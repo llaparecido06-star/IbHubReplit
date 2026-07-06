@@ -13,6 +13,12 @@ import ExpoModulesCore
 public class VoidGuardModule: Module {
   private static let reportsKey = "IBVoidGuardReports"
 
+  // Must match the checkpoint file path written by IBBootCheckpoint (VoidGuard.m)
+  // and BootCheckpointSubscriber.swift — plain NSTemporaryDirectory(), no XPC.
+  private static var checkpointFilePath: String {
+    NSTemporaryDirectory().appending("ibhub_boot_checkpoints.log")
+  }
+
   public func definition() -> ModuleDefinition {
     Name("VoidGuard")
 
@@ -25,6 +31,19 @@ public class VoidGuardModule: Module {
 
     Function("clearSuppressedReports") { () -> Void in
       UserDefaults.standard.removeObject(forKey: VoidGuardModule.reportsKey)
+    }
+
+    // TEMPORARY (boot-freeze investigation): raw text content of the native,
+    // network-free boot-checkpoint log (see IBBootCheckpoint in VoidGuard.h).
+    // Only ever readable if JS actually got to run on SOME boot — on a prior
+    // launch that still froze before JS, but where this later launch made it
+    // further and can pick up the leftover file.
+    Function("getBootCheckpoints") { () -> String in
+      (try? String(contentsOfFile: VoidGuardModule.checkpointFilePath, encoding: .utf8)) ?? ""
+    }
+
+    Function("clearBootCheckpoints") { () -> Void in
+      try? FileManager.default.removeItem(atPath: VoidGuardModule.checkpointFilePath)
     }
   }
 }

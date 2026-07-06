@@ -1,6 +1,8 @@
 #import "VoidGuard.h"
 #import <objc/runtime.h>
 #import <stdatomic.h>
+#import <stdio.h>
+#import <string.h>
 
 // ─────────────────────────────────────────────────────────────────────────────
 // VoidGuard — iOS New-Architecture "void TurboModule throws at boot" crash fix.
@@ -27,11 +29,18 @@
 // DIAGNOSTIC SELF-REPORTING (TEMPORARY)
 //   Suppressing the crash left the app on a dead-runtime navy screen with no way
 //   to see WHICH native module threw (the user has no Mac to read device logs).
-//   So each suppressed NSException is now ALSO (a) persisted to NSUserDefaults
-//   (read + uploaded by the JS boot prelude on a later launch) and (b) POSTed
-//   asynchronously to our crash-reports endpoint. This is capped, reentrancy-
-//   guarded, and never blocks the boot thread. Remove once the culprit module is
+//   So each suppressed NSException is persisted to NSUserDefaults, to be read +
+//   uploaded by the JS boot prelude on a LATER successful launch. This is
+//   capped, reentrancy-guarded, and never blocks the boot thread. IMPORTANT: we
+//   deliberately do NOT fire a live network request from inside this handler —
+//   see ib_report_exception for why. Remove once the culprit module is
 //   identified and fixed precisely.
+//
+// BOOT CHECKPOINTS (TEMPORARY)
+//   Separately from exception reporting, `+load` below also calls
+//   IBBootCheckpoint() to append network-free, file-based markers so we can
+//   tell how far native boot got even on a total pre-JS freeze with zero other
+//   signal. See IBBootCheckpoint in VoidGuard.h.
 //
 // SCOPE / TRADEOFF
 //   Swizzling NSInvocation is process-wide, but behaviour only changes when an
@@ -55,6 +64,26 @@ static __thread BOOL ib_in_report = NO;
 static NSString *ib_trunc(NSString *s, NSUInteger max) {
   if (s == nil) return @"";
   return (s.length <= max) ? s : [s substringToIndex:max];
+}
+
+// TEMPORARY boot diagnostics — see IBBootCheckpoint doc comment in VoidGuard.h.
+// Deliberately uses ONLY raw POSIX stdio (fopen/fwrite/fclose), never
+// NSUserDefaults or NSURLSession/XPC, so it stays safe to call at the very
+// earliest points of process startup (e.g. from `+load`, before `main()`),
+// when higher-level frameworks may not be ready to service IPC yet.
+void IBBootCheckpoint(NSString *stage) {
+  @try {
+    NSString *path = [NSTemporaryDirectory() stringByAppendingPathComponent:@"ibhub_boot_checkpoints.log"];
+    NSString *line = [NSString stringWithFormat:@"%@ t=%.3f\n", stage, CFAbsoluteTimeGetCurrent()];
+    const char *cLine = [line UTF8String];
+    if (cLine == NULL) return;
+    FILE *f = fopen([path UTF8String], "a");
+    if (f == NULL) return;
+    fwrite(cLine, 1, strlen(cLine), f);
+    fclose(f);
+  } @catch (__unused NSException *e) {
+    // best-effort — a checkpoint must never throw or block boot
+  }
 }
 
 static void ib_persist_report(NSString *jsonString) {
@@ -109,26 +138,15 @@ static void ib_report_exception(NSException *exception, id target, int seq) {
   NSData *body = [NSJSONSerialization dataWithJSONObject:payload options:0 error:&jsonErr];
   if (body == nil) return;
 
-  // Persist first (survives offline / process exit) so the JS prelude can upload
-  // it on a later launch even if the POST below never flushes.
+  // Persist ONLY (NSUserDefaults). The JS boot prelude uploads this on a LATER
+  // successful launch. We deliberately do NOT fire a live network request
+  // (NSURLSession) from here anymore: this handler can run at any point during
+  // native process startup — including before the run loop is spinning — and a
+  // synchronous-feeling NSURLSession/XPC call issued that early is architecturally
+  // unsafe and can hang the process forever with zero crash signal. See the
+  // 2026-07-06 boot-freeze investigation notes for why this was removed.
   NSString *jsonStr = [[NSString alloc] initWithData:body encoding:NSUTF8StringEncoding];
   if (jsonStr != nil) ib_persist_report(jsonStr);
-
-  // Async POST — MUST NOT block the boot/turbomodule thread.
-  NSURL *url = [NSURL URLWithString:@"https://www.ibhub.com.br/api/crash-reports"];
-  if (url == nil) return;
-  NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:url];
-  req.HTTPMethod = @"POST";
-  [req setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
-  req.HTTPBody = body;
-  req.timeoutInterval = 10.0;
-  NSURLSessionDataTask *task = [[NSURLSession sharedSession]
-      dataTaskWithRequest:req
-        completionHandler:^(NSData *_Nullable data, NSURLResponse *_Nullable response,
-                            NSError *_Nullable error) {
-          // best-effort; result intentionally ignored
-        }];
-  [task resume];
 }
 
 static void ib_guarded_invokeWithTarget(id self, SEL _cmd, id target) {
@@ -162,17 +180,20 @@ static void ib_guarded_invokeWithTarget(id self, SEL _cmd, id target) {
 @implementation IBVoidGuard
 
 + (void)load {
+  IBBootCheckpoint(@"1_voidguard_load_start");
   static dispatch_once_t once;
   dispatch_once(&once, ^{
     Method m = class_getInstanceMethod([NSInvocation class], @selector(invokeWithTarget:));
     if (m == NULL) {
       NSLog(@"[VoidGuard] invokeWithTarget: not found — guard NOT installed");
+      IBBootCheckpoint(@"2_voidguard_load_end_no_method");
       return;
     }
     ib_orig_invokeWithTarget = (void (*)(id, SEL, id))method_getImplementation(m);
     method_setImplementation(m, (IMP)ib_guarded_invokeWithTarget);
     NSLog(@"[VoidGuard] installed -[NSInvocation invokeWithTarget:] guard");
   });
+  IBBootCheckpoint(@"2_voidguard_load_end");
 }
 
 @end

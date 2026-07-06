@@ -1,6 +1,7 @@
 {
   "platforms": ["apple"],
   "apple": {
-    "modules": ["VoidGuardModule"]
+    "modules": ["VoidGuardModule"],
+    "appDelegateSubscribers": ["BootCheckpointSubscriber"]
   }
 }

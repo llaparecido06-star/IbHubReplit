@@ -123,6 +123,23 @@ try {
         }
       }
     }
+
+    // 4) Upload native boot-checkpoint markers (see IBBootCheckpoint in
+    //    VoidGuard.h). These are written natively, WITHOUT any network call,
+    //    at points before/after VoidGuard's `+load` and via Expo's
+    //    AppDelegateSubscriber lifecycle — so even a build that hangs before
+    //    JS runs may leave markers we can pick up if a LATER boot succeeds.
+    //    Reused "js_error" type + a distinguishing prefix to avoid touching
+    //    the server's Zod enum for crash-report types.
+    const checkpoints: string | undefined = mod?.getBootCheckpoints?.();
+    if (checkpoints && checkpoints.trim().length > 0) {
+      post("js_error", "[BootCheckpoint] " + checkpoints.trim());
+      try {
+        mod?.clearBootCheckpoints?.();
+      } catch {
+        /* ignore */
+      }
+    }
   }
 } catch {
   /* ignore */
