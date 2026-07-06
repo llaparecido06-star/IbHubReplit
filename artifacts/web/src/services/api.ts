@@ -1957,7 +1957,7 @@ export async function fetchCompanyPostsWeb(companyId: string, currentUserId: str
   try {
     const { data: rawPosts } = await supabase
       .from("posts")
-      .select("id, user_id, company_page_id, content, image_url, video_url, created_at")
+      .select("id, user_id, company_page_id, content, image_url, image_urls, video_url, poll, created_at")
       .eq("company_page_id", companyId)
       .order("created_at", { ascending: false })
       .limit(30);
@@ -2002,9 +2002,15 @@ export async function fetchCompanyPostsWeb(companyId: string, currentUserId: str
 
     return (rawPosts as any[]).map((p: any) => {
       const myLike = (likesByPost.get(p.id) ?? []).find((l: any) => l.user_id === currentUserId);
+      let poll: Poll | null = p.poll ?? null;
+      if (poll && currentUserId) {
+        const indices = normalizePollIndices(poll.user_votes, currentUserId);
+        poll = { ...poll, user_voted_indices: indices, user_voted_index: indices[0] ?? null };
+      }
       return {
         id: p.id, user_id: p.user_id, company_page_id: p.company_page_id,
-        content: p.content, image_url: p.image_url, video_url: p.video_url, created_at: p.created_at,
+        content: p.content, image_url: p.image_url, image_urls: p.image_urls ?? null,
+        video_url: p.video_url, poll, created_at: p.created_at,
         likes_count: countByPost.get(p.id) ?? 0,
         comments_count: commentCount.get(p.id) ?? 0,
         shares_count: p.shares_count ?? 0,

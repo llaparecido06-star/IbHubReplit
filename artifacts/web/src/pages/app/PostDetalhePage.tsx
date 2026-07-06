@@ -374,15 +374,22 @@ export default function PostDetalhePage() {
         <div style={{ backgroundColor: "#fff", borderRadius: 14, border: `1px solid ${BORDER}`, overflow: "hidden", marginBottom: 20 }}>
           <div style={{ padding: 20 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16 }}>
-              <Avatar url={post.author?.avatar_url} name={post.author?.full_name} size={46} />
+              <Avatar
+                url={post.company_page ? post.company_page.avatar_url : post.author?.avatar_url}
+                name={post.company_page ? post.company_page.name : post.author?.full_name}
+                size={46}
+              />
               <div>
                 <div
-                  onClick={() => post.author && setLocation(`/app/usuario/${post.author.id}`)}
+                  onClick={() => {
+                    if (post.company_page) setLocation(`/app/empresa/${post.company_page.id}`);
+                    else if (post.author) setLocation(`/app/usuario/${post.author.id}`);
+                  }}
                   style={{ fontWeight: 700, color: NAVY, fontSize: 15, cursor: "pointer" }}
                 >
-                  {post.author?.full_name ?? "Usuário"}
+                  {post.company_page ? post.company_page.name : (post.author?.full_name ?? "Usuário")}
                 </div>
-                {post.author?.headline && <div style={{ color: MUTED, fontSize: 12 }}>{post.author.headline}</div>}
+                {!post.company_page && post.author?.headline && <div style={{ color: MUTED, fontSize: 12 }}>{post.author.headline}</div>}
                 <div style={{ color: MUTED, fontSize: 11, marginTop: 2 }}>
                   {relativeDate(post.created_at)}
                 </div>

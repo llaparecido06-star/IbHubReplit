@@ -26,12 +26,14 @@ import {
   CompanyPageFull,
   CompanyProduct,
   Post,
+  Poll,
   ReactionType,
   CompanyAdminOpportunity,
   AppEvent,
 } from "@/services/api";
 import VideoPlayer from "@/components/feed/VideoPlayer";
 import { PostActionsBar, reactionEmoji } from "@/components/feed/PostActionsBar";
+import { PollDisplay } from "@/pages/AppFeedPage";
 
 const GOLD   = "#c9a84c";
 const NAVY   = "#0d1b2a";
@@ -158,6 +160,18 @@ function MiniPostCard({ post: initialPost, currentUserId }: { post: Post; curren
       {post.video_url && (
         <div onClick={e => e.stopPropagation()}>
           <VideoPlayer src={post.video_url} />
+        </div>
+      )}
+
+      {post.poll && post.poll.options && post.poll.options.length > 0 && currentUserId && (
+        <div style={{ padding: "0 16px 14px" }} onClick={e => e.stopPropagation()}>
+          <PollDisplay
+            poll={post.poll}
+            postId={post.id}
+            currentUserId={currentUserId}
+            postAuthorId={post.user_id}
+            onVote={(postId, updatedPoll) => setPost(p => (p.id === postId ? { ...p, poll: updatedPoll } : p))}
+          />
         </div>
       )}
 

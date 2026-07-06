@@ -28,11 +28,14 @@ import {
   fetchUserOpportunities,
   UserProfile,
   Post,
+  Poll,
   WineEntry,
   ReactionType,
   ProfilePerson,
   CompanyAdminOpportunity,
 } from "@/services/api";
+import VideoPlayer from "@/components/feed/VideoPlayer";
+import { PollDisplay } from "@/pages/AppFeedPage";
 
 const GOLD   = "#c9a84c";
 const NAVY   = "#0d1b2a";
@@ -191,9 +194,10 @@ type PostCardProps = {
   onEdit?: (postId: string, content: string) => void;
   onReport?: (postId: string) => void;
   onBlock?: (authorId: string, authorName: string) => void;
+  onPollVote?: (postId: string, updatedPoll: Poll) => void;
 };
 
-function PostCard({ post, currentUserId, onLike, onReact, onBookmark, onDelete, onEdit, onReport, onBlock }: PostCardProps) {
+function PostCard({ post, currentUserId, onLike, onReact, onBookmark, onDelete, onEdit, onReport, onBlock, onPollVote }: PostCardProps) {
   const [, setLocation] = useLocation();
   const [showPicker, setShowPicker] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
@@ -372,6 +376,24 @@ function PostCard({ post, currentUserId, onLike, onReact, onBookmark, onDelete, 
           </div>
         )}
       </div>
+
+      {post.video_url && (
+        <div style={{ padding: "10px 16px 0" }}>
+          <VideoPlayer src={post.video_url} />
+        </div>
+      )}
+
+      {post.poll && post.poll.options && post.poll.options.length > 0 && (
+        <div style={{ padding: "10px 16px 0" }}>
+          <PollDisplay
+            poll={post.poll}
+            postId={post.id}
+            currentUserId={currentUserId ?? ""}
+            postAuthorId={post.author?.id}
+            onVote={(postId, updatedPoll) => onPollVote?.(postId, updatedPoll)}
+          />
+        </div>
+      )}
 
       {/* Stats row */}
       {(post.likes_count > 0 || post.comments_count > 0) && (
@@ -767,6 +789,10 @@ export default function PerfilUsuarioPage() {
     }));
   };
 
+  const handlePollVote = (postId: string, updatedPoll: Poll) => {
+    setPosts(prev => prev.map(p => (p.id === postId ? { ...p, poll: updatedPoll } : p)));
+  };
+
   const handleDeletePost = async (postId: string) => {
     if (!currentUserId) return;
     const ok = await deletePost(postId, currentUserId);
@@ -1101,6 +1127,7 @@ export default function PerfilUsuarioPage() {
                 onEdit={handleEditPost}
                 onReport={handleReportPost}
                 onBlock={handleBlockUserPost}
+                onPollVote={handlePollVote}
               />
             ))
           )
