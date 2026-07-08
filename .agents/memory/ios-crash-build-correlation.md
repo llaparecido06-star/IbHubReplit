@@ -50,10 +50,10 @@ submission, so a higher build number does NOT mean "newer than your latest code"
 
 ## Same principle for a "still blank/broken" boot (not just crashes)
 - A missing on-device diagnostic is a hard tell: if the code renders something
-  UNCONDITIONALLY on iOS (e.g. the temporary `SHOW_BOOT_HUD` strip in
-  `RootLayoutNav`, `SHOW_BOOT_HUD && Platform.OS==="ios"`) and the user reports it
-  is absent, the installed binary predates the commit that added it — full stop.
-  Correlate with git: `git log -S "SHOW_BOOT_HUD" --oneline -- <file>`.
+  UNCONDITIONALLY on iOS and the user reports it is absent, the installed binary
+  predates the commit that added it — full stop. (The temporary `SHOW_BOOT_HUD`
+  strip used for this was REMOVED in v1.2.7 once boot was confirmed healthy;
+  re-add a similar unconditional marker if boot debugging is ever needed again.)
 - "Published your App" commits are WEB/API deploys — they do NOT rebuild the Expo
   mobile binary. Only `eas build -p ios` + TestFlight/App Store install ships new
   mobile code. Never treat a web publish as evidence the phone has the fix.
@@ -72,14 +72,18 @@ submission, so a higher build number does NOT mean "newer than your latest code"
 - BUILD NUMBER PROVES NOTHING; VERSION STRING IS TRUTH. With appVersionSource=local +
   autoIncrement, a stale pre-fix clone auto-increments 22→23→24 while still shipping
   OLD code — so "build 24" can be fully pre-fix. To identify the installed binary use
-  the version STRING (e.g. 1.2.1), visible in the TestFlight app AND in the on-screen
-  HUD. Also: a real `eas build` from THIS repo bumps app.json buildNumber locally; if
-  the working tree still shows the old number, no build was cut here → binary is stale.
-- NATIVE-vs-JS SPLASH DISAMBIGUATOR (intentional): native splash bg is WINE (#722f37)
-  in app.json while ALL JS loading screens stay NAVY (#0d1b2a). WINE on screen = stuck
-  on native splash = JS never executed (native boot failure / Hermes bundle-eval fail,
-  not fixable in JS). NAVY (with/without gold HUD/spinner) = JS is running. This ends
-  the "is JS even running?" guessing; keep bumping the version string every fix build.
+  the version STRING (e.g. 1.2.1), visible in the TestFlight app. Also: a real
+  `eas build` from THIS repo bumps app.json buildNumber locally; if the working tree
+  still shows the old number, no build was cut here → binary is stale.
+- NATIVE-vs-JS SPLASH DISAMBIGUATOR: during the boot saga, native splash bg was
+  deliberately WINE (#722f37) while JS screens stayed NAVY — WINE = JS never ran.
+  REVERTED in v1.2.7 (boot healthy; splash is navy again per user request). If a
+  pre-JS hang ever recurs, temporarily re-apply a distinct splash color to answer
+  "is JS even running?"; keep bumping the version string every fix build.
+- boot-diagnostics.ts prelude (index.js custom entry) is intentionally PERMANENT:
+  it writes the navy background back over the GREEN sentinel cached in device
+  UserDefaults by diagnostic builds ≤1.2.6, and keeps the early module-eval error
+  handler. Do not delete it or revert index.js to "expo-router/entry".
 
 Related: `ios-notifications-void-crash.md` (the actual void-TurboModule fix being shipped),
 `ios-empty-navy-redirect-noop.md` (the render-login-in-place fix this build must contain).

@@ -1,18 +1,24 @@
 /**
- * boot-diagnostics.ts — TEMPORARY boot instrumentation.
+ * boot-diagnostics.ts — boot prelude (intentionally PERMANENT).
  *
  * Imported FIRST (see index.js), before `expo-router/entry`, so it observes
  * failures that happen while the app's module graph evaluates. It MUST NOT
  * import any app code (nothing from "@/…") and MUST NEVER throw — every block
  * is independently wrapped in try/catch.
  *
+ * DO NOT DELETE this file or revert index.js to "expo-router/entry": devices
+ * that ran a diagnostic build (≤ v1.2.6) have a GREEN background cached in iOS
+ * UserDefaults which overrides app.json — block 1 below is what writes navy
+ * back. The early error handler (block 2) is also our only visibility into
+ * module-evaluation crashes on release builds.
+ *
  * What it does:
- *   1. iOS "green sentinel": overwrites the device's cached navy background
- *      (persisted in UserDefaults by earlier builds, which defeats app.json's
- *      backgroundColor) with green (#1b5e20). On the next cold start:
- *        • flat NAVY  = JS never reached this prelude (native death before JS),
- *        • flat GREEN = JS ran the prelude but React never committed a screen,
- *        • real UI    = healthy.
+ *   1. iOS background restore: earlier diagnostic builds persisted a GREEN
+ *      sentinel background in the device's UserDefaults (which defeats
+ *      app.json's backgroundColor on every subsequent build). Now that the
+ *      boot path is confirmed healthy (v1.2.6), we overwrite that cached
+ *      value back to the brand navy (#0d1b2a) so cold starts look correct
+ *      again on devices that ran a diagnostic build.
  *   2. Global JS error handler installed before the app graph evaluates, so it
  *      catches module-evaluation throws. Shows a photographable Alert and
  *      uploads the error (works even without a Mac / device logs).
@@ -48,13 +54,15 @@ function post(type: string, message: string, stack?: string): void {
   }
 }
 
-// 1) iOS green sentinel — restore it in JS (app.json is defeated by the device's
-//    cached UserDefaults value). iOS-only so Android's appearance is unchanged.
+// 1) iOS background restore — must be done in JS because the device caches the
+//    last-set color in UserDefaults, which overrides app.json's backgroundColor.
+//    Devices that ran a diagnostic build have GREEN cached; write navy back.
+//    iOS-only so Android's appearance is unchanged.
 try {
   if (Platform.OS === "ios") {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const SystemUI = require("expo-system-ui");
-    void SystemUI?.setBackgroundColorAsync?.("#1b5e20");
+    void SystemUI?.setBackgroundColorAsync?.("#0d1b2a");
   }
 } catch {
   /* ignore */

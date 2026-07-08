@@ -2,17 +2,17 @@
   "expo": {
     "name": "IBHUB - A Rede do Vinho",
     "slug": "ibhub",
-    "version": "1.2.6",
+    "version": "1.2.7",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "ibhub",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
-    "backgroundColor": "#1b5e20",
+    "backgroundColor": "#0d1b2a",
     "splash": {
       "image": "./assets/images/icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#722f37"
+      "backgroundColor": "#0d1b2a"
     },
     "ios": {
       "supportsTablet": false,
