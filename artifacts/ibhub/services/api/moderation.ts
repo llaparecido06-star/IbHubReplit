@@ -309,7 +309,7 @@ export async function uploadChatMedia(
       : "jpg";
     const fileName = `upload_${Date.now()}.${ext}`;
 
-    const apiUrl = process.env.EXPO_PUBLIC_API_URL!;
+    const apiUrl = API_URL;
     let token = opts?.accessToken;
     let userId = opts?.userId;
     if (!token || !userId) {

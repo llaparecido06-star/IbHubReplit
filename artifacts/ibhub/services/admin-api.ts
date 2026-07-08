@@ -1,6 +1,5 @@
 import { guardedFetch, getSessionSafe } from "./api/_shared";
-
-const API_URL = process.env.EXPO_PUBLIC_API_URL ?? "";
+import { API_URL } from "@/constants/backendConfig";
 
 async function getAdminHeaders(): Promise<Record<string, string>> {
   const { data: { session } } = await getSessionSafe();

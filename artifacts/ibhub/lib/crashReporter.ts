@@ -9,8 +9,9 @@
 
 import { Platform } from "react-native";
 import Constants from "expo-constants";
+import { API_URL } from "@/constants/backendConfig";
 
-const API_BASE = process.env.EXPO_PUBLIC_API_URL ?? "";
+const API_BASE = API_URL;
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 

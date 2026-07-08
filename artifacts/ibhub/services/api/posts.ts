@@ -201,7 +201,7 @@ export async function uploadPostVideo(videoUri: string, userId: string): Promise
       formData.append("file", { uri: localUri, name: `video.${ext}`, type: mime } as any);
     }
 
-    const apiUrl = process.env.EXPO_PUBLIC_API_URL ?? "";
+    const apiUrl = API_URL;
     const res = await guardedFetch(`${apiUrl}/uploads/post-video`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}` },

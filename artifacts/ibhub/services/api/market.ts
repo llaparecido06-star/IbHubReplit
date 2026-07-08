@@ -527,7 +527,7 @@ export async function uploadMarketPostMediaBase64(
   userId: string,
 ): Promise<string | null> {
   try {
-    const apiUrl = process.env.EXPO_PUBLIC_API_URL!;
+    const apiUrl = API_URL;
     const { data: sessionData } = await getSessionSafe();
     const token = sessionData?.session?.access_token;
     if (!token) return null;

@@ -18,7 +18,7 @@ import { useColors } from "@/hooks/useColors";
 import { useAuth } from "@/context/AuthContext";
 import { guardedFetch } from "@/services/api/_shared";
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL ?? "";
+import { API_URL } from "@/constants/backendConfig";
 
 interface AdminProfile {
   id: string;

@@ -21,6 +21,7 @@ import { fetchProfilesForIds } from "@/services/api";
 import { useTranslation } from "react-i18next";
 import { LowCreditsCard } from "@/components/ui/LowCreditsCard";
 import { guardedFetch, getSessionSafe } from "@/services/api/_shared";
+import { API_URL } from "@/constants/backendConfig";
 
 const RECENT_SEARCHES_KEY = "@ibhub_recent_searches";
 const MAX_RECENT = 6;
@@ -30,8 +31,6 @@ const POPULAR_HASHTAGS = [
   "espumante", "barolo", "borgonha", "malbec", "cabernetsauvignon",
   "rioja", "portowine", "naturalwine", "vinhonatural", "enoturismo",
 ];
-
-const API_URL = process.env.EXPO_PUBLIC_API_URL ?? "";
 
 type Filter =
   | "todos" | "pessoas" | "publicacoes" | "empresas"

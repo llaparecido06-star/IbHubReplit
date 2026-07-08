@@ -17,6 +17,7 @@ import { useColors } from "@/hooks/useColors";
 import { useAuth } from "@/context/AuthContext";
 import { getCanonicalWebBaseUrl } from "@/utils/canonicalUrl";
 import { guardedFetch } from "@/services/api/_shared";
+import { API_URL } from "@/constants/backendConfig";
 
 interface CreditPackage {
   id: string;
@@ -40,7 +41,7 @@ export default function CreditShopScreen() {
   const isIOS   = Platform.OS === "ios";
   const topPad  = Platform.OS === "web" ? 0 : insets.top;
   const botPad  = Platform.OS === "web" ? 20 : 20 + insets.bottom;
-  const apiUrl  = process.env.EXPO_PUBLIC_API_URL ?? "";
+  const apiUrl  = API_URL;
   const webBase = getCanonicalWebBaseUrl();
 
   const [packages, setPackages]   = useState<CreditPackage[]>([]);

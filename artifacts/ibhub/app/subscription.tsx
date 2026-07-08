@@ -23,6 +23,7 @@ import { getEntitlementStatus } from "@/utils/entitlement";
 import { usePlans, formatPlanPrice, formatOriginalPrice, calcDiscount } from "@/hooks/usePlans";
 import { getCanonicalWebBaseUrl } from "@/utils/canonicalUrl";
 import { guardedFetch } from "@/services/api/_shared";
+import { API_URL } from "@/constants/backendConfig";
 
 function getWebBaseUrl(): string {
   return getCanonicalWebBaseUrl();
@@ -107,7 +108,7 @@ export default function SubscriptionScreen() {
       Alert.alert(t("common.error"), t("subscription.error_session"));
       return;
     }
-    const apiUrl = process.env.EXPO_PUBLIC_API_URL ?? "";
+    const apiUrl = API_URL;
     setOpeningBrowser(true);
     try {
       const res = await guardedFetch(`${apiUrl}/stripe/create-portal-session`, {

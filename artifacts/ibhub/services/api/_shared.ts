@@ -1,16 +1,11 @@
-import Constants from "expo-constants";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/context/AuthContext";
 import { getCachedSession, setCachedSession } from "./_session";
 import type { ProfileLite, CommentProfileLite, CompanyPageLite, RawPostRow } from "./types";
 
-// Priority: explicit env var (EAS / .env file) → app.config.js extra.apiUrl
-// (which resolves from REPLIT_DEV_DOMAIN in dev or falls back to the canonical
-// production domain) → empty string (should never happen in practice).
-export const API_URL: string =
-  (process.env.EXPO_PUBLIC_API_URL as string | undefined) ||
-  (Constants.expoConfig?.extra?.apiUrl as string | undefined) ||
-  "";
+// Central backend config (env var → app.config.js extra → hardcoded prod
+// fallback). See constants/backendConfig.ts for why the fallback exists.
+export { API_URL } from "@/constants/backendConfig";
 
 export function isNetworkError(e: unknown): boolean {
   const msg = String(e instanceof Error ? e.message : e).toLowerCase();

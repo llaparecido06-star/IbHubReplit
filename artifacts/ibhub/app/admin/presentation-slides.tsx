@@ -20,7 +20,7 @@ import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/context/AuthContext";
 import { fetchAllMarketPresentations, type MarketPresentation } from "@/services/api";
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL ?? "";
+import { API_URL } from "@/constants/backendConfig";
 
 interface Slide {
   id: string;

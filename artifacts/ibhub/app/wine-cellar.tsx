@@ -24,6 +24,7 @@ import { useAsyncAction } from "@/hooks/useAsyncAction";
 import * as API from "@/services/api";
 import { LowCreditsCard } from "@/components/ui/LowCreditsCard";
 import { guardedFetch } from "@/services/api/_shared";
+import { API_URL } from "@/constants/backendConfig";
 
 const PRODUCT_CATEGORIES = ["Vinho Tinto", "Vinho Branco", "Vinho Rosé", "Espumante", "Licoroso", "Destilado", "Acessório", "Outro"];
 
@@ -188,7 +189,7 @@ export default function WineCellarScreen() {
   const { user, profile, activeCompany, session } = useAuth();
   const isCompany = !!activeCompany || profile?.profile_type === "empresa";
   const companyId = activeCompany?.id ?? null;
-  const apiUrl    = process.env.EXPO_PUBLIC_API_URL ?? "";
+  const apiUrl    = API_URL;
 
   const [aiCredits, setAiCredits]         = useState<number | null>(null);
   const [revealCredits, setRevealCredits] = useState<number | null>(null);
