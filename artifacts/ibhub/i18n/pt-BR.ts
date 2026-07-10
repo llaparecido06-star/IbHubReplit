@@ -1,4 +1,20 @@
 const ptBR = {
+  my_companies: {
+    title: "Minhas Empresas",
+    count_one: "{{count}} página empresarial",
+    count_other: "{{count}} páginas empresariais",
+    new: "Nova",
+    empty_title: "Nenhuma página ainda",
+    empty_desc: "Crie a presença digital da sua empresa na maior rede do vinho.",
+    create_first: "Criar minha primeira página",
+    industry_unset: "Setor não informado",
+    view_profile: "Ver Perfil",
+    manage: "Gerenciar",
+    role_owner: "Proprietário",
+    role_editor: "Editor",
+    role_moderador: "Moderador",
+    role_visualizador: "Visualizador",
+  },
   nav: {
     home: "Início",
     market: "Mercado",

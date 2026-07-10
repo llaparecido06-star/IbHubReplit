@@ -1,4 +1,20 @@
 const en = {
+  my_companies: {
+    title: "My Companies",
+    count_one: "{{count}} company page",
+    count_other: "{{count}} company pages",
+    new: "New",
+    empty_title: "No pages yet",
+    empty_desc: "Create your company's digital presence in the largest wine network.",
+    create_first: "Create my first page",
+    industry_unset: "Industry not specified",
+    view_profile: "View Profile",
+    manage: "Manage",
+    role_owner: "Owner",
+    role_editor: "Editor",
+    role_moderador: "Moderator",
+    role_visualizador: "Viewer",
+  },
   nav: {
     home: "Home",
     market: "Market",

@@ -11,17 +11,11 @@ import {
 import { useFocusEffect } from "expo-router";
 import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useTranslation } from "react-i18next";
 import { Feather } from "@/components/ui/Icon";
 import { useAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
 import { fetchUserCompanyPages, type CompanyPage } from "@/services/api";
-
-const ROLE_LABELS: Record<string, string> = {
-  owner:        "Proprietário",
-  editor:       "Editor",
-  moderador:    "Moderador",
-  visualizador: "Visualizador",
-};
 
 const ROLE_COLORS: Record<string, string> = {
   owner:        "#c9a84c",
@@ -63,6 +57,7 @@ export default function MyCompaniesScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
+  const { t } = useTranslation();
 
   const [pages, setPages] = useState<CompanyPage[]>([]);
   const [loading, setLoading] = useState(true);
@@ -87,11 +82,13 @@ export default function MyCompaniesScreen() {
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
           <Text style={[styles.headerTitle, { color: colors.foreground }]}>
-            Minhas Empresas
+            {t("my_companies.title")}
           </Text>
           {pages.length > 0 && (
             <Text style={[styles.headerSub, { color: colors.mutedForeground }]}>
-              {pages.length} página{pages.length !== 1 ? "s" : ""} empresarial{pages.length !== 1 ? "is" : ""}
+              {pages.length === 1
+                ? t("my_companies.count_one", { count: pages.length })
+                : t("my_companies.count_other", { count: pages.length })}
             </Text>
           )}
         </View>
@@ -100,7 +97,7 @@ export default function MyCompaniesScreen() {
           onPress={() => router.push("/create-company" as any)}
         >
           <Feather name="plus" size={16} color={colors.navy} />
-          <Text style={[styles.newBtnText, { color: colors.navy }]}>Nova</Text>
+          <Text style={[styles.newBtnText, { color: colors.navy }]}>{t("my_companies.new")}</Text>
         </TouchableOpacity>
       </View>
 
@@ -112,10 +109,10 @@ export default function MyCompaniesScreen() {
         <ScrollView contentContainerStyle={styles.emptyContainer}>
           <Text style={styles.emptyEmoji}>🏢</Text>
           <Text style={[styles.emptyTitle, { color: colors.foreground }]}>
-            Nenhuma página ainda
+            {t("my_companies.empty_title")}
           </Text>
           <Text style={[styles.emptyDesc, { color: colors.mutedForeground }]}>
-            Crie a presença digital da sua empresa na maior rede do vinho.
+            {t("my_companies.empty_desc")}
           </Text>
           <TouchableOpacity
             style={[styles.createBtn, { backgroundColor: colors.gold }]}
@@ -123,7 +120,7 @@ export default function MyCompaniesScreen() {
           >
             <Feather name="plus" size={16} color={colors.navy} />
             <Text style={[styles.createBtnText, { color: colors.navy }]}>
-              Criar minha primeira página
+              {t("my_companies.create_first")}
             </Text>
           </TouchableOpacity>
         </ScrollView>
@@ -135,7 +132,7 @@ export default function MyCompaniesScreen() {
           {pages.map((page) => {
             const role = page.userRole ?? "owner";
             const roleColor = ROLE_COLORS[role] ?? "#94a3b8";
-            const roleLabel = ROLE_LABELS[role] ?? role;
+            const roleLabel = t(`my_companies.role_${role}`, { defaultValue: role });
 
             return (
               <View
@@ -150,7 +147,7 @@ export default function MyCompaniesScreen() {
                       {page.name}
                     </Text>
                     <Text style={[styles.cardIndustry, { color: colors.mutedForeground }]} numberOfLines={1}>
-                      {page.industry ?? "Setor não informado"}
+                      {page.industry ?? t("my_companies.industry_unset")}
                     </Text>
                     <View style={[styles.roleBadge, { backgroundColor: roleColor + "20", borderColor: roleColor + "50" }]}>
                       <View style={[styles.roleDot, { backgroundColor: roleColor }]} />
@@ -168,14 +165,14 @@ export default function MyCompaniesScreen() {
                     onPress={() => router.push(`/empresa/${page.id}` as any)}
                   >
                     <Feather name="eye" size={13} color={colors.mutedForeground} />
-                    <Text style={[styles.actionBtnText, { color: colors.foreground }]}>Ver Perfil</Text>
+                    <Text style={[styles.actionBtnText, { color: colors.foreground }]}>{t("my_companies.view_profile")}</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={[styles.actionBtn, { borderColor: colors.gold + "60", backgroundColor: colors.gold + "12" }]}
                     onPress={() => router.push(`/manage-business-page?id=${page.id}` as any)}
                   >
                     <Feather name="settings" size={13} color={colors.gold} />
-                    <Text style={[styles.actionBtnText, { color: colors.gold }]}>Gerenciar</Text>
+                    <Text style={[styles.actionBtnText, { color: colors.gold }]}>{t("my_companies.manage")}</Text>
                   </TouchableOpacity>
                 </View>
               </View>
