@@ -109,6 +109,30 @@ export async function getSessionSafe(): Promise<{ data: { session: Session | nul
   }
 }
 
+// Force a real token refresh, bypassing getSessionSafe's cached fast path, and
+// timeout-guarded so it can never hang the caller. Use this when an API call
+// comes back 401: the token in hand is stale/expired and only a freshly minted
+// one will fix it. Returns the new access token, or null if the refresh didn't
+// resolve within the timeout (the caller should then give up gracefully).
+export async function refreshAccessToken(): Promise<string | null> {
+  try {
+    const timeout = new Promise<Session | null>((resolve) => {
+      setTimeout(() => resolve(null), GET_SESSION_TIMEOUT_MS);
+    });
+    const session = await Promise.race([
+      supabase.auth.refreshSession().then((r) => r.data.session ?? null),
+      timeout,
+    ]);
+    if (session) {
+      setCachedSession(session);
+      return session.access_token;
+    }
+  } catch {
+    // fall through — refresh failed; the caller handles the null.
+  }
+  return null;
+}
+
 
 // ─── POSTS ───────────────────────────────────────────────────────────────────
 

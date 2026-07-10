@@ -3,8 +3,9 @@ import { Post } from "@/components/feed/PostCard";
 import { compressPostImage } from "@/utils/compressImage";
 import * as FileSystem from "expo-file-system";
 import { Platform } from "react-native";
-import { getSessionSafe, API_URL, COMMENT_SELECT_BASE, POST_SELECT_BASE, attachAuthorsToPosts, fetchCommentProfilesForIds, fetchCompanyPagesForIds, fetchProfilesForIds, guardedFetch, VIDEO_UPLOAD_FETCH_TIMEOUT_MS, isNetworkError, normaliseAuthor, normalizePollIndices } from "./_shared";
+import { getSessionSafe, refreshAccessToken, API_URL, COMMENT_SELECT_BASE, POST_SELECT_BASE, attachAuthorsToPosts, fetchCommentProfilesForIds, fetchCompanyPagesForIds, fetchProfilesForIds, guardedFetch, VIDEO_UPLOAD_FETCH_TIMEOUT_MS, isNetworkError, normaliseAuthor, normalizePollIndices } from "./_shared";
 import type { AppComment, RawPostRow } from "./types";
+import { reportCrash } from "@/lib/crashReporter";
 
 type LikeRow = { post_id: string; reaction_type?: string | null };
 type BookmarkRow = { post_id: string };
@@ -78,6 +79,19 @@ async function _dispatchPush(path: string, body: Record<string, string>): Promis
   }
 }
 
+// ── Feed diagnostics (temporary) ─────────────────────────────────────────────
+// iOS-only, first-page-only telemetry to pin down why the feed can render empty
+// on iOS while Android/web work. Piggybacks on the existing crash-report channel
+// (type "js_error" with a [FEED-DIAG] prefix) so NO server schema change is
+// needed. Fire-and-forget; never awaited, never throws. Remove once diagnosed.
+function reportFeedDiag(d: { tokenPresent: boolean; status: number; rawCount: number; mapped: number; offset: number; note?: string }): void {
+  if (Platform.OS !== "ios" || d.offset !== 0) return;
+  void reportCrash({
+    type: "js_error",
+    message: `[FEED-DIAG ios] token=${d.tokenPresent} status=${d.status} raw=${d.rawCount} mapped=${d.mapped}${d.note ? " note=" + d.note : ""}`,
+  });
+}
+
 export async function fetchFeedPosts(
   currentUserId: string,
   activeCompanyId?: string | null,
@@ -85,6 +99,9 @@ export async function fetchFeedPosts(
   limit = 15,
   accessToken?: string,
 ): Promise<Post[]> {
+  let status = 0;
+  let rawCount = -1;
+  let tokenPresent = false;
   try {
     // Use the authoritative API server endpoint for shadowban enforcement.
     // The server filters using the admin Supabase client; clients cannot bypass this.
@@ -94,17 +111,38 @@ export async function fetchFeedPosts(
     // within code triggered by onAuthStateChange, which still holds the
     // supabase-js internal auth lock — causing a deadlock / indefinite hang
     // that leaves the feed skeleton visible forever.
-    const token = accessToken ?? (await getSessionSafe()).data.session?.access_token;
-    if (!token) return [];
+    let token = accessToken ?? (await getSessionSafe()).data.session?.access_token;
+    if (!token) {
+      // No token in hand — the in-memory cache may not be seeded yet (slow iOS
+      // boot / stalled getSession). Force one real refresh before giving up:
+      // loadPosts does NOT re-run when the token later arrives, so returning []
+      // here would otherwise leave the feed empty until a manual refresh.
+      token = (await refreshAccessToken()) ?? undefined;
+      if (!token) { reportFeedDiag({ tokenPresent: false, status, rawCount, mapped: 0, offset, note: "no-token" }); return []; }
+    }
+    tokenPresent = true;
 
     const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
-    const res = await guardedFetch(`${API_URL}/feed/posts?${params}`, {
+    let res = await guardedFetch(`${API_URL}/feed/posts?${params}`, {
       headers: { Authorization: `Bearer ${token}` },
     });
-    if (!res.ok) return [];
+
+    // A 401 means the token we sent is stale/expired — common on the very first
+    // feed load right after boot. Refresh once and retry before giving up.
+    if (res.status === 401) {
+      const fresh = await refreshAccessToken();
+      if (fresh) {
+        res = await guardedFetch(`${API_URL}/feed/posts?${params}`, {
+          headers: { Authorization: `Bearer ${fresh}` },
+        });
+      }
+    }
+    status = res.status;
+    if (!res.ok) { reportFeedDiag({ tokenPresent, status, rawCount, mapped: 0, offset, note: "not-ok" }); return []; }
 
     const { posts: rawPosts } = await res.json() as { posts: RawPostRow[] };
-    if (!rawPosts?.length) return [];
+    rawCount = rawPosts?.length ?? 0;
+    if (!rawPosts?.length) { reportFeedDiag({ tokenPresent, status, rawCount, mapped: 0, offset }); return []; }
 
     const postIds = rawPosts.map((p) => p.id);
     const userIds = [...new Set(rawPosts.map((p) => p.user_id).filter(Boolean))];
@@ -124,7 +162,7 @@ export async function fetchFeedPosts(
     const likedMap = new Map(((likedRes.data ?? []) as LikeRow[]).map((l) => [l.post_id, l.reaction_type ?? null] as const));
     const bookmarkedIds = new Set(((bookmarkRes.data ?? []) as BookmarkRow[]).map((b) => b.post_id));
 
-    return (await attachAuthorsToPosts(rawPosts, profileMap, companyMap)).map((post) => {
+    const mapped = (await attachAuthorsToPosts(rawPosts, profileMap, companyMap)).map((post) => {
       let poll = post.poll ?? null;
       if (poll) {
         const indices = normalizePollIndices(poll.user_votes, currentUserId);
@@ -132,7 +170,12 @@ export async function fetchFeedPosts(
       }
       return { ...post, poll, is_liked: likedMap.has(post.id), reaction_type: likedMap.get(post.id) ?? null, is_bookmarked: bookmarkedIds.has(post.id) } as unknown as Post;
     });
+    // Success telemetry: if this fires with mapped > 0 but the screen is still
+    // empty on iOS, the data path is fine and the culprit is the render layer.
+    reportFeedDiag({ tokenPresent, status, rawCount, mapped: mapped.length, offset });
+    return mapped;
   } catch (e) {
+    reportFeedDiag({ tokenPresent, status, rawCount, mapped: 0, offset, note: "throw:" + String(e instanceof Error ? e.message : e).slice(0, 80) });
     if (isNetworkError(e)) throw e;
     console.warn("fetchFeedPosts:", e);
     return [];

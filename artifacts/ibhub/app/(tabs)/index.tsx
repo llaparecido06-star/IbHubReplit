@@ -186,6 +186,10 @@ export default function FeedScreen() {
   const sessionTokenRef = useRef(session?.access_token);
   sessionTokenRef.current = session?.access_token;
 
+  // Guards the one-shot empty-feed retry in loadPosts so it fires at most once
+  // per mount, not on every loadPosts re-run (e.g. when activeCompany changes).
+  const emptyFeedRetriedRef = useRef(false);
+
   const profileAreasRef = useRef<string[]>(profile?.areas_of_expertise ?? []);
   profileAreasRef.current = profile?.areas_of_expertise ?? [];
 
@@ -281,7 +285,17 @@ export default function FeedScreen() {
       try {
         // Use sessionTokenRef so a new JWT (TOKEN_REFRESHED) does NOT recreate
         // this callback and re-fire the loadPosts useEffect every token refresh.
-        const realPosts = await API.fetchFeedPosts(user.id, activeCompany?.id, 0, FEED_PAGE_SIZE, sessionTokenRef.current);
+        let realPosts = await API.fetchFeedPosts(user.id, activeCompany?.id, 0, FEED_PAGE_SIZE, sessionTokenRef.current);
+        // The feed is a global chronological list, so 0 posts on the first load
+        // almost always means a transient failure (token not ready yet, or a 401
+        // right after boot) rather than a genuinely empty feed. Retry ONCE after
+        // a short delay — loadPosts itself does not re-run when the token later
+        // arrives, so without this the feed can stay empty until a manual refresh.
+        if (realPosts.length === 0 && !emptyFeedRetriedRef.current) {
+          emptyFeedRetriedRef.current = true;
+          await new Promise((r) => setTimeout(r, 2500));
+          realPosts = await API.fetchFeedPosts(user.id, activeCompany?.id, 0, FEED_PAGE_SIZE, sessionTokenRef.current);
+        }
         if (realPosts.length > 0) {
           setPosts(realPosts);
           feedOffsetRef.current = realPosts.length;
@@ -1270,7 +1284,7 @@ export default function FeedScreen() {
         initialNumToRender={5}
         maxToRenderPerBatch={3}
         windowSize={7}
-        removeClippedSubviews={Platform.OS !== "web"}
+        removeClippedSubviews={Platform.OS === "android"}
         viewabilityConfigCallbackPairs={viewabilityConfigCallbackPairs}
         onEndReached={loadMorePosts}
         onEndReachedThreshold={0.3}
