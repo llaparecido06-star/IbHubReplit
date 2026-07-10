@@ -46,10 +46,11 @@ export async function fetchUserCompanyPages(userId: string): Promise<CompanyPage
     if (ownedErr) console.warn("fetchUserCompanyPages owned:", ownedErr.message ?? ownedErr);
 
     // Pages where user is an admin/member — include role
-    const { data: memberships } = await supabase
+    const { data: memberships, error: membersErr } = await supabase
       .from("company_page_admins")
       .select("company_id, role")
       .eq("user_id", userId);
+    if (membersErr) console.warn("fetchUserCompanyPages memberships:", membersErr.message ?? membersErr);
 
     const membershipMap = new Map<string, string>(
       (memberships ?? []).map((m: any) => [m.company_id, m.role])
@@ -57,11 +58,12 @@ export async function fetchUserCompanyPages(userId: string): Promise<CompanyPage
     const adminIds = [...membershipMap.keys()];
     let adminPages: CompanyPage[] = [];
     if (adminIds.length > 0) {
-      const { data: adminData } = await supabase
+      const { data: adminData, error: adminErr } = await supabase
         .from("company_pages")
         .select(COMPANY_PAGE_SELECT)
         .in("id", adminIds)
         .order("created_at", { ascending: true });
+      if (adminErr) console.warn("fetchUserCompanyPages admin pages:", adminErr.message ?? adminErr);
       adminPages = ((adminData ?? []) as CompanyPage[]).map(p => ({
         ...p,
         userRole: (membershipMap.get(p.id) as CompanyPage["userRole"]) ?? "visualizador",

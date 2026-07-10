@@ -1848,11 +1848,7 @@ export default function FeedScreen() {
               style={styles.accountRow}
               onPress={() => {
                 setShowAccountMenu(false);
-                if (activeCompany) {
-                  router.push(`/manage-business-page?id=${activeCompany.id}` as any);
-                } else {
-                  Alert.alert(t("feed.account_none_active_title"), t("feed.account_none_active_msg"));
-                }
+                router.push("/my-companies" as any);
               }}
             >
               <Feather name="briefcase" size={20} color={colors.gold} />
