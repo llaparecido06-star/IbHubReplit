@@ -24,3 +24,5 @@
 - [iOS early-boot checkpoints + early-network hang risk](ios-early-boot-checkpoints-technique.md) — get native signal via POSIX-file checkpoints + ExpoAppDelegateSubscriber; never fire live network/XPC from a broad exception-reaction path (can hang boot forever, zero signal).
 - [EXPO_PUBLIC inlining fallback](expo-public-env-inlining-fallback.md) — iOS EAS builds can silently skip env inlining; all EXPO_PUBLIC_* reads must go through constants/backendConfig.ts with prod fallbacks.
 - [iOS-only empty feed](ios-feed-empty-removeclippedsubviews.md) — FlatList removeClippedSubviews must be android-only on Fabric iOS; ALSO fetchFeedPosts returns [] silently + loadPosts never re-runs on token arrival; fix both.
+- [Sandbox hides secret values](sandbox-hides-secret-values.md) — code_execution can't read secret VALUES (viewEnvVars=booleans, process.env undefined); run a Node script via bash where process.env is real. OpenAI = Replit proxy (AI_INTEGRATIONS_OPENAI_*), no raw key.
+- [ibhub i18n translation](ibhub-i18n-translation.md) — pt-BR.ts is master, es complete, en/fr/it AI-generated; fallback=pt-BR so missing keys show Portuguese; web+landing have no i18n yet.
