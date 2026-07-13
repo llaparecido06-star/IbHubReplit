@@ -217,14 +217,13 @@ export default function LandingPage() {
       {/* ── Navbar ─────────────────────────── */}
       <nav style={{
         backgroundColor: white,
-        borderBottom: "1px solid #eaeae5",
         padding: isMobile ? "0 16px" : "0 32px",
         display: "flex", alignItems: "center", justifyContent: "space-between",
         height: 58, position: "sticky", top: 0, zIndex: 200,
         flexWrap: "wrap",
       }}>
         {/* Logo */}
-        <img src={`${import.meta.env.BASE_URL}logo-ibhub.png`} alt="ibhub" style={{ height: 28, objectFit: "contain" }} />
+        <img src={`${import.meta.env.BASE_URL}logo-ibhub.png`} alt="ibhub" style={{ height: 40, objectFit: "contain" }} />
 
         {isMobile ? (
           /* ── Mobile: Entrar + Hambúrguer ── */
@@ -290,7 +289,7 @@ export default function LandingPage() {
       {/* ── Hero ───────────────────────────── */}
       <section style={{
         backgroundColor: navy,
-        padding: isMobile ? "72px 24px 60px" : "80px 48px 72px",
+        padding: isMobile ? "52px 24px 44px" : "48px 48px 48px",
         position: "relative",
         overflow: "hidden",
       }}>
@@ -321,7 +320,7 @@ export default function LandingPage() {
               display: "inline-flex", alignItems: "center", gap: 8,
               backgroundColor: "rgba(255,255,255,0.06)",
               border: "1px solid rgba(255,255,255,0.12)",
-              borderRadius: 100, padding: "7px 18px", marginBottom: 32,
+              borderRadius: 100, padding: "7px 18px", marginBottom: 20,
             }}>
               <svg width="14" height="14" fill="none" stroke={gold} strokeWidth="2" viewBox="0 0 24 24">
                 <path d="M8 22H5a2 2 0 0 1-2-2V6l3-3h14a2 2 0 0 1 2 2v5"/><circle cx="16" cy="16" r="6"/>
@@ -331,9 +330,9 @@ export default function LandingPage() {
 
             {/* headline */}
             <h1 style={{
-              fontSize: isMobile ? "clamp(38px, 10vw, 52px)" : "clamp(42px, 5vw, 68px)",
+              fontSize: isMobile ? "clamp(34px, 10vw, 48px)" : "clamp(38px, 4.5vw, 60px)",
               fontWeight: 900, lineHeight: 1.08,
-              color: white, letterSpacing: -1.5, margin: "0 0 22px",
+              color: white, letterSpacing: -1.5, margin: "0 0 16px",
             }}>
               Conecte-se ao<br />mundo do<br />
               <span style={{ color: gold }}>vinho profissional</span>
@@ -341,8 +340,8 @@ export default function LandingPage() {
 
             {/* subtitle */}
             <p style={{
-              fontSize: 17, color: "rgba(255,255,255,0.62)", lineHeight: 1.75,
-              maxWidth: 480, margin: isMobile ? "0 auto 36px" : "0 0 36px",
+              fontSize: 16, color: "rgba(255,255,255,0.62)", lineHeight: 1.65,
+              maxWidth: 480, margin: isMobile ? "0 auto 24px" : "0 0 24px",
             }}>
               A plataforma onde sommeliers, produtores, importadores e entusiastas
               se encontram para networking, dados de mercado e oportunidades de negócio.
@@ -369,7 +368,7 @@ export default function LandingPage() {
 
             {/* social proof numbers */}
             <div style={{
-              display: "flex", alignItems: "center", gap: 0, marginTop: 40, flexWrap: "wrap",
+              display: "flex", alignItems: "center", gap: 0, marginTop: 24, flexWrap: "wrap",
               justifyContent: isMobile ? "center" : "flex-start",
               background: "rgba(255,255,255,0.04)",
               border: "1px solid rgba(255,255,255,0.10)",
@@ -395,7 +394,7 @@ export default function LandingPage() {
 
             {/* app store badges */}
             <div style={{
-              display: "flex", gap: 12, marginTop: 24, flexWrap: "wrap",
+              display: "flex", gap: 12, marginTop: 14, flexWrap: "wrap",
               justifyContent: isMobile ? "center" : "flex-start",
             }}>
               {[
