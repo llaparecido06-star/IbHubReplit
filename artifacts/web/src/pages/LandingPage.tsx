@@ -251,7 +251,7 @@ export default function LandingPage() {
             <svg width="14" height="14" fill="none" stroke={gold} strokeWidth="2" viewBox="0 0 24 24">
               <path d="M8 22H5a2 2 0 0 1-2-2V6l3-3h14a2 2 0 0 1 2 2v5"/><circle cx="16" cy="16" r="6"/>
             </svg>
-            <span style={{ color: "rgba(255,255,255,0.85)", fontSize: 13, fontWeight: 600 }}>A rede profissional do vinho</span>
+            <span style={{ color: "rgba(255,255,255,0.85)", fontSize: 13, fontWeight: 600 }}>A rede do vinho</span>
           </div>
 
           {/* headline */}
