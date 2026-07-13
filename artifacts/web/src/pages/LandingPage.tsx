@@ -445,13 +445,13 @@ export default function LandingPage() {
       </section>
 
       {/* ── Features ───────────────────────── */}
-      <section id="recursos" style={{ padding: "96px 24px", backgroundColor: bg }}>
+      <section id="recursos" style={{ padding: isMobile ? "56px 24px" : "64px 24px 56px", backgroundColor: bg }}>
         <div style={{ maxWidth: 1080, margin: "0 auto" }}>
-          <div style={{ textAlign: "center", marginBottom: 72 }}>
-            <h2 style={{ fontSize: 36, fontWeight: 900, color: navy, marginBottom: 14, letterSpacing: -0.5 }}>
+          <div style={{ textAlign: "center", marginBottom: 48 }}>
+            <h2 style={{ fontSize: isMobile ? 28 : 34, fontWeight: 900, color: navy, marginBottom: 10, letterSpacing: -0.5 }}>
               Tudo que você precisa em um só lugar
             </h2>
-            <p style={{ fontSize: 16, color: "#7a8494", maxWidth: 520, margin: "0 auto", lineHeight: 1.65 }}>
+            <p style={{ fontSize: 15, color: "#7a8494", maxWidth: 500, margin: "0 auto", lineHeight: 1.6 }}>
               Ferramentas projetadas para profissionais do vinho crescerem sua rede e seus negócios.
             </p>
           </div>
@@ -477,16 +477,16 @@ export default function LandingPage() {
               display: "flex",
               flexDirection: isMobile ? "column" : reverse ? "row-reverse" : "row",
               alignItems: "center",
-              gap: isMobile ? 32 : 64,
-              marginBottom: 80,
+              gap: isMobile ? 24 : 48,
+              marginBottom: isMobile ? 40 : 56,
             }}>
               {/* screenshot */}
               <div style={{ flexShrink: 0, display: "flex", justifyContent: "center" }}>
                 <div style={{
-                  width: isMobile ? 220 : 260,
-                  borderRadius: 28,
+                  width: isMobile ? 200 : 240,
+                  borderRadius: 24,
                   overflow: "hidden",
-                  boxShadow: "0 24px 64px rgba(0,0,0,0.14), 0 2px 8px rgba(0,0,0,0.06)",
+                  boxShadow: "0 20px 56px rgba(0,0,0,0.13), 0 2px 8px rgba(0,0,0,0.06)",
                   border: "1px solid #eaeae5",
                 }}>
                   <img
@@ -503,31 +503,31 @@ export default function LandingPage() {
                   backgroundColor: `${gold}18`,
                   color: "#8a6420",
                   fontSize: 12, fontWeight: 700, letterSpacing: 0.5,
-                  padding: "5px 14px", borderRadius: 100, marginBottom: 16,
+                  padding: "4px 12px", borderRadius: 100, marginBottom: 12,
                 }}>{badge}</div>
-                <h3 style={{ fontSize: isMobile ? 24 : 30, fontWeight: 900, color: navy, marginBottom: 14, letterSpacing: -0.5 }}>{title}</h3>
-                <p style={{ fontSize: 16, color: "#6a7585", lineHeight: 1.75, margin: 0 }}>{desc}</p>
+                <h3 style={{ fontSize: isMobile ? 22 : 27, fontWeight: 900, color: navy, marginBottom: 10, letterSpacing: -0.5 }}>{title}</h3>
+                <p style={{ fontSize: 15, color: "#6a7585", lineHeight: 1.7, margin: 0 }}>{desc}</p>
               </div>
             </div>
           ))}
 
           {/* ── Feature cards (remaining) ── */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 20 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 16 }}>
             {FEATURES.slice(2).map((f) => (
               <div key={f.title} style={{
                 backgroundColor: white,
                 border: "1px solid #eaeae5",
                 borderRadius: 14,
-                padding: "28px 24px",
+                padding: "22px 20px",
               }}>
                 <div style={{
-                  width: 52, height: 52, borderRadius: 12,
+                  width: 46, height: 46, borderRadius: 11,
                   backgroundColor: `${gold}14`,
                   display: "flex", alignItems: "center", justifyContent: "center",
-                  marginBottom: 18,
+                  marginBottom: 14,
                 }}>{f.svg}</div>
-                <h3 style={{ fontSize: 17, fontWeight: 800, color: navy, marginBottom: 8 }}>{f.title}</h3>
-                <p style={{ fontSize: 14, color: "#7a8494", lineHeight: 1.65, margin: 0 }}>{f.desc}</p>
+                <h3 style={{ fontSize: 16, fontWeight: 800, color: navy, marginBottom: 6 }}>{f.title}</h3>
+                <p style={{ fontSize: 13.5, color: "#7a8494", lineHeight: 1.6, margin: 0 }}>{f.desc}</p>
               </div>
             ))}
           </div>
