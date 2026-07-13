@@ -356,6 +356,16 @@ export default function AdminDashboard() {
           </div>
         ) : stats ? (
           <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+            {(() => {
+              // Derive today/yesterday counts from the same growth array that
+              // powers the daily table — guarantees both displays are identical.
+              const _now = new Date();
+              const todayStr = localDateStr(_now);
+              const yesterdayStr = localDateStr(new Date(_now.getTime() - 24 * 60 * 60 * 1000));
+              const todayCount = growth.find((g) => g.date === todayStr)?.count ?? 0;
+              const yesterdayCount = growth.find((g) => g.date === yesterdayStr)?.count ?? 0;
+              return (
+            <>
 
             {/* Row 1 — Cadastros em destaque */}
             <div>
@@ -367,17 +377,17 @@ export default function AdminDashboard() {
                   icon="🟡"
                   iconBg="#fef3c7"
                   label="Hoje"
-                  value={stats.todaySignups}
-                  sub="cadastros nas últimas 24h"
-                  delta={deltaLabel(stats.todaySignups, stats.yesterdaySignups)}
-                  deltaColor={deltaColor(stats.todaySignups, stats.yesterdaySignups)}
+                  value={todayCount}
+                  sub="cadastros hoje"
+                  delta={deltaLabel(todayCount, yesterdayCount)}
+                  deltaColor={deltaColor(todayCount, yesterdayCount)}
                   highlight
                 />
                 <KpiCard
                   icon="📅"
                   iconBg="#fef3c7"
                   label="Ontem"
-                  value={stats.yesterdaySignups}
+                  value={yesterdayCount}
                   sub="cadastros no dia anterior"
                 />
                 <KpiCard
@@ -494,6 +504,7 @@ export default function AdminDashboard() {
               </div>
             </div>
 
+            </> ); })()}
           </div>
         ) : null}
       </div>
