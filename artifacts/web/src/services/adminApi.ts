@@ -234,17 +234,16 @@ export async function fetchPostsByType(): Promise<PostsByTypePoint[]> {
 // ─── Users ────────────────────────────────────────────────────────────────────
 
 export async function fetchAdminUsers(search?: string): Promise<AdminUser[]> {
-  try {
-    const url = search
-      ? `/admin/users?search=${encodeURIComponent(search)}&limit=200`
-      : `/admin/users?limit=200`;
-    const res = await adminFetch(url);
-    if (!res.ok) throw new Error(await res.text());
-    const json = await res.json() as { users: AdminUser[] };
-    return json.users ?? [];
-  } catch {
-    return [];
+  const url = search
+    ? `/admin/users?search=${encodeURIComponent(search)}&limit=200`
+    : `/admin/users?limit=200`;
+  const res = await adminFetch(url);
+  if (!res.ok) {
+    const body = await res.text().catch(() => res.statusText);
+    throw new Error(`Erro ${res.status}: ${body}`);
   }
+  const json = await res.json() as { users: AdminUser[] };
+  return json.users ?? [];
 }
 
 export async function banUser(userId: string, ban: boolean): Promise<boolean> {

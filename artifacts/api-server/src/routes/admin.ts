@@ -27,7 +27,7 @@ async function requireAdmin(req: Request, res: Response): Promise<string | null>
     return null;
   }
   const token = authHeader.slice(7);
-  const { data: userData, error: userError } = await supabaseAnon.auth.getUser(token);
+  const { data: userData, error: userError } = await supabaseAdmin.auth.getUser(token);
   if (userError || !userData?.user) {
     res.status(401).json({ error: "Invalid or expired token" });
     return null;
