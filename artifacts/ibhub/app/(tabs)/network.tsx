@@ -186,9 +186,6 @@ const FALLBACK: Record<Period, API.MarketOverview> = {
   },
 };
 
-const SCREEN_W_NET = Dimensions.get("window").width;
-const IDEAL_CARD_W = SCREEN_W_NET - 32;
-
 function NetworkPostVideo({ uri, isVisible, onUserPlay, onSwipeNext, onSwipeBack, playToken }: {
   uri: string;
   isVisible: boolean;
@@ -197,10 +194,11 @@ function NetworkPostVideo({ uri, isVisible, onUserPlay, onSwipeNext, onSwipeBack
   onSwipeBack?: () => void;
   playToken: number;
 }) {
+  const { width: screenW } = useWindowDimensions();
   return (
     <FeedVideo
       uri={uri}
-      width={IDEAL_CARD_W}
+      width={screenW - 32}
       isVisible={isVisible}
       onUserPlay={onUserPlay}
       onSwipeNext={onSwipeNext}
@@ -463,8 +461,6 @@ function KPICard({ kpi, colors }: { kpi: API.MarketKPI; colors: any }) {
 
 // ─── Slide Viewer Modal ────────────────────────────────────────────────────────
 
-const SCREEN_W = Dimensions.get("window").width;
-
 function SlideViewerModal({
   visible,
   presentation,
@@ -480,6 +476,7 @@ function SlideViewerModal({
 }) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  const { width: screenW } = useWindowDimensions();
   const [slides, setSlides]   = useState<API.PresentationSlide[]>([]);
   const [total, setTotal]     = useState(0);
   const [unlocked, setUnlocked] = useState(0);
@@ -504,8 +501,8 @@ function SlideViewerModal({
   const renderSlide = ({ item, index }: { item: API.PresentationSlide; index: number }) => {
     if (item.locked || !item.url) {
       return (
-        <View style={[sliderStyles.slide, { width: SCREEN_W }]}>
-          <View style={[sliderStyles.lockedSlide, { backgroundColor: colors.background }]}>
+        <View style={[sliderStyles.slide, { width: screenW }]}>
+          <View style={[sliderStyles.lockedSlide, { backgroundColor: colors.background, width: screenW }]}>
             <View style={[sliderStyles.lockIconBox, { backgroundColor: colors.gold + "15" }]}>
               <Feather name="lock" size={36} color={colors.gold} />
             </View>
@@ -523,10 +520,10 @@ function SlideViewerModal({
     }
 
     return (
-      <View style={[sliderStyles.slide, { width: SCREEN_W }]}>
+      <View style={[sliderStyles.slide, { width: screenW }]}>
         <Image
           source={{ uri: item.url }}
-          style={sliderStyles.slideImage}
+          style={[sliderStyles.slideImage, { width: screenW }]}
           resizeMode="contain"
         />
         <TouchableOpacity
@@ -585,10 +582,10 @@ function SlideViewerModal({
             pagingEnabled
             showsHorizontalScrollIndicator={false}
             onMomentumScrollEnd={(e) => {
-              const idx = Math.round(e.nativeEvent.contentOffset.x / SCREEN_W);
+              const idx = Math.round(e.nativeEvent.contentOffset.x / screenW);
               setCurrentIdx(idx);
             }}
-            getItemLayout={(_, index) => ({ length: SCREEN_W, offset: SCREEN_W * index, index })}
+            getItemLayout={(_, index) => ({ length: screenW, offset: screenW * index, index })}
             bounces={false}
           />
         )}
@@ -606,9 +603,9 @@ const sliderStyles = StyleSheet.create({
   pageIndicator:   { fontSize: 13, color: "#9ca3af", fontWeight: "600" },
   loadingBox:      { flex: 1, alignItems: "center", justifyContent: "center", gap: 8 },
   slide:           { flex: 1, alignItems: "center", justifyContent: "center", position: "relative" },
-  slideImage:      { width: SCREEN_W, flex: 1 },
+  slideImage:      { flex: 1 },
   slideOverlay:    { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "transparent" },
-  lockedSlide:     { flex: 1, width: SCREEN_W, alignItems: "center", justifyContent: "center", gap: 14, padding: 32 },
+  lockedSlide:     { flex: 1, alignItems: "center", justifyContent: "center", gap: 14, padding: 32 },
   lockIconBox:     { width: 80, height: 80, borderRadius: 20, alignItems: "center", justifyContent: "center" },
   lockedTitle:     { fontSize: 20, fontWeight: "800" },
   lockedSub:       { fontSize: 14, textAlign: "center", lineHeight: 20 },
@@ -2670,6 +2667,7 @@ function MarketPostCardMobile({ post: initialPost, userId, onLikeToggle, colors,
   playToken: number;
 }) {
   const { t } = useTranslation();
+  const { width: screenW } = useWindowDimensions();
   const [post,           setPost]           = useState<API.MarketPost>(initialPost);
   const [showComments,   setShowComments]   = useState(false);
   const [showLikers,     setShowLikers]     = useState(false);
@@ -2731,7 +2729,7 @@ function MarketPostCardMobile({ post: initialPost, userId, onLikeToggle, colors,
       </LinkText>
 
       {post.image_url ? (
-        <AdaptiveImage uri={post.image_url} width={IDEAL_CARD_W} style={{ borderRadius: 0 }} />
+        <AdaptiveImage uri={post.image_url} width={screenW - 32} style={{ borderRadius: 0 }} />
       ) : null}
       {post.video_url ? (
         <NetworkPostVideo

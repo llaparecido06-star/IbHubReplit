@@ -6,7 +6,6 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Animated,
   AppState,
-  Dimensions,
   PanResponder,
   StyleProp,
   StyleSheet,
@@ -18,10 +17,6 @@ import {
 } from "react-native";
 import { Feather } from "@/components/ui/Icon";
 
-const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get("window");
-// Cap portrait videos at 72 % of screen height — tall enough to feel immersive,
-// short enough that the card below remains visible during scroll.
-const DEFAULT_MAX_HEIGHT = Math.round(SCREEN_H * 0.72);
 const GOLD = "#c9a84c";
 
 function fmtTime(s: number) {
@@ -61,7 +56,7 @@ export interface FeedVideoProps {
 export function FeedVideo({
   uri,
   isVisible = true,
-  width = SCREEN_W,
+  width,
   maxHeight,
   startMuted = true,
   containerStyle,
@@ -70,7 +65,8 @@ export function FeedVideo({
   onSwipeBack,
   playToken = 0,
 }: FeedVideoProps) {
-  const { height: screenH } = useWindowDimensions();
+  const { width: screenW, height: screenH } = useWindowDimensions();
+  const effectiveWidth = width ?? screenW;
   const effectiveMaxHeight = maxHeight ?? Math.round(screenH * 0.72);
   const [aspectRatio, setAspectRatio] = useState<number>(16 / 9);
   const [playing, setPlaying] = useState(false);
@@ -254,13 +250,13 @@ export function FeedVideo({
   // `contentFit="cover"` fills the frame completely so there are no black bars.
   const isPortrait = aspectRatio < 1;
   const displayRatio = isPortrait ? 4 / 5 : 16 / 9;
-  const containerHeight = Math.min(width / displayRatio, effectiveMaxHeight);
+  const containerHeight = Math.min(effectiveWidth / displayRatio, effectiveMaxHeight);
   const fillWidth = duration > 0 ? (currentTime / duration) * barWidth : 0;
 
   return (
     <View
       {...panResponder.panHandlers}
-      style={[styles.container, { width, height: containerHeight }, containerStyle]}
+      style={[styles.container, { width: effectiveWidth, height: containerHeight }, containerStyle]}
     >
       <VideoView
         ref={videoViewRef}
