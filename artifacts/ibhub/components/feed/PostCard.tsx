@@ -1,6 +1,7 @@
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import { FeedVideo } from "@/components/feed/FeedVideo";
+import { useImageViewer } from "@/components/ui/ImageViewer";
 import React, { useEffect, useRef, useState } from "react";
 import {
   Alert,
@@ -196,7 +197,7 @@ export function AdaptiveImage({
   );
 }
 
-function ImageCarousel({ imageUrls }: { imageUrls: string[] }) {
+function ImageCarousel({ imageUrls, onImagePress }: { imageUrls: string[]; onImagePress?: (index: number) => void }) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [carouselHeight, setCarouselHeight] = useState(IMG_DEFAULT_HEIGHT);
 
@@ -207,11 +208,13 @@ function ImageCarousel({ imageUrls }: { imageUrls: string[] }) {
 
   if (imageUrls.length === 1) {
     return (
-      <AdaptiveImage
-        uri={imageUrls[0]}
-        priority="high"
+      <TouchableOpacity
+        activeOpacity={0.92}
+        onPress={() => onImagePress?.(0)}
         style={{ marginTop: 10 }}
-      />
+      >
+        <AdaptiveImage uri={imageUrls[0]} priority="high" />
+      </TouchableOpacity>
     );
   }
 
@@ -225,23 +228,28 @@ function ImageCarousel({ imageUrls }: { imageUrls: string[] }) {
         style={[styles.carouselScroll, { height: carouselHeight }]}
       >
         {imageUrls.map((uri, i) => (
-          <Image
+          <TouchableOpacity
             key={uri}
-            source={{ uri }}
-            style={{ width: IMG_WIDTH, height: carouselHeight, borderRadius: 12, backgroundColor: "#f0f0f0" }}
-            contentFit="contain"
-            cachePolicy="memory-disk"
-            recyclingKey={uri}
-            onLoad={(e) => {
-              if (i === 0) {
-                const { width: w, height: h } = e.source;
-                if (w > 0 && h > 0) {
-                  setCarouselHeight(Math.round(Math.min(IMG_WIDTH * (h / w), IMG_MAX_HEIGHT)));
+            activeOpacity={0.92}
+            onPress={() => onImagePress?.(i)}
+          >
+            <Image
+              source={{ uri }}
+              style={{ width: IMG_WIDTH, height: carouselHeight, borderRadius: 12, backgroundColor: "#f0f0f0" }}
+              contentFit="contain"
+              cachePolicy="memory-disk"
+              recyclingKey={uri}
+              onLoad={(e) => {
+                if (i === 0) {
+                  const { width: w, height: h } = e.source;
+                  if (w > 0 && h > 0) {
+                    setCarouselHeight(Math.round(Math.min(IMG_WIDTH * (h / w), IMG_MAX_HEIGHT)));
+                  }
                 }
-              }
-            }}
-            priority={i === 0 ? "high" : "normal"}
-          />
+              }}
+              priority={i === 0 ? "high" : "normal"}
+            />
+          </TouchableOpacity>
         ))}
       </ScrollView>
       <View style={styles.dotsRow}>
@@ -259,6 +267,7 @@ export const REPORT_REASONS = ["Spam", "Conteúdo ofensivo", "Informação falsa
 export function PostCard({ post, currentUserId, isVisible = false, onLike, onReact, onBookmark, onComment, onVote, onHide, onBlock, onViewLikes, isLiking = false, onUserPlayVideo, onSwipeNextVideo, onSwipeBackVideo, canSwipeNextVideo = false, canSwipeBackVideo = false, playToken = 0 }: PostCardProps) {
   const colors = useColors();
   const router = useRouter();
+  const { open: openImageViewer, viewer: imageViewerEl } = useImageViewer();
   const [showOptions, setShowOptions]           = useState(false);
   const [showReportModal, setShowReportModal]   = useState(false);
   const [selectedReason, setSelectedReason]     = useState<string | null>(null);
@@ -469,7 +478,10 @@ export function PostCard({ post, currentUserId, isVisible = false, onLike, onRea
         )}
 
         {allImageUrls.length > 0 && (
-          <ImageCarousel imageUrls={allImageUrls} />
+          <ImageCarousel
+            imageUrls={allImageUrls}
+            onImagePress={(i) => openImageViewer(allImageUrls, i)}
+          />
         )}
 
         {post.video_url && (
@@ -651,6 +663,7 @@ export function PostCard({ post, currentUserId, isVisible = false, onLike, onRea
         </Pressable>
       </Modal>
 
+      {imageViewerEl}
     </View>
   );
 }

@@ -10,6 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { useImageViewer } from "@/components/ui/ImageViewer";
 import { Image } from "expo-image";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useRouter } from "expo-router";
@@ -271,7 +272,7 @@ function getImageUrls(post: Post): string[] {
 
 const SCREEN_WIDTH_SMART = Dimensions.get("window").width;
 
-function SmartImage({ url }: { url: string }) {
+function SmartImage({ url, onPress }: { url: string; onPress?: () => void }) {
   const [portrait, setPortrait] = useState<boolean | null>(null);
 
   // Reset orientation state when the URL changes (recycled cells in FlatList).
@@ -281,18 +282,20 @@ function SmartImage({ url }: { url: string }) {
 
   const imgHeight = portrait === null ? 220 : portrait ? Math.round(SCREEN_WIDTH_SMART * (5 / 4)) : 220;
   return (
-    <Image
-      source={{ uri: url }}
-      style={{ width: "100%", height: imgHeight, borderRadius: 10, backgroundColor: "#f0f0f0" }}
-      contentFit="cover"
-      cachePolicy="memory-disk"
-      recyclingKey={url}
-      priority="high"
-      onLoad={(e) => {
-        const { width: w, height: h } = e.source;
-        if (w > 0 && h > 0) setPortrait(h > w);
-      }}
-    />
+    <TouchableOpacity activeOpacity={onPress ? 0.88 : 1} onPress={onPress} disabled={!onPress}>
+      <Image
+        source={{ uri: url }}
+        style={{ width: "100%", height: imgHeight, borderRadius: 10, backgroundColor: "#f0f0f0" }}
+        contentFit="cover"
+        cachePolicy="memory-disk"
+        recyclingKey={url}
+        priority="high"
+        onLoad={(e) => {
+          const { width: w, height: h } = e.source;
+          if (w > 0 && h > 0) setPortrait(h > w);
+        }}
+      />
+    </TouchableOpacity>
   );
 }
 
@@ -391,6 +394,7 @@ export function PostRichContent({ post, onVote }: Props) {
   const colors = useColors();
   const router = useRouter();
   const { user } = useAuth();
+  const { open: openImageViewer, viewer: imageViewerEl } = useImageViewer();
   const postType = detectPostType(post.content ?? "");
   const wineEan = postType === "wine" ? extractEan(post.content ?? "") : null;
   const imageUrls = getImageUrls(post);
@@ -433,7 +437,11 @@ export function PostRichContent({ post, onVote }: Props) {
       {imageUrls.length > 0 && (
         <View style={{ gap: 4, marginTop: 8 }}>
           {imageUrls.slice(0, 4).map((url, i) => (
-            <SmartImage key={`${url}-${i}`} url={url} />
+            <SmartImage
+              key={`${url}-${i}`}
+              url={url}
+              onPress={() => openImageViewer(imageUrls, i)}
+            />
           ))}
         </View>
       )}
@@ -605,6 +613,8 @@ export function PostRichContent({ post, onVote }: Props) {
           </View>
         </View>
       )}
+
+      {imageViewerEl}
 
       {/* ── Poll Voters Modal ── */}
       <Modal visible={showPollVoters} transparent animationType="fade" onRequestClose={() => setShowPollVoters(false)}>

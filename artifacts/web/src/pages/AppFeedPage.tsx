@@ -33,6 +33,7 @@ import { formatRelativeDate } from "@/utils/dateUtils";
 import { LikesModal } from "@/components/feed/LikesModal";
 import VideoPlayer from "@/components/feed/VideoPlayer";
 import { PostActionsBar, reactionEmoji } from "@/components/feed/PostActionsBar";
+import ImageLightbox from "@/components/ImageLightbox";
 
 const GOLD   = "#c9a84c";
 const NAVY   = "#0d1b2a";
@@ -475,6 +476,7 @@ function PostCard({
   onEdit,
   onReport,
   onBlock,
+  onImageClick,
 }: {
   post: Post;
   currentUserId: string;
@@ -487,6 +489,7 @@ function PostCard({
   onEdit?: (postId: string, newContent: string) => void;
   onReport?: (postId: string) => void;
   onBlock?: (authorId: string, authorName: string) => void;
+  onImageClick?: (images: string[], index: number) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
@@ -698,20 +701,35 @@ function PostCard({
       )}
 
       {/* Image */}
-      {post.image_url && (
-        <img src={post.image_url} alt="" style={{ width: "100%", height: "auto", maxHeight: 640, objectFit: "contain", display: "block", backgroundColor: "#f2f3f5" }} />
-      )}
-      {post.image_urls && post.image_urls.length > 0 && !post.image_url && (
-        post.image_urls.length === 1 ? (
-          <img src={post.image_urls[0]} alt="" style={{ width: "100%", height: "auto", maxHeight: 640, objectFit: "contain", display: "block", backgroundColor: "#f2f3f5" }} />
-        ) : (
+      {(() => {
+        const allImages = post.image_urls && post.image_urls.length > 0
+          ? post.image_urls
+          : post.image_url ? [post.image_url] : [];
+        if (allImages.length === 0) return null;
+        if (allImages.length === 1) {
+          return (
+            <img
+              src={allImages[0]}
+              alt=""
+              onClick={() => onImageClick?.(allImages, 0)}
+              style={{ width: "100%", height: "auto", maxHeight: 640, objectFit: "contain", display: "block", backgroundColor: "#f2f3f5", cursor: onImageClick ? "zoom-in" : "default" }}
+            />
+          );
+        }
+        return (
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 2 }}>
-            {post.image_urls.slice(0, 4).map((url, i) => (
-              <img key={i} src={url} alt="" style={{ width: "100%", height: 220, objectFit: "cover" }} />
+            {allImages.slice(0, 4).map((url, i) => (
+              <img
+                key={i}
+                src={url}
+                alt=""
+                onClick={() => onImageClick?.(allImages, i)}
+                style={{ width: "100%", height: 220, objectFit: "cover", cursor: onImageClick ? "zoom-in" : "default" }}
+              />
             ))}
           </div>
-        )
-      )}
+        );
+      })()}
 
       {/* Video */}
       {post.video_url && <VideoPlayer src={post.video_url} />}
@@ -1100,6 +1118,7 @@ export default function AppFeedPage() {
   const [toast, setToast]             = useState<string | null>(null);
   const [blockConfirm, setBlockConfirm] = useState<{ authorId: string; authorName: string } | null>(null);
   const [likesModalPost, setLikesModalPost] = useState<{ id: string; count: number } | null>(null);
+  const [lightbox, setLightbox] = useState<{ images: string[]; index: number } | null>(null);
 
   const userId    = profile?.id ?? user?.id ?? "";
   const firstName = profile?.full_name?.split(" ")[0] ?? "Usuário";
@@ -1371,6 +1390,7 @@ export default function AppFeedPage() {
                   onEdit={handleEditPost}
                   onReport={handleReportPost}
                   onBlock={handleBlockUser}
+                  onImageClick={(images, index) => setLightbox({ images, index })}
                 />
               ))}
               {hasMoreFeed ? (
@@ -1482,6 +1502,13 @@ export default function AppFeedPage() {
             </div>
           </div>
         </div>
+      )}
+      {lightbox && (
+        <ImageLightbox
+          images={lightbox.images}
+          initialIndex={lightbox.index}
+          onClose={() => setLightbox(null)}
+        />
       )}
     </AppShell>
   );

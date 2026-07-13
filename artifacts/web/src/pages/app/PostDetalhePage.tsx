@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { linkifyText } from "@/utils/linkify";
 import { useRoute, useLocation, useSearch } from "wouter";
+import ImageLightbox from "@/components/ImageLightbox";
 import VideoPlayer from "@/components/feed/VideoPlayer";
 import { PostActionsBar } from "@/components/feed/PostActionsBar";
 import { useAuth } from "@/context/AuthContext";
@@ -186,6 +187,7 @@ export default function PostDetalhePage() {
   const [commentText, setCommentText] = useState("");
   const [replyTo, setReplyTo] = useState<{ id: string; name: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [lightbox, setLightbox] = useState<{ images: string[]; index: number } | null>(null);
 
   const load = useCallback(async () => {
     if (!postId) return;
@@ -415,20 +417,35 @@ export default function PostDetalhePage() {
               </div>
             )}
 
-            {post.image_url && (
-              <img src={post.image_url} alt="" style={{ width: "100%", height: "auto", maxHeight: 640, objectFit: "contain", display: "block", backgroundColor: "#f2f3f5", borderRadius: 10, marginBottom: 12 }} />
-            )}
-            {post.image_urls && post.image_urls.length > 0 && !post.image_url && (
-              post.image_urls.length === 1 ? (
-                <img src={post.image_urls[0]} alt="" style={{ width: "100%", height: "auto", maxHeight: 640, objectFit: "contain", display: "block", backgroundColor: "#f2f3f5", borderRadius: 10, marginBottom: 12 }} />
-              ) : (
+            {(() => {
+              const allImages = post.image_urls && post.image_urls.length > 0
+                ? post.image_urls
+                : post.image_url ? [post.image_url] : [];
+              if (allImages.length === 0) return null;
+              if (allImages.length === 1) {
+                return (
+                  <img
+                    src={allImages[0]}
+                    alt=""
+                    onClick={() => setLightbox({ images: allImages, index: 0 })}
+                    style={{ width: "100%", height: "auto", maxHeight: 640, objectFit: "contain", display: "block", backgroundColor: "#f2f3f5", borderRadius: 10, marginBottom: 12, cursor: "zoom-in" }}
+                  />
+                );
+              }
+              return (
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4, marginBottom: 12 }}>
-                  {post.image_urls.slice(0, 4).map((url, i) => (
-                    <img key={i} src={url} alt="" style={{ width: "100%", height: 220, objectFit: "cover", borderRadius: 8 }} />
+                  {allImages.slice(0, 4).map((url, i) => (
+                    <img
+                      key={i}
+                      src={url}
+                      alt=""
+                      onClick={() => setLightbox({ images: allImages, index: i })}
+                      style={{ width: "100%", height: 220, objectFit: "cover", borderRadius: 8, cursor: "zoom-in" }}
+                    />
                   ))}
                 </div>
-              )
-            )}
+              );
+            })()}
           </div>
 
           {/* Video — full card width, outside padding */}
@@ -499,6 +516,13 @@ export default function PostDetalhePage() {
           )}
         </div>
       </div>
+      {lightbox && (
+        <ImageLightbox
+          images={lightbox.images}
+          initialIndex={lightbox.index}
+          onClose={() => setLightbox(null)}
+        />
+      )}
     </AppShell>
   );
 }

@@ -33,6 +33,7 @@ import { sendMentionNotifications, normalizePollIndices } from "@/services/api";
 import { MentionInput } from "@/components/ui/MentionInput";
 import { friendlyErrorMessage } from "@/hooks/useAsyncAction";
 import { Post, AdaptiveImage, REPORT_REASONS } from "@/components/feed/PostCard";
+import { useImageViewer } from "@/components/ui/ImageViewer";
 import { PostActionsBar, buildPostShareUrl, type ReactionType } from "@/components/feed/PostActionsBar";
 import { FeedVideo } from "@/components/feed/FeedVideo";
 import { LikesModal } from "@/components/feed/LikesModal";
@@ -146,6 +147,7 @@ export default function PostDetailScreen() {
   const [showReportModal, setShowReportModal]   = useState(false);
   const [selectedReason, setSelectedReason]     = useState<string | null>(null);
   const [reportSending, setReportSending]       = useState(false);
+  const { open: openImageViewer, viewer: imageViewerEl } = useImageViewer();
 
   const inputRef = useRef<TextInput>(null);
   const listRef = useRef<FlatList>(null);
@@ -662,18 +664,30 @@ export default function PostDetailScreen() {
                   if (imageUrls.length === 0) return null;
                   if (imageUrls.length === 1) {
                     return (
-                      <AdaptiveImage
-                        uri={imageUrls[0]}
-                        width={SCREEN_W - 32}
-                        priority="high"
-                        style={{ borderRadius: 12, marginTop: 8 }}
-                      />
+                      <TouchableOpacity
+                        activeOpacity={0.92}
+                        onPress={() => openImageViewer(imageUrls, 0)}
+                        style={{ marginTop: 8 }}
+                      >
+                        <AdaptiveImage
+                          uri={imageUrls[0]}
+                          width={SCREEN_W - 32}
+                          priority="high"
+                          style={{ borderRadius: 12 }}
+                        />
+                      </TouchableOpacity>
                     );
                   }
                   return (
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 8 }} contentContainerStyle={{ gap: 8 }}>
                       {imageUrls.map((uri, i) => (
-                        <AdaptiveImage key={i} uri={uri} width={SCREEN_W - 80} style={{ borderRadius: 12 }} />
+                        <TouchableOpacity
+                          key={i}
+                          activeOpacity={0.92}
+                          onPress={() => openImageViewer(imageUrls, i)}
+                        >
+                          <AdaptiveImage uri={uri} width={SCREEN_W - 80} style={{ borderRadius: 12 }} />
+                        </TouchableOpacity>
                       ))}
                     </ScrollView>
                   );
@@ -767,6 +781,8 @@ export default function PostDetailScreen() {
           }
         </TouchableOpacity>
       </View>
+
+      {imageViewerEl}
 
       {/* Likes modal */}
       <LikesModal
