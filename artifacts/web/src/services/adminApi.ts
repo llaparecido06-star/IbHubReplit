@@ -117,6 +117,13 @@ export async function fetchAdminStats(): Promise<AdminStats> {
   };
 }
 
+function localDateStr(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${dd}`;
+}
+
 export async function fetchUserGrowth(): Promise<UserGrowthPoint[]> {
   const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
 
@@ -129,7 +136,7 @@ export async function fetchUserGrowth(): Promise<UserGrowthPoint[]> {
   const grouped: Record<string, number> = {};
   if (!error && data) {
     for (const row of data as { created_at: string }[]) {
-      const day = row.created_at.slice(0, 10);
+      const day = localDateStr(new Date(row.created_at));
       grouped[day] = (grouped[day] ?? 0) + 1;
     }
   }
@@ -137,7 +144,7 @@ export async function fetchUserGrowth(): Promise<UserGrowthPoint[]> {
   const result: UserGrowthPoint[] = [];
   for (let i = 29; i >= 0; i--) {
     const d = new Date(Date.now() - i * 24 * 60 * 60 * 1000);
-    const day = d.toISOString().slice(0, 10);
+    const day = localDateStr(d);
     result.push({ date: day, count: grouped[day] ?? 0 });
   }
   return result;

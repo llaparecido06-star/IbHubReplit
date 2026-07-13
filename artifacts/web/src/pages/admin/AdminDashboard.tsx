@@ -37,6 +37,9 @@ const PLAN_COLORS: Record<string, string> = {
 };
 
 function fmt(n: number) { return n.toLocaleString("pt-BR"); }
+function localDateStr(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+}
 
 function deltaLabel(today: number, yesterday: number) {
   if (yesterday === 0) return today > 0 ? `+${today} vs ontem` : "= ontem";
@@ -61,7 +64,7 @@ function AreaLineChart({ data, width = 520 }: { data: UserGrowthPoint[]; width?:
   const CW = width - PL - PR;
   const CH = 120;
   const H = CH + PT + PB;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDateStr(new Date());
 
   if (data.length === 0) {
     return (
@@ -209,7 +212,7 @@ function PlanBreakdownChart({ data, width = 460 }: { data: PlanPoint[]; width?: 
 
 function Last7DaysTable({ growth }: { growth: UserGrowthPoint[] }) {
   const last7 = growth.slice(-7).reverse();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDateStr(new Date());
   const maxCount = Math.max(...last7.map((d) => d.count), 1);
 
   return (
@@ -430,7 +433,7 @@ export default function AdminDashboard() {
 
             {/* Row 4 — Créditos de Mercado IA (resumo) */}
             {creditDaily.length > 0 && (() => {
-              const today = new Date().toISOString().slice(0, 10);
+              const today = localDateStr(new Date());
               const todayRow = creditDaily.find((d) => d.date === today);
               const total30 = creditDaily.reduce((s, d) => s + d.total, 0);
               const aiTotal = creditDaily.reduce((s, d) => s + d.ai_search, 0);
