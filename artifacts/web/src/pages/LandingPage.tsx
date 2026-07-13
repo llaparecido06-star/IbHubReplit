@@ -114,8 +114,8 @@ function PhoneFrame({ src, alt, style = {} }: { src: string; alt: string; style?
   return (
     <div style={{
       width: 252, borderRadius: 44,
-      background: "linear-gradient(160deg, #1e2a3a 0%, #0d1b2a 60%)",
-      border: "2px solid rgba(255,255,255,0.12)",
+      background: "linear-gradient(160deg, #1a1a1a 0%, #0a0a0a 60%)",
+      border: "2px solid rgba(255,255,255,0.14)",
       padding: "12px 9px 10px",
       boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.04)",
       position: "relative",
@@ -124,11 +124,11 @@ function PhoneFrame({ src, alt, style = {} }: { src: string; alt: string; style?
       {/* notch */}
       <div style={{
         width: 80, height: 22, borderRadius: 100,
-        background: "#080f18", margin: "0 auto 8px",
+        background: "#050505", margin: "0 auto 8px",
         display: "flex", alignItems: "center", justifyContent: "center", gap: 5,
       }}>
-        <div style={{ width: 5, height: 5, borderRadius: "50%", background: "#1a2535" }} />
-        <div style={{ width: 9, height: 9, borderRadius: "50%", background: "#1a2535", border: "1.5px solid rgba(255,255,255,0.06)" }} />
+        <div style={{ width: 5, height: 5, borderRadius: "50%", background: "#111" }} />
+        <div style={{ width: 9, height: 9, borderRadius: "50%", background: "#111", border: "1.5px solid rgba(255,255,255,0.06)" }} />
       </div>
       {/* screen */}
       <div style={{ borderRadius: 28, overflow: "hidden", lineHeight: 0 }}>
