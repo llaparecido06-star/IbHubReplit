@@ -109,118 +109,78 @@ const FAQS = [
   { q: "Como funciona o marketplace?", a: "O marketplace B2B do ibhub permite que produtores, importadores e distribuidores negociem diretamente, com visibilidade de preços, regiões e condições comerciais." },
 ];
 
+/* ─── Phone frame helper ────────────────────── */
+function PhoneFrame({ src, alt, style = {} }: { src: string; alt: string; style?: React.CSSProperties }) {
+  return (
+    <div style={{
+      width: 252, borderRadius: 44,
+      background: "linear-gradient(160deg, #1e2a3a 0%, #0d1b2a 60%)",
+      border: "2px solid rgba(255,255,255,0.12)",
+      padding: "12px 9px 10px",
+      boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.04)",
+      position: "relative",
+      ...style,
+    }}>
+      {/* notch */}
+      <div style={{
+        width: 80, height: 22, borderRadius: 100,
+        background: "#080f18", margin: "0 auto 8px",
+        display: "flex", alignItems: "center", justifyContent: "center", gap: 5,
+      }}>
+        <div style={{ width: 5, height: 5, borderRadius: "50%", background: "#1a2535" }} />
+        <div style={{ width: 9, height: 9, borderRadius: "50%", background: "#1a2535", border: "1.5px solid rgba(255,255,255,0.06)" }} />
+      </div>
+      {/* screen */}
+      <div style={{ borderRadius: 28, overflow: "hidden", lineHeight: 0 }}>
+        <img
+          src={src}
+          alt={alt}
+          style={{ width: "100%", display: "block", objectFit: "cover", objectPosition: "top" }}
+        />
+      </div>
+      {/* home bar */}
+      <div style={{ display: "flex", justifyContent: "center", paddingTop: 8 }}>
+        <div style={{ width: 72, height: 3.5, borderRadius: 2, background: "rgba(255,255,255,0.14)" }} />
+      </div>
+    </div>
+  );
+}
+
 /* ─── Phone mockup ──────────────────────────── */
 function PhoneMockup() {
+  const base = import.meta.env.BASE_URL;
   return (
     <div style={{
       position: "relative",
-      width: 270,
+      width: 310,
+      height: 560,
       flexShrink: 0,
-      filter: "drop-shadow(0 40px 80px rgba(0,0,0,0.55)) drop-shadow(0 0 60px rgba(201,168,76,0.18))",
     }}>
-      {/* glow behind phone */}
+      {/* ambient glow */}
       <div style={{
-        position: "absolute", inset: "-20%", borderRadius: "50%",
-        background: "radial-gradient(ellipse at 50% 60%, rgba(114,47,55,0.35) 0%, rgba(201,168,76,0.08) 45%, transparent 70%)",
-        pointerEvents: "none",
+        position: "absolute", inset: "-15%", borderRadius: "50%", pointerEvents: "none",
+        background: "radial-gradient(ellipse at 55% 55%, rgba(114,47,55,0.30) 0%, rgba(201,168,76,0.07) 45%, transparent 70%)",
       }} />
-      {/* phone frame */}
+
+      {/* back phone: feed screenshot, offset left-down, slightly smaller */}
       <div style={{
-        width: 270, borderRadius: 44,
-        background: "linear-gradient(160deg, #1e2a3a 0%, #0d1b2a 60%)",
-        border: "2px solid rgba(255,255,255,0.10)",
-        padding: "14px 10px",
-        position: "relative",
-        boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.04)",
+        position: "absolute", top: 40, left: 0,
+        filter: "drop-shadow(0 24px 48px rgba(0,0,0,0.6))",
+        opacity: 0.82,
+        transform: "scale(0.9) rotate(-4deg)",
+        transformOrigin: "top left",
       }}>
-        {/* notch */}
-        <div style={{
-          width: 90, height: 24, borderRadius: 100,
-          background: "#0a1520", margin: "0 auto 10px",
-          display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
-        }}>
-          <div style={{ width: 6, height: 6, borderRadius: "50%", background: "#1e2a3a" }} />
-          <div style={{ width: 10, height: 10, borderRadius: "50%", background: "#1e2a3a", border: "1.5px solid rgba(255,255,255,0.08)" }} />
-        </div>
-        {/* screen */}
-        <div style={{
-          borderRadius: 30, overflow: "hidden",
-          background: "#0d1b2a",
-          height: 490,
-        }}>
-          {/* app header */}
-          <div style={{
-            background: "#0d1b2a",
-            borderBottom: "1px solid rgba(255,255,255,0.06)",
-            padding: "10px 14px",
-            display: "flex", alignItems: "center", justifyContent: "space-between",
-          }}>
-            <span style={{ color: "#c9a84c", fontWeight: 900, fontSize: 15, letterSpacing: 0.5 }}>ibhub</span>
-            <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-              <div style={{ width: 18, height: 18, borderRadius: "50%", background: "rgba(255,255,255,0.08)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                <div style={{ width: 8, height: 1.5, background: "rgba(255,255,255,0.4)", borderRadius: 2, marginBottom: 2 }} />
-              </div>
-              <div style={{ width: 24, height: 24, borderRadius: "50%", background: "rgba(201,168,76,0.2)", border: "1.5px solid rgba(201,168,76,0.4)" }} />
-            </div>
-          </div>
-          {/* feed content */}
-          <div style={{ padding: "10px 10px 0", display: "flex", flexDirection: "column", gap: 8 }}>
-            {/* post 1 */}
-            <div style={{ background: "rgba(255,255,255,0.04)", borderRadius: 14, border: "1px solid rgba(255,255,255,0.07)", padding: "10px 10px 8px" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 8 }}>
-                <div style={{ width: 28, height: 28, borderRadius: "50%", background: "linear-gradient(135deg, #722f37, #a04050)", flexShrink: 0 }} />
-                <div>
-                  <div style={{ fontSize: 10, fontWeight: 700, color: "rgba(255,255,255,0.9)" }}>Carlos Maia</div>
-                  <div style={{ fontSize: 8.5, color: "rgba(255,255,255,0.4)" }}>Sommelier · São Paulo</div>
-                </div>
-                <div style={{ marginLeft: "auto", background: "rgba(201,168,76,0.15)", border: "1px solid rgba(201,168,76,0.3)", borderRadius: 4, padding: "2px 6px" }}>
-                  <span style={{ fontSize: 7.5, color: "#c9a84c", fontWeight: 700 }}>Sommelier</span>
-                </div>
-              </div>
-              <p style={{ fontSize: 9.5, color: "rgba(255,255,255,0.72)", lineHeight: 1.55, margin: "0 0 8px" }}>
-                Degustei hoje um Barolo 2018 incrível — taninos sedosos, final longo. Recomendo para quem busca vinhos italianos de guarda. 🍷
-              </p>
-              {/* fake wine image bar */}
-              <div style={{
-                height: 90, borderRadius: 10, overflow: "hidden", marginBottom: 8,
-                background: "linear-gradient(135deg, #3a1520 0%, #722f37 40%, #5a1e28 70%, #2a0e16 100%)",
-                display: "flex", alignItems: "center", justifyContent: "center",
-              }}>
-                <svg width="28" height="28" fill="none" stroke="rgba(201,168,76,0.5)" strokeWidth="1.4" viewBox="0 0 24 24">
-                  <path d="M8 3h8l1 9a5 5 0 0 1-10 0L8 3z"/><line x1="12" y1="17" x2="12" y2="21"/><line x1="9" y1="21" x2="15" y2="21"/>
-                </svg>
-              </div>
-              <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 3 }}>
-                  <svg width="11" height="11" fill="#722f37" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-                  <span style={{ fontSize: 8, color: "rgba(255,255,255,0.4)" }}>47</span>
-                </div>
-                <div style={{ display: "flex", alignItems: "center", gap: 3 }}>
-                  <svg width="10" height="10" fill="none" stroke="rgba(255,255,255,0.3)" strokeWidth="2" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-                  <span style={{ fontSize: 8, color: "rgba(255,255,255,0.4)" }}>12</span>
-                </div>
-                <span style={{ fontSize: 7.5, color: "rgba(255,255,255,0.25)", marginLeft: "auto" }}>há 2h</span>
-              </div>
-            </div>
-            {/* post 2 (partial) */}
-            <div style={{ background: "rgba(255,255,255,0.04)", borderRadius: 14, border: "1px solid rgba(255,255,255,0.07)", padding: "10px 10px 12px" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 7 }}>
-                <div style={{ width: 28, height: 28, borderRadius: "50%", background: "linear-gradient(135deg, #1a3a5c, #0d5ca8)", flexShrink: 0 }} />
-                <div>
-                  <div style={{ fontSize: 10, fontWeight: 700, color: "rgba(255,255,255,0.9)" }}>Vinícola Serra</div>
-                  <div style={{ fontSize: 8.5, color: "rgba(255,255,255,0.4)" }}>Produtor · Bento Gonçalves</div>
-                </div>
-              </div>
-              <p style={{ fontSize: 9.5, color: "rgba(255,255,255,0.6)", lineHeight: 1.55, margin: 0 }}>
-                Nova safra disponível para distribuidores! Malbec 2023 com produção...
-              </p>
-            </div>
-          </div>
-        </div>
-        {/* home bar */}
-        <div style={{ display: "flex", justifyContent: "center", paddingTop: 10 }}>
-          <div style={{ width: 80, height: 4, borderRadius: 2, background: "rgba(255,255,255,0.15)" }} />
-        </div>
+        <PhoneFrame src={`${base}screenshot-feed.png`} alt="Feed ibhub" />
+      </div>
+
+      {/* front phone: mercado screenshot */}
+      <div style={{
+        position: "absolute", top: 0, right: 0,
+        filter: "drop-shadow(0 32px 64px rgba(0,0,0,0.65)) drop-shadow(0 0 40px rgba(201,168,76,0.15))",
+        transform: "rotate(3deg)",
+        transformOrigin: "top right",
+      }}>
+        <PhoneFrame src={`${base}screenshot-mercado.jpg`} alt="Mercado ibhub" />
       </div>
     </div>
   );
