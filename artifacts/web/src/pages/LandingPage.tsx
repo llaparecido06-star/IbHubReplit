@@ -448,17 +448,10 @@ export default function LandingPage() {
             },
             {
               img: "screenshot-perfil.jpg",
-              title: "Perfil Profissional Completo",
-              desc: "Mostre suas certificações, experiências e conquistas. Gerencie conexões, acesse sua página empresarial e compartilhe seu QR Code para expandir sua rede no mundo do vinho.",
-              badge: "Networking",
+              title: "Perfis para pessoas e empresas",
+              desc: "Crie seu perfil profissional ou a página da sua empresa. Mostre certificações, portfólio, vagas e conecte-se diretamente com sommeliers, produtores, importadores e distribuidores.",
+              badge: "Perfis & Empresas",
               reverse: !isMobile,
-            },
-            {
-              img: "screenshot-empresa.jpg",
-              title: "Página Empresarial no ibhub",
-              desc: "Crie a presença digital da sua empresa no maior hub de vinhos do Brasil. Publique vagas, portfólio, eventos e mensagens diretas com toda a sua rede de contatos.",
-              badge: "Empresas",
-              reverse: false,
             },
           ].map(({ img, title, desc, badge, reverse }) => (
             <div key={title} style={{
