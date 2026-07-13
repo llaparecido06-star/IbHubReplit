@@ -836,11 +836,12 @@ export async function fetchUserPosts(userId: string, currentUserId?: string): Pr
       .from("posts")
       .select(POST_SELECT)
       .eq("user_id", userId)
+      .is("company_page_id", null)
       .order("created_at", { ascending: false })
       .limit(20);
     if (error || !data || !data.length) return [];
     const postIds = data.map((p: any) => p.id) as string[];
-    const companyPageIds = [...new Set(data.map((p: any) => p.company_page_id).filter(Boolean))] as string[];
+    const companyPageIds: string[] = [];
     const [profileMap, companyPageMap, likedRes, bookmarkRes] = await Promise.all([
       _fetchProfilesMap([userId]),
       _fetchCompanyPagesMap(companyPageIds),
