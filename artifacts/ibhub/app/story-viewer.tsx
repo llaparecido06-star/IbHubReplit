@@ -6,13 +6,13 @@ import { useTranslation } from "react-i18next";
 import {
   Alert,
   Animated,
-  Dimensions,
   GestureResponderEvent,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
+  useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather, MaterialCommunityIcons } from "@/components/ui/Icon";
@@ -26,7 +26,6 @@ import { parseVideoPartInfo } from "@/services/api";
 
 const IMAGE_DURATION = 5000;
 const VIDEO_DURATION = 15000;
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
 
 interface TaggedProfile {
   id: string;
@@ -131,6 +130,7 @@ export default function StoryViewerScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const params = useLocalSearchParams<{ groups: string; groupIndex: string }>();
 
   const groups: StoryGroup[] = (() => {
@@ -261,7 +261,7 @@ export default function StoryViewerScreen() {
       if (dx < 0) goToNext(); else goToPrev();
     } else if (dt < 250 && Math.abs(dx) < 15) {
       // Tap: use the PRESS position (startX) to decide zone, not the release position
-      if (startX < SCREEN_WIDTH / 2) goToPrev(); else goToNext();
+      if (startX < screenWidth / 2) goToPrev(); else goToNext();
     } else {
       startProgress(storyDuration);
     }
@@ -300,7 +300,7 @@ export default function StoryViewerScreen() {
       onResponderGrant={onTouchStart}
       onResponderRelease={onTouchEnd}
     >
-      <View style={styles.frame}>
+      <View style={[styles.frame, { width: screenWidth, height: screenHeight }]}>
         {currentStory.video_url ? (
           <VideoStoryPlayer
             videoUrl={videoPart ? videoPart.baseUrl : currentStory.video_url}
@@ -418,7 +418,7 @@ export default function StoryViewerScreen() {
 
 const styles = StyleSheet.create({
   screen:            { flex: 1, backgroundColor: "#000" },
-  frame:             { width: SCREEN_WIDTH, height: SCREEN_HEIGHT, overflow: "hidden" },
+  frame:             { overflow: "hidden" },
   gradient:          { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,0.18)" },
   topSection:        { paddingHorizontal: 12, gap: 10 },
   progressBars:      { flexDirection: "row", gap: 3, height: 2 },

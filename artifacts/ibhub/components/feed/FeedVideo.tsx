@@ -14,6 +14,7 @@ import {
   TouchableOpacity,
   View,
   ViewStyle,
+  useWindowDimensions,
 } from "react-native";
 import { Feather } from "@/components/ui/Icon";
 
@@ -61,7 +62,7 @@ export function FeedVideo({
   uri,
   isVisible = true,
   width = SCREEN_W,
-  maxHeight = DEFAULT_MAX_HEIGHT,
+  maxHeight,
   startMuted = true,
   containerStyle,
   onUserPlay,
@@ -69,6 +70,8 @@ export function FeedVideo({
   onSwipeBack,
   playToken = 0,
 }: FeedVideoProps) {
+  const { height: screenH } = useWindowDimensions();
+  const effectiveMaxHeight = maxHeight ?? Math.round(screenH * 0.72);
   const [aspectRatio, setAspectRatio] = useState<number>(16 / 9);
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(startMuted);
@@ -251,7 +254,7 @@ export function FeedVideo({
   // `contentFit="cover"` fills the frame completely so there are no black bars.
   const isPortrait = aspectRatio < 1;
   const displayRatio = isPortrait ? 4 / 5 : 16 / 9;
-  const containerHeight = Math.min(width / displayRatio, maxHeight);
+  const containerHeight = Math.min(width / displayRatio, effectiveMaxHeight);
   const fillWidth = duration > 0 ? (currentTime / duration) * barWidth : 0;
 
   return (

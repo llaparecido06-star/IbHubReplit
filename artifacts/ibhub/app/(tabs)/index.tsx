@@ -27,6 +27,7 @@ import {
   TouchableOpacity,
   ViewToken,
   View,
+  useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather, MaterialCommunityIcons } from "@/components/ui/Icon";
@@ -166,6 +167,8 @@ export default function FeedScreen() {
   const [wineObs, setWineObs]                       = useState("");
   const [wineImageUri, setWineImageUri]             = useState<string | null>(null);
 
+  const { width: screenW } = useWindowDimensions();
+  const isTablet = screenW >= 768;
   const topPad    = Platform.OS === "web" ? 0 : insets.top;
   const bottomPad = Platform.OS === "web" ? 84 : 84 + insets.bottom;
   const firstName = profile?.full_name?.split(" ")[0] ?? "você";
@@ -1152,7 +1155,7 @@ export default function FeedScreen() {
       )}
       <FlatList
         ref={flatListRef}
-        style={{ flex: 1 }}
+        style={{ flex: 1, maxWidth: isTablet ? 680 : undefined, alignSelf: isTablet ? "center" : undefined, width: isTablet ? "100%" : undefined }}
         data={posts}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => (
@@ -1954,8 +1957,8 @@ const styles = StyleSheet.create({
   // Add more image button
   addMoreImgBtn:      { width: 100, height: 100, borderRadius: 10, borderWidth: 1.5, borderStyle: "dashed", alignItems: "center", justifyContent: "center" },
   // Wine review modal
-  wineOverlay:        { flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-end" },
-  wineModalKav:       { width: "100%", flex: 1, justifyContent: "flex-end" },
+  wineOverlay:        { flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-end", alignItems: "center" },
+  wineModalKav:       { width: "100%", maxWidth: 520, flex: 1, justifyContent: "flex-end" },
   wineModal:          { borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: "92%", overflow: "hidden", flex: 1 },
   wineHeaderTitle:    { flexDirection: "row", alignItems: "center", gap: 6 },
   wineFieldLabel:     { fontSize: 11, fontWeight: "700", letterSpacing: 0.5, marginBottom: 8 },

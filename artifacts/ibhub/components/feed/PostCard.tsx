@@ -5,7 +5,6 @@ import { useImageViewer } from "@/components/ui/ImageViewer";
 import React, { useEffect, useRef, useState } from "react";
 import {
   Alert,
-  Dimensions,
   Modal,
   NativeScrollEvent,
   NativeSyntheticEvent,
@@ -16,7 +15,9 @@ import {
   Text,
   TouchableOpacity,
   View,
+  useWindowDimensions,
 } from "react-native";
+import { CONTENT_MAX_WIDTH, MODAL_MAX_WIDTH } from "@/hooks/useTabletLayout";
 import * as Haptics from "expo-haptics";
 import { formatRelativeDate } from "@/utils/dateUtils";
 import { AntDesign, Feather, MaterialCommunityIcons } from "@/components/ui/Icon";
@@ -77,12 +78,7 @@ export interface Post {
   } | null;
 }
 
-const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const CONTENT_CUTOFF = 220;
-
-const IMG_WIDTH = SCREEN_WIDTH - 28;
-const IMG_MAX_HEIGHT = Math.round(IMG_WIDTH * 1.78);
-const IMG_DEFAULT_HEIGHT = Math.round(IMG_WIDTH * 0.5625);
 
 interface PostCardProps {
   onHide?: (postId: string) => void;
@@ -160,7 +156,7 @@ function PlanBadge({ plan, colors }: { plan?: string; colors: any }) {
 /** Renders a single image at its natural aspect ratio (no cropping). */
 export function AdaptiveImage({
   uri,
-  width = IMG_WIDTH,
+  width: widthProp,
   priority = "normal",
   style,
 }: {
@@ -169,6 +165,8 @@ export function AdaptiveImage({
   priority?: "high" | "normal" | "low";
   style?: object;
 }) {
+  const { width: screenW } = useWindowDimensions();
+  const width = widthProp ?? Math.min(screenW - 28, CONTENT_MAX_WIDTH - 28);
   const maxH = Math.round(width * 1.78);
   const defaultH = Math.round(width * 0.5625);
   const [height, setHeight] = useState(defaultH);
@@ -198,11 +196,16 @@ export function AdaptiveImage({
 }
 
 function ImageCarousel({ imageUrls, onImagePress }: { imageUrls: string[]; onImagePress?: (index: number) => void }) {
+  const { width: screenW } = useWindowDimensions();
+  const imgW = Math.min(screenW - 28, CONTENT_MAX_WIDTH - 28);
+  const imgMaxH = Math.round(imgW * 1.78);
+  const imgDefaultH = Math.round(imgW * 0.5625);
+
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [carouselHeight, setCarouselHeight] = useState(IMG_DEFAULT_HEIGHT);
+  const [carouselHeight, setCarouselHeight] = useState(imgDefaultH);
 
   const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const idx = Math.round(e.nativeEvent.contentOffset.x / IMG_WIDTH);
+    const idx = Math.round(e.nativeEvent.contentOffset.x / imgW);
     setCurrentIndex(idx);
   };
 
@@ -213,7 +216,7 @@ function ImageCarousel({ imageUrls, onImagePress }: { imageUrls: string[]; onIma
         onPress={() => onImagePress?.(0)}
         style={{ marginTop: 10 }}
       >
-        <AdaptiveImage uri={imageUrls[0]} priority="high" />
+        <AdaptiveImage uri={imageUrls[0]} width={imgW} priority="high" />
       </TouchableOpacity>
     );
   }
@@ -225,7 +228,7 @@ function ImageCarousel({ imageUrls, onImagePress }: { imageUrls: string[]; onIma
         pagingEnabled
         showsHorizontalScrollIndicator={false}
         onMomentumScrollEnd={handleScroll}
-        style={[styles.carouselScroll, { height: carouselHeight }]}
+        style={{ width: imgW, height: carouselHeight }}
       >
         {imageUrls.map((uri, i) => (
           <TouchableOpacity
@@ -235,7 +238,7 @@ function ImageCarousel({ imageUrls, onImagePress }: { imageUrls: string[]; onIma
           >
             <Image
               source={{ uri }}
-              style={{ width: IMG_WIDTH, height: carouselHeight, borderRadius: 12, backgroundColor: "#f0f0f0" }}
+              style={{ width: imgW, height: carouselHeight, borderRadius: 12, backgroundColor: "#f0f0f0" }}
               contentFit="contain"
               cachePolicy="memory-disk"
               recyclingKey={uri}
@@ -243,7 +246,7 @@ function ImageCarousel({ imageUrls, onImagePress }: { imageUrls: string[]; onIma
                 if (i === 0) {
                   const { width: w, height: h } = e.source;
                   if (w > 0 && h > 0) {
-                    setCarouselHeight(Math.round(Math.min(IMG_WIDTH * (h / w), IMG_MAX_HEIGHT)));
+                    setCarouselHeight(Math.round(Math.min(imgW * (h / w), imgMaxH)));
                   }
                 }
               }}
@@ -265,6 +268,8 @@ export const REPORT_REASONS = ["Spam", "Conteúdo ofensivo", "Informação falsa
 
 
 export function PostCard({ post, currentUserId, isVisible = false, onLike, onReact, onBookmark, onComment, onVote, onHide, onBlock, onViewLikes, isLiking = false, onUserPlayVideo, onSwipeNextVideo, onSwipeBackVideo, canSwipeNextVideo = false, canSwipeBackVideo = false, playToken = 0 }: PostCardProps) {
+  const { width: screenW } = useWindowDimensions();
+  const videoWidth = Math.min(screenW, CONTENT_MAX_WIDTH);
   const colors = useColors();
   const router = useRouter();
   const { open: openImageViewer, viewer: imageViewerEl } = useImageViewer();
@@ -489,7 +494,7 @@ export function PostCard({ post, currentUserId, isVisible = false, onLike, onRea
             <FeedVideo
               uri={post.video_url}
               isVisible={isVisible}
-              width={SCREEN_WIDTH}
+              width={videoWidth}
               onUserPlay={() => onUserPlayVideo?.(post.id)}
               onSwipeNext={canSwipeNextVideo ? () => onSwipeNextVideo?.(post.id) : undefined}
               onSwipeBack={canSwipeBackVideo ? () => onSwipeBackVideo?.(post.id) : undefined}
@@ -739,7 +744,6 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   carouselScroll: {
-    width: IMG_WIDTH,
   },
   dotsRow: {
     flexDirection: "row",
@@ -809,6 +813,8 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
+    maxWidth: MODAL_MAX_WIDTH,
+    alignSelf: "center",
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     padding: 24,

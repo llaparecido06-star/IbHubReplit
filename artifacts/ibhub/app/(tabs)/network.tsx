@@ -17,6 +17,7 @@ import {
   TouchableOpacity,
   View,
   type ViewToken,
+  useWindowDimensions,
 } from "react-native";
 import { Image } from "expo-image";
 import { useVideoPlayer, VideoView } from "expo-video";
@@ -1467,7 +1468,9 @@ function IdealBISearchView({ colors, bottomPad, credits, creditsTotal, creditsLo
   const [suggestions, setSuggestions]   = useState<string[]>([]);
   const suggestTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [suggestion, setSuggestion] = useState<string | null>(null);
-  const chipW = (Dimensions.get("window").width - 40) / 2;
+  const { width: _netW } = useWindowDimensions();
+  const _numCols = _netW >= 768 ? 3 : 2;
+  const chipW = (_netW - 40) / _numCols;
 
   const exhausted = credits === 0;
 
