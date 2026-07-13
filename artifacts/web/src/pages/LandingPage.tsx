@@ -369,47 +369,67 @@ export default function LandingPage() {
 
             {/* social proof numbers */}
             <div style={{
-              display: "flex", gap: 32, marginTop: 36, flexWrap: "wrap",
+              display: "flex", alignItems: "center", gap: 0, marginTop: 40, flexWrap: "wrap",
               justifyContent: isMobile ? "center" : "flex-start",
+              background: "rgba(255,255,255,0.04)",
+              border: "1px solid rgba(255,255,255,0.10)",
+              borderRadius: 14, padding: "16px 24px",
+              width: "fit-content",
             }}>
               {[
                 { n: "2.400+", l: "profissionais" },
                 { n: "150+",   l: "empresas" },
                 { n: "4,9★",  l: "avaliação" },
-              ].map(({ n, l }) => (
-                <div key={l} style={{ textAlign: isMobile ? "center" : "left" }}>
-                  <div style={{ fontSize: 22, fontWeight: 900, color: gold, lineHeight: 1 }}>{n}</div>
-                  <div style={{ fontSize: 11, color: "rgba(255,255,255,0.38)", marginTop: 4, fontWeight: 500 }}>{l}</div>
+              ].map(({ n, l }, i) => (
+                <div key={l} style={{ display: "flex", alignItems: "center" }}>
+                  {i > 0 && (
+                    <div style={{ width: 1, height: 36, background: "rgba(255,255,255,0.12)", margin: "0 20px" }} />
+                  )}
+                  <div style={{ textAlign: "center" }}>
+                    <div style={{ fontSize: 24, fontWeight: 900, color: gold, lineHeight: 1, letterSpacing: -0.5 }}>{n}</div>
+                    <div style={{ fontSize: 11, color: "rgba(255,255,255,0.45)", marginTop: 5, fontWeight: 500, letterSpacing: 0.3 }}>{l}</div>
+                  </div>
                 </div>
               ))}
             </div>
 
             {/* app store badges */}
             <div style={{
-              display: "flex", gap: 10, marginTop: 28, flexWrap: "wrap",
+              display: "flex", gap: 12, marginTop: 24, flexWrap: "wrap",
               justifyContent: isMobile ? "center" : "flex-start",
             }}>
               {[
                 {
-                  store: "App Store", sub: "Disponível na",
-                  icon: <svg width="20" height="20" viewBox="0 0 24 24" fill="white"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.3.05-2.28-1.32-3.11-2.54C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/></svg>,
+                  store: "App Store", sub: "Baixe na",
+                  icon: (
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="white">
+                      <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.3.05-2.28-1.32-3.11-2.54C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/>
+                    </svg>
+                  ),
                 },
                 {
                   store: "Google Play", sub: "Disponível no",
-                  icon: <svg width="20" height="20" viewBox="0 0 24 24" fill="white"><path d="M3 20.5v-17c0-.83.94-1.3 1.6-.8l14 8.5c.6.37.6 1.23 0 1.6l-14 8.5c-.66.5-1.6.03-1.6-.8z"/></svg>,
+                  icon: (
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                      <path d="M3.609 1.814L13.792 12 3.61 22.186A1.5 1.5 0 0 1 3 21V3a1.5 1.5 0 0 1 .609-1.186z" fill="#EA4335"/>
+                      <path d="M13.792 12l3.542 3.542-9.73 5.535a1.5 1.5 0 0 1-1.994-.891L13.792 12z" fill="#FBBC04"/>
+                      <path d="M20.055 9.007l-2.72 1.547L13.79 12l3.544-3.543 2.72 1.547a1.5 1.5 0 0 1 0 2.003l-.001-.001z" fill="#4285F4"/>
+                      <path d="M13.792 12 5.61 3.814a1.5 1.5 0 0 1 1.994-.891l9.73 5.534L13.792 12z" fill="#34A853"/>
+                    </svg>
+                  ),
                 },
               ].map(({ store, sub, icon }) => (
                 <a key={store} href="#" style={{
-                  display: "inline-flex", alignItems: "center", gap: 10,
-                  backgroundColor: "rgba(255,255,255,0.07)",
-                  border: "1px solid rgba(255,255,255,0.16)",
-                  borderRadius: 10, padding: "9px 16px", textDecoration: "none",
-                  transition: "background 0.2s",
+                  display: "inline-flex", alignItems: "center", gap: 12,
+                  backgroundColor: "rgba(255,255,255,0.06)",
+                  border: "1px solid rgba(255,255,255,0.18)",
+                  borderRadius: 12, padding: "11px 20px", textDecoration: "none",
+                  minWidth: 148,
                 }}>
-                  {icon}
+                  <div style={{ flexShrink: 0 }}>{icon}</div>
                   <div>
-                    <div style={{ fontSize: 9, color: "rgba(255,255,255,0.5)", lineHeight: 1, marginBottom: 2 }}>{sub}</div>
-                    <div style={{ fontSize: 13, color: white, fontWeight: 700, lineHeight: 1 }}>{store}</div>
+                    <div style={{ fontSize: 9.5, color: "rgba(255,255,255,0.5)", lineHeight: 1, marginBottom: 3, fontWeight: 500, letterSpacing: 0.4, textTransform: "uppercase" }}>{sub}</div>
+                    <div style={{ fontSize: 14, color: white, fontWeight: 700, lineHeight: 1, letterSpacing: -0.2 }}>{store}</div>
                   </div>
                 </a>
               ))}
