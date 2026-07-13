@@ -86,19 +86,25 @@ const TESTIMONIALS = [
     stars: 5,
     text: '"O ibhub transformou como conecto com importadores. Fechei 3 parcerias no primeiro mês."',
     name: "Maria Santos",
-    role: "Sommelier, SP",
+    role: "Sommelier Certificada · São Paulo, SP",
+    initials: "MS",
+    avatarBg: "#722f37",
   },
   {
     stars: 5,
-    text: '"Os dados de mercado me ajudam a tomar decisões estratégicas para minha vinícola."',
+    text: '"Os dados de mercado me ajudam a tomar decisões estratégicas para minha vinícola. Economizo horas de pesquisa toda semana."',
     name: "João Oliveira",
-    role: "Produtor, RS",
+    role: "Produtor Vitivinícola · Serra Gaúcha, RS",
+    initials: "JO",
+    avatarBg: "#2d6a4f",
   },
   {
     stars: 5,
-    text: '"Encontro os melhores profissionais do setor em um só lugar. Indispensável!"',
+    text: '"Encontro os melhores profissionais do setor em um só lugar. Indispensável para quem trabalha sério com vinho!"',
     name: "Ana Costa",
-    role: "Importadora, RJ",
+    role: "Importadora · Rio de Janeiro, RJ",
+    initials: "AC",
+    avatarBg: "#1e3a8a",
   },
 ];
 
@@ -150,37 +156,16 @@ function PhoneFrame({ src, alt, style = {} }: { src: string; alt: string; style?
 function PhoneMockup() {
   const base = import.meta.env.BASE_URL;
   return (
-    <div style={{
-      position: "relative",
-      width: 310,
-      height: 560,
-      flexShrink: 0,
-    }}>
+    <div style={{ position: "relative", flexShrink: 0 }}>
       {/* ambient glow */}
       <div style={{
-        position: "absolute", inset: "-15%", borderRadius: "50%", pointerEvents: "none",
-        background: "radial-gradient(ellipse at 55% 55%, rgba(114,47,55,0.30) 0%, rgba(201,168,76,0.07) 45%, transparent 70%)",
+        position: "absolute", inset: "-20%", borderRadius: "50%", pointerEvents: "none",
+        background: "radial-gradient(ellipse at 50% 60%, rgba(114,47,55,0.28) 0%, rgba(201,168,76,0.07) 50%, transparent 72%)",
       }} />
-
-      {/* back phone: feed screenshot, offset left-down, slightly smaller */}
       <div style={{
-        position: "absolute", top: 40, left: 0,
-        filter: "drop-shadow(0 24px 48px rgba(0,0,0,0.6))",
-        opacity: 0.82,
-        transform: "scale(0.9) rotate(-4deg)",
-        transformOrigin: "top left",
+        filter: "drop-shadow(0 36px 72px rgba(0,0,0,0.70)) drop-shadow(0 0 48px rgba(201,168,76,0.18))",
       }}>
-        <PhoneFrame src={`${base}screenshot-feed.png`} alt="Feed ibhub" />
-      </div>
-
-      {/* front phone: mercado screenshot */}
-      <div style={{
-        position: "absolute", top: 0, right: 0,
-        filter: "drop-shadow(0 32px 64px rgba(0,0,0,0.65)) drop-shadow(0 0 40px rgba(201,168,76,0.15))",
-        transform: "rotate(3deg)",
-        transformOrigin: "top right",
-      }}>
-        <PhoneFrame src={`${base}screenshot-mercado.jpg`} alt="Mercado ibhub" />
+        <PhoneFrame src={`${base}screenshot-mercado.jpg`} alt="Tela Mercado ibhub" />
       </div>
     </div>
   );
@@ -382,13 +367,51 @@ export default function LandingPage() {
               </Link>
             </div>
 
-            {/* trust signals */}
+            {/* social proof numbers */}
             <div style={{
-              display: "flex", gap: 20, marginTop: 28, flexWrap: "wrap",
+              display: "flex", gap: 32, marginTop: 36, flexWrap: "wrap",
               justifyContent: isMobile ? "center" : "flex-start",
             }}>
-              {["✓ Gratuito para começar", "✓ Sem cartão de crédito", "✓ Cancele quando quiser"].map(t => (
-                <span key={t} style={{ fontSize: 12.5, color: "rgba(255,255,255,0.38)", fontWeight: 500 }}>{t}</span>
+              {[
+                { n: "2.400+", l: "profissionais" },
+                { n: "150+",   l: "empresas" },
+                { n: "4,9★",  l: "avaliação" },
+              ].map(({ n, l }) => (
+                <div key={l} style={{ textAlign: isMobile ? "center" : "left" }}>
+                  <div style={{ fontSize: 22, fontWeight: 900, color: gold, lineHeight: 1 }}>{n}</div>
+                  <div style={{ fontSize: 11, color: "rgba(255,255,255,0.38)", marginTop: 4, fontWeight: 500 }}>{l}</div>
+                </div>
+              ))}
+            </div>
+
+            {/* app store badges */}
+            <div style={{
+              display: "flex", gap: 10, marginTop: 28, flexWrap: "wrap",
+              justifyContent: isMobile ? "center" : "flex-start",
+            }}>
+              {[
+                {
+                  store: "App Store", sub: "Disponível na",
+                  icon: <svg width="20" height="20" viewBox="0 0 24 24" fill="white"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.3.05-2.28-1.32-3.11-2.54C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/></svg>,
+                },
+                {
+                  store: "Google Play", sub: "Disponível no",
+                  icon: <svg width="20" height="20" viewBox="0 0 24 24" fill="white"><path d="M3 20.5v-17c0-.83.94-1.3 1.6-.8l14 8.5c.6.37.6 1.23 0 1.6l-14 8.5c-.66.5-1.6.03-1.6-.8z"/></svg>,
+                },
+              ].map(({ store, sub, icon }) => (
+                <a key={store} href="#" style={{
+                  display: "inline-flex", alignItems: "center", gap: 10,
+                  backgroundColor: "rgba(255,255,255,0.07)",
+                  border: "1px solid rgba(255,255,255,0.16)",
+                  borderRadius: 10, padding: "9px 16px", textDecoration: "none",
+                  transition: "background 0.2s",
+                }}>
+                  {icon}
+                  <div>
+                    <div style={{ fontSize: 9, color: "rgba(255,255,255,0.5)", lineHeight: 1, marginBottom: 2 }}>{sub}</div>
+                    <div style={{ fontSize: 13, color: white, fontWeight: 700, lineHeight: 1 }}>{store}</div>
+                  </div>
+                </a>
               ))}
             </div>
           </div>
@@ -405,7 +428,7 @@ export default function LandingPage() {
       {/* ── Features ───────────────────────── */}
       <section id="recursos" style={{ padding: "96px 24px", backgroundColor: bg }}>
         <div style={{ maxWidth: 1080, margin: "0 auto" }}>
-          <div style={{ textAlign: "center", marginBottom: 60 }}>
+          <div style={{ textAlign: "center", marginBottom: 72 }}>
             <h2 style={{ fontSize: 36, fontWeight: 900, color: navy, marginBottom: 14, letterSpacing: -0.5 }}>
               Tudo que você precisa em um só lugar
             </h2>
@@ -414,8 +437,64 @@ export default function LandingPage() {
             </p>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: 20 }}>
-            {FEATURES.map((f) => (
+          {/* ── Showcase rows ── */}
+          {[
+            {
+              img: "screenshot-feed.png",
+              title: "Feed Profissional do Vinho",
+              desc: "Acompanhe em tempo real o que sommeliers, produtores e importadores estão compartilhando. Publique degustações, insights de mercado e oportunidades para toda a comunidade.",
+              badge: "Rede Social",
+              reverse: false,
+            },
+            {
+              img: "screenshot-mercado.jpg",
+              title: "Inteligência de Mercado",
+              desc: "Acesse dados reais de importações, exportações e comercialização de vinhos no Brasil. Indicadores atualizados mensalmente para embasar suas decisões estratégicas.",
+              badge: "Dados Exclusivos",
+              reverse: !isMobile,
+            },
+          ].map(({ img, title, desc, badge, reverse }) => (
+            <div key={title} style={{
+              display: "flex",
+              flexDirection: isMobile ? "column" : reverse ? "row-reverse" : "row",
+              alignItems: "center",
+              gap: isMobile ? 32 : 64,
+              marginBottom: 80,
+            }}>
+              {/* screenshot */}
+              <div style={{ flexShrink: 0, display: "flex", justifyContent: "center" }}>
+                <div style={{
+                  width: isMobile ? 220 : 260,
+                  borderRadius: 28,
+                  overflow: "hidden",
+                  boxShadow: "0 24px 64px rgba(0,0,0,0.14), 0 2px 8px rgba(0,0,0,0.06)",
+                  border: "1px solid #eaeae5",
+                }}>
+                  <img
+                    src={`${import.meta.env.BASE_URL}${img}`}
+                    alt={title}
+                    style={{ width: "100%", display: "block" }}
+                  />
+                </div>
+              </div>
+              {/* text */}
+              <div style={{ flex: 1, minWidth: 0, textAlign: isMobile ? "center" : "left" }}>
+                <div style={{
+                  display: "inline-block",
+                  backgroundColor: `${gold}18`,
+                  color: "#8a6420",
+                  fontSize: 12, fontWeight: 700, letterSpacing: 0.5,
+                  padding: "5px 14px", borderRadius: 100, marginBottom: 16,
+                }}>{badge}</div>
+                <h3 style={{ fontSize: isMobile ? 24 : 30, fontWeight: 900, color: navy, marginBottom: 14, letterSpacing: -0.5 }}>{title}</h3>
+                <p style={{ fontSize: 16, color: "#6a7585", lineHeight: 1.75, margin: 0 }}>{desc}</p>
+              </div>
+            </div>
+          ))}
+
+          {/* ── Feature cards (remaining) ── */}
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 20 }}>
+            {FEATURES.slice(2).map((f) => (
               <div key={f.title} style={{
                 backgroundColor: white,
                 border: "1px solid #eaeae5",
@@ -448,20 +527,32 @@ export default function LandingPage() {
               <div key={t.name} style={{
                 backgroundColor: white,
                 border: "1px solid #eaeae5",
-                borderRadius: 14,
+                borderRadius: 16,
                 padding: "28px 24px",
+                display: "flex", flexDirection: "column",
               }}>
-                <div style={{ display: "flex", gap: 3, marginBottom: 16 }}>
+                {/* stars */}
+                <div style={{ display: "flex", gap: 3, marginBottom: 18 }}>
                   {Array.from({ length: t.stars }).map((_, i) => (
-                    <svg key={i} width="18" height="18" viewBox="0 0 24 24" fill={gold}>
+                    <svg key={i} width="16" height="16" viewBox="0 0 24 24" fill={gold}>
                       <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
                     </svg>
                   ))}
                 </div>
-                <p style={{ fontSize: 14, color: "#4a5568", lineHeight: 1.7, marginBottom: 20, fontStyle: "italic" }}>{t.text}</p>
-                <div>
-                  <div style={{ fontSize: 14, fontWeight: 800, color: navy }}>{t.name}</div>
-                  <div style={{ fontSize: 13, color: "#7a8494" }}>{t.role}</div>
+                {/* quote */}
+                <p style={{ fontSize: 14.5, color: "#3a4555", lineHeight: 1.75, marginBottom: 24, fontStyle: "italic", flex: 1 }}>{t.text}</p>
+                {/* author with avatar */}
+                <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                  <div style={{
+                    width: 44, height: 44, borderRadius: "50%", flexShrink: 0,
+                    backgroundColor: t.avatarBg,
+                    display: "flex", alignItems: "center", justifyContent: "center",
+                    color: white, fontSize: 15, fontWeight: 800, letterSpacing: 0.5,
+                  }}>{t.initials}</div>
+                  <div>
+                    <div style={{ fontSize: 14, fontWeight: 800, color: navy }}>{t.name}</div>
+                    <div style={{ fontSize: 12, color: "#7a8494", marginTop: 2 }}>{t.role}</div>
+                  </div>
                 </div>
               </div>
             ))}
