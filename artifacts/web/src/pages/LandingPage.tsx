@@ -256,7 +256,7 @@ export default function LandingPage() {
 
           {/* headline */}
           <h1 style={{
-            fontSize: "clamp(38px, 6vw, 68px)", fontWeight: 900, lineHeight: 1.1,
+            fontSize: "clamp(44px, 6.5vw, 76px)", fontWeight: 900, lineHeight: 1.1,
             color: white, letterSpacing: -1.5, margin: "0 0 24px",
           }}>
             Conecte-se ao mundo do<br />
@@ -290,27 +290,6 @@ export default function LandingPage() {
             </Link>
           </div>
 
-          {/* Stats */}
-          <div style={{
-            display: "flex", gap: 0, justifyContent: "center",
-            marginTop: 72, flexWrap: "wrap",
-          }}>
-            {[
-              ["2.500+", "Profissionais"],
-              ["150+",   "Empresas"],
-              ["500+",   "Conexões/mês"],
-              ["50+",    "Eventos"],
-            ].map(([num, label], i) => (
-              <div key={label} style={{
-                textAlign: "center",
-                padding: "0 40px",
-                borderRight: i < 3 ? "1px solid rgba(255,255,255,0.12)" : "none",
-              }}>
-                <div style={{ fontSize: 32, fontWeight: 900, color: gold }}>{num}</div>
-                <div style={{ fontSize: 13, color: "rgba(255,255,255,0.5)", marginTop: 4 }}>{label}</div>
-              </div>
-            ))}
-          </div>
         </div>
       </section>
 
