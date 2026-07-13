@@ -512,7 +512,7 @@ export default function LandingPage() {
           ))}
 
           {/* ── Feature cards (remaining) ── */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 16 }}>
+          <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 16 }}>
             {FEATURES.slice(2).map((f) => (
               <div key={f.title} style={{
                 backgroundColor: white,
