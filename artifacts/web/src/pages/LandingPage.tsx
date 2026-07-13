@@ -440,18 +440,25 @@ export default function LandingPage() {
           {/* ── Showcase rows ── */}
           {[
             {
-              img: "screenshot-feed.png",
+              img: "screenshot-feed.jpg",
               title: "Feed Profissional do Vinho",
               desc: "Acompanhe em tempo real o que sommeliers, produtores e importadores estão compartilhando. Publique degustações, insights de mercado e oportunidades para toda a comunidade.",
               badge: "Rede Social",
               reverse: false,
             },
             {
-              img: "screenshot-mercado.jpg",
-              title: "Inteligência de Mercado",
-              desc: "Acesse dados reais de importações, exportações e comercialização de vinhos no Brasil. Indicadores atualizados mensalmente para embasar suas decisões estratégicas.",
-              badge: "Dados Exclusivos",
+              img: "screenshot-perfil.jpg",
+              title: "Perfil Profissional Completo",
+              desc: "Mostre suas certificações, experiências e conquistas. Gerencie conexões, acesse sua página empresarial e compartilhe seu QR Code para expandir sua rede no mundo do vinho.",
+              badge: "Networking",
               reverse: !isMobile,
+            },
+            {
+              img: "screenshot-login.jpg",
+              title: "Acesso simples e seguro",
+              desc: "Entre com seu e-mail em segundos. A plataforma está disponível no app mobile e na web, onde quer que você esteja — em uma feira, em um evento ou na vinícola.",
+              badge: "Multi-plataforma",
+              reverse: false,
             },
           ].map(({ img, title, desc, badge, reverse }) => (
             <div key={title} style={{
