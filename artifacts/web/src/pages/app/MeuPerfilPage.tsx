@@ -7,6 +7,7 @@ import PlanBadge from "@/components/PlanBadge";
 import { LikesModal } from "@/components/feed/LikesModal";
 import VideoPlayer from "@/components/feed/VideoPlayer";
 import { supabase } from "@/lib/supabase";
+import ImageLightbox from "@/components/ImageLightbox";
 
 function useWindowWidth() {
   const [w, setW] = useState(typeof window !== "undefined" ? window.innerWidth : 1280);
@@ -370,13 +371,14 @@ const BookmarkIcon = ({ filled }: { filled: boolean }) => (
   </svg>
 );
 
-function MiniPostCard({ post, onDelete, onEdit, onPollUpdate, onLike, onBookmark }: {
+function MiniPostCard({ post, onDelete, onEdit, onPollUpdate, onLike, onBookmark, onImageClick }: {
   post: Post;
   onDelete?: (id: string) => void;
   onEdit?: (id: string, content: string) => void;
   onPollUpdate?: (id: string, poll: Poll) => void;
   onLike?: (id: string, isLiked: boolean, reaction: ReactionType) => void;
   onBookmark?: (id: string, isBookmarked: boolean) => void;
+  onImageClick?: (images: string[], index: number) => void;
 }) {
   const [, setLocation] = useLocation();
   const { profile } = useAuth();
@@ -512,7 +514,9 @@ function MiniPostCard({ post, onDelete, onEdit, onPollUpdate, onLike, onBookmark
         }}>
           {images.slice(0, 4).map((url, i) => (
             <div key={i} style={{ position: "relative" }}>
-              <img src={url} alt="" style={{ width: "100%", height: images.length === 1 ? "auto" : 220, maxHeight: images.length === 1 ? 480 : undefined, objectFit: "cover", display: "block" }} />
+              <img src={url} alt=""
+                onClick={onImageClick ? () => onImageClick(images, i) : undefined}
+                style={{ width: "100%", height: images.length === 1 ? "auto" : 220, maxHeight: images.length === 1 ? 480 : undefined, objectFit: "cover", display: "block", cursor: onImageClick ? "zoom-in" : "default" }} />
               {i === 3 && images.length > 4 && (
                 <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, fontWeight: 800, color: WHITE }}>
                   +{images.length - 4}
@@ -657,6 +661,7 @@ export default function MeuPerfilPage() {
   const [coverUploadError, setCoverUploadError] = useState<string | null>(null);
   const [adminBadgeKeys, setAdminBadgeKeys] = useState<string[]>([]);
   const [wineCount, setWineCount] = useState(0);
+  const [lightbox, setLightbox] = useState<{ images: string[]; index: number } | null>(null);
 
   const userId = profile?.id ?? user?.id ?? "";
   const displayName = profile?.full_name ?? user?.email?.split("@")[0] ?? "Usuário";
@@ -1031,7 +1036,7 @@ export default function MeuPerfilPage() {
                 </div>
               ) : (
                 <div style={{ padding: "0 12px" }}>
-                  {posts.map(post => <MiniPostCard key={post.id} post={post} onDelete={handleDeletePost} onEdit={handleEditPost} onPollUpdate={handlePollUpdate} onLike={handleLike} onBookmark={handleBookmark} />)}
+                  {posts.map(post => <MiniPostCard key={post.id} post={post} onDelete={handleDeletePost} onEdit={handleEditPost} onPollUpdate={handlePollUpdate} onLike={handleLike} onBookmark={handleBookmark} onImageClick={(images, index) => setLightbox({ images, index })} />)}
                 </div>
               )
             ) : (
@@ -1073,6 +1078,14 @@ export default function MeuPerfilPage() {
 
         {peopleModal && (
           <PeopleListModal title={peopleModal.title} list={peopleModal.list} onClose={() => setPeopleModal(null)} currentUserId={userId} />
+        )}
+
+        {lightbox && (
+          <ImageLightbox
+            images={lightbox.images}
+            initialIndex={lightbox.index}
+            onClose={() => setLightbox(null)}
+          />
         )}
       </AppShell>
     );
@@ -1200,7 +1213,7 @@ export default function MeuPerfilPage() {
               <p style={{ fontSize: 14, color: MUTED, margin: 0 }}>Compartilhe seu conhecimento sobre vinho com a comunidade</p>
             </div>
           ) : (
-            posts.map(post => <MiniPostCard key={post.id} post={post} onDelete={handleDeletePost} onEdit={handleEditPost} onPollUpdate={handlePollUpdate} onLike={handleLike} onBookmark={handleBookmark} />)
+            posts.map(post => <MiniPostCard key={post.id} post={post} onDelete={handleDeletePost} onEdit={handleEditPost} onPollUpdate={handlePollUpdate} onLike={handleLike} onBookmark={handleBookmark} onImageClick={(images, index) => setLightbox({ images, index })} />)
           )
         ) : (
           <div style={{ backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14, padding: 20 }}>
@@ -1264,6 +1277,14 @@ export default function MeuPerfilPage() {
             URL.revokeObjectURL(coverCropSrc);
             setCoverCropSrc(null);
           }}
+        />
+      )}
+
+      {lightbox && (
+        <ImageLightbox
+          images={lightbox.images}
+          initialIndex={lightbox.index}
+          onClose={() => setLightbox(null)}
         />
       )}
     </AppShell>

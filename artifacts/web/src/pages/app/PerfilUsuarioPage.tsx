@@ -36,6 +36,7 @@ import {
 } from "@/services/api";
 import VideoPlayer from "@/components/feed/VideoPlayer";
 import { PollDisplay } from "@/pages/AppFeedPage";
+import ImageLightbox from "@/components/ImageLightbox";
 
 const GOLD   = "#c9a84c";
 const NAVY   = "#0d1b2a";
@@ -195,9 +196,10 @@ type PostCardProps = {
   onReport?: (postId: string) => void;
   onBlock?: (authorId: string, authorName: string) => void;
   onPollVote?: (postId: string, updatedPoll: Poll) => void;
+  onImageClick?: (images: string[], index: number) => void;
 };
 
-function PostCard({ post, currentUserId, onLike, onReact, onBookmark, onDelete, onEdit, onReport, onBlock, onPollVote }: PostCardProps) {
+function PostCard({ post, currentUserId, onLike, onReact, onBookmark, onDelete, onEdit, onReport, onBlock, onPollVote, onImageClick }: PostCardProps) {
   const [, setLocation] = useLocation();
   const [showPicker, setShowPicker] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
@@ -368,9 +370,13 @@ function PostCard({ post, currentUserId, onLike, onReact, onBookmark, onDelete, 
           <div style={{ display: "flex", gap: 4, marginBottom: 0, flexWrap: images.length > 2 ? "wrap" : "nowrap", borderRadius: 10, overflow: "hidden" }}>
             {images.slice(0, 4).map((img, i) =>
               images.length === 1 ? (
-                <img key={i} src={img} alt="" style={{ width: "100%", maxHeight: 420, objectFit: "contain", backgroundColor: "#f2f3f5", display: "block" }} />
+                <img key={i} src={img} alt=""
+                  onClick={onImageClick ? (e) => { e.stopPropagation(); onImageClick(images, i); } : undefined}
+                  style={{ width: "100%", maxHeight: 420, objectFit: "contain", backgroundColor: "#f2f3f5", display: "block", cursor: onImageClick ? "zoom-in" : "pointer" }} />
               ) : (
-                <img key={i} src={img} alt="" style={{ flex: 1, minWidth: 0, height: 190, objectFit: "cover" }} />
+                <img key={i} src={img} alt=""
+                  onClick={onImageClick ? (e) => { e.stopPropagation(); onImageClick(images, i); } : undefined}
+                  style={{ flex: 1, minWidth: 0, height: 190, objectFit: "cover", cursor: onImageClick ? "zoom-in" : "pointer" }} />
               )
             )}
           </div>
@@ -637,6 +643,7 @@ export default function PerfilUsuarioPage() {
   const [acceptLoading, setAcceptLoading] = useState(false);
 
   const [selectedWine, setSelectedWine] = useState<WineEntry | null>(null);
+  const [lightbox, setLightbox] = useState<{ images: string[]; index: number } | null>(null);
 
   /* Network modal state */
   const [networkModal, setNetworkModal] = useState<{ type: NetworkModalType; list: ProfilePerson[]; loading: boolean } | null>(null);
@@ -1128,6 +1135,7 @@ export default function PerfilUsuarioPage() {
                 onReport={handleReportPost}
                 onBlock={handleBlockUserPost}
                 onPollVote={handlePollVote}
+                onImageClick={(images, index) => setLightbox({ images, index })}
               />
             ))
           )
@@ -1231,6 +1239,14 @@ export default function PerfilUsuarioPage() {
         {/* Wine detail modal */}
         {selectedWine && <WineModal wine={selectedWine} onClose={() => setSelectedWine(null)} />}
       </div>
+
+      {lightbox && (
+        <ImageLightbox
+          images={lightbox.images}
+          initialIndex={lightbox.index}
+          onClose={() => setLightbox(null)}
+        />
+      )}
     </AppShell>
   );
 }

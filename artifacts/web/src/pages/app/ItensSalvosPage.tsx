@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
 import { AppShell } from "@/components/layout/AppShell";
+import ImageLightbox from "@/components/ImageLightbox";
 import {
   Post,
   ReactionType,
@@ -57,11 +58,12 @@ function BookmarkFilledIcon() {
   );
 }
 
-function SavedPostCard({ post, onRemove, onLike, currentUserId }: {
+function SavedPostCard({ post, onRemove, onLike, currentUserId, onImageClick }: {
   post: Post;
   onRemove: (id: string) => void;
   onLike: (id: string, isLiked: boolean, reaction: ReactionType) => void;
   currentUserId: string;
+  onImageClick?: (images: string[], index: number) => void;
 }) {
   const [, setLocation] = useLocation();
   const [expanded, setExpanded] = useState(false);
@@ -124,8 +126,20 @@ function SavedPostCard({ post, onRemove, onLike, currentUserId }: {
         </div>
       )}
 
-      {/* Image */}
-      {post.image_url && <img src={post.image_url} alt="" style={{ width: "100%", maxHeight: 400, objectFit: "cover", display: "block" }} />}
+      {/* Images */}
+      {(() => {
+        const imgs = post.image_urls && post.image_urls.length > 0 ? post.image_urls : (post.image_url ? [post.image_url] : []);
+        if (imgs.length === 0) return null;
+        return (
+          <div style={{ display: "flex", gap: 2, flexWrap: imgs.length > 2 ? "wrap" : "nowrap" }}>
+            {imgs.slice(0, 4).map((img, i) => (
+              <img key={i} src={img} alt=""
+                onClick={onImageClick ? () => onImageClick(imgs, i) : undefined}
+                style={{ flex: 1, minWidth: 0, width: imgs.length === 1 ? "100%" : undefined, maxHeight: imgs.length === 1 ? 400 : 190, objectFit: "cover", display: "block", cursor: onImageClick ? "zoom-in" : "default" }} />
+            ))}
+          </div>
+        );
+      })()}
 
       {/* Stats */}
       {(post.likes_count > 0 || post.comments_count > 0) && (
@@ -166,6 +180,7 @@ export default function ItensSalvosPage() {
   const [, setLocation] = useLocation();
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
+  const [lightbox, setLightbox] = useState<{ images: string[]; index: number } | null>(null);
 
   const userId = profile?.id ?? user?.id ?? "";
 
@@ -227,9 +242,17 @@ export default function ItensSalvosPage() {
         <div>
           <div style={{ fontSize: 13, color: MUTED, marginBottom: 14 }}>{posts.length} item{posts.length !== 1 ? "s" : ""} salvo{posts.length !== 1 ? "s" : ""}</div>
           {posts.map(post => (
-            <SavedPostCard key={post.id} post={post} onRemove={handleRemove} onLike={handleLike} currentUserId={userId} />
+            <SavedPostCard key={post.id} post={post} onRemove={handleRemove} onLike={handleLike} currentUserId={userId} onImageClick={(images, index) => setLightbox({ images, index })} />
           ))}
         </div>
+      )}
+
+      {lightbox && (
+        <ImageLightbox
+          images={lightbox.images}
+          initialIndex={lightbox.index}
+          onClose={() => setLightbox(null)}
+        />
       )}
     </AppShell>
   );
