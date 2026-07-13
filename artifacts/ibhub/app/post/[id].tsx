@@ -5,7 +5,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   ActivityIndicator,
   Alert,
-  Dimensions,
   FlatList,
   KeyboardAvoidingView,
   Modal,
@@ -17,6 +16,7 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -38,8 +38,6 @@ import { PostActionsBar, buildPostShareUrl, type ReactionType } from "@/componen
 import { FeedVideo } from "@/components/feed/FeedVideo";
 import { LikesModal } from "@/components/feed/LikesModal";
 import { formatRelativeDate } from "@/utils/dateUtils";
-
-const { width: SCREEN_W } = Dimensions.get("window");
 
 type MentionMap = Record<string, { id: string; isCompany: boolean }>;
 
@@ -128,6 +126,7 @@ function pollContentKey(p: Post["poll"] | undefined): string {
 }
 
 export default function PostDetailScreen() {
+  const { width: SCREEN_W } = useWindowDimensions();
   const colors = useColors();
   const router = useRouter();
   const { t } = useTranslation();

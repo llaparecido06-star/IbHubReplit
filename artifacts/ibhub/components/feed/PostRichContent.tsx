@@ -1,13 +1,13 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import {
   Animated,
-  Dimensions,
   Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { useImageViewer } from "@/components/ui/ImageViewer";
@@ -243,8 +243,6 @@ export function WineTastingCard({ content }: { content: string }) {
   );
 }
 
-const SCREEN_WIDTH = Dimensions.get("window").width;
-
 function detectPostType(content: string): "wine" | "text" {
   if (/^⭐/.test(content) && /Pontuação/.test(content)) return "wine";
   return "text";
@@ -270,9 +268,8 @@ function getImageUrls(post: Post): string[] {
   return urls;
 }
 
-const SCREEN_WIDTH_SMART = Dimensions.get("window").width;
-
 function SmartImage({ url, onPress }: { url: string; onPress?: () => void }) {
+  const { width: screenWidth } = useWindowDimensions();
   const [portrait, setPortrait] = useState<boolean | null>(null);
 
   // Reset orientation state when the URL changes (recycled cells in FlatList).
@@ -280,7 +277,7 @@ function SmartImage({ url, onPress }: { url: string; onPress?: () => void }) {
     setPortrait(null);
   }, [url]);
 
-  const imgHeight = portrait === null ? 220 : portrait ? Math.round(SCREEN_WIDTH_SMART * (5 / 4)) : 220;
+  const imgHeight = portrait === null ? 220 : portrait ? Math.round(screenWidth * (5 / 4)) : 220;
   return (
     <TouchableOpacity activeOpacity={onPress ? 0.88 : 1} onPress={onPress} disabled={!onPress}>
       <Image
@@ -299,11 +296,9 @@ function SmartImage({ url, onPress }: { url: string; onPress?: () => void }) {
   );
 }
 
-const { width: SCREEN_WIDTH_RC } = Dimensions.get("window");
-const REEL_W = SCREEN_WIDTH_RC;
-const REEL_H = Math.round(REEL_W * (16 / 9));
-
 function InlineVideoPlayer({ videoUrl }: { videoUrl: string }) {
+  const { width: REEL_W } = useWindowDimensions();
+  const REEL_H = Math.round(REEL_W * (16 / 9));
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted]     = useState(false);
   const controlsAnim  = useRef(new Animated.Value(1)).current;

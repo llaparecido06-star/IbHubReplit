@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useRef, useMemo } from "react";
+import ImageLightbox from "@/components/ImageLightbox";
 import { linkifyText } from "@/utils/linkify";
 import { useLocation, useParams } from "wouter";
 import { useAuth } from "@/context/AuthContext";
@@ -90,7 +91,7 @@ function Avatar({ src, name, size = 40, bg = "#722f37" }: { src?: string | null;
   );
 }
 
-function MiniPostCard({ post: initialPost, currentUserId }: { post: Post; currentUserId: string | null }) {
+function MiniPostCard({ post: initialPost, currentUserId, onImageClick }: { post: Post; currentUserId: string | null; onImageClick?: (images: string[], index: number) => void }) {
   const [, setLocation] = useLocation();
   const [post, setPost] = useState<Post>(initialPost);
   useEffect(() => { setPost(initialPost); }, [initialPost]);
@@ -151,7 +152,13 @@ function MiniPostCard({ post: initialPost, currentUserId }: { post: Post; curren
         {images.length > 0 && (
           <div style={{ display: "flex", gap: 6, marginTop: 10 }}>
             {images.slice(0, 4).map((img, i) => (
-              <img key={i} src={img} alt="" style={{ flex: 1, minWidth: 0, maxHeight: 200, objectFit: "cover", borderRadius: 10, width: images.length === 1 ? "100%" : undefined }} />
+              <img
+                key={i}
+                src={img}
+                alt=""
+                style={{ flex: 1, minWidth: 0, maxHeight: 200, objectFit: "cover", borderRadius: 10, width: images.length === 1 ? "100%" : undefined, cursor: onImageClick ? "zoom-in" : undefined }}
+                onClick={onImageClick ? (e) => { e.stopPropagation(); onImageClick(images, i); } : undefined}
+              />
             ))}
           </div>
         )}
@@ -566,6 +573,8 @@ export default function EmpresaPage() {
 
   const currentUserId = profile?.id ?? user?.id ?? "";
 
+  const [lightbox, setLightbox] = useState<{ images: string[]; index: number } | null>(null);
+
   const [company, setCompany]         = useState<CompanyPageFull | null>(null);
   const [posts, setPosts]             = useState<Post[]>([]);
   const [products, setProducts]       = useState<CompanyProduct[]>([]);
@@ -907,7 +916,7 @@ export default function EmpresaPage() {
               <p style={{ fontSize: 14, color: MUTED }}>Esta empresa ainda não publicou nada.</p>
             </div>
           ) : (
-            posts.map(post => <MiniPostCard key={post.id} post={post} currentUserId={user?.id ?? null} />)
+            posts.map(post => <MiniPostCard key={post.id} post={post} currentUserId={user?.id ?? null} onImageClick={(images, index) => setLightbox({ images, index })} />)
           )
         )}
 
@@ -1066,6 +1075,13 @@ export default function EmpresaPage() {
           />
         )}
       </div>
+      {lightbox && (
+        <ImageLightbox
+          images={lightbox.images}
+          initialIndex={lightbox.index}
+          onClose={() => setLightbox(null)}
+        />
+      )}
     </AppShell>
   );
 }

@@ -4,6 +4,7 @@ import { useParams, useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
 import { fetchPostById, Post } from "@/services/api";
 import { WineTastingCardWeb } from "@/pages/AppFeedPage";
+import ImageLightbox from "@/components/ImageLightbox";
 
 function looksLikeWine(content: string): boolean {
   return /^🍷 Degustação:/m.test(content) || (/^⭐/.test(content) && /Pontuação/.test(content));
@@ -96,6 +97,7 @@ export default function PublicPostPage() {
   const [notFound, setNotFound]   = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [appAttempted, setAppAttempted] = useState(false);
+  const [lightbox, setLightbox] = useState<{ images: string[]; index: number } | null>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -235,7 +237,12 @@ export default function PublicPostPage() {
             {/* Image */}
             {post.image_url && (
               <div style={{ padding: "0 20px 16px" }}>
-                <img src={post.image_url} alt="" style={{ width: "100%", height: "auto", maxHeight: 640, objectFit: "contain", display: "block", backgroundColor: "#f2f3f5", borderRadius: 12 }} />
+                <img
+                  src={post.image_url}
+                  alt=""
+                  onClick={() => setLightbox({ images: [post.image_url!], index: 0 })}
+                  style={{ width: "100%", height: "auto", maxHeight: 640, objectFit: "contain", display: "block", backgroundColor: "#f2f3f5", borderRadius: 12, cursor: "zoom-in" }}
+                />
               </div>
             )}
 
@@ -292,6 +299,13 @@ export default function PublicPostPage() {
           </div>
         </div>
       </div>
+      {lightbox && (
+        <ImageLightbox
+          images={lightbox.images}
+          initialIndex={lightbox.index}
+          onClose={() => setLightbox(null)}
+        />
+      )}
     </>
   );
 }
