@@ -1168,7 +1168,7 @@ export default function ProfileScreen() {
             </View>
             <Text style={[styles.actionCardLabel, { color: colors.navy }]}>{t("profile.connections")}</Text>
             <Text style={[styles.actionCardSub, { color: colors.mutedForeground }]}>
-              {profile?.connections_count ?? 0} {t("profile.contacts")}
+              {liveStats.connections} {t("profile.contacts")}
             </Text>
           </TouchableOpacity>
 
