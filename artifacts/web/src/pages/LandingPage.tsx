@@ -454,10 +454,10 @@ export default function LandingPage() {
               reverse: !isMobile,
             },
             {
-              img: "screenshot-login.jpg",
-              title: "Acesso simples e seguro",
-              desc: "Entre com seu e-mail em segundos. A plataforma está disponível no app mobile e na web, onde quer que você esteja — em uma feira, em um evento ou na vinícola.",
-              badge: "Multi-plataforma",
+              img: "screenshot-empresa.jpg",
+              title: "Página Empresarial no ibhub",
+              desc: "Crie a presença digital da sua empresa no maior hub de vinhos do Brasil. Publique vagas, portfólio, eventos e mensagens diretas com toda a sua rede de contatos.",
+              badge: "Empresas",
               reverse: false,
             },
           ].map(({ img, title, desc, badge, reverse }) => (
