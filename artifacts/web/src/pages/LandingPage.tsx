@@ -109,6 +109,123 @@ const FAQS = [
   { q: "Como funciona o marketplace?", a: "O marketplace B2B do ibhub permite que produtores, importadores e distribuidores negociem diretamente, com visibilidade de preços, regiões e condições comerciais." },
 ];
 
+/* ─── Phone mockup ──────────────────────────── */
+function PhoneMockup() {
+  return (
+    <div style={{
+      position: "relative",
+      width: 270,
+      flexShrink: 0,
+      filter: "drop-shadow(0 40px 80px rgba(0,0,0,0.55)) drop-shadow(0 0 60px rgba(201,168,76,0.18))",
+    }}>
+      {/* glow behind phone */}
+      <div style={{
+        position: "absolute", inset: "-20%", borderRadius: "50%",
+        background: "radial-gradient(ellipse at 50% 60%, rgba(114,47,55,0.35) 0%, rgba(201,168,76,0.08) 45%, transparent 70%)",
+        pointerEvents: "none",
+      }} />
+      {/* phone frame */}
+      <div style={{
+        width: 270, borderRadius: 44,
+        background: "linear-gradient(160deg, #1e2a3a 0%, #0d1b2a 60%)",
+        border: "2px solid rgba(255,255,255,0.10)",
+        padding: "14px 10px",
+        position: "relative",
+        boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.04)",
+      }}>
+        {/* notch */}
+        <div style={{
+          width: 90, height: 24, borderRadius: 100,
+          background: "#0a1520", margin: "0 auto 10px",
+          display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
+        }}>
+          <div style={{ width: 6, height: 6, borderRadius: "50%", background: "#1e2a3a" }} />
+          <div style={{ width: 10, height: 10, borderRadius: "50%", background: "#1e2a3a", border: "1.5px solid rgba(255,255,255,0.08)" }} />
+        </div>
+        {/* screen */}
+        <div style={{
+          borderRadius: 30, overflow: "hidden",
+          background: "#0d1b2a",
+          height: 490,
+        }}>
+          {/* app header */}
+          <div style={{
+            background: "#0d1b2a",
+            borderBottom: "1px solid rgba(255,255,255,0.06)",
+            padding: "10px 14px",
+            display: "flex", alignItems: "center", justifyContent: "space-between",
+          }}>
+            <span style={{ color: "#c9a84c", fontWeight: 900, fontSize: 15, letterSpacing: 0.5 }}>ibhub</span>
+            <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+              <div style={{ width: 18, height: 18, borderRadius: "50%", background: "rgba(255,255,255,0.08)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <div style={{ width: 8, height: 1.5, background: "rgba(255,255,255,0.4)", borderRadius: 2, marginBottom: 2 }} />
+              </div>
+              <div style={{ width: 24, height: 24, borderRadius: "50%", background: "rgba(201,168,76,0.2)", border: "1.5px solid rgba(201,168,76,0.4)" }} />
+            </div>
+          </div>
+          {/* feed content */}
+          <div style={{ padding: "10px 10px 0", display: "flex", flexDirection: "column", gap: 8 }}>
+            {/* post 1 */}
+            <div style={{ background: "rgba(255,255,255,0.04)", borderRadius: 14, border: "1px solid rgba(255,255,255,0.07)", padding: "10px 10px 8px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 8 }}>
+                <div style={{ width: 28, height: 28, borderRadius: "50%", background: "linear-gradient(135deg, #722f37, #a04050)", flexShrink: 0 }} />
+                <div>
+                  <div style={{ fontSize: 10, fontWeight: 700, color: "rgba(255,255,255,0.9)" }}>Carlos Maia</div>
+                  <div style={{ fontSize: 8.5, color: "rgba(255,255,255,0.4)" }}>Sommelier · São Paulo</div>
+                </div>
+                <div style={{ marginLeft: "auto", background: "rgba(201,168,76,0.15)", border: "1px solid rgba(201,168,76,0.3)", borderRadius: 4, padding: "2px 6px" }}>
+                  <span style={{ fontSize: 7.5, color: "#c9a84c", fontWeight: 700 }}>Sommelier</span>
+                </div>
+              </div>
+              <p style={{ fontSize: 9.5, color: "rgba(255,255,255,0.72)", lineHeight: 1.55, margin: "0 0 8px" }}>
+                Degustei hoje um Barolo 2018 incrível — taninos sedosos, final longo. Recomendo para quem busca vinhos italianos de guarda. 🍷
+              </p>
+              {/* fake wine image bar */}
+              <div style={{
+                height: 90, borderRadius: 10, overflow: "hidden", marginBottom: 8,
+                background: "linear-gradient(135deg, #3a1520 0%, #722f37 40%, #5a1e28 70%, #2a0e16 100%)",
+                display: "flex", alignItems: "center", justifyContent: "center",
+              }}>
+                <svg width="28" height="28" fill="none" stroke="rgba(201,168,76,0.5)" strokeWidth="1.4" viewBox="0 0 24 24">
+                  <path d="M8 3h8l1 9a5 5 0 0 1-10 0L8 3z"/><line x1="12" y1="17" x2="12" y2="21"/><line x1="9" y1="21" x2="15" y2="21"/>
+                </svg>
+              </div>
+              <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 3 }}>
+                  <svg width="11" height="11" fill="#722f37" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+                  <span style={{ fontSize: 8, color: "rgba(255,255,255,0.4)" }}>47</span>
+                </div>
+                <div style={{ display: "flex", alignItems: "center", gap: 3 }}>
+                  <svg width="10" height="10" fill="none" stroke="rgba(255,255,255,0.3)" strokeWidth="2" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                  <span style={{ fontSize: 8, color: "rgba(255,255,255,0.4)" }}>12</span>
+                </div>
+                <span style={{ fontSize: 7.5, color: "rgba(255,255,255,0.25)", marginLeft: "auto" }}>há 2h</span>
+              </div>
+            </div>
+            {/* post 2 (partial) */}
+            <div style={{ background: "rgba(255,255,255,0.04)", borderRadius: 14, border: "1px solid rgba(255,255,255,0.07)", padding: "10px 10px 12px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 7 }}>
+                <div style={{ width: 28, height: 28, borderRadius: "50%", background: "linear-gradient(135deg, #1a3a5c, #0d5ca8)", flexShrink: 0 }} />
+                <div>
+                  <div style={{ fontSize: 10, fontWeight: 700, color: "rgba(255,255,255,0.9)" }}>Vinícola Serra</div>
+                  <div style={{ fontSize: 8.5, color: "rgba(255,255,255,0.4)" }}>Produtor · Bento Gonçalves</div>
+                </div>
+              </div>
+              <p style={{ fontSize: 9.5, color: "rgba(255,255,255,0.6)", lineHeight: 1.55, margin: 0 }}>
+                Nova safra disponível para distribuidores! Malbec 2023 com produção...
+              </p>
+            </div>
+          </div>
+        </div>
+        {/* home bar */}
+        <div style={{ display: "flex", justifyContent: "center", paddingTop: 10 }}>
+          <div style={{ width: 80, height: 4, borderRadius: 2, background: "rgba(255,255,255,0.15)" }} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /* ─── Componente FAQ accordion ─────────────── */
 function FaqItem({ q, a }: { q: string; a: string }) {
   const [open, setOpen] = useState(false);
@@ -228,8 +345,7 @@ export default function LandingPage() {
       {/* ── Hero ───────────────────────────── */}
       <section style={{
         backgroundColor: navy,
-        padding: "100px 24px 80px",
-        textAlign: "center",
+        padding: isMobile ? "72px 24px 60px" : "80px 48px 72px",
         position: "relative",
         overflow: "hidden",
       }}>
@@ -239,57 +355,90 @@ export default function LandingPage() {
           backgroundImage: `radial-gradient(circle at 1px 1px, rgba(201,168,76,0.06) 1px, transparent 0)`,
           backgroundSize: "32px 32px",
         }} />
+        {/* top-right glow */}
+        <div style={{
+          position: "absolute", top: -120, right: -80, width: 480, height: 480,
+          borderRadius: "50%", pointerEvents: "none",
+          background: "radial-gradient(circle, rgba(201,168,76,0.07) 0%, transparent 65%)",
+        }} />
 
-        <div style={{ position: "relative", maxWidth: 760, margin: "0 auto" }}>
-          {/* badge */}
-          <div style={{
-            display: "inline-flex", alignItems: "center", gap: 8,
-            backgroundColor: "rgba(255,255,255,0.06)",
-            border: "1px solid rgba(255,255,255,0.12)",
-            borderRadius: 100, padding: "7px 18px", marginBottom: 36,
-          }}>
-            <svg width="14" height="14" fill="none" stroke={gold} strokeWidth="2" viewBox="0 0 24 24">
-              <path d="M8 22H5a2 2 0 0 1-2-2V6l3-3h14a2 2 0 0 1 2 2v5"/><circle cx="16" cy="16" r="6"/>
-            </svg>
-            <span style={{ color: "rgba(255,255,255,0.85)", fontSize: 13, fontWeight: 600 }}>A rede do vinho</span>
-          </div>
-
-          {/* headline */}
-          <h1 style={{
-            fontSize: "clamp(44px, 6.5vw, 76px)", fontWeight: 900, lineHeight: 1.1,
-            color: white, letterSpacing: -1.5, margin: "0 0 24px",
-          }}>
-            Conecte-se ao mundo do<br />
-            <span style={{ color: gold }}>vinho profissional</span>
-          </h1>
-
-          {/* subtitle */}
-          <p style={{
-            fontSize: 17, color: "rgba(255,255,255,0.65)", lineHeight: 1.75,
-            maxWidth: 580, margin: "0 auto 44px",
-          }}>
-            A plataforma onde sommeliers, produtores, importadores e entusiastas
-            se encontram para networking, dados de mercado e oportunidades de negócio.
-          </p>
-
-          {/* CTA buttons */}
-          <div style={{ display: "flex", gap: 14, justifyContent: "center", flexWrap: "wrap" }}>
-            <Link href="/cadastro" style={{
-              backgroundColor: gold, color: navy, fontWeight: 800, fontSize: 15,
-              textDecoration: "none", padding: "14px 32px", borderRadius: 10,
+        <div style={{
+          position: "relative", maxWidth: 1160, margin: "0 auto",
+          display: "flex",
+          alignItems: "center",
+          gap: isMobile ? 48 : 64,
+          flexDirection: isMobile ? "column" : "row",
+        }}>
+          {/* ── Left: text ── */}
+          <div style={{ flex: 1, minWidth: 0, textAlign: isMobile ? "center" : "left" }}>
+            {/* badge */}
+            <div style={{
               display: "inline-flex", alignItems: "center", gap: 8,
+              backgroundColor: "rgba(255,255,255,0.06)",
+              border: "1px solid rgba(255,255,255,0.12)",
+              borderRadius: 100, padding: "7px 18px", marginBottom: 32,
             }}>
-              Comece gratuitamente →
-            </Link>
-            <Link href="/login" style={{
-              backgroundColor: "rgba(255,255,255,0.08)", color: white, fontWeight: 700, fontSize: 15,
-              textDecoration: "none", padding: "14px 32px", borderRadius: 10,
-              border: "1px solid rgba(255,255,255,0.16)", display: "inline-block",
+              <svg width="14" height="14" fill="none" stroke={gold} strokeWidth="2" viewBox="0 0 24 24">
+                <path d="M8 22H5a2 2 0 0 1-2-2V6l3-3h14a2 2 0 0 1 2 2v5"/><circle cx="16" cy="16" r="6"/>
+              </svg>
+              <span style={{ color: "rgba(255,255,255,0.85)", fontSize: 13, fontWeight: 600 }}>A rede do vinho</span>
+            </div>
+
+            {/* headline */}
+            <h1 style={{
+              fontSize: isMobile ? "clamp(38px, 10vw, 52px)" : "clamp(42px, 5vw, 68px)",
+              fontWeight: 900, lineHeight: 1.08,
+              color: white, letterSpacing: -1.5, margin: "0 0 22px",
             }}>
-              Já tenho conta
-            </Link>
+              Conecte-se ao<br />mundo do<br />
+              <span style={{ color: gold }}>vinho profissional</span>
+            </h1>
+
+            {/* subtitle */}
+            <p style={{
+              fontSize: 17, color: "rgba(255,255,255,0.62)", lineHeight: 1.75,
+              maxWidth: 480, margin: isMobile ? "0 auto 36px" : "0 0 36px",
+            }}>
+              A plataforma onde sommeliers, produtores, importadores e entusiastas
+              se encontram para networking, dados de mercado e oportunidades de negócio.
+            </p>
+
+            {/* CTA buttons */}
+            <div style={{ display: "flex", gap: 12, flexWrap: "wrap", justifyContent: isMobile ? "center" : "flex-start" }}>
+              <Link href="/cadastro" style={{
+                backgroundColor: gold, color: navy, fontWeight: 800, fontSize: 15,
+                textDecoration: "none", padding: "14px 30px", borderRadius: 10,
+                display: "inline-flex", alignItems: "center", gap: 8,
+                boxShadow: "0 4px 20px rgba(201,168,76,0.35)",
+              }}>
+                Comece gratuitamente →
+              </Link>
+              <Link href="/login" style={{
+                backgroundColor: "rgba(255,255,255,0.08)", color: white, fontWeight: 700, fontSize: 15,
+                textDecoration: "none", padding: "14px 30px", borderRadius: 10,
+                border: "1px solid rgba(255,255,255,0.16)", display: "inline-block",
+              }}>
+                Já tenho conta
+              </Link>
+            </div>
+
+            {/* trust signals */}
+            <div style={{
+              display: "flex", gap: 20, marginTop: 28, flexWrap: "wrap",
+              justifyContent: isMobile ? "center" : "flex-start",
+            }}>
+              {["✓ Gratuito para começar", "✓ Sem cartão de crédito", "✓ Cancele quando quiser"].map(t => (
+                <span key={t} style={{ fontSize: 12.5, color: "rgba(255,255,255,0.38)", fontWeight: 500 }}>{t}</span>
+              ))}
+            </div>
           </div>
 
+          {/* ── Right: phone mockup ── */}
+          {!isMobile && (
+            <div style={{ display: "flex", justifyContent: "center", alignItems: "center", flexShrink: 0 }}>
+              <PhoneMockup />
+            </div>
+          )}
         </div>
       </section>
 
