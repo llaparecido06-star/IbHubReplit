@@ -84,7 +84,7 @@ interface ReferreeRow {
 }
 
 async function buildDashboard(representativeId: string) {
-  const [profileRes, inviteesRes, rankingRes] = await Promise.all([
+  const [profileRes, inviteesRes, rankingRes, plansRes] = await Promise.all([
     supabaseAdmin
       .from("profiles")
       .select("referral_code, full_name, avatar_url, username")
@@ -99,6 +99,7 @@ async function buildDashboard(representativeId: string) {
       .from("profiles")
       .select("invited_by_id")
       .not("invited_by_id", "is", null),
+    supabaseAdmin.from("plans").select("id, price_cents, name"),
   ]);
 
   const profile = profileRes.data as {
@@ -109,8 +110,6 @@ async function buildDashboard(representativeId: string) {
   } | null;
 
   const invitees = (inviteesRes.data ?? []) as ReferreeRow[];
-
-  const plansRes = await supabaseAdmin.from("plans").select("id, price_cents, name");
   const planMap = new Map<string, { price_cents: number; name: string }>(
     ((plansRes.data ?? []) as { id: string; price_cents: number; name: string }[]).map((p) => [
       p.id,
@@ -131,10 +130,12 @@ async function buildDashboard(representativeId: string) {
     // For annual-plan users, prefer the annual variant entry in the plans table
     // (e.g. "premium_annual"), falling back to the base plan entry.
     const annualKey = isAnnualActive && inv.plan ? `${inv.plan}_annual` : null;
+    const foundViaAnnualKey = annualKey ? planMap.has(annualKey) : false;
     const planInfo = (annualKey ? planMap.get(annualKey) : undefined) ?? planMap.get(inv.plan ?? "gratuito");
 
     let planName = planInfo?.name ?? inv.plan ?? "Gratuito";
-    if (isAnnualActive && planInfo && !annualKey?.startsWith(inv.plan ?? "")) {
+    if (isAnnualActive && !foundViaAnnualKey && planInfo) {
+      // Resolved via base key (e.g. "premium") — append "(Anual)" suffix.
       planName = `${planName} (Anual)`;
     } else if (isAnnualActive && !planInfo) {
       planName = `${inv.plan ?? "Premium"} (Anual)`;
