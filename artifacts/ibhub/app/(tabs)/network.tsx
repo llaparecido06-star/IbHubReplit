@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
+  AppState,
   Dimensions,
   FlatList,
   Keyboard,
@@ -23,7 +24,7 @@ import { Image } from "expo-image";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { FeedVideo } from "@/components/feed/FeedVideo";
 import * as ImagePicker from "expo-image-picker";
-import { useRouter } from "expo-router";
+import { useRouter, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AntDesign, Feather, MaterialCommunityIcons } from "@/components/ui/Icon";
 import {
@@ -2925,6 +2926,21 @@ function IdealBIFeedMobile({ userId, isAdmin, colors, bottomPad }: {
     usePaginatedQuery<API.MarketPost>(fetcher);
 
   useEffect(() => { refresh(); }, [hasAccess]);
+
+  // Recarrega o feed quando o usuário navega de volta para a aba Mercado
+  // (sem isso, ao voltar de outra aba, o feed pode estar desatualizado ou vazio).
+  useFocusEffect(useCallback(() => {
+    refresh();
+  }, [refresh]));
+
+  // Recarrega quando o app volta do background com a aba Mercado já ativa
+  // (o useFocusEffect não dispara nesse caso — só o AppState cobre).
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (nextState) => {
+      if (nextState === "active") void refresh();
+    });
+    return () => sub.remove();
+  }, [refresh]);
 
   // When new posts load, notify the badge context
   useEffect(() => {

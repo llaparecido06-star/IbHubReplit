@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  AppState,
   FlatList,
   Platform,
   RefreshControl,
@@ -195,6 +196,16 @@ export default function MessagesScreen() {
       } catch {}
     })();
   }, [load]));
+
+  // Recarrega conversas quando o app volta do background (ex: usuário estava em
+  // outro app e voltou ao ibhub com a aba de chat já ativa — o useFocusEffect
+  // não dispara nesse caso porque a aba não troca de foco).
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (nextState) => {
+      if (nextState === "active") load();
+    });
+    return () => sub.remove();
+  }, [load]);
 
   useEffect(() => {
     if (!userSearch.trim() || !user?.id) { setSearchResults([]); return; }
