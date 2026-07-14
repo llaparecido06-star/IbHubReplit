@@ -1497,6 +1497,7 @@ export function AppShell({ children, onPostCreated }: { children: React.ReactNod
                   items: [
                     { label: "Analytics",    icon: I.market,   path: "/app/analytics",    iconBg: "#e67e2220" },
                     { label: "Indicações",   icon: I.gift,     path: "/app/indicacoes",   iconBg: "#e91e6320" },
+                    { label: "Meu Painel",   icon: I.award,    path: "/app/meu-painel-representante", iconBg: "#c9a84c20" },
                     { label: "Meus Eventos", icon: I.calendar, path: "/app/meus-eventos", iconBg: "#00bcd420" },
                     { label: "Certificações",icon: I.award,    path: "/app/certificacoes",iconBg: "#c9a84c20" },
                   ],

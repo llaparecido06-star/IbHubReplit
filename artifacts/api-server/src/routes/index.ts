@@ -15,12 +15,14 @@ import messagesRouter from "./messages";
 import eventRegistrationsRouter from "./eventRegistrations";
 import crashReportsRouter from "./crashReports";
 import emailPreferencesRouter from "./emailPreferences";
+import referralsRouter from "./referrals";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
 router.use(usersRouter);
 router.use(adminRouter);
+router.use(referralsRouter);
 router.use(pushRouter);
 router.use(stripeRouter);
 router.use(presentationsRouter);

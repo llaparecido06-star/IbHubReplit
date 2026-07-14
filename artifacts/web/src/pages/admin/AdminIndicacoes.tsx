@@ -1,6 +1,18 @@
 import React, { useEffect, useRef, useState } from "react";
 import { AdminShell } from "@/components/layout/AdminShell";
-import { supabase } from "@/lib/supabase";
+import { supabase, getCachedSession } from "@/lib/supabase";
+
+const API_BASE = (import.meta.env.VITE_API_URL as string | undefined)
+  ?? `${window.location.origin.replace(/:\d+$/, "")}/api`;
+
+async function adminFetch(path: string, options: RequestInit = {}): Promise<Response> {
+  const session = await getCachedSession();
+  const token = session?.access_token ?? "";
+  return fetch(`${API_BASE}${path}`, {
+    ...options,
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, ...(options.headers ?? {}) },
+  });
+}
 
 const GOLD = "#c9a84c";
 const NAVY = "#0d1b2a";
@@ -1380,9 +1392,281 @@ function CruzamentoTab() {
   );
 }
 
+// ── Types for representative panel ───────────────────────────
+type StatusLabel = "gratuito" | "ativo" | "trial" | "cancelado" | "vencido" | "em_atraso";
+
+const STATUS_CONFIG: Record<StatusLabel, { label: string; bg: string; color: string; border: string }> = {
+  ativo:     { label: "Ativo",     bg: "#dcfce7", color: "#16a34a", border: "#86efac" },
+  trial:     { label: "Trial",     bg: "#dbeafe", color: "#1d4ed8", border: "#93c5fd" },
+  em_atraso: { label: "Em atraso", bg: "#fef9c3", color: "#92400e", border: "#fde68a" },
+  cancelado: { label: "Cancelado", bg: "#fee2e2", color: "#991b1b", border: "#fca5a5" },
+  vencido:   { label: "Vencido",   bg: "#fef9c3", color: "#92400e", border: "#fde68a" },
+  gratuito:  { label: "Gratuito",  bg: "#f3f4f6", color: "#6b7280", border: "#e5e7eb" },
+};
+
+interface RepresentativeUser {
+  id: string;
+  full_name: string | null;
+  username: string | null;
+  avatar_url: string | null;
+  referral_code: string | null;
+  badge_keys: string[];
+}
+
+interface RepDashboard {
+  representative_id: string;
+  referral_code: string | null;
+  full_name: string | null;
+  rank_position: number | null;
+  total_signups: number;
+  total_active: number;
+  total_paid: number;
+  referrals: Array<{
+    id: string;
+    full_name: string | null;
+    avatar_url: string | null;
+    created_at: string;
+    plan_name: string;
+    price_cents: number;
+    status: StatusLabel;
+  }>;
+}
+
+function RepStatusBadge({ status }: { status: StatusLabel }) {
+  const cfg = STATUS_CONFIG[status];
+  return (
+    <span style={{ fontSize: 11, fontWeight: 700, padding: "3px 8px", borderRadius: 20, backgroundColor: cfg.bg, color: cfg.color, border: `1px solid ${cfg.border}`, whiteSpace: "nowrap" }}>
+      {cfg.label}
+    </span>
+  );
+}
+
+function fmtDate(iso: string | null) {
+  if (!iso) return "—";
+  try { return new Date(iso).toLocaleDateString("pt-BR"); } catch { return iso; }
+}
+function fmtBRL(cents: number) {
+  return `R$ ${(cents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`;
+}
+
+// ── Painel por Representante Tab ──────────────────────────────
+function PainelRepresentanteTab() {
+  const BORDER = "#e8e8e3";
+  const MUTED = "#7a8494";
+
+  const [searchQ, setSearchQ] = useState("");
+  const [searching, setSearching] = useState(false);
+  const [searchResults, setSearchResults] = useState<RepresentativeUser[]>([]);
+  const [searched, setSearched] = useState(false);
+
+  const [selected, setSelected] = useState<RepresentativeUser | null>(null);
+  const [dashboard, setDashboard] = useState<RepDashboard | null>(null);
+  const [dashLoading, setDashLoading] = useState(false);
+  const [dashError, setDashError] = useState<string | null>(null);
+
+  const [roleMsg, setRoleMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [roleLoading, setRoleLoading] = useState<string | null>(null);
+
+  const searchUsers = async () => {
+    const q = searchQ.trim();
+    if (q.length < 2) return;
+    setSearching(true); setSearched(false);
+    try {
+      const res = await adminFetch(`/admin/roles/search?q=${encodeURIComponent(q)}`);
+      const json = await res.json();
+      setSearchResults((json.users ?? []) as RepresentativeUser[]);
+      setSearched(true);
+    } finally { setSearching(false); }
+  };
+
+  const selectUser = async (user: RepresentativeUser) => {
+    setSelected(user); setDashboard(null); setDashError(null); setDashLoading(true);
+    try {
+      const res = await adminFetch(`/admin/referrals/dashboard?representativeId=${user.id}`);
+      const json = await res.json();
+      if (!res.ok) { setDashError((json as { error?: string }).error ?? "Erro"); return; }
+      setDashboard(json as RepDashboard);
+    } catch { setDashError("Erro de conexão"); }
+    finally { setDashLoading(false); }
+  };
+
+  const toggleRole = async (targetUserId: string, badgeKey: "representante" | "embaixador", hasIt: boolean) => {
+    const key = `${targetUserId}-${badgeKey}`;
+    setRoleLoading(key); setRoleMsg(null);
+    try {
+      const res = await adminFetch("/admin/roles", {
+        method: "POST",
+        body: JSON.stringify({ targetUserId, badgeKey, action: hasIt ? "revoke" : "grant" }),
+      });
+      const json = await res.json();
+      if (!res.ok) { setRoleMsg({ type: "err", text: (json as { error?: string }).error ?? "Erro" }); return; }
+      setRoleMsg({ type: "ok", text: hasIt ? `Badge "${badgeKey}" removido!` : `Badge "${badgeKey}" concedido!` });
+      setSearchResults(prev => prev.map(u => {
+        if (u.id !== targetUserId) return u;
+        const badges = hasIt ? u.badge_keys.filter(b => b !== badgeKey) : [...u.badge_keys, badgeKey];
+        return { ...u, badge_keys: badges };
+      }));
+      if (selected?.id === targetUserId) {
+        const badges = hasIt ? selected.badge_keys.filter(b => b !== badgeKey) : [...selected.badge_keys, badgeKey];
+        setSelected({ ...selected, badge_keys: badges });
+      }
+    } finally { setRoleLoading(null); }
+  };
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+
+      {/* Role management + user search */}
+      <div style={{ backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 12, padding: 20 }}>
+        <div style={{ fontSize: 15, fontWeight: 700, color: NAVY, marginBottom: 4 }}>🔑 Gerenciar Papéis</div>
+        <div style={{ fontSize: 13, color: MUTED, marginBottom: 14 }}>
+          Busque um usuário para conceder/revogar o papel de representante ou embaixador, ou para visualizar o painel dele.
+        </div>
+        <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
+          <input
+            value={searchQ}
+            onChange={e => setSearchQ(e.target.value)}
+            onKeyDown={e => { if (e.key === "Enter") void searchUsers(); }}
+            placeholder="Nome ou @username..."
+            style={{ flex: 1, padding: "9px 12px", border: "1px solid #e8eaed", borderRadius: 8, fontSize: 13, outline: "none" }}
+          />
+          <button
+            onClick={() => { void searchUsers(); }}
+            disabled={searching || searchQ.trim().length < 2}
+            style={{ padding: "9px 18px", backgroundColor: NAVY, color: "#fff", border: "none", borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: "pointer", opacity: searchQ.trim().length < 2 ? 0.5 : 1 }}
+          >
+            {searching ? "..." : "Buscar"}
+          </button>
+        </div>
+
+        {roleMsg && (
+          <div style={{ padding: "8px 14px", marginBottom: 10, borderRadius: 8, backgroundColor: roleMsg.type === "ok" ? "#dcfce7" : "#fee2e2", color: roleMsg.type === "ok" ? "#16a34a" : "#991b1b", fontSize: 13, fontWeight: 600 }}>
+            {roleMsg.type === "ok" ? "✓ " : "✗ "}{roleMsg.text}
+          </div>
+        )}
+
+        {searched && searchResults.length === 0 && (
+          <div style={{ color: MUTED, fontSize: 13, padding: "8px 0" }}>Nenhum usuário encontrado.</div>
+        )}
+
+        {searchResults.length > 0 && (
+          <div style={{ border: "1px solid #e8eaed", borderRadius: 10, overflow: "hidden" }}>
+            {searchResults.map((u, i) => {
+              const hasRep = u.badge_keys.includes("representante");
+              const hasEmb = u.badge_keys.includes("embaixador");
+              const isSelected = selected?.id === u.id;
+              return (
+                <div key={u.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 14px", borderBottom: i < searchResults.length - 1 ? "1px solid #e8eaed" : "none", backgroundColor: isSelected ? `${GOLD}08` : "#fff" }}>
+                  <Avatar name={u.full_name} email={u.username} size={34} />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 13, fontWeight: 700, color: NAVY, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{u.full_name ?? u.username ?? "—"}</div>
+                    <div style={{ fontSize: 11, color: MUTED }}>@{u.username}{u.referral_code ? ` · ${u.referral_code}` : ""}</div>
+                  </div>
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+                    {(["representante", "embaixador"] as const).map(badge => {
+                      const hasBadge = badge === "representante" ? hasRep : hasEmb;
+                      const key = `${u.id}-${badge}`;
+                      const loading = roleLoading === key;
+                      return (
+                        <button key={badge} onClick={() => { void toggleRole(u.id, badge, hasBadge); }} disabled={!!roleLoading}
+                          style={{ padding: "4px 10px", fontSize: 11, fontWeight: 700, borderRadius: 20, cursor: "pointer", border: `1px solid ${hasBadge ? "#86efac" : "#e5e7eb"}`, backgroundColor: hasBadge ? "#dcfce7" : "#f9fafb", color: hasBadge ? "#16a34a" : "#6b7280", opacity: roleLoading && roleLoading !== key ? 0.5 : 1 }}>
+                          {loading ? "..." : hasBadge ? `✓ ${badge === "representante" ? "🎖️" : "🌍"} ${badge}` : `+ ${badge}`}
+                        </button>
+                      );
+                    })}
+                    <button onClick={() => { void selectUser(u); }}
+                      style={{ padding: "5px 12px", fontSize: 12, fontWeight: 700, borderRadius: 8, cursor: "pointer", border: `1px solid ${NAVY}30`, backgroundColor: isSelected ? NAVY : "transparent", color: isSelected ? "#fff" : NAVY }}>
+                      {isSelected ? "✓ Selecionado" : "Ver Painel"}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Dashboard view */}
+      {selected && (
+        <div style={{ backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 12, padding: 20 }}>
+          <div style={{ fontSize: 15, fontWeight: 700, color: NAVY, marginBottom: 16 }}>
+            📊 Painel de <span style={{ color: GOLD }}>{selected.full_name ?? selected.username}</span>
+            {selected.badge_keys.length > 0 && (
+              <span style={{ marginLeft: 8, fontSize: 13, color: MUTED, fontWeight: 400 }}>
+                ({selected.badge_keys.map(b => b === "representante" ? "🎖️ Representante" : "🌍 Embaixador").join(", ")})
+              </span>
+            )}
+          </div>
+
+          {dashLoading && (
+            <div style={{ textAlign: "center", padding: 40, color: MUTED }}>Carregando dados...</div>
+          )}
+          {dashError && (
+            <div style={{ padding: "10px 14px", backgroundColor: "#fee2e2", borderRadius: 8, color: "#991b1b", fontSize: 13, fontWeight: 600 }}>
+              {dashError}
+            </div>
+          )}
+
+          {dashboard && !dashLoading && (
+            <>
+              {/* Summary */}
+              <div style={{ display: "flex", gap: 12, marginBottom: 20, flexWrap: "wrap" }}>
+                {[
+                  { label: "Total de cadastros", value: dashboard.total_signups, color: NAVY },
+                  { label: "Assinantes pagos", value: dashboard.total_paid, color: "#16a34a" },
+                  { label: "Ativos hoje", value: dashboard.total_active, color: "#1d4ed8" },
+                  { label: "Posição no ranking", value: dashboard.rank_position ? `${dashboard.rank_position}º` : "—", color: GOLD },
+                ].map(card => (
+                  <div key={card.label} style={{ flex: 1, minWidth: 110, backgroundColor: "#f9fafb", borderRadius: 10, border: "1px solid #e8eaed", padding: "16px 18px", textAlign: "center" }}>
+                    <div style={{ fontSize: 26, fontWeight: 800, color: card.color }}>{card.value}</div>
+                    <div style={{ fontSize: 11, color: MUTED, marginTop: 3 }}>{card.label}</div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Referral code */}
+              {dashboard.referral_code && (
+                <div style={{ marginBottom: 16, padding: "10px 16px", backgroundColor: `${NAVY}06`, borderRadius: 8, border: `1px solid ${NAVY}15`, display: "flex", alignItems: "center", gap: 10 }}>
+                  <span style={{ fontSize: 12, color: MUTED, fontWeight: 700 }}>CÓDIGO:</span>
+                  <span style={{ fontFamily: "monospace", fontSize: 16, fontWeight: 800, color: GOLD, letterSpacing: 2 }}>{dashboard.referral_code}</span>
+                </div>
+              )}
+
+              {/* Referrals table */}
+              <div style={{ border: "1px solid #e8eaed", borderRadius: 10, overflow: "hidden" }}>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 110px 130px 90px 90px", gap: 8, padding: "9px 16px", backgroundColor: "#f9fafb", borderBottom: "1px solid #e8eaed", fontSize: 11, fontWeight: 700, color: MUTED, textTransform: "uppercase", letterSpacing: 0.5 }}>
+                  <span>Nome</span><span>Cadastro</span><span>Plano</span><span>Valor</span><span>Status</span>
+                </div>
+                {dashboard.referrals.length === 0 ? (
+                  <div style={{ textAlign: "center", padding: 32, color: MUTED, fontSize: 13 }}>Nenhum indicado ainda.</div>
+                ) : (
+                  dashboard.referrals.map((r, idx) => (
+                    <div key={r.id} style={{ display: "grid", gridTemplateColumns: "1fr 110px 130px 90px 90px", gap: 8, padding: "11px 16px", alignItems: "center", borderBottom: idx < dashboard.referrals.length - 1 ? "1px solid #e8eaed" : "none" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+                        <div style={{ width: 30, height: 30, borderRadius: "50%", overflow: "hidden", backgroundColor: BORDER, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                          {r.avatar_url ? <img src={r.avatar_url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <span style={{ fontSize: 14 }}>🍷</span>}
+                        </div>
+                        <span style={{ fontSize: 13, fontWeight: 600, color: NAVY, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.full_name ?? "Usuário"}</span>
+                      </div>
+                      <span style={{ fontSize: 12, color: MUTED }}>{fmtDate(r.created_at)}</span>
+                      <span style={{ fontSize: 12, color: NAVY, fontWeight: 600 }}>{r.plan_name}</span>
+                      <span style={{ fontSize: 12, color: r.price_cents > 0 ? "#16a34a" : MUTED, fontWeight: r.price_cents > 0 ? 700 : 400 }}>{r.price_cents > 0 ? fmtBRL(r.price_cents) : "—"}</span>
+                      <RepStatusBadge status={r.status} />
+                    </div>
+                  ))
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Main page ─────────────────────────────────────────────────
 export default function AdminIndicacoes() {
-  const [tab, setTab] = useState<"representantes" | "parceiros" | "cruzamento">("representantes");
+  const [tab, setTab] = useState<"representantes" | "parceiros" | "cruzamento" | "painel">("representantes");
 
   return (
     <AdminShell>
@@ -1417,6 +1701,7 @@ export default function AdminIndicacoes() {
             { key: "representantes", label: "🔗 Representantes Nacionais" },
             { key: "parceiros",      label: "🌍 Parceiros Internacionais" },
             { key: "cruzamento",     label: "🔀 Cruzamento de Comissões" },
+            { key: "painel",         label: "📊 Painel por Representante" },
           ] as const).map(t => (
             <button key={t.key} onClick={() => setTab(t.key)}
               style={{ padding: "8px 18px", border: "none", borderRadius: 7, cursor: "pointer", fontSize: 13, fontWeight: tab === t.key ? 700 : 400, backgroundColor: tab === t.key ? NAVY : "transparent", color: tab === t.key ? "#fff" : "#555", transition: "all 0.15s" }}>
@@ -1428,6 +1713,7 @@ export default function AdminIndicacoes() {
         {tab === "representantes" && <RepresentantesTab />}
         {tab === "parceiros"      && <ParceirosTab />}
         {tab === "cruzamento"     && <CruzamentoTab />}
+        {tab === "painel"         && <PainelRepresentanteTab />}
       </div>
     </AdminShell>
   );

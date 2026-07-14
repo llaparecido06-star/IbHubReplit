@@ -1216,6 +1216,15 @@ export default function ProfileScreen() {
                 <Feather name="award" size={12} color={colors.navy} />
                 <Text style={[styles.rankingBtnText, { color: colors.navy }]}>{t("profile.rank")}</Text>
               </TouchableOpacity>
+              {(adminBadgeKeys.includes("representante") || adminBadgeKeys.includes("embaixador")) && (
+                <TouchableOpacity
+                  style={[styles.rankingBtn, { borderColor: colors.gold + "60", backgroundColor: colors.gold + "12" }]}
+                  onPress={() => router.push("/referral-dashboard" as any)}
+                >
+                  <Text style={{ fontSize: 12 }}>🎖️</Text>
+                  <Text style={[styles.rankingBtnText, { color: colors.gold }]}>Meu Painel</Text>
+                </TouchableOpacity>
+              )}
             </View>
           </View>
         )}

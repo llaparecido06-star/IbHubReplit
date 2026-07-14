@@ -33,6 +33,7 @@ import CertificacoesPage from "@/pages/app/CertificacoesPage";
 import UsuariosBloqueadosPage from "@/pages/app/UsuariosBloqueadosPage";
 import AnalyticsPage from "@/pages/app/AnalyticsPage";
 import ReferralPage from "@/pages/app/ReferralPage";
+import ReferralDashboard from "@/pages/app/ReferralDashboard";
 import GerenciarEmpresaPage from "@/pages/app/GerenciarEmpresaPage";
 import CriarEmpresaPage from "@/pages/app/CriarEmpresaPage";
 import EmpresaAdminPage from "@/pages/app/EmpresaAdminPage";
@@ -321,6 +322,9 @@ function Router() {
       </Route>
       <Route path="/app/indicacoes">
         <PrivateRoute component={ReferralPage} />
+      </Route>
+      <Route path="/app/meu-painel-representante">
+        <PrivateRoute component={ReferralDashboard} />
       </Route>
       <Route path="/app/criar-empresa">
         <PrivateRoute component={CriarEmpresaPage} />
