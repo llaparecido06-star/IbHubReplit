@@ -2916,9 +2916,19 @@ function IdealBIFeedMobile({ userId, isAdmin, colors, bottomPad }: {
 
   const hasAccess = permHasFeature("mercado:feed") || permHasFeature("mercado:idealbi") || isAdmin;
 
+  const [fetchError, setFetchError] = useState(false);
+
   const fetcher = useCallback(
-    (offset: number, limit: number) =>
-      hasAccess ? API.fetchMarketPosts(userId, offset, limit) : Promise.resolve([]),
+    async (offset: number, limit: number) => {
+      if (!hasAccess) return [];
+      setFetchError(false);
+      try {
+        return await API.fetchMarketPosts(userId, offset, limit);
+      } catch (e) {
+        setFetchError(true);
+        throw e;
+      }
+    },
     [hasAccess, userId],
   );
 
@@ -3208,6 +3218,19 @@ function IdealBIFeedMobile({ userId, isAdmin, colors, bottomPad }: {
           ListHeaderComponent={AdminHeader}
           ListEmptyComponent={loading ? (
             <ActivityIndicator size="large" color={colors.gold} style={{ marginTop: 60 }} />
+          ) : fetchError ? (
+            <View style={{ alignItems: "center", paddingTop: 60, gap: 12, paddingHorizontal: 32 }}>
+              <Text style={{ fontSize: 36 }}>📡</Text>
+              <Text style={{ fontSize: 15, color: colors.mutedForeground, textAlign: "center" }}>
+                {t("mercado_screen.error_load")}
+              </Text>
+              <TouchableOpacity
+                onPress={() => refresh()}
+                style={{ backgroundColor: colors.gold, paddingHorizontal: 28, paddingVertical: 12, borderRadius: 10, marginTop: 4 }}
+              >
+                <Text style={{ color: "#fff", fontWeight: "700", fontSize: 14 }}>{t("mercado_screen.retry")}</Text>
+              </TouchableOpacity>
+            </View>
           ) : (
             <View style={{ alignItems: "center", paddingTop: 60, gap: 12 }}>
               <Text style={{ fontSize: 36 }}>📡</Text>

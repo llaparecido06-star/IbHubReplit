@@ -62,6 +62,7 @@ export default function MessagesScreen() {
 
   const [convos,       setConvos]       = useState<AppConversation[]>([]);
   const [loading,      setLoading]      = useState(true);
+  const [fetchError,   setFetchError]   = useState(false);
   const [refreshing,   setRefreshing]   = useState(false);
   const [search,       setSearch]       = useState("");
   const [mainTab,      setMainTab]      = useState<MainTab>("mensagens");
@@ -90,11 +91,13 @@ export default function MessagesScreen() {
       return;
     }
     setLoading(true);
+    setFetchError(false);
     try {
       const data = await API.fetchConversations(user.id, activeCompany?.id ?? null);
       setConvos(data);
     } catch (e) {
       console.error("messages load:", e);
+      setFetchError(true);
     } finally {
       setLoading(false);
     }
@@ -445,6 +448,19 @@ export default function MessagesScreen() {
       {loading ? (
         <View style={styles.loadingWrap}>
           <ActivityIndicator size="large" color={colors.gold} />
+        </View>
+      ) : fetchError ? (
+        <View style={styles.loadingWrap}>
+          <Text style={{ fontSize: 32, marginBottom: 12 }}>📡</Text>
+          <Text style={{ fontSize: 15, color: colors.mutedForeground, textAlign: "center", marginBottom: 20 }}>
+            {t("messages.error_load")}
+          </Text>
+          <TouchableOpacity
+            onPress={() => load()}
+            style={{ backgroundColor: colors.gold, paddingHorizontal: 28, paddingVertical: 12, borderRadius: 10 }}
+          >
+            <Text style={{ color: "#fff", fontWeight: "700", fontSize: 14 }}>{t("messages.retry")}</Text>
+          </TouchableOpacity>
         </View>
       ) : (
         <FlatList
