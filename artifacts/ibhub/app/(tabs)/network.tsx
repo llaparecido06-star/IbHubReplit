@@ -2842,7 +2842,7 @@ function IdealBIFeedMobile({ userId, isAdmin, colors, bottomPad }: {
 }) {
   const { t } = useTranslation();
   const router = useRouter();
-  const { hasFeature: permHasFeature } = usePermissions();
+  const { hasFeature: permHasFeature, isLoading: permLoading } = usePermissions();
   const { checkForNewPosts, markFeedSeen } = useMarketFeedBadge();
 
   const [newContent, setNewContent] = useState("");
@@ -3049,6 +3049,16 @@ function IdealBIFeedMobile({ userId, isAdmin, colors, bottomPad }: {
     if (post) { setPosts(prev => [post, ...prev]); resetForm(); }
     setPosting(false);
   };
+
+  // Permissões ainda carregando — sem esse guard, hasAccess = false e o paywall
+  // aparece brevemente (ou permanentemente se o plano demorar a carregar).
+  if (permLoading) {
+    return (
+      <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
+        <ActivityIndicator color={colors.gold} size="large" />
+      </View>
+    );
+  }
 
   if (!hasAccess) {
     return (

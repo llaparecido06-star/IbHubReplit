@@ -56,7 +56,7 @@ export default function MessagesScreen() {
   const { t } = useTranslation();
   const colors  = useColors();
   const router  = useRouter();
-  const { user, activeCompany } = useAuth();
+  const { user, activeCompany, loading: authLoading } = useAuth();
   const insets  = useSafeAreaInsets();
   const { setUnreadCount } = useUnread();
 
@@ -82,7 +82,14 @@ export default function MessagesScreen() {
   }, [activeCompany?.id]);
 
   const load = useCallback(async () => {
-    if (!user?.id) { setLoading(false); return; }
+    // Auth ainda inicializando — mantém o spinner até o user estar disponível.
+    // Sem esse guard, setLoading(false) matava o spinner antes de user?.id chegar,
+    // deixando a tela branca permanentemente na primeira abertura do app.
+    if (!user?.id) {
+      if (!authLoading) setLoading(false);
+      return;
+    }
+    setLoading(true);
     try {
       const data = await API.fetchConversations(user.id, activeCompany?.id ?? null);
       setConvos(data);
@@ -91,7 +98,7 @@ export default function MessagesScreen() {
     } finally {
       setLoading(false);
     }
-  }, [user?.id, activeCompany?.id]);
+  }, [user?.id, activeCompany?.id, authLoading]);
 
   useEffect(() => { load(); }, [load]);
 
