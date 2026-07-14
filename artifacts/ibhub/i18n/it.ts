@@ -2278,6 +2278,7 @@ const it = {
     error_image_send: "Impossibile inviare l'immagine. Riprova.",
     error_video_send: "Impossibile inviare il video. Riprova.",
     error_file_send: "Impossibile inviare il file.",
+    error_message_send: "Impossibile inviare il messaggio. Riprova.",
     error_file_registered: "Il file è stato inviato ma il messaggio non è stato registrato. Riprova.",
     error_file_open: "Impossibile aprire il file.",
     audio_label: "Audio",

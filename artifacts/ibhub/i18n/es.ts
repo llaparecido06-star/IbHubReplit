@@ -2285,6 +2285,7 @@ const es = {
     error_image_send: "No se pudo enviar la imagen. Inténtalo de nuevo.",
     error_video_send: "No se pudo enviar el vídeo. Inténtalo de nuevo.",
     error_file_send: "No se pudo enviar el archivo.",
+    error_message_send: "No se pudo enviar el mensaje. Inténtalo de nuevo.",
     error_file_registered: "El archivo fue enviado pero el mensaje no pudo registrarse. Inténtalo de nuevo.",
     error_file_open: "No se pudo abrir el archivo.",
     audio_label: "Audio",

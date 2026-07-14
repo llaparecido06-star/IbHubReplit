@@ -2278,6 +2278,7 @@ const fr = {
     error_image_send: "Impossible d'envoyer l'image. Réessayez.",
     error_video_send: "Impossible d'envoyer la vidéo. Réessayez.",
     error_file_send: "Impossible d'envoyer le fichier.",
+    error_message_send: "Impossible d'envoyer le message. Réessayez.",
     error_file_registered: "Le fichier a été envoyé mais le message n'a pas pu être enregistré. Réessayez.",
     error_file_open: "Impossible d'ouvrir le fichier.",
     audio_label: "Audio",

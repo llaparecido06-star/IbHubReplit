@@ -381,6 +381,7 @@ export default function ChatScreen() {
       setMessages(prev => prev.map(m => m.id === tempId ? enrichedSaved : m));
     } else {
       setMessages(prev => prev.filter(m => m.id !== tempId));
+      Alert.alert(t("chat_screen.error_title"), t("chat_screen.error_message_send"));
     }
 
     setSending(false);

@@ -2283,6 +2283,7 @@ const ptBR = {
     error_image_send: "Não foi possível enviar a imagem. Tente novamente.",
     error_video_send: "Não foi possível enviar o vídeo. Tente novamente.",
     error_file_send: "Não foi possível enviar o arquivo.",
+    error_message_send: "Não foi possível enviar a mensagem. Tente novamente.",
     error_file_registered: "O arquivo foi enviado mas a mensagem não pôde ser registrada. Tente novamente.",
     error_file_open: "Não foi possível abrir o arquivo.",
     audio_label: "Áudio",

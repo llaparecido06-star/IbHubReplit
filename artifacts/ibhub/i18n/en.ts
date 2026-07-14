@@ -2278,6 +2278,7 @@ const en = {
     error_image_send: "Could not send the image. Please try again.",
     error_video_send: "Could not send the video. Please try again.",
     error_file_send: "Could not send the file.",
+    error_message_send: "Could not send the message. Please try again.",
     error_file_registered: "The file was sent but the message could not be recorded. Please try again.",
     error_file_open: "Could not open the file.",
     audio_label: "Audio",
