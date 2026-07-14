@@ -1410,6 +1410,7 @@ interface RepresentativeUser {
   username: string | null;
   avatar_url: string | null;
   referral_code: string | null;
+  email?: string | null;
   badge_keys: string[];
 }
 
@@ -1470,12 +1471,18 @@ function PainelRepresentanteTab() {
   const searchUsers = async () => {
     const q = searchQ.trim();
     if (q.length < 2) return;
-    setSearching(true); setSearched(false);
+    setSearching(true); setSearched(false); setRoleMsg(null);
     try {
       const res = await adminFetch(`/admin/roles/search?q=${encodeURIComponent(q)}`);
       const json = await res.json();
+      if (!res.ok) {
+        setRoleMsg({ type: "err", text: (json as { error?: string }).error ?? "Erro ao buscar usuários" });
+        return;
+      }
       setSearchResults((json.users ?? []) as RepresentativeUser[]);
       setSearched(true);
+    } catch {
+      setRoleMsg({ type: "err", text: "Erro de conexão. Tente novamente." });
     } finally { setSearching(false); }
   };
 
@@ -1527,7 +1534,7 @@ function PainelRepresentanteTab() {
             value={searchQ}
             onChange={e => setSearchQ(e.target.value)}
             onKeyDown={e => { if (e.key === "Enter") void searchUsers(); }}
-            placeholder="Nome ou @username..."
+            placeholder="Nome, @username ou e-mail..."
             style={{ flex: 1, padding: "9px 12px", border: "1px solid #e8eaed", borderRadius: 8, fontSize: 13, outline: "none" }}
           />
           <button
