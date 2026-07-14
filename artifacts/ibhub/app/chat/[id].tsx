@@ -367,6 +367,7 @@ export default function ChatScreen() {
       message_type: opts?.message_type,
       metadata: opts?.metadata,
       companyPageId: effectiveCompany?.id,
+      accessToken: session?.access_token ?? undefined,
     });
 
     if (saved) {
