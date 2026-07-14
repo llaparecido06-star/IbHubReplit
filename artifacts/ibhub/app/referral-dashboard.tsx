@@ -116,7 +116,7 @@ export default function ReferralDashboardScreen() {
 
   const topPad    = Platform.OS === "web" ? 0 : insets.top;
   const bottomPad = insets.bottom + 24;
-  const navy = (colors as unknown as Record<string, string>).navyLight ?? colors.navy;
+  const navy = colors.navy;
 
   const load = useCallback(async () => {
     if (!user?.id) return;

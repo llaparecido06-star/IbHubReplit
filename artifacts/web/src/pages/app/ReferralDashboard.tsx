@@ -152,7 +152,7 @@ export default function ReferralDashboard() {
   };
 
   const inviteLink = dashboard?.referral_code
-    ? `${window.location.origin}${import.meta.env.BASE_URL}cadastro?ref=${dashboard.referral_code}`
+    ? `https://www.ibhub.com.br/cadastro?ref=${dashboard.referral_code}`
     : "";
 
   const filtered = (dashboard?.referrals ?? []).filter((r) => {
@@ -190,7 +190,14 @@ export default function ReferralDashboard() {
     return (
       <AppShell>
         <div style={{ maxWidth: 520, margin: "80px auto", textAlign: "center", padding: "0 16px" }}>
-          <p style={{ color: "#dc2626", fontWeight: 600 }}>{error}</p>
+          <div style={{ fontSize: 48, marginBottom: 16 }}>📡</div>
+          <p style={{ color: "#dc2626", fontWeight: 600, marginBottom: 20 }}>{error}</p>
+          <button
+            onClick={() => { setError(null); setLoading(true); void (async () => { try { const res = await apiFetch("/referrals/dashboard"); if (!res.ok) { const j = await res.json().catch(() => ({})); setError((j as { error?: string }).error ?? "Erro ao carregar painel"); } else { setDashboard(await res.json() as Dashboard); } } catch { setError("Erro de conexão"); } finally { setLoading(false); } })(); }}
+            style={{ padding: "12px 28px", backgroundColor: GOLD, color: "#fff", border: "none", borderRadius: 10, fontWeight: 700, cursor: "pointer", fontSize: 14 }}
+          >
+            Tentar novamente
+          </button>
         </div>
       </AppShell>
     );

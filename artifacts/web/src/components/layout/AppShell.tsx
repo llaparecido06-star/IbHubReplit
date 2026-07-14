@@ -714,6 +714,15 @@ export function AppShell({ children, onPostCreated }: { children: React.ReactNod
   const username    = profile?.username ? `@${profile.username}` : "";
   const userId      = profile?.id ?? user?.id ?? "";
 
+  const [isRepresentative, setIsRepresentative] = useState(false);
+
+  useEffect(() => {
+    if (!userId) return;
+    if ((profile as unknown as { is_admin?: boolean } | null)?.is_admin) { setIsRepresentative(true); return; }
+    supabase.from("user_badges").select("id").eq("user_id", userId).in("badge_key", ["representante", "embaixador"]).limit(1).maybeSingle()
+      .then(({ data }) => { if (data) setIsRepresentative(true); });
+  }, [userId, profile]);
+
   const [notifItems, setNotifItems] = useState<WebNotification[]>([]);
   const [notifOpen, setNotifOpen]   = useState(false);
   const [notifLoading, setNotifLoading] = useState(false);
@@ -1497,7 +1506,7 @@ export function AppShell({ children, onPostCreated }: { children: React.ReactNod
                   items: [
                     { label: "Analytics",    icon: I.market,   path: "/app/analytics",    iconBg: "#e67e2220" },
                     { label: "Indicações",   icon: I.gift,     path: "/app/indicacoes",   iconBg: "#e91e6320" },
-                    { label: "Meu Painel",   icon: I.award,    path: "/app/meu-painel-representante", iconBg: "#c9a84c20" },
+                    ...(isRepresentative ? [{ label: "Meu Painel", icon: I.award, path: "/app/meu-painel-representante", iconBg: "#c9a84c20" }] : []),
                     { label: "Meus Eventos", icon: I.calendar, path: "/app/meus-eventos", iconBg: "#00bcd420" },
                     { label: "Certificações",icon: I.award,    path: "/app/certificacoes",iconBg: "#c9a84c20" },
                   ],
