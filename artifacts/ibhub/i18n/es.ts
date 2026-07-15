@@ -2114,6 +2114,8 @@ const es = {
     step3_title: "Invierte en tu carrera",
     step2_subtitle: "Selecciona tus áreas para networking cualificado (máx. 3)",
     step3_subtitle: "Elige un plan para desbloquear ibhub completo",
+    step3_title_ios: "¡Casi listo!",
+    step3_subtitle_ios: "Completa tu registro para empezar a usar ibhub.",
     placeholder_full_name: "Nombre completo",
     placeholder_email: "Correo electrónico",
     placeholder_password: "Contraseña",

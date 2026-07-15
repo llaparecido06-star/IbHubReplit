@@ -2111,6 +2111,8 @@ const ptBR = {
     step1_title: "Seus dados pessoais",
     step2_title: "Perfil profissional",
     step3_title: "Invista na sua carreira",
+    step3_title_ios: "Quase lá!",
+    step3_subtitle_ios: "Finalize seu cadastro para começar a usar o ibhub.",
     step2_subtitle: "Selecione suas áreas para networking qualificado (máx. 3)",
     step3_subtitle: "Escolha um plano para desbloquear o ibhub completo",
     placeholder_full_name: "Nome completo",
