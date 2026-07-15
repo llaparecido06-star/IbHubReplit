@@ -49,6 +49,7 @@ import { guardedFetch } from "@/services/api/_shared";
 import { compressPostImage } from "@/utils/compressImage";
 import { usePaginatedQuery } from "@/hooks/usePaginatedQuery";
 import { useMarketFeedBadge } from "@/context/MarketFeedBadgeContext";
+import { useImageViewer } from "@/components/ui/ImageViewer";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -2674,6 +2675,7 @@ function MarketPostCardMobile({ post: initialPost, userId, onLikeToggle, colors,
   const [showLikers,     setShowLikers]     = useState(false);
   const [liking,         setLiking]         = useState(false);
   const [showReactions,  setShowReactions]  = useState(false);
+  const { open: openImageViewer, viewer: imageViewerEl } = useImageViewer();
   const dateStr = new Date(post.created_at).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" });
 
   useEffect(() => { setPost(initialPost); }, [initialPost]);
@@ -2730,7 +2732,9 @@ function MarketPostCardMobile({ post: initialPost, userId, onLikeToggle, colors,
       </LinkText>
 
       {post.image_url ? (
-        <AdaptiveImage uri={post.image_url} width={screenW - 32} style={{ borderRadius: 0 }} />
+        <TouchableOpacity activeOpacity={0.95} onPress={() => openImageViewer([post.image_url!], 0)}>
+          <AdaptiveImage uri={post.image_url} width={screenW - 32} style={{ borderRadius: 0 }} />
+        </TouchableOpacity>
       ) : null}
       {post.video_url ? (
         <NetworkPostVideo
@@ -2832,6 +2836,9 @@ function MarketPostCardMobile({ post: initialPost, userId, onLikeToggle, colors,
         onClose={() => setShowLikers(false)}
         colors={colors}
       />
+
+      {/* Full-screen image viewer */}
+      {imageViewerEl}
     </View>
   );
 }

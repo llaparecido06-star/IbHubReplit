@@ -174,6 +174,51 @@ router.post("/market/posts", async (req: Request, res: Response): Promise<void> 
 const REPLY_PREFIX_RE = /^\[R:([0-9a-f-]{36})\]/i;
 
 /**
+ * GET /market/posts/:id/likers
+ * Returns users who reacted to a market post (up to 50).
+ * Uses service-role key to bypass RLS on market_post_likes.
+ */
+router.get("/market/posts/:id/likers", async (req: Request, res: Response): Promise<void> => {
+  const userId = await resolveUserId(req, res);
+  if (!userId) return;
+
+  const allowed = await requireAnyPlanFeature(req, res, userId, ["mercado:idealbi", "mercado:feed"]);
+  if (!allowed) return;
+
+  const postId = req.params.id;
+
+  const { data: likes, error: likesErr } = await supabaseAdmin
+    .from("market_post_likes")
+    .select("user_id, reaction_type")
+    .eq("post_id", postId)
+    .limit(50);
+
+  if (likesErr) { res.status(500).json({ error: "Erro ao buscar reações" }); return; }
+  if (!likes || likes.length === 0) { res.json({ likers: [] }); return; }
+
+  const userIds = likes.map((l: any) => l.user_id as string);
+  const reactionMap = new Map<string, string>(
+    likes.map((l: any) => [l.user_id as string, (l.reaction_type as string) ?? "saude"])
+  );
+
+  const { data: profiles } = await supabaseAdmin
+    .from("profiles")
+    .select("user_id, full_name, avatar_url, position, company")
+    .in("user_id", userIds);
+
+  const likers = (profiles ?? []).map((p: any) => ({
+    id: p.user_id,
+    full_name: p.full_name,
+    avatar_url: p.avatar_url,
+    position: p.position,
+    company: p.company,
+    reaction_type: reactionMap.get(p.user_id as string) ?? "saude",
+  }));
+
+  res.json({ likers });
+});
+
+/**
  * POST /market/posts/:id/like
  * Toggle / change a reaction on a market post.
  * Body: { reaction_type: string }

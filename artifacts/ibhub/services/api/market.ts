@@ -665,29 +665,14 @@ export async function toggleMarketCommentLike(
 
 export async function fetchMarketPostLikers(postId: string): Promise<MarketPostLiker[]> {
   try {
-    const { data: likes } = await supabase
-      .from("market_post_likes")
-      .select("user_id, reaction_type")
-      .eq("post_id", postId)
-      .limit(50);
-    if (!likes || likes.length === 0) return [];
-
-    const reactionMap = new Map<string, string | null>(
-      likes.map((l: any) => [l.user_id as string, (l.reaction_type as string | null) ?? "saude"])
-    );
-    const userIds = likes.map((l: any) => l.user_id);
-    const { data: profiles } = await supabase
-      .from("profiles")
-      .select("user_id, full_name, avatar_url, position, company")
-      .in("user_id", userIds);
-    return (profiles ?? []).map((p: any) => ({
-      id: p.user_id,
-      full_name: p.full_name,
-      avatar_url: p.avatar_url,
-      position: p.position,
-      company: p.company,
-      reaction_type: reactionMap.get(p.user_id) ?? "saude",
-    }));
+    const { data: { session } } = await getSessionSafe();
+    if (!session?.access_token) return [];
+    const res = await guardedFetch(`${API_URL}/market/posts/${encodeURIComponent(postId)}/likers`, {
+      headers: { Authorization: `Bearer ${session.access_token}` },
+    });
+    if (!res.ok) return [];
+    const json = await res.json() as { likers: MarketPostLiker[] };
+    return json.likers ?? [];
   } catch { return []; }
 }
 
