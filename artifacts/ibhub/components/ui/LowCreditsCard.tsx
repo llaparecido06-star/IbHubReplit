@@ -1,5 +1,5 @@
 import React from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Platform, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Feather } from "@/components/ui/Icon";
 import { useColors } from "@/hooks/useColors";
@@ -48,7 +48,8 @@ export function LowCreditsCard({ aiCredits, revealCredits, compact = false, next
         </View>
       </View>
 
-      {!compact && (
+      {/* iOS: no purchase/upgrade CTAs (App Store 3.1.1) */}
+      {!compact && Platform.OS !== "ios" && (
         <View style={styles.actions}>
           <TouchableOpacity
             style={[styles.btnPrimary, { backgroundColor: colors.gold }]}

@@ -92,7 +92,7 @@ export default function CreditShopScreen() {
         <TouchableOpacity onPress={() => router.back()}>
           <Feather name="arrow-left" size={22} color={colors.navy} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: colors.navy }]}>Comprar Créditos</Text>
+        <Text style={[styles.headerTitle, { color: colors.navy }]}>{isIOS ? "Créditos" : "Comprar Créditos"}</Text>
         <View style={{ width: 22 }} />
       </View>
 
@@ -174,24 +174,29 @@ export default function CreditShopScreen() {
           </View>
         )}
 
-        <Text style={[styles.sectionTitle, { color: colors.navy, marginTop: 8 }]}>
-          Prefere créditos mensais?
-        </Text>
-        <View style={[styles.packageCard, { backgroundColor: "#fff", borderColor: colors.border }]}>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.pkgLabel, { color: colors.navy }]}>Planos com créditos inclusos</Text>
-            <Text style={{ fontSize: 12, color: colors.mutedForeground, marginTop: 4, lineHeight: 17 }}>
-              Os planos pagos já incluem créditos de IA e Revelação renovados todo mês.
+        {/* iOS: no paid-plan promotion (App Store 3.1.1) */}
+        {!isIOS && (
+          <>
+            <Text style={[styles.sectionTitle, { color: colors.navy, marginTop: 8 }]}>
+              Prefere créditos mensais?
             </Text>
-          </View>
-          <TouchableOpacity
-            style={[styles.buyBtn, { backgroundColor: colors.navy }]}
-            onPress={() => router.push("/subscription" as any)}
-            activeOpacity={0.82}
-          >
-            <Text style={styles.buyBtnText}>Ver planos</Text>
-          </TouchableOpacity>
-        </View>
+            <View style={[styles.packageCard, { backgroundColor: "#fff", borderColor: colors.border }]}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.pkgLabel, { color: colors.navy }]}>Planos com créditos inclusos</Text>
+                <Text style={{ fontSize: 12, color: colors.mutedForeground, marginTop: 4, lineHeight: 17 }}>
+                  Os planos pagos já incluem créditos de IA e Revelação renovados todo mês.
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={[styles.buyBtn, { backgroundColor: colors.navy }]}
+                onPress={() => router.push("/subscription" as any)}
+                activeOpacity={0.82}
+              >
+                <Text style={styles.buyBtnText}>Ver planos</Text>
+              </TouchableOpacity>
+            </View>
+          </>
+        )}
       </ScrollView>
     </View>
   );

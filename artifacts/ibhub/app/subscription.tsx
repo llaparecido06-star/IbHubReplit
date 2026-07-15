@@ -169,7 +169,7 @@ export default function SubscriptionScreen() {
             />
             <Text style={[styles.heroBadgeText, { color: colors.gold }]}>Pro</Text>
           </View>
-          <Text style={styles.heroTitle}>{t("subscription.hero_title")}</Text>
+          <Text style={styles.heroTitle}>{isIOS ? t("subscription.ios_hero_title") : t("subscription.hero_title")}</Text>
           <Text style={styles.heroSub}>
             {isIOS ? t("subscription.ios_hero_sub") : t("subscription.hero_sub")}
           </Text>

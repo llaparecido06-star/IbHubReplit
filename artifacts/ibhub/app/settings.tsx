@@ -110,7 +110,7 @@ export default function SettingsScreen() {
     {
       title: t("settings.sections.subscription"),
       rows: [
-        { icon: "star",        label: t("settings.rows.subscription"),    sub: t("settings.rows.subscription_sub"),    onPress: () => router.push("/subscription" as any) },
+        { icon: "star",        label: t("settings.rows.subscription"),    sub: Platform.OS === "ios" ? t("settings.rows.subscription_sub_ios") : t("settings.rows.subscription_sub"),    onPress: () => router.push("/subscription" as any) },
       ],
     },
     {

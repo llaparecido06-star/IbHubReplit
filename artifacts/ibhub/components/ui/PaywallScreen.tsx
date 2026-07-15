@@ -1,5 +1,5 @@
 import React from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Platform, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
@@ -24,25 +24,32 @@ export function PaywallScreen({ featureName, description, requiredPlan }: Paywal
         <View style={[styles.iconBox, { backgroundColor: colors.gold + "15" }]}>
           <Feather name="lock" size={36} color={colors.gold} />
         </View>
-        <Text style={[styles.title, { color: colors.navy }]}>{t("paywall.title")}</Text>
+        <Text style={[styles.title, { color: colors.navy }]}>
+          {Platform.OS === "ios" ? t("paywall.ios_title") : t("paywall.title")}
+        </Text>
         <Text style={[styles.featureName, { color: colors.gold }]}>{featureName}</Text>
         <Text style={[styles.description, { color: colors.mutedForeground }]}>
-          {description ?? t("paywall.description_default")}
+          {/* iOS: no plan promotion or purchase direction (App Store 3.1.1) */}
+          {Platform.OS === "ios"
+            ? t("paywall.ios_unavailable")
+            : (description ?? t("paywall.description_default"))}
         </Text>
-        {requiredPlan && (
+        {Platform.OS !== "ios" && requiredPlan && (
           <View style={[styles.planBadge, { backgroundColor: colors.gold + "15" }]}>
             <Text style={[styles.planBadgeText, { color: colors.gold }]}>
               {t("paywall.plan_required", { plan: requiredPlan })}
             </Text>
           </View>
         )}
-        <TouchableOpacity
-          style={[styles.btn, { backgroundColor: colors.gold }]}
-          onPress={() => router.push("/subscription")}
-        >
-          <Feather name="zap" size={16} color="#fff" />
-          <Text style={styles.btnText}>{t("paywall.cta_btn")}</Text>
-        </TouchableOpacity>
+        {Platform.OS !== "ios" && (
+          <TouchableOpacity
+            style={[styles.btn, { backgroundColor: colors.gold }]}
+            onPress={() => router.push("/subscription")}
+          >
+            <Feather name="zap" size={16} color="#fff" />
+            <Text style={styles.btnText}>{t("paywall.cta_btn")}</Text>
+          </TouchableOpacity>
+        )}
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
           <Text style={[styles.backBtnText, { color: colors.mutedForeground }]}>{t("paywall.back_btn")}</Text>
         </TouchableOpacity>
