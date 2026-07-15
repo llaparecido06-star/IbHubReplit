@@ -104,6 +104,7 @@ export default function SettingsScreen() {
         { icon: "bell",        label: t("settings.rows.notifications"),   sub: t("settings.rows.notifications_sub"),   onPress: () => router.push("/notification-settings" as any) },
         { icon: "lock",        label: t("settings.rows.privacy"),         sub: t("settings.rows.privacy_sub"),         onPress: () => router.push("/privacy-security" as any) },
         { icon: "slash",       label: t("settings.rows.blocked"),         sub: t("settings.rows.blocked_sub"),         onPress: () => router.push("/blocked-users" as any) },
+        { icon: "trash-2",     label: t("settings.rows.delete_account"),  sub: t("settings.rows.delete_account_sub"),  onPress: () => router.push("/privacy-security" as any) },
       ],
     },
     {

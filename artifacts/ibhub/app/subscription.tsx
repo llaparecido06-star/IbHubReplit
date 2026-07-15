@@ -261,51 +261,50 @@ export default function SubscriptionScreen() {
           )}
         </View>
 
-        {/* Paid plan cards */}
-        <Text style={[styles.sectionTitle, { color: colors.navy }]}>
-          {hasActiveSub ? t("subscription.other_plans") : t("subscription.upgrade_title")}
-        </Text>
+        {/* Paid plan cards — on iOS the plan list, billing toggle and
+            pricing are fully hidden (App Store guideline 3.1.1: no
+            purchase flow or external-purchase steering without IAP). */}
+        {!isIOS && (
+          <Text style={[styles.sectionTitle, { color: colors.navy }]}>
+            {hasActiveSub ? t("subscription.other_plans") : t("subscription.upgrade_title")}
+          </Text>
+        )}
 
         {/* Billing cycle toggle */}
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", marginBottom: 16, marginTop: 8 }}>
-          <View style={{ flexDirection: "row", backgroundColor: colors.background, borderRadius: 100, borderWidth: 1, borderColor: colors.border, padding: 3 }}>
-            {(["monthly", "annual"] as const).map(cycle => {
-              const isSelected = billingCycle === cycle;
-              return (
-                <TouchableOpacity
-                  key={cycle}
-                  onPress={() => setBillingCycle(cycle)}
-                  style={{
-                    paddingHorizontal: 22, paddingVertical: 8, borderRadius: 100,
-                    backgroundColor: isSelected ? colors.gold : "transparent",
-                  }}
-                >
-                  <Text style={{ fontSize: 13, fontWeight: "700", color: isSelected ? "#fff" : colors.mutedForeground }}>
-                    {cycle === "monthly" ? t("subscription.cycle_monthly") : t("subscription.cycle_annual")}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-          {billingCycle === "annual" && (
-            <View style={{ marginLeft: 10, backgroundColor: "#d1fae5", paddingHorizontal: 8, paddingVertical: 3, borderRadius: 20 }}>
-              <Text style={{ fontSize: 11, fontWeight: "800", color: "#059669" }}>
-                {t("subscription.annual_savings_badge")}
-              </Text>
+        {!isIOS && (
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", marginBottom: 16, marginTop: 8 }}>
+            <View style={{ flexDirection: "row", backgroundColor: colors.background, borderRadius: 100, borderWidth: 1, borderColor: colors.border, padding: 3 }}>
+              {(["monthly", "annual"] as const).map(cycle => {
+                const isSelected = billingCycle === cycle;
+                return (
+                  <TouchableOpacity
+                    key={cycle}
+                    onPress={() => setBillingCycle(cycle)}
+                    style={{
+                      paddingHorizontal: 22, paddingVertical: 8, borderRadius: 100,
+                      backgroundColor: isSelected ? colors.gold : "transparent",
+                    }}
+                  >
+                    <Text style={{ fontSize: 13, fontWeight: "700", color: isSelected ? "#fff" : colors.mutedForeground }}>
+                      {cycle === "monthly" ? t("subscription.cycle_monthly") : t("subscription.cycle_annual")}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
-          )}
-        </View>
-
-        {isIOS && billingCycle === "annual" ? (
-          <View style={[styles.infoBox, { backgroundColor: `${colors.gold}0A`, borderColor: `${colors.gold}25`, marginBottom: 8 }]}>
-            <Feather name="globe" size={13} color={colors.gold} />
-            <Text style={[styles.infoText, { color: colors.mutedForeground }]}>
-              {t("subscription.annual_ios_notice")}
-            </Text>
+            {billingCycle === "annual" && (
+              <View style={{ marginLeft: 10, backgroundColor: "#d1fae5", paddingHorizontal: 8, paddingVertical: 3, borderRadius: 20 }}>
+                <Text style={{ fontSize: 11, fontWeight: "800", color: "#059669" }}>
+                  {t("subscription.annual_savings_badge")}
+                </Text>
+              </View>
+            )}
           </View>
-        ) : isIOS ? (
+        )}
+
+        {isIOS ? (
           <View style={[styles.infoBox, { backgroundColor: `${colors.gold}0A`, borderColor: `${colors.gold}25` }]}>
-            <Feather name="globe" size={13} color={colors.gold} />
+            <Feather name="info" size={13} color={colors.gold} />
             <Text style={[styles.infoText, { color: colors.mutedForeground }]}>
               {t("subscription.ios_notice_body")}
             </Text>

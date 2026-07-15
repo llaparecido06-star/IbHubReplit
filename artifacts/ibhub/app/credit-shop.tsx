@@ -106,18 +106,16 @@ export default function CreditShopScreen() {
           <Text style={{ fontSize: 20, fontWeight: "900", color: "#fff" }}>Créditos Avulsos</Text>
           <Text style={{ fontSize: 13, color: "rgba(255,255,255,0.6)", lineHeight: 19 }}>
             {isIOS
-              ? "Para comprar créditos avulsos, acesse ibhub.com.br no seu navegador. Os créditos são adicionados ao seu saldo imediatamente após a confirmação."
+              ? "A compra de créditos avulsos não está disponível no aplicativo."
               : "Escolha um pacote e pague uma única vez. Os créditos não expiram e somam ao seu saldo mensal atual."}
           </Text>
         </View>
 
         {isIOS ? (
           <View style={[styles.infoBox, { backgroundColor: `${colors.gold}0A`, borderColor: `${colors.gold}25` }]}>
-            <Feather name="globe" size={13} color={colors.gold} />
+            <Feather name="info" size={13} color={colors.gold} />
             <Text style={[styles.infoText, { color: colors.mutedForeground }]}>
-              Acesse{" "}
-              <Text style={{ color: colors.gold, fontWeight: "700" }}>www.ibhub.com.br/mercado</Text>
-              {" "}para comprar créditos avulsos de Busca IA e Revelação.
+              Seu saldo de créditos de Busca IA e Revelação é sincronizado automaticamente com a sua conta ibhub.
             </Text>
           </View>
         ) : loading ? (
