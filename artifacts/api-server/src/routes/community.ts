@@ -453,6 +453,40 @@ router.post("/community/opportunities/:id/interest", async (req: Request, res: R
 });
 
 /**
+ * Verifies that `userId` owns or administers `companyPageId`.
+ * Returns true if the check passes. Returns false and sends a 403 if it fails.
+ */
+async function verifyCompanyOwnership(
+  req: Request,
+  res: Response,
+  userId: string,
+  companyPageId: string,
+): Promise<boolean> {
+  // Check ownership
+  const { data: ownedPage } = await supabaseAdmin
+    .from("company_pages")
+    .select("id")
+    .eq("id", companyPageId)
+    .eq("owner_id", userId)
+    .maybeSingle();
+
+  if (ownedPage) return true;
+
+  // Check admin role
+  const { data: adminRow } = await supabaseAdmin
+    .from("company_page_admins")
+    .select("id")
+    .eq("company_page_id", companyPageId)
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (adminRow) return true;
+
+  res.status(403).json({ error: "You do not own or administer that company page." });
+  return false;
+}
+
+/**
  * POST /community/groups/:id/request-join
  * Full "request to join closed group" flow using service role key, so it works
  * regardless of the RLS policy applied to group_members on any environment.
@@ -467,6 +501,12 @@ router.post("/community/groups/:id/request-join", async (req: Request, res: Resp
 
   const groupId = req.params.id as string;
   const { company_page_id: cpId = null } = req.body as { company_page_id?: string | null };
+
+  // Verify the caller owns/administers the claimed company identity before using it
+  if (cpId) {
+    const allowed = await verifyCompanyOwnership(req, res, userId, cpId);
+    if (!allowed) return;
+  }
 
   // Fetch group info
   const { data: group, error: groupErr } = await supabaseAdmin
@@ -573,6 +613,12 @@ router.post("/community/groups/:id/join", async (req: Request, res: Response): P
 
   const groupId = req.params.id as string;
   const { company_page_id: cpId = null } = req.body as { company_page_id?: string | null };
+
+  // Verify the caller owns/administers the claimed company identity before using it
+  if (cpId) {
+    const allowed = await verifyCompanyOwnership(req, res, userId, cpId);
+    if (!allowed) return;
+  }
 
   const { data: group, error: groupErr } = await supabaseAdmin
     .from("groups")
