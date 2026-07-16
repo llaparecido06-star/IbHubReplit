@@ -938,4 +938,117 @@ router.delete("/community/groups/:groupId/messages/:messageId", async (req: Requ
   res.json({ ok: true });
 });
 
+// ─── COMPANY PAGE TEAM MANAGEMENT ────────────────────────────────────────────
+// These routes enforce server-side authorization for company_page_admins writes.
+// Only the page owner or an existing editor may add, update, or remove team
+// members. This mirrors (and reinforces) the v83 RLS policies on the table.
+
+const ALLOWED_ADMIN_ROLES = new Set(["editor", "moderador", "visualizador"]);
+
+async function resolveCallerCompanyRole(
+  callerId: string,
+  companyId: string,
+): Promise<"owner" | "editor" | "moderador" | "visualizador" | null> {
+  const { data: page } = await supabaseAdmin
+    .from("company_pages")
+    .select("owner_id")
+    .eq("id", companyId)
+    .maybeSingle();
+
+  if (!page) return null;
+  if (page.owner_id === callerId) return "owner";
+
+  const { data: adminRow } = await supabaseAdmin
+    .from("company_page_admins")
+    .select("role")
+    .eq("company_id", companyId)
+    .eq("user_id", callerId)
+    .maybeSingle();
+
+  return (adminRow?.role as "editor" | "moderador" | "visualizador" | null) ?? null;
+}
+
+/**
+ * PUT /community/companies/:companyId/admins/:targetUserId
+ * Add a new team member or update an existing member's role.
+ * Caller must be the page owner or an existing editor.
+ */
+router.put("/community/companies/:companyId/admins/:targetUserId", async (req: Request, res: Response): Promise<void> => {
+  const callerId = await resolveUserId(req, res);
+  if (!callerId) return;
+
+  const { companyId, targetUserId } = req.params as { companyId: string; targetUserId: string };
+  const { role } = req.body as { role?: string };
+
+  if (!role || !ALLOWED_ADMIN_ROLES.has(role)) {
+    res.status(400).json({ error: "role must be one of: editor, moderador, visualizador" });
+    return;
+  }
+
+  const callerRole = await resolveCallerCompanyRole(callerId, companyId);
+  if (!callerRole) {
+    res.status(404).json({ error: "Company page not found" });
+    return;
+  }
+  if (callerRole !== "owner" && callerRole !== "editor") {
+    res.status(403).json({ error: "Only the page owner or an editor may manage team members" });
+    return;
+  }
+
+  const { error } = await supabaseAdmin
+    .from("company_page_admins")
+    .upsert(
+      { company_id: companyId, user_id: targetUserId, role },
+      { onConflict: "company_id,user_id" },
+    );
+
+  if (error) {
+    req.log.error({ err: error, companyId, targetUserId, callerId }, "addCompanyPageAdmin failed");
+    res.status(500).json({ error: error.message });
+    return;
+  }
+
+  res.json({ ok: true });
+});
+
+/**
+ * DELETE /community/companies/:companyId/admins/:targetUserId
+ * Remove a team member. Caller must be the page owner, an existing editor,
+ * or the target user themselves (voluntary leave).
+ */
+router.delete("/community/companies/:companyId/admins/:targetUserId", async (req: Request, res: Response): Promise<void> => {
+  const callerId = await resolveUserId(req, res);
+  if (!callerId) return;
+
+  const { companyId, targetUserId } = req.params as { companyId: string; targetUserId: string };
+
+  const isSelf = callerId === targetUserId;
+
+  if (!isSelf) {
+    const callerRole = await resolveCallerCompanyRole(callerId, companyId);
+    if (!callerRole) {
+      res.status(404).json({ error: "Company page not found" });
+      return;
+    }
+    if (callerRole !== "owner" && callerRole !== "editor") {
+      res.status(403).json({ error: "Only the page owner or an editor may remove team members" });
+      return;
+    }
+  }
+
+  const { error } = await supabaseAdmin
+    .from("company_page_admins")
+    .delete()
+    .eq("company_id", companyId)
+    .eq("user_id", targetUserId);
+
+  if (error) {
+    req.log.error({ err: error, companyId, targetUserId, callerId }, "removeCompanyPageAdmin failed");
+    res.status(500).json({ error: error.message });
+    return;
+  }
+
+  res.json({ ok: true });
+});
+
 export default router;

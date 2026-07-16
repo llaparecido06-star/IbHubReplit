@@ -234,11 +234,17 @@ export async function addCompanyPageAdmin(
   role: string,
 ): Promise<boolean> {
   try {
-    const { error } = await supabase.from("company_page_admins").upsert(
-      { company_id: companyId, user_id: userId, role },
-      { onConflict: "company_id,user_id" },
+    const { data: { session } } = await getSessionSafe();
+    if (!session?.access_token) return false;
+    const res = await guardedFetch(
+      `${API_URL}/community/companies/${encodeURIComponent(companyId)}/admins/${encodeURIComponent(userId)}`,
+      {
+        method: "PUT",
+        headers: { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ role }),
+      },
     );
-    if (error) { console.error("addCompanyPageAdmin:", error); return false; }
+    if (!res.ok) { console.error("addCompanyPageAdmin:", res.status, await res.text()); return false; }
     return true;
   } catch (e) {
     console.error("addCompanyPageAdmin:", e);
@@ -248,12 +254,16 @@ export async function addCompanyPageAdmin(
 
 export async function removeCompanyPageAdmin(companyId: string, userId: string): Promise<boolean> {
   try {
-    const { error } = await supabase
-      .from("company_page_admins")
-      .delete()
-      .eq("company_id", companyId)
-      .eq("user_id", userId);
-    if (error) { console.error("removeCompanyPageAdmin:", error); return false; }
+    const { data: { session } } = await getSessionSafe();
+    if (!session?.access_token) return false;
+    const res = await guardedFetch(
+      `${API_URL}/community/companies/${encodeURIComponent(companyId)}/admins/${encodeURIComponent(userId)}`,
+      {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      },
+    );
+    if (!res.ok) { console.error("removeCompanyPageAdmin:", res.status, await res.text()); return false; }
     return true;
   } catch (e) {
     console.error("removeCompanyPageAdmin:", e);
