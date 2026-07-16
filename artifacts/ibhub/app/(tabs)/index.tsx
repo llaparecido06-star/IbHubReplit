@@ -38,6 +38,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { SkeletonFeed } from "@/components/ui/SkeletonCard";
 import { useAuth } from "@/context/AuthContext";
 import { useFeatureFlags } from "@/context/FeatureFlagsContext";
+import { usePermissions } from "@/context/PermissionsContext";
 import { useColors } from "@/hooks/useColors";
 import { friendlyErrorMessage } from "@/hooks/useAsyncAction";
 import * as API from "@/services/api";
@@ -96,6 +97,14 @@ export default function FeedScreen() {
   const router = useRouter();
   const { user, profile, activeCompany, setActiveCompany, session } = useAuth();
   const { isEnabled: isFlagEnabled } = useFeatureFlags();
+  const { planTier } = usePermissions();
+
+  // Limites de vídeo por plano: planos pagos → 1h/2GB; gratuito → 5min/500MB
+  const isPaidPlan = planTier !== "gratuito";
+  const VIDEO_MAX_DURATION_SEC = isPaidPlan ? 3600 : 300;
+  const VIDEO_MAX_BYTES        = isPaidPlan ? 2 * 1024 * 1024 * 1024 : 500 * 1024 * 1024;
+  const VIDEO_DURATION_LABEL   = isPaidPlan ? "1 hora" : "5 minutos";
+  const VIDEO_SIZE_LABEL       = isPaidPlan ? "2 GB" : "500 MB";
   const insets = useSafeAreaInsets();
 
   const [posts, setPosts] = useState<Post[]>([]);
@@ -689,18 +698,17 @@ export default function FeedScreen() {
       mediaTypes: ImagePicker.MediaTypeOptions.Videos,
       allowsEditing: true,
       quality: 1,
-      videoMaxDuration: 3600,
+      videoMaxDuration: VIDEO_MAX_DURATION_SEC,
     });
     if (!result.canceled && result.assets.length > 0) {
       const asset = result.assets[0];
       const durationSec = (asset.duration ?? 0) / 1000;
-      if (durationSec > 3600) {
-        Alert.alert("Vídeo muito longo", "O vídeo deve ter no máximo 1 hora de duração.");
+      if (durationSec > VIDEO_MAX_DURATION_SEC) {
+        Alert.alert("Vídeo muito longo", `O vídeo deve ter no máximo ${VIDEO_DURATION_LABEL} de duração.`);
         return;
       }
-      const MAX_VIDEO_BYTES = 2 * 1024 * 1024 * 1024;
-      if (asset.fileSize && asset.fileSize > MAX_VIDEO_BYTES) {
-        Alert.alert("Arquivo muito grande", "O vídeo deve ter no máximo 2 GB.");
+      if (asset.fileSize && asset.fileSize > VIDEO_MAX_BYTES) {
+        Alert.alert("Arquivo muito grande", `O vídeo deve ter no máximo ${VIDEO_SIZE_LABEL}.`);
         return;
       }
       if (asset.mimeType && !asset.mimeType.startsWith("video/")) {
@@ -738,13 +746,12 @@ export default function FeedScreen() {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== "granted") { Alert.alert("Permissão necessária", "Precisamos de acesso à galeria para selecionar um vídeo."); return; }
     }
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Videos, allowsEditing: true, quality: 1, videoMaxDuration: 3600 });
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Videos, allowsEditing: true, quality: 1, videoMaxDuration: VIDEO_MAX_DURATION_SEC });
     if (!result.canceled && result.assets.length > 0) {
       const asset = result.assets[0];
       const durationSec = (asset.duration ?? 0) / 1000;
-      if (durationSec > 3600) { Alert.alert("Vídeo muito longo", "O vídeo deve ter no máximo 1 hora."); return; }
-      const MAX_VIDEO_BYTES = 2 * 1024 * 1024 * 1024;
-      if (asset.fileSize && asset.fileSize > MAX_VIDEO_BYTES) { Alert.alert("Arquivo muito grande", "O vídeo deve ter no máximo 2 GB."); return; }
+      if (durationSec > VIDEO_MAX_DURATION_SEC) { Alert.alert("Vídeo muito longo", `O vídeo deve ter no máximo ${VIDEO_DURATION_LABEL}.`); return; }
+      if (asset.fileSize && asset.fileSize > VIDEO_MAX_BYTES) { Alert.alert("Arquivo muito grande", `O vídeo deve ter no máximo ${VIDEO_SIZE_LABEL}.`); return; }
       setPostVideoUri(asset.uri);
       setPostMode("video");
       setShowCreatePost(true);
