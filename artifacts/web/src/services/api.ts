@@ -1921,7 +1921,35 @@ export async function fetchWebCompanyPages(userId: string): Promise<WebCompanyPa
 }
 
 export async function fetchPublicUserProfile(userId: string): Promise<UserProfile | null> {
-  return fetchUserProfile(userId);
+  try {
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("id, full_name, username, avatar_url, cover_url, bio, headline, position, company, plan, is_admin, created_at, certifications, areas_of_expertise, profile_type, location")
+      .eq("id", userId)
+      .eq("is_public", true)
+      .maybeSingle();
+    if (error || !data) return null;
+    return data as UserProfile;
+  } catch (e) {
+    console.warn("fetchPublicUserProfile:", e);
+    return null;
+  }
+}
+
+export async function fetchPublicPostById(postId: string): Promise<Post | null> {
+  const post = await fetchPostById(postId);
+  if (!post) return null;
+  try {
+    const { data } = await supabase
+      .from("profiles")
+      .select("is_public")
+      .eq("id", post.user_id)
+      .maybeSingle();
+    if (!data || data.is_public === false) return null;
+  } catch {
+    return null;
+  }
+  return post;
 }
 
 export interface CompanyPageFull {

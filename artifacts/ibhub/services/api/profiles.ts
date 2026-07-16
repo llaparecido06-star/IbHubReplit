@@ -584,6 +584,7 @@ export async function fetchPublicProfile(userId: string) {
         .from("profiles")
         .select("*")
         .or(`id.eq.${userId},user_id.eq.${userId}`)
+        .eq("is_public", true)
         .maybeSingle();
       data = res.data;
     } else {
@@ -592,6 +593,7 @@ export async function fetchPublicProfile(userId: string) {
         .from("profiles")
         .select("*")
         .eq("username", userId)
+        .eq("is_public", true)
         .maybeSingle();
       data = res.data;
     }

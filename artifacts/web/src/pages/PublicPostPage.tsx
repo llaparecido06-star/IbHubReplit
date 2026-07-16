@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { linkifyText } from "@/utils/linkify";
 import { useParams, useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
-import { fetchPostById, Post } from "@/services/api";
+import { fetchPublicPostById, Post } from "@/services/api";
 import { WineTastingCardWeb } from "@/pages/AppFeedPage";
 import ImageLightbox from "@/components/ImageLightbox";
 
@@ -102,7 +102,7 @@ export default function PublicPostPage() {
   useEffect(() => {
     if (!id) return;
     setLoading(true);
-    fetchPostById(id)
+    fetchPublicPostById(id)
       .then((p) => {
         if (!p) { setNotFound(true); }
         else { setPost(p); }
