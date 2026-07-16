@@ -8,10 +8,11 @@ insert into storage.buckets (id, name, public)
 values ('stories', 'stories', true)
 on conflict (id) do nothing;
 
--- 2. Criar bucket "cvs" público (se ainda não existir)
+-- 2. Criar bucket "cvs" privado (se ainda não existir)
+-- CVs devem ser privados: apenas o dono pode ler seu próprio arquivo.
 insert into storage.buckets (id, name, public)
-values ('cvs', 'cvs', true)
-on conflict (id) do nothing;
+values ('cvs', 'cvs', false)
+on conflict (id) do update set public = false;
 
 -- ─────────────────────────────────────────────────────────────────────────
 -- Políticas RLS para o bucket "stories"
@@ -56,9 +57,13 @@ drop policy if exists "cvs_insert" on storage.objects;
 drop policy if exists "cvs_update" on storage.objects;
 drop policy if exists "cvs_delete" on storage.objects;
 
+-- CV owner can read only their own files (path: cvs/<userId>/filename)
 create policy "cvs_select"
   on storage.objects for select
-  using (bucket_id = 'cvs');
+  using (
+    bucket_id = 'cvs'
+    and auth.uid()::text = (storage.foldername(name))[2]
+  );
 
 create policy "cvs_insert"
   on storage.objects for insert

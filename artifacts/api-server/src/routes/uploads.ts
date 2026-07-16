@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { resolveUserId, requirePlanFeature } from "../lib/planCheck.js";
 import multer from "multer";
 import { logger } from "../lib/logger.js";
+import { fileTypeFromBuffer } from "file-type";
 
 const router: IRouter = Router();
 
@@ -45,13 +46,94 @@ function rejectGenericMime(res: Response, mime: string): boolean {
   return false;
 }
 
+/**
+ * Validates the actual bytes of an uploaded file against the caller-supplied
+ * MIME type. This prevents callers from uploading arbitrary content while
+ * labelling it as an allowed type (e.g., an EXE disguised as a PDF).
+ *
+ * Strategy:
+ *  1. Detect the real type from the first bytes of the buffer via `file-type`.
+ *  2. If `file-type` identifies a type, the detected top-level category must
+ *     match the claimed top-level category (image, video, audio, application).
+ *  3. Independently, a small denylist of dangerous magic-byte signatures is
+ *     checked and always rejected, regardless of claimed MIME.
+ *
+ * Returns an error string if the file should be rejected, or null if it passes.
+ */
+async function validateFileContent(
+  buf: Buffer,
+  claimedMime: string,
+): Promise<string | null> {
+  // --- Denylist: always-dangerous signatures --------------------------------
+  // Windows PE executables (EXE, DLL, SCR …)
+  if (buf.length >= 2 && buf[0] === 0x4d && buf[1] === 0x5a) {
+    return "Executáveis não são permitidos.";
+  }
+  // ELF (Linux/Android executables)
+  if (
+    buf.length >= 4 &&
+    buf[0] === 0x7f && buf[1] === 0x45 && buf[2] === 0x4c && buf[3] === 0x46
+  ) {
+    return "Executáveis não são permitidos.";
+  }
+  // Mach-O executables (macOS/iOS, all endianness variants)
+  if (buf.length >= 4) {
+    const sig = (buf[0] << 24) | (buf[1] << 16) | (buf[2] << 8) | buf[3];
+    if (
+      sig === 0xcafebabe || // Java class / Mach-O fat binary
+      sig === 0xfeedface || sig === 0xcefaedfe || // Mach-O 32-bit
+      sig === 0xfeedfacf || sig === 0xcffaedfe    // Mach-O 64-bit
+    ) {
+      return "Executáveis não são permitidos.";
+    }
+  }
+  // Unix shebang (#!) — shell scripts
+  if (buf.length >= 2 && buf[0] === 0x23 && buf[1] === 0x21) {
+    return "Scripts não são permitidos.";
+  }
+
+  // --- Category match: detected type must align with claimed type -----------
+  // Only checked when file-type can identify the content. Unknown/undetectable
+  // types (plain text, CSV, some audio codecs) are passed through to rely on
+  // the MIME allowlist + Supabase bucket MIME restrictions.
+  const detected = await fileTypeFromBuffer(buf);
+  if (detected) {
+    const claimedCategory = claimedMime.split("/")[0];
+    const detectedCategory = detected.mime.split("/")[0];
+
+    // Office Open XML documents are ZIP-based and detected as "application/zip"
+    // by file-type; allow them when the claimed MIME is an office type.
+    const isOfficeXml =
+      claimedMime.startsWith("application/vnd.openxmlformats") &&
+      detected.mime === "application/zip";
+
+    // HEIC/HEIF images are detected by file-type as image but with a different
+    // MIME sub-type; allow claimed image/heic or image/heif when detected image.
+    const isHeic =
+      (claimedMime === "image/heic" || claimedMime === "image/heif") &&
+      detectedCategory === "image";
+
+    if (!isOfficeXml && !isHeic && claimedCategory !== detectedCategory) {
+      return `Conteúdo do arquivo não corresponde ao tipo declarado (${claimedMime}).`;
+    }
+  }
+
+  return null;
+}
+
+// Signed URL TTL for chat attachments. Long enough to cover typical chat
+// history viewing windows without granting permanent public access.
+const SIGNED_URL_TTL_SECONDS = 7 * 24 * 60 * 60; // 7 days
+
 async function ensureBucket() {
   if (bucketReady) return;
   const { data: buckets } = await supabaseAdmin.storage.listBuckets();
   const exists = (buckets ?? []).some((b: any) => b.id === BUCKET);
 
   const bucketConfig = {
-    public: true,
+    // Private bucket — files are served only via signed URLs so the platform
+    // cannot be used as a permanent public CDN for arbitrary content.
+    public: false,
     // 75 MB — must match the multer limit on /uploads/chat-form and the
     // MAX_CHAT_FILE_SIZE constant the mobile client checks against. If the
     // bucket cap is lower than multer, files between the two values pass the
@@ -63,10 +145,24 @@ async function ensureBucket() {
   if (!exists) {
     await supabaseAdmin.storage.createBucket(BUCKET, bucketConfig);
   } else {
-    // Always update to ensure MIME restrictions are removed / correct
+    // Always update to ensure public=false and MIME restrictions are applied.
     await supabaseAdmin.storage.updateBucket(BUCKET, bucketConfig);
   }
   bucketReady = true;
+}
+
+/**
+ * Generate a signed URL for a private bucket object. Falls back to an error
+ * if signing fails so the upload response accurately reflects the state.
+ */
+async function createSignedUrlOrThrow(bucket: string, path: string, expiresIn: number): Promise<string> {
+  const { data, error } = await supabaseAdmin.storage
+    .from(bucket)
+    .createSignedUrl(path, expiresIn);
+  if (error || !data?.signedUrl) {
+    throw new Error(`Failed to create signed URL: ${error?.message ?? "unknown"}`);
+  }
+  return data.signedUrl;
 }
 
 // Ensure bucket exists and is configured at startup
@@ -76,6 +172,9 @@ ensureBucket().catch(err => logger.warn({ err }, "ensureBucket failed"));
  * POST /api/uploads/chat
  * Body: { fileBase64: string, fileName: string, mimeType: string, userId: string }
  * Returns: { url: string }
+ *
+ * Note: requireBearerToken is mounted at the app level for /api/uploads/* so
+ * authentication has already been verified before this handler runs.
  */
 router.post("/uploads/chat", async (req: Request, res: Response): Promise<void> => {
   try {
@@ -100,10 +199,18 @@ router.post("/uploads/chat", async (req: Request, res: Response): Promise<void> 
       return;
     }
 
-    await ensureBucket();
-
     // Decode base64 to Buffer
     const buffer = Buffer.from(fileBase64, "base64");
+
+    // Validate actual file content against claimed MIME type
+    const contentError = await validateFileContent(buffer, mimeType || "application/pdf");
+    if (contentError) {
+      res.status(415).json({ error: contentError });
+      return;
+    }
+
+    await ensureBucket();
+
     const ext    = fileName.split(".").pop() ?? "bin";
     const path   = `chat/${userId}/${Date.now()}_${Math.random().toString(36).slice(2)}.${ext}`;
 
@@ -117,8 +224,8 @@ router.post("/uploads/chat", async (req: Request, res: Response): Promise<void> 
       return;
     }
 
-    const { data } = supabaseAdmin.storage.from(BUCKET).getPublicUrl(path);
-    res.json({ url: data.publicUrl });
+    const signedUrl = await createSignedUrlOrThrow(BUCKET, path, SIGNED_URL_TTL_SECONDS);
+    res.json({ url: signedUrl });
   } catch (err) {
     req.log.error({ err }, "uploads/chat: unexpected error");
     res.status(500).json({ error: "Upload failed" });
@@ -130,6 +237,9 @@ router.post("/uploads/chat", async (req: Request, res: Response): Promise<void> 
  * FormData fields: file (binary), userId (string), mimeType (string)
  * Returns: { url: string }
  * Used by mobile clients — avoids base64 encoding of large audio/video files.
+ *
+ * Note: requireBearerToken is mounted at the app level for /api/uploads/* so
+ * authentication has already been verified before multer buffers the body.
  */
 const chatUpload = multer({
   storage: multer.memoryStorage(),
@@ -162,6 +272,14 @@ router.post(
         res.status(415).json({ error: `Tipo de arquivo não suportado: ${candidateMime || "desconhecido"}` });
         return;
       }
+
+      // Validate actual file content against claimed MIME type
+      const contentError = await validateFileContent(file.buffer, candidateMime);
+      if (contentError) {
+        res.status(415).json({ error: contentError });
+        return;
+      }
+
       const safeMime = candidateMime;
       const ext = (safeMime.split("/")[1] ?? "bin")
         .replace("jpeg", "jpg")
@@ -182,8 +300,8 @@ router.post(
         return;
       }
 
-      const { data } = supabaseAdmin.storage.from(BUCKET).getPublicUrl(path);
-      res.json({ url: data.publicUrl });
+      const signedUrl = await createSignedUrlOrThrow(BUCKET, path, SIGNED_URL_TTL_SECONDS);
+      res.json({ url: signedUrl });
     } catch (err) {
       req.log.error({ err }, "uploads/chat-form: unexpected error");
       res.status(500).json({ error: "Upload failed" });
@@ -197,6 +315,9 @@ router.post(
  * Returns: { url: string }
  * Used by mobile clients — React Native streams the file natively via FormData,
  * avoiding loading the full video into the JS heap (prevents OOM on Android).
+ *
+ * Note: requireBearerToken is mounted at the app level for /api/uploads/* so
+ * authentication has already been verified before multer buffers the body.
  */
 const postVideoUpload = multer({
   storage: multer.memoryStorage(),
@@ -234,6 +355,14 @@ router.post(
         res.status(415).json({ error: `Tipo de arquivo não suportado: ${candidateMime}` });
         return;
       }
+
+      // Validate actual file content against claimed MIME type
+      const contentError = await validateFileContent(file.buffer, candidateMime);
+      if (contentError) {
+        res.status(415).json({ error: contentError });
+        return;
+      }
+
       const safeMime = candidateMime;
       const ext = (safeMime.split("/")[1] ?? "mp4")
         .replace("quicktime", "mov");
@@ -262,6 +391,9 @@ router.post(
  * POST /api/uploads/portfolio
  * Body: { fileBase64: string, fileName: string, mimeType: string, userId: string }
  * Returns: { url: string }
+ *
+ * Note: requireBearerToken is mounted at the app level for /api/uploads/* so
+ * authentication has already been verified before this handler runs.
  */
 router.post("/uploads/portfolio", async (req: Request, res: Response): Promise<void> => {
   try {
@@ -288,6 +420,14 @@ router.post("/uploads/portfolio", async (req: Request, res: Response): Promise<v
 
     const PORTFOLIO_BUCKET = "chat-attachments";
     const buffer = Buffer.from(fileBase64, "base64");
+
+    // Validate actual file content against claimed MIME type
+    const contentError = await validateFileContent(buffer, mimeType || "image/jpeg");
+    if (contentError) {
+      res.status(415).json({ error: contentError });
+      return;
+    }
+
     const ext    = fileName.split(".").pop() ?? "jpg";
     const path   = `portfolio/${userId}/${Date.now()}_${Math.random().toString(36).slice(2)}.${ext}`;
 
@@ -301,8 +441,8 @@ router.post("/uploads/portfolio", async (req: Request, res: Response): Promise<v
       return;
     }
 
-    const { data } = supabaseAdmin.storage.from(PORTFOLIO_BUCKET).getPublicUrl(path);
-    res.json({ url: data.publicUrl });
+    const signedUrl = await createSignedUrlOrThrow(PORTFOLIO_BUCKET, path, SIGNED_URL_TTL_SECONDS);
+    res.json({ url: signedUrl });
   } catch (err) {
     req.log.error({ err }, "uploads/portfolio: unexpected error");
     res.status(500).json({ error: "Upload failed" });

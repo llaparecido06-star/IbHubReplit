@@ -66,12 +66,18 @@ DROP POLICY IF EXISTS "cvs_auth_insert"  ON storage.objects;
 DROP POLICY IF EXISTS "cvs_owner_update" ON storage.objects;
 DROP POLICY IF EXISTS "cvs_owner_delete" ON storage.objects;
 
--- Any authenticated user can read CVs (companies need to download applicant CVs)
+-- Only the CV owner can read their own files. Company access to applicant CVs
+-- must go through a server-side API endpoint that verifies the company owns
+-- the job application, rather than granting broad bucket-level read to all
+-- authenticated users.
+-- Upload path within bucket: cvs/<userId>/filename
+--   foldername(name) = ARRAY['cvs', '<userId>'] → index [2] = userId
 CREATE POLICY "cvs_auth_read"
   ON storage.objects FOR SELECT
   USING (
     bucket_id = 'cvs'
     AND auth.role() = 'authenticated'
+    AND (storage.foldername(name))[2] = auth.uid()::text
   );
 
 -- Authenticated users can upload to their own folder (cvs/<user_id>/...)

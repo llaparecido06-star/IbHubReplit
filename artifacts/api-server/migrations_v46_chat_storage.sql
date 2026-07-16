@@ -1,12 +1,13 @@
 -- Migration v46: Create chat-attachments storage bucket
 -- Run this in the Supabase SQL Editor
 
--- Create the chat-attachments storage bucket (public so URLs are accessible)
+-- Create the chat-attachments storage bucket (private — files are served via
+-- signed URLs so the platform cannot be used as a permanent public CDN)
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 VALUES (
   'chat-attachments',
   'chat-attachments',
-  true,
+  false,
   52428800, -- 50 MB limit
   ARRAY[
     'image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/avif', 'image/svg+xml',
@@ -21,7 +22,7 @@ VALUES (
     'application/zip'
   ]
 )
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT (id) DO UPDATE SET public = false;
 
 -- RLS policy: allow authenticated users to upload to their own folder
 CREATE POLICY "Authenticated users can upload chat attachments"
@@ -33,11 +34,13 @@ WITH CHECK (
   AND auth.uid()::text = (string_to_array(name, '/'))[2]
 );
 
--- RLS policy: allow public read access to chat attachments
-CREATE POLICY "Anyone can view chat attachments"
+-- RLS policy: allow authenticated users to read chat attachments
+-- (bucket is private; access is granted via short-lived signed URLs generated
+--  server-side; this policy covers direct Supabase storage API calls)
+CREATE POLICY "Authenticated users can view chat attachments"
 ON storage.objects
 FOR SELECT
-TO public
+TO authenticated
 USING (bucket_id = 'chat-attachments');
 
 -- RLS policy: allow users to delete their own attachments

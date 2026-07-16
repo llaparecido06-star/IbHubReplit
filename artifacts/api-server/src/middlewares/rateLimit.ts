@@ -34,3 +34,15 @@ export const sensitiveLimiter = rateLimit({
   windowMs: 60 * 1000,
   limit: 60,
 });
+
+/**
+ * Tight limit for upload endpoints. Each request can consume tens or hundreds
+ * of megabytes of memory, so even a handful of concurrent requests from one IP
+ * should trigger this limiter. 20 upload requests per minute per IP is more
+ * than enough for any legitimate client.
+ */
+export const uploadLimiter = rateLimit({
+  ...COMMON,
+  windowMs: 60 * 1000,
+  limit: 20,
+});

@@ -6,7 +6,8 @@ import router from "./routes";
 import postShareRouter from "./routes/postShare";
 import { logger } from "./lib/logger";
 import { config, buildAllowedOrigins } from "./lib/config";
-import { apiLimiter, sensitiveLimiter } from "./middlewares/rateLimit";
+import { apiLimiter, sensitiveLimiter, uploadLimiter } from "./middlewares/rateLimit";
+import { requireBearerToken } from "./middlewares/requireBearerToken";
 import { APEX_HOST, CANONICAL_HOST } from "./lib/canonicalUrl";
 
 const app: Express = express();
@@ -86,6 +87,13 @@ app.use(
 
 // Stripe webhook must receive the raw body for signature verification
 app.use("/api/stripe/webhook", express.raw({ type: "application/json" }));
+
+// ─── Upload route hardening ─────────────────────────────────────────────────
+// Both middlewares are intentionally placed BEFORE any body parsers so that
+// unauthenticated or over-rate-limit requests are rejected before Node
+// allocates memory for large payloads (prevents memory-exhaustion DoS).
+app.use("/api/uploads", uploadLimiter);
+app.use("/api/uploads", requireBearerToken);
 
 // Increase limit for chat file uploads (base64 encoded, so 50MB file ≈ 70MB JSON)
 app.use("/api/uploads", express.json({ limit: "75mb" }));
