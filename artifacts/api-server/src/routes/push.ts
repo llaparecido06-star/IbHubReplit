@@ -224,20 +224,24 @@ router.post("/push/social", async (req: Request, res: Response): Promise<void> =
     return;
   }
 
-  const { type, postId, actorName, commentText } = req.body as {
+  const { type, postId, commentId } = req.body as {
     type?: string;
     postId?: string;
-    actorName?: string;
-    commentText?: string;
+    commentId?: string;
   };
 
-  if (!type || !postId || !actorName) {
-    res.status(400).json({ error: "type, postId e actorName são obrigatórios" });
+  if (!type || !postId) {
+    res.status(400).json({ error: "type e postId são obrigatórios" });
     return;
   }
 
   if (type !== "like" && type !== "comment") {
     res.status(400).json({ error: "type deve ser 'like' ou 'comment'" });
+    return;
+  }
+
+  if (type === "comment" && !commentId) {
+    res.status(400).json({ error: "commentId é obrigatório para type='comment'" });
     return;
   }
 
@@ -264,9 +268,48 @@ router.post("/push/social", async (req: Request, res: Response): Promise<void> =
     return;
   }
 
+  // Verify the caller actually performed the declared action on this post.
+  // For comments: verify the specific comment exists, belongs to this actor and post,
+  // and derive the notification preview from its stored content — never from client input.
+  let storedCommentText: string | null = null;
+
+  if (type === "like") {
+    const { data: likeRow } = await supabaseAdmin
+      .from("likes")
+      .select("post_id")
+      .eq("post_id", postId)
+      .eq("user_id", actorId)
+      .maybeSingle();
+    if (!likeRow) {
+      res.status(403).json({ error: "Ação não autorizada: curtida não encontrada." });
+      return;
+    }
+  } else {
+    // type === "comment" — commentId is required (validated above)
+    interface CommentRow { id: string; content: string }
+    const { data: commentRow } = await supabaseAdmin
+      .from("comments")
+      .select("id, content")
+      .eq("id", commentId!)
+      .eq("post_id", postId)
+      .eq("user_id", actorId)
+      .maybeSingle() as { data: CommentRow | null };
+    if (!commentRow) {
+      res.status(403).json({ error: "Ação não autorizada: comentário não encontrado." });
+      return;
+    }
+    storedCommentText = commentRow.content;
+  }
+
+  // Resolve the actor's display name server-side; never trust the client.
+  const actorName = await resolveActorName(actorId);
+
   const wineName = extractWineName(postRow.content);
   // Cap the wine name length so it stays legible on a notification banner.
   const wineLabel = wineName ? truncate(wineName, 60) : null;
+
+  // Derive the comment preview from stored DB content, not client input.
+  const commentPreview = storedCommentText ? truncate(storedCommentText, 80) : "Veja o que disseram.";
 
   const companyPageId: string | null = postRow.company_page_id;
 
@@ -319,7 +362,7 @@ router.post("/push/social", async (req: Request, res: Response): Promise<void> =
       title = wineLabel
         ? `💬 ${actorName} comentou a avaliação do ${wineLabel}`
         : `💬 ${actorName} comentou na publicação da empresa`;
-      body = commentText ? truncate(commentText, 80) : "Veja o que disseram.";
+      body = commentPreview;
     } else {
       title = wineLabel
         ? `❤️ ${actorName} curtiu a avaliação do ${wineLabel}`
@@ -378,7 +421,7 @@ router.post("/push/social", async (req: Request, res: Response): Promise<void> =
     title = wineLabel
       ? `💬 ${actorName} comentou sua avaliação do ${wineLabel}`
       : `💬 ${actorName} comentou na sua publicação`;
-    body = commentText ? truncate(commentText, 80) : "Veja o que disseram.";
+    body = commentPreview;
   } else {
     title = wineLabel
       ? `❤️ ${actorName} curtiu sua avaliação do ${wineLabel}`
@@ -405,8 +448,16 @@ router.post("/push/social", async (req: Request, res: Response): Promise<void> =
 
 // ─── POST /push/mention ───────────────────────────────────────────────────────
 /**
- * Sends push notifications to all users/companies mentioned via @ in a post or comment.
- * Body: { mentionedUserIds: string[], actorName: string, postId?: string, commentId?: string, contextText?: string }
+ * Sends push notifications to users/companies mentioned via @ in a post or comment.
+ *
+ * The recipient list is derived entirely server-side by parsing the stored
+ * content of the referenced object — client-supplied recipient IDs are never
+ * trusted. This prevents an attacker from sending false "mentioned you"
+ * notifications to arbitrary users.
+ *
+ * Body: { postId?: string, commentId?: string }
+ *   Exactly one of postId / commentId is required.
+ * Auth: Bearer token (resolves actorId — must be the author of the object)
  */
 router.post("/push/mention", async (req: Request, res: Response): Promise<void> => {
   const actorId = await resolveUserId(req, res);
@@ -417,30 +468,103 @@ router.post("/push/mention", async (req: Request, res: Response): Promise<void> 
     return;
   }
 
-  const { mentionedUserIds, actorName, postId, commentId, contextText } = req.body as {
-    mentionedUserIds?: string[];
-    actorName?: string;
+  const { postId, commentId } = req.body as {
     postId?: string;
     commentId?: string;
-    contextText?: string;
   };
 
-  if (!mentionedUserIds?.length || !actorName) {
-    res.status(400).json({ error: "mentionedUserIds e actorName são obrigatórios" });
+  if (!postId && !commentId) {
+    res.status(400).json({ error: "postId ou commentId é obrigatório" });
     return;
   }
 
-  // Exclude actor from recipients
-  const recipientIds = mentionedUserIds.filter(id => id !== actorId);
-  if (!recipientIds.length) {
-    res.json({ sent: 0, skipped: "actor is the only mentionee" });
+  if (postId && commentId) {
+    res.status(400).json({ error: "Forneça apenas postId ou commentId, não ambos" });
     return;
   }
+
+  // Fetch the referenced content from the DB, verifying the caller is the author.
+  // The stored content is the authoritative source for which @handles were mentioned.
+  let content: string;
+  const where = commentId ? "comentário" : "publicação";
+
+  if (commentId) {
+    interface CommentContent { user_id: string; content: string }
+    const { data: row } = await supabaseAdmin
+      .from("comments")
+      .select("user_id, content")
+      .eq("id", commentId)
+      .maybeSingle() as { data: CommentContent | null };
+
+    if (!row) {
+      res.status(404).json({ error: "Comentário não encontrado." });
+      return;
+    }
+    if (row.user_id !== actorId) {
+      res.status(403).json({ error: "Ação não autorizada: comentário não pertence ao usuário." });
+      return;
+    }
+    content = row.content;
+  } else {
+    interface PostContent { user_id: string; content: string | null }
+    const { data: row } = await supabaseAdmin
+      .from("posts")
+      .select("user_id, content")
+      .eq("id", postId!)
+      .maybeSingle() as { data: PostContent | null };
+
+    if (!row) {
+      res.status(404).json({ error: "Publicação não encontrada." });
+      return;
+    }
+    if (row.user_id !== actorId) {
+      res.status(403).json({ error: "Ação não autorizada: publicação não pertence ao usuário." });
+      return;
+    }
+    content = row.content ?? "";
+  }
+
+  // Parse @handle tokens from the stored content.
+  const handles = [...new Set((content.match(/@([\w.]+)/g) ?? []).map(m => m.slice(1).toLowerCase()))];
+  if (!handles.length) {
+    res.json({ sent: 0, skipped: "no @mentions found in content" });
+    return;
+  }
+
+  // Resolve handles to user IDs using the same lookup as the client-side helper.
+  const [{ data: people }, { data: companies }] = await Promise.all([
+    supabaseAdmin.from("profiles").select("id, username").in("username", handles),
+    supabaseAdmin.from("company_pages").select("id, slug").in("slug", handles),
+  ]);
+
+  const recipientIds = new Set<string>();
+
+  for (const p of (people ?? []) as Array<{ id: string; username: string | null }>) {
+    if (p.id !== actorId) recipientIds.add(p.id);
+  }
+
+  for (const c of (companies ?? []) as Array<{ id: string; slug: string | null }>) {
+    const { data: admins } = await supabaseAdmin
+      .from("company_page_admins")
+      .select("user_id")
+      .eq("company_page_id", c.id);
+    for (const a of (admins ?? []) as Array<{ user_id: string }>) {
+      if (a.user_id !== actorId) recipientIds.add(a.user_id);
+    }
+  }
+
+  if (recipientIds.size === 0) {
+    res.json({ sent: 0, skipped: "no mentionable recipients found in content" });
+    return;
+  }
+
+  // Resolve the actor's display name server-side; never trust the client.
+  const actorName = await resolveActorName(actorId);
 
   const { data: tokenRows, error: tokensErr } = await supabaseAdmin
     .from("push_tokens")
     .select("token")
-    .in("user_id", recipientIds);
+    .in("user_id", [...recipientIds]);
 
   if (tokensErr) {
     logger.error({ err: tokensErr }, "DB error fetching push tokens for mention");
@@ -457,15 +581,12 @@ router.post("/push/mention", async (req: Request, res: Response): Promise<void> 
     return;
   }
 
-  const where = commentId ? "comentário" : "publicação";
-  const body = contextText
-    ? (contextText.length > 80 ? contextText.slice(0, 80) + "…" : contextText)
-    : `Toque para ver o ${where}.`;
+  const bodyText = content.length > 80 ? content.slice(0, 80) + "…" : content;
 
   const messages: ExpoPushMessage[] = validTokens.map((token) => ({
     to: token,
     title: `@ ${actorName} mencionou você em um ${where}`,
-    body,
+    body: bodyText,
     data: { postId, commentId, type: "mention" },
     sound: "default" as const,
   }));
@@ -515,6 +636,20 @@ router.post("/push/connection", async (req: Request, res: Response): Promise<voi
     return;
   }
 
+  // Verify a pending connection request actually exists from actor to target.
+  const { data: connRow } = await supabaseAdmin
+    .from("connections")
+    .select("id")
+    .eq("requester_id", actorId)
+    .eq("receiver_id", targetId)
+    .eq("status", "pending")
+    .maybeSingle();
+
+  if (!connRow) {
+    res.status(403).json({ error: "Ação não autorizada: pedido de conexão não encontrado." });
+    return;
+  }
+
   const actorName = await resolveActorName(actorId);
 
   await sendPushToUser({
@@ -557,6 +692,20 @@ router.post("/push/connection-accepted", async (req: Request, res: Response): Pr
     return;
   }
 
+  // Verify the connection was actually accepted by this user.
+  const { data: connRow } = await supabaseAdmin
+    .from("connections")
+    .select("id")
+    .eq("requester_id", requesterId)
+    .eq("receiver_id", acceptorId)
+    .eq("status", "accepted")
+    .maybeSingle();
+
+  if (!connRow) {
+    res.status(403).json({ error: "Ação não autorizada: conexão aceita não encontrada." });
+    return;
+  }
+
   const actorName = await resolveActorName(acceptorId);
 
   await sendPushToUser({
@@ -596,6 +745,19 @@ router.post("/push/follow", async (req: Request, res: Response): Promise<void> =
 
   if (targetId === actorId) {
     res.json({ sent: 0, skipped: "actor is target" });
+    return;
+  }
+
+  // Verify the follow relationship actually exists.
+  const { data: followRow } = await supabaseAdmin
+    .from("follows")
+    .select("id")
+    .eq("follower_id", actorId)
+    .eq("following_id", targetId)
+    .maybeSingle();
+
+  if (!followRow) {
+    res.status(403).json({ error: "Ação não autorizada: seguidor não encontrado." });
     return;
   }
 
@@ -876,18 +1038,46 @@ router.post("/push/story-tag", async (req: Request, res: Response): Promise<void
     return;
   }
 
-  const { taggedUserIds, actorName, storyId } = req.body as {
+  const { taggedUserIds, storyId } = req.body as {
     taggedUserIds?: string[];
-    actorName?: string;
     storyId?: string;
   };
 
-  if (!taggedUserIds?.length || !actorName) {
-    res.status(400).json({ error: "taggedUserIds e actorName são obrigatórios" });
+  if (!taggedUserIds?.length || !storyId) {
+    res.status(400).json({ error: "taggedUserIds e storyId são obrigatórios" });
     return;
   }
 
-  const recipientIds = taggedUserIds.filter(id => id !== actorId);
+  // Verify the story exists, is authored by the actor, and actually tags the supplied users.
+  interface StoryRow { user_id: string; tagged_users: string[] | null }
+  const { data: storyRow } = await supabaseAdmin
+    .from("stories")
+    .select("user_id, tagged_users")
+    .eq("id", storyId)
+    .maybeSingle() as { data: StoryRow | null };
+
+  if (!storyRow) {
+    res.status(404).json({ error: "Momento não encontrado." });
+    return;
+  }
+
+  if (storyRow.user_id !== actorId) {
+    res.status(403).json({ error: "Ação não autorizada: você não é o autor deste Momento." });
+    return;
+  }
+
+  // Only notify users actually listed in the story's tagged_users array.
+  const storyTagged = storyRow.tagged_users ?? [];
+  const verifiedIds = taggedUserIds.filter(id => storyTagged.includes(id));
+  if (!verifiedIds.length) {
+    res.json({ sent: 0, skipped: "none of the supplied users are tagged in this story" });
+    return;
+  }
+
+  // Resolve the actor's display name server-side; never trust the client.
+  const actorName = await resolveActorName(actorId);
+
+  const recipientIds = verifiedIds.filter(id => id !== actorId);
   if (!recipientIds.length) {
     res.json({ sent: 0, skipped: "actor is the only tagged user" });
     return;
