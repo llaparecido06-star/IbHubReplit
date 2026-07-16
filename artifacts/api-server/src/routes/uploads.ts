@@ -200,15 +200,15 @@ router.post(
  */
 const postVideoUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 200 * 1024 * 1024 }, // 200 MB
+  limits: { fileSize: 2 * 1024 * 1024 * 1024 }, // 2 GB (suporta vídeos de até 1h)
 });
 
 router.post(
   "/uploads/post-video",
-  // Extend socket timeout to 10 min before multer starts reading the body.
+  // Extend socket timeout to 90 min before multer starts reading the body.
   // Without this, Node's default socket timeout can abort large video uploads.
   (req: Request, _res: Response, next: NextFunction) => {
-    req.socket.setTimeout(10 * 60 * 1000);
+    req.socket.setTimeout(90 * 60 * 1000);
     next();
   },
   postVideoUpload.single("file"),

@@ -689,18 +689,18 @@ export default function FeedScreen() {
       mediaTypes: ImagePicker.MediaTypeOptions.Videos,
       allowsEditing: true,
       quality: 1,
-      videoMaxDuration: 120,
+      videoMaxDuration: 3600,
     });
     if (!result.canceled && result.assets.length > 0) {
       const asset = result.assets[0];
       const durationSec = (asset.duration ?? 0) / 1000;
-      if (durationSec > 120) {
-        Alert.alert("Vídeo muito longo", "O vídeo deve ter no máximo 2 minutos de duração.");
+      if (durationSec > 3600) {
+        Alert.alert("Vídeo muito longo", "O vídeo deve ter no máximo 1 hora de duração.");
         return;
       }
-      const MAX_VIDEO_BYTES = 500 * 1024 * 1024;
+      const MAX_VIDEO_BYTES = 2 * 1024 * 1024 * 1024;
       if (asset.fileSize && asset.fileSize > MAX_VIDEO_BYTES) {
-        Alert.alert("Arquivo muito grande", "O vídeo deve ter no máximo 500 MB.");
+        Alert.alert("Arquivo muito grande", "O vídeo deve ter no máximo 2 GB.");
         return;
       }
       if (asset.mimeType && !asset.mimeType.startsWith("video/")) {
@@ -738,13 +738,13 @@ export default function FeedScreen() {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== "granted") { Alert.alert("Permissão necessária", "Precisamos de acesso à galeria para selecionar um vídeo."); return; }
     }
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Videos, allowsEditing: true, quality: 1, videoMaxDuration: 120 });
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Videos, allowsEditing: true, quality: 1, videoMaxDuration: 3600 });
     if (!result.canceled && result.assets.length > 0) {
       const asset = result.assets[0];
       const durationSec = (asset.duration ?? 0) / 1000;
-      if (durationSec > 120) { Alert.alert("Vídeo muito longo", "O vídeo deve ter no máximo 2 minutos."); return; }
-      const MAX_VIDEO_BYTES = 500 * 1024 * 1024;
-      if (asset.fileSize && asset.fileSize > MAX_VIDEO_BYTES) { Alert.alert("Arquivo muito grande", "O vídeo deve ter no máximo 500 MB."); return; }
+      if (durationSec > 3600) { Alert.alert("Vídeo muito longo", "O vídeo deve ter no máximo 1 hora."); return; }
+      const MAX_VIDEO_BYTES = 2 * 1024 * 1024 * 1024;
+      if (asset.fileSize && asset.fileSize > MAX_VIDEO_BYTES) { Alert.alert("Arquivo muito grande", "O vídeo deve ter no máximo 2 GB."); return; }
       setPostVideoUri(asset.uri);
       setPostMode("video");
       setShowCreatePost(true);
