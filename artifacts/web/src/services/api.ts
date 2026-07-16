@@ -217,7 +217,7 @@ export async function uploadWebPostVideo(file: File, userId: string): Promise<st
       .upload(path, file, { contentType: file.type, upsert: false });
 
     const timeoutPromise = new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error("Video upload timed out after 10 minutes")), 10 * 60 * 1000)
+      setTimeout(() => reject(new Error("Video upload timed out after 90 minutes")), 90 * 60 * 1000)
     );
 
     const { data, error } = await Promise.race([uploadPromise, timeoutPromise]);
@@ -3530,7 +3530,7 @@ export async function uploadMarketPostVideo(file: File, userId: string): Promise
       .upload(path, file, { contentType: file.type, upsert: false });
 
     const timeoutPromise = new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error("Video upload timed out after 10 minutes")), 10 * 60 * 1000)
+      setTimeout(() => reject(new Error("Video upload timed out after 90 minutes")), 90 * 60 * 1000)
     );
 
     const { error } = await Promise.race([uploadPromise, timeoutPromise]);

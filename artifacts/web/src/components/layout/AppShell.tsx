@@ -139,7 +139,7 @@ function Avatar({ src, name, size = 36, bg = "#722f37" }: { src?: string | null;
 type PostTab = "texto" | "foto" | "video" | "enquete" | "vinho";
 
 interface CreatePostModalProps {
-  profile: { id: string; full_name?: string | null; avatar_url?: string | null; username?: string | null };
+  profile: { id: string; full_name?: string | null; avatar_url?: string | null; username?: string | null; plan?: string | null };
   userId: string;
   companyPageId?: string | null;
   companyName?: string | null;
@@ -169,6 +169,12 @@ function CreatePostModal({ profile, userId, companyPageId, companyName, companyA
   const [videoPreview, setVideoPreview] = useState<string | null>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
 
+  const isPaidPlan       = profile.plan != null && profile.plan !== "gratuito";
+  const MAX_VIDEO_SEC    = isPaidPlan ? 3600 : 300;
+  const MAX_VIDEO_BYTES  = isPaidPlan ? 2 * 1024 * 1024 * 1024 : 500 * 1024 * 1024;
+  const VIDEO_DUR_LABEL  = isPaidPlan ? "1 hora" : "5 minutos";
+  const VIDEO_SIZE_LABEL = isPaidPlan ? "2 GB" : "500 MB";
+
   const handleVideoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -176,18 +182,16 @@ function CreatePostModal({ profile, userId, companyPageId, companyName, companyA
       alert("Por favor selecione um arquivo de vídeo válido.");
       return;
     }
-    const MAX_SIZE_BYTES = 500 * 1024 * 1024;
-    if (file.size > MAX_SIZE_BYTES) {
-      alert("O vídeo deve ter no máximo 500 MB.");
+    if (file.size > MAX_VIDEO_BYTES) {
+      alert(`O vídeo deve ter no máximo ${VIDEO_SIZE_LABEL}.`);
       return;
     }
-    const MAX_SECONDS = 300;
     const vid = document.createElement("video");
     vid.preload = "metadata";
     vid.onloadedmetadata = () => {
       URL.revokeObjectURL(vid.src);
-      if (vid.duration > MAX_SECONDS) {
-        alert("O vídeo deve ter no máximo 5 minutos.");
+      if (vid.duration > MAX_VIDEO_SEC) {
+        alert(`O vídeo deve ter no máximo ${VIDEO_DUR_LABEL}.`);
         return;
       }
       setVideoFile(file);
@@ -537,7 +541,7 @@ function CreatePostModal({ profile, userId, companyPageId, companyName, companyA
                     color: MUTED, fontFamily: "inherit",
                   }}
                 >
-                  🎬 Clique para selecionar um vídeo (máx. 2 min)
+                  🎬 Clique para selecionar um vídeo (máx. {VIDEO_DUR_LABEL} · {VIDEO_SIZE_LABEL})
                 </button>
               )}
             </div>

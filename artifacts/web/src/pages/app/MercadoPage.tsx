@@ -3066,14 +3066,35 @@ function IdealBIFeed({ userId, isAdmin, mode }: { userId: string; isAdmin: boole
     reader.readAsDataURL(file);
   };
 
+  const isVideoPaidPlan       = profile?.plan != null && profile.plan !== "gratuito";
+  const MAX_MARKET_VIDEO_SEC  = isVideoPaidPlan ? 3600 : 300;
+  const MAX_MARKET_VIDEO_BYTES = isVideoPaidPlan ? 2 * 1024 * 1024 * 1024 : 500 * 1024 * 1024;
+
   const handleVideoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    setNewVideoFile(file);
-    setNewImageFile(null);
-    setNewImagePreview(null);
-    const url = URL.createObjectURL(file);
-    setNewVideoPreview(url);
+    if (!file.type.startsWith("video/")) {
+      alert("Por favor selecione um arquivo de vídeo válido.");
+      return;
+    }
+    if (file.size > MAX_MARKET_VIDEO_BYTES) {
+      alert(`O vídeo deve ter no máximo ${isVideoPaidPlan ? "2 GB" : "500 MB"}.`);
+      return;
+    }
+    const vid = document.createElement("video");
+    vid.preload = "metadata";
+    vid.onloadedmetadata = () => {
+      URL.revokeObjectURL(vid.src);
+      if (vid.duration > MAX_MARKET_VIDEO_SEC) {
+        alert(`O vídeo deve ter no máximo ${isVideoPaidPlan ? "1 hora" : "5 minutos"}.`);
+        return;
+      }
+      setNewVideoFile(file);
+      setNewImageFile(null);
+      setNewImagePreview(null);
+      setNewVideoPreview(URL.createObjectURL(file));
+    };
+    vid.src = URL.createObjectURL(file);
   };
 
   const resetForm = () => {
