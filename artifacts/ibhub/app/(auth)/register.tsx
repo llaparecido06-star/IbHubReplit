@@ -698,46 +698,14 @@ export default function RegisterScreen() {
 
           {step === 3 && (
             <View style={styles.stepContainer}>
-              <Text style={styles.stepTitle}>
-                {Platform.OS === "ios" ? t("register_screen.step3_title_ios") : t("register_screen.step3_title")}
-              </Text>
-              <Text style={styles.stepSubtitle}>
-                {Platform.OS === "ios" ? t("register_screen.step3_subtitle_ios") : t("register_screen.step3_subtitle")}
-              </Text>
+              <Text style={styles.stepTitle}>{t("register_screen.step3_title")}</Text>
+              <Text style={styles.stepSubtitle}>{t("register_screen.step3_subtitle")}</Text>
 
               {plansLoading ? (
                 <View style={{ alignItems: "center", paddingVertical: 24 }}>
                   <ActivityIndicator color="#c9a84c" />
                   <Text style={{ color: "#8fa3b8", fontSize: 13, marginTop: 8 }}>{t("register_screen.loading_plans")}</Text>
                 </View>
-              ) : Platform.OS === "ios" ? (
-                /* iOS: paid plans (and prices) are not shown — App Store
-                   guideline 3.1.1. Registration completes on the free plan. */
-                freePlan ? (
-                  <View style={styles.plansContainer}>
-                    <View style={[styles.planCard, styles.planCardActive]}>
-                      <View style={[styles.popularBadge, { backgroundColor: "#c9a84c" }]}>
-                        <Text style={styles.popularBadgeText}>✓ {t("register_screen.badge_selected")}</Text>
-                      </View>
-                      <View style={styles.planHeader}>
-                        <View style={{ flex: 1 }}>
-                          <Text style={styles.planName}>{freePlan.name}</Text>
-                          <Text style={styles.planSubtitle2}>{freePlan.subtitle}</Text>
-                        </View>
-                      </View>
-                      {(freePlan.features ?? []).filter(f => !f.startsWith("mercado:")).length > 0 && (
-                        <View style={styles.planFeatures}>
-                          {(freePlan.features ?? []).filter(f => !f.startsWith("mercado:")).map((feat) => (
-                            <View key={feat} style={styles.planFeatureRow}>
-                              <Feather name="check" size={13} color="#c9a84c" />
-                              <Text style={styles.planFeatureText}>{feat}</Text>
-                            </View>
-                          ))}
-                        </View>
-                      )}
-                    </View>
-                  </View>
-                ) : null
               ) : (
                 <View style={styles.plansContainer}>
                   {paidPlans.map((plan, idx) => {
@@ -808,7 +776,7 @@ export default function RegisterScreen() {
                 </View>
               )}
 
-              {selectedPlan !== "gratuito" && Platform.OS !== "ios" && (
+              {selectedPlan !== "gratuito" && (
                 <View style={styles.paymentNotice}>
                   <Feather name="credit-card" size={14} color="#c9a84c" />
                   <Text style={styles.paymentNoticeText}>
@@ -832,16 +800,15 @@ export default function RegisterScreen() {
             ) : (
               <Text style={styles.continueBtnText}>
                 {step === TOTAL_STEPS
-                  ? (selectedPlan !== "gratuito" && Platform.OS !== "ios" ? t("register_screen.btn_pay") : t("register_screen.btn_finish"))
+                  ? (selectedPlan !== "gratuito" ? t("register_screen.btn_pay") : t("register_screen.btn_finish"))
                   : t("register_screen.btn_continue")
                 }
               </Text>
             )}
           </TouchableOpacity>
 
-          {/* Discreet free plan option — bottom of step 3 (hidden on iOS,
-              where the free plan is the only option and already selected) */}
-          {step === TOTAL_STEPS && Platform.OS !== "ios" && (
+          {/* Discreet free plan option — bottom of step 3 */}
+          {step === TOTAL_STEPS && (
             <TouchableOpacity
               style={{ paddingVertical: 14, alignItems: "center" }}
               onPress={() => { setSelectedPlan("gratuito"); nextStep(); }}
