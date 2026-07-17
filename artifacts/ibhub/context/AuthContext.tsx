@@ -5,7 +5,7 @@ import * as AppleAuthentication from "expo-apple-authentication";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { Platform } from "react-native";
+import { AppState, AppStateStatus, Platform } from "react-native";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "@/constants/backendConfig";
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
@@ -716,6 +716,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       linkSub.remove();
     };
   }, [fetchProfile, handleDeepLink]);
+
+  // ── Proactive session refresh on foreground ──────────────────────────────────
+  // iOS suspends the JS thread when the app is backgrounded, so Supabase's
+  // autoRefreshToken timer cannot fire. After ≥1 hour in background the JWT
+  // expires. When the user brings the app to the foreground we proactively
+  // refresh the session BEFORE any screen tries to make an API call, so the
+  // token is valid and API calls succeed on the first attempt instead of
+  // hitting a 401 and triggering a slower, screen-level retry.
+  useEffect(() => {
+    const TEN_MIN_MS = 10 * 60 * 1000;
+    const handleAppState = (nextState: AppStateStatus) => {
+      if (nextState !== "active") return;
+      const cached = getCachedSession();
+      const exp = cached?.expires_at; // unix seconds
+      const expiresIn = exp ? exp * 1000 - Date.now() : 0;
+      if (expiresIn < TEN_MIN_MS) {
+        // Token is expired or expires within 10 min — refresh now so screens
+        // get a valid JWT. Fire-and-forget; onAuthStateChange(TOKEN_REFRESHED)
+        // will update the session state and setCachedSession when it resolves.
+        supabase.auth.refreshSession().catch(() => {});
+      }
+    };
+    const sub = AppState.addEventListener("change", handleAppState);
+    return () => sub.remove();
+  }, []);
 
   // ── Realtime: re-fetch profile on Stripe/plan changes; force sign-out if banned ──
   useEffect(() => {

@@ -55,7 +55,7 @@ export async function guardedFetch(
 // API-backed tab froze). This races the real call against a short timeout and
 // falls back to the last session captured by AuthContext, so it ALWAYS resolves.
 // Returns the same `{ data: { session } }` shape as the real method.
-const GET_SESSION_TIMEOUT_MS = 4000;
+const GET_SESSION_TIMEOUT_MS = 8000;
 // When the cached token expires within this window we take the slow path so
 // getSession() can refresh it, instead of handing out a near-expired JWT.
 const SESSION_FRESH_BUFFER_MS = 60_000;

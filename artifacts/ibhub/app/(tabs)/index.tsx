@@ -11,6 +11,8 @@ import {
   ActivityIndicator,
   Alert,
   Animated,
+  AppState,
+  AppStateStatus,
   FlatList,
   Keyboard,
   KeyboardAvoidingView,
@@ -472,6 +474,26 @@ export default function FeedScreen() {
   }, [user?.id, activeCompany?.id]);
 
   useEffect(() => { loadPosts(); }, [loadPosts]);
+
+  // ── Re-fetch on foreground when screen is blank ──────────────────────────
+  // On iOS the JS thread is suspended in background; the JWT can expire while
+  // the app is idle. When the user brings the app back to the foreground and
+  // the feed is blank (failed load due to expired token), this listener resets
+  // the one-shot retry guard and calls loadPosts() again so the user sees
+  // content without having to manually pull-to-refresh.
+  useEffect(() => {
+    const handleAppState = (nextState: AppStateStatus) => {
+      if (nextState !== "active") return;
+      if (!user?.id) return;
+      // Always reset the retry guard so a fresh attempt can retry once more.
+      emptyFeedRetriedRef.current = false;
+      if (posts.length === 0 && !loading) {
+        void loadPosts();
+      }
+    };
+    const sub = AppState.addEventListener("change", handleAppState);
+    return () => sub.remove();
+  }, [user?.id, posts.length, loading, loadPosts]);
 
   // ── Feed loading safety-net ──────────────────────────────────────────────
   // `loading` starts as true and is set to false inside loadPosts, which runs
