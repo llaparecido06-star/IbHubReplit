@@ -4,6 +4,7 @@ import helmet from "helmet";
 import pinoHttp from "pino-http";
 import router from "./routes";
 import postShareRouter from "./routes/postShare";
+import revenuecatRouter from "./routes/revenuecat.js";
 import { logger } from "./lib/logger";
 import { config, buildAllowedOrigins } from "./lib/config";
 import { apiLimiter, sensitiveLimiter, uploadLimiter } from "./middlewares/rateLimit";
@@ -114,6 +115,10 @@ app.use("/api/admin", sensitiveLimiter);
 app.use("/api/stripe", sensitiveLimiter);
 app.use("/api/messages", sensitiveLimiter);
 app.use("/api/push", sensitiveLimiter);
+
+app.use("/api/revenuecat", requireBearerToken);
+app.use("/api/revenuecat", sensitiveLimiter);
+app.use("/api/revenuecat", revenuecatRouter);
 
 app.use("/api", router);
 

@@ -107,15 +107,12 @@ export default function SettingsScreen() {
         { icon: "trash-2",     label: t("settings.rows.delete_account"),  sub: t("settings.rows.delete_account_sub"),  onPress: () => router.push("/privacy-security" as any) },
       ],
     },
-    /* Assinatura: hidden on iOS — App Store guideline 3.1.1 prohibits
-       any in-app subscription management or upgrade CTAs when using
-       external payment providers. Users manage plans via ibhub.com.br. */
-    ...(Platform.OS !== "ios" ? [{
+    {
       title: t("settings.sections.subscription"),
       rows: [
         { icon: "star", label: t("settings.rows.subscription"), sub: t("settings.rows.subscription_sub"), onPress: () => router.push("/subscription" as any) },
       ],
-    }] : []),
+    },
     {
       title: t("settings.sections.support"),
       rows: [

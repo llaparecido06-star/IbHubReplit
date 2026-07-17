@@ -48,17 +48,18 @@ export function LowCreditsCard({ aiCredits, revealCredits, compact = false, next
         </View>
       </View>
 
-      {/* iOS: no purchase/upgrade CTAs (App Store 3.1.1) */}
-      {!compact && Platform.OS !== "ios" && (
+      {!compact && (
         <View style={styles.actions}>
-          <TouchableOpacity
-            style={[styles.btnPrimary, { backgroundColor: colors.gold }]}
-            onPress={() => router.push("/credit-shop" as any)}
-            activeOpacity={0.82}
-          >
-            <Feather name="shopping-cart" size={14} color="#fff" />
-            <Text style={styles.btnPrimaryText}>Comprar créditos</Text>
-          </TouchableOpacity>
+          {Platform.OS !== "ios" && (
+            <TouchableOpacity
+              style={[styles.btnPrimary, { backgroundColor: colors.gold }]}
+              onPress={() => router.push("/credit-shop" as any)}
+              activeOpacity={0.82}
+            >
+              <Feather name="shopping-cart" size={14} color="#fff" />
+              <Text style={styles.btnPrimaryText}>Comprar créditos</Text>
+            </TouchableOpacity>
+          )}
           <TouchableOpacity
             style={[styles.btnSecondary, { borderColor: colors.border }]}
             onPress={() => router.push("/subscription" as any)}

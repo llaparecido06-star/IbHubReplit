@@ -24,6 +24,8 @@ import { usePlans, formatPlanPrice, formatOriginalPrice, calcDiscount } from "@/
 import { getCanonicalWebBaseUrl } from "@/utils/canonicalUrl";
 import { guardedFetch } from "@/services/api/_shared";
 import { API_URL } from "@/constants/backendConfig";
+import type { PurchasesPackage } from "react-native-purchases";
+import { useSubscription, PACKAGE_TO_PLAN } from "@/lib/revenuecat";
 
 function getWebBaseUrl(): string {
   return getCanonicalWebBaseUrl();
@@ -55,6 +57,37 @@ export default function SubscriptionScreen() {
 
   const [openingBrowser, setOpeningBrowser] = useState(false);
   const [billingCycle, setBillingCycle]     = useState<"monthly" | "annual">("monthly");
+
+  const {
+    packages:     rcPackages,
+    currentIosPlan,
+    isLoading:    rcIsLoading,
+    purchase,
+    restore,
+    isPurchasing,
+    isRestoring,
+  } = useSubscription();
+
+  const handleIosPurchase = async (pkg: PurchasesPackage) => {
+    try {
+      await purchase(pkg);
+      await refreshProfile();
+      Alert.alert(t("common.success"), t("subscription.ios_purchase_success"));
+    } catch (err: unknown) {
+      if (err && typeof err === "object" && "userCancelled" in err && err.userCancelled) return;
+      Alert.alert(t("common.error"), t("subscription.ios_purchase_error"));
+    }
+  };
+
+  const handleIosRestore = async () => {
+    try {
+      await restore();
+      await refreshProfile();
+      Alert.alert(t("common.success"), t("subscription.ios_purchase_success"));
+    } catch {
+      Alert.alert(t("common.error"), t("subscription.ios_purchase_error"));
+    }
+  };
 
   const topPad    = Platform.OS === "web" ? 0 : insets.top;
   const bottomPad = Platform.OS === "web" ? 20 : 20 + insets.bottom;
@@ -158,22 +191,20 @@ export default function SubscriptionScreen() {
         contentContainerStyle={{ padding: 16, rowGap: 16, paddingBottom: bottomPad }}
         showsVerticalScrollIndicator={false}
       >
-        {/* Hero — Pro badge hidden on iOS (App Store guideline 3.1.1) */}
+        {/* Hero */}
         <View style={[styles.hero, { backgroundColor: colors.navy, borderRadius: 16, padding: 20 }]}>
-          {!isIOS && (
-            <View style={[styles.heroBadge, { backgroundColor: "rgba(201,168,76,0.15)" }]}>
-              <Feather name="award" size={16} color={colors.gold} />
-              <Image
-                source={require("@/assets/images/logo_light.png")}
-                style={{ height: 16, width: 62 }}
-                resizeMode="contain"
-              />
-              <Text style={[styles.heroBadgeText, { color: colors.gold }]}>Pro</Text>
-            </View>
-          )}
-          <Text style={styles.heroTitle}>{isIOS ? t("subscription.ios_hero_title") : t("subscription.hero_title")}</Text>
+          <View style={[styles.heroBadge, { backgroundColor: "rgba(201,168,76,0.15)" }]}>
+            <Feather name="award" size={16} color={colors.gold} />
+            <Image
+              source={require("@/assets/images/logo_light.png")}
+              style={{ height: 16, width: 62 }}
+              resizeMode="contain"
+            />
+            <Text style={[styles.heroBadgeText, { color: colors.gold }]}>Pro</Text>
+          </View>
+          <Text style={styles.heroTitle}>{t("subscription.hero_title")}</Text>
           <Text style={styles.heroSub}>
-            {isIOS ? t("subscription.ios_hero_sub") : t("subscription.hero_sub")}
+            {isIOS ? t("subscription.ios_hero_sub_iap") : t("subscription.hero_sub")}
           </Text>
         </View>
 
@@ -263,14 +294,10 @@ export default function SubscriptionScreen() {
           )}
         </View>
 
-        {/* Paid plan cards — on iOS the plan list, billing toggle and
-            pricing are fully hidden (App Store guideline 3.1.1: no
-            purchase flow or external-purchase steering without IAP). */}
-        {!isIOS && (
-          <Text style={[styles.sectionTitle, { color: colors.navy }]}>
-            {hasActiveSub ? t("subscription.other_plans") : t("subscription.upgrade_title")}
-          </Text>
-        )}
+        {/* Paid plan cards */}
+        <Text style={[styles.sectionTitle, { color: colors.navy }]}>
+          {hasActiveSub ? t("subscription.other_plans") : t("subscription.upgrade_title")}
+        </Text>
 
         {/* Billing cycle toggle */}
         {!isIOS && (
@@ -305,11 +332,85 @@ export default function SubscriptionScreen() {
         )}
 
         {isIOS ? (
-          <View style={[styles.infoBox, { backgroundColor: `${colors.gold}0A`, borderColor: `${colors.gold}25` }]}>
-            <Feather name="info" size={13} color={colors.gold} />
-            <Text style={[styles.infoText, { color: colors.mutedForeground }]}>
-              {t("subscription.ios_notice_body")}
-            </Text>
+          <View style={{ gap: 12 }}>
+            {rcIsLoading ? (
+              <View style={styles.loadingBox}>
+                <ActivityIndicator color={colors.gold} />
+                <Text style={[styles.loadingText, { color: colors.mutedForeground }]}>{t("subscription.ios_loading_plans")}</Text>
+              </View>
+            ) : rcPackages.length === 0 ? (
+              <View style={[styles.infoBox, { backgroundColor: `${colors.gold}0A`, borderColor: `${colors.gold}25` }]}>
+                <Feather name="info" size={13} color={colors.gold} />
+                <Text style={[styles.infoText, { color: colors.mutedForeground }]}>{t("subscription.ios_notice_body")}</Text>
+              </View>
+            ) : (
+              rcPackages.map((pkg, idx) => {
+                const planId   = PACKAGE_TO_PLAN[pkg.identifier] ?? pkg.identifier;
+                const isActive = currentIosPlan === planId;
+                const isFirst  = idx === 0;
+                return (
+                  <View
+                    key={pkg.identifier}
+                    style={[
+                      styles.planCard,
+                      {
+                        backgroundColor: "#fff",
+                        borderColor:     isActive ? colors.gold : isFirst ? `${colors.gold}50` : colors.border,
+                        borderWidth:     isActive ? 2 : isFirst ? 1.5 : 1,
+                      },
+                    ]}
+                  >
+                    {isFirst && !isActive && (
+                      <View style={[styles.popularBadge, { backgroundColor: colors.gold }]}>
+                        <Text style={styles.popularText}>{t("subscription.popular_badge")}</Text>
+                      </View>
+                    )}
+                    {isActive && (
+                      <View style={[styles.popularBadge, { backgroundColor: "#059669" }]}>
+                        <Text style={styles.popularText}>{t("subscription.current_plan_badge")}</Text>
+                      </View>
+                    )}
+                    <View style={styles.planHeader}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.planName, { color: colors.navy }]}>{pkg.product.title}</Text>
+                        <Text style={[styles.planSub, { color: colors.mutedForeground }]}>{t("subscription.cycle_monthly")}</Text>
+                      </View>
+                      <Text style={[styles.planPrice, { color: colors.gold }]}>{pkg.product.priceString}</Text>
+                    </View>
+                    {isActive ? (
+                      <View style={[styles.currentBtn, { backgroundColor: `${colors.gold}12`, borderColor: `${colors.gold}30` }]}>
+                        <Feather name="check-circle" size={14} color={colors.gold} />
+                        <Text style={[styles.currentBtnText, { color: colors.gold }]}>{t("subscription.current_badge")}</Text>
+                      </View>
+                    ) : (
+                      <TouchableOpacity
+                        style={[styles.selectBtn, { backgroundColor: isFirst ? colors.gold : colors.navy }]}
+                        onPress={() => handleIosPurchase(pkg)}
+                        disabled={isPurchasing}
+                        activeOpacity={0.82}
+                      >
+                        {isPurchasing ? (
+                          <ActivityIndicator size="small" color="#fff" />
+                        ) : (
+                          <Text style={styles.selectBtnText}>
+                            {t("subscription.ios_subscribe_btn", { price: pkg.product.priceString })}
+                          </Text>
+                        )}
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                );
+              })
+            )}
+            <TouchableOpacity
+              onPress={handleIosRestore}
+              disabled={isRestoring}
+              style={{ alignItems: "center", paddingVertical: 8 }}
+            >
+              <Text style={{ fontSize: 13, color: colors.mutedForeground, textDecorationLine: "underline" }}>
+                {isRestoring ? t("subscription.ios_purchasing") : t("subscription.ios_restore_btn")}
+              </Text>
+            </TouchableOpacity>
           </View>
         ) : plansLoading ? (
           <View style={styles.loadingBox}>

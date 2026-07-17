@@ -6,11 +6,11 @@ import {
   Inter_700Bold,
   useFonts,
 } from "@expo-google-fonts/inter";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { Stack, useRouter, usePathname, useSegments, type Href } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import React, { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Platform, StyleSheet, Text, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
@@ -23,11 +23,17 @@ import { SidebarNav, useIsDesktop } from "@/components/ui/SidebarNav";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import * as SafeNotifications from "@/utils/safeNotifications";
 import { installGlobalErrorHandler, reportCrash } from "@/lib/crashReporter";
+import { initializeRevenueCat, SubscriptionProvider, loginRevenueCat } from "@/lib/revenuecat";
 
 // Install global JS error handler as early as possible — before any provider
 // or component renders. This catches fatal and non-fatal JS exceptions and
 // reports them to our own crash_reports table.
 installGlobalErrorHandler();
+
+// Initialize RevenueCat IAP (iOS & Android only — not supported on web)
+if (Platform.OS !== "web") {
+  try { initializeRevenueCat(); } catch { /* non-fatal */ }
+}
 
 // NOTE: the foreground notification handler used to be registered here at module
 // load. That is now done in a post-mount effect (see RootLayout) so that NO
@@ -138,6 +144,23 @@ function PushNotificationHandler() {
 
     return () => sub.remove();
   }, [user?.id]);
+
+  return null;
+}
+
+// ── RevenueCat user login syncer ──────────────────────────────────────────────
+// Called once the Supabase user is known so RevenueCat can link purchases to
+// the user's account. Runs inside QueryClientProvider + AuthProvider.
+function RevenueCatUserSyncer() {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+
+  useEffect(() => {
+    if (!user?.id) return;
+    loginRevenueCat(user.id).then(() => {
+      qc.invalidateQueries({ queryKey: ["revenuecat"] });
+    });
+  }, [user?.id, qc]);
 
   return null;
 }
@@ -450,11 +473,14 @@ function RootLayout() {
             <AuthProvider>
               <FeatureFlagsProvider>
                 <PermissionsProvider>
-                  <UnreadProvider>
-                    <MarketFeedBadgeProvider>
-                      <RootLayoutNav />
-                    </MarketFeedBadgeProvider>
-                  </UnreadProvider>
+                  <SubscriptionProvider>
+                    <UnreadProvider>
+                      <MarketFeedBadgeProvider>
+                        <RevenueCatUserSyncer />
+                        <RootLayoutNav />
+                      </MarketFeedBadgeProvider>
+                    </UnreadProvider>
+                  </SubscriptionProvider>
                 </PermissionsProvider>
               </FeatureFlagsProvider>
             </AuthProvider>

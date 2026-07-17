@@ -33,7 +33,7 @@ const client = createClient({
   headers: { Authorization: `Bearer ${SECRET_KEY}` },
 });
 
-const PROJECT_NAME     = "ibhub";
+const PROJECT_NAME     = "IbHub - A Rede do Vinho";
 const IOS_APP_NAME     = "ibhub iOS";
 const IOS_BUNDLE_ID    = "br.com.ibhub";
 const ANDROID_APP_NAME = "ibhub Android";

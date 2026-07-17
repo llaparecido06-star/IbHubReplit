@@ -1624,9 +1624,7 @@ function IdealBISearchView({ colors, bottomPad, credits, creditsTotal, creditsLo
           <Text style={[styles.lockedSub, { color: colors.mutedForeground }]}>
             {Platform.OS === "ios" ? t("mercado_screen.bi_marca_limit_sub_ios") : t("mercado_screen.bi_marca_limit_sub")}
           </Text>
-          {/* iOS: no upgrade CTA (App Store 3.1.1) */}
-          {Platform.OS !== "ios" && (
-            <TouchableOpacity
+          <TouchableOpacity
               style={{ marginTop: 4, flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: colors.gold, paddingHorizontal: 22, paddingVertical: 11, borderRadius: 10 }}
               onPress={() => router.push("/subscription")}
               activeOpacity={0.8}
@@ -1634,7 +1632,6 @@ function IdealBISearchView({ colors, bottomPad, credits, creditsTotal, creditsLo
               <Feather name="zap" size={14} color="#fff" />
               <Text style={{ color: "#fff", fontWeight: "800", fontSize: 14 }}>{t("mercado_screen.bi_marca_upgrade_btn")}</Text>
             </TouchableOpacity>
-          )}
         </View>
       )}
 
@@ -3095,15 +3092,12 @@ function IdealBIFeedMobile({ userId, isAdmin, colors, bottomPad }: {
         <Text style={{ fontSize: 14, color: colors.mutedForeground, textAlign: "center", lineHeight: 21 }}>
           {Platform.OS === "ios" ? t("mercado_screen.idealbi_paywall_desc_ios") : t("mercado_screen.idealbi_paywall_desc")}
         </Text>
-        {/* iOS: no plans CTA (App Store 3.1.1) */}
-        {Platform.OS !== "ios" && (
-          <TouchableOpacity
+        <TouchableOpacity
             style={{ backgroundColor: colors.gold, paddingHorizontal: 28, paddingVertical: 14, borderRadius: 12, alignItems: "center", marginTop: 8 }}
             onPress={() => router.push("/subscription")}
           >
             <Text style={{ color: "#fff", fontWeight: "700", fontSize: 15 }}>{t("mercado_screen.locked_see_plans")}</Text>
           </TouchableOpacity>
-        )}
       </View>
     );
   }
@@ -3312,23 +3306,18 @@ function LockedSection({ title, icon, colors }: { title: string; icon: string; c
       <Text style={[styles.lockedSub, { color: colors.mutedForeground }]}>
         {Platform.OS === "ios" ? t("mercado_screen.locked_not_in_plan_ios") : t("mercado_screen.locked_not_in_plan")}
       </Text>
-      {/* iOS: no paid-plan badge or plans CTA (App Store 3.1.1) */}
-      {Platform.OS !== "ios" && (
-        <View style={[styles.lockedBadge, { backgroundColor: colors.gold + "18" }]}>
-          <Feather name="lock" size={12} color={colors.gold} />
-          <Text style={[styles.lockedBadgeText, { color: colors.gold }]}>{t("mercado_screen.locked_paid_feature")}</Text>
-        </View>
-      )}
-      {Platform.OS !== "ios" && (
-        <TouchableOpacity
-          style={{ marginTop: 12, flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: colors.gold, paddingHorizontal: 22, paddingVertical: 11, borderRadius: 10 }}
-          onPress={() => router.push("/subscription")}
-          activeOpacity={0.8}
-        >
-          <Feather name="zap" size={14} color="#fff" />
-          <Text style={{ color: "#fff", fontWeight: "800", fontSize: 14 }}>{t("mercado_screen.locked_see_plans")}</Text>
-        </TouchableOpacity>
-      )}
+      <View style={[styles.lockedBadge, { backgroundColor: colors.gold + "18" }]}>
+        <Feather name="lock" size={12} color={colors.gold} />
+        <Text style={[styles.lockedBadgeText, { color: colors.gold }]}>{t("mercado_screen.locked_paid_feature")}</Text>
+      </View>
+      <TouchableOpacity
+        style={{ marginTop: 12, flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: colors.gold, paddingHorizontal: 22, paddingVertical: 11, borderRadius: 10 }}
+        onPress={() => router.push("/subscription")}
+        activeOpacity={0.8}
+      >
+        <Feather name="zap" size={14} color="#fff" />
+        <Text style={{ color: "#fff", fontWeight: "800", fontSize: 14 }}>{t("mercado_screen.locked_see_plans")}</Text>
+      </TouchableOpacity>
     </View>
   );
 }
@@ -3408,15 +3397,12 @@ function InteligenciaView({ colors, bottomPad, session, isAdmin }: {
             <Text style={{ fontSize: 14, color: colors.mutedForeground, textAlign: "center", lineHeight: 21 }}>
               {Platform.OS === "ios" ? t("mercado_screen.idealbi_paywall_desc_ios") : t("mercado_screen.idealbi_paywall_desc")}
             </Text>
-            {/* iOS: no plans CTA (App Store 3.1.1) */}
-            {Platform.OS !== "ios" && (
-              <TouchableOpacity
+            <TouchableOpacity
                 style={{ backgroundColor: colors.gold, paddingHorizontal: 28, paddingVertical: 14, borderRadius: 12, alignItems: "center", marginTop: 8 }}
                 onPress={() => router.push("/subscription")}
               >
                 <Text style={{ color: "#fff", fontWeight: "700", fontSize: 15 }}>{t("mercado_screen.locked_see_plans")}</Text>
               </TouchableOpacity>
-            )}
           </View>
         ) : (
           <>
