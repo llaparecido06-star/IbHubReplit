@@ -30,5 +30,8 @@
       "msw",
       "unrs-resolver"
     ]
+  },
+  "dependencies": {
+    "@replit/revenuecat-sdk": "^5.0.0"
   }
 }
