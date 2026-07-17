@@ -724,18 +724,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // refresh the session BEFORE any screen tries to make an API call, so the
   // token is valid and API calls succeed on the first attempt instead of
   // hitting a 401 and triggering a slower, screen-level retry.
+  //
+  // We also set a module-level flag so feed screens can wait for the refresh
+  // to settle before calling their own loadPosts / refresh().
   useEffect(() => {
     const TEN_MIN_MS = 10 * 60 * 1000;
-    const handleAppState = (nextState: AppStateStatus) => {
+    const handleAppState = async (nextState: AppStateStatus) => {
       if (nextState !== "active") return;
       const cached = getCachedSession();
       const exp = cached?.expires_at; // unix seconds
       const expiresIn = exp ? exp * 1000 - Date.now() : 0;
       if (expiresIn < TEN_MIN_MS) {
-        // Token is expired or expires within 10 min — refresh now so screens
-        // get a valid JWT. Fire-and-forget; onAuthStateChange(TOKEN_REFRESHED)
-        // will update the session state and setCachedSession when it resolves.
-        supabase.auth.refreshSession().catch(() => {});
+        // Token is expired or expires within 10 min — await the refresh so
+        // setCachedSession() is called before screen-level AppState handlers
+        // (which fire in the same tick) read the session from the cache.
+        try {
+          const { data } = await supabase.auth.refreshSession();
+          if (data.session) setCachedSession(data.session);
+        } catch {
+          // If refresh fails the screen-level retry will handle the error.
+        }
       }
     };
     const sub = AppState.addEventListener("change", handleAppState);

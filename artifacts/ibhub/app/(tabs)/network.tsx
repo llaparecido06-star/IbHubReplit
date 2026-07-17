@@ -2955,11 +2955,16 @@ function IdealBIFeedMobile({ userId, isAdmin, colors, bottomPad }: {
 
   // Recarrega quando o app volta do background com a aba Mercado já ativa
   // (o useFocusEffect não dispara nesse caso — só o AppState cobre).
+  // O delay de 1500ms dá tempo ao AuthContext de terminar o refreshSession()
+  // proativo e chamar setCachedSession() antes de lermos o token aqui.
   useEffect(() => {
+    let t: ReturnType<typeof setTimeout> | null = null;
     const sub = AppState.addEventListener("change", (nextState) => {
-      if (nextState === "active") void refresh();
+      if (nextState === "active") {
+        t = setTimeout(() => { void refresh(); }, 1500);
+      }
     });
-    return () => sub.remove();
+    return () => { sub.remove(); if (t) clearTimeout(t); };
   }, [refresh]);
 
   // When new posts load, notify the badge context

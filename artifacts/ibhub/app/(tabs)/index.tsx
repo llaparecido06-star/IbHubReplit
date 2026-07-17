@@ -481,18 +481,28 @@ export default function FeedScreen() {
   // the feed is blank (failed load due to expired token), this listener resets
   // the one-shot retry guard and calls loadPosts() again so the user sees
   // content without having to manually pull-to-refresh.
+  //
+  // The 1500 ms delay gives the AuthContext foreground handler time to finish
+  // refreshing the session and seeding setCachedSession() BEFORE we read the
+  // token inside fetchFeedPosts. Without the delay there is a race: our
+  // loadPosts() fires in the same JS tick as the auth refresh, reads the stale
+  // (expired) token from the cache, gets [] back, and leaves the feed blank.
   useEffect(() => {
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
     const handleAppState = (nextState: AppStateStatus) => {
       if (nextState !== "active") return;
       if (!user?.id) return;
       // Always reset the retry guard so a fresh attempt can retry once more.
       emptyFeedRetriedRef.current = false;
       if (posts.length === 0 && !loading) {
-        void loadPosts();
+        retryTimer = setTimeout(() => { void loadPosts(); }, 1500);
       }
     };
     const sub = AppState.addEventListener("change", handleAppState);
-    return () => sub.remove();
+    return () => {
+      sub.remove();
+      if (retryTimer) clearTimeout(retryTimer);
+    };
   }, [user?.id, posts.length, loading, loadPosts]);
 
   // ── Feed loading safety-net ──────────────────────────────────────────────
