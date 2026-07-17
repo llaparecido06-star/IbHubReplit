@@ -591,7 +591,8 @@ export default function OportunidadesScreen() {
             <Text style={[styles.emptyHint, { color: colors.mutedForeground }]}>
               {search ? t("opportunities_screen.empty_market_search_hint") : t("opportunities_screen.empty_market_hint")}
             </Text>
-            {!isEmpresa && !search && (
+            {/* CTA hidden on iOS — guideline 3.1.1: no external-payment upgrade prompts */}
+            {!isEmpresa && !search && Platform.OS !== "ios" && (
               <TouchableOpacity
                 style={[styles.emptyCTA, { backgroundColor: colors.gold }]}
                 onPress={() => router.push("/manage-business-page" as any)}
@@ -612,7 +613,8 @@ export default function OportunidadesScreen() {
                 ? t("opportunities_screen.empty_vagas_search_hint")
                 : t("opportunities_screen.empty_vagas_hint")}
             </Text>
-            {!isEmpresa && !search && (
+            {/* CTA hidden on iOS — guideline 3.1.1 */}
+            {!isEmpresa && !search && Platform.OS !== "ios" && (
               <TouchableOpacity
                 style={[styles.emptyCTA, { backgroundColor: colors.gold }]}
                 onPress={() => router.push("/manage-business-page" as any)}

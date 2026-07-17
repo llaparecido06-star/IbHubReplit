@@ -158,17 +158,19 @@ export default function SubscriptionScreen() {
         contentContainerStyle={{ padding: 16, rowGap: 16, paddingBottom: bottomPad }}
         showsVerticalScrollIndicator={false}
       >
-        {/* Hero */}
+        {/* Hero — Pro badge hidden on iOS (App Store guideline 3.1.1) */}
         <View style={[styles.hero, { backgroundColor: colors.navy, borderRadius: 16, padding: 20 }]}>
-          <View style={[styles.heroBadge, { backgroundColor: "rgba(201,168,76,0.15)" }]}>
-            <Feather name="award" size={16} color={colors.gold} />
-            <Image
-              source={require("@/assets/images/logo_light.png")}
-              style={{ height: 16, width: 62 }}
-              resizeMode="contain"
-            />
-            <Text style={[styles.heroBadgeText, { color: colors.gold }]}>Pro</Text>
-          </View>
+          {!isIOS && (
+            <View style={[styles.heroBadge, { backgroundColor: "rgba(201,168,76,0.15)" }]}>
+              <Feather name="award" size={16} color={colors.gold} />
+              <Image
+                source={require("@/assets/images/logo_light.png")}
+                style={{ height: 16, width: 62 }}
+                resizeMode="contain"
+              />
+              <Text style={[styles.heroBadgeText, { color: colors.gold }]}>Pro</Text>
+            </View>
+          )}
           <Text style={styles.heroTitle}>{isIOS ? t("subscription.ios_hero_title") : t("subscription.hero_title")}</Text>
           <Text style={styles.heroSub}>
             {isIOS ? t("subscription.ios_hero_sub") : t("subscription.hero_sub")}
