@@ -20,7 +20,7 @@ run = "pnpm --filter @workspace/ibhub run dev"
 
 [services.production]
 build = [ "pnpm", "--filter", "@workspace/ibhub", "run", "build" ]
-run = [ "pnpm", "--filter", "@workspace/ibhub", "run", "serve" ]
+run = [ "node", "artifacts/ibhub/server/serve.js" ]
 
 [services.env]
 PORT = "23965"
