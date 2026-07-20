@@ -1,3 +1,4 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Haptics from "expo-haptics";
 import * as ExpoLinking from "expo-linking";
 import { useTranslation } from "react-i18next";
@@ -197,12 +198,13 @@ export default function GroupChatScreen() {
       );
     }
 
-    const [convRes, memberCountRes, groupRes, msgs, clearedAt] = await Promise.all([
+    const [convRes, memberCountRes, groupRes, msgs, clearedAt, hiddenRaw] = await Promise.all([
       supabase.from("conversations").select("id, name").eq("id", id).maybeSingle(),
       supabase.from("group_members").select("user_id", { count: "exact", head: true }).eq("group_id", id).neq("role", "pending"),
       supabase.from("groups").select("name, avatar_url, owner_id").eq("id", id).maybeSingle(),
       API.fetchMessages(id, user.id),
       API.fetchGroupHistoryClearedAt(id, user.id),
+      AsyncStorage.getItem(`hidden_msgs:${id}`).catch(() => null),
     ]);
 
     const convName = (convRes.data as any)?.name ?? (groupRes.data as any)?.name ?? t("group_chat_screen.group_label");
@@ -215,9 +217,12 @@ export default function GroupChatScreen() {
     });
 
     // Filter out messages cleared by this user (server-side, persists across devices)
-    const filtered = clearedAt
-      ? msgs.filter(m => m.created_at > clearedAt)
-      : msgs;
+    // and messages hidden locally by this user via "apagar para mim".
+    const hiddenIds: string[] = hiddenRaw ? JSON.parse(hiddenRaw) : [];
+    const filtered = msgs.filter(m =>
+      (!clearedAt || m.created_at > clearedAt) &&
+      !hiddenIds.includes(m.id),
+    );
 
     setMessages(filtered);
     seenMsgIds.current = new Set(filtered.map(m => m.id));
@@ -738,7 +743,10 @@ export default function GroupChatScreen() {
 
   const handleDeleteMessage = async (target: AppMessage, forEveryone: boolean) => {
     if (!user?.id) return;
-    if (forEveryone) {
+    const isOwn = target.sender_id === user.id;
+    if (forEveryone || isOwn) {
+      // Sender deleting their own message (either option), or explicit "for everyone":
+      // set deleted_at in DB so the deletion persists and shows placeholder for all.
       const ok = await API.deleteMessage(target.id, user.id);
       if (ok) {
         setMessages(prev => prev.map(m => m.id === target.id ? { ...m, deleted_at: new Date().toISOString() } : m));
@@ -746,6 +754,16 @@ export default function GroupChatScreen() {
         Alert.alert("Erro", "Não foi possível apagar a mensagem. Tente novamente.");
       }
     } else {
+      // Recipient "delete for me": persist hidden IDs to AsyncStorage so the
+      // message stays hidden across navigation and app restarts.
+      try {
+        const key = `hidden_msgs:${id}`;
+        const raw = await AsyncStorage.getItem(key);
+        const existing: string[] = raw ? JSON.parse(raw) : [];
+        if (!existing.includes(target.id)) {
+          await AsyncStorage.setItem(key, JSON.stringify([...existing, target.id]));
+        }
+      } catch {}
       setMessages(prev => prev.filter(m => m.id !== target.id));
     }
   };

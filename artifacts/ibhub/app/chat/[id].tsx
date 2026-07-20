@@ -168,15 +168,17 @@ export default function ChatScreen() {
 
   const load = useCallback(async () => {
     if (!id || !user?.id) { setLoading(false); return; }
-    const [msgs, part, accepted, cpRes] = await Promise.all([
+    const [msgs, part, accepted, cpRes, hiddenRaw] = await Promise.all([
       API.fetchMessages(id, user.id),
       API.fetchConversationParticipant(id, user.id),
       API.fetchConversationAccepted(id, user.id),
       companyId
         ? supabase.from("company_pages").select("id, name, avatar_url").eq("id", companyId).maybeSingle()
         : Promise.resolve(null),
+      AsyncStorage.getItem(`hidden_msgs:${id}`).catch(() => null),
     ]);
-    setMessages(msgs);
+    const hiddenIds: string[] = hiddenRaw ? JSON.parse(hiddenRaw) : [];
+    setMessages(hiddenIds.length > 0 ? msgs.filter(m => !hiddenIds.includes(m.id)) : msgs);
     seenMsgIds.current = new Set(msgs.map(m => m.id));
     setParticipant(part);
     setIsConversationAccepted(accepted);
@@ -765,7 +767,11 @@ export default function ChatScreen() {
 
   const handleDeleteMessage = async (target: AppMessage, forEveryone: boolean) => {
     if (!user?.id) return;
-    if (forEveryone) {
+    const isOwn = target.sender_id === user.id;
+    if (forEveryone || isOwn) {
+      // Sender deleting their own message (either option), or explicit "for everyone":
+      // set deleted_at in DB so the deletion persists across sessions and shows
+      // "mensagem apagada" placeholder for everyone in the conversation.
       const ok = await API.deleteMessage(target.id, user.id);
       if (ok) {
         setMessages(prev => prev.map(m => m.id === target.id ? { ...m, deleted_at: new Date().toISOString() } : m));
@@ -773,6 +779,17 @@ export default function ChatScreen() {
         Alert.alert("Erro", "Não foi possível apagar a mensagem. Tente novamente.");
       }
     } else {
+      // Recipient "delete for me": persist hidden message IDs to AsyncStorage so
+      // the message stays hidden when the user navigates away and returns.
+      // The load() function filters these out on every reload.
+      try {
+        const key = `hidden_msgs:${id}`;
+        const raw = await AsyncStorage.getItem(key);
+        const existing: string[] = raw ? JSON.parse(raw) : [];
+        if (!existing.includes(target.id)) {
+          await AsyncStorage.setItem(key, JSON.stringify([...existing, target.id]));
+        }
+      } catch {}
       setMessages(prev => prev.filter(m => m.id !== target.id));
     }
   };
