@@ -1,5 +1,5 @@
 import { supabase } from "@/context/AuthContext";
-import { getSessionSafe, API_URL, guardedFetch, UPLOAD_FETCH_TIMEOUT_MS } from "./_shared";
+import { getSessionSafe, refreshAccessToken, API_URL, guardedFetch, UPLOAD_FETCH_TIMEOUT_MS } from "./_shared";
 
 // ─── MARKET PRESENTATIONS ────────────────────────────────────────────────────
 
@@ -369,11 +369,28 @@ export interface MarketPostLiker {
 export async function fetchMarketPosts(userId?: string, offset = 0, limit = 15): Promise<MarketPost[]> {
   try {
     const { data: { session } } = await getSessionSafe();
-    if (!session?.access_token) return [];
+    let token = session?.access_token;
+    // No token in hand — session may still be refreshing (expired JWT on cold
+    // start / background resume). Force a refresh before giving up, mirroring
+    // the same pattern used by fetchFeedPosts to avoid an empty mercado tab
+    // every time the user reopens the app after the JWT expires overnight.
+    if (!token) {
+      token = (await refreshAccessToken()) ?? undefined;
+      if (!token) return [];
+    }
     const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
-    const res = await guardedFetch(`${API_URL}/market/posts?${params}`, {
-      headers: { Authorization: `Bearer ${session.access_token}` },
+    let res = await guardedFetch(`${API_URL}/market/posts?${params}`, {
+      headers: { Authorization: `Bearer ${token}` },
     });
+    // 401 = the token we sent is stale. Refresh once and retry.
+    if (res.status === 401) {
+      const fresh = await refreshAccessToken();
+      if (fresh) {
+        res = await guardedFetch(`${API_URL}/market/posts?${params}`, {
+          headers: { Authorization: `Bearer ${fresh}` },
+        });
+      }
+    }
     if (!res.ok) return [];
     const json = await res.json() as { posts: any[] };
     const data = json.posts ?? [];
