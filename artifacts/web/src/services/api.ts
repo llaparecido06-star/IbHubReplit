@@ -165,7 +165,69 @@ export async function fetchFeedPosts(currentUserId: string, offset = 0): Promise
   }
 }
 
-export async function uploadWebPostImage(file: File, userId: string): Promise<string | null> {
+// The `post-images` bucket enforces a 5 MB size limit and a JPEG/PNG/WebP/GIF
+// mime whitelist. Modern phone photos routinely exceed 5 MB, so compress
+// client-side (resize to max 1920px + re-encode JPEG) before uploading.
+const POST_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+
+async function compressImageForUpload(file: File): Promise<File> {
+  // Keep GIFs untouched to preserve animation.
+  if (file.type === "image/gif") return file;
+  const supportedType = ["image/jpeg", "image/jpg", "image/png", "image/webp"].includes(file.type);
+  if (supportedType && file.size <= POST_IMAGE_MAX_BYTES) return file;
+
+  const MAX_DIM = 1920;
+  let objectUrl: string | null = null;
+  try {
+    let source: CanvasImageSource;
+    let width: number;
+    let height: number;
+    try {
+      const bmp = await createImageBitmap(file);
+      source = bmp; width = bmp.width; height = bmp.height;
+    } catch {
+      objectUrl = URL.createObjectURL(file);
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error("decode failed"));
+        el.src = objectUrl!;
+      });
+      source = img; width = img.naturalWidth; height = img.naturalHeight;
+    }
+    if (!width || !height) return file;
+
+    const scale = Math.min(1, MAX_DIM / Math.max(width, height));
+    const w = Math.max(1, Math.round(width * scale));
+    const h = Math.max(1, Math.round(height * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return file;
+    ctx.drawImage(source, 0, 0, w, h);
+
+    for (const quality of [0.85, 0.7, 0.55, 0.4]) {
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+      if (blob && blob.size <= POST_IMAGE_MAX_BYTES) {
+        const name = (file.name || "photo").replace(/\.[^.]+$/, "") + ".jpg";
+        return new File([blob], name, { type: "image/jpeg" });
+      }
+    }
+    return file;
+  } catch (e) {
+    console.warn("compressImageForUpload: falling back to original file", e);
+    return file;
+  } finally {
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+  }
+}
+
+export async function uploadWebPostImage(rawFile: File, userId: string): Promise<string | null> {
+  const file = await compressImageForUpload(rawFile);
+  return uploadPostImageFile(file, userId);
+}
+
+async function uploadPostImageFile(file: File, userId: string): Promise<string | null> {
   try {
     // Storage RLS on `post-images` requires the first path segment to equal
     // auth.uid() (auth.uid()::text = foldername(name)[1]). Use the authenticated
@@ -187,8 +249,9 @@ export async function uploadWebPostImage(file: File, userId: string): Promise<st
   }
 }
 
-export async function uploadWineImage(file: File, userId: string): Promise<string | null> {
+export async function uploadWineImage(rawFile: File, userId: string): Promise<string | null> {
   try {
+    const file = await compressImageForUpload(rawFile);
     const session = await getCachedSession();
     const folderId = session?.user?.id ?? userId; // storage RLS requires auth.uid() as first folder
     const ext = file.name.split(".").pop()?.toLowerCase() ?? "jpg";

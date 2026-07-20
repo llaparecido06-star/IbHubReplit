@@ -311,7 +311,6 @@ export default function CreatePostScreen() {
     : tastingWine.trim().length > 0 && tastingGrape.trim().length > 0 && tastingVintage.trim().length > 0 && tastingEan.trim().length > 0 && !posting);
 
   const charCount = content.length;
-  const maxChars = 1000;
 
   return (
     <KeyboardView
@@ -402,7 +401,6 @@ export default function CreatePostScreen() {
               multiline
               value={content}
               onChangeText={setContent}
-              maxLength={maxChars}
               autoFocus={!IS_WEB}
               suggestionsPlacement="above"
             />
@@ -631,8 +629,8 @@ export default function CreatePostScreen() {
 
       {mode === "normal" && (
         <View style={[styles.toolbar, { backgroundColor: colors.background, borderTopColor: colors.border, paddingBottom: IS_WEB ? 20 : insets.bottom + 8 }]}>
-          <Text style={[styles.charCount, { color: charCount > maxChars * 0.9 ? colors.destructive : colors.mutedForeground }]}>
-            {charCount}/{maxChars}
+          <Text style={[styles.charCount, { color: colors.mutedForeground }]}>
+            {charCount}
           </Text>
           <View style={styles.toolbarActions}>
             <TouchableOpacity onPress={handleAddImage} style={styles.toolbarBtn} disabled={!!videoUri}>

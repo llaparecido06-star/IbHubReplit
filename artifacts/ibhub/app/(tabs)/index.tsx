@@ -49,7 +49,6 @@ import { supabase } from "@/context/AuthContext";
 import { MentionInput } from "@/components/ui/MentionInput";
 
 const STORAGE_KEY = "ibhub_feed_posts_v3";
-const MAX_CHARS = 350;
 const POLL_DURATIONS = ["24 horas", "3 dias", "7 dias", "2 semanas"];
 
 const SENSORY_TAGS = [
@@ -1480,13 +1479,10 @@ export default function FeedScreen() {
                     style={[styles.postInput, { color: colors.foreground }]}
                     placeholder={postMode === "video" ? t("feed.caption_video") : t("feed.caption_photo")}
                     placeholderTextColor={colors.mutedForeground}
-                    multiline maxLength={MAX_CHARS} value={postContent}
+                    multiline value={postContent}
                     onChangeText={setPostContent}
                     suggestionsPlacement="above"
                   />
-                  <Text style={[styles.charCounter, { color: colors.mutedForeground }]}>
-                    {t("feed.chars_remaining", { count: MAX_CHARS - postContent.length })}
-                  </Text>
                 </>
               ) : (
                 <>
@@ -1494,12 +1490,9 @@ export default function FeedScreen() {
                     style={[styles.postInput, { color: colors.foreground }]}
                     placeholder={t("feed.poll_question_placeholder_ask")}
                     placeholderTextColor={colors.mutedForeground}
-                    multiline maxLength={MAX_CHARS} value={pollQuestion}
+                    multiline value={pollQuestion}
                     onChangeText={setPollQuestion}
                   />
-                  <Text style={[styles.charCounter, { color: colors.mutedForeground }]}>
-                    {t("feed.chars_remaining", { count: MAX_CHARS - pollQuestion.length })}
-                  </Text>
                   <View style={[styles.pollSection, { borderTopColor: colors.border }]}>
                     <View style={styles.pollLabelRow}>
                       <Feather name="bar-chart-2" size={14} color={colors.gold} />
@@ -1826,8 +1819,7 @@ export default function FeedScreen() {
               {/* Observações */}
               <View>
                 <Text style={[styles.wineFieldLabel, { color: colors.mutedForeground }]}>{t("feed.wine_obs_label")}</Text>
-                <TextInput style={[styles.wineTextarea, { borderColor: colors.border, color: colors.foreground }]} placeholder={t("feed.wine_obs_placeholder")} placeholderTextColor={colors.mutedForeground} value={wineObs} onChangeText={(v) => v.length <= 300 && setWineObs(v)} multiline textAlignVertical="top" />
-                <Text style={[styles.charCounter, { color: colors.mutedForeground }]}>{t("feed.chars_left", { count: 300 - wineObs.length })}</Text>
+                <TextInput style={[styles.wineTextarea, { borderColor: colors.border, color: colors.foreground }]} placeholder={t("feed.wine_obs_placeholder")} placeholderTextColor={colors.mutedForeground} value={wineObs} onChangeText={setWineObs} multiline textAlignVertical="top" />
               </View>
             </ScrollView>
           </View>
