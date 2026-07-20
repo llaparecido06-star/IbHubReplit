@@ -30,3 +30,4 @@
 - [iOS 3.1.1 — now resolved via RevenueCat IAP](ios-3-1-1-no-steering.md) — superseded: IAP fully implemented; all 3.1.1 guards reverted except credit-shop (no RC products yet).
 - [RevenueCat IAP architecture](revenuecat-iap-architecture.md) — RC IAP fully wired: init at module load, logIn on auth, purchasePackage → POST /api/revenuecat/sync (server verifies via RC v1 API); credit-shop still iOS-guarded (no RC products for credits yet).
 - [scrollToIndex fatal crash in post detail](scrolltoindex-fatal-post-detail.md) — idx+1 off-by-one in post/[id].tsx caused nightly fatal crash; fix: use idx (ListHeaderComponent = not counted in data indices).
+- [Foreground refresh race — overnight empty feed](foreground-refresh-race.md) — background→foreground with expired JWT: AuthContext refresh holds auth lock, screen getSessionSafe() times out → empty tabs; fix: setForegroundRefreshPromise coordination in _session.ts.

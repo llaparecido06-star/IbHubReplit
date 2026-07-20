@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createClient, Session, User } from "@supabase/supabase-js";
-import { getCachedSession, setCachedSession } from "@/services/api/_session";
+import { getCachedSession, setCachedSession, setForegroundRefreshPromise } from "@/services/api/_session";
 import * as AppleAuthentication from "expo-apple-authentication";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
@@ -735,15 +735,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const exp = cached?.expires_at; // unix seconds
       const expiresIn = exp ? exp * 1000 - Date.now() : 0;
       if (expiresIn < TEN_MIN_MS) {
-        // Token is expired or expires within 10 min — await the refresh so
-        // setCachedSession() is called before screen-level AppState handlers
-        // (which fire in the same tick) read the session from the cache.
-        try {
-          const { data } = await supabase.auth.refreshSession();
-          if (data.session) setCachedSession(data.session);
-        } catch {
-          // If refresh fails the screen-level retry will handle the error.
-        }
+        // Token is expired or expires within 10 min. Register the refresh
+        // promise in _session.ts BEFORE awaiting it so getSessionSafe() can
+        // wait for it instead of racing a separate getSession() call against
+        // the same auth lock. Without this, getSessionSafe()'s 8 s timeout
+        // fires before the refresh completes on slow networks (common at night
+        // on mobile data) → session appears null → feed/market empty all night.
+        const refreshPromise = (async () => {
+          try {
+            const { data } = await supabase.auth.refreshSession();
+            if (data.session) setCachedSession(data.session);
+          } catch {
+            // If refresh fails the screen-level retry will handle the error.
+          }
+        })();
+        setForegroundRefreshPromise(refreshPromise);
+        await refreshPromise;
       }
     };
     const sub = AppState.addEventListener("change", handleAppState);

@@ -1,6 +1,6 @@
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/context/AuthContext";
-import { getCachedSession, setCachedSession } from "./_session";
+import { getCachedSession, setCachedSession, waitForForegroundRefresh } from "./_session";
 import type { ProfileLite, CommentProfileLite, CompanyPageLite, RawPostRow } from "./types";
 
 // Central backend config (env var → app.config.js extra → hardcoded prod
@@ -92,6 +92,20 @@ export async function getSessionSafe(): Promise<{ data: { session: Session | nul
   const cached = getCachedSession();
   if (isSessionFresh(cached)) {
     return { data: { session: cached } };
+  }
+
+  // If AuthContext's proactive foreground refresh is in flight (happens when the
+  // app returns from background with an expired JWT), wait for it to complete
+  // before racing getSession() against the timeout. Without this wait the refresh
+  // holds the supabase-js auth lock and getSession() queues behind it — on slow
+  // mobile networks the 8 s timeout fires before the lock is released, the
+  // session appears null, and every API call returns []. Waiting here means the
+  // moment the refresh finishes (and setCachedSession() is called) we re-check
+  // the fast path and skip the slow getSession() call entirely.
+  await waitForForegroundRefresh();
+  const afterRefresh = getCachedSession();
+  if (isSessionFresh(afterRefresh)) {
+    return { data: { session: afterRefresh } };
   }
 
   // Slow path: no fresh cached session — race the real call against a timeout so

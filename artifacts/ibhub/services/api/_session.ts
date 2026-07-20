@@ -16,3 +16,37 @@ export function setCachedSession(session: Session | null): void {
 export function getCachedSession(): Session | null {
   return cachedSession;
 }
+
+// ─── Foreground Refresh Coordination ─────────────────────────────────────────
+//
+// When the app returns from background with an expired JWT, AuthContext fires a
+// proactive supabase.auth.refreshSession() from its AppState handler. Because
+// that call is async it YIELDS execution — screen-level AppState handlers run
+// concurrently and call getSessionSafe() before the refresh completes. If the
+// refresh takes longer than the getSessionSafe() timeout (8 s), the session
+// appears null and every API call returns []. The user sees empty tabs all night.
+//
+// The fix: AuthContext registers the in-flight refresh promise here so
+// getSessionSafe() can wait for it before racing getSession() against the
+// timeout. Once the refresh resolves the cachedSession is populated and
+// getSessionSafe() takes the fast path on the re-check.
+
+let foregroundRefreshPromise: Promise<void> | null = null;
+
+/**
+ * Called by AuthContext at the START of a foreground token refresh.
+ * Stores the promise so getSessionSafe() can await it.
+ */
+export function setForegroundRefreshPromise(p: Promise<void>): void {
+  foregroundRefreshPromise = p;
+  void p.finally(() => { foregroundRefreshPromise = null; });
+}
+
+/**
+ * Returns the in-flight foreground refresh promise, or a resolved promise if
+ * none is active. getSessionSafe() awaits this before falling through to the
+ * slow supabase.auth.getSession() path.
+ */
+export function waitForForegroundRefresh(): Promise<void> {
+  return foregroundRefreshPromise ?? Promise.resolve();
+}

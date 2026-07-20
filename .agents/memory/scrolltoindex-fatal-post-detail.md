@@ -8,6 +8,8 @@ description: Off-by-one bug in post/[id].tsx caused nightly fatal crash — app 
 ## The Rule
 In `post/[id].tsx`, when scrolling to a highlighted comment use `idx` (the comment's position in `flatItems`), **not** `idx + 1`. The post header is rendered via `ListHeaderComponent` and is NOT counted in the FlatList data indices.
 
+Also: the overnight "empty feed" root cause is a separate race condition in getSessionSafe() — see foreground-refresh-race.md.
+
 **Why:** `data={flatItems}` contains comments only. `ListHeaderComponent` renders the post itself outside the data array. Using `idx + 1` shifts the index by 1, causing an out-of-bounds crash whenever the highlighted comment is at `flatItems[0]` (only one comment loaded).
 
 **How to apply:** Any future `scrollToIndex` call in `post/[id].tsx` must use the raw `flatItems` index, not offset by 1. Always wrap in `try-catch` inside `setTimeout` callbacks since ErrorUtils receives them as `isFatal = true` (no React error boundary covers async callbacks).
