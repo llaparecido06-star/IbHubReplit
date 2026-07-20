@@ -238,13 +238,21 @@ export default function PostDetailScreen() {
     return () => { supabase.removeChannel(ch); };
   }, [id, user?.id]);
 
-  // Scroll to highlighted comment
+  // Scroll to highlighted comment.
+  // data={flatItems} contains only comments; the post header lives in
+  // ListHeaderComponent and is NOT counted in FlatList indices. So the correct
+  // index for flatItems[idx] is simply `idx`, not `idx + 1`.
   useEffect(() => {
     if (highlightCommentId && flatItems.length > 0) {
       const idx = flatItems.findIndex(c => c.id === highlightCommentId);
-      if (idx >= 0) {
+      if (idx >= 0 && idx < flatItems.length) {
         setTimeout(() => {
-          listRef.current?.scrollToIndex({ index: idx + 1, animated: true });
+          try {
+            listRef.current?.scrollToIndex({ index: idx, animated: true, viewPosition: 0.3 });
+          } catch {
+            // If the item is not yet rendered, fall back to an offset scroll.
+            listRef.current?.scrollToOffset({ offset: idx * 80, animated: true });
+          }
         }, 400);
       }
     }
@@ -607,7 +615,9 @@ export default function PostDetailScreen() {
         data={flatItems}
         keyExtractor={(item) => item.id}
         renderItem={renderItem}
-        onScrollToIndexFailed={() => {}}
+        onScrollToIndexFailed={(info) => {
+          listRef.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: true });
+        }}
         ListHeaderComponent={() => (
           <View style={[styles.postPreview, { borderBottomColor: colors.border }]}>
             {post && (
