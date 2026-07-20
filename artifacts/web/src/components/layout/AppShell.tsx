@@ -157,12 +157,9 @@ function CreatePostModal({ profile, userId, companyPageId, companyName, companyA
   // Foto (shared between foto tab and vinho tab)
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
-  const imgInputRef = useRef<HTMLInputElement>(null);
-
   // Wine photo (separate picker for vinho tab)
   const [wineImageFile, setWineImageFile] = useState<File | null>(null);
   const [wineImagePreview, setWineImagePreview] = useState<string | null>(null);
-  const wineImgInputRef = useRef<HTMLInputElement>(null);
 
   // Vídeo
   const [videoFile, setVideoFile]       = useState<File | null>(null);
@@ -482,7 +479,6 @@ function CreatePostModal({ profile, userId, companyPageId, companyName, companyA
           {/* Foto */}
           {tab === "foto" && (
             <div style={{ marginTop: 12 }}>
-              <input ref={imgInputRef} type="file" accept="image/*" style={{ display: "none" }} onChange={handleImageChange} />
               {imagePreview ? (
                 <div style={{ position: "relative" }}>
                   <img src={imagePreview} alt="" style={{ width: "100%", borderRadius: 10, maxHeight: 300, objectFit: "cover" }} />
@@ -493,12 +489,22 @@ function CreatePostModal({ profile, userId, companyPageId, companyName, companyA
                   }}>×</button>
                 </div>
               ) : (
-                <button onClick={() => imgInputRef.current?.click()} style={{
-                  width: "100%", padding: "32px 0", backgroundColor: BG, border: `2px dashed ${BORDER}`,
-                  borderRadius: 10, cursor: "pointer", fontSize: 14, color: MUTED, fontFamily: "inherit",
+                // Use <label> wrapping the file input instead of a <button> that
+                // calls ref.current.click() — on iOS Safari, programmatic .click()
+                // on a hidden file input inside a fixed overlay is blocked by
+                // WebKit's trusted-gesture guard. A <label> associated with the
+                // input is always treated as a direct user gesture and reliably
+                // opens the photo picker on both iOS and Android.
+                <label style={{
+                  display: "flex", alignItems: "center", justifyContent: "center",
+                  width: "100%", padding: "32px 0", backgroundColor: BG,
+                  border: `2px dashed ${BORDER}`, borderRadius: 10,
+                  cursor: "pointer", fontSize: 14, color: MUTED, fontFamily: "inherit",
+                  boxSizing: "border-box",
                 }}>
                   📸 Clique para selecionar uma foto
-                </button>
+                  <input type="file" accept="image/*" style={{ display: "none" }} onChange={handleImageChange} />
+                </label>
               )}
             </div>
           )}
@@ -617,7 +623,6 @@ function CreatePostModal({ profile, userId, companyPageId, companyName, companyA
           {tab === "vinho" && (
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               {/* Wine photo */}
-              <input ref={wineImgInputRef} type="file" accept="image/*" style={{ display: "none" }} onChange={handleWineImageChange} />
               {wineImagePreview ? (
                 <div style={{ position: "relative" }}>
                   <img src={wineImagePreview} alt="" style={{ width: "100%", borderRadius: 10, maxHeight: 200, objectFit: "cover" }} />
@@ -628,13 +633,16 @@ function CreatePostModal({ profile, userId, companyPageId, companyName, companyA
                   }}>×</button>
                 </div>
               ) : (
-                <button onClick={() => wineImgInputRef.current?.click()} style={{
-                  width: "100%", padding: "18px 0", backgroundColor: BG, border: `2px dashed ${BORDER}`,
-                  borderRadius: 10, cursor: "pointer", fontSize: 13, color: MUTED, fontFamily: "inherit",
-                  display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
+                <label style={{
+                  display: "flex", alignItems: "center", justifyContent: "center",
+                  width: "100%", padding: "18px 0", backgroundColor: BG,
+                  border: `2px dashed ${BORDER}`, borderRadius: 10,
+                  cursor: "pointer", fontSize: 13, color: MUTED, fontFamily: "inherit",
+                  gap: 6, boxSizing: "border-box",
                 }}>
                   📸 Adicionar foto do rótulo (opcional)
-                </button>
+                  <input type="file" accept="image/*" style={{ display: "none" }} onChange={handleWineImageChange} />
+                </label>
               )}
               {/* Nome do vinho */}
               <input value={wineName} onChange={e => setWineName(e.target.value)} placeholder="Nome do vinho *" style={{ border: `1px solid ${BORDER}`, borderRadius: 10, padding: "10px 14px", fontSize: isMobile ? 16 : 14, outline: "none", fontFamily: "inherit" }} />
