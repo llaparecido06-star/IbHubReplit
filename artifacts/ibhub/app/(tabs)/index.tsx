@@ -466,9 +466,13 @@ export default function FeedScreen() {
         Alert.alert("Erro de Conexão", "Verifique sua conexão e tente novamente.");
       }
     }
-    await AsyncStorage.removeItem(STORAGE_KEY);
-    setPosts([]);
-    setHasMoreFeed(false);
+    // The fetch returned [] (or threw). A global chronological feed is never
+    // genuinely empty in practice — [] here almost always means a transient
+    // auth/network failure (e.g. pull-to-refresh at night with an expired JWT
+    // before the foreground token refresh lands). Do NOT wipe the AsyncStorage
+    // cache and the on-screen posts: that converts a transient failure into a
+    // persistent "Nenhuma publicação ainda" empty state. Keep whatever is
+    // currently displayed and let the next successful load overwrite it.
     setRefreshing(false);
   }, [user?.id, activeCompany?.id]);
 

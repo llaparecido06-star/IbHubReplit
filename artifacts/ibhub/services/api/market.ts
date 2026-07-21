@@ -382,9 +382,11 @@ export async function fetchMarketPosts(userId?: string, offset = 0, limit = 15):
     let res = await guardedFetch(`${API_URL}/market/posts?${params}`, {
       headers: { Authorization: `Bearer ${token}` },
     });
-    // 401 = the token we sent is stale. Refresh once and retry.
+    // 401 = the token we sent is stale. Refresh once and retry. Pass the
+    // failed token so refreshAccessToken never hands back the same token
+    // that just 401'd (clock skew / server-side revocation).
     if (res.status === 401) {
-      const fresh = await refreshAccessToken();
+      const fresh = await refreshAccessToken(token);
       if (fresh) {
         res = await guardedFetch(`${API_URL}/market/posts?${params}`, {
           headers: { Authorization: `Bearer ${fresh}` },

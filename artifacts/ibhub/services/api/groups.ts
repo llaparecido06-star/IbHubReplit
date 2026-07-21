@@ -102,11 +102,10 @@ export async function createGroup(params: {
   avatar_url?: string | null;
 }, accessToken?: string): Promise<Group | null> {
   try {
-    let token = accessToken;
-    if (!token) {
-      const { data: { session } } = await getSessionSafe();
-      token = session?.access_token;
-    }
+    // Prefer the coordinated fresh session over the caller-supplied token
+    // (the caller's token can be hours expired after backgrounding).
+    const { data: { session } } = await getSessionSafe();
+    const token = session?.access_token ?? accessToken;
     if (!token) return null;
     const res = await guardedFetch(`${API_URL}/community/groups`, {
       method: "POST",

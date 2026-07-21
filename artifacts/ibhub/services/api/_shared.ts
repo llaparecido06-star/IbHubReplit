@@ -128,7 +128,25 @@ export async function getSessionSafe(): Promise<{ data: { session: Session | nul
 // comes back 401: the token in hand is stale/expired and only a freshly minted
 // one will fix it. Returns the new access token, or null if the refresh didn't
 // resolve within the timeout (the caller should then give up gracefully).
-export async function refreshAccessToken(): Promise<string | null> {
+export async function refreshAccessToken(failedToken?: string): Promise<string | null> {
+  // If AuthContext's proactive foreground refresh is already in flight (app
+  // just returned from background with an expired JWT), our own
+  // refreshSession() call would queue behind its auth lock and hit the 8 s
+  // timeout on slow networks — returning null even though a fresh token is
+  // seconds away. Wait for that refresh first; if it produced a fresh session,
+  // reuse it instead of firing a second (redundant, lock-contending) refresh.
+  //
+  // `failedToken` guards against a subtle trap: when the caller just got a 401
+  // with a token the client clock still considers "fresh" (clock skew,
+  // server-side revocation, signing-key rotation), returning the same cached
+  // token would only 401 again. In that case skip the short-circuit and force
+  // a real refreshSession().
+  await waitForForegroundRefresh();
+  const afterForeground = getCachedSession();
+  if (isSessionFresh(afterForeground) && afterForeground!.access_token !== failedToken) {
+    return afterForeground!.access_token;
+  }
+
   try {
     const timeout = new Promise<Session | null>((resolve) => {
       setTimeout(() => resolve(null), GET_SESSION_TIMEOUT_MS);

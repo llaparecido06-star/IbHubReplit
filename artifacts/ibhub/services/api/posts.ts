@@ -106,12 +106,15 @@ export async function fetchFeedPosts(
     // Use the authoritative API server endpoint for shadowban enforcement.
     // The server filters using the admin Supabase client; clients cannot bypass this.
     //
-    // Prefer the caller-supplied accessToken (already in React state) over
-    // calling getSession() here. On first login, getSession() is invoked from
-    // within code triggered by onAuthStateChange, which still holds the
-    // supabase-js internal auth lock — causing a deadlock / indefinite hang
-    // that leaves the feed skeleton visible forever.
-    let token = accessToken ?? (await getSessionSafe()).data.session?.access_token;
+    // Resolve the token through getSessionSafe() FIRST, and only fall back to
+    // the caller-supplied accessToken. The caller's token comes from React
+    // state (session?.access_token) which can be HOURS expired after the app
+    // sat in background all day — sending it guarantees a 401 at night.
+    // getSessionSafe() is hang-proof (in-memory fast path, waits for the
+    // AuthContext foreground refresh, 8 s timeout worst case), so the original
+    // first-login deadlock concern that motivated preferring the caller token
+    // no longer applies.
+    let token = (await getSessionSafe()).data.session?.access_token ?? accessToken;
     if (!token) {
       // No token in hand — the in-memory cache may not be seeded yet (slow iOS
       // boot / stalled getSession). Force one real refresh before giving up:
@@ -129,8 +132,10 @@ export async function fetchFeedPosts(
 
     // A 401 means the token we sent is stale/expired — common on the very first
     // feed load right after boot. Refresh once and retry before giving up.
+    // Pass the failed token so refreshAccessToken never hands back the same
+    // token that just 401'd (clock skew / server-side revocation).
     if (res.status === 401) {
-      const fresh = await refreshAccessToken();
+      const fresh = await refreshAccessToken(token);
       if (fresh) {
         res = await guardedFetch(`${API_URL}/feed/posts?${params}`, {
           headers: { Authorization: `Bearer ${fresh}` },

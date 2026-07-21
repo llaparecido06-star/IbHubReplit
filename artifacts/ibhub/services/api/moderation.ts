@@ -310,13 +310,12 @@ export async function uploadChatMedia(
     const fileName = `upload_${Date.now()}.${ext}`;
 
     const apiUrl = API_URL;
-    let token = opts?.accessToken;
-    let userId = opts?.userId;
-    if (!token || !userId) {
-      const { data: sessionData } = await getSessionSafe();
-      token = token ?? sessionData?.session?.access_token;
-      userId = userId ?? sessionData?.session?.user?.id;
-    }
+    // Prefer the coordinated fresh session token over the caller-supplied one
+    // (which can be hours expired after backgrounding). The caller-supplied
+    // userId is stable and safe to keep.
+    const { data: sessionData } = await getSessionSafe();
+    const token = sessionData?.session?.access_token ?? opts?.accessToken;
+    const userId = opts?.userId ?? sessionData?.session?.user?.id;
     if (!token || !userId) return null;
 
     const formData = new FormData();
@@ -380,11 +379,10 @@ export async function sendMediaMessage(
   accessToken?: string,
 ): Promise<AppMessage | null> {
   try {
-    let token = accessToken;
-    if (!token) {
-      const { data: sessionData } = await getSessionSafe();
-      token = sessionData?.session?.access_token;
-    }
+    // Prefer the coordinated fresh session over the caller-supplied token
+    // (the caller's token can be hours expired after backgrounding).
+    const { data: sessionData } = await getSessionSafe();
+    const token = sessionData?.session?.access_token ?? accessToken;
 
     const body: Record<string, any> = {
       conversation_id: conversationId,

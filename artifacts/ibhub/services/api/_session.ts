@@ -42,11 +42,24 @@ export function setForegroundRefreshPromise(p: Promise<void>): void {
   void p.finally(() => { foregroundRefreshPromise = null; });
 }
 
+// Upper bound on how long callers will block waiting for the foreground
+// refresh. AuthContext awaits supabase.auth.refreshSession() with no timeout
+// of its own, so on a network black hole the promise could stay pending far
+// longer than any per-request ceiling — and every getSessionSafe() /
+// refreshAccessToken() caller would block behind it. The race below guarantees
+// callers unblock within this window regardless of the refresh outcome.
+const FOREGROUND_REFRESH_WAIT_CEILING_MS = 10_000;
+
 /**
- * Returns the in-flight foreground refresh promise, or a resolved promise if
- * none is active. getSessionSafe() awaits this before falling through to the
- * slow supabase.auth.getSession() path.
+ * Waits for the in-flight foreground refresh (if any), bounded by a ceiling so
+ * a stalled refreshSession() can never block API calls indefinitely. Resolves
+ * immediately when no refresh is active. getSessionSafe() awaits this before
+ * falling through to the slow supabase.auth.getSession() path.
  */
 export function waitForForegroundRefresh(): Promise<void> {
-  return foregroundRefreshPromise ?? Promise.resolve();
+  if (!foregroundRefreshPromise) return Promise.resolve();
+  return Promise.race([
+    foregroundRefreshPromise,
+    new Promise<void>((resolve) => setTimeout(resolve, FOREGROUND_REFRESH_WAIT_CEILING_MS)),
+  ]);
 }

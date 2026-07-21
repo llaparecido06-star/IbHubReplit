@@ -130,7 +130,10 @@ export async function sendMessage(
   opts?: { reply_to_id?: string; message_type?: string; metadata?: Record<string, any>; companyPageId?: string | null; accessToken?: string },
 ): Promise<AppMessage | null> {
   try {
-    const token = opts?.accessToken ?? (await getSessionSafe()).data?.session?.access_token;
+    // Prefer the coordinated fresh session over the caller-supplied token —
+    // the caller's token comes from React state and can be hours expired
+    // after backgrounding (night-time sends would 401 otherwise).
+    const token = (await getSessionSafe()).data?.session?.access_token ?? opts?.accessToken;
 
     const body: Record<string, any> = {
       conversation_id: conversationId,
