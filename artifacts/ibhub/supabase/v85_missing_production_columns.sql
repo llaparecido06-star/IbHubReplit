@@ -81,3 +81,8 @@ CREATE TRIGGER trg_sync_group_members_count
   ON public.group_members
   FOR EACH ROW
   EXECUTE FUNCTION public.sync_group_members_count();
+
+-- ── 4. Permissões de sync_group_members_count (nova trigger function) ────────
+-- Funções trigger não devem ser executáveis via REST por anon/authenticated.
+-- CREATE OR REPLACE reseta para PUBLIC, então revogamos explicitamente.
+REVOKE EXECUTE ON FUNCTION public.sync_group_members_count() FROM PUBLIC;
