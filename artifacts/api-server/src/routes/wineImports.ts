@@ -799,8 +799,8 @@ router.post("/wine-imports/bi/exportadores/reveal", async (req: Request, res: Re
   };
 
   // Admins bypass credit check
-  const { data: profile } = await supabaseAdmin.from("profiles").select("role").eq("id", userId).single();
-  const isAdmin = (profile as { role?: string } | null)?.role === "admin";
+  const { data: profile } = await supabaseAdmin.from("profiles").select("is_admin").eq("id", userId).single();
+  const isAdmin = (profile as { is_admin?: boolean } | null)?.is_admin === true;
   if (isAdmin) {
     return res.json({ kpis, already_revealed: true, credits_remaining: null, credits_total: 0 });
   }
@@ -884,8 +884,8 @@ router.post("/wine-imports/bi/retail-prices/reveal", async (req: Request, res: R
     const priceData = row as PriceRow;
 
     // Admins não consomem crédito
-    const { data: profile } = await supabaseAdmin.from("profiles").select("role").eq("id", userId).single();
-    const isAdmin = (profile as { role?: string } | null)?.role === "admin";
+    const { data: profile } = await supabaseAdmin.from("profiles").select("is_admin").eq("id", userId).single();
+    const isAdmin = (profile as { is_admin?: boolean } | null)?.is_admin === true;
     if (isAdmin) {
       return res.json({ data: priceData, already_revealed: true, credits_remaining: null, credits_total: 0 });
     }
