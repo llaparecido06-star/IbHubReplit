@@ -2,7 +2,13 @@ import { supabase } from "@/context/AuthContext";
 
 // ─── ENGAGEMENT ───────────────────────────────────────────────────────────────
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function isValidUuid(v: string | null | undefined): boolean {
+  return typeof v === "string" && UUID_RE.test(v);
+}
+
 export async function recordProfileView(viewerId: string, profileId: string): Promise<void> {
+  if (!isValidUuid(viewerId) || !isValidUuid(profileId)) return;
   if (viewerId === profileId) return;
   try {
     await supabase.from("profile_views").upsert(

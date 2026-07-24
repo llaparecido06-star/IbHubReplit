@@ -234,6 +234,7 @@ export async function toggleFollow(
   currentUserId: string,
   isFollowing: boolean,
 ): Promise<void> {
+  if (!isValidUUID(targetId) || !isValidUUID(currentUserId)) return;
   try {
     if (isFollowing) {
       await supabase.from("follows").delete().match({ follower_id: currentUserId, following_id: targetId });
