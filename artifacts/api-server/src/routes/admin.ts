@@ -1,6 +1,40 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { createClient } from "@supabase/supabase-js";
+import { z } from "zod";
 import { broadcastPushToAllUsers, sendPushToUser } from "../lib/pushUtils.js";
+
+// ─── Zod schemas ─────────────────────────────────────────────────────────────
+
+const UuidParam  = z.string().uuid("ID inválido");
+const BoolBody   = (field: string) => z.object({ [field]: z.boolean({ required_error: `${field} é obrigatório`, invalid_type_error: `${field} deve ser boolean` }) });
+const AmountBody = z.object({ amount: z.number({ required_error: "amount é obrigatório", invalid_type_error: "amount deve ser numérico" }).int("amount deve ser inteiro").refine((v) => v !== 0, "amount não pode ser zero") });
+
+const ResetPasswordBody    = z.object({ userId: UuidParam });
+const SetPasswordBody      = z.object({ userId: UuidParam, newPassword: z.string().min(6, "Senha deve ter pelo menos 6 caracteres") });
+const CreateAdminBody      = z.object({ fullName: z.string().min(1).max(200), email: z.string().email("E-mail inválido"), password: z.string().min(6, "Senha deve ter pelo menos 6 caracteres") });
+const UserIdBody           = z.object({ userId: UuidParam });
+const BanUserBody          = z.object({ userId: UuidParam, ban: z.boolean() });
+const ShadowbanBody        = z.object({ userId: UuidParam, shadowban: z.boolean() });
+const ChangePlanBody       = z.object({ userId: UuidParam, plan: z.string().min(1), isCourtesy: z.boolean().optional() });
+const BroadcastNotifBody   = z.object({ title: z.string().min(1).max(200), body: z.string().min(1).max(1000), segment: z.string().optional() });
+const BroadcastPushBody    = z.object({ title: z.string().min(1).max(200), body: z.string().min(1).max(1000), segment: z.string().optional(), deepLink: z.string().optional(), logId: z.string().uuid().optional() });
+const PublishedBody        = z.object({ published: z.boolean() });
+const DeleteUserBody       = z.object({ userId: UuidParam });
+const MarketAccessBody     = z.object({ can_post_market: z.boolean() });
+const PinPostBody          = z.object({ is_pinned: z.boolean() });
+const CvSignedUrlBody      = z.object({ path: z.string().min(1).refine((p) => p.startsWith("cvs/"), "Path deve começar com cvs/"), application_id: z.string().uuid().optional() });
+const InviteRoleBody       = z.object({ role: z.enum(["editor", "moderador", "visualizador"]) });
+
+// ─── Helper ───────────────────────────────────────────────────────────────────
+function parseBody<T>(schema: z.ZodType<T>, body: unknown, res: Response): T | null {
+  const result = schema.safeParse(body);
+  if (!result.success) {
+    const issues = result.error.issues.map((i) => ({ field: i.path.join("."), message: i.message }));
+    res.status(400).json({ error: "Invalid request body", issues });
+    return null;
+  }
+  return result.data;
+}
 
 const router: IRouter = Router();
 
@@ -96,11 +130,9 @@ router.post("/admin/reset-password", async (req: Request, res: Response) => {
   const adminId = await requireAdmin(req, res);
   if (!adminId) return;
 
-  const { userId } = req.body as { userId?: string };
-  if (!userId) {
-    res.status(400).json({ error: "userId is required" });
-    return;
-  }
+  const body = parseBody(ResetPasswordBody, req.body, res);
+  if (!body) return;
+  const { userId } = body;
 
   const { data, error } = await supabaseAdmin.auth.admin.generateLink({
     type: "recovery",
@@ -122,15 +154,9 @@ router.post("/admin/set-password", async (req: Request, res: Response) => {
   const adminId = await requireAdmin(req, res);
   if (!adminId) return;
 
-  const { userId, newPassword } = req.body as { userId?: string; newPassword?: string };
-  if (!userId || !newPassword) {
-    res.status(400).json({ error: "userId and newPassword are required" });
-    return;
-  }
-  if (newPassword.length < 6) {
-    res.status(400).json({ error: "Password must be at least 6 characters" });
-    return;
-  }
+  const body = parseBody(SetPasswordBody, req.body, res);
+  if (!body) return;
+  const { userId, newPassword } = body;
 
   // 1. Update password
   const { error: passErr } = await supabaseAdmin.auth.admin.updateUserById(userId, {
@@ -232,16 +258,9 @@ router.post("/admin/create-admin", async (req: Request, res: Response) => {
   const adminId = await requireAdmin(req, res);
   if (!adminId) return;
 
-  const { fullName, email, password } = req.body as {
-    fullName?: string;
-    email?: string;
-    password?: string;
-  };
-
-  if (!fullName || !email || !password) {
-    res.status(400).json({ error: "fullName, email and password are required" });
-    return;
-  }
+  const body = parseBody(CreateAdminBody, req.body, res);
+  if (!body) return;
+  const { fullName, email, password } = body;
 
   const { data: createData, error: createErr } = await supabaseAdmin.auth.admin.createUser({
     email: email.trim().toLowerCase(),
@@ -322,8 +341,9 @@ router.post("/admin/grant-admin", async (req: Request, res: Response) => {
   const adminId = await requireAdmin(req, res);
   if (!adminId) return;
 
-  const { userId } = req.body as { userId?: string };
-  if (!userId) { res.status(400).json({ error: "userId is required" }); return; }
+  const body = parseBody(UserIdBody, req.body, res);
+  if (!body) return;
+  const { userId } = body;
 
   const { error } = await supabaseAdmin
     .from("profiles")
@@ -339,8 +359,9 @@ router.post("/admin/revoke-admin", async (req: Request, res: Response) => {
   const adminId = await requireAdmin(req, res);
   if (!adminId) return;
 
-  const { userId } = req.body as { userId?: string };
-  if (!userId) { res.status(400).json({ error: "userId is required" }); return; }
+  const body = parseBody(UserIdBody, req.body, res);
+  if (!body) return;
+  const { userId } = body;
   if (userId === adminId) { res.status(400).json({ error: "Você não pode revogar o seu próprio acesso." }); return; }
 
   const { error } = await supabaseAdmin
@@ -357,11 +378,9 @@ router.post("/admin/ban-user", async (req: Request, res: Response) => {
   const adminId = await requireAdmin(req, res);
   if (!adminId) return;
 
-  const { userId, ban } = req.body as { userId?: string; ban?: boolean };
-  if (!userId || ban === undefined) {
-    res.status(400).json({ error: "userId and ban are required" });
-    return;
-  }
+  const body = parseBody(BanUserBody, req.body, res);
+  if (!body) return;
+  const { userId, ban } = body;
 
   const { error } = await supabaseAdmin
     .from("profiles")
@@ -389,11 +408,9 @@ router.post("/admin/shadowban-user", async (req: Request, res: Response) => {
   const adminId = await requireAdmin(req, res);
   if (!adminId) return;
 
-  const { userId, shadowban } = req.body as { userId?: string; shadowban?: boolean };
-  if (!userId || shadowban === undefined) {
-    res.status(400).json({ error: "userId and shadowban are required" });
-    return;
-  }
+  const body = parseBody(ShadowbanBody, req.body, res);
+  if (!body) return;
+  const { userId, shadowban } = body;
 
   const { error } = await supabaseAdmin
     .from("profiles")
@@ -412,11 +429,9 @@ router.post("/admin/change-plan", async (req: Request, res: Response) => {
   const adminId = await requireAdmin(req, res);
   if (!adminId) return;
 
-  const { userId, plan, isCourtesy } = req.body as { userId?: string; plan?: string; isCourtesy?: boolean };
-  if (!userId || !plan) {
-    res.status(400).json({ error: "userId and plan are required" });
-    return;
-  }
+  const body = parseBody(ChangePlanBody, req.body, res);
+  if (!body) return;
+  const { userId, plan, isCourtesy } = body;
 
   const { data: planRows } = await supabaseAdmin
     .from("plans")
@@ -475,18 +490,15 @@ router.patch("/admin/posts/:postId/pin", async (req: Request, res: Response) => 
   if (!adminId) return;
 
   const { postId } = req.params as { postId: string };
-  const body = req.body as { is_pinned: boolean };
-  if (typeof body.is_pinned !== "boolean") {
-    res.status(400).json({ error: "is_pinned (boolean) is required" });
-    return;
-  }
+  const parsed = parseBody(PinPostBody, req.body, res);
+  if (!parsed) return;
 
-  const { error } = await supabaseAdmin.from("posts").update({ is_pinned: body.is_pinned }).eq("id", postId);
+  const { error } = await supabaseAdmin.from("posts").update({ is_pinned: parsed.is_pinned }).eq("id", postId);
   if (error) {
     res.status(500).json({ error: error.message });
     return;
   }
-  res.json({ success: true, is_pinned: body.is_pinned });
+  res.json({ success: true, is_pinned: parsed.is_pinned });
 });
 
 // List recent posts for moderation
@@ -543,11 +555,9 @@ router.post("/cv/signed-url", async (req: Request, res: Response) => {
     return;
   }
 
-  const { path, application_id } = req.body as { path?: string; application_id?: string };
-  if (!path || typeof path !== "string" || !path.startsWith("cvs/")) {
-    res.status(400).json({ error: "Invalid or missing storage path" });
-    return;
-  }
+  const parsed = parseBody(CvSignedUrlBody, req.body, res);
+  if (!parsed) return;
+  const { path, application_id } = parsed;
 
   const userId = userData.user.id;
   const expectedPrefix = `cvs/${userId}/`;
@@ -623,11 +633,9 @@ router.post("/admin/broadcast-notification", async (req: Request, res: Response)
   const adminId = await requireAdmin(req, res);
   if (!adminId) return;
 
-  const { title, body, segment } = req.body as { title?: string; body?: string; segment?: string };
-  if (!title || !body) {
-    res.status(400).json({ error: "title and body are required" });
-    return;
-  }
+  const parsed = parseBody(BroadcastNotifBody, req.body, res);
+  if (!parsed) return;
+  const { title, body, segment } = parsed;
 
   const VALID_SEGMENTS = ["all", "gratuito", "comunidade_ideal_bi", "profissional", "basico", "empresa", "executivo"];
   const seg = segment ?? "all";
@@ -691,18 +699,9 @@ router.post("/admin/broadcast-push", async (req: Request, res: Response) => {
   const adminId = await requireAdmin(req, res);
   if (!adminId) return;
 
-  const { title, body, segment, deepLink, logId } = req.body as {
-    title?: string;
-    body?: string;
-    segment?: string;
-    deepLink?: string;
-    logId?: string;
-  };
-
-  if (!title || !body) {
-    res.status(400).json({ error: "title and body are required" });
-    return;
-  }
+  const parsed = parseBody(BroadcastPushBody, req.body, res);
+  if (!parsed) return;
+  const { title, body, segment, deepLink, logId } = parsed;
 
   // Build query for push tokens based on segment
   let tokenQuery = supabaseAdmin
@@ -797,31 +796,12 @@ router.post("/admin/broadcast-push", async (req: Request, res: Response) => {
  * Body: { published: boolean }
  */
 router.put("/admin/presentations/:id/published", async (req: Request, res: Response): Promise<void> => {
-  const { data: { user }, error: authErr } = await supabaseAdmin.auth.getUser(
-    (req.headers.authorization ?? "").replace("Bearer ", ""),
-  );
+  const adminId = await requireAdmin(req, res);
+  if (!adminId) return;
 
-  if (authErr || !user) {
-    res.status(401).json({ error: "Não autenticado." });
-    return;
-  }
-
-  const { data: profile } = await supabaseAdmin
-    .from("profiles")
-    .select("is_admin")
-    .eq("id", user.id)
-    .maybeSingle() as { data: { is_admin: boolean } | null };
-
-  if (!profile?.is_admin) {
-    res.status(403).json({ error: "Apenas administradores podem alterar o status de publicação." });
-    return;
-  }
-
-  const { published } = req.body as { published?: boolean };
-  if (typeof published !== "boolean") {
-    res.status(400).json({ error: "published (boolean) é obrigatório" });
-    return;
-  }
+  const body = parseBody(PublishedBody, req.body, res);
+  if (!body) return;
+  const { published } = body;
 
   const presentationId = req.params.id;
 
@@ -869,14 +849,8 @@ router.put("/admin/presentations/:id/published", async (req: Request, res: Respo
 // ─── GET /admin/users/:id/credits ─────────────────────────────────────────────
 /** Returns the current AI search credits state for a user. Admin-only. */
 router.get("/admin/users/:id/credits", async (req: Request, res: Response): Promise<void> => {
-  const { data: { user }, error: authErr } = await supabaseAdmin.auth.getUser(
-    (req.headers.authorization ?? "").replace("Bearer ", ""),
-  );
-  if (authErr || !user) { res.status(401).json({ error: "Não autenticado." }); return; }
-
-  const { data: profile } = await supabaseAdmin
-    .from("profiles").select("is_admin").eq("id", user.id).maybeSingle() as { data: { is_admin: boolean } | null };
-  if (!profile?.is_admin) { res.status(403).json({ error: "Acesso negado." }); return; }
+  const adminId = await requireAdmin(req, res);
+  if (!adminId) return;
 
   const { data } = await supabaseAdmin
     .from("ai_search_credits")
@@ -895,20 +869,12 @@ router.get("/admin/users/:id/credits", async (req: Request, res: Response): Prom
  * Admin-only.
  */
 router.post("/admin/users/:id/credits", async (req: Request, res: Response): Promise<void> => {
-  const { data: { user }, error: authErr } = await supabaseAdmin.auth.getUser(
-    (req.headers.authorization ?? "").replace("Bearer ", ""),
-  );
-  if (authErr || !user) { res.status(401).json({ error: "Não autenticado." }); return; }
+  const adminId = await requireAdmin(req, res);
+  if (!adminId) return;
 
-  const { data: profile } = await supabaseAdmin
-    .from("profiles").select("is_admin, full_name").eq("id", user.id).maybeSingle() as { data: { is_admin: boolean; full_name: string | null } | null };
-  if (!profile?.is_admin) { res.status(403).json({ error: "Acesso negado." }); return; }
-
-  const { amount } = req.body as { amount?: number };
-  if (typeof amount !== "number" || !Number.isInteger(amount) || amount === 0) {
-    res.status(400).json({ error: "amount deve ser um inteiro diferente de zero." });
-    return;
-  }
+  const body = parseBody(AmountBody, req.body, res);
+  if (!body) return;
+  const { amount } = body;
 
   const targetId = req.params.id as string;
 
@@ -954,14 +920,8 @@ router.post("/admin/users/:id/credits", async (req: Request, res: Response): Pro
 // ─── GET /admin/users/:id/reveal-credits ──────────────────────────────────────
 /** Returns the current reveal (financial data) credits for a user. Admin-only. */
 router.get("/admin/users/:id/reveal-credits", async (req: Request, res: Response): Promise<void> => {
-  const { data: { user }, error: authErr } = await supabaseAdmin.auth.getUser(
-    (req.headers.authorization ?? "").replace("Bearer ", ""),
-  );
-  if (authErr || !user) { res.status(401).json({ error: "Não autenticado." }); return; }
-
-  const { data: profile } = await supabaseAdmin
-    .from("profiles").select("is_admin").eq("id", user.id).maybeSingle() as { data: { is_admin: boolean } | null };
-  if (!profile?.is_admin) { res.status(403).json({ error: "Acesso negado." }); return; }
+  const adminId = await requireAdmin(req, res);
+  if (!adminId) return;
 
   const { data } = await supabaseAdmin
     .from("bi_reveal_credits")
@@ -979,20 +939,12 @@ router.get("/admin/users/:id/reveal-credits", async (req: Request, res: Response
  * Admin-only.
  */
 router.post("/admin/users/:id/reveal-credits", async (req: Request, res: Response): Promise<void> => {
-  const { data: { user }, error: authErr } = await supabaseAdmin.auth.getUser(
-    (req.headers.authorization ?? "").replace("Bearer ", ""),
-  );
-  if (authErr || !user) { res.status(401).json({ error: "Não autenticado." }); return; }
+  const adminId = await requireAdmin(req, res);
+  if (!adminId) return;
 
-  const { data: profile } = await supabaseAdmin
-    .from("profiles").select("is_admin").eq("id", user.id).maybeSingle() as { data: { is_admin: boolean } | null };
-  if (!profile?.is_admin) { res.status(403).json({ error: "Acesso negado." }); return; }
-
-  const { amount } = req.body as { amount?: number };
-  if (typeof amount !== "number" || !Number.isInteger(amount) || amount === 0) {
-    res.status(400).json({ error: "amount deve ser um inteiro diferente de zero." });
-    return;
-  }
+  const body = parseBody(AmountBody, req.body, res);
+  if (!body) return;
+  const { amount } = body;
 
   const targetId = req.params.id as string;
   const now = new Date().toISOString();
@@ -1040,22 +992,14 @@ router.post("/admin/users/:id/reveal-credits", async (req: Request, res: Respons
  * Admin-only. Cannot delete your own account via this endpoint.
  */
 router.delete("/admin/delete-user", async (req: Request, res: Response): Promise<void> => {
-  const { data: { user: adminUser }, error: authErr } = await supabaseAdmin.auth.getUser(
-    (req.headers.authorization ?? "").replace("Bearer ", ""),
-  );
-  if (authErr || !adminUser) { res.status(401).json({ error: "Não autenticado." }); return; }
+  const adminId = await requireAdmin(req, res);
+  if (!adminId) return;
 
-  const { data: profile } = await supabaseAdmin
-    .from("profiles").select("is_admin").eq("id", adminUser.id).maybeSingle() as { data: { is_admin: boolean } | null };
-  if (!profile?.is_admin) { res.status(403).json({ error: "Acesso negado." }); return; }
+  const body = parseBody(DeleteUserBody, req.body, res);
+  if (!body) return;
+  const { userId } = body;
 
-  const { userId } = req.body as { userId?: string };
-  if (!userId || typeof userId !== "string") {
-    res.status(400).json({ error: "userId é obrigatório." });
-    return;
-  }
-
-  if (userId === adminUser.id) {
+  if (userId === adminId) {
     res.status(400).json({ error: "Não é possível deletar sua própria conta pelo painel admin." });
     return;
   }
@@ -1148,7 +1092,7 @@ router.delete("/admin/delete-user", async (req: Request, res: Response): Promise
     return;
   }
 
-  req.log.info({ targetUserId: userId, adminId: adminUser.id }, "[admin/deleteUser] user deleted");
+  req.log.info({ targetUserId: userId, adminId }, "[admin/deleteUser] user deleted");
   res.status(200).json({ success: true });
 });
 
@@ -1186,11 +1130,9 @@ router.patch("/admin/company-pages/:id/market-access", async (req: Request, res:
   const adminId = await requireAdmin(req, res);
   if (!adminId) return;
 
-  const { can_post_market } = req.body as { can_post_market?: boolean };
-  if (typeof can_post_market !== "boolean") {
-    res.status(400).json({ error: "can_post_market must be a boolean" });
-    return;
-  }
+  const body = parseBody(MarketAccessBody, req.body, res);
+  if (!body) return;
+  const { can_post_market } = body;
 
   const { data, error } = await supabaseAdmin
     .from("company_pages")
@@ -1310,14 +1252,8 @@ router.get("/admin/credits/top-users", async (req: Request, res: Response): Prom
 /** Returns today's login count, users active in the last 30 min, and a list
  *  of recent logins (sorted by last_sign_in_at desc). Admin-only. */
 router.get("/admin/daily-logins", async (req: Request, res: Response): Promise<void> => {
-  const { data: { user }, error: authErr } = await supabaseAdmin.auth.getUser(
-    (req.headers.authorization ?? "").replace("Bearer ", ""),
-  );
-  if (authErr || !user) { res.status(401).json({ error: "Não autenticado." }); return; }
-
-  const { data: profile } = await supabaseAdmin
-    .from("profiles").select("is_admin").eq("id", user.id).maybeSingle() as { data: { is_admin: boolean } | null };
-  if (!profile?.is_admin) { res.status(403).json({ error: "Acesso negado." }); return; }
+  const adminId = await requireAdmin(req, res);
+  if (!adminId) return;
 
   // Fetch all auth users (paginated)
   const allUsers: Array<{ id: string; email?: string; last_sign_in_at: string | null }> = [];

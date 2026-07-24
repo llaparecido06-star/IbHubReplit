@@ -1,8 +1,64 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
+import { z } from "zod";
 import { resolveUserId, requirePlanFeature } from "../lib/planCheck.js";
 import { sendPushToUser } from "../lib/pushUtils.js";
+import { validateBody } from "../middlewares/validate.js";
+
+// ─── Zod schemas ─────────────────────────────────────────────────────────────
+
+const UuidOrNull = z.string().uuid("ID inválido").nullable().optional();
+
+const CreateGroupBody = z.object({
+  name:          z.string().min(1, "Nome é obrigatório").max(200),
+  description:   z.string().max(1000).nullish(),
+  category:      z.string().min(1, "Categoria é obrigatória"),
+  access:        z.enum(["aberto", "fechado", "restrito"]),
+  avatar_url:    z.string().url("URL de avatar inválida").nullish(),
+});
+
+const CreateOpportunityBody = z.object({
+  type:             z.enum(["marketplace", "vaga"]),
+  title:            z.string().min(1, "Título é obrigatório").max(300),
+  description:      z.string().max(5000).nullish(),
+  category:         z.string().max(100).nullish(),
+  company:          z.string().max(200).nullish(),
+  company_page_id:  UuidOrNull,
+  location:         z.string().max(200).nullish(),
+  price:            z.string().max(100).nullish(),
+  salary:           z.string().max(100).nullish(),
+  contract_type:    z.string().max(100).nullish(),
+  contact_email:    z.string().email("E-mail de contato inválido").nullish(),
+  expires_at:       z.string().datetime({ offset: true }).nullish(),
+  cover_image_url:  z.string().url("URL de capa inválida").nullish(),
+});
+
+const CreateCompanyBody = z.object({
+  name:      z.string().min(1, "Nome é obrigatório").max(300),
+  username:  z.string().max(50).nullish(),
+  bio:       z.string().max(1000).nullish(),
+  website:   z.string().url("URL de site inválida").nullish(),
+  industry:  z.string().max(100).nullish(),
+  location:  z.string().max(200).nullish(),
+});
+
+const ApplyBody = z.object({
+  cv_url:   z.string().nullish(),
+  message:  z.string().max(2000).nullish(),
+});
+
+const CompanyPageIdBody = z.object({
+  company_page_id: UuidOrNull,
+});
+
+const InviteUserBody = z.object({
+  user_id: z.string().uuid("user_id inválido"),
+});
+
+const AdminRoleBody = z.object({
+  role: z.enum(["editor", "moderador", "visualizador"]),
+});
 
 const router: IRouter = Router();
 
@@ -17,25 +73,14 @@ const supabaseAdmin = createClient(supabaseUrl, supabaseServiceRoleKey, {
  * POST /community/groups
  * Creates a new group. Requires "Criar Grupos" plan feature.
  */
-router.post("/community/groups", async (req: Request, res: Response): Promise<void> => {
+router.post("/community/groups", validateBody(CreateGroupBody), async (req: Request, res: Response): Promise<void> => {
   const userId = await resolveUserId(req, res);
   if (!userId) return;
 
   const allowed = await requirePlanFeature(req, res, userId, "Criar Grupos");
   if (!allowed) return;
 
-  const { name, description, category, access, avatar_url } = req.body as {
-    name?: string;
-    description?: string | null;
-    category?: string;
-    access?: "aberto" | "fechado" | "restrito";
-    avatar_url?: string | null;
-  };
-
-  if (!name?.trim() || !category || !access) {
-    res.status(400).json({ error: "name, category and access are required" });
-    return;
-  }
+  const { name, description, category, access, avatar_url } = req.body as z.infer<typeof CreateGroupBody>;
 
   // Pre-generate a shared UUID for both the group and its conversation.
   // The conversation MUST be created first so the auto_add_group_owner trigger
@@ -102,7 +147,7 @@ router.post("/community/groups", async (req: Request, res: Response): Promise<vo
  * POST /community/opportunities
  * Creates a new opportunity/vaga. Requires "Publicar Vagas" plan feature.
  */
-router.post("/community/opportunities", async (req: Request, res: Response): Promise<void> => {
+router.post("/community/opportunities", validateBody(CreateOpportunityBody), async (req: Request, res: Response): Promise<void> => {
   const userId = await resolveUserId(req, res);
   if (!userId) return;
 
@@ -142,26 +187,7 @@ router.post("/community/opportunities", async (req: Request, res: Response): Pro
   const {
     type, title, description, category, company, company_page_id, location,
     price, salary, contract_type, contact_email, expires_at, cover_image_url,
-  } = req.body as {
-    type?: "marketplace" | "vaga";
-    title?: string;
-    description?: string | null;
-    category?: string | null;
-    company?: string | null;
-    company_page_id?: string | null;
-    location?: string | null;
-    price?: string | null;
-    salary?: string | null;
-    contract_type?: string | null;
-    contact_email?: string | null;
-    expires_at?: string | null;
-    cover_image_url?: string | null;
-  };
-
-  if (!title?.trim() || !type) {
-    res.status(400).json({ error: "title and type are required" });
-    return;
-  }
+  } = req.body as z.infer<typeof CreateOpportunityBody>;
 
   // Validate that the caller owns or admins the company page they want to publish under.
   let resolvedCompanyPageId: string | null = null;
@@ -228,26 +254,14 @@ router.post("/community/opportunities", async (req: Request, res: Response): Pro
  * POST /community/companies
  * Creates a new company page. Requires "Criar Página Empresa" plan feature.
  */
-router.post("/community/companies", async (req: Request, res: Response): Promise<void> => {
+router.post("/community/companies", validateBody(CreateCompanyBody), async (req: Request, res: Response): Promise<void> => {
   const userId = await resolveUserId(req, res);
   if (!userId) return;
 
   const allowed = await requirePlanFeature(req, res, userId, "Criar Página Empresa");
   if (!allowed) return;
 
-  const { name, username, bio, website, industry, location } = req.body as {
-    name?: string;
-    username?: string | null;
-    bio?: string | null;
-    website?: string | null;
-    industry?: string | null;
-    location?: string | null;
-  };
-
-  if (!name?.trim()) {
-    res.status(400).json({ error: "name is required" });
-    return;
-  }
+  const { name, username, bio, website, industry, location } = req.body as z.infer<typeof CreateCompanyBody>;
 
   const { data, error } = await supabaseAdmin
     .from("company_pages")
@@ -280,12 +294,12 @@ router.post("/community/companies", async (req: Request, res: Response): Promise
  *
  * Body: { cv_url?: string|null, message?: string|null }
  */
-router.post("/community/opportunities/:id/apply", async (req: Request, res: Response): Promise<void> => {
+router.post("/community/opportunities/:id/apply", validateBody(ApplyBody), async (req: Request, res: Response): Promise<void> => {
   const userId = await resolveUserId(req, res);
   if (!userId) return;
 
   const opportunityId = req.params.id as string;
-  const { cv_url, message } = req.body as { cv_url?: string | null; message?: string | null };
+  const { cv_url, message } = req.body as z.infer<typeof ApplyBody>;
 
   const { data: opp, error: oppErr } = await supabaseAdmin
     .from("opportunities")
@@ -495,12 +509,12 @@ async function verifyCompanyOwnership(
  * 3. Sends a group_request notification to the group owner.
  * Returns: { status: "ok" | "already_pending" | "already_member" }
  */
-router.post("/community/groups/:id/request-join", async (req: Request, res: Response): Promise<void> => {
+router.post("/community/groups/:id/request-join", validateBody(CompanyPageIdBody), async (req: Request, res: Response): Promise<void> => {
   const userId = await resolveUserId(req, res);
   if (!userId) return;
 
   const groupId = req.params.id as string;
-  const { company_page_id: cpId = null } = req.body as { company_page_id?: string | null };
+  const { company_page_id: cpId = null } = req.body as z.infer<typeof CompanyPageIdBody>;
 
   // Verify the caller owns/administers the claimed company identity before using it
   if (cpId) {
@@ -607,12 +621,12 @@ router.post("/community/groups/:id/request-join", async (req: Request, res: Resp
  * Body: { company_page_id?: string | null }
  * Returns: { ok: true } or { status: "already_member" }
  */
-router.post("/community/groups/:id/join", async (req: Request, res: Response): Promise<void> => {
+router.post("/community/groups/:id/join", validateBody(CompanyPageIdBody), async (req: Request, res: Response): Promise<void> => {
   const userId = await resolveUserId(req, res);
   if (!userId) return;
 
   const groupId = req.params.id as string;
-  const { company_page_id: cpId = null } = req.body as { company_page_id?: string | null };
+  const { company_page_id: cpId = null } = req.body as z.infer<typeof CompanyPageIdBody>;
 
   // Verify the caller owns/administers the claimed company identity before using it
   if (cpId) {
@@ -860,17 +874,12 @@ router.delete("/community/groups/:id/members/:userId/reject", async (req: Reques
  * Uses service role to bypass RLS — the client cannot write group_members
  * rows for other users or conversation_participants rows on their behalf.
  */
-router.post("/community/groups/:id/invite", async (req: Request, res: Response): Promise<void> => {
+router.post("/community/groups/:id/invite", validateBody(InviteUserBody), async (req: Request, res: Response): Promise<void> => {
   const callerId = await resolveUserId(req, res);
   if (!callerId) return;
 
   const groupId  = req.params.id as string;
-  const { user_id: targetUserId } = req.body as { user_id?: string };
-
-  if (!targetUserId) {
-    res.status(400).json({ error: "user_id is required" });
-    return;
-  }
+  const { user_id: targetUserId } = req.body as z.infer<typeof InviteUserBody>;
 
   // Verify caller is owner or moderator
   const [{ data: group, error: groupErr }, { data: callerMem }] = await Promise.all([
@@ -1019,17 +1028,12 @@ async function resolveCallerCompanyRole(
  * Add a new team member or update an existing member's role.
  * Caller must be the page owner or an existing editor.
  */
-router.put("/community/companies/:companyId/admins/:targetUserId", async (req: Request, res: Response): Promise<void> => {
+router.put("/community/companies/:companyId/admins/:targetUserId", validateBody(AdminRoleBody), async (req: Request, res: Response): Promise<void> => {
   const callerId = await resolveUserId(req, res);
   if (!callerId) return;
 
   const { companyId, targetUserId } = req.params as { companyId: string; targetUserId: string };
-  const { role } = req.body as { role?: string };
-
-  if (!role || !ALLOWED_ADMIN_ROLES.has(role)) {
-    res.status(400).json({ error: "role must be one of: editor, moderador, visualizador" });
-    return;
-  }
+  const { role } = req.body as z.infer<typeof AdminRoleBody>;
 
   const callerRole = await resolveCallerCompanyRole(callerId, companyId);
   if (!callerRole) {
