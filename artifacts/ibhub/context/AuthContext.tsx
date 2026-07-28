@@ -513,15 +513,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             writeSessionCache(freshSession);
             await fetchProfile(freshSession.user.id);
           } else {
-            // Cached session was stale / refresh token expired → sign the user out.
-            console.warn("[AuthInit] Cached session is no longer valid — clearing.");
-            setSession(null);
-            setCachedSession(null);
-            setUser(null);
-            setProfile(null);
-            setNeedsProfileCompletion(false);
+            // getSessionWithTimeout() returned null — this can mean either:
+            //   a) The 4 s timeout fired before Supabase finished refreshing (slow
+            //      network, cold server, iOS just woke from overnight background).
+            //   b) Both the access token AND the refresh token genuinely expired
+            //      (>60 days without use).
+            //
+            // In case (a), signing the user out here causes a visible blank/logout
+            // flash every morning: the user is cleared, then onAuthStateChange fires
+            // TOKEN_REFRESHED a few seconds later and signs them back in — but
+            // screens that already loaded during that window show empty data.
+            //
+            // Fix: do NOT sign out here. Let onAuthStateChange be the sole
+            // authority on session validity. It fires SIGNED_OUT when the refresh
+            // token is truly gone (case b), and TOKEN_REFRESHED when it succeeds
+            // (case a). Either way the correct state is applied without a flash.
+            console.warn(
+              "[AuthInit] Background validation returned null (timeout or expired). " +
+              "Keeping current session state — onAuthStateChange will correct if needed."
+            );
+            // Ensure the secondary loading guard in RootLayoutNav is unblocked so
+            // the spinner never sticks if profileChecked was not yet set.
             setProfileChecked(true);
-            clearAuthCache();
           }
         } else {
           // No cache (first install, after explicit sign-out) → normal blocking flow.
@@ -741,13 +754,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // the same auth lock. Without this, getSessionSafe()'s 8 s timeout
         // fires before the refresh completes on slow networks (common at night
         // on mobile data) → session appears null → feed/market empty all night.
-        const refreshPromise = (async () => {
+        // iOS takes 1-3 s to re-establish network after waking from background.
+        // A single immediate attempt almost always fails on the first foreground
+        // transition overnight (or after hours in background), leaving the cached
+        // token expired and every API call returning empty data / 401.
+        // Retry once with a 2.5 s delay — well within the 10 s ceiling that
+        // waitForForegroundRefresh() imposes on callers (getSessionSafe, etc.).
+        const doRefresh = async (): Promise<boolean> => {
           try {
             const { data } = await supabase.auth.refreshSession();
-            if (data.session) setCachedSession(data.session);
-          } catch {
-            // If refresh fails the screen-level retry will handle the error.
-          }
+            if (data.session) { setCachedSession(data.session); return true; }
+          } catch {}
+          return false;
+        };
+        const refreshPromise = (async () => {
+          if (await doRefresh()) return;
+          // First attempt failed — network likely not ready yet. Wait and retry.
+          await new Promise<void>((r) => setTimeout(r, 2500));
+          await doRefresh();
         })();
         setForegroundRefreshPromise(refreshPromise);
         await refreshPromise;

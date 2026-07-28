@@ -30,7 +30,25 @@ export const SUPABASE_URL: string =
 export const SUPABASE_ANON_KEY: string =
   process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || FALLBACK_SUPABASE_ANON_KEY;
 
+// Reject any Replit workspace / dev-tunnel domains that may have been baked
+// into extra.apiUrl by a local EAS build run inside the Replit workspace.
+// Those URLs only work while the Replit tab is open and are never valid in a
+// production App Store / Play Store release.
+function isDevDomain(url: string | undefined | null): boolean {
+  if (!url) return false;
+  return (
+    url.includes(".replit.dev") ||
+    url.includes(".repl.co") ||
+    url.includes(".janeway.replit.dev") ||
+    url.includes("replit.app") && !url.includes("ibhub")
+  );
+}
+
+const extraApiUrl = Constants.expoConfig?.extra?.apiUrl as string | undefined;
+
 export const API_URL: string =
-  process.env.EXPO_PUBLIC_API_URL ||
-  (Constants.expoConfig?.extra?.apiUrl as string | undefined) ||
+  (process.env.EXPO_PUBLIC_API_URL && !isDevDomain(process.env.EXPO_PUBLIC_API_URL)
+    ? process.env.EXPO_PUBLIC_API_URL
+    : null) ??
+  (extraApiUrl && !isDevDomain(extraApiUrl) ? extraApiUrl : null) ??
   PROD_API_URL;
