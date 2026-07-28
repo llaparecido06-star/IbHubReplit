@@ -121,6 +121,11 @@ export default function RegisterScreen() {
   const [selectedCountry, setSelectedCountry] = useState<Country>(COUNTRIES[0]);
   const [showCountryPicker, setShowCountryPicker] = useState(false);
   const [countrySearch, setCountrySearch] = useState("");
+
+  // País de origem (campo dedicado, separado do DDI do telefone)
+  const [selectedOriginCountry, setSelectedOriginCountry] = useState<Country>(COUNTRIES[0]);
+  const [showOriginCountryPicker, setShowOriginCountryPicker] = useState(false);
+  const [originCountrySearch, setOriginCountrySearch] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -211,6 +216,17 @@ export default function RegisterScreen() {
           )
         : COUNTRIES,
     [countrySearch]
+  );
+
+  const filteredOriginCountries = useMemo(
+    () =>
+      originCountrySearch.trim()
+        ? COUNTRIES.filter((c) =>
+            c.name.toLowerCase().includes(originCountrySearch.toLowerCase()) ||
+            c.code.toLowerCase().includes(originCountrySearch.toLowerCase())
+          )
+        : COUNTRIES,
+    [originCountrySearch]
   );
 
   const pickAvatar = async () => {
@@ -363,7 +379,7 @@ export default function RegisterScreen() {
           full_name:          fullName.trim(),
           username:           username.toLowerCase().trim(),
           phone:              phoneWithDDI,
-          country:            selectedCountry.code,
+          country:            selectedOriginCountry.code,
           areas_of_expertise: selectedAreas,
           bio:                bio.trim() || null,
           company:            company.trim() || null,
@@ -514,6 +530,19 @@ export default function RegisterScreen() {
                   </Text>
                 )}
               </View>
+
+              {/* País de Origem */}
+              <Text style={styles.originCountryLabel}>País de origem</Text>
+              <TouchableOpacity
+                style={styles.originCountryBtn}
+                onPress={() => { setOriginCountrySearch(""); setShowOriginCountryPicker(true); }}
+                activeOpacity={0.75}
+              >
+                <Feather name="globe" size={16} color="#8fa3b8" style={styles.fieldIcon} />
+                <Text style={styles.originCountryFlag}>{selectedOriginCountry.flag}</Text>
+                <Text style={styles.originCountryName}>{selectedOriginCountry.name}</Text>
+                <Feather name="chevron-down" size={14} color="#8fa3b8" />
+              </TouchableOpacity>
 
               <View style={styles.phoneRow}>
                 <TouchableOpacity
@@ -825,6 +854,66 @@ export default function RegisterScreen() {
         </ScrollView>
       </KeyboardAvoidingView>
 
+      {/* Modal — País de Origem */}
+      <Modal
+        visible={showOriginCountryPicker}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setShowOriginCountryPicker(false)}
+      >
+        <View style={styles.pickerModal}>
+          <View style={styles.pickerHeader}>
+            <Text style={styles.pickerTitle}>País de origem</Text>
+            <TouchableOpacity onPress={() => setShowOriginCountryPicker(false)} style={styles.pickerClose}>
+              <Feather name="x" size={22} color="#f5f0e8" />
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.pickerSearch}>
+            <Feather name="search" size={16} color="#8fa3b8" />
+            <TextInput
+              style={styles.pickerSearchInput}
+              placeholder="Buscar país..."
+              placeholderTextColor="#8fa3b8"
+              value={originCountrySearch}
+              onChangeText={setOriginCountrySearch}
+              autoFocus
+            />
+            {originCountrySearch.length > 0 && (
+              <TouchableOpacity onPress={() => setOriginCountrySearch("")}>
+                <Feather name="x" size={16} color="#8fa3b8" />
+              </TouchableOpacity>
+            )}
+          </View>
+
+          <FlatList
+            data={filteredOriginCountries}
+            keyExtractor={(item) => item.code}
+            renderItem={({ item }) => {
+              const isSelected = item.code === selectedOriginCountry.code;
+              return (
+                <TouchableOpacity
+                  style={[styles.pickerRow, isSelected && styles.pickerRowActive]}
+                  onPress={() => {
+                    setSelectedOriginCountry(item);
+                    setShowOriginCountryPicker(false);
+                  }}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.pickerFlag}>{item.flag}</Text>
+                  <Text style={styles.pickerCountryName}>{item.name}</Text>
+                  {isSelected && <Feather name="check" size={18} color="#c9a84c" />}
+                </TouchableOpacity>
+              );
+            }}
+            ItemSeparatorComponent={() => <View style={styles.pickerSeparator} />}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          />
+        </View>
+      </Modal>
+
+      {/* Modal — Código do país (telefone) */}
       <Modal
         visible={showCountryPicker}
         animationType="slide"
@@ -971,6 +1060,20 @@ const styles = StyleSheet.create({
   fieldHint: { fontSize: 12, marginTop: 5, marginLeft: 4 },
   hintSuccess: { color: "#2ecc71" },
   hintError: { color: "#e74c3c" },
+  originCountryLabel: {
+    color: "#8fa3b8", fontSize: 12, fontWeight: "600",
+    textTransform: "uppercase", letterSpacing: 0.6,
+    marginBottom: -6,
+  },
+  originCountryBtn: {
+    flexDirection: "row", alignItems: "center", gap: 10,
+    backgroundColor: "rgba(255,255,255,0.06)",
+    borderRadius: 10, borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.12)",
+    paddingHorizontal: 14, paddingVertical: 14, minHeight: 52,
+  },
+  originCountryFlag: { fontSize: 22 },
+  originCountryName: { flex: 1, color: "#f5f0e8", fontSize: 15 },
   phoneRow: { flexDirection: "row", gap: 10 },
   countryBtn: {
     flexDirection: "row", alignItems: "center", gap: 6,
