@@ -37,6 +37,29 @@ function wrapEmailLayout(opts: { title: string; bodyHtml: string; footerHtml?: s
 </html>`;
 }
 
+export function buildPasswordResetHtml(opts: { resetUrl: string }): string {
+  return wrapEmailLayout({
+    title: "Redefinição de senha",
+    bodyHtml: `
+      <p style="color:#ffffff;font-size:16px;line-height:1.6;margin:0 0 16px;">
+        Olá!
+      </p>
+      <p style="color:#9aa0a8;font-size:15px;line-height:1.7;margin:0 0 24px;">
+        Recebemos uma solicitação para redefinir a senha da sua conta na ibhub.
+        Clique no botão abaixo para criar uma nova senha. O link é válido por <strong style="color:#ffffff;">1 hora</strong>.
+      </p>
+      <div style="text-align:center;margin:32px 0;">
+        <a href="${opts.resetUrl}" style="display:inline-block;background:#c9a84c;color:#0c0d0f;font-size:14px;font-weight:700;text-decoration:none;padding:14px 32px;border-radius:8px;">
+          Redefinir senha
+        </a>
+      </div>
+      <p style="color:#5a6270;font-size:13px;line-height:1.6;margin:0;">
+        Se você não solicitou a redefinição de senha, ignore este e-mail — sua senha permanece a mesma.
+      </p>
+    `,
+  });
+}
+
 export function buildWelcomeEmailHtml(opts: { name: string }): string {
   const name = escapeHtml(opts.name);
   const appUrl = "https://www.ibhub.com.br";

@@ -16,6 +16,7 @@ import eventRegistrationsRouter from "./eventRegistrations";
 import crashReportsRouter from "./crashReports";
 import emailPreferencesRouter from "./emailPreferences";
 import referralsRouter from "./referrals";
+import authRouter from "./auth";
 
 const router: IRouter = Router();
 
@@ -36,5 +37,6 @@ router.use(messagesRouter);
 router.use(eventRegistrationsRouter);
 router.use(crashReportsRouter);
 router.use(emailPreferencesRouter);
+router.use(authRouter);
 
 export default router;

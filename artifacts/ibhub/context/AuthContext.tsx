@@ -1068,13 +1068,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const resetPassword = async (email: string) => {
-    // Use Linking.createURL so the scheme adapts correctly across environments:
-    // - Development (Expo Go): exp://.../@/reset-password
-    // - Production native build: ibhub://reset-password
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: Linking.createURL("reset-password"),
-    });
-    return { error: error?.message ?? null };
+    // Route through the API server so the email is sent via Brevo instead of
+    // Supabase's built-in mailer. Supabase's built-in service is rate-limited
+    // to 2-3 emails/hour across the entire project — under normal usage,
+    // password-reset emails silently disappear. The API server generates the
+    // recovery link via the admin SDK (ibhub://reset-password redirect) and
+    // sends it through Brevo, which has no such restriction.
+    try {
+      const { API_URL } = await import("@/constants/backendConfig");
+      const res = await fetch(`${API_URL}/auth/reset-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({})) as { error?: string };
+        return { error: body.error ?? "Erro ao enviar o e-mail." };
+      }
+      return { error: null };
+    } catch (e) {
+      return { error: "Verifique sua conexão e tente novamente." };
+    }
   };
 
   const updatePassword = async (newPassword: string) => {
