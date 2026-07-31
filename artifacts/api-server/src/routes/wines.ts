@@ -47,37 +47,15 @@ async function requireAdmin(req: Request, res: Response): Promise<string | null>
   return userId;
 }
 
-// ── TSV / CSV parser ──────────────────────────────────────────────────────────
-
-/**
- * Parse a TSV or CSV string into rows of cells.
- * Auto-detects delimiter (tab preferred over comma).
- * Skips fully-empty lines.
- */
-function parseTsvCsv(text: string): string[][] {
-  const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
-  if (!lines.length) return [];
-  const delimiter = lines[0].includes("\t") ? "\t" : ",";
-  return lines.map((line) => line.split(delimiter).map((c) => c.trim()));
-}
-
-/** Parse Brazilian-format price (e.g. "1.590" or "1590" or "1.590,00") → number */
-function parsePrice(raw: string): number | null {
-  if (!raw?.trim()) return null;
-  // Remove thousand-separator dots, then replace decimal comma with dot
-  const normalized = raw.trim().replace(/\./g, "").replace(",", ".");
-  const n = parseFloat(normalized);
-  return isNaN(n) ? null : n;
-}
-
-/** Parse DD/MM/YYYY → YYYY-MM-DD */
-function parseDateBR(raw: string): string | null {
-  if (!raw?.trim()) return null;
-  const parts = raw.trim().split("/");
-  if (parts.length !== 3) return null;
-  const [dd, mm, yyyy] = parts;
-  return `${yyyy}-${mm.padStart(2, "0")}-${dd.padStart(2, "0")}`;
-}
+// ── Pure utilities (imported from wineUtils for testability) ──────────────────
+import {
+  parseTsvCsv,
+  parsePrice,
+  parseDateBR,
+  buildScores as _buildScores,
+  type RawReview,
+  type ScoreEntry,
+} from "../utils/wineUtils.js";
 
 // Column order from Revista Adega export
 const COL = {
@@ -239,38 +217,8 @@ router.post(
   },
 );
 
-// ── Scores builder ────────────────────────────────────────────────────────────
-
-type RawReview = {
-  wine_id: string;
-  source: string;
-  is_official: boolean;
-  nota: number;
-};
-
-type ScoreEntry =
-  | { source: string; is_official: true;  nota: number;     count: 1 }
-  | { source: "Comunidade"; is_official: false; avg: number; count: number };
-
-function buildScores(reviews: RawReview[], wineId: string): ScoreEntry[] {
-  const mine = reviews.filter((r) => r.wine_id === wineId);
-  const official = mine.filter((r) => r.is_official);
-  const community = mine.filter((r) => !r.is_official);
-
-  const scores: ScoreEntry[] = official.map((r) => ({
-    source: r.source,
-    is_official: true as const,
-    nota: r.nota,
-    count: 1 as const,
-  }));
-
-  if (community.length > 0) {
-    const avg = Math.round(community.reduce((s, r) => s + r.nota, 0) / community.length);
-    scores.push({ source: "Comunidade", is_official: false, avg, count: community.length });
-  }
-
-  return scores;
-}
+// Re-export for internal use with the local alias
+const buildScores = _buildScores;
 
 // ── GET /wines ────────────────────────────────────────────────────────────────
 router.get("/wines", async (req: Request, res: Response): Promise<void> => {
