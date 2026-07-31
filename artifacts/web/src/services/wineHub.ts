@@ -1,0 +1,202 @@
+/**
+ * wineHub.ts
+ * Service layer for the Wine Evaluation Hub.
+ * All endpoints hit the API server under /api/wines/*.
+ */
+import { getCachedSession } from "@/lib/supabase";
+
+function apiBase(): string {
+  return (
+    (import.meta.env.VITE_API_URL as string | undefined) ??
+    `${window.location.origin}/api`
+  );
+}
+
+async function authHeaders(): Promise<Record<string, string>> {
+  const session = await getCachedSession();
+  const token = session?.access_token;
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+// ── Types ─────────────────────────────────────────────────────────────────────
+
+export interface WineScore {
+  source: string;
+  is_official: boolean;
+  nota?: number;   // official reviews
+  avg?: number;    // community aggregate
+  count: number;
+}
+
+export interface Wine {
+  id: string;
+  nome: string;
+  produtor: string;
+  safra: number | null;
+  regiao: string | null;
+  pais: string | null;
+  tipo: string | null;
+  teor_alcoolico: string | null;
+  importador: string | null;
+  preco_real: number | null;
+  created_at: string;
+  scores: WineScore[];
+}
+
+export interface WineReview {
+  id: string;
+  source: string;
+  is_official: boolean;
+  source_url: string | null;
+  nota: number;
+  resenha: string | null;
+  tasting_date: string | null;
+  created_at: string;
+  /** Stable identity key — always present even on freshly inserted rows */
+  reviewer_id: string | null;
+  reviewer: {
+    id: string;
+    full_name: string;
+    username: string;
+    avatar_url: string | null;
+  } | null;
+}
+
+export interface WineFacets {
+  paises: string[];
+  tipos: string[];
+  importadores: string[];
+  sources: string[];
+}
+
+export interface FetchWinesParams {
+  q?: string;
+  tipo?: string;
+  pais?: string;
+  importador?: string;
+  source?: string;
+  nota_min?: number;
+  nota_max?: number;
+  safra?: number;
+  page?: number;
+  page_size?: number;
+  sort?: string;
+}
+
+export interface FetchWinesResult {
+  wines: Wine[];
+  total: number;
+  page: number;
+  page_size: number;
+  facets: WineFacets;
+}
+
+export interface MyWineReview {
+  id: string;
+  nota: number;
+  resenha: string | null;
+  tasting_date: string | null;
+  created_at: string;
+  wine: {
+    id: string;
+    nome: string;
+    produtor: string;
+    safra: number | null;
+    pais: string | null;
+    tipo: string | null;
+  };
+}
+
+// ── API functions ──────────────────────────────────────────────────────────────
+
+export async function fetchWines(
+  params: FetchWinesParams = {}
+): Promise<FetchWinesResult> {
+  const q = new URLSearchParams();
+  if (params.q)            q.set("q", params.q);
+  if (params.tipo)         q.set("tipo", params.tipo);
+  if (params.pais)         q.set("pais", params.pais);
+  if (params.importador)   q.set("importador", params.importador);
+  if (params.source)       q.set("source", params.source);
+  if (params.nota_min != null) q.set("nota_min", String(params.nota_min));
+  if (params.nota_max != null) q.set("nota_max", String(params.nota_max));
+  if (params.safra != null)    q.set("safra", String(params.safra));
+  if (params.page != null)     q.set("page", String(params.page));
+  if (params.page_size != null) q.set("page_size", String(params.page_size));
+  if (params.sort)         q.set("sort", params.sort);
+
+  const empty: FetchWinesResult = {
+    wines: [], total: 0, page: 1, page_size: 20,
+    facets: { paises: [], tipos: [], importadores: [], sources: [] },
+  };
+
+  try {
+    const headers = await authHeaders();
+    const res = await fetch(`${apiBase()}/wines?${q.toString()}`, { headers });
+    if (!res.ok) return empty;
+    return res.json();
+  } catch {
+    return empty;
+  }
+}
+
+export async function fetchWineById(
+  id: string
+): Promise<{ wine: Wine; reviews: WineReview[] } | null> {
+  try {
+    const headers = await authHeaders();
+    const res = await fetch(`${apiBase()}/wines/${id}`, { headers });
+    if (!res.ok) return null;
+    return res.json();
+  } catch {
+    return null;
+  }
+}
+
+export async function submitWineReview(
+  wineId: string,
+  nota: number,
+  resenha?: string
+): Promise<WineReview | null> {
+  try {
+    const headers = await authHeaders();
+    if (!headers.Authorization) return null;
+    const res = await fetch(`${apiBase()}/wines/${wineId}/reviews`, {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ nota, resenha }),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data.review ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function deleteMyWineReview(wineId: string): Promise<boolean> {
+  try {
+    const headers = await authHeaders();
+    if (!headers.Authorization) return false;
+    const res = await fetch(`${apiBase()}/wines/${wineId}/reviews/me`, {
+      method: "DELETE",
+      headers,
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function fetchMyWineReviews(): Promise<MyWineReview[]> {
+  try {
+    const headers = await authHeaders();
+    if (!headers.Authorization) return [];
+    const res = await fetch(`${apiBase()}/wines/reviews/me`, { headers });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return data.reviews ?? [];
+  } catch {
+    return [];
+  }
+}

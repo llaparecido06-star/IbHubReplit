@@ -27,6 +27,8 @@ import EventoDetalhe from "@/pages/app/EventoDetalhe";
 import NotificacoesPage from "@/pages/app/NotificacoesPage";
 import BuscaPage from "@/pages/app/BuscaPage";
 import WineRankingPage from "@/pages/app/WineRankingPage";
+import WineHubPage from "@/pages/app/WineHubPage";
+import WineDetailPage from "@/pages/app/WineDetailPage";
 import ConexoesPage from "@/pages/app/ConexoesPage";
 import PostDetalhePage from "@/pages/app/PostDetalhePage";
 import CertificacoesPage from "@/pages/app/CertificacoesPage";
@@ -305,7 +307,13 @@ function Router() {
         <PrivateRoute component={BuscaPage} />
       </Route>
       <Route path="/app/ranking-vinho">
-        <PrivateRoute component={WineRankingPage} />
+        <PrivateRoute component={WineHubPage} />
+      </Route>
+      <Route path="/app/vinhos/:id">
+        <PrivateRoute component={WineDetailPage} />
+      </Route>
+      <Route path="/app/vinhos">
+        <PrivateRoute component={WineHubPage} />
       </Route>
       <Route path="/app/conexoes">
         <PrivateRoute component={ConexoesPage} />

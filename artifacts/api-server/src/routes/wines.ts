@@ -309,7 +309,8 @@ router.get("/wines", async (req: Request, res: Response): Promise<void> => {
     const { data: rvRows } = await rvQuery;
     const ids = [...new Set((rvRows ?? []).map((r: { wine_id: string }) => r.wine_id))];
     if (!ids.length) {
-      res.json({ wines: [], total: 0, page, page_size: pageSize, facets: {} });
+      const emptyFacets = { paises: [], tipos: [], importadores: [], sources: [] };
+      res.json({ wines: [], total: 0, page, page_size: pageSize, facets: emptyFacets });
       return;
     }
     query = query.in("id", ids);
@@ -394,6 +395,7 @@ router.get("/wines/:id", async (req: Request, res: Response): Promise<void> => {
       .from("wine_reviews")
       .select(`
         id, source, is_official, source_url, nota, resenha, tasting_date, created_at,
+        reviewer_id,
         reviewer:profiles ( id, full_name, username, avatar_url )
       `)
       .eq("wine_id", id)
@@ -422,12 +424,12 @@ router.post("/wines/:id/reviews", async (req: Request, res: Response): Promise<v
     return;
   }
 
-  // Fetch user's display name for the source field
+  // Fetch user profile for source label + reviewer shape in response
   const { data: profile } = await supabaseAdmin
     .from("profiles")
-    .select("full_name, username")
+    .select("full_name, username, avatar_url")
     .eq("id", userId)
-    .maybeSingle() as { data: { full_name: string | null; username: string | null } | null };
+    .maybeSingle() as { data: { full_name: string | null; username: string | null; avatar_url: string | null } | null };
 
   const source = profile?.full_name ?? profile?.username ?? "Usuário";
 
@@ -459,7 +461,19 @@ router.post("/wines/:id/reviews", async (req: Request, res: Response): Promise<v
     return;
   }
 
-  res.json({ review: data });
+  // Return the same hydrated shape as GET /wines/:id so clients can update local state
+  // without a full reload. The `reviewer_id` field is also included as a stable identity key.
+  const hydratedReview = {
+    ...data,
+    reviewer: {
+      id:         userId,
+      full_name:  profile?.full_name ?? null,
+      username:   profile?.username ?? null,
+      avatar_url: profile?.avatar_url ?? null,
+    },
+  };
+
+  res.json({ review: hydratedReview });
 });
 
 // ── DELETE /wines/:id/reviews/me ──────────────────────────────────────────────

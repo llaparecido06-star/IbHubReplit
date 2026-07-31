@@ -1,6 +1,8 @@
-import { useRouter, useLocalSearchParams } from "expo-router";
+/**
+ * wine-ranking.tsx — Wine Evaluation Hub portal (mobile)
+ * Replaces the old EAN community ranking with the new source-agnostic Hub.
+ */
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
   FlatList,
@@ -14,262 +16,333 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Feather, MaterialCommunityIcons } from "@/components/ui/Icon";
-import { Avatar } from "@/components/ui/Avatar";
+import { Feather } from "@/components/ui/Icon";
 import { useColors } from "@/hooks/useColors";
-import * as API from "@/services/api";
+import {
+  fetchHubWines,
+  HubWine,
+  WineScore,
+  WineHubFacets,
+} from "@/services/api/wineHub";
 
-const PAGE_SIZE = 15;
+const PAGE_SIZE = 20;
 
-function StarRow({ avg, count }: { avg: number; count: number }) {
-  const { t } = useTranslation();
-  const colors = useColors();
-  const full  = Math.floor(avg);
-  const half  = avg - full >= 0.5 ? 1 : 0;
-  const empty = 5 - full - half;
+const FLAG_MAP: Record<string, string> = {
+  "Brasil": "🇧🇷", "France": "🇫🇷", "França": "🇫🇷",
+  "Italy": "🇮🇹", "Itália": "🇮🇹", "Spain": "🇪🇸", "Espanha": "🇪🇸",
+  "Portugal": "🇵🇹", "Argentina": "🇦🇷", "Chile": "🇨🇱",
+  "USA": "🇺🇸", "EUA": "🇺🇸", "Germany": "🇩🇪", "Alemanha": "🇩🇪",
+  "Australia": "🇦🇺", "Austrália": "🇦🇺", "South Africa": "🇿🇦", "África do Sul": "🇿🇦",
+  "Uruguay": "🇺🇾", "Uruguai": "🇺🇾",
+};
+function flag(c?: string | null) { return c ? (FLAG_MAP[c] ?? "🌐") : ""; }
+
+// ── ScorePill ─────────────────────────────────────────────────────────────────
+function ScorePill({ score, colors }: { score: WineScore; colors: ReturnType<typeof useColors> }) {
+  const nota = score.is_official ? score.nota : score.avg;
+  if (nota == null) return null;
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-      {Array.from({ length: full }).map((_, i) => (
-        <Feather key={`f${i}`} name="star" size={14} color={colors.gold} />
-      ))}
-      {half === 1 && <Feather name="star" size={14} color={colors.gold + "99"} />}
-      {Array.from({ length: empty }).map((_, i) => (
-        <Feather key={`e${i}`} name="star" size={14} color={colors.border} />
-      ))}
-      <Text style={{ fontSize: 13, fontWeight: "700", color: colors.gold }}>
-        {avg.toFixed(1)}
+    <View style={[
+      { flexDirection: "row", alignItems: "center", gap: 3,
+        borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, borderWidth: 1 },
+      score.is_official
+        ? { backgroundColor: colors.gold + "20", borderColor: colors.gold + "66" }
+        : { backgroundColor: "#f0f0f0", borderColor: colors.border },
+    ]}>
+      <Text style={{ fontSize: 10, fontWeight: "800", color: score.is_official ? colors.navy : colors.mutedForeground }}>
+        {score.is_official ? "🏅" : "👥"} {Math.round(nota)}/100
       </Text>
-      <Text style={{ fontSize: 12, color: colors.mutedForeground }}>
-        ({t("wine_ranking.ratings", { count })})
-      </Text>
+      {!score.is_official && (score.count > 0) && (
+        <Text style={{ fontSize: 9, color: colors.mutedForeground }}>({score.count})</Text>
+      )}
     </View>
   );
 }
 
-export default function WineRankingScreen() {
-  const { t }   = useTranslation();
-  const colors  = useColors();
-  const router  = useRouter();
-  const insets  = useSafeAreaInsets();
-  const params  = useLocalSearchParams<{ ean?: string }>();
+// ── WineCard ──────────────────────────────────────────────────────────────────
+function WineCard({
+  wine, colors, onPress,
+}: { wine: HubWine; colors: ReturnType<typeof useColors>; onPress: () => void }) {
+  const officialScores  = wine.scores.filter((s) => s.is_official);
+  const communityScore  = wine.scores.find((s) => !s.is_official);
+  const topScore        = officialScores[0]?.nota;
 
-  const initialEan = params.ean ?? "";
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      activeOpacity={0.75}
+      style={[styles.card, { backgroundColor: "#fff", borderColor: colors.border }]}
+    >
+      <View style={{ flex: 1 }}>
+        <Text style={[styles.wineName, { color: colors.navy }]} numberOfLines={1}>
+          {wine.nome}
+        </Text>
+        <Text style={[styles.wineSub, { color: colors.mutedForeground }]} numberOfLines={1}>
+          {wine.produtor}{wine.safra ? ` · ${wine.safra}` : ""}
+        </Text>
 
-  type SortKey = "score" | "alpha" | "count";
+        {/* Country + type */}
+        <View style={{ flexDirection: "row", gap: 8, marginTop: 4, alignItems: "center", flexWrap: "wrap" }}>
+          {wine.pais && (
+            <Text style={{ fontSize: 11, color: colors.mutedForeground }}>
+              {flag(wine.pais)} {wine.pais}
+            </Text>
+          )}
+          {wine.tipo && (
+            <View style={{ backgroundColor: colors.gold + "18", borderRadius: 5, paddingHorizontal: 6, paddingVertical: 2 }}>
+              <Text style={{ fontSize: 10, fontWeight: "700", color: colors.gold }}>{wine.tipo}</Text>
+            </View>
+          )}
+        </View>
 
-  const SORT_OPTIONS: { key: SortKey; label: string }[] = [
-    { key: "score", label: t("wine_ranking.sort_score") },
-    { key: "count", label: t("wine_ranking.sort_count") },
-    { key: "alpha", label: t("wine_ranking.sort_alpha") },
+        {/* Score pills */}
+        <View style={{ flexDirection: "row", gap: 6, marginTop: 8, flexWrap: "wrap" }}>
+          {officialScores.slice(0, 2).map((s) => <ScorePill key={s.source} score={s} colors={colors} />)}
+          {communityScore && <ScorePill score={communityScore} colors={colors} />}
+        </View>
+      </View>
+
+      {/* Right score badge */}
+      <View style={{ alignItems: "flex-end", justifyContent: "space-between", paddingLeft: 10 }}>
+        {topScore != null ? (
+          <View style={[styles.scoreBadge, { backgroundColor: colors.gold }]}>
+            <Text style={styles.scoreBadgeNum}>{Math.round(topScore)}</Text>
+            <Text style={styles.scoreBadgeUnit}>pts</Text>
+          </View>
+        ) : null}
+        <Feather name="chevron-right" size={14} color={colors.border} style={{ marginTop: "auto" }} />
+      </View>
+    </TouchableOpacity>
+  );
+}
+
+// ── Filter Modal ──────────────────────────────────────────────────────────────
+function FilterModal({
+  visible, facets, filters, onApply, onClose, colors,
+}: {
+  visible: boolean;
+  facets: WineHubFacets;
+  filters: { tipo: string; pais: string; sort: string };
+  onApply: (f: { tipo: string; pais: string; sort: string }) => void;
+  onClose: () => void;
+  colors: ReturnType<typeof useColors>;
+}) {
+  const [local, setLocal] = useState(filters);
+
+  useEffect(() => { if (visible) setLocal(filters); }, [visible]);
+
+  const SORT_OPTIONS = [
+    { key: "score",   label: "🏅 Maior Pontuação" },
+    { key: "reviews", label: "📊 Mais Avaliados" },
+    { key: "recent",  label: "🕐 Mais Recentes" },
   ];
 
-  const [allRatings, setAllRatings]   = useState<API.WineCommunityRating[]>([]);
-  const [displayedItems, setDisplayedItems] = useState<API.WineCommunityRating[]>([]);
-  const [loading, setLoading]         = useState(true);
+  function chip(label: string, active: boolean, onPress: () => void) {
+    return (
+      <TouchableOpacity
+        key={label}
+        onPress={onPress}
+        style={[styles.filterChip, {
+          backgroundColor: active ? colors.navy : "#fff",
+          borderColor: active ? colors.navy : colors.border,
+        }]}
+      >
+        <Text style={[styles.filterChipText, { color: active ? "#fff" : colors.mutedForeground }]}>
+          {label}
+        </Text>
+      </TouchableOpacity>
+    );
+  }
+
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <Pressable style={styles.modalOverlay} onPress={onClose}>
+        <Pressable style={[styles.modalSheet, { backgroundColor: "#fff" }]} onPress={() => {}}>
+          <View style={[styles.modalHandle, { backgroundColor: colors.border }]} />
+          <Text style={[styles.modalTitle, { color: colors.navy }]}>Filtros</Text>
+
+          <Text style={[styles.filterLabel, { color: colors.mutedForeground }]}>ORDENAR</Text>
+          <View style={styles.chipRow}>
+            {SORT_OPTIONS.map((o) => chip(o.label, local.sort === o.key, () => setLocal({ ...local, sort: o.key })))}
+          </View>
+
+          {facets.tipos.length > 0 && (
+            <>
+              <Text style={[styles.filterLabel, { color: colors.mutedForeground }]}>TIPO</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                <View style={[styles.chipRow, { flexWrap: "nowrap" }]}>
+                  {chip("Todos", !local.tipo, () => setLocal({ ...local, tipo: "" }))}
+                  {facets.tipos.map((t) => chip(t, local.tipo === t, () => setLocal({ ...local, tipo: local.tipo === t ? "" : t })))}
+                </View>
+              </ScrollView>
+            </>
+          )}
+
+          {facets.paises.length > 0 && (
+            <>
+              <Text style={[styles.filterLabel, { color: colors.mutedForeground }]}>PAÍS</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                <View style={[styles.chipRow, { flexWrap: "nowrap" }]}>
+                  {chip("Todos", !local.pais, () => setLocal({ ...local, pais: "" }))}
+                  {facets.paises.map((p) => chip(flag(p) + " " + p, local.pais === p, () => setLocal({ ...local, pais: local.pais === p ? "" : p })))}
+                </View>
+              </ScrollView>
+            </>
+          )}
+
+          <View style={{ flexDirection: "row", gap: 10, marginTop: 16 }}>
+            <TouchableOpacity
+              onPress={() => { setLocal({ tipo: "", pais: "", sort: "score" }); }}
+              style={[styles.modalBtn, { borderColor: colors.border, borderWidth: 1 }]}
+            >
+              <Text style={{ fontWeight: "700", color: colors.mutedForeground }}>Limpar</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => { onApply(local); onClose(); }}
+              style={[styles.modalBtn, { backgroundColor: colors.gold, flex: 2 }]}
+            >
+              <Text style={{ fontWeight: "800", color: "#fff", fontSize: 14 }}>Aplicar</Text>
+            </TouchableOpacity>
+          </View>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
+// ── Main Screen ───────────────────────────────────────────────────────────────
+export default function WineHubScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const colors = useColors();
+
+  const [wines, setWines]           = useState<HubWine[]>([]);
+  const [total, setTotal]           = useState(0);
+  const [page, setPage]             = useState(1);
+  const [loading, setLoading]       = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [hasMore, setHasMore]         = useState(false);
-  const [eanFilter, setEanFilter]     = useState(initialEan);
-  const [searching, setSearching]     = useState(false);
-  const [sortBy, setSortBy]           = useState<SortKey>("score");
+  const [facets, setFacets]         = useState<WineHubFacets>({ paises: [], tipos: [], importadores: [], sources: [] });
+  const [search, setSearch]         = useState("");
+  const [debouncedQ, setDebouncedQ] = useState("");
+  const [filters, setFilters]       = useState({ tipo: "", pais: "", sort: "score" });
+  const [showFilters, setShowFilters] = useState(false);
 
-  const [detailWine,    setDetailWine]    = useState<API.WineCommunityRating | null>(null);
-  const [detailReviews, setDetailReviews] = useState<API.WineEanReview[]>([]);
-  const [detailLoading, setDetailLoading] = useState(false);
-
-  const pageRef = useRef(0);
-
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const topPad    = Platform.OS === "web" ? 0 : insets.top;
   const bottomPad = Platform.OS === "web" ? 20 : 20 + insets.bottom;
 
-  const getSorted = useCallback(
-    (list: API.WineCommunityRating[], sort: SortKey) =>
-      [...list].sort((a, b) => {
-        if (sort === "alpha") return (a.name ?? "").localeCompare(b.name ?? "");
-        if (sort === "count") return Number(b.total_ratings ?? 0) - Number(a.total_ratings ?? 0);
-        return Number(b.avg_rating ?? 0) - Number(a.avg_rating ?? 0);
-      }),
-    [],
-  );
+  // Debounce search
+  useEffect(() => {
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+    searchTimer.current = setTimeout(() => setDebouncedQ(search.trim()), 400);
+    return () => { if (searchTimer.current) clearTimeout(searchTimer.current); };
+  }, [search]);
 
-  const load = useCallback(async (ean?: string) => {
-    if (ean !== undefined) {
-      setSearching(true);
+  const load = useCallback(async (reset = true) => {
+    const nextPage = reset ? 1 : page + 1;
+    if (reset) setLoading(true); else setLoadingMore(true);
+    const result = await fetchHubWines({
+      q: debouncedQ || undefined,
+      tipo: filters.tipo || undefined,
+      pais: filters.pais || undefined,
+      sort: filters.sort,
+      page: nextPage,
+      page_size: PAGE_SIZE,
+    });
+    if (reset) {
+      setWines(result.wines);
+      setPage(1);
     } else {
-      setLoading(true);
+      setWines((prev) => [...prev, ...result.wines]);
+      setPage(nextPage);
     }
-    const data = await API.fetchWineCommunityRatings(ean || undefined);
-    const sorted = getSorted(data, sortBy);
-    setAllRatings(sorted);
-    pageRef.current = 1;
-    setDisplayedItems(sorted.slice(0, PAGE_SIZE));
-    setHasMore(sorted.length > PAGE_SIZE);
+    setTotal(result.total);
+    if (result.facets.tipos.length) setFacets(result.facets);
     setLoading(false);
-    setSearching(false);
-  }, [getSorted, sortBy]);
-
-  useEffect(() => {
-    load(initialEan || undefined);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    const sorted = getSorted(allRatings, sortBy);
-    setAllRatings(sorted);
-    pageRef.current = 1;
-    setDisplayedItems(sorted.slice(0, PAGE_SIZE));
-    setHasMore(sorted.length > PAGE_SIZE);
-  }, [sortBy]);
-
-  const loadMore = useCallback(() => {
-    if (loadingMore || !hasMore) return;
-    setLoadingMore(true);
-    const nextPage = pageRef.current + 1;
-    const nextItems = allRatings.slice(0, nextPage * PAGE_SIZE);
-    setDisplayedItems(nextItems);
-    setHasMore(allRatings.length > nextPage * PAGE_SIZE);
-    pageRef.current = nextPage;
     setLoadingMore(false);
-  }, [loadingMore, hasMore, allRatings]);
+  }, [debouncedQ, filters, page]);
 
-  const handleSearch = () => {
-    load(eanFilter.trim() || undefined);
-  };
+  useEffect(() => { load(true); }, [debouncedQ, filters]);
 
-  const handleClear = () => {
-    setEanFilter("");
-    load(undefined);
-  };
-
-  const openDetail = async (wine: API.WineCommunityRating) => {
-    setDetailWine(wine);
-    setDetailReviews([]);
-    setDetailLoading(true);
-    const reviews = await API.fetchWineEanReviews(wine.ean);
-    setDetailReviews(reviews);
-    setDetailLoading(false);
-  };
-
-  const renderItem = ({ item, index }: { item: API.WineCommunityRating; index: number }) => (
-    <TouchableOpacity
-      style={[styles.card, { backgroundColor: "#fff", borderColor: colors.border }]}
-      onPress={() => openDetail(item)}
-      activeOpacity={0.75}
-    >
-      <View style={styles.rankBadge}>
-        <Text style={[styles.rankNum, { color: index < 3 ? colors.gold : colors.mutedForeground }]}>
-          #{index + 1}
-        </Text>
-      </View>
-      <View style={{ flex: 1, gap: 4 }}>
-        <Text style={[styles.wineName, { color: colors.navy }]} numberOfLines={1}>
-          {item.name}
-        </Text>
-        <Text style={[styles.wineSub, { color: colors.mutedForeground }]} numberOfLines={1}>
-          {[item.producer, item.vintage].filter(Boolean).join(" · ") || t("wine_ranking.unknown_producer")}
-        </Text>
-        <StarRow avg={Number(item.avg_rating)} count={Number(item.total_ratings)} />
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 }}>
-          <Feather name="tag" size={11} color={colors.mutedForeground} />
-          <Text style={[styles.eanText, { color: colors.mutedForeground }]}>EAN {item.ean}</Text>
-        </View>
-      </View>
-      <Feather name="chevron-right" size={16} color={colors.border} style={{ alignSelf: "center" }} />
-    </TouchableOpacity>
-  );
+  const hasMore = wines.length < total;
+  const hasActiveFilters = !!(filters.tipo || filters.pais);
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       {/* Header */}
       <View style={[styles.header, { paddingTop: topPad + 14, backgroundColor: "#fff", borderBottomColor: colors.border }]}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backRow}>
-          <Feather name="arrow-left" size={22} color={colors.navy} />
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
           <View>
-            <Text style={[styles.headerTitle, { color: colors.navy }]}>{t("wine_ranking.title")}</Text>
+            <Text style={[styles.headerTitle, { color: colors.navy }]}>🍷 Hub de Vinhos</Text>
             <Text style={[styles.headerSub, { color: colors.mutedForeground }]}>
-              {initialEan ? `EAN ${initialEan}` : t("wine_ranking.subtitle")}
+              Avaliações na escala de 100 pontos
             </Text>
           </View>
-        </TouchableOpacity>
-      </View>
+          <TouchableOpacity
+            onPress={() => setShowFilters(true)}
+            style={[styles.filterBtn, { borderColor: hasActiveFilters ? colors.gold : colors.border, backgroundColor: hasActiveFilters ? colors.gold + "15" : "#fff" }]}
+          >
+            <Feather name="sliders" size={16} color={hasActiveFilters ? colors.gold : colors.mutedForeground} />
+            {hasActiveFilters && (
+              <View style={[styles.filterDot, { backgroundColor: colors.gold }]} />
+            )}
+          </TouchableOpacity>
+        </View>
 
-      {/* EAN filter */}
-      <View style={[styles.filterWrap, { backgroundColor: "#fff", borderBottomColor: colors.border }]}>
+        {/* Search bar */}
         <View style={[styles.searchBar, { borderColor: colors.border }]}>
-          <Feather name="tag" size={15} color={colors.mutedForeground} />
+          <Feather name="search" size={15} color={colors.mutedForeground} />
           <TextInput
-            style={[styles.searchInput, { color: colors.foreground }]}
-            placeholder={t("wine_ranking.ean_placeholder")}
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Buscar vinho, produtor…"
             placeholderTextColor={colors.mutedForeground}
-            value={eanFilter}
-            onChangeText={setEanFilter}
-            keyboardType="numeric"
+            style={[styles.searchInput, { color: colors.foreground }]}
             returnKeyType="search"
-            onSubmitEditing={handleSearch}
           />
-          {eanFilter.length > 0 && (
-            <TouchableOpacity onPress={handleClear} style={{ padding: 4 }}>
+          {search.length > 0 && (
+            <TouchableOpacity onPress={() => setSearch("")} style={{ padding: 4 }}>
               <Feather name="x" size={14} color={colors.mutedForeground} />
             </TouchableOpacity>
           )}
         </View>
-        <TouchableOpacity
-          style={[styles.searchBtn, { backgroundColor: colors.gold }, searching && { opacity: 0.6 }]}
-          onPress={handleSearch}
-          disabled={searching}
-        >
-          {searching ? (
-            <ActivityIndicator size="small" color="#fff" />
-          ) : (
-            <Feather name="search" size={16} color="#fff" />
-          )}
-        </TouchableOpacity>
       </View>
 
-      {/* Sort filters */}
-      {!loading && allRatings.length > 0 && (
-        <View style={{ flexDirection: "row", gap: 8, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: "#fff", borderBottomWidth: 1, borderBottomColor: colors.border }}>
-          {SORT_OPTIONS.map((opt) => (
-            <TouchableOpacity
-              key={opt.key}
-              onPress={() => setSortBy(opt.key)}
-              style={{
-                paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20,
-                backgroundColor: sortBy === opt.key ? colors.gold : "#f5f5f0",
-                borderWidth: 1, borderColor: sortBy === opt.key ? colors.gold : colors.border,
-              }}
-            >
-              <Text style={{ fontSize: 12, fontWeight: "700", color: sortBy === opt.key ? "#fff" : colors.mutedForeground }}>
-                {opt.label}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-      )}
-
+      {/* List */}
       {loading ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color={colors.gold} />
         </View>
-      ) : allRatings.length === 0 ? (
+      ) : wines.length === 0 ? (
         <View style={styles.center}>
-          <Feather name="bar-chart-2" size={44} color={colors.border} />
+          <Feather name="wine" size={44} color={colors.border} />
           <Text style={[styles.emptyTitle, { color: colors.mutedForeground }]}>
-            {eanFilter.trim() ? t("wine_ranking.ean_empty") : t("wine_ranking.no_ratings")}
+            Nenhum vinho encontrado
+          </Text>
+          <Text style={[styles.emptySub, { color: colors.mutedForeground }]}>
+            Ajuste os filtros ou aguarde novas importações
           </Text>
         </View>
       ) : (
         <FlatList
-          data={displayedItems}
-          keyExtractor={(item) => item.ean}
-          renderItem={renderItem}
-          contentContainerStyle={{ padding: 16, gap: 10, paddingBottom: bottomPad }}
+          data={wines}
+          keyExtractor={(item) => item.id}
+          renderItem={({ item }) => (
+            <WineCard
+              wine={item}
+              colors={colors}
+              onPress={() => router.push(`/wine/${item.id}` as any)}
+            />
+          )}
+          contentContainerStyle={{ padding: 12, gap: 8, paddingBottom: bottomPad }}
           showsVerticalScrollIndicator={false}
-          onEndReached={loadMore}
-          onEndReachedThreshold={0.3}
+          onEndReached={() => { if (hasMore && !loadingMore) load(false); }}
+          onEndReachedThreshold={0.4}
           ListHeaderComponent={
             <Text style={[styles.listHeader, { color: colors.mutedForeground }]}>
-              {t("wine_ranking.labels", { count: allRatings.length })} {t("wine_ranking.with_public_rating")}
+              {total} vinho{total !== 1 ? "s" : ""} com avaliação
             </Text>
           }
           ListFooterComponent={
@@ -282,156 +355,45 @@ export default function WineRankingScreen() {
         />
       )}
 
-      {/* ── Detail Modal ── */}
-      <Modal
-        visible={!!detailWine}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setDetailWine(null)}
-      >
-        <Pressable style={styles.modalOverlay} onPress={() => setDetailWine(null)}>
-          <Pressable style={[styles.modalSheet, { backgroundColor: "#fff" }]} onPress={() => {}}>
-            <View style={[styles.modalHandle, { backgroundColor: colors.border }]} />
-
-            <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 4 }}>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.modalTitle, { color: colors.navy }]} numberOfLines={2}>
-                  {detailWine?.name}
-                </Text>
-                {(detailWine?.producer || detailWine?.vintage) && (
-                  <Text style={[styles.modalSub, { color: colors.mutedForeground }]}>
-                    {[detailWine?.producer, detailWine?.vintage].filter(Boolean).join(" · ")}
-                  </Text>
-                )}
-              </View>
-              <TouchableOpacity onPress={() => setDetailWine(null)} style={{ padding: 4, marginTop: -2 }}>
-                <Feather name="x" size={20} color={colors.mutedForeground} />
-              </TouchableOpacity>
-            </View>
-
-            {detailWine && (
-              <View style={[styles.modalAggregate, { backgroundColor: colors.gold + "12", borderColor: colors.gold + "40" }]}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                  <MaterialCommunityIcons name="star" size={20} color={colors.gold} />
-                  <Text style={{ fontSize: 22, fontWeight: "800", color: colors.navy }}>
-                    {Number(detailWine.avg_rating).toFixed(1)}
-                  </Text>
-                  <Text style={{ fontSize: 14, color: colors.mutedForeground }}>/5</Text>
-                </View>
-                {detailWine.avg_score != null && (
-                  <View style={[styles.scoreBadge, { backgroundColor: colors.gold }]}>
-                    <MaterialCommunityIcons name="star" size={12} color="#fff" />
-                    <Text style={{ fontSize: 13, fontWeight: "800", color: "#fff" }}>
-                      {Math.round(Number(detailWine.avg_score))}/100
-                    </Text>
-                  </View>
-                )}
-                <Text style={{ fontSize: 13, color: colors.mutedForeground }}>
-                  {t("wine_ranking.ratings", { count: Number(detailWine.total_ratings) })}
-                </Text>
-              </View>
-            )}
-
-            <Text style={[styles.reviewsLabel, { color: colors.mutedForeground }]}>
-              {t("wine_ranking.individual_reviews")}
-            </Text>
-
-            {detailLoading ? (
-              <ActivityIndicator color={colors.gold} style={{ marginVertical: 24 }} />
-            ) : detailReviews.length === 0 ? (
-              <Text style={[styles.emptyReviews, { color: colors.mutedForeground }]}>
-                {t("wine_ranking.no_public_reviews")}
-              </Text>
-            ) : (
-              <ScrollView style={{ maxHeight: 360 }} showsVerticalScrollIndicator={false}>
-                <View style={{ gap: 12 }}>
-                  {detailReviews.map((rev, idx) => (
-                    <View key={rev.id} style={[styles.reviewRow, { borderColor: colors.border }]}>
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 6 }}>
-                        <Text style={[styles.reviewRank, { color: idx < 3 ? colors.gold : colors.mutedForeground }]}>
-                          #{idx + 1}
-                        </Text>
-                        <Avatar
-                          name={rev.profile?.full_name ?? "?"}
-                          uri={rev.profile?.avatar_url ?? undefined}
-                          size={34}
-                        />
-                        <View style={{ flex: 1 }}>
-                          <Text style={[styles.reviewName, { color: colors.navy }]} numberOfLines={1}>
-                            {rev.profile?.full_name ?? t("common.user")}
-                          </Text>
-                          {rev.tasted_at && (
-                            <Text style={{ fontSize: 11, color: colors.mutedForeground }}>
-                              {new Date(rev.tasted_at).toLocaleDateString()}
-                            </Text>
-                          )}
-                        </View>
-                        {rev.score != null && (
-                          <View style={[styles.scoreBadge, { backgroundColor: colors.gold }]}>
-                            <MaterialCommunityIcons name="star" size={11} color="#fff" />
-                            <Text style={{ fontSize: 12, fontWeight: "800", color: "#fff" }}>{rev.score}/100</Text>
-                          </View>
-                        )}
-                      </View>
-                      {rev.rating != null && (
-                        <View style={{ flexDirection: "row", gap: 3, marginBottom: 4 }}>
-                          {Array.from({ length: 5 }).map((_, i) => (
-                            <Feather
-                              key={i}
-                              name="star"
-                              size={13}
-                              color={i < rev.rating! ? colors.gold : colors.border}
-                            />
-                          ))}
-                        </View>
-                      )}
-                      {rev.notes?.trim() ? (
-                        <Text style={[styles.reviewNotes, { color: colors.foreground }]}>
-                          {rev.notes.trim()}
-                        </Text>
-                      ) : null}
-                    </View>
-                  ))}
-                </View>
-              </ScrollView>
-            )}
-          </Pressable>
-        </Pressable>
-      </Modal>
+      {/* Filter Modal */}
+      <FilterModal
+        visible={showFilters}
+        facets={facets}
+        filters={filters}
+        onApply={setFilters}
+        onClose={() => setShowFilters(false)}
+        colors={colors}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container:    { flex: 1 },
-  header:       { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingBottom: 14, borderBottomWidth: 1 },
-  backRow:      { flexDirection: "row", alignItems: "center", gap: 10 },
-  headerTitle:  { fontSize: 20, fontWeight: "800" },
-  headerSub:    { fontSize: 12, marginTop: 1 },
-  filterWrap:   { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1 },
-  searchBar:    { flex: 1, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10, borderWidth: 1, backgroundColor: "#f8f8f8" },
-  searchInput:  { flex: 1, fontSize: 14 },
-  searchBtn:    { width: 42, height: 42, borderRadius: 10, alignItems: "center", justifyContent: "center" },
-  center:       { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, paddingHorizontal: 40 },
-  emptyTitle:   { fontSize: 14, textAlign: "center", lineHeight: 20 },
-  listHeader:   { fontSize: 12, marginBottom: 6 },
-  card:         { flexDirection: "row", alignItems: "flex-start", gap: 14, borderRadius: 12, borderWidth: 1, padding: 14 },
-  rankBadge:    { width: 32, alignItems: "center" },
-  rankNum:      { fontSize: 16, fontWeight: "800" },
-  wineName:     { fontSize: 15, fontWeight: "700" },
-  wineSub:      { fontSize: 12 },
-  eanText:      { fontSize: 11 },
-  modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-end" },
-  modalSheet:   { borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 20, paddingBottom: 40, maxHeight: "85%" as any },
-  modalHandle:  { width: 40, height: 4, borderRadius: 2, alignSelf: "center", marginBottom: 16 },
-  modalTitle:   { fontSize: 18, fontWeight: "800", marginRight: 8 },
-  modalSub:     { fontSize: 13, marginTop: 2 },
-  modalAggregate: { flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 12, borderWidth: 1, padding: 14, marginVertical: 12, flexWrap: "wrap" as any },
-  scoreBadge:   { flexDirection: "row", alignItems: "center", gap: 3, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
-  reviewsLabel: { fontSize: 12, fontWeight: "700", textTransform: "uppercase" as any, letterSpacing: 0.8, marginBottom: 10 },
-  emptyReviews: { fontSize: 13, textAlign: "center", paddingVertical: 24 },
-  reviewRow:    { borderWidth: 1, borderRadius: 12, padding: 12 },
-  reviewRank:   { fontSize: 14, fontWeight: "800", minWidth: 28 },
-  reviewName:   { fontSize: 14, fontWeight: "700" },
-  reviewNotes:  { fontSize: 13, lineHeight: 18, marginTop: 2 },
+  container:       { flex: 1 },
+  header:          { paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 1, gap: 10 },
+  headerTitle:     { fontSize: 20, fontWeight: "900" },
+  headerSub:       { fontSize: 12, marginTop: 1 },
+  filterBtn:       { width: 38, height: 38, borderRadius: 10, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  filterDot:       { position: "absolute", top: 6, right: 6, width: 7, height: 7, borderRadius: 3.5 },
+  searchBar:       { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10, borderWidth: 1, backgroundColor: "#f8f8f8" },
+  searchInput:     { flex: 1, fontSize: 14 },
+  center:          { flex: 1, alignItems: "center", justifyContent: "center", gap: 10, paddingHorizontal: 40 },
+  emptyTitle:      { fontSize: 15, fontWeight: "700", textAlign: "center" },
+  emptySub:        { fontSize: 13, textAlign: "center", lineHeight: 18 },
+  listHeader:      { fontSize: 12, marginBottom: 4 },
+  card:            { flexDirection: "row", borderRadius: 14, borderWidth: 1, padding: 14, gap: 4 },
+  wineName:        { fontSize: 14, fontWeight: "800", marginBottom: 2 },
+  wineSub:         { fontSize: 12 },
+  scoreBadge:      { borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, alignItems: "center", minWidth: 52 },
+  scoreBadgeNum:   { fontSize: 18, fontWeight: "900", color: "#fff", lineHeight: 20 },
+  scoreBadgeUnit:  { fontSize: 9, color: "rgba(255,255,255,0.8)", fontWeight: "600" },
+  filterChip:      { borderRadius: 20, paddingHorizontal: 12, paddingVertical: 7, borderWidth: 1, marginRight: 6 },
+  filterChipText:  { fontSize: 12, fontWeight: "700" },
+  chipRow:         { flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 12 },
+  filterLabel:     { fontSize: 10, fontWeight: "800", letterSpacing: 0.8, marginBottom: 8 },
+  modalOverlay:    { flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-end" },
+  modalSheet:      { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: 36, maxHeight: "85%" as any },
+  modalHandle:     { width: 40, height: 4, borderRadius: 2, alignSelf: "center", marginBottom: 20 },
+  modalTitle:      { fontSize: 18, fontWeight: "900", marginBottom: 18 },
+  modalBtn:        { flex: 1, alignItems: "center", justifyContent: "center", borderRadius: 12, padding: 14 },
 });

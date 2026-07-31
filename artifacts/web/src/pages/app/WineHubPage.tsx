@@ -1,0 +1,374 @@
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useLocation } from "wouter";
+import { AppShell } from "@/components/layout/AppShell";
+import { fetchWines, Wine, WineScore, WineFacets } from "@/services/wineHub";
+
+// ── Design tokens ─────────────────────────────────────────────────────────────
+const GOLD   = "#c9a84c";
+const NAVY   = "#0d1b2a";
+const WHITE  = "#ffffff";
+const BG     = "#f5f5f0";
+const BORDER = "#e8e8e3";
+const MUTED  = "#7a8494";
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+const FLAG_MAP: Record<string, string> = {
+  "Brasil": "🇧🇷", "France": "🇫🇷", "França": "🇫🇷",
+  "Italy": "🇮🇹", "Itália": "🇮🇹", "Spain": "🇪🇸", "Espanha": "🇪🇸",
+  "Portugal": "🇵🇹", "Argentina": "🇦🇷", "Chile": "🇨🇱",
+  "USA": "🇺🇸", "EUA": "🇺🇸", "Germany": "🇩🇪", "Alemanha": "🇩🇪",
+  "Australia": "🇦🇺", "Austrália": "🇦🇺", "New Zealand": "🇳🇿",
+  "Nova Zelândia": "🇳🇿", "South Africa": "🇿🇦", "África do Sul": "🇿🇦",
+  "Uruguay": "🇺🇾", "Uruguai": "🇺🇾",
+};
+function flag(country?: string | null) { return country ? (FLAG_MAP[country] ?? "🌐") : ""; }
+
+// ── ScorePill ─────────────────────────────────────────────────────────────────
+function ScorePill({ score }: { score: WineScore }) {
+  const nota = score.is_official ? score.nota : score.avg;
+  if (nota == null) return null;
+  if (score.is_official) {
+    return (
+      <span title={score.source} style={{
+        display: "inline-flex", alignItems: "center", gap: 4,
+        background: GOLD + "18", border: `1px solid ${GOLD}55`,
+        borderRadius: 8, padding: "3px 8px", fontSize: 12, fontWeight: 800,
+        color: NAVY, whiteSpace: "nowrap",
+      }}>
+        🏅 <span style={{ color: GOLD }}>{Math.round(nota)}</span>
+        <span style={{ fontWeight: 400, color: MUTED, fontSize: 11 }}>/100</span>
+      </span>
+    );
+  }
+  return (
+    <span title={`Comunidade (${score.count})`} style={{
+      display: "inline-flex", alignItems: "center", gap: 4,
+      background: "#f0f0f0", border: `1px solid ${BORDER}`,
+      borderRadius: 8, padding: "3px 8px", fontSize: 12, fontWeight: 700,
+      color: MUTED, whiteSpace: "nowrap",
+    }}>
+      👥 <span>{Math.round(nota)}</span>
+      <span style={{ fontWeight: 400, fontSize: 11 }}>({score.count})</span>
+    </span>
+  );
+}
+
+// ── WineCard ──────────────────────────────────────────────────────────────────
+function WineCard({ wine, onClick }: { wine: Wine; onClick: () => void }) {
+  const officialScores = wine.scores.filter((s) => s.is_official);
+  const communityScore = wine.scores.find((s) => !s.is_official);
+  const topScore = officialScores[0]?.nota;
+
+  return (
+    <div
+      onClick={onClick}
+      style={{
+        background: WHITE,
+        border: `1px solid ${BORDER}`,
+        borderRadius: 14,
+        padding: "16px 18px",
+        cursor: "pointer",
+        transition: "box-shadow 0.15s",
+        display: "flex",
+        flexDirection: "column",
+        gap: 10,
+      }}
+      onMouseEnter={(e) => { (e.currentTarget as HTMLDivElement).style.boxShadow = "0 4px 16px rgba(0,0,0,0.1)"; }}
+      onMouseLeave={(e) => { (e.currentTarget as HTMLDivElement).style.boxShadow = "none"; }}
+    >
+      {/* Header */}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontWeight: 800, fontSize: 15, color: NAVY, marginBottom: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            {wine.nome}
+          </div>
+          <div style={{ fontSize: 12, color: MUTED }}>
+            {wine.produtor}{wine.safra ? ` · ${wine.safra}` : ""}
+          </div>
+        </div>
+        {topScore != null && (
+          <div style={{
+            minWidth: 52, textAlign: "center",
+            background: GOLD, borderRadius: 10,
+            padding: "5px 10px", flexShrink: 0,
+          }}>
+            <div style={{ fontSize: 18, fontWeight: 900, color: WHITE, lineHeight: 1 }}>
+              {Math.round(topScore)}
+            </div>
+            <div style={{ fontSize: 9, color: WHITE + "cc", fontWeight: 600 }}>pts</div>
+          </div>
+        )}
+      </div>
+
+      {/* Meta */}
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+        {wine.pais && (
+          <span style={{ fontSize: 13 }}>
+            {flag(wine.pais)} <span style={{ fontSize: 11, color: MUTED }}>{wine.pais}{wine.regiao ? ` · ${wine.regiao}` : ""}</span>
+          </span>
+        )}
+        {wine.tipo && (
+          <span style={{
+            fontSize: 11, fontWeight: 700, color: GOLD,
+            background: GOLD + "18", borderRadius: 6, padding: "2px 7px",
+          }}>{wine.tipo}</span>
+        )}
+        {wine.preco_real != null && (
+          <span style={{ fontSize: 11, color: MUTED }}>
+            R$ {wine.preco_real.toLocaleString("pt-BR", { minimumFractionDigits: 0 })}
+          </span>
+        )}
+      </div>
+
+      {/* Scores */}
+      {(officialScores.length > 0 || communityScore) && (
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          {officialScores.map((s) => <ScorePill key={s.source} score={s} />)}
+          {communityScore && <ScorePill score={communityScore} />}
+        </div>
+      )}
+
+      {/* Importer */}
+      {wine.importador && (
+        <div style={{ fontSize: 11, color: MUTED, marginTop: -4 }}>
+          🏢 {wine.importador}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── FilterChip ────────────────────────────────────────────────────────────────
+function FilterChip({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      style={{
+        padding: "7px 14px", borderRadius: 20, fontSize: 12, fontWeight: 600,
+        cursor: "pointer", fontFamily: "inherit", whiteSpace: "nowrap",
+        background: active ? NAVY : WHITE, color: active ? WHITE : MUTED,
+        border: `1px solid ${active ? NAVY : BORDER}`, transition: "all 0.15s",
+      }}
+    >
+      {label}
+    </button>
+  );
+}
+
+// ── FilterSelect ──────────────────────────────────────────────────────────────
+function FilterSelect({
+  label, value, options, onChange,
+}: { label: string; value: string; options: string[]; onChange: (v: string) => void }) {
+  return (
+    <select
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      style={{
+        padding: "7px 12px", borderRadius: 20, fontSize: 12, fontWeight: 600,
+        border: `1px solid ${value ? GOLD : BORDER}`, cursor: "pointer",
+        fontFamily: "inherit", background: value ? GOLD + "12" : WHITE,
+        color: value ? NAVY : MUTED, outline: "none",
+      }}
+    >
+      <option value="">{label}</option>
+      {options.map((o) => <option key={o} value={o}>{o}</option>)}
+    </select>
+  );
+}
+
+// ── Main Page ─────────────────────────────────────────────────────────────────
+const PAGE_SIZE = 24;
+
+export default function WineHubPage() {
+  const [, setLocation] = useLocation();
+  const [wines, setWines]       = useState<Wine[]>([]);
+  const [total, setTotal]       = useState(0);
+  const [page, setPage]         = useState(1);
+  const [loading, setLoading]   = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [facets, setFacets]     = useState<WineFacets>({ paises: [], tipos: [], importadores: [], sources: [] });
+
+  // Filters
+  const [search, setSearch]     = useState("");
+  const [debouncedQ, setDebouncedQ] = useState("");
+  const [tipo, setTipo]         = useState("");
+  const [pais, setPais]         = useState("");
+  const [importador, setImportador] = useState("");
+  const [source, setSource]     = useState("");
+  const [sort, setSort]         = useState("score");
+
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Debounce search
+  useEffect(() => {
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+    searchTimer.current = setTimeout(() => setDebouncedQ(search), 400);
+    return () => { if (searchTimer.current) clearTimeout(searchTimer.current); };
+  }, [search]);
+
+  // Initial load + filter change
+  const loadWines = useCallback(async (reset = true) => {
+    const nextPage = reset ? 1 : page + 1;
+    if (reset) setLoading(true); else setLoadingMore(true);
+    const result = await fetchWines({
+      q: debouncedQ || undefined,
+      tipo: tipo || undefined,
+      pais: pais || undefined,
+      importador: importador || undefined,
+      source: source || undefined,
+      page: nextPage,
+      page_size: PAGE_SIZE,
+      sort,
+    });
+    if (reset) {
+      setWines(result.wines);
+      setPage(1);
+    } else {
+      setWines((prev) => [...prev, ...result.wines]);
+      setPage(nextPage);
+    }
+    setTotal(result.total);
+    if (result.facets.paises.length || reset) setFacets(result.facets);
+    setLoading(false);
+    setLoadingMore(false);
+  }, [debouncedQ, tipo, pais, importador, source, sort, page]);
+
+  useEffect(() => {
+    loadWines(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debouncedQ, tipo, pais, importador, source, sort]);
+
+  const hasMore = wines.length < total;
+
+  const SORT_OPTIONS: [string, string][] = [
+    ["score",   "🏅 Maior Pontuação"],
+    ["reviews", "📊 Mais Avaliados"],
+    ["recent",  "🕐 Mais Recentes"],
+  ];
+
+  return (
+    <AppShell>
+      <div style={{ maxWidth: 860, margin: "0 auto", padding: "0 0 80px" }}>
+
+        {/* ── Sticky Header ── */}
+        <div style={{
+          padding: "24px 24px 16px", background: WHITE,
+          borderBottom: `1px solid ${BORDER}`,
+          position: "sticky", top: 0, zIndex: 20,
+        }}>
+          <div style={{ marginBottom: 14 }}>
+            <h1 style={{ margin: 0, fontSize: 22, fontWeight: 900, color: NAVY }}>
+              🍷 Hub de Vinhos
+            </h1>
+            <p style={{ margin: "4px 0 0", fontSize: 13, color: MUTED }}>
+              Avaliações oficiais e da comunidade ibhub — escala de 100 pontos
+            </p>
+          </div>
+
+          {/* Search */}
+          <div style={{ display: "flex", gap: 10, marginBottom: 12 }}>
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar vinho, produtor, importador…"
+              style={{
+                flex: 1, border: `1px solid ${BORDER}`, borderRadius: 10,
+                padding: "10px 14px", fontSize: 14, fontFamily: "inherit",
+                outline: "none", background: BG, color: NAVY,
+              }}
+            />
+          </div>
+
+          {/* Filter chips + selects */}
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <FilterSelect label="Tipo" value={tipo} options={facets.tipos} onChange={setTipo} />
+            <FilterSelect label="País" value={pais} options={facets.paises} onChange={setPais} />
+            <FilterSelect label="Importador" value={importador} options={facets.importadores} onChange={setImportador} />
+            <FilterSelect label="Fonte" value={source} options={facets.sources} onChange={setSource} />
+            {(tipo || pais || importador || source) && (
+              <button
+                onClick={() => { setTipo(""); setPais(""); setImportador(""); setSource(""); }}
+                style={{
+                  padding: "7px 12px", borderRadius: 20, fontSize: 12, fontWeight: 600,
+                  border: `1px solid ${BORDER}`, cursor: "pointer", background: WHITE, color: MUTED,
+                  fontFamily: "inherit",
+                }}
+              >
+                ✕ Limpar
+              </button>
+            )}
+          </div>
+
+          {/* Sort */}
+          <div style={{ display: "flex", gap: 6, marginTop: 10, flexWrap: "wrap" }}>
+            {SORT_OPTIONS.map(([key, label]) => (
+              <FilterChip key={key} label={label} active={sort === key} onClick={() => setSort(key)} />
+            ))}
+          </div>
+        </div>
+
+        {/* ── Content ── */}
+        {loading ? (
+          <div style={{ textAlign: "center", padding: 80, color: MUTED }}>⏳ Carregando…</div>
+        ) : wines.length === 0 ? (
+          <div style={{ textAlign: "center", padding: 80 }}>
+            <div style={{ fontSize: 40, marginBottom: 12 }}>🍷</div>
+            <p style={{ fontSize: 15, fontWeight: 700, color: NAVY, margin: 0 }}>
+              Nenhum vinho encontrado
+            </p>
+            <p style={{ fontSize: 13, color: MUTED, marginTop: 6 }}>
+              Ajuste os filtros ou aguarde novas importações
+            </p>
+          </div>
+        ) : (
+          <div style={{ padding: "20px 24px" }}>
+            {/* Stats bar */}
+            <div style={{ display: "flex", gap: 20, marginBottom: 18 }}>
+              <span>
+                <strong style={{ color: NAVY }}>{total}</strong>
+                <span style={{ fontSize: 13, color: MUTED, marginLeft: 4 }}>vinhos</span>
+              </span>
+              <span>
+                <strong style={{ color: NAVY }}>{wines.filter((w) => w.scores.some((s) => s.is_official)).length}</strong>
+                <span style={{ fontSize: 13, color: MUTED, marginLeft: 4 }}>com nota oficial</span>
+              </span>
+            </div>
+
+            {/* Grid */}
+            <div style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
+              gap: 14,
+            }}>
+              {wines.map((wine) => (
+                <WineCard
+                  key={wine.id}
+                  wine={wine}
+                  onClick={() => setLocation(`/app/vinhos/${wine.id}`)}
+                />
+              ))}
+            </div>
+
+            {/* Load more */}
+            {hasMore && (
+              <div style={{ textAlign: "center", marginTop: 28 }}>
+                <button
+                  onClick={() => loadWines(false)}
+                  disabled={loadingMore}
+                  style={{
+                    padding: "12px 32px", borderRadius: 10, fontSize: 14, fontWeight: 700,
+                    border: `1px solid ${GOLD}`, cursor: "pointer", fontFamily: "inherit",
+                    background: WHITE, color: NAVY,
+                    opacity: loadingMore ? 0.6 : 1,
+                  }}
+                >
+                  {loadingMore ? "Carregando…" : `Carregar mais (${total - wines.length} restantes)`}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </AppShell>
+  );
+}

@@ -36,6 +36,7 @@ import {
   ProfilePerson,
   ReactionType,
 } from "@/services/api";
+import { fetchMyWineReviews, MyWineReview } from "@/services/wineHub";
 
 const GOLD   = "#c9a84c";
 const NAVY   = "#0d1b2a";
@@ -640,7 +641,7 @@ function MiniPostCard({ post, onDelete, onEdit, onPollUpdate, onLike, onBookmark
   );
 }
 
-type ProfileTab = "publicacoes" | "sobre";
+type ProfileTab = "publicacoes" | "sobre" | "avaliacoes";
 
 export default function MeuPerfilPage() {
   const { profile, user, loading: authLoading, patchProfile } = useAuth();
@@ -662,6 +663,8 @@ export default function MeuPerfilPage() {
   const [adminBadgeKeys, setAdminBadgeKeys] = useState<string[]>([]);
   const [wineCount, setWineCount] = useState(0);
   const [lightbox, setLightbox] = useState<{ images: string[]; index: number } | null>(null);
+  const [myWineReviews, setMyWineReviews] = useState<MyWineReview[]>([]);
+  const [loadingWineReviews, setLoadingWineReviews] = useState(false);
 
   const userId = profile?.id ?? user?.id ?? "";
   const displayName = profile?.full_name ?? user?.email?.split("@")[0] ?? "Usuário";
@@ -683,6 +686,8 @@ export default function MeuPerfilPage() {
       .then(({ data }) => setAdminBadgeKeys((data ?? []).map((r: { badge_key: string }) => r.badge_key)));
     supabase.from("wine_cellar").select("id", { count: "exact", head: true }).eq("user_id", userId)
       .then(({ count }) => setWineCount(count ?? 0));
+    setLoadingWineReviews(true);
+    fetchMyWineReviews().then((r) => { setMyWineReviews(r); setLoadingWineReviews(false); }).catch(() => setLoadingWineReviews(false));
     // Look up the user's company page (if any) so the "Empresa / Minha página"
     // card can route to /app/empresa/:id instead of the route-less /app/empresa.
     (async () => {
@@ -1004,8 +1009,8 @@ export default function MeuPerfilPage() {
 
           {/* Tabs */}
           <div style={{ backgroundColor: "#fff", display: "flex", borderBottom: `1px solid ${BORDER}`, marginBottom: 10 }}>
-            {(["publicacoes", "sobre"] as ProfileTab[]).map(t => {
-              const labels: Record<ProfileTab, string> = { publicacoes: "Publicações", sobre: "Sobre" };
+            {(["publicacoes", "sobre", "avaliacoes"] as ProfileTab[]).map(t => {
+              const labels: Record<ProfileTab, string> = { publicacoes: "Publicações", sobre: "Sobre", avaliacoes: `🍷 Avaliações${myWineReviews.length ? ` (${myWineReviews.length})` : ""}` };
               const active = tab === t;
               return (
                 <button key={t} onClick={() => setTab(t)} style={{
@@ -1039,6 +1044,47 @@ export default function MeuPerfilPage() {
                   {posts.map(post => <MiniPostCard key={post.id} post={post} onDelete={handleDeletePost} onEdit={handleEditPost} onPollUpdate={handlePollUpdate} onLike={handleLike} onBookmark={handleBookmark} onImageClick={(images, index) => setLightbox({ images, index })} />)}
                 </div>
               )
+            ) : tab === "avaliacoes" ? (
+              <div style={{ padding: "0 12px" }}>
+                {loadingWineReviews ? (
+                  <div style={{ textAlign: "center", padding: 40, color: MUTED }}>⏳ Carregando…</div>
+                ) : myWineReviews.length === 0 ? (
+                  <div style={{ backgroundColor: "#fff", borderRadius: 14, border: `1px solid ${BORDER}`, padding: 40, textAlign: "center", marginTop: 10 }}>
+                    <div style={{ fontSize: 36, marginBottom: 10 }}>🍷</div>
+                    <div style={{ fontSize: 15, fontWeight: 800, color: NAVY, marginBottom: 6 }}>Nenhuma avaliação ainda</div>
+                    <div style={{ fontSize: 13, color: MUTED, marginBottom: 16 }}>Avalie vinhos no Hub e elas aparecerão aqui</div>
+                    <a href="/app/vinhos" style={{ padding: "10px 22px", background: GOLD, color: WHITE, borderRadius: 10, fontWeight: 700, fontSize: 13, textDecoration: "none", display: "inline-block" }}>
+                      Ir ao Hub de Vinhos
+                    </a>
+                  </div>
+                ) : (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 10 }}>
+                    {myWineReviews.map((r) => (
+                      <a key={r.id} href={`/app/vinhos/${r.wine.id}`} style={{ textDecoration: "none", display: "block" }}>
+                        <div style={{ backgroundColor: "#fff", border: `1px solid ${BORDER}`, borderRadius: 12, padding: "14px 16px", display: "flex", alignItems: "center", gap: 14, transition: "box-shadow 0.15s" }}
+                          onMouseEnter={(e) => { (e.currentTarget as HTMLDivElement).style.boxShadow = "0 2px 10px rgba(0,0,0,0.08)"; }}
+                          onMouseLeave={(e) => { (e.currentTarget as HTMLDivElement).style.boxShadow = "none"; }}>
+                          <div style={{ width: 52, height: 52, borderRadius: 10, backgroundColor: GOLD + "18", border: `1px solid ${GOLD}44`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                            <span style={{ fontSize: 22, fontWeight: 900, color: GOLD }}>{r.nota}</span>
+                          </div>
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ fontWeight: 800, fontSize: 14, color: NAVY, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.wine.nome}</div>
+                            <div style={{ fontSize: 12, color: MUTED }}>
+                              {r.wine.produtor}{r.wine.safra ? ` · ${r.wine.safra}` : ""}{r.wine.pais ? ` · ${r.wine.pais}` : ""}
+                            </div>
+                            {r.resenha && (
+                              <div style={{ fontSize: 12, color: NAVY, marginTop: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.resenha}</div>
+                            )}
+                          </div>
+                          <div style={{ fontSize: 11, color: MUTED, flexShrink: 0 }}>
+                            {new Date(r.created_at).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" })}
+                          </div>
+                        </div>
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </div>
             ) : (
               <div style={{ backgroundColor: "#fff", padding: "20px 16px" }}>
                 <div style={{ fontSize: 14, fontWeight: 800, color: NAVY, marginBottom: 12 }}>Sobre mim</div>
@@ -1183,8 +1229,8 @@ export default function MeuPerfilPage() {
 
         {/* Tabs */}
         <div style={{ backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14, padding: "0 4px", marginBottom: 16, display: "flex" }}>
-          {(["publicacoes", "sobre"] as ProfileTab[]).map(t => {
-            const labels: Record<ProfileTab, string> = { publicacoes: "Publicações", sobre: "Sobre" };
+          {(["publicacoes", "sobre", "avaliacoes"] as ProfileTab[]).map(t => {
+            const labels: Record<ProfileTab, string> = { publicacoes: "Publicações", sobre: "Sobre", avaliacoes: `🍷 Avaliações${myWineReviews.length ? ` (${myWineReviews.length})` : ""}` };
             const active = tab === t;
             return (
               <button key={t} onClick={() => setTab(t)} style={{
@@ -1215,6 +1261,47 @@ export default function MeuPerfilPage() {
           ) : (
             posts.map(post => <MiniPostCard key={post.id} post={post} onDelete={handleDeletePost} onEdit={handleEditPost} onPollUpdate={handlePollUpdate} onLike={handleLike} onBookmark={handleBookmark} onImageClick={(images, index) => setLightbox({ images, index })} />)
           )
+        ) : tab === "avaliacoes" ? (
+          <div>
+            {loadingWineReviews ? (
+              <div style={{ textAlign: "center", padding: 48, color: MUTED }}>⏳ Carregando…</div>
+            ) : myWineReviews.length === 0 ? (
+              <div style={{ backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14, padding: "48px 24px", textAlign: "center" }}>
+                <div style={{ fontSize: 40, marginBottom: 12 }}>🍷</div>
+                <h3 style={{ fontSize: 16, fontWeight: 800, color: NAVY, margin: "0 0 8px" }}>Nenhuma avaliação ainda</h3>
+                <p style={{ fontSize: 14, color: MUTED, margin: "0 0 20px" }}>Avalie vinhos no Hub e elas aparecerão aqui</p>
+                <a href="/app/vinhos" style={{ padding: "10px 22px", background: GOLD, color: WHITE, borderRadius: 10, fontWeight: 700, fontSize: 13, textDecoration: "none", display: "inline-block" }}>
+                  Ir ao Hub de Vinhos
+                </a>
+              </div>
+            ) : (
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                {myWineReviews.map((r) => (
+                  <a key={r.id} href={`/app/vinhos/${r.wine.id}`} style={{ textDecoration: "none", display: "block" }}>
+                    <div style={{ backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 12, padding: "14px 18px", display: "flex", alignItems: "center", gap: 16, transition: "box-shadow 0.15s" }}
+                      onMouseEnter={(e) => { (e.currentTarget as HTMLDivElement).style.boxShadow = "0 2px 10px rgba(0,0,0,0.08)"; }}
+                      onMouseLeave={(e) => { (e.currentTarget as HTMLDivElement).style.boxShadow = "none"; }}>
+                      <div style={{ width: 56, height: 56, borderRadius: 12, backgroundColor: GOLD + "18", border: `1px solid ${GOLD}44`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                        <span style={{ fontSize: 24, fontWeight: 900, color: GOLD }}>{r.nota}</span>
+                      </div>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontWeight: 800, fontSize: 15, color: NAVY, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.wine.nome}</div>
+                        <div style={{ fontSize: 13, color: MUTED }}>
+                          {r.wine.produtor}{r.wine.safra ? ` · ${r.wine.safra}` : ""}{r.wine.pais ? ` · ${r.wine.pais}` : ""}
+                        </div>
+                        {r.resenha && (
+                          <div style={{ fontSize: 13, color: NAVY, marginTop: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.resenha}</div>
+                        )}
+                      </div>
+                      <div style={{ fontSize: 12, color: MUTED, flexShrink: 0 }}>
+                        {new Date(r.created_at).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" })}
+                      </div>
+                    </div>
+                  </a>
+                ))}
+              </div>
+            )}
+          </div>
         ) : (
           <div style={{ backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14, padding: 20 }}>
             <h3 style={{ fontSize: 16, fontWeight: 800, color: NAVY, margin: "0 0 16px" }}>Sobre mim</h3>
