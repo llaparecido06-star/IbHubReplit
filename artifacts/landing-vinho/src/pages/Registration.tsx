@@ -197,11 +197,36 @@ export default function Registration() {
               textDecoration: "none",
               alignSelf: isMobile ? "stretch" : "flex-start",
               boxShadow: "0 4px 24px rgba(201,168,76,0.35)",
-              marginBottom: "32px",
+              marginBottom: "16px",
             }}
           >
             Garantir minha vaga
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+          </a>
+
+          {/* App Store badge */}
+          <a
+            href="https://apps.apple.com/us/app/ibhub-a-rede-do-vinho/id6764379485"
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{
+              display: "inline-flex", alignItems: "center", gap: "10px",
+              background: "#000",
+              border: "1px solid rgba(255,255,255,0.18)",
+              borderRadius: "10px",
+              padding: "9px 16px",
+              textDecoration: "none",
+              alignSelf: isMobile ? "stretch" : "flex-start",
+              marginBottom: "32px",
+              boxShadow: "0 2px 12px rgba(0,0,0,0.5)",
+              justifyContent: isMobile ? "center" : "flex-start",
+            }}
+          >
+            <svg width="22" height="22" viewBox="0 0 814 1000" fill="white"><path d="M788.1 340.9c-5.8 4.5-108.2 62.2-108.2 190.5 0 148.4 130.3 200.9 134.2 202.2-.6 3.2-20.7 71.9-68.7 141.9-42.8 61.6-87.5 123.1-155.5 123.1s-85.5-39.5-164-39.5c-76 0-103.7 40.8-165.9 40.8s-105-42.8-169.4-116.4C112 375.5 64.5 318 64.5 177.7c0-117.1 39.5-178.8 93-228.6 43.8-40.4 117.6-73.3 190.5-73.3 73.4 0 137.3 35.5 183.8 35.5 45.1 0 123.8-38.1 212.1-38.1zm-164.8-203.8c19.5-30.4 31.1-67 31.1-107.4 0-5.8-.6-11.6-1.3-16.1-33.4 2.6-73.1 22.1-97.9 51.4C535.5 88.4 521.2 126 521.2 162.6c0 6.4.6 12.9 1.3 16.1 3.2.6 7.7 1.3 12.3 1.3 28.5 0 65.7-17 89.5-42.9z"/></svg>
+            <div style={{ display: "flex", flexDirection: "column", lineHeight: 1.2 }}>
+              <span style={{ fontSize: "9px", color: "rgba(255,255,255,0.7)", letterSpacing: "0.06em", textTransform: "uppercase" }}>Disponível na</span>
+              <span style={{ fontSize: "17px", color: "#fff", fontWeight: 600, letterSpacing: "-0.3px" }}>App Store</span>
+            </div>
           </a>
 
           {/* Event meta — premium status bar */}
@@ -588,16 +613,38 @@ export default function Registration() {
       </section>
 
       {/* ═══ FOOTER ═══ */}
-      <footer style={{ textAlign: "center", padding: isMobile ? "24px 20px" : "28px 32px", background: "#0c0d0f", borderTop: "1px solid rgba(201,168,76,0.15)" }}>
+      <footer style={{ textAlign: "center", padding: isMobile ? "32px 20px" : "36px 32px", background: "#0c0d0f", borderTop: "1px solid rgba(201,168,76,0.15)" }}>
         <p style={{ fontSize: "13px", fontWeight: 700, letterSpacing: "0.12em", textTransform: "uppercase", color: C.dimmed, margin: "0 0 8px" }}>
           VAGAS LIMITADAS. GARANTA SUA PARTICIPAÇÃO.
         </p>
-        <p style={{ fontSize: "12px", color: C.dimmed, margin: 0 }}>
+        <p style={{ fontSize: "12px", color: C.dimmed, margin: "0 0 20px" }}>
           Dúvidas?{" "}
           <a href="mailto:atendimento@idealbi.com.br" style={{ color: C.gold, textDecoration: "none" }}>
             atendimento@idealbi.com.br
           </a>
         </p>
+        <div style={{ display: "flex", justifyContent: "center" }}>
+          <a
+            href="https://apps.apple.com/us/app/ibhub-a-rede-do-vinho/id6764379485"
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{
+              display: "inline-flex", alignItems: "center", gap: "10px",
+              background: "#000",
+              border: "1px solid rgba(255,255,255,0.15)",
+              borderRadius: "10px",
+              padding: "9px 16px",
+              textDecoration: "none",
+              boxShadow: "0 2px 12px rgba(0,0,0,0.5)",
+            }}
+          >
+            <svg width="20" height="20" viewBox="0 0 814 1000" fill="white"><path d="M788.1 340.9c-5.8 4.5-108.2 62.2-108.2 190.5 0 148.4 130.3 200.9 134.2 202.2-.6 3.2-20.7 71.9-68.7 141.9-42.8 61.6-87.5 123.1-155.5 123.1s-85.5-39.5-164-39.5c-76 0-103.7 40.8-165.9 40.8s-105-42.8-169.4-116.4C112 375.5 64.5 318 64.5 177.7c0-117.1 39.5-178.8 93-228.6 43.8-40.4 117.6-73.3 190.5-73.3 73.4 0 137.3 35.5 183.8 35.5 45.1 0 123.8-38.1 212.1-38.1zm-164.8-203.8c19.5-30.4 31.1-67 31.1-107.4 0-5.8-.6-11.6-1.3-16.1-33.4 2.6-73.1 22.1-97.9 51.4C535.5 88.4 521.2 126 521.2 162.6c0 6.4.6 12.9 1.3 16.1 3.2.6 7.7 1.3 12.3 1.3 28.5 0 65.7-17 89.5-42.9z"/></svg>
+            <div style={{ display: "flex", flexDirection: "column", lineHeight: 1.2, textAlign: "left" }}>
+              <span style={{ fontSize: "9px", color: "rgba(255,255,255,0.6)", letterSpacing: "0.06em", textTransform: "uppercase" }}>Disponível na</span>
+              <span style={{ fontSize: "16px", color: "#fff", fontWeight: 600, letterSpacing: "-0.3px" }}>App Store</span>
+            </div>
+          </a>
+        </div>
       </footer>
     </div>
   );
