@@ -275,7 +275,7 @@ export default function WineHubPage() {
                 🍷 Pontuação de Vinhos
               </h1>
               <p style={{ margin: "4px 0 0", fontSize: 13, color: MUTED }}>
-                Avaliações oficiais e da comunidade ibhub — escala de 100 pontos
+                Avaliações Oficiais e da Comunidade IbHub (0-100)
               </p>
             </div>
             <button

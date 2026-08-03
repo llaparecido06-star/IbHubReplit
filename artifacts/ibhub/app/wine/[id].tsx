@@ -45,12 +45,49 @@ function timeAgo(iso: string) {
   return new Date(iso).toLocaleDateString("pt-BR");
 }
 
+const CORPO_OPTIONS    = ["Leve", "Médio", "Encorpado"];
+const ACIDEZ_OPTIONS   = ["Baixa", "Média", "Alta"];
+const TANINOS_OPTIONS  = ["Baixo", "Médio", "Alto"];
+const POT_EVOL_OPTIONS = ["Pronto para beber", "No pico", "Pode evoluir", "Em declínio"];
+
+interface CompanyOption { id: string; name: string; avatar_url: string | null }
+
+function Chips({
+  label, value, options, onChange, colors,
+}: {
+  label: string; value: string; options: string[];
+  onChange: (v: string) => void; colors: ReturnType<typeof useColors>;
+}) {
+  return (
+    <View style={{ marginBottom: 14 }}>
+      <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>{label}</Text>
+      <View style={styles.chipRow}>
+        {options.map((o) => {
+          const active = value === o;
+          return (
+            <TouchableOpacity
+              key={o}
+              onPress={() => onChange(active ? "" : o)}
+              style={[styles.chip, {
+                backgroundColor: active ? colors.navy : "#fff",
+                borderColor: active ? colors.navy : colors.border,
+              }]}
+            >
+              <Text style={[styles.chipText, { color: active ? "#fff" : colors.mutedForeground }]}>{o}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
 export default function WineDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router  = useRouter();
   const insets  = useSafeAreaInsets();
   const colors  = useColors();
-  const { user, session } = useAuth();
+  const { user, session, profile } = useAuth();
 
   const [wine, setWine]         = useState<HubWine | null>(null);
   const [reviews, setReviews]   = useState<HubWineReview[]>([]);
@@ -61,8 +98,26 @@ export default function WineDetailScreen() {
   const [showModal, setShowModal] = useState(false);
   const [nota, setNota]           = useState("");
   const [resenha, setResenha]     = useState("");
+  const [corpo, setCorpo]         = useState("");
+  const [acidez, setAcidez]       = useState("");
+  const [taninos, setTaninos]     = useState("");
+  const [potEvol, setPotEvol]     = useState("");
+  const [evalMode, setEvalMode]   = useState("profile");
+  const [sourceName, setSourceName] = useState("");
   const [saving, setSaving]       = useState(false);
   const [deleting, setDeleting]   = useState(false);
+
+  // User's companies for evaluator identity
+  const [companies, setCompanies] = useState<CompanyOption[]>([]);
+  useEffect(() => {
+    if (!user?.id) return;
+    supabase
+      .from("company_pages")
+      .select("id, name, avatar_url")
+      .eq("owner_id", user.id)
+      .order("name")
+      .then(({ data }) => setCompanies((data ?? []) as CompanyOption[]));
+  }, [user?.id]);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -71,7 +126,6 @@ export default function WineDetailScreen() {
     if (data) {
       setWine(data.wine);
       setReviews(data.reviews);
-      // Look up importer company page
       if (data.wine.importador) {
         const { data: cp } = await supabase
           .from("company_pages")
@@ -94,10 +148,18 @@ export default function WineDetailScreen() {
   const officialReviews  = reviews.filter((r) => r.is_official);
   const communityReviews = reviews.filter((r) => !r.is_official);
 
+  const showTaninos = wine?.tipo === "Vinho" && (wine?.cor === "Tinto" || wine?.cor === "Laranja");
+
   function openModal() {
     if (!session) { Alert.alert("Entre na sua conta para avaliar."); return; }
     setNota(myReview ? String(myReview.nota) : "");
     setResenha(myReview?.resenha ?? "");
+    setCorpo((myReview as any)?.corpo ?? "");
+    setAcidez((myReview as any)?.acidez ?? "");
+    setTaninos((myReview as any)?.taninos ?? "");
+    setPotEvol((myReview as any)?.potencial_evolucao ?? "");
+    setEvalMode("profile");
+    setSourceName("");
     setShowModal(true);
   }
 
@@ -108,7 +170,23 @@ export default function WineDetailScreen() {
       return;
     }
     setSaving(true);
-    const result = await submitHubWineReview(id as string, n, resenha.trim() || undefined);
+
+    let resolvedSource: string | undefined;
+    if (evalMode === "source") {
+      resolvedSource = sourceName.trim() || undefined;
+    } else if (evalMode.startsWith("company:")) {
+      const cid = evalMode.slice("company:".length);
+      resolvedSource = companies.find((c) => c.id === cid)?.name;
+    }
+
+    const result = await submitHubWineReview(id as string, n, {
+      resenha: resenha.trim() || undefined,
+      source_name: resolvedSource,
+      corpo: corpo || undefined,
+      acidez: acidez || undefined,
+      taninos: showTaninos && taninos ? taninos : undefined,
+      potencial_evolucao: potEvol || undefined,
+    });
     if (result) {
       setReviews((prev) => {
         const withoutMine = prev.filter((r) => r.is_official || r.reviewer_id !== user?.id);
@@ -161,6 +239,26 @@ export default function WineDetailScreen() {
     );
   }
 
+  // ── Sensory badge chips (for community review cards) ──────────────────────
+  function SensoryBadges({ rev }: { rev: HubWineReview }) {
+    const fields = [
+      rev.corpo && `Corpo: ${rev.corpo}`,
+      rev.acidez && `Acidez: ${rev.acidez}`,
+      rev.taninos && `Taninos: ${rev.taninos}`,
+      rev.potencial_evolucao,
+    ].filter(Boolean) as string[];
+    if (fields.length === 0) return null;
+    return (
+      <View style={styles.sensoryRow}>
+        {fields.map((f) => (
+          <View key={f} style={[styles.sensoryChip, { backgroundColor: colors.gold + "18", borderColor: colors.gold + "44" }]}>
+            <Text style={{ fontSize: 10, fontWeight: "700", color: colors.gold }}>{f}</Text>
+          </View>
+        ))}
+      </View>
+    );
+  }
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       {/* Header */}
@@ -205,6 +303,11 @@ export default function WineDetailScreen() {
                 <Text style={[styles.typePillText, { color: colors.gold }]}>{wine.tipo}</Text>
               </View>
             )}
+            {wine.cor && (
+              <View style={[styles.typePill, { backgroundColor: colors.muted }]}>
+                <Text style={[styles.typePillText, { color: colors.mutedForeground }]}>{wine.cor}</Text>
+              </View>
+            )}
             {wine.teor_alcoolico && (
               <Text style={[styles.tag, { color: colors.mutedForeground }]}>🍾 {wine.teor_alcoolico}</Text>
             )}
@@ -214,6 +317,23 @@ export default function WineDetailScreen() {
               </Text>
             )}
           </View>
+
+          {/* Technical details */}
+          {(wine.uva || wine.denominacao || wine.barrica || wine.harmonizacao) && (
+            <View style={[styles.techGrid, { borderTopColor: colors.border }]}>
+              {wine.uva && <Text style={[styles.techItem, { color: colors.mutedForeground }]}>🍇 {wine.uva}</Text>}
+              {wine.denominacao && <Text style={[styles.techItem, { color: colors.mutedForeground }]}>🏷️ {wine.denominacao}</Text>}
+              {wine.barrica && (
+                <Text style={[styles.techItem, { color: colors.mutedForeground }]}>
+                  🪵 Barrica{wine.barrica_meses ? ` · ${wine.barrica_meses} meses` : ""}
+                  {wine.barrica_tipo ? ` · ${wine.barrica_tipo}` : ""}
+                </Text>
+              )}
+              {wine.temperatura_servico && <Text style={[styles.techItem, { color: colors.mutedForeground }]}>🌡️ {wine.temperatura_servico}</Text>}
+              {wine.potencial_guarda && <Text style={[styles.techItem, { color: colors.mutedForeground }]}>⏳ {wine.potencial_guarda}</Text>}
+              {wine.harmonizacao && <Text style={[styles.techItem, { color: colors.mutedForeground }]}>🍽️ {wine.harmonizacao}</Text>}
+            </View>
+          )}
 
           {/* Scores */}
           {wine.scores.length > 0 && (
@@ -276,6 +396,7 @@ export default function WineDetailScreen() {
                   </View>
                   <Text style={[styles.officialNota, { color: colors.gold }]}>{rev.nota}<Text style={[styles.officialNotaMax, { color: colors.mutedForeground }]}>/100</Text></Text>
                 </View>
+                <SensoryBadges rev={rev} />
                 {rev.resenha && (
                   <Text style={[styles.resenha, { color: colors.foreground }]}>{rev.resenha}</Text>
                 )}
@@ -304,7 +425,7 @@ export default function WineDetailScreen() {
                   />
                   <View style={{ flex: 1, marginLeft: 10 }}>
                     <Text style={[styles.reviewerName, { color: colors.navy }]}>
-                      {rev.reviewer?.full_name ?? "Usuário"}
+                      {rev.source || rev.reviewer?.full_name || "Usuário"}
                     </Text>
                     <Text style={[styles.reviewDate, { color: colors.mutedForeground }]}>
                       {timeAgo(rev.created_at)}
@@ -314,6 +435,7 @@ export default function WineDetailScreen() {
                     {rev.nota}<Text style={[styles.communityNotaMax, { color: colors.mutedForeground }]}>/100</Text>
                   </Text>
                 </View>
+                <SensoryBadges rev={rev} />
                 {rev.resenha && (
                   <Text style={[styles.resenha, { color: colors.foreground }]}>{rev.resenha}</Text>
                 )}
@@ -335,64 +457,164 @@ export default function WineDetailScreen() {
         </TouchableOpacity>
       )}
 
-      {/* Review Modal */}
+      {/* ── Review Modal (bottom sheet) ── */}
       <Modal visible={showModal} transparent animationType="slide" onRequestClose={() => setShowModal(false)}>
         <Pressable style={styles.modalOverlay} onPress={() => setShowModal(false)}>
           <KeyboardAvoidingView
             behavior={Platform.OS === "ios" ? "padding" : undefined}
             style={{ width: "100%" }}
           >
-            <Pressable style={[styles.modalSheet, { backgroundColor: "#fff", paddingBottom: insets.bottom + 20 }]} onPress={() => {}}>
+            <Pressable style={[styles.modalSheet, { backgroundColor: "#fff", paddingBottom: insets.bottom + 16 }]} onPress={() => {}}>
               <View style={[styles.modalHandle, { backgroundColor: colors.border }]} />
-              <Text style={[styles.modalTitle, { color: colors.navy }]}>
-                {myReview ? "✏️ Editar avaliação" : "⭐ Avaliar vinho"}
-              </Text>
-              <Text style={[styles.modalWineName, { color: colors.navy }]} numberOfLines={2}>{wine.nome}</Text>
 
-              <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>Nota (0–100)</Text>
-              <TextInput
-                value={nota}
-                onChangeText={setNota}
-                keyboardType="number-pad"
-                maxLength={3}
-                placeholder="Ex: 90"
-                placeholderTextColor={colors.mutedForeground}
-                style={[styles.notaInput, { borderColor: colors.border, color: colors.foreground }]}
-              />
+              <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+                <Text style={[styles.modalTitle, { color: colors.navy }]}>
+                  {myReview ? "✏️ Editar avaliação" : "⭐ Avaliar vinho"}
+                </Text>
+                <Text style={[styles.modalWineName, { color: colors.navy }]} numberOfLines={2}>{wine.nome}</Text>
 
-              <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>Resenha (opcional)</Text>
-              <TextInput
-                value={resenha}
-                onChangeText={setResenha}
-                placeholder="Escreva sua impressão…"
-                placeholderTextColor={colors.mutedForeground}
-                multiline
-                numberOfLines={4}
-                style={[styles.resenhaInput, { borderColor: colors.border, color: colors.foreground }]}
-              />
+                {/* Nota */}
+                <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>Nota (0–100)</Text>
+                <TextInput
+                  value={nota}
+                  onChangeText={setNota}
+                  keyboardType="number-pad"
+                  maxLength={3}
+                  placeholder="Ex: 90"
+                  placeholderTextColor={colors.mutedForeground}
+                  style={[styles.notaInput, { borderColor: colors.border, color: colors.foreground }]}
+                />
 
-              <View style={styles.modalActions}>
-                {myReview && (
+                {/* Sensory */}
+                <Chips label="CORPO" value={corpo} options={CORPO_OPTIONS} onChange={setCorpo} colors={colors} />
+                <Chips label="ACIDEZ" value={acidez} options={ACIDEZ_OPTIONS} onChange={setAcidez} colors={colors} />
+                {showTaninos && (
+                  <Chips label="TANINOS" value={taninos} options={TANINOS_OPTIONS} onChange={setTaninos} colors={colors} />
+                )}
+                <Chips label="EVOLUÇÃO" value={potEvol} options={POT_EVOL_OPTIONS} onChange={setPotEvol} colors={colors} />
+
+                {/* Resenha */}
+                <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>Resenha (opcional)</Text>
+                <TextInput
+                  value={resenha}
+                  onChangeText={setResenha}
+                  placeholder="Escreva sua impressão…"
+                  placeholderTextColor={colors.mutedForeground}
+                  multiline
+                  numberOfLines={3}
+                  style={[styles.resenhaInput, { borderColor: colors.border, color: colors.foreground }]}
+                />
+
+                {/* Evaluator identity */}
+                <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>IDENTIDADE DO AVALIADOR</Text>
+                <View style={[styles.evalTabs, { backgroundColor: colors.muted }]}>
+                  {[
+                    { key: "profile", label: "👤 Meu perfil" },
+                    { key: "company", label: "🏢 Empresa", disabled: companies.length === 0 },
+                    { key: "source",  label: "📰 Fonte" },
+                  ].map((tab) => {
+                    const isActive = tab.key === "profile" ? evalMode === "profile"
+                                   : tab.key === "company" ? evalMode.startsWith("company:")
+                                   : evalMode === "source";
+                    return (
+                      <TouchableOpacity
+                        key={tab.key}
+                        disabled={tab.disabled}
+                        onPress={() => {
+                          if (tab.key === "company" && companies.length > 0) {
+                            setEvalMode(`company:${companies[0].id}`);
+                          } else {
+                            setEvalMode(tab.key);
+                          }
+                        }}
+                        style={[styles.evalTab, {
+                          backgroundColor: isActive ? "#fff" : "transparent",
+                          opacity: tab.disabled ? 0.35 : 1,
+                        }]}
+                      >
+                        <Text style={[styles.evalTabText, {
+                          color: isActive ? colors.navy : colors.mutedForeground,
+                          fontWeight: isActive ? "800" : "500",
+                        }]}>
+                          {tab.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                {/* Profile card */}
+                {evalMode === "profile" && (
+                  <View style={[styles.evalCard, { backgroundColor: colors.muted, marginBottom: 16 }]}>
+                    <View style={[styles.evalAvatar, { backgroundColor: colors.navy }]}>
+                      <Text style={{ color: "#fff", fontWeight: "800" }}>
+                        {(profile as any)?.full_name?.charAt(0)?.toUpperCase() ?? "?"}
+                      </Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontSize: 13, fontWeight: "700", color: colors.navy }}>
+                        {(profile as any)?.full_name || (profile as any)?.username || "Meu perfil"}
+                      </Text>
+                      <Text style={{ fontSize: 11, color: colors.mutedForeground }}>
+                        Avaliação vinculada ao seu perfil
+                      </Text>
+                    </View>
+                  </View>
+                )}
+
+                {/* Company card */}
+                {evalMode.startsWith("company:") && (() => {
+                  const cid  = evalMode.slice("company:".length);
+                  const comp = companies.find((c) => c.id === cid) ?? companies[0];
+                  if (!comp) return null;
+                  return (
+                    <View style={[styles.evalCard, { backgroundColor: colors.muted, marginBottom: 16 }]}>
+                      <View style={[styles.evalAvatar, { backgroundColor: colors.gold + "33", borderRadius: 8 }]}>
+                        <Text style={{ fontSize: 18 }}>🏢</Text>
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ fontSize: 13, fontWeight: "700", color: colors.navy }}>{comp.name}</Text>
+                        <Text style={{ fontSize: 11, color: colors.mutedForeground }}>Avaliação vinculada à empresa</Text>
+                      </View>
+                    </View>
+                  );
+                })()}
+
+                {/* External source */}
+                {evalMode === "source" && (
+                  <TextInput
+                    value={sourceName}
+                    onChangeText={setSourceName}
+                    placeholder="Ex: Revista Adega, Wine Spectator…"
+                    placeholderTextColor={colors.mutedForeground}
+                    style={[styles.resenhaInput, { borderColor: colors.border, color: colors.foreground, minHeight: 44, marginBottom: 16 }]}
+                  />
+                )}
+
+                {/* Actions */}
+                <View style={styles.modalActions}>
+                  {myReview && (
+                    <TouchableOpacity
+                      onPress={deleteReview}
+                      disabled={deleting}
+                      style={[styles.modalBtn, { borderColor: "#dc2626", borderWidth: 1 }]}
+                    >
+                      <Text style={{ fontWeight: "800", color: "#dc2626", fontSize: 14 }}>
+                        {deleting ? "…" : "🗑️ Excluir"}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
                   <TouchableOpacity
-                    onPress={deleteReview}
-                    disabled={deleting}
-                    style={[styles.modalBtn, { borderColor: "#dc2626", borderWidth: 1 }]}
+                    onPress={saveReview}
+                    disabled={saving || !nota}
+                    style={[styles.modalBtn, { backgroundColor: colors.gold, flex: 2, opacity: (saving || !nota) ? 0.6 : 1 }]}
                   >
-                    <Text style={{ fontWeight: "800", color: "#dc2626", fontSize: 14 }}>
-                      {deleting ? "…" : "🗑️ Excluir"}
+                    <Text style={{ fontWeight: "800", color: "#fff", fontSize: 14 }}>
+                      {saving ? "Salvando…" : "💾 Salvar"}
                     </Text>
                   </TouchableOpacity>
-                )}
-                <TouchableOpacity
-                  onPress={saveReview}
-                  disabled={saving || !nota}
-                  style={[styles.modalBtn, { backgroundColor: colors.gold, flex: 2, opacity: (saving || !nota) ? 0.6 : 1 }]}
-                >
-                  <Text style={{ fontWeight: "800", color: "#fff", fontSize: 14 }}>
-                    {saving ? "Salvando…" : "💾 Salvar"}
-                  </Text>
-                </TouchableOpacity>
-              </View>
+                </View>
+              </ScrollView>
             </Pressable>
           </KeyboardAvoidingView>
         </Pressable>
@@ -414,11 +636,13 @@ const styles = StyleSheet.create({
   scoreBadgeLarge:  { minWidth: 64, borderRadius: 14, padding: 10, alignItems: "center", flexShrink: 0 },
   scoreLargeNum:    { fontSize: 26, fontWeight: "900", color: "#fff", lineHeight: 28 },
   scoreLargeUnit:   { fontSize: 10, color: "rgba(255,255,255,0.8)", fontWeight: "600" },
-  tagsRow:          { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 12, alignItems: "center" },
+  tagsRow:          { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 10, alignItems: "center" },
   tag:              { fontSize: 12 },
   typePill:         { borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 },
   typePillText:     { fontSize: 11, fontWeight: "800" },
-  scoresRow:        { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 12 },
+  techGrid:         { borderTopWidth: 1, paddingTop: 10, marginTop: 2, gap: 5 },
+  techItem:         { fontSize: 12 },
+  scoresRow:        { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 10 },
   scorePill:        { flexDirection: "row", alignItems: "center", borderRadius: 8, paddingHorizontal: 10, paddingVertical: 5, borderWidth: 1 },
   importerRow:      { borderTopWidth: 1, paddingTop: 12, marginTop: 4 },
   importerText:     { fontSize: 13, marginBottom: 8 },
@@ -433,6 +657,8 @@ const styles = StyleSheet.create({
   officialDate:     { fontSize: 11, marginTop: 2 },
   officialNota:     { fontSize: 24, fontWeight: "900" },
   officialNotaMax:  { fontSize: 12, fontWeight: "400" },
+  sensoryRow:       { flexDirection: "row", flexWrap: "wrap", gap: 5, marginBottom: 8 },
+  sensoryChip:      { borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3, borderWidth: 1 },
   communityCard:    { backgroundColor: "#fff", borderWidth: 1, borderRadius: 12, padding: 14, marginBottom: 8 },
   communityHeader:  { flexDirection: "row", alignItems: "center", marginBottom: 8 },
   reviewerName:     { fontSize: 13, fontWeight: "700" },
@@ -443,14 +669,23 @@ const styles = StyleSheet.create({
   btn:              { paddingHorizontal: 24, paddingVertical: 11, borderRadius: 10 },
   fab:              { position: "absolute", right: 20, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 20, paddingVertical: 14, borderRadius: 30, elevation: 6, shadowColor: "#000", shadowOpacity: 0.18, shadowOffset: { width: 0, height: 3 }, shadowRadius: 8 },
   fabText:          { color: "#fff", fontWeight: "800", fontSize: 14 },
+  // Modal
   modalOverlay:     { flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-end" },
-  modalSheet:       { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 22, paddingTop: 12 },
+  modalSheet:       { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 22, paddingTop: 12, maxHeight: "90%" as any },
   modalHandle:      { width: 40, height: 4, borderRadius: 2, alignSelf: "center", marginBottom: 20 },
   modalTitle:       { fontSize: 17, fontWeight: "900", marginBottom: 4 },
   modalWineName:    { fontSize: 14, fontWeight: "600", marginBottom: 20, opacity: 0.7 },
   inputLabel:       { fontSize: 12, fontWeight: "700", marginBottom: 6, textTransform: "uppercase", letterSpacing: 0.5 },
   notaInput:        { borderWidth: 1, borderRadius: 10, padding: 12, fontSize: 18, fontWeight: "800", marginBottom: 16, width: 100 },
-  resenhaInput:     { borderWidth: 1, borderRadius: 10, padding: 12, fontSize: 14, marginBottom: 20, textAlignVertical: "top", minHeight: 100 },
-  modalActions:     { flexDirection: "row", gap: 10 },
+  resenhaInput:     { borderWidth: 1, borderRadius: 10, padding: 12, fontSize: 14, marginBottom: 16, textAlignVertical: "top", minHeight: 80 },
+  chipRow:          { flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 14 },
+  chip:             { borderRadius: 20, paddingHorizontal: 12, paddingVertical: 7, borderWidth: 1.5 },
+  chipText:         { fontSize: 12, fontWeight: "600" },
+  evalTabs:         { flexDirection: "row", borderRadius: 10, padding: 4, marginBottom: 8 },
+  evalTab:          { flex: 1, paddingVertical: 8, alignItems: "center", borderRadius: 8 },
+  evalTabText:      { fontSize: 12 },
+  evalCard:         { flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 10, padding: 12 },
+  evalAvatar:       { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center" },
+  modalActions:     { flexDirection: "row", gap: 10, marginTop: 8 },
   modalBtn:         { flex: 1, alignItems: "center", justifyContent: "center", borderRadius: 12, padding: 14 },
 });

@@ -20,6 +20,7 @@ import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@/components/ui/Icon";
 import { useColors } from "@/hooks/useColors";
+import { useAuth } from "@/context/AuthContext";
 import {
   fetchHubWines,
   HubWine,
@@ -134,9 +135,11 @@ function FilterModal({
   useEffect(() => { if (visible) setLocal(filters); }, [visible]);
 
   const SORT_OPTIONS = [
-    { key: "score",   label: "🏅 Maior Pontuação" },
-    { key: "reviews", label: "📊 Mais Avaliados" },
-    { key: "recent",  label: "🕐 Mais Recentes" },
+    { key: "score",      label: "🏅 Maior Pontuação" },
+    { key: "reviews",    label: "📊 Mais Avaliados" },
+    { key: "price_asc",  label: "💰 Menor Preço" },
+    { key: "price_desc", label: "💎 Maior Preço" },
+    { key: "recent",     label: "🕐 Mais Recentes" },
   ];
 
   function chip(label: string, active: boolean, onPress: () => void) {
@@ -214,9 +217,10 @@ function FilterModal({
 
 // ── Main Screen ───────────────────────────────────────────────────────────────
 export default function WineHubScreen() {
-  const router = useRouter();
-  const insets = useSafeAreaInsets();
-  const colors = useColors();
+  const router  = useRouter();
+  const insets  = useSafeAreaInsets();
+  const colors  = useColors();
+  const { session } = useAuth();
 
   const [wines, setWines]           = useState<HubWine[]>([]);
   const [total, setTotal]           = useState(0);
@@ -355,6 +359,17 @@ export default function WineHubScreen() {
         />
       )}
 
+      {/* Add wine FAB */}
+      {session && (
+        <TouchableOpacity
+          onPress={() => router.push("/add-wine" as any)}
+          style={[styles.fab, { backgroundColor: colors.gold, bottom: bottomPad }]}
+        >
+          <Feather name="plus" size={18} color="#fff" />
+          <Text style={styles.fabText}>Adicionar vinho</Text>
+        </TouchableOpacity>
+      )}
+
       {/* Filter Modal */}
       <FilterModal
         visible={showFilters}
@@ -387,6 +402,8 @@ const styles = StyleSheet.create({
   scoreBadge:      { borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, alignItems: "center", minWidth: 52 },
   scoreBadgeNum:   { fontSize: 18, fontWeight: "900", color: "#fff", lineHeight: 20 },
   scoreBadgeUnit:  { fontSize: 9, color: "rgba(255,255,255,0.8)", fontWeight: "600" },
+  fab:             { position: "absolute", right: 20, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 18, paddingVertical: 13, borderRadius: 30, elevation: 6, shadowColor: "#000", shadowOpacity: 0.18, shadowOffset: { width: 0, height: 3 }, shadowRadius: 8 },
+  fabText:         { color: "#fff", fontWeight: "800", fontSize: 14 },
   filterChip:      { borderRadius: 20, paddingHorizontal: 12, paddingVertical: 7, borderWidth: 1, marginRight: 6 },
   filterChipText:  { fontSize: 12, fontWeight: "700" },
   chipRow:         { flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 12 },

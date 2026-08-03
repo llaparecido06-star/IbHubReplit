@@ -1507,7 +1507,7 @@ export function AppShell({ children, onPostCreated }: { children: React.ReactNod
                   color: "#4a90d9",
                   items: [
                     { label: "Itens salvos",     icon: I.save,     path: "/app/salvos",        iconBg: "#4a90d920" },
-                    { label: "Ranking de Vinho", icon: I.trending, path: "/app/ranking-vinho", iconBg: "#c9a84c20" },
+                    { label: "Pontuação de Vinhos", icon: I.trending, path: "/app/vinhos", iconBg: "#c9a84c20" },
                     { label: "Buscar pessoas",   icon: I.search,   path: "/app/busca",          iconBg: "#7c4dff20" },
                     { label: "Conexões",         icon: I.group,    path: "/app/conexoes",       iconBg: "#26a69a20" },
                   ],

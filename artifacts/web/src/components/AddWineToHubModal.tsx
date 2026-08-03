@@ -13,6 +13,17 @@ import { createWine, lookupWineByEan, submitWineReview, Wine } from "@/services/
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase";
 
+/** True when the viewport is narrow (mobile web). */
+function useIsMobile() {
+  const [mobile, setMobile] = useState(() => window.innerWidth < 640);
+  useEffect(() => {
+    const h = () => setMobile(window.innerWidth < 640);
+    window.addEventListener("resize", h);
+    return () => window.removeEventListener("resize", h);
+  }, []);
+  return mobile;
+}
+
 interface CompanyOption {
   id: string;
   name: string;
@@ -161,6 +172,7 @@ interface Props {
 export function AddWineToHubModal({ onClose, onSaved }: Props) {
   const [, setLocation] = useLocation();
   const { session, profile } = useAuth();
+  const isMobile = useIsMobile();
 
   // Stage / step
   const [stage, setStage]               = useState<"ean" | "found" | "form">("ean");
@@ -320,11 +332,22 @@ export function AddWineToHubModal({ onClose, onSaved }: Props) {
   // ── Render ────────────────────────────────────────────────────────────────
   return (
     <div
-      style={{ position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.45)", zIndex: 1100, display: "flex", alignItems: "center", justifyContent: "center", padding: "24px 16px" }}
+      style={{
+        position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.45)", zIndex: 1100,
+        display: "flex",
+        alignItems: isMobile ? "flex-end" : "center",
+        justifyContent: "center",
+        padding: isMobile ? 0 : "24px 16px",
+      }}
       onClick={onClose}
     >
       <div
-        style={{ backgroundColor: WHITE, borderRadius: 22, width: "100%", maxWidth: 580, maxHeight: "92vh", overflowY: "auto" }}
+        style={{
+          backgroundColor: WHITE, width: "100%", overflowY: "auto",
+          ...(isMobile
+            ? { borderRadius: "22px 22px 0 0", maxHeight: "96dvh" }
+            : { borderRadius: 22, maxWidth: 580, maxHeight: "92vh" }),
+        }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* ── Sticky Header ── */}
