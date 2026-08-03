@@ -201,6 +201,8 @@ export default function WineHubPage() {
   const [pais, setPais]         = useState("");
   const [importador, setImportador] = useState("");
   const [source, setSource]     = useState("");
+  const [precoMin, setPrecoMin] = useState("");
+  const [precoMax, setPrecoMax] = useState("");
   const [sort, setSort]         = useState("score");
 
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -223,6 +225,8 @@ export default function WineHubPage() {
       pais: pais || undefined,
       importador: importador || undefined,
       source: source || undefined,
+      preco_min: precoMin ? parseFloat(precoMin) : undefined,
+      preco_max: precoMax ? parseFloat(precoMax) : undefined,
       page: nextPage,
       page_size: PAGE_SIZE,
       sort,
@@ -238,19 +242,21 @@ export default function WineHubPage() {
     if (result.facets.paises.length || reset) setFacets(result.facets);
     setLoading(false);
     setLoadingMore(false);
-  }, [debouncedQ, tipo, pais, importador, source, sort, page]);
+  }, [debouncedQ, tipo, pais, importador, source, precoMin, precoMax, sort, page]);
 
   useEffect(() => {
     loadWines(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debouncedQ, tipo, cor, pais, importador, source, sort]);
+  }, [debouncedQ, tipo, cor, pais, importador, source, precoMin, precoMax, sort]);
 
   const hasMore = wines.length < total;
 
   const SORT_OPTIONS: [string, string][] = [
-    ["score",   "🏅 Maior Pontuação"],
-    ["reviews", "📊 Mais Avaliados"],
-    ["recent",  "🕐 Mais Recentes"],
+    ["score",      "🏅 Maior Pontuação"],
+    ["reviews",    "📊 Mais Avaliados"],
+    ["price_asc",  "💰 Menor Preço"],
+    ["price_desc", "💎 Maior Preço"],
+    ["recent",     "🕐 Mais Recentes"],
   ];
 
   return (
@@ -307,9 +313,32 @@ export default function WineHubPage() {
             <FilterSelect label="País" value={pais} options={facets.paises} onChange={setPais} />
             <FilterSelect label="Importador" value={importador} options={facets.importadores} onChange={setImportador} />
             <FilterSelect label="Fonte" value={source} options={facets.sources} onChange={setSource} />
-            {(tipo || cor || pais || importador || source) && (
+            {/* Price range */}
+            <input
+              value={precoMin}
+              onChange={(e) => setPrecoMin(e.target.value)}
+              placeholder="R$ mín"
+              inputMode="decimal"
+              style={{
+                border: `1px solid ${BORDER}`, borderRadius: 20, padding: "7px 12px",
+                fontSize: 12, fontFamily: "inherit", background: precoMin ? NAVY : WHITE,
+                color: precoMin ? WHITE : NAVY, outline: "none", width: 72,
+              }}
+            />
+            <input
+              value={precoMax}
+              onChange={(e) => setPrecoMax(e.target.value)}
+              placeholder="R$ máx"
+              inputMode="decimal"
+              style={{
+                border: `1px solid ${BORDER}`, borderRadius: 20, padding: "7px 12px",
+                fontSize: 12, fontFamily: "inherit", background: precoMax ? NAVY : WHITE,
+                color: precoMax ? WHITE : NAVY, outline: "none", width: 72,
+              }}
+            />
+            {(tipo || cor || pais || importador || source || precoMin || precoMax) && (
               <button
-                onClick={() => { setTipo(""); setCor(""); setPais(""); setImportador(""); setSource(""); }}
+                onClick={() => { setTipo(""); setCor(""); setPais(""); setImportador(""); setSource(""); setPrecoMin(""); setPrecoMax(""); }}
                 style={{
                   padding: "7px 12px", borderRadius: 20, fontSize: 12, fontWeight: 600,
                   border: `1px solid ${BORDER}`, cursor: "pointer", background: WHITE, color: MUTED,

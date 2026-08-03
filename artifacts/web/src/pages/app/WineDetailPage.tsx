@@ -81,39 +81,96 @@ function Avt({ src, name, size = 36 }: { src?: string | null; name: string; size
   );
 }
 
+// ── Sensory options ────────────────────────────────────────────────────────────
+const CORPO_OPTS   = ["Leve", "Médio", "Encorpado"];
+const ACIDEZ_OPTS  = ["Baixa", "Média", "Alta"];
+const TANINOS_OPTS = ["Baixo", "Médio", "Alto"];
+const POTEVOL_OPTS = ["Pronto para beber", "No pico", "Pode evoluir", "Em declínio"];
+
+function SensoryBadge({ label, value }: { label: string; value: string | null }) {
+  if (!value) return null;
+  return (
+    <span style={{
+      display: "inline-flex", flexDirection: "column", alignItems: "center",
+      background: WHITE, border: `1px solid ${BORDER}`,
+      borderRadius: 8, padding: "4px 10px", minWidth: 64,
+    }}>
+      <span style={{ fontSize: 10, color: MUTED, fontWeight: 600, textTransform: "uppercase", letterSpacing: 0.4 }}>{label}</span>
+      <span style={{ fontSize: 12, color: NAVY, fontWeight: 800, marginTop: 1 }}>{value}</span>
+    </span>
+  );
+}
+
 // ── ReviewForm ────────────────────────────────────────────────────────────────
 function ReviewForm({
   wineId,
   existing,
   onSaved,
   onDeleted,
+  wineTipo,
+  wineCor,
 }: {
   wineId: string;
   existing: WineReview | null;
   onSaved: (r: WineReview) => void;
   onDeleted: () => void;
+  wineTipo?: string | null;
+  wineCor?: string | null;
 }) {
-  const [nota, setNota]     = useState(existing ? String(existing.nota) : "");
+  const [nota, setNota]       = useState(existing ? String(existing.nota) : "");
+  const [corpo, setCorpo]     = useState(existing?.corpo ?? "");
+  const [acidez, setAcidez]   = useState(existing?.acidez ?? "");
+  const [taninos, setTaninos] = useState(existing?.taninos ?? "");
+  const [potEvol, setPotEvol] = useState(existing?.potencial_evolucao ?? "");
   const [resenha, setResenha] = useState(existing?.resenha ?? "");
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving]   = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [editing, setEditing]   = useState(!existing);
 
+  const showTaninos = wineTipo === "Vinho" && (wineCor === "Tinto" || wineCor === "Laranja");
+
+  const selStyle: React.CSSProperties = {
+    flex: 1, padding: "8px 10px", border: `1px solid ${BORDER}`, borderRadius: 8,
+    fontSize: 13, fontFamily: "inherit", color: NAVY, outline: "none", background: WHITE, cursor: "pointer",
+  };
+
+  const handleSave = async () => {
+    const n = parseInt(nota, 10);
+    if (isNaN(n) || n < 0 || n > 100) { alert("Informe uma nota entre 0 e 100."); return; }
+    setSaving(true);
+    const result = await submitWineReview(wineId, n, {
+      resenha: resenha.trim() || undefined,
+      corpo: corpo || undefined,
+      acidez: acidez || undefined,
+      taninos: showTaninos && taninos ? taninos : undefined,
+      potencial_evolucao: potEvol || undefined,
+    });
+    if (result) { onSaved(result); setEditing(false); }
+    else alert("Erro ao salvar avaliação. Tente novamente.");
+    setSaving(false);
+  };
+
+  const handleCancel = () => {
+    setNota(String(existing!.nota));
+    setCorpo(existing!.corpo ?? "");
+    setAcidez(existing!.acidez ?? "");
+    setTaninos(existing!.taninos ?? "");
+    setPotEvol(existing!.potencial_evolucao ?? "");
+    setResenha(existing!.resenha ?? "");
+    setEditing(false);
+  };
+
+  // ── View mode ──────────────────────────────────────────────────────────────
   if (existing && !editing) {
     return (
-      <div style={{
-        background: BG, border: `1px solid ${BORDER}`,
-        borderRadius: 12, padding: 16, marginTop: 16,
-      }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+      <div style={{ background: BG, border: `1px solid ${BORDER}`, borderRadius: 12, padding: 16, marginTop: 16 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
           <div style={{ fontWeight: 700, color: NAVY, fontSize: 14 }}>
             ✅ Sua avaliação — <span style={{ color: GOLD }}>{existing.nota}/100</span>
           </div>
           <div style={{ display: "flex", gap: 8 }}>
-            <button
-              onClick={() => setEditing(true)}
-              style={{ padding: "5px 12px", borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: "pointer", border: `1px solid ${BORDER}`, background: WHITE, color: NAVY }}
-            >
+            <button onClick={() => setEditing(true)}
+              style={{ padding: "5px 12px", borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: "pointer", border: `1px solid ${BORDER}`, background: WHITE, color: NAVY }}>
               ✏️ Editar
             </button>
             <button
@@ -125,71 +182,88 @@ function ReviewForm({
                 setDeleting(false);
               }}
               disabled={deleting}
-              style={{ padding: "5px 12px", borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: "pointer", border: "1px solid #dc2626", background: WHITE, color: "#dc2626" }}
-            >
+              style={{ padding: "5px 12px", borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: "pointer", border: "1px solid #dc2626", background: WHITE, color: "#dc2626" }}>
               {deleting ? "…" : "🗑️"}
             </button>
           </div>
+        </div>
+        {/* Sensory badges */}
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: existing.resenha ? 10 : 0 }}>
+          <SensoryBadge label="Corpo" value={existing.corpo} />
+          <SensoryBadge label="Acidez" value={existing.acidez} />
+          {existing.taninos && <SensoryBadge label="Taninos" value={existing.taninos} />}
+          <SensoryBadge label="Evolução" value={existing.potencial_evolucao} />
         </div>
         {existing.resenha && <p style={{ margin: 0, fontSize: 13, color: NAVY, lineHeight: 1.5 }}>{existing.resenha}</p>}
       </div>
     );
   }
 
+  // ── Edit mode ──────────────────────────────────────────────────────────────
   return (
     <div style={{ background: BG, border: `1px solid ${BORDER}`, borderRadius: 12, padding: 16, marginTop: 16 }}>
-      <div style={{ fontWeight: 800, color: NAVY, fontSize: 14, marginBottom: 12 }}>
-        {existing ? "✏️ Editar avaliação" : "⭐ Avaliar este vinho"}
+      <div style={{ fontWeight: 800, color: NAVY, fontSize: 14, marginBottom: 14 }}>
+        {existing ? "✏️ Editar avaliação" : "⭐ Análise Sensorial"}
       </div>
-      <div style={{ display: "flex", gap: 10, alignItems: "center", marginBottom: 10 }}>
-        <label style={{ fontSize: 13, color: MUTED, fontWeight: 600 }}>Nota (0–100)</label>
-        <input
-          type="number" min={0} max={100} value={nota}
+
+      {/* Nota */}
+      <div style={{ display: "flex", gap: 10, alignItems: "center", marginBottom: 14 }}>
+        <label style={{ fontSize: 13, color: MUTED, fontWeight: 600, whiteSpace: "nowrap" }}>Nota (0–100)</label>
+        <input type="number" min={0} max={100} value={nota}
           onChange={(e) => setNota(e.target.value)}
-          style={{
-            width: 72, padding: "6px 10px", border: `1px solid ${BORDER}`, borderRadius: 8,
-            fontSize: 14, fontWeight: 700, fontFamily: "inherit", color: NAVY, outline: "none",
-            background: WHITE,
-          }}
-          placeholder="0–100"
-        />
+          style={{ width: 72, padding: "7px 10px", border: `1px solid ${BORDER}`, borderRadius: 8, fontSize: 15, fontWeight: 800, fontFamily: "inherit", color: NAVY, outline: "none", background: WHITE, textAlign: "center" }}
+          placeholder="0–100" />
       </div>
-      <textarea
-        value={resenha}
-        onChange={(e) => setResenha(e.target.value)}
-        placeholder="Sua resenha (opcional)…"
+
+      {/* Sensory selects */}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 12 }}>
+        <div>
+          <div style={{ fontSize: 11, fontWeight: 700, color: MUTED, marginBottom: 4, textTransform: "uppercase", letterSpacing: 0.4 }}>Corpo</div>
+          <select value={corpo} onChange={(e) => setCorpo(e.target.value)} style={{ ...selStyle, color: corpo ? NAVY : MUTED }}>
+            <option value="">—</option>
+            {CORPO_OPTS.map((o) => <option key={o} value={o}>{o}</option>)}
+          </select>
+        </div>
+        <div>
+          <div style={{ fontSize: 11, fontWeight: 700, color: MUTED, marginBottom: 4, textTransform: "uppercase", letterSpacing: 0.4 }}>Acidez</div>
+          <select value={acidez} onChange={(e) => setAcidez(e.target.value)} style={{ ...selStyle, color: acidez ? NAVY : MUTED }}>
+            <option value="">—</option>
+            {ACIDEZ_OPTS.map((o) => <option key={o} value={o}>{o}</option>)}
+          </select>
+        </div>
+        {showTaninos && (
+          <div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: MUTED, marginBottom: 4, textTransform: "uppercase", letterSpacing: 0.4 }}>Taninos</div>
+            <select value={taninos} onChange={(e) => setTaninos(e.target.value)} style={{ ...selStyle, color: taninos ? NAVY : MUTED }}>
+              <option value="">—</option>
+              {TANINOS_OPTS.map((o) => <option key={o} value={o}>{o}</option>)}
+            </select>
+          </div>
+        )}
+        <div>
+          <div style={{ fontSize: 11, fontWeight: 700, color: MUTED, marginBottom: 4, textTransform: "uppercase", letterSpacing: 0.4 }}>Evolução</div>
+          <select value={potEvol} onChange={(e) => setPotEvol(e.target.value)} style={{ ...selStyle, color: potEvol ? NAVY : MUTED }}>
+            <option value="">—</option>
+            {POTEVOL_OPTS.map((o) => <option key={o} value={o}>{o}</option>)}
+          </select>
+        </div>
+      </div>
+
+      {/* Resenha */}
+      <textarea value={resenha} onChange={(e) => setResenha(e.target.value)}
+        placeholder="Notas de degustação — aromas, paladar, retrogusto…"
         rows={3}
-        style={{
-          width: "100%", padding: "10px 12px", border: `1px solid ${BORDER}`, borderRadius: 8,
-          fontSize: 13, fontFamily: "inherit", color: NAVY, outline: "none",
-          background: WHITE, resize: "vertical", boxSizing: "border-box",
-        }}
-      />
+        style={{ width: "100%", padding: "10px 12px", border: `1px solid ${BORDER}`, borderRadius: 8, fontSize: 13, fontFamily: "inherit", color: NAVY, outline: "none", background: WHITE, resize: "vertical", boxSizing: "border-box" }} />
+
       <div style={{ display: "flex", gap: 8, marginTop: 10, justifyContent: "flex-end" }}>
         {existing && (
-          <button
-            onClick={() => { setNota(String(existing.nota)); setResenha(existing.resenha ?? ""); setEditing(false); }}
-            style={{ padding: "8px 18px", borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: "pointer", border: `1px solid ${BORDER}`, background: WHITE, color: MUTED }}
-          >
+          <button onClick={handleCancel}
+            style={{ padding: "8px 18px", borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: "pointer", border: `1px solid ${BORDER}`, background: WHITE, color: MUTED }}>
             Cancelar
           </button>
         )}
-        <button
-          onClick={async () => {
-            const n = parseInt(nota, 10);
-            if (isNaN(n) || n < 0 || n > 100) { alert("Informe uma nota entre 0 e 100."); return; }
-            setSaving(true);
-            const result = await submitWineReview(wineId, n, resenha.trim() || undefined);
-            if (result) { onSaved(result); setEditing(false); }
-            else alert("Erro ao salvar avaliação. Tente novamente.");
-            setSaving(false);
-          }}
-          disabled={saving || !nota}
-          style={{
-            padding: "8px 22px", borderRadius: 8, fontSize: 13, fontWeight: 800, cursor: "pointer",
-            border: "none", background: GOLD, color: WHITE, opacity: (saving || !nota) ? 0.6 : 1,
-          }}
-        >
+        <button onClick={handleSave} disabled={saving || !nota}
+          style={{ padding: "8px 22px", borderRadius: 8, fontSize: 13, fontWeight: 800, cursor: "pointer", border: "none", background: GOLD, color: WHITE, opacity: (saving || !nota) ? 0.6 : 1 }}>
           {saving ? "Salvando…" : "💾 Salvar"}
         </button>
       </div>
@@ -357,6 +431,37 @@ export default function WineDetailPage() {
             )}
           </div>
 
+          {/* Technical data grid */}
+          {(wine.amadurecimento || wine.nivel_doçura || wine.potencial_guarda || wine.temperatura_servico || wine.harmonizacao) && (
+            <div style={{ marginTop: 16, paddingTop: 16, borderTop: `1px solid ${BORDER}` }}>
+              <p style={{ margin: "0 0 10px", fontSize: 11, fontWeight: 800, color: MUTED, textTransform: "uppercase", letterSpacing: 0.8 }}>
+                Dados Técnicos
+              </p>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px 20px" }}>
+                {wine.amadurecimento && (
+                  <div><span style={{ fontSize: 11, color: MUTED }}>🪵 Amadurecimento</span><br/>
+                    <span style={{ fontSize: 13, color: NAVY, fontWeight: 600 }}>{wine.amadurecimento}</span></div>
+                )}
+                {wine.nivel_doçura && (
+                  <div><span style={{ fontSize: 11, color: MUTED }}>🍬 Nível de doçura</span><br/>
+                    <span style={{ fontSize: 13, color: NAVY, fontWeight: 600 }}>{wine.nivel_doçura}</span></div>
+                )}
+                {wine.potencial_guarda && (
+                  <div><span style={{ fontSize: 11, color: MUTED }}>⏳ Potencial de guarda</span><br/>
+                    <span style={{ fontSize: 13, color: NAVY, fontWeight: 600 }}>{wine.potencial_guarda}</span></div>
+                )}
+                {wine.temperatura_servico && (
+                  <div><span style={{ fontSize: 11, color: MUTED }}>🌡️ Temperatura de serviço</span><br/>
+                    <span style={{ fontSize: 13, color: NAVY, fontWeight: 600 }}>{wine.temperatura_servico}</span></div>
+                )}
+                {wine.harmonizacao && (
+                  <div style={{ gridColumn: "1 / -1" }}><span style={{ fontSize: 11, color: MUTED }}>🍽️ Harmonização</span><br/>
+                    <span style={{ fontSize: 13, color: NAVY, fontWeight: 600 }}>{wine.harmonizacao}</span></div>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Importer row */}
           {wine.importador && (
             <div style={{ marginTop: 16, paddingTop: 16, borderTop: `1px solid ${BORDER}`, display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
@@ -502,6 +607,8 @@ export default function WineDetailPage() {
             <ReviewForm
               wineId={wine.id}
               existing={myReview}
+              wineTipo={wine.tipo}
+              wineCor={wine.cor}
               onSaved={(saved) => {
                 setReviews((prev) => {
                   const without = prev.filter((r) => r.id !== saved.id);

@@ -43,6 +43,14 @@ export interface Wine {
   uva: string | null;
   cor: string | null;
   denominacao: string | null;
+  amadurecimento: string | null;
+  barrica: boolean | null;
+  barrica_meses: number | null;
+  barrica_tipo: string | null;
+  nivel_doçura: string | null;
+  potencial_guarda: string | null;
+  temperatura_servico: string | null;
+  harmonizacao: string | null;
   created_at: string;
   scores: WineScore[];
 }
@@ -54,6 +62,10 @@ export interface WineReview {
   source_url: string | null;
   nota: number;
   resenha: string | null;
+  corpo: string | null;
+  acidez: string | null;
+  taninos: string | null;
+  potencial_evolucao: string | null;
   tasting_date: string | null;
   created_at: string;
   /** Stable identity key — always present even on freshly inserted rows */
@@ -83,6 +95,8 @@ export interface FetchWinesParams {
   source?: string;
   nota_min?: number;
   nota_max?: number;
+  preco_min?: number;
+  preco_max?: number;
   safra?: number;
   page?: number;
   page_size?: number;
@@ -125,9 +139,11 @@ export async function fetchWines(
   if (params.pais)         q.set("pais", params.pais);
   if (params.importador)   q.set("importador", params.importador);
   if (params.source)       q.set("source", params.source);
-  if (params.nota_min != null) q.set("nota_min", String(params.nota_min));
-  if (params.nota_max != null) q.set("nota_max", String(params.nota_max));
-  if (params.safra != null)    q.set("safra", String(params.safra));
+  if (params.nota_min != null)  q.set("nota_min",  String(params.nota_min));
+  if (params.nota_max != null)  q.set("nota_max",  String(params.nota_max));
+  if (params.preco_min != null) q.set("preco_min", String(params.preco_min));
+  if (params.preco_max != null) q.set("preco_max", String(params.preco_max));
+  if (params.safra != null)     q.set("safra", String(params.safra));
   if (params.page != null)     q.set("page", String(params.page));
   if (params.page_size != null) q.set("page_size", String(params.page_size));
   if (params.sort)         q.set("sort", params.sort);
@@ -166,10 +182,19 @@ export async function fetchWineById(
   }
 }
 
+export interface SubmitReviewOpts {
+  resenha?: string;
+  source_name?: string;
+  corpo?: string;
+  acidez?: string;
+  taninos?: string;
+  potencial_evolucao?: string;
+}
+
 export async function submitWineReview(
   wineId: string,
   nota: number,
-  resenha?: string
+  opts?: SubmitReviewOpts,
 ): Promise<WineReview | null> {
   try {
     const headers = await authHeaders();
@@ -177,7 +202,7 @@ export async function submitWineReview(
     const res = await fetch(`${apiBase()}/wines/${wineId}/reviews`, {
       method: "POST",
       headers: { ...headers, "Content-Type": "application/json" },
-      body: JSON.stringify({ nota, resenha }),
+      body: JSON.stringify({ nota, ...opts }),
     });
     if (!res.ok) return null;
     const data = await res.json();
@@ -212,6 +237,14 @@ export interface CreateWinePayload {
   cor?: string;
   uva?: string;
   denominacao?: string;
+  amadurecimento?: string;
+  barrica?: boolean;
+  barrica_meses?: number;
+  barrica_tipo?: string;
+  nivel_doçura?: string;
+  potencial_guarda?: string;
+  temperatura_servico?: string;
+  harmonizacao?: string;
   teor_alcoolico?: string;
   importador?: string;
   preco_real?: string;

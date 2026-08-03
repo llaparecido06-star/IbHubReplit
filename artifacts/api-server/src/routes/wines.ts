@@ -242,12 +242,14 @@ router.get("/wines", async (req: Request, res: Response): Promise<void> => {
   const pais       = (req.query.pais          as string) ?? "";
   const importador = (req.query.importador    as string) ?? "";
   const source     = (req.query.source        as string) ?? "";
-  const notaMin    = req.query.nota_min ? parseInt(req.query.nota_min as string, 10) : null;
-  const notaMax    = req.query.nota_max ? parseInt(req.query.nota_max as string, 10) : null;
+  const notaMin    = req.query.nota_min  ? parseInt(req.query.nota_min  as string, 10)    : null;
+  const notaMax    = req.query.nota_max  ? parseInt(req.query.nota_max  as string, 10)    : null;
+  const precoMin   = req.query.preco_min ? parseFloat(req.query.preco_min as string) : null;
+  const precoMax   = req.query.preco_max ? parseFloat(req.query.preco_max as string) : null;
   const safra      = req.query.safra ? parseInt(req.query.safra as string, 10) : null;
   const page       = Math.max(1, parseInt((req.query.page      as string) ?? "1",  10));
   const pageSize   = Math.min(50, Math.max(1, parseInt((req.query.page_size as string) ?? "20", 10)));
-  const sort       = ((req.query.sort as string) ?? "recent").trim(); // "recent" | "score" | "reviews"
+  const sort       = ((req.query.sort as string) ?? "recent").trim(); // "recent"|"score"|"reviews"|"price_asc"|"price_desc"
   const offset     = (page - 1) * pageSize;
 
   const emptyFacets = { paises: [], tipos: [], importadores: [], sources: [] };
@@ -256,12 +258,14 @@ router.get("/wines", async (req: Request, res: Response): Promise<void> => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   function applyFilters<T extends Record<string, any>>(q_: string, base: T): T {
     let qb = base;
-    if (q_) qb = qb.or(`nome.ilike.%${q_}%,produtor.ilike.%${q_}%,importador.ilike.%${q_}%,pais.ilike.%${q_}%,regiao.ilike.%${q_}%,ean.ilike.%${q_}%,uva.ilike.%${q_}%`);
+    if (q_) qb = qb.or(`nome.ilike.%${q_}%,produtor.ilike.%${q_}%,importador.ilike.%${q_}%,pais.ilike.%${q_}%,regiao.ilike.%${q_}%,denominacao.ilike.%${q_}%,ean.ilike.%${q_}%,uva.ilike.%${q_}%,harmonizacao.ilike.%${q_}%,amadurecimento.ilike.%${q_}%`);
     if (tipo)       qb = qb.eq("tipo", tipo);
     if (cor)        qb = qb.eq("cor", cor);
     if (pais)       qb = qb.ilike("pais", `%${pais}%`);
     if (importador) qb = qb.ilike("importador", `%${importador}%`);
     if (safra)      qb = qb.eq("safra", safra);
+    if (precoMin != null) qb = qb.gte("preco_real", precoMin);
+    if (precoMax != null) qb = qb.lte("preco_real", precoMax);
     return qb;
   }
 
@@ -298,7 +302,31 @@ router.get("/wines", async (req: Request, res: Response): Promise<void> => {
     sources:      unique(sourceRes.data,     "source"),
   };
 
-  // ── Fast path: "recent" — simple paginated query ordered by created_at ───────
+  // ── Fast paths: "recent" / "price_asc" / "price_desc" ──────────────────────
+  if (sort === "price_asc" || sort === "price_desc") {
+    const asc = sort === "price_asc";
+    let query = applyFilters(q,
+      supabaseAdmin.from("wines").select("*", { count: "exact" })
+        .not("preco_real", "is", null)
+        .order("preco_real", { ascending: asc })
+        .range(offset, offset + pageSize - 1),
+    );
+    if (sourceFilterIds) query = query.in("id", sourceFilterIds);
+    const { data: wines, count, error } = await query;
+    if (error) { logger.error({ error }, "GET /wines price sort error"); res.status(500).json({ error: error.message }); return; }
+    const wineIds = (wines ?? []).map((w: { id: string }) => w.id);
+    let pageScores: RawReview[] = [];
+    if (wineIds.length) {
+      const { data: rvData } = await supabaseAdmin.from("wine_reviews").select("wine_id, source, is_official, nota").in("wine_id", wineIds);
+      pageScores = (rvData ?? []) as RawReview[];
+    }
+    res.json({
+      wines: (wines ?? []).map((w: { id: string }) => ({ ...w, scores: buildScores(pageScores, w.id) })),
+      total: count ?? 0, page, page_size: pageSize, facets,
+    });
+    return;
+  }
+
   if (sort === "recent") {
     let query = applyFilters(q,
       supabaseAdmin.from("wines").select("*", { count: "exact" })
@@ -394,7 +422,10 @@ router.post("/wines", async (req: Request, res: Response): Promise<void> => {
   const body = req.body as {
     nome?: string; produtor?: string; safra?: string | number;
     regiao?: string; pais?: string; tipo?: string; cor?: string; uva?: string;
-    denominacao?: string; teor_alcoolico?: string; importador?: string;
+    denominacao?: string; amadurecimento?: string;
+    barrica?: boolean | string; barrica_meses?: number | string; barrica_tipo?: string;
+    nivel_doçura?: string; potencial_guarda?: string; temperatura_servico?: string; harmonizacao?: string;
+    teor_alcoolico?: string; importador?: string;
     preco_real?: string | number; ean?: string;
   };
 
@@ -433,10 +464,18 @@ router.post("/wines", async (req: Request, res: Response): Promise<void> => {
       regiao:         body.regiao?.trim()        || null,
       pais:           body.pais?.trim()           || null,
       tipo,
-      cor:            VALID_CORS.has(body.cor ?? "")  ? body.cor! : null,
-      uva:            body.uva?.trim()            || null,
-      denominacao:    body.denominacao?.trim()    || null,
-      teor_alcoolico: body.teor_alcoolico?.trim() || null,
+      cor:                 VALID_CORS.has(body.cor ?? "") ? body.cor! : null,
+      uva:                 body.uva?.trim()                || null,
+      denominacao:         body.denominacao?.trim()        || null,
+      amadurecimento:      body.amadurecimento?.trim()     || null,
+      barrica:             body.barrica === true || body.barrica === "true" || false,
+      barrica_meses:       body.barrica_meses ? parseInt(String(body.barrica_meses), 10) || null : null,
+      barrica_tipo:        body.barrica_tipo?.trim()       || null,
+      nivel_doçura:        body.nivel_doçura?.trim()       || null,
+      potencial_guarda:    body.potencial_guarda?.trim()   || null,
+      temperatura_servico: body.temperatura_servico?.trim()|| null,
+      harmonizacao:        body.harmonizacao?.trim()       || null,
+      teor_alcoolico:      body.teor_alcoolico?.trim()     || null,
       importador:     body.importador?.trim()     || null,
       preco_real:     preco,
       ean,
@@ -531,7 +570,8 @@ router.post("/wines/:id/reviews", async (req: Request, res: Response): Promise<v
   if (!userId) return;
 
   const { id: wineId } = req.params;
-  const { nota, resenha } = req.body as { nota?: number; resenha?: string };
+  const { nota, resenha, source_name, corpo, acidez, taninos, potencial_evolucao } =
+    req.body as { nota?: number; resenha?: string; source_name?: string; corpo?: string; acidez?: string; taninos?: string; potencial_evolucao?: string };
 
   if (nota === undefined || isNaN(Number(nota)) || nota < 0 || nota > 100) {
     res.status(400).json({ error: "nota deve ser um número entre 0 e 100." });
@@ -545,7 +585,7 @@ router.post("/wines/:id/reviews", async (req: Request, res: Response): Promise<v
     .eq("id", userId)
     .maybeSingle() as { data: { full_name: string | null; username: string | null; avatar_url: string | null } | null };
 
-  const source = profile?.full_name ?? profile?.username ?? "Usuário";
+  const source = source_name?.trim() || profile?.full_name || profile?.username || "Usuário";
 
   // The partial unique index on (wine_id, reviewer_id) WHERE reviewer_id IS NOT NULL
   // cannot be used as a PostgREST onConflict target. Use DELETE + INSERT instead —
@@ -559,12 +599,16 @@ router.post("/wines/:id/reviews", async (req: Request, res: Response): Promise<v
   const { data, error } = await supabaseAdmin
     .from("wine_reviews")
     .insert({
-      wine_id:     wineId,
-      reviewer_id: userId,
+      wine_id:            wineId,
+      reviewer_id:        userId,
       source,
-      is_official: false,
-      nota:        Number(nota),
-      resenha:     resenha?.trim() || null,
+      is_official:        false,
+      nota:               Number(nota),
+      resenha:            resenha?.trim()             || null,
+      corpo:              corpo?.trim()               || null,
+      acidez:             acidez?.trim()              || null,
+      taninos:            taninos?.trim()             || null,
+      potencial_evolucao: potencial_evolucao?.trim()  || null,
     })
     .select()
     .single();
