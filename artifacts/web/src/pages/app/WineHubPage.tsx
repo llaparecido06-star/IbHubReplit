@@ -114,6 +114,9 @@ function WineCard({ wine, onClick }: { wine: Wine; onClick: () => void }) {
             background: GOLD + "18", borderRadius: 6, padding: "2px 7px",
           }}>{wine.tipo}{wine.cor ? ` · ${wine.cor}` : ""}</span>
         )}
+        {wine.uva && (
+          <span style={{ fontSize: 11, color: MUTED }}>🍇 {wine.uva}</span>
+        )}
         {wine.preco_real != null && (
           <span style={{ fontSize: 11, color: MUTED }}>
             R$ {wine.preco_real.toLocaleString("pt-BR", { minimumFractionDigits: 0 })}
