@@ -20,6 +20,7 @@ const ptBR = {
     market: "Mercado",
     chat: "Chat",
     opportunities: "Oportunidades",
+    wines: "Vinhos",
     company: "Empresa",
     profile: "Perfil",
   },

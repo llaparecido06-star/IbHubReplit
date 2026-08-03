@@ -2,7 +2,7 @@ import { Redirect, Tabs } from "expo-router";
 import { Feather } from "@/components/ui/Icon";
 import { useIsDesktop } from "@/components/ui/SidebarNav";
 import React from "react";
-import { Platform, View } from "react-native";
+import { Platform, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
 import { useAuth } from "@/context/AuthContext";
@@ -150,6 +150,16 @@ export default function TabLayout() {
         options={{
           title: t("nav.opportunities"),
           tabBarIcon: ({ color }) => <Feather name="briefcase" size={22} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="wine-ranking"
+        options={{
+          title: t("nav.wines"),
+          href: isCompany ? null : undefined,
+          tabBarIcon: ({ color }) => (
+            <Text style={{ fontSize: 20, lineHeight: 24, color }}>🍷</Text>
+          ),
         }}
       />
       <Tabs.Screen

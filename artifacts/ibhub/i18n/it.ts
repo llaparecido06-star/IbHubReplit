@@ -20,6 +20,7 @@ const it = {
     market: "Mercato",
     chat: "Chat",
     opportunities: "Opportunità",
+    wines: "Vini",
     company: "Azienda",
     profile: "Profilo"
   },
