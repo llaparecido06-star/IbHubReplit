@@ -44,6 +44,11 @@ interface ImportResult {
   skipped: number;
 }
 
+interface DeleteResult {
+  reviews_deleted: number;
+  wines_deleted: number;
+}
+
 export default function WineImportPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [source, setSource] = useState("Revista Adega");
@@ -53,6 +58,13 @@ export default function WineImportPage() {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // Cleanup state
+  const [deleteSource, setDeleteSource] = useState("Revista Adega");
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [deleteResult, setDeleteResult] = useState<DeleteResult | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0] ?? null;
@@ -103,6 +115,32 @@ export default function WineImportPage() {
       setError("Erro de conexão. Tente novamente.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!deleteSource.trim()) return;
+    setDeleteLoading(true);
+    setDeleteError(null);
+    setDeleteResult(null);
+    setConfirmDelete(false);
+    try {
+      const session = await getCachedSession();
+      const res = await fetch(`${API_BASE}/wines/import`, {
+        method: "DELETE",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session?.access_token ?? ""}`,
+        },
+        body: JSON.stringify({ source: deleteSource.trim() }),
+      });
+      const body = await res.json() as DeleteResult & { error?: string };
+      if (!res.ok) setDeleteError(body.error ?? `Erro ${res.status}`);
+      else setDeleteResult(body);
+    } catch {
+      setDeleteError("Erro de conexão. Tente novamente.");
+    } finally {
+      setDeleteLoading(false);
     }
   };
 
@@ -255,6 +293,80 @@ export default function WineImportPage() {
             </div>
           </div>
         )}
+
+        {/* ── Danger zone: limpar importação ── */}
+        <div style={{ marginTop: 48, borderTop: `1px solid ${BORDER}`, paddingTop: 32 }}>
+          <h2 style={{ color: "#e05252", fontSize: 16, fontWeight: 800, margin: "0 0 6px" }}>
+            🗑️ Limpar importação
+          </h2>
+          <p style={{ color: MUTED, fontSize: 13, margin: "0 0 20px" }}>
+            Remove todas as avaliações oficiais de uma fonte e apaga os vinhos que ficarem sem nenhuma review.
+          </p>
+
+          <div style={{ background: DARK, border: "1px solid #4a1f1f", borderRadius: 12, padding: 24 }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-end" }}>
+              <div style={{ flex: "0 0 280px" }}>
+                <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#e05252", letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 8 }}>
+                  Fonte a apagar
+                </label>
+                <input
+                  type="text"
+                  value={deleteSource}
+                  onChange={(e) => { setDeleteSource(e.target.value); setConfirmDelete(false); setDeleteResult(null); setDeleteError(null); }}
+                  placeholder="Ex: Revista Adega"
+                  style={{ width: "100%", boxSizing: "border-box", background: "#0a0c10", border: "1px solid #4a1f1f", borderRadius: 8, color: "#fff", fontSize: 14, padding: "10px 14px", outline: "none" }}
+                />
+              </div>
+
+              {!confirmDelete ? (
+                <button
+                  onClick={() => setConfirmDelete(true)}
+                  disabled={!deleteSource.trim() || deleteLoading}
+                  style={{
+                    flexShrink: 0, background: "#4a1f1f", color: "#e05252",
+                    border: "1px solid #7a2020", borderRadius: 10, padding: "11px 24px",
+                    fontSize: 13, fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase",
+                    cursor: !deleteSource.trim() ? "not-allowed" : "pointer", opacity: !deleteSource.trim() ? 0.5 : 1,
+                  }}
+                >
+                  Apagar importação
+                </button>
+              ) : (
+                <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+                  <span style={{ color: "#e05252", fontSize: 13, fontWeight: 600 }}>
+                    Confirmar apagar &quot;{deleteSource}&quot;?
+                  </span>
+                  <button
+                    onClick={handleDelete}
+                    disabled={deleteLoading}
+                    style={{ background: "#7a2020", color: "#fff", border: "none", borderRadius: 8, padding: "9px 20px", fontSize: 13, fontWeight: 800, cursor: "pointer" }}
+                  >
+                    {deleteLoading ? "Apagando…" : "✓ Confirmar"}
+                  </button>
+                  <button
+                    onClick={() => setConfirmDelete(false)}
+                    style={{ background: "transparent", color: MUTED, border: `1px solid ${BORDER}`, borderRadius: 8, padding: "9px 16px", fontSize: 13, cursor: "pointer" }}
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {deleteError && (
+              <div style={{ marginTop: 16, background: "#1a0a0a", border: "1px solid #6b2020", borderRadius: 8, padding: "12px 16px" }}>
+                <p style={{ color: "#e05252", fontSize: 13, margin: 0 }}>⚠ {deleteError}</p>
+              </div>
+            )}
+
+            {deleteResult && (
+              <div style={{ marginTop: 16, background: "#0f0f0f", border: "1px solid #4a1f1f", borderRadius: 8, padding: "16px 20px", display: "flex", gap: 32, flexWrap: "wrap" }}>
+                <ResultStat label="Avaliações removidas" value={deleteResult.reviews_deleted} color="#e05252" />
+                <ResultStat label="Vinhos removidos"     value={deleteResult.wines_deleted}   color="#f97316" />
+              </div>
+            )}
+          </div>
+        </div>
       </div>
     </AdminShell>
   );

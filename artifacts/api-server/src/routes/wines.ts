@@ -82,6 +82,59 @@ const VALID_CORS  = new Set(["Tinto","Branco","Rosé"]);
 // ── Multer (memory, 10 MB) ────────────────────────────────────────────────────
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
+// ── DELETE /wines/import — Admin: remove all official reviews for a source + orphan wines ──
+router.delete(
+  "/wines/import",
+  async (req: Request, res: Response): Promise<void> => {
+    const adminId = await requireAdmin(req, res);
+    if (!adminId) return;
+
+    const source = ((req.body as { source?: string }).source ?? "").trim();
+    if (!source) {
+      res.status(400).json({ error: "Campo 'source' obrigatório." });
+      return;
+    }
+
+    // 1. Delete official reviews for this source
+    const { data: deletedReviews, error: rvErr } = await supabaseAdmin
+      .from("wine_reviews")
+      .delete()
+      .eq("source", source)
+      .eq("is_official", true)
+      .select("wine_id");
+
+    if (rvErr) {
+      res.status(500).json({ error: rvErr.message });
+      return;
+    }
+
+    const reviews_deleted = deletedReviews?.length ?? 0;
+
+    // 2. Delete wines that no longer have ANY review (official or community)
+    const { data: allReviews } = await supabaseAdmin
+      .from("wine_reviews")
+      .select("wine_id");
+
+    const wineIdsWithReviews = new Set((allReviews ?? []).map((r: { wine_id: string }) => r.wine_id));
+
+    // Collect wine IDs that were linked to the deleted source and now have no other reviews
+    const orphanIds = [...new Set((deletedReviews ?? []).map((r: { wine_id: string }) => r.wine_id))]
+      .filter((id) => !wineIdsWithReviews.has(id));
+
+    let wines_deleted = 0;
+    if (orphanIds.length) {
+      const { error: wineErr } = await supabaseAdmin
+        .from("wines")
+        .delete()
+        .in("id", orphanIds);
+      if (!wineErr) wines_deleted = orphanIds.length;
+    }
+
+    logger.info({ source, reviews_deleted, wines_deleted }, "wines/import DELETE: complete");
+    res.json({ reviews_deleted, wines_deleted });
+  },
+);
+
 // ── POST /wines/import ────────────────────────────────────────────────────────
 router.post(
   "/wines/import",
