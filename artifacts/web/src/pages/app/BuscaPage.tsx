@@ -19,7 +19,7 @@ const PLAN_LABELS: Record<string, { label: string; color: string }> = {
   business:  { label: "Business",  color: "#0d1b2a" },
 };
 
-type Filter = "todos" | "pessoas" | "publicacoes" | "empresas" | "vagas" | "eventos" | "grupos";
+type Filter = "todos" | "pessoas" | "publicacoes" | "empresas" | "vagas" | "eventos" | "grupos" | "vinhos";
 
 interface PersonResult   { id: string; full_name: string | null; username: string | null; avatar_url: string | null; headline: string | null; plan: string | null; }
 interface CompanyResult  { id: string; name: string; avatar_url: string | null; industry: string | null; isCompanyPage?: boolean; }
@@ -27,17 +27,19 @@ interface PostResult     { id: string; content: string; created_at: string; like
 interface VagaResult     { id: string; title: string; description: string | null; company: string | null; location: string | null; contract_type: string | null; created_at: string; }
 interface EventResult    { id: string; title: string; description: string | null; start_date: string; location: string | null; entry_type: string; }
 interface GroupResult    { id: string; name: string; description: string | null; members_count: number; category: string | null; }
+interface WineResult     { id: string; nome: string; produtor: string | null; safra: number | null; tipo: string | null; cor: string | null; pais: string | null; top_score?: number | null; }
 
 interface SearchResults {
   pessoas: PersonResult[]; publicacoes: PostResult[];
   empresas: CompanyResult[]; vagas: VagaResult[];
   eventos: EventResult[]; grupos: GroupResult[];
+  vinhos: WineResult[];
 }
 interface SuggestionState {
   pessoas: PersonResult[]; empresas: CompanyResult[]; publicacoes: PostResult[];
   vagas: VagaResult[]; eventos: EventResult[]; grupos: GroupResult[];
 }
-const EMPTY_RESULTS: SearchResults = { pessoas: [], publicacoes: [], empresas: [], vagas: [], eventos: [], grupos: [] };
+const EMPTY_RESULTS: SearchResults = { pessoas: [], publicacoes: [], empresas: [], vagas: [], eventos: [], grupos: [], vinhos: [] };
 const EMPTY_SUGGESTIONS: SuggestionState = { pessoas: [], empresas: [], publicacoes: [], vagas: [], eventos: [], grupos: [] };
 
 function timeAgo(dateStr: string): string {
@@ -247,6 +249,27 @@ function GroupCard({ g }: { g: GroupResult }) {
   );
 }
 
+function WineCard({ w }: { w: WineResult }) {
+  const [, setLocation] = useLocation();
+  return (
+    <Row onClick={() => setLocation("/app/vinhos")}>
+      <div style={{ width: 44, height: 44, borderRadius: 10, background: WINE + "18", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, flexShrink: 0 }}>🍷</div>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <span style={{ fontSize: 15, fontWeight: 700, color: NAVY, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{w.nome}</span>
+          {w.top_score != null && (
+            <span style={{ background: WINE + "18", color: WINE, borderRadius: 8, padding: "1px 7px", fontSize: 11, fontWeight: 800, flexShrink: 0 }}>{Math.round(w.top_score)}</span>
+          )}
+        </div>
+        {w.produtor && <div style={{ fontSize: 13, color: MUTED, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{w.produtor}</div>}
+        <div style={{ fontSize: 12, color: MUTED, marginTop: 1 }}>
+          {[w.tipo, w.pais].filter(Boolean).join(" · ")}
+        </div>
+      </div>
+    </Row>
+  );
+}
+
 function SuggestionHeader({ label, icon, onVerMais }: { label: string; icon: string; onVerMais?: () => void }) {
   return (
     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 20px 6px", borderBottom: `1px solid ${BORDER}`, background: BG }}>
@@ -299,6 +322,7 @@ export default function BuscaPage() {
     { key: "vagas",       label: "Vagas",        icon: "💼" },
     { key: "eventos",     label: "Eventos",      icon: "📅" },
     { key: "grupos",      label: "Grupos",       icon: "👥" },
+    { key: "vinhos",      label: "Vinhos",       icon: "🍷" },
   ];
 
   const runSearch = useCallback(async (q: string, f: Filter) => {
@@ -358,8 +382,29 @@ export default function BuscaPage() {
       } catch { return { data: [] }; }
     };
 
+    const searchWines = async (): Promise<{ data: WineResult[] }> => {
+      try {
+        const apiBase = (import.meta.env.VITE_API_URL as string | undefined) ?? "";
+        const session = await getCachedSession();
+        const params = new URLSearchParams({ q: trimmed, page_size: String(lim(8)) });
+        const res = await fetch(`${apiBase}/wines?${params}`, {
+          headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {},
+        });
+        if (!res.ok) return { data: [] };
+        const json = await res.json() as { wines?: any[] };
+        return {
+          data: (json.wines ?? []).map((w: any) => ({
+            id: w.id, nome: w.nome, produtor: w.produtor ?? null,
+            safra: w.safra ?? null, tipo: w.tipo ?? null,
+            cor: w.cor ?? null, pais: w.pais ?? null,
+            top_score: w.scores?.[0]?.nota ?? w.scores?.[0]?.avg ?? null,
+          })),
+        };
+      } catch { return { data: [] }; }
+    };
+
     try {
-      const [resP, resPub, resE, resV, resEv, resG] = await Promise.all([
+      const [resP, resPub, resE, resV, resEv, resG, resW] = await Promise.all([
         (isAll || f === "pessoas")
           ? supabase.from("profiles").select("id, full_name, username, avatar_url, headline, plan").or(`full_name.ilike.%${trimmed}%,username.ilike.%${trimmed}%,headline.ilike.%${trimmed}%`).eq("profile_type", "pessoa").neq("id", myId).limit(lim(30))
           : Promise.resolve({ data: [] }),
@@ -374,6 +419,7 @@ export default function BuscaPage() {
         (isAll || f === "grupos")
           ? supabase.from("groups").select("id, name, description, members_count, category").or(`name.ilike.%${trimmed}%,description.ilike.%${trimmed}%`).limit(lim(20))
           : Promise.resolve({ data: [] }),
+        (isAll || f === "vinhos") ? searchWines() : Promise.resolve({ data: [] }),
       ]);
 
       const newEmpresas = (resE.data ?? []) as CompanyResult[];
@@ -384,6 +430,7 @@ export default function BuscaPage() {
         vagas:       (resV.data   ?? []) as VagaResult[],
         eventos:     (resEv.data  ?? []) as EventResult[],
         grupos:      (resG.data   ?? []) as GroupResult[],
+        vinhos:      (resW.data   ?? []) as WineResult[],
       });
 
       // Update follow status for any new companies in search results
@@ -525,7 +572,7 @@ export default function BuscaPage() {
 
   const totalCount =
     results.pessoas.length + results.publicacoes.length + results.empresas.length +
-    results.vagas.length + results.eventos.length + results.grupos.length;
+    results.vagas.length + results.eventos.length + results.grupos.length + results.vinhos.length;
 
   const hasResults = totalCount > 0;
 
@@ -569,6 +616,7 @@ export default function BuscaPage() {
                 vagas:       results.vagas.length,
                 eventos:     results.eventos.length,
                 grupos:      results.grupos.length,
+                vinhos:      results.vinhos.length,
               };
               const cnt = searched ? sectionCount[f.key] : 0;
               return (
@@ -743,6 +791,20 @@ export default function BuscaPage() {
                 <>
                   <SectionHeader label="Grupos" count={results.grupos.length} />
                   {results.grupos.map(g => <GroupCard key={g.id} g={g} />)}
+                </>
+              )}
+              {results.vinhos.length > 0 && (filter === "todos" || filter === "vinhos") && (
+                <>
+                  <SectionHeader label="🍷 Vinhos" count={results.vinhos.length} />
+                  {results.vinhos.map(w => <WineCard key={w.id} w={w} />)}
+                  {filter === "todos" && (
+                    <a
+                      href={`/app/vinhos?q=${encodeURIComponent(query)}`}
+                      style={{ display: "block", textAlign: "center", padding: "12px 20px", fontSize: 12, fontWeight: 600, color: WINE, textDecoration: "none", borderBottom: `1px solid ${BORDER}` }}
+                    >
+                      Ver todos os vinhos →
+                    </a>
+                  )}
                 </>
               )}
             </>

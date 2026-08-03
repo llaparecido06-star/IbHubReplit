@@ -40,7 +40,8 @@ const en = {
       companies: "Companies",
       jobs: "Jobs",
       events: "Events",
-      groups: "Groups"
+      groups: "Groups",
+      wines: "Wines"
     }
   },
   opportunity: {

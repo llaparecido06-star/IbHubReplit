@@ -41,6 +41,7 @@ const ptBR = {
       jobs: "Vagas",
       events: "Eventos",
       groups: "Grupos",
+      wines: "Vinhos",
     },
   },
   opportunity: {

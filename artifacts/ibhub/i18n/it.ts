@@ -40,7 +40,8 @@ const it = {
       companies: "Aziende",
       jobs: "Offerte",
       events: "Eventi",
-      groups: "Gruppi"
+      groups: "Gruppi",
+      wines: "Vini"
     }
   },
   opportunity: {

@@ -34,7 +34,7 @@ const POPULAR_HASHTAGS = [
 
 type Filter =
   | "todos" | "pessoas" | "publicacoes" | "empresas"
-  | "vagas" | "eventos" | "grupos";
+  | "vagas" | "eventos" | "grupos" | "vinhos";
 
 interface PersonResult {
   id: string; full_name: string | null; username: string | null;
@@ -60,10 +60,17 @@ interface GroupResult {
   members_count: number; category: string | null;
 }
 
+interface WineResult {
+  id: string; nome: string; produtor: string | null;
+  tipo: string | null; cor: string | null; pais: string | null;
+  top_score?: number | null;
+}
+
 interface SearchResults {
   pessoas: PersonResult[]; publicacoes: PostResult[];
   empresas: PersonResult[]; vagas: VagaResult[];
   eventos: EventResult[]; grupos: GroupResult[];
+  vinhos: WineResult[];
 }
 
 const PLAN_LABELS: Record<string, string> = {
@@ -86,7 +93,7 @@ function fmtDate(dateStr: string): string {
 
 const EMPTY: SearchResults = {
   pessoas: [], publicacoes: [], empresas: [],
-  vagas: [], eventos: [], grupos: [],
+  vagas: [], eventos: [], grupos: [], vinhos: [],
 };
 
 export default function SearchScreen() {
@@ -158,6 +165,7 @@ export default function SearchScreen() {
     { key: "vagas",       label: t("search.filters.jobs"),      icon: "clipboard" },
     { key: "eventos",     label: t("search.filters.events"),    icon: "calendar" },
     { key: "grupos",      label: t("search.filters.groups"),    icon: "users" },
+    { key: "vinhos",      label: t("search.filters.wines"),     icon: "award" },
   ];
 
   const runSearch = useCallback(async (q: string, f: Filter) => {
@@ -191,7 +199,24 @@ export default function SearchScreen() {
         return { data: enriched };
       };
 
-      const [resP, resPub, resE, resCP, resV, resEv, resG] = await Promise.all([
+      const searchWinesViaApi = async (): Promise<{ data: WineResult[] }> => {
+        const sess = (await getSessionSafe()).data.session;
+        const params = new URLSearchParams({ q: trimmed, page_size: String(lim(8)) });
+        const res = await guardedFetch(`${API_URL}/wines?${params.toString()}`, {
+          headers: sess?.access_token ? { Authorization: `Bearer ${sess.access_token}` } : {},
+        });
+        if (!res.ok) return { data: [] };
+        const json = await res.json() as { wines?: any[] };
+        return {
+          data: (json.wines ?? []).map((w: any) => ({
+            id: w.id, nome: w.nome, produtor: w.produtor ?? null,
+            tipo: w.tipo ?? null, cor: w.cor ?? null, pais: w.pais ?? null,
+            top_score: w.scores?.[0]?.nota ?? w.scores?.[0]?.avg ?? null,
+          })),
+        };
+      };
+
+      const [resP, resPub, resE, resCP, resV, resEv, resG, resW] = await Promise.all([
         (isAll || f === "pessoas")
           ? supabase.from("profiles")
               .select("id, full_name, username, avatar_url, headline, plan")
@@ -237,6 +262,7 @@ export default function SearchScreen() {
               .neq("access", "restrito")
               .limit(lim(20))
           : Promise.resolve({ data: [] }),
+        (isAll || f === "vinhos") ? searchWinesViaApi() : Promise.resolve({ data: [] as WineResult[] }),
       ]);
 
       const mappedPosts: PostResult[] = (resPub.data ?? []).map((p: any) => ({
@@ -280,6 +306,7 @@ export default function SearchScreen() {
         vagas:      (resV.data   ?? []) as VagaResult[],
         eventos:    (resEv.data  ?? []) as EventResult[],
         grupos:     (resG.data   ?? []) as GroupResult[],
+        vinhos:     (resW.data   ?? []) as WineResult[],
       });
     } catch {}
 
@@ -298,7 +325,7 @@ export default function SearchScreen() {
 
   const totalResults =
     results.pessoas.length + results.publicacoes.length + results.empresas.length +
-    results.vagas.length + results.eventos.length + results.grupos.length;
+    results.vagas.length + results.eventos.length + results.grupos.length + results.vinhos.length;
 
   // ── Row renderers ────────────────────────────────────────────────────────────
 
@@ -397,6 +424,33 @@ export default function SearchScreen() {
             <Feather name="tag" size={11} color={colors.mutedForeground} />
             <Text style={[styles.rowUser, { color: colors.mutedForeground }]}>{item.entry_type === "gratuito" ? t("common.free") : t("common.paid")}</Text>
           </View>
+        </View>
+      </View>
+      <Feather name="chevron-right" size={18} color={colors.mutedForeground} />
+    </TouchableOpacity>
+  );
+
+  const WineRow = ({ item }: { item: WineResult }) => (
+    <TouchableOpacity
+      style={[styles.row, { borderBottomColor: colors.border }]}
+      onPress={() => router.push(`/(tabs)/wine-ranking` as any)}
+    >
+      <View style={[styles.iconCircle, { backgroundColor: colors.wine + "18" || "#722f3718" }]}>
+        <Text style={{ fontSize: 22 }}>🍷</Text>
+      </View>
+      <View style={styles.rowBody}>
+        <View style={styles.rowNameRow}>
+          <Text style={[styles.rowName, { color: colors.foreground }]} numberOfLines={1}>{item.nome}</Text>
+          {item.top_score != null && (
+            <View style={{ backgroundColor: "#722f3718", paddingHorizontal: 6, paddingVertical: 2, borderRadius: 8 }}>
+              <Text style={{ fontSize: 11, fontWeight: "800", color: "#722f37" }}>{Math.round(item.top_score)}</Text>
+            </View>
+          )}
+        </View>
+        {item.produtor ? <Text style={[styles.rowSub, { color: colors.mutedForeground }]} numberOfLines={1}>{item.produtor}</Text> : null}
+        <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
+          {item.tipo ? <Text style={[styles.rowUser, { color: colors.mutedForeground }]}>{item.tipo}</Text> : null}
+          {item.pais ? <Text style={[styles.rowUser, { color: colors.mutedForeground }]}>{item.tipo ? `· ${item.pais}` : item.pais}</Text> : null}
         </View>
       </View>
       <Feather name="chevron-right" size={18} color={colors.mutedForeground} />
@@ -557,6 +611,14 @@ export default function SearchScreen() {
         </View>
       );
     }
+    if (results.vinhos.length > 0) {
+      sections.push(
+        <View key="vinhos">
+          <SectionHeader label={t("search.filters.wines")} icon="award" count={results.vinhos.length} filterKey="vinhos" />
+          {results.vinhos.map(w => <WineRow key={w.id} item={w} />)}
+        </View>
+      );
+    }
 
     return <>{sections}</>;
   };
@@ -571,6 +633,7 @@ export default function SearchScreen() {
     if (filter === "vagas")       return results.vagas.length      ? <>{results.vagas.map(v      => <VagaRow   key={v.id} item={v} />)}</> : renderNoResults();
     if (filter === "eventos")     return results.eventos.length    ? <>{results.eventos.map(e    => <EventRow  key={e.id} item={e} />)}</> : renderNoResults();
     if (filter === "grupos")      return results.grupos.length     ? <>{results.grupos.map(g     => <GroupRow  key={g.id} item={g} />)}</> : renderNoResults();
+    if (filter === "vinhos")      return results.vinhos.length     ? <>{results.vinhos.map(w     => <WineRow   key={w.id} item={w} />)}</> : renderNoResults();
     return null;
   };
 

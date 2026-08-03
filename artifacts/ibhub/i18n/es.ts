@@ -41,6 +41,7 @@ const es = {
       jobs: "Empleos",
       events: "Eventos",
       groups: "Grupos",
+      wines: "Vinos",
     },
   },
   opportunity: {
