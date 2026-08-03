@@ -422,23 +422,18 @@ export default function WineDetailPage() {
             )}
           </h2>
 
-          {/* My review form */}
-          {session ? (
-            <ReviewForm
-              wineId={wine.id}
-              existing={myReview}
-              onSaved={(saved) => {
-                setReviews((prev) => {
-                  const withoutMine = prev.filter((r) => r.is_official || r.reviewer_id !== user?.id);
-                  return [...withoutMine.filter((r) => r.is_official), saved, ...withoutMine.filter((r) => !r.is_official)];
-                });
-              }}
-              onDeleted={() => setReviews((prev) => prev.filter((r) => r.is_official || r.reviewer_id !== user?.id))}
-            />
-          ) : (
+          {/* CTA nudge — full form is in the header modal */}
+          {!session && (
             <div style={{ background: BG, border: `1px solid ${BORDER}`, borderRadius: 12, padding: 16, textAlign: "center", marginBottom: 16 }}>
               <p style={{ margin: 0, fontSize: 13, color: MUTED }}>
                 <a href="/login" style={{ color: GOLD, fontWeight: 700 }}>Entre na sua conta</a> para avaliar este vinho.
+              </p>
+            </div>
+          )}
+          {session && !myReview && (
+            <div style={{ background: BG, border: `1px solid ${BORDER}`, borderRadius: 12, padding: 14, textAlign: "center", marginBottom: 16 }}>
+              <p style={{ margin: 0, fontSize: 13, color: MUTED }}>
+                Use o botão <strong style={{ color: NAVY }}>⭐ Avaliar este vinho</strong> acima para registrar sua nota.
               </p>
             </div>
           )}
