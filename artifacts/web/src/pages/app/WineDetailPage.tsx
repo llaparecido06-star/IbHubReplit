@@ -289,7 +289,7 @@ export default function WineDetailPage() {
     setLoading(true);
     fetchWineById(id).then((data) => {
       if (data) {
-        setWine(data.wine);
+        setWine({ ...data.wine, scores: data.wine.scores ?? [] });
         setReviews(data.reviews);
         // Look up importer company page
         if (data.wine.importador) {

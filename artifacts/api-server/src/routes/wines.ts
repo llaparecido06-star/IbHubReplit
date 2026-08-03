@@ -561,7 +561,18 @@ router.get("/wines/:id", async (req: Request, res: Response): Promise<void> => {
     return;
   }
 
-  res.json({ wine: wineRes.data, reviews: reviewsRes.data ?? [] });
+  // Build scores from the fetched reviews so the detail page has the same
+  // shape as the list endpoint (wine.scores is always an array, never undefined).
+  const reviewsData = reviewsRes.data ?? [];
+  const rawForScores: RawReview[] = reviewsData.map((r: any) => ({
+    wine_id: id,
+    source: r.source as string,
+    is_official: r.is_official as boolean,
+    nota: r.nota as number,
+  }));
+  const scores = buildScores(rawForScores, id);
+
+  res.json({ wine: { ...wineRes.data, scores }, reviews: reviewsData });
 });
 
 // ── POST /wines/:id/reviews ───────────────────────────────────────────────────
