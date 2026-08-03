@@ -4,9 +4,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import {
   WineEntry,
   fetchWineCellar,
-  addWineEntry,
   deleteWineEntry,
-  updateWineEntry,
   CompanyProduct,
   fetchCompanyProducts,
   createCompanyProduct,
@@ -15,6 +13,7 @@ import {
   uploadWineImage,
 } from "@/services/api";
 import type { ActiveCompany } from "@/context/AuthContext";
+import { AddWineModal, STATUS_OPTIONS } from "@/components/AddWineModal";
 
 const GOLD = "#c9a84c";
 const NAVY = "#0d1b2a";
@@ -30,13 +29,6 @@ const FILTER_OPTIONS = [
   { key: "wishlist" as FilterKey, label: "Wishlist" },
 ];
 
-const STATUS_OPTIONS: { key: WineStatus; label: string }[] = [
-  { key: "adega", label: "Na Adega" },
-  { key: "consumido", label: "Consumido" },
-  { key: "presenteado", label: "Presenteado" },
-  { key: "wishlist", label: "Wishlist" },
-];
-
 const statusColors: Record<WineStatus, { bg: string; color: string }> = {
   adega: { bg: `${GOLD}18`, color: GOLD },
   consumido: { bg: "#f2f3f5", color: "#8a93a2" },
@@ -44,42 +36,7 @@ const statusColors: Record<WineStatus, { bg: string; color: string }> = {
   wishlist: { bg: "#fff7ed", color: "#f59e0b" },
 };
 
-function StarRating({ value, onChange }: { value: number; onChange: (v: number) => void }) {
-  return (
-    <div style={{ display: "flex", gap: 4 }}>
-      {[1, 2, 3, 4, 5].map((s) => (
-        <span
-          key={s}
-          onClick={() => onChange(s)}
-          style={{ fontSize: 22, cursor: "pointer", color: s <= value ? GOLD : "#e8eaed" }}
-        >★</span>
-      ))}
-    </div>
-  );
-}
 
-const emptyForm = () => ({
-  name: "",
-  producer: "",
-  vintage: "",
-  region: "",
-  country: "",
-  grape: "",
-  ean: "",
-  qty: "1",
-  price: "",
-  buy_date: "",
-  drink_by: "",
-  storage: "",
-  notes: "",
-  aroma: "",
-  sabor: "",
-  harmonizacao: "",
-  score_100: "" as string,
-  rating: 0,
-  status: "adega" as WineStatus,
-  is_private: true,
-});
 
 // ─── PORTFOLIO MANAGER (Company Mode) ────────────────────────────────────────
 
@@ -383,12 +340,10 @@ export default function AdegaPage() {
 
   const [wines, setWines] = useState<WineEntry[]>([]);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
   const [filter, setFilter] = useState<FilterKey>("todos");
   const [search, setSearch] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [editingWine, setEditingWine] = useState<WineEntry | null>(null);
-  const [form, setForm] = useState(emptyForm());
 
   const load = useCallback(async () => {
     if (!user?.id) return;
@@ -400,68 +355,11 @@ export default function AdegaPage() {
 
   useEffect(() => { load(); }, [load]);
 
-  const parseDateBR = (str: string): string | null => {
-    if (!str.trim()) return null;
-    if (/^\d{4}-\d{2}-\d{2}$/.test(str.trim())) return str.trim();
-    const parts = str.trim().split("/");
-    if (parts.length === 3) {
-      const [d, m, y] = parts;
-      if (d && m && y && y.length === 4) return `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
-    }
-    return null;
-  };
-
-  const canSave = form.name.trim().length > 0 && form.grape.trim().length > 0 && form.vintage.trim().length > 0 && form.ean.trim().length > 0;
-
-  const handleAdd = async () => {
-    if (!form.name.trim()) { alert("Informe o nome do vinho."); return; }
-    if (!form.grape.trim()) { alert("Informe a uva/casta do vinho."); return; }
-    if (!form.vintage.trim()) { alert("Informe a safra do vinho."); return; }
-    if (!form.ean.trim()) { alert("Informe o EAN/código de barras do vinho."); return; }
-    if (!user?.id) return;
-
-    const buyDate = parseDateBR(form.buy_date);
-    const drinkBy = parseDateBR(form.drink_by);
-
-    if (form.buy_date.trim() && !buyDate) { alert("Data de compra inválida. Use dd/mm/aaaa."); return; }
-    if (form.drink_by.trim() && !drinkBy) { alert("'Beber até' inválido. Use dd/mm/aaaa."); return; }
-
-    setSaving(true);
-    try {
-      const entry = await addWineEntry({
-        user_id: user.id,
-        name: form.name.trim(),
-        producer: form.producer.trim() || null,
-        vintage: form.vintage.trim() || null,
-        region: form.region.trim() || null,
-        country: form.country.trim() || null,
-        grape: form.grape.trim() || null,
-        ean: form.ean.trim() || null,
-        qty: Math.max(1, parseInt(form.qty) || 1),
-        price: form.price.trim() ? parseFloat(form.price.replace(",", ".")) : null,
-        buy_date: buyDate,
-        drink_by: drinkBy,
-        storage: form.storage.trim() || null,
-        notes: form.notes.trim() || null,
-        aroma: form.aroma.trim() || null,
-        sabor: form.sabor.trim() || null,
-        harmonizacao: form.harmonizacao.trim() || null,
-        score_100: form.score_100 ? Math.max(0, Math.min(100, parseInt(form.score_100) || 0)) : null,
-        rating: form.rating,
-        status: form.status,
-        is_private: form.is_private,
-      });
-      if (entry) {
-        setWines((prev) => [entry, ...prev]);
-        setForm(emptyForm());
-        setShowForm(false);
-      } else {
-        alert("Não foi possível salvar o vinho. Tente novamente.");
-      }
-    } catch {
-      alert("Erro inesperado. Tente novamente.");
-    } finally {
-      setSaving(false);
+  const handleWineSaved = (entry: WineEntry) => {
+    if (editingWine) {
+      setWines((prev) => prev.map((w) => w.id === editingWine.id ? entry : w));
+    } else {
+      setWines((prev) => [entry, ...prev]);
     }
   };
 
@@ -473,87 +371,12 @@ export default function AdegaPage() {
 
   const startEdit = (wine: WineEntry) => {
     setEditingWine(wine);
-    setForm({
-      name: wine.name,
-      producer: wine.producer ?? "",
-      vintage: wine.vintage ?? "",
-      region: wine.region ?? "",
-      country: wine.country ?? "",
-      grape: wine.grape ?? "",
-      ean: wine.ean ?? "",
-      qty: String(wine.qty),
-      price: wine.price != null ? String(wine.price) : "",
-      buy_date: wine.buy_date ? wine.buy_date.split("T")[0] : "",
-      drink_by: wine.drink_by ? wine.drink_by.split("T")[0] : "",
-      storage: wine.storage ?? "",
-      notes: wine.notes ?? "",
-      aroma: wine.aroma ?? "",
-      sabor: wine.sabor ?? "",
-      harmonizacao: wine.harmonizacao ?? "",
-      score_100: wine.score_100 != null ? String(wine.score_100) : "",
-      rating: wine.rating,
-      status: wine.status as WineStatus,
-      is_private: wine.is_private,
-    });
     setShowForm(true);
-  };
-
-  const handleUpdate = async () => {
-    if (!editingWine || !form.name.trim()) { alert("Informe o nome do vinho."); return; }
-    if (!form.grape.trim()) { alert("Informe a uva/casta do vinho."); return; }
-    if (!form.vintage.trim()) { alert("Informe a safra do vinho."); return; }
-    if (!form.ean.trim()) { alert("Informe o EAN/código de barras do vinho."); return; }
-
-    const buyDate = parseDateBR(form.buy_date);
-    const drinkBy = parseDateBR(form.drink_by);
-
-    if (form.buy_date.trim() && !buyDate) { alert("Data de compra inválida. Use dd/mm/aaaa."); return; }
-    if (form.drink_by.trim() && !drinkBy) { alert("'Beber até' inválido. Use dd/mm/aaaa."); return; }
-
-    setSaving(true);
-    const patch: Partial<WineEntry> = {
-      name: form.name.trim(),
-      producer: form.producer.trim() || null,
-      vintage: form.vintage.trim() || null,
-      region: form.region.trim() || null,
-      country: form.country.trim() || null,
-      grape: form.grape.trim() || null,
-      ean: form.ean.trim() || null,
-      qty: Math.max(1, parseInt(form.qty) || 1),
-      price: form.price.trim() ? parseFloat(form.price.replace(",", ".")) : null,
-      buy_date: buyDate,
-      drink_by: drinkBy,
-      storage: form.storage.trim() || null,
-      notes: form.notes.trim() || null,
-      aroma: form.aroma.trim() || null,
-      sabor: form.sabor.trim() || null,
-      harmonizacao: form.harmonizacao.trim() || null,
-      score_100: form.score_100 ? Math.max(0, Math.min(100, parseInt(form.score_100) || 0)) : null,
-      rating: form.rating,
-      status: form.status,
-      is_private: form.is_private,
-    };
-    try {
-      const ok = await updateWineEntry(editingWine.id, patch);
-      if (ok) {
-        setWines((prev) => prev.map((w) => w.id === editingWine.id ? { ...w, ...patch } : w));
-        setEditingWine(null);
-        setForm(emptyForm());
-        setShowForm(false);
-      } else {
-        alert("Não foi possível atualizar o vinho. Tente novamente.");
-      }
-    } catch {
-      alert("Erro inesperado. Tente novamente.");
-    } finally {
-      setSaving(false);
-    }
   };
 
   const closeModal = () => {
     setShowForm(false);
     setEditingWine(null);
-    setForm(emptyForm());
   };
 
   const filtered = wines.filter((w) => {
@@ -771,174 +594,13 @@ export default function AdegaPage() {
 
       {/* Add/Edit Wine Modal */}
       {showForm && (
-        <div
-          style={{ position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.45)", zIndex: 1000, display: "flex", alignItems: "flex-end", justifyContent: "center" }}
-          onClick={closeModal}
-        >
-          <div
-            style={{
-              backgroundColor: "#fff",
-              borderRadius: "22px 22px 0 0",
-              width: "100%",
-              maxWidth: 700,
-              maxHeight: "90vh",
-              overflowY: "auto",
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div style={{ padding: "24px 28px", borderBottom: "1px solid #e8eaed", display: "flex", justifyContent: "space-between", alignItems: "center", position: "sticky", top: 0, backgroundColor: "#fff" }}>
-              <h2 style={{ margin: 0, fontSize: 20, fontWeight: 800, color: NAVY }}>{editingWine ? "Editar Vinho" : "Adicionar Vinho"}</h2>
-              <button onClick={closeModal} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 20, color: "#aaa" }}>✕</button>
-            </div>
-            <div style={{ padding: "24px 28px 40px", display: "flex", flexDirection: "column", gap: 12 }}>
-              <small style={{ color: GOLD, fontSize: 11 }}>* Campos obrigatórios</small>
-              <input
-                value={form.name}
-                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                placeholder="Nome do vinho *"
-                style={reqInputStyle}
-              />
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                <input value={form.grape} onChange={(e) => setForm((f) => ({ ...f, grape: e.target.value }))} placeholder="Uva/Casta *" style={reqInputStyle} />
-                <input value={form.vintage} onChange={(e) => setForm((f) => ({ ...f, vintage: e.target.value }))} placeholder="Safra *" style={reqInputStyle} />
-              </div>
-              <input value={form.ean} onChange={(e) => setForm((f) => ({ ...f, ean: e.target.value }))} placeholder="EAN / Código de Barras *" style={reqInputStyle} />
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                <input value={form.producer} onChange={(e) => setForm((f) => ({ ...f, producer: e.target.value }))} placeholder="Produtor" style={inputStyle} />
-                <input value={form.country} onChange={(e) => setForm((f) => ({ ...f, country: e.target.value }))} placeholder="País" style={inputStyle} />
-              </div>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                <input value={form.region} onChange={(e) => setForm((f) => ({ ...f, region: e.target.value }))} placeholder="Região" style={inputStyle} />
-              </div>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                <input value={form.qty} onChange={(e) => setForm((f) => ({ ...f, qty: e.target.value }))} placeholder="Quantidade" type="number" style={inputStyle} />
-                <input value={form.price} onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))} placeholder="Preço de compra (R$)" style={inputStyle} />
-              </div>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                <div>
-                  <label style={{ fontSize: 12, color: "#8a93a2", display: "block", marginBottom: 4 }}>Data de compra</label>
-                  <input value={form.buy_date} onChange={(e) => setForm((f) => ({ ...f, buy_date: e.target.value }))} placeholder="dd/mm/aaaa" style={inputStyle} />
-                </div>
-                <div>
-                  <label style={{ fontSize: 12, color: "#8a93a2", display: "block", marginBottom: 4 }}>Beber até</label>
-                  <input value={form.drink_by} onChange={(e) => setForm((f) => ({ ...f, drink_by: e.target.value }))} placeholder="dd/mm/aaaa" style={inputStyle} />
-                </div>
-              </div>
-              <input value={form.storage} onChange={(e) => setForm((f) => ({ ...f, storage: e.target.value }))} placeholder="Local de armazenamento" style={inputStyle} />
-              <textarea
-                value={form.notes}
-                onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
-                placeholder="Notas de degustação"
-                rows={3}
-                style={{ ...inputStyle, resize: "vertical", fontFamily: "inherit" }}
-              />
-
-              <div style={{ borderTop: `1px solid #e8eaed`, paddingTop: 12, marginTop: 4 }}>
-                <label style={{ fontSize: 13, fontWeight: 700, color: NAVY, display: "block", marginBottom: 10 }}>Avaliação Sensorial</label>
-                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                  <input
-                    value={form.aroma}
-                    onChange={(e) => setForm((f) => ({ ...f, aroma: e.target.value }))}
-                    placeholder="Aroma (ex: frutado, floral, amadeirado)"
-                    style={inputStyle}
-                  />
-                  <input
-                    value={form.sabor}
-                    onChange={(e) => setForm((f) => ({ ...f, sabor: e.target.value }))}
-                    placeholder="Sabor / Paladar (ex: encorpado, taninos macios)"
-                    style={inputStyle}
-                  />
-                  <input
-                    value={form.harmonizacao}
-                    onChange={(e) => setForm((f) => ({ ...f, harmonizacao: e.target.value }))}
-                    placeholder="Harmonização (ex: carnes vermelhas, queijos)"
-                    style={inputStyle}
-                  />
-                  <input
-                    value={form.score_100}
-                    onChange={(e) => {
-                      const v = e.target.value.replace(/\D/g, "").slice(0, 3);
-                      setForm((f) => ({ ...f, score_100: v }));
-                    }}
-                    placeholder="Pontuação 0–100"
-                    inputMode="numeric"
-                    style={inputStyle}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label style={{ fontSize: 13, fontWeight: 600, color: NAVY, display: "block", marginBottom: 8 }}>Avaliação:</label>
-                <StarRating value={form.rating} onChange={(v) => setForm((f) => ({ ...f, rating: v }))} />
-              </div>
-
-              <div>
-                <label style={{ fontSize: 13, fontWeight: 600, color: NAVY, display: "block", marginBottom: 8 }}>Status:</label>
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  {STATUS_OPTIONS.map((s) => (
-                    <button
-                      key={s.key}
-                      onClick={() => setForm((f) => ({ ...f, status: s.key }))}
-                      style={{
-                        padding: "6px 14px",
-                        borderRadius: 20,
-                        border: `1px solid ${form.status === s.key ? GOLD : "#e8eaed"}`,
-                        backgroundColor: form.status === s.key ? GOLD : "#fff",
-                        color: form.status === s.key ? "#fff" : "#555",
-                        fontSize: 13,
-                        fontWeight: form.status === s.key ? 700 : 500,
-                        cursor: "pointer",
-                      }}
-                    >{s.label}</button>
-                  ))}
-                </div>
-              </div>
-
-              <button
-                onClick={() => setForm((f) => ({ ...f, is_private: !f.is_private }))}
-                style={{ display: "flex", alignItems: "center", gap: 8, background: "none", border: "none", cursor: "pointer", fontSize: 13, color: "#555" }}
-              >
-                {form.is_private ? "🔒" : "👁️"}
-                {form.is_private ? "Apenas para você" : "Visível para conexões"}
-              </button>
-
-              <button
-                onClick={editingWine ? handleUpdate : handleAdd}
-                disabled={saving || !canSave}
-                style={{
-                  padding: "14px 0",
-                  backgroundColor: saving || !canSave ? "#ccc" : GOLD,
-                  color: "#fff",
-                  border: "none",
-                  borderRadius: 12,
-                  fontSize: 15,
-                  fontWeight: 800,
-                  cursor: saving || !canSave ? "not-allowed" : "pointer",
-                  marginTop: 8,
-                  opacity: !canSave ? 0.7 : 1,
-                }}
-              >{saving ? "Salvando..." : editingWine ? "✓ Atualizar Vinho" : "✓ Salvar Vinho"}</button>
-            </div>
-          </div>
-        </div>
+        <AddWineModal
+          editingWine={editingWine}
+          onClose={closeModal}
+          onSaved={(entry) => { handleWineSaved(entry); closeModal(); }}
+        />
       )}
     </AppShell>
   );
 }
 
-const inputStyle: React.CSSProperties = {
-  width: "100%",
-  padding: "10px 14px",
-  border: "1px solid #e8eaed",
-  borderRadius: 10,
-  fontSize: 14,
-  outline: "none",
-  backgroundColor: "#fff",
-  boxSizing: "border-box",
-  fontFamily: "inherit",
-};
-
-const reqInputStyle: React.CSSProperties = {
-  ...inputStyle,
-  border: `1px solid ${GOLD}`,
-};

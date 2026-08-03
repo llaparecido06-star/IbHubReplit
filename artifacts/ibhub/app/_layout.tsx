@@ -9,7 +9,7 @@ import {
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { Stack, useRouter, usePathname, useSegments, type Href } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Platform, StyleSheet, Text, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -87,34 +87,47 @@ function UnreadSyncer() {
 }
 
 // ── Push notification deep-link handler ──────────────────────────────────────
-function navigateDeepLink(router: ReturnType<typeof useRouter>, deepLink: string) {
-  // Only allow absolute paths starting with "/" to prevent open redirects
-  if (!deepLink.startsWith("/")) return;
-  router.push(deepLink as Href);
-}
-
 function PushNotificationHandler() {
   const router = useRouter();
   const { user } = useAuth();
 
+  // On Android, both getLastNotificationResponseAsync() (cold-start path) and
+  // addNotificationResponseReceivedListener (live path) can fire for the SAME
+  // notification tap when the app was killed and re-launched by a notification.
+  // Two rapid router.push() calls while a native transition is in progress
+  // corrupt the Android back-stack and crash the app ("o app fechou").
+  //
+  // Fix: deduplicate by deepLink URL within a 2-second window.  The first
+  // caller wins; the second is a no-op.  A setTimeout(0) defers each push
+  // past any in-flight navigation transition so the native stack is settled.
+  const lastNavRef = useRef<{ deepLink: string; at: number } | null>(null);
+
+  const doNavigate = useCallback((deepLink: string) => {
+    if (!deepLink.startsWith("/")) return;
+    const now = Date.now();
+    // Suppress duplicate: same path within 2 s
+    if (lastNavRef.current?.deepLink === deepLink && now - lastNavRef.current.at < 2_000) return;
+    lastNavRef.current = { deepLink, at: now };
+    // Defer past any in-progress transition (critical on Android cold-start)
+    setTimeout(() => {
+      try { router.push(deepLink as Href); } catch { /* navigation state not ready */ }
+    }, 0);
+  }, [router]);
+
   useEffect(() => {
     if (!user?.id) return;
+    // Reset dedup on new login so fresh sessions re-act on pending notifications
+    lastNavRef.current = null;
 
-    // Handle cold-start: app was launched by tapping a notification.
+    // Cold-start path: app was launched by tapping a notification.
     // Token registration (requestPermissionsAsync) is intentionally NOT done
     // here — it is done in the feed screen after navigation has settled, so
     // the OS permission dialog never appears mid-onboarding.
-    //
-    // This handler is the SOLE owner of cold-start deep links: it reads the
-    // last notification response once the authenticated user is available and
-    // navigates to the deep-link destination.
     const handleLastResponse = async () => {
       try {
         // Race against a 1.5 s timeout — getLastNotificationResponseAsync() can
         // hang indefinitely on Android when Google Play Services is unavailable
-        // or push permissions have not been granted. Without the timeout, this
-        // async call becomes an orphan that could deep-link navigate unexpectedly
-        // whenever it finally resolves (potentially after logout/re-login).
+        // or push permissions have not been granted.
         const response = await Promise.race([
           SafeNotifications.getLastNotificationResponseAsync(),
           new Promise<null>((resolve) => setTimeout(() => resolve(null), 1_500)),
@@ -122,9 +135,7 @@ function PushNotificationHandler() {
         if (response) {
           const data = response.notification.request.content.data ?? {};
           const deepLink = (data as { deepLink?: string }).deepLink;
-          if (deepLink && typeof deepLink === "string") {
-            navigateDeepLink(router, deepLink);
-          }
+          if (deepLink && typeof deepLink === "string") doNavigate(deepLink);
         }
       } catch {
         // Not available in Expo Go
@@ -133,17 +144,19 @@ function PushNotificationHandler() {
 
     handleLastResponse();
 
-    // Listen for notification taps while app is foregrounded/backgrounded
+    // Live path: notification tap while app is foregrounded/backgrounded
     const sub = SafeNotifications.addNotificationResponseReceivedListener((response) => {
-      const data = response.notification.request.content.data ?? {};
-      const deepLink = (data as { deepLink?: string }).deepLink;
-      if (deepLink && typeof deepLink === "string") {
-        navigateDeepLink(router, deepLink);
+      try {
+        const data = response.notification.request.content.data ?? {};
+        const deepLink = (data as { deepLink?: string }).deepLink;
+        if (deepLink && typeof deepLink === "string") doNavigate(deepLink);
+      } catch {
+        // Safety net — never let a notification handler crash the app
       }
     });
 
     return () => sub.remove();
-  }, [user?.id]);
+  }, [user?.id, doNavigate]);
 
   return null;
 }

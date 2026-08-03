@@ -45,9 +45,12 @@ const IOS_VOID_NOTIFICATIONS_DISABLED = Platform.OS === "ios";
 
 type PermissionResult = { status: string };
 type Subscription = { remove: () => void };
-type NotificationResponse = {
+export type NotificationResponse = {
   notification: {
     request: {
+      /** Unique identifier for this notification request — used to deduplicate
+       *  double-fire on Android (cold-start + live-listener race). */
+      identifier: string;
       content: {
         data: Record<string, unknown>;
       };
