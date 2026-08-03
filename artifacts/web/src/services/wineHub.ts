@@ -133,14 +133,20 @@ export async function fetchWines(
 
   const empty: FetchWinesResult = {
     wines: [], total: 0, page: 1, page_size: 20,
-    facets: { paises: [], tipos: [], cores: [], importadores: [], sources: [] },
+    facets: { paises: [], tipos: [], cores: [], importadores: [], sources: [] } as WineFacets,
   };
 
   try {
     const headers = await authHeaders();
     const res = await fetch(`${apiBase()}/wines?${q.toString()}`, { headers });
     if (!res.ok) return empty;
-    return res.json();
+    const data = await res.json();
+    // Normalise facets — older server responses may not include all keys
+    data.facets = {
+      paises: [], tipos: [], cores: [], importadores: [], sources: [],
+      ...data.facets,
+    };
+    return data;
   } catch {
     return empty;
   }

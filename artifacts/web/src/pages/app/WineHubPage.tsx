@@ -162,7 +162,7 @@ function FilterChip({ label, active, onClick }: { label: string; active: boolean
 // ── FilterSelect ──────────────────────────────────────────────────────────────
 function FilterSelect({
   label, value, options, onChange,
-}: { label: string; value: string; options: string[]; onChange: (v: string) => void }) {
+}: { label: string; value: string; options?: string[]; onChange: (v: string) => void }) {
   return (
     <select
       value={value}
@@ -175,7 +175,7 @@ function FilterSelect({
       }}
     >
       <option value="">{label}</option>
-      {options.map((o) => <option key={o} value={o}>{o}</option>)}
+      {(options ?? []).map((o) => <option key={o} value={o}>{o}</option>)}
     </select>
   );
 }
