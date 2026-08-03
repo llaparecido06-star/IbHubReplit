@@ -82,6 +82,46 @@ const VALID_CORS  = new Set(["Tinto","Branco","Rosé"]);
 // ── Multer (memory, 10 MB) ────────────────────────────────────────────────────
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
+// ── GET /wines/import/history — Admin: list official import sources with counts ──
+router.get(
+  "/wines/import/history",
+  async (req: Request, res: Response): Promise<void> => {
+    const adminId = await requireAdmin(req, res);
+    if (!adminId) return;
+
+    const { data, error } = await supabaseAdmin
+      .from("wine_reviews")
+      .select("source, wine_id, created_at")
+      .eq("is_official", true)
+      .order("created_at", { ascending: false });
+
+    if (error) { res.status(500).json({ error: error.message }); return; }
+
+    // Group by source
+    const map = new Map<string, { source: string; review_count: number; wine_ids: Set<string>; latest: string }>();
+    for (const row of (data ?? []) as { source: string; wine_id: string; created_at: string }[]) {
+      if (!map.has(row.source)) {
+        map.set(row.source, { source: row.source, review_count: 0, wine_ids: new Set(), latest: row.created_at });
+      }
+      const entry = map.get(row.source)!;
+      entry.review_count++;
+      entry.wine_ids.add(row.wine_id);
+      if (row.created_at > entry.latest) entry.latest = row.created_at;
+    }
+
+    const history = [...map.values()]
+      .sort((a, b) => b.latest.localeCompare(a.latest))
+      .map(({ source, review_count, wine_ids, latest }) => ({
+        source,
+        review_count,
+        wine_count: wine_ids.size,
+        latest,
+      }));
+
+    res.json({ history });
+  },
+);
+
 // ── DELETE /wines/import — Admin: remove all official reviews for a source + orphan wines ──
 router.delete(
   "/wines/import",

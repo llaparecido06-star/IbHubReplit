@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AdminShell } from "@/components/layout/AdminShell";
 import { getCachedSession } from "@/lib/supabase";
 
@@ -49,6 +49,13 @@ interface DeleteResult {
   wines_deleted: number;
 }
 
+interface HistoryEntry {
+  source: string;
+  review_count: number;
+  wine_count: number;
+  latest: string;
+}
+
 export default function WineImportPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [source, setSource] = useState("Revista Adega");
@@ -59,12 +66,12 @@ export default function WineImportPage() {
   const [result, setResult] = useState<ImportResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Cleanup state
-  const [deleteSource, setDeleteSource] = useState("Revista Adega");
+  // History state
+  const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [deleteSource, setDeleteSource] = useState<string | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
-  const [deleteResult, setDeleteResult] = useState<DeleteResult | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0] ?? null;
@@ -118,25 +125,37 @@ export default function WineImportPage() {
     }
   };
 
-  const handleDelete = async () => {
-    if (!deleteSource.trim()) return;
+  const loadHistory = useCallback(async () => {
+    setHistoryLoading(true);
+    try {
+      const session = await getCachedSession();
+      const res = await fetch(`${API_BASE}/wines/import/history`, {
+        headers: { Authorization: `Bearer ${session?.access_token ?? ""}` },
+      });
+      if (res.ok) {
+        const body = await res.json() as { history: { source: string; review_count: number; wine_count: number; latest: string }[] };
+        setHistory(body.history ?? []);
+      }
+    } catch { /* silent */ } finally {
+      setHistoryLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { loadHistory(); }, [loadHistory]);
+
+  const handleDelete = async (src: string) => {
     setDeleteLoading(true);
     setDeleteError(null);
-    setDeleteResult(null);
-    setConfirmDelete(false);
     try {
       const session = await getCachedSession();
       const res = await fetch(`${API_BASE}/wines/import`, {
         method: "DELETE",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${session?.access_token ?? ""}`,
-        },
-        body: JSON.stringify({ source: deleteSource.trim() }),
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session?.access_token ?? ""}` },
+        body: JSON.stringify({ source: src }),
       });
       const body = await res.json() as DeleteResult & { error?: string };
       if (!res.ok) setDeleteError(body.error ?? `Erro ${res.status}`);
-      else setDeleteResult(body);
+      else { setDeleteSource(null); await loadHistory(); }
     } catch {
       setDeleteError("Erro de conexão. Tente novamente.");
     } finally {
@@ -294,78 +313,96 @@ export default function WineImportPage() {
           </div>
         )}
 
-        {/* ── Danger zone: limpar importação ── */}
+        {/* ── Histórico de importações ── */}
         <div style={{ marginTop: 48, borderTop: `1px solid ${BORDER}`, paddingTop: 32 }}>
-          <h2 style={{ color: "#e05252", fontSize: 16, fontWeight: 800, margin: "0 0 6px" }}>
-            🗑️ Limpar importação
-          </h2>
-          <p style={{ color: MUTED, fontSize: 13, margin: "0 0 20px" }}>
-            Remove todas as avaliações oficiais de uma fonte e apaga os vinhos que ficarem sem nenhuma review.
-          </p>
-
-          <div style={{ background: DARK, border: "1px solid #4a1f1f", borderRadius: 12, padding: 24 }}>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-end" }}>
-              <div style={{ flex: "0 0 280px" }}>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#e05252", letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 8 }}>
-                  Fonte a apagar
-                </label>
-                <input
-                  type="text"
-                  value={deleteSource}
-                  onChange={(e) => { setDeleteSource(e.target.value); setConfirmDelete(false); setDeleteResult(null); setDeleteError(null); }}
-                  placeholder="Ex: Revista Adega"
-                  style={{ width: "100%", boxSizing: "border-box", background: "#0a0c10", border: "1px solid #4a1f1f", borderRadius: 8, color: "#fff", fontSize: 14, padding: "10px 14px", outline: "none" }}
-                />
-              </div>
-
-              {!confirmDelete ? (
-                <button
-                  onClick={() => setConfirmDelete(true)}
-                  disabled={!deleteSource.trim() || deleteLoading}
-                  style={{
-                    flexShrink: 0, background: "#4a1f1f", color: "#e05252",
-                    border: "1px solid #7a2020", borderRadius: 10, padding: "11px 24px",
-                    fontSize: 13, fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase",
-                    cursor: !deleteSource.trim() ? "not-allowed" : "pointer", opacity: !deleteSource.trim() ? 0.5 : 1,
-                  }}
-                >
-                  Apagar importação
-                </button>
-              ) : (
-                <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-                  <span style={{ color: "#e05252", fontSize: 13, fontWeight: 600 }}>
-                    Confirmar apagar &quot;{deleteSource}&quot;?
-                  </span>
-                  <button
-                    onClick={handleDelete}
-                    disabled={deleteLoading}
-                    style={{ background: "#7a2020", color: "#fff", border: "none", borderRadius: 8, padding: "9px 20px", fontSize: 13, fontWeight: 800, cursor: "pointer" }}
-                  >
-                    {deleteLoading ? "Apagando…" : "✓ Confirmar"}
-                  </button>
-                  <button
-                    onClick={() => setConfirmDelete(false)}
-                    style={{ background: "transparent", color: MUTED, border: `1px solid ${BORDER}`, borderRadius: 8, padding: "9px 16px", fontSize: 13, cursor: "pointer" }}
-                  >
-                    Cancelar
-                  </button>
-                </div>
-              )}
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
+            <div>
+              <h2 style={{ color: GOLD, fontSize: 16, fontWeight: 800, margin: "0 0 4px" }}>
+                📋 Histórico de importações
+              </h2>
+              <p style={{ color: MUTED, fontSize: 13, margin: 0 }}>
+                Todas as fontes oficiais importadas via admin. Clique em 🗑️ para remover uma importação.
+              </p>
             </div>
-
-            {deleteError && (
-              <div style={{ marginTop: 16, background: "#1a0a0a", border: "1px solid #6b2020", borderRadius: 8, padding: "12px 16px" }}>
-                <p style={{ color: "#e05252", fontSize: 13, margin: 0 }}>⚠ {deleteError}</p>
-              </div>
-            )}
-
-            {deleteResult && (
-              <div style={{ marginTop: 16, background: "#0f0f0f", border: "1px solid #4a1f1f", borderRadius: 8, padding: "16px 20px", display: "flex", gap: 32, flexWrap: "wrap" }}>
-                <ResultStat label="Avaliações removidas" value={deleteResult.reviews_deleted} color="#e05252" />
-                <ResultStat label="Vinhos removidos"     value={deleteResult.wines_deleted}   color="#f97316" />
-              </div>
-            )}
+            <button
+              onClick={loadHistory}
+              disabled={historyLoading}
+              style={{ background: "none", border: `1px solid ${BORDER}`, borderRadius: 8, color: MUTED, fontSize: 12, padding: "6px 14px", cursor: "pointer" }}
+            >
+              {historyLoading ? "…" : "↻ Atualizar"}
+            </button>
           </div>
+
+          {deleteError && (
+            <div style={{ background: "#1a0a0a", border: "1px solid #6b2020", borderRadius: 8, padding: "12px 16px", marginBottom: 16 }}>
+              <p style={{ color: "#e05252", fontSize: 13, margin: 0 }}>⚠ {deleteError}</p>
+            </div>
+          )}
+
+          {historyLoading && !history.length ? (
+            <p style={{ color: MUTED, fontSize: 13, textAlign: "center", padding: 32 }}>Carregando…</p>
+          ) : !history.length ? (
+            <div style={{ background: DARK, border: `1px solid ${BORDER}`, borderRadius: 12, padding: 32, textAlign: "center" }}>
+              <p style={{ color: MUTED, fontSize: 14, margin: 0 }}>Nenhuma importação oficial registrada.</p>
+            </div>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              {history.map((entry) => (
+                <div
+                  key={entry.source}
+                  style={{ background: DARK, border: `1px solid ${BORDER}`, borderRadius: 12, padding: "16px 20px", display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}
+                >
+                  {/* Source name */}
+                  <div style={{ flex: 1, minWidth: 160 }}>
+                    <div style={{ fontWeight: 800, fontSize: 15, color: "#fff", marginBottom: 2 }}>🏅 {entry.source}</div>
+                    <div style={{ fontSize: 11, color: MUTED }}>
+                      Última importação: {new Date(entry.latest).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
+                    </div>
+                  </div>
+
+                  {/* Stats */}
+                  <div style={{ display: "flex", gap: 24 }}>
+                    <div style={{ textAlign: "center" }}>
+                      <div style={{ fontSize: 20, fontWeight: 900, color: GOLD }}>{entry.wine_count}</div>
+                      <div style={{ fontSize: 11, color: MUTED }}>vinhos</div>
+                    </div>
+                    <div style={{ textAlign: "center" }}>
+                      <div style={{ fontSize: 20, fontWeight: 900, color: "#60a5fa" }}>{entry.review_count}</div>
+                      <div style={{ fontSize: 11, color: MUTED }}>avaliações</div>
+                    </div>
+                  </div>
+
+                  {/* Delete action */}
+                  {deleteSource === entry.source ? (
+                    <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                      <span style={{ fontSize: 12, color: "#e05252", fontWeight: 600 }}>Confirmar?</span>
+                      <button
+                        onClick={() => handleDelete(entry.source)}
+                        disabled={deleteLoading}
+                        style={{ background: "#7a2020", color: "#fff", border: "none", borderRadius: 7, padding: "7px 16px", fontSize: 12, fontWeight: 800, cursor: "pointer" }}
+                      >
+                        {deleteLoading ? "…" : "✓ Sim"}
+                      </button>
+                      <button
+                        onClick={() => { setDeleteSource(null); setDeleteError(null); }}
+                        style={{ background: "transparent", color: MUTED, border: `1px solid ${BORDER}`, borderRadius: 7, padding: "7px 12px", fontSize: 12, cursor: "pointer" }}
+                      >
+                        Não
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      onClick={() => { setDeleteSource(entry.source); setDeleteError(null); }}
+                      title={`Apagar "${entry.source}"`}
+                      style={{ background: "#2a0a0a", color: "#e05252", border: "1px solid #4a1f1f", borderRadius: 8, padding: "8px 14px", fontSize: 13, cursor: "pointer" }}
+                    >
+                      🗑️
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </AdminShell>
