@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { AppShell } from "@/components/layout/AppShell";
 import { fetchWines, Wine, WineScore, WineFacets } from "@/services/wineHub";
+import { useAuth } from "@/context/AuthContext";
 
 // ── Design tokens ─────────────────────────────────────────────────────────────
 const GOLD   = "#c9a84c";
@@ -181,6 +182,8 @@ const PAGE_SIZE = 24;
 
 export default function WineHubPage() {
   const [, setLocation] = useLocation();
+  const { profile } = useAuth();
+  const isAdmin = !!(profile as { is_admin?: boolean } | null)?.is_admin;
   const [wines, setWines]       = useState<Wine[]>([]);
   const [total, setTotal]       = useState(0);
   const [page, setPage]         = useState(1);
@@ -256,13 +259,29 @@ export default function WineHubPage() {
           borderBottom: `1px solid ${BORDER}`,
           position: "sticky", top: 0, zIndex: 20,
         }}>
-          <div style={{ marginBottom: 14 }}>
-            <h1 style={{ margin: 0, fontSize: 22, fontWeight: 900, color: NAVY }}>
-              🍷 Hub de Vinhos
-            </h1>
-            <p style={{ margin: "4px 0 0", fontSize: 13, color: MUTED }}>
-              Avaliações oficiais e da comunidade ibhub — escala de 100 pontos
-            </p>
+          <div style={{ marginBottom: 14, display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
+            <div>
+              <h1 style={{ margin: 0, fontSize: 22, fontWeight: 900, color: NAVY }}>
+                🍷 Hub de Vinhos
+              </h1>
+              <p style={{ margin: "4px 0 0", fontSize: 13, color: MUTED }}>
+                Avaliações oficiais e da comunidade ibhub — escala de 100 pontos
+              </p>
+            </div>
+            {isAdmin && (
+              <button
+                onClick={() => setLocation("/admin/wine-import")}
+                style={{
+                  display: "flex", alignItems: "center", gap: 6, flexShrink: 0,
+                  padding: "9px 16px", borderRadius: 10, fontSize: 13, fontWeight: 700,
+                  background: NAVY, color: WHITE, border: "none", cursor: "pointer",
+                  fontFamily: "inherit", whiteSpace: "nowrap",
+                }}
+              >
+                <span style={{ fontSize: 16, lineHeight: 1 }}>+</span>
+                Adicionar vinhos
+              </button>
+            )}
           </div>
 
           {/* Search */}

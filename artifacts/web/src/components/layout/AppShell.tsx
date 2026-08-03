@@ -72,7 +72,7 @@ const NAV_ITEMS = [
   { path: "/app/oportunidades", label: "Oportunidades",  icon: I.brief },
   { path: "/app/mensagens",     label: "Mensagens",      icon: I.msg },
   { path: "/app/grupos",        label: "Grupos",         icon: I.group },
-  { path: "/app/adega",         label: "Adega",          icon: I.wine },
+  { path: "/app/vinhos",        label: "Hub de Vinhos",  icon: I.wine },
   { path: "/app/notificacoes",  label: "Notificações",   icon: I.bell },
 ];
 
@@ -1419,7 +1419,7 @@ export function AppShell({ children, onPostCreated }: { children: React.ReactNod
               "/app/oportunidades": "#4a90d920",
               "/app/mensagens":     "#7c4dff20",
               "/app/grupos":        "#00bcd420",
-              "/app/adega":         "#72293720",
+              "/app/vinhos":        "#72293720",
               "/app/notificacoes":  "#e67e2220",
             };
             return (
