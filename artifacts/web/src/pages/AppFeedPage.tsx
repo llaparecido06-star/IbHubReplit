@@ -1072,7 +1072,7 @@ function WineRankingTeaser({ wines }: { wines: WineCommunityRating[] }) {
       ))}
       <div style={{ borderTop: `1px solid ${BORDER}`, paddingTop: 10, textAlign: "center" }}>
         <button
-          onClick={() => setLocation("/app/ranking-vinho")}
+          onClick={() => setLocation("/app/vinhos")}
           style={{ background: "none", border: "none", color: GOLD, fontSize: 13, fontWeight: 700, cursor: "pointer" }}
         >
           Ver ranking completo →

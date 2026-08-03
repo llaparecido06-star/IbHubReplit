@@ -26,7 +26,6 @@ import EmpresaPage from "@/pages/app/EmpresaPage";
 import EventoDetalhe from "@/pages/app/EventoDetalhe";
 import NotificacoesPage from "@/pages/app/NotificacoesPage";
 import BuscaPage from "@/pages/app/BuscaPage";
-import WineRankingPage from "@/pages/app/WineRankingPage";
 import WineHubPage from "@/pages/app/WineHubPage";
 import WineDetailPage from "@/pages/app/WineDetailPage";
 import ConexoesPage from "@/pages/app/ConexoesPage";
@@ -216,6 +215,12 @@ function EventRedirect() {
   return null;
 }
 
+function RankingVinhoRedirect() {
+  const [, setLocation] = useLocation();
+  React.useEffect(() => { setLocation("/app/vinhos", { replace: true }); }, [setLocation]);
+  return null;
+}
+
 function MaintenanceGuard({ children }: { children: React.ReactNode }) {
   const { isEnabled, isLoading } = useFeatureFlags();
   const { profile, loading, session } = useAuth();
@@ -307,7 +312,7 @@ function Router() {
         <PrivateRoute component={BuscaPage} />
       </Route>
       <Route path="/app/ranking-vinho">
-        <PrivateRoute component={WineHubPage} />
+        <RankingVinhoRedirect />
       </Route>
       <Route path="/app/vinhos/:id">
         <PrivateRoute component={WineDetailPage} />
