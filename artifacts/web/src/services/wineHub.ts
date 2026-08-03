@@ -42,6 +42,7 @@ export interface Wine {
   ean: string | null;
   uva: string | null;
   cor: string | null;
+  denominacao: string | null;
   created_at: string;
   scores: WineScore[];
 }
@@ -210,6 +211,7 @@ export interface CreateWinePayload {
   tipo?: string;
   cor?: string;
   uva?: string;
+  denominacao?: string;
   teor_alcoolico?: string;
   importador?: string;
   preco_real?: string;

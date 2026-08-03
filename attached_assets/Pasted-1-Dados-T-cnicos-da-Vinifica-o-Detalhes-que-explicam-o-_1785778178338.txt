@@ -1,0 +1,49 @@
+1. Dados Técnicos da Vinificação
+Detalhes que explicam o porquê de o vinho ter determinado sabor ou estrutura:
+
+Teor Alcoólico (ABV): Essencial para entender o corpo e a sensação de "calor" na boca.
+
+Amadurecimento (Estágio em Barrica): O vinho passou por madeira? Se sim, é preciso registrar o tipo de barrica (ex: carvalho francês ou americano) e o tempo (ex: 12 meses).
+
+Classificação de Doçura / Açúcar Residual: Fundamental para vinhos tranquilos e espumantes (Nature, Extra Brut, Seco, Demi-Sec, Doce).
+
+Denominação de Origem (DO/AOC): O selo legal de qualidade que atesta as regras de produção daquela região específica.
+
+2. Análise Sensorial (O Padrão WSET / CMS)
+Um sommelier disseca o vinho na taça em três fases. Em um sistema, isso geralmente é mapeado através de escalas (ex: Baixo, Médio, Alto) e seleções múltiplas:
+
+Exame Visual:
+
+Intensidade: Pálido, médio ou profundo.
+
+Cor: Para tintos (púrpura, rubi, granada, tawny); para brancos (limão, dourado, âmbar).
+
+Exame Olfativo (Aromas):
+
+Intensidade Aromática.
+
+Descritores: Famílias de aromas divididas em Primários (frutas, flores originárias da uva), Secundários (baunilha, manteiga, tostado vindos da fermentação e barrica) e Terciários (couro, tabaco, cogumelo vindos do envelhecimento na garrafa).
+
+Exame Gustativo (Paladar): A espinha dorsal da avaliação:
+
+Acidez: O frescor e a salivação que o vinho provoca.
+
+Taninos: A sensação de adstringência e textura (exclusivo para tintos e laranjas).
+
+Corpo: O "peso" ou volume do vinho na boca (leve, médio, encorpado).
+
+Final de Boca (Persistência): Quanto tempo o sabor agradável permanece após o gole (curto, médio, longo).
+
+3. Serviço e Vida Útil
+Como e quando este vinho deve ser consumido:
+
+Potencial de Guarda: É um vinho para consumo imediato ou tem estrutura para evoluir por 5, 10 ou 20 anos?
+
+Temperatura de Serviço Sugerida: Crucial para não "esconder" os aromas ou evidenciar demais o álcool.
+
+Harmonização / Food Pairing: Que ingredientes, pesos ou estilos de pratos complementam a bebida.
+
+4. A Conclusão da Avaliação
+Nota / Sistema de Pontuação: Um campo numérico consolidado (geralmente a escala de 100 pontos, de 20 pontos, ou até 5 estrelas, dependendo do público-alvo da plataforma).
+
+Notas de Degustação (Tasting Notes): Um campo de texto livre e dissertativo onde o sommelier pode registrar sua percepção poética, o contexto da safra ou o veredito final sobre o custo-benefício.

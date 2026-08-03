@@ -394,7 +394,7 @@ router.post("/wines", async (req: Request, res: Response): Promise<void> => {
   const body = req.body as {
     nome?: string; produtor?: string; safra?: string | number;
     regiao?: string; pais?: string; tipo?: string; cor?: string; uva?: string;
-    teor_alcoolico?: string; importador?: string;
+    denominacao?: string; teor_alcoolico?: string; importador?: string;
     preco_real?: string | number; ean?: string;
   };
 
@@ -435,6 +435,7 @@ router.post("/wines", async (req: Request, res: Response): Promise<void> => {
       tipo,
       cor:            VALID_CORS.has(body.cor ?? "")  ? body.cor! : null,
       uva:            body.uva?.trim()            || null,
+      denominacao:    body.denominacao?.trim()    || null,
       teor_alcoolico: body.teor_alcoolico?.trim() || null,
       importador:     body.importador?.trim()     || null,
       preco_real:     preco,

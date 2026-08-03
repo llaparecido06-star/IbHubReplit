@@ -305,6 +305,9 @@ export default function WineDetailPage() {
                     {wine.tipo}{wine.cor ? ` · ${wine.cor}` : ""}
                   </span>
                 )}
+                {wine.denominacao && (
+                  <span style={{ fontSize: 12, color: MUTED, fontStyle: "italic" }}>📋 {wine.denominacao}</span>
+                )}
                 {wine.uva && (
                   <span style={{ fontSize: 12, color: MUTED }}>🍇 {wine.uva}</span>
                 )}

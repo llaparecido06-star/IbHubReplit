@@ -11,7 +11,8 @@
 
 import React, { useState } from "react";
 import { useLocation } from "wouter";
-import { createWine, lookupWineByEan, Wine } from "@/services/wineHub";
+import { createWine, lookupWineByEan, submitWineReview, Wine } from "@/services/wineHub";
+import { useAuth } from "@/context/AuthContext";
 
 const GOLD  = "#c9a84c";
 const NAVY  = "#0d1b2a";
@@ -49,6 +50,8 @@ export function AddWineToHubModal({ onClose, onSaved }: Props) {
   const [checking, setChecking]     = useState(false);
   const [existingWine, setExistingWine] = useState<Wine | null>(null);
 
+  const { session } = useAuth();
+
   // Form fields (stage "form")
   const [nome, setNome]             = useState("");
   const [produtor, setProdutor]     = useState("");
@@ -57,7 +60,12 @@ export function AddWineToHubModal({ onClose, onSaved }: Props) {
   const [cor, setCor]               = useState("");
   const [pais, setPais]             = useState("");
   const [regiao, setRegiao]         = useState("");
+  const [denominacao, setDenominacao] = useState("");
   const [uva, setUva]               = useState("");
+  const [preco, setPreco]           = useState("");
+  // Optional inline review
+  const [nota, setNota]             = useState("");
+  const [resenha, setResenha]       = useState("");
   const [saving, setSaving]         = useState(false);
   const [error, setError]           = useState<string | null>(null);
 
@@ -92,11 +100,20 @@ export function AddWineToHubModal({ onClose, onSaved }: Props) {
       cor: (tipo === "Vinho" && cor) ? cor : undefined,
       pais: pais.trim() || undefined,
       regiao: regiao.trim() || undefined,
+      denominacao: denominacao.trim() || undefined,
       uva: uva.trim() || undefined,
+      preco_real: preco.trim() || undefined,
       ean: eanClean,
     });
+    if (!result) { setSaving(false); setError("Erro ao cadastrar o vinho. Tente novamente."); return; }
+
+    // Optionally submit review if nota was provided
+    const notaInt = parseInt(nota, 10);
+    if (!isNaN(notaInt) && notaInt >= 0 && notaInt <= 100 && session) {
+      await submitWineReview(result.wine.id, notaInt, resenha.trim() || undefined);
+    }
+
     setSaving(false);
-    if (!result) { setError("Erro ao cadastrar o vinho. Tente novamente."); return; }
     onSaved(result.wine);
     setLocation(`/app/vinhos/${result.wine.id}`);
     onClose();
@@ -300,6 +317,57 @@ export function AddWineToHubModal({ onClose, onSaved }: Props) {
                   style={inputStyle}
                 />
               </div>
+
+              <input
+                value={denominacao}
+                onChange={(e) => setDenominacao(e.target.value)}
+                placeholder="Denominação de Origem — ex: Douro DOC, Bordeaux AOC"
+                style={inputStyle}
+              />
+
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                <input
+                  value={preco}
+                  onChange={(e) => setPreco(e.target.value)}
+                  placeholder="Valor da garrafa (R$)"
+                  inputMode="decimal"
+                  style={inputStyle}
+                />
+                <div />
+              </div>
+
+              {/* Optional review section */}
+              {session && (
+                <>
+                  <div style={{ borderTop: "1px solid #e8eaed", paddingTop: 14, marginTop: 2 }}>
+                    <p style={{ margin: "0 0 12px", fontSize: 13, fontWeight: 700, color: NAVY }}>
+                      ⭐ Sua avaliação <span style={{ fontWeight: 400, color: MUTED }}>(opcional)</span>
+                    </p>
+                    <div style={{ display: "flex", gap: 10, alignItems: "center", marginBottom: 10 }}>
+                      <label style={{ fontSize: 13, color: MUTED, fontWeight: 600, whiteSpace: "nowrap" }}>
+                        Nota (0–100)
+                      </label>
+                      <input
+                        type="number" min={0} max={100}
+                        value={nota}
+                        onChange={(e) => setNota(e.target.value)}
+                        placeholder="ex: 92"
+                        style={{ ...inputStyle, width: 80 }}
+                      />
+                    </div>
+                    <textarea
+                      value={resenha}
+                      onChange={(e) => setResenha(e.target.value)}
+                      placeholder="Notas de degustação — aromas, paladar, impressão geral…"
+                      rows={3}
+                      style={{
+                        ...inputStyle, resize: "vertical",
+                        lineHeight: 1.5, padding: "10px 14px",
+                      }}
+                    />
+                  </div>
+                </>
+              )}
 
               {error && <p style={{ margin: 0, fontSize: 13, color: "#e74c3c" }}>{error}</p>}
 
