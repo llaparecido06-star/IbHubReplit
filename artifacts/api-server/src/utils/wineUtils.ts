@@ -14,7 +14,8 @@
 export function parseTsvCsv(text: string): string[][] {
   const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
   if (!lines.length) return [];
-  const delimiter = lines[0].includes("\t") ? "\t" : ",";
+  const first = lines[0];
+  const delimiter = first.includes("\t") ? "\t" : first.includes(";") ? ";" : ",";
   return lines.map((line) => line.split(delimiter).map((c) => c.trim()));
 }
 
