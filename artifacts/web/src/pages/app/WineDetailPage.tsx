@@ -207,6 +207,7 @@ export default function WineDetailPage() {
   const [reviews, setReviews] = useState<WineReview[]>([]);
   const [loading, setLoading] = useState(true);
   const [importerCompanyId, setImporterCompanyId] = useState<string | null>(null);
+  const [showRateModal, setShowRateModal] = useState(false);
 
   // Load wine + reviews
   useEffect(() => {
@@ -321,6 +322,23 @@ export default function WineDetailPage() {
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 {wine.scores.map((s) => <ScorePill key={s.source} score={s} />)}
               </div>
+
+              {/* Avaliar CTA */}
+              {session && (
+                <div style={{ marginTop: 14 }}>
+                  <button
+                    onClick={() => setShowRateModal(true)}
+                    style={{
+                      padding: "9px 20px", borderRadius: 10, fontSize: 13, fontWeight: 800,
+                      cursor: "pointer", border: "none", fontFamily: "inherit",
+                      background: myReview ? GOLD : NAVY,
+                      color: WHITE,
+                    }}
+                  >
+                    {myReview ? `✅ Minha nota: ${myReview.nota}/100` : "⭐ Avaliar este vinho"}
+                  </button>
+                </div>
+              )}
             </div>
 
             {topScore != null && (
@@ -451,6 +469,56 @@ export default function WineDetailPage() {
         </div>
 
       </div>
+
+      {/* ── Rate Modal ── */}
+      {showRateModal && wine && (
+        <div
+          onClick={() => setShowRateModal(false)}
+          style={{
+            position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.45)",
+            zIndex: 1100, display: "flex", alignItems: "center", justifyContent: "center",
+            padding: "24px 16px",
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              backgroundColor: WHITE, borderRadius: 22, width: "100%",
+              maxWidth: 500, maxHeight: "90vh", overflowY: "auto", padding: 24,
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
+              <h2 style={{ margin: 0, fontSize: 17, fontWeight: 900, color: NAVY }}>
+                {myReview ? "✏️ Editar avaliação" : "⭐ Avaliar este vinho"}
+              </h2>
+              <button
+                onClick={() => setShowRateModal(false)}
+                style={{ background: "none", border: "none", cursor: "pointer", fontSize: 20, color: MUTED, padding: "0 4px" }}
+              >
+                ×
+              </button>
+            </div>
+            <p style={{ margin: "0 0 4px", fontSize: 13, color: MUTED }}>
+              {wine.nome} — {wine.produtor}
+            </p>
+            <ReviewForm
+              wineId={wine.id}
+              existing={myReview}
+              onSaved={(saved) => {
+                setReviews((prev) => {
+                  const without = prev.filter((r) => r.id !== saved.id);
+                  return [saved, ...without];
+                });
+                setShowRateModal(false);
+              }}
+              onDeleted={() => {
+                setReviews((prev) => prev.filter((r) => r.reviewer_id !== user?.id));
+                setShowRateModal(false);
+              }}
+            />
+          </div>
+        </div>
+      )}
     </AppShell>
   );
 }
