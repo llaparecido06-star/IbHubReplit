@@ -1,9 +1,9 @@
--- v94: Split wines.tipo into tipo (Vinho/Espumante/Champagne) + cor (Tinto/Branco/Rosé)
+-- v94: Split wines.tipo into tipo (Vinho/Espumante/Champagne) + cor (Tinto/Branco/Rosé/Laranja)
 --
 -- Antes: tipo IN ('Tinto','Branco','Rosé','Espumante','Espumoso')
 -- Depois:
---   tipo IN ('Vinho','Espumante','Champagne')  — categoria do produto
---   cor  IN ('Tinto','Branco','Rosé')          — cor do vinho (nulo para espumantes/champagnes)
+--   tipo IN ('Vinho','Espumante','Champagne')          — categoria do produto
+--   cor  IN ('Tinto','Branco','Rosé','Laranja')        — cor do vinho (nulo para espumantes/champagnes)
 
 -- 1. Adicionar coluna cor
 ALTER TABLE wines ADD COLUMN IF NOT EXISTS cor TEXT;
