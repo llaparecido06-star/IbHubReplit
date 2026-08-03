@@ -269,22 +269,7 @@ router.get("/wines", async (req: Request, res: Response): Promise<void> => {
     return qb;
   }
 
-  // ── Resolve source / nota filter → allowlist of wine IDs ────────────────────
-  let sourceFilterIds: string[] | null = null;
-  if (notaMin !== null || notaMax !== null || source) {
-    let rvQ = supabaseAdmin.from("wine_reviews").select("wine_id");
-    if (notaMin !== null) rvQ = rvQ.gte("nota", notaMin);
-    if (notaMax !== null) rvQ = rvQ.lte("nota", notaMax);
-    if (source)           rvQ = rvQ.eq("source", source);
-    const { data: rvRows } = await rvQ;
-    sourceFilterIds = [...new Set((rvRows ?? []).map((r: { wine_id: string }) => r.wine_id))];
-    if (!sourceFilterIds.length) {
-      res.json({ wines: [], total: 0, page, page_size: pageSize, facets: emptyFacets });
-      return;
-    }
-  }
-
-  // ── Facets (always run against full catalogue) ───────────────────────────────
+  // ── Facets (always run against full catalogue, before any early-return) ────────
   const [paisRes, tipoRes, corRes, importadorRes, sourceRes] = await Promise.all([
     supabaseAdmin.from("wines").select("pais").neq("pais", null).order("pais"),
     supabaseAdmin.from("wines").select("tipo").neq("tipo", null).order("tipo"),
@@ -301,6 +286,22 @@ router.get("/wines", async (req: Request, res: Response): Promise<void> => {
     importadores: unique(importadorRes.data, "importador"),
     sources:      unique(sourceRes.data,     "source"),
   };
+
+  // ── Resolve source / nota filter → allowlist of wine IDs ────────────────────
+  let sourceFilterIds: string[] | null = null;
+  if (notaMin !== null || notaMax !== null || source) {
+    let rvQ = supabaseAdmin.from("wine_reviews").select("wine_id");
+    if (notaMin !== null) rvQ = rvQ.gte("nota", notaMin);
+    if (notaMax !== null) rvQ = rvQ.lte("nota", notaMax);
+    if (source)           rvQ = rvQ.eq("source", source);
+    const { data: rvRows } = await rvQ;
+    sourceFilterIds = [...new Set((rvRows ?? []).map((r: { wine_id: string }) => r.wine_id))];
+    if (!sourceFilterIds.length) {
+      // Return real facets so the filter dropdowns stay populated
+      res.json({ wines: [], total: 0, page, page_size: pageSize, facets });
+      return;
+    }
+  }
 
   // ── Fast paths: "recent" / "price_asc" / "price_desc" ──────────────────────
   if (sort === "price_asc" || sort === "price_desc") {
