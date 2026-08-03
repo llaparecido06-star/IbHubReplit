@@ -286,7 +286,7 @@ export default function WineHubPage() {
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar vinho, produtor, importador…"
+              placeholder="Buscar vinho, produtor, importador, país…"
               style={{
                 flex: 1, border: `1px solid ${BORDER}`, borderRadius: 10,
                 padding: "10px 14px", fontSize: 14, fontFamily: "inherit",

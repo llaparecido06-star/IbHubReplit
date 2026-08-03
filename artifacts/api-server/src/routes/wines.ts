@@ -242,7 +242,7 @@ router.get("/wines", async (req: Request, res: Response): Promise<void> => {
     .order("created_at", { ascending: false })
     .range(offset, offset + pageSize - 1);
 
-  if (q) query = query.or(`nome.ilike.%${q}%,produtor.ilike.%${q}%`);
+  if (q) query = query.or(`nome.ilike.%${q}%,produtor.ilike.%${q}%,importador.ilike.%${q}%,pais.ilike.%${q}%,regiao.ilike.%${q}%`);
   if (tipo)       query = query.eq("tipo", tipo);
   if (pais)       query = query.ilike("pais", `%${pais}%`);
   if (importador) query = query.ilike("importador", `%${importador}%`);
