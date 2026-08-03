@@ -20,6 +20,7 @@ const SECTIONS = [
       { path: "/admin/momentos",            label: "Momentos",          icon: "▶" },
       { path: "/admin/eventos",             label: "Eventos",           icon: "📅" },
       { path: "/admin/marketplace",         label: "Marketplace",       icon: "🛍" },
+      { path: "/admin/wine-import",         label: "Pontuações de Vinho", icon: "🍷" },
       { path: "/admin/slides-mercado",      label: "Mercado",           icon: "📊" },
       { path: "/admin/creditos-mercado",    label: "Créditos IA",       icon: "🧠" },
       { path: "/admin/empresas-feed",       label: "Empresas Feed",     icon: "📡" },
