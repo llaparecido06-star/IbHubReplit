@@ -7,10 +7,17 @@
  *               if not found: Step 1 Ficha Básica → Step 2 Vinificação → Step 3 Análise Sensorial
  */
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { createWine, lookupWineByEan, submitWineReview, Wine } from "@/services/wineHub";
 import { useAuth } from "@/context/AuthContext";
+import { supabase } from "@/lib/supabase";
+
+interface CompanyOption {
+  id: string;
+  name: string;
+  avatar_url: string | null;
+}
 
 // ── Tokens ────────────────────────────────────────────────────────────────────
 const GOLD   = "#c9a84c";
@@ -192,12 +199,31 @@ export function AddWineToHubModal({ onClose, onSaved }: Props) {
   const [taninos, setTaninos]   = useState("");
   const [potEvol, setPotEvol]   = useState("");
   const [resenha, setResenha]   = useState("");
-  // evaluator identity: "profile" (own profile) or "source" (external)
-  const [evalMode, setEvalMode]     = useState<"profile" | "source">("profile");
+  // evaluator identity: "profile" | "company:<id>" | "source"
+  const [evalMode, setEvalMode]     = useState<string>("profile");
   const [sourceName, setSourceName] = useState("");
+
+  // Companies owned by the user
+  const [userCompanies, setUserCompanies]         = useState<CompanyOption[]>([]);
+  const [loadingCompanies, setLoadingCompanies]   = useState(false);
 
   const [saving, setSaving] = useState(false);
   const [error, setError]   = useState<string | null>(null);
+
+  // Fetch user's company pages once we have a session
+  useEffect(() => {
+    if (!session?.user?.id) return;
+    setLoadingCompanies(true);
+    supabase
+      .from("company_pages")
+      .select("id, name, avatar_url")
+      .eq("owner_id", session.user.id)
+      .order("name")
+      .then(({ data }) => {
+        setUserCompanies((data ?? []) as CompanyOption[]);
+        setLoadingCompanies(false);
+      });
+  }, [session?.user?.id]);
 
   const eanClean    = ean.trim().replace(/\s/g, "");
   const showTaninos = tipo === "Vinho" && (cor === "Tinto" || cor === "Laranja");
@@ -265,7 +291,16 @@ export function AddWineToHubModal({ onClose, onSaved }: Props) {
     // Optional sensory review
     const notaInt = parseInt(nota, 10);
     if (!isNaN(notaInt) && notaInt >= 0 && notaInt <= 100 && session) {
-      const resolvedSource = evalMode === "source" ? sourceName.trim() || undefined : undefined;
+      // "profile" → let API resolve name from profile (pass nothing)
+      // "company:<id>" → pass the matched company name as source_name
+      // "source" → pass the typed text
+      let resolvedSource: string | undefined;
+      if (evalMode === "source") {
+        resolvedSource = sourceName.trim() || undefined;
+      } else if (evalMode.startsWith("company:")) {
+        const cid = evalMode.slice("company:".length);
+        resolvedSource = userCompanies.find((c) => c.id === cid)?.name;
+      }
       await submitWineReview(result.wine.id, notaInt, {
         resenha: resenha.trim() || undefined,
         source_name: resolvedSource,
@@ -510,52 +545,123 @@ export function AddWineToHubModal({ onClose, onSaved }: Props) {
                       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                         <FieldLabel>Identidade do avaliador</FieldLabel>
 
-                        {/* Toggle */}
-                        <div style={{ display: "flex", gap: 8, background: BG, padding: 4, borderRadius: 10 }}>
-                          {([
-                            ["profile", "👤 Meu perfil"],
-                            ["source",  "🏢 Fonte externa"],
-                          ] as const).map(([mode, label]) => (
-                            <button
-                              key={mode}
-                              onClick={() => setEvalMode(mode)}
-                              style={{
-                                flex: 1, padding: "8px 0", border: "none", borderRadius: 8,
-                                cursor: "pointer", fontFamily: "inherit", fontSize: 13,
-                                fontWeight: evalMode === mode ? 800 : 500,
-                                background: evalMode === mode ? WHITE : "transparent",
-                                color: evalMode === mode ? NAVY : MUTED,
-                                boxShadow: evalMode === mode ? "0 1px 4px rgba(0,0,0,0.08)" : "none",
-                                transition: "all 0.15s",
-                              }}
-                            >
-                              {label}
-                            </button>
-                          ))}
+                        {/* Tab bar — 3 options */}
+                        <div style={{ display: "flex", gap: 6, background: BG, padding: 4, borderRadius: 10 }}>
+                          {/* Meu perfil */}
+                          <button
+                            onClick={() => setEvalMode("profile")}
+                            style={{
+                              flex: 1, padding: "8px 4px", border: "none", borderRadius: 8,
+                              cursor: "pointer", fontFamily: "inherit", fontSize: 12,
+                              fontWeight: evalMode === "profile" ? 800 : 500,
+                              background: evalMode === "profile" ? WHITE : "transparent",
+                              color: evalMode === "profile" ? NAVY : MUTED,
+                              boxShadow: evalMode === "profile" ? "0 1px 4px rgba(0,0,0,0.08)" : "none",
+                              transition: "all 0.15s", whiteSpace: "nowrap",
+                            }}
+                          >
+                            👤 Meu perfil
+                          </button>
+
+                          {/* Minha empresa — shown even while loading, disabled until loaded */}
+                          <button
+                            onClick={() => {
+                              if (loadingCompanies) return;
+                              if (userCompanies.length === 1) {
+                                setEvalMode(`company:${userCompanies[0].id}`);
+                              } else if (userCompanies.length > 1) {
+                                // select first if none chosen yet
+                                if (!evalMode.startsWith("company:")) setEvalMode(`company:${userCompanies[0].id}`);
+                              }
+                            }}
+                            disabled={loadingCompanies || userCompanies.length === 0}
+                            title={userCompanies.length === 0 && !loadingCompanies ? "Você não administra nenhuma empresa" : undefined}
+                            style={{
+                              flex: 1, padding: "8px 4px", border: "none", borderRadius: 8,
+                              cursor: loadingCompanies || userCompanies.length === 0 ? "not-allowed" : "pointer",
+                              fontFamily: "inherit", fontSize: 12,
+                              fontWeight: evalMode.startsWith("company:") ? 800 : 500,
+                              background: evalMode.startsWith("company:") ? WHITE : "transparent",
+                              color: evalMode.startsWith("company:") ? NAVY : (userCompanies.length === 0 ? "#ccc" : MUTED),
+                              boxShadow: evalMode.startsWith("company:") ? "0 1px 4px rgba(0,0,0,0.08)" : "none",
+                              transition: "all 0.15s", whiteSpace: "nowrap",
+                              opacity: loadingCompanies ? 0.5 : 1,
+                            }}
+                          >
+                            🏢 Empresa
+                          </button>
+
+                          {/* Fonte externa */}
+                          <button
+                            onClick={() => setEvalMode("source")}
+                            style={{
+                              flex: 1, padding: "8px 4px", border: "none", borderRadius: 8,
+                              cursor: "pointer", fontFamily: "inherit", fontSize: 12,
+                              fontWeight: evalMode === "source" ? 800 : 500,
+                              background: evalMode === "source" ? WHITE : "transparent",
+                              color: evalMode === "source" ? NAVY : MUTED,
+                              boxShadow: evalMode === "source" ? "0 1px 4px rgba(0,0,0,0.08)" : "none",
+                              transition: "all 0.15s", whiteSpace: "nowrap",
+                            }}
+                          >
+                            📰 Fonte externa
+                          </button>
                         </div>
 
-                        {/* Profile preview */}
+                        {/* ── Preview cards ── */}
+
+                        {/* Meu perfil */}
                         {evalMode === "profile" && (
                           <div style={{ background: BG, borderRadius: 10, padding: "10px 14px", display: "flex", alignItems: "center", gap: 10 }}>
-                            <div style={{
-                              width: 32, height: 32, borderRadius: "50%", background: NAVY,
-                              display: "flex", alignItems: "center", justifyContent: "center",
-                              fontSize: 14, color: WHITE, fontWeight: 700, flexShrink: 0,
-                            }}>
-                              {(profile as any)?.nome?.charAt(0)?.toUpperCase() ?? "?"}
-                            </div>
+                            {(profile as any)?.avatar_url ? (
+                              <img src={(profile as any).avatar_url} alt="" style={{ width: 32, height: 32, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }} />
+                            ) : (
+                              <div style={{ width: 32, height: 32, borderRadius: "50%", background: NAVY, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, color: WHITE, fontWeight: 700, flexShrink: 0 }}>
+                                {(profile as any)?.full_name?.charAt(0)?.toUpperCase() ?? (profile as any)?.username?.charAt(0)?.toUpperCase() ?? "?"}
+                              </div>
+                            )}
                             <div>
                               <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: NAVY }}>
-                                {(profile as any)?.nome ?? "Meu perfil"}
+                                {(profile as any)?.full_name || (profile as any)?.username || "Meu perfil"}
                               </p>
-                              <p style={{ margin: 0, fontSize: 11, color: MUTED }}>
-                                A avaliação será vinculada à sua conta
-                              </p>
+                              <p style={{ margin: 0, fontSize: 11, color: MUTED }}>Avaliação vinculada ao seu perfil pessoal</p>
                             </div>
                           </div>
                         )}
 
-                        {/* External source input */}
+                        {/* Empresa — selector when user owns multiple, card when one selected */}
+                        {evalMode.startsWith("company:") && userCompanies.length > 0 && (() => {
+                          const selectedId = evalMode.slice("company:".length);
+                          const selected   = userCompanies.find((c) => c.id === selectedId) ?? userCompanies[0];
+                          return (
+                            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                              {userCompanies.length > 1 && (
+                                <select
+                                  value={selected.id}
+                                  onChange={(e) => setEvalMode(`company:${e.target.value}`)}
+                                  style={{ ...selectStyle }}
+                                >
+                                  {userCompanies.map((c) => (
+                                    <option key={c.id} value={c.id}>{c.name}</option>
+                                  ))}
+                                </select>
+                              )}
+                              <div style={{ background: BG, borderRadius: 10, padding: "10px 14px", display: "flex", alignItems: "center", gap: 10 }}>
+                                {selected.avatar_url ? (
+                                  <img src={selected.avatar_url} alt="" style={{ width: 32, height: 32, borderRadius: 8, objectFit: "cover", flexShrink: 0 }} />
+                                ) : (
+                                  <div style={{ width: 32, height: 32, borderRadius: 8, background: GOLD + "33", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, flexShrink: 0 }}>🏢</div>
+                                )}
+                                <div>
+                                  <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: NAVY }}>{selected.name}</p>
+                                  <p style={{ margin: 0, fontSize: 11, color: MUTED }}>Avaliação vinculada a esta empresa</p>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })()}
+
+                        {/* Fonte externa */}
                         {evalMode === "source" && (
                           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                             <input
@@ -566,7 +672,7 @@ export function AddWineToHubModal({ onClose, onSaved }: Props) {
                               autoFocus
                             />
                             <p style={{ margin: 0, fontSize: 11, color: MUTED }}>
-                              Útil para registrar pontuações de publicações e sommeliers renomados.
+                              Útil para registrar pontuações de publicações e críticos renomados.
                             </p>
                           </div>
                         )}
