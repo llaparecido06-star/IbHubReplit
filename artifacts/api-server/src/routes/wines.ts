@@ -76,7 +76,8 @@ const COL = {
   PRECO_REAL: 12,
 };
 
-const VALID_TIPOS = new Set(["Tinto","Branco","Rosé","Espumante","Espumoso"]);
+const VALID_TIPOS = new Set(["Vinho","Espumante","Champagne"]);
+const VALID_CORS  = new Set(["Tinto","Branco","Rosé"]);
 
 // ── Multer (memory, 10 MB) ────────────────────────────────────────────────────
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -124,7 +125,17 @@ router.post(
 
       const safraRaw = row[COL.SAFRA]?.trim();
       const safra: number | null = safraRaw ? (isNaN(parseInt(safraRaw, 10)) ? null : parseInt(safraRaw, 10)) : null;
-      const tipo = VALID_TIPOS.has(row[COL.TIPO] ?? "") ? row[COL.TIPO] : null;
+      // Map legacy Revista Adega tipo values → new schema (tipo + cor)
+      const rawTipo = (row[COL.TIPO] ?? "").trim();
+      let wineType: string | null = null;
+      let wineCor:  string | null = null;
+      if (VALID_CORS.has(rawTipo)) {
+        wineType = "Vinho"; wineCor = rawTipo;
+      } else if (rawTipo === "Espumante" || rawTipo === "Espumoso") {
+        wineType = "Espumante";
+      } else if (rawTipo === "Champagne") {
+        wineType = "Champagne";
+      }
 
       const winePayload = {
         nome,
@@ -132,7 +143,8 @@ router.post(
         safra,
         regiao:         row[COL.REGIAO]     || null,
         pais:           row[COL.PAIS]       || null,
-        tipo,
+        tipo:           wineType,
+        cor:            wineCor,
         teor_alcoolico: row[COL.TEOR]       || null,
         importador:     row[COL.IMPORTADOR]  || null,
         preco_real:     parsePrice(row[COL.PRECO_REAL] ?? ""),
@@ -224,96 +236,150 @@ const buildScores = _buildScores;
 
 // ── GET /wines ────────────────────────────────────────────────────────────────
 router.get("/wines", async (req: Request, res: Response): Promise<void> => {
-  const q           = ((req.query.q            as string) ?? "").trim();
-  const tipo        = (req.query.tipo           as string) ?? "";
-  const pais        = (req.query.pais           as string) ?? "";
-  const importador  = (req.query.importador     as string) ?? "";
-  const source      = (req.query.source         as string) ?? "";
-  const notaMin     = req.query.nota_min ? parseInt(req.query.nota_min as string, 10) : null;
-  const notaMax     = req.query.nota_max ? parseInt(req.query.nota_max as string, 10) : null;
-  const safra       = req.query.safra ? parseInt(req.query.safra as string, 10) : null;
-  const page        = Math.max(1, parseInt((req.query.page      as string) ?? "1",  10));
-  const pageSize    = Math.min(50, Math.max(1, parseInt((req.query.page_size as string) ?? "20", 10)));
-  const offset      = (page - 1) * pageSize;
+  const q          = ((req.query.q           as string) ?? "").trim();
+  const tipo       = (req.query.tipo          as string) ?? "";
+  const cor        = (req.query.cor           as string) ?? "";
+  const pais       = (req.query.pais          as string) ?? "";
+  const importador = (req.query.importador    as string) ?? "";
+  const source     = (req.query.source        as string) ?? "";
+  const notaMin    = req.query.nota_min ? parseInt(req.query.nota_min as string, 10) : null;
+  const notaMax    = req.query.nota_max ? parseInt(req.query.nota_max as string, 10) : null;
+  const safra      = req.query.safra ? parseInt(req.query.safra as string, 10) : null;
+  const page       = Math.max(1, parseInt((req.query.page      as string) ?? "1",  10));
+  const pageSize   = Math.min(50, Math.max(1, parseInt((req.query.page_size as string) ?? "20", 10)));
+  const sort       = ((req.query.sort as string) ?? "recent").trim(); // "recent" | "score" | "reviews"
+  const offset     = (page - 1) * pageSize;
 
-  let query = supabaseAdmin
-    .from("wines")
-    .select("*", { count: "exact" })
-    .order("created_at", { ascending: false })
-    .range(offset, offset + pageSize - 1);
+  const emptyFacets = { paises: [], tipos: [], importadores: [], sources: [] };
 
-  if (q) query = query.or(`nome.ilike.%${q}%,produtor.ilike.%${q}%,importador.ilike.%${q}%,pais.ilike.%${q}%,regiao.ilike.%${q}%`);
-  if (tipo)       query = query.eq("tipo", tipo);
-  if (pais)       query = query.ilike("pais", `%${pais}%`);
-  if (importador) query = query.ilike("importador", `%${importador}%`);
-  if (safra)      query = query.eq("safra", safra);
+  // ── Helper: apply text + field filters to any Supabase query ────────────────
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  function applyFilters<T extends Record<string, any>>(q_: string, base: T): T {
+    let qb = base;
+    if (q_) qb = qb.or(`nome.ilike.%${q_}%,produtor.ilike.%${q_}%,importador.ilike.%${q_}%,pais.ilike.%${q_}%,regiao.ilike.%${q_}%,ean.ilike.%${q_}%,uva.ilike.%${q_}%`);
+    if (tipo)       qb = qb.eq("tipo", tipo);
+    if (cor)        qb = qb.eq("cor", cor);
+    if (pais)       qb = qb.ilike("pais", `%${pais}%`);
+    if (importador) qb = qb.ilike("importador", `%${importador}%`);
+    if (safra)      qb = qb.eq("safra", safra);
+    return qb;
+  }
 
-  // nota_min / nota_max / source filters require a wine_ids subquery
+  // ── Resolve source / nota filter → allowlist of wine IDs ────────────────────
+  let sourceFilterIds: string[] | null = null;
   if (notaMin !== null || notaMax !== null || source) {
-    let rvQuery = supabaseAdmin
-      .from("wine_reviews")
-      .select("wine_id");
-    if (notaMin !== null) rvQuery = rvQuery.gte("nota", notaMin);
-    if (notaMax !== null) rvQuery = rvQuery.lte("nota", notaMax);
-    if (source)           rvQuery = rvQuery.eq("source", source);
-    const { data: rvRows } = await rvQuery;
-    const ids = [...new Set((rvRows ?? []).map((r: { wine_id: string }) => r.wine_id))];
-    if (!ids.length) {
-      const emptyFacets = { paises: [], tipos: [], importadores: [], sources: [] };
+    let rvQ = supabaseAdmin.from("wine_reviews").select("wine_id");
+    if (notaMin !== null) rvQ = rvQ.gte("nota", notaMin);
+    if (notaMax !== null) rvQ = rvQ.lte("nota", notaMax);
+    if (source)           rvQ = rvQ.eq("source", source);
+    const { data: rvRows } = await rvQ;
+    sourceFilterIds = [...new Set((rvRows ?? []).map((r: { wine_id: string }) => r.wine_id))];
+    if (!sourceFilterIds.length) {
       res.json({ wines: [], total: 0, page, page_size: pageSize, facets: emptyFacets });
       return;
     }
-    query = query.in("id", ids);
   }
 
-  const { data: wines, count, error } = await query;
-
-  if (error) {
-    logger.error({ error }, "GET /wines: query error");
-    res.status(500).json({ error: error.message });
-    return;
-  }
-
-  const wineIds = (wines ?? []).map((w: { id: string }) => w.id);
-
-  // Fetch scores for the current page only
-  let scores: RawReview[] = [];
-  if (wineIds.length) {
-    const { data: rvData } = await supabaseAdmin
-      .from("wine_reviews")
-      .select("wine_id, source, is_official, nota")
-      .in("wine_id", wineIds);
-    scores = (rvData ?? []) as RawReview[];
-  }
-
-  const winesWithScores = (wines ?? []).map((w: { id: string }) => ({
-    ...w,
-    scores: buildScores(scores, w.id),
-  }));
-
-  // Facets (distinct values for filters)
-  const [paisRes, tipoRes, importadorRes, sourceRes] = await Promise.all([
+  // ── Facets (always run against full catalogue) ───────────────────────────────
+  const [paisRes, tipoRes, corRes, importadorRes, sourceRes] = await Promise.all([
     supabaseAdmin.from("wines").select("pais").neq("pais", null).order("pais"),
     supabaseAdmin.from("wines").select("tipo").neq("tipo", null).order("tipo"),
+    supabaseAdmin.from("wines").select("cor").neq("cor", null).order("cor"),
     supabaseAdmin.from("wines").select("importador").neq("importador", null).order("importador"),
     supabaseAdmin.from("wine_reviews").select("source").eq("is_official", true).order("source"),
   ]);
-
   const unique = <T extends Record<string, unknown>>(rows: T[] | null, key: keyof T) =>
     [...new Set((rows ?? []).map((r) => r[key] as string).filter(Boolean))];
+  const facets = {
+    paises:       unique(paisRes.data,       "pais"),
+    tipos:        unique(tipoRes.data,       "tipo"),
+    cores:        unique(corRes.data,        "cor"),
+    importadores: unique(importadorRes.data, "importador"),
+    sources:      unique(sourceRes.data,     "source"),
+  };
 
-  res.json({
-    wines: winesWithScores,
-    total:     count ?? 0,
-    page,
-    page_size: pageSize,
-    facets: {
-      paises:       unique(paisRes.data,       "pais"),
-      tipos:        unique(tipoRes.data,       "tipo"),
-      importadores: unique(importadorRes.data, "importador"),
-      sources:      unique(sourceRes.data,     "source"),
-    },
+  // ── Fast path: "recent" — simple paginated query ordered by created_at ───────
+  if (sort === "recent") {
+    let query = applyFilters(q,
+      supabaseAdmin.from("wines").select("*", { count: "exact" })
+        .order("created_at", { ascending: false })
+        .range(offset, offset + pageSize - 1),
+    );
+    if (sourceFilterIds) query = query.in("id", sourceFilterIds);
+
+    const { data: wines, count, error } = await query;
+    if (error) { logger.error({ error }, "GET /wines: query error"); res.status(500).json({ error: error.message }); return; }
+
+    const wineIds = (wines ?? []).map((w: { id: string }) => w.id);
+    let pageScores: RawReview[] = [];
+    if (wineIds.length) {
+      const { data: rvData } = await supabaseAdmin.from("wine_reviews").select("wine_id, source, is_official, nota").in("wine_id", wineIds);
+      pageScores = (rvData ?? []) as RawReview[];
+    }
+    res.json({
+      wines: (wines ?? []).map((w: { id: string }) => ({ ...w, scores: buildScores(pageScores, w.id) })),
+      total: count ?? 0, page, page_size: pageSize, facets,
+    });
+    return;
+  }
+
+  // ── Sort path: "score" | "reviews" — global sort across all matching wines ───
+  // Step 1: fetch all matching wine IDs (no pagination)
+  let idsQ = applyFilters(q, supabaseAdmin.from("wines").select("id"));
+  if (sourceFilterIds) idsQ = idsQ.in("id", sourceFilterIds);
+  const { data: allWineRows, error: idsErr } = await idsQ;
+  if (idsErr) { logger.error({ idsErr }, "GET /wines: ids query error"); res.status(500).json({ error: idsErr.message }); return; }
+
+  const allIds = (allWineRows ?? []).map((w: { id: string }) => w.id);
+  const total = allIds.length;
+
+  if (!total) {
+    res.json({ wines: [], total: 0, page, page_size: pageSize, facets });
+    return;
+  }
+
+  // Step 2: fetch scores for all matching wines
+  const { data: allScoreRows } = await supabaseAdmin
+    .from("wine_reviews")
+    .select("wine_id, is_official, nota, source")
+    .in("wine_id", allIds);
+  const allScores = (allScoreRows ?? []) as RawReview[];
+
+  // Step 3: build sort key per wine and sort IDs
+  const sortMap = new Map<string, { topScore: number; count: number }>();
+  for (const id of allIds) sortMap.set(id, { topScore: 0, count: 0 });
+  for (const r of allScores) {
+    const entry = sortMap.get(r.wine_id);
+    if (!entry) continue;
+    entry.count++;
+    if (r.is_official && (r.nota ?? 0) > entry.topScore) entry.topScore = r.nota ?? 0;
+  }
+  const sortedIds = [...allIds].sort((a, b) => {
+    const ae = sortMap.get(a)!;
+    const be = sortMap.get(b)!;
+    if (sort === "score")   return be.topScore - ae.topScore || be.count - ae.count;
+    /* reviews */           return be.count - ae.count || be.topScore - ae.topScore;
   });
+
+  // Step 4: paginate
+  const pageIds = sortedIds.slice(offset, offset + pageSize);
+  if (!pageIds.length) {
+    res.json({ wines: [], total, page, page_size: pageSize, facets });
+    return;
+  }
+
+  // Step 5: fetch wine rows for this page and restore sorted order
+  const { data: wineRows, error: wineErr } = await supabaseAdmin.from("wines").select("*").in("id", pageIds);
+  if (wineErr) { logger.error({ wineErr }, "GET /wines: page fetch error"); res.status(500).json({ error: wineErr.message }); return; }
+
+  const wineMap = new Map((wineRows ?? []).map((w: { id: string }) => [w.id, w]));
+  const pageScores = allScores.filter((r) => pageIds.includes(r.wine_id));
+  const winesWithScores = pageIds
+    .map((id) => wineMap.get(id))
+    .filter(Boolean)
+    .map((w) => ({ ...(w as object), scores: buildScores(pageScores, (w as { id: string }).id) }));
+
+  res.json({ wines: winesWithScores, total, page, page_size: pageSize, facets });
 });
 
 // ── POST /wines — create a single wine (any authenticated user) ───────────────
@@ -327,7 +393,7 @@ router.post("/wines", async (req: Request, res: Response): Promise<void> => {
 
   const body = req.body as {
     nome?: string; produtor?: string; safra?: string | number;
-    regiao?: string; pais?: string; tipo?: string;
+    regiao?: string; pais?: string; tipo?: string; cor?: string; uva?: string;
     teor_alcoolico?: string; importador?: string;
     preco_real?: string | number; ean?: string;
   };
@@ -367,6 +433,8 @@ router.post("/wines", async (req: Request, res: Response): Promise<void> => {
       regiao:         body.regiao?.trim()        || null,
       pais:           body.pais?.trim()           || null,
       tipo,
+      cor:            VALID_CORS.has(body.cor ?? "")  ? body.cor! : null,
+      uva:            body.uva?.trim()            || null,
       teor_alcoolico: body.teor_alcoolico?.trim() || null,
       importador:     body.importador?.trim()     || null,
       preco_real:     preco,

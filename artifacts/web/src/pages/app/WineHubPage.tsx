@@ -112,7 +112,7 @@ function WineCard({ wine, onClick }: { wine: Wine; onClick: () => void }) {
           <span style={{
             fontSize: 11, fontWeight: 700, color: GOLD,
             background: GOLD + "18", borderRadius: 6, padding: "2px 7px",
-          }}>{wine.tipo}</span>
+          }}>{wine.tipo}{wine.cor ? ` · ${wine.cor}` : ""}</span>
         )}
         {wine.preco_real != null && (
           <span style={{ fontSize: 11, color: MUTED }}>
@@ -188,12 +188,13 @@ export default function WineHubPage() {
   const [page, setPage]         = useState(1);
   const [loading, setLoading]   = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [facets, setFacets]     = useState<WineFacets>({ paises: [], tipos: [], importadores: [], sources: [] });
+  const [facets, setFacets]     = useState<WineFacets>({ paises: [], tipos: [], cores: [], importadores: [], sources: [] });
 
   // Filters
   const [search, setSearch]     = useState("");
   const [debouncedQ, setDebouncedQ] = useState("");
   const [tipo, setTipo]         = useState("");
+  const [cor, setCor]           = useState("");
   const [pais, setPais]         = useState("");
   const [importador, setImportador] = useState("");
   const [source, setSource]     = useState("");
@@ -215,6 +216,7 @@ export default function WineHubPage() {
     const result = await fetchWines({
       q: debouncedQ || undefined,
       tipo: tipo || undefined,
+      cor: cor || undefined,
       pais: pais || undefined,
       importador: importador || undefined,
       source: source || undefined,
@@ -238,7 +240,7 @@ export default function WineHubPage() {
   useEffect(() => {
     loadWines(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debouncedQ, tipo, pais, importador, source, sort]);
+  }, [debouncedQ, tipo, cor, pais, importador, source, sort]);
 
   const hasMore = wines.length < total;
 
@@ -286,7 +288,7 @@ export default function WineHubPage() {
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar vinho, produtor, importador, país…"
+              placeholder="Buscar vinho, produtor, uva, importador, país, EAN…"
               style={{
                 flex: 1, border: `1px solid ${BORDER}`, borderRadius: 10,
                 padding: "10px 14px", fontSize: 14, fontFamily: "inherit",
@@ -298,12 +300,13 @@ export default function WineHubPage() {
           {/* Filter chips + selects */}
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
             <FilterSelect label="Tipo" value={tipo} options={facets.tipos} onChange={setTipo} />
+            <FilterSelect label="Cor" value={cor} options={facets.cores} onChange={setCor} />
             <FilterSelect label="País" value={pais} options={facets.paises} onChange={setPais} />
             <FilterSelect label="Importador" value={importador} options={facets.importadores} onChange={setImportador} />
             <FilterSelect label="Fonte" value={source} options={facets.sources} onChange={setSource} />
-            {(tipo || pais || importador || source) && (
+            {(tipo || cor || pais || importador || source) && (
               <button
-                onClick={() => { setTipo(""); setPais(""); setImportador(""); setSource(""); }}
+                onClick={() => { setTipo(""); setCor(""); setPais(""); setImportador(""); setSource(""); }}
                 style={{
                   padding: "7px 12px", borderRadius: 20, fontSize: 12, fontWeight: 600,
                   border: `1px solid ${BORDER}`, cursor: "pointer", background: WHITE, color: MUTED,

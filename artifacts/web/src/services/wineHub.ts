@@ -40,6 +40,8 @@ export interface Wine {
   importador: string | null;
   preco_real: number | null;
   ean: string | null;
+  uva: string | null;
+  cor: string | null;
   created_at: string;
   scores: WineScore[];
 }
@@ -66,6 +68,7 @@ export interface WineReview {
 export interface WineFacets {
   paises: string[];
   tipos: string[];
+  cores: string[];
   importadores: string[];
   sources: string[];
 }
@@ -73,6 +76,7 @@ export interface WineFacets {
 export interface FetchWinesParams {
   q?: string;
   tipo?: string;
+  cor?: string;
   pais?: string;
   importador?: string;
   source?: string;
@@ -116,6 +120,7 @@ export async function fetchWines(
   const q = new URLSearchParams();
   if (params.q)            q.set("q", params.q);
   if (params.tipo)         q.set("tipo", params.tipo);
+  if (params.cor)          q.set("cor", params.cor);
   if (params.pais)         q.set("pais", params.pais);
   if (params.importador)   q.set("importador", params.importador);
   if (params.source)       q.set("source", params.source);
@@ -128,7 +133,7 @@ export async function fetchWines(
 
   const empty: FetchWinesResult = {
     wines: [], total: 0, page: 1, page_size: 20,
-    facets: { paises: [], tipos: [], importadores: [], sources: [] },
+    facets: { paises: [], tipos: [], cores: [], importadores: [], sources: [] },
   };
 
   try {
@@ -197,6 +202,8 @@ export interface CreateWinePayload {
   regiao?: string;
   pais?: string;
   tipo?: string;
+  cor?: string;
+  uva?: string;
   teor_alcoolico?: string;
   importador?: string;
   preco_real?: string;

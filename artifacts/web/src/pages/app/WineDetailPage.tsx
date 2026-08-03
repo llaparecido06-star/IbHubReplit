@@ -301,7 +301,7 @@ export default function WineDetailPage() {
                 )}
                 {wine.tipo && (
                   <span style={{ fontSize: 12, fontWeight: 700, color: GOLD, background: GOLD + "18", borderRadius: 6, padding: "3px 8px" }}>
-                    {wine.tipo}
+                    {wine.tipo}{wine.cor ? ` · ${wine.cor}` : ""}
                   </span>
                 )}
                 {wine.teor_alcoolico && (

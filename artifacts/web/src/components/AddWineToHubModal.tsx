@@ -17,7 +17,8 @@ const GOLD  = "#c9a84c";
 const NAVY  = "#0d1b2a";
 const MUTED = "#7a8494";
 
-const TIPO_OPTIONS = ["Tinto", "Branco", "Rosé", "Espumante", "Espumoso"];
+const TIPO_OPTIONS = ["Vinho", "Espumante", "Champagne"];
+const COR_OPTIONS  = ["Tinto", "Branco", "Rosé"];
 
 const inputStyle: React.CSSProperties = {
   width: "100%", padding: "10px 14px",
@@ -53,8 +54,10 @@ export function AddWineToHubModal({ onClose, onSaved }: Props) {
   const [produtor, setProdutor]     = useState("");
   const [safra, setSafra]           = useState("");
   const [tipo, setTipo]             = useState("");
+  const [cor, setCor]               = useState("");
   const [pais, setPais]             = useState("");
   const [regiao, setRegiao]         = useState("");
+  const [uva, setUva]               = useState("");
   const [saving, setSaving]         = useState(false);
   const [error, setError]           = useState<string | null>(null);
 
@@ -86,8 +89,10 @@ export function AddWineToHubModal({ onClose, onSaved }: Props) {
       produtor: produtor.trim(),
       safra: safra.trim() || undefined,
       tipo: tipo || undefined,
+      cor: (tipo === "Vinho" && cor) ? cor : undefined,
       pais: pais.trim() || undefined,
       regiao: regiao.trim() || undefined,
+      uva: uva.trim() || undefined,
       ean: eanClean,
     });
     setSaving(false);
@@ -250,7 +255,7 @@ export function AddWineToHubModal({ onClose, onSaved }: Props) {
                 />
                 <select
                   value={tipo}
-                  onChange={(e) => setTipo(e.target.value)}
+                  onChange={(e) => { setTipo(e.target.value); if (e.target.value !== "Vinho") setCor(""); }}
                   style={{ ...inputStyle, color: tipo ? NAVY : MUTED }}
                 >
                   <option value="">Tipo de vinho</option>
@@ -259,6 +264,27 @@ export function AddWineToHubModal({ onClose, onSaved }: Props) {
                   ))}
                 </select>
               </div>
+
+              {/* Cor — só exibida quando tipo=Vinho */}
+              {tipo === "Vinho" && (
+                <select
+                  value={cor}
+                  onChange={(e) => setCor(e.target.value)}
+                  style={{ ...inputStyle, color: cor ? NAVY : MUTED }}
+                >
+                  <option value="">Cor do vinho</option>
+                  {COR_OPTIONS.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              )}
+
+              <input
+                value={uva}
+                onChange={(e) => setUva(e.target.value)}
+                placeholder="Uva(s) — ex: Cabernet Sauvignon, Merlot"
+                style={inputStyle}
+              />
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                 <input
