@@ -288,9 +288,13 @@ router.get("/wines", async (req: Request, res: Response): Promise<void> => {
   };
 
   // ── Resolve source / nota filter → allowlist of wine IDs ────────────────────
+  // source filter only applies to official reviews (consistent with facets dropdown)
   let sourceFilterIds: string[] | null = null;
   if (notaMin !== null || notaMax !== null || source) {
-    let rvQ = supabaseAdmin.from("wine_reviews").select("wine_id");
+    let rvQ = supabaseAdmin
+      .from("wine_reviews")
+      .select("wine_id")
+      .eq("is_official", true);
     if (notaMin !== null) rvQ = rvQ.gte("nota", notaMin);
     if (notaMax !== null) rvQ = rvQ.lte("nota", notaMax);
     if (source)           rvQ = rvQ.eq("source", source);
