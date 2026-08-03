@@ -39,6 +39,7 @@ export interface Wine {
   teor_alcoolico: string | null;
   importador: string | null;
   preco_real: number | null;
+  ean: string | null;
   created_at: string;
   scores: WineScore[];
 }
@@ -185,6 +186,55 @@ export async function deleteMyWineReview(wineId: string): Promise<boolean> {
     return res.ok;
   } catch {
     return false;
+  }
+}
+
+// ── createWine ────────────────────────────────────────────────────────────────
+export interface CreateWinePayload {
+  nome: string;
+  produtor: string;
+  safra?: string;
+  regiao?: string;
+  pais?: string;
+  tipo?: string;
+  teor_alcoolico?: string;
+  importador?: string;
+  preco_real?: string;
+  ean: string;
+}
+
+export interface CreateWineResult {
+  wine: Wine;
+  already_exists: boolean;
+}
+
+export async function createWine(
+  payload: CreateWinePayload
+): Promise<CreateWineResult | null> {
+  try {
+    const headers = await authHeaders();
+    if (!headers.Authorization) return null;
+    const res = await fetch(`${apiBase()}/wines`, {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) return null;
+    return res.json();
+  } catch {
+    return null;
+  }
+}
+
+export async function lookupWineByEan(ean: string): Promise<Wine | null> {
+  try {
+    const headers = await authHeaders();
+    const res = await fetch(`${apiBase()}/wines/by-ean/${encodeURIComponent(ean)}`, { headers });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data.wine ?? null;
+  } catch {
+    return null;
   }
 }
 

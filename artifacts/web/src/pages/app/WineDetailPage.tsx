@@ -277,7 +277,7 @@ export default function WineDetailPage() {
             onClick={() => setLocation("/app/vinhos")}
             style={{ background: "none", border: "none", cursor: "pointer", color: MUTED, fontSize: 13, fontWeight: 600, padding: 0, display: "flex", alignItems: "center", gap: 5 }}
           >
-            ← Hub de Vinhos
+            ← Pontuação de Vinhos
           </button>
         </div>
 

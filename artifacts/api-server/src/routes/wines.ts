@@ -3,6 +3,8 @@
  *
  * POST   /wines/import                Admin-only multipart TSV/CSV import
  * GET    /wines                       Public paginated listing with filters + embedded scores
+ * POST   /wines                       Authenticated — create a single wine (EAN dedup)
+ * GET    /wines/by-ean/:ean           Public — lookup wine by EAN barcode
  * GET    /wines/reviews/me            Authenticated — wines the current user reviewed
  * GET    /wines/:id                   Public full wine detail + all reviews
  * POST   /wines/:id/reviews           Authenticated — upsert the caller's review
@@ -312,6 +314,101 @@ router.get("/wines", async (req: Request, res: Response): Promise<void> => {
       sources:      unique(sourceRes.data,     "source"),
     },
   });
+});
+
+// ── POST /wines — create a single wine (any authenticated user) ───────────────
+// Uses supabaseAdmin so RLS is bypassed — no admin role required.
+// If a wine with the same EAN already exists, returns it with already_exists:true
+// instead of creating a duplicate. The identity uniqueness (nome+produtor+safra)
+// is also handled gracefully via the DB unique index.
+router.post("/wines", async (req: Request, res: Response): Promise<void> => {
+  const userId = await resolveUser(req, res);
+  if (!userId) return;
+
+  const body = req.body as {
+    nome?: string; produtor?: string; safra?: string | number;
+    regiao?: string; pais?: string; tipo?: string;
+    teor_alcoolico?: string; importador?: string;
+    preco_real?: string | number; ean?: string;
+  };
+
+  const nome    = body.nome?.trim() ?? "";
+  const produtor = body.produtor?.trim() ?? "";
+  if (!nome || !produtor) {
+    res.status(400).json({ error: "nome e produtor são obrigatórios." });
+    return;
+  }
+
+  const ean = body.ean?.trim() || null;
+
+  // Check EAN uniqueness before insert
+  if (ean) {
+    const { data: byEan } = await supabaseAdmin
+      .from("wines").select("*").eq("ean", ean).maybeSingle();
+    if (byEan) {
+      res.json({ wine: { ...byEan, scores: [] }, already_exists: true });
+      return;
+    }
+  }
+
+  const safraRaw = body.safra != null ? String(body.safra).trim() : "";
+  const safra    = safraRaw ? (parseInt(safraRaw, 10) || null) : null;
+  const tipo     = VALID_TIPOS.has(body.tipo ?? "") ? body.tipo! : null;
+  const preco    = body.preco_real != null
+    ? parseFloat(String(body.preco_real).replace(",", ".")) || null
+    : null;
+
+  const { data: wine, error } = await supabaseAdmin
+    .from("wines")
+    .insert({
+      nome,
+      produtor,
+      safra,
+      regiao:         body.regiao?.trim()        || null,
+      pais:           body.pais?.trim()           || null,
+      tipo,
+      teor_alcoolico: body.teor_alcoolico?.trim() || null,
+      importador:     body.importador?.trim()     || null,
+      preco_real:     preco,
+      ean,
+    })
+    .select("*")
+    .single();
+
+  if (error) {
+    // Unique constraint violation — wine already exists
+    if (error.code === "23505") {
+      // Try to find it by EAN first, then by identity key
+      const existing = ean
+        ? (await supabaseAdmin.from("wines").select("*").eq("ean", ean).maybeSingle()).data
+        : (await supabaseAdmin.from("wines").select("*")
+            .eq("nome", nome).eq("produtor", produtor).maybeSingle()).data;
+      if (existing) {
+        res.json({ wine: { ...existing, scores: [] }, already_exists: true });
+        return;
+      }
+    }
+    logger.error({ error, nome, produtor }, "POST /wines: insert error");
+    res.status(500).json({ error: "Erro ao criar vinho." });
+    return;
+  }
+
+  logger.info({ wineId: wine.id, nome, userId }, "POST /wines: created");
+  res.status(201).json({ wine: { ...wine, scores: [] }, already_exists: false });
+});
+
+// ── GET /wines/by-ean/:ean — must come BEFORE /wines/:id ─────────────────────
+router.get("/wines/by-ean/:ean", async (req: Request, res: Response): Promise<void> => {
+  const { ean } = req.params;
+  if (!ean) { res.status(400).json({ error: "EAN obrigatório." }); return; }
+
+  const { data, error } = await supabaseAdmin
+    .from("wines").select("*").eq("ean", ean).maybeSingle();
+
+  if (error) { res.status(500).json({ error: error.message }); return; }
+  if (!data)  { res.status(404).json({ error: "Vinho não encontrado." }); return; }
+
+  res.json({ wine: { ...data, scores: [] } });
 });
 
 // ── GET /wines/reviews/me — must come BEFORE /wines/:id ──────────────────────

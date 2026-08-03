@@ -72,7 +72,7 @@ const NAV_ITEMS = [
   { path: "/app/oportunidades", label: "Oportunidades",  icon: I.brief },
   { path: "/app/mensagens",     label: "Mensagens",      icon: I.msg },
   { path: "/app/grupos",        label: "Grupos",         icon: I.group },
-  { path: "/app/vinhos",        label: "Hub de Vinhos",  icon: I.wine },
+  { path: "/app/vinhos",        label: "Pontuação de Vinhos",  icon: I.wine },
   { path: "/app/notificacoes",  label: "Notificações",   icon: I.bell },
 ];
 

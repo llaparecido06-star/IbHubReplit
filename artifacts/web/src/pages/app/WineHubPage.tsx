@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { AppShell } from "@/components/layout/AppShell";
 import { fetchWines, Wine, WineScore, WineFacets } from "@/services/wineHub";
-import { AddWineModal } from "@/components/AddWineModal";
+import { AddWineToHubModal } from "@/components/AddWineToHubModal";
 
 // ── Design tokens ─────────────────────────────────────────────────────────────
 const GOLD   = "#c9a84c";
@@ -261,7 +261,7 @@ export default function WineHubPage() {
           <div style={{ marginBottom: 14, display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
             <div>
               <h1 style={{ margin: 0, fontSize: 22, fontWeight: 900, color: NAVY }}>
-                🍷 Hub de Vinhos
+                🍷 Pontuação de Vinhos
               </h1>
               <p style={{ margin: "4px 0 0", fontSize: 13, color: MUTED }}>
                 Avaliações oficiais e da comunidade ibhub — escala de 100 pontos
@@ -277,7 +277,7 @@ export default function WineHubPage() {
               }}
             >
               <span style={{ fontSize: 16, lineHeight: 1 }}>+</span>
-              Adicionar à adega
+              Adicionar vinho
             </button>
           </div>
 
@@ -387,7 +387,7 @@ export default function WineHubPage() {
       </div>
 
       {showAddModal && (
-        <AddWineModal
+        <AddWineToHubModal
           onClose={() => setShowAddModal(false)}
           onSaved={() => setShowAddModal(false)}
         />
