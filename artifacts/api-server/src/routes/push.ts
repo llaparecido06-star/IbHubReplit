@@ -583,11 +583,15 @@ router.post("/push/mention", async (req: Request, res: Response): Promise<void> 
 
   const bodyText = content.length > 80 ? content.slice(0, 80) + "…" : content;
 
+  // deepLink navigates to the post that contains the mention so tapping the
+  // notification opens the right screen on Android (and iOS when re-enabled).
+  const mentionDeepLink = postId ? `/post/${postId}` : "/";
+
   const messages: ExpoPushMessage[] = validTokens.map((token) => ({
     to: token,
     title: `@ ${actorName} mencionou você em um ${where}`,
     body: bodyText,
-    data: { postId, commentId, type: "mention" },
+    data: { postId, commentId, type: "mention", deepLink: mentionDeepLink },
     sound: "default" as const,
   }));
 

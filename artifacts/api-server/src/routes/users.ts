@@ -460,7 +460,7 @@ router.post("/posts/:postId/poll/vote", async (req: Request, res: Response): Pro
         userId: recipientUserId,
         title: "Novo voto na sua enquete",
         body: `${voterName} votou em "${chosenOptionText}"`,
-        data: { type: "poll_vote", postId },
+        data: { type: "poll_vote", postId, deepLink: `/post/${postId}` },
       });
     }
   }
