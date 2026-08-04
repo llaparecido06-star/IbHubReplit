@@ -4561,7 +4561,7 @@ export async function applyReferralCode(newUserId: string, code: string): Promis
     if (!code.trim()) return false;
     const normalized = code.trim().toUpperCase();
     const apiBase = (import.meta.env.VITE_API_URL as string | undefined)
-      ?? `${window.location.origin}/api`;
+      ?? `${window.location.origin.replace(/:\d+$/, "")}/api`;
 
     // 1. Check admin campaign links first
     try {
