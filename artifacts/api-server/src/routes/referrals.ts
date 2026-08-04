@@ -681,16 +681,11 @@ router.delete("/admin/invite-links/:id", async (req: Request, res: Response) => 
   const { error } = await supabaseAdmin.from("admin_invite_links").delete().eq("id", id);
   if (error) { res.status(500).json({ error: error.message }); return; }
 
-  // Clean up the virtual auth user (skip if it's the real admin account)
-  const virtualId = (link as any)?.owner_profile_id;
-  const createdBy = (link as any)?.created_by;
-  if (virtualId && virtualId !== createdBy) {
-    try {
-      await supabaseAdmin.auth.admin.deleteUser(virtualId);
-    } catch (e) {
-      req.log?.warn({ e, virtualId }, "invite-links: could not delete virtual user");
-    }
-  }
+  // NOTE: we intentionally do NOT delete the virtual auth user / profile here.
+  // Deleting the virtual profile would cascade-null the invited_by_id on all users
+  // who signed up via this link, permanently losing the historical tracking data.
+  // The virtual profile stays as an orphaned record — harmless, excluded from all
+  // user lists via the [Campanha] prefix and @ibhub.internal email filters.
 
   res.json({ ok: true });
 });
