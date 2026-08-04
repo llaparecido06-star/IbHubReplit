@@ -104,7 +104,7 @@ export default function ReferralRankingScreen() {
               <View style={{ flex: 1, marginLeft: 10 }}>
                 <Text style={[styles.myName, { color: colors.foreground }]}>{t("common.you")}</Text>
                 <Text style={[styles.mySub, { color: colors.mutedForeground }]}>
-                  {myEntry.invite_count} {t("referral.invites", { count: myEntry.invite_count })}
+                  {t("referral.invites", { count: myEntry.invite_count })}
                 </Text>
               </View>
               <View style={[styles.countBadge, { backgroundColor: colors.gold }]}>
@@ -139,7 +139,7 @@ export default function ReferralRankingScreen() {
                         <Avatar uri={entry.avatar_url} name={entry.full_name} size={realIdx === 0 ? 54 : 44} />
                       </View>
                       <Text style={styles.podiumName} numberOfLines={1}>{isMe ? t("common.you") : entry.full_name.split(" ")[0]}</Text>
-                      <Text style={styles.podiumCount}>{entry.invite_count} {t("referral.invites", { count: entry.invite_count })}</Text>
+                      <Text style={styles.podiumCount}>{t("referral.invites", { count: entry.invite_count })}</Text>
                       <View style={[styles.podiumBar, { height: barH, backgroundColor: MEDAL_COLORS[realIdx] + "55" }]}>
                         <Text style={[styles.podiumRank, { color: MEDAL_COLORS[realIdx] }]}>#{entry.rank}</Text>
                       </View>
