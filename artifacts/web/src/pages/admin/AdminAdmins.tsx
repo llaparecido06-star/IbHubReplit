@@ -28,6 +28,28 @@ interface InviteLink {
   signups: number;
 }
 
+type StatusLabel = "gratuito" | "ativo" | "trial" | "cancelado" | "vencido" | "em_atraso";
+
+interface LinkUser {
+  id: string;
+  full_name: string | null;
+  avatar_url: string | null;
+  username: string | null;
+  plan_name: string;
+  status: StatusLabel;
+  created_at: string;
+}
+
+interface LinkStats {
+  link: InviteLink;
+  total: number;
+  free: number;
+  active: number;
+  trial: number;
+  churn: number;
+  users: LinkUser[];
+}
+
 async function authFetch(path: string, options: RequestInit = {}) {
   const session = await getCachedSession();
   return fetch(`${API_BASE}${path}`, {
@@ -72,6 +94,9 @@ export default function AdminAdmins() {
   const [createError, setCreateError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const [statsLink, setStatsLink] = useState<InviteLink | null>(null);
+  const [stats, setStats] = useState<LinkStats | null>(null);
+  const [loadingStats, setLoadingStats] = useState(false);
 
   // ── Admin fetch ───────────────────────────────────────────────────────────
   const fetchAdmins = useCallback(async () => {
@@ -213,6 +238,17 @@ export default function AdminAdmins() {
       setCopiedCode(code);
       setTimeout(() => setCopiedCode(null), 2000);
     });
+  };
+
+  const openStats = async (link: InviteLink) => {
+    setStatsLink(link);
+    setStats(null);
+    setLoadingStats(true);
+    try {
+      const res = await authFetch(`/admin/invite-links/${link.code}/stats`);
+      if (res.ok) setStats(await res.json() as LinkStats);
+    } catch {}
+    setLoadingStats(false);
   };
 
   const totalSignups = links.reduce((s, l) => s + l.signups, 0);
@@ -380,10 +416,15 @@ export default function AdminAdmins() {
               {links.map((link) => {
                 const url = `${BASE_INVITE_URL}${link.code}`;
                 const copied = copiedCode === link.code;
+                const isSelected = statsLink?.id === link.id;
                 return (
-                  <div key={link.id} style={{ display: "flex", alignItems: "center", gap: 14, padding: "14px 16px", backgroundColor: "#fafbfc", border: "1px solid #e8eaed", borderRadius: 12 }}>
+                  <div
+                    key={link.id}
+                    onClick={() => openStats(link)}
+                    style={{ display: "flex", alignItems: "center", gap: 14, padding: "14px 16px", backgroundColor: isSelected ? `${GOLD}08` : "#fafbfc", border: `1px solid ${isSelected ? GOLD : "#e8eaed"}`, borderRadius: 12, cursor: "pointer", transition: "border-color .15s" }}
+                  >
                     {/* Signups badge */}
-                    <div style={{ minWidth: 54, textAlign: "center", padding: "6px 0", backgroundColor: link.signups > 0 ? "#f0fdf4" : "#f8f9fa", borderRadius: 8, border: `1px solid ${link.signups > 0 ? "#bbf7d0" : "#e8eaed"}` }}>
+                    <div style={{ minWidth: 54, textAlign: "center", padding: "6px 0", backgroundColor: link.signups > 0 ? "#f0fdf4" : "#f8f9fa", borderRadius: 8, border: `1px solid ${link.signups > 0 ? "#bbf7d0" : "#e8eaed"}`, flexShrink: 0 }}>
                       <div style={{ fontSize: 18, fontWeight: 900, color: link.signups > 0 ? "#16a34a" : "#aaa" }}>{link.signups}</div>
                       <div style={{ fontSize: 10, color: "#8a93a2", fontWeight: 600 }}>cadastros</div>
                     </div>
@@ -391,19 +432,17 @@ export default function AdminAdmins() {
                     {/* Label + code + URL */}
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontSize: 14, fontWeight: 700, color: NAVY }}>{link.label}</div>
-                      {link.description && (
-                        <div style={{ fontSize: 12, color: "#8a93a2", marginTop: 1 }}>{link.description}</div>
-                      )}
+                      {link.description && <div style={{ fontSize: 12, color: "#8a93a2", marginTop: 1 }}>{link.description}</div>}
                       <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 4 }}>
                         <span style={{ fontFamily: "monospace", fontSize: 12, padding: "2px 8px", backgroundColor: `${GOLD}15`, color: GOLD, borderRadius: 5, fontWeight: 700 }}>{link.code}</span>
                         <span style={{ fontSize: 12, color: "#8a93a2", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{url}</span>
                       </div>
                     </div>
 
-                    <div style={{ fontSize: 11, color: "#c0c4cd", flexShrink: 0, marginRight: 4 }}>{fmtDate(link.created_at)}</div>
+                    <div style={{ fontSize: 11, color: "#c0c4cd", flexShrink: 0 }}>{fmtDate(link.created_at)}</div>
 
                     {/* Actions */}
-                    <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+                    <div style={{ display: "flex", gap: 6, flexShrink: 0 }} onClick={(e) => e.stopPropagation()}>
                       <button
                         onClick={() => copyLink(link.code)}
                         title="Copiar link"
@@ -423,6 +462,110 @@ export default function AdminAdmins() {
           )}
         </div>
       </div>
+
+      {/* ── Stats slide-in panel ── */}
+      {statsLink && (
+        <>
+          {/* Backdrop */}
+          <div
+            onClick={() => { setStatsLink(null); setStats(null); }}
+            style={{ position: "fixed", inset: 0, backgroundColor: "rgba(13,27,42,0.35)", zIndex: 100, backdropFilter: "blur(2px)" }}
+          />
+          {/* Panel */}
+          <div style={{ position: "fixed", top: 0, right: 0, bottom: 0, width: 480, maxWidth: "95vw", backgroundColor: "#fff", zIndex: 101, boxShadow: "-4px 0 32px rgba(0,0,0,0.15)", display: "flex", flexDirection: "column", overflowY: "auto" }}>
+            {/* Panel header */}
+            <div style={{ padding: "20px 24px 16px", borderBottom: "1px solid #e8eaed", flexShrink: 0 }}>
+              <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
+                <div>
+                  <div style={{ fontSize: 18, fontWeight: 900, color: NAVY }}>{statsLink.label}</div>
+                  {statsLink.description && <div style={{ fontSize: 13, color: "#8a93a2", marginTop: 2 }}>{statsLink.description}</div>}
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 8 }}>
+                    <span style={{ fontFamily: "monospace", fontSize: 12, padding: "3px 10px", backgroundColor: `${GOLD}15`, color: GOLD, borderRadius: 6, fontWeight: 700 }}>{statsLink.code}</span>
+                    <button
+                      onClick={() => copyLink(statsLink.code)}
+                      style={{ padding: "3px 10px", backgroundColor: copiedCode === statsLink.code ? "#f0fdf4" : "#f8f9fa", color: copiedCode === statsLink.code ? "#16a34a" : "#8a93a2", border: "1px solid #e8eaed", borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: "pointer" }}
+                    >{copiedCode === statsLink.code ? "✓ Copiado" : "📋 Copiar link"}</button>
+                  </div>
+                </div>
+                <button
+                  onClick={() => { setStatsLink(null); setStats(null); }}
+                  style={{ padding: "6px 10px", backgroundColor: "#f8f9fa", border: "1px solid #e8eaed", borderRadius: 8, cursor: "pointer", fontSize: 16, color: "#8a93a2", flexShrink: 0 }}
+                >✕</button>
+              </div>
+            </div>
+
+            {/* Stats body */}
+            <div style={{ padding: "20px 24px", flex: 1 }}>
+              {loadingStats ? (
+                <div style={{ textAlign: "center", padding: 48, color: "#aaa" }}>Carregando...</div>
+              ) : !stats ? (
+                <div style={{ textAlign: "center", padding: 48, color: "#dc2626" }}>Erro ao carregar dados.</div>
+              ) : (
+                <>
+                  {/* KPI grid */}
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 10, marginBottom: 24 }}>
+                    {[
+                      { label: "Total", value: stats.total, bg: "#f8f9fa", border: "#e8eaed", color: NAVY },
+                      { label: "Gratuito", value: stats.free, bg: "#f8f9fa", border: "#e8eaed", color: "#8a93a2" },
+                      { label: "Pagante", value: stats.active + stats.trial, bg: "#f0fdf4", border: "#bbf7d0", color: "#16a34a" },
+                      { label: "Cancelado", value: stats.churn, bg: "#fef2f2", border: "#fca5a5", color: "#dc2626" },
+                    ].map((kpi) => (
+                      <div key={kpi.label} style={{ textAlign: "center", padding: "14px 8px", backgroundColor: kpi.bg, border: `1px solid ${kpi.border}`, borderRadius: 12 }}>
+                        <div style={{ fontSize: 28, fontWeight: 900, color: kpi.color }}>{kpi.value}</div>
+                        <div style={{ fontSize: 11, color: "#8a93a2", fontWeight: 600, marginTop: 2 }}>{kpi.label}</div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Conversion bar */}
+                  {stats.total > 0 && (
+                    <div style={{ marginBottom: 24 }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#8a93a2", marginBottom: 6 }}>
+                        <span>Conversão para plano pago</span>
+                        <span style={{ fontWeight: 700, color: NAVY }}>{Math.round(((stats.active + stats.trial) / stats.total) * 100)}%</span>
+                      </div>
+                      <div style={{ height: 8, backgroundColor: "#f1f3f5", borderRadius: 99, overflow: "hidden" }}>
+                        <div style={{ height: "100%", width: `${Math.round(((stats.active + stats.trial) / stats.total) * 100)}%`, backgroundColor: "#16a34a", borderRadius: 99, transition: "width .5s" }} />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* User list */}
+                  <div style={{ fontSize: 13, fontWeight: 700, color: NAVY, marginBottom: 12 }}>
+                    {stats.users.length > 0 ? `${stats.users.length} cadastro${stats.users.length > 1 ? "s" : ""}` : "Nenhum cadastro ainda"}
+                  </div>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                    {stats.users.map((u) => {
+                      const statusColor: Record<string, { bg: string; text: string; label: string }> = {
+                        gratuito:  { bg: "#f1f3f5", text: "#8a93a2", label: "Gratuito" },
+                        ativo:     { bg: "#f0fdf4", text: "#16a34a", label: "Pagante" },
+                        trial:     { bg: "#fffbeb", text: "#d97706", label: "Trial" },
+                        cancelado: { bg: "#fef2f2", text: "#dc2626", label: "Cancelado" },
+                        vencido:   { bg: "#fef2f2", text: "#dc2626", label: "Vencido" },
+                        em_atraso: { bg: "#fff7ed", text: "#ea580c", label: "Em atraso" },
+                      };
+                      const sc = statusColor[u.status] ?? statusColor.gratuito;
+                      return (
+                        <div key={u.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", backgroundColor: "#fafbfc", border: "1px solid #e8eaed", borderRadius: 10 }}>
+                          <Avatar name={u.full_name} size={36} />
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ fontSize: 13, fontWeight: 700, color: NAVY, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                              {u.full_name ?? u.username ?? "Usuário"}
+                            </div>
+                            <div style={{ fontSize: 11, color: "#8a93a2", marginTop: 1 }}>{u.plan_name}</div>
+                          </div>
+                          <span style={{ padding: "3px 9px", backgroundColor: sc.bg, color: sc.text, borderRadius: 20, fontSize: 11, fontWeight: 700, flexShrink: 0 }}>{sc.label}</span>
+                          <span style={{ fontSize: 11, color: "#c0c4cd", flexShrink: 0 }}>{fmtDate(u.created_at)}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </>
+      )}
     </AdminShell>
   );
 }

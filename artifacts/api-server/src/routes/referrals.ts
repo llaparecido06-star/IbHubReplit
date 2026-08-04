@@ -548,6 +548,66 @@ router.delete("/admin/invite-links/:id", async (req: Request, res: Response) => 
   res.json({ ok: true });
 });
 
+// GET /admin/invite-links/:code/stats — signup breakdown for one link
+router.get("/admin/invite-links/:code/stats", async (req: Request, res: Response) => {
+  const userId = await resolveUserId(req, res);
+  if (!userId) return;
+  if (!(await isAdmin(userId))) {
+    res.status(403).json({ error: "Admin access required" });
+    return;
+  }
+
+  const code = (req.params as { code: string }).code?.toUpperCase();
+  if (!code) { res.status(400).json({ error: "code obrigatório" }); return; }
+
+  // Verify link exists
+  const { data: link } = await supabaseAdmin
+    .from("admin_invite_links")
+    .select("id, code, label, description, created_at")
+    .eq("code", code)
+    .maybeSingle();
+  if (!link) { res.status(404).json({ error: "Link não encontrado" }); return; }
+
+  // Fetch all users who came via this link
+  const { data: users, error } = await supabaseAdmin
+    .from("profiles")
+    .select("id, full_name, avatar_url, username, plan, stripe_subscription_status, courtesy_until, annual_plan_expires_at, created_at")
+    .eq("admin_link_ref", code)
+    .order("created_at", { ascending: false });
+
+  if (error) { res.status(500).json({ error: error.message }); return; }
+
+  const { data: plansData } = await supabaseAdmin.from("plans").select("id, price_cents, name");
+  const planMap = new Map<string, { price_cents: number; name: string }>(
+    ((plansData ?? []) as { id: string; price_cents: number; name: string }[]).map((p) => [p.id, { price_cents: p.price_cents, name: p.name }]),
+  );
+
+  type UserRow = {
+    id: string; full_name: string | null; avatar_url: string | null; username: string | null;
+    plan: string | null; stripe_subscription_status: string | null; courtesy_until: string | null;
+    annual_plan_expires_at: string | null; created_at: string;
+  };
+
+  const now = new Date();
+  const enriched = ((users ?? []) as UserRow[]).map((u) => {
+    const isAnnualActive = !!(u.annual_plan_expires_at && new Date(u.annual_plan_expires_at) > now);
+    const status = computeStatusLabel(u.plan, u.stripe_subscription_status, u.courtesy_until, u.annual_plan_expires_at);
+    const annualKey = isAnnualActive && u.plan ? `${u.plan}_annual` : null;
+    const planInfo = (annualKey ? planMap.get(annualKey) : undefined) ?? planMap.get(u.plan ?? "gratuito");
+    let plan_name = planInfo?.name ?? u.plan ?? "Gratuito";
+    if (isAnnualActive && planInfo && !planMap.has(annualKey ?? "")) plan_name = `${plan_name} (Anual)`;
+    return { id: u.id, full_name: u.full_name, avatar_url: u.avatar_url, username: u.username, plan_name, status, created_at: u.created_at };
+  });
+
+  const total   = enriched.length;
+  const free    = enriched.filter((u) => u.status === "gratuito").length;
+  const active  = enriched.filter((u) => u.status === "ativo").length;
+  const trial   = enriched.filter((u) => u.status === "trial").length;
+  const churn   = enriched.filter((u) => ["cancelado", "vencido", "em_atraso"].includes(u.status)).length;
+
+  res.json({ link, total, free, active, trial, churn, users: enriched });
+});
+
 // POST /invite-links/apply — called during registration to apply an admin invite code
 // Public (no auth required) — uses service role to write admin_link_ref on the new profile
 router.post("/invite-links/apply", async (req: Request, res: Response) => {
