@@ -2,7 +2,23 @@ import { useState, useCallback, useRef, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
 import { supabase, getCachedSession } from "@/lib/supabase";
-import { applyReferralCode } from "@/services/api";
+
+/** Resolve a referral/campaign code server-side (bypasses RLS, checks admin links first). */
+async function applyCodeViaApi(userId: string, code: string): Promise<void> {
+  try {
+    const session = await getCachedSession();
+    const token = session?.access_token;
+    if (!token) return;
+    const apiBase = (import.meta.env.VITE_API_URL as string | undefined) ?? `${window.location.origin}/api`;
+    await fetch(`${apiBase}/apply-code`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ code, userId }),
+    });
+  } catch {
+    // non-critical — don't block registration
+  }
+}
 
 const TOTAL_STEPS = 3;
 
@@ -230,7 +246,7 @@ export default function CadastroPage() {
         }, { onConflict: "id" });
 
         if (inviteCode.trim()) {
-          await applyReferralCode(currentUser.id, inviteCode.trim());
+          await applyCodeViaApi(currentUser.id, inviteCode.trim());
         }
 
         await refreshProfileByUserId(currentUser.id);

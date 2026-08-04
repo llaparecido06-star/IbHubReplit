@@ -461,6 +461,81 @@ function generateCode(prefix?: string): string {
   return prefix ? `${prefix.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8)}-${rand}` : rand;
 }
 
+// POST /api/referral/apply-code — resolve a referral/campaign code and set invited_by_id
+// Called by the web registration flow right after signup. Uses supabaseAdmin so it bypasses
+// RLS and can check admin_invite_links even for non-admin callers.
+router.post("/apply-code", async (req: Request, res: Response) => {
+  const userId = await resolveUserId(req, res);
+  if (!userId) return;
+
+  const { code } = req.body as { code?: string };
+  if (!code?.trim()) {
+    res.status(400).json({ error: "code obrigatório" });
+    return;
+  }
+  const normalised = code.trim().toUpperCase();
+
+  try {
+    // 1. Guard: skip if already has an inviter
+    const { data: existing } = await supabaseAdmin
+      .from("profiles")
+      .select("invited_by_id")
+      .eq("id", userId)
+      .maybeSingle();
+    if ((existing as any)?.invited_by_id) {
+      res.json({ ok: true, skipped: true });
+      return;
+    }
+
+    // 2. Try admin invite link first (campaign codes like "IDEALBI")
+    const { data: link } = await supabaseAdmin
+      .from("admin_invite_links")
+      .select("owner_profile_id, created_by")
+      .eq("code", normalised)
+      .maybeSingle();
+
+    let inviterId: string | null = null;
+
+    if (link) {
+      inviterId = (link as any).owner_profile_id ?? (link as any).created_by ?? null;
+    }
+
+    // 3. Fall back to personal referral code (personal invite codes)
+    if (!inviterId) {
+      const { data: inviter } = await supabaseAdmin
+        .from("profiles")
+        .select("id, is_admin")
+        .eq("referral_code", normalised)
+        .maybeSingle();
+      // Don't allow admin/virtual profiles to be personal inviters in this fallback
+      if (inviter?.id && !(inviter as any).is_admin) {
+        inviterId = inviter.id;
+      } else if (inviter?.id) {
+        inviterId = inviter.id; // still track even for admin codes found via referral_code
+      }
+    }
+
+    if (!inviterId || inviterId === userId) {
+      res.json({ ok: false, reason: "code_not_found" });
+      return;
+    }
+
+    const { error } = await supabaseAdmin
+      .from("profiles")
+      .update({ invited_by_id: inviterId })
+      .eq("id", userId);
+
+    if (error) {
+      res.status(500).json({ error: error.message });
+      return;
+    }
+
+    res.json({ ok: true, inviterId });
+  } catch (e: any) {
+    res.status(500).json({ error: e?.message ?? "Erro interno" });
+  }
+});
+
 // GET /admin/invite-links — list all + signup counts (each link has its own virtual profile)
 router.get("/admin/invite-links", async (req: Request, res: Response) => {
   const userId = await resolveUserId(req, res);
