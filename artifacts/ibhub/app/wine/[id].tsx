@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
+  Linking,
   Modal,
   Platform,
   Pressable,
@@ -386,7 +387,7 @@ export default function WineDetailScreen() {
             {officialReviews.map((rev) => (
               <View key={rev.id} style={[styles.officialCard, { borderColor: colors.gold + "44" }]}>
                 <View style={styles.officialHeader}>
-                  <View>
+                  <View style={{ flex: 1 }}>
                     <Text style={[styles.officialSource, { color: colors.navy }]}>🏅 {rev.source}</Text>
                     {rev.tasting_date && (
                       <Text style={[styles.officialDate, { color: colors.mutedForeground }]}>
@@ -399,6 +400,17 @@ export default function WineDetailScreen() {
                 <SensoryBadges rev={rev} />
                 {rev.resenha && (
                   <Text style={[styles.resenha, { color: colors.foreground }]}>{rev.resenha}</Text>
+                )}
+                {rev.source_url && (
+                  <TouchableOpacity
+                    onPress={() => Linking.openURL(rev.source_url!)}
+                    style={[styles.sourceUrlBtn, { borderColor: colors.gold + "55" }]}
+                  >
+                    <Feather name="external-link" size={12} color={colors.gold} />
+                    <Text style={{ fontSize: 12, fontWeight: "700", color: colors.gold, marginLeft: 5 }}>
+                      Ver no site →
+                    </Text>
+                  </TouchableOpacity>
                 )}
               </View>
             ))}
@@ -652,7 +664,8 @@ const styles = StyleSheet.create({
   sectionTitle:     { fontSize: 11, fontWeight: "800", letterSpacing: 0.8, marginBottom: 10 },
   emptyText:        { fontSize: 13, textAlign: "center", paddingVertical: 20 },
   officialCard:     { backgroundColor: "#fff", borderWidth: 1, borderRadius: 14, padding: 16, marginBottom: 10 },
-  officialHeader:   { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8 },
+  officialHeader:   { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8, gap: 8 },
+  sourceUrlBtn:     { flexDirection: "row", alignItems: "center", marginTop: 10, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 7, alignSelf: "flex-start" },
   officialSource:   { fontSize: 14, fontWeight: "800" },
   officialDate:     { fontSize: 11, marginTop: 2 },
   officialNota:     { fontSize: 24, fontWeight: "900" },

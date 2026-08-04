@@ -98,11 +98,31 @@ function WineCard({
           )}
         </View>
 
-        {/* Score pills */}
-        <View style={{ flexDirection: "row", gap: 6, marginTop: 8, flexWrap: "wrap" }}>
-          {officialScores.slice(0, 2).map((s) => <ScorePill key={s.source} score={s} colors={colors} />)}
-          {communityScore && <ScorePill score={communityScore} colors={colors} />}
-        </View>
+        {/* Official score + source name */}
+        {officialScores.length > 0 && (
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
+            {officialScores.slice(0, 2).map((s) => (
+              <View
+                key={s.source}
+                style={{ flexDirection: "row", alignItems: "center", gap: 4,
+                  backgroundColor: colors.gold + "18", borderRadius: 6,
+                  paddingHorizontal: 8, paddingVertical: 3, borderWidth: 1, borderColor: colors.gold + "55" }}
+              >
+                <Text style={{ fontSize: 12, fontWeight: "900", color: colors.gold }}>
+                  {s.nota != null ? Math.round(s.nota) : "–"}
+                </Text>
+                <Text style={{ fontSize: 10, color: colors.mutedForeground, fontWeight: "600" }}>pts</Text>
+                <Text style={{ fontSize: 9, color: colors.mutedForeground }}>· {s.source}</Text>
+              </View>
+            ))}
+            {communityScore && <ScorePill score={communityScore} colors={colors} />}
+          </View>
+        )}
+        {officialScores.length === 0 && communityScore && (
+          <View style={{ flexDirection: "row", gap: 6, marginTop: 8 }}>
+            <ScorePill score={communityScore} colors={colors} />
+          </View>
+        )}
       </View>
 
       {/* Right score badge */}
