@@ -633,18 +633,20 @@ router.post("/invite-links/apply", async (req: Request, res: Response) => {
   }
 
   // Apply the admin link ref to the user's profile
-  const { error } = await supabaseAdmin
+  const { error, count } = await supabaseAdmin
     .from("profiles")
     .update({ admin_link_ref: normalized })
     .eq("id", userId)
-    .is("admin_link_ref", null); // only set once; don't overwrite
+    .is("admin_link_ref", null) // only set once; don't overwrite
+    .select("id", { count: "exact", head: true });
 
   if (error) {
-    req.log?.error({ error }, "invite-links/apply error");
-    res.status(500).json({ error: error.message });
+    req.log?.error({ error, userId, code: normalized }, "invite-links/apply DB error — column may be missing");
+    res.status(500).json({ error: error.message, hint: "Run migration: ALTER TABLE profiles ADD COLUMN IF NOT EXISTS admin_link_ref text;" });
     return;
   }
 
+  req.log?.info({ userId, code: normalized, rowsUpdated: count }, "invite-links/apply success");
   res.json({ applied: true, code: normalized });
 });
 
