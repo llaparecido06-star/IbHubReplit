@@ -92,17 +92,13 @@ function resolveProfileName(
 export async function fetchAdminStats(): Promise<AdminStats> {
   const now = new Date().toISOString();
 
+  // Exclude virtual campaign profiles ([Campanha] prefix) from all user counts
+  const realProfiles = () => supabase.from("profiles").select("id", { count: "exact", head: true }).not("full_name", "like", "[Campanha]%");
   const [usersRes, postsRes, storiesRes, subsRes] = await Promise.all([
-    supabase.from("profiles").select("id", { count: "exact", head: true }),
+    realProfiles(),
     supabase.from("posts").select("id", { count: "exact", head: true }),
-    supabase
-      .from("stories")
-      .select("id", { count: "exact", head: true })
-      .gt("expires_at", now),
-    supabase
-      .from("profiles")
-      .select("id", { count: "exact", head: true })
-      .neq("plan", "gratuito"),
+    supabase.from("stories").select("id", { count: "exact", head: true }).gt("expires_at", now),
+    realProfiles().neq("plan", "gratuito"),
   ]);
 
   return {

@@ -94,16 +94,16 @@ export async function fetchAdminStats(): Promise<AdminStats> {
   yesterdayStart.setDate(yesterdayStart.getDate() - 1);
   const weekStart = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
 
+  // Exclude virtual campaign profiles ([Campanha] prefix) from all user counts
+  const realProfiles = () => supabase.from("profiles").select("id", { count: "exact", head: true }).not("full_name", "like", "[Campanha]%");
   const [usersRes, postsRes, storiesRes, subsRes, todayRes, yestRes, weekRes] = await Promise.all([
-    supabase.from("profiles").select("id", { count: "exact", head: true }),
+    realProfiles(),
     supabase.from("posts").select("id", { count: "exact", head: true }),
     supabase.from("stories").select("id", { count: "exact", head: true }).gt("expires_at", now.toISOString()),
-    supabase.from("profiles").select("id", { count: "exact", head: true }).neq("plan", "gratuito"),
-    supabase.from("profiles").select("id", { count: "exact", head: true }).gte("created_at", todayStart.toISOString()),
-    supabase.from("profiles").select("id", { count: "exact", head: true })
-      .gte("created_at", yesterdayStart.toISOString())
-      .lt("created_at", todayStart.toISOString()),
-    supabase.from("profiles").select("id", { count: "exact", head: true }).gte("created_at", weekStart),
+    realProfiles().neq("plan", "gratuito"),
+    realProfiles().gte("created_at", todayStart.toISOString()),
+    realProfiles().gte("created_at", yesterdayStart.toISOString()).lt("created_at", todayStart.toISOString()),
+    realProfiles().gte("created_at", weekStart),
   ]);
 
   return {

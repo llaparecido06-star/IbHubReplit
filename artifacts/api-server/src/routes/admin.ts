@@ -94,10 +94,12 @@ router.get("/admin/users", async (req: Request, res: Response) => {
     return;
   }
 
+  // Exclude virtual campaign users created by the invite-links system
+  const realUsers = authUsers.users.filter((u) => !u.email?.endsWith("@ibhub.internal"));
   const userMap = new Map(
-    authUsers.users.map((u) => [u.id, u.email ?? null])
+    realUsers.map((u) => [u.id, u.email ?? null])
   );
-  const ids = authUsers.users.map((u) => u.id);
+  const ids = realUsers.map((u) => u.id);
 
   let profileQuery = supabaseAdmin
     .from("profiles")
@@ -246,10 +248,9 @@ router.get("/admin/admin-list", async (req: Request, res: Response) => {
     page += 1;
   }
 
-  const result = adminProfiles.map((p) => ({
-    ...p,
-    email: emailMap.get(p.id) ?? null,
-  }));
+  const result = adminProfiles
+    .map((p) => ({ ...p, email: emailMap.get(p.id) ?? null }))
+    .filter((p) => !p.email?.endsWith("@ibhub.internal")); // exclude virtual campaign profiles
 
   res.json({ admins: result });
 });
