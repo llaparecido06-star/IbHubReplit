@@ -461,7 +461,7 @@ function generateCode(prefix?: string): string {
   return prefix ? `${prefix.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8)}-${rand}` : rand;
 }
 
-// GET /admin/invite-links — list all + signup counts via invited_by_id
+// GET /admin/invite-links — list all + signup counts (each link has its own virtual profile)
 router.get("/admin/invite-links", async (req: Request, res: Response) => {
   const userId = await resolveUserId(req, res);
   if (!userId) return;
@@ -472,13 +472,18 @@ router.get("/admin/invite-links", async (req: Request, res: Response) => {
 
   const { data: links, error } = await supabaseAdmin
     .from("admin_invite_links")
-    .select("id, code, label, description, is_active, created_by, created_at")
+    .select("id, code, label, description, is_active, created_by, owner_profile_id, created_at")
     .order("created_at", { ascending: false });
 
   if (error) { res.status(500).json({ error: error.message }); return; }
 
-  // Count signups via invited_by_id — each link's owner profile is the "inviter"
-  const ownerIds = [...new Set((links ?? []).map((l: any) => l.created_by as string).filter(Boolean))];
+  // Collect all owner IDs (virtual profile per link)
+  const ownerIds = [...new Set(
+    (links ?? [])
+      .map((l: any) => (l.owner_profile_id ?? l.created_by) as string)
+      .filter(Boolean),
+  )];
+
   let inviteCountByOwner: Record<string, number> = {};
   if (ownerIds.length > 0) {
     const { data: invitees } = await supabaseAdmin
@@ -490,15 +495,15 @@ router.get("/admin/invite-links", async (req: Request, res: Response) => {
     }
   }
 
-  const result = (links ?? []).map((l: any) => ({
-    ...l,
-    signups: inviteCountByOwner[l.created_by] ?? 0,
-  }));
+  const result = (links ?? []).map((l: any) => {
+    const effectiveOwner = l.owner_profile_id ?? l.created_by;
+    return { ...l, signups: inviteCountByOwner[effectiveOwner] ?? 0 };
+  });
 
   res.json({ links: result });
 });
 
-// POST /admin/invite-links — create a new invite link
+// POST /admin/invite-links — create a new invite link with its own virtual tracking profile
 router.post("/admin/invite-links", async (req: Request, res: Response) => {
   const userId = await resolveUserId(req, res);
   if (!userId) return;
@@ -531,26 +536,56 @@ router.post("/admin/invite-links", async (req: Request, res: Response) => {
     return;
   }
 
-  const { data: link, error } = await supabaseAdmin
+  // Create the invite link record first
+  const { data: link, error: linkErr } = await supabaseAdmin
     .from("admin_invite_links")
     .insert({ code, label: label.trim(), description: description?.trim() || null, created_by: userId })
     .select()
     .single();
+  if (linkErr) { res.status(500).json({ error: linkErr.message }); return; }
 
-  if (error) { res.status(500).json({ error: error.message }); return; }
+  // Create a dedicated virtual auth user for this link so multiple links can
+  // be tracked simultaneously without conflict.
+  try {
+    const virtualEmail = `campaign-${code.toLowerCase()}@ibhub.internal`;
+    const { data: authData, error: authErr } = await supabaseAdmin.auth.admin.createUser({
+      email: virtualEmail,
+      password: crypto.randomUUID(),
+      email_confirm: true,
+      user_metadata: { full_name: `[Campanha] ${label.trim()}`, is_campaign_virtual: true },
+    });
 
-  // Set the creating admin's referral_code to this code so that the existing
-  // applyReferralCode logic (already in production) automatically tracks signups
-  // via invited_by_id without any redeploy.
-  await supabaseAdmin
-    .from("profiles")
-    .update({ referral_code: code })
-    .eq("id", userId);
+    if (!authErr && authData?.user?.id) {
+      const virtualId = authData.user.id;
+      // Brief wait for handle_new_user trigger to create the profile
+      await new Promise((r) => setTimeout(r, 600));
+
+      // Update virtual profile: set referral_code = code and mark as virtual/admin
+      await supabaseAdmin.from("profiles").upsert({
+        id: virtualId,
+        referral_code: code,
+        is_admin: true, // excluded from ranking
+        full_name: `[Campanha] ${label.trim()}`,
+        username: `campanha_${code.toLowerCase().replace(/[^a-z0-9]/g, "_")}`,
+      }, { onConflict: "id" });
+
+      // Link the virtual profile to the invite link record
+      await supabaseAdmin.from("admin_invite_links")
+        .update({ owner_profile_id: virtualId })
+        .eq("id", (link as any).id);
+
+      (link as any).owner_profile_id = virtualId;
+    } else {
+      req.log?.warn({ authErr }, "invite-links: could not create virtual user, link will count via created_by");
+    }
+  } catch (e) {
+    req.log?.warn({ e }, "invite-links: virtual user creation failed, link will count via created_by");
+  }
 
   res.status(201).json({ link });
 });
 
-// DELETE /admin/invite-links/:id — delete a link
+// DELETE /admin/invite-links/:id — delete a link and its virtual auth user
 router.delete("/admin/invite-links/:id", async (req: Request, res: Response) => {
   const userId = await resolveUserId(req, res);
   if (!userId) return;
@@ -560,8 +595,28 @@ router.delete("/admin/invite-links/:id", async (req: Request, res: Response) => 
   }
 
   const { id } = req.params as { id: string };
+
+  // Fetch the link to get the virtual profile ID before deleting
+  const { data: link } = await supabaseAdmin
+    .from("admin_invite_links")
+    .select("owner_profile_id, created_by")
+    .eq("id", id)
+    .maybeSingle();
+
   const { error } = await supabaseAdmin.from("admin_invite_links").delete().eq("id", id);
   if (error) { res.status(500).json({ error: error.message }); return; }
+
+  // Clean up the virtual auth user (skip if it's the real admin account)
+  const virtualId = (link as any)?.owner_profile_id;
+  const createdBy = (link as any)?.created_by;
+  if (virtualId && virtualId !== createdBy) {
+    try {
+      await supabaseAdmin.auth.admin.deleteUser(virtualId);
+    } catch (e) {
+      req.log?.warn({ e, virtualId }, "invite-links: could not delete virtual user");
+    }
+  }
+
   res.json({ ok: true });
 });
 
@@ -580,16 +635,18 @@ router.get("/admin/invite-links/:code/stats", async (req: Request, res: Response
   // Verify link exists
   const { data: link } = await supabaseAdmin
     .from("admin_invite_links")
-    .select("id, code, label, description, created_at, created_by")
+    .select("id, code, label, description, created_at, created_by, owner_profile_id")
     .eq("code", code)
     .maybeSingle();
   if (!link) { res.status(404).json({ error: "Link não encontrado" }); return; }
 
-  // Fetch all users who came via this link — tracked via invited_by_id on the link creator
+  const effectiveOwner = (link as any).owner_profile_id ?? (link as any).created_by;
+
+  // Fetch all users who came via this link — via invited_by_id on the virtual profile
   const { data: users, error } = await supabaseAdmin
     .from("profiles")
     .select("id, full_name, avatar_url, username, plan, stripe_subscription_status, courtesy_until, annual_plan_expires_at, created_at")
-    .eq("invited_by_id", (link as any).created_by)
+    .eq("invited_by_id", effectiveOwner)
     .order("created_at", { ascending: false });
 
   if (error) { res.status(500).json({ error: error.message }); return; }
