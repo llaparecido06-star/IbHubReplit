@@ -4559,6 +4559,26 @@ function _deriveReferralCode(userId: string): string {
 export async function applyReferralCode(newUserId: string, code: string): Promise<boolean> {
   try {
     if (!code.trim()) return false;
+    const normalized = code.trim().toUpperCase();
+    const apiBase = (import.meta.env.VITE_API_URL as string | undefined)
+      ?? `${window.location.origin}/api`;
+
+    // 1. Check admin campaign links first
+    try {
+      const res = await fetch(`${apiBase}/invite-links/apply`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: newUserId, code: normalized }),
+      });
+      if (res.ok) {
+        const data = await res.json() as { applied?: boolean };
+        if (data.applied) return true;
+      }
+    } catch {
+      // Network error — fall through to user referral code check
+    }
+
+    // 2. Fall back to user referral code lookup
     const { data: prof } = await supabase
       .from("profiles")
       .select("invited_by_id")
@@ -4568,7 +4588,7 @@ export async function applyReferralCode(newUserId: string, code: string): Promis
     const { data: inviter } = await supabase
       .from("profiles")
       .select("id")
-      .eq("referral_code", code.trim().toUpperCase())
+      .eq("referral_code", normalized)
       .maybeSingle();
     if (!inviter?.id || inviter.id === newUserId) return false;
     const { error } = await supabase
