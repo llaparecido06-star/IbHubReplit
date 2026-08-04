@@ -1186,6 +1186,22 @@ export default function ProfileScreen() {
           </TouchableOpacity>
         </View>
 
+        {/* Pontuação de Vinhos shortcut */}
+        <TouchableOpacity
+          style={{ flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 14, borderWidth: 1, padding: 14, backgroundColor: `${colors.gold}0d`, borderColor: `${colors.gold}40` }}
+          onPress={() => router.push("/wine-ranking" as any)}
+          activeOpacity={0.75}
+        >
+          <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.gold, alignItems: "center", justifyContent: "center" }}>
+            <Text style={{ fontSize: 20 }}>🍷</Text>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 13, fontWeight: "700", color: colors.navy }}>Pontuação de Vinhos</Text>
+            <Text style={{ fontSize: 11, color: colors.mutedForeground }}>Avalie e descubra vinhos da comunidade</Text>
+          </View>
+          <Feather name="chevron-right" size={16} color={colors.mutedForeground} />
+        </TouchableOpacity>
+
         {/* Referral code */}
         {referralCode && (
           <View style={[styles.referralCard, { backgroundColor: colors.navy + "08", borderColor: colors.navy + "20" }]}>
@@ -1356,10 +1372,8 @@ export default function ProfileScreen() {
       {/* ── Profile tabs ── */}
       <View style={[styles.tabRow, { backgroundColor: "#fff", borderBottomColor: colors.border }]}>
         {([
-          { key: "feed",       label: t("profile.tab_posts").toUpperCase(),   icon: null },
-          { key: "salvos",     label: t("profile.tab_saved").toUpperCase(),   icon: "bookmark" },
-          { key: "adega",      label: t("profile.tab_cellar").toUpperCase(),  icon: "wind" },
-          { key: "avaliacoes", label: "🍷 NOTAS", icon: null },
+          { key: "feed",   label: t("profile.tab_posts").toUpperCase(), icon: null },
+          { key: "salvos", label: t("profile.tab_saved").toUpperCase(), icon: "bookmark" },
         ] as const).map((tab) => (
           <Pressable
             key={tab.key}
@@ -1456,122 +1470,6 @@ export default function ProfileScreen() {
         </View>
       )}
 
-      {/* ── ADEGA ── */}
-      {activeTab === "adega" && (
-        <View style={{ backgroundColor: "#fff" }}>
-          {/* KPI row */}
-          <View style={styles.adegaKpiRow}>
-            {[
-              { label: t("profile.adega_kpi_cellar"),   value: wineInCellar,                                          icon: "wind",   color: colors.gold },
-              { label: t("profile.adega_kpi_consumed"), value: wineEntries.filter((w) => w.status === "consumido").length, icon: "coffee", color: colors.mutedForeground },
-              { label: t("profile.adega_kpi_wishlist"), value: wineEntries.filter((w) => w.status === "wishlist").length,  icon: "star",   color: "#f59e0b" },
-            ].map((k) => (
-              <View key={k.label} style={[styles.adegaKpiCard, { borderColor: colors.border }]}>
-                <Feather name={k.icon as any} size={20} color={k.color} />
-                <Text style={[styles.adegaKpiNum, { color: colors.navy }]}>{k.value}</Text>
-                <Text style={[styles.adegaKpiLabel, { color: colors.mutedForeground }]}>{k.label}</Text>
-              </View>
-            ))}
-          </View>
-
-          {/* Recent wines preview */}
-          {wineEntries.length > 0 ? (
-            <View style={{ paddingHorizontal: 16, paddingBottom: 16, gap: 8 }}>
-              <Text style={[styles.adegaPreviewTitle, { color: colors.navy }]}>{t("profile.adega_recent")}</Text>
-              {wineEntries.slice(0, 3).map((wine) => (
-                <View key={wine.id} style={[styles.adegaWineRow, { borderColor: colors.border }]}>
-                  <View style={[styles.adegaWineDot, { backgroundColor: colors.gold }]} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.adegaWineName, { color: colors.navy }]} numberOfLines={1}>{wine.name}</Text>
-                    {wine.producer || wine.vintage ? (
-                      <Text style={[styles.adegaWineSub, { color: colors.mutedForeground }]}>
-                        {[wine.producer, wine.vintage].filter(Boolean).join(" · ")}
-                      </Text>
-                    ) : null}
-                  </View>
-                  <Text style={[styles.adegaWineQty, { color: colors.mutedForeground }]}>{wine.qty}x</Text>
-                  {wine.is_private ? <Feather name="eye-off" size={12} color={colors.mutedForeground} /> : null}
-                </View>
-              ))}
-              {wineTotal > 3 ? (
-                <Text style={[styles.adegaMoreText, { color: colors.mutedForeground }]}>
-                  {wineTotal - 3 === 1 ? t("profile.adega_more", { count: wineTotal - 3 }) : t("profile.adega_more_plural", { count: wineTotal - 3 })}
-                </Text>
-              ) : null}
-            </View>
-          ) : (
-            <View style={styles.emptyTab}>
-              <Feather name="wind" size={32} color={colors.mutedForeground} />
-              <Text style={[styles.emptyTabTitle, { color: colors.navy }]}>{t("profile.adega_empty_title")}</Text>
-              <Text style={[styles.emptyTabText, { color: colors.mutedForeground }]}>
-                {t("profile.adega_empty_sub")}
-              </Text>
-            </View>
-          )}
-
-          {/* Open Adega button */}
-          <View style={{ paddingHorizontal: 16, paddingBottom: 20 }}>
-            <TouchableOpacity
-              style={[styles.adegaOpenBtn, { backgroundColor: colors.gold }]}
-              onPress={() => router.push("/wine-cellar" as any)}
-            >
-              <Feather name="wind" size={16} color="#fff" />
-              <Text style={styles.adegaOpenBtnText}>
-                {wineEntries.length === 0 ? t("profile.adega_open") : t("profile.adega_manage")}
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      )}
-
-
-      {/* ── AVALIAÇÕES ── */}
-      {activeTab === "avaliacoes" && (
-        <View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 10 }}>
-          {loadingHubReviews ? (
-            <ActivityIndicator color={colors.gold} style={{ marginTop: 40 }} />
-          ) : myHubReviews.length === 0 ? (
-            <View style={styles.emptyTab}>
-              <Text style={{ fontSize: 32 }}>🍷</Text>
-              <Text style={[styles.emptyTabTitle, { color: colors.navy }]}>Nenhuma avaliação ainda</Text>
-              <Text style={[styles.emptyTabText, { color: colors.mutedForeground }]}>
-                Avalie vinhos no Hub e elas aparecerão aqui
-              </Text>
-              <TouchableOpacity
-                style={[styles.emptyTabBtn, { backgroundColor: colors.gold }]}
-                onPress={() => router.push("/wine-ranking" as any)}
-              >
-                <Text style={styles.emptyTabBtnText}>Ir a Pontuação de Vinhos</Text>
-              </TouchableOpacity>
-            </View>
-          ) : (
-            myHubReviews.map((r) => (
-              <TouchableOpacity
-                key={r.id}
-                style={[styles.adegaWineRow, { borderColor: colors.border, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 12 }]}
-                onPress={() => router.push(`/wine/${r.wine.id}` as any)}
-                activeOpacity={0.8}
-              >
-                <View style={{ width: 46, height: 46, borderRadius: 10, backgroundColor: `${colors.gold}20`, borderWidth: 1, borderColor: `${colors.gold}44`, alignItems: "center", justifyContent: "center" }}>
-                  <Text style={{ fontSize: 16, fontWeight: "900", color: colors.gold }}>{r.nota}</Text>
-                </View>
-                <View style={{ flex: 1, minWidth: 0, marginLeft: 12 }}>
-                  <Text style={[styles.adegaWineName, { color: colors.navy }]} numberOfLines={1}>{r.wine.nome}</Text>
-                  <Text style={[styles.adegaWineSub, { color: colors.mutedForeground }]} numberOfLines={1}>
-                    {r.wine.produtor}{r.wine.safra ? ` · ${r.wine.safra}` : ""}{r.wine.pais ? ` · ${r.wine.pais}` : ""}
-                  </Text>
-                  {r.resenha ? (
-                    <Text style={{ fontSize: 12, color: colors.foreground, marginTop: 2 }} numberOfLines={1}>{r.resenha}</Text>
-                  ) : null}
-                </View>
-                <Text style={{ fontSize: 11, color: colors.mutedForeground }}>
-                  {new Date(r.created_at).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" })}
-                </Text>
-              </TouchableOpacity>
-            ))
-          )}
-        </View>
-      )}
 
       {/* ── Comments modal ── */}
       <Modal visible={showComments !== null} transparent animationType="slide" onRequestClose={() => { setShowComments(null); setCommentText(""); }}>
