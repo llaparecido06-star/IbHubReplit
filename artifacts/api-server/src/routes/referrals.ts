@@ -84,7 +84,7 @@ interface ReferreeRow {
 }
 
 async function buildDashboard(representativeId: string) {
-  const [profileRes, inviteesRes, rankingRes, plansRes] = await Promise.all([
+  const [profileRes, inviteesRes, rankingRes, plansRes, adminIdsRes] = await Promise.all([
     supabaseAdmin
       .from("profiles")
       .select("referral_code, full_name, avatar_url, username")
@@ -100,6 +100,8 @@ async function buildDashboard(representativeId: string) {
       .select("invited_by_id")
       .not("invited_by_id", "is", null),
     supabaseAdmin.from("plans").select("id, price_cents, name"),
+    // Fetch admin IDs so they can be excluded from the ranking
+    supabaseAdmin.from("profiles").select("id").eq("is_admin", true),
   ]);
 
   const profile = profileRes.data as {
@@ -158,9 +160,15 @@ async function buildDashboard(representativeId: string) {
   const totalTrial = referredList.filter((r) => r.status === "trial").length;
   const totalActiveToday = totalPaidActive + totalTrial;
 
+  // Exclude admin profiles from the ranking (they own campaign links, not personal referrals)
+  const adminIdSet = new Set(
+    ((adminIdsRes.data ?? []) as { id: string }[]).map((r) => r.id),
+  );
   const counts: Record<string, number> = {};
   for (const row of (rankingRes.data ?? []) as { invited_by_id: string | null }[]) {
-    if (row.invited_by_id) counts[row.invited_by_id] = (counts[row.invited_by_id] ?? 0) + 1;
+    if (row.invited_by_id && !adminIdSet.has(row.invited_by_id)) {
+      counts[row.invited_by_id] = (counts[row.invited_by_id] ?? 0) + 1;
+    }
   }
   const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
   const rankIndex = sorted.findIndex(([id]) => id === representativeId);
@@ -453,7 +461,7 @@ function generateCode(prefix?: string): string {
   return prefix ? `${prefix.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8)}-${rand}` : rand;
 }
 
-// GET /admin/invite-links — list all + signup counts
+// GET /admin/invite-links — list all + signup counts via invited_by_id
 router.get("/admin/invite-links", async (req: Request, res: Response) => {
   const userId = await resolveUserId(req, res);
   if (!userId) return;
@@ -469,22 +477,22 @@ router.get("/admin/invite-links", async (req: Request, res: Response) => {
 
   if (error) { res.status(500).json({ error: error.message }); return; }
 
-  // Count signups per code
-  const codes = (links ?? []).map((l: any) => l.code as string);
-  let countMap: Record<string, number> = {};
-  if (codes.length > 0) {
-    const { data: counts } = await supabaseAdmin
+  // Count signups via invited_by_id — each link's owner profile is the "inviter"
+  const ownerIds = [...new Set((links ?? []).map((l: any) => l.created_by as string).filter(Boolean))];
+  let inviteCountByOwner: Record<string, number> = {};
+  if (ownerIds.length > 0) {
+    const { data: invitees } = await supabaseAdmin
       .from("profiles")
-      .select("admin_link_ref")
-      .in("admin_link_ref", codes);
-    for (const row of (counts ?? []) as { admin_link_ref: string }[]) {
-      countMap[row.admin_link_ref] = (countMap[row.admin_link_ref] ?? 0) + 1;
+      .select("invited_by_id")
+      .in("invited_by_id", ownerIds);
+    for (const row of (invitees ?? []) as { invited_by_id: string }[]) {
+      inviteCountByOwner[row.invited_by_id] = (inviteCountByOwner[row.invited_by_id] ?? 0) + 1;
     }
   }
 
   const result = (links ?? []).map((l: any) => ({
     ...l,
-    signups: countMap[l.code] ?? 0,
+    signups: inviteCountByOwner[l.created_by] ?? 0,
   }));
 
   res.json({ links: result });
@@ -530,6 +538,15 @@ router.post("/admin/invite-links", async (req: Request, res: Response) => {
     .single();
 
   if (error) { res.status(500).json({ error: error.message }); return; }
+
+  // Set the creating admin's referral_code to this code so that the existing
+  // applyReferralCode logic (already in production) automatically tracks signups
+  // via invited_by_id without any redeploy.
+  await supabaseAdmin
+    .from("profiles")
+    .update({ referral_code: code })
+    .eq("id", userId);
+
   res.status(201).json({ link });
 });
 
@@ -563,16 +580,16 @@ router.get("/admin/invite-links/:code/stats", async (req: Request, res: Response
   // Verify link exists
   const { data: link } = await supabaseAdmin
     .from("admin_invite_links")
-    .select("id, code, label, description, created_at")
+    .select("id, code, label, description, created_at, created_by")
     .eq("code", code)
     .maybeSingle();
   if (!link) { res.status(404).json({ error: "Link não encontrado" }); return; }
 
-  // Fetch all users who came via this link
+  // Fetch all users who came via this link — tracked via invited_by_id on the link creator
   const { data: users, error } = await supabaseAdmin
     .from("profiles")
     .select("id, full_name, avatar_url, username, plan, stripe_subscription_status, courtesy_until, annual_plan_expires_at, created_at")
-    .eq("admin_link_ref", code)
+    .eq("invited_by_id", (link as any).created_by)
     .order("created_at", { ascending: false });
 
   if (error) { res.status(500).json({ error: error.message }); return; }
@@ -608,46 +625,5 @@ router.get("/admin/invite-links/:code/stats", async (req: Request, res: Response
   res.json({ link, total, free, active, trial, churn, users: enriched });
 });
 
-// POST /invite-links/apply — called during registration to apply an admin invite code
-// Public (no auth required) — uses service role to write admin_link_ref on the new profile
-router.post("/invite-links/apply", async (req: Request, res: Response) => {
-  const { userId, code } = req.body as { userId?: string; code?: string };
-  if (!userId || !code?.trim()) {
-    res.status(400).json({ error: "userId e code são obrigatórios" });
-    return;
-  }
-
-  const normalized = code.trim().toUpperCase();
-
-  // Check if this is an active admin invite link
-  const { data: link } = await supabaseAdmin
-    .from("admin_invite_links")
-    .select("id, code")
-    .eq("code", normalized)
-    .eq("is_active", true)
-    .maybeSingle();
-
-  if (!link) {
-    res.json({ applied: false }); // not an admin link — let client fall back to user referral
-    return;
-  }
-
-  // Apply the admin link ref to the user's profile
-  const { error, count } = await supabaseAdmin
-    .from("profiles")
-    .update({ admin_link_ref: normalized })
-    .eq("id", userId)
-    .is("admin_link_ref", null) // only set once; don't overwrite
-    .select("id", { count: "exact", head: true });
-
-  if (error) {
-    req.log?.error({ error, userId, code: normalized }, "invite-links/apply DB error — column may be missing");
-    res.status(500).json({ error: error.message, hint: "Run migration: ALTER TABLE profiles ADD COLUMN IF NOT EXISTS admin_link_ref text;" });
-    return;
-  }
-
-  req.log?.info({ userId, code: normalized, rowsUpdated: count }, "invite-links/apply success");
-  res.json({ applied: true, code: normalized });
-});
 
 export default router;

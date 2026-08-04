@@ -4559,26 +4559,6 @@ function _deriveReferralCode(userId: string): string {
 export async function applyReferralCode(newUserId: string, code: string): Promise<boolean> {
   try {
     if (!code.trim()) return false;
-    const normalized = code.trim().toUpperCase();
-    const apiBase = (import.meta.env.VITE_API_URL as string | undefined)
-      ?? `${window.location.origin.replace(/:\d+$/, "")}/api`;
-
-    // 1. Check admin campaign links first
-    try {
-      const res = await fetch(`${apiBase}/invite-links/apply`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId: newUserId, code: normalized }),
-      });
-      if (res.ok) {
-        const data = await res.json() as { applied?: boolean };
-        if (data.applied) return true;
-      }
-    } catch {
-      // Network error — fall through to user referral code check
-    }
-
-    // 2. Fall back to user referral code lookup
     const { data: prof } = await supabase
       .from("profiles")
       .select("invited_by_id")
@@ -4588,7 +4568,7 @@ export async function applyReferralCode(newUserId: string, code: string): Promis
     const { data: inviter } = await supabase
       .from("profiles")
       .select("id")
-      .eq("referral_code", normalized)
+      .eq("referral_code", code.trim().toUpperCase())
       .maybeSingle();
     if (!inviter?.id || inviter.id === newUserId) return false;
     const { error } = await supabase
@@ -4632,7 +4612,8 @@ export async function fetchReferralLeaderboard(limit = 20): Promise<ReferralRank
     }
     const topIds = Object.entries(counts).sort(([, a], [, b]) => b - a).slice(0, limit).map(([id]) => id);
     if (!topIds.length) return [];
-    const { data: profiles } = await supabase.from("profiles").select("id, full_name, username, avatar_url").in("id", topIds);
+    // Exclude admins — they own campaign links, not personal referrals
+    const { data: profiles } = await supabase.from("profiles").select("id, full_name, username, avatar_url").in("id", topIds).eq("is_admin", false);
     const countMap = new Map(Object.entries(counts));
     return (profiles ?? [])
       .map((p: any, i: number) => ({ id: p.id, full_name: p.full_name ?? "Usuário", username: p.username ?? null, avatar_url: p.avatar_url ?? null, invite_count: countMap.get(p.id) ?? 0, rank: i + 1 }))

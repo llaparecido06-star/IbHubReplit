@@ -135,22 +135,7 @@ export async function applyReferralCode(newUserId: string, code: string): Promis
   try {
     const normalized = code.trim().toUpperCase();
 
-    // 1. Check if this is an admin campaign invite link first
-    try {
-      const res = await guardedFetch(`${API_URL}/invite-links/apply`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId: newUserId, code: normalized }),
-      });
-      if (res.ok) {
-        const data = await res.json() as { applied?: boolean };
-        if (data.applied) return true; // admin link was applied, done
-      }
-    } catch {
-      // Network error — fall through to user referral code check
-    }
-
-    // 2. Fall back to user referral code lookup
+    // Look up any profile whose referral_code matches (includes admin campaign codes)
     const { data: inviter } = await supabase
       .from("profiles")
       .select("id")
@@ -230,11 +215,12 @@ export async function fetchReferralLeaderboard(limit = 50): Promise<ReferralRank
 
     if (topIds.length === 0) return [];
 
-    // Fetch inviter profiles
+    // Fetch inviter profiles — exclude admins (they own campaign links, not personal referrals)
     const { data: profiles, error: pErr } = await supabase
       .from("profiles")
       .select("id, full_name, username, avatar_url, headline")
-      .in("id", topIds);
+      .in("id", topIds)
+      .eq("is_admin", false);
 
     if (pErr) {
       console.warn("fetchReferralLeaderboard (profiles):", pErr);
