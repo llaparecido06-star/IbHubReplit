@@ -1541,7 +1541,7 @@ export default function ProfileScreen() {
                 style={[styles.emptyTabBtn, { backgroundColor: colors.gold }]}
                 onPress={() => router.push("/wine-ranking" as any)}
               >
-                <Text style={styles.emptyTabBtnText}>Ir ao Hub de Vinhos</Text>
+                <Text style={styles.emptyTabBtnText}>Ir a Pontuação de Vinhos</Text>
               </TouchableOpacity>
             </View>
           ) : (
