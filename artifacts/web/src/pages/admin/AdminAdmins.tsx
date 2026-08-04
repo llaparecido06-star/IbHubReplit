@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AdminShell } from "@/components/layout/AdminShell";
-import { supabase } from "@/lib/supabase";
 import { getCachedSession } from "@/lib/supabase";
 
 const GOLD = "#c9a84c";
 const NAVY = "#0d1b2a";
+const BASE_INVITE_URL = "https://www.ibhub.com.br/cadastro?ref=";
 
 const API_BASE = (import.meta.env.VITE_API_URL as string | undefined)
   ?? `${window.location.origin.replace(/:\d+$/, "")}/api`;
@@ -16,6 +16,16 @@ interface AdminProfile {
   avatar_url: string | null;
   email: string | null;
   is_admin?: boolean;
+}
+
+interface InviteLink {
+  id: string;
+  code: string;
+  label: string;
+  description: string | null;
+  is_active: boolean;
+  created_at: string;
+  signups: number;
 }
 
 async function authFetch(path: string, options: RequestInit = {}) {
@@ -35,7 +45,12 @@ function Avatar({ name, size = 40 }: { name: string | null; size?: number }) {
   );
 }
 
+function fmtDate(iso: string) {
+  return new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" });
+}
+
 export default function AdminAdmins() {
+  // ── Admins state ──────────────────────────────────────────────────────────
   const [admins, setAdmins] = useState<AdminProfile[]>([]);
   const [loadingAdmins, setLoadingAdmins] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
@@ -46,6 +61,19 @@ export default function AdminAdmins() {
   const [revoking, setRevoking] = useState<string | null>(null);
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // ── Invite links state ────────────────────────────────────────────────────
+  const [links, setLinks] = useState<InviteLink[]>([]);
+  const [loadingLinks, setLoadingLinks] = useState(true);
+  const [linkError, setLinkError] = useState<string | null>(null);
+  const [newLabel, setNewLabel] = useState("");
+  const [newCode, setNewCode] = useState("");
+  const [newDesc, setNewDesc] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [copiedCode, setCopiedCode] = useState<string | null>(null);
+
+  // ── Admin fetch ───────────────────────────────────────────────────────────
   const fetchAdmins = useCallback(async () => {
     setLoadingAdmins(true);
     setFetchError(null);
@@ -64,8 +92,28 @@ export default function AdminAdmins() {
     setLoadingAdmins(false);
   }, []);
 
-  useEffect(() => { void fetchAdmins(); }, [fetchAdmins]);
+  // ── Invite links fetch ────────────────────────────────────────────────────
+  const fetchLinks = useCallback(async () => {
+    setLoadingLinks(true);
+    setLinkError(null);
+    try {
+      const res = await authFetch("/admin/invite-links");
+      if (res.ok) {
+        const json = await res.json() as { links?: InviteLink[] };
+        setLinks(json.links ?? []);
+      } else {
+        const json = await res.json().catch(() => ({})) as { error?: string };
+        setLinkError(json.error ?? "Erro ao carregar links.");
+      }
+    } catch {
+      setLinkError("Falha de conexão.");
+    }
+    setLoadingLinks(false);
+  }, []);
 
+  useEffect(() => { void fetchAdmins(); void fetchLinks(); }, [fetchAdmins, fetchLinks]);
+
+  // ── Admin search ──────────────────────────────────────────────────────────
   const runSearch = useCallback(async (q: string) => {
     if (q.trim().length < 2) { setSearchResults([]); return; }
     setSearching(true);
@@ -123,18 +171,70 @@ export default function AdminAdmins() {
     setRevoking(null);
   };
 
+  // ── Invite link CRUD ──────────────────────────────────────────────────────
+  const handleCreateLink = async () => {
+    if (!newLabel.trim()) { setCreateError("Nome da campanha é obrigatório."); return; }
+    setCreating(true);
+    setCreateError(null);
+    try {
+      const res = await authFetch("/admin/invite-links", {
+        method: "POST",
+        body: JSON.stringify({ label: newLabel.trim(), code: newCode.trim() || undefined, description: newDesc.trim() || undefined }),
+      });
+      const json = await res.json() as { link?: InviteLink; error?: string };
+      if (res.ok) {
+        setNewLabel(""); setNewCode(""); setNewDesc("");
+        void fetchLinks();
+      } else {
+        setCreateError(json.error ?? "Erro ao criar link.");
+      }
+    } catch {
+      setCreateError("Falha de conexão.");
+    }
+    setCreating(false);
+  };
+
+  const handleDeleteLink = async (link: InviteLink) => {
+    if (!confirm(`Excluir o link "${link.label}" (${link.code})?\n\nAtenção: ${link.signups} cadastro(s) já usaram este link. O histórico é preservado.`)) return;
+    setDeletingId(link.id);
+    try {
+      const res = await authFetch(`/admin/invite-links/${link.id}`, { method: "DELETE" });
+      if (res.ok) void fetchLinks();
+      else alert((await res.json().catch(() => ({} as { error?: string }))).error ?? "Erro ao excluir.");
+    } catch {
+      alert("Falha de conexão.");
+    }
+    setDeletingId(null);
+  };
+
+  const copyLink = (code: string) => {
+    const url = `${BASE_INVITE_URL}${code}`;
+    navigator.clipboard.writeText(url).then(() => {
+      setCopiedCode(code);
+      setTimeout(() => setCopiedCode(null), 2000);
+    });
+  };
+
+  const totalSignups = links.reduce((s, l) => s + l.signups, 0);
+
   return (
     <AdminShell>
-      <div style={{ maxWidth: 960, margin: "0 auto", padding: "24px 16px" }}>
+      <div style={{ maxWidth: 1060, margin: "0 auto", padding: "24px 16px" }}>
+
+        {/* Page header */}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 28 }}>
           <div>
             <h1 style={{ fontSize: 24, fontWeight: 900, color: NAVY, margin: "0 0 4px" }}>Admins</h1>
-            <p style={{ fontSize: 14, color: "#8a93a2", margin: 0 }}>Gerencie o acesso ao painel administrativo</p>
+            <p style={{ fontSize: 14, color: "#8a93a2", margin: 0 }}>Gerencie admins e links de convite</p>
           </div>
-          <button onClick={() => fetchAdmins()} style={{ padding: "8px 16px", backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 8, cursor: "pointer", fontSize: 13, fontWeight: 600, color: NAVY }}>↻</button>
+          <button
+            onClick={() => { void fetchAdmins(); void fetchLinks(); }}
+            style={{ padding: "8px 16px", backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 8, cursor: "pointer", fontSize: 13, fontWeight: 600, color: NAVY }}
+          >↻</button>
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 24 }}>
+        {/* ── Admin management grid ── */}
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 24, marginBottom: 28 }}>
           <div style={{ backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 14, padding: 22 }}>
             <div style={{ fontSize: 15, fontWeight: 800, color: NAVY, marginBottom: 16 }}>🔐 Administradores Atuais</div>
             {loadingAdmins ? (
@@ -197,6 +297,130 @@ export default function AdminAdmins() {
               <div style={{ textAlign: "center", padding: 20, color: "#aaa", fontSize: 13 }}>Nenhum usuário encontrado.</div>
             )}
           </div>
+        </div>
+
+        {/* ── Invite Links section ── */}
+        <div style={{ backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 14, padding: 24 }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
+            <div>
+              <div style={{ fontSize: 17, fontWeight: 800, color: NAVY }}>🔗 Links de Convite</div>
+              <div style={{ fontSize: 13, color: "#8a93a2", marginTop: 2 }}>
+                Crie links rastreáveis para usar em campanhas, redes sociais ou parceiros — cada link registra quantos usuários se cadastraram por ele.
+              </div>
+            </div>
+            {links.length > 0 && (
+              <div style={{ display: "flex", gap: 12, flexShrink: 0, marginLeft: 16 }}>
+                <div style={{ textAlign: "center", padding: "8px 16px", backgroundColor: `${GOLD}11`, borderRadius: 10, border: `1px solid ${GOLD}33` }}>
+                  <div style={{ fontSize: 20, fontWeight: 900, color: GOLD }}>{links.length}</div>
+                  <div style={{ fontSize: 11, color: "#8a93a2", fontWeight: 600 }}>links</div>
+                </div>
+                <div style={{ textAlign: "center", padding: "8px 16px", backgroundColor: "#f0fdf4", borderRadius: 10, border: "1px solid #bbf7d0" }}>
+                  <div style={{ fontSize: 20, fontWeight: 900, color: "#16a34a" }}>{totalSignups}</div>
+                  <div style={{ fontSize: 11, color: "#8a93a2", fontWeight: 600 }}>cadastros</div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div style={{ borderTop: "1px solid #f1f3f5", margin: "16px 0" }} />
+
+          {/* Create form */}
+          <div style={{ backgroundColor: "#fafbfc", border: "1px solid #e8eaed", borderRadius: 12, padding: 18, marginBottom: 20 }}>
+            <div style={{ fontSize: 13, fontWeight: 700, color: NAVY, marginBottom: 12 }}>✨ Novo link</div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 10 }}>
+              <div>
+                <label style={{ fontSize: 11, fontWeight: 700, color: "#8a93a2", textTransform: "uppercase", letterSpacing: "0.5px" }}>Nome da campanha *</label>
+                <input
+                  value={newLabel}
+                  onChange={(e) => setNewLabel(e.target.value)}
+                  placeholder="ex: Instagram Bio, Evento SP, WhatsApp Grupo"
+                  style={{ display: "block", width: "100%", marginTop: 4, padding: "9px 12px", border: "1px solid #e8eaed", borderRadius: 8, fontSize: 13, outline: "none", boxSizing: "border-box" }}
+                />
+              </div>
+              <div>
+                <label style={{ fontSize: 11, fontWeight: 700, color: "#8a93a2", textTransform: "uppercase", letterSpacing: "0.5px" }}>Código personalizado (opcional)</label>
+                <input
+                  value={newCode}
+                  onChange={(e) => setNewCode(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 20))}
+                  placeholder="ex: LINKEDIN2025 (gerado automaticamente se vazio)"
+                  style={{ display: "block", width: "100%", marginTop: 4, padding: "9px 12px", border: "1px solid #e8eaed", borderRadius: 8, fontSize: 13, outline: "none", boxSizing: "border-box", fontFamily: "monospace" }}
+                />
+              </div>
+            </div>
+            <div style={{ marginBottom: 12 }}>
+              <label style={{ fontSize: 11, fontWeight: 700, color: "#8a93a2", textTransform: "uppercase", letterSpacing: "0.5px" }}>Descrição / notas internas (opcional)</label>
+              <input
+                value={newDesc}
+                onChange={(e) => setNewDesc(e.target.value)}
+                placeholder="ex: Link fixo no Instagram, Bio atualizada em agosto"
+                style={{ display: "block", width: "100%", marginTop: 4, padding: "9px 12px", border: "1px solid #e8eaed", borderRadius: 8, fontSize: 13, outline: "none", boxSizing: "border-box" }}
+              />
+            </div>
+            {createError && (
+              <div style={{ padding: "8px 12px", backgroundColor: "#fef2f2", border: "1px solid #fca5a5", borderRadius: 8, color: "#dc2626", fontSize: 12, marginBottom: 10 }}>{createError}</div>
+            )}
+            <button
+              onClick={handleCreateLink}
+              disabled={creating || !newLabel.trim()}
+              style={{ padding: "10px 22px", backgroundColor: creating || !newLabel.trim() ? "#e8eaed" : GOLD, color: creating || !newLabel.trim() ? "#aaa" : "#fff", border: "none", borderRadius: 9, fontSize: 13, fontWeight: 700, cursor: creating || !newLabel.trim() ? "not-allowed" : "pointer" }}
+            >{creating ? "Criando..." : "Criar link"}</button>
+          </div>
+
+          {/* Links list */}
+          {loadingLinks ? (
+            <div style={{ textAlign: "center", padding: 32, color: "#aaa" }}>Carregando links...</div>
+          ) : linkError ? (
+            <div style={{ padding: 16, backgroundColor: "#fef2f2", border: "1px solid #fca5a5", borderRadius: 10, color: "#dc2626", fontSize: 13 }}>{linkError}</div>
+          ) : links.length === 0 ? (
+            <div style={{ textAlign: "center", padding: 32, color: "#aaa", fontSize: 14 }}>
+              Nenhum link criado ainda. Crie o primeiro acima.
+            </div>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              {links.map((link) => {
+                const url = `${BASE_INVITE_URL}${link.code}`;
+                const copied = copiedCode === link.code;
+                return (
+                  <div key={link.id} style={{ display: "flex", alignItems: "center", gap: 14, padding: "14px 16px", backgroundColor: "#fafbfc", border: "1px solid #e8eaed", borderRadius: 12 }}>
+                    {/* Signups badge */}
+                    <div style={{ minWidth: 54, textAlign: "center", padding: "6px 0", backgroundColor: link.signups > 0 ? "#f0fdf4" : "#f8f9fa", borderRadius: 8, border: `1px solid ${link.signups > 0 ? "#bbf7d0" : "#e8eaed"}` }}>
+                      <div style={{ fontSize: 18, fontWeight: 900, color: link.signups > 0 ? "#16a34a" : "#aaa" }}>{link.signups}</div>
+                      <div style={{ fontSize: 10, color: "#8a93a2", fontWeight: 600 }}>cadastros</div>
+                    </div>
+
+                    {/* Label + code + URL */}
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: 14, fontWeight: 700, color: NAVY }}>{link.label}</div>
+                      {link.description && (
+                        <div style={{ fontSize: 12, color: "#8a93a2", marginTop: 1 }}>{link.description}</div>
+                      )}
+                      <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 4 }}>
+                        <span style={{ fontFamily: "monospace", fontSize: 12, padding: "2px 8px", backgroundColor: `${GOLD}15`, color: GOLD, borderRadius: 5, fontWeight: 700 }}>{link.code}</span>
+                        <span style={{ fontSize: 12, color: "#8a93a2", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{url}</span>
+                      </div>
+                    </div>
+
+                    <div style={{ fontSize: 11, color: "#c0c4cd", flexShrink: 0, marginRight: 4 }}>{fmtDate(link.created_at)}</div>
+
+                    {/* Actions */}
+                    <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+                      <button
+                        onClick={() => copyLink(link.code)}
+                        title="Copiar link"
+                        style={{ padding: "7px 12px", backgroundColor: copied ? "#f0fdf4" : "#fff", color: copied ? "#16a34a" : NAVY, border: `1px solid ${copied ? "#bbf7d0" : "#e8eaed"}`, borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}
+                      >{copied ? "✓ Copiado" : "📋 Copiar"}</button>
+                      <button
+                        onClick={() => handleDeleteLink(link)}
+                        disabled={deletingId === link.id}
+                        title="Excluir link"
+                        style={{ padding: "7px 10px", backgroundColor: "#fef2f2", color: "#dc2626", border: "1px solid #fca5a5", borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: deletingId === link.id ? "not-allowed" : "pointer" }}
+                      >{deletingId === link.id ? "..." : "🗑"}</button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
     </AdminShell>

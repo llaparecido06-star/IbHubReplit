@@ -79,7 +79,7 @@ export default function OportunidadesScreen() {
   const { profile, user, activeCompany } = useAuth();
   const { t } = useTranslation();
 
-  const [tab, setTab]       = useState<OporTab>("market");
+  const [tab, setTab]       = useState<OporTab>("eventos");
   const [search, setSearch] = useState("");
   const [market, setMarket] = useState<AppOpportunity[]>([]);
   const [vagas, setVagas]   = useState<AppOpportunity[]>([]);
@@ -107,9 +107,9 @@ export default function OportunidadesScreen() {
   const bottomPad = Platform.OS === "web" ? 84 : 84 + insets.bottom;
 
   const TABS: { key: OporTab; label: string; icon: any }[] = [
-    { key: "market",  label: t("opportunities_screen.tab_market_short"),  icon: "shopping-bag" },
-    { key: "vagas",   label: t("opportunities_screen.tab_vagas"),   icon: "briefcase" },
     { key: "eventos", label: t("opportunities_screen.tab_eventos"), icon: "calendar" },
+    { key: "vagas",   label: t("opportunities_screen.tab_vagas"),   icon: "briefcase" },
+    { key: "market",  label: t("opportunities_screen.tab_market_short"),  icon: "shopping-bag" },
   ];
 
   const loadData = useCallback(async () => {

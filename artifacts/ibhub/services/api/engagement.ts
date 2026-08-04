@@ -1,4 +1,5 @@
 import { supabase } from "@/context/AuthContext";
+import { API_URL, guardedFetch } from "@/services/api/_shared";
 
 // ─── ENGAGEMENT ───────────────────────────────────────────────────────────────
 
@@ -132,11 +133,28 @@ export async function ensureReferralCode(userId: string): Promise<string> {
 export async function applyReferralCode(newUserId: string, code: string): Promise<boolean> {
   if (!code?.trim()) return false;
   try {
-    // Find the inviter by their referral code
+    const normalized = code.trim().toUpperCase();
+
+    // 1. Check if this is an admin campaign invite link first
+    try {
+      const res = await guardedFetch(`${API_URL}/invite-links/apply`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: newUserId, code: normalized }),
+      });
+      if (res.ok) {
+        const data = await res.json() as { applied?: boolean };
+        if (data.applied) return true; // admin link was applied, done
+      }
+    } catch {
+      // Network error — fall through to user referral code check
+    }
+
+    // 2. Fall back to user referral code lookup
     const { data: inviter } = await supabase
       .from("profiles")
       .select("id")
-      .eq("referral_code", code.trim().toUpperCase())
+      .eq("referral_code", normalized)
       .maybeSingle();
 
     if (!inviter?.id || inviter.id === newUserId) return false;

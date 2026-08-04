@@ -445,4 +445,147 @@ router.get("/admin/roles/search", async (req: Request, res: Response) => {
   res.json({ users: result });
 });
 
+// ─── Admin Invite Links ────────────────────────────────────────────────────────
+
+function generateCode(prefix?: string): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const rand = Array.from({ length: 6 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+  return prefix ? `${prefix.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8)}-${rand}` : rand;
+}
+
+// GET /admin/invite-links — list all + signup counts
+router.get("/admin/invite-links", async (req: Request, res: Response) => {
+  const userId = await resolveUserId(req, res);
+  if (!userId) return;
+  if (!(await isAdmin(userId))) {
+    res.status(403).json({ error: "Admin access required" });
+    return;
+  }
+
+  const { data: links, error } = await supabaseAdmin
+    .from("admin_invite_links")
+    .select("id, code, label, description, is_active, created_by, created_at")
+    .order("created_at", { ascending: false });
+
+  if (error) { res.status(500).json({ error: error.message }); return; }
+
+  // Count signups per code
+  const codes = (links ?? []).map((l: any) => l.code as string);
+  let countMap: Record<string, number> = {};
+  if (codes.length > 0) {
+    const { data: counts } = await supabaseAdmin
+      .from("profiles")
+      .select("admin_link_ref")
+      .in("admin_link_ref", codes);
+    for (const row of (counts ?? []) as { admin_link_ref: string }[]) {
+      countMap[row.admin_link_ref] = (countMap[row.admin_link_ref] ?? 0) + 1;
+    }
+  }
+
+  const result = (links ?? []).map((l: any) => ({
+    ...l,
+    signups: countMap[l.code] ?? 0,
+  }));
+
+  res.json({ links: result });
+});
+
+// POST /admin/invite-links — create a new invite link
+router.post("/admin/invite-links", async (req: Request, res: Response) => {
+  const userId = await resolveUserId(req, res);
+  if (!userId) return;
+  if (!(await isAdmin(userId))) {
+    res.status(403).json({ error: "Admin access required" });
+    return;
+  }
+
+  const { label, code: rawCode, description } = req.body as {
+    label?: string;
+    code?: string;
+    description?: string;
+  };
+
+  if (!label?.trim()) {
+    res.status(400).json({ error: "label é obrigatório" });
+    return;
+  }
+
+  const code = rawCode?.trim().toUpperCase().replace(/[^A-Z0-9-]/g, "") || generateCode();
+
+  // Check uniqueness
+  const { data: existing } = await supabaseAdmin
+    .from("admin_invite_links")
+    .select("id")
+    .eq("code", code)
+    .maybeSingle();
+  if (existing) {
+    res.status(409).json({ error: `Código "${code}" já está em uso.` });
+    return;
+  }
+
+  const { data: link, error } = await supabaseAdmin
+    .from("admin_invite_links")
+    .insert({ code, label: label.trim(), description: description?.trim() || null, created_by: userId })
+    .select()
+    .single();
+
+  if (error) { res.status(500).json({ error: error.message }); return; }
+  res.status(201).json({ link });
+});
+
+// DELETE /admin/invite-links/:id — delete a link
+router.delete("/admin/invite-links/:id", async (req: Request, res: Response) => {
+  const userId = await resolveUserId(req, res);
+  if (!userId) return;
+  if (!(await isAdmin(userId))) {
+    res.status(403).json({ error: "Admin access required" });
+    return;
+  }
+
+  const { id } = req.params as { id: string };
+  const { error } = await supabaseAdmin.from("admin_invite_links").delete().eq("id", id);
+  if (error) { res.status(500).json({ error: error.message }); return; }
+  res.json({ ok: true });
+});
+
+// POST /invite-links/apply — called during registration to apply an admin invite code
+// Public (no auth required) — uses service role to write admin_link_ref on the new profile
+router.post("/invite-links/apply", async (req: Request, res: Response) => {
+  const { userId, code } = req.body as { userId?: string; code?: string };
+  if (!userId || !code?.trim()) {
+    res.status(400).json({ error: "userId e code são obrigatórios" });
+    return;
+  }
+
+  const normalized = code.trim().toUpperCase();
+
+  // Check if this is an active admin invite link
+  const { data: link } = await supabaseAdmin
+    .from("admin_invite_links")
+    .select("id, code")
+    .eq("code", normalized)
+    .eq("is_active", true)
+    .maybeSingle();
+
+  if (!link) {
+    res.json({ applied: false }); // not an admin link — let client fall back to user referral
+    return;
+  }
+
+  // Apply the admin link ref to the user's profile
+  const { error } = await supabaseAdmin
+    .from("profiles")
+    .update({ admin_link_ref: normalized })
+    .eq("id", userId)
+    .is("admin_link_ref", null); // only set once; don't overwrite
+
+  if (error) {
+    req.log?.error({ error }, "invite-links/apply error");
+    res.status(500).json({ error: error.message });
+    return;
+  }
+
+  res.json({ applied: true, code: normalized });
+});
+
 export default router;
