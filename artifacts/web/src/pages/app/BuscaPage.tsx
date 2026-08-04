@@ -406,7 +406,7 @@ export default function BuscaPage() {
     try {
       const [resP, resPub, resE, resV, resEv, resG, resW] = await Promise.all([
         (isAll || f === "pessoas")
-          ? supabase.from("profiles").select("id, full_name, username, avatar_url, headline, plan").or(`full_name.ilike.%${trimmed}%,username.ilike.%${trimmed}%,headline.ilike.%${trimmed}%`).eq("profile_type", "pessoa").neq("id", myId).limit(lim(30))
+          ? supabase.from("profiles").select("id, full_name, username, avatar_url, headline, plan").or(`full_name.ilike.%${trimmed}%,username.ilike.%${trimmed}%,headline.ilike.%${trimmed}%`).eq("profile_type", "pessoa").neq("id", myId).not("full_name", "like", "[Campanha]%").limit(lim(30))
           : Promise.resolve({ data: [] }),
         (isAll || f === "publicacoes") ? searchPostsViaApi() : Promise.resolve({ data: [] }),
         (isAll || f === "empresas") ? searchEmpresas() : Promise.resolve({ data: [] }),
@@ -467,7 +467,7 @@ export default function BuscaPage() {
     (async () => {
       const [pRes, eRes, postRes, vagaRes, eventoRes, grupoRes] = await Promise.all([
         supabase.from("profiles").select("id, full_name, username, avatar_url, headline, plan")
-          .eq("profile_type", "pessoa").neq("id", myId).order("created_at", { ascending: false }).limit(8),
+          .eq("profile_type", "pessoa").neq("id", myId).not("full_name", "like", "[Campanha]%").order("created_at", { ascending: false }).limit(8),
         supabase.from("company_pages").select("id, name, avatar_url, industry")
           .order("created_at", { ascending: false }).limit(8),
         supabase.from("posts").select("id, content, created_at, likes_count, comments_count, user_id, company_page_id")

@@ -682,6 +682,11 @@ export default function PerfilUsuarioPage() {
         return (data as any)?.id ?? null;
       })() : Promise.resolve(null),
     ]).then(([prof, s, p, w, connStatus, following, ann, pendingId]) => {
+      // Block access to virtual campaign profiles
+      if (!prof || (prof as any).full_name?.startsWith("[Campanha]")) {
+        setLocation("/app");
+        return;
+      }
       setUserProfile(prof);
       setStats(s);
       setPosts(p);

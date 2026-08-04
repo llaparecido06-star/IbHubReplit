@@ -642,7 +642,7 @@ export async function fetchConnectionsList(userId: string): Promise<ProfilePerso
     // Preserve the order from connections (most recent first)
     return ids.map(id => {
       const p = profileMap.get(id);
-      if (!p) return null;
+      if (!p || p.full_name?.startsWith("[Campanha]")) return null;
       return { id: p.id, full_name: p.full_name, username: p.username, avatar_url: p.avatar_url, headline: [p.position, p.company].filter(Boolean).join(" · ") || null };
     }).filter(Boolean) as ProfilePerson[];
   } catch (e) {
@@ -668,7 +668,7 @@ export async function fetchFollowersList(userId: string): Promise<ProfilePerson[
     const profileMap = new Map((profiles ?? []).map((p: any) => [p.id, p]));
     return ids.map(id => {
       const p = profileMap.get(id);
-      if (!p) return null;
+      if (!p || p.full_name?.startsWith("[Campanha]")) return null;
       return { id: p.id, full_name: p.full_name, username: p.username, avatar_url: p.avatar_url, headline: [p.position, p.company].filter(Boolean).join(" · ") || null };
     }).filter(Boolean) as ProfilePerson[];
   } catch (e) {
@@ -694,7 +694,7 @@ export async function fetchFollowingList(userId: string): Promise<ProfilePerson[
     const profileMap = new Map((profiles ?? []).map((p: any) => [p.id, p]));
     return ids.map(id => {
       const p = profileMap.get(id);
-      if (!p) return null;
+      if (!p || p.full_name?.startsWith("[Campanha]")) return null;
       return { id: p.id, full_name: p.full_name, username: p.username, avatar_url: p.avatar_url, headline: [p.position, p.company].filter(Boolean).join(" · ") || null };
     }).filter(Boolean) as ProfilePerson[];
   } catch (e) {
@@ -886,6 +886,7 @@ export async function fetchUserProfile(userId: string): Promise<UserProfile | nu
       .eq("id", userId)
       .maybeSingle();
     if (error || !data) return null;
+    if ((data as any).full_name?.startsWith("[Campanha]")) return null;
     return data as UserProfile;
   } catch (e) {
     console.warn("fetchUserProfile:", e);
@@ -1992,6 +1993,7 @@ export async function fetchPublicUserProfile(userId: string): Promise<UserProfil
       .eq("is_public", true)
       .maybeSingle();
     if (error || !data) return null;
+    if ((data as any).full_name?.startsWith("[Campanha]")) return null;
     return data as UserProfile;
   } catch (e) {
     console.warn("fetchPublicUserProfile:", e);
