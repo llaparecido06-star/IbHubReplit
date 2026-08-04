@@ -1,0 +1,21 @@
+id,full_name,username,email,created_at,plan
+31816167-f52d-47ed-9b55-7fc8df8b5f8c,Karime Farache Lopes,karimefarache,null,2026-08-04 17:47:48.962789+00,gratuito
+47b3c965-a1d0-4096-88cf-7a0300dd64d3,Rafael Moreira Romano,rafaelromano,null,2026-08-04 17:49:53.904147+00,gratuito
+3f4ecd96-f0e1-48d2-8471-4ac17358fef8,Lilian Corrêa Alves,lilianalves,null,2026-08-04 17:52:47.552646+00,gratuito
+a75edb4d-10ea-4b7c-9258-336e6d3149a9,Leonardo Figlioli,figlioli,null,2026-08-04 17:54:07.734839+00,gratuito
+155b8d8f-4c46-448c-9160-1a3fa75c51b5,Moacyr Toledo,moacyrtoledo,null,2026-08-04 17:56:40.097472+00,gratuito
+694cd94d-5552-4aec-8fdc-956d1c950008,Marina Bufarah de Souza,mabdsouza,null,2026-08-04 17:57:12.898246+00,gratuito
+ed96bbad-f0fe-417a-b0cd-1e207736ecc4,Nara Spall,naraspall,null,2026-08-04 18:05:13.147953+00,gratuito
+68c62ce3-24be-4934-a3bb-ca85494b0bba,Luis Alejandro Perez,rita1962,null,2026-08-04 18:07:45.913856+00,gratuito
+64a179cc-0e4a-407c-846d-05b9df1cff1b,Alessandro Colombara,realwines,null,2026-08-04 18:09:01.617294+00,gratuito
+ee770cac-502e-4fd5-9895-0447b60c374c,JUDITH BERNAL,judithbernal,null,2026-08-04 18:09:17.394723+00,gratuito
+1668ab19-6155-43f9-a193-72ee09a428be,"Alcino Luiz Junior ",alcinojr,null,2026-08-04 18:10:32.932772+00,gratuito
+5a49b55b-8dc7-4219-a8d4-90ad8fda86cf,Thiago Macedo Jucá,thiago,null,2026-08-04 18:11:13.567135+00,gratuito
+18cf0bcb-1e65-4c73-a582-a8d2623965bd,Alberto Colombara,enhmktg,null,2026-08-04 18:12:49.865457+00,gratuito
+dba0cb1d-8c09-4121-9df2-29d64fe1a29b,Renato Antônio Savaris,rasavaris,null,2026-08-04 18:20:53.410571+00,gratuito
+bedd12c0-f95f-47e9-bfae-5c1f90ce3bfe,Cris Gomes Tattini,crisgomestattini,null,2026-08-04 18:22:12.850613+00,gratuito
+5447cb25-8003-4087-a75b-610ac51c363b,JANINE ROCHA,jcrocha,null,2026-08-04 18:26:57.321713+00,gratuito
+9efe0d4a-43e7-4a20-a9f5-b2bfa05b333e,Fabiano Maciel,interbev,null,2026-08-04 18:48:37.32584+00,gratuito
+f5af2f08-9af5-4796-80ba-c49ff54e76ad,Gustavo Bombana Clauss,gusclauss,null,2026-08-04 18:57:10.905004+00,gratuito
+9900c2db-8aad-4d1d-ab7c-273c51a1816e,Christianne Rosas,christiannerosas,null,2026-08-04 19:21:38.134034+00,gratuito
+e87aa51f-d589-47fa-a3be-eef369f9edad,Francine Muraro,franmuraro,null,2026-08-04 19:26:53.913309+00,gratuito
