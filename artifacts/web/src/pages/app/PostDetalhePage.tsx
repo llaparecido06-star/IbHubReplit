@@ -464,7 +464,7 @@ export default function PostDetalhePage() {
 
         <div style={{ backgroundColor: "#fff", borderRadius: 14, border: `1px solid ${BORDER}`, padding: 20, marginBottom: 20 }}>
           <h3 style={{ fontSize: 16, fontWeight: 700, color: NAVY, marginBottom: 16 }}>
-            Comentários ({post.comments_count})
+            Comentários ({comments.length > 0 ? comments.reduce((n, c) => n + 1 + (c.replies?.length ?? 0), 0) : post.comments_count})
           </h3>
 
           {profile && (

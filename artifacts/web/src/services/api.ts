@@ -3938,6 +3938,17 @@ export async function addPostComment(postId: string, userId: string, content: st
       parent_comment_id: parentId ?? null,
     }).select("id, post_id, parent_comment_id, user_id, content, created_at, likes_count").single();
     if (error || !data) return null;
+    // Increment counter in posts table (trigger handles this in DB; this is a client-side
+    // belt-and-suspenders for environments where the trigger hasn't been applied yet).
+    supabase.rpc("_trg_increment_post_comments" as any).then(() => {}).catch(() => {
+      supabase.from("posts")
+        .select("comments_count")
+        .eq("id", postId)
+        .single()
+        .then(({ data: pd }) => {
+          if (pd) supabase.from("posts").update({ comments_count: (pd.comments_count ?? 0) + 1 }).eq("id", postId);
+        });
+    });
     const profileMap = await _fetchProfilesMap([userId]);
     const p = profileMap.get(userId);
     if (actorName) {
