@@ -270,12 +270,49 @@ export async function uploadPostVideo(videoUri: string, userId: string): Promise
   }
 }
 
+export async function uploadPostPdf(pdfUri: string, userId: string): Promise<{ url: string; name: string } | null> {
+  try {
+    const filename = pdfUri.split("/").pop()?.split("?")[0] ?? `documento_${Date.now()}.pdf`;
+    const storagePath = `${userId}/${Date.now()}_${filename}`;
+
+    let bytes: Uint8Array;
+    if (Platform.OS === "web") {
+      const response = await fetch(pdfUri);
+      bytes = new Uint8Array(await response.arrayBuffer());
+    } else {
+      // On native: copy ph:// or content:// to local file:// first
+      let localUri = pdfUri;
+      if (localUri.startsWith("content://") || localUri.startsWith("ph://")) {
+        const tmpPath = `${(FileSystem as any).cacheDirectory}tmp_pdf_${Date.now()}.pdf`;
+        await FileSystem.copyAsync({ from: localUri, to: tmpPath });
+        localUri = tmpPath;
+      }
+      const response = await fetch(localUri);
+      bytes = new Uint8Array(await response.arrayBuffer());
+    }
+
+    const { data, error } = await supabase.storage
+      .from("post-pdfs")
+      .upload(storagePath, bytes, { contentType: "application/pdf", upsert: false });
+
+    if (error) { console.error("uploadPostPdf storage error:", error); return null; }
+
+    const { data: urlData } = supabase.storage.from("post-pdfs").getPublicUrl(data.path);
+    return { url: urlData.publicUrl, name: filename };
+  } catch (e) {
+    console.error("uploadPostPdf:", e);
+    return null;
+  }
+}
+
 export async function createPost(params: {
   user_id: string;
   content: string;
   image_url?: string | null;
   image_urls?: string[] | null;
   video_url?: string | null;
+  pdf_url?: string | null;
+  pdf_name?: string | null;
   location?: string | null;
   poll?: { options: { text: string; votes: number }[]; total_votes: number; closed: boolean; expires_at?: string; allow_multiple?: boolean };
   hashtags?: string[];

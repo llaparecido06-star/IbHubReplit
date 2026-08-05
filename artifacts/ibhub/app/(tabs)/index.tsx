@@ -3,6 +3,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
+import * as DocumentPicker from "expo-document-picker";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useRouter, useFocusEffect } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -150,10 +151,12 @@ export default function FeedScreen() {
   const [companyPages, setCompanyPages]             = useState<API.CompanyPage[]>([]);
 
   // Create post state
-  const [postMode, setPostMode]                     = useState<"foto" | "video" | "poll">("foto");
+  const [postMode, setPostMode]                     = useState<"foto" | "video" | "poll" | "pdf">("foto");
   const [postContent, setPostContent]               = useState("");
   const [postImageUris, setPostImageUris]           = useState<string[]>([]);
   const [postVideoUri, setPostVideoUri]             = useState<string | null>(null);
+  const [postPdfUri, setPostPdfUri]                 = useState<string | null>(null);
+  const [postPdfName, setPostPdfName]               = useState<string | null>(null);
   const [postLocation, setPostLocation]             = useState("");
   const [showLocationInput, setShowLocationInput]   = useState(false);
   const [pollQuestion, setPollQuestion]             = useState("");
@@ -756,7 +759,28 @@ export default function FeedScreen() {
   };
 
   const resetPostState = () => {
-    setPostContent(""); setPollQuestion(""); setPollOptions(["",""]); setPostImageUris([]); setPostVideoUri(null); setPostLocation(""); setShowLocationInput(false);
+    setPostContent(""); setPollQuestion(""); setPollOptions(["",""]); setPostImageUris([]); setPostVideoUri(null); setPostPdfUri(null); setPostPdfName(null); setPostLocation(""); setShowLocationInput(false);
+  };
+
+  const PDF_MAX_BYTES = 50 * 1024 * 1024; // 50 MB (matches bucket limit)
+
+  const handleOpenPdfMode = async () => {
+    setShowCreateMenu(false);
+    resetPostState();
+    const result = await DocumentPicker.getDocumentAsync({
+      type: "application/pdf",
+      copyToCacheDirectory: true,
+    });
+    if (result.canceled || !result.assets || result.assets.length === 0) return;
+    const asset = result.assets[0];
+    if (asset.size && asset.size > PDF_MAX_BYTES) {
+      Alert.alert("Arquivo muito grande", "O PDF deve ter no máximo 50 MB.");
+      return;
+    }
+    setPostPdfUri(asset.uri);
+    setPostPdfName(asset.name ?? "documento.pdf");
+    setPostMode("pdf");
+    setShowCreatePost(true);
   };
 
   const handleOpenFotoMode = async () => {
@@ -796,7 +820,7 @@ export default function FeedScreen() {
   const handlePublishPost = async () => {
     if (isPostingRef.current) return;
     const content = postMode === "poll" ? pollQuestion : postContent;
-    if ((!content.trim() && postImageUris.length === 0 && !postVideoUri) || !user?.id) {
+    if ((!content.trim() && postImageUris.length === 0 && !postVideoUri && !postPdfUri) || !user?.id) {
       setShowCreatePost(false);
       resetPostState();
       return;
@@ -819,6 +843,8 @@ export default function FeedScreen() {
       image_url: postImageUris[0] ?? null,
       image_urls: postImageUris.length > 0 ? postImageUris : null,
       video_url: postVideoUri ?? null,
+      pdf_url: postPdfUri ?? null,
+      pdf_name: postPdfName ?? null,
       location: postLocation.trim() || null,
       likes_count: 0, comments_count: 0, shares_count: 0, view_count: 0,
       is_liked: false, is_bookmarked: false,
@@ -843,8 +869,14 @@ export default function FeedScreen() {
       // Upload images or video to Supabase Storage before saving
       let uploadedUrls: string[] = [];
       let uploadedVideoUrl: string | null = null;
+      let uploadedPdfUrl: string | null = null;
+      let uploadedPdfName: string | null = null;
       if (postVideoUri) {
         uploadedVideoUrl = await API.uploadPostVideo(postVideoUri, user.id);
+      } else if (postPdfUri) {
+        const pdfResult = await API.uploadPostPdf(postPdfUri, user.id);
+        if (pdfResult) { uploadedPdfUrl = pdfResult.url; uploadedPdfName = pdfResult.name; }
+        else { throw new Error("PDF upload failed"); }
       } else {
         for (const uri of postImageUris) {
           const url = await API.uploadPostImage(uri, user.id);
@@ -859,6 +891,8 @@ export default function FeedScreen() {
         image_url: uploadedUrls[0] ?? null,
         image_urls: uploadedUrls.length > 0 ? uploadedUrls : null,
         video_url: uploadedVideoUrl ?? null,
+        pdf_url: uploadedPdfUrl ?? null,
+        pdf_name: uploadedPdfName ?? null,
         location: postLocation.trim() || null,
         company_page_id: activeCompany?.id ?? null,
       });
@@ -1401,6 +1435,17 @@ export default function FeedScreen() {
               </View>
             </TouchableOpacity>
             <View style={[styles.menuDivider, { backgroundColor: colors.border }]} />
+            {/* PDF */}
+            <TouchableOpacity style={styles.createMenuItem} onPress={handleOpenPdfMode}>
+              <View style={[styles.createMenuIcon, { backgroundColor: colors.background }]}>
+                <Feather name="file-text" size={20} color={colors.navy} />
+              </View>
+              <View>
+                <Text style={[styles.createMenuTitle, { color: colors.navy }]}>Documento PDF</Text>
+                <Text style={[styles.createMenuSub, { color: colors.mutedForeground }]}>Compartilhe um PDF com sua rede</Text>
+              </View>
+            </TouchableOpacity>
+            <View style={[styles.menuDivider, { backgroundColor: colors.border }]} />
             {/* Enquete */}
             <TouchableOpacity style={styles.createMenuItem} onPress={() => { setShowCreateMenu(false); resetPostState(); setPostMode("poll"); setShowCreatePost(true); }}>
               <View style={[styles.createMenuIcon, { backgroundColor: colors.background }]}>
@@ -1441,7 +1486,7 @@ export default function FeedScreen() {
                 <Feather name="x" size={20} color={colors.mutedForeground} />
               </TouchableOpacity>
               <Text style={[styles.postModalTitle, { color: colors.navy }]}>
-                {postMode === "poll" ? t("feed.post_modal_poll") : postMode === "video" ? t("feed.post_modal_video") : t("feed.post_modal_photo")}
+                {postMode === "poll" ? t("feed.post_modal_poll") : postMode === "video" ? t("feed.post_modal_video") : postMode === "pdf" ? "Publicar PDF" : t("feed.post_modal_photo")}
               </Text>
               <TouchableOpacity
                 style={[styles.publishBtn, { backgroundColor: isPublishing ? colors.gold + "88" : (postMode === "poll" ? (pollQuestion.trim() ? colors.gold : colors.gold + "55") : colors.gold), flexDirection: "row", alignItems: "center", gap: 6 }]}
@@ -1481,7 +1526,7 @@ export default function FeedScreen() {
                 <>
                   <MentionInput
                     style={[styles.postInput, { color: colors.foreground }]}
-                    placeholder={postMode === "video" ? t("feed.caption_video") : t("feed.caption_photo")}
+                    placeholder={postMode === "video" ? t("feed.caption_video") : postMode === "pdf" ? "Descreva o documento (opcional)..." : t("feed.caption_photo")}
                     placeholderTextColor={colors.mutedForeground}
                     multiline value={postContent}
                     onChangeText={setPostContent}
@@ -1597,6 +1642,22 @@ export default function FeedScreen() {
               </View>
             )}
 
+            {/* PDF preview */}
+            {postPdfUri && postPdfName && (
+              <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.background }}>
+                  <Text style={{ fontSize: 28 }}>📄</Text>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={{ fontSize: 14, fontWeight: "700", color: colors.navy }} numberOfLines={1}>{postPdfName}</Text>
+                    <Text style={{ fontSize: 12, color: colors.mutedForeground, marginTop: 2 }}>PDF · pronto para publicar</Text>
+                  </View>
+                  <TouchableOpacity onPress={() => { setPostPdfUri(null); setPostPdfName(null); }} accessibilityRole="button" accessibilityLabel="Remover PDF">
+                    <Feather name="x" size={16} color={colors.mutedForeground} />
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
+
             {/* Video preview */}
             {postVideoUri && (
               <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}>
@@ -1617,11 +1678,11 @@ export default function FeedScreen() {
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flex: 1 }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: colors.gold + "15", borderRadius: 20, paddingHorizontal: 10, paddingVertical: 5 }}>
                   <Feather
-                    name={postMode === "poll" ? "bar-chart-2" : postMode === "video" ? "video" : "image"}
+                    name={postMode === "poll" ? "bar-chart-2" : postMode === "video" ? "video" : postMode === "pdf" ? "file-text" : "image"}
                     size={13} color={colors.gold}
                   />
                   <Text style={{ fontSize: 12, fontWeight: "700", color: colors.gold }}>
-                    {postMode === "poll" ? t("feed.mode_poll") : postMode === "video" ? t("feed.mode_video") : t("feed.mode_photo")}
+                    {postMode === "poll" ? t("feed.mode_poll") : postMode === "video" ? t("feed.mode_video") : postMode === "pdf" ? "PDF" : t("feed.mode_photo")}
                   </Text>
                 </View>
               </View>
