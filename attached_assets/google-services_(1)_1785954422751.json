@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "534782047668",
+    "project_id": "ibhub-de8a7",
+    "storage_bucket": "ibhub-de8a7.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:534782047668:android:a6123cb53bb80812722ee1",
+        "android_client_info": {
+          "package_name": "br.com.ibhub"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDLHCA_Zzs6BRBMf5QJGLGIA823P7VoMP4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
