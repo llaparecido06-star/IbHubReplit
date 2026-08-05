@@ -1300,4 +1300,95 @@ router.get("/admin/daily-logins", async (req: Request, res: Response): Promise<v
   });
 });
 
+// ─── Brevo contact sync ───────────────────────────────────────────────────────
+router.post("/admin/brevo-sync", async (req: Request, res: Response) => {
+  const adminId = await requireAdmin(req, res);
+  if (!adminId) return;
+
+  const brevoApiKey = process.env.BREVO_API_KEY;
+  const listId = parseInt(process.env.BREVO_LIST_ID ?? "22", 10);
+  if (!brevoApiKey) {
+    res.status(500).json({ error: "BREVO_API_KEY não configurada" });
+    return;
+  }
+
+  try {
+    // 1. Fetch all auth users (paginated)
+    const allAuthUsers: any[] = [];
+    let page = 1;
+    while (true) {
+      const { data: authPage, error: authErr } = await supabaseAdmin.auth.admin.listUsers({ perPage: 1000, page });
+      if (authErr || !authPage?.users?.length) break;
+      allAuthUsers.push(...authPage.users);
+      if (authPage.users.length < 1000) break;
+      page++;
+    }
+
+    // 2. Fetch all profiles
+    const { data: profiles } = await supabaseAdmin
+      .from("profiles")
+      .select("id, full_name, username, plan, stripe_subscription_status, stripe_current_period_end, created_at")
+      .not("full_name", "like", "[Campanha]%");
+
+    const profileMap = new Map((profiles ?? []).map((p: any) => [p.id, p]));
+
+    // 3. Build Brevo contact list — exclude internal / campaign emails
+    const jsonBody = allAuthUsers
+      .filter(u =>
+        u.email &&
+        !u.email.endsWith("@ibhub.internal") &&
+        !u.email.includes("campanha")
+      )
+      .map(u => {
+        const p = profileMap.get(u.id);
+        const isPlanActive = ["active", "trialing"].includes(p?.stripe_subscription_status ?? "");
+        const hadPaidPlan = p?.stripe_subscription_status != null;
+        return {
+          email: u.email,
+          attributes: {
+            FIRSTNAME:          p?.full_name ?? u.email?.split("@")[0] ?? "",
+            USERNAME:           p?.username ?? "",
+            PLANO_ATUAL:        p?.plan ?? "gratuito",
+            PLANO_ATIVO:        isPlanActive ? "Sim" : "Não",
+            TEVE_PLANO_PAGO:    hadPaidPlan  ? "Sim" : "Não",
+            STATUS_ASSINATURA:  p?.stripe_subscription_status ?? "sem_assinatura",
+            DATA_VENCIMENTO:    p?.stripe_current_period_end
+              ? new Date(p.stripe_current_period_end).toISOString().split("T")[0]
+              : "",
+            DATA_CADASTRO:      p?.created_at
+              ? new Date(p.created_at).toISOString().split("T")[0]
+              : new Date(u.created_at ?? Date.now()).toISOString().split("T")[0],
+          },
+        };
+      });
+
+    // 4. Call Brevo bulk import — async on Brevo's side; returns processId
+    const brevoRes = await fetch("https://api.brevo.com/v3/contacts/import", {
+      method: "POST",
+      headers: {
+        "api-key":      brevoApiKey,
+        "Content-Type": "application/json",
+        "Accept":       "application/json",
+      },
+      body: JSON.stringify({
+        listIds:       [listId],
+        updateEnabled: true,
+        jsonBody,
+      }),
+    });
+
+    if (!brevoRes.ok) {
+      const errText = await brevoRes.text();
+      res.status(502).json({ error: "Erro na API do Brevo", detail: errText });
+      return;
+    }
+
+    const brevoData = await brevoRes.json() as any;
+    res.json({ ok: true, synced: jsonBody.length, processId: brevoData?.processId ?? null });
+  } catch (e: any) {
+    console.error("brevo-sync error:", e);
+    res.status(500).json({ error: "Falha na sincronização", detail: e?.message });
+  }
+});
+
 export default router;

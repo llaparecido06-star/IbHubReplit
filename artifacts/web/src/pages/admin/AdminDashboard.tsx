@@ -7,6 +7,7 @@ import {
   fetchPostsByType,
   fetchPlanBreakdown,
   fetchCreditDailyStats,
+  syncBrevoContacts,
   AdminStats,
   UserGrowthPoint,
   PostsByTypePoint,
@@ -299,6 +300,8 @@ export default function AdminDashboard() {
   const [postTypes, setPostTypes] = useState<PostsByTypePoint[]>([]);
   const [plans, setPlans] = useState<PlanPoint[]>([]);
   const [creditDaily, setCreditDaily] = useState<CreditDailyPoint[]>([]);
+  const [brevoSyncing, setBrevoSyncing] = useState(false);
+  const [brevoResult, setBrevoResult] = useState<{ ok: boolean; synced?: number; error?: string } | null>(null);
 
   const loadData = async () => {
     setLoading(true);
@@ -325,6 +328,14 @@ export default function AdminDashboard() {
 
   useEffect(() => { loadData(); }, []);
 
+  const handleBrevoSync = async () => {
+    setBrevoSyncing(true);
+    setBrevoResult(null);
+    const result = await syncBrevoContacts();
+    setBrevoResult(result);
+    setBrevoSyncing(false);
+  };
+
   return (
     <AdminShell>
       <div style={{ maxWidth: 1040, margin: "0 auto", padding: "24px 16px" }}>
@@ -333,12 +344,30 @@ export default function AdminDashboard() {
             <h1 style={{ fontSize: 24, fontWeight: 900, color: NAVY, margin: 0 }}>Dashboard</h1>
             <p style={{ fontSize: 14, color: "#8a93a2", margin: "4px 0 0" }}>Visão geral do ibhub em tempo real</p>
           </div>
-          <button
-            onClick={loadData}
-            style={{ padding: "8px 16px", backgroundColor: "#fff", border: `1px solid ${BORDER}`, borderRadius: 8, cursor: "pointer", fontSize: 13, fontWeight: 600, color: NAVY }}
-          >
-            ↻ Atualizar
-          </button>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8 }}>
+            <div style={{ display: "flex", gap: 8 }}>
+              <button
+                onClick={handleBrevoSync}
+                disabled={brevoSyncing}
+                style={{ padding: "8px 16px", backgroundColor: brevoSyncing ? "#e8eaed" : "#0b7afa", border: "none", borderRadius: 8, cursor: brevoSyncing ? "not-allowed" : "pointer", fontSize: 13, fontWeight: 600, color: brevoSyncing ? MUTED : "#fff", display: "flex", alignItems: "center", gap: 6 }}
+              >
+                {brevoSyncing ? "⏳ Sincronizando..." : "📧 Sincronizar Brevo"}
+              </button>
+              <button
+                onClick={loadData}
+                style={{ padding: "8px 16px", backgroundColor: "#fff", border: `1px solid ${BORDER}`, borderRadius: 8, cursor: "pointer", fontSize: 13, fontWeight: 600, color: NAVY }}
+              >
+                ↻ Atualizar
+              </button>
+            </div>
+            {brevoResult && (
+              <div style={{ fontSize: 12, fontWeight: 600, color: brevoResult.ok ? "#16a34a" : "#dc2626", background: brevoResult.ok ? "#f0fdf4" : "#fef2f2", border: `1px solid ${brevoResult.ok ? "#bbf7d0" : "#fecaca"}`, borderRadius: 6, padding: "4px 10px" }}>
+                {brevoResult.ok
+                  ? `✓ ${brevoResult.synced} contatos enviados ao Brevo`
+                  : `✗ Erro: ${brevoResult.error}`}
+              </div>
+            )}
+          </div>
         </div>
 
         {loading ? (

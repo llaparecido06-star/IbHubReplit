@@ -835,3 +835,15 @@ export function relativeTime(isoString: string): string {
   const days = Math.floor(hours / 24);
   return `${days}d`;
 }
+
+// ─── Brevo sync ───────────────────────────────────────────────────────────────
+export async function syncBrevoContacts(): Promise<{ ok: boolean; synced?: number; error?: string }> {
+  try {
+    const res = await adminFetch("/admin/brevo-sync", { method: "POST" });
+    const data = await res.json() as any;
+    if (!res.ok) return { ok: false, error: data?.error ?? "Erro desconhecido" };
+    return { ok: true, synced: data.synced };
+  } catch (e: any) {
+    return { ok: false, error: e?.message ?? "Falha de rede" };
+  }
+}
