@@ -2752,7 +2752,7 @@ function MarketPostCard({ post: initialPost, userId, isAdmin, onLikeToggle, idea
             </div>
           </div>
         ) : (
-          <p style={{ fontSize: 14, color: "#222", lineHeight: 1.6, margin: 0, whiteSpace: "pre-wrap" }}>{post.content}</p>
+          <p style={{ fontSize: 14, color: "#222", lineHeight: 1.6, margin: 0, whiteSpace: "pre-wrap" }}>{linkifyText(post.content ?? "")}</p>
         )}
       </div>
 
