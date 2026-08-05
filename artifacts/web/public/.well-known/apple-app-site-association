@@ -1,0 +1,19 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "M8B2ST942V.br.com.ibhub",
+        "paths": [
+          "/app/*",
+          "/post/*",
+          "/usuario/*",
+          "/empresa/*",
+          "/vaga/*",
+          "/evento/*",
+          "/grupo/*"
+        ]
+      }
+    ]
+  }
+}
