@@ -343,8 +343,7 @@ export default function LandingPage() {
               fontSize: 16, color: "rgba(255,255,255,0.62)", lineHeight: 1.65,
               maxWidth: 480, margin: isMobile ? "0 auto 24px" : "0 0 24px",
             }}>
-              A plataforma onde sommeliers, produtores, importadores e entusiastas
-              se encontram para networking, dados de mercado e oportunidades de negócio.
+              O hub de inteligência e relacionamento que conecta o seu negócio ao mercado global do vinho.
             </p>
 
             {/* CTA buttons */}

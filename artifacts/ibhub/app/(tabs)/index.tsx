@@ -145,7 +145,8 @@ export default function FeedScreen() {
   const [showCreateMenu, setShowCreateMenu]         = useState(false);
   const [showCreatePost, setShowCreatePost]         = useState(false);
   const [showWineReview, setShowWineReview]         = useState(false);
-  const [showAccountMenu, setShowAccountMenu]       = useState(false);
+  const [showHamburger, setShowHamburger]           = useState(false);
+  const drawerSlide = useRef(new Animated.Value(-315)).current;
 
   // Company mode — activeCompany lives in AuthContext so all tabs can access it
   const [companyPages, setCompanyPages]             = useState<API.CompanyPage[]>([]);
@@ -758,6 +759,14 @@ export default function FeedScreen() {
     }
   };
 
+  const openDrawer = () => {
+    setShowHamburger(true);
+    Animated.timing(drawerSlide, { toValue: 0, duration: 240, useNativeDriver: true }).start();
+  };
+  const closeDrawer = () => {
+    Animated.timing(drawerSlide, { toValue: -315, duration: 210, useNativeDriver: true }).start(() => setShowHamburger(false));
+  };
+
   const resetPostState = () => {
     setPostContent(""); setPollQuestion(""); setPollOptions(["",""]); setPostImageUris([]); setPostVideoUri(null); setPostPdfUri(null); setPostPdfName(null); setPostLocation(""); setShowLocationInput(false);
   };
@@ -1047,31 +1056,30 @@ export default function FeedScreen() {
 
       {/* Top Header */}
       <View style={[styles.header, { paddingTop: topPad + 12, backgroundColor: "#fff", borderBottomColor: colors.border }]}>
-        <TouchableOpacity onPress={() => setShowAccountMenu(true)} activeOpacity={0.8}>
+        {/* ☰ + logo */}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <TouchableOpacity onPress={openDrawer} accessibilityRole="button" accessibilityLabel="Menu" hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+            <Feather name="menu" size={24} color={colors.navy} />
+          </TouchableOpacity>
           <Image
             source={require("@/assets/images/logo_dark.png")}
-            style={{ width: 80, height: 34 }}
+            style={{ width: 74, height: 32 }}
             contentFit="contain"
           />
-        </TouchableOpacity>
+        </View>
         <View style={styles.headerActions}>
           <TouchableOpacity style={styles.iconBtn} onPress={() => router.push("/search" as any)} accessibilityRole="button" accessibilityLabel="Buscar">
             <Feather name="search" size={22} color={colors.navy} />
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.iconBtn}
-            onPress={() => {
-              setUnreadNotifCount(0);
-              router.push("/notificacoes" as any);
-            }}
+            onPress={() => { setUnreadNotifCount(0); router.push("/notificacoes" as any); }}
           >
             <View>
               <Feather name="bell" size={22} color={colors.navy} />
               {unreadNotifCount > 0 && (
                 <View style={[styles.notifBadge, { backgroundColor: "#e74c3c" }]}>
-                  <Text style={styles.notifBadgeText}>
-                    {unreadNotifCount > 9 ? "9+" : unreadNotifCount}
-                  </Text>
+                  <Text style={styles.notifBadgeText}>{unreadNotifCount > 9 ? "9+" : unreadNotifCount}</Text>
                 </View>
               )}
             </View>
@@ -1079,21 +1087,19 @@ export default function FeedScreen() {
           <TouchableOpacity style={styles.plusBtn} onPress={() => setShowCreateMenu(true)} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel="Adicionar">
             <Feather name="plus" size={20} color="#fff" />
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => setShowAccountMenu(true)}>
-            <View style={styles.avatarChevron}>
-              {activeCompany ? (
-                activeCompany.avatar_url ? (
-                  <Avatar uri={activeCompany.avatar_url} name={activeCompany.name} size={34} />
-                ) : (
-                  <View style={[styles.companyAvatar, { backgroundColor: colors.navy }]}>
-                    <Text style={[styles.companyAvatarText, { color: colors.gold }]}>{activeCompany.name[0]?.toUpperCase() ?? "E"}</Text>
-                  </View>
-                )
+          {/* Avatar → perfil (sem menu) */}
+          <TouchableOpacity onPress={() => router.push("/(tabs)/profile" as any)} activeOpacity={0.8}>
+            {activeCompany ? (
+              activeCompany.avatar_url ? (
+                <Avatar uri={activeCompany.avatar_url} name={activeCompany.name} size={34} />
               ) : (
-                <Avatar uri={profile?.avatar_url} name={profile?.full_name} size={34} />
-              )}
-              <Feather name="chevron-down" size={14} color={colors.mutedForeground} />
-            </View>
+                <View style={[styles.companyAvatar, { backgroundColor: colors.navy }]}>
+                  <Text style={[styles.companyAvatarText, { color: colors.gold }]}>{activeCompany.name[0]?.toUpperCase() ?? "E"}</Text>
+                </View>
+              )
+            ) : (
+              <Avatar uri={profile?.avatar_url} name={profile?.full_name} size={34} />
+            )}
           </TouchableOpacity>
         </View>
       </View>
@@ -1892,132 +1898,166 @@ export default function FeedScreen() {
         </View>
       </Modal>
 
-      {/* ── Account Menu ── */}
-      <Modal visible={showAccountMenu} transparent animationType="fade" onRequestClose={() => setShowAccountMenu(false)}>
-        <Pressable style={styles.menuOverlay} onPress={() => setShowAccountMenu(false)}>
-          <View style={[styles.accountMenu, { backgroundColor: "#fff" }]}>
-          <ScrollView bounces={false} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+      {/* ── Hamburger Drawer ── */}
+      <Modal visible={showHamburger} transparent animationType="none" statusBarTranslucent onRequestClose={closeDrawer}>
+        <View style={{ flex: 1, flexDirection: "row" }}>
+          <Animated.View style={[styles.drawer, { backgroundColor: "#fff", transform: [{ translateX: drawerSlide }] }]}>
+            <ScrollView bounces={false} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
 
-            {/* ── Minhas Contas ── */}
-            <Text style={[styles.pagesHeader, { color: colors.mutedForeground, marginTop: 4 }]}>Minhas Contas</Text>
-
-            {/* Usuário */}
-            <TouchableOpacity
-              style={[styles.accountRow, activeCompany === null && { backgroundColor: colors.background }]}
-              onPress={() => { setActiveCompany(null); setShowAccountMenu(false); }}
-            >
-              <Avatar uri={profile?.avatar_url} name={profile?.full_name} size={40} />
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.accountName, { color: colors.navy }]}>{profile?.full_name ?? t("feed.my_profile")}</Text>
-                <Text style={[styles.accountSub, { color: colors.mutedForeground }]}>{t("feed.account_personal_label")}</Text>
-              </View>
-              {activeCompany === null && <View style={[styles.onlineDot, { backgroundColor: "#22c55e" }]} />}
-            </TouchableOpacity>
-
-            {/* Páginas Empresariais */}
-            {companyPages.map((page) => (
-              <TouchableOpacity
-                key={page.id}
-                style={[styles.accountRow, activeCompany?.id === page.id && { backgroundColor: colors.background }]}
-                onPress={() => { setActiveCompany({ id: page.id, name: page.name, avatar_url: page.avatar_url, industry: page.industry, role: page.userRole ?? "owner" }); setShowAccountMenu(false); }}
-              >
-                {page.avatar_url ? (
-                  <Avatar uri={page.avatar_url} name={page.name} size={40} />
-                ) : (
-                  <View style={[styles.companyAvatarLg, { backgroundColor: colors.navyMid }]}>
-                    <Text style={[styles.companyAvatarTextLg, { color: colors.gold }]}>{page.name[0]?.toUpperCase() ?? "E"}</Text>
-                  </View>
-                )}
+              {/* ── Identidade ── */}
+              <View style={[styles.drawerHeader, { paddingTop: topPad + 16, borderBottomColor: colors.border }]}>
+                <TouchableOpacity onPress={() => { closeDrawer(); setTimeout(() => router.push("/(tabs)/profile" as any), 220); }} activeOpacity={0.8}>
+                  {activeCompany ? (
+                    activeCompany.avatar_url
+                      ? <Avatar uri={activeCompany.avatar_url} name={activeCompany.name} size={50} />
+                      : <View style={[styles.companyAvatarLg, { backgroundColor: colors.navyMid }]}><Text style={[styles.companyAvatarTextLg, { color: colors.gold }]}>{activeCompany.name[0]?.toUpperCase() ?? "E"}</Text></View>
+                  ) : <Avatar uri={profile?.avatar_url} name={profile?.full_name} size={50} />}
+                </TouchableOpacity>
                 <View style={{ flex: 1 }}>
-                  <Text style={[styles.accountName, { color: colors.navy }]}>{page.name}</Text>
-                  <Text style={[styles.accountSub, { color: colors.mutedForeground }]}>
-                    {page.userRole && page.userRole !== "owner"
-                      ? page.userRole.charAt(0).toUpperCase() + page.userRole.slice(1)
-                      : page.industry ?? "Página empresarial"}
+                  <Text style={[styles.drawerUserName, { color: colors.navy }]} numberOfLines={1}>
+                    {activeCompany ? activeCompany.name : (profile?.full_name ?? "Você")}
+                  </Text>
+                  <Text style={[styles.drawerUserSub, { color: colors.mutedForeground }]} numberOfLines={1}>
+                    {activeCompany
+                      ? (activeCompany.industry ?? "Página empresarial")
+                      : ([profile?.position, profile?.company].filter(Boolean).join(" · ") || "Membro ibhub")}
                   </Text>
                 </View>
-                {activeCompany?.id === page.id && <View style={[styles.onlineDot, { backgroundColor: "#22c55e" }]} />}
+                <TouchableOpacity onPress={closeDrawer} style={{ padding: 6 }} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                  <Feather name="x" size={20} color={colors.mutedForeground} />
+                </TouchableOpacity>
+              </View>
+
+              {/* ── EXPLORAR ── */}
+              <Text style={[styles.drawerSectionHeader, { color: colors.mutedForeground }]}>EXPLORAR</Text>
+              <TouchableOpacity style={styles.drawerRow} onPress={() => { closeDrawer(); setTimeout(() => router.push("/(tabs)/wine-ranking" as any), 220); }}>
+                <View style={[styles.drawerRowIcon, { backgroundColor: "#7c2d1210" }]}><Text style={{ fontSize: 19 }}>🍷</Text></View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.drawerRowLabel, { color: colors.navy }]}>Pontuações de Vinhos</Text>
+                  <Text style={[styles.drawerRowSub, { color: colors.mutedForeground }]}>Ranking e avaliações</Text>
+                </View>
+                <Feather name="chevron-right" size={15} color={colors.mutedForeground} />
               </TouchableOpacity>
-            ))}
+              <TouchableOpacity style={styles.drawerRow} onPress={() => { closeDrawer(); setTimeout(() => router.push("/(tabs)/network" as any), 220); }}>
+                <View style={[styles.drawerRowIcon, { backgroundColor: colors.background }]}><Feather name="bar-chart-2" size={18} color={colors.navy} /></View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.drawerRowLabel, { color: colors.navy }]}>Market</Text>
+                  <Text style={[styles.drawerRowSub, { color: colors.mutedForeground }]}>Vinhos e importadores</Text>
+                </View>
+                <Feather name="chevron-right" size={15} color={colors.mutedForeground} />
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.drawerRow} onPress={() => { closeDrawer(); setTimeout(() => router.push("/events" as any), 220); }}>
+                <View style={[styles.drawerRowIcon, { backgroundColor: colors.background }]}><Feather name="calendar" size={18} color={colors.navy} /></View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.drawerRowLabel, { color: colors.navy }]}>Eventos</Text>
+                  <Text style={[styles.drawerRowSub, { color: colors.mutedForeground }]}>Feiras e degustações</Text>
+                </View>
+                <Feather name="chevron-right" size={15} color={colors.mutedForeground} />
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.drawerRow} onPress={() => { closeDrawer(); setTimeout(() => router.push("/(tabs)/notifications" as any), 220); }}>
+                <View style={[styles.drawerRowIcon, { backgroundColor: colors.background }]}><Feather name="briefcase" size={18} color={colors.navy} /></View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.drawerRowLabel, { color: colors.navy }]}>Vagas</Text>
+                  <Text style={[styles.drawerRowSub, { color: colors.mutedForeground }]}>Oportunidades no setor</Text>
+                </View>
+                <Feather name="chevron-right" size={15} color={colors.mutedForeground} />
+              </TouchableOpacity>
 
-            {/* Empresas */}
-            <TouchableOpacity
-              style={styles.accountRow}
-              onPress={() => { setShowAccountMenu(false); router.push("/my-companies" as any); }}
-            >
-              <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.background, alignItems: "center", justifyContent: "center" }}>
-                <Feather name="briefcase" size={18} color={colors.gold} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.accountName, { color: colors.gold }]}>{t("feed.account_manage_pages")}</Text>
-                <Text style={[styles.accountSub, { color: colors.mutedForeground }]}>Páginas e empresas</Text>
-              </View>
-              <Feather name="chevron-right" size={16} color={colors.mutedForeground} />
-            </TouchableOpacity>
+              {/* ── COMUNIDADE ── */}
+              <View style={[styles.drawerDivider, { backgroundColor: colors.border }]} />
+              <Text style={[styles.drawerSectionHeader, { color: colors.mutedForeground }]}>COMUNIDADE</Text>
+              <TouchableOpacity style={styles.drawerRow} onPress={() => { closeDrawer(); setTimeout(() => router.push("/groups" as any), 220); }}>
+                <View style={[styles.drawerRowIcon, { backgroundColor: colors.background }]}><Feather name="users" size={18} color={colors.navy} /></View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.drawerRowLabel, { color: colors.navy }]}>Grupos</Text>
+                  <Text style={[styles.drawerRowSub, { color: colors.mutedForeground }]}>Comunidades temáticas</Text>
+                </View>
+                <Feather name="chevron-right" size={15} color={colors.mutedForeground} />
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.drawerRow} onPress={() => { closeDrawer(); setTimeout(() => router.push("/conexoes" as any), 220); }}>
+                <View style={[styles.drawerRowIcon, { backgroundColor: colors.background }]}><Feather name="link-2" size={18} color={colors.navy} /></View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.drawerRowLabel, { color: colors.navy }]}>Conexões</Text>
+                  <Text style={[styles.drawerRowSub, { color: colors.mutedForeground }]}>Sua rede de contatos</Text>
+                </View>
+                <Feather name="chevron-right" size={15} color={colors.mutedForeground} />
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.drawerRow} onPress={() => { closeDrawer(); setTimeout(() => router.push("/referral-ranking" as any), 220); }}>
+                <View style={[styles.drawerRowIcon, { backgroundColor: colors.background }]}><Feather name="award" size={18} color={colors.navy} /></View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.drawerRowLabel, { color: colors.navy }]}>Indicações</Text>
+                  <Text style={[styles.drawerRowSub, { color: colors.mutedForeground }]}>Programa de referral</Text>
+                </View>
+                <Feather name="chevron-right" size={15} color={colors.mutedForeground} />
+              </TouchableOpacity>
 
-            {/* ── Explorar ── */}
-            <View style={[styles.menuDivider, { backgroundColor: colors.border }]} />
-            <Text style={[styles.pagesHeader, { color: colors.mutedForeground }]}>Explorar</Text>
+              {/* ── MEU ESPAÇO ── */}
+              <View style={[styles.drawerDivider, { backgroundColor: colors.border }]} />
+              <Text style={[styles.drawerSectionHeader, { color: colors.mutedForeground }]}>MEU ESPAÇO</Text>
+              <TouchableOpacity style={styles.drawerRow} onPress={() => { closeDrawer(); setTimeout(() => router.push("/certifications" as any), 220); }}>
+                <View style={[styles.drawerRowIcon, { backgroundColor: colors.background }]}><Feather name="book-open" size={18} color={colors.navy} /></View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.drawerRowLabel, { color: colors.navy }]}>Certificações</Text>
+                  <Text style={[styles.drawerRowSub, { color: colors.mutedForeground }]}>Seus diplomas e cursos</Text>
+                </View>
+                <Feather name="chevron-right" size={15} color={colors.mutedForeground} />
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.drawerRow} onPress={() => { closeDrawer(); setTimeout(() => router.push("/analytics" as any), 220); }}>
+                <View style={[styles.drawerRowIcon, { backgroundColor: colors.background }]}><Feather name="trending-up" size={18} color={colors.navy} /></View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.drawerRowLabel, { color: colors.navy }]}>Analytics</Text>
+                  <Text style={[styles.drawerRowSub, { color: colors.mutedForeground }]}>Métricas do seu perfil</Text>
+                </View>
+                <Feather name="chevron-right" size={15} color={colors.mutedForeground} />
+              </TouchableOpacity>
 
-            <TouchableOpacity
-              style={styles.accountRow}
-              onPress={() => { setShowAccountMenu(false); router.push("/(tabs)/wine-ranking" as any); }}
-            >
-              <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: "#7c2d1210", alignItems: "center", justifyContent: "center" }}>
-                <Text style={{ fontSize: 20 }}>🍷</Text>
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.accountName, { color: colors.navy }]}>Pontuações de Vinhos</Text>
-                <Text style={[styles.accountSub, { color: colors.mutedForeground }]}>Ranking e avaliações</Text>
-              </View>
-              <Feather name="chevron-right" size={16} color={colors.mutedForeground} />
-            </TouchableOpacity>
+              {/* ── MINHAS CONTAS ── */}
+              <View style={[styles.drawerDivider, { backgroundColor: colors.border }]} />
+              <Text style={[styles.drawerSectionHeader, { color: colors.mutedForeground }]}>MINHAS CONTAS</Text>
+              <TouchableOpacity
+                style={[styles.drawerRow, activeCompany === null && { backgroundColor: colors.background }]}
+                onPress={() => { setActiveCompany(null); closeDrawer(); }}
+              >
+                <Avatar uri={profile?.avatar_url} name={profile?.full_name} size={40} />
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.drawerRowLabel, { color: colors.navy }]}>{profile?.full_name ?? t("feed.my_profile")}</Text>
+                  <Text style={[styles.drawerRowSub, { color: colors.mutedForeground }]}>{t("feed.account_personal_label")}</Text>
+                </View>
+                {activeCompany === null && <View style={[styles.onlineDot, { backgroundColor: "#22c55e" }]} />}
+              </TouchableOpacity>
+              {companyPages.map((page) => (
+                <TouchableOpacity
+                  key={page.id}
+                  style={[styles.drawerRow, activeCompany?.id === page.id && { backgroundColor: colors.background }]}
+                  onPress={() => { setActiveCompany({ id: page.id, name: page.name, avatar_url: page.avatar_url, industry: page.industry, role: page.userRole ?? "owner" }); closeDrawer(); }}
+                >
+                  {page.avatar_url
+                    ? <Avatar uri={page.avatar_url} name={page.name} size={40} />
+                    : <View style={[styles.companyAvatarLg, { backgroundColor: colors.navyMid }]}><Text style={[styles.companyAvatarTextLg, { color: colors.gold }]}>{page.name[0]?.toUpperCase() ?? "E"}</Text></View>}
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.drawerRowLabel, { color: colors.navy }]}>{page.name}</Text>
+                    <Text style={[styles.drawerRowSub, { color: colors.mutedForeground }]}>
+                      {page.userRole && page.userRole !== "owner" ? page.userRole.charAt(0).toUpperCase() + page.userRole.slice(1) : page.industry ?? "Página empresarial"}
+                    </Text>
+                  </View>
+                  {activeCompany?.id === page.id && <View style={[styles.onlineDot, { backgroundColor: "#22c55e" }]} />}
+                </TouchableOpacity>
+              ))}
+              <TouchableOpacity style={styles.drawerRow} onPress={() => { closeDrawer(); setTimeout(() => router.push("/my-companies" as any), 220); }}>
+                <View style={[styles.drawerRowIcon, { backgroundColor: colors.background }]}><Feather name="briefcase" size={18} color={colors.gold} /></View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.drawerRowLabel, { color: colors.gold }]}>{t("feed.account_manage_pages")}</Text>
+                  <Text style={[styles.drawerRowSub, { color: colors.mutedForeground }]}>Páginas e empresas</Text>
+                </View>
+                <Feather name="chevron-right" size={15} color={colors.mutedForeground} />
+              </TouchableOpacity>
 
-            <TouchableOpacity
-              style={styles.accountRow}
-              onPress={() => { setShowAccountMenu(false); router.push("/events" as any); }}
-            >
-              <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.background, alignItems: "center", justifyContent: "center" }}>
-                <Feather name="calendar" size={18} color={colors.navy} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.accountName, { color: colors.navy }]}>Eventos</Text>
-                <Text style={[styles.accountSub, { color: colors.mutedForeground }]}>Feiras, degustações e mais</Text>
-              </View>
-              <Feather name="chevron-right" size={16} color={colors.mutedForeground} />
-            </TouchableOpacity>
+            </ScrollView>
+          </Animated.View>
 
-            <TouchableOpacity
-              style={styles.accountRow}
-              onPress={() => { setShowAccountMenu(false); router.push("/(tabs)/notifications" as any); }}
-            >
-              <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.background, alignItems: "center", justifyContent: "center" }}>
-                <Feather name="briefcase" size={18} color={colors.navy} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.accountName, { color: colors.navy }]}>Vagas</Text>
-                <Text style={[styles.accountSub, { color: colors.mutedForeground }]}>Oportunidades no setor</Text>
-              </View>
-              <Feather name="chevron-right" size={16} color={colors.mutedForeground} />
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.accountRow}
-              onPress={() => { setShowAccountMenu(false); router.push("/(tabs)/network" as any); }}
-            >
-              <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.background, alignItems: "center", justifyContent: "center" }}>
-                <Feather name="bar-chart-2" size={18} color={colors.navy} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.accountName, { color: colors.navy }]}>Market</Text>
-                <Text style={[styles.accountSub, { color: colors.mutedForeground }]}>Vinhos e importadores</Text>
-              </View>
-              <Feather name="chevron-right" size={16} color={colors.mutedForeground} />
-            </TouchableOpacity>
-
-          </ScrollView>
-          </View>
-        </Pressable>
+          {/* Fechar ao tocar fora */}
+          <Pressable style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.38)" }} onPress={closeDrawer} />
+        </View>
       </Modal>
 
       {/* Likes modal (quem curtiu) */}
@@ -2044,7 +2084,6 @@ const styles = StyleSheet.create({
   notifBadge:         { position: "absolute", top: -4, right: -4, minWidth: 16, height: 16, borderRadius: 8, alignItems: "center", justifyContent: "center", paddingHorizontal: 3 },
   notifBadgeText:     { color: "#fff", fontSize: 9, fontWeight: "800" },
   plusBtn:            { width: 34, height: 34, borderRadius: 17, backgroundColor: "#c9a84c", alignItems: "center", justifyContent: "center", marginHorizontal: 2 },
-  avatarChevron:      { flexDirection: "row", alignItems: "center", gap: 2, paddingLeft: 4 },
   companyAvatar:      { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center" },
   companyAvatarText:  { fontSize: 14, fontWeight: "800" },
   storiesWrap:        { paddingVertical: 12, borderBottomWidth: 1 },
@@ -2144,16 +2183,21 @@ const styles = StyleSheet.create({
   tagChipText:        { fontSize: 13 },
   wineInput:          { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 11, fontSize: 14 },
   wineTextarea:       { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 11, fontSize: 14, height: 80 },
-  // Account menu
-  accountMenu:        { width: 290, borderRadius: 14, overflow: "hidden", shadowOpacity: 0.12, shadowOffset: { width: 0, height: 4 }, shadowRadius: 12, elevation: 8, maxHeight: 560 },
-  accountRow:         { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
-  accountName:        { fontSize: 15, fontWeight: "700" },
-  accountSub:         { fontSize: 12 },
-  pagesHeader:        { fontSize: 11, fontWeight: "700", letterSpacing: 0.5, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4 },
+  // Hamburger drawer
+  drawer:             { width: 315, height: "100%", shadowColor: "#000", shadowOpacity: 0.18, shadowOffset: { width: 4, height: 0 }, shadowRadius: 16, elevation: 12 },
+  drawerHeader:       { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingBottom: 14, borderBottomWidth: 1 },
+  drawerUserName:     { fontSize: 16, fontWeight: "700" },
+  drawerUserSub:      { fontSize: 12, marginTop: 1 },
+  drawerSectionHeader:{ fontSize: 11, fontWeight: "700", letterSpacing: 0.8, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 4 },
+  drawerRow:          { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 11 },
+  drawerRowIcon:      { width: 38, height: 38, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  drawerRowLabel:     { fontSize: 15, fontWeight: "600" },
+  drawerRowSub:       { fontSize: 12, marginTop: 1 },
+  drawerDivider:      { height: 1, marginTop: 6 },
+  // Shared
   companyAvatarLg:    { width: 40, height: 40, borderRadius: 10, alignItems: "center", justifyContent: "center" },
   companyAvatarTextLg:{ fontSize: 16, fontWeight: "800" },
   onlineDot:          { width: 10, height: 10, borderRadius: 5 },
-  managePages:        { fontSize: 15, fontWeight: "600" },
 });
 
 export { TabErrorBoundary as ErrorBoundary } from "@/components/TabErrorBoundary";
