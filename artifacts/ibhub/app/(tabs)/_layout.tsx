@@ -149,17 +149,14 @@ export default function TabLayout() {
         name="notifications"
         options={{
           title: t("nav.opportunities"),
-          tabBarIcon: ({ color }) => <Feather name="briefcase" size={22} color={color} />,
+          href: null,
         }}
       />
       <Tabs.Screen
         name="wine-ranking"
         options={{
           title: t("nav.wines"),
-          href: isCompany ? null : undefined,
-          tabBarIcon: ({ color }) => (
-            <Text style={{ fontSize: 20, lineHeight: 24, color }}>🍷</Text>
-          ),
+          href: null,
         }}
       />
       <Tabs.Screen
