@@ -27,6 +27,7 @@ import { LinkText } from "@/components/LinkText";
 import { PollBlock } from "@/components/feed/PollBlock";
 import { useColors } from "@/hooks/useColors";
 import { createReport, hidePost, blockUser, checkIsFollowing, toggleFollow } from "@/services/api";
+import * as WebBrowser from "expo-web-browser";
 import { PostActionsBar, ReactionIcon, REACTIONS, type ReactionType as SharedReactionType } from "@/components/feed/PostActionsBar";
 
 export { REACTIONS, ReactionPicker, buildPostShareUrl } from "@/components/feed/PostActionsBar";
@@ -41,6 +42,8 @@ export interface Post {
   image_url?: string | null;
   image_urls?: string[] | null;
   video_url?: string | null;
+  pdf_url?: string | null;
+  pdf_name?: string | null;
   likes_count: number;
   comments_count: number;
   shares_count: number;
@@ -502,6 +505,29 @@ export function PostCard({ post, currentUserId, isVisible = false, onLike, onRea
             />
           </View>
         )}
+
+        {post.pdf_url && (
+          <TouchableOpacity
+            activeOpacity={0.75}
+            onPress={() => WebBrowser.openBrowserAsync(post.pdf_url!, {
+              presentationStyle: WebBrowser.WebBrowserPresentationStyle.FULL_SCREEN,
+            })}
+            style={[styles.pdfCard, { borderColor: colors.border, backgroundColor: colors.cardBackground ?? colors.background }]}
+          >
+            <View style={styles.pdfIcon}>
+              <Text style={{ fontSize: 22 }}>📄</Text>
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={[styles.pdfName, { color: colors.foreground }]} numberOfLines={1}>
+                {post.pdf_name || "Documento PDF"}
+              </Text>
+              <Text style={[styles.pdfSub, { color: colors.mutedForeground }]}>
+                Toque para abrir
+              </Text>
+            </View>
+            <Feather name="external-link" size={16} color={colors.mutedForeground} />
+          </TouchableOpacity>
+        )}
       </Pressable>
 
       {post.poll && (
@@ -764,6 +790,21 @@ const styles = StyleSheet.create({
     width: 7,
     backgroundColor: "#d1d5db",
   },
+
+  pdfCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginHorizontal: 14,
+    marginTop: 10,
+    marginBottom: 4,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  pdfIcon:  { width: 40, height: 40, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(201,168,76,0.12)" },
+  pdfName:  { fontSize: 14, fontWeight: "700" },
+  pdfSub:   { fontSize: 12, marginTop: 2 },
 
   pollWrap:       { paddingHorizontal: 14, paddingBottom: 10, gap: 6 },
   pollOption:     { borderWidth: 1, borderRadius: 10, height: 48, overflow: "hidden", position: "relative", justifyContent: "center" },
