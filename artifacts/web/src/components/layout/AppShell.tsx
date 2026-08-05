@@ -19,6 +19,7 @@ import {
   createWebPost,
   uploadWebPostImage,
   uploadWebPostVideo,
+  uploadWebPostPdf,
   addWineEntry,
   fetchWebNotifications,
   markWebNotificationRead,
@@ -136,7 +137,7 @@ function Avatar({ src, name, size = 36, bg = "#722f37" }: { src?: string | null;
 }
 
 /* ─── CreatePost Modal ───────────────────── */
-type PostTab = "texto" | "foto" | "video" | "enquete" | "vinho";
+type PostTab = "texto" | "foto" | "video" | "pdf" | "enquete" | "vinho";
 
 interface CreatePostModalProps {
   profile: { id: string; full_name?: string | null; avatar_url?: string | null; username?: string | null; plan?: string | null };
@@ -165,6 +166,23 @@ function CreatePostModal({ profile, userId, companyPageId, companyName, companyA
   const [videoFile, setVideoFile]       = useState<File | null>(null);
   const [videoPreview, setVideoPreview] = useState<string | null>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
+
+  // PDF
+  const [pdfFile, setPdfFile]   = useState<File | null>(null);
+  const pdfInputRef = useRef<HTMLInputElement>(null);
+  const handlePdfChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.type !== "application/pdf") {
+      alert("Por favor selecione um arquivo PDF válido.");
+      return;
+    }
+    if (file.size > 50 * 1024 * 1024) {
+      alert("O PDF deve ter no máximo 50 MB.");
+      return;
+    }
+    setPdfFile(file);
+  };
 
   const isPaidPlan       = profile.plan != null && profile.plan !== "gratuito";
   const MAX_VIDEO_SEC    = isPaidPlan ? 3600 : 300;
@@ -240,6 +258,7 @@ function CreatePostModal({ profile, userId, companyPageId, companyName, companyA
     if (tab === "texto") return content;
     if (tab === "foto")  return content;
     if (tab === "video") return content;
+    if (tab === "pdf")   return content;
     if (tab === "enquete") return content;
 
     if (tab === "vinho") {
@@ -267,6 +286,7 @@ function CreatePostModal({ profile, userId, companyPageId, companyName, companyA
     if (tab === "texto") return content.trim().length > 0;
     if (tab === "foto")  return imagePreview !== null;
     if (tab === "video") return videoFile !== null;
+    if (tab === "pdf")   return pdfFile !== null;
     if (tab === "enquete") return pollOptions.filter(o => o.trim()).length >= 2;
     if (tab === "vinho") return wineName.trim().length > 0;
     return false;
@@ -301,6 +321,18 @@ function CreatePostModal({ profile, userId, companyPageId, companyName, companyA
         return;
       }
     }
+    let pdf_url: string | null = null;
+    let pdf_name: string | null = null;
+    if (tab === "pdf" && pdfFile) {
+      const result = await uploadWebPostPdf(pdfFile, userId);
+      if (!result) {
+        setSubmitting(false);
+        alert("Erro ao enviar PDF. Tente novamente.");
+        return;
+      }
+      pdf_url = result.url;
+      pdf_name = result.name;
+    }
     let poll: Poll | null = null;
     if (tab === "enquete") {
       const opts = pollOptions.filter(o => o.trim());
@@ -317,6 +349,8 @@ function CreatePostModal({ profile, userId, companyPageId, companyName, companyA
         content: finalContent,
         image_url: image_url ?? null,
         video_url: video_url ?? null,
+        pdf_url: pdf_url ?? null,
+        pdf_name: pdf_name ?? null,
         company_page_id: companyPageId ?? null,
         poll,
       });
@@ -361,6 +395,7 @@ function CreatePostModal({ profile, userId, companyPageId, companyName, companyA
     { key: "texto",   label: "Publicação", icon: null },
     { key: "foto",    label: "Foto",       icon: I.image },
     { key: "video",   label: "Vídeo",      icon: I.video },
+    { key: "pdf",     label: "PDF 📄",     icon: null },
     { key: "enquete", label: "Enquete",    icon: I.poll },
     { key: "vinho",   label: "Vinho 🍷",   icon: I.star },
   ];
@@ -451,6 +486,7 @@ function CreatePostModal({ profile, userId, companyPageId, companyName, companyA
                   tab === "texto"   ? "O que está acontecendo no mundo do vinho?" :
                   tab === "foto"    ? "Descreva a foto..." :
                   tab === "video"   ? "Sobre o vídeo..." :
+                  tab === "pdf"     ? "Descreva o documento (opcional)..." :
                   "Pergunta da enquete..."
                 }
                 rows={isMobile ? 5 : 4}
@@ -467,6 +503,9 @@ function CreatePostModal({ profile, userId, companyPageId, companyName, companyA
                   </button>
                   <button onClick={() => setTab("enquete")} style={{ display: "flex", alignItems: "center", gap: 5, padding: "6px 12px", borderRadius: 20, border: `1px solid ${BORDER}`, background: WHITE, color: MUTED, fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
                     {I.poll} Enquete
+                  </button>
+                  <button onClick={() => setTab("pdf")} style={{ display: "flex", alignItems: "center", gap: 5, padding: "6px 12px", borderRadius: 20, border: `1px solid ${BORDER}`, background: WHITE, color: MUTED, fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
+                    📄 PDF
                   </button>
                   <button onClick={() => setTab("vinho")} style={{ display: "flex", alignItems: "center", gap: 5, padding: "6px 12px", borderRadius: 20, border: `1px solid ${BORDER}`, background: WHITE, color: MUTED, fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
                     🍷 Vinho
@@ -549,6 +588,49 @@ function CreatePostModal({ profile, userId, companyPageId, companyName, companyA
                 >
                   🎬 Clique para selecionar um vídeo (máx. {VIDEO_DUR_LABEL} · {VIDEO_SIZE_LABEL})
                 </button>
+              )}
+            </div>
+          )}
+
+          {/* PDF */}
+          {tab === "pdf" && (
+            <div style={{ marginTop: 12 }}>
+              <input
+                ref={pdfInputRef}
+                type="file"
+                accept="application/pdf"
+                style={{ display: "none" }}
+                onChange={handlePdfChange}
+              />
+              {pdfFile ? (
+                <div style={{
+                  display: "flex", alignItems: "center", gap: 12,
+                  padding: "14px 16px", borderRadius: 12,
+                  border: `2px solid ${GOLD}55`,
+                  background: `${GOLD}08`,
+                }}>
+                  <span style={{ fontSize: 32 }}>📄</span>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 14, fontWeight: 700, color: NAVY, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{pdfFile.name}</div>
+                    <div style={{ fontSize: 12, color: MUTED, marginTop: 2 }}>{(pdfFile.size / 1024 / 1024).toFixed(1)} MB · PDF</div>
+                  </div>
+                  <button
+                    onClick={() => { setPdfFile(null); if (pdfInputRef.current) pdfInputRef.current.value = ""; }}
+                    style={{ background: "none", border: "none", cursor: "pointer", color: MUTED, fontSize: 20, lineHeight: 1, flexShrink: 0 }}
+                  >×</button>
+                </div>
+              ) : (
+                <label style={{
+                  display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column",
+                  width: "100%", padding: "32px 0", backgroundColor: BG,
+                  border: `2px dashed ${BORDER}`, borderRadius: 10,
+                  cursor: "pointer", fontSize: 14, color: MUTED, fontFamily: "inherit", gap: 8,
+                  boxSizing: "border-box",
+                }}>
+                  <span style={{ fontSize: 32 }}>📄</span>
+                  <span>Clique para selecionar um PDF (máx. 50 MB)</span>
+                  <input ref={pdfInputRef} type="file" accept="application/pdf" style={{ display: "none" }} onChange={handlePdfChange} />
+                </label>
               )}
             </div>
           )}

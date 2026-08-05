@@ -734,6 +734,39 @@ function PostCard({
       {/* Video */}
       {post.video_url && <VideoPlayer src={post.video_url} />}
 
+      {/* PDF */}
+      {post.pdf_url && (
+        <div style={{ padding: "0 18px 14px" }}>
+          <a
+            href={post.pdf_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{
+              display: "flex", alignItems: "center", gap: 12,
+              padding: "12px 16px", borderRadius: 12,
+              border: `1.5px solid #e8eaed`,
+              background: "#f8f9fa", textDecoration: "none",
+              transition: "border-color 0.15s, background 0.15s",
+            }}
+            onMouseEnter={e => { (e.currentTarget as HTMLElement).style.borderColor = GOLD; (e.currentTarget as HTMLElement).style.background = `${GOLD}08`; }}
+            onMouseLeave={e => { (e.currentTarget as HTMLElement).style.borderColor = "#e8eaed"; (e.currentTarget as HTMLElement).style.background = "#f8f9fa"; }}
+          >
+            <span style={{ fontSize: 28, flexShrink: 0 }}>📄</span>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 14, fontWeight: 700, color: NAVY, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {post.pdf_name || "Documento PDF"}
+              </div>
+              <div style={{ fontSize: 12, color: MUTED, marginTop: 1 }}>Clique para abrir o PDF</div>
+            </div>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={MUTED} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+              <polyline points="15 3 21 3 21 9"/>
+              <line x1="10" y1="14" x2="21" y2="3"/>
+            </svg>
+          </a>
+        </div>
+      )}
+
       {/* Poll */}
       {post.poll && post.poll.options && post.poll.options.length > 0 && (
         <PollDisplay

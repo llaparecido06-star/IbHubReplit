@@ -36,6 +36,8 @@ export interface Post {
   image_url?: string | null;
   image_urls?: string[] | null;
   video_url?: string | null;
+  pdf_url?: string | null;
+  pdf_name?: string | null;
   likes_count: number;
   comments_count: number;
   shares_count: number;
@@ -75,7 +77,7 @@ export interface SuggestedProfile {
 }
 
 const POST_SELECT = `id, user_id, company_page_id, content, image_url, image_urls, video_url,
-  likes_count, comments_count, shares_count, view_count, location, hashtags, poll, created_at`;
+  pdf_url, pdf_name, likes_count, comments_count, shares_count, view_count, location, hashtags, poll, created_at`;
 
 async function _fetchProfilesMap(userIds: string[]): Promise<Map<string, any>> {
   if (!userIds.length) return new Map();
@@ -268,6 +270,24 @@ export async function uploadWineImage(rawFile: File, userId: string): Promise<st
   }
 }
 
+export async function uploadWebPostPdf(file: File, userId: string): Promise<{ url: string; name: string } | null> {
+  try {
+    const session = await getCachedSession();
+    const folderId = session?.user?.id ?? userId;
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const path = `${folderId}/${Date.now()}_${safeName}`;
+    const { data, error } = await supabase.storage
+      .from("post-pdfs")
+      .upload(path, file, { contentType: "application/pdf", upsert: false });
+    if (error) { console.error("uploadWebPostPdf error:", error); return null; }
+    const { data: urlData } = supabase.storage.from("post-pdfs").getPublicUrl(data.path);
+    return urlData?.publicUrl ? { url: urlData.publicUrl, name: file.name } : null;
+  } catch (e) {
+    console.error("uploadWebPostPdf:", e);
+    return null;
+  }
+}
+
 export async function uploadWebPostVideo(file: File, userId: string): Promise<string | null> {
   try {
     const session = await getCachedSession();
@@ -316,6 +336,8 @@ export async function createWebPost(params: {
   content: string;
   image_url?: string | null;
   video_url?: string | null;
+  pdf_url?: string | null;
+  pdf_name?: string | null;
   company_page_id?: string | null;
   poll?: Poll | null;
 }): Promise<Post | null> {
