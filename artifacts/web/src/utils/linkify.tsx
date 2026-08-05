@@ -1,6 +1,10 @@
 import React from "react";
 
-const URL_RE = /https?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)]/g;
+// Matches https?:// URLs, www. URLs, and emails — mirrors the mobile LinkText regex
+const URL_RE =
+  /(https?:\/\/[^\s<>"']+|www\.[^\s<>"']+|[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,})/g;
+// Strip trailing punctuation that is unlikely to be part of the URL
+const TRAILING_PUNCT = /[.,;:!?)\]}"'»…]+$/;
 
 const LINK_STYLE: React.CSSProperties = {
   color: "#c9a84c",
@@ -12,29 +16,40 @@ const LINK_STYLE: React.CSSProperties = {
 export function linkifyText(text: string): React.ReactNode[] {
   const nodes: React.ReactNode[] = [];
   let last = 0;
-  URL_RE.lastIndex = 0;
+  const re = new RegExp(URL_RE.source, "g");
   let match: RegExpExecArray | null;
-  while ((match = URL_RE.exec(text)) !== null) {
-    if (match.index > last) {
-      nodes.push(text.slice(last, match.index));
-    }
-    const url = match[0];
+  while ((match = re.exec(text)) !== null) {
+    let raw = match[0];
+    const start = match.index;
+    // Strip trailing punctuation
+    const trail = raw.match(TRAILING_PUNCT);
+    if (trail) raw = raw.slice(0, raw.length - trail[0].length);
+    if (!raw) { re.lastIndex = start + match[0].length; continue; }
+
+    if (start > last) nodes.push(text.slice(last, start));
+
+    const isEmail = raw.includes("@") && !raw.includes("/");
+    const href = isEmail
+      ? `mailto:${raw}`
+      : raw.startsWith("www.")
+        ? `https://${raw}`
+        : raw;
+
     nodes.push(
       <a
-        key={match.index}
-        href={url}
+        key={start}
+        href={href}
         target="_blank"
         rel="noopener noreferrer"
         style={LINK_STYLE}
         onClick={(e) => e.stopPropagation()}
       >
-        {url}
+        {raw}
       </a>,
     );
-    last = match.index + url.length;
+    last = start + raw.length;
+    re.lastIndex = last;
   }
-  if (last < text.length) {
-    nodes.push(text.slice(last));
-  }
+  if (last < text.length) nodes.push(text.slice(last));
   return nodes;
 }
