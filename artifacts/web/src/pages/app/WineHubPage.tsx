@@ -30,7 +30,7 @@ function ScorePill({ score }: { score: WineScore }) {
   if (nota == null) return null;
   if (score.is_official) {
     return (
-      <span title={score.source} style={{
+      <span style={{
         display: "inline-flex", alignItems: "center", gap: 4,
         background: GOLD + "18", border: `1px solid ${GOLD}55`,
         borderRadius: 8, padding: "3px 8px", fontSize: 12, fontWeight: 800,
@@ -38,18 +38,19 @@ function ScorePill({ score }: { score: WineScore }) {
       }}>
         🏅 <span style={{ color: GOLD }}>{Math.round(nota)}</span>
         <span style={{ fontWeight: 400, color: MUTED, fontSize: 11 }}>/100</span>
+        <span style={{ fontWeight: 600, color: MUTED, fontSize: 11 }}>· {score.source}</span>
       </span>
     );
   }
   return (
-    <span title={`Comunidade (${score.count})`} style={{
+    <span style={{
       display: "inline-flex", alignItems: "center", gap: 4,
       background: "#f0f0f0", border: `1px solid ${BORDER}`,
       borderRadius: 8, padding: "3px 8px", fontSize: 12, fontWeight: 700,
       color: MUTED, whiteSpace: "nowrap",
     }}>
       👥 <span>{Math.round(nota)}</span>
-      <span style={{ fontWeight: 400, fontSize: 11 }}>({score.count})</span>
+      <span style={{ fontWeight: 400, fontSize: 11 }}>· Comunidade ({score.count})</span>
     </span>
   );
 }
@@ -59,6 +60,9 @@ function WineCard({ wine, onClick }: { wine: Wine; onClick: () => void }) {
   const officialScores = wine.scores.filter((s) => s.is_official);
   const communityScore = wine.scores.find((s) => !s.is_official);
   const topScore = officialScores[0]?.nota;
+  // Show badge for official score; fall back to community average
+  const badgeScore = topScore ?? communityScore?.avg;
+  const badgeIsOfficial = topScore != null;
 
   return (
     <div
@@ -87,16 +91,19 @@ function WineCard({ wine, onClick }: { wine: Wine; onClick: () => void }) {
             {wine.produtor}{wine.safra ? ` · ${wine.safra}` : ""}
           </div>
         </div>
-        {topScore != null && (
+        {badgeScore != null && (
           <div style={{
             minWidth: 52, textAlign: "center",
-            background: GOLD, borderRadius: 10,
+            background: badgeIsOfficial ? GOLD : "#e8e8e3",
+            borderRadius: 10,
             padding: "5px 10px", flexShrink: 0,
           }}>
-            <div style={{ fontSize: 18, fontWeight: 900, color: WHITE, lineHeight: 1 }}>
-              {Math.round(topScore)}
+            <div style={{ fontSize: 18, fontWeight: 900, color: badgeIsOfficial ? WHITE : MUTED, lineHeight: 1 }}>
+              {Math.round(badgeScore)}
             </div>
-            <div style={{ fontSize: 9, color: WHITE + "cc", fontWeight: 600 }}>pts</div>
+            <div style={{ fontSize: 9, color: badgeIsOfficial ? WHITE + "cc" : MUTED + "99", fontWeight: 600 }}>
+              {badgeIsOfficial ? "pts" : "👥"}
+            </div>
           </div>
         )}
       </div>
