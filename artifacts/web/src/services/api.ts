@@ -953,6 +953,7 @@ export async function fetchWebSuggestedConnections(
     const { data: profiles } = await supabase
       .from("profiles")
       .select("id, full_name, username, avatar_url, position, company, plan, areas, profile_type")
+      .not("full_name", "like", "[Campanha]%")
       .limit(80);
 
     if (!profiles) return [];
@@ -4625,8 +4626,8 @@ export async function fetchReferralLeaderboard(limit = 20): Promise<ReferralRank
     }
     const topIds = Object.entries(counts).sort(([, a], [, b]) => b - a).slice(0, limit).map(([id]) => id);
     if (!topIds.length) return [];
-    // Exclude admins — they own campaign links, not personal referrals
-    const { data: profiles } = await supabase.from("profiles").select("id, full_name, username, avatar_url").in("id", topIds).eq("is_admin", false);
+    // Exclude admins and campaign profiles — they own campaign links, not personal referrals
+    const { data: profiles } = await supabase.from("profiles").select("id, full_name, username, avatar_url").in("id", topIds).eq("is_admin", false).not("full_name", "like", "[Campanha]%");
     const countMap = new Map(Object.entries(counts));
     return (profiles ?? [])
       .map((p: any, i: number) => ({ id: p.id, full_name: p.full_name ?? "Usuário", username: p.username ?? null, avatar_url: p.avatar_url ?? null, invite_count: countMap.get(p.id) ?? 0, rank: i + 1 }))
