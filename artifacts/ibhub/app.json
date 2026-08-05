@@ -43,7 +43,7 @@
         "backgroundColor": "#000330"
       },
       "package": "br.com.ibhub",
-      "versionCode": 62,
+      "versionCode": 63,
       "googleServicesFile": "./google-services.json",
       "allowBackup": false,
       "softwareKeyboardLayoutMode": "pan",
@@ -67,12 +67,31 @@
           "action": "VIEW",
           "autoVerify": true,
           "data": [
-            { "scheme": "https", "host": "ibhub.com.br", "pathPrefix": "/app" },
-            { "scheme": "https", "host": "ibhub.com.br", "pathPrefix": "/post" },
-            { "scheme": "https", "host": "www.ibhub.com.br", "pathPrefix": "/app" },
-            { "scheme": "https", "host": "www.ibhub.com.br", "pathPrefix": "/post" }
+            {
+              "scheme": "https",
+              "host": "ibhub.com.br",
+              "pathPrefix": "/app"
+            },
+            {
+              "scheme": "https",
+              "host": "ibhub.com.br",
+              "pathPrefix": "/post"
+            },
+            {
+              "scheme": "https",
+              "host": "www.ibhub.com.br",
+              "pathPrefix": "/app"
+            },
+            {
+              "scheme": "https",
+              "host": "www.ibhub.com.br",
+              "pathPrefix": "/post"
+            }
           ],
-          "category": ["BROWSABLE", "DEFAULT"]
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
         }
       ]
     },
