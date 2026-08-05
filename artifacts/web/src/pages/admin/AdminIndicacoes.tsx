@@ -886,11 +886,12 @@ function RepresentantesTab() {
         .not("invited_by_id", "is", null);
       if (err1) throw err1;
 
-      // Load designated representantes
+      // Load designated representantes (exclude campaign profiles)
       const { data: designated, error: err2 } = await supabase
         .from("profiles")
         .select("id, full_name, email, username, referral_code, commission_override, plan, created_at")
-        .not("commission_override", "is", null);
+        .not("commission_override", "is", null)
+        .not("full_name", "like", "[Campanha]%");
       if (err2) throw err2;
 
       const map = new Map<string, Referido[]>();
@@ -917,7 +918,8 @@ function RepresentantesTab() {
       const { data: repProfiles, error: err3 } = await supabase
         .from("profiles")
         .select("id, full_name, email, username, referral_code, commission_override, plan, created_at")
-        .in("id", [...allIds]);
+        .in("id", [...allIds])
+        .not("full_name", "like", "[Campanha]%");
       if (err3) throw err3;
 
       const result: Representante[] = (repProfiles ?? []).map(inv => ({
