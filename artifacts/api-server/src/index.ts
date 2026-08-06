@@ -4,6 +4,7 @@ import cron from "node-cron";
 import { dailyUnlockJob } from "./jobs/dailyUnlock.js";
 import { welcomeEmailSweepJob } from "./jobs/welcomeEmailSweep.js";
 import { weeklyDigestJob } from "./jobs/weeklyDigest.js";
+import { brevoSyncJob } from "./jobs/brevoSync.js";
 
 const rawPort = process.env["PORT"];
 
@@ -63,4 +64,16 @@ app.listen(port, (err) => {
   });
 
   logger.info("Weekly digest cron scheduled for Mondays at 09:00 BRT (12:00 UTC)");
+
+  // Brevo contact sync: daily at 03:00 BRT (UTC-3 = 06:00 UTC)
+  cron.schedule("0 6 * * *", async () => {
+    logger.info("Running brevoSyncJob (scheduled)");
+    try {
+      await brevoSyncJob();
+    } catch (e) {
+      logger.error({ err: e }, "brevoSyncJob failed");
+    }
+  });
+
+  logger.info("Brevo sync cron scheduled daily at 03:00 BRT (06:00 UTC)");
 });
