@@ -465,11 +465,17 @@ router.get("/wines", async (req: Request, res: Response): Promise<void> => {
   }
 
   // Step 2: fetch scores for all matching wines
-  const { data: allScoreRows } = await supabaseAdmin
-    .from("wine_reviews")
-    .select("wine_id, is_official, nota, source")
-    .in("wine_id", allIds);
-  const allScores = (allScoreRows ?? []) as RawReview[];
+  // .in() with >200 UUIDs exceeds PostgREST's URL limit — chunk to stay safe
+  const CHUNK = 200;
+  const scoreChunks = await Promise.all(
+    Array.from({ length: Math.ceil(allIds.length / CHUNK) }, (_, i) =>
+      supabaseAdmin
+        .from("wine_reviews")
+        .select("wine_id, is_official, nota, source")
+        .in("wine_id", allIds.slice(i * CHUNK, (i + 1) * CHUNK)),
+    ),
+  );
+  const allScores = scoreChunks.flatMap((r) => (r.data ?? []) as RawReview[]);
 
   // Step 3: build sort key per wine and sort IDs
   const sortMap = new Map<string, { topScore: number; count: number }>();
