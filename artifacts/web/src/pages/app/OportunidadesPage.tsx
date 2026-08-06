@@ -86,8 +86,8 @@ export default function OportunidadesPage() {
 
   const initialTab = (): OporTab => {
     if (location.includes("/vagas")) return "vagas";
-    if (location.includes("/eventos")) return "eventos";
-    return "market";
+    if (location.includes("/market")) return "market";
+    return "eventos";
   };
 
   const [tab, setTab] = useState<OporTab>(initialTab);
@@ -266,9 +266,9 @@ export default function OportunidadesPage() {
   const pastEvents = filteredEventos.filter((i) => isPast(i.start_date));
 
   const tabs: { key: OporTab; label: string; icon: string; count: number }[] = [
-    { key: "market", label: "Market", icon: "🛍️", count: market.length },
-    { key: "vagas", label: "Vagas", icon: "💼", count: vagas.length },
     { key: "eventos", label: "Eventos", icon: "📅", count: eventos.length },
+    { key: "vagas", label: "Vagas", icon: "💼", count: vagas.length },
+    { key: "market", label: "Market", icon: "🛍️", count: market.length },
   ];
 
   const card: React.CSSProperties = {
