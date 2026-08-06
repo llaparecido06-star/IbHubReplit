@@ -104,6 +104,7 @@ export async function fetchSuggestedConnections(
       supabase
         .from("profiles")
         .select("id, user_id, full_name, username, avatar_url, position, company, plan, areas, profile_type")
+        .not("full_name", "like", "[Campanha]%")
         .limit(80),
       supabase
         .from("follows")
