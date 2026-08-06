@@ -59,10 +59,10 @@ function ScorePill({ score }: { score: WineScore }) {
 function WineCard({ wine, onClick }: { wine: Wine; onClick: () => void }) {
   const officialScores = wine.scores.filter((s) => s.is_official);
   const communityScore = wine.scores.find((s) => !s.is_official);
-  const topScore = officialScores[0]?.nota;
-  // Show badge for official score; fall back to community average
-  const badgeScore = topScore ?? communityScore?.avg;
-  const badgeIsOfficial = topScore != null;
+  const topOfficial    = officialScores[0];
+  const badgeScore     = topOfficial?.nota ?? communityScore?.avg;
+  const badgeIsOfficial = topOfficial != null;
+  const badgeSource    = badgeIsOfficial ? topOfficial.source : (communityScore ? "Comunidade" : null);
 
   return (
     <div
@@ -71,19 +71,57 @@ function WineCard({ wine, onClick }: { wine: Wine; onClick: () => void }) {
         background: WHITE,
         border: `1px solid ${BORDER}`,
         borderRadius: 14,
-        padding: "16px 18px",
+        padding: "14px 16px",
         cursor: "pointer",
         transition: "box-shadow 0.15s",
         display: "flex",
-        flexDirection: "column",
-        gap: 10,
+        flexDirection: "row",
+        gap: 0,
       }}
       onMouseEnter={(e) => { (e.currentTarget as HTMLDivElement).style.boxShadow = "0 4px 16px rgba(0,0,0,0.1)"; }}
       onMouseLeave={(e) => { (e.currentTarget as HTMLDivElement).style.boxShadow = "none"; }}
     >
-      {/* Header */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
-        <div style={{ flex: 1, minWidth: 0 }}>
+      {/* Left score block */}
+      <div style={{
+        width: 62,
+        flexShrink: 0,
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        borderRight: `1px solid ${BORDER}`,
+        marginRight: 14,
+        paddingRight: 14,
+        gap: 3,
+      }}>
+        <div style={{
+          fontSize: 22,
+          fontWeight: 900,
+          lineHeight: 1,
+          color: badgeIsOfficial ? GOLD : (badgeScore != null ? MUTED : BORDER),
+        }}>
+          {badgeScore != null ? Math.round(badgeScore) : "–"}
+        </div>
+        {badgeSource && (
+          <div style={{
+            fontSize: 9,
+            color: MUTED,
+            textAlign: "center",
+            lineHeight: 1.2,
+            maxWidth: 58,
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+          }}>
+            {badgeSource}
+          </div>
+        )}
+      </div>
+
+      {/* Content */}
+      <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 8 }}>
+        {/* Name + producer */}
+        <div>
           <div style={{ fontWeight: 800, fontSize: 15, color: NAVY, marginBottom: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
             {wine.nome}
           </div>
@@ -91,60 +129,37 @@ function WineCard({ wine, onClick }: { wine: Wine; onClick: () => void }) {
             {wine.produtor}{wine.safra ? ` · ${wine.safra}` : ""}
           </div>
         </div>
-        {badgeScore != null && (
-          <div style={{
-            minWidth: 52, textAlign: "center",
-            background: badgeIsOfficial ? GOLD : "#e8e8e3",
-            borderRadius: 10,
-            padding: "5px 10px", flexShrink: 0,
-          }}>
-            <div style={{ fontSize: 18, fontWeight: 900, color: badgeIsOfficial ? WHITE : MUTED, lineHeight: 1 }}>
-              {Math.round(badgeScore)}
-            </div>
-            <div style={{ fontSize: 9, color: badgeIsOfficial ? WHITE + "cc" : MUTED + "99", fontWeight: 600 }}>
-              {badgeIsOfficial ? "pts" : "👥"}
-            </div>
+
+        {/* Meta */}
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          {wine.pais && (
+            <span style={{ fontSize: 13 }}>
+              {flag(wine.pais)} <span style={{ fontSize: 11, color: MUTED }}>{wine.pais}{wine.regiao ? ` · ${wine.regiao}` : ""}</span>
+            </span>
+          )}
+          {wine.tipo && (
+            <span style={{
+              fontSize: 11, fontWeight: 700, color: GOLD,
+              background: GOLD + "18", borderRadius: 6, padding: "2px 7px",
+            }}>{wine.tipo}{wine.cor ? ` · ${wine.cor}` : ""}</span>
+          )}
+          {wine.uva && (
+            <span style={{ fontSize: 11, color: MUTED }}>🍇 {wine.uva}</span>
+          )}
+          {wine.preco_real != null && (
+            <span style={{ fontSize: 11, color: MUTED }}>
+              R$ {wine.preco_real.toLocaleString("pt-BR", { minimumFractionDigits: 0 })}
+            </span>
+          )}
+        </div>
+
+        {/* Importer */}
+        {wine.importador && (
+          <div style={{ fontSize: 11, color: MUTED }}>
+            🏢 {wine.importador}
           </div>
         )}
       </div>
-
-      {/* Meta */}
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-        {wine.pais && (
-          <span style={{ fontSize: 13 }}>
-            {flag(wine.pais)} <span style={{ fontSize: 11, color: MUTED }}>{wine.pais}{wine.regiao ? ` · ${wine.regiao}` : ""}</span>
-          </span>
-        )}
-        {wine.tipo && (
-          <span style={{
-            fontSize: 11, fontWeight: 700, color: GOLD,
-            background: GOLD + "18", borderRadius: 6, padding: "2px 7px",
-          }}>{wine.tipo}{wine.cor ? ` · ${wine.cor}` : ""}</span>
-        )}
-        {wine.uva && (
-          <span style={{ fontSize: 11, color: MUTED }}>🍇 {wine.uva}</span>
-        )}
-        {wine.preco_real != null && (
-          <span style={{ fontSize: 11, color: MUTED }}>
-            R$ {wine.preco_real.toLocaleString("pt-BR", { minimumFractionDigits: 0 })}
-          </span>
-        )}
-      </div>
-
-      {/* Scores */}
-      {(officialScores.length > 0 || communityScore) && (
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-          {officialScores.map((s) => <ScorePill key={s.source} score={s} />)}
-          {communityScore && <ScorePill score={communityScore} />}
-        </div>
-      )}
-
-      {/* Importer */}
-      {wine.importador && (
-        <div style={{ fontSize: 11, color: MUTED, marginTop: -4 }}>
-          🏢 {wine.importador}
-        </div>
-      )}
     </div>
   );
 }

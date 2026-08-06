@@ -68,7 +68,10 @@ function WineCard({
 }: { wine: HubWine; colors: ReturnType<typeof useColors>; onPress: () => void }) {
   const officialScores  = wine.scores.filter((s) => s.is_official);
   const communityScore  = wine.scores.find((s) => !s.is_official);
-  const topScore        = officialScores[0]?.nota;
+  const topOfficial     = officialScores[0];
+  const badgeScore      = topOfficial?.nota ?? communityScore?.avg;
+  const badgeIsOfficial = topOfficial != null;
+  const badgeSource     = badgeIsOfficial ? topOfficial.source : (communityScore ? "Comunidade" : null);
 
   return (
     <TouchableOpacity
@@ -76,6 +79,41 @@ function WineCard({
       activeOpacity={0.75}
       style={[styles.card, { backgroundColor: "#fff", borderColor: colors.border }]}
     >
+      {/* Left score block */}
+      <View style={{
+        width: 58,
+        alignItems: "center",
+        justifyContent: "center",
+        borderRightWidth: 1,
+        borderRightColor: colors.border,
+        marginRight: 12,
+        paddingRight: 12,
+        gap: 3,
+      }}>
+        <Text style={{
+          fontSize: 22,
+          fontWeight: "900",
+          lineHeight: 24,
+          color: badgeIsOfficial ? colors.gold : (badgeScore != null ? colors.mutedForeground : colors.border),
+        }}>
+          {badgeScore != null ? Math.round(badgeScore) : "–"}
+        </Text>
+        {badgeSource && (
+          <Text
+            numberOfLines={2}
+            style={{
+              fontSize: 9,
+              color: colors.mutedForeground,
+              textAlign: "center",
+              lineHeight: 12,
+            }}
+          >
+            {badgeSource}
+          </Text>
+        )}
+      </View>
+
+      {/* Content */}
       <View style={{ flex: 1 }}>
         <Text style={[styles.wineName, { color: colors.navy }]} numberOfLines={1}>
           {wine.nome}
@@ -97,44 +135,10 @@ function WineCard({
             </View>
           )}
         </View>
-
-        {/* Official score + source name */}
-        {officialScores.length > 0 && (
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
-            {officialScores.slice(0, 2).map((s) => (
-              <View
-                key={s.source}
-                style={{ flexDirection: "row", alignItems: "center", gap: 4,
-                  backgroundColor: colors.gold + "18", borderRadius: 6,
-                  paddingHorizontal: 8, paddingVertical: 3, borderWidth: 1, borderColor: colors.gold + "55" }}
-              >
-                <Text style={{ fontSize: 12, fontWeight: "900", color: colors.gold }}>
-                  {s.nota != null ? Math.round(s.nota) : "–"}
-                </Text>
-                <Text style={{ fontSize: 10, color: colors.mutedForeground, fontWeight: "600" }}>pts</Text>
-                <Text style={{ fontSize: 9, color: colors.mutedForeground }}>· {s.source}</Text>
-              </View>
-            ))}
-            {communityScore && <ScorePill score={communityScore} colors={colors} />}
-          </View>
-        )}
-        {officialScores.length === 0 && communityScore && (
-          <View style={{ flexDirection: "row", gap: 6, marginTop: 8 }}>
-            <ScorePill score={communityScore} colors={colors} />
-          </View>
-        )}
       </View>
 
-      {/* Right score badge */}
-      <View style={{ alignItems: "flex-end", justifyContent: "space-between", paddingLeft: 10 }}>
-        {topScore != null ? (
-          <View style={[styles.scoreBadge, { backgroundColor: colors.gold }]}>
-            <Text style={styles.scoreBadgeNum}>{Math.round(topScore)}</Text>
-            <Text style={styles.scoreBadgeUnit}>pts</Text>
-          </View>
-        ) : null}
-        <Feather name="chevron-right" size={14} color={colors.border} style={{ marginTop: "auto" }} />
-      </View>
+      {/* Chevron */}
+      <Feather name="chevron-right" size={14} color={colors.border} style={{ alignSelf: "center", marginLeft: 8 }} />
     </TouchableOpacity>
   );
 }
