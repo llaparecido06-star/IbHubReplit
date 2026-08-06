@@ -50,16 +50,13 @@ export default function PublicProfileScreen() {
 
   const [userProfile, setUserProfile] = useState<typeof FALLBACK_USER>(FALLBACK_USER);
   const [userPosts, setUserPosts]     = useState<Post[]>([]);
-  const [wineEntries, setWineEntries] = useState<API.WineEntry[]>([]);
   const [isFollowing, setIsFollowing] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState<"none"|"pending"|"connected">("none");
   const [loading, setLoading]         = useState(true);
   const [messagingLoading, setMessagingLoading] = useState(false);
-  const [tab, setTab]                 = useState<"posts"|"adega">("posts");
   const [mutuals, setMutuals]         = useState<{ id: string; full_name: string; avatar_url: string | null }[]>([]);
   const [resolvedId, setResolvedId]   = useState<string>(id ?? "");
   const [userListModal, setUserListModal] = useState<UserListType | null>(null);
-  const [selectedWine, setSelectedWine]   = useState<API.WineEntry | null>(null);
   const [showReportModal,  setShowReportModal]  = useState(false);
   const [reportReason,     setReportReason]     = useState("");
   const [reportSubmitting, setReportSubmitting] = useState(false);
@@ -86,16 +83,15 @@ export default function PublicProfileScreen() {
     const rid: string = (real as any)?.id ?? (API.isValidUUID(id) ? id : "");
     const isOwn = !!rid && currentUser?.id === rid;
 
-    const [following, connStatus, posts, wines, mutual, liveStats] = rid
+    const [following, connStatus, posts, mutual, liveStats] = rid
       ? await Promise.all([
           currentUser?.id ? API.checkIsFollowing(rid, currentUser.id)       : Promise.resolve(false),
           currentUser?.id ? API.checkConnectionStatus(rid, currentUser.id)  : Promise.resolve("none" as const),
           currentUser?.id ? API.fetchProfilePosts(rid, currentUser.id)       : Promise.resolve([]),
-          isOwn ? API.fetchWineCellar(rid) : API.fetchPublicWineCellar(rid),
           currentUser?.id && !isOwn ? fetchMutualConnections(currentUser.id, rid) : Promise.resolve([]),
           API.fetchProfileStats(rid),
         ])
-      : [false, "none" as const, [], [], [], { connections: 0, followers: 0, following: 0 }];
+      : [false, "none" as const, [], [], { connections: 0, followers: 0, following: 0 }];
 
     if (real) setUserProfile({
       ...FALLBACK_USER,
@@ -108,7 +104,6 @@ export default function PublicProfileScreen() {
     setIsFollowing(following);
     setConnectionStatus(connStatus);
     setUserPosts(posts);
-    setWineEntries(wines);
     setMutuals(mutual);
     setLoading(false);
     if (currentUser?.id && !isOwn) recordProfileView(currentUser.id, rid);
@@ -132,8 +127,6 @@ export default function PublicProfileScreen() {
 
   const isCompany    = (userProfile as any).profile_type === "empresa";
   const isOwnProfile = currentUser?.id === resolvedId;
-  const tab2Label    = isCompany ? t("profile_view.portfolio_tab") : t("profile_view.cellar_tab");
-
   const handleShowUserMenu = () => {
     if (!currentUser?.id || isOwnProfile) return;
     Alert.alert(
@@ -278,13 +271,6 @@ export default function PublicProfileScreen() {
       ? t("profile_view.pending")
       : t("profile_view.connect");
   const connectDisabled = connectionStatus !== "none";
-
-  const wineStatusLabel = (status: string) => {
-    if (status === "adega") return t("profile_view.wine_status_cellar");
-    if (status === "consumido") return t("profile_view.wine_status_consumed");
-    if (status === "presenteado") return t("profile_view.wine_status_gifted");
-    return t("profile_view.wine_status_wishlist");
-  };
 
   const ProfileHeader = useCallback(() => (
     <View>
@@ -448,14 +434,14 @@ export default function PublicProfileScreen() {
       )}
 
 
-      {tab === "posts" && !loading && userPosts.length === 0 && (
+      {!loading && userPosts.length === 0 && (
         <View style={styles.empty}>
           <Feather name="grid" size={40} color={colors.mutedForeground} />
           <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>{t("profile_view.no_posts")}</Text>
         </View>
       )}
     </View>
-  ), [userProfile, isFollowing, connectionStatus, tab, mutuals, wineEntries, isOwnProfile, isCompany, loading, colors, navyBg]);
+  ), [userProfile, isFollowing, connectionStatus, mutuals, isOwnProfile, isCompany, loading, colors, navyBg]);
 
   if (loading) {
     return (
@@ -497,7 +483,7 @@ export default function PublicProfileScreen() {
 
       {/* Main feed via FlatList */}
       <FlatList
-        data={tab === "posts" ? userPosts : []}
+        data={userPosts}
         keyExtractor={item => item.id}
         ListHeaderComponent={<ProfileHeader />}
         renderItem={({ item }) => (
@@ -554,40 +540,6 @@ export default function PublicProfileScreen() {
         </Pressable>
       </Modal>
 
-      {/* Wine Detail Modal */}
-      <Modal visible={selectedWine !== null} transparent animationType="slide" onRequestClose={() => setSelectedWine(null)}>
-        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-end" }}>
-          <View style={[styles.wineModal, { backgroundColor: colors.background }]}>
-            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                <MaterialCommunityIcons name="glass-wine" size={18} color={colors.gold} />
-                <Text style={{ fontSize: 18, fontWeight: "800", color: colors.foreground }}>{t("profile_view.wine_details")}</Text>
-              </View>
-              <TouchableOpacity onPress={() => setSelectedWine(null)}>
-                <Feather name="x" size={22} color={colors.mutedForeground} />
-              </TouchableOpacity>
-            </View>
-            {selectedWine && (
-              <View>
-                <Text style={{ fontSize: 20, fontWeight: "800", color: colors.foreground, marginBottom: 4 }}>{selectedWine.name}</Text>
-                <View style={[styles.wineStatus, { backgroundColor: colors.gold + "20", alignSelf: "flex-start", marginBottom: 12 }]}>
-                  <Text style={[styles.wineStatusTxt, { color: colors.gold }]}>
-                    {wineStatusLabel(selectedWine.status)}
-                  </Text>
-                </View>
-                {selectedWine.producer && <Text style={{ fontSize: 15, color: colors.mutedForeground, marginBottom: 4 }}>{selectedWine.producer}{selectedWine.vintage ? ` · ${selectedWine.vintage}` : ""}</Text>}
-                {selectedWine.region && <Text style={{ fontSize: 14, color: colors.mutedForeground, marginBottom: 8 }}>{selectedWine.region}{selectedWine.country ? `, ${selectedWine.country}` : ""}</Text>}
-                {selectedWine.rating > 0 && (
-                  <View style={{ flexDirection: "row", gap: 4, marginBottom: 12 }}>
-                    {[1,2,3,4,5].map(s => <Feather key={s} name="star" size={18} color={s <= selectedWine.rating ? colors.gold : colors.border} />)}
-                  </View>
-                )}
-                {selectedWine.notes && <Text style={{ fontSize: 14, color: colors.foreground, lineHeight: 21 }}>{selectedWine.notes}</Text>}
-              </View>
-            )}
-          </View>
-        </View>
-      </Modal>
     </View>
   );
 }
@@ -647,13 +599,5 @@ const styles = StyleSheet.create({
   empty:        { alignItems: "center", justifyContent: "center", paddingVertical: 60, rowGap: 12 },
   emptyText:    { fontSize: 15 },
 
-  cellarBtn:    { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, margin: 16, paddingVertical: 13, borderRadius: 14 },
-  cellarBtnText:{ fontSize: 14, fontWeight: "700" },
-
-  wineCard:     { borderRadius: 12, borderWidth: 1, padding: 14, rowGap: 6 },
-  wineName:     { fontSize: 15, fontWeight: "700" },
-  wineSub:      { fontSize: 12, marginTop: 1 },
-  wineStatus:   { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
-  wineStatusTxt:{ fontSize: 11, fontWeight: "600" },
   wineModal:    { borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 24, paddingBottom: 40 },
 });

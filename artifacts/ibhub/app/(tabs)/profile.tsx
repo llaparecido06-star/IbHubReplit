@@ -32,7 +32,6 @@ import {
   CompanyProduct,
   FollowProfile,
   SuggestedProfile,
-  WineEntry,
   fetchSuggestedConnections,
   fetchFollowers,
   fetchFollowing,
@@ -41,7 +40,6 @@ import {
   fetchUserPosts,
   fetchCompanyPosts,
   fetchBookmarkedPosts,
-  fetchWineCellar,
   fetchCompanyProducts,
   createCompanyProduct,
   updateCompanyProduct,
@@ -605,7 +603,7 @@ export default function ProfileScreen() {
   const insets  = useSafeAreaInsets();
   const { profile, user, signOut, activeCompany, patchProfile } = useAuth();
 
-  const [activeTab,    setActiveTab]    = useState<"feed" | "salvos" | "adega" | "avaliacoes">("feed");
+  const [activeTab,    setActiveTab]    = useState<"feed" | "salvos">("feed");
   const [myHubReviews, setMyHubReviews] = useState<MyHubReview[]>([]);
   const [loadingHubReviews, setLoadingHubReviews] = useState(false);
   const [showComments, setShowComments] = useState<string | null>(null);
@@ -615,7 +613,6 @@ export default function ProfileScreen() {
 
   const [posts,          setPosts]          = useState<Post[]>([]);
   const [savedPosts,     setSavedPosts]     = useState<Post[]>([]);
-  const [wineEntries,    setWineEntries]    = useState<WineEntry[]>([]);
   const [followers,      setFollowers]      = useState<FollowProfile[]>([]);
   const [following,      setFollowing]      = useState<FollowProfile[]>([]);
   const [suggestions,    setSuggestions]    = useState<SuggestedProfile[]>([]);
@@ -664,10 +661,9 @@ export default function ProfileScreen() {
     if (isCompany) { setLoadingData(false); setRefreshing(false); return; }
     const areas = profile?.areas_of_expertise ?? [];
     try {
-      const [p, saved, wines, fr, fg, sg, ls] = await Promise.all([
+      const [p, saved, fr, fg, sg, ls] = await Promise.all([
         fetchUserPosts(user.id, user.id),
         fetchBookmarkedPosts(user.id),
-        fetchWineCellar(user.id),
         fetchFollowers(user.id),
         fetchFollowing(user.id),
         fetchSuggestedConnections(user.id, areas, profile?.company ?? null, 8),
@@ -675,7 +671,6 @@ export default function ProfileScreen() {
       ]);
       setPosts(p);
       setSavedPosts(saved);
-      setWineEntries(wines);
       setFollowers(fr);
       setFollowing(fg);
       setFollowingSet(new Set(fg.map((f) => f.id)));
@@ -822,8 +817,6 @@ export default function ProfileScreen() {
       (profile?.followers_count ?? 0) >= 10  && { icon: "🌟", label: "10 Seguidores" },
       (profile?.followers_count ?? 0) >= 100 && { icon: "🏆", label: "100 Seguidores" },
       (profile?.connections_count ?? 0) >= 5 && { icon: "🤝", label: "Bem Conectado" },
-      wineEntries.length >= 5 && { icon: "🍷", label: "Enólogo" },
-      wineEntries.length >= 20 && { icon: "🥂", label: "Colecionador" },
       completion >= 100 && { icon: "💎", label: "Perfil Completo" },
       profileViews >= 10 && { icon: "👁️", label: "Destaque da Semana" },
       !!referralCode && { icon: "🎁", label: "Indicador Ativo" },
@@ -951,9 +944,6 @@ export default function ProfileScreen() {
       Alert.alert(t("common.conn_error"), friendlyErrorMessage(e));
     }
   };
-
-  const wineInCellar = wineEntries.filter((w) => w.status === "adega").length;
-  const wineTotal    = wineEntries.length;
 
   if (activeCompany) {
     return <EmpresaTabPage companyId={activeCompany.id} topPad={topPad} bottomPad={bottomPad} />;
@@ -1561,19 +1551,6 @@ const styles = StyleSheet.create({
   postActions:        { flexDirection: "row", alignItems: "center", paddingTop: 10, borderTopWidth: 1 },
   postActionBtn:      { flexDirection: "row", alignItems: "center", gap: 5, marginRight: 20 },
   postActionText:     { fontSize: 13 },
-  adegaKpiRow:        { flexDirection: "row", gap: 10, padding: 16 },
-  adegaKpiCard:       { flex: 1, alignItems: "center", gap: 4, padding: 12, borderRadius: 12, borderWidth: 1 },
-  adegaKpiNum:        { fontSize: 20, fontWeight: "800" },
-  adegaKpiLabel:      { fontSize: 11, textAlign: "center" },
-  adegaPreviewTitle:  { fontSize: 14, fontWeight: "700", marginBottom: 4 },
-  adegaWineRow:       { flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderRadius: 10, borderWidth: 1 },
-  adegaWineDot:       { width: 8, height: 8, borderRadius: 4 },
-  adegaWineName:      { fontSize: 14, fontWeight: "600" },
-  adegaWineSub:       { fontSize: 12, marginTop: 2 },
-  adegaWineQty:       { fontSize: 12 },
-  adegaMoreText:      { fontSize: 12, textAlign: "center", marginTop: 4 },
-  adegaOpenBtn:       { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 14, borderRadius: 12 },
-  adegaOpenBtnText:   { color: "#fff", fontSize: 15, fontWeight: "700" },
   modalOverlay:       { flex: 1, backgroundColor: "rgba(0,0,0,0.4)", justifyContent: "flex-end" },
   commentsSheet:      { borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, maxHeight: "70%" },
   commentsHeader:     { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16 },
