@@ -107,11 +107,9 @@ function WineCard({ wine, onClick }: { wine: Wine; onClick: () => void }) {
             fontSize: 9,
             color: MUTED,
             textAlign: "center",
-            lineHeight: 1.2,
+            lineHeight: 1.3,
             maxWidth: 58,
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            whiteSpace: "nowrap",
+            wordBreak: "break-word",
           }}>
             {badgeSource}
           </div>
