@@ -1116,38 +1116,6 @@ export default function ProfileScreen() {
           </View>
         )}
 
-        {/* Profile completion bar */}
-        {completion < 100 && (
-          <TouchableOpacity
-            style={[styles.completionCard, { backgroundColor: "#f8fafc", borderColor: colors.border }]}
-            onPress={() => router.push("/edit-profile" as any)}
-            activeOpacity={0.8}
-          >
-            <View style={styles.completionHeader}>
-              <Text style={[styles.completionTitle, { color: colors.navy }]}>{t("profile.completeness")} — {completion}%</Text>
-              <Feather name="chevron-right" size={15} color={colors.gold} />
-            </View>
-            <View style={[styles.completionTrack, { backgroundColor: colors.border }]}>
-              <View style={[styles.completionFill, { width: `${completion}%` as any, backgroundColor: colors.gold }]} />
-            </View>
-            <Text style={[styles.completionHint, { color: colors.mutedForeground }]}>
-              {completion < 50 ? t("profile.completeness_hint_low") :
-               completion < 80 ? t("profile.completeness_hint_mid") :
-               t("profile.completeness_hint_high")}
-            </Text>
-          </TouchableOpacity>
-        )}
-
-        {/* Tags */}
-        {(profile?.areas_of_expertise ?? []).length > 0 ? (
-          <View style={styles.tags}>
-            {(profile!.areas_of_expertise!).map((tag) => (
-              <View key={tag} style={[styles.tag, { backgroundColor: colors.background, borderColor: colors.border }]}>
-                <Text style={[styles.tagText, { color: colors.navy }]}>{tag}</Text>
-              </View>
-            ))}
-          </View>
-        ) : null}
 
         {/* Action cards */}
         <View style={styles.actionGrid}>
@@ -1250,44 +1218,6 @@ export default function ProfileScreen() {
           </View>
         )}
 
-        {/* Badges */}
-        {badges.length > 0 && (
-          <View style={styles.badgesSection}>
-            <Text style={[styles.badgesTitle, { color: colors.navy }]}>{t("profile.achievements")}</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-              {badges.map((b) => (
-                <View key={b.label} style={[styles.badgeChip, { backgroundColor: colors.gold + "14", borderColor: colors.gold + "30" }]}>
-                  <Text style={{ fontSize: 16 }}>{b.icon}</Text>
-                  <Text style={[styles.badgeLabel, { color: colors.navy }]}>{b.label}</Text>
-                </View>
-              ))}
-            </ScrollView>
-          </View>
-        )}
-
-        {/* Company page card */}
-        {companyPages.length > 0 ? (
-          <TouchableOpacity
-            style={[styles.companyRow, { backgroundColor: colors.background, borderColor: colors.border }]}
-            onPress={() => router.push(`/empresa/${companyPages[0].id}` as any)}
-            activeOpacity={0.75}
-          >
-            <View style={[styles.companyLogoMini, { backgroundColor: colors.navy }]}>
-              <Text style={[styles.companyLogoText, { color: colors.gold }]}>
-                {companyPages[0].name.charAt(0).toUpperCase()}
-              </Text>
-            </View>
-            <View style={styles.companyInfo}>
-              <Text style={[styles.companyName, { color: colors.navy }]}>{companyPages[0].name}</Text>
-              {companyPages[0].industry ? (
-                <Text style={[styles.companyCategory, { color: colors.mutedForeground }]}>{companyPages[0].industry}</Text>
-              ) : null}
-            </View>
-            <View style={styles.switchBtn}>
-              <Feather name="chevron-right" size={16} color={colors.gold} />
-            </View>
-          </TouchableOpacity>
-        ) : null}
       </View>
 
       {/* ── Sugestões (mesmo layout do feed) ── */}

@@ -1938,7 +1938,7 @@ export default function FeedScreen() {
                 </View>
                 <Feather name="chevron-right" size={15} color={colors.mutedForeground} />
               </TouchableOpacity>
-              <TouchableOpacity style={styles.drawerRow} onPress={() => { closeDrawer(); setTimeout(() => router.push("/(tabs)/network" as any), 220); }}>
+              <TouchableOpacity style={styles.drawerRow} onPress={() => { closeDrawer(); setTimeout(() => router.push({ pathname: "/(tabs)/notifications", params: { tab: "market" } } as any), 220); }}>
                 <View style={[styles.drawerRowIcon, { backgroundColor: colors.background }]}><Feather name="bar-chart-2" size={18} color={colors.navy} /></View>
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.drawerRowLabel, { color: colors.navy }]}>Market</Text>
@@ -1946,7 +1946,7 @@ export default function FeedScreen() {
                 </View>
                 <Feather name="chevron-right" size={15} color={colors.mutedForeground} />
               </TouchableOpacity>
-              <TouchableOpacity style={styles.drawerRow} onPress={() => { closeDrawer(); setTimeout(() => router.push("/events" as any), 220); }}>
+              <TouchableOpacity style={styles.drawerRow} onPress={() => { closeDrawer(); setTimeout(() => router.push({ pathname: "/(tabs)/notifications", params: { tab: "eventos" } } as any), 220); }}>
                 <View style={[styles.drawerRowIcon, { backgroundColor: colors.background }]}><Feather name="calendar" size={18} color={colors.navy} /></View>
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.drawerRowLabel, { color: colors.navy }]}>Eventos</Text>
@@ -1954,7 +1954,7 @@ export default function FeedScreen() {
                 </View>
                 <Feather name="chevron-right" size={15} color={colors.mutedForeground} />
               </TouchableOpacity>
-              <TouchableOpacity style={styles.drawerRow} onPress={() => { closeDrawer(); setTimeout(() => router.push("/(tabs)/notifications" as any), 220); }}>
+              <TouchableOpacity style={styles.drawerRow} onPress={() => { closeDrawer(); setTimeout(() => router.push({ pathname: "/(tabs)/notifications", params: { tab: "vagas" } } as any), 220); }}>
                 <View style={[styles.drawerRowIcon, { backgroundColor: colors.background }]}><Feather name="briefcase" size={18} color={colors.navy} /></View>
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.drawerRowLabel, { color: colors.navy }]}>Vagas</Text>
@@ -1995,7 +1995,7 @@ export default function FeedScreen() {
               <View style={[styles.drawerDivider, { backgroundColor: colors.border }]} />
               <Text style={[styles.drawerSectionHeader, { color: colors.mutedForeground }]}>MEU ESPAÇO</Text>
               <TouchableOpacity style={styles.drawerRow} onPress={() => { closeDrawer(); setTimeout(() => router.push("/certifications" as any), 220); }}>
-                <View style={[styles.drawerRowIcon, { backgroundColor: colors.background }]}><Feather name="book-open" size={18} color={colors.navy} /></View>
+                <View style={[styles.drawerRowIcon, { backgroundColor: colors.background }]}><Feather name="award" size={18} color={colors.navy} /></View>
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.drawerRowLabel, { color: colors.navy }]}>Certificações</Text>
                   <Text style={[styles.drawerRowSub, { color: colors.mutedForeground }]}>Seus diplomas e cursos</Text>

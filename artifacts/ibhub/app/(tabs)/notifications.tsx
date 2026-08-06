@@ -1,4 +1,4 @@
-import { useRouter, useFocusEffect, Router } from "expo-router";
+import { useRouter, useFocusEffect, useLocalSearchParams, Router } from "expo-router";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -79,7 +79,16 @@ export default function OportunidadesScreen() {
   const { profile, user, activeCompany } = useAuth();
   const { t } = useTranslation();
 
-  const [tab, setTab]       = useState<OporTab>("eventos");
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const VALID_TABS: OporTab[] = ["market", "vagas", "eventos"];
+  const resolveTab = (t?: string): OporTab => (VALID_TABS.includes(t as OporTab) ? (t as OporTab) : "eventos");
+  const [tab, setTab]       = useState<OporTab>(() => resolveTab(params.tab));
+
+  // Sync tab whenever the screen is (re-)navigated with a different ?tab param
+  useEffect(() => {
+    setTab(resolveTab(params.tab));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params.tab]);
   const [search, setSearch] = useState("");
   const [market, setMarket] = useState<AppOpportunity[]>([]);
   const [vagas, setVagas]   = useState<AppOpportunity[]>([]);
