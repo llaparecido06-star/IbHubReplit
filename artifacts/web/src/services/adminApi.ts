@@ -130,6 +130,7 @@ export async function fetchUserGrowth(): Promise<UserGrowthPoint[]> {
   const { data, error } = await supabase
     .from("profiles")
     .select("created_at")
+    .not("full_name", "like", "[Campanha]%")
     .gte("created_at", since)
     .order("created_at", { ascending: true });
 
