@@ -2709,6 +2709,7 @@ function MarketPostCardMobile({ post: initialPost, userId, onLikeToggle, colors,
   const totalComments = post.comments_count;
 
   return (
+    <>
     <View style={{ marginHorizontal: 16, marginBottom: 14, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: "#fff", overflow: "hidden", shadowColor: "#000", shadowOpacity: 0.04, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } }}>
       {/* Header */}
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 14, paddingBottom: 10 }}>
@@ -2837,9 +2838,10 @@ function MarketPostCardMobile({ post: initialPost, userId, onLikeToggle, colors,
         colors={colors}
       />
 
-      {/* Full-screen image viewer */}
-      {imageViewerEl}
     </View>
+    {/* Full-screen image viewer — fora do overflow:hidden para o Modal não ser clipado */}
+    {imageViewerEl}
+    </>
   );
 }
 
