@@ -305,6 +305,11 @@ export async function uploadPostPdf(pdfUri: string, userId: string): Promise<{ u
   }
 }
 
+/** Remove base64 image data that may have been accidentally pasted into text */
+function sanitizePostContent(content: string): string {
+  return content.replace(/data:image\/[^;]+;base64,[A-Za-z0-9+/=\s]+/g, "").trim();
+}
+
 export async function createPost(params: {
   user_id: string;
   content: string;
@@ -319,6 +324,7 @@ export async function createPost(params: {
   company_page_id?: string | null;
 }): Promise<Post | null> {
   try {
+    if (params.content) params.content = sanitizePostContent(params.content);
     const { data, error } = await supabase
       .from("posts")
       .insert({ ...params, likes_count: 0, comments_count: 0, shares_count: 0, view_count: 0 })

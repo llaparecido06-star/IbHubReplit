@@ -352,6 +352,10 @@ export async function createWebPost(params: {
   }
 
   const { poll, ...rest } = params;
+  // Strip any base64 image data accidentally pasted into the text field
+  if (rest.content) {
+    rest.content = rest.content.replace(/data:image\/[^;]+;base64,[A-Za-z0-9+/=\s]+/g, "").trim();
+  }
   const insertData: Record<string, unknown> = { ...rest, likes_count: 0, comments_count: 0, shares_count: 0, view_count: 0 };
   // RLS on posts is `auth.uid() = user_id`. Always write the authenticated
   // user's id (this is what the working mobile app does via `user.id`) instead
