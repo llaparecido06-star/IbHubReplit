@@ -1032,14 +1032,30 @@ export default function PerfilUsuarioPage() {
                 <PlanBadge plan={userProfile.plan} hideFree />
               </div>
               {userProfile.username && <div style={{ fontSize: 13, color: MUTED, marginTop: 2 }}>@{userProfile.username}</div>}
-              {headline && <div style={{ fontSize: 14, fontWeight: 600, color: NAVY, marginTop: 6, lineHeight: 1.4 }}>{headline}</div>}
+
+              {/* Cargo: position · company (preferred) or headline as fallback */}
+              {(userProfile.position || userProfile.company) ? (
+                <div style={{ fontSize: 14, fontWeight: 600, color: NAVY, marginTop: 6, lineHeight: 1.4 }}>
+                  {[userProfile.position, userProfile.company].filter(Boolean).join(" · ")}
+                </div>
+              ) : userProfile.headline ? (
+                <div style={{ fontSize: 14, fontWeight: 600, color: NAVY, marginTop: 6, lineHeight: 1.4 }}>
+                  {userProfile.headline}
+                </div>
+              ) : null}
+
+              {/* Descrição: headline (when cargo shown via position/company) + bio */}
+              {(userProfile.position || userProfile.company) && userProfile.headline && (
+                <p style={{ fontSize: 13, color: MUTED, margin: "4px 0 0", lineHeight: 1.5 }}>{userProfile.headline}</p>
+              )}
+              {userProfile.bio && (
+                <p style={{ fontSize: 14, color: MUTED, lineHeight: 1.65, margin: "4px 0 0" }}>{userProfile.bio}</p>
+              )}
+
               {userProfile.location && (
                 <div style={{ display: "flex", alignItems: "center", gap: 4, marginTop: 4, fontSize: 13, color: MUTED }}>
                   <span>📍</span> {userProfile.location}
                 </div>
-              )}
-              {userProfile.bio && (
-                <p style={{ fontSize: 14, color: MUTED, lineHeight: 1.65, margin: "6px 0 0" }}>{userProfile.bio}</p>
               )}
             </div>
 
