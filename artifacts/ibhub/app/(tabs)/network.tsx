@@ -2656,7 +2656,7 @@ function MarketPollMobile({ post: initialPost, userId, colors, onPollVote }: {
   );
 }
 
-function MarketPostCardMobile({ post: initialPost, userId, onLikeToggle, colors, isVisible, onUserPlayVideo, onSwipeNextVideo, onSwipeBackVideo, canSwipeNextVideo, canSwipeBackVideo, playToken }: {
+function MarketPostCardMobile({ post: initialPost, userId, onLikeToggle, colors, isVisible, onUserPlayVideo, onSwipeNextVideo, onSwipeBackVideo, canSwipeNextVideo, canSwipeBackVideo, playToken, onImagePress }: {
   post: API.MarketPost; userId: string;
   onLikeToggle: (id: string, liked: boolean, reactionType: string | null, count: number) => void;
   colors: ReturnType<typeof useColors>;
@@ -2667,6 +2667,7 @@ function MarketPostCardMobile({ post: initialPost, userId, onLikeToggle, colors,
   canSwipeNextVideo: boolean;
   canSwipeBackVideo: boolean;
   playToken: number;
+  onImagePress: (urls: string[], index: number) => void;
 }) {
   const { t } = useTranslation();
   const { width: screenW } = useWindowDimensions();
@@ -2675,7 +2676,6 @@ function MarketPostCardMobile({ post: initialPost, userId, onLikeToggle, colors,
   const [showLikers,     setShowLikers]     = useState(false);
   const [liking,         setLiking]         = useState(false);
   const [showReactions,  setShowReactions]  = useState(false);
-  const { open: openImageViewer, viewer: imageViewerEl } = useImageViewer();
   const dateStr = new Date(post.created_at).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" });
 
   useEffect(() => { setPost(initialPost); }, [initialPost]);
@@ -2733,7 +2733,7 @@ function MarketPostCardMobile({ post: initialPost, userId, onLikeToggle, colors,
       </LinkText>
 
       {post.image_url ? (
-        <TouchableOpacity activeOpacity={0.95} onPress={() => openImageViewer([post.image_url!], 0)}>
+        <TouchableOpacity activeOpacity={0.95} onPress={() => onImagePress([post.image_url!], 0)}>
           <AdaptiveImage uri={post.image_url} width={screenW - 32} style={{ borderRadius: 0 }} />
         </TouchableOpacity>
       ) : null}
@@ -2839,8 +2839,6 @@ function MarketPostCardMobile({ post: initialPost, userId, onLikeToggle, colors,
       />
 
     </View>
-    {/* Full-screen image viewer — fora do overflow:hidden para o Modal não ser clipado */}
-    {imageViewerEl}
     </>
   );
 }
@@ -2851,6 +2849,7 @@ function IdealBIFeedMobile({ userId, isAdmin, colors, bottomPad }: {
 }) {
   const { t } = useTranslation();
   const router = useRouter();
+  const { open: openImageViewer, viewer: imageViewerEl } = useImageViewer();
   const { hasFeature: permHasFeature, isLoading: permLoading } = usePermissions();
   const { checkForNewPosts, markFeedSeen } = useMarketFeedBadge();
 
@@ -3266,6 +3265,7 @@ function IdealBIFeedMobile({ userId, isAdmin, colors, bottomPad }: {
               canSwipeNextVideo={canSwipeNext(item.id)}
               canSwipeBackVideo={canSwipeBack(item.id)}
               playToken={swipeTarget && swipeTarget.id === item.id ? swipeTarget.nonce : 0}
+              onImagePress={openImageViewer}
             />
           )}
           onViewableItemsChanged={onViewableItemsChanged}
@@ -3290,6 +3290,8 @@ function IdealBIFeedMobile({ userId, isAdmin, colors, bottomPad }: {
           }
         />
         </KeyboardAvoidingView>
+      {/* Viewer compartilhado no nível da tela — fora do FlatList para o Modal funcionar */}
+      {imageViewerEl}
     </View>
   );
 }
