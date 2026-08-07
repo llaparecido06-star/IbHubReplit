@@ -602,11 +602,14 @@ export async function fetchPublicProfile(userId: string) {
     if (!data) return null;
     const d = data as any;
     // Normalise to the names the rest of the app expects
-    const headline = d.headline ?? ([d.position, d.company].filter(Boolean).join(" · ") || null);
+    const raw_headline: string | null = d.headline ?? null;
+    const headline = raw_headline ?? ([d.position, d.company].filter(Boolean).join(" · ") || null);
     const areas_of_expertise: string[] =
       Array.isArray(d.areas_of_expertise) ? d.areas_of_expertise :
       Array.isArray(d.areas) ? d.areas : [];
-    return { ...d, headline, areas_of_expertise };
+    // raw_headline = what the user explicitly typed in the headline field (null if not set)
+    // headline     = normalized fallback (raw_headline ?? position·company)
+    return { ...d, headline, raw_headline, areas_of_expertise };
   } catch { return null; }
 }
 

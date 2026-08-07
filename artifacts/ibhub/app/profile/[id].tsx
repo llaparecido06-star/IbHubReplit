@@ -32,7 +32,9 @@ const AVATAR_BORDER = 4;
 
 const FALLBACK_USER = {
   id: "", full_name: "Usuário", username: "usuario",
-  headline: "", bio: "", location: "",
+  headline: "" as string | null, raw_headline: null as string | null,
+  bio: "", location: "",
+  position: null as string | null, company: null as string | null,
   avatar_url: null as string | null,
   cover_url: null as string | null,
   plan: "gratuito", profile_type: "pessoa",
@@ -308,14 +310,28 @@ export default function PublicProfileScreen() {
 
         <Text style={[styles.name, { color: colors.foreground }]}>{userProfile.full_name}</Text>
         {!!userProfile.username && <Text style={[styles.username, { color: colors.mutedForeground }]}>@{userProfile.username}</Text>}
-        {!!userProfile.headline && <Text style={[styles.headline, { color: colors.mutedForeground }]}>{userProfile.headline}</Text>}
+
+        {/* Cargo: only from position · company */}
+        {(userProfile.position || userProfile.company) && (
+          <Text style={[styles.cargo, { color: colors.foreground }]}>
+            {[userProfile.position, userProfile.company].filter(Boolean).join(" · ")}
+          </Text>
+        )}
+
+        {/* Descrição: raw_headline (explicit tagline) then bio — always below cargo */}
+        {!!userProfile.raw_headline && (
+          <Text style={[styles.headline, { color: colors.mutedForeground }]}>{userProfile.raw_headline}</Text>
+        )}
+        {!!userProfile.bio && (
+          <Text style={[styles.bio, { color: colors.mutedForeground }]}>{userProfile.bio}</Text>
+        )}
+
         {!!(userProfile as any).location && (
           <View style={styles.metaRow}>
             <Feather name="map-pin" size={12} color={colors.mutedForeground} />
             <Text style={[styles.metaText, { color: colors.mutedForeground }]}>{(userProfile as any).location}</Text>
           </View>
         )}
-        {!!userProfile.bio && <Text style={[styles.bio, { color: colors.foreground }]}>{userProfile.bio}</Text>}
 
         {/* Stats */}
         <View style={[styles.statsRow, { borderColor: colors.border }]}>
@@ -569,6 +585,7 @@ const styles = StyleSheet.create({
 
   name:         { fontSize: 22, fontWeight: "800", marginTop: 8 },
   username:     { fontSize: 13, fontWeight: "500", marginTop: -4 },
+  cargo:        { fontSize: 14, fontWeight: "600" },
   headline:     { fontSize: 13 },
   metaRow:      { flexDirection: "row", alignItems: "center", gap: 4 },
   metaText:     { fontSize: 12 },
