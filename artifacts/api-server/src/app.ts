@@ -120,6 +120,43 @@ app.use("/api/revenuecat", requireBearerToken);
 app.use("/api/revenuecat", sensitiveLimiter);
 app.use("/api/revenuecat", revenuecatRouter);
 
+// ─── Global auth gate ──────────────────────────────────────────────────────
+// Every /api route now requires a valid Bearer token by default.
+// Paths that are legitimately public are explicitly whitelisted below so that
+// a new route cannot accidentally be reachable without auth.
+//
+// Skip-list (no token required):
+//   • /auth/*          — login, reset-password and other auth flows
+//   • /healthz         — uptime monitoring probes
+//   • /stripe/webhook  — Stripe signature-verified webhook
+//   • /email/unsubscribe — signed unsubscribe link
+//   • /crash           — explicitly unauthenticated crash reporter
+//   • GET /wines/*     — public wine catalogue (read-only, no PII)
+//
+// /uploads and /revenuecat already have their own requireBearerToken calls
+// above; we skip them here to avoid double-validating the JWT on every
+// upload or IAP request.
+const UNAUTHED_EXACT_PATHS = new Set([
+  "/healthz",
+  "/stripe/webhook",
+  "/email/unsubscribe",
+  "/crash",
+]);
+
+app.use("/api", (req: Request, res: Response, next: NextFunction) => {
+  // Already gated individually — skip double validation
+  if (req.path.startsWith("/uploads") || req.path.startsWith("/revenuecat")) return next();
+  // Auth flows are public by definition
+  if (req.path.startsWith("/auth/") || req.path === "/auth") return next();
+  // Exact-path whitelist
+  if (UNAUTHED_EXACT_PATHS.has(req.path)) return next();
+  // Public wine catalogue: allow GET requests without a token so
+  // unauthenticated share previews and search-engine crawlers can read wines.
+  // All mutations (POST /wines, POST /wines/:id/reviews, etc.) still require auth.
+  if (req.method === "GET" && req.path.startsWith("/wines")) return next();
+  return requireBearerToken(req, res, next);
+});
+
 app.use("/api", router);
 
 // ─── Public share previews ─────────────────────────────────────────────────

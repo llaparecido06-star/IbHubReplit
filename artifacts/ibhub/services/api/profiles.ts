@@ -237,13 +237,15 @@ export async function toggleFollow(
 ): Promise<void> {
   if (!isValidUUID(targetId) || !isValidUUID(currentUserId)) return;
   try {
-    if (isFollowing) {
-      await supabase.from("follows").delete().match({ follower_id: currentUserId, following_id: targetId });
-    } else {
-      await supabase.from("follows").upsert(
-        { follower_id: currentUserId, following_id: targetId },
-        { onConflict: "follower_id,following_id" },
-      );
+    const { data: { session } } = await getSessionSafe();
+    const token = session?.access_token;
+    if (!token || !API_URL) return;
+    await guardedFetch(`${API_URL}/api/social/follow/${targetId}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ isFollowing }),
+    });
+    if (!isFollowing) {
       void _dispatchPush("/push/follow", { targetId });
     }
   } catch (e) {
@@ -263,18 +265,13 @@ export async function checkIsFollowing(targetId: string, currentUserId: string):
 
 export async function sendConnectionRequest(targetId: string, currentUserId: string): Promise<void> {
   try {
-    await supabase.from("connections").upsert(
-      { requester_id: currentUserId, receiver_id: targetId, status: "pending" },
-      { onConflict: "requester_id,receiver_id" },
-    );
-    // Auto-follow the target when sending a connection request
-    await supabase.from("follows").upsert(
-      { follower_id: currentUserId, following_id: targetId },
-      { onConflict: "follower_id,following_id" },
-    );
-    await supabase.from("notifications").insert({
-      user_id: targetId, actor_id: currentUserId, type: "connection",
-      message: "enviou um pedido de conexão",
+    const { data: { session } } = await getSessionSafe();
+    const token = session?.access_token;
+    if (!token || !API_URL) return;
+    await guardedFetch(`${API_URL}/api/social/connect/${targetId}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({}),
     });
     void _dispatchPush("/push/connection", { targetId });
   } catch (e) {
@@ -349,13 +346,14 @@ export async function fetchPendingConnectionsSent(userId: string): Promise<Conne
 
 export async function removeConnection(targetId: string, currentUserId: string): Promise<boolean> {
   try {
-    const { error } = await supabase
-      .from("connections")
-      .delete()
-      .or(
-        `and(requester_id.eq.${currentUserId},receiver_id.eq.${targetId}),and(requester_id.eq.${targetId},receiver_id.eq.${currentUserId})`
-      );
-    return !error;
+    const { data: { session } } = await getSessionSafe();
+    const token = session?.access_token;
+    if (!token || !API_URL) return false;
+    const res = await guardedFetch(`${API_URL}/api/social/connect/${targetId}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return res.ok;
   } catch {
     return false;
   }
@@ -366,66 +364,30 @@ export async function respondToConnection(
   action: "accepted" | "rejected",
 ): Promise<boolean> {
   try {
-    if (action === "rejected") {
-      const { error } = await supabase.from("connections").delete().eq("id", connectionId);
-      return !error;
-    }
-    const { data: connRow, error: fetchErr } = await supabase
-      .from("connections")
-      .select("requester_id, receiver_id")
-      .eq("id", connectionId)
-      .single();
-    if (fetchErr || !connRow) return false;
-
-    const { error } = await supabase
-      .from("connections")
-      .update({ status: "accepted" })
-      .eq("id", connectionId);
-    if (error) return false;
-
-    const userId1 = (connRow as any).requester_id as string;
-    const userId2 = (connRow as any).receiver_id as string;
-
-    // Auto-follow the requester when accepting a connection (receiver follows requester)
-    await supabase.from("follows").upsert(
-      { follower_id: userId2, following_id: userId1 },
-      { onConflict: "follower_id,following_id" },
+    const { data: { session } } = await getSessionSafe();
+    const token = session?.access_token;
+    if (!token || !API_URL) return false;
+    const res = await guardedFetch(
+      `${API_URL}/api/social/connect/${connectionId}/respond`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ action }),
+      },
     );
-
-    // Push to the requester (userId1) letting them know their request was accepted
-    void _dispatchPush("/push/connection-accepted", { requesterId: userId1 });
-
-    // Unlock any existing direct conversations between these two users
-    try {
-      // Find all conversation_ids where userId1 is a participant
-      const { data: convos1 } = await supabase
-        .from("conversation_participants")
-        .select("conversation_id")
-        .eq("user_id", userId1);
-      if (convos1 && convos1.length > 0) {
-        const convoIds1 = (convos1 as any[]).map((c) => c.conversation_id);
-        // Find which of those conversations userId2 also participates in
-        const { data: shared } = await supabase
-          .from("conversation_participants")
-          .select("conversation_id")
-          .eq("user_id", userId2)
-          .in("conversation_id", convoIds1);
-        if (shared && shared.length > 0) {
-          const sharedConvoIds = (shared as any[]).map((c) => c.conversation_id);
-          // Unlock both participants in those shared conversations
-          await supabase
-            .from("conversation_participants")
-            .update({ accepted: true })
-            .in("conversation_id", sharedConvoIds)
-            .in("user_id", [userId1, userId2]);
+    if (action === "accepted" && res.ok) {
+      try {
+        const json = await res.json() as { requesterId?: string };
+        if (json.requesterId) {
+          void _dispatchPush("/push/connection-accepted", { requesterId: json.requesterId });
         }
-      }
-    } catch (e) {
-      console.error("respondToConnection: failed to unlock conversation", e);
+      } catch {}
     }
-
-    return true;
-  } catch (e) { console.error("respondToConnection:", e); return false; }
+    return res.ok;
+  } catch (e) {
+    console.error("respondToConnection:", e);
+    return false;
+  }
 }
 
 export async function fetchConnectedUsers(userId: string): Promise<ConnectionProfile[]> {
