@@ -1032,14 +1032,14 @@ export default function PerfilUsuarioPage() {
                 <PlanBadge plan={userProfile.plan} hideFree />
               </div>
               {userProfile.username && <div style={{ fontSize: 13, color: MUTED, marginTop: 2 }}>@{userProfile.username}</div>}
-              {headline && <div style={{ fontSize: 14, color: MUTED, marginTop: 4, lineHeight: 1.4 }}>{headline}</div>}
+              {headline && <div style={{ fontSize: 14, fontWeight: 600, color: NAVY, marginTop: 6, lineHeight: 1.4 }}>{headline}</div>}
               {userProfile.location && (
                 <div style={{ display: "flex", alignItems: "center", gap: 4, marginTop: 4, fontSize: 13, color: MUTED }}>
                   <span>📍</span> {userProfile.location}
                 </div>
               )}
               {userProfile.bio && (
-                <p style={{ fontSize: 14, color: "#374151", lineHeight: 1.65, margin: "10px 0 0" }}>{userProfile.bio}</p>
+                <p style={{ fontSize: 14, color: MUTED, lineHeight: 1.65, margin: "6px 0 0" }}>{userProfile.bio}</p>
               )}
             </div>
 
