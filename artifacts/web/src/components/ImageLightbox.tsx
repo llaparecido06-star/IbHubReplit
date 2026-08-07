@@ -156,7 +156,8 @@ export default function ImageLightbox({ images, initialIndex = 0, onClose }: Ima
 
       {/* Image */}
       <div
-        onClick={e => { e.stopPropagation(); scale === 1 ? zoomIn() : setScale(1); }}
+        onClick={e => { e.stopPropagation(); zoomIn(); }}
+        onDoubleClick={e => { e.stopPropagation(); setScale(1); }}
         onWheel={handleWheel}
         style={{
           maxWidth: "90vw",
@@ -165,7 +166,7 @@ export default function ImageLightbox({ images, initialIndex = 0, onClose }: Ima
           alignItems: "center",
           justifyContent: "center",
           overflow: scale > 1 ? "auto" : "visible",
-          cursor: scale > 1 ? "zoom-out" : "zoom-in",
+          cursor: scale >= 5 ? "default" : "zoom-in",
         }}
       >
         <img
