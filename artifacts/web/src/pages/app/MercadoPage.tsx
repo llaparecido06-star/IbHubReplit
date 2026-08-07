@@ -22,6 +22,7 @@ import {
 import { formatRelativeDate as timeAgo } from "@/utils/dateUtils";
 import { usePlans } from "@/hooks/usePlans";
 import { CreditShopModal } from "@/components/CreditShopModal";
+import ImageLightbox from "@/components/ImageLightbox";
 
 const GOLD   = "#c9a84c";
 const NAVY   = "#0d1b2a";
@@ -2537,6 +2538,7 @@ function MarketPostCard({ post: initialPost, userId, isAdmin, onLikeToggle, idea
   const [editContent, setEditContent] = useState(initialPost.content);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [lightbox, setLightbox] = useState<{ images: string[]; index: number } | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [, setLocation] = useLocation();
   const reactionRef = useRef<HTMLDivElement>(null);
@@ -2761,13 +2763,22 @@ function MarketPostCard({ post: initialPost, userId, isAdmin, onLikeToggle, idea
         <img
           src={post.image_url}
           alt="conteúdo"
+          onClick={() => setLightbox({ images: [post.image_url!], index: 0 })}
           style={{
             display: "block",
             width: "100%",
             maxHeight: "min(560px, 80vh)",
             objectFit: "contain",
             backgroundColor: "#0d1b2a08",
+            cursor: "zoom-in",
           }}
+        />
+      )}
+      {lightbox && (
+        <ImageLightbox
+          images={lightbox.images}
+          initialIndex={lightbox.index}
+          onClose={() => setLightbox(null)}
         />
       )}
 
