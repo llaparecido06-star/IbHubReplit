@@ -234,13 +234,14 @@ router.post(
         nome,
         produtor,
         safra,
-        regiao:         row[COL.REGIAO]     || null,
-        pais:           row[COL.PAIS]       || null,
-        tipo:           wineType,
-        cor:            wineCor,
-        teor_alcoolico: row[COL.TEOR]       || null,
-        importador:     row[COL.IMPORTADOR]  || null,
-        preco_real:     parsePrice(row[COL.PRECO_REAL] ?? ""),
+        regiao:           row[COL.REGIAO]     || null,
+        pais:             row[COL.PAIS]       || null,
+        tipo:             wineType,
+        cor:              wineCor,
+        teor_alcoolico:   row[COL.TEOR]       || null,
+        importador:       row[COL.IMPORTADOR]  || null,
+        preco_real:       parsePrice(row[COL.PRECO_REAL] ?? ""),
+        is_admin_upload:  true,
       };
 
       // Null-safe wine lookup: COALESCE(safra, -1) makes the functional unique index
@@ -514,14 +515,23 @@ router.get("/wines", async (req: Request, res: Response): Promise<void> => {
   res.json({ wines: winesWithScores, total, page, page_size: pageSize, facets });
 });
 
-// ── POST /wines — create a single wine (any authenticated user) ───────────────
-// Uses supabaseAdmin so RLS is bypassed — no admin role required.
+// ── POST /wines — create a single wine ───────────────────────────────────────
+// Uses supabaseAdmin so RLS is bypassed — open to any authenticated user.
+// Admin-created wines are flagged with is_admin_upload=true (counts as official).
 // If a wine with the same EAN already exists, returns it with already_exists:true
 // instead of creating a duplicate. The identity uniqueness (nome+produtor+safra)
 // is also handled gracefully via the DB unique index.
 router.post("/wines", async (req: Request, res: Response): Promise<void> => {
   const userId = await resolveUser(req, res);
   if (!userId) return;
+
+  // Determine if the creator is an admin (for is_admin_upload flag)
+  const { data: creatorProfile } = await supabaseAdmin
+    .from("profiles")
+    .select("is_admin")
+    .eq("id", userId)
+    .maybeSingle() as { data: { is_admin: boolean } | null };
+  const isAdminCreator = creatorProfile?.is_admin === true;
 
   const body = req.body as {
     nome?: string; produtor?: string; safra?: string | number;
@@ -580,9 +590,10 @@ router.post("/wines", async (req: Request, res: Response): Promise<void> => {
       temperatura_servico: body.temperatura_servico?.trim()|| null,
       harmonizacao:        body.harmonizacao?.trim()       || null,
       teor_alcoolico:      body.teor_alcoolico?.trim()     || null,
-      importador:     body.importador?.trim()     || null,
-      preco_real:     preco,
+      importador:          body.importador?.trim()         || null,
+      preco_real:          preco,
       ean,
+      is_admin_upload:     isAdminCreator,
     })
     .select("*")
     .single();

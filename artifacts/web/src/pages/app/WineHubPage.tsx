@@ -400,7 +400,7 @@ export default function WineHubPage() {
                 <span style={{ fontSize: 13, color: MUTED, marginLeft: 4 }}>vinhos</span>
               </span>
               <span>
-                <strong style={{ color: NAVY }}>{wines.filter((w) => w.scores.some((s) => s.is_official)).length}</strong>
+                <strong style={{ color: NAVY }}>{wines.filter((w) => w.is_admin_upload).length}</strong>
                 <span style={{ fontSize: 13, color: MUTED, marginLeft: 4 }}>com nota oficial</span>
               </span>
             </div>

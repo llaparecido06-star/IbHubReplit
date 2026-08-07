@@ -52,6 +52,7 @@ export interface Wine {
   temperatura_servico: string | null;
   harmonizacao: string | null;
   created_at: string;
+  is_admin_upload: boolean;
   scores: WineScore[];
 }
 
