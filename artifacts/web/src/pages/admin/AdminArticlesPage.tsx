@@ -73,12 +73,18 @@ export default function AdminArticlesPage() {
   return (
     <AdminShell>
       <div style={{ maxWidth: 940, margin: "0 auto", padding: "32px 24px" }}>
-        <div style={{ marginBottom: 24 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
-            <span style={{ fontSize: 22 }}>📰</span>
-            <h1 style={{ fontSize: 22, fontWeight: 900, color: NAVY, margin: 0 }}>Artigos</h1>
+        <div style={{ marginBottom: 24, display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+          <div>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
+              <span style={{ fontSize: 22 }}>📰</span>
+              <h1 style={{ fontSize: 22, fontWeight: 900, color: NAVY, margin: 0 }}>Artigos</h1>
+            </div>
+            <p style={{ fontSize: 14, color: MUTED, margin: 0 }}>Gerencie todos os artigos do blog — escreva, publique, destaque ou remova.</p>
           </div>
-          <p style={{ fontSize: 14, color: MUTED, margin: 0 }}>Gerencie todos os artigos do blog — publique, destaque ou remova.</p>
+          <button
+            onClick={() => setLocation("/app/artigos/novo?from=admin")}
+            style={{ padding: "10px 18px", borderRadius: 10, border: "none", background: GOLD, color: WHITE, fontSize: 13, fontWeight: 800, cursor: "pointer", fontFamily: "inherit", flexShrink: 0 }}
+          >✍️ Escrever artigo</button>
         </div>
 
         {error && (
@@ -116,6 +122,7 @@ export default function AdminArticlesPage() {
                     </div>
                   </div>
                   <div style={{ display: "flex", flexDirection: "column", gap: 6, flexShrink: 0 }}>
+                    <button onClick={() => setLocation(`/app/artigos/${a.slug}/editar?from=admin`)} style={{ padding: "6px 12px", borderRadius: 8, border: `1px solid ${BORDER}`, background: WHITE, color: NAVY, fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>✏️ Editar</button>
                     <button onClick={() => toggleFeatured(a)} disabled={busyId === a.id} title="Destaque" style={{ padding: "6px 12px", borderRadius: 8, border: `1px solid ${a.is_featured ? GOLD : BORDER}`, background: a.is_featured ? `${GOLD}15` : WHITE, color: a.is_featured ? GOLD : MUTED, fontSize: 12, fontWeight: 700, cursor: busyId === a.id ? "wait" : "pointer", fontFamily: "inherit" }}>{a.is_featured ? "★ Destaque" : "☆ Destacar"}</button>
                     <button onClick={() => togglePublish(a)} disabled={busyId === a.id} style={{ padding: "6px 12px", borderRadius: 8, border: `1px solid ${GOLD}80`, background: `${GOLD}12`, color: GOLD, fontSize: 12, fontWeight: 700, cursor: busyId === a.id ? "wait" : "pointer", fontFamily: "inherit" }}>{published ? "Despublicar" : "Publicar"}</button>
                     <button onClick={() => remove(a)} disabled={busyId === a.id} style={{ padding: "6px 12px", borderRadius: 8, border: "1px solid #dc262640", background: "#fef2f2", color: "#dc2626", fontSize: 12, fontWeight: 700, cursor: busyId === a.id ? "wait" : "pointer", fontFamily: "inherit" }}>Excluir</button>

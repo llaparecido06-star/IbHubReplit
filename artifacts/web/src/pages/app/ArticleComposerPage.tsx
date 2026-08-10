@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { useLocation, useParams } from "wouter";
+import { useLocation, useParams, useSearch } from "wouter";
 import { AppShell } from "@/components/layout/AppShell";
 import RichTextEditor from "@/components/RichTextEditor";
 import { ArticleView } from "@/pages/app/ArticleDetailPage";
@@ -26,6 +26,8 @@ export default function ArticleComposerPage() {
   const params = useParams<{ slug?: string }>();
   const editingSlug = params.slug ?? null;
   const [, setLocation] = useLocation();
+  const search = useSearch();
+  const fromAdmin = new URLSearchParams(search).get("from") === "admin";
 
   const [identities, setIdentities] = useState<PublishIdentity[]>([]);
   const [companyId, setCompanyId] = useState<string | null>(null);
@@ -113,7 +115,8 @@ export default function ArticleComposerPage() {
       } else {
         saved = (await createArticle(payload)).article;
       }
-      if (publish) setLocation(`/app/artigos/${saved.slug}`);
+      if (fromAdmin) setLocation("/admin/artigos");
+      else if (publish) setLocation(`/app/artigos/${saved.slug}`);
       else setLocation("/app/artigos/meus");
     } catch (e) {
       setError((e as Error).message);
