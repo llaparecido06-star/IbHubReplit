@@ -19,7 +19,7 @@ const PLAN_LABELS: Record<string, { label: string; color: string }> = {
   business:  { label: "Business",  color: "#0d1b2a" },
 };
 
-type Filter = "todos" | "pessoas" | "publicacoes" | "empresas" | "vagas" | "eventos" | "grupos" | "vinhos";
+type Filter = "todos" | "pessoas" | "publicacoes" | "empresas" | "vagas" | "eventos" | "grupos" | "vinhos" | "artigos";
 
 interface PersonResult   { id: string; full_name: string | null; username: string | null; avatar_url: string | null; headline: string | null; plan: string | null; }
 interface CompanyResult  { id: string; name: string; avatar_url: string | null; industry: string | null; isCompanyPage?: boolean; }
@@ -28,18 +28,19 @@ interface VagaResult     { id: string; title: string; description: string | null
 interface EventResult    { id: string; title: string; description: string | null; start_date: string; location: string | null; entry_type: string; }
 interface GroupResult    { id: string; name: string; description: string | null; members_count: number; category: string | null; }
 interface WineResult     { id: string; nome: string; produtor: string | null; safra: number | null; tipo: string | null; cor: string | null; pais: string | null; top_score?: number | null; }
+interface ArticleResult  { id: string; slug: string; title: string; summary: string | null; published_at: string | null; read_time_minutes: number; author: { name: string | null; avatar_url: string | null; is_company: boolean } | null; }
 
 interface SearchResults {
   pessoas: PersonResult[]; publicacoes: PostResult[];
   empresas: CompanyResult[]; vagas: VagaResult[];
   eventos: EventResult[]; grupos: GroupResult[];
-  vinhos: WineResult[];
+  vinhos: WineResult[]; artigos: ArticleResult[];
 }
 interface SuggestionState {
   pessoas: PersonResult[]; empresas: CompanyResult[]; publicacoes: PostResult[];
   vagas: VagaResult[]; eventos: EventResult[]; grupos: GroupResult[];
 }
-const EMPTY_RESULTS: SearchResults = { pessoas: [], publicacoes: [], empresas: [], vagas: [], eventos: [], grupos: [], vinhos: [] };
+const EMPTY_RESULTS: SearchResults = { pessoas: [], publicacoes: [], empresas: [], vagas: [], eventos: [], grupos: [], vinhos: [], artigos: [] };
 const EMPTY_SUGGESTIONS: SuggestionState = { pessoas: [], empresas: [], publicacoes: [], vagas: [], eventos: [], grupos: [] };
 
 function timeAgo(dateStr: string): string {
@@ -270,6 +271,23 @@ function WineCard({ w }: { w: WineResult }) {
   );
 }
 
+function ArticleCard({ a }: { a: ArticleResult }) {
+  const [, setLocation] = useLocation();
+  const date = a.published_at ? new Date(a.published_at).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" }) : "";
+  return (
+    <Row onClick={() => setLocation(`/app/artigos/${a.slug}`)}>
+      <div style={{ width: 44, height: 44, borderRadius: 10, background: GOLD + "18", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, flexShrink: 0 }}>📰</div>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontSize: 15, fontWeight: 700, color: NAVY, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.title}</div>
+        {a.summary && <div style={{ fontSize: 13, color: MUTED, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.summary}</div>}
+        <div style={{ fontSize: 12, color: MUTED, marginTop: 1 }}>
+          {[a.author?.name, date, `${a.read_time_minutes} min`].filter(Boolean).join(" · ")}
+        </div>
+      </div>
+    </Row>
+  );
+}
+
 function SuggestionHeader({ label, icon, onVerMais }: { label: string; icon: string; onVerMais?: () => void }) {
   return (
     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 20px 6px", borderBottom: `1px solid ${BORDER}`, background: BG }}>
@@ -323,6 +341,7 @@ export default function BuscaPage() {
     { key: "eventos",     label: "Eventos",      icon: "📅" },
     { key: "grupos",      label: "Grupos",       icon: "👥" },
     { key: "vinhos",      label: "Vinhos",       icon: "🍷" },
+    { key: "artigos",     label: "Artigos",      icon: "📰" },
   ];
 
   const runSearch = useCallback(async (q: string, f: Filter) => {
@@ -403,8 +422,27 @@ export default function BuscaPage() {
       } catch { return { data: [] }; }
     };
 
+    const searchArticlesApi = async (): Promise<{ data: ArticleResult[] }> => {
+      try {
+        const apiBase = (import.meta.env.VITE_API_URL as string | undefined) ?? "";
+        const session = await getCachedSession();
+        if (!session?.access_token) return { data: [] };
+        const params = new URLSearchParams({ q: trimmed, limit: String(lim(10)) });
+        const res = await fetch(`${apiBase}/search/articles?${params}`, { headers: { Authorization: `Bearer ${session.access_token}` } });
+        if (!res.ok) return { data: [] };
+        const { articles } = await res.json() as { articles: any[] };
+        return {
+          data: (articles ?? []).map((a: any): ArticleResult => ({
+            id: a.id, slug: a.slug, title: a.title, summary: a.summary ?? null,
+            published_at: a.published_at ?? null, read_time_minutes: a.read_time_minutes ?? 1,
+            author: a.author ? { name: a.author.name ?? null, avatar_url: a.author.avatar_url ?? null, is_company: !!a.author.is_company } : null,
+          })),
+        };
+      } catch { return { data: [] }; }
+    };
+
     try {
-      const [resP, resPub, resE, resV, resEv, resG, resW] = await Promise.all([
+      const [resP, resPub, resE, resV, resEv, resG, resW, resA] = await Promise.all([
         (isAll || f === "pessoas")
           ? supabase.from("profiles").select("id, full_name, username, avatar_url, headline, plan").or(`full_name.ilike.%${trimmed}%,username.ilike.%${trimmed}%,headline.ilike.%${trimmed}%`).eq("profile_type", "pessoa").neq("id", myId).not("full_name", "like", "[Campanha]%").limit(lim(30))
           : Promise.resolve({ data: [] }),
@@ -420,6 +458,7 @@ export default function BuscaPage() {
           ? supabase.from("groups").select("id, name, description, members_count, category").or(`name.ilike.%${trimmed}%,description.ilike.%${trimmed}%`).limit(lim(20))
           : Promise.resolve({ data: [] }),
         (isAll || f === "vinhos") ? searchWines() : Promise.resolve({ data: [] }),
+        (isAll || f === "artigos") ? searchArticlesApi() : Promise.resolve({ data: [] }),
       ]);
 
       const newEmpresas = (resE.data ?? []) as CompanyResult[];
@@ -431,6 +470,7 @@ export default function BuscaPage() {
         eventos:     (resEv.data  ?? []) as EventResult[],
         grupos:      (resG.data   ?? []) as GroupResult[],
         vinhos:      (resW.data   ?? []) as WineResult[],
+        artigos:     (resA.data   ?? []) as ArticleResult[],
       });
 
       // Update follow status for any new companies in search results
@@ -572,7 +612,8 @@ export default function BuscaPage() {
 
   const totalCount =
     results.pessoas.length + results.publicacoes.length + results.empresas.length +
-    results.vagas.length + results.eventos.length + results.grupos.length + results.vinhos.length;
+    results.vagas.length + results.eventos.length + results.grupos.length + results.vinhos.length +
+    results.artigos.length;
 
   const hasResults = totalCount > 0;
 
@@ -617,6 +658,7 @@ export default function BuscaPage() {
                 eventos:     results.eventos.length,
                 grupos:      results.grupos.length,
                 vinhos:      results.vinhos.length,
+                artigos:     results.artigos.length,
               };
               const cnt = searched ? sectionCount[f.key] : 0;
               return (
@@ -805,6 +847,12 @@ export default function BuscaPage() {
                       Ver todos os vinhos →
                     </a>
                   )}
+                </>
+              )}
+              {results.artigos.length > 0 && (filter === "todos" || filter === "artigos") && (
+                <>
+                  <SectionHeader label="📰 Artigos" count={results.artigos.length} />
+                  {results.artigos.map(a => <ArticleCard key={a.id} a={a} />)}
                 </>
               )}
             </>

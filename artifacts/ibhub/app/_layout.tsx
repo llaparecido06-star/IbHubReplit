@@ -264,6 +264,11 @@ function AppStack() {
       <Stack.Screen name="post/[id]" options={{ animation: "slide_from_right" }} />
       <Stack.Screen name="profile/[id]" options={{ animation: "slide_from_right" }} />
       <Stack.Screen name="empresa" options={{ animation: "slide_from_right" }} />
+      <Stack.Screen name="artigos" options={{ animation: "slide_from_right" }} />
+      <Stack.Screen name="artigos/meus" options={{ animation: "slide_from_right" }} />
+      <Stack.Screen name="artigo/[id]" options={{ animation: "slide_from_right" }} />
+      <Stack.Screen name="artigo/novo" options={{ animation: "slide_from_right" }} />
+      <Stack.Screen name="artigo/editar/[id]" options={{ animation: "slide_from_right" }} />
       <Stack.Screen name="event/[id]" options={{ animation: "slide_from_right" }} />
       <Stack.Screen name="job/[id]" options={{ animation: "slide_from_right" }} />
       <Stack.Screen name="opportunity/[id]" options={{ animation: "slide_from_right" }} />

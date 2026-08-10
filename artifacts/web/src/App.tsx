@@ -26,6 +26,10 @@ import EmpresaPage from "@/pages/app/EmpresaPage";
 import EventoDetalhe from "@/pages/app/EventoDetalhe";
 import NotificacoesPage from "@/pages/app/NotificacoesPage";
 import BuscaPage from "@/pages/app/BuscaPage";
+import ArticlesPage from "@/pages/app/ArticlesPage";
+import ArticleDetailPage from "@/pages/app/ArticleDetailPage";
+import ArticleComposerPage from "@/pages/app/ArticleComposerPage";
+import MyArticlesPage from "@/pages/app/MyArticlesPage";
 import WineHubPage from "@/pages/app/WineHubPage";
 import WineDetailPage from "@/pages/app/WineDetailPage";
 import ConexoesPage from "@/pages/app/ConexoesPage";
@@ -64,6 +68,8 @@ import AdminComunicacao from "@/pages/admin/AdminComunicacao";
 import AdminAdmins from "@/pages/admin/AdminAdmins";
 import AdminConfiguracoes from "@/pages/admin/AdminConfiguracoes";
 import AdminEmpresasFeed from "@/pages/admin/AdminEmpresasFeed";
+import AdminArticlesAccessPage from "@/pages/admin/AdminArticlesAccessPage";
+import AdminArticlesPage from "@/pages/admin/AdminArticlesPage";
 import AdminBadges from "@/pages/admin/AdminBadges";
 import AdminEmpresasCRM from "@/pages/admin/AdminEmpresasCRM";
 import AdminCreditsMercado from "@/pages/admin/AdminCreditsMercado";
@@ -195,6 +201,8 @@ const ADMIN_SUB_ROUTES: Record<string, React.ComponentType> = {
   "/admin/admins":                AdminAdmins,
   "/admin/configuracoes":         AdminConfiguracoes,
   "/admin/empresas-feed":         AdminEmpresasFeed,
+  "/admin/artigos-acesso":        AdminArticlesAccessPage,
+  "/admin/artigos":               AdminArticlesPage,
   "/admin/badges":                AdminBadges,
   "/admin/empresas-crm":          AdminEmpresasCRM,
   "/admin/creditos-mercado":      AdminCreditsMercado,
@@ -310,6 +318,22 @@ function Router() {
       </Route>
       <Route path="/app/busca">
         <PrivateRoute component={BuscaPage} />
+      </Route>
+      {/* Articles — literal/nested paths must precede the :slug wildcard */}
+      <Route path="/app/artigos/novo">
+        <PrivateRoute component={ArticleComposerPage} />
+      </Route>
+      <Route path="/app/artigos/meus">
+        <PrivateRoute component={MyArticlesPage} />
+      </Route>
+      <Route path="/app/artigos/:slug/editar">
+        <PrivateRoute component={ArticleComposerPage} />
+      </Route>
+      <Route path="/app/artigos/:slug">
+        <PrivateRoute component={ArticleDetailPage} />
+      </Route>
+      <Route path="/app/artigos">
+        <PrivateRoute component={ArticlesPage} />
       </Route>
       <Route path="/app/ranking-vinho">
         <RankingVinhoRedirect />

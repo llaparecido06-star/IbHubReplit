@@ -1,0 +1,166 @@
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { AdminShell } from "@/components/layout/AdminShell";
+import {
+  adminListAccessCompanies, adminSetCompanyAccess,
+  adminListAccessUsers, adminSetUserAccess,
+  type AdminAccessCompany, type AdminAccessUser,
+} from "@/lib/articlesApi";
+
+const GOLD = "#c9a84c";
+const NAVY = "#0d1b2a";
+const BORDER = "#e5e7eb";
+const MUTED = "#8a93a2";
+const WHITE = "#ffffff";
+
+type Tab = "empresas" | "usuarios";
+
+interface RowItem {
+  id: string;
+  name: string;
+  subtitle: string | null;
+  avatar_url: string | null;
+  can_post_articles: boolean;
+}
+
+export default function AdminArticlesAccessPage() {
+  const [tab, setTab] = useState<Tab>("empresas");
+  const [items, setItems] = useState<RowItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+  const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const load = useCallback(async (t: Tab, q: string) => {
+    setLoading(true);
+    setError(null);
+    try {
+      if (t === "empresas") {
+        const { companies } = await adminListAccessCompanies(q);
+        setItems(companies.map((c: AdminAccessCompany) => ({ id: c.id, name: c.name, subtitle: null, avatar_url: c.avatar_url, can_post_articles: c.can_post_articles })));
+      } else {
+        const { users } = await adminListAccessUsers(q);
+        setItems(users.map((u: AdminAccessUser) => ({ id: u.id, name: u.full_name ?? "Usuário", subtitle: u.username ? `@${u.username}` : null, avatar_url: u.avatar_url, can_post_articles: u.can_post_articles })));
+      }
+    } catch (e) { setError((e as Error).message); }
+    finally { setLoading(false); }
+  }, []);
+
+  useEffect(() => { void load(tab, ""); }, [tab, load]);
+
+  const handleSearch = (q: string) => {
+    setSearch(q);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => void load(tab, q), 350);
+  };
+
+  const handleTabChange = (t: Tab) => {
+    setSearch("");
+    setTab(t);
+  };
+
+  const handleToggle = async (item: RowItem) => {
+    if (togglingId) return;
+    const newVal = !item.can_post_articles;
+    setTogglingId(item.id);
+    try {
+      if (tab === "empresas") await adminSetCompanyAccess(item.id, newVal);
+      else await adminSetUserAccess(item.id, newVal);
+      setItems((prev) => prev.map((x) => x.id === item.id ? { ...x, can_post_articles: newVal } : x));
+    } catch (e) { setError((e as Error).message); }
+    finally { setTogglingId(null); }
+  };
+
+  const withAccess = items.filter((c) => c.can_post_articles);
+  const withoutAccess = items.filter((c) => !c.can_post_articles);
+
+  return (
+    <AdminShell>
+      <div style={{ maxWidth: 760, margin: "0 auto", padding: "32px 24px" }}>
+        <div style={{ marginBottom: 24 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
+            <span style={{ fontSize: 22 }}>✍️</span>
+            <h1 style={{ fontSize: 22, fontWeight: 900, color: NAVY, margin: 0 }}>Acesso a Artigos</h1>
+          </div>
+          <p style={{ fontSize: 14, color: MUTED, margin: 0 }}>Controle quais empresas e usuários podem publicar artigos no blog do mercado.</p>
+        </div>
+
+        {/* Tabs */}
+        <div style={{ display: "flex", gap: 8, marginBottom: 20 }}>
+          {(["empresas", "usuarios"] as Tab[]).map((t) => (
+            <button key={t} onClick={() => handleTabChange(t)} style={{
+              padding: "9px 20px", borderRadius: 10, border: `1px solid ${tab === t ? GOLD : BORDER}`,
+              background: tab === t ? `${GOLD}15` : WHITE, color: tab === t ? GOLD : MUTED,
+              fontSize: 14, fontWeight: tab === t ? 700 : 500, cursor: "pointer", fontFamily: "inherit",
+            }}>{t === "empresas" ? "Empresas" : "Usuários"}</button>
+          ))}
+        </div>
+
+        {/* Search */}
+        <div style={{ marginBottom: 20 }}>
+          <input
+            value={search}
+            onChange={(e) => handleSearch(e.target.value)}
+            placeholder={tab === "empresas" ? "Buscar empresa pelo nome…" : "Buscar usuário por nome ou @username…"}
+            style={{ width: "100%", boxSizing: "border-box", padding: "10px 14px", border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 14, fontFamily: "inherit", outline: "none", backgroundColor: WHITE }}
+          />
+          {tab === "usuarios" && !search && (
+            <div style={{ fontSize: 12, color: MUTED, marginTop: 6 }}>Mostrando apenas usuários com acesso liberado. Busque para encontrar outros.</div>
+          )}
+        </div>
+
+        {error && (
+          <div style={{ backgroundColor: "#fef2f2", border: "1px solid #fecaca", borderRadius: 10, padding: "12px 16px", marginBottom: 16, fontSize: 13, color: "#dc2626" }}>{error}</div>
+        )}
+
+        {loading ? (
+          <div style={{ textAlign: "center", padding: 60, color: MUTED }}>⏳ Carregando…</div>
+        ) : items.length === 0 ? (
+          <div style={{ textAlign: "center", padding: 60, color: MUTED, backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14 }}>
+            <div style={{ fontSize: 36, marginBottom: 12 }}>{tab === "empresas" ? "🏢" : "👥"}</div>
+            <div style={{ fontSize: 14 }}>Nenhum resultado{search ? ` para "${search}"` : ""}.</div>
+          </div>
+        ) : (
+          <>
+            {withAccess.length > 0 && (
+              <div style={{ marginBottom: 24 }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: GOLD, textTransform: "uppercase", letterSpacing: "0.6px", marginBottom: 10 }}>✅ Com acesso ({withAccess.length})</div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  {withAccess.map((c) => <AccessRow key={c.id} item={c} toggling={togglingId === c.id} onToggle={() => void handleToggle(c)} />)}
+                </div>
+              </div>
+            )}
+            {withoutAccess.length > 0 && (
+              <div>
+                <div style={{ fontSize: 11, fontWeight: 700, color: MUTED, textTransform: "uppercase", letterSpacing: "0.6px", marginBottom: 10 }}>Sem acesso ({withoutAccess.length})</div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  {withoutAccess.map((c) => <AccessRow key={c.id} item={c} toggling={togglingId === c.id} onToggle={() => void handleToggle(c)} />)}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </AdminShell>
+  );
+}
+
+function AccessRow({ item, toggling, onToggle }: { item: RowItem; toggling: boolean; onToggle: () => void }) {
+  const initials = item.name.slice(0, 2).toUpperCase();
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 14, backgroundColor: WHITE, border: `1px solid ${item.can_post_articles ? GOLD + "60" : BORDER}`, borderRadius: 12, padding: "12px 16px", transition: "border-color 0.2s" }}>
+      {item.avatar_url ? (
+        <img src={item.avatar_url} alt={item.name} style={{ width: 40, height: 40, borderRadius: 10, objectFit: "cover", flexShrink: 0 }} />
+      ) : (
+        <div style={{ width: 40, height: 40, borderRadius: 10, flexShrink: 0, backgroundColor: `${GOLD}20`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, fontWeight: 800, color: GOLD }}>{initials}</div>
+      )}
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontSize: 14, fontWeight: 700, color: NAVY, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{item.name}</div>
+        <div style={{ fontSize: 11, color: MUTED, marginTop: 2 }}>{item.subtitle ?? (item.can_post_articles ? "Pode publicar artigos" : "Sem acesso a artigos")}</div>
+      </div>
+      <button onClick={onToggle} disabled={toggling} style={{ flexShrink: 0, padding: "7px 16px", borderRadius: 8, border: item.can_post_articles ? `1px solid #dc262640` : `1px solid ${GOLD}80`, backgroundColor: item.can_post_articles ? "#fef2f2" : `${GOLD}12`, color: item.can_post_articles ? "#dc2626" : GOLD, fontSize: 12, fontWeight: 700, cursor: toggling ? "wait" : "pointer", fontFamily: "inherit", transition: "all 0.15s", opacity: toggling ? 0.6 : 1 }}>
+        {toggling ? "…" : item.can_post_articles ? "Revogar" : "Liberar"}
+      </button>
+    </div>
+  );
+}

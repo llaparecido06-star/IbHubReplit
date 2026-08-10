@@ -22,6 +22,7 @@ import { useTranslation } from "react-i18next";
 import { LowCreditsCard } from "@/components/ui/LowCreditsCard";
 import { guardedFetch, getSessionSafe } from "@/services/api/_shared";
 import { API_URL } from "@/constants/backendConfig";
+import { searchArticles } from "@/services/api/articles";
 
 const RECENT_SEARCHES_KEY = "@ibhub_recent_searches";
 const MAX_RECENT = 6;
@@ -34,7 +35,7 @@ const POPULAR_HASHTAGS = [
 
 type Filter =
   | "todos" | "pessoas" | "publicacoes" | "empresas"
-  | "vagas" | "eventos" | "grupos" | "vinhos";
+  | "vagas" | "eventos" | "grupos" | "vinhos" | "artigos";
 
 interface PersonResult {
   id: string; full_name: string | null; username: string | null;
@@ -66,11 +67,16 @@ interface WineResult {
   top_score?: number | null;
 }
 
+interface ArticleResult {
+  id: string; slug: string; title: string;
+  summary: string | null; author_name: string | null;
+}
+
 interface SearchResults {
   pessoas: PersonResult[]; publicacoes: PostResult[];
   empresas: PersonResult[]; vagas: VagaResult[];
   eventos: EventResult[]; grupos: GroupResult[];
-  vinhos: WineResult[];
+  vinhos: WineResult[]; artigos: ArticleResult[];
 }
 
 const PLAN_LABELS: Record<string, string> = {
@@ -93,7 +99,7 @@ function fmtDate(dateStr: string): string {
 
 const EMPTY: SearchResults = {
   pessoas: [], publicacoes: [], empresas: [],
-  vagas: [], eventos: [], grupos: [], vinhos: [],
+  vagas: [], eventos: [], grupos: [], vinhos: [], artigos: [],
 };
 
 export default function SearchScreen() {
@@ -166,6 +172,7 @@ export default function SearchScreen() {
     { key: "eventos",     label: t("search.filters.events"),    icon: "calendar" },
     { key: "grupos",      label: t("search.filters.groups"),    icon: "users" },
     { key: "vinhos",      label: t("search.filters.wines"),     icon: "award" },
+    { key: "artigos",     label: t("search.filters.articles"),  icon: "file-text" },
   ];
 
   const runSearch = useCallback(async (q: string, f: Filter) => {
@@ -216,7 +223,17 @@ export default function SearchScreen() {
         };
       };
 
-      const [resP, resPub, resE, resCP, resV, resEv, resG, resW] = await Promise.all([
+      const searchArticlesLocal = async (): Promise<{ data: ArticleResult[] }> => {
+        const list = await searchArticles(trimmed, lim(10));
+        return {
+          data: list.map((a) => ({
+            id: a.id, slug: a.slug, title: a.title,
+            summary: a.summary ?? null, author_name: a.author?.name ?? null,
+          })),
+        };
+      };
+
+      const [resP, resPub, resE, resCP, resV, resEv, resG, resW, resA] = await Promise.all([
         (isAll || f === "pessoas")
           ? supabase.from("profiles")
               .select("id, full_name, username, avatar_url, headline, plan")
@@ -263,6 +280,7 @@ export default function SearchScreen() {
               .limit(lim(20))
           : Promise.resolve({ data: [] }),
         (isAll || f === "vinhos") ? searchWinesViaApi() : Promise.resolve({ data: [] as WineResult[] }),
+        (isAll || f === "artigos") ? searchArticlesLocal() : Promise.resolve({ data: [] as ArticleResult[] }),
       ]);
 
       const mappedPosts: PostResult[] = (resPub.data ?? []).map((p: any) => ({
@@ -307,6 +325,7 @@ export default function SearchScreen() {
         eventos:    (resEv.data  ?? []) as EventResult[],
         grupos:     (resG.data   ?? []) as GroupResult[],
         vinhos:     (resW.data   ?? []) as WineResult[],
+        artigos:    (resA.data   ?? []) as ArticleResult[],
       });
     } catch {}
 
@@ -325,7 +344,8 @@ export default function SearchScreen() {
 
   const totalResults =
     results.pessoas.length + results.publicacoes.length + results.empresas.length +
-    results.vagas.length + results.eventos.length + results.grupos.length + results.vinhos.length;
+    results.vagas.length + results.eventos.length + results.grupos.length + results.vinhos.length +
+    results.artigos.length;
 
   // ── Row renderers ────────────────────────────────────────────────────────────
 
@@ -475,6 +495,21 @@ export default function SearchScreen() {
     </TouchableOpacity>
   );
 
+  const ArticleRow = ({ item }: { item: ArticleResult }) => (
+    <TouchableOpacity style={[styles.row, { borderBottomColor: colors.border }]}
+      onPress={() => router.push(`/artigo/${item.slug}` as any)}>
+      <View style={[styles.iconCircle, { backgroundColor: colors.gold + "18" }]}>
+        <Feather name="file-text" size={20} color={colors.gold} />
+      </View>
+      <View style={styles.rowBody}>
+        <Text style={[styles.rowName, { color: colors.foreground }]} numberOfLines={2}>{item.title}</Text>
+        {item.summary ? <Text style={[styles.rowSub, { color: colors.mutedForeground }]} numberOfLines={1}>{item.summary}</Text> : null}
+        {item.author_name ? <Text style={[styles.rowUser, { color: colors.mutedForeground }]} numberOfLines={1}>{item.author_name}</Text> : null}
+      </View>
+      <Feather name="chevron-right" size={18} color={colors.mutedForeground} />
+    </TouchableOpacity>
+  );
+
   // ── Section header ───────────────────────────────────────────────────────────
 
   const SectionHeader = ({ label, icon, count, filterKey }: {
@@ -619,6 +654,14 @@ export default function SearchScreen() {
         </View>
       );
     }
+    if (results.artigos.length > 0) {
+      sections.push(
+        <View key="artigos">
+          <SectionHeader label={t("search.filters.articles")} icon="file-text" count={results.artigos.length} filterKey="artigos" />
+          {results.artigos.map(a => <ArticleRow key={a.id} item={a} />)}
+        </View>
+      );
+    }
 
     return <>{sections}</>;
   };
@@ -634,6 +677,7 @@ export default function SearchScreen() {
     if (filter === "eventos")     return results.eventos.length    ? <>{results.eventos.map(e    => <EventRow  key={e.id} item={e} />)}</> : renderNoResults();
     if (filter === "grupos")      return results.grupos.length     ? <>{results.grupos.map(g     => <GroupRow  key={g.id} item={g} />)}</> : renderNoResults();
     if (filter === "vinhos")      return results.vinhos.length     ? <>{results.vinhos.map(w     => <WineRow   key={w.id} item={w} />)}</> : renderNoResults();
+    if (filter === "artigos")     return results.artigos.length    ? <>{results.artigos.map(a    => <ArticleRow key={a.id} item={a} />)}</> : renderNoResults();
     return null;
   };
 

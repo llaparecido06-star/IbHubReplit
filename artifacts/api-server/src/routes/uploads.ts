@@ -449,4 +449,66 @@ router.post("/uploads/portfolio", async (req: Request, res: Response): Promise<v
   }
 });
 
+/**
+ * POST /api/uploads/article-cover
+ * Body: { fileBase64: string, fileName: string, mimeType: string }
+ * Returns: { url: string } — public URL in the article-covers bucket.
+ * Auth is enforced by the app-level /api gate + resolveUserId.
+ */
+router.post("/uploads/article-cover", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const authUserId = await resolveUserId(req, res);
+    if (!authUserId) return;
+
+    const { fileBase64, fileName, mimeType } = req.body as {
+      fileBase64: string;
+      fileName: string;
+      mimeType: string;
+    };
+
+    if (!fileBase64 || !fileName) {
+      res.status(400).json({ error: "fileBase64 and fileName are required" });
+      return;
+    }
+
+    const mime = mimeType || "image/jpeg";
+    if (!mime.startsWith("image/")) {
+      res.status(415).json({ error: "Apenas imagens são permitidas para a capa." });
+      return;
+    }
+
+    const buffer = Buffer.from(fileBase64, "base64");
+    if (buffer.length > 8 * 1024 * 1024) {
+      res.status(413).json({ error: "A imagem de capa deve ter no máximo 8 MB." });
+      return;
+    }
+
+    const contentError = await validateFileContent(buffer, mime);
+    if (contentError) {
+      res.status(415).json({ error: contentError });
+      return;
+    }
+
+    const COVER_BUCKET = "article-covers";
+    const ext  = fileName.split(".").pop() ?? "jpg";
+    const path = `${authUserId}/${Date.now()}_${Math.random().toString(36).slice(2)}.${ext}`;
+
+    const { error } = await supabaseAdmin.storage
+      .from(COVER_BUCKET)
+      .upload(path, buffer, { contentType: mime, upsert: false });
+
+    if (error) {
+      req.log.error({ supabaseError: error.message }, "uploads/article-cover: storage upload failed");
+      res.status(500).json({ error: error.message });
+      return;
+    }
+
+    const { data } = supabaseAdmin.storage.from(COVER_BUCKET).getPublicUrl(path);
+    res.json({ url: data.publicUrl });
+  } catch (err) {
+    req.log.error({ err }, "uploads/article-cover: unexpected error");
+    res.status(500).json({ error: "Upload failed" });
+  }
+});
+
 export default router;

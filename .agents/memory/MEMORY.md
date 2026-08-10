@@ -34,4 +34,5 @@
 - [CREATE OR REPLACE resets fn permissions](pg-create-replace-resets-grants.md) — every CREATE OR REPLACE FUNCTION resets EXECUTE to PUBLIC; always add REVOKE FROM PUBLIC (+ GRANT TO authenticated if needed) right after each new SECURITY DEFINER fn in migrations.
 - [handle_new_user username conflict → signup 500](handle-new-user-username-conflict.md) — trigger generates username from name/email; duplicate username breaks the auth transaction → 500 on /auth/v1/signup; fix: loop with numeric suffix until unique.
 - [profiles.role vs is_admin](profiles-role-vs-is-admin.md) — profiles table uses `is_admin boolean`, not a `role text` column; code using `.select("role")` fails with column-not-found; always use `is_admin`.
+- [Artigos feature decisions](articles-feature.md) — migration numbering not sequential (v99!), cover-URL bucket allowlist, PATCH re-checks revoked permission, drafts only via API server.
 - [ibhub security hardening](ibhub-security-hardening.md) — session tokens → expo-secure-store (chunked, ~15.0.8 for SDK 54); social writes → API server (social.ts); global auth gate on /api with explicit public whitelist in app.ts.

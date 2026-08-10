@@ -1,0 +1,190 @@
+import React, { useEffect, useRef, useState } from "react";
+import { useLocation, useParams } from "wouter";
+import { AppShell } from "@/components/layout/AppShell";
+import { sanitizeHtml } from "@/lib/sanitizeHtml";
+import {
+  fetchArticle, registerArticleView, fetchArticlesByAuthor,
+  ARTICLE_SHARE_BASE, type ArticleDetail, type ArticleListItem,
+} from "@/lib/articlesApi";
+
+const GOLD = "#c9a84c";
+const NAVY = "#0d1b2a";
+const WHITE = "#ffffff";
+const BG = "#f5f5f0";
+const BORDER = "#e5e7eb";
+const MUTED = "#8a93a2";
+
+function formatDate(d: string | null): string {
+  if (!d) return "";
+  try {
+    return new Date(d).toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" });
+  } catch { return ""; }
+}
+
+const ARTICLE_TYPO_CSS = `
+  .article-body { font-size: 17px; line-height: 1.75; color: ${NAVY}; }
+  .article-body p { margin: 0 0 1.1em; }
+  .article-body h2 { font-size: 1.5em; font-weight: 800; color: ${NAVY}; margin: 1.6em 0 0.5em; }
+  .article-body h3 { font-size: 1.25em; font-weight: 800; color: ${NAVY}; margin: 1.3em 0 0.4em; }
+  .article-body ul, .article-body ol { padding-left: 1.5em; margin: 0 0 1.1em; }
+  .article-body li { margin: 0.3em 0; }
+  .article-body a { color: ${GOLD}; text-decoration: underline; }
+  .article-body blockquote { border-left: 3px solid ${GOLD}; padding-left: 16px; margin: 1.2em 0; color: ${MUTED}; font-style: italic; }
+  .article-body img { max-width: 100%; border-radius: 10px; }
+`;
+
+/** Renders the full article view (also reused by the composer preview). */
+export function ArticleView({ article, isAuthor }: { article: ArticleDetail | ArticleListItem & { content: string }; isAuthor?: boolean }) {
+  const [, setLocation] = useLocation();
+  const a = article.author;
+  const authorHref = a.is_company ? `/app/empresa/${a.company_page_id ?? a.id}` : `/app/usuario/${a.id}`;
+
+  return (
+    <article style={{ maxWidth: 760, margin: "0 auto" }}>
+      <style>{ARTICLE_TYPO_CSS}</style>
+      {article.cover_url && (
+        <img src={article.cover_url} alt={article.title} style={{ width: "100%", maxHeight: 420, objectFit: "cover", borderRadius: 16, marginBottom: 22 }} />
+      )}
+      {!!article.tags?.length && (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 14 }}>
+          {article.tags.map((t) => (
+            <span key={t} style={{ fontSize: 12, fontWeight: 600, color: GOLD, background: `${GOLD}15`, borderRadius: 6, padding: "3px 10px" }}>{t}</span>
+          ))}
+        </div>
+      )}
+      <div style={{ fontSize: 13, color: MUTED, marginBottom: 10 }}>
+        {formatDate(article.published_at)} · {article.read_time_minutes} min de leitura
+        {isAuthor && <> · 👁 {article.views_count} visualizações</>}
+      </div>
+      <h1 style={{ fontSize: 34, fontWeight: 900, color: NAVY, margin: "0 0 18px", lineHeight: 1.2 }}>{article.title}</h1>
+      <div
+        onClick={() => setLocation(authorHref)}
+        style={{ display: "inline-flex", alignItems: "center", gap: 10, cursor: "pointer", marginBottom: 26 }}
+      >
+        {a.avatar_url ? (
+          <img src={a.avatar_url} alt={a.name ?? ""} style={{ width: 44, height: 44, borderRadius: "50%", objectFit: "cover" }} />
+        ) : (
+          <span style={{ width: 44, height: 44, borderRadius: "50%", background: a.is_company ? GOLD : NAVY, color: WHITE, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, fontWeight: 700 }}>{(a.name?.[0] ?? "?").toUpperCase()}</span>
+        )}
+        <div>
+          <div style={{ fontSize: 15, fontWeight: 700, color: NAVY }}>{a.name ?? "Autor"}</div>
+          <div style={{ fontSize: 12, color: MUTED }}>{a.is_company ? "Empresa" : "Autor"}</div>
+        </div>
+      </div>
+      <div className="article-body" dangerouslySetInnerHTML={{ __html: sanitizeHtml(article.content) }} />
+    </article>
+  );
+}
+
+function ShareMenu({ title, slug }: { title: string; slug: string }) {
+  const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const url = `${ARTICLE_SHARE_BASE}/${slug}`;
+
+  useEffect(() => {
+    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", h);
+    return () => document.removeEventListener("mousedown", h);
+  }, []);
+
+  const copyLink = async () => {
+    try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { /* ignore */ }
+  };
+
+  return (
+    <div ref={ref} style={{ position: "relative" }}>
+      <button onClick={() => setOpen((o) => !o)} style={{ padding: "8px 16px", borderRadius: 10, border: `1px solid ${BORDER}`, background: WHITE, color: NAVY, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>↗ Compartilhar</button>
+      {open && (
+        <div style={{ position: "absolute", right: 0, top: "110%", background: WHITE, border: `1px solid ${BORDER}`, borderRadius: 12, boxShadow: "0 8px 24px rgba(0,0,0,0.12)", overflow: "hidden", zIndex: 20, minWidth: 210 }}>
+          <button onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(`${title} ${url}`)}`, "_blank")} style={{ width: "100%", textAlign: "left", padding: "11px 16px", background: "none", border: "none", cursor: "pointer", fontSize: 13, fontWeight: 600, color: NAVY, fontFamily: "inherit" }}>💬 Compartilhar no WhatsApp</button>
+          <button onClick={copyLink} style={{ width: "100%", textAlign: "left", padding: "11px 16px", background: "none", border: "none", borderTop: `1px solid ${BORDER}`, cursor: "pointer", fontSize: 13, fontWeight: 600, color: NAVY, fontFamily: "inherit" }}>{copied ? "✓ Link copiado!" : "🔗 Copiar link"}</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MiniCard({ article }: { article: ArticleListItem }) {
+  const [, setLocation] = useLocation();
+  return (
+    <div onClick={() => setLocation(`/app/artigos/${article.slug}`)} style={{ cursor: "pointer", background: WHITE, border: `1px solid ${BORDER}`, borderRadius: 12, overflow: "hidden" }}>
+      {article.cover_url ? (
+        <img src={article.cover_url} alt={article.title} style={{ width: "100%", height: 110, objectFit: "cover" }} />
+      ) : (
+        <div style={{ width: "100%", height: 110, background: `linear-gradient(135deg, ${NAVY}, #1b3a5c)`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 28 }}>📰</div>
+      )}
+      <div style={{ padding: 12 }}>
+        <div style={{ fontSize: 14, fontWeight: 700, color: NAVY, lineHeight: 1.35, display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 2, overflow: "hidden" }}>{article.title}</div>
+        <div style={{ fontSize: 12, color: MUTED, marginTop: 6 }}>{formatDate(article.published_at)} · {article.read_time_minutes} min</div>
+      </div>
+    </div>
+  );
+}
+
+export default function ArticleDetailPage() {
+  const { slug } = useParams<{ slug: string }>();
+  const [, setLocation] = useLocation();
+  const [article, setArticle] = useState<ArticleDetail | null>(null);
+  const [isAuthor, setIsAuthor] = useState(false);
+  const [more, setMore] = useState<ArticleListItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
+  const viewedRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!slug) return;
+    setLoading(true);
+    setNotFound(false);
+    fetchArticle(slug)
+      .then((r) => {
+        setArticle(r.article);
+        setIsAuthor(r.is_author);
+        if (viewedRef.current !== slug) {
+          viewedRef.current = slug;
+          registerArticleView(slug).catch(() => {});
+        }
+        return fetchArticlesByAuthor(r.article.author_id, { limit: 3, exclude: slug });
+      })
+      .then((r) => setMore(r?.articles ?? []))
+      .catch(() => setNotFound(true))
+      .finally(() => setLoading(false));
+  }, [slug]);
+
+  return (
+    <AppShell>
+      <div style={{ maxWidth: 760, margin: "0 auto", padding: "24px 16px 60px" }}>
+        <button onClick={() => setLocation("/app/artigos")} style={{ background: "none", border: "none", color: MUTED, fontSize: 13, fontWeight: 600, cursor: "pointer", padding: 0, marginBottom: 18 }}>← Voltar aos artigos</button>
+
+        {loading ? (
+          <div style={{ textAlign: "center", padding: 60, color: MUTED }}>⏳ Carregando…</div>
+        ) : notFound || !article ? (
+          <div style={{ textAlign: "center", padding: "60px 24px", color: MUTED, backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 16 }}>
+            <div style={{ fontSize: 40, marginBottom: 12 }}>😕</div>
+            <div style={{ fontSize: 15, fontWeight: 700, color: NAVY }}>Artigo não encontrado</div>
+          </div>
+        ) : (
+          <>
+            <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 12 }}>
+              {isAuthor && (
+                <button onClick={() => setLocation(`/app/artigos/${article.slug}/editar`)} style={{ padding: "8px 16px", borderRadius: 10, border: `1px solid ${BORDER}`, background: WHITE, color: NAVY, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", marginRight: 8 }}>✏️ Editar</button>
+              )}
+              <ShareMenu title={article.title} slug={article.slug} />
+            </div>
+
+            <ArticleView article={article} isAuthor={isAuthor} />
+
+            {more.length > 0 && (
+              <div style={{ marginTop: 48 }}>
+                <h3 style={{ fontSize: 18, fontWeight: 800, color: NAVY, margin: "0 0 16px" }}>Mais deste autor</h3>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: 14 }}>
+                  {more.map((m) => <MiniCard key={m.id} article={m} />)}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </AppShell>
+  );
+}

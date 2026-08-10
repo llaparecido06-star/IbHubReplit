@@ -19,6 +19,7 @@ import referralsRouter from "./referrals";
 import authRouter from "./auth";
 import winesRouter from "./wines";
 import socialRouter from "./social";
+import articlesRouter from "./articles";
 
 const router: IRouter = Router();
 
@@ -42,5 +43,6 @@ router.use(emailPreferencesRouter);
 router.use(authRouter);
 router.use(winesRouter);
 router.use(socialRouter);
+router.use(articlesRouter);
 
 export default router;

@@ -37,6 +37,7 @@ import {
 import VideoPlayer from "@/components/feed/VideoPlayer";
 import { PollDisplay } from "@/pages/AppFeedPage";
 import ImageLightbox from "@/components/ImageLightbox";
+import { fetchArticlesByAuthor, type ArticleListItem } from "@/lib/articlesApi";
 
 const GOLD   = "#c9a84c";
 const NAVY   = "#0d1b2a";
@@ -629,7 +630,8 @@ export default function PerfilUsuarioPage() {
   const [wines, setWines] = useState<WineEntry[]>([]);
   const [anuncios, setAnuncios] = useState<CompanyAdminOpportunity[]>([]);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<"publicacoes" | "anuncios" | "adega" | "sobre">("publicacoes");
+  const [tab, setTab] = useState<"publicacoes" | "anuncios" | "adega" | "sobre" | "artigos">("publicacoes");
+  const [articles, setArticles] = useState<ArticleListItem[]>([]);
 
   /* Connection / follow state */
   const [connectionStatus, setConnectionStatus] = useState<"none" | "pending_sent" | "pending_received" | "connected">("none");
@@ -698,6 +700,14 @@ export default function PerfilUsuarioPage() {
       setLoading(false);
     });
   }, [targetId, currentUserId]);
+
+  useEffect(() => {
+    if (!targetId) return;
+    setArticles([]);
+    fetchArticlesByAuthor(targetId, { limit: 20 })
+      .then((r) => setArticles(r.articles ?? []))
+      .catch(() => setArticles([]));
+  }, [targetId]);
 
   const handleConnect = async () => {
     if (!currentUserId || connectLoading || connectionStatus !== "none") return;
@@ -1117,8 +1127,8 @@ export default function PerfilUsuarioPage() {
 
         {/* Tabs */}
         <div style={{ backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14, padding: "0 4px", marginBottom: 16, display: "flex" }}>
-          {(["publicacoes", "anuncios", tab2, "sobre"] as const).map(t => {
-            const labels: Record<string, string> = { publicacoes: "Publicações", anuncios: "Anúncios", [tab2]: tab2Label, sobre: "Sobre" };
+          {(["publicacoes", "anuncios", tab2, ...(articles.length > 0 ? ["artigos"] : []), "sobre"] as string[]).map(t => {
+            const labels: Record<string, string> = { publicacoes: "Publicações", anuncios: "Anúncios", [tab2]: tab2Label, artigos: "Artigos", sobre: "Sobre" };
             const active = tab === t;
             return (
               <button key={t} onClick={() => setTab(t as any)} style={{
@@ -1207,6 +1217,31 @@ export default function PerfilUsuarioPage() {
           ) : (
             wines.map(wine => <WineCard key={wine.id} wine={wine} onClick={() => setSelectedWine(wine)} />)
           )
+        )}
+
+        {tab === "artigos" && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            {articles.map(a => (
+              <div
+                key={a.id}
+                onClick={() => setLocation(`/app/artigos/${a.slug}`)}
+                style={{ display: "flex", gap: 12, alignItems: "center", padding: 12, backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14, cursor: "pointer" }}
+              >
+                {a.cover_url ? (
+                  <img src={a.cover_url} alt={a.title} style={{ width: 88, height: 66, borderRadius: 10, objectFit: "cover", flexShrink: 0 }} />
+                ) : (
+                  <div style={{ width: 88, height: 66, borderRadius: 10, background: `linear-gradient(135deg, ${NAVY}, #1b3a5c)`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, fontSize: 24 }}>📰</div>
+                )}
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 14, fontWeight: 700, color: NAVY, overflow: "hidden", textOverflow: "ellipsis", display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 2 }}>{a.title}</div>
+                  {a.summary && <div style={{ fontSize: 12, color: MUTED, marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 2 }}>{a.summary}</div>}
+                  <div style={{ fontSize: 11, color: MUTED, marginTop: 4 }}>
+                    {a.published_at ? new Date(a.published_at).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" }) : ""} · {a.read_time_minutes} min
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
         )}
 
         {tab === "sobre" && (

@@ -24,6 +24,7 @@ import { supabase } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
 import * as API from "@/services/api";
 import { recordProfileView, fetchMutualConnections } from "@/services/api";
+import { fetchArticlesByAuthor, type ArticleListItem } from "@/services/api/articles";
 import { UserListModal, UserListType } from "@/components/profile/UserListModal";
 
 const COVER_HEIGHT = 130;
@@ -64,6 +65,7 @@ export default function PublicProfileScreen() {
   const [reportSubmitting, setReportSubmitting] = useState(false);
   const [likingPostId, setLikingPostId] = useState<string | null>(null);
   const [disconnectLoading, setDisconnectLoading] = useState(false);
+  const [authorArticles, setAuthorArticles] = useState<ArticleListItem[]>([]);
 
   const topPad   = insets.top;
   const bottomPad = insets.bottom;
@@ -109,6 +111,13 @@ export default function PublicProfileScreen() {
     setMutuals(mutual);
     setLoading(false);
     if (currentUser?.id && !isOwn) recordProfileView(currentUser.id, rid);
+    if (rid) {
+      fetchArticlesByAuthor(rid, { limit: 10 })
+        .then(setAuthorArticles)
+        .catch(() => setAuthorArticles([]));
+    } else {
+      setAuthorArticles([]);
+    }
   }, [id, currentUser?.id]);
 
   useEffect(() => { load(); }, [load]);
@@ -459,6 +468,39 @@ export default function PublicProfileScreen() {
     </View>
   ), [userProfile, isFollowing, connectionStatus, mutuals, isOwnProfile, isCompany, loading, colors, navyBg]);
 
+  const ArticlesSection = () => {
+    if (loading || authorArticles.length === 0) return null;
+    const fmt = (d: string | null) =>
+      d ? new Date(d).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" }) : "";
+    return (
+      <View style={{ paddingHorizontal: 16, paddingTop: 20, gap: 12 }}>
+        <Text style={{ fontSize: 17, fontWeight: "800", color: colors.foreground }}>
+          {t("articles.published_articles")}
+        </Text>
+        {authorArticles.map((a) => (
+          <TouchableOpacity
+            key={a.id}
+            activeOpacity={0.85}
+            style={{ flexDirection: "row", gap: 12, alignItems: "center", backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: colors.radius, padding: 10 }}
+            onPress={() => router.push(`/artigo/${a.slug}` as any)}
+          >
+            {a.cover_url ? (
+              <Image source={{ uri: a.cover_url }} style={{ width: 64, height: 64, borderRadius: 10 }} contentFit="cover" />
+            ) : (
+              <View style={{ width: 64, height: 64, borderRadius: 10, backgroundColor: colors.secondary, alignItems: "center", justifyContent: "center" }}>
+                <Feather name="file-text" size={20} color={colors.mutedForeground} />
+              </View>
+            )}
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={{ fontSize: 14, fontWeight: "700", color: colors.foreground }} numberOfLines={2}>{a.title}</Text>
+              <Text style={{ fontSize: 12, color: colors.mutedForeground }}>{fmt(a.published_at ?? a.created_at)}</Text>
+            </View>
+          </TouchableOpacity>
+        ))}
+      </View>
+    );
+  };
+
   if (loading) {
     return (
       <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -502,6 +544,7 @@ export default function PublicProfileScreen() {
         data={userPosts}
         keyExtractor={item => item.id}
         ListHeaderComponent={<ProfileHeader />}
+        ListFooterComponent={<ArticlesSection />}
         renderItem={({ item }) => (
           <PostCard
             post={item}
