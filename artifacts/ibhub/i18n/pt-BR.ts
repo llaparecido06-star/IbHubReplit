@@ -92,6 +92,7 @@ const ptBR = {
     title_required: "O título é obrigatório.",
     body_required: "O conteúdo é obrigatório.",
     save_error: "Não foi possível salvar o artigo. Tente novamente.",
+    not_found_or_forbidden: "Artigo não encontrado ou você não tem permissão para editá-lo.",
   },
   opportunity: {
     screen_title: "Nova Oportunidade",

@@ -92,6 +92,7 @@ const es = {
     title_required: "El título es obligatorio.",
     body_required: "El contenido es obligatorio.",
     save_error: "No se pudo guardar el artículo. Inténtalo de nuevo.",
+    not_found_or_forbidden: "Artículo no encontrado o no tienes permiso para editarlo.",
   },
   opportunity: {
     screen_title: "Nueva Oportunidad",

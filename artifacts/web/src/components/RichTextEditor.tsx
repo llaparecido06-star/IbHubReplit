@@ -86,7 +86,11 @@ export default function RichTextEditor({ value, onChange, placeholder }: RichTex
   const editor = useEditor({
     extensions: [
       StarterKit.configure({ heading: { levels: [2, 3, 4] } }),
-      Link.configure({ openOnClick: false, autolink: true }),
+      // autolink: false — StarterKit already includes a link-detection path that
+      // conflicts with the Link extension's own autolink, producing a "Duplicate
+      // extension names: ['link']" warning. Disable it here; manual link insertion
+      // via the toolbar is still fully functional.
+      Link.configure({ openOnClick: false, autolink: false }),
     ],
     content: value || "",
     onUpdate: ({ editor: ed }) => onChange(ed.getHTML()),

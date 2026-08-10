@@ -98,12 +98,18 @@ export default function ArticlesPage() {
 
   const isFiltering = search.trim().length > 0 || activeTag != null;
 
+  const [loadError, setLoadError] = useState<string | null>(null);
+
   const load = useCallback(async (q: string, tag: string | null) => {
     setLoading(true);
+    setLoadError(null);
     try {
       const { articles: list } = await listArticles({ q: q.trim() || undefined, tag: tag ?? undefined, limit: 30 });
       setArticles(list);
-    } catch { setArticles([]); }
+    } catch (e) {
+      setArticles([]);
+      setLoadError("Não foi possível carregar os artigos. Verifique sua conexão e tente novamente.");
+    }
     finally { setLoading(false); }
   }, []);
 
@@ -197,6 +203,13 @@ export default function ArticlesPage() {
         {/* Grid */}
         {loading ? (
           <div style={{ textAlign: "center", padding: 60, color: MUTED }}>⏳ Carregando artigos…</div>
+        ) : loadError ? (
+          <div style={{ textAlign: "center", padding: "60px 24px", backgroundColor: "#fef2f2", border: "1px solid #fecaca", borderRadius: 16 }}>
+            <div style={{ fontSize: 40, marginBottom: 12 }}>⚠️</div>
+            <div style={{ fontSize: 15, fontWeight: 700, color: "#dc2626", marginBottom: 10 }}>Erro ao carregar artigos</div>
+            <div style={{ fontSize: 14, color: "#dc2626", marginBottom: 16 }}>Verifique sua conexão e tente novamente.</div>
+            <button onClick={() => void load(search, activeTag)} style={{ padding: "9px 20px", borderRadius: 10, border: "none", background: "#dc2626", color: WHITE, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>Tentar novamente</button>
+          </div>
         ) : articles.length === 0 ? (
           <div style={{ textAlign: "center", padding: "60px 24px", color: MUTED, backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 16 }}>
             <div style={{ fontSize: 40, marginBottom: 12 }}>📰</div>

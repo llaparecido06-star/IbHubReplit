@@ -349,7 +349,16 @@ router.get("/articles/:slug", async (req: Request, res: Response): Promise<void>
   res.json({ article: row, is_author: isAuthor });
 });
 
-/** POST /articles/:slug/view — increment views (not for the author). */
+// In-memory view deduplication: prevents the same user from inflating a view counter
+// by calling /view repeatedly. TTL = 1 hour per user+article pair.
+const viewedRecently = new Map<string, number>();
+const VIEW_TTL_MS = 60 * 60 * 1000; // 1 hour
+setInterval(() => {
+  const now = Date.now();
+  for (const [k, ts] of viewedRecently) if (now - ts > VIEW_TTL_MS) viewedRecently.delete(k);
+}, 15 * 60 * 1000); // prune every 15 min
+
+/** POST /articles/:slug/view — increment views (not for the author, deduplicated per user/hour). */
 router.post("/articles/:slug/view", async (req: Request, res: Response): Promise<void> => {
   const userId = await resolveUserId(req, res);
   if (!userId) return;
@@ -365,6 +374,12 @@ router.post("/articles/:slug/view", async (req: Request, res: Response): Promise
   const profile = await fetchProfileByAuthId(userId);
   const myIds = new Set([userId, profile?.id, profile?.user_id].filter(Boolean));
   if (myIds.has((data as any).author_id)) { res.json({ counted: false }); return; }
+
+  // Deduplicate: skip if this user already viewed this article within the TTL window.
+  const deduKey = `${userId}:${(data as any).id}`;
+  const lastViewed = viewedRecently.get(deduKey) ?? 0;
+  if (Date.now() - lastViewed < VIEW_TTL_MS) { res.json({ counted: false }); return; }
+  viewedRecently.set(deduKey, Date.now());
 
   const { error } = await supabaseAdmin.rpc("increment_article_views", { p_article_id: (data as any).id });
   if (error) { res.status(500).json({ error: error.message }); return; }
@@ -410,22 +425,32 @@ router.post("/articles", async (req: Request, res: Response): Promise<void> => {
   }
 
   const slug = await generateSlug(title.trim());
-  const { data, error } = await supabaseAdmin
-    .from("articles")
-    .insert({
-      slug,
-      title: title.trim(),
-      summary: summary?.trim() || null,
-      content,
-      cover_url: isValidCoverUrl(cover_url) ? cover_url : null,
-      tags: Array.isArray(tags) ? tags.map(t => String(t).trim()).filter(Boolean).slice(0, 10) : [],
-      read_time_minutes: readTimeMinutes(content),
-      author_id: userId,
-      company_page_id: wantedCompany,
-      published_at: publish ? new Date().toISOString() : null,
-    })
-    .select(ARTICLE_COLS)
-    .single();
+  let data: any = null;
+  let error: any = null;
+  // Retry on slug uniqueness collision (race condition between generateSlug and INSERT).
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const slugToUse = attempt === 0 ? slug : await generateSlug(title.trim());
+    const result = await supabaseAdmin
+      .from("articles")
+      .insert({
+        slug: slugToUse,
+        title: title.trim(),
+        summary: summary?.trim() || null,
+        content,
+        cover_url: isValidCoverUrl(cover_url) ? cover_url : null,
+        tags: Array.isArray(tags) ? tags.map(t => String(t).trim()).filter(Boolean).slice(0, 10) : [],
+        read_time_minutes: readTimeMinutes(content),
+        author_id: userId,
+        company_page_id: wantedCompany,
+        published_at: publish ? new Date().toISOString() : null,
+      })
+      .select(ARTICLE_COLS)
+      .single();
+    data = result.data;
+    error = result.error;
+    // 23505 = unique_violation (slug collision) — retry with a new slug
+    if (!error || (error as any).code !== "23505") break;
+  }
   if (error) { res.status(500).json({ error: error.message }); return; }
 
   const [row] = await attachAuthors([data]);
@@ -486,6 +511,12 @@ router.patch("/articles/:id", async (req: Request, res: Response): Promise<void>
   }
   if (Array.isArray(tags)) patch.tags = tags.map(t => String(t).trim()).filter(Boolean).slice(0, 10);
   if (company_page_id !== undefined) {
+    // Identity changes are only allowed for the actual author (admin non-authors must not
+    // reattribute an article to an arbitrary company — that would be impersonation).
+    if (!isAuthor) {
+      res.status(403).json({ error: "Apenas o autor pode alterar a identidade do artigo." });
+      return;
+    }
     // Entitlement to this identity was already verified above (revocation check).
     patch.company_page_id = (company_page_id as string | null) ?? null;
   }
@@ -616,10 +647,28 @@ router.patch("/admin/articles/:id/featured", async (req: Request, res: Response)
   if (!adminId) return;
 
   const value = !!(req.body as { is_featured?: boolean }).is_featured;
-  if (value) {
-    // Clear the current featured article first (partial unique index allows only one)
-    await supabaseAdmin.from("articles").update({ is_featured: false }).eq("is_featured", true);
+
+  // Validate target article exists (and is published when featuring).
+  const { data: target } = await supabaseAdmin
+    .from("articles")
+    .select("id, published_at, is_featured")
+    .eq("id", req.params.id)
+    .maybeSingle();
+  if (!target) { res.status(404).json({ error: "Artigo não encontrado" }); return; }
+  if (value && !(target as any).published_at) {
+    res.status(400).json({ error: "Apenas artigos publicados podem ser destacados." });
+    return;
   }
+
+  // Only after validating the target: clear existing featured (partial unique index allows one).
+  if (value) {
+    await supabaseAdmin
+      .from("articles")
+      .update({ is_featured: false })
+      .eq("is_featured", true)
+      .neq("id", req.params.id);
+  }
+
   const { data, error } = await supabaseAdmin
     .from("articles")
     .update({ is_featured: value })
@@ -627,7 +676,6 @@ router.patch("/admin/articles/:id/featured", async (req: Request, res: Response)
     .select("id, is_featured")
     .maybeSingle();
   if (error) { res.status(500).json({ error: error.message }); return; }
-  if (!data) { res.status(404).json({ error: "Artigo não encontrado" }); return; }
   res.json(data);
 });
 

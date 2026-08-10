@@ -144,9 +144,11 @@ export default function ArticleDetailPage() {
           viewedRef.current = slug;
           registerArticleView(slug).catch(() => {});
         }
-        return fetchArticlesByAuthor(r.article.author_id, { limit: 3, exclude: slug });
+        // Recommendations are optional — failure must NOT replace the article view.
+        fetchArticlesByAuthor(r.article.author_id, { limit: 3, exclude: slug })
+          .then((rec) => setMore(rec?.articles ?? []))
+          .catch(() => {});
       })
-      .then((r) => setMore(r?.articles ?? []))
       .catch(() => setNotFound(true))
       .finally(() => setLoading(false));
   }, [slug]);

@@ -49,16 +49,24 @@ export default function ArtigosScreen() {
   const topPad    = Platform.OS === "web" ? 24 : insets.top;
   const bottomPad = Platform.OS === "web" ? 20 : insets.bottom;
 
+  const [loadError, setLoadError] = useState(false);
+
   const load = useCallback(async (q: string, silent = false) => {
     if (!silent) setLoading(true);
+    setLoadError(false);
     const isSearch = q.trim().length > 0;
     setSearching(isSearch);
-    const [list, feat] = await Promise.all([
-      fetchArticles({ q: q.trim() || undefined, limit: 30 }),
-      isSearch ? Promise.resolve(null) : fetchFeaturedArticle(),
-    ]);
-    setArticles(list);
-    setFeatured(feat);
+    try {
+      const [list, feat] = await Promise.all([
+        fetchArticles({ q: q.trim() || undefined, limit: 30 }),
+        isSearch ? Promise.resolve(null) : fetchFeaturedArticle(),
+      ]);
+      setArticles(list);
+      setFeatured(feat);
+    } catch {
+      setLoadError(true);
+      setArticles([]);
+    }
     if (!silent) setLoading(false);
   }, []);
 
@@ -211,6 +219,14 @@ export default function ArtigosScreen() {
 
       {loading ? (
         <View style={styles.center}><ActivityIndicator size="large" color={colors.navy} /></View>
+      ) : loadError ? (
+        <View style={styles.center}>
+          <Feather name="alert-circle" size={36} color={colors.mutedForeground} />
+          <Text style={[styles.emptyText, { color: colors.mutedForeground, marginTop: 12 }]}>{t("common.error")}</Text>
+          <TouchableOpacity onPress={() => load(query)} style={{ marginTop: 14, paddingHorizontal: 20, paddingVertical: 10, borderRadius: 10, backgroundColor: colors.navy }}>
+            <Text style={{ color: "#fff", fontWeight: "700", fontSize: 14 }}>{t("common.retry")}</Text>
+          </TouchableOpacity>
+        </View>
       ) : (
         <FlatList
           data={articles}

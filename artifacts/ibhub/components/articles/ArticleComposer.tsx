@@ -70,16 +70,20 @@ export default function ArticleComposer({ articleId }: Props) {
         // Find in "mine" first (has drafts); fall back to detail-by-slug if needed.
         const mine = await fetchMyArticles();
         const found = mine.find((a) => a.id === articleId);
-        if (found) {
-          setTitle(found.title);
-          setSummary(found.summary ?? "");
-          setTags(found.tags ?? []);
-          setCoverUrl(found.cover_url ?? null);
-          setSelectedIdentity(found.company_page_id ?? null);
-          // Need full content — the list item lacks it. Fetch by slug.
-          const detail = await fetchArticle(found.slug);
-          setBodyText(detail ? htmlToPlainText(detail.article.content) : "");
+        if (!found) {
+          // Article not accessible (deleted, unauthorized, or bad link) — bail out.
+          Alert.alert(t("common.error"), t("articles.not_found_or_forbidden"));
+          router.back();
+          return;
         }
+        setTitle(found.title);
+        setSummary(found.summary ?? "");
+        setTags(found.tags ?? []);
+        setCoverUrl(found.cover_url ?? null);
+        setSelectedIdentity(found.company_page_id ?? null);
+        // Need full content — the list item lacks it. Fetch by slug.
+        const detail = await fetchArticle(found.slug);
+        setBodyText(detail ? htmlToPlainText(detail.article.content) : "");
         setLoading(false);
       } else {
         // Default identity: first available (person if present)
