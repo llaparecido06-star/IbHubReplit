@@ -24,7 +24,6 @@ const SECTIONS = [
       { path: "/admin/slides-mercado",      label: "Mercado",           icon: "📊" },
       { path: "/admin/creditos-mercado",    label: "Créditos IA",       icon: "🧠" },
       { path: "/admin/empresas-feed",       label: "Empresas Feed",     icon: "📡" },
-      { path: "/admin/artigos-acesso",      label: "Acesso Artigos",    icon: "✍️" },
       { path: "/admin/artigos",             label: "Artigos",           icon: "📰" },
       { path: "/admin/presentation-slides", label: "Slides de Apres.",  icon: "⧉" },
       { path: "/admin/publicacoes",          label: "Publicações",       icon: "📌" },
