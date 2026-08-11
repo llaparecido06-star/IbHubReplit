@@ -39,7 +39,7 @@ const SECTIONS = [
       { icon: "bar-chart-2"  as const, label: "Mercado",            route: "/admin/slides-mercado" },
       { icon: "layers"       as const, label: "Slides de Apres.",  route: "/admin/presentation-slides" },
       { icon: "shield"       as const, label: "Moderação",         route: "/admin/moderacao" },
-      { icon: "award"        as const, label: "Pontuações Vinho",  route: "/admin/wine-import" },
+      { icon: "award"        as const, label: "Avaliações de Vinhos",  route: "/admin/wine-import" },
     ],
   },
   {

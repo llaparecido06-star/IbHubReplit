@@ -1941,8 +1941,8 @@ export default function FeedScreen() {
               <TouchableOpacity style={styles.drawerRow} onPress={() => { closeDrawer(); setTimeout(() => router.push("/(tabs)/wine-ranking" as any), 220); }}>
                 <View style={[styles.drawerRowIcon, { backgroundColor: "#7c2d1210" }]}><Text style={{ fontSize: 19 }}>🍷</Text></View>
                 <View style={{ flex: 1 }}>
-                  <Text style={[styles.drawerRowLabel, { color: colors.navy }]}>Pontuações de Vinhos</Text>
-                  <Text style={[styles.drawerRowSub, { color: colors.mutedForeground }]}>Ranking e avaliações</Text>
+                  <Text style={[styles.drawerRowLabel, { color: colors.navy }]}>Avaliações de Vinhos</Text>
+                  <Text style={[styles.drawerRowSub, { color: colors.mutedForeground }]}>Notas e rankings da comunidade</Text>
                 </View>
                 <Feather name="chevron-right" size={15} color={colors.mutedForeground} />
               </TouchableOpacity>

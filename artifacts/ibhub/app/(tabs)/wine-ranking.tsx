@@ -303,7 +303,7 @@ export default function WineHubScreen() {
       <View style={[styles.header, { paddingTop: topPad + 14, backgroundColor: "#fff", borderBottomColor: colors.border }]}>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
           <View>
-            <Text style={[styles.headerTitle, { color: colors.navy }]}>🍷 Pontuação de Vinhos</Text>
+            <Text style={[styles.headerTitle, { color: colors.navy }]}>🍷 Avaliações de Vinhos</Text>
             <Text style={[styles.headerSub, { color: colors.mutedForeground }]}>
               Avaliações na escala de 100 pontos
             </Text>

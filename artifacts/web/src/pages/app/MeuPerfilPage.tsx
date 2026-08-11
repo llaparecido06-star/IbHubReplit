@@ -1052,9 +1052,9 @@ export default function MeuPerfilPage() {
                   <div style={{ backgroundColor: "#fff", borderRadius: 14, border: `1px solid ${BORDER}`, padding: 40, textAlign: "center", marginTop: 10 }}>
                     <div style={{ fontSize: 36, marginBottom: 10 }}>🍷</div>
                     <div style={{ fontSize: 15, fontWeight: 800, color: NAVY, marginBottom: 6 }}>Nenhuma avaliação ainda</div>
-                    <div style={{ fontSize: 13, color: MUTED, marginBottom: 16 }}>Avalie vinhos na Pontuação de Vinhos e elas aparecerão aqui</div>
+                    <div style={{ fontSize: 13, color: MUTED, marginBottom: 16 }}>Avalie vinhos nas Avaliações de Vinhos e elas aparecerão aqui</div>
                     <a href="/app/vinhos" style={{ padding: "10px 22px", background: GOLD, color: WHITE, borderRadius: 10, fontWeight: 700, fontSize: 13, textDecoration: "none", display: "inline-block" }}>
-                      Ir à Pontuação de Vinhos
+                      Ir às Avaliações de Vinhos
                     </a>
                   </div>
                 ) : (
@@ -1269,9 +1269,9 @@ export default function MeuPerfilPage() {
               <div style={{ backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14, padding: "48px 24px", textAlign: "center" }}>
                 <div style={{ fontSize: 40, marginBottom: 12 }}>🍷</div>
                 <h3 style={{ fontSize: 16, fontWeight: 800, color: NAVY, margin: "0 0 8px" }}>Nenhuma avaliação ainda</h3>
-                <p style={{ fontSize: 14, color: MUTED, margin: "0 0 20px" }}>Avalie vinhos na Pontuação de Vinhos e elas aparecerão aqui</p>
+                <p style={{ fontSize: 14, color: MUTED, margin: "0 0 20px" }}>Avalie vinhos nas Avaliações de Vinhos e elas aparecerão aqui</p>
                 <a href="/app/vinhos" style={{ padding: "10px 22px", background: GOLD, color: WHITE, borderRadius: 10, fontWeight: 700, fontSize: 13, textDecoration: "none", display: "inline-block" }}>
-                  Ir à Pontuação de Vinhos
+                  Ir às Avaliações de Vinhos
                 </a>
               </div>
             ) : (

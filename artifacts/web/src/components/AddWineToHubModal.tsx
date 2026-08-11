@@ -759,7 +759,7 @@ export function AddWineToHubModal({ onClose, onSaved }: Props) {
                       fontFamily: "inherit",
                     }}
                   >
-                    {saving ? "Cadastrando…" : "✓ Cadastrar na Pontuação de Vinhos"}
+                    {saving ? "Cadastrando…" : "✓ Cadastrar nas Avaliações de Vinhos"}
                   </button>
                 )}
               </div>

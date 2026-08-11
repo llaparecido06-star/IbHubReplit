@@ -292,7 +292,7 @@ export default function WineHubPage() {
           <div style={{ marginBottom: 14, display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
             <div>
               <h1 style={{ margin: 0, fontSize: 22, fontWeight: 900, color: NAVY }}>
-                🍷 Pontuação de Vinhos
+                🍷 Avaliações de Vinhos
               </h1>
               <p style={{ margin: "4px 0 0", fontSize: 13, color: MUTED }}>
                 Avaliações Oficiais e da Comunidade IbHub (0-100)

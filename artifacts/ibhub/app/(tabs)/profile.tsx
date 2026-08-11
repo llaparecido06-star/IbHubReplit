@@ -1154,7 +1154,7 @@ export default function ProfileScreen() {
             <Text style={{ fontSize: 20 }}>🍷</Text>
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 13, fontWeight: "700", color: colors.navy }}>Pontuação de Vinhos</Text>
+            <Text style={{ fontSize: 13, fontWeight: "700", color: colors.navy }}>Avaliações de Vinhos</Text>
             <Text style={{ fontSize: 11, color: colors.mutedForeground }}>Avalie e descubra vinhos da comunidade</Text>
           </View>
           <Feather name="chevron-right" size={16} color={colors.mutedForeground} />

@@ -1370,7 +1370,7 @@ const en = {
     error_product_name: "Enter the product name."
   },
   wine_ranking: {
-    title: "Wine Ranking",
+    title: "Wine Ratings",
     subtitle: "Community ibhub Ratings",
     search_placeholder: "Search by EAN or name...",
     ean_placeholder: "Filter by EAN (e.g., 7896123456789)",

@@ -1427,7 +1427,7 @@ const ptBR = {
     error_product_name: "Informe o nome do produto.",
   },
   wine_ranking: {
-    title: "Ranking de Vinhos",
+    title: "Avaliações de Vinhos",
     subtitle: "Notas da comunidade ibhub",
     search_placeholder: "Buscar por EAN ou nome...",
     ean_placeholder: "Filtrar por EAN (ex: 7896123456789)",

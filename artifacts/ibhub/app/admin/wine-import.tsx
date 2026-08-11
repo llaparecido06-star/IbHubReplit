@@ -226,7 +226,7 @@ export default function AdminWineImportScreen() {
         <TouchableOpacity onPress={() => setDrawerOpen(true)}>
           <Feather name="menu" size={22} color={colors.navy} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: colors.navy }]}>Pontuações de Vinho</Text>
+        <Text style={[styles.headerTitle, { color: colors.navy }]}>Avaliações de Vinhos</Text>
         <View style={{ width: 22 }} />
       </View>
 
