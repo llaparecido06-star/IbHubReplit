@@ -1930,27 +1930,19 @@ export default function FeedScreen() {
 
               {/* ── EXPLORAR ── */}
               <Text style={[styles.drawerSectionHeader, { color: colors.mutedForeground }]}>EXPLORAR</Text>
-              <TouchableOpacity style={styles.drawerRow} onPress={() => { closeDrawer(); setTimeout(() => router.push("/(tabs)/wine-ranking" as any), 220); }}>
-                <View style={[styles.drawerRowIcon, { backgroundColor: "#7c2d1210" }]}><Text style={{ fontSize: 19 }}>🍷</Text></View>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.drawerRowLabel, { color: colors.navy }]}>Pontuações de Vinhos</Text>
-                  <Text style={[styles.drawerRowSub, { color: colors.mutedForeground }]}>Ranking e avaliações</Text>
-                </View>
-                <Feather name="chevron-right" size={15} color={colors.mutedForeground} />
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.drawerRow} onPress={() => { closeDrawer(); setTimeout(() => router.push({ pathname: "/(tabs)/notifications", params: { tab: "market" } } as any), 220); }}>
-                <View style={[styles.drawerRowIcon, { backgroundColor: colors.background }]}><Feather name="bar-chart-2" size={18} color={colors.navy} /></View>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.drawerRowLabel, { color: colors.navy }]}>Market</Text>
-                  <Text style={[styles.drawerRowSub, { color: colors.mutedForeground }]}>Vinhos e importadores</Text>
-                </View>
-                <Feather name="chevron-right" size={15} color={colors.mutedForeground} />
-              </TouchableOpacity>
               <TouchableOpacity style={styles.drawerRow} onPress={() => { closeDrawer(); setTimeout(() => router.push("/artigos" as any), 220); }}>
                 <View style={[styles.drawerRowIcon, { backgroundColor: colors.background }]}><Feather name="file-text" size={18} color={colors.navy} /></View>
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.drawerRowLabel, { color: colors.navy }]}>{t("articles.title")}</Text>
                   <Text style={[styles.drawerRowSub, { color: colors.mutedForeground }]}>{t("articles.drawer_subtitle")}</Text>
+                </View>
+                <Feather name="chevron-right" size={15} color={colors.mutedForeground} />
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.drawerRow} onPress={() => { closeDrawer(); setTimeout(() => router.push("/(tabs)/wine-ranking" as any), 220); }}>
+                <View style={[styles.drawerRowIcon, { backgroundColor: "#7c2d1210" }]}><Text style={{ fontSize: 19 }}>🍷</Text></View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.drawerRowLabel, { color: colors.navy }]}>Pontuações de Vinhos</Text>
+                  <Text style={[styles.drawerRowSub, { color: colors.mutedForeground }]}>Ranking e avaliações</Text>
                 </View>
                 <Feather name="chevron-right" size={15} color={colors.mutedForeground} />
               </TouchableOpacity>
@@ -1967,6 +1959,14 @@ export default function FeedScreen() {
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.drawerRowLabel, { color: colors.navy }]}>Vagas</Text>
                   <Text style={[styles.drawerRowSub, { color: colors.mutedForeground }]}>Oportunidades no setor</Text>
+                </View>
+                <Feather name="chevron-right" size={15} color={colors.mutedForeground} />
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.drawerRow} onPress={() => { closeDrawer(); setTimeout(() => router.push({ pathname: "/(tabs)/notifications", params: { tab: "market" } } as any), 220); }}>
+                <View style={[styles.drawerRowIcon, { backgroundColor: colors.background }]}><Feather name="bar-chart-2" size={18} color={colors.navy} /></View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.drawerRowLabel, { color: colors.navy }]}>Market</Text>
+                  <Text style={[styles.drawerRowSub, { color: colors.mutedForeground }]}>Vinhos e importadores</Text>
                 </View>
                 <Feather name="chevron-right" size={15} color={colors.mutedForeground} />
               </TouchableOpacity>
