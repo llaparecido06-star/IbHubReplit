@@ -477,7 +477,10 @@ router.post("/uploads/article-cover", async (req: Request, res: Response): Promi
       return;
     }
 
-    const buffer = Buffer.from(fileBase64, "base64");
+    // Strip the data-URL prefix ("data:image/jpeg;base64,") if present — FileReader.readAsDataURL
+    // returns the full data URL; passing it raw to Buffer.from corrupts the binary header.
+    const rawBase64 = fileBase64.includes(",") ? fileBase64.split(",")[1] : fileBase64;
+    const buffer = Buffer.from(rawBase64, "base64");
     if (buffer.length > 8 * 1024 * 1024) {
       res.status(413).json({ error: "A imagem de capa deve ter no máximo 8 MB." });
       return;
