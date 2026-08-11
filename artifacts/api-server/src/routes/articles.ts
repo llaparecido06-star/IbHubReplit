@@ -601,10 +601,10 @@ router.get("/admin/articles-access/users", async (req: Request, res: Response): 
   let query = supabaseAdmin
     .from("profiles")
     .select("id, full_name, username, avatar_url, can_post_articles")
+    .order("can_post_articles", { ascending: false })
     .order("full_name", { ascending: true })
-    .limit(100);
+    .limit(150);
   if (q) query = query.or(`full_name.ilike.%${q}%,username.ilike.%${q}%`);
-  else query = query.eq("can_post_articles", true);
 
   const { data, error } = await query;
   if (error) { res.status(500).json({ error: error.message }); return; }

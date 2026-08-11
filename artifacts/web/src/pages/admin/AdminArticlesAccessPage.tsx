@@ -104,8 +104,8 @@ export default function AdminArticlesAccessPage() {
             placeholder={tab === "empresas" ? "Buscar empresa pelo nome…" : "Buscar usuário por nome ou @username…"}
             style={{ width: "100%", boxSizing: "border-box", padding: "10px 14px", border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 14, fontFamily: "inherit", outline: "none", backgroundColor: WHITE }}
           />
-          {tab === "usuarios" && !search && (
-            <div style={{ fontSize: 12, color: MUTED, marginTop: 6 }}>Mostrando apenas usuários com acesso liberado. Busque para encontrar outros.</div>
+          {tab === "usuarios" && (
+            <div style={{ fontSize: 12, color: MUTED, marginTop: 6 }}>{search ? `Resultados para "${search}"` : "Usuários com acesso aparecem primeiro. Busque por nome ou @username para filtrar."}</div>
           )}
         </div>
 
