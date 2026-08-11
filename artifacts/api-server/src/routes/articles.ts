@@ -349,16 +349,7 @@ router.get("/articles/:slug", async (req: Request, res: Response): Promise<void>
   res.json({ article: row, is_author: isAuthor });
 });
 
-// In-memory view deduplication: prevents the same user from inflating a view counter
-// by calling /view repeatedly. TTL = 1 hour per user+article pair.
-const viewedRecently = new Map<string, number>();
-const VIEW_TTL_MS = 60 * 60 * 1000; // 1 hour
-setInterval(() => {
-  const now = Date.now();
-  for (const [k, ts] of viewedRecently) if (now - ts > VIEW_TTL_MS) viewedRecently.delete(k);
-}, 15 * 60 * 1000); // prune every 15 min
-
-/** POST /articles/:slug/view — increment views (not for the author, deduplicated per user/hour). */
+/** POST /articles/:slug/view — increment views (not for the author, deduplicated per user/day in DB). */
 router.post("/articles/:slug/view", async (req: Request, res: Response): Promise<void> => {
   const userId = await resolveUserId(req, res);
   if (!userId) return;
@@ -375,15 +366,15 @@ router.post("/articles/:slug/view", async (req: Request, res: Response): Promise
   const myIds = new Set([userId, profile?.id, profile?.user_id].filter(Boolean));
   if (myIds.has((data as any).author_id)) { res.json({ counted: false }); return; }
 
-  // Deduplicate: skip if this user already viewed this article within the TTL window.
-  const deduKey = `${userId}:${(data as any).id}`;
-  const lastViewed = viewedRecently.get(deduKey) ?? 0;
-  if (Date.now() - lastViewed < VIEW_TTL_MS) { res.json({ counted: false }); return; }
-  viewedRecently.set(deduKey, Date.now());
-
-  const { error } = await supabaseAdmin.rpc("increment_article_views", { p_article_id: (data as any).id });
+  // DB-backed deduplication: one view per user per article per day (survives server restarts).
+  // record_article_view inserts into article_views (ON CONFLICT DO NOTHING) and increments
+  // articles.views_count only when a new row is inserted.
+  const { data: counted, error } = await supabaseAdmin.rpc("record_article_view", {
+    p_article_id: (data as any).id,
+    p_viewer_id: userId,
+  });
   if (error) { res.status(500).json({ error: error.message }); return; }
-  res.json({ counted: true });
+  res.json({ counted: !!counted });
 });
 
 /* ─── Authoring ────────────────────────────────────────────────────────── */
