@@ -1106,7 +1106,7 @@ export function AppShell({ children, onPostCreated }: { children: React.ReactNod
                 onChange={e => setSearch(e.target.value)}
                 onKeyDown={e => { if (e.key === "Enter" && search.trim()) setLocation("/app/busca"); }}
                 onClick={e => { e.stopPropagation(); setLocation("/app/busca"); }}
-                placeholder="Buscar pessoas, empresas, hashtags..."
+                placeholder="Buscar pessoas, empresas, artigos, hashtags..."
                 readOnly
                 style={{ border: "none", background: "none", outline: "none", fontSize: 13, color: NAVY, width: "100%", cursor: "pointer" }}
               />
