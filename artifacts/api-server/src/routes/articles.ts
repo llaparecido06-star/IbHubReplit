@@ -601,6 +601,8 @@ router.get("/admin/articles-access/users", async (req: Request, res: Response): 
   let query = supabaseAdmin
     .from("profiles")
     .select("id, full_name, username, avatar_url, can_post_articles")
+    .not("username", "ilike", "campanha_%")
+    .not("full_name", "ilike", "[Campanha]%")
     .order("can_post_articles", { ascending: false })
     .order("full_name", { ascending: true })
     .limit(150);

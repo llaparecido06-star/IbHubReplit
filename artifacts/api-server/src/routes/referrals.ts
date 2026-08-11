@@ -388,6 +388,8 @@ router.get("/admin/roles/search", async (req: Request, res: Response) => {
     .from("profiles")
     .select("id, full_name, username, avatar_url, referral_code")
     .or(`full_name.ilike.%${q}%,username.ilike.%${q}%`)
+    .not("username", "ilike", "campanha_%")
+    .not("full_name", "ilike", "[Campanha]%")
     .limit(15);
 
   // Search auth.users by email (list a large page and filter client-side)
@@ -420,6 +422,8 @@ router.get("/admin/roles/search", async (req: Request, res: Response) => {
       .from("profiles")
       .select("id, full_name, username, avatar_url, referral_code")
       .in("id", emailMatchedIds)
+      .not("username", "ilike", "campanha_%")
+      .not("full_name", "ilike", "[Campanha]%")
       .limit(15);
     extraProfiles = (ep ?? []) as typeof extraProfiles;
   }

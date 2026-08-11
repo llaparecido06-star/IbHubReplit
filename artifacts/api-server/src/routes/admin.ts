@@ -106,6 +106,8 @@ router.get("/admin/users", async (req: Request, res: Response) => {
     .from("profiles")
     .select("id, full_name, username, plan, courtesy_until, areas_of_expertise, created_at, is_banned, is_shadowbanned, is_admin")
     .in("id", ids)
+    .not("username", "ilike", "campanha_%")
+    .not("full_name", "ilike", "[Campanha]%")
     .order("created_at", { ascending: false });
 
   const { data: profiles, error: profErr } = await profileQuery;
@@ -306,6 +308,8 @@ router.get("/admin/search-users", async (req: Request, res: Response) => {
     .from("profiles")
     .select("id, full_name, username, avatar_url, is_admin")
     .or(`full_name.ilike.%${query}%,username.ilike.%${query}%`)
+    .not("username", "ilike", "campanha_%")
+    .not("full_name", "ilike", "[Campanha]%")
     .limit(10);
 
   if (error) { res.status(500).json({ error: error.message }); return; }

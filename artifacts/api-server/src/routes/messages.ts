@@ -801,6 +801,8 @@ router.get("/conversations", async (req: Request, res: Response): Promise<void> 
   const [profilesRes, companyPagesRes] = await Promise.all([
     otherUserIds.length > 0
       ? supabaseAdmin.from("profiles").select("id, full_name, avatar_url").in("id", otherUserIds)
+          .not("username", "ilike", "campanha_%")
+          .not("full_name", "ilike", "[Campanha]%")
       : Promise.resolve({ data: [] }),
     companyPageIds.length > 0
       ? supabaseAdmin
