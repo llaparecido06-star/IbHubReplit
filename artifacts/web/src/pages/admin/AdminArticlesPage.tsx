@@ -81,10 +81,16 @@ export default function AdminArticlesPage() {
             </div>
             <p style={{ fontSize: 14, color: MUTED, margin: 0 }}>Gerencie todos os artigos do blog — escreva, publique, destaque ou remova.</p>
           </div>
-          <button
-            onClick={() => setLocation("/app/artigos/novo?from=admin")}
-            style={{ padding: "10px 18px", borderRadius: 10, border: "none", background: GOLD, color: WHITE, fontSize: 13, fontWeight: 800, cursor: "pointer", fontFamily: "inherit", flexShrink: 0 }}
-          >✍️ Escrever artigo</button>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button
+              onClick={() => setLocation("/admin/artigos/acesso")}
+              style={{ padding: "10px 18px", borderRadius: 10, border: `1px solid ${BORDER}`, background: WHITE, color: NAVY, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", flexShrink: 0 }}
+            >👥 Gerenciar acesso</button>
+            <button
+              onClick={() => setLocation("/app/artigos/novo?from=admin")}
+              style={{ padding: "10px 18px", borderRadius: 10, border: "none", background: GOLD, color: WHITE, fontSize: 13, fontWeight: 800, cursor: "pointer", fontFamily: "inherit", flexShrink: 0 }}
+            >✍️ Escrever artigo</button>
+          </div>
         </div>
 
         {error && (
