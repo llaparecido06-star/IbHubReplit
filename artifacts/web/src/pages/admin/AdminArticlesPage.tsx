@@ -83,7 +83,7 @@ export default function AdminArticlesPage() {
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button
-              onClick={() => setLocation("/admin/artigos/acesso")}
+              onClick={() => setLocation("/admin/artigos-acesso")}
               style={{ padding: "10px 18px", borderRadius: 10, border: `1px solid ${BORDER}`, background: WHITE, color: NAVY, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", flexShrink: 0 }}
             >👥 Gerenciar acesso</button>
             <button
