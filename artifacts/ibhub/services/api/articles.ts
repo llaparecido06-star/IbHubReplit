@@ -309,4 +309,4 @@ function stripInline(s: string): string {
     .trim();
 }
 
-export const ARTICLE_SHARE_BASE = "https://ibhub.com.br/app/artigos";
+export const ARTICLE_SHARE_BASE = "https://www.ibhub.com.br/app/artigos";
