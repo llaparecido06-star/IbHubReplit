@@ -38,6 +38,8 @@ export default function ArticleComposerPage() {
   const [summary, setSummary] = useState("");
   const [content, setContent] = useState("");
   const [coverUrl, setCoverUrl] = useState<string | null>(null);
+  // Local blob URL for instant preview (revoked when cover is cleared or component unmounts)
+  const [coverPreview, setCoverPreview] = useState<string | null>(null);
   const [tags, setTags] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState("");
 
@@ -83,6 +85,11 @@ export default function ArticleComposerPage() {
   const handleCover = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    // Show local blob instantly so the user sees the image right away,
+    // regardless of whether the Supabase bucket is accessible yet.
+    const localBlob = URL.createObjectURL(file);
+    if (coverPreview) URL.revokeObjectURL(coverPreview);
+    setCoverPreview(localBlob);
     setUploading(true);
     setError(null);
     try {
@@ -90,10 +97,16 @@ export default function ArticleComposerPage() {
       setCoverUrl(url);
     } catch (err) {
       setError((err as Error).message);
+      // Keep local preview even if upload failed so user sees what they chose
     } finally {
       setUploading(false);
       if (fileRef.current) fileRef.current.value = "";
     }
+  };
+
+  const clearCover = () => {
+    if (coverPreview) { URL.revokeObjectURL(coverPreview); setCoverPreview(null); }
+    setCoverUrl(null);
   };
 
   const addTag = () => {
@@ -162,16 +175,35 @@ export default function ArticleComposerPage() {
           <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
             {/* Cover */}
             <div>
-              <label style={labelStyle}>Imagem de capa</label>
-              {coverUrl ? (
+              <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 6 }}>
+                <label style={{ ...labelStyle, marginBottom: 0 }}>Imagem de capa</label>
+                <span style={{ fontSize: 12, color: MUTED }}>1280 × 720 px · proporção 16:9 · máx. 8 MB</span>
+              </div>
+              {(coverPreview ?? coverUrl) ? (
                 <div style={{ position: "relative" }}>
-                  <img src={coverUrl} alt="capa" style={{ width: "100%", maxHeight: 280, objectFit: "cover", borderRadius: 12 }} />
-                  <button onClick={() => setCoverUrl(null)} style={{ position: "absolute", top: 10, right: 10, background: "rgba(0,0,0,0.6)", border: "none", borderRadius: "50%", width: 30, height: 30, color: WHITE, cursor: "pointer", fontSize: 16 }}>×</button>
+                  <img
+                    src={coverPreview ?? coverUrl!}
+                    alt="Pré-visualização da capa"
+                    style={{ width: "100%", maxHeight: 280, objectFit: "cover", borderRadius: 12, display: "block" }}
+                  />
+                  {uploading && (
+                    <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.4)", borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "center", color: WHITE, fontSize: 14, fontWeight: 600 }}>
+                      ⏳ Enviando…
+                    </div>
+                  )}
+                  <button onClick={clearCover} style={{ position: "absolute", top: 10, right: 10, background: "rgba(0,0,0,0.6)", border: "none", borderRadius: "50%", width: 30, height: 30, color: WHITE, cursor: "pointer", fontSize: 16 }}>×</button>
+                  {/* Allow replacing the cover while one is already set */}
+                  <label style={{ position: "absolute", bottom: 10, right: 10, background: "rgba(0,0,0,0.55)", borderRadius: 8, padding: "5px 11px", color: WHITE, fontSize: 12, fontWeight: 600, cursor: "pointer" }}>
+                    🔄 Trocar
+                    <input ref={fileRef} type="file" accept="image/*" style={{ display: "none" }} onChange={handleCover} />
+                  </label>
                 </div>
               ) : (
-                <label style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "100%", padding: "36px 0", backgroundColor: BG, border: `2px dashed ${BORDER}`, borderRadius: 12, cursor: "pointer", fontSize: 14, color: MUTED, fontFamily: "inherit", boxSizing: "border-box" }}>
-                  {uploading ? "⏳ Enviando…" : "🖼️ Clique para escolher a capa"}
-                  <input ref={fileRef} type="file" accept="image/*" style={{ display: "none" }} onChange={handleCover} />
+                <label style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", width: "100%", padding: "40px 0", backgroundColor: BG, border: `2px dashed ${BORDER}`, borderRadius: 12, cursor: uploading ? "wait" : "pointer", gap: 6, boxSizing: "border-box" }}>
+                  <span style={{ fontSize: 28 }}>🖼️</span>
+                  <span style={{ fontSize: 14, fontWeight: 600, color: NAVY }}>{uploading ? "⏳ Enviando…" : "Clique para escolher a capa"}</span>
+                  <span style={{ fontSize: 12, color: MUTED }}>PNG, JPG ou WebP · recomendado 1280×720 px</span>
+                  <input ref={fileRef} type="file" accept="image/*" style={{ display: "none" }} onChange={handleCover} disabled={uploading} />
                 </label>
               )}
             </div>
