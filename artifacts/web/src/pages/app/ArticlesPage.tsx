@@ -73,12 +73,12 @@ function ArticleCard({ article }: { article: ArticleListItem }) {
       )}
       <div style={{ padding: 16, display: "flex", flexDirection: "column", gap: 10, flex: 1 }}>
         <TagChips tags={article.tags} />
+        <AuthorLink article={article} />
         <h3 style={{ fontSize: 16, fontWeight: 800, color: NAVY, margin: 0, lineHeight: 1.35 }}>{article.title}</h3>
         {article.summary && (
           <p style={{ fontSize: 13, color: MUTED, margin: 0, lineHeight: 1.55, display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 3, overflow: "hidden" }}>{article.summary}</p>
         )}
-        <div style={{ marginTop: "auto", paddingTop: 6, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-          <AuthorLink article={article} />
+        <div style={{ marginTop: "auto", paddingTop: 6, display: "flex", alignItems: "center", justifyContent: "flex-end" }}>
           <span style={{ fontSize: 12, color: MUTED, whiteSpace: "nowrap" }}>{formatDate(article.published_at)} · {article.read_time_minutes} min</span>
         </div>
       </div>
@@ -190,10 +190,10 @@ export default function ArticlesPage() {
             <div style={{ flex: "1 1 340px", padding: 28, display: "flex", flexDirection: "column", gap: 12, justifyContent: "center" }}>
               <span style={{ alignSelf: "flex-start", fontSize: 11, fontWeight: 800, color: WHITE, background: GOLD, borderRadius: 6, padding: "3px 10px", letterSpacing: 0.5 }}>★ EM DESTAQUE</span>
               <TagChips tags={featured.tags} />
+              <AuthorLink article={featured} size={30} />
               <h2 style={{ fontSize: 24, fontWeight: 900, color: NAVY, margin: 0, lineHeight: 1.25 }}>{featured.title}</h2>
               {featured.summary && <p style={{ fontSize: 15, color: MUTED, margin: 0, lineHeight: 1.6 }}>{featured.summary}</p>}
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginTop: 6 }}>
-                <AuthorLink article={featured} size={30} />
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 8, marginTop: 6 }}>
                 <span style={{ fontSize: 12, color: MUTED }}>{formatDate(featured.published_at)} · {featured.read_time_minutes} min</span>
               </div>
             </div>

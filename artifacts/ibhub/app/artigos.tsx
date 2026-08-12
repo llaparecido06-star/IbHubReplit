@@ -144,16 +144,14 @@ export default function ArtigosScreen() {
         </View>
       )}
       <View style={styles.cardBody}>
+        <Pressable style={styles.cardAuthor} onPress={() => openAuthor(item.author)} hitSlop={6}>
+          <Avatar uri={item.author.avatar_url} name={item.author.name} size={24} />
+          <Text style={[styles.cardAuthorName, { color: colors.foreground }]} numberOfLines={1}>{item.author.name ?? "—"}</Text>
+        </Pressable>
         <Text style={[styles.cardTitle, { color: colors.foreground }]} numberOfLines={2}>{item.title}</Text>
         {item.summary ? (
           <Text style={[styles.cardSummary, { color: colors.mutedForeground }]} numberOfLines={2}>{item.summary}</Text>
         ) : null}
-        <View style={styles.cardMeta}>
-          <Pressable style={styles.cardAuthor} onPress={() => openAuthor(item.author)} hitSlop={6}>
-            <Avatar uri={item.author.avatar_url} name={item.author.name} size={24} />
-            <Text style={[styles.cardAuthorName, { color: colors.foreground }]} numberOfLines={1}>{item.author.name ?? "—"}</Text>
-          </Pressable>
-        </View>
         <View style={styles.cardMeta}>
           <Text style={[styles.cardMetaText, { color: colors.mutedForeground }]}>{fmtDate(item.published_at ?? item.created_at)}</Text>
           <Text style={[styles.heroDot, { color: colors.mutedForeground }]}>·</Text>
