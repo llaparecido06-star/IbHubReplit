@@ -90,6 +90,7 @@ function fallbackHtml(meta: PostMeta): string {
 // ─── Data fetching ───────────────────────────────────────────────────────────
 
 interface ArticleRow {
+  id: string;
   slug: string;
   title: string;
   summary: string | null;
@@ -101,12 +102,38 @@ async function fetchArticleForShare(slug: string): Promise<ArticleRow | null> {
   if (!supabaseAdmin) return null;
   const { data, error } = await supabaseAdmin
     .from("articles")
-    .select("slug, title, summary, cover_url, published_at")
+    .select("id, slug, title, summary, cover_url, published_at")
     .eq("slug", slug)
     .not("published_at", "is", null)   // drafts stay invisible
     .maybeSingle();
   if (error || !data) return null;
   return data as ArticleRow;
+}
+
+/** Extract primary language code from an Accept-Language header. Returns
+ *  one of "en" | "es" | "fr" | "it" if the browser prefers that language,
+ *  otherwise null (fall back to the master PT article). */
+function parsePreferredLang(acceptLang: string | undefined): string | null {
+  if (!acceptLang) return null;
+  // "en-US,en;q=0.9,pt-BR;q=0.8" → ["en-US", "en", "pt-BR", ...]
+  const primary = acceptLang.split(",")[0]?.split(";")[0]?.trim();
+  if (!primary) return null;
+  const lang = primary.toLowerCase().split("-")[0];
+  return ["en", "es", "fr", "it"].includes(lang) ? lang : null;
+}
+
+/** Fetch the translated title+summary for a given article+language, if it exists. */
+async function fetchTranslationForShare(
+  articleId: string, lang: string,
+): Promise<{ title: string; summary: string | null } | null> {
+  if (!supabaseAdmin) return null;
+  const { data } = await supabaseAdmin
+    .from("article_translations")
+    .select("title, summary")
+    .eq("article_id", articleId)
+    .eq("language", lang)
+    .maybeSingle();
+  return data as { title: string; summary: string | null } | null;
 }
 
 function buildArticleMeta(article: ArticleRow, baseUrl: string): PostMeta {
@@ -159,7 +186,17 @@ router.get("/artigo/:slug", async (req: Request, res: Response): Promise<void> =
     return;
   }
 
-  const meta = buildArticleMeta(article, baseUrl);
+  // Try to serve OG tags in the bot's preferred language when a translation exists.
+  let { title, summary } = article;
+  const preferredLang = parsePreferredLang(req.headers["accept-language"] as string | undefined);
+  if (preferredLang) {
+    try {
+      const trans = await fetchTranslationForShare(article.id, preferredLang);
+      if (trans) { title = trans.title; summary = trans.summary; }
+    } catch {/* fall back to master language */}
+  }
+
+  const meta = buildArticleMeta({ ...article, title, summary }, baseUrl);
 
   if (!shell) {
     res.status(200).send(fallbackHtml(meta));

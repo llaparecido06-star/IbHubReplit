@@ -47,6 +47,20 @@ export interface MyIdentities {
   identities: PublishIdentity[];
 }
 
+export interface ArticleTranslation {
+  language: string;
+  title: string;
+  summary: string | null;
+  content: string;
+}
+
+export const TRANSLATION_LANGS: { code: string; label: string }[] = [
+  { code: "en", label: "English" },
+  { code: "es", label: "Español" },
+  { code: "fr", label: "Français" },
+  { code: "it", label: "Italiano" },
+];
+
 async function authHeaders(json = false): Promise<Record<string, string>> {
   const session = await getCachedSession();
   const token = session?.access_token;
@@ -177,4 +191,44 @@ export function adminSetPublish(id: string, publish: boolean) {
 }
 export function adminDeleteArticle(id: string) {
   return req<{ success: boolean }>(`/admin/articles/${id}`, { method: "DELETE" });
+}
+
+/* ── Translations ── */
+
+export async function fetchArticleTranslationLanguages(slug: string): Promise<string[]> {
+  const r = await req<{ languages: string[] }>(`/articles/${encodeURIComponent(slug)}/translations`);
+  return r.languages;
+}
+
+export async function fetchArticleTranslation(slug: string, lang: string): Promise<ArticleTranslation | null> {
+  try {
+    return await req<ArticleTranslation>(`/articles/${encodeURIComponent(slug)}/translations/${lang}`);
+  } catch {
+    return null;
+  }
+}
+
+export async function saveArticleTranslation(
+  slug: string,
+  lang: string,
+  data: { title: string; summary: string; content: string },
+): Promise<ArticleTranslation> {
+  return req<ArticleTranslation>(`/articles/${encodeURIComponent(slug)}/translations/${lang}`, {
+    method: "PUT",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function deleteArticleTranslation(slug: string, lang: string): Promise<void> {
+  await req<unknown>(`/articles/${encodeURIComponent(slug)}/translations/${lang}`, { method: "DELETE" });
+}
+
+export async function aiTranslateArticle(
+  slug: string,
+  lang: string,
+): Promise<{ title: string; summary: string | null; content: string }> {
+  return req<{ title: string; summary: string | null; content: string }>(
+    `/articles/${encodeURIComponent(slug)}/translations/${lang}/ai-translate`,
+    { method: "POST" },
+  );
 }

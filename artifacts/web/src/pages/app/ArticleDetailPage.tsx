@@ -5,7 +5,8 @@ import { sanitizeHtml } from "@/lib/sanitizeHtml";
 import { useAuth } from "@/context/AuthContext";
 import {
   fetchArticle, registerArticleView, fetchArticlesByAuthor,
-  ARTICLE_SHARE_BASE, type ArticleDetail, type ArticleListItem,
+  fetchArticleTranslationLanguages, fetchArticleTranslation,
+  ARTICLE_SHARE_BASE, type ArticleDetail, type ArticleListItem, type ArticleTranslation,
 } from "@/lib/articlesApi";
 
 const GOLD = "#c9a84c";
@@ -242,10 +243,19 @@ export default function ArticleDetailPage() {
   const [notFound, setNotFound] = useState(false);
   const viewedRef = useRef<string | null>(null);
 
+  // Translation state
+  const [transLangs, setTransLangs] = useState<string[]>([]);
+  const [activeLang, setActiveLang] = useState("pt");
+  const [translation, setTranslation] = useState<ArticleTranslation | null>(null);
+  const [transLoading, setTransLoading] = useState(false);
+
   useEffect(() => {
     if (!slug) return;
     setLoading(true);
     setNotFound(false);
+    setActiveLang("pt");
+    setTranslation(null);
+    setTransLangs([]);
     fetchArticle(slug)
       .then((r) => {
         setArticle(r.article);
@@ -255,6 +265,8 @@ export default function ArticleDetailPage() {
           // View registration requires auth — silent failure for public visitors.
           registerArticleView(slug).catch(() => {});
         }
+        // Load available translations (non-blocking).
+        fetchArticleTranslationLanguages(slug).then(setTransLangs).catch(() => {});
         // Recommendations optional — failure must NOT replace article view.
         fetchArticlesByAuthor(r.article.author_id, { limit: 3, exclude: slug })
           .then((rec) => setMore(rec?.articles ?? []))
@@ -263,6 +275,17 @@ export default function ArticleDetailPage() {
       .catch(() => setNotFound(true))
       .finally(() => setLoading(false));
   }, [slug]);
+
+  const switchLang = async (lang: string) => {
+    setActiveLang(lang);
+    if (lang === "pt") { setTranslation(null); return; }
+    setTransLoading(true);
+    try {
+      const t = await fetchArticleTranslation(slug!, lang);
+      setTranslation(t);
+    } catch { setTranslation(null); }
+    finally { setTransLoading(false); }
+  };
 
   // ── Public / unauthenticated view ──────────────────────────────────────────
   if (!isAuthenticated) {
@@ -304,10 +327,37 @@ export default function ArticleDetailPage() {
               {isAuthor && (
                 <button onClick={() => setLocation(`/app/artigos/${article.slug}/editar`)} style={{ padding: "8px 16px", borderRadius: 10, border: `1px solid ${BORDER}`, background: WHITE, color: NAVY, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", marginRight: 8 }}>✏️ Editar</button>
               )}
-              <ShareMenu title={article.title} slug={article.slug} />
+              <ShareMenu title={translation?.title ?? article.title} slug={article.slug} />
             </div>
 
-            <ArticleView article={article} isAuthor={isAuthor} />
+            {/* Language selector — shown only when translations are available */}
+            {transLangs.length > 0 && (
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 20, flexWrap: "wrap" }}>
+                <span style={{ fontSize: 12, fontWeight: 600, color: MUTED, marginRight: 2 }}>🌐</span>
+                {[{ code: "pt", label: "PT" }, ...transLangs.map((l) => ({ code: l, label: l.toUpperCase() }))].map(({ code, label }) => {
+                  const active = activeLang === code;
+                  return (
+                    <button
+                      key={code}
+                      onClick={() => switchLang(code)}
+                      disabled={transLoading}
+                      style={{ padding: "4px 13px", borderRadius: 16, border: `1px solid ${active ? GOLD : BORDER}`, background: active ? `${GOLD}15` : "transparent", color: active ? GOLD : MUTED, fontSize: 12, fontWeight: 700, cursor: transLoading ? "wait" : "pointer", fontFamily: "inherit" }}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+                {transLoading && <span style={{ fontSize: 12, color: MUTED }}>⏳</span>}
+              </div>
+            )}
+
+            {(() => {
+              // When a translation is active, override title and content but keep cover/tags/author.
+              const displayArticle = activeLang !== "pt" && translation
+                ? { ...article, title: translation.title, content: translation.content }
+                : article;
+              return <ArticleView article={displayArticle} isAuthor={isAuthor} />;
+            })()}
 
             {more.length > 0 && (
               <div style={{ marginTop: 48 }}>

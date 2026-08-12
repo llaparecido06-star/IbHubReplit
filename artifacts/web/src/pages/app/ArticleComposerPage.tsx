@@ -5,7 +5,10 @@ import RichTextEditor from "@/components/RichTextEditor";
 import { ArticleView } from "@/pages/app/ArticleDetailPage";
 import {
   fetchMyIdentities, fetchArticle, createArticle, updateArticle, uploadArticleCover,
-  type PublishIdentity, type ArticleDetail,
+  fetchArticleTranslationLanguages, fetchArticleTranslation, saveArticleTranslation,
+  deleteArticleTranslation, aiTranslateArticle,
+  TRANSLATION_LANGS,
+  type PublishIdentity, type ArticleDetail, type ArticleTranslation,
 } from "@/lib/articlesApi";
 
 const GOLD = "#c9a84c";
@@ -50,6 +53,17 @@ export default function ArticleComposerPage() {
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
+  // ── Translation state ────────────────────────────────────────────────────
+  const [transLang, setTransLang] = useState<string>("en");
+  const [transTitle, setTransTitle] = useState("");
+  const [transSummary, setTransSummary] = useState("");
+  const [transContent, setTransContent] = useState("");
+  const [transLangs, setTransLangs] = useState<string[]>([]); // languages that already have translations
+  const [transLoading, setTransLoading] = useState(false);
+  const [transSaving, setTransSaving] = useState(false);
+  const [transAiLoading, setTransAiLoading] = useState(false);
+  const [transError, setTransError] = useState<string | null>(null);
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -81,6 +95,60 @@ export default function ArticleComposerPage() {
     })();
     return () => { cancelled = true; };
   }, [editingSlug, setLocation]);
+
+  // Load list of existing translations whenever the editing slug is known.
+  useEffect(() => {
+    if (!editingSlug) return;
+    fetchArticleTranslationLanguages(editingSlug).then(setTransLangs).catch(() => {});
+  }, [editingSlug]);
+
+  // Switch active translation tab: clear form, then load existing translation if present.
+  const switchTransLang = async (lang: string) => {
+    setTransLang(lang);
+    setTransTitle(""); setTransSummary(""); setTransContent(""); setTransError(null);
+    if (!editingSlug) return;
+    setTransLoading(true);
+    try {
+      const t = await fetchArticleTranslation(editingSlug, lang);
+      if (t) { setTransTitle(t.title); setTransSummary(t.summary ?? ""); setTransContent(t.content); }
+    } catch { /* no existing translation */ }
+    finally { setTransLoading(false); }
+  };
+
+  const handleAiTranslate = async () => {
+    if (!editingSlug) return;
+    setTransAiLoading(true); setTransError(null);
+    try {
+      const t = await aiTranslateArticle(editingSlug, transLang);
+      setTransTitle(t.title); setTransSummary(t.summary ?? ""); setTransContent(t.content);
+    } catch (e) { setTransError((e as Error).message); }
+    finally { setTransAiLoading(false); }
+  };
+
+  const handleSaveTranslation = async () => {
+    if (!editingSlug) return;
+    if (!transTitle.trim() || !transContent.trim()) {
+      setTransError("Título e conteúdo são obrigatórios."); return;
+    }
+    setTransSaving(true); setTransError(null);
+    try {
+      await saveArticleTranslation(editingSlug, transLang, { title: transTitle, summary: transSummary, content: transContent });
+      if (!transLangs.includes(transLang)) setTransLangs((prev) => [...prev, transLang]);
+    } catch (e) { setTransError((e as Error).message); }
+    finally { setTransSaving(false); }
+  };
+
+  const handleDeleteTranslation = async () => {
+    if (!editingSlug || !transLangs.includes(transLang)) return;
+    if (!confirm(`Apagar a tradução em ${TRANSLATION_LANGS.find((l) => l.code === transLang)?.label}?`)) return;
+    setTransSaving(true); setTransError(null);
+    try {
+      await deleteArticleTranslation(editingSlug, transLang);
+      setTransLangs((prev) => prev.filter((l) => l !== transLang));
+      setTransTitle(""); setTransSummary(""); setTransContent("");
+    } catch (e) { setTransError((e as Error).message); }
+    finally { setTransSaving(false); }
+  };
 
   const handleCover = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -275,6 +343,87 @@ export default function ArticleComposerPage() {
               <button onClick={() => save(false)} disabled={saving} style={{ padding: "11px 20px", borderRadius: 10, border: `1px solid ${BORDER}`, background: WHITE, color: NAVY, fontSize: 14, fontWeight: 700, cursor: saving ? "wait" : "pointer", fontFamily: "inherit", opacity: saving ? 0.6 : 1 }}>Salvar rascunho</button>
               <button onClick={() => save(true)} disabled={saving} style={{ padding: "11px 24px", borderRadius: 10, border: "none", background: GOLD, color: WHITE, fontSize: 14, fontWeight: 700, cursor: saving ? "wait" : "pointer", fontFamily: "inherit", opacity: saving ? 0.6 : 1 }}>{saving ? "Salvando…" : alreadyPublished ? "Atualizar" : "Publicar"}</button>
             </div>
+
+            {/* Translations — only visible when editing a saved article */}
+            {articleId && (
+              <div style={{ marginTop: 12, borderTop: `2px solid ${BORDER}`, paddingTop: 28 }}>
+                <div style={{ display: "flex", alignItems: "baseline", gap: 12, marginBottom: 18 }}>
+                  <h2 style={{ fontSize: 18, fontWeight: 800, color: NAVY, margin: 0 }}>🌐 Traduções</h2>
+                  <span style={{ fontSize: 13, color: MUTED }}>Disponibilize seu artigo em outros idiomas</span>
+                </div>
+
+                {/* Language tabs */}
+                <div style={{ display: "flex", gap: 8, marginBottom: 24, flexWrap: "wrap" }}>
+                  {TRANSLATION_LANGS.map(({ code, label }) => {
+                    const active = transLang === code;
+                    const hasTrans = transLangs.includes(code);
+                    return (
+                      <button
+                        key={code}
+                        onClick={() => switchTransLang(code)}
+                        style={{ position: "relative", padding: "7px 18px", borderRadius: 20, border: `1px solid ${active ? GOLD : BORDER}`, background: active ? `${GOLD}18` : WHITE, color: active ? GOLD : NAVY, fontSize: 13, fontWeight: active ? 700 : 500, cursor: "pointer", fontFamily: "inherit" }}
+                      >
+                        {label}
+                        {hasTrans && (
+                          <span style={{ position: "absolute", top: -3, right: -3, width: 9, height: 9, background: "#22c55e", border: `2px solid ${WHITE}`, borderRadius: "50%" }} />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {transLoading ? (
+                  <div style={{ color: MUTED, padding: "20px 0", fontSize: 14 }}>⏳ Carregando tradução…</div>
+                ) : (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+                    {transError && (
+                      <div style={{ background: "#fef2f2", border: "1px solid #fecaca", borderRadius: 8, padding: "10px 14px", fontSize: 13, color: "#dc2626" }}>{transError}</div>
+                    )}
+
+                    <div>
+                      <label style={labelStyle}>Título em {TRANSLATION_LANGS.find((l) => l.code === transLang)?.label}</label>
+                      <input value={transTitle} onChange={(e) => setTransTitle(e.target.value)} placeholder="Tradução do título" style={{ ...inputStyle, fontSize: 16, fontWeight: 600 }} />
+                    </div>
+
+                    <div>
+                      <label style={labelStyle}>Resumo</label>
+                      <textarea value={transSummary} onChange={(e) => setTransSummary(e.target.value)} rows={3} placeholder="Tradução do resumo (opcional)" style={{ ...inputStyle, resize: "vertical" } as React.CSSProperties} />
+                    </div>
+
+                    <div>
+                      <label style={labelStyle}>Conteúdo</label>
+                      <RichTextEditor value={transContent} onChange={setTransContent} placeholder="Tradução do conteúdo…" />
+                    </div>
+
+                    <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+                      <button
+                        onClick={handleAiTranslate}
+                        disabled={transAiLoading || transSaving}
+                        style={{ padding: "10px 18px", borderRadius: 10, border: `1px solid ${BORDER}`, background: WHITE, color: NAVY, fontSize: 13, fontWeight: 700, cursor: transAiLoading ? "wait" : "pointer", fontFamily: "inherit", opacity: transAiLoading || transSaving ? 0.6 : 1 }}
+                      >
+                        {transAiLoading ? "⏳ Traduzindo…" : "🤖 Traduzir com IA"}
+                      </button>
+                      <button
+                        onClick={handleSaveTranslation}
+                        disabled={transSaving || transAiLoading}
+                        style={{ padding: "10px 20px", borderRadius: 10, border: "none", background: GOLD, color: WHITE, fontSize: 13, fontWeight: 700, cursor: transSaving ? "wait" : "pointer", fontFamily: "inherit", opacity: transSaving || transAiLoading ? 0.6 : 1 }}
+                      >
+                        {transSaving ? "Salvando…" : "Salvar tradução"}
+                      </button>
+                      {transLangs.includes(transLang) && (
+                        <button
+                          onClick={handleDeleteTranslation}
+                          disabled={transSaving}
+                          style={{ padding: "10px 18px", borderRadius: 10, border: "1px solid #fecaca", background: "#fef2f2", color: "#dc2626", fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}
+                        >
+                          Apagar
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
       </div>

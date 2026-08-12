@@ -1,5 +1,6 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { createClient } from "@supabase/supabase-js";
+import OpenAI from "openai";
 import { resolveUserId, resolveUserIdOptional } from "../lib/planCheck.js";
 
 const router: IRouter = Router();
@@ -706,6 +707,188 @@ router.delete("/admin/articles/:id", async (req: Request, res: Response): Promis
   const { error } = await supabaseAdmin.from("articles").delete().eq("id", req.params.id);
   if (error) { res.status(500).json({ error: error.message }); return; }
   res.json({ success: true });
+});
+
+/* ─── Article translations ─────────────────────────────────────────────────
+ * PT is always the master stored in articles; translations for EN/ES/FR/IT
+ * live in article_translations. The API server uses service-role so it
+ * bypasses RLS — author checks are enforced in-route.
+ * ─────────────────────────────────────────────────────────────────────────── */
+
+const SUPPORTED_TRANS_LANGS = ["en", "es", "fr", "it"] as const;
+type TransLang = typeof SUPPORTED_TRANS_LANGS[number];
+const LANG_NAMES: Record<TransLang, string> = {
+  en: "English", es: "Español", fr: "Français", it: "Italiano",
+};
+
+/** Resolve article + assert caller is the author (or admin). Returns article row or null. */
+async function resolveArticleForTranslation(
+  slug: string, userId: string, res: Response,
+): Promise<{ id: string; author_id: string; title: string; summary: string | null; content: string } | null> {
+  const { data: article } = await supabaseAdmin
+    .from("articles")
+    .select("id, author_id, title, summary, content, published_at")
+    .eq("slug", slug)
+    .maybeSingle();
+  if (!article) { res.status(404).json({ error: "Artigo não encontrado" }); return null; }
+
+  const profile = await fetchProfileByAuthId(userId);
+  const myIds = new Set([userId, profile?.id, profile?.user_id].filter(Boolean));
+  if (!myIds.has((article as any).author_id)) {
+    const { data: adminRow } = await supabaseAdmin
+      .from("profiles").select("is_admin").or(`id.eq.${userId},user_id.eq.${userId}`).limit(1).maybeSingle();
+    if (!(adminRow as any)?.is_admin) {
+      res.status(403).json({ error: "Somente o autor pode gerenciar traduções" });
+      return null;
+    }
+  }
+  return article as any;
+}
+
+/** Shared guard: resolve article by slug + enforce draft visibility.
+ *  Published articles are public. Drafts are only visible to their author or an admin.
+ *  Returns the article row on success, or responds with 404 and returns null. */
+async function resolveArticleForRead(
+  slug: string, req: Request, res: Response,
+): Promise<{ id: string; author_id: string; published_at: string | null } | null> {
+  const { data: article } = await supabaseAdmin
+    .from("articles")
+    .select("id, author_id, published_at")
+    .eq("slug", slug)
+    .maybeSingle();
+  if (!article) { res.status(404).json({ error: "Artigo não encontrado" }); return null; }
+
+  // If published, anyone may read.
+  if ((article as any).published_at) return article as any;
+
+  // Draft: require the caller to be the author or an admin.
+  const userId = await resolveUserIdOptional(req);
+  if (userId) {
+    const profile = await fetchProfileByAuthId(userId);
+    const myIds = new Set([userId, profile?.id, profile?.user_id].filter(Boolean));
+    if (myIds.has((article as any).author_id)) return article as any;
+    const { data: adminRow } = await supabaseAdmin
+      .from("profiles").select("is_admin").or(`id.eq.${userId},user_id.eq.${userId}`).limit(1).maybeSingle();
+    if ((adminRow as any)?.is_admin) return article as any;
+  }
+
+  // Not authorised to see this draft — respond as if it doesn't exist.
+  res.status(404).json({ error: "Artigo não encontrado" }); return null;
+}
+
+/** GET /articles/:slug/translations → { languages: string[] } */
+router.get("/articles/:slug/translations", async (req: Request, res: Response): Promise<void> => {
+  const slug = String(req.params.slug);
+  const article = await resolveArticleForRead(slug, req, res);
+  if (!article) return;
+  const { data } = await supabaseAdmin
+    .from("article_translations").select("language").eq("article_id", article.id);
+  res.json({ languages: (data ?? []).map((r: any) => r.language) });
+});
+
+/** GET /articles/:slug/translations/:lang → ArticleTranslation */
+router.get("/articles/:slug/translations/:lang", async (req: Request, res: Response): Promise<void> => {
+  const slug = String(req.params.slug);
+  const article = await resolveArticleForRead(slug, req, res);
+  if (!article) return;
+  const { data } = await supabaseAdmin
+    .from("article_translations").select("language, title, summary, content")
+    .eq("article_id", article.id).eq("language", req.params.lang).maybeSingle();
+  if (!data) { res.status(404).json({ error: "Tradução não encontrada" }); return; }
+  res.json(data);
+});
+
+/** PUT /articles/:slug/translations/:lang — upsert (author only) */
+router.put("/articles/:slug/translations/:lang", async (req: Request, res: Response): Promise<void> => {
+  const userId = await resolveUserId(req, res);
+  if (!userId) return;
+  const lang = req.params.lang as TransLang;
+  if (!SUPPORTED_TRANS_LANGS.includes(lang)) { res.status(400).json({ error: "Idioma não suportado" }); return; }
+
+  const article = await resolveArticleForTranslation(String(req.params.slug), userId, res);
+  if (!article) return;
+
+  const { title, summary, content } = req.body as Record<string, string>;
+  if (!title?.trim() || !content?.trim()) {
+    res.status(400).json({ error: "Título e conteúdo são obrigatórios" }); return;
+  }
+
+  const { data, error } = await supabaseAdmin
+    .from("article_translations")
+    .upsert(
+      { article_id: article.id, language: lang, title: title.trim(), summary: summary?.trim() ?? null, content, updated_at: new Date().toISOString() },
+      { onConflict: "article_id,language" },
+    )
+    .select("language, title, summary, content")
+    .maybeSingle();
+  if (error) { res.status(500).json({ error: error.message }); return; }
+  res.json(data);
+});
+
+/** DELETE /articles/:slug/translations/:lang (author only) */
+router.delete("/articles/:slug/translations/:lang", async (req: Request, res: Response): Promise<void> => {
+  const userId = await resolveUserId(req, res);
+  if (!userId) return;
+
+  const article = await resolveArticleForTranslation(String(req.params.slug), userId, res);
+  if (!article) return;
+
+  const { error } = await supabaseAdmin
+    .from("article_translations").delete().eq("article_id", article.id).eq("language", req.params.lang);
+  if (error) { res.status(500).json({ error: error.message }); return; }
+  res.json({ success: true });
+});
+
+/** POST /articles/:slug/translations/:lang/ai-translate — AI translation (author only) */
+router.post("/articles/:slug/translations/:lang/ai-translate", async (req: Request, res: Response): Promise<void> => {
+  const userId = await resolveUserId(req, res);
+  if (!userId) return;
+  const lang = req.params.lang as TransLang;
+  if (!SUPPORTED_TRANS_LANGS.includes(lang)) { res.status(400).json({ error: "Idioma não suportado" }); return; }
+
+  const article = await resolveArticleForTranslation(String(req.params.slug), userId, res);
+  if (!article) return;
+
+  const apiKey = process.env.AI_INTEGRATIONS_OPENAI_API_KEY;
+  const baseURL = process.env.AI_INTEGRATIONS_OPENAI_BASE_URL;
+  if (!apiKey || !baseURL) { res.status(503).json({ error: "Serviço de IA não configurado" }); return; }
+
+  const openai = new OpenAI({ apiKey, baseURL });
+  const langName = LANG_NAMES[lang];
+
+  let completion;
+  try {
+    completion = await openai.chat.completions.create({
+      model: "gpt-5.6-luna",
+      max_completion_tokens: 8192,
+      response_format: { type: "json_object" },
+      messages: [
+        {
+          role: "system",
+          content: `You are a professional translator specializing in wine industry content. Translate the article from Brazilian Portuguese to ${langName}. Return a JSON object with exactly these keys: "title" (string), "summary" (string or null), "content" (string). The "content" field contains HTML — preserve every HTML tag exactly as-is and translate only visible text nodes. Keep wine names, brand names, proper nouns, and numbers unchanged. If summary is null or empty, return null for "summary".`,
+        },
+        {
+          role: "user",
+          content: JSON.stringify({ title: article.title, summary: article.summary, content: article.content }),
+        },
+      ],
+    });
+  } catch (e: any) {
+    res.status(502).json({ error: `Erro na IA: ${e?.message ?? "desconhecido"}` }); return;
+  }
+
+  let translated: { title?: string; summary?: string | null; content?: string };
+  try {
+    translated = JSON.parse(completion.choices[0]?.message?.content ?? "{}");
+  } catch {
+    res.status(500).json({ error: "Resposta inválida da IA" }); return;
+  }
+
+  res.json({
+    title: translated.title ?? article.title,
+    summary: translated.summary ?? null,
+    content: translated.content ?? article.content,
+  });
 });
 
 export default router;
