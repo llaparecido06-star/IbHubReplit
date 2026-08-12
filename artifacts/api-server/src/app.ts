@@ -4,6 +4,7 @@ import helmet from "helmet";
 import pinoHttp from "pino-http";
 import router from "./routes";
 import postShareRouter from "./routes/postShare";
+import articleShareRouter from "./routes/articleShare";
 import revenuecatRouter from "./routes/revenuecat.js";
 import { logger } from "./lib/logger";
 import { config, buildAllowedOrigins } from "./lib/config";
@@ -169,10 +170,12 @@ app.use("/api", (req: Request, res: Response, next: NextFunction) => {
 app.use("/api", router);
 
 // ─── Public share previews ─────────────────────────────────────────────────
-// `/post/:id` is the canonical share URL. We serve the web SPA shell with
-// per-post OpenGraph tags injected so WhatsApp/Twitter/etc. can unfurl rich
-// previews. See artifacts/api-server/src/routes/postShare.ts for details.
+// `/post/:id` — per-post OG meta injection (WhatsApp/Twitter/etc. unfurling).
+// `/app/artigos/:slug` — per-article OG meta injection (same pattern).
+// Both intercept the path before the static-file handler so bots see enriched
+// <head> tags while real users still get the React SPA hydrating as normal.
 app.use("/", postShareRouter);
+app.use("/", articleShareRouter);
 
 // ─── Error handlers ────────────────────────────────────────────────────────
 // Convert CORS rejections (and other Error()s from middlewares) into clean
