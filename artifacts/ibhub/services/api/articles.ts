@@ -310,3 +310,27 @@ function stripInline(s: string): string {
 }
 
 export const ARTICLE_SHARE_BASE = "https://www.ibhub.com.br/artigo";
+
+/* ─── Translations ─────────────────────────────────────────────────────── */
+
+export interface ArticleTranslation {
+  language: string;
+  title: string;
+  summary: string | null;
+  content: string;
+}
+
+/** Returns the list of language codes that have a translation for the article. */
+export async function fetchArticleTranslationLanguages(slug: string): Promise<string[]> {
+  const res = await authedFetch(`/articles/${encodeURIComponent(slug)}/translations`);
+  if (!res || !res.ok) return [];
+  const json = (await res.json()) as { languages?: string[] };
+  return json.languages ?? [];
+}
+
+/** Fetches the translated title, summary, and content for a specific language. */
+export async function fetchArticleTranslation(slug: string, lang: string): Promise<ArticleTranslation | null> {
+  const res = await authedFetch(`/articles/${encodeURIComponent(slug)}/translations/${encodeURIComponent(lang)}`);
+  if (!res || !res.ok) return null;
+  return (await res.json()) as ArticleTranslation;
+}
