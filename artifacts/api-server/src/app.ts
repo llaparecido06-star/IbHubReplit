@@ -154,6 +154,15 @@ app.use("/api", (req: Request, res: Response, next: NextFunction) => {
   // unauthenticated share previews and search-engine crawlers can read wines.
   // All mutations (POST /wines, POST /wines/:id/reviews, etc.) still require auth.
   if (req.method === "GET" && req.path.startsWith("/wines")) return next();
+  // Public article reads: GET /articles/** is allowed without auth so share links
+  // work for non-members (content gate is enforced on the frontend). Endpoints
+  // that expose user-specific data (/mine, /my-identities) still require auth.
+  if (
+    req.method === "GET" &&
+    req.path.startsWith("/articles") &&
+    !req.path.startsWith("/articles/mine") &&
+    !req.path.startsWith("/articles/my-identities")
+  ) return next();
   return requireBearerToken(req, res, next);
 });
 

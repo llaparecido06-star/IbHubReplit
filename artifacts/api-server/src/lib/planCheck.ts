@@ -13,6 +13,21 @@ const supabaseAnon = createClient(supabaseUrl, supabaseAnonKey, {
 });
 
 /**
+ * Tries to resolve the authenticated user ID from the Authorization header.
+ * Returns null (WITHOUT sending a 401) if the header is missing or the token
+ * is invalid. Use this for endpoints that are publicly accessible but still
+ * want to know who the caller is when a token is present.
+ */
+export async function resolveUserIdOptional(req: Request): Promise<string | null> {
+  const authHeader = req.headers.authorization;
+  if (!authHeader?.startsWith("Bearer ")) return null;
+  const token = authHeader.slice(7);
+  const { data, error } = await supabaseAnon.auth.getUser(token);
+  if (error || !data?.user) return null;
+  return data.user.id;
+}
+
+/**
  * Resolves the authenticated user ID from the Authorization header.
  * Returns the user ID or null (and sends a 401 response) on failure.
  */

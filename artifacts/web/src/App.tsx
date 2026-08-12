@@ -330,7 +330,7 @@ function Router() {
         <PrivateRoute component={ArticleComposerPage} />
       </Route>
       <Route path="/app/artigos/:slug">
-        <PrivateRoute component={ArticleDetailPage} />
+        <ArticleDetailPage />
       </Route>
       <Route path="/app/artigos">
         <PrivateRoute component={ArticlesPage} />

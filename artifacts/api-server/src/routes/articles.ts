@@ -1,6 +1,6 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { createClient } from "@supabase/supabase-js";
-import { resolveUserId } from "../lib/planCheck.js";
+import { resolveUserId, resolveUserIdOptional } from "../lib/planCheck.js";
 
 const router: IRouter = Router();
 
@@ -320,10 +320,11 @@ router.get("/search/articles", async (req: Request, res: Response): Promise<void
 
 /* ─── Detail & views ───────────────────────────────────────────────────── */
 
-/** GET /articles/:slug — full article. Drafts only visible to their author. */
+/** GET /articles/:slug — full article. Publicly readable when published; drafts only visible to their author. */
 router.get("/articles/:slug", async (req: Request, res: Response): Promise<void> => {
-  const userId = await resolveUserId(req, res);
-  if (!userId) return;
+  // Optional auth — unauthenticated visitors can read published articles (content
+  // gate is handled on the frontend). Drafts remain hidden to non-authors.
+  const userId = await resolveUserIdOptional(req);
 
   const { data, error } = await supabaseAdmin
     .from("articles")
@@ -333,12 +334,16 @@ router.get("/articles/:slug", async (req: Request, res: Response): Promise<void>
   if (error) { res.status(500).json({ error: error.message }); return; }
   if (!data) { res.status(404).json({ error: "Artigo não encontrado" }); return; }
 
-  const profile = await fetchProfileByAuthId(userId);
-  const myIds = new Set([userId, profile?.id, profile?.user_id].filter(Boolean));
-  const isAuthor = myIds.has((data as any).author_id);
-  const { data: adminRow } = await supabaseAdmin
-    .from("profiles").select("is_admin").or(`id.eq.${userId},user_id.eq.${userId}`).limit(1).maybeSingle();
-  const isAdmin = !!(adminRow as any)?.is_admin;
+  let isAuthor = false;
+  let isAdmin  = false;
+  if (userId) {
+    const profile = await fetchProfileByAuthId(userId);
+    const myIds = new Set([userId, profile?.id, profile?.user_id].filter(Boolean));
+    isAuthor = myIds.has((data as any).author_id);
+    const { data: adminRow } = await supabaseAdmin
+      .from("profiles").select("is_admin").or(`id.eq.${userId},user_id.eq.${userId}`).limit(1).maybeSingle();
+    isAdmin = !!(adminRow as any)?.is_admin;
+  }
 
   if (!(data as any).published_at && !isAuthor && !isAdmin) {
     res.status(404).json({ error: "Artigo não encontrado" });

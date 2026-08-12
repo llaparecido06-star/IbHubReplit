@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { useLocation, useParams } from "wouter";
 import { AppShell } from "@/components/layout/AppShell";
 import { sanitizeHtml } from "@/lib/sanitizeHtml";
+import { useAuth } from "@/context/AuthContext";
 import {
   fetchArticle, registerArticleView, fetchArticlesByAuthor,
   ARTICLE_SHARE_BASE, type ArticleDetail, type ArticleListItem,
@@ -76,6 +77,112 @@ export function ArticleView({ article, isAuthor }: { article: ArticleDetail | Ar
   );
 }
 
+/** Minimal public header shown to visitors who aren't logged in. */
+function PublicArticleShell({ children }: { children: React.ReactNode }) {
+  const [, setLocation] = useLocation();
+  return (
+    <div style={{ minHeight: "100vh", background: BG }}>
+      <div style={{ background: NAVY, padding: "0 24px", height: 56, display: "flex", alignItems: "center", justifyContent: "space-between", position: "sticky", top: 0, zIndex: 40 }}>
+        <div onClick={() => setLocation("/")} style={{ cursor: "pointer", fontSize: 22, fontWeight: 900, color: GOLD, letterSpacing: -0.5 }}>
+          ib<span style={{ color: WHITE }}>hub</span>
+        </div>
+        <div style={{ display: "flex", gap: 10 }}>
+          <button onClick={() => setLocation("/login")} style={{ padding: "7px 16px", borderRadius: 8, border: `1px solid ${GOLD}40`, background: "transparent", color: GOLD, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>
+            Entrar
+          </button>
+          <button onClick={() => setLocation("/cadastro")} style={{ padding: "7px 16px", borderRadius: 8, border: "none", background: GOLD, color: WHITE, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>
+            Criar conta grátis
+          </button>
+        </div>
+      </div>
+      <div style={{ maxWidth: 760, margin: "0 auto", padding: "32px 16px 60px" }}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** Inline gate card shown below the faded content preview. */
+function ContentGate() {
+  const [, setLocation] = useLocation();
+  return (
+    <div style={{
+      textAlign: "center", padding: "36px 24px 32px",
+      background: WHITE, border: `1px solid ${BORDER}`, borderRadius: "0 0 16px 16px",
+      boxShadow: "0 4px 24px rgba(13,27,42,0.08)",
+    }}>
+      <div style={{ width: 52, height: 52, borderRadius: "50%", background: `${GOLD}18`, display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 14px", fontSize: 24 }}>📰</div>
+      <div style={{ fontSize: 21, fontWeight: 900, color: NAVY, marginBottom: 8 }}>Continue lendo gratuitamente</div>
+      <div style={{ fontSize: 14, color: MUTED, marginBottom: 26, lineHeight: 1.6, maxWidth: 380, margin: "0 auto 26px" }}>
+        Cadastre-se para ler artigos completos, acompanhar especialistas e ficar por dentro do mercado de vinhos.
+      </div>
+      <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
+        <button
+          onClick={() => setLocation("/cadastro")}
+          style={{ padding: "12px 28px", borderRadius: 10, border: "none", background: GOLD, color: WHITE, fontSize: 15, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}
+        >
+          Criar conta grátis
+        </button>
+        <button
+          onClick={() => setLocation("/login")}
+          style={{ padding: "12px 24px", borderRadius: 10, border: `1px solid ${BORDER}`, background: WHITE, color: NAVY, fontSize: 15, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}
+        >
+          Já tenho conta
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Article header rendered for public (non-authenticated) visitors. */
+function PublicArticleHeader({ article }: { article: ArticleDetail }) {
+  const [, setLocation] = useLocation();
+  const a = article.author;
+  const authorHref = a.is_company ? `/app/empresa/${a.company_page_id ?? a.id}` : `/app/usuario/${a.id}`;
+  return (
+    <article style={{ maxWidth: 760, margin: "0 auto" }}>
+      <style>{ARTICLE_TYPO_CSS}</style>
+      {article.cover_url && (
+        <img src={article.cover_url} alt={article.title} style={{ width: "100%", maxHeight: 420, objectFit: "cover", borderRadius: "16px 16px 0 0", marginBottom: 0, display: "block" }} />
+      )}
+      <div style={{ background: WHITE, border: `1px solid ${BORDER}`, borderBottom: "none", borderRadius: article.cover_url ? "0" : "16px 16px 0 0", padding: "24px 28px 20px" }}>
+        {!!article.tags?.length && (
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 14 }}>
+            {article.tags.map((t) => (
+              <span key={t} style={{ fontSize: 12, fontWeight: 600, color: GOLD, background: `${GOLD}15`, borderRadius: 6, padding: "3px 10px" }}>{t}</span>
+            ))}
+          </div>
+        )}
+        <div
+          onClick={() => setLocation(authorHref)}
+          style={{ display: "inline-flex", alignItems: "center", gap: 10, cursor: "pointer", marginBottom: 14 }}
+        >
+          {a.avatar_url ? (
+            <img src={a.avatar_url} alt={a.name ?? ""} style={{ width: 36, height: 36, borderRadius: "50%", objectFit: "cover" }} />
+          ) : (
+            <span style={{ width: 36, height: 36, borderRadius: "50%", background: a.is_company ? GOLD : NAVY, color: WHITE, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, fontWeight: 700 }}>
+              {(a.name?.[0] ?? "?").toUpperCase()}
+            </span>
+          )}
+          <div>
+            <div style={{ fontSize: 14, fontWeight: 700, color: NAVY }}>{a.name ?? "Autor"}</div>
+            <div style={{ fontSize: 12, color: MUTED }}>{a.is_company ? "Empresa" : "Autor"}</div>
+          </div>
+        </div>
+        <h1 style={{ fontSize: 30, fontWeight: 900, color: NAVY, margin: "0 0 10px", lineHeight: 1.2 }}>{article.title}</h1>
+        <div style={{ fontSize: 13, color: MUTED }}>
+          {formatDate(article.published_at)} · {article.read_time_minutes} min de leitura
+        </div>
+      </div>
+      {/* Partial content preview with fade */}
+      <div style={{ position: "relative", maxHeight: 360, overflow: "hidden", background: WHITE, border: `1px solid ${BORDER}`, borderTop: "none", padding: "20px 28px 0" }}>
+        <div className="article-body" dangerouslySetInnerHTML={{ __html: sanitizeHtml(article.content) }} />
+        <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: 220, background: `linear-gradient(to bottom, transparent, ${WHITE})`, pointerEvents: "none" }} />
+      </div>
+    </article>
+  );
+}
+
 function ShareMenu({ title, slug }: { title: string; slug: string }) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -125,6 +232,9 @@ function MiniCard({ article }: { article: ArticleListItem }) {
 export default function ArticleDetailPage() {
   const { slug } = useParams<{ slug: string }>();
   const [, setLocation] = useLocation();
+  const { session } = useAuth();
+  const isAuthenticated = !!session;
+
   const [article, setArticle] = useState<ArticleDetail | null>(null);
   const [isAuthor, setIsAuthor] = useState(false);
   const [more, setMore] = useState<ArticleListItem[]>([]);
@@ -142,9 +252,10 @@ export default function ArticleDetailPage() {
         setIsAuthor(r.is_author);
         if (viewedRef.current !== slug) {
           viewedRef.current = slug;
+          // View registration requires auth — silent failure for public visitors.
           registerArticleView(slug).catch(() => {});
         }
-        // Recommendations are optional — failure must NOT replace the article view.
+        // Recommendations optional — failure must NOT replace article view.
         fetchArticlesByAuthor(r.article.author_id, { limit: 3, exclude: slug })
           .then((rec) => setMore(rec?.articles ?? []))
           .catch(() => {});
@@ -153,6 +264,28 @@ export default function ArticleDetailPage() {
       .finally(() => setLoading(false));
   }, [slug]);
 
+  // ── Public / unauthenticated view ──────────────────────────────────────────
+  if (!isAuthenticated) {
+    return (
+      <PublicArticleShell>
+        {loading ? (
+          <div style={{ textAlign: "center", padding: 60, color: MUTED }}>⏳ Carregando…</div>
+        ) : notFound || !article ? (
+          <div style={{ textAlign: "center", padding: "60px 24px", color: MUTED, backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 16 }}>
+            <div style={{ fontSize: 40, marginBottom: 12 }}>😕</div>
+            <div style={{ fontSize: 15, fontWeight: 700, color: NAVY }}>Artigo não encontrado</div>
+          </div>
+        ) : (
+          <>
+            <PublicArticleHeader article={article} />
+            <ContentGate />
+          </>
+        )}
+      </PublicArticleShell>
+    );
+  }
+
+  // ── Authenticated view (full article) ──────────────────────────────────────
   return (
     <AppShell>
       <div style={{ maxWidth: 760, margin: "0 auto", padding: "24px 16px 60px" }}>
