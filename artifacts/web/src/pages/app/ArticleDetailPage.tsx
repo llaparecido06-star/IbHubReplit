@@ -251,6 +251,9 @@ export default function ArticleDetailPage() {
 
   useEffect(() => {
     if (!slug) return;
+    // `cancelled` prevents stale async results from a prior slug applying to
+    // the current article when the user navigates quickly between articles.
+    let cancelled = false;
     setLoading(true);
     setNotFound(false);
     setActiveLang("pt");
@@ -258,6 +261,7 @@ export default function ArticleDetailPage() {
     setTransLangs([]);
     fetchArticle(slug)
       .then((r) => {
+        if (cancelled) return;
         setArticle(r.article);
         setIsAuthor(r.is_author);
         if (viewedRef.current !== slug) {
@@ -265,15 +269,33 @@ export default function ArticleDetailPage() {
           // View registration requires auth — silent failure for public visitors.
           registerArticleView(slug).catch(() => {});
         }
-        // Load available translations (non-blocking).
-        fetchArticleTranslationLanguages(slug).then(setTransLangs).catch(() => {});
+        // Load available translations; auto-select the browser's language if a
+        // matching translation exists (e.g. navigator.language "en-US" → "en").
+        fetchArticleTranslationLanguages(slug)
+          .then((langs) => {
+            if (cancelled) return;
+            setTransLangs(langs);
+            if (!langs.length) return;
+            const browserLang = (navigator.language ?? "").toLowerCase().split("-")[0];
+            const supported = ["en", "es", "fr", "it"];
+            if (!supported.includes(browserLang) || !langs.includes(browserLang)) return;
+            // Browser language has a translation — load it automatically.
+            setActiveLang(browserLang);
+            setTransLoading(true);
+            fetchArticleTranslation(slug, browserLang)
+              .then((t) => { if (!cancelled) setTranslation(t); })
+              .catch(() => { if (!cancelled) setTranslation(null); })
+              .finally(() => { if (!cancelled) setTransLoading(false); });
+          })
+          .catch(() => {});
         // Recommendations optional — failure must NOT replace article view.
         fetchArticlesByAuthor(r.article.author_id, { limit: 3, exclude: slug })
-          .then((rec) => setMore(rec?.articles ?? []))
+          .then((rec) => { if (!cancelled) setMore(rec?.articles ?? []); })
           .catch(() => {});
       })
-      .catch(() => setNotFound(true))
-      .finally(() => setLoading(false));
+      .catch(() => { if (!cancelled) setNotFound(true); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
   }, [slug]);
 
   const switchLang = async (lang: string) => {
