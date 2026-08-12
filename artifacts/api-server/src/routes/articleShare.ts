@@ -122,7 +122,7 @@ function buildArticleMeta(article: ArticleRow, baseUrl: string): PostMeta {
 
 // ─── Route ───────────────────────────────────────────────────────────────────
 
-router.get("/app/artigos/:slug", async (req: Request, res: Response): Promise<void> => {
+router.get("/artigo/:slug", async (req: Request, res: Response): Promise<void> => {
   const rawSlug = req.params["slug"];
   const slug = typeof rawSlug === "string" ? rawSlug : Array.isArray(rawSlug) ? rawSlug[0] : undefined;
 

@@ -332,6 +332,10 @@ function Router() {
       <Route path="/app/artigos/:slug">
         <ArticleDetailPage />
       </Route>
+      {/* Share link landing: /artigo/:slug → renders article (same page, canonical SPA path) */}
+      <Route path="/artigo/:slug">
+        <ArticleDetailPage />
+      </Route>
       <Route path="/app/artigos">
         <PrivateRoute component={ArticlesPage} />
       </Route>

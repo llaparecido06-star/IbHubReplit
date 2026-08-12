@@ -2,7 +2,7 @@ import { getCachedSession } from "@/lib/supabase";
 
 const apiBase = (import.meta.env.VITE_API_URL as string | undefined) ?? `${window.location.origin}/api`;
 
-export const ARTICLE_SHARE_BASE = "https://www.ibhub.com.br/app/artigos";
+export const ARTICLE_SHARE_BASE = "https://www.ibhub.com.br/artigo";
 
 export interface ArticleAuthor {
   id: string;
