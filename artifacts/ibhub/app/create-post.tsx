@@ -394,44 +394,8 @@ export default function CreatePostScreen() {
         {/* ── Normal post ── */}
         {mode === "normal" && (
           <>
-            <MentionInput
-              style={[styles.textInput, { color: colors.foreground }]}
-              placeholder={t("create_post_screen.placeholder_post")}
-              placeholderTextColor={colors.mutedForeground}
-              multiline
-              value={content}
-              onChangeText={setContent}
-              autoFocus={!IS_WEB}
-              suggestionsPlacement="above"
-            />
-
-            {showLocationInput && (
-              <View style={[styles.locationRow, { borderColor: colors.border, backgroundColor: colors.secondary }]}>
-                <Feather name="map-pin" size={15} color={colors.gold} />
-                <TextInput
-                  style={[styles.locationInput, { color: colors.foreground }]}
-                  placeholder={t("create_post_screen.location_placeholder")}
-                  placeholderTextColor={colors.mutedForeground}
-                  value={location}
-                  onChangeText={setLocation}
-                  returnKeyType="done"
-                  maxLength={80}
-                />
-                {gpsLoading ? (
-                  <ActivityIndicator size="small" color={colors.gold} />
-                ) : (
-                  <TouchableOpacity onPress={handleGpsLocation} style={styles.gpsBtn}>
-                    <Feather name="crosshair" size={17} color={colors.gold} />
-                  </TouchableOpacity>
-                )}
-                {location.length > 0 && !gpsLoading && (
-                  <TouchableOpacity onPress={() => setLocation("")}>
-                    <Feather name="x" size={15} color={colors.mutedForeground} />
-                  </TouchableOpacity>
-                )}
-              </View>
-            )}
-
+            {/* Media previews sit ABOVE the text so the input is always
+                visible and reachable — images never push the text off screen */}
             {videoUri && (
               <View style={[styles.videoPreviewWrap, { borderRadius: colors.radius ?? 10 }]}>
                 <AutoPlayVideoPreview uri={videoUri} style={styles.videoPreview} />
@@ -460,6 +424,46 @@ export default function CreatePostScreen() {
                   </TouchableOpacity>
                 )}
               </ScrollView>
+            )}
+
+            {/* Text input always below media — always in view */}
+            <MentionInput
+              style={[styles.textInput, { color: colors.foreground }]}
+              containerStyle={styles.textInputContainer}
+              placeholder={t("create_post_screen.placeholder_post")}
+              placeholderTextColor={colors.mutedForeground}
+              multiline
+              value={content}
+              onChangeText={setContent}
+              autoFocus={!IS_WEB}
+              suggestionsPlacement="below"
+            />
+
+            {showLocationInput && (
+              <View style={[styles.locationRow, { borderColor: colors.border, backgroundColor: colors.secondary }]}>
+                <Feather name="map-pin" size={15} color={colors.gold} />
+                <TextInput
+                  style={[styles.locationInput, { color: colors.foreground }]}
+                  placeholder={t("create_post_screen.location_placeholder")}
+                  placeholderTextColor={colors.mutedForeground}
+                  value={location}
+                  onChangeText={setLocation}
+                  returnKeyType="done"
+                  maxLength={80}
+                />
+                {gpsLoading ? (
+                  <ActivityIndicator size="small" color={colors.gold} />
+                ) : (
+                  <TouchableOpacity onPress={handleGpsLocation} style={styles.gpsBtn}>
+                    <Feather name="crosshair" size={17} color={colors.gold} />
+                  </TouchableOpacity>
+                )}
+                {location.length > 0 && !gpsLoading && (
+                  <TouchableOpacity onPress={() => setLocation("")}>
+                    <Feather name="x" size={15} color={colors.mutedForeground} />
+                  </TouchableOpacity>
+                )}
+              </View>
             )}
 
             <View style={styles.hashtagSection}>
@@ -668,6 +672,7 @@ const styles = StyleSheet.create({
   authorName: { fontSize: 15, fontWeight: "700" },
   audienceBtn: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 3, alignSelf: "flex-start" },
   textInput: { fontSize: 17, lineHeight: 25, minHeight: 120 },
+  textInputContainer: { minHeight: 120 },
   locationRow: { flexDirection: "row", alignItems: "center", gap: 8, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, marginBottom: 12 },
   locationInput: { flex: 1, fontSize: 14 },
   gpsBtn: { padding: 2 },
