@@ -401,7 +401,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    // ── Referral deep link: ibhub://cadastro?ref=CODE or any URL with ?ref= ──
+    // ── Referral deep link + UTM attribution ─────────────────────────────────
+    // Handles ibhub://cadastro?ref=CODE and any URL carrying ?utm_* params.
+    // Both are stored in AsyncStorage and consumed at sign-up time.
     try {
       const parsed = Linking.parse(url);
       const ref = parsed.queryParams?.ref;
@@ -409,8 +411,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         await AsyncStorage.setItem("pending_invite_code", ref.trim().toUpperCase());
         console.log("[handleDeepLink] Referral code saved:", ref.trim().toUpperCase());
       }
+      // UTM campaign attribution — persist for up to 30 days.
+      const utmKeys = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content"] as const;
+      const utm: Record<string, string | number> = {};
+      for (const key of utmKeys) {
+        const val = parsed.queryParams?.[key];
+        if (val && typeof val === "string" && val.trim()) {
+          utm[key.replace("utm_", "")] = val.trim();
+        }
+      }
+      if (utm.source || utm.medium || utm.campaign) {
+        utm.ref_page = url;
+        utm.captured_at = Date.now();
+        await AsyncStorage.setItem("signup_utm", JSON.stringify(utm));
+        console.log("[handleDeepLink] UTM params saved:", utm);
+      }
     } catch (e) {
-      console.warn("[handleDeepLink] Could not parse referral from URL:", e);
+      console.warn("[handleDeepLink] Could not parse URL params:", e);
     }
   }, []);
 

@@ -92,6 +92,8 @@ import { FeatureFlagsProvider, useFeatureFlags } from "@/context/FeatureFlagsCon
 import MaintenancePage from "@/pages/MaintenancePage";
 import { supabase } from "@/lib/supabase";
 import { useEffect } from "react";
+import { captureUtm } from "@/lib/utm";
+import AdminCampanhas from "@/pages/admin/AdminCampanhas";
 
 const queryClient = new QueryClient();
 
@@ -207,6 +209,7 @@ const ADMIN_SUB_ROUTES: Record<string, React.ComponentType> = {
   "/admin/empresas-crm":          AdminEmpresasCRM,
   "/admin/creditos-mercado":      AdminCreditsMercado,
   "/admin/wine-import":           WineImportPage,
+  "/admin/campanhas":             AdminCampanhas,
 };
 
 function AdminSubRouter() {
@@ -259,6 +262,10 @@ function MaintenanceGuard({ children }: { children: React.ReactNode }) {
 }
 
 function Router() {
+  // Capture UTM params on app boot so campaign attribution is available at
+  // sign-up time even if the user navigates away from the landing URL first.
+  useEffect(() => { captureUtm(); }, []);
+
   return (
     <MaintenanceGuard>
     <Switch>

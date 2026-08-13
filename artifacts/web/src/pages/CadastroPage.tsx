@@ -2,6 +2,7 @@ import { useState, useCallback, useRef, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
 import { supabase, getCachedSession } from "@/lib/supabase";
+import { getStoredUtm, clearStoredUtm } from "@/lib/utm";
 
 /** Resolve a referral/campaign code server-side (bypasses RLS, checks admin links first). */
 async function applyCodeViaApi(userId: string, code: string): Promise<void> {
@@ -235,6 +236,7 @@ export default function CadastroPage() {
           setLoadingMsg("Finalizando perfil...");
         }
 
+        const utm = getStoredUtm();
         await supabase.from("profiles").upsert({
           id: currentUser.id,
           username: username.toLowerCase().trim(),
@@ -242,12 +244,20 @@ export default function CadastroPage() {
           company: company.trim() || null,
           position: role.trim() || null,
           plan: "comunidade_ideal_bi",
+          platform: "web",
           ...(avatarUrl ? { avatar_url: avatarUrl } : {}),
+          ...(utm?.source   ? { signup_utm_source:   utm.source   } : {}),
+          ...(utm?.medium   ? { signup_utm_medium:   utm.medium   } : {}),
+          ...(utm?.campaign ? { signup_utm_campaign: utm.campaign } : {}),
+          ...(utm?.term     ? { signup_utm_term:     utm.term     } : {}),
+          ...(utm?.content  ? { signup_utm_content:  utm.content  } : {}),
+          ...(utm?.ref_page ? { signup_ref_page:     utm.ref_page } : {}),
         }, { onConflict: "id" });
 
         if (inviteCode.trim()) {
           await applyCodeViaApi(currentUser.id, inviteCode.trim());
         }
+        clearStoredUtm();
 
         await refreshProfileByUserId(currentUser.id);
       }

@@ -149,14 +149,19 @@ export default function RegisterScreen() {
   const [loading, setLoading] = useState(false);
   const [loadingMsg, setLoadingMsg] = useState("Criando conta...");
   const [error, setError] = useState<string | null>(null);
+  const [pendingUtm, setPendingUtm] = useState<Record<string, string> | null>(null);
 
   const usernameTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const emailTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Pre-fill invite code saved by a referral deep link (ibhub://cadastro?ref=CODE)
+  // Pre-fill invite code and UTM data saved by deep links / previous sessions.
   useEffect(() => {
     AsyncStorage.getItem("pending_invite_code").then((code) => {
       if (code && code.trim()) setInviteCode(code.trim().toUpperCase());
+    }).catch(() => {});
+    AsyncStorage.getItem("signup_utm").then((raw) => {
+      if (!raw) return;
+      try { setPendingUtm(JSON.parse(raw)); } catch { /* ignore */ }
     }).catch(() => {});
   }, []);
 
@@ -386,7 +391,14 @@ export default function RegisterScreen() {
           position:           role.trim() || null,
           certifications:     certifications.length > 0 ? certifications : [],
           plan:               "comunidade_ideal_bi",
+          platform:           Platform.OS,
           ...(avatarUrl ? { avatar_url: avatarUrl } : {}),
+          ...(pendingUtm?.source   ? { signup_utm_source:   pendingUtm.source   } : {}),
+          ...(pendingUtm?.medium   ? { signup_utm_medium:   pendingUtm.medium   } : {}),
+          ...(pendingUtm?.campaign ? { signup_utm_campaign: pendingUtm.campaign } : {}),
+          ...(pendingUtm?.term     ? { signup_utm_term:     pendingUtm.term     } : {}),
+          ...(pendingUtm?.content  ? { signup_utm_content:  pendingUtm.content  } : {}),
+          ...(pendingUtm?.ref_page ? { signup_ref_page:     pendingUtm.ref_page } : {}),
         }, { onConflict: "id" });
 
         if (upsertError) {
@@ -402,6 +414,8 @@ export default function RegisterScreen() {
         if (inviteCode.trim()) {
           await applyReferralCode(currentUser.id, inviteCode.trim());
         }
+        // Clear UTM data — only needed at sign-up, not after
+        AsyncStorage.removeItem("signup_utm").catch(() => {});
 
         // Reload profile so avatar appears immediately in header/tabs
         await refreshProfileByUserId(currentUser.id);
