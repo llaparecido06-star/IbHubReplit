@@ -2758,11 +2758,17 @@ function MarketPostCardMobile({ post: initialPost, userId, onLikeToggle, colors,
           style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 14, paddingTop: 8 }}
         >
           <View style={{ flexDirection: "row", gap: -4 }}>
-            {REACTIONS.slice(0, 3).map(r => (
-              <View key={r.type} style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: "#fff", borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center" }}>
-                <Text style={{ fontSize: 9 }}>{r.emoji}</Text>
-              </View>
-            ))}
+            {(post.top_reaction_types?.length
+              ? post.top_reaction_types.slice(0, 3)
+              : REACTIONS.slice(0, 3).map(r => r.type)
+            ).map(type => {
+              const r = REACTIONS.find(x => x.type === type);
+              return r ? (
+                <View key={type} style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: "#fff", borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center" }}>
+                  <Text style={{ fontSize: 9 }}>{r.emoji}</Text>
+                </View>
+              ) : null;
+            })}
           </View>
           <Text style={{ fontSize: 12, color: colors.mutedForeground }}>
             {t("mercado_screen.post_react", { count: post.likes_count })} · {t("mercado_screen.post_see_reactions")}

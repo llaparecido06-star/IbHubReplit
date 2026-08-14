@@ -329,6 +329,8 @@ export interface MarketPost {
   comments_count: number;
   user_liked: boolean;
   reaction_type?: string | null;
+  /** Distinct reaction types used on this post — drives the emoji summary bar. */
+  top_reaction_types?: string[];
   user_poll_votes?: string[] | null;
   author?: {
     id: string;

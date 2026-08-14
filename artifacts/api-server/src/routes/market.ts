@@ -63,7 +63,32 @@ router.get("/market/posts", async (req: Request, res: Response): Promise<void> =
     return;
   }
 
-  res.json({ posts: data ?? [] });
+  const posts = data ?? [];
+
+  // Fetch the distinct reaction types used per post so the client can render
+  // the correct emoji summary (e.g. 🍷⭐ instead of always 🍷👏⭐).
+  let reactionTypesMap = new Map<string, string[]>();
+  if (posts.length > 0) {
+    const postIds = posts.map((p: any) => p.id as string);
+    const { data: reactionRows } = await supabaseAdmin
+      .from("market_post_likes")
+      .select("post_id, reaction_type")
+      .in("post_id", postIds);
+    if (reactionRows) {
+      for (const row of reactionRows as { post_id: string; reaction_type: string }[]) {
+        const arr = reactionTypesMap.get(row.post_id) ?? [];
+        if (!arr.includes(row.reaction_type)) arr.push(row.reaction_type);
+        reactionTypesMap.set(row.post_id, arr);
+      }
+    }
+  }
+
+  res.json({
+    posts: posts.map((p: any) => ({
+      ...p,
+      top_reaction_types: reactionTypesMap.get(p.id as string) ?? [],
+    })),
+  });
 });
 
 /**
@@ -201,19 +226,39 @@ router.get("/market/posts/:id/likers", async (req: Request, res: Response): Prom
     likes.map((l: any) => [l.user_id as string, (l.reaction_type as string) ?? "saude"])
   );
 
-  const { data: profiles } = await supabaseAdmin
+  // Try joining via user_id first (standard), fall back to id if that column
+  // isn't populated for older profile rows. Errors are logged, never swallowed.
+  let { data: profiles, error: profilesErr } = await supabaseAdmin
     .from("profiles")
-    .select("user_id, full_name, avatar_url, position, company")
+    .select("id, user_id, full_name, avatar_url, position, headline")
     .in("user_id", userIds);
 
-  const likers = (profiles ?? []).map((p: any) => ({
-    id: p.user_id,
-    full_name: p.full_name,
-    avatar_url: p.avatar_url,
-    position: p.position,
-    company: p.company,
-    reaction_type: reactionMap.get(p.user_id as string) ?? "saude",
-  }));
+  if (profilesErr || !profiles?.length) {
+    if (profilesErr) {
+      console.error("[likers] user_id join failed, retrying by id:", profilesErr.message);
+    }
+    const { data: profilesById, error: profilesByIdErr } = await supabaseAdmin
+      .from("profiles")
+      .select("id, user_id, full_name, avatar_url, position, headline")
+      .in("id", userIds);
+    if (profilesByIdErr) {
+      console.error("[likers] id join also failed:", profilesByIdErr.message);
+    }
+    profiles = profilesById ?? [];
+  }
+
+  const likers = (profiles ?? []).map((p: any) => {
+    // Use whichever key is in the reactionMap (user_id preferred, id fallback)
+    const uid = reactionMap.has(p.user_id) ? (p.user_id as string) : (p.id as string);
+    return {
+      id: p.user_id ?? p.id,
+      full_name: p.full_name ?? null,
+      avatar_url: p.avatar_url ?? null,
+      position: p.position ?? p.headline ?? null,
+      company: null,
+      reaction_type: reactionMap.get(uid) ?? "saude",
+    };
+  });
 
   res.json({ likers });
 });
