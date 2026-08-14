@@ -452,7 +452,8 @@ function CreatePostModal({ profile, userId, companyPageId, companyName, companyA
           return (
             <div style={{
               display: "flex", gap: isMobile ? 6 : 4,
-              padding: isMobile ? "12px 16px 0" : "12px 20px 0",
+              paddingTop: 12,
+              paddingLeft: isMobile ? 16 : 20,
               overflowX: "auto",
               scrollbarWidth: "none",
               justifyContent: isMobile ? "center" : "flex-start",
@@ -461,7 +462,7 @@ function CreatePostModal({ profile, userId, companyPageId, companyName, companyA
                 <button key={t.key} onClick={() => setTab(t.key)} style={{
                   display: "flex", alignItems: "center", gap: 5,
                   padding: isMobile ? "8px 16px" : "6px 14px",
-                  borderRadius: 20, fontSize: isMobile ? 13 : 13, fontWeight: tab === t.key ? 700 : 500,
+                  borderRadius: 20, fontSize: 13, fontWeight: tab === t.key ? 700 : 500,
                   border: `1px solid ${tab === t.key ? GOLD : BORDER}`,
                   backgroundColor: tab === t.key ? `${GOLD}15` : WHITE,
                   color: tab === t.key ? GOLD : MUTED, cursor: "pointer", whiteSpace: "nowrap",
@@ -471,6 +472,8 @@ function CreatePostModal({ profile, userId, companyPageId, companyName, companyA
                   {t.label}
                 </button>
               ))}
+              {/* Trailing spacer — padding-right is ignored in scrollable flex containers */}
+              <div style={{ minWidth: isMobile ? 16 : 20, flexShrink: 0 }} />
             </div>
           );
         })()}
