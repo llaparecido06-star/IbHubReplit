@@ -52,6 +52,133 @@ function groupProfiles(profiles: CampaignProfile[]): GroupedCampaign[] {
   return Array.from(map.values()).sort((a, b) => b.count - a.count);
 }
 
+/* ── UTM Link Builder ──────────────────────────────────────────────────────── */
+function UtmBuilder({ onClose }: { onClose: () => void }) {
+  const [baseUrl, setBaseUrl] = useState("https://www.ibhub.com.br/app/artigos/");
+  const [source, setSource] = useState("instagram");
+  const [medium, setMedium] = useState("stories");
+  const [campaign, setCampaign] = useState("");
+  const [term, setTerm] = useState("");
+  const [content, setContent] = useState("");
+  const [copied, setCopied] = useState(false);
+
+  const build = () => {
+    const params: string[] = [];
+    if (source.trim())   params.push(`utm_source=${encodeURIComponent(source.trim())}`);
+    if (medium.trim())   params.push(`utm_medium=${encodeURIComponent(medium.trim())}`);
+    if (campaign.trim()) params.push(`utm_campaign=${encodeURIComponent(campaign.trim())}`);
+    if (content.trim())  params.push(`utm_content=${encodeURIComponent(content.trim())}`);
+    if (term.trim())     params.push(`utm_term=${encodeURIComponent(term.trim())}`);
+    const base = baseUrl.trim().replace(/\?.*$/, "");
+    return params.length ? `${base}?${params.join("&")}` : base;
+  };
+
+  const finalUrl = build();
+  const isReady = source.trim() && campaign.trim();
+
+  const copy = () => {
+    navigator.clipboard.writeText(finalUrl).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  };
+
+  return (
+    <div style={{
+      position: "fixed", inset: 0, zIndex: 1000,
+      background: "rgba(0,0,0,0.45)", display: "flex", alignItems: "center", justifyContent: "center",
+    }} onClick={onClose}>
+      <div
+        onClick={(e) => e.stopPropagation()}
+        style={{ background: "#fff", borderRadius: 16, width: "100%", maxWidth: 620, padding: 32, boxShadow: "0 20px 60px rgba(0,0,0,0.18)" }}
+      >
+        {/* Header */}
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
+          <div>
+            <div style={{ fontSize: 18, fontWeight: 800, color: NAVY }}>🔗 Gerador de Link UTM</div>
+            <div style={{ fontSize: 13, color: "#6b7280", marginTop: 2 }}>
+              Crie links rastreados para suas campanhas
+            </div>
+          </div>
+          <button onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 20, color: "#9ca3af", lineHeight: 1 }}>✕</button>
+        </div>
+
+        {/* Fields */}
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, marginBottom: 14 }}>
+          <div style={{ gridColumn: "1 / -1" }}>
+            <label style={labelStyle}>URL base *</label>
+            <input value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)}
+              placeholder="https://www.ibhub.com.br/app/artigos/meu-artigo"
+              style={{ ...inputStyle, width: "100%", boxSizing: "border-box" }} />
+          </div>
+          <div>
+            <label style={labelStyle}>Fonte (utm_source) *</label>
+            <select value={source} onChange={(e) => setSource(e.target.value)} style={{ ...inputStyle, width: "100%" }}>
+              {["instagram", "facebook", "whatsapp", "linkedin", "email", "twitter", "google", "youtube", "outro"].map(s => (
+                <option key={s} value={s}>{s}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label style={labelStyle}>Canal (utm_medium) *</label>
+            <select value={medium} onChange={(e) => setMedium(e.target.value)} style={{ ...inputStyle, width: "100%" }}>
+              {["stories", "feed", "post", "bio", "email", "newsletter", "dm", "grupo", "cpc", "organic", "outro"].map(m => (
+                <option key={m} value={m}>{m}</option>
+              ))}
+            </select>
+          </div>
+          <div style={{ gridColumn: "1 / -1" }}>
+            <label style={labelStyle}>Nome da campanha (utm_campaign) *</label>
+            <input value={campaign} onChange={(e) => setCampaign(e.target.value)}
+              placeholder="ex: lancamento-artigo-julho"
+              style={{ ...inputStyle, width: "100%", boxSizing: "border-box" }} />
+          </div>
+          <div>
+            <label style={labelStyle}>Conteúdo (utm_content) <span style={{ color: "#9ca3af" }}>opcional</span></label>
+            <input value={content} onChange={(e) => setContent(e.target.value)}
+              placeholder="ex: banner-topo"
+              style={{ ...inputStyle, width: "100%", boxSizing: "border-box" }} />
+          </div>
+          <div>
+            <label style={labelStyle}>Palavra-chave (utm_term) <span style={{ color: "#9ca3af" }}>opcional</span></label>
+            <input value={term} onChange={(e) => setTerm(e.target.value)}
+              placeholder="ex: vinho exportacao"
+              style={{ ...inputStyle, width: "100%", boxSizing: "border-box" }} />
+          </div>
+        </div>
+
+        {/* Preview */}
+        <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 10, padding: "12px 14px", marginBottom: 16 }}>
+          <div style={{ fontSize: 11, fontWeight: 700, color: "#9ca3af", marginBottom: 6, textTransform: "uppercase", letterSpacing: ".5px" }}>Link gerado</div>
+          <div style={{ fontSize: 12, color: isReady ? NAVY : "#9ca3af", wordBreak: "break-all", lineHeight: 1.6 }}>
+            {isReady ? finalUrl : "Preencha Fonte e Nome da campanha para gerar o link"}
+          </div>
+        </div>
+
+        <button
+          disabled={!isReady}
+          onClick={copy}
+          style={{
+            width: "100%", padding: "12px 0", borderRadius: 10, border: "none", cursor: isReady ? "pointer" : "not-allowed",
+            background: isReady ? (copied ? "#166534" : GOLD) : "#f3f4f6",
+            color: isReady ? (copied ? "#fff" : NAVY) : "#9ca3af",
+            fontWeight: 800, fontSize: 15, transition: "all .2s",
+          }}
+        >
+          {copied ? "✓ Link copiado!" : "Copiar link"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+const labelStyle: React.CSSProperties = { display: "block", fontSize: 12, fontWeight: 700, color: "#374151", marginBottom: 5 };
+const inputStyle: React.CSSProperties = {
+  padding: "9px 12px", borderRadius: 8, border: "1px solid #e2e8f0",
+  fontSize: 13, outline: "none", fontFamily: "inherit", background: "#fff",
+};
+
+/* ── Main Page ─────────────────────────────────────────────────────────────── */
 export default function AdminCampanhas() {
   const [profiles, setProfiles] = useState<CampaignProfile[]>([]);
   const [loading, setLoading]   = useState(true);
@@ -59,6 +186,7 @@ export default function AdminCampanhas() {
   const [expanded, setExpanded] = useState<string | null>(null);
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo]     = useState("");
+  const [showBuilder, setShowBuilder] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -100,16 +228,39 @@ export default function AdminCampanhas() {
 
   return (
     <AdminShell title="Campanhas UTM">
+      {showBuilder && <UtmBuilder onClose={() => setShowBuilder(false)} />}
+
       <div style={{ padding: "24px 0", maxWidth: 1100 }}>
+
+        {/* Page header with action button */}
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24, flexWrap: "wrap", gap: 12 }}>
+          <div>
+            <h2 style={{ fontSize: 20, fontWeight: 800, color: NAVY, margin: 0 }}>Rastreamento de Campanhas</h2>
+            <p style={{ fontSize: 13, color: "#6b7280", margin: "4px 0 0" }}>
+              Veja quantos cadastros cada campanha gerou e qual plataforma converteu mais.
+            </p>
+          </div>
+          <button
+            onClick={() => setShowBuilder(true)}
+            style={{
+              display: "flex", alignItems: "center", gap: 8,
+              padding: "10px 20px", borderRadius: 10, border: "none", cursor: "pointer",
+              background: GOLD, color: NAVY, fontWeight: 800, fontSize: 14,
+              boxShadow: "0 2px 8px rgba(201,168,76,0.3)",
+            }}
+          >
+            🔗 Criar link rastreado
+          </button>
+        </div>
 
         {/* KPI row */}
         <div style={{ display: "flex", gap: 16, marginBottom: 28, flexWrap: "wrap" }}>
-          <KpiCard label="Total de cadastros rastreados" value={totalSignups} color={GOLD} />
+          <KpiCard label="Total rastreados" value={totalSignups} color={GOLD} icon="📊" />
           {Object.entries(sourceBreakdown)
             .sort((a, b) => b[1] - a[1])
             .slice(0, 4)
             .map(([src, n]) => (
-              <KpiCard key={src} label={src} value={n} color="#4b6584" />
+              <KpiCard key={src} label={src} value={n} icon={SOURCE_ICONS[src.toLowerCase()] ?? "📌"} color={SOURCE_COLORS[src.toLowerCase()]?.color ?? "#4b6584"} />
             ))}
         </div>
 
@@ -120,53 +271,72 @@ export default function AdminCampanhas() {
             placeholder="Buscar por fonte, campanha ou usuário..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            style={{ flex: "1 1 260px", padding: "9px 14px", borderRadius: 8, border: "1px solid #e8eaed", fontSize: 14, outline: "none", fontFamily: "inherit" }}
+            style={{ flex: "1 1 260px", padding: "10px 14px", borderRadius: 10, border: "1px solid #e2e8f0", fontSize: 14, outline: "none", fontFamily: "inherit" }}
           />
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
             <label style={{ fontSize: 13, color: "#6b7280", fontWeight: 600 }}>De</label>
             <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)}
-              style={{ padding: "8px 10px", borderRadius: 8, border: "1px solid #e8eaed", fontSize: 13 }} />
+              style={{ padding: "9px 10px", borderRadius: 8, border: "1px solid #e2e8f0", fontSize: 13 }} />
             <label style={{ fontSize: 13, color: "#6b7280", fontWeight: 600 }}>Até</label>
             <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)}
-              style={{ padding: "8px 10px", borderRadius: 8, border: "1px solid #e8eaed", fontSize: 13 }} />
+              style={{ padding: "9px 10px", borderRadius: 8, border: "1px solid #e2e8f0", fontSize: 13 }} />
             {(dateFrom || dateTo) && (
               <button onClick={() => { setDateFrom(""); setDateTo(""); }}
-                style={{ padding: "7px 12px", borderRadius: 8, border: "1px solid #e8eaed", background: "#f9fafb", fontSize: 12, cursor: "pointer", color: "#6b7280" }}>
+                style={{ padding: "8px 12px", borderRadius: 8, border: "1px solid #e2e8f0", background: "#f9fafb", fontSize: 12, cursor: "pointer", color: "#6b7280" }}>
                 Limpar
               </button>
             )}
           </div>
         </div>
 
+        {/* Content */}
         {loading ? (
-          <div style={{ padding: 48, textAlign: "center", color: "#9ca3af" }}>Carregando...</div>
-        ) : groups.length === 0 ? (
           <div style={{ padding: 48, textAlign: "center", color: "#9ca3af" }}>
-            <div style={{ fontSize: 32, marginBottom: 12 }}>📊</div>
-            <div style={{ fontWeight: 700 }}>Nenhum cadastro rastreado ainda</div>
-            <div style={{ fontSize: 13, marginTop: 6 }}>Adicione parâmetros UTM nos links das suas campanhas para começar a rastrear.</div>
+            <div style={{ fontSize: 24, marginBottom: 12 }}>⏳</div>
+            Carregando...
           </div>
+        ) : groups.length === 0 ? (
+          <EmptyState onCreateLink={() => setShowBuilder(true)} />
         ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             {groups.map((g) => (
-              <div key={g.key} style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: 12, overflow: "hidden" }}>
+              <div key={g.key} style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 14, overflow: "hidden", boxShadow: "0 1px 4px rgba(0,0,0,0.04)" }}>
                 {/* Campaign header row */}
                 <div
                   onClick={() => setExpanded(expanded === g.key ? null : g.key)}
-                  style={{ display: "flex", alignItems: "center", gap: 16, padding: "14px 20px", cursor: "pointer", userSelect: "none" }}
+                  style={{
+                    display: "flex", alignItems: "center", gap: 16, padding: "16px 20px",
+                    cursor: "pointer", userSelect: "none",
+                    background: expanded === g.key ? "#fafafa" : "#fff",
+                    transition: "background .15s",
+                  }}
                 >
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                       <SourceBadge source={g.source} />
                       {g.medium !== "(sem meio)" && (
-                        <span style={{ fontSize: 12, color: "#6b7280", background: "#f3f4f6", padding: "2px 8px", borderRadius: 4 }}>{g.medium}</span>
+                        <span style={{ fontSize: 12, color: "#6b7280", background: "#f3f4f6", padding: "2px 8px", borderRadius: 20, fontWeight: 600 }}>
+                          {g.medium}
+                        </span>
                       )}
                       <span style={{ fontSize: 14, fontWeight: 800, color: NAVY }}>{g.campaign}</span>
                     </div>
-                    <div style={{ fontSize: 12, color: "#9ca3af", marginTop: 4 }}>Último cadastro: {fmtDate(g.latest)}</div>
+                    <div style={{ fontSize: 12, color: "#9ca3af", marginTop: 5 }}>
+                      Último cadastro: {fmtDate(g.latest)}
+                    </div>
                   </div>
-                  <div style={{ fontSize: 24, fontWeight: 900, color: GOLD, minWidth: 52, textAlign: "right" }}>{g.count}</div>
-                  <div style={{ color: "#9ca3af", fontSize: 16 }}>{expanded === g.key ? "▲" : "▼"}</div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+                    <div style={{ textAlign: "right" }}>
+                      <div style={{ fontSize: 26, fontWeight: 900, color: GOLD, lineHeight: 1 }}>{g.count}</div>
+                      <div style={{ fontSize: 11, color: "#9ca3af", fontWeight: 600 }}>cadastros</div>
+                    </div>
+                    <div style={{
+                      width: 28, height: 28, borderRadius: 8, background: "#f3f4f6",
+                      display: "flex", alignItems: "center", justifyContent: "center",
+                      fontSize: 12, color: "#6b7280", transition: "transform .2s",
+                      transform: expanded === g.key ? "rotate(180deg)" : "rotate(0deg)",
+                    }}>▼</div>
+                  </div>
                 </div>
 
                 {/* Expanded user list */}
@@ -174,7 +344,7 @@ export default function AdminCampanhas() {
                   <div style={{ borderTop: "1px solid #f3f4f6" }}>
                     <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
                       <thead>
-                        <tr style={{ background: "#f9fafb" }}>
+                        <tr style={{ background: "#f8fafc" }}>
                           <th style={th}>Usuário</th>
                           <th style={th}>Plataforma</th>
                           <th style={th}>Página de entrada</th>
@@ -186,16 +356,18 @@ export default function AdminCampanhas() {
                           <tr key={p.id} style={{ background: i % 2 === 0 ? "#fff" : "#fafafa" }}>
                             <td style={td}>
                               <div style={{ fontWeight: 700, color: NAVY }}>{p.full_name ?? "—"}</div>
-                              <div style={{ color: "#9ca3af" }}>@{p.username ?? "?"}</div>
+                              <div style={{ color: "#9ca3af", fontSize: 12 }}>@{p.username ?? "?"}</div>
                             </td>
                             <td style={td}>
                               <PlatformBadge platform={p.platform} />
                             </td>
                             <td style={{ ...td, maxWidth: 260 }}>
                               {p.signup_ref_page ? (
-                                <span title={p.signup_ref_page} style={{ color: "#4b6584", fontSize: 12, wordBreak: "break-all" }}>
+                                <a href={p.signup_ref_page} target="_blank" rel="noopener noreferrer"
+                                  title={p.signup_ref_page}
+                                  style={{ color: "#4b6584", fontSize: 12, wordBreak: "break-all", textDecoration: "none" }}>
                                   {p.signup_ref_page.length > 60 ? p.signup_ref_page.slice(0, 60) + "…" : p.signup_ref_page}
-                                </span>
+                                </a>
                               ) : "—"}
                             </td>
                             <td style={td}>{fmtDate(p.created_at)}</td>
@@ -210,17 +382,14 @@ export default function AdminCampanhas() {
           </div>
         )}
 
-        {/* UTM link builder hint */}
-        <div style={{ marginTop: 32, padding: "20px 24px", background: "#fffbeb", border: "1px solid #fde68a", borderRadius: 12 }}>
-          <div style={{ fontWeight: 800, fontSize: 14, color: "#92400e", marginBottom: 8 }}>💡 Como criar links rastreados</div>
-          <div style={{ fontSize: 13, color: "#78350f", lineHeight: 1.7 }}>
-            Adicione parâmetros UTM nos links que você compartilha:
-            <code style={{ display: "block", marginTop: 8, padding: "8px 12px", background: "rgba(0,0,0,0.05)", borderRadius: 6, fontSize: 12, wordBreak: "break-all" }}>
-              https://www.ibhub.com.br/app/artigos/SLUG<wbr />?utm_source=instagram<wbr />&amp;utm_medium=stories<wbr />&amp;utm_campaign=nome-da-campanha
-            </code>
-            <span style={{ display: "block", marginTop: 6, fontSize: 12, color: "#92400e" }}>
-              Parâmetros suportados: <strong>utm_source</strong> (onde), <strong>utm_medium</strong> (canal), <strong>utm_campaign</strong> (campanha), <strong>utm_content</strong>, <strong>utm_term</strong>
-            </span>
+        {/* Info box */}
+        <div style={{ marginTop: 32, padding: "20px 24px", background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: 12 }}>
+          <div style={{ fontWeight: 800, fontSize: 14, color: "#166534", marginBottom: 8 }}>
+            ✅ Como funciona o rastreamento
+          </div>
+          <div style={{ fontSize: 13, color: "#15803d", lineHeight: 1.8 }}>
+            Quando um usuário abre um link com parâmetros UTM e se cadastra, os dados da campanha ficam registrados no perfil automaticamente.
+            Use o botão <strong>"Criar link rastreado"</strong> acima para gerar links já formatados para cada canal.
           </div>
         </div>
       </div>
@@ -228,45 +397,87 @@ export default function AdminCampanhas() {
   );
 }
 
-function KpiCard({ label, value, color }: { label: string; value: number; color: string }) {
+/* ── Sub-components ─────────────────────────────────────────────────────────── */
+
+function EmptyState({ onCreateLink }: { onCreateLink: () => void }) {
   return (
-    <div style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: 10, padding: "16px 20px", minWidth: 120 }}>
-      <div style={{ fontSize: 28, fontWeight: 900, color }}>{value}</div>
-      <div style={{ fontSize: 12, color: "#6b7280", marginTop: 4, fontWeight: 600 }}>{label}</div>
+    <div style={{ padding: "48px 24px", textAlign: "center", background: "#fff", border: "1px solid #e2e8f0", borderRadius: 14 }}>
+      <div style={{ fontSize: 48, marginBottom: 16 }}>📣</div>
+      <div style={{ fontSize: 17, fontWeight: 800, color: NAVY, marginBottom: 8 }}>Nenhum cadastro rastreado ainda</div>
+      <div style={{ fontSize: 14, color: "#6b7280", marginBottom: 24, lineHeight: 1.6, maxWidth: 400, margin: "0 auto 24px" }}>
+        Crie links com parâmetros UTM e compartilhe nas suas campanhas. Cada novo cadastro vindo desses links aparece aqui.
+      </div>
+      <button
+        onClick={onCreateLink}
+        style={{
+          padding: "12px 28px", borderRadius: 10, border: "none", cursor: "pointer",
+          background: GOLD, color: NAVY, fontWeight: 800, fontSize: 15,
+          boxShadow: "0 4px 12px rgba(201,168,76,0.35)",
+        }}
+      >
+        🔗 Criar meu primeiro link rastreado
+      </button>
+    </div>
+  );
+}
+
+function KpiCard({ label, value, color, icon }: { label: string; value: number; color: string; icon: string }) {
+  return (
+    <div style={{
+      background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12,
+      padding: "18px 22px", minWidth: 130, boxShadow: "0 1px 4px rgba(0,0,0,0.04)",
+    }}>
+      <div style={{ fontSize: 20, marginBottom: 6 }}>{icon}</div>
+      <div style={{ fontSize: 28, fontWeight: 900, color, lineHeight: 1 }}>{value}</div>
+      <div style={{ fontSize: 12, color: "#6b7280", marginTop: 5, fontWeight: 600, textTransform: "capitalize" }}>{label}</div>
     </div>
   );
 }
 
 const SOURCE_COLORS: Record<string, { bg: string; color: string }> = {
-  instagram:  { bg: "#fce7f3", color: "#9d174d" },
-  facebook:   { bg: "#dbeafe", color: "#1e40af" },
-  whatsapp:   { bg: "#dcfce7", color: "#166534" },
-  linkedin:   { bg: "#dbeafe", color: "#1d4ed8" },
-  email:      { bg: "#ede9fe", color: "#6d28d9" },
-  twitter:    { bg: "#e0f2fe", color: "#0369a1" },
-  google:     { bg: "#fef3c7", color: "#92400e" },
-  youtube:    { bg: "#fee2e2", color: "#991b1b" },
+  instagram: { bg: "#fce7f3", color: "#9d174d" },
+  facebook:  { bg: "#dbeafe", color: "#1e40af" },
+  whatsapp:  { bg: "#dcfce7", color: "#166534" },
+  linkedin:  { bg: "#dbeafe", color: "#1d4ed8" },
+  email:     { bg: "#ede9fe", color: "#6d28d9" },
+  twitter:   { bg: "#e0f2fe", color: "#0369a1" },
+  google:    { bg: "#fef3c7", color: "#92400e" },
+  youtube:   { bg: "#fee2e2", color: "#991b1b" },
+};
+
+const SOURCE_ICONS: Record<string, string> = {
+  instagram: "📸", facebook: "👥", whatsapp: "💬",
+  linkedin: "💼", email: "📧", twitter: "🐦",
+  google: "🔍", youtube: "▶️",
 };
 
 function SourceBadge({ source }: { source: string }) {
   const style = SOURCE_COLORS[source.toLowerCase()] ?? { bg: "#f3f4f6", color: "#374151" };
   return (
     <span style={{ fontSize: 12, fontWeight: 700, padding: "3px 10px", borderRadius: 20, background: style.bg, color: style.color }}>
-      {source}
+      {SOURCE_ICONS[source.toLowerCase()] ?? "📌"} {source}
     </span>
   );
 }
 
 function PlatformBadge({ platform }: { platform: string | null }) {
-  if (!platform) return <span style={{ color: "#9ca3af" }}>web</span>;
-  const isIos = platform.toLowerCase().includes("ios");
+  if (!platform) return <span style={{ color: "#9ca3af", fontSize: 12 }}>—</span>;
+  const isIos     = platform.toLowerCase().includes("ios");
   const isAndroid = platform.toLowerCase().includes("android");
   return (
-    <span style={{ fontSize: 12, fontWeight: 600, color: isIos ? "#0369a1" : isAndroid ? "#166534" : "#6b7280" }}>
-      {isIos ? "📱 iOS" : isAndroid ? "🤖 Android" : platform}
+    <span style={{ fontSize: 12, fontWeight: 700, padding: "3px 10px", borderRadius: 20,
+      background: isIos ? "#dbeafe" : isAndroid ? "#dcfce7" : "#f3f4f6",
+      color: isIos ? "#1e40af" : isAndroid ? "#166534" : "#374151",
+    }}>
+      {isIos ? "📱 iOS" : isAndroid ? "🤖 Android" : "🌐 Web"}
     </span>
   );
 }
 
-const th: React.CSSProperties = { padding: "10px 16px", textAlign: "left", fontWeight: 700, color: "#6b7280", fontSize: 12, borderBottom: "1px solid #f3f4f6" };
-const td: React.CSSProperties = { padding: "10px 16px", verticalAlign: "top", borderBottom: "1px solid #f9fafb" };
+const th: React.CSSProperties = {
+  padding: "10px 16px", textAlign: "left", fontWeight: 700,
+  color: "#6b7280", fontSize: 12, borderBottom: "1px solid #e2e8f0",
+};
+const td: React.CSSProperties = {
+  padding: "12px 16px", verticalAlign: "top", borderBottom: "1px solid #f3f4f6",
+};

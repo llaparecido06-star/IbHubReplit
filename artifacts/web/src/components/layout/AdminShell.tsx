@@ -28,6 +28,7 @@ const SECTIONS = [
       { path: "/admin/presentation-slides", label: "Slides de Apres.",  icon: "⧉" },
       { path: "/admin/publicacoes",          label: "Publicações",       icon: "📌" },
       { path: "/admin/moderacao",           label: "Moderação",         icon: "🛡" },
+      { path: "/admin/campanhas",           label: "Campanhas UTM",     icon: "📣" },
     ],
   },
   {

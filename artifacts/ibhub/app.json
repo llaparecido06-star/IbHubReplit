@@ -43,7 +43,7 @@
         "backgroundColor": "#000330"
       },
       "package": "br.com.ibhub",
-      "versionCode": 67,
+      "versionCode": 68,
       "googleServicesFile": "./google-services.json",
       "allowBackup": false,
       "softwareKeyboardLayoutMode": "pan",
