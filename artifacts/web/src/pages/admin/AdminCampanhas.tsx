@@ -1,9 +1,20 @@
 import React, { useEffect, useState } from "react";
 import { AdminShell } from "@/components/layout/AdminShell";
-import { supabase } from "@/lib/supabase";
+import { supabase, getCachedSession } from "@/lib/supabase";
 
 const GOLD = "#c9a84c";
 const NAVY = "#0d1b2a";
+
+const API_BASE = (import.meta.env.VITE_API_URL as string | undefined)
+  ?? `${window.location.origin.replace(/:\d+$/, "")}/api`;
+
+async function adminFetch(path: string): Promise<Response> {
+  const session = await getCachedSession();
+  const token = session?.access_token ?? "";
+  return fetch(`${API_BASE}${path}`, {
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+  });
+}
 
 interface CampaignProfile {
   id: string;
@@ -19,12 +30,20 @@ interface CampaignProfile {
   platform: string | null;
 }
 
+interface CampaignVisit {
+  utm_source: string | null;
+  utm_medium: string | null;
+  utm_campaign: string | null;
+  created_at: string;
+}
+
 interface GroupedCampaign {
   key: string;
   source: string;
   medium: string;
   campaign: string;
-  count: number;
+  signups: number;
+  visits: number;
   latest: string;
   profiles: CampaignProfile[];
 }
@@ -34,22 +53,47 @@ function fmtDate(iso: string | null) {
   return new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" });
 }
 
-function groupProfiles(profiles: CampaignProfile[]): GroupedCampaign[] {
+function convPct(visits: number, signups: number): string {
+  if (!visits) return "—";
+  return `${Math.round((signups / visits) * 100)}%`;
+}
+
+function groupData(profiles: CampaignProfile[], visits: CampaignVisit[]): GroupedCampaign[] {
   const map = new Map<string, GroupedCampaign>();
+
+  // Count visits per campaign key
+  const visitCounts = new Map<string, number>();
+  for (const v of visits) {
+    const src = v.utm_source ?? "(direto)";
+    const med = v.utm_medium ?? "(sem meio)";
+    const cam = v.utm_campaign ?? "(sem campanha)";
+    const key = `${src}||${med}||${cam}`;
+    visitCounts.set(key, (visitCounts.get(key) ?? 0) + 1);
+  }
+
   for (const p of profiles) {
     const source   = p.signup_utm_source   ?? "(direto)";
     const medium   = p.signup_utm_medium   ?? "(sem meio)";
     const campaign = p.signup_utm_campaign ?? "(sem campanha)";
     const key = `${source}||${medium}||${campaign}`;
     if (!map.has(key)) {
-      map.set(key, { key, source, medium, campaign, count: 0, latest: p.created_at, profiles: [] });
+      map.set(key, { key, source, medium, campaign, signups: 0, visits: visitCounts.get(key) ?? 0, latest: p.created_at, profiles: [] });
     }
     const g = map.get(key)!;
-    g.count++;
+    g.signups++;
     g.profiles.push(p);
     if (p.created_at > g.latest) g.latest = p.created_at;
   }
-  return Array.from(map.values()).sort((a, b) => b.count - a.count);
+
+  // Also add campaigns that have visits but no signups yet
+  for (const [key, count] of visitCounts.entries()) {
+    if (!map.has(key)) {
+      const [source, medium, campaign] = key.split("||");
+      map.set(key, { key, source, medium, campaign, signups: 0, visits: count, latest: "", profiles: [] });
+    }
+  }
+
+  return Array.from(map.values()).sort((a, b) => b.signups - a.signups || b.visits - a.visits);
 }
 
 /* ── UTM Link Builder ──────────────────────────────────────────────────────── */
@@ -63,14 +107,14 @@ function UtmBuilder({ onClose }: { onClose: () => void }) {
   const [copied, setCopied] = useState(false);
 
   const build = () => {
-    const params: string[] = [];
-    if (source.trim())   params.push(`utm_source=${encodeURIComponent(source.trim())}`);
-    if (medium.trim())   params.push(`utm_medium=${encodeURIComponent(medium.trim())}`);
-    if (campaign.trim()) params.push(`utm_campaign=${encodeURIComponent(campaign.trim())}`);
-    if (content.trim())  params.push(`utm_content=${encodeURIComponent(content.trim())}`);
-    if (term.trim())     params.push(`utm_term=${encodeURIComponent(term.trim())}`);
+    const ps: string[] = [];
+    if (source.trim())   ps.push(`utm_source=${encodeURIComponent(source.trim())}`);
+    if (medium.trim())   ps.push(`utm_medium=${encodeURIComponent(medium.trim())}`);
+    if (campaign.trim()) ps.push(`utm_campaign=${encodeURIComponent(campaign.trim())}`);
+    if (content.trim())  ps.push(`utm_content=${encodeURIComponent(content.trim())}`);
+    if (term.trim())     ps.push(`utm_term=${encodeURIComponent(term.trim())}`);
     const base = baseUrl.trim().replace(/\?.*$/, "");
-    return params.length ? `${base}?${params.join("&")}` : base;
+    return ps.length ? `${base}?${ps.join("&")}` : base;
   };
 
   const finalUrl = build();
@@ -84,87 +128,52 @@ function UtmBuilder({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div style={{
-      position: "fixed", inset: 0, zIndex: 1000,
-      background: "rgba(0,0,0,0.45)", display: "flex", alignItems: "center", justifyContent: "center",
-    }} onClick={onClose}>
-      <div
-        onClick={(e) => e.stopPropagation()}
-        style={{ background: "#fff", borderRadius: 16, width: "100%", maxWidth: 620, padding: 32, boxShadow: "0 20px 60px rgba(0,0,0,0.18)" }}
-      >
-        {/* Header */}
+    <div style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(0,0,0,0.45)", display: "flex", alignItems: "center", justifyContent: "center" }} onClick={onClose}>
+      <div onClick={(e) => e.stopPropagation()} style={{ background: "#fff", borderRadius: 16, width: "100%", maxWidth: 620, padding: 32, boxShadow: "0 20px 60px rgba(0,0,0,0.18)" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
           <div>
             <div style={{ fontSize: 18, fontWeight: 800, color: NAVY }}>🔗 Gerador de Link UTM</div>
-            <div style={{ fontSize: 13, color: "#6b7280", marginTop: 2 }}>
-              Crie links rastreados para suas campanhas
-            </div>
+            <div style={{ fontSize: 13, color: "#6b7280", marginTop: 2 }}>Crie links rastreados para suas campanhas</div>
           </div>
-          <button onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 20, color: "#9ca3af", lineHeight: 1 }}>✕</button>
+          <button onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 20, color: "#9ca3af" }}>✕</button>
         </div>
-
-        {/* Fields */}
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, marginBottom: 14 }}>
           <div style={{ gridColumn: "1 / -1" }}>
             <label style={labelStyle}>URL base *</label>
-            <input value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)}
-              placeholder="https://www.ibhub.com.br/app/artigos/meu-artigo"
-              style={{ ...inputStyle, width: "100%", boxSizing: "border-box" }} />
+            <input value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder="https://www.ibhub.com.br/app/artigos/meu-artigo" style={{ ...inputStyle, width: "100%", boxSizing: "border-box" }} />
           </div>
           <div>
             <label style={labelStyle}>Fonte (utm_source) *</label>
             <select value={source} onChange={(e) => setSource(e.target.value)} style={{ ...inputStyle, width: "100%" }}>
-              {["instagram", "facebook", "whatsapp", "linkedin", "email", "twitter", "google", "youtube", "outro"].map(s => (
-                <option key={s} value={s}>{s}</option>
-              ))}
+              {["instagram", "facebook", "whatsapp", "linkedin", "email", "twitter", "google", "youtube", "outro"].map(s => <option key={s} value={s}>{s}</option>)}
             </select>
           </div>
           <div>
             <label style={labelStyle}>Canal (utm_medium) *</label>
             <select value={medium} onChange={(e) => setMedium(e.target.value)} style={{ ...inputStyle, width: "100%" }}>
-              {["stories", "feed", "post", "bio", "email", "newsletter", "dm", "grupo", "cpc", "organic", "outro"].map(m => (
-                <option key={m} value={m}>{m}</option>
-              ))}
+              {["stories", "feed", "post", "bio", "email", "newsletter", "dm", "grupo", "cpc", "organic", "outro"].map(m => <option key={m} value={m}>{m}</option>)}
             </select>
           </div>
           <div style={{ gridColumn: "1 / -1" }}>
             <label style={labelStyle}>Nome da campanha (utm_campaign) *</label>
-            <input value={campaign} onChange={(e) => setCampaign(e.target.value)}
-              placeholder="ex: lancamento-artigo-julho"
-              style={{ ...inputStyle, width: "100%", boxSizing: "border-box" }} />
+            <input value={campaign} onChange={(e) => setCampaign(e.target.value)} placeholder="ex: lancamento-artigo-julho" style={{ ...inputStyle, width: "100%", boxSizing: "border-box" }} />
           </div>
           <div>
             <label style={labelStyle}>Conteúdo (utm_content) <span style={{ color: "#9ca3af" }}>opcional</span></label>
-            <input value={content} onChange={(e) => setContent(e.target.value)}
-              placeholder="ex: banner-topo"
-              style={{ ...inputStyle, width: "100%", boxSizing: "border-box" }} />
+            <input value={content} onChange={(e) => setContent(e.target.value)} placeholder="ex: banner-topo" style={{ ...inputStyle, width: "100%", boxSizing: "border-box" }} />
           </div>
           <div>
             <label style={labelStyle}>Palavra-chave (utm_term) <span style={{ color: "#9ca3af" }}>opcional</span></label>
-            <input value={term} onChange={(e) => setTerm(e.target.value)}
-              placeholder="ex: vinho exportacao"
-              style={{ ...inputStyle, width: "100%", boxSizing: "border-box" }} />
+            <input value={term} onChange={(e) => setTerm(e.target.value)} placeholder="ex: vinho exportacao" style={{ ...inputStyle, width: "100%", boxSizing: "border-box" }} />
           </div>
         </div>
-
-        {/* Preview */}
         <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 10, padding: "12px 14px", marginBottom: 16 }}>
           <div style={{ fontSize: 11, fontWeight: 700, color: "#9ca3af", marginBottom: 6, textTransform: "uppercase", letterSpacing: ".5px" }}>Link gerado</div>
           <div style={{ fontSize: 12, color: isReady ? NAVY : "#9ca3af", wordBreak: "break-all", lineHeight: 1.6 }}>
             {isReady ? finalUrl : "Preencha Fonte e Nome da campanha para gerar o link"}
           </div>
         </div>
-
-        <button
-          disabled={!isReady}
-          onClick={copy}
-          style={{
-            width: "100%", padding: "12px 0", borderRadius: 10, border: "none", cursor: isReady ? "pointer" : "not-allowed",
-            background: isReady ? (copied ? "#166534" : GOLD) : "#f3f4f6",
-            color: isReady ? (copied ? "#fff" : NAVY) : "#9ca3af",
-            fontWeight: 800, fontSize: 15, transition: "all .2s",
-          }}
-        >
+        <button disabled={!isReady} onClick={copy} style={{ width: "100%", padding: "12px 0", borderRadius: 10, border: "none", cursor: isReady ? "pointer" : "not-allowed", background: isReady ? (copied ? "#166534" : GOLD) : "#f3f4f6", color: isReady ? (copied ? "#fff" : NAVY) : "#9ca3af", fontWeight: 800, fontSize: 15, transition: "all .2s" }}>
           {copied ? "✓ Link copiado!" : "Copiar link"}
         </button>
       </div>
@@ -173,14 +182,12 @@ function UtmBuilder({ onClose }: { onClose: () => void }) {
 }
 
 const labelStyle: React.CSSProperties = { display: "block", fontSize: 12, fontWeight: 700, color: "#374151", marginBottom: 5 };
-const inputStyle: React.CSSProperties = {
-  padding: "9px 12px", borderRadius: 8, border: "1px solid #e2e8f0",
-  fontSize: 13, outline: "none", fontFamily: "inherit", background: "#fff",
-};
+const inputStyle: React.CSSProperties = { padding: "9px 12px", borderRadius: 8, border: "1px solid #e2e8f0", fontSize: 13, outline: "none", fontFamily: "inherit", background: "#fff" };
 
 /* ── Main Page ─────────────────────────────────────────────────────────────── */
 export default function AdminCampanhas() {
   const [profiles, setProfiles] = useState<CampaignProfile[]>([]);
+  const [visits, setVisits]     = useState<CampaignVisit[]>([]);
   const [loading, setLoading]   = useState(true);
   const [search, setSearch]     = useState("");
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -191,21 +198,35 @@ export default function AdminCampanhas() {
   useEffect(() => {
     (async () => {
       setLoading(true);
-      let q = supabase
-        .from("profiles")
-        .select("id, full_name, username, created_at, signup_utm_source, signup_utm_medium, signup_utm_campaign, signup_utm_term, signup_utm_content, signup_ref_page, platform")
-        .not("signup_utm_source", "is", null)
-        .order("created_at", { ascending: false })
-        .limit(2000);
-      if (dateFrom) q = q.gte("created_at", dateFrom);
-      if (dateTo)   q = q.lte("created_at", dateTo + "T23:59:59");
-      const { data } = await q;
-      setProfiles((data ?? []) as CampaignProfile[]);
+      // Fetch signups and visits in parallel
+      const [profilesRes, visitsRes] = await Promise.all([
+        (async () => {
+          let q = supabase
+            .from("profiles")
+            .select("id, full_name, username, created_at, signup_utm_source, signup_utm_medium, signup_utm_campaign, signup_utm_term, signup_utm_content, signup_ref_page, platform")
+            .not("signup_utm_source", "is", null)
+            .order("created_at", { ascending: false })
+            .limit(2000);
+          if (dateFrom) q = q.gte("created_at", dateFrom);
+          if (dateTo)   q = q.lte("created_at", dateTo + "T23:59:59");
+          const { data } = await q;
+          return (data ?? []) as CampaignProfile[];
+        })(),
+        (async () => {
+          try {
+            const r = await adminFetch("/analytics/campaign-visits");
+            if (!r.ok) return [] as CampaignVisit[];
+            return (await r.json()) as CampaignVisit[];
+          } catch { return [] as CampaignVisit[]; }
+        })(),
+      ]);
+      setProfiles(profilesRes);
+      setVisits(visitsRes);
       setLoading(false);
     })();
   }, [dateFrom, dateTo]);
 
-  const filtered = profiles.filter((p) => {
+  const filteredProfiles = profiles.filter((p) => {
     if (!search.trim()) return true;
     const q = search.toLowerCase();
     return (
@@ -217,10 +238,20 @@ export default function AdminCampanhas() {
     );
   });
 
-  const groups = groupProfiles(filtered);
-  const totalSignups = filtered.length;
+  const filteredVisits = visits.filter((v) => {
+    if (!search.trim()) return true;
+    const q = search.toLowerCase();
+    return (
+      (v.utm_source   ?? "").toLowerCase().includes(q) ||
+      (v.utm_campaign ?? "").toLowerCase().includes(q)
+    );
+  });
 
-  const sourceBreakdown = filtered.reduce<Record<string, number>>((acc, p) => {
+  const groups       = groupData(filteredProfiles, filteredVisits);
+  const totalSignups = filteredProfiles.length;
+  const totalVisits  = filteredVisits.length;
+
+  const sourceSignups = filteredProfiles.reduce<Record<string, number>>((acc, p) => {
     const src = p.signup_utm_source ?? "(direto)";
     acc[src] = (acc[src] ?? 0) + 1;
     return acc;
@@ -232,57 +263,46 @@ export default function AdminCampanhas() {
 
       <div style={{ padding: "24px 0", maxWidth: 1100 }}>
 
-        {/* Page header with action button */}
+        {/* Header */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24, flexWrap: "wrap", gap: 12 }}>
           <div>
             <h2 style={{ fontSize: 20, fontWeight: 800, color: NAVY, margin: 0 }}>Rastreamento de Campanhas</h2>
             <p style={{ fontSize: 13, color: "#6b7280", margin: "4px 0 0" }}>
-              Veja quantos cadastros cada campanha gerou e qual plataforma converteu mais.
+              Visitas ao site e cadastros gerados por cada campanha, com taxa de conversão.
             </p>
           </div>
-          <button
-            onClick={() => setShowBuilder(true)}
-            style={{
-              display: "flex", alignItems: "center", gap: 8,
-              padding: "10px 20px", borderRadius: 10, border: "none", cursor: "pointer",
-              background: GOLD, color: NAVY, fontWeight: 800, fontSize: 14,
-              boxShadow: "0 2px 8px rgba(201,168,76,0.3)",
-            }}
-          >
+          <button onClick={() => setShowBuilder(true)} style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 20px", borderRadius: 10, border: "none", cursor: "pointer", background: GOLD, color: NAVY, fontWeight: 800, fontSize: 14, boxShadow: "0 2px 8px rgba(201,168,76,0.3)" }}>
             🔗 Criar link rastreado
           </button>
         </div>
 
-        {/* KPI row */}
+        {/* KPI row — visits + signups + conversion */}
         <div style={{ display: "flex", gap: 16, marginBottom: 28, flexWrap: "wrap" }}>
-          <KpiCard label="Total rastreados" value={totalSignups} color={GOLD} icon="📊" />
-          {Object.entries(sourceBreakdown)
-            .sort((a, b) => b[1] - a[1])
-            .slice(0, 4)
-            .map(([src, n]) => (
-              <KpiCard key={src} label={src} value={n} icon={SOURCE_ICONS[src.toLowerCase()] ?? "📌"} color={SOURCE_COLORS[src.toLowerCase()]?.color ?? "#4b6584"} />
-            ))}
+          <KpiCard icon="👁️" label="Visitas rastreadas" value={totalVisits} color="#4b6584" />
+          <KpiCard icon="✅" label="Cadastros rastreados" value={totalSignups} color={GOLD} />
+          <KpiCard
+            icon="📈"
+            label="Taxa de conversão"
+            value={null}
+            strValue={convPct(totalVisits, totalSignups)}
+            color="#166534"
+          />
+          {Object.entries(sourceSignups).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([src, n]) => (
+            <KpiCard key={src} icon={SOURCE_ICONS[src.toLowerCase()] ?? "📌"} label={src} value={n} color={SOURCE_COLORS[src.toLowerCase()]?.color ?? "#4b6584"} />
+          ))}
         </div>
 
         {/* Filters */}
         <div style={{ display: "flex", gap: 12, marginBottom: 20, flexWrap: "wrap", alignItems: "center" }}>
-          <input
-            type="text"
-            placeholder="Buscar por fonte, campanha ou usuário..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            style={{ flex: "1 1 260px", padding: "10px 14px", borderRadius: 10, border: "1px solid #e2e8f0", fontSize: 14, outline: "none", fontFamily: "inherit" }}
-          />
+          <input type="text" placeholder="Buscar por fonte, campanha ou usuário..." value={search} onChange={(e) => setSearch(e.target.value)}
+            style={{ flex: "1 1 260px", padding: "10px 14px", borderRadius: 10, border: "1px solid #e2e8f0", fontSize: 14, outline: "none", fontFamily: "inherit" }} />
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
             <label style={{ fontSize: 13, color: "#6b7280", fontWeight: 600 }}>De</label>
-            <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)}
-              style={{ padding: "9px 10px", borderRadius: 8, border: "1px solid #e2e8f0", fontSize: 13 }} />
+            <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} style={{ padding: "9px 10px", borderRadius: 8, border: "1px solid #e2e8f0", fontSize: 13 }} />
             <label style={{ fontSize: 13, color: "#6b7280", fontWeight: 600 }}>Até</label>
-            <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)}
-              style={{ padding: "9px 10px", borderRadius: 8, border: "1px solid #e2e8f0", fontSize: 13 }} />
+            <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} style={{ padding: "9px 10px", borderRadius: 8, border: "1px solid #e2e8f0", fontSize: 13 }} />
             {(dateFrom || dateTo) && (
-              <button onClick={() => { setDateFrom(""); setDateTo(""); }}
-                style={{ padding: "8px 12px", borderRadius: 8, border: "1px solid #e2e8f0", background: "#f9fafb", fontSize: 12, cursor: "pointer", color: "#6b7280" }}>
+              <button onClick={() => { setDateFrom(""); setDateTo(""); }} style={{ padding: "8px 12px", borderRadius: 8, border: "1px solid #e2e8f0", background: "#f9fafb", fontSize: 12, cursor: "pointer", color: "#6b7280" }}>
                 Limpar
               </button>
             )}
@@ -292,55 +312,63 @@ export default function AdminCampanhas() {
         {/* Content */}
         {loading ? (
           <div style={{ padding: 48, textAlign: "center", color: "#9ca3af" }}>
-            <div style={{ fontSize: 24, marginBottom: 12 }}>⏳</div>
-            Carregando...
+            <div style={{ fontSize: 24, marginBottom: 12 }}>⏳</div>Carregando...
           </div>
         ) : groups.length === 0 ? (
           <EmptyState onCreateLink={() => setShowBuilder(true)} />
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            {/* Column headers */}
+            <div style={{ display: "flex", alignItems: "center", padding: "0 20px", fontSize: 11, fontWeight: 700, color: "#9ca3af", textTransform: "uppercase", letterSpacing: ".5px", gap: 16 }}>
+              <div style={{ flex: 1 }}>Campanha</div>
+              <div style={{ width: 80, textAlign: "right" }}>Visitas</div>
+              <div style={{ width: 90, textAlign: "right" }}>Cadastros</div>
+              <div style={{ width: 80, textAlign: "right" }}>Conversão</div>
+              <div style={{ width: 28 }} />
+            </div>
+
             {groups.map((g) => (
               <div key={g.key} style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 14, overflow: "hidden", boxShadow: "0 1px 4px rgba(0,0,0,0.04)" }}>
-                {/* Campaign header row */}
                 <div
-                  onClick={() => setExpanded(expanded === g.key ? null : g.key)}
-                  style={{
-                    display: "flex", alignItems: "center", gap: 16, padding: "16px 20px",
-                    cursor: "pointer", userSelect: "none",
-                    background: expanded === g.key ? "#fafafa" : "#fff",
-                    transition: "background .15s",
-                  }}
+                  onClick={() => g.profiles.length > 0 && setExpanded(expanded === g.key ? null : g.key)}
+                  style={{ display: "flex", alignItems: "center", gap: 16, padding: "16px 20px", cursor: g.profiles.length > 0 ? "pointer" : "default", userSelect: "none", background: expanded === g.key ? "#fafafa" : "#fff" }}
                 >
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                       <SourceBadge source={g.source} />
                       {g.medium !== "(sem meio)" && (
-                        <span style={{ fontSize: 12, color: "#6b7280", background: "#f3f4f6", padding: "2px 8px", borderRadius: 20, fontWeight: 600 }}>
-                          {g.medium}
-                        </span>
+                        <span style={{ fontSize: 12, color: "#6b7280", background: "#f3f4f6", padding: "2px 8px", borderRadius: 20, fontWeight: 600 }}>{g.medium}</span>
                       )}
                       <span style={{ fontSize: 14, fontWeight: 800, color: NAVY }}>{g.campaign}</span>
                     </div>
-                    <div style={{ fontSize: 12, color: "#9ca3af", marginTop: 5 }}>
-                      Último cadastro: {fmtDate(g.latest)}
-                    </div>
+                    {g.latest && <div style={{ fontSize: 12, color: "#9ca3af", marginTop: 5 }}>Último cadastro: {fmtDate(g.latest)}</div>}
                   </div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-                    <div style={{ textAlign: "right" }}>
-                      <div style={{ fontSize: 26, fontWeight: 900, color: GOLD, lineHeight: 1 }}>{g.count}</div>
-                      <div style={{ fontSize: 11, color: "#9ca3af", fontWeight: 600 }}>cadastros</div>
-                    </div>
-                    <div style={{
-                      width: 28, height: 28, borderRadius: 8, background: "#f3f4f6",
-                      display: "flex", alignItems: "center", justifyContent: "center",
-                      fontSize: 12, color: "#6b7280", transition: "transform .2s",
-                      transform: expanded === g.key ? "rotate(180deg)" : "rotate(0deg)",
-                    }}>▼</div>
+
+                  {/* Visits */}
+                  <div style={{ width: 80, textAlign: "right" }}>
+                    <div style={{ fontSize: 18, fontWeight: 800, color: "#4b6584", lineHeight: 1 }}>{g.visits}</div>
+                    <div style={{ fontSize: 11, color: "#9ca3af", fontWeight: 600 }}>visitas</div>
                   </div>
+
+                  {/* Signups */}
+                  <div style={{ width: 90, textAlign: "right" }}>
+                    <div style={{ fontSize: 18, fontWeight: 800, color: GOLD, lineHeight: 1 }}>{g.signups}</div>
+                    <div style={{ fontSize: 11, color: "#9ca3af", fontWeight: 600 }}>cadastros</div>
+                  </div>
+
+                  {/* Conversion rate */}
+                  <div style={{ width: 80, textAlign: "right" }}>
+                    <div style={{ fontSize: 18, fontWeight: 800, color: "#166534", lineHeight: 1 }}>{convPct(g.visits, g.signups)}</div>
+                    <div style={{ fontSize: 11, color: "#9ca3af", fontWeight: 600 }}>conversão</div>
+                  </div>
+
+                  {g.profiles.length > 0 && (
+                    <div style={{ width: 28, height: 28, borderRadius: 8, background: "#f3f4f6", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, color: "#6b7280", transition: "transform .2s", transform: expanded === g.key ? "rotate(180deg)" : "rotate(0deg)" }}>▼</div>
+                  )}
                 </div>
 
                 {/* Expanded user list */}
-                {expanded === g.key && (
+                {expanded === g.key && g.profiles.length > 0 && (
                   <div style={{ borderTop: "1px solid #f3f4f6" }}>
                     <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
                       <thead>
@@ -358,14 +386,10 @@ export default function AdminCampanhas() {
                               <div style={{ fontWeight: 700, color: NAVY }}>{p.full_name ?? "—"}</div>
                               <div style={{ color: "#9ca3af", fontSize: 12 }}>@{p.username ?? "?"}</div>
                             </td>
-                            <td style={td}>
-                              <PlatformBadge platform={p.platform} />
-                            </td>
+                            <td style={td}><PlatformBadge platform={p.platform} /></td>
                             <td style={{ ...td, maxWidth: 260 }}>
                               {p.signup_ref_page ? (
-                                <a href={p.signup_ref_page} target="_blank" rel="noopener noreferrer"
-                                  title={p.signup_ref_page}
-                                  style={{ color: "#4b6584", fontSize: 12, wordBreak: "break-all", textDecoration: "none" }}>
+                                <a href={p.signup_ref_page} target="_blank" rel="noopener noreferrer" title={p.signup_ref_page} style={{ color: "#4b6584", fontSize: 12, wordBreak: "break-all", textDecoration: "none" }}>
                                   {p.signup_ref_page.length > 60 ? p.signup_ref_page.slice(0, 60) + "…" : p.signup_ref_page}
                                 </a>
                               ) : "—"}
@@ -382,14 +406,13 @@ export default function AdminCampanhas() {
           </div>
         )}
 
-        {/* Info box */}
+        {/* Info note */}
         <div style={{ marginTop: 32, padding: "20px 24px", background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: 12 }}>
-          <div style={{ fontWeight: 800, fontSize: 14, color: "#166534", marginBottom: 8 }}>
-            ✅ Como funciona o rastreamento
-          </div>
+          <div style={{ fontWeight: 800, fontSize: 14, color: "#166534", marginBottom: 8 }}>✅ Como funciona o rastreamento</div>
           <div style={{ fontSize: 13, color: "#15803d", lineHeight: 1.8 }}>
-            Quando um usuário abre um link com parâmetros UTM e se cadastra, os dados da campanha ficam registrados no perfil automaticamente.
-            Use o botão <strong>"Criar link rastreado"</strong> acima para gerar links já formatados para cada canal.
+            <strong>Visitas</strong>: registradas quando alguém abre um link com parâmetros UTM (uma vez por sessão de navegador).<br />
+            <strong>Cadastros</strong>: registrados quando quem visitou completa o cadastro no mesmo dispositivo/navegador.<br />
+            <strong>Conversão</strong>: porcentagem de visitantes que se tornaram membros.
           </div>
         </div>
       </div>
@@ -397,38 +420,28 @@ export default function AdminCampanhas() {
   );
 }
 
-/* ── Sub-components ─────────────────────────────────────────────────────────── */
+/* ── Sub-components ───────────────────────────────────────────────────────── */
 
 function EmptyState({ onCreateLink }: { onCreateLink: () => void }) {
   return (
     <div style={{ padding: "48px 24px", textAlign: "center", background: "#fff", border: "1px solid #e2e8f0", borderRadius: 14 }}>
       <div style={{ fontSize: 48, marginBottom: 16 }}>📣</div>
-      <div style={{ fontSize: 17, fontWeight: 800, color: NAVY, marginBottom: 8 }}>Nenhum cadastro rastreado ainda</div>
+      <div style={{ fontSize: 17, fontWeight: 800, color: NAVY, marginBottom: 8 }}>Nenhuma campanha rastreada ainda</div>
       <div style={{ fontSize: 14, color: "#6b7280", marginBottom: 24, lineHeight: 1.6, maxWidth: 400, margin: "0 auto 24px" }}>
-        Crie links com parâmetros UTM e compartilhe nas suas campanhas. Cada novo cadastro vindo desses links aparece aqui.
+        Crie links com parâmetros UTM e compartilhe nas suas campanhas. Cada visita e cadastro vindo desses links aparecem aqui com a taxa de conversão.
       </div>
-      <button
-        onClick={onCreateLink}
-        style={{
-          padding: "12px 28px", borderRadius: 10, border: "none", cursor: "pointer",
-          background: GOLD, color: NAVY, fontWeight: 800, fontSize: 15,
-          boxShadow: "0 4px 12px rgba(201,168,76,0.35)",
-        }}
-      >
+      <button onClick={onCreateLink} style={{ padding: "12px 28px", borderRadius: 10, border: "none", cursor: "pointer", background: GOLD, color: NAVY, fontWeight: 800, fontSize: 15, boxShadow: "0 4px 12px rgba(201,168,76,0.35)" }}>
         🔗 Criar meu primeiro link rastreado
       </button>
     </div>
   );
 }
 
-function KpiCard({ label, value, color, icon }: { label: string; value: number; color: string; icon: string }) {
+function KpiCard({ label, value, strValue, color, icon }: { label: string; value: number | null; strValue?: string; color: string; icon: string }) {
   return (
-    <div style={{
-      background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12,
-      padding: "18px 22px", minWidth: 130, boxShadow: "0 1px 4px rgba(0,0,0,0.04)",
-    }}>
+    <div style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: "18px 22px", minWidth: 130, boxShadow: "0 1px 4px rgba(0,0,0,0.04)" }}>
       <div style={{ fontSize: 20, marginBottom: 6 }}>{icon}</div>
-      <div style={{ fontSize: 28, fontWeight: 900, color, lineHeight: 1 }}>{value}</div>
+      <div style={{ fontSize: 28, fontWeight: 900, color, lineHeight: 1 }}>{strValue ?? value}</div>
       <div style={{ fontSize: 12, color: "#6b7280", marginTop: 5, fontWeight: 600, textTransform: "capitalize" }}>{label}</div>
     </div>
   );
@@ -465,19 +478,11 @@ function PlatformBadge({ platform }: { platform: string | null }) {
   const isIos     = platform.toLowerCase().includes("ios");
   const isAndroid = platform.toLowerCase().includes("android");
   return (
-    <span style={{ fontSize: 12, fontWeight: 700, padding: "3px 10px", borderRadius: 20,
-      background: isIos ? "#dbeafe" : isAndroid ? "#dcfce7" : "#f3f4f6",
-      color: isIos ? "#1e40af" : isAndroid ? "#166534" : "#374151",
-    }}>
+    <span style={{ fontSize: 12, fontWeight: 700, padding: "3px 10px", borderRadius: 20, background: isIos ? "#dbeafe" : isAndroid ? "#dcfce7" : "#f3f4f6", color: isIos ? "#1e40af" : isAndroid ? "#166534" : "#374151" }}>
       {isIos ? "📱 iOS" : isAndroid ? "🤖 Android" : "🌐 Web"}
     </span>
   );
 }
 
-const th: React.CSSProperties = {
-  padding: "10px 16px", textAlign: "left", fontWeight: 700,
-  color: "#6b7280", fontSize: 12, borderBottom: "1px solid #e2e8f0",
-};
-const td: React.CSSProperties = {
-  padding: "12px 16px", verticalAlign: "top", borderBottom: "1px solid #f3f4f6",
-};
+const th: React.CSSProperties = { padding: "10px 16px", textAlign: "left", fontWeight: 700, color: "#6b7280", fontSize: 12, borderBottom: "1px solid #e2e8f0" };
+const td: React.CSSProperties = { padding: "12px 16px", verticalAlign: "top", borderBottom: "1px solid #f3f4f6" };

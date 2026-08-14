@@ -3,15 +3,17 @@
  *
  * Flow:
  *  1. User clicks a campaign link (e.g. instagram story) that includes UTM params.
- *  2. captureUtm() fires on app boot and stores the params in localStorage for 30 days.
+ *  2. captureUtm() fires on app boot, stores the params in localStorage for 30 days,
+ *     and fires a single visit-log to the API (deduplicated per session).
  *  3. At sign-up, getStoredUtm() reads the params and includes them in the profile upsert.
  *  4. clearStoredUtm() removes them after a successful registration.
  *
  * Only stores data when at least one of utm_source / utm_medium / utm_campaign is present.
  */
 
-const UTM_KEY = "ibhub_utm";
-const UTM_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+const UTM_KEY      = "ibhub_utm";
+const SESSION_KEY  = "ibhub_utm_sid";
+const UTM_TTL_MS   = 30 * 24 * 60 * 60 * 1000; // 30 days
 
 export interface StoredUtm {
   source?: string;
@@ -23,7 +25,47 @@ export interface StoredUtm {
   captured_at: number;
 }
 
-/** Read UTM params from the current URL and persist them in localStorage. */
+/** Returns a stable session ID for this browser tab (sessionStorage, not localStorage). */
+function getSessionId(): string {
+  try {
+    let sid = sessionStorage.getItem(SESSION_KEY);
+    if (!sid) {
+      sid = Math.random().toString(36).slice(2) + Date.now().toString(36);
+      sessionStorage.setItem(SESSION_KEY, sid);
+    }
+    return sid;
+  } catch {
+    return Math.random().toString(36).slice(2);
+  }
+}
+
+/** Fire-and-forget visit log to the API server. Never throws. */
+function logVisit(utm: StoredUtm): void {
+  try {
+    const apiBase = import.meta.env.BASE_URL ?? "/";
+    const url = `${apiBase}api/analytics/visit`.replace(/\/\//g, "/");
+    fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        utm_source:   utm.source   ?? null,
+        utm_medium:   utm.medium   ?? null,
+        utm_campaign: utm.campaign ?? null,
+        utm_term:     utm.term     ?? null,
+        utm_content:  utm.content  ?? null,
+        ref_page:     utm.ref_page ?? null,
+        session_id:   getSessionId(),
+      }),
+      // keepalive ensures the request completes even if the user navigates away.
+      keepalive: true,
+    }).catch(() => { /* best-effort */ });
+  } catch {
+    // Never block the user on an analytics failure.
+  }
+}
+
+/** Read UTM params from the current URL and persist them in localStorage.
+ *  Also logs one visit to the API (deduplicated by session). */
 export function captureUtm(): void {
   try {
     const params = new URLSearchParams(window.location.search);
@@ -46,6 +88,9 @@ export function captureUtm(): void {
       captured_at: Date.now(),
     };
     localStorage.setItem(UTM_KEY, JSON.stringify(utm));
+
+    // Log the visit (one per browser session, server deduplicates within 30 min)
+    logVisit(utm);
   } catch {
     // localStorage unavailable (e.g. private mode restrictions) — silently ignore.
   }

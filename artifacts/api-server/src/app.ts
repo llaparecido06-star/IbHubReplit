@@ -164,6 +164,9 @@ app.use("/api", (req: Request, res: Response, next: NextFunction) => {
     !req.path.startsWith("/articles/mine") &&
     !req.path.startsWith("/articles/my-identities")
   ) return next();
+  // Campaign visit logging — fire-and-forget from the web/mobile app.
+  // No PII is stored; deduplication is handled in the route handler.
+  if (req.method === "POST" && req.path === "/analytics/visit") return next();
   return requireBearerToken(req, res, next);
 });
 
