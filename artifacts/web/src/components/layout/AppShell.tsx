@@ -397,9 +397,9 @@ function CreatePostModal({ profile, userId, companyPageId, companyName, companyA
     { key: "texto",   label: "Publicação", icon: null },
     { key: "foto",    label: "Foto",       icon: I.image },
     { key: "video",   label: "Vídeo",      icon: I.video },
-    { key: "pdf",     label: "PDF 📄",     icon: null },
+    { key: "pdf",     label: "PDF",        icon: null },
     { key: "enquete", label: "Enquete",    icon: I.poll },
-    { key: "vinho",   label: "Vinho 🍷",   icon: I.star },
+    { key: "vinho",   label: "Vinho",      icon: I.star },
   ];
 
   return (
@@ -453,7 +453,7 @@ function CreatePostModal({ profile, userId, companyPageId, companyName, companyA
             <div style={{
               display: "flex", gap: isMobile ? 6 : 4,
               padding: isMobile ? "12px 16px 0" : "12px 20px 0",
-              overflowX: isMobile ? "visible" : "auto",
+              overflowX: "auto",
               scrollbarWidth: "none",
               justifyContent: isMobile ? "center" : "flex-start",
             }}>
@@ -494,26 +494,6 @@ function CreatePostModal({ profile, userId, companyPageId, companyName, companyA
                 rows={isMobile ? 5 : 4}
                 style={{ fontSize: isMobile ? 16 : 14 }}
               />
-              {/* Quick action bar — desktop only (tabs already visible on mobile) */}
-              {tab === "texto" && !isMobile && (
-                <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
-                  <button onClick={() => setTab("foto")} style={{ display: "flex", alignItems: "center", gap: 5, padding: "6px 12px", borderRadius: 20, border: `1px solid ${BORDER}`, background: WHITE, color: MUTED, fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
-                    {I.image} Foto
-                  </button>
-                  <button onClick={() => setTab("video")} style={{ display: "flex", alignItems: "center", gap: 5, padding: "6px 12px", borderRadius: 20, border: `1px solid ${BORDER}`, background: WHITE, color: MUTED, fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
-                    {I.video} Vídeo
-                  </button>
-                  <button onClick={() => setTab("enquete")} style={{ display: "flex", alignItems: "center", gap: 5, padding: "6px 12px", borderRadius: 20, border: `1px solid ${BORDER}`, background: WHITE, color: MUTED, fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
-                    {I.poll} Enquete
-                  </button>
-                  <button onClick={() => setTab("pdf")} style={{ display: "flex", alignItems: "center", gap: 5, padding: "6px 12px", borderRadius: 20, border: `1px solid ${BORDER}`, background: WHITE, color: MUTED, fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
-                    📄 PDF
-                  </button>
-                  <button onClick={() => setTab("vinho")} style={{ display: "flex", alignItems: "center", gap: 5, padding: "6px 12px", borderRadius: 20, border: `1px solid ${BORDER}`, background: WHITE, color: MUTED, fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
-                    🍷 Vinho
-                  </button>
-                </div>
-              )}
             </>
           )}
 
