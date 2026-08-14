@@ -515,7 +515,7 @@ export function PostCard({ post, currentUserId, isVisible = false, onLike, onRea
             style={[styles.pdfCard, { borderColor: colors.border, backgroundColor: colors.cardBackground ?? colors.background }]}
           >
             <View style={styles.pdfIcon}>
-              <Text style={{ fontSize: 22 }}>📄</Text>
+              <MaterialCommunityIcons name="file-pdf-box" size={22} color={colors.gold} />
             </View>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={[styles.pdfName, { color: colors.foreground }]} numberOfLines={1}>

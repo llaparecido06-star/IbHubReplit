@@ -9,7 +9,7 @@ import {
   View,
 } from "react-native";
 import { useRouter } from "expo-router";
-import { Feather } from "@/components/ui/Icon";
+import { Feather, MaterialCommunityIcons } from "@/components/ui/Icon";
 import { Avatar } from "@/components/ui/Avatar";
 import { useColors } from "@/hooks/useColors";
 import * as API from "@/services/api";
@@ -105,12 +105,17 @@ export function LikesModal({ postId, likesCount, visible, onClose }: Props) {
                     <Text style={[styles.name, { color: colors.foreground }]} numberOfLines={1}>
                       {item.full_name}
                     </Text>
-                    {item.reaction_type ? (
-                      <Text style={{ fontSize: 15 }}>
-                        {item.reaction_type === "saude" ? "🍷" : item.reaction_type === "bravo" ? "👏" : item.reaction_type === "destaque" ? "⭐" : item.reaction_type === "incrivel" ? "🔥" : "❤️"}
-                      </Text>
-                    ) : (
-                      <Text style={{ fontSize: 13 }}>❤️</Text>
+                    {item.reaction_type ? (() => {
+                      const REACTION_ICONS: Record<string, { name: string; color: string }> = {
+                        saude:    { name: "glass-wine", color: "#7C3AED" },
+                        bravo:    { name: "hand-clap",  color: "#F59E0B" },
+                        destaque: { name: "star",        color: "#EAB308" },
+                        incrivel: { name: "fire",        color: "#EF4444" },
+                      };
+                      const icon = REACTION_ICONS[item.reaction_type] ?? { name: "heart", color: "#e74c3c" };
+                      return <MaterialCommunityIcons name={icon.name as any} size={16} color={icon.color} />;
+                    })() : (
+                      <MaterialCommunityIcons name="heart" size={15} color="#e74c3c" />
                     )}
                   </View>
                   {item.headline ? (
