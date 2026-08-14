@@ -948,6 +948,7 @@ function PostTrigger({
         {[
           { label: "Foto",     icon: <ImageIcon />,    tab: "foto" },
           { label: "Vídeo",    icon: <WineGlassIcon />, tab: "video" },
+          { label: "PDF",      icon: null as React.ReactNode, tab: "pdf" },
           ...(isFlagEnabled("enquetes") ? [{ label: "Enquete", icon: null as React.ReactNode, tab: "enquete" }] : []),
         ].map(item => (
           <button key={item.label} onClick={openModal} style={{
