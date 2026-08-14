@@ -399,7 +399,6 @@ function CreatePostModal({ profile, userId, companyPageId, companyName, companyA
     { key: "video",   label: "Vídeo",      icon: I.video },
     { key: "pdf",     label: "PDF",        icon: null },
     { key: "enquete", label: "Enquete",    icon: I.poll },
-    { key: "vinho",   label: "Vinho",      icon: I.star },
   ];
 
   return (
