@@ -394,8 +394,20 @@ export default function CreatePostScreen() {
         {/* ── Normal post ── */}
         {mode === "normal" && (
           <>
-            {/* Media previews sit ABOVE the text so the input is always
-                visible and reachable — images never push the text off screen */}
+            {/* Text input first — stays visible at the top when keyboard opens.
+                Images sit below so the keyboard never covers the text field. */}
+            <MentionInput
+              style={[styles.textInput, { color: colors.foreground }]}
+              containerStyle={styles.textInputContainer}
+              placeholder={t("create_post_screen.placeholder_post")}
+              placeholderTextColor={colors.mutedForeground}
+              multiline
+              value={content}
+              onChangeText={setContent}
+              autoFocus={!IS_WEB}
+              suggestionsPlacement="below"
+            />
+
             {videoUri && (
               <View style={[styles.videoPreviewWrap, { borderRadius: colors.radius ?? 10 }]}>
                 <AutoPlayVideoPreview uri={videoUri} style={styles.videoPreview} />
@@ -425,19 +437,6 @@ export default function CreatePostScreen() {
                 )}
               </ScrollView>
             )}
-
-            {/* Text input always below media — always in view */}
-            <MentionInput
-              style={[styles.textInput, { color: colors.foreground }]}
-              containerStyle={styles.textInputContainer}
-              placeholder={t("create_post_screen.placeholder_post")}
-              placeholderTextColor={colors.mutedForeground}
-              multiline
-              value={content}
-              onChangeText={setContent}
-              autoFocus={!IS_WEB}
-              suggestionsPlacement="below"
-            />
 
             {showLocationInput && (
               <View style={[styles.locationRow, { borderColor: colors.border, backgroundColor: colors.secondary }]}>
