@@ -169,15 +169,15 @@ function StepBar({ step }: { step: number }) {
 // ── Sub-components ─────────────────────────────────────────────────────────────
 function BaseCard({ base, selected, onClick }: { base: BaseOption; selected: boolean; onClick: () => void }) {
   return (
-    <button onClick={onClick} style={{ display: "flex", alignItems: "flex-start", gap: 14, padding: "14px 18px", borderRadius: 12, textAlign: "left", cursor: "pointer", border: selected ? `2px solid ${GOLD}` : `1.5px solid ${BORDER}`, backgroundColor: selected ? `${GOLD}08` : WHITE, boxShadow: selected ? `0 2px 10px ${GOLD}20` : "0 1px 3px rgba(0,0,0,0.04)", width: "100%", transition: "all 0.15s" }}
+    <button onClick={onClick} style={{ display: "flex", alignItems: "flex-start", gap: 16, padding: "16px 20px", borderRadius: 12, textAlign: "left", cursor: "pointer", border: selected ? `2px solid ${GOLD}` : `1.5px solid ${BORDER}`, backgroundColor: selected ? `${GOLD}08` : WHITE, boxShadow: selected ? `0 2px 10px ${GOLD}20` : "0 1px 3px rgba(0,0,0,0.04)", width: "100%", transition: "all 0.15s" }}
       onMouseEnter={e => { if (!selected) { e.currentTarget.style.borderColor = `${GOLD}55`; e.currentTarget.style.backgroundColor = `${GOLD}04`; } }}
       onMouseLeave={e => { if (!selected) { e.currentTarget.style.borderColor = BORDER; e.currentTarget.style.backgroundColor = WHITE; } }}>
-      <div style={{ width: 42, height: 42, borderRadius: 10, flexShrink: 0, backgroundColor: selected ? `${GOLD}18` : "#f0ede6", display: "flex", alignItems: "center", justifyContent: "center", fontSize: base.isGlobe ? 22 : 13, fontWeight: 800, color: selected ? GOLD : NAVY, letterSpacing: -0.5 }}>
+      <div style={{ width: 48, height: 48, borderRadius: 12, flexShrink: 0, backgroundColor: selected ? `${GOLD}18` : "#f0ede6", display: "flex", alignItems: "center", justifyContent: "center", fontSize: base.isGlobe ? 26 : 15, fontWeight: 800, color: selected ? GOLD : NAVY, letterSpacing: -0.5 }}>
         {base.code}
       </div>
       <div>
-        <div style={{ fontSize: 14, fontWeight: 700, color: TEXT, marginBottom: 2 }}>{base.label}</div>
-        <div style={{ fontSize: 12, color: MUTED, lineHeight: 1.5 }}>{base.description}</div>
+        <div style={{ fontSize: 16, fontWeight: 700, color: TEXT, marginBottom: 3 }}>{base.label}</div>
+        <div style={{ fontSize: 13, color: MUTED, lineHeight: 1.55 }}>{base.description}</div>
       </div>
     </button>
   );
@@ -353,8 +353,8 @@ export function MercadoIAPage() {
 
       {step === 0 && (
         <>
-          <h2 style={{ fontSize: isMobile ? 17 : 20, fontWeight: 900, color: NAVY, margin: "0 0 6px" }}>Escolha a base de dados</h2>
-          <p style={{ fontSize: 13, color: MUTED, margin: "0 0 18px" }}>Selecione a fonte de dados que você quer analisar</p>
+          <h2 style={{ fontSize: isMobile ? 20 : 24, fontWeight: 900, color: NAVY, margin: "0 0 8px" }}>Escolha a base de dados</h2>
+          <p style={{ fontSize: 15, color: MUTED, margin: "0 0 20px" }}>Selecione a fonte de dados que você quer analisar</p>
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             {BASES.map(base => <BaseCard key={base.key} base={base} selected={selectedBase?.key === base.key} onClick={() => { setSelectedBase(base); setStep(1); }} />)}
           </div>
