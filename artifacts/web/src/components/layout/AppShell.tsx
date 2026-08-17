@@ -66,11 +66,13 @@ const I = {
   x:         <svg width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>,
   company:   <svg width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9v.01"/><path d="M9 12v.01"/><path d="M9 15v.01"/><path d="M9 18v.01"/></svg>,
   chevRight: <svg width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>,
+  ia:        <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.75" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9h.01M15 9h.01M9 15h.01M15 15h.01M12 4v2M12 18v2M4 12h2M18 12h2"/></svg>,
 };
 
 const NAV_ITEMS = [
   { path: "/app",               label: "Feed",           icon: I.home },
   { path: "/app/mercado",       label: "Mercado",        icon: I.market },
+  { path: "/app/mercado-ia",    label: "IA de Mercado",  icon: I.ia },
   { path: "/app/artigos",       label: "Artigos",        icon: I.article },
   { path: "/app/oportunidades", label: "Oportunidades",  icon: I.brief },
   { path: "/app/mensagens",     label: "Mensagens",      icon: I.msg },
@@ -1482,6 +1484,7 @@ export function AppShell({ children, onPostCreated }: { children: React.ReactNod
             const navBg: Record<string, string> = {
               "/app":               "#c9a84c20",
               "/app/mercado":       "#26a69a20",
+              "/app/mercado-ia":    "#c9a84c20",
               "/app/oportunidades": "#4a90d920",
               "/app/mensagens":     "#7c4dff20",
               "/app/grupos":        "#00bcd420",
@@ -1682,11 +1685,11 @@ export function AppShell({ children, onPostCreated }: { children: React.ReactNod
             { path: "/app/oportunidades", label: "Oportunidades", icon: I.brief },
             { path: `/app/empresa/${activeCompany.id}`, label: "Empresa", icon: I.company },
           ] : [
-            { path: "/app",               label: "Início",     icon: I.home },
-            { path: "/app/mercado",       label: "Mercado",    icon: I.market },
-            { path: "/app/mensagens",     label: "Chat",       icon: I.msg },
-            { path: "/app/oportunidades", label: "Opor.",      icon: I.brief },
-            { path: "/app/perfil",        label: "Perfil",     icon: I.company },
+            { path: "/app",               label: "Início",  icon: I.home },
+            { path: "/app/mercado",       label: "Mercado", icon: I.market },
+            { path: "/app/mercado-ia",    label: "IA",      icon: I.ia },
+            { path: "/app/mensagens",     label: "Chat",    icon: I.msg },
+            { path: "/app/perfil",        label: "Perfil",  icon: I.company },
           ]).map(item => {
             const active = isActive(location, item.path);
             const showMarketDot = item.path === "/app/mercado" && hasNewMarketPost && !active;
