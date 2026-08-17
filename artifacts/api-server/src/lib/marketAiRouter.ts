@@ -157,16 +157,17 @@ export const DISTINCT_TIPOS_RPC: Record<string, string> = {
 
 // ── DEDICATED_FILTERED_RPC ────────────────────────────────────────────────────
 export const DEDICATED_FILTERED_RPC: Record<string, string> = {
-  EXP_BRASIL:        "market_ai_filtered_exp_brasil",
-  EXP_ARGENTINA:     "market_ai_filtered_exp_argentina",
-  EXP_CHILE:         "market_ai_filtered_exp_chile",
-  EXP_URUGUAI:       "market_ai_filtered_exp_uruguai",
-  IMP_COLOMBIA:      "market_ai_filtered_imp_colombia",
-  IMP_EQUADOR:       "market_ai_filtered_imp_equador",
-  IMP_MEXICO:        "market_ai_filtered_imp_mexico",
-  IMP_PANAMA:        "market_ai_filtered_imp_panama",
-  IMP_PERU:          "market_ai_filtered_imp_peru",
-  IMP_REPDOMINICANA: "market_ai_filtered_imp_repdominicana",
+  market_brasil_imports: "market_brasil_imports_filtered",
+  EXP_BRASIL:            "market_ai_filtered_exp_brasil",
+  EXP_ARGENTINA:         "market_ai_filtered_exp_argentina",
+  EXP_CHILE:             "market_ai_filtered_exp_chile",
+  EXP_URUGUAI:           "market_ai_filtered_exp_uruguai",
+  IMP_COLOMBIA:          "market_ai_filtered_imp_colombia",
+  IMP_EQUADOR:           "market_ai_filtered_imp_equador",
+  IMP_MEXICO:            "market_ai_filtered_imp_mexico",
+  IMP_PANAMA:            "market_ai_filtered_imp_panama",
+  IMP_PERU:              "market_ai_filtered_imp_peru",
+  IMP_REPDOMINICANA:     "market_ai_filtered_imp_repdominicana",
 };
 
 // ── PAIS_LABELS ───────────────────────────────────────────────────────────────

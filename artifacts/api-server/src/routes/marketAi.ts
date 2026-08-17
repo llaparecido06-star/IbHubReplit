@@ -30,6 +30,24 @@ import {
   resolveCountryFilter,
   listPaisesComDirecoes,
 } from "../lib/marketAiRouter.js";
+
+// ── AGGREGATES_RPC ────────────────────────────────────────────────────────────
+// Preço médio ponderado (FOB/C9L) por tipo de produto — registrado aqui pois
+// é usado exclusivamente para montar o contexto da IA.
+const AGGREGATES_RPC: Record<string, string> = {
+  market_brasil_imports: "market_brasil_imports_aggregates",
+  EXP_BRASIL:            "market_ai_aggregates_exp_brasil",
+  EXP_ARGENTINA:         "market_ai_aggregates_exp_argentina",
+  EXP_CHILE:             "market_ai_aggregates_exp_chile",
+  EXP_URUGUAI:           "market_ai_aggregates_exp_uruguai",
+  IMP_COLOMBIA:          "market_ai_aggregates_imp_colombia",
+  IMP_EQUADOR:           "market_ai_aggregates_imp_equador",
+  IMP_MEXICO:            "market_ai_aggregates_imp_mexico",
+  IMP_PANAMA:            "market_ai_aggregates_imp_panama",
+  IMP_PERU:              "market_ai_aggregates_imp_peru",
+  IMP_REPDOMINICANA:     "market_ai_aggregates_imp_repdominicana",
+  // wine_imports: sem dados financeiros — sem entrada aqui
+};
 import { logger } from "../lib/logger.js";
 
 const router: IRouter = Router();
@@ -837,15 +855,44 @@ async function buildParetoContext(tableName: string, filtros: SessionFiltros): P
     if (period.anoMax)  params.p_ano_fim    = period.anoMax;
     if (filtros.produtos?.length) params.p_produtos = filtros.produtos;
 
-    const { data } = await supabaseAdmin.rpc(paretoRpc, params);
-    if (!data || (data as any[]).length === 0) return "";
+    // Fire pareto + aggregates in parallel
+    const aggRpc = AGGREGATES_RPC[tableName];
+    const [paretoRes, aggRes] = await Promise.all([
+      supabaseAdmin.rpc(paretoRpc, params),
+      aggRpc
+        ? supabaseAdmin.rpc(aggRpc, params).catch(() => ({ data: null }))
+        : Promise.resolve({ data: null }),
+    ]);
 
-    const result = formatParetoResult(data as any[], tableName);
+    if (!paretoRes.data || (paretoRes.data as any[]).length === 0) return "";
+
+    let result = formatParetoResult(paretoRes.data as any[], tableName);
+
+    // Append real price-average block when available
+    if (aggRes.data && (aggRes.data as any[]).length > 0) {
+      result += "\n\n" + formatAggregatesBlock(aggRes.data as any[]);
+    }
+
     paretoCache.set(cacheKey, { data: result, exp: Date.now() + 5 * 60 * 1000 });
     return result;
   } catch {
     return "";
   }
+}
+
+function formatAggregatesBlock(rows: any[]): string {
+  // Expected shape: { tipo/type/descricao, preco_medio_usd, volume_c9l? }
+  const lines: string[] = [];
+  for (const r of rows.slice(0, 15)) {
+    const tipo  = r.tipo ?? r.type ?? r.descricao ?? r.TIPO ?? r.TYPE ?? r.DESCRICAO_NCM ?? null;
+    const preco = r.preco_medio_usd != null ? Number(r.preco_medio_usd) : null;
+    const vol   = r.volume_c9l != null ? Number(r.volume_c9l) : null;
+    if (!tipo || preco == null) continue;
+    const volStr = vol != null ? ` | ${vol.toFixed(0)} C9L` : "";
+    lines.push(`- ${tipo}: US$ ${preco.toFixed(2)}/C9L${volStr}`);
+  }
+  if (!lines.length) return "";
+  return `**Preços médios por tipo (ponderado por volume):**\n${lines.join("\n")}`;
 }
 
 function formatParetoResult(rows: any[], tableName: string): string {
