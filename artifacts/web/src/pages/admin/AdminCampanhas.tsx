@@ -206,18 +206,30 @@ function UtmBuilder({ onClose }: { onClose: () => void }) {
 const labelStyle: React.CSSProperties = { display: "block", fontSize: 12, fontWeight: 700, color: "#374151", marginBottom: 5 };
 const inputStyle: React.CSSProperties = { padding: "9px 12px", borderRadius: 8, border: "1px solid #e2e8f0", fontSize: 13, outline: "none", fontFamily: "inherit", background: "#fff" };
 
-/** Reconstruct a representative UTM link for a grouped campaign. */
-function buildGroupLink(g: GroupedCampaign): string {
-  // Use ref_page recorded at visit time — this is the actual destination URL
-  // the link was pointing to, which is the most accurate base.
+const CUSTOM_LINKS_KEY = "ibhub_campaign_custom_links";
+
+function loadCustomLinks(): Record<string, string> {
+  try { return JSON.parse(localStorage.getItem(CUSTOM_LINKS_KEY) ?? "{}"); } catch { return {}; }
+}
+function saveCustomLink(campaignKey: string, baseUrl: string) {
+  try {
+    const map = loadCustomLinks();
+    map[campaignKey] = baseUrl;
+    localStorage.setItem(CUSTOM_LINKS_KEY, JSON.stringify(map));
+  } catch { /* ignore */ }
+}
+
+/** Reconstruct a representative UTM link for a grouped campaign.
+ *  @param customBasePath  admin-provided override (path or full URL), wins over ref_page. */
+function buildGroupLink(g: GroupedCampaign, customBasePath?: string): string {
   let basePath = "/";
-  if (g.ref_page) {
+  const raw = customBasePath ?? g.ref_page;
+  if (raw) {
     try {
-      // ref_page may be a full URL or a path
-      const u = g.ref_page.startsWith("http")
-        ? new URL(g.ref_page)
-        : new URL("https://www.ibhub.com.br" + g.ref_page);
-      basePath = u.pathname; // strip any existing query/hash
+      const u = raw.startsWith("http")
+        ? new URL(raw)
+        : new URL("https://www.ibhub.com.br" + raw);
+      basePath = u.pathname;
     } catch { /* ignore */ }
   }
   const ps: string[] = [];
@@ -239,6 +251,9 @@ export default function AdminCampanhas() {
   const [dateTo, setDateTo]     = useState("");
   const [showBuilder, setShowBuilder] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [customLinks, setCustomLinks] = useState<Record<string, string>>(() => loadCustomLinks());
+  const [editingLinkKey, setEditingLinkKey] = useState<string | null>(null);
+  const [editingLinkValue, setEditingLinkValue] = useState("");
 
   const loadData = async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true); else setLoading(true);
@@ -398,23 +413,71 @@ export default function AdminCampanhas() {
                       <span style={{ fontSize: 14, fontWeight: 800, color: NAVY }}>{g.campaign}</span>
                     </div>
                     {/* UTM link — always visible */}
-                    <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 6 }}>
-                      <span style={{ fontSize: 11, color: "#9ca3af", fontFamily: "monospace", wordBreak: "break-all", flex: 1 }}>
-                        {buildGroupLink(g)}
-                      </span>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          navigator.clipboard.writeText(buildGroupLink(g)).then(() => {
-                            setCopiedKey(g.key);
-                            setTimeout(() => setCopiedKey(k => k === g.key ? null : k), 2000);
-                          });
-                        }}
-                        style={{ flexShrink: 0, padding: "3px 10px", borderRadius: 6, border: "1px solid #e2e8f0", background: copiedKey === g.key ? "#dcfce7" : "#f9fafb", color: copiedKey === g.key ? "#166534" : "#6b7280", fontSize: 11, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}
-                      >
-                        {copiedKey === g.key ? "✓ Copiado" : "Copiar"}
-                      </button>
-                    </div>
+                    {editingLinkKey === g.key ? (
+                      <div style={{ marginTop: 6 }} onClick={e => e.stopPropagation()}>
+                        <div style={{ fontSize: 11, color: "#6b7280", marginBottom: 4 }}>
+                          Cole a URL de destino (sem parâmetros UTM):
+                        </div>
+                        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                          <input
+                            autoFocus
+                            value={editingLinkValue}
+                            onChange={e => setEditingLinkValue(e.target.value)}
+                            onKeyDown={e => {
+                              if (e.key === "Enter") {
+                                saveCustomLink(g.key, editingLinkValue);
+                                setCustomLinks(loadCustomLinks());
+                                setEditingLinkKey(null);
+                              } else if (e.key === "Escape") {
+                                setEditingLinkKey(null);
+                              }
+                            }}
+                            placeholder="https://www.ibhub.com.br/app/artigos/..."
+                            style={{ flex: 1, minWidth: 200, fontSize: 11, fontFamily: "monospace", border: "1px solid #6366f1", borderRadius: 6, padding: "4px 8px", outline: "none" }}
+                          />
+                          <button
+                            onClick={() => {
+                              saveCustomLink(g.key, editingLinkValue);
+                              setCustomLinks(loadCustomLinks());
+                              setEditingLinkKey(null);
+                            }}
+                            style={{ padding: "3px 10px", borderRadius: 6, border: "none", background: "#6366f1", color: "#fff", fontSize: 11, fontWeight: 700, cursor: "pointer" }}
+                          >Salvar</button>
+                          <button
+                            onClick={() => setEditingLinkKey(null)}
+                            style={{ padding: "3px 10px", borderRadius: 6, border: "1px solid #e2e8f0", background: "#f9fafb", color: "#6b7280", fontSize: 11, fontWeight: 700, cursor: "pointer" }}
+                          >Cancelar</button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 6 }}>
+                        <span style={{ fontSize: 11, color: "#9ca3af", fontFamily: "monospace", wordBreak: "break-all", flex: 1 }}>
+                          {buildGroupLink(g, customLinks[g.key])}
+                        </span>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            const link = buildGroupLink(g, customLinks[g.key]);
+                            navigator.clipboard.writeText(link).then(() => {
+                              setCopiedKey(g.key);
+                              setTimeout(() => setCopiedKey(k => k === g.key ? null : k), 2000);
+                            });
+                          }}
+                          style={{ flexShrink: 0, padding: "3px 10px", borderRadius: 6, border: "1px solid #e2e8f0", background: copiedKey === g.key ? "#dcfce7" : "#f9fafb", color: copiedKey === g.key ? "#166534" : "#6b7280", fontSize: 11, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}
+                        >
+                          {copiedKey === g.key ? "✓ Copiado" : "Copiar"}
+                        </button>
+                        <button
+                          title="Editar URL de destino"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditingLinkValue(customLinks[g.key] ?? buildGroupLink(g, customLinks[g.key]));
+                            setEditingLinkKey(g.key);
+                          }}
+                          style={{ flexShrink: 0, padding: "3px 7px", borderRadius: 6, border: "1px solid #e2e8f0", background: "#f9fafb", color: "#6b7280", fontSize: 11, cursor: "pointer" }}
+                        >✏️</button>
+                      </div>
+                    )}
                     <div style={{ display: "flex", gap: 16, marginTop: 4, flexWrap: "wrap" }}>
                       {g.first_seen && (
                         <div style={{ fontSize: 12, color: "#9ca3af" }}>
