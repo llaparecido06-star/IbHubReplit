@@ -356,12 +356,7 @@ export function MercadoIAPage() {
           <h2 style={{ fontSize: isMobile ? 17 : 20, fontWeight: 900, color: NAVY, margin: "0 0 6px" }}>Escolha a base de dados</h2>
           <p style={{ fontSize: 13, color: MUTED, margin: "0 0 18px" }}>Selecione a fonte de dados que você quer analisar</p>
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            {BASES.map(base => <BaseCard key={base.key} base={base} selected={selectedBase?.key === base.key} onClick={() => setSelectedBase(base)} />)}
-          </div>
-          <div style={{ marginTop: 20 }}>
-            <button onClick={() => setStep(1)} disabled={!selectedBase} style={{ padding: "11px 28px", borderRadius: 10, border: "none", backgroundColor: selectedBase ? GOLD : "#d4ccb5", color: selectedBase ? WHITE : "#a09880", fontSize: 14, fontWeight: 700, cursor: selectedBase ? "pointer" : "not-allowed" }}>
-              Próximo →
-            </button>
+            {BASES.map(base => <BaseCard key={base.key} base={base} selected={selectedBase?.key === base.key} onClick={() => { setSelectedBase(base); setStep(1); }} />)}
           </div>
         </>
       )}
