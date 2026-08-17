@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { AppShell } from "@/components/layout/AppShell";
 import { getCachedSession } from "@/lib/supabase";
 import { CreditShopModal } from "@/components/CreditShopModal";
 
@@ -11,8 +12,15 @@ const BORDER = "#e5e2d9";
 const MUTED  = "#8a8a7a";
 const TEXT   = "#1a1a14";
 
-// Header height (56px) + body top padding (20px) + gap fudge = 96px
-const CHAT_HEIGHT = "calc(100vh - 96px)";
+function useWindowWidth() {
+  const [w, setW] = useState(window.innerWidth);
+  useEffect(() => {
+    const h = () => setW(window.innerWidth);
+    window.addEventListener("resize", h);
+    return () => window.removeEventListener("resize", h);
+  }, []);
+  return w;
+}
 
 // ── Static base-de-dados definitions ──────────────────────────────────────────
 interface BaseOption {
@@ -69,7 +77,7 @@ function timeAgo(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime();
   const mins = Math.floor(diff / 60000);
   if (mins < 1)  return "Agora";
-  if (mins < 60) return `${mins}h`;
+  if (mins < 60) return `${mins}m`;
   const hrs = Math.floor(mins / 60);
   if (hrs < 24)  return `${hrs}h`;
   return `${Math.floor(hrs / 24)}d`;
@@ -196,9 +204,11 @@ function ProdChip({ label, selected, onClick }: { label: string; selected: boole
 // ── Main Page ──────────────────────────────────────────────────────────────────
 export function MercadoIAPage() {
   const api = apiBase();
+  const windowWidth = useWindowWidth();
+  const isMobile = windowWidth < 768;
 
   // Wizard
-  const [step, setStep]                   = useState(0);         // 0=País 1=Direção 2=Produto -1=Chat
+  const [step, setStep]                   = useState(0);
   const [selectedBase, setSelectedBase]   = useState<BaseOption | null>(null);
   const [selectedDir, setSelectedDir]     = useState("");
   const [selectedProds, setSelectedProds] = useState<string[]>(["Todos"]);
@@ -206,14 +216,15 @@ export function MercadoIAPage() {
   const [apiDirecoes, setApiDirecoes]     = useState<Record<string, string[]>>({});
 
   // Chat
-  const [filtros, setFiltros]   = useState<Filtros | null>(null);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [question, setQuestion] = useState("");
-  const [sending, setSending]   = useState(false);
+  const [filtros, setFiltros]     = useState<Filtros | null>(null);
+  const [messages, setMessages]   = useState<ChatMessage[]>([]);
+  const [question, setQuestion]   = useState("");
+  const [sending, setSending]     = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
-  const [sessions, setSessions] = useState<Session[]>([]);
-  const [credits, setCredits]   = useState<{ remaining: number; total: number } | null>(null);
-  const [showShop, setShowShop] = useState(false);
+  const [sessions, setSessions]   = useState<Session[]>([]);
+  const [credits, setCredits]     = useState<{ remaining: number; total: number } | null>(null);
+  const [showShop, setShowShop]   = useState(false);
+  const [showHistory, setShowHistory] = useState(false); // mobile drawer
   const bottomRef = useRef<HTMLDivElement>(null);
 
   const authedFetch = useCallback(async (url: string, opts?: RequestInit) => {
@@ -243,7 +254,6 @@ export function MercadoIAPage() {
   }, [api, authedFetch]);
 
   useEffect(() => { loadSessions(); }, [loadSessions]);
-
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
 
   const sendMessage = useCallback(async (q: string) => {
@@ -279,12 +289,13 @@ export function MercadoIAPage() {
       setSessionId(s.id);
       setMessages((data.messages ?? []).map((m: any) => ({ id: m.id, role: m.role, content: m.content, suggestions: m.role === "assistant" ? parseSuggestions(m.content) : [] })));
       setStep(-1);
+      setShowHistory(false);
     } catch { /* ignore */ }
   }, [api, authedFetch]);
 
   const resetWizard = () => {
     setStep(0); setSelectedBase(null); setSelectedDir(""); setSelectedProds(["Todos"]);
-    setFiltros(null); setMessages([]); setSessionId(null);
+    setFiltros(null); setMessages([]); setSessionId(null); setShowHistory(false);
   };
 
   const startChat = () => {
@@ -294,12 +305,11 @@ export function MercadoIAPage() {
   };
 
   const dirs = selectedBase ? getDirections(selectedBase.key, apiDirecoes[selectedBase.key]) : [];
+  const direcaoLabel: Record<string, string> = { importacao: "Importação", exportacao: "Exportação", ideal360: "Ideal 360°", retail: "Preço Retail" };
 
-  // ── Left IA Panel ──────────────────────────────────────────────────────────
-  // Positioned sticky so it stays visible while wizard/chat scrolls
+  // ── Shared: IA side panel (desktop only) ──────────────────────────────────
   const iaPanel = (
-    <div style={{ width: 200, flexShrink: 0, position: "sticky", top: 76, alignSelf: "flex-start", backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14, overflow: "hidden" }}>
-      {/* Header */}
+    <div style={{ width: 210, flexShrink: 0, position: "sticky", top: 76, alignSelf: "flex-start", backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14, overflow: "hidden" }}>
       <div style={{ padding: "16px 14px 12px", borderBottom: `1px solid ${BORDER}` }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
           <span style={{ fontSize: 18 }}>🧠</span>
@@ -319,14 +329,12 @@ export function MercadoIAPage() {
           + Nova consulta
         </button>
       </div>
-
-      {/* Session list */}
-      <div style={{ maxHeight: "calc(100vh - 280px)", overflowY: "auto" }}>
+      <div style={{ maxHeight: "calc(100vh - 300px)", overflowY: "auto" }}>
         <div style={{ padding: "10px 12px 4px", fontSize: 10, fontWeight: 700, color: MUTED, textTransform: "uppercase", letterSpacing: 0.8 }}>Histórico</div>
         {sessions.length === 0
           ? <div style={{ padding: "6px 12px 12px", fontSize: 12, color: MUTED }}>Nenhuma sessão ainda</div>
           : sessions.map(s => (
-            <button key={s.id} onClick={() => loadSession(s)} style={{ display: "block", width: "100%", textAlign: "left", padding: "7px 12px", background: sessionId === s.id ? `${GOLD}10` : "transparent", border: "none", borderRadius: 0, cursor: "pointer" }}
+            <button key={s.id} onClick={() => loadSession(s)} style={{ display: "block", width: "100%", textAlign: "left", padding: "7px 12px", background: sessionId === s.id ? `${GOLD}10` : "transparent", border: "none", cursor: "pointer" }}
               onMouseEnter={e => { if (sessionId !== s.id) e.currentTarget.style.backgroundColor = BG; }}
               onMouseLeave={e => { if (sessionId !== s.id) e.currentTarget.style.backgroundColor = "transparent"; }}>
               <div style={{ fontSize: 12, fontWeight: 600, color: sessionId === s.id ? GOLD : TEXT, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.title}</div>
@@ -338,123 +346,19 @@ export function MercadoIAPage() {
     </div>
   );
 
-  const direcaoLabel: Record<string, string> = { importacao: "Importação", exportacao: "Exportação", ideal360: "Ideal 360°", retail: "Preço Retail" };
-
-  // ── CHAT mode ────────────────────────────────────────────────────────────
-  if (step === -1) {
-    return (
-      <div style={{ display: "flex", gap: 20, alignItems: "flex-start" }}>
-        {showShop && <CreditShopModal onClose={() => setShowShop(false)} />}
-        {iaPanel}
-
-        {/* Chat box — fixed height so it fits nicely in the viewport */}
-        <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", height: CHAT_HEIGHT, backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14, overflow: "hidden" }}>
-          {/* Chat header */}
-          <div style={{ padding: "12px 20px", borderBottom: `1px solid ${BORDER}`, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <div>
-              <div style={{ fontSize: 14, fontWeight: 800, color: NAVY }}>
-                {filtros?.pais} · {direcaoLabel[filtros?.direcao ?? ""] ?? filtros?.direcao}
-              </div>
-              {filtros && filtros.produtos.length > 0 && <div style={{ fontSize: 11, color: MUTED, marginTop: 1 }}>{filtros.produtos.join(", ")}</div>}
-            </div>
-            {credits && (
-              <div style={{ display: "flex", alignItems: "center", gap: 5, padding: "5px 10px", backgroundColor: `${GOLD}10`, border: `1px solid ${GOLD}25`, borderRadius: 16 }}>
-                <span style={{ fontSize: 13 }}>⚡</span>
-                <span style={{ fontSize: 12, fontWeight: 700, color: GOLD }}>{credits.remaining} créditos</span>
-              </div>
-            )}
-          </div>
-
-          {/* Messages */}
-          <div style={{ flex: 1, overflowY: "auto", padding: "20px 24px" }}>
-            {messages.length === 0 && (
-              <div style={{ textAlign: "center", paddingTop: 48 }}>
-                <div style={{ fontSize: 36, marginBottom: 10 }}>🧠</div>
-                <p style={{ color: MUTED, fontSize: 14, marginBottom: 16 }}>
-                  Pronto para analisar <strong>{filtros?.pais}</strong> · {direcaoLabel[filtros?.direcao ?? ""] ?? filtros?.direcao}
-                </p>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center" }}>
-                  {["Top marcas 2024", "Market share por país de origem", "Tendência dos últimos 3 anos"].map(s => (
-                    <button key={s} onClick={() => sendMessage(s)} style={{ padding: "8px 14px", backgroundColor: `${GOLD}12`, border: `1px solid ${GOLD}30`, borderRadius: 20, fontSize: 12, color: GOLD, fontWeight: 600, cursor: "pointer" }}>{s}</button>
-                  ))}
-                </div>
-              </div>
-            )}
-            {messages.map(msg => (
-              <div key={msg.id} style={{ display: "flex", gap: 10, marginBottom: 18, justifyContent: msg.role === "user" ? "flex-end" : "flex-start" }}>
-                {msg.role === "assistant" && (
-                  <div style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: `${GOLD}15`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, flexShrink: 0, marginTop: 2 }}>🧠</div>
-                )}
-                <div style={{ maxWidth: "80%" }}>
-                  {msg.role === "user"
-                    ? <div style={{ backgroundColor: NAVY, color: WHITE, padding: "10px 16px", borderRadius: "16px 16px 4px 16px", fontSize: 14, lineHeight: 1.5 }}>{msg.content}</div>
-                    : <div style={{ backgroundColor: BG, border: `1px solid ${BORDER}`, padding: "14px 18px", borderRadius: "4px 16px 16px 16px" }}>
-                        {renderMarkdown(msg.content)}
-                        {msg.suggestions.length > 0 && (
-                          <div style={{ marginTop: 10, display: "flex", flexWrap: "wrap", gap: 6 }}>
-                            {msg.suggestions.map((s, i) => (
-                              <button key={i} onClick={() => sendMessage(s)} style={{ padding: "5px 10px", backgroundColor: `${GOLD}10`, border: `1px solid ${GOLD}28`, borderRadius: 16, fontSize: 12, color: GOLD, fontWeight: 600, cursor: "pointer" }}>{s}</button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                  }
-                </div>
-              </div>
-            ))}
-            {sending && (
-              <div style={{ display: "flex", gap: 10, marginBottom: 18 }}>
-                <div style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: `${GOLD}15`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16 }}>🧠</div>
-                <div style={{ backgroundColor: BG, border: `1px solid ${BORDER}`, padding: "12px 16px", borderRadius: "4px 16px 16px 16px", display: "flex", gap: 5, alignItems: "center" }}>
-                  {[0, 1, 2].map(i => <div key={i} style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: GOLD, opacity: 0.4 + i * 0.25 }} />)}
-                </div>
-              </div>
-            )}
-            <div ref={bottomRef} />
-          </div>
-
-          {/* Input */}
-          <div style={{ padding: "12px 20px", borderTop: `1px solid ${BORDER}`, flexShrink: 0 }}>
-            <div style={{ display: "flex", gap: 10, alignItems: "flex-end" }}>
-              <textarea
-                value={question}
-                onChange={e => setQuestion(e.target.value)}
-                placeholder="Pergunte sobre market share, preços médios, rankings…"
-                rows={2}
-                onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(question); } }}
-                style={{ flex: 1, resize: "none", border: `1.5px solid ${BORDER}`, borderRadius: 10, padding: "10px 14px", fontSize: 14, fontFamily: "inherit", lineHeight: 1.5, outline: "none", backgroundColor: BG, transition: "border-color 0.15s" }}
-                onFocus={e => { e.currentTarget.style.borderColor = GOLD; }}
-                onBlur={e => { e.currentTarget.style.borderColor = BORDER; }}
-              />
-              <button
-                onClick={() => sendMessage(question)}
-                disabled={!question.trim() || sending}
-                style={{ padding: "10px 20px", backgroundColor: (!question.trim() || sending) ? "#d4ccb5" : GOLD, color: (!question.trim() || sending) ? "#a09880" : WHITE, fontWeight: 700, fontSize: 14, border: "none", borderRadius: 10, cursor: (!question.trim() || sending) ? "not-allowed" : "pointer", height: 48, flexShrink: 0 }}
-              >
-                {sending ? "…" : "Enviar"}
-              </button>
-            </div>
-            <p style={{ margin: "5px 0 0", fontSize: 11, color: MUTED }}>A IA responde com market share (%), rankings e preços médios — nunca volumes absolutos.</p>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // ── WIZARD mode (steps 0, 1, 2) ───────────────────────────────────────────
+  // ── Wizard card ────────────────────────────────────────────────────────────
   const wizardCard = (
-    <div style={{ flex: 1, minWidth: 0, backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14, padding: "32px 36px" }}>
+    <div style={{ flex: 1, minWidth: 0, backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14, padding: isMobile ? "20px 16px" : "32px 36px" }}>
       <StepBar step={step} />
 
-      {/* Step 0 — País */}
       {step === 0 && (
         <>
-          <h2 style={{ fontSize: 20, fontWeight: 900, color: NAVY, margin: "0 0 6px" }}>Escolha a base de dados</h2>
-          <p style={{ fontSize: 13, color: MUTED, margin: "0 0 22px" }}>Selecione a fonte de dados que você quer analisar</p>
+          <h2 style={{ fontSize: isMobile ? 17 : 20, fontWeight: 900, color: NAVY, margin: "0 0 6px" }}>Escolha a base de dados</h2>
+          <p style={{ fontSize: 13, color: MUTED, margin: "0 0 18px" }}>Selecione a fonte de dados que você quer analisar</p>
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             {BASES.map(base => <BaseCard key={base.key} base={base} selected={selectedBase?.key === base.key} onClick={() => setSelectedBase(base)} />)}
           </div>
-          <div style={{ marginTop: 24 }}>
+          <div style={{ marginTop: 20 }}>
             <button onClick={() => setStep(1)} disabled={!selectedBase} style={{ padding: "11px 28px", borderRadius: 10, border: "none", backgroundColor: selectedBase ? GOLD : "#d4ccb5", color: selectedBase ? WHITE : "#a09880", fontSize: 14, fontWeight: 700, cursor: selectedBase ? "pointer" : "not-allowed" }}>
               Próximo →
             </button>
@@ -462,26 +366,24 @@ export function MercadoIAPage() {
         </>
       )}
 
-      {/* Step 1 — Direção */}
       {step === 1 && (
         <>
-          <h2 style={{ fontSize: 20, fontWeight: 900, color: NAVY, margin: "0 0 6px" }}>Selecione a direção</h2>
-          <p style={{ fontSize: 13, color: MUTED, margin: "0 0 22px" }}>Fluxo comercial para {selectedBase?.label}</p>
+          <h2 style={{ fontSize: isMobile ? 17 : 20, fontWeight: 900, color: NAVY, margin: "0 0 6px" }}>Selecione a direção</h2>
+          <p style={{ fontSize: 13, color: MUTED, margin: "0 0 18px" }}>Fluxo comercial para {selectedBase?.label}</p>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
             {dirs.map(dir => <DirButton key={dir.key} dir={dir} selected={selectedDir === dir.key} onClick={() => setSelectedDir(dir.key)} />)}
           </div>
-          <div style={{ display: "flex", gap: 10, marginTop: 24 }}>
+          <div style={{ display: "flex", gap: 10, marginTop: 20 }}>
             <button onClick={() => setStep(0)} style={{ padding: "11px 22px", borderRadius: 10, border: `1.5px solid ${BORDER}`, backgroundColor: WHITE, fontSize: 14, fontWeight: 600, color: TEXT, cursor: "pointer" }}>← Voltar</button>
             <button onClick={() => setStep(2)} disabled={!selectedDir} style={{ padding: "11px 28px", borderRadius: 10, border: "none", backgroundColor: selectedDir ? GOLD : "#d4ccb5", color: selectedDir ? WHITE : "#a09880", fontSize: 14, fontWeight: 700, cursor: selectedDir ? "pointer" : "not-allowed" }}>Próximo →</button>
           </div>
         </>
       )}
 
-      {/* Step 2 — Produto */}
       {step === 2 && (
         <>
-          <h2 style={{ fontSize: 20, fontWeight: 900, color: NAVY, margin: "0 0 6px" }}>Selecione o(s) produto(s)</h2>
-          <p style={{ fontSize: 13, color: MUTED, margin: "0 0 22px" }}>Combine múltiplos tipos ou selecione "Todos" para não filtrar</p>
+          <h2 style={{ fontSize: isMobile ? 17 : 20, fontWeight: 900, color: NAVY, margin: "0 0 6px" }}>Selecione o(s) produto(s)</h2>
+          <p style={{ fontSize: 13, color: MUTED, margin: "0 0 18px" }}>Combine múltiplos tipos ou "Todos" para não filtrar</p>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
             {["Todos", ...allProdutos].map(p => (
               <ProdChip key={p} label={p} selected={selectedProds.includes(p)} onClick={() => {
@@ -493,7 +395,7 @@ export function MercadoIAPage() {
               }} />
             ))}
           </div>
-          <div style={{ display: "flex", gap: 10, marginTop: 24 }}>
+          <div style={{ display: "flex", gap: 10, marginTop: 20 }}>
             <button onClick={() => setStep(1)} style={{ padding: "11px 22px", borderRadius: 10, border: `1.5px solid ${BORDER}`, backgroundColor: WHITE, fontSize: 14, fontWeight: 600, color: TEXT, cursor: "pointer" }}>← Voltar</button>
             <button onClick={startChat} style={{ padding: "11px 28px", borderRadius: 10, border: "none", backgroundColor: GOLD, color: WHITE, fontSize: 14, fontWeight: 700, cursor: "pointer" }}>Iniciar chat →</button>
           </div>
@@ -502,11 +404,169 @@ export function MercadoIAPage() {
     </div>
   );
 
-  return (
-    <div style={{ display: "flex", gap: 20, alignItems: "flex-start" }}>
-      {showShop && <CreditShopModal onClose={() => setShowShop(false)} />}
-      {iaPanel}
-      {wizardCard}
+  // ── Chat area ──────────────────────────────────────────────────────────────
+  const chatArea = (
+    <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", height: isMobile ? "calc(100vh - 130px)" : "calc(100vh - 96px)", backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14, overflow: "hidden" }}>
+      {/* Header */}
+      <div style={{ padding: "12px 20px", borderBottom: `1px solid ${BORDER}`, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+          {isMobile && (
+            <button onClick={() => setShowHistory(true)} style={{ background: "none", border: `1px solid ${BORDER}`, borderRadius: 8, padding: "4px 8px", fontSize: 12, color: MUTED, cursor: "pointer", flexShrink: 0 }}>☰</button>
+          )}
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 14, fontWeight: 800, color: NAVY, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+              {filtros?.pais} · {direcaoLabel[filtros?.direcao ?? ""] ?? filtros?.direcao}
+            </div>
+            {filtros && filtros.produtos.length > 0 && <div style={{ fontSize: 11, color: MUTED }}>{filtros.produtos.join(", ")}</div>}
+          </div>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+          {credits && (
+            <div style={{ display: "flex", alignItems: "center", gap: 5, padding: "5px 10px", backgroundColor: `${GOLD}10`, border: `1px solid ${GOLD}25`, borderRadius: 16 }}>
+              <span style={{ fontSize: 13 }}>⚡</span>
+              <span style={{ fontSize: 12, fontWeight: 700, color: GOLD }}>{credits.remaining}</span>
+            </div>
+          )}
+          <button onClick={resetWizard} style={{ fontSize: 12, padding: "5px 10px", border: `1px solid ${BORDER}`, borderRadius: 8, background: WHITE, color: MUTED, cursor: "pointer" }}>Nova consulta</button>
+        </div>
+      </div>
+
+      {/* Messages */}
+      <div style={{ flex: 1, overflowY: "auto", padding: "20px 24px" }}>
+        {messages.length === 0 && (
+          <div style={{ textAlign: "center", paddingTop: 48 }}>
+            <div style={{ fontSize: 36, marginBottom: 10 }}>🧠</div>
+            <p style={{ color: MUTED, fontSize: 14, marginBottom: 16 }}>
+              Pronto para analisar <strong>{filtros?.pais}</strong> · {direcaoLabel[filtros?.direcao ?? ""] ?? filtros?.direcao}
+            </p>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center" }}>
+              {["Top marcas 2024", "Market share por país de origem", "Tendência dos últimos 3 anos"].map(s => (
+                <button key={s} onClick={() => sendMessage(s)} style={{ padding: "8px 14px", backgroundColor: `${GOLD}12`, border: `1px solid ${GOLD}30`, borderRadius: 20, fontSize: 12, color: GOLD, fontWeight: 600, cursor: "pointer" }}>{s}</button>
+              ))}
+            </div>
+          </div>
+        )}
+        {messages.map(msg => (
+          <div key={msg.id} style={{ display: "flex", gap: 10, marginBottom: 18, justifyContent: msg.role === "user" ? "flex-end" : "flex-start" }}>
+            {msg.role === "assistant" && (
+              <div style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: `${GOLD}15`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, flexShrink: 0, marginTop: 2 }}>🧠</div>
+            )}
+            <div style={{ maxWidth: "80%" }}>
+              {msg.role === "user"
+                ? <div style={{ backgroundColor: NAVY, color: WHITE, padding: "10px 16px", borderRadius: "16px 16px 4px 16px", fontSize: 14, lineHeight: 1.5 }}>{msg.content}</div>
+                : <div style={{ backgroundColor: BG, border: `1px solid ${BORDER}`, padding: "14px 18px", borderRadius: "4px 16px 16px 16px" }}>
+                    {renderMarkdown(msg.content)}
+                    {msg.suggestions.length > 0 && (
+                      <div style={{ marginTop: 10, display: "flex", flexWrap: "wrap", gap: 6 }}>
+                        {msg.suggestions.map((s, i) => (
+                          <button key={i} onClick={() => sendMessage(s)} style={{ padding: "5px 10px", backgroundColor: `${GOLD}10`, border: `1px solid ${GOLD}28`, borderRadius: 16, fontSize: 12, color: GOLD, fontWeight: 600, cursor: "pointer" }}>{s}</button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+              }
+            </div>
+          </div>
+        ))}
+        {sending && (
+          <div style={{ display: "flex", gap: 10, marginBottom: 18 }}>
+            <div style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: `${GOLD}15`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16 }}>🧠</div>
+            <div style={{ backgroundColor: BG, border: `1px solid ${BORDER}`, padding: "12px 16px", borderRadius: "4px 16px 16px 16px", display: "flex", gap: 5, alignItems: "center" }}>
+              {[0, 1, 2].map(i => <div key={i} style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: GOLD, opacity: 0.4 + i * 0.25 }} />)}
+            </div>
+          </div>
+        )}
+        <div ref={bottomRef} />
+      </div>
+
+      {/* Input */}
+      <div style={{ padding: "12px 20px", borderTop: `1px solid ${BORDER}`, flexShrink: 0 }}>
+        <div style={{ display: "flex", gap: 10, alignItems: "flex-end" }}>
+          <textarea
+            value={question}
+            onChange={e => setQuestion(e.target.value)}
+            placeholder="Pergunte sobre market share, preços médios, rankings…"
+            rows={2}
+            onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(question); } }}
+            style={{ flex: 1, resize: "none", border: `1.5px solid ${BORDER}`, borderRadius: 10, padding: "10px 14px", fontSize: 14, fontFamily: "inherit", lineHeight: 1.5, outline: "none", backgroundColor: BG, transition: "border-color 0.15s" }}
+            onFocus={e => { e.currentTarget.style.borderColor = GOLD; }}
+            onBlur={e => { e.currentTarget.style.borderColor = BORDER; }}
+          />
+          <button
+            onClick={() => sendMessage(question)}
+            disabled={!question.trim() || sending}
+            style={{ padding: "10px 20px", backgroundColor: (!question.trim() || sending) ? "#d4ccb5" : GOLD, color: (!question.trim() || sending) ? "#a09880" : WHITE, fontWeight: 700, fontSize: 14, border: "none", borderRadius: 10, cursor: (!question.trim() || sending) ? "not-allowed" : "pointer", height: 48, flexShrink: 0 }}
+          >
+            {sending ? "…" : "Enviar"}
+          </button>
+        </div>
+        <p style={{ margin: "5px 0 0", fontSize: 11, color: MUTED }}>A IA responde com market share (%), rankings e preços médios — nunca volumes absolutos.</p>
+      </div>
     </div>
+  );
+
+  // ── Mobile history drawer ──────────────────────────────────────────────────
+  const mobileDrawer = showHistory && (
+    <div style={{ position: "fixed", inset: 0, zIndex: 500, display: "flex" }}>
+      <div onClick={() => setShowHistory(false)} style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.4)" }} />
+      <div style={{ width: 280, backgroundColor: WHITE, display: "flex", flexDirection: "column", boxShadow: "-4px 0 20px rgba(0,0,0,0.15)" }}>
+        <div style={{ padding: "16px", borderBottom: `1px solid ${BORDER}`, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          <div style={{ fontSize: 14, fontWeight: 800, color: NAVY }}>IA de Mercado</div>
+          <button onClick={() => setShowHistory(false)} style={{ background: "none", border: "none", fontSize: 18, color: MUTED, cursor: "pointer" }}>✕</button>
+        </div>
+        {credits && (
+          <div style={{ padding: "10px 14px", borderBottom: `1px solid ${BORDER}`, display: "flex", alignItems: "center", gap: 6 }}>
+            <span style={{ fontSize: 13 }}>⚡</span>
+            <span style={{ fontSize: 12, fontWeight: 700, color: GOLD }}>{credits.remaining} / {credits.total} créditos IA</span>
+            <button onClick={() => { setShowShop(true); setShowHistory(false); }} style={{ fontSize: 11, fontWeight: 700, color: GOLD, background: "none", border: "none", cursor: "pointer" }}>Comprar</button>
+          </div>
+        )}
+        <button onClick={resetWizard} style={{ margin: "10px 14px", padding: "9px 0", backgroundColor: NAVY, color: WHITE, fontWeight: 700, fontSize: 12, border: "none", borderRadius: 8, cursor: "pointer" }}>
+          + Nova consulta
+        </button>
+        <div style={{ flex: 1, overflowY: "auto" }}>
+          <div style={{ padding: "10px 14px 4px", fontSize: 10, fontWeight: 700, color: MUTED, textTransform: "uppercase", letterSpacing: 0.8 }}>Histórico</div>
+          {sessions.map(s => (
+            <button key={s.id} onClick={() => loadSession(s)} style={{ display: "block", width: "100%", textAlign: "left", padding: "9px 14px", background: sessionId === s.id ? `${GOLD}10` : "transparent", border: "none", cursor: "pointer" }}>
+              <div style={{ fontSize: 13, fontWeight: 600, color: sessionId === s.id ? GOLD : TEXT, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.title}</div>
+              <div style={{ fontSize: 11, color: MUTED, marginTop: 1 }}>{timeAgo(s.updated_at)}</div>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+
+  // ── Render ─────────────────────────────────────────────────────────────────
+  return (
+    <AppShell>
+      {showShop && <CreditShopModal onClose={() => setShowShop(false)} />}
+      {mobileDrawer}
+
+      {isMobile ? (
+        /* ── Mobile layout ─────────────────────────────────── */
+        <div style={{ padding: "0 0 70px" }}>
+          {/* Mobile top bar */}
+          <div style={{ backgroundColor: WHITE, borderBottom: `1px solid ${BORDER}`, padding: "12px 16px", display: "flex", alignItems: "center", justifyContent: "space-between", position: "sticky", top: 56, zIndex: 100 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <span style={{ fontSize: 16 }}>🧠</span>
+              <div style={{ fontSize: 15, fontWeight: 800, color: NAVY }}>IA de Mercado</div>
+            </div>
+            <button onClick={() => setShowHistory(true)} style={{ fontSize: 12, padding: "5px 10px", border: `1px solid ${BORDER}`, borderRadius: 8, background: WHITE, color: MUTED, cursor: "pointer" }}>
+              Histórico
+            </button>
+          </div>
+          <div style={{ padding: "16px" }}>
+            {step === -1 ? chatArea : wizardCard}
+          </div>
+        </div>
+      ) : (
+        /* ── Desktop layout ────────────────────────────────── */
+        <div style={{ display: "flex", gap: 20, alignItems: "flex-start" }}>
+          {iaPanel}
+          {step === -1 ? chatArea : wizardCard}
+        </div>
+      )}
+    </AppShell>
   );
 }
