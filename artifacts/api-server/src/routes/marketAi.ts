@@ -630,12 +630,21 @@ async function dispatchTool(
     if (toolName === "get_market_data") {
       const paretoRpc = PARETO_RPC[tableName];
       if (!paretoRpc) return "Dados de Pareto não disponíveis para esta tabela.";
+      const isBrasilImports = tableName === "market_brasil_imports";
       const params: Record<string, unknown> = {};
-      if (toolArgs.ano) params.p_ano = toolArgs.ano;
-      if (toolArgs.mes) params.p_mes = toolArgs.mes;
-      if (toolArgs.mes_fim) params.p_mes_fim = toolArgs.mes_fim;
       if (toolArgs.pais_origem) params.p_pais_origem = toolArgs.pais_origem;
-      else if (period.anoMin) params.p_ano_inicio = period.anoMin;
+      if (isBrasilImports) {
+        if (toolArgs.ano ?? period.anoMin) params.p_ano_corte = toolArgs.ano ?? period.anoMin;
+        if (period.anoMax) params.p_ano_fim = period.anoMax;
+        if (toolArgs.mes)     params.p_mes_min = toolArgs.mes;
+        if (toolArgs.mes_fim) params.p_mes_max = toolArgs.mes_fim;
+      } else {
+        if (toolArgs.ano) params.p_ano = toolArgs.ano;
+        if (toolArgs.mes) params.p_mes = toolArgs.mes;
+        if (toolArgs.mes_fim) params.p_mes_fim = toolArgs.mes_fim;
+        if (period.anoMin) params.p_ano_inicio = period.anoMin;
+        if (period.anoMax) params.p_ano_fim    = period.anoMax;
+      }
       const { data, error } = await supabaseAdmin.rpc(paretoRpc, params);
       if (error) return `Erro ao buscar dados: ${error.message}`;
       if (!data || (data as any[]).length === 0) return "Sem dados para os filtros selecionados.";
@@ -646,15 +655,32 @@ async function dispatchTool(
       const filters = (toolArgs.filters as Array<{ dim: string; val: string }>) ?? [];
       const dedRpc = DEDICATED_FILTERED_RPC[tableName];
       if (dedRpc) {
-        const params: Record<string, unknown> = {
-          p_dimension: toolArgs.dimension,
-          p_ano:       toolArgs.ano ?? null,
-          p_mes:       toolArgs.mes ?? null,
-          p_mes_fim:   toolArgs.mes_fim ?? null,
-          p_top_n:     toolArgs.top_n ?? 15,
-          p_rank_by:   toolArgs.rank_by ?? "value",
-        };
-        filters.forEach((f, i) => { params[`p_filter_dim_${i+1}`] = f.dim; params[`p_filter_val_${i+1}`] = f.val; });
+        let params: Record<string, unknown>;
+        if (tableName === "market_brasil_imports") {
+          // market_brasil_imports uses a different param schema
+          params = {
+            p_dimension: toolArgs.dimension,
+            p_ano_corte: toolArgs.ano ?? period.anoMin ?? null,
+            p_ano_fim:   period.anoMax ?? null,
+            p_mes_min:   toolArgs.mes ?? null,
+            p_mes_max:   toolArgs.mes_fim ?? null,
+            p_top_n:     toolArgs.top_n ?? 15,
+            p_rank_by:   toolArgs.rank_by ?? "fob",
+          };
+          if (filtros.produtos?.length) params.p_produtos = filtros.produtos;
+          // filter keys: p_filter1_dim / p_filter1_val (not p_filter_dim_1)
+          filters.forEach((f, i) => { params[`p_filter${i+1}_dim`] = f.dim; params[`p_filter${i+1}_val`] = f.val; });
+        } else {
+          params = {
+            p_dimension: toolArgs.dimension,
+            p_ano:       toolArgs.ano ?? null,
+            p_mes:       toolArgs.mes ?? null,
+            p_mes_fim:   toolArgs.mes_fim ?? null,
+            p_top_n:     toolArgs.top_n ?? 15,
+            p_rank_by:   toolArgs.rank_by ?? "value",
+          };
+          filters.forEach((f, i) => { params[`p_filter_dim_${i+1}`] = f.dim; params[`p_filter_val_${i+1}`] = f.val; });
+        }
         const { data, error } = await supabaseAdmin.rpc(dedRpc, params);
         if (error) return `Erro ao buscar dados filtrados: ${error.message}`;
         return formatGenericResult(data as any[], String(toolArgs.dimension));
@@ -881,7 +907,9 @@ async function buildParetoContext(tableName: string, filtros: SessionFiltros): P
 
     const period = buildPeriodFilter(filtros);
     const params: Record<string, unknown> = {};
-    if (period.anoMin)  params.p_ano_inicio = period.anoMin;
+    // market_brasil_imports uses p_ano_corte; all others use p_ano_inicio
+    const anoInitKey = tableName === "market_brasil_imports" ? "p_ano_corte" : "p_ano_inicio";
+    if (period.anoMin)  params[anoInitKey]  = period.anoMin;
     if (period.anoMax)  params.p_ano_fim    = period.anoMax;
     if (filtros.produtos?.length) params.p_produtos = filtros.produtos;
 
