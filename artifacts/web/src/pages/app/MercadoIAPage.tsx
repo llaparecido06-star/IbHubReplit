@@ -65,7 +65,7 @@ function getDirections(apiDirecoes?: string[]): DirOption[] {
 }
 
 // ── Types ──────────────────────────────────────────────────────────────────────
-interface Filtros { pais: string; direcao: string; periodo: string; produtos: string[]; }
+interface Filtros { pais: string; direcao: string; periodo: string; produtos: string[]; source?: "global" | "brasil"; }
 interface ChatMessage { id: string; role: "user" | "assistant"; content: string; suggestions: string[]; }
 interface Session { id: string; title: string; updated_at: string; }
 
@@ -317,7 +317,7 @@ export function MercadoIAPage() {
 
   const startChat = () => {
     if (!selectedBase) return;
-    setFiltros({ pais: selectedBase.key, direcao: selectedDir, periodo: "3", produtos: selectedProds.includes("Todos") ? [] : selectedProds });
+    setFiltros({ pais: selectedBase.key, direcao: selectedDir, periodo: "3", produtos: selectedProds.includes("Todos") ? [] : selectedProds, source: selectedBase.key === "Global" ? "global" : "brasil" });
     setStep(-1);
   };
 
