@@ -42,22 +42,22 @@ const BASES: BaseOption[] = [
 
 interface DirOption { key: string; label: string; icon: string; }
 
-function getDirections(base: string, apiDirecoes?: string[]): DirOption[] {
-  if (base === "Brasil") {
-    return [
-      { key: "importacao", label: "Importação",   icon: "↓" },
-      { key: "exportacao", label: "Exportação",   icon: "↑" },
-      { key: "ideal360",   label: "Ideal 360°",   icon: "🎯" },
-      { key: "retail",     label: "Preço Retail", icon: "🏷️" },
-    ];
-  }
+const DIR_META: Record<string, { label: string; icon: string }> = {
+  importacao: { label: "Importação",   icon: "↓" },
+  exportacao: { label: "Exportação",   icon: "↑" },
+  ideal360:   { label: "Ideal 360°",   icon: "🎯" },
+  retail:     { label: "Preço Retail", icon: "🏷️" },
+};
+
+function getDirections(apiDirecoes?: string[]): DirOption[] {
   if (apiDirecoes?.length) {
-    return apiDirecoes.map(d =>
-      d === "importacao"
-        ? { key: "importacao", label: "Importação", icon: "↓" }
-        : { key: "exportacao", label: "Exportação", icon: "↑" }
-    );
+    return apiDirecoes.map(d => ({
+      key: d,
+      label: DIR_META[d]?.label ?? d,
+      icon:  DIR_META[d]?.icon  ?? "•",
+    }));
   }
+  // fallback while API loads
   return [
     { key: "importacao", label: "Importação", icon: "↓" },
     { key: "exportacao", label: "Exportação", icon: "↑" },
@@ -304,7 +304,7 @@ export function MercadoIAPage() {
     setStep(-1);
   };
 
-  const dirs = selectedBase ? getDirections(selectedBase.key, apiDirecoes[selectedBase.key]) : [];
+  const dirs = selectedBase ? getDirections(apiDirecoes[selectedBase.key]) : [];
   const direcaoLabel: Record<string, string> = { importacao: "Importação", exportacao: "Exportação", ideal360: "Ideal 360°", retail: "Preço Retail" };
 
   // ── Shared: IA side panel (desktop only) ──────────────────────────────────
