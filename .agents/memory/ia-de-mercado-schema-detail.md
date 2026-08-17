@@ -1,0 +1,86 @@
+---
+name: IA de Mercado — Schema Detalhado das Tabelas Supabase
+description: Nomes exatos de colunas, tipos SQL, casts necessários e RPCs de cada tabela da IA de Mercado. Consultar antes de escrever qualquer query ou RPC.
+---
+
+## Nomenclatura exata da coluna C9L por tabela
+
+| Tabela | Coluna C9L |
+|---|---|
+| `market_brasil_imports` | `"C9L"` |
+| `EXP_BRASIL` | `"CX-9L"` |
+| `EXP_ARGENTINA` | `"C9L"` |
+| `EXP_CHILE` | `"C9L"` |
+| `EXP_URUGUAI` | `"C9L"` |
+| `IMP_COLOMBIA` | `"CXS - 9L"` (com espaços) |
+| `IMP_EQUADOR` | `"C9L"` |
+| `IMP_MEXICO` | `"CXS-9L"` (sem espaços) |
+| `IMP_PANAMA` | `"CXS - 9L"` (com espaços) |
+| `IMP_PERU` | `"CX - 9L"` (sem S!) |
+| `IMP_REPDOMINICANA` | `"CXS - 9L"` |
+| `market_global` | `"CX9L"` (numérico direto, sem traço) |
+
+## market_brasil_imports — colunas-chave
+- FOB: `"FOB US$"` (numeric)
+- Volume: `"C9L"` (numeric)
+- Ano: `"ANO"` (integer)
+- Mês: `"MÊS"` (text/integer, 1-12)
+- Produto: `"DESCRICAO_NCM"` (não "TIPO"!)
+- Entidade Pareto: `"MARCA RELATORIO"`
+- País origem: `"PAIS ORIGEM"` (sem acento, sem hífen)
+- RPCs extras: _series, _trending, _opportunities, _cross, _entity_rank, _seasonality, _avg_price
+
+## EXP_ARGENTINA — atenções
+- `"U$S FOB"` é TEXT com vírgula decimal → `REPLACE(col,',','.')::numeric`
+- `"ANO"` é TEXT podendo conter `"L - DEC"` → `NULLIF(TRIM())::int`
+- `"País de Destino"` (com acento e maiúscula)
+- `"SEG PREÇO"` (com acento)
+
+## EXP_CHILE — schema em inglês
+- `"TYPE"` (produto), `"EXPORTER"` (entidade), `"DESTINATION"` (destino), `"YER"` (ano — não "YEAR")
+- `"VALUE SEGMENTATION"`, `"GRAPE"`, `"COLOR"`
+
+## IMP_MEXICO — três pontos críticos
+- CIF não FOB: `"U$S CIF"`
+- Case misto: `"Tipo"`, `"Ano"`, `"Importador"`, `"Fornecedor"`, `"Mês"` (tudo inicial maiúscula)
+- `"País de Orígen"` (acento em Orígen!)
+- `"Ano"` é text → `NULLIF(TRIM())::int`
+
+## IMP_EQUADOR — diferença da coluna de origem
+- País de origem chama-se `"ORIGEM"` (não `"PAIS ORIGEM"` como as outras)
+
+## IMP_REPDOMINICANA — coluna extra
+- `"Cor"` (C maiúsculo) — única tabela IMP com essa coluna
+
+## wine_imports — coluna de direção
+- `tipo_operacao`: `"IMPORTACAO"` ou `"EXPORTACAO"` — usado junto com `pais_de_origem`
+- Sem FOB/C9L/Ano confiáveis — apenas catálogo de marcas
+
+## market_global — TABELA NÃO IMPLEMENTADA (gap)
+- Dados financeiros globais de 62+ países, pré-normalizados
+- `"país base"` — filtro por país base da análise
+- `"IMP/EXP"` — `"IMPORTACAO"` ou `"EXPORTACAO"`
+- `"ANO"` (text/int), `"DATA"` (YYYYMM integer)
+- `"Código HTS"` — filtro de produto (equivalente ao NCM)
+- `"País de Origem"` — dimensão geográfica
+- `"FOB US$"` numeric (sem cast), `"CX9L"` numeric (sem cast) — JÁ PRÉ-PROCESSADOS
+- RPCs: `market_global_pareto`, `market_global_filtered`, `market_global_time_series`, `market_global_world_ranking`, `market_global_world_time_series`, `market_global_entity_rank`, `market_global_last_period`
+- **A opção "Global" do wizard deve usar esta tabela — NÃO wine_imports**
+
+## Padrão de cast numérico em RPCs
+```sql
+-- Geral (possível vírgula decimal):
+COALESCE(NULLIF(TRIM(REPLACE(col::text, ',', '.')), '')::numeric, 0)
+
+-- EXP_BRASIL (com ponto de milhar):
+REGEXP_REPLACE(REPLACE(REPLACE(COALESCE(NULLIF(TRIM(col::text),''),'0'),'.',''),',','.'), '[^0-9.]','','g')::numeric
+
+-- Ano com lixo:
+NULLIF(TRIM(col::text), '')::int
+```
+
+## Tabelas de app
+- `market_ai_sessions`: id uuid, user_id, filtros jsonb, created_at
+- `market_ai_messages`: id uuid, session_id, role ('user'|'assistant'), content, created_at
+- `market_ai_missed_searches`: id, user_id (nullable), produto, pais, direcao, periodo, created_at
+- `ai_ia_credits`: user_id PK, credits_remaining (default 5), credits_total (default 5), period_start, updated_at
