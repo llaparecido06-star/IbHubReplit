@@ -212,7 +212,9 @@ export function MercadoIAPage() {
   const [selectedBase, setSelectedBase]   = useState<BaseOption | null>(null);
   const [selectedDir, setSelectedDir]     = useState("");
   const [selectedProds, setSelectedProds] = useState<string[]>(["Todos"]);
-  const [allProdutos, setAllProdutos]     = useState<string[]>([]);
+  const [allProdutos, setAllProdutos]     = useState<string[]>([]);   // used only for direction data
+  const [baseProdutos, setBaseProdutos]   = useState<string[]>([]);   // products for selected base+dir
+  const [loadingProdutos, setLoadingProdutos] = useState(false);
   const [apiDirecoes, setApiDirecoes]     = useState<Record<string, string[]>>({});
 
   // Chat
@@ -238,6 +240,21 @@ export function MercadoIAPage() {
       .then((d: any) => { setAllProdutos(d.produtos ?? []); setApiDirecoes(d.paises ?? {}); })
       .catch(() => {});
   }, [api, authedFetch]);
+
+  // Fetch products specific to the selected base + direction when reaching step 2
+  useEffect(() => {
+    if (step !== 2 || !selectedBase || !selectedDir) { setBaseProdutos([]); return; }
+    let cancelled = false;
+    setLoadingProdutos(true);
+    const url = `${api}/market-ai/products?pais=${encodeURIComponent(selectedBase.key)}&direcao=${encodeURIComponent(selectedDir)}`;
+    authedFetch(url)
+      .then(r => r.json())
+      .then((d: any) => { if (!cancelled) { setBaseProdutos(d.produtos ?? []); setSelectedProds(["Todos"]); } })
+      .catch(() => { if (!cancelled) setBaseProdutos([]); })
+      .finally(() => { if (!cancelled) setLoadingProdutos(false); });
+    return () => { cancelled = true; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, api, selectedBase?.key, selectedDir]);
 
   useEffect(() => {
     authedFetch(`${api}/market-ai/credits`)
@@ -380,7 +397,9 @@ export function MercadoIAPage() {
           <h2 style={{ fontSize: isMobile ? 17 : 20, fontWeight: 900, color: NAVY, margin: "0 0 6px" }}>Selecione o(s) produto(s)</h2>
           <p style={{ fontSize: 13, color: MUTED, margin: "0 0 18px" }}>Combine múltiplos tipos ou "Todos" para não filtrar</p>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
-            {["Todos", ...allProdutos].map(p => (
+            {loadingProdutos
+              ? <div style={{ fontSize: 13, color: MUTED, padding: "8px 0" }}>Carregando tipos...</div>
+              : ["Todos", ...baseProdutos].map(p => (
               <ProdChip key={p} label={p} selected={selectedProds.includes(p)} onClick={() => {
                 if (p === "Todos") { setSelectedProds(["Todos"]); return; }
                 setSelectedProds(prev => {

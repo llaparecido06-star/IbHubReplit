@@ -120,7 +120,7 @@ function useWindowWidth() {
 
 function isActive(current: string, path: string) {
   if (path === "/app") return current === "/app" || current === "/app/";
-  return current.startsWith(path);
+  return current === path || current.startsWith(path + "/");
 }
 
 function Avatar({ src, name, size = 36, bg = "#722f37" }: { src?: string | null; name: string; size?: number; bg?: string }) {

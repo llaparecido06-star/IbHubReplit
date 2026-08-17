@@ -566,16 +566,15 @@ const globalTools: OpenAI.Chat.ChatCompletionTool[] = [
     type: "function",
     function: {
       name: "get_global_rankings",
-      description: "Busca rankings globais por país de origem, tipo de vinho ou exportador.",
+      description: "Busca o ranking de países de origem por market share de volume (FOB) na base global. Use para 'quais países mais exportam', 'top origens', 'ranking por país'. Pode filtrar por país-base de análise e por ano.",
       parameters: {
         type: "object",
         properties: {
-          dimension:   { type: "string", enum: ["pais_origem", "tipo", "exportador"] },
-          ano:         { type: "integer" },
-          pais_destino:{ type: "string", description: "Filtrar por país destino" },
-          top_n:       { type: "integer" },
+          ano:        { type: "integer", description: "Ano específico (omitir para acumulado)" },
+          pais_base:  { type: "string", description: "País de análise — perspectiva do mercado (ex: 'Brasil', 'EUA'). Omitir para visão mundial." },
+          top_n:      { type: "integer", description: "Quantas origens retornar (padrão 15)" },
         },
-        required: ["dimension"],
+        required: [],
       },
     },
   },
@@ -583,15 +582,14 @@ const globalTools: OpenAI.Chat.ChatCompletionTool[] = [
     type: "function",
     function: {
       name: "get_global_time_series",
-      description: "Evolução anual de share% global para países ou tipos de vinho.",
+      description: "Evolução anual de share% para países de origem específicos na base global. Use para 'como evoluiu X ao longo dos anos', 'tendência de Y'.",
       parameters: {
         type: "object",
         properties: {
-          dimension: { type: "string", enum: ["pais_origem", "tipo"] },
-          entities:  { type: "array", items: { type: "string" } },
-          top_n:     { type: "integer" },
+          entities:  { type: "array", items: { type: "string" }, description: "Países de origem a acompanhar (ex: ['França', 'Itália'])" },
+          top_n:     { type: "integer", description: "Se entities vazio, retorna top N países (padrão 5)" },
         },
-        required: ["dimension"],
+        required: [],
       },
     },
   },
@@ -599,7 +597,7 @@ const globalTools: OpenAI.Chat.ChatCompletionTool[] = [
     type: "function",
     function: {
       name: "get_last_period",
-      description: "Retorna o período disponível na base global.",
+      description: "Retorna o primeiro e último ano disponíveis na base global. Use SEMPRE antes de mencionar datas.",
       parameters: { type: "object", properties: {}, required: [] },
     },
   },
@@ -617,6 +615,7 @@ async function dispatchTool(
     const period = buildPeriodFilter(filtros);
 
     if (toolName === "get_last_period") {
+      if (tableName === "market_global") return await queryGlobalLastPeriod();
       const periodCol = PERIOD_COLUMN[tableName];
       if (!periodCol) return "Período não disponível para esta base.";
       const [minRes, maxRes] = await Promise.all([
@@ -673,11 +672,11 @@ async function dispatchTool(
     }
 
     if (toolName === "get_global_rankings") {
-      return await queryGlobalRankings(toolArgs as any);
+      return await queryGlobalRankings(toolArgs as any, filtros);
     }
 
     if (toolName === "get_global_time_series") {
-      return await queryGlobalTimeSeries(toolArgs as any);
+      return await queryGlobalTimeSeries(toolArgs as any, filtros);
     }
 
     // Other tools for Brasil standard — delegate to RPC or return placeholder
@@ -794,25 +793,56 @@ async function queryRetailStats(args: any): Promise<string> {
   return `**Estatísticas por ${groupBy}:**\n${header}\n${sep}\n${rows.join("\n")}`;
 }
 
-async function queryGlobalRankings(args: any): Promise<string> {
-  let q = supabaseAdmin.from("market_global" as any).select("*");
-  if (args.ano)          q = (q as any).eq("ANO", args.ano);
-  if (args.pais_destino) q = (q as any).ilike("PAIS_DESTINO", `%${args.pais_destino}%`);
-  q = (q as any).limit(args.top_n ?? 15);
+async function queryGlobalRankings(args: any, filtros: SessionFiltros): Promise<string> {
+  const params: Record<string, unknown> = {};
+  if (filtros.direcao) params.p_direcao    = filtros.direcao.toUpperCase();
+  if (args.ano)        params.p_ano        = args.ano;
+  if (args.pais_base)  params.p_pais_base  = args.pais_base;
+  if (args.top_n)      params.p_top_n      = args.top_n;
 
-  const { data, error } = await q;
-  if (error) return `Erro: ${error.message}`;
-  if (!data || (data as any[]).length === 0) return "Sem dados globais para os filtros.";
-  return formatGenericResult(data as any[], args.dimension ?? "global");
+  const { data, error } = await supabaseAdmin.rpc("market_global_pareto", params);
+  if (error) return `Erro ao buscar ranking global: ${error.message}`;
+  if (!data || (data as any[]).length === 0) return "Sem dados globais para os filtros selecionados.";
+  return formatParetoResult(data as any[], "market_global");
 }
 
-async function queryGlobalTimeSeries(args: any): Promise<string> {
-  const { data, error } = await supabaseAdmin
-    .from("market_global" as any)
-    .select("*")
-    .limit(500);
-  if (error) return `Erro: ${error.message}`;
-  return `Série temporal global obtida com ${(data as any[]).length} registros.`;
+async function queryGlobalTimeSeries(args: any, filtros: SessionFiltros): Promise<string> {
+  const params: Record<string, unknown> = {};
+  if (filtros.direcao)    params.p_direcao = filtros.direcao.toUpperCase();
+  if (args.entities?.length) params.p_entities = args.entities;
+  if (args.top_n)         params.p_top_n   = args.top_n;
+
+  const { data, error } = await supabaseAdmin.rpc("market_global_time_series", params);
+  if (error) return `Erro ao buscar série temporal global: ${error.message}`;
+  if (!data || (data as any[]).length === 0) return "Sem dados de série temporal global.";
+
+  const rows = data as any[];
+  const lines = rows.slice(0, 25).map((r: any) => {
+    const entity = r.pais_origem ?? r["País de Origem"] ?? r.entity ?? "?";
+    const ano    = r.ano ?? r.ANO ?? "?";
+    const share  = r.share_pct != null ? `${Number(r.share_pct).toFixed(1)}%` : "";
+    const price  = r.preco_medio_usd != null ? ` | US$ ${Number(r.preco_medio_usd).toFixed(2)}/C9L` : "";
+    return `${ano} — ${entity}${share ? `: ${share}` : ""}${price}`;
+  });
+  return `**Série temporal global:**\n${lines.join("\n")}`;
+}
+
+async function queryGlobalLastPeriod(): Promise<string> {
+  const { data, error } = await supabaseAdmin.rpc("market_global_last_period");
+  if (!error && data && (data as any[]).length > 0) {
+    const r = (data as any[])[0];
+    const min = r.ano_min ?? r.min_ano ?? r.ano_inicio;
+    const max = r.ano_max ?? r.max_ano ?? r.ano_fim;
+    return `Período disponível na base global: de ${min} a ${max}.`;
+  }
+  // Fallback: direct query
+  const [minR, maxR] = await Promise.all([
+    supabaseAdmin.from("market_global" as any).select('"ANO"').order('"ANO"', { ascending: true }).limit(1),
+    supabaseAdmin.from("market_global" as any).select('"ANO"').order('"ANO"', { ascending: false }).limit(1),
+  ]);
+  const minY = (minR.data as any)?.[0]?.ANO;
+  const maxY = (maxR.data as any)?.[0]?.ANO;
+  return `Período disponível na base global: de ${minY} a ${maxY}.`;
 }
 
 async function queryGenericBrasilTool(toolName: string, args: any, tableName: string, filtros: SessionFiltros): Promise<string> {
@@ -855,6 +885,12 @@ async function buildParetoContext(tableName: string, filtros: SessionFiltros): P
     if (period.anoMax)  params.p_ano_fim    = period.anoMax;
     if (filtros.produtos?.length) params.p_produtos = filtros.produtos;
 
+    // market_global needs p_direcao sent to the RPC
+    if (tableName === "market_global") {
+      if (filtros.direcao) params.p_direcao = filtros.direcao.toUpperCase();
+      // no p_produtos for global
+    }
+
     // Fire pareto + aggregates in parallel
     const aggRpc = AGGREGATES_RPC[tableName];
     const [paretoRes, aggRes] = await Promise.all([
@@ -864,6 +900,10 @@ async function buildParetoContext(tableName: string, filtros: SessionFiltros): P
         : Promise.resolve({ data: null }),
     ]);
 
+    if (paretoRes.error) {
+      logger.warn({ rpc: paretoRpc, err: paretoRes.error.message, tableName }, "buildParetoContext: RPC error");
+      return "";
+    }
     if (!paretoRes.data || (paretoRes.data as any[]).length === 0) return "";
 
     let result = formatParetoResult(paretoRes.data as any[], tableName);
@@ -1332,7 +1372,8 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     // MODO GLOBAL (source === "global")
     // ════════════════════════════════════════════════════════════════════════
     if (filtros.source === "global") {
-      const paretoCtx = "Dados globais de mercado de vinhos disponíveis por país de origem.";
+      const paretoCtx = await buildParetoContext("market_global", filtros).catch(() => "")
+        || "Dados globais de mercado de vinhos disponíveis por país de origem.";
       const msgs: OpenAI.Chat.ChatCompletionMessageParam[] = [
         { role: "system", content: buildGlobalSystemPrompt(paretoCtx) },
         ...history,
@@ -1430,13 +1471,8 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       return;
     }
 
-    // Guarda 3: Pareto context
+    // Guarda 3: Pareto context (soft — se falhar a IA ainda responde via ferramentas)
     const paretoCtx = await buildParetoContext(tableName, filtros);
-    if (!paretoCtx) {
-      const msg = "Não foi possível carregar o contexto de mercado. Tente novamente em instantes.";
-      res.json({ answer: msg, suggestions: [], session_id: session_id ?? null, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
-      return;
-    }
 
     // Determine mode
     const isDedicatedTable = tableName.startsWith("IMP_") || tableName.startsWith("EXP_");

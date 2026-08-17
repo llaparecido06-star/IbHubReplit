@@ -18,6 +18,7 @@ export function toSlug(s: string): string {
 // ── TABLE_MAP ─────────────────────────────────────────────────────────────────
 // key = "pais_slug+direcao" → tabela física
 export const TABLE_MAP: Record<string, string> = {
+  "global+importacao":         "market_global",
   "brasil+importacao":         "market_brasil_imports",
   "brasil+exportacao":         "EXP_BRASIL",
   "argentina+exportacao":      "EXP_ARGENTINA",
@@ -48,6 +49,7 @@ export const TABLE_MAP: Record<string, string> = {
 // ── COUNTRY_FILTER_MAP ────────────────────────────────────────────────────────
 // Para tabelas compartilhadas (wine_imports): filtro adicional por país de origem
 export const COUNTRY_FILTER_MAP: Record<string, { col: string; val: string } | null> = {
+  "global+importacao":         null,  // direção passada via parâmetro ao RPC
   "brasil+importacao":         null,
   "brasil+exportacao":         null,
   "argentina+exportacao":      null,
@@ -77,6 +79,7 @@ export const COUNTRY_FILTER_MAP: Record<string, { col: string; val: string } | n
 
 // ── PRODUCT_COLUMN ────────────────────────────────────────────────────────────
 export const PRODUCT_COLUMN: Record<string, string> = {
+  market_global:         "Código HTS",
   wine_imports:          "tipo",
   market_brasil_imports: "DESCRICAO_NCM",
   EXP_BRASIL:            "TIPO",
@@ -93,6 +96,7 @@ export const PRODUCT_COLUMN: Record<string, string> = {
 
 // ── PERIOD_COLUMN ─────────────────────────────────────────────────────────────
 export const PERIOD_COLUMN: Record<string, string> = {
+  market_global:         "ANO",   // filtrado via RPC com p_direcao + p_ano_inicio/fim
   wine_imports:          "",      // catálogo sem ano
   market_brasil_imports: "ANO",
   EXP_BRASIL:            "ANO",
@@ -109,6 +113,7 @@ export const PERIOD_COLUMN: Record<string, string> = {
 
 // ── PARETO_COLUMNS ────────────────────────────────────────────────────────────
 export const PARETO_COLUMNS: Record<string, { entityCol: string; volumeCol: string; directionCol: string }> = {
+  market_global:         { entityCol: "País de Origem",  volumeCol: "FOB US$", directionCol: "IMP/EXP" },
   wine_imports:          { entityCol: "marca_completa",  volumeCol: "",        directionCol: "" },
   market_brasil_imports: { entityCol: "MARCA RELATORIO", volumeCol: "FOB US$", directionCol: "" },
   EXP_BRASIL:            { entityCol: "DESTINO",         volumeCol: "FOB U$S", directionCol: "" },
@@ -125,6 +130,7 @@ export const PARETO_COLUMNS: Record<string, { entityCol: string; volumeCol: stri
 
 // ── PARETO_RPC ────────────────────────────────────────────────────────────────
 export const PARETO_RPC: Record<string, string> = {
+  market_global:         "market_global_pareto",
   wine_imports:          "market_ai_pareto_wine_imports",
   market_brasil_imports: "market_brasil_imports_pareto",
   EXP_BRASIL:            "market_ai_pareto_exp_brasil",
@@ -157,6 +163,7 @@ export const DISTINCT_TIPOS_RPC: Record<string, string> = {
 
 // ── DEDICATED_FILTERED_RPC ────────────────────────────────────────────────────
 export const DEDICATED_FILTERED_RPC: Record<string, string> = {
+  market_global:         "market_global_filtered",
   market_brasil_imports: "market_brasil_imports_filtered",
   EXP_BRASIL:            "market_ai_filtered_exp_brasil",
   EXP_ARGENTINA:         "market_ai_filtered_exp_argentina",
@@ -172,6 +179,7 @@ export const DEDICATED_FILTERED_RPC: Record<string, string> = {
 
 // ── PAIS_LABELS ───────────────────────────────────────────────────────────────
 export const PAIS_LABELS: Record<string, string> = {
+  "global":          "Global",
   "brasil":          "Brasil",
   "argentina":       "Argentina",
   "chile":           "Chile",
