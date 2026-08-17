@@ -45,12 +45,18 @@ interface GroupedCampaign {
   signups: number;
   visits: number;
   latest: string;
+  first_seen: string; // earliest visit (proxy for link creation date)
   profiles: CampaignProfile[];
 }
 
 function fmtDate(iso: string | null) {
   if (!iso) return "—";
   return new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" });
+}
+
+function fmtDatetime(iso: string | null) {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
 function convPct(visits: number, signups: number): string {
@@ -61,14 +67,17 @@ function convPct(visits: number, signups: number): string {
 function groupData(profiles: CampaignProfile[], visits: CampaignVisit[]): GroupedCampaign[] {
   const map = new Map<string, GroupedCampaign>();
 
-  // Count visits per campaign key
-  const visitCounts = new Map<string, number>();
+  // Count visits and track earliest visit (first_seen) per campaign key
+  const visitCounts   = new Map<string, number>();
+  const firstSeenMap  = new Map<string, string>();
   for (const v of visits) {
     const src = v.utm_source ?? "(direto)";
     const med = v.utm_medium ?? "(sem meio)";
     const cam = v.utm_campaign ?? "(sem campanha)";
     const key = `${src}||${med}||${cam}`;
     visitCounts.set(key, (visitCounts.get(key) ?? 0) + 1);
+    const prev = firstSeenMap.get(key);
+    if (!prev || v.created_at < prev) firstSeenMap.set(key, v.created_at);
   }
 
   for (const p of profiles) {
@@ -77,7 +86,7 @@ function groupData(profiles: CampaignProfile[], visits: CampaignVisit[]): Groupe
     const campaign = p.signup_utm_campaign ?? "(sem campanha)";
     const key = `${source}||${medium}||${campaign}`;
     if (!map.has(key)) {
-      map.set(key, { key, source, medium, campaign, signups: 0, visits: visitCounts.get(key) ?? 0, latest: p.created_at, profiles: [] });
+      map.set(key, { key, source, medium, campaign, signups: 0, visits: visitCounts.get(key) ?? 0, latest: p.created_at, first_seen: firstSeenMap.get(key) ?? p.created_at, profiles: [] });
     }
     const g = map.get(key)!;
     g.signups++;
@@ -89,11 +98,17 @@ function groupData(profiles: CampaignProfile[], visits: CampaignVisit[]): Groupe
   for (const [key, count] of visitCounts.entries()) {
     if (!map.has(key)) {
       const [source, medium, campaign] = key.split("||");
-      map.set(key, { key, source, medium, campaign, signups: 0, visits: count, latest: "", profiles: [] });
+      map.set(key, { key, source, medium, campaign, signups: 0, visits: count, latest: "", first_seen: firstSeenMap.get(key) ?? "", profiles: [] });
     }
   }
 
-  return Array.from(map.values()).sort((a, b) => b.signups - a.signups || b.visits - a.visits);
+  // Sort by first_seen descending (most recently created link first)
+  return Array.from(map.values()).sort((a, b) => {
+    if (!a.first_seen && !b.first_seen) return 0;
+    if (!a.first_seen) return 1;
+    if (!b.first_seen) return -1;
+    return b.first_seen.localeCompare(a.first_seen);
+  });
 }
 
 /* ── UTM Link Builder ──────────────────────────────────────────────────────── */
@@ -391,7 +406,18 @@ export default function AdminCampanhas() {
                         {copiedKey === g.key ? "✓ Copiado" : "Copiar"}
                       </button>
                     </div>
-                    {g.latest && <div style={{ fontSize: 12, color: "#9ca3af", marginTop: 4 }}>Último cadastro: {fmtDate(g.latest)}</div>}
+                    <div style={{ display: "flex", gap: 16, marginTop: 4, flexWrap: "wrap" }}>
+                      {g.first_seen && (
+                        <div style={{ fontSize: 12, color: "#9ca3af" }}>
+                          🕐 Criado em: <strong style={{ color: "#6b7280" }}>{fmtDatetime(g.first_seen)}</strong>
+                        </div>
+                      )}
+                      {g.latest && (
+                        <div style={{ fontSize: 12, color: "#9ca3af" }}>
+                          Último cadastro: {fmtDate(g.latest)}
+                        </div>
+                      )}
+                    </div>
                   </div>
 
                   {/* Visits */}
