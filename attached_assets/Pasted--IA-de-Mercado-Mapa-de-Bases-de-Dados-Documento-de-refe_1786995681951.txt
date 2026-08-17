@@ -1,0 +1,444 @@
+# IA de Mercado — Mapa de Bases de Dados
+
+> Documento de referência técnica para desenvolvedores.  
+> Atualizado: agosto 2026.
+
+---
+
+## Visão Geral da Arquitetura
+
+O módulo **IA de Mercado** funciona com três tipos de base de dados:
+
+| Tipo | Descrição | Exemplos |
+|---|---|---|
+| **Dedicada por país** | Tabela própria por país/direção, com schema nativo da fonte | `EXP_ARGENTINA`, `IMP_COLOMBIA`, … |
+| **Brasil (própria)** | Tabelas especiais para o mercado brasileiro | `market_brasil_imports`, `EXP_BRASIL` |
+| **Catálogo global** | Tabela consolidada multi-origem; filtrada por `pais_de_origem` | `wine_imports` |
+
+O roteamento é feito em `artifacts/api-server/src/lib/marketAiRouter.ts`.  
+A lógica de contexto IA e prompts está em `artifacts/api-server/src/routes/marketAi.ts`.
+
+---
+
+## Fluxo de Resolução
+
+```
+Usuário seleciona país + direção + produto
+         ↓
+resolveTable(pais, direcao)    → nome da tabela física no Supabase
+         ↓
+PARETO_RPC[tabela]             → RPC que gera o Pareto multi-eixo
+AGGREGATES_RPC[tabela]         → RPC que retorna preço médio (FOB/C9L) por dimensão
+DISTINCT_TIPOS_RPC[tabela]     → RPC que lista categorias de produto disponíveis
+         ↓
+buildParetoContext()           → monta o bloco de contexto enviado à IA
+```
+
+Todas as RPCs no Supabase são `SECURITY DEFINER`, acessíveis apenas pelo `service_role` (nunca expostas ao cliente).
+
+---
+
+## Convenções de Colunas
+
+| Campo lógico | Significado | Tipo esperado |
+|---|---|---|
+| **FOB** | Valor comercial em dólares (FOB ou CIF para México) | `numeric` ou `text` com `TRIM()::numeric` |
+| **C9L / CX9L** | Volume em caixas de 9 litros | `numeric` ou `text` com `TRIM()::numeric` |
+| **Preço médio** | `SUM(FOB) / SUM(C9L)` — ponderado por volume | `numeric` (arredondado 2 casas) |
+| **ANO** | Ano do registro (filtro temporal) | `int` ou `text` que precisa de cast |
+| **MÊS / MES** | Mês textual (ex: `"Janeiro"`) convertido por `_mes_num()` | Função SQL auxiliar |
+
+---
+
+## Bases Brasil
+
+### 1. `market_brasil_imports` — Importação Brasil
+
+| Campo | Valor |
+|---|---|
+| **Tabela Supabase** | `market_brasil_imports` |
+| **Direção** | Importação |
+| **País** | Brasil (destino) |
+| **Produto (coluna)** | `DESCRICAO_NCM` (categorias fiscais: Champagne, Espumantes, Vinhos) |
+| **FOB** | `"FOB US$"` (numeric) |
+| **C9L** | Retornado via RPCs de aggregates |
+| **Ano** | `"ANO"` |
+| **Entidade principal (Pareto)** | `"MARCA RELATORIO"` |
+| **Filtro de país** | Nenhum (toda a tabela = importações do Brasil) |
+
+**RPCs Supabase:**
+- Pareto: `market_brasil_imports_pareto`
+- Aggregates: `market_brasil_imports_aggregates`
+- Distinct tipos: `market_brasil_imports_distinct_tipos`
+- Preço médio: `market_brasil_imports_avg_price`
+- Adicionais: `_cross`, `_series`, `_entity_rank`, `_trending`, `_opportunities`, `_filtered`, `_seasonality`
+
+**Nota:** É a base mais completa — única com séries temporais, análise de tendências, sazonalidade e oportunidades. Também é a única que usa `DESCRICAO_NCM` como produto (em vez de `TIPO`).
+
+---
+
+### 2. `EXP_BRASIL` — Exportação Brasil
+
+| Campo | Valor |
+|---|---|
+| **Tabela Supabase** | `"EXP_BRASIL"` (aspas duplas obrigatórias — nome case-sensitive) |
+| **Direção** | Exportação |
+| **País** | Brasil (origem) |
+| **Produto (coluna)** | `"TIPO"` |
+| **FOB** | `"FOB U$S"` (numeric) |
+| **C9L** | `"CX-9L"` |
+| **Ano** | `"ANO"` (`int`) |
+| **Mês** | `"MES"` → `_mes_num()` |
+| **Entidade principal (Pareto)** | `"DESTINO"` (país de destino) |
+| **Filtro de país** | Nenhum (Brasil é sempre a origem) |
+
+**Dimensões disponíveis:** `pais_destino`, `tipo`, `segmento` (`"SEG PRECO"`), `estado`, `porto`
+
+**RPCs Supabase:**
+- Pareto: `market_ai_pareto_exp_brasil`
+- Aggregates: `market_ai_aggregates_exp_brasil`
+- Distinct tipos: `market_ai_distinct_tipos_exp_brasil`
+- Filtered: `market_ai_filtered_exp_brasil`
+
+---
+
+## Bases Exportação (EXP)
+
+### 3. `EXP_ARGENTINA` — Exportação Argentina
+
+| Campo | Valor |
+|---|---|
+| **Tabela Supabase** | `"EXP_ARGENTINA"` |
+| **Direção** | Exportação |
+| **País** | Argentina (origem) |
+| **Produto (coluna)** | `"TIPO"` |
+| **FOB** | `"U$S FOB"` (**text** → precisa de `NULLIF(TRIM())::numeric`) |
+| **C9L** | `"C9L"` |
+| **Ano** | `"ANO"` (**text** — contém valores não-numéricos como `"L - DEC"` → `NULLIF(TRIM())::int`) |
+| **Mês** | `"Data"` → `_mes_num()` |
+| **Entidade principal (Pareto)** | `"Exportador"` |
+| **Filtro de país** | Nenhum |
+
+**Dimensões disponíveis:** `exportador`, `pais_destino` (`"País de Destino"`), `tipo`, `segmento` (`"SEG PREÇO"`), `garrafa`
+
+**⚠️ Atenção:** A coluna `"ANO"` pode conter strings não-numéricas. O filtro de período é ignorado no nível de query JS (`PERIOD_COLUMN = ""`); o cast é feito dentro do RPC.
+
+**RPCs Supabase:**
+- Pareto: `market_ai_pareto_exp_argentina`
+- Aggregates: `market_ai_aggregates_exp_argentina`
+- Distinct tipos: `market_ai_distinct_tipos_exp_argentina`
+- Filtered: `market_ai_filtered_exp_argentina`
+
+---
+
+### 4. `EXP_CHILE` — Exportação Chile
+
+| Campo | Valor |
+|---|---|
+| **Tabela Supabase** | `"EXP_CHILE"` |
+| **Direção** | Exportação |
+| **País** | Chile (origem) |
+| **Produto (coluna)** | `"TYPE"` (**inglês** — schema nativo da fonte) |
+| **FOB** | `"U$S FOB"` (text → `NULLIF(TRIM())::numeric`) |
+| **C9L** | `"C9L"` |
+| **Ano** | `"YER"` (text → `NULLIF(TRIM())::int`) |
+| **Mês** | `"MONTH"` → `_mes_num()` |
+| **Entidade principal (Pareto)** | `"EXPORTER"` (**inglês**) |
+| **Filtro de país** | Nenhum |
+
+**Dimensões disponíveis:** `exportador` (`"EXPORTER"`), `pais_destino` (`"DESTINATION"`), `tipo` (`"TYPE"`), `segmento` (`"VALUE SEGMENTATION"`), `uva` (`"GRAPE"`), `cor` (`"COLOR"`)
+
+**⚠️ Atenção:** Schema completamente em inglês. As colunas de ano (`"YER"`) e produto (`"TYPE"`) fogem do padrão das outras tabelas. O período é filtrado somente dentro do RPC.
+
+**RPCs Supabase:**
+- Pareto: `market_ai_pareto_exp_chile`
+- Aggregates: `market_ai_aggregates_exp_chile`
+- Distinct tipos: `market_ai_distinct_tipos_exp_chile`
+- Filtered: `market_ai_filtered_exp_chile`
+
+---
+
+### 5. `EXP_URUGUAI` — Exportação Uruguai
+
+| Campo | Valor |
+|---|---|
+| **Tabela Supabase** | `"EXP_URUGUAI"` |
+| **Direção** | Exportação |
+| **País** | Uruguai (origem) |
+| **Produto (coluna)** | `"TIPO"` |
+| **FOB** | `"U$S FOB"` (text → `NULLIF(TRIM())::numeric`) |
+| **C9L** | `"C9L"` |
+| **Ano** | `"ANO"` (`int`) |
+| **Mês** | `"MÊS"` → `_mes_num()` |
+| **Entidade principal (Pareto)** | `"Exportador"` |
+| **Filtro de país** | Nenhum |
+
+**Dimensões disponíveis:** `exportador`, `pais_destino` (`"País de Destino"`), `tipo`, `segmento` (`"SEG. PREÇO"`)
+
+**RPCs Supabase:**
+- Pareto: `market_ai_pareto_exp_uruguai`
+- Aggregates: `market_ai_aggregates_exp_uruguai`
+- Distinct tipos: `market_ai_distinct_tipos_exp_uruguai`
+- Filtered: `market_ai_filtered_exp_uruguai`
+
+---
+
+## Bases Importação (IMP)
+
+### 6. `IMP_COLOMBIA` — Importação Colômbia
+
+| Campo | Valor |
+|---|---|
+| **Tabela Supabase** | `"IMP_COLOMBIA"` |
+| **Direção** | Importação |
+| **País** | Colômbia (destino) |
+| **Produto (coluna)** | `"TIPO"` |
+| **FOB** | `"FOB U$S"` (text → `NULLIF(TRIM())::numeric`) |
+| **C9L** | `"CXS - 9L"` (**com espaços**) |
+| **Ano** | `"ANO"` (`int`) |
+| **Mês** | `"MES"` → `_mes_num()` |
+| **Entidade principal (Pareto)** | `"IMPORTADOR"` |
+| **Filtro de país** | Nenhum |
+
+**Dimensões disponíveis:** `importador`, `fornecedor` (`"FORNECEDOR"`), `pais_origem` (`"PAIS ORIGEM"`), `tipo`, `segmento` (`"SEG FOB"`)
+
+**RPCs Supabase:**
+- Pareto: `market_ai_pareto_imp_colombia`
+- Aggregates: `market_ai_aggregates_imp_colombia`
+- Distinct tipos: `market_ai_distinct_tipos_imp_colombia`
+- Filtered: `market_ai_filtered_imp_colombia`
+
+---
+
+### 7. `IMP_EQUADOR` — Importação Equador
+
+| Campo | Valor |
+|---|---|
+| **Tabela Supabase** | `"IMP_EQUADOR"` |
+| **Direção** | Importação |
+| **País** | Equador (destino) |
+| **Produto (coluna)** | `"TIPO"` |
+| **FOB** | `"FOB U$S"` (text → `NULLIF(TRIM())::numeric`) |
+| **C9L** | `"C9L"` |
+| **Ano** | `"ANO"` (`int`) |
+| **Mês** | `"MES"` → `_mes_num()` |
+| **Entidade principal (Pareto)** | `"IMPORTADOR"` |
+| **Filtro de país** | Nenhum |
+
+**Dimensões disponíveis:** `importador`, `fornecedor`, `pais_origem` (`"ORIGEM"`), `tipo`, `marcas` (`"MARCA"`), `segmento` (`"SEG PREÇO - VINA SAN PEDRO"`)
+
+**⚠️ Atenção:** O nome da coluna de segmento inclui o nome de um player específico — é um artefato da fonte de dados, não da plataforma.
+
+**RPCs Supabase:**
+- Pareto: `market_ai_pareto_imp_equador`
+- Aggregates: `market_ai_aggregates_imp_equador`
+- Distinct tipos: `market_ai_distinct_tipos_imp_equador`
+- Filtered: `market_ai_filtered_imp_equador`
+
+---
+
+### 8. `IMP_MEXICO` — Importação México
+
+| Campo | Valor |
+|---|---|
+| **Tabela Supabase** | `"IMP_MEXICO"` |
+| **Direção** | Importação |
+| **País** | México (destino) |
+| **Produto (coluna)** | `"Tipo"` (**case-sensitive**: inicial maiúscula, restante minúsculo) |
+| **FOB** | `"U$S CIF"` (**CIF**, não FOB — metodologia aduaneira mexicana) |
+| **C9L** | `"CXS-9L"` (sem espaços) |
+| **Ano** | `"Ano"` (**text**, inicial maiúscula → `NULLIF(TRIM())::int`) |
+| **Mês** | `"Mês"` → `_mes_num()` |
+| **Entidade principal (Pareto)** | `"Importador"` (inicial maiúscula) |
+| **Filtro de país** | Nenhum |
+
+**Dimensões disponíveis:** `importador`, `fornecedor` (`"Fornecedor"`), `pais_origem` (`"País de Orígen"`), `tipo`, `segmento` (`"SEG VSP"`)
+
+**⚠️ Atenção:** Três diferenças críticas em relação às outras bases:  
+1. O valor financeiro é **CIF** (inclui frete+seguro), não FOB puro.  
+2. Os nomes de coluna usam **case misto** (`"Tipo"`, `"Ano"`, `"Importador"`) — qualquer query deve respeitar exatamente.  
+3. `"Ano"` pode conter valores não-numéricos → sempre fazer cast com `NULLIF(TRIM())::int`.
+
+**RPCs Supabase:**
+- Pareto: `market_ai_pareto_imp_mexico`
+- Aggregates: `market_ai_aggregates_imp_mexico`
+- Distinct tipos: `market_ai_distinct_tipos_imp_mexico`
+- Filtered: `market_ai_filtered_imp_mexico`
+
+---
+
+### 9. `IMP_PANAMA` — Importação Panamá
+
+| Campo | Valor |
+|---|---|
+| **Tabela Supabase** | `"IMP_PANAMA"` |
+| **Direção** | Importação |
+| **País** | Panamá (destino) |
+| **Produto (coluna)** | `"TIPO"` |
+| **FOB** | `"FOB U$S"` (text → `NULLIF(TRIM())::numeric`) |
+| **C9L** | `"CXS - 9L"` (com espaços) |
+| **Ano** | `"ANO"` (`int`) |
+| **Mês** | `"MÊS"` → `_mes_num()` |
+| **Entidade principal (Pareto)** | `"IMPORTADOR"` |
+| **Filtro de país** | Nenhum |
+
+**Dimensões disponíveis:** `importador`, `fornecedor`, `pais_origem` (`"PAIS ORIGEM"`), `tipo`, `segmento` (`"SEG FOB"`)
+
+**RPCs Supabase:**
+- Pareto: `market_ai_pareto_imp_panama`
+- Aggregates: `market_ai_aggregates_imp_panama`
+- Distinct tipos: `market_ai_distinct_tipos_imp_panama`
+- Filtered: `market_ai_filtered_imp_panama`
+
+---
+
+### 10. `IMP_PERU` — Importação Peru
+
+| Campo | Valor |
+|---|---|
+| **Tabela Supabase** | `"IMP_PERU"` |
+| **Direção** | Importação |
+| **País** | Peru (destino) |
+| **Produto (coluna)** | `"TIPO"` |
+| **FOB** | `"FOB U$S"` (text → `NULLIF(TRIM())::numeric`) |
+| **C9L** | `"CX - 9L"` (**com espaços** — diferente de `"CXS - 9L"` de Colômbia/Panamá) |
+| **Ano** | `"ANO"` (`int`) |
+| **Mês** | `"MÊS"` → `_mes_num()` |
+| **Entidade principal (Pareto)** | `"IMPORTADOR"` |
+| **Filtro de país** | Nenhum |
+
+**Dimensões disponíveis:** `importador`, `fornecedor`, `pais_origem` (`"PAIS ORIGEM"`), `tipo`, `marcas` (`"MARCA"`), `segmento` (`"SEG US$ / CX 9L"`)
+
+**RPCs Supabase:**
+- Pareto: `market_ai_pareto_imp_peru`
+- Aggregates: `market_ai_aggregates_imp_peru`
+- Distinct tipos: `market_ai_distinct_tipos_imp_peru`
+- Filtered: `market_ai_filtered_imp_peru`
+
+---
+
+### 11. `IMP_REPDOMINICANA` — Importação República Dominicana
+
+| Campo | Valor |
+|---|---|
+| **Tabela Supabase** | `"IMP_REPDOMINICANA"` |
+| **Direção** | Importação |
+| **País** | República Dominicana (destino) |
+| **Slug no roteador** | `rep-dominicana+importacao` |
+| **Produto (coluna)** | `"TIPO"` |
+| **FOB** | `"FOB U$S"` (text → `NULLIF(TRIM())::numeric`) |
+| **C9L** | `"CXS - 9L"` (com espaços) |
+| **Ano** | `"ANO"` (text → `TRIM()::int`) |
+| **Mês** | `"MÊS"` → `_mes_num()` |
+| **Entidade principal (Pareto)** | `"IMPORTADOR"` |
+| **Filtro de país** | Nenhum |
+
+**Dimensões disponíveis:** `importador`, `fornecedor`, `pais_origem` (`"PAIS ORIGEM"`), `tipo`, `segmento` (`"SEG FOB"`), `cor` (`"Cor"`)
+
+**RPCs Supabase:**
+- Pareto: `market_ai_pareto_imp_repdominicana`
+- Aggregates: `market_ai_aggregates_imp_repdominicana`
+- Distinct tipos: `market_ai_distinct_tipos_imp_repdominicana`
+- Filtered: `market_ai_filtered_imp_repdominicana`
+
+---
+
+## Base Catálogo Global
+
+### 12. `wine_imports` — Catálogo Multi-País
+
+| Campo | Valor |
+|---|---|
+| **Tabela Supabase** | `wine_imports` |
+| **Direção** | Importação ou Exportação (depende do par país+direção) |
+| **Países servidos** | França, Itália, Portugal, Espanha, Estados Unidos, China, Alemanha, África do Sul, Austrália, Nova Zelândia |
+| **Produto (coluna)** | `tipo` (minúsculo) |
+| **FOB / C9L** | Não disponíveis nesta tabela (catálogo de marcas, sem dados financeiros) |
+| **Ano** | Não disponível (`PERIOD_COLUMN = ""`) |
+| **Entidade principal (Pareto)** | `marca_completa` |
+| **Filtro de país** | `pais_de_origem` = nome do país (ex: `"França"`, `"Itália"`) |
+
+**RPCs Supabase:**
+- Pareto: `market_ai_pareto_wine_imports`
+- Distinct tipos: `market_ai_distinct_tipos`
+
+**⚠️ Nota:** Esta base **não tem dados financeiros** (sem FOB, sem C9L). Portanto:
+- O `AGGREGATES_RPC` não tem entrada para `wine_imports` (sem preço médio no contexto).
+- As análises são qualitativas (distribuição de marcas, tipos) — sem valor em USD.
+- Não há filtro temporal (dados estáticos de catálogo).
+
+---
+
+## Quadro Comparativo — Colunas Físicas
+
+| Base | FOB (coluna) | C9L (coluna) | Ano (coluna) | Mês (coluna) | Produto (coluna) |
+|---|---|---|---|---|---|
+| `market_brasil_imports` | `"FOB US$"` | — (via RPC) | `"ANO"` | — (via RPC) | `"DESCRICAO_NCM"` |
+| `EXP_BRASIL` | `"FOB U$S"` | `"CX-9L"` | `"ANO"` (int) | `"MES"` | `"TIPO"` |
+| `EXP_ARGENTINA` | `"U$S FOB"` | `"C9L"` | `"ANO"` (text⚠️) | `"Data"` | `"TIPO"` |
+| `EXP_CHILE` | `"U$S FOB"` | `"C9L"` | `"YER"` (text⚠️) | `"MONTH"` | `"TYPE"` |
+| `EXP_URUGUAI` | `"U$S FOB"` | `"C9L"` | `"ANO"` (int) | `"MÊS"` | `"TIPO"` |
+| `IMP_COLOMBIA` | `"FOB U$S"` | `"CXS - 9L"` | `"ANO"` (int) | `"MES"` | `"TIPO"` |
+| `IMP_EQUADOR` | `"FOB U$S"` | `"C9L"` | `"ANO"` (int) | `"MES"` | `"TIPO"` |
+| `IMP_MEXICO` | `"U$S CIF"` ⚠️ | `"CXS-9L"` | `"Ano"` (text⚠️) | `"Mês"` | `"Tipo"` |
+| `IMP_PANAMA` | `"FOB U$S"` | `"CXS - 9L"` | `"ANO"` (int) | `"MÊS"` | `"TIPO"` |
+| `IMP_PERU` | `"FOB U$S"` | `"CX - 9L"` | `"ANO"` (int) | `"MÊS"` | `"TIPO"` |
+| `IMP_REPDOMINICANA` | `"FOB U$S"` | `"CXS - 9L"` | `"ANO"` (text) | `"MÊS"` | `"TIPO"` |
+| `wine_imports` | — | — | — | — | `tipo` |
+
+**Legenda:** ⚠️ = requer atenção especial no cast ou no nome
+
+---
+
+## Quadro Comparativo — RPCs por Base
+
+| Base | Pareto RPC | Aggregates RPC | Filtered RPC | Distinct tipos RPC |
+|---|---|---|---|---|
+| `market_brasil_imports` | `market_brasil_imports_pareto` | `market_brasil_imports_aggregates` | `market_brasil_imports_filtered` | `market_brasil_imports_distinct_tipos` |
+| `EXP_BRASIL` | `market_ai_pareto_exp_brasil` | `market_ai_aggregates_exp_brasil` | `market_ai_filtered_exp_brasil` | `market_ai_distinct_tipos_exp_brasil` |
+| `EXP_ARGENTINA` | `market_ai_pareto_exp_argentina` | `market_ai_aggregates_exp_argentina` | `market_ai_filtered_exp_argentina` | `market_ai_distinct_tipos_exp_argentina` |
+| `EXP_CHILE` | `market_ai_pareto_exp_chile` | `market_ai_aggregates_exp_chile` | `market_ai_filtered_exp_chile` | `market_ai_distinct_tipos_exp_chile` |
+| `EXP_URUGUAI` | `market_ai_pareto_exp_uruguai` | `market_ai_aggregates_exp_uruguai` | `market_ai_filtered_exp_uruguai` | `market_ai_distinct_tipos_exp_uruguai` |
+| `IMP_COLOMBIA` | `market_ai_pareto_imp_colombia` | `market_ai_aggregates_imp_colombia` | `market_ai_filtered_imp_colombia` | `market_ai_distinct_tipos_imp_colombia` |
+| `IMP_EQUADOR` | `market_ai_pareto_imp_equador` | `market_ai_aggregates_imp_equador` | `market_ai_filtered_imp_equador` | `market_ai_distinct_tipos_imp_equador` |
+| `IMP_MEXICO` | `market_ai_pareto_imp_mexico` | `market_ai_aggregates_imp_mexico` | `market_ai_filtered_imp_mexico` | `market_ai_distinct_tipos_imp_mexico` |
+| `IMP_PANAMA` | `market_ai_pareto_imp_panama` | `market_ai_aggregates_imp_panama` | `market_ai_filtered_imp_panama` | `market_ai_distinct_tipos_imp_panama` |
+| `IMP_PERU` | `market_ai_pareto_imp_peru` | `market_ai_aggregates_imp_peru` | `market_ai_filtered_imp_peru` | `market_ai_distinct_tipos_imp_peru` |
+| `IMP_REPDOMINICANA` | `market_ai_pareto_imp_repdominicana` | `market_ai_aggregates_imp_repdominicana` | `market_ai_filtered_imp_repdominicana` | `market_ai_distinct_tipos_imp_repdominicana` |
+| `wine_imports` | `market_ai_pareto_wine_imports` | — (sem dados financeiros) | — | `market_ai_distinct_tipos` |
+
+---
+
+## Como Adicionar uma Nova Base
+
+1. **Criar a tabela** no Supabase com os dados brutos.
+
+2. **Criar as RPCs SQL** no migration file (`vNNN_<nome>.sql`):
+   - `market_ai_pareto_<slug>` — Pareto multi-eixo
+   - `market_ai_distinct_tipos_<slug>` — categorias distintas de produto
+   - `market_ai_aggregates_<slug>` — preço médio por dimensão (v162 pattern)
+   - `market_ai_filtered_<slug>` — query filtrada para o chat
+   - Todas com `SECURITY DEFINER` + `REVOKE FROM PUBLIC` + `GRANT TO service_role`
+
+3. **Registrar em `marketAiRouter.ts`**:
+   - `TABLE_MAP` — chave `"slug+direcao"` → nome da tabela
+   - `COUNTRY_FILTER_MAP` — `null` (tabela dedicada) ou `{ col, val }`
+   - `PRODUCT_COLUMN` — coluna que identifica o tipo de produto
+   - `PERIOD_COLUMN` — coluna de ano (vazio se não confiável)
+   - `PARETO_COLUMNS` — `{ entityCol, volumeCol, directionCol: "" }`
+   - `PARETO_RPC`, `DISTINCT_TIPOS_RPC`
+
+4. **Registrar em `marketAi.ts`**:
+   - `AGGREGATES_RPC` — para exibir preço médio no contexto da IA
+   - `DEDICATED_FILTERED_RPC` — para as queries filtradas da IA
+
+5. **Aplicar o migration** no Supabase SQL Editor.
+
+---
+
+## Notas de Segurança
+
+- Nenhuma tabela física é acessível diretamente pelo cliente mobile/web.
+- Todas as queries passam pelo **API server** (`artifacts/api-server`) usando `supabaseAdmin` (service role).
+- As RPCs são `SECURITY DEFINER` e têm `EXECUTE` concedido apenas ao `service_role`.
+- O Supabase RLS não se aplica a chamadas via service role — o controle de acesso é feito no nível da API.
