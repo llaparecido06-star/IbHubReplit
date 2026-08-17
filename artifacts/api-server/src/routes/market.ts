@@ -32,6 +32,37 @@ async function getIdealbiCompanyPageId(): Promise<string | null> {
 }
 
 /**
+ * GET /market/preview
+ * Public endpoint — returns 4 recent market posts for the unauthenticated teaser page.
+ * No auth required; no user-specific data (likes, votes) is included.
+ */
+router.get("/market/preview", async (_req: Request, res: Response): Promise<void> => {
+  try {
+    const { data: posts, error } = await supabaseAdmin
+      .from("market_posts")
+      .select("id, content, image_url, likes_count, comments_count, created_at, company_page_id")
+      .order("created_at", { ascending: false })
+      .limit(4);
+    if (error) { res.status(500).json({ error: error.message }); return; }
+
+    // Resolve the Ideal.BI company page for the author display
+    const { data: company } = await supabaseAdmin
+      .from("company_pages")
+      .select("id, name, avatar_url")
+      .ilike("name", "Ideal.BI")
+      .maybeSingle();
+
+    const author = company
+      ? { full_name: (company as any).name, avatar_url: (company as any).avatar_url, headline: "Inteligência de Mercado do Vinho" }
+      : { full_name: "Ideal.BI", avatar_url: null, headline: "Inteligência de Mercado do Vinho" };
+
+    res.json({ posts: (posts ?? []).map((p: any) => ({ ...p, author })) });
+  } catch (err) {
+    res.status(500).json({ error: "internal" });
+  }
+});
+
+/**
  * GET /market/posts
  * Returns Ideal.BI market posts. Requires mercado:idealbi plan feature.
  * Query params: limit (default 15, max 100), offset=N (infinite scroll), since (ISO timestamp for new-post polling)

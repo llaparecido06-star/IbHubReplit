@@ -86,6 +86,7 @@ import NotFound from "@/pages/not-found";
 import GrupoRedirect from "@/pages/GrupoRedirect";
 import PublicProfilePage from "@/pages/PublicProfilePage";
 import PublicPostPage from "@/pages/PublicPostPage";
+import PublicMercadoPage from "@/pages/PublicMercadoPage";
 import SocialCompletePage from "@/pages/SocialCompletePage";
 import { AdminShell } from "@/components/layout/AdminShell";
 import { FeatureFlagsProvider, useFeatureFlags } from "@/context/FeatureFlagsContext";
@@ -434,6 +435,8 @@ function Router() {
       <Route path="/p/:id" component={PublicPostPage} />
       {/* Canonical post share URL: /post/:id (mirrors mobile share helper). */}
       <Route path="/post/:id" component={PublicPostPage} />
+      {/* Public market teaser — visible without login */}
+      <Route path="/mercado" component={PublicMercadoPage} />
       {/* Event share URL: /event/:id — redirects to the authenticated event detail page. */}
       <Route path="/event/:id" component={EventRedirect} />
       <Route path="/politica-de-privacidade" component={PoliticaPrivacidadePage} />
