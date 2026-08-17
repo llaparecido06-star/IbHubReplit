@@ -184,47 +184,68 @@ function UtmBuilder({ onClose }: { onClose: () => void }) {
 const labelStyle: React.CSSProperties = { display: "block", fontSize: 12, fontWeight: 700, color: "#374151", marginBottom: 5 };
 const inputStyle: React.CSSProperties = { padding: "9px 12px", borderRadius: 8, border: "1px solid #e2e8f0", fontSize: 13, outline: "none", fontFamily: "inherit", background: "#fff" };
 
+/** Reconstruct a representative UTM link for a grouped campaign. */
+function buildGroupLink(g: GroupedCampaign): string {
+  // Use the ref_page from the first profile (already includes the destination path)
+  // to get the canonical base page; fall back to root.
+  const refPage = g.profiles[0]?.signup_ref_page ?? null;
+  let basePath = "/";
+  if (refPage) {
+    try {
+      const u = new URL("https://www.ibhub.com.br" + refPage);
+      basePath = u.pathname; // strip any existing query
+    } catch { /* ignore */ }
+  }
+  const ps: string[] = [];
+  if (g.source   !== "(direto)"       ) ps.push(`utm_source=${encodeURIComponent(g.source)}`);
+  if (g.medium   !== "(sem meio)"     ) ps.push(`utm_medium=${encodeURIComponent(g.medium)}`);
+  if (g.campaign !== "(sem campanha)" ) ps.push(`utm_campaign=${encodeURIComponent(g.campaign)}`);
+  return `https://www.ibhub.com.br${basePath}${ps.length ? "?" + ps.join("&") : ""}`;
+}
+
 /* ── Main Page ─────────────────────────────────────────────────────────────── */
 export default function AdminCampanhas() {
   const [profiles, setProfiles] = useState<CampaignProfile[]>([]);
   const [visits, setVisits]     = useState<CampaignVisit[]>([]);
   const [loading, setLoading]   = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch]     = useState("");
   const [expanded, setExpanded] = useState<string | null>(null);
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo]     = useState("");
   const [showBuilder, setShowBuilder] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
-  useEffect(() => {
-    (async () => {
-      setLoading(true);
-      // Fetch signups and visits in parallel
-      const [profilesRes, visitsRes] = await Promise.all([
-        (async () => {
-          let q = supabase
-            .from("profiles")
-            .select("id, full_name, username, created_at, signup_utm_source, signup_utm_medium, signup_utm_campaign, signup_utm_term, signup_utm_content, signup_ref_page, platform")
-            .not("signup_utm_source", "is", null)
-            .order("created_at", { ascending: false })
-            .limit(2000);
-          if (dateFrom) q = q.gte("created_at", dateFrom);
-          if (dateTo)   q = q.lte("created_at", dateTo + "T23:59:59");
-          const { data } = await q;
-          return (data ?? []) as CampaignProfile[];
-        })(),
-        (async () => {
-          try {
-            const r = await adminFetch("/analytics/campaign-visits");
-            if (!r.ok) return [] as CampaignVisit[];
-            return (await r.json()) as CampaignVisit[];
-          } catch { return [] as CampaignVisit[]; }
-        })(),
-      ]);
-      setProfiles(profilesRes);
-      setVisits(visitsRes);
-      setLoading(false);
-    })();
-  }, [dateFrom, dateTo]);
+  const loadData = async (isRefresh = false) => {
+    if (isRefresh) setRefreshing(true); else setLoading(true);
+    const [profilesRes, visitsRes] = await Promise.all([
+      (async () => {
+        let q = supabase
+          .from("profiles")
+          .select("id, full_name, username, created_at, signup_utm_source, signup_utm_medium, signup_utm_campaign, signup_utm_term, signup_utm_content, signup_ref_page, platform")
+          .not("signup_utm_source", "is", null)
+          .order("created_at", { ascending: false })
+          .limit(2000);
+        if (dateFrom) q = q.gte("created_at", dateFrom);
+        if (dateTo)   q = q.lte("created_at", dateTo + "T23:59:59");
+        const { data } = await q;
+        return (data ?? []) as CampaignProfile[];
+      })(),
+      (async () => {
+        try {
+          const r = await adminFetch("/analytics/campaign-visits");
+          if (!r.ok) return [] as CampaignVisit[];
+          return (await r.json()) as CampaignVisit[];
+        } catch { return [] as CampaignVisit[]; }
+      })(),
+    ]);
+    setProfiles(profilesRes);
+    setVisits(visitsRes);
+    setLoading(false);
+    setRefreshing(false);
+  };
+
+  useEffect(() => { loadData(); }, [dateFrom, dateTo]);
 
   const filteredProfiles = profiles.filter((p) => {
     if (!search.trim()) return true;
@@ -261,7 +282,7 @@ export default function AdminCampanhas() {
     <AdminShell title="Campanhas UTM">
       {showBuilder && <UtmBuilder onClose={() => setShowBuilder(false)} />}
 
-      <div style={{ padding: "24px 0", maxWidth: 1100 }}>
+      <div style={{ padding: "24px 24px", maxWidth: 1100 }}>
 
         {/* Header */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24, flexWrap: "wrap", gap: 12 }}>
@@ -271,9 +292,20 @@ export default function AdminCampanhas() {
               Visitas ao site e cadastros gerados por cada campanha, com taxa de conversão.
             </p>
           </div>
-          <button onClick={() => setShowBuilder(true)} style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 20px", borderRadius: 10, border: "none", cursor: "pointer", background: GOLD, color: NAVY, fontWeight: 800, fontSize: 14, boxShadow: "0 2px 8px rgba(201,168,76,0.3)" }}>
-            🔗 Criar link rastreado
-          </button>
+          <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+            <button
+              onClick={() => loadData(true)}
+              disabled={refreshing}
+              title="Atualizar dados"
+              style={{ display: "flex", alignItems: "center", gap: 7, padding: "10px 18px", borderRadius: 10, border: "1px solid #e2e8f0", cursor: refreshing ? "not-allowed" : "pointer", background: "#fff", color: "#374151", fontWeight: 700, fontSize: 14, opacity: refreshing ? 0.6 : 1 }}
+            >
+              <span style={{ display: "inline-block", animation: refreshing ? "spin 0.8s linear infinite" : "none" }}>↻</span>
+              {refreshing ? "Atualizando…" : "Atualizar"}
+            </button>
+            <button onClick={() => setShowBuilder(true)} style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 20px", borderRadius: 10, border: "none", cursor: "pointer", background: GOLD, color: NAVY, fontWeight: 800, fontSize: 14, boxShadow: "0 2px 8px rgba(201,168,76,0.3)" }}>
+              🔗 Criar link rastreado
+            </button>
+          </div>
         </div>
 
         {/* KPI row — visits + signups + conversion */}
@@ -341,7 +373,25 @@ export default function AdminCampanhas() {
                       )}
                       <span style={{ fontSize: 14, fontWeight: 800, color: NAVY }}>{g.campaign}</span>
                     </div>
-                    {g.latest && <div style={{ fontSize: 12, color: "#9ca3af", marginTop: 5 }}>Último cadastro: {fmtDate(g.latest)}</div>}
+                    {/* UTM link — always visible */}
+                    <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 6 }}>
+                      <span style={{ fontSize: 11, color: "#9ca3af", fontFamily: "monospace", wordBreak: "break-all", flex: 1 }}>
+                        {buildGroupLink(g)}
+                      </span>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          navigator.clipboard.writeText(buildGroupLink(g)).then(() => {
+                            setCopiedKey(g.key);
+                            setTimeout(() => setCopiedKey(k => k === g.key ? null : k), 2000);
+                          });
+                        }}
+                        style={{ flexShrink: 0, padding: "3px 10px", borderRadius: 6, border: "1px solid #e2e8f0", background: copiedKey === g.key ? "#dcfce7" : "#f9fafb", color: copiedKey === g.key ? "#166534" : "#6b7280", fontSize: 11, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}
+                      >
+                        {copiedKey === g.key ? "✓ Copiado" : "Copiar"}
+                      </button>
+                    </div>
+                    {g.latest && <div style={{ fontSize: 12, color: "#9ca3af", marginTop: 4 }}>Último cadastro: {fmtDate(g.latest)}</div>}
                   </div>
 
                   {/* Visits */}
