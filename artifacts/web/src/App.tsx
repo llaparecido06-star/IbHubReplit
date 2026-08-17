@@ -15,6 +15,7 @@ import OportunidadesPage from "@/pages/app/OportunidadesPage";
 import OportunidadeDetalhe from "@/pages/app/OportunidadeDetalhe";
 import AdegaPage from "@/pages/app/AdegaPage";
 import MercadoPage from "@/pages/app/MercadoPage";
+import { MercadoIAPage } from "@/pages/app/MercadoIAPage";
 import MensagensPage from "@/pages/app/MensagensPage";
 import GruposPage from "@/pages/app/GruposPage";
 import GrupoChatPage from "@/pages/app/GrupoChatPage";
@@ -308,6 +309,9 @@ function Router() {
       </Route>
       <Route path="/app/mercado">
         <PrivateRoute component={MercadoPage} />
+      </Route>
+      <Route path="/app/mercado-ia">
+        <PrivateRoute component={MercadoIAPage} />
       </Route>
       <Route path="/app/mensagens">
         <PrivateRoute component={MensagensPage} />

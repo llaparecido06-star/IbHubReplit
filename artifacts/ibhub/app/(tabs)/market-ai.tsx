@@ -1,0 +1,636 @@
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  FlatList,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { Feather } from "@/components/ui/Icon";
+import { useColors } from "@/hooks/useColors";
+import { useAuth } from "@/context/AuthContext";
+import { API_URL } from "@/constants/backendConfig";
+import { guardedFetch } from "@/services/api/_shared";
+
+// ── Types ─────────────────────────────────────────────────────────────────────
+
+interface Filtros {
+  produtos:  string[];
+  pais:      string;
+  direcao:   string;
+  periodo:   string;
+  source?:   "brasil" | "global";
+}
+
+interface ChatMessage {
+  id:          string;
+  role:        "user" | "assistant";
+  content:     string;
+  suggestions: string[];
+}
+
+interface PaisOption {
+  label:    string;
+  direcoes: string[];
+}
+
+// ── Inline Markdown Renderer ──────────────────────────────────────────────────
+function renderInlineMarkdown(text: string): React.ReactNode[] {
+  const lines = text.split("\n");
+  const nodes: React.ReactNode[] = [];
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+
+    // Table rows
+    if (line.startsWith("|")) {
+      const cells = line.split("|").slice(1, -1).map(c => c.trim());
+      const isSep = cells.every(c => /^[-:]+$/.test(c));
+      if (!isSep) {
+        nodes.push(
+          <View key={i} style={{ flexDirection: "row", borderBottomWidth: 1, borderBottomColor: "rgba(255,255,255,0.08)" }}>
+            {cells.map((cell, j) => (
+              <Text key={j} style={{ flex: 1, color: "#fff", fontSize: 12, padding: 6, lineHeight: 18 }}>
+                {cell}
+              </Text>
+            ))}
+          </View>
+        );
+      }
+      continue;
+    }
+
+    // Bold text
+    const parts = line.split(/(\*\*[^*]+\*\*)/g);
+    const rendered = parts.map((p, j) => {
+      if (p.startsWith("**") && p.endsWith("**")) {
+        return <Text key={j} style={{ fontWeight: "800", color: "#fff" }}>{p.slice(2, -2)}</Text>;
+      }
+      return <Text key={j}>{p}</Text>;
+    });
+
+    nodes.push(
+      <Text key={i} style={{ color: "rgba(255,255,255,0.85)", fontSize: 14, lineHeight: 21, marginBottom: line === "" ? 6 : 0 }}>
+        {rendered}
+      </Text>
+    );
+  }
+  return nodes;
+}
+
+// ── Suggestion parser ─────────────────────────────────────────────────────────
+function parseSuggestions(text: string): string[] {
+  const lines = text.split("\n");
+  const suggestions: string[] = [];
+  let inBlock = false;
+  for (const line of lines) {
+    if (/💡\s*explore\s+também/i.test(line)) { inBlock = true; continue; }
+    if (inBlock) {
+      const m = line.match(/^[\s•\-\*\d.]+(.+)/);
+      if (m) suggestions.push(m[1].trim());
+      else if (line.trim() === "") inBlock = false;
+    }
+  }
+  return suggestions.slice(0, 4);
+}
+
+// ── Period options ────────────────────────────────────────────────────────────
+function buildPeriodoOptions() {
+  return [
+    { value: "1",  label: "Último ano" },
+    { value: "3",  label: "Últimos 3 anos" },
+    { value: "5",  label: "Últimos 5 anos" },
+    { value: "10", label: "Últimos 10 anos" },
+  ];
+}
+
+// ── Main Screen ───────────────────────────────────────────────────────────────
+
+const WIZARD_STEPS = ["Produto", "País", "Direção", "Período"];
+const GOLD  = "#c9a84c";
+const NAVY  = "#0d1b2a";
+
+export default function MarketAIScreen() {
+  const colors  = useColors();
+  const insets  = useSafeAreaInsets();
+  const router  = useRouter();
+  const { session } = useAuth();
+  const params  = useLocalSearchParams<{ session_id?: string }>();
+
+  // ── Wizard State ────────────────────────────────────────────────────────────
+  const [step, setStep]             = useState<number | null>(null); // null = loading, -1 = chat
+  const [produtos, setProdutos]     = useState<string[]>([]);
+  const [allProdutos, setAllProdutos] = useState<string[]>([]);
+  const [paises, setPaises]         = useState<PaisOption[]>([]);
+  const [filtros, setFiltros]       = useState<Filtros>({
+    produtos: [], pais: "", direcao: "", periodo: "3",
+  });
+  const [filtersLoading, setFiltersLoading] = useState(true);
+
+  // ── Chat State ──────────────────────────────────────────────────────────────
+  const [messages, setMessages]     = useState<ChatMessage[]>([]);
+  const [question, setQuestion]     = useState("");
+  const [sending, setSending]       = useState(false);
+  const [sessionId, setSessionId]   = useState<string | null>(params.session_id ?? null);
+  const [credits, setCredits]       = useState<{ remaining: number; total: number } | null>(null);
+  const [lowCredits, setLowCredits] = useState(false);
+  const flatRef = useRef<FlatList>(null);
+
+  // ── Load filters on mount ────────────────────────────────────────────────────
+  useEffect(() => {
+    (async () => {
+      try {
+        const res  = await guardedFetch(`${API_URL}/market-ai/filters`);
+        const data = await res.json() as {
+          produtos: string[];
+          paises:   Record<string, string[]>;
+        };
+        setAllProdutos(data.produtos ?? []);
+        setPaises(
+          Object.entries(data.paises ?? {}).map(([label, direcoes]) => ({ label, direcoes }))
+        );
+      } catch { /* ignore */ } finally {
+        setFiltersLoading(false);
+      }
+    })();
+  }, []);
+
+  // ── Load credits ─────────────────────────────────────────────────────────────
+  useEffect(() => {
+    if (!session?.access_token) return;
+    guardedFetch(`${API_URL}/market-ai/credits`, {
+      headers: { Authorization: `Bearer ${session.access_token}` },
+    })
+      .then(r => r.json())
+      .then((d: any) => setCredits({ remaining: d.credits_remaining, total: d.credits_total }))
+      .catch(() => {});
+  }, [session]);
+
+  // ── Resume session if session_id in params ─────────────────────────────────
+  useEffect(() => {
+    if (!params.session_id || !session?.access_token) return;
+    (async () => {
+      try {
+        const res  = await guardedFetch(`${API_URL}/market-ai/sessions/${params.session_id}`, {
+          headers: { Authorization: `Bearer ${session.access_token}` },
+        });
+        const data = await res.json() as {
+          session:  { filtros: Filtros };
+          messages: Array<{ id: string; role: string; content: string }>;
+        };
+        setFiltros(data.session.filtros);
+        setMessages(data.messages.map((m: any) => ({
+          id:          m.id,
+          role:        m.role,
+          content:     m.content,
+          suggestions: m.role === "assistant" ? parseSuggestions(m.content) : [],
+        })));
+        setStep(-1);
+      } catch { setStep(0); }
+    })();
+  }, [params.session_id, session]);
+
+  // ── Init step ───────────────────────────────────────────────────────────────
+  useEffect(() => {
+    if (!filtersLoading && step === null && !params.session_id) setStep(0);
+  }, [filtersLoading, step, params.session_id]);
+
+  // ── Scroll to bottom when messages update ───────────────────────────────────
+  useEffect(() => {
+    if (messages.length > 0) {
+      setTimeout(() => flatRef.current?.scrollToEnd({ animated: true }), 100);
+    }
+  }, [messages]);
+
+  // ── Send message ─────────────────────────────────────────────────────────────
+  const sendMessage = useCallback(async (q: string) => {
+    if (!q.trim() || sending || !session?.access_token) return;
+    setSending(true);
+    const userMsg: ChatMessage = { id: Date.now().toString(), role: "user", content: q, suggestions: [] };
+    setMessages(prev => [...prev, userMsg]);
+    setQuestion("");
+
+    try {
+      const res = await guardedFetch(`${API_URL}/market-ai/chat`, {
+        method: "POST",
+        headers: {
+          "Content-Type":  "application/json",
+          Authorization:   `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({ session_id: sessionId, question: q, filtros }),
+      });
+      const data = await res.json() as {
+        answer:            string;
+        suggestions:       string[];
+        session_id:        string;
+        credits_remaining: number;
+        credits_total:     number;
+        error?:            string;
+      };
+
+      if (res.status === 402) {
+        setLowCredits(true);
+        setMessages(prev => prev.filter(m => m.id !== userMsg.id));
+        return;
+      }
+
+      if (data.error) {
+        setMessages(prev => [...prev, { id: Date.now().toString(), role: "assistant", content: `⚠️ ${data.error}`, suggestions: [] }]);
+        return;
+      }
+
+      setSessionId(data.session_id);
+      setCredits({ remaining: data.credits_remaining, total: data.credits_total });
+      if (data.credits_remaining <= 2) setLowCredits(true);
+
+      const aiMsg: ChatMessage = {
+        id:          Date.now().toString() + "_ai",
+        role:        "assistant",
+        content:     data.answer,
+        suggestions: data.suggestions ?? parseSuggestions(data.answer),
+      };
+      setMessages(prev => [...prev, aiMsg]);
+    } catch {
+      setMessages(prev => [...prev, { id: Date.now().toString(), role: "assistant", content: "⚠️ Erro ao conectar com a IA. Tente novamente.", suggestions: [] }]);
+    } finally {
+      setSending(false);
+    }
+  }, [sending, session, sessionId, filtros]);
+
+  // ── Wizard helpers ───────────────────────────────────────────────────────────
+  const toggleProduto = (p: string) => {
+    setProdutos(prev => prev.includes(p) ? prev.filter(x => x !== p) : [...prev, p]);
+  };
+
+  const selectedPais = paises.find(p => p.label === filtros.pais);
+
+  const canAdvance = () => {
+    if (step === 0) return true; // products optional
+    if (step === 1) return !!filtros.pais;
+    if (step === 2) return !!filtros.direcao;
+    if (step === 3) return !!filtros.periodo;
+    return false;
+  };
+
+  const advance = () => {
+    if (step === 0) {
+      setFiltros(f => ({ ...f, produtos }));
+      setStep(1);
+    } else if (step === 1) {
+      setStep(2);
+    } else if (step === 2) {
+      setStep(3);
+    } else if (step === 3) {
+      setStep(-1);
+    }
+  };
+
+  const resetWizard = () => {
+    setStep(0);
+    setProdutos([]);
+    setFiltros({ produtos: [], pais: "", direcao: "", periodo: "3" });
+    setMessages([]);
+    setSessionId(null);
+    setLowCredits(false);
+  };
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // RENDER
+  // ─────────────────────────────────────────────────────────────────────────────
+
+  const topPad = Platform.OS === "ios" ? insets.top : insets.top + 4;
+  const botPad = insets.bottom;
+
+  if (step === null || filtersLoading) {
+    return (
+      <View style={[styles.container, { justifyContent: "center", alignItems: "center" }]}>
+        <ActivityIndicator color={GOLD} size="large" />
+      </View>
+    );
+  }
+
+  // ── WIZARD ────────────────────────────────────────────────────────────────────
+  if (step >= 0) {
+    return (
+      <View style={[styles.container, { paddingTop: topPad }]}>
+        {/* Header */}
+        <View style={styles.wizardHeader}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+            <Feather name="cpu" size={20} color={GOLD} />
+            <Text style={styles.wizardTitle}>IA de Mercado</Text>
+          </View>
+          <TouchableOpacity onPress={() => router.push("/market-ai-history" as any)} style={styles.historyBtn}>
+            <Feather name="clock" size={18} color="rgba(255,255,255,0.5)" />
+          </TouchableOpacity>
+        </View>
+
+        {/* Step indicator */}
+        <View style={styles.stepRow}>
+          {WIZARD_STEPS.map((label, i) => (
+            <View key={i} style={styles.stepItem}>
+              <View style={[styles.stepDot, { backgroundColor: i <= step ? GOLD : "rgba(255,255,255,0.1)" }]}>
+                {i < step
+                  ? <Feather name="check" size={12} color={NAVY} />
+                  : <Text style={[styles.stepNum, { color: i === step ? NAVY : "rgba(255,255,255,0.3)" }]}>{i + 1}</Text>
+                }
+              </View>
+              {i < WIZARD_STEPS.length - 1 && (
+                <View style={[styles.stepLine, { backgroundColor: i < step ? GOLD : "rgba(255,255,255,0.1)" }]} />
+              )}
+            </View>
+          ))}
+        </View>
+        <Text style={styles.stepLabel}>{WIZARD_STEPS[step]}</Text>
+
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
+
+          {/* Step 0: Products */}
+          {step === 0 && (
+            <View style={{ gap: 8 }}>
+              <Text style={styles.stepHint}>Selecione os produtos a analisar (opcional)</Text>
+              <TouchableOpacity
+                style={[styles.chip, { backgroundColor: produtos.length === 0 ? GOLD : "rgba(255,255,255,0.05)" }]}
+                onPress={() => setProdutos([])}
+              >
+                <Text style={[styles.chipText, { color: produtos.length === 0 ? NAVY : "rgba(255,255,255,0.7)" }]}>Todos os produtos</Text>
+              </TouchableOpacity>
+              {allProdutos.map(p => (
+                <TouchableOpacity
+                  key={p}
+                  style={[styles.chip, { backgroundColor: produtos.includes(p) ? `${GOLD}20` : "rgba(255,255,255,0.05)", borderColor: produtos.includes(p) ? GOLD : "transparent" }]}
+                  onPress={() => toggleProduto(p)}
+                >
+                  <Text style={[styles.chipText, { color: produtos.includes(p) ? GOLD : "rgba(255,255,255,0.7)" }]}>{p}</Text>
+                  {produtos.includes(p) && <Feather name="check" size={14} color={GOLD} />}
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
+
+          {/* Step 1: Country */}
+          {step === 1 && (
+            <View style={{ gap: 8 }}>
+              <Text style={styles.stepHint}>Selecione o país</Text>
+              {paises.map(p => (
+                <TouchableOpacity
+                  key={p.label}
+                  style={[styles.chip, { backgroundColor: filtros.pais === p.label ? `${GOLD}20` : "rgba(255,255,255,0.05)", borderColor: filtros.pais === p.label ? GOLD : "transparent" }]}
+                  onPress={() => setFiltros(f => ({ ...f, pais: p.label, direcao: "" }))}
+                >
+                  <Text style={[styles.chipText, { color: filtros.pais === p.label ? GOLD : "rgba(255,255,255,0.7)" }]}>{p.label}</Text>
+                  {filtros.pais === p.label && <Feather name="check" size={14} color={GOLD} />}
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
+
+          {/* Step 2: Direction */}
+          {step === 2 && (
+            <View style={{ gap: 8 }}>
+              <Text style={styles.stepHint}>Selecione a direção</Text>
+              {(selectedPais?.direcoes ?? ["importacao", "exportacao"]).map(d => (
+                <TouchableOpacity
+                  key={d}
+                  style={[styles.chip, styles.chipLarge, { backgroundColor: filtros.direcao === d ? `${GOLD}20` : "rgba(255,255,255,0.05)", borderColor: filtros.direcao === d ? GOLD : "transparent" }]}
+                  onPress={() => setFiltros(f => ({ ...f, direcao: d }))}
+                >
+                  <Feather name={d === "importacao" ? "download" : "upload"} size={20} color={filtros.direcao === d ? GOLD : "rgba(255,255,255,0.5)"} />
+                  <View>
+                    <Text style={[styles.chipText, { color: filtros.direcao === d ? GOLD : "rgba(255,255,255,0.7)" }]}>
+                      {d === "importacao" ? "Importação" : "Exportação"}
+                    </Text>
+                    <Text style={{ fontSize: 11, color: "rgba(255,255,255,0.35)", marginTop: 2 }}>
+                      {d === "importacao" ? `Vinhos importados para ${filtros.pais}` : `Vinhos exportados de ${filtros.pais}`}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
+
+          {/* Step 3: Period */}
+          {step === 3 && (
+            <View style={{ gap: 8 }}>
+              <Text style={styles.stepHint}>Selecione o período de análise</Text>
+              {buildPeriodoOptions().map(p => (
+                <TouchableOpacity
+                  key={p.value}
+                  style={[styles.chip, { backgroundColor: filtros.periodo === p.value ? `${GOLD}20` : "rgba(255,255,255,0.05)", borderColor: filtros.periodo === p.value ? GOLD : "transparent" }]}
+                  onPress={() => setFiltros(f => ({ ...f, periodo: p.value }))}
+                >
+                  <Text style={[styles.chipText, { color: filtros.periodo === p.value ? GOLD : "rgba(255,255,255,0.7)" }]}>{p.label}</Text>
+                  {filtros.periodo === p.value && <Feather name="check" size={14} color={GOLD} />}
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
+        </ScrollView>
+
+        {/* Advance button */}
+        <View style={[styles.wizardFooter, { paddingBottom: Math.max(botPad, 16) }]}>
+          {step > 0 && (
+            <TouchableOpacity style={styles.backStepBtn} onPress={() => setStep(s => Math.max(0, (s ?? 0) - 1))}>
+              <Feather name="arrow-left" size={18} color="rgba(255,255,255,0.6)" />
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity
+            style={[styles.advanceBtn, { opacity: canAdvance() ? 1 : 0.45, flex: 1 }]}
+            onPress={advance}
+            disabled={!canAdvance()}
+          >
+            <Text style={styles.advanceBtnText}>
+              {step === 3 ? "Iniciar Análise" : "Próximo"}
+            </Text>
+            <Feather name={step === 3 ? "zap" : "arrow-right"} size={18} color={NAVY} />
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
+
+  // ── CHAT ──────────────────────────────────────────────────────────────────────
+  const direcaoLabel = filtros.direcao === "importacao" ? "Importação"
+    : filtros.direcao === "exportacao" ? "Exportação"
+    : filtros.direcao;
+
+  return (
+    <View style={[styles.container, { paddingTop: topPad }]}>
+      {/* Chat Header */}
+      <View style={styles.chatHeader}>
+        <TouchableOpacity onPress={resetWizard} style={{ padding: 4 }}>
+          <Feather name="arrow-left" size={20} color={GOLD} />
+        </TouchableOpacity>
+        <View style={{ flex: 1, marginHorizontal: 10 }}>
+          <Text style={styles.chatTitle} numberOfLines={1}>
+            {filtros.pais} · {direcaoLabel}
+          </Text>
+          {filtros.produtos.length > 0 && (
+            <Text style={styles.chatSubtitle} numberOfLines={1}>{filtros.produtos.join(", ")}</Text>
+          )}
+        </View>
+        <View style={styles.creditsBadge}>
+          <Feather name="zap" size={12} color={GOLD} />
+          <Text style={styles.creditsText}>{credits?.remaining ?? "–"}</Text>
+        </View>
+        <TouchableOpacity onPress={() => router.push("/market-ai-history" as any)} style={{ marginLeft: 8 }}>
+          <Feather name="clock" size={18} color="rgba(255,255,255,0.4)" />
+        </TouchableOpacity>
+      </View>
+
+      {/* Messages */}
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 0}
+      >
+        <FlatList
+          ref={flatRef}
+          data={messages}
+          keyExtractor={m => m.id}
+          contentContainerStyle={{ padding: 14, paddingBottom: 8, gap: 14 }}
+          showsVerticalScrollIndicator={false}
+          ListEmptyComponent={() => (
+            <View style={styles.emptyChat}>
+              <View style={styles.emptyChatIcon}>
+                <Feather name="cpu" size={28} color={GOLD} />
+              </View>
+              <Text style={styles.emptyChatTitle}>IA de Mercado pronta</Text>
+              <Text style={styles.emptyChatSub}>
+                Pergunte sobre market share, preços médios, rankings ou tendências do mercado de vinhos.
+              </Text>
+              <View style={styles.suggestionRow}>
+                {["Top marcas 2024", "Ranking por país de origem", "Tendência últimos 3 anos"].map(s => (
+                  <TouchableOpacity key={s} style={styles.suggestionChip} onPress={() => sendMessage(s)}>
+                    <Text style={styles.suggestionText}>{s}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+          )}
+          renderItem={({ item: msg }) => (
+            <View style={[styles.msgBubble, msg.role === "user" ? styles.msgUser : styles.msgAI]}>
+              {msg.role === "assistant" && (
+                <View style={styles.aiIcon}>
+                  <Feather name="cpu" size={14} color={GOLD} />
+                </View>
+              )}
+              <View style={{ flex: 1 }}>
+                {msg.role === "assistant"
+                  ? <View style={{ gap: 2 }}>{renderInlineMarkdown(msg.content)}</View>
+                  : <Text style={styles.userMsgText}>{msg.content}</Text>
+                }
+                {msg.suggestions.length > 0 && (
+                  <View style={{ marginTop: 12, gap: 6 }}>
+                    {msg.suggestions.map((s, i) => (
+                      <TouchableOpacity key={i} style={styles.suggestionChip} onPress={() => sendMessage(s)}>
+                        <Text style={styles.suggestionText}>{s}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                )}
+              </View>
+            </View>
+          )}
+        />
+
+        {/* Low credits warning */}
+        {lowCredits && credits && credits.remaining <= 0 && (
+          <View style={styles.lowCreditsCard}>
+            <Feather name="zap-off" size={18} color={GOLD} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.lowCreditsTitle}>Créditos esgotados</Text>
+              <Text style={styles.lowCreditsText}>Compre mais créditos para continuar.</Text>
+            </View>
+            <TouchableOpacity style={styles.shopBtn} onPress={() => router.push("/credit-shop" as any)}>
+              <Text style={styles.shopBtnText}>Comprar</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {/* Input */}
+        <View style={[styles.inputRow, { paddingBottom: Math.max(botPad + 4, 12) }]}>
+          <TextInput
+            style={styles.input}
+            value={question}
+            onChangeText={setQuestion}
+            placeholder="Pergunte sobre o mercado…"
+            placeholderTextColor="rgba(255,255,255,0.3)"
+            multiline
+            maxLength={500}
+            editable={!sending && (credits?.remaining ?? 1) > 0}
+            onSubmitEditing={() => sendMessage(question)}
+          />
+          <TouchableOpacity
+            style={[styles.sendBtn, { opacity: (!question.trim() || sending || (credits?.remaining ?? 1) <= 0) ? 0.4 : 1 }]}
+            onPress={() => sendMessage(question)}
+            disabled={!question.trim() || sending || (credits?.remaining ?? 1) <= 0}
+          >
+            {sending
+              ? <ActivityIndicator size="small" color={NAVY} />
+              : <Feather name="send" size={18} color={NAVY} />
+            }
+          </TouchableOpacity>
+        </View>
+      </KeyboardAvoidingView>
+    </View>
+  );
+}
+
+// ── Styles ────────────────────────────────────────────────────────────────────
+
+const styles = StyleSheet.create({
+  container:        { flex: 1, backgroundColor: NAVY },
+
+  // Wizard
+  wizardHeader:     { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: "rgba(255,255,255,0.07)" },
+  wizardTitle:      { fontSize: 17, fontWeight: "800", color: "#fff" },
+  historyBtn:       { padding: 6 },
+  stepRow:          { flexDirection: "row", alignItems: "center", paddingHorizontal: 20, paddingVertical: 16 },
+  stepItem:         { flexDirection: "row", alignItems: "center", flex: 1 },
+  stepDot:          { width: 26, height: 26, borderRadius: 13, alignItems: "center", justifyContent: "center" },
+  stepNum:          { fontSize: 12, fontWeight: "700" },
+  stepLine:         { flex: 1, height: 2, marginHorizontal: 4 },
+  stepLabel:        { fontSize: 18, fontWeight: "800", color: "#fff", paddingHorizontal: 16, marginBottom: 12 },
+  stepHint:         { fontSize: 13, color: "rgba(255,255,255,0.45)", marginBottom: 6 },
+  chip:             { flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderWidth: 1.5, borderColor: "transparent", borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12 },
+  chipLarge:        { paddingVertical: 16, gap: 12 },
+  chipText:         { fontSize: 14, fontWeight: "600" },
+  wizardFooter:     { flexDirection: "row", gap: 10, paddingHorizontal: 16, paddingTop: 12, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.07)" },
+  backStepBtn:      { width: 46, height: 50, borderRadius: 12, backgroundColor: "rgba(255,255,255,0.06)", alignItems: "center", justifyContent: "center" },
+  advanceBtn:       { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: GOLD, borderRadius: 12, height: 50 },
+  advanceBtnText:   { fontSize: 15, fontWeight: "800", color: NAVY },
+
+  // Chat
+  chatHeader:       { flexDirection: "row", alignItems: "center", paddingHorizontal: 14, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: "rgba(255,255,255,0.07)" },
+  chatTitle:        { fontSize: 14, fontWeight: "700", color: "#fff" },
+  chatSubtitle:     { fontSize: 11, color: "rgba(255,255,255,0.4)", marginTop: 1 },
+  creditsBadge:     { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: "rgba(201,168,76,0.12)", paddingHorizontal: 8, paddingVertical: 4, borderRadius: 20 },
+  creditsText:      { fontSize: 12, fontWeight: "700", color: GOLD },
+  emptyChat:        { flex: 1, alignItems: "center", paddingTop: 40, paddingHorizontal: 20, gap: 10 },
+  emptyChatIcon:    { width: 64, height: 64, borderRadius: 32, backgroundColor: "rgba(201,168,76,0.12)", alignItems: "center", justifyContent: "center" },
+  emptyChatTitle:   { fontSize: 17, fontWeight: "800", color: "#fff" },
+  emptyChatSub:     { fontSize: 13, color: "rgba(255,255,255,0.45)", textAlign: "center", lineHeight: 19 },
+  suggestionRow:    { flexWrap: "wrap", flexDirection: "row", justifyContent: "center", gap: 8, marginTop: 8 },
+  suggestionChip:   { backgroundColor: "rgba(201,168,76,0.10)", borderWidth: 1, borderColor: "rgba(201,168,76,0.25)", borderRadius: 20, paddingHorizontal: 12, paddingVertical: 7 },
+  suggestionText:   { fontSize: 12, color: GOLD, fontWeight: "600" },
+  msgBubble:        { flexDirection: "row", gap: 8 },
+  msgUser:          { justifyContent: "flex-end" },
+  msgAI:            { justifyContent: "flex-start" },
+  aiIcon:           { width: 28, height: 28, borderRadius: 14, backgroundColor: "rgba(201,168,76,0.12)", alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: 2 },
+  userMsgText:      { fontSize: 14, color: NAVY, lineHeight: 20, backgroundColor: GOLD, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, alignSelf: "flex-end" },
+  inputRow:         { flexDirection: "row", alignItems: "flex-end", gap: 10, paddingHorizontal: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.07)" },
+  input:            { flex: 1, backgroundColor: "rgba(255,255,255,0.06)", borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, color: "#fff", fontSize: 14, maxHeight: 100, borderWidth: 1, borderColor: "rgba(255,255,255,0.1)" },
+  sendBtn:          { width: 44, height: 44, borderRadius: 12, backgroundColor: GOLD, alignItems: "center", justifyContent: "center" },
+  lowCreditsCard:   { flexDirection: "row", alignItems: "center", gap: 10, margin: 12, padding: 14, backgroundColor: "rgba(201,168,76,0.08)", borderWidth: 1, borderColor: "rgba(201,168,76,0.2)", borderRadius: 14 },
+  lowCreditsTitle:  { fontSize: 13, fontWeight: "700", color: "#fff" },
+  lowCreditsText:   { fontSize: 12, color: "rgba(255,255,255,0.5)", marginTop: 2 },
+  shopBtn:          { backgroundColor: GOLD, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10 },
+  shopBtnText:      { fontSize: 13, fontWeight: "700", color: NAVY },
+});

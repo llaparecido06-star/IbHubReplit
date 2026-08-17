@@ -274,6 +274,147 @@ async function getBillingDayForUser(userId: string): Promise<number | null> {
   return data?.billing_day ?? null;
 }
 
+// ── IA de Mercado Credit Pool ─────────────────────────────────────────────────
+// Tabela: ai_ia_credits  |  credit_type: "market_ia"
+// Pool independente dos créditos de busca (ai_search_credits) e revelação (bi_reveal_credits).
+
+const IA_CREDITS_PER_PLAN: Record<string, number> = {
+  gratuito:     3,
+  free:         3,
+  basico:       5,
+  profissional: 5,
+  premium:      10,
+  empresa:      20,
+  empresas:     20,
+  business:     20,
+  executivo:    50,
+  exclusive:    50,
+};
+
+async function getIaPlanCreditsForUser(userId: string): Promise<number> {
+  const { data: profile } = await supabaseAdmin
+    .from("profiles")
+    .select("plan")
+    .eq("id", userId)
+    .maybeSingle() as { data: { plan?: string | null } | null };
+
+  const planId = (profile?.plan ?? "free").toLowerCase();
+
+  // Try plans table first
+  const { data: planRow } = await supabaseAdmin
+    .from("plans")
+    .select("ia_credits")
+    .eq("id", planId)
+    .maybeSingle() as { data: { ia_credits?: number | null } | null };
+
+  if (typeof planRow?.ia_credits === "number") return planRow.ia_credits;
+  return IA_CREDITS_PER_PLAN[planId] ?? 3;
+}
+
+/**
+ * Get or create the ai_ia_credits row for the user.
+ * Applies period reset if needed.
+ */
+export async function getOrCreateIaCredits(userId: string): Promise<{
+  credits_remaining: number;
+  credits_total: number;
+}> {
+  const { data: existing } = await supabaseAdmin
+    .from("ai_ia_credits")
+    .select("credits_remaining, credits_total, period_start")
+    .eq("user_id", userId)
+    .maybeSingle() as {
+      data: { credits_remaining: number; credits_total: number; period_start: string } | null;
+    };
+
+  const billingDay = await getBillingDayForUser(userId);
+  const periodStart = currentPeriodStart(billingDay);
+
+  if (!existing) {
+    const total = await getIaPlanCreditsForUser(userId);
+    await supabaseAdmin.from("ai_ia_credits").insert({
+      user_id:           userId,
+      credits_remaining: total,
+      credits_total:     total,
+      period_start:      periodStart,
+    });
+    return { credits_remaining: total, credits_total: total };
+  }
+
+  // Reset period if it has changed
+  if (existing.period_start < periodStart) {
+    const total = await getIaPlanCreditsForUser(userId);
+    await supabaseAdmin
+      .from("ai_ia_credits")
+      .update({ credits_remaining: total, credits_total: total, period_start: periodStart, updated_at: new Date().toISOString() })
+      .eq("user_id", userId);
+    return { credits_remaining: total, credits_total: total };
+  }
+
+  return { credits_remaining: existing.credits_remaining, credits_total: existing.credits_total };
+}
+
+/**
+ * Consume 1 IA credit. Returns updated balances or ok:false if insufficient.
+ */
+export async function consumeIaCredit(userId: string): Promise<{
+  ok: boolean;
+  credits_remaining: number;
+  credits_total: number;
+}> {
+  const current = await getOrCreateIaCredits(userId);
+  if (current.credits_remaining <= 0) {
+    return { ok: false, credits_remaining: 0, credits_total: current.credits_total };
+  }
+  const newRemaining = current.credits_remaining - 1;
+  await supabaseAdmin
+    .from("ai_ia_credits")
+    .update({ credits_remaining: newRemaining, updated_at: new Date().toISOString() })
+    .eq("user_id", userId);
+  return { ok: true, credits_remaining: newRemaining, credits_total: current.credits_total };
+}
+
+/**
+ * Add one-time (avulso) IA credits to the user's balance.
+ * Does NOT change credits_total (quota) — additive on top of monthly balance.
+ */
+export async function addOneTimeIaCredits(userId: string, qty: number): Promise<void> {
+  if (qty <= 0) return;
+  const current = await getOrCreateIaCredits(userId);
+  await supabaseAdmin
+    .from("ai_ia_credits")
+    .update({ credits_remaining: current.credits_remaining + qty, updated_at: new Date().toISOString() })
+    .eq("user_id", userId);
+  logger.info({ userId, qty }, "creditUtils: one-time IA credits added");
+}
+
+/**
+ * Apply plan change to IA credits (mirrors applyPlanChangeToCredits for search pool).
+ */
+export async function applyPlanChangeToIaCredits(userId: string): Promise<void> {
+  const newTotal = await getIaPlanCreditsForUser(userId);
+  const current  = await getOrCreateIaCredits(userId);
+
+  if (newTotal === current.credits_total) return;
+
+  let newRemaining: number;
+  if (newTotal > current.credits_total) {
+    const delta = newTotal - current.credits_total;
+    newRemaining = Math.min(current.credits_remaining + delta, newTotal);
+  } else {
+    newRemaining = Math.min(current.credits_remaining, newTotal);
+  }
+
+  await supabaseAdmin
+    .from("ai_ia_credits")
+    .update({ credits_remaining: newRemaining, credits_total: newTotal, updated_at: new Date().toISOString() })
+    .eq("user_id", userId);
+
+  logger.info({ userId, newTotal, newRemaining }, "creditUtils: IA credits adjusted on plan change");
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+
 async function sendPlanChangePush(
   userId: string,
   newRemaining: number,

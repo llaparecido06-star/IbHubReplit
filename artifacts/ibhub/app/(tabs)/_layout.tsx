@@ -137,6 +137,24 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="market-ai"
+        options={{
+          title: "IA",
+          tabBarIcon: ({ focused }) => (
+            <View style={{
+              width: 44, height: 32, alignItems: "center", justifyContent: "center",
+              backgroundColor: focused ? `${colors.gold}20` : "rgba(201,168,76,0.08)",
+              borderRadius: 10,
+            }}>
+              <Feather name="cpu" size={20} color={colors.gold} />
+            </View>
+          ),
+          tabBarLabelStyle: { fontSize: 10, fontWeight: "800", color: colors.gold },
+          tabBarActiveTintColor: colors.gold,
+          tabBarInactiveTintColor: colors.gold,
+        }}
+      />
+      <Tabs.Screen
         name="messages"
         options={{
           title: t("nav.chat"),

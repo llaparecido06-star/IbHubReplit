@@ -1,0 +1,223 @@
+/**
+ * marketAiRouter.ts
+ *
+ * Table routing maps for the IA de Mercado feature.
+ * Maps (país slug, direção) → SQL table name and supporting metadata.
+ */
+
+// ── Slug helper ───────────────────────────────────────────────────────────────
+export function toSlug(s: string): string {
+  return s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, "-")
+    .replace(/[^a-z0-9-]/g, "");
+}
+
+// ── TABLE_MAP ─────────────────────────────────────────────────────────────────
+// key = "pais_slug+direcao" → tabela física
+export const TABLE_MAP: Record<string, string> = {
+  "brasil+importacao":         "market_brasil_imports",
+  "brasil+exportacao":         "EXP_BRASIL",
+  "argentina+exportacao":      "EXP_ARGENTINA",
+  "chile+exportacao":          "EXP_CHILE",
+  "uruguai+exportacao":        "EXP_URUGUAI",
+  "colombia+importacao":       "IMP_COLOMBIA",
+  "equador+importacao":        "IMP_EQUADOR",
+  "mexico+importacao":         "IMP_MEXICO",
+  "panama+importacao":         "IMP_PANAMA",
+  "peru+importacao":           "IMP_PERU",
+  "rep-dominicana+importacao": "IMP_REPDOMINICANA",
+  "franca+exportacao":         "wine_imports",
+  "franca+importacao":         "wine_imports",
+  "italia+exportacao":         "wine_imports",
+  "portugal+exportacao":       "wine_imports",
+  "espanha+exportacao":        "wine_imports",
+  "estados-unidos+exportacao": "wine_imports",
+  "estados-unidos+importacao": "wine_imports",
+  "china+importacao":          "wine_imports",
+  "china+exportacao":          "wine_imports",
+  "alemanha+importacao":       "wine_imports",
+  "alemanha+exportacao":       "wine_imports",
+  "africa-do-sul+exportacao":  "wine_imports",
+  "australia+exportacao":      "wine_imports",
+  "nova-zelandia+exportacao":  "wine_imports",
+};
+
+// ── COUNTRY_FILTER_MAP ────────────────────────────────────────────────────────
+// Para tabelas compartilhadas (wine_imports): filtro adicional por país de origem
+export const COUNTRY_FILTER_MAP: Record<string, { col: string; val: string } | null> = {
+  "brasil+importacao":         null,
+  "brasil+exportacao":         null,
+  "argentina+exportacao":      null,
+  "chile+exportacao":          null,
+  "uruguai+exportacao":        null,
+  "colombia+importacao":       null,
+  "equador+importacao":        null,
+  "mexico+importacao":         null,
+  "panama+importacao":         null,
+  "peru+importacao":           null,
+  "rep-dominicana+importacao": null,
+  "franca+exportacao":         { col: "pais_de_origem", val: "França" },
+  "franca+importacao":         { col: "pais_de_origem", val: "França" },
+  "italia+exportacao":         { col: "pais_de_origem", val: "Itália" },
+  "portugal+exportacao":       { col: "pais_de_origem", val: "Portugal" },
+  "espanha+exportacao":        { col: "pais_de_origem", val: "Espanha" },
+  "estados-unidos+exportacao": { col: "pais_de_origem", val: "Estados Unidos" },
+  "estados-unidos+importacao": { col: "pais_de_origem", val: "Estados Unidos" },
+  "china+exportacao":          { col: "pais_de_origem", val: "China" },
+  "china+importacao":          { col: "pais_de_origem", val: "China" },
+  "alemanha+exportacao":       { col: "pais_de_origem", val: "Alemanha" },
+  "alemanha+importacao":       { col: "pais_de_origem", val: "Alemanha" },
+  "africa-do-sul+exportacao":  { col: "pais_de_origem", val: "África do Sul" },
+  "australia+exportacao":      { col: "pais_de_origem", val: "Austrália" },
+  "nova-zelandia+exportacao":  { col: "pais_de_origem", val: "Nova Zelândia" },
+};
+
+// ── PRODUCT_COLUMN ────────────────────────────────────────────────────────────
+export const PRODUCT_COLUMN: Record<string, string> = {
+  wine_imports:          "tipo",
+  market_brasil_imports: "DESCRICAO_NCM",
+  EXP_BRASIL:            "TIPO",
+  EXP_ARGENTINA:         "TIPO",
+  EXP_CHILE:             "TYPE",
+  EXP_URUGUAI:           "TIPO",
+  IMP_COLOMBIA:          "TIPO",
+  IMP_EQUADOR:           "TIPO",
+  IMP_MEXICO:            "Tipo",
+  IMP_PANAMA:            "TIPO",
+  IMP_PERU:              "TIPO",
+  IMP_REPDOMINICANA:     "TIPO",
+};
+
+// ── PERIOD_COLUMN ─────────────────────────────────────────────────────────────
+export const PERIOD_COLUMN: Record<string, string> = {
+  wine_imports:          "",      // catálogo sem ano
+  market_brasil_imports: "ANO",
+  EXP_BRASIL:            "ANO",
+  EXP_ARGENTINA:         "",      // coluna "ANO" tem "L - DEC"
+  EXP_CHILE:             "",      // DATE = DD/MM/YYYY — filtrado no RPC
+  EXP_URUGUAI:           "ANO",
+  IMP_COLOMBIA:          "ANO",
+  IMP_EQUADOR:           "ANO",
+  IMP_MEXICO:            "Ano",
+  IMP_PANAMA:            "ANO",
+  IMP_PERU:              "ANO",
+  IMP_REPDOMINICANA:     "ANO",
+};
+
+// ── PARETO_COLUMNS ────────────────────────────────────────────────────────────
+export const PARETO_COLUMNS: Record<string, { entityCol: string; volumeCol: string; directionCol: string }> = {
+  wine_imports:          { entityCol: "marca_completa",  volumeCol: "",        directionCol: "" },
+  market_brasil_imports: { entityCol: "MARCA RELATORIO", volumeCol: "FOB US$", directionCol: "" },
+  EXP_BRASIL:            { entityCol: "DESTINO",         volumeCol: "FOB U$S", directionCol: "" },
+  EXP_ARGENTINA:         { entityCol: "Exportador",      volumeCol: "U$S FOB", directionCol: "" },
+  EXP_CHILE:             { entityCol: "EXPORTER",        volumeCol: "U$S FOB", directionCol: "" },
+  EXP_URUGUAI:           { entityCol: "Exportador",      volumeCol: "U$S FOB", directionCol: "" },
+  IMP_COLOMBIA:          { entityCol: "IMPORTADOR",      volumeCol: "FOB U$S", directionCol: "" },
+  IMP_EQUADOR:           { entityCol: "IMPORTADOR",      volumeCol: "FOB U$S", directionCol: "" },
+  IMP_MEXICO:            { entityCol: "Importador",      volumeCol: "U$S CIF", directionCol: "" },
+  IMP_PANAMA:            { entityCol: "IMPORTADOR",      volumeCol: "FOB U$S", directionCol: "" },
+  IMP_PERU:              { entityCol: "IMPORTADOR",      volumeCol: "FOB U$S", directionCol: "" },
+  IMP_REPDOMINICANA:     { entityCol: "IMPORTADOR",      volumeCol: "FOB U$S", directionCol: "" },
+};
+
+// ── PARETO_RPC ────────────────────────────────────────────────────────────────
+export const PARETO_RPC: Record<string, string> = {
+  wine_imports:          "market_ai_pareto_wine_imports",
+  market_brasil_imports: "market_brasil_imports_pareto",
+  EXP_BRASIL:            "market_ai_pareto_exp_brasil",
+  EXP_ARGENTINA:         "market_ai_pareto_exp_argentina",
+  EXP_CHILE:             "market_ai_pareto_exp_chile",
+  EXP_URUGUAI:           "market_ai_pareto_exp_uruguai",
+  IMP_COLOMBIA:          "market_ai_pareto_imp_colombia",
+  IMP_EQUADOR:           "market_ai_pareto_imp_equador",
+  IMP_MEXICO:            "market_ai_pareto_imp_mexico",
+  IMP_PANAMA:            "market_ai_pareto_imp_panama",
+  IMP_PERU:              "market_ai_pareto_imp_peru",
+  IMP_REPDOMINICANA:     "market_ai_pareto_imp_repdominicana",
+};
+
+// ── DISTINCT_TIPOS_RPC ────────────────────────────────────────────────────────
+export const DISTINCT_TIPOS_RPC: Record<string, string> = {
+  wine_imports:          "market_ai_distinct_tipos",
+  market_brasil_imports: "market_brasil_imports_distinct_tipos",
+  EXP_BRASIL:            "market_ai_distinct_tipos_exp_brasil",
+  EXP_ARGENTINA:         "market_ai_distinct_tipos_exp_argentina",
+  EXP_CHILE:             "market_ai_distinct_tipos_exp_chile",
+  EXP_URUGUAI:           "market_ai_distinct_tipos_exp_uruguai",
+  IMP_COLOMBIA:          "market_ai_distinct_tipos_imp_colombia",
+  IMP_EQUADOR:           "market_ai_distinct_tipos_imp_equador",
+  IMP_MEXICO:            "market_ai_distinct_tipos_imp_mexico",
+  IMP_PANAMA:            "market_ai_distinct_tipos_imp_panama",
+  IMP_PERU:              "market_ai_distinct_tipos_imp_peru",
+  IMP_REPDOMINICANA:     "market_ai_distinct_tipos_imp_repdominicana",
+};
+
+// ── DEDICATED_FILTERED_RPC ────────────────────────────────────────────────────
+export const DEDICATED_FILTERED_RPC: Record<string, string> = {
+  EXP_BRASIL:        "market_ai_filtered_exp_brasil",
+  EXP_ARGENTINA:     "market_ai_filtered_exp_argentina",
+  EXP_CHILE:         "market_ai_filtered_exp_chile",
+  EXP_URUGUAI:       "market_ai_filtered_exp_uruguai",
+  IMP_COLOMBIA:      "market_ai_filtered_imp_colombia",
+  IMP_EQUADOR:       "market_ai_filtered_imp_equador",
+  IMP_MEXICO:        "market_ai_filtered_imp_mexico",
+  IMP_PANAMA:        "market_ai_filtered_imp_panama",
+  IMP_PERU:          "market_ai_filtered_imp_peru",
+  IMP_REPDOMINICANA: "market_ai_filtered_imp_repdominicana",
+};
+
+// ── PAIS_LABELS ───────────────────────────────────────────────────────────────
+export const PAIS_LABELS: Record<string, string> = {
+  "brasil":          "Brasil",
+  "argentina":       "Argentina",
+  "chile":           "Chile",
+  "colombia":        "Colômbia",
+  "equador":         "Equador",
+  "mexico":          "México",
+  "panama":          "Panamá",
+  "peru":            "Peru",
+  "rep-dominicana":  "Rep. Dominicana",
+  "uruguai":         "Uruguai",
+  "franca":          "França",
+  "italia":          "Itália",
+  "portugal":        "Portugal",
+  "espanha":         "Espanha",
+  "estados-unidos":  "Estados Unidos",
+  "china":           "China",
+  "alemanha":        "Alemanha",
+  "africa-do-sul":   "África do Sul",
+  "australia":       "Austrália",
+  "nova-zelandia":   "Nova Zelândia",
+};
+
+// ── ACTIVE_TABLES ─────────────────────────────────────────────────────────────
+// All unique tables that have distinct tipos RPCs
+export const ACTIVE_TABLES = Object.keys(DISTINCT_TIPOS_RPC);
+
+// ── resolveTable ──────────────────────────────────────────────────────────────
+export function resolveTable(pais: string, direcao: string): string | null {
+  const key = `${toSlug(pais)}+${direcao.toLowerCase()}`;
+  return TABLE_MAP[key] ?? null;
+}
+
+// ── resolveCountryFilter ──────────────────────────────────────────────────────
+export function resolveCountryFilter(pais: string, direcao: string): { col: string; val: string } | null {
+  const key = `${toSlug(pais)}+${direcao.toLowerCase()}`;
+  return COUNTRY_FILTER_MAP[key] ?? null;
+}
+
+// ── listPaisesComDirecoes ─────────────────────────────────────────────────────
+// Returns { [paisLabel]: string[] } for all mapped pairs
+export function listPaisesComDirecoes(): Record<string, string[]> {
+  const result: Record<string, string[]> = {};
+  for (const key of Object.keys(TABLE_MAP)) {
+    const [paisSlug, direcao] = key.split("+");
+    const label = PAIS_LABELS[paisSlug] ?? paisSlug;
+    if (!result[label]) result[label] = [];
+    result[label].push(direcao);
+  }
+  return result;
+}

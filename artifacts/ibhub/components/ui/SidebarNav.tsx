@@ -49,6 +49,7 @@ export function SidebarNav() {
   const primaryItems: NavItem[] = [
     { route: "/(tabs)",               icon: "home",           label: "Início",         matchPaths: ["/", ""] },
     { route: "/(tabs)/network",       icon: "bar-chart-2",    label: "Mercado",        matchPaths: ["/network"] },
+    { route: "/(tabs)/market-ai",     icon: "cpu",            label: "IA de Mercado",  matchPaths: ["/market-ai"] },
     { route: "/(tabs)/messages",      icon: "message-circle", label: "Chat",           matchPaths: ["/messages", "/chat"], badge: unreadCount > 0 ? unreadCount : undefined },
     { route: "/(tabs)/notifications", icon: "briefcase",      label: "Oportunidades",  matchPaths: ["/notifications"] },
     { route: "/(tabs)/profile",       icon: isCompany ? "briefcase" : "user", label: isCompany ? "Empresa" : "Perfil", matchPaths: ["/profile"] },
