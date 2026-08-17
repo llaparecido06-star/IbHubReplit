@@ -34,6 +34,7 @@ interface CampaignVisit {
   utm_source: string | null;
   utm_medium: string | null;
   utm_campaign: string | null;
+  ref_page: string | null;
   created_at: string;
 }
 
@@ -46,6 +47,7 @@ interface GroupedCampaign {
   visits: number;
   latest: string;
   first_seen: string; // earliest visit (proxy for link creation date)
+  ref_page: string | null;  // destination URL from first visit
   profiles: CampaignProfile[];
 }
 
@@ -67,9 +69,10 @@ function convPct(visits: number, signups: number): string {
 function groupData(profiles: CampaignProfile[], visits: CampaignVisit[]): GroupedCampaign[] {
   const map = new Map<string, GroupedCampaign>();
 
-  // Count visits and track earliest visit (first_seen) per campaign key
-  const visitCounts   = new Map<string, number>();
-  const firstSeenMap  = new Map<string, string>();
+  // Count visits, track earliest visit (first_seen) and destination page (ref_page) per campaign key
+  const visitCounts  = new Map<string, number>();
+  const firstSeenMap = new Map<string, string>();
+  const refPageMap   = new Map<string, string>(); // ref_page from the earliest visit
   for (const v of visits) {
     const src = v.utm_source ?? "(direto)";
     const med = v.utm_medium ?? "(sem meio)";
@@ -77,7 +80,11 @@ function groupData(profiles: CampaignProfile[], visits: CampaignVisit[]): Groupe
     const key = `${src}||${med}||${cam}`;
     visitCounts.set(key, (visitCounts.get(key) ?? 0) + 1);
     const prev = firstSeenMap.get(key);
-    if (!prev || v.created_at < prev) firstSeenMap.set(key, v.created_at);
+    // Keep the data from the EARLIEST visit — that's the original link destination
+    if (!prev || v.created_at < prev) {
+      firstSeenMap.set(key, v.created_at);
+      if (v.ref_page) refPageMap.set(key, v.ref_page);
+    }
   }
 
   for (const p of profiles) {
@@ -86,7 +93,7 @@ function groupData(profiles: CampaignProfile[], visits: CampaignVisit[]): Groupe
     const campaign = p.signup_utm_campaign ?? "(sem campanha)";
     const key = `${source}||${medium}||${campaign}`;
     if (!map.has(key)) {
-      map.set(key, { key, source, medium, campaign, signups: 0, visits: visitCounts.get(key) ?? 0, latest: p.created_at, first_seen: firstSeenMap.get(key) ?? p.created_at, profiles: [] });
+      map.set(key, { key, source, medium, campaign, signups: 0, visits: visitCounts.get(key) ?? 0, latest: p.created_at, first_seen: firstSeenMap.get(key) ?? p.created_at, ref_page: refPageMap.get(key) ?? null, profiles: [] });
     }
     const g = map.get(key)!;
     g.signups++;
@@ -98,7 +105,7 @@ function groupData(profiles: CampaignProfile[], visits: CampaignVisit[]): Groupe
   for (const [key, count] of visitCounts.entries()) {
     if (!map.has(key)) {
       const [source, medium, campaign] = key.split("||");
-      map.set(key, { key, source, medium, campaign, signups: 0, visits: count, latest: "", first_seen: firstSeenMap.get(key) ?? "", profiles: [] });
+      map.set(key, { key, source, medium, campaign, signups: 0, visits: count, latest: "", first_seen: firstSeenMap.get(key) ?? "", ref_page: refPageMap.get(key) ?? null, profiles: [] });
     }
   }
 
@@ -201,14 +208,16 @@ const inputStyle: React.CSSProperties = { padding: "9px 12px", borderRadius: 8, 
 
 /** Reconstruct a representative UTM link for a grouped campaign. */
 function buildGroupLink(g: GroupedCampaign): string {
-  // Use the ref_page from the first profile (already includes the destination path)
-  // to get the canonical base page; fall back to root.
-  const refPage = g.profiles[0]?.signup_ref_page ?? null;
+  // Use ref_page recorded at visit time — this is the actual destination URL
+  // the link was pointing to, which is the most accurate base.
   let basePath = "/";
-  if (refPage) {
+  if (g.ref_page) {
     try {
-      const u = new URL("https://www.ibhub.com.br" + refPage);
-      basePath = u.pathname; // strip any existing query
+      // ref_page may be a full URL or a path
+      const u = g.ref_page.startsWith("http")
+        ? new URL(g.ref_page)
+        : new URL("https://www.ibhub.com.br" + g.ref_page);
+      basePath = u.pathname; // strip any existing query/hash
     } catch { /* ignore */ }
   }
   const ps: string[] = [];

@@ -78,7 +78,7 @@ router.get("/analytics/campaign-visits", async (_req: Request, res: Response) =>
   try {
     const { data, error } = await supabaseAdmin
       .from("campaign_visits")
-      .select("utm_source, utm_medium, utm_campaign, created_at")
+      .select("utm_source, utm_medium, utm_campaign, ref_page, created_at")
       .order("created_at", { ascending: false })
       .limit(10000);
 
