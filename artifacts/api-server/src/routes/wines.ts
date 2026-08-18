@@ -680,12 +680,12 @@ router.get("/wines/:id", async (req: Request, res: Response): Promise<void> => {
   // shape as the list endpoint (wine.scores is always an array, never undefined).
   const reviewsData = reviewsRes.data ?? [];
   const rawForScores: RawReview[] = reviewsData.map((r: any) => ({
-    wine_id: id,
+    wine_id: id as string,
     source: r.source as string,
     is_official: r.is_official as boolean,
     nota: r.nota as number,
   }));
-  const scores = buildScores(rawForScores, id);
+  const scores = buildScores(rawForScores, id as string);
 
   res.json({ wine: { ...wineRes.data, scores }, reviews: reviewsData });
 });

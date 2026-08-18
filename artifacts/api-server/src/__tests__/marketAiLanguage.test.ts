@@ -1,0 +1,294 @@
+/**
+ * marketAiLanguage.test.ts
+ *
+ * Verifies that IA de Mercado injects the correct language instruction into
+ * every one of the five live prompt builders used by the chat route.
+ *
+ * The five prompt builders correspond to the five execution modes the route
+ * selects at request time:
+ *
+ *   1. buildSystemPrompt360        — direcao="ideal360"  (Ideal 360° knowledge base)
+ *   2. buildSystemPromptRetail     — direcao="retail"     (Brazilian retail prices)
+ *   3. buildGlobalSystemPrompt     — source="global"      (63-country global aggregate)
+ *   4. buildDedicatedCountrySystemPrompt — EXP_/IMP_ tables (dedicated export/import)
+ *   5. buildSystemPrompt           — standard Brasil imports and everything else
+ *
+ * No Supabase connection, HTTP server, or OpenAI call is required.
+ * All tested functions are pure prompt-string builders.
+ */
+
+import { describe, it, expect } from "vitest";
+import {
+  getLangInstruction,
+  buildSystemPrompt360,
+  buildSystemPromptRetail,
+  buildGlobalSystemPrompt,
+  buildDedicatedCountrySystemPrompt,
+  buildSystemPrompt,
+} from "../routes/marketAi.js";
+import { detectLangFromText } from "../lib/marketAiBaseInfo.js";
+
+// ── Language instruction unit tests ───────────────────────────────────────────
+
+describe("getLangInstruction", () => {
+  it("returns Portuguese (pt-BR) instruction for lang=pt", () => {
+    expect(getLangInstruction("pt")).toMatch(/PORTUGUÊS DO BRASIL/i);
+    expect(getLangInstruction("pt")).toMatch(/independentemente/i);
+  });
+
+  it("returns English instruction for lang=en", () => {
+    expect(getLangInstruction("en")).toMatch(/ENGLISH/i);
+    expect(getLangInstruction("en")).toMatch(/ALWAYS/i);
+  });
+
+  it("returns Spanish instruction for lang=es", () => {
+    expect(getLangInstruction("es")).toMatch(/ESPAÑOL/i);
+    expect(getLangInstruction("es")).toMatch(/SIEMPRE/i);
+  });
+
+  it("returns Italian instruction for lang=it", () => {
+    expect(getLangInstruction("it")).toMatch(/ITALIANO/i);
+    expect(getLangInstruction("it")).toMatch(/SEMPRE/i);
+  });
+
+  it("returns French instruction for lang=fr", () => {
+    expect(getLangInstruction("fr")).toMatch(/FRANÇAIS/i);
+    expect(getLangInstruction("fr")).toMatch(/TOUJOURS/i);
+  });
+
+  it("falls back to Portuguese for unknown lang codes", () => {
+    expect(getLangInstruction("zh")).toMatch(/PORTUGUÊS DO BRASIL/i);
+    expect(getLangInstruction("")).toMatch(/PORTUGUÊS DO BRASIL/i);
+    expect(getLangInstruction("xx")).toMatch(/PORTUGUÊS DO BRASIL/i);
+  });
+
+  it("each supported language returns a distinct, non-empty string", () => {
+    const langs = ["pt", "en", "es", "it", "fr"];
+    const instructions = langs.map(getLangInstruction);
+    const unique = new Set(instructions);
+    expect(unique.size).toBe(langs.length);
+    instructions.forEach(i => expect(i.length).toBeGreaterThan(10));
+  });
+});
+
+// ── Helper: common language assertions ───────────────────────────────────────
+
+const PT_MARKER = "PORTUGUÊS DO BRASIL";
+const EN_MARKER = "ALWAYS respond in ENGLISH";
+const ES_MARKER = "SIEMPRE en ESPAÑOL";
+const IT_MARKER = "SEMPRE in ITALIANO";
+const FR_MARKER = "TOUJOURS en FRANÇAIS";
+
+function assertLangInjection(
+  prompt: string,
+  expectedLang: "pt" | "en" | "es" | "it" | "fr",
+) {
+  const MARKERS: Record<string, string> = {
+    pt: PT_MARKER, en: EN_MARKER, es: ES_MARKER, it: IT_MARKER, fr: FR_MARKER,
+  };
+  expect(prompt).toContain(MARKERS[expectedLang]);
+  // No other lang marker must appear
+  for (const [lang, marker] of Object.entries(MARKERS)) {
+    if (lang !== expectedLang) {
+      expect(prompt).not.toContain(marker);
+    }
+  }
+}
+
+// ── Mode 1: buildSystemPrompt360 (direcao="ideal360") ────────────────────────
+
+describe("Mode 1 — buildSystemPrompt360 (Ideal 360°)", () => {
+  it("embeds pt-BR instruction by default", () => {
+    const prompt = buildSystemPrompt360();
+    expect(prompt).toContain(PT_MARKER);
+  });
+
+  it("embeds pt-BR when lang='pt'", () => assertLangInjection(buildSystemPrompt360("pt"), "pt"));
+  it("embeds English when lang='en'", () => assertLangInjection(buildSystemPrompt360("en"), "en"));
+  it("embeds Spanish when lang='es'", () => assertLangInjection(buildSystemPrompt360("es"), "es"));
+  it("embeds Italian when lang='it'", () => assertLangInjection(buildSystemPrompt360("it"), "it"));
+  it("embeds French when lang='fr'",  () => assertLangInjection(buildSystemPrompt360("fr"), "fr"));
+  it("falls back to pt-BR for unknown lang", () => assertLangInjection(buildSystemPrompt360("xx"), "pt"));
+
+  it("IDIOMA: label appears exactly once", () => {
+    const prompt = buildSystemPrompt360("pt");
+    expect((prompt.match(/^IDIOMA:/gm) ?? []).length).toBe(1);
+  });
+});
+
+// ── Mode 2: buildSystemPromptRetail (direcao="retail") ───────────────────────
+
+describe("Mode 2 — buildSystemPromptRetail (Brasil Retail)", () => {
+  it("embeds pt-BR instruction by default", () => {
+    const prompt = buildSystemPromptRetail();
+    expect(prompt).toContain(PT_MARKER);
+  });
+
+  it("embeds pt-BR when lang='pt'", () => assertLangInjection(buildSystemPromptRetail("pt"), "pt"));
+  it("embeds English when lang='en'", () => assertLangInjection(buildSystemPromptRetail("en"), "en"));
+  it("embeds Spanish when lang='es'", () => assertLangInjection(buildSystemPromptRetail("es"), "es"));
+  it("embeds Italian when lang='it'", () => assertLangInjection(buildSystemPromptRetail("it"), "it"));
+  it("embeds French when lang='fr'",  () => assertLangInjection(buildSystemPromptRetail("fr"), "fr"));
+  it("falls back to pt-BR for unknown lang", () => assertLangInjection(buildSystemPromptRetail("xx"), "pt"));
+
+  it("IDIOMA: label appears exactly once", () => {
+    const prompt = buildSystemPromptRetail("pt");
+    expect((prompt.match(/^IDIOMA:/gm) ?? []).length).toBe(1);
+  });
+
+  it("prompt is non-trivially long (sanity check)", () => {
+    expect(buildSystemPromptRetail().length).toBeGreaterThan(500);
+  });
+});
+
+// ── Mode 3: buildGlobalSystemPrompt (source="global") ────────────────────────
+
+describe("Mode 3 — buildGlobalSystemPrompt (63-country global aggregate)", () => {
+  const PARETO = "PARETO_GLOBAL_MARKER_XYZ";
+
+  it("embeds pt-BR instruction by default", () => {
+    const prompt = buildGlobalSystemPrompt("");
+    expect(prompt).toContain(PT_MARKER);
+  });
+
+  it("embeds pt-BR when lang='pt'", () => assertLangInjection(buildGlobalSystemPrompt("", "pt"), "pt"));
+  it("embeds English when lang='en'", () => assertLangInjection(buildGlobalSystemPrompt("", "en"), "en"));
+  it("embeds Spanish when lang='es'", () => assertLangInjection(buildGlobalSystemPrompt("", "es"), "es"));
+  it("embeds Italian when lang='it'", () => assertLangInjection(buildGlobalSystemPrompt("", "it"), "it"));
+  it("embeds French when lang='fr'",  () => assertLangInjection(buildGlobalSystemPrompt("", "fr"), "fr"));
+  it("falls back to pt-BR for unknown lang", () => assertLangInjection(buildGlobalSystemPrompt("", "xx"), "pt"));
+
+  it("IDIOMA: label appears exactly once", () => {
+    const prompt = buildGlobalSystemPrompt("", "pt");
+    expect((prompt.match(/^IDIOMA:/gm) ?? []).length).toBe(1);
+  });
+
+  it("includes the paretoCtx string", () => {
+    const prompt = buildGlobalSystemPrompt(PARETO, "pt");
+    expect(prompt).toContain(PARETO);
+  });
+});
+
+// ── Mode 4: buildDedicatedCountrySystemPrompt (EXP_/IMP_ tables) ─────────────
+
+const DEDICATED_CASES = [
+  { label: "EXP_ARGENTINA", tableName: "EXP_ARGENTINA", filtros: { pais: "Argentina", direcao: "exportacao" as const } },
+  { label: "EXP_BRASIL",    tableName: "EXP_BRASIL",    filtros: { pais: "Brasil",    direcao: "exportacao" as const } },
+  { label: "EXP_CHILE",     tableName: "EXP_CHILE",     filtros: { pais: "Chile",     direcao: "exportacao" as const } },
+  { label: "IMP_COLOMBIA",  tableName: "IMP_COLOMBIA",  filtros: { pais: "Colômbia",  direcao: "importacao" as const } },
+  { label: "IMP_PERU",      tableName: "IMP_PERU",      filtros: { pais: "Peru",      direcao: "importacao" as const } },
+];
+
+describe("Mode 4 — buildDedicatedCountrySystemPrompt (EXP_/IMP_ tables)", () => {
+  for (const c of DEDICATED_CASES) {
+    describe(`table: ${c.label}`, () => {
+      const build = (lang?: string) =>
+        buildDedicatedCountrySystemPrompt(c.filtros as any, "", c.tableName, lang);
+
+      it("embeds pt-BR by default", () => expect(build()).toContain(PT_MARKER));
+      it("embeds pt-BR when lang='pt'", () => assertLangInjection(build("pt"), "pt"));
+      it("embeds English when lang='en'", () => assertLangInjection(build("en"), "en"));
+      it("embeds Spanish when lang='es'", () => assertLangInjection(build("es"), "es"));
+      it("falls back to pt-BR for unknown lang", () => assertLangInjection(build("xx"), "pt"));
+
+      it("IDIOMA: label appears exactly once", () => {
+        const prompt = build("pt");
+        expect((prompt.match(/^IDIOMA:/gm) ?? []).length).toBe(1);
+      });
+    });
+  }
+});
+
+// ── Mode 5: buildSystemPrompt (standard — Brasil imports and others) ──────────
+
+const STANDARD_CASES = [
+  {
+    label: "market_brasil_imports",
+    tableName: "market_brasil_imports",
+    filtros: { pais: "Brasil", direcao: "importacao" as const, produtos: ["Vinho Tinto"] },
+  },
+  {
+    label: "wine_imports (França)",
+    tableName: "wine_imports",
+    filtros: { pais: "França", direcao: "exportacao" as const },
+  },
+];
+
+describe("Mode 5 — buildSystemPrompt (standard Brasil imports and wine_imports)", () => {
+  for (const c of STANDARD_CASES) {
+    describe(`table: ${c.label}`, () => {
+      const build = (lang?: string) =>
+        buildSystemPrompt(c.filtros as any, "", c.tableName, lang);
+
+      it("embeds pt-BR by default", () => expect(build()).toContain(PT_MARKER));
+      it("embeds pt-BR when lang='pt'", () => assertLangInjection(build("pt"), "pt"));
+      it("embeds English when lang='en'", () => assertLangInjection(build("en"), "en"));
+      it("embeds Spanish when lang='es'", () => assertLangInjection(build("es"), "es"));
+      it("embeds Italian when lang='it'", () => assertLangInjection(build("it"), "it"));
+      it("embeds French when lang='fr'",  () => assertLangInjection(build("fr"), "fr"));
+      it("falls back to pt-BR for unknown lang", () => assertLangInjection(build("xx"), "pt"));
+
+      it("IDIOMA: label appears exactly once", () => {
+        const prompt = build("pt");
+        expect((prompt.match(/^IDIOMA:/gm) ?? []).length).toBe(1);
+      });
+
+      it("prompt is non-trivially long (sanity check)", () => {
+        expect(build().length).toBeGreaterThan(500);
+      });
+    });
+  }
+
+  it("includes the product name when filtros.produtos is set", () => {
+    const prompt = buildSystemPrompt(
+      { pais: "Brasil", direcao: "importacao", produtos: ["Malbec"] },
+      "",
+      "market_brasil_imports",
+      "pt",
+    );
+    expect(prompt).toContain("Malbec");
+  });
+
+  it("uses 'todos os produtos' when filtros.produtos is empty", () => {
+    const prompt = buildSystemPrompt(
+      { pais: "Brasil", direcao: "importacao" },
+      "",
+      "market_brasil_imports",
+      "pt",
+    );
+    expect(prompt).toContain("todos os produtos");
+  });
+});
+
+// ── detectLangFromText (language-detection helper) ────────────────────────────
+
+describe("detectLangFromText", () => {
+  it("detects Portuguese from a pt-BR sentence (≥2 stopword hits)", () => {
+    // hits: qual, preço, vinho, para, importações
+    expect(detectLangFromText("qual o preço do vinho para importações?")).toBe("pt");
+  });
+
+  it("detects English from an English sentence", () => {
+    expect(detectLangFromText("which country has the highest wine imports and what is the price?")).toBe("en");
+  });
+
+  it("detects Spanish from a Spanish sentence", () => {
+    expect(detectLangFromText("cuál es el precio del vino más importado por año?")).toBe("es");
+  });
+
+  it("detects French from a French sentence", () => {
+    expect(detectLangFromText("quel est le prix du vin importé par pays?")).toBe("fr");
+  });
+
+  it("detects Italian from an Italian sentence", () => {
+    expect(detectLangFromText("quale paese importa più vino e quali sono le esportazioni?")).toBe("it");
+  });
+
+  it("returns empty string for a single ambiguous word (score < 2)", () => {
+    expect(detectLangFromText("ok")).toBe("");
+  });
+
+  it("returns empty string for an empty input", () => {
+    expect(detectLangFromText("")).toBe("");
+  });
+});

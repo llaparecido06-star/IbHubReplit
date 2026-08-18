@@ -349,7 +349,8 @@ function normalizeGeoValue(val: string, tableName: string): string {
 
 // ── Language helpers ──────────────────────────────────────────────────────────
 
-function getLangInstruction(lang: string): string {
+/** @internal exported for unit tests only */
+export function getLangInstruction(lang: string): string {
   const map: Record<string, string> = {
     pt:   "Responda SEMPRE em PORTUGUÊS DO BRASIL, independentemente do idioma usado na pergunta.",
     en:   "ALWAYS respond in ENGLISH, regardless of the language used in the question.",
@@ -373,7 +374,8 @@ async function getUserLang(userId: string): Promise<string> {
   }
 }
 
-function buildSystemPrompt(filtros: SessionFiltros, paretoCtx: string, tableName: string, lang = "pt"): string {
+/** @internal exported for unit tests only */
+export function buildSystemPrompt(filtros: SessionFiltros, paretoCtx: string, tableName: string, lang = "pt"): string {
   const pais      = filtros.pais ?? "Brasil";
   const direcao   = filtros.direcao === "importacao" ? "importação" : "exportação";
   const produtos  = filtros.produtos?.length ? filtros.produtos.join(", ") : "todos os produtos";
@@ -532,7 +534,8 @@ FECHAMENTO OBRIGATÓRIO EM TODA RESPOSTA SUBSTANCIAL:
 (No idioma da resposta. Numeração 1. 2. 3. — nunca traços. NUNCA colchetes ao redor das sugestões. Nunca "Se precisar de mais informações...")`;
 }
 
-function buildDedicatedCountrySystemPrompt(filtros: SessionFiltros, paretoCtx: string, tableName: string, lang = "pt"): string {
+/** @internal exported for unit tests only */
+export function buildDedicatedCountrySystemPrompt(filtros: SessionFiltros, paretoCtx: string, tableName: string, lang = "pt"): string {
   const pais       = filtros.pais ?? "";
   const label      = PAIS_LABELS[toSlug(pais)] ?? pais;
   const isExp      = tableName.startsWith("EXP_");
@@ -632,7 +635,8 @@ PAÍSES — VARIAÇÕES LINGUÍSTICAS: entenda qualquer variação de nome de pa
 ${sharedRulesPT}`;
 }
 
-function buildGlobalSystemPrompt(paretoCtx: string, lang = "pt"): string {
+/** @internal exported for unit tests only */
+export function buildGlobalSystemPrompt(paretoCtx: string, lang = "pt"): string {
   return `Você é um especialista em inteligência de mercado global de vinhos. DATA DE HOJE: ${new Date().toLocaleDateString("pt-BR")}.
 
 IDIOMA: ${getLangInstruction(lang)}
@@ -724,7 +728,8 @@ FECHAMENTO OBRIGATÓRIO:
 (NUNCA colchetes ao redor das sugestões)`;
 }
 
-function buildSystemPromptRetail(lang = "pt"): string {
+/** @internal exported for unit tests only */
+export function buildSystemPromptRetail(lang = "pt"): string {
   return `Você é um especialista em preços e posicionamento de vinhos no varejo brasileiro (PDV).
 
 IDIOMA: ${getLangInstruction(lang)}
@@ -789,7 +794,8 @@ FECHAMENTO OBRIGATÓRIO:
 (NUNCA colchetes ao redor das sugestões)`;
 }
 
-function buildSystemPrompt360(lang = "pt"): string {
+/** @internal exported for unit tests only */
+export function buildSystemPrompt360(lang = "pt"): string {
   return `Você é um consultor especializado do Ideal.BI com acesso à base de conhecimento interna.
 
 IDIOMA: ${getLangInstruction(lang)}
@@ -1753,7 +1759,7 @@ async function buildParetoContext(tableName: string, filtros: SessionFiltros): P
       const [res1, res2, aggRes] = await Promise.all([
         supabaseAdmin.rpc(dedRpc, { ...baseParams, p_dimension: dim1 }),
         supabaseAdmin.rpc(dedRpc, { ...baseParams, p_dimension: dim2 }),
-        aggRpc ? supabaseAdmin.rpc(aggRpc, baseParams).catch(() => ({ data: null })) : Promise.resolve({ data: null }),
+        aggRpc ? Promise.resolve(supabaseAdmin.rpc(aggRpc, baseParams)).catch(() => ({ data: null })) : Promise.resolve({ data: null }),
       ]);
 
       const blocks: string[] = [];
@@ -1789,7 +1795,7 @@ async function buildParetoContext(tableName: string, filtros: SessionFiltros): P
     const [paretoRes, aggRes] = await Promise.all([
       supabaseAdmin.rpc(paretoRpc, params),
       aggRpc
-        ? supabaseAdmin.rpc(aggRpc, params).catch(() => ({ data: null }))
+        ? Promise.resolve(supabaseAdmin.rpc(aggRpc, params)).catch(() => ({ data: null }))
         : Promise.resolve({ data: null }),
     ]);
 
@@ -2255,8 +2261,8 @@ router.get("/market-ai/sessions/:id", async (req: Request, res: Response): Promi
 
 // ── POST /market-ai/feedback ──────────────────────────────────────────────────
 router.post("/market-ai/feedback", async (req: Request, res: Response): Promise<void> => {
-  const userId = await getUserId(req, res);
-  if (!userId) return;
+  const userId = await resolveUserId(req);
+  if (!userId) { res.status(401).json({ error: "Não autenticado" }); return; }
   const { session_id, question, ai_response, type } = req.body as {
     session_id?: string; question?: string; ai_response?: string; type?: string;
   };
