@@ -938,9 +938,10 @@ ORDEM DE DECISÃO (siga exatamente):
 2. Ranking de marcas → get_retail_stats com group_by=marca, rank_by="value" (ou "volume" se pedido)
 3. Ranking de fabricantes → get_retail_stats com group_by=fabricante
 4. Comparação por país/tipo/outro eixo → get_retail_stats com o group_by adequado
-5. Produto específico por nome/EAN → search_retail_products com descricao ou codigo_barra
-6. "Quais vinhos" / "me mostre produtos" → search_retail_products com order_by=preco_asc, limite 8
-7. Estatística + lista de exemplos → pode chamar as duas em paralelo
+5. Produto específico por nome → search_retail_products com descricao (texto livre)
+6. Produto por EAN / código de barras → search_retail_products com codigo_barra (número exato, ex: 7896004800010). Se o usuário colar um número de 8–13 dígitos, trate SEMPRE como codigo_barra.
+7. "Quais vinhos" / "me mostre produtos" → search_retail_products sem filtros de texto, limite 8
+8. Estatística + lista de exemplos → pode chamar as duas em paralelo
 
 QUANDO O USUÁRIO PERGUNTAR "quais colunas", "quais dados", "o que você acessa", "quais dimensões" — responda EXATAMENTE com esta lista:
 "Nesta base (Varejo Brasileiro — últimos 24 meses) tenho acesso a:
@@ -1625,19 +1626,40 @@ function retailNum(v: unknown): number {
 
 async function queryRetailProducts(args: any): Promise<string> {
   let q = supabaseAdmin.from("market_brasil_retail" as any).select("*");
+
+  // ── Filtros de texto ─────────────────────────────────────────────────────
   if (args.descricao)    q = (q as any).ilike('"DESCRICAO COMPLETA"', `%${args.descricao}%`);
   if (args.marca)        q = (q as any).ilike('"MARCA"', `%${args.marca}%`);
   if (args.fabricante)   q = (q as any).ilike('"FABRICANTE"', `%${args.fabricante}%`);
-  if (args.categoria)    q = (q as any).ilike('"CATEGORIA"', args.categoria);
   if (args.pais_origem)  q = (q as any).ilike('"PAIS DE ORIGEM"', `%${args.pais_origem}%`);
+  if (args.segmento)     q = (q as any).ilike('"SEG PRECO RETAIL"', `%${args.segmento}%`);
+
+  // ── Filtros de igualdade ─────────────────────────────────────────────────
+  if (args.categoria)    q = (q as any).ilike('"CATEGORIA"', args.categoria);
+  if (args.tipo)         q = (q as any).ilike('"TIPO"', args.tipo);
   if (args.nac_imp)      q = (q as any).eq('"NAC / IMP"', args.nac_imp);
   if (args.tam_garrafa)  q = (q as any).eq('"TAM. EMBALAGEM"', String(args.tam_garrafa));
+
+  // ── EAN / código de barras ───────────────────────────────────────────────
+  // A coluna "CODIGO BARRA" é bigint. Para EAN completo usa eq(); para
+  // fragmento (< 7 dígitos) faz cast::text + ilike.
+  if (args.codigo_barra) {
+    const raw = String(args.codigo_barra).replace(/\D/g, "");
+    const num = Number(raw);
+    if (!isNaN(num) && raw.length >= 7) {
+      q = (q as any).eq('"CODIGO BARRA"', num);
+    } else if (raw.length > 0) {
+      // cast text on the server side via filter
+      q = (q as any).filter('"CODIGO BARRA"::text', "ilike", `%${raw}%`);
+    }
+  }
+
   const limit = args.limit ?? 20;
   q = (q as any).limit(limit);
 
   const { data, error } = await q;
   if (error) return toolFailureMsg(error.message);
-  if (!data || (data as any[]).length === 0) return "Nenhum produto encontrado.";
+  if (!data || (data as any[]).length === 0) return "Nenhum produto encontrado para os filtros informados.";
 
   let rows = data as any[];
   if (args.preco_min || args.preco_max) {
@@ -1648,11 +1670,16 @@ async function queryRetailProducts(args: any): Promise<string> {
       if (args.preco_max && p > args.preco_max) return false;
       return true;
     });
+    if (rows.length === 0) return "Nenhum produto encontrado para os filtros informados.";
   }
 
-  const lines = rows.map((r: any) =>
-    `• ${r["MARCA"] ?? "?"} — ${r["DESCRICAO COMPLETA"] ?? ""} | R$ ${r["PRECO RETAIL"] ?? "N/A"} | ${r["CATEGORIA"] ?? ""} ${r["PAIS DE ORIGEM"] ? "| " + r["PAIS DE ORIGEM"] : ""}`
-  );
+  const lines = rows.map((r: any) => {
+    const ean  = r["CODIGO BARRA"] ? ` | EAN ${r["CODIGO BARRA"]}` : "";
+    const seg  = r["SEG PRECO RETAIL"] ? ` | ${r["SEG PRECO RETAIL"]}` : "";
+    const tipo = r["TIPO"] ? ` | ${r["TIPO"]}` : "";
+    const pais = r["PAIS DE ORIGEM"] ? ` | ${r["PAIS DE ORIGEM"]}` : "";
+    return `• ${r["MARCA"] ?? "?"} — ${r["DESCRICAO COMPLETA"] ?? ""} | R$ ${r["PRECO RETAIL"] ?? "N/A"}${tipo}${seg}${pais}${ean}`;
+  });
   return `**Produtos encontrados (${rows.length}):**\n${lines.join("\n")}`;
 }
 
