@@ -2820,7 +2820,10 @@ const en = {
     admin_media_poll: "Poll",
     admin_posting: "Publishing...",
     admin_publish_btn: "Publish"
-  }
+  },
+  market_ai_no_credits: "You've run out of AI credits. Buy more to continue.",
+  market_ai_session_expired: "Your session has expired. Sign out and back in to continue.",
+  market_ai_buy_more: "Buy credits",
 };
 
 export default en;

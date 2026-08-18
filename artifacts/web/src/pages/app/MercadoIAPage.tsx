@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
-import { getCachedSession } from "@/lib/supabase";
+import { getCachedSession, bustSessionCache } from "@/lib/supabase";
 import { CreditShopModal } from "@/components/CreditShopModal";
 import { useAuth } from "@/context/AuthContext";
 
@@ -402,7 +402,17 @@ function MercadoIAPageInner() {
         signal: AbortSignal.timeout(120_000),
       });
       const data = await res.json() as any;
-      if (res.status === 402) { setShowShop(true); setMessages(p => p.filter(m => m.id !== userMsg.id)); return; }
+      if (res.status === 402) {
+        setMessages(p => [...p, { id: Date.now().toString() + "_ai", role: "assistant", content: "💳 " + t("market_ai_no_credits"), suggestions: [t("market_ai_buy_more")] }]);
+        setShowShop(true);
+        return;
+      }
+      if (!res.ok && res.status === 401) {
+        // Token expirado — bust cache e tenta refreshar
+        bustSessionCache();
+        setMessages(p => [...p, { id: Date.now().toString() + "_ai", role: "assistant", content: "⚠️ " + t("market_ai_session_expired"), suggestions: [] }]);
+        return;
+      }
       if (data.error) { setMessages(p => [...p, { id: Date.now().toString(), role: "assistant", content: `⚠️ ${data.error}`, suggestions: [] }]); return; }
       setSessionId(data.session_id);
       setCredits({ remaining: data.credits_remaining, total: data.credits_total });

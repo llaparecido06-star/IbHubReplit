@@ -2820,7 +2820,10 @@ const fr = {
     admin_media_poll: "Sondage",
     admin_posting: "Publication en cours...",
     admin_publish_btn: "Publier"
-  }
+  },
+  market_ai_no_credits: "Vous n'avez plus de crédits IA. Achetez-en pour continuer.",
+  market_ai_session_expired: "Votre session a expiré. Déconnectez-vous et reconnectez-vous pour continuer.",
+  market_ai_buy_more: "Acheter des crédits",
 };
 
 export default fr;

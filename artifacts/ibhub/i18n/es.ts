@@ -2906,6 +2906,9 @@ const es = {
     admin_posting: "Publicando...",
     admin_publish_btn: "Publicar",
   },
+  market_ai_no_credits: "Se te agotaron los créditos de IA. Adquiere más para continuar.",
+  market_ai_session_expired: "Tu sesión expiró. Cierra sesión y vuelve a entrar para continuar.",
+  market_ai_buy_more: "Comprar créditos",
 };
 
 export default es;

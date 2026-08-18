@@ -2322,6 +2322,14 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         round++;
       }
 
+      // Fallback: loop esgotou sem resposta de texto — forçar uma última geração sem ferramentas
+      if (!aiAnswer && usedTools) {
+        const fallback = await openai.chat.completions.create({
+          model: "gpt-4o-mini", messages: msgs, max_tokens: 1400, temperature: 0.2,
+        });
+        aiAnswer = fallback.choices[0].message.content ?? "Não consegui sintetizar uma resposta. Tente reformular a pergunta.";
+      }
+
       if (containsAbsoluteNumbers(aiAnswer)) {
         res.json({ answer: "Não consigo divulgar valores absolutos. Por favor, pergunte sobre market share (%) ou preços médios por unidade.", suggestions: [], session_id: session_id ?? null, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
         return;
@@ -2381,6 +2389,14 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         );
         msgs.push(...toolResults);
         round++;
+      }
+
+      // Fallback: loop esgotou sem resposta de texto — forçar uma última geração sem ferramentas
+      if (!aiAnswer && usedTools) {
+        const fallback = await openai.chat.completions.create({
+          model: "gpt-4o-mini", messages: msgs, max_tokens: 1400, temperature: 0.2,
+        });
+        aiAnswer = fallback.choices[0].message.content ?? "Não consegui sintetizar uma resposta. Tente reformular a pergunta.";
       }
 
       if (containsAbsoluteNumbers(aiAnswer)) {
@@ -2505,6 +2521,14 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       );
       msgs.push(...toolResults);
       round++;
+    }
+
+    // Fallback: loop esgotou sem resposta de texto — forçar uma última geração sem ferramentas
+    if (!aiAnswer && usedTools) {
+      const fallback = await openai.chat.completions.create({
+        model: "gpt-4o-mini", messages: msgs, max_tokens: 1400, temperature: 0.2,
+      });
+      aiAnswer = fallback.choices[0].message.content ?? "Não consegui sintetizar uma resposta. Tente reformular a pergunta.";
     }
 
     // Guarda 4: filtro de números absolutos

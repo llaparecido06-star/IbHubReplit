@@ -2890,6 +2890,9 @@ const ptBR = {
     admin_posting: "Publicando...",
     admin_publish_btn: "Publicar",
   },
+  market_ai_no_credits: "Seus créditos de IA acabaram. Adquira mais para continuar.",
+  market_ai_session_expired: "Sua sessão expirou. Saia e entre novamente para continuar.",
+  market_ai_buy_more: "Comprar créditos",
 };
 
 export default ptBR;

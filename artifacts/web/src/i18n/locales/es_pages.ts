@@ -2140,6 +2140,8 @@ export const esPages: Record<string, string> = {
   market_ai_title: "IA de Mercado",
   market_ai_history: "Historial",
   market_ai_buy_more: "Compra más créditos para seguir usando la IA de Mercado.",
+  market_ai_no_credits: "Se te agotaron los créditos de IA. Adquiere más para continuar.",
+  market_ai_session_expired: "Tu sesión expiró. Recarga la página e inténtalo de nuevo.",
   group_settings_title: "Configuración del grupo",
   group_delete_btn: "Eliminar grupo",
   group_empty: "No se encontraron grupos",

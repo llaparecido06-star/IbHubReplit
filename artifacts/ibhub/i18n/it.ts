@@ -2820,7 +2820,10 @@ const it = {
     admin_media_poll: "Sondaggio",
     admin_posting: "Pubblicando...",
     admin_publish_btn: "Pubblica"
-  }
+  },
+  market_ai_no_credits: "Hai esaurito i crediti IA. Acquistane altri per continuare.",
+  market_ai_session_expired: "La tua sessione è scaduta. Esci e accedi di nuovo per continuare.",
+  market_ai_buy_more: "Acquista crediti",
 };
 
 export default it;

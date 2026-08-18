@@ -2140,6 +2140,8 @@ export const enPages: Record<string, string> = {
   market_ai_title: "Market AI",
   market_ai_history: "History",
   market_ai_buy_more: "Buy more credits to keep using Market AI.",
+  market_ai_no_credits: "You've run out of AI credits. Buy more to continue.",
+  market_ai_session_expired: "Your session has expired. Please reload the page and try again.",
   group_settings_title: "Group Settings",
   group_delete_btn: "Delete group",
   group_empty: "No groups found",

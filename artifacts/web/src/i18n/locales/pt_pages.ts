@@ -2140,6 +2140,8 @@ export const ptPages: Record<string, string> = {
   market_ai_title: "IA de Mercado",
   market_ai_history: "Histórico",
   market_ai_buy_more: "Compre mais para continuar consultando a IA de Mercado.",
+  market_ai_no_credits: "Seus créditos de IA acabaram. Adquira mais para continuar.",
+  market_ai_session_expired: "Sua sessão expirou. Recarregue a página e tente novamente.",
   group_settings_title: "Configurações do Grupo",
   group_delete_btn: "Apagar grupo",
   group_empty: "Nenhum grupo encontrado",

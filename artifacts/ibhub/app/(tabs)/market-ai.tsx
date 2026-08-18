@@ -19,6 +19,7 @@ import { useAuth } from "@/context/AuthContext";
 import { API_URL } from "@/constants/backendConfig";
 import { guardedFetch } from "@/services/api/_shared";
 import i18n from "@/i18n";
+import { useTranslation } from "react-i18next";
 import MarketAiComingSoon from "@/components/MarketAiComingSoon";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -147,6 +148,7 @@ export default function MarketAIScreen() {
 }
 
 function MarketAIScreenInner() {
+  const { t }   = useTranslation();
   const colors  = useColors();
   const insets  = useSafeAreaInsets();
   const router  = useRouter();
@@ -268,7 +270,12 @@ function MarketAIScreenInner() {
 
       if (res.status === 402) {
         setLowCredits(true);
-        setMessages(prev => prev.filter(m => m.id !== userMsg.id));
+        setMessages(prev => [...prev, {
+          id:          Date.now().toString() + "_ai",
+          role:        "assistant",
+          content:     "💳 " + t("market_ai_no_credits"),
+          suggestions: [t("market_ai_buy_more")],
+        }]);
         return;
       }
 
@@ -582,7 +589,7 @@ function MarketAIScreenInner() {
                   }
                   {msg.suggestions.length > 0 && (
                     <View style={{ marginTop: 12, gap: 6 }}>
-                      {msg.suggestions.map((s, i) => (
+                      {msg.suggestions.map((s: string, i: number) => (
                         <TouchableOpacity key={i} style={styles.suggestionChip} onPress={() => sendMessage(s)}>
                           <Text style={styles.suggestionText}>{s}</Text>
                         </TouchableOpacity>
