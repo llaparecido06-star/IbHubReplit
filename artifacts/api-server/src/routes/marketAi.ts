@@ -578,6 +578,102 @@ export function buildDedicatedCountrySystemPrompt(filtros: SessionFiltros, paret
   };
   const tableDims = tableDimsMap[tableName] ?? `${entityDim}, ${geoDim}, tipo, segmento`;
 
+  // ── Friendly "quais dados" block per table ────────────────────────────────
+  const tableFriendlyDimsMap: Record<string, string> = {
+    EXP_ARGENTINA: `"Nesta base (Exportação Argentina) tenho acesso a:
+• **Exportador** — empresa argentina que exporta (ex: Catena Zapata, Achaval Ferrer, Norton)
+• **País de destino** — para onde o vinho foi exportado
+• **Tipo de vinho** — TINTO | BRANCO | ROSÉ | ESPUMANTE
+• **Segmento de preço** — faixa de preço FOB (USD/C9L)
+• **Formato de garrafa** — em litros (0.750 = 750 ml; 1.5 = magnum; etc.)
+Métricas: valor FOB (US$), volume (caixas 9L), preço médio (USD/C9L).
+Não tenho dados de marca/rótulo individual ou região vinícola."`,
+
+    EXP_CHILE: `"Nesta base (Exportação Chile) tenho acesso a:
+• **Exportador** — empresa chilena que exporta (ex: Concha y Toro, Santa Rita, Viña San Pedro)
+• **País de destino** — para onde o vinho foi exportado
+• **Tipo de vinho** — TINTO | BRANCO | ROSÉ | ESPUMANTE
+• **Segmento de preço** — faixa de preço FOB (USD/C9L)
+• **Uva / casta** — variedade de uva (Carménère, Cabernet Sauvignon, Sauvignon Blanc…)
+• **Cor** — categoria por cor do vinho
+Métricas: valor FOB (US$), volume (caixas 9L), preço médio (USD/C9L).
+Não tenho dados de marca/rótulo individual."`,
+
+    EXP_URUGUAI: `"Nesta base (Exportação Uruguai) tenho acesso a:
+• **Exportador** — empresa uruguaia que exporta
+• **País de destino** — para onde o vinho foi exportado
+• **Tipo de vinho** — TINTO | BRANCO | ROSÉ | ESPUMANTE
+• **Segmento de preço** — faixa de preço FOB (USD/C9L)
+Métricas: valor FOB (US$), volume (caixas 9L), preço médio (USD/C9L).
+Não tenho dados de marca/rótulo individual, uva ou formato de garrafa."`,
+
+    EXP_BRASIL: `"Nesta base (Exportação Brasil) tenho acesso a:
+• **País de destino** — para onde o Brasil exportou
+• **Tipo de produto** — VINHO | ESPUMANTES | MOSTO
+• **Segmento de preço** — faixa de preço FOB (USD/C9L)
+• **Estado de embarque** — UF de onde saiu a exportação (ex: RS, SP)
+• **Porto de saída** — porto ou ponto de despacho
+Métricas: valor FOB (US$), volume (caixas 9L), preço médio (USD/C9L).
+⚠️ Esta base NÃO tem dados por marca, rótulo, produtora ou exportador individual — os dados são agregados por categoria e destino."`,
+
+    IMP_COLOMBIA: `"Nesta base (Importação Colômbia) tenho acesso a:
+• **Importador** — empresa colombiana que importa
+• **País de origem** — de onde o vinho veio (Argentina, Chile, França…)
+• **Tipo de vinho** — TINTO | BRANCO | ROSÉ | ESPUMANTE
+• **Segmento de preço** — faixa de preço FOB (USD/C9L)
+• **Fornecedor** — produtor/exportador no país de origem
+Métricas: valor FOB (US$), volume (caixas 9L), preço médio (USD/C9L).
+Não tenho dados de marca/rótulo individual."`,
+
+    IMP_EQUADOR: `"Nesta base (Importação Equador) tenho acesso a:
+• **Importador** — empresa equatoriana que importa
+• **País de origem** — de onde o vinho veio (Argentina, Chile, França…)
+• **Tipo de vinho** — TINTO | BRANCO | ROSÉ | ESPUMANTE
+• **Segmento de preço** — faixa de preço FOB (USD/C9L)
+• **Fornecedor** — produtor/exportador no país de origem
+• **Marcas** — marca/rótulo do vinho
+Métricas: valor FOB (US$), volume (caixas 9L), preço médio (USD/C9L)."`,
+
+    IMP_MEXICO: `"Nesta base (Importação México) tenho acesso a:
+• **Importador** — empresa mexicana que importa
+• **País de origem** — de onde o vinho veio (Argentina, Chile, França…)
+• **Tipo de vinho** — TINTO | BRANCO | ROSÉ | ESPUMANTE
+• **Segmento de preço** — faixa de preço FOB (USD/C9L)
+• **Fornecedor** — produtor/exportador no país de origem
+Métricas: valor FOB (US$), volume (caixas 9L), preço médio (USD/C9L).
+Não tenho dados de marca/rótulo individual."`,
+
+    IMP_PANAMA: `"Nesta base (Importação Panamá) tenho acesso a:
+• **Importador** — empresa panamenha que importa
+• **País de origem** — de onde o vinho veio (Argentina, Chile, França…)
+• **Tipo de vinho** — TINTO | BRANCO | ROSÉ | ESPUMANTE
+• **Segmento de preço** — faixa de preço FOB (USD/C9L)
+• **Fornecedor** — produtor/exportador no país de origem
+Métricas: valor FOB (US$), volume (caixas 9L), preço médio (USD/C9L).
+Não tenho dados de marca/rótulo individual."`,
+
+    IMP_PERU: `"Nesta base (Importação Peru) tenho acesso a:
+• **Importador** — empresa peruana que importa
+• **País de origem** — de onde o vinho veio (Argentina, Chile, França…)
+• **Tipo de vinho** — TINTO | BRANCO | ROSÉ | ESPUMANTE
+• **Segmento de preço** — faixa de preço FOB (USD/C9L)
+• **Fornecedor** — produtor/exportador no país de origem
+• **Marcas** — marca/rótulo do vinho
+Métricas: valor FOB (US$), volume (caixas 9L), preço médio (USD/C9L)."`,
+
+    IMP_REPDOMINICANA: `"Nesta base (Importação República Dominicana) tenho acesso a:
+• **Importador** — empresa dominicana que importa
+• **País de origem** — de onde o vinho veio (Argentina, Chile, França…)
+• **Tipo de vinho** — TINTO | BRANCO | ROSÉ | ESPUMANTE
+• **Segmento de preço** — faixa de preço FOB (USD/C9L)
+• **Fornecedor** — produtor/exportador no país de origem
+• **Cor** — categoria por cor do vinho
+Métricas: valor FOB (US$), volume (caixas 9L), preço médio (USD/C9L).
+Não tenho dados de marca/rótulo individual."`,
+  };
+  const tableFriendlyDims = tableFriendlyDimsMap[tableName] ??
+    `"Nesta base (${label}) tenho acesso a: ${entityDim}, ${geoDim}, tipo de vinho e segmento de preço. Métricas: valor FOB (US$), volume (caixas 9L), preço médio (USD/C9L)."`;
+
   // ── Shared rule blocks (in each language) ─────────────────────────────────
   const sharedRulesPT = `
 REGRA FUNDAMENTAL — TOOL-FIRST: Nunca responda antes de chamar pelo menos uma ferramenta para perguntas analíticas. Proibido dizer "não encontrei" sem ter tentado a ferramenta.
@@ -596,6 +692,9 @@ REGRA DE ANO: Ano mencionado → passe ano=XXXX. Ano inexistente → chame sem p
 
 DIMENSÕES DISPONÍVEIS (${tableName}):
   ${tableDims}
+
+QUANDO O USUÁRIO PERGUNTAR "quais colunas", "quais dados", "o que você acessa", "quais dimensões", "que informações você tem" — responda EXATAMENTE com esta lista, sem inventar outras:
+${tableFriendlyDims}
 
 CONTEXTO DE MERCADO CARREGADO:
 ${paretoCtx}
@@ -2182,14 +2281,14 @@ async function detectUserLangFromHistory(authHeader: string | undefined): Promis
 router.get("/market-ai/base-info", async (req: Request, res: Response): Promise<void> => {
   try {
     const { pais, direcao, source, lang } = req.query as Record<string, string>;
-    let tableName: string | null = null;
+    let tableName = "";
     let label = "";
     if (source === "global") {
       tableName = "market_global";
       label = "Global (63 países)";
     } else {
       if (!pais || !direcao) { res.status(400).json({ error: "Informe pais e direcao (ou source=global)" }); return; }
-      tableName = resolveTable(pais, direcao);
+      tableName = resolveTable(pais, direcao) ?? "";
       const d = direcao?.toLowerCase() ?? "";
       const dirLabel = d === "retail" ? "Preço Retail" : d.startsWith("exp") ? "Exportações" : "Importações";
       label = `${PAIS_LABELS[toSlug(pais)] ?? pais} — ${dirLabel}`;
@@ -2235,7 +2334,7 @@ router.get("/market-ai/products", async (req: Request, res: Response): Promise<v
     const rpc = DISTINCT_TIPOS_RPC[tableName];
     if (!rpc) { res.json({ produtos: [] }); return; }
 
-    const { data } = await supabaseAdmin.rpc(rpc, {});
+    const { data } = await supabaseAdmin.rpc(rpc as any);
     const produtos = (data ?? [])
       .map((r: any) => r.tipo ?? r.TYPE ?? r.Tipo ?? r.TIPO ?? r.DESCRICAO_NCM ?? "")
       .filter(Boolean);
@@ -2292,7 +2391,7 @@ router.get("/market-ai/sessions", async (req: Request, res: Response): Promise<v
 
 router.get("/market-ai/sessions/:id", async (req: Request, res: Response): Promise<void> => {
   try {
-    const userId    = await resolveUserId(req);
+    const userId = await resolveUserId(req);
     const sessionId = req.params.id;
     if (!userId) { res.status(401).json({ error: "Não autorizado" }); return; }
 
@@ -2326,7 +2425,7 @@ router.get("/market-ai/sessions/:id", async (req: Request, res: Response): Promi
 
 // ── POST /market-ai/feedback ──────────────────────────────────────────────────
 router.post("/market-ai/feedback", async (req: Request, res: Response): Promise<void> => {
-  const userId = await resolveUserId(req);
+    const userId = await resolveUserId(req);
   if (!userId) { res.status(401).json({ error: "Não autenticado" }); return; }
   const { session_id, question, ai_response, type } = req.body as {
     session_id?: string; question?: string; ai_response?: string; type?: string;
@@ -2544,30 +2643,34 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         round++;
       }
 
-      // Fallback: loop esgotou sem resposta de texto — forçar uma última geração sem ferramentas
-      if (!aiAnswer && usedTools) {
-        const fallback = await openai.chat.completions.create({
-          model: "gpt-4o-mini", messages: msgs, max_tokens: 1400, temperature: 0.2,
-        });
-        aiAnswer = fallback.choices[0].message.content ?? "Não consegui sintetizar uma resposta. Tente reformular a pergunta.";
-      }
+    // Fallback: loop esgotou sem resposta de texto — forçar uma última geração sem ferramentas
+    if (!aiAnswer && usedTools) {
+      const fallback = await openai.chat.completions.create({
+        model: "gpt-4o-mini", messages: msgs, max_tokens: 1400, temperature: 0.2,
+      });
+      aiAnswer = fallback.choices[0].message.content ?? "Não consegui sintetizar uma resposta. Tente reformular a pergunta.";
+    }
 
-      // Sempre salvar sessão antes de retornar — garante que o histórico esteja correto na próxima mensagem
-      finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+    // Sempre salvar sessão antes de retornar — garante histórico correto na próxima mensagem
+    finalSessionId = await upsertSession(finalSessionId, userId, filtros);
 
-      if (containsAbsoluteNumbers(aiAnswer)) {
-        const blockedMsg = "Não consigo divulgar valores absolutos. Por favor, pergunte sobre market share (%) ou preços médios por unidade.";
-        await saveMessages(finalSessionId, question, blockedMsg);
-        res.json({ answer: blockedMsg, suggestions: [], session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
-        return;
-      }
+    // Guarda 4: filtro de números absolutos
+    if (containsAbsoluteNumbers(aiAnswer)) {
+      const blockedMsg = "Não consigo divulgar volumes ou valores absolutos. Por favor, pergunte sobre market share (%) ou preços médios.";
+      await saveMessages(finalSessionId, question, blockedMsg);
+      res.json({ answer: blockedMsg, suggestions: [], session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
+      return;
+    }
 
-      if (!aiAnswer) {
-        aiAnswer = "Não consegui gerar uma resposta para essa pergunta. Tente reformulá-la.";
-      }
-      await saveMessages(finalSessionId, question, aiAnswer);
-      if (usedTools && toolReturnedData) {
-        const { credits_remaining, credits_total } = await consumeIaCredit(userId);
+    // Guard contra resposta vazia — não salvar string vazia no histórico
+    if (!aiAnswer) {
+      aiAnswer = "Não consegui gerar uma resposta para essa pergunta. Tente reformulá-la.";
+    }
+
+    await saveMessages(finalSessionId, question, aiAnswer);
+
+    if (usedTools && toolReturnedData) {
+      const { credits_remaining, credits_total } = await consumeIaCredit(userId);
         res.json({ answer: aiAnswer, suggestions: extractSuggestions(aiAnswer), session_id: finalSessionId, credits_remaining, credits_total });
       } else {
         res.json({ answer: aiAnswer, suggestions: extractSuggestions(aiAnswer), session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
@@ -2621,30 +2724,34 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         round++;
       }
 
-      // Fallback: loop esgotou sem resposta de texto — forçar uma última geração sem ferramentas
-      if (!aiAnswer && usedTools) {
-        const fallback = await openai.chat.completions.create({
-          model: "gpt-4o-mini", messages: msgs, max_tokens: 1400, temperature: 0.2,
-        });
-        aiAnswer = fallback.choices[0].message.content ?? "Não consegui sintetizar uma resposta. Tente reformular a pergunta.";
-      }
+    // Fallback: loop esgotou sem resposta de texto — forçar uma última geração sem ferramentas
+    if (!aiAnswer && usedTools) {
+      const fallback = await openai.chat.completions.create({
+        model: "gpt-4o-mini", messages: msgs, max_tokens: 1400, temperature: 0.2,
+      });
+      aiAnswer = fallback.choices[0].message.content ?? "Não consegui sintetizar uma resposta. Tente reformular a pergunta.";
+    }
 
-      // Sempre salvar sessão antes de retornar
-      finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+    // Sempre salvar sessão antes de retornar — garante histórico correto na próxima mensagem
+    finalSessionId = await upsertSession(finalSessionId, userId, filtros);
 
-      if (containsAbsoluteNumbers(aiAnswer)) {
-        const blockedMsg = "Não consigo divulgar valores absolutos. Por favor, pergunte sobre market share (%) ou preços médios.";
-        await saveMessages(finalSessionId, question, blockedMsg);
-        res.json({ answer: blockedMsg, suggestions: [], session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
-        return;
-      }
+    // Guarda 4: filtro de números absolutos
+    if (containsAbsoluteNumbers(aiAnswer)) {
+      const blockedMsg = "Não consigo divulgar volumes ou valores absolutos. Por favor, pergunte sobre market share (%) ou preços médios.";
+      await saveMessages(finalSessionId, question, blockedMsg);
+      res.json({ answer: blockedMsg, suggestions: [], session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
+      return;
+    }
 
-      if (!aiAnswer) {
-        aiAnswer = "Não consegui gerar uma resposta para essa pergunta. Tente reformulá-la.";
-      }
-      await saveMessages(finalSessionId, question, aiAnswer);
-      if (usedTools && toolReturnedData) {
-        const { credits_remaining, credits_total } = await consumeIaCredit(userId);
+    // Guard contra resposta vazia — não salvar string vazia no histórico
+    if (!aiAnswer) {
+      aiAnswer = "Não consegui gerar uma resposta para essa pergunta. Tente reformulá-la.";
+    }
+
+    await saveMessages(finalSessionId, question, aiAnswer);
+
+    if (usedTools && toolReturnedData) {
+      const { credits_remaining, credits_total } = await consumeIaCredit(userId);
         res.json({ answer: aiAnswer, suggestions: extractSuggestions(aiAnswer), session_id: finalSessionId, credits_remaining, credits_total });
       } else {
         res.json({ answer: aiAnswer, suggestions: extractSuggestions(aiAnswer), session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
@@ -2663,7 +2770,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     // Resolve table
     const tableName = resolveTable(filtros.pais, filtros.direcao);
     if (!tableName) {
-      const msg = `Não temos dados de mercado para ${filtros.pais} / ${filtros.direcao} no momento.`;
+      const msg = `Não encontrei dados para ${filtros.produtos?.join(", ") ?? "os produtos selecionados"} em ${filtros.pais} (${filtros.direcao}) no período escolhido. Tente um período maior ou um produto diferente.`;
       finalSessionId = await upsertSession(finalSessionId, userId, filtros);
       await saveMessages(finalSessionId, question, msg);
       res.json({ answer: msg, suggestions: [], session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
@@ -2845,7 +2952,6 @@ router.get("/market-ai/admin/stats", async (req: Request, res: Response): Promis
     const userId = await resolveUserId(req);
     if (!userId) { res.status(401).json({ error: "Não autorizado" }); return; }
 
-    // Check is_admin
     const { data: profile } = await supabaseAdmin
       .from("profiles")
       .select("is_admin")
@@ -2903,7 +3009,7 @@ router.get("/market-ai/admin/stats", async (req: Request, res: Response): Promis
       .from("profiles")
       .select("id, user_id, full_name, username")
       .or(`id.in.(${userIds.join(",")}),user_id.in.(${userIds.join(",")})`);
-    const profileMap = new Map<string, any>();
+    const profileMap = new Map((profileRows ?? []).map((p: any) => [p.id, p]));
     for (const p of (profileRows ?? []) as any[]) {
       profileMap.set(p.id, p);
       if (p.user_id) profileMap.set(p.user_id, p);
