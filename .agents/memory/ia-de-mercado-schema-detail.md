@@ -73,6 +73,13 @@ description: Nomes exatos de colunas, tipos SQL, casts necessários e RPCs de ca
 - Colunas por tabela: market_global/brasil/URUGUAI/PANAMA/PERU/REPDOM `"MÊS"`; EXP_BRASIL/COLOMBIA/EQUADOR `"MES"`; MEXICO `"Mês"`; CHILE `"MONTH"` (ano `"YER"`); ARGENTINA usa `"Data"` (contém "F - JUN")
 - Ordenar a coluna de mês desc (texto) dá o último mês corretamente (letra ordena igual ao mês)
 
+## Idioma dos nomes de país varia por base
+- Inglês: EXP_ARGENTINA, EXP_CHILE, IMP_MEXICO, IMP_PERU ("BRAZIL", "GERMANY", "SPAIN", "U.S.A"; Argentina usa "UNITED STATES")
+- Português: todas as demais ("BRASIL", "ALEMANHA", "ESTADOS UNIDOS")
+- Tipos também variam: ARG tipo="BULK/...", URU tipo="WINE/SPARKLING" (inglês)
+- Servidor normaliza filtros geográficos por tabela (normalizeGeoValue em marketAi.ts)
+- market_global tem células "-" e números multi-ponto ("2.463.67200") → casts precisam ser tolerantes (_mg_num/_mg_int, v146)
+
 ## Padrão de cast numérico em RPCs
 ```sql
 -- Geral (possível vírgula decimal):

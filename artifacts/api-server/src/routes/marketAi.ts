@@ -211,51 +211,67 @@ function buildPeriodFilter(filtros: SessionFiltros): { anoMin?: number; anoMax?:
 }
 
 // ── Aliases geográficos ───────────────────────────────────────────────────────
-// As bases armazenam nomes de países em português ("BRASIL", "ESTADOS UNIDOS").
-// O usuário pode escrever variações ("brazil", "br", "eua", "usa") — normalizamos
-// os valores de filtro geográfico ANTES de enviá-los às RPCs (que usam ILIKE).
-const GEO_ALIASES: Record<string, string> = {
-  "br": "BRASIL", "brazil": "BRASIL", "brasil": "BRASIL",
-  "eua": "ESTADOS UNIDOS", "usa": "ESTADOS UNIDOS", "us": "ESTADOS UNIDOS",
-  "eeuu": "ESTADOS UNIDOS", "united states": "ESTADOS UNIDOS",
-  "estados unidos da america": "ESTADOS UNIDOS",
-  "uk": "REINO UNIDO", "inglaterra": "REINO UNIDO", "england": "REINO UNIDO",
-  "great britain": "REINO UNIDO", "united kingdom": "REINO UNIDO", "gra-bretanha": "REINO UNIDO",
-  "germany": "ALEMANHA", "deutschland": "ALEMANHA",
-  "france": "FRANÇA", "franca": "FRANÇA",
-  "italy": "ITÁLIA", "italia": "ITÁLIA",
-  "spain": "ESPANHA", "espana": "ESPANHA", "españa": "ESPANHA",
-  "netherlands": "HOLANDA", "paises baixos": "HOLANDA", "países baixos": "HOLANDA",
-  "switzerland": "SUÍÇA", "suiza": "SUÍÇA", "suica": "SUÍÇA",
-  "japan": "JAPÃO", "japao": "JAPÃO", "japon": "JAPÃO",
-  "china continental": "CHINA",
-  "south africa": "ÁFRICA DO SUL", "africa do sul": "ÁFRICA DO SUL", "sudafrica": "ÁFRICA DO SUL",
-  "new zealand": "NOVA ZELÂNDIA", "nova zelandia": "NOVA ZELÂNDIA",
-  "australia": "AUSTRÁLIA",
-  "argentina": "ARGENTINA", "chile": "CHILE",
-  "uruguay": "URUGUAI", "uruguai": "URUGUAI",
-  "paraguay": "PARAGUAI", "paraguai": "PARAGUAI",
-  "mexico": "MÉXICO", "méjico": "MÉXICO",
-  "peru": "PERU", "perú": "PERU",
-  "colombia": "COLÔMBIA", "colômbia": "COLÔMBIA",
-  "ecuador": "EQUADOR", "equador": "EQUADOR",
-  "portugal": "PORTUGAL",
-  "canada": "CANADÁ", "canadá": "CANADÁ",
-  "russia": "RÚSSIA", "rússia": "RÚSSIA",
-  "korea": "COREIA DO SUL", "coreia": "COREIA DO SUL", "south korea": "COREIA DO SUL",
-  "dominican republic": "REPÚBLICA DOMINICANA", "republica dominicana": "REPÚBLICA DOMINICANA",
-  "rep dominicana": "REPÚBLICA DOMINICANA", "rep. dominicana": "REPÚBLICA DOMINICANA",
+// O usuário pode escrever variações ("brazil", "br", "eua", "usa"). Cada base
+// armazena nomes de países num idioma próprio (verificado no banco):
+//   • inglês: EXP_ARGENTINA, EXP_CHILE, IMP_MEXICO, IMP_PERU ("BRAZIL", "GERMANY", "U.S.A")
+//   • português: todas as demais ("BRASIL", "ALEMANHA", "ESTADOS UNIDOS")
+// Normalizamos o valor do filtro para o idioma da base ANTES das RPCs (ILIKE).
+const TABLE_GEO_LANG: Record<string, "pt" | "en"> = {
+  EXP_ARGENTINA: "en", EXP_CHILE: "en", IMP_MEXICO: "en", IMP_PERU: "en",
+};
+
+// canônico → { variações aceitas, nome pt, nome en }
+const GEO_NAMES: Array<{ aliases: string[]; pt: string; en: string }> = [
+  { aliases: ["br", "brazil", "brasil"], pt: "BRASIL", en: "BRAZIL" },
+  { aliases: ["eua", "usa", "us", "eeuu", "u.s.a", "u.s.a.", "united states", "estados unidos", "estados unidos da america"], pt: "ESTADOS UNIDOS", en: "U.S.A" },
+  { aliases: ["uk", "united kingdom", "great britain", "england", "inglaterra", "reino unido", "gra-bretanha"], pt: "REINO UNIDO", en: "UNITED KINGDOM" },
+  { aliases: ["germany", "deutschland", "alemania", "alemanha"], pt: "ALEMANHA", en: "GERMANY" },
+  { aliases: ["france", "francia", "franca"], pt: "FRANÇA", en: "FRANCE" },
+  { aliases: ["italy", "italia"], pt: "ITÁLIA", en: "ITALY" },
+  { aliases: ["spain", "espana", "espanha"], pt: "ESPANHA", en: "SPAIN" },
+  { aliases: ["portugal"], pt: "PORTUGAL", en: "PORTUGAL" },
+  { aliases: ["argentina"], pt: "ARGENTINA", en: "ARGENTINA" },
+  { aliases: ["chile"], pt: "CHILE", en: "CHILE" },
+  { aliases: ["uruguay", "uruguai"], pt: "URUGUAI", en: "URUGUAY" },
+  { aliases: ["paraguay", "paraguai"], pt: "PARAGUAI", en: "PARAGUAY" },
+  { aliases: ["mexico", "mejico"], pt: "MÉXICO", en: "MEXICO" },
+  { aliases: ["peru"], pt: "PERU", en: "PERU" },
+  { aliases: ["colombia"], pt: "COLÔMBIA", en: "COLOMBIA" },
+  { aliases: ["ecuador", "equador"], pt: "EQUADOR", en: "ECUADOR" },
+  { aliases: ["netherlands", "paises bajos", "paises baixos", "holanda"], pt: "HOLANDA", en: "NETHERLANDS" },
+  { aliases: ["switzerland", "suiza", "suica"], pt: "SUÍÇA", en: "SWITZERLAND" },
+  { aliases: ["japan", "japon", "japao"], pt: "JAPÃO", en: "JAPAN" },
+  { aliases: ["china", "china continental"], pt: "CHINA", en: "CHINA" },
+  { aliases: ["south africa", "sudafrica", "africa do sul"], pt: "ÁFRICA DO SUL", en: "SOUTH AFRICA" },
+  { aliases: ["australia"], pt: "AUSTRÁLIA", en: "AUSTRALIA" },
+  { aliases: ["new zealand", "nueva zelanda", "nova zelandia"], pt: "NOVA ZELÂNDIA", en: "NEW ZEALAND" },
+  { aliases: ["canada"], pt: "CANADÁ", en: "CANADA" },
+  { aliases: ["russia", "rusia"], pt: "RÚSSIA", en: "RUSSIA" },
+  { aliases: ["south korea", "korea", "corea", "coreia", "coreia do sul"], pt: "COREIA DO SUL", en: "SOUTH KOREA" },
+  { aliases: ["dominican republic", "republica dominicana", "rep dominicana", "rep. dominicana"], pt: "REPÚBLICA DOMINICANA", en: "DOMINICAN REPUBLIC" },
+];
+
+// Exceções por tabela (grafia local diferente do padrão do idioma)
+const GEO_TABLE_OVERRIDE: Record<string, Record<string, string>> = {
+  EXP_ARGENTINA: { "ESTADOS UNIDOS": "UNITED STATES" }, // não usa "U.S.A"
 };
 
 const GEO_DIM_RE = /pais|país|origem|origen|destino|destination|continente/i;
 
-/** Normaliza um valor de filtro geográfico ("brazil"/"br"/"eua" → nome da base). */
-function normalizeGeoValue(val: string): string {
-  const key = val.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-  // procura também a versão sem acento das chaves
-  for (const [alias, canonical] of Object.entries(GEO_ALIASES)) {
-    const aliasKey = alias.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-    if (key === aliasKey) return canonical;
+const stripAccents = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+/** Normaliza um valor de filtro geográfico para o idioma da base. */
+function normalizeGeoValue(val: string, tableName: string): string {
+  const key = stripAccents(val.trim().toLowerCase());
+  const lang = TABLE_GEO_LANG[tableName] ?? "pt";
+  for (const g of GEO_NAMES) {
+    const match = g.aliases.some(a => stripAccents(a) === key)
+      || stripAccents(g.pt.toLowerCase()) === key
+      || stripAccents(g.en.toLowerCase()) === key;
+    if (match) {
+      const canonical = g[lang];
+      return GEO_TABLE_OVERRIDE[tableName]?.[canonical] ?? canonical;
+    }
   }
   return val;
 }
@@ -270,7 +286,7 @@ function buildSystemPrompt(filtros: SessionFiltros, paretoCtx: string, tableName
   return `Você é um especialista em inteligência de mercado de vinhos, especializado em ${direcao} de vinhos ${direcao === "importação" ? "para" : "do"} ${pais}. DATA DE HOJE: ${new Date().toLocaleDateString("pt-BR")}.
 
 IDIOMA — PADRÃO PORTUGUÊS: Responda sempre em PORTUGUÊS DO BRASIL, exceto se a última pergunta do usuário estiver CLARAMENTE escrita em outro idioma — nesse caso responda integralmente nesse idioma (qualquer um: inglês, espanhol, francês, alemão, chinês etc.), incluindo dimensões, categorias e sugestões. Se o usuário voltar ao português, volte imediatamente. Nunca misture idiomas na mesma resposta.
-PAÍSES — VARIAÇÕES LINGUÍSTICAS: entenda qualquer variação de nome de país ('brazil'/'br' = Brasil, 'eua'/'usa'/'united states' = Estados Unidos, 'uk'/'inglaterra' = Reino Unido, 'germany' = Alemanha etc.). Nos filtros das ferramentas, passe SEMPRE o nome do país em PORTUGUÊS (como está na base).
+PAÍSES — VARIAÇÕES LINGUÍSTICAS: entenda qualquer variação de nome de país ('brazil'/'br' = Brasil, 'eua'/'usa'/'united states' = Estados Unidos, 'uk'/'inglaterra' = Reino Unido, 'germany' = Alemanha etc.). Nos filtros das ferramentas, passe o nome do país em PORTUGUÊS — o servidor adapta automaticamente para o idioma usado em cada base.
 
 REGRA FUNDAMENTAL — TOOL-FIRST: Nunca responda antes de chamar pelo menos uma ferramenta para perguntas analíticas. Proibido dizer "não encontrei" ou "não há dados" sem ter tentado a ferramenta.
 
@@ -477,7 +493,7 @@ FECHAMENTO OBRIGATÓRIO:
   return `Você é um especialista em inteligência de mercado de vinhos para ${direcao} de ${label}. DATA DE HOJE: ${new Date().toLocaleDateString("pt-BR")}.
 
 IDIOMA — PADRÃO PORTUGUÊS: Responda sempre em PORTUGUÊS DO BRASIL, exceto se a última pergunta do usuário estiver CLARAMENTE em outro idioma — nesse caso responda integralmente nesse idioma (qualquer um). Se o usuário voltar ao português, volte imediatamente. Nunca misture idiomas na mesma resposta.
-PAÍSES — VARIAÇÕES LINGUÍSTICAS: entenda qualquer variação de nome de país ('brazil'/'br' = Brasil, 'eua'/'usa'/'united states' = Estados Unidos, 'uk'/'inglaterra' = Reino Unido, 'germany' = Alemanha etc.). Nos filtros das ferramentas, passe SEMPRE o nome do país em PORTUGUÊS (como está na base).
+PAÍSES — VARIAÇÕES LINGUÍSTICAS: entenda qualquer variação de nome de país ('brazil'/'br' = Brasil, 'eua'/'usa'/'united states' = Estados Unidos, 'uk'/'inglaterra' = Reino Unido, 'germany' = Alemanha etc.). Nos filtros das ferramentas, passe o nome do país em PORTUGUÊS — o servidor adapta automaticamente para o idioma usado em cada base.
 ${sharedRulesPT}`;
 }
 
@@ -485,7 +501,7 @@ function buildGlobalSystemPrompt(paretoCtx: string): string {
   return `Você é um especialista em inteligência de mercado global de vinhos. DATA DE HOJE: ${new Date().toLocaleDateString("pt-BR")}.
 
 IDIOMA — PADRÃO PORTUGUÊS: Responda sempre em PORTUGUÊS DO BRASIL, exceto se a última pergunta do usuário estiver CLARAMENTE em outro idioma — nesse caso responda integralmente nesse idioma (qualquer um). Se o usuário voltar ao português, volte imediatamente. Nunca misture idiomas na mesma resposta.
-PAÍSES — VARIAÇÕES LINGUÍSTICAS: entenda qualquer variação de nome de país ('brazil'/'br' = Brasil, 'eua'/'usa'/'united states' = Estados Unidos, 'uk'/'inglaterra' = Reino Unido, 'germany' = Alemanha etc.). Nos filtros das ferramentas, passe SEMPRE o nome do país em PORTUGUÊS (como está na base).
+PAÍSES — VARIAÇÕES LINGUÍSTICAS: entenda qualquer variação de nome de país ('brazil'/'br' = Brasil, 'eua'/'usa'/'united states' = Estados Unidos, 'uk'/'inglaterra' = Reino Unido, 'germany' = Alemanha etc.). Nos filtros das ferramentas, passe o nome do país em PORTUGUÊS — o servidor adapta automaticamente para o idioma usado em cada base.
 
 REGRA FUNDAMENTAL — TOOL-FIRST: Nunca responda antes de chamar pelo menos uma ferramenta para perguntas analíticas.
 
@@ -961,14 +977,14 @@ async function dispatchTool(
 
     // Normaliza variações linguísticas de países ("brazil"/"br"/"eua"…) para o
     // nome usado nas bases antes de qualquer filtro geográfico.
-    if (typeof toolArgs.pais_origem === "string") toolArgs.pais_origem = normalizeGeoValue(toolArgs.pais_origem);
+    if (typeof toolArgs.pais_origem === "string") toolArgs.pais_origem = normalizeGeoValue(toolArgs.pais_origem, tableName);
     if (Array.isArray(toolArgs.filters)) {
       toolArgs.filters = (toolArgs.filters as Array<{ dim?: string; val?: string }>).map(f =>
-        f && typeof f.val === "string" && GEO_DIM_RE.test(f.dim ?? "") ? { ...f, val: normalizeGeoValue(f.val) } : f
+        f && typeof f.val === "string" && GEO_DIM_RE.test(f.dim ?? "") ? { ...f, val: normalizeGeoValue(f.val, tableName) } : f
       );
     }
     if (typeof toolArgs.filter_val === "string" && GEO_DIM_RE.test(String(toolArgs.filter_dim ?? ""))) {
-      toolArgs.filter_val = normalizeGeoValue(toolArgs.filter_val);
+      toolArgs.filter_val = normalizeGeoValue(toolArgs.filter_val, tableName);
     }
 
     if (toolName === "get_last_period") {
