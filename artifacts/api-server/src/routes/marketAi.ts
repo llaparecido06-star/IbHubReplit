@@ -1549,8 +1549,15 @@ async function saveMessages(sessionId: string, userContent: string, assistantCon
   ]);
 }
 
-async function loadHistory(sessionId: string): Promise<OpenAI.Chat.ChatCompletionMessageParam[]> {
+async function loadHistory(sessionId: string, userId: string): Promise<OpenAI.Chat.ChatCompletionMessageParam[]> {
   if (!sessionId) return [];
+  // Ownership: só carrega histórico se a sessão pertencer ao usuário autenticado
+  const { data: owner } = await supabaseAdmin
+    .from("market_ai_sessions")
+    .select("user_id")
+    .eq("id", sessionId)
+    .maybeSingle();
+  if (!owner || (owner as any).user_id !== userId) return [];
   const { data } = await supabaseAdmin
     .from("market_ai_messages")
     .select("role, content")
@@ -1868,7 +1875,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     }
 
     // ── Carregar histórico ───────────────────────────────────────────────────
-    const history = session_id ? await loadHistory(session_id) : [];
+    const history = session_id ? await loadHistory(session_id, userId) : [];
 
     // ── Detectar idioma ──────────────────────────────────────────────────────
     const langMsg = forcedLangMsg(question);

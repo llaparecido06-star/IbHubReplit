@@ -1,0 +1,69 @@
+# Base: Importação República Dominicana (`IMP_REPDOMINICANA`)
+
+> Única base do sistema com dimensão **Cor** entre as IMP dedicadas (case misto: "Cor").
+
+## Identidade
+
+| Campo | Valor |
+|---|---|
+| Tabela | `"IMP_REPDOMINICANA"` |
+| Direção | Importação (Rep. Dominicana = destino) |
+| Origem dos dados | Alfândega dominicana (DGA) |
+| Coluna de produto | `"TIPO"` |
+| Entidade principal do Pareto | `"IMPORTADOR"` |
+| Dimensão padrão da IA | `importador` |
+| **Idioma padrão** | **Espanhol** |
+
+## Conversão da tabela em números
+
+| Métrica | Coluna | Cast |
+|---|---|---|
+| Faturamento | `"FOB U$S"` | text → `REPLACE(col,',','.')::numeric` |
+| Volume | `"CXS - 9L"` (com espaços) | `NULLIF(TRIM())::numeric` |
+| Ano | `"ANO"` | integer direto |
+| Mês | `"MES"` | `_mes_num("MES")` |
+| Preço médio | `SUM(FOB) / SUM(CXS-9L)` | USD/C9L |
+
+## RPCs
+
+`market_ai_pareto_imp_repdominicana` · `market_ai_aggregates_imp_repdominicana` · `market_ai_filtered_imp_repdominicana` · `market_ai_distinct_tipos_imp_repdominicana`
+
+## Dimensões que a IA enxerga
+
+| Dimensão | Coluna física |
+|---|---|
+| `importador` | `"IMPORTADOR"` |
+| `fornecedor` | `"FORNECEDOR"` |
+| `pais_origem` | `"PAIS ORIGEM"` |
+| `tipo` | `"TIPO"` |
+| `cor` | `"Cor"` ⚠️ case misto — **exclusiva desta IMP** |
+| `segmento` | `"SEG PREÇO"` |
+
+## Ferramentas da IA
+
+`get_market_data` · `get_filtered_data` · `get_cross_dimension_data` · `get_last_period`
+
+## O que esta base responde
+
+- Ranking de importadores dominicanos
+- Origens (Espanha, Chile, França, Itália…)
+- **Mix por cor** (tinto/branco/rosé) — diferencial desta base
+- Fornecedores, tipos, segmentos, cruzamentos
+
+## O que esta base NÃO responde
+
+- Marca/rótulo (só IMP_EQUADOR e IMP_PERU), uva, formato de garrafa
+- Séries mensais / YoY avançado → sugerir base Brasil ou Global
+
+## Regras de resposta específicas
+
+1. **Responder en español** por padrão.
+2. Empresas: só share%.
+3. Ranking por volume → rank_by="volume", dimension="importador".
+4. "¿Qué colores importa X?" → get_cross_dimension_data(filter_dim="importador", target_dim="cor").
+5. Preço médio só quando perguntado.
+
+## Armadilhas conhecidas
+
+- `"Cor"` em case misto no meio de colunas MAIÚSCULAS — `"COR"` sem aspas exatas falha silenciosamente.
+- Nome da tabela longo — atenção ao sufixo `repdominicana` nas RPCs (sem separador).

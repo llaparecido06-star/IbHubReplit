@@ -1,0 +1,70 @@
+# Base: Importação Colômbia (`IMP_COLOMBIA`)
+
+> Base dedicada hispânica de importação — padrão das IMP (importador + fornecedor + origem).
+
+## Identidade
+
+| Campo | Valor |
+|---|---|
+| Tabela | `"IMP_COLOMBIA"` |
+| Direção | Importação (Colômbia = destino) |
+| Origem dos dados | Alfândega colombiana (DIAN) |
+| Coluna de produto | `"TIPO"` |
+| Entidade principal do Pareto | `"IMPORTADOR"` |
+| Dimensão padrão da IA | `importador` |
+| **Idioma padrão** | **Espanhol** |
+
+## Conversão da tabela em números
+
+| Métrica | Coluna | Cast |
+|---|---|---|
+| Faturamento | `"FOB U$S"` | text → `REPLACE(col,',','.')::numeric` |
+| Volume | `"CXS - 9L"` (**com espaços**) | `NULLIF(TRIM())::numeric` |
+| Ano | `"ANO"` | integer direto |
+| Mês | `"MES"` (sem acento) | `_mes_num("MES")` |
+| Preço médio | `SUM(FOB) / SUM(CXS-9L)` | USD/C9L |
+
+## RPCs
+
+`market_ai_pareto_imp_colombia` · `market_ai_aggregates_imp_colombia` · `market_ai_filtered_imp_colombia` · `market_ai_distinct_tipos_imp_colombia`
+
+## Dimensões que a IA enxerga
+
+| Dimensão | Coluna física |
+|---|---|
+| `importador` | `"IMPORTADOR"` |
+| `fornecedor` | `"FORNECEDOR"` (empresa exportadora de origem) |
+| `pais_origem` | `"PAIS ORIGEM"` |
+| `tipo` | `"TIPO"` |
+| `segmento` | `"SEG FOB"` |
+
+## Ferramentas da IA
+
+`get_market_data` · `get_filtered_data` · `get_cross_dimension_data` · `get_last_period`
+
+## O que esta base responde
+
+- Ranking de importadores colombianos
+- De onde a Colômbia importa (Chile, Argentina, Espanha…)
+- Fornecedores (exportadores de origem) que abastecem o mercado
+- Mix de tipos e segmentos de preço, cruzamentos
+
+## O que esta base NÃO responde
+
+- Marca/rótulo (só IMP_EQUADOR e IMP_PERU têm dimensão marcas)
+- Cor do vinho (só IMP_REPDOMINICANA tem)
+- Uva, safra, canal de venda
+- Séries mensais / YoY avançado → sugerir base Brasil ou Global
+
+## Regras de resposta específicas
+
+1. **Responder en español** por padrão.
+2. Importadores e fornecedores (empresas): só share% — sem valores absolutos.
+3. Ranking por volume → rank_by="volume", dimension="importador".
+4. Preço médio só quando perguntado.
+5. "¿De qué país es X?" → get_cross_dimension_data(filter_dim="importador", filter_val=X, target_dim="pais_origem").
+
+## Armadilhas conhecidas
+
+- `"CXS - 9L"` tem espaços ao redor do hífen — igual Panamá/Rep. Dominicana, diferente de Peru (`"CX - 9L"`) e México (`"CXS-9L"`).
+- FOB grafado `"FOB U$S"` (padrão das IMP) — inverso das EXP (`"U$S FOB"`).

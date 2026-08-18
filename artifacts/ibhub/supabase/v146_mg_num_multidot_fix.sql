@@ -184,3 +184,30 @@ LANGUAGE sql STABLE SET statement_timeout = '120s' AS $$
 $$;
 REVOKE ALL ON FUNCTION market_global_time_series(text,text[],int) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION market_global_time_series(text,text[],int) TO service_role;
+
+-- ── 6) market_global_anos (chamada pelo servidor mas inexistente no banco) ────
+CREATE OR REPLACE FUNCTION market_global_anos(
+  p_pais_base text DEFAULT NULL,
+  p_direcao   text DEFAULT NULL
+) RETURNS TABLE(ano int)
+LANGUAGE sql STABLE SET statement_timeout = '120s' AS $$
+  SELECT DISTINCT _mg_int(("ANO")::text) AS ano
+  FROM market_global
+  WHERE _mg_int(("ANO")::text) IS NOT NULL
+    AND (p_pais_base IS NULL OR upper("país base") = upper(p_pais_base))
+    AND (p_direcao   IS NULL OR upper("IMP/EXP")   = upper(p_direcao))
+  ORDER BY 1 DESC;
+$$;
+REVOKE ALL ON FUNCTION market_global_anos(text,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION market_global_anos(text,text) TO service_role;
+
+-- ── 7) market_global_last_period (a versão atual estoura timeout) ─────────────
+CREATE OR REPLACE FUNCTION market_global_last_period()
+RETURNS TABLE(ano_min int, ano_max int)
+LANGUAGE sql STABLE SET statement_timeout = '120s' AS $$
+  SELECT MIN(_mg_int(("ANO")::text)), MAX(_mg_int(("ANO")::text))
+  FROM market_global
+  WHERE _mg_int(("ANO")::text) IS NOT NULL;
+$$;
+REVOKE ALL ON FUNCTION market_global_last_period() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION market_global_last_period() TO service_role;
