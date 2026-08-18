@@ -525,7 +525,7 @@ function MercadoIAPageInner() {
 
   // ── Shared: IA side panel (desktop only) ──────────────────────────────────
   const iaPanel = (
-    <div style={{ width: 210, flexShrink: 0, position: "sticky", top: 76, alignSelf: "flex-start", backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14, overflow: "hidden" }}>
+    <div style={{ width: 210, flexShrink: 0, position: "sticky", top: 76, alignSelf: "flex-start", backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14, overflow: "hidden", maxHeight: "calc(100vh - 116px)", display: "flex", flexDirection: "column" }}>
       <div style={{ padding: "16px 14px 12px", borderBottom: `1px solid ${BORDER}` }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
           <span style={{ fontSize: 20 }}>🧠</span>
@@ -550,7 +550,7 @@ function MercadoIAPageInner() {
           </button>
         )}
       </div>
-      <div style={{ maxHeight: "calc(100vh - 300px)", overflowY: "auto" }}>
+      <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
         <div style={{ padding: "10px 14px 4px", fontSize: 11, fontWeight: 700, color: MUTED, textTransform: "uppercase", letterSpacing: 0.8 }}>Histórico</div>
         {sessions.length === 0
           ? <div style={{ padding: "6px 14px 12px", fontSize: 13, color: MUTED }}>Nenhuma sessão ainda</div>
