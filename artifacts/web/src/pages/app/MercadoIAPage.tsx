@@ -374,10 +374,13 @@ function MercadoIAPageInner() {
     setQuestion("");
     try {
       const sess = await getCachedSession();
+      // Timeout de 120s — sem isso, uma conexão pendurada (ex.: servidor
+      // reiniciando) deixa o chat travado no "pensando" para sempre.
       const res  = await fetch(`${api}/market-ai/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${sess?.access_token}` },
         body: JSON.stringify({ session_id: sessionId, question: q, filtros }),
+        signal: AbortSignal.timeout(120_000),
       });
       const data = await res.json() as any;
       if (res.status === 402) { setShowShop(true); setMessages(p => p.filter(m => m.id !== userMsg.id)); return; }

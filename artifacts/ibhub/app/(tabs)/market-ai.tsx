@@ -254,7 +254,7 @@ function MarketAIScreenInner() {
           Authorization:   `Bearer ${session.access_token}`,
         },
         body: JSON.stringify({ session_id: sessionId, question: q, filtros }),
-      });
+      }, 120_000); // respostas da IA podem levar bem mais que os 15s padrão
       const data = await res.json() as {
         answer:            string;
         suggestions:       string[];
