@@ -10,11 +10,17 @@
  */
 
 import { createClient } from "@supabase/supabase-js";
+import OpenAI from "openai";
 
 const supabaseAdmin = createClient(
   process.env.EXPO_PUBLIC_SUPABASE_URL ?? "",
   process.env.SUPABASE_SERVICE_ROLE_KEY ?? "",
 );
+
+const openai = new OpenAI({
+  apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY ?? process.env.OPENAI_API_KEY,
+  baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL ?? undefined,
+});
 
 // ── Colunas de período por tabela (verificadas no banco) ─────────────────────
 // mes: valores no formato "A - JAN" / "E-MAI" — a letra (A..L) dá o nº do mês.
@@ -199,6 +205,86 @@ export function buildBaseIntro(tableName: string, label: string, cov: BaseCovera
   }
   if (p.observacoes) linhas.push(`ℹ️ ${p.observacoes}`);
   return linhas.join("\n");
+}
+
+// ── Tradução da intro (idiomas suportados pelo app) ──────────────────────────
+// pt-BR é o texto master; es/en/fr/it são traduzidos via IA e cacheados em
+// memória. Idioma fora da lista → mantém português.
+const INTRO_LANGS: Record<string, string> = {
+  es: "espanhol", en: "inglês", fr: "francês", it: "italiano",
+};
+const introCache = new Map<string, { at: number; text: string }>();
+const introInflight = new Map<string, Promise<string>>();
+const INTRO_TTL_MS = 24 * 60 * 60 * 1000; // 24 h
+
+/** "pt-BR" → "pt", "EN-us" → "en". */
+export function normalizeIntroLang(raw: unknown): string {
+  return String(raw ?? "").trim().toLowerCase().split("-")[0];
+}
+
+/**
+ * Traduz a intro para um idioma suportado (es/en/fr/it), com cache em memória.
+ * Chaves são limitadas (nº de bases × 4 idiomas), então o custo é contido mesmo
+ * sendo um endpoint público. Em erro, devolve o texto em português.
+ */
+export async function translateIntro(intro: string, lang: string, cacheKey: string): Promise<string> {
+  const l = normalizeIntroLang(lang);
+  const idioma = INTRO_LANGS[l];
+  if (!idioma) return intro;
+
+  const key = `${cacheKey}:${l}`;
+  const cached = introCache.get(key);
+  if (cached && Date.now() - cached.at < INTRO_TTL_MS) return cached.text;
+
+  const inflight = introInflight.get(key);
+  if (inflight) return inflight;
+
+  const job = (async () => {
+    try {
+      const r = await openai.chat.completions.create({
+        model: "gpt-4o-mini",
+        temperature: 0,
+        messages: [
+          { role: "system", content: `Traduza a mensagem a seguir do português para ${idioma}. Preserve EXATAMENTE a formatação markdown (negritos, emojis, quebras de linha), números, anos e siglas (FOB, CIF, C9L, NCM, HTS, US$). Responda SOMENTE com a tradução.` },
+          { role: "user", content: intro },
+        ],
+      });
+      const text = r.choices[0]?.message?.content?.trim();
+      if (!text) return intro;
+      introCache.set(key, { at: Date.now(), text });
+      return text;
+    } catch {
+      return intro;
+    } finally {
+      introInflight.delete(key);
+    }
+  })();
+  introInflight.set(key, job);
+  return job;
+}
+
+// ── Detecção simples de idioma (pt/es/en/fr/it) por stopwords ────────────────
+const LANG_HINTS: Record<string, string[]> = {
+  pt: ["não", "que", "como", "qual", "quais", "mais", "para", "preço", "ano", "país", "vinho", "importações", "exportações", "é", "dos", "das", "então", "você"],
+  es: ["qué", "cuál", "cuáles", "cómo", "más", "precio", "año", "país", "vino", "importaciones", "exportaciones", "los", "las", "del", "por", "es", "y"],
+  en: ["what", "which", "how", "the", "price", "year", "country", "wine", "imports", "exports", "top", "most", "and", "of", "in", "is", "are"],
+  fr: ["quel", "quels", "quelle", "comment", "prix", "année", "pays", "vin", "importations", "exportations", "les", "des", "est", "pour", "plus", "et"],
+  it: ["quale", "quali", "come", "prezzo", "anno", "paese", "vino", "importazioni", "esportazioni", "gli", "dei", "delle", "sono", "più", "che", "perché"],
+};
+
+/** Detecta o idioma predominante de um texto. Retorna "" se inconclusivo. */
+export function detectLangFromText(text: string): string {
+  const words = text.toLowerCase().normalize("NFC").split(/[^\p{L}$]+/u).filter(Boolean);
+  if (words.length < 2) return "";
+  const set = new Map<string, number>();
+  for (const w of words) set.set(w, (set.get(w) ?? 0) + 1);
+  let best = ""; let bestScore = 0;
+  for (const [lang, hints] of Object.entries(LANG_HINTS)) {
+    let score = 0;
+    for (const h of hints) score += set.get(h) ?? 0;
+    if (score > bestScore) { bestScore = score; best = lang; }
+  }
+  return bestScore >= 2 ? best : "";
 }
 
 /** Bloco injetado no system prompt: cobertura + regras de blindagem. */

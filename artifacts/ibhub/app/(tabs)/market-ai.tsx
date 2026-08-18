@@ -18,6 +18,7 @@ import { useColors } from "@/hooks/useColors";
 import { useAuth } from "@/context/AuthContext";
 import { API_URL } from "@/constants/backendConfig";
 import { guardedFetch } from "@/services/api/_shared";
+import i18n from "@/i18n";
 import MarketAiComingSoon from "@/components/MarketAiComingSoon";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -309,9 +310,10 @@ function MarketAIScreenInner() {
   const loadBaseIntro = useCallback(async () => {
     const seq = ++introSeqRef.current;
     try {
-      const qs = filtros.source === "global"
+      const qs = (filtros.source === "global"
         ? "source=global"
-        : `pais=${encodeURIComponent(filtros.pais)}&direcao=${encodeURIComponent(filtros.direcao)}`;
+        : `pais=${encodeURIComponent(filtros.pais)}&direcao=${encodeURIComponent(filtros.direcao)}`)
+        + `&lang=${encodeURIComponent(i18n.language || "pt-BR")}`;
       const res  = await guardedFetch(`${API_URL}/market-ai/base-info?${qs}`);
       const data = await res.json() as { intro?: string };
       if (data.intro && seq === introSeqRef.current) {

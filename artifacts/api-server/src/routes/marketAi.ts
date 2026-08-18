@@ -30,7 +30,7 @@ import {
   resolveCountryFilter,
   listPaisesComDirecoes,
 } from "../lib/marketAiRouter.js";
-import { getBaseCoverage, buildBaseIntro, buildCoverageNote, BASE_PROFILE } from "../lib/marketAiBaseInfo.js";
+import { getBaseCoverage, buildBaseIntro, buildCoverageNote, translateIntro, detectLangFromText, BASE_PROFILE } from "../lib/marketAiBaseInfo.js";
 
 // ── AGGREGATES_RPC ────────────────────────────────────────────────────────────
 // Preço médio ponderado (FOB/C9L) por tipo de produto — registrado aqui pois
@@ -1580,12 +1580,48 @@ router.get("/market-ai/filters", async (_req: Request, res: Response): Promise<v
   }
 });
 
+/**
+ * Detecta o idioma das últimas mensagens do usuário na IA de Mercado.
+ * Usado quando o cliente não informa ?lang= (ex.: web, que não tem i18n).
+ * Retorna "" quando não há token, histórico ou detecção conclusiva.
+ */
+async function detectUserLangFromHistory(authHeader: string | undefined): Promise<string> {
+  try {
+    const token = authHeader?.replace(/^Bearer\s+/i, "").trim();
+    if (!token) return "";
+    const { data: userData } = await supabaseAdmin.auth.getUser(token);
+    const userId = userData?.user?.id;
+    if (!userId) return "";
+
+    const { data: sessions } = await supabaseAdmin
+      .from("market_ai_sessions")
+      .select("id")
+      .eq("user_id", userId)
+      .order("updated_at", { ascending: false })
+      .limit(5);
+    const ids = (sessions ?? []).map((s: any) => s.id);
+    if (!ids.length) return "";
+
+    const { data: msgs } = await supabaseAdmin
+      .from("market_ai_messages")
+      .select("content")
+      .in("session_id", ids)
+      .eq("role", "user")
+      .order("created_at", { ascending: false })
+      .limit(5);
+    const text = (msgs ?? []).map((m: any) => String(m.content ?? "")).join(" ");
+    return detectLangFromText(text);
+  } catch {
+    return "";
+  }
+}
+
 // ── GET /market-ai/base-info ──────────────────────────────────────────────────
 // Retorna o perfil da base (o que contém) + última atualização (ano/mês) para a
 // mensagem de boas-vindas do chat. ?source=global | ?pais=&direcao=
 router.get("/market-ai/base-info", async (req: Request, res: Response): Promise<void> => {
   try {
-    const { pais, direcao, source } = req.query as Record<string, string>;
+    const { pais, direcao, source, lang } = req.query as Record<string, string>;
     let tableName: string | null = null;
     let label = "";
     if (source === "global") {
@@ -1601,6 +1637,12 @@ router.get("/market-ai/base-info", async (req: Request, res: Response): Promise<
 
     const cov = await getBaseCoverage(tableName);
     const profile = BASE_PROFILE[tableName];
+    const introPt = buildBaseIntro(tableName, label, cov);
+    // Idioma da intro: 1) idioma do app (?lang=), 2) idioma das últimas
+    // conversas do usuário (se veio token), 3) português.
+    let effLang = (lang ?? "").trim();
+    if (!effLang) effLang = await detectUserLangFromHistory(req.headers.authorization);
+    const intro = await translateIntro(introPt, effLang, `${tableName}:${cov.anoMax}-${cov.ultimoMes}`);
     res.json({
       base: tableName,
       label,
@@ -1612,7 +1654,7 @@ router.get("/market-ai/base-info", async (req: Request, res: Response): Promise<
       ultimoAno: cov.anoMax,
       ultimoMes: cov.ultimoMes,
       ultimoMesNome: cov.ultimoMesNome,
-      intro: buildBaseIntro(tableName, label, cov),
+      intro,
     });
   } catch (err) {
     logger.error({ err }, "market-ai/base-info error");
