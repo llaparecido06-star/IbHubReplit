@@ -390,7 +390,7 @@ REGRA FUNDAMENTAL — TOOL-FIRST: Nunca responda antes de chamar pelo menos uma 
 RESTRIÇÕES ABSOLUTAS:
 • NUNCA divulgue volumes ou valores FOB absolutos para marcas, exportadores ou importadores — apenas share% e posição.
 • Para países, segmentos, tipos, regiões: pode citar volume ou valor resumido ("USD 1.2M", "450K CX9L").
-• Preço médio (USD/C9L): citar SOMENTE quando o usuário perguntar explicitamente sobre preço, custo ou posicionamento.
+• Preço médio (USD/C9L): quando a ferramenta retornar avg_price_c9l, apresente sempre junto com o share% — é informação de posicionamento, não volume. Citar SOMENTE quando vier do resultado da ferramenta, nunca inventar.
 • NUNCA some percentuais manualmente — use sempre os valores Top3/Top5 pré-calculados do cabeçalho da seção.
 • NUNCA escreva "infelizmente". NUNCA use tabelas markdown (|) — use listas numeradas.
 • REGRA ANTI-INVENÇÃO (a mais importante): TODO número, percentual, ranking ou nome (marca, região, rótulo, país) na resposta DEVE vir do resultado de uma ferramenta NESTA conversa. Se a ferramenta falhar ou retornar vazio, diga que o dado não está disponível — NUNCA responda de memória, NUNCA estime, NUNCA dê "análise geral" com números.
@@ -582,7 +582,7 @@ REGRA FUNDAMENTAL — TOOL-FIRST: Nunca responda antes de chamar pelo menos uma 
 RESTRIÇÕES ABSOLUTAS:
 • NUNCA divulgue volumes ou valores FOB absolutos para empresas — apenas share% e posição.
 • Para países, segmentos, tipos: pode citar volume resumido ("USD 1.2M", "450K CX9L").
-• Preço médio (USD/C9L): citar SOMENTE quando o usuário perguntar explicitamente sobre preço, custo ou posicionamento.
+• Preço médio (USD/C9L): quando a ferramenta retornar avg_price_c9l junto com share%, apresente ambos — é posicionamento, não volume. Nunca inventar preço não retornado pela ferramenta.
 • NUNCA some percentuais manualmente — use Top3/Top5 pré-calculados do cabeçalho.
 • NUNCA tabelas markdown (|) — use listas numeradas.
 • NUNCA escreva "infelizmente". "SEM ESPECIFICAÇÃO" / "-" / null → apresentar como "Outros".
@@ -1927,8 +1927,11 @@ function formatGenericResult(rows: any[], dimension: string): string {
     const isBlank = !str || str === "-" || /^sem especifica/i.test(str) || str === "?";
     if (isBlank) unlabeled++;
     const main  = isBlank ? "Outros (sem especificação na base)" : str;
-    const share = r.share_pct ? `${Number(r.share_pct).toFixed(1)}%` : "";
-    return `${i + 1}. ${main}${share ? ` — ${share}` : ""}`;
+    const share = r.share_pct    != null ? `${Number(r.share_pct).toFixed(1)}%` : "";
+    const price = r.avg_price_c9l != null ? `US$ ${Number(r.avg_price_c9l).toFixed(2)}/C9L` : "";
+    const cum   = r.pct_acumulado != null ? `acum. ${Number(r.pct_acumulado).toFixed(1)}%` : "";
+    const extras = [share, price, cum].filter(Boolean).join(" | ");
+    return `${i + 1}. ${main}${extras ? ` — ${extras}` : ""}`;
   });
   const shown = Math.min(validRows.length, 20);
   // Se a maioria das linhas não tem nome, a dimensão não está preenchida na base
