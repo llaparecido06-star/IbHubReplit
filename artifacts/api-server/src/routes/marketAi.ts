@@ -1060,11 +1060,14 @@ const retailTools: OpenAI.Chat.ChatCompletionTool[] = [
       parameters: {
         type: "object",
         properties: {
-          group_by:    { type: "string", enum: ["categoria", "tipo", "pais_origem", "marca", "fabricante", "segmento", "nac_imp"] },
-          categoria:   { type: "string" },
-          pais_origem: { type: "string" },
-          nac_imp:     { type: "string" },
-          top_n:       { type: "integer", description: "Padrão 15" },
+          group_by:     { type: "string", enum: ["categoria", "tipo", "pais_origem", "marca", "fabricante", "segmento", "nac_imp", "tam_garrafa"] },
+          categoria:    { type: "string", description: "VINHO | ESPUMANTE | CHAMPAGNE | SIDRA" },
+          tipo:         { type: "string", description: "VINHO TINTO | VINHO BRANCO | VINHO OUTROS (só para categoria=VINHO)" },
+          pais_origem:  { type: "string" },
+          nac_imp:      { type: "string", description: "Importado | Nacional" },
+          fabricante:   { type: "string", description: "Nome do fabricante/produtor (ex: Concha y Toro, Aurora)" },
+          tam_garrafa:  { type: "number", description: "Tamanho em ml (ex: 750, 375, 1500)" },
+          top_n:        { type: "integer", description: "Padrão 15" },
         },
         required: ["group_by"],
       },
@@ -1476,11 +1479,13 @@ async function queryRetailStats(args: any): Promise<string> {
   // ── Caminho preferido: agregação no banco (base inteira) via RPC v147 ──────
   const { data: rpcData, error: rpcErr } = await supabaseAdmin.rpc("market_retail_stats", {
     p_group_by:    groupBy,
-    p_categoria:   args.categoria   ?? null,
-    p_pais_origem: args.pais_origem ?? null,
-    p_nac_imp:     args.nac_imp     ?? null,
-    p_tipo:        args.tipo        ?? null,
-    p_top_n:       args.top_n       ?? 15,
+    p_categoria:   args.categoria    ?? null,
+    p_pais_origem: args.pais_origem  ?? null,
+    p_nac_imp:     args.nac_imp      ?? null,
+    p_tipo:        args.tipo         ?? null,
+    p_fabricante:  args.fabricante   ?? null,
+    p_tam_garrafa: args.tam_garrafa  ?? null,
+    p_top_n:       args.top_n        ?? 15,
   });
   if (!rpcErr) {
     if (!rpcData || (rpcData as any[]).length === 0) return emptyResultMsg();
@@ -1515,22 +1520,25 @@ async function queryRetailStats(args: any): Promise<string> {
   if (allRows.length === 0) return emptyResultMsg();
 
   // Aggregate by group
-  const groups = new Map<string, { precos: number[]; itens: number }>();
+  // PRECO RETAIL = valor total da linha (não por garrafa); preço correto = SUM(preco) / SUM(garrafas)
+  const groups = new Map<string, { totalPreco: number; totalGarrafas: number }>();
   for (const row of allRows) {
     const key = String(row[col.replace(/"/g, "")] ?? "Outros");
-    if (!groups.has(key)) groups.set(key, { precos: [], itens: 0 });
+    if (!groups.has(key)) groups.set(key, { totalPreco: 0, totalGarrafas: 0 });
     const g = groups.get(key)!;
-    const p = retailNum(row["PRECO RETAIL"]);
-    if (!isNaN(p) && p > 0) g.precos.push(p);
+    const preco    = retailNum(row["PRECO RETAIL"]);
     const garrafas = retailNum(row["GARRAFAS"]);
-    g.itens += !isNaN(garrafas) && garrafas > 0 ? garrafas : 1;
+    if (!isNaN(preco) && preco > 0 && !isNaN(garrafas) && garrafas > 0) {
+      g.totalPreco    += preco;
+      g.totalGarrafas += garrafas;
+    }
   }
 
   const sorted = [...groups.entries()]
     .map(([name, g]) => ({
       name,
-      precoMedio: g.precos.length ? g.precos.reduce((a, b) => a + b, 0) / g.precos.length : 0,
-      itens: g.itens,
+      precoMedio: g.totalGarrafas > 0 ? g.totalPreco / g.totalGarrafas : 0,
+      itens: g.totalGarrafas,
     }))
     .sort((a, b) => b.itens - a.itens)
     .slice(0, args.top_n ?? 15);
