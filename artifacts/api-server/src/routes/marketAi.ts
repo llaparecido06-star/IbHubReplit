@@ -1637,6 +1637,22 @@ async function queryGlobalLastPeriod(): Promise<string> {
 async function queryGenericBrasilTool(toolName: string, args: any, tableName: string, filtros: SessionFiltros): Promise<string> {
   // For tools not yet individually implemented, fall back to get_filtered_data style
   if (toolName === "get_cross_dimension_data" || toolName === "search_entity") {
+    // For brasil_imports, redirect through get_filtered_data so the dedicated RPC
+    // (market_brasil_imports_filtered) is used — it has the dmap that maps logical
+    // dimension names ("distribuidor") to physical column names ("PROVÁVEL DISTRIBUIDOR").
+    // Direct queryFilteredData doesn't know about these mappings and fails with
+    // "column IMPORTADOR does not exist" etc.
+    if (tableName === "market_brasil_imports") {
+      return await dispatchTool("get_filtered_data", {
+        dimension: args.target_dim ?? args.dim,
+        filters: args.filter_dim ? [{ dim: args.filter_dim, val: args.filter_val }] : [],
+        ano: args.ano,
+        mes: args.mes,
+        mes_fim: args.mes_fim,
+        top_n: args.top_n,
+        rank_by: args.rank_by,
+      }, tableName, filtros);
+    }
     return await queryFilteredData(tableName, {
       dimension: args.target_dim ?? args.dim,
       filters: args.filter_dim ? [{ dim: args.filter_dim, val: args.filter_val }] : [],
@@ -2452,7 +2468,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         const { credits_remaining, credits_total } = await consumeIaCredit(userId);
         res.json({ answer: aiAnswer, suggestions: extractSuggestions(aiAnswer), session_id: finalSessionId, credits_remaining, credits_total });
       } else {
-        res.json({ answer: aiAnswer, suggestions: [], session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
+        res.json({ answer: aiAnswer, suggestions: extractSuggestions(aiAnswer), session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
       }
       return;
     }
@@ -2529,7 +2545,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         const { credits_remaining, credits_total } = await consumeIaCredit(userId);
         res.json({ answer: aiAnswer, suggestions: extractSuggestions(aiAnswer), session_id: finalSessionId, credits_remaining, credits_total });
       } else {
-        res.json({ answer: aiAnswer, suggestions: [], session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
+        res.json({ answer: aiAnswer, suggestions: extractSuggestions(aiAnswer), session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
       }
       return;
     }
@@ -2673,8 +2689,8 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       const { credits_remaining, credits_total } = await consumeIaCredit(userId);
       res.json({ answer: aiAnswer, suggestions: extractSuggestions(aiAnswer), session_id: finalSessionId, credits_remaining, credits_total });
     } else {
-      // Free response or tool-only-failures — no credit charge
-      res.json({ answer: aiAnswer, suggestions: [], session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
+      // Free response or tool-only-failures — no credit charge, but still send suggestions
+      res.json({ answer: aiAnswer, suggestions: extractSuggestions(aiAnswer), session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
     }
 
   } catch (err) {

@@ -416,7 +416,7 @@ function MercadoIAPageInner() {
       if (data.error) { setMessages(p => [...p, { id: Date.now().toString(), role: "assistant", content: `⚠️ ${data.error}`, suggestions: [] }]); return; }
       setSessionId(data.session_id);
       setCredits({ remaining: data.credits_remaining, total: data.credits_total });
-      setMessages(p => [...p, { id: Date.now().toString() + "_ai", role: "assistant", content: data.answer, suggestions: data.suggestions ?? parseSuggestions(data.answer) }]);
+      setMessages(p => [...p, { id: Date.now().toString() + "_ai", role: "assistant", content: data.answer, suggestions: data.suggestions?.length ? data.suggestions : parseSuggestions(data.answer) }]);
       loadSessions();
     } catch {
       setMessages(p => [...p, { id: Date.now().toString(), role: "assistant", content: "⚠️ Erro de conexão. Tente novamente.", suggestions: [] }]);
