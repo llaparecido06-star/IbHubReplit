@@ -13,7 +13,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { Feather } from "@/components/ui/Icon";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth, supabase } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
 import { changeLocale, LOCALE_STORAGE_KEY } from "@/i18n";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -67,6 +67,11 @@ export default function SettingsScreen() {
     setSelectedLang(code);
     setLangOpen(false);
     await changeLocale(code);
+    // Persist to DB so the AI and other sessions use the correct language
+    if (profile?.id) {
+      const canonicalCode = code === "pt-BR" ? "pt" : code;
+      await supabase.from("profiles").upsert({ id: profile.id, lang: canonicalCode }, { onConflict: "id" });
+    }
   };
 
   const name      = profile?.full_name ?? t("common.user_fallback");

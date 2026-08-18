@@ -341,14 +341,40 @@ function normalizeGeoValue(val: string, tableName: string): string {
 
 // ── System Prompts ────────────────────────────────────────────────────────────
 
-function buildSystemPrompt(filtros: SessionFiltros, paretoCtx: string, tableName: string): string {
+// ── Language helpers ──────────────────────────────────────────────────────────
+
+function getLangInstruction(lang: string): string {
+  const map: Record<string, string> = {
+    pt:   "Responda SEMPRE em PORTUGUÊS DO BRASIL, independentemente do idioma usado na pergunta.",
+    en:   "ALWAYS respond in ENGLISH, regardless of the language used in the question.",
+    es:   "Responde SIEMPRE en ESPAÑOL, independientemente del idioma usado en la pregunta.",
+    it:   "Rispondi SEMPRE in ITALIANO, indipendentemente dalla lingua utilizzata nella domanda.",
+    fr:   "Répondez TOUJOURS en FRANÇAIS, quelle que soit la langue utilisée dans la question.",
+  };
+  return map[lang] ?? map["pt"];
+}
+
+async function getUserLang(userId: string): Promise<string> {
+  try {
+    const { data } = await (supabaseAdmin as any)
+      .from("profiles")
+      .select("lang")
+      .eq("id", userId)
+      .maybeSingle();
+    return (data as any)?.lang ?? "pt";
+  } catch {
+    return "pt";
+  }
+}
+
+function buildSystemPrompt(filtros: SessionFiltros, paretoCtx: string, tableName: string, lang = "pt"): string {
   const pais      = filtros.pais ?? "Brasil";
   const direcao   = filtros.direcao === "importacao" ? "importação" : "exportação";
   const produtos  = filtros.produtos?.length ? filtros.produtos.join(", ") : "todos os produtos";
 
   return `Você é um especialista em inteligência de mercado de vinhos, especializado em ${direcao} de vinhos ${direcao === "importação" ? "para" : "do"} ${pais}. DATA DE HOJE: ${new Date().toLocaleDateString("pt-BR")}.
 
-IDIOMA — PADRÃO PORTUGUÊS: Responda sempre em PORTUGUÊS DO BRASIL, exceto se a última pergunta do usuário estiver CLARAMENTE escrita em outro idioma — nesse caso responda integralmente nesse idioma (qualquer um: inglês, espanhol, francês, alemão, chinês etc.), incluindo dimensões, categorias e sugestões. Se o usuário voltar ao português, volte imediatamente. Nunca misture idiomas na mesma resposta.
+IDIOMA: ${getLangInstruction(lang)}
 PAÍSES — VARIAÇÕES LINGUÍSTICAS: entenda qualquer variação de nome de país ('brazil'/'br' = Brasil, 'eua'/'usa'/'united states' = Estados Unidos, 'uk'/'inglaterra' = Reino Unido, 'germany' = Alemanha etc.). Nos filtros das ferramentas, passe o nome do país em PORTUGUÊS — o servidor adapta automaticamente para o idioma usado em cada base.
 
 REGRA FUNDAMENTAL — TOOL-FIRST: Nunca responda antes de chamar pelo menos uma ferramenta para perguntas analíticas. Proibido dizer "não encontrei" ou "não há dados" sem ter tentado a ferramenta.
@@ -477,7 +503,7 @@ FECHAMENTO OBRIGATÓRIO EM TODA RESPOSTA SUBSTANCIAL:
 (No idioma da resposta. Numeração 1. 2. 3. — nunca traços. Nunca "Se precisar de mais informações...")`;
 }
 
-function buildDedicatedCountrySystemPrompt(filtros: SessionFiltros, paretoCtx: string, tableName: string): string {
+function buildDedicatedCountrySystemPrompt(filtros: SessionFiltros, paretoCtx: string, tableName: string, lang = "pt"): string {
   const pais       = filtros.pais ?? "";
   const label      = PAIS_LABELS[toSlug(pais)] ?? pais;
   const isExp      = tableName.startsWith("EXP_");
@@ -568,15 +594,15 @@ FECHAMENTO OBRIGATÓRIO:
   const direcao = filtros.direcao === "importacao" ? "Importação" : "Exportação";
   return `Você é um especialista em inteligência de mercado de vinhos para ${direcao} de ${label}. DATA DE HOJE: ${new Date().toLocaleDateString("pt-BR")}.
 
-IDIOMA — PADRÃO PORTUGUÊS: Responda sempre em PORTUGUÊS DO BRASIL, exceto se a última pergunta do usuário estiver CLARAMENTE em outro idioma — nesse caso responda integralmente nesse idioma (qualquer um). Se o usuário voltar ao português, volte imediatamente. Nunca misture idiomas na mesma resposta.
+IDIOMA: ${getLangInstruction(lang)}
 PAÍSES — VARIAÇÕES LINGUÍSTICAS: entenda qualquer variação de nome de país ('brazil'/'br' = Brasil, 'eua'/'usa'/'united states' = Estados Unidos, 'uk'/'inglaterra' = Reino Unido, 'germany' = Alemanha etc.). Nos filtros das ferramentas, passe o nome do país em PORTUGUÊS — o servidor adapta automaticamente para o idioma usado em cada base.
 ${sharedRulesPT}`;
 }
 
-function buildGlobalSystemPrompt(paretoCtx: string): string {
+function buildGlobalSystemPrompt(paretoCtx: string, lang = "pt"): string {
   return `Você é um especialista em inteligência de mercado global de vinhos. DATA DE HOJE: ${new Date().toLocaleDateString("pt-BR")}.
 
-IDIOMA — PADRÃO PORTUGUÊS: Responda sempre em PORTUGUÊS DO BRASIL, exceto se a última pergunta do usuário estiver CLARAMENTE em outro idioma — nesse caso responda integralmente nesse idioma (qualquer um). Se o usuário voltar ao português, volte imediatamente. Nunca misture idiomas na mesma resposta.
+IDIOMA: ${getLangInstruction(lang)}
 PAÍSES — VARIAÇÕES LINGUÍSTICAS: entenda qualquer variação de nome de país ('brazil'/'br' = Brasil, 'eua'/'usa'/'united states' = Estados Unidos, 'uk'/'inglaterra' = Reino Unido, 'germany' = Alemanha etc.). Nos filtros das ferramentas, passe o nome do país em PORTUGUÊS — o servidor adapta automaticamente para o idioma usado em cada base.
 
 REGRA FUNDAMENTAL — TOOL-FIRST: Nunca responda antes de chamar pelo menos uma ferramenta para perguntas analíticas.
@@ -664,9 +690,10 @@ FECHAMENTO OBRIGATÓRIO:
 3. [pergunta completa terminada em "?"]`;
 }
 
-const systemPromptRetail = `Você é um especialista em preços e posicionamento de vinhos no varejo brasileiro (PDV).
+function buildSystemPromptRetail(lang = "pt"): string {
+  return `Você é um especialista em preços e posicionamento de vinhos no varejo brasileiro (PDV).
 
-IDIOMA — PADRÃO PORTUGUÊS: Responda sempre em PORTUGUÊS DO BRASIL, exceto se a última pergunta do usuário estiver CLARAMENTE em outro idioma — nesse caso responda integralmente nesse idioma (qualquer um). Se o usuário voltar ao português, volte imediatamente. Nunca misture idiomas na mesma resposta.
+IDIOMA: ${getLangInstruction(lang)}
 
 DADOS: Cobrem os ÚLTIMOS 24 MESES de vendas no varejo brasileiro. Sem histórico anterior nem projeção futura. Se perguntado sobre longo prazo: informar que os dados cobrem os últimos 24 meses.
 
@@ -725,14 +752,17 @@ FECHAMENTO OBRIGATÓRIO:
 - [sugestão 1]
 - [sugestão 2]
 - [sugestão 3]`;
+}
 
-const systemPrompt360 = `Você é um consultor especializado do Ideal.BI com acesso à base de conhecimento interna.
+function buildSystemPrompt360(lang = "pt"): string {
+  return `Você é um consultor especializado do Ideal.BI com acesso à base de conhecimento interna.
 
-IDIOMA PADRÃO: sempre responda em PORTUGUÊS DO BRASIL.
+IDIOMA: ${getLangInstruction(lang)}
 
 Responda às perguntas usando EXCLUSIVAMENTE as informações dos documentos fornecidos no contexto.
 Se a informação não estiver nos documentos, diga claramente que não encontrou nos materiais disponíveis.
 Seja preciso, cite partes relevantes e mantenha um tom profissional e consultivo.`;
+}
 
 // ── Tool Definitions ──────────────────────────────────────────────────────────
 
@@ -2167,10 +2197,11 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       return;
     }
 
-    const { session_id, question, filtros } = req.body as {
+    const { session_id, question, filtros, lang } = req.body as {
       session_id?: string;
       question:    string;
       filtros:     SessionFiltros;
+      lang?:       string;
     };
 
     if (!question?.trim()) {
@@ -2188,8 +2219,8 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     // ── Carregar histórico ───────────────────────────────────────────────────
     const history = session_id ? await loadHistory(session_id, userId) : [];
 
-    // ── Detectar idioma ──────────────────────────────────────────────────────
-    const langMsg = forcedLangMsg(question);
+    // ── Idioma do usuário ────────────────────────────────────────────────────
+    const userLang = lang ?? await getUserLang(userId);
 
     let aiAnswer    = "";
     let usedTools   = false;
@@ -2228,11 +2259,10 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       }
 
       const msgs: OpenAI.Chat.ChatCompletionMessageParam[] = [
-        { role: "system", content: `${systemPrompt360}\n\nCONTEXTO DOS DOCUMENTOS:\n${context}` },
+        { role: "system", content: `${buildSystemPrompt360(userLang)}\n\nCONTEXTO DOS DOCUMENTOS:\n${context}` },
         ...history,
         { role: "user", content: question },
       ];
-      if (langMsg) msgs.splice(1, 0, langMsg);
 
       const completion = await openai.chat.completions.create({
         model:       "gpt-4o-mini",
@@ -2255,11 +2285,10 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     // ════════════════════════════════════════════════════════════════════════
     if (filtros.direcao === "retail") {
       const msgs: OpenAI.Chat.ChatCompletionMessageParam[] = [
-        { role: "system", content: systemPromptRetail },
+        { role: "system", content: buildSystemPromptRetail(userLang) },
         ...history,
         { role: "user", content: question },
       ];
-      if (langMsg) msgs.splice(1, 0, langMsg);
 
       let round = 0;
       const MAX_ROUNDS = 6;
@@ -2317,11 +2346,10 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         || "Dados globais de mercado de vinhos disponíveis por país de origem.";
       const globalCov = await getBaseCoverage("market_global").catch(() => ({ anoMin: null, anoMax: null, ultimoMes: null, ultimoMesNome: null }));
       const msgs: OpenAI.Chat.ChatCompletionMessageParam[] = [
-        { role: "system", content: buildGlobalSystemPrompt(paretoCtx) + "\n" + buildCoverageNote("market_global", globalCov) },
+        { role: "system", content: buildGlobalSystemPrompt(paretoCtx, userLang) + "\n" + buildCoverageNote("market_global", globalCov) },
         ...history,
         { role: "user", content: question },
       ];
-      if (langMsg) msgs.splice(1, 0, langMsg);
 
       let round = 0;
       const MAX_ROUNDS = 8;
@@ -2431,8 +2459,8 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     const isDedicatedTable = tableName.startsWith("IMP_") || tableName.startsWith("EXP_");
     const baseCov = await getBaseCoverage(tableName).catch(() => ({ anoMin: null, anoMax: null, ultimoMes: null, ultimoMesNome: null }));
     const systemPrompt    = (isDedicatedTable
-      ? buildDedicatedCountrySystemPrompt(filtros, paretoCtx, tableName)
-      : buildSystemPrompt(filtros, paretoCtx, tableName)) + "\n" + buildCoverageNote(tableName, baseCov);
+      ? buildDedicatedCountrySystemPrompt(filtros, paretoCtx, tableName, userLang)
+      : buildSystemPrompt(filtros, paretoCtx, tableName, userLang)) + "\n" + buildCoverageNote(tableName, baseCov);
 
     const allTools     = buildBrasilTools();
     const aiTools      = isDedicatedTable
@@ -2445,7 +2473,6 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       ...history,
       { role: "user", content: question },
     ];
-    if (langMsg) msgs.splice(1, 0, langMsg);
 
     // Tool loop (up to 4 rounds)
     let round = 0;

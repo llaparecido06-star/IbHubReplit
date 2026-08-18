@@ -23,6 +23,14 @@ async function applyCodeViaApi(userId: string, code: string): Promise<void> {
 
 const TOTAL_STEPS = 3;
 
+const LANGS = [
+  { code: "pt", flag: "🇧🇷", label: "Português" },
+  { code: "en", flag: "🇬🇧", label: "English"   },
+  { code: "es", flag: "🇪🇸", label: "Español"   },
+  { code: "it", flag: "🇮🇹", label: "Italiano"  },
+  { code: "fr", flag: "🇫🇷", label: "Français"  },
+];
+
 const AREAS = [
   // Produção
   "Viticultor", "Produtor", "Enólogo", "Adega / Cave",
@@ -74,7 +82,8 @@ export default function CadastroPage() {
     } catch { return ""; }
   });
 
-  const [step, setStep] = useState(1);
+  const [step, setStep] = useState(0);
+  const [lang, setLang] = useState(() => localStorage.getItem("ibhub_lang") ?? "pt");
   const [fullName, setFullName] = useState("");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
@@ -183,7 +192,10 @@ export default function CadastroPage() {
 
   const nextStep = async () => {
     setError(null);
-    if (step === 1) {
+    if (step === 0) {
+      localStorage.setItem("ibhub_lang", lang);
+      setStep(1);
+    } else if (step === 1) {
       const err = validateStep1();
       if (err) { setError(err); return; }
       setStep(2);
@@ -237,6 +249,7 @@ export default function CadastroPage() {
         }
 
         const utm = getStoredUtm();
+        localStorage.setItem("ibhub_lang", lang);
         await supabase.from("profiles").upsert({
           id: currentUser.id,
           username: username.toLowerCase().trim(),
@@ -245,6 +258,7 @@ export default function CadastroPage() {
           position: role.trim() || null,
           plan: "comunidade_ideal_bi",
           platform: "web",
+          lang,
           ...(avatarUrl ? { avatar_url: avatarUrl } : {}),
           ...(utm?.source   ? { signup_utm_source:   utm.source   } : {}),
           ...(utm?.medium   ? { signup_utm_medium:   utm.medium   } : {}),
@@ -309,15 +323,17 @@ export default function CadastroPage() {
       </div>
 
       {/* Progress */}
-      <div style={{ display: "flex", gap: 6, padding: "12px 24px", backgroundColor: "#0d1b2a" }}>
-        {Array.from({ length: TOTAL_STEPS }).map((_, i) => (
-          <div key={i} style={{
-            flex: 1, height: 4, borderRadius: 2,
-            backgroundColor: i < step ? "#c9a84c" : "rgba(255,255,255,0.12)",
-            transition: "background-color 0.3s",
-          }} />
-        ))}
-      </div>
+      {step > 0 && (
+        <div style={{ display: "flex", gap: 6, padding: "12px 24px", backgroundColor: "#0d1b2a" }}>
+          {Array.from({ length: TOTAL_STEPS }).map((_, i) => (
+            <div key={i} style={{
+              flex: 1, height: 4, borderRadius: 2,
+              backgroundColor: i < step - 1 ? "#c9a84c" : "rgba(255,255,255,0.12)",
+              transition: "background-color 0.3s",
+            }} />
+          ))}
+        </div>
+      )}
 
       {/* Content */}
       <div style={{
@@ -347,6 +363,53 @@ export default function CadastroPage() {
               }} />
               <p style={{ fontSize: 16, color: "#0d1b2a", fontWeight: 700 }}>{loadingMsg}</p>
               <style>{`@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
+            </div>
+          ) : step === 0 ? (
+            <div style={{ backgroundColor: "#ffffff", borderRadius: 16, padding: 32, boxShadow: "0 4px 24px rgba(13,27,42,0.08)", textAlign: "center" }}>
+              <div style={{ fontSize: 36, marginBottom: 12 }}>🌐</div>
+              <h2 style={{ fontSize: 22, fontWeight: 800, color: "#0d1b2a", marginBottom: 6 }}>Escolha seu idioma</h2>
+              <p style={{ fontSize: 14, color: "#8a93a2", marginBottom: 28 }}>Choose your language</p>
+
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 28 }}>
+                {LANGS.map((l) => {
+                  const isSelected = lang === l.code;
+                  return (
+                    <button
+                      key={l.code}
+                      onClick={() => setLang(l.code)}
+                      style={{
+                        display: "flex", flexDirection: "column", alignItems: "center",
+                        gap: 8, padding: "18px 12px", borderRadius: 14,
+                        border: `2px solid ${isSelected ? "#c9a84c" : "#e8eaed"}`,
+                        backgroundColor: isSelected ? "rgba(201,168,76,0.06)" : "#f4f5f7",
+                        cursor: "pointer", position: "relative", transition: "all 0.15s",
+                      }}
+                    >
+                      {isSelected && (
+                        <span style={{
+                          position: "absolute", top: 6, right: 8,
+                          fontSize: 11, color: "#c9a84c", fontWeight: 800,
+                        }}>✓</span>
+                      )}
+                      <span style={{ fontSize: 28 }}>{l.flag}</span>
+                      <span style={{ fontSize: 13, fontWeight: isSelected ? 700 : 500, color: isSelected ? "#c9a84c" : "#0d1b2a" }}>
+                        {l.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                onClick={nextStep}
+                style={{
+                  width: "100%", backgroundColor: "#c9a84c", color: "#0d1b2a",
+                  fontWeight: 800, fontSize: 15, padding: "14px",
+                  borderRadius: 10, border: "none", cursor: "pointer",
+                }}
+              >
+                Continuar →
+              </button>
             </div>
           ) : step === 1 ? (
             <div style={{ backgroundColor: "#ffffff", borderRadius: 16, padding: 28, boxShadow: "0 4px 24px rgba(13,27,42,0.08)" }}>

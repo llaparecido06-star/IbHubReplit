@@ -395,7 +395,7 @@ function MercadoIAPageInner() {
       const res  = await fetch(`${api}/market-ai/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${sess?.access_token}` },
-        body: JSON.stringify({ session_id: sessionId, question: q, filtros }),
+        body: JSON.stringify({ session_id: sessionId, question: q, filtros, lang: localStorage.getItem("ibhub_lang") ?? "pt" }),
         signal: AbortSignal.timeout(120_000),
       });
       const data = await res.json() as any;

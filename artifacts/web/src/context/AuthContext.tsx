@@ -101,6 +101,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           Array.isArray(d.areas_of_expertise) ? d.areas_of_expertise as string[] :
           Array.isArray(d.areas) ? d.areas as string[] : [];
         setProfile({ ...d, headline, areas_of_expertise } as Profile);
+        // Persist lang to localStorage so MercadoIA and other features pick it up
+        const profileLang = (d.lang as string | undefined) ?? "pt";
+        localStorage.setItem("ibhub_lang", profileLang);
       }
     } catch {}
     // Always mark the check as done, even if the profile doesn't exist (new user)

@@ -25,8 +25,25 @@ import { supabase } from "@/context/AuthContext";
 import { applyReferralCode, ensureReferralCode } from "@/services/api";
 import { usePlans, formatPlanPrice, formatOriginalPrice, calcDiscount } from "@/hooks/usePlans";
 import { useTranslation } from "react-i18next";
+import { changeLocale } from "@/i18n";
 
 const TOTAL_STEPS = 3;
+
+const LANGS = [
+  { code: "pt-BR", flag: "🇧🇷", label: "Português" },
+  { code: "en",    flag: "🇬🇧", label: "English"   },
+  { code: "es",    flag: "🇪🇸", label: "Español"   },
+  { code: "it",    flag: "🇮🇹", label: "Italiano"  },
+  { code: "fr",    flag: "🇫🇷", label: "Français"  },
+];
+
+const CONTINUE_LABEL: Record<string, string> = {
+  "pt-BR": "Continuar →",
+  en:      "Continue →",
+  es:      "Continuar →",
+  it:      "Continua →",
+  fr:      "Continuer →",
+};
 
 interface Country {
   flag: string;
@@ -110,7 +127,8 @@ export default function RegisterScreen() {
   const { signUp, refreshProfileByUserId, clearProfileCompletion } = useAuth();
   const insets = useSafeAreaInsets();
 
-  const [step, setStep] = useState(1);
+  const [step, setStep] = useState(0);
+  const [lang, setLang] = useState("pt-BR");
   const [inviteCode, setInviteCode] = useState("");
 
   const [avatarUri, setAvatarUri] = useState<string | null>(null);
@@ -296,7 +314,8 @@ export default function RegisterScreen() {
     setCertifications((prev) => prev.filter((c) => c !== cert));
 
   const goBack = () => {
-    if (step === 1) router.back();
+    if (step === 0) router.back();
+    else if (step === 1) setStep(0);
     else setStep((s) => s - 1);
   };
 
@@ -325,7 +344,9 @@ export default function RegisterScreen() {
 
   const nextStep = async () => {
     setError(null);
-    if (step === 1) {
+    if (step === 0) {
+      setStep(1);
+    } else if (step === 1) {
       const err = validateStep1();
       if (err) { setError(err); return; }
       setStep(2);
@@ -391,6 +412,7 @@ export default function RegisterScreen() {
           position:           role.trim() || null,
           certifications:     certifications.length > 0 ? certifications : [],
           plan:               "comunidade_ideal_bi",
+          lang:               lang === "pt-BR" ? "pt" : lang,
           platform:           Platform.OS,
           ...(avatarUrl ? { avatar_url: avatarUrl } : {}),
           ...(pendingUtm?.source   ? { signup_utm_source:   pendingUtm.source   } : {}),
@@ -453,17 +475,19 @@ export default function RegisterScreen() {
         <View style={{ width: 32 }} />
       </View>
 
-      <View style={styles.progressRow}>
-        {Array.from({ length: TOTAL_STEPS }).map((_, i) => (
-          <View
-            key={i}
-            style={[
-              styles.progressBar,
-              { backgroundColor: i < step ? "#c9a84c" : "rgba(255,255,255,0.18)" },
-            ]}
-          />
-        ))}
-      </View>
+      {step > 0 && (
+        <View style={styles.progressRow}>
+          {Array.from({ length: TOTAL_STEPS }).map((_, i) => (
+            <View
+              key={i}
+              style={[
+                styles.progressBar,
+                { backgroundColor: i < step - 1 ? "#c9a84c" : "rgba(255,255,255,0.18)" },
+              ]}
+            />
+          ))}
+        </View>
+      )}
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
         <ScrollView
@@ -474,6 +498,62 @@ export default function RegisterScreen() {
           {error && (
             <View style={styles.errorBox}>
               <Text style={styles.errorText}>{error}</Text>
+            </View>
+          )}
+
+          {step === 0 && (
+            <View style={[styles.stepContainer, { alignItems: "center" }]}>
+              <Text style={[styles.stepTitle, { textAlign: "center", marginBottom: 6 }]}>
+                🌐 Escolha seu idioma
+              </Text>
+              <Text style={[styles.stepSubtitle ?? {}, { textAlign: "center", color: "#8fa3b8", fontSize: 14, marginBottom: 28 }]}>
+                Choose your language
+              </Text>
+
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12, justifyContent: "center", width: "100%" }}>
+                {LANGS.map((l) => {
+                  const isSelected = lang === l.code;
+                  return (
+                    <TouchableOpacity
+                      key={l.code}
+                      onPress={async () => {
+                        setLang(l.code);
+                        await changeLocale(l.code);
+                      }}
+                      activeOpacity={0.75}
+                      style={{
+                        width: "45%",
+                        paddingVertical: 18,
+                        paddingHorizontal: 12,
+                        borderRadius: 14,
+                        borderWidth: 2,
+                        borderColor: isSelected ? "#c9a84c" : "rgba(255,255,255,0.15)",
+                        backgroundColor: isSelected ? "rgba(201,168,76,0.12)" : "rgba(255,255,255,0.04)",
+                        alignItems: "center",
+                        gap: 8,
+                      }}
+                    >
+                      <Text style={{ fontSize: 32 }}>{l.flag}</Text>
+                      <Text style={{ color: isSelected ? "#c9a84c" : "#c9d4de", fontSize: 14, fontWeight: isSelected ? "700" : "500" }}>
+                        {l.label}
+                      </Text>
+                      {isSelected && (
+                        <View style={{ position: "absolute", top: 8, right: 8, width: 18, height: 18, borderRadius: 9, backgroundColor: "#c9a84c", alignItems: "center", justifyContent: "center" }}>
+                          <Text style={{ fontSize: 10, color: "#0d1b2a", fontWeight: "800" }}>✓</Text>
+                        </View>
+                      )}
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <TouchableOpacity
+                onPress={nextStep}
+                activeOpacity={0.85}
+                style={[styles.continueBtn, { marginTop: 32, width: "100%" }]}
+              >
+                <Text style={styles.continueBtnText}>{CONTINUE_LABEL[lang] ?? "Continuar →"}</Text>
+              </TouchableOpacity>
             </View>
           )}
 

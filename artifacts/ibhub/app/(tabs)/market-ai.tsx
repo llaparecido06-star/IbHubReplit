@@ -255,7 +255,7 @@ function MarketAIScreenInner() {
           "Content-Type":  "application/json",
           Authorization:   `Bearer ${session.access_token}`,
         },
-        body: JSON.stringify({ session_id: sessionId, question: q, filtros }),
+        body: JSON.stringify({ session_id: sessionId, question: q, filtros, lang: i18n.language === "pt-BR" ? "pt" : (i18n.language || "pt") }),
       }, 120_000); // respostas da IA podem levar bem mais que os 15s padrão
       const data = await res.json() as {
         answer:            string;

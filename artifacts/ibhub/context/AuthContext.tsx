@@ -8,6 +8,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { AppState, AppStateStatus, Platform } from "react-native";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "@/constants/backendConfig";
 import { largeSecureStore } from "@/lib/secureStorage";
+import { changeLocale } from "@/i18n";
 
 // Session tokens are stored in expo-secure-store (hardware-backed encryption on
 // supported devices, OS Keychain/Keystore on older ones). This prevents token
@@ -53,6 +54,7 @@ interface Profile {
   following_count?: number;
   connections_count?: number;
   is_admin?: boolean;
+  lang?: string | null;
   phone?: string | null;
   website?: string | null;
   certifications?: string[] | null;
@@ -307,6 +309,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setProfile(profileData);
         setNeedsProfileCompletion(!isProfileComplete(profileData));
         writeProfileCache(profileData);
+        // Apply saved language preference
+        const savedLang = d.lang as string | undefined;
+        changeLocale(savedLang === "pt" || !savedLang ? "pt-BR" : savedLang).catch(() => {});
         console.log(`[fetchProfile] profile loaded. username=${d.username ?? "null"} needsCompletion=${!isProfileComplete(profileData)}`);
       } else {
         // No error AND no data: profile row genuinely doesn't exist yet.
