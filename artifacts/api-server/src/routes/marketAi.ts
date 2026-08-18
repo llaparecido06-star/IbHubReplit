@@ -242,7 +242,7 @@ function extractSuggestions(text: string): string[] {
     if (inSuggestBlock) {
       if (!line.trim()) continue; // linhas em branco entre itens não encerram o bloco
       const m = line.match(/^[\s•\-\*\d.]+(.+)/);
-      if (m) suggestions.push(m[1].trim());
+      if (m) suggestions.push(m[1].trim().replace(/^\[|\]$/g, "").trim());
       else inSuggestBlock = false; // texto normal → bloco acabou
     }
   }
@@ -526,10 +526,10 @@ E) Formato garrafa por range → "Range não suportado. Formatos disponíveis: 0
 
 FECHAMENTO OBRIGATÓRIO EM TODA RESPOSTA SUBSTANCIAL:
 💡 Explore também:
-1. [pergunta completa terminada em "?"]
-2. [pergunta completa terminada em "?"]
-3. [pergunta completa terminada em "?"]
-(No idioma da resposta. Numeração 1. 2. 3. — nunca traços. Nunca "Se precisar de mais informações...")`;
+1. pergunta completa terminada em "?"
+2. pergunta completa terminada em "?"
+3. pergunta completa terminada em "?"
+(No idioma da resposta. Numeração 1. 2. 3. — nunca traços. NUNCA colchetes ao redor das sugestões. Nunca "Se precisar de mais informações...")`;
 }
 
 function buildDedicatedCountrySystemPrompt(filtros: SessionFiltros, paretoCtx: string, tableName: string, lang = "pt"): string {
@@ -618,9 +618,10 @@ CASOS DE BORDA:${isBrasExp ? `
 
 FECHAMENTO OBRIGATÓRIO:
 💡 Explore também:
-1. [pergunta completa terminada em "?"]
-2. [pergunta completa terminada em "?"]
-3. [pergunta completa terminada em "?"]`;
+1. pergunta completa terminada em "?"
+2. pergunta completa terminada em "?"
+3. pergunta completa terminada em "?"
+(NUNCA colchetes ao redor das sugestões)`;
 
 
   const direcao = filtros.direcao === "importacao" ? "Importação" : "Exportação";
@@ -717,9 +718,10 @@ TENDÊNCIAS/FUTURO: Apenas "Evolução histórica" e "Padrão sazonal". PROIBIDA
 
 FECHAMENTO OBRIGATÓRIO:
 💡 Explore também:
-1. [pergunta completa terminada em "?"]
-2. [pergunta completa terminada em "?"]
-3. [pergunta completa terminada em "?"]`;
+1. pergunta completa terminada em "?"
+2. pergunta completa terminada em "?"
+3. pergunta completa terminada em "?"
+(NUNCA colchetes ao redor das sugestões)`;
 }
 
 function buildSystemPromptRetail(lang = "pt"): string {
@@ -781,9 +783,10 @@ FORMATO DE SAÍDA:
 
 FECHAMENTO OBRIGATÓRIO:
 💡 Explore também:
-- [sugestão 1]
-- [sugestão 2]
-- [sugestão 3]`;
+- sugestão de pergunta 1
+- sugestão de pergunta 2
+- sugestão de pergunta 3
+(NUNCA colchetes ao redor das sugestões)`;
 }
 
 function buildSystemPrompt360(lang = "pt"): string {

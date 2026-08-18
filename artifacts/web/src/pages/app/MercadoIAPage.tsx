@@ -94,7 +94,7 @@ function parseSuggestions(text: string): string[] {
     if (inBlock) {
       if (!line.trim()) continue; // linhas em branco entre itens não encerram o bloco
       const m = line.match(/^[\s•\-\*\d.]+(.+)/);
-      if (m) sug.push(m[1].trim());
+      if (m) sug.push(m[1].trim().replace(/^\[|\]$/g, "").trim());
       else inBlock = false; // texto normal → bloco acabou
     }
   }
