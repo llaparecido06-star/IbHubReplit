@@ -1105,7 +1105,7 @@ const retailTools: OpenAI.Chat.ChatCompletionTool[] = [
     type: "function",
     function: {
       name: "get_retail_stats",
-      description: "Retorna o preço médio retail (R$) agregado por dimensão na base retail. Esta base NÃO fornece market share — apenas preço médio.",
+      description: "Retorna ranking de marcas/fabricantes/categorias/países/segmentos com preço médio retail (R$), ordenado por relevância de mercado (volume de garrafas). Use para responder: 'quais as marcas mais relevantes?', 'ranking por preço', 'principais países no varejo', 'como está o mercado de espumantes?'. NÃO retorna market share em %, mas retorna lista ordenada por presença no mercado.",
       parameters: {
         type: "object",
         properties: {
@@ -1538,8 +1538,13 @@ async function queryRetailStats(args: any): Promise<string> {
   });
   if (!rpcErr) {
     if (!rpcData || (rpcData as any[]).length === 0) return emptyResultMsg();
-    const rowsR = (rpcData as any[]).map((r, i) => `| ${r.entity} | R$ ${Number(r.preco_medio).toFixed(2)} |`);
-    return `**Estatísticas por ${groupBy}:**\n| ${groupBy} | Preço Médio (R$) |\n|---|---|\n${rowsR.join("\n")}`;
+    const rowsR = (rpcData as any[]).map((r, i) => {
+      const preco = `R$ ${Number(r.preco_medio).toFixed(2)}`;
+      const shareR = r.share_receita != null ? ` | ${Number(r.share_receita).toFixed(1)}% receita` : "";
+      const shareV = r.share_volume  != null ? ` | ${Number(r.share_volume).toFixed(1)}% volume`  : "";
+      return `${i + 1}. ${r.entity ?? "Outros"} — preço médio ${preco}${shareR}${shareV}`;
+    });
+    return `**Ranking retail por ${groupBy} (ordenado por relevância de mercado):**\n${rowsR.join("\n")}`;
   }
   // Se a RPC ainda não existe (migração v147 não aplicada), cai no fallback
   // paginado abaixo. Qualquer outro erro é falha real.
@@ -1592,10 +1597,8 @@ async function queryRetailStats(args: any): Promise<string> {
     .sort((a, b) => b.itens - a.itens)
     .slice(0, args.top_n ?? 15);
 
-  const header = `| ${groupBy} | Preço Médio (R$) |`;
-  const sep    = `|---|---|`;
-  const rows   = sorted.map(r => `| ${r.name} | R$ ${r.precoMedio.toFixed(2)} |`);
-  return `**Estatísticas por ${groupBy}:**\n${header}\n${sep}\n${rows.join("\n")}`;
+  const rows = sorted.map((r, i) => `${i + 1}. ${r.name} — preço médio R$ ${r.precoMedio.toFixed(2)}`);
+  return `**Ranking retail por ${groupBy} (ordenado por volume de mercado):**\n${rows.join("\n")}`;
 }
 
 async function queryGlobalRankings(args: any, filtros: SessionFiltros): Promise<string> {
