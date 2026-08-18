@@ -123,7 +123,7 @@ export const BASE_PROFILE: Record<string, BaseProfile> = {
     metricas: ["FOB US$", "caixas 9L (C9L)", "garrafas", "litros", "preço médio US$/C9L"],
   },
   market_global: {
-    descricao: "Base global consolidada: fluxos de importação e exportação de vinho de 60+ países base.",
+    descricao: "Base de Importação Global com 63 países, cobrindo 93% da importação global de vinho.",
     dimensoes: ["ano", "mês", "país base", "direção (importação/exportação)", "código e descrição HTS", "país de origem"],
     metricas: ["FOB US$", "caixas 9L (CX9L)", "preço médio US$/C9L"],
     observacoes: "Sem marca, uva, região ou importador — para esses detalhes use as bases dedicadas por país.",

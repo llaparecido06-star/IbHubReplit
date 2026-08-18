@@ -1649,7 +1649,7 @@ router.get("/market-ai/base-info", async (req: Request, res: Response): Promise<
     let label = "";
     if (source === "global") {
       tableName = "market_global";
-      label = "Global (60+ países)";
+      label = "Global (63 países)";
     } else {
       if (!pais || !direcao) { res.status(400).json({ error: "Informe pais e direcao (ou source=global)" }); return; }
       tableName = resolveTable(pais, direcao);

@@ -13,7 +13,7 @@ O módulo **IA de Mercado** funciona com estes tipos de base:
 |---|---|---|
 | **Dedicada por país** | Tabela própria por país/direção, com schema nativo da fonte | `EXP_ARGENTINA`, `IMP_COLOMBIA`, … |
 | **Brasil (própria)** | Tabelas especiais para o mercado brasileiro | `market_brasil_imports`, `EXP_BRASIL` |
-| **Global (macro multi-país)** | Fluxos de importação/exportação de 60+ países com FOB/CX9L e cobertura temporal | `market_global` |
+| **Global (macro multi-país)** | Fluxos de importação/exportação de 63 países (93% da importação global) com FOB/CX9L e cobertura temporal | `market_global` |
 | **Catálogo multi-país** | Marcas/importadores/exportadores por país, **sem valores nem período** | `wine_imports` |
 
 O roteamento é feito em `artifacts/api-server/src/lib/marketAiRouter.ts`. A lógica de contexto e prompts está em `artifacts/api-server/src/routes/marketAi.ts`.
@@ -122,7 +122,7 @@ Slug `rep-dominicana+importacao`. Produto `"TIPO"` · FOB text `"FOB U$S"` · C9
 ## Base Global (macro multi-país)
 
 ### 12. `market_global`
-Fluxos de importação/exportação de 60+ países. Colunas: `"país base"` (país que importa/exporta), `"País de Origem"`, `"IMP/EXP"`, `"ANO"` (text, tolerante via `_mg_int`), `"MÊS"` (código de letra via `_mg_mes`), `"FOB US$"`, `"CX9L"`, `"DESCRICAO HTS"`. Dimensões (só 4): pais_base, pais_origem, código HTS, categoria (DESCRICAO HTS). **Sem** marca/uva/região/importador nomeado.
+Fluxos de importação/exportação de 63 países (93% da importação global). Colunas: `"país base"` (país que importa/exporta), `"País de Origem"`, `"IMP/EXP"`, `"ANO"` (text, tolerante via `_mg_int`), `"MÊS"` (código de letra via `_mg_mes`), `"FOB US$"`, `"CX9L"`, `"DESCRICAO HTS"`. Dimensões (só 4): pais_base, pais_origem, código HTS, categoria (DESCRICAO HTS). **Sem** marca/uva/região/importador nomeado.
 
 RPCs: `market_global_pareto` · `market_global_filtered` · `market_global_time_series` · `market_global_anos` · `market_global_last_period`. **TEM cobertura temporal.**
 
