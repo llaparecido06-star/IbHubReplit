@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useTranslation } from "react-i18next";
 
 export type ErrorFallbackProps = {
   error: Error;
@@ -15,6 +16,7 @@ const BG    = "#f5f5f0";
 const isDev = typeof import.meta !== "undefined" && (import.meta as any).env?.DEV === true;
 
 export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
+  const { t } = useTranslation();
   const [showDetails, setShowDetails] = useState(false);
 
   const handleRestart = () => {
@@ -62,10 +64,10 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
       >
         <div style={{ fontSize: 48, marginBottom: 12 }} aria-hidden>⚠️</div>
         <h1 style={{ fontSize: 24, fontWeight: 800, color: NAVY, margin: "0 0 12px" }}>
-          Algo deu errado
+          {t("error_fallback_title")}
         </h1>
         <p style={{ fontSize: 15, color: MUTED, lineHeight: 1.6, margin: "0 0 24px" }}>
-          Encontramos um problema inesperado. Tente recarregar a página ou voltar para a tela inicial.
+          {t("error_fallback_desc")}
         </p>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -83,7 +85,7 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
               cursor: "pointer",
             }}
           >
-            Tentar novamente
+            {t("error_fallback_retry")}
           </button>
           <button
             type="button"
@@ -99,7 +101,7 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
               cursor: "pointer",
             }}
           >
-            Voltar ao início
+            {t("error_fallback_home")}
           </button>
         </div>
 
@@ -118,7 +120,7 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
                 padding: 0,
               }}
             >
-              {showDetails ? "Ocultar detalhes técnicos" : "Mostrar detalhes técnicos"}
+              {showDetails ? t("error_fallback_hide_details") : t("error_fallback_show_details")}
             </button>
             {showDetails && (
               <pre

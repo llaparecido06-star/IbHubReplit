@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
+import { useTranslation } from "react-i18next";
 import { Heart, X, Briefcase } from "lucide-react";
 import { fetchPostLikes, type LikeUser } from "@/services/api";
 
@@ -41,6 +42,7 @@ interface Props {
 }
 
 export function LikesModal({ postId, likesCount, visible, onClose }: Props) {
+  const { t } = useTranslation();
   const [users, setUsers] = useState<LikeUser[]>([]);
   const [loading, setLoading] = useState(false);
   const [, setLocation] = useLocation();
@@ -98,7 +100,7 @@ export function LikesModal({ postId, likesCount, visible, onClose }: Props) {
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <Heart size={18} color="#e74c3c" fill="#e74c3c" />
             <span style={{ fontSize: 17, fontWeight: 700, color: NAVY }}>
-              {likesCount} {likesCount === 1 ? "curtida" : "curtidas"}
+              {likesCount === 1 ? t("likes_modal_count_singular", { count: likesCount }) : t("likes_modal_count_plural", { count: likesCount })}
             </span>
           </div>
           <button
@@ -123,7 +125,7 @@ export function LikesModal({ postId, likesCount, visible, onClose }: Props) {
           ) : users.length === 0 ? (
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 48, gap: 10, color: MUTED }}>
               <Heart size={32} color={BORDER} />
-              <span style={{ fontSize: 14 }}>Nenhuma curtida ainda</span>
+              <span style={{ fontSize: 14 }}>{t("likes_modal_empty")}</span>
             </div>
           ) : (
             users.map((user, idx) => (

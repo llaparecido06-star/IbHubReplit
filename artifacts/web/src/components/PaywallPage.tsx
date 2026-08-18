@@ -1,5 +1,6 @@
 import React from "react";
 import { useLocation } from "wouter";
+import { useTranslation } from "react-i18next";
 
 const GOLD   = "#c9a84c";
 const NAVY   = "#0d1b2a";
@@ -14,6 +15,7 @@ interface PaywallPageProps {
 }
 
 export function PaywallPage({ featureName, description, requiredPlan }: PaywallPageProps) {
+  const { t } = useTranslation();
   const [, setLocation] = useLocation();
 
   return (
@@ -38,20 +40,20 @@ export function PaywallPage({ featureName, description, requiredPlan }: PaywallP
           fontSize: 36,
         }}>🔒</div>
         <div style={{ fontSize: 22, fontWeight: 800, color: NAVY, textAlign: "center" }}>
-          Recurso Premium
+          {t("paywall_title")}
         </div>
         <div style={{ fontSize: 16, fontWeight: 700, color: GOLD, textAlign: "center" }}>
           {featureName}
         </div>
         <div style={{ fontSize: 14, color: MUTED, textAlign: "center", lineHeight: 1.6 }}>
-          {description ?? "Este recurso está disponível nos planos pagos do ibhub."}
+          {description ?? t("paywall_default_desc")}
         </div>
         {requiredPlan && (
           <div style={{
             background: `${GOLD}12`, borderRadius: 20,
             padding: "6px 16px", fontSize: 13, fontWeight: 600, color: GOLD,
           }}>
-            A partir do plano {requiredPlan}
+            {t("paywall_plan_from", { plan: requiredPlan })}
           </div>
         )}
         <button
@@ -63,7 +65,7 @@ export function PaywallPage({ featureName, description, requiredPlan }: PaywallP
             display: "flex", alignItems: "center", gap: 8, marginTop: 4,
           }}
         >
-          ⚡ Ver Planos e Assinar
+          {t("paywall_cta")}
         </button>
         <button
           onClick={() => window.history.back()}
@@ -72,7 +74,7 @@ export function PaywallPage({ featureName, description, requiredPlan }: PaywallP
             color: MUTED, fontSize: 14, cursor: "pointer", padding: "8px 0",
           }}
         >
-          Voltar
+          {t("paywall_back")}
         </button>
       </div>
     </div>

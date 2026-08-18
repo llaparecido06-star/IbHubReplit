@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 
 const GOLD = "#c9a84c";
 
@@ -113,6 +114,7 @@ interface VideoPlayerProps {
 }
 
 export default function VideoPlayer({ src }: VideoPlayerProps) {
+  const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const progressRef = useRef<HTMLDivElement>(null);
@@ -406,7 +408,7 @@ export default function VideoPlayer({ src }: VideoPlayerProps) {
           <button
             onClick={togglePlay}
             style={{ background: "none", border: "none", cursor: "pointer", color: "#fff", padding: "2px 4px", display: "flex", lineHeight: 1 }}
-            title={playing ? "Pausar" : "Reproduzir"}
+            title={playing ? t("video_pause") : t("video_play")}
           >
             {playing ? (
               <svg width="18" height="18" fill="#fff" viewBox="0 0 24 24">
@@ -424,7 +426,7 @@ export default function VideoPlayer({ src }: VideoPlayerProps) {
           <button
             onClick={toggleMute}
             style={{ background: "none", border: "none", cursor: "pointer", color: "#fff", padding: "2px 4px", display: "flex", lineHeight: 1 }}
-            title={muted ? "Ativar som" : "Silenciar"}
+            title={muted ? t("video_unmute") : t("video_mute")}
           >
             {muted ? (
               <svg width="18" height="18" fill="none" stroke="#fff" strokeWidth="2" viewBox="0 0 24 24">
@@ -450,7 +452,7 @@ export default function VideoPlayer({ src }: VideoPlayerProps) {
           <button
             onClick={toggleFullscreen}
             style={{ background: "none", border: "none", cursor: "pointer", color: "#fff", padding: "2px 4px", display: "flex", lineHeight: 1 }}
-            title="Tela cheia"
+            title={t("video_fullscreen")}
           >
             <svg width="18" height="18" fill="none" stroke="#fff" strokeWidth="2" viewBox="0 0 24 24">
               <path d="M8 3H5a2 2 0 0 0-2 2v3"/>

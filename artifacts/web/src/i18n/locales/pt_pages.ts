@@ -2228,4 +2228,82 @@ export const ptPages: Record<string, string> = {
   wine_pg_rate_btn: "Avaliar",
   wine_pg_edit_review: "Editar avaliação",
   wine_pg_empty: "Nenhum vinho encontrado",
+
+  // ─── PostActionsBar (post_actions_*) ─────────────────────────────────────
+  post_actions_react_saude: "Saúde!",
+  post_actions_react_bravo: "Bravo!",
+  post_actions_react_destaque: "Destaque!",
+  post_actions_react_incrivel: "Incrível!",
+  post_actions_like: "Curtir",
+  post_actions_comment: "Comentar",
+  post_actions_share: "Compartilhar",
+  post_actions_copy_link: "Copiar link",
+  post_actions_instagram_dm: "Instagram DM",
+  post_actions_send_chat: "Enviar no chat",
+
+  // ─── LikesModal (likes_modal_*) ───────────────────────────────────────────
+  likes_modal_count_singular: "{{count}} curtida",
+  likes_modal_count_plural: "{{count}} curtidas",
+  likes_modal_empty: "Nenhuma curtida ainda",
+
+  // ─── PaywallPage (paywall_*) ──────────────────────────────────────────────
+  paywall_title: "Recurso Premium",
+  paywall_default_desc: "Este recurso está disponível nos planos pagos do ibhub.",
+  paywall_plan_from: "A partir do plano {{plan}}",
+  paywall_cta: "⚡ Ver Planos e Assinar",
+  paywall_back: "Voltar",
+
+  // ─── ErrorFallback (error_fallback_*) ────────────────────────────────────
+  error_fallback_title: "Algo deu errado",
+  error_fallback_desc: "Encontramos um problema inesperado. Tente recarregar a página ou voltar para a tela inicial.",
+  error_fallback_retry: "Tentar novamente",
+  error_fallback_home: "Voltar ao início",
+  error_fallback_show_details: "Mostrar detalhes técnicos",
+  error_fallback_hide_details: "Ocultar detalhes técnicos",
+
+  // ─── RichTextEditor (rte_*) ───────────────────────────────────────────────
+  rte_size_small: "Pequeno",
+  rte_size_normal: "Normal",
+  rte_size_large: "Grande",
+  rte_size_xlarge: "Muito grande",
+  rte_font_default: "Padrão",
+  rte_font_serif: "Serifada",
+  rte_font_modern: "Moderna",
+  rte_font_code: "Código",
+  rte_font_label: "Fonte",
+  rte_size_label: "Tamanho",
+  rte_link_prompt: "URL do link:",
+  rte_btn_bold: "Negrito (Ctrl+B)",
+  rte_btn_italic: "Itálico (Ctrl+I)",
+  rte_btn_underline: "Sublinhado (Ctrl+U)",
+  rte_btn_heading: "Título grande",
+  rte_btn_subheading: "Subtítulo",
+  rte_btn_bullet: "Lista com marcadores",
+  rte_btn_numbered: "Lista numerada",
+  rte_btn_quote: "Citação em destaque",
+  rte_btn_link: "Inserir link",
+  rte_txt_heading: "Título",
+  rte_txt_subheading: "Subtítulo",
+  rte_txt_bullet: "• Lista",
+  rte_txt_numbered: "1. Lista",
+  rte_txt_quote: "❝ Citação",
+  rte_txt_link: "🔗 Link",
+
+  // ─── MentionTextArea (mention_*) ──────────────────────────────────────────
+  mention_searching: "Buscando…",
+  mention_company: "Empresa",
+
+  // ─── PlanBadge (plan_*) ───────────────────────────────────────────────────
+  plan_gratuito: "Gratuito",
+  plan_profissional: "Profissional",
+  plan_basico: "Básico",
+  plan_empresa: "Empresa",
+  plan_executivo: "Executivo",
+
+  // ─── VideoPlayer (video_*) ────────────────────────────────────────────────
+  video_pause: "Pausar",
+  video_play: "Reproduzir",
+  video_unmute: "Ativar som",
+  video_mute: "Silenciar",
+  video_fullscreen: "Tela cheia",
 };

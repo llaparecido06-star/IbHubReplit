@@ -2228,4 +2228,82 @@ export const enPages: Record<string, string> = {
   wine_pg_rate_btn: "Rate",
   wine_pg_edit_review: "Edit review",
   wine_pg_empty: "No wines found",
+
+  // ─── PostActionsBar (post_actions_*) ─────────────────────────────────────
+  post_actions_react_saude: "Cheers!",
+  post_actions_react_bravo: "Bravo!",
+  post_actions_react_destaque: "Highlight!",
+  post_actions_react_incrivel: "Amazing!",
+  post_actions_like: "Like",
+  post_actions_comment: "Comment",
+  post_actions_share: "Share",
+  post_actions_copy_link: "Copy link",
+  post_actions_instagram_dm: "Instagram DM",
+  post_actions_send_chat: "Send in chat",
+
+  // ─── LikesModal (likes_modal_*) ───────────────────────────────────────────
+  likes_modal_count_singular: "{{count}} like",
+  likes_modal_count_plural: "{{count}} likes",
+  likes_modal_empty: "No likes yet",
+
+  // ─── PaywallPage (paywall_*) ──────────────────────────────────────────────
+  paywall_title: "Premium Feature",
+  paywall_default_desc: "This feature is available on ibhub's paid plans.",
+  paywall_plan_from: "Starting from the {{plan}} plan",
+  paywall_cta: "⚡ View Plans & Subscribe",
+  paywall_back: "Back",
+
+  // ─── ErrorFallback (error_fallback_*) ────────────────────────────────────
+  error_fallback_title: "Something went wrong",
+  error_fallback_desc: "We encountered an unexpected problem. Try reloading the page or returning to the home screen.",
+  error_fallback_retry: "Try again",
+  error_fallback_home: "Back to home",
+  error_fallback_show_details: "Show technical details",
+  error_fallback_hide_details: "Hide technical details",
+
+  // ─── RichTextEditor (rte_*) ───────────────────────────────────────────────
+  rte_size_small: "Small",
+  rte_size_normal: "Normal",
+  rte_size_large: "Large",
+  rte_size_xlarge: "Extra large",
+  rte_font_default: "Default",
+  rte_font_serif: "Serif",
+  rte_font_modern: "Modern",
+  rte_font_code: "Code",
+  rte_font_label: "Font",
+  rte_size_label: "Size",
+  rte_link_prompt: "Link URL:",
+  rte_btn_bold: "Bold (Ctrl+B)",
+  rte_btn_italic: "Italic (Ctrl+I)",
+  rte_btn_underline: "Underline (Ctrl+U)",
+  rte_btn_heading: "Heading",
+  rte_btn_subheading: "Subheading",
+  rte_btn_bullet: "Bullet list",
+  rte_btn_numbered: "Numbered list",
+  rte_btn_quote: "Block quote",
+  rte_btn_link: "Insert link",
+  rte_txt_heading: "Heading",
+  rte_txt_subheading: "Subheading",
+  rte_txt_bullet: "• List",
+  rte_txt_numbered: "1. List",
+  rte_txt_quote: "❝ Quote",
+  rte_txt_link: "🔗 Link",
+
+  // ─── MentionTextArea (mention_*) ──────────────────────────────────────────
+  mention_searching: "Searching…",
+  mention_company: "Company",
+
+  // ─── PlanBadge (plan_*) ───────────────────────────────────────────────────
+  plan_gratuito: "Free",
+  plan_profissional: "Professional",
+  plan_basico: "Basic",
+  plan_empresa: "Business",
+  plan_executivo: "Executive",
+
+  // ─── VideoPlayer (video_*) ────────────────────────────────────────────────
+  video_pause: "Pause",
+  video_play: "Play",
+  video_unmute: "Unmute",
+  video_mute: "Mute",
+  video_fullscreen: "Full screen",
 };

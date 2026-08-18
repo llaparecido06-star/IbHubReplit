@@ -6,6 +6,7 @@
  * partial @query with "@username ".
  */
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { searchUsersForMention, type MentionSuggestion } from "@/services/api";
 
 const GOLD  = "#c9a84c";
@@ -56,6 +57,7 @@ export function MentionTextArea({
   disabled,
   style,
 }: MentionTextAreaProps) {
+  const { t } = useTranslation();
   const ref = useRef<HTMLTextAreaElement>(null);
   const [suggestions, setSuggestions] = useState<MentionSuggestion[]>([]);
   const [loading, setLoading] = useState(false);
@@ -135,7 +137,7 @@ export function MentionTextArea({
           boxShadow: "0 8px 24px rgba(0,0,0,0.12)", overflow: "hidden", maxHeight: 240,
         }}>
           {loading && suggestions.length === 0 ? (
-            <div style={{ padding: "12px 16px", color: MUTED, fontSize: 13, textAlign: "center" }}>Buscando…</div>
+            <div style={{ padding: "12px 16px", color: MUTED, fontSize: 13, textAlign: "center" }}>{t("mention_searching")}</div>
           ) : suggestions.map((s, i) => (
             <div
               key={s.id}
@@ -153,7 +155,7 @@ export function MentionTextArea({
                 <div style={{ fontSize: 13, fontWeight: 700, color: NAVY, display: "flex", alignItems: "center", gap: 5 }}>
                   {s.display_name}
                   {s.type === "company" && (
-                    <span style={{ fontSize: 10, background: `${GOLD}20`, color: GOLD, borderRadius: 4, padding: "1px 5px", fontWeight: 700 }}>Empresa</span>
+                    <span style={{ fontSize: 10, background: `${GOLD}20`, color: GOLD, borderRadius: 4, padding: "1px 5px", fontWeight: 700 }}>{t("mention_company")}</span>
                   )}
                 </div>
                 <div style={{ fontSize: 11, color: MUTED }}>@{s.username}</div>

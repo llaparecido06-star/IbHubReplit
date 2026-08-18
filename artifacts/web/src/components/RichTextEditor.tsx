@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useEditor, EditorContent, type Editor, Extension } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Link from "@tiptap/extension-link";
@@ -39,19 +40,19 @@ const FontSize = Extension.create({
   },
 });
 
-/* ─── Font options ──────────────────────────────────────────────────────── */
-const FONT_SIZES = [
-  { label: "Pequeno",      value: "13px" },
-  { label: "Normal",       value: null   },
-  { label: "Grande",       value: "18px" },
-  { label: "Muito grande", value: "24px" },
+/* ─── Font options (value only — labels resolved via t() inside Toolbar) ─── */
+const FONT_SIZE_VALUES = [
+  { key: "rte_size_small",  value: "13px" },
+  { key: "rte_size_normal", value: null   },
+  { key: "rte_size_large",  value: "18px" },
+  { key: "rte_size_xlarge", value: "24px" },
 ];
 
-const FONT_FAMILIES = [
-  { label: "Padrão",   value: null,                                sample: "inherit" },
-  { label: "Serifada", value: "Georgia, 'Times New Roman', serif", sample: "Georgia, serif" },
-  { label: "Moderna",  value: "'Trebuchet MS', Arial, sans-serif", sample: "'Trebuchet MS', sans-serif" },
-  { label: "Código",   value: "'Courier New', Courier, monospace", sample: "monospace" },
+const FONT_FAMILY_VALUES = [
+  { key: "rte_font_default", value: null,                                sample: "inherit" },
+  { key: "rte_font_serif",   value: "Georgia, 'Times New Roman', serif", sample: "Georgia, serif" },
+  { key: "rte_font_modern",  value: "'Trebuchet MS', Arial, sans-serif", sample: "'Trebuchet MS', sans-serif" },
+  { key: "rte_font_code",    value: "'Courier New', Courier, monospace", sample: "monospace" },
 ];
 
 /* ─── Shared button ─────────────────────────────────────────────────────── */
@@ -159,18 +160,23 @@ function DropdownItem({
 
 /* ─── Toolbar ───────────────────────────────────────────────────────────── */
 function Toolbar({ editor }: { editor: Editor }) {
+  const { t } = useTranslation();
+
   const addLink = () => {
     const prev = editor.getAttributes("link").href as string | undefined;
-    const url = window.prompt("URL do link:", prev ?? "https://");
+    const url = window.prompt(t("rte_link_prompt"), prev ?? "https://");
     if (url === null) return;
     if (!url.trim()) { editor.chain().focus().extendMarkRange("link").unsetLink().run(); return; }
     editor.chain().focus().extendMarkRange("link").setLink({ href: url.trim() }).run();
   };
 
+  const FONT_SIZES = FONT_SIZE_VALUES.map(s => ({ ...s, label: t(s.key) }));
+  const FONT_FAMILIES = FONT_FAMILY_VALUES.map(f => ({ ...f, label: t(f.key) }));
+
   const currentFontSize   = editor.getAttributes("textStyle").fontSize as string | null ?? null;
   const currentFont       = editor.getAttributes("textStyle").fontFamily as string | null ?? null;
-  const currentFontLabel  = FONT_FAMILIES.find((f) => f.value === currentFont)?.label  ?? "Fonte";
-  const currentSizeLabel  = FONT_SIZES.find((s) => s.value === currentFontSize)?.label ?? "Tamanho";
+  const currentFontLabel  = FONT_FAMILIES.find((f) => f.value === currentFont)?.label  ?? t("rte_font_label");
+  const currentSizeLabel  = FONT_SIZES.find((s) => s.value === currentFontSize)?.label ?? t("rte_size_label");
 
   return (
     <div style={{
@@ -178,11 +184,11 @@ function Toolbar({ editor }: { editor: Editor }) {
       padding: "8px 10px", borderBottom: `1px solid ${BORDER}`, backgroundColor: "#fafafa",
     }}>
 
-      {/* Família tipográfica */}
+      {/* Font family */}
       <ToolbarDropdown label={currentFontLabel}>
         {(close) => FONT_FAMILIES.map((f) => (
           <DropdownItem
-            key={f.label} label={f.label} active={currentFont === f.value}
+            key={f.key} label={f.label} active={currentFont === f.value}
             fontFamily={f.sample}
             onClick={() => {
               f.value
@@ -194,11 +200,11 @@ function Toolbar({ editor }: { editor: Editor }) {
         ))}
       </ToolbarDropdown>
 
-      {/* Tamanho */}
+      {/* Font size */}
       <ToolbarDropdown label={currentSizeLabel}>
         {(close) => FONT_SIZES.map((s) => (
           <DropdownItem
-            key={s.label} label={s.label} active={currentFontSize === s.value}
+            key={s.key} label={s.label} active={currentFontSize === s.value}
             fontFamily={s.value ? `${s.value}/1 sans-serif` : undefined}
             onClick={() => {
               s.value
@@ -212,44 +218,44 @@ function Toolbar({ editor }: { editor: Editor }) {
 
       <Divider />
 
-      {/* Formatação inline */}
-      <ToolbarButton title="Negrito (Ctrl+B)" active={editor.isActive("bold")} onClick={() => editor.chain().focus().toggleBold().run()}>
+      {/* Inline formatting */}
+      <ToolbarButton title={t("rte_btn_bold")} active={editor.isActive("bold")} onClick={() => editor.chain().focus().toggleBold().run()}>
         <b>N</b>
       </ToolbarButton>
-      <ToolbarButton title="Itálico (Ctrl+I)" active={editor.isActive("italic")} onClick={() => editor.chain().focus().toggleItalic().run()}>
+      <ToolbarButton title={t("rte_btn_italic")} active={editor.isActive("italic")} onClick={() => editor.chain().focus().toggleItalic().run()}>
         <i>I</i>
       </ToolbarButton>
-      <ToolbarButton title="Sublinhado (Ctrl+U)" active={editor.isActive("underline")} onClick={() => editor.chain().focus().toggleUnderline().run()}>
+      <ToolbarButton title={t("rte_btn_underline")} active={editor.isActive("underline")} onClick={() => editor.chain().focus().toggleUnderline().run()}>
         <span style={{ textDecoration: "underline" }}>S</span>
       </ToolbarButton>
 
       <Divider />
 
-      {/* Estrutura */}
-      <ToolbarButton title="Título grande" active={editor.isActive("heading", { level: 2 })} onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}>
-        Título
+      {/* Structure */}
+      <ToolbarButton title={t("rte_btn_heading")} active={editor.isActive("heading", { level: 2 })} onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}>
+        {t("rte_txt_heading")}
       </ToolbarButton>
-      <ToolbarButton title="Subtítulo" active={editor.isActive("heading", { level: 3 })} onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}>
-        Subtítulo
-      </ToolbarButton>
-
-      <Divider />
-
-      {/* Listas */}
-      <ToolbarButton title="Lista com marcadores" active={editor.isActive("bulletList")} onClick={() => editor.chain().focus().toggleBulletList().run()}>
-        • Lista
-      </ToolbarButton>
-      <ToolbarButton title="Lista numerada" active={editor.isActive("orderedList")} onClick={() => editor.chain().focus().toggleOrderedList().run()}>
-        1. Lista
+      <ToolbarButton title={t("rte_btn_subheading")} active={editor.isActive("heading", { level: 3 })} onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}>
+        {t("rte_txt_subheading")}
       </ToolbarButton>
 
       <Divider />
 
-      <ToolbarButton title="Citação em destaque" active={editor.isActive("blockquote")} onClick={() => editor.chain().focus().toggleBlockquote().run()}>
-        ❝ Citação
+      {/* Lists */}
+      <ToolbarButton title={t("rte_btn_bullet")} active={editor.isActive("bulletList")} onClick={() => editor.chain().focus().toggleBulletList().run()}>
+        {t("rte_txt_bullet")}
       </ToolbarButton>
-      <ToolbarButton title="Inserir link" active={editor.isActive("link")} onClick={addLink}>
-        🔗 Link
+      <ToolbarButton title={t("rte_btn_numbered")} active={editor.isActive("orderedList")} onClick={() => editor.chain().focus().toggleOrderedList().run()}>
+        {t("rte_txt_numbered")}
+      </ToolbarButton>
+
+      <Divider />
+
+      <ToolbarButton title={t("rte_btn_quote")} active={editor.isActive("blockquote")} onClick={() => editor.chain().focus().toggleBlockquote().run()}>
+        {t("rte_txt_quote")}
+      </ToolbarButton>
+      <ToolbarButton title={t("rte_btn_link")} active={editor.isActive("link")} onClick={addLink}>
+        {t("rte_txt_link")}
       </ToolbarButton>
     </div>
   );

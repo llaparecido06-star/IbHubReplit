@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { useLocation } from "wouter";
+import { useTranslation } from "react-i18next";
 import type { Post, ReactionType } from "@/services/api";
 
 const GOLD = "#c9a84c";
@@ -23,6 +24,14 @@ export function reactionLabel(r?: ReactionType | null): string {
   if (!r) return "Curtir";
   return REACTIONS.find(x => x.type === r)?.label ?? REACTION_LEGACY[r as string]?.label ?? "Curtir";
 }
+
+const REACTION_LABEL_KEYS: Record<string, string> = {
+  saude:    "post_actions_react_saude",
+  bravo:    "post_actions_react_bravo",
+  destaque: "post_actions_react_destaque",
+  incrivel: "post_actions_react_incrivel",
+  curtir:   "post_actions_like",
+};
 export function reactionEmoji(r?: ReactionType | null): string {
   if (!r) return "";
   return REACTIONS.find(x => x.type === r)?.emoji ?? REACTION_LEGACY[r as string]?.emoji ?? "👍";
@@ -67,12 +76,19 @@ export interface PostActionsBarProps {
 }
 
 export function PostActionsBar({ post, onReact, onComment, onBookmark }: PostActionsBarProps) {
+  const { t } = useTranslation();
   const [, setLocation] = useLocation();
   const [showPicker, setShowPicker] = useState(false);
   const [showShare, setShowShare] = useState(false);
   const shareRef = useRef<HTMLDivElement>(null);
   const pickerOpenTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pickerHideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const tReactionLabel = (r?: ReactionType | null): string => {
+    if (!r) return t("post_actions_like");
+    const key = REACTION_LABEL_KEYS[r as string];
+    return key ? t(key) : reactionLabel(r);
+  };
 
   const startPicker = () => {
     if (pickerHideTimer.current) clearTimeout(pickerHideTimer.current);
@@ -124,7 +140,7 @@ export function PostActionsBar({ post, onReact, onComment, onBookmark }: PostAct
               <button
                 key={r.type}
                 onClick={() => handleReact(r.type)}
-                title={r.label}
+                title={t(REACTION_LABEL_KEYS[r.type] ?? "post_actions_like")}
                 style={{
                   background: "none", border: "none", cursor: "pointer",
                   fontSize: 24, lineHeight: 1, padding: "2px 6px",
@@ -135,7 +151,7 @@ export function PostActionsBar({ post, onReact, onComment, onBookmark }: PostAct
                 onMouseLeave={e => { (e.currentTarget as HTMLElement).style.transform = "scale(1)"; }}
               >
                 <span>{r.emoji}</span>
-                <span style={{ fontSize: 9, color: r.color, fontWeight: 700 }}>{r.label}</span>
+                <span style={{ fontSize: 9, color: r.color, fontWeight: 700 }}>{t(REACTION_LABEL_KEYS[r.type] ?? "post_actions_like")}</span>
               </button>
             ))}
           </div>
@@ -156,7 +172,7 @@ export function PostActionsBar({ post, onReact, onComment, onBookmark }: PostAct
           ) : (
             <LikeIcon filled={false} />
           )}
-          <span>{reactionLabel(post.reaction_type ?? (post.is_liked ? "curtir" : null))}</span>
+          <span>{tReactionLabel(post.reaction_type ?? (post.is_liked ? "curtir" : null))}</span>
         </button>
       </div>
 
@@ -166,7 +182,7 @@ export function PostActionsBar({ post, onReact, onComment, onBookmark }: PostAct
         onMouseEnter={e => { (e.currentTarget as HTMLElement).style.backgroundColor = `${GOLD}0d`; }}
         onMouseLeave={e => { (e.currentTarget as HTMLElement).style.backgroundColor = "transparent"; }}
       >
-        <CommentIcon /><span>Comentar</span>
+        <CommentIcon /><span>{t("post_actions_comment")}</span>
       </button>
 
       <div ref={shareRef} style={{ flex: 1, position: "relative" }}>
@@ -176,7 +192,7 @@ export function PostActionsBar({ post, onReact, onComment, onBookmark }: PostAct
           onMouseEnter={e => { (e.currentTarget as HTMLElement).style.backgroundColor = `${GOLD}0d`; }}
           onMouseLeave={e => { (e.currentTarget as HTMLElement).style.backgroundColor = "transparent"; }}
         >
-          <ShareIcon /><span>Compartilhar</span>
+          <ShareIcon /><span>{t("post_actions_share")}</span>
         </button>
         {showShare && (
           <div
@@ -190,10 +206,10 @@ export function PostActionsBar({ post, onReact, onComment, onBookmark }: PostAct
             {(() => {
               const shareUrl = buildPostShareUrl(post.id);
               return [
-                { label: "Copiar link", icon: "🔗", action: () => { navigator.clipboard.writeText(shareUrl); setShowShare(false); } },
+                { label: t("post_actions_copy_link"), icon: "🔗", action: () => { navigator.clipboard.writeText(shareUrl); setShowShare(false); } },
                 { label: "WhatsApp", icon: "💬", action: () => { window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(shareUrl)}`); setShowShare(false); } },
-                { label: "Instagram DM", icon: "📸", action: () => { window.open("https://instagram.com/direct/inbox/"); setShowShare(false); } },
-                { label: "Enviar no chat", icon: "✉️", action: () => { setLocation(`/app/mensagens?share=${post.id}`); setShowShare(false); } },
+                { label: t("post_actions_instagram_dm"), icon: "📸", action: () => { window.open("https://instagram.com/direct/inbox/"); setShowShare(false); } },
+                { label: t("post_actions_send_chat"), icon: "✉️", action: () => { setLocation(`/app/mensagens?share=${post.id}`); setShowShare(false); } },
               ];
             })().map(item => (
               <button
