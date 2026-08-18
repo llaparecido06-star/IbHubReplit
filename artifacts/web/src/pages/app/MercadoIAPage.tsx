@@ -548,40 +548,52 @@ function MercadoIAPageInner() {
   // ── Shared: IA side panel (desktop only) ──────────────────────────────────
   const iaPanel = (
     <div style={{ width: 210, flexShrink: 0, position: "sticky", top: 76, alignSelf: "flex-start", backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14, overflow: "hidden", maxHeight: "calc(100vh - 116px)", display: "flex", flexDirection: "column" }}>
-      <div style={{ padding: "16px 14px 12px", borderBottom: `1px solid ${BORDER}` }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
-          <span style={{ fontSize: 20 }}>🧠</span>
+      <div style={{ padding: "12px 12px 10px", borderBottom: `1px solid ${BORDER}` }}>
+        {/* Header */}
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+          <span style={{ fontSize: 18 }}>🧠</span>
           <div>
-            <div style={{ fontSize: 15, fontWeight: 800, color: NAVY }}>IA de Mercado</div>
-            <div style={{ fontSize: 12, color: MUTED }}>Análise vinícola especializada</div>
+            <div style={{ fontSize: 13, fontWeight: 800, color: NAVY }}>IA de Mercado</div>
+            <div style={{ fontSize: 11, color: MUTED }}>Análise vinícola especializada</div>
           </div>
         </div>
+
+        {/* Credits — compact, sem botão */}
         {credits && (
-          <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 4, padding: "7px 10px", backgroundColor: `${GOLD}10`, borderRadius: 8, border: `1px solid ${GOLD}28`, marginBottom: 12 }}>
-            <span style={{ fontSize: 14 }}>⚡</span>
-            <span style={{ fontSize: 13, fontWeight: 700, color: GOLD }}>{credits.remaining} / {credits.total} créditos IA</span>
-            <button onClick={() => setShowShop(true)} style={{ fontSize: 12, fontWeight: 700, color: GOLD, background: "none", border: "none", cursor: "pointer", padding: 0, marginLeft: 2 }}>Comprar</button>
+          <div style={{ display: "flex", alignItems: "center", gap: 4, padding: "5px 8px", backgroundColor: `${GOLD}10`, borderRadius: 7, border: `1px solid ${GOLD}28`, marginBottom: 8 }}>
+            <span style={{ fontSize: 11 }}>⚡</span>
+            <span style={{ fontSize: 11, fontWeight: 700, color: GOLD }}>{credits.remaining} / {credits.total} créditos IA</span>
           </div>
         )}
-        <button onClick={resetWizard} style={{ width: "100%", padding: "10px 0", backgroundColor: NAVY, color: WHITE, fontWeight: 700, fontSize: 14, border: "none", borderRadius: 8, cursor: "pointer" }}>
+
+        {/* Nova consulta */}
+        <button onClick={resetWizard} style={{ width: "100%", padding: "9px 0", backgroundColor: NAVY, color: WHITE, fontWeight: 700, fontSize: 13, border: "none", borderRadius: 8, cursor: "pointer", marginBottom: 6 }}>
           + Nova consulta
         </button>
+
+        {/* Comprar créditos — botão real */}
+        <button onClick={() => setShowShop(true)} style={{ width: "100%", padding: "7px 0", backgroundColor: "transparent", color: GOLD, fontWeight: 700, fontSize: 12, border: `1px solid ${GOLD}60`, borderRadius: 8, cursor: "pointer", marginBottom: isAdmin ? 6 : 0 }}>
+          ⚡ Comprar créditos
+        </button>
+
         {isAdmin && (
-          <button onClick={() => setShowAdmin(true)} style={{ width: "100%", padding: "7px 0", marginTop: 8, backgroundColor: "transparent", color: GOLD, fontWeight: 700, fontSize: 12, border: `1px solid ${GOLD}50`, borderRadius: 8, cursor: "pointer" }}>
+          <button onClick={() => setShowAdmin(true)} style={{ width: "100%", padding: "6px 0", backgroundColor: "transparent", color: MUTED, fontWeight: 600, fontSize: 11, border: `1px solid ${BORDER}`, borderRadius: 8, cursor: "pointer" }}>
             ⚙ Painel Admin
           </button>
         )}
       </div>
+
       <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
-        <div style={{ padding: "10px 14px 4px", fontSize: 11, fontWeight: 700, color: MUTED, textTransform: "uppercase", letterSpacing: 0.8 }}>Histórico</div>
+        <div style={{ padding: "8px 12px 4px", fontSize: 10, fontWeight: 700, color: MUTED, textTransform: "uppercase", letterSpacing: 0.8 }}>Histórico</div>
         {sessions.length === 0
-          ? <div style={{ padding: "6px 14px 12px", fontSize: 13, color: MUTED }}>Nenhuma sessão ainda</div>
+          ? <div style={{ padding: "6px 12px 12px", fontSize: 12, color: MUTED }}>Nenhuma sessão ainda</div>
           : sessions.map(s => (
-            <button key={s.id} onClick={() => loadSession(s)} style={{ display: "block", width: "100%", textAlign: "left", padding: "9px 14px", background: sessionId === s.id ? `${GOLD}10` : "transparent", border: "none", cursor: "pointer" }}
+            <button key={s.id} onClick={() => loadSession(s)} title={s.title}
+              style={{ display: "block", width: "100%", textAlign: "left", padding: "8px 12px", background: sessionId === s.id ? `${GOLD}10` : "transparent", border: "none", cursor: "pointer" }}
               onMouseEnter={e => { if (sessionId !== s.id) e.currentTarget.style.backgroundColor = BG; }}
               onMouseLeave={e => { if (sessionId !== s.id) e.currentTarget.style.backgroundColor = "transparent"; }}>
-              <div style={{ fontSize: 13, fontWeight: 600, color: sessionId === s.id ? GOLD : TEXT, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.title}</div>
-              <div style={{ fontSize: 12, color: MUTED, marginTop: 2 }}>{timeAgo(s.updated_at)}</div>
+              <div style={{ fontSize: 12, fontWeight: 600, color: sessionId === s.id ? GOLD : TEXT, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.title}</div>
+              <div style={{ fontSize: 11, color: MUTED, marginTop: 1 }}>{timeAgo(s.updated_at)}</div>
             </button>
           ))
         }
