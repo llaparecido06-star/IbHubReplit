@@ -1211,7 +1211,9 @@ async function dispatchTool(
         let rows0 = tableName === "market_global" && /pais/i.test(String(toolArgs.dimension))
           ? mergeCountryRows(data as any[]) : (data as any[]);
         // Auto-fallback: se dimension="marca" retornou só códigos numéricos,
-        // tentar novamente com dimension="rotulo" (MARCA COMPLETA)
+        // tentar novamente com dimension="rotulo" (MARCA COMPLETA).
+        // Sempre usar rotulo quando disponível — formatGenericResult filtra
+        // os códigos numéricos individualmente, expondo os nomes reais.
         if (
           tableName === "market_brasil_imports" &&
           String(toolArgs.dimension) === "marca" &&
@@ -1219,9 +1221,9 @@ async function dispatchTool(
         ) {
           const fallbackParams = { ...params, p_dimension: "rotulo" };
           const fb = await supabaseAdmin.rpc(dedRpc, fallbackParams);
-          if (!fb.error && fb.data?.length && !allNumericCodes(fb.data as any[])) {
+          if (!fb.error && fb.data?.length) {
             rows0 = fb.data as any[];
-            return formatGenericResult(rows0, "rotulo (MARCA COMPLETA — fallback de MARCA RELATORIO)");
+            return formatGenericResult(rows0, "rotulo");
           }
         }
         return formatGenericResult(rows0, String(toolArgs.dimension));
