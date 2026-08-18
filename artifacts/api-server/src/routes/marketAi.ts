@@ -91,12 +91,12 @@ interface SessionFiltros {
 
 type DimEnum =
   | "marca" | "rotulo" | "distribuidor" | "pais_origem" | "distribuicao" | "tipo"
-  | "segmento" | "uva" | "regiao" | "subregiao" | "continente" | "tipo_espumantes"
+  | "segmento" | "seg" | "uva" | "regiao" | "subregiao" | "continente" | "tipo_espumantes"
   | "formato_garrafa" | "produto" | "fornecedor" | "importador" | "exportador"
   | "pais_destino" | "marcas" | "cor" | "garrafa";
 
 const DIM_ENUM: DimEnum[] = [
-  "marca","rotulo","distribuidor","pais_origem","distribuicao","tipo","segmento",
+  "marca","rotulo","distribuidor","pais_origem","distribuicao","tipo","segmento","seg",
   "uva","regiao","subregiao","continente","tipo_espumantes","formato_garrafa",
   "produto","fornecedor","importador","exportador","pais_destino","marcas","cor","garrafa",
 ];
@@ -400,28 +400,40 @@ COERÊNCIA DIRECIONAL: Antes de escrever tendência, verifique: Y > X → "subiu
 REGRA DE ANO: Usuário mencionou ano específico → SEMPRE passe ano=XXXX. Ano que não existe na base → chame SEM o parâmetro ano e informe "dados disponíveis até [período]". O ano atual NÃO é futuro — pode existir na base; nunca assuma que não existe sem tentar a ferramenta.
 
 DIMENSÕES DISPONÍVEIS — BRASIL IMPORTAÇÃO:
-• marca (exportador/produtor) → dimension="marca"
-• rotulo (nome no rótulo — mais granular que marca) → dimension="rotulo"
-• distribuidor (quem importa para o Brasil — empresa brasileira) → dimension="distribuidor"
+• marca → dimension="marca"  ← MARCA RELATORIO = exportador / produtor / fabricante no país de origem
+• rotulo → dimension="rotulo"  ← MARCA COMPLETA = nome que o consumidor vê no rótulo (mais granular que marca)
+  ℹ️ Quando o usuário pedir "marca", "rótulo", "vinho", "label", "nome do vinho" → prefira dimension="rotulo"
+  ℹ️ "vinícola", "bodega", "produtor", "exportador", "winery" → dimension="marca"
+• distribuidor → dimension="distribuidor"  ← PROVÁVEL DISTRIBUIDOR = importador/distribuidor no Brasil
   ⚠️ CRÍTICO: SEMPRE "distribuidor", NUNCA "importador"
 • pais_origem → dimension="pais_origem"
-• canal → dimension="distribuicao" (DISTRIBUIDOR | SUPERMERCADO | .COM)
+• canal de distribuição → dimension="distribuicao" (SUPERMERCADO | DISTRIBUIDOR | VCT | .COM)
 • tipo de vinho tranquilo → dimension="tipo" (TINTO | BRANCO | ROSE)
-  ⚠️ "tipo" NÃO contém espumantes — para espumantes/champanhe use dim="descricao_ncm" (veja abaixo)
+  ⚠️ "tipo" NÃO contém espumantes — para espumantes/champanhe use dim="descricao_ncm"
 • categoria NCM → dimension="descricao_ncm" (ESPUMANTES | CHAMPANHA)
   ✅ ESPUMANTES: todo vinho espumante | CHAMPANHA: champagne francês especificamente
   → Para "espumantes", filtrar: {dim:"descricao_ncm", val:"ESPUMANTES"}
   → Para "champagne/champanha", filtrar: {dim:"descricao_ncm", val:"CHAMPANHA"}
   → Para "espumantes + champanhe" juntos: chamar duas vezes e somar
-• segmento de preço → dimension="segmento" (A–I em USD/C9L de importação)
-• uva → dimension="uva" (MALBEC | CORTE | CABERNET SAUVIGNON | CHARDONNAY | PINOT NOIR | SYRAH | MERLOT | TEMPRANILLO | CARMENERE | SAUVIGNON BLANC | BONARDA | TORRONTES | PINOT GRIGIO | MOSCATO | TANNAT | RIESLING | outros)
-• regiao vinícola → dimension="regiao" (DOURO | ALENTEJO | BORDEAUX | BOURGOGNE | RIOJA | TOSCANA | VENETO | outros)
-• sub-regiao → dimension="subregiao"
+• segmento de preço FOB (letra) → dimension="segmento" (A–I em USD/C9L de importação)
+• segmento de mercado (texto) → dimension="seg" (LOW PRICE | ENTRY LEVEL | PREMIUM | SUPER PREMIUM)
+  ℹ️ "premium", "super premium", "entry level" → usar dimension="seg"
+  ℹ️ Faixa de preço por letra → usar dimension="segmento"
+• uva → dimension="uva"  ⚠️ DISPONÍVEL APENAS em vinhos da América do Sul
+  Valores: MALBEC | CORTE | CABERNET SAUVIGNON | CHARDONNAY | PINOT NOIR | SYRAH | MERLOT | TEMPRANILLO | CARMENERE | SAUVIGNON BLANC | BONARDA | TORRONTES | PINOT GRIGIO | MOSCATO | TANNAT | RIESLING | outros
+  → Para vinhos da EUROPA: esta dimensão está vazia — não usar
+• regiao vinícola → dimension="regiao"  ⚠️ DISPONÍVEL APENAS em vinhos da Europa
+  Valores: DOURO | ALENTEJO | BORDEAUX | BOURGOGNE | RIOJA | TOSCANA | VENETO | outros
+  → Para vinhos da América do Sul: esta dimensão está vazia — não usar
+• sub-regiao → dimension="subregiao"  (disponível em alguns vinhos)
 • continente → dimension="continente" (EUROPA | A.N. | AF | AS | OCEANIA)
 • tipos espumantes → dimension="tipo_espumantes" (EXTRA-BRUT/BRUT | SECO/MEIO-SECO | DOCE/MOSCATEL | NATURE)
 • formato garrafa → dimension="formato_garrafa" (0.75 | 1.5 | 3.0 — filtro EXATO, ranges não suportados)
 
+⚠️ REGRA DE VALORES VAZIOS: "-", vazio, null, "SEM ESPECIFICAÇÃO" em qualquer dimensão → apresentar como "Outros", nunca exibir o valor literal.
+
 SEGMENTOS (USD/C9L — preço FOB, não varejo): A: até $18,99 | B: $19–24,99 | C: $25–34,99 | D: $35–49,99 | E: $50–69,99 | F: $70–99,99 | G: $100–149,99 | H: $150–199,99 | I: >$200
+SEGMENTOS TEXTO (SEG): LOW PRICE | ENTRY LEVEL | PREMIUM | SUPER PREMIUM
 
 ALIASES DE PAÍS: France/Francia→FRANCA | Italy/Italia→ITALIA | Spain/España→ESPANHA | Germany→ALEMANHA | USA/EUA→ESTADOS UNIDOS | New Zealand→NOVA ZELANDIA | Lebanon→LIBANO
 
@@ -1864,15 +1876,22 @@ function isToolDataResult(result: string): boolean {
 function mapDimToColumn(dim: string, tableName: string): string | null {
   const isBrasil = tableName === "market_brasil_imports";
   const MAP: Record<string, string> = {
-    marca:       isBrasil ? "MARCA RELATORIO" : "marca_completa",
-    tipo:        PRODUCT_COLUMN[tableName] ?? "tipo",
-    pais_origem: isBrasil ? "PAIS DE ORIGEM" : "pais_de_origem",
-    importador:  "IMPORTADOR",
-    exportador:  "Exportador",
-    distribuidor:"PROVÁVEL DISTRIBUIDOR", // coluna real em market_brasil_imports
-    segmento:    "SEGMENTO",
-    uva:         "UVA",
-    regiao:      "REGIAO",
+    marca:          isBrasil ? "MARCA RELATORIO"      : "marca_completa",
+    rotulo:         isBrasil ? "MARCA COMPLETA"        : "marca_completa",
+    tipo:           PRODUCT_COLUMN[tableName]          ?? "tipo",
+    pais_origem:    isBrasil ? "PAIS ORIGEM"           : "pais_de_origem",
+    importador:     "IMPORTADOR",
+    exportador:     "Exportador",
+    distribuidor:   "PROVÁVEL DISTRIBUIDOR",
+    distribuicao:   isBrasil ? "DISTRIBUIÇÃO"          : "DISTRIBUIÇÃO",
+    segmento:       isBrasil ? "SEG PREÇO FOB / C9L"  : "SEGMENTO",
+    seg:            "SEG",           // texto: low price / entry level / premium / super premium
+    uva:            "UVA",           // só disponível em vinhos da América do Sul
+    regiao:         "REGIAO",        // só disponível em vinhos da Europa
+    subregiao:      "SUBREGIAO",
+    continente:     "CONTINENTE",
+    tipo_espumantes:"TIPO ESPUMANTES",
+    formato_garrafa:"LITRO / GF",
   };
   return MAP[dim] ?? null;
 }
