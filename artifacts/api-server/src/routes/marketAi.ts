@@ -29,6 +29,7 @@ import {
   resolveTable,
   resolveCountryFilter,
   listPaisesComDirecoes,
+  normalizeDimForTable,
 } from "../lib/marketAiRouter.js";
 import { getBaseCoverage, buildBaseIntro, buildCoverageNote, translateIntro, detectLangFromText, BASE_PROFILE } from "../lib/marketAiBaseInfo.js";
 
@@ -1150,13 +1151,11 @@ async function dispatchTool(
 
     if (toolName === "get_market_data") {
       const isBrasilImports = tableName === "market_brasil_imports";
-      // Brasil: "marca" → redirecionar para "rotulo" (MARCA COMPLETA = rótulo visível ao consumidor)
-      // "produtor" → usar "marca" (MARCA RELATORIO = exportador/produtor no país de origem)
-      let requestedDim = (toolArgs.dimension as string | undefined) ?? "rotulo";
-      if (isBrasilImports) {
-        if (requestedDim === "marca") requestedDim = "rotulo";
-        else if (requestedDim === "produtor") requestedDim = "marca";
-      }
+      // Brasil: "marca" → "rotulo" (MARCA COMPLETA); "produtor" → "marca" (MARCA RELATORIO)
+      let requestedDim = normalizeDimForTable(
+        (toolArgs.dimension as string | undefined) ?? "rotulo",
+        tableName,
+      );
 
       // All tables that have a dedicated filtered RPC use it for get_market_data —
       // it always returns a clean single-dimension ranking (no mixing of dimensions).
@@ -1218,9 +1217,7 @@ async function dispatchTool(
         let params: Record<string, unknown>;
         if (tableName === "market_brasil_imports") {
           // Brasil: "marca" → "rotulo" (MARCA COMPLETA); "produtor" → "marca" (MARCA RELATORIO)
-          let brasilDim = String(toolArgs.dimension ?? "rotulo");
-          if (brasilDim === "marca") brasilDim = "rotulo";
-          else if (brasilDim === "produtor") brasilDim = "marca";
+          let brasilDim = normalizeDimForTable(String(toolArgs.dimension ?? "rotulo"), tableName);
           // market_brasil_imports uses a different param schema
           params = {
             p_dimension: brasilDim,
@@ -1311,13 +1308,8 @@ async function queryDedicatedTimeSeries(
 ): Promise<string> {
   const dedRpc = DEDICATED_FILTERED_RPC[tableName];
   const isBrasil = tableName === "market_brasil_imports";
-  // Brasil: "marca" → "rotulo" (MARCA COMPLETA = rótulo visível ao consumidor)
-  //         "produtor" → "marca" (MARCA RELATORIO = exportador/produtor no país de origem)
-  let dim = args.dimension ?? args.dim ?? "tipo";
-  if (isBrasil) {
-    if (dim === "marca") dim = "rotulo";
-    else if (dim === "produtor") dim = "marca";
-  }
+  // Brasil: "marca" → "rotulo" (MARCA COMPLETA); "produtor" → "marca" (MARCA RELATORIO)
+  let dim = normalizeDimForTable(String(args.dimension ?? args.dim ?? "tipo"), tableName);
 
   // Anos a consultar
   let anoIni = args.ano_inicio ?? args.ano_base ?? args.ano_a ?? period.anoMin ?? null;

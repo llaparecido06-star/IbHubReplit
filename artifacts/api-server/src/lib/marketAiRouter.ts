@@ -222,6 +222,26 @@ export function resolveCountryFilter(pais: string, direcao: string): { col: stri
   return COUNTRY_FILTER_MAP[key] ?? null;
 }
 
+// ── normalizeDimForTable ──────────────────────────────────────────────────────
+/**
+ * Normalise a logical dimension name to the physical column name used by the
+ * given table's RPC.
+ *
+ * market_brasil_imports uses column names that differ from the logical API
+ * names the AI sends:
+ *   "marca"    → "rotulo"  (MARCA COMPLETA = the wine label the consumer sees)
+ *   "produtor" → "marca"   (MARCA RELATORIO = the exporting company/producer)
+ *
+ * All other tables pass the dimension through unchanged.
+ */
+export function normalizeDimForTable(dim: string, tableName: string): string {
+  if (tableName === "market_brasil_imports") {
+    if (dim === "marca")    return "rotulo";
+    if (dim === "produtor") return "marca";
+  }
+  return dim;
+}
+
 // ── listPaisesComDirecoes ─────────────────────────────────────────────────────
 // Returns { [paisLabel]: string[] } for all mapped pairs
 export function listPaisesComDirecoes(): Record<string, string[]> {
