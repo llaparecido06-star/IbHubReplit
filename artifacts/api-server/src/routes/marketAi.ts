@@ -2079,14 +2079,25 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     }
 
     // Guarda 2: empty state check
+    // Usa a MESMA semântica das RPCs (ILIKE parcial, case-insensitive) para não
+    // declarar "não encontrei" quando a diferença é só maiúscula/acentuação/formato.
+    // Falha aberta: se a contagem der erro, deixa a IA tentar via ferramentas.
     const period = buildPeriodFilter(filtros);
     const productCol = PRODUCT_COLUMN[tableName];
     const periodCol  = PERIOD_COLUMN[tableName];
     let countQ = supabaseAdmin.from(tableName as any).select("*", { count: "exact", head: true });
     if (periodCol && period.anoMin) countQ = (countQ as any).gte(periodCol, period.anoMin);
-    if (filtros.produtos?.length && productCol) countQ = (countQ as any).in(productCol, filtros.produtos);
-    const { count } = await countQ;
-    if (count === 0) {
+    if (periodCol && period.anoMax) countQ = (countQ as any).lte(periodCol, period.anoMax);
+    if (filtros.produtos?.length && productCol) {
+      const ors = filtros.produtos
+        .map(p => String(p).replace(/[(),%]/g, "").trim())
+        .filter(Boolean)
+        .map(p => `"${productCol}".ilike.%${p}%`)
+        .join(",");
+      if (ors) countQ = (countQ as any).or(ors);
+    }
+    const { count, error: countErr } = await countQ;
+    if (!countErr && count === 0) {
       // Log missed search
       await supabaseAdmin.from("market_ai_missed_searches").insert({
         user_id:  userId,

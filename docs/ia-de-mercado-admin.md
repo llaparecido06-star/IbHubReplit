@@ -1,7 +1,7 @@
 # IA de Mercado — Documento para o Admin
 
-> O que foi construído, como funciona por dentro e o que o admin pode fazer.  
-> Atualizado: agosto 2026.
+> O que foi construído, como funciona por dentro e o que o admin pode fazer.
+> Revisado contra o código atual (`marketAi.ts`, `marketAiBaseInfo.ts`, `marketAiRouter.ts`) e as migrations `v142`–`v146`.
 
 ---
 
@@ -9,114 +9,90 @@
 
 É um assistente de inteligência de mercado de vinhos integrado ao ibhub. O usuário seleciona um país, uma direção (importação ou exportação) e um produto; a IA recebe os dados reais de comércio internacional daquele mercado como contexto e responde perguntas em linguagem natural — sem inventar números, sem citar dados que não estão no contexto.
 
-O acesso é controlado por **créditos IA**. Cada resposta útil (que consultou dados reais) consome 1 crédito. Respostas informativas que não consultaram dados (saudações, perguntas sobre o sistema) não consomem.
+O acesso é controlado por **créditos IA**. Cada resposta útil (que consultou dados reais e foi entregue com sucesso) consome 1 crédito. Respostas que não entregam dado processado (saudações, perguntas sobre o sistema, erros internos, mensagens bloqueadas) **não** consomem.
+
+> **Gate de lançamento:** enquanto o produto não é lançado ao público, o chat está protegido por `MARKET_AI_ADMIN_ONLY = true` em `marketAi.ts`. Apenas usuários admin conseguem usar `POST /market-ai/chat`. Remover o gate faz parte do checklist de lançamento.
 
 ---
 
-## As 5 Bases de Consulta
+## Idioma das respostas
+
+- **Padrão: SEMPRE português do Brasil.** A IA só responde em outro idioma se a **última pergunta** do usuário estiver claramente escrita nesse idioma (inglês, espanhol, francês etc.). Se o usuário voltar ao português, a IA volta imediatamente. **Não existe mais** o comportamento antigo de "espanhol automático para bases hispânicas".
+- A **mensagem de boas-vindas (intro)** exibida ao abrir uma base é escrita em português e traduzida para o idioma do app (pt-BR/es/en/fr/it) via proxy OpenAI, com cache em memória de 24 h (`translateIntro` em `marketAiBaseInfo.ts`). Idioma fora dessa lista mantém o português.
+
+---
+
+## As Bases de Consulta
 
 | Modo | O que analisa | Tabela |
 |---|---|---|
 | **Brasil Importação** | O que o Brasil importa — marcas, países, canais, segmentos, tendências | `market_brasil_imports` |
 | **Brasil Exportação** | O que o Brasil exporta — destinos, portos, estados, tipos | `EXP_BRASIL` |
 | **País Dedicado** | Mercado específico: Argentina, Chile, Uruguai, Colômbia, Equador, México, Panamá, Peru, Rep. Dominicana | `EXP_ARGENTINA`, `IMP_COLOMBIA`, … (10 tabelas) |
-| **Global** | Visão macro de um país no comércio mundial | `market_global` |
-| **Preço Retail** | Tabela de vinhos com preço no varejo | `market_brasil_retail` |
+| **Global** | Visão macro multi-país do comércio mundial | `market_global` |
+| **Preço Retail** | Tabela de vinhos com preço no varejo do Brasil | `market_brasil_retail` |
+| **Catálogo Multi-país** | Marcas/importadores/exportadores por país (sem valores nem período) | `wine_imports` |
 
 Além disso existe o modo **Ideal 360°** (base de conhecimento da Ideal.BI), que usa embeddings semânticos em vez de dados de comércio.
 
----
-
-## O Que Foi Construído — Cronologia por Migration
-
-### Infraestrutura base (`v89`, `v90`, `v104`)
-
-- Tabela `ai_ia_credits` — pool de créditos por usuário (padrão: 5 créditos/mês)
-- Tabela `market_ai_sessions` — salva as sessões de chat (filtros selecionados, título gerado automaticamente)
-- Tabela `market_ai_messages` — salva cada mensagem de cada sessão (`role: user | assistant`)
-- Tabela `market_ai_missed_searches` — registra automaticamente buscas sem dados (admin-only, para priorizar novas bases)
-
-### Funções SQL — Brasil (`v92` a `v117`)
-
-- `market_brasil_imports_pareto` — ranking multi-eixo em 13 dimensões (marca, importador, país de origem, canal, tipo, segmento, uva, região, sub-região, continente, tipo de espumante, formato de garrafa, rótulo)
-- `market_brasil_imports_avg_price` — preço médio FOB/C9L por entidade e por dimensão
-- `market_brasil_imports_aggregates` — total de players + preço médio global por dimensão
-- `market_brasil_imports_filtered` — query combinada para o chat com filtros opcionais
-- `market_brasil_imports_series` — série histórica mensal por entidade
-- `market_brasil_imports_trending` — marcas em aceleração ou queda
-- `market_brasil_imports_opportunities` — combinações de produto + origem com baixa presença
-- `market_brasil_imports_cross` — cruzamento de duas dimensões (ex: top marcas por canal)
-- `market_brasil_imports_entity_rank` — rank de uma marca específica com busca fuzzy
-- `market_brasil_imports_seasonality` — padrão sazonal por mês
-
-### Funções SQL — Global (`v118` a `v122`)
-
-- `market_global_pareto`, `market_global_entity_rank`, `market_global_filtered` — mesma interface que Brasil
-- `market_global_world_ranking`, `market_global_world_time_series` — ranking e série histórica do comércio mundial
-- `market_global_last_period` — resumo do último período disponível
-
-### Pacotes de crédito (`v142`, `v143`)
-
-Criação dos pacotes avulsos de créditos IA compráveis na loja:
-
-| Código | Créditos | Preço |
-|---|---|---|
-| `ia_20` | 20 créditos | R$ 100 |
-| `ia_30` | 30 créditos | R$ 150 |
-| `ia_50` | 50 créditos | R$ 250 |
-| `ia_100` | 100 créditos | R$ 500 |
-| `ia_200` | 200 créditos | R$ 800 |
-
-- Créditos avulsos expiram em **1 ano** após a compra.
-- Cada indicação bem-sucedida concede **5 créditos** ao indicador.
-
-### Funções SQL — Países Dedicados (`v146`, `v152`, `v162`)
-
-Para cada uma das 10 tabelas dedicadas (EXP/IMP):
-
-- **`v146`** — RPCs de query filtrada (`market_ai_filtered_*`)
-- **`v152`** — RPCs de Pareto multi-eixo (`market_ai_pareto_*`)
-- **`v162`** — RPCs de aggregates com preço médio (`market_ai_aggregates_*`)
-
-Cada tabela tem: Pareto + Aggregates + Filtered + Distinct Tipos = **40 funções SQL no total** para países dedicados.
-
-### Correções aplicadas (sessões mais recentes)
-
-| Correção | O que foi feito |
-|---|---|
-| **Idioma espanhol** | Bases hispânicas (Argentina, Chile, etc.) recebem prompt em espanhol automaticamente |
-| **Preço retail correto** | `computeRetailPrice` agora usa `IMP 24 MESES / GARRAFAS` (custo real pago pelo varejista) em vez do campo `PRECO RETAIL` (preço de tabela) |
-| **Preço médio no contexto** | Cabeçalho de cada dimensão das bases dedicadas agora inclui `Preço médio: USD X.XX/C9L` via RPCs de aggregates |
-| **Regras de exibição de preço** | A IA só cita preço quando o usuário perguntar explicitamente sobre preço — nunca em respostas de volume ou ranking |
-| **Parâmetro `p_ano_corte`** | `market_brasil_imports` usa `p_ano_corte` como nome do parâmetro de ano inicial (não `p_ano_inicio`); filtros corrigidos em `buildParetoContext`, `get_market_data` e `get_filtered_data` |
-| **Filtros `p_filter1_dim/val`** | `market_brasil_imports_filtered` usa `p_filter1_dim`/`p_filter1_val` (não `p_filter_dim_1`); corrigido no dispatcher `get_filtered_data` |
+> **Global × Catálogo — não confundir:** `market_global` é a base **macro multi-país** (fluxos de importação/exportação com FOB e CX9L, com cobertura temporal). `wine_imports` é um **catálogo multi-país sem cobertura temporal e sem valores financeiros** — não tem `get_last_period`.
 
 ---
 
 ## Créditos — Como Funcionam
 
-### Pools de crédito
+### Dois pools
 
-O sistema tem **um único pool unificado** (`ai_ia_credits`) que alimenta três features:
-- IA de Mercado (chat)
-- Busca IA
-- Revelações BI (dados de importador/exportador)
+O sistema tem **dois pools distintos**:
+
+- **Pool comum (`ai_ia_credits`):** alimenta a IA de Mercado (chat) e os reveals de BI comuns.
+- **Pool especial / reveal (`bi_reveal_credits`):** cobre os reveals de preço de varejo ("Ver dados").
+
+Detalhes e a tabela oficial de gasto estão em [ia-de-mercado-consumo-de-creditos.md](ia-de-mercado-consumo-de-creditos.md).
 
 ### Alocação por plano
 
-Cada plano de assinatura tem um campo `ia_credits` que define quantos créditos o usuário recebe por período. Quando o plano muda:
-- Upgrade: recebe a diferença imediatamente (ex: plano Free→Premium adiciona os créditos extras)
-- Downgrade: créditos são recalculados, respeitando o saldo atual
+Cada plano de assinatura tem um campo `ia_credits` (pool comum). Quando o plano muda:
+- Upgrade: recebe a diferença imediatamente.
+- Downgrade: créditos são recalculados, respeitando o saldo atual.
 
 ### Renovação
 
-- Plano **Free**: renova no 1º dia de cada mês
-- Planos **pagos**: renova na data de aniversário da assinatura (billing date)
-- Créditos **não acumulam** entre períodos
+- Plano **Free**: renova no ciclo mensal.
+- Planos **pagos**: renova na data de aniversário da assinatura.
+- Créditos mensais **não acumulam** entre períodos; excedente **avulso** (pacotes) sobrevive ao reset enquanto `one_time_credits_expires_at` (1 ano) for válido.
 
 ### Consumo
 
-1 crédito por resposta que consultou dados reais. A cobrança ocorre **após** a resposta ser gerada com sucesso. Se a IA não encontrou dados ou a resposta foi uma saudação/pergunta geral, o crédito não é cobrado.
+1 crédito **por resposta válida entregue com sucesso**. A cobrança ocorre **depois** que a resposta é gerada e passa por todas as guardas. Se a IA não encontrou dados, se a resposta foi bloqueada (números absolutos), se foi saudação/pergunta geral, ou se houve erro interno, o crédito **não** é cobrado.
+
+---
+
+## O Que Foi Construído — Migrations recentes
+
+As migrations relevantes da fase atual (todas aplicadas manualmente no SQL Editor):
+
+| Migration | Conteúdo |
+|---|---|
+| `v142_ia_credit_packages.sql` | Seed dos 5 pacotes avulsos (`ia_20`…`ia_200`) + trigger de referral (+5 créditos IA ao indicador) |
+| `v143_ia_credit_packs_alignment.sql` | RPCs atômicos de créditos (`consume_ia_credit`, `grant_one_time_ia_credits`) + colunas de rastreio (expiração 1 ano, `credit_purchase_log`) |
+| `v144_market_ai_global_rpcs.sql` | RPCs globais (`market_global_pareto/filtered/time_series`) + `_mg_mes`/`_mg_num` + timeouts das RPCs pesadas do Brasil |
+| `v145_filtered_rpcs_numeric_fix.sql` | RPCs `market_ai_filtered_*` dedicadas (até 6 filtros) + cast tolerante `_mkt_num` + decodificador de mês `_mkt_mes` |
+| `v146_mg_num_multidot_fix.sql` | Blindagem da base global: `_mg_num` (múltiplos pontos) + `_mg_int` (ano tolerante) + `market_global_anos` + `market_global_last_period` (exigiu `DROP` da versão antiga) |
+
+> **Pacotes avulsos** (`credit_packages`):
+>
+> | Código | Créditos | Preço |
+> |---|---|---|
+> | `ia_20` | 20 | R$ 100 |
+> | `ia_30` | 30 | R$ 150 |
+> | `ia_50` | 50 | R$ 250 |
+> | `ia_100` | 100 | R$ 500 |
+> | `ia_200` | 200 | R$ 800 |
+>
+> Créditos avulsos expiram em **1 ano**. Cada indicação bem-sucedida concede **5 créditos**.
+
+Detalhes de deploy e a regra obrigatória do REVOKE/GRANT em [ia-de-mercado-migrations.md](ia-de-mercado-migrations.md).
 
 ---
 
@@ -148,19 +124,12 @@ Todas exigem `requireAdmin` (usuário com `is_admin = true` ou `master_admin`).
 | `POST` | `/admin/ia-credits/packages` | Criar novo pacote de créditos |
 | `PATCH` | `/admin/ia-credits/packages/:id` | Editar pacote (preço, quantidade, label, ativo/inativo) |
 
-### IA de Mercado — estatísticas
-
-| Método | Rota | O que faz |
-|---|---|---|
-| `GET` | `/market-ai/admin/stats` | Sessões, perguntas, usuários, créditos gastos, top usuários, breakdown por base/direção, sessões recentes |
-
 ---
 
 ## Painel Admin — Interface Web
 
 ### `AdminCreditsMercado` (`/admin/credits-mercado`)
 
-Painel de monitoramento e gestão de créditos IA:
 - Visão geral: total de usuários com créditos, distribuição de saldos
 - Consumo diário em gráfico
 - Top usuários por consumo
@@ -169,39 +138,18 @@ Painel de monitoramento e gestão de créditos IA:
 
 ### `AdminPlanBuilder` (`/admin/planos`)
 
-Configuração de créditos por plano de assinatura:
-- Campo `ia_credits` por plano: define a cota mensal
-- Texto informativo para o usuário sobre o pool unificado
-- Pool compartilhado: IA de Mercado + Busca IA + Revelações BI
-
-### Painel embutido na IA de Mercado (`⚙ Painel Admin`)
-
-Visível apenas para admins (`is_admin = true`) no sidebar do `/app/mercado-ia`:
-- **Totais:** sessões, perguntas, usuários ativos, créditos consumidos
-- **Breakdown por direção:** importação, exportação, retail, ideal360
-- **Breakdown por base:** Brasil, Global, Argentina, Chile, etc.
-- **Top 20 usuários:** sessões, perguntas, saldo de créditos
-- **Sessões recentes:** últimas 20 sessões de qualquer usuário com base, direção e timestamp
+- Campo `ia_credits` por plano: define a cota mensal do pool comum
+- Texto informativo para o usuário
 
 ---
 
 ## Buscas Sem Dados — `market_ai_missed_searches`
 
-Toda vez que um usuário pesquisa uma combinação (país + direção + produto) que não retorna dados, o sistema registra automaticamente:
-
-```
-produto:  "Espumante"
-pais:     "Bolívia"
-direcao:  "importacao"
-periodo:  "2022–2025"
-user_id:  (referência ao usuário, nullable)
-```
-
-**Uso prático:** o admin pode consultar diretamente no Supabase via SQL para ver quais mercados os usuários mais tentam acessar e que ainda não têm base de dados. Isso orienta a priorização de novas tabelas a incluir.
+Quando uma consulta não retorna dados, o sistema registra automaticamente a combinação buscada (produto, país, direção, período, `user_id` nullable). Serve para priorizar novas bases.
 
 Consulta sugerida:
 ```sql
-SELECT pais, direcao, produto, COUNT(*) as tentativas
+SELECT pais, direcao, produto, COUNT(*) AS tentativas
 FROM market_ai_missed_searches
 WHERE created_at > now() - interval '30 days'
 GROUP BY pais, direcao, produto
@@ -213,30 +161,19 @@ LIMIT 20;
 
 ## Como Adicionar uma Nova Base de Dados
 
-Quando chegar uma nova tabela de dados (ex: `IMP_VENEZUELA`):
+Quando chegar uma nova tabela (ex: `IMP_VENEZUELA`):
 
-1. **Fazer upload da tabela** no Supabase (via CSV import ou migração SQL)
-2. **Criar as funções SQL** em um novo arquivo `vNNN_<nome>.sql`:
-   - `market_ai_pareto_imp_venezuela` — Pareto multi-eixo
-   - `market_ai_distinct_tipos_imp_venezuela` — lista de tipos disponíveis
-   - `market_ai_aggregates_imp_venezuela` — preço médio por dimensão
-   - `market_ai_filtered_imp_venezuela` — query para o chat
-3. **Registrar em `marketAiRouter.ts`**:
-   - `TABLE_MAP`: `"venezuela+importacao" → "IMP_VENEZUELA"`
-   - `COUNTRY_FILTER_MAP`: `null` (tabela dedicada)
-   - `PRODUCT_COLUMN`, `PERIOD_COLUMN`, `PARETO_COLUMNS`
-   - `PARETO_RPC`, `DISTINCT_TIPOS_RPC`
-4. **Registrar em `marketAi.ts`**:
-   - `AGGREGATES_RPC`: mapear para a nova função de aggregates
-   - `DEDICATED_FILTERED_RPC`: mapear para a nova função filtrada
-5. **Aplicar o migration** no Supabase SQL Editor
-6. **Reiniciar o API server**
-
-Nenhuma outra alteração de lógica é necessária — o sistema detecta a nova tabela automaticamente pelo router.
-
-> **Atenção ao nome dos parâmetros:** tabelas diferentes podem usar nomes de parâmetros diferentes.  
-> `market_brasil_imports` usa `p_ano_corte` (não `p_ano_inicio`) e `p_filter1_dim`/`p_filter1_val` (não `p_filter_dim_1`).  
-> Confirme os nomes via `information_schema.parameters` antes de registrar.
+1. **Fazer upload da tabela** no Supabase (CSV import ou SQL).
+2. **Criar as funções SQL** em um novo `vNNN_<nome>.sql`:
+   - `market_ai_pareto_imp_venezuela`
+   - `market_ai_distinct_tipos_imp_venezuela`
+   - `market_ai_aggregates_imp_venezuela`
+   - `market_ai_filtered_imp_venezuela` (usar `_mkt_num`/`_mkt_mes`)
+   - **Sempre** incluir `REVOKE ALL ... FROM PUBLIC` + `GRANT EXECUTE ... TO service_role` após cada `CREATE OR REPLACE FUNCTION`.
+3. **Registrar em `marketAiRouter.ts`**: `TABLE_MAP`, `PRODUCT_COLUMN`, `PERIOD_COLUMN`, `PARETO_COLUMNS`, `PARETO_RPC`, `DISTINCT_TIPOS_RPC`, `DEDICATED_FILTERED_RPC`.
+4. **Registrar em `marketAi.ts`**: `AGGREGATES_RPC` e o idioma geográfico da base (`TABLE_GEO_LANG`) se ela guardar países em inglês.
+5. **Registrar o perfil** em `marketAiBaseInfo.ts` (`BASE_PROFILE` + `COVERAGE_CFG`).
+6. **Aplicar o migration** no Supabase SQL Editor e **reiniciar o API server**.
 
 ---
 
@@ -245,33 +182,15 @@ Nenhuma outra alteração de lógica é necessária — o sistema detecta a nova
 | Camada | Regra |
 |---|---|
 | Autenticação | Todas as rotas `/market-ai/*` exigem usuário autenticado |
-| Créditos | Sem créditos = erro 402 (Payment Required) |
+| Gate de lançamento | `MARKET_AI_ADMIN_ONLY` restringe o chat a admins até o lançamento |
+| Créditos | Sem créditos = HTTP 402 (mensagem não é processada) |
 | Dados brutos | Nunca acessíveis direto pelo cliente — sempre via API server com `service_role` |
-| Sessões | Cada usuário só acessa as próprias sessões (validação de `user_id` no server) |
+| Sessões | Cada usuário só acessa as próprias sessões; `loadHistory` valida `market_ai_sessions.user_id` antes de carregar o histórico |
 | RPCs SQL | `SECURITY DEFINER` + `REVOKE FROM PUBLIC` + `GRANT TO service_role` |
-| Números absolutos | Filtro regex no servidor bloqueia respostas com números de mercado absolutos antes de chegarem ao cliente |
-| Admin routes | `requireAdmin` — `is_admin = true` ou `master_admin` no perfil |
+| Números absolutos | Filtro regex no servidor bloqueia respostas com valores de mercado absolutos antes de chegarem ao cliente |
+| Admin routes | `requireAdmin` — `is_admin = true` ou `master_admin` |
 
----
-
-## Migrations a Aplicar em Produção
-
-As seguintes migrations foram criadas e precisam ser executadas manualmente no **Supabase SQL Editor** em produção. Devem ser aplicadas **em ordem**:
-
-| Migration | Conteúdo | Status |
-|---|---|---|
-| `v89_market_ai.sql` | Tabelas: `ai_ia_credits`, `market_ai_sessions`, `market_ai_messages`, `market_ai_missed_searches` | ⚠️ Aplicar |
-| `v90_market_ai_credit_type.sql` | Evolução do tipo de crédito IA | ⚠️ Aplicar |
-| `v92_market_ai_pareto_fn.sql` | Pareto + distinct tipos para `wine_imports` | ⚠️ Aplicar |
-| `v94`–`v117` | Todas as funções do Brasil (pareto, avg_price, aggregates, filtered, series, trending, opportunities, cross, entity_rank, seasonality) | ⚠️ Aplicar |
-| `v118`–`v122` | Funções global (market_global) | ⚠️ Aplicar |
-| `v142_ia_credit_packages.sql` | Pacotes de crédito IA avulsos | ⚠️ Aplicar |
-| `v143_one_time_credits_expiry.sql` | Expiração de créditos avulsos em 1 ano | ⚠️ Aplicar |
-| `v146_dedicated_filtered_rpcs.sql` | RPCs filtered para 10 países dedicados | ⚠️ Aplicar |
-| `v152_dedicated_pareto_rpcs.sql` | RPCs Pareto para 10 países dedicados | ⚠️ Aplicar |
-| `v162_dedicated_aggregates_rpcs.sql` | RPCs aggregates (preço médio) para 10 países dedicados | ⚠️ Aplicar |
-
-> As migrations dos intermediários (`v93`–`v117`, `v144`–`v161`) devem ser aplicadas conforme necessário. Consulte o arquivo individual para entender o que cada um corrige.
+Detalhes em [ia-de-mercado-seguranca-rpcs.md](ia-de-mercado-seguranca-rpcs.md).
 
 ---
 
@@ -281,37 +200,18 @@ As seguintes migrations foram criadas e precisam ser executadas manualmente no *
 artifacts/
 ├── api-server/src/
 │   ├── routes/
-│   │   ├── marketAi.ts          ← toda a lógica: prompts, tools, chat, sessões, admin/stats
+│   │   ├── marketAi.ts          ← prompts, tools, chat, sessões, guardas
+│   │   ├── stripe.ts            ← checkout + webhook de pacotes (rollback em falha de grant)
+│   │   ├── revenuecat.ts        ← grant-credits (iOS), valida non_subscriptions
 │   │   └── admin.ts             ← rotas admin: créditos, pacotes, usuários
 │   └── lib/
 │       ├── marketAiRouter.ts    ← TABLE_MAP, RPCs, colunas por tabela
+│       ├── marketAiBaseInfo.ts  ← BASE_PROFILE, cobertura, intro traduzida
 │       └── creditUtils.ts       ← pool de créditos: create, consume, add, adjust
-├── web/src/pages/
-│   ├── app/MercadoIAPage.tsx    ← wizard + chat + histórico + painel admin embutido (web)
-│   └── admin/
-│       ├── AdminCreditsMercado.tsx  ← painel de créditos
-│       └── AdminPlanBuilder.tsx     ← configuração de planos
-└── ibhub/
-    ├── app/
-    │   ├── (tabs)/market-ai.tsx     ← entrada pelo tab (mobile)
-    │   ├── market-ai.tsx            ← wizard + chat (mobile)
-    │   ├── market-ai-history.tsx    ← histórico de sessões (mobile)
-    │   └── market-ai-credits.tsx    ← compra de pacotes (mobile)
-    └── supabase/
-        ├── v89_market_ai.sql        ← tabelas base
-        ├── v142_ia_credit_packages.sql
-        ├── v146_dedicated_filtered_rpcs.sql
-        ├── v152_dedicated_pareto_rpcs.sql
-        └── v162_dedicated_aggregates_rpcs.sql
+└── ibhub/supabase/
+    ├── v142_ia_credit_packages.sql
+    ├── v143_ia_credit_packs_alignment.sql
+    ├── v144_market_ai_global_rpcs.sql
+    ├── v145_filtered_rpcs_numeric_fix.sql
+    └── v146_mg_num_multidot_fix.sql
 ```
-
----
-
-## Documentos de Referência Técnica
-
-| Documento | Conteúdo |
-|---|---|
-| `docs/task-180-documento-completo-marketAi.md` | Documentação técnica completa: todas as interfaces TypeScript, RPCs, prompts, filtros, helpers |
-| `docs/ia-de-mercado-bases.md` | Mapa de cada base: direção, país, vinculação ao Supabase, RPCs, regras de uso |
-| `docs/ia-de-mercado-supabase-tables.md` | Schema real de cada tabela: colunas, tipos, observações de cast, RLS |
-| `docs/ia-de-mercado-admin.md` | Este documento |
