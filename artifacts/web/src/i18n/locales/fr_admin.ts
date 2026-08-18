@@ -861,6 +861,7 @@ export const frAdmin: Record<string, string> = {
   adm_nav_wine_reviews: "Évaluations de vins",
   adm_nav_market: "Marché",
   adm_nav_ai_credits: "Crédits IA",
+  adm_nav_ia_feedback: "Feedback IA",
   adm_nav_companies_feed: "Fil des entreprises",
   adm_nav_articles: "Articles",
   adm_nav_pres_slides: "Diapositives",

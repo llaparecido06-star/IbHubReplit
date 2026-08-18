@@ -54,6 +54,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         { path: "/admin/wine-import",         label: t("adm_nav_wine_reviews"),        icon: "🍷" },
         { path: "/admin/slides-mercado",      label: t("adm_nav_market"),              icon: "📊" },
         { path: "/admin/creditos-mercado",    label: t("adm_nav_ai_credits"),          icon: "🧠" },
+        { path: "/admin/ia-feedback",         label: t("adm_nav_ia_feedback"),         icon: "💬" },
         { path: "/admin/empresas-feed",       label: t("adm_nav_companies_feed"),      icon: "📡" },
         { path: "/admin/artigos",             label: t("adm_nav_articles"),            icon: "📰" },
         { path: "/admin/presentation-slides", label: t("adm_nav_pres_slides"),        icon: "⧉" },

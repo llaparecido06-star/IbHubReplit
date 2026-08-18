@@ -861,6 +861,7 @@ export const enAdmin: Record<string, string> = {
   adm_nav_wine_reviews: "Wine Reviews",
   adm_nav_market: "Market",
   adm_nav_ai_credits: "AI Credits",
+  adm_nav_ia_feedback: "AI Feedback",
   adm_nav_companies_feed: "Companies Feed",
   adm_nav_articles: "Articles",
   adm_nav_pres_slides: "Pres. Slides",

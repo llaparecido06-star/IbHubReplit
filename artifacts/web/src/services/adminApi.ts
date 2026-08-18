@@ -923,6 +923,36 @@ export function relativeTime(isoString: string): string {
   return `${days}d`;
 }
 
+// ─── IA Feedback ─────────────────────────────────────────────────────────────
+
+export interface IaFeedbackItem {
+  id: string;
+  user_id: string;
+  user_name: string;
+  user_avatar: string | null;
+  session_id: string | null;
+  question: string;
+  ai_response: string;
+  type: "positive" | "negative";
+  created_at: string;
+}
+
+export interface IaFeedbackTotals {
+  total: number;
+  positives: number;
+  negatives: number;
+}
+
+export async function fetchIaFeedback(
+  typeFilter?: "positive" | "negative"
+): Promise<{ items: IaFeedbackItem[]; totals: IaFeedbackTotals }> {
+  const params = new URLSearchParams();
+  if (typeFilter) params.set("type", typeFilter);
+  const res = await adminFetch(`/market-ai/admin/feedback?${params}`);
+  if (!res.ok) throw new Error(`Erro ${res.status}`);
+  return res.json() as Promise<{ items: IaFeedbackItem[]; totals: IaFeedbackTotals }>;
+}
+
 // ─── Brevo sync ───────────────────────────────────────────────────────────────
 export async function syncBrevoContacts(): Promise<{ ok: boolean; synced?: number; error?: string }> {
   try {

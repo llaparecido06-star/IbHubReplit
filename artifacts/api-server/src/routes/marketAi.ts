@@ -2763,4 +2763,67 @@ router.get("/market-ai/admin/stats", async (req: Request, res: Response): Promis
   }
 });
 
+// ── GET /market-ai/admin/feedback ────────────────────────────────────────────
+router.get("/market-ai/admin/feedback", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const userId = await resolveUserId(req);
+    if (!userId) { res.status(401).json({ error: "Não autorizado" }); return; }
+
+    const { data: profile } = await supabaseAdmin
+      .from("profiles")
+      .select("is_admin")
+      .eq("id", userId)
+      .maybeSingle();
+    if (!profile?.is_admin) { res.status(403).json({ error: "Acesso restrito a administradores" }); return; }
+
+    const { type: typeFilter, limit: limitParam } = req.query as Record<string, string>;
+    const limit = Math.min(parseInt(limitParam ?? "300", 10) || 300, 1000);
+
+    let q: any = supabaseAdmin
+      .from("market_ai_feedback" as any)
+      .select("id, user_id, session_id, question, ai_response, type, created_at")
+      .order("created_at", { ascending: false })
+      .limit(limit);
+
+    if (typeFilter === "positive" || typeFilter === "negative") {
+      q = q.eq("type", typeFilter);
+    }
+
+    const { data: feedbacks, error } = await q;
+    if (error) throw error;
+
+    const rows = (feedbacks as any[]) ?? [];
+
+    // Fetch profiles for user_ids
+    const userIds = [...new Set(rows.map((f: any) => f.user_id).filter(Boolean))];
+    const { data: profiles } = userIds.length
+      ? await supabaseAdmin.from("profiles").select("id, full_name, username, avatar_url").in("id", userIds)
+      : { data: [] };
+    const profileMap = new Map((profiles ?? []).map((p: any) => [p.id, p]));
+
+    const items = rows.map((f: any) => {
+      const p = profileMap.get(f.user_id) as any;
+      return {
+        id:          f.id,
+        user_id:     f.user_id,
+        user_name:   p?.full_name ?? p?.username ?? (f.user_id ?? "").slice(0, 8),
+        user_avatar: p?.avatar_url ?? null,
+        session_id:  f.session_id,
+        question:    f.question ?? "",
+        ai_response: f.ai_response ?? "",
+        type:        f.type ?? "negative",
+        created_at:  f.created_at,
+      };
+    });
+
+    const positives = items.filter(f => f.type === "positive").length;
+    const negatives = items.filter(f => f.type === "negative").length;
+
+    res.json({ items, totals: { total: items.length, positives, negatives } });
+  } catch (err) {
+    logger.error({ err }, "market-ai/admin/feedback error");
+    res.status(500).json({ error: "Erro ao carregar feedback" });
+  }
+});
+
 export default router;

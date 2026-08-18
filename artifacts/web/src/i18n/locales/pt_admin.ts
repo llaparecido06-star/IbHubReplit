@@ -861,6 +861,7 @@ export const ptAdmin: Record<string, string> = {
   adm_nav_wine_reviews: "Avaliações de Vinhos",
   adm_nav_market: "Mercado",
   adm_nav_ai_credits: "Créditos IA",
+  adm_nav_ia_feedback: "Feedback IA",
   adm_nav_companies_feed: "Empresas Feed",
   adm_nav_articles: "Artigos",
   adm_nav_pres_slides: "Slides de Apres.",
