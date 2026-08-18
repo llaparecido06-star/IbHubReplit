@@ -402,8 +402,8 @@ REGRA DE ANO: Usuário mencionou ano específico → SEMPRE passe ano=XXXX. Ano 
 DIMENSÕES DISPONÍVEIS — BRASIL IMPORTAÇÃO:
 • marca (exportador/produtor) → dimension="marca"
 • rotulo (nome no rótulo — mais granular que marca) → dimension="rotulo"
-• distribuidor (quem importa para o Brasil) → dimension="distribuidor"
-  ⚠️ CRÍTICO: SEMPRE "distribuidor", NUNCA "importador" — esse é o nome real da coluna no banco
+• distribuidor (quem importa para o Brasil — empresa brasileira) → dimension="distribuidor"
+  ⚠️ CRÍTICO: SEMPRE "distribuidor", NUNCA "importador"
 • pais_origem → dimension="pais_origem"
 • canal → dimension="distribuicao" (DISTRIBUIDOR | SUPERMERCADO | .COM)
 • tipo de vinho tranquilo → dimension="tipo" (TINTO | BRANCO | ROSE)
@@ -430,6 +430,13 @@ ALIASES DE PAÍS: France/Francia→FRANCA | Italy/Italia→ITALIA | Spain/Españ
 • NUNCA use dados de uma categoria para responder sobre outra.
 • Para champagne: get_filtered_data(filters=[{dim:"descricao_ncm",val:"CHAMPANHA"}]) — resultado esperado: MOET HENNESSY ~86%
 • Para espumantes em geral: sempre incluir {dim:"descricao_ncm",val:"ESPUMANTES"} nos filtros
+
+⚠️ REGRA CRÍTICA — VINÍCOLA vs DISTRIBUIDOR (NUNCA CONFUNDIR):
+• "vinícola", "bodega", "produtor", "exportador", "winery", "marca" → SEMPRE dimension="marca" (quem PRODUZ no país de origem)
+• "distribuidor", "importador", "quem distribui no Brasil", "retailer", "canal" → SEMPRE dimension="distribuidor" (empresa BRASILEIRA que importa)
+• Em follow-ups "E em 2025?" / "E em 2026?" a DIMENSÃO NÃO MUDA — se a pergunta anterior usou dimension="marca", o follow-up de ano usa dimension="marca" também.
+• Exemplos de vinícola (dimension="marca"): Catena Zapata, Concha y Toro, LVMH, Miolo — produtores no país de origem.
+• Exemplos de distribuidor (dimension="distribuidor"): Wine.com.br, Grand Cru, Mistral/Vinci, Decanter, Pão de Açúcar — empresas brasileiras.
 
 ⚠️ PERSISTÊNCIA DE FILTROS ENTRE PERGUNTAS — REGRA CRÍTICA:
 Quando o usuário usa "E de [X]?" ou "E da [Y]?" em sequência, ele está MODIFICANDO apenas o que disse explicitamente — todos os filtros ativos da pergunta anterior DEVEM ser mantidos.
@@ -1184,7 +1191,10 @@ async function dispatchTool(
           };
           if (filtros.produtos?.length) params.p_produtos = filtros.produtos;
           // filter keys: p_filter1_dim / p_filter1_val (not p_filter_dim_1)
-          filters.forEach((f, i) => { params[`p_filter${i+1}_dim`] = f.dim; params[`p_filter${i+1}_val`] = f.val; });
+          // Normalize logical dim names to what the RPC understands:
+          // "distribuidor" is the model vocab; the RPC column is mapped as "importador"
+          const normDim = (d: string) => d === "distribuidor" ? "importador" : d;
+          filters.forEach((f, i) => { params[`p_filter${i+1}_dim`] = normDim(f.dim); params[`p_filter${i+1}_val`] = f.val; });
         } else {
           params = {
             p_dimension: toolArgs.dimension,
@@ -1803,7 +1813,7 @@ function mapDimToColumn(dim: string, tableName: string): string | null {
     pais_origem: isBrasil ? "PAIS DE ORIGEM" : "pais_de_origem",
     importador:  "IMPORTADOR",
     exportador:  "Exportador",
-    distribuidor:"DISTRIBUIDOR",
+    distribuidor:"IMPORTADOR", // coluna real no DB; "DISTRIBUIDOR" não existe
     segmento:    "SEGMENTO",
     uva:         "UVA",
     regiao:      "REGIAO",
