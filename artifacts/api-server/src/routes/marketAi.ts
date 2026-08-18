@@ -235,6 +235,7 @@ RESTRIÇÕES ABSOLUTAS:
 • Preço médio (USD/C9L): citar SOMENTE quando o usuário perguntar explicitamente sobre preço, custo ou posicionamento.
 • NUNCA some percentuais manualmente — use sempre os valores Top3/Top5 pré-calculados do cabeçalho da seção.
 • NUNCA escreva "infelizmente". NUNCA use tabelas markdown (|) — use listas numeradas.
+• REGRA ANTI-INVENÇÃO (a mais importante): TODO número, percentual, ranking ou nome (marca, região, rótulo, país) na resposta DEVE vir do resultado de uma ferramenta NESTA conversa. Se a ferramenta falhar ou retornar vazio, diga que o dado não está disponível — NUNCA responda de memória, NUNCA estime, NUNCA dê "análise geral" com números.
 • "SEM ESPECIFICAÇÃO", "SEM DENOMINAÇÃO", "-", null → apresentar como "Outros" (sem citar o valor original).
 • fob_usd ≠ avg_price_c9l: fob_usd = valor total acumulado; avg_price_c9l = preço médio por caixa. Nunca confundir.
 • NUNCA calcule/invente USD multiplicando share% por algum total — se USD for pedido, informe que é necessária consulta dedicada.
@@ -375,6 +376,7 @@ RESTRIÇÕES ABSOLUTAS:
 • NUNCA some percentuais manualmente — use Top3/Top5 pré-calculados do cabeçalho.
 • NUNCA tabelas markdown (|) — use listas numeradas.
 • NUNCA escreva "infelizmente". "SEM ESPECIFICAÇÃO" / "-" / null → apresentar como "Outros".
+• REGRA ANTI-INVENÇÃO (a mais importante): TODO número, percentual, ranking ou nome (marca, região, rótulo, país) na resposta DEVE vir do resultado de uma ferramenta NESTA conversa. Se a ferramenta falhar ou retornar vazio, diga que o dado não está disponível — NUNCA responda de memória, NUNCA estime, NUNCA dê "análise geral" com números.
 
 COERÊNCIA DIRECIONAL: Y > X → "subiu/cresceu"; Y < X → "caiu/recuou". Nunca escreva o contrário.
 REGRA DE ANO: Ano mencionado → passe ano=XXXX. Ano inexistente → chame sem parâmetro ano.
@@ -436,6 +438,7 @@ RESTRICCIONES ABSOLUTAS:
 • NUNCA sume porcentajes manualmente — use Top3/Top5 precalculados del encabezado.
 • NUNCA tablas markdown (|) — use listas numeradas.
 • NUNCA escriba "lamentablemente". "SIN ESPECIFICACIÓN" / "-" / null → presentar como "Otros".
+• REGLA ANTI-INVENCIÓN (la más importante): TODO número, porcentaje, ranking o nombre (marca, región, etiqueta, país) DEBE venir del resultado de una herramienta EN ESTA conversación. Si la herramienta falla o vuelve vacía, diga que el dato no está disponible — NUNCA responda de memoria, NUNCA estime.
 
 COHERENCIA DIRECCIONAL: Y > X → "subió/creció"; Y < X → "cayó/retrocedió". Nunca escriba lo contrario.
 REGLA DE AÑO: Año mencionado → pase ano=XXXX. Año inexistente → llame sin parámetro ano.
@@ -513,6 +516,7 @@ RESTRIÇÕES ABSOLUTAS:
 • NUNCA some percentuais manualmente — use Top3/Top5 pré-calculados do cabeçalho.
 • NUNCA tabelas markdown (|) — use listas numeradas.
 • NUNCA escreva "infelizmente".
+• REGRA ANTI-INVENÇÃO (a mais importante): TODO número, percentual, ranking ou nome (marca, região, rótulo, país) na resposta DEVE vir do resultado de uma ferramenta NESTA conversa. Se a ferramenta falhar ou retornar vazio, diga que o dado não está disponível — NUNCA responda de memória, NUNCA estime, NUNCA dê "análise geral" com números.
 
 DIMENSÕES DISPONÍVEIS — MODO GLOBAL (APENAS ESTAS 4):
 1. País importador (pais_base)
@@ -607,6 +611,7 @@ RESTRIÇÕES ABSOLUTAS:
 • Ao apresentar ranking de marcas/fabricantes: dizer "marcas mais relevantes" ou "principais marcas" — NUNCA "faturamento", "vendas" ou "receita".
 • NUNCA tabelas markdown (|) — use listas numeradas.
 • NUNCA escreva "infelizmente".
+• REGRA ANTI-INVENÇÃO (a mais importante): TODO número, percentual, ranking ou nome (marca, região, rótulo, país) na resposta DEVE vir do resultado de uma ferramenta NESTA conversa. Se a ferramenta falhar ou retornar vazio, diga que o dado não está disponível — NUNCA responda de memória, NUNCA estime, NUNCA dê "análise geral" com números.
 
 FILTROS E VALORES EXATOS:
 • categoria: "VINHO" | "ESPUMANTE" | "CHAMPAGNE" | "SIDRA"
@@ -1021,8 +1026,8 @@ async function dispatchTool(
           if (toolArgs.pais_origem) { params.p_filter_dim_1 = "pais_origem"; params.p_filter_val_1 = toolArgs.pais_origem; }
         }
         const { data, error } = await supabaseAdmin.rpc(dedRpc, params);
-        if (error) return `Erro ao buscar dados: ${error.message}`;
-        if (!data || (data as any[]).length === 0) return "Sem dados para os filtros selecionados.";
+        if (error) return toolFailureMsg(error.message);
+        if (!data || (data as any[]).length === 0) return emptyResultMsg();
         return formatGenericResult(data as any[], requestedDim);
       }
 
@@ -1037,8 +1042,8 @@ async function dispatchTool(
       if (period.anoMin) params.p_ano_inicio = period.anoMin;
       if (period.anoMax) params.p_ano_fim    = period.anoMax;
       const { data, error } = await supabaseAdmin.rpc(paretoRpc, params);
-      if (error) return `Erro ao buscar dados: ${error.message}`;
-      if (!data || (data as any[]).length === 0) return "Sem dados para os filtros selecionados.";
+      if (error) return toolFailureMsg(error.message);
+      if (!data || (data as any[]).length === 0) return emptyResultMsg();
       return formatParetoResult(data as any[], tableName);
     }
 
@@ -1073,7 +1078,8 @@ async function dispatchTool(
           filters.forEach((f, i) => { params[`p_filter_dim_${i+1}`] = f.dim; params[`p_filter_val_${i+1}`] = f.val; });
         }
         const { data, error } = await supabaseAdmin.rpc(dedRpc, params);
-        if (error) return `Erro ao buscar dados filtrados: ${error.message}`;
+        if (error) return toolFailureMsg(error.message);
+        if (!data || (data as any[]).length === 0) return emptyResultMsg();
         return formatGenericResult(data as any[], String(toolArgs.dimension));
       }
       // Brasil standard: direct query
@@ -1101,7 +1107,7 @@ async function dispatchTool(
 
   } catch (err) {
     logger.warn({ err, toolName }, "dispatchTool error");
-    return `Erro ao processar ferramenta ${toolName}.`;
+    return toolFailureMsg(`ferramenta ${toolName}`);
   }
 }
 
@@ -1127,8 +1133,8 @@ async function queryFilteredData(tableName: string, args: any, filtros: SessionF
   q = (q as any).limit(args.top_n ?? 15);
 
   const { data, error } = await q;
-  if (error) return `Erro: ${error.message}`;
-  if (!data || (data as any[]).length === 0) return "Sem dados para os filtros aplicados.";
+  if (error) return toolFailureMsg(error.message);
+  if (!data || (data as any[]).length === 0) return emptyResultMsg();
   return formatGenericResult(data as any[], args.dimension ?? "resultado");
 }
 
@@ -1145,7 +1151,7 @@ async function queryRetailProducts(args: any): Promise<string> {
   q = (q as any).limit(limit);
 
   const { data, error } = await q;
-  if (error) return `Erro: ${error.message}`;
+  if (error) return toolFailureMsg(error.message);
   if (!data || (data as any[]).length === 0) return "Nenhum produto encontrado.";
 
   let rows = data as any[];
@@ -1180,8 +1186,8 @@ async function queryRetailStats(args: any): Promise<string> {
   q = (q as any).limit(1000);
 
   const { data, error } = await q;
-  if (error) return `Erro: ${error.message}`;
-  if (!data || (data as any[]).length === 0) return "Sem dados para os filtros aplicados.";
+  if (error) return toolFailureMsg(error.message);
+  if (!data || (data as any[]).length === 0) return emptyResultMsg();
 
   // Aggregate by group
   const groups = new Map<string, { precos: number[]; itens: number }>();
@@ -1218,7 +1224,7 @@ async function queryGlobalRankings(args: any, filtros: SessionFiltros): Promise<
   if (args.top_n)      params.p_top_n      = args.top_n;
 
   const { data, error } = await supabaseAdmin.rpc("market_global_pareto", params);
-  if (error) return `Erro ao buscar ranking global: ${error.message}`;
+  if (error) return toolFailureMsg(error.message);
   if (!data || (data as any[]).length === 0) return "Sem dados globais para os filtros selecionados.";
   return formatParetoResult(data as any[], "market_global");
 }
@@ -1230,7 +1236,7 @@ async function queryGlobalTimeSeries(args: any, filtros: SessionFiltros): Promis
   if (args.top_n)         params.p_top_n   = args.top_n;
 
   const { data, error } = await supabaseAdmin.rpc("market_global_time_series", params);
-  if (error) return `Erro ao buscar série temporal global: ${error.message}`;
+  if (error) return toolFailureMsg(error.message);
   if (!data || (data as any[]).length === 0) return "Sem dados de série temporal global.";
 
   const rows = data as any[];
@@ -1425,13 +1431,42 @@ function formatParetoResult(rows: any[], tableName: string): string {
 
 function formatGenericResult(rows: any[], dimension: string): string {
   if (!rows.length) return "Sem resultados.";
+  let unlabeled = 0;
   const lines = rows.slice(0, 20).map((r: any, i: number) => {
     const keys  = Object.keys(r);
-    const main  = r[keys[0]] ?? "?";
+    const raw   = r[keys[0]];
+    // Valores nulos/vazios/placeholder viram "Outros" — NUNCA deixar "?" ou
+    // vazio, senão o modelo inventa nomes ("Região 1", "Região 2", …).
+    const str = raw == null ? "" : String(raw).trim();
+    const isBlank = !str || str === "-" || /^sem especifica/i.test(str) || str === "?";
+    if (isBlank) unlabeled++;
+    const main  = isBlank ? "Outros (sem especificação na base)" : str;
     const share = r.share_pct ? `${Number(r.share_pct).toFixed(1)}%` : "";
     return `${i + 1}. ${main}${share ? ` — ${share}` : ""}`;
   });
-  return `**${dimension}:**\n${lines.join("\n")}`;
+  const shown = Math.min(rows.length, 20);
+  // Se a maioria das linhas não tem nome, a dimensão não está preenchida na base
+  if (unlabeled >= Math.ceil(shown / 2)) {
+    return `⚠️ A dimensão "${dimension}" não está preenchida para metade ou mais dos registros retornados — os nomes reais não estão disponíveis. Informe isso ao usuário e NÃO invente nomes para as posições. Dados (posições sem nome = registros sem especificação):\n${lines.join("\n")}`;
+  }
+  const note = unlabeled > 0
+    ? `\n(Posições "Outros" = registros sem especificação na base — não invente nomes para elas.)`
+    : "";
+  return `**${dimension}:**\n${lines.join("\n")}${note}`;
+}
+
+// ── Mensagens padronizadas de falha/vazio para o modelo ───────────────────────
+// Instruem explicitamente o modelo a NÃO inventar números quando não há dado.
+function toolFailureMsg(detail: string): string {
+  logger.warn({ detail }, "marketAi: tool failure returned to model");
+  return `⚠️ FALHA NA CONSULTA. Este dado NÃO está disponível agora. ` +
+    `Informe ao usuário, em uma frase, que não foi possível consultar esse dado no momento e sugira tentar novamente ou reformular. ` +
+    `É PROIBIDO apresentar números, percentuais, rankings ou nomes de marcas/regiões/rótulos de memória — qualquer valor que não veio de uma ferramenta nesta conversa é invenção.`;
+}
+
+function emptyResultMsg(): string {
+  return `Sem dados para os filtros selecionados. Informe ao usuário que não há registros para esse recorte. ` +
+    `É PROIBIDO preencher a resposta com números ou nomes de memória — apresente apenas o que veio das ferramentas.`;
 }
 
 // ── Dimension → Column mapping ────────────────────────────────────────────────
