@@ -28,6 +28,7 @@ description: Nomes exatos de colunas, tipos SQL, casts necessários e RPCs de ca
 - Produto: `"DESCRICAO_NCM"` (não "TIPO"!)
 - Entidade Pareto: `"MARCA RELATORIO"`
 - País origem: `"PAIS ORIGEM"` (sem acento, sem hífen)
+- Distribuidor/importador: `"PROVÁVEL DISTRIBUIDOR"` (dim lógico = "distribuidor")
 - RPCs extras: _series, _trending, _opportunities, _cross, _entity_rank, _seasonality, _avg_price
 
 ## EXP_ARGENTINA — atenções

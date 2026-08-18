@@ -1191,10 +1191,9 @@ async function dispatchTool(
           };
           if (filtros.produtos?.length) params.p_produtos = filtros.produtos;
           // filter keys: p_filter1_dim / p_filter1_val (not p_filter_dim_1)
-          // Normalize logical dim names to what the RPC understands:
-          // "distribuidor" is the model vocab; the RPC column is mapped as "importador"
-          const normDim = (d: string) => d === "distribuidor" ? "importador" : d;
-          filters.forEach((f, i) => { params[`p_filter${i+1}_dim`] = normDim(f.dim); params[`p_filter${i+1}_val`] = f.val; });
+          // Pass dim names as-is — the RPC's internal dmap handles the mapping
+          // to physical column names (e.g. "distribuidor" → "PROVÁVEL DISTRIBUIDOR")
+          filters.forEach((f, i) => { params[`p_filter${i+1}_dim`] = f.dim; params[`p_filter${i+1}_val`] = f.val; });
         } else {
           params = {
             p_dimension: toolArgs.dimension,
@@ -1813,7 +1812,7 @@ function mapDimToColumn(dim: string, tableName: string): string | null {
     pais_origem: isBrasil ? "PAIS DE ORIGEM" : "pais_de_origem",
     importador:  "IMPORTADOR",
     exportador:  "Exportador",
-    distribuidor:"IMPORTADOR", // coluna real no DB; "DISTRIBUIDOR" não existe
+    distribuidor:"PROVÁVEL DISTRIBUIDOR", // coluna real em market_brasil_imports
     segmento:    "SEGMENTO",
     uva:         "UVA",
     regiao:      "REGIAO",
