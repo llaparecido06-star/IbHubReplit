@@ -113,9 +113,10 @@ function parseSuggestions(text: string): string[] {
   for (const line of lines) {
     if (/💡?\s*explore\s+(?:tamb[eé]m|también|also|aussi|anche)/i.test(line)) { inBlock = true; continue; }
     if (inBlock) {
+      if (!line.trim()) continue; // linhas em branco entre itens não encerram o bloco
       const m = line.match(/^[\s•\-\*\d.]+(.+)/);
       if (m) suggestions.push(m[1].trim());
-      else if (line.trim() === "") inBlock = false;
+      else inBlock = false; // texto normal → bloco acabou
     }
   }
   return suggestions.slice(0, 4);

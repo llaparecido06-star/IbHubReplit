@@ -125,9 +125,71 @@ function normalizePaisOrigem(nome: string): string {
     "PANAMA": "PANAMÁ", "PANAMÁ": "PANAMÁ",
     "REINO UNIDO": "REINO UNIDO", "UK": "REINO UNIDO", "UNITED KINGDOM": "REINO UNIDO",
     "PAÍSES BAIXOS": "PAÍSES BAIXOS", "NETHERLANDS": "PAÍSES BAIXOS", "HOLANDA": "PAÍSES BAIXOS",
-    "OUTROS": "OUTROS",
+    "OUTROS": "OUTROS", "OUTROS (SEM ESPECIFICAÇÃO)": "OUTROS",
+    "FR GERMANY": "ALEMANHA", "DEUTSCHLAND": "ALEMANHA",
+    "AUSTRIA": "ÁUSTRIA", "ÁUSTRIA": "ÁUSTRIA",
+    "BELGIUM": "BÉLGICA", "BÉLGICA": "BÉLGICA", "BELGICA": "BÉLGICA",
+    "HUNGARY": "HUNGRIA", "HUNGRIA": "HUNGRIA",
+    "GREECE": "GRÉCIA", "GRÉCIA": "GRÉCIA", "GRECIA": "GRÉCIA",
+    "SWITZERLAND": "SUÍÇA", "SUÍÇA": "SUÍÇA", "SUICA": "SUÍÇA",
+    "JAPAN": "JAPÃO", "JAPÃO": "JAPÃO", "JAPAO": "JAPÃO",
+    "CANADA": "CANADÁ", "CANADÁ": "CANADÁ",
+    "GEORGIA": "GEÓRGIA", "GEÓRGIA": "GEÓRGIA",
+    "MOLDOVA": "MOLDÁVIA", "MOLDÁVIA": "MOLDÁVIA", "MOLDAVIA": "MOLDÁVIA",
+    "ROMANIA": "ROMÊNIA", "ROMÊNIA": "ROMÊNIA", "ROMENIA": "ROMÊNIA",
+    "BULGARIA": "BULGÁRIA", "BULGÁRIA": "BULGÁRIA",
+    "CROATIA": "CROÁCIA", "CROÁCIA": "CROÁCIA", "CROACIA": "CROÁCIA",
+    "SLOVENIA": "ESLOVÊNIA", "ESLOVÊNIA": "ESLOVÊNIA",
+    "TURKEY": "TURQUIA", "TURQUIA": "TURQUIA",
+    "RUSSIA": "RÚSSIA", "RÚSSIA": "RÚSSIA",
+    "POLAND": "POLÔNIA", "POLÔNIA": "POLÔNIA", "POLONIA": "POLÔNIA",
+    "DENMARK": "DINAMARCA", "DINAMARCA": "DINAMARCA",
+    "SWEDEN": "SUÉCIA", "SUÉCIA": "SUÉCIA", "SUECIA": "SUÉCIA",
+    "NORWAY": "NORUEGA", "NORUEGA": "NORUEGA",
+    "ISRAEL": "ISRAEL", "LEBANON": "LÍBANO", "LÍBANO": "LÍBANO",
+    "MOROCCO": "MARROCOS", "MARROCOS": "MARROCOS",
+    "IRELAND": "IRLANDA", "IRLANDA": "IRLANDA",
+    "FINLAND": "FINLÂNDIA", "FINLÂNDIA": "FINLÂNDIA",
+    "CZECH REPUBLIC": "TCHÉQUIA", "CZECHIA": "TCHÉQUIA", "TCHÉQUIA": "TCHÉQUIA",
+    "GLOBAL": "GLOBAL (AGREGADO)",
   };
   return MAP[n] ?? nome;
+}
+
+/**
+ * A base market_global tem países gravados em idiomas misturados
+ * ("França"/"France", "Itália"/"Italy"). Normaliza os nomes e FUNDE as
+ * linhas duplicadas: soma share% e volume, recalcula o preço médio
+ * ponderado pelo volume e reordena por share.
+ */
+function mergeCountryRows(rows: any[]): any[] {
+  if (!rows?.length) return rows;
+  const byName = new Map<string, any>();
+  for (const r of rows) {
+    const raw = String(r.entity ?? "").trim();
+    if (!raw) { byName.set(`__raw_${byName.size}`, { ...r }); continue; }
+    const canon = normalizePaisOrigem(raw);
+    const key = canon.toUpperCase();
+    const prev = byName.get(key);
+    if (!prev) { byName.set(key, { ...r, entity: canon }); continue; }
+    const shareA = Number(prev.share_pct ?? 0), shareB = Number(r.share_pct ?? 0);
+    const volA = Number(prev.volume_cx9l ?? 0), volB = Number(r.volume_cx9l ?? 0);
+    const priceA = Number(prev.avg_price_c9l ?? 0), priceB = Number(r.avg_price_c9l ?? 0);
+    prev.share_pct = shareA + shareB;
+    prev.volume_cx9l = volA + volB;
+    // Preço médio ponderado por volume (só quando ambos têm volume+preço)
+    if (volA > 0 && volB > 0 && priceA > 0 && priceB > 0) {
+      prev.avg_price_c9l = (priceA * volA + priceB * volB) / (volA + volB);
+    } else if (priceB > 0 && !(priceA > 0)) {
+      prev.avg_price_c9l = priceB;
+    }
+    if (prev.fob_usd != null || r.fob_usd != null) {
+      prev.fob_usd = Number(prev.fob_usd ?? 0) + Number(r.fob_usd ?? 0);
+    }
+  }
+  const merged = [...byName.values()].sort((a, b) => Number(b.share_pct ?? 0) - Number(a.share_pct ?? 0));
+  merged.forEach((r, i) => { if (r.rank != null) r.rank = i + 1; });
+  return merged;
 }
 
 function containsAbsoluteNumbers(text: string): boolean {
@@ -172,9 +234,10 @@ function extractSuggestions(text: string): string[] {
   for (const line of lines) {
     if (/💡?\s*explore\s+(?:tamb[eé]m|también|also|aussi|anche)/i.test(line)) { inSuggestBlock = true; continue; }
     if (inSuggestBlock) {
+      if (!line.trim()) continue; // linhas em branco entre itens não encerram o bloco
       const m = line.match(/^[\s•\-\*\d.]+(.+)/);
       if (m) suggestions.push(m[1].trim());
-      else if (line.trim() === "") inSuggestBlock = false;
+      else inSuggestBlock = false; // texto normal → bloco acabou
     }
   }
   return suggestions.slice(0, 4);
@@ -312,7 +375,13 @@ DIMENSÕES DISPONÍVEIS — BRASIL IMPORTAÇÃO:
   ⚠️ CRÍTICO: SEMPRE "distribuidor", NUNCA "importador" — esse é o nome real da coluna no banco
 • pais_origem → dimension="pais_origem"
 • canal → dimension="distribuicao" (DISTRIBUIDOR | SUPERMERCADO | .COM)
-• tipo de vinho → dimension="tipo" (TINTO | BRANCO | ROSE — NÃO tem valores para espumantes)
+• tipo de vinho tranquilo → dimension="tipo" (TINTO | BRANCO | ROSE)
+  ⚠️ "tipo" NÃO contém espumantes — para espumantes/champanhe use dim="descricao_ncm" (veja abaixo)
+• categoria NCM → dimension="descricao_ncm" (ESPUMANTES | CHAMPANHA)
+  ✅ ESPUMANTES: todo vinho espumante | CHAMPANHA: champagne francês especificamente
+  → Para "espumantes", filtrar: {dim:"descricao_ncm", val:"ESPUMANTES"}
+  → Para "champagne/champanha", filtrar: {dim:"descricao_ncm", val:"CHAMPANHA"}
+  → Para "espumantes + champanhe" juntos: chamar duas vezes e somar
 • segmento de preço → dimension="segmento" (A–I em USD/C9L de importação)
 • uva → dimension="uva" (MALBEC | CORTE | CABERNET SAUVIGNON | CHARDONNAY | PINOT NOIR | SYRAH | MERLOT | TEMPRANILLO | CARMENERE | SAUVIGNON BLANC | BONARDA | TORRONTES | PINOT GRIGIO | MOSCATO | TANNAT | RIESLING | outros)
 • regiao vinícola → dimension="regiao" (DOURO | ALENTEJO | BORDEAUX | BOURGOGNE | RIOJA | TOSCANA | VENETO | outros)
@@ -321,19 +390,24 @@ DIMENSÕES DISPONÍVEIS — BRASIL IMPORTAÇÃO:
 • tipos espumantes → dimension="tipo_espumantes" (EXTRA-BRUT/BRUT | SECO/MEIO-SECO | DOCE/MOSCATEL | NATURE)
 • formato garrafa → dimension="formato_garrafa" (0.75 | 1.5 | 3.0 — filtro EXATO, ranges não suportados)
 
-PRODUTOS (valores exatos para filtros):
-• "ESPUMANTES" (todos os espumantes) | "CHAMPANHA" (champagne específico — ⚠️ não "CHAMPAGNE") | "VINHOS" (tranquilos) | "VINHOS > 2 LITROS" (granel)
-• dim="tipo" NÃO tem valores para espumantes → para espumantes use dim="produto", val="ESPUMANTES"
-
 SEGMENTOS (USD/C9L — preço FOB, não varejo): A: até $18,99 | B: $19–24,99 | C: $25–34,99 | D: $35–49,99 | E: $50–69,99 | F: $70–99,99 | G: $100–149,99 | H: $150–199,99 | I: >$200
 
 ALIASES DE PAÍS: France/Francia→FRANCA | Italy/Italia→ITALIA | Spain/España→ESPANHA | Germany→ALEMANHA | USA/EUA→ESTADOS UNIDOS | New Zealand→NOVA ZELANDIA | Lebanon→LIBANO
 
-⚠️ ISOLAMENTO DE PRODUTO — REGRA ABSOLUTA:
-• ESPUMANTES / CHAMPANHA / VINHOS / VINHOS > 2 LITROS têm dados completamente independentes.
+⚠️ ISOLAMENTO DE CATEGORIA NCM — REGRA ABSOLUTA:
+• ESPUMANTES / CHAMPANHA / vinho tranquilo têm dados completamente independentes.
 • NUNCA use dados de uma categoria para responder sobre outra.
-• Para champagne: get_filtered_data(dimension="distribuidor", filters=[{dim:"produto",val:"CHAMPANHA"}]) — resultado esperado: MOET HENNESSY ~86%
-• Para espumantes em geral: filtrar dim:"produto",val:"ESPUMANTES" em cada chamada
+• Para champagne: get_filtered_data(filters=[{dim:"descricao_ncm",val:"CHAMPANHA"}]) — resultado esperado: MOET HENNESSY ~86%
+• Para espumantes em geral: sempre incluir {dim:"descricao_ncm",val:"ESPUMANTES"} nos filtros
+
+⚠️ PERSISTÊNCIA DE FILTROS ENTRE PERGUNTAS — REGRA CRÍTICA:
+Quando o usuário usa "E de [X]?" ou "E da [Y]?" em sequência, ele está MODIFICANDO apenas o que disse explicitamente — todos os filtros ativos da pergunta anterior DEVEM ser mantidos.
+Exemplos:
+• "Top marcas de vinho tinto" → filtros: {tipo=TINTO}
+• "E de Portugal" → filtros: {tipo=TINTO, pais_origem=PORTUGAL} — mantém o tipo!
+• "E da Espanha?" → filtros: {tipo=TINTO, pais_origem=ESPANHA} — mantém o tipo!
+• "E de espumantes da Espanha?" → filtros: {descricao_ncm=ESPUMANTES, pais_origem=ESPANHA} — tipo vira NCM, país mantido!
+NUNCA solte um filtro porque o usuário não o repetiu — só retire se o usuário pedir explicitamente "sem filtro" ou "no geral".
 
 CONTEXTO DE MERCADO CARREGADO (dados reais — período ${filtros.periodo ?? "selecionado"}, produto "${produtos}"):
 ${paretoCtx}
@@ -383,6 +457,8 @@ QUADRANTE ESTRATÉGICO (apenas quando get_trending retornar resultado com varia�
 
 SAZONALIDADE: seasonal_index ≥1.2=PICO | ≤0.8=VALE | annual_slope_pp>0=crescimento estrutural.
 Separar SEMPRE os dois fatores: "pico é sazonal (índice 1.4) — tendência estrutural é +0.3pp/ano"
+
+REGRA CRÍTICA — CRESCIMENTO/TENDÊNCIA: Qualquer pergunta com as palavras "cresceu", "crescimento", "caiu", "tendência", "evoluiu", "evolução", "mudou", "mudança", "dinâmica", "ganhou mercado", "perdeu mercado", "aumentou", "diminuiu", "ao longo dos anos", "últimos anos", "comparando anos", "vem crescendo", "quais países cresceram" → OBRIGATORIAMENTE chamar get_time_series ou get_trending ANTES de responder. NUNCA responder apenas com o ranking estático do contexto carregado.
 
 CASOS DE BORDA:
 A) "melhor vinho" / "recomende" → "Não tenho dados de qualidade, mas posso mostrar as origens/marcas com maior share." Chamar get_market_data.
@@ -479,7 +555,7 @@ POSICIONAMENTO DE PREÇO (somente quando perguntado explicitamente):
 
 CASOS DE BORDA:${isBrasExp ? `
 • Pergunta sobre marca/produtora/exportador individual → "A base de exportação do Brasil não tem dados por marca ou exportador. Disponíveis: países de destino, tipo de vinho, segmento de preço, estado de embarque, porto de saída."` : ""}
-• "tendências" / "futuro" → chamar get_last_period e get_market_data para os anos disponíveis; apenas "Evolução histórica". PROIBIDA seção "Previsões".
+• "tendências" / "futuro" / "crescimento" / "evoluiu" / "mudança" / "dinâmica" / "últimos anos" → chamar get_market_data para os anos disponíveis; apenas "Evolução histórica". PROIBIDA seção "Previsões". NUNCA responder com o contexto estático sem chamar a ferramenta.
 • Dimensão inexistente → 1–2 frases sem "infelizmente": "Esta base não inclui [dimensão]. Disponíveis: ${tableDims.split("\n")[0]}."
 
 FECHAMENTO OBRIGATÓRIO:
@@ -548,17 +624,14 @@ CONTEXTO GLOBAL CARREGADO:
 ${paretoCtx}
 
 ROTEAMENTO DE FERRAMENTAS:
-• Ranking mundial de importadores → get_world_ranking(dimension="importador")
-• Ranking mundial de origens → get_world_ranking(dimension="origem")
-• Filtrar por categoria → get_world_ranking com filter_dim="descricao_hts", filter_val="<categoria_exata>"
-• Ranking por preço → get_world_ranking com sort_by="preco" (SOMENTE quando usuário perguntar "quem paga mais caro" / "maior USD/C9L")
-• Ranking por volume → get_world_ranking com rank_by="volume"
-• País específico → get_market_data(pais_base=X, direcao=Y)
-• Origem específica → search_entity(dim="pais_origem") + get_market_data
-• Evolução global → get_world_time_series(dimension="global")
-• Evolução por país → get_world_time_series(dimension="importador")
-• Sazonalidade → get_world_monthly
+• Ranking/snapshot atual → get_global_rankings
+• Mercado de um país específico (snapshot) → get_market_data(pais_base=X, direcao=Y)
+• Evolução/tendência/crescimento/dinâmica/mudança mundial → get_global_time_series (sem pais_base)
+• Evolução/tendência/crescimento/dinâmica/mudança do mercado de UM país (ex: "importações do Brasil", "como mudou o mercado brasileiro", "quais países cresceram no Brasil") → get_global_time_series(pais_base="Brasil") — SEMPRE use pais_base nesse caso, NUNCA entities
+• Origem específica ao longo dos anos → get_global_time_series(entities=["França"])
 • Período disponível → get_last_period (NUNCA invente datas)
+
+REGRA CRÍTICA — CRESCIMENTO/TENDÊNCIA: Qualquer pergunta com as palavras "cresceu", "crescimento", "caiu", "tendência", "evoluiu", "evolução", "mudou", "mudança", "dinâmica", "ganhou mercado", "perdeu mercado", "aumentou", "diminuiu", "ao longo dos anos", "últimos anos", "comparando anos", "vem crescendo" → OBRIGATORIAMENTE chamar get_global_time_series ANTES de responder. NUNCA responder apenas com o ranking estático do contexto carregado.
 
 REGRA sort_by: NUNCA passe sort_by em rankings de valor/faturamento/share. sort_by="preco" SOMENTE para "quem paga mais caro" / "ranking por preço médio" / "maior USD/C9L".
 
@@ -943,12 +1016,13 @@ const globalTools: OpenAI.Chat.ChatCompletionTool[] = [
     type: "function",
     function: {
       name: "get_global_time_series",
-      description: "Evolução anual de share% para países de origem específicos na base global. Use para 'como evoluiu X ao longo dos anos', 'tendência de Y'.",
+      description: "Evolução anual de share% para países de origem na base global. Use para 'como evoluiu X ao longo dos anos', 'tendência de Y'. Para tendências das importações DE UM PAÍS específico (ex: 'importações do Brasil'), passe pais_base — NÃO entities.",
       parameters: {
         type: "object",
         properties: {
           entities:  { type: "array", items: { type: "string" }, description: "Países de origem a acompanhar (ex: ['França', 'Itália'])" },
           top_n:     { type: "integer", description: "Se entities vazio, retorna top N países (padrão 5)" },
+          pais_base: { type: "string", description: "País de análise — série das importações/exportações DESSE país por origem (ex: 'Brasil'). Nome exato do banco." },
         },
         required: [],
       },
@@ -1036,7 +1110,9 @@ async function dispatchTool(
         const { data, error } = await supabaseAdmin.rpc(dedRpc, params);
         if (error) return toolFailureMsg(error.message);
         if (!data || (data as any[]).length === 0) return emptyResultMsg();
-        return formatGenericResult(data as any[], requestedDim);
+        const rows0 = tableName === "market_global" && /pais/i.test(String(requestedDim))
+          ? mergeCountryRows(data as any[]) : (data as any[]);
+        return formatGenericResult(rows0, requestedDim);
       }
 
       // Fallback for tables without a dedicated filtered RPC (market_global, wine_imports)
@@ -1088,7 +1164,9 @@ async function dispatchTool(
         const { data, error } = await supabaseAdmin.rpc(dedRpc, params);
         if (error) return toolFailureMsg(error.message);
         if (!data || (data as any[]).length === 0) return emptyResultMsg();
-        return formatGenericResult(data as any[], String(toolArgs.dimension));
+        const rows0 = tableName === "market_global" && /pais/i.test(String(toolArgs.dimension))
+          ? mergeCountryRows(data as any[]) : (data as any[]);
+        return formatGenericResult(rows0, String(toolArgs.dimension));
       }
       // Brasil standard: direct query
       return await queryFilteredData(tableName, toolArgs as any, filtros);
@@ -1100,6 +1178,9 @@ async function dispatchTool(
       (toolName === "get_time_series" || toolName === "get_yoy_comparison" || toolName === "get_trending") &&
       DEDICATED_FILTERED_RPC[tableName]
     ) {
+      // A base global tem RPC própria de série temporal (e não tem dimensão
+      // "tipo" para o preço médio geral do caminho dedicado).
+      if (tableName === "market_global") return await queryGlobalTimeSeries(toolArgs as any, filtros);
       return await queryDedicatedTimeSeries(tableName, toolName, toolArgs, period, filtros);
     }
 
@@ -1197,7 +1278,9 @@ async function queryDedicatedTimeSeries(
       }
       overall = vol > 0 ? fob / vol : null;
     }
-    perYear.push({ ano, rows: (data as any[]) ?? [], overall });
+    const yearRows = tableName === "market_global" && /pais/i.test(String(dim))
+      ? mergeCountryRows((data as any[]) ?? []) : ((data as any[]) ?? []);
+    perYear.push({ ano, rows: yearRows, overall });
   }
   if (perYear.every(y => y.rows.length === 0)) return emptyResultMsg();
 
@@ -1376,13 +1459,52 @@ async function queryGlobalRankings(args: any, filtros: SessionFiltros): Promise<
   if (args.pais_base)  params.p_pais_base  = args.pais_base;
   if (args.top_n)      params.p_top_n      = args.top_n;
 
-  const { data, error } = await supabaseAdmin.rpc("market_global_pareto", params);
+  let { data, error } = await supabaseAdmin.rpc("market_global_pareto", params);
+  if (!error && Array.isArray(data)) {
+    // Funde variantes de idioma do mesmo país (França/France) antes de exibir
+    const col = PARETO_COLUMNS["market_global"]?.entityCol;
+    if (col) {
+      const mapped = (data as any[]).map((r: any) => ({ ...r, entity: r.entity ?? r[col] }));
+      data = mergeCountryRows(mapped).map((r: any) => ({ ...r, [col]: r.entity })) as any;
+    }
+  }
   if (error) return toolFailureMsg(error.message);
   if (!data || (data as any[]).length === 0) return "Sem dados globais para os filtros selecionados.";
   return formatParetoResult(data as any[], "market_global");
 }
 
 async function queryGlobalTimeSeries(args: any, filtros: SessionFiltros): Promise<string> {
+  // "Importações do país X ao longo dos anos": a RPC de série global não
+  // filtra por país-base, então monta a série chamando a RPC filtrada ano a
+  // ano (origens fundidas por idioma via mergeCountryRows).
+  let paisBase = args.pais_base ?? (args.filter_dim === "pais_base" ? args.filter_val : undefined);
+  // Rede de segurança: o modelo às vezes pede entities=["Brasil"] querendo o
+  // MERCADO brasileiro (Brasil quase não é origem — share ~0). Trata como pais_base.
+  if (!paisBase && Array.isArray(args.entities) && args.entities.length === 1) {
+    const MERCADOS = new Set(["brasil", "estados unidos", "eua", "reino unido", "japão", "japao", "canadá", "canada", "méxico", "mexico", "colômbia", "colombia", "peru", "panamá", "panama"]);
+    if (MERCADOS.has(String(args.entities[0]).trim().toLowerCase())) paisBase = args.entities[0];
+  }
+  if (paisBase) {
+    const nowY = new Date().getFullYear();
+    const years = [nowY - 2, nowY - 1, nowY];
+    const lines: string[] = [];
+    for (const ano of years) {
+      const { data, error } = await supabaseAdmin.rpc("market_global_filtered", {
+        p_dimension: "pais_origem",
+        p_ano: ano, p_mes: null, p_mes_fim: null,
+        p_top_n: Math.max(args.top_n ?? 5, 10), p_rank_by: "value",
+        p_filter_dim_1: "pais_base", p_filter_val_1: paisBase,
+      });
+      if (error) return toolFailureMsg(error.message);
+      const merged = mergeCountryRows((data as any[]) ?? []).slice(0, args.top_n ?? 5);
+      if (!merged.length) { lines.push(`**${ano}:** sem registros.`); continue; }
+      lines.push(`**${ano}:**\n` + merged.map((r: any) =>
+        `• ${r.entity}: ${Number(r.share_pct ?? 0).toFixed(1)}% share`).join("\n"));
+    }
+    if (!lines.some(l => !l.includes("sem registros"))) return emptyResultMsg();
+    return `**Evolução anual das origens — mercado ${paisBase} (${years[0]}–${years[years.length - 1]}):**\n(share% relativo ao total importado por ${paisBase} no ano)\n\n${lines.join("\n\n")}`;
+  }
+
   const params: Record<string, unknown> = {};
   if (filtros.direcao)    params.p_direcao = filtros.direcao.toUpperCase();
   if (args.entities?.length) params.p_entities = args.entities;
@@ -1392,10 +1514,20 @@ async function queryGlobalTimeSeries(args: any, filtros: SessionFiltros): Promis
   if (error) return toolFailureMsg(error.message);
   if (!data || (data as any[]).length === 0) return "Sem dados de série temporal global.";
 
-  const rows = data as any[];
+  // Funde variantes de idioma do mesmo país (França/France) dentro de cada ano
+  const byYear = new Map<string, any[]>();
+  for (const r of data as any[]) {
+    const ano = String(r.ano ?? r.ANO ?? "?");
+    if (!byYear.has(ano)) byYear.set(ano, []);
+    byYear.get(ano)!.push({ ...r, entity: r.pais_origem ?? r["País de Origem"] ?? r.entity ?? "?" });
+  }
+  const rows: any[] = [];
+  for (const [ano, yearRows] of byYear) {
+    for (const m of mergeCountryRows(yearRows)) rows.push({ ...m, ano });
+  }
   const lines = rows.slice(0, 25).map((r: any) => {
-    const entity = r.pais_origem ?? r["País de Origem"] ?? r.entity ?? "?";
-    const ano    = r.ano ?? r.ANO ?? "?";
+    const entity = r.entity ?? "?";
+    const ano    = r.ano ?? "?";
     const share  = r.share_pct != null ? `${Number(r.share_pct).toFixed(1)}%` : "";
     const price  = r.preco_medio_usd != null ? ` | US$ ${Number(r.preco_medio_usd).toFixed(2)}/C9L` : "";
     return `${ano} — ${entity}${share ? `: ${share}` : ""}${price}`;
@@ -2391,16 +2523,33 @@ router.get("/market-ai/admin/stats", async (req: Request, res: Response): Promis
       .maybeSingle();
     if (!profile?.is_admin) { res.status(403).json({ error: "Acesso restrito a administradores" }); return; }
 
-    // Total sessions, messages, and users
-    const [sessRes, msgRes, creditRes] = await Promise.all([
-      supabaseAdmin.from("market_ai_sessions").select("id, user_id, filtros, title, created_at, updated_at").order("updated_at", { ascending: false }).limit(100),
-      supabaseAdmin.from("market_ai_messages").select("id, session_id, role, created_at").eq("role", "user"),
-      supabaseAdmin.from("market_ai_credits").select("user_id, credits_remaining, credits_total"),
-    ]);
+    // Lê TODAS as sessões e perguntas com paginação — o PostgREST corta em
+    // 1000 linhas/request e um .limit(100) mostraria totais errados.
+    const fetchAll = async (table: string, cols: string, filter?: (q: any) => any): Promise<any[]> => {
+      const PAGE = 1000;
+      const all: any[] = [];
+      let offset = 0;
+      while (true) {
+        let q: any = supabaseAdmin.from(table as any).select(cols).order("id", { ascending: true }).range(offset, offset + PAGE - 1);
+        if (filter) q = filter(q);
+        const { data, error } = await q;
+        if (error) throw new Error(`${table}: ${error.message}`);
+        if (!data?.length) break;
+        all.push(...data);
+        if (data.length < PAGE) break;
+        offset += PAGE;
+      }
+      return all;
+    };
 
-    const sessions = (sessRes.data ?? []) as any[];
-    const messages = (msgRes.data ?? []) as any[];
-    const credits  = (creditRes.data ?? []) as any[];
+    const [sessions, messages, creditRes] = await Promise.all([
+      fetchAll("market_ai_sessions", "id, user_id, filtros, title, created_at, updated_at"),
+      fetchAll("market_ai_messages", "id, session_id, role, created_at", (q) => q.eq("role", "user")),
+      // Tabela real de créditos IA: ai_ia_credits (market_ai_credits não existe)
+      supabaseAdmin.from("ai_ia_credits").select("user_id, credits_remaining, credits_total"),
+    ]);
+    sessions.sort((a: any, b: any) => String(b.updated_at).localeCompare(String(a.updated_at)));
+    const credits = (creditRes.data ?? []) as any[];
 
     // Aggregate by user
     const userMap = new Map<string, { sessions: number; messages: number }>();
@@ -2408,9 +2557,9 @@ router.get("/market-ai/admin/stats", async (req: Request, res: Response): Promis
       if (!userMap.has(s.user_id)) userMap.set(s.user_id, { sessions: 0, messages: 0 });
       userMap.get(s.user_id)!.sessions++;
     }
+    const sessById = new Map(sessions.map((s: any) => [s.id, s]));
     for (const m of messages) {
-      const sid = m.session_id;
-      const sess = sessions.find((s: any) => s.id === sid);
+      const sess = sessById.get(m.session_id);
       if (!sess) continue;
       if (!userMap.has(sess.user_id)) userMap.set(sess.user_id, { sessions: 0, messages: 0 });
       userMap.get(sess.user_id)!.messages++;
@@ -2418,11 +2567,17 @@ router.get("/market-ai/admin/stats", async (req: Request, res: Response): Promis
 
     // Fetch display names for known user_ids
     const userIds = [...userMap.keys()];
+    // profiles usa full_name (não name); o id de sessão é o auth id, que pode
+    // estar em profiles.id OU profiles.user_id — busca pelos dois.
     const { data: profileRows } = await supabaseAdmin
       .from("profiles")
-      .select("id, name, username")
-      .in("id", userIds);
-    const profileMap = new Map((profileRows ?? []).map((p: any) => [p.id, p]));
+      .select("id, user_id, full_name, username")
+      .or(`id.in.(${userIds.join(",")}),user_id.in.(${userIds.join(",")})`);
+    const profileMap = new Map<string, any>();
+    for (const p of (profileRows ?? []) as any[]) {
+      profileMap.set(p.id, p);
+      if (p.user_id) profileMap.set(p.user_id, p);
+    }
 
     const topUsers = [...userMap.entries()]
       .map(([uid, stats]) => {
@@ -2430,7 +2585,7 @@ router.get("/market-ai/admin/stats", async (req: Request, res: Response): Promis
         const credit = credits.find((c: any) => c.user_id === uid);
         return {
           user_id: uid,
-          name: p?.name ?? p?.username ?? uid.slice(0, 8),
+          name: p?.full_name ?? p?.username ?? uid.slice(0, 8),
           sessions: stats.sessions,
           messages: stats.messages,
           credits_remaining: credit?.credits_remaining ?? null,
@@ -2440,24 +2595,38 @@ router.get("/market-ai/admin/stats", async (req: Request, res: Response): Promis
       .sort((a, b) => b.messages - a.messages)
       .slice(0, 20);
 
+    // Agrupa rótulos sem duplicar variações de caixa/formatação
+    // ("preco_retail" vs "Preço Retail") e troca "?" por um rótulo claro.
+    const canonLabel = (raw: unknown): string => {
+      const s = String(raw ?? "").trim();
+      if (!s || s === "?") return "Sem filtro (sessão antiga)";
+      const key = s.toLowerCase().replace(/[_\s]+/g, " ");
+      const KNOWN: Record<string, string> = {
+        "preco retail": "Preço Retail", "preço retail": "Preço Retail",
+        "importacao": "Importação", "importação": "Importação",
+        "exportacao": "Exportação", "exportação": "Exportação",
+      };
+      return KNOWN[key] ?? (s.charAt(0).toUpperCase() + s.slice(1));
+    };
+
     // Direction breakdown
     const dirCount: Record<string, number> = {};
     for (const s of sessions) {
-      const dir = (s.filtros as any)?.direcao ?? "?";
+      const dir = canonLabel((s.filtros as any)?.direcao);
       dirCount[dir] = (dirCount[dir] ?? 0) + 1;
     }
 
     // Base breakdown
     const baseCount: Record<string, number> = {};
     for (const s of sessions) {
-      const pais = (s.filtros as any)?.pais ?? "?";
+      const pais = canonLabel((s.filtros as any)?.pais);
       baseCount[pais] = (baseCount[pais] ?? 0) + 1;
     }
 
     const recentSessions = sessions.slice(0, 20).map((s: any) => ({
       id: s.id,
       user_id: s.user_id,
-      user_name: (profileMap.get(s.user_id) as any)?.name ?? (profileMap.get(s.user_id) as any)?.username ?? s.user_id.slice(0, 8),
+      user_name: (profileMap.get(s.user_id) as any)?.full_name ?? (profileMap.get(s.user_id) as any)?.username ?? s.user_id.slice(0, 8),
       title: s.title,
       pais: (s.filtros as any)?.pais ?? "?",
       direcao: (s.filtros as any)?.direcao ?? "?",

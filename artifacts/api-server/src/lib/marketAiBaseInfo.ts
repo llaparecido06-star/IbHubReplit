@@ -123,6 +123,7 @@ export const BASE_PROFILE: Record<string, BaseProfile> = {
     descricao: "Importações de vinhos, espumantes e champagnes. Fonte Ideal.BI.",
     dimensoes: ["ano", "mês", "NCM (descrição)", "país de origem", "continente", "marca", "uva", "tipo", "região", "subregião", "segmentação de preço (FOB/C9L)", "provável distribuidor", "tipo de espumante"],
     metricas: ["FOB US$", "caixas 9L (C9L)", "garrafas", "litros", "preço médio US$/C9L"],
+    observacoes: "Não há coluna de importador preenchida — para empresas use a dimensão 'distribuidor' (provável distribuidor).",
     exemplos: [
       "Quais os principais países de origem por market share?",
       "Quais as top 10 marcas de vinho tinto?",
@@ -144,6 +145,7 @@ export const BASE_PROFILE: Record<string, BaseProfile> = {
     descricao: "Exportações de vinho do Brasil, embarque a embarque.",
     dimensoes: ["ano", "mês", "tipo", "país de destino", "porto", "estado", "segmentação de preço"],
     metricas: ["FOB US$", "caixas 9L (CX-9L)", "preço médio US$/C9L"],
+    observacoes: "Sem nomes de exportadores, importadores ou marcas nesta base — análises por empresa não estão disponíveis; use país de destino e tipo.",
     exemplos: [
       "Quais os principais países de destino do vinho brasileiro?",
       "Qual o market share por tipo de vinho exportado?",
