@@ -1653,7 +1653,8 @@ router.get("/market-ai/base-info", async (req: Request, res: Response): Promise<
     } else {
       if (!pais || !direcao) { res.status(400).json({ error: "Informe pais e direcao (ou source=global)" }); return; }
       tableName = resolveTable(pais, direcao);
-      const dirLabel = direcao?.toLowerCase().startsWith("exp") ? "Exportações" : "Importações";
+      const d = direcao?.toLowerCase() ?? "";
+      const dirLabel = d === "retail" ? "Preço Retail" : d.startsWith("exp") ? "Exportações" : "Importações";
       label = `${PAIS_LABELS[toSlug(pais)] ?? pais} — ${dirLabel}`;
     }
     if (!tableName || !BASE_PROFILE[tableName]) { res.status(404).json({ error: "Base não encontrada" }); return; }
@@ -1678,6 +1679,7 @@ router.get("/market-ai/base-info", async (req: Request, res: Response): Promise<
       ultimoMes: cov.ultimoMes,
       ultimoMesNome: cov.ultimoMesNome,
       intro,
+      sugestoes: profile.exemplos ?? [],
     });
   } catch (err) {
     logger.error({ err }, "market-ai/base-info error");

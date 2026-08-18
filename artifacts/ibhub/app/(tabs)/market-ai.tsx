@@ -315,10 +315,10 @@ function MarketAIScreenInner() {
         : `pais=${encodeURIComponent(filtros.pais)}&direcao=${encodeURIComponent(filtros.direcao)}`)
         + `&lang=${encodeURIComponent(i18n.language || "pt-BR")}`;
       const res  = await guardedFetch(`${API_URL}/market-ai/base-info?${qs}`);
-      const data = await res.json() as { intro?: string };
+      const data = await res.json() as { intro?: string; sugestoes?: string[] };
       if (data.intro && seq === introSeqRef.current) {
         setMessages(prev => prev.length === 0
-          ? [{ id: "intro", role: "assistant", content: data.intro!, suggestions: [] }]
+          ? [{ id: "intro", role: "assistant", content: data.intro!, suggestions: data.sugestoes ?? [] }]
           : prev);
       }
     } catch { /* silencioso — o chat funciona sem a intro */ }

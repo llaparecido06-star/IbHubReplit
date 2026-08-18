@@ -406,7 +406,7 @@ function MercadoIAPageInner() {
       .then(r => r.json())
       .then((d: any) => {
         if (d?.intro && seq === introSeqRef.current) setMessages(prev => prev.length === 0
-          ? [{ id: "intro", role: "assistant", content: d.intro, suggestions: [] }]
+          ? [{ id: "intro", role: "assistant", content: d.intro, suggestions: d.sugestoes ?? [] }]
           : prev);
       })
       .catch(() => { /* o chat funciona sem a intro */ });
