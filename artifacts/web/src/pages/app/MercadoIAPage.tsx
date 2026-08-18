@@ -206,7 +206,58 @@ function ProdChip({ label, selected, onClick }: { label: string; selected: boole
 // Directions that skip the product step entirely
 const NO_PRODUCT_DIRS = new Set(["retail", "ideal360"]);
 
+// ── Coming Soon (não-admins até o lançamento oficial) ─────────────────────────
+function MercadoComingSoon() {
+  return (
+    <AppShell>
+      <div style={{ position: "relative", minHeight: "70vh", borderRadius: 16, overflow: "hidden", background: NAVY }}>
+        {/* Mock de chat atrás do blur */}
+        <div style={{ padding: 28, display: "flex", flexDirection: "column", gap: 14, height: "70vh", filter: "blur(10px)", opacity: 0.7 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <div style={{ width: 36, height: 36, borderRadius: "50%", background: "rgba(201,168,76,0.5)" }} />
+            <div style={{ width: 160, height: 16, borderRadius: 8, background: "rgba(255,255,255,0.3)" }} />
+          </div>
+          {[0.55, 0.75, 0.45, 0.65, 0.6].map((w, i) => (
+            <div key={i} style={{
+              width: `${w * 100}%`, height: 52, borderRadius: 14,
+              background: i % 2 ? "rgba(201,168,76,0.28)" : "rgba(255,255,255,0.16)",
+              alignSelf: i % 2 ? "flex-end" : "flex-start",
+            }} />
+          ))}
+          <div style={{ marginTop: "auto", height: 44, borderRadius: 22, background: "rgba(255,255,255,0.2)" }} />
+        </div>
+        {/* Selo central */}
+        <div style={{
+          position: "absolute", inset: 0, display: "flex", flexDirection: "column",
+          alignItems: "center", justifyContent: "center", textAlign: "center", padding: 32,
+          background: "rgba(13,27,42,0.45)",
+        }}>
+          <div style={{
+            width: 84, height: 84, borderRadius: "50%", display: "flex", alignItems: "center",
+            justifyContent: "center", border: `1.5px solid ${GOLD}`, background: "rgba(201,168,76,0.12)",
+            fontSize: 36, marginBottom: 18,
+          }}>🧠</div>
+          <div style={{ color: WHITE, fontSize: 26, fontWeight: 800, marginBottom: 8 }}>IA de Mercado</div>
+          <div style={{
+            color: GOLD, fontSize: 13, fontWeight: 800, letterSpacing: 4,
+            border: `1px solid ${GOLD}`, borderRadius: 999, padding: "5px 16px", marginBottom: 14,
+          }}>EM BREVE</div>
+          <div style={{ color: "rgba(255,255,255,0.75)", fontSize: 15, lineHeight: 1.5, maxWidth: 420 }}>
+            Inteligência de dados do mercado de vinhos.<br />Estamos preparando o lançamento.
+          </div>
+        </div>
+      </div>
+    </AppShell>
+  );
+}
+
 export function MercadoIAPage() {
+  const { profile: gateProfile } = useAuth();
+  if (!(gateProfile as any)?.is_admin) return <MercadoComingSoon />;
+  return <MercadoIAPageInner />;
+}
+
+function MercadoIAPageInner() {
   const api = apiBase();
   const windowWidth = useWindowWidth();
   const isMobile = windowWidth < 768;

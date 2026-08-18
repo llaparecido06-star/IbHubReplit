@@ -193,3 +193,9 @@ REVOKE ALL ON FUNCTION market_global_time_series(text,text[],int) FROM PUBLIC;
 CREATE INDEX IF NOT EXISTS idx_mg_pais_base ON market_global ("país base");
 CREATE INDEX IF NOT EXISTS idx_mg_impexp    ON market_global ("IMP/EXP");
 CREATE INDEX IF NOT EXISTS idx_mg_ano       ON market_global ("ANO");
+
+-- ── Grants (service_role é quem o servidor usa; REVOKE acima tira o PUBLIC) ──
+GRANT EXECUTE ON FUNCTION _mg_num(text) TO service_role;
+GRANT EXECUTE ON FUNCTION market_global_pareto(text,int,text,int) TO service_role;
+GRANT EXECUTE ON FUNCTION market_global_filtered(text,int,int,int,int,text,text,text,text,text) TO service_role;
+GRANT EXECUTE ON FUNCTION market_global_time_series(text,text[],int) TO service_role;

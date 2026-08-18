@@ -18,6 +18,7 @@ import { useColors } from "@/hooks/useColors";
 import { useAuth } from "@/context/AuthContext";
 import { API_URL } from "@/constants/backendConfig";
 import { guardedFetch } from "@/services/api/_shared";
+import MarketAiComingSoon from "@/components/MarketAiComingSoon";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -117,11 +118,19 @@ const WIZARD_STEPS = ["Produto", "País", "Direção", "Período"];
 const GOLD  = "#c9a84c";
 const NAVY  = "#0d1b2a";
 
+// Gate de lançamento: IA de Mercado visível apenas para admins até o lançamento
+// oficial. Não-admins veem a tela "Em breve" (blur).
 export default function MarketAIScreen() {
+  const { profile } = useAuth();
+  if (!profile?.is_admin) return <MarketAiComingSoon />;
+  return <MarketAIScreenInner />;
+}
+
+function MarketAIScreenInner() {
   const colors  = useColors();
   const insets  = useSafeAreaInsets();
   const router  = useRouter();
-  const { session } = useAuth();
+  const { session, profile } = useAuth();
   const params  = useLocalSearchParams<{ session_id?: string }>();
 
   // ── Wizard State ────────────────────────────────────────────────────────────

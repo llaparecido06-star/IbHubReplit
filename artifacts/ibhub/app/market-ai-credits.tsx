@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@/components/ui/Icon";
 import { useColors } from "@/hooks/useColors";
 import { useAuth } from "@/context/AuthContext";
+import MarketAiComingSoon from "@/components/MarketAiComingSoon";
 import { getCanonicalWebBaseUrl } from "@/utils/canonicalUrl";
 import { guardedFetch } from "@/services/api/_shared";
 import { API_URL } from "@/constants/backendConfig";
@@ -39,6 +40,12 @@ function fmtBRL(centavos: number): string {
 }
 
 export default function MarketAiCreditsScreen() {
+  const { profile } = useAuth();
+  if (!profile?.is_admin) return <MarketAiComingSoon />;
+  return <MarketAiCreditsScreenInner />;
+}
+
+function MarketAiCreditsScreenInner() {
   const colors  = useColors();
   const router  = useRouter();
   const insets  = useSafeAreaInsets();

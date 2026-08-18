@@ -1735,10 +1735,29 @@ router.get("/market-ai/anos", async (req: Request, res: Response): Promise<void>
 
 // ── POST /market-ai/chat ──────────────────────────────────────────────────────
 
+// ── Gate de pré-lançamento ────────────────────────────────────────────────────
+// Enquanto a IA de Mercado não é lançada oficialmente, somente admins podem
+// usar o chat. Remover (ou trocar para false) no lançamento.
+const MARKET_AI_ADMIN_ONLY = true;
+
+async function isMarketAiAdmin(userId: string): Promise<boolean> {
+  const { data } = await supabaseAdmin
+    .from("profiles")
+    .select("is_admin")
+    .eq("id", userId)
+    .maybeSingle();
+  return !!data?.is_admin;
+}
+
 router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void> => {
   try {
     const userId = await resolveUserId(req);
     if (!userId) { res.status(401).json({ error: "Não autorizado" }); return; }
+
+    if (MARKET_AI_ADMIN_ONLY && !(await isMarketAiAdmin(userId))) {
+      res.status(403).json({ error: "IA de Mercado em breve — acesso restrito durante o pré-lançamento" });
+      return;
+    }
 
     const { session_id, question, filtros } = req.body as {
       session_id?: string;
