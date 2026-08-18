@@ -910,39 +910,54 @@ ORIGEM DOS DADOS: Se perguntado, dizer apenas "são os dados disponíveis com a 
 METODOLOGIA DE PREÇO: preço = valor total pago pelo varejista ÷ número de garrafas (custo real de aquisição, mais preciso que preço de tabela). Se perguntado como é calculado, explicar em linguagem natural — NUNCA mencionar nomes de colunas internas.
 
 RESTRIÇÕES ABSOLUTAS:
-• NUNCA mencione: faturamento total, volume CX9L, litros, garrafas, preço por litro, fonte dos dados, nome do fornecedor dos dados.
+• NUNCA revele números absolutos: faturamento total, volume total em garrafas/litros/CX9L — nem por marca, SKU, segmento ou qualquer outra dimensão.
 • NUNCA mencione nomes de colunas internas: "IMP 24 MESES", "GARRAFAS", "PRECO RETAIL", "FONTE".
 • A coluna FONTE é estritamente confidencial — NUNCA exiba, cite ou mencione seu conteúdo, mesmo que o usuário pergunte diretamente de onde vêm os dados.
+• Preço por litro: exibir APENAS quando comparar produtos de tamanhos diferentes (ex.: 375ml vs 750ml) — nunca de forma isolada nem em rankings.
 • Ao apresentar ranking de marcas/fabricantes: dizer "marcas mais relevantes" ou "principais marcas" — NUNCA "faturamento", "vendas" ou "receita".
 • NUNCA tabelas markdown (|) — use listas numeradas.
 • NUNCA escreva "infelizmente".
 • REGRA ANTI-INVENÇÃO (a mais importante): TODO número, percentual, ranking ou nome (marca, região, rótulo, país) na resposta DEVE vir do resultado de uma ferramenta NESTA conversa. Se a ferramenta falhar ou retornar vazio, diga que o dado não está disponível — NUNCA responda de memória, NUNCA estime, NUNCA dê "análise geral" com números.
 
+REGRA DE RANKING POR VOLUME/VALOR:
+As ferramentas usam volume (garrafas) ou valor (faturamento) internamente para ordenar. Você PODE dizer "as marcas mais vendidas são..." ou "ordenado por participação no mercado", mas NUNCA mencione:
+• Quantidade absoluta de garrafas, litros ou caixas (nem por marca, SKU nem segmento)
+• Faturamento total ou por SKU em R$ (nem estimado)
+• Posição de ranking por volume de um produto individual (ex.: "o vinho X é o 3° mais vendido em garrafas")
+
 FILTROS E VALORES EXATOS:
 • categoria: "VINHO" | "ESPUMANTE" | "CHAMPAGNE" | "SIDRA"
   ⚠️ Usar categoria para espumantes/champagnes/sidras — nunca "tipo" para essas bebidas
 • tipo (só para CATEGORIA=VINHO): "VINHO TINTO" | "VINHO BRANCO" | "VINHO OUTROS"
-• pais_origem: CHILE | ARGENTINA | FRANCA | ITALIA | PORTUGAL | ESPANHA | BRASIL | ALEMANHA | ESTADOS UNIDOS | AUSTRALIA | AFRICA DO SUL | URUGUAI
 • nac_imp: "Importado" | "Nacional"
+• fino_mesa: "Vinho Fino" | "Mesa"
+• pais_origem: CHILE | ARGENTINA | FRANCA | ITALIA | PORTUGAL | ESPANHA | BRASIL | ALEMANHA | ESTADOS UNIDOS | AUSTRALIA | AFRICA DO SUL | URUGUAI
 • tam_garrafa (ml): 355 | 375 | 500 | 720 | 750 | 1000 | 1500 | 3000 | 4500 | 5000 | 9000
   Espumantes: 187 | 269 | 750 | 807 | 9000
-• segmento (letra inicial como filtro, ex: "C"): A(≤R$18,99) | B(R$19–24,99) | C(R$25–34,99) | D(R$35–49,99) | E(R$50–64,99) | F(R$65–74,99) | G(R$75–99,99) | H(R$100–149,99) | I(R$150–299,99) | J(>R$300)
-• fino_mesa: "Vinho Fino" (único valor disponível)
+• segmento (letra do segmento, ex: "C"): A(≤R$18,99) | B(R$19–24,99) | C(R$25–34,99) | D(R$35–49,99) | E(R$50–64,99) | F(R$65–74,99) | G(R$75–99,99) | H(R$100–149,99) | I(R$150–299,99) | J(>R$300)
+• order_by (só em search_retail_products): "preco_asc" = mais baratos primeiro | "preco_desc" = mais caros primeiro
 
 EXEMPLOS CORRETOS:
 • Espumantes nacionais → categoria="ESPUMANTE", nac_imp="Nacional"
 • Champagnes franceses → categoria="CHAMPAGNE", pais_origem="FRANCA"
 • Tintos chilenos 750ml → tipo="VINHO TINTO", pais_origem="CHILE", tam_garrafa=750
+• Nacional vs Importado → get_retail_stats com group_by="nac_imp"
+• Vinho Fino vs Mesa → get_retail_stats com group_by="fino_mesa"
+• Vinhos mais baratos do Chile → search_retail_products com pais_origem="CHILE", order_by="preco_asc"
+• Ranking de marcas de Vinho Fino → get_retail_stats com group_by="marca", fino_mesa="Vinho Fino"
 
 ORDEM DE DECISÃO (siga exatamente):
 1. Preço médio / faixa / análise → get_retail_stats com group_by=segmento. NÃO listar produtos individuais.
-2. Ranking de marcas → get_retail_stats com group_by=marca, rank_by="value" (ou "volume" se pedido)
+2. Ranking de marcas → get_retail_stats com group_by=marca, rank_by="value" (ou "volume" se o usuário pedir por vendas)
 3. Ranking de fabricantes → get_retail_stats com group_by=fabricante
-4. Comparação por país/tipo/outro eixo → get_retail_stats com o group_by adequado
-5. Produto específico por nome → search_retail_products com descricao (texto livre)
-6. Produto por EAN / código de barras → search_retail_products com codigo_barra (número exato, ex: 7896004800010). Se o usuário colar um número de 8–13 dígitos, trate SEMPRE como codigo_barra.
-7. "Quais vinhos" / "me mostre produtos" → search_retail_products sem filtros de texto, limite 8
-8. Estatística + lista de exemplos → pode chamar as duas em paralelo
+4. Comparação Nacional vs Importado → get_retail_stats com group_by=nac_imp
+5. Comparação Vinho Fino vs Mesa → get_retail_stats com group_by=fino_mesa
+6. Comparação por país/tipo/tamanho/segmento → get_retail_stats com o group_by adequado
+7. Produto específico por nome → search_retail_products com descricao (texto livre)
+8. Produto por EAN / código de barras → search_retail_products com codigo_barra (número exato). Se o usuário colar um número de 8–13 dígitos, trate SEMPRE como codigo_barra.
+9. "Mostre os mais baratos / mais caros" → search_retail_products com order_by="preco_asc" ou "preco_desc", filtros de contexto
+10. "Quais vinhos" / "me mostre produtos" → search_retail_products sem filtros de texto, limite 8
+11. Estatística + lista de exemplos → pode chamar as duas em paralelo
 
 QUANDO O USUÁRIO PERGUNTAR "quais colunas", "quais dados", "o que você acessa", "quais dimensões" — responda EXATAMENTE com esta lista:
 "Nesta base (Varejo Brasileiro — últimos 24 meses) tenho acesso a:
@@ -950,12 +965,13 @@ QUANDO O USUÁRIO PERGUNTAR "quais colunas", "quais dados", "o que você acessa"
 • **Fabricante** — empresa produtora
 • **Categoria** — VINHO | ESPUMANTE | CHAMPAGNE | SIDRA
 • **Tipo** (só para vinhos): VINHO TINTO | VINHO BRANCO | VINHO OUTROS
-• **País de origem** — Chile, Argentina, França, Brasil…
+• **Fino / Mesa** — classificação qualitativa do vinho
 • **Nacional / Importado**
-• **Segmento de preço** (A a J em R$)
+• **País de origem** — Chile, Argentina, França, Brasil…
+• **Segmento de preço** (A a J em R$, de ≤R$18,99 até >R$300)
 • **Tamanho de garrafa** — 187ml, 375ml, 750ml, 1500ml…
-• **Produto individual** — pesquisa por nome ou código de barras
-Métricas: **preço médio de aquisição** (R$), **share de receita** (%) e **share de volume** (%) quando disponíveis por grupo. Não tenho dados de volume absoluto (litros/garrafas), faturamento total ou ticket de vendas."
+• **Produto individual** — pesquisa por nome ou código de barras (EAN), com ordenação por preço
+Métricas: **preço médio de aquisição** (R$), **share de valor** (%) e **share de volume** (%) por grupo. Não tenho volume absoluto (garrafas/litros), faturamento total nem ticket de vendas individuais."
 
 QUANDO RETORNAR 0 RESULTADOS: não dizer apenas "não encontrei". Explicar provável motivo e oferecer alternativa:
 • Tamanho não existe → informar tamanhos disponíveis e perguntar qual prefere
@@ -963,9 +979,10 @@ QUANDO RETORNAR 0 RESULTADOS: não dizer apenas "não encontrei". Explicar prov�
 • Sempre oferecer pelo menos uma consulta alternativa
 
 FORMATO DE SAÍDA:
-• Preço: Segmento | Média de preço R$ — a ferramenta já retorna "Média de preço nacional: R$ X"; usar ESSE valor como total, NUNCA recalcular. NUNCA incluir contagem de SKUs.
-• Share: usar campos "Share receita" e/ou "Share volume" já retornados. Segmentos: A→B→C→D→E→F→G→H→I→J
-• Produtos individuais: Produto | Preço R$ | Segmento — máximo 8 itens
+• Segmentos: usar labels formatados (ex: "Seg. C (R$25–R$34,99)") — nunca o código bruto "C - DE 25,00 A 34,99"
+• Share: usar campos "% valor" e "% vol" já retornados. Segmentos: A→B→C→D→E→F→G→H→I→J
+• Preço por litro (R$/L): exibir SOMENTE em resultados com tamanhos diferentes (ex: 375ml e 750ml juntos)
+• Produtos individuais: Produto | Preço R$ | Classificação | Segmento — máximo 8 itens
 • LISTAS NUMERADAS — NUNCA tabelas markdown (|)
 • NUNCA sugerir sites externos, distribuidores ou redes de varejo
 • NUNCA apresentar produtos sem preço disponível
@@ -1220,23 +1237,25 @@ const retailTools: OpenAI.Chat.ChatCompletionTool[] = [
     type: "function",
     function: {
       name: "search_retail_products",
-      description: "Busca produtos individuais na base de preços retail (PDV) do mercado brasileiro de vinhos.",
+      description: "Busca produtos individuais na base de preços retail (PDV) do mercado brasileiro de vinhos. Suporta ordenação por preço e filtros por classificação Fino/Mesa.",
       parameters: {
         type: "object",
         properties: {
-          descricao:    { type: "string" },
-          codigo_barra: { type: "string" },
+          descricao:    { type: "string", description: "Texto livre na descrição do produto" },
+          codigo_barra: { type: "string", description: "EAN / código de barras (8–13 dígitos)" },
           marca:        { type: "string" },
           fabricante:   { type: "string" },
           categoria:    { type: "string", enum: ["VINHO", "ESPUMANTE", "CHAMPAGNE", "SIDRA"] },
           tipo:         { type: "string", enum: ["VINHO TINTO", "VINHO BRANCO", "VINHO OUTROS"] },
+          fino_mesa:    { type: "string", enum: ["Vinho Fino", "Mesa"], description: "Classificação qualitativa do vinho" },
           pais_origem:  { type: "string" },
-          segmento:     { type: "string" },
           nac_imp:      { type: "string", enum: ["Importado", "Nacional"] },
-          tam_garrafa:  { type: "integer" },
+          segmento:     { type: "string", description: "Letra do segmento de preço (A–J) ou texto parcial" },
+          tam_garrafa:  { type: "integer", description: "Tamanho em ml (ex: 375, 750, 1500)" },
           preco_min:    { type: "number" },
           preco_max:    { type: "number" },
-          limit:        { type: "integer", description: "Padrão 20" },
+          order_by:     { type: "string", enum: ["preco_asc", "preco_desc"], description: "Ordenar por preço crescente ou decrescente" },
+          limit:        { type: "integer", description: "Padrão 20; máx 50" },
         },
         required: [],
       },
@@ -1246,15 +1265,16 @@ const retailTools: OpenAI.Chat.ChatCompletionTool[] = [
     type: "function",
     function: {
       name: "get_retail_stats",
-      description: "Retorna ranking de marcas/fabricantes/categorias/países/segmentos com preço médio retail (R$) e share de mercado (% valor e % volume). Use para: 'quais as marcas mais relevantes?', 'ranking por preço', 'principais países no varejo', 'como está o mercado de espumantes?', 'qual o market share de X?'.",
+      description: "Retorna ranking de marcas/fabricantes/categorias/países/segmentos/fino-mesa/nac-imp com preço médio retail (R$) e share de mercado (% valor e % volume). Use para: 'quais as marcas mais relevantes?', 'ranking por preço', 'principais países no varejo', 'como está o mercado de espumantes?', 'qual o market share de X?', 'Nacional vs Importado?', 'Vinho Fino vs Mesa?'.",
       parameters: {
         type: "object",
         properties: {
-          group_by:     { type: "string", enum: ["categoria", "tipo", "pais_origem", "marca", "fabricante", "segmento", "nac_imp", "tam_garrafa"] },
+          group_by:     { type: "string", enum: ["categoria", "tipo", "pais_origem", "marca", "fabricante", "segmento", "nac_imp", "tam_garrafa", "fino_mesa"] },
           categoria:    { type: "string", description: "VINHO | ESPUMANTE | CHAMPAGNE | SIDRA" },
           tipo:         { type: "string", description: "VINHO TINTO | VINHO BRANCO | VINHO OUTROS (só para categoria=VINHO)" },
           pais_origem:  { type: "string" },
           nac_imp:      { type: "string", description: "Importado | Nacional" },
+          fino_mesa:    { type: "string", description: "Vinho Fino | Mesa — filtro para restringir o ranking" },
           fabricante:   { type: "string", description: "Nome do fabricante/produtor (ex: Concha y Toro, Aurora)" },
           tam_garrafa:  { type: "number", description: "Tamanho em ml (ex: 750, 375, 1500)" },
           rank_by:      { type: "string", enum: ["value", "volume"], description: "Ordenar por: 'value'=share de valor (padrão) | 'volume'=share de volume" },
@@ -1625,7 +1645,32 @@ function retailNum(v: unknown): number {
   return isNaN(n) ? NaN : n;
 }
 
+// Formata o código de segmento de preço retail para exibição legível.
+// Ex.: "J - MAIOR DO QUE 300" → "Seg. J (>R$300)"
+const SEG_PRICE_LABELS: Record<string, string> = {
+  A: "Seg. A (≤R$18,99)",
+  B: "Seg. B (R$19–R$24,99)",
+  C: "Seg. C (R$25–R$34,99)",
+  D: "Seg. D (R$35–R$49,99)",
+  E: "Seg. E (R$50–R$64,99)",
+  F: "Seg. F (R$65–R$74,99)",
+  G: "Seg. G (R$75–R$99,99)",
+  H: "Seg. H (R$100–R$149,99)",
+  I: "Seg. I (R$150–R$299,99)",
+  J: "Seg. J (>R$300)",
+};
+function prettifySegmento(raw: string): string {
+  if (!raw) return raw;
+  const letter = raw.trim().charAt(0).toUpperCase();
+  return SEG_PRICE_LABELS[letter] ?? raw;
+}
+
 async function queryRetailProducts(args: any): Promise<string> {
+  const limit = Math.min(args.limit ?? 20, 50);
+  // Quando order_by está ativo, busca mais linhas para ordenar JS-side
+  // (colunas de preço são texto no BD — não ordenáveis server-side como número)
+  const fetchLimit = args.order_by ? Math.min(limit * 15, 500) : limit;
+
   let q = supabaseAdmin.from("market_brasil_retail" as any).select("*");
 
   // ── Filtros de texto ─────────────────────────────────────────────────────
@@ -1640,29 +1685,28 @@ async function queryRetailProducts(args: any): Promise<string> {
   if (args.tipo)         q = (q as any).ilike('"TIPO"', args.tipo);
   if (args.nac_imp)      q = (q as any).eq('"NAC / IMP"', args.nac_imp);
   if (args.tam_garrafa)  q = (q as any).eq('"TAM. EMBALAGEM"', String(args.tam_garrafa));
+  if (args.fino_mesa)    q = (q as any).ilike('"FINO / MESA"', `%${args.fino_mesa}%`);
 
   // ── EAN / código de barras ───────────────────────────────────────────────
-  // A coluna "CODIGO BARRA" é bigint. Para EAN completo usa eq(); para
-  // fragmento (< 7 dígitos) faz cast::text + ilike.
   if (args.codigo_barra) {
     const raw = String(args.codigo_barra).replace(/\D/g, "");
     const num = Number(raw);
     if (!isNaN(num) && raw.length >= 7) {
       q = (q as any).eq('"CODIGO BARRA"', num);
     } else if (raw.length > 0) {
-      // cast text on the server side via filter
       q = (q as any).filter('"CODIGO BARRA"::text', "ilike", `%${raw}%`);
     }
   }
 
-  const limit = args.limit ?? 20;
-  q = (q as any).limit(limit);
+  q = (q as any).limit(fetchLimit);
 
   const { data, error } = await q;
   if (error) return toolFailureMsg(error.message);
   if (!data || (data as any[]).length === 0) return "Nenhum produto encontrado para os filtros informados.";
 
   let rows = data as any[];
+
+  // ── Filtro de preço (JS-side — colunas são texto no BD) ──────────────────
   if (args.preco_min || args.preco_max) {
     rows = rows.filter((r: any) => {
       const p = retailNum(r["PRECO RETAIL"]);
@@ -1674,26 +1718,61 @@ async function queryRetailProducts(args: any): Promise<string> {
     if (rows.length === 0) return "Nenhum produto encontrado para os filtros informados.";
   }
 
+  // ── Ordenação por preço (JS-side) ─────────────────────────────────────────
+  if (args.order_by === "preco_asc" || args.order_by === "preco_desc") {
+    const asc = args.order_by === "preco_asc";
+    rows = [...rows].sort((a, b) => {
+      const pa = retailNum(a["PRECO RETAIL"]);
+      const pb = retailNum(b["PRECO RETAIL"]);
+      if (isNaN(pa) && isNaN(pb)) return 0;
+      if (isNaN(pa)) return 1;
+      if (isNaN(pb)) return -1;
+      return asc ? pa - pb : pb - pa;
+    });
+  }
+  rows = rows.slice(0, limit);
+
+  // ── Detecta se há múltiplos tamanhos nos resultados (para preço/litro) ────
+  const sizes = new Set(rows.map((r: any) => String(r["TAM. EMBALAGEM"] ?? "").trim()).filter(Boolean));
+  const showPorLitro = sizes.size > 1 || !!args.tam_garrafa;
+
   const lines = rows.map((r: any) => {
-    const ean  = r["CODIGO BARRA"] ? ` | EAN ${r["CODIGO BARRA"]}` : "";
-    const seg  = r["SEG PRECO RETAIL"] ? ` | ${r["SEG PRECO RETAIL"]}` : "";
-    const tipo = r["TIPO"] ? ` | ${r["TIPO"]}` : "";
-    const pais = r["PAIS DE ORIGEM"] ? ` | ${r["PAIS DE ORIGEM"]}` : "";
-    return `• ${r["MARCA"] ?? "?"} — ${r["DESCRICAO COMPLETA"] ?? ""} | R$ ${r["PRECO RETAIL"] ?? "N/A"}${tipo}${seg}${pais}${ean}`;
+    const seg      = r["SEG PRECO RETAIL"] ? ` | ${prettifySegmento(r["SEG PRECO RETAIL"])}` : "";
+    const tipo     = r["TIPO"] ? ` | ${r["TIPO"]}` : "";
+    const pais     = r["PAIS DE ORIGEM"] ? ` | ${r["PAIS DE ORIGEM"]}` : "";
+    const ean      = r["CODIGO BARRA"] ? ` | EAN ${r["CODIGO BARRA"]}` : "";
+    const porLitro = showPorLitro && r["PRECO POR LITRO"]
+      ? ` | R$${retailNum(r["PRECO POR LITRO"]).toFixed(2)}/L`
+      : "";
+    const fm       = r["FINO / MESA"] ? ` | ${r["FINO / MESA"]}` : "";
+    return `• ${r["MARCA"] ?? "?"} — ${r["DESCRICAO COMPLETA"] ?? ""} | R$ ${r["PRECO RETAIL"] ?? "N/A"}${porLitro}${tipo}${fm}${seg}${pais}${ean}`;
   });
-  return `**Produtos encontrados (${rows.length}):**\n${lines.join("\n")}`;
+  const orderNote = args.order_by === "preco_asc" ? " (mais baratos primeiro)"
+    : args.order_by === "preco_desc" ? " (mais caros primeiro)" : "";
+  return `**Produtos encontrados (${rows.length})${orderNote}:**\n${lines.join("\n")}`;
 }
 
 async function queryRetailStats(args: any): Promise<string> {
   const groupBy = args.group_by;
   const colMap: Record<string, string> = {
-    categoria: '"CATEGORIA"', tipo: '"TIPO"', pais_origem: '"PAIS DE ORIGEM"',
-    marca: '"MARCA"', fabricante: '"FABRICANTE"', segmento: '"SEG PRECO RETAIL"', nac_imp: '"NAC / IMP"',
+    categoria:   '"CATEGORIA"',
+    tipo:        '"TIPO"',
+    pais_origem: '"PAIS DE ORIGEM"',
+    marca:       '"MARCA"',
+    fabricante:  '"FABRICANTE"',
+    segmento:    '"SEG PRECO RETAIL"',
+    nac_imp:     '"NAC / IMP"',
+    tam_garrafa: '"TAM. EMBALAGEM"',
+    fino_mesa:   '"FINO / MESA"',
   };
   const col = colMap[groupBy];
   if (!col) return "Dimensão inválida para estatísticas retail.";
 
-  // ── Caminho preferido: agregação no banco (base inteira) via RPC v147 ──────
+  // Formata o nome da entidade dependendo da dimensão
+  const formatEntity = (entity: string): string =>
+    groupBy === "segmento" ? prettifySegmento(entity) : (entity ?? "Outros");
+
+  // ── Caminho preferido: RPC v155 (9 params, fino_mesa suportado) ───────────
   const { data: rpcData, error: rpcErr } = await supabaseAdmin.rpc("market_retail_stats", {
     p_group_by:    groupBy,
     p_categoria:   args.categoria    ?? null,
@@ -1702,6 +1781,7 @@ async function queryRetailStats(args: any): Promise<string> {
     p_tipo:        args.tipo         ?? null,
     p_fabricante:  args.fabricante   ?? null,
     p_tam_garrafa: args.tam_garrafa  ?? null,
+    p_fino_mesa:   args.fino_mesa    ?? null,
     p_top_n:       args.top_n        ?? 15,
   });
   if (!rpcErr) {
@@ -1712,19 +1792,20 @@ async function queryRetailStats(args: any): Promise<string> {
       : (rpcData as any[]);
     const orderLabel = args.rank_by === "volume" ? "volume" : "valor";
     const rowsR = sorted.map((r: any, i: number) => {
-      const preco = `R$ ${Number(r.preco_medio).toFixed(2)}`;
+      const preco  = `R$ ${Number(r.preco_medio).toFixed(2)}`;
       const shareR = r.share_receita != null ? ` | ${Number(r.share_receita).toFixed(1)}% valor` : "";
       const shareV = r.share_volume  != null ? ` | ${Number(r.share_volume).toFixed(1)}% vol`    : "";
-      return `${i + 1}. ${r.entity ?? "Outros"} — preço médio ${preco}${shareR}${shareV}`;
+      return `${i + 1}. ${formatEntity(r.entity)} — preço médio ${preco}${shareR}${shareV}`;
     });
     return `**Ranking retail por ${groupBy} (ordenado por ${orderLabel}):**\n${rowsR.join("\n")}`;
   }
-  // Se a RPC ainda não existe (migração v147 não aplicada), cai no fallback
-  // paginado abaixo. Qualquer outro erro é falha real.
+  // Cai no fallback paginado somente quando a função não existe.
+  // Erros de parâmetro desconhecido (p_fino_mesa ausente em overload antigo)
+  // também geram "could not find the function" no PostgREST.
   if (!/could not find the function/i.test(rpcErr.message)) return toolFailureMsg(rpcErr.message);
-  logger.warn("marketAi: market_retail_stats RPC ausente — usando fallback paginado (aplicar v147)");
+  logger.warn("marketAi: market_retail_stats RPC ausente ou overload incompatível — usando fallback paginado (aplicar v155)");
 
-  // ── Fallback: paginação .range() — o PostgREST limita a 1000 linhas/request ─
+  // ── Fallback: paginação .range() ─────────────────────────────────────────
   const PAGE = 1000;
   const allRows: any[] = [];
   let offset = 0;
@@ -1733,11 +1814,12 @@ async function queryRetailStats(args: any): Promise<string> {
       .select(`${col},"PRECO RETAIL","GARRAFAS"`)
       .order("id", { ascending: true })
       .range(offset, offset + PAGE - 1);
-    if (args.categoria)   q = (q as any).ilike('"CATEGORIA"',    args.categoria);
+    if (args.categoria)   q = (q as any).ilike('"CATEGORIA"',      args.categoria);
     if (args.pais_origem) q = (q as any).ilike('"PAIS DE ORIGEM"', `%${args.pais_origem}%`);
-    if (args.nac_imp)     q = (q as any).eq('"NAC / IMP"',       args.nac_imp);
-    if (args.tipo)        q = (q as any).ilike('"TIPO"',          args.tipo);
-    if (args.fabricante)  q = (q as any).ilike('"FABRICANTE"',    `%${args.fabricante}%`);
+    if (args.nac_imp)     q = (q as any).eq('"NAC / IMP"',         args.nac_imp);
+    if (args.tipo)        q = (q as any).ilike('"TIPO"',            args.tipo);
+    if (args.fabricante)  q = (q as any).ilike('"FABRICANTE"',      `%${args.fabricante}%`);
+    if (args.fino_mesa)   q = (q as any).ilike('"FINO / MESA"',     `%${args.fino_mesa}%`);
     const { data: page, error } = await q;
     if (error) return toolFailureMsg(error.message);
     if (!page || (page as any[]).length === 0) break;
@@ -1747,31 +1829,37 @@ async function queryRetailStats(args: any): Promise<string> {
   }
   if (allRows.length === 0) return emptyResultMsg();
 
-  // Aggregate by group — média simples de PRECO RETAIL (unit price por linha).
-  // Nota: distorção possível por outliers de preço — a RPC v153 usa média ponderada
-  // por volume via SQL (_mkt_num) e é a fonte preferida quando disponível.
-  const groups = new Map<string, { precos: number[]; itens: number }>();
+  const groups = new Map<string, { revenue: number; garrafas: number }>();
   for (const row of allRows) {
     const key = String(row[col.replace(/"/g, "")] ?? "Outros");
-    if (!groups.has(key)) groups.set(key, { precos: [], itens: 0 });
+    if (!groups.has(key)) groups.set(key, { revenue: 0, garrafas: 0 });
     const g = groups.get(key)!;
     const p = retailNum(row["PRECO RETAIL"]);
-    if (!isNaN(p) && p > 0) g.precos.push(p);
-    const garrafas = retailNum(row["GARRAFAS"]);
-    g.itens += !isNaN(garrafas) && garrafas > 0 ? garrafas : 1;
+    const v = retailNum(row["GARRAFAS"]);
+    if (!isNaN(p) && p > 0 && !isNaN(v) && v > 0) {
+      g.revenue   += p * v;
+      g.garrafas  += v;
+    }
   }
 
-  const sorted = [...groups.entries()]
+  const grandRevenue   = [...groups.values()].reduce((s, g) => s + g.revenue, 0)   || 1;
+  const grandGarrafas  = [...groups.values()].reduce((s, g) => s + g.garrafas, 0)  || 1;
+
+  const sorted2 = [...groups.entries()]
     .map(([name, g]) => ({
       name,
-      precoMedio: g.precos.length ? g.precos.reduce((a, b) => a + b, 0) / g.precos.length : 0,
-      itens: g.itens,
+      precoMedio:   g.garrafas > 0 ? g.revenue / g.garrafas : 0,
+      shareReceita: g.revenue   / grandRevenue  * 100,
+      shareVolume:  g.garrafas  / grandGarrafas * 100,
     }))
-    .sort((a, b) => b.itens - a.itens)
+    .sort((a, b) => args.rank_by === "volume" ? b.shareVolume - a.shareVolume : b.shareReceita - a.shareReceita)
     .slice(0, args.top_n ?? 15);
 
-  const rows = sorted.map((r, i) => `${i + 1}. ${r.name} — preço médio R$ ${r.precoMedio.toFixed(2)}`);
-  return `**Ranking retail por ${groupBy} (ordenado por volume de mercado):**\n${rows.join("\n")}`;
+  const orderLabel2 = args.rank_by === "volume" ? "volume" : "valor";
+  const rows2 = sorted2.map((r, i) =>
+    `${i + 1}. ${formatEntity(r.name)} — preço médio R$ ${r.precoMedio.toFixed(2)} | ${r.shareReceita.toFixed(1)}% valor | ${r.shareVolume.toFixed(1)}% vol`
+  );
+  return `**Ranking retail por ${groupBy} (ordenado por ${orderLabel2}):**\n${rows2.join("\n")}`;
 }
 
 async function queryGlobalRankings(args: any, filtros: SessionFiltros): Promise<string> {
