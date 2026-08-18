@@ -12,6 +12,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@/components/ui/Icon";
 import { Avatar } from "@/components/ui/Avatar";
@@ -25,9 +26,9 @@ import {
   toggleOpportunity,
 } from "@/services/api";
 
-function fmtDate(iso: string) {
+function fmtDate(iso: string, locale: string) {
   const d = new Date(iso);
-  return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "short" });
+  return d.toLocaleDateString(locale, { day: "2-digit", month: "short" });
 }
 
 export default function EmpresaDashboard() {
@@ -35,6 +36,7 @@ export default function EmpresaDashboard() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { profile, user, signOut } = useAuth();
+  const { t, i18n } = useTranslation();
 
   const [vagas, setVagas] = useState<AppOpportunity[]>([]);
   const [anuncios, setAnuncios] = useState<AppOpportunity[]>([]);
@@ -64,20 +66,25 @@ export default function EmpresaDashboard() {
   const onRefresh = () => { setRefreshing(true); loadData(); };
 
   const handleSignOut = () => {
-    Alert.alert("Sair", "Deseja realmente sair?", [
-      { text: "Cancelar", style: "cancel" },
-      { text: "Sair", style: "destructive", onPress: signOut },
+    Alert.alert(t("empresa_dashboard.sign_out_title"), t("empresa_dashboard.sign_out_msg"), [
+      { text: t("empresa_dashboard.cancel"), style: "cancel" },
+      { text: t("empresa_dashboard.sign_out"), style: "destructive", onPress: signOut },
     ]);
   };
 
   const openCV = (url: string | null) => {
-    if (!url) { Alert.alert("CV", "Este candidato não anexou currículo."); return; }
-    Linking.openURL(url).catch(() => Alert.alert("Erro", "Não foi possível abrir o CV."));
+    if (!url) {
+      Alert.alert(t("empresa_dashboard.no_cv_title"), t("empresa_dashboard.no_cv_msg"));
+      return;
+    }
+    Linking.openURL(url).catch(() =>
+      Alert.alert(t("empresa_dashboard.cv_error_title"), t("empresa_dashboard.cv_error_msg"))
+    );
   };
 
   const handleToggle = async (id: string, currentlyActive: boolean, type: "vaga" | "marketplace") => {
     const newState = !currentlyActive;
-    const label = type === "vaga" ? "vaga" : "anúncio";
+    const label = type === "vaga" ? t("empresa_dashboard.vaga") : t("empresa_dashboard.anuncio");
     const ok = await toggleOpportunity(id, newState);
     if (ok) {
       if (type === "vaga") {
@@ -86,11 +93,14 @@ export default function EmpresaDashboard() {
         setAnuncios((prev) => prev.map((a) => a.id === id ? { ...a, is_active: newState } : a));
       }
     } else {
-      Alert.alert("Erro", `Não foi possível ${newState ? "ativar" : "desativar"} a ${label}.`);
+      const errKey = newState
+        ? "empresa_dashboard.toggle_error_activate"
+        : "empresa_dashboard.toggle_error_deactivate";
+      Alert.alert(t("empresa_dashboard.cv_error_title"), t(errKey, { label }));
     }
   };
 
-  const name = profile?.full_name ?? profile?.username ?? "Empresa";
+  const name = profile?.full_name ?? profile?.username ?? t("empresa_dashboard.company_fallback");
   const initial = name.charAt(0).toUpperCase();
   const activeVagas = vagas.filter((v) => v.is_active !== false).length;
   const activeAnuncios = anuncios.filter((a) => a.is_active !== false).length;
@@ -118,7 +128,7 @@ export default function EmpresaDashboard() {
             onPress={() => router.push("/edit-profile" as any)}
           >
             <Feather name="edit-2" size={14} color={colors.navy} />
-            <Text style={[styles.editBtnText, { color: colors.navy }]}>Editar perfil</Text>
+            <Text style={[styles.editBtnText, { color: colors.navy }]}>{t("empresa_dashboard.edit_profile")}</Text>
           </TouchableOpacity>
         </View>
 
@@ -147,9 +157,9 @@ export default function EmpresaDashboard() {
         {/* Stats */}
         <View style={[styles.statsRow, { borderColor: colors.border }]}>
           {[
-            { label: "Vagas ativas", value: activeVagas, icon: "briefcase" as const },
-            { label: "Anúncios",     value: activeAnuncios, icon: "shopping-bag" as const },
-            { label: "Candidaturas", value: applications.length, icon: "users" as const },
+            { label: t("empresa_dashboard.stat_active_jobs"), value: activeVagas, icon: "briefcase" as const },
+            { label: t("empresa_dashboard.stat_ads"),         value: activeAnuncios, icon: "shopping-bag" as const },
+            { label: t("empresa_dashboard.stat_applications"), value: applications.length, icon: "users" as const },
           ].map((s, i, arr) => (
             <React.Fragment key={s.label}>
               <View style={styles.stat}>
@@ -168,14 +178,14 @@ export default function EmpresaDashboard() {
             onPress={() => router.push("/new-opportunity" as any)}
           >
             <Feather name="plus" size={15} color="#fff" />
-            <Text style={styles.btnPrimaryText}>Nova vaga</Text>
+            <Text style={styles.btnPrimaryText}>{t("empresa_dashboard.new_job")}</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.btnSecondary, { borderColor: colors.border }]}
             onPress={() => router.push("/new-opportunity" as any)}
           >
             <Feather name="tag" size={15} color={colors.navy} />
-            <Text style={[styles.btnSecondaryText, { color: colors.navy }]}>Anunciar</Text>
+            <Text style={[styles.btnSecondaryText, { color: colors.navy }]}>{t("empresa_dashboard.advertise")}</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -185,7 +195,7 @@ export default function EmpresaDashboard() {
         <View style={styles.sectionHeader}>
           <Feather name="users" size={16} color={colors.navy} />
           <Text style={[styles.sectionTitle, { color: colors.navy }]}>
-            Candidaturas recebidas
+            {t("empresa_dashboard.applications_section")}
           </Text>
           <View style={[styles.badge, { backgroundColor: colors.gold }]}>
             <Text style={styles.badgeText}>{applications.length}</Text>
@@ -193,17 +203,17 @@ export default function EmpresaDashboard() {
         </View>
 
         {loading ? (
-          <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>Carregando...</Text>
+          <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>{t("empresa_dashboard.loading")}</Text>
         ) : applications.length === 0 ? (
           <View style={styles.emptyBlock}>
             <Feather name="inbox" size={28} color={colors.mutedForeground} />
             <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
-              Nenhuma candidatura ainda.{"\n"}Publique uma vaga para começar.
+              {t("empresa_dashboard.no_applications")}
             </Text>
           </View>
         ) : (
           applications.map((app) => {
-            const aName = app.applicant?.full_name ?? app.applicant?.username ?? "Candidato";
+            const aName = app.applicant?.full_name ?? app.applicant?.username ?? t("empresa_dashboard.applicant_fallback");
             const aInitial = aName.charAt(0).toUpperCase();
             const aPos = [app.applicant?.position, app.applicant?.company].filter(Boolean).join(" · ");
             return (
@@ -214,11 +224,13 @@ export default function EmpresaDashboard() {
                     <Text style={[styles.appName, { color: colors.navy }]}>{aName}</Text>
                     {aPos ? <Text style={[styles.appPos, { color: colors.mutedForeground }]}>{aPos}</Text> : null}
                     <Text style={[styles.appFor, { color: colors.gold }]} numberOfLines={1}>
-                      {app.opportunity?.type === "vaga" ? "Vaga: " : "Anúncio: "}
-                      {app.opportunity?.title ?? "—"}
+                      {app.opportunity?.type === "vaga"
+                        ? t("empresa_dashboard.job_prefix")
+                        : t("empresa_dashboard.ad_prefix")}
+                      {app.opportunity?.title ?? t("empresa_dashboard.empty_fallback")}
                     </Text>
                   </View>
-                  <Text style={[styles.appDate, { color: colors.mutedForeground }]}>{fmtDate(app.created_at)}</Text>
+                  <Text style={[styles.appDate, { color: colors.mutedForeground }]}>{fmtDate(app.created_at, i18n.language)}</Text>
                 </View>
                 {app.message ? (
                   <Text style={[styles.appMessage, { color: colors.foreground }]} numberOfLines={2}>
@@ -231,7 +243,7 @@ export default function EmpresaDashboard() {
                     onPress={() => router.push(`/profile/${app.applicant_id}` as any)}
                   >
                     <Feather name="user" size={13} color={colors.navy} />
-                    <Text style={[styles.appBtnText, { color: colors.navy }]}>Perfil</Text>
+                    <Text style={[styles.appBtnText, { color: colors.navy }]}>{t("empresa_dashboard.profile_btn")}</Text>
                   </TouchableOpacity>
                   {app.cv_url ? (
                     <TouchableOpacity
@@ -239,7 +251,7 @@ export default function EmpresaDashboard() {
                       onPress={() => openCV(app.cv_url)}
                     >
                       <Feather name="file-text" size={13} color={colors.gold} />
-                      <Text style={[styles.appBtnText, { color: colors.gold }]}>Ver CV</Text>
+                      <Text style={[styles.appBtnText, { color: colors.gold }]}>{t("empresa_dashboard.view_cv")}</Text>
                     </TouchableOpacity>
                   ) : null}
                   <TouchableOpacity
@@ -247,7 +259,7 @@ export default function EmpresaDashboard() {
                     onPress={() => router.push(`/new-message?userId=${app.applicant_id}` as any)}
                   >
                     <Feather name="message-circle" size={13} color="#fff" />
-                    <Text style={styles.appBtnFillText}>Mensagem</Text>
+                    <Text style={styles.appBtnFillText}>{t("empresa_dashboard.message_btn")}</Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -260,7 +272,7 @@ export default function EmpresaDashboard() {
       <View style={[styles.section, { backgroundColor: "#fff" }]}>
         <View style={styles.sectionHeader}>
           <Feather name="briefcase" size={16} color={colors.navy} />
-          <Text style={[styles.sectionTitle, { color: colors.navy }]}>Minhas vagas</Text>
+          <Text style={[styles.sectionTitle, { color: colors.navy }]}>{t("empresa_dashboard.my_jobs")}</Text>
           <View style={[styles.badge, { backgroundColor: colors.navy }]}>
             <Text style={styles.badgeText}>{vagas.length}</Text>
           </View>
@@ -269,15 +281,15 @@ export default function EmpresaDashboard() {
             onPress={() => router.push("/new-opportunity" as any)}
           >
             <Feather name="plus" size={14} color={colors.gold} />
-            <Text style={[styles.seeAllText, { color: colors.gold }]}>Nova</Text>
+            <Text style={[styles.seeAllText, { color: colors.gold }]}>{t("empresa_dashboard.new_female")}</Text>
           </TouchableOpacity>
         </View>
 
         {loading ? (
-          <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>Carregando...</Text>
+          <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>{t("empresa_dashboard.loading")}</Text>
         ) : vagas.length === 0 ? (
           <View style={styles.emptyBlock}>
-            <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>Nenhuma vaga publicada.</Text>
+            <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>{t("empresa_dashboard.no_jobs")}</Text>
           </View>
         ) : (
           vagas.map((vaga) => {
@@ -299,7 +311,7 @@ export default function EmpresaDashboard() {
                   >
                     <Feather name={isActive ? "eye" : "eye-off"} size={11} color={isActive ? "#16a34a" : "#dc2626"} />
                     <Text style={[styles.statusText, { color: isActive ? "#16a34a" : "#dc2626" }]}>
-                      {isActive ? "Ativa" : "Inativa"}
+                      {isActive ? t("empresa_dashboard.job_active") : t("empresa_dashboard.job_inactive")}
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -319,7 +331,7 @@ export default function EmpresaDashboard() {
                 <View style={styles.metaItem}>
                   <Feather name="users" size={12} color={colors.mutedForeground} />
                   <Text style={[styles.metaItemText, { color: colors.mutedForeground }]}>
-                    {appCount} {appCount === 1 ? "candidatura" : "candidaturas"}
+                    {t("empresa_dashboard.applications", { count: appCount })}
                   </Text>
                 </View>
               </TouchableOpacity>
@@ -332,7 +344,7 @@ export default function EmpresaDashboard() {
       <View style={[styles.section, { backgroundColor: "#fff" }]}>
         <View style={styles.sectionHeader}>
           <Feather name="shopping-bag" size={16} color={colors.navy} />
-          <Text style={[styles.sectionTitle, { color: colors.navy }]}>Meus anúncios</Text>
+          <Text style={[styles.sectionTitle, { color: colors.navy }]}>{t("empresa_dashboard.my_ads")}</Text>
           <View style={[styles.badge, { backgroundColor: colors.navy }]}>
             <Text style={styles.badgeText}>{anuncios.length}</Text>
           </View>
@@ -341,15 +353,15 @@ export default function EmpresaDashboard() {
             onPress={() => router.push("/new-opportunity" as any)}
           >
             <Feather name="plus" size={14} color={colors.gold} />
-            <Text style={[styles.seeAllText, { color: colors.gold }]}>Novo</Text>
+            <Text style={[styles.seeAllText, { color: colors.gold }]}>{t("empresa_dashboard.new_male")}</Text>
           </TouchableOpacity>
         </View>
 
         {loading ? (
-          <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>Carregando...</Text>
+          <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>{t("empresa_dashboard.loading")}</Text>
         ) : anuncios.length === 0 ? (
           <View style={styles.emptyBlock}>
-            <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>Nenhum anúncio publicado.</Text>
+            <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>{t("empresa_dashboard.no_ads")}</Text>
           </View>
         ) : (
           anuncios.map((anuncio) => {
@@ -383,7 +395,7 @@ export default function EmpresaDashboard() {
                       >
                         <Feather name={isActive ? "eye" : "eye-off"} size={11} color={isActive ? "#16a34a" : "#dc2626"} />
                         <Text style={[styles.statusText, { color: isActive ? "#16a34a" : "#dc2626" }]}>
-                          {isActive ? "Ativo" : "Inativo"}
+                          {isActive ? t("empresa_dashboard.ad_active") : t("empresa_dashboard.ad_inactive")}
                         </Text>
                       </TouchableOpacity>
                     </View>
@@ -407,21 +419,21 @@ export default function EmpresaDashboard() {
 
       {/* ── Links rápidos ── */}
       <View style={[styles.section, { backgroundColor: "#fff" }]}>
-        <Text style={[styles.sectionTitle, { color: colors.navy, marginBottom: 4 }]}>Atalhos</Text>
+        <Text style={[styles.sectionTitle, { color: colors.navy, marginBottom: 4 }]}>{t("empresa_dashboard.shortcuts")}</Text>
         {[
-          { label: "Dados de Mercado",  icon: "bar-chart-2" as const, route: "/(tabs)/network" },
-          { label: "Eventos",           icon: "calendar"    as const, route: "/(tabs)/notifications" },
-          { label: "Feed",              icon: "home"        as const, route: "/(tabs)/" },
-          { label: "Certificações",     icon: "shield"      as const, route: "/certifications" },
+          { labelKey: "empresa_dashboard.shortcut_market", icon: "bar-chart-2" as const, route: "/(tabs)/network" },
+          { labelKey: "empresa_dashboard.shortcut_events", icon: "calendar"    as const, route: "/(tabs)/notifications" },
+          { labelKey: "empresa_dashboard.shortcut_feed",   icon: "home"        as const, route: "/(tabs)/" },
+          { labelKey: "empresa_dashboard.shortcut_certs",  icon: "shield"      as const, route: "/certifications" },
         ].map((link) => (
           <TouchableOpacity
-            key={link.label}
+            key={link.labelKey}
             style={[styles.linkRow, { borderBottomColor: colors.border }]}
             onPress={() => router.push(link.route as any)}
             activeOpacity={0.7}
           >
             <Feather name={link.icon} size={18} color={colors.navy} />
-            <Text style={[styles.linkText, { color: colors.navy }]}>{link.label}</Text>
+            <Text style={[styles.linkText, { color: colors.navy }]}>{t(link.labelKey)}</Text>
             <Feather name="chevron-right" size={16} color={colors.mutedForeground} />
           </TouchableOpacity>
         ))}
@@ -431,7 +443,7 @@ export default function EmpresaDashboard() {
       <View style={[styles.section, { backgroundColor: "#fff" }]}>
         <TouchableOpacity style={styles.signOutBtn} onPress={handleSignOut}>
           <Feather name="log-out" size={18} color="#dc2626" />
-          <Text style={styles.signOutText}>Sair da conta</Text>
+          <Text style={styles.signOutText}>{t("empresa_dashboard.sign_out_account")}</Text>
         </TouchableOpacity>
       </View>
     </ScrollView>

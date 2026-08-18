@@ -11,6 +11,7 @@ import {
   View,
   ActivityIndicator,
 } from "react-native";
+import { useTranslation } from "react-i18next";
 import * as ImageManipulator from "expo-image-manipulator";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -35,6 +36,7 @@ export default function CoverCropModal({
   onCancel,
 }: Props) {
   const insets = useSafeAreaInsets();
+  const { t } = useTranslation();
   const { width: screenWidth } = Dimensions.get("window");
 
   const cropWidth = screenWidth;
@@ -156,9 +158,9 @@ export default function CoverCropModal({
             onPress={onCancel}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
-            <Text style={styles.cancelText}>Cancelar</Text>
+            <Text style={styles.cancelText}>{t("cover_crop.cancel")}</Text>
           </TouchableOpacity>
-          <Text style={styles.title}>Foto de Capa</Text>
+          <Text style={styles.title}>{t("cover_crop.title")}</Text>
           <TouchableOpacity
             onPress={handleConfirm}
             disabled={processing}
@@ -167,13 +169,13 @@ export default function CoverCropModal({
             {processing ? (
               <ActivityIndicator size="small" color={GOLD} />
             ) : (
-              <Text style={styles.confirmText}>Confirmar</Text>
+              <Text style={styles.confirmText}>{t("cover_crop.confirm")}</Text>
             )}
           </TouchableOpacity>
         </View>
 
         {/* ── Hint ── */}
-        <Text style={styles.hint}>Arraste para posicionar</Text>
+        <Text style={styles.hint}>{t("cover_crop.hint")}</Text>
 
         {/* ── Crop frame ── */}
         <View
@@ -201,7 +203,7 @@ export default function CoverCropModal({
 
         {/* ── Info ── */}
         <View style={styles.infoRow}>
-          <Text style={styles.infoText}>📐  Proporção 3:1 — ideal para foto de capa</Text>
+          <Text style={styles.infoText}>{t("cover_crop.ratio_hint")}</Text>
         </View>
       </View>
     </Modal>

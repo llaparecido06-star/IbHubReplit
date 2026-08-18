@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { useTranslation } from "react-i18next";
 import { Avatar } from "@/components/ui/Avatar";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -29,6 +30,7 @@ interface UserCardProps {
 export function UserCard({ user, onConnect, onFollow, compact = false }: UserCardProps) {
   const colors = useColors();
   const router = useRouter();
+  const { t } = useTranslation();
   const [connected, setConnected] = useState(user.is_connected ?? false);
   const [following, setFollowing] = useState(user.is_following ?? false);
   const [pendingConnect, setPendingConnect] = useState(false);
@@ -70,7 +72,7 @@ export function UserCard({ user, onConnect, onFollow, compact = false }: UserCar
           onPress={handleFollow}
         >
           <Text style={{ fontSize: 12, fontWeight: "600", color: following ? colors.gold : colors.foreground }}>
-            {following ? "Seguindo" : "Seguir"}
+            {following ? t("user_card.following") : t("user_card.follow")}
           </Text>
         </TouchableOpacity>
       </TouchableOpacity>
@@ -95,7 +97,7 @@ export function UserCard({ user, onConnect, onFollow, compact = false }: UserCar
         )}
         {user.mutual_connections != null && user.mutual_connections > 0 && (
           <Text style={[styles.mutual, { color: colors.mutedForeground }]}>
-            {user.mutual_connections} conexão(ões) em comum
+            {t("user_card.mutual", { count: user.mutual_connections })}
           </Text>
         )}
         {user.areas_of_expertise && user.areas_of_expertise.length > 0 && (
@@ -109,7 +111,7 @@ export function UserCard({ user, onConnect, onFollow, compact = false }: UserCar
       <View style={styles.actions}>
         {!connected ? (
           <Button
-            title={pendingConnect ? "Enviado" : "Conectar"}
+            title={pendingConnect ? t("user_card.sent") : t("user_card.connect")}
             onPress={handleConnect}
             variant={pendingConnect ? "outline" : "gold"}
             size="sm"
@@ -117,7 +119,7 @@ export function UserCard({ user, onConnect, onFollow, compact = false }: UserCar
           />
         ) : (
           <Button
-            title={following ? "Seguindo" : "Seguir"}
+            title={following ? t("user_card.following") : t("user_card.follow")}
             onPress={handleFollow}
             variant={following ? "outline" : "secondary"}
             size="sm"

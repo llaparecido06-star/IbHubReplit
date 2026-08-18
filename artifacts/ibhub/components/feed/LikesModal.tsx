@@ -8,6 +8,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { useTranslation } from "react-i18next";
 import { useRouter } from "expo-router";
 import { Feather, MaterialCommunityIcons } from "@/components/ui/Icon";
 import { Avatar } from "@/components/ui/Avatar";
@@ -25,6 +26,7 @@ interface Props {
 export function LikesModal({ postId, likesCount, visible, onClose }: Props) {
   const colors = useColors();
   const router = useRouter();
+  const { t } = useTranslation();
   const [users, setUsers] = useState<LikeUser[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -63,7 +65,7 @@ export function LikesModal({ postId, likesCount, visible, onClose }: Props) {
           <View style={styles.headerLeft}>
             <Feather name="heart" size={18} color="#e74c3c" />
             <Text style={[styles.headerTitle, { color: colors.foreground }]}>
-              {likesCount} {likesCount === 1 ? "curtida" : "curtidas"}
+              {t("likes_modal.title", { count: likesCount })}
             </Text>
           </View>
           <TouchableOpacity onPress={onClose} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
@@ -79,7 +81,7 @@ export function LikesModal({ postId, likesCount, visible, onClose }: Props) {
           <View style={styles.center}>
             <Feather name="heart" size={32} color={colors.border} />
             <Text style={[styles.empty, { color: colors.mutedForeground }]}>
-              Nenhuma curtida ainda
+              {t("likes_modal.empty")}
             </Text>
           </View>
         ) : (

@@ -11,6 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { useTranslation } from "react-i18next";
 import { Avatar } from "@/components/ui/Avatar";
 import { Feather } from "@/components/ui/Icon";
 import { useColors } from "@/hooks/useColors";
@@ -25,21 +26,10 @@ interface UserListModalProps {
   onClose: () => void;
 }
 
-const TITLES: Record<UserListType, string> = {
-  followers: "Seguidores",
-  following: "Seguindo",
-  connections: "Conexões",
-};
-
-const EMPTY_MESSAGES: Record<UserListType, string> = {
-  followers: "Nenhum seguidor ainda.",
-  following: "Não está seguindo ninguém ainda.",
-  connections: "Nenhuma conexão ainda.",
-};
-
 export function UserListModal({ visible, type, userId, onClose }: UserListModalProps) {
   const colors = useColors();
   const router = useRouter();
+  const { t } = useTranslation();
   const [users, setUsers] = useState<UserListItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
@@ -60,8 +50,10 @@ export function UserListModal({ visible, type, userId, onClose }: UserListModalP
     });
   }, [visible, type, userId]);
 
-  const resolvedTitle = type ? TITLES[type] : "";
-  const emptyMessage = type ? EMPTY_MESSAGES[type] : "";
+  const titleKey = type ? `user_list_modal.title_${type}` : "";
+  const emptyKey = type ? `user_list_modal.empty_${type}` : "";
+  const resolvedTitle = type ? t(titleKey) : "";
+  const emptyMessage = type ? t(emptyKey) : "";
 
   const filtered = search.trim()
     ? users.filter(u => (u.full_name ?? u.username ?? "").toLowerCase().includes(search.toLowerCase()))
@@ -95,7 +87,7 @@ export function UserListModal({ visible, type, userId, onClose }: UserListModalP
                 <TextInput
                   value={search}
                   onChangeText={setSearch}
-                  placeholder="Buscar..."
+                  placeholder={t("user_list_modal.search_placeholder")}
                   placeholderTextColor={colors.mutedForeground}
                   style={[styles.searchInput, { color: colors.navy }]}
                 />
@@ -108,7 +100,7 @@ export function UserListModal({ visible, type, userId, onClose }: UserListModalP
               ) : (
                 <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.listContent}>
                   {filtered.map(u => {
-                    const displayName = u.full_name ?? u.username ?? "Usuário";
+                    const displayName = u.full_name ?? u.username ?? t("user_list_modal.unknown_user");
                     return (
                       <TouchableOpacity
                         key={u.id}

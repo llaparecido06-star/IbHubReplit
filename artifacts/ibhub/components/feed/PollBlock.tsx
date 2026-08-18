@@ -11,6 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { useTranslation } from "react-i18next";
 import { useRouter } from "expo-router";
 import { Feather, MaterialCommunityIcons } from "@/components/ui/Icon";
 import { Avatar } from "@/components/ui/Avatar";
@@ -28,6 +29,7 @@ export function PollBlock({ post, onVote }: Props) {
   const colors = useColors();
   const router = useRouter();
   const { user } = useAuth();
+  const { t } = useTranslation();
   const [showPollVoters, setShowPollVoters] = useState(false);
   const [focusedOption, setFocusedOption] = useState<number | null>(null);
   const [pollVoters, setPollVoters] = useState<{
@@ -209,12 +211,11 @@ export function PollBlock({ post, onVote }: Props) {
         <View style={styles.footer}>
           <MaterialCommunityIcons name="poll" size={12} color={colors.mutedForeground} />
           <Text style={[styles.footerText, { color: colors.mutedForeground }]}>
-            {post.poll.total_votes}{" "}
-            {post.poll.total_votes === 1 ? "voto" : "votos"}
+            {t("poll.votes", { count: post.poll.total_votes })}
             {!hasVoted && !isClosed
               ? post.poll.allow_multiple
-                ? "  ·  Selecione as opções"
-                : "  ·  Toque para votar"
+                ? `  ·  ${t("poll.select_options")}`
+                : `  ·  ${t("poll.tap_to_vote")}`
               : ""}
           </Text>
 
@@ -226,7 +227,7 @@ export function PollBlock({ post, onVote }: Props) {
             const label = diffH < 24 ? `${diffH}h` : `${Math.floor(diffH / 24)}d`;
             return (
               <Text style={[styles.footerText, { color: colors.mutedForeground, marginLeft: 4 }]}>
-                · Encerra em {label}
+                · {t("poll.closes_in", { label })}
               </Text>
             );
           })()}
@@ -235,14 +236,14 @@ export function PollBlock({ post, onVote }: Props) {
 
           {post.poll.total_votes > 0 && (
             <TouchableOpacity onPress={() => openVoters(null)} style={{ marginRight: 8 }}>
-              <Text style={{ fontSize: 11, color: colors.primary }}>Ver votos</Text>
+              <Text style={{ fontSize: 11, color: colors.primary }}>{t("poll.see_votes")}</Text>
             </TouchableOpacity>
           )}
 
           {isClosed && (
             <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
               <Feather name="lock" size={10} color={colors.mutedForeground} />
-              <Text style={[styles.footerText, { color: colors.mutedForeground }]}>Encerrada</Text>
+              <Text style={[styles.footerText, { color: colors.mutedForeground }]}>{t("poll.closed")}</Text>
             </View>
           )}
         </View>
@@ -281,15 +282,15 @@ export function PollBlock({ post, onVote }: Props) {
               }}
             >
               {focusedOption != null
-                ? `Votos · ${post.poll?.options[focusedOption]?.text ?? ""}`
-                : `Todos os votos · ${post.poll?.total_votes ?? 0}`}
+                ? t("poll.votes_for_option", { option: post.poll?.options[focusedOption]?.text ?? "" })
+                : t("poll.all_votes", { total: post.poll?.total_votes ?? 0 })}
             </Text>
             <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 8 }}>
               {loadingPollVoters ? (
-                <Text style={{ color: colors.mutedForeground, fontSize: 14 }}>Carregando…</Text>
+                <Text style={{ color: colors.mutedForeground, fontSize: 14 }}>{t("poll.loading")}</Text>
               ) : pollVoters.length === 0 ? (
                 <Text style={{ color: colors.mutedForeground, fontSize: 14 }}>
-                  Nenhum voto ainda.
+                  {t("poll.no_votes")}
                 </Text>
               ) : (
                 post.poll?.options
@@ -337,7 +338,7 @@ export function PollBlock({ post, onVote }: Props) {
                                 fontWeight: "500",
                               }}
                             >
-                              {v.full_name ?? v.username ?? "Usuário"}
+                              {v.full_name ?? v.username ?? t("poll.unknown_user")}
                             </Text>
                           </TouchableOpacity>
                         ))}

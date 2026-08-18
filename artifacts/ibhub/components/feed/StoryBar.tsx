@@ -2,6 +2,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useState } from "react";
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { useTranslation } from "react-i18next";
 import { Avatar } from "@/components/ui/Avatar";
 import { useColors } from "@/hooks/useColors";
 import { useAuth } from "@/context/AuthContext";
@@ -14,6 +15,7 @@ export function StoryBar() {
   const colors = useColors();
   const router = useRouter();
   const { user, profile, activeCompany } = useAuth();
+  const { t } = useTranslation();
 
   const [groups, setGroups] = useState<StoryGroup[]>([]);
 
@@ -69,7 +71,7 @@ export function StoryBar() {
           )}
         </View>
         <Text style={[styles.name, { color: colors.foreground }]} numberOfLines={1}>
-          {ownGroup ? "Seu Momento" : "Sua história"}
+          {ownGroup ? t("story_bar.my_moment") : t("story_bar.your_story")}
         </Text>
       </TouchableOpacity>
 
@@ -92,7 +94,7 @@ export function StoryBar() {
             </View>
           </LinearGradient>
           <Text style={[styles.name, { color: colors.foreground }]} numberOfLines={1}>
-            Ver meu
+            {t("story_bar.see_mine")}
           </Text>
         </TouchableOpacity>
       )}

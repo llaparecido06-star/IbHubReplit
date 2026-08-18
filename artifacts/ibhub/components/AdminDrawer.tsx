@@ -11,6 +11,7 @@ import {
   TouchableWithoutFeedback,
   View,
 } from "react-native";
+import { useTranslation } from "react-i18next";
 import { useRouter } from "expo-router";
 import { Feather } from "@/components/ui/Icon";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -22,44 +23,6 @@ const GOLD     = "#c9a84c";
 const MUTED    = "#6688aa";
 const ACTIVE   = "#162232";
 
-const SECTIONS = [
-  {
-    title: "VISÃO GERAL",
-    items: [
-      { icon: "grid"         as const, label: "Dashboard",        route: "/admin" },
-      { icon: "activity"     as const, label: "Logs de Atividade", route: "/admin/logs" },
-    ],
-  },
-  {
-    title: "GESTÃO DE CONTEÚDO",
-    items: [
-      { icon: "film"         as const, label: "Momentos",          route: "/admin/momentos" },
-      { icon: "calendar"     as const, label: "Eventos",           route: "/admin/eventos" },
-      { icon: "shopping-bag" as const, label: "Marketplace",       route: "/admin/marketplace" },
-      { icon: "bar-chart-2"  as const, label: "Mercado",            route: "/admin/slides-mercado" },
-      { icon: "layers"       as const, label: "Slides de Apres.",  route: "/admin/presentation-slides" },
-      { icon: "shield"       as const, label: "Moderação",         route: "/admin/moderacao" },
-      { icon: "award"        as const, label: "Avaliações de Vinhos",  route: "/admin/wine-import" },
-    ],
-  },
-  {
-    title: "USUÁRIOS & RECEITA",
-    items: [
-      { icon: "users"        as const, label: "CRM Usuários",      route: "/admin/crm" },
-      { icon: "credit-card"  as const, label: "Financeiro",        route: "/admin/financeiro" },
-      { icon: "package"      as const, label: "Plan Builder",      route: "/admin/plan-builder" },
-    ],
-  },
-  {
-    title: "SISTEMA",
-    items: [
-      { icon: "send"         as const, label: "Comunicação",       route: "/admin/comunicacao" },
-      { icon: "user-check"   as const, label: "Admins",            route: "/admin/admins" },
-      { icon: "settings"     as const, label: "Configurações",     route: "/admin/configuracoes" },
-    ],
-  },
-];
-
 interface Props {
   visible: boolean;
   onClose: () => void;
@@ -70,7 +33,46 @@ export default function AdminDrawer({ visible, onClose, activeRoute }: Props) {
   const router = useRouter();
   const { signOut } = useAuth();
   const insets = useSafeAreaInsets();
+  const { t } = useTranslation();
   const slideX = useRef(new Animated.Value(-DRAWER_W)).current;
+
+  const SECTIONS = [
+    {
+      titleKey: "admin_drawer.section_overview",
+      items: [
+        { icon: "grid"         as const, labelKey: "admin_drawer.item_dashboard",      route: "/admin" },
+        { icon: "activity"     as const, labelKey: "admin_drawer.item_logs",           route: "/admin/logs" },
+      ],
+    },
+    {
+      titleKey: "admin_drawer.section_content",
+      items: [
+        { icon: "film"         as const, labelKey: "admin_drawer.item_moments",        route: "/admin/momentos" },
+        { icon: "calendar"     as const, labelKey: "admin_drawer.item_events",         route: "/admin/eventos" },
+        { icon: "shopping-bag" as const, labelKey: "admin_drawer.item_marketplace",    route: "/admin/marketplace" },
+        { icon: "bar-chart-2"  as const, labelKey: "admin_drawer.item_market",         route: "/admin/slides-mercado" },
+        { icon: "layers"       as const, labelKey: "admin_drawer.item_slides",         route: "/admin/presentation-slides" },
+        { icon: "shield"       as const, labelKey: "admin_drawer.item_moderation",     route: "/admin/moderacao" },
+        { icon: "award"        as const, labelKey: "admin_drawer.item_wine_reviews",   route: "/admin/wine-import" },
+      ],
+    },
+    {
+      titleKey: "admin_drawer.section_users",
+      items: [
+        { icon: "users"        as const, labelKey: "admin_drawer.item_crm",            route: "/admin/crm" },
+        { icon: "credit-card"  as const, labelKey: "admin_drawer.item_finance",        route: "/admin/financeiro" },
+        { icon: "package"      as const, labelKey: "admin_drawer.item_plan_builder",   route: "/admin/plan-builder" },
+      ],
+    },
+    {
+      titleKey: "admin_drawer.section_system",
+      items: [
+        { icon: "send"         as const, labelKey: "admin_drawer.item_communications", route: "/admin/comunicacao" },
+        { icon: "user-check"   as const, labelKey: "admin_drawer.item_admins",         route: "/admin/admins" },
+        { icon: "settings"     as const, labelKey: "admin_drawer.item_settings",       route: "/admin/configuracoes" },
+      ],
+    },
+  ];
 
   useEffect(() => {
     Animated.spring(slideX, {
@@ -85,7 +87,7 @@ export default function AdminDrawer({ visible, onClose, activeRoute }: Props) {
 
   const go = (route: string | null) => {
     if (!route) {
-      Alert.alert("Em breve", "Esta funcionalidade está em desenvolvimento.");
+      Alert.alert(t("admin_drawer.coming_soon_title"), t("admin_drawer.coming_soon_msg"));
       return;
     }
     onClose();
@@ -120,7 +122,7 @@ export default function AdminDrawer({ visible, onClose, activeRoute }: Props) {
               resizeMode="contain"
             />
             <View style={styles.adminBadge}>
-              <Text style={styles.adminBadgeText}>ADMIN</Text>
+              <Text style={styles.adminBadgeText}>{t("admin_drawer.admin_badge")}</Text>
             </View>
           </View>
           <TouchableOpacity onPress={onClose} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
@@ -131,20 +133,20 @@ export default function AdminDrawer({ visible, onClose, activeRoute }: Props) {
         {/* Scrollable menu */}
         <ScrollView showsVerticalScrollIndicator={false} style={{ flex: 1 }}>
           {SECTIONS.map((sec) => (
-            <View key={sec.title} style={styles.secWrap}>
-              <Text style={styles.secTitle}>{sec.title}</Text>
+            <View key={sec.titleKey} style={styles.secWrap}>
+              <Text style={styles.secTitle}>{t(sec.titleKey)}</Text>
               {sec.items.map((item) => {
                 const isActive = activeRoute === item.route;
                 return (
                   <TouchableOpacity
-                    key={item.label}
+                    key={item.labelKey}
                     style={[styles.menuItem, isActive && styles.menuItemActive]}
                     onPress={() => go(item.route)}
                     activeOpacity={0.7}
                   >
                     <Feather name={item.icon} size={16} color={isActive ? GOLD : MUTED} />
                     <Text style={[styles.menuLabel, isActive && styles.menuLabelActive]}>
-                      {item.label}
+                      {t(item.labelKey)}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -160,14 +162,14 @@ export default function AdminDrawer({ visible, onClose, activeRoute }: Props) {
             onPress={() => { onClose(); setTimeout(() => router.replace("/(tabs)"), 60); }}
           >
             <Feather name="smartphone" size={15} color={MUTED} />
-            <Text style={styles.footerText}>Voltar ao App</Text>
+            <Text style={styles.footerText}>{t("admin_drawer.back_to_app")}</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.footerBtn}
             onPress={() => { onClose(); setTimeout(signOut, 60); }}
           >
             <Feather name="log-out" size={15} color="#ef4444" />
-            <Text style={[styles.footerText, { color: "#ef4444" }]}>Sair</Text>
+            <Text style={[styles.footerText, { color: "#ef4444" }]}>{t("admin_drawer.sign_out")}</Text>
           </TouchableOpacity>
         </View>
       </Animated.View>

@@ -1,5 +1,6 @@
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { useTranslation } from "react-i18next";
 import { BlurView } from "expo-blur";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@/components/ui/Icon";
@@ -14,6 +15,7 @@ const NAVY = "#0d1b2a";
  */
 export default function MarketAiComingSoon() {
   const insets = useSafeAreaInsets();
+  const { t } = useTranslation();
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
@@ -44,11 +46,9 @@ export default function MarketAiComingSoon() {
         <View style={styles.badge}>
           <Feather name="cpu" size={34} color={GOLD} />
         </View>
-        <Text style={styles.title}>IA de Mercado</Text>
-        <Text style={styles.soon}>EM BREVE</Text>
-        <Text style={styles.subtitle}>
-          Inteligência de dados do mercado de vinhos.{"\n"}Estamos preparando o lançamento.
-        </Text>
+        <Text style={styles.title}>{t("market_ai.title")}</Text>
+        <Text style={styles.soon}>{t("market_ai.coming_soon")}</Text>
+        <Text style={styles.subtitle}>{t("market_ai.subtitle")}</Text>
       </View>
     </View>
   );

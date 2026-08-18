@@ -17,6 +17,7 @@ import {
   View,
   ViewStyle,
 } from "react-native";
+import { useTranslation } from "react-i18next";
 import { AntDesign, Feather, MaterialCommunityIcons } from "@/components/ui/Icon";
 import { Avatar } from "@/components/ui/Avatar";
 import { useAuth } from "@/context/AuthContext";
@@ -50,6 +51,7 @@ export function ReactionPicker({
   onSelect: (r: ReactionType) => void;
   onClose: () => void;
 }) {
+  const { t } = useTranslation();
   if (!visible) return null;
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
@@ -63,7 +65,7 @@ export function ReactionPicker({
               activeOpacity={0.7}
             >
               <ReactionIcon iconName={r.iconName} iconColor={r.iconColor} size={28} />
-              <Text style={pickerStyles.label}>{r.label}</Text>
+              <Text style={pickerStyles.label}>{t(`post_actions.reaction_${r.type}`)}</Text>
             </TouchableOpacity>
           ))}
         </View>
@@ -111,6 +113,7 @@ export function PostActionsBar({
 }: PostActionsBarProps) {
   const colors = useColors();
   const { user } = useAuth();
+  const { t } = useTranslation();
 
   const [showReactions, setShowReactions]   = useState(false);
   const [showShareSheet, setShowShareSheet] = useState(false);
@@ -166,25 +169,25 @@ export function PostActionsBar({
 
   const handleShare = async () => {
     const postUrl = buildPostShareUrl(post.id);
-    const shareText = `Veja esta publicação no ibhub:\n\n${post.content?.slice(0, 120) ?? ""}\n\n${postUrl}`;
+    const shareText = `${t("post_actions.share_text_prefix")}\n\n${post.content?.slice(0, 120) ?? ""}\n\n${postUrl}`;
     if (Platform.OS === "web") {
       const nav = typeof navigator !== "undefined" ? navigator : null;
       if (nav?.share) {
         try {
-          await nav.share({ title: "Compartilhar publicação", text: shareText, url: postUrl });
+          await nav.share({ title: t("post_actions.share_title"), text: shareText, url: postUrl });
           return;
         } catch {}
       }
       try {
         await nav?.clipboard.writeText(postUrl);
-        Alert.alert("Link copiado!", "Link da publicação copiado para a área de transferência.");
+        Alert.alert(t("post_actions.link_copied_title"), t("post_actions.link_copied_msg"));
       } catch {
-        Alert.alert("Erro", "Não foi possível copiar o link. Copie manualmente: " + postUrl);
+        Alert.alert(t("post_actions.error"), t("post_actions.link_copy_error") + postUrl);
       }
       return;
     }
     try {
-      await Share.share({ message: shareText, url: postUrl, title: "Compartilhar publicação" });
+      await Share.share({ message: shareText, url: postUrl, title: t("post_actions.share_title") });
     } catch {}
   };
 
@@ -200,7 +203,7 @@ export function PostActionsBar({
   const sendToConversation = async (convoId: string) => {
     if (!user?.id || sendingToConvo) return;
     setSendingToConvo(convoId);
-    await sendMessage(convoId, user.id, post.content?.slice(0, 200) ?? "Publicação compartilhada", {
+    await sendMessage(convoId, user.id, post.content?.slice(0, 200) ?? t("post_actions.shared_fallback"), {
       message_type: "post_share",
       metadata: {
         post_id: post.id,
@@ -211,11 +214,15 @@ export function PostActionsBar({
     });
     setSendingToConvo(null);
     setShowShareChat(false);
-    Alert.alert("Compartilhado!", "Publicação enviada com sucesso.");
+    Alert.alert(t("post_actions.shared_title"), t("post_actions.shared_msg"));
   };
 
   const likeButtonColor = reactionInfo ? reactionInfo.iconColor : isLiked ? "#e74c3c" : colors.border;
-  const likeButtonLabel = reactionInfo ? reactionInfo.label : isLiked ? "Curtido" : "Curtir";
+  const likeButtonLabel = reactionInfo
+    ? t(`post_actions.reaction_${currentReaction}`)
+    : isLiked
+      ? t("post_actions.liked")
+      : t("post_actions.like");
 
   return (
     <>
@@ -246,12 +253,12 @@ export function PostActionsBar({
 
         <TouchableOpacity style={styles.action} onPress={() => onComment?.(post.id)} activeOpacity={0.7}>
           <MaterialCommunityIcons name="comment-outline" size={22} color={colors.mutedForeground} />
-          <Text style={[styles.actionLabel, { color: colors.mutedForeground }]}>Comentar</Text>
+          <Text style={[styles.actionLabel, { color: colors.mutedForeground }]}>{t("post_actions.comment")}</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.action} onPress={() => setShowShareSheet(true)} activeOpacity={0.7}>
           <MaterialCommunityIcons name="share-variant-outline" size={22} color={colors.mutedForeground} />
-          <Text style={[styles.actionLabel, { color: colors.mutedForeground }]}>Compartilhar</Text>
+          <Text style={[styles.actionLabel, { color: colors.mutedForeground }]}>{t("post_actions.share")}</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={[styles.action, { marginLeft: "auto" }]} onPress={handleBookmark} activeOpacity={0.7}>
@@ -274,7 +281,7 @@ export function PostActionsBar({
         <Pressable style={shareStyles.overlay} onPress={() => setShowShareSheet(false)}>
           <Pressable style={[shareStyles.sheet, { backgroundColor: "#fff" }]}>
             <View style={[shareStyles.handle, { backgroundColor: "#e5e7eb" }]} />
-            <Text style={[shareStyles.title, { color: "#0d1b2a" }]}>Compartilhar</Text>
+            <Text style={[shareStyles.title, { color: "#0d1b2a" }]}>{t("post_actions.share")}</Text>
 
             <TouchableOpacity
               style={shareOptionStyles.option}
@@ -284,8 +291,8 @@ export function PostActionsBar({
                 <Feather name="send" size={20} color="#0284c7" />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={shareOptionStyles.label}>Enviar no chat</Text>
-                <Text style={shareOptionStyles.sub}>Envie para uma conversa existente</Text>
+                <Text style={shareOptionStyles.label}>{t("post_actions.send_chat")}</Text>
+                <Text style={shareOptionStyles.sub}>{t("post_actions.send_chat_sub")}</Text>
               </View>
             </TouchableOpacity>
 
@@ -294,7 +301,7 @@ export function PostActionsBar({
               onPress={async () => {
                 setShowShareSheet(false);
                 const postUrl = buildPostShareUrl(post.id);
-                const text = `Veja esta publicação no ibhub:\n\n${post.content?.slice(0, 120) ?? ""}\n\n${postUrl}`;
+                const text = `${t("post_actions.share_text_prefix")}\n\n${post.content?.slice(0, 120) ?? ""}\n\n${postUrl}`;
                 const whatsappUrl = `whatsapp://send?text=${encodeURIComponent(text)}`;
                 const canOpen = await Linking.canOpenURL(whatsappUrl);
                 if (canOpen) {
@@ -309,7 +316,7 @@ export function PostActionsBar({
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={shareOptionStyles.label}>WhatsApp</Text>
-                <Text style={shareOptionStyles.sub}>Compartilhe pelo WhatsApp</Text>
+                <Text style={shareOptionStyles.sub}>{t("post_actions.whatsapp_sub")}</Text>
               </View>
             </TouchableOpacity>
 
@@ -331,7 +338,7 @@ export function PostActionsBar({
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={shareOptionStyles.label}>Instagram</Text>
-                <Text style={shareOptionStyles.sub}>Compartilhe pelo Instagram</Text>
+                <Text style={shareOptionStyles.sub}>{t("post_actions.instagram_sub")}</Text>
               </View>
             </TouchableOpacity>
 
@@ -343,8 +350,8 @@ export function PostActionsBar({
                 <Feather name="link" size={20} color="#374151" />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={shareOptionStyles.label}>Copiar link</Text>
-                <Text style={shareOptionStyles.sub}>Copie o link para compartilhar</Text>
+                <Text style={shareOptionStyles.label}>{t("post_actions.copy_link")}</Text>
+                <Text style={shareOptionStyles.sub}>{t("post_actions.copy_link_sub")}</Text>
               </View>
             </TouchableOpacity>
           </Pressable>
@@ -356,7 +363,7 @@ export function PostActionsBar({
         <Pressable style={shareStyles.overlay} onPress={() => setShowShareChat(false)}>
           <Pressable style={[shareStyles.sheet, { backgroundColor: "#fff" }]}>
             <View style={[shareStyles.handle, { backgroundColor: "#e5e7eb" }]} />
-            <Text style={[shareStyles.title, { color: "#0d1b2a" }]}>Compartilhar no Chat</Text>
+            <Text style={[shareStyles.title, { color: "#0d1b2a" }]}>{t("post_actions.share_to_chat")}</Text>
             {loadingConvos ? (
               <View style={shareStyles.loadingWrap}>
                 <ActivityIndicator size="large" color="#c9a84c" />
@@ -364,7 +371,7 @@ export function PostActionsBar({
             ) : conversations.length === 0 ? (
               <View style={shareStyles.emptyWrap}>
                 <Feather name="message-circle" size={36} color="#9ca3af" />
-                <Text style={shareStyles.emptyText}>Nenhuma conversa disponível</Text>
+                <Text style={shareStyles.emptyText}>{t("post_actions.no_conversations")}</Text>
               </View>
             ) : (
               <FlatList
