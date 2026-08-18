@@ -1232,6 +1232,7 @@ async function dispatchTool(
           filters.forEach((f, i) => { params[`p_filter_dim_${i+1}`] = f.dim; params[`p_filter_val_${i+1}`] = f.val; });
         }
         let { data, error } = await supabaseAdmin.rpc(dedRpc, params);
+        logger.info({ dedRpc, params, rowCount: (data as any[])?.length, error: error?.message }, "marketAi: dedRpc call");
         if (error) return toolFailureMsg(error.message);
         if (!data || (data as any[]).length === 0) return emptyResultMsg();
         // For brasil, use the resolved brasilDim; for others use toolArgs.dimension
