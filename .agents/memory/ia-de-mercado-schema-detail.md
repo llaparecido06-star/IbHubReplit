@@ -20,16 +20,58 @@ description: Nomes exatos de colunas, tipos SQL, casts necessários e RPCs de ca
 | `IMP_REPDOMINICANA` | `"CXS - 9L"` |
 | `market_global` | `"CX9L"` (numérico direto, sem traço) |
 
-## market_brasil_imports — colunas-chave
-- FOB: `"FOB US$"` (numeric)
-- Volume: `"C9L"` (numeric)
-- Ano: `"ANO"` (integer)
-- Mês: `"MÊS"` (text/integer, 1-12)
-- Produto: `"DESCRICAO_NCM"` (não "TIPO"!)
-- Entidade Pareto: `"MARCA RELATORIO"`
-- País origem: `"PAIS ORIGEM"` (sem acento, sem hífen)
-- Distribuidor/importador: `"PROVÁVEL DISTRIBUIDOR"` (dim lógico = "distribuidor")
-- RPCs extras: _series, _trending, _opportunities, _cross, _entity_rank, _seasonality, _avg_price
+## market_brasil_imports — guia completo de colunas (verificado pelo dono dos dados)
+
+| Coluna | Tipo | Significado | Usar? |
+|---|---|---|---|
+| ID | bigint | interno | ❌ ignorar |
+| ANO | bigint | ano | ✅ |
+| MÊS | text | A=JAN..L=DEZ | ✅ (decodificar) |
+| DESCRICAO_NCM | text | Vinho / Espumante / Champagne | ✅ produto |
+| PAIS ORIGEM | text | País de origem | ✅ |
+| PAIS AQUISICAO | text | — | ❌ ignorar |
+| CONTINENTE | text | Continente | ✅ |
+| DESCRICAO DETALHADA DO PRODUTO | text | — | ❌ ignorar |
+| FOB US$ | numeric | Valor FOB em dólares | ✅ |
+| LITRO / GF | numeric | Tamanho da garrafa (ex: 0.75) | ✅ |
+| GARRAFAS | numeric | Quantidade de garrafas | ✅ |
+| LITRO TOTAL | numeric | Litros totais | ✅ |
+| C9L | numeric | Volume em Caixas de 9 Litros | ✅ |
+| US$/C9L | numeric | Preço médio (pré-calculado) | ❌ ignorar (preferir FOB/C9L calculado) |
+| SEG PREÇO FOB / C9L | text | Segmento de preço | ✅ |
+| SEG | text | low price / entry level / premium / super premium | ✅ |
+| UVA | text | Uva — só disponível em vinhos da América do Sul | ✅ (AS only) |
+| TIPO | text | Tinto / Rosé / Branco | ✅ |
+| MARCA COMPLETA | text | Rótulo — o que o consumidor vê (dim="rotulo") | ✅ |
+| MARCA RELATORIO | text | Exportador / Produtor / Fabricante (dim="marca") | ✅ |
+| PROVÁVEL DISTRIBUIDOR | text | Importador / Distribuidor (dim="distribuidor") | ✅ |
+| DISTRIBUIÇÃO | text | Canal: supermercado / distribuidor / VCT / .com | ✅ |
+| REGIAO | text | Região vinícola — só disponível em vinhos da Europa | ✅ (EU only) |
+| SUBREGIAO | text | Sub-região — disponível em alguns vinhos | ✅ (parcial) |
+| TIPO ESPUMANTES | text | Tipo do espumante (Brut, Demi-sec…) | ✅ |
+
+**Regra geral:** valores "-" ou vazios → tratar como "outros" ou vazio, nunca exibir literalmente.
+
+### Distinção crítica de entidade
+- `MARCA RELATORIO` = quem **produz/exporta** (o fabricante) → dim lógico `"marca"`
+- `MARCA COMPLETA` = o **rótulo** que o consumidor vê → dim lógico `"rotulo"`
+- `PROVÁVEL DISTRIBUIDOR` = quem **importa/distribui** no Brasil → dim lógico `"distribuidor"`
+
+### Disponibilidade condicional de colunas
+- `UVA`: só preenchida em vinhos da **América do Sul**
+- `REGIAO` / `SUBREGIAO`: só preenchidas em vinhos da **Europa**
+- `TIPO ESPUMANTES`: só preenchida em espumantes/champagnes
+
+### Colunas métricas para market share
+- Volume: `"C9L"` (caixas de 9L) ← principal
+- Valor: `"FOB US$"` ← secundário
+- Quantidade física: `"GARRAFAS"` ou `"LITRO TOTAL"`
+
+### Colunas a ignorar sempre
+`ID`, `PAIS AQUISICAO`, `DESCRICAO DETALHADA DO PRODUTO`, `US$/C9L`
+
+### RPCs disponíveis
+`_series`, `_trending`, `_opportunities`, `_cross`, `_entity_rank`, `_seasonality`, `_avg_price`, `market_brasil_imports_filtered`
 
 ## EXP_ARGENTINA — atenções
 - `"U$S FOB"` é TEXT com vírgula decimal → `REPLACE(col,',','.')::numeric`
