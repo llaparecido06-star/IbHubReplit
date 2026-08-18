@@ -20,6 +20,7 @@ import { getCanonicalWebBaseUrl } from "@/utils/canonicalUrl";
 import { guardedFetch } from "@/services/api/_shared";
 import { API_URL } from "@/constants/backendConfig";
 import { purchaseCreditPack } from "@/lib/revenuecat";
+import { useTranslation } from "react-i18next";
 
 interface IaPackage {
   id: string;
@@ -50,6 +51,7 @@ function MarketAiCreditsScreenInner() {
   const router  = useRouter();
   const insets  = useSafeAreaInsets();
   const { session } = useAuth();
+  const { t } = useTranslation();
 
   const isIOS   = Platform.OS === "ios";
   const topPad  = Platform.OS === "web" ? 0 : insets.top;
@@ -76,7 +78,7 @@ function MarketAiCreditsScreenInner() {
       if (creditsRes.ok) setBalance(await creditsRes.json());
       if (pkgsRes.ok)    setPackages(await pkgsRes.json());
     } catch {
-      setError("Não foi possível carregar os dados. Tente novamente.");
+      setError(t("market_ai_credits.err_load"));
     } finally {
       setLoading(false);
     }
@@ -86,7 +88,7 @@ function MarketAiCreditsScreenInner() {
 
   const handleBuy = async (pkg: IaPackage) => {
     if (!session?.access_token) {
-      Alert.alert("Erro", "Sessão expirada. Faça login novamente.");
+      Alert.alert(t("market_ai_credits.err_title"), t("market_ai_credits.err_session"));
       return;
     }
     setBuying(pkg.id);
@@ -95,7 +97,7 @@ function MarketAiCreditsScreenInner() {
       if (isIOS) {
         // iOS: compra via RevenueCat (In-App Purchase consumível)
         const granted = await purchaseCreditPack(pkg.credits);
-        Alert.alert("Sucesso", `${granted} créditos IA adicionados ao seu saldo!`);
+        Alert.alert(t("market_ai_credits.success_title"), t("market_ai_credits.success_credits", { count: granted }));
         load();
         return;
       }
@@ -109,7 +111,7 @@ function MarketAiCreditsScreenInner() {
       });
       const data = await res.json() as { url?: string; error?: string };
       if (!res.ok || !data.url) {
-        Alert.alert("Erro", data.error ?? "Erro ao iniciar pagamento.");
+        Alert.alert(t("market_ai_credits.err_title"), data.error ?? t("market_ai_credits.err_payment"));
         return;
       }
       await WebBrowser.openAuthSessionAsync(data.url, `${webBase}/mercado`);
@@ -118,7 +120,7 @@ function MarketAiCreditsScreenInner() {
     } catch (e: any) {
       // Cancelamento do usuário no fluxo de compra não é um erro
       if (e?.userCancelled) return;
-      Alert.alert("Erro", e?.message ?? "Erro ao processar. Tente novamente.");
+      Alert.alert(t("market_ai_credits.err_title"), e?.message ?? t("market_ai_credits.err_process"));
     } finally {
       setBuying(null);
     }
@@ -135,7 +137,7 @@ function MarketAiCreditsScreenInner() {
         <TouchableOpacity onPress={() => router.back()}>
           <Feather name="arrow-left" size={22} color={colors.navy} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: colors.navy }]}>Créditos IA de Mercado</Text>
+        <Text style={[styles.headerTitle, { color: colors.navy }]}>{t("market_ai_credits.title")}</Text>
         <View style={{ width: 22 }} />
       </View>
 
@@ -148,7 +150,7 @@ function MarketAiCreditsScreenInner() {
         <View style={[styles.balanceCard, { backgroundColor: colors.navy }]}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 12 }}>
             <Text style={{ fontSize: 22 }}>🧠</Text>
-            <Text style={{ fontSize: 17, fontWeight: "900", color: "#fff" }}>IA de Mercado</Text>
+            <Text style={{ fontSize: 17, fontWeight: "900", color: "#fff" }}>{t("market_ai_credits.balance_title")}</Text>
           </View>
 
           {loading ? (
@@ -160,7 +162,7 @@ function MarketAiCreditsScreenInner() {
                   {balance.credits_remaining}
                 </Text>
                 <Text style={{ fontSize: 16, color: "rgba(255,255,255,0.6)" }}>
-                  / {balance.credits_total} créditos
+                  / {balance.credits_total} {t("market_ai_credits.credits_label")}
                 </Text>
               </View>
               {/* Progress bar */}
@@ -169,13 +171,13 @@ function MarketAiCreditsScreenInner() {
               </View>
               <Text style={{ marginTop: 6, fontSize: 12, color: "rgba(255,255,255,0.5)" }}>
                 {balance.credits_remaining === 0
-                  ? "Sem créditos disponíveis"
-                  : `${pct}% disponível neste período`}
+                  ? t("market_ai_credits.no_credits")
+                  : t("market_ai_credits.credits_pct", { pct })}
               </Text>
             </>
           ) : (
             <Text style={{ color: "rgba(255,255,255,0.5)", fontSize: 13 }}>
-              Não foi possível carregar o saldo.
+              {t("market_ai_credits.balance_error")}
             </Text>
           )}
         </View>
@@ -184,15 +186,14 @@ function MarketAiCreditsScreenInner() {
         <View style={[styles.infoBox, { backgroundColor: `${colors.gold}0A`, borderColor: `${colors.gold}25` }]}>
           <Feather name="info" size={13} color={colors.gold} />
           <Text style={[styles.infoText, { color: colors.mutedForeground }]}>
-            Cada resposta com dados reais de mercado consome 1 crédito. Respostas informativas são gratuitas.
-            Créditos avulsos expiram em 1 ano após a compra.
+            {t("market_ai_credits.info_note")}
           </Text>
         </View>
 
         {loading ? (
           <View style={styles.loadingBox}>
             <ActivityIndicator color={colors.gold} />
-            <Text style={[styles.loadingText, { color: colors.mutedForeground }]}>Carregando pacotes…</Text>
+            <Text style={[styles.loadingText, { color: colors.mutedForeground }]}>{t("market_ai_credits.loading")}</Text>
           </View>
         ) : error ? (
           <View style={[styles.infoBox, { backgroundColor: "#fef2f2", borderColor: "#fca5a5" }]}>
@@ -201,13 +202,13 @@ function MarketAiCreditsScreenInner() {
           </View>
         ) : (
           <>
-            <Text style={[styles.sectionTitle, { color: colors.navy }]}>Pacotes Avulsos</Text>
+            <Text style={[styles.sectionTitle, { color: colors.navy }]}>{t("market_ai_credits.packages_title")}</Text>
             {packages.map(pkg => (
               <View key={pkg.id} style={[styles.packageCard, { backgroundColor: "#fff", borderColor: colors.border }]}>
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.pkgLabel, { color: colors.navy }]}>{pkg.label}</Text>
                   <View style={[styles.badge, { backgroundColor: `${colors.gold}15`, marginTop: 6, alignSelf: "flex-start" }]}>
-                    <Text style={[styles.badgeText, { color: colors.gold }]}>⚡ {pkg.credits} créditos IA</Text>
+                    <Text style={[styles.badgeText, { color: colors.gold }]}>⚡ {pkg.credits} {t("market_ai_credits.credits_ia")}</Text>
                   </View>
                 </View>
                 <View style={{ alignItems: "flex-end", gap: 8, flexShrink: 0 }}>
@@ -220,7 +221,7 @@ function MarketAiCreditsScreenInner() {
                   >
                     {buying === pkg.id
                       ? <ActivityIndicator size="small" color="#fff" />
-                      : <Text style={styles.buyBtnText}>Comprar</Text>
+                      : <Text style={styles.buyBtnText}>{t("market_ai_credits.buy_btn")}</Text>
                     }
                   </TouchableOpacity>
                 </View>
@@ -233,7 +234,7 @@ function MarketAiCreditsScreenInner() {
         <View style={[styles.infoBox, { backgroundColor: "#f8fafc", borderColor: colors.border }]}>
           <Feather name="refresh-cw" size={13} color={colors.mutedForeground} />
           <Text style={[styles.infoText, { color: colors.mutedForeground }]}>
-            Créditos do plano renovam mensalmente e não acumulam. Créditos avulsos são adicionados ao saldo atual e expiram em 1 ano.
+            {t("market_ai_credits.credits_note")}
           </Text>
         </View>
       </ScrollView>

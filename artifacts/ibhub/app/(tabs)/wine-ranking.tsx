@@ -27,6 +27,7 @@ import {
   WineScore,
   WineHubFacets,
 } from "@/services/api/wineHub";
+import { useTranslation } from "react-i18next";
 
 const PAGE_SIZE = 20;
 
@@ -66,12 +67,13 @@ function ScorePill({ score, colors }: { score: WineScore; colors: ReturnType<typ
 function WineCard({
   wine, colors, onPress,
 }: { wine: HubWine; colors: ReturnType<typeof useColors>; onPress: () => void }) {
+  const { t } = useTranslation();
   const officialScores  = wine.scores.filter((s) => s.is_official);
   const communityScore  = wine.scores.find((s) => !s.is_official);
   const topOfficial     = officialScores[0];
   const badgeScore      = topOfficial?.nota ?? communityScore?.avg;
   const badgeIsOfficial = topOfficial != null;
-  const badgeSource     = badgeIsOfficial ? topOfficial.source : (communityScore ? "Comunidade" : null);
+  const badgeSource     = badgeIsOfficial ? topOfficial.source : (communityScore ? t("wine_hub.community_source") : null);
 
   return (
     <TouchableOpacity
@@ -113,37 +115,29 @@ function WineCard({
         )}
       </View>
 
-      {/* Content */}
-      <View style={{ flex: 1 }}>
-        <Text style={[styles.wineName, { color: colors.navy }]} numberOfLines={1}>
+      {/* Wine info */}
+      <View style={{ flex: 1, gap: 4 }}>
+        <Text style={[styles.wineName, { color: colors.navy }]} numberOfLines={2}>
           {wine.nome}
         </Text>
         <Text style={[styles.wineSub, { color: colors.mutedForeground }]} numberOfLines={1}>
-          {wine.produtor}{wine.safra ? ` · ${wine.safra}` : ""}
+          {wine.produtor ?? t("wine_hub.unknown_producer")}
+          {wine.safra ? ` · ${wine.safra}` : ""}
+          {wine.pais ? ` · ${flag(wine.pais)} ${wine.pais}` : ""}
         </Text>
 
-        {/* Country + type */}
-        <View style={{ flexDirection: "row", gap: 8, marginTop: 4, alignItems: "center", flexWrap: "wrap" }}>
-          {wine.pais && (
-            <Text style={{ fontSize: 11, color: colors.mutedForeground }}>
-              {flag(wine.pais)} {wine.pais}
-            </Text>
-          )}
-          {wine.tipo && (
-            <View style={{ backgroundColor: colors.gold + "18", borderRadius: 5, paddingHorizontal: 6, paddingVertical: 2 }}>
-              <Text style={{ fontSize: 10, fontWeight: "700", color: colors.gold }}>{wine.tipo}</Text>
-            </View>
-          )}
-        </View>
+        {/* All score pills */}
+        {wine.scores.length > 0 && (
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4, marginTop: 2 }}>
+            {wine.scores.map((s, i) => <ScorePill key={i} score={s} colors={colors} />)}
+          </View>
+        )}
       </View>
-
-      {/* Chevron */}
-      <Feather name="chevron-right" size={14} color={colors.border} style={{ alignSelf: "center", marginLeft: 8 }} />
     </TouchableOpacity>
   );
 }
 
-// ── Filter Modal ──────────────────────────────────────────────────────────────
+// ── FilterModal ───────────────────────────────────────────────────────────────
 function FilterModal({
   visible, facets, filters, onApply, onClose, colors,
 }: {
@@ -154,16 +148,17 @@ function FilterModal({
   onClose: () => void;
   colors: ReturnType<typeof useColors>;
 }) {
+  const { t } = useTranslation();
   const [local, setLocal] = useState(filters);
 
   useEffect(() => { if (visible) setLocal(filters); }, [visible]);
 
   const SORT_OPTIONS = [
-    { key: "score",      label: "🏅 Maior Pontuação" },
-    { key: "reviews",    label: "📊 Mais Avaliados" },
-    { key: "price_asc",  label: "💰 Menor Preço" },
-    { key: "price_desc", label: "💎 Maior Preço" },
-    { key: "recent",     label: "🕐 Mais Recentes" },
+    { key: "score",      label: t("wine_hub.sort_score") },
+    { key: "reviews",    label: t("wine_hub.sort_reviews") },
+    { key: "price_asc",  label: t("wine_hub.sort_price_asc") },
+    { key: "price_desc", label: t("wine_hub.sort_price_desc") },
+    { key: "recent",     label: t("wine_hub.sort_recent") },
   ];
 
   function chip(label: string, active: boolean, onPress: () => void) {
@@ -188,20 +183,20 @@ function FilterModal({
       <Pressable style={styles.modalOverlay} onPress={onClose}>
         <Pressable style={[styles.modalSheet, { backgroundColor: "#fff" }]} onPress={() => {}}>
           <View style={[styles.modalHandle, { backgroundColor: colors.border }]} />
-          <Text style={[styles.modalTitle, { color: colors.navy }]}>Filtros</Text>
+          <Text style={[styles.modalTitle, { color: colors.navy }]}>{t("wine_hub.filter_title")}</Text>
 
-          <Text style={[styles.filterLabel, { color: colors.mutedForeground }]}>ORDENAR</Text>
+          <Text style={[styles.filterLabel, { color: colors.mutedForeground }]}>{t("wine_hub.filter_sort")}</Text>
           <View style={styles.chipRow}>
             {SORT_OPTIONS.map((o) => chip(o.label, local.sort === o.key, () => setLocal({ ...local, sort: o.key })))}
           </View>
 
           {facets.tipos.length > 0 && (
             <>
-              <Text style={[styles.filterLabel, { color: colors.mutedForeground }]}>TIPO</Text>
+              <Text style={[styles.filterLabel, { color: colors.mutedForeground }]}>{t("wine_hub.filter_type")}</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                 <View style={[styles.chipRow, { flexWrap: "nowrap" }]}>
-                  {chip("Todos", !local.tipo, () => setLocal({ ...local, tipo: "" }))}
-                  {facets.tipos.map((t) => chip(t, local.tipo === t, () => setLocal({ ...local, tipo: local.tipo === t ? "" : t })))}
+                  {chip(t("wine_hub.filter_all"), !local.tipo, () => setLocal({ ...local, tipo: "" }))}
+                  {facets.tipos.map((t2) => chip(t2, local.tipo === t2, () => setLocal({ ...local, tipo: local.tipo === t2 ? "" : t2 })))}
                 </View>
               </ScrollView>
             </>
@@ -209,10 +204,10 @@ function FilterModal({
 
           {facets.paises.length > 0 && (
             <>
-              <Text style={[styles.filterLabel, { color: colors.mutedForeground }]}>PAÍS</Text>
+              <Text style={[styles.filterLabel, { color: colors.mutedForeground }]}>{t("wine_hub.filter_country")}</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                 <View style={[styles.chipRow, { flexWrap: "nowrap" }]}>
-                  {chip("Todos", !local.pais, () => setLocal({ ...local, pais: "" }))}
+                  {chip(t("wine_hub.filter_all"), !local.pais, () => setLocal({ ...local, pais: "" }))}
                   {facets.paises.map((p) => chip(flag(p) + " " + p, local.pais === p, () => setLocal({ ...local, pais: local.pais === p ? "" : p })))}
                 </View>
               </ScrollView>
@@ -224,13 +219,13 @@ function FilterModal({
               onPress={() => { setLocal({ tipo: "", pais: "", sort: "score" }); }}
               style={[styles.modalBtn, { borderColor: colors.border, borderWidth: 1 }]}
             >
-              <Text style={{ fontWeight: "700", color: colors.mutedForeground }}>Limpar</Text>
+              <Text style={{ fontWeight: "700", color: colors.mutedForeground }}>{t("wine_hub.filter_clear")}</Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => { onApply(local); onClose(); }}
               style={[styles.modalBtn, { backgroundColor: colors.gold, flex: 2 }]}
             >
-              <Text style={{ fontWeight: "800", color: "#fff", fontSize: 14 }}>Aplicar</Text>
+              <Text style={{ fontWeight: "800", color: "#fff", fontSize: 14 }}>{t("wine_hub.filter_apply")}</Text>
             </TouchableOpacity>
           </View>
         </Pressable>
@@ -240,11 +235,12 @@ function FilterModal({
 }
 
 // ── Main Screen ───────────────────────────────────────────────────────────────
-export default function WineHubScreen() {
+export default function WineRankingScreen() {
   const router  = useRouter();
   const insets  = useSafeAreaInsets();
   const colors  = useColors();
   const { session } = useAuth();
+  const { t } = useTranslation();
 
   const [wines, setWines]           = useState<HubWine[]>([]);
   const [total, setTotal]           = useState(0);
@@ -303,9 +299,9 @@ export default function WineHubScreen() {
       <View style={[styles.header, { paddingTop: topPad + 14, backgroundColor: "#fff", borderBottomColor: colors.border }]}>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
           <View>
-            <Text style={[styles.headerTitle, { color: colors.navy }]}>🍷 Avaliações de Vinhos</Text>
+            <Text style={[styles.headerTitle, { color: colors.navy }]}>{t("wine_hub.title")}</Text>
             <Text style={[styles.headerSub, { color: colors.mutedForeground }]}>
-              Avaliações na escala de 100 pontos
+              {t("wine_hub.subtitle")}
             </Text>
           </View>
           <TouchableOpacity
@@ -325,7 +321,7 @@ export default function WineHubScreen() {
           <TextInput
             value={search}
             onChangeText={setSearch}
-            placeholder="Buscar vinho, produtor…"
+            placeholder={t("wine_hub.search_placeholder")}
             placeholderTextColor={colors.mutedForeground}
             style={[styles.searchInput, { color: colors.foreground }]}
             returnKeyType="search"
@@ -347,10 +343,10 @@ export default function WineHubScreen() {
         <View style={styles.center}>
           <Feather name="wine" size={44} color={colors.border} />
           <Text style={[styles.emptyTitle, { color: colors.mutedForeground }]}>
-            Nenhum vinho encontrado
+            {t("wine_hub.empty_title")}
           </Text>
           <Text style={[styles.emptySub, { color: colors.mutedForeground }]}>
-            Ajuste os filtros ou aguarde novas importações
+            {t("wine_hub.empty_sub")}
           </Text>
         </View>
       ) : (
@@ -370,7 +366,7 @@ export default function WineHubScreen() {
           onEndReachedThreshold={0.4}
           ListHeaderComponent={
             <Text style={[styles.listHeader, { color: colors.mutedForeground }]}>
-              {total} vinho{total !== 1 ? "s" : ""} com avaliação
+              {t(total === 1 ? "wine_hub.wines_count_one" : "wine_hub.wines_count_other", { count: total })}
             </Text>
           }
           ListFooterComponent={
@@ -390,7 +386,7 @@ export default function WineHubScreen() {
           style={[styles.fab, { backgroundColor: colors.gold, bottom: bottomPad }]}
         >
           <Feather name="plus" size={18} color="#fff" />
-          <Text style={styles.fabText}>Adicionar vinho</Text>
+          <Text style={styles.fabText}>{t("wine_hub.add_wine_fab")}</Text>
         </TouchableOpacity>
       )}
 

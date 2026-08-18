@@ -30,8 +30,9 @@ import {
   submitHubWineReview,
   HubWine,
 } from "@/services/api/wineHub";
+import { useTranslation } from "react-i18next";
 
-// ── Static option lists ────────────────────────────────────────────────────────
+// ── Static option lists (data values — not translated) ────────────────────────
 const TIPO_OPTIONS      = ["Vinho", "Espumante", "Champagne"];
 const COR_OPTIONS       = ["Tinto", "Branco", "Rosé", "Laranja"];
 const DOÇURA_OPTIONS    = ["Nature", "Extra Brut", "Brut", "Seco", "Demi-Sec", "Doce"];
@@ -113,12 +114,10 @@ function Field({
 }
 
 // ── Step progress indicator ────────────────────────────────────────────────────
-const STEP_LABELS = ["Ficha Básica", "Vinificação", "Análise"];
-
-function StepDots({ current, colors }: { current: 1 | 2 | 3; colors: ReturnType<typeof useColors> }) {
+function StepDots({ current, labels, colors }: { current: 1 | 2 | 3; labels: string[]; colors: ReturnType<typeof useColors> }) {
   return (
     <View style={s.dotsRow}>
-      {STEP_LABELS.map((label, i) => {
+      {labels.map((label, i) => {
         const num    = i + 1;
         const done   = num < current;
         const active = num === current;
@@ -152,16 +151,18 @@ function StepDots({ current, colors }: { current: 1 | 2 | 3; colors: ReturnType<
 
 // ── Evaluator identity selector ────────────────────────────────────────────────
 function EvalIdentity({
-  mode, onMode, companies, sourceName, onSourceName, profile, colors,
+  mode, onMode, companies, sourceName, onSourceName, profile, colors, labels, t,
 }: {
   mode: string; onMode: (m: string) => void;
   companies: CompanyOption[]; sourceName: string; onSourceName: (v: string) => void;
   profile: any; colors: ReturnType<typeof useColors>;
+  labels: { profile: string; company: string; source: string };
+  t: (key: string) => string;
 }) {
   const TABS: { key: string; label: string; disabled?: boolean }[] = [
-    { key: "profile", label: "👤 Meu perfil" },
-    { key: "company", label: "🏢 Empresa", disabled: companies.length === 0 },
-    { key: "source",  label: "📰 Fonte" },
+    { key: "profile", label: labels.profile },
+    { key: "company", label: labels.company, disabled: companies.length === 0 },
+    { key: "source",  label: labels.source },
   ];
 
   const companyMode = mode.startsWith("company:");
@@ -170,7 +171,7 @@ function EvalIdentity({
 
   return (
     <View>
-      <Text style={[s.fieldLabel, { color: colors.mutedForeground }]}>IDENTIDADE DO AVALIADOR</Text>
+      <Text style={[s.fieldLabel, { color: colors.mutedForeground }]}>{t("add_wine.evaluator_identity")}</Text>
 
       {/* Tab row */}
       <View style={[s.evalTabs, { backgroundColor: colors.muted }]}>
@@ -210,44 +211,42 @@ function EvalIdentity({
         <View style={[s.evalCard, { backgroundColor: colors.muted }]}>
           <View style={[s.evalAvatar, { backgroundColor: colors.navy }]}>
             <Text style={{ color: "#fff", fontWeight: "800", fontSize: 15 }}>
-              {profile?.full_name?.charAt(0)?.toUpperCase() ?? profile?.username?.charAt(0)?.toUpperCase() ?? "?"}
+              {(profile?.full_name ?? "?")[0]?.toUpperCase()}
             </Text>
           </View>
           <View style={{ flex: 1 }}>
             <Text style={[s.evalCardName, { color: colors.navy }]}>
-              {profile?.full_name || profile?.username || "Meu perfil"}
+              {profile?.full_name ?? "—"}
             </Text>
             <Text style={[s.evalCardSub, { color: colors.mutedForeground }]}>
-              Avaliação vinculada ao seu perfil pessoal
+              {t("add_wine.eval_personal_sub")}
             </Text>
           </View>
         </View>
       )}
 
-      {/* Company selector */}
+      {/* Company card */}
       {companyMode && selectedComp && (
         <View>
-          {companies.length > 1 && (
-            <View style={s.chipRow}>
-              {companies.map((c) => {
-                const active = c.id === selectedCompId;
-                return (
-                  <TouchableOpacity
-                    key={c.id}
-                    onPress={() => onMode(`company:${c.id}`)}
-                    style={[s.chip, {
-                      backgroundColor: active ? colors.navy : "#fff",
-                      borderColor: active ? colors.navy : colors.border,
-                    }]}
-                  >
-                    <Text style={[s.chipText, { color: active ? "#fff" : colors.mutedForeground }]}>
-                      {c.name}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          )}
+          <View style={s.chipRow}>
+            {companies.map((c) => {
+              const active = c.id === selectedCompId;
+              return (
+                <TouchableOpacity
+                  key={c.id}
+                  onPress={() => onMode(`company:${c.id}`)}
+                  style={[s.chip, {
+                    backgroundColor: active ? colors.navy : "#fff",
+                    borderColor: active ? colors.navy : colors.border,
+                  }]}
+                >
+                  <Text style={[s.chipText, { color: active ? "#fff" : colors.mutedForeground }]}>
+                    {c.name}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
           <View style={[s.evalCard, { backgroundColor: colors.muted }]}>
             <View style={[s.evalAvatar, { backgroundColor: colors.gold + "33", borderRadius: 8 }]}>
               <Text style={{ fontSize: 18 }}>🏢</Text>
@@ -255,7 +254,7 @@ function EvalIdentity({
             <View style={{ flex: 1 }}>
               <Text style={[s.evalCardName, { color: colors.navy }]}>{selectedComp.name}</Text>
               <Text style={[s.evalCardSub, { color: colors.mutedForeground }]}>
-                Avaliação vinculada a esta empresa
+                {t("add_wine.eval_company_sub")}
               </Text>
             </View>
           </View>
@@ -268,12 +267,12 @@ function EvalIdentity({
           <TextInput
             value={sourceName}
             onChangeText={onSourceName}
-            placeholder="Ex: Revista Adega, Wine Spectator, Robert Parker…"
+            placeholder={t("add_wine.eval_source_placeholder")}
             placeholderTextColor={colors.mutedForeground}
             style={[s.input, { borderColor: colors.border, color: colors.foreground }]}
           />
           <Text style={[s.hint, { color: colors.mutedForeground }]}>
-            Para registrar pontuações de publicações e críticos.
+            {t("add_wine.eval_source_hint")}
           </Text>
         </View>
       )}
@@ -287,6 +286,7 @@ export default function AddWineScreen() {
   const insets  = useSafeAreaInsets();
   const colors  = useColors();
   const { user, session, profile } = useAuth();
+  const { t } = useTranslation();
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
 
@@ -324,6 +324,9 @@ export default function AddWineScreen() {
   const [evalMode, setEvalMode]     = useState("profile");
   const [sourceName, setSourceName] = useState("");
 
+  // Show tannins only for red wines
+  const showTaninos = tipo !== "Espumante" && tipo !== "Champagne" && cor !== "Branco" && cor !== "Rosé";
+
   // Companies
   const [companies, setCompanies] = useState<CompanyOption[]>([]);
   useEffect(() => {
@@ -333,17 +336,15 @@ export default function AddWineScreen() {
       .select("id, name, avatar_url")
       .eq("owner_id", user.id)
       .order("name")
-      .then(({ data }) => setCompanies((data ?? []) as CompanyOption[]));
+      .then(({ data }) => setCompanies(data ?? []));
   }, [user?.id]);
 
   const [saving, setSaving] = useState(false);
 
-  const showTaninos = tipo === "Vinho" && (cor === "Tinto" || cor === "Laranja");
-
   function validateStep(): boolean {
     if (step === 1) {
-      if (!nome.trim()) { Alert.alert("Campo obrigatório", "Informe o nome do vinho."); return false; }
-      if (!produtor.trim()) { Alert.alert("Campo obrigatório", "Informe o produtor."); return false; }
+      if (!nome.trim()) { Alert.alert(t("add_wine.required_title"), t("add_wine.err_name")); return false; }
+      if (!produtor.trim()) { Alert.alert(t("add_wine.required_title"), t("add_wine.err_producer")); return false; }
     }
     return true;
   }
@@ -386,7 +387,7 @@ export default function AddWineScreen() {
 
     if (!result) {
       setSaving(false);
-      Alert.alert("Erro", "Não foi possível cadastrar o vinho. Tente novamente.");
+      Alert.alert(t("add_wine.err_title"), t("add_wine.err_register"));
       return;
     }
 
@@ -415,6 +416,8 @@ export default function AddWineScreen() {
   }
 
   const canAdvanceStep1 = nome.trim() && produtor.trim();
+  const stepLabels = [t("add_wine.step1_label"), t("add_wine.step2_label"), t("add_wine.step3_label")];
+  const evalLabels = { profile: t("add_wine.eval_profile"), company: t("add_wine.eval_company"), source: t("add_wine.eval_source") };
 
   return (
     <View style={[s.screen, { backgroundColor: colors.background }]}>
@@ -423,7 +426,7 @@ export default function AddWineScreen() {
         <TouchableOpacity onPress={() => (step > 1 ? handleBack() : router.back())} style={s.backBtn}>
           <Feather name="arrow-left" size={22} color={colors.navy} />
         </TouchableOpacity>
-        <Text style={[s.headerTitle, { color: colors.navy }]}>🍷 Adicionar Vinho</Text>
+        <Text style={[s.headerTitle, { color: colors.navy }]}>{t("add_wine.title")}</Text>
         <View style={{ width: 34 }} />
       </View>
 
@@ -438,38 +441,38 @@ export default function AddWineScreen() {
           keyboardShouldPersistTaps="handled"
         >
           {/* Step progress */}
-          <StepDots current={step} colors={colors} />
+          <StepDots current={step} labels={stepLabels} colors={colors} />
 
           {/* ── STEP 1: Ficha Básica ── */}
           {step === 1 && (
             <>
-              <Field label="EAN / Código de barras" value={ean} onChange={setEan}
-                placeholder="Ex: 7898147980000" keyboardType="numeric" colors={colors} />
-              <Field label="Nome do vinho" value={nome} onChange={setNome}
-                placeholder="Ex: Château Pichon Baron" required gold colors={colors} />
-              <Field label="Produtor / Quinta" value={produtor} onChange={setProdutor}
-                placeholder="Ex: Château Pichon Baron" required gold colors={colors} />
+              <Field label={t("add_wine.ean_label")} value={ean} onChange={setEan}
+                placeholder={t("add_wine.ean_placeholder")} keyboardType="numeric" colors={colors} />
+              <Field label={t("add_wine.name_label")} value={nome} onChange={setNome}
+                placeholder={t("add_wine.name_placeholder")} required gold colors={colors} />
+              <Field label={t("add_wine.producer_label")} value={produtor} onChange={setProdutor}
+                placeholder={t("add_wine.producer_placeholder")} required gold colors={colors} />
               <View style={{ flexDirection: "row", gap: 10 }}>
                 <View style={{ flex: 1 }}>
-                  <Field label="Safra" value={safra} onChange={setSafra}
-                    placeholder="2021" keyboardType="numeric" colors={colors} />
+                  <Field label={t("add_wine.vintage_label")} value={safra} onChange={setSafra}
+                    placeholder={t("add_wine.vintage_placeholder")} keyboardType="numeric" colors={colors} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Field label="País" value={pais} onChange={setPais}
-                    placeholder="França" colors={colors} />
+                  <Field label={t("add_wine.country_label")} value={pais} onChange={setPais}
+                    placeholder={t("add_wine.country_placeholder")} colors={colors} />
                 </View>
               </View>
-              <ChipPicker label="TIPO DE VINHO" value={tipo} options={TIPO_OPTIONS}
+              <ChipPicker label={t("add_wine.wine_type_label")} value={tipo} options={TIPO_OPTIONS}
                 onChange={(v) => { setTipo(v); if (v !== "Vinho") setCor(""); }} colors={colors} />
               {tipo === "Vinho" && (
-                <ChipPicker label="COR" value={cor} options={COR_OPTIONS} onChange={setCor} colors={colors} />
+                <ChipPicker label={t("add_wine.color_label")} value={cor} options={COR_OPTIONS} onChange={setCor} colors={colors} />
               )}
-              <Field label="Uva(s)" value={uva} onChange={setUva}
-                placeholder="Ex: Cabernet Sauvignon, Merlot" colors={colors} />
-              <Field label="Região" value={regiao} onChange={setRegiao}
-                placeholder="Ex: Bordeaux" colors={colors} />
-              <Field label="Denominação de origem" value={denominacao} onChange={setDenominacao}
-                placeholder="Ex: Pauillac AOC" colors={colors} />
+              <Field label={t("add_wine.grape_label")} value={uva} onChange={setUva}
+                placeholder={t("add_wine.grape_placeholder")} colors={colors} />
+              <Field label={t("add_wine.region_label")} value={regiao} onChange={setRegiao}
+                placeholder={t("add_wine.region_placeholder")} colors={colors} />
+              <Field label={t("add_wine.appellation_label")} value={denominacao} onChange={setDenominacao}
+                placeholder={t("add_wine.appellation_placeholder")} colors={colors} />
             </>
           )}
 
@@ -478,20 +481,20 @@ export default function AddWineScreen() {
             <>
               <View style={{ flexDirection: "row", gap: 10 }}>
                 <View style={{ flex: 1 }}>
-                  <Field label="Teor alcoólico (%ABV)" value={teorAlc} onChange={setTeorAlc}
-                    placeholder="13,5" keyboardType="decimal-pad" colors={colors} />
+                  <Field label={t("add_wine.abv_label")} value={teorAlc} onChange={setTeorAlc}
+                    placeholder={t("add_wine.abv_placeholder")} keyboardType="decimal-pad" colors={colors} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Field label="Valor (R$)" value={preco} onChange={setPreco}
-                    placeholder="189,90" keyboardType="decimal-pad" colors={colors} />
+                  <Field label={t("add_wine.price_label")} value={preco} onChange={setPreco}
+                    placeholder={t("add_wine.price_placeholder")} keyboardType="decimal-pad" colors={colors} />
                 </View>
               </View>
-              <Field label="Importador" value={importadorF} onChange={setImportadorF}
-                placeholder="Ex: Mistral" colors={colors} />
+              <Field label={t("add_wine.importer_label")} value={importadorF} onChange={setImportadorF}
+                placeholder={t("add_wine.importer_placeholder")} colors={colors} />
 
               {/* Barrica toggle */}
               <View>
-                <Text style={[s.fieldLabel, { color: colors.mutedForeground }]}>ESTÁGIO EM BARRICA</Text>
+                <Text style={[s.fieldLabel, { color: colors.mutedForeground }]}>{t("add_wine.barrel_label")}</Text>
                 <View style={s.chipRow}>
                   {([false, true] as const).map((v) => (
                     <TouchableOpacity
@@ -503,7 +506,7 @@ export default function AddWineScreen() {
                       }]}
                     >
                       <Text style={[s.chipText, { color: barrica === v ? "#fff" : colors.mutedForeground }]}>
-                        {v ? "✅ Sim" : "❌ Não"}
+                        {v ? t("add_wine.barrel_yes") : t("add_wine.barrel_no")}
                       </Text>
                     </TouchableOpacity>
                   ))}
@@ -514,23 +517,23 @@ export default function AddWineScreen() {
                 <View style={[s.barrierBox, { backgroundColor: colors.muted }]}>
                   <View style={{ flexDirection: "row", gap: 10 }}>
                     <View style={{ flex: 1 }}>
-                      <Field label="Meses em barrica" value={barricaMeses} onChange={setBarricaMeses}
-                        placeholder="12" keyboardType="numeric" colors={colors} />
+                      <Field label={t("add_wine.barrel_months_label")} value={barricaMeses} onChange={setBarricaMeses}
+                        placeholder={t("add_wine.barrel_months_placeholder")} keyboardType="numeric" colors={colors} />
                     </View>
                   </View>
-                  <ChipPicker label="TIPO DE MADEIRA" value={barricaTipo} options={BARRICA_TIPOS}
+                  <ChipPicker label={t("add_wine.barrel_wood_label")} value={barricaTipo} options={BARRICA_TIPOS}
                     onChange={setBarricaTipo} colors={colors} />
                 </View>
               )}
 
-              <ChipPicker label="NÍVEL DE DOÇURA" value={nivelDoçura} options={DOÇURA_OPTIONS}
+              <ChipPicker label={t("add_wine.sweetness_label")} value={nivelDoçura} options={DOÇURA_OPTIONS}
                 onChange={setNivelDoçura} colors={colors} />
-              <ChipPicker label="TEMPERATURA DE SERVIÇO" value={tempServico} options={TEMP_SERVICO_OPTS}
+              <ChipPicker label={t("add_wine.service_temp_label")} value={tempServico} options={TEMP_SERVICO_OPTS}
                 onChange={setTempServico} colors={colors} />
-              <Field label="Potencial de guarda" value={potGuarda} onChange={setPotGuarda}
-                placeholder="Ex: 5–10 anos" colors={colors} />
-              <Field label="Harmonização" value={harmonizacao} onChange={setHarmonizacao}
-                placeholder="Ex: Cordeiro, queijos curados…" colors={colors} />
+              <Field label={t("add_wine.aging_label")} value={potGuarda} onChange={setPotGuarda}
+                placeholder={t("add_wine.aging_placeholder")} colors={colors} />
+              <Field label={t("add_wine.pairing_label")} value={harmonizacao} onChange={setHarmonizacao}
+                placeholder={t("add_wine.pairing_placeholder")} colors={colors} />
             </>
           )}
 
@@ -538,12 +541,12 @@ export default function AddWineScreen() {
           {step === 3 && (
             <>
               <Text style={[s.stepNote, { color: colors.mutedForeground }]}>
-                Todos os campos são opcionais. Preencha o que quiser.
+                {t("add_wine.step3_note")}
               </Text>
 
               {/* Nota */}
               <View>
-                <Text style={[s.fieldLabel, { color: colors.mutedForeground }]}>NOTA (0–100)</Text>
+                <Text style={[s.fieldLabel, { color: colors.mutedForeground }]}>{t("add_wine.score_label")}</Text>
                 <TextInput
                   value={nota}
                   onChangeText={setNota}
@@ -555,21 +558,23 @@ export default function AddWineScreen() {
                 />
               </View>
 
-              <ChipPicker label="CORPO" value={corpo} options={CORPO_OPTIONS} onChange={setCorpo} colors={colors} />
-              <ChipPicker label="ACIDEZ" value={acidez} options={ACIDEZ_OPTIONS} onChange={setAcidez} colors={colors} />
+              <ChipPicker label={t("add_wine.body_label")} value={corpo} options={CORPO_OPTIONS} onChange={setCorpo} colors={colors} />
+              <ChipPicker label={t("add_wine.acidity_label")} value={acidez} options={ACIDEZ_OPTIONS} onChange={setAcidez} colors={colors} />
               {showTaninos && (
-                <ChipPicker label="TANINOS" value={taninos} options={TANINOS_OPTIONS} onChange={setTaninos} colors={colors} />
+                <ChipPicker label={t("add_wine.tannins_label")} value={taninos} options={TANINOS_OPTIONS} onChange={setTaninos} colors={colors} />
               )}
-              <ChipPicker label="POTENCIAL DE EVOLUÇÃO" value={potEvol} options={POT_EVOL_OPTIONS} onChange={setPotEvol} colors={colors} />
+              <ChipPicker label={t("add_wine.evolution_label")} value={potEvol} options={POT_EVOL_OPTIONS} onChange={setPotEvol} colors={colors} />
 
-              <Field label="Notas de degustação" value={resenha} onChange={setResenha}
-                placeholder="Aromas, paladar, impressão geral…" multiline colors={colors} />
+              <Field label={t("add_wine.tasting_notes_label")} value={resenha} onChange={setResenha}
+                placeholder={t("add_wine.tasting_notes_placeholder")} multiline colors={colors} />
 
               {session && (
                 <EvalIdentity
                   mode={evalMode} onMode={setEvalMode}
                   companies={companies} sourceName={sourceName} onSourceName={setSourceName}
                   profile={profile} colors={colors}
+                  labels={evalLabels}
+                  t={t as (key: string) => string}
                 />
               )}
             </>
@@ -585,7 +590,7 @@ export default function AddWineScreen() {
           {step > 1 && (
             <TouchableOpacity onPress={handleBack} style={[s.navBtnBack, { borderColor: colors.border }]}>
               <Feather name="arrow-left" size={16} color={colors.mutedForeground} />
-              <Text style={[s.navBtnBackText, { color: colors.mutedForeground }]}>Anterior</Text>
+              <Text style={[s.navBtnBackText, { color: colors.mutedForeground }]}>{t("add_wine.btn_prev")}</Text>
             </TouchableOpacity>
           )}
           {step < 3 ? (
@@ -597,8 +602,7 @@ export default function AddWineScreen() {
                 opacity: (step === 1 && !canAdvanceStep1) ? 0.6 : 1,
               }]}
             >
-              <Text style={s.navBtnNextText}>Próximo</Text>
-              <Feather name="arrow-right" size={16} color="#fff" />
+              <Text style={s.navBtnNextText}>{t("add_wine.btn_next")}</Text>
             </TouchableOpacity>
           ) : (
             <TouchableOpacity
@@ -606,7 +610,7 @@ export default function AddWineScreen() {
               disabled={saving}
               style={[s.navBtnNext, { backgroundColor: saving ? "#ccc" : colors.gold }]}
             >
-              <Text style={s.navBtnNextText}>{saving ? "Cadastrando…" : "✓ Cadastrar"}</Text>
+              <Text style={s.navBtnNextText}>{saving ? t("add_wine.btn_registering") : t("add_wine.btn_register")}</Text>
             </TouchableOpacity>
           )}
         </View>

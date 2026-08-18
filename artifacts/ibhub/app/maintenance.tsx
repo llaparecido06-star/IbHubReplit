@@ -3,9 +3,11 @@ import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { Feather } from "@/components/ui/Icon";
+import { useTranslation } from "react-i18next";
 
 export default function MaintenanceScreen() {
   const router = useRouter();
+  const { t } = useTranslation();
 
   return (
     <SafeAreaView style={styles.container}>
@@ -13,13 +15,10 @@ export default function MaintenanceScreen() {
         <View style={styles.iconWrap}>
           <Feather name="tool" size={48} color="#c9a84c" />
         </View>
-        <Text style={styles.title}>Voltamos já</Text>
-        <Text style={styles.subtitle}>
-          O ibhub está em manutenção programada.{"\n"}
-          Voltaremos em breve, obrigado pela paciência!
-        </Text>
+        <Text style={styles.title}>{t("maintenance.title")}</Text>
+        <Text style={styles.subtitle}>{t("maintenance.subtitle")}</Text>
         <View style={styles.divider} />
-        <Text style={styles.footer}>ibhub — Rede do Vinho</Text>
+        <Text style={styles.footer}>{t("maintenance.footer")}</Text>
 
         {/* Hidden admin bypass — only admins can sign in and proceed past maintenance */}
         <TouchableOpacity
@@ -27,7 +26,7 @@ export default function MaintenanceScreen() {
           style={styles.adminLink}
           activeOpacity={0.5}
         >
-          <Text style={styles.adminLinkText}>Acesso administrativo</Text>
+          <Text style={styles.adminLinkText}>{t("maintenance.admin_link")}</Text>
         </TouchableOpacity>
       </View>
     </SafeAreaView>

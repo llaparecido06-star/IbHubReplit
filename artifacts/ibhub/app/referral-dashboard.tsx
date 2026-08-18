@@ -21,17 +21,9 @@ import { useColors } from "@/hooks/useColors";
 import { supabase } from "@/context/AuthContext";
 import { API_URL } from "@/constants/backendConfig";
 import { getCachedSession } from "@/services/api/_session";
+import { useTranslation } from "react-i18next";
 
 type StatusLabel = "gratuito" | "ativo" | "trial" | "cancelado" | "vencido" | "em_atraso";
-
-const STATUS_LABELS: Record<StatusLabel, string> = {
-  ativo:     "Ativo",
-  trial:     "Trial",
-  em_atraso: "Em atraso",
-  cancelado: "Cancelado",
-  vencido:   "Vencido",
-  gratuito:  "Gratuito",
-};
 
 const STATUS_COLORS: Record<StatusLabel, string> = {
   ativo:     "#16a34a",
@@ -107,6 +99,7 @@ export default function ReferralDashboardScreen() {
   const router  = useRouter();
   const insets  = useSafeAreaInsets();
   const { user } = useAuth();
+  const { t } = useTranslation();
 
   const [hasRole, setHasRole]     = useState<boolean | null>(null);
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
@@ -131,24 +124,32 @@ export default function ReferralDashboardScreen() {
       const data = await fetchDashboard();
       setDashboard(data);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Erro de conexão");
+      setError(e instanceof Error ? e.message : t("referral_dashboard.err_connection"));
     }
   }, [user?.id]);
 
   useEffect(() => {
-    setLoading(true);
     load().finally(() => setLoading(false));
   }, [load]);
 
-  const onRefresh = async () => {
+  const onRefresh = useCallback(async () => {
     setRefreshing(true);
     await load();
     setRefreshing(false);
-  };
+  }, [load]);
 
   const inviteLink = dashboard?.referral_code
     ? `https://www.ibhub.com.br/cadastro?ref=${dashboard.referral_code}`
     : null;
+
+  const STATUS_LABELS: Record<StatusLabel, string> = {
+    ativo:     t("referral_dashboard.status_ativo"),
+    trial:     t("referral_dashboard.status_trial"),
+    em_atraso: t("referral_dashboard.status_em_atraso"),
+    cancelado: t("referral_dashboard.status_cancelado"),
+    vencido:   t("referral_dashboard.status_vencido"),
+    gratuito:  t("referral_dashboard.status_gratuito"),
+  };
 
   if (loading) {
     return (
@@ -157,7 +158,7 @@ export default function ReferralDashboardScreen() {
           <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
             <Feather name="arrow-left" size={22} color="#fff" />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Meu Painel</Text>
+          <Text style={styles.headerTitle}>{t("referral_dashboard.title")}</Text>
           <View style={{ width: 44 }} />
         </View>
         <View style={styles.center}>
@@ -174,14 +175,14 @@ export default function ReferralDashboardScreen() {
           <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
             <Feather name="arrow-left" size={22} color="#fff" />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Painel Exclusivo</Text>
+          <Text style={styles.headerTitle}>{t("referral_dashboard.exclusive_title")}</Text>
           <View style={{ width: 44 }} />
         </View>
         <View style={styles.center}>
           <Text style={{ fontSize: 56, marginBottom: 16 }}>🔒</Text>
-          <Text style={[styles.accessTitle, { color: colors.foreground }]}>Acesso Restrito</Text>
+          <Text style={[styles.accessTitle, { color: colors.foreground }]}>{t("referral_dashboard.access_restricted")}</Text>
           <Text style={[styles.accessSub, { color: colors.mutedForeground }]}>
-            Este painel é exclusivo para representantes e embaixadores oficiais do ibhub.
+            {t("referral_dashboard.access_desc")}
           </Text>
         </View>
       </View>
@@ -195,13 +196,13 @@ export default function ReferralDashboardScreen() {
           <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
             <Feather name="arrow-left" size={22} color="#fff" />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Meu Painel</Text>
+          <Text style={styles.headerTitle}>{t("referral_dashboard.title")}</Text>
           <View style={{ width: 44 }} />
         </View>
         <View style={styles.center}>
           <Text style={{ color: "#dc2626", fontWeight: "700", textAlign: "center", paddingHorizontal: 32 }}>{error}</Text>
           <TouchableOpacity onPress={() => { setError(null); setLoading(true); load().finally(() => setLoading(false)); }} style={[styles.retryBtn, { backgroundColor: colors.gold }]}>
-            <Text style={{ color: "#fff", fontWeight: "700" }}>Tentar novamente</Text>
+            <Text style={{ color: "#fff", fontWeight: "700" }}>{t("referral_dashboard.retry")}</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -218,8 +219,8 @@ export default function ReferralDashboardScreen() {
           <Feather name="arrow-left" size={22} color="#fff" />
         </TouchableOpacity>
         <View style={styles.headerCenter}>
-          <Text style={styles.headerTitle}>🎖️ Meu Painel</Text>
-          <Text style={styles.headerSub}>Representante / Embaixador</Text>
+          <Text style={styles.headerTitle}>🎖️ {t("referral_dashboard.title")}</Text>
+          <Text style={styles.headerSub}>{t("referral_dashboard.role_label")}</Text>
         </View>
         <View style={{ width: 44 }} />
       </View>
@@ -234,39 +235,39 @@ export default function ReferralDashboardScreen() {
             {/* Referral code card */}
             {dashboard?.referral_code && (
               <View style={[styles.codeCard, { backgroundColor: navy }]}>
-                <Text style={styles.codeLabel}>SEU CÓDIGO DE INDICAÇÃO</Text>
+                <Text style={styles.codeLabel}>{t("referral_dashboard.code_label")}</Text>
                 <Text style={[styles.codeValue, { color: colors.gold }]}>{dashboard.referral_code}</Text>
                 {inviteLink && (
-                  <Text style={styles.codeLinkText} numberOfLines={1}>{inviteLink}</Text>
+                  <Text style={styles.codeLinkText}>{inviteLink}</Text>
                 )}
                 <View style={styles.codeActions}>
                   <TouchableOpacity
-                    style={[styles.codeBtn, { backgroundColor: colors.gold + "28", borderColor: colors.gold + "50" }]}
+                    style={[styles.codeBtn, { backgroundColor: "rgba(255,255,255,0.12)", borderColor: "rgba(255,255,255,0.25)" }]}
                     onPress={async () => {
                       await Clipboard.setStringAsync(dashboard.referral_code!);
-                      Alert.alert("Copiado!", "Código de indicação copiado.");
+                      Alert.alert(t("referral_dashboard.copied_title"), t("referral_dashboard.copied_msg"));
                     }}
                     accessibilityRole="button"
-                    accessibilityLabel="Copiar código"
+                    accessibilityLabel={t("referral_dashboard.copy_code")}
                   >
                     <Feather name="copy" size={14} color={colors.gold} />
-                    <Text style={[styles.codeBtnText, { color: colors.gold }]}>Copiar código</Text>
+                    <Text style={[styles.codeBtnText, { color: colors.gold }]}>{t("referral_dashboard.copy_code")}</Text>
                   </TouchableOpacity>
                   {inviteLink && (
                     <TouchableOpacity
                       style={[styles.codeBtn, { backgroundColor: "rgba(255,255,255,0.12)", borderColor: "rgba(255,255,255,0.25)" }]}
                       onPress={() =>
                         Share.share({
-                          message: `Entre no ibhub pelo meu link e ganhe benefícios exclusivos! 🍷\n${inviteLink}`,
+                          message: t("referral_dashboard.share_message", { link: inviteLink }),
                           url: inviteLink,
-                          title: "ibhub — Rede do Vinho",
+                          title: t("referral_dashboard.share_title"),
                         })
                       }
                       accessibilityRole="button"
-                      accessibilityLabel="Compartilhar link"
+                      accessibilityLabel={t("referral_dashboard.share")}
                     >
                       <Feather name="share-2" size={14} color="#fff" />
-                      <Text style={[styles.codeBtnText, { color: "#fff" }]}>Compartilhar</Text>
+                      <Text style={[styles.codeBtnText, { color: "#fff" }]}>{t("referral_dashboard.share")}</Text>
                     </TouchableOpacity>
                   )}
                 </View>
@@ -277,21 +278,21 @@ export default function ReferralDashboardScreen() {
             <View style={styles.summaryRow}>
               <View style={[styles.summaryCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
                 <Text style={[styles.summaryValue, { color: navy }]}>{dashboard?.total_signups ?? 0}</Text>
-                <Text style={[styles.summaryLabel, { color: colors.mutedForeground }]}>Cadastros</Text>
+                <Text style={[styles.summaryLabel, { color: colors.mutedForeground }]}>{t("referral_dashboard.signups")}</Text>
               </View>
               <View style={[styles.summaryCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
                 <Text style={[styles.summaryValue, { color: "#16a34a" }]}>{dashboard?.total_paid ?? 0}</Text>
-                <Text style={[styles.summaryLabel, { color: colors.mutedForeground }]}>Pagos</Text>
+                <Text style={[styles.summaryLabel, { color: colors.mutedForeground }]}>{t("referral_dashboard.paid")}</Text>
               </View>
               <View style={[styles.summaryCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
                 <Text style={[styles.summaryValue, { color: "#1d4ed8" }]}>{dashboard?.total_active ?? 0}</Text>
-                <Text style={[styles.summaryLabel, { color: colors.mutedForeground }]}>Ativos</Text>
+                <Text style={[styles.summaryLabel, { color: colors.mutedForeground }]}>{t("referral_dashboard.active")}</Text>
               </View>
               <View style={[styles.summaryCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
                 <Text style={[styles.summaryValue, { color: colors.gold }]}>
                   {dashboard?.rank_position ? `${dashboard.rank_position}º` : "—"}
                 </Text>
-                <Text style={[styles.summaryLabel, { color: colors.mutedForeground }]}>Ranking</Text>
+                <Text style={[styles.summaryLabel, { color: colors.mutedForeground }]}>{t("referral_dashboard.ranking")}</Text>
               </View>
             </View>
 
@@ -300,41 +301,45 @@ export default function ReferralDashboardScreen() {
               <View style={[styles.rankBanner, { backgroundColor: colors.gold + "18", borderColor: colors.gold + "60" }]}>
                 <Text style={{ fontSize: 22 }}>🏆</Text>
                 <Text style={[styles.rankText, { color: navy }]}>
-                  Você está em {dashboard.rank_position}º lugar no ranking geral
+                  {t("referral_dashboard.rank_position", { pos: dashboard.rank_position })}
                 </Text>
               </View>
             )}
 
             {/* Section title */}
             {referrals.length > 0 && (
-              <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>SEUS INDICADOS</Text>
+              <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>{t("referral_dashboard.referrals_section")}</Text>
             )}
           </View>
         )}
         ListEmptyComponent={() => (
           <View style={styles.emptyWrap}>
             <Text style={{ fontSize: 48, marginBottom: 12 }}>🎁</Text>
-            <Text style={[styles.emptyTitle, { color: colors.foreground }]}>Nenhum cadastro ainda</Text>
+            <Text style={[styles.emptyTitle, { color: colors.foreground }]}>{t("referral_dashboard.empty_title")}</Text>
             <Text style={[styles.emptySub, { color: colors.mutedForeground }]}>
-              Compartilhe seu código e comece a indicar!
+              {t("referral_dashboard.empty_sub")}
             </Text>
           </View>
         )}
-        renderItem={({ item, index }) => (
-          <View style={[styles.row, { backgroundColor: colors.card, borderColor: colors.border }, index === 0 && { borderTopWidth: 0 }]}>
-            <Avatar uri={item.avatar_url} name={item.full_name} size={40} />
+        renderItem={({ item }) => (
+          <View style={[styles.row, { borderTopColor: colors.border }]}>
+            <Avatar
+              uri={item.avatar_url}
+              name={item.full_name ?? "?"}
+              size={40}
+            />
             <View style={styles.rowInfo}>
               <Text style={[styles.rowName, { color: colors.foreground }]} numberOfLines={1}>
-                {item.full_name ?? "Usuário"}
+                {item.full_name ?? "—"}
               </Text>
               <Text style={[styles.rowSub, { color: colors.mutedForeground }]}>
                 {item.plan_name} · {fmtDate(item.created_at)}
               </Text>
             </View>
             <View style={styles.rowRight}>
-              {item.price_cents > 0 && (
-                <Text style={[styles.rowPrice, { color: "#16a34a" }]}>{fmtBRL(item.price_cents)}</Text>
-              )}
+              <Text style={[styles.rowPrice, { color: colors.foreground }]}>
+                {item.price_cents > 0 ? fmtBRL(item.price_cents) : "—"}
+              </Text>
               <View style={[styles.statusPill, { backgroundColor: STATUS_BG[item.status] }]}>
                 <Text style={[styles.statusText, { color: STATUS_COLORS[item.status] }]}>
                   {STATUS_LABELS[item.status]}

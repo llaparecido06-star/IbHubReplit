@@ -18,6 +18,7 @@ import { useAuth } from "@/context/AuthContext";
 import { getCanonicalWebBaseUrl } from "@/utils/canonicalUrl";
 import { guardedFetch } from "@/services/api/_shared";
 import { API_URL } from "@/constants/backendConfig";
+import { useTranslation } from "react-i18next";
 
 interface CreditPackage {
   id: string;
@@ -37,6 +38,7 @@ export default function CreditShopScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { session } = useAuth();
+  const { t } = useTranslation();
 
   const isIOS   = Platform.OS === "ios";
   const topPad  = Platform.OS === "web" ? 0 : insets.top;
@@ -53,13 +55,13 @@ export default function CreditShopScreen() {
     guardedFetch(`${apiUrl}/stripe/credit-packages`)
       .then(r => r.json())
       .then((data: CreditPackage[]) => setPackages(data))
-      .catch(() => setError("Não foi possível carregar os pacotes."))
+      .catch(() => setError(t("credit_shop.err_load")))
       .finally(() => setLoading(false));
   }, [apiUrl]);
 
   const handleBuy = async (pkg: CreditPackage) => {
     if (!session?.access_token) {
-      Alert.alert("Erro", "Sessão expirada. Faça login novamente.");
+      Alert.alert(t("credit_shop.err_title"), t("credit_shop.err_session"));
       return;
     }
     setBuying(pkg.id);
@@ -75,12 +77,12 @@ export default function CreditShopScreen() {
       });
       const data = await res.json() as { url?: string; error?: string };
       if (!res.ok || !data.url) {
-        Alert.alert("Erro", data.error ?? "Erro ao iniciar pagamento.");
+        Alert.alert(t("credit_shop.err_title"), data.error ?? t("credit_shop.err_payment"));
         return;
       }
       await WebBrowser.openAuthSessionAsync(data.url, `${webBase}/mercado`);
     } catch {
-      Alert.alert("Erro", "Erro ao processar. Tente novamente.");
+      Alert.alert(t("credit_shop.err_title"), t("credit_shop.err_process"));
     } finally {
       setBuying(null);
     }
@@ -92,7 +94,9 @@ export default function CreditShopScreen() {
         <TouchableOpacity onPress={() => router.back()}>
           <Feather name="arrow-left" size={22} color={colors.navy} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: colors.navy }]}>{isIOS ? "Créditos" : "Comprar Créditos"}</Text>
+        <Text style={[styles.headerTitle, { color: colors.navy }]}>
+          {isIOS ? t("credit_shop.title_ios") : t("credit_shop.title")}
+        </Text>
         <View style={{ width: 22 }} />
       </View>
 
@@ -103,11 +107,9 @@ export default function CreditShopScreen() {
       >
         <View style={[styles.hero, { backgroundColor: colors.navy, borderRadius: 16, padding: 20, gap: 8 }]}>
           <Feather name="zap" size={24} color={colors.gold} />
-          <Text style={{ fontSize: 20, fontWeight: "900", color: "#fff" }}>Créditos Avulsos</Text>
+          <Text style={{ fontSize: 20, fontWeight: "900", color: "#fff" }}>{t("credit_shop.one_time_title")}</Text>
           <Text style={{ fontSize: 13, color: "rgba(255,255,255,0.6)", lineHeight: 19 }}>
-            {isIOS
-              ? "A compra de créditos avulsos não está disponível no aplicativo."
-              : "Escolha um pacote e pague uma única vez. Os créditos não expiram e somam ao seu saldo mensal atual."}
+            {isIOS ? t("credit_shop.one_time_desc_ios") : t("credit_shop.one_time_desc")}
           </Text>
         </View>
 
@@ -115,13 +117,13 @@ export default function CreditShopScreen() {
           <View style={[styles.infoBox, { backgroundColor: `${colors.gold}0A`, borderColor: `${colors.gold}25` }]}>
             <Feather name="info" size={13} color={colors.gold} />
             <Text style={[styles.infoText, { color: colors.mutedForeground }]}>
-              Seu saldo de créditos de Busca IA e Revelação é sincronizado automaticamente com a sua conta ibhub.
+              {t("credit_shop.ios_sync_note")}
             </Text>
           </View>
         ) : loading ? (
           <View style={styles.loadingBox}>
             <ActivityIndicator color={colors.gold} />
-            <Text style={[styles.loadingText, { color: colors.mutedForeground }]}>Carregando pacotes…</Text>
+            <Text style={[styles.loadingText, { color: colors.mutedForeground }]}>{t("credit_shop.loading")}</Text>
           </View>
         ) : error ? (
           <View style={[styles.infoBox, { backgroundColor: "#fef2f2", borderColor: "#fca5a5" }]}>
@@ -138,11 +140,11 @@ export default function CreditShopScreen() {
                 <Text style={[styles.pkgLabel, { color: colors.navy }]}>{pkg.label}</Text>
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 6 }}>
                   <View style={[styles.badge, { backgroundColor: `${colors.gold}15` }]}>
-                    <Text style={[styles.badgeText, { color: colors.gold }]}>⚡ {pkg.ai_credits} créditos IA</Text>
+                    <Text style={[styles.badgeText, { color: colors.gold }]}>⚡ {pkg.ai_credits} {t("credit_shop.credits_ia")}</Text>
                   </View>
                   {pkg.revelation_credits > 0 && (
                     <View style={[styles.badge, { backgroundColor: "#f0fdf4" }]}>
-                      <Text style={[styles.badgeText, { color: "#059669" }]}>🔓 {pkg.revelation_credits} revelações</Text>
+                      <Text style={[styles.badgeText, { color: "#059669" }]}>🔓 {pkg.revelation_credits} {t("credit_shop.revelations")}</Text>
                     </View>
                   )}
                 </View>
@@ -150,14 +152,14 @@ export default function CreditShopScreen() {
               <View style={{ alignItems: "flex-end", gap: 8, flexShrink: 0 }}>
                 <Text style={[styles.price, { color: colors.navy }]}>{fmtBRL(pkg.price_brl)}</Text>
                 <TouchableOpacity
-                  style={[styles.buyBtn, { backgroundColor: buying === pkg.id ? `${colors.gold}80` : colors.gold }]}
+                  style={[styles.buyBtn, { backgroundColor: buying === pkg.id ? `${colors.navy}80` : colors.navy }]}
                   onPress={() => handleBuy(pkg)}
                   disabled={buying !== null}
                   activeOpacity={0.82}
                 >
                   {buying === pkg.id
                     ? <ActivityIndicator size="small" color="#fff" />
-                    : <Text style={styles.buyBtnText}>Comprar</Text>
+                    : <Text style={styles.buyBtnText}>{t("credit_shop.buy_btn")}</Text>
                   }
                 </TouchableOpacity>
               </View>
@@ -165,26 +167,17 @@ export default function CreditShopScreen() {
           ))
         )}
 
-        {!isIOS && (
-          <View style={[styles.infoBox, { backgroundColor: `${colors.gold}0A`, borderColor: `${colors.gold}25` }]}>
-            <Feather name="lock" size={13} color={colors.gold} />
-            <Text style={[styles.infoText, { color: colors.mutedForeground }]}>
-              Pagamento único seguro via Stripe. Os créditos são adicionados imediatamente após a confirmação.
-            </Text>
-          </View>
-        )}
-
         {/* iOS: no paid-plan promotion (App Store 3.1.1) */}
         {!isIOS && (
           <>
             <Text style={[styles.sectionTitle, { color: colors.navy, marginTop: 8 }]}>
-              Prefere créditos mensais?
+              {t("credit_shop.monthly_prompt")}
             </Text>
             <View style={[styles.packageCard, { backgroundColor: "#fff", borderColor: colors.border }]}>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.pkgLabel, { color: colors.navy }]}>Planos com créditos inclusos</Text>
+                <Text style={[styles.pkgLabel, { color: colors.navy }]}>{t("credit_shop.monthly_label")}</Text>
                 <Text style={{ fontSize: 12, color: colors.mutedForeground, marginTop: 4, lineHeight: 17 }}>
-                  Os planos pagos já incluem créditos de IA e Revelação renovados todo mês.
+                  {t("credit_shop.monthly_desc")}
                 </Text>
               </View>
               <TouchableOpacity
@@ -192,7 +185,7 @@ export default function CreditShopScreen() {
                 onPress={() => router.push("/subscription" as any)}
                 activeOpacity={0.82}
               >
-                <Text style={styles.buyBtnText}>Ver planos</Text>
+                <Text style={styles.buyBtnText}>{t("credit_shop.see_plans")}</Text>
               </TouchableOpacity>
             </View>
           </>

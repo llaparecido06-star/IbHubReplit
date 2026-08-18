@@ -19,6 +19,7 @@ import { Feather } from "@/components/ui/Icon";
 import { useAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
 import { createCompanyPage, uploadCompanyLogo } from "@/services/api";
+import { useTranslation } from "react-i18next";
 
 const CATEGORIES: string[] = [
   "Vinícola", "Adega / Cave",
@@ -38,6 +39,7 @@ export default function CreateCompanyScreen() {
   const router  = useRouter();
   const insets  = useSafeAreaInsets();
   const { user } = useAuth();
+  const { t } = useTranslation();
 
   const [name,     setName]     = useState("");
   const [username, setUsername] = useState("");
@@ -53,7 +55,7 @@ export default function CreateCompanyScreen() {
     if (Platform.OS !== "web") {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== "granted") {
-        Alert.alert("Permissão necessária", "Precisamos de acesso à galeria para selecionar a logo.");
+        Alert.alert(t("create_company.gallery_permission_title"), t("create_company.gallery_permission_msg"));
         return;
       }
     }
@@ -69,7 +71,7 @@ export default function CreateCompanyScreen() {
   };
 
   const handleCreate = async () => {
-    if (!name.trim()) { setError("O nome da empresa é obrigatório."); return; }
+    if (!name.trim()) { setError(t("create_company.err_name")); return; }
     if (!user?.id) return;
     setError("");
     setSaving(true);
@@ -85,7 +87,7 @@ export default function CreateCompanyScreen() {
     });
 
     if (!created) {
-      setError("Não foi possível criar a página. Verifique se o username já está em uso.");
+      setError(t("create_company.err_create"));
       setSaving(false);
       return;
     }
@@ -111,8 +113,8 @@ export default function CreateCompanyScreen() {
           <Feather name="arrow-left" size={22} color={colors.gold} />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
-          <Text style={[styles.headerTitle, { color: colors.foreground }]}>Criar Página Empresarial</Text>
-          <Text style={[styles.headerSub, { color: colors.mutedForeground }]}>Presença da sua empresa no ibhub</Text>
+          <Text style={[styles.headerTitle, { color: colors.foreground }]}>{t("create_company.title")}</Text>
+          <Text style={[styles.headerSub, { color: colors.mutedForeground }]}>{t("create_company.subtitle")}</Text>
         </View>
       </View>
 
@@ -137,22 +139,22 @@ export default function CreateCompanyScreen() {
             )}
           </TouchableOpacity>
           <View style={{ flex: 1, gap: 6 }}>
-            <Text style={[styles.fieldLabel, { color: colors.foreground }]}>Logo da empresa</Text>
+            <Text style={[styles.fieldLabel, { color: colors.foreground }]}>{t("create_company.logo_label")}</Text>
             <TouchableOpacity
               style={[styles.logoBtn, { borderColor: colors.border, backgroundColor: colors.card }]}
               onPress={handlePickLogo}
             >
               <Text style={[styles.logoBtnText, { color: colors.foreground }]}>
-                {logoUri ? "✓ Imagem selecionada" : "Selecionar logo"}
+                {logoUri ? t("create_company.logo_selected") : t("create_company.logo_select")}
               </Text>
             </TouchableOpacity>
             {logoUri && (
               <TouchableOpacity onPress={() => setLogoUri(null)}>
-                <Text style={[styles.removeText, { color: colors.mutedForeground }]}>Remover</Text>
+                <Text style={[styles.removeText, { color: colors.mutedForeground }]}>{t("create_company.logo_remove")}</Text>
               </TouchableOpacity>
             )}
             <Text style={[styles.fieldHint, { color: colors.mutedForeground }]}>
-              PNG, JPG ou WEBP. Pode ser adicionada depois.
+              {t("create_company.logo_hint")}
             </Text>
           </View>
         </View>
@@ -162,11 +164,11 @@ export default function CreateCompanyScreen() {
         {/* Nome */}
         <View style={{ gap: 6 }}>
           <Text style={[styles.fieldLabel, { color: colors.foreground }]}>
-            Nome da empresa <Text style={{ color: "#dc2626" }}>*</Text>
+            {t("create_company.name_label")} <Text style={{ color: "#dc2626" }}>*</Text>
           </Text>
           <TextInput
             style={inputStyle}
-            placeholder="Ex: Vinícola Exemplo"
+            placeholder={t("create_company.name_placeholder")}
             placeholderTextColor={colors.mutedForeground}
             value={name}
             onChangeText={setName}
@@ -177,14 +179,14 @@ export default function CreateCompanyScreen() {
 
         {/* Username */}
         <View style={{ gap: 6 }}>
-          <Text style={[styles.fieldLabel, { color: colors.foreground }]}>Username da página</Text>
+          <Text style={[styles.fieldLabel, { color: colors.foreground }]}>{t("create_company.username_label")}</Text>
           <View style={styles.usernameRow}>
             <View style={[styles.atBox, { backgroundColor: colors.border }]}>
               <Text style={[styles.atText, { color: colors.mutedForeground }]}>@</Text>
             </View>
             <TextInput
               style={[inputStyle, { flex: 1, borderTopLeftRadius: 0, borderBottomLeftRadius: 0 }]}
-              placeholder="nome-da-empresa"
+              placeholder={t("create_company.username_placeholder")}
               placeholderTextColor={colors.mutedForeground}
               value={username}
               onChangeText={v => setUsername(sanitizeUsername(v))}
@@ -194,13 +196,13 @@ export default function CreateCompanyScreen() {
             />
           </View>
           <Text style={[styles.fieldHint, { color: colors.mutedForeground }]}>
-            Letras minúsculas, números, pontos e traços.
+            {t("create_company.username_hint")}
           </Text>
         </View>
 
         {/* Setor */}
         <View style={{ gap: 8 }}>
-          <Text style={[styles.fieldLabel, { color: colors.foreground }]}>Setor</Text>
+          <Text style={[styles.fieldLabel, { color: colors.foreground }]}>{t("create_company.sector_label")}</Text>
           <View style={styles.chipsWrap}>
             {CATEGORIES.map(cat => {
               const active = category === cat;
@@ -227,10 +229,10 @@ export default function CreateCompanyScreen() {
 
         {/* Localização */}
         <View style={{ gap: 6 }}>
-          <Text style={[styles.fieldLabel, { color: colors.foreground }]}>Localização</Text>
+          <Text style={[styles.fieldLabel, { color: colors.foreground }]}>{t("create_company.location_label")}</Text>
           <TextInput
             style={inputStyle}
-            placeholder="Ex: São Paulo, SP"
+            placeholder={t("create_company.location_placeholder")}
             placeholderTextColor={colors.mutedForeground}
             value={location}
             onChangeText={setLocation}
@@ -241,10 +243,10 @@ export default function CreateCompanyScreen() {
 
         {/* Descrição */}
         <View style={{ gap: 6 }}>
-          <Text style={[styles.fieldLabel, { color: colors.foreground }]}>Descrição</Text>
+          <Text style={[styles.fieldLabel, { color: colors.foreground }]}>{t("create_company.bio_label")}</Text>
           <TextInput
             style={[inputStyle, styles.textArea]}
-            placeholder="Descreva sua empresa, missão e diferenciais…"
+            placeholder={t("create_company.bio_placeholder")}
             placeholderTextColor={colors.mutedForeground}
             value={bio}
             onChangeText={setBio}
@@ -255,29 +257,28 @@ export default function CreateCompanyScreen() {
           <Text style={[styles.charCount, { color: colors.mutedForeground }]}>{bio.length}/500</Text>
         </View>
 
-        {/* Website */}
+        {/* Site */}
         <View style={{ gap: 6 }}>
-          <Text style={[styles.fieldLabel, { color: colors.foreground }]}>Website</Text>
+          <Text style={[styles.fieldLabel, { color: colors.foreground }]}>{t("create_company.website_label")}</Text>
           <TextInput
             style={inputStyle}
-            placeholder="https://suaempresa.com.br"
+            placeholder={t("create_company.website_placeholder")}
             placeholderTextColor={colors.mutedForeground}
             value={website}
             onChangeText={setWebsite}
-            keyboardType="url"
             autoCapitalize="none"
-            maxLength={200}
+            keyboardType="url"
             returnKeyType="done"
           />
         </View>
 
         {/* Info banner */}
-        <View style={[styles.infoBanner, { backgroundColor: colors.gold + "12", borderColor: colors.gold + "30" }]}>
-          <Text style={{ fontSize: 18 }}>💡</Text>
+        <View style={[styles.infoBanner, { backgroundColor: colors.gold + "12", borderColor: colors.gold + "40" }]}>
+          <Feather name="info" size={18} color={colors.gold} />
           <View style={{ flex: 1 }}>
-            <Text style={[styles.infoTitle, { color: colors.foreground }]}>Você poderá completar depois</Text>
+            <Text style={[styles.infoTitle, { color: colors.navy }]}>{t("create_company.info_title")}</Text>
             <Text style={[styles.infoDesc, { color: colors.mutedForeground }]}>
-              Após criar, você será redirecionado para as configurações para adicionar equipe, produtos e publicar vagas.
+              {t("create_company.info_desc")}
             </Text>
           </View>
         </View>
@@ -296,7 +297,7 @@ export default function CreateCompanyScreen() {
             onPress={() => router.back()}
             disabled={saving}
           >
-            <Text style={[styles.cancelBtnText, { color: colors.foreground }]}>Cancelar</Text>
+            <Text style={[styles.cancelBtnText, { color: colors.foreground }]}>{t("create_company.cancel_btn")}</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[
@@ -310,7 +311,7 @@ export default function CreateCompanyScreen() {
               <ActivityIndicator size="small" color="#fff" />
             ) : (
               <Text style={[styles.createBtnText, { color: saving || !name.trim() ? colors.mutedForeground : "#fff" }]}>
-                🏢 Criar Página
+                {t("create_company.create_btn")}
               </Text>
             )}
           </TouchableOpacity>
