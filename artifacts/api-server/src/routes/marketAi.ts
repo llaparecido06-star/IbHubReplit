@@ -1897,7 +1897,7 @@ function formatParetoResult(rows: any[], tableName: string): string {
 function formatGenericResult(rows: any[], dimension: string): string {
   if (!rows.length) return "Sem resultados.";
   let unlabeled = 0;
-  const METRIC_KEYS = new Set(["rank", "share_pct", "avg_price_c9l", "volume_cx9l", "fob_usd", "total_fob", "total_cx9l", "pct_acumulado"]);
+  const METRIC_KEYS = new Set(["rank", "share_pct", "avg_price_c9l", "preco_medio_usd", "volume_cx9l", "fob_usd", "total_fob", "total_cx9l", "pct_acumulado"]);
 
   // Purely-numeric strings (e.g. "180687") are customs registration codes
   // stored in MARCA RELATORIO when the brand name was not declared — discard them.
@@ -1927,9 +1927,10 @@ function formatGenericResult(rows: any[], dimension: string): string {
     const isBlank = !str || str === "-" || /^sem especifica/i.test(str) || str === "?";
     if (isBlank) unlabeled++;
     const main  = isBlank ? "Outros (sem especificação na base)" : str;
-    const share = r.share_pct    != null ? `${Number(r.share_pct).toFixed(1)}%` : "";
-    const price = r.avg_price_c9l != null ? `US$ ${Number(r.avg_price_c9l).toFixed(2)}/C9L` : "";
-    const cum   = r.pct_acumulado != null ? `acum. ${Number(r.pct_acumulado).toFixed(1)}%` : "";
+    const share = r.share_pct     != null ? `${Number(r.share_pct).toFixed(1)}%`               : "";
+    const price = r.avg_price_c9l  != null ? `US$ ${Number(r.avg_price_c9l).toFixed(2)}/C9L`   :
+                  r.preco_medio_usd != null ? `US$ ${Number(r.preco_medio_usd).toFixed(2)}/C9L` : "";
+    const cum   = r.pct_acumulado  != null ? `acum. ${Number(r.pct_acumulado).toFixed(1)}%`     : "";
     const extras = [share, price, cum].filter(Boolean).join(" | ");
     return `${i + 1}. ${main}${extras ? ` — ${extras}` : ""}`;
   });
@@ -1949,7 +1950,7 @@ function formatGenericResult(rows: any[], dimension: string): string {
 function allNumericCodes(rows: any[]): boolean {
   if (!rows.length) return false;
   const NUMERIC_CODE_RE = /^\d+$/;
-  const METRIC_KEYS = new Set(["rank", "share_pct", "avg_price_c9l", "volume_cx9l", "fob_usd", "total_fob", "total_cx9l", "pct_acumulado"]);
+  const METRIC_KEYS = new Set(["rank", "share_pct", "avg_price_c9l", "preco_medio_usd", "volume_cx9l", "fob_usd", "total_fob", "total_cx9l", "pct_acumulado"]);
   return rows.every((r: any) => {
     const keys = Object.keys(r);
     const nameKey = "entity" in r ? "entity" : keys.find(k => !METRIC_KEYS.has(k)) ?? keys[0];
