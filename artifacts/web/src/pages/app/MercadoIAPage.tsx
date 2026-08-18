@@ -630,7 +630,7 @@ function MercadoIAPageInner() {
 
   // ── Chat area ──────────────────────────────────────────────────────────────
   const chatArea = (
-    <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", height: isMobile ? "calc(100vh - 130px)" : "calc(100vh - 96px)", backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14, overflow: "hidden" }}>
+    <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", height: isMobile ? "calc(100vh - 130px)" : "calc(100vh - 116px)", backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14, overflow: "hidden" }}>
       {/* Header */}
       <div style={{ padding: "12px 20px", borderBottom: `1px solid ${BORDER}`, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
