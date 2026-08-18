@@ -186,6 +186,7 @@ REVOKE ALL ON FUNCTION market_global_time_series(text,text[],int) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION market_global_time_series(text,text[],int) TO service_role;
 
 -- ── 6) market_global_anos (chamada pelo servidor mas inexistente no banco) ────
+DROP FUNCTION IF EXISTS market_global_anos(text,text);
 CREATE OR REPLACE FUNCTION market_global_anos(
   p_pais_base text DEFAULT NULL,
   p_direcao   text DEFAULT NULL
@@ -202,6 +203,8 @@ REVOKE ALL ON FUNCTION market_global_anos(text,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION market_global_anos(text,text) TO service_role;
 
 -- ── 7) market_global_last_period (a versão atual estoura timeout) ─────────────
+-- A versão antiga tem outro tipo de retorno → precisa DROP antes de recriar
+DROP FUNCTION IF EXISTS market_global_last_period();
 CREATE OR REPLACE FUNCTION market_global_last_period()
 RETURNS TABLE(ano_min int, ano_max int)
 LANGUAGE sql STABLE SET statement_timeout = '120s' AS $$
