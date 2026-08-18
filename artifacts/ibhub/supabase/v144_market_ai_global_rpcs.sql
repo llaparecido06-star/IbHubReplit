@@ -1,0 +1,195 @@
+-- v144_market_ai_global_rpcs.sql
+-- Correções encontradas na verificação das bases da IA de Mercado:
+--
+-- 1) market_brasil_imports_filtered com dimensão 'marca'/'rotulo' estoura o
+--    statement_timeout padrão → a IA fica sem dados e (antes do fix no código)
+--    inventava números. → aumenta o timeout das funções + índices de apoio.
+--
+-- 2) As RPCs da base GLOBAL (market_global_pareto, market_global_filtered,
+--    market_global_time_series) NÃO EXISTEM no banco — só last_period/anos.
+--    → cria as três, compatíveis com os parâmetros que o api-server envia.
+--
+-- Idempotente: pode rodar mais de uma vez.
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- 1) Timeout maior para as funções pesadas do Brasil (e demais paretos)
+-- ═══════════════════════════════════════════════════════════════════════════
+DO $$
+DECLARE r record;
+BEGIN
+  FOR r IN
+    SELECT oid::regprocedure AS sig
+    FROM pg_proc
+    WHERE proname IN (
+      'market_brasil_imports_filtered',
+      'market_brasil_imports_pareto',
+      'market_brasil_imports_aggregates',
+      'market_brasil_imports_distinct_tipos'
+    )
+  LOOP
+    EXECUTE format('ALTER FUNCTION %s SET statement_timeout = ''120s''', r.sig);
+  END LOOP;
+END $$;
+
+-- Índices de apoio (aceleram agregações por ano/marca/região)
+CREATE INDEX IF NOT EXISTS idx_mbi_ano   ON market_brasil_imports ("ANO");
+CREATE INDEX IF NOT EXISTS idx_mbi_marca ON market_brasil_imports ("MARCA RELATORIO");
+CREATE INDEX IF NOT EXISTS idx_mbi_regiao ON market_brasil_imports ("REGIAO");
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- 2) RPCs da base GLOBAL (market_global: 846k linhas)
+--    Colunas reais: "país base" | "IMP/EXP" | "ANO" | "MÊS" | "País de Origem"
+--                   | "FOB US$" | "CX9L" | "Código HTS" | "DESCRICAO HTS"
+-- ═══════════════════════════════════════════════════════════════════════════
+
+-- Helper de cast seguro (colunas podem ser texto)
+CREATE OR REPLACE FUNCTION _mg_num(v text) RETURNS numeric
+LANGUAGE sql IMMUTABLE AS $$
+  SELECT COALESCE(NULLIF(regexp_replace(COALESCE(v,''), '[^0-9.\-]', '', 'g'), '')::numeric, 0)
+$$;
+REVOKE ALL ON FUNCTION _mg_num(text) FROM PUBLIC;
+
+-- ── market_global_pareto ─────────────────────────────────────────────────────
+-- Ranking de países de origem (share do FOB) para um país base / direção.
+CREATE OR REPLACE FUNCTION market_global_pareto(
+  p_direcao   text DEFAULT NULL,
+  p_ano       int  DEFAULT NULL,
+  p_pais_base text DEFAULT NULL,
+  p_top_n     int  DEFAULT 20
+) RETURNS TABLE(entity text, share_pct numeric, volume_cx9l numeric, fob_usd numeric)
+LANGUAGE sql STABLE SET statement_timeout = '120s' AS $$
+  WITH base AS (
+    SELECT "País de Origem" AS origem,
+           _mg_num(("FOB US$")::text) AS fob,
+           _mg_num(("CX9L")::text)    AS cx
+    FROM market_global
+    WHERE (p_direcao   IS NULL OR upper("IMP/EXP") = upper(p_direcao))
+      AND (p_ano       IS NULL OR ("ANO")::int = p_ano)
+      AND (p_pais_base IS NULL OR upper("país base") = upper(p_pais_base))
+  ), agg AS (
+    SELECT origem, SUM(fob) AS fob, SUM(cx) AS cx FROM base GROUP BY origem
+  ), tot AS (
+    SELECT NULLIF(SUM(fob),0) AS t FROM agg
+  )
+  SELECT COALESCE(NULLIF(trim(agg.origem), ''), 'Outros (sem especificação)') AS entity,
+         round(agg.fob / tot.t * 100, 1) AS share_pct,
+         round(agg.cx, 1)  AS volume_cx9l,
+         round(agg.fob, 2) AS fob_usd
+  FROM agg, tot
+  ORDER BY agg.fob DESC
+  LIMIT COALESCE(p_top_n, 20);
+$$;
+REVOKE ALL ON FUNCTION market_global_pareto(text,int,text,int) FROM PUBLIC;
+
+-- ── market_global_filtered ───────────────────────────────────────────────────
+-- Ranking de UMA dimensão com até 2 filtros. Dimensões: pais_origem | pais_base | tipo
+CREATE OR REPLACE FUNCTION market_global_filtered(
+  p_dimension    text,
+  p_ano          int  DEFAULT NULL,
+  p_mes          int  DEFAULT NULL,
+  p_mes_fim      int  DEFAULT NULL,
+  p_top_n        int  DEFAULT 15,
+  p_rank_by      text DEFAULT 'value',
+  p_filter_dim_1 text DEFAULT NULL,
+  p_filter_val_1 text DEFAULT NULL,
+  p_filter_dim_2 text DEFAULT NULL,
+  p_filter_val_2 text DEFAULT NULL
+) RETURNS TABLE(entity text, share_pct numeric, volume_cx9l numeric, fob_usd numeric)
+LANGUAGE plpgsql STABLE SET statement_timeout = '120s' AS $fn$
+DECLARE
+  dim_col text;
+BEGIN
+  dim_col := CASE lower(coalesce(p_dimension,''))
+    WHEN 'pais_origem' THEN 'País de Origem'
+    WHEN 'pais_base'   THEN 'país base'
+    WHEN 'pais_destino'THEN 'país base'
+    WHEN 'importador'  THEN 'país base'   -- global não tem empresas; melhor proxy
+    WHEN 'tipo'        THEN 'DESCRICAO HTS'
+    ELSE NULL END;
+  IF dim_col IS NULL THEN
+    RETURN;  -- dimensão não suportada na base global → sem linhas (o código trata como vazio)
+  END IF;
+
+  RETURN QUERY EXECUTE format($q$
+    WITH base AS (
+      SELECT %I AS ent,
+             _mg_num(("FOB US$")::text) AS fob,
+             _mg_num(("CX9L")::text)    AS cx
+      FROM market_global
+      WHERE ($1 IS NULL OR ("ANO")::int = $1)
+        AND ($2 IS NULL OR ("MÊS")::int >= $2)
+        AND ($3 IS NULL OR ("MÊS")::int <= $3)
+        AND ($4 IS NULL OR $5 IS NULL OR upper((
+              CASE lower($4)
+                WHEN 'pais_origem' THEN "País de Origem"
+                WHEN 'pais_base'   THEN "país base"
+                WHEN 'tipo'        THEN "DESCRICAO HTS"
+                ELSE '' END)::text) LIKE '%%' || upper($5) || '%%')
+        AND ($6 IS NULL OR $7 IS NULL OR upper((
+              CASE lower($6)
+                WHEN 'pais_origem' THEN "País de Origem"
+                WHEN 'pais_base'   THEN "país base"
+                WHEN 'tipo'        THEN "DESCRICAO HTS"
+                ELSE '' END)::text) LIKE '%%' || upper($7) || '%%')
+    ), agg AS (
+      SELECT ent, SUM(fob) AS fob, SUM(cx) AS cx FROM base GROUP BY ent
+    ), tot AS (
+      SELECT NULLIF(SUM(%s),0) AS t FROM agg
+    )
+    SELECT COALESCE(NULLIF(trim(agg.ent::text), ''), 'Outros (sem especificação)'),
+           round(%s / tot.t * 100, 1),
+           round(agg.cx, 1),
+           round(agg.fob, 2)
+    FROM agg, tot
+    ORDER BY %s DESC
+    LIMIT $8
+  $q$,
+    dim_col,
+    CASE WHEN lower(coalesce(p_rank_by,'value')) IN ('volume','cx9l') THEN 'cx' ELSE 'fob' END,
+    CASE WHEN lower(coalesce(p_rank_by,'value')) IN ('volume','cx9l') THEN 'agg.cx' ELSE 'agg.fob' END,
+    CASE WHEN lower(coalesce(p_rank_by,'value')) IN ('volume','cx9l') THEN 'agg.cx' ELSE 'agg.fob' END
+  )
+  USING p_ano, p_mes, p_mes_fim, p_filter_dim_1, p_filter_val_1, p_filter_dim_2, p_filter_val_2, COALESCE(p_top_n, 15);
+END;
+$fn$;
+REVOKE ALL ON FUNCTION market_global_filtered(text,int,int,int,int,text,text,text,text,text) FROM PUBLIC;
+
+-- ── market_global_time_series ────────────────────────────────────────────────
+-- Evolução anual de share por país de origem (top N entidades ou lista dada).
+CREATE OR REPLACE FUNCTION market_global_time_series(
+  p_direcao  text   DEFAULT NULL,
+  p_entities text[] DEFAULT NULL,
+  p_top_n    int    DEFAULT 5
+) RETURNS TABLE(pais_origem text, ano int, share_pct numeric, volume_cx9l numeric)
+LANGUAGE sql STABLE SET statement_timeout = '120s' AS $$
+  WITH base AS (
+    SELECT "País de Origem" AS origem,
+           ("ANO")::int AS ano,
+           _mg_num(("FOB US$")::text) AS fob,
+           _mg_num(("CX9L")::text)    AS cx
+    FROM market_global
+    WHERE (p_direcao IS NULL OR upper("IMP/EXP") = upper(p_direcao))
+  ), tot AS (
+    SELECT ano, NULLIF(SUM(fob),0) AS t FROM base GROUP BY ano
+  ), top_ent AS (
+    SELECT origem FROM base GROUP BY origem ORDER BY SUM(fob) DESC LIMIT COALESCE(p_top_n, 5)
+  ), agg AS (
+    SELECT b.origem, b.ano, SUM(b.fob) AS fob, SUM(b.cx) AS cx
+    FROM base b
+    WHERE (p_entities IS NOT NULL AND upper(b.origem) = ANY(SELECT upper(e) FROM unnest(p_entities) e))
+       OR (p_entities IS NULL AND b.origem IN (SELECT origem FROM top_ent))
+    GROUP BY b.origem, b.ano
+  )
+  SELECT COALESCE(NULLIF(trim(a.origem), ''), 'Outros') AS pais_origem,
+         a.ano,
+         round(a.fob / t.t * 100, 1) AS share_pct,
+         round(a.cx, 1) AS volume_cx9l
+  FROM agg a JOIN tot t USING (ano)
+  ORDER BY a.origem, a.ano;
+$$;
+REVOKE ALL ON FUNCTION market_global_time_series(text,text[],int) FROM PUBLIC;
+
+-- Índices de apoio da base global
+CREATE INDEX IF NOT EXISTS idx_mg_pais_base ON market_global ("país base");
+CREATE INDEX IF NOT EXISTS idx_mg_impexp    ON market_global ("IMP/EXP");
+CREATE INDEX IF NOT EXISTS idx_mg_ano       ON market_global ("ANO");

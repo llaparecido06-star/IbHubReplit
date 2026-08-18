@@ -1329,6 +1329,11 @@ async function buildParetoContext(tableName: string, filtros: SessionFiltros): P
         dim1 = "exportador";   label1 = "Top exportadores (por volume)";
         dim2 = "pais_destino"; label2 = "Top países de destino (por volume)";
         baseParams = { p_ano: period.anoMin ?? null, p_top_n: 15, p_rank_by: "value" };
+      } else if (tableName === "market_global") {
+        // Base global: não tem empresas — dimensões são países
+        dim1 = "pais_base";   label1 = "Top países (base) por FOB";
+        dim2 = "pais_origem"; label2 = "Top países de origem (por FOB)";
+        baseParams = { p_ano: period.anoMin ?? null, p_top_n: 15, p_rank_by: "value" };
       } else {
         // IMP tables: entity = importador, geographic = pais_origem
         dim1 = "importador";  label1 = "Top importadores (por volume)";
