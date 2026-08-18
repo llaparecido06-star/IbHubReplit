@@ -1643,9 +1643,20 @@ async function queryGenericBrasilTool(toolName: string, args: any, tableName: st
     // Direct queryFilteredData doesn't know about these mappings and fails with
     // "column IMPORTADOR does not exist" etc.
     if (tableName === "market_brasil_imports") {
+      // Normalize filter dim: the model sometimes uses "importador" (natural language)
+      // but the brasil table maps both "importador" and "distribuidor" → "PROVÁVEL DISTRIBUIDOR".
+      // Also normalize target_dim: "marca" → "rotulo" consistent with get_filtered_data redirect.
+      const normalizeFilterDim = (dim: string | undefined) => {
+        if (!dim) return dim;
+        if (dim === "importador") return "distribuidor";
+        return dim;
+      };
+      const rawFilters = args.filter_dim
+        ? [{ dim: normalizeFilterDim(args.filter_dim as string) as string, val: args.filter_val as string }]
+        : (Array.isArray(args.filters) ? (args.filters as Array<{ dim: string; val: string }>).map(f => ({ ...f, dim: normalizeFilterDim(f.dim) as string })) : []);
       return await dispatchTool("get_filtered_data", {
         dimension: args.target_dim ?? args.dim,
-        filters: args.filter_dim ? [{ dim: args.filter_dim, val: args.filter_val }] : [],
+        filters: rawFilters,
         ano: args.ano,
         mes: args.mes,
         mes_fim: args.mes_fim,
