@@ -371,7 +371,7 @@ function MercadoIAPageInner() {
   useEffect(() => { loadSessions(); }, [loadSessions]);
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
 
-  const sendFeedback = useCallback(async (msg: ChatMessage, allMsgs: ChatMessage[]) => {
+  const sendFeedback = useCallback(async (msg: ChatMessage, allMsgs: ChatMessage[], type: "positive" | "negative" = "negative") => {
     if (feedbackSent.has(msg.id)) return;
     setFeedbackSent(prev => { const s = new Set(prev); s.add(msg.id); return s; });
     const idx = allMsgs.findIndex(m => m.id === msg.id);
@@ -380,7 +380,7 @@ function MercadoIAPageInner() {
       await authedFetch(`${api}/market-ai/feedback`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ session_id: sessionId, question: prevQuestion, ai_response: msg.content }),
+        body: JSON.stringify({ session_id: sessionId, question: prevQuestion, ai_response: msg.content, type }),
       });
     } catch { /* ignore — feedback is best-effort */ }
   }, [feedbackSent, sessionId, api, authedFetch]);
@@ -751,13 +751,24 @@ function MercadoIAPageInner() {
                         </div>
                       )}
                     </div>
-                    <button
-                      onClick={() => sendFeedback(msg, messages)}
-                      title="Resposta incorreta — enviar feedback"
-                      style={{ marginTop: 4, background: "none", border: "none", cursor: feedbackSent.has(msg.id) ? "default" : "pointer", padding: "2px 6px", fontSize: 13, color: feedbackSent.has(msg.id) ? "#10b981" : MUTED, opacity: feedbackSent.has(msg.id) ? 1 : 0.6 }}
-                    >
-                      {feedbackSent.has(msg.id) ? "✓ obrigado" : "👎"}
-                    </button>
+                    <div style={{ display: "flex", alignItems: "center", gap: 2, marginTop: 4 }}>
+                      {feedbackSent.has(msg.id) ? (
+                        <span style={{ fontSize: 12, color: "#10b981", padding: "2px 6px" }}>✓ obrigado</span>
+                      ) : (
+                        <>
+                          <button
+                            onClick={() => sendFeedback(msg, messages, "positive")}
+                            title="Resposta correta — boa resposta"
+                            style={{ background: "none", border: "none", cursor: "pointer", padding: "2px 6px", fontSize: 13, opacity: 0.5 }}
+                          >👍</button>
+                          <button
+                            onClick={() => sendFeedback(msg, messages, "negative")}
+                            title="Resposta incorreta — enviar feedback"
+                            style={{ background: "none", border: "none", cursor: "pointer", padding: "2px 6px", fontSize: 13, opacity: 0.5 }}
+                          >👎</button>
+                        </>
+                      )}
+                    </div>
                   </div>
               }
             </div>

@@ -599,23 +599,44 @@ function MarketAIScreenInner() {
                 </View>
               </View>
               {msg.role === "assistant" && (
-                <TouchableOpacity
-                  onPress={() => {
-                    if (feedbackSent.has(msg.id)) return;
-                    setFeedbackSent(prev => { const s = new Set(prev); s.add(msg.id); return s; });
-                    const prevQ = index > 0 ? messages[index - 1]?.content ?? "" : "";
-                    guardedFetch(`${API_URL}/market-ai/feedback`, {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json", Authorization: `Bearer ${session?.access_token}` },
-                      body: JSON.stringify({ session_id: sessionId, question: prevQ, ai_response: msg.content }),
-                    }).catch(() => {});
-                  }}
-                  style={{ alignSelf: "flex-start", marginLeft: 36, marginTop: 2, paddingVertical: 3, paddingHorizontal: 8 }}
-                >
-                  <Text style={{ fontSize: 12, color: feedbackSent.has(msg.id) ? "#10b981" : "rgba(255,255,255,0.3)" }}>
-                    {feedbackSent.has(msg.id) ? "✓ obrigado" : "👎"}
-                  </Text>
-                </TouchableOpacity>
+                <View style={{ flexDirection: "row", alignItems: "center", marginLeft: 36, marginTop: 2 }}>
+                  {feedbackSent.has(msg.id) ? (
+                    <Text style={{ fontSize: 12, color: "#10b981", paddingVertical: 3, paddingHorizontal: 8 }}>✓ obrigado</Text>
+                  ) : (
+                    <>
+                      <TouchableOpacity
+                        onPress={() => {
+                          if (feedbackSent.has(msg.id)) return;
+                          setFeedbackSent(prev => { const s = new Set(prev); s.add(msg.id); return s; });
+                          const prevQ = index > 0 ? messages[index - 1]?.content ?? "" : "";
+                          guardedFetch(`${API_URL}/market-ai/feedback`, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json", Authorization: `Bearer ${session?.access_token}` },
+                            body: JSON.stringify({ session_id: sessionId, question: prevQ, ai_response: msg.content, type: "positive" }),
+                          }).catch(() => {});
+                        }}
+                        style={{ paddingVertical: 3, paddingHorizontal: 8 }}
+                      >
+                        <Text style={{ fontSize: 12, color: "rgba(255,255,255,0.3)" }}>👍</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => {
+                          if (feedbackSent.has(msg.id)) return;
+                          setFeedbackSent(prev => { const s = new Set(prev); s.add(msg.id); return s; });
+                          const prevQ = index > 0 ? messages[index - 1]?.content ?? "" : "";
+                          guardedFetch(`${API_URL}/market-ai/feedback`, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json", Authorization: `Bearer ${session?.access_token}` },
+                            body: JSON.stringify({ session_id: sessionId, question: prevQ, ai_response: msg.content, type: "negative" }),
+                          }).catch(() => {});
+                        }}
+                        style={{ paddingVertical: 3, paddingHorizontal: 8 }}
+                      >
+                        <Text style={{ fontSize: 12, color: "rgba(255,255,255,0.3)" }}>👎</Text>
+                      </TouchableOpacity>
+                    </>
+                  )}
+                </View>
               )}
             </View>
           )}

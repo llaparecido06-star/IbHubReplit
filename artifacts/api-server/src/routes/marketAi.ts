@@ -194,13 +194,18 @@ function mergeCountryRows(rows: any[]): any[] {
 
 function containsAbsoluteNumbers(text: string): boolean {
   if (!text) return false;
-  // Detect absolute monetary values or large quantities
+  // Only block values that clearly represent absolute totals, NOT unit prices.
+  // Unit prices (US$ 45,67/C9L, R$ 120,00/garrafa) must pass through freely.
+  // Absolute totals have 2+ thousands-separator groups (millions+).
   const patterns = [
-    /US\$\s*[\d,.]+/i,
-    /USD\s*[\d,.]+/i,
-    /R\$\s*[\d,.]+/i,
-    /\bFOB\s+[\d,.]+/i,
-    /\b\d{1,3}[.,]\d{3}[.,]\d{3}\b/, // numbers with two thousands separators: 1.234.567 or 1,234,567
+    // Monetary values in the millions: US$ 1.234.567 but NOT US$ 45.67 or US$ 1.234
+    /US\$\s*\d{1,3}(?:[.,]\d{3}){2,}/i,
+    /USD\s*\d{1,3}(?:[.,]\d{3}){2,}/i,
+    /R\$\s*\d{1,3}(?:[.,]\d{3}){2,}/i,
+    /\bFOB\s+\d{1,3}(?:[.,]\d{3}){2,}/i,
+    // Plain large numbers with two thousands separators: 1.234.567 or 1,234,567
+    /\b\d{1,3}[.,]\d{3}[.,]\d{3}\b/,
+    // Physical quantity expressions
     /\b\d+[\s]?mil\s+caixas?\b/i,
     /\b\d+[\s]?milhões?\s+de\s+litros?\b/i,
   ];
@@ -2109,8 +2114,8 @@ router.get("/market-ai/sessions/:id", async (req: Request, res: Response): Promi
 router.post("/market-ai/feedback", async (req: Request, res: Response): Promise<void> => {
   const userId = await getUserId(req, res);
   if (!userId) return;
-  const { session_id, question, ai_response } = req.body as {
-    session_id?: string; question?: string; ai_response?: string;
+  const { session_id, question, ai_response, type } = req.body as {
+    session_id?: string; question?: string; ai_response?: string; type?: string;
   };
   try {
     await supabaseAdmin.from("market_ai_feedback" as any).insert({
@@ -2118,6 +2123,7 @@ router.post("/market-ai/feedback", async (req: Request, res: Response): Promise<
       session_id:  session_id ?? null,
       question:    (question ?? "").slice(0, 2000),
       ai_response: (ai_response ?? "").slice(0, 10000),
+      type:        type === "positive" ? "positive" : "negative",
     });
     res.json({ ok: true });
   } catch {
