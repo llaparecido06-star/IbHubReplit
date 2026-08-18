@@ -200,7 +200,7 @@ function containsAbsoluteNumbers(text: string): boolean {
     /USD\s*[\d,.]+/i,
     /R\$\s*[\d,.]+/i,
     /\bFOB\s+[\d,.]+/i,
-    /\b\d{4,}[\s.]?\d{3}\b/, // large numbers like 1.234.567
+    /\b\d{1,3}[.,]\d{3}[.,]\d{3}\b/, // numbers with two thousands separators: 1.234.567 or 1,234,567
     /\b\d+[\s]?mil\s+caixas?\b/i,
     /\b\d+[\s]?milhões?\s+de\s+litros?\b/i,
   ];
@@ -2330,12 +2330,19 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         aiAnswer = fallback.choices[0].message.content ?? "Não consegui sintetizar uma resposta. Tente reformular a pergunta.";
       }
 
+      // Sempre salvar sessão antes de retornar — garante que o histórico esteja correto na próxima mensagem
+      finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+
       if (containsAbsoluteNumbers(aiAnswer)) {
-        res.json({ answer: "Não consigo divulgar valores absolutos. Por favor, pergunte sobre market share (%) ou preços médios por unidade.", suggestions: [], session_id: session_id ?? null, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
+        const blockedMsg = "Não consigo divulgar valores absolutos. Por favor, pergunte sobre market share (%) ou preços médios por unidade.";
+        await saveMessages(finalSessionId, question, blockedMsg);
+        res.json({ answer: blockedMsg, suggestions: [], session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
         return;
       }
 
-      finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+      if (!aiAnswer) {
+        aiAnswer = "Não consegui gerar uma resposta para essa pergunta. Tente reformulá-la.";
+      }
       await saveMessages(finalSessionId, question, aiAnswer);
       if (usedTools) {
         const { credits_remaining, credits_total } = await consumeIaCredit(userId);
@@ -2399,12 +2406,19 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         aiAnswer = fallback.choices[0].message.content ?? "Não consegui sintetizar uma resposta. Tente reformular a pergunta.";
       }
 
+      // Sempre salvar sessão antes de retornar
+      finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+
       if (containsAbsoluteNumbers(aiAnswer)) {
-        res.json({ answer: "Não consigo divulgar valores absolutos. Por favor, pergunte sobre market share (%) ou preços médios.", suggestions: [], session_id: session_id ?? null, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
+        const blockedMsg = "Não consigo divulgar valores absolutos. Por favor, pergunte sobre market share (%) ou preços médios.";
+        await saveMessages(finalSessionId, question, blockedMsg);
+        res.json({ answer: blockedMsg, suggestions: [], session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
         return;
       }
 
-      finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+      if (!aiAnswer) {
+        aiAnswer = "Não consegui gerar uma resposta para essa pergunta. Tente reformulá-la.";
+      }
       await saveMessages(finalSessionId, question, aiAnswer);
       if (usedTools) {
         const { credits_remaining, credits_total } = await consumeIaCredit(userId);
@@ -2531,14 +2545,22 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       aiAnswer = fallback.choices[0].message.content ?? "Não consegui sintetizar uma resposta. Tente reformular a pergunta.";
     }
 
+    // Sempre salvar sessão antes de retornar — garante histórico correto na próxima mensagem
+    finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+
     // Guarda 4: filtro de números absolutos
     if (containsAbsoluteNumbers(aiAnswer)) {
-      res.json({ answer: "Não consigo divulgar volumes ou valores absolutos. Por favor, pergunte sobre market share (%) ou preços médios.", suggestions: [], session_id: session_id ?? null, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
+      const blockedMsg = "Não consigo divulgar volumes ou valores absolutos. Por favor, pergunte sobre market share (%) ou preços médios.";
+      await saveMessages(finalSessionId, question, blockedMsg);
+      res.json({ answer: blockedMsg, suggestions: [], session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
       return;
     }
 
-    // Save and respond
-    finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+    // Guard contra resposta vazia — não salvar string vazia no histórico
+    if (!aiAnswer) {
+      aiAnswer = "Não consegui gerar uma resposta para essa pergunta. Tente reformulá-la.";
+    }
+
     await saveMessages(finalSessionId, question, aiAnswer);
 
     if (usedTools) {
