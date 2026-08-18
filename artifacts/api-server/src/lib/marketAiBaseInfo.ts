@@ -118,8 +118,8 @@ export interface BaseProfile {
 
 export const BASE_PROFILE: Record<string, BaseProfile> = {
   market_brasil_imports: {
-    descricao: "Importações de vinho do Brasil, embarque a embarque (fonte aduaneira).",
-    dimensoes: ["ano", "mês", "NCM (descrição)", "país de origem", "país de aquisição", "continente", "marca", "uva", "tipo", "região", "subregião", "segmentação de preço (FOB/C9L)", "provável distribuidor", "tipo de espumante"],
+    descricao: "Importações de vinhos, espumantes e champagnes. Fonte Ideal.BI.",
+    dimensoes: ["ano", "mês", "NCM (descrição)", "país de origem", "continente", "marca", "uva", "tipo", "região", "subregião", "segmentação de preço (FOB/C9L)", "provável distribuidor", "tipo de espumante"],
     metricas: ["FOB US$", "caixas 9L (C9L)", "garrafas", "litros", "preço médio US$/C9L"],
   },
   market_global: {
