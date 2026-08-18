@@ -1,0 +1,52 @@
+# IA de Mercado — Observabilidade, Custos e Diagnóstico
+
+> Onde olhar quando "a IA respondeu errado", quanto isso custa, e o que ainda não é medido.
+
+## 1. O que já existe (fontes de sinal)
+
+| Fonte | O que registra | Onde |
+|---|---|---|
+| `market_ai_sessions` / `market_ai_messages` | Toda conversa e toda mensagem (pergunta + resposta) | Tabelas Supabase (RLS: usuário vê só as suas; service_role vê tudo) |
+| `market_ai_missed_searches` | Perguntas que a IA não conseguiu atender (buscas perdidas) — **ouro para roadmap de bases** | Tabela Supabase (leitura só via service_role/admin) |
+| `ai_credit_usage_log` | Cada débito de crédito (`credit_type: "market_ia"`, 1 por mensagem) — proxy direto de volume de uso | Tabela Supabase |
+| Logs do workflow API Server | Erros de RPC, exceções do pipeline, status HTTP | Console do workflow `artifacts/api-server` (dev) / logs do deployment (produção) |
+| HTTP 402 | Usuários batendo no teto de créditos | Visível nos logs do servidor |
+
+## 2. Roteiro de diagnóstico: "a IA respondeu errado"
+
+1. **Localizar a conversa**: buscar em `market_ai_messages` pela `session_id` do usuário (via admin/service_role) e ler pergunta + resposta exatas.
+2. **Classificar o erro**:
+   - **Números errados** → provável RPC/cast. Rodar a RPC manualmente no SQL Editor com os mesmos parâmetros e comparar. Checar se há migration pendente no ambiente (ver `ia-de-mercado-migrations.md` §4).
+   - **Dimensão/ferramenta errada** → prompt. Conferir a regra correspondente em `ia-de-mercado-logica-de-resposta.md` e o doc da base em `docs/bases/`.
+   - **Idioma errado** → regra de espanhol default das bases hispânicas.
+   - **"function does not exist" nos logs** → migration não aplicada naquele ambiente.
+   - **Resposta vazia/dado sumido** → verificar carga do período (ver `ia-de-mercado-operacao-de-dados.md` §3) e a armadilha do `NULLIF` → 0.
+3. **Reproduzir** com a mesma pergunta numa conta de teste antes e depois de qualquer correção (usar o roteiro de `ia-de-mercado-qa-regressao.md`).
+
+## 3. Custos de IA (OpenAI)
+
+- As chamadas usam o proxy Replit AI Integrations (`AI_INTEGRATIONS_OPENAI_*`) — o custo aparece na fatura Replit, não num dashboard OpenAI próprio.
+- **Não há hoje registro de tokens por conversa** no banco. O melhor proxy de custo disponível é `ai_credit_usage_log` (nº de mensagens) × custo médio estimado por mensagem.
+- Perguntas que disparam relatórios (5+ chamadas de ferramenta) custam várias vezes mais tokens que perguntas simples — o crédito cobrado do usuário é o mesmo (1). Vale monitorar a proporção.
+
+## 4. Métricas que valem acompanhamento periódico
+
+```sql
+-- Volume de uso por dia
+SELECT DATE(created_at), COUNT(*) FROM ai_credit_usage_log
+WHERE credit_type = 'market_ia' GROUP BY 1 ORDER BY 1 DESC;
+
+-- Buscas perdidas mais frequentes (demanda reprimida)
+SELECT query, COUNT(*) FROM market_ai_missed_searches
+GROUP BY 1 ORDER BY 2 DESC LIMIT 20;
+
+-- Usuários que zeraram créditos (candidatos a pacote avulso)
+SELECT COUNT(*) FROM ai_ia_credits WHERE credits_remaining = 0;
+```
+
+## 5. O que NÃO existe ainda (pendências de inspeção)
+
+- [ ] **Log de tool-calls**: registrar em `market_ai_messages` (ou tabela própria) quais ferramentas/RPCs foram chamadas com quais parâmetros em cada resposta — hoje o diagnóstico de "número errado" exige reproduzir manualmente.
+- [ ] **Tokens/custo por mensagem**: gravar `usage` retornado pela API a cada chamada.
+- [ ] **Alerta de erro**: nenhum alerta ativo para picos de 5xx ou de "function does not exist" — depende de alguém olhar o log.
+- [ ] **Latência**: tempo de resposta do pipeline não é medido nem armazenado.

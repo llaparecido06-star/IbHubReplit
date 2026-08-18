@@ -1,0 +1,61 @@
+# IA de Mercado — Segurança: RPCs, RLS e Modelo de Acesso
+
+> Consolidação do modelo de acesso ao dado analítico. Princípio: **o cliente nunca toca as tabelas de mercado — todo acesso passa pelo API server (service_role)**.
+
+## 1. Modelo em camadas
+
+```
+App (usuário autenticado)
+   │  JWT
+   ▼
+API Server (artifacts/api-server) — valida usuário, cobra crédito
+   │  service_role (supabaseAdmin)
+   ▼
+RPCs SECURITY DEFINER  ──►  Tabelas analíticas (sem RLS, sem acesso direto)
+```
+
+- O app **não** consulta `market_brasil_imports`, `EXP_*`, `IMP_*`, `market_global`, `market_brasil_retail` — nem poderia: nenhuma policy concede acesso a `authenticated`/`anon`.
+- Quem decide o que o usuário pode ver (e cobra o crédito) é o API server, antes de chamar qualquer RPC.
+
+## 2. RPCs de mercado
+
+Padrão aplicado de v92 em diante (pareto, filtered, aggregates, distinct, séries etc.):
+
+```sql
+CREATE OR REPLACE FUNCTION market_ai_... (...) ... SECURITY DEFINER ...;
+REVOKE ALL ON FUNCTION market_ai_...(...) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION market_ai_...(...) TO service_role;
+```
+
+- **SECURITY DEFINER**: a função roda com privilégios do dono e lê tabelas sem RLS — por isso o REVOKE é vital.
+- **Somente `service_role`** tem EXECUTE. Não existe (e não deve existir sem decisão explícita) `GRANT TO authenticated` em RPC de mercado.
+- ⚠️ **Toda `CREATE OR REPLACE` reseta os grants para PUBLIC.** O par REVOKE/GRANT precisa ser repetido em cada migration que recria a função — esquecer isso já causou erro 42501 e é o risco nº 1 de exposição acidental.
+
+## 3. RLS por grupo de tabela
+
+| Grupo | RLS | Policies |
+|---|---|---|
+| Tabelas analíticas (`market_brasil_imports`, `EXP_*`, `IMP_*`, `market_global`, `market_brasil_retail`) | **Sem RLS** | Nenhuma — acesso exclusivo via service_role/RPCs. Habilitar RLS nelas sem policies quebraria as RPCs? Não: SECURITY DEFINER contorna RLS; mas manter o padrão atual documentado |
+| `ai_ia_credits` | ✅ (v89) | Usuário lê o próprio saldo; escrita só service_role |
+| `market_ai_sessions` / `market_ai_messages` | ✅ (v89) | Usuário gerencia só as próprias sessões/mensagens |
+| `market_ai_missed_searches` | ✅ (v89) | Acesso de `authenticated` **negado** explicitamente; só service_role |
+
+## 4. Superfícies de exposição a vigiar
+
+1. **Grants resetados** (§2) — checagem periódica:
+   ```sql
+   SELECT p.proname, pg_get_userbyid(p.proowner) AS owner,
+          array_to_string(p.proacl::text[], ', ') AS acl
+   FROM pg_proc p
+   WHERE p.proname LIKE 'market_ai%' OR p.proname LIKE 'market_brasil%';
+   ```
+   Qualquer ACL contendo `=X/` para PUBLIC em função SECURITY DEFINER é incidente.
+2. **Dados financeiros de BI**: a lista de exportadores (`bi-search`) devolve só `id, name, origem_exportador`; o financeiro (`bi_exportadores_financeiro`) só sai via endpoint de reveal com débito de crédito. Qualquer endpoint novo que selecione dessas tabelas precisa manter essa separação.
+3. **Colunas restritas do retail**: o prompt limita os campos expostos (lista em `docs/bases/retail.md`); mudanças no prompt não podem vazar colunas fora da lista.
+4. **Chave service_role**: vive só no API server (`SUPABASE_SERVICE_ROLE_KEY`); nunca em código de app/Expo (`EXPO_PUBLIC_*`).
+
+## 5. Pendências de inspeção
+
+- [ ] Automatizar a checagem de ACLs do §4.1 (ex: passo de validação após cada migration).
+- [ ] Avaliar habilitar RLS "deny-all" nas tabelas analíticas como defesa em profundidade (SECURITY DEFINER continua funcionando; bloqueia acesso acidental por policy futura permissiva demais).
+- [ ] Documentar no template de migration o par REVOKE/GRANT como bloco obrigatório (já citado em `ia-de-mercado-migrations.md` §5).

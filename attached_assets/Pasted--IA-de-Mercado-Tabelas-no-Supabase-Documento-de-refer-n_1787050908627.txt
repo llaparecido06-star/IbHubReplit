@@ -1,0 +1,597 @@
+# IA de Mercado — Tabelas no Supabase
+
+> Documento de referência: schema real de cada tabela vinculada à IA de Mercado.  
+> Os nomes de coluna são exatamente como aparecem no banco (case-sensitive, aspas duplas obrigatórias no SQL quando houver espaços ou maiúsculas).  
+> Atualizado: agosto 2026.
+
+---
+
+## Índice
+
+| Tabela | Tipo | Direção | País |
+|---|---|---|---|
+| [`market_brasil_imports`](#1-market_brasil_imports) | Dados financeiros | Importação | Brasil |
+| [`EXP_BRASIL`](#2-exp_brasil) | Dados financeiros | Exportação | Brasil |
+| [`EXP_ARGENTINA`](#3-exp_argentina) | Dados financeiros | Exportação | Argentina |
+| [`EXP_CHILE`](#4-exp_chile) | Dados financeiros | Exportação | Chile |
+| [`EXP_URUGUAI`](#5-exp_uruguai) | Dados financeiros | Exportação | Uruguai |
+| [`IMP_COLOMBIA`](#6-imp_colombia) | Dados financeiros | Importação | Colômbia |
+| [`IMP_EQUADOR`](#7-imp_equador) | Dados financeiros | Importação | Equador |
+| [`IMP_MEXICO`](#8-imp_mexico) | Dados financeiros | Importação | México |
+| [`IMP_PANAMA`](#9-imp_panama) | Dados financeiros | Importação | Panamá |
+| [`IMP_PERU`](#10-imp_peru) | Dados financeiros | Importação | Peru |
+| [`IMP_REPDOMINICANA`](#11-imp_repdominicana) | Dados financeiros | Importação | Rep. Dominicana |
+| [`wine_imports`](#12-wine_imports) | Catálogo de marcas | Importação | Multi-país |
+| [`market_global`](#13-market_global) | Dados financeiros globais | Importação e Exportação | Multi-país |
+| [`market_ai_sessions`](#14-market_ai_sessions--market_ai_messages) | App | — | — |
+| [`market_ai_messages`](#14-market_ai_sessions--market_ai_messages) | App | — | — |
+| [`market_ai_missed_searches`](#15-market_ai_missed_searches) | App (admin) | — | — |
+| [`ai_ia_credits`](#16-ai_ia_credits) | App | — | — |
+
+---
+
+## 1. `market_brasil_imports`
+
+**Origem:** Dados alfandegários brasileiros (MDIC/ComexStat) com enriquecimento comercial da Ideal.BI.  
+**Direção:** Importação → Brasil.  
+**Observação:** Tabela mais completa. Única com dados de varejo (preço, segmento retail, distribuição).
+
+### Colunas financeiras e de volume
+
+| Coluna | Tipo | Descrição |
+|---|---|---|
+| `"FOB US$"` | numeric | Valor FOB em dólares — métrica principal de volume financeiro |
+| `"C9L"` | numeric | Volume em caixas de 9 litros — usado para calcular preço médio |
+| `"IMP 24 MESES"` | numeric/text | Valor total importado pelo varejista nos últimos 24 meses — usado internamente |
+| `"GARRAFAS"` | numeric/text | Quantidade de garrafas — divisor para `IMP 24 MESES / GARRAFAS = preço por garrafa` |
+| `"PRECO RETAIL"` | text | Preço de tabela do varejista (fallback quando IMP 24 MESES indisponível) |
+| `"SEG PRECO RETAIL"` | text | Segmento de preço no varejo (Economy / Premium / Ultra Premium…) |
+| `"SEG PREÇO FOB / C9L"` | text | Segmento de preço por caixa (calculado sobre FOB) |
+
+### Colunas de produto e identidade
+
+| Coluna | Tipo | Descrição |
+|---|---|---|
+| `"DESCRICAO_NCM"` | text | Classificação fiscal (Champagne / Espumantes / Vinhos Finos / etc.) — usada como filtro de produto |
+| `"MARCA RELATORIO"` | text | Marca consolidada para relatórios (entidade principal do Pareto) |
+| `"MARCA COMPLETA"` | text | Nome do rótulo — identidade exata da garrafa |
+| `"MARCA"` | text | Nome da marca comercial |
+| `"DESCRICAO COMPLETA"` | text | Descrição completa do produto para exibição ao usuário |
+| `"TIPO"` | text | Tipo de vinho: Tinto / Branco / Rosé / Espumante |
+| `"TIPO ESPUMANTES"` | text | Subcategoria de espumantes (Champagne / Cava / Prosecco / Espumante…) |
+| `"UVA"` | text | Uva/cepa principal |
+| `"LITRO / GF"` | text/numeric | Formato da garrafa (0.375 / 0.75 / 1.5 / 3.0 L) |
+| `"TAM. GARRAFA"` | text | Tamanho da garrafa (texto descritivo) |
+| `"FINO / MESA"` | text | Classificação fino ou mesa |
+
+### Colunas geográficas e de canal
+
+| Coluna | Tipo | Descrição |
+|---|---|---|
+| `"PAIS ORIGEM"` | text | País de origem do vinho |
+| `"REGIAO"` | text | Região produtora |
+| `"SUBREGIAO"` | text | Sub-região produtora |
+| `"CONTINENTE"` | text | Continente de origem |
+| `"PROVÁVEL DISTRIBUIDOR"` | text | Importador/distribuidor estimado |
+| `"DISTRIBUIÇÃO"` | text | Canal de distribuição (Distribuidor / Supermercado / VCT) |
+
+### Colunas temporais
+
+| Coluna | Tipo | Descrição |
+|---|---|---|
+| `"ANO"` | integer | Ano do registro |
+| `"MÊS"` | text/integer | Mês do registro (1–12 como inteiro) |
+
+### RLS e acesso
+
+- RLS habilitado.
+- `service_role`: acesso total (todas as RPCs usam este role).
+- `authenticated`: leitura direta (para buscas de produtos no BI Reveal).
+
+### RPCs vinculadas
+
+| RPC | Função |
+|---|---|
+| `market_brasil_imports_pareto` | Pareto multi-eixo (13 dimensões) |
+| `market_brasil_imports_aggregates` | Preço médio e total FOB por dimensão |
+| `market_brasil_imports_avg_price` | Preço médio FOB/C9L por entidade |
+| `market_brasil_imports_filtered` | Query filtrada para o chat da IA |
+| `market_brasil_imports_distinct_tipos` | Categorias distintas (DESCRICAO_NCM) |
+| `market_brasil_imports_series` | Séries temporais por dimensão |
+| `market_brasil_imports_trending` | Marcas em tendência de alta/baixa |
+| `market_brasil_imports_opportunities` | Lacunas de mercado |
+| `market_brasil_imports_cross` | Cruzamento de duas dimensões |
+| `market_brasil_imports_entity_rank` | Rank de uma entidade específica |
+| `market_brasil_imports_seasonality` | Padrão sazonal por mês |
+
+---
+
+## 2. `EXP_BRASIL`
+
+**Origem:** Dados alfandegários de exportação brasileira (MDIC).  
+**Direção:** Exportação → Mundo (Brasil como origem).  
+**Nome case-sensitive:** aspas duplas obrigatórias em todo SQL — `"EXP_BRASIL"`.
+
+### Colunas
+
+| Coluna | Tipo SQL | Descrição | Observação |
+|---|---|---|---|
+| `"FOB U$S"` | numeric | Valor FOB em dólares | Coluna numérica direta |
+| `"CX-9L"` | text/numeric | Volume em caixas 9L | `NULLIF(TRIM())::numeric` |
+| `"DESTINO"` | text | País de destino | Entidade principal do Pareto |
+| `"TIPO"` | text | Tipo de produto (Tinto / Branco / Espumante…) | Filtro de produto |
+| `"SEG PRECO"` | text | Segmento de preço |  |
+| `"ESTADO"` | text | Estado brasileiro de origem |  |
+| `"PORTO"` | text | Porto de saída |  |
+| `"MES"` | text | Mês (nome abreviado em PT) | `_mes_num("MES")` → inteiro |
+| `"ANO"` | integer | Ano |  |
+
+### RLS e acesso
+
+- Sem RLS explícito no código de migração (tabela criada por import direto).
+- Acessível apenas via RPCs com `SECURITY DEFINER` — `service_role` somente.
+
+### RPCs vinculadas
+
+`market_ai_pareto_exp_brasil` · `market_ai_aggregates_exp_brasil` · `market_ai_filtered_exp_brasil` · `market_ai_distinct_tipos_exp_brasil`
+
+---
+
+## 3. `EXP_ARGENTINA`
+
+**Origem:** Dados alfandegários de exportação da Argentina (INAL/SENASA).  
+**Direção:** Exportação → Mundo (Argentina como origem).
+
+### Colunas
+
+| Coluna | Tipo SQL | Descrição | Observação |
+|---|---|---|---|
+| `"U$S FOB"` | text | Valor FOB em dólares | **text** — `NULLIF(TRIM(REPLACE(col,',','.')),'')::numeric` |
+| `"C9L"` | text | Volume em caixas 9L | `NULLIF(TRIM())::numeric` |
+| `"Exportador"` | text | Empresa exportadora | Entidade principal |
+| `"País de Destino"` | text | País de destino |  |
+| `"TIPO"` | text | Tipo de produto | Filtro de produto |
+| `"SEG PREÇO"` | text | Segmento de preço (com acento) |  |
+| `"GARRAFA"` | text | Formato/tamanho da garrafa |  |
+| `"Data"` | text | Data do registro | `_mes_num("Data")` extrai o mês |
+| `"ANO"` | text | Ano | **text com valores não-numéricos** (ex: `"L - DEC"`) — `NULLIF(TRIM())::int` |
+
+### ⚠️ Atenções
+
+- `"ANO"` é `text` e pode conter valores não-numéricos — sempre usar `NULLIF(TRIM("ANO"::text),'')::int`.
+- `"U$S FOB"` usa vírgula como separador decimal em alguns registros — `REPLACE(col,',','.')` antes do cast.
+- O filtro temporal de ano é feito **dentro do RPC**, não via query JS (`PERIOD_COLUMN = ""`).
+
+### RPCs vinculadas
+
+`market_ai_pareto_exp_argentina` · `market_ai_aggregates_exp_argentina` · `market_ai_filtered_exp_argentina` · `market_ai_distinct_tipos_exp_argentina`
+
+---
+
+## 4. `EXP_CHILE`
+
+**Origem:** Dados alfandegários de exportação do Chile (ProChile / Aduanas).  
+**Direção:** Exportação → Mundo (Chile como origem).  
+**⚠️ Único schema completamente em inglês.**
+
+### Colunas
+
+| Coluna | Tipo SQL | Descrição | Observação |
+|---|---|---|---|
+| `"U$S FOB"` | text | Valor FOB em dólares | `REPLACE(col,',','.')::numeric` |
+| `"C9L"` | text | Volume em caixas 9L | `NULLIF(TRIM())::numeric` |
+| `"EXPORTER"` | text | Empresa exportadora | Entidade principal |
+| `"DESTINATION"` | text | País de destino |  |
+| `"TYPE"` | text | Tipo de produto | Filtro de produto (`PRODUCT_COLUMN = "TYPE"`) |
+| `"VALUE SEGMENTATION"` | text | Segmento de valor |  |
+| `"GRAPE"` | text | Uva/cepa |  |
+| `"COLOR"` | text | Cor do vinho (Red / White / Rosé) |  |
+| `"MONTH"` | text | Mês em inglês | `_mes_num("MONTH")` |
+| `"YER"` | text | Ano (grafado "YER", não "YEAR") | `NULLIF(TRIM())::int` |
+
+### ⚠️ Atenções
+
+- Todas as colunas dimensionais são em inglês — não misturar com nomes PT/ES das outras tabelas.
+- `"YER"` é o ano — nome deliberadamente abreviado na fonte. Filtro via RPC, não via JS.
+
+### RPCs vinculadas
+
+`market_ai_pareto_exp_chile` · `market_ai_aggregates_exp_chile` · `market_ai_filtered_exp_chile` · `market_ai_distinct_tipos_exp_chile`
+
+---
+
+## 5. `EXP_URUGUAI`
+
+**Origem:** Dados alfandegários de exportação do Uruguai (INAVI).  
+**Direção:** Exportação → Mundo (Uruguai como origem).
+
+### Colunas
+
+| Coluna | Tipo SQL | Descrição | Observação |
+|---|---|---|---|
+| `"U$S FOB"` | text | Valor FOB em dólares | `REPLACE(col,',','.')::numeric` |
+| `"C9L"` | text | Volume em caixas 9L | `NULLIF(TRIM())::numeric` |
+| `"Exportador"` | text | Empresa exportadora | Entidade principal |
+| `"País de Destino"` | text | País de destino |  |
+| `"TIPO"` | text | Tipo de produto | Filtro de produto |
+| `"SEG. PREÇO"` | text | Segmento de preço (ponto antes do acento) |  |
+| `"MÊS"` | text | Mês em português (com acento) | `_mes_num("MÊS")` |
+| `"ANO"` | integer | Ano |  |
+
+### RPCs vinculadas
+
+`market_ai_pareto_exp_uruguai` · `market_ai_aggregates_exp_uruguai` · `market_ai_filtered_exp_uruguai` · `market_ai_distinct_tipos_exp_uruguai`
+
+---
+
+## 6. `IMP_COLOMBIA`
+
+**Origem:** Dados alfandegários de importação da Colômbia (DIAN).  
+**Direção:** Importação → Colômbia.
+
+### Colunas
+
+| Coluna | Tipo SQL | Descrição | Observação |
+|---|---|---|---|
+| `"FOB U$S"` | text | Valor FOB em dólares | `REPLACE(col,',','.')::numeric` |
+| `"CXS - 9L"` | text | Volume em caixas 9L (com espaços) | `NULLIF(TRIM())::numeric` |
+| `"IMPORTADOR"` | text | Empresa importadora | Entidade principal |
+| `"FORNECEDOR"` | text | Fornecedor/exportador de origem |  |
+| `"PAIS ORIGEM"` | text | País de origem do vinho |  |
+| `"TIPO"` | text | Tipo de produto | Filtro de produto |
+| `"SEG FOB"` | text | Segmento de preço FOB |  |
+| `"MES"` | text | Mês (sem acento) | `_mes_num("MES")` |
+| `"ANO"` | integer | Ano |  |
+
+### RPCs vinculadas
+
+`market_ai_pareto_imp_colombia` · `market_ai_aggregates_imp_colombia` · `market_ai_filtered_imp_colombia` · `market_ai_distinct_tipos_imp_colombia`
+
+---
+
+## 7. `IMP_EQUADOR`
+
+**Origem:** Dados alfandegários de importação do Equador (SENAE).  
+**Direção:** Importação → Equador.
+
+### Colunas
+
+| Coluna | Tipo SQL | Descrição | Observação |
+|---|---|---|---|
+| `"FOB U$S"` | text | Valor FOB em dólares | `REPLACE(col,',','.')::numeric` |
+| `"C9L"` | text | Volume em caixas 9L | `NULLIF(TRIM())::numeric` |
+| `"IMPORTADOR"` | text | Empresa importadora | Entidade principal |
+| `"FORNECEDOR"` | text | Fornecedor/exportador de origem |  |
+| `"ORIGEM"` | text | País de origem (coluna chama `"ORIGEM"`, não `"PAIS ORIGEM"`) |  |
+| `"TIPO"` | text | Tipo de produto | Filtro de produto |
+| `"MARCA"` | text | Marca do vinho |  |
+| `"SEG PREÇO - VINA SAN PEDRO"` | text | Segmento de preço (nome herdado da fonte — não filtrar por este nome) |  |
+| `"MES"` | text | Mês (sem acento) | `_mes_num("MES")` |
+| `"ANO"` | integer | Ano |  |
+
+### ⚠️ Atenções
+
+- A coluna de origem chama-se `"ORIGEM"` — diferente das outras que usam `"PAIS ORIGEM"`.
+- O nome da coluna de segmento inclui o nome de um player específico — artefato da fonte de dados.
+
+### RPCs vinculadas
+
+`market_ai_pareto_imp_equador` · `market_ai_aggregates_imp_equador` · `market_ai_filtered_imp_equador` · `market_ai_distinct_tipos_imp_equador`
+
+---
+
+## 8. `IMP_MEXICO`
+
+**Origem:** Dados alfandegários de importação do México (SAT/SIAVI).  
+**Direção:** Importação → México.  
+**⚠️ Usa CIF (custo + seguro + frete), não FOB puro. Todos os nomes de coluna em case misto.**
+
+### Colunas
+
+| Coluna | Tipo SQL | Descrição | Observação |
+|---|---|---|---|
+| `"U$S CIF"` | text | Valor CIF em dólares (**não FOB**) | `REPLACE(col,',','.')::numeric` |
+| `"CXS-9L"` | text | Volume em caixas 9L (sem espaços) | `NULLIF(TRIM())::numeric` |
+| `"Importador"` | text | Empresa importadora (inicial maiúscula) | Entidade principal |
+| `"Fornecedor"` | text | Fornecedor/exportador (inicial maiúscula) |  |
+| `"País de Orígen"` | text | País de origem (com acento em "Orígen") |  |
+| `"Tipo"` | text | Tipo de produto (inicial maiúscula) | Filtro de produto |
+| `"SEG VSP"` | text | Segmento de preço (sigla VSP) |  |
+| `"Mês"` | text | Mês (M maiúsculo, ê minúsculo com acento) | `_mes_num("Mês")` |
+| `"Ano"` | text | Ano (A maiúsculo, texto) | `NULLIF(TRIM())::int` |
+
+### ⚠️ Atenções — os três pontos críticos do México
+
+1. **CIF ≠ FOB:** O valor inclui frete e seguro até o destino. Não comparar diretamente com FOB das outras tabelas.
+2. **Case misto em tudo:** `"Importador"`, `"Fornecedor"`, `"Tipo"`, `"Mês"`, `"Ano"` — qualquer divergência de case causa erro.
+3. **`"Ano"` é text:** Pode conter strings não-numéricas — sempre `NULLIF(TRIM("Ano"::text),'')::int`.
+
+### RPCs vinculadas
+
+`market_ai_pareto_imp_mexico` · `market_ai_aggregates_imp_mexico` · `market_ai_filtered_imp_mexico` · `market_ai_distinct_tipos_imp_mexico`
+
+---
+
+## 9. `IMP_PANAMA`
+
+**Origem:** Dados alfandegários de importação do Panamá (ANA).  
+**Direção:** Importação → Panamá.
+
+### Colunas
+
+| Coluna | Tipo SQL | Descrição | Observação |
+|---|---|---|---|
+| `"FOB U$S"` | text | Valor FOB em dólares | `REPLACE(col,',','.')::numeric` |
+| `"CXS - 9L"` | text | Volume em caixas 9L (com espaços) | `NULLIF(TRIM())::numeric` |
+| `"IMPORTADOR"` | text | Empresa importadora | Entidade principal |
+| `"FORNECEDOR"` | text | Fornecedor/exportador de origem |  |
+| `"PAIS ORIGEM"` | text | País de origem do vinho |  |
+| `"TIPO"` | text | Tipo de produto | Filtro de produto |
+| `"SEG FOB"` | text | Segmento de preço FOB |  |
+| `"MÊS"` | text | Mês (com acento circunflexo) | `_mes_num("MÊS")` |
+| `"ANO"` | integer | Ano |  |
+
+### RPCs vinculadas
+
+`market_ai_pareto_imp_panama` · `market_ai_aggregates_imp_panama` · `market_ai_filtered_imp_panama` · `market_ai_distinct_tipos_imp_panama`
+
+---
+
+## 10. `IMP_PERU`
+
+**Origem:** Dados alfandegários de importação do Peru (SUNAT).  
+**Direção:** Importação → Peru.
+
+### Colunas
+
+| Coluna | Tipo SQL | Descrição | Observação |
+|---|---|---|---|
+| `"FOB U$S"` | text | Valor FOB em dólares | `REPLACE(col,',','.')::numeric` |
+| `"CX - 9L"` | text | Volume em caixas 9L (**`CX` sem S**, espaços diferentes) | `NULLIF(TRIM())::numeric` |
+| `"IMPORTADOR"` | text | Empresa importadora | Entidade principal |
+| `"FORNECEDOR"` | text | Fornecedor/exportador de origem |  |
+| `"PAIS ORIGEM"` | text | País de origem do vinho |  |
+| `"TIPO"` | text | Tipo de produto | Filtro de produto |
+| `"MARCA"` | text | Marca do vinho |  |
+| `"SEG US$ / CX 9L"` | text | Segmento de preço por caixa |  |
+| `"MÊS"` | text | Mês (com acento circunflexo) | `_mes_num("MÊS")` |
+| `"ANO"` | integer | Ano |  |
+
+### ⚠️ Atenção
+
+A coluna de volume chama-se `"CX - 9L"` (sem o S de "CXS"). Confundir com `"CXS - 9L"` (Colômbia/Panamá) ou `"CXS-9L"` (México) causa erro de coluna.
+
+### RPCs vinculadas
+
+`market_ai_pareto_imp_peru` · `market_ai_aggregates_imp_peru` · `market_ai_filtered_imp_peru` · `market_ai_distinct_tipos_imp_peru`
+
+---
+
+## 11. `IMP_REPDOMINICANA`
+
+**Origem:** Dados alfandegários de importação da República Dominicana (DGA).  
+**Direção:** Importação → República Dominicana.  
+**Slug no roteador:** `rep-dominicana+importacao`
+
+### Colunas
+
+| Coluna | Tipo SQL | Descrição | Observação |
+|---|---|---|---|
+| `"FOB U$S"` | text | Valor FOB em dólares | `REPLACE(col,',','.')::numeric` |
+| `"CXS - 9L"` | text | Volume em caixas 9L (com espaços) | `NULLIF(TRIM())::numeric` |
+| `"IMPORTADOR"` | text | Empresa importadora | Entidade principal |
+| `"FORNECEDOR"` | text | Fornecedor/exportador de origem |  |
+| `"PAIS ORIGEM"` | text | País de origem do vinho |  |
+| `"TIPO"` | text | Tipo de produto | Filtro de produto |
+| `"SEG FOB"` | text | Segmento de preço FOB |  |
+| `"Cor"` | text | Cor do vinho (C maiúsculo, restante minúsculo) | Dimensão extra — única entre as IMP |
+| `"MÊS"` | text | Mês (com acento circunflexo) | `_mes_num("MÊS")` |
+| `"ANO"` | text | Ano | `TRIM()::int` |
+
+### RPCs vinculadas
+
+`market_ai_pareto_imp_repdominicana` · `market_ai_aggregates_imp_repdominicana` · `market_ai_filtered_imp_repdominicana` · `market_ai_distinct_tipos_imp_repdominicana`
+
+---
+
+## 12. `wine_imports`
+
+**Origem:** Catálogo consolidado de marcas de vinho (Ideal.BI), enriquecido com dados de importação.  
+**Direção:** Multi-direcional — filtrado por `tipo_operacao` e `pais_de_origem`.  
+**Uso:** Países que não têm tabela dedicada (França, Itália, Portugal, Espanha, EUA, China, Alemanha, África do Sul, Austrália, Nova Zelândia).
+
+### Colunas
+
+| Coluna | Tipo | Criada em | Descrição |
+|---|---|---|---|
+| `id` | bigserial PK | v58 | Chave primária |
+| `marca_completa` | text NOT NULL | v58 | Nome completo da marca — entidade principal do Pareto; indexada com GIN |
+| `marca_relatorio` | text | v58 | Nome consolidado para relatórios |
+| `distribuidor` | text | v58 | Distribuidor no Brasil |
+| `created_at` | timestamptz | v58 | Timestamp de inserção |
+| `pais_de_origem` | text | v60 | País de origem — filtro por país (`"França"`, `"Itália"`, etc.) |
+| `tipo` | text | — | Tipo de produto (Vinho Tinto / Espumante…) — filtro de produto |
+| `tipo_operacao` | text | — | Direção (`IMPORTACAO` / `EXPORTACAO`) — filtro de direção |
+| `valor_fob_usd` | numeric | — | Valor FOB normalizado em USD |
+| `ano` | integer | — | Ano do registro |
+
+### Índices
+
+```sql
+-- Busca textual full-text
+GIN index on to_tsvector('portuguese', marca_completa)
+GIN index on to_tsvector('portuguese', coalesce(marca_relatorio, ''))
+```
+
+### RLS e acesso
+
+- RLS habilitado.
+- `service_role`: acesso total.
+- `authenticated`: SELECT (leitura direta para buscas).
+
+### ⚠️ Limitações
+
+- **Sem dados financeiros detalhados** por dimensão: não tem FOB por exportador, segmento, região.
+- Sem `AGGREGATES_RPC` — preço médio não disponível no contexto da IA.
+- Sem filtro temporal confiável para análises de série histórica.
+
+### RPCs vinculadas
+
+`market_ai_pareto_wine_imports` · `market_ai_distinct_tipos`
+
+---
+
+## 13. `market_global`
+
+**Origem:** Consolidação de dados alfandegários globais (múltiplas fontes), pré-normalizada.  
+**Direção:** Importação e Exportação — filtrado por `"IMP/EXP"`.  
+**Uso:** Análise de um país sob perspectiva global (ex: "Como o Brasil se posiciona no mercado mundial?").
+
+### Colunas
+
+| Coluna | Tipo SQL | Descrição | Observação |
+|---|---|---|---|
+| `"país base"` | text | País de referência da análise | Filtro: `lower("país base") = lower(p_pais_base)` |
+| `"IMP/EXP"` | text | Direção: `"IMPORTACAO"` ou `"EXPORTACAO"` | Filtro: `upper("IMP/EXP") = upper(p_direcao)` |
+| `"ANO"` | text/integer | Ano do registro | Cast: `"ANO"::int` |
+| `"DATA"` | integer | Data no formato YYYYMM | Mês: `SUBSTR(CAST("DATA" AS text), 5, 2)::int` |
+| `"Código HTS"` | text/integer | Código tarifário HTS (equivalente ao NCM) | Dimensão de produto |
+| `"País de Origem"` | text | País de origem do produto | Dimensão geográfica |
+| `"FOB US$"` | numeric | Valor FOB pré-normalizado em USD | Numérico direto (sem cast) |
+| `"CX9L"` | numeric | Volume em caixas 9L pré-calculado | Numérico direto (sem cast) |
+
+### ⚠️ Diferenças em relação às tabelas dedicadas
+
+- As colunas `"FOB US$"` e `"CX9L"` já são **numéricas** (pré-processadas) — sem necessidade de `TRIM/REPLACE/NULLIF`.
+- `"DATA"` é um inteiro YYYYMM — o mês é extraído com `SUBSTR`.
+- É a única tabela com dimensão `"Código HTS"` como filtro de produto.
+
+### RPCs vinculadas
+
+| RPC | Função |
+|---|---|
+| `market_global_pareto` | Ranking por país de origem ou código HTS |
+| `market_global_entity_rank` | Rank de uma entidade específica com fuzzy match |
+| `market_global_filtered` | Query filtrada cruzando duas dimensões |
+| `market_global_time_series` | Série temporal mensal |
+| `market_global_world_ranking` | Ranking mundial agregado |
+| `market_global_world_time_series` | Série temporal global |
+| `market_global_last_period` | Resumo do último período disponível |
+
+---
+
+## 14. `market_ai_sessions` + `market_ai_messages`
+
+Tabelas de aplicativo para persistir o histórico de conversas da IA de Mercado.  
+**Migration:** `v89_market_ai.sql`
+
+### `market_ai_sessions`
+
+| Coluna | Tipo | Descrição |
+|---|---|---|
+| `id` | uuid PK (gen_random_uuid) | Identificador da sessão |
+| `user_id` | uuid FK → auth.users | Usuário dono da sessão |
+| `filtros` | jsonb DEFAULT `{}` | Filtros selecionados no wizard (país, direção, produto, período) |
+| `created_at` | timestamptz | Data de criação |
+
+**Índice:** `(user_id, created_at DESC)`
+
+### `market_ai_messages`
+
+| Coluna | Tipo | Descrição |
+|---|---|---|
+| `id` | uuid PK | Identificador da mensagem |
+| `session_id` | uuid FK → market_ai_sessions | Sessão pai |
+| `role` | text CHECK `IN ('user','assistant')` | Quem enviou |
+| `content` | text | Conteúdo da mensagem |
+| `created_at` | timestamptz | Ordem cronológica |
+
+**Índice:** `(session_id, created_at ASC)`
+
+### RLS
+
+- `service_role`: acesso total.
+- `authenticated`: cada usuário vê apenas suas próprias sessões/mensagens.
+
+---
+
+## 15. `market_ai_missed_searches`
+
+Tabela de administração: registra combinações de filtros que não retornaram dados (para priorizar novas bases a incluir).  
+**Migration:** `v89_market_ai.sql`
+
+| Coluna | Tipo | Descrição |
+|---|---|---|
+| `id` | uuid PK | Identificador |
+| `user_id` | uuid FK nullable → auth.users | Usuário que tentou (nullable para anonimato) |
+| `produto` | text | Produto pesquisado |
+| `pais` | text NOT NULL | País pesquisado |
+| `direcao` | text NOT NULL | Direção pesquisada |
+| `periodo` | text | Período pesquisado |
+| `created_at` | timestamptz | Data da tentativa |
+
+**Índice:** `(created_at DESC)`  
+**RLS:** Usuários autenticados NÃO têm acesso. Apenas `service_role` (routes de admin).
+
+---
+
+## 16. `ai_ia_credits`
+
+Pool de créditos da IA de Mercado (independente dos pools de busca e BI Reveal).  
+**Migration:** `v89_market_ai.sql`
+
+| Coluna | Tipo | Descrição |
+|---|---|---|
+| `user_id` | uuid PK FK → auth.users | Um registro por usuário |
+| `credits_remaining` | integer DEFAULT 5 | Créditos disponíveis no período atual |
+| `credits_total` | integer DEFAULT 5 | Total alocado no período |
+| `period_start` | date DEFAULT início do mês | Início do período de contagem |
+| `updated_at` | timestamptz | Última atualização |
+
+**RLS:**
+- `service_role`: acesso total (dedução e reposição de créditos).
+- `authenticated`: SELECT próprio (sem UPDATE direto — apenas via API).
+
+---
+
+## Mapa de Nomenclatura da Coluna C9L
+
+A coluna de volume varia por tabela. Esta é a referência exata:
+
+| Tabela | Nome da coluna C9L |
+|---|---|
+| `market_brasil_imports` | `"C9L"` |
+| `EXP_BRASIL` | `"CX-9L"` |
+| `EXP_ARGENTINA` | `"C9L"` |
+| `EXP_CHILE` | `"C9L"` |
+| `EXP_URUGUAI` | `"C9L"` |
+| `IMP_COLOMBIA` | `"CXS - 9L"` |
+| `IMP_EQUADOR` | `"C9L"` |
+| `IMP_MEXICO` | `"CXS-9L"` |
+| `IMP_PANAMA` | `"CXS - 9L"` |
+| `IMP_PERU` | `"CX - 9L"` |
+| `IMP_REPDOMINICANA` | `"CXS - 9L"` |
+| `market_global` | `"CX9L"` (numérico, sem traço) |
+
+---
+
+## Padrão de Cast Numérico para Colunas TEXT
+
+Todas as tabelas EXP/IMP recebem dados da Ideal.BI como CSV e armazenam valores financeiros como `text`. O padrão de cast seguro usado em todas as RPCs é:
+
+```sql
+-- Para valores com possível vírgula decimal ou ponto de milhar:
+COALESCE(
+  NULLIF(TRIM(REPLACE(col::text, ',', '.')), '')::numeric,
+  0
+)
+
+-- Para EXP_BRASIL que pode ter ponto de milhar:
+REGEXP_REPLACE(
+  REPLACE(REPLACE(COALESCE(NULLIF(TRIM(col::text),''),'0'), '.', ''), ',', '.'),
+  '[^0-9.]', '', 'g'
+)::numeric
+
+-- Para colunas de ano com possível lixo:
+NULLIF(TRIM(col::text), '')::int
+```

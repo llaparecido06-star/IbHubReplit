@@ -1,0 +1,385 @@
+   # IA de Mercado — Documento Geral da Tarefa #180
+> Chat com filtros, histórico e crédito IA  
+> Gerado em: 17/08/2026
+
+---
+
+## 1. Objetivo
+
+Criar um assistente de IA especializado em dados do mercado vinícola, acessível no mobile e na web. Antes de digitar qualquer pergunta, o usuário percorre um **wizard de 4 passos** que delimita o recorte de dados. A IA responde exclusivamente com **métricas relativas** — market share (%), rankings e preços médios — nunca com volumes absolutos. O histórico de cada sessão é salvo. O acesso é controlado por um terceiro pool de crédito independente: **"IA de Mercado"** (além dos já existentes Comum e Especial).
+
+---
+
+## 2. Escopo
+
+### Dentro do escopo
+- Wizard de 4 passos (Produto, País de Origem, Direção, Período)
+- Chat em linguagem livre, qualquer idioma, com respostas em texto e/ou tabela
+- Contexto pré-carregado via Pareto SQL (Top 15–20 entidades + "Outros")
+- Histórico de sessões salvo no Supabase, retomável pelo usuário
+- Novo pool de crédito "IA" (terceiro, independente)
+- Compra de pacotes avulsos de créditos IA (fluxo Stripe já existente)
+- Mapa de buscas frustradas (`market_ai_missed_searches`) para análise de demanda
+
+### Fora do escopo
+- Gráficos e charts visuais gerados pela IA
+- Dados internos da plataforma (posts, perfis)
+- Upload de arquivos pelo usuário
+- Streaming de respostas
+- Fine-tuning ou modelo próprio (usa GPT-4o-mini via proxy Replit)
+
+---
+
+## 3. Arquitetura Geral
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                        Clientes                                 │
+│  Mobile (Expo/RN)              Web (React/Vite)                 │
+│  app/market-ai.tsx             pages/app/MercadoIAPage.tsx      │
+│  app/market-ai-history.tsx                                      │
+└───────────────────┬───────────────────────────────┬─────────────┘
+                    │  REST via BASE_URL/api         │
+                    ▼                               ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                  API Server (Express)                           │
+│  routes/marketAi.ts          lib/creditUtils.ts                 │
+│  GET /market-ai/filters      getOrCreateIaCredits()             │
+│  GET /market-ai/products     consumeIaCredit()                  │
+│  GET /market-ai/credits      addOneTimeIaCredits()              │
+│  GET /market-ai/sessions     applyPlanChangeToIaCredits()       │
+│  GET /market-ai/sessions/:id                                    │
+│  POST /market-ai/chat                                           │
+└──────────┬───────────────────────────────────────┬─────────────┘
+           │ service-role                          │ API key
+           ▼                                      ▼
+     Supabase (PostgreSQL)               OpenAI GPT-4o-mini
+     ai_ia_credits                       (via Replit AI Integrations)
+     market_ai_sessions
+     market_ai_messages
+     market_ai_missed_searches
+```
+
+---
+
+## 4. Banco de Dados
+
+### 4.1 Tabelas criadas
+
+#### `ai_ia_credits` — Pool de crédito IA por usuário
+| Coluna | Tipo | Observação |
+|---|---|---|
+| `user_id` | UUID PK | FK → auth.users |
+| `credits_remaining` | INT | Saldo atual |
+| `credits_total` | INT | Total concedido no período |
+| `period_start` | TIMESTAMPTZ | Início do período de billing |
+| `updated_at` | TIMESTAMPTZ | Atualização automática |
+
+#### `market_ai_sessions` — Sessões de chat
+| Coluna | Tipo | Observação |
+|---|---|---|
+| `id` | UUID PK | |
+| `user_id` | UUID | FK → auth.users |
+| `filtros` | JSONB | Snapshot do wizard: produto, pais, direcao, periodo |
+| `title` | TEXT | Título gerado automaticamente pelo backend |
+| `created_at` | TIMESTAMPTZ | |
+| `updated_at` | TIMESTAMPTZ | Atualizado a cada nova mensagem |
+
+#### `market_ai_messages` — Mensagens de cada sessão
+| Coluna | Tipo | Observação |
+|---|---|---|
+| `id` | UUID PK | |
+| `session_id` | UUID | FK → market_ai_sessions |
+| `role` | TEXT | CHECK ('user' \| 'assistant') |
+| `content` | TEXT | |
+| `created_at` | TIMESTAMPTZ | |
+
+#### `market_ai_missed_searches` — Buscas sem dados (admin only)
+| Coluna | Tipo | Observação |
+|---|---|---|
+| `id` | UUID PK | |
+| `user_id` | UUID nullable | FK → auth.users |
+| `produto` | TEXT | Filtro de produto usado |
+| `pais` | TEXT NOT NULL | País selecionado |
+| `direcao` | TEXT NOT NULL | Importação / Exportação |
+| `periodo` | TEXT | Intervalo selecionado |
+| `created_at` | TIMESTAMPTZ | |
+
+### 4.2 Políticas RLS
+
+| Tabela | Usuário autenticado | service_role |
+|---|---|---|
+| `ai_ia_credits` | SELECT próprio | FULL |
+| `market_ai_sessions` | ALL próprio | FULL |
+| `market_ai_messages` | SELECT via sessão própria | FULL |
+| `market_ai_missed_searches` | ❌ nenhum acesso | FULL (admin only) |
+
+### 4.3 Pacotes de crédito IA (tabela `credit_packages`)
+
+| Slug | Créditos IA | Preço |
+|---|---|---|
+| `ia_20` | 20 | R$ 100,00 |
+| `ia_30` | 30 | R$ 150,00 |
+| `ia_50` | 50 | R$ 250,00 |
+| `ia_100` | 100 | R$ 500,00 |
+| `ia_200` | 200 | R$ 800,00 |
+
+Trigger `on_referral_grant_credits` concede **5 créditos IA** para o usuário que indicou quando um novo perfil é criado.
+
+### 4.4 Migrações SQL (ordem de aplicação)
+
+| Arquivo | Conteúdo |
+|---|---|
+| `v89_market_ai.sql` | Schema inicial: 4 tabelas, índices, RLS |
+| `v90_market_ai_credit_type.sql` | Adiciona `market_ia` ao constraint de `ai_credit_usage_log` |
+| `v91_credit_packages_ia_credits.sql` | Adiciona coluna `ia_credits` em `credit_packages` |
+| `v104_ia_market_sessions.sql` | Versão idempotente/backfill de v89, acrescenta `title` e `updated_at` |
+| `v142_ia_credit_packages.sql` | Desativa pacotes antigos; insere os 5 pacotes IA; trigger de referral |
+
+---
+
+## 5. Backend — `routes/marketAi.ts`
+
+O arquivo central do feature. **5.136 linhas.** Estruturado em:
+
+### 5.1 Table Router
+
+Dicionário que mapeia `(pais, direcao)` para o nome da tabela SQL correspondente. Exemplo:
+```
+"Argentina" + "Importação"  → wine_ar_imports
+"Chile"     + "Exportação"  → wine_cl_exports
+"Global"    + qualquer      → modo Global (múltiplas tabelas)
+```
+Países sem tabela para a direção solicitada retornam `null` → empty state sem cobrar crédito.
+
+### 5.2 Modos de operação
+
+| Modo | Condição | System prompt |
+|---|---|---|
+| **Standard** | País com tabela única na direção | `buildSystemPrompt()` |
+| **Dedicated** | País com tabela dedicada (AR, CL, UY, etc.) | `buildDedicatedCountrySystemPrompt()` |
+| **Global** | Nenhum país filtrado | `buildGlobalSystemPrompt()` |
+| **Retail** | Recorte de varejo | `systemPromptRetail` |
+
+### 5.3 Pipeline do `POST /market-ai/chat`
+
+```
+Requisição recebida
+        ↓
+1. Autenticação (JWT Supabase)
+        ↓
+2. Guarda 1 — Saldo: getOrCreateIaCredits → saldo ≥ 1?
+   Não → HTTP 402 "Créditos insuficientes" (sem cobrar)
+        ↓
+3. Table Router: resolveTable(pais, direcao)
+   null → mensagem de empty state (sem cobrar)
+        ↓
+4. Guarda 2 — Empty state check: query SQL com filtros
+   zero linhas → INSERT market_ai_missed_searches
+              → mensagem padrão (sem cobrar)
+        ↓
+5. Sumarização Pareto: SQL GROUP BY → Top 15–20 + "Outros"
+   Resultado vai no system prompt como contexto
+        ↓
+6. Chamada OpenAI (GPT-4o-mini, max_tokens=1500)
+   Histórico da sessão incluído como messages[]
+        ↓
+7. Guarda 4 — Filtro de jailbreak
+   Detecta números absolutos (regex de moedas/unidades)
+   Falha → resposta de recusa padrão (sem cobrar)
+        ↓
+8. Sucesso:
+   INSERT market_ai_messages (user + assistant)
+   UPDATE market_ai_sessions.updated_at
+   consumeIaCredit(userId)
+   Retorna resposta
+```
+
+### 5.4 Tools disponíveis por modo
+
+| Tool | Modos | O que faz |
+|---|---|---|
+| `get_filtered_data` | todos | Executa query filtrada na tabela resolvida |
+| `get_retail_stats` | retail | Retorna preços médios e shares por dimensão |
+| `get_market_share` | standard, dedicated | Market share por marca/exportador |
+| `get_price_trends` | standard | Evolução de preços por período |
+| `get_world_rankings` | global | Rankings entre países |
+| `get_time_series` | global | Série temporal global |
+| `get_monthly_data` | global | Dados mensais desagregados |
+| `get_last_period` | todos | Mês/ano mais recente na tabela (evita alucinação de datas) |
+
+### 5.5 Normalização de dados
+
+| Função | Propósito |
+|---|---|
+| `normalizePaisOrigem(nome)` | 40+ mapeamentos EN→PT (BRAZIL→BRASIL, U.S.A→EUA, NETHERLANDS→PAÍSES BAIXOS…) |
+| `normalizeDimValue(dim, value)` | Aplica normalização por dimensão (`pais_origem`, `pais_destino`, `segmento`) |
+| `buildParetoContext()` | Dedup por `toUpperCase()`, merge de share_pct, re-sort |
+| `formatEntity()` | Normaliza rótulos na saída de `get_filtered_data` |
+
+### 5.6 Detecção de idioma
+
+`forcedLangMsg(lang)` injeta uma instrução de idioma obrigatória no system prompt.  
+Detector usa lista de palavras inequivocamente inglesas (sem sobreposição PT/EN) e requer ≥ 2 palavras para ativar o modo inglês. Português é o default explícito nos prompts.
+
+---
+
+## 6. Backend — `lib/creditUtils.ts`
+
+Funções do pool "IA" (tabela `ai_ia_credits`, `credit_type: "market_ia"`):
+
+| Função | Descrição |
+|---|---|
+| `getOrCreateIaCredits(userId)` | Inicializa ou busca o registro; aplica reset de período se necessário |
+| `consumeIaCredit(userId)` | Desconta 1; retorna `{ ok: false }` se saldo zero |
+| `addOneTimeIaCredits(userId, qty)` | Adiciona créditos avulsos pós-compra |
+| `applyPlanChangeToIaCredits(userId, plan)` | Redefine cotas ao trocar de plano |
+| `resetCreditsIfNewPeriod(userId)` | Reseta créditos na virada do período |
+
+---
+
+## 7. Mobile — `artifacts/ibhub/`
+
+### `app/market-ai.tsx` (984 linhas)
+
+Tela principal do wizard + chat. Estética dark navy + gold.
+
+**Wizard (4 passos):**
+1. **Produto** — seleção múltipla; "Todos" desativa filtro de categoria
+2. **País de Origem** — lista vinda de `GET /market-ai/filters`
+3. **Direção** — Importação / Exportação; opções ocultadas se o país não tiver a direção
+4. **Período** — Último ano / 3 anos / 5 anos / etc.
+
+**Chat:**
+- `FlatList` de mensagens com suporte a markdown inline (tabelas, negrito)
+- Sugestões de follow-up extraídas da resposta da IA (`parseSuggestions`)
+- Saldo de créditos no header
+- `LowCreditsCard` ao esgotar, com link para a loja
+
+**Funções-chave:**
+| Função | Linha | Descrição |
+|---|---|---|
+| `renderInlineMarkdown` | L70 | Renderiza tabelas e formatação da resposta |
+| `parseSuggestions` | L113 | Extrai perguntas sugeridas da resposta |
+| `buildPeriodoOptions` | L128 | Gera opções de período |
+
+### `app/market-ai-history.tsx` (158 linhas)
+
+Lista todas as sessões anteriores do usuário com título e data relativa.  
+Tap navega de volta para `market-ai` passando `session_id` para retomar.
+
+---
+
+## 8. Web — `artifacts/web/`
+
+### `src/pages/app/MercadoIAPage.tsx` (787 linhas)
+
+Espelho web do fluxo mobile. Usa Tailwind + paleta Navy/Gold existente.
+
+**Layout:**
+- Painel lateral esquerdo: wizard de configuração + lista de sessões anteriores
+- Área central: chat principal com sugestões de follow-up
+- Header: saldo de créditos IA + botão nova sessão
+
+**Integração com `CreditShopModal`** quando saldo zerado.
+
+### `src/App.tsx` — Rota registrada
+
+```tsx
+<Route path="/app/mercado-ia">
+  <PrivateRoute>
+    <MercadoIAPage />
+  </PrivateRoute>
+</Route>
+```
+
+---
+
+## 9. Loja de Créditos
+
+### Mobile — `app/credit-shop.tsx`
+- Tipo `CreditPackage` inclui campo `ia_credits`
+- Badge **"IA de Mercado"** exibido na quantidade de créditos de cada pacote
+- Saldo IA mostrado na tela de créditos
+
+### Web — `components/CreditShopModal.tsx`
+- Interface inclui `ia_credits`
+- Pacotes IA listados com rótulo "IA de Mercado"
+- Resumo do pacote selecionado exibe créditos IA
+
+---
+
+## 10. Correções de Bugs Aplicadas Nesta Sessão
+
+Todos os arquivos alterados: `artifacts/api-server/src/routes/marketAi.ts`
+
+| # | Sintoma | Causa raiz | Correção aplicada |
+|---|---|---|---|
+| **1** | Perguntas em português respondidas em inglês | Palavras PT/EN sobrepostas ("do", "no") na lista do detector de inglês | Removidas palavras ambíguas; requer ≥ 2 palavras inequivocamente inglesas para ativar modo EN |
+| **2** | "E em share?" repetia tabela de preço | Tool `get_retail_stats` não calculava shares; system prompt não instruía seu uso | Adicionadas colunas `Share receita %` e `Share volume %`; prompt atualizado |
+| **3** | Países duplicados no Pareto ("BRASIL" e "Brasil" como entidades separadas) | Strings com capitalização diferente não eram deduplicadas | Dedup por `toUpperCase()`, merge de `share_pct`, re-sort em `buildParetoContext` |
+| **4** | Nomes de países em inglês na base Argentina (BRAZIL, U.S.A.) | `normalizePaisOrigem` incompleta; `normalizeDimValue` não aplicada em todos os pontos | +40 mapeamentos EN→PT; strips de pontos; normalização aplicada em `pais_destino`, Pareto dedup e `formatEntity()` |
+| **5** | IA trocava para inglês a meio de sessão em modo país dedicado | System prompt não definia português como idioma obrigatório | Bloco "IDIOMA PADRÃO — OBRIGATÓRIO: sempre português" adicionado ao topo do prompt dedicado |
+| **6** | IA inventava datas futuras ("dezembro de 2026") em modo dedicado | Tool `get_last_period` não existia para tabelas de países dedicados | Tool adicionada ao modo dedicado; query real em `PERIOD_COLUMN[tableName]`; prompt instrui a chamá-la antes de mencionar período |
+
+---
+
+## 11. Fluxo de Crédito — Resumo de Quando Cobra e Quando Não Cobra
+
+| Situação | Cobra crédito? |
+|---|---|
+| Saldo zero | ❌ Não (bloqueia antes de qualquer processamento) |
+| País/direção sem tabela mapeada | ❌ Não |
+| Filtros retornam zero linhas de dados | ❌ Não (registra em `missed_searches`) |
+| Resposta bloqueada pelo filtro de jailbreak | ❌ Não |
+| Falha da API OpenAI | ❌ Não |
+| Resposta entregue com sucesso | ✅ Sim (1 crédito IA) |
+
+---
+
+## 12. Pendências Operacionais
+
+### ⚠️ Migrações não aplicadas em produção
+
+As migrações precisam ser rodadas **manualmente no Supabase de produção**, na ordem:
+
+```bash
+# No SQL editor do Supabase (produção), rodar em sequência:
+v89_market_ai.sql
+v90_market_ai_credit_type.sql
+v91_credit_packages_ia_credits.sql
+v104_ia_market_sessions.sql          # idempotente — seguro mesmo se v89 já foi aplicado
+v142_ia_credit_packages.sql
+```
+
+Caminho dos arquivos: `artifacts/ibhub/supabase/`
+
+### ℹ️ Itens sem pendência de código
+
+- Wizard dinâmico de filtros: ✅ implementado
+- Modo multi-modo (standard / dedicated / global / retail): ✅ implementado
+- Histórico de sessões mobile e web: ✅ implementado
+- Integração credit shop mobile e web: ✅ implementado
+- Trigger de referral (5 créditos IA): ✅ no v142 (aplicar em produção)
+- Cota de crédito por plano: ✅ em `creditUtils.ts`
+
+---
+
+## 13. Arquivos Envolvidos — Índice Completo
+
+| Caminho | Tipo | Linhas | Papel |
+|---|---|---|---|
+| `artifacts/api-server/src/routes/marketAi.ts` | Backend | 5.136 | Roteador completo + toda a lógica de IA |
+| `artifacts/api-server/src/lib/creditUtils.ts` | Backend | 420 | Funções de crédito IA (e outros pools) |
+| `artifacts/api-server/src/routes/index.ts` | Backend | 44 | Registro do router |
+| `artifacts/ibhub/app/market-ai.tsx` | Mobile | 984 | Tela principal wizard + chat |
+| `artifacts/ibhub/app/market-ai-history.tsx` | Mobile | 158 | Histórico de sessões |
+| `artifacts/web/src/pages/app/MercadoIAPage.tsx` | Web | 787 | Página web wizard + chat |
+| `artifacts/web/src/App.tsx` | Web | 444 | Registro da rota `/app/mercado-ia` |
+| `artifacts/ibhub/app/credit-shop.tsx` | Mobile | 230 | Loja de créditos (IA incluso) |
+| `artifacts/web/src/components/CreditShopModal.tsx` | Web | 207 | Modal de compra de créditos (IA incluso) |
+| `artifacts/ibhub/supabase/v89_market_ai.sql` | SQL | 112 | Schema inicial |
+| `artifacts/ibhub/supabase/v90_market_ai_credit_type.sql` | SQL | 10 | Constraint de credit_type |
+| `artifacts/ibhub/supabase/v91_credit_packages_ia_credits.sql` | SQL | 6 | Coluna ia_credits em pacotes |
+| `artifacts/ibhub/supabase/v104_ia_market_sessions.sql` | SQL | 190 | Migração idempotente / backfill |
+| `artifacts/ibhub/supabase/v142_ia_credit_packages.sql` | SQL | 52 | Pacotes IA + trigger referral |

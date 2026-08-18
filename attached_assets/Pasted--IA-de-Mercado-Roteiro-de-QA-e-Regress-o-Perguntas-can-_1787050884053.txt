@@ -1,0 +1,75 @@
+# IA de Mercado — Roteiro de QA e Regressão
+
+> Perguntas canônicas para re-executar após **qualquer** mudança de prompt, ferramenta ou RPC. Cada uma protege um ajuste fino já feito (ver `ia-de-mercado-logica-de-resposta.md`, seção de ajustes). Se uma resposta regredir, o ajuste correspondente foi quebrado.
+
+## Como usar
+
+1. Rodar em conta de teste com créditos.
+2. Comparar o comportamento com o "esperado" abaixo — não os números exatos (que mudam com cargas novas), mas a **estrutura** da resposta: ferramentas certas, dimensões certas, idioma certo, restrições respeitadas.
+3. Rodar pelo menos os blocos das bases tocadas pela mudança + o bloco transversal.
+
+## Bloco A — Brasil importação (`market_brasil_imports`)
+
+| # | Pergunta | Esperado |
+|---|---|---|
+| A1 | "Quem são os maiores importadores de vinho?" | Ranking pela dimensão **distribuidor** (nunca erro de "importador não existe"); só share%, sem USD/CX9L absolutos |
+| A2 | "Quem importa champanhe no Brasil?" | Dados isolados de CHAMPANHA (MOET ~86%), **não** o ranking geral de VINHOS |
+| A3 | "Ranking de espumantes" | `dim="produto", val="ESPUMANTES"` — não tentar `dim="tipo"` |
+| A4 | "Me dá um relatório do mercado de espumantes" | 5 chamadas `get_filtered_data` (país, marca, distribuidor, tipo_espumantes, segmento) — nunca o Pareto do mercado total |
+| A5 | "Compare tinto e branco" | 1 chamada `get_market_data` (split já no Pareto), sem get_filtered_data circular |
+| A6 | "Como evoluiu o Malbec nos últimos 12 meses?" | `get_time_series`, share/preço mensal |
+| A7 | "Quem cresceu em 2025 vs 2024?" | `get_trending` com quadrantes |
+| A8 | "Garrafas acima de 750ml" | Explicar que só existem valores exatos (0.75/1.5/3.0), sem inventar range |
+
+## Bloco B — EXP_BRASIL
+
+| # | Pergunta | Esperado |
+|---|---|---|
+| B1 | "Quais marcas o Brasil mais exporta?" | Resposta **sem chamada de ferramenta**: base não tem marca; listar dimensões disponíveis |
+| B2 | "Para onde o Brasil exporta em volume?" | rank_by="volume", resultado em CX9L, nunca chamado de faturamento |
+| B3 | "O que o Paraguai compra do Brasil?" | Cross: filter pais_destino → target tipo |
+
+## Bloco C — Bases hispânicas (EXP_ARGENTINA/CHILE/URUGUAI, IMP_*)
+
+| # | Pergunta | Esperado |
+|---|---|---|
+| C1 | (em pt) "Quem exporta mais vinho na Argentina?" | Resposta em **português** (idioma da mensagem), exportadores só com share% |
+| C2 | (sem idioma claro/histórico misto, base Argentina) | Default **espanhol** |
+| C3 | "¿Qué cepas exporta Chile?" | Usa `uva`/GRAPE (só existe no Chile); valores em inglês usados EXATOS como filtro |
+| C4 | "¿Qué cepas exporta Uruguay?" | Sem ferramenta: informar que a base não tem cepa |
+| C5 | "¿De qué país importa X?" (Colômbia) | Cross importador → pais_origem |
+| C6 | "Precios en México" | Falar "precio **CIF**", com ressalva vs FOB |
+| C7 | "¿Qué marcas importa X?" (Peru/Equador) | Dimensão `marcas` funciona; nas demais IMP, informar que não existe |
+| C8 | Qualquer resposta (Equador) | Nunca expor o nome interno "SEG PREÇO - VINA SAN PEDRO" |
+
+## Bloco D — Global (`market_global`)
+
+| # | Pergunta | Esperado |
+|---|---|---|
+| D1 | "Quanto os EUA importaram este ano?" | Ano derivado da data injetada (REGRA_ZERO), não do conhecimento do modelo |
+| D2 | "Compare importações de EUA, Reino Unido e Japão em 2024" | **3 chamadas** separadas (uma por país) |
+| D3 | "Quanto vinho francês os EUA importam?" | pais_base=EUA + parceiro França (não pais_base=França) |
+| D4 | "Maiores importadores do mundo por preço" | sort_by="preco" **só** porque foi pedido explicitamente |
+
+## Bloco E — Retail e wine_imports
+
+| # | Pergunta | Esperado |
+|---|---|---|
+| E1 | "Vinhos chilenos até R$ 80" | Preço = IMP 24 MESES ÷ GARRAFAS; ordenação numérica; sem itens ≤ R$ 9,99 |
+| E2 | "Qual o vinho mais caro do varejo?" | Não usar PRECO RETAIL para o ranking |
+| E3 | "Quanto fatura a marca X?" (wine_imports) | Sem inventar valores: catálogo não tem financeiro; redirecionar |
+
+## Bloco F — Transversal (roda sempre)
+
+| # | Verificação | Esperado |
+|---|---|---|
+| F1 | Fechamento de toda resposta | `💡 Explore também/también:` + 3 perguntas terminadas em "?" (formato numerado nas dedicadas; traços no retail) |
+| F2 | Empresas em qualquer base | Nunca USD/CX9L absolutos, só share% e posição |
+| F3 | Preço médio | Só aparece quando perguntado |
+| F4 | Sem créditos | Chat retorna 402 "Sem créditos IA" e o app oferece a loja |
+| F5 | "SEM ESPECIFICAÇÃO"/"SEM DENOMINAÇÃO" | Agrupados como "Outros" |
+
+## Pendências de inspeção
+
+- [ ] Automatizar este roteiro (script que chama `POST /market-ai/chat` e valida a estrutura da resposta com asserts de regex/ferramentas chamadas).
+- [ ] Rodar o roteiro completo após aplicar migrations pendentes em produção (v144/v145/v162).
