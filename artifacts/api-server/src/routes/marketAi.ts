@@ -590,6 +590,9 @@ ROTEAMENTO DE FERRAMENTAS (disponíveis: get_market_data, get_filtered_data, get
   1. Chamar get_market_data para obter o top N
   2. Para cada entidade do top 3–5: get_cross_dimension_data(filter_dim=dim, filter_val=entidade, target_dim=outra_dim)
   3. Compilar numa resposta comparativa — NUNCA recusar esse tipo de pergunta
+• Composição de vários players RESTRITA a um subtipo (ex: "vinhos brancos por importador"):
+  Para cada entidade: get_cross_dimension_data(filter_dim=dim, filter_val=entidade, target_dim=outra_dim, extra_filters=[{dim:"tipo",val:"VINHO BRANCO"}])
+  NUNCA reportar "100% dos vinhos brancos" — isso indica filtro não aplicado; verificar extra_filters.
 • Segmento como filtro → usar valor EXATO retornado pela ferramenta (ex: "B - US$ 10,00 (>=) US$ 19,99")
   Se retornar vazio: "Não há dados suficientes para este cruzamento — tente outra faixa."
 • Período disponível → get_last_period — NUNCA invente datas
@@ -819,13 +822,25 @@ function buildBrasilTools(): OpenAI.Chat.ChatCompletionTool[] {
       type: "function",
       function: {
         name: "get_cross_dimension_data",
-        description: "Busca o ranking de uma dimensão filtrado por valor específico de outra dimensão. Ex: 'quais uvas o importador X mais importa'.",
+        description: "Busca o ranking de uma dimensão filtrado por valor específico de outra dimensão. Ex: 'quais marcas o importador X importa'. Use extra_filters para adicionar filtros secundários (ex: [{dim:'tipo',val:'VINHO BRANCO'}] para restringir ao tipo).",
         parameters: {
           type: "object",
           properties: {
-            filter_dim: { type: "string", enum: dimEnum, description: "Dimensão da entidade conhecida" },
-            filter_val: { type: "string", description: "Nome da entidade" },
-            target_dim: { type: "string", enum: dimEnum, description: "O que você quer descobrir" },
+            filter_dim: { type: "string", enum: dimEnum, description: "Dimensão da entidade conhecida (ex: 'distribuidor')" },
+            filter_val: { type: "string", description: "Nome da entidade (ex: 'INTERFOOD')" },
+            target_dim: { type: "string", enum: dimEnum, description: "O que você quer descobrir (ex: 'rotulo')" },
+            extra_filters: {
+              type: "array",
+              description: "Filtros adicionais além do principal. Ex: [{dim:'tipo',val:'VINHO BRANCO'}] quando o usuário quer restringir a um tipo específico.",
+              items: {
+                type: "object",
+                properties: {
+                  dim: { type: "string", enum: dimEnum },
+                  val: { type: "string" },
+                },
+                required: ["dim", "val"],
+              },
+            },
             ano:        { type: "integer" },
             mes:        { type: "integer" },
             mes_fim:    { type: "integer" },
@@ -1651,9 +1666,13 @@ async function queryGenericBrasilTool(toolName: string, args: any, tableName: st
         if (dim === "importador") return "distribuidor";
         return dim;
       };
-      const rawFilters = args.filter_dim
+      const primaryFilter = args.filter_dim
         ? [{ dim: normalizeFilterDim(args.filter_dim as string) as string, val: args.filter_val as string }]
-        : (Array.isArray(args.filters) ? (args.filters as Array<{ dim: string; val: string }>).map(f => ({ ...f, dim: normalizeFilterDim(f.dim) as string })) : []);
+        : [];
+      const extraFilters = Array.isArray(args.extra_filters)
+        ? (args.extra_filters as Array<{ dim: string; val: string }>).map(f => ({ ...f, dim: normalizeFilterDim(f.dim) as string }))
+        : [];
+      const rawFilters = [...primaryFilter, ...extraFilters];
       return await dispatchTool("get_filtered_data", {
         dimension: args.target_dim ?? args.dim,
         filters: rawFilters,
