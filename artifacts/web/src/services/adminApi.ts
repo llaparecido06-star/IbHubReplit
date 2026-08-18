@@ -170,6 +170,7 @@ export interface CreditDailyPoint {
   date: string;
   ai_search: number;
   bi_reveal: number;
+  market_ia?: number;
   total: number;
 }
 
@@ -181,8 +182,93 @@ export interface CreditUserStat {
   plan: string | null;
   ai_search: number;
   bi_reveal: number;
+  market_ia?: number;
   total: number;
   last_used: string;
+}
+
+export interface IaCreditUser {
+  user_id: string;
+  full_name: string | null;
+  username: string | null;
+  avatar_url: string | null;
+  plan: string | null;
+  credits_remaining: number;
+  credits_total: number;
+  updated_at: string | null;
+}
+
+export interface IaCreditPackage {
+  id: string;
+  code: string;
+  label: string;
+  credits: number;
+  price_brl: number;
+  stripe_price_id: string | null;
+  sort_order: number;
+  active: boolean;
+}
+
+export interface IaCreditOverview {
+  total_users: number;
+  total_remaining: number;
+  distribution: { zero: number; low: number; medium: number; high: number };
+  packages: IaCreditPackage[];
+}
+
+export interface IaCreditUsersResult {
+  users: IaCreditUser[];
+  schemaMissing: boolean;
+  error: boolean;
+}
+
+export async function fetchIaCreditUsers(): Promise<IaCreditUsersResult> {
+  try {
+    const res = await adminFetch(`/admin/ia-credits/users`);
+    if (!res.ok) return { users: [], schemaMissing: false, error: true };
+    const json = await res.json() as { users: IaCreditUser[]; schema_missing?: boolean };
+    return { users: json.users ?? [], schemaMissing: !!json.schema_missing, error: false };
+  } catch {
+    return { users: [], schemaMissing: false, error: true };
+  }
+}
+
+export async function fetchIaCreditOverview(): Promise<IaCreditOverview | null> {
+  try {
+    const res = await adminFetch(`/admin/ia-credits/overview`);
+    if (!res.ok) return null;
+    return await res.json() as IaCreditOverview;
+  } catch {
+    return null;
+  }
+}
+
+export async function adjustIaCredits(userId: string, amount: number): Promise<{ ok: boolean; credits_remaining?: number }> {
+  const res = await adminFetch(`/admin/users/${userId}/ia-credits`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ amount }),
+  });
+  if (!res.ok) return { ok: false };
+  return await res.json() as { ok: boolean; credits_remaining: number };
+}
+
+export async function createIaPackage(pkg: { code: string; label: string; credits: number; price_brl: number; stripe_price_id?: string | null; sort_order?: number }): Promise<boolean> {
+  const res = await adminFetch(`/admin/ia-credits/packages`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(pkg),
+  });
+  return res.ok;
+}
+
+export async function updateIaPackage(id: string, updates: Partial<Pick<IaCreditPackage, "label" | "credits" | "price_brl" | "stripe_price_id" | "sort_order" | "active">>): Promise<boolean> {
+  const res = await adminFetch(`/admin/ia-credits/packages/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(updates),
+  });
+  return res.ok;
 }
 
 export async function fetchCreditDailyStats(days = 30): Promise<CreditDailyPoint[]> {

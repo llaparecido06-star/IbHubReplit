@@ -1171,10 +1171,10 @@ router.get("/admin/credits/daily", async (req: Request, res: Response): Promise<
 
   if (error) { res.status(500).json({ error: error.message }); return; }
 
-  const dayMap: Record<string, { ai_search: number; bi_reveal: number }> = {};
+  const dayMap: Record<string, { ai_search: number; bi_reveal: number; market_ia: number }> = {};
   for (let i = days - 1; i >= 0; i--) {
     const d = new Date(Date.now() - i * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-    dayMap[d] = { ai_search: 0, bi_reveal: 0 };
+    dayMap[d] = { ai_search: 0, bi_reveal: 0, market_ia: 0 };
   }
 
   for (const row of (data ?? []) as { credit_type: string; created_at: string }[]) {
@@ -1182,6 +1182,7 @@ router.get("/admin/credits/daily", async (req: Request, res: Response): Promise<
     if (dayMap[day]) {
       if (row.credit_type === "ai_search") dayMap[day].ai_search++;
       else if (row.credit_type === "bi_reveal") dayMap[day].bi_reveal++;
+      else if (row.credit_type === "market_ia") dayMap[day].market_ia++;
     }
   }
 
@@ -1189,7 +1190,8 @@ router.get("/admin/credits/daily", async (req: Request, res: Response): Promise<
     date,
     ai_search: counts.ai_search,
     bi_reveal: counts.bi_reveal,
-    total: counts.ai_search + counts.bi_reveal,
+    market_ia: counts.market_ia,
+    total: counts.ai_search + counts.bi_reveal + counts.market_ia,
   }));
 
   res.json({ daily });
@@ -1214,16 +1216,17 @@ router.get("/admin/credits/top-users", async (req: Request, res: Response): Prom
 
   if (error) { res.status(500).json({ error: error.message }); return; }
 
-  const userMap: Record<string, { ai_search: number; bi_reveal: number; last_used: string }> = {};
+  const userMap: Record<string, { ai_search: number; bi_reveal: number; market_ia: number; last_used: string }> = {};
   for (const row of (logs ?? []) as { user_id: string; credit_type: string; created_at: string }[]) {
-    if (!userMap[row.user_id]) userMap[row.user_id] = { ai_search: 0, bi_reveal: 0, last_used: row.created_at };
+    if (!userMap[row.user_id]) userMap[row.user_id] = { ai_search: 0, bi_reveal: 0, market_ia: 0, last_used: row.created_at };
     if (row.credit_type === "ai_search") userMap[row.user_id].ai_search++;
     else if (row.credit_type === "bi_reveal") userMap[row.user_id].bi_reveal++;
+    else if (row.credit_type === "market_ia") userMap[row.user_id].market_ia++;
     if (row.created_at > userMap[row.user_id].last_used) userMap[row.user_id].last_used = row.created_at;
   }
 
   const topUsers = Object.entries(userMap)
-    .map(([uid, c]) => ({ uid, ...c, total: c.ai_search + c.bi_reveal }))
+    .map(([uid, c]) => ({ uid, ...c, total: c.ai_search + c.bi_reveal + c.market_ia }))
     .sort((a, b) => b.total - a.total)
     .slice(0, limit);
 
@@ -1373,6 +1376,52 @@ router.post("/admin/users/:id/ia-credits", async (req: Request, res: Response): 
   res.json({ ok: true, credits_remaining, credits_total });
 });
 
+/** GET /admin/ia-credits/users — All users with IA credit balances + profile info */
+router.get("/admin/ia-credits/users", async (req: Request, res: Response): Promise<void> => {
+  const adminId = await requireAdmin(req, res);
+  if (!adminId) return;
+
+  const { data: rows, error } = await supabaseAdmin
+    .from("ai_ia_credits" as any)
+    .select("user_id, credits_remaining, credits_total, updated_at")
+    .order("updated_at", { ascending: false }) as { data: any[] | null; error: any };
+
+  if (error) {
+    // Table not deployed yet → explicit signal (not an empty list)
+    if (error.code === "42P01" || /does not exist/i.test(error.message ?? "")) {
+      res.json({ users: [], schema_missing: true });
+      return;
+    }
+    res.status(500).json({ error: error.message });
+    return;
+  }
+  const list = rows ?? [];
+  if (list.length === 0) { res.json({ users: [] }); return; }
+
+  const { data: profiles } = await supabaseAdmin
+    .from("profiles")
+    .select("id, full_name, username, avatar_url, plan")
+    .in("id", list.map((r) => r.user_id));
+
+  const pm = Object.fromEntries(((profiles ?? []) as any[]).map((p) => [p.id, p]));
+
+  res.json({
+    users: list.map((r) => {
+      const p = pm[r.user_id] ?? {};
+      return {
+        user_id:           r.user_id,
+        full_name:         p.full_name ?? null,
+        username:          p.username ?? null,
+        avatar_url:        p.avatar_url ?? null,
+        plan:              p.plan ?? null,
+        credits_remaining: r.credits_remaining ?? 0,
+        credits_total:     r.credits_total ?? 0,
+        updated_at:        r.updated_at ?? null,
+      };
+    }),
+  });
+});
+
 /** GET /admin/ia-credits/overview — Aggregate stats for IA de Mercado credits */
 router.get("/admin/ia-credits/overview", async (req: Request, res: Response): Promise<void> => {
   const adminId = await requireAdmin(req, res);
@@ -1404,7 +1453,7 @@ router.post("/admin/ia-credits/packages", async (req: Request, res: Response): P
   const adminId = await requireAdmin(req, res);
   if (!adminId) return;
 
-  const { code, label, credits, price_brl, sort_order } = req.body as any;
+  const { code, label, credits, price_brl, sort_order, stripe_price_id } = req.body as any;
   if (!code || !label || !credits || !price_brl) {
     res.status(400).json({ error: "Campos obrigatórios: code, label, credits, price_brl" });
     return;
@@ -1412,7 +1461,7 @@ router.post("/admin/ia-credits/packages", async (req: Request, res: Response): P
 
   const { data, error } = await supabaseAdmin
     .from("ia_credit_packages" as any)
-    .insert({ code, label, credits, price_brl, sort_order: sort_order ?? 99, active: true })
+    .insert({ code, label, credits, price_brl, sort_order: sort_order ?? 99, active: true, stripe_price_id: stripe_price_id || null })
     .select()
     .single();
 
@@ -1425,7 +1474,7 @@ router.patch("/admin/ia-credits/packages/:id", async (req: Request, res: Respons
   const adminId = await requireAdmin(req, res);
   if (!adminId) return;
 
-  const allowed = ["label", "credits", "price_brl", "sort_order", "active"];
+  const allowed = ["label", "credits", "price_brl", "sort_order", "active", "stripe_price_id"];
   const updates: Record<string, unknown> = {};
   for (const key of allowed) {
     if (req.body[key] !== undefined) updates[key] = req.body[key];

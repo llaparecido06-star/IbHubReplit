@@ -2034,11 +2034,20 @@ router.get("/market-ai/ia-packages", async (req: Request, res: Response): Promis
   if (userErr || !userData.user) { res.status(401).json({ error: "Sessão inválida" }); return; }
 
   // Try ia_credit_packages table first; fall back to static list if not deployed yet
-  const { data, error } = await supabaseAdmin
+  let { data, error } = await supabaseAdmin
     .from("ia_credit_packages" as any)
-    .select("id, code, label, credits, price_brl, sort_order")
+    .select("id, code, label, credits, price_brl, sort_order, stripe_price_id")
     .eq("active", true)
     .order("sort_order", { ascending: true });
+
+  // Column stripe_price_id may not exist yet (pre-v143 DB) — retry without it
+  if (error && /stripe_price_id/i.test(error.message ?? "")) {
+    ({ data, error } = await supabaseAdmin
+      .from("ia_credit_packages" as any)
+      .select("id, code, label, credits, price_brl, sort_order")
+      .eq("active", true)
+      .order("sort_order", { ascending: true }));
+  }
 
   if (!error && data && (data as any[]).length > 0) {
     res.json(data);

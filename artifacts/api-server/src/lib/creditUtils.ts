@@ -371,6 +371,13 @@ export async function consumeIaCredit(userId: string): Promise<{
     .from("ai_ia_credits")
     .update({ credits_remaining: newRemaining, updated_at: new Date().toISOString() })
     .eq("user_id", userId);
+  // Fire-and-forget usage log (constraint allows 'market_ia' since v90)
+  void supabaseAdmin
+    .from("ai_credit_usage_log" as any)
+    .insert({ user_id: userId, credit_type: "market_ia" })
+    .then(({ error }) => {
+      if (error) logger.warn({ error: error.message }, "creditUtils: failed to log market_ia usage");
+    });
   return { ok: true, credits_remaining: newRemaining, credits_total: current.credits_total };
 }
 
