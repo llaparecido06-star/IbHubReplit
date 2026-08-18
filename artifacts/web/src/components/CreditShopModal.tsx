@@ -10,6 +10,7 @@ export interface CreditPackage {
   id: string;
   label: string;
   ai_credits: number;
+  ia_credits: number;
   revelation_credits: number;
   price_brl: number;
   sort_order: number;
@@ -32,14 +33,22 @@ export function CreditShopModal({ onClose }: Props) {
   const [selected, setSelected] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch(`${apiBase}/stripe/credit-packages`)
-      .then(r => r.json())
-      .then((data: CreditPackage[]) => {
-        setPackages(data);
-        if (data.length > 0) setSelected(data[0].id);
+    getCachedSession().then(session => {
+      fetch(`${apiBase}/stripe/credit-packages`, {
+        headers: session?.access_token
+          ? { Authorization: `Bearer ${session.access_token}` }
+          : {},
       })
-      .catch(() => setError("Não foi possível carregar os pacotes."))
-      .finally(() => setLoading(false));
+        .then(r => r.json())
+        .then((data: unknown) => {
+          const list = Array.isArray(data) ? (data as CreditPackage[]) : [];
+          setPackages(list);
+          if (list.length > 0) setSelected(list[0].id);
+          if (!Array.isArray(data)) setError("Não foi possível carregar os pacotes.");
+        })
+        .catch(() => setError("Não foi possível carregar os pacotes."))
+        .finally(() => setLoading(false));
+    });
   }, [apiBase]);
 
   const handleBuy = async () => {
@@ -131,7 +140,12 @@ export function CreditShopModal({ onClose }: Props) {
 
                     {/* Credit badges */}
                     <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-                      {pkg.ai_credits > 0 && (
+                      {(pkg.ia_credits > 0) && (
+                        <span style={{ fontSize: 11, fontWeight: 700, color: "#d946ef", backgroundColor: "#fdf4ff", padding: "3px 8px", borderRadius: 20, display: "inline-block" }}>
+                          🧠 {pkg.ia_credits} IA de Mercado
+                        </span>
+                      )}
+                      {(!pkg.ia_credits && pkg.ai_credits > 0) && (
                         <span style={{ fontSize: 11, fontWeight: 700, color: GOLD, backgroundColor: `${GOLD}15`, padding: "3px 8px", borderRadius: 20, display: "inline-block" }}>
                           ⚡ {pkg.ai_credits} créditos IA
                         </span>
@@ -162,7 +176,7 @@ export function CreditShopModal({ onClose }: Props) {
                   <div style={{ fontSize: 13, fontWeight: 700, color: NAVY }}>{selectedPkg.label}</div>
                   <div style={{ fontSize: 12, color: MUTED, marginTop: 2 }}>
                     {[
-                      selectedPkg.ai_credits > 0 ? `${selectedPkg.ai_credits} créditos IA` : null,
+                      selectedPkg.ia_credits > 0 ? `${selectedPkg.ia_credits} IA de Mercado` : selectedPkg.ai_credits > 0 ? `${selectedPkg.ai_credits} créditos IA` : null,
                       selectedPkg.revelation_credits > 0 ? `${selectedPkg.revelation_credits} revelações` : null,
                     ].filter(Boolean).join(" · ")}
                   </div>
