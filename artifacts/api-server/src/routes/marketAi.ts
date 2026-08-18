@@ -1762,7 +1762,24 @@ function formatGenericResult(rows: any[], dimension: string): string {
   if (!rows.length) return "Sem resultados.";
   let unlabeled = 0;
   const METRIC_KEYS = new Set(["rank", "share_pct", "avg_price_c9l", "volume_cx9l", "fob_usd", "total_fob", "total_cx9l", "pct_acumulado"]);
-  const lines = rows.slice(0, 20).map((r: any, i: number) => {
+
+  // Purely-numeric strings (e.g. "180687") are customs registration codes
+  // stored in MARCA RELATORIO when the brand name was not declared — discard them.
+  const NUMERIC_CODE_RE = /^\d+$/;
+
+  const validRows = rows.filter((r: any) => {
+    const keys = Object.keys(r);
+    const nameKey = "entity" in r ? "entity" : keys.find(k => !METRIC_KEYS.has(k)) ?? keys[0];
+    const str = (r[nameKey] == null ? "" : String(r[nameKey])).trim();
+    return !NUMERIC_CODE_RE.test(str);
+  });
+
+  // If every row was a numeric code, signal that this dimension has no named data
+  if (!validRows.length) {
+    return `⚠️ A dimensão "${dimension}" não contém nomes legíveis para esse filtro — os registros têm apenas códigos aduaneiros internos. Informe ao usuário que as marcas não estão nominadas nessa base para esse recorte específico.`;
+  }
+
+  const lines = validRows.slice(0, 20).map((r: any, i: number) => {
     const keys  = Object.keys(r);
     // Nome da entidade: coluna "entity" quando existir; senão a primeira coluna
     // que não é métrica/rank (RPCs dedicadas retornam rank primeiro!).
@@ -1777,7 +1794,7 @@ function formatGenericResult(rows: any[], dimension: string): string {
     const share = r.share_pct ? `${Number(r.share_pct).toFixed(1)}%` : "";
     return `${i + 1}. ${main}${share ? ` — ${share}` : ""}`;
   });
-  const shown = Math.min(rows.length, 20);
+  const shown = Math.min(validRows.length, 20);
   // Se a maioria das linhas não tem nome, a dimensão não está preenchida na base
   if (unlabeled >= Math.ceil(shown / 2)) {
     return `⚠️ A dimensão "${dimension}" não está preenchida para metade ou mais dos registros retornados — os nomes reais não estão disponíveis. Informe isso ao usuário e NÃO invente nomes para as posições. Dados (posições sem nome = registros sem especificação):\n${lines.join("\n")}`;
