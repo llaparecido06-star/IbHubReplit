@@ -170,6 +170,7 @@ function MarketAIScreenInner() {
   const [sessionId, setSessionId]   = useState<string | null>(params.session_id ?? null);
   const [credits, setCredits]       = useState<{ remaining: number; total: number } | null>(null);
   const [lowCredits, setLowCredits] = useState(false);
+  const [feedbackSent, setFeedbackSent] = useState<Set<string>>(new Set());
   const flatRef = useRef<FlatList>(null);
   const introSeqRef = useRef(0);
 
@@ -566,28 +567,49 @@ function MarketAIScreenInner() {
               </View>
             </View>
           )}
-          renderItem={({ item: msg }) => (
-            <View style={[styles.msgBubble, msg.role === "user" ? styles.msgUser : styles.msgAI]}>
-              {msg.role === "assistant" && (
-                <View style={styles.aiIcon}>
-                  <Feather name="cpu" size={14} color={GOLD} />
-                </View>
-              )}
-              <View style={{ flex: 1 }}>
-                {msg.role === "assistant"
-                  ? <View style={{ gap: 2 }}>{renderInlineMarkdown(msg.suggestions.length > 0 ? stripSuggestionBlock(msg.content) : msg.content)}</View>
-                  : <Text style={styles.userMsgText}>{msg.content}</Text>
-                }
-                {msg.suggestions.length > 0 && (
-                  <View style={{ marginTop: 12, gap: 6 }}>
-                    {msg.suggestions.map((s, i) => (
-                      <TouchableOpacity key={i} style={styles.suggestionChip} onPress={() => sendMessage(s)}>
-                        <Text style={styles.suggestionText}>{s}</Text>
-                      </TouchableOpacity>
-                    ))}
+          renderItem={({ item: msg, index }) => (
+            <View>
+              <View style={[styles.msgBubble, msg.role === "user" ? styles.msgUser : styles.msgAI]}>
+                {msg.role === "assistant" && (
+                  <View style={styles.aiIcon}>
+                    <Feather name="sparkles" size={14} color={GOLD} />
                   </View>
                 )}
+                <View style={{ flex: 1 }}>
+                  {msg.role === "assistant"
+                    ? <View style={{ gap: 2 }}>{renderInlineMarkdown(msg.suggestions.length > 0 ? stripSuggestionBlock(msg.content) : msg.content)}</View>
+                    : <Text style={styles.userMsgText}>{msg.content}</Text>
+                  }
+                  {msg.suggestions.length > 0 && (
+                    <View style={{ marginTop: 12, gap: 6 }}>
+                      {msg.suggestions.map((s, i) => (
+                        <TouchableOpacity key={i} style={styles.suggestionChip} onPress={() => sendMessage(s)}>
+                          <Text style={styles.suggestionText}>{s}</Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  )}
+                </View>
               </View>
+              {msg.role === "assistant" && (
+                <TouchableOpacity
+                  onPress={() => {
+                    if (feedbackSent.has(msg.id)) return;
+                    setFeedbackSent(prev => { const s = new Set(prev); s.add(msg.id); return s; });
+                    const prevQ = index > 0 ? messages[index - 1]?.content ?? "" : "";
+                    guardedFetch(`${API_URL}/market-ai/feedback`, {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json", Authorization: `Bearer ${session?.access_token}` },
+                      body: JSON.stringify({ session_id: sessionId, question: prevQ, ai_response: msg.content }),
+                    }).catch(() => {});
+                  }}
+                  style={{ alignSelf: "flex-start", marginLeft: 36, marginTop: 2, paddingVertical: 3, paddingHorizontal: 8 }}
+                >
+                  <Text style={{ fontSize: 12, color: feedbackSent.has(msg.id) ? "#10b981" : "rgba(255,255,255,0.3)" }}>
+                    {feedbackSent.has(msg.id) ? "✓ obrigado" : "👎"}
+                  </Text>
+                </TouchableOpacity>
+              )}
             </View>
           )}
         />

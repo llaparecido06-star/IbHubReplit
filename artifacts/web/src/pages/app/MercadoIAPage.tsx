@@ -302,6 +302,7 @@ function MercadoIAPageInner() {
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [sessions, setSessions]   = useState<Session[]>([]);
   const [credits, setCredits]     = useState<{ remaining: number; total: number } | null>(null);
+  const [feedbackSent, setFeedbackSent] = useState<Set<string>>(new Set());
   const [showShop, setShowShop]   = useState(false);
   const [showHistory, setShowHistory] = useState(false); // mobile drawer
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -366,6 +367,20 @@ function MercadoIAPageInner() {
 
   useEffect(() => { loadSessions(); }, [loadSessions]);
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
+
+  const sendFeedback = useCallback(async (msg: ChatMessage, allMsgs: ChatMessage[]) => {
+    if (feedbackSent.has(msg.id)) return;
+    setFeedbackSent(prev => { const s = new Set(prev); s.add(msg.id); return s; });
+    const idx = allMsgs.findIndex(m => m.id === msg.id);
+    const prevQuestion = idx > 0 ? allMsgs[idx - 1].content : "";
+    try {
+      await authedFetch(`${api}/market-ai/feedback`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ session_id: sessionId, question: prevQuestion, ai_response: msg.content }),
+      });
+    } catch { /* ignore — feedback is best-effort */ }
+  }, [feedbackSent, sessionId, api, authedFetch]);
 
   const sendMessage = useCallback(async (q: string) => {
     if (!q.trim() || sending || !filtros) return;
@@ -712,15 +727,24 @@ function MercadoIAPageInner() {
             <div style={{ maxWidth: "80%" }}>
               {msg.role === "user"
                 ? <div style={{ backgroundColor: NAVY, color: WHITE, padding: "10px 16px", borderRadius: "16px 16px 4px 16px", fontSize: 14, lineHeight: 1.5 }}>{msg.content}</div>
-                : <div style={{ backgroundColor: BG, border: `1px solid ${BORDER}`, padding: "14px 18px", borderRadius: "4px 16px 16px 16px" }}>
-                    {renderMarkdown(msg.suggestions.length > 0 ? stripSuggestionBlock(msg.content) : msg.content)}
-                    {msg.suggestions.length > 0 && (
-                      <div style={{ marginTop: 10, display: "flex", flexWrap: "wrap", gap: 6 }}>
-                        {msg.suggestions.map((s, i) => (
-                          <button key={i} onClick={() => sendMessage(s)} style={{ padding: "5px 10px", backgroundColor: `${GOLD}10`, border: `1px solid ${GOLD}28`, borderRadius: 16, fontSize: 12, color: GOLD, fontWeight: 600, cursor: "pointer" }}>{s}</button>
-                        ))}
-                      </div>
-                    )}
+                : <div>
+                    <div style={{ backgroundColor: BG, border: `1px solid ${BORDER}`, padding: "14px 18px", borderRadius: "4px 16px 16px 16px" }}>
+                      {renderMarkdown(msg.suggestions.length > 0 ? stripSuggestionBlock(msg.content) : msg.content)}
+                      {msg.suggestions.length > 0 && (
+                        <div style={{ marginTop: 10, display: "flex", flexWrap: "wrap", gap: 6 }}>
+                          {msg.suggestions.map((s, i) => (
+                            <button key={i} onClick={() => sendMessage(s)} style={{ padding: "5px 10px", backgroundColor: `${GOLD}10`, border: `1px solid ${GOLD}28`, borderRadius: 16, fontSize: 12, color: GOLD, fontWeight: 600, cursor: "pointer" }}>{s}</button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <button
+                      onClick={() => sendFeedback(msg, messages)}
+                      title="Resposta incorreta — enviar feedback"
+                      style={{ marginTop: 4, background: "none", border: "none", cursor: feedbackSent.has(msg.id) ? "default" : "pointer", padding: "2px 6px", fontSize: 13, color: feedbackSent.has(msg.id) ? "#10b981" : MUTED, opacity: feedbackSent.has(msg.id) ? 1 : 0.6 }}
+                    >
+                      {feedbackSent.has(msg.id) ? "✓ obrigado" : "👎"}
+                    </button>
                   </div>
               }
             </div>
@@ -739,26 +763,41 @@ function MercadoIAPageInner() {
 
       {/* Input */}
       <div style={{ padding: "12px 20px", borderTop: `1px solid ${BORDER}`, flexShrink: 0 }}>
-        <div style={{ display: "flex", gap: 10, alignItems: "flex-end" }}>
-          <textarea
-            value={question}
-            onChange={e => setQuestion(e.target.value)}
-            placeholder="Pergunte sobre market share, preços médios, rankings…"
-            rows={2}
-            onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(question); } }}
-            style={{ flex: 1, resize: "none", border: `1.5px solid ${BORDER}`, borderRadius: 10, padding: "10px 14px", fontSize: 14, fontFamily: "inherit", lineHeight: 1.5, outline: "none", backgroundColor: BG, transition: "border-color 0.15s" }}
-            onFocus={e => { e.currentTarget.style.borderColor = GOLD; }}
-            onBlur={e => { e.currentTarget.style.borderColor = BORDER; }}
-          />
-          <button
-            onClick={() => sendMessage(question)}
-            disabled={!question.trim() || sending}
-            style={{ padding: "10px 20px", backgroundColor: (!question.trim() || sending) ? "#d4ccb5" : GOLD, color: (!question.trim() || sending) ? "#a09880" : WHITE, fontWeight: 700, fontSize: 14, border: "none", borderRadius: 10, cursor: (!question.trim() || sending) ? "not-allowed" : "pointer", height: 48, flexShrink: 0 }}
-          >
-            {sending ? "…" : "Enviar"}
-          </button>
-        </div>
-        <p style={{ margin: "5px 0 0", fontSize: 11, color: MUTED }}>A IA responde com market share (%), rankings e preços médios — nunca volumes absolutos.</p>
+        {credits?.remaining === 0 ? (
+          <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 16px", backgroundColor: "#fffbeb", border: `1px solid ${GOLD}50`, borderRadius: 10 }}>
+            <span style={{ fontSize: 20 }}>⚡</span>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: 13, fontWeight: 700, color: NAVY }}>Seus créditos acabaram</div>
+              <div style={{ fontSize: 12, color: MUTED, marginTop: 2 }}>Compre mais para continuar consultando a IA de Mercado.</div>
+            </div>
+            <button onClick={() => setShowShop(true)} style={{ padding: "8px 16px", backgroundColor: GOLD, color: NAVY, fontWeight: 700, fontSize: 13, border: "none", borderRadius: 8, cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 }}>
+              Comprar créditos
+            </button>
+          </div>
+        ) : (
+          <>
+            <div style={{ display: "flex", gap: 10, alignItems: "flex-end" }}>
+              <textarea
+                value={question}
+                onChange={e => setQuestion(e.target.value)}
+                placeholder="Pergunte sobre market share, preços médios, rankings…"
+                rows={2}
+                onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(question); } }}
+                style={{ flex: 1, resize: "none", border: `1.5px solid ${BORDER}`, borderRadius: 10, padding: "10px 14px", fontSize: 14, fontFamily: "inherit", lineHeight: 1.5, outline: "none", backgroundColor: BG, transition: "border-color 0.15s" }}
+                onFocus={e => { e.currentTarget.style.borderColor = GOLD; }}
+                onBlur={e => { e.currentTarget.style.borderColor = BORDER; }}
+              />
+              <button
+                onClick={() => sendMessage(question)}
+                disabled={!question.trim() || sending}
+                style={{ padding: "10px 20px", backgroundColor: (!question.trim() || sending) ? "#d4ccb5" : GOLD, color: (!question.trim() || sending) ? "#a09880" : WHITE, fontWeight: 700, fontSize: 14, border: "none", borderRadius: 10, cursor: (!question.trim() || sending) ? "not-allowed" : "pointer", height: 48, flexShrink: 0 }}
+              >
+                {sending ? "…" : "Enviar"}
+              </button>
+            </div>
+            <p style={{ margin: "5px 0 0", fontSize: 11, color: MUTED }}>A IA responde com market share (%), rankings e preços médios — nunca volumes absolutos.</p>
+          </>
+        )}
       </div>
     </div>
   );

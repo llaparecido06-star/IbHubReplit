@@ -390,8 +390,9 @@ function UsersTab() {
                   const consumed = Math.max(0, u.credits_total - u.credits_remaining);
                   const pct = u.credits_total > 0 ? Math.min(100, (u.credits_remaining / u.credits_total) * 100) : 0;
                   const color = u.credits_remaining === 0 ? "#dc2626" : pct < 25 ? GOLD : GREEN;
+                  const isLow = u.credits_remaining > 0 && u.credits_remaining < 10;
                   return (
-                    <tr key={u.user_id} style={{ borderBottom: `1px solid ${BORDER}` }}>
+                    <tr key={u.user_id} style={{ borderBottom: `1px solid ${BORDER}`, backgroundColor: isLow ? "#fffbeb" : "transparent" }}>
                       <td style={{ padding: "10px" }}>
                         <UserCell full_name={u.full_name} username={u.username} avatar_url={u.avatar_url} />
                       </td>
@@ -399,7 +400,10 @@ function UsersTab() {
                         <span style={{ fontSize: 11, fontWeight: 700, backgroundColor: "#f2f3f5", color: "#555", padding: "2px 8px", borderRadius: 5 }}>{planLabel(u.plan)}</span>
                       </td>
                       <td style={{ padding: "10px", minWidth: 90 }}>
-                        <div style={{ fontSize: 16, fontWeight: 900, color }}>{fmt(u.credits_remaining)}</div>
+                        <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                          <div style={{ fontSize: 16, fontWeight: 900, color }}>{fmt(u.credits_remaining)}</div>
+                          {isLow && <span title="Menos de 10 créditos restantes" style={{ fontSize: 11, backgroundColor: "#fef3c7", color: "#92400e", border: "1px solid #fde68a", borderRadius: 4, padding: "1px 5px", fontWeight: 700 }}>⚠️ Baixo</span>}
+                        </div>
                         <div style={{ height: 4, width: 70, backgroundColor: "#f2f3f5", borderRadius: 3, marginTop: 3, overflow: "hidden" }}>
                           <div style={{ width: `${pct}%`, height: "100%", backgroundColor: color, borderRadius: 3 }} />
                         </div>

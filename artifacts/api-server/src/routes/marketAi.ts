@@ -1819,10 +1819,22 @@ async function upsertSession(
 }
 
 async function saveMessages(sessionId: string, userContent: string, assistantContent: string): Promise<void> {
+  // Check if this is the first exchange — if so, update session title with the question
+  const { count } = await supabaseAdmin
+    .from("market_ai_messages")
+    .select("id", { count: "exact", head: true })
+    .eq("session_id", sessionId);
+  const isFirst = (count ?? 0) === 0;
+
   await supabaseAdmin.from("market_ai_messages").insert([
     { session_id: sessionId, role: "user",      content: userContent },
     { session_id: sessionId, role: "assistant", content: assistantContent },
   ]);
+
+  if (isFirst) {
+    const title = userContent.length > 80 ? userContent.slice(0, 77) + "…" : userContent.trim();
+    await supabaseAdmin.from("market_ai_sessions").update({ title }).eq("id", sessionId);
+  }
 }
 
 async function loadHistory(sessionId: string, userId: string): Promise<OpenAI.Chat.ChatCompletionMessageParam[]> {
@@ -2060,6 +2072,27 @@ router.get("/market-ai/sessions/:id", async (req: Request, res: Response): Promi
   } catch (err) {
     logger.error({ err }, "market-ai/sessions/:id error");
     res.status(500).json({ error: "Erro ao carregar sessão" });
+  }
+});
+
+// ── POST /market-ai/feedback ──────────────────────────────────────────────────
+router.post("/market-ai/feedback", async (req: Request, res: Response): Promise<void> => {
+  const userId = await getUserId(req, res);
+  if (!userId) return;
+  const { session_id, question, ai_response } = req.body as {
+    session_id?: string; question?: string; ai_response?: string;
+  };
+  try {
+    await supabaseAdmin.from("market_ai_feedback" as any).insert({
+      user_id:     userId,
+      session_id:  session_id ?? null,
+      question:    (question ?? "").slice(0, 2000),
+      ai_response: (ai_response ?? "").slice(0, 10000),
+    });
+    res.json({ ok: true });
+  } catch {
+    // Table might not exist yet — still return ok so UI doesn't break
+    res.json({ ok: true, warning: "feedback table not available" });
   }
 });
 
