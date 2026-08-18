@@ -147,3 +147,19 @@ NULLIF(TRIM(col::text), '')::int
 `"PAIS DE ORIGEM"` (não "PAIS ORIGEM"), `"NAC / IMP"` (com espaços), `"PRECO RETAIL"` (não "PREÇO MEDIO"), `"SEG PRECO RETAIL"` (não "SEGMENTO"), `"GARRAFAS"` (não "QTD ITENS"), `"TAM. EMBALAGEM"`, `"FINO / MESA"`. Base sem período (sem ano/mês). Única base SEM market share — só preço médio (PRECO RETAIL = valor pago pelo varejista ÷ garrafas). get_retail_stats agrega no servidor com `.limit(1000)` — amostra, não a tabela toda.
 
 > ATUALIZAÇÃO: get_retail_stats agora agrega no banco via RPC market_retail_stats (v147), com fallback paginado .range() ordenado por id; lição durável: PostgREST corta em 1000 linhas/request silenciosamente — agregue no banco ou pagine com ordenação estável.
+
+## Roteamento de tools para market_brasil_imports
+
+**`get_cross_dimension_data` DEVE redirecionar para `get_filtered_data` (caminho RPC).**
+`queryFilteredData` direto não aplica o dmap → coluna "IMPORTADOR" não existe → erro silencioso retorna top N global sem filtro.
+Fix: em `dispatchTool`, brasil_imports vai para `dispatchTool("get_filtered_data", ...)`.
+
+**`importador` é alias de `distribuidor`** — ambos mapeiam para `"PROVÁVEL DISTRIBUIDOR"`.
+O modelo às vezes usa `filter_dim="importador"` (linguagem natural). Sem o alias no dmap, o filtro é ignorado silenciosamente e toda consulta retorna os mesmos top N globais independente do importador.
+Normalização server-side: `importador → distribuidor` antes do RPC. Alias SQL: v150.
+
+## Normalização de espaços em MARCA COMPLETA
+
+`regexp_replace(trim(col), '\s+', ' ', 'g')` obrigatório no SELECT da RPC antes do GROUP BY.
+Sem isso "MARCA  DUPLO" e "MARCA DUPLO" agrupam como entidades distintas com shares separados.
+v149 aplica à `market_brasil_imports_filtered`. v150+ aplica às outras RPCs da mesma tabela.
