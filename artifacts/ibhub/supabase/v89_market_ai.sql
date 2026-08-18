@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS ai_ia_credits (
 
 ALTER TABLE ai_ia_credits ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can view own ia credits" ON ai_ia_credits;
 CREATE POLICY "Users can view own ia credits"
   ON ai_ia_credits FOR SELECT
   USING (auth.uid() = user_id);
@@ -31,6 +32,7 @@ CREATE INDEX IF NOT EXISTS idx_market_ai_sessions_updated ON market_ai_sessions(
 
 ALTER TABLE market_ai_sessions ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can manage own sessions" ON market_ai_sessions;
 CREATE POLICY "Users can manage own sessions"
   ON market_ai_sessions FOR ALL
   USING (auth.uid() = user_id);
@@ -48,6 +50,7 @@ CREATE INDEX IF NOT EXISTS idx_market_ai_messages_session ON market_ai_messages(
 
 ALTER TABLE market_ai_messages ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can read own session messages" ON market_ai_messages;
 CREATE POLICY "Users can read own session messages"
   ON market_ai_messages FOR SELECT
   USING (
