@@ -1,6 +1,11 @@
+import { useTranslation } from "react-i18next";
 import React, { useCallback, useEffect, useState } from "react";
 import { AdminShell } from "@/components/layout/AdminShell";
 import { supabase } from "@/lib/supabase";
+import i18n from "@/i18n";
+import { fmtNumber } from "@/lib/formatLocale";
+
+const lang = i18n.language;
 
 const GOLD = "#c9a84c";
 const NAVY = "#0d1b2a";
@@ -140,6 +145,7 @@ const sectionCard = (title: string, children: React.ReactNode, action?: React.Re
 // ── Main component ────────────────────────────────────────────────────────────
 
 export default function AdminSlidesMercado() {
+  const { t } = useTranslation();
   const [tab, setTab] = useState<MainTab>("Apresentações");
   const [period, setPeriod] = useState<Period>("mes");
 
@@ -698,8 +704,8 @@ export default function AdminSlidesMercado() {
     <AdminShell>
       <div style={{ maxWidth: 1100, margin: "0 auto", padding: "24px 16px" }}>
         <div style={{ marginBottom: 24 }}>
-          <h1 style={{ fontSize: 24, fontWeight: 900, color: NAVY, margin: "0 0 4px" }}>Mercado</h1>
-          <p style={{ fontSize: 14, color: "#8a93a2", margin: 0 }}>Conteúdo de dados de mercado vinícola</p>
+          <h1 style={{ fontSize: 24, fontWeight: 900, color: NAVY, margin: "0 0 4px" }}>{t("adm_slides_mercado_title")}</h1>
+          <p style={{ fontSize: 14, color: "#8a93a2", margin: 0 }}>{t("adm_slides_mercado_desc")}</p>
         </div>
 
         {/* Tabs */}
@@ -1051,8 +1057,8 @@ export default function AdminSlidesMercado() {
                     <div style={{ fontSize: 12, color: "#8a93a2" }}>
                       {r.origem_exportador ? `🌍 ${r.origem_exportador}` : "—"}
                       {r.distribuidor ? ` · dist: ${r.distribuidor}` : ""}
-                      {r.fob_usd ? ` · FOB US$ ${parseFloat(r.fob_usd).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}` : ""}
-                      {r.cx9l ? ` · ${parseFloat(r.cx9l).toLocaleString("pt-BR")} CX9L` : ""}
+                      {r.fob_usd ? ` · FOB US$ ${fmtNumber(parseFloat(r.fob_usd), { minimumFractionDigits: 2 }, lang)}` : ""}
+                      {r.cx9l ? ` · ${fmtNumber(parseFloat(r.cx9l), undefined, lang)} CX9L` : ""}
                     </div>
                   </div>
                   <button onClick={() => openBiModal("Exportadores", r)} style={{ padding: "6px 12px", backgroundColor: `${GOLD}15`, color: GOLD, border: `1px solid ${GOLD}44`, borderRadius: 6, cursor: "pointer", fontSize: 12, fontWeight: 700 }}>✏️ Editar</button>

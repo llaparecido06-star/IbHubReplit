@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useCallback, useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import {
@@ -32,31 +33,19 @@ function timeAgo(iso: string): string {
   return `${Math.floor(hrs / 24)}d`;
 }
 
-const TYPE_META: Record<string, { Icon: React.ElementType; color: string; label: string }> = {
-  like:           { Icon: Heart,           color: "#e74c3c", label: "curtiu sua publicação" },
-  comment:        { Icon: MessageCircle,   color: "#3498db", label: "comentou na sua publicação" },
-  comment_reply:  { Icon: CornerDownRight, color: "#8b5cf6", label: "respondeu seu comentário" },
-  comment_like:   { Icon: Heart,           color: "#e74c3c", label: "curtiu seu comentário" },
-  follow:         { Icon: UserPlus,        color: "#2ecc71", label: "começou a seguir você" },
-  company_follow: { Icon: UserPlus,        color: "#2ecc71", label: "começou a seguir sua empresa" },
-  connection:     { Icon: Users,           color: GOLD,      label: "enviou pedido de conexão" },
-  mention:        { Icon: AtSign,          color: "#9b59b6", label: "mencionou você" },
-  group_request:  { Icon: UserCheck,       color: "#7c3aed", label: "solicitou entrar no seu grupo" },
-  group_approved: { Icon: UserCheck,       color: "#16a34a", label: "aprovou sua entrada no grupo" },
-  poll_vote:      { Icon: BarChart2,       color: "#0ea5e9", label: "votou na sua enquete" },
+const TYPE_META_ICONS: Record<string, { Icon: React.ElementType; color: string }> = {
+  like:           { Icon: Heart,           color: "#e74c3c" },
+  comment:        { Icon: MessageCircle,   color: "#3498db" },
+  comment_reply:  { Icon: CornerDownRight, color: "#8b5cf6" },
+  comment_like:   { Icon: Heart,           color: "#e74c3c" },
+  follow:         { Icon: UserPlus,        color: "#2ecc71" },
+  company_follow: { Icon: UserPlus,        color: "#2ecc71" },
+  connection:     { Icon: Users,           color: GOLD      },
+  mention:        { Icon: AtSign,          color: "#9b59b6" },
+  group_request:  { Icon: UserCheck,       color: "#7c3aed" },
+  group_approved: { Icon: UserCheck,       color: "#16a34a" },
+  poll_vote:      { Icon: BarChart2,       color: "#0ea5e9" },
 };
-
-function buildNotifMessage(notif: WebNotification, fallbackLabel: string): string {
-  const wine = notif.wine_name?.trim();
-  if (wine) {
-    const isCompany = !!notif.target_company_id;
-    if (notif.type === "like")
-      return isCompany ? `curtiu a avaliação do ${wine}` : `curtiu sua avaliação do ${wine}`;
-    if (notif.type === "comment")
-      return isCompany ? `comentou a avaliação do ${wine}` : `comentou sua avaliação do ${wine}`;
-  }
-  return notif.message ?? fallbackLabel;
-}
 
 function Avatar({ src, name, size = 46 }: { src?: string | null; name: string; size?: number }) {
   const initials = name.split(" ").slice(0, 2).map(w => w[0]).join("").toUpperCase();
@@ -74,13 +63,47 @@ function NotifRow({ notif, onRead, onAccept, onReject }: {
   onAccept: (notif: WebNotification) => void;
   onReject: (notif: WebNotification) => void;
 }) {
+  const { t } = useTranslation();
   const [, setLocation] = useLocation();
-  const meta = TYPE_META[notif.type] ?? { Icon: BellIcon, color: GOLD, label: "nova notificação" };
-  const { Icon: NotifIcon, color: iconColor, label: typeLabel } = meta;
+
+  const typeLabels: Record<string, string> = {
+    like:           t("notifs_type_like",           { defaultValue: "curtiu sua publicação" }),
+    comment:        t("notifs_type_comment",        { defaultValue: "comentou na sua publicação" }),
+    comment_reply:  t("notifs_type_comment_reply",  { defaultValue: "respondeu seu comentário" }),
+    comment_like:   t("notifs_type_comment_like",   { defaultValue: "curtiu seu comentário" }),
+    follow:         t("notifs_type_follow",         { defaultValue: "começou a seguir você" }),
+    company_follow: t("notifs_type_company_follow", { defaultValue: "começou a seguir sua empresa" }),
+    connection:     t("notifs_type_connection",     { defaultValue: "enviou pedido de conexão" }),
+    mention:        t("notifs_type_mention",        { defaultValue: "mencionou você" }),
+    group_request:  t("notifs_type_group_request",  { defaultValue: "solicitou entrar no seu grupo" }),
+    group_approved: t("notifs_type_group_approved", { defaultValue: "aprovou sua entrada no grupo" }),
+    poll_vote:      t("notifs_type_poll_vote",      { defaultValue: "votou na sua enquete" }),
+  };
+
+  const iconMeta = TYPE_META_ICONS[notif.type] ?? { Icon: BellIcon, color: GOLD };
+  const { Icon: NotifIcon, color: iconColor } = iconMeta;
+  const typeLabel = typeLabels[notif.type] ?? t("notifs_type_default", { defaultValue: "nova notificação" });
+
   const isPending  = notif.type === "connection" && notif.connection_status === "pending"  && notif.connection_id;
   const isAccepted = notif.type === "connection" && notif.connection_status === "accepted";
   const isRejected = notif.type === "connection" && notif.connection_status === "rejected";
-  const actorName  = notif.actor?.full_name ?? "Alguém";
+  const actorName  = notif.actor?.full_name ?? t("notifs_someone");
+
+  function buildMessage(): string {
+    const wine = notif.wine_name?.trim();
+    if (wine) {
+      const isCompany = !!notif.target_company_id;
+      if (notif.type === "like")
+        return isCompany
+          ? t("notifs_like_wine_company", { wine, defaultValue: `curtiu a avaliação do ${wine}` })
+          : t("notifs_like_wine", { wine, defaultValue: `curtiu sua avaliação do ${wine}` });
+      if (notif.type === "comment")
+        return isCompany
+          ? t("notifs_comment_wine_company", { wine, defaultValue: `comentou a avaliação do ${wine}` })
+          : t("notifs_comment_wine", { wine, defaultValue: `comentou sua avaliação do ${wine}` });
+    }
+    return notif.message ?? typeLabel;
+  }
 
   const handleClick = () => {
     if (!notif.read) onRead(notif.id);
@@ -120,7 +143,7 @@ function NotifRow({ notif, onRead, onAccept, onReject }: {
       <div style={{ flex: 1 }}>
         <p style={{ margin: 0, fontSize: 15, color: NAVY, lineHeight: 1.5 }}>
           <strong>{actorName}</strong>{" "}
-          {buildNotifMessage(notif, typeLabel)}
+          {buildMessage()}
         </p>
         <p style={{ margin: "5px 0 0", fontSize: 12, color: MUTED }}>{timeAgo(notif.created_at)}</p>
 
@@ -131,21 +154,21 @@ function NotifRow({ notif, onRead, onAccept, onReject }: {
               onClick={() => onAccept(notif)}
               style={{ padding: "6px 18px", background: GOLD, color: WHITE, border: "none", borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: "pointer" }}
             >
-              Aceitar
+              {t("conn_accept_btn")}
             </button>
             <button
               onClick={() => onReject(notif)}
               style={{ padding: "6px 18px", background: "transparent", color: MUTED, border: `1px solid ${BORDER}`, borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: "pointer" }}
             >
-              Recusar
+              {t("conn_decline_btn")}
             </button>
           </div>
         )}
         {isAccepted && (
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 4, marginTop: 8, fontSize: 12, color: "#16a34a", fontWeight: 700 }}>✓ Conexão aceita</span>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 4, marginTop: 8, fontSize: 12, color: "#16a34a", fontWeight: 700 }}>✓ {t("notifs_connection_accepted", { defaultValue: "Conexão aceita" })}</span>
         )}
         {isRejected && (
-          <span style={{ display: "inline-block", marginTop: 8, fontSize: 12, color: MUTED }}>Recusado</span>
+          <span style={{ display: "inline-block", marginTop: 8, fontSize: 12, color: MUTED }}>{t("notifs_connection_rejected", { defaultValue: "Recusado" })}</span>
         )}
       </div>
 
@@ -158,6 +181,7 @@ function NotifRow({ notif, onRead, onAccept, onReject }: {
 }
 
 export default function NotificacoesPage() {
+  const { t } = useTranslation();
   const { user, activeCompany } = useAuth();
   const [notifs, setNotifs] = useState<WebNotification[]>([]);
   const [loading, setLoading] = useState(true);
@@ -207,7 +231,7 @@ export default function NotificacoesPage() {
         <div style={{ padding: "24px 20px 16px", display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: `1px solid ${BORDER}`, background: WHITE, position: "sticky", top: 0, zIndex: 10 }}>
           <div>
             <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: NAVY }}>
-              Notificações
+              {t("notifs_title")}
               {unreadCount > 0 && (
                 <span style={{ marginLeft: 10, background: GOLD, color: WHITE, borderRadius: 12, fontSize: 12, fontWeight: 700, padding: "2px 8px" }}>
                   {unreadCount}
@@ -220,7 +244,7 @@ export default function NotificacoesPage() {
               onClick={handleMarkAll}
               style={{ background: "none", border: "none", cursor: "pointer", color: GOLD, fontSize: 13, fontWeight: 700, fontFamily: "inherit" }}
             >
-              Marcar todas como lidas
+              {t("notifs_mark_all_read")}
             </button>
           )}
         </div>
@@ -228,7 +252,7 @@ export default function NotificacoesPage() {
         {/* List */}
         <div style={{ background: WHITE }}>
           {loading ? (
-            <div style={{ textAlign: "center", padding: 60, color: MUTED }}>Carregando notificações…</div>
+            <div style={{ textAlign: "center", padding: 60, color: MUTED }}>{t("notifs_loading")}</div>
           ) : notifs.length === 0 ? (
             <div style={{ textAlign: "center", padding: 80 }}>
               <div style={{ display: "flex", justifyContent: "center", marginBottom: 16 }}>
@@ -236,8 +260,8 @@ export default function NotificacoesPage() {
                   <BellIcon size={36} color={GOLD} />
                 </div>
               </div>
-              <p style={{ fontSize: 16, fontWeight: 800, color: NAVY, margin: "0 0 6px" }}>Tudo tranquilo por aqui</p>
-              <p style={{ fontSize: 14, color: MUTED, margin: 0 }}>Suas notificações de curtidas, comentários e conexões aparecerão aqui.</p>
+              <p style={{ fontSize: 16, fontWeight: 800, color: NAVY, margin: "0 0 6px" }}>{t("notifs_calm_title")}</p>
+              <p style={{ fontSize: 14, color: MUTED, margin: 0 }}>{t("notifs_calm_sub")}</p>
             </div>
           ) : notifs.map(n => (
             <NotifRow key={n.id} notif={n} onRead={handleRead} onAccept={handleAccept} onReject={handleReject} />

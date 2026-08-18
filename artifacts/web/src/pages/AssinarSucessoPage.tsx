@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
@@ -5,20 +6,14 @@ import { useAuth } from "@/context/AuthContext";
 const NAVY = "#0d1b2a";
 const GOLD = "#c9a84c";
 
-const PLAN_LABELS: Record<string, string> = {
-  premium: "Premium",
-  exclusive: "Exclusive",
-  business: "Business",
-};
-
 export default function AssinarSucessoPage() {
+  const { t } = useTranslation();
   const { session, refreshProfile } = useAuth();
   const [, setLocation] = useLocation();
   const [countdown, setCountdown] = useState(8);
 
   const params = new URLSearchParams(window.location.search);
   const plan = params.get("plano") ?? "";
-  const planLabel = PLAN_LABELS[plan] ?? plan;
 
   // Refresh profile so UI reflects new plan immediately
   useEffect(() => {
@@ -33,8 +28,8 @@ export default function AssinarSucessoPage() {
       setLocation("/app");
       return;
     }
-    const t = setTimeout(() => setCountdown((n) => n - 1), 1000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setCountdown((n) => n - 1), 1000);
+    return () => clearTimeout(timer);
   }, [countdown]);
 
   return (
@@ -58,9 +53,9 @@ export default function AssinarSucessoPage() {
       }}>
         <div style={{ fontSize: 64, marginBottom: 16 }}>🎉</div>
         <h1 style={{ fontSize: 28, fontWeight: 900, color: NAVY, marginBottom: 10 }}>
-          Assinatura confirmada!
+          {t("plans_success_title")}
         </h1>
-        {planLabel && (
+        {plan && (
           <div style={{
             display: "inline-block",
             backgroundColor: `${GOLD}14`,
@@ -70,13 +65,12 @@ export default function AssinarSucessoPage() {
             marginBottom: 20,
           }}>
             <span style={{ color: GOLD, fontWeight: 700, fontSize: 15 }}>
-              Plano {planLabel} ativado 🍷
+              {t("assinar_suc_plan_label", { plan })}
             </span>
           </div>
         )}
         <p style={{ fontSize: 15, color: "#6b7280", lineHeight: 1.7, marginBottom: 28 }}>
-          Bem-vindo ao ibhub {planLabel}! Seu plano já está ativo.
-          Volte ao app para aproveitar todos os benefícios.
+          {t("assinar_suc_desc", { plan })}
         </p>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -88,7 +82,7 @@ export default function AssinarSucessoPage() {
               padding: "16px 0", fontSize: 16, fontWeight: 800, cursor: "pointer",
             }}
           >
-            Ir para o feed
+            {t("plans_go_feed")}
           </button>
           <button
             onClick={() => setLocation("/minha-conta")}
@@ -98,12 +92,12 @@ export default function AssinarSucessoPage() {
               padding: "14px 0", fontSize: 14, cursor: "pointer",
             }}
           >
-            Ver minha conta
+            {t("assinar_suc_view_account")}
           </button>
         </div>
 
         <p style={{ fontSize: 12, color: "#9ca3af", marginTop: 20 }}>
-          Redirecionando em {countdown}s…
+          {t("assinar_suc_redirect", { s: countdown })}
         </p>
       </div>
     </div>

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase";
@@ -7,16 +8,17 @@ const NAVY = "#0d1b2a";
 const DEEP = "#0d1f35";
 const GOLD = "#c9a84c";
 
-const FEATURES = [
-  { icon: "✦", label: "Rede profissional do vinho", desc: "Conecte-se com importadores, produtores, sommeliers e distribuidores do setor." },
-  { icon: "◈", label: "Feed exclusivo da comunidade", desc: "Conteúdo, novidades e tendências do mercado vitivinícola." },
-  { icon: "▲", label: "Eventos e masterclasses", desc: "Acesse convites e conteúdos de eventos do setor vitivinícola." },
-  { icon: "◉", label: "Chat direto ilimitado", desc: "Mensagens diretas com qualquer profissional da plataforma." },
-  { icon: "◎", label: "Adega virtual", desc: "Organize e acompanhe sua coleção de vinhos pessoalmente." },
-  { icon: "⬡", label: "Certificações e perfil completo", desc: "Mostre sua trajetória e credenciais para toda a comunidade." },
-];
-
 export default function AssinarComunidadePage() {
+  const { t } = useTranslation();
+
+  const FEATURES = [
+    { icon: "✦", label: t("assinar_com_feat1_label"), desc: t("assinar_com_feat1_desc") },
+    { icon: "◈", label: t("assinar_com_feat2_label"), desc: t("assinar_com_feat2_desc") },
+    { icon: "▲", label: t("assinar_com_feat3_label"), desc: t("assinar_com_feat3_desc") },
+    { icon: "◉", label: t("assinar_com_feat4_label"), desc: t("assinar_com_feat4_desc") },
+    { icon: "◎", label: t("assinar_com_feat5_label"), desc: t("assinar_com_feat5_desc") },
+    { icon: "⬡", label: t("assinar_com_feat6_label"), desc: t("assinar_com_feat6_desc") },
+  ];
   const { session, refreshProfile } = useAuth();
   const [, setLocation] = useLocation();
   const [loading, setLoading] = useState(false);
@@ -37,11 +39,11 @@ export default function AssinarComunidadePage() {
         .or(`id.eq.${session.user.id},user_id.eq.${session.user.id}`)
         .select("id");
       if (err) throw err;
-      if (!updated || updated.length === 0) throw new Error("Perfil não encontrado. Por favor, contacte o suporte.");
+      if (!updated || updated.length === 0) throw new Error(t("assinar_com_profile_not_found"));
       await refreshProfile();
       setLocation("/app");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Erro ao ativar plano. Tente novamente.");
+      setError(e instanceof Error ? e.message : t("assinar_com_activate_error"));
     } finally {
       setLoading(false);
     }
@@ -91,7 +93,7 @@ export default function AssinarComunidadePage() {
         >
           <img src={`${import.meta.env.BASE_URL}logo-ibhub-branco.png`} alt="ibhub" style={{ height: 30, objectFit: "contain" }} />
           <span style={{ color: "rgba(255,255,255,0.2)", fontSize: 16 }}>/</span>
-          <span style={{ color: "rgba(255,255,255,0.45)", fontSize: 13, fontWeight: 500, letterSpacing: 0.3 }}>Comunidade Exclusiva</span>
+          <span style={{ color: "rgba(255,255,255,0.45)", fontSize: 13, fontWeight: 500, letterSpacing: 0.3 }}>{t("assinar_com_header_label")}</span>
         </button>
         {!session && (
           <button
@@ -102,7 +104,7 @@ export default function AssinarComunidadePage() {
               color: "rgba(255,255,255,0.85)", borderRadius: 8,
               padding: "7px 20px", fontSize: 13, fontWeight: 600, cursor: "pointer",
             }}
-          >Entrar</button>
+          >{t("assinar_com_login_btn")}</button>
         )}
       </header>
 
@@ -129,7 +131,7 @@ export default function AssinarComunidadePage() {
           }}>
             <span style={{ color: GOLD, fontSize: 13 }}>✦</span>
             <span style={{ color: GOLD, fontWeight: 600, fontSize: 12, letterSpacing: 1.2, textTransform: "uppercase" }}>
-              A rede profissional do vinho no Brasil
+              {t("assinar_com_network_label")}
             </span>
           </div>
 
@@ -139,12 +141,12 @@ export default function AssinarComunidadePage() {
             color: "#fff", lineHeight: 1.1,
             marginBottom: 22, letterSpacing: -1,
           }}>
-            Entre para a comunidade<br />
+            {t("assinar_com_hero_title")}<br />
             <span style={{
               background: `linear-gradient(90deg, ${GOLD}, #e8c87a, ${GOLD})`,
               WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent",
               backgroundClip: "text",
-            }}>ibhub de vinhos.</span>
+            }}>{t("assinar_com_hero_brand")}</span>
           </h1>
 
           <p className="comm-hero-sub" style={{
@@ -152,7 +154,7 @@ export default function AssinarComunidadePage() {
             lineHeight: 1.8, maxWidth: 440, margin: "0 auto 48px",
             fontWeight: 400,
           }}>
-            Conecte-se com profissionais, acesse conteúdos exclusivos e faça parte da maior rede do setor vitivinícola do Brasil — sem custo.
+            {t("assinar_com_hero_sub")}
           </p>
 
           <button
@@ -171,7 +173,7 @@ export default function AssinarComunidadePage() {
             {loading ? (
               <span style={{ width: 18, height: 18, border: "2px solid rgba(13,27,42,0.3)", borderTopColor: DEEP, borderRadius: "50%", display: "inline-block", animation: "spin 0.7s linear infinite" }} />
             ) : "🍷"}
-            {loading ? "Ativando…" : "Ativar acesso gratuito"}
+            {loading ? t("assinar_com_activating") : t("assinar_com_activate_btn")}
           </button>
 
           {error && (
@@ -204,7 +206,7 @@ export default function AssinarComunidadePage() {
             }}>
               <span style={{ color: GOLD, fontSize: 11 }}>✦</span>
               <span style={{ color: GOLD, fontWeight: 700, fontSize: 11, letterSpacing: 1.1, textTransform: "uppercase" }}>
-                Acesso Gratuito — Comunidade de Teste
+                {t("assinar_com_plan_badge")}
               </span>
             </div>
 
@@ -213,11 +215,11 @@ export default function AssinarComunidadePage() {
               fontSize: 28, fontWeight: 800, color: "#fff",
               marginBottom: 10, lineHeight: 1.2,
             }}>
-              Plano Exclusivo Comunidade
+              {t("assinar_com_plan_title")}
             </h2>
 
             <p style={{ fontSize: 14, color: "rgba(255,255,255,0.45)", lineHeight: 1.75, marginBottom: 36 }}>
-              Acesse a plataforma ibhub gratuitamente como membro fundador da nossa comunidade. Conecte-se, explore e contribua com o crescimento da rede do vinho no Brasil.
+              {t("assinar_com_plan_desc")}
             </p>
 
             {/* Feature list */}
@@ -261,7 +263,7 @@ export default function AssinarComunidadePage() {
               {loading ? (
                 <span style={{ width: 16, height: 16, border: "2px solid rgba(13,27,42,0.3)", borderTopColor: DEEP, borderRadius: "50%", display: "inline-block", animation: "spin 0.7s linear infinite" }} />
               ) : "🍷"}
-              {loading ? "Ativando…" : "Ativar acesso gratuito"}
+              {loading ? t("assinar_com_activating") : t("assinar_com_activate_btn")}
             </button>
 
             {error && (
@@ -269,7 +271,7 @@ export default function AssinarComunidadePage() {
             )}
 
             <p style={{ textAlign: "center", fontSize: 12, color: "rgba(255,255,255,0.25)", marginTop: 20 }}>
-              Sem cartão de crédito · Sem cobrança · Acesso imediato
+              {t("assinar_com_no_card")}
             </p>
           </div>
         </div>
@@ -284,7 +286,7 @@ export default function AssinarComunidadePage() {
         fontSize: 12,
       }}>
         <img src={`${import.meta.env.BASE_URL}logo-ibhub-branco.png`} alt="ibhub" style={{ height: 22, objectFit: "contain", opacity: 0.35, marginBottom: 12, display: "block", margin: "0 auto 12px" }} />
-        © {new Date().getFullYear()} ibhub · A rede profissional do vinho
+        © {new Date().getFullYear()} ibhub · {t("assinar_com_footer")}
       </footer>
     </div>
   );

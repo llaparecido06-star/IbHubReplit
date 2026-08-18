@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useEffect, useMemo, useState } from "react";
 import { AdminShell } from "@/components/layout/AdminShell";
 import {
@@ -13,6 +14,10 @@ import {
   IaCreditUser,
   IaCreditPackage,
 } from "@/services/adminApi";
+import i18n from "@/i18n";
+import { fmtDate as fmtDate_, fmtDateTime, fmtNumber, fmtBRL as _fmtBRL } from "@/lib/formatLocale";
+
+const lang = i18n.language;
 
 const GOLD = "#c9a84c";
 const NAVY = "#0d1b2a";
@@ -39,13 +44,13 @@ const DAYS_OPTIONS = [
 
 type Tab = "usuarios" | "uso" | "pacotes";
 
-function fmt(n: number) { return n.toLocaleString("pt-BR"); }
-function fmtBRL(cents: number) { return (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }); }
+function fmt(n: number) { return fmtNumber(n, undefined, lang); }
+function fmtBRL(cents: number) { return _fmtBRL(cents, lang); }
 function fmtDate(iso: string) {
-  return new Date(iso + "T12:00:00").toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+  return fmtDate_(iso + "T12:00:00", { day: "2-digit", month: "2-digit" }, lang);
 }
 function fmtDatetime(iso: string) {
-  return new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  return fmtDateTime(iso, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }, lang);
 }
 
 function planLabel(plan: string | null) {
@@ -163,7 +168,7 @@ function Last7Table({ data }: { data: CreditDailyPoint[] }) {
           >
             <div style={{ fontSize: 12, color: NAVY, fontWeight: isToday ? 700 : 500, display: "flex", gap: 6, alignItems: "center" }}>
               {isToday && <span style={{ fontSize: 9, backgroundColor: GOLD, color: "#fff", borderRadius: 4, padding: "1px 5px", fontWeight: 700 }}>hoje</span>}
-              {new Date(d.date + "T12:00:00").toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" })}
+              {fmtDate_(d.date + "T12:00:00", { weekday: "short", day: "2-digit", month: "2-digit" }, lang)}
             </div>
             <div style={{ fontSize: 13, fontWeight: 700, color: PINK, textAlign: "right" }}>{d.market_ia ?? 0}</div>
             <div style={{ fontSize: 13, fontWeight: 700, color: GOLD, textAlign: "right" }}>{d.ai_search}</div>
@@ -353,7 +358,7 @@ function UsersTab() {
         <KpiCard icon="✅" bg="#d1fae5" value={withBalance} label="Com saldo" sub="créditos > 0" />
         <KpiCard icon="🔴" bg="#fee2e2" value={depleted} label="Esgotados" sub="sem créditos restantes" />
         <KpiCard icon="📊" bg="#ede9fe" value={totalConsumed} label="Total consumido" sub="consultas realizadas" />
-        <KpiCard icon="⚖️" bg="#dbeafe" value={avgRemaining.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} label="Média restante" sub="créditos por usuário" />
+        <KpiCard icon="⚖️" bg="#dbeafe" value={fmtNumber(avgRemaining, { maximumFractionDigits: 1 }, lang)} label="Média restante" sub="créditos por usuário" />
       </div>
 
       <div style={{ backgroundColor: "#fff", border: `1px solid ${BORDER}`, borderRadius: 14, padding: 20 }}>
@@ -673,14 +678,15 @@ const TABS: { id: Tab; icon: string; label: string }[] = [
 ];
 
 export default function AdminCreditsMercado() {
+  const { t } = useTranslation();
   const [tab, setTab] = useState<Tab>("usuarios");
 
   return (
     <AdminShell>
       <div style={{ maxWidth: 1060, margin: "0 auto", padding: "24px 16px" }}>
-        <h1 style={{ fontSize: 24, fontWeight: 900, color: NAVY, margin: "0 0 4px" }}>Créditos de IA</h1>
+        <h1 style={{ fontSize: 24, fontWeight: 900, color: NAVY, margin: "0 0 4px" }}>{t("adm_ai_credits_title")}</h1>
         <p style={{ fontSize: 14, color: "#8a93a2", margin: "0 0 20px" }}>
-          Gestão de créditos IA de Mercado — saldos, histórico de uso e pacotes avulsos
+          {t("adm_ai_credits_desc")}
         </p>
 
         <div style={{ display: "flex", gap: 4, borderBottom: `1px solid ${BORDER}`, marginBottom: 24 }}>

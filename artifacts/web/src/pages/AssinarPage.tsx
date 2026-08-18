@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import { useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
 import { createCheckoutSession, createAnnualCheckoutSession } from "@/services/stripe";
@@ -90,6 +91,7 @@ function PriceDisplay({ priceStr, gold }: { priceStr: string; gold?: boolean }) 
 }
 
 export default function AssinarPage() {
+  const { t } = useTranslation();
   const { session, profile } = useAuth();
   const [, setLocation]      = useLocation();
   const [loading, setLoading]             = useState<string | null>(null);
@@ -438,16 +440,16 @@ export default function AssinarPage() {
         <div style={{ maxWidth: 1120, margin: "0 auto", position: "relative", zIndex: 1 }}>
           <div style={{ textAlign: "center", marginBottom: 80 }}>
             <p style={{ color: GOLD, fontWeight: 600, fontSize: 11, letterSpacing: 2.5, textTransform: "uppercase", marginBottom: 16 }}>
-              Escolha seu plano
+              {t("plans_choose")}
             </p>
             <h2 className="plans-section-title" style={{
               fontFamily: "'Playfair Display', Georgia, serif",
               fontSize: 42, fontWeight: 800, color: "#fff", marginBottom: 16, lineHeight: 1.1,
             }}>
-              Invista no seu crescimento
+              {t("plans_invest_growth")}
             </h2>
             <p style={{ fontSize: 15, color: "rgba(255,255,255,0.38)", maxWidth: 380, margin: "0 auto", fontWeight: 400 }}>
-              Sem letras miúdas. Cancele quando quiser.
+              {t("plans_no_fine_print")}
             </p>
           </div>
 
@@ -476,9 +478,9 @@ export default function AssinarPage() {
                       display: "flex", alignItems: "center", gap: 8,
                     }}
                   >
-                    {cycle === "monthly" ? "Mensal" : (
+                    {cycle === "monthly" ? t("plans_monthly") : (
                       <>
-                        Anual
+                        {t("plans_yearly")}
                         <span style={{
                           fontSize: 10, fontWeight: 800,
                           padding: "2px 8px", borderRadius: 20,
@@ -486,7 +488,7 @@ export default function AssinarPage() {
                           color: isSelected ? GOLD : GOLD,
                           border: `1px solid ${GOLD}40`,
                           whiteSpace: "nowrap",
-                        }}>Economize até 20%</span>
+                        }}>{t("plans_save_up_to")}</span>
                       </>
                     )}
                   </button>

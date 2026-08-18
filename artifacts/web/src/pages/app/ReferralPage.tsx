@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
@@ -10,6 +11,7 @@ const BORDER = "#e8e8e3";
 const MUTED = "#7a8494";
 
 export default function ReferralPage() {
+  const { t } = useTranslation();
   const { profile } = useAuth();
   const [, setLocation] = useLocation();
   const [referralCode, setReferralCode] = useState<string>("");
@@ -52,18 +54,18 @@ export default function ReferralPage() {
   return (
     <AppShell>
       <div style={{ maxWidth: 760, margin: "0 auto", padding: "24px 16px" }}>
-        <h1 style={{ fontSize: 22, fontWeight: 800, color: NAVY, marginBottom: 6 }}>🎁 Programa de Indicação</h1>
+        <h1 style={{ fontSize: 22, fontWeight: 800, color: NAVY, marginBottom: 6 }}>{t("ref_title")}</h1>
         <p style={{ color: MUTED, fontSize: 14, marginBottom: 24 }}>
-          Convide amigos e colegas para o ibhub e acompanhe seu ranking de indicações.
+          {t("ref_desc")}
         </p>
 
         {loading ? (
-          <div style={{ textAlign: "center", padding: 48, color: MUTED }}>Carregando...</div>
+          <div style={{ textAlign: "center", padding: 48, color: MUTED }}>{t("ref_loading")}</div>
         ) : (
           <>
             <div style={{ backgroundColor: NAVY, borderRadius: 16, padding: 28, marginBottom: 24, color: "#fff" }}>
               <div style={{ fontSize: 13, fontWeight: 600, color: `${GOLD}cc`, marginBottom: 10, letterSpacing: 1, textTransform: "uppercase" }}>
-                Seu código de convite
+                {t("ref_invite_code_label")}
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
                 <div style={{
@@ -77,7 +79,7 @@ export default function ReferralPage() {
                   onClick={copyCode}
                   style={{ padding: "14px 24px", backgroundColor: GOLD, color: "#fff", border: "none", borderRadius: 10, fontWeight: 700, cursor: "pointer", fontSize: 14, whiteSpace: "nowrap" }}
                 >
-                  {copied ? "✓ Copiado!" : "Copiar código"}
+                  {copied ? `✓ ${t("ref_copied")}` : t("ref_copy_code")}
                 </button>
               </div>
               <div style={{ marginTop: 16, display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap" }}>
@@ -88,7 +90,7 @@ export default function ReferralPage() {
                   onClick={copyLink}
                   style={{ padding: "8px 16px", backgroundColor: "rgba(255,255,255,0.12)", color: "#fff", border: "1px solid rgba(255,255,255,0.2)", borderRadius: 8, fontWeight: 600, cursor: "pointer", fontSize: 12, whiteSpace: "nowrap" }}
                 >
-                  Copiar link
+                  {t("ref_copy_link")}
                 </button>
               </div>
             </div>
@@ -96,24 +98,23 @@ export default function ReferralPage() {
             <div style={{ display: "flex", gap: 14, marginBottom: 24 }}>
               <div style={{ flex: 1, backgroundColor: "#fff", borderRadius: 14, border: `1px solid ${BORDER}`, padding: "20px 24px", textAlign: "center" }}>
                 <div style={{ fontSize: 36, fontWeight: 800, color: GOLD }}>{myCount}</div>
-                <div style={{ fontSize: 13, color: MUTED, marginTop: 4 }}>Pessoas indicadas</div>
+                <div style={{ fontSize: 13, color: MUTED, marginTop: 4 }}>{t("ref_your_count")}</div>
               </div>
               <div style={{ flex: 1, backgroundColor: "#fff", borderRadius: 14, border: `1px solid ${BORDER}`, padding: "20px 24px", textAlign: "center" }}>
                 <div style={{ fontSize: 36, fontWeight: 800, color: NAVY }}>{myRank > 0 ? `#${myRank}` : "—"}</div>
-                <div style={{ fontSize: 13, color: MUTED, marginTop: 4 }}>Seu ranking</div>
+                <div style={{ fontSize: 13, color: MUTED, marginTop: 4 }}>{t("ref_your_rank")}</div>
               </div>
             </div>
 
             <div style={{ backgroundColor: "#fff", borderRadius: 14, border: `1px solid ${BORDER}`, overflow: "hidden" }}>
               <div style={{ padding: "14px 20px", borderBottom: `1px solid ${BORDER}`, backgroundColor: "#fafaf8" }}>
-                <span style={{ fontSize: 15, fontWeight: 700, color: NAVY }}>🏆 Ranking de Indicações</span>
+                <span style={{ fontSize: 15, fontWeight: 700, color: NAVY }}>{t("ref_leaderboard_title")}</span>
               </div>
 
               {leaderboard.length === 0 ? (
                 <div style={{ textAlign: "center", padding: 48 }}>
                   <div style={{ fontSize: 40, marginBottom: 10 }}>🎁</div>
-                  <p style={{ color: MUTED, fontWeight: 600 }}>Seja o primeiro a indicar!</p>
-                  <p style={{ color: MUTED, fontSize: 13 }}>Compartilhe seu código e apareça no ranking.</p>
+                  <p style={{ color: MUTED, fontWeight: 600 }}>{t("ref_leaderboard_empty")}</p>
                 </div>
               ) : (
                 <div>
@@ -142,13 +143,13 @@ export default function ReferralPage() {
                         </div>
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ fontWeight: 700, fontSize: 14, color: isMe ? GOLD : NAVY }}>
-                            {entry.full_name} {isMe && "(você)"}
+                            {entry.full_name} {isMe && t("ref_you_label")}
                           </div>
                           {entry.username && <div style={{ fontSize: 12, color: MUTED }}>@{entry.username}</div>}
                         </div>
                         <div style={{ textAlign: "right", flexShrink: 0 }}>
                           <div style={{ fontSize: 18, fontWeight: 800, color: NAVY }}>{entry.invite_count}</div>
-                          <div style={{ fontSize: 11, color: MUTED }}>indicações</div>
+                          <div style={{ fontSize: 11, color: MUTED }}>{t("ref_invites_label")}</div>
                         </div>
                       </div>
                     );
@@ -159,7 +160,7 @@ export default function ReferralPage() {
 
             <div style={{ marginTop: 20, padding: 16, backgroundColor: "#fff8e7", borderRadius: 12, border: "1px solid #f0d080" }}>
               <p style={{ fontSize: 13, color: "#7a5c00", margin: 0 }}>
-                <strong>🎯 Como funciona:</strong> Compartilhe seu código ou link único. Quando um novo usuário se cadastrar usando seu código, você recebe crédito no ranking. Futuramente, recompensas exclusivas serão dadas aos melhores indicadores!
+                <strong>{t("ref_how_it_works_title")}</strong> {t("ref_how_it_works")}
               </p>
             </div>
           </>

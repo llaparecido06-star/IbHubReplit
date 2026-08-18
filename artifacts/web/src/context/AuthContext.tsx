@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase, bustSessionCache, getCachedSession } from "@/lib/supabase";
+import i18next from "i18next";
 
 export interface ActiveCompany {
   id: string;
@@ -101,9 +102,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           Array.isArray(d.areas_of_expertise) ? d.areas_of_expertise as string[] :
           Array.isArray(d.areas) ? d.areas as string[] : [];
         setProfile({ ...d, headline, areas_of_expertise } as Profile);
-        // Persist lang to localStorage so MercadoIA and other features pick it up
+        // Persist lang to localStorage and apply to i18n so all UI reflects user's language
         const profileLang = (d.lang as string | undefined) ?? "pt";
         localStorage.setItem("ibhub_lang", profileLang);
+        i18next.changeLanguage(profileLang).catch(() => {});
       }
     } catch {}
     // Always mark the check as done, even if the profile doesn't exist (new user)

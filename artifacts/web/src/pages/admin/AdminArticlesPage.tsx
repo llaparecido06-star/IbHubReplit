@@ -1,10 +1,15 @@
 import React, { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useLocation } from "wouter";
 import { AdminShell } from "@/components/layout/AdminShell";
 import {
   adminListArticles, adminSetFeatured, adminSetPublish, adminDeleteArticle,
   type ArticleListItem,
 } from "@/lib/articlesApi";
+import i18n from "@/i18n";
+import { fmtDate } from "@/lib/formatLocale";
+
+const lang = i18n.language;
 
 const GOLD = "#c9a84c";
 const NAVY = "#0d1b2a";
@@ -14,10 +19,11 @@ const WHITE = "#ffffff";
 
 function formatDate(d: string | null): string {
   if (!d) return "—";
-  try { return new Date(d).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" }); } catch { return "—"; }
+  try { return fmtDate(d, { day: "2-digit", month: "short", year: "numeric" }, lang); } catch { return "—"; }
 }
 
 export default function AdminArticlesPage() {
+  const { t } = useTranslation();
   const [, setLocation] = useLocation();
   const [articles, setArticles] = useState<ArticleListItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -48,12 +54,11 @@ export default function AdminArticlesPage() {
 
   const toggleFeatured = async (a: ArticleListItem) => {
     if (busyId) return;
-    if (!a.published_at) { setError("Publique o artigo antes de destacá-lo."); return; }
+    if (!a.published_at) { setError(t("adm_publish_first")); return; }
     setBusyId(a.id);
     const featured = !a.is_featured;
     try {
       await adminSetFeatured(a.id, featured);
-      // Server enforces only one featured — clear others locally.
       setArticles((prev) => prev.map((x) => x.id === a.id ? { ...x, is_featured: featured } : { ...x, is_featured: featured ? false : x.is_featured }));
     } catch (e) { setError((e as Error).message); }
     finally { setBusyId(null); }
@@ -61,7 +66,7 @@ export default function AdminArticlesPage() {
 
   const remove = async (a: ArticleListItem) => {
     if (busyId) return;
-    if (!window.confirm(`Excluir o artigo "${a.title}"? Esta ação não pode ser desfeita.`)) return;
+    if (!window.confirm(`${t("adm_delete_article_confirm")} "${a.title}"? ${t("adm_delete_irreversible")}`)) return;
     setBusyId(a.id);
     try {
       await adminDeleteArticle(a.id);
@@ -77,19 +82,19 @@ export default function AdminArticlesPage() {
           <div>
             <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
               <span style={{ fontSize: 22 }}>📰</span>
-              <h1 style={{ fontSize: 22, fontWeight: 900, color: NAVY, margin: 0 }}>Artigos</h1>
+              <h1 style={{ fontSize: 22, fontWeight: 900, color: NAVY, margin: 0 }}>{t("adm_articles_title")}</h1>
             </div>
-            <p style={{ fontSize: 14, color: MUTED, margin: 0 }}>Gerencie todos os artigos do blog — escreva, publique, destaque ou remova.</p>
+            <p style={{ fontSize: 14, color: MUTED, margin: 0 }}>{t("adm_articles_desc")}</p>
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button
               onClick={() => setLocation("/admin/artigos-acesso")}
               style={{ padding: "10px 18px", borderRadius: 10, border: `1px solid ${BORDER}`, background: WHITE, color: NAVY, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", flexShrink: 0 }}
-            >👥 Gerenciar acesso</button>
+            >{t("adm_manage_access")}</button>
             <button
               onClick={() => setLocation("/app/artigos/novo?from=admin")}
               style={{ padding: "10px 18px", borderRadius: 10, border: "none", background: GOLD, color: WHITE, fontSize: 13, fontWeight: 800, cursor: "pointer", fontFamily: "inherit", flexShrink: 0 }}
-            >✍️ Escrever artigo</button>
+            >{t("adm_write_article")}</button>
           </div>
         </div>
 
@@ -98,11 +103,11 @@ export default function AdminArticlesPage() {
         )}
 
         {loading ? (
-          <div style={{ textAlign: "center", padding: 60, color: MUTED }}>⏳ Carregando…</div>
+          <div style={{ textAlign: "center", padding: 60, color: MUTED }}>{t("adm_loading_ellipsis")}</div>
         ) : articles.length === 0 ? (
           <div style={{ textAlign: "center", padding: 60, color: MUTED, backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14 }}>
             <div style={{ fontSize: 36, marginBottom: 12 }}>📰</div>
-            <div style={{ fontSize: 14 }}>Nenhum artigo cadastrado.</div>
+            <div style={{ fontSize: 14 }}>{t("adm_no_articles")}</div>
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -124,14 +129,14 @@ export default function AdminArticlesPage() {
                       {a.author?.name ?? "—"} · {formatDate(a.published_at ?? a.created_at)} · 👁 {a.views_count}
                     </div>
                     <div style={{ marginTop: 4 }}>
-                      <span style={{ fontSize: 10, fontWeight: 800, textTransform: "uppercase", letterSpacing: 0.5, color: WHITE, background: published ? GOLD : MUTED, borderRadius: 5, padding: "2px 8px" }}>{published ? "Publicado" : "Rascunho"}</span>
+                      <span style={{ fontSize: 10, fontWeight: 800, textTransform: "uppercase", letterSpacing: 0.5, color: WHITE, background: published ? GOLD : MUTED, borderRadius: 5, padding: "2px 8px" }}>{published ? t("adm_published") : t("adm_draft")}</span>
                     </div>
                   </div>
                   <div style={{ display: "flex", flexDirection: "column", gap: 6, flexShrink: 0 }}>
-                    <button onClick={() => setLocation(`/app/artigos/${a.slug}/editar?from=admin`)} style={{ padding: "6px 12px", borderRadius: 8, border: `1px solid ${BORDER}`, background: WHITE, color: NAVY, fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>✏️ Editar</button>
-                    <button onClick={() => toggleFeatured(a)} disabled={busyId === a.id} title="Destaque" style={{ padding: "6px 12px", borderRadius: 8, border: `1px solid ${a.is_featured ? GOLD : BORDER}`, background: a.is_featured ? `${GOLD}15` : WHITE, color: a.is_featured ? GOLD : MUTED, fontSize: 12, fontWeight: 700, cursor: busyId === a.id ? "wait" : "pointer", fontFamily: "inherit" }}>{a.is_featured ? "★ Destaque" : "☆ Destacar"}</button>
-                    <button onClick={() => togglePublish(a)} disabled={busyId === a.id} style={{ padding: "6px 12px", borderRadius: 8, border: `1px solid ${GOLD}80`, background: `${GOLD}12`, color: GOLD, fontSize: 12, fontWeight: 700, cursor: busyId === a.id ? "wait" : "pointer", fontFamily: "inherit" }}>{published ? "Despublicar" : "Publicar"}</button>
-                    <button onClick={() => remove(a)} disabled={busyId === a.id} style={{ padding: "6px 12px", borderRadius: 8, border: "1px solid #dc262640", background: "#fef2f2", color: "#dc2626", fontSize: 12, fontWeight: 700, cursor: busyId === a.id ? "wait" : "pointer", fontFamily: "inherit" }}>Excluir</button>
+                    <button onClick={() => setLocation(`/app/artigos/${a.slug}/editar?from=admin`)} style={{ padding: "6px 12px", borderRadius: 8, border: `1px solid ${BORDER}`, background: WHITE, color: NAVY, fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>✏️ {t("adm_edit")}</button>
+                    <button onClick={() => toggleFeatured(a)} disabled={busyId === a.id} title={t("adm_feature")} style={{ padding: "6px 12px", borderRadius: 8, border: `1px solid ${a.is_featured ? GOLD : BORDER}`, background: a.is_featured ? `${GOLD}15` : WHITE, color: a.is_featured ? GOLD : MUTED, fontSize: 12, fontWeight: 700, cursor: busyId === a.id ? "wait" : "pointer", fontFamily: "inherit" }}>{a.is_featured ? t("adm_featured") : t("adm_feature")}</button>
+                    <button onClick={() => togglePublish(a)} disabled={busyId === a.id} style={{ padding: "6px 12px", borderRadius: 8, border: `1px solid ${GOLD}80`, background: `${GOLD}12`, color: GOLD, fontSize: 12, fontWeight: 700, cursor: busyId === a.id ? "wait" : "pointer", fontFamily: "inherit" }}>{published ? t("adm_unpublish") : t("adm_publish")}</button>
+                    <button onClick={() => remove(a)} disabled={busyId === a.id} style={{ padding: "6px 12px", borderRadius: 8, border: "1px solid #dc262640", background: "#fef2f2", color: "#dc2626", fontSize: 12, fontWeight: 700, cursor: busyId === a.id ? "wait" : "pointer", fontFamily: "inherit" }}>{t("adm_delete")}</button>
                   </div>
                 </div>
               );

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useLocation } from "wouter";
 
 const NAVY = "#0d1b2a";
@@ -10,6 +11,7 @@ const PLAN_LABELS: Record<string, string> = {
 };
 
 export default function AssinarCanceladoPage() {
+  const { t } = useTranslation();
   const [, setLocation] = useLocation();
 
   const params = new URLSearchParams(window.location.search);
@@ -37,11 +39,11 @@ export default function AssinarCanceladoPage() {
       }}>
         <div style={{ fontSize: 56, marginBottom: 16 }}>😕</div>
         <h1 style={{ fontSize: 24, fontWeight: 900, color: NAVY, marginBottom: 10 }}>
-          Pagamento cancelado
+          {t("assinar_cancel_title")}
         </h1>
         <p style={{ fontSize: 15, color: "#6b7280", lineHeight: 1.7, marginBottom: 28 }}>
-          Você cancelou o processo de assinatura. Nenhuma cobrança foi realizada.
-          {planLabel && ` O plano ${planLabel} continua disponível quando quiser.`}
+          {t("assinar_cancel_body")}
+          {planLabel && ` ${t("assinar_cancel_plan_available", { plan: planLabel })}`}
         </p>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -54,7 +56,7 @@ export default function AssinarCanceladoPage() {
                 padding: "16px 0", fontSize: 16, fontWeight: 800, cursor: "pointer",
               }}
             >
-              Tentar novamente
+              {t("assinar_cancel_retry")}
             </button>
           )}
           <button
@@ -65,7 +67,7 @@ export default function AssinarCanceladoPage() {
               padding: "14px 0", fontSize: 14, fontWeight: 700, cursor: "pointer",
             }}
           >
-            Ver todos os planos
+            {t("assinar_cancel_see_plans")}
           </button>
           <button
             onClick={() => setLocation("/app")}
@@ -75,7 +77,7 @@ export default function AssinarCanceladoPage() {
               padding: "14px 0", fontSize: 14, cursor: "pointer",
             }}
           >
-            Voltar ao feed
+            {t("assinar_cancel_back_feed")}
           </button>
         </div>
       </div>

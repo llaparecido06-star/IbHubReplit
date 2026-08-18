@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { fmtDate } from "@/lib/formatLocale";
 import React, { useEffect, useState, useRef, useMemo } from "react";
 import ImageLightbox from "@/components/ImageLightbox";
 import { linkifyText } from "@/utils/linkify";
@@ -58,7 +60,7 @@ const CATEGORY_OPTIONS: Array<{ value: string; label: string }> = [
   { value: "outro",     label: "Outro" },
 ];
 
-function timeAgo(iso: string): string {
+function timeAgo(iso: string, lang = "pt"): string {
   const diff = Date.now() - new Date(iso).getTime();
   const m = Math.floor(diff / 60000);
   if (m < 1)  return "agora";
@@ -67,19 +69,17 @@ function timeAgo(iso: string): string {
   if (h < 24) return `${h}h`;
   const d = Math.floor(h / 24);
   if (d < 30) return `${d}d`;
-  return new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" });
+  return fmtDate(iso, { day: "2-digit", month: "short" }, lang);
 }
 
-function formatDate(iso: string | null | undefined): string {
+function formatDate(iso: string | null | undefined, lang = "pt"): string {
   if (!iso) return "";
-  try { return new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" }); }
-  catch { return ""; }
+  return fmtDate(iso, { day: "2-digit", month: "short", year: "numeric" }, lang);
 }
 
-function formatYear(iso: string | null | undefined): string {
+function formatYear(iso: string | null | undefined, lang = "pt"): string {
   if (!iso) return "";
-  try { return new Date(iso).toLocaleDateString("pt-BR", { month: "long", year: "numeric" }); }
-  catch { return ""; }
+  return fmtDate(iso, { month: "long", year: "numeric" }, lang);
 }
 
 function Avatar({ src, name, size = 40, bg = "#722f37" }: { src?: string | null; name: string; size?: number; bg?: string }) {
@@ -93,6 +93,7 @@ function Avatar({ src, name, size = 40, bg = "#722f37" }: { src?: string | null;
 
 function MiniPostCard({ post: initialPost, currentUserId, onImageClick }: { post: Post; currentUserId: string | null; onImageClick?: (images: string[], index: number) => void }) {
   const [, setLocation] = useLocation();
+  const { i18n } = useTranslation();
   const [post, setPost] = useState<Post>(initialPost);
   useEffect(() => { setPost(initialPost); }, [initialPost]);
 
@@ -145,7 +146,7 @@ function MiniPostCard({ post: initialPost, currentUserId, onImageClick }: { post
               <div onClick={goToAuthor} style={{ fontSize: 13, fontWeight: 700, color: NAVY, cursor: "pointer" }}>{authorName}</div>
               {companyPage && <span style={{ fontSize: 9, fontWeight: 700, color: WHITE, backgroundColor: GOLD, padding: "1px 5px", borderRadius: 100 }}>Empresa</span>}
             </div>
-            <div style={{ fontSize: 11, color: MUTED }}>{timeAgo(post.created_at)}</div>
+            <div style={{ fontSize: 11, color: MUTED }}>{timeAgo(post.created_at, i18n.language)}</div>
           </div>
         </div>
         {content && <div style={{ fontSize: 14, color: NAVY, lineHeight: 1.6, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{linkifyText(displayContent)}</div>}
@@ -288,6 +289,7 @@ function ProductCard({
 }
 
 function ProductModal({ product, onClose }: { product: CompanyProduct; onClose: () => void }) {
+  const { i18n } = useTranslation();
   return (
     <div onClick={onClose} style={{ position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.5)", zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
       <div onClick={e => e.stopPropagation()} style={{ backgroundColor: WHITE, borderRadius: 20, width: "100%", maxWidth: 520, maxHeight: "88vh", overflowY: "auto", boxShadow: "0 20px 60px rgba(0,0,0,0.18)" }}>
@@ -313,7 +315,7 @@ function ProductModal({ product, onClose }: { product: CompanyProduct; onClose: 
           ) : (
             <p style={{ fontSize: 14, color: MUTED, fontStyle: "italic", margin: "0 0 12px" }}>Sem descrição.</p>
           )}
-          <div style={{ fontSize: 12, color: MUTED, marginTop: 16 }}>Adicionado em {formatDate(product.created_at)}</div>
+          <div style={{ fontSize: 12, color: MUTED, marginTop: 16 }}>Adicionado em {formatDate(product.created_at, i18n.language)}</div>
         </div>
       </div>
     </div>
@@ -539,6 +541,7 @@ function OpportunityCard({ op, onClick }: { op: CompanyAdminOpportunity; onClick
 }
 
 function EventCard({ ev, onClick }: { ev: AppEvent; onClick: () => void }) {
+  const { i18n } = useTranslation();
   return (
     <div
       onClick={onClick}
@@ -551,7 +554,7 @@ function EventCard({ ev, onClick }: { ev: AppEvent; onClick: () => void }) {
       )}
       <div style={{ padding: 14 }}>
         <div style={{ fontSize: 15, fontWeight: 800, color: NAVY, marginBottom: 4 }}>{ev.title}</div>
-        <div style={{ fontSize: 12, color: MUTED }}>📅 {formatDate(ev.start_date)}</div>
+        <div style={{ fontSize: 12, color: MUTED }}>📅 {formatDate(ev.start_date, i18n.language)}</div>
         {ev.location && <div style={{ fontSize: 12, color: MUTED, marginTop: 2 }}>📍 {ev.location}</div>}
         <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
           {ev.location_type && <span style={{ fontSize: 10, fontWeight: 700, color: NAVY, backgroundColor: BG, padding: "2px 8px", borderRadius: 100 }}>{ev.location_type === "online" ? "Online" : "Presencial"}</span>}
@@ -567,6 +570,7 @@ function EventCard({ ev, onClick }: { ev: AppEvent; onClick: () => void }) {
 type TabKey = "publicacoes" | "vagas" | "sobre" | "portfolio" | "eventos";
 
 export default function EmpresaPage() {
+  const { t, i18n } = useTranslation();
   const { id: companyId } = useParams<{ id: string }>();
   const { profile, user } = useAuth();
   const [location, setLocation] = useLocation();
@@ -722,7 +726,7 @@ export default function EmpresaPage() {
       <AppShell>
         <div style={{ textAlign: "center", padding: 80, color: MUTED }}>
           <div style={{ fontSize: 40, marginBottom: 12 }}>😕</div>
-          <h2 style={{ fontSize: 18, fontWeight: 800, color: NAVY }}>Empresa não encontrada</h2>
+          <h2 style={{ fontSize: 18, fontWeight: 800, color: NAVY }}>{t("company_pg_not_found")}</h2>
           <button onClick={() => setLocation("/app")} style={{ marginTop: 16, padding: "10px 24px", backgroundColor: GOLD, color: WHITE, border: "none", borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: "pointer" }}>
             Voltar ao feed
           </button>
@@ -837,7 +841,7 @@ export default function EmpresaPage() {
                         opacity: followBusy ? 0.7 : 1,
                       }}
                     >
-                      {isFollowing ? "✓ Seguindo" : "+ Seguir"}
+                      {isFollowing ? `✓ ${t("company_pg_following")}` : `+ ${t("company_pg_follow_btn")}`}
                     </button>
                     <button
                       onClick={handleMessage}
@@ -986,7 +990,7 @@ export default function EmpresaPage() {
                   <div style={{ width: 36, height: 36, borderRadius: 8, backgroundColor: `${GOLD}20`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>📅</div>
                   <div>
                     <div style={{ fontSize: 11, color: MUTED }}>No ibhub desde</div>
-                    <div style={{ fontSize: 14, fontWeight: 600, color: NAVY }}>{formatYear(company.created_at)}</div>
+                    <div style={{ fontSize: 14, fontWeight: 600, color: NAVY }}>{formatYear(company.created_at, i18n.language)}</div>
                   </div>
                 </div>
               )}

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
@@ -10,6 +11,7 @@ const BORDER = "#e8e8e3";
 const MUTED = "#7a8494";
 
 export default function UsuariosBloqueadosPage() {
+  const { t } = useTranslation();
   const { profile } = useAuth();
   const [, setLocation] = useLocation();
   const [blocked, setBlocked] = useState<BlockedUser[]>([]);
@@ -34,25 +36,27 @@ export default function UsuariosBloqueadosPage() {
   return (
     <AppShell>
       <div style={{ maxWidth: 680, margin: "0 auto", padding: "24px 16px" }}>
-        <h1 style={{ fontSize: 22, fontWeight: 800, color: NAVY, marginBottom: 6 }}>🚫 Usuários Bloqueados</h1>
+        <h1 style={{ fontSize: 22, fontWeight: 800, color: NAVY, marginBottom: 6 }}>🚫 {t("blocked_title")}</h1>
         <p style={{ color: MUTED, fontSize: 14, marginBottom: 24 }}>
-          Usuários bloqueados não podem ver seu perfil, suas publicações, ou entrar em contato com você.
+          {t("blocked_desc")}
         </p>
 
         <div style={{ backgroundColor: "#fff", borderRadius: 14, border: `1px solid ${BORDER}`, overflow: "hidden" }}>
           <div style={{ padding: "14px 20px", borderBottom: `1px solid ${BORDER}`, backgroundColor: "#fafaf8" }}>
             <span style={{ fontSize: 13, fontWeight: 700, color: NAVY }}>
-              {blocked.length} usuário{blocked.length !== 1 ? "s" : ""} bloqueado{blocked.length !== 1 ? "s" : ""}
+              {blocked.length !== 1
+                ? t("blocked_count_plural", { count: blocked.length })
+                : t("blocked_count", { count: blocked.length })}
             </span>
           </div>
 
           {loading ? (
-            <div style={{ textAlign: "center", padding: 48, color: MUTED }}>Carregando...</div>
+            <div style={{ textAlign: "center", padding: 48, color: MUTED }}>{t("blocked_loading")}</div>
           ) : blocked.length === 0 ? (
             <div style={{ textAlign: "center", padding: 48 }}>
               <div style={{ fontSize: 40, marginBottom: 10 }}>✅</div>
-              <p style={{ color: MUTED, fontWeight: 600 }}>Nenhum usuário bloqueado</p>
-              <p style={{ color: MUTED, fontSize: 13 }}>Sua lista de bloqueados está vazia.</p>
+              <p style={{ color: MUTED, fontWeight: 600 }}>{t("blocked_empty")}</p>
+              <p style={{ color: MUTED, fontSize: 13 }}>{t("blocked_empty_sub")}</p>
             </div>
           ) : (
             <div>
@@ -75,7 +79,7 @@ export default function UsuariosBloqueadosPage() {
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontWeight: 700, color: NAVY, fontSize: 14 }}>
-                      {user.full_name ?? "Usuário"}
+                      {user.full_name ?? t("blocked_user_fallback")}
                     </div>
                     {user.username && <div style={{ color: MUTED, fontSize: 12 }}>@{user.username}</div>}
                   </div>
@@ -88,7 +92,7 @@ export default function UsuariosBloqueadosPage() {
                       opacity: unblocking.has(user.id) ? 0.6 : 1,
                     }}
                   >
-                    {unblocking.has(user.id) ? "Desbloqueando..." : "Desbloquear"}
+                    {unblocking.has(user.id) ? t("blocked_unblocking_btn") : t("blocked_unblock_btn")}
                   </button>
                 </div>
               ))}
@@ -98,7 +102,7 @@ export default function UsuariosBloqueadosPage() {
 
         <div style={{ marginTop: 20, padding: 16, backgroundColor: "#fff8e7", borderRadius: 12, border: "1px solid #f0d080" }}>
           <p style={{ fontSize: 13, color: "#7a5c00", margin: 0 }}>
-            <strong>ℹ️ Ao desbloquear</strong>, o usuário poderá ver seu perfil e interagir com você novamente. Você pode bloquear qualquer usuário novamente a partir do perfil dele.
+            <strong>ℹ️ {t("blocked_tip_title")}</strong>, {t("blocked_tip")}
           </p>
         </div>
       </div>

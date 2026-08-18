@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useEffect, useState } from "react";
 import { useParams, useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
@@ -48,6 +49,7 @@ function StatBox({ value, label }: { value: number; label: string }) {
 }
 
 function CadastroModal({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation();
   const [, setLocation] = useLocation();
   return (
     <div style={{
@@ -65,13 +67,13 @@ function CadastroModal({ onClose }: { onClose: () => void }) {
       >
         <div style={{ textAlign: "center", marginBottom: 20 }}>
           <div style={{ fontSize: 13, fontWeight: 700, color: GOLD, letterSpacing: 2, textTransform: "uppercase", marginBottom: 10 }}>
-            IBHUB - A Rede do Vinho
+            {t("pub_profile_modal_badge")}
           </div>
           <h2 style={{ fontSize: 22, fontWeight: 800, color: NAVY, margin: "0 0 8px" }}>
-            Conecte-se ao mercado do vinho
+            {t("pub_profile_modal_title")}
           </h2>
           <p style={{ fontSize: 14, color: "#7a8494", margin: 0, lineHeight: 1.5 }}>
-            Junte-se à maior rede profissional do vinho do Brasil. Conecte-se com produtores, importadores e sommeliers.
+            {t("pub_profile_modal_desc")}
           </p>
         </div>
         <button
@@ -83,7 +85,7 @@ function CadastroModal({ onClose }: { onClose: () => void }) {
             marginBottom: 10,
           }}
         >
-          Criar conta grátis
+          {t("pub_profile_modal_create")}
         </button>
         <button
           onClick={() => setLocation("/login")}
@@ -94,7 +96,7 @@ function CadastroModal({ onClose }: { onClose: () => void }) {
             marginBottom: 14,
           }}
         >
-          Já tenho conta
+          {t("pub_profile_modal_have_account")}
         </button>
         <button
           onClick={onClose}
@@ -103,7 +105,7 @@ function CadastroModal({ onClose }: { onClose: () => void }) {
             color: "#7a8494", fontSize: 13, cursor: "pointer",
           }}
         >
-          Continuar visitando
+          {t("pub_profile_modal_continue")}
         </button>
       </div>
     </div>
@@ -111,6 +113,7 @@ function CadastroModal({ onClose }: { onClose: () => void }) {
 }
 
 export default function PublicProfilePage() {
+  const { t } = useTranslation();
   const { id } = useParams<{ id: string }>();
   const { session, loading: authLoading } = useAuth();
   const [, setLocation] = useLocation();
@@ -180,13 +183,13 @@ export default function PublicProfilePage() {
     return (
       <div style={{ minHeight: "100vh", background: BG, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 16, padding: 24 }}>
         <div style={{ fontSize: 48 }}>🍷</div>
-        <h2 style={{ fontSize: 20, fontWeight: 700, color: NAVY, margin: 0 }}>Perfil não encontrado</h2>
-        <p style={{ color: "#7a8494", fontSize: 14, margin: 0 }}>Esse usuário pode ter encerrado sua conta.</p>
+        <h2 style={{ fontSize: 20, fontWeight: 700, color: NAVY, margin: 0 }}>{t("pub_profile_not_found_title")}</h2>
+        <p style={{ color: "#7a8494", fontSize: 14, margin: 0 }}>{t("pub_profile_not_found_desc")}</p>
         <button
           onClick={() => setLocation("/cadastro")}
           style={{ marginTop: 8, padding: "12px 28px", borderRadius: 10, background: GOLD, color: WHITE, fontWeight: 700, fontSize: 15, border: "none", cursor: "pointer" }}
         >
-          Criar minha conta
+          {t("pub_profile_not_found_btn")}
         </button>
       </div>
     );
@@ -212,13 +215,13 @@ export default function PublicProfilePage() {
                 onClick={() => setLocation("/login")}
                 style={{ padding: "7px 14px", borderRadius: 8, background: "transparent", color: WHITE, fontWeight: 600, fontSize: 13, border: "1px solid rgba(255,255,255,0.25)", cursor: "pointer" }}
               >
-                Entrar
+                {t("pub_profile_login_btn")}
               </button>
               <button
                 onClick={() => setLocation("/cadastro")}
                 style={{ padding: "7px 14px", borderRadius: 8, background: GOLD, color: WHITE, fontWeight: 700, fontSize: 13, border: "none", cursor: "pointer" }}
               >
-                Cadastrar
+                {t("pub_profile_register_btn")}
               </button>
             </div>
           )}
@@ -261,11 +264,11 @@ export default function PublicProfilePage() {
 
               {/* Stats */}
               <div style={{ display: "flex", borderTop: "1px solid #f0ece4", marginTop: 16, paddingTop: 16, gap: 4 }}>
-                <StatBox value={stats.connections} label="Conexões" />
+                <StatBox value={stats.connections} label={t("pub_connections")} />
                 <div style={{ width: 1, background: "#e8e8e3", margin: "0 4px" }} />
-                <StatBox value={stats.followers} label="Seguidores" />
+                <StatBox value={stats.followers} label={t("pub_followers")} />
                 <div style={{ width: 1, background: "#e8e8e3", margin: "0 4px" }} />
-                <StatBox value={stats.following} label="Seguindo" />
+                <StatBox value={stats.following} label={t("pub_following")} />
               </div>
             </div>
           </div>
@@ -273,7 +276,7 @@ export default function PublicProfilePage() {
           {/* Open in app CTA */}
           <div style={{ marginTop: 16, background: WHITE, borderRadius: 14, padding: "20px", boxShadow: "0 2px 12px rgba(0,0,0,0.06)", textAlign: "center" }}>
             <div style={{ fontSize: 14, color: "#374151", marginBottom: 14, lineHeight: 1.5 }}>
-              Conecte-se com <strong>{name}</strong> e outros profissionais do vinho na ibhub
+              {t("pub_profile_connect_desc", { name })}
             </div>
             <a
               href={`ibhub://profile/${id}`}
@@ -283,7 +286,7 @@ export default function PublicProfilePage() {
                 textDecoration: "none", marginBottom: 10,
               }}
             >
-              Abrir no app ibhub
+              {t("pub_profile_open_app")}
             </a>
             {!session && (
               <button
@@ -294,7 +297,7 @@ export default function PublicProfilePage() {
                   fontSize: 14, border: `1.5px solid #ddd`, cursor: "pointer",
                 }}
               >
-                Criar conta grátis
+                {t("pub_profile_create_btn")}
               </button>
             )}
             {session && (
@@ -306,14 +309,14 @@ export default function PublicProfilePage() {
                   fontSize: 14, border: `1.5px solid #ddd`, cursor: "pointer",
                 }}
               >
-                Ver perfil completo
+                {t("pub_profile_full_profile")}
               </button>
             )}
           </div>
 
           {/* Footer */}
           <div style={{ textAlign: "center", marginTop: 28, color: "#aaa", fontSize: 12 }}>
-            <span style={{ fontWeight: 700, color: GOLD }}>IBHUB</span> - A Rede do Vinho · Brasil
+            <span style={{ fontWeight: 700, color: GOLD }}>IBHUB</span> - {t("pub_profile_footer")}
           </div>
         </div>
       </div>

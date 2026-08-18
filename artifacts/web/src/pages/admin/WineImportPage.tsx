@@ -1,6 +1,11 @@
+import { useTranslation } from "react-i18next";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AdminShell } from "@/components/layout/AdminShell";
 import { getCachedSession } from "@/lib/supabase";
+import i18n from "@/i18n";
+import { fmtDateTime } from "@/lib/formatLocale";
+
+const lang = i18n.language;
 
 const GOLD = "#c9a84c";
 const NAVY = "#0d1b2a";
@@ -57,6 +62,7 @@ interface HistoryEntry {
 }
 
 export default function WineImportPage() {
+  const { t } = useTranslation();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [source, setSource] = useState("Revista Adega");
   const [preview, setPreview] = useState<string[][]>([]);
@@ -172,10 +178,10 @@ export default function WineImportPage() {
         {/* Header */}
         <div style={{ marginBottom: 32 }}>
           <h1 style={{ color: GOLD, fontSize: 24, fontWeight: 800, letterSpacing: "-0.5px", margin: "0 0 6px" }}>
-            Importar Avaliações de Vinho
+            {t("adm_wine_import_title")}
           </h1>
           <p style={{ color: MUTED, fontSize: 14, margin: 0 }}>
-            Faça upload de um arquivo TSV/CSV exportado da Revista Adega (ou outra fonte) para importar vinhos e avaliações em lote.
+            {t("adm_wine_import_desc")}
           </p>
         </div>
 
@@ -185,7 +191,7 @@ export default function WineImportPage() {
             {/* Source label */}
             <div style={{ flex: "0 0 260px" }}>
               <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: GOLD, letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 8 }}>
-                Fonte das avaliações
+                {t("adm_source_label")}
               </label>
               <input
                 type="text"
@@ -203,7 +209,7 @@ export default function WineImportPage() {
             {/* File input */}
             <div style={{ flex: "1 1 280px" }}>
               <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: GOLD, letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 8 }}>
-                Arquivo TSV / CSV
+                {t("adm_file_label")}
               </label>
               <div
                 onClick={() => fileInputRef.current?.click()}
@@ -219,7 +225,7 @@ export default function WineImportPage() {
                   <polyline points="17 8 12 3 7 8"/>
                   <line x1="12" y1="3" x2="12" y2="15"/>
                 </svg>
-                {file ? file.name : "Clique para selecionar arquivo"}
+                {file ? file.name : t("adm_click_to_select")}
               </div>
               <input
                 ref={fileInputRef}
@@ -244,14 +250,14 @@ export default function WineImportPage() {
                 boxShadow: !file || loading ? "none" : "0 4px 18px rgba(201,168,76,0.3)",
               }}
             >
-              {loading ? "Importando…" : "Importar"}
+              {loading ? t("adm_importing") : t("adm_import_btn")}
             </button>
           </div>
 
           {/* Column reference */}
           <div style={{ marginTop: 20 }}>
             <p style={{ color: MUTED, fontSize: 12, margin: "0 0 8px" }}>
-              Colunas esperadas (em ordem):
+              {t("adm_expected_columns")}
             </p>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
               {COLUMNS.map((col, i) => (
@@ -356,7 +362,7 @@ export default function WineImportPage() {
                   <div style={{ flex: 1, minWidth: 160 }}>
                     <div style={{ fontWeight: 800, fontSize: 15, color: "#fff", marginBottom: 2 }}>🏅 {entry.source}</div>
                     <div style={{ fontSize: 11, color: MUTED }}>
-                      Última importação: {new Date(entry.latest).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
+                      Última importação: {fmtDateTime(entry.latest, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }, lang)}
                     </div>
                   </div>
 

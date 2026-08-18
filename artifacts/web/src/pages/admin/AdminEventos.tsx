@@ -1,10 +1,14 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { AdminShell } from "@/components/layout/AdminShell";
 import { supabase } from "@/lib/supabase";
+import i18n from "@/i18n";
+import { fmtDate } from "@/lib/formatLocale";
+
+const lang = i18n.language;
 
 const GOLD = "#c9a84c";
 const NAVY = "#0d1b2a";
-const TABS = ["Todos", "Próximos", "Passados"];
 
 interface AppEvent {
   id: string;
@@ -20,16 +24,23 @@ interface AppEvent {
 }
 
 function formatDate(d: string) {
-  try { return new Date(d).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" }); } catch { return d; }
+  try { return fmtDate(d, { day: "2-digit", month: "short", year: "numeric" }, lang); } catch { return d; }
 }
 
 export default function AdminEventos() {
+  const { t } = useTranslation();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [allEvents, setAllEvents] = useState<AppEvent[]>([]);
   const [totalAttendances, setTotalAttendances] = useState(0);
   const [search, setSearch] = useState("");
-  const [tab, setTab] = useState("Todos");
+  const [tab, setTab] = useState("all");
+
+  const TABS = [
+    { id: "all", label: t("adm_all") },
+    { id: "upcoming", label: t("adm_upcoming") },
+    { id: "past", label: t("adm_past") },
+  ];
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -57,9 +68,9 @@ export default function AdminEventos() {
       (e.location ?? "").toLowerCase().includes(search.toLowerCase());
     const eventDate = new Date(e.date);
     const matchesTab =
-      tab === "Todos" ||
-      (tab === "Próximos" && eventDate >= now) ||
-      (tab === "Passados" && eventDate < now);
+      tab === "all" ||
+      (tab === "upcoming" && eventDate >= now) ||
+      (tab === "past" && eventDate < now);
     return matchesSearch && matchesTab;
   });
 
@@ -67,10 +78,10 @@ export default function AdminEventos() {
   const past = allEvents.filter((e) => new Date(e.date) < now).length;
 
   const kpiItems = [
-    { icon: "📅", iconBg: "#ede9fe", label: "Total de Eventos", value: allEvents.length },
-    { icon: "🔜", iconBg: "#d1fae5", label: "Próximos",          value: upcoming },
-    { icon: "✓",  iconBg: "#f3f4f6", label: "Passados",          value: past },
-    { icon: "👥", iconBg: "#fef9ee", label: "Confirmados",       value: totalAttendances },
+    { icon: "📅", iconBg: "#ede9fe", label: t("adm_total_events"), value: allEvents.length },
+    { icon: "🔜", iconBg: "#d1fae5", label: t("adm_upcoming"),     value: upcoming },
+    { icon: "✓",  iconBg: "#f3f4f6", label: t("adm_past"),         value: past },
+    { icon: "👥", iconBg: "#fef9ee", label: t("adm_confirmed"),    value: totalAttendances },
   ];
 
   return (
@@ -78,11 +89,11 @@ export default function AdminEventos() {
       <div style={{ maxWidth: 960, margin: "0 auto", padding: "24px 16px" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 24 }}>
           <div>
-            <h1 style={{ fontSize: 24, fontWeight: 900, color: NAVY, margin: "0 0 4px" }}>Eventos</h1>
-            <p style={{ fontSize: 14, color: "#8a93a2", margin: 0 }}>Gerenciamento de eventos da plataforma</p>
+            <h1 style={{ fontSize: 24, fontWeight: 900, color: NAVY, margin: "0 0 4px" }}>{t("adm_events_title")}</h1>
+            <p style={{ fontSize: 14, color: "#8a93a2", margin: 0 }}>{t("adm_events_desc")}</p>
           </div>
           <button onClick={() => { setRefreshing(true); load().finally(() => setRefreshing(false)); }} style={{ padding: "8px 16px", backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 8, cursor: "pointer", fontSize: 13, fontWeight: 600, color: NAVY }}>
-            {refreshing ? "..." : "↻ Atualizar"}
+            {refreshing ? "..." : `↻ ${t("adm_refresh")}`}
           </button>
         </div>
 
@@ -99,12 +110,12 @@ export default function AdminEventos() {
         <div style={{ display: "flex", gap: 10, marginBottom: 20 }}>
           <div style={{ position: "relative", flex: 1 }}>
             <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "#aaa" }}>🔍</span>
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar eventos..." style={{ width: "100%", padding: "10px 12px 10px 36px", border: "1px solid #e8eaed", borderRadius: 10, fontSize: 14, outline: "none", backgroundColor: "#fff", boxSizing: "border-box" }} />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("adm_search_events_placeholder")} style={{ width: "100%", padding: "10px 12px 10px 36px", border: "1px solid #e8eaed", borderRadius: 10, fontSize: 14, outline: "none", backgroundColor: "#fff", boxSizing: "border-box" }} />
           </div>
           <div style={{ display: "flex", gap: 6 }}>
-            {TABS.map((t) => (
-              <button key={t} onClick={() => setTab(t)} style={{ padding: "10px 16px", border: "1px solid #e8eaed", borderRadius: 10, cursor: "pointer", fontSize: 13, fontWeight: tab === t ? 700 : 400, backgroundColor: tab === t ? NAVY : "#fff", color: tab === t ? "#fff" : "#555" }}>
-                {t}
+            {TABS.map((tb) => (
+              <button key={tb.id} onClick={() => setTab(tb.id)} style={{ padding: "10px 16px", border: "1px solid #e8eaed", borderRadius: 10, cursor: "pointer", fontSize: 13, fontWeight: tab === tb.id ? 700 : 400, backgroundColor: tab === tb.id ? NAVY : "#fff", color: tab === tb.id ? "#fff" : "#555" }}>
+                {tb.label}
               </button>
             ))}
           </div>
@@ -113,12 +124,12 @@ export default function AdminEventos() {
         {loading ? (
           <div style={{ textAlign: "center", padding: 80 }}>
             <div style={{ fontSize: 32, marginBottom: 12 }}>⏳</div>
-            <p style={{ color: "#aaa" }}>Carregando eventos...</p>
+            <p style={{ color: "#aaa" }}>{t("adm_loading_events")}</p>
           </div>
         ) : filtered.length === 0 ? (
           <div style={{ textAlign: "center", padding: 60, backgroundColor: "#fff", borderRadius: 14, border: "1px solid #e8eaed" }}>
             <div style={{ fontSize: 40, marginBottom: 12 }}>📅</div>
-            <p style={{ color: "#aaa" }}>Nenhum evento encontrado.</p>
+            <p style={{ color: "#aaa" }}>{t("adm_no_events_found")}</p>
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -135,15 +146,15 @@ export default function AdminEventos() {
                     <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
                       <span style={{ fontSize: 15, fontWeight: 800, color: NAVY }}>{event.title}</span>
                       <span style={{ fontSize: 10, fontWeight: 700, backgroundColor: isPast ? "#f3f4f6" : "#d1fae5", color: isPast ? "#6b7280" : "#059669", padding: "2px 7px", borderRadius: 5 }}>
-                        {isPast ? "Passado" : "Próximo"}
+                        {isPast ? t("adm_past") : t("adm_upcoming")}
                       </span>
                     </div>
                     {event.description && <p style={{ fontSize: 13, color: "#555", margin: "0 0 8px", lineHeight: 1.5, overflow: "hidden", textOverflow: "ellipsis", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>{event.description}</p>}
                     <div style={{ display: "flex", gap: 16, fontSize: 12, color: "#8a93a2" }}>
                       <span>📅 {formatDate(event.date)}</span>
                       {event.location && <span>📍 {event.location}</span>}
-                      {event.price_cents != null && <span>💰 {event.price_cents === 0 ? "Gratuito" : `R$ ${(event.price_cents / 100).toFixed(2)}`}</span>}
-                      {event.is_online && <span>🌐 Online</span>}
+                      {event.price_cents != null && <span>💰 {event.price_cents === 0 ? t("adm_free") : `R$ ${(event.price_cents / 100).toFixed(2)}`}</span>}
+                      {event.is_online && <span>🌐 {t("adm_online")}</span>}
                     </div>
                   </div>
                 </div>

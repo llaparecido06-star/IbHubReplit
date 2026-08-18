@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
 import { AppShell } from "@/components/layout/AppShell";
@@ -20,6 +21,7 @@ function formatDate(iso: string) {
 }
 
 export default function MeusEventosPage() {
+  const { t } = useTranslation();
   const { profile } = useAuth();
   const [, setLocation] = useLocation();
   const [events, setEvents] = useState<AppEvent[]>([]);
@@ -50,8 +52,8 @@ export default function MeusEventosPage() {
 
   const handleCreate = async () => {
     if (!profile?.id) return;
-    if (!form.title.trim()) { setFormError("Título é obrigatório."); return; }
-    if (!form.start_date) { setFormError("Data de início é obrigatória."); return; }
+    if (!form.title.trim()) { setFormError(t("meus_eventos_error_title")); return; }
+    if (!form.start_date) { setFormError(t("meus_eventos_error_start")); return; }
     setFormError("");
     setSubmitting(true);
     const event = await createEvent({
@@ -75,82 +77,86 @@ export default function MeusEventosPage() {
 
   const handleDelete = async (eventId: string) => {
     if (!profile?.id) return;
-    if (!confirm("Tem certeza que deseja excluir este evento?")) return;
+    if (!confirm(t("meus_eventos_confirm_delete"))) return;
     setDeleting(eventId);
     const ok = await deleteEvent(eventId, profile.id);
     if (ok) setEvents(prev => prev.filter(e => e.id !== eventId));
     setDeleting(null);
   };
 
+  const eventsCountLabel = events.length === 1
+    ? t("meus_eventos_count_one", { count: events.length })
+    : t("meus_eventos_count_other", { count: events.length });
+
   return (
     <AppShell>
       <div style={{ maxWidth: 780, margin: "0 auto", padding: "24px 16px" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
           <div>
-            <h1 style={{ fontSize: 22, fontWeight: 800, color: NAVY, marginBottom: 4 }}>📅 Meus Eventos</h1>
-            <p style={{ color: MUTED, fontSize: 14 }}>Gerencie os eventos que você criou na plataforma.</p>
+            <h1 style={{ fontSize: 22, fontWeight: 800, color: NAVY, marginBottom: 4 }}>{t("meus_eventos_title")}</h1>
+            <p style={{ color: MUTED, fontSize: 14 }}>{t("meus_eventos_subtitle")}</p>
           </div>
           <button
             onClick={() => setShowForm(v => !v)}
             style={{ padding: "10px 20px", backgroundColor: GOLD, color: "#fff", border: "none", borderRadius: 10, fontWeight: 700, cursor: "pointer", fontSize: 14, whiteSpace: "nowrap" }}
           >
-            {showForm ? "Cancelar" : "+ Criar evento"}
+            {showForm ? t("meus_eventos_cancel_btn") : t("meus_eventos_create_btn")}
           </button>
         </div>
 
         {showForm && (
           <div style={{ backgroundColor: "#fff", borderRadius: 14, border: `1px solid ${BORDER}`, padding: 26, marginBottom: 24 }}>
-            <h3 style={{ fontSize: 17, fontWeight: 700, color: NAVY, marginBottom: 20 }}>Criar novo evento</h3>
+            <h3 style={{ fontSize: 17, fontWeight: 700, color: NAVY, marginBottom: 20 }}>{t("meus_eventos_form_title")}</h3>
             <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
               <div>
-                <label style={{ fontSize: 13, fontWeight: 600, color: NAVY, display: "block", marginBottom: 6 }}>Título do evento *</label>
-                <input value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} placeholder="Ex: Degustação de Vinhos da Serra Gaúcha" style={inputStyle} />
+                <label style={{ fontSize: 13, fontWeight: 600, color: NAVY, display: "block", marginBottom: 6 }}>{t("meus_eventos_field_title")}</label>
+                <input value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} placeholder={t("meus_eventos_title_placeholder")} style={inputStyle} />
               </div>
               <div>
-                <label style={{ fontSize: 13, fontWeight: 600, color: NAVY, display: "block", marginBottom: 6 }}>Descrição</label>
-                <textarea value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} placeholder="Descreva o evento, programação, requisitos..." rows={3} style={{ ...inputStyle, resize: "vertical" }} />
+                <label style={{ fontSize: 13, fontWeight: 600, color: NAVY, display: "block", marginBottom: 6 }}>{t("meus_eventos_field_description")}</label>
+                <textarea value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} placeholder={t("meus_eventos_description_placeholder")} rows={3} style={{ ...inputStyle, resize: "vertical" }} />
               </div>
               <div style={{ display: "flex", gap: 14 }}>
                 <div style={{ flex: 1 }}>
-                  <label style={{ fontSize: 13, fontWeight: 600, color: NAVY, display: "block", marginBottom: 6 }}>Data/hora início *</label>
+                  <label style={{ fontSize: 13, fontWeight: 600, color: NAVY, display: "block", marginBottom: 6 }}>{t("meus_eventos_field_start")}</label>
                   <input type="datetime-local" value={form.start_date} onChange={e => setForm(f => ({ ...f, start_date: e.target.value }))} style={inputStyle} />
                 </div>
                 <div style={{ flex: 1 }}>
-                  <label style={{ fontSize: 13, fontWeight: 600, color: NAVY, display: "block", marginBottom: 6 }}>Data/hora fim</label>
+                  <label style={{ fontSize: 13, fontWeight: 600, color: NAVY, display: "block", marginBottom: 6 }}>{t("meus_eventos_field_end")}</label>
                   <input type="datetime-local" value={form.end_date} onChange={e => setForm(f => ({ ...f, end_date: e.target.value }))} style={inputStyle} />
                 </div>
               </div>
               <div style={{ display: "flex", gap: 14 }}>
                 <div style={{ flex: 2 }}>
-                  <label style={{ fontSize: 13, fontWeight: 600, color: NAVY, display: "block", marginBottom: 6 }}>Local / Link</label>
-                  <input value={form.location} onChange={e => setForm(f => ({ ...f, location: e.target.value }))} placeholder="Endereço ou link online" style={inputStyle} />
+                  <label style={{ fontSize: 13, fontWeight: 600, color: NAVY, display: "block", marginBottom: 6 }}>{t("meus_eventos_field_location")}</label>
+                  <input value={form.location} onChange={e => setForm(f => ({ ...f, location: e.target.value }))} placeholder={t("meus_eventos_location_placeholder")} style={inputStyle} />
                 </div>
                 <div style={{ flex: 1 }}>
-                  <label style={{ fontSize: 13, fontWeight: 600, color: NAVY, display: "block", marginBottom: 6 }}>Formato</label>
+                  <label style={{ fontSize: 13, fontWeight: 600, color: NAVY, display: "block", marginBottom: 6 }}>{t("meus_eventos_field_format")}</label>
                   <select value={form.location_type} onChange={e => setForm(f => ({ ...f, location_type: e.target.value as any }))} style={{ ...inputStyle, backgroundColor: "#fff" }}>
-                    <option value="presencial">Presencial</option>
-                    <option value="online">Online</option>
+                    <option value="presencial">{t("meus_eventos_format_presencial")}</option>
+                    <option value="online">{t("meus_eventos_format_online")}</option>
                   </select>
                 </div>
               </div>
               <div style={{ display: "flex", gap: 14 }}>
                 <div style={{ flex: 1 }}>
-                  <label style={{ fontSize: 13, fontWeight: 600, color: NAVY, display: "block", marginBottom: 6 }}>Entrada</label>
+                  <label style={{ fontSize: 13, fontWeight: 600, color: NAVY, display: "block", marginBottom: 6 }}>{t("meus_eventos_field_entry")}</label>
                   <select value={form.entry_type} onChange={e => setForm(f => ({ ...f, entry_type: e.target.value as any }))} style={{ ...inputStyle, backgroundColor: "#fff" }}>
-                    <option value="gratuito">Gratuito</option>
-                    <option value="pago">Pago</option>
+                    <option value="gratuito">{t("meus_eventos_entry_free")}</option>
+                    <option value="pago">{t("meus_eventos_entry_paid")}</option>
                   </select>
                 </div>
                 <div style={{ flex: 1 }}>
-                  <label style={{ fontSize: 13, fontWeight: 600, color: NAVY, display: "block", marginBottom: 6 }}>Máx. participantes</label>
-                  <input type="number" min="1" value={form.max_attendees} onChange={e => setForm(f => ({ ...f, max_attendees: e.target.value }))} placeholder="Ilimitado" style={inputStyle} />
+                  <label style={{ fontSize: 13, fontWeight: 600, color: NAVY, display: "block", marginBottom: 6 }}>{t("meus_eventos_field_max")}</label>
+                  <input type="number" min="1" value={form.max_attendees} onChange={e => setForm(f => ({ ...f, max_attendees: e.target.value }))} placeholder={t("meus_eventos_max_placeholder")} style={inputStyle} />
                 </div>
               </div>
               {formError && <p style={{ color: "#dc3545", fontSize: 13, fontWeight: 600 }}>{formError}</p>}
               <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, paddingTop: 8 }}>
-                <button onClick={() => setShowForm(false)} style={{ padding: "10px 20px", borderRadius: 9, border: `1.5px solid ${BORDER}`, backgroundColor: "#fff", color: NAVY, fontWeight: 700, cursor: "pointer", fontSize: 13 }}>Cancelar</button>
+                <button onClick={() => setShowForm(false)} style={{ padding: "10px 20px", borderRadius: 9, border: `1.5px solid ${BORDER}`, backgroundColor: "#fff", color: NAVY, fontWeight: 700, cursor: "pointer", fontSize: 13 }}>{t("meus_eventos_cancel_btn")}</button>
                 <button onClick={handleCreate} disabled={submitting} style={{ padding: "10px 24px", borderRadius: 9, border: "none", backgroundColor: submitting ? BORDER : GOLD, color: submitting ? MUTED : "#fff", fontWeight: 700, cursor: submitting ? "default" : "pointer", fontSize: 13 }}>
-                  {submitting ? "Criando..." : "Criar evento"}
+                  {submitting ? t("meus_eventos_submitting") : t("meus_eventos_submit_btn")}
                 </button>
               </div>
             </div>
@@ -159,16 +165,16 @@ export default function MeusEventosPage() {
 
         <div style={{ backgroundColor: "#fff", borderRadius: 14, border: `1px solid ${BORDER}`, overflow: "hidden" }}>
           <div style={{ padding: "14px 20px", borderBottom: `1px solid ${BORDER}`, backgroundColor: "#fafaf8" }}>
-            <span style={{ fontSize: 13, fontWeight: 700, color: NAVY }}>{events.length} evento{events.length !== 1 ? "s" : ""} criado{events.length !== 1 ? "s" : ""}</span>
+            <span style={{ fontSize: 13, fontWeight: 700, color: NAVY }}>{eventsCountLabel}</span>
           </div>
 
           {loading ? (
-            <div style={{ textAlign: "center", padding: 48, color: MUTED }}>Carregando...</div>
+            <div style={{ textAlign: "center", padding: 48, color: MUTED }}>{t("meus_eventos_loading")}</div>
           ) : events.length === 0 ? (
             <div style={{ textAlign: "center", padding: 48 }}>
               <div style={{ fontSize: 40, marginBottom: 10 }}>📅</div>
-              <p style={{ color: MUTED, fontWeight: 600 }}>Nenhum evento criado</p>
-              <p style={{ color: MUTED, fontSize: 13 }}>Crie seu primeiro evento para a comunidade do vinho.</p>
+              <p style={{ color: MUTED, fontWeight: 600 }}>{t("meus_eventos_empty_title")}</p>
+              <p style={{ color: MUTED, fontSize: 13 }}>{t("meus_eventos_empty_sub")}</p>
             </div>
           ) : (
             <div>
@@ -202,17 +208,17 @@ export default function MeusEventosPage() {
                           backgroundColor: evt.location_type === "online" ? "#e3f0ff" : "#f0ffe3",
                           color: evt.location_type === "online" ? "#1a5fa8" : "#2a7a2a",
                         }}>
-                          {evt.location_type === "online" ? "Online" : "Presencial"}
+                          {evt.location_type === "online" ? t("meus_eventos_format_online") : t("meus_eventos_format_presencial")}
                         </span>
                         <span style={{
                           fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 10,
                           backgroundColor: evt.entry_type === "pago" ? "#fff3cd" : "#d4edda",
                           color: evt.entry_type === "pago" ? "#856404" : "#155724",
                         }}>
-                          {evt.entry_type === "pago" ? "Pago" : "Gratuito"}
+                          {evt.entry_type === "pago" ? t("meus_eventos_entry_paid") : t("meus_eventos_entry_free")}
                         </span>
                         {evt.attendees_count !== undefined && (
-                          <span style={{ fontSize: 12, color: MUTED }}>👥 {evt.attendees_count} inscritos</span>
+                          <span style={{ fontSize: 12, color: MUTED }}>👥 {t("meus_eventos_attendees", { count: evt.attendees_count })}</span>
                         )}
                       </div>
                     </div>
@@ -221,7 +227,7 @@ export default function MeusEventosPage() {
                       disabled={deleting === evt.id}
                       style={{ flexShrink: 0, padding: "7px 14px", borderRadius: 8, border: "1px solid #fca5a5", backgroundColor: "#fff", color: "#dc2626", fontWeight: 700, cursor: "pointer", fontSize: 12 }}
                     >
-                      {deleting === evt.id ? "..." : "Excluir"}
+                      {deleting === evt.id ? t("meus_eventos_deleting") : t("meus_eventos_delete_btn")}
                     </button>
                   </div>
                 );

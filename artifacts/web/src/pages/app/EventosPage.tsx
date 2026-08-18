@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useEffect, useMemo, useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
@@ -13,19 +14,21 @@ const MUTED  = "#7a8494";
 
 type FilterKey = "todos" | "presencial" | "online" | "meus";
 
-const FILTERS: { key: FilterKey; label: string }[] = [
-  { key: "todos",      label: "Todos" },
-  { key: "presencial", label: "Presencial" },
-  { key: "online",     label: "Online" },
-  { key: "meus",       label: "Meus" },
-];
-
 export default function EventosPage() {
+  const { t } = useTranslation();
   const { profile } = useAuth();
   const [, setLocation] = useLocation();
   const [events, setEvents]   = useState<AppEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter]   = useState<FilterKey>("todos");
+
+  // FILTERS defined inside component to use t()
+  const FILTERS: { key: FilterKey; label: string }[] = [
+    { key: "todos",      label: t("event_tab_all") },
+    { key: "presencial", label: t("event_tab_presential") },
+    { key: "online",     label: t("event_tab_online") },
+    { key: "meus",       label: t("event_tab_mine") },
+  ];
 
   useEffect(() => {
     let active = true;
@@ -50,8 +53,8 @@ export default function EventosPage() {
       <div style={{ maxWidth: 780, margin: "0 auto", padding: "24px 16px" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 18 }}>
           <div>
-            <h1 style={{ fontSize: 22, fontWeight: 800, color: NAVY, margin: "0 0 4px" }}>📅 Eventos</h1>
-            <p style={{ color: MUTED, fontSize: 14, margin: 0 }}>Descubra degustações, masterclasses e eventos do setor.</p>
+            <h1 style={{ fontSize: 22, fontWeight: 800, color: NAVY, margin: "0 0 4px" }}>📅 {t("event_title")}</h1>
+            <p style={{ color: MUTED, fontSize: 14, margin: 0 }}>{t("event_desc")}</p>
           </div>
           <button
             type="button"
@@ -61,11 +64,11 @@ export default function EventosPage() {
               padding: "10px 16px", fontSize: 13, fontWeight: 700, cursor: "pointer",
             }}
           >
-            + Criar evento
+            {t("event_create_btn_header")}
           </button>
         </div>
 
-        <div role="tablist" aria-label="Filtros de eventos" style={{ display: "flex", gap: 8, marginBottom: 18, overflowX: "auto", paddingBottom: 4 }}>
+        <div role="tablist" aria-label={t("event_filter_label")} style={{ display: "flex", gap: 8, marginBottom: 18, overflowX: "auto", paddingBottom: 4 }}>
           {FILTERS.map((f) => {
             const active = filter === f.key;
             return (
@@ -91,12 +94,12 @@ export default function EventosPage() {
 
         <div style={{ backgroundColor: WHITE, borderRadius: 16, border: `1px solid ${BORDER}`, overflow: "hidden" }}>
           {loading ? (
-            <div style={{ textAlign: "center", padding: 48, color: MUTED }}>Carregando eventos…</div>
+            <div style={{ textAlign: "center", padding: 48, color: MUTED }}>{t("event_loading")}</div>
           ) : filtered.length === 0 ? (
             <div style={{ textAlign: "center", padding: 48 }}>
               <div style={{ fontSize: 40, marginBottom: 10 }} aria-hidden>📅</div>
-              <p style={{ color: MUTED, fontWeight: 600, margin: "0 0 4px" }}>Nenhum evento encontrado</p>
-              <p style={{ color: MUTED, fontSize: 13, margin: 0 }}>Tente outro filtro ou volte mais tarde.</p>
+              <p style={{ color: MUTED, fontWeight: 600, margin: "0 0 4px" }}>{t("event_empty")}</p>
+              <p style={{ color: MUTED, fontSize: 13, margin: 0 }}>{t("event_empty_filter")}</p>
             </div>
           ) : (
             filtered.map((evt, idx) => {
@@ -136,14 +139,14 @@ export default function EventosPage() {
                         backgroundColor: evt.location_type === "online" ? "#22c55e18" : `${NAVY}10`,
                         color: evt.location_type === "online" ? "#16a34a" : NAVY,
                       }}>
-                        {evt.location_type === "online" ? "Online" : "Presencial"}
+                        {evt.location_type === "online" ? t("event_online") : t("event_presential")}
                       </span>
                       {evt.is_registered && (
                         <span style={{
                           fontSize: 11, fontWeight: 700, padding: "3px 8px", borderRadius: 6,
                           backgroundColor: `${GOLD}25`, color: GOLD,
                         }}>
-                          Confirmado
+                          {t("event_confirmed")}
                         </span>
                       )}
                     </div>
@@ -154,7 +157,7 @@ export default function EventosPage() {
                       <span>🕐 {time}</span>
                       {evt.location && <span>📍 {evt.location}</span>}
                       {typeof evt.attendees_count === "number" && (
-                        <span>👥 {evt.attendees_count} confirmado(s)</span>
+                        <span>👥 {t("event_attendees_count", { count: evt.attendees_count })}</span>
                       )}
                     </div>
                   </div>

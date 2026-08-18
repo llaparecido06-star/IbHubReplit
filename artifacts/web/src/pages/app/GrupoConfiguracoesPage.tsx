@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useEffect, useState, useRef, useCallback } from "react";
 import { useRoute, useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
@@ -165,6 +166,7 @@ function CropModal({ src, onConfirm, onCancel }: {
 }
 
 export default function GrupoConfiguracoesPage() {
+  const { t } = useTranslation();
   const [, params]      = useRoute("/app/grupos/:id/configuracoes");
   const [, setLocation] = useLocation();
   const { profile, user, activeCompany } = useAuth();
@@ -444,7 +446,7 @@ export default function GrupoConfiguracoesPage() {
           {/* Header */}
           <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 24 }}>
             <button onClick={() => setLocation(`/app/mensagens?conv=${groupId}`)} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 22, color: NAVY, padding: 0 }}>←</button>
-            <h1 style={{ fontSize: 20, fontWeight: 900, color: NAVY, margin: 0 }}>Configurações do Grupo</h1>
+            <h1 style={{ fontSize: 20, fontWeight: 900, color: NAVY, margin: 0 }}>{t("group_settings_title")}</h1>
           </div>
 
           {/* Group info card (read-only) */}
@@ -578,7 +580,7 @@ export default function GrupoConfiguracoesPage() {
         {/* Header */}
         <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 24 }}>
           <button onClick={() => setLocation(`/app/mensagens?conv=${groupId}`)} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 22, color: NAVY, padding: 0 }}>←</button>
-          <h1 style={{ fontSize: 20, fontWeight: 900, color: NAVY, margin: 0 }}>Configurações do Grupo</h1>
+          <h1 style={{ fontSize: 20, fontWeight: 900, color: NAVY, margin: 0 }}>{t("group_settings_title")}</h1>
         </div>
 
         {/* Tab bar */}
@@ -675,7 +677,7 @@ export default function GrupoConfiguracoesPage() {
                 </div>
                 <button onClick={handleSave} disabled={saving}
                   style={{ padding: "12px 0", backgroundColor: GOLD, color: NAVY, border: "none", borderRadius: 10, fontWeight: 800, fontSize: 14, cursor: saving ? "not-allowed" : "pointer", opacity: saving ? 0.7 : 1 }}>
-                  {saved ? "✓ Salvo!" : saving ? "Salvando..." : "Salvar alterações"}
+                  {saved ? `✓ ${t("group_saved")}` : saving ? t("group_saving") : `${t("group_save_btn")} alterações`}
                 </button>
               </div>
             ) : (
@@ -806,7 +808,7 @@ export default function GrupoConfiguracoesPage() {
                 <p style={{ fontSize: 13, color: MUTED, margin: "0 0 14px", lineHeight: 1.6 }}>Ao excluir o grupo, todos os membros e mensagens serão removidos permanentemente.</p>
                 <button onClick={handleDeleteGroup}
                   style={{ padding: "10px 20px", backgroundColor: "#dc2626", color: WHITE, border: "none", borderRadius: 10, fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
-                  Excluir grupo
+                  {t("group_delete_btn")}
                 </button>
               </div>
             )}

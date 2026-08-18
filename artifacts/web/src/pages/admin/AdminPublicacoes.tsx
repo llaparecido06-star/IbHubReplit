@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { AdminShell } from "@/components/layout/AdminShell";
 import {
   ModerationPost,
@@ -6,6 +7,10 @@ import {
   deletePost,
   pinPost,
 } from "@/services/adminApi";
+import i18n from "@/i18n";
+import { fmtDate } from "@/lib/formatLocale";
+
+const lang = i18n.language;
 
 const GOLD   = "#c9a84c";
 const NAVY   = "#0d1b2a";
@@ -24,7 +29,7 @@ function timeAgo(dateStr: string): string {
   if (hrs < 24) return `${hrs}h atrás`;
   const days = Math.floor(hrs / 24);
   if (days < 30) return `${days}d atrás`;
-  return new Date(dateStr).toLocaleDateString("pt-BR");
+  return fmtDate(dateStr, {}, lang);
 }
 
 function truncate(text: string | null, max = 160): string {
@@ -33,6 +38,7 @@ function truncate(text: string | null, max = 160): string {
 }
 
 export default function AdminPublicacoes() {
+  const { t } = useTranslation();
   const [posts, setPosts]         = useState<ModerationPost[]>([]);
   const [loading, setLoading]     = useState(true);
   const [search, setSearch]       = useState("");
@@ -94,19 +100,19 @@ export default function AdminPublicacoes() {
         {/* Header */}
         <div style={{ marginBottom: 24 }}>
           <h1 style={{ fontSize: 22, fontWeight: 900, color: NAVY, margin: "0 0 4px" }}>
-            📌 Gestão de Publicações
+            📌 {t("adm_posts_title")}
           </h1>
           <p style={{ color: MUTED, fontSize: 13, margin: 0 }}>
-            Apague publicações de teste ou fixe posts importantes no topo do feed principal.
+            {t("adm_posts_desc")}
           </p>
         </div>
 
         {/* Stats */}
         <div style={{ display: "flex", gap: 12, marginBottom: 24, flexWrap: "wrap" }}>
           {[
-            { label: "Total carregados", value: posts.length },
-            { label: "Fixados no feed", value: pinnedCount, highlight: pinnedCount > 0 },
-            { label: "Exibindo", value: filtered.length },
+            { label: t("adm_total_loaded"), value: posts.length },
+            { label: t("adm_pinned_in_feed"), value: pinnedCount, highlight: pinnedCount > 0 },
+            { label: t("adm_displaying"), value: filtered.length },
           ].map(s => (
             <div key={s.label} style={{
               backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 10,
@@ -123,7 +129,7 @@ export default function AdminPublicacoes() {
           <input
             value={search}
             onChange={e => setSearch(e.target.value)}
-            placeholder="Buscar por conteúdo ou autor…"
+            placeholder={t("adm_search_post_placeholder")}
             style={{
               flex: 1, minWidth: 220, padding: "9px 14px", borderRadius: 9,
               border: `1.5px solid ${BORDER}`, fontSize: 13, fontFamily: "inherit", outline: "none",
@@ -138,30 +144,30 @@ export default function AdminPublicacoes() {
               fontWeight: 700, fontSize: 13, cursor: "pointer",
             }}
           >
-            📌 Só fixados
+            📌 {t("adm_only_pinned")}
           </button>
           <button
             onClick={load}
             style={{ padding: "9px 16px", borderRadius: 9, border: `1.5px solid ${BORDER}`, backgroundColor: WHITE, color: NAVY, fontWeight: 700, fontSize: 13, cursor: "pointer" }}
           >
-            ↺ Recarregar
+            ↺ {t("adm_reload")}
           </button>
         </div>
 
         {/* Info banner about pinning */}
         <div style={{ backgroundColor: GOLD + "14", border: `1px solid ${GOLD}44`, borderRadius: 10, padding: "10px 16px", marginBottom: 18, fontSize: 13, color: NAVY }}>
-          <strong>📌 Como funciona o fixar:</strong> Posts fixados aparecem no topo do feed principal para <em>todos</em> os usuários, acima dos demais. Máximo 5 fixados ao mesmo tempo.
+          <strong>📌 {t("adm_pin_info_title")}:</strong> {t("adm_pin_info_desc")}
         </div>
 
         {/* List */}
         {loading ? (
           <div style={{ textAlign: "center", padding: 60, color: MUTED }}>
             <div style={{ width: 32, height: 32, borderRadius: "50%", border: `3px solid ${GOLD}`, borderTopColor: "transparent", animation: "spin 0.8s linear infinite", margin: "0 auto 12px" }} />
-            Carregando publicações…
+            {t("adm_loading_posts")}
           </div>
         ) : filtered.length === 0 ? (
           <div style={{ textAlign: "center", padding: 60, color: MUTED }}>
-            {search || filterPin === "pinned" ? "Nenhuma publicação encontrada com esses filtros." : "Nenhuma publicação encontrada."}
+            {search || filterPin === "pinned" ? t("adm_no_posts_filter") : t("adm_no_posts_found")}
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -202,11 +208,11 @@ export default function AdminPublicacoes() {
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4, flexWrap: "wrap" }}>
                       <span style={{ fontSize: 13, fontWeight: 700, color: NAVY }}>
-                        {post.author_name ?? "Usuário desconhecido"}
+                        {post.author_name ?? t("adm_unknown_user")}
                       </span>
                       {isPinned && (
                         <span style={{ fontSize: 11, fontWeight: 700, backgroundColor: GOLD + "22", color: "#8a6e1e", padding: "2px 8px", borderRadius: 100 }}>
-                          📌 Fixado
+                          📌 {t("adm_pinned")}
                         </span>
                       )}
                       <span style={{ fontSize: 11, color: MUTED, marginLeft: "auto" }}>{timeAgo(post.created_at)}</span>
@@ -233,7 +239,7 @@ export default function AdminPublicacoes() {
                         fontWeight: 700, fontSize: 12, whiteSpace: "nowrap",
                       }}
                     >
-                      {isBusy ? "…" : isPinned ? "📌 Desafixar" : "📌 Fixar"}
+                      {isBusy ? "…" : isPinned ? `📌 ${t("adm_unpin")}` : `📌 ${t("adm_pin")}`}
                     </button>
                     <button
                       onClick={() => handleDelete(post)}
@@ -247,7 +253,7 @@ export default function AdminPublicacoes() {
                         fontWeight: 700, fontSize: 12,
                       }}
                     >
-                      {isBusy ? "…" : "🗑 Apagar"}
+                      {isBusy ? "…" : `🗑 ${t("adm_delete")}`}
                     </button>
                   </div>
                 </div>

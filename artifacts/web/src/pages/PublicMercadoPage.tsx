@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
@@ -50,6 +51,7 @@ function formatDate(iso: string) {
 }
 
 function PostCard({ post, faded }: { post: PreviewPost; faded?: boolean }) {
+  const { t } = useTranslation();
   const lines = post.content?.split("\n") ?? [];
   const preview = lines.slice(0, 5).join("\n");
   const truncated = lines.length > 5 || post.content.length > 320;
@@ -95,12 +97,12 @@ function PostCard({ post, faded }: { post: PreviewPost; faded?: boolean }) {
         <div style={{ padding: "10px 16px", borderTop: "1px solid #f0ece4", display: "flex", gap: 16 }}>
           {post.likes_count > 0 && (
             <span style={{ fontSize: 12, color: "#9ca3af" }}>
-              🍷 {post.likes_count} {post.likes_count === 1 ? "reação" : "reações"}
+              🍷 {post.likes_count} {post.likes_count === 1 ? t("pub_mercado_reaction_one") : t("pub_mercado_reaction_many")}
             </span>
           )}
           {post.comments_count > 0 && (
             <span style={{ fontSize: 12, color: "#9ca3af" }}>
-              💬 {post.comments_count} {post.comments_count === 1 ? "comentário" : "comentários"}
+              💬 {post.comments_count} {post.comments_count === 1 ? t("pub_mercado_comment_one") : t("pub_mercado_comment_many")}
             </span>
           )}
         </div>
@@ -110,6 +112,7 @@ function PostCard({ post, faded }: { post: PreviewPost; faded?: boolean }) {
 }
 
 function CadastroModal({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation();
   const [, setLocation] = useLocation();
   return (
     <div
@@ -122,20 +125,20 @@ function CadastroModal({ onClose }: { onClose: () => void }) {
       >
         <div style={{ textAlign: "center", marginBottom: 20 }}>
           <div style={{ fontSize: 13, fontWeight: 700, color: GOLD, letterSpacing: 2, textTransform: "uppercase", marginBottom: 10 }}>
-            IA de Mercado
+            {t("pub_mercado_modal_badge")}
           </div>
           <h2 style={{ fontSize: 22, fontWeight: 800, color: NAVY, margin: "0 0 8px" }}>
-            Acesse a inteligência do mercado de vinhos
+            {t("pub_mercado_modal_title")}
           </h2>
           <p style={{ fontSize: 14, color: "#7a8494", margin: 0, lineHeight: 1.5 }}>
-            Análises exclusivas, dados de importação e tendências do setor — disponíveis na ibhub.
+            {t("pub_mercado_modal_desc")}
           </p>
         </div>
         <button
           onClick={() => setLocation("/cadastro")}
           style={{ width: "100%", padding: "14px 20px", borderRadius: 12, background: GOLD, color: WHITE, fontWeight: 700, fontSize: 16, border: "none", cursor: "pointer", marginBottom: 10 }}
         >
-          Criar conta grátis
+          {t("pub_mercado_modal_create")}
         </button>
         <button
           onClick={() => {
@@ -144,10 +147,10 @@ function CadastroModal({ onClose }: { onClose: () => void }) {
           }}
           style={{ width: "100%", padding: "14px 20px", borderRadius: 12, background: "transparent", color: NAVY, fontWeight: 600, fontSize: 15, border: "1.5px solid #ddd", cursor: "pointer", marginBottom: 14 }}
         >
-          Já tenho conta
+          {t("pub_mercado_modal_have_account")}
         </button>
         <button onClick={onClose} style={{ width: "100%", background: "none", border: "none", color: "#7a8494", fontSize: 13, cursor: "pointer" }}>
-          Continuar visitando
+          {t("pub_mercado_modal_continue")}
         </button>
       </div>
     </div>
@@ -155,6 +158,7 @@ function CadastroModal({ onClose }: { onClose: () => void }) {
 }
 
 export default function PublicMercadoPage() {
+  const { t } = useTranslation();
   const { session, loading: authLoading } = useAuth();
   const [, setLocation] = useLocation();
   const [posts, setPosts] = useState<PreviewPost[]>([]);
@@ -208,13 +212,13 @@ export default function PublicMercadoPage() {
               }}
               style={{ padding: "7px 14px", borderRadius: 8, background: "transparent", color: WHITE, fontWeight: 600, fontSize: 13, border: "1px solid rgba(255,255,255,0.25)", cursor: "pointer" }}
             >
-              Entrar
+              {t("pub_mercado_login_btn")}
             </button>
             <button
               onClick={() => setLocation("/cadastro")}
               style={{ padding: "7px 14px", borderRadius: 8, background: GOLD, color: WHITE, fontWeight: 700, fontSize: 13, border: "none", cursor: "pointer" }}
             >
-              Cadastrar
+              {t("pub_mercado_register_btn")}
             </button>
           </div>
         </div>
@@ -225,10 +229,10 @@ export default function PublicMercadoPage() {
             Ideal.BI × ibhub
           </div>
           <h1 style={{ fontSize: 26, fontWeight: 800, color: WHITE, margin: "0 0 10px", lineHeight: 1.25 }}>
-            IA de Mercado
+            {t("pub_mercado_title")}
           </h1>
           <p style={{ fontSize: 14, color: "rgba(255,255,255,0.65)", margin: "0 auto", maxWidth: 340, lineHeight: 1.6 }}>
-            Análises de importação, tendências, preços e dados exclusivos do mercado de vinhos do Brasil.
+            {t("pub_mercado_sub")}
           </p>
         </div>
 
@@ -269,14 +273,14 @@ export default function PublicMercadoPage() {
           boxShadow: "0 -4px 20px rgba(0,0,0,0.08)",
         }}>
           <div style={{ fontSize: 13, color: "#7a8494", marginBottom: 12 }}>
-            Acesse o feed completo de inteligência de mercado
+            {t("pub_mercado_cta_desc")}
           </div>
           <div style={{ display: "flex", gap: 10, justifyContent: "center", maxWidth: 400, margin: "0 auto" }}>
             <button
               onClick={() => setLocation("/cadastro")}
               style={{ flex: 1, padding: "13px 16px", borderRadius: 12, background: GOLD, color: WHITE, fontWeight: 700, fontSize: 15, border: "none", cursor: "pointer" }}
             >
-              Criar conta grátis
+              {t("pub_mercado_create_btn")}
             </button>
             <button
               onClick={() => {
@@ -285,7 +289,7 @@ export default function PublicMercadoPage() {
               }}
               style={{ flex: 1, padding: "13px 16px", borderRadius: 12, background: "transparent", color: NAVY, fontWeight: 600, fontSize: 15, border: "1.5px solid #ddd", cursor: "pointer" }}
             >
-              Entrar
+              {t("pub_mercado_login_btn")}
             </button>
           </div>
         </div>

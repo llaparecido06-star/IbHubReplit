@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useState } from "react";
 import { useLocation } from "wouter";
 import { AppShell } from "@/components/layout/AppShell";
@@ -13,6 +14,13 @@ const PURPLE = "#7c3aed";
 
 type Severity = "Baixa" | "Média" | "Alta" | "Crítica";
 
+const SEVERITY_KEYS: Record<Severity, string> = {
+  "Baixa":   "bug_sev_low",
+  "Média":   "bug_sev_medium",
+  "Alta":    "bug_sev_high",
+  "Crítica": "bug_sev_critical",
+};
+
 const SEVERITIES: { value: Severity; color: string; emoji: string }[] = [
   { value: "Baixa",    color: "#22c55e", emoji: "🔽" },
   { value: "Média",    color: "#f59e0b", emoji: "➖" },
@@ -21,6 +29,7 @@ const SEVERITIES: { value: Severity; color: string; emoji: string }[] = [
 ];
 
 export default function ReportarBugPage() {
+  const { t } = useTranslation();
   const [, setLocation] = useLocation();
   const { user } = useAuth();
 
@@ -34,10 +43,10 @@ export default function ReportarBugPage() {
 
   const handleSubmit = async () => {
     setError(null);
-    if (!user)                  { setError("Você precisa estar autenticado para reportar um bug."); return; }
-    if (!title.trim())          { setError("Informe o título do bug."); return; }
-    if (!severity)              { setError("Selecione a severidade do bug."); return; }
-    if (!description.trim())    { setError("Descreva o bug detalhadamente."); return; }
+    if (!user)                  { setError(t("bug_auth_required")); return; }
+    if (!title.trim())          { setError(t("bug_title_required")); return; }
+    if (!severity)              { setError(t("bug_sev_required")); return; }
+    if (!description.trim())    { setError(t("bug_desc_required")); return; }
 
     setLoading(true);
     const { error: dbError } = await supabase.from("bug_reports").insert({
@@ -50,7 +59,7 @@ export default function ReportarBugPage() {
     setLoading(false);
 
     if (dbError) {
-      setError("Não foi possível enviar o relatório. Tente novamente.");
+      setError(t("bug_send_error"));
     } else {
       setSuccess(true);
     }
@@ -65,9 +74,9 @@ export default function ReportarBugPage() {
             display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 16px",
             fontSize: 48,
           }} aria-hidden>✅</div>
-          <h1 style={{ fontSize: 24, fontWeight: 800, color: NAVY, margin: "0 0 12px" }}>Bug reportado!</h1>
+          <h1 style={{ fontSize: 24, fontWeight: 800, color: NAVY, margin: "0 0 12px" }}>{t("report_bug_success_title")}</h1>
           <p style={{ fontSize: 15, color: MUTED, lineHeight: 1.55, margin: "0 0 24px" }}>
-            Obrigado por nos ajudar a melhorar o ibhub! Nossa equipe técnica vai investigar o problema em breve.
+            {t("report_bug_success_body")}
           </p>
           <button
             type="button"
@@ -77,7 +86,7 @@ export default function ReportarBugPage() {
               backgroundColor: NAVY, color: WHITE, fontSize: 15, fontWeight: 700, cursor: "pointer",
             }}
           >
-            Voltar às configurações
+            {t("report_bug_back_btn")}
           </button>
         </div>
       </AppShell>
@@ -91,10 +100,10 @@ export default function ReportarBugPage() {
           <button
             type="button"
             onClick={() => setLocation("/app/configuracoes")}
-            aria-label="Voltar"
+            aria-label={t("report_bug_back_aria")}
             style={{ background: "none", border: "none", cursor: "pointer", color: NAVY, fontSize: 22, padding: 4 }}
           >‹</button>
-          <h1 style={{ fontSize: 20, fontWeight: 800, color: NAVY, margin: 0 }}>Reportar Bug</h1>
+          <h1 style={{ fontSize: 20, fontWeight: 800, color: NAVY, margin: 0 }}>{t("bug_title")}</h1>
         </div>
 
         <div style={{
@@ -103,7 +112,7 @@ export default function ReportarBugPage() {
         }}>
           <span aria-hidden style={{ fontSize: 16 }}>⚠️</span>
           <div style={{ fontSize: 13, color: NAVY, lineHeight: 1.5 }}>
-            Quanto mais detalhes você fornecer, mais rápido conseguiremos corrigir o problema. Obrigado!
+            {t("report_bug_hint")}
           </div>
         </div>
 
@@ -118,18 +127,18 @@ export default function ReportarBugPage() {
         )}
 
         <div style={{ backgroundColor: WHITE, borderRadius: 12, border: `1px solid ${BORDER}`, padding: 16, display: "flex", flexDirection: "column", gap: 14 }}>
-          <Field label="Título do bug">
+          <Field label={t("bug_title_label")}>
             <input
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Ex: Tela de perfil não carrega imagem"
+              placeholder={t("bug_title_placeholder")}
               maxLength={120}
               style={inputStyle}
             />
           </Field>
 
-          <Field label="Severidade">
+          <Field label={t("bug_sev_label")}>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
               {SEVERITIES.map((sev) => {
                 const active = severity === sev.value;
@@ -147,18 +156,18 @@ export default function ReportarBugPage() {
                       fontSize: 14, fontWeight: 600, cursor: "pointer", fontFamily: "inherit",
                     }}
                   >
-                    <span aria-hidden>{sev.emoji}</span>{sev.value}
+                    <span aria-hidden>{sev.emoji}</span>{t(SEVERITY_KEYS[sev.value])}
                   </button>
                 );
               })}
             </div>
           </Field>
 
-          <Field label="Descrição do bug">
+          <Field label={t("bug_desc_label")}>
             <textarea
               value={description}
               onChange={(e) => setDesc(e.target.value)}
-              placeholder="O que aconteceu? Qual era o comportamento esperado?"
+              placeholder={t("bug_desc_placeholder")}
               rows={5}
               maxLength={2000}
               style={textareaStyle}
@@ -168,11 +177,11 @@ export default function ReportarBugPage() {
             </div>
           </Field>
 
-          <Field label="Passos para reproduzir (opcional)">
+          <Field label={t("bug_steps_label")}>
             <textarea
               value={steps}
               onChange={(e) => setSteps(e.target.value)}
-              placeholder={"1. Abrir o app\n2. Navegar para Perfil\n3. Tocar em..."}
+              placeholder={t("bug_steps_placeholder")}
               rows={4}
               maxLength={1000}
               style={textareaStyle}
@@ -191,7 +200,7 @@ export default function ReportarBugPage() {
             cursor: loading ? "default" : "pointer", opacity: loading ? 0.65 : 1,
           }}
         >
-          {loading ? "Enviando…" : <><span aria-hidden>📤</span>Enviar relatório</>}
+          {loading ? t("bug_sending") : <><span aria-hidden>📤</span>{t("bug_submit")}</>}
         </button>
       </div>
     </AppShell>

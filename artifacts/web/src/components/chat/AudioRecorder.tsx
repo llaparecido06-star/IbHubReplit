@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { MAX_AUDIO_DURATION_MS } from "@/constants/chatUploads";
 
 const NAVY   = "#0d1b2a";
@@ -53,6 +54,7 @@ function formatMs(ms: number): string {
 }
 
 export function AudioRecorder({ onSend, onCancel, disabled, hasText, onRecordingChange }: AudioRecorderProps) {
+  const { t } = useTranslation();
   const [state, setState] = useState<State>("idle");
   const [recordingMs, setRecordingMs] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -113,7 +115,7 @@ export function AudioRecorder({ onSend, onCancel, disabled, hasText, onRecording
     setState("requesting");
 
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
-      setError("Seu navegador não suporta gravação de áudio.");
+      setError(t("audio_rec_browser_no_support"));
       setState("error");
       return;
     }
@@ -123,8 +125,8 @@ export function AudioRecorder({ onSend, onCancel, disabled, hasText, onRecording
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch (e: any) {
       const msg = e?.name === "NotAllowedError"
-        ? "Permissão de microfone negada. Habilite o microfone nas configurações do navegador."
-        : "Não foi possível acessar o microfone.";
+        ? t("audio_rec_mic_denied")
+        : t("audio_rec_mic_error");
       setError(msg);
       setState("error");
       return;
@@ -138,8 +140,8 @@ export function AudioRecorder({ onSend, onCancel, disabled, hasText, onRecording
       recorder = new MediaRecorder(stream, { mimeType });
     } catch {
       try { recorder = new MediaRecorder(stream); } catch {
-        try { stream.getTracks().forEach((t) => t.stop()); } catch {}
-        setError("Seu navegador não suporta gravação de áudio.");
+        try { stream.getTracks().forEach((track) => track.stop()); } catch {}
+        setError(t("audio_rec_browser_no_support"));
         setState("error");
         return;
       }
@@ -220,12 +222,12 @@ export function AudioRecorder({ onSend, onCancel, disabled, hasText, onRecording
       safeSetRecordingMs(0);
 
       if (durationMs < 400) {
-        safeSetError("Áudio muito curto. Mantenha por mais tempo.");
+        safeSetError(t("audio_rec_too_short"));
         safeSetState("error");
         return;
       }
       if (blob.size === 0) {
-        safeSetError("Não foi possível capturar áudio. Verifique o microfone e tente novamente.");
+        safeSetError(t("audio_rec_capture_error"));
         safeSetState("error");
         return;
       }
@@ -234,7 +236,7 @@ export function AudioRecorder({ onSend, onCancel, disabled, hasText, onRecording
         await onSend(blob, mimeType, durationMs);
         safeSetState("idle");
       } catch (e: any) {
-        safeSetError(e?.message ?? "Não foi possível enviar o áudio.");
+        safeSetError(e?.message ?? t("audio_rec_send_error"));
         safeSetState("error");
       }
     } finally {
@@ -281,8 +283,8 @@ export function AudioRecorder({ onSend, onCancel, disabled, hasText, onRecording
         type="button"
         onClick={start}
         disabled={disabled || state === "requesting"}
-        aria-label="Gravar áudio"
-        title="Gravar áudio"
+        aria-label={t("audio_rec_label_start")}
+        title={t("audio_rec_label_start")}
         style={{
           width: 42, height: 42, borderRadius: 21,
           border: "none", background: GOLD,
@@ -311,12 +313,12 @@ export function AudioRecorder({ onSend, onCancel, disabled, hasText, onRecording
       }} role="alert">
         <span aria-hidden>⚠️</span>
         <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>
-          {error ?? "Erro ao gravar áudio."}
+          {error ?? t("audio_rec_error_fallback")}
         </span>
         <button
           type="button"
           onClick={() => { setState("idle"); setError(null); }}
-          aria-label="Fechar erro"
+          aria-label={t("audio_rec_label_close_error")}
           style={{ background: "none", border: "none", cursor: "pointer", color: RED, padding: 4 }}
         >✕</button>
       </div>
@@ -335,7 +337,7 @@ export function AudioRecorder({ onSend, onCancel, disabled, hasText, onRecording
           width: 10, height: 10, borderRadius: "50%", backgroundColor: GOLD,
           animation: "ibhubAudioPulse 1s ease-in-out infinite",
         }} aria-hidden />
-        <span>Enviando áudio…</span>
+        <span>{t("audio_rec_uploading")}</span>
         <style>{`@keyframes ibhubAudioPulse { 0%,100% { opacity:.4 } 50% { opacity:1 } }`}</style>
       </div>
     );
@@ -351,8 +353,8 @@ export function AudioRecorder({ onSend, onCancel, disabled, hasText, onRecording
       <button
         type="button"
         onClick={cancel}
-        aria-label="Cancelar gravação"
-        title="Cancelar"
+        aria-label={t("audio_rec_label_cancel")}
+        title={t("audio_rec_label_cancel")}
         style={{
           width: 42, height: 42, borderRadius: 21, border: `1px solid ${BORDER}`,
           background: WHITE, color: RED, cursor: "pointer",
@@ -380,7 +382,7 @@ export function AudioRecorder({ onSend, onCancel, disabled, hasText, onRecording
           {formatMs(recordingMs)}
         </span>
         <span style={{ fontSize: 12, color: MUTED, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-          Gravando…
+          {t("audio_rec_recording")}
         </span>
       </div>
 
@@ -388,8 +390,8 @@ export function AudioRecorder({ onSend, onCancel, disabled, hasText, onRecording
       <button
         type="button"
         onClick={stopAndSend}
-        aria-label="Enviar áudio"
-        title="Enviar"
+        aria-label={t("audio_rec_label_send")}
+        title={t("audio_rec_label_send")}
         style={{
           width: 42, height: 42, borderRadius: 21, border: "none",
           background: GOLD, color: WHITE, cursor: "pointer",

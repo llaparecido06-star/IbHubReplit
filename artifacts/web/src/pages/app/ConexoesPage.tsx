@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useCallback, useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
@@ -23,8 +24,9 @@ const MUTED  = "#7a8494";
 type Tab = "pendentes" | "conexoes" | "seguidores" | "seguindo";
 
 function PersonCard({ person, onClick, actions }: { person: ProfilePerson | ConnectionProfile; onClick?: () => void; actions?: React.ReactNode }) {
+  const { t } = useTranslation();
   const p = person as any;
-  const name = p.full_name ?? p.username ?? "Usuário";
+  const name = p.full_name ?? p.username ?? t("conn_user_fallback");
   const sub = (p.headline ?? [p.position, p.company].filter(Boolean).join(" · ")) || null;
   return (
     <div
@@ -54,6 +56,7 @@ function PersonCard({ person, onClick, actions }: { person: ProfilePerson | Conn
 }
 
 export default function ConexoesPage() {
+  const { t } = useTranslation();
   const { profile } = useAuth();
   const [, setLocation] = useLocation();
   const [tab, setTab] = useState<Tab>("pendentes");
@@ -117,40 +120,40 @@ export default function ConexoesPage() {
   };
 
   const tabs: { key: Tab; label: string; count?: number }[] = [
-    { key: "pendentes",  label: "Pendentes",  count: received.length },
-    { key: "conexoes",   label: "Conectados", count: connected.length },
-    { key: "seguidores", label: "Seguidores" },
-    { key: "seguindo",   label: "Seguindo" },
+    { key: "pendentes",  label: t("conn_tab_pending"),   count: received.length },
+    { key: "conexoes",   label: t("conn_tab_connected"), count: connected.length },
+    { key: "seguidores", label: t("conn_tab_followers") },
+    { key: "seguindo",   label: t("conn_tab_following") },
   ];
 
   const emptyMsg: Record<Tab, string> = {
-    pendentes:  "Nenhuma solicitação pendente",
-    conexoes:   "Você ainda não tem conexões aceitas.",
-    seguidores: "Ninguém te segue ainda.",
-    seguindo:   "Você não segue ninguém ainda.",
+    pendentes:  t("conn_empty_pending"),
+    conexoes:   t("conn_empty_connected"),
+    seguidores: t("conn_empty_followers"),
+    seguindo:   t("conn_empty_following"),
   };
 
   return (
     <AppShell>
       <div style={{ maxWidth: 680, margin: "0 auto", padding: "24px 16px" }}>
-        <h1 style={{ fontSize: 22, fontWeight: 800, color: NAVY, marginBottom: 20 }}>Rede de Conexões</h1>
+        <h1 style={{ fontSize: 22, fontWeight: 800, color: NAVY, marginBottom: 20 }}>{t("conn_heading")}</h1>
 
         {/* Tabs */}
         <div style={{ display: "flex", gap: 8, marginBottom: 20, flexWrap: "wrap" }}>
-          {tabs.map(t => (
+          {tabs.map(tb => (
             <button
-              key={t.key}
-              onClick={() => setTab(t.key)}
+              key={tb.key}
+              onClick={() => setTab(tb.key)}
               style={{
-                padding: "8px 18px", borderRadius: 20, border: `1.5px solid ${tab === t.key ? GOLD : BORDER}`,
-                backgroundColor: tab === t.key ? GOLD : "#fff", color: tab === t.key ? "#fff" : NAVY,
+                padding: "8px 18px", borderRadius: 20, border: `1.5px solid ${tab === tb.key ? GOLD : BORDER}`,
+                backgroundColor: tab === tb.key ? GOLD : "#fff", color: tab === tb.key ? "#fff" : NAVY,
                 fontWeight: 700, fontSize: 13, cursor: "pointer", display: "flex", alignItems: "center", gap: 6,
               }}
             >
-              {t.label}
-              {t.count !== undefined && t.count > 0 && (
-                <span style={{ backgroundColor: tab === t.key ? "rgba(255,255,255,0.3)" : GOLD, color: tab === t.key ? "#fff" : "#fff", borderRadius: 10, padding: "1px 7px", fontSize: 11, fontWeight: 800 }}>
-                  {t.count}
+              {tb.label}
+              {tb.count !== undefined && tb.count > 0 && (
+                <span style={{ backgroundColor: tab === tb.key ? "rgba(255,255,255,0.3)" : GOLD, color: "#fff", borderRadius: 10, padding: "1px 7px", fontSize: 11, fontWeight: 800 }}>
+                  {tb.count}
                 </span>
               )}
             </button>
@@ -158,7 +161,7 @@ export default function ConexoesPage() {
         </div>
 
         {loading ? (
-          <div style={{ textAlign: "center", padding: 48, color: MUTED }}>Carregando...</div>
+          <div style={{ textAlign: "center", padding: 48, color: MUTED }}>{t("conn_loading")}</div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
 
@@ -167,7 +170,7 @@ export default function ConexoesPage() {
               <>
                 {received.length > 0 && (
                   <>
-                    <div style={{ fontSize: 11, fontWeight: 800, color: MUTED, letterSpacing: 0.8, textTransform: "uppercase", marginTop: 4 }}>Recebidas</div>
+                    <div style={{ fontSize: 11, fontWeight: 800, color: MUTED, letterSpacing: 0.8, textTransform: "uppercase", marginTop: 4 }}>{t("conn_received_label")}</div>
                     {received.map(person => (
                       <PersonCard
                         key={person.connectionId}
@@ -179,13 +182,13 @@ export default function ConexoesPage() {
                               onClick={(e) => { e.stopPropagation(); handleAccept(person.connectionId, person.id); }}
                               style={{ padding: "7px 16px", backgroundColor: GOLD, color: "#fff", border: "none", borderRadius: 20, fontWeight: 700, fontSize: 13, cursor: "pointer" }}
                             >
-                              Aceitar
+                              {t("conn_accept_btn")}
                             </button>
                             <button
                               onClick={(e) => { e.stopPropagation(); handleReject(person.connectionId); }}
                               style={{ padding: "7px 16px", backgroundColor: "#fff", color: MUTED, border: `1.5px solid ${BORDER}`, borderRadius: 20, fontWeight: 700, fontSize: 13, cursor: "pointer" }}
                             >
-                              Recusar
+                              {t("conn_decline_btn")}
                             </button>
                           </div>
                         }
@@ -195,14 +198,14 @@ export default function ConexoesPage() {
                 )}
                 {sent.length > 0 && (
                   <>
-                    <div style={{ fontSize: 11, fontWeight: 800, color: MUTED, letterSpacing: 0.8, textTransform: "uppercase", marginTop: received.length > 0 ? 12 : 4 }}>Enviadas</div>
+                    <div style={{ fontSize: 11, fontWeight: 800, color: MUTED, letterSpacing: 0.8, textTransform: "uppercase", marginTop: received.length > 0 ? 12 : 4 }}>{t("conn_sent_label")}</div>
                     {sent.map(person => (
                       <PersonCard
                         key={person.connectionId}
                         person={person}
                         onClick={() => setLocation(`/app/usuario/${person.id}`)}
                         actions={
-                          <span style={{ fontSize: 12, color: MUTED, fontWeight: 600, whiteSpace: "nowrap" }}>⏳ Aguardando</span>
+                          <span style={{ fontSize: 12, color: MUTED, fontWeight: 600, whiteSpace: "nowrap" }}>{t("conn_pending_wait")}</span>
                         }
                       />
                     ))}
@@ -227,7 +230,7 @@ export default function ConexoesPage() {
               ) : (
                 connected.map(person => (
                   <PersonCard key={person.connectionId} person={person} onClick={() => setLocation(`/app/usuario/${person.id}`)}
-                    actions={<div style={{ color: GOLD, fontWeight: 700, fontSize: 13, whiteSpace: "nowrap" }}>Ver perfil →</div>}
+                    actions={<div style={{ color: GOLD, fontWeight: 700, fontSize: 13, whiteSpace: "nowrap" }}>{t("conn_view_profile")}</div>}
                   />
                 ))
               )
@@ -243,7 +246,7 @@ export default function ConexoesPage() {
               ) : (
                 followers.map(person => (
                   <PersonCard key={person.id} person={person} onClick={() => setLocation(`/app/usuario/${person.id}`)}
-                    actions={<div style={{ color: GOLD, fontWeight: 700, fontSize: 13, whiteSpace: "nowrap" }}>Ver perfil →</div>}
+                    actions={<div style={{ color: GOLD, fontWeight: 700, fontSize: 13, whiteSpace: "nowrap" }}>{t("conn_view_profile")}</div>}
                   />
                 ))
               )
@@ -259,7 +262,7 @@ export default function ConexoesPage() {
               ) : (
                 following.map(person => (
                   <PersonCard key={person.id} person={person} onClick={() => setLocation(`/app/usuario/${person.id}`)}
-                    actions={<div style={{ color: GOLD, fontWeight: 700, fontSize: 13, whiteSpace: "nowrap" }}>Ver perfil →</div>}
+                    actions={<div style={{ color: GOLD, fontWeight: 700, fontSize: 13, whiteSpace: "nowrap" }}>{t("conn_view_profile")}</div>}
                   />
                 ))
               )

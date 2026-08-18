@@ -1,6 +1,11 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { AdminShell } from "@/components/layout/AdminShell";
 import { supabase } from "@/lib/supabase";
+import i18n from "@/i18n";
+import { fmtDate } from "@/lib/formatLocale";
+
+const lang = i18n.language;
 
 const GOLD = "#c9a84c";
 const NAVY = "#0d1b2a";
@@ -25,6 +30,7 @@ function fmtMRR(cents: number) {
 }
 
 export default function AdminFinanceiro() {
+  const { t } = useTranslation();
   const [loading, setLoading] = useState(true);
   const [kpis, setKpis] = useState<KPIs>({ mrr: 0, activeSubscribers: 0, activeCourtesies: 0, cancellations: 0 });
   const [subscribers, setSubscribers] = useState<SubscriberRow[]>([]);
@@ -71,16 +77,16 @@ export default function AdminFinanceiro() {
 
   useEffect(() => { void loadData(); }, [loadData]);
 
-  const filterPlans = ["Todos", ...plans.map((p) => p.name)];
+  const filterPlans = [t("adm_all"), ...plans.map((p) => p.name)];
   const filtered = subscribers.filter((s) => {
     const matchSearch = (s.full_name ?? "").toLowerCase().includes(search.toLowerCase()) || (s.username ?? "").toLowerCase().includes(search.toLowerCase());
-    const matchPlan = planFilter === "Todos" || plans.find((p) => p.name === planFilter)?.id === s.plan;
+    const matchPlan = planFilter === t("adm_all") || planFilter === "Todos" || plans.find((p) => p.name === planFilter)?.id === s.plan;
     return matchSearch && matchPlan;
   });
 
   const handleCortesia = async () => {
-    if (!cortesiaEmail.trim()) { setSaveMsg({ type: "error", text: "Informe o email do usuário." }); return; }
-    if (!cortesiaPlano) { setSaveMsg({ type: "error", text: "Selecione um plano." }); return; }
+    if (!cortesiaEmail.trim()) { setSaveMsg({ type: "error", text: t("adm_courtesy_email_required") }); return; }
+    if (!cortesiaPlano) { setSaveMsg({ type: "error", text: t("adm_courtesy_plan_required") }); return; }
     setSaving(true);
     setSaveMsg(null);
     try {
@@ -91,17 +97,17 @@ export default function AdminFinanceiro() {
 
       const { data: found, error: findErr } = await supabase.from("profiles").select("id, full_name").ilike("email", cortesiaEmail.trim()).maybeSingle();
       if (findErr || !found) {
-        setSaveMsg({ type: "error", text: "Usuário não encontrado com esse email." });
+        setSaveMsg({ type: "error", text: t("adm_user_not_found") });
         setSaving(false);
         return;
       }
       const { error: updateErr } = await supabase.from("profiles").update({ plan: planId, courtesy_until: expiresAt.toISOString() }).eq("id", found.id);
       if (updateErr) {
-        setSaveMsg({ type: "error", text: "Erro ao conceder cortesia: " + updateErr.message });
+        setSaveMsg({ type: "error", text: t("adm_courtesy_grant_error") + " " + updateErr.message });
         setSaving(false);
         return;
       }
-      setSaveMsg({ type: "success", text: `Cortesia de ${cortesiaValidade} (${cortesiaPlano}) concedida para ${found.full_name ?? cortesiaEmail}.` });
+      setSaveMsg({ type: "success", text: t("adm_courtesy_granted_ok") });
       setCortesiaEmail(""); setCortesiaPlano(""); setCortesiaValidade(DURATIONS[0]); setCortesiaMotivo("");
       void loadData();
     } finally {
@@ -110,10 +116,10 @@ export default function AdminFinanceiro() {
   };
 
   const kpiItems = [
-    { icon: "💰", iconBg: "#d1fae5", label: "MRR", value: fmtMRR(kpis.mrr) },
-    { icon: "💳", iconBg: "#ede9fe", label: "Assinantes Ativos", value: String(kpis.activeSubscribers) },
-    { icon: "🎁", iconBg: "#fef9ee", label: "Cortesias Ativas", value: String(kpis.activeCourtesies) },
-    { icon: "⚠", iconBg: "#fee2e2", label: "Cancelamentos (mês)", value: String(kpis.cancellations) },
+    { icon: "💰", iconBg: "#d1fae5", label: "MRR",                         value: fmtMRR(kpis.mrr) },
+    { icon: "💳", iconBg: "#ede9fe", label: t("adm_active_subscribers"),   value: String(kpis.activeSubscribers) },
+    { icon: "🎁", iconBg: "#fef9ee", label: t("adm_active_courtesies"),    value: String(kpis.activeCourtesies) },
+    { icon: "⚠",  iconBg: "#fee2e2", label: t("adm_cancellations_month"),  value: String(kpis.cancellations) },
   ];
 
   return (
@@ -121,11 +127,11 @@ export default function AdminFinanceiro() {
       <div style={{ maxWidth: 960, margin: "0 auto", padding: "24px 16px" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 24 }}>
           <div>
-            <h1 style={{ fontSize: 24, fontWeight: 900, color: NAVY, margin: "0 0 4px" }}>Financeiro</h1>
-            <p style={{ fontSize: 14, color: "#8a93a2", margin: 0 }}>Receita, assinantes e cortesias</p>
+            <h1 style={{ fontSize: 24, fontWeight: 900, color: NAVY, margin: "0 0 4px" }}>{t("adm_financial_title")}</h1>
+            <p style={{ fontSize: 14, color: "#8a93a2", margin: 0 }}>{t("adm_financial_desc")}</p>
           </div>
           <div style={{ display: "flex", gap: 10 }}>
-            <button onClick={() => { setShowModal(true); setSaveMsg(null); }} style={{ padding: "8px 16px", backgroundColor: GOLD, color: "#fff", border: "none", borderRadius: 8, cursor: "pointer", fontSize: 13, fontWeight: 700 }}>+ Conceder Cortesia</button>
+            <button onClick={() => { setShowModal(true); setSaveMsg(null); }} style={{ padding: "8px 16px", backgroundColor: GOLD, color: "#fff", border: "none", borderRadius: 8, cursor: "pointer", fontSize: 13, fontWeight: 700 }}>{t("adm_grant_courtesy")}</button>
             <button onClick={loadData} style={{ padding: "8px 16px", backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 8, cursor: "pointer", fontSize: 13, fontWeight: 600, color: NAVY }}>↻</button>
           </div>
         </div>
@@ -141,23 +147,23 @@ export default function AdminFinanceiro() {
         </div>
 
         <div style={{ display: "flex", gap: 10, marginBottom: 16 }}>
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar assinante..." style={{ flex: 1, padding: "10px 12px", border: "1px solid #e8eaed", borderRadius: 10, fontSize: 14, outline: "none" }} />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("adm_search_subscriber_placeholder")} style={{ flex: 1, padding: "10px 12px", border: "1px solid #e8eaed", borderRadius: 10, fontSize: 14, outline: "none" }} />
           <select value={planFilter} onChange={(e) => setPlanFilter(e.target.value)} style={{ padding: "10px 12px", border: "1px solid #e8eaed", borderRadius: 10, fontSize: 13, outline: "none", cursor: "pointer" }}>
             {filterPlans.map((p) => <option key={p} value={p}>{p}</option>)}
           </select>
         </div>
 
         {loading ? (
-          <div style={{ textAlign: "center", padding: 60, color: "#aaa" }}>⏳ Carregando...</div>
+          <div style={{ textAlign: "center", padding: 60, color: "#aaa" }}>⏳ {t("adm_loading")}</div>
         ) : (
           <div style={{ backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 14, overflow: "hidden" }}>
             {filtered.length === 0 ? (
-              <div style={{ padding: 40, textAlign: "center", color: "#aaa" }}>Nenhum assinante encontrado.</div>
+              <div style={{ padding: 40, textAlign: "center", color: "#aaa" }}>{t("adm_no_subscribers_found")}</div>
             ) : (
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
                 <thead>
                   <tr style={{ borderBottom: "2px solid #e8eaed" }}>
-                    {["Nome", "Username", "Plano", "Cortesia até", "Status Stripe"].map((h) => (
+                    {[t("adm_name"), t("adm_username_col"), t("adm_plan"), t("adm_courtesy_until_col"), t("adm_stripe_status_col")].map((h) => (
                       <th key={h} style={{ padding: "11px 16px", textAlign: "left", color: "#8a93a2", fontWeight: 600, fontSize: 12 }}>{h}</th>
                     ))}
                   </tr>
@@ -171,7 +177,7 @@ export default function AdminFinanceiro() {
                         <span style={{ fontSize: 12, fontWeight: 700, backgroundColor: `${GOLD}18`, color: GOLD, padding: "2px 8px", borderRadius: 5 }}>{s.plan}</span>
                       </td>
                       <td style={{ padding: "11px 16px", color: s.courtesy_until ? "#059669" : "#aaa" }}>
-                        {s.courtesy_until ? new Date(s.courtesy_until).toLocaleDateString("pt-BR") : "—"}
+                        {s.courtesy_until ? fmtDate(s.courtesy_until, {}, lang) : "—"}
                       </td>
                       <td style={{ padding: "11px 16px" }}>
                         {s.stripe_subscription_status ? (
@@ -192,10 +198,10 @@ export default function AdminFinanceiro() {
       {showModal && (
         <div style={{ position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.5)", zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
           <div style={{ backgroundColor: "#fff", borderRadius: 16, padding: 28, maxWidth: 440, width: "100%", boxShadow: "0 20px 60px rgba(0,0,0,0.2)" }}>
-            <h2 style={{ fontSize: 18, fontWeight: 800, color: NAVY, margin: "0 0 20px" }}>🎁 Conceder Cortesia</h2>
+            <h2 style={{ fontSize: 18, fontWeight: 800, color: NAVY, margin: "0 0 20px" }}>🎁 {t("adm_grant_courtesy")}</h2>
             {[
-              { label: "Email do usuário *", value: cortesiaEmail, setter: setCortesiaEmail, placeholder: "usuario@email.com" },
-              { label: "Motivo (opcional)", value: cortesiaMotivo, setter: setCortesiaMotivo, placeholder: "Ex: Parceria, influenciador..." },
+              { label: t("adm_courtesy_email_label"), value: cortesiaEmail, setter: setCortesiaEmail, placeholder: "usuario@email.com" },
+              { label: t("adm_courtesy_reason_label"), value: cortesiaMotivo, setter: setCortesiaMotivo, placeholder: t("adm_courtesy_reason_placeholder") },
             ].map((f) => (
               <div key={f.label} style={{ marginBottom: 14 }}>
                 <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#555", marginBottom: 6 }}>{f.label}</label>
@@ -203,14 +209,14 @@ export default function AdminFinanceiro() {
               </div>
             ))}
             <div style={{ marginBottom: 14 }}>
-              <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#555", marginBottom: 6 }}>Plano</label>
+              <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#555", marginBottom: 6 }}>{t("adm_plan")}</label>
               <select value={cortesiaPlano} onChange={(e) => setCortesiaPlano(e.target.value)} style={{ width: "100%", padding: "10px 12px", border: "1px solid #e8eaed", borderRadius: 8, fontSize: 14, outline: "none" }}>
-                <option value="">Selecionar plano</option>
+                <option value="">{t("adm_select_plan")}</option>
                 {plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
             </div>
             <div style={{ marginBottom: 20 }}>
-              <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#555", marginBottom: 6 }}>Validade</label>
+              <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#555", marginBottom: 6 }}>{t("adm_validity_label")}</label>
               <select value={cortesiaValidade} onChange={(e) => setCortesiaValidade(e.target.value)} style={{ width: "100%", padding: "10px 12px", border: "1px solid #e8eaed", borderRadius: 8, fontSize: 14, outline: "none" }}>
                 {DURATIONS.map((d) => <option key={d} value={d}>{d}</option>)}
               </select>
@@ -221,9 +227,9 @@ export default function AdminFinanceiro() {
               </div>
             )}
             <div style={{ display: "flex", gap: 10 }}>
-              <button onClick={() => setShowModal(false)} style={{ flex: 1, padding: "10px", backgroundColor: "#f3f4f6", border: "none", borderRadius: 8, cursor: "pointer", fontSize: 14, fontWeight: 600 }}>Cancelar</button>
+              <button onClick={() => setShowModal(false)} style={{ flex: 1, padding: "10px", backgroundColor: "#f3f4f6", border: "none", borderRadius: 8, cursor: "pointer", fontSize: 14, fontWeight: 600 }}>{t("adm_cancel")}</button>
               <button onClick={handleCortesia} disabled={saving} style={{ flex: 1, padding: "10px", backgroundColor: GOLD, color: "#fff", border: "none", borderRadius: 8, cursor: "pointer", fontSize: 14, fontWeight: 700, opacity: saving ? 0.6 : 1 }}>
-                {saving ? "Salvando..." : "Conceder"}
+                {saving ? t("adm_saving") : t("adm_grant")}
               </button>
             </div>
           </div>

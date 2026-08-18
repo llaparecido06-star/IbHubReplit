@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useEffect, useState } from "react";
 import { useLocation, useRoute } from "wouter";
 import { useAuth } from "@/context/AuthContext";
@@ -10,15 +11,14 @@ import {
   registerForEvent,
   unregisterFromEvent,
 } from "@/services/api";
+import { fmtDate } from "@/lib/formatLocale";
 
 const GOLD = "#c9a84c";
 const NAVY = "#0d1b2a";
 
-function fmtDate(d: string) {
-  return new Date(d).toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
-}
-
 export default function EventoDetalhe() {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
   const { user } = useAuth();
   const [, setLocation] = useLocation();
   const [, params] = useRoute("/app/eventos/:id");
@@ -61,7 +61,7 @@ export default function EventoDetalhe() {
       <AppShell>
         <div style={{ textAlign: "center", padding: 80 }}>
           <div style={{ fontSize: 32 }}>⏳</div>
-          <p style={{ color: "#aaa" }}>Carregando...</p>
+          <p style={{ color: "#aaa" }}>{t("evento_det_loading")}</p>
         </div>
       </AppShell>
     );
@@ -72,11 +72,11 @@ export default function EventoDetalhe() {
       <AppShell>
         <div style={{ textAlign: "center", padding: 80 }}>
           <div style={{ fontSize: 48 }}>😕</div>
-          <h2 style={{ color: NAVY }}>Evento não encontrado</h2>
+          <h2 style={{ color: NAVY }}>{t("evento_det_not_found")}</h2>
           <button
             onClick={() => setLocation("/app/oportunidades")}
             style={{ color: GOLD, background: "none", border: "none", cursor: "pointer", fontSize: 15, fontWeight: 700 }}
-          >← Voltar</button>
+          >{t("evento_det_back")}</button>
         </div>
       </AppShell>
     );
@@ -93,7 +93,7 @@ export default function EventoDetalhe() {
         <button
           onClick={() => setLocation("/app/oportunidades")}
           style={{ background: "none", border: "none", cursor: "pointer", color: "#8a93a2", fontSize: 14, marginBottom: 16, display: "flex", alignItems: "center", gap: 6 }}
-        >← Voltar para Oportunidades</button>
+        >{t("evento_det_back_opps")}</button>
 
         {/* Cover image */}
         {event.cover_image_url && (
@@ -108,14 +108,14 @@ export default function EventoDetalhe() {
         <div style={{ backgroundColor: "#fff", borderRadius: 16, border: "1px solid #e8eaed", padding: 28, marginBottom: 16 }}>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
             <span style={{ backgroundColor: isOnline ? "#ede9fe" : "#f0f9ff", color: isOnline ? "#7c3aed" : "#0369a1", fontSize: 12, fontWeight: 700, padding: "4px 12px", borderRadius: 8 }}>
-              {isOnline ? "Online" : "Presencial"}
+              {isOnline ? t("evento_det_online") : t("evento_det_presential")}
             </span>
             <span style={{ backgroundColor: isFree ? "#dcfce7" : "#fff7ed", color: isFree ? "#16a34a" : "#ea580c", fontSize: 12, fontWeight: 700, padding: "4px 12px", borderRadius: 8 }}>
-              {isFree ? "Gratuito" : "Pago"}
+              {isFree ? t("evento_det_free") : t("evento_det_paid")}
             </span>
             {isPast && (
               <span style={{ backgroundColor: "#f3f4f6", color: "#6b7280", fontSize: 12, fontWeight: 700, padding: "4px 12px", borderRadius: 8 }}>
-                Encerrado
+                {t("evento_det_past")}
               </span>
             )}
           </div>
@@ -124,9 +124,9 @@ export default function EventoDetalhe() {
 
           <div style={{ display: "grid", gap: 10, marginBottom: 20 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, color: "#555" }}>
-              <span>📅</span> {fmtDate(event.start_date)}
+              <span>📅</span> {fmtDate(event.start_date, { day: "2-digit", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }, lang)}
               {event.end_date && event.end_date !== event.start_date && (
-                <span style={{ color: "#aaa" }}> — {fmtDate(event.end_date)}</span>
+                <span style={{ color: "#aaa" }}> — {fmtDate(event.end_date, { day: "2-digit", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }, lang)}</span>
               )}
             </div>
             {event.location && (
@@ -135,10 +135,10 @@ export default function EventoDetalhe() {
               </div>
             )}
             <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, color: "#555" }}>
-              <span>👥</span> {event.attendees_count ?? 0} inscrito{(event.attendees_count ?? 0) !== 1 ? "s" : ""}
+              <span>👥</span> {event.attendees_count ?? 0} {t("evento_det_attendees")}
               {event.max_attendees && (
                 <span style={{ color: isFull ? "#dc2626" : "#aaa" }}>
-                  {isFull ? " — Esgotado" : ` / ${event.max_attendees} vagas`}
+                  {isFull ? ` — ${t("evento_det_full")}` : ` / ${event.max_attendees} ${t("evento_det_slots")}`}
                 </span>
               )}
             </div>
@@ -147,7 +147,7 @@ export default function EventoDetalhe() {
           {event.description && (
             <>
               <hr style={{ border: "none", borderTop: "1px solid #e8eaed", margin: "16px 0" }} />
-              <h3 style={{ fontSize: 16, fontWeight: 700, color: NAVY, marginBottom: 10 }}>Sobre o evento</h3>
+              <h3 style={{ fontSize: 16, fontWeight: 700, color: NAVY, marginBottom: 10 }}>{t("evento_det_about")}</h3>
               <p style={{ fontSize: 14, color: "#555", lineHeight: 1.7, whiteSpace: "pre-wrap", margin: 0 }}>{event.description}</p>
             </>
           )}
@@ -160,7 +160,7 @@ export default function EventoDetalhe() {
               <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                   <span style={{ fontSize: 20 }}>🎟️</span>
-                  <span style={{ fontSize: 15, fontWeight: 700, color: "#16a34a" }}>Você está inscrito neste evento!</span>
+                  <span style={{ fontSize: 15, fontWeight: 700, color: "#16a34a" }}>{t("evento_det_registered")}</span>
                 </div>
                 <button
                   onClick={handleToggle}
@@ -176,7 +176,7 @@ export default function EventoDetalhe() {
                     cursor: "pointer",
                     opacity: toggling ? 0.6 : 1,
                   }}
-                >{toggling ? "Cancelando..." : "Cancelar inscrição"}</button>
+                >{toggling ? t("event_cancelling") : t("event_cancel_reg")}</button>
               </div>
             ) : (
               <button
@@ -194,7 +194,7 @@ export default function EventoDetalhe() {
                   cursor: isFull ? "not-allowed" : "pointer",
                   opacity: toggling ? 0.6 : 1,
                 }}
-              >{toggling ? "Inscrevendo..." : isFull ? "Esgotado" : "📅 Inscrever-se"}</button>
+              >{toggling ? t("event_registering") : isFull ? t("event_full") : t("event_register")}</button>
             )}
           </div>
         )}
@@ -203,7 +203,7 @@ export default function EventoDetalhe() {
         {participants.length > 0 && (
           <div style={{ backgroundColor: "#fff", borderRadius: 16, border: "1px solid #e8eaed", padding: 24 }}>
             <h3 style={{ fontSize: 16, fontWeight: 700, color: NAVY, margin: "0 0 16px" }}>
-              👥 Participantes ({participants.length})
+              👥 {t("evento_det_participants")} ({participants.length})
             </h3>
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               {participants.map((p) => (
@@ -220,7 +220,7 @@ export default function EventoDetalhe() {
                   </div>
                   <div>
                     <div onClick={() => p.user_id && setLocation(`/app/usuario/${p.user_id}`)} style={{ fontSize: 14, fontWeight: 600, color: NAVY, cursor: "pointer", display: "inline-block" }}>
-                      {p.profile?.full_name ?? "Usuário"}
+                      {p.profile?.full_name ?? t("event_attendee_fallback")}
                     </div>
                     {p.profile?.plan && (
                       <div style={{ fontSize: 12, color: GOLD, fontWeight: 600, textTransform: "capitalize" }}>

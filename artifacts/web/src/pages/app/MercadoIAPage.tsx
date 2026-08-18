@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { getCachedSession } from "@/lib/supabase";
@@ -227,6 +228,7 @@ const NO_PRODUCT_DIRS = new Set(["retail", "ideal360"]);
 
 // ── Coming Soon (não-admins até o lançamento oficial) ─────────────────────────
 function MercadoComingSoon() {
+  const { t } = useTranslation();
   return (
     <AppShell>
       <div style={{ position: "relative", minHeight: "70vh", borderRadius: 16, overflow: "hidden", background: NAVY }}>
@@ -256,7 +258,7 @@ function MercadoComingSoon() {
             justifyContent: "center", border: `1.5px solid ${GOLD}`, background: "rgba(201,168,76,0.12)",
             fontSize: 36, marginBottom: 18,
           }}>🧠</div>
-          <div style={{ color: WHITE, fontSize: 26, fontWeight: 800, marginBottom: 8 }}>IA de Mercado</div>
+          <div style={{ color: WHITE, fontSize: 26, fontWeight: 800, marginBottom: 8 }}>{t("market_ai_title")}</div>
           <div style={{
             color: GOLD, fontSize: 13, fontWeight: 800, letterSpacing: 4,
             border: `1px solid ${GOLD}`, borderRadius: 999, padding: "5px 16px", marginBottom: 14,
@@ -277,6 +279,7 @@ export function MercadoIAPage() {
 }
 
 function MercadoIAPageInner() {
+  const { t } = useTranslation();
   const api = apiBase();
   const windowWidth = useWindowWidth();
   const isMobile = windowWidth < 768;
@@ -460,7 +463,7 @@ function MercadoIAPageInner() {
         <div style={{ padding: "18px 24px", borderBottom: `1px solid ${BORDER}`, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <span style={{ fontSize: 18 }}>⚙️</span>
-            <span style={{ fontSize: 17, fontWeight: 800, color: NAVY }}>Admin · IA de Mercado</span>
+            <span style={{ fontSize: 17, fontWeight: 800, color: NAVY }}>Admin · {t("market_ai_title")}</span>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <button onClick={loadAdminStats} disabled={adminLoading} style={{ fontSize: 12, padding: "5px 12px", border: `1px solid ${BORDER}`, borderRadius: 8, background: WHITE, color: MUTED, cursor: "pointer" }}>
@@ -568,7 +571,7 @@ function MercadoIAPageInner() {
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
           <span style={{ fontSize: 18 }}>🧠</span>
           <div>
-            <div style={{ fontSize: 13, fontWeight: 800, color: NAVY }}>IA de Mercado</div>
+            <div style={{ fontSize: 13, fontWeight: 800, color: NAVY }}>{t("market_ai_title")}</div>
             <div style={{ fontSize: 11, color: MUTED }}>Análise vinícola especializada</div>
           </div>
         </div>
@@ -599,7 +602,7 @@ function MercadoIAPageInner() {
       </div>
 
       <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
-        <div style={{ padding: "8px 12px 4px", fontSize: 10, fontWeight: 700, color: MUTED, textTransform: "uppercase", letterSpacing: 0.8 }}>Histórico</div>
+        <div style={{ padding: "8px 12px 4px", fontSize: 10, fontWeight: 700, color: MUTED, textTransform: "uppercase", letterSpacing: 0.8 }}>{t("market_ai_history")}</div>
         {sessions.length === 0
           ? <div style={{ padding: "6px 12px 12px", fontSize: 12, color: MUTED }}>Nenhuma sessão ainda</div>
           : sessions.map(s => (
@@ -768,7 +771,7 @@ function MercadoIAPageInner() {
             <span style={{ fontSize: 20 }}>⚡</span>
             <div style={{ flex: 1 }}>
               <div style={{ fontSize: 13, fontWeight: 700, color: NAVY }}>Seus créditos acabaram</div>
-              <div style={{ fontSize: 12, color: MUTED, marginTop: 2 }}>Compre mais para continuar consultando a IA de Mercado.</div>
+              <div style={{ fontSize: 12, color: MUTED, marginTop: 2 }}>{t("market_ai_buy_more")}</div>
             </div>
             <button onClick={() => setShowShop(true)} style={{ padding: "8px 16px", backgroundColor: GOLD, color: NAVY, fontWeight: 700, fontSize: 13, border: "none", borderRadius: 8, cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 }}>
               Comprar créditos
@@ -808,7 +811,7 @@ function MercadoIAPageInner() {
       <div onClick={() => setShowHistory(false)} style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.4)" }} />
       <div style={{ width: 280, backgroundColor: WHITE, display: "flex", flexDirection: "column", boxShadow: "-4px 0 20px rgba(0,0,0,0.15)" }}>
         <div style={{ padding: "16px", borderBottom: `1px solid ${BORDER}`, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <div style={{ fontSize: 14, fontWeight: 800, color: NAVY }}>IA de Mercado</div>
+          <div style={{ fontSize: 14, fontWeight: 800, color: NAVY }}>{t("market_ai_title")}</div>
           <button onClick={() => setShowHistory(false)} style={{ background: "none", border: "none", fontSize: 18, color: MUTED, cursor: "pointer" }}>✕</button>
         </div>
         {credits && (
@@ -822,7 +825,7 @@ function MercadoIAPageInner() {
           + Nova consulta
         </button>
         <div style={{ flex: 1, overflowY: "auto" }}>
-          <div style={{ padding: "10px 14px 4px", fontSize: 10, fontWeight: 700, color: MUTED, textTransform: "uppercase", letterSpacing: 0.8 }}>Histórico</div>
+          <div style={{ padding: "10px 14px 4px", fontSize: 10, fontWeight: 700, color: MUTED, textTransform: "uppercase", letterSpacing: 0.8 }}>{t("market_ai_history")}</div>
           {sessions.map(s => (
             <button key={s.id} onClick={() => loadSession(s)} style={{ display: "block", width: "100%", textAlign: "left", padding: "9px 14px", background: sessionId === s.id ? `${GOLD}10` : "transparent", border: "none", cursor: "pointer" }}>
               <div style={{ fontSize: 13, fontWeight: 600, color: sessionId === s.id ? GOLD : TEXT, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.title}</div>
@@ -848,10 +851,10 @@ function MercadoIAPageInner() {
           <div style={{ backgroundColor: WHITE, borderBottom: `1px solid ${BORDER}`, padding: "12px 16px", display: "flex", alignItems: "center", justifyContent: "space-between", position: "sticky", top: 56, zIndex: 100 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <span style={{ fontSize: 16 }}>🧠</span>
-              <div style={{ fontSize: 15, fontWeight: 800, color: NAVY }}>IA de Mercado</div>
+              <div style={{ fontSize: 15, fontWeight: 800, color: NAVY }}>{t("market_ai_title")}</div>
             </div>
             <button onClick={() => setShowHistory(true)} style={{ fontSize: 12, padding: "5px 10px", border: `1px solid ${BORDER}`, borderRadius: 8, background: WHITE, color: MUTED, cursor: "pointer" }}>
-              Histórico
+              {t("market_ai_history")}
             </button>
           </div>
           <div style={{ padding: "16px" }}>

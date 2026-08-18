@@ -8,6 +8,7 @@
  */
 
 import React, { useState, useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { useLocation } from "wouter";
 import { createWine, lookupWineByEan, submitWineReview, Wine } from "@/services/wineHub";
 import { useAuth } from "@/context/AuthContext";
@@ -38,19 +39,6 @@ const WHITE  = "#ffffff";
 const BORDER = "#e8eaed";
 const BG     = "#f7f7f5";
 
-// ── Static options ────────────────────────────────────────────────────────────
-const TIPO_OPTIONS      = ["Vinho", "Espumante", "Champagne"];
-const COR_OPTIONS       = ["Tinto", "Branco", "Rosé", "Laranja"];
-const DOÇURA_OPTIONS    = ["Nature", "Extra Brut", "Brut", "Seco", "Demi-Sec", "Doce"];
-const BARRICA_TIPOS     = ["Carvalho Francês", "Carvalho Americano", "Misto", "Inox", "Acácia"];
-const TEMP_SERVICO_OPTS = ["6–8°C", "8–10°C", "10–12°C", "12–14°C", "14–16°C", "16–18°C", "18–20°C"];
-
-// ── Review sensory options ────────────────────────────────────────────────────
-const CORPO_OPTIONS    = ["Leve", "Médio", "Encorpado"];
-const ACIDEZ_OPTIONS   = ["Baixa", "Média", "Alta"];
-const TANINOS_OPTIONS  = ["Baixo", "Médio", "Alto"];
-const POT_EVOL_OPTIONS = ["Pronto para beber", "No pico", "Pode evoluir", "Em declínio"];
-
 // ── Shared styles ─────────────────────────────────────────────────────────────
 const inputStyle: React.CSSProperties = {
   width: "100%", padding: "10px 14px",
@@ -71,11 +59,13 @@ function FieldLabel({ children }: { children: React.ReactNode }) {
   return <label style={labelStyle}>{children}</label>;
 }
 
+type SelectOption = string | { value: string; label: string };
+
 function SelectField({
   label, value, onChange, options, placeholder = "—", required,
 }: {
   label: string; value: string; onChange: (v: string) => void;
-  options: string[]; placeholder?: string; required?: boolean;
+  options: SelectOption[]; placeholder?: string; required?: boolean;
 }) {
   return (
     <div style={{ display: "flex", flexDirection: "column" }}>
@@ -86,7 +76,11 @@ function SelectField({
         style={{ ...selectStyle, color: value ? NAVY : MUTED }}
       >
         <option value="">{placeholder}</option>
-        {options.map((o) => <option key={o} value={o}>{o}</option>)}
+        {options.map((o) => {
+          const val = typeof o === "string" ? o : o.value;
+          const lbl = typeof o === "string" ? o : o.label;
+          return <option key={val} value={val}>{lbl}</option>;
+        })}
       </select>
     </div>
   );
@@ -114,16 +108,10 @@ function TextField({
 }
 
 // ── Step progress bar ─────────────────────────────────────────────────────────
-const STEPS = [
-  { label: "Ficha Básica" },
-  { label: "Vinificação" },
-  { label: "Análise" },
-];
-
-function StepProgress({ current }: { current: 1 | 2 | 3 }) {
+function StepProgress({ current, steps }: { current: 1 | 2 | 3; steps: { label: string }[] }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 0, margin: "0 0 18px" }}>
-      {STEPS.map((s, i) => {
+      {steps.map((s, i) => {
         const num   = i + 1;
         const done  = num < current;
         const active = num === current;
@@ -170,9 +158,67 @@ interface Props {
 
 // ── Component ─────────────────────────────────────────────────────────────────
 export function AddWineToHubModal({ onClose, onSaved }: Props) {
+  const { t } = useTranslation();
   const [, setLocation] = useLocation();
   const { session, profile } = useAuth();
   const isMobile = useIsMobile();
+
+  // ── Static option lists (inside component so t() works) ──────────────────
+  // value = stable canonical PT value stored in DB; label = translated display text
+  const TIPO_OPTIONS      = [
+    { value: "Vinho",      label: t("add_wine_hub_opt_vinho") },
+    { value: "Espumante",  label: t("add_wine_hub_opt_espumante") },
+    { value: "Champagne",  label: t("add_wine_hub_opt_champagne") },
+  ];
+  const COR_OPTIONS       = [
+    { value: "Tinto",   label: t("add_wine_hub_opt_tinto") },
+    { value: "Branco",  label: t("add_wine_hub_opt_branco") },
+    { value: "Rosé",    label: t("add_wine_hub_opt_rose") },
+    { value: "Laranja", label: t("add_wine_hub_opt_laranja") },
+  ];
+  const DOÇURA_OPTIONS    = [
+    { value: "Nature",    label: t("add_wine_hub_opt_nature") },
+    { value: "Extra Brut",label: t("add_wine_hub_opt_extra_brut") },
+    { value: "Brut",      label: t("add_wine_hub_opt_brut") },
+    { value: "Seco",      label: t("add_wine_hub_opt_seco") },
+    { value: "Demi-Sec",  label: t("add_wine_hub_opt_demi_sec") },
+    { value: "Doce",      label: t("add_wine_hub_opt_doce") },
+  ];
+  const BARRICA_TIPOS     = [
+    { value: "Carvalho Francês",    label: t("add_wine_hub_opt_carvalho_frances") },
+    { value: "Carvalho Americano",  label: t("add_wine_hub_opt_carvalho_americano") },
+    { value: "Misto",               label: t("add_wine_hub_opt_misto") },
+    { value: "Inox",                label: t("add_wine_hub_opt_inox") },
+    { value: "Acácia",              label: t("add_wine_hub_opt_acacia") },
+  ];
+  const TEMP_SERVICO_OPTS = ["6–8°C", "8–10°C", "10–12°C", "12–14°C", "14–16°C", "16–18°C", "18–20°C"];
+  const CORPO_OPTIONS    = [
+    { value: "Leve",       label: t("add_wine_hub_opt_leve") },
+    { value: "Médio",      label: t("add_wine_hub_opt_medio") },
+    { value: "Encorpado",  label: t("add_wine_hub_opt_encorpado") },
+  ];
+  const ACIDEZ_OPTIONS   = [
+    { value: "Baixa", label: t("add_wine_hub_opt_baixa") },
+    { value: "Média", label: t("add_wine_hub_opt_media") },
+    { value: "Alta",  label: t("add_wine_hub_opt_alta") },
+  ];
+  const TANINOS_OPTIONS  = [
+    { value: "Baixo", label: t("add_wine_hub_opt_baixo") },
+    { value: "Médio", label: t("add_wine_hub_opt_medio") },
+    { value: "Alto",  label: t("add_wine_hub_opt_alto") },
+  ];
+  const POT_EVOL_OPTIONS = [
+    { value: "Pronto para beber", label: t("add_wine_hub_opt_pronto") },
+    { value: "No pico",           label: t("add_wine_hub_opt_pico") },
+    { value: "Pode evoluir",      label: t("add_wine_hub_opt_pode_evoluir") },
+    { value: "Em declínio",       label: t("add_wine_hub_opt_declinio") },
+  ];
+
+  const STEPS = [
+    { label: t("add_wine_hub_step1_title") },
+    { label: t("add_wine_hub_step2_title") },
+    { label: t("add_wine_hub_step3_title") },
+  ];
 
   // Stage / step
   const [stage, setStage]               = useState<"ean" | "found" | "form">("ean");
@@ -238,11 +284,14 @@ export function AddWineToHubModal({ onClose, onSaved }: Props) {
   }, [session?.user?.id]);
 
   const eanClean    = ean.trim().replace(/\s/g, "");
-  const showTaninos = tipo === "Vinho" && (cor === "Tinto" || cor === "Laranja");
+  const tipoVinho   = "Vinho";
+  const corTinto    = "Tinto";
+  const corLaranja  = "Laranja";
+  const showTaninos = tipo === tipoVinho && (cor === corTinto || cor === corLaranja);
 
   // ── Handlers ─────────────────────────────────────────────────────────────
   const handleCheckEan = async () => {
-    if (!eanClean) { setError("Informe o EAN / código de barras."); return; }
+    if (!eanClean) { setError(t("add_wine_hub_err_ean_required")); return; }
     setError(null);
     setChecking(true);
     const found = await lookupWineByEan(eanClean);
@@ -253,8 +302,8 @@ export function AddWineToHubModal({ onClose, onSaved }: Props) {
 
   const handleNext = () => {
     if (step === 1) {
-      if (!nome.trim()) { setError("Informe o nome do vinho."); return; }
-      if (!produtor.trim()) { setError("Informe o produtor."); return; }
+      if (!nome.trim()) { setError(t("add_wine_hub_err_nome_required")); return; }
+      if (!produtor.trim()) { setError(t("add_wine_hub_err_produtor_required")); return; }
       setError(null);
       setStep(2);
     } else if (step === 2) {
@@ -270,8 +319,8 @@ export function AddWineToHubModal({ onClose, onSaved }: Props) {
   };
 
   const handleSubmit = async () => {
-    if (!nome.trim()) { setError("Informe o nome do vinho."); setStep(1); return; }
-    if (!produtor.trim()) { setError("Informe o produtor."); setStep(1); return; }
+    if (!nome.trim()) { setError(t("add_wine_hub_err_nome_required")); setStep(1); return; }
+    if (!produtor.trim()) { setError(t("add_wine_hub_err_produtor_required")); setStep(1); return; }
     setError(null);
     setSaving(true);
 
@@ -280,7 +329,7 @@ export function AddWineToHubModal({ onClose, onSaved }: Props) {
       produtor: produtor.trim(),
       safra: safra.trim() || undefined,
       tipo: tipo || undefined,
-      cor: tipo === "Vinho" && cor ? cor : undefined,
+      cor: tipo === tipoVinho && cor ? cor : undefined,
       uva: uva.trim() || undefined,
       pais: pais.trim() || undefined,
       regiao: regiao.trim() || undefined,
@@ -298,14 +347,11 @@ export function AddWineToHubModal({ onClose, onSaved }: Props) {
       ean: eanClean,
     });
 
-    if (!result) { setSaving(false); setError("Erro ao cadastrar o vinho. Tente novamente."); return; }
+    if (!result) { setSaving(false); setError(t("add_wine_hub_err_create")); return; }
 
     // Optional sensory review
     const notaInt = parseInt(nota, 10);
     if (!isNaN(notaInt) && notaInt >= 0 && notaInt <= 100 && session) {
-      // "profile" → let API resolve name from profile (pass nothing)
-      // "company:<id>" → pass the matched company name as source_name
-      // "source" → pass the typed text
       let resolvedSource: string | undefined;
       if (evalMode === "source") {
         resolvedSource = sourceName.trim() || undefined;
@@ -354,11 +400,11 @@ export function AddWineToHubModal({ onClose, onSaved }: Props) {
         <div style={{ padding: "22px 24px 14px", borderBottom: `1px solid ${BORDER}`, position: "sticky", top: 0, backgroundColor: WHITE, zIndex: 1, display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
           <div>
             <h2 style={{ margin: 0, fontSize: 18, fontWeight: 900, color: NAVY }}>
-              {stage === "found" ? "🍷 Vinho já cadastrado" : "🍷 Adicionar à Pontuação"}
+              {stage === "found" ? t("add_wine_hub_title_found") : t("add_wine_hub_title_add")}
             </h2>
             {stage === "ean" && (
               <p style={{ margin: "3px 0 0", fontSize: 12, color: MUTED }}>
-                O EAN identifica o vinho — evita duplicatas
+                {t("add_wine_hub_ean_subtitle")}
               </p>
             )}
           </div>
@@ -371,13 +417,13 @@ export function AddWineToHubModal({ onClose, onSaved }: Props) {
           {stage === "ean" && (
             <>
               <div>
-                <FieldLabel>EAN / Código de Barras <span style={{ color: GOLD }}>*</span></FieldLabel>
+                <FieldLabel>{t("add_wine_hub_ean_label")} <span style={{ color: GOLD }}>*</span></FieldLabel>
                 <div style={{ display: "flex", gap: 8 }}>
                   <input
                     value={ean}
                     onChange={(e) => { setEan(e.target.value); setError(null); }}
                     onKeyDown={(e) => { if (e.key === "Enter") handleCheckEan(); }}
-                    placeholder="Ex: 7898147980000"
+                    placeholder={t("add_wine_hub_ean_placeholder")}
                     inputMode="numeric"
                     autoFocus
                     style={{ ...inputStyle, flex: 1, border: `1.5px solid ${GOLD}`, fontWeight: 700, letterSpacing: 1 }}
@@ -393,13 +439,13 @@ export function AddWineToHubModal({ onClose, onSaved }: Props) {
                       whiteSpace: "nowrap", fontFamily: "inherit",
                     }}
                   >
-                    {checking ? "…" : "Verificar"}
+                    {checking ? t("add_wine_hub_btn_checking") : t("add_wine_hub_btn_check")}
                   </button>
                 </div>
               </div>
               {error && <p style={{ margin: 0, fontSize: 13, color: "#e74c3c" }}>{error}</p>}
               <p style={{ margin: 0, fontSize: 12, color: MUTED }}>
-                Encontre o código de barras no rótulo ou contra-rótulo.
+                {t("add_wine_hub_ean_hint")}
               </p>
             </>
           )}
@@ -417,20 +463,20 @@ export function AddWineToHubModal({ onClose, onSaved }: Props) {
                 </p>
               </div>
               <p style={{ margin: 0, fontSize: 13, color: MUTED }}>
-                Já cadastrado. Você pode ver a ficha ou avaliar.
+                {t("add_wine_hub_found_already")}
               </p>
               <div style={{ display: "flex", gap: 10 }}>
                 <button
                   onClick={() => { setLocation(`/app/vinhos/${existingWine.id}`); onClose(); }}
                   style={{ flex: 1, padding: "13px 0", borderRadius: 12, border: "none", background: NAVY, color: WHITE, fontWeight: 800, fontSize: 15, cursor: "pointer", fontFamily: "inherit" }}
                 >
-                  Ver ficha do vinho →
+                  {t("add_wine_hub_btn_view_wine")}
                 </button>
                 <button
                   onClick={() => { setStage("ean"); setEan(""); setExistingWine(null); }}
                   style={{ padding: "13px 18px", borderRadius: 12, border: `1px solid ${BORDER}`, background: WHITE, color: MUTED, fontWeight: 600, fontSize: 14, cursor: "pointer", fontFamily: "inherit" }}
                 >
-                  Outro EAN
+                  {t("add_wine_hub_btn_other_ean")}
                 </button>
               </div>
             </>
@@ -441,36 +487,36 @@ export function AddWineToHubModal({ onClose, onSaved }: Props) {
             <>
               {/* EAN recap */}
               <div style={{ background: "#f0fdf4", border: "1px solid #86efac", borderRadius: 10, padding: "10px 14px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                <span style={{ fontSize: 13, color: "#166534", fontWeight: 600 }}>✅ EAN {eanClean} — vinho não cadastrado</span>
-                <button onClick={() => { setStage("ean"); setError(null); setStep(1); }} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 12, color: "#166534", fontWeight: 700, padding: 0, fontFamily: "inherit" }}>Alterar</button>
+                <span style={{ fontSize: 13, color: "#166534", fontWeight: 600 }}>{t("add_wine_hub_ean_not_found", { ean: eanClean })}</span>
+                <button onClick={() => { setStage("ean"); setError(null); setStep(1); }} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 12, color: "#166534", fontWeight: 700, padding: 0, fontFamily: "inherit" }}>{t("add_wine_hub_btn_change_ean")}</button>
               </div>
 
               {/* ── Progress ── */}
-              <StepProgress current={step} />
+              <StepProgress current={step} steps={STEPS} />
 
               {/* ────────────── STEP 1: Ficha Básica ────────────── */}
               {step === 1 && (
                 <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                  <TextField label="Nome do vinho" value={nome} onChange={setNome} placeholder="Ex: Château Pichon Baron" required gold />
-                  <TextField label="Produtor / Quinta" value={produtor} onChange={setProdutor} placeholder="Ex: Château Pichon Baron" required gold />
+                  <TextField label={t("add_wine_hub_label_nome")} value={nome} onChange={setNome} placeholder={t("add_wine_hub_ph_nome")} required gold />
+                  <TextField label={t("add_wine_hub_label_produtor")} value={produtor} onChange={setProdutor} placeholder={t("add_wine_hub_ph_produtor")} required gold />
 
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                    <TextField label="Safra" value={safra} onChange={setSafra} placeholder="Ex: 2021" inputMode="numeric" />
-                    <SelectField label="Tipo de vinho" value={tipo} onChange={(v) => { setTipo(v); if (v !== "Vinho") setCor(""); }} options={TIPO_OPTIONS} placeholder="Selecionar" />
+                    <TextField label={t("add_wine_hub_label_safra")} value={safra} onChange={setSafra} placeholder={t("add_wine_hub_ph_safra")} inputMode="numeric" />
+                    <SelectField label={t("add_wine_hub_label_tipo")} value={tipo} onChange={(v) => { setTipo(v); if (v !== tipoVinho) setCor(""); }} options={TIPO_OPTIONS} placeholder={t("add_wine_hub_select_placeholder")} />
                   </div>
 
-                  {tipo === "Vinho" && (
-                    <SelectField label="Cor" value={cor} onChange={setCor} options={COR_OPTIONS} placeholder="Selecionar" />
+                  {tipo === tipoVinho && (
+                    <SelectField label={t("add_wine_hub_label_cor")} value={cor} onChange={setCor} options={COR_OPTIONS} placeholder={t("add_wine_hub_select_placeholder")} />
                   )}
 
-                  <TextField label="Uva(s)" value={uva} onChange={setUva} placeholder="Ex: Cabernet Sauvignon, Merlot" />
+                  <TextField label={t("add_wine_hub_label_uva")} value={uva} onChange={setUva} placeholder={t("add_wine_hub_ph_uva")} />
 
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                    <TextField label="País" value={pais} onChange={setPais} placeholder="Ex: França" />
-                    <TextField label="Região" value={regiao} onChange={setRegiao} placeholder="Ex: Bordeaux" />
+                    <TextField label={t("add_wine_hub_label_pais")} value={pais} onChange={setPais} placeholder={t("add_wine_hub_ph_pais")} />
+                    <TextField label={t("add_wine_hub_label_regiao")} value={regiao} onChange={setRegiao} placeholder={t("add_wine_hub_ph_regiao")} />
                   </div>
 
-                  <TextField label="Denominação de Origem" value={denominacao} onChange={setDenominacao} placeholder="Ex: Pauillac AOC, Douro DOC" />
+                  <TextField label={t("add_wine_hub_label_denominacao")} value={denominacao} onChange={setDenominacao} placeholder={t("add_wine_hub_ph_denominacao")} />
                 </div>
               )}
 
@@ -478,15 +524,15 @@ export function AddWineToHubModal({ onClose, onSaved }: Props) {
               {step === 2 && (
                 <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                    <TextField label="Teor alcoólico (%ABV)" value={teorAlc} onChange={setTeorAlc} placeholder="Ex: 13,5" inputMode="decimal" />
-                    <TextField label="Valor da garrafa (R$)" value={preco} onChange={setPreco} placeholder="Ex: 189,90" inputMode="decimal" />
+                    <TextField label={t("add_wine_hub_label_teor")} value={teorAlc} onChange={setTeorAlc} placeholder={t("add_wine_hub_ph_teor")} inputMode="decimal" />
+                    <TextField label={t("add_wine_hub_label_preco")} value={preco} onChange={setPreco} placeholder={t("add_wine_hub_ph_preco")} inputMode="decimal" />
                   </div>
 
-                  <TextField label="Importador" value={importadorF} onChange={setImportadorF} placeholder="Ex: Mistral" />
+                  <TextField label={t("add_wine_hub_label_importador")} value={importadorF} onChange={setImportadorF} placeholder={t("add_wine_hub_ph_importador")} />
 
                   {/* Barrica toggle */}
                   <div>
-                    <FieldLabel>Estágio em barrica</FieldLabel>
+                    <FieldLabel>{t("add_wine_hub_label_barrica")}</FieldLabel>
                     <div style={{ display: "flex", gap: 8 }}>
                       {([false, true] as const).map((v) => (
                         <button
@@ -500,7 +546,7 @@ export function AddWineToHubModal({ onClose, onSaved }: Props) {
                             cursor: "pointer", fontFamily: "inherit",
                           }}
                         >
-                          {v ? "✅ Sim" : "❌ Não"}
+                          {v ? t("add_wine_hub_barrica_yes") : t("add_wine_hub_barrica_no")}
                         </button>
                       ))}
                     </div>
@@ -508,19 +554,19 @@ export function AddWineToHubModal({ onClose, onSaved }: Props) {
 
                   {barrica && (
                     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, background: BG, borderRadius: 10, padding: "12px 14px" }}>
-                      <TextField label="Meses em barrica" value={barricaMeses} onChange={setBarricaMeses} placeholder="Ex: 12" inputMode="numeric" />
-                      <SelectField label="Tipo de madeira" value={barricaTipo} onChange={setBarricaTipo} options={BARRICA_TIPOS} placeholder="Selecionar" />
+                      <TextField label={t("add_wine_hub_label_barrica_meses")} value={barricaMeses} onChange={setBarricaMeses} placeholder={t("add_wine_hub_ph_barrica_meses")} inputMode="numeric" />
+                      <SelectField label={t("add_wine_hub_label_barrica_tipo")} value={barricaTipo} onChange={setBarricaTipo} options={BARRICA_TIPOS} placeholder={t("add_wine_hub_select_placeholder")} />
                     </div>
                   )}
 
-                  <SelectField label="Nível de doçura" value={nivelDoçura} onChange={setNivelDoçura} options={DOÇURA_OPTIONS} placeholder="Selecionar" />
+                  <SelectField label={t("add_wine_hub_label_docura")} value={nivelDoçura} onChange={setNivelDoçura} options={DOÇURA_OPTIONS} placeholder={t("add_wine_hub_select_placeholder")} />
 
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                    <SelectField label="Temperatura de serviço" value={tempServico} onChange={setTempServico} options={TEMP_SERVICO_OPTS} placeholder="Selecionar" />
-                    <TextField label="Potencial de guarda" value={potGuarda} onChange={setPotGuarda} placeholder="Ex: 5–10 anos" />
+                    <SelectField label={t("add_wine_hub_label_temp_servico")} value={tempServico} onChange={setTempServico} options={TEMP_SERVICO_OPTS} placeholder={t("add_wine_hub_select_placeholder")} />
+                    <TextField label={t("add_wine_hub_label_pot_guarda")} value={potGuarda} onChange={setPotGuarda} placeholder={t("add_wine_hub_ph_pot_guarda")} />
                   </div>
 
-                  <TextField label="Harmonização" value={harmonizacao} onChange={setHarmonizacao} placeholder="Ex: Cordeiro, queijos curados, carnes vermelhas" />
+                  <TextField label={t("add_wine_hub_label_harmonizacao")} value={harmonizacao} onChange={setHarmonizacao} placeholder={t("add_wine_hub_ph_harmonizacao")} />
                 </div>
               )}
 
@@ -530,12 +576,12 @@ export function AddWineToHubModal({ onClose, onSaved }: Props) {
                   {session ? (
                     <>
                       <p style={{ margin: 0, fontSize: 13, color: MUTED }}>
-                        Todos os campos são opcionais — preencha o que quiser.
+                        {t("add_wine_hub_step3_optional")}
                       </p>
 
                       {/* Nota */}
                       <div style={{ display: "flex", flexDirection: "column" }}>
-                        <FieldLabel>Nota (0–100)</FieldLabel>
+                        <FieldLabel>{t("add_wine_hub_label_nota")}</FieldLabel>
                         <input
                           type="number" min={0} max={100} value={nota}
                           onChange={(e) => setNota(e.target.value)} placeholder="92"
@@ -545,20 +591,20 @@ export function AddWineToHubModal({ onClose, onSaved }: Props) {
 
                       {/* Sensory dropdowns */}
                       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                        <SelectField label="Corpo" value={corpo} onChange={setCorpo} options={CORPO_OPTIONS} />
-                        <SelectField label="Acidez" value={acidez} onChange={setAcidez} options={ACIDEZ_OPTIONS} />
+                        <SelectField label={t("add_wine_hub_label_corpo")} value={corpo} onChange={setCorpo} options={CORPO_OPTIONS} />
+                        <SelectField label={t("add_wine_hub_label_acidez")} value={acidez} onChange={setAcidez} options={ACIDEZ_OPTIONS} />
                         {showTaninos && (
-                          <SelectField label="Taninos" value={taninos} onChange={setTaninos} options={TANINOS_OPTIONS} />
+                          <SelectField label={t("add_wine_hub_label_taninos")} value={taninos} onChange={setTaninos} options={TANINOS_OPTIONS} />
                         )}
-                        <SelectField label="Potencial de evolução" value={potEvol} onChange={setPotEvol} options={POT_EVOL_OPTIONS} />
+                        <SelectField label={t("add_wine_hub_label_pot_evol")} value={potEvol} onChange={setPotEvol} options={POT_EVOL_OPTIONS} />
                       </div>
 
                       {/* Tasting notes */}
                       <div style={{ display: "flex", flexDirection: "column" }}>
-                        <FieldLabel>Notas de degustação</FieldLabel>
+                        <FieldLabel>{t("add_wine_hub_label_resenha")}</FieldLabel>
                         <textarea
                           value={resenha} onChange={(e) => setResenha(e.target.value)}
-                          placeholder="Aromas, paladar, impressão geral…"
+                          placeholder={t("add_wine_hub_ph_resenha")}
                           rows={3}
                           style={{ ...inputStyle, resize: "vertical", lineHeight: 1.5, padding: "10px 14px" }}
                         />
@@ -566,7 +612,7 @@ export function AddWineToHubModal({ onClose, onSaved }: Props) {
 
                       {/* ── Evaluator identity ── */}
                       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                        <FieldLabel>Identidade do avaliador</FieldLabel>
+                        <FieldLabel>{t("add_wine_hub_label_avaliador")}</FieldLabel>
 
                         {/* Tab bar — 3 options */}
                         <div style={{ display: "flex", gap: 6, background: BG, padding: 4, borderRadius: 10 }}>
@@ -583,22 +629,21 @@ export function AddWineToHubModal({ onClose, onSaved }: Props) {
                               transition: "all 0.15s", whiteSpace: "nowrap",
                             }}
                           >
-                            👤 Meu perfil
+                            {t("add_wine_hub_tab_perfil")}
                           </button>
 
-                          {/* Minha empresa — shown even while loading, disabled until loaded */}
+                          {/* Minha empresa */}
                           <button
                             onClick={() => {
                               if (loadingCompanies) return;
                               if (userCompanies.length === 1) {
                                 setEvalMode(`company:${userCompanies[0].id}`);
                               } else if (userCompanies.length > 1) {
-                                // select first if none chosen yet
                                 if (!evalMode.startsWith("company:")) setEvalMode(`company:${userCompanies[0].id}`);
                               }
                             }}
                             disabled={loadingCompanies || userCompanies.length === 0}
-                            title={userCompanies.length === 0 && !loadingCompanies ? "Você não administra nenhuma empresa" : undefined}
+                            title={userCompanies.length === 0 && !loadingCompanies ? t("add_wine_hub_no_company") : undefined}
                             style={{
                               flex: 1, padding: "8px 4px", border: "none", borderRadius: 8,
                               cursor: loadingCompanies || userCompanies.length === 0 ? "not-allowed" : "pointer",
@@ -611,7 +656,7 @@ export function AddWineToHubModal({ onClose, onSaved }: Props) {
                               opacity: loadingCompanies ? 0.5 : 1,
                             }}
                           >
-                            🏢 Empresa
+                            {t("add_wine_hub_tab_empresa")}
                           </button>
 
                           {/* Fonte externa */}
@@ -627,7 +672,7 @@ export function AddWineToHubModal({ onClose, onSaved }: Props) {
                               transition: "all 0.15s", whiteSpace: "nowrap",
                             }}
                           >
-                            📰 Fonte externa
+                            {t("add_wine_hub_tab_fonte")}
                           </button>
                         </div>
 
@@ -645,9 +690,9 @@ export function AddWineToHubModal({ onClose, onSaved }: Props) {
                             )}
                             <div>
                               <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: NAVY }}>
-                                {(profile as any)?.full_name || (profile as any)?.username || "Meu perfil"}
+                                {(profile as any)?.full_name || (profile as any)?.username || t("add_wine_hub_tab_perfil")}
                               </p>
-                              <p style={{ margin: 0, fontSize: 11, color: MUTED }}>Avaliação vinculada ao seu perfil pessoal</p>
+                              <p style={{ margin: 0, fontSize: 11, color: MUTED }}>{t("add_wine_hub_profile_linked")}</p>
                             </div>
                           </div>
                         )}
@@ -677,7 +722,7 @@ export function AddWineToHubModal({ onClose, onSaved }: Props) {
                                 )}
                                 <div>
                                   <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: NAVY }}>{selected.name}</p>
-                                  <p style={{ margin: 0, fontSize: 11, color: MUTED }}>Avaliação vinculada a esta empresa</p>
+                                  <p style={{ margin: 0, fontSize: 11, color: MUTED }}>{t("add_wine_hub_company_linked")}</p>
                                 </div>
                               </div>
                             </div>
@@ -690,12 +735,12 @@ export function AddWineToHubModal({ onClose, onSaved }: Props) {
                             <input
                               value={sourceName}
                               onChange={(e) => setSourceName(e.target.value)}
-                              placeholder="Ex: Revista Adega, Wine Spectator, Robert Parker…"
+                              placeholder={t("add_wine_hub_ph_fonte")}
                               style={inputStyle}
                               autoFocus
                             />
                             <p style={{ margin: 0, fontSize: 11, color: MUTED }}>
-                              Útil para registrar pontuações de publicações e críticos renomados.
+                              {t("add_wine_hub_fonte_hint")}
                             </p>
                           </div>
                         )}
@@ -704,10 +749,10 @@ export function AddWineToHubModal({ onClose, onSaved }: Props) {
                   ) : (
                     <div style={{ background: BG, borderRadius: 12, padding: "18px 16px", textAlign: "center" }}>
                       <p style={{ margin: "0 0 4px", fontSize: 14, fontWeight: 700, color: NAVY }}>
-                        Faça login para avaliar
+                        {t("add_wine_hub_login_required_title")}
                       </p>
                       <p style={{ margin: 0, fontSize: 13, color: MUTED }}>
-                        O vinho será cadastrado sem avaliação sensorial.
+                        {t("add_wine_hub_login_required_sub")}
                       </p>
                     </div>
                   )}
@@ -729,7 +774,7 @@ export function AddWineToHubModal({ onClose, onSaved }: Props) {
                       cursor: "pointer", fontFamily: "inherit",
                     }}
                   >
-                    ← Anterior
+                    {t("add_wine_hub_btn_back")}
                   </button>
                 )}
 
@@ -745,7 +790,7 @@ export function AddWineToHubModal({ onClose, onSaved }: Props) {
                     }}
                     disabled={step === 1 && (!nome.trim() || !produtor.trim())}
                   >
-                    Próximo →
+                    {t("add_wine_hub_btn_next")}
                   </button>
                 ) : (
                   <button
@@ -759,7 +804,7 @@ export function AddWineToHubModal({ onClose, onSaved }: Props) {
                       fontFamily: "inherit",
                     }}
                   >
-                    {saving ? "Cadastrando…" : "✓ Cadastrar nas Avaliações de Vinhos"}
+                    {saving ? t("add_wine_hub_btn_saving") : t("add_wine_hub_btn_submit")}
                   </button>
                 )}
               </div>

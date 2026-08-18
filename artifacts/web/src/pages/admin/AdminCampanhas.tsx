@@ -1,6 +1,11 @@
 import React, { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { AdminShell } from "@/components/layout/AdminShell";
 import { supabase, getCachedSession } from "@/lib/supabase";
+import i18n from "@/i18n";
+import { fmtDate as _fmtDate, fmtDateTime as _fmtDateTime } from "@/lib/formatLocale";
+
+const lang = i18n.language;
 
 const GOLD = "#c9a84c";
 const NAVY = "#0d1b2a";
@@ -53,12 +58,12 @@ interface GroupedCampaign {
 
 function fmtDate(iso: string | null) {
   if (!iso) return "—";
-  return new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" });
+  return _fmtDate(iso, { day: "2-digit", month: "short", year: "numeric" }, lang);
 }
 
 function fmtDatetime(iso: string | null) {
   if (!iso) return "—";
-  return new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  return _fmtDateTime(iso, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }, lang);
 }
 
 function convPct(visits: number, signups: number): string {
@@ -241,6 +246,7 @@ function buildGroupLink(g: GroupedCampaign, customBasePath?: string): string {
 
 /* ── Main Page ─────────────────────────────────────────────────────────────── */
 export default function AdminCampanhas() {
+  const { t } = useTranslation();
   const [profiles, setProfiles] = useState<CampaignProfile[]>([]);
   const [visits, setVisits]     = useState<CampaignVisit[]>([]);
   const [loading, setLoading]   = useState(true);
@@ -318,7 +324,7 @@ export default function AdminCampanhas() {
   }, {});
 
   return (
-    <AdminShell title="Campanhas UTM">
+    <AdminShell>
       {showBuilder && <UtmBuilder onClose={() => setShowBuilder(false)} />}
 
       <div style={{ padding: "24px 24px", maxWidth: 1100 }}>
@@ -326,9 +332,9 @@ export default function AdminCampanhas() {
         {/* Header */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24, flexWrap: "wrap", gap: 12 }}>
           <div>
-            <h2 style={{ fontSize: 20, fontWeight: 800, color: NAVY, margin: 0 }}>Rastreamento de Campanhas</h2>
+            <h2 style={{ fontSize: 20, fontWeight: 800, color: NAVY, margin: 0 }}>{t("adm_campaigns_title")}</h2>
             <p style={{ fontSize: 13, color: "#6b7280", margin: "4px 0 0" }}>
-              Visitas ao site e cadastros gerados por cada campanha, com taxa de conversão.
+              {t("adm_campaigns_desc")}
             </p>
           </div>
           <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
@@ -339,21 +345,21 @@ export default function AdminCampanhas() {
               style={{ display: "flex", alignItems: "center", gap: 7, padding: "10px 18px", borderRadius: 10, border: "1px solid #e2e8f0", cursor: refreshing ? "not-allowed" : "pointer", background: "#fff", color: "#374151", fontWeight: 700, fontSize: 14, opacity: refreshing ? 0.6 : 1 }}
             >
               <span style={{ display: "inline-block", animation: refreshing ? "spin 0.8s linear infinite" : "none" }}>↻</span>
-              {refreshing ? "Atualizando…" : "Atualizar"}
+              {refreshing ? t("adm_refreshing") : t("adm_refresh")}
             </button>
             <button onClick={() => setShowBuilder(true)} style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 20px", borderRadius: 10, border: "none", cursor: "pointer", background: GOLD, color: NAVY, fontWeight: 800, fontSize: 14, boxShadow: "0 2px 8px rgba(201,168,76,0.3)" }}>
-              🔗 Criar link rastreado
+              🔗 {t("adm_create_tracked_link")}
             </button>
           </div>
         </div>
 
         {/* KPI row — visits + signups + conversion */}
         <div style={{ display: "flex", gap: 16, marginBottom: 28, flexWrap: "wrap" }}>
-          <KpiCard icon="👁️" label="Visitas rastreadas" value={totalVisits} color="#4b6584" />
-          <KpiCard icon="✅" label="Cadastros rastreados" value={totalSignups} color={GOLD} />
+          <KpiCard icon="👁️" label={t("adm_tracked_visits")} value={totalVisits} color="#4b6584" />
+          <KpiCard icon="✅" label={t("adm_tracked_signups")} value={totalSignups} color={GOLD} />
           <KpiCard
             icon="📈"
-            label="Taxa de conversão"
+            label={t("adm_conversion_rate")}
             value={null}
             strValue={convPct(totalVisits, totalSignups)}
             color="#166534"
@@ -365,16 +371,16 @@ export default function AdminCampanhas() {
 
         {/* Filters */}
         <div style={{ display: "flex", gap: 12, marginBottom: 20, flexWrap: "wrap", alignItems: "center" }}>
-          <input type="text" placeholder="Buscar por fonte, campanha ou usuário..." value={search} onChange={(e) => setSearch(e.target.value)}
+          <input type="text" placeholder={t("adm_search_campaign_placeholder")} value={search} onChange={(e) => setSearch(e.target.value)}
             style={{ flex: "1 1 260px", padding: "10px 14px", borderRadius: 10, border: "1px solid #e2e8f0", fontSize: 14, outline: "none", fontFamily: "inherit" }} />
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            <label style={{ fontSize: 13, color: "#6b7280", fontWeight: 600 }}>De</label>
+            <label style={{ fontSize: 13, color: "#6b7280", fontWeight: 600 }}>{t("adm_date_from")}</label>
             <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} style={{ padding: "9px 10px", borderRadius: 8, border: "1px solid #e2e8f0", fontSize: 13 }} />
-            <label style={{ fontSize: 13, color: "#6b7280", fontWeight: 600 }}>Até</label>
+            <label style={{ fontSize: 13, color: "#6b7280", fontWeight: 600 }}>{t("adm_date_to")}</label>
             <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} style={{ padding: "9px 10px", borderRadius: 8, border: "1px solid #e2e8f0", fontSize: 13 }} />
             {(dateFrom || dateTo) && (
               <button onClick={() => { setDateFrom(""); setDateTo(""); }} style={{ padding: "8px 12px", borderRadius: 8, border: "1px solid #e2e8f0", background: "#f9fafb", fontSize: 12, cursor: "pointer", color: "#6b7280" }}>
-                Limpar
+                {t("adm_clear")}
               </button>
             )}
           </div>
@@ -391,10 +397,10 @@ export default function AdminCampanhas() {
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             {/* Column headers */}
             <div style={{ display: "flex", alignItems: "center", padding: "0 20px", fontSize: 11, fontWeight: 700, color: "#9ca3af", textTransform: "uppercase", letterSpacing: ".5px", gap: 16 }}>
-              <div style={{ flex: 1 }}>Campanha</div>
-              <div style={{ width: 80, textAlign: "right" }}>Visitas</div>
-              <div style={{ width: 90, textAlign: "right" }}>Cadastros</div>
-              <div style={{ width: 80, textAlign: "right" }}>Conversão</div>
+              <div style={{ flex: 1 }}>{t("adm_campaign_col")}</div>
+              <div style={{ width: 80, textAlign: "right" }}>{t("adm_visits_col")}</div>
+              <div style={{ width: 90, textAlign: "right" }}>{t("adm_signups_col")}</div>
+              <div style={{ width: 80, textAlign: "right" }}>{t("adm_conversion_col")}</div>
               <div style={{ width: 28 }} />
             </div>
 
@@ -521,10 +527,10 @@ export default function AdminCampanhas() {
                     <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
                       <thead>
                         <tr style={{ background: "#f8fafc" }}>
-                          <th style={th}>Usuário</th>
-                          <th style={th}>Plataforma</th>
-                          <th style={th}>Página de entrada</th>
-                          <th style={th}>Data de cadastro</th>
+                          <th style={th}>{t("adm_user")}</th>
+                          <th style={th}>{t("adm_platform_col")}</th>
+                          <th style={th}>{t("adm_landing_page_col")}</th>
+                          <th style={th}>{t("adm_signup_date_col")}</th>
                         </tr>
                       </thead>
                       <tbody>

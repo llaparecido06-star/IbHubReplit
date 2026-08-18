@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { AdminShell } from "@/components/layout/AdminShell";
 import {
   AppReport,
@@ -23,6 +24,7 @@ function timeAgo(dateStr: string): string {
 }
 
 export default function AdminModeracao() {
+  const { t } = useTranslation();
   const [reports, setReports] = useState<AppReport[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
@@ -102,25 +104,25 @@ export default function AdminModeracao() {
       <div style={{ maxWidth: 880, margin: "0 auto", padding: "24px 16px" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 24 }}>
           <div>
-            <h1 style={{ fontSize: 24, fontWeight: 900, color: NAVY, margin: "0 0 4px" }}>Moderação</h1>
-            <p style={{ fontSize: 14, color: "#8a93a2", margin: 0 }}>Denúncias e conteúdo inapropriado</p>
+            <h1 style={{ fontSize: 24, fontWeight: 900, color: NAVY, margin: "0 0 4px" }}>{t("adm_moderation_title")}</h1>
+            <p style={{ fontSize: 14, color: "#8a93a2", margin: 0 }}>{t("adm_moderation_desc")}</p>
           </div>
           <button
             onClick={() => void load()}
             style={{ padding: "8px 16px", backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 8, cursor: "pointer", fontSize: 13, fontWeight: 600, color: NAVY }}
-          >↻ Atualizar</button>
+          >↻ {t("adm_refresh")}</button>
         </div>
 
         {loading ? (
           <div style={{ textAlign: "center", padding: 80 }}>
             <div style={{ fontSize: 32, marginBottom: 12 }}>⏳</div>
-            <p style={{ color: "#aaa" }}>Carregando denúncias...</p>
+            <p style={{ color: "#aaa" }}>{t("adm_loading_reports")}</p>
           </div>
         ) : reports.length === 0 ? (
           <div style={{ textAlign: "center", padding: 80, backgroundColor: "#fff", borderRadius: 16, border: "1px solid #e8eaed" }}>
             <div style={{ fontSize: 40, marginBottom: 12 }}>🎉</div>
-            <div style={{ fontSize: 16, fontWeight: 700, color: NAVY, marginBottom: 6 }}>Nenhuma denúncia pendente</div>
-            <div style={{ fontSize: 14, color: "#8a93a2" }}>Tudo limpo por aqui!</div>
+            <div style={{ fontSize: 16, fontWeight: 700, color: NAVY, marginBottom: 6 }}>{t("adm_no_pending_reports")}</div>
+            <div style={{ fontSize: 14, color: "#8a93a2" }}>{t("adm_all_clear")}</div>
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
@@ -165,7 +167,7 @@ export default function AdminModeracao() {
                     <div style={{ flex: 1 }}>
                       <div style={{ fontSize: 15, fontWeight: 700, color: NAVY }}>{report.reason}</div>
                       <div style={{ fontSize: 12, color: "#8a93a2", marginTop: 2 }}>
-                        {isUserReport ? "Denúncia de usuário" : "Denúncia de post"} · {timeAgo(report.created_at)}
+                        {isUserReport ? t("adm_user_report") : t("adm_post_report")} · {timeAgo(report.created_at)}
                       </div>
                     </div>
                     <span style={{
@@ -176,7 +178,7 @@ export default function AdminModeracao() {
                       padding: "3px 8px",
                       borderRadius: 6,
                       letterSpacing: 0.5,
-                    }}>PENDENTE</span>
+                    }}>{t("adm_pending")}</span>
                   </div>
 
                   {/* Reported user preview */}
@@ -188,7 +190,7 @@ export default function AdminModeracao() {
                       padding: "12px 14px",
                     }}>
                       <div style={{ fontSize: 13, fontWeight: 700, color: "#374151", marginBottom: 4 }}>
-                        Usuário denunciado: {report.reported_user.full_name ?? "—"}
+                        {t("adm_reported_user")}: {report.reported_user.full_name ?? "—"}
                       </div>
                       <div style={{ fontSize: 11, color: "#8a93a2", fontFamily: "monospace" }}>
                         ID: {report.reported_user_id?.slice(0, 8)}…
@@ -215,7 +217,7 @@ export default function AdminModeracao() {
 
                   {/* Reporter info */}
                   <div style={{ fontSize: 13, color: "#8a93a2" }}>
-                    Denunciado por:{" "}
+                    {t("adm_reported_by")}:{" "}
                     <span style={{ fontWeight: 700, color: "#374151" }}>
                       {report.reporter?.full_name ?? report.reported_by.slice(0, 8)}
                     </span>
@@ -243,7 +245,7 @@ export default function AdminModeracao() {
                         gap: 6,
                       }}
                     >
-                      ✕ Ignorar
+                      ✕ {t("adm_ignore")}
                     </button>
 
                     {isUserReport ? (
@@ -268,7 +270,7 @@ export default function AdminModeracao() {
                             gap: 6,
                           }}
                         >
-                          👁 Shadowban
+                          👁 {t("adm_shadowban")}
                         </button>
                         <button
                           onClick={() => handleBanUser(report)}
@@ -290,7 +292,7 @@ export default function AdminModeracao() {
                             gap: 6,
                           }}
                         >
-                          ⊘ Banir usuário
+                          ⊘ {t("adm_ban_user")}
                         </button>
                       </>
                     ) : (
@@ -314,7 +316,7 @@ export default function AdminModeracao() {
                           gap: 6,
                         }}
                       >
-                        🗑 Remover post
+                        🗑 {t("adm_remove_post")}
                       </button>
                     )}
                   </div>

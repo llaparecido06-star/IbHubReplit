@@ -1,6 +1,9 @@
+import { useTranslation } from "react-i18next";
 import React, { useEffect, useRef, useState } from "react";
 import { linkifyText } from "@/utils/linkify";
 import { Link, useLocation } from "wouter";
+import i18nSingleton from "@/i18n";
+import { fmtDate, fmtNumber } from "@/lib/formatLocale";
 import { AppShell } from "@/components/layout/AppShell";
 import { useAuth } from "@/context/AuthContext";
 import { usePermissions } from "@/context/PermissionsContext";
@@ -155,6 +158,8 @@ function BarChart({ data }: { data: MarketOverview["chart_bar"] }) {
 const BLANK_PRES = { title: "", description: "", cover_url: "", content_url: "", published: true };
 
 function ApresentacoesPanel({ isAdmin }: { isAdmin: boolean }) {
+  const { i18n } = useTranslation();
+  const lang = i18n.language;
   const [presentations, setPresentations] = useState<MarketPresentation[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -308,7 +313,7 @@ function ApresentacoesPanel({ isAdmin }: { isAdmin: boolean }) {
               </div>
               {p.description && <p style={{ fontSize: 12, color: MUTED, margin: "0 0 12px", lineHeight: 1.5 }}>{p.description.slice(0, 80)}{p.description.length > 80 ? "…" : ""}</p>}
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span style={{ fontSize: 11, color: MUTED }}>{new Date(p.created_at).toLocaleDateString("pt-BR")}</span>
+                <span style={{ fontSize: 11, color: MUTED }}>{fmtDate(p.created_at, {}, lang)}</span>
                 <div style={{ display: "flex", gap: 6 }}>
                   {isAdmin && (
                     <>
@@ -557,21 +562,24 @@ function fmtFobUsd(v: string | null | undefined): string {
   const n = parseFloat(v);
   if (isNaN(n)) return "–";
   if (n >= 1_000_000) return `US$ ${(n / 1_000_000).toFixed(2)}M`;
-  return `US$ ${n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const lang = i18nSingleton.language ?? "pt";
+  return `US$ ${fmtNumber(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 }, lang)}`;
 }
 
 function fmtCx9lQty(v: string | null | undefined): string {
   if (!v) return "–";
   const n = parseFloat(v);
   if (isNaN(n)) return "–";
-  return n.toLocaleString("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+  const lang = i18nSingleton.language ?? "pt";
+  return fmtNumber(n, { minimumFractionDigits: 0, maximumFractionDigits: 0 }, lang);
 }
 
 function fmtUsdCx(v: string | null | undefined): string {
   if (!v) return "–";
   const n = parseFloat(v);
   if (isNaN(n)) return "–";
-  return `US$ ${n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const lang = i18nSingleton.language ?? "pt";
+  return `US$ ${fmtNumber(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 }, lang)}`;
 }
 
 function BiLoadingSkeleton() {
@@ -2530,6 +2538,7 @@ function PollDisplay({ post, userId, onPollVote }: { post: MarketPost; userId: s
 interface IdealBICompany { id: string; name: string; avatar_url: string | null; }
 
 function MarketPostCard({ post: initialPost, userId, isAdmin, onLikeToggle, idealbiCompany, onDelete, onUpdated }: { post: MarketPost; userId: string; isAdmin: boolean; onLikeToggle: (id: string, liked: boolean, count: number) => void; idealbiCompany?: IdealBICompany | null; onDelete?: (id: string) => void; onUpdated?: (id: string, content: string) => void }) {
+  const { t } = useTranslation();
   const [post, setPost] = useState<MarketPost>(initialPost);
   const [showComments, setShowComments] = useState(false);
   const [showPicker, setShowPicker] = useState(false);
@@ -2650,7 +2659,7 @@ function MarketPostCard({ post: initialPost, userId, isAdmin, onLikeToggle, idea
           onClick={() => post.author?.id && setLocation(`/app/empresa/${post.author.id}`)}
           style={{ cursor: post.author?.id ? "pointer" : "default", display: "flex", alignItems: "center" }}
         >
-          <MarketPostAvatar src={post.author?.avatar_url} name={post.author?.full_name ?? "Mercado"} size={40} />
+          <MarketPostAvatar src={post.author?.avatar_url} name={post.author?.full_name ?? t("mercado_title")} size={40} />
         </div>
         <div style={{ flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
@@ -2658,7 +2667,7 @@ function MarketPostCard({ post: initialPost, userId, isAdmin, onLikeToggle, idea
               onClick={() => post.author?.id && setLocation(`/app/empresa/${post.author.id}`)}
               style={{ fontSize: 14, fontWeight: 800, color: NAVY, cursor: post.author?.id ? "pointer" : "default" }}
             >
-              {post.author?.full_name ?? "Mercado"}
+              {post.author?.full_name ?? t("mercado_title")}
             </span>
             <span style={{ fontSize: 10, fontWeight: 700, color: WHITE, backgroundColor: GOLD, borderRadius: 4, padding: "1px 6px", letterSpacing: 0.3 }}>EXCLUSIVO</span>
           </div>
@@ -3534,6 +3543,8 @@ function useWindowWidth() {
 /* ─── Main Page ───────────────────────────────────────────────────────────── */
 
 export default function MercadoPage() {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
   const { profile, user } = useAuth();
   const { hasFeature, isLoading: permLoading } = usePermissions();
   const { hasNewPost: hasNewMarketPost } = useMarketFeedBadge();
@@ -3833,7 +3844,7 @@ export default function MercadoPage() {
 
         {data.updated_at && (
           <div style={{ textAlign: "right", fontSize: 11, color: "#b0b8c4", paddingBottom: 8 }}>
-            Atualizado em {new Date(data.updated_at).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" })}
+            {t("mercado_updated_at", { date: fmtDate(data.updated_at, { day: "2-digit", month: "short", year: "numeric" }, lang) })}
           </div>
         )}
       </div>

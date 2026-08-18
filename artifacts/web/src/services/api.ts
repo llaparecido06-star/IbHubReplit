@@ -3969,7 +3969,7 @@ export async function addPostComment(postId: string, userId: string, content: st
     if (error || !data) return null;
     // Increment counter in posts table (trigger handles this in DB; this is a client-side
     // belt-and-suspenders for environments where the trigger hasn't been applied yet).
-    supabase.rpc("_trg_increment_post_comments" as any).then(() => {}).catch(() => {
+    void Promise.resolve(supabase.rpc("_trg_increment_post_comments" as any)).then(() => {}).catch(() => {
       supabase.from("posts")
         .select("comments_count")
         .eq("id", postId)

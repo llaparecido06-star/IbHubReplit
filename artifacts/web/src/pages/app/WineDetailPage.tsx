@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { fmtDate, fmtNumber } from "@/lib/formatLocale";
 import React, { useEffect, useState } from "react";
 import { useParams, useLocation } from "wouter";
 import { AppShell } from "@/components/layout/AppShell";
@@ -30,12 +32,12 @@ const FLAG_MAP: Record<string, string> = {
 };
 function flag(c?: string | null) { return c ? (FLAG_MAP[c] ?? "🌐") : ""; }
 
-function timeAgo(iso: string) {
+function timeAgo(iso: string, lang = "pt") {
   const d = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
   if (d === 0) return "hoje";
   if (d === 1) return "ontem";
   if (d < 30) return `${d}d atrás`;
-  return new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" });
+  return fmtDate(iso, { day: "2-digit", month: "short", year: "numeric" }, lang);
 }
 
 // ── ScorePill ─────────────────────────────────────────────────────────────────
@@ -273,6 +275,7 @@ function ReviewForm({
 
 // ── Main Page ─────────────────────────────────────────────────────────────────
 export default function WineDetailPage() {
+  const { t, i18n } = useTranslation();
   const { id } = useParams<{ id: string }>();
   const [, setLocation] = useLocation();
   const { user, session } = useAuth();
@@ -328,7 +331,7 @@ export default function WineDetailPage() {
       <AppShell>
         <div style={{ textAlign: "center", padding: 80 }}>
           <div style={{ fontSize: 40 }}>🍷</div>
-          <p style={{ fontWeight: 700, color: NAVY }}>Vinho não encontrado</p>
+          <p style={{ fontWeight: 700, color: NAVY }}>{t("wine_pg_not_found")}</p>
           <button
             onClick={() => setLocation("/app/vinhos")}
             style={{ marginTop: 12, padding: "10px 24px", borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: "pointer", border: "none", background: NAVY, color: WHITE }}
@@ -390,7 +393,7 @@ export default function WineDetailPage() {
                 )}
                 {wine.preco_real != null && (
                   <span style={{ fontSize: 12, color: MUTED }}>
-                    R$ {wine.preco_real.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+                    R$ {fmtNumber(wine.preco_real, { minimumFractionDigits: 2 }, i18n.language)}
                   </span>
                 )}
               </div>
@@ -400,7 +403,7 @@ export default function WineDetailPage() {
                 {wine.scores.map((s) => <ScorePill key={s.source} score={s} />)}
               </div>
 
-              {/* Avaliar CTA */}
+              {/* {t("wine_pg_rate_btn")} CTA */}
               {session && (
                 <div style={{ marginTop: 14 }}>
                   <button
@@ -412,7 +415,7 @@ export default function WineDetailPage() {
                       color: WHITE,
                     }}
                   >
-                    {myReview ? `✅ Minha nota: ${myReview.nota}/100` : "⭐ Avaliar este vinho"}
+                    {myReview ? `✅ Minha nota: ${myReview.nota}/100` : `⭐ ${t("wine_pg_rate_btn")} este vinho`}
                   </button>
                 </div>
               )}
@@ -496,7 +499,7 @@ export default function WineDetailPage() {
                       <span style={{ fontWeight: 800, fontSize: 14, color: NAVY }}>🏅 {rev.source}</span>
                       {rev.tasting_date && (
                         <span style={{ fontSize: 11, color: MUTED, marginLeft: 8 }}>
-                          {new Date(rev.tasting_date).toLocaleDateString("pt-BR", { year: "numeric", month: "short" })}
+                          {fmtDate(rev.tasting_date, { year: "numeric", month: "short" }, i18n.language)}
                         </span>
                       )}
                     </div>
@@ -538,7 +541,7 @@ export default function WineDetailPage() {
           {session && !myReview && (
             <div style={{ background: BG, border: `1px solid ${BORDER}`, borderRadius: 12, padding: 14, textAlign: "center", marginBottom: 16 }}>
               <p style={{ margin: 0, fontSize: 13, color: MUTED }}>
-                Use o botão <strong style={{ color: NAVY }}>⭐ Avaliar este vinho</strong> acima para registrar sua nota.
+                Use o botão <strong style={{ color: NAVY }}>⭐ {t("wine_pg_rate_btn")} este vinho</strong> acima para registrar sua nota.
               </p>
             </div>
           )}
@@ -556,7 +559,7 @@ export default function WineDetailPage() {
                     <Avt src={rev.reviewer?.avatar_url} name={rev.reviewer?.full_name ?? "?"} />
                     <div style={{ flex: 1 }}>
                       <div style={{ fontWeight: 700, fontSize: 13, color: NAVY }}>{rev.reviewer?.full_name ?? "Usuário"}</div>
-                      <div style={{ fontSize: 11, color: MUTED }}>{timeAgo(rev.created_at)}</div>
+                      <div style={{ fontSize: 11, color: MUTED }}>{timeAgo(rev.created_at, i18n.language)}</div>
                     </div>
                     <div style={{ fontSize: 20, fontWeight: 900, color: NAVY }}>
                       {rev.nota}<span style={{ fontSize: 11, color: MUTED, fontWeight: 400 }}>/100</span>
@@ -592,7 +595,7 @@ export default function WineDetailPage() {
           >
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
               <h2 style={{ margin: 0, fontSize: 17, fontWeight: 900, color: NAVY }}>
-                {myReview ? "✏️ Editar avaliação" : "⭐ Avaliar este vinho"}
+                {myReview ? t("wine_pg_edit_review") : `⭐ ${t("wine_pg_rate_btn")} este vinho`}
               </h2>
               <button
                 onClick={() => setShowRateModal(false)}

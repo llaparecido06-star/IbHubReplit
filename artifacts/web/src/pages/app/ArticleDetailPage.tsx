@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useEffect, useRef, useState } from "react";
 import { useLocation, useParams } from "wouter";
 import { AppShell } from "@/components/layout/AppShell";
@@ -8,6 +9,8 @@ import {
   fetchArticleTranslationLanguages, fetchArticleTranslation,
   ARTICLE_SHARE_BASE, type ArticleDetail, type ArticleListItem, type ArticleTranslation,
 } from "@/lib/articlesApi";
+import i18nSingleton from "@/i18n";
+import { fmtDate as fmtDateLocale } from "@/lib/formatLocale";
 
 const GOLD = "#c9a84c";
 const NAVY = "#0d1b2a";
@@ -19,7 +22,7 @@ const MUTED = "#8a93a2";
 function formatDate(d: string | null): string {
   if (!d) return "";
   try {
-    return new Date(d).toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" });
+    return fmtDateLocale(d, { day: "2-digit", month: "long", year: "numeric" }, i18nSingleton.language ?? "pt");
   } catch { return ""; }
 }
 
@@ -37,6 +40,7 @@ const ARTICLE_TYPO_CSS = `
 
 /** Renders the full article view (also reused by the composer preview). */
 export function ArticleView({ article, isAuthor }: { article: ArticleDetail | ArticleListItem & { content: string }; isAuthor?: boolean }) {
+  const { t } = useTranslation();
   const [, setLocation] = useLocation();
   const a = article.author;
   const authorHref = a.is_company ? `/app/empresa/${a.company_page_id ?? a.id}` : `/app/usuario/${a.id}`;
@@ -185,6 +189,7 @@ function PublicArticleHeader({ article }: { article: ArticleDetail }) {
 }
 
 function ShareMenu({ title, slug }: { title: string; slug: string }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -202,10 +207,10 @@ function ShareMenu({ title, slug }: { title: string; slug: string }) {
 
   return (
     <div ref={ref} style={{ position: "relative" }}>
-      <button onClick={() => setOpen((o) => !o)} style={{ padding: "8px 16px", borderRadius: 10, border: `1px solid ${BORDER}`, background: WHITE, color: NAVY, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>↗ Compartilhar</button>
+      <button onClick={() => setOpen((o) => !o)} style={{ padding: "8px 16px", borderRadius: 10, border: `1px solid ${BORDER}`, background: WHITE, color: NAVY, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>↗ {t("article_share_btn")}</button>
       {open && (
         <div style={{ position: "absolute", right: 0, top: "110%", background: WHITE, border: `1px solid ${BORDER}`, borderRadius: 12, boxShadow: "0 8px 24px rgba(0,0,0,0.12)", overflow: "hidden", zIndex: 20, minWidth: 210 }}>
-          <button onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(`${title} ${url}`)}`, "_blank")} style={{ width: "100%", textAlign: "left", padding: "11px 16px", background: "none", border: "none", cursor: "pointer", fontSize: 13, fontWeight: 600, color: NAVY, fontFamily: "inherit" }}>💬 Compartilhar no WhatsApp</button>
+          <button onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(`${title} ${url}`)}`, "_blank")} style={{ width: "100%", textAlign: "left", padding: "11px 16px", background: "none", border: "none", cursor: "pointer", fontSize: 13, fontWeight: 600, color: NAVY, fontFamily: "inherit" }}>💬 {t("article_share_btn")} no WhatsApp</button>
           <button onClick={copyLink} style={{ width: "100%", textAlign: "left", padding: "11px 16px", background: "none", border: "none", borderTop: `1px solid ${BORDER}`, cursor: "pointer", fontSize: 13, fontWeight: 600, color: NAVY, fontFamily: "inherit" }}>{copied ? "✓ Link copiado!" : "🔗 Copiar link"}</button>
         </div>
       )}
@@ -231,6 +236,7 @@ function MiniCard({ article }: { article: ArticleListItem }) {
 }
 
 export default function ArticleDetailPage() {
+  const { t } = useTranslation();
   const { slug } = useParams<{ slug: string }>();
   const [, setLocation] = useLocation();
   const { session } = useAuth();
@@ -318,7 +324,7 @@ export default function ArticleDetailPage() {
         ) : notFound || !article ? (
           <div style={{ textAlign: "center", padding: "60px 24px", color: MUTED, backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 16 }}>
             <div style={{ fontSize: 40, marginBottom: 12 }}>😕</div>
-            <div style={{ fontSize: 15, fontWeight: 700, color: NAVY }}>Artigo não encontrado</div>
+            <div style={{ fontSize: 15, fontWeight: 700, color: NAVY }}>{t("article_not_found")}</div>
           </div>
         ) : (
           <>
@@ -341,7 +347,7 @@ export default function ArticleDetailPage() {
         ) : notFound || !article ? (
           <div style={{ textAlign: "center", padding: "60px 24px", color: MUTED, backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 16 }}>
             <div style={{ fontSize: 40, marginBottom: 12 }}>😕</div>
-            <div style={{ fontSize: 15, fontWeight: 700, color: NAVY }}>Artigo não encontrado</div>
+            <div style={{ fontSize: 15, fontWeight: 700, color: NAVY }}>{t("article_not_found")}</div>
           </div>
         ) : (
           <>

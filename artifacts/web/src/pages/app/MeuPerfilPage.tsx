@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useEffect, useRef, useState } from "react";
 import { linkifyText } from "@/utils/linkify";
 import { useLocation } from "wouter";
@@ -96,6 +97,7 @@ function CoverCropModal({ src, onConfirm, onCancel }: {
   onConfirm: (blob: Blob) => void;
   onCancel: () => void;
 }) {
+  const { t } = useTranslation();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const imgRef    = useRef<HTMLImageElement | null>(null);
   const [scale, setScale]       = useState(1);
@@ -186,7 +188,7 @@ function CoverCropModal({ src, onConfirm, onCancel }: {
         <div style={{ display: "flex", gap: 10 }}>
           <button onClick={onCancel}
             style={{ flex: 1, padding: "11px 0", border: `1px solid ${BORDER}`, borderRadius: 10, fontWeight: 700, fontSize: 14, cursor: "pointer", background: "none", color: MUTED }}>
-            Cancelar
+            {t("profile_cancel_btn")}
           </button>
           <button onClick={handleConfirm}
             style={{ flex: 1, padding: "11px 0", border: "none", borderRadius: 10, fontWeight: 800, fontSize: 14, cursor: "pointer", background: GOLD, color: WHITE }}>
@@ -381,6 +383,7 @@ function MiniPostCard({ post, onDelete, onEdit, onPollUpdate, onLike, onBookmark
   onBookmark?: (id: string, isBookmarked: boolean) => void;
   onImageClick?: (images: string[], index: number) => void;
 }) {
+  const { t } = useTranslation();
   const [, setLocation] = useLocation();
   const { profile } = useAuth();
   const [showMenu, setShowMenu] = useState(false);
@@ -436,10 +439,10 @@ function MiniPostCard({ post, onDelete, onEdit, onPollUpdate, onLike, onBookmark
             <textarea value={editContent} onChange={e => setEditContent(e.target.value)}
               style={{ margin: 16, padding: 12, borderRadius: 10, border: `1.5px solid ${BORDER}`, fontSize: 14, color: NAVY, lineHeight: 1.6, resize: "vertical", minHeight: 120, fontFamily: "inherit", outline: "none" }} />
             <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", padding: "0 16px 16px" }}>
-              <button onClick={() => setShowEditModal(false)} style={{ padding: "9px 18px", borderRadius: 10, border: `1.5px solid ${BORDER}`, background: "transparent", fontSize: 13, fontWeight: 600, cursor: "pointer", color: MUTED }}>Cancelar</button>
+              <button onClick={() => setShowEditModal(false)} style={{ padding: "9px 18px", borderRadius: 10, border: `1.5px solid ${BORDER}`, background: "transparent", fontSize: 13, fontWeight: 600, cursor: "pointer", color: MUTED }}>{t("profile_cancel_btn")}</button>
               <button disabled={editSaving || !editContent.trim()} onClick={async () => { setEditSaving(true); await onEdit?.(post.id, editContent.trim()); setEditSaving(false); setShowEditModal(false); }}
                 style={{ padding: "9px 18px", borderRadius: 10, border: "none", background: GOLD, fontSize: 13, fontWeight: 700, cursor: "pointer", color: WHITE, opacity: editSaving ? 0.7 : 1 }}>
-                {editSaving ? "Salvando…" : "Salvar"}
+                {editSaving ? "Salvando…" : t("profile_save_btn")}
               </button>
             </div>
           </div>
@@ -632,7 +635,7 @@ function MiniPostCard({ post, onDelete, onEdit, onPollUpdate, onLike, onBookmark
           style={{ display: "flex", alignItems: "center", justifyContent: "center", background: "none", border: "none", cursor: "pointer", padding: "10px 12px", color: MUTED }}
           onMouseEnter={e => { (e.currentTarget as HTMLElement).style.backgroundColor = `${GOLD}0d`; }}
           onMouseLeave={e => { (e.currentTarget as HTMLElement).style.backgroundColor = "transparent"; }}
-          title={post.is_bookmarked ? "Remover dos salvos" : "Salvar"}
+          title={post.is_bookmarked ? "Remover dos salvos" : t("profile_save_btn")}
         >
           <BookmarkIcon filled={!!post.is_bookmarked} />
         </button>
@@ -644,6 +647,7 @@ function MiniPostCard({ post, onDelete, onEdit, onPollUpdate, onLike, onBookmark
 type ProfileTab = "publicacoes" | "sobre" | "avaliacoes";
 
 export default function MeuPerfilPage() {
+  const { t } = useTranslation();
   const { profile, user, loading: authLoading, patchProfile } = useAuth();
   const [, setLocation] = useLocation();
   const width = useWindowWidth();
@@ -712,11 +716,11 @@ export default function MeuPerfilPage() {
   };
   const openFollowers = async () => {
     const list = await fetchFollowersList(userId);
-    setPeopleModal({ title: "Seguidores", list });
+    setPeopleModal({ title: t("profile_followers"), list });
   };
   const openFollowing = async () => {
     const list = await fetchFollowingList(userId);
-    setPeopleModal({ title: "Seguindo", list });
+    setPeopleModal({ title: t("profile_following"), list });
   };
 
   const coverUrl = coverOverride ?? (profile as any)?.cover_url ?? null;
@@ -829,8 +833,8 @@ export default function MeuPerfilPage() {
     }
     if (posts.length >= 1)      result.push({ icon: "✍️",  label: "Primeiro Post",    isAdmin: false });
     if (posts.length >= 10)     result.push({ icon: "📝",  label: "Publicador Ativo", isAdmin: false });
-    if (stats.followers >= 10)  result.push({ icon: "🌟",  label: "10 Seguidores",    isAdmin: false });
-    if (stats.followers >= 100) result.push({ icon: "🏆",  label: "100 Seguidores",   isAdmin: false });
+    if (stats.followers >= 10)  result.push({ icon: "🌟",  label: `10 ${t("profile_followers")}`,    isAdmin: false });
+    if (stats.followers >= 100) result.push({ icon: "🏆",  label: `100 ${t("profile_followers")}`,   isAdmin: false });
     if (stats.connections >= 5) result.push({ icon: "🤝",  label: "Bem Conectado",    isAdmin: false });
     if (wineCount >= 5)         result.push({ icon: "🍷",  label: "Enólogo",          isAdmin: false });
     if (wineCount >= 20)        result.push({ icon: "🥂",  label: "Colecionador",     isAdmin: false });
@@ -875,7 +879,7 @@ export default function MeuPerfilPage() {
                 onClick={() => setLocation("/minha-conta")}
                 style={{ marginBottom: 4, padding: "8px 16px", backgroundColor: "#fff", color: NAVY, border: `1px solid ${BORDER}`, borderRadius: 20, fontSize: 13, fontWeight: 700, cursor: "pointer" }}
               >
-                Editar perfil
+                {t("profile_edit_btn")}
               </button>
             </div>
 
@@ -898,8 +902,8 @@ export default function MeuPerfilPage() {
             <div style={{ display: "flex", marginTop: 16, paddingTop: 14, borderTop: `1px solid ${BORDER}` }}>
               {[
                 { label: "Posts", value: posts.length, onClick: undefined as (() => void) | undefined },
-                { label: "Seguidores", value: stats.followers, onClick: openFollowers },
-                { label: "Seguindo", value: stats.following, onClick: openFollowing },
+                { label: t("profile_followers"), value: stats.followers, onClick: openFollowers },
+                { label: t("profile_following"), value: stats.following, onClick: openFollowing },
                 { label: "Conexões", value: stats.connections, onClick: openConnections },
               ].map((s, i, arr) => (
                 <React.Fragment key={s.label}>
@@ -1169,7 +1173,7 @@ export default function MeuPerfilPage() {
               </div>
               <div style={{ display: "flex", gap: 8 }}>
                 <button onClick={() => setLocation("/minha-conta")} style={{ padding: "8px 16px", backgroundColor: WHITE, color: NAVY, border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
-                  Editar perfil
+                  {t("profile_edit_btn")}
                 </button>
               </div>
             </div>
@@ -1198,8 +1202,8 @@ export default function MeuPerfilPage() {
             <div style={{ display: "flex", gap: 24, marginTop: 16, paddingTop: 16, borderTop: `1px solid ${BORDER}` }}>
               {[
                 { label: "Conexões", value: stats.connections, onClick: openConnections },
-                { label: "Seguidores", value: stats.followers, onClick: openFollowers },
-                { label: "Seguindo",  value: stats.following,  onClick: openFollowing  },
+                { label: t("profile_followers"), value: stats.followers, onClick: openFollowers },
+                { label: t("profile_following"),  value: stats.following,  onClick: openFollowing  },
               ].map(s => (
                 <div key={s.label} onClick={s.onClick} style={{ cursor: "pointer", textAlign: "center" }}
                   onMouseEnter={e => { (e.currentTarget as HTMLElement).style.opacity = "0.8"; }}

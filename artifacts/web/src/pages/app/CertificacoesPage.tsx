@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useAuth } from "@/context/AuthContext";
 import { usePermissions } from "@/context/PermissionsContext";
 import { PaywallPage } from "@/components/PaywallPage";
@@ -27,6 +28,7 @@ const CERT_OPTIONS = [
 ];
 
 export default function CertificacoesPage() {
+  const { t } = useTranslation();
   const { profile, patchProfile } = useAuth();
 
   const [certs, setCerts] = useState<string[]>(
@@ -55,14 +57,14 @@ export default function CertificacoesPage() {
 
   const handleAdd = async () => {
     const cert = (selected === "Outro" ? customCert : selected).trim();
-    if (!cert) { setError("Selecione ou digite uma certificação."); return; }
-    if (certs.includes(cert)) { setError("Essa certificação já está na lista."); return; }
+    if (!cert) { setError(t("cert_select_required")); return; }
+    if (certs.includes(cert)) { setError(t("cert_duplicate")); return; }
     setError("");
     setSaving(true);
     const updated = [...certs, cert];
     const ok = await persist(updated);
     setSaving(false);
-    if (!ok) { setError("Não foi possível salvar. Tente novamente."); return; }
+    if (!ok) { setError(t("cert_save_error")); return; }
     setCerts(updated);
     patchProfile({ certifications: updated });
     setSelected(""); setCustomCert(""); setShowForm(false);
@@ -92,12 +94,12 @@ export default function CertificacoesPage() {
     );
   }
 
-  if (!hasFeature("Upload Certificados")) {
+  if (!hasFeature(t("cert_feature_name"))) {
     return (
       <AppShell>
         <PaywallPage
-          featureName="Upload de Certificados"
-          description="Exiba suas certificações profissionais de vinho no seu perfil ibhub."
+          featureName={t("cert_feature_title")}
+          description={t("cert_feature_desc")}
           requiredPlan="Profissional"
         />
       </AppShell>
@@ -116,7 +118,7 @@ export default function CertificacoesPage() {
             onClick={() => { setShowForm(v => !v); setError(""); }}
             style={{ padding: "10px 20px", backgroundColor: GOLD, color: "#fff", border: "none", borderRadius: 10, fontWeight: 700, cursor: "pointer", fontSize: 14, whiteSpace: "nowrap" }}
           >
-            {showForm ? "Cancelar" : "+ Adicionar"}
+            {showForm ? t("cert_cancel_btn") : t("cert_add_btn")}
           </button>
         </div>
 
@@ -131,7 +133,7 @@ export default function CertificacoesPage() {
                   onChange={e => { setSelected(e.target.value); setError(""); }}
                   style={{ ...inputStyle, color: selected ? NAVY : MUTED }}
                 >
-                  <option value="">Selecione a certificação...</option>
+                  <option value="">{t("cert_select_required")}</option>
                   {CERT_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
                 </select>
               </div>
@@ -141,7 +143,7 @@ export default function CertificacoesPage() {
                   <input
                     value={customCert}
                     onChange={e => { setCustomCert(e.target.value); setError(""); }}
-                    placeholder="Ex: WSET Level 3"
+                    placeholder={t("cert_other_placeholder")}
                     style={inputStyle}
                   />
                 </div>
@@ -150,11 +152,11 @@ export default function CertificacoesPage() {
               <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 4 }}>
                 <button onClick={() => { setShowForm(false); setSelected(""); setCustomCert(""); setError(""); }}
                   style={{ padding: "10px 18px", borderRadius: 8, border: `1.5px solid ${BORDER}`, backgroundColor: "#fff", color: NAVY, fontWeight: 700, cursor: "pointer", fontSize: 13 }}>
-                  Cancelar
+                  {t("cert_cancel_btn")}
                 </button>
                 <button onClick={handleAdd} disabled={saving}
                   style={{ padding: "10px 20px", borderRadius: 8, border: "none", backgroundColor: saving ? `${GOLD}88` : GOLD, color: "#fff", fontWeight: 700, cursor: saving ? "not-allowed" : "pointer", fontSize: 13 }}>
-                  {saving ? "Salvando..." : "Adicionar"}
+                  {saving ? t("cert_saving") : t("cert_save")}
                 </button>
               </div>
             </div>

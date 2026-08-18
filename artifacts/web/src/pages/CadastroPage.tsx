@@ -1,8 +1,10 @@
+import { useTranslation } from "react-i18next";
 import { useState, useCallback, useRef, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
 import { supabase, getCachedSession } from "@/lib/supabase";
 import { getStoredUtm, clearStoredUtm } from "@/lib/utm";
+import i18n from "@/i18n";
 
 /** Resolve a referral/campaign code server-side (bypasses RLS, checks admin links first). */
 async function applyCodeViaApi(userId: string, code: string): Promise<void> {
@@ -23,58 +25,39 @@ async function applyCodeViaApi(userId: string, code: string): Promise<void> {
 
 const TOTAL_STEPS = 3;
 
-const LANGS = [
-  { code: "pt", flag: "🇧🇷", label: "Português" },
-  { code: "en", flag: "🇬🇧", label: "English"   },
-  { code: "es", flag: "🇪🇸", label: "Español"   },
-  { code: "it", flag: "🇮🇹", label: "Italiano"  },
-  { code: "fr", flag: "🇫🇷", label: "Français"  },
-];
-
-const AREAS = [
-  // Produção
-  "Viticultor", "Produtor", "Enólogo", "Adega / Cave",
-  // Comércio exterior & distribuição
-  "Importador", "Exportador", "Distribuidor", "Atacadista", "Representante Comercial",
-  // Varejo & ponto de venda
-  "Loja Especializada", "Supermercado", "E-commerce", "Adega",
-  // Hospitalidade & serviço
-  "Sommelier", "Restaurante", "Hotelaria", "Bar / Bistrô",
-  // Experiências & comunicação
-  "Enoturismo", "Eventos", "Marketing", "Jornalismo", "Educação",
-  // Negócios & outros
-  "Consultoria", "Comprador", "Investidor", "Entusiasta", "Outros",
-];
-
-
 type ValidationState = "idle" | "checking" | "available" | "taken" | "invalid";
 
 const USERNAME_RE = /^[a-zA-Z0-9._]{3,}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-function validationHint(field: "username" | "email", state: ValidationState): string | null {
-  if (field === "username") {
-    if (state === "available") return "✓ Username disponível";
-    if (state === "taken") return "✗ Username já está em uso";
-    if (state === "invalid") return "✗ Apenas letras, números, . e _ (mín. 3 chars)";
-  }
-  if (field === "email") {
-    if (state === "available") return "✓ E-mail disponível";
-    if (state === "taken") return "✗ Este e-mail já está cadastrado";
-    if (state === "invalid") return "✗ Formato de e-mail inválido";
-  }
-  return null;
-}
-
-function hintColor(state: ValidationState): string {
-  if (state === "available") return "#2ecc71";
-  if (state === "taken" || state === "invalid") return "#e74c3c";
-  return "#8a93a2";
-}
-
 export default function CadastroPage() {
+  const { t } = useTranslation();
   const { signUp, refreshProfileByUserId } = useAuth();
   const [, setLocation] = useLocation();
+
+  // Static arrays inside component so t() can be called
+  const LANGS = [
+    { code: "pt", flag: "🇧🇷", label: t("signup_lang_pt") },
+    { code: "en", flag: "🇬🇧", label: t("signup_lang_en") },
+    { code: "es", flag: "🇪🇸", label: t("signup_lang_es") },
+    { code: "it", flag: "🇮🇹", label: t("signup_lang_it") },
+    { code: "fr", flag: "🇫🇷", label: t("signup_lang_fr") },
+  ];
+
+  const AREAS = [
+    // Produção
+    "Viticultor", "Produtor", "Enólogo", "Adega / Cave",
+    // Comércio exterior & distribuição
+    "Importador", "Exportador", "Distribuidor", "Atacadista", "Representante Comercial",
+    // Varejo & ponto de venda
+    "Loja Especializada", "Supermercado", "E-commerce", "Adega",
+    // Hospitalidade & serviço
+    "Sommelier", "Restaurante", "Hotelaria", "Bar / Bistrô",
+    // Experiências & comunicação
+    "Enoturismo", "Eventos", "Marketing", "Jornalismo", "Educação",
+    // Negócios & outros
+    "Consultoria", "Comprador", "Investidor", "Entusiasta", "Outros",
+  ];
 
   const [inviteCode, setInviteCode] = useState<string>(() => {
     try {
@@ -105,7 +88,7 @@ export default function CadastroPage() {
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
   const [loading, setLoading] = useState(false);
-  const [loadingMsg, setLoadingMsg] = useState("Criando conta...");
+  const [loadingMsg, setLoadingMsg] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const usernameTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -164,29 +147,49 @@ export default function CadastroPage() {
   const toggleArea = (area: string) =>
     setSelectedAreas((prev) => prev.includes(area) ? prev.filter((a) => a !== area) : [...prev, area]);
 
+  function usernameHint(state: ValidationState): string | null {
+    if (state === "available") return t("cad_username_available");
+    if (state === "taken") return t("cad_username_taken_hint");
+    if (state === "invalid") return t("cad_username_invalid_hint");
+    return null;
+  }
+
+  function emailHint(state: ValidationState): string | null {
+    if (state === "available") return t("cad_email_available");
+    if (state === "taken") return t("cad_email_taken_hint");
+    if (state === "invalid") return t("cad_email_invalid_hint");
+    return null;
+  }
+
+  function hintColor(state: ValidationState): string {
+    if (state === "available") return "#2ecc71";
+    if (state === "taken" || state === "invalid") return "#e74c3c";
+    return "#8a93a2";
+  }
+
   const validateStep1 = (): string | null => {
-    if (!fullName.trim()) return "Informe seu nome completo";
-    if (!username.trim()) return "Informe um username";
-    if (usernameState === "invalid") return "Username inválido (mín. 3 chars, use letras, números, . e _)";
-    if (usernameState === "taken") return "Esse username já está em uso";
-    if (usernameState === "checking") return "Aguarde a verificação do username";
-    if (!email.trim()) return "Informe um e-mail";
-    if (emailState === "invalid") return "Formato de e-mail inválido";
-    if (emailState === "taken") return "Esse e-mail já está cadastrado";
-    if (emailState === "checking") return "Aguarde a verificação do e-mail";
-    if (!password) return "Informe uma senha";
-    if (password.length < 6) return "A senha deve ter pelo menos 6 caracteres";
-    if (!/[A-Z]/.test(password)) return "A senha deve conter ao menos 1 letra maiúscula";
-    if (!/[a-z]/.test(password)) return "A senha deve conter ao menos 1 letra minúscula";
-    if (!/[0-9]/.test(password)) return "A senha deve conter ao menos 1 número";
-    if (password !== confirmPassword) return "As senhas não coincidem";
-    if (!termsAccepted) return "Aceite os Termos de Uso para continuar";
-    if (!ageConfirmed) return "Confirme que você tem 18 anos ou mais";
+    if (!fullName.trim()) return t("cad_validate_name");
+    if (!username.trim()) return t("cad_validate_username");
+    if (usernameState === "invalid") return t("cad_validate_username_invalid");
+    if (usernameState === "taken") return t("cad_validate_username_taken");
+    if (usernameState === "checking") return t("cad_validate_username_checking");
+    if (!email.trim()) return t("cad_validate_email");
+    if (emailState === "invalid") return t("cad_validate_email_invalid");
+    if (emailState === "taken") return t("cad_validate_email_taken");
+    if (emailState === "checking") return t("cad_validate_email_checking");
+    if (!password) return t("cad_validate_password");
+    if (password.length < 6) return t("cad_validate_password_length");
+    if (!/[A-Z]/.test(password)) return t("cad_validate_password_upper");
+    if (!/[a-z]/.test(password)) return t("cad_validate_password_lower");
+    if (!/[0-9]/.test(password)) return t("cad_validate_password_number");
+    if (password !== confirmPassword) return t("cad_validate_password_match");
+    if (!termsAccepted) return t("cad_validate_terms");
+    if (!ageConfirmed) return t("cad_validate_age");
     return null;
   };
 
   const validateStep2 = (): string | null => {
-    if (selectedAreas.length === 0) return "Selecione ao menos uma área de atuação";
+    if (selectedAreas.length === 0) return t("cad_validate_areas");
     return null;
   };
 
@@ -205,7 +208,7 @@ export default function CadastroPage() {
       setStep(3);
     } else {
       setLoading(true);
-      setLoadingMsg("Criando conta...");
+      setLoadingMsg(t("cad_loading_creating"));
 
       const { error: err } = await signUp(email, password, fullName);
       if (err) {
@@ -231,11 +234,11 @@ export default function CadastroPage() {
       const session = await getCachedSession();
       const currentUser = session?.user ?? null;
       if (currentUser) {
-        setLoadingMsg("Finalizando perfil...");
+        setLoadingMsg(t("cad_loading_finishing"));
 
         let avatarUrl: string | null = null;
         if (avatarFile) {
-          setLoadingMsg("Enviando foto de perfil...");
+          setLoadingMsg(t("cad_loading_uploading"));
           const ext = avatarFile.name.split(".").pop()?.toLowerCase() ?? "jpg";
           const path = `${currentUser.id}/avatar_${Date.now()}.${ext}`;
           const { data: uploadData, error: uploadError } = await supabase.storage
@@ -245,7 +248,7 @@ export default function CadastroPage() {
             const { data: urlData } = supabase.storage.from("avatars").getPublicUrl(uploadData.path);
             avatarUrl = urlData.publicUrl;
           }
-          setLoadingMsg("Finalizando perfil...");
+          setLoadingMsg(t("cad_loading_finishing"));
         }
 
         const utm = getStoredUtm();
@@ -367,7 +370,7 @@ export default function CadastroPage() {
           ) : step === 0 ? (
             <div style={{ backgroundColor: "#ffffff", borderRadius: 16, padding: 32, boxShadow: "0 4px 24px rgba(13,27,42,0.08)", textAlign: "center" }}>
               <div style={{ fontSize: 36, marginBottom: 12 }}>🌐</div>
-              <h2 style={{ fontSize: 22, fontWeight: 800, color: "#0d1b2a", marginBottom: 6 }}>Escolha seu idioma</h2>
+              <h2 style={{ fontSize: 22, fontWeight: 800, color: "#0d1b2a", marginBottom: 6 }}>{t("cad_choose_lang")}</h2>
               <p style={{ fontSize: 14, color: "#8a93a2", marginBottom: 28 }}>Choose your language</p>
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 28 }}>
@@ -376,7 +379,10 @@ export default function CadastroPage() {
                   return (
                     <button
                       key={l.code}
-                      onClick={() => setLang(l.code)}
+                      onClick={() => {
+                        setLang(l.code);
+                        i18n.changeLanguage(l.code);
+                      }}
                       style={{
                         display: "flex", flexDirection: "column", alignItems: "center",
                         gap: 8, padding: "18px 12px", borderRadius: 14,
@@ -408,48 +414,48 @@ export default function CadastroPage() {
                   borderRadius: 10, border: "none", cursor: "pointer",
                 }}
               >
-                Continuar →
+                {t("cad_continue")}
               </button>
             </div>
           ) : step === 1 ? (
             <div style={{ backgroundColor: "#ffffff", borderRadius: 16, padding: 28, boxShadow: "0 4px 24px rgba(13,27,42,0.08)" }}>
-              <h2 style={{ fontSize: 20, fontWeight: 800, color: "#0d1b2a", marginBottom: 4 }}>Seus dados pessoais</h2>
-              <p style={{ fontSize: 14, color: "#8a93a2", marginBottom: 24 }}>Etapa 1 de 3 — Informações da conta</p>
+              <h2 style={{ fontSize: 20, fontWeight: 800, color: "#0d1b2a", marginBottom: 4 }}>{t("cad_step1_title")}</h2>
+              <p style={{ fontSize: 14, color: "#8a93a2", marginBottom: 24 }}>{t("cad_step1_subtitle")}</p>
 
               <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
                 <div>
-                  <label style={labelStyle}>Nome completo</label>
-                  <input type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Seu nome completo" style={inputStyle} />
+                  <label style={labelStyle}>{t("cad_label_fullname")}</label>
+                  <input type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder={t("cad_placeholder_fullname")} style={inputStyle} />
                 </div>
 
                 <div>
-                  <label style={labelStyle}>Username</label>
+                  <label style={labelStyle}>{t("cad_label_username")}</label>
                   <input type="text" value={username} onChange={(e) => onUsernameChange(e.target.value)} placeholder="@username" autoCapitalize="none" style={inputStyle} />
-                  {validationHint("username", usernameState) && (
+                  {usernameHint(usernameState) && (
                     <p style={{ fontSize: 12, color: hintColor(usernameState), marginTop: 4 }}>
-                      {validationHint("username", usernameState)}
+                      {usernameHint(usernameState)}
                     </p>
                   )}
                 </div>
 
                 <div>
-                  <label style={labelStyle}>E-mail</label>
+                  <label style={labelStyle}>{t("cad_label_email")}</label>
                   <input type="email" value={email} onChange={(e) => onEmailChange(e.target.value)} placeholder="seu@email.com" style={inputStyle} />
-                  {validationHint("email", emailState) && (
+                  {emailHint(emailState) && (
                     <p style={{ fontSize: 12, color: hintColor(emailState), marginTop: 4 }}>
-                      {validationHint("email", emailState)}
+                      {emailHint(emailState)}
                     </p>
                   )}
                 </div>
 
                 <div>
-                  <label style={labelStyle}>Senha</label>
+                  <label style={labelStyle}>{t("cad_label_password")}</label>
                   <div style={{ position: "relative" }}>
                     <input
                       type={showPassword ? "text" : "password"}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Mínimo 6 caracteres"
+                      placeholder={t("cad_placeholder_password")}
                       style={{ ...inputStyle, paddingRight: 44 }}
                     />
                     <button type="button" onClick={() => setShowPassword(v => !v)} style={{
@@ -459,10 +465,10 @@ export default function CadastroPage() {
                   </div>
                   {password.length > 0 && (() => {
                     const rules = [
-                      { ok: password.length >= 6, label: "Mínimo 6 caracteres" },
-                      { ok: /[A-Z]/.test(password), label: "1 letra maiúscula" },
-                      { ok: /[a-z]/.test(password), label: "1 letra minúscula" },
-                      { ok: /[0-9]/.test(password), label: "1 número" },
+                      { ok: password.length >= 6, label: t("cad_pw_min6") },
+                      { ok: /[A-Z]/.test(password), label: t("cad_pw_upper") },
+                      { ok: /[a-z]/.test(password), label: t("cad_pw_lower") },
+                      { ok: /[0-9]/.test(password), label: t("cad_pw_number") },
                     ];
                     return (
                       <div style={{ marginTop: 8, padding: "10px 12px", background: "#f4f5f7", borderRadius: 8, display: "flex", flexDirection: "column", gap: 5 }}>
@@ -478,18 +484,18 @@ export default function CadastroPage() {
                 </div>
 
                 <div>
-                  <label style={labelStyle}>Confirmar senha</label>
+                  <label style={labelStyle}>{t("cad_label_confirm_password")}</label>
                   <input
                     type="password"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Repita a senha"
+                    placeholder={t("cad_placeholder_confirm_password")}
                     style={inputStyle}
                   />
                 </div>
 
                 <div>
-                  <label style={labelStyle}>Código de convite (opcional)</label>
+                  <label style={labelStyle}>{t("cad_label_invite")}</label>
                   <input
                     type="text"
                     value={inviteCode}
@@ -500,7 +506,7 @@ export default function CadastroPage() {
                   />
                   {inviteCode.trim() && (
                     <p style={{ fontSize: 12, color: "#c9a84c", marginTop: 4, fontWeight: 600 }}>
-                      🍷 Convite detectado — será aplicado ao criar sua conta
+                      {t("cad_invite_detected")}
                     </p>
                   )}
                 </div>
@@ -508,13 +514,16 @@ export default function CadastroPage() {
                 <label style={{ display: "flex", alignItems: "flex-start", gap: 10, cursor: "pointer" }}>
                   <input type="checkbox" checked={termsAccepted} onChange={(e) => setTermsAccepted(e.target.checked)} style={{ marginTop: 2, accentColor: "#c9a84c" }} />
                   <span style={{ fontSize: 13, color: "#0d1b2a", lineHeight: 1.5 }}>
-                    Aceito os <a href="/termos-de-uso" target="_blank" rel="noopener noreferrer" style={{ color: "#c9a84c", fontWeight: 700 }}>Termos de Uso</a> e a <a href="/politica-de-privacidade" target="_blank" rel="noopener noreferrer" style={{ color: "#c9a84c", fontWeight: 700 }}>Política de Privacidade</a>
+                    {t("cad_terms_accept")}{" "}
+                    <a href="/termos-de-uso" target="_blank" rel="noopener noreferrer" style={{ color: "#c9a84c", fontWeight: 700 }}>{t("cad_terms_link")}</a>{" "}
+                    {t("cad_terms_and")}{" "}
+                    <a href="/politica-de-privacidade" target="_blank" rel="noopener noreferrer" style={{ color: "#c9a84c", fontWeight: 700 }}>{t("cad_privacy_link")}</a>
                   </span>
                 </label>
 
                 <label style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
                   <input type="checkbox" checked={ageConfirmed} onChange={(e) => setAgeConfirmed(e.target.checked)} style={{ accentColor: "#c9a84c" }} />
-                  <span style={{ fontSize: 13, color: "#0d1b2a" }}>Confirmo que tenho 18 anos ou mais</span>
+                  <span style={{ fontSize: 13, color: "#0d1b2a" }}>{t("cad_age_confirm")}</span>
                 </label>
               </div>
 
@@ -524,17 +533,17 @@ export default function CadastroPage() {
                   marginTop: 24, width: "100%", backgroundColor: "#c9a84c", color: "#0d1b2a",
                   fontWeight: 800, fontSize: 15, padding: "14px", borderRadius: 10, border: "none", cursor: "pointer",
                 }}
-              >Continuar →</button>
+              >{t("cad_continue")}</button>
 
               <div style={{ textAlign: "center", marginTop: 20 }}>
-                <span style={{ fontSize: 14, color: "#8a93a2" }}>Já tem conta? </span>
-                <Link href="/login" style={{ fontSize: 14, color: "#0d1b2a", fontWeight: 800, textDecoration: "none" }}>Entrar</Link>
+                <span style={{ fontSize: 14, color: "#8a93a2" }}>{t("cad_already_have")} </span>
+                <Link href="/login" style={{ fontSize: 14, color: "#0d1b2a", fontWeight: 800, textDecoration: "none" }}>{t("cad_login")}</Link>
               </div>
             </div>
           ) : step === 2 ? (
             <div style={{ backgroundColor: "#ffffff", borderRadius: 16, padding: 28, boxShadow: "0 4px 24px rgba(13,27,42,0.08)" }}>
-              <h2 style={{ fontSize: 20, fontWeight: 800, color: "#0d1b2a", marginBottom: 4 }}>Sua atuação no vinho</h2>
-              <p style={{ fontSize: 14, color: "#8a93a2", marginBottom: 24 }}>Etapa 2 de 3 — Foto e áreas de atuação</p>
+              <h2 style={{ fontSize: 20, fontWeight: 800, color: "#0d1b2a", marginBottom: 4 }}>{t("cad_step2_title")}</h2>
+              <p style={{ fontSize: 14, color: "#8a93a2", marginBottom: 24 }}>{t("cad_step2_subtitle")}</p>
 
               {/* Avatar picker */}
               <div style={{ display: "flex", flexDirection: "column", alignItems: "center", marginBottom: 28 }}>
@@ -548,7 +557,7 @@ export default function CadastroPage() {
                   }}
                 >
                   {avatarPreview ? (
-                    <img src={avatarPreview} alt="Foto de perfil" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                    <img src={avatarPreview} alt={t("cad_photo_optional")} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                   ) : (
                     <div style={{
                       width: "100%", height: "100%", display: "flex", flexDirection: "column",
@@ -556,7 +565,7 @@ export default function CadastroPage() {
                       backgroundColor: "#f4f5f7",
                     }}>
                       <span style={{ fontSize: 28 }}>📷</span>
-                      <span style={{ fontSize: 11, color: "#8a93a2", fontWeight: 600 }}>Adicionar foto</span>
+                      <span style={{ fontSize: 11, color: "#8a93a2", fontWeight: 600 }}>{t("cad_add_photo")}</span>
                     </div>
                   )}
                   {avatarPreview && (
@@ -574,7 +583,7 @@ export default function CadastroPage() {
                   )}
                 </button>
                 <span style={{ fontSize: 12, color: "#8a93a2", marginTop: 8 }}>
-                  {avatarPreview ? "Clique para trocar a foto" : "Foto de perfil (opcional)"}
+                  {avatarPreview ? t("cad_photo_change") : t("cad_photo_optional")}
                 </span>
                 <input
                   ref={avatarInputRef}
@@ -607,12 +616,12 @@ export default function CadastroPage() {
 
               <div style={{ display: "flex", flexDirection: "column", gap: 16, marginBottom: 24 }}>
                 <div>
-                  <label style={labelStyle}>Empresa (opcional)</label>
-                  <input type="text" value={company} onChange={(e) => setCompany(e.target.value)} placeholder="Nome da empresa" style={inputStyle} />
+                  <label style={labelStyle}>{t("cad_label_company")}</label>
+                  <input type="text" value={company} onChange={(e) => setCompany(e.target.value)} placeholder={t("cad_placeholder_company")} style={inputStyle} />
                 </div>
                 <div>
-                  <label style={labelStyle}>Cargo (opcional)</label>
-                  <input type="text" value={role} onChange={(e) => setRole(e.target.value)} placeholder="Ex: Sommelier, Diretor" style={inputStyle} />
+                  <label style={labelStyle}>{t("cad_label_role")}</label>
+                  <input type="text" value={role} onChange={(e) => setRole(e.target.value)} placeholder={t("cad_placeholder_role")} style={inputStyle} />
                 </div>
               </div>
 
@@ -623,20 +632,20 @@ export default function CadastroPage() {
                     flex: 1, backgroundColor: "#f4f5f7", color: "#0d1b2a", fontWeight: 700,
                     fontSize: 15, padding: "14px", borderRadius: 10, border: "1px solid #e8eaed", cursor: "pointer",
                   }}
-                >← Voltar</button>
+                >{t("cad_back")}</button>
                 <button
                   onClick={nextStep}
                   style={{
                     flex: 2, backgroundColor: "#c9a84c", color: "#0d1b2a", fontWeight: 800,
                     fontSize: 15, padding: "14px", borderRadius: 10, border: "none", cursor: "pointer",
                   }}
-                >Continuar →</button>
+                >{t("cad_continue")}</button>
               </div>
             </div>
           ) : (
             <div style={{ backgroundColor: "#ffffff", borderRadius: 16, padding: 28, boxShadow: "0 4px 24px rgba(13,27,42,0.08)" }}>
-              <h2 style={{ fontSize: 20, fontWeight: 800, color: "#0d1b2a", marginBottom: 4 }}>Seu plano de acesso</h2>
-              <p style={{ fontSize: 14, color: "#8a93a2", marginBottom: 24 }}>Etapa 3 de 3 — Confirme seu plano</p>
+              <h2 style={{ fontSize: 20, fontWeight: 800, color: "#0d1b2a", marginBottom: 4 }}>{t("cad_step3_title")}</h2>
+              <p style={{ fontSize: 14, color: "#8a93a2", marginBottom: 24 }}>{t("cad_step3_subtitle")}</p>
 
               {/* Single plan card: comunidade_ideal_bi */}
               <div style={{
@@ -653,34 +662,34 @@ export default function CadastroPage() {
                   backgroundColor: "#c9a84c", color: "#0d1b2a",
                   fontSize: 9, fontWeight: 800, padding: "3px 12px",
                   borderRadius: 100, letterSpacing: 1.2, textTransform: "uppercase",
-                }}>ACESSO GRATUITO</span>
+                }}>{t("cad_plan_badge")}</span>
 
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-                  <span style={{ fontWeight: 800, fontSize: 16, color: "#0d1b2a" }}>Exclusivo Comunidade</span>
-                  <span style={{ fontWeight: 900, fontSize: 18, color: "#c9a84c" }}>Grátis</span>
+                  <span style={{ fontWeight: 800, fontSize: 16, color: "#0d1b2a" }}>{t("cad_plan_name")}</span>
+                  <span style={{ fontWeight: 900, fontSize: 18, color: "#c9a84c" }}>{t("cad_plan_free")}</span>
                 </div>
                 <p style={{ fontSize: 13, color: "#6b7280", lineHeight: 1.6, marginBottom: 14 }}>
-                  Acesse a plataforma ibhub gratuitamente como membro fundador da nossa comunidade.
+                  {t("cad_plan_desc")}
                 </p>
 
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                   {[
-                    { icon: "✦", label: "Rede profissional do vinho" },
-                    { icon: "◈", label: "Feed exclusivo da comunidade" },
-                    { icon: "▲", label: "Eventos e masterclasses" },
-                    { icon: "◉", label: "Chat direto ilimitado" },
-                    { icon: "◎", label: "Adega virtual" },
-                    { icon: "⬡", label: "Certificações e perfil completo" },
+                    { icon: "✦", key: "cad_plan_feat1" },
+                    { icon: "◈", key: "cad_plan_feat2" },
+                    { icon: "▲", key: "cad_plan_feat3" },
+                    { icon: "◉", key: "cad_plan_feat4" },
+                    { icon: "◎", key: "cad_plan_feat5" },
+                    { icon: "⬡", key: "cad_plan_feat6" },
                   ].map(f => (
-                    <div key={f.label} style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13, color: "#0d1b2a" }}>
+                    <div key={f.key} style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13, color: "#0d1b2a" }}>
                       <span style={{ color: "#c9a84c", fontSize: 13, width: 16, textAlign: "center", flexShrink: 0 }}>{f.icon}</span>
-                      <span style={{ fontWeight: 600 }}>{f.label}</span>
+                      <span style={{ fontWeight: 600 }}>{t(f.key)}</span>
                     </div>
                   ))}
                 </div>
 
                 <p style={{ textAlign: "center", fontSize: 11, color: "#9ca3af", marginTop: 14 }}>
-                  Sem cartão de crédito · Sem cobrança · Acesso imediato
+                  {t("cad_plan_no_card")}
                 </p>
               </div>
 
@@ -691,7 +700,7 @@ export default function CadastroPage() {
                     flex: 1, backgroundColor: "#f4f5f7", color: "#0d1b2a", fontWeight: 700,
                     fontSize: 15, padding: "14px", borderRadius: 10, border: "1px solid #e8eaed", cursor: "pointer",
                   }}
-                >← Voltar</button>
+                >{t("cad_back")}</button>
                 <button
                   onClick={nextStep}
                   disabled={loading}
@@ -701,7 +710,7 @@ export default function CadastroPage() {
                     cursor: loading ? "not-allowed" : "pointer", opacity: loading ? 0.7 : 1,
                   }}
                 >
-                  {loading ? loadingMsg : "Criar minha conta 🍷"}
+                  {loading ? loadingMsg : t("cad_create_account")}
                 </button>
               </div>
             </div>

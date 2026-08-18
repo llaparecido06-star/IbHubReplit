@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import React, { useEffect, useState } from "react";
 import { useParams } from "wouter";
 
 const NAVY  = "#0d1b2a";
@@ -15,6 +16,7 @@ function getOS(): "ios" | "android" | "desktop" {
 }
 
 export default function GrupoRedirect() {
+  const { t } = useTranslation();
   const { id } = useParams<{ id: string }>();
   const [phase] = useState<"opening" | "fallback">("opening");
 
@@ -26,7 +28,7 @@ export default function GrupoRedirect() {
 
   const os = getOS();
   const storeUrl  = os === "ios" ? APP_STORE_URL : PLAY_STORE_URL;
-  const storeName = os === "ios" ? "App Store" : "Google Play";
+  const storeName = os === "ios" ? t("group_redir_app_store") : t("group_redir_google_play");
   const storeIcon = os === "ios"
     ? (
       <svg viewBox="0 0 24 24" fill="currentColor" width={18} height={18}>
@@ -81,7 +83,7 @@ export default function GrupoRedirect() {
           <style>{`@keyframes spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}`}</style>
         </div>
         <p style={{ fontSize: 16, color: "rgba(255,255,255,0.75)", margin: 0 }}>
-          Abrindo o ibhub…
+          {t("grupo_redirect_opening")}
         </p>
       </div>
     );
@@ -92,10 +94,10 @@ export default function GrupoRedirect() {
       <div style={logoStyle}>ib</div>
 
       <h1 style={{ fontSize: 22, fontWeight: 700, marginBottom: 8, textAlign: "center" }}>
-        Instale o ibhub
+        {t("grupo_redirect_install_title")}
       </h1>
       <p style={{ fontSize: 15, color: "rgba(255,255,255,0.65)", textAlign: "center", maxWidth: 300, marginBottom: 32, lineHeight: 1.5 }}>
-        Para entrar no grupo, baixe o aplicativo ibhub na {storeName}.
+        {t("grupo_redirect_install_body", { store: storeName })}
       </p>
 
       <a
@@ -115,14 +117,14 @@ export default function GrupoRedirect() {
         }}
       >
         {storeIcon}
-        Baixar na {storeName}
+        {t("grupo_redirect_download_btn", { store: storeName })}
       </a>
 
       <a
         href={`/app/mensagens?conv=${id}`}
         style={{ fontSize: 13, color: "rgba(255,255,255,0.45)", textDecoration: "underline" }}
       >
-        Continuar na versão web
+        {t("grupo_redirect_continue_web")}
       </a>
     </div>
   );

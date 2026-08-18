@@ -1,5 +1,7 @@
 import React, { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { WebConversation } from "@/services/api";
+import { fmtTime, fmtDate } from "@/lib/formatLocale";
 
 const GOLD   = "#c9a84c";
 const NAVY   = "#0d1b2a";
@@ -32,36 +34,6 @@ function MiniAvatar({ src, name, size = 36 }: { src?: string | null; name: strin
       {(name?.[0] ?? "?").toUpperCase()}
     </div>
   );
-}
-
-function convDisplayName(conv: WebConversation): string {
-  if (conv.is_group) return conv.name ?? "Grupo";
-  if (conv.company_page_id && conv.company_page) return conv.company_page.name;
-  return conv.participant?.full_name ?? "Usuário";
-}
-
-function convAvatarUrl(conv: WebConversation): string | null | undefined {
-  if (conv.is_group) return conv.avatar_url;
-  if (conv.company_page_id && conv.company_page) return conv.company_page.avatar_url;
-  return conv.participant?.avatar_url;
-}
-
-function shortTime(iso: string | null): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  const now = new Date();
-  const diffMin = Math.floor((now.getTime() - d.getTime()) / 60000);
-  if (diffMin < 1) return "agora";
-  if (diffMin < 60) return `${diffMin}min`;
-  if (diffMin < 1440) return d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-  return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
-}
-
-function previewText(msg: string | null): string {
-  if (!msg) return "";
-  if (msg.startsWith("[attachment]:")) return "📎 Arquivo";
-  if (msg.startsWith("http") && msg.includes("audio")) return "🎤 Áudio";
-  return msg.slice(0, 38) + (msg.length > 38 ? "…" : "");
 }
 
 const MsgIcon = () => (
@@ -98,8 +70,40 @@ interface MiniChatPanelProps {
 export function MiniChatPanel({
   convs, pulseConvId, totalUnread, onConversationClick, onViewAll,
 }: MiniChatPanelProps) {
+  const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false);
   const [tab,  setTab]  = useState<PanelTab>("dm");
+
+  // These helpers must be inside the component so t() is available
+  const convDisplayName = (conv: WebConversation): string => {
+    if (conv.is_group) return conv.name ?? t("mini_chat_group_fallback");
+    if (conv.company_page_id && conv.company_page) return conv.company_page.name;
+    return conv.participant?.full_name ?? t("mini_chat_user_fallback");
+  };
+
+  const convAvatarUrl = (conv: WebConversation): string | null | undefined => {
+    if (conv.is_group) return conv.avatar_url;
+    if (conv.company_page_id && conv.company_page) return conv.company_page.avatar_url;
+    return conv.participant?.avatar_url;
+  };
+
+  const shortTime = (iso: string | null): string => {
+    if (!iso) return "";
+    const d = new Date(iso);
+    const now = new Date();
+    const diffMin = Math.floor((now.getTime() - d.getTime()) / 60000);
+    if (diffMin < 1) return t("mini_chat_now");
+    if (diffMin < 60) return `${diffMin}min`;
+    if (diffMin < 1440) return fmtTime(d, { hour: "2-digit", minute: "2-digit" }, i18n.language);
+    return fmtDate(d, { day: "2-digit", month: "2-digit" }, i18n.language);
+  };
+
+  const previewText = (msg: string | null): string => {
+    if (!msg) return "";
+    if (msg.startsWith("[attachment]:")) return t("mini_chat_attachment");
+    if (msg.startsWith("http") && msg.includes("audio")) return t("mini_chat_audio");
+    return msg.slice(0, 38) + (msg.length > 38 ? "…" : "");
+  };
 
   const dmConvs    = convs.filter(c => !c.is_group);
   const groupConvs = convs.filter(c => c.is_group);
@@ -156,7 +160,7 @@ export function MiniChatPanel({
         >
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <span style={{ color: "#1a1a1a", display: "flex", alignItems: "center" }}><MsgIcon /></span>
-            <span style={{ fontSize: 13, fontWeight: 700, letterSpacing: "0.01em" }}>Mensagens</span>
+            <span style={{ fontSize: 13, fontWeight: 700, letterSpacing: "0.01em" }}>{t("mini_chat_title")}</span>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             {totalUnread > 0 && (
@@ -192,14 +196,14 @@ export function MiniChatPanel({
             borderBottom: `1px solid ${BORDER}`,
             flexShrink: 0,
           }}>
-            {(["dm", "grupos"] as PanelTab[]).map(t => {
-              const label    = t === "dm" ? "DM" : "Grupos";
-              const unread   = t === "dm" ? dmUnread : groupUnread;
-              const isActive = tab === t;
+            {(["dm", "grupos"] as PanelTab[]).map(tabKey => {
+              const label    = tabKey === "dm" ? t("mini_chat_tab_dm") : t("mini_chat_tab_groups");
+              const unread   = tabKey === "dm" ? dmUnread : groupUnread;
+              const isActive = tab === tabKey;
               return (
                 <button
-                  key={t}
-                  onClick={() => setTab(t)}
+                  key={tabKey}
+                  onClick={() => setTab(tabKey)}
                   style={{
                     flex: 1,
                     padding: "9px 0 8px",
@@ -241,8 +245,8 @@ export function MiniChatPanel({
                 color: MUTED, fontSize: 12, lineHeight: 1.5,
               }}>
                 {tab === "dm"
-                  ? "Nenhuma conversa ainda"
-                  : "Você não participa de nenhum grupo ainda"}
+                  ? t("mini_chat_no_dm")
+                  : t("mini_chat_no_groups")}
               </div>
             ) : currentList.map(conv => {
               const hasUnread  = (conv.unread_count ?? 0) > 0;
@@ -350,7 +354,7 @@ export function MiniChatPanel({
                 color: GOLD, fontSize: 12, fontWeight: 700, fontFamily: "inherit",
               }}
             >
-              Ver todas →
+              {t("mini_chat_view_all")}
             </button>
           </div>
         </div>

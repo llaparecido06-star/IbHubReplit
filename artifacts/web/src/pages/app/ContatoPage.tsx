@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useLocation } from "wouter";
 import { AppShell } from "@/components/layout/AppShell";
 import { useAuth } from "@/context/AuthContext";
@@ -10,11 +11,17 @@ const WHITE  = "#ffffff";
 const BORDER = "#e8e8e3";
 const MUTED  = "#7a8494";
 
-const CATEGORIES = ["Suporte Técnico", "Dúvida", "Sugestão", "Outro"];
-
 export default function ContatoPage() {
+  const { t } = useTranslation();
   const [, setLocation] = useLocation();
   const { user } = useAuth();
+
+  const CATEGORIES = [
+    t("contato_category_support"),
+    t("contato_category_question"),
+    t("contato_category_suggestion"),
+    t("contato_category_other"),
+  ];
 
   const [subject,  setSubject]  = useState("");
   const [category, setCategory] = useState("");
@@ -25,10 +32,10 @@ export default function ContatoPage() {
 
   const handleSubmit = async () => {
     setError(null);
-    if (!user)              { setError("Você precisa estar autenticado para enviar uma mensagem."); return; }
-    if (!subject.trim())    { setError("Informe o assunto da mensagem."); return; }
-    if (!category)          { setError("Selecione uma categoria."); return; }
-    if (!message.trim())    { setError("Escreva sua mensagem."); return; }
+    if (!user)              { setError(t("contato_error_auth")); return; }
+    if (!subject.trim())    { setError(t("contato_error_subject")); return; }
+    if (!category)          { setError(t("contato_error_category")); return; }
+    if (!message.trim())    { setError(t("contato_error_message")); return; }
 
     setLoading(true);
     const { error: dbError } = await supabase.from("support_messages").insert({
@@ -40,7 +47,7 @@ export default function ContatoPage() {
     setLoading(false);
 
     if (dbError) {
-      setError("Não foi possível enviar sua mensagem. Tente novamente.");
+      setError(t("contato_error_send"));
     } else {
       setSuccess(true);
     }
@@ -55,9 +62,9 @@ export default function ContatoPage() {
             display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 16px",
             fontSize: 48,
           }} aria-hidden>✅</div>
-          <h1 style={{ fontSize: 24, fontWeight: 800, color: NAVY, margin: "0 0 12px" }}>Mensagem enviada!</h1>
+          <h1 style={{ fontSize: 24, fontWeight: 800, color: NAVY, margin: "0 0 12px" }}>{t("contato_success_title")}</h1>
           <p style={{ fontSize: 15, color: MUTED, lineHeight: 1.55, margin: "0 0 24px" }}>
-            Recebemos sua mensagem e nossa equipe retornará em breve. Agradecemos o contato!
+            {t("contato_success_body")}
           </p>
           <button
             type="button"
@@ -67,7 +74,7 @@ export default function ContatoPage() {
               backgroundColor: NAVY, color: WHITE, fontSize: 15, fontWeight: 700, cursor: "pointer",
             }}
           >
-            Voltar às configurações
+            {t("contato_success_back_btn")}
           </button>
         </div>
       </AppShell>
@@ -81,10 +88,10 @@ export default function ContatoPage() {
           <button
             type="button"
             onClick={() => setLocation("/app/configuracoes")}
-            aria-label="Voltar"
+            aria-label={t("contato_back_aria")}
             style={{ background: "none", border: "none", cursor: "pointer", color: NAVY, fontSize: 22, padding: 4 }}
           >‹</button>
-          <h1 style={{ fontSize: 20, fontWeight: 800, color: NAVY, margin: 0 }}>Fale Conosco</h1>
+          <h1 style={{ fontSize: 20, fontWeight: 800, color: NAVY, margin: 0 }}>{t("contato_title")}</h1>
         </div>
 
         <div style={{
@@ -93,7 +100,7 @@ export default function ContatoPage() {
         }}>
           <span aria-hidden style={{ fontSize: 16 }}>✉️</span>
           <div style={{ fontSize: 13, color: NAVY, lineHeight: 1.5 }}>
-            Nossa equipe responde em até 2 dias úteis. Para emergências, use a opção "Reportar Bug".
+            {t("contato_info_banner")}
           </div>
         </div>
 
@@ -108,33 +115,33 @@ export default function ContatoPage() {
         )}
 
         <div style={{ backgroundColor: WHITE, borderRadius: 12, border: `1px solid ${BORDER}`, padding: 16, display: "flex", flexDirection: "column", gap: 14 }}>
-          <Field label="Assunto">
+          <Field label={t("contato_field_subject")}>
             <input
               type="text"
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
-              placeholder="Ex: Problema ao acessar o perfil"
+              placeholder={t("contato_field_subject_placeholder")}
               maxLength={120}
               style={inputStyle}
             />
           </Field>
 
-          <Field label="Categoria">
+          <Field label={t("contato_field_category")}>
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value)}
               style={{ ...inputStyle, cursor: "pointer", appearance: "none" }}
             >
-              <option value="">Selecione uma categoria</option>
+              <option value="">{t("contato_field_category_placeholder")}</option>
               {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           </Field>
 
-          <Field label="Mensagem">
+          <Field label={t("contato_field_message")}>
             <textarea
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              placeholder="Descreva sua dúvida, sugestão ou problema em detalhes…"
+              placeholder={t("contato_field_message_placeholder")}
               rows={6}
               maxLength={2000}
               style={textareaStyle}
@@ -156,7 +163,7 @@ export default function ContatoPage() {
             cursor: loading ? "default" : "pointer", opacity: loading ? 0.65 : 1,
           }}
         >
-          {loading ? "Enviando…" : <><span aria-hidden>📤</span>Enviar mensagem</>}
+          {loading ? t("contato_sending") : <><span aria-hidden>📤</span>{t("contato_send_btn")}</>}
         </button>
       </div>
     </AppShell>

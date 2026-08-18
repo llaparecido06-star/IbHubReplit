@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { AdminShell } from "@/components/layout/AdminShell";
 import {
   sendBroadcastPush,
@@ -6,6 +7,10 @@ import {
   NotificationLog,
 } from "@/services/adminApi";
 import { supabase } from "@/lib/supabase";
+import i18n from "@/i18n";
+import { fmtDate, fmtTime } from "@/lib/formatLocale";
+
+const lang = i18n.language;
 
 const GOLD = "#c9a84c";
 const NAVY = "#0d1b2a";
@@ -21,11 +26,12 @@ interface ReferralEntry {
 
 function formatDate(iso: string) {
   const d = new Date(iso);
-  return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit" })
-    + " " + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  return fmtDate(d, { day: "2-digit", month: "2-digit", year: "2-digit" }, lang)
+    + " " + fmtTime(d, { hour: "2-digit", minute: "2-digit" }, lang);
 }
 
 export default function AdminComunicacao() {
+  const { t } = useTranslation();
   const [titulo, setTitulo] = useState("");
   const [mensagem, setMensagem] = useState("");
   const [segmento, setSegmento] = useState("all");
@@ -42,7 +48,7 @@ export default function AdminComunicacao() {
   const [planOptions, setPlanOptions] = useState<PlanOption[]>([]);
 
   const segments = [
-    { id: "all", label: "Todos os usuários" },
+    { id: "all", label: t("adm_all_users") },
     ...planOptions.map((p) => ({ id: p.id, label: p.name })),
   ];
 
@@ -124,36 +130,36 @@ export default function AdminComunicacao() {
   return (
     <AdminShell>
       <div style={{ maxWidth: 960, margin: "0 auto", padding: "24px 16px" }}>
-        <h1 style={{ fontSize: 24, fontWeight: 900, color: NAVY, margin: "0 0 4px" }}>Comunicação</h1>
-        <p style={{ fontSize: 14, color: "#8a93a2", margin: "0 0 28px" }}>Envie push notifications e acompanhe indicações</p>
+        <h1 style={{ fontSize: 24, fontWeight: 900, color: NAVY, margin: "0 0 4px" }}>{t("adm_communication_title")}</h1>
+        <p style={{ fontSize: 14, color: "#8a93a2", margin: "0 0 28px" }}>{t("adm_communication_desc")}</p>
 
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 24, marginBottom: 28 }}>
           <div style={{ backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 14, padding: 22 }}>
-            <div style={{ fontSize: 15, fontWeight: 800, color: NAVY, marginBottom: 16 }}>📢 Enviar Push Notification</div>
+            <div style={{ fontSize: 15, fontWeight: 800, color: NAVY, marginBottom: 16 }}>{t("adm_send_push")}</div>
 
             <div style={{ marginBottom: 12 }}>
-              <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#555", marginBottom: 6 }}>Título *</label>
+              <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#555", marginBottom: 6 }}>{t("adm_push_title_label")}</label>
               <input
                 value={titulo}
                 onChange={(e) => setTitulo(e.target.value)}
-                placeholder="Ex: Nova atualização disponível"
+                placeholder={t("adm_push_title_placeholder")}
                 style={{ width: "100%", padding: "10px 12px", border: "1px solid #e8eaed", borderRadius: 8, fontSize: 14, outline: "none", boxSizing: "border-box" }}
               />
             </div>
 
             <div style={{ marginBottom: 12 }}>
-              <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#555", marginBottom: 6 }}>Mensagem *</label>
+              <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#555", marginBottom: 6 }}>{t("adm_push_message_label")}</label>
               <textarea
                 value={mensagem}
                 onChange={(e) => setMensagem(e.target.value)}
-                placeholder="Ex: Confira as novidades do ibhub..."
+                placeholder={t("adm_push_message_placeholder")}
                 rows={3}
                 style={{ width: "100%", padding: "10px 12px", border: "1px solid #e8eaed", borderRadius: 8, fontSize: 14, outline: "none", resize: "vertical", boxSizing: "border-box" }}
               />
             </div>
 
             <div style={{ marginBottom: 12 }}>
-              <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#555", marginBottom: 6 }}>Segmento</label>
+              <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#555", marginBottom: 6 }}>{t("adm_segment_label")}</label>
               <select
                 value={segmento}
                 onChange={(e) => setSegmento(e.target.value)}
@@ -164,11 +170,11 @@ export default function AdminComunicacao() {
             </div>
 
             <div style={{ marginBottom: 16 }}>
-              <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#555", marginBottom: 6 }}>Deep Link (opcional)</label>
+              <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#555", marginBottom: 6 }}>{t("adm_deep_link_label")}</label>
               <input
                 value={deepLink}
                 onChange={(e) => setDeepLink(e.target.value)}
-                placeholder="Ex: ibhub://eventos"
+                placeholder={t("adm_deep_link_placeholder")}
                 style={{ width: "100%", padding: "10px 12px", border: "1px solid #e8eaed", borderRadius: 8, fontSize: 14, outline: "none", boxSizing: "border-box" }}
               />
             </div>
@@ -183,18 +189,18 @@ export default function AdminComunicacao() {
               onClick={handleSend}
               disabled={!canSend || sending}
               style={{ width: "100%", padding: "11px", backgroundColor: canSend && !sending ? GOLD : "#e8eaed", color: canSend && !sending ? "#fff" : "#aaa", border: "none", borderRadius: 8, fontSize: 14, fontWeight: 700, cursor: canSend && !sending ? "pointer" : "not-allowed" }}
-            >{sending ? "Enviando..." : "📤 Enviar Notificação"}</button>
+            >{sending ? t("adm_sending") : t("adm_send_notification")}</button>
           </div>
 
           <div style={{ backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 14, padding: 22 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-              <div style={{ fontSize: 15, fontWeight: 800, color: NAVY }}>📋 Histórico de Envios</div>
+              <div style={{ fontSize: 15, fontWeight: 800, color: NAVY }}>{t("adm_send_history")}</div>
               <button onClick={() => fetchLogs()} style={{ fontSize: 12, color: GOLD, background: "none", border: "none", cursor: "pointer", fontWeight: 600 }}>↻</button>
             </div>
             {loadingLogs ? (
-              <div style={{ textAlign: "center", padding: 40, color: "#aaa" }}>Carregando...</div>
+              <div style={{ textAlign: "center", padding: 40, color: "#aaa" }}>{t("adm_loading")}</div>
             ) : logs.length === 0 ? (
-              <div style={{ textAlign: "center", padding: 40, color: "#aaa" }}>Nenhum envio registrado.</div>
+              <div style={{ textAlign: "center", padding: 40, color: "#aaa" }}>{t("adm_no_sends")}</div>
             ) : (
               <div style={{ display: "flex", flexDirection: "column", gap: 10, maxHeight: 360, overflowY: "auto" }}>
                 {logs.map((log) => (
@@ -215,21 +221,21 @@ export default function AdminComunicacao() {
 
         <div style={{ backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 14, padding: 22 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-            <div style={{ fontSize: 15, fontWeight: 800, color: NAVY }}>🎁 Rastreamento de Indicações</div>
+            <div style={{ fontSize: 15, fontWeight: 800, color: NAVY }}>{t("adm_referral_tracking")}</div>
             <button onClick={() => fetchTracking()} style={{ fontSize: 12, color: GOLD, background: "none", border: "none", cursor: "pointer", fontWeight: 600 }}>↻</button>
           </div>
           {loadingTracking ? (
-            <div style={{ textAlign: "center", padding: 40, color: "#aaa" }}>Carregando...</div>
+            <div style={{ textAlign: "center", padding: 40, color: "#aaa" }}>{t("adm_loading")}</div>
           ) : tracking.length === 0 ? (
-            <div style={{ textAlign: "center", padding: 40, color: "#aaa" }}>Nenhum convite registrado ainda.</div>
+            <div style={{ textAlign: "center", padding: 40, color: "#aaa" }}>{t("adm_no_invites")}</div>
           ) : (
             <div style={{ overflowX: "auto" }}>
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
                 <thead>
                   <tr style={{ borderBottom: "2px solid #e8eaed" }}>
-                    <th style={{ padding: "10px 14px", textAlign: "left", color: "#8a93a2", fontWeight: 600 }}>Usuário</th>
-                    <th style={{ padding: "10px 14px", textAlign: "left", color: "#8a93a2", fontWeight: 600 }}>Código de Convite</th>
-                    <th style={{ padding: "10px 14px", textAlign: "right", color: "#8a93a2", fontWeight: 600 }}>Indicações</th>
+                    <th style={{ padding: "10px 14px", textAlign: "left", color: "#8a93a2", fontWeight: 600 }}>{t("adm_user")}</th>
+                    <th style={{ padding: "10px 14px", textAlign: "left", color: "#8a93a2", fontWeight: 600 }}>{t("adm_invite_code_col")}</th>
+                    <th style={{ padding: "10px 14px", textAlign: "right", color: "#8a93a2", fontWeight: 600 }}>{t("adm_referrals_col")}</th>
                   </tr>
                 </thead>
                 <tbody>

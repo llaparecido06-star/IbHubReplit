@@ -1,6 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { AdminShell } from "@/components/layout/AdminShell";
 import { useAuth } from "@/context/AuthContext";
+import i18n from "@/i18n";
+import { fmtDate } from "@/lib/formatLocale";
+
+const lang = i18n.language;
 import {
   AdminUser,
   BadgeDefinition,
@@ -108,6 +113,7 @@ type ActiveTab = "users" | "stats" | "types";
 type DefModal  = "create" | "edit" | null;
 
 export default function AdminBadges() {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const adminId = user?.id ?? "";
 
@@ -220,7 +226,7 @@ export default function AdminBadges() {
     ADMIN_BADGE_DEFS.find((d) => d.key === key);
 
   const formatDate = (iso: string) =>
-    new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" });
+    fmtDate(iso, { day: "2-digit", month: "short", year: "numeric" }, lang);
 
   const handleSelect = (u: AdminUser) => {
     setSelected({ ...u, badges: badgesByUser.get(u.id) ?? [] });
@@ -232,7 +238,7 @@ export default function AdminBadges() {
   const handleGrant = async () => {
     if (!selected || !grantKey || !adminId) return;
     if (selected.badges.some((b) => b.badge_key === grantKey)) {
-      flash("err", "Este usuário já possui esse badge.");
+      flash("err", t("adm_already_has_badge"));
       return;
     }
     setSaving(true);
@@ -249,9 +255,9 @@ export default function AdminBadges() {
       setSelected({ ...selected, badges: [...selected.badges, newRow] });
       setAllBadges((prev) => [...prev, newRow]);
       setGrantNotes("");
-      flash("ok", "Badge concedido com sucesso!");
+      flash("ok", t("adm_badge_granted_ok"));
     } else {
-      flash("err", "Erro ao conceder badge.");
+      flash("err", t("adm_badge_grant_error"));
     }
     setSaving(false);
   };
@@ -262,9 +268,9 @@ export default function AdminBadges() {
     if (ok) {
       setSelected({ ...selected, badges: selected.badges.filter((b) => b.id !== row.id) });
       setAllBadges((prev) => prev.filter((b) => b.id !== row.id));
-      flash("ok", "Badge removido.");
+      flash("ok", t("adm_badge_removed"));
     } else {
-      flash("err", "Erro ao remover badge.");
+      flash("err", t("adm_badge_remove_error"));
     }
   };
 
@@ -302,7 +308,7 @@ export default function AdminBadges() {
 
   const handleSaveDef = async () => {
     if (!formLabel.trim() || !formKey.trim()) {
-      flash("err", "Preencha o nome e o identificador do badge.");
+      flash("err", t("adm_badge_name_required"));
       return;
     }
     setSavingDef(true);
@@ -316,10 +322,10 @@ export default function AdminBadges() {
       );
       if (created) {
         setBadgeDefs((prev) => [...prev, created]);
-        flash("ok", `Badge "${formLabel}" criado!`);
+        flash("ok", t("adm_badge_created"));
         closeModal();
       } else {
-        flash("err", "Erro ao criar badge. O identificador pode já existir.");
+        flash("err", t("adm_badge_save_error"));
       }
     } else if (defModal === "edit" && editingDef) {
       const ok = await updateBadgeDefinition(editingDef.id, {
@@ -335,10 +341,10 @@ export default function AdminBadges() {
               : d,
           ),
         );
-        flash("ok", "Badge atualizado!");
+        flash("ok", t("adm_badge_updated"));
         closeModal();
       } else {
-        flash("err", "Erro ao salvar alterações.");
+        flash("err", t("adm_badge_update_error"));
       }
     }
     setSavingDef(false);
@@ -349,7 +355,7 @@ export default function AdminBadges() {
     if (ok) {
       setBadgeDefs((prev) => prev.map((d) => d.id === def.id ? { ...d, is_active: !d.is_active } : d));
     } else {
-      flash("err", "Erro ao alterar status do badge.");
+      flash("err", t("adm_badge_toggle_error"));
     }
   };
 
@@ -358,16 +364,16 @@ export default function AdminBadges() {
     if (ok) {
       setBadgeDefs((prev) => prev.filter((d) => d.id !== id));
       setConfirmDelete(null);
-      flash("ok", "Tipo de badge removido.");
+      flash("ok", t("adm_badge_delete_ok"));
     } else {
-      flash("err", "Erro ao remover. Verifique se há usuários com esse badge.");
+      flash("err", t("adm_badge_delete_error"));
     }
   };
 
   const TAB_LABELS: { id: ActiveTab; label: string }[] = [
-    { id: "users",  label: "👤 Usuários"       },
-    { id: "stats",  label: "📊 Estatísticas"   },
-    { id: "types",  label: "🏷️ Tipos de Badge" },
+    { id: "users",  label: t("adm_tab_users_badges") },
+    { id: "stats",  label: t("adm_tab_stats")        },
+    { id: "types",  label: t("adm_tab_types")        },
   ];
 
   return (
@@ -375,9 +381,9 @@ export default function AdminBadges() {
       <div style={{ padding: "28px 24px", maxWidth: 960, margin: "0 auto" }}>
 
         <div style={{ marginBottom: 24 }}>
-          <h1 style={{ fontSize: 22, fontWeight: 800, color: NAVY, margin: 0 }}>Central de Badges</h1>
+          <h1 style={{ fontSize: 22, fontWeight: 800, color: NAVY, margin: 0 }}>{t("adm_badges_title")}</h1>
           <p style={{ fontSize: 14, color: MUTED, margin: "4px 0 0" }}>
-            Conceda, gerencie e crie tipos de badges para usuários da plataforma.
+            {t("adm_badges_desc")}
           </p>
         </div>
 
@@ -408,7 +414,7 @@ export default function AdminBadges() {
         {tab === "stats" && (
           <div>
             <h2 style={{ fontSize: 16, fontWeight: 700, color: NAVY, marginBottom: 16 }}>
-              Badges concedidos — total: {allBadges.length}
+              {t("adm_badges_granted_total")} {allBadges.length}
             </h2>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: 12 }}>
               {activeDefs.map((def) => {
@@ -435,13 +441,14 @@ export default function AdminBadges() {
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Buscar por nome, @username ou e-mail…"
+                placeholder={t("adm_search_user_badge_placeholder")}
                 style={{ width: "100%", padding: "10px 14px", border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 14, color: NAVY, outline: "none", marginBottom: 12, boxSizing: "border-box" }}
               />
               {loading ? (
                 <div style={{ textAlign: "center", padding: 40, color: MUTED }}>Carregando…</div>
               ) : (
                 <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 560, overflowY: "auto" }}>
+                  {/* filtered list */}
                   {filtered.map((u) => {
                     const userBadges = badgesByUser.get(u.id) ?? [];
                     const isSel = selected?.id === u.id;
@@ -478,7 +485,7 @@ export default function AdminBadges() {
                     );
                   })}
                   {filtered.length === 0 && !loading && (
-                    <div style={{ textAlign: "center", padding: 32, color: MUTED, fontSize: 14 }}>Nenhum usuário encontrado.</div>
+                    <div style={{ textAlign: "center", padding: 32, color: MUTED, fontSize: 14 }}>{t("adm_no_user_found_badges")}</div>
                   )}
                 </div>
               )}
@@ -498,10 +505,10 @@ export default function AdminBadges() {
 
                 <div style={{ marginBottom: 20 }}>
                   <div style={{ fontSize: 13, fontWeight: 700, color: NAVY, marginBottom: 10 }}>
-                    Badges atribuídos ({selected.badges.length})
+                    {t("adm_badges_assigned")} ({selected.badges.length})
                   </div>
                   {selected.badges.length === 0 ? (
-                    <div style={{ fontSize: 13, color: MUTED, padding: "12px 0" }}>Nenhum badge concedido ainda.</div>
+                    <div style={{ fontSize: 13, color: MUTED, padding: "12px 0" }}>{t("adm_no_badges_yet")}</div>
                   ) : (
                     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                       {selected.badges.map((row) => {
@@ -519,7 +526,7 @@ export default function AdminBadges() {
                               onClick={() => handleRevoke(row)}
                               style={{ background: "none", border: `1px solid ${BORDER}`, borderRadius: 6, cursor: "pointer", color: RED, fontSize: 11, fontWeight: 700, padding: "4px 10px" }}
                             >
-                              Remover
+                              {t("adm_remove")}
                             </button>
                           </div>
                         );
@@ -529,9 +536,9 @@ export default function AdminBadges() {
                 </div>
 
                 <div style={{ backgroundColor: BG, borderRadius: 12, padding: 16, border: `1px solid ${BORDER}` }}>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: NAVY, marginBottom: 12 }}>➕ Conceder badge</div>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: NAVY, marginBottom: 12 }}>➕ {t("adm_grant_badge")}</div>
                   <div style={{ marginBottom: 10 }}>
-                    <label style={{ fontSize: 12, fontWeight: 600, color: MUTED, display: "block", marginBottom: 4 }}>Badge</label>
+                    <label style={{ fontSize: 12, fontWeight: 600, color: MUTED, display: "block", marginBottom: 4 }}>{t("adm_badge_label")}</label>
                     <select
                       value={grantKey}
                       onChange={(e) => setGrantKey(e.target.value)}
@@ -548,11 +555,11 @@ export default function AdminBadges() {
                     </select>
                   </div>
                   <div style={{ marginBottom: 12 }}>
-                    <label style={{ fontSize: 12, fontWeight: 600, color: MUTED, display: "block", marginBottom: 4 }}>Observação (opcional)</label>
+                    <label style={{ fontSize: 12, fontWeight: 600, color: MUTED, display: "block", marginBottom: 4 }}>{t("adm_notes_label")}</label>
                     <input
                       value={grantNotes}
                       onChange={(e) => setGrantNotes(e.target.value)}
-                      placeholder="Ex: Certificado WSET Level 3"
+                      placeholder={t("adm_notes_placeholder")}
                       style={{ width: "100%", padding: "9px 12px", border: `1px solid ${BORDER}`, borderRadius: 8, fontSize: 13, color: NAVY, outline: "none", boxSizing: "border-box" }}
                     />
                   </div>
@@ -561,7 +568,7 @@ export default function AdminBadges() {
                     disabled={saving || !grantKey}
                     style={{ width: "100%", padding: "10px 0", backgroundColor: saving ? "#c5c5c5" : GOLD, color: WHITE, border: "none", borderRadius: 8, fontSize: 14, fontWeight: 700, cursor: saving ? "not-allowed" : "pointer" }}
                   >
-                    {saving ? "Salvando…" : "Conceder Badge"}
+                    {saving ? t("adm_saving") : t("adm_grant_badge")}
                   </button>
                 </div>
               </div>
@@ -574,16 +581,16 @@ export default function AdminBadges() {
           <div>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20 }}>
               <div>
-                <span style={{ fontSize: 15, fontWeight: 700, color: NAVY }}>{badgeDefs.length} tipos</span>
+                <span style={{ fontSize: 15, fontWeight: 700, color: NAVY }}>{badgeDefs.length} {t("adm_badge_types_count")}</span>
                 <span style={{ fontSize: 13, color: MUTED, marginLeft: 8 }}>
-                  · {badgeDefs.filter((d) => d.is_active).length} ativos
+                  · {badgeDefs.filter((d) => d.is_active).length} {t("adm_badge_types_active")}
                 </span>
               </div>
               <button
                 onClick={openCreate}
                 style={{ padding: "9px 18px", backgroundColor: GOLD, color: WHITE, border: "none", borderRadius: 8, fontSize: 14, fontWeight: 700, cursor: "pointer" }}
               >
-                + Criar novo badge
+                {t("adm_create_badge")}
               </button>
             </div>
 
@@ -592,7 +599,7 @@ export default function AdminBadges() {
             ) : badgeDefs.length === 0 ? (
               <div style={{ textAlign: "center", padding: 48, color: MUTED, fontSize: 14, backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14 }}>
                 <div style={{ fontSize: 36, marginBottom: 12 }}>🏅</div>
-                <div style={{ fontWeight: 700, marginBottom: 6 }}>Nenhum tipo de badge encontrado no banco</div>
+                <div style={{ fontWeight: 700, marginBottom: 6 }}>{t("adm_no_badge_types")}</div>
                 <div>Execute a migration <code style={{ background: BG, padding: "2px 6px", borderRadius: 4 }}>v78_badge_definitions.sql</code> no Supabase para começar.</div>
               </div>
             ) : (
@@ -614,12 +621,12 @@ export default function AdminBadges() {
                         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                           <span style={{ fontSize: 15, fontWeight: 700, color: NAVY }}>{def.label}</span>
                           {!def.is_active && (
-                            <span style={{ fontSize: 11, fontWeight: 700, color: MUTED, backgroundColor: `${MUTED}20`, padding: "2px 8px", borderRadius: 20 }}>inativo</span>
+                            <span style={{ fontSize: 11, fontWeight: 700, color: MUTED, backgroundColor: `${MUTED}20`, padding: "2px 8px", borderRadius: 20 }}>{t("adm_inactive_label")}</span>
                           )}
                         </div>
                         <div style={{ fontSize: 12, color: MUTED, marginTop: 2 }}>
                           <code style={{ fontSize: 11, backgroundColor: BG, padding: "1px 6px", borderRadius: 4, marginRight: 8 }}>{def.key}</code>
-                          {def.description || "Sem descrição"}
+                          {def.description || t("adm_no_description")}
                         </div>
                         <div style={{ fontSize: 11, color: MUTED, marginTop: 4 }}>
                           {count} usuário{count !== 1 ? "s" : ""} com esse badge
@@ -630,13 +637,13 @@ export default function AdminBadges() {
                           onClick={() => openEdit(def)}
                           style={{ padding: "6px 14px", border: `1px solid ${BORDER}`, borderRadius: 7, backgroundColor: WHITE, color: NAVY, fontSize: 12, fontWeight: 600, cursor: "pointer" }}
                         >
-                          Editar
+                          {t("adm_edit")}
                         </button>
                         <button
                           onClick={() => handleToggleActive(def)}
                           style={{ padding: "6px 14px", border: `1px solid ${BORDER}`, borderRadius: 7, backgroundColor: WHITE, color: def.is_active ? MUTED : GREEN, fontSize: 12, fontWeight: 600, cursor: "pointer" }}
                         >
-                          {def.is_active ? "Desativar" : "Ativar"}
+                          {def.is_active ? t("adm_deactivate") : t("adm_activate")}
                         </button>
                         {isDeleting ? (
                           <>
@@ -644,13 +651,13 @@ export default function AdminBadges() {
                               onClick={() => handleDeleteDef(def.id)}
                               style={{ padding: "6px 14px", border: "none", borderRadius: 7, backgroundColor: RED, color: WHITE, fontSize: 12, fontWeight: 700, cursor: "pointer" }}
                             >
-                              Confirmar exclusão
+                              {t("adm_confirm_delete")}
                             </button>
                             <button
                               onClick={() => setConfirmDelete(null)}
                               style={{ padding: "6px 12px", border: `1px solid ${BORDER}`, borderRadius: 7, backgroundColor: WHITE, color: MUTED, fontSize: 12, cursor: "pointer" }}
                             >
-                              Cancelar
+                              {t("adm_cancel")}
                             </button>
                           </>
                         ) : (
@@ -681,30 +688,30 @@ export default function AdminBadges() {
           <div style={{ backgroundColor: WHITE, borderRadius: 16, padding: 28, width: "100%", maxWidth: 500, maxHeight: "90vh", overflowY: "auto", boxShadow: "0 20px 60px rgba(0,0,0,0.25)" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20 }}>
               <h2 style={{ fontSize: 18, fontWeight: 800, color: NAVY, margin: 0 }}>
-                {defModal === "create" ? "Criar novo tipo de badge" : "Editar badge"}
+                {defModal === "create" ? t("adm_create_badge_type") : t("adm_edit_badge_type")}
               </h2>
               <button onClick={closeModal} style={{ background: "none", border: "none", cursor: "pointer", color: MUTED, fontSize: 22, lineHeight: 1, padding: 4 }}>×</button>
             </div>
 
             <div style={{ marginBottom: 20 }}>
-              <label style={{ fontSize: 12, fontWeight: 700, color: NAVY, display: "block", marginBottom: 8 }}>Ícone do badge</label>
+              <label style={{ fontSize: 12, fontWeight: 700, color: NAVY, display: "block", marginBottom: 8 }}>{t("adm_badge_icon_label")}</label>
               <EmojiPicker value={formIcon} onChange={setFormIcon} />
             </div>
 
             <div style={{ marginBottom: 14 }}>
-              <label style={{ fontSize: 12, fontWeight: 700, color: NAVY, display: "block", marginBottom: 6 }}>Nome do badge <span style={{ color: RED }}>*</span></label>
+              <label style={{ fontSize: 12, fontWeight: 700, color: NAVY, display: "block", marginBottom: 6 }}>{t("adm_badge_name_label")} <span style={{ color: RED }}>*</span></label>
               <input
                 value={formLabel}
                 onChange={(e) => handleFormLabelChange(e.target.value)}
-                placeholder="Ex: Sommelier Certificado"
+                placeholder={t("adm_badge_name_placeholder")}
                 style={{ width: "100%", padding: "10px 12px", border: `1px solid ${BORDER}`, borderRadius: 8, fontSize: 14, color: NAVY, outline: "none", boxSizing: "border-box" }}
               />
             </div>
 
             <div style={{ marginBottom: 14 }}>
               <label style={{ fontSize: 12, fontWeight: 700, color: NAVY, display: "block", marginBottom: 6 }}>
-                Identificador (chave) <span style={{ color: RED }}>*</span>
-                {defModal === "edit" && <span style={{ color: MUTED, fontWeight: 400, marginLeft: 6 }}>— não editável após criação</span>}
+                {t("adm_badge_key_label")} <span style={{ color: RED }}>*</span>
+                {defModal === "edit" && <span style={{ color: MUTED, fontWeight: 400, marginLeft: 6 }}>— {t("adm_badge_key_immutable")}</span>}
               </label>
               <input
                 value={formKey}
@@ -717,11 +724,11 @@ export default function AdminBadges() {
             </div>
 
             <div style={{ marginBottom: 24 }}>
-              <label style={{ fontSize: 12, fontWeight: 700, color: NAVY, display: "block", marginBottom: 6 }}>Descrição</label>
+              <label style={{ fontSize: 12, fontWeight: 700, color: NAVY, display: "block", marginBottom: 6 }}>{t("adm_description_label")}</label>
               <input
                 value={formDesc}
                 onChange={(e) => setFormDesc(e.target.value)}
-                placeholder="Ex: Profissional com certificação WSET ou CMS validada"
+                placeholder={t("adm_badge_desc_placeholder")}
                 style={{ width: "100%", padding: "10px 12px", border: `1px solid ${BORDER}`, borderRadius: 8, fontSize: 14, color: NAVY, outline: "none", boxSizing: "border-box" }}
               />
             </div>
@@ -731,14 +738,14 @@ export default function AdminBadges() {
                 onClick={closeModal}
                 style={{ flex: 1, padding: "11px 0", border: `1px solid ${BORDER}`, borderRadius: 9, backgroundColor: WHITE, color: NAVY, fontSize: 14, fontWeight: 600, cursor: "pointer" }}
               >
-                Cancelar
+                {t("adm_cancel")}
               </button>
               <button
                 onClick={handleSaveDef}
                 disabled={savingDef || !formLabel.trim() || !formKey.trim()}
                 style={{ flex: 2, padding: "11px 0", backgroundColor: !formLabel.trim() || !formKey.trim() ? "#c5c5c5" : GOLD, color: WHITE, border: "none", borderRadius: 9, fontSize: 14, fontWeight: 700, cursor: savingDef || !formLabel.trim() || !formKey.trim() ? "not-allowed" : "pointer" }}
               >
-                {savingDef ? "Salvando…" : defModal === "create" ? "Criar badge" : "Salvar alterações"}
+                {savingDef ? t("adm_saving") : defModal === "create" ? t("adm_create_badge") : t("adm_save_changes")}
               </button>
             </div>
           </div>

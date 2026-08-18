@@ -1,6 +1,11 @@
 import React, { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { AdminShell } from "@/components/layout/AdminShell";
 import { useLocation } from "wouter";
+import i18n from "@/i18n";
+import { fmtDate, fmtNumber } from "@/lib/formatLocale";
+
+const lang = i18n.language;
 import {
   fetchAdminStats,
   fetchUserGrowth,
@@ -37,7 +42,7 @@ const PLAN_COLORS: Record<string, string> = {
   business: "#059669",
 };
 
-function fmt(n: number) { return n.toLocaleString("pt-BR"); }
+function fmt(n: number) { return fmtNumber(n, undefined, lang); }
 function localDateStr(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 }
@@ -57,7 +62,7 @@ function deltaColor(today: number, yesterday: number) {
 
 function weekDayLabel(dateStr: string) {
   const d = new Date(dateStr + "T12:00:00");
-  return d.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" });
+  return fmtDate(d, { weekday: "short", day: "2-digit", month: "2-digit" }, lang);
 }
 
 function AreaLineChart({ data, width = 520 }: { data: UserGrowthPoint[]; width?: number }) {
@@ -70,7 +75,7 @@ function AreaLineChart({ data, width = 520 }: { data: UserGrowthPoint[]; width?:
   if (data.length === 0) {
     return (
       <div style={{ height: H, display: "flex", alignItems: "center", justifyContent: "center", color: MUTED, fontSize: 13 }}>
-        Sem dados no período
+        {"—"}
       </div>
     );
   }
@@ -139,7 +144,7 @@ function BarChart({ data, width = 460 }: { data: PostsByTypePoint[]; width?: num
   if (data.length === 0 || data.every((d) => d.v === 0)) {
     return (
       <div style={{ height: H, display: "flex", alignItems: "center", justifyContent: "center", color: MUTED, fontSize: 13 }}>
-        Sem publicações ainda
+        {"—"}
       </div>
     );
   }
@@ -292,6 +297,7 @@ function KpiCard({ icon, iconBg, label, value, sub, delta, deltaColor: dColor, h
 }
 
 export default function AdminDashboard() {
+  const { t } = useTranslation();
   const [, setLocation] = useLocation();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -341,8 +347,8 @@ export default function AdminDashboard() {
       <div style={{ maxWidth: 1040, margin: "0 auto", padding: "24px 16px" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 24 }}>
           <div>
-            <h1 style={{ fontSize: 24, fontWeight: 900, color: NAVY, margin: 0 }}>Dashboard</h1>
-            <p style={{ fontSize: 14, color: "#8a93a2", margin: "4px 0 0" }}>Visão geral do ibhub em tempo real</p>
+            <h1 style={{ fontSize: 24, fontWeight: 900, color: NAVY, margin: 0 }}>{t("adm_dashboard_title")}</h1>
+            <p style={{ fontSize: 14, color: "#8a93a2", margin: "4px 0 0" }}>{t("adm_dashboard_desc")}</p>
           </div>
           <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8 }}>
             <div style={{ display: "flex", gap: 8 }}>
@@ -351,20 +357,20 @@ export default function AdminDashboard() {
                 disabled={brevoSyncing}
                 style={{ padding: "8px 16px", backgroundColor: brevoSyncing ? "#e8eaed" : "#0b7afa", border: "none", borderRadius: 8, cursor: brevoSyncing ? "not-allowed" : "pointer", fontSize: 13, fontWeight: 600, color: brevoSyncing ? MUTED : "#fff", display: "flex", alignItems: "center", gap: 6 }}
               >
-                {brevoSyncing ? "⏳ Sincronizando..." : "📧 Sincronizar Brevo"}
+                {brevoSyncing ? t("adm_syncing_brevo") : t("adm_sync_brevo")}
               </button>
               <button
                 onClick={loadData}
                 style={{ padding: "8px 16px", backgroundColor: "#fff", border: `1px solid ${BORDER}`, borderRadius: 8, cursor: "pointer", fontSize: 13, fontWeight: 600, color: NAVY }}
               >
-                ↻ Atualizar
+                {t("adm_refresh")}
               </button>
             </div>
             {brevoResult && (
               <div style={{ fontSize: 12, fontWeight: 600, color: brevoResult.ok ? "#16a34a" : "#dc2626", background: brevoResult.ok ? "#f0fdf4" : "#fef2f2", border: `1px solid ${brevoResult.ok ? "#bbf7d0" : "#fecaca"}`, borderRadius: 6, padding: "4px 10px" }}>
                 {brevoResult.ok
-                  ? `✓ ${brevoResult.synced} contatos enviados ao Brevo`
-                  : `✗ Erro: ${brevoResult.error}`}
+                  ? `✓ ${brevoResult.synced} ${t("adm_brevo_synced")}`
+                  : `✗ ${t("adm_brevo_error")} ${brevoResult.error}`}
               </div>
             )}
           </div>
@@ -373,14 +379,14 @@ export default function AdminDashboard() {
         {loading ? (
           <div style={{ textAlign: "center", padding: 80 }}>
             <div style={{ fontSize: 36, marginBottom: 12 }}>⏳</div>
-            <p style={{ color: MUTED }}>Carregando dados...</p>
+            <p style={{ color: MUTED }}>{t("adm_loading_ellipsis_2")}</p>
           </div>
         ) : error ? (
           <div style={{ textAlign: "center", padding: 80 }}>
             <div style={{ fontSize: 36, marginBottom: 12 }}>⚠️</div>
-            <p style={{ color: "#dc2626" }}>Erro ao carregar dados.</p>
+            <p style={{ color: "#dc2626" }}>{t("adm_load_error")}</p>
             <button onClick={loadData} style={{ marginTop: 16, padding: "8px 24px", backgroundColor: GOLD, color: "#fff", border: "none", borderRadius: 8, cursor: "pointer", fontWeight: 700 }}>
-              Tentar novamente
+              {t("adm_try_again")}
             </button>
           </div>
         ) : stats ? (
@@ -399,15 +405,15 @@ export default function AdminDashboard() {
             {/* Row 1 — Cadastros em destaque */}
             <div>
               <div style={{ fontSize: 11, fontWeight: 700, color: MUTED, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 10 }}>
-                Cadastros
+                {t("adm_registrations")}
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))", gap: 14 }}>
                 <KpiCard
                   icon="🟡"
                   iconBg="#fef3c7"
-                  label="Hoje"
+                  label={t("adm_today")}
                   value={todayCount}
-                  sub="cadastros hoje"
+                  sub={t("adm_signups_today")}
                   delta={deltaLabel(todayCount, yesterdayCount)}
                   deltaColor={deltaColor(todayCount, yesterdayCount)}
                   highlight
@@ -415,23 +421,23 @@ export default function AdminDashboard() {
                 <KpiCard
                   icon="📅"
                   iconBg="#fef3c7"
-                  label="Ontem"
+                  label={t("adm_yesterday")}
                   value={yesterdayCount}
-                  sub="cadastros no dia anterior"
+                  sub={t("adm_signups_yesterday")}
                 />
                 <KpiCard
                   icon="📆"
                   iconBg="#ede9fe"
-                  label="Esta semana"
+                  label={t("adm_this_week")}
                   value={stats.weekSignups}
-                  sub="últimos 7 dias"
+                  sub={t("adm_last_7_days_label")}
                 />
                 <KpiCard
                   icon="👥"
                   iconBg="#dbeafe"
-                  label="Total de usuários"
+                  label={t("adm_total_users_kpi")}
                   value={stats.totalUsers}
-                  sub="total cadastrado"
+                  sub={t("adm_total_registered")}
                 />
               </div>
             </div>
@@ -439,12 +445,12 @@ export default function AdminDashboard() {
             {/* Row 2 — Outros KPIs */}
             <div>
               <div style={{ fontSize: 11, fontWeight: 700, color: MUTED, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 10 }}>
-                Plataforma
+                {t("adm_platform")}
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))", gap: 14 }}>
-                <KpiCard icon="📝" iconBg="#fff7ed" label="Publicações" value={stats.totalPosts} sub="total de posts" />
-                <KpiCard icon="👁️" iconBg="#f3e8ff" label="Stories Ativos" value={stats.activeStories} sub="últimas 24h" />
-                <KpiCard icon="💳" iconBg="#d1fae5" label="Assinantes" value={stats.activeSubscribers} sub="plano não-básico" />
+                <KpiCard icon="📝" iconBg="#fff7ed" label={t("adm_posts")} value={stats.totalPosts} sub={t("adm_total_posts")} />
+                <KpiCard icon="👁️" iconBg="#f3e8ff" label={t("adm_active_stories")} value={stats.activeStories} sub={t("adm_last_24h")} />
+                <KpiCard icon="💳" iconBg="#d1fae5" label={t("adm_subscribers")} value={stats.activeSubscribers} sub={t("adm_non_basic_plan")} />
               </div>
             </div>
 
@@ -453,10 +459,10 @@ export default function AdminDashboard() {
               <div style={{ backgroundColor: "#fff", border: `1px solid ${BORDER}`, borderRadius: 14, padding: 20 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
                   <span style={{ color: GOLD }}>📈</span>
-                  <h3 style={{ fontSize: 14, fontWeight: 700, color: NAVY, margin: 0 }}>Cadastros por dia (30 dias)</h3>
+                  <h3 style={{ fontSize: 14, fontWeight: 700, color: NAVY, margin: 0 }}>{t("adm_growth_chart_title")}</h3>
                 </div>
                 <p style={{ fontSize: 12, color: MUTED, margin: "0 0 14px" }}>
-                  Ponto <span style={{ color: WINE, fontWeight: 700 }}>●</span> = hoje
+                  {t("adm_today_dot").split("●")[0]}<span style={{ color: WINE, fontWeight: 700 }}>●</span>{t("adm_today_dot").split("●")[1]}
                 </p>
                 <AreaLineChart data={growth} />
               </div>
@@ -464,7 +470,7 @@ export default function AdminDashboard() {
               <div style={{ backgroundColor: "#fff", border: `1px solid ${BORDER}`, borderRadius: 14, padding: 20 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 16 }}>
                   <span style={{ color: GOLD }}>🗓️</span>
-                  <h3 style={{ fontSize: 14, fontWeight: 700, color: NAVY, margin: 0 }}>Últimos 7 dias</h3>
+                  <h3 style={{ fontSize: 14, fontWeight: 700, color: NAVY, margin: 0 }}>{t("adm_last_7_table_title")}</h3>
                 </div>
                 <Last7DaysTable growth={growth} />
               </div>
@@ -483,33 +489,33 @@ export default function AdminDashboard() {
                   <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
                     <div style={{ width: 42, height: 42, backgroundColor: "rgba(201,168,76,0.15)", borderRadius: 10, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20 }}>🧠</div>
                     <div>
-                      <div style={{ fontSize: 13, fontWeight: 700, color: "#fff" }}>Créditos de Mercado IA</div>
-                      <div style={{ fontSize: 11, color: "rgba(255,255,255,0.5)" }}>últimos 30 dias</div>
+                      <div style={{ fontSize: 13, fontWeight: 700, color: "#fff" }}>{t("adm_market_credits_title")}</div>
+                      <div style={{ fontSize: 11, color: "rgba(255,255,255,0.5)" }}>{t("adm_last_30d")}</div>
                     </div>
                   </div>
                   <div style={{ display: "flex", gap: 28, flexWrap: "wrap" }}>
                     <div style={{ textAlign: "center" }}>
                       <div style={{ fontSize: 22, fontWeight: 900, color: GOLD }}>{todayTotal}</div>
-                      <div style={{ fontSize: 10, color: "rgba(255,255,255,0.5)", textTransform: "uppercase", letterSpacing: "0.05em" }}>Hoje</div>
+                      <div style={{ fontSize: 10, color: "rgba(255,255,255,0.5)", textTransform: "uppercase", letterSpacing: "0.05em" }}>{t("adm_today_kpi")}</div>
                     </div>
                     <div style={{ textAlign: "center" }}>
                       <div style={{ fontSize: 22, fontWeight: 900, color: "#fff" }}>{total30}</div>
-                      <div style={{ fontSize: 10, color: "rgba(255,255,255,0.5)", textTransform: "uppercase", letterSpacing: "0.05em" }}>Total 30d</div>
+                      <div style={{ fontSize: 10, color: "rgba(255,255,255,0.5)", textTransform: "uppercase", letterSpacing: "0.05em" }}>{t("adm_total_30d")}</div>
                     </div>
                     <div style={{ textAlign: "center" }}>
                       <div style={{ fontSize: 22, fontWeight: 900, color: GOLD }}>{aiTotal}</div>
-                      <div style={{ fontSize: 10, color: "rgba(255,255,255,0.5)", textTransform: "uppercase", letterSpacing: "0.05em" }}>Busca IA</div>
+                      <div style={{ fontSize: 10, color: "rgba(255,255,255,0.5)", textTransform: "uppercase", letterSpacing: "0.05em" }}>{t("adm_search_ai")}</div>
                     </div>
                     <div style={{ textAlign: "center" }}>
                       <div style={{ fontSize: 22, fontWeight: 900, color: "#a5b4fc" }}>{rvTotal}</div>
-                      <div style={{ fontSize: 10, color: "rgba(255,255,255,0.5)", textTransform: "uppercase", letterSpacing: "0.05em" }}>BI Reveal</div>
+                      <div style={{ fontSize: 10, color: "rgba(255,255,255,0.5)", textTransform: "uppercase", letterSpacing: "0.05em" }}>{t("adm_bi_reveal")}</div>
                     </div>
                   </div>
                   <button
                     onClick={() => setLocation("/admin/creditos-mercado")}
                     style={{ padding: "8px 18px", backgroundColor: GOLD, border: "none", borderRadius: 8, cursor: "pointer", fontSize: 12, fontWeight: 700, color: "#fff", whiteSpace: "nowrap" }}
                   >
-                    Ver detalhes →
+                    {t("adm_view_details")}
                   </button>
                 </div>
               );
@@ -520,14 +526,14 @@ export default function AdminDashboard() {
               <div style={{ backgroundColor: "#fff", border: `1px solid ${BORDER}`, borderRadius: 14, padding: 20 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 16 }}>
                   <span style={{ color: GOLD }}>📊</span>
-                  <h3 style={{ fontSize: 14, fontWeight: 700, color: NAVY, margin: 0 }}>Posts por Tipo</h3>
+                  <h3 style={{ fontSize: 14, fontWeight: 700, color: NAVY, margin: 0 }}>{t("adm_posts_by_type")}</h3>
                 </div>
                 <BarChart data={postTypes} />
               </div>
               <div style={{ backgroundColor: "#fff", border: `1px solid ${BORDER}`, borderRadius: 14, padding: 20 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 16 }}>
                   <span style={{ color: GOLD }}>🧩</span>
-                  <h3 style={{ fontSize: 14, fontWeight: 700, color: NAVY, margin: 0 }}>Usuários por Plano</h3>
+                  <h3 style={{ fontSize: 14, fontWeight: 700, color: NAVY, margin: 0 }}>{t("adm_users_by_plan")}</h3>
                 </div>
                 <PlanBreakdownChart data={plans} />
               </div>

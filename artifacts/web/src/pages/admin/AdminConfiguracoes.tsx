@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { AdminShell } from "@/components/layout/AdminShell";
 import { supabase } from "@/lib/supabase";
 
@@ -7,20 +8,21 @@ const NAVY = "#0d1b2a";
 
 interface FeatureFlag {
   key: string;
-  label: string;
-  description: string;
+  labelKey: string;
+  descKey: string;
   icon: string;
   iconBg: string;
   iconColor: string;
 }
 
 const FLAGS: FeatureFlag[] = [
-  { key: "enquetes",   label: "Habilitar Enquetes",            description: "Permite a criação de novos posts do tipo Enquete.",                        icon: "📊", iconBg: "#fef9ee", iconColor: GOLD },
-  { key: "stories",    label: "Habilitar Stories (Momentos)",  description: "Se ativo, a barra de Stories aparecerá no topo do feed para todos os usuários.", icon: "🎬", iconBg: "#fef9ee", iconColor: GOLD },
-  { key: "manutencao", label: "Modo Manutenção",               description: 'Bloqueia o acesso ao app exibindo uma tela de manutenção.',                  icon: "⚠️", iconBg: "#f3f4f6", iconColor: "#6b7280" },
+  { key: "enquetes",   labelKey: "adm_flag_polls",       descKey: "adm_flag_polls_desc",       icon: "📊", iconBg: "#fef9ee", iconColor: GOLD },
+  { key: "stories",    labelKey: "adm_flag_stories",     descKey: "adm_flag_stories_desc",     icon: "🎬", iconBg: "#fef9ee", iconColor: GOLD },
+  { key: "manutencao", labelKey: "adm_flag_maintenance", descKey: "adm_flag_maintenance_desc", icon: "⚠️", iconBg: "#f3f4f6", iconColor: "#6b7280" },
 ];
 
 export default function AdminConfiguracoes() {
+  const { t } = useTranslation();
   const [flags, setFlags] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -32,7 +34,7 @@ export default function AdminConfiguracoes() {
     const keys = FLAGS.map((f) => f.key);
     const { data, error } = await supabase.from("feature_flags").select("key, enabled").in("key", keys);
     if (error) {
-      setLoadError("Erro ao carregar flags: " + error.message);
+      setLoadError(t("adm_flags_load_error") + " " + error.message);
     } else if (data) {
       const map: Record<string, boolean> = {};
       for (const f of FLAGS) {
@@ -65,20 +67,20 @@ export default function AdminConfiguracoes() {
       <div style={{ maxWidth: 960, margin: "0 auto", padding: "24px 16px" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 6 }}>
           <span style={{ fontSize: 22, color: GOLD }}>⚙</span>
-          <h1 style={{ fontSize: 24, fontWeight: 900, color: NAVY, margin: 0 }}>Configurações do Sistema</h1>
+          <h1 style={{ fontSize: 24, fontWeight: 900, color: NAVY, margin: 0 }}>{t("adm_settings_title")}</h1>
         </div>
         <p style={{ fontSize: 14, color: "#8a93a2", margin: "0 0 28px" }}>
-          Gerencie funcionalidades globais do aplicativo sem precisar atualizar o código.
+          {t("adm_settings_desc")}
         </p>
 
         <div style={{ backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 14, padding: 22, marginBottom: 20 }}>
-          <div style={{ fontSize: 15, fontWeight: 800, color: NAVY, marginBottom: 4 }}>Gestão de Funcionalidades (Feature Flags)</div>
+          <div style={{ fontSize: 15, fontWeight: 800, color: NAVY, marginBottom: 4 }}>{t("adm_feature_flags_title")}</div>
           <p style={{ fontSize: 13, color: "#8a93a2", margin: "0 0 20px" }}>
-            Ligue ou desligue módulos inteiros do aplicativo globalmente. As alterações são aplicadas imediatamente para todos os usuários.
+            {t("adm_feature_flags_desc")}
           </p>
 
           {loading ? (
-            <div style={{ textAlign: "center", padding: 40, color: "#aaa" }}>⏳ Carregando...</div>
+            <div style={{ textAlign: "center", padding: 40, color: "#aaa" }}>⏳ {t("adm_loading")}</div>
           ) : loadError ? (
             <div style={{ padding: 14, backgroundColor: "#fef2f2", border: "1px solid #fca5a5", borderRadius: 10, color: "#dc2626", fontSize: 13 }}>{loadError}</div>
           ) : (
@@ -92,8 +94,8 @@ export default function AdminConfiguracoes() {
                     {flag.icon}
                   </div>
                   <div style={{ flex: 1 }}>
-                    <div style={{ fontSize: 14, fontWeight: 600, color: NAVY, marginBottom: 4 }}>{flag.label}</div>
-                    <div style={{ fontSize: 12, color: "#8a93a2", lineHeight: 1.5 }}>{flag.description}</div>
+                    <div style={{ fontSize: 14, fontWeight: 600, color: NAVY, marginBottom: 4 }}>{t(flag.labelKey)}</div>
+                    <div style={{ fontSize: 12, color: "#8a93a2", lineHeight: 1.5 }}>{t(flag.descKey)}</div>
                   </div>
                   <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4, flexShrink: 0 }}>
                     {toggling === flag.key ? (
@@ -139,10 +141,10 @@ export default function AdminConfiguracoes() {
         </div>
 
         <div style={{ backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 14, padding: 22 }}>
-          <div style={{ fontSize: 15, fontWeight: 800, color: NAVY, marginBottom: 14 }}>ℹ Informações</div>
+          <div style={{ fontSize: 15, fontWeight: 800, color: NAVY, marginBottom: 14 }}>{t("adm_info_title")}</div>
           {[
             { bold: "Feature Flags", text: "permitem controlar funcionalidades sem deploy." },
-            { bold: "Modo Manutenção", text: 'exibe uma tela de "Voltamos já" para todos os usuários não-admin.' },
+            { bold: t("adm_flag_maintenance"), text: 'exibe uma tela de "Voltamos já" para todos os usuários não-admin.' },
             { bold: "Alterações", text: "são instantâneas e afetam todos os usuários ativos." },
           ].map((item, i) => (
             <div key={i} style={{ display: "flex", gap: 8, alignItems: "flex-start", marginBottom: 10 }}>

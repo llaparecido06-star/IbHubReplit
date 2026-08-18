@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
+import { useTranslation } from "react-i18next";
+import { fmtNumber, fmtDate } from "@/lib/formatLocale";
 import { useAuth } from "@/context/AuthContext";
 import { AppShell } from "@/components/layout/AppShell";
 import {
@@ -21,13 +23,15 @@ const NAVY = "#0d1b2a";
 type FilterKey = "todos" | "adega" | "consumido" | "presenteado" | "wishlist";
 type WineStatus = "adega" | "consumido" | "presenteado" | "wishlist";
 
-const FILTER_OPTIONS = [
-  { key: "todos" as FilterKey, label: "Todos" },
-  { key: "adega" as FilterKey, label: "Na Adega" },
-  { key: "consumido" as FilterKey, label: "Consumido" },
-  { key: "presenteado" as FilterKey, label: "Presenteado" },
-  { key: "wishlist" as FilterKey, label: "Wishlist" },
-];
+function getFilterOptions(t: (key: string) => string) {
+  return [
+    { key: "todos" as FilterKey,       label: t("wine_pg_filter_all") },
+    { key: "adega" as FilterKey,       label: t("wine_pg_filter_adega") },
+    { key: "consumido" as FilterKey,   label: t("wine_pg_filter_consumido") },
+    { key: "presenteado" as FilterKey, label: t("wine_pg_filter_presenteado") },
+    { key: "wishlist" as FilterKey,    label: t("wine_pg_filter_wishlist") },
+  ];
+}
 
 const statusColors: Record<WineStatus, { bg: string; color: string }> = {
   adega: { bg: `${GOLD}18`, color: GOLD },
@@ -40,13 +44,15 @@ const statusColors: Record<WineStatus, { bg: string; color: string }> = {
 
 // ─── PORTFOLIO MANAGER (Company Mode) ────────────────────────────────────────
 
-const CATEGORIES = [
-  { key: "todos",      label: "Todos",      icon: "📦" },
-  { key: "vinho",      label: "Vinho",      icon: "🍷" },
-  { key: "produto",    label: "Produto",    icon: "🧴" },
-  { key: "acessorio",  label: "Acessório",  icon: "🎁" },
-  { key: "servico",    label: "Serviço",    icon: "🛎️" },
-];
+function getCategories(t: (key: string) => string) {
+  return [
+    { key: "todos",     label: t("wine_pg_type_all"),       icon: "📦" },
+    { key: "vinho",     label: t("wine_pg_type_wine"),      icon: "🍷" },
+    { key: "produto",   label: t("wine_pg_type_product"),   icon: "🧴" },
+    { key: "acessorio", label: t("wine_pg_type_accessory"), icon: "🎁" },
+    { key: "servico",   label: t("wine_pg_type_service"),   icon: "🛎️" },
+  ];
+}
 
 const CAT_COLORS: Record<string, string> = {
   vinho:     "#722f37",
@@ -63,6 +69,8 @@ const emptyProductForm = () => ({
 });
 
 function PortfolioManager({ company, userId }: { company: ActiveCompany; userId: string }) {
+  const { t } = useTranslation();
+  const CATEGORIES = getCategories(t);
   const [products, setProducts]   = useState<CompanyProduct[]>([]);
   const [loading, setLoading]     = useState(true);
   const [catFilter, setCatFilter] = useState("todos");
@@ -152,7 +160,7 @@ function PortfolioManager({ company, userId }: { company: ActiveCompany; userId:
   };
 
   const handleDelete = async (id: string, name: string) => {
-    if (!confirm(`Remover "${name}" do portifólio?`)) return;
+    if (!confirm(t("adega_portfolio_remove_confirm", { name }))) return;
     await deleteCompanyProduct(id);
     load();
   };
@@ -178,26 +186,26 @@ function PortfolioManager({ company, userId }: { company: ActiveCompany; userId:
           : <div style={{ width: 48, height: 48, borderRadius: "50%", backgroundColor: GOLD, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, fontWeight: 800, color: "#fff", flexShrink: 0 }}>{company.name[0]}</div>
         }
         <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: GOLD, letterSpacing: 0.5, textTransform: "uppercase" }}>Modo Empresa</div>
-          <h1 style={{ fontSize: 20, fontWeight: 900, color: NAVY, margin: "2px 0 0" }}>Portifólio de {company.name}</h1>
-          <p style={{ fontSize: 13, color: "#8a93a2", margin: 0 }}>Gerencie seus vinhos, produtos, acessórios e serviços</p>
+          <div style={{ fontSize: 11, fontWeight: 700, color: GOLD, letterSpacing: 0.5, textTransform: "uppercase" }}>{t("adega_company_mode_label")}</div>
+          <h1 style={{ fontSize: 20, fontWeight: 900, color: NAVY, margin: "2px 0 0" }}>{t("adega_portfolio_title", { name: company.name })}</h1>
+          <p style={{ fontSize: 13, color: "#8a93a2", margin: 0 }}>{t("adega_portfolio_sub")}</p>
         </div>
         <button onClick={openAdd} style={{ backgroundColor: GOLD, color: "#fff", fontWeight: 800, fontSize: 13, border: "none", borderRadius: 10, padding: "10px 18px", cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 }}>
-          + Adicionar
+          {t("adega_portfolio_add_btn")}
         </button>
       </div>
 
       {/* DB error */}
       {dbError && (
         <div style={{ marginBottom: 16, backgroundColor: "#fff7ed", border: "1px solid #fdba74", borderRadius: 12, padding: "14px 18px", fontSize: 13, color: "#9a3412" }}>
-          <strong>⚠️ Tabela não encontrada.</strong> Execute a migração <code>company_products</code> no Supabase SQL Editor para ativar o portifólio de empresa.
+          <strong>{t("adega_portfolio_db_error")}</strong>
         </div>
       )}
 
       {/* Search */}
       <div style={{ position: "relative", marginBottom: 12 }}>
         <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)" }}>🔍</span>
-        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar no portifólio..." style={{ ...pstyle, paddingLeft: 38 }} />
+        <input value={search} onChange={e => setSearch(e.target.value)} placeholder={t("wine_pg_search_portfolio")} style={{ ...pstyle, paddingLeft: 38 }} />
       </div>
 
       {/* Category filter */}
@@ -220,14 +228,14 @@ function PortfolioManager({ company, userId }: { company: ActiveCompany; userId:
 
       {/* Product grid */}
       {loading ? (
-        <div style={{ textAlign: "center", padding: 60, color: "#8a93a2" }}>⏳ Carregando portifólio...</div>
+        <div style={{ textAlign: "center", padding: 60, color: "#8a93a2" }}>{t("adega_portfolio_loading")}</div>
       ) : filtered.length === 0 ? (
         <div style={{ textAlign: "center", padding: 60, backgroundColor: "#fff", borderRadius: 14, border: "1px solid #e8eaed" }}>
           <div style={{ fontSize: 48, marginBottom: 12 }}>📦</div>
-          <h3 style={{ color: NAVY, margin: "0 0 8px" }}>Portifólio vazio</h3>
-          <p style={{ color: "#8a93a2", fontSize: 14, margin: "0 0 16px" }}>Adicione seus vinhos, produtos, acessórios e serviços</p>
+          <h3 style={{ color: NAVY, margin: "0 0 8px" }}>{t("adega_portfolio_empty_title")}</h3>
+          <p style={{ color: "#8a93a2", fontSize: 14, margin: "0 0 16px" }}>{t("adega_portfolio_empty_sub")}</p>
           <button onClick={openAdd} style={{ padding: "10px 24px", backgroundColor: GOLD, color: "#fff", border: "none", borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: "pointer" }}>
-            + Adicionar primeiro item
+            {t("adega_portfolio_add_first")}
           </button>
         </div>
       ) : (
@@ -255,7 +263,7 @@ function PortfolioManager({ company, userId }: { company: ActiveCompany; userId:
                   {p.price && <div style={{ fontSize: 15, fontWeight: 800, color: GOLD }}>R$ {p.price}</div>}
                   <div style={{ display: "flex", gap: 8, marginTop: "auto", paddingTop: 8, borderTop: "1px solid #f0f0eb" }}>
                     <button onClick={() => openEdit(p)} style={{ flex: 1, padding: "7px 0", backgroundColor: "#f5f5f0", border: "none", borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: "pointer", color: NAVY }}>
-                      ✏️ Editar
+                      {t("adega_portfolio_edit_btn")}
                     </button>
                     <button onClick={() => handleDelete(p.id, p.name)} style={{ padding: "7px 12px", backgroundColor: "#fff0f0", border: "none", borderRadius: 8, fontSize: 13, cursor: "pointer", color: "#e53e3e" }}>
                       🗑️
@@ -273,13 +281,13 @@ function PortfolioManager({ company, userId }: { company: ActiveCompany; userId:
         <div style={{ position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.45)", zIndex: 1000, display: "flex", alignItems: "flex-end", justifyContent: "center" }} onClick={closeModal}>
           <div style={{ backgroundColor: "#fff", borderRadius: "22px 22px 0 0", width: "100%", maxWidth: 560, maxHeight: "92vh", overflowY: "auto" }} onClick={e => e.stopPropagation()}>
             <div style={{ padding: "22px 24px", borderBottom: "1px solid #e8eaed", display: "flex", justifyContent: "space-between", alignItems: "center", position: "sticky", top: 0, backgroundColor: "#fff", zIndex: 1 }}>
-              <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: NAVY }}>{editingId ? "Editar item" : "Adicionar ao Portifólio"}</h2>
+              <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: NAVY }}>{editingId ? t("wine_pg_edit_item") : t("wine_pg_add_item")}</h2>
               <button onClick={closeModal} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 20, color: "#aaa" }}>✕</button>
             </div>
             <div style={{ padding: "22px 24px 40px", display: "flex", flexDirection: "column", gap: 14 }}>
               {/* Category */}
               <div>
-                <label style={{ fontSize: 13, fontWeight: 700, color: NAVY, display: "block", marginBottom: 8 }}>Tipo *</label>
+                <label style={{ fontSize: 13, fontWeight: 700, color: NAVY, display: "block", marginBottom: 8 }}>{t("adega_portfolio_type_label")}</label>
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                   {CATEGORIES.filter(c => c.key !== "todos").map(c => (
                     <button key={c.key} onClick={() => setForm(f => ({ ...f, category: c.key }))} style={{
@@ -294,27 +302,27 @@ function PortfolioManager({ company, userId }: { company: ActiveCompany; userId:
               </div>
 
               {/* Name */}
-              <input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="Nome do item *" style={pstyle} />
+              <input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder={t("wine_pg_item_name_placeholder")} style={pstyle} />
 
               {/* Description */}
-              <textarea value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} placeholder="Descrição (opcional)" rows={3} style={{ ...pstyle, resize: "vertical" }} />
+              <textarea value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} placeholder={t("wine_pg_item_desc_placeholder")} rows={3} style={{ ...pstyle, resize: "vertical" }} />
 
               {/* Price */}
-              <input value={form.price} onChange={e => setForm(f => ({ ...f, price: e.target.value }))} placeholder="Preço (ex: 89,90)" style={pstyle} />
+              <input value={form.price} onChange={e => setForm(f => ({ ...f, price: e.target.value }))} placeholder={t("wine_pg_item_price_placeholder")} style={pstyle} />
 
               {/* Photo */}
               <div>
-                <label style={{ fontSize: 13, fontWeight: 700, color: NAVY, display: "block", marginBottom: 8 }}>Foto</label>
+                <label style={{ fontSize: 13, fontWeight: 700, color: NAVY, display: "block", marginBottom: 8 }}>{t("adega_portfolio_photo_label")}</label>
                 <input ref={imgRef} type="file" accept="image/*" style={{ display: "none" }} onChange={handleImageChange} />
                 {imagePreview ? (
                   <div style={{ position: "relative", display: "inline-block" }}>
                     <img src={imagePreview} alt="preview" style={{ width: "100%", maxHeight: 220, objectFit: "cover", borderRadius: 10, display: "block" }} />
                     <button onClick={() => { setImageFile(null); setImagePreview(null); }} style={{ position: "absolute", top: 8, right: 8, background: "rgba(0,0,0,0.5)", border: "none", borderRadius: "50%", width: 28, height: 28, cursor: "pointer", color: "#fff", fontSize: 14, display: "flex", alignItems: "center", justifyContent: "center" }}>✕</button>
-                    <button onClick={() => imgRef.current?.click()} style={{ marginTop: 8, padding: "6px 14px", backgroundColor: "#f5f5f0", border: "none", borderRadius: 8, fontSize: 13, cursor: "pointer", width: "100%", color: NAVY }}>Trocar foto</button>
+                    <button onClick={() => imgRef.current?.click()} style={{ marginTop: 8, padding: "6px 14px", backgroundColor: "#f5f5f0", border: "none", borderRadius: 8, fontSize: 13, cursor: "pointer", width: "100%", color: NAVY }}>{t("adega_portfolio_change_photo")}</button>
                   </div>
                 ) : (
                   <button onClick={() => imgRef.current?.click()} style={{ width: "100%", padding: "24px", border: "2px dashed #e8eaed", borderRadius: 10, backgroundColor: "#fafaf8", cursor: "pointer", fontSize: 14, color: "#8a93a2", textAlign: "center" }}>
-                    📷 Clique para adicionar foto
+                    {t("adega_portfolio_add_photo")}
                   </button>
                 )}
               </div>
@@ -323,7 +331,7 @@ function PortfolioManager({ company, userId }: { company: ActiveCompany; userId:
                 padding: "14px 0", backgroundColor: !form.name.trim() || saving ? "#ccc" : GOLD, color: "#fff",
                 border: "none", borderRadius: 12, fontSize: 15, fontWeight: 800, cursor: !form.name.trim() || saving ? "not-allowed" : "pointer", marginTop: 4,
               }}>
-                {saving ? "Salvando..." : editingId ? "✓ Atualizar item" : "✓ Salvar no portifólio"}
+                {saving ? t("wine_pg_saving") : editingId ? t("wine_pg_save_update") : t("wine_pg_save_add")}
               </button>
             </div>
           </div>
@@ -336,7 +344,9 @@ function PortfolioManager({ company, userId }: { company: ActiveCompany; userId:
 // ─── WINE CELLAR (Personal Mode) ─────────────────────────────────────────────
 
 export default function AdegaPage() {
+  const { t, i18n } = useTranslation();
   const { user, activeCompany } = useAuth();
+  const FILTER_OPTIONS = getFilterOptions(t);
 
   const [wines, setWines] = useState<WineEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -364,7 +374,7 @@ export default function AdegaPage() {
   };
 
   const handleDelete = async (id: string, name: string) => {
-    if (!confirm(`Remover "${name}" da adega?`)) return;
+    if (!confirm(t("adega_cellar_remove_confirm", { name }))) return;
     const ok = await deleteWineEntry(id);
     if (ok) setWines((prev) => prev.filter((w) => w.id !== id));
   };
@@ -416,8 +426,8 @@ export default function AdegaPage() {
         {/* Header */}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 24 }}>
           <div>
-            <h1 style={{ fontSize: 24, fontWeight: 900, color: NAVY, margin: 0 }}>🍷 Adega</h1>
-            <p style={{ fontSize: 14, color: "#8a93a2", margin: "4px 0 0" }}>Gerencie seu inventário de vinhos</p>
+            <h1 style={{ fontSize: 24, fontWeight: 900, color: NAVY, margin: 0 }}>🍷 {t("wine_pg_cellar_title")}</h1>
+            <p style={{ fontSize: 14, color: "#8a93a2", margin: "4px 0 0" }}>{t("wine_pg_cellar_sub")}</p>
           </div>
           <button
             onClick={() => setShowForm(true)}
@@ -432,15 +442,15 @@ export default function AdegaPage() {
               fontWeight: 700,
               cursor: "pointer",
             }}
-          >+ Adicionar</button>
+          >+ {t("wine_pg_add_btn")}</button>
         </div>
 
         {/* KPI row */}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 14, marginBottom: 16 }}>
           {[
-            { icon: "🍷", label: "Na Adega", val: counts.adega, color: GOLD },
-            { icon: "☕", label: "Consumidos", val: counts.consumido, color: "#8a93a2" },
-            { icon: "⭐", label: "Wishlist", val: counts.wishlist, color: "#f59e0b" },
+            { icon: "🍷", label: t("wine_pg_kpi_cellar"), val: counts.adega, color: GOLD },
+            { icon: "☕", label: t("wine_pg_kpi_consumed"), val: counts.consumido, color: "#8a93a2" },
+            { icon: "⭐", label: t("wine_pg_kpi_wishlist"), val: counts.wishlist, color: "#f59e0b" },
           ].map((k) => (
             <div key={k.label} style={{ backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 14, padding: 18, textAlign: "center" }}>
               <div style={{ fontSize: 28, marginBottom: 4 }}>{k.icon}</div>
@@ -455,7 +465,7 @@ export default function AdegaPage() {
           <div style={{ backgroundColor: `${GOLD}14`, border: `1px solid ${GOLD}40`, borderRadius: 12, padding: "12px 16px", display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
             <span>📈</span>
             <span style={{ fontSize: 14, color: NAVY }}>
-              Valor estimado da adega: <strong style={{ color: GOLD }}>R$ {cellarValue.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+              {t("wine_pg_cellar_value")}: <strong style={{ color: GOLD }}>R$ {fmtNumber(cellarValue, { minimumFractionDigits: 2, maximumFractionDigits: 2 }, i18n.language)}</strong>
             </span>
           </div>
         )}
@@ -464,8 +474,8 @@ export default function AdegaPage() {
             <span>⏰</span>
             <span style={{ fontSize: 14, color: "#b45309" }}>
               {winesNearWindow.length === 1
-                ? `"${winesNearWindow[0].name}" está na janela ideal de consumo!`
-                : `${winesNearWindow.length} vinhos na janela ideal de consumo — hora de abrir!`}
+                ? t("wine_pg_drink_window_one", { name: winesNearWindow[0].name })
+                : t("wine_pg_drink_window_many", { count: winesNearWindow.length })}
             </span>
           </div>
         )}
@@ -476,7 +486,7 @@ export default function AdegaPage() {
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar vinhos..."
+            placeholder={t("wine_pg_search_placeholder")}
             style={{
               width: "100%",
               padding: "10px 12px 10px 38px",
@@ -512,15 +522,15 @@ export default function AdegaPage() {
 
         {/* Wine list */}
         {loading ? (
-          <div style={{ textAlign: "center", padding: 60 }}>⏳ Carregando...</div>
+          <div style={{ textAlign: "center", padding: 60 }}>⏳ {t("wine_pg_loading")}</div>
         ) : filtered.length === 0 ? (
           <div style={{ textAlign: "center", padding: 60, backgroundColor: "#fff", borderRadius: 14, border: "1px solid #e8eaed" }}>
             <div style={{ fontSize: 48, marginBottom: 12 }}>🍷</div>
-            <h3 style={{ color: NAVY, margin: "0 0 8px" }}>Sua adega está vazia</h3>
+            <h3 style={{ color: NAVY, margin: "0 0 8px" }}>{t("wine_pg_empty_title")}</h3>
             <button
               onClick={() => setShowForm(true)}
               style={{ padding: "10px 24px", backgroundColor: GOLD, color: "#fff", border: "none", borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: "pointer" }}
-            >+ Adicionar primeiro vinho</button>
+            >+ {t("wine_pg_add_first")}</button>
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -559,7 +569,7 @@ export default function AdegaPage() {
                         {wine.region && <span>📍 {wine.region}</span>}
                         <span>📦 {wine.qty}x</span>
                         {wine.price != null && <span style={{ color: GOLD, fontWeight: 700 }}>R$ {Number(wine.price).toFixed(2)}</span>}
-                        {wine.drink_by && <span>⏰ Beber até: {new Date(wine.drink_by).toLocaleDateString("pt-BR")}</span>}
+                        {wine.drink_by && <span>⏰ {t("adega_drink_by", { date: fmtDate(wine.drink_by, {}, i18n.language) })}</span>}
                       </div>
                       {wine.rating > 0 && (
                         <div style={{ display: "flex", gap: 2, marginTop: 7 }}>
@@ -576,12 +586,12 @@ export default function AdegaPage() {
                       <button
                         onClick={() => startEdit(wine)}
                         style={{ background: "none", border: "none", cursor: "pointer", fontSize: 15, color: "#8a93a2" }}
-                        title="Editar"
+                        title={t("wine_pg_edit_btn")}
                       >✏️</button>
                       <button
                         onClick={() => handleDelete(wine.id, wine.name)}
                         style={{ background: "none", border: "none", cursor: "pointer", fontSize: 15, color: "#ccc" }}
-                        title="Remover"
+                        title={t("wine_pg_remove_btn")}
                       >🗑️</button>
                     </div>
                   </div>

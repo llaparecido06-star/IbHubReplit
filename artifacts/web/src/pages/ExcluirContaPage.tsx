@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
@@ -7,6 +8,7 @@ const gold = "#c9a84c";
 const danger = "#dc2626";
 
 export default function ExcluirContaPage() {
+  const { t } = useTranslation();
   const { session, signIn, signOut } = useAuth();
   const [, navigate] = useLocation();
 
@@ -40,12 +42,12 @@ export default function ExcluirContaPage() {
       });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        throw new Error(body.error || "Erro ao excluir conta.");
+        throw new Error(body.error || t("delete_acct_error"));
       }
       setDeleted(true);
       await signOut();
     } catch (err) {
-      setDeleteError(err instanceof Error ? err.message : "Erro inesperado.");
+      setDeleteError(err instanceof Error ? err.message : t("delete_acct_unexpected"));
     } finally {
       setDeleting(false);
     }
@@ -66,7 +68,7 @@ export default function ExcluirContaPage() {
           fontSize: 13, color: "rgba(255,255,255,0.5)", textDecoration: "none",
           marginLeft: "auto", display: "flex", alignItems: "center", gap: 6,
         }}>
-          ← Voltar
+          ← {t("excluir_conta_back")}
         </Link>
       </header>
 
@@ -81,9 +83,9 @@ export default function ExcluirContaPage() {
             boxShadow: "0 1px 4px rgba(0,0,0,0.08)",
           }}>
             <div style={{ fontSize: 48, marginBottom: 16 }}>✓</div>
-            <h2 style={{ color: navy, margin: "0 0 12px", fontSize: 22 }}>Conta excluída</h2>
+            <h2 style={{ color: navy, margin: "0 0 12px", fontSize: 22 }}>{t("excluir_conta_deleted_title")}</h2>
             <p style={{ color: "#555", lineHeight: 1.6, margin: "0 0 24px" }}>
-              Sua conta e todos os seus dados foram removidos permanentemente do ibhub.
+              {t("excluir_conta_deleted_desc")}
             </p>
             <Link href="/" style={{
               display: "inline-block",
@@ -95,18 +97,17 @@ export default function ExcluirContaPage() {
               fontSize: 14,
               fontWeight: 600,
             }}>
-              Voltar ao início
+              {t("excluir_conta_back_home")}
             </Link>
           </div>
         ) : (
           <>
             <div style={{ marginBottom: 32 }}>
               <h1 style={{ color: navy, fontSize: 26, fontWeight: 700, margin: "0 0 8px" }}>
-                Excluir minha conta
+                {t("excluir_conta_title")}
               </h1>
               <p style={{ color: "#666", lineHeight: 1.6, margin: 0 }}>
-                Esta ação é <strong>permanente e irreversível</strong>. Todos os seus dados serão
-                apagados definitivamente do ibhub.
+                {t("excluir_conta_warning")}
               </p>
             </div>
 
@@ -118,13 +119,13 @@ export default function ExcluirContaPage() {
               marginBottom: 28,
             }}>
               <p style={{ color: "#7f1d1d", margin: 0, fontSize: 14, lineHeight: 1.7 }}>
-                Ao excluir sua conta, serão removidos permanentemente:
+                {t("excluir_conta_items_intro")}
               </p>
               <ul style={{ color: "#7f1d1d", margin: "8px 0 0 0", paddingLeft: 20, fontSize: 14, lineHeight: 1.8 }}>
-                <li>Seu perfil, foto e informações pessoais</li>
-                <li>Suas publicações, comentários e curtidas</li>
-                <li>Suas conexões e mensagens</li>
-                <li>Suas inscrições em eventos e cursos</li>
+                <li>{t("excluir_conta_item1")}</li>
+                <li>{t("excluir_conta_item2")}</li>
+                <li>{t("excluir_conta_item3")}</li>
+                <li>{t("excluir_conta_item4")}</li>
               </ul>
             </div>
 
@@ -136,12 +137,12 @@ export default function ExcluirContaPage() {
                 boxShadow: "0 1px 4px rgba(0,0,0,0.08)",
               }}>
                 <h2 style={{ color: navy, fontSize: 17, fontWeight: 600, margin: "0 0 20px" }}>
-                  Entre na sua conta para continuar
+                  {t("excluir_conta_login_title")}
                 </h2>
                 <form onSubmit={handleLogin}>
                   <div style={{ marginBottom: 16 }}>
                     <label style={{ display: "block", fontSize: 13, color: "#555", marginBottom: 6, fontWeight: 500 }}>
-                      E-mail
+                      {t("excluir_conta_email_label")}
                     </label>
                     <input
                       type="email"
@@ -158,7 +159,7 @@ export default function ExcluirContaPage() {
                   </div>
                   <div style={{ marginBottom: 20 }}>
                     <label style={{ display: "block", fontSize: 13, color: "#555", marginBottom: 6, fontWeight: 500 }}>
-                      Senha
+                      {t("excluir_conta_password_label")}
                     </label>
                     <input
                       type="password"
@@ -188,7 +189,7 @@ export default function ExcluirContaPage() {
                       opacity: loginLoading ? 0.7 : 1,
                     }}
                   >
-                    {loginLoading ? "Entrando…" : "Entrar"}
+                    {loginLoading ? t("delete_acct_logging_in") : t("delete_acct_login_btn")}
                   </button>
                 </form>
               </div>
@@ -200,13 +201,13 @@ export default function ExcluirContaPage() {
                 boxShadow: "0 1px 4px rgba(0,0,0,0.08)",
               }}>
                 <p style={{ color: "#555", fontSize: 14, margin: "0 0 20px", lineHeight: 1.6 }}>
-                  Você está conectado como <strong>{session.user?.email}</strong>.
+                  {t("excluir_conta_logged_as")} <strong>{session.user?.email}</strong>.
                 </p>
 
                 {!confirmed ? (
                   <>
                     <p style={{ color: "#555", fontSize: 14, margin: "0 0 20px", lineHeight: 1.6 }}>
-                      Para confirmar a exclusão permanente da sua conta, marque a opção abaixo:
+                      {t("excluir_conta_confirm_intro")}
                     </p>
                     <label style={{ display: "flex", alignItems: "flex-start", gap: 12, cursor: "pointer", marginBottom: 24 }}>
                       <input
@@ -216,8 +217,7 @@ export default function ExcluirContaPage() {
                         style={{ marginTop: 2, width: 16, height: 16, accentColor: danger, flexShrink: 0 }}
                       />
                       <span style={{ fontSize: 14, color: "#333", lineHeight: 1.6 }}>
-                        Entendo que esta ação é <strong>permanente e irreversível</strong> e que todos os
-                        meus dados serão excluídos definitivamente.
+                        {t("excluir_conta_confirm_check")}
                       </span>
                     </label>
                     <button
@@ -230,13 +230,13 @@ export default function ExcluirContaPage() {
                         cursor: "not-allowed",
                       }}
                     >
-                      Excluir minha conta permanentemente
+                      {t("delete_acct_confirm_btn")}
                     </button>
                   </>
                 ) : (
                   <>
                     <p style={{ color: "#555", fontSize: 14, margin: "0 0 20px", lineHeight: 1.6 }}>
-                      Confirme abaixo para excluir permanentemente a conta <strong>{session.user?.email}</strong>.
+                      {t("excluir_conta_confirm_again")} <strong>{session.user?.email}</strong>.
                     </p>
                     {deleteError && (
                       <p style={{ color: danger, fontSize: 13, margin: "0 0 16px" }}>{deleteError}</p>
@@ -254,7 +254,7 @@ export default function ExcluirContaPage() {
                         marginBottom: 12,
                       }}
                     >
-                      {deleting ? "Excluindo…" : "Excluir minha conta permanentemente"}
+                      {deleting ? t("delete_acct_deleting") : t("delete_acct_confirm_btn")}
                     </button>
                     <button
                       onClick={() => setConfirmed(false)}
@@ -267,7 +267,7 @@ export default function ExcluirContaPage() {
                         cursor: "pointer",
                       }}
                     >
-                      Cancelar
+                      {t("delete_acct_cancel_btn")}
                     </button>
                   </>
                 )}
@@ -275,7 +275,7 @@ export default function ExcluirContaPage() {
             )}
 
             <p style={{ color: "#999", fontSize: 12, textAlign: "center", marginTop: 24, lineHeight: 1.6 }}>
-              Tem dúvidas? Entre em contato:{" "}
+              {t("excluir_conta_contact")}{" "}
               <a href="mailto:atendimento@idealbi.com.br" style={{ color: gold }}>
                 atendimento@idealbi.com.br
               </a>

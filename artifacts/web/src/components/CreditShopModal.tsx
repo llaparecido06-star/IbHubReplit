@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { getCachedSession } from "@/lib/supabase";
+import { fmtBRL } from "@/lib/formatLocale";
 
 const GOLD   = "#c9a84c";
 const NAVY   = "#0d1b2a";
@@ -20,11 +22,8 @@ interface Props {
   onClose: () => void;
 }
 
-function fmtBRL(centavos: number): string {
-  return (centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-}
-
 export function CreditShopModal({ onClose }: Props) {
+  const { t, i18n } = useTranslation();
   const apiBase = (import.meta.env.VITE_API_URL as string | undefined) ?? `${window.location.origin}/api`;
   const [packages, setPackages] = useState<CreditPackage[]>([]);
   const [loading, setLoading]   = useState(true);
@@ -44,12 +43,12 @@ export function CreditShopModal({ onClose }: Props) {
           const list = Array.isArray(data) ? (data as CreditPackage[]) : [];
           setPackages(list);
           if (list.length > 0) setSelected(list[0].id);
-          if (!Array.isArray(data)) setError("Não foi possível carregar os pacotes.");
+          if (!Array.isArray(data)) setError(t("credit_shop_err_load"));
         })
-        .catch(() => setError("Não foi possível carregar os pacotes."))
+        .catch(() => setError(t("credit_shop_err_load")))
         .finally(() => setLoading(false));
     });
-  }, [apiBase]);
+  }, [apiBase, t]);
 
   const handleBuy = async () => {
     const pkg = packages.find(p => p.id === selected);
@@ -59,7 +58,7 @@ export function CreditShopModal({ onClose }: Props) {
     try {
       const session = await getCachedSession();
       if (!session?.access_token) {
-        setError("Sessão expirada. Faça login novamente.");
+        setError(t("credit_shop_err_session"));
         return;
       }
       const res = await fetch(`${apiBase}/stripe/create-credit-checkout-session`, {
@@ -72,12 +71,12 @@ export function CreditShopModal({ onClose }: Props) {
       });
       const data = await res.json() as { url?: string; error?: string };
       if (!res.ok || !data.url) {
-        setError(data.error ?? "Erro ao iniciar pagamento.");
+        setError(data.error ?? t("credit_shop_err_payment"));
         return;
       }
       window.location.href = data.url;
     } catch {
-      setError("Erro ao processar. Tente novamente.");
+      setError(t("credit_shop_err_process"));
     } finally {
       setBuying(null);
     }
@@ -95,8 +94,8 @@ export function CreditShopModal({ onClose }: Props) {
         {/* Header */}
         <div style={{ padding: "20px 24px 16px", borderBottom: `1px solid ${BORDER}`, display: "flex", alignItems: "center", justifyContent: "space-between", flexShrink: 0 }}>
           <div>
-            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 900, color: NAVY }}>⚡ Comprar Créditos Avulsos</h2>
-            <p style={{ margin: "4px 0 0", fontSize: 12, color: MUTED }}>Não expiram e somam ao seu saldo atual</p>
+            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 900, color: NAVY }}>{t("credit_shop_title")}</h2>
+            <p style={{ margin: "4px 0 0", fontSize: 12, color: MUTED }}>{t("credit_shop_subtitle")}</p>
           </div>
           <button onClick={onClose} style={{ background: "none", border: "none", fontSize: 22, cursor: "pointer", color: MUTED, lineHeight: 1, padding: 4 }}>×</button>
         </div>
@@ -104,7 +103,7 @@ export function CreditShopModal({ onClose }: Props) {
         {/* Package grid */}
         <div style={{ overflowY: "auto", padding: "20px 20px 0", flexGrow: 1 }}>
           {loading ? (
-            <div style={{ textAlign: "center", padding: "40px 0", color: MUTED, fontSize: 14 }}>⏳ Carregando pacotes…</div>
+            <div style={{ textAlign: "center", padding: "40px 0", color: MUTED, fontSize: 14 }}>{t("credit_shop_loading")}</div>
           ) : error && packages.length === 0 ? (
             <div style={{ padding: 16, backgroundColor: "#fef2f2", borderRadius: 10, color: "#dc2626", fontSize: 13 }}>{error}</div>
           ) : (
@@ -136,23 +135,23 @@ export function CreditShopModal({ onClose }: Props) {
                     <div style={{ fontSize: 13, fontWeight: 800, color: NAVY, marginBottom: 8, paddingRight: isSelected ? 22 : 0 }}>{pkg.label}</div>
 
                     {/* Price */}
-                    <div style={{ fontSize: 20, fontWeight: 900, color: NAVY, marginBottom: 10 }}>{fmtBRL(pkg.price_brl)}</div>
+                    <div style={{ fontSize: 20, fontWeight: 900, color: NAVY, marginBottom: 10 }}>{fmtBRL(pkg.price_brl, i18n.language)}</div>
 
                     {/* Credit badges */}
                     <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
                       {(pkg.ia_credits > 0) && (
                         <span style={{ fontSize: 11, fontWeight: 700, color: "#d946ef", backgroundColor: "#fdf4ff", padding: "3px 8px", borderRadius: 20, display: "inline-block" }}>
-                          🧠 {pkg.ia_credits} IA de Mercado
+                          {t("credit_shop_badge_ia", { count: pkg.ia_credits })}
                         </span>
                       )}
                       {(!pkg.ia_credits && pkg.ai_credits > 0) && (
                         <span style={{ fontSize: 11, fontWeight: 700, color: GOLD, backgroundColor: `${GOLD}15`, padding: "3px 8px", borderRadius: 20, display: "inline-block" }}>
-                          ⚡ {pkg.ai_credits} créditos IA
+                          {t("credit_shop_badge_ai", { count: pkg.ai_credits })}
                         </span>
                       )}
                       {pkg.revelation_credits > 0 && (
                         <span style={{ fontSize: 11, fontWeight: 700, color: "#059669", backgroundColor: "#f0fdf4", padding: "3px 8px", borderRadius: 20, display: "inline-block" }}>
-                          🔓 {pkg.revelation_credits} revelações
+                          {t("credit_shop_badge_revelation", { count: pkg.revelation_credits })}
                         </span>
                       )}
                     </div>
@@ -176,13 +175,19 @@ export function CreditShopModal({ onClose }: Props) {
                   <div style={{ fontSize: 13, fontWeight: 700, color: NAVY }}>{selectedPkg.label}</div>
                   <div style={{ fontSize: 12, color: MUTED, marginTop: 2 }}>
                     {[
-                      selectedPkg.ia_credits > 0 ? `${selectedPkg.ia_credits} IA de Mercado` : selectedPkg.ai_credits > 0 ? `${selectedPkg.ai_credits} créditos IA` : null,
-                      selectedPkg.revelation_credits > 0 ? `${selectedPkg.revelation_credits} revelações` : null,
+                      selectedPkg.ia_credits > 0
+                        ? t("credit_shop_ia_summary", { count: selectedPkg.ia_credits })
+                        : selectedPkg.ai_credits > 0
+                          ? t("credit_shop_ai_summary", { count: selectedPkg.ai_credits })
+                          : null,
+                      selectedPkg.revelation_credits > 0
+                        ? t("credit_shop_revelation_summary", { count: selectedPkg.revelation_credits })
+                        : null,
                     ].filter(Boolean).join(" · ")}
                   </div>
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 12, flexShrink: 0 }}>
-                  <span style={{ fontSize: 20, fontWeight: 900, color: NAVY }}>{fmtBRL(selectedPkg.price_brl)}</span>
+                  <span style={{ fontSize: 20, fontWeight: 900, color: NAVY }}>{fmtBRL(selectedPkg.price_brl, i18n.language)}</span>
                   <button
                     onClick={handleBuy}
                     disabled={buying !== null}
@@ -194,7 +199,7 @@ export function CreditShopModal({ onClose }: Props) {
                       fontFamily: "inherit", whiteSpace: "nowrap",
                     }}
                   >
-                    {buying ? "Aguarde…" : "Comprar agora"}
+                    {buying ? t("credit_shop_btn_buying") : t("credit_shop_btn_buy")}
                   </button>
                 </div>
               </div>
@@ -203,7 +208,7 @@ export function CreditShopModal({ onClose }: Props) {
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 12, padding: "8px 12px", backgroundColor: `${GOLD}0A`, border: `1px solid ${GOLD}25`, borderRadius: 8 }}>
               <span style={{ fontSize: 14 }}>🔒</span>
               <p style={{ margin: 0, fontSize: 11, color: MUTED, lineHeight: 1.5 }}>
-                Pagamento único seguro via Stripe. Créditos adicionados imediatamente após confirmação.
+                {t("credit_shop_secure")}
               </p>
             </div>
           </div>

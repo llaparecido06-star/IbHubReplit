@@ -1,6 +1,11 @@
+import { useTranslation } from "react-i18next";
 import React, { useCallback, useEffect, useState } from "react";
 import { AdminShell } from "@/components/layout/AdminShell";
 import { supabase } from "@/lib/supabase";
+import i18n from "@/i18n";
+import { fmtBRL as _fmtBRL } from "@/lib/formatLocale";
+
+const lang = i18n.language;
 
 const GOLD = "#c9a84c";
 const NAVY = "#0d1b2a";
@@ -21,7 +26,7 @@ const EMPTY_PKG = { label: "", ai_credits: 0, revelation_credits: 0, price_brl_s
 
 function fmtBRL(centavos: number) {
   if (!centavos) return "—";
-  return `R$ ${(centavos / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return _fmtBRL(centavos, lang);
 }
 
 function parseBRL(s: string): number {
@@ -302,6 +307,7 @@ function toSlug(s: string) {
 }
 
 export default function AdminPlanBuilder() {
+  const { t } = useTranslation();
   const [plans, setPlans] = useState<Plan[]>([]);
   const [loading, setLoading] = useState(true);
   const [marketPerms, setMarketPerms] = useState<MarketPermission[]>([]);
@@ -472,16 +478,16 @@ export default function AdminPlanBuilder() {
       <div style={{ maxWidth: 960, margin: "0 auto", padding: "24px 16px" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 28 }}>
           <div>
-            <h1 style={{ fontSize: 24, fontWeight: 900, color: NAVY, margin: "0 0 4px" }}>Plan Builder</h1>
-            <p style={{ fontSize: 14, color: "#8a93a2", margin: 0 }}>Configure planos de assinatura da plataforma</p>
+            <h1 style={{ fontSize: 24, fontWeight: 900, color: NAVY, margin: "0 0 4px" }}>{t("adm_plan_builder_title")}</h1>
+            <p style={{ fontSize: 14, color: "#8a93a2", margin: 0 }}>{t("adm_plan_builder_desc")}</p>
           </div>
-          <button onClick={openNew} style={{ padding: "9px 18px", backgroundColor: GOLD, color: "#fff", border: "none", borderRadius: 8, cursor: "pointer", fontSize: 13, fontWeight: 700 }}>+ Novo Plano</button>
+          <button onClick={openNew} style={{ padding: "9px 18px", backgroundColor: GOLD, color: "#fff", border: "none", borderRadius: 8, cursor: "pointer", fontSize: 13, fontWeight: 700 }}>+ {t("adm_new_plan")}</button>
         </div>
 
         {loading ? (
-          <div style={{ textAlign: "center", padding: 80, color: "#aaa" }}>⏳ Carregando planos...</div>
+          <div style={{ textAlign: "center", padding: 80, color: "#aaa" }}>⏳ {t("adm_loading_plans")}</div>
         ) : plans.length === 0 ? (
-          <div style={{ textAlign: "center", padding: 80, color: "#aaa" }}>Nenhum plano. Crie o primeiro!</div>
+          <div style={{ textAlign: "center", padding: 80, color: "#aaa" }}>{t("adm_no_plans")}</div>
         ) : (
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 16 }}>
             {plans.map(plan => {
@@ -495,7 +501,7 @@ export default function AdminPlanBuilder() {
                       <div style={{ fontSize: 12, color: "#8a93a2", marginTop: 2 }}>{plan.subtitle}</div>
                     </div>
                     <span style={{ fontSize: 10, fontWeight: 700, backgroundColor: plan.is_active ? "#d1fae5" : "#f3f4f6", color: plan.is_active ? "#059669" : "#6b7280", padding: "2px 8px", borderRadius: 5 }}>
-                      {plan.is_active ? "Ativo" : "Inativo"}
+                      {plan.is_active ? t("adm_active") : t("adm_inactive_label")}
                     </span>
                   </div>
 

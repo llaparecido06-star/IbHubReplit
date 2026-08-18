@@ -1,4 +1,5 @@
 import React, { useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
 import { usePermissions } from "@/context/PermissionsContext";
@@ -12,19 +13,6 @@ const BORDER = "#e8e8e3";
 const MUTED  = "#7a8494";
 const WHITE  = "#ffffff";
 const BG     = "#f5f5f0";
-
-const INDUSTRIES = [
-  "Vinícola / Adega",
-  "Distribuição de Vinhos",
-  "Importação / Exportação",
-  "Enologia / Consultoria",
-  "Restaurante / Bar",
-  "Enoturismo",
-  "Educação Enológica",
-  "Tecnologia para Vinícolas",
-  "Comunicação / Marketing",
-  "Outro",
-];
 
 const inputStyle: React.CSSProperties = {
   width: "100%",
@@ -84,9 +72,23 @@ function Field({
 }
 
 export default function CriarEmpresaPage() {
+  const { t } = useTranslation();
   const [, setLocation] = useLocation();
   const { profile, user } = useAuth();
   const { hasFeature, isLoading: permLoading } = usePermissions();
+
+  const INDUSTRIES = [
+    t("criar_empresa_industry_winery"),
+    t("criar_empresa_industry_distribution"),
+    t("criar_empresa_industry_import"),
+    t("criar_empresa_industry_consulting"),
+    t("criar_empresa_industry_restaurant"),
+    t("criar_empresa_industry_tourism"),
+    t("criar_empresa_industry_education"),
+    t("criar_empresa_industry_tech"),
+    t("criar_empresa_industry_marketing"),
+    t("criar_empresa_industry_other"),
+  ];
 
   const [form, setForm] = useState({
     name: "",
@@ -117,9 +119,9 @@ export default function CriarEmpresaPage() {
     return (
       <AppShell>
         <PaywallPage
-          featureName="Criar Página Empresarial"
-          description="Publique uma página profissional para sua empresa no ibhub, gerencie vagas, produtos e sua equipe."
-          requiredPlan="Empresarial"
+          featureName={t("criar_empresa_paywall_feature")}
+          description={t("criar_empresa_paywall_desc")}
+          requiredPlan={t("criar_empresa_paywall_plan")}
         />
       </AppShell>
     );
@@ -134,7 +136,7 @@ export default function CriarEmpresaPage() {
 
   const handleCreate = async () => {
     if (!profile?.id) return;
-    if (!form.name.trim()) { setError("Nome da empresa é obrigatório."); return; }
+    if (!form.name.trim()) { setError(t("criar_empresa_error_name")); return; }
     setError("");
     setSaving(true);
 
@@ -148,7 +150,7 @@ export default function CriarEmpresaPage() {
     });
 
     if (!page) {
-      setError("Erro ao criar a página. Verifique se o username já está em uso ou tente novamente.");
+      setError(t("criar_empresa_error_create"));
       setSaving(false);
       return;
     }
@@ -172,12 +174,12 @@ export default function CriarEmpresaPage() {
             onClick={() => setLocation("/app/configuracoes")}
             style={{ background: "none", border: "none", cursor: "pointer", color: GOLD, fontWeight: 700, fontSize: 14, flexShrink: 0 }}
           >
-            ← Voltar
+            {t("criar_empresa_back")}
           </button>
           <div>
-            <h1 style={{ fontSize: 22, fontWeight: 800, color: NAVY, margin: 0 }}>🏢 Criar Página Empresarial</h1>
+            <h1 style={{ fontSize: 22, fontWeight: 800, color: NAVY, margin: 0 }}>{t("criar_empresa_title")}</h1>
             <p style={{ fontSize: 13, color: MUTED, margin: "4px 0 0" }}>
-              Crie a presença da sua empresa no ibhub
+              {t("criar_empresa_subtitle")}
             </p>
           </div>
         </div>
@@ -186,7 +188,7 @@ export default function CriarEmpresaPage() {
         <div style={{ backgroundColor: WHITE, borderRadius: 14, border: `1px solid ${BORDER}`, padding: 28, display: "flex", flexDirection: "column", gap: 22 }}>
 
           {/* Logo */}
-          <Field label="Logo da empresa" hint="PNG, JPG ou WEBP. Pode ser adicionada depois.">
+          <Field label={t("criar_empresa_field_logo")} hint={t("criar_empresa_field_logo_hint")}>
             <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
               <AvatarPreview src={avatarPreview} name={form.name || "E"} size={72} />
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -200,7 +202,7 @@ export default function CriarEmpresaPage() {
                     fontFamily: "inherit",
                   }}
                 >
-                  {avatarFile ? "✓ Imagem selecionada" : "Selecionar logo"}
+                  {avatarFile ? t("criar_empresa_logo_selected") : t("criar_empresa_select_logo")}
                 </button>
                 {avatarFile && (
                   <button
@@ -208,7 +210,7 @@ export default function CriarEmpresaPage() {
                     onClick={() => { setAvatarFile(null); setAvatarPreview(null); }}
                     style={{ background: "none", border: "none", cursor: "pointer", color: MUTED, fontSize: 12, textAlign: "left", padding: 0 }}
                   >
-                    Remover
+                    {t("criar_empresa_remove_logo")}
                   </button>
                 )}
               </div>
@@ -225,11 +227,11 @@ export default function CriarEmpresaPage() {
           <div style={{ borderTop: `1px solid ${BORDER}` }} />
 
           {/* Name */}
-          <Field label="Nome da empresa" required>
+          <Field label={t("criar_empresa_field_name")} required>
             <input
               value={form.name}
               onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
-              placeholder="Ex: Vinícola Exemplo"
+              placeholder={t("criar_empresa_name_placeholder")}
               style={inputStyle}
               maxLength={100}
             />
@@ -237,8 +239,8 @@ export default function CriarEmpresaPage() {
 
           {/* Username */}
           <Field
-            label="Username da página"
-            hint="Endereço único da sua página. Letras minúsculas, números, pontos e traços."
+            label={t("criar_empresa_field_username")}
+            hint={t("criar_empresa_username_hint")}
           >
             <div style={{ position: "relative" }}>
               <span style={{
@@ -248,7 +250,7 @@ export default function CriarEmpresaPage() {
               <input
                 value={form.username}
                 onChange={e => setForm(f => ({ ...f, username: e.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, "") }))}
-                placeholder="nome-da-empresa"
+                placeholder={t("criar_empresa_username_placeholder")}
                 style={{ ...inputStyle, paddingLeft: 28 }}
                 maxLength={50}
               />
@@ -256,34 +258,34 @@ export default function CriarEmpresaPage() {
           </Field>
 
           {/* Industry */}
-          <Field label="Setor">
+          <Field label={t("criar_empresa_field_industry")}>
             <select
               value={form.industry}
               onChange={e => setForm(f => ({ ...f, industry: e.target.value }))}
               style={{ ...inputStyle, appearance: "none", backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%237a8494' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E")`, backgroundRepeat: "no-repeat", backgroundPosition: "right 14px center", backgroundSize: 12, paddingRight: 36, color: form.industry ? NAVY : MUTED }}
             >
-              <option value="">Selecione o setor</option>
+              <option value="">{t("criar_empresa_industry_placeholder")}</option>
               {INDUSTRIES.map(i => <option key={i} value={i}>{i}</option>)}
             </select>
           </Field>
 
           {/* Location */}
-          <Field label="Localização">
+          <Field label={t("criar_empresa_field_location")}>
             <input
               value={form.location}
               onChange={e => setForm(f => ({ ...f, location: e.target.value }))}
-              placeholder="Ex: São Paulo, SP"
+              placeholder={t("criar_empresa_location_placeholder")}
               style={inputStyle}
               maxLength={100}
             />
           </Field>
 
           {/* Bio */}
-          <Field label="Descrição" hint="Apresente brevemente sua empresa.">
+          <Field label={t("criar_empresa_field_bio")} hint={t("criar_empresa_bio_hint")}>
             <textarea
               value={form.bio}
               onChange={e => setForm(f => ({ ...f, bio: e.target.value }))}
-              placeholder="Descreva sua empresa, missão e diferenciais…"
+              placeholder={t("criar_empresa_bio_placeholder")}
               rows={4}
               style={{ ...inputStyle, resize: "vertical", lineHeight: 1.5 }}
               maxLength={500}
@@ -292,11 +294,11 @@ export default function CriarEmpresaPage() {
           </Field>
 
           {/* Website */}
-          <Field label="Website">
+          <Field label={t("criar_empresa_field_website")}>
             <input
               value={form.website}
               onChange={e => setForm(f => ({ ...f, website: e.target.value }))}
-              placeholder="https://suaempresa.com.br"
+              placeholder={t("criar_empresa_website_placeholder")}
               style={inputStyle}
               type="url"
               maxLength={200}
@@ -321,9 +323,9 @@ export default function CriarEmpresaPage() {
         }}>
           <span style={{ fontSize: 20, flexShrink: 0 }}>💡</span>
           <div>
-            <div style={{ fontSize: 13, fontWeight: 700, color: NAVY, marginBottom: 3 }}>Você poderá completar mais tarde</div>
+            <div style={{ fontSize: 13, fontWeight: 700, color: NAVY, marginBottom: 3 }}>{t("criar_empresa_info_title")}</div>
             <div style={{ fontSize: 12, color: MUTED, lineHeight: 1.5 }}>
-              Após criar a página, você será redirecionado para as configurações onde poderá adicionar logo, equipe, produtos e publicar vagas.
+              {t("criar_empresa_info_body")}
             </div>
           </div>
         </div>
@@ -339,7 +341,7 @@ export default function CriarEmpresaPage() {
               cursor: "pointer", fontFamily: "inherit",
             }}
           >
-            Cancelar
+            {t("criar_empresa_cancel_btn")}
           </button>
           <button
             type="button"
@@ -353,7 +355,7 @@ export default function CriarEmpresaPage() {
               fontFamily: "inherit", transition: "background 0.15s",
             }}
           >
-            {saving ? "Criando página…" : "🏢 Criar Página"}
+            {saving ? t("criar_empresa_creating") : t("criar_empresa_create_btn")}
           </button>
         </div>
       </div>

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { linkifyText } from "@/utils/linkify";
 import { useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
@@ -204,6 +205,7 @@ export function PollDisplay({ poll, postId, currentUserId, postAuthorId, onVote,
   onVote: (postId: string, updatedPoll: Poll) => void;
   onClosePoll?: (postId: string, updatedPoll: Poll) => void;
 }) {
+  const { t } = useTranslation();
   const [, setLocation] = useLocation();
   const [voting, setVoting] = useState(false);
   const [closing, setClosing] = useState(false);
@@ -224,11 +226,11 @@ export function PollDisplay({ poll, postId, currentUserId, postAuthorId, onVote,
     const d = new Date(iso);
     const now = new Date();
     const diffMs = d.getTime() - now.getTime();
-    if (diffMs < 0) return "Encerrada";
+    if (diffMs < 0) return t("feed_poll_closed");
     const diffH = Math.floor(diffMs / 3600000);
-    if (diffH < 24) return `Encerra em ${diffH}h`;
+    if (diffH < 24) return t("feed_poll_closes_in_h", { h: diffH });
     const diffD = Math.floor(diffH / 24);
-    return `Encerra em ${diffD} dia${diffD !== 1 ? "s" : ""}`;
+    return diffD !== 1 ? t("feed_poll_closes_in_d_plural", { d: diffD }) : t("feed_poll_closes_in_d", { d: diffD });
   };
 
   const isAuthor = !!postAuthorId && postAuthorId === currentUserId;
@@ -351,17 +353,17 @@ export function PollDisplay({ poll, postId, currentUserId, postAuthorId, onVote,
       </div>
 
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 10, fontSize: 12, color: MUTED }}>
-        <span>{total} voto{total !== 1 ? "s" : ""}</span>
+        <span>{total !== 1 ? t("feed_poll_votes_plural", { count: total }) : t("feed_poll_votes", { count: total })}</span>
         {poll.expires_at && (
           <span>· {fmtExpiry(poll.expires_at)}</span>
         )}
-        {isClosed && <span style={{ color: "#dc2626", fontWeight: 700 }}>· Encerrada</span>}
+        {isClosed && <span style={{ color: "#dc2626", fontWeight: 700 }}>· {t("feed_poll_closed")}</span>}
         {total > 0 && (
           <button
             onClick={() => handleShowVoters(null)}
             style={{ background: "none", border: "none", color: GOLD, fontSize: 12, fontWeight: 700, cursor: "pointer", padding: 0, marginLeft: "auto" }}
           >
-            Ver todos os votos
+            {t("feed_poll_see_all_votes")}
           </button>
         )}
         {isAuthor && !isClosed && (
@@ -369,7 +371,7 @@ export function PollDisplay({ poll, postId, currentUserId, postAuthorId, onVote,
             onClick={() => setConfirmClose(true)}
             style={{ background: "none", border: "none", color: "#dc2626", fontSize: 12, fontWeight: 700, cursor: "pointer", padding: 0, marginLeft: total > 0 ? 0 : "auto" }}
           >
-            Encerrar enquete
+            {t("feed_poll_close")}
           </button>
         )}
       </div>
@@ -383,23 +385,23 @@ export function PollDisplay({ poll, postId, currentUserId, postAuthorId, onVote,
             style={{ background: "#fff", borderRadius: 16, width: "90%", maxWidth: 360, padding: 28, boxShadow: "0 20px 60px rgba(0,0,0,0.25)" }}
             onClick={e => e.stopPropagation()}
           >
-            <h3 style={{ margin: "0 0 10px", fontSize: 17, fontWeight: 800, color: NAVY }}>Encerrar enquete?</h3>
+            <h3 style={{ margin: "0 0 10px", fontSize: 17, fontWeight: 800, color: NAVY }}>{t("feed_poll_close_confirm_title")}</h3>
             <p style={{ margin: "0 0 22px", fontSize: 14, color: MUTED, lineHeight: 1.5 }}>
-              A enquete será encerrada imediatamente e ninguém poderá mais votar. Esta ação não pode ser desfeita.
+              {t("feed_poll_close_confirm_body")}
             </p>
             <div style={{ display: "flex", gap: 10 }}>
               <button
                 onClick={() => setConfirmClose(false)}
                 style={{ flex: 1, padding: "10px 0", borderRadius: 10, border: `1px solid ${BORDER}`, background: "#fff", color: NAVY, fontWeight: 700, fontSize: 14, cursor: "pointer" }}
               >
-                Cancelar
+                {t("feed_cancel")}
               </button>
               <button
                 onClick={() => void handleClosePoll()}
                 disabled={closing}
                 style={{ flex: 1, padding: "10px 0", borderRadius: 10, border: "none", background: "#dc2626", color: "#fff", fontWeight: 700, fontSize: 14, cursor: closing ? "default" : "pointer", opacity: closing ? 0.7 : 1 }}
               >
-                {closing ? "Encerrando…" : "Encerrar"}
+                {closing ? t("feed_poll_closing") : t("feed_poll_close_btn")}
               </button>
             </div>
           </div>
@@ -414,8 +416,8 @@ export function PollDisplay({ poll, postId, currentUserId, postAuthorId, onVote,
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
               <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: NAVY }}>
                 {focusedOption != null
-                  ? `Votos · ${poll.options[focusedOption]?.text ?? ""}`
-                  : `Todos os votos (${total})`}
+                  ? t("feed_poll_votes_header", { option: poll.options[focusedOption]?.text ?? "" })
+                  : t("feed_poll_all_votes", { total })}
               </h3>
               <button onClick={() => setShowVoters(false)} style={{ background: "none", border: "none", fontSize: 20, cursor: "pointer", color: MUTED }}>×</button>
             </div>
@@ -429,11 +431,11 @@ export function PollDisplay({ poll, postId, currentUserId, postAuthorId, onVote,
                   {focusedOption == null && (
                     <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
                       <span style={{ fontSize: 13, fontWeight: 700, color: NAVY }}>{opt.text}</span>
-                      <span style={{ fontSize: 12, color: MUTED }}>{opt.votes} voto{opt.votes !== 1 ? "s" : ""} · {pct}%</span>
+                      <span style={{ fontSize: 12, color: MUTED }}>{opt.votes !== 1 ? t("feed_poll_votes_plural", { count: opt.votes }) : t("feed_poll_votes", { count: opt.votes })} · {pct}%</span>
                     </div>
                   )}
                   {loadingVoters ? (
-                    <div style={{ fontSize: 12, color: MUTED }}>Carregando...</div>
+                    <div style={{ fontSize: 12, color: MUTED }}>{t("feed_poll_loading_voters")}</div>
                   ) : optVoters.map(v => (
                     <div
                       key={v.id}
@@ -453,7 +455,7 @@ export function PollDisplay({ poll, postId, currentUserId, postAuthorId, onVote,
               );
             })}
             {!loadingVoters && voters.length === 0 && (
-              <div style={{ fontSize: 13, color: MUTED, textAlign: "center", padding: "20px 0" }}>Detalhes dos votantes não disponíveis</div>
+              <div style={{ fontSize: 13, color: MUTED, textAlign: "center", padding: "20px 0" }}>{t("feed_poll_no_voters")}</div>
             )}
           </div>
         </div>
@@ -491,6 +493,7 @@ function PostCard({
   onBlock?: (authorId: string, authorName: string) => void;
   onImageClick?: (images: string[], index: number) => void;
 }) {
+  const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
@@ -535,7 +538,7 @@ function PostCard({
           padding: "7px 16px",
         }}>
           <span style={{ fontSize: 14 }}>🍷</span>
-          <span style={{ fontSize: 12, fontWeight: 700, color: GOLD }}>Avaliação de Vinho</span>
+          <span style={{ fontSize: 12, fontWeight: 700, color: GOLD }}>{t("feed_wine_badge")}</span>
         </div>
       )}
 
@@ -546,8 +549,8 @@ function PostCard({
           <div onClick={e => e.stopPropagation()}
             style={{ backgroundColor: WHITE, borderRadius: 16, width: "min(540px,100%)", display: "flex", flexDirection: "column", overflow: "hidden", boxShadow: "0 20px 60px rgba(0,0,0,0.25)" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px 20px 12px", borderBottom: `1px solid ${BORDER}` }}>
-              <span style={{ fontSize: 16, fontWeight: 800, color: NAVY }}>Editar publicação</span>
-              <button onClick={() => setShowEditModal(false)} style={{ background: "none", border: "none", cursor: "pointer", color: MUTED, fontSize: 20, lineHeight: 1 }}>✕</button>
+              <span style={{ fontSize: 16, fontWeight: 800, color: NAVY }}>{t("feed_edit_post")}</span>
+              <button onClick={() => setShowEditModal(false)} style={{ background: "none", border: "none", cursor: "pointer", color: MUTED, fontSize: 20, lineHeight: 1 }} aria-label={t("feed_edit_cancel")}>✕</button>
             </div>
             <textarea
               value={editContent}
@@ -557,7 +560,7 @@ function PostCard({
             <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", padding: "0 16px 16px" }}>
               <button onClick={() => setShowEditModal(false)}
                 style={{ padding: "9px 18px", borderRadius: 10, border: `1.5px solid ${BORDER}`, background: "transparent", fontSize: 13, fontWeight: 600, cursor: "pointer", color: MUTED }}>
-                Cancelar
+                {t("feed_edit_cancel")}
               </button>
               <button
                 disabled={editSaving || !editContent.trim()}
@@ -568,7 +571,7 @@ function PostCard({
                   setShowEditModal(false);
                 }}
                 style={{ padding: "9px 18px", borderRadius: 10, border: "none", background: GOLD, fontSize: 13, fontWeight: 700, cursor: "pointer", color: WHITE, opacity: editSaving ? 0.7 : 1 }}>
-                {editSaving ? "Salvando…" : "Salvar"}
+                {editSaving ? t("feed_edit_saving") : t("feed_edit_save")}
               </button>
             </div>
           </div>
@@ -606,7 +609,7 @@ function PostCard({
 
         {/* 📌 Pin indicator */}
         {post.is_pinned && (
-          <div title="Publicação fixada" style={{ flexShrink: 0, display: "flex", alignItems: "center", padding: "2px 0" }}>
+          <div title={t("feed_pinned_title")} style={{ flexShrink: 0, display: "flex", alignItems: "center", padding: "2px 0" }}>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={GOLD} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
               <line x1="12" y1="17" x2="12" y2="22"/>
               <path d="M5 17H19V16A2 2 0 0 0 17 14V11L19 10V8H5V10L7 11V14A2 2 0 0 0 5 16Z"/>
@@ -619,7 +622,7 @@ function PostCard({
           <button
             onClick={() => setShowMenu(v => !v)}
             style={{ background: "none", border: "none", cursor: "pointer", color: MUTED, fontSize: 20, lineHeight: 1, padding: "2px 6px", borderRadius: 6 }}
-            title="Opções"
+            title={t("feed_options_btn")}
           >⋮</button>
           {showMenu && (
             <div
@@ -634,15 +637,15 @@ function PostCard({
                     onMouseEnter={e => { (e.currentTarget as HTMLElement).style.backgroundColor = `${GOLD}12`; }}
                     onMouseLeave={e => { (e.currentTarget as HTMLElement).style.backgroundColor = "transparent"; }}
                   >
-                    <span>✏️</span> Editar publicação
+                    <span>✏️</span> {t("feed_edit_post")}
                   </button>
                   <button
-                    onClick={() => { setShowMenu(false); if (window.confirm("Tem certeza que deseja apagar esta publicação?")) onDelete?.(post.id); }}
+                    onClick={() => { setShowMenu(false); if (window.confirm(t("feed_confirm_delete"))) onDelete?.(post.id); }}
                     style={{ width: "100%", display: "flex", alignItems: "center", gap: 10, padding: "11px 16px", background: "none", border: "none", cursor: "pointer", fontSize: 13, fontWeight: 600, color: "#dc2626", textAlign: "left" }}
                     onMouseEnter={e => { (e.currentTarget as HTMLElement).style.backgroundColor = "#fef2f2"; }}
                     onMouseLeave={e => { (e.currentTarget as HTMLElement).style.backgroundColor = "transparent"; }}
                   >
-                    <span>🗑️</span> Apagar publicação
+                    <span>🗑️</span> {t("feed_delete_post")}
                   </button>
                 </>
               ) : (
@@ -653,7 +656,7 @@ function PostCard({
                     onMouseEnter={e => { (e.currentTarget as HTMLElement).style.backgroundColor = `${GOLD}12`; }}
                     onMouseLeave={e => { (e.currentTarget as HTMLElement).style.backgroundColor = "transparent"; }}
                   >
-                    <span>🚩</span> Denunciar
+                    <span>🚩</span> {t("feed_report_post")}
                   </button>
                   {post.author?.id && (
                     <button
@@ -662,7 +665,7 @@ function PostCard({
                       onMouseEnter={e => { (e.currentTarget as HTMLElement).style.backgroundColor = "#fef2f2"; }}
                       onMouseLeave={e => { (e.currentTarget as HTMLElement).style.backgroundColor = "transparent"; }}
                     >
-                      <span>🚫</span> Bloquear {authorName.split(" ")[0]}
+                      <span>🚫</span> {t("feed_block_user", { name: authorName.split(" ")[0] })}
                     </button>
                   )}
                 </>
@@ -684,7 +687,7 @@ function PostCard({
                 onClick={() => setExpanded(!expanded)}
                 style={{ background: "none", border: "none", color: GOLD, fontSize: 13, fontWeight: 700, cursor: "pointer", padding: 0, marginLeft: 4 }}
               >
-                {expanded ? "Ver menos" : "Ver mais"}
+                {expanded ? t("feed_see_less") : t("feed_see_more")}
               </button>
             )}
           </div>
@@ -756,7 +759,7 @@ function PostCard({
               <div style={{ fontSize: 14, fontWeight: 700, color: NAVY, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                 {post.pdf_name || "Documento PDF"}
               </div>
-              <div style={{ fontSize: 12, color: MUTED, marginTop: 1 }}>Clique para abrir o PDF</div>
+              <div style={{ fontSize: 12, color: MUTED, marginTop: 1 }}>{t("feed_pdf_click")}</div>
             </div>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={MUTED} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
               <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
@@ -791,7 +794,7 @@ function PostCard({
               {post.likes_count}
             </button>
           )}
-          {post.comments_count > 0 && <span style={{ marginLeft: "auto" }}>{post.comments_count} comentário{post.comments_count !== 1 ? "s" : ""}</span>}
+          {post.comments_count > 0 && <span style={{ marginLeft: "auto" }}>{post.comments_count !== 1 ? t("feed_poll_votes_plural", { count: post.comments_count }) : t("feed_poll_votes", { count: post.comments_count })}</span>}
         </div>
       )}
 
@@ -812,11 +815,12 @@ function WelcomeCard({ suggestions, onConnect, onFollow, viewingAsCompany }: {
   onFollow?: (id: string, isCurrentlyFollowing: boolean) => void;
   viewingAsCompany?: boolean;
 }) {
+  const { t } = useTranslation();
   return (
     <div style={{ backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14, padding: "32px 24px", textAlign: "center", marginBottom: 14 }}>
       <div style={{ fontSize: 40, marginBottom: 12 }}>🍷</div>
-      <h2 style={{ fontSize: 18, fontWeight: 800, color: NAVY, marginBottom: 8 }}>Bem-vindo ao Ibhub!</h2>
-      <p style={{ fontSize: 14, color: MUTED, marginBottom: 24 }}>Siga vinícolas e profissionais para personalizar seu feed</p>
+      <h2 style={{ fontSize: 18, fontWeight: 800, color: NAVY, marginBottom: 8 }}>{t("feed_welcome_title")}</h2>
+      <p style={{ fontSize: 14, color: MUTED, marginBottom: 24 }}>{t("feed_welcome_sub")}</p>
       <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
         {suggestions.slice(0, 3).map((s) => (
           <SuggestionCard key={s.id} profile={s} onConnect={onConnect} onFollow={onFollow} viewingAsCompany={viewingAsCompany} compact />
@@ -840,6 +844,7 @@ function SuggestionCard({
   viewingAsCompany?: boolean;
   compact?: boolean;
 }) {
+  const { t } = useTranslation();
   const [, setLocation] = useLocation();
   const [status, setStatus] = useState(profile.connection_status);
   const [following, setFollowing] = useState(profile.is_following);
@@ -879,11 +884,11 @@ function SuggestionCard({
         )}
         {profile.company_match ? (
           <span style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: 10, fontWeight: 700, color: "#1a56db", background: "#1a56db15", borderRadius: 6, padding: "1px 6px", marginTop: 4 }}>
-            💼 Mesma empresa
+            {t("feed_same_company")}
           </span>
         ) : profile.match_score > 0 ? (
           <span style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: 10, fontWeight: 700, color: GOLD, background: `${GOLD}18`, borderRadius: 6, padding: "1px 6px", marginTop: 4 }}>
-            ⚡ {profile.match_score} área{profile.match_score > 1 ? "s" : ""} em comum
+            {profile.match_score > 1 ? t("feed_areas_match_plural", { n: profile.match_score }) : t("feed_areas_match", { n: profile.match_score })}
           </span>
         ) : null}
       </div>
@@ -898,7 +903,7 @@ function SuggestionCard({
             border: `1px solid ${following ? BORDER : GOLD + "50"}`,
           }}
         >
-          {following ? "Seguindo" : "Seguir"}
+          {following ? t("feed_following") : t("feed_follow")}
         </button>
       ) : (
         <button
@@ -912,7 +917,7 @@ function SuggestionCard({
             border: `1px solid ${status === "none" ? NAVY : BORDER}`,
           }}
         >
-          {status === "pending" ? "Pendente" : status === "connected" ? "Conectado" : "Conectar"}
+          {status === "pending" ? t("feed_pending") : status === "connected" ? t("feed_connected") : t("feed_connect")}
         </button>
       )}
     </div>
@@ -927,6 +932,7 @@ function PostTrigger({
   profile: { avatar_url?: string | null; full_name?: string | null } | null;
   activeCompany?: { name: string; avatar_url?: string | null } | null;
 }) {
+  const { t } = useTranslation();
   const openModal = () => window.dispatchEvent(new CustomEvent("ibhub:openCreatePost"));
   const { isEnabled: isFlagEnabled } = useFeatureFlags();
   const name = activeCompany ? activeCompany.name : (profile?.full_name ?? "Usuário");
@@ -941,15 +947,15 @@ function PostTrigger({
           borderRadius: 24, fontSize: 15, color: MUTED,
           cursor: "pointer", fontFamily: "inherit",
         }}>
-          O que está acontecendo no mundo do vinho?
+          {t("feed_post_placeholder")}
         </button>
       </div>
       <div style={{ display: "flex", gap: 4, marginTop: 14, paddingTop: 14, borderTop: `1px solid ${BORDER}` }}>
         {[
-          { label: "Foto",     icon: <ImageIcon />,    tab: "foto" },
-          { label: "Vídeo",    icon: <WineGlassIcon />, tab: "video" },
-          { label: "PDF",      icon: null as React.ReactNode, tab: "pdf" },
-          ...(isFlagEnabled("enquetes") ? [{ label: "Enquete", icon: null as React.ReactNode, tab: "enquete" }] : []),
+          { label: t("feed_btn_photo"),  icon: <ImageIcon />,    tab: "foto" },
+          { label: t("feed_btn_video"), icon: <WineGlassIcon />, tab: "video" },
+          { label: t("feed_btn_pdf"),   icon: null as React.ReactNode, tab: "pdf" },
+          ...(isFlagEnabled("enquetes") ? [{ label: t("feed_btn_poll"), icon: null as React.ReactNode, tab: "enquete" }] : []),
         ].map(item => (
           <button key={item.label} onClick={openModal} style={{
             display: "flex", alignItems: "center", gap: 5, padding: "6px 13px",
@@ -971,6 +977,7 @@ function SuggestionsPanel({ suggestions, onConnect, onFollow, viewingAsCompany }
   onFollow?: (id: string, isCurrentlyFollowing: boolean) => void;
   viewingAsCompany?: boolean;
 }) {
+  const { t } = useTranslation();
   const [, setLocation] = useLocation();
   if (!suggestions.length) return null;
   const goTo = (s: SuggestedProfile) => setLocation(s.is_company ? `/app/empresa/${s.id}` : `/app/usuario/${s.id}`);
@@ -983,7 +990,7 @@ function SuggestionsPanel({ suggestions, onConnect, onFollow, viewingAsCompany }
       marginBottom: 14,
     }}>
       <h3 style={{ fontSize: 15, fontWeight: 800, color: NAVY, marginBottom: 14, margin: "0 0 14px" }}>
-        Pessoas que você pode conhecer
+        {t("feed_people_you_know")}
       </h3>
       <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         {suggestions.map((s) => (
@@ -996,11 +1003,11 @@ function SuggestionsPanel({ suggestions, onConnect, onFollow, viewingAsCompany }
               {s.headline && <div style={{ fontSize: 12, color: MUTED, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", marginTop: 1 }}>{s.headline}</div>}
               {s.company_match ? (
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: 10, fontWeight: 700, color: "#1a56db", background: "#1a56db15", borderRadius: 6, padding: "1px 6px", marginTop: 2 }}>
-                  💼 Mesma empresa
+                  {t("feed_same_company")}
                 </span>
               ) : s.match_score > 0 ? (
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: 10, fontWeight: 700, color: GOLD, background: `${GOLD}18`, borderRadius: 6, padding: "1px 6px", marginTop: 2 }}>
-                  ⚡ {s.match_score} área{s.match_score > 1 ? "s" : ""} em comum
+                  {s.match_score > 1 ? t("feed_areas_match_plural", { n: s.match_score }) : t("feed_areas_match", { n: s.match_score })}
                 </span>
               ) : null}
             </div>
@@ -1018,6 +1025,7 @@ function ConnectBtn({ profile, onConnect, onFollow, viewingAsCompany }: {
   onFollow?: (id: string, isCurrentlyFollowing: boolean) => void;
   viewingAsCompany?: boolean;
 }) {
+  const { t } = useTranslation();
   const [status, setStatus] = useState(profile.connection_status);
   const [following, setFollowing] = useState(profile.is_following);
   const useFollowMode = viewingAsCompany || profile.is_company;
@@ -1047,7 +1055,7 @@ function ConnectBtn({ profile, onConnect, onFollow, viewingAsCompany }: {
           border: `1px solid ${following ? BORDER : GOLD + "50"}`,
         }}
       >
-        {following ? "Seguindo" : "Seguir"}
+        {following ? t("feed_following") : t("feed_follow")}
       </button>
     );
   }
@@ -1065,13 +1073,14 @@ function ConnectBtn({ profile, onConnect, onFollow, viewingAsCompany }: {
         border: `1px solid ${status === "none" ? NAVY : BORDER}`,
       }}
     >
-      {status === "pending" ? "Pendente" : status === "connected" ? "Conectado" : "Conectar"}
+      {status === "pending" ? t("feed_pending") : status === "connected" ? t("feed_connected") : t("feed_connect")}
     </button>
   );
 }
 
 /* ─── WineRankingTeaser ──────────────────── */
 function WineRankingTeaser({ wines }: { wines: WineCommunityRating[] }) {
+  const { t } = useTranslation();
   const [, setLocation] = useLocation();
   const top = (wines ?? []).slice(0, 3);
   const medalColors = [GOLD, "#9ca3af", "#c97c42"];
@@ -1084,10 +1093,10 @@ function WineRankingTeaser({ wines }: { wines: WineCommunityRating[] }) {
     <div style={{ backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14, padding: 16, marginBottom: 12 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
         <span style={{ fontSize: 18 }}>🍷</span>
-        <h3 style={{ fontSize: 15, fontWeight: 800, color: NAVY, margin: 0 }}>Ranking da Comunidade</h3>
+        <h3 style={{ fontSize: 15, fontWeight: 800, color: NAVY, margin: 0 }}>{t("feed_ranking_title")}</h3>
       </div>
       {top.length === 0 ? (
-        <div style={{ fontSize: 13, color: MUTED, textAlign: "center", padding: "12px 0" }}>Sem avaliações ainda</div>
+        <div style={{ fontSize: 13, color: MUTED, textAlign: "center", padding: "12px 0" }}>{t("feed_ranking_empty")}</div>
       ) : top.map((w, i) => (
         <div key={w.ean} style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
           <div style={{
@@ -1108,7 +1117,7 @@ function WineRankingTeaser({ wines }: { wines: WineCommunityRating[] }) {
           onClick={() => setLocation("/app/vinhos")}
           style={{ background: "none", border: "none", color: GOLD, fontSize: 13, fontWeight: 700, cursor: "pointer" }}
         >
-          Ver ranking completo →
+          {t("feed_ranking_see_all")}
         </button>
       </div>
     </div>
@@ -1117,11 +1126,12 @@ function WineRankingTeaser({ wines }: { wines: WineCommunityRating[] }) {
 
 /* ─── Trending Topics ────────────────────── */
 function TrendingTopics() {
+  const { t } = useTranslation();
   const [, setLocation] = useLocation();
   const topics = ["#SustentabilidadeVinícola", "#Chardonnay2024", "#EnoturismoBrasil", "#TerroirSerrano", "#VinosNaturaes"];
   return (
     <div style={{ backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14, padding: 16, marginBottom: 12 }}>
-      <h3 style={{ fontSize: 14, fontWeight: 800, color: NAVY, margin: "0 0 12px" }}>📈 Em Alta</h3>
+      <h3 style={{ fontSize: 14, fontWeight: 800, color: NAVY, margin: "0 0 12px" }}>{t("feed_trending_title")}</h3>
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         {topics.map(t => (
           <button
@@ -1139,6 +1149,7 @@ function TrendingTopics() {
 
 /* ─── AppFeedPage ────────────────────────── */
 export default function AppFeedPage() {
+  const { t } = useTranslation();
   const { profile, user, loading: authLoading, activeCompany } = useAuth();
   const { isEnabled: isFlagEnabled } = useFeatureFlags();
 
@@ -1329,7 +1340,7 @@ export default function AppFeedPage() {
   const handleReportPost = useCallback(async (postId: string) => {
     if (!userId) return;
     await reportPost(userId, postId, "conteudo_inapropriado");
-    setToast("Denúncia enviada. Obrigado por contribuir com a comunidade.");
+    setToast(t("feed_report_sent"));
   }, [userId]);
 
   const handleBlockUser = useCallback((authorId: string, authorName: string) => {
@@ -1372,15 +1383,15 @@ export default function AppFeedPage() {
             : <div style={{ width: 44, height: 44, borderRadius: "50%", backgroundColor: GOLD, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20, fontWeight: 800, color: WHITE, flexShrink: 0 }}>{activeCompany.name[0]}</div>
           }
           <div>
-            <div style={{ fontSize: 11, fontWeight: 700, color: GOLD, letterSpacing: 0.5, textTransform: "uppercase" }}>Modo Empresa Ativo</div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: GOLD, letterSpacing: 0.5, textTransform: "uppercase" }}>{t("feed_company_mode_label")}</div>
             <h1 style={{ fontSize: 18, fontWeight: 900, color: NAVY, margin: "2px 0 0" }}>{activeCompany.name}</h1>
-            <p style={{ fontSize: 12, color: MUTED, margin: 0 }}>Você está publicando, curtindo e interagindo como esta empresa</p>
+            <p style={{ fontSize: 12, color: MUTED, margin: 0 }}>{t("feed_company_mode_sub")}</p>
           </div>
         </div>
       ) : (
         <div className="feed-greeting" style={{ marginBottom: 14 }}>
-          <h1 style={{ fontSize: 22, fontWeight: 900, color: NAVY, margin: "0 0 2px" }}>Olá, {firstName} 👋</h1>
-          <p style={{ fontSize: 14, color: MUTED, margin: 0 }}>Veja as últimas atualizações</p>
+          <h1 style={{ fontSize: 22, fontWeight: 900, color: NAVY, margin: "0 0 2px" }}>👋 {firstName}</h1>
+          <p style={{ fontSize: 14, color: MUTED, margin: 0 }}>{t("feed_greeting_sub")}</p>
         </div>
       )}
 
@@ -1395,14 +1406,14 @@ export default function AppFeedPage() {
           {loading && posts.length === 0 ? (
             <div style={{ textAlign: "center", padding: 48, color: MUTED }}>
               <div style={{ fontSize: 24, marginBottom: 8 }}>🍷</div>
-              Carregando feed…
+              {t("feed_loading")}
             </div>
           ) : posts.length === 0 && !loading ? (
             activeCompany ? (
               <div style={{ textAlign: "center", padding: 48, color: MUTED, backgroundColor: WHITE, borderRadius: 14, border: `1px solid ${BORDER}` }}>
                 <div style={{ fontSize: 40, marginBottom: 12 }}>🏢</div>
-                <div style={{ fontSize: 16, fontWeight: 700, color: NAVY, marginBottom: 6 }}>Nenhuma publicação ainda</div>
-                <div style={{ fontSize: 13 }}>Publique o primeiro post como <strong>{activeCompany.name}</strong>!</div>
+                <div style={{ fontSize: 16, fontWeight: 700, color: NAVY, marginBottom: 6 }}>{t("feed_empty_company_title")}</div>
+                <div style={{ fontSize: 13 }}>{t("feed_empty_company_sub", { name: activeCompany.name })}</div>
               </div>
             ) : (
               <WelcomeCard suggestions={suggestions} onConnect={handleConnect} onFollow={handleFollowSuggestion} viewingAsCompany={!!activeCompany} />
@@ -1440,12 +1451,12 @@ export default function AppFeedPage() {
                       fontFamily: "inherit", transition: "all 0.15s",
                     }}
                   >
-                    {loadingMore ? "Carregando…" : "Carregar mais"}
+                    {loadingMore ? t("feed_loading_more") : t("feed_load_more")}
                   </button>
                 </div>
               ) : (
                 <div style={{ textAlign: "center", padding: "16px 0 8px", color: MUTED, fontSize: 13 }}>
-                  Você está em dia com o feed. 🍷
+                  {t("feed_up_to_date")}
                 </div>
               )}
             </>
@@ -1504,10 +1515,10 @@ export default function AppFeedPage() {
             }}
             onClick={e => e.stopPropagation()}
           >
-            <div style={{ fontSize: 18, fontWeight: 800, color: NAVY, marginBottom: 10 }}>Bloquear usuário</div>
+            <div style={{ fontSize: 18, fontWeight: 800, color: NAVY, marginBottom: 10 }}>{t("feed_block_title")}</div>
             <p style={{ fontSize: 14, color: MUTED, lineHeight: 1.6, margin: "0 0 22px" }}>
-              Bloquear <strong style={{ color: NAVY }}>{blockConfirm.authorName}</strong>?{" "}
-              Você não verá mais as publicações desta pessoa.
+              {t("feed_block_confirm", { name: blockConfirm.authorName })}{" "}
+              {t("feed_block_body")}
             </p>
             <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
               <button
@@ -1519,7 +1530,7 @@ export default function AppFeedPage() {
                   cursor: "pointer", fontFamily: "inherit",
                 }}
               >
-                Cancelar
+                {t("feed_cancel")}
               </button>
               <button
                 onClick={confirmBlock}
@@ -1530,7 +1541,7 @@ export default function AppFeedPage() {
                   cursor: "pointer", fontFamily: "inherit",
                 }}
               >
-                Bloquear
+                {t("feed_block_btn")}
               </button>
             </div>
           </div>

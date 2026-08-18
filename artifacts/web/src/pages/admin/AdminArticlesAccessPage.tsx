@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { AdminShell } from "@/components/layout/AdminShell";
 import {
   adminListAccessCompanies, adminSetCompanyAccess,
@@ -23,6 +24,7 @@ interface RowItem {
 }
 
 export default function AdminArticlesAccessPage() {
+  const { t } = useTranslation();
   const [tab, setTab] = useState<Tab>("empresas");
   const [items, setItems] = useState<RowItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -31,20 +33,20 @@ export default function AdminArticlesAccessPage() {
   const [error, setError] = useState<string | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const load = useCallback(async (t: Tab, q: string) => {
+  const load = useCallback(async (tabVal: Tab, q: string) => {
     setLoading(true);
     setError(null);
     try {
-      if (t === "empresas") {
+      if (tabVal === "empresas") {
         const { companies } = await adminListAccessCompanies(q);
         setItems(companies.map((c: AdminAccessCompany) => ({ id: c.id, name: c.name, subtitle: null, avatar_url: c.avatar_url, can_post_articles: c.can_post_articles })));
       } else {
         const { users } = await adminListAccessUsers(q);
-        setItems(users.map((u: AdminAccessUser) => ({ id: u.id, name: u.full_name ?? "Usuário", subtitle: u.username ? `@${u.username}` : null, avatar_url: u.avatar_url, can_post_articles: u.can_post_articles })));
+        setItems(users.map((u: AdminAccessUser) => ({ id: u.id, name: u.full_name ?? t("adm_user"), subtitle: u.username ? `@${u.username}` : null, avatar_url: u.avatar_url, can_post_articles: u.can_post_articles })));
       }
     } catch (e) { setError((e as Error).message); }
     finally { setLoading(false); }
-  }, []);
+  }, [t]);
 
   useEffect(() => { void load(tab, ""); }, [tab, load]);
 
@@ -54,9 +56,9 @@ export default function AdminArticlesAccessPage() {
     debounceRef.current = setTimeout(() => void load(tab, q), 350);
   };
 
-  const handleTabChange = (t: Tab) => {
+  const handleTabChange = (tabVal: Tab) => {
     setSearch("");
-    setTab(t);
+    setTab(tabVal);
   };
 
   const handleToggle = async (item: RowItem) => {
@@ -80,19 +82,19 @@ export default function AdminArticlesAccessPage() {
         <div style={{ marginBottom: 24 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
             <span style={{ fontSize: 22 }}>✍️</span>
-            <h1 style={{ fontSize: 22, fontWeight: 900, color: NAVY, margin: 0 }}>Acesso a Artigos</h1>
+            <h1 style={{ fontSize: 22, fontWeight: 900, color: NAVY, margin: 0 }}>{t("adm_articles_access_title")}</h1>
           </div>
-          <p style={{ fontSize: 14, color: MUTED, margin: 0 }}>Controle quais empresas e usuários podem publicar artigos no blog do mercado.</p>
+          <p style={{ fontSize: 14, color: MUTED, margin: 0 }}>{t("adm_articles_access_desc")}</p>
         </div>
 
         {/* Tabs */}
         <div style={{ display: "flex", gap: 8, marginBottom: 20 }}>
-          {(["empresas", "usuarios"] as Tab[]).map((t) => (
-            <button key={t} onClick={() => handleTabChange(t)} style={{
-              padding: "9px 20px", borderRadius: 10, border: `1px solid ${tab === t ? GOLD : BORDER}`,
-              background: tab === t ? `${GOLD}15` : WHITE, color: tab === t ? GOLD : MUTED,
-              fontSize: 14, fontWeight: tab === t ? 700 : 500, cursor: "pointer", fontFamily: "inherit",
-            }}>{t === "empresas" ? "Empresas" : "Usuários"}</button>
+          {(["empresas", "usuarios"] as Tab[]).map((tabOption) => (
+            <button key={tabOption} onClick={() => handleTabChange(tabOption)} style={{
+              padding: "9px 20px", borderRadius: 10, border: `1px solid ${tab === tabOption ? GOLD : BORDER}`,
+              background: tab === tabOption ? `${GOLD}15` : WHITE, color: tab === tabOption ? GOLD : MUTED,
+              fontSize: 14, fontWeight: tab === tabOption ? 700 : 500, cursor: "pointer", fontFamily: "inherit",
+            }}>{tabOption === "empresas" ? t("adm_tab_companies") : t("adm_tab_users")}</button>
           ))}
         </div>
 
@@ -101,11 +103,11 @@ export default function AdminArticlesAccessPage() {
           <input
             value={search}
             onChange={(e) => handleSearch(e.target.value)}
-            placeholder={tab === "empresas" ? "Buscar empresa pelo nome…" : "Buscar usuário por nome ou @username…"}
+            placeholder={tab === "empresas" ? t("adm_search_company_placeholder") : t("adm_search_user_by_name")}
             style={{ width: "100%", boxSizing: "border-box", padding: "10px 14px", border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 14, fontFamily: "inherit", outline: "none", backgroundColor: WHITE }}
           />
           {tab === "usuarios" && (
-            <div style={{ fontSize: 12, color: MUTED, marginTop: 6 }}>{search ? `Resultados para "${search}"` : "Usuários com acesso aparecem primeiro. Busque por nome ou @username para filtrar."}</div>
+            <div style={{ fontSize: 12, color: MUTED, marginTop: 6 }}>{search ? `${t("adm_no_results_for")} "${search}"` : ""}</div>
           )}
         </div>
 
@@ -114,27 +116,27 @@ export default function AdminArticlesAccessPage() {
         )}
 
         {loading ? (
-          <div style={{ textAlign: "center", padding: 60, color: MUTED }}>⏳ Carregando…</div>
+          <div style={{ textAlign: "center", padding: 60, color: MUTED }}>{t("adm_loading_ellipsis")}</div>
         ) : items.length === 0 ? (
           <div style={{ textAlign: "center", padding: 60, color: MUTED, backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14 }}>
             <div style={{ fontSize: 36, marginBottom: 12 }}>{tab === "empresas" ? "🏢" : "👥"}</div>
-            <div style={{ fontSize: 14 }}>Nenhum resultado{search ? ` para "${search}"` : ""}.</div>
+            <div style={{ fontSize: 14 }}>{t("adm_no_results_for")}{search ? ` "${search}"` : ""}.</div>
           </div>
         ) : (
           <>
             {withAccess.length > 0 && (
               <div style={{ marginBottom: 24 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: GOLD, textTransform: "uppercase", letterSpacing: "0.6px", marginBottom: 10 }}>✅ Com acesso ({withAccess.length})</div>
+                <div style={{ fontSize: 11, fontWeight: 700, color: GOLD, textTransform: "uppercase", letterSpacing: "0.6px", marginBottom: 10 }}>{t("adm_with_access")} ({withAccess.length})</div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                  {withAccess.map((c) => <AccessRow key={c.id} item={c} toggling={togglingId === c.id} onToggle={() => void handleToggle(c)} />)}
+                  {withAccess.map((c) => <AccessRow key={c.id} item={c} toggling={togglingId === c.id} onToggle={() => void handleToggle(c)} canPostLabel={t("adm_can_post_articles")} noAccessLabel={t("adm_no_article_access")} revokeLabel={t("adm_revoke")} releaseLabel={t("adm_release")} />)}
                 </div>
               </div>
             )}
             {withoutAccess.length > 0 && (
               <div>
-                <div style={{ fontSize: 11, fontWeight: 700, color: MUTED, textTransform: "uppercase", letterSpacing: "0.6px", marginBottom: 10 }}>Sem acesso ({withoutAccess.length})</div>
+                <div style={{ fontSize: 11, fontWeight: 700, color: MUTED, textTransform: "uppercase", letterSpacing: "0.6px", marginBottom: 10 }}>{t("adm_without_access")} ({withoutAccess.length})</div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                  {withoutAccess.map((c) => <AccessRow key={c.id} item={c} toggling={togglingId === c.id} onToggle={() => void handleToggle(c)} />)}
+                  {withoutAccess.map((c) => <AccessRow key={c.id} item={c} toggling={togglingId === c.id} onToggle={() => void handleToggle(c)} canPostLabel={t("adm_can_post_articles")} noAccessLabel={t("adm_no_article_access")} revokeLabel={t("adm_revoke")} releaseLabel={t("adm_release")} />)}
                 </div>
               </div>
             )}
@@ -145,7 +147,7 @@ export default function AdminArticlesAccessPage() {
   );
 }
 
-function AccessRow({ item, toggling, onToggle }: { item: RowItem; toggling: boolean; onToggle: () => void }) {
+function AccessRow({ item, toggling, onToggle, canPostLabel, noAccessLabel, revokeLabel, releaseLabel }: { item: RowItem; toggling: boolean; onToggle: () => void; canPostLabel: string; noAccessLabel: string; revokeLabel: string; releaseLabel: string }) {
   const initials = item.name.slice(0, 2).toUpperCase();
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 14, backgroundColor: WHITE, border: `1px solid ${item.can_post_articles ? GOLD + "60" : BORDER}`, borderRadius: 12, padding: "12px 16px", transition: "border-color 0.2s" }}>
@@ -156,10 +158,10 @@ function AccessRow({ item, toggling, onToggle }: { item: RowItem; toggling: bool
       )}
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 14, fontWeight: 700, color: NAVY, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{item.name}</div>
-        <div style={{ fontSize: 11, color: MUTED, marginTop: 2 }}>{item.subtitle ?? (item.can_post_articles ? "Pode publicar artigos" : "Sem acesso a artigos")}</div>
+        <div style={{ fontSize: 11, color: MUTED, marginTop: 2 }}>{item.subtitle ?? (item.can_post_articles ? canPostLabel : noAccessLabel)}</div>
       </div>
       <button onClick={onToggle} disabled={toggling} style={{ flexShrink: 0, padding: "7px 16px", borderRadius: 8, border: item.can_post_articles ? `1px solid #dc262640` : `1px solid ${GOLD}80`, backgroundColor: item.can_post_articles ? "#fef2f2" : `${GOLD}12`, color: item.can_post_articles ? "#dc2626" : GOLD, fontSize: 12, fontWeight: 700, cursor: toggling ? "wait" : "pointer", fontFamily: "inherit", transition: "all 0.15s", opacity: toggling ? 0.6 : 1 }}>
-        {toggling ? "…" : item.can_post_articles ? "Revogar" : "Liberar"}
+        {toggling ? "…" : item.can_post_articles ? revokeLabel : releaseLabel}
       </button>
     </div>
   );

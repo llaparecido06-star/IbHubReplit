@@ -1,7 +1,9 @@
+import { useTranslation } from "react-i18next";
 import React, { useEffect, useState, useRef } from "react";
 import { useLocation, useRoute } from "wouter";
 import { useAuth } from "@/context/AuthContext";
 import { AppShell } from "@/components/layout/AppShell";
+import { fmtDate } from "@/lib/formatLocale";
 import {
   AppOpportunity,
   fetchOpportunityById,
@@ -18,6 +20,8 @@ const GOLD = "#c9a84c";
 const NAVY = "#0d1b2a";
 
 export default function OportunidadeDetalhe() {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
   const { user } = useAuth();
   const [, setLocation] = useLocation();
   const [, params] = useRoute("/app/oportunidades/:id");
@@ -60,7 +64,7 @@ export default function OportunidadeDetalhe() {
       const uploaded = await uploadCV(cvFile, user.id);
       setUploading(false);
       if (!uploaded) {
-        setApplyError("Falha no envio do arquivo. Tente novamente ou use um link.");
+        setApplyError(t("opp_cv_upload_error"));
         setSubmitting(false);
         return;
       }
@@ -70,7 +74,7 @@ export default function OportunidadeDetalhe() {
     const ok = await applyToJob(opp.id, user.id, finalCvUrl, message.trim() || null);
     if (!ok) {
       setSubmitting(false);
-      setApplyError("Não foi possível enviar a candidatura. Você já se candidatou?");
+      setApplyError(t("opp_apply_error"));
       return;
     }
 
@@ -140,7 +144,7 @@ export default function OportunidadeDetalhe() {
       <AppShell>
         <div style={{ textAlign: "center", padding: 80 }}>
           <div style={{ fontSize: 32 }}>⏳</div>
-          <p style={{ color: "#aaa" }}>Carregando...</p>
+          <p style={{ color: "#aaa" }}>{t("opp_loading")}</p>
         </div>
       </AppShell>
     );
@@ -151,11 +155,11 @@ export default function OportunidadeDetalhe() {
       <AppShell>
         <div style={{ textAlign: "center", padding: 80 }}>
           <div style={{ fontSize: 48 }}>😕</div>
-          <h2 style={{ color: NAVY }}>Oportunidade não encontrada</h2>
+          <h2 style={{ color: NAVY }}>{t("opor_det_not_found")}</h2>
           <button
             onClick={() => setLocation("/app/oportunidades")}
             style={{ color: GOLD, background: "none", border: "none", cursor: "pointer", fontSize: 15, fontWeight: 700 }}
-          >← Voltar</button>
+          >{t("opor_det_back")}</button>
         </div>
       </AppShell>
     );
@@ -171,7 +175,7 @@ export default function OportunidadeDetalhe() {
         <button
           onClick={() => setLocation("/app/oportunidades")}
           style={{ background: "none", border: "none", cursor: "pointer", color: "#8a93a2", fontSize: 14, marginBottom: 16, display: "flex", alignItems: "center", gap: 6 }}
-        >← Voltar para Oportunidades</button>
+        >{t("opor_det_back_list")}</button>
 
         {/* Main card */}
         <div style={{ backgroundColor: "#fff", borderRadius: 16, border: "1px solid #e8eaed", padding: 28, marginBottom: 16 }}>
@@ -223,11 +227,11 @@ export default function OportunidadeDetalhe() {
               </div>
             )}
             <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "#aaa" }}>
-              <span>📅</span> Publicada em {new Date(opp.created_at).toLocaleDateString("pt-BR")}
+              <span>📅</span> {t("opor_det_published")} {fmtDate(opp.created_at, {}, lang)}
             </div>
             {isVaga && (
               <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "#aaa" }}>
-                <span>👥</span> {opp.applications_count ?? 0} candidatura{opp.applications_count !== 1 ? "s" : ""}
+                <span>👥</span> {opp.applications_count ?? 0} {t("opor_det_applications")}
               </div>
             )}
           </div>
@@ -235,7 +239,7 @@ export default function OportunidadeDetalhe() {
           {opp.description && (
             <>
               <hr style={{ border: "none", borderTop: "1px solid #e8eaed", margin: "20px 0" }} />
-              <h3 style={{ fontSize: 16, fontWeight: 700, color: NAVY, marginBottom: 10 }}>Descrição</h3>
+              <h3 style={{ fontSize: 16, fontWeight: 700, color: NAVY, marginBottom: 10 }}>{t("opor_det_description")}</h3>
               <p style={{ fontSize: 14, color: "#555", lineHeight: 1.7, whiteSpace: "pre-wrap" }}>{opp.description}</p>
             </>
           )}
@@ -243,7 +247,7 @@ export default function OportunidadeDetalhe() {
           {opp.expires_at && (
             <div style={{ marginTop: 16, padding: 12, backgroundColor: "#fff7ed", borderRadius: 10, border: "1px solid #fed7aa", display: "flex", alignItems: "center", gap: 8 }}>
               <span>⚠️</span>
-              <span style={{ fontSize: 13, color: "#92400e" }}>Expira em {new Date(opp.expires_at).toLocaleDateString("pt-BR")}</span>
+              <span style={{ fontSize: 13, color: "#92400e" }}>{t("opor_det_expires")} {fmtDate(opp.expires_at, {}, lang)}</span>
             </div>
           )}
         </div>
@@ -256,7 +260,7 @@ export default function OportunidadeDetalhe() {
                 <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8, padding: 16 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                     <span style={{ fontSize: 20 }}>✅</span>
-                    <span style={{ fontSize: 15, fontWeight: 700, color: "#16a34a" }}>Candidatura enviada</span>
+                    <span style={{ fontSize: 15, fontWeight: 700, color: "#16a34a" }}>{t("opor_det_applied")}</span>
                   </div>
                   {myCvSignedUrl && (
                     <a
@@ -264,7 +268,7 @@ export default function OportunidadeDetalhe() {
                       target="_blank"
                       rel="noopener noreferrer"
                       style={{ fontSize: 13, color: GOLD, fontWeight: 600, textDecoration: "none" }}
-                    >📄 Ver meu currículo enviado</a>
+                    >📄 {t("opor_det_view_cv")}</a>
                   )}
                 </div>
               ) : (
@@ -281,13 +285,13 @@ export default function OportunidadeDetalhe() {
                     fontWeight: 800,
                     cursor: "pointer",
                   }}
-                >📤 Candidatar-se</button>
+                >📤 {t("opp_apply_btn")}</button>
               )
             ) : (
               isInterested ? (
                 <div style={{ display: "flex", alignItems: "center", gap: 10, justifyContent: "center", padding: 16 }}>
                   <span style={{ fontSize: 20 }}>✅</span>
-                  <span style={{ fontSize: 15, fontWeight: 700, color: GOLD }}>Interesse registrado</span>
+                  <span style={{ fontSize: 15, fontWeight: 700, color: GOLD }}>{t("opor_det_interested")}</span>
                 </div>
               ) : (
                 <button
@@ -305,7 +309,7 @@ export default function OportunidadeDetalhe() {
                     cursor: "pointer",
                     opacity: submitting ? 0.6 : 1,
                   }}
-                >{submitting ? "Enviando..." : "💬 Tenho interesse"}</button>
+                >{submitting ? t("opp_sending") : t("opp_apply_btn")}</button>
               )
             )}
           </div>
@@ -321,12 +325,12 @@ export default function OportunidadeDetalhe() {
               style={{ backgroundColor: "#fff", borderRadius: "22px 22px 0 0", padding: "28px 28px 40px", width: "100%", maxWidth: 600 }}
               onClick={(e) => e.stopPropagation()}
             >
-              <h2 style={{ fontSize: 20, fontWeight: 800, color: NAVY, margin: "0 0 4px" }}>Enviar candidatura</h2>
+              <h2 style={{ fontSize: 20, fontWeight: 800, color: NAVY, margin: "0 0 4px" }}>{t("opor_det_apply_title")}</h2>
               <p style={{ fontSize: 13, color: "#8a93a2", margin: "0 0 20px" }}>{opp.title}</p>
 
               <div style={{ marginBottom: 14 }}>
                 <label style={{ fontSize: 12, fontWeight: 600, color: "#555", display: "block", marginBottom: 6 }}>
-                  Currículo (arquivo PDF/DOC)
+                  {t("opor_det_cv_label")}
                 </label>
                 <input
                   ref={fileInputRef}
@@ -356,25 +360,25 @@ export default function OportunidadeDetalhe() {
                     boxSizing: "border-box",
                   }}
                 >
-                  {cvFile ? `📄 ${cvFile.name}` : "📎 Selecionar arquivo (PDF, DOC)"}
+                  {cvFile ? `📄 ${cvFile.name}` : `📎 ${t("opor_det_cv_select")}`}
                 </button>
                 {cvFile && (
                   <button
                     type="button"
                     onClick={() => { setCvFile(null); if (fileInputRef.current) fileInputRef.current.value = ""; }}
                     style={{ background: "none", border: "none", color: "#dc2626", fontSize: 12, cursor: "pointer", marginTop: 4 }}
-                  >✕ Remover arquivo</button>
+                  >✕ {t("opor_det_cv_remove")}</button>
                 )}
               </div>
 
               <div style={{ marginBottom: 14 }}>
                 <label style={{ fontSize: 12, fontWeight: 600, color: "#555", display: "block", marginBottom: 6 }}>
-                  Ou link do LinkedIn / Portifólio <span style={{ color: "#aaa", fontWeight: 400 }}>(alternativa)</span>
+                  {t("opor_det_link_label")} <span style={{ color: "#aaa", fontWeight: 400 }}>({t("opor_det_link_alt")})</span>
                 </label>
                 <input
                   value={cvUrl}
                   onChange={(e) => { setCvUrl(e.target.value); if (e.target.value) setCvFile(null); }}
-                  placeholder="https://linkedin.com/in/seu-perfil"
+                  placeholder={t("opor_det_link_placeholder")}
                   disabled={!!cvFile}
                   style={{
                     width: "100%",
@@ -393,12 +397,12 @@ export default function OportunidadeDetalhe() {
 
               <div style={{ marginBottom: 16 }}>
                 <label style={{ fontSize: 12, fontWeight: 600, color: "#555", display: "block", marginBottom: 6 }}>
-                  Mensagem para o recrutador <span style={{ color: "#aaa", fontWeight: 400 }}>(opcional)</span>
+                  {t("opor_det_msg_label")} <span style={{ color: "#aaa", fontWeight: 400 }}>({t("opor_det_msg_optional")})</span>
                 </label>
                 <textarea
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
-                  placeholder="Apresente-se brevemente e explique por que é o candidato ideal..."
+                  placeholder={t("opp_pitch_placeholder")}
                   rows={4}
                   style={{
                     width: "100%",
@@ -428,7 +432,7 @@ export default function OportunidadeDetalhe() {
                   fontWeight: 800,
                   cursor: "pointer",
                 }}
-              >{uploading ? "Enviando CV..." : submitting ? "Enviando candidatura..." : "Enviar candidatura"}</button>
+              >{uploading ? t("opp_sending_cv") : submitting ? t("opp_sending_apply") : t("opp_submit_apply")}</button>
               {applyError && (
                 <p style={{ fontSize: 13, color: "#dc2626", backgroundColor: "#fef2f2", border: "1px solid #fecaca", borderRadius: 8, padding: "10px 14px", margin: "12px 0 0" }}>{applyError}</p>
               )}

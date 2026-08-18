@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { fmtDate } from "@/lib/formatLocale";
 import { linkifyText } from "@/utils/linkify";
 import { useSearch, useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
@@ -49,7 +51,7 @@ function msgDayKey(iso: string): string {
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 }
 
-function chatDateLabel(iso: string): string {
+function chatDateLabel(iso: string, lang = "pt"): string {
   const d = new Date(iso);
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -57,8 +59,8 @@ function chatDateLabel(iso: string): string {
   const diffDays = Math.round((today.getTime() - msgDay.getTime()) / 86400000);
   if (diffDays === 0) return "Hoje";
   if (diffDays === 1) return "Ontem";
-  if (diffDays < 7) return d.toLocaleDateString("pt-BR", { weekday: "long" });
-  return d.toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" });
+  if (diffDays < 7) return fmtDate(d, { weekday: "long" }, lang);
+  return fmtDate(d, { day: "numeric", month: "long", year: "numeric" }, lang);
 }
 
 const IMG_EXTS = ["jpg", "jpeg", "png", "gif", "webp", "svg", "avif"];
@@ -208,6 +210,7 @@ function XIcon({ size = 14, color = MUTED }: { size?: number; color?: string }) 
 }
 
 export default function MensagensPage() {
+  const { t, i18n } = useTranslation();
   const { profile, user, activeCompany, loading: authLoading } = useAuth();
   const userId = profile?.id ?? user?.id ?? "";
   const isMobile = useIsMobile();
@@ -797,7 +800,7 @@ export default function MensagensPage() {
             nodes.push(
               <div key={`date-${msg.id}`} style={{ display: "flex", justifyContent: "center", margin: "4px 0 8px" }}>
                 <span style={{ background: "#e8e8e3", borderRadius: 12, padding: "4px 14px", fontSize: 12, color: MUTED, fontWeight: 500 }}>
-                  {chatDateLabel(msg.created_at)}
+                  {chatDateLabel(msg.created_at, i18n.language)}
                 </span>
               </div>
             );

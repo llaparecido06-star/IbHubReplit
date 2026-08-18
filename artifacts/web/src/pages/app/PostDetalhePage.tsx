@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { linkifyText } from "@/utils/linkify";
 import { useRoute, useLocation, useSearch } from "wouter";
@@ -171,6 +172,7 @@ function CommentItem({ comment, depth = 0, onReply, currentUserId, mentionMap, h
 }
 
 export default function PostDetalhePage() {
+  const { t } = useTranslation();
   const [, params] = useRoute("/app/posts/:id");
   const [, setLocation] = useLocation();
   const search = useSearch();
@@ -359,7 +361,7 @@ export default function PostDetalhePage() {
       <AppShell>
         <div style={{ maxWidth: 720, margin: "0 auto", padding: 32, textAlign: "center" }}>
           <div style={{ fontSize: 48, marginBottom: 12 }}>😕</div>
-          <p style={{ color: MUTED }}>Publicação não encontrada.</p>
+          <p style={{ color: MUTED }}>{t("post_pg_not_found")}.</p>
           <button onClick={() => setLocation("/app")} style={{ marginTop: 16, padding: "8px 20px", backgroundColor: GOLD, color: "#fff", border: "none", borderRadius: 8, cursor: "pointer", fontWeight: 700 }}>Voltar ao feed</button>
         </div>
       </AppShell>
@@ -491,7 +493,7 @@ export default function PostDetalhePage() {
                       disabled={submitting || !commentText.trim()}
                       style={{ padding: "8px 18px", backgroundColor: commentText.trim() ? GOLD : BORDER, color: commentText.trim() ? "#fff" : MUTED, border: "none", borderRadius: 8, cursor: commentText.trim() ? "pointer" : "default", fontWeight: 700, fontSize: 13 }}
                     >
-                      {submitting ? "Enviando..." : "Comentar"}
+                      {submitting ? "Enviando..." : t("post_pg_comment_btn")}
                     </button>
                   </div>
                 </div>

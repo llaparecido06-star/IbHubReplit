@@ -1,6 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { AdminShell } from "@/components/layout/AdminShell";
 import { getCachedSession } from "@/lib/supabase";
+import i18n from "@/i18n";
+import { fmtDate as _fmtDate } from "@/lib/formatLocale";
+
+const lang = i18n.language;
 
 const GOLD = "#c9a84c";
 const NAVY = "#0d1b2a";
@@ -68,10 +73,11 @@ function Avatar({ name, size = 40 }: { name: string | null; size?: number }) {
 }
 
 function fmtDate(iso: string) {
-  return new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" });
+  return _fmtDate(iso, { day: "2-digit", month: "short", year: "numeric" }, lang);
 }
 
 export default function AdminAdmins() {
+  const { t } = useTranslation();
   // ── Admins state ──────────────────────────────────────────────────────────
   const [admins, setAdmins] = useState<AdminProfile[]>([]);
   const [loadingAdmins, setLoadingAdmins] = useState(true);
@@ -112,10 +118,10 @@ export default function AdminAdmins() {
         setFetchError(json.error ?? "Erro ao carregar admins.");
       }
     } catch {
-      setFetchError("Falha de conexão.");
+      setFetchError(t("adm_connection_error"));
     }
     setLoadingAdmins(false);
-  }, []);
+  }, [t]);
 
   // ── Invite links fetch ────────────────────────────────────────────────────
   const fetchLinks = useCallback(async () => {
@@ -131,10 +137,10 @@ export default function AdminAdmins() {
         setLinkError(json.error ?? "Erro ao carregar links.");
       }
     } catch {
-      setLinkError("Falha de conexão.");
+      setLinkError(t("adm_connection_error"));
     }
     setLoadingLinks(false);
-  }, []);
+  }, [t]);
 
   useEffect(() => { void fetchAdmins(); void fetchLinks(); }, [fetchAdmins, fetchLinks]);
 
@@ -159,46 +165,46 @@ export default function AdminAdmins() {
   };
 
   const handleGrant = async (user: AdminProfile) => {
-    if (!confirm(`Conceder acesso admin para "${user.full_name ?? user.email}"?`)) return;
+    if (!confirm(`${t("adm_grant_admin_confirm")} "${user.full_name ?? user.email}"?`)) return;
     setGranting(user.id);
     try {
       const res = await authFetch("/admin/grant-admin", { method: "POST", body: JSON.stringify({ userId: user.id }) });
       const json = await res.json() as { error?: string };
       if (res.ok) {
-        alert(`${user.full_name ?? "Usuário"} agora é administrador.`);
+        alert(`${user.full_name ?? t("adm_user")} ${t("adm_admin_granted")}`);
         setSearchQuery("");
         setSearchResults([]);
         void fetchAdmins();
       } else {
-        alert(json.error ?? "Não foi possível conceder acesso.");
+        alert(json.error ?? t("adm_grant_access_error"));
       }
     } catch {
-      alert("Falha de conexão. Tente novamente.");
+      alert(t("adm_connection_error"));
     }
     setGranting(null);
   };
 
   const handleRevoke = async (user: AdminProfile) => {
-    if (!confirm(`Remover acesso admin de "${user.full_name ?? user.email}"?`)) return;
+    if (!confirm(`${t("adm_revoke_admin_confirm")} "${user.full_name ?? user.email}"?`)) return;
     setRevoking(user.id);
     try {
       const res = await authFetch("/admin/revoke-admin", { method: "POST", body: JSON.stringify({ userId: user.id }) });
       const json = await res.json() as { error?: string };
       if (res.ok) {
-        alert(`Acesso removido de ${user.full_name ?? "usuário"}.`);
+        alert(`${t("adm_access_removed")} ${user.full_name ?? t("adm_user")}.`);
         void fetchAdmins();
       } else {
-        alert(json.error ?? "Não foi possível remover acesso.");
+        alert(json.error ?? t("adm_revoke_access_error"));
       }
     } catch {
-      alert("Falha de conexão. Tente novamente.");
+      alert(t("adm_connection_error"));
     }
     setRevoking(null);
   };
 
   // ── Invite link CRUD ──────────────────────────────────────────────────────
   const handleCreateLink = async () => {
-    if (!newLabel.trim()) { setCreateError("Nome da campanha é obrigatório."); return; }
+    if (!newLabel.trim()) { setCreateError(t("adm_campaign_name_required")); return; }
     setCreating(true);
     setCreateError(null);
     try {
@@ -220,7 +226,7 @@ export default function AdminAdmins() {
   };
 
   const handleDeleteLink = async (link: InviteLink) => {
-    if (!confirm(`Excluir o link "${link.label}" (${link.code})?\n\nAtenção: ${link.signups} cadastro(s) já usaram este link. O histórico é preservado.`)) return;
+    if (!confirm(`${t("adm_delete_link_confirm")} "${link.label}" (${link.code})?\n\n${link.signups} ${t("adm_delete_link_history")}`)) return;
     setDeletingId(link.id);
     try {
       const res = await authFetch(`/admin/invite-links/${link.id}`, { method: "DELETE" });
@@ -260,8 +266,8 @@ export default function AdminAdmins() {
         {/* Page header */}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 28 }}>
           <div>
-            <h1 style={{ fontSize: 24, fontWeight: 900, color: NAVY, margin: "0 0 4px" }}>Admins</h1>
-            <p style={{ fontSize: 14, color: "#8a93a2", margin: 0 }}>Gerencie admins e links de convite</p>
+            <h1 style={{ fontSize: 24, fontWeight: 900, color: NAVY, margin: "0 0 4px" }}>{t("adm_admins_title")}</h1>
+            <p style={{ fontSize: 14, color: "#8a93a2", margin: 0 }}>{t("adm_admins_subtitle")}</p>
           </div>
           <button
             onClick={() => { void fetchAdmins(); void fetchLinks(); }}
@@ -272,13 +278,13 @@ export default function AdminAdmins() {
         {/* ── Admin management grid ── */}
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 24, marginBottom: 28 }}>
           <div style={{ backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 14, padding: 22 }}>
-            <div style={{ fontSize: 15, fontWeight: 800, color: NAVY, marginBottom: 16 }}>🔐 Administradores Atuais</div>
+            <div style={{ fontSize: 15, fontWeight: 800, color: NAVY, marginBottom: 16 }}>{t("adm_current_admins")}</div>
             {loadingAdmins ? (
-              <div style={{ textAlign: "center", padding: 40, color: "#aaa" }}>Carregando...</div>
+              <div style={{ textAlign: "center", padding: 40, color: "#aaa" }}>{t("adm_loading")}</div>
             ) : fetchError ? (
               <div style={{ padding: 16, backgroundColor: "#fef2f2", border: "1px solid #fca5a5", borderRadius: 10, color: "#dc2626", fontSize: 13 }}>{fetchError}</div>
             ) : admins.length === 0 ? (
-              <div style={{ textAlign: "center", padding: 40, color: "#aaa" }}>Nenhum administrador cadastrado.</div>
+              <div style={{ textAlign: "center", padding: 40, color: "#aaa" }}>{t("adm_no_admins")}</div>
             ) : (
               <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                 {admins.map((admin) => (
@@ -292,7 +298,7 @@ export default function AdminAdmins() {
                       onClick={() => handleRevoke(admin)}
                       disabled={revoking === admin.id}
                       style={{ padding: "6px 12px", backgroundColor: "#fef2f2", color: "#dc2626", border: "1px solid #fca5a5", borderRadius: 7, fontSize: 12, fontWeight: 700, cursor: "pointer", flexShrink: 0 }}
-                    >{revoking === admin.id ? "..." : "Revogar"}</button>
+                    >{revoking === admin.id ? "..." : t("adm_revoke_access")}</button>
                   </div>
                 ))}
               </div>
@@ -300,17 +306,17 @@ export default function AdminAdmins() {
           </div>
 
           <div style={{ backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 14, padding: 22 }}>
-            <div style={{ fontSize: 15, fontWeight: 800, color: NAVY, marginBottom: 16 }}>➕ Adicionar Admin</div>
+            <div style={{ fontSize: 15, fontWeight: 800, color: NAVY, marginBottom: 16 }}>{t("adm_add_admin")}</div>
             <div style={{ position: "relative", marginBottom: 16 }}>
               <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "#aaa" }}>🔍</span>
               <input
                 value={searchQuery}
                 onChange={(e) => handleSearchChange(e.target.value)}
-                placeholder="Buscar usuário por nome ou email..."
+                placeholder={t("adm_search_user_placeholder")}
                 style={{ width: "100%", padding: "10px 12px 10px 36px", border: "1px solid #e8eaed", borderRadius: 10, fontSize: 14, outline: "none", boxSizing: "border-box" }}
               />
             </div>
-            {searching && <div style={{ textAlign: "center", padding: 20, color: "#aaa", fontSize: 13 }}>Buscando...</div>}
+            {searching && <div style={{ textAlign: "center", padding: 20, color: "#aaa", fontSize: 13 }}>{t("adm_searching")}</div>}
             {searchResults.length > 0 && (
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 {searchResults.map((u) => (
@@ -324,13 +330,13 @@ export default function AdminAdmins() {
                       onClick={() => handleGrant(u)}
                       disabled={granting === u.id}
                       style={{ padding: "6px 12px", backgroundColor: `${GOLD}18`, color: GOLD, border: `1px solid ${GOLD}44`, borderRadius: 7, fontSize: 12, fontWeight: 700, cursor: "pointer", flexShrink: 0 }}
-                    >{granting === u.id ? "..." : "Conceder"}</button>
+                    >{granting === u.id ? "..." : t("adm_grant_access")}</button>
                   </div>
                 ))}
               </div>
             )}
             {!searching && searchQuery.trim().length >= 2 && searchResults.length === 0 && (
-              <div style={{ textAlign: "center", padding: 20, color: "#aaa", fontSize: 13 }}>Nenhum usuário encontrado.</div>
+              <div style={{ textAlign: "center", padding: 20, color: "#aaa", fontSize: 13 }}>{t("adm_no_user_found")}</div>
             )}
           </div>
         </div>
@@ -339,20 +345,20 @@ export default function AdminAdmins() {
         <div style={{ backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 14, padding: 24 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
             <div>
-              <div style={{ fontSize: 17, fontWeight: 800, color: NAVY }}>🔗 Links de Convite</div>
+              <div style={{ fontSize: 17, fontWeight: 800, color: NAVY }}>{t("adm_invite_links_title")}</div>
               <div style={{ fontSize: 13, color: "#8a93a2", marginTop: 2 }}>
-                Crie links rastreáveis para usar em campanhas, redes sociais ou parceiros — cada link registra quantos usuários se cadastraram por ele.
+                {t("adm_invite_links_desc")}
               </div>
             </div>
             {links.length > 0 && (
               <div style={{ display: "flex", gap: 12, flexShrink: 0, marginLeft: 16 }}>
                 <div style={{ textAlign: "center", padding: "8px 16px", backgroundColor: `${GOLD}11`, borderRadius: 10, border: `1px solid ${GOLD}33` }}>
                   <div style={{ fontSize: 20, fontWeight: 900, color: GOLD }}>{links.length}</div>
-                  <div style={{ fontSize: 11, color: "#8a93a2", fontWeight: 600 }}>links</div>
+                  <div style={{ fontSize: 11, color: "#8a93a2", fontWeight: 600 }}>{t("adm_links")}</div>
                 </div>
                 <div style={{ textAlign: "center", padding: "8px 16px", backgroundColor: "#f0fdf4", borderRadius: 10, border: "1px solid #bbf7d0" }}>
                   <div style={{ fontSize: 20, fontWeight: 900, color: "#16a34a" }}>{totalSignups}</div>
-                  <div style={{ fontSize: 11, color: "#8a93a2", fontWeight: 600 }}>cadastros</div>
+                  <div style={{ fontSize: 11, color: "#8a93a2", fontWeight: 600 }}>{t("adm_signups")}</div>
                 </div>
               </div>
             )}
@@ -362,33 +368,33 @@ export default function AdminAdmins() {
 
           {/* Create form */}
           <div style={{ backgroundColor: "#fafbfc", border: "1px solid #e8eaed", borderRadius: 12, padding: 18, marginBottom: 20 }}>
-            <div style={{ fontSize: 13, fontWeight: 700, color: NAVY, marginBottom: 12 }}>✨ Novo link</div>
+            <div style={{ fontSize: 13, fontWeight: 700, color: NAVY, marginBottom: 12 }}>{t("adm_new_link")}</div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 10 }}>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700, color: "#8a93a2", textTransform: "uppercase", letterSpacing: "0.5px" }}>Nome da campanha *</label>
+                <label style={{ fontSize: 11, fontWeight: 700, color: "#8a93a2", textTransform: "uppercase", letterSpacing: "0.5px" }}>{t("adm_campaign_name_label")}</label>
                 <input
                   value={newLabel}
                   onChange={(e) => setNewLabel(e.target.value)}
-                  placeholder="ex: Instagram Bio, Evento SP, WhatsApp Grupo"
+                  placeholder={t("adm_campaign_name_placeholder")}
                   style={{ display: "block", width: "100%", marginTop: 4, padding: "9px 12px", border: "1px solid #e8eaed", borderRadius: 8, fontSize: 13, outline: "none", boxSizing: "border-box" }}
                 />
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700, color: "#8a93a2", textTransform: "uppercase", letterSpacing: "0.5px" }}>Código personalizado (opcional)</label>
+                <label style={{ fontSize: 11, fontWeight: 700, color: "#8a93a2", textTransform: "uppercase", letterSpacing: "0.5px" }}>{t("adm_custom_code_label")}</label>
                 <input
                   value={newCode}
                   onChange={(e) => setNewCode(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 20))}
-                  placeholder="ex: LINKEDIN2025 (gerado automaticamente se vazio)"
+                  placeholder={t("adm_custom_code_placeholder")}
                   style={{ display: "block", width: "100%", marginTop: 4, padding: "9px 12px", border: "1px solid #e8eaed", borderRadius: 8, fontSize: 13, outline: "none", boxSizing: "border-box", fontFamily: "monospace" }}
                 />
               </div>
             </div>
             <div style={{ marginBottom: 12 }}>
-              <label style={{ fontSize: 11, fontWeight: 700, color: "#8a93a2", textTransform: "uppercase", letterSpacing: "0.5px" }}>Descrição / notas internas (opcional)</label>
+              <label style={{ fontSize: 11, fontWeight: 700, color: "#8a93a2", textTransform: "uppercase", letterSpacing: "0.5px" }}>{t("adm_description_label")}</label>
               <input
                 value={newDesc}
                 onChange={(e) => setNewDesc(e.target.value)}
-                placeholder="ex: Link fixo no Instagram, Bio atualizada em agosto"
+                placeholder={t("adm_description_placeholder")}
                 style={{ display: "block", width: "100%", marginTop: 4, padding: "9px 12px", border: "1px solid #e8eaed", borderRadius: 8, fontSize: 13, outline: "none", boxSizing: "border-box" }}
               />
             </div>
@@ -399,17 +405,17 @@ export default function AdminAdmins() {
               onClick={handleCreateLink}
               disabled={creating || !newLabel.trim()}
               style={{ padding: "10px 22px", backgroundColor: creating || !newLabel.trim() ? "#e8eaed" : GOLD, color: creating || !newLabel.trim() ? "#aaa" : "#fff", border: "none", borderRadius: 9, fontSize: 13, fontWeight: 700, cursor: creating || !newLabel.trim() ? "not-allowed" : "pointer" }}
-            >{creating ? "Criando..." : "Criar link"}</button>
+            >{creating ? t("adm_creating_link") : t("adm_create_link")}</button>
           </div>
 
           {/* Links list */}
           {loadingLinks ? (
-            <div style={{ textAlign: "center", padding: 32, color: "#aaa" }}>Carregando links...</div>
+            <div style={{ textAlign: "center", padding: 32, color: "#aaa" }}>{t("adm_loading_links")}</div>
           ) : linkError ? (
             <div style={{ padding: 16, backgroundColor: "#fef2f2", border: "1px solid #fca5a5", borderRadius: 10, color: "#dc2626", fontSize: 13 }}>{linkError}</div>
           ) : links.length === 0 ? (
             <div style={{ textAlign: "center", padding: 32, color: "#aaa", fontSize: 14 }}>
-              Nenhum link criado ainda. Crie o primeiro acima.
+              {t("adm_no_links")}
             </div>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -426,7 +432,7 @@ export default function AdminAdmins() {
                     {/* Signups badge */}
                     <div style={{ minWidth: 54, textAlign: "center", padding: "6px 0", backgroundColor: link.signups > 0 ? "#f0fdf4" : "#f8f9fa", borderRadius: 8, border: `1px solid ${link.signups > 0 ? "#bbf7d0" : "#e8eaed"}`, flexShrink: 0 }}>
                       <div style={{ fontSize: 18, fontWeight: 900, color: link.signups > 0 ? "#16a34a" : "#aaa" }}>{link.signups}</div>
-                      <div style={{ fontSize: 10, color: "#8a93a2", fontWeight: 600 }}>cadastros</div>
+                      <div style={{ fontSize: 10, color: "#8a93a2", fontWeight: 600 }}>{t("adm_signups")}</div>
                     </div>
 
                     {/* Label + code + URL */}
@@ -447,7 +453,7 @@ export default function AdminAdmins() {
                         onClick={() => copyLink(link.code)}
                         title="Copiar link"
                         style={{ padding: "7px 12px", backgroundColor: copied ? "#f0fdf4" : "#fff", color: copied ? "#16a34a" : NAVY, border: `1px solid ${copied ? "#bbf7d0" : "#e8eaed"}`, borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}
-                      >{copied ? "✓ Copiado" : "📋 Copiar"}</button>
+                      >{copied ? t("adm_copied") : t("adm_copy")}</button>
                       <button
                         onClick={() => handleDeleteLink(link)}
                         disabled={deletingId === link.id}
@@ -484,7 +490,7 @@ export default function AdminAdmins() {
                     <button
                       onClick={() => copyLink(statsLink.code)}
                       style={{ padding: "3px 10px", backgroundColor: copiedCode === statsLink.code ? "#f0fdf4" : "#f8f9fa", color: copiedCode === statsLink.code ? "#16a34a" : "#8a93a2", border: "1px solid #e8eaed", borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: "pointer" }}
-                    >{copiedCode === statsLink.code ? "✓ Copiado" : "📋 Copiar link"}</button>
+                    >{copiedCode === statsLink.code ? t("adm_copied") : t("adm_copy_link")}</button>
                   </div>
                 </div>
                 <button
@@ -497,18 +503,18 @@ export default function AdminAdmins() {
             {/* Stats body */}
             <div style={{ padding: "20px 24px", flex: 1 }}>
               {loadingStats ? (
-                <div style={{ textAlign: "center", padding: 48, color: "#aaa" }}>Carregando...</div>
+                <div style={{ textAlign: "center", padding: 48, color: "#aaa" }}>{t("adm_stats_loading")}</div>
               ) : !stats ? (
-                <div style={{ textAlign: "center", padding: 48, color: "#dc2626" }}>Erro ao carregar dados.</div>
+                <div style={{ textAlign: "center", padding: 48, color: "#dc2626" }}>{t("adm_stats_error")}</div>
               ) : (
                 <>
                   {/* KPI grid */}
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 10, marginBottom: 24 }}>
                     {[
-                      { label: "Total", value: stats.total, bg: "#f8f9fa", border: "#e8eaed", color: NAVY },
-                      { label: "Gratuito", value: stats.free, bg: "#f8f9fa", border: "#e8eaed", color: "#8a93a2" },
-                      { label: "Pagante", value: stats.active + stats.trial, bg: "#f0fdf4", border: "#bbf7d0", color: "#16a34a" },
-                      { label: "Cancelado", value: stats.churn, bg: "#fef2f2", border: "#fca5a5", color: "#dc2626" },
+                      { label: t("adm_total"), value: stats.total, bg: "#f8f9fa", border: "#e8eaed", color: NAVY },
+                      { label: t("adm_free"), value: stats.free, bg: "#f8f9fa", border: "#e8eaed", color: "#8a93a2" },
+                      { label: t("adm_paid"), value: stats.active + stats.trial, bg: "#f0fdf4", border: "#bbf7d0", color: "#16a34a" },
+                      { label: t("adm_canceled"), value: stats.churn, bg: "#fef2f2", border: "#fca5a5", color: "#dc2626" },
                     ].map((kpi) => (
                       <div key={kpi.label} style={{ textAlign: "center", padding: "14px 8px", backgroundColor: kpi.bg, border: `1px solid ${kpi.border}`, borderRadius: 12 }}>
                         <div style={{ fontSize: 28, fontWeight: 900, color: kpi.color }}>{kpi.value}</div>
@@ -521,7 +527,7 @@ export default function AdminAdmins() {
                   {stats.total > 0 && (
                     <div style={{ marginBottom: 24 }}>
                       <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#8a93a2", marginBottom: 6 }}>
-                        <span>Conversão para plano pago</span>
+                        <span>{t("adm_conversion")}</span>
                         <span style={{ fontWeight: 700, color: NAVY }}>{Math.round(((stats.active + stats.trial) / stats.total) * 100)}%</span>
                       </div>
                       <div style={{ height: 8, backgroundColor: "#f1f3f5", borderRadius: 99, overflow: "hidden" }}>
@@ -532,7 +538,7 @@ export default function AdminAdmins() {
 
                   {/* User list */}
                   <div style={{ fontSize: 13, fontWeight: 700, color: NAVY, marginBottom: 12 }}>
-                    {stats.users.length > 0 ? `${stats.users.length} cadastro${stats.users.length > 1 ? "s" : ""}` : "Nenhum cadastro ainda"}
+                    {stats.users.length > 0 ? `${stats.users.length} ${t("adm_signups")}` : t("adm_no_signups_yet")}
                   </div>
                   <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                     {stats.users.map((u) => {

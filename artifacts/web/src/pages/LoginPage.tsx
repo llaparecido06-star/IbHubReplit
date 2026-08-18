@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
+import { useTranslation } from "react-i18next";
 
 export default function LoginPage() {
   const { signIn, signInWithGoogle, suspensionMsg, clearSuspensionMsg } = useAuth();
+  const { t } = useTranslation();
   const [, setLocation] = useLocation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -12,7 +14,6 @@ export default function LoginPage() {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Show suspension message when redirected here after forced sign-out
   useEffect(() => {
     if (suspensionMsg) {
       setError(suspensionMsg);
@@ -22,13 +23,13 @@ export default function LoginPage() {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email || !password) { setError("Preencha todos os campos"); return; }
+    if (!email || !password) { setError(t("fill_all_fields")); return; }
     setLoading(true);
     setError(null);
     const { error: err } = await signIn(email, password);
     if (err) {
       const isSuspension = err.toLowerCase().includes("suspensa") || err.toLowerCase().includes("suspen");
-      setError(isSuspension ? err : "E-mail ou senha incorretos");
+      setError(isSuspension ? err : t("wrong_credentials"));
       setLoading(false);
     } else {
       const redirect = sessionStorage.getItem("redirect_after_login");
@@ -70,7 +71,7 @@ export default function LoginPage() {
           padding: 32,
           boxShadow: "0 4px 24px rgba(13,27,42,0.08)",
         }}>
-          <h1 style={{ fontSize: 20, fontWeight: 800, color: "#0d1b2a", marginBottom: 24 }}>Entrar na sua conta</h1>
+          <h1 style={{ fontSize: 20, fontWeight: 800, color: "#0d1b2a", marginBottom: 24 }}>{t("login_heading")}</h1>
 
           {error && (
             <div style={{
@@ -91,12 +92,12 @@ export default function LoginPage() {
 
           <form onSubmit={handleLogin} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <div>
-              <label style={{ fontSize: 13, fontWeight: 700, color: "#0d1b2a", display: "block", marginBottom: 6 }}>E-mail</label>
+              <label style={{ fontSize: 13, fontWeight: 700, color: "#0d1b2a", display: "block", marginBottom: 6 }}>{t("email")}</label>
               <input
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="seu@email.com"
+                placeholder={t("email_placeholder")}
                 style={{
                   width: "100%",
                   padding: "12px 14px",
@@ -113,8 +114,8 @@ export default function LoginPage() {
 
             <div>
               <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
-                <label style={{ fontSize: 13, fontWeight: 700, color: "#0d1b2a" }}>Senha</label>
-                <Link href="/recuperar-senha" style={{ fontSize: 13, color: "#c9a84c", fontWeight: 600, textDecoration: "none" }}>Esqueceu?</Link>
+                <label style={{ fontSize: 13, fontWeight: 700, color: "#0d1b2a" }}>{t("password")}</label>
+                <Link href="/recuperar-senha" style={{ fontSize: 13, color: "#c9a84c", fontWeight: 600, textDecoration: "none" }}>{t("forgot_password")}</Link>
               </div>
               <div style={{ position: "relative" }}>
                 <input
@@ -167,12 +168,12 @@ export default function LoginPage() {
                 opacity: loading ? 0.7 : 1,
                 marginTop: 4,
               }}
-            >{loading ? "Entrando..." : "Acessar"}</button>
+            >{loading ? t("logging_in") : t("sign_in")}</button>
           </form>
 
           <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "20px 0" }}>
             <div style={{ flex: 1, height: 1, backgroundColor: "#e8eaed" }} />
-            <span style={{ fontSize: 12, color: "#8fa3b8", fontWeight: 500 }}>ou continue com</span>
+            <span style={{ fontSize: 12, color: "#8fa3b8", fontWeight: 500 }}>{t("or_continue_with")}</span>
             <div style={{ flex: 1, height: 1, backgroundColor: "#e8eaed" }} />
           </div>
 
@@ -202,13 +203,13 @@ export default function LoginPage() {
               <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
               <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
             </svg>
-            {googleLoading ? "Conectando..." : "Continuar com Google"}
+            {googleLoading ? t("connecting") : t("continue_with_google")}
           </button>
         </div>
 
         <div style={{ textAlign: "center", marginTop: 24, fontSize: 14 }}>
-          <span style={{ color: "#8fa3b8" }}>Não tem conta? </span>
-          <Link href="/cadastro" style={{ color: "#0d1b2a", fontWeight: 800, textDecoration: "none" }}>Criar conta grátis</Link>
+          <span style={{ color: "#8fa3b8" }}>{t("no_account")} </span>
+          <Link href="/cadastro" style={{ color: "#0d1b2a", fontWeight: 800, textDecoration: "none" }}>{t("create_free_account")}</Link>
         </div>
       </div>
     </div>

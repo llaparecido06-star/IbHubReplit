@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { linkifyText } from "@/utils/linkify";
 import { useRoute, useLocation } from "wouter";
@@ -35,18 +36,6 @@ function timeStr(iso: string) {
 function msgDayKey(iso: string): string {
   const d = new Date(iso);
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
-}
-
-function chatDateLabel(iso: string): string {
-  const d = new Date(iso);
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const msgDay = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  const diffDays = Math.round((today.getTime() - msgDay.getTime()) / 86400000);
-  if (diffDays === 0) return "Hoje";
-  if (diffDays === 1) return "Ontem";
-  if (diffDays < 7) return d.toLocaleDateString("pt-BR", { weekday: "long" });
-  return d.toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" });
 }
 
 function Avatar({ src, name, size = 36 }: { src?: string | null; name: string; size?: number }) {
@@ -100,6 +89,7 @@ function useIsMobile() {
 }
 
 export default function GrupoChatPage() {
+  const { t } = useTranslation();
   const [, params] = useRoute("/app/grupos/:id");
   const [, setLocation] = useLocation();
   const groupId = params?.id ?? "";
@@ -313,7 +303,7 @@ export default function GrupoChatPage() {
     if (ok) {
       setMessages(prev => prev.filter(m => m.id !== msgId));
     } else {
-      setChatToast("Não foi possível apagar a mensagem.");
+      setChatToast(t("grupo_chat_delete_msg_error"));
       setTimeout(() => setChatToast(null), 3000);
     }
   };
@@ -359,7 +349,7 @@ export default function GrupoChatPage() {
     const result = await sendWebAudioMessage(groupId, user.id, blob, mimeType, {
       companyPageId: activeCompany?.id ?? null,
     });
-    if (!result.success) throw new Error("Não foi possível enviar o áudio.");
+    if (!result.success) throw new Error(t("group_audio_error"));
     scrollBottom();
   };
 
@@ -369,8 +359,8 @@ export default function GrupoChatPage() {
 
   useEffect(() => {
     if (!chatToast) return;
-    const t = setTimeout(() => setChatToast(null), 3500);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setChatToast(null), 3500);
+    return () => clearTimeout(timer);
   }, [chatToast]);
 
   const handleGroupFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -379,7 +369,7 @@ export default function GrupoChatPage() {
     e.target.value = "";
     const validation = validateChatFile(file);
     if (!validation.ok) {
-      setChatToast(validation.reason ?? "Arquivo inválido.");
+      setChatToast(validation.reason ?? t("msg_invalid_file"));
       return;
     }
     setAttachFile(file);
@@ -414,7 +404,7 @@ export default function GrupoChatPage() {
 
   // ── Pending-approval gate ───────────────────────────────────────────────────
   if (!loading && isPending && groupId) {
-    const groupName = (publicGroup as any)?.name ?? "Grupo";
+    const groupName = (publicGroup as any)?.name ?? t("group_name_fallback");
     return (
       <AppShell>
         <div style={{ position: "fixed", top: 56, bottom: isMobile ? 62 : 0, left: 0, right: 0, display: "flex", overflow: "hidden", background: BG }}>
@@ -427,12 +417,12 @@ export default function GrupoChatPage() {
             </div>
             <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 32, gap: 16, textAlign: "center" }}>
               <div style={{ width: 72, height: 72, borderRadius: "50%", background: GOLD + "20", border: `2px solid ${GOLD}40`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 32 }}>⏳</div>
-              <div style={{ fontSize: 20, fontWeight: 800, color: NAVY }}>Aguardando aprovação</div>
+              <div style={{ fontSize: 20, fontWeight: 800, color: NAVY }}>{t("grupo_chat_pending_approval")}</div>
               <div style={{ fontSize: 14, color: MUTED, maxWidth: 340, lineHeight: 1.6 }}>
-                Sua solicitação foi enviada para o admin do grupo <strong>{groupName}</strong>. Você receberá acesso assim que for aprovado.
+                {t("grupo_chat_pending_desc", { groupName })}
               </div>
               <button onClick={() => setLocation("/app/grupos")} style={{ marginTop: 8, padding: "10px 24px", borderRadius: 10, background: "transparent", border: `1.5px solid ${GOLD}`, color: GOLD, fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
-                Voltar para grupos
+                {t("grupo_chat_back_groups")}
               </button>
             </div>
           </div>
@@ -446,12 +436,12 @@ export default function GrupoChatPage() {
     const pg = publicGroup;
     const notFound = !pg;
     const accessIcon = pg?.access === "aberto" ? "🌐" : pg?.access === "fechado" ? "🔒" : "⛔";
-    const accessLabel = pg?.access === "aberto" ? "Grupo público" : pg?.access === "fechado" ? "Grupo fechado" : "Grupo restrito";
-    const btnLabel = joinState === "loading" ? "Aguarde…"
-      : joinState === "done"    ? "✓ Entrou!"
-      : joinState === "pending" ? "✓ Solicitado"
-      : pg?.access === "aberto" ? "Entrar no grupo"
-      : pg?.access === "fechado" ? "Solicitar entrada"
+    const accessLabel = pg?.access === "aberto" ? t("group_public") : pg?.access === "fechado" ? t("group_closed") : t("group_restricted");
+    const btnLabel = joinState === "loading" ? t("group_wait")
+      : joinState === "done"    ? t("grupo_chat_join_done")
+      : joinState === "pending" ? t("grupo_chat_join_pending")
+      : pg?.access === "aberto" ? t("group_join_open")
+      : pg?.access === "fechado" ? t("group_join_closed")
       : null;
 
     return (
@@ -462,14 +452,14 @@ export default function GrupoChatPage() {
               <button onClick={() => setLocation("/app/grupos")} style={{ background: "none", border: "none", cursor: "pointer", color: NAVY, display: "flex", padding: 4 }}>
                 <BackIcon />
               </button>
-              <span style={{ fontSize: 16, fontWeight: 700, color: NAVY }}>{pg?.name ?? "Grupo"}</span>
+              <span style={{ fontSize: 16, fontWeight: 700, color: NAVY }}>{pg?.name ?? t("group_name_fallback")}</span>
             </div>
             <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 32, gap: 16, textAlign: "center" }}>
               <div style={{ width: 72, height: 72, borderRadius: "50%", background: GOLD + "20", border: `2px solid ${GOLD}40`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 32 }}>👥</div>
               {notFound ? (
                 <>
-                  <div style={{ fontSize: 18, fontWeight: 700, color: NAVY }}>Grupo não encontrado</div>
-                  <div style={{ fontSize: 14, color: MUTED, maxWidth: 300 }}>Este link pode ter expirado ou o grupo foi removido.</div>
+                  <div style={{ fontSize: 18, fontWeight: 700, color: NAVY }}>{t("grupo_chat_not_found")}</div>
+                  <div style={{ fontSize: 14, color: MUTED, maxWidth: 300 }}>{t("grupo_chat_link_expired")}</div>
                 </>
               ) : (
                 <>
@@ -477,11 +467,11 @@ export default function GrupoChatPage() {
                   {pg.description && <div style={{ fontSize: 14, color: MUTED, maxWidth: 360, lineHeight: 1.5 }}>{pg.description}</div>}
                   <div style={{ display: "flex", alignItems: "center", gap: 16, fontSize: 13, color: MUTED }}>
                     <span>{accessIcon} {accessLabel}</span>
-                    <span>👥 {pg.member_count ?? 0} {(pg.member_count ?? 0) === 1 ? "membro" : "membros"}</span>
+                    <span>👥 {pg.member_count ?? 0} {(pg.member_count ?? 0) === 1 ? t("grupo_chat_member_count_one") : t("grupo_chat_member_count_many")}</span>
                   </div>
                   {pg.access === "restrito" ? (
                     <div style={{ marginTop: 8, padding: "12px 20px", borderRadius: 10, background: "#fee2e2", color: "#b91c1c", fontSize: 14 }}>
-                      Este grupo é privado — você precisa ser convidado.
+                      {t("grupo_chat_private_desc")}
                     </div>
                   ) : btnLabel && (
                     <button
@@ -501,9 +491,22 @@ export default function GrupoChatPage() {
     );
   }
 
-  const groupName = groupInfo?.name ?? "Grupo";
+  const groupName = groupInfo?.name ?? t("group_name_fallback");
   const memberCount = groupInfo?.member_count ?? 0;
   const groupAvatarUrl = groupInfo?.avatar_url ?? null;
+
+  // ── chatDateLabel inside component so t() is available ──────────────────────
+  const chatDateLabel = (iso: string): string => {
+    const d = new Date(iso);
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const msgDay = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    const diffDays = Math.round((today.getTime() - msgDay.getTime()) / 86400000);
+    if (diffDays === 0) return t("group_chat_today");
+    if (diffDays === 1) return t("group_chat_yesterday");
+    if (diffDays < 7) return d.toLocaleDateString("pt-BR", { weekday: "long" });
+    return d.toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" });
+  };
 
   return (
     <AppShell>
@@ -529,21 +532,21 @@ export default function GrupoChatPage() {
                 <div style={{ fontSize: 16, fontWeight: 800, color: NAVY, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", lineHeight: 1.25 }}>{groupName}</div>
                 <div style={{ display: "flex", alignItems: "center", gap: 4, marginTop: 2 }}>
                   <UsersIcon />
-                  <span style={{ fontSize: 12, color: MUTED }}>{memberCount} {memberCount === 1 ? "membro" : "membros"}</span>
+                  <span style={{ fontSize: 12, color: MUTED }}>{memberCount} {memberCount === 1 ? t("grupo_chat_member_count_one") : t("grupo_chat_member_count_many")}</span>
                 </div>
               </div>
             </div>
             <div style={{ display: "flex", gap: 0, flexShrink: 0 }}>
               <button
                 onClick={handleCopyLink}
-                title={linkCopied ? "Link copiado!" : "Copiar link"}
+                title={linkCopied ? t("group_link_copied") : t("group_copy_link")}
                 style={{ background: "none", border: "none", cursor: "pointer", padding: 8, borderRadius: 8, display: "flex", alignItems: "center", color: linkCopied ? "#16a34a" : MUTED }}
               >
                 {linkCopied ? <CheckIcon /> : <LinkIcon />}
               </button>
               <button
                 onClick={() => setLocation(`/app/grupos/${groupId}/configuracoes`)}
-                title="Configurações"
+                title={t("grupo_chat_settings")}
                 style={{ background: "none", border: "none", cursor: "pointer", padding: 8, borderRadius: 8, display: "flex", alignItems: "center", color: MUTED, fontSize: 20, lineHeight: 1 }}
               >⚙️</button>
             </div>
@@ -552,15 +555,15 @@ export default function GrupoChatPage() {
           {/* Messages */}
           <div ref={listRef} style={{ flex: 1, overflowY: "auto", padding: "12px 14px", display: "flex", flexDirection: "column", gap: 0, background: "#eae6df" }}>
             {loading ? (
-              <div style={{ textAlign: "center", padding: 60, color: MUTED }}>⏳ Carregando mensagens…</div>
+              <div style={{ textAlign: "center", padding: 60, color: MUTED }}>⏳ {t("grupo_chat_loading_msgs")}</div>
             ) : messages.length === 0 ? (
               <div style={{ textAlign: "center", padding: 60, color: MUTED }}>
                 <div style={{ fontSize: 32, marginBottom: 12 }}>👋</div>
-                <div style={{ fontSize: 14 }}>Nenhuma mensagem ainda. Diga olá!</div>
+                <div style={{ fontSize: 14 }}>{t("grupo_chat_no_msgs")}</div>
               </div>
             ) : messages.flatMap((msg, idx) => {
               const isMe = msg.sender_id === user?.id;
-              const senderName = msg.sender?.full_name ?? "Membro";
+              const senderName = msg.sender?.full_name ?? t("grupo_chat_member_fallback");
               const showDateSep = msgDayKey(msg.created_at) !== (idx > 0 ? msgDayKey(messages[idx - 1].created_at) : null);
               const nodes: React.ReactNode[] = [];
 
@@ -644,7 +647,7 @@ export default function GrupoChatPage() {
                           rel="noopener noreferrer"
                           style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 10px", borderRadius: 8, background: isMe ? "rgba(255,255,255,0.28)" : BG, color: NAVY, textDecoration: "none", fontSize: 13, marginBottom: msg.content ? 6 : 0 }}
                         >
-                          📎 <span>Abrir anexo</span>
+                          📎 <span>{t("grupo_chat_open_attach")}</span>
                         </a>
                       )}
                       {msg.content && (
@@ -663,7 +666,7 @@ export default function GrupoChatPage() {
                   <span style={{ fontSize: 13, letterSpacing: 3, color: MUTED }}>•••</span>
                 </div>
                 <span style={{ fontSize: 12, color: MUTED, fontStyle: "italic" }}>
-                  {Object.values(typingUsers).join(", ")} {Object.keys(typingUsers).length === 1 ? "está digitando…" : "estão digitando…"}
+                  {Object.values(typingUsers).join(", ")} {Object.keys(typingUsers).length === 1 ? t("grupo_chat_typing_single") : t("grupo_chat_typing_multi")}
                 </span>
               </div>
             )}
@@ -701,7 +704,7 @@ export default function GrupoChatPage() {
           <div style={{ padding: "10px 12px 12px", borderTop: `1px solid ${BORDER}`, background: WHITE, display: "flex", gap: 8, alignItems: "center", boxShadow: "0 -1px 6px rgba(13,27,42,0.04)" }}>
             <button
               onClick={() => fileInputRef.current?.click()}
-              aria-label="Anexar arquivo"
+              aria-label={t("grupo_chat_attach_file")}
               style={{ flexShrink: 0, width: 38, height: 38, border: `1px solid ${BORDER}`, borderRadius: 19, backgroundColor: WHITE, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", outline: "none" }}
             >
               <ClipIcon size={18} color={attachFile ? GOLD : MUTED} />
@@ -712,7 +715,7 @@ export default function GrupoChatPage() {
                 value={input}
                 onChange={e => { setInput(e.target.value); broadcastGroupTyping(); }}
                 onKeyDown={handleKey}
-                placeholder="Mensagem no grupo…"
+                placeholder={t("grupo_chat_placeholder")}
                 rows={1}
                 style={{ flex: 1, border: `1.5px solid ${BORDER}`, borderRadius: 22, padding: "10px 16px", fontSize: 14, fontFamily: "inherit", outline: "none", resize: "none", maxHeight: 120, background: "#f7f5f0", color: NAVY, lineHeight: 1.45, transition: "border-color 0.15s" }}
                 onFocus={e => { e.currentTarget.style.borderColor = `${GOLD}80`; }}
@@ -780,7 +783,7 @@ export default function GrupoChatPage() {
               onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = "#fef2f2"; }}
               onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = "none"; }}
             >
-              🗑️ Apagar mensagem
+              🗑️ {t("grupo_chat_delete_msg")}
             </button>
           </div>
         </div>

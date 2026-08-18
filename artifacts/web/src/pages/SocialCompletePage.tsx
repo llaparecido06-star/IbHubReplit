@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState, useCallback, useEffect } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
@@ -10,6 +11,7 @@ const AREAS = [
 ];
 
 export default function SocialCompletePage() {
+  const { t } = useTranslation();
   const { user, loading: authLoading, profileChecked, needsProfileCompletion, refreshProfile } = useAuth();
   const [, setLocation] = useLocation();
 
@@ -56,9 +58,9 @@ export default function SocialCompletePage() {
   const handleSave = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user?.id) return;
-    if (!fullName.trim())   { setError("Insira seu nome completo"); return; }
-    if (!username.trim())   { setError("Escolha um nome de usuário"); return; }
-    if (areas.length === 0) { setError("Selecione pelo menos uma área de atuação"); return; }
+    if (!fullName.trim())   { setError(t("social_complete_name_required")); return; }
+    if (!username.trim())   { setError(t("social_complete_username_required")); return; }
+    if (areas.length === 0) { setError(t("social_complete_area_required")); return; }
 
     setLoading(true);
     setError(null);
@@ -69,7 +71,7 @@ export default function SocialCompletePage() {
       .eq("username", username.trim().toLowerCase())
       .neq("id", user.id)
       .maybeSingle();
-    if (taken) { setError("Esse nome de usuário já está em uso"); setLoading(false); return; }
+    if (taken) { setError(t("social_complete_username_taken")); setLoading(false); return; }
 
     const { error: upsertErr } = await supabase.from("profiles").upsert({
       id: user.id,
@@ -84,7 +86,7 @@ export default function SocialCompletePage() {
     }, { onConflict: "id" });
 
     if (upsertErr) {
-      setError("Erro ao salvar perfil. Tente novamente.");
+      setError(t("social_complete_save_error"));
       setLoading(false);
       return;
     }
@@ -123,7 +125,7 @@ export default function SocialCompletePage() {
           {oauthAvatar ? (
             <img
               src={oauthAvatar}
-              alt="Foto de perfil"
+              alt={t("social_complete_avatar_alt")}
               style={{
                 width: 80, height: 80, borderRadius: "50%",
                 border: "3px solid #c9a84c",
@@ -143,10 +145,10 @@ export default function SocialCompletePage() {
             </div>
           )}
           <h1 style={{ color: "#fff", fontSize: 24, fontWeight: 800, margin: "0 0 6px" }}>
-            Finalize seu cadastro
+            {t("social_complete_heading")}
           </h1>
           <p style={{ color: "#8fa3b8", fontSize: 14, margin: 0, lineHeight: 1.5 }}>
-            Só mais algumas informações para completar seu perfil profissional.
+            {t("social_complete_subheading")}
           </p>
         </div>
 
@@ -174,7 +176,7 @@ export default function SocialCompletePage() {
           {/* Email — read-only */}
           {oauthEmail && (
             <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-              <label style={{ fontSize: 13, fontWeight: 600, color: "#0d1b2a" }}>E-mail</label>
+              <label style={{ fontSize: 13, fontWeight: 600, color: "#0d1b2a" }}>{t("social_complete_email_label")}</label>
               <div style={{
                 display: "flex", alignItems: "center", gap: 8,
                 background: "#f0f3f7", border: "1px solid #e0e6ef",
@@ -190,18 +192,18 @@ export default function SocialCompletePage() {
                   <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
                 </svg>
               </div>
-              <span style={{ fontSize: 11, color: "#8fa3b8" }}>Importado da sua conta Google — não é possível alterar aqui.</span>
+              <span style={{ fontSize: 11, color: "#8fa3b8" }}>{t("social_complete_email_note")}</span>
             </div>
           )}
 
           {/* Full name */}
           <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
             <label style={{ fontSize: 13, fontWeight: 600, color: "#0d1b2a" }}>
-              Nome completo <span style={{ color: "#c0392b" }}>*</span>
+              {t("social_complete_name_label")} <span style={{ color: "#c0392b" }}>*</span>
             </label>
             <input
               type="text"
-              placeholder="Seu nome"
+              placeholder={t("social_complete_name_placeholder")}
               value={fullName}
               onChange={e => setFullName(e.target.value)}
               style={inputStyle}
@@ -211,7 +213,7 @@ export default function SocialCompletePage() {
           {/* Username */}
           <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
             <label style={{ fontSize: 13, fontWeight: 600, color: "#0d1b2a" }}>
-              Nome de usuário <span style={{ color: "#c0392b" }}>*</span>
+              {t("social_complete_username_label")} <span style={{ color: "#c0392b" }}>*</span>
             </label>
             <div style={{ position: "relative" }}>
               <span style={{
@@ -220,24 +222,24 @@ export default function SocialCompletePage() {
               }}>@</span>
               <input
                 type="text"
-                placeholder="seunome"
+                placeholder={t("social_complete_username_placeholder")}
                 value={username}
                 onChange={e => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_.-]/g, ""))}
                 style={{ ...inputStyle, paddingLeft: 28 }}
                 autoComplete="off"
               />
             </div>
-            <span style={{ fontSize: 11, color: "#8fa3b8" }}>Apenas letras minúsculas, números, _ e .</span>
+            <span style={{ fontSize: 11, color: "#8fa3b8" }}>{t("social_complete_username_hint")}</span>
           </div>
 
           {/* Position */}
           <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
             <label style={{ fontSize: 13, fontWeight: 600, color: "#0d1b2a" }}>
-              Cargo / função <span style={{ color: "#8fa3b8", fontWeight: 400 }}>(opcional)</span>
+              {t("social_complete_position_label")} <span style={{ color: "#8fa3b8", fontWeight: 400 }}>({t("social_complete_optional")})</span>
             </label>
             <input
               type="text"
-              placeholder="Ex: Sommelier, Importador..."
+              placeholder={t("social_complete_area_placeholder")}
               value={position}
               onChange={e => setPosition(e.target.value)}
               style={inputStyle}
@@ -247,9 +249,9 @@ export default function SocialCompletePage() {
           {/* Areas */}
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <label style={{ fontSize: 13, fontWeight: 600, color: "#0d1b2a" }}>
-              Área de atuação <span style={{ color: "#c0392b" }}>*</span>
+              {t("social_complete_area_label")} <span style={{ color: "#c0392b" }}>*</span>
             </label>
-            <span style={{ fontSize: 11, color: "#8fa3b8" }}>Selecione uma ou mais áreas</span>
+            <span style={{ fontSize: 11, color: "#8fa3b8" }}>{t("social_complete_area_hint")}</span>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
               {AREAS.map(a => {
                 const sel = areas.includes(a);
@@ -294,7 +296,7 @@ export default function SocialCompletePage() {
               transition: "opacity 0.2s",
             }}
           >
-            {loading ? "Salvando..." : "Entrar no ibhub"}
+            {loading ? t("social_complete_saving") : t("social_complete_enter_btn")}
           </button>
         </form>
       </div>

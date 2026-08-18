@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { AppShell } from "@/components/layout/AppShell";
@@ -5,6 +6,8 @@ import {
   listArticles, fetchFeaturedArticle, fetchMyIdentities,
   type ArticleListItem,
 } from "@/lib/articlesApi";
+import i18nSingleton from "@/i18n";
+import { fmtDate as fmtDateLocale } from "@/lib/formatLocale";
 
 const GOLD = "#c9a84c";
 const NAVY = "#0d1b2a";
@@ -16,11 +19,12 @@ const MUTED = "#8a93a2";
 function formatDate(d: string | null): string {
   if (!d) return "";
   try {
-    return new Date(d).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" });
+    return fmtDateLocale(d, { day: "2-digit", month: "short", year: "numeric" }, i18nSingleton.language ?? "pt");
   } catch { return ""; }
 }
 
 function AuthorLink({ article, size = 26 }: { article: ArticleListItem; size?: number }) {
+  const { t } = useTranslation();
   const [, setLocation] = useLocation();
   const a = article.author;
   const href = a.is_company ? `/app/empresa/${a.company_page_id ?? a.id}` : `/app/usuario/${a.id}`;
@@ -36,7 +40,7 @@ function AuthorLink({ article, size = 26 }: { article: ArticleListItem; size?: n
           {(a.name?.[0] ?? "?").toUpperCase()}
         </span>
       )}
-      <span style={{ fontSize: 13, fontWeight: 600, color: NAVY }}>{a.name ?? "Autor"}</span>
+      <span style={{ fontSize: 13, fontWeight: 600, color: NAVY }}>{a.name ?? t("article_author_fallback")}</span>
     </span>
   );
 }
@@ -45,14 +49,15 @@ function TagChips({ tags }: { tags: string[] | null }) {
   if (!tags?.length) return null;
   return (
     <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-      {tags.slice(0, 3).map((t) => (
-        <span key={t} style={{ fontSize: 11, fontWeight: 600, color: GOLD, background: `${GOLD}15`, borderRadius: 6, padding: "2px 8px" }}>{t}</span>
+      {tags.slice(0, 3).map((tag) => (
+        <span key={tag} style={{ fontSize: 11, fontWeight: 600, color: GOLD, background: `${GOLD}15`, borderRadius: 6, padding: "2px 8px" }}>{tag}</span>
       ))}
     </div>
   );
 }
 
 function ArticleCard({ article }: { article: ArticleListItem }) {
+  const { t } = useTranslation();
   const [, setLocation] = useLocation();
   const [hover, setHover] = useState(false);
   return (
@@ -79,7 +84,7 @@ function ArticleCard({ article }: { article: ArticleListItem }) {
           <p style={{ fontSize: 13, color: MUTED, margin: 0, lineHeight: 1.55, display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 3, overflow: "hidden" }}>{article.summary}</p>
         )}
         <div style={{ marginTop: "auto", paddingTop: 6, display: "flex", alignItems: "center", justifyContent: "flex-end" }}>
-          <span style={{ fontSize: 12, color: MUTED, whiteSpace: "nowrap" }}>{formatDate(article.published_at)} · {article.read_time_minutes} min</span>
+          <span style={{ fontSize: 12, color: MUTED, whiteSpace: "nowrap" }}>{formatDate(article.published_at)} · {article.read_time_minutes} {t("article_min_read")}</span>
         </div>
       </div>
     </div>
@@ -87,6 +92,7 @@ function ArticleCard({ article }: { article: ArticleListItem }) {
 }
 
 export default function ArticlesPage() {
+  const { t } = useTranslation();
   const [, setLocation] = useLocation();
   const [articles, setArticles] = useState<ArticleListItem[]>([]);
   const [featured, setFeatured] = useState<ArticleListItem | null>(null);
@@ -108,10 +114,10 @@ export default function ArticlesPage() {
       setArticles(list);
     } catch (e) {
       setArticles([]);
-      setLoadError("Não foi possível carregar os artigos. Verifique sua conexão e tente novamente.");
+      setLoadError(t("article_load_error"));
     }
     finally { setLoading(false); }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void load("", null);
@@ -132,7 +138,7 @@ export default function ArticlesPage() {
 
   const allTags = useMemo(() => {
     const set = new Set<string>();
-    for (const a of articles) (a.tags ?? []).forEach((t) => set.add(t));
+    for (const a of articles) (a.tags ?? []).forEach((tg) => set.add(tg));
     if (activeTag) set.add(activeTag);
     return [...set].slice(0, 20);
   }, [articles, activeTag]);
@@ -143,13 +149,13 @@ export default function ArticlesPage() {
         {/* Header */}
         <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16, flexWrap: "wrap", marginBottom: 18 }}>
           <div>
-            <h1 style={{ fontSize: 26, fontWeight: 900, color: NAVY, margin: "0 0 4px" }}>Artigos</h1>
-            <p style={{ fontSize: 14, color: MUTED, margin: 0 }}>Conteúdo do mercado de vinhos por especialistas e empresas.</p>
+            <h1 style={{ fontSize: 26, fontWeight: 900, color: NAVY, margin: "0 0 4px" }}>{t("article_tab_articles")}</h1>
+            <p style={{ fontSize: 14, color: MUTED, margin: 0 }}>{t("article_empty")}</p>
           </div>
           {canPublish && (
             <div style={{ display: "flex", gap: 8 }}>
-              <button onClick={() => setLocation("/app/artigos/meus")} style={{ padding: "9px 16px", borderRadius: 10, border: `1px solid ${BORDER}`, background: WHITE, color: NAVY, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>Meus Artigos</button>
-              <button onClick={() => setLocation("/app/artigos/novo")} style={{ padding: "9px 16px", borderRadius: 10, border: "none", background: GOLD, color: WHITE, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>✍️ Escrever artigo</button>
+              <button onClick={() => setLocation("/app/artigos/meus")} style={{ padding: "9px 16px", borderRadius: 10, border: `1px solid ${BORDER}`, background: WHITE, color: NAVY, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>{t("article_my_articles")}</button>
+              <button onClick={() => setLocation("/app/artigos/novo")} style={{ padding: "9px 16px", borderRadius: 10, border: "none", background: GOLD, color: WHITE, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>✍️ {t("article_write_btn")}</button>
             </div>
           )}
         </div>
@@ -159,7 +165,7 @@ export default function ArticlesPage() {
           <input
             value={search}
             onChange={(e) => handleSearch(e.target.value)}
-            placeholder="Buscar artigos por título, resumo ou autor…"
+            placeholder={t("article_search_placeholder")}
             style={{ width: "100%", boxSizing: "border-box", padding: "11px 16px", border: `1px solid ${BORDER}`, borderRadius: 12, fontSize: 14, fontFamily: "inherit", outline: "none", backgroundColor: WHITE }}
           />
         </div>
@@ -167,9 +173,9 @@ export default function ArticlesPage() {
         {/* Tag chips */}
         {allTags.length > 0 && (
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 20 }}>
-            <button onClick={() => handleTag(null)} style={{ padding: "6px 14px", borderRadius: 20, border: `1px solid ${activeTag == null ? GOLD : BORDER}`, background: activeTag == null ? `${GOLD}15` : WHITE, color: activeTag == null ? GOLD : MUTED, fontSize: 13, fontWeight: activeTag == null ? 700 : 500, cursor: "pointer", fontFamily: "inherit" }}>Todos</button>
-            {allTags.map((t) => (
-              <button key={t} onClick={() => handleTag(t)} style={{ padding: "6px 14px", borderRadius: 20, border: `1px solid ${activeTag === t ? GOLD : BORDER}`, background: activeTag === t ? `${GOLD}15` : WHITE, color: activeTag === t ? GOLD : MUTED, fontSize: 13, fontWeight: activeTag === t ? 700 : 500, cursor: "pointer", fontFamily: "inherit" }}>{t}</button>
+            <button onClick={() => handleTag(null)} style={{ padding: "6px 14px", borderRadius: 20, border: `1px solid ${activeTag == null ? GOLD : BORDER}`, background: activeTag == null ? `${GOLD}15` : WHITE, color: activeTag == null ? GOLD : MUTED, fontSize: 13, fontWeight: activeTag == null ? 700 : 500, cursor: "pointer", fontFamily: "inherit" }}>{t("event_tab_all")}</button>
+            {allTags.map((tg) => (
+              <button key={tg} onClick={() => handleTag(tg)} style={{ padding: "6px 14px", borderRadius: 20, border: `1px solid ${activeTag === tg ? GOLD : BORDER}`, background: activeTag === tg ? `${GOLD}15` : WHITE, color: activeTag === tg ? GOLD : MUTED, fontSize: 13, fontWeight: activeTag === tg ? 700 : 500, cursor: "pointer", fontFamily: "inherit" }}>{tg}</button>
             ))}
           </div>
         )}
@@ -188,13 +194,13 @@ export default function ArticlesPage() {
               )}
             </div>
             <div style={{ flex: "1 1 340px", padding: 28, display: "flex", flexDirection: "column", gap: 12, justifyContent: "center" }}>
-              <span style={{ alignSelf: "flex-start", fontSize: 11, fontWeight: 800, color: WHITE, background: GOLD, borderRadius: 6, padding: "3px 10px", letterSpacing: 0.5 }}>★ EM DESTAQUE</span>
+              <span style={{ alignSelf: "flex-start", fontSize: 11, fontWeight: 800, color: WHITE, background: GOLD, borderRadius: 6, padding: "3px 10px", letterSpacing: 0.5 }}>{t("article_featured_badge")}</span>
               <TagChips tags={featured.tags} />
               <AuthorLink article={featured} size={30} />
               <h2 style={{ fontSize: 24, fontWeight: 900, color: NAVY, margin: 0, lineHeight: 1.25 }}>{featured.title}</h2>
               {featured.summary && <p style={{ fontSize: 15, color: MUTED, margin: 0, lineHeight: 1.6 }}>{featured.summary}</p>}
               <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 8, marginTop: 6 }}>
-                <span style={{ fontSize: 12, color: MUTED }}>{formatDate(featured.published_at)} · {featured.read_time_minutes} min</span>
+                <span style={{ fontSize: 12, color: MUTED }}>{formatDate(featured.published_at)} · {featured.read_time_minutes} {t("article_min_read")}</span>
               </div>
             </div>
           </div>
@@ -202,19 +208,19 @@ export default function ArticlesPage() {
 
         {/* Grid */}
         {loading ? (
-          <div style={{ textAlign: "center", padding: 60, color: MUTED }}>⏳ Carregando artigos…</div>
+          <div style={{ textAlign: "center", padding: 60, color: MUTED }}>{t("article_loading_dots")}</div>
         ) : loadError ? (
           <div style={{ textAlign: "center", padding: "60px 24px", backgroundColor: "#fef2f2", border: "1px solid #fecaca", borderRadius: 16 }}>
             <div style={{ fontSize: 40, marginBottom: 12 }}>⚠️</div>
-            <div style={{ fontSize: 15, fontWeight: 700, color: "#dc2626", marginBottom: 10 }}>Erro ao carregar artigos</div>
-            <div style={{ fontSize: 14, color: "#dc2626", marginBottom: 16 }}>Verifique sua conexão e tente novamente.</div>
-            <button onClick={() => void load(search, activeTag)} style={{ padding: "9px 20px", borderRadius: 10, border: "none", background: "#dc2626", color: WHITE, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>Tentar novamente</button>
+            <div style={{ fontSize: 15, fontWeight: 700, color: "#dc2626", marginBottom: 10 }}>{t("article_error_title")}</div>
+            <div style={{ fontSize: 14, color: "#dc2626", marginBottom: 16 }}>{t("article_error_desc")}</div>
+            <button onClick={() => void load(search, activeTag)} style={{ padding: "9px 20px", borderRadius: 10, border: "none", background: "#dc2626", color: WHITE, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>{t("article_retry_btn")}</button>
           </div>
         ) : articles.length === 0 ? (
           <div style={{ textAlign: "center", padding: "60px 24px", color: MUTED, backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 16 }}>
             <div style={{ fontSize: 40, marginBottom: 12 }}>📰</div>
-            <div style={{ fontSize: 15, fontWeight: 700, color: NAVY, marginBottom: 6 }}>Nenhum artigo encontrado</div>
-            <div style={{ fontSize: 14 }}>{isFiltering ? "Tente outra busca ou remova os filtros." : "Ainda não há artigos publicados."}</div>
+            <div style={{ fontSize: 15, fontWeight: 700, color: NAVY, marginBottom: 6 }}>{t("article_empty_feed")}</div>
+            <div style={{ fontSize: 14 }}>{isFiltering ? t("article_empty_filter_msg") : t("article_empty_no_articles")}</div>
           </div>
         ) : (
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 18 }}>

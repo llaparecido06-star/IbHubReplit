@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { fetchWebStories, markStoryViewed, WebStoryGroup, WebStory } from "@/services/api";
+import { fmtDateTime } from "@/lib/formatLocale";
 
 const GOLD = "#c9a84c";
 const NAVY = "#0d1b2a";
@@ -12,12 +14,14 @@ function StoryViewer({
   startGroup,
   startStory,
   viewerId,
+  lang,
   onClose,
 }: {
   groups: WebStoryGroup[];
   startGroup: number;
   startStory: number;
   viewerId?: string;
+  lang: string;
   onClose: () => void;
 }) {
   const [groupIdx, setGroupIdx] = useState(startGroup);
@@ -98,7 +102,7 @@ function StoryViewer({
           <div>
             <div style={{ color: "#fff", fontWeight: 700, fontSize: 13 }}>{group.author.full_name}</div>
             <div style={{ color: "rgba(255,255,255,0.7)", fontSize: 11 }}>
-              {new Date(story.created_at).toLocaleString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
+              {fmtDateTime(story.created_at, { hour: "2-digit", minute: "2-digit" }, lang)}
             </div>
           </div>
         </div>
@@ -150,6 +154,7 @@ function StoryViewer({
 
 /* ─── Main StoriesBar ─── */
 export default function StoriesBar({ userId }: { userId?: string }) {
+  const { i18n } = useTranslation();
   const [groups, setGroups] = useState<WebStoryGroup[]>([]);
   const [loading, setLoading] = useState(true);
   const [viewer, setViewer] = useState<{ groupIdx: number; storyIdx: number } | null>(null);
@@ -198,6 +203,7 @@ export default function StoriesBar({ userId }: { userId?: string }) {
           startGroup={viewer.groupIdx}
           startStory={viewer.storyIdx}
           viewerId={userId}
+          lang={i18n.language}
           onClose={() => setViewer(null)}
         />
       )}

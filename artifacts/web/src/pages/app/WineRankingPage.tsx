@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useEffect, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { fetchWineCommunityRankings, WineCommunityRating } from "@/services/api";
@@ -45,12 +46,14 @@ function MedalIcon({ rank }: { rank: number }) {
 }
 
 type SortKey = "score" | "count" | "alpha";
+type FilterKey = "todos" | "tinto" | "branco" | "espumante" | "rosé";
 
 export default function WineRankingPage() {
+  const { t } = useTranslation();
   const [wines, setWines]       = useState<WineCommunityRating[]>([]);
   const [loading, setLoading]   = useState(true);
   const [search, setSearch]     = useState("");
-  const [filter, setFilter]     = useState<"todos" | "tinto" | "branco" | "espumante" | "rosé">("todos");
+  const [filter, setFilter]     = useState<FilterKey>("todos");
   const [sortBy, setSortBy]     = useState<SortKey>("score");
 
   useEffect(() => {
@@ -59,6 +62,20 @@ export default function WineRankingPage() {
       setLoading(false);
     });
   }, []);
+
+  const FILTER_OPTIONS: { key: FilterKey; label: string }[] = [
+    { key: "todos",     label: t("wine_ranking_filter_all") },
+    { key: "tinto",     label: t("wine_ranking_filter_red") },
+    { key: "branco",    label: t("wine_ranking_filter_white") },
+    { key: "espumante", label: t("wine_ranking_filter_sparkling") },
+    { key: "rosé",      label: t("wine_ranking_filter_rose") },
+  ];
+
+  const SORT_OPTIONS: { key: SortKey; label: string }[] = [
+    { key: "score", label: t("wine_ranking_sort_score") },
+    { key: "count", label: t("wine_ranking_sort_count") },
+    { key: "alpha", label: t("wine_ranking_sort_alpha") },
+  ];
 
   const filtered = wines
     .filter(w => {
@@ -79,8 +96,8 @@ export default function WineRankingPage() {
         {/* Header */}
         <div style={{ padding: "28px 24px 20px", background: WHITE, borderBottom: `1px solid ${BORDER}`, position: "sticky", top: 0, zIndex: 10 }}>
           <div style={{ marginBottom: 16 }}>
-            <h1 style={{ margin: 0, fontSize: 22, fontWeight: 900, color: NAVY }}>🏆 Ranking da Comunidade</h1>
-            <p style={{ margin: "6px 0 0", fontSize: 13, color: MUTED }}>Vinhos avaliados e pontuados pelos membros da rede</p>
+            <h1 style={{ margin: 0, fontSize: 22, fontWeight: 900, color: NAVY }}>{t("wine_ranking_title")}</h1>
+            <p style={{ margin: "6px 0 0", fontSize: 13, color: MUTED }}>{t("wine_ranking_subtitle")}</p>
           </div>
 
           {/* Filters */}
@@ -88,29 +105,29 @@ export default function WineRankingPage() {
             <input
               value={search}
               onChange={e => setSearch(e.target.value)}
-              placeholder="Buscar vinho, produtor, país…"
+              placeholder={t("wine_ranking_search_placeholder")}
               style={{ flex: "1 1 200px", border: `1px solid ${BORDER}`, borderRadius: 10, padding: "9px 14px", fontSize: 14, fontFamily: "inherit", outline: "none", background: BG, color: NAVY, minWidth: 180 }}
             />
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-              {(["todos", "tinto", "branco", "espumante", "rosé"] as const).map(f => (
-                <button key={f}
-                  onClick={() => setFilter(f)}
+              {FILTER_OPTIONS.map(({ key, label }) => (
+                <button key={key}
+                  onClick={() => setFilter(key)}
                   style={{
                     padding: "8px 14px", borderRadius: 10, fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: "inherit",
-                    background: filter === f ? NAVY : WHITE,
-                    color: filter === f ? WHITE : NAVY,
-                    border: `1px solid ${filter === f ? NAVY : BORDER}`,
+                    background: filter === key ? NAVY : WHITE,
+                    color: filter === key ? WHITE : NAVY,
+                    border: `1px solid ${filter === key ? NAVY : BORDER}`,
                   }}
                 >
-                  {f.charAt(0).toUpperCase() + f.slice(1)}
+                  {label}
                 </button>
               ))}
             </div>
           </div>
           {/* Sort options */}
           <div style={{ display: "flex", gap: 8 }}>
-            <span style={{ fontSize: 12, color: MUTED, alignSelf: "center" }}>Ordenar:</span>
-            {([["score", "🏆 Maior Pontuação"], ["count", "📊 Mais Avaliados"], ["alpha", "🔤 Alfabética"]] as const).map(([key, label]) => (
+            <span style={{ fontSize: 12, color: MUTED, alignSelf: "center" }}>{t("wine_ranking_sort_label")}</span>
+            {SORT_OPTIONS.map(({ key, label }) => (
               <button key={key} onClick={() => setSortBy(key)} style={{
                 padding: "6px 12px", borderRadius: 20, fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit",
                 background: sortBy === key ? NAVY : WHITE, color: sortBy === key ? WHITE : MUTED,
@@ -122,18 +139,26 @@ export default function WineRankingPage() {
 
         {/* Content */}
         {loading ? (
-          <div style={{ textAlign: "center", padding: 80, color: MUTED }}>⏳ Carregando ranking…</div>
+          <div style={{ textAlign: "center", padding: 80, color: MUTED }}>{t("wine_ranking_loading")}</div>
         ) : filtered.length === 0 ? (
           <div style={{ textAlign: "center", padding: 80 }}>
             <div style={{ fontSize: 40, marginBottom: 12 }}>🍷</div>
-            <p style={{ fontSize: 15, fontWeight: 700, color: NAVY, margin: 0 }}>Nenhum vinho encontrado</p>
+            <p style={{ fontSize: 15, fontWeight: 700, color: NAVY, margin: 0 }}>{t("wine_ranking_empty")}</p>
           </div>
         ) : (
           <div style={{ padding: "8px 0" }}>
             {/* Stats bar */}
             <div style={{ padding: "10px 24px 14px", display: "flex", gap: 24 }}>
-              <div><span style={{ fontSize: 20, fontWeight: 800, color: NAVY }}>{filtered.length}</span><span style={{ fontSize: 13, color: MUTED, marginLeft: 4 }}>vinhos ranqueados</span></div>
-              {filtered.length > 0 && <div><span style={{ fontSize: 20, fontWeight: 800, color: GOLD }}>{filtered[0]?.avg_rating?.toFixed(1)}</span><span style={{ fontSize: 13, color: MUTED, marginLeft: 4 }}>melhor nota</span></div>}
+              <div>
+                <span style={{ fontSize: 20, fontWeight: 800, color: NAVY }}>{filtered.length}</span>
+                <span style={{ fontSize: 13, color: MUTED, marginLeft: 4 }}>{t("wine_ranking_count")}</span>
+              </div>
+              {filtered.length > 0 && (
+                <div>
+                  <span style={{ fontSize: 20, fontWeight: 800, color: GOLD }}>{filtered[0]?.avg_rating?.toFixed(1)}</span>
+                  <span style={{ fontSize: 13, color: MUTED, marginLeft: 4 }}>{t("wine_ranking_best_score")}</span>
+                </div>
+              )}
             </div>
 
             {/* Wine cards */}
@@ -141,6 +166,9 @@ export default function WineRankingPage() {
               const rank = idx + 1;
               const avgRating = wine.avg_rating ?? 0;
               const totalRatings = wine.total_ratings ?? 0;
+              const ratingsLabel = totalRatings === 1
+                ? t("wine_ranking_ratings_one", { count: totalRatings })
+                : t("wine_ranking_ratings_other", { count: totalRatings });
 
               return (
                 <div key={wine.ean ?? idx} style={{
@@ -194,7 +222,7 @@ export default function WineRankingPage() {
                       <StarRating rating={avgRating} />
                     </div>
                     <div style={{ fontSize: 11, color: MUTED, marginTop: 2 }}>
-                      {totalRatings} {totalRatings === 1 ? "avaliação" : "avaliações"}
+                      {ratingsLabel}
                     </div>
                   </div>
                 </div>

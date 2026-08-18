@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useEffect, useState, useCallback } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
@@ -20,11 +21,6 @@ const NAVY = "#0d1b2a";
 
 type OporTab = "market" | "vagas" | "eventos";
 type MarketSort = "recente" | "expirando" | "mais-visualizados";
-
-const MARKET_CATS = ["Vinho", "Insumo", "Equipamento", "Serviço", "Outros"];
-const MODALIDADES = ["Remoto", "Presencial", "Híbrido"];
-const CONTRATOS = ["CLT", "PJ", "Estágio", "Freelancer"];
-const EVENTO_TIPOS = ["Online", "Presencial", "Gratuito", "Pago"];
 
 function isNew(createdAt: string): boolean {
   return Date.now() - new Date(createdAt).getTime() < 3 * 24 * 60 * 60 * 1000;
@@ -77,12 +73,39 @@ const BORDER = "#e8eaed";
 const MUTED  = "#8a93a2";
 
 export default function OportunidadesPage() {
+  const { t } = useTranslation();
   const { user, profile, activeCompany } = useAuth();
   const { hasFeature } = usePermissions();
   const canPublish = !!activeCompany;
   const isMobile = useWindowWidth() < 768;
   const [lockedPublish, setLockedPublish] = useState(false);
   const [location, setLocation] = useLocation();
+
+  // Filter arrays inside component so they can use t()
+  const MARKET_CATS = [
+    { key: "Vinho",      label: t("opp_market_cats").split(",")[0] },
+    { key: "Insumo",     label: t("opp_market_cats").split(",")[1] },
+    { key: "Equipamento",label: t("opp_market_cats").split(",")[2] },
+    { key: "Serviço",    label: t("opp_market_cats").split(",")[3] },
+    { key: "Outros",     label: t("opp_market_cats").split(",")[4] },
+  ];
+  const MODALIDADES = [
+    { key: "Remoto",     label: t("opp_remote") },
+    { key: "Presencial", label: t("opp_presential") },
+    { key: "Híbrido",    label: t("opp_hybrid") },
+  ];
+  const CONTRATOS = [
+    { key: "CLT",        label: t("opp_clt") },
+    { key: "PJ",         label: t("opp_pj") },
+    { key: "Estágio",    label: t("opp_internship") },
+    { key: "Freelancer", label: t("opp_freelancer") },
+  ];
+  const EVENTO_TIPOS = [
+    { key: "Online",     label: t("opp_online") },
+    { key: "Presencial", label: t("opp_presential") },
+    { key: "Gratuito",   label: t("opp_free") },
+    { key: "Pago",       label: t("opp_paid") },
+  ];
 
   const initialTab = (): OporTab => {
     if (location.includes("/vagas")) return "vagas";
@@ -266,9 +289,9 @@ export default function OportunidadesPage() {
   const pastEvents = filteredEventos.filter((i) => isPast(i.start_date));
 
   const tabs: { key: OporTab; label: string; icon: string; count: number }[] = [
-    { key: "eventos", label: "Eventos", icon: "📅", count: eventos.length },
-    { key: "vagas", label: "Vagas", icon: "💼", count: vagas.length },
-    { key: "market", label: "Market", icon: "🛍️", count: market.length },
+    { key: "eventos", label: t("opp_tab_events"), icon: "📅", count: eventos.length },
+    { key: "vagas", label: t("opp_tab_jobs"), icon: "💼", count: vagas.length },
+    { key: "market", label: t("opp_tab_market"), icon: "🛍️", count: market.length },
   ];
 
   const card: React.CSSProperties = {
@@ -286,21 +309,21 @@ export default function OportunidadesPage() {
       if (tab === "market") return (
         <>
           {(["recente", "expirando", "mais-visualizados"] as MarketSort[]).map((s) => {
-            const lbl = s === "recente" ? "Mais recentes" : s === "expirando" ? "Expirando" : "Mais vistos";
+            const lbl = s === "recente" ? t("opp_sort_recent") : s === "expirando" ? t("opp_sort_expiring") : t("opp_sort_views");
             return chip(lbl, marketSort === s, () => setMarketSort(s));
           })}
           <span style={{ color: "#ccc", lineHeight: "30px" }}>|</span>
-          {MARKET_CATS.map(c => chip(c, marketCat === c, () => setMarketCat(marketCat === c ? null : c)))}
+          {MARKET_CATS.map(c => chip(c.label, marketCat === c.key, () => setMarketCat(marketCat === c.key ? null : c.key)))}
         </>
       );
       if (tab === "vagas") return (
         <>
-          {MODALIDADES.map(m => chip(m, vagasModalidade === m, () => setVagasModalidade(vagasModalidade === m ? null : m)))}
+          {MODALIDADES.map(m => chip(m.label, vagasModalidade === m.key, () => setVagasModalidade(vagasModalidade === m.key ? null : m.key)))}
           <span style={{ color: "#ccc", lineHeight: "30px" }}>|</span>
-          {CONTRATOS.map(c => chip(c, vagasContrato === c, () => setVagasContrato(vagasContrato === c ? null : c)))}
+          {CONTRATOS.map(c => chip(c.label, vagasContrato === c.key, () => setVagasContrato(vagasContrato === c.key ? null : c.key)))}
         </>
       );
-      return <>{EVENTO_TIPOS.map(t => chip(t, eventoTipo === t, () => setEventoTipo(eventoTipo === t ? null : t)))}</>;
+      return <>{EVENTO_TIPOS.map(et => chip(et.label, eventoTipo === et.key, () => setEventoTipo(eventoTipo === et.key ? null : et.key)))}</>;
     })();
 
     return (
@@ -311,7 +334,7 @@ export default function OportunidadesPage() {
           <div style={{ position: "sticky", top: 56, zIndex: 20, backgroundColor: WHITE, borderBottom: `1px solid ${BORDER}` }}>
             {/* Title row */}
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 16px 10px" }}>
-              <span style={{ fontSize: 20, fontWeight: 900, color: NAVY }}>Oportunidades</span>
+              <span style={{ fontSize: 20, fontWeight: 900, color: NAVY }}>{t("opp_heading")}</span>
               <button
                 onClick={() => {
                   if (!canPublish) { setLockedPublish(true); return; }
@@ -328,7 +351,7 @@ export default function OportunidadesPage() {
                   ...(canPublish ? {} : { border: `1px solid ${BORDER}` }),
                 }}
               >
-                {canPublish ? "+" : "🔒"} {canPublish ? (tab === "eventos" ? "Evento" : "Publicar") : "Empresas"}
+                {canPublish ? "+" : "🔒"} {canPublish ? (tab === "eventos" ? t("opp_create_event") : t("opp_create_publish")) : t("opp_create_companies")}
               </button>
             </div>
 
@@ -339,7 +362,7 @@ export default function OportunidadesPage() {
                 <input
                   value={search}
                   onChange={e => setSearch(e.target.value)}
-                  placeholder="Buscar..."
+                  placeholder={t("opp_search_placeholder")}
                   style={{ flex: 1, background: "none", border: "none", outline: "none", fontSize: 14, color: NAVY, fontFamily: "inherit" }}
                 />
                 {search && (
@@ -350,26 +373,26 @@ export default function OportunidadesPage() {
 
             {/* Pill tabs */}
             <div style={{ display: "flex", padding: "0 16px", gap: 8, paddingBottom: 12 }}>
-              {tabs.map(t => (
+              {tabs.map(tb => (
                 <button
-                  key={t.key}
-                  onClick={() => setTab(t.key)}
+                  key={tb.key}
+                  onClick={() => setTab(tb.key)}
                   style={{
                     flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 5,
                     padding: "8px 4px", borderRadius: 10, border: "none",
-                    backgroundColor: tab === t.key ? NAVY : BG,
-                    color: tab === t.key ? WHITE : MUTED,
-                    fontWeight: tab === t.key ? 700 : 500, fontSize: 13,
+                    backgroundColor: tab === tb.key ? NAVY : BG,
+                    color: tab === tb.key ? WHITE : MUTED,
+                    fontWeight: tab === tb.key ? 700 : 500, fontSize: 13,
                     cursor: "pointer", fontFamily: "inherit",
                   }}
                 >
-                  {t.icon} {t.label}
-                  {t.count > 0 && (
+                  {tb.icon} {tb.label}
+                  {tb.count > 0 && (
                     <span style={{
                       fontSize: 11, fontWeight: 700, padding: "1px 6px", borderRadius: 10,
-                      backgroundColor: tab === t.key ? "rgba(255,255,255,0.3)" : BORDER,
-                      color: tab === t.key ? WHITE : MUTED,
-                    }}>{t.count}</span>
+                      backgroundColor: tab === tb.key ? "rgba(255,255,255,0.3)" : BORDER,
+                      color: tab === tb.key ? WHITE : MUTED,
+                    }}>{tb.count}</span>
                   )}
                 </button>
               ))}
@@ -384,13 +407,13 @@ export default function OportunidadesPage() {
           {/* Content */}
           <div style={{ padding: "12px 16px 80px", display: "flex", flexDirection: "column", gap: 10 }}>
             {loading ? (
-              <div style={{ textAlign: "center", padding: 40, color: MUTED }}>⏳ Carregando...</div>
+              <div style={{ textAlign: "center", padding: 40, color: MUTED }}>⏳ {t("opp_loading")}</div>
             ) : (
               <>
                 {/* ── Market ── */}
                 {tab === "market" && (
                   filteredMarket.length === 0
-                    ? <EmptyState icon="🛍️" title="Nenhum produto encontrado" sub="Tente ajustar os filtros." />
+                    ? <EmptyState icon="🛍️" title={t("opp_no_market")} sub={t("opp_no_market_sub")} />
                     : filteredMarket.map(item => {
                         const novo = isNew(item.created_at);
                         const urgente = isUrgent(item.expires_at);
@@ -405,8 +428,8 @@ export default function OportunidadesPage() {
                             )}
                             <div style={{ padding: 16 }}>
                               <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
-                                {novo && <span style={{ backgroundColor: "#dcfce7", color: "#16a34a", fontSize: 12, fontWeight: 700, padding: "2px 9px", borderRadius: 6 }}>Novo</span>}
-                                {urgente && <span style={{ backgroundColor: "#fef2f2", color: "#dc2626", fontSize: 12, fontWeight: 700, padding: "2px 9px", borderRadius: 6 }}>Urgente</span>}
+                                {novo && <span style={{ backgroundColor: "#dcfce7", color: "#16a34a", fontSize: 12, fontWeight: 700, padding: "2px 9px", borderRadius: 6 }}>{t("opp_badge_new")}</span>}
+                                {urgente && <span style={{ backgroundColor: "#fef2f2", color: "#dc2626", fontSize: 12, fontWeight: 700, padding: "2px 9px", borderRadius: 6 }}>{t("opp_badge_urgent")}</span>}
                                 {item.category && <span style={{ backgroundColor: BG, color: MUTED, fontSize: 12, padding: "2px 9px", borderRadius: 6 }}>{item.category}</span>}
                               </div>
                               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 6 }}>
@@ -418,7 +441,7 @@ export default function OportunidadesPage() {
                               {item.company && <div style={{ fontSize: 13, color: MUTED, marginBottom: 4 }}>🏢 {item.company}</div>}
                               {item.price && <div style={{ fontSize: 14, fontWeight: 700, color: GOLD, marginBottom: 4 }}>{item.price}</div>}
                               {item.location && <div style={{ fontSize: 13, color: MUTED, marginBottom: 4 }}>📍 {item.location}</div>}
-                              {item.expires_at && <div style={{ fontSize: 12, color: urgente ? "#dc2626" : "#aaa" }}>⏰ Expira: {fmtDate(item.expires_at)}</div>}
+                              {item.expires_at && <div style={{ fontSize: 12, color: urgente ? "#dc2626" : "#aaa" }}>⏰ {t("opp_expires")} {fmtDate(item.expires_at)}</div>}
                             </div>
                           </div>
                         );
@@ -428,7 +451,7 @@ export default function OportunidadesPage() {
                 {/* ── Vagas ── */}
                 {tab === "vagas" && (
                   filteredVagas.length === 0
-                    ? <EmptyState icon="💼" title="Nenhuma vaga encontrada" sub="Tente ajustar os filtros." />
+                    ? <EmptyState icon="💼" title={t("opp_no_jobs")} sub={t("opp_no_jobs_sub")} />
                     : filteredVagas.map(item => {
                         const nova = isNew(item.created_at);
                         const isRemote = (item.location ?? "").toLowerCase().includes("remot") || (item.location ?? "").toLowerCase().includes("online");
@@ -439,10 +462,10 @@ export default function OportunidadesPage() {
                             style={{ backgroundColor: WHITE, border: `1px solid ${item.is_applied ? GOLD : BORDER}`, borderRadius: 14, padding: 16, cursor: "pointer" }}
                           >
                             <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
-                              {nova && <span style={{ backgroundColor: "#dcfce7", color: "#16a34a", fontSize: 12, fontWeight: 700, padding: "2px 9px", borderRadius: 6 }}>Nova</span>}
+                              {nova && <span style={{ backgroundColor: "#dcfce7", color: "#16a34a", fontSize: 12, fontWeight: 700, padding: "2px 9px", borderRadius: 6 }}>{t("opp_badge_new_f")}</span>}
                               {item.location && (
                                 <span style={{ backgroundColor: isRemote ? "#ede9fe" : "#f0f9ff", color: isRemote ? "#7c3aed" : "#0369a1", fontSize: 12, fontWeight: 700, padding: "2px 9px", borderRadius: 6 }}>
-                                  {isRemote ? "Remoto" : "Presencial"}
+                                  {isRemote ? t("opp_remote") : t("opp_presential")}
                                 </span>
                               )}
                               {item.contract_type && <span style={{ backgroundColor: BG, color: MUTED, fontSize: 12, padding: "2px 9px", borderRadius: 6 }}>{item.contract_type}</span>}
@@ -450,7 +473,7 @@ export default function OportunidadesPage() {
                             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
                               <span style={{ fontSize: 16, fontWeight: 700, color: NAVY, flex: 1 }}>{item.title}</span>
                               {item.is_applied
-                                ? <span style={{ fontSize: 12, color: GOLD, fontWeight: 700, backgroundColor: `${GOLD}18`, padding: "3px 10px", borderRadius: 8 }}>✓ Candidatado</span>
+                                ? <span style={{ fontSize: 12, color: GOLD, fontWeight: 700, backgroundColor: `${GOLD}18`, padding: "3px 10px", borderRadius: 8 }}>{t("opp_badge_applied")}</span>
                                 : <button onClick={e => { e.stopPropagation(); handleToggleSave(item); }} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 18, color: item.is_saved ? GOLD : MUTED }}>
                                     {item.is_saved ? "🔖" : "📎"}
                                   </button>
@@ -463,7 +486,9 @@ export default function OportunidadesPage() {
                             {(item.salary || (item.applications_count ?? 0) > 0) && (
                               <div style={{ display: "flex", gap: 12, marginTop: 6, alignItems: "center" }}>
                                 {item.salary && <span style={{ color: GOLD, fontWeight: 700, fontSize: 14 }}>{item.salary}</span>}
-                                {(item.applications_count ?? 0) > 0 && <span style={{ color: MUTED, fontSize: 12 }}>👥 {item.applications_count} candidato{item.applications_count !== 1 ? "s" : ""}</span>}
+                                {(item.applications_count ?? 0) > 0 && (
+                                  <span style={{ color: MUTED, fontSize: 12 }}>👥 {item.applications_count} {item.applications_count !== 1 ? t("opp_applicants_other") : t("opp_applicants_one")}</span>
+                                )}
                               </div>
                             )}
                           </div>
@@ -474,14 +499,14 @@ export default function OportunidadesPage() {
                 {/* ── Eventos ── */}
                 {tab === "eventos" && (
                   upcomingEvents.length === 0 && pastEvents.length === 0
-                    ? <EmptyState icon="📅" title="Nenhum evento encontrado" sub="Novos eventos serão publicados em breve." />
+                    ? <EmptyState icon="📅" title={t("opp_no_events")} sub={t("opp_no_events_sub")} />
                     : <>
                         {upcomingEvents.length > 0 && <>
-                          <div style={{ fontSize: 13, fontWeight: 700, color: MUTED, textTransform: "uppercase", letterSpacing: 0.5, paddingLeft: 4 }}>Próximos Eventos</div>
+                          <div style={{ fontSize: 13, fontWeight: 700, color: MUTED, textTransform: "uppercase", letterSpacing: 0.5, paddingLeft: 4 }}>{t("opp_upcoming_events")}</div>
                           {upcomingEvents.map(ev => <EventCard key={ev.id} ev={ev} onToggle={handleEventToggle} />)}
                         </>}
                         {pastEvents.length > 0 && <>
-                          <div style={{ fontSize: 13, fontWeight: 700, color: MUTED, textTransform: "uppercase", letterSpacing: 0.5, paddingLeft: 4, marginTop: 8 }}>Eventos Passados</div>
+                          <div style={{ fontSize: 13, fontWeight: 700, color: MUTED, textTransform: "uppercase", letterSpacing: 0.5, paddingLeft: 4, marginTop: 8 }}>{t("opp_past_events")}</div>
                           {pastEvents.map(ev => <EventCard key={ev.id} ev={ev} onToggle={handleEventToggle} past />)}
                         </>}
                       </>
@@ -496,77 +521,77 @@ export default function OportunidadesPage() {
           <div style={{ position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.45)", zIndex: 1000, display: "flex", alignItems: "flex-end", justifyContent: "center" }} onClick={() => setShowCreate(false)}>
             <div style={{ backgroundColor: WHITE, borderRadius: "22px 22px 0 0", width: "100%", maxWidth: 600, maxHeight: "90vh", overflowY: "auto" }} onClick={e => e.stopPropagation()}>
               <div style={{ padding: "20px 24px 16px", borderBottom: `1px solid ${BORDER}`, position: "sticky", top: 0, backgroundColor: WHITE, zIndex: 1, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: NAVY }}>Publicar Oportunidade</h2>
+                <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: NAVY }}>{t("opp_modal_title")}</h2>
                 <button onClick={() => setShowCreate(false)} style={{ background: "none", border: "none", fontSize: 20, cursor: "pointer", color: "#aaa" }}>✕</button>
               </div>
               <div style={{ padding: "20px 24px 60px", display: "flex", flexDirection: "column", gap: 14 }}>
                 <div>
-                  <label style={{ fontSize: 13, fontWeight: 700, color: NAVY, display: "block", marginBottom: 8 }}>Tipo *</label>
+                  <label style={{ fontSize: 13, fontWeight: 700, color: NAVY, display: "block", marginBottom: 8 }}>{t("opp_type_label")}</label>
                   <div style={{ display: "flex", gap: 8 }}>
                     {(["marketplace", "vaga", "evento"] as const).map((key) => {
-                      const labels: Record<string, string> = { marketplace: "🛍️ Market", vaga: "💼 Vaga", evento: "📅 Evento" };
+                      const labels: Record<string, string> = { marketplace: "🛍️ Market", vaga: `💼 ${t("opp_tab_jobs")}`, evento: `📅 ${t("opp_create_event")}` };
                       return <button key={key} onClick={() => setCreateTab(key)} style={{ flex: 1, padding: "9px 0", borderRadius: 10, border: `1.5px solid ${createTab === key ? GOLD : BORDER}`, backgroundColor: createTab === key ? `${GOLD}15` : WHITE, color: createTab === key ? GOLD : MUTED, fontWeight: createTab === key ? 700 : 500, fontSize: 13, cursor: "pointer" }}>{labels[key]}</button>;
                     })}
                   </div>
                 </div>
-                <input placeholder="Título *" value={createForm.title} onChange={e => setCreateForm(f => ({ ...f, title: e.target.value }))} style={{ width: "100%", padding: "10px 14px", border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 14, outline: "none", boxSizing: "border-box" }} />
-                <textarea placeholder="Descrição (opcional)" value={createForm.description} onChange={e => setCreateForm(f => ({ ...f, description: e.target.value }))} rows={3} style={{ width: "100%", padding: "10px 14px", border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 14, outline: "none", resize: "vertical", fontFamily: "inherit", boxSizing: "border-box" }} />
+                <input placeholder={t("opp_title_placeholder")} value={createForm.title} onChange={e => setCreateForm(f => ({ ...f, title: e.target.value }))} style={{ width: "100%", padding: "10px 14px", border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 14, outline: "none", boxSizing: "border-box" }} />
+                <textarea placeholder={t("opp_desc_placeholder")} value={createForm.description} onChange={e => setCreateForm(f => ({ ...f, description: e.target.value }))} rows={3} style={{ width: "100%", padding: "10px 14px", border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 14, outline: "none", resize: "vertical", fontFamily: "inherit", boxSizing: "border-box" }} />
                 {createTab === "marketplace" && (
                   <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                    <input placeholder="Categoria (ex: Vinho)" value={createForm.category} onChange={e => setCreateForm(f => ({ ...f, category: e.target.value }))} style={{ padding: "10px 14px", border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 14, outline: "none" }} />
-                    <input placeholder="Preço (ex: R$ 89,90)" value={createForm.price} onChange={e => setCreateForm(f => ({ ...f, price: e.target.value }))} style={{ padding: "10px 14px", border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 14, outline: "none" }} />
+                    <input placeholder={t("opp_cat_placeholder")} value={createForm.category} onChange={e => setCreateForm(f => ({ ...f, category: e.target.value }))} style={{ padding: "10px 14px", border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 14, outline: "none" }} />
+                    <input placeholder={t("opp_price_placeholder")} value={createForm.price} onChange={e => setCreateForm(f => ({ ...f, price: e.target.value }))} style={{ padding: "10px 14px", border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 14, outline: "none" }} />
                   </div>
                 )}
                 {createTab === "vaga" && (
                   <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                    <input placeholder="Salário (ex: R$ 4.000–6.000)" value={createForm.salary} onChange={e => setCreateForm(f => ({ ...f, salary: e.target.value }))} style={{ padding: "10px 14px", border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 14, outline: "none" }} />
+                    <input placeholder={t("opp_salary_placeholder")} value={createForm.salary} onChange={e => setCreateForm(f => ({ ...f, salary: e.target.value }))} style={{ padding: "10px 14px", border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 14, outline: "none" }} />
                     <select value={createForm.contract_type} onChange={e => setCreateForm(f => ({ ...f, contract_type: e.target.value }))} style={{ padding: "10px 14px", border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 14, outline: "none", backgroundColor: WHITE }}>
-                      <option value="">Tipo de contrato</option>
-                      {CONTRATOS.map(c => <option key={c} value={c}>{c}</option>)}
+                      <option value="">{t("opp_contract_placeholder")}</option>
+                      {CONTRATOS.map(c => <option key={c.key} value={c.key}>{c.label}</option>)}
                     </select>
                   </div>
                 )}
                 {createTab === "evento" && (
                   <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                     <div>
-                      <label style={{ fontSize: 12, color: MUTED, display: "block", marginBottom: 4 }}>Data de início *</label>
+                      <label style={{ fontSize: 12, color: MUTED, display: "block", marginBottom: 4 }}>{t("opp_start_date_label")}</label>
                       <input type="datetime-local" value={createForm.start_date} onChange={e => setCreateForm(f => ({ ...f, start_date: e.target.value }))} style={{ width: "100%", padding: "10px 14px", border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 14, outline: "none", boxSizing: "border-box" }} />
                     </div>
                     <div>
-                      <label style={{ fontSize: 12, color: MUTED, display: "block", marginBottom: 4 }}>Data de término</label>
+                      <label style={{ fontSize: 12, color: MUTED, display: "block", marginBottom: 4 }}>{t("opp_end_date_label")}</label>
                       <input type="datetime-local" value={createForm.end_date} onChange={e => setCreateForm(f => ({ ...f, end_date: e.target.value }))} style={{ width: "100%", padding: "10px 14px", border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 14, outline: "none", boxSizing: "border-box" }} />
                     </div>
                     <div style={{ display: "flex", gap: 8 }}>
                       {(["presencial", "online"] as const).map((lt) => (
                         <button key={lt} type="button" onClick={() => setCreateForm(f => ({ ...f, location_type: lt }))} style={{ flex: 1, padding: "10px 0", borderRadius: 10, border: `1.5px solid ${createForm.location_type === lt ? GOLD : BORDER}`, backgroundColor: createForm.location_type === lt ? `${GOLD}15` : WHITE, color: createForm.location_type === lt ? GOLD : MUTED, fontWeight: createForm.location_type === lt ? 700 : 500, fontSize: 13, cursor: "pointer" }}>
-                          {lt === "presencial" ? "📍 Presencial" : "💻 Online"}
+                          {lt === "presencial" ? t("opp_event_presential") : t("opp_event_online")}
                         </button>
                       ))}
                     </div>
                     <div style={{ display: "flex", gap: 8 }}>
                       {(["gratuito", "pago"] as const).map((et) => (
                         <button key={et} type="button" onClick={() => setCreateForm(f => ({ ...f, entry_type: et }))} style={{ flex: 1, padding: "10px 0", borderRadius: 10, border: `1.5px solid ${createForm.entry_type === et ? GOLD : BORDER}`, backgroundColor: createForm.entry_type === et ? `${GOLD}15` : WHITE, color: createForm.entry_type === et ? GOLD : MUTED, fontWeight: createForm.entry_type === et ? 700 : 500, fontSize: 13, cursor: "pointer" }}>
-                          {et === "gratuito" ? "🎟️ Gratuito" : "💰 Pago"}
+                          {et === "gratuito" ? t("opp_event_free") : t("opp_event_paid")}
                         </button>
                       ))}
                     </div>
                   </div>
                 )}
                 {createTab !== "evento" && (
-                  <input placeholder="Empresa" value={createForm.company} onChange={e => setCreateForm(f => ({ ...f, company: e.target.value }))} style={{ padding: "10px 14px", border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 14, outline: "none" }} />
+                  <input placeholder={t("opp_company_placeholder")} value={createForm.company} onChange={e => setCreateForm(f => ({ ...f, company: e.target.value }))} style={{ padding: "10px 14px", border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 14, outline: "none" }} />
                 )}
-                <input placeholder="Localização" value={createForm.location} onChange={e => setCreateForm(f => ({ ...f, location: e.target.value }))} style={{ padding: "10px 14px", border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 14, outline: "none" }} />
+                <input placeholder={t("opp_location_placeholder")} value={createForm.location} onChange={e => setCreateForm(f => ({ ...f, location: e.target.value }))} style={{ padding: "10px 14px", border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 14, outline: "none" }} />
                 {createTab !== "evento" && (
                   <>
-                    <input placeholder="E-mail de contato" value={createForm.contact_email} onChange={e => setCreateForm(f => ({ ...f, contact_email: e.target.value }))} style={{ padding: "10px 14px", border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 14, outline: "none" }} />
+                    <input placeholder={t("opp_email_placeholder")} value={createForm.contact_email} onChange={e => setCreateForm(f => ({ ...f, contact_email: e.target.value }))} style={{ padding: "10px 14px", border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 14, outline: "none" }} />
                     <div>
-                      <label style={{ fontSize: 12, color: MUTED, display: "block", marginBottom: 4 }}>Expira em</label>
+                      <label style={{ fontSize: 12, color: MUTED, display: "block", marginBottom: 4 }}>{t("opp_expires_label")}</label>
                       <input type="date" value={createForm.expires_at} onChange={e => setCreateForm(f => ({ ...f, expires_at: e.target.value }))} style={{ width: "100%", padding: "10px 14px", border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 14, outline: "none", boxSizing: "border-box" }} />
                     </div>
                   </>
                 )}
                 <button onClick={handleCreate} disabled={!createForm.title.trim() || creating || (createTab === "evento" && !createForm.start_date)} style={{ padding: "14px 0", backgroundColor: !createForm.title.trim() || creating || (createTab === "evento" && !createForm.start_date) ? "#ccc" : GOLD, color: WHITE, border: "none", borderRadius: 12, fontSize: 15, fontWeight: 800, cursor: !createForm.title.trim() || creating || (createTab === "evento" && !createForm.start_date) ? "not-allowed" : "pointer" }}>
-                  {creating ? "Publicando..." : "✓ Publicar oportunidade"}
+                  {creating ? t("opp_publishing") : t("opp_submit_publish")}
                 </button>
               </div>
             </div>
@@ -576,15 +601,15 @@ export default function OportunidadesPage() {
           <div style={{ position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.5)", zIndex: 1100, display: "flex", alignItems: "center", justifyContent: "center" }} onClick={() => setLockedPublish(false)}>
             <div style={{ backgroundColor: WHITE, borderRadius: 18, padding: 32, maxWidth: 380, width: "90%", textAlign: "center" }} onClick={e => e.stopPropagation()}>
               <div style={{ fontSize: 44, marginBottom: 12 }}>🏢</div>
-              <h3 style={{ fontSize: 18, fontWeight: 800, color: NAVY, marginBottom: 8 }}>Disponível apenas para empresas</h3>
+              <h3 style={{ fontSize: 18, fontWeight: 800, color: NAVY, marginBottom: 8 }}>{t("opp_lock_title")}</h3>
               <p style={{ fontSize: 14, color: MUTED, marginBottom: 24, lineHeight: 1.6 }}>
-                A publicação de vagas, eventos e oportunidades de marketplace é exclusiva para páginas de empresa. Acesse via sua empresa ou crie uma nova.
+                {t("opp_lock_body")}
               </p>
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                <a href="/app/minhas-empresas" onClick={() => setLockedPublish(false)} style={{ display: "block", padding: "11px 28px", backgroundColor: GOLD, color: "#fff", borderRadius: 10, fontWeight: 800, fontSize: 14, textDecoration: "none" }}>🏢 Acessar via Empresa</a>
-                <a href="/app/criar-empresa" onClick={() => setLockedPublish(false)} style={{ display: "block", padding: "11px 28px", backgroundColor: "transparent", color: NAVY, borderRadius: 10, fontWeight: 700, fontSize: 14, textDecoration: "none", border: `1px solid ${BORDER}` }}>+ Criar nova empresa</a>
+                <a href="/app/minhas-empresas" onClick={() => setLockedPublish(false)} style={{ display: "block", padding: "11px 28px", backgroundColor: GOLD, color: "#fff", borderRadius: 10, fontWeight: 800, fontSize: 14, textDecoration: "none" }}>{t("opp_lock_access")}</a>
+                <a href="/app/criar-empresa" onClick={() => setLockedPublish(false)} style={{ display: "block", padding: "11px 28px", backgroundColor: "transparent", color: NAVY, borderRadius: 10, fontWeight: 700, fontSize: 14, textDecoration: "none", border: `1px solid ${BORDER}` }}>{t("opp_lock_create")}</a>
               </div>
-              <button onClick={() => setLockedPublish(false)} style={{ display: "block", margin: "14px auto 0", background: "none", border: "none", fontSize: 13, color: MUTED, cursor: "pointer" }}>Fechar</button>
+              <button onClick={() => setLockedPublish(false)} style={{ display: "block", margin: "14px auto 0", background: "none", border: "none", fontSize: 13, color: MUTED, cursor: "pointer" }}>{t("opp_lock_close")}</button>
             </div>
           </div>
         )}
@@ -599,8 +624,8 @@ export default function OportunidadesPage() {
         {/* Header */}
         <div style={{ marginBottom: 20, display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
           <div>
-            <h1 style={{ fontSize: 24, fontWeight: 900, color: NAVY, margin: 0 }}>Oportunidades</h1>
-            <p style={{ fontSize: 14, color: "#8a93a2", margin: "4px 0 0" }}>Marketplace, vagas e eventos do setor vitivinícola</p>
+            <h1 style={{ fontSize: 24, fontWeight: 900, color: NAVY, margin: 0 }}>{t("opp_heading")}</h1>
+            <p style={{ fontSize: 14, color: "#8a93a2", margin: "4px 0 0" }}>{t("opp_subtitle")}</p>
           </div>
           <button
             onClick={() => {
@@ -618,7 +643,7 @@ export default function OportunidadesPage() {
               cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0,
             }}
           >
-            {canPublish ? "+" : "🔒"} {canPublish ? (tab === "eventos" ? "Evento" : "Publicar") : "Publicar"}
+            {canPublish ? "+" : "🔒"} {canPublish ? (tab === "eventos" ? t("opp_create_event") : t("opp_create_publish")) : t("opp_create_publish")}
           </button>
         </div>
 
@@ -629,7 +654,7 @@ export default function OportunidadesPage() {
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar..."
+              placeholder={t("opp_search_placeholder")}
               style={{
                 width: "100%",
                 padding: "10px 12px 10px 38px",
@@ -646,17 +671,17 @@ export default function OportunidadesPage() {
 
         {/* Tabs */}
         <div style={{ display: "flex", gap: 8, marginBottom: 16, borderBottom: "2px solid #e8eaed", paddingBottom: 0 }}>
-          {tabs.map((t) => (
+          {tabs.map((tb) => (
             <button
-              key={t.key}
-              onClick={() => setTab(t.key)}
+              key={tb.key}
+              onClick={() => setTab(tb.key)}
               style={{
                 background: "none",
                 border: "none",
                 padding: "10px 16px",
-                borderBottom: tab === t.key ? `2px solid ${GOLD}` : "2px solid transparent",
-                color: tab === t.key ? GOLD : "#8a93a2",
-                fontWeight: tab === t.key ? 700 : 500,
+                borderBottom: tab === tb.key ? `2px solid ${GOLD}` : "2px solid transparent",
+                color: tab === tb.key ? GOLD : "#8a93a2",
+                fontWeight: tab === tb.key ? 700 : 500,
                 fontSize: 14,
                 cursor: "pointer",
                 display: "flex",
@@ -666,16 +691,16 @@ export default function OportunidadesPage() {
                 transition: "all 0.15s",
               }}
             >
-              {t.icon} {t.label}
-              {t.count > 0 && (
+              {tb.icon} {tb.label}
+              {tb.count > 0 && (
                 <span style={{
-                  backgroundColor: tab === t.key ? GOLD : "#e8eaed",
-                  color: tab === t.key ? "#fff" : "#555",
+                  backgroundColor: tab === tb.key ? GOLD : "#e8eaed",
+                  color: tab === tb.key ? "#fff" : "#555",
                   fontSize: 11,
                   fontWeight: 700,
                   padding: "1px 7px",
                   borderRadius: 10,
-                }}>{t.count}</span>
+                }}>{tb.count}</span>
               )}
             </button>
           ))}
@@ -684,23 +709,23 @@ export default function OportunidadesPage() {
         {/* Filters */}
         {tab === "market" && (
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
-            {chip("Mais recentes", marketSort === "recente", () => setMarketSort("recente"))}
-            {chip("Expirando", marketSort === "expirando", () => setMarketSort("expirando"))}
-            {chip("Mais vistos", marketSort === "mais-visualizados", () => setMarketSort("mais-visualizados"))}
+            {chip(t("opp_sort_recent"), marketSort === "recente", () => setMarketSort("recente"))}
+            {chip(t("opp_sort_expiring"), marketSort === "expirando", () => setMarketSort("expirando"))}
+            {chip(t("opp_sort_views"), marketSort === "mais-visualizados", () => setMarketSort("mais-visualizados"))}
             <span style={{ color: "#ccc" }}>|</span>
-            {MARKET_CATS.map((c) => chip(c, marketCat === c, () => setMarketCat(marketCat === c ? null : c)))}
+            {MARKET_CATS.map((c) => chip(c.label, marketCat === c.key, () => setMarketCat(marketCat === c.key ? null : c.key)))}
           </div>
         )}
         {tab === "vagas" && (
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
-            {MODALIDADES.map((m) => chip(m, vagasModalidade === m, () => setVagasModalidade(vagasModalidade === m ? null : m)))}
+            {MODALIDADES.map((m) => chip(m.label, vagasModalidade === m.key, () => setVagasModalidade(vagasModalidade === m.key ? null : m.key)))}
             <span style={{ color: "#ccc" }}>|</span>
-            {CONTRATOS.map((c) => chip(c, vagasContrato === c, () => setVagasContrato(vagasContrato === c ? null : c)))}
+            {CONTRATOS.map((c) => chip(c.label, vagasContrato === c.key, () => setVagasContrato(vagasContrato === c.key ? null : c.key)))}
           </div>
         )}
         {tab === "eventos" && (
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
-            {EVENTO_TIPOS.map((t) => chip(t, eventoTipo === t, () => setEventoTipo(eventoTipo === t ? null : t)))}
+            {EVENTO_TIPOS.map((et) => chip(et.label, eventoTipo === et.key, () => setEventoTipo(eventoTipo === et.key ? null : et.key)))}
           </div>
         )}
 
@@ -708,7 +733,7 @@ export default function OportunidadesPage() {
         {loading ? (
           <div style={{ textAlign: "center", padding: 60, color: "#aaa" }}>
             <div style={{ fontSize: 32, marginBottom: 8 }}>⏳</div>
-            <p>Carregando...</p>
+            <p>{t("opp_loading")}</p>
           </div>
         ) : (
           <>
@@ -716,7 +741,7 @@ export default function OportunidadesPage() {
             {tab === "market" && (
               <>
                 {filteredMarket.length === 0 ? (
-                  <EmptyState icon="🛍️" title="Nenhum produto encontrado" sub="Tente ajustar os filtros de busca." />
+                  <EmptyState icon="🛍️" title={t("opp_no_market")} sub={t("opp_no_market_sub")} />
                 ) : (
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 14 }}>
                     {filteredMarket.map((item) => {
@@ -739,8 +764,8 @@ export default function OportunidadesPage() {
                             />
                           )}
                           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
-                            {novo && <span style={{ backgroundColor: "#dcfce7", color: "#16a34a", fontSize: 12, fontWeight: 700, padding: "2px 9px", borderRadius: 6 }}>Novo</span>}
-                            {urgente && <span style={{ backgroundColor: "#fef2f2", color: "#dc2626", fontSize: 12, fontWeight: 700, padding: "2px 9px", borderRadius: 6 }}>Urgente</span>}
+                            {novo && <span style={{ backgroundColor: "#dcfce7", color: "#16a34a", fontSize: 12, fontWeight: 700, padding: "2px 9px", borderRadius: 6 }}>{t("opp_badge_new")}</span>}
+                            {urgente && <span style={{ backgroundColor: "#fef2f2", color: "#dc2626", fontSize: 12, fontWeight: 700, padding: "2px 9px", borderRadius: 6 }}>{t("opp_badge_urgent")}</span>}
                             {item.category && <span style={{ backgroundColor: "#f2f3f5", color: "#555", fontSize: 12, padding: "2px 9px", borderRadius: 6 }}>{item.category}</span>}
                           </div>
                           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
@@ -755,7 +780,7 @@ export default function OportunidadesPage() {
                           {item.location && <p style={{ fontSize: 12, color: "#8a93a2", margin: "4px 0 0" }}>📍 {item.location}</p>}
                           {item.expires_at && (
                             <p style={{ fontSize: 11, color: urgente ? "#dc2626" : "#aaa", margin: "4px 0 0" }}>
-                              ⏰ Expira: {fmtDate(item.expires_at)}
+                              ⏰ {t("opp_expires")} {fmtDate(item.expires_at)}
                             </p>
                           )}
                         </div>
@@ -770,7 +795,7 @@ export default function OportunidadesPage() {
             {tab === "vagas" && (
               <>
                 {filteredVagas.length === 0 ? (
-                  <EmptyState icon="💼" title="Nenhuma vaga encontrada" sub="Tente ajustar os filtros." />
+                  <EmptyState icon="💼" title={t("opp_no_jobs")} sub={t("opp_no_jobs_sub")} />
                 ) : (
                   <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                     {filteredVagas.map((item) => {
@@ -785,10 +810,10 @@ export default function OportunidadesPage() {
                           onMouseLeave={(e) => (e.currentTarget.style.boxShadow = "none")}
                         >
                           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
-                            {nova && <span style={{ backgroundColor: "#dcfce7", color: "#16a34a", fontSize: 12, fontWeight: 700, padding: "2px 9px", borderRadius: 6 }}>Nova</span>}
+                            {nova && <span style={{ backgroundColor: "#dcfce7", color: "#16a34a", fontSize: 12, fontWeight: 700, padding: "2px 9px", borderRadius: 6 }}>{t("opp_badge_new_f")}</span>}
                             {item.location && (
                               <span style={{ backgroundColor: isRemote ? "#ede9fe" : "#f0f9ff", color: isRemote ? "#7c3aed" : "#0369a1", fontSize: 12, fontWeight: 700, padding: "2px 9px", borderRadius: 6 }}>
-                                {isRemote ? "Remoto" : "Presencial"}
+                                {isRemote ? t("opp_remote") : t("opp_presential")}
                               </span>
                             )}
                             {item.contract_type && (
@@ -798,7 +823,7 @@ export default function OportunidadesPage() {
                           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                             <h3 style={{ fontSize: 16, fontWeight: 700, color: NAVY, margin: 0 }}>{item.title}</h3>
                             {item.is_applied ? (
-                              <span style={{ fontSize: 12, color: GOLD, fontWeight: 700, backgroundColor: `${GOLD}18`, padding: "3px 10px", borderRadius: 8 }}>✓ Candidatado</span>
+                              <span style={{ fontSize: 12, color: GOLD, fontWeight: 700, backgroundColor: `${GOLD}18`, padding: "3px 10px", borderRadius: 8 }}>{t("opp_badge_applied")}</span>
                             ) : (
                               <button
                                 onClick={(e) => { e.stopPropagation(); handleToggleSave(item); }}
@@ -813,7 +838,7 @@ export default function OportunidadesPage() {
                           <div style={{ display: "flex", gap: 16, marginTop: 6, color: "#8a93a2", fontSize: 12 }}>
                             {item.salary && <span style={{ color: GOLD, fontWeight: 700, fontSize: 14 }}>{item.salary}</span>}
                             {(item.applications_count ?? 0) > 0 && (
-                              <span>👥 {item.applications_count} candidato{item.applications_count !== 1 ? "s" : ""}</span>
+                              <span>👥 {item.applications_count} {item.applications_count !== 1 ? t("opp_applicants_other") : t("opp_applicants_one")}</span>
                             )}
                           </div>
                         </div>
@@ -834,7 +859,7 @@ export default function OportunidadesPage() {
                   return (
                     <div style={{ marginBottom: 28 }}>
                       <h2 style={{ fontSize: 16, fontWeight: 700, color: NAVY, marginBottom: 12 }}>
-                        🎟️ Meus Eventos ({meusEventos.length})
+                        {t("opp_my_events")} ({meusEventos.length})
                       </h2>
                       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 14 }}>
                         {meusEventos.map((ev) => (
@@ -846,12 +871,12 @@ export default function OportunidadesPage() {
                 })()}
 
                 {upcomingEvents.length === 0 && pastEvents.length === 0 ? (
-                  <EmptyState icon="📅" title="Nenhum evento encontrado" sub="Novos eventos serão publicados em breve." />
+                  <EmptyState icon="📅" title={t("opp_no_events")} sub={t("opp_no_events_sub")} />
                 ) : (
                   <>
                     {upcomingEvents.length > 0 && (
                       <>
-                        <h2 style={{ fontSize: 16, fontWeight: 700, color: NAVY, marginBottom: 12 }}>Próximos Eventos</h2>
+                        <h2 style={{ fontSize: 16, fontWeight: 700, color: NAVY, marginBottom: 12 }}>{t("opp_upcoming_events")}</h2>
                         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 14, marginBottom: 24 }}>
                           {upcomingEvents.map((ev) => (
                             <EventCard key={ev.id} ev={ev} onToggle={handleEventToggle} />
@@ -861,7 +886,7 @@ export default function OportunidadesPage() {
                     )}
                     {pastEvents.length > 0 && (
                       <>
-                        <h2 style={{ fontSize: 16, fontWeight: 700, color: "#8a93a2", marginBottom: 12 }}>Eventos Passados</h2>
+                        <h2 style={{ fontSize: 16, fontWeight: 700, color: "#8a93a2", marginBottom: 12 }}>{t("opp_past_events")}</h2>
                         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 14 }}>
                           {pastEvents.map((ev) => (
                             <EventCard key={ev.id} ev={ev} onToggle={handleEventToggle} past />
@@ -889,17 +914,17 @@ export default function OportunidadesPage() {
           >
             {/* Modal header */}
             <div style={{ padding: "20px 24px 16px", borderBottom: "1px solid #e8eaed", position: "sticky", top: 0, backgroundColor: "#fff", zIndex: 1, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: NAVY }}>Publicar Oportunidade</h2>
+              <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: NAVY }}>{t("opp_modal_title")}</h2>
               <button onClick={() => setShowCreate(false)} style={{ background: "none", border: "none", fontSize: 20, cursor: "pointer", color: "#aaa" }}>✕</button>
             </div>
 
             <div style={{ padding: "20px 24px 40px", display: "flex", flexDirection: "column", gap: 14 }}>
               {/* Type selector */}
               <div>
-                <label style={{ fontSize: 13, fontWeight: 700, color: NAVY, display: "block", marginBottom: 8 }}>Tipo *</label>
+                <label style={{ fontSize: 13, fontWeight: 700, color: NAVY, display: "block", marginBottom: 8 }}>{t("opp_type_label")}</label>
                 <div style={{ display: "flex", gap: 8 }}>
                   {(["marketplace", "vaga", "evento"] as const).map((key) => {
-                    const labels: Record<string, string> = { marketplace: "🛍️ Marketplace", vaga: "💼 Vaga", evento: "📅 Evento" };
+                    const labels: Record<string, string> = { marketplace: "🛍️ Marketplace", vaga: `💼 ${t("opp_tab_jobs")}`, evento: `📅 ${t("opp_create_event")}` };
                     return (
                       <button
                         key={key}
@@ -921,13 +946,13 @@ export default function OportunidadesPage() {
 
               {/* Common fields */}
               <input
-                placeholder="Título *"
+                placeholder={t("opp_title_placeholder")}
                 value={createForm.title}
                 onChange={e => setCreateForm(f => ({ ...f, title: e.target.value }))}
                 style={{ width: "100%", padding: "10px 14px", border: "1px solid #e8eaed", borderRadius: 10, fontSize: 14, outline: "none", boxSizing: "border-box" }}
               />
               <textarea
-                placeholder="Descrição (opcional)"
+                placeholder={t("opp_desc_placeholder")}
                 value={createForm.description}
                 onChange={e => setCreateForm(f => ({ ...f, description: e.target.value }))}
                 rows={3}
@@ -939,13 +964,13 @@ export default function OportunidadesPage() {
                 <>
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                     <input
-                      placeholder="Categoria (ex: Vinho)"
+                      placeholder={t("opp_cat_placeholder")}
                       value={createForm.category}
                       onChange={e => setCreateForm(f => ({ ...f, category: e.target.value }))}
                       style={{ padding: "10px 14px", border: "1px solid #e8eaed", borderRadius: 10, fontSize: 14, outline: "none" }}
                     />
                     <input
-                      placeholder="Preço (ex: R$ 89,90)"
+                      placeholder={t("opp_price_placeholder")}
                       value={createForm.price}
                       onChange={e => setCreateForm(f => ({ ...f, price: e.target.value }))}
                       style={{ padding: "10px 14px", border: "1px solid #e8eaed", borderRadius: 10, fontSize: 14, outline: "none" }}
@@ -959,7 +984,7 @@ export default function OportunidadesPage() {
                 <>
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                     <input
-                      placeholder="Salário (ex: R$ 4.000–6.000)"
+                      placeholder={t("opp_salary_placeholder")}
                       value={createForm.salary}
                       onChange={e => setCreateForm(f => ({ ...f, salary: e.target.value }))}
                       style={{ padding: "10px 14px", border: "1px solid #e8eaed", borderRadius: 10, fontSize: 14, outline: "none" }}
@@ -969,8 +994,8 @@ export default function OportunidadesPage() {
                       onChange={e => setCreateForm(f => ({ ...f, contract_type: e.target.value }))}
                       style={{ padding: "10px 14px", border: "1px solid #e8eaed", borderRadius: 10, fontSize: 14, outline: "none", backgroundColor: "#fff", color: createForm.contract_type ? "#000" : "#aaa" }}
                     >
-                      <option value="">Tipo de contrato</option>
-                      {CONTRATOS.map(c => <option key={c} value={c}>{c}</option>)}
+                      <option value="">{t("opp_contract_placeholder")}</option>
+                      {CONTRATOS.map(c => <option key={c.key} value={c.key}>{c.label}</option>)}
                     </select>
                   </div>
                 </>
@@ -981,11 +1006,11 @@ export default function OportunidadesPage() {
                 <>
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                     <div>
-                      <label style={{ fontSize: 12, color: "#8a93a2", display: "block", marginBottom: 4 }}>Data de início *</label>
+                      <label style={{ fontSize: 12, color: "#8a93a2", display: "block", marginBottom: 4 }}>{t("opp_start_date_label")}</label>
                       <input type="datetime-local" value={createForm.start_date} onChange={e => setCreateForm(f => ({ ...f, start_date: e.target.value }))} style={{ width: "100%", padding: "10px 14px", border: "1px solid #e8eaed", borderRadius: 10, fontSize: 14, outline: "none", boxSizing: "border-box" }} />
                     </div>
                     <div>
-                      <label style={{ fontSize: 12, color: "#8a93a2", display: "block", marginBottom: 4 }}>Data de término</label>
+                      <label style={{ fontSize: 12, color: "#8a93a2", display: "block", marginBottom: 4 }}>{t("opp_end_date_label")}</label>
                       <input type="datetime-local" value={createForm.end_date} onChange={e => setCreateForm(f => ({ ...f, end_date: e.target.value }))} style={{ width: "100%", padding: "10px 14px", border: "1px solid #e8eaed", borderRadius: 10, fontSize: 14, outline: "none", boxSizing: "border-box" }} />
                     </div>
                   </div>
@@ -993,14 +1018,14 @@ export default function OportunidadesPage() {
                     <div style={{ display: "flex", gap: 8 }}>
                       {(["presencial", "online"] as const).map((lt) => (
                         <button key={lt} type="button" onClick={() => setCreateForm(f => ({ ...f, location_type: lt }))} style={{ flex: 1, padding: "10px 0", borderRadius: 10, border: `1.5px solid ${createForm.location_type === lt ? GOLD : "#e8eaed"}`, backgroundColor: createForm.location_type === lt ? `${GOLD}15` : "#fff", color: createForm.location_type === lt ? GOLD : "#555", fontWeight: createForm.location_type === lt ? 700 : 500, fontSize: 13, cursor: "pointer" }}>
-                          {lt === "presencial" ? "📍 Presencial" : "💻 Online"}
+                          {lt === "presencial" ? t("opp_event_presential") : t("opp_event_online")}
                         </button>
                       ))}
                     </div>
                     <div style={{ display: "flex", gap: 8 }}>
                       {(["gratuito", "pago"] as const).map((et) => (
                         <button key={et} type="button" onClick={() => setCreateForm(f => ({ ...f, entry_type: et }))} style={{ flex: 1, padding: "10px 0", borderRadius: 10, border: `1.5px solid ${createForm.entry_type === et ? GOLD : "#e8eaed"}`, backgroundColor: createForm.entry_type === et ? `${GOLD}15` : "#fff", color: createForm.entry_type === et ? GOLD : "#555", fontWeight: createForm.entry_type === et ? 700 : 500, fontSize: 13, cursor: "pointer" }}>
-                          {et === "gratuito" ? "🎟️ Gratuito" : "💰 Pago"}
+                          {et === "gratuito" ? t("opp_event_free") : t("opp_event_paid")}
                         </button>
                       ))}
                     </div>
@@ -1012,13 +1037,13 @@ export default function OportunidadesPage() {
               {createTab !== "evento" && (
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                   <input
-                    placeholder="Empresa"
+                    placeholder={t("opp_company_placeholder")}
                     value={createForm.company}
                     onChange={e => setCreateForm(f => ({ ...f, company: e.target.value }))}
                     style={{ padding: "10px 14px", border: "1px solid #e8eaed", borderRadius: 10, fontSize: 14, outline: "none" }}
                   />
                   <input
-                    placeholder="Localização"
+                    placeholder={t("opp_location_placeholder")}
                     value={createForm.location}
                     onChange={e => setCreateForm(f => ({ ...f, location: e.target.value }))}
                     style={{ padding: "10px 14px", border: "1px solid #e8eaed", borderRadius: 10, fontSize: 14, outline: "none" }}
@@ -1027,7 +1052,7 @@ export default function OportunidadesPage() {
               )}
               {createTab === "evento" && (
                 <input
-                  placeholder="Localização"
+                  placeholder={t("opp_location_placeholder")}
                   value={createForm.location}
                   onChange={e => setCreateForm(f => ({ ...f, location: e.target.value }))}
                   style={{ padding: "10px 14px", border: "1px solid #e8eaed", borderRadius: 10, fontSize: 14, outline: "none" }}
@@ -1036,13 +1061,13 @@ export default function OportunidadesPage() {
               {createTab !== "evento" && (
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                   <input
-                    placeholder="E-mail de contato"
+                    placeholder={t("opp_email_placeholder")}
                     value={createForm.contact_email}
                     onChange={e => setCreateForm(f => ({ ...f, contact_email: e.target.value }))}
                     style={{ padding: "10px 14px", border: "1px solid #e8eaed", borderRadius: 10, fontSize: 14, outline: "none" }}
                   />
                   <div>
-                    <label style={{ fontSize: 12, color: "#8a93a2", display: "block", marginBottom: 4 }}>Expira em</label>
+                    <label style={{ fontSize: 12, color: "#8a93a2", display: "block", marginBottom: 4 }}>{t("opp_expires_label")}</label>
                     <input
                       type="date"
                       value={createForm.expires_at}
@@ -1062,7 +1087,7 @@ export default function OportunidadesPage() {
                   cursor: !createForm.title.trim() || creating || (createTab === "evento" && !createForm.start_date) ? "not-allowed" : "pointer", marginTop: 4,
                 }}
               >
-                {creating ? "Publicando..." : "✓ Publicar oportunidade"}
+                {creating ? t("opp_publishing") : t("opp_submit_publish")}
               </button>
             </div>
           </div>
@@ -1074,15 +1099,15 @@ export default function OportunidadesPage() {
           <div style={{ backgroundColor: "#fff", borderRadius: 18, padding: 32, maxWidth: 380, width: "90%", textAlign: "center" }}
             onClick={e => e.stopPropagation()}>
             <div style={{ fontSize: 44, marginBottom: 12 }}>🏢</div>
-            <h3 style={{ fontSize: 18, fontWeight: 800, color: "#0d1b2a", marginBottom: 8 }}>Disponível apenas para empresas</h3>
+            <h3 style={{ fontSize: 18, fontWeight: 800, color: "#0d1b2a", marginBottom: 8 }}>{t("opp_lock_title")}</h3>
             <p style={{ fontSize: 14, color: "#7a8494", marginBottom: 24, lineHeight: 1.6 }}>
-              A publicação de vagas, eventos e oportunidades de marketplace é exclusiva para páginas de empresa. Acesse via sua empresa ou crie uma nova.
+              {t("opp_lock_body")}
             </p>
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              <a href="/app/minhas-empresas" onClick={() => setLockedPublish(false)} style={{ display: "block", padding: "11px 28px", backgroundColor: "#c9a84c", color: "#fff", borderRadius: 10, fontWeight: 800, fontSize: 14, textDecoration: "none" }}>🏢 Acessar via Empresa</a>
-              <a href="/app/criar-empresa" onClick={() => setLockedPublish(false)} style={{ display: "block", padding: "11px 28px", backgroundColor: "transparent", color: "#0d1b2a", borderRadius: 10, fontWeight: 700, fontSize: 14, textDecoration: "none", border: "1px solid #e8eaed" }}>+ Criar nova empresa</a>
+              <a href="/app/minhas-empresas" onClick={() => setLockedPublish(false)} style={{ display: "block", padding: "11px 28px", backgroundColor: "#c9a84c", color: "#fff", borderRadius: 10, fontWeight: 800, fontSize: 14, textDecoration: "none" }}>{t("opp_lock_access")}</a>
+              <a href="/app/criar-empresa" onClick={() => setLockedPublish(false)} style={{ display: "block", padding: "11px 28px", backgroundColor: "transparent", color: "#0d1b2a", borderRadius: 10, fontWeight: 700, fontSize: 14, textDecoration: "none", border: "1px solid #e8eaed" }}>{t("opp_lock_create")}</a>
             </div>
-            <button onClick={() => setLockedPublish(false)} style={{ display: "block", margin: "14px auto 0", background: "none", border: "none", fontSize: 13, color: "#7a8494", cursor: "pointer" }}>Fechar</button>
+            <button onClick={() => setLockedPublish(false)} style={{ display: "block", margin: "14px auto 0", background: "none", border: "none", fontSize: 13, color: "#7a8494", cursor: "pointer" }}>{t("opp_lock_close")}</button>
           </div>
         </div>
       )}
@@ -1101,6 +1126,7 @@ function EmptyState({ icon, title, sub }: { icon: string; title: string; sub: st
 }
 
 function EventCard({ ev, onToggle, past = false, highlighted = false }: { ev: AppEvent; onToggle: (ev: AppEvent) => void; past?: boolean; highlighted?: boolean }) {
+  const { t } = useTranslation();
   const GOLD = "#c9a84c";
   const NAVY = "#0d1b2a";
   const [, setLocation] = useLocation();
@@ -1127,10 +1153,10 @@ function EventCard({ ev, onToggle, past = false, highlighted = false }: { ev: Ap
       <div style={{ padding: 16 }}>
         <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
           <span style={{ backgroundColor: isOnline ? "#ede9fe" : "#f0f9ff", color: isOnline ? "#7c3aed" : "#0369a1", fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 6 }}>
-            {isOnline ? "Online" : "Presencial"}
+            {isOnline ? t("opp_online") : t("opp_presential")}
           </span>
           <span style={{ backgroundColor: isFree ? "#dcfce7" : "#fff7ed", color: isFree ? "#16a34a" : "#ea580c", fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 6 }}>
-            {isFree ? "Gratuito" : "Pago"}
+            {isFree ? t("opp_free") : t("opp_paid")}
           </span>
         </div>
         <h3 style={{ fontSize: 15, fontWeight: 700, color: NAVY, margin: "0 0 6px", lineHeight: 1.3 }}>{ev.title}</h3>
@@ -1151,7 +1177,7 @@ function EventCard({ ev, onToggle, past = false, highlighted = false }: { ev: Ap
               cursor: "pointer",
             }}
           >
-            {ev.is_registered ? "✓ Inscrito — Cancelar" : "Inscrever-se"}
+            {ev.is_registered ? t("opp_registered") : t("opp_register")}
           </button>
         )}
       </div>

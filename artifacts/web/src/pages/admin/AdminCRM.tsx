@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { AdminShell } from "@/components/layout/AdminShell";
 import {
   AdminUser,
@@ -15,6 +16,10 @@ import {
   deleteUser,
 } from "@/services/adminApi";
 import { supabase } from "@/lib/supabase";
+import i18n from "@/i18n";
+import { fmtDate } from "@/lib/formatLocale";
+
+const lang = i18n.language;
 
 const GOLD = "#c9a84c";
 const NAVY = "#0d1b2a";
@@ -27,7 +32,7 @@ function getInitial(name: string | null, email: string | null): string {
 }
 
 function formatDate(iso: string): string {
-  try { return new Date(iso).toLocaleDateString("pt-BR"); } catch { return iso; }
+  try { return fmtDate(iso, {}, lang); } catch { return iso; }
 }
 
 const PLAN_FALLBACK: Record<string, string> = {
@@ -41,6 +46,7 @@ const PLAN_FALLBACK: Record<string, string> = {
 };
 
 export default function AdminCRM() {
+  const { t } = useTranslation();
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -224,13 +230,13 @@ export default function AdminCRM() {
       <div style={{ maxWidth: 960, margin: "0 auto", padding: "24px 16px" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 24 }}>
           <div>
-            <h1 style={{ fontSize: 24, fontWeight: 900, color: NAVY, margin: "0 0 4px" }}>CRM Usuários</h1>
-            <p style={{ fontSize: 14, color: "#8a93a2", margin: 0 }}>Busca global e gestão de usuários</p>
+            <h1 style={{ fontSize: 24, fontWeight: 900, color: NAVY, margin: "0 0 4px" }}>{t("adm_crm_title")}</h1>
+            <p style={{ fontSize: 14, color: "#8a93a2", margin: 0 }}>{t("adm_crm_desc")}</p>
           </div>
           <button
             onClick={() => fetchUsers()}
             style={{ padding: "8px 16px", backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 8, cursor: "pointer", fontSize: 13, fontWeight: 600, color: NAVY }}
-          >↻ Atualizar</button>
+          >↻ {t("adm_refresh")}</button>
         </div>
 
         <div style={{ position: "relative", marginBottom: 20 }}>
@@ -238,7 +244,7 @@ export default function AdminCRM() {
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar por nome, email ou username..."
+            placeholder={t("adm_search_user_placeholder")}
             style={{ width: "100%", padding: "11px 12px 11px 36px", border: "1px solid #e8eaed", borderRadius: 10, fontSize: 14, outline: "none", backgroundColor: "#fff", boxSizing: "border-box" }}
           />
         </div>
@@ -246,17 +252,17 @@ export default function AdminCRM() {
         {loading ? (
           <div style={{ textAlign: "center", padding: 80 }}>
             <div style={{ fontSize: 32, marginBottom: 12 }}>⏳</div>
-            <p style={{ color: "#aaa" }}>Carregando usuários...</p>
+            <p style={{ color: "#aaa" }}>{t("adm_loading_users")}</p>
           </div>
         ) : error ? (
           <div style={{ textAlign: "center", padding: 60, backgroundColor: "#fff", borderRadius: 14, border: "1px solid #e8eaed" }}>
             <p style={{ color: "#dc2626" }}>{error}</p>
-            <button onClick={() => fetchUsers()} style={{ marginTop: 12, padding: "8px 24px", backgroundColor: GOLD, color: "#fff", border: "none", borderRadius: 8, cursor: "pointer", fontWeight: 700 }}>Tentar novamente</button>
+            <button onClick={() => fetchUsers()} style={{ marginTop: 12, padding: "8px 24px", backgroundColor: GOLD, color: "#fff", border: "none", borderRadius: 8, cursor: "pointer", fontWeight: 700 }}>{t("adm_retry")}</button>
           </div>
         ) : (
           <div style={{ backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 14, overflow: "hidden" }}>
             {filtered.length === 0 ? (
-              <div style={{ padding: 40, textAlign: "center", color: "#aaa" }}>Nenhum usuário encontrado.</div>
+              <div style={{ padding: 40, textAlign: "center", color: "#aaa" }}>{t("adm_no_users_found")}</div>
             ) : (
               filtered.map((user, idx) => {
                 const isSel = selectedUser?.id === user.id;
@@ -301,12 +307,12 @@ export default function AdminCRM() {
                           <div>
                             <div style={{ fontSize: 16, fontWeight: 800, color: NAVY }}>{user.full_name ?? "—"}</div>
                             <div style={{ fontSize: 13, color: "#8a93a2" }}>{user.email ?? `@${user.username}`}</div>
-                            <div style={{ fontSize: 12, color: "#aaa", marginTop: 2 }}>Cadastrado em {formatDate(user.created_at)}</div>
+                            <div style={{ fontSize: 12, color: "#aaa", marginTop: 2 }}>{t("adm_registered_on")} {formatDate(user.created_at)}</div>
                           </div>
                         </div>
 
                         <div style={{ backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 12, padding: 16 }}>
-                          <div style={{ fontSize: 13, fontWeight: 700, color: NAVY, marginBottom: 12 }}>Plano & Acesso</div>
+                          <div style={{ fontSize: 13, fontWeight: 700, color: NAVY, marginBottom: 12 }}>{t("adm_plan_access")}</div>
                           <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
                             <select
                               value={planEdit}
@@ -322,25 +328,25 @@ export default function AdminCRM() {
                                 onChange={(e) => setIsCourtesy(e.target.checked)}
                                 style={{ width: 16, height: 16, cursor: "pointer" }}
                               />
-                              Cortesia
+                              {t("adm_courtesy_label")}
                             </label>
                           </div>
                           <button
                             onClick={() => handleSavePlan(user)}
                             disabled={savingPlan}
                             style={{ padding: "8px 20px", backgroundColor: GOLD, color: "#fff", border: "none", borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: "pointer", opacity: savingPlan ? 0.6 : 1 }}
-                          >{savingPlan ? "Salvando..." : "Salvar Plano"}</button>
+                          >{savingPlan ? t("adm_saving") : t("adm_save_plan")}</button>
                         </div>
 
                         {/* ── Créditos Ideal.BI ── */}
                         <div style={{ backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 12, padding: 16 }}>
-                          <div style={{ fontSize: 11, fontWeight: 700, color: GOLD, textTransform: "uppercase" as const, letterSpacing: 0.8, marginBottom: 10 }}>Ideal.BI — Créditos</div>
+                          <div style={{ fontSize: 11, fontWeight: 700, color: GOLD, textTransform: "uppercase" as const, letterSpacing: 0.8, marginBottom: 10 }}>Ideal.BI — {t("adm_credits_label")}</div>
 
                           {/* Consultas de IA */}
                           <div style={{ marginBottom: 14 }}>
                             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
                               <div>
-                                <div style={{ fontSize: 13, fontWeight: 700, color: NAVY }}>⚡ Consultas de IA</div>
+                                <div style={{ fontSize: 13, fontWeight: 700, color: NAVY }}>⚡ {t("adm_ai_queries")}</div>
                                 <div style={{ fontSize: 11, color: "#8a93a2" }}>
                                   {userCredits
                                     ? `Disponível: ${userCredits.credits_remaining} / ${userCredits.credits_total} este mês`
@@ -360,7 +366,7 @@ export default function AdminCRM() {
                                 onClick={() => handleAddCredits(user)}
                                 disabled={!creditsToAdd || creditsToAdd === "0"}
                                 style={{ padding: "8px 16px", backgroundColor: GOLD, color: "#fff", border: "none", borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: "pointer", opacity: !creditsToAdd || creditsToAdd === "0" ? 0.5 : 1 }}
-                              >Aplicar</button>
+                              >{t("adm_apply")}</button>
                             </div>
                           </div>
 
@@ -371,7 +377,7 @@ export default function AdminCRM() {
                           <div>
                             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
                               <div>
-                                <div style={{ fontSize: 13, fontWeight: 700, color: NAVY }}>🔓 Consultas Especiais</div>
+                                <div style={{ fontSize: 13, fontWeight: 700, color: NAVY }}>🔓 {t("adm_special_queries")}</div>
                                 <div style={{ fontSize: 11, color: "#8a93a2" }}>
                                   {userRevealCredits
                                     ? `Disponível: ${userRevealCredits.credits_remaining} / ${userRevealCredits.credits_total} este mês`
@@ -391,49 +397,49 @@ export default function AdminCRM() {
                                 onClick={() => handleAddRevealCredits(user)}
                                 disabled={!revealCreditsToAdd || revealCreditsToAdd === "0"}
                                 style={{ padding: "8px 16px", backgroundColor: NAVY, color: "#fff", border: "none", borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: "pointer", opacity: !revealCreditsToAdd || revealCreditsToAdd === "0" ? 0.5 : 1 }}
-                              >Aplicar</button>
+                              >{t("adm_apply")}</button>
                             </div>
                           </div>
 
-                          <div style={{ fontSize: 11, color: "#aaa", marginTop: 10 }}>Positivo = acrescentar · Negativo = remover</div>
+                          <div style={{ fontSize: 11, color: "#aaa", marginTop: 10 }}>{t("adm_credits_hint")}</div>
                         </div>
 
                         <div style={{ backgroundColor: "#fff", border: "1px solid #fca5a5", borderRadius: 12, padding: 16 }}>
-                          <div style={{ fontSize: 13, fontWeight: 700, color: "#dc2626", marginBottom: 12 }}>⚠ Zona de Risco</div>
+                          <div style={{ fontSize: 13, fontWeight: 700, color: "#dc2626", marginBottom: 12 }}>⚠ {t("adm_danger_zone")}</div>
                           <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                             <button
                               onClick={() => handleBan(user)}
                               disabled={actionLoading}
                               style={{ padding: "8px 16px", backgroundColor: user.is_banned ? "#dcfce7" : "#fef2f2", color: user.is_banned ? "#16a34a" : "#dc2626", border: `1px solid ${user.is_banned ? "#86efac" : "#fca5a5"}`, borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: "pointer" }}
-                            >{user.is_banned ? "✓ Desbanir" : "✗ Banir"}</button>
+                            >{user.is_banned ? t("adm_unban") : t("adm_ban")}</button>
                             <button
                               onClick={() => handleShadowban(user)}
                               disabled={actionLoading}
                               style={{ padding: "8px 16px", backgroundColor: user.is_shadowbanned ? "#f0fdf4" : "#f9fafb", color: user.is_shadowbanned ? "#16a34a" : "#374151", border: "1px solid #e5e7eb", borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: "pointer" }}
-                            >{user.is_shadowbanned ? "Remover Shadow" : "Shadowban"}</button>
+                            >{user.is_shadowbanned ? t("adm_remove_shadow") : t("adm_shadowban")}</button>
                             <button
                               onClick={() => handleResetPassword(user)}
                               disabled={actionLoading}
                               style={{ padding: "8px 16px", backgroundColor: "#eff6ff", color: "#1d4ed8", border: "1px solid #bfdbfe", borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: "pointer" }}
-                            >🔗 Resetar Senha</button>
+                            >🔗 {t("adm_reset_password")}</button>
                             <button
                               onClick={() => handleDeleteUser(user)}
                               disabled={actionLoading}
                               style={{ padding: "8px 16px", backgroundColor: "#fee2e2", color: "#dc2626", border: "1px solid #fca5a5", borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: "pointer" }}
-                            >🗑 Deletar Usuário</button>
+                            >🗑 {t("adm_delete_user")}</button>
                           </div>
                           {resetLinkMsg && (
                             <div style={{ marginTop: 12, padding: "10px 14px", backgroundColor: resetLinkMsg.type === "success" ? "#f0fdf4" : "#fef2f2", border: `1px solid ${resetLinkMsg.type === "success" ? "#86efac" : "#fca5a5"}`, borderRadius: 8 }}>
                               {resetLinkMsg.type === "success" ? (
                                 <>
-                                  <div style={{ fontSize: 12, color: "#16a34a", fontWeight: 700, marginBottom: 6 }}>Link gerado! Copie e envie ao usuário:</div>
+                                  <div style={{ fontSize: 12, color: "#16a34a", fontWeight: 700, marginBottom: 6 }}>{t("adm_reset_link_generated")}</div>
                                   <div style={{ fontSize: 11, color: "#374151", wordBreak: "break-all", fontFamily: "monospace", backgroundColor: "#fff", padding: "6px 8px", borderRadius: 6, border: "1px solid #e8eaed" }}>
                                     {resetLinkMsg.text}
                                   </div>
                                   <button
                                     onClick={() => navigator.clipboard.writeText(resetLinkMsg.text)}
                                     style={{ marginTop: 6, padding: "4px 10px", fontSize: 11, backgroundColor: "#16a34a", color: "#fff", border: "none", borderRadius: 5, cursor: "pointer", fontWeight: 600 }}
-                                  >Copiar</button>
+                                  >{t("adm_copy")}</button>
                                 </>
                               ) : (
                                 <div style={{ fontSize: 12, color: "#dc2626" }}>{resetLinkMsg.text}</div>

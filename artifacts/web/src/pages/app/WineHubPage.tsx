@@ -1,8 +1,10 @@
+import { useTranslation } from "react-i18next";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { AppShell } from "@/components/layout/AppShell";
 import { fetchWines, Wine, WineScore, WineFacets } from "@/services/wineHub";
 import { AddWineToHubModal } from "@/components/AddWineToHubModal";
+import { fmtNumber } from "@/lib/formatLocale";
 
 // ── Design tokens ─────────────────────────────────────────────────────────────
 const GOLD   = "#c9a84c";
@@ -26,6 +28,7 @@ function flag(country?: string | null) { return country ? (FLAG_MAP[country] ?? 
 
 // ── ScorePill ─────────────────────────────────────────────────────────────────
 function ScorePill({ score }: { score: WineScore }) {
+  const { t } = useTranslation();
   const nota = score.is_official ? score.nota : score.avg;
   if (nota == null) return null;
   if (score.is_official) {
@@ -50,19 +53,20 @@ function ScorePill({ score }: { score: WineScore }) {
       color: MUTED, whiteSpace: "nowrap",
     }}>
       👥 <span>{Math.round(nota)}</span>
-      <span style={{ fontWeight: 400, fontSize: 11 }}>· Comunidade ({score.count})</span>
+      <span style={{ fontWeight: 400, fontSize: 11 }}>· {t("wine_pg_community_label")} ({score.count})</span>
     </span>
   );
 }
 
 // ── WineCard ──────────────────────────────────────────────────────────────────
 function WineCard({ wine, onClick }: { wine: Wine; onClick: () => void }) {
+  const { t, i18n } = useTranslation();
   const officialScores = wine.scores.filter((s) => s.is_official);
   const communityScore = wine.scores.find((s) => !s.is_official);
   const topOfficial    = officialScores[0];
   const badgeScore     = topOfficial?.nota ?? communityScore?.avg;
   const badgeIsOfficial = topOfficial != null;
-  const badgeSource    = badgeIsOfficial ? topOfficial.source : (communityScore ? "Comunidade" : null);
+  const badgeSource    = badgeIsOfficial ? topOfficial.source : (communityScore ? t("wine_pg_community_label") : null);
 
   return (
     <div
@@ -146,7 +150,7 @@ function WineCard({ wine, onClick }: { wine: Wine; onClick: () => void }) {
           )}
           {wine.preco_real != null && (
             <span style={{ fontSize: 11, color: MUTED }}>
-              R$ {wine.preco_real.toLocaleString("pt-BR", { minimumFractionDigits: 0 })}
+              R$ {fmtNumber(wine.preco_real, { minimumFractionDigits: 0 }, i18n.language)}
             </span>
           )}
         </div>
@@ -204,6 +208,7 @@ function FilterSelect({
 const PAGE_SIZE = 24;
 
 export default function WineHubPage() {
+  const { t } = useTranslation();
   const [, setLocation] = useLocation();
   const [showAddModal, setShowAddModal] = useState(false);
   const [wines, setWines]       = useState<Wine[]>([]);
@@ -272,11 +277,11 @@ export default function WineHubPage() {
   const hasMore = wines.length < total;
 
   const SORT_OPTIONS: [string, string][] = [
-    ["score",      "🏅 Maior Pontuação"],
-    ["reviews",    "📊 Mais Avaliados"],
-    ["price_asc",  "💰 Menor Preço"],
-    ["price_desc", "💎 Maior Preço"],
-    ["recent",     "🕐 Mais Recentes"],
+    ["score",      `🏅 ${t("wine_hub_sort_score")}`],
+    ["reviews",    `📊 ${t("wine_hub_sort_reviews")}`],
+    ["price_asc",  `💰 ${t("wine_hub_sort_price_asc")}`],
+    ["price_desc", `💎 ${t("wine_hub_sort_price_desc")}`],
+    ["recent",     `🕐 ${t("wine_hub_sort_recent")}`],
   ];
 
   return (
@@ -292,10 +297,10 @@ export default function WineHubPage() {
           <div style={{ marginBottom: 14, display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
             <div>
               <h1 style={{ margin: 0, fontSize: 22, fontWeight: 900, color: NAVY }}>
-                🍷 Avaliações de Vinhos
+                🍷 {t("wine_hub_title")}
               </h1>
               <p style={{ margin: "4px 0 0", fontSize: 13, color: MUTED }}>
-                Avaliações Oficiais e da Comunidade IbHub (0-100)
+                {t("wine_hub_sub")}
               </p>
             </div>
             <button
@@ -308,7 +313,7 @@ export default function WineHubPage() {
               }}
             >
               <span style={{ fontSize: 16, lineHeight: 1 }}>+</span>
-              Adicionar vinho
+              {t("wine_hub_add_btn")}
             </button>
           </div>
 
@@ -317,7 +322,7 @@ export default function WineHubPage() {
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar vinho, produtor, uva, importador, país, EAN…"
+              placeholder={t("wine_pg_hub_search")}
               style={{
                 flex: 1, border: `1px solid ${BORDER}`, borderRadius: 10,
                 padding: "10px 14px", fontSize: 14, fontFamily: "inherit",
@@ -328,16 +333,16 @@ export default function WineHubPage() {
 
           {/* Filter chips + selects */}
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-            <FilterSelect label="Tipo" value={tipo} options={facets.tipos} onChange={setTipo} />
-            <FilterSelect label="Cor" value={cor} options={facets.cores} onChange={setCor} />
-            <FilterSelect label="País" value={pais} options={facets.paises} onChange={setPais} />
-            <FilterSelect label="Importador" value={importador} options={facets.importadores} onChange={setImportador} />
-            <FilterSelect label="Fonte" value={source} options={facets.sources} onChange={setSource} />
+            <FilterSelect label={t("wine_pg_filter_type")} value={tipo} options={facets.tipos} onChange={setTipo} />
+            <FilterSelect label={t("wine_pg_filter_color")} value={cor} options={facets.cores} onChange={setCor} />
+            <FilterSelect label={t("wine_pg_filter_country")} value={pais} options={facets.paises} onChange={setPais} />
+            <FilterSelect label={t("wine_pg_filter_importer")} value={importador} options={facets.importadores} onChange={setImportador} />
+            <FilterSelect label={t("wine_pg_filter_source")} value={source} options={facets.sources} onChange={setSource} />
             {/* Price range */}
             <input
               value={precoMin}
               onChange={(e) => setPrecoMin(e.target.value)}
-              placeholder="R$ mín"
+              placeholder={t("wine_pg_price_min")}
               inputMode="decimal"
               style={{
                 border: `1px solid ${BORDER}`, borderRadius: 20, padding: "7px 12px",
@@ -348,7 +353,7 @@ export default function WineHubPage() {
             <input
               value={precoMax}
               onChange={(e) => setPrecoMax(e.target.value)}
-              placeholder="R$ máx"
+              placeholder={t("wine_pg_price_max")}
               inputMode="decimal"
               style={{
                 border: `1px solid ${BORDER}`, borderRadius: 20, padding: "7px 12px",
@@ -365,7 +370,7 @@ export default function WineHubPage() {
                   fontFamily: "inherit",
                 }}
               >
-                ✕ Limpar
+                ✕ {t("wine_hub_clear_btn")}
               </button>
             )}
           </div>
@@ -380,15 +385,15 @@ export default function WineHubPage() {
 
         {/* ── Content ── */}
         {loading ? (
-          <div style={{ textAlign: "center", padding: 80, color: MUTED }}>⏳ Carregando…</div>
+          <div style={{ textAlign: "center", padding: 80, color: MUTED }}>⏳ {t("wine_hub_loading")}</div>
         ) : wines.length === 0 ? (
           <div style={{ textAlign: "center", padding: 80 }}>
             <div style={{ fontSize: 40, marginBottom: 12 }}>🍷</div>
             <p style={{ fontSize: 15, fontWeight: 700, color: NAVY, margin: 0 }}>
-              Nenhum vinho encontrado
+              {t("wine_pg_empty")}
             </p>
             <p style={{ fontSize: 13, color: MUTED, marginTop: 6 }}>
-              Ajuste os filtros ou aguarde novas importações
+              {t("wine_hub_empty_sub")}
             </p>
           </div>
         ) : (
@@ -397,11 +402,11 @@ export default function WineHubPage() {
             <div style={{ display: "flex", gap: 20, marginBottom: 18 }}>
               <span>
                 <strong style={{ color: NAVY }}>{total}</strong>
-                <span style={{ fontSize: 13, color: MUTED, marginLeft: 4 }}>vinhos</span>
+                <span style={{ fontSize: 13, color: MUTED, marginLeft: 4 }}>{t("wine_hub_wines_count")}</span>
               </span>
               <span>
                 <strong style={{ color: NAVY }}>{wines.filter((w) => w.is_admin_upload).length}</strong>
-                <span style={{ fontSize: 13, color: MUTED, marginLeft: 4 }}>com nota oficial</span>
+                <span style={{ fontSize: 13, color: MUTED, marginLeft: 4 }}>{t("wine_hub_official_count")}</span>
               </span>
             </div>
 
@@ -433,7 +438,7 @@ export default function WineHubPage() {
                     opacity: loadingMore ? 0.6 : 1,
                   }}
                 >
-                  {loadingMore ? "Carregando…" : `Carregar mais (${total - wines.length} restantes)`}
+                  {loadingMore ? t("wine_pg_loading_more") : t("wine_pg_load_more", { n: total - wines.length })}
                 </button>
               </div>
             )}

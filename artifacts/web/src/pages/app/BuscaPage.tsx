@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useLocation, useSearch } from "wouter";
 import { useAuth } from "@/context/AuthContext";
 import { AppShell } from "@/components/layout/AppShell";
 import { supabase, getCachedSession } from "@/lib/supabase";
 import { sendWebConnectionRequest, toggleCompanyFollow } from "@/services/api";
+import { fmtDate } from "@/lib/formatLocale";
 
 const GOLD   = "#c9a84c";
 const NAVY   = "#0d1b2a";
@@ -221,9 +223,9 @@ function VagaCard({ v }: { v: VagaResult }) {
   );
 }
 
-function EventCard({ ev }: { ev: EventResult }) {
+function EventCard({ ev, lang }: { ev: EventResult; lang: string }) {
   const [, setLocation] = useLocation();
-  const date = new Date(ev.start_date).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" });
+  const date = fmtDate(ev.start_date, { day: "2-digit", month: "short" }, lang);
   return (
     <Row onClick={() => setLocation("/app/oportunidades")}>
       <div style={{ width: 44, height: 44, borderRadius: 10, background: WINE + "12", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, flexShrink: 0 }}>📅</div>
@@ -271,9 +273,9 @@ function WineCard({ w }: { w: WineResult }) {
   );
 }
 
-function ArticleCard({ a }: { a: ArticleResult }) {
+function ArticleCard({ a, lang }: { a: ArticleResult; lang: string }) {
   const [, setLocation] = useLocation();
-  const date = a.published_at ? new Date(a.published_at).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" }) : "";
+  const date = a.published_at ? fmtDate(a.published_at, { day: "2-digit", month: "short", year: "numeric" }, lang) : "";
   return (
     <Row onClick={() => setLocation(`/app/artigos/${a.slug}`)}>
       <div style={{ width: 44, height: 44, borderRadius: 10, background: GOLD + "18", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, flexShrink: 0 }}>📰</div>
@@ -307,6 +309,7 @@ function SuggestionHeader({ label, icon, onVerMais }: { label: string; icon: str
 }
 
 export default function BuscaPage() {
+  const { t, i18n } = useTranslation();
   const { user, loading: authLoading } = useAuth();
   const myId = user?.id ?? "";
   const searchString = useSearch();
@@ -333,15 +336,15 @@ export default function BuscaPage() {
   useEffect(() => { inputRef.current?.focus(); }, []);
 
   const FILTERS: { key: Filter; label: string; icon: string }[] = [
-    { key: "todos",       label: "Todos",        icon: "🌐" },
-    { key: "pessoas",     label: "Pessoas",      icon: "👤" },
-    { key: "publicacoes", label: "Publicações",  icon: "📝" },
-    { key: "empresas",    label: "Empresas",     icon: "🏢" },
-    { key: "vagas",       label: "Vagas",        icon: "💼" },
-    { key: "eventos",     label: "Eventos",      icon: "📅" },
-    { key: "grupos",      label: "Grupos",       icon: "👥" },
-    { key: "vinhos",      label: "Vinhos",       icon: "🍷" },
-    { key: "artigos",     label: "Artigos",      icon: "📰" },
+    { key: "todos",       label: t("search_pg_filter_all"),   icon: "🌐" },
+    { key: "pessoas",     label: t("search_pg_filter_people"), icon: "👤" },
+    { key: "publicacoes", label: t("search_pg_filter_posts"),  icon: "📝" },
+    { key: "empresas",    label: t("search_pg_filter_cos"),    icon: "🏢" },
+    { key: "vagas",       label: t("search_pg_filter_jobs"),   icon: "💼" },
+    { key: "eventos",     label: t("search_pg_filter_events"), icon: "📅" },
+    { key: "grupos",      label: t("search_pg_filter_groups"), icon: "👥" },
+    { key: "vinhos",      label: t("search_pg_filter_wines"),  icon: "🍷" },
+    { key: "artigos",     label: t("search_pg_filter_articles"), icon: "📰" },
   ];
 
   const runSearch = useCallback(async (q: string, f: Filter) => {
@@ -626,7 +629,7 @@ export default function BuscaPage() {
         {/* Sticky header: search + filters */}
         <div style={{ position: "sticky", top: 0, zIndex: 20, background: WHITE, borderBottom: `1px solid ${BORDER}` }}>
           <div style={{ padding: "18px 20px 12px" }}>
-            <h1 style={{ margin: "0 0 12px", fontSize: 20, fontWeight: 800, color: NAVY }}>Busca Global</h1>
+            <h1 style={{ margin: "0 0 12px", fontSize: 20, fontWeight: 800, color: NAVY }}>{t("search_pg_title")}</h1>
             <div style={{ display: "flex", alignItems: "center", gap: 10, background: BG, border: `1px solid ${BORDER}`, borderRadius: 12, padding: "10px 16px" }}>
               <span style={{ color: MUTED, display: "flex" }}>
                 <svg width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
@@ -635,7 +638,7 @@ export default function BuscaPage() {
                 ref={inputRef}
                 value={query}
                 onChange={e => handleChange(e.target.value)}
-                placeholder="Buscar pessoas, empresas, publicações, vagas…"
+                placeholder={t("search_pg_input_placeholder")}
                 disabled={authLoading}
                 style={{ flex: 1, border: "none", background: "transparent", outline: "none", fontSize: 15, color: NAVY, fontFamily: "inherit" }}
               />
@@ -689,7 +692,7 @@ export default function BuscaPage() {
         {/* Results / Suggestions */}
         <div style={{ background: WHITE }}>
           {loading ? (
-            <div style={{ textAlign: "center", padding: 80, color: MUTED }}>⏳ Buscando…</div>
+            <div style={{ textAlign: "center", padding: 80, color: MUTED }}>⏳ {t("search_pg_searching")}</div>
           ) : !searched ? (
             /* ── Suggestions view (no active search query) ── */
             <div>
@@ -698,7 +701,7 @@ export default function BuscaPage() {
                 <>
                   <SuggestionHeader
                     icon="👤"
-                    label="Pessoas para conectar"
+                    label={t("search_pg_suggest_people")}
                     onVerMais={showAll ? () => handleFilter("pessoas") : undefined}
                   />
                   {(showAll ? suggestions.pessoas.slice(0, 4) : suggestions.pessoas).map(p => (
@@ -716,7 +719,7 @@ export default function BuscaPage() {
                 <>
                   <SuggestionHeader
                     icon="🏢"
-                    label="Empresas para seguir"
+                    label={t("search_pg_suggest_cos")}
                     onVerMais={showAll ? () => handleFilter("empresas") : undefined}
                   />
                   {(showAll ? suggestions.empresas.slice(0, 4) : suggestions.empresas).map(c => (
@@ -735,7 +738,7 @@ export default function BuscaPage() {
                 <>
                   <SuggestionHeader
                     icon="📝"
-                    label="Publicações recentes"
+                    label={t("search_pg_suggest_posts")}
                     onVerMais={showAll ? () => setLocation("/app/feed") : undefined}
                   />
                   {(showAll ? suggestions.publicacoes.slice(0, 4) : suggestions.publicacoes).map(p => (
@@ -747,7 +750,7 @@ export default function BuscaPage() {
               {/* Vagas */}
               {(filter === "vagas") && suggestions.vagas.length > 0 && (
                 <>
-                  <SuggestionHeader icon="💼" label="Vagas em destaque" />
+                  <SuggestionHeader icon="💼" label={t("search_pg_suggest_jobs")} />
                   {suggestions.vagas.map(v => <VagaCard key={v.id} v={v} />)}
                 </>
               )}
@@ -755,15 +758,15 @@ export default function BuscaPage() {
               {/* Eventos */}
               {(filter === "eventos") && suggestions.eventos.length > 0 && (
                 <>
-                  <SuggestionHeader icon="📅" label="Próximos eventos" />
-                  {suggestions.eventos.map(ev => <EventCard key={ev.id} ev={ev} />)}
+                  <SuggestionHeader icon="📅" label={t("search_pg_suggest_events")} />
+                  {suggestions.eventos.map(ev => <EventCard key={ev.id} ev={ev} lang={i18n.language} />)}
                 </>
               )}
 
               {/* Grupos */}
               {(filter === "grupos") && suggestions.grupos.length > 0 && (
                 <>
-                  <SuggestionHeader icon="👥" label="Grupos para participar" />
+                  <SuggestionHeader icon="👥" label={t("search_pg_suggest_groups")} />
                   {suggestions.grupos.map(g => <GroupCard key={g.id} g={g} />)}
                 </>
               )}
@@ -772,23 +775,23 @@ export default function BuscaPage() {
               {suggestions.pessoas.length === 0 && suggestions.empresas.length === 0 && suggestions.publicacoes.length === 0 && (
                 <div style={{ textAlign: "center", padding: 80 }}>
                   <div style={{ fontSize: 52, marginBottom: 16 }}>🍷</div>
-                  <p style={{ fontSize: 16, fontWeight: 700, color: NAVY, margin: "0 0 8px" }}>Busca Global ibhub</p>
-                  <p style={{ fontSize: 13, color: MUTED, margin: 0 }}>Pesquise pessoas, empresas, publicações, vagas, eventos e grupos da rede do vinho</p>
+                  <p style={{ fontSize: 16, fontWeight: 700, color: NAVY, margin: "0 0 8px" }}>{t("search_pg_hero_title")}</p>
+                  <p style={{ fontSize: 13, color: MUTED, margin: 0 }}>{t("search_pg_hero_sub")}</p>
                 </div>
               )}
             </div>
           ) : !hasResults ? (
             <div style={{ textAlign: "center", padding: 80 }}>
               <div style={{ fontSize: 40, marginBottom: 12 }}>🔍</div>
-              <p style={{ fontSize: 15, fontWeight: 700, color: NAVY, margin: "0 0 6px" }}>Nenhum resultado</p>
-              <p style={{ fontSize: 13, color: MUTED, margin: 0 }}>Tente outro termo de busca</p>
+              <p style={{ fontSize: 15, fontWeight: 700, color: NAVY, margin: "0 0 6px" }}>{t("search_pg_no_results")}</p>
+              <p style={{ fontSize: 13, color: MUTED, margin: 0 }}>{t("search_pg_no_results_sub")}</p>
             </div>
           ) : (
             /* ── Search results ── */
             <>
               {results.pessoas.length > 0 && (filter === "todos" || filter === "pessoas") && (
                 <>
-                  <SectionHeader label="Pessoas" count={results.pessoas.length} />
+                  <SectionHeader label={t("search_pg_section_people")} count={results.pessoas.length} />
                   {results.pessoas.map(p => (
                     <PersonCard
                       key={p.id} p={p} currentUserId={myId}
@@ -800,7 +803,7 @@ export default function BuscaPage() {
               )}
               {results.empresas.length > 0 && (filter === "todos" || filter === "empresas") && (
                 <>
-                  <SectionHeader label="Empresas" count={results.empresas.length} />
+                  <SectionHeader label={t("search_pg_section_cos")} count={results.empresas.length} />
                   {results.empresas.map(c => (
                     <EmpresaCard
                       key={c.id} c={c}
@@ -813,46 +816,46 @@ export default function BuscaPage() {
               )}
               {results.publicacoes.length > 0 && (filter === "todos" || filter === "publicacoes") && (
                 <>
-                  <SectionHeader label="Publicações" count={results.publicacoes.length} />
+                  <SectionHeader label={t("search_pg_section_posts")} count={results.publicacoes.length} />
                   {results.publicacoes.map(p => <PostCard key={p.id} p={p} />)}
                 </>
               )}
               {results.vagas.length > 0 && (filter === "todos" || filter === "vagas") && (
                 <>
-                  <SectionHeader label="Vagas" count={results.vagas.length} />
+                  <SectionHeader label={t("search_pg_section_jobs")} count={results.vagas.length} />
                   {results.vagas.map(v => <VagaCard key={v.id} v={v} />)}
                 </>
               )}
               {results.eventos.length > 0 && (filter === "todos" || filter === "eventos") && (
                 <>
-                  <SectionHeader label="Eventos" count={results.eventos.length} />
-                  {results.eventos.map(ev => <EventCard key={ev.id} ev={ev} />)}
+                  <SectionHeader label={t("search_pg_section_events")} count={results.eventos.length} />
+                  {results.eventos.map(ev => <EventCard key={ev.id} ev={ev} lang={i18n.language} />)}
                 </>
               )}
               {results.grupos.length > 0 && (filter === "todos" || filter === "grupos") && (
                 <>
-                  <SectionHeader label="Grupos" count={results.grupos.length} />
+                  <SectionHeader label={t("search_pg_section_groups")} count={results.grupos.length} />
                   {results.grupos.map(g => <GroupCard key={g.id} g={g} />)}
                 </>
               )}
               {results.vinhos.length > 0 && (filter === "todos" || filter === "vinhos") && (
                 <>
-                  <SectionHeader label="🍷 Vinhos" count={results.vinhos.length} />
+                  <SectionHeader label={t("search_pg_section_wines")} count={results.vinhos.length} />
                   {results.vinhos.map(w => <WineCard key={w.id} w={w} />)}
                   {filter === "todos" && (
                     <a
                       href={`/app/vinhos?q=${encodeURIComponent(query)}`}
                       style={{ display: "block", textAlign: "center", padding: "12px 20px", fontSize: 12, fontWeight: 600, color: WINE, textDecoration: "none", borderBottom: `1px solid ${BORDER}` }}
                     >
-                      Ver todos os vinhos →
+                      {t("search_pg_see_all_wines")}
                     </a>
                   )}
                 </>
               )}
               {results.artigos.length > 0 && (filter === "todos" || filter === "artigos") && (
                 <>
-                  <SectionHeader label="📰 Artigos" count={results.artigos.length} />
-                  {results.artigos.map(a => <ArticleCard key={a.id} a={a} />)}
+                  <SectionHeader label={t("search_pg_section_articles")} count={results.artigos.length} />
+                  {results.artigos.map(a => <ArticleCard key={a.id} a={a} lang={i18n.language} />)}
                 </>
               )}
             </>

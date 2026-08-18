@@ -1,8 +1,10 @@
+import { useTranslation } from "react-i18next";
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { supabase } from "@/lib/supabase";
 
 export default function AuthCallbackPage() {
+  const { t } = useTranslation();
   const [, setLocation] = useLocation();
   const [error, setError] = useState<string | null>(null);
 
@@ -84,7 +86,7 @@ export default function AuthCallbackPage() {
           unsubscribe = () => subscription.unsubscribe();
         }
       } catch (e: unknown) {
-        if (!cancelled) setError((e as Error).message ?? "Erro ao autenticar.");
+        if (!cancelled) setError((e as Error).message ?? t("auth_cb_error"));
       }
     }
 
@@ -132,7 +134,7 @@ export default function AuthCallbackPage() {
           borderRadius: "50%", margin: "0 auto 20px",
           animation: "spin 1s linear infinite",
         }} />
-        <p style={{ fontSize: 15, color: "rgba(255,255,255,0.7)", fontWeight: 600 }}>Autenticando...</p>
+        <p style={{ fontSize: 15, color: "rgba(255,255,255,0.7)", fontWeight: 600 }}>{t("auth_cb_loading")}</p>
         <style>{`@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
       </div>
     </div>

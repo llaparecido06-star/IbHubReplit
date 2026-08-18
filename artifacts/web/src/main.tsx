@@ -1,3 +1,4 @@
+import "./i18n"; // Initialize i18n before React renders
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import { ErrorBoundary } from "./components/ErrorBoundary";

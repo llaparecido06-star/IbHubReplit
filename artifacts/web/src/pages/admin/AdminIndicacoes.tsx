@@ -1,6 +1,11 @@
+import { useTranslation } from "react-i18next";
 import React, { useEffect, useRef, useState } from "react";
 import { AdminShell } from "@/components/layout/AdminShell";
 import { supabase, getCachedSession } from "@/lib/supabase";
+import i18n from "@/i18n";
+import { fmtDate as _fmtDate, fmtBRL as _fmtBRL, fmtNumber } from "@/lib/formatLocale";
+
+const lang = i18n.language;
 
 const API_BASE = (import.meta.env.VITE_API_URL as string | undefined)
   ?? `${window.location.origin.replace(/:\d+$/, "")}/api`;
@@ -97,7 +102,7 @@ interface CommissionRecord {
 // ── Helpers ───────────────────────────────────────────────────
 function fmt(iso: string | null): string {
   if (!iso) return "—";
-  try { return new Date(iso).toLocaleDateString("pt-BR"); } catch { return iso; }
+  try { return _fmtDate(iso, {}, lang); } catch { return iso; }
 }
 function planLabel(plan: string): string {
   const m: Record<string, string> = { gratuito:"Gratuito", free:"Gratuito", premium:"Premium", profissional:"Premium", exclusive:"Exclusivo", exclusivo:"Exclusivo", business:"Business", empresa:"Business", empresas:"Business" };
@@ -1446,10 +1451,10 @@ function RepStatusBadge({ status }: { status: StatusLabel }) {
 
 function fmtDate(iso: string | null) {
   if (!iso) return "—";
-  try { return new Date(iso).toLocaleDateString("pt-BR"); } catch { return iso; }
+  try { return _fmtDate(iso, {}, lang); } catch { return iso; }
 }
 function fmtBRL(cents: number) {
-  return `R$ ${(cents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`;
+  return _fmtBRL(cents, lang);
 }
 
 // ── Painel por Representante Tab ──────────────────────────────
@@ -1675,6 +1680,7 @@ function PainelRepresentanteTab() {
 
 // ── Main page ─────────────────────────────────────────────────
 export default function AdminIndicacoes() {
+  const { t } = useTranslation();
   const [tab, setTab] = useState<"representantes" | "parceiros" | "cruzamento" | "painel">("representantes");
 
   return (
@@ -1682,8 +1688,8 @@ export default function AdminIndicacoes() {
       <div style={{ maxWidth: 1080, margin: "0 auto", padding: "24px 16px" }}>
 
         <div style={{ marginBottom: 20 }}>
-          <h1 style={{ fontSize: 24, fontWeight: 900, color: NAVY, margin: "0 0 4px" }}>CRM de Indicações</h1>
-          <p style={{ fontSize: 14, color: "#8a93a2", margin: 0 }}>Representantes nacionais · Parceiros internacionais · Cruzamento de comissões</p>
+          <h1 style={{ fontSize: 24, fontWeight: 900, color: NAVY, margin: "0 0 4px" }}>{t("adm_referrals_crm_title")}</h1>
+          <p style={{ fontSize: 14, color: "#8a93a2", margin: 0 }}>{t("adm_referrals_crm_desc")}</p>
         </div>
 
         {/* Tier legend */}
@@ -1707,14 +1713,14 @@ export default function AdminIndicacoes() {
         {/* Tabs */}
         <div style={{ display: "flex", gap: 0, marginBottom: 20, backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 10, padding: 4, width: "fit-content" }}>
           {([
-            { key: "representantes", label: "🔗 Representantes Nacionais" },
-            { key: "parceiros",      label: "🌍 Parceiros Internacionais" },
-            { key: "cruzamento",     label: "🔀 Cruzamento de Comissões" },
-            { key: "painel",         label: "📊 Painel por Representante" },
-          ] as const).map(t => (
-            <button key={t.key} onClick={() => setTab(t.key)}
-              style={{ padding: "8px 18px", border: "none", borderRadius: 7, cursor: "pointer", fontSize: 13, fontWeight: tab === t.key ? 700 : 400, backgroundColor: tab === t.key ? NAVY : "transparent", color: tab === t.key ? "#fff" : "#555", transition: "all 0.15s" }}>
-              {t.label}
+            { key: "representantes", label: `🔗 ${t("adm_national_reps")}` },
+            { key: "parceiros",      label: `🌍 ${t("adm_intl_partners")}` },
+            { key: "cruzamento",     label: `🔀 ${t("adm_commission_cross")}` },
+            { key: "painel",         label: `📊 ${t("adm_rep_panel")}` },
+          ] as const).map(tb => (
+            <button key={tb.key} onClick={() => setTab(tb.key)}
+              style={{ padding: "8px 18px", border: "none", borderRadius: 7, cursor: "pointer", fontSize: 13, fontWeight: tab === tb.key ? 700 : 400, backgroundColor: tab === tb.key ? NAVY : "transparent", color: tab === tb.key ? "#fff" : "#555", transition: "all 0.15s" }}>
+              {tb.label}
             </button>
           ))}
         </div>

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useParams } from "wouter";
 import { useAuth } from "@/context/AuthContext";
@@ -57,6 +58,7 @@ interface CompanyHead {
 }
 
 export default function EmpresaAdminPage() {
+  const { t } = useTranslation();
   const { id: companyId } = useParams<{ id: string }>();
   const [, setLocation] = useLocation();
   const { user } = useAuth();
@@ -185,7 +187,7 @@ export default function EmpresaAdminPage() {
         {/* Eventos tab content */}
         {tab === "eventos" && (
           eventsLoading ? (
-            <div style={{ padding: 60, textAlign: "center", color: MUTED }}>Carregando...</div>
+            <div style={{ padding: 60, textAlign: "center", color: MUTED }}>{t("company_pg_loading")}</div>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
               <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 4 }}>
@@ -246,7 +248,7 @@ export default function EmpresaAdminPage() {
 
         {/* Vagas / Anúncios list */}
         {tab !== "eventos" && (loading || authorized === null ? (
-          <div style={{ padding: 60, textAlign: "center", color: MUTED }}>Carregando...</div>
+          <div style={{ padding: 60, textAlign: "center", color: MUTED }}>{t("company_pg_loading")}</div>
         ) : items.length === 0 ? (
           <div style={{ padding: 60, textAlign: "center", backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14, color: MUTED }}>
             <div style={{ fontSize: 36, marginBottom: 8 }}>{tab === "vagas" ? "💼" : "🛍️"}</div>
@@ -325,6 +327,7 @@ function EditOppModal({
   onClose: () => void;
   onSaved: (updated: Partial<CompanyAdminOpportunity>) => void;
 }) {
+  const { t } = useTranslation();
   const isMarket = opp.type === "marketplace";
   const catOptions = isMarket ? MARKET_CATS : JOB_CATS;
 
@@ -438,7 +441,7 @@ function EditOppModal({
               color: WHITE, fontWeight: 800, fontSize: 14,
               cursor: !title.trim() || saving ? "not-allowed" : "pointer" }}
           >
-            {saving ? "Salvando..." : "Salvar"}
+            {saving ? "Salvando..." : t("company_pg_save_btn")}
           </button>
         </div>
       </div>
@@ -486,6 +489,7 @@ function ChipsRow({ options, value, onChange }: { options: string[]; value: stri
 // ─── Applicants Modal ────────────────────────────────────────────────────────
 
 function ApplicantsModal({ opp, onClose }: { opp: CompanyAdminOpportunity; onClose: () => void }) {
+  const { t } = useTranslation();
   const [list, setList] = useState<CompanyAdminApplicant[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -529,7 +533,7 @@ function ApplicantsModal({ opp, onClose }: { opp: CompanyAdminOpportunity; onClo
         </div>
         <div style={{ padding: "16px 22px", display: "flex", flexDirection: "column", gap: 12 }}>
           {loading ? (
-            <div style={{ padding: 40, textAlign: "center", color: MUTED }}>Carregando...</div>
+            <div style={{ padding: 40, textAlign: "center", color: MUTED }}>{t("company_pg_loading")}</div>
           ) : list.length === 0 ? (
             <div style={{ padding: 40, textAlign: "center", color: MUTED }}>Nenhum candidato ainda.</div>
           ) : list.map(a => {

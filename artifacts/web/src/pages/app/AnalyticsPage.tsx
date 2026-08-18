@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from "react";
 import { useLocation } from "wouter";
+import { useTranslation } from "react-i18next";
 import { useAuth } from "@/context/AuthContext";
 import { usePermissions } from "@/context/PermissionsContext";
 import { PaywallPage } from "@/components/PaywallPage";
 import { AppShell } from "@/components/layout/AppShell";
 import { fetchUserAnalytics, UserAnalytics, DailyEngagement } from "@/services/api";
+import { fmtNumber } from "@/lib/formatLocale";
 
 const GOLD   = "#c9a84c";
 const NAVY   = "#0d1b2a";
@@ -12,7 +14,7 @@ const BG     = "#f5f5f0";
 const BORDER = "#e8e8e3";
 const MUTED  = "#7a8494";
 
-function StatCard({ label, value, icon, color }: { label: string; value: number; icon: string; color?: string }) {
+function StatCard({ label, value, icon, color, lang }: { label: string; value: number; icon: string; color?: string; lang: string }) {
   return (
     <div style={{
       backgroundColor: "#fff", borderRadius: 14, border: `1px solid ${BORDER}`,
@@ -20,7 +22,7 @@ function StatCard({ label, value, icon, color }: { label: string; value: number;
     }}>
       <div style={{ fontSize: 32 }}>{icon}</div>
       <div>
-        <div style={{ fontSize: 28, fontWeight: 800, color: color ?? NAVY }}>{value.toLocaleString("pt-BR")}</div>
+        <div style={{ fontSize: 28, fontWeight: 800, color: color ?? NAVY }}>{fmtNumber(value, {}, lang)}</div>
         <div style={{ fontSize: 13, color: MUTED, fontWeight: 500 }}>{label}</div>
       </div>
     </div>
@@ -79,6 +81,7 @@ function EngagementChart({ data }: { data: DailyEngagement[] }) {
 }
 
 export default function AnalyticsPage() {
+  const { t, i18n } = useTranslation();
   const { profile } = useAuth();
   const [, setLocation] = useLocation();
   const [analytics, setAnalytics] = useState<UserAnalytics | null>(null);
@@ -101,12 +104,12 @@ export default function AnalyticsPage() {
     );
   }
 
-  if (!hasFeature("Relatórios Detalhados")) {
+  if (!hasFeature(t("analytics_feature_name"))) {
     return (
       <AppShell>
         <PaywallPage
-          featureName="Relatórios Detalhados"
-          description="Acesse estatísticas completas do seu perfil e acompanhe o seu crescimento na rede."
+          featureName={t("analytics_feature_name")}
+          description={t("analytics_feature_desc")}
           requiredPlan="Profissional"
         />
       </AppShell>
@@ -118,45 +121,45 @@ export default function AnalyticsPage() {
       <div style={{ maxWidth: 800, margin: "0 auto", padding: "24px 16px" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
           <div>
-            <h1 style={{ fontSize: 22, fontWeight: 800, color: NAVY, marginBottom: 4 }}>📊 Analytics Pessoal</h1>
-            <p style={{ color: MUTED, fontSize: 14 }}>Acompanhe o desempenho das suas publicações e crescimento de rede.</p>
+            <h1 style={{ fontSize: 22, fontWeight: 800, color: NAVY, marginBottom: 4 }}>{t("analytics_title")}</h1>
+            <p style={{ color: MUTED, fontSize: 14 }}>{t("analytics_sub")}</p>
           </div>
           <button onClick={() => setLocation("/app/perfil")} style={{ fontSize: 13, color: GOLD, fontWeight: 700, background: "none", border: "none", cursor: "pointer" }}>
-            Ver perfil →
+            {t("analytics_view_profile")}
           </button>
         </div>
 
         {loading ? (
-          <div style={{ textAlign: "center", padding: 48, color: MUTED }}>Carregando analytics...</div>
+          <div style={{ textAlign: "center", padding: 48, color: MUTED }}>{t("analytics_loading")}</div>
         ) : !analytics ? (
           <div style={{ textAlign: "center", padding: 48 }}>
-            <p style={{ color: MUTED }}>Não foi possível carregar os dados.</p>
+            <p style={{ color: MUTED }}>{t("analytics_error")}</p>
           </div>
         ) : (
           <>
             {/* Stat cards */}
             <div style={{ display: "flex", gap: 14, flexWrap: "wrap", marginBottom: 24 }}>
-              <StatCard label="Publicações" value={analytics.totalPosts} icon="📝" color={NAVY} />
-              <StatCard label="Seguidores" value={analytics.followersCount} icon="👥" color={NAVY} />
-              <StatCard label="Curtidas totais" value={analytics.totalLikes} icon="❤️" color="#e74c3c" />
-              <StatCard label="Comentários totais" value={analytics.totalComments} icon="💬" color="#3498db" />
+              <StatCard label={t("analytics_posts")} value={analytics.totalPosts} icon="📝" color={NAVY} lang={i18n.language} />
+              <StatCard label={t("analytics_followers")} value={analytics.followersCount} icon="👥" color={NAVY} lang={i18n.language} />
+              <StatCard label={t("analytics_likes")} value={analytics.totalLikes} icon="❤️" color="#e74c3c" lang={i18n.language} />
+              <StatCard label={t("analytics_comments")} value={analytics.totalComments} icon="💬" color="#3498db" lang={i18n.language} />
             </div>
 
             {/* Summary row */}
             <div style={{ display: "flex", gap: 14, marginBottom: 24, flexWrap: "wrap" }}>
               <div style={{ flex: 1, minWidth: 160, backgroundColor: "#fff", borderRadius: 14, border: `1px solid ${BORDER}`, padding: 20 }}>
-                <h3 style={{ fontSize: 16, fontWeight: 700, color: NAVY, marginBottom: 8 }}>Taxa de engajamento</h3>
+                <h3 style={{ fontSize: 16, fontWeight: 700, color: NAVY, marginBottom: 8 }}>{t("analytics_engagement_rate")}</h3>
                 <div style={{ fontSize: 36, fontWeight: 800, color: GOLD, marginBottom: 4 }}>
                   {analytics.totalPosts > 0
                     ? ((analytics.totalLikes + analytics.totalComments) / analytics.totalPosts).toFixed(1)
                     : "0.0"}
                 </div>
-                <div style={{ fontSize: 13, color: MUTED }}>média de interações por publicação</div>
+                <div style={{ fontSize: 13, color: MUTED }}>{t("analytics_avg_interactions")}</div>
               </div>
               <div style={{ flex: 1, minWidth: 160, backgroundColor: "#fff", borderRadius: 14, border: `1px solid ${BORDER}`, padding: 20 }}>
-                <h3 style={{ fontSize: 16, fontWeight: 700, color: NAVY, marginBottom: 8 }}>Compartilhamentos</h3>
+                <h3 style={{ fontSize: 16, fontWeight: 700, color: NAVY, marginBottom: 8 }}>{t("analytics_shares")}</h3>
                 <div style={{ fontSize: 36, fontWeight: 800, color: NAVY, marginBottom: 4 }}>{analytics.totalShares}</div>
-                <div style={{ fontSize: 13, color: MUTED }}>total de compartilhamentos</div>
+                <div style={{ fontSize: 13, color: MUTED }}>{t("analytics_total_shares")}</div>
               </div>
             </div>
 
@@ -164,15 +167,15 @@ export default function AnalyticsPage() {
             {analytics.dailyEngagement.length > 0 && (
               <div style={{ backgroundColor: "#fff", borderRadius: 14, border: `1px solid ${BORDER}`, padding: 20, marginBottom: 24 }}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
-                  <h3 style={{ fontSize: 16, fontWeight: 700, color: NAVY }}>📈 Engajamento (14 dias)</h3>
+                  <h3 style={{ fontSize: 16, fontWeight: 700, color: NAVY }}>{t("analytics_chart_title")}</h3>
                   <div style={{ display: "flex", gap: 16, fontSize: 12, color: MUTED }}>
                     <span style={{ display: "flex", alignItems: "center", gap: 5 }}>
                       <span style={{ width: 12, height: 3, backgroundColor: "#e74c3c", display: "inline-block", borderRadius: 2 }} />
-                      Curtidas
+                      {t("analytics_likes_legend")}
                     </span>
                     <span style={{ display: "flex", alignItems: "center", gap: 5 }}>
                       <span style={{ width: 12, height: 3, backgroundColor: "#3498db", display: "inline-block", borderRadius: 2 }} />
-                      Comentários
+                      {t("analytics_comments_legend")}
                     </span>
                   </div>
                 </div>
@@ -182,9 +185,9 @@ export default function AnalyticsPage() {
 
             {/* Top posts */}
             <div style={{ backgroundColor: "#fff", borderRadius: 14, border: `1px solid ${BORDER}`, padding: 20, marginBottom: 24 }}>
-              <h3 style={{ fontSize: 16, fontWeight: 700, color: NAVY, marginBottom: 16 }}>🏆 Top Publicações (por engajamento)</h3>
+              <h3 style={{ fontSize: 16, fontWeight: 700, color: NAVY, marginBottom: 16 }}>{t("analytics_top_posts")}</h3>
               {analytics.topPosts.length === 0 ? (
-                <p style={{ color: MUTED, textAlign: "center", padding: "16px 0" }}>Nenhuma publicação ainda.</p>
+                <p style={{ color: MUTED, textAlign: "center", padding: "16px 0" }}>{t("analytics_no_posts")}</p>
               ) : (
                 <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                   {analytics.topPosts.map((post, idx) => (

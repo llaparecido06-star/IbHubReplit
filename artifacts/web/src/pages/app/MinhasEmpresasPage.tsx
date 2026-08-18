@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { AppShell } from "@/components/layout/AppShell";
@@ -37,6 +38,7 @@ function CompanyAvatar({ page, size = 52 }: { page: WebCompanyPage; size?: numbe
 }
 
 export default function MinhasEmpresasPage() {
+  const { t } = useTranslation();
   const [, setLocation] = useLocation();
   const { profile } = useAuth();
   const { hasFeature } = usePermissions();
@@ -60,11 +62,11 @@ export default function MinhasEmpresasPage() {
         {/* Header */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
           <div>
-            <h1 style={{ fontSize: 22, fontWeight: 800, color: NAVY, margin: "8px 0 4px" }}>Minhas Empresas</h1>
+            <h1 style={{ fontSize: 22, fontWeight: 800, color: NAVY, margin: "8px 0 4px" }}>{t("company_pg_my_companies")}</h1>
             <p style={{ fontSize: 13, color: MUTED, margin: 0 }}>
               {pages.length > 0
-                ? `${pages.length} página${pages.length > 1 ? "s" : ""} empresarial${pages.length > 1 ? "is" : ""}`
-                : "Gerencie suas páginas empresariais"}
+                ? t("minhas_empresas_count", { count: pages.length })
+                : t("minhas_empresas_manage")}
             </p>
           </div>
           {canCreateEmpresa && (
@@ -81,7 +83,7 @@ export default function MinhasEmpresasPage() {
               onMouseLeave={e => (e.currentTarget.style.opacity = "1")}
             >
               <span style={{ fontSize: 16, fontWeight: 900 }}>+</span>
-              Nova Empresa
+              {t("minhas_empresas_new_btn")}
             </button>
           )}
         </div>
@@ -106,11 +108,10 @@ export default function MinhasEmpresasPage() {
           }}>
             <div style={{ fontSize: 48, marginBottom: 16 }}>🏢</div>
             <h2 style={{ fontSize: 18, fontWeight: 800, color: NAVY, margin: "0 0 8px" }}>
-              Nenhuma página empresarial ainda
+              {t("minhas_empresas_empty_title")}
             </h2>
             <p style={{ fontSize: 14, color: MUTED, margin: "0 0 24px", lineHeight: 1.5 }}>
-              Crie a presença digital da sua empresa na maior rede do vinho.
-              Conecte-se com profissionais, divulgue produtos e muito mais.
+              {t("minhas_empresas_empty_desc")}
             </p>
             {canCreateEmpresa ? (
               <button
@@ -126,7 +127,7 @@ export default function MinhasEmpresasPage() {
                 onMouseLeave={e => (e.currentTarget.style.opacity = "1")}
               >
                 <span style={{ fontSize: 18, fontWeight: 900 }}>+</span>
-                Criar minha primeira página
+                {t("minhas_empresas_create_btn")}
               </button>
             ) : (
               <button
@@ -141,7 +142,7 @@ export default function MinhasEmpresasPage() {
                 onMouseEnter={e => (e.currentTarget.style.backgroundColor = GOLD + "12")}
                 onMouseLeave={e => (e.currentTarget.style.backgroundColor = "transparent")}
               >
-                🔒 Fazer upgrade para criar páginas
+                🔒 {t("minhas_empresas_upgrade_btn")}
               </button>
             )}
           </div>
@@ -174,7 +175,7 @@ export default function MinhasEmpresasPage() {
                     </div>
                   ) : (
                     <div style={{ fontSize: 12, color: MUTED + "80", marginTop: 2, fontStyle: "italic" }}>
-                      Setor não informado
+                      {t("minhas_empresas_sector_missing")}
                     </div>
                   )}
                   <div style={{
@@ -183,7 +184,7 @@ export default function MinhasEmpresasPage() {
                     backgroundColor: GOLD + "15", border: `1px solid ${GOLD}40`,
                   }}>
                     <span style={{ width: 6, height: 6, borderRadius: "50%", backgroundColor: GOLD, display: "inline-block" }} />
-                    <span style={{ fontSize: 10, fontWeight: 700, color: GOLD, letterSpacing: 0.4 }}>PÁGINA ATIVA</span>
+                    <span style={{ fontSize: 10, fontWeight: 700, color: GOLD, letterSpacing: 0.4 }}>{t("minhas_empresas_active_badge")}</span>
                   </div>
                 </div>
 
@@ -191,7 +192,7 @@ export default function MinhasEmpresasPage() {
                 <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
                   <button
                     onClick={() => setLocation(`/app/empresa/${page.id}`)}
-                    title="Ver perfil"
+                    title={t("minhas_empresas_view_btn")}
                     style={{
                       padding: "8px 14px", borderRadius: 8, border: `1px solid ${BORDER}`,
                       backgroundColor: BG, cursor: "pointer",
@@ -200,11 +201,11 @@ export default function MinhasEmpresasPage() {
                     onMouseEnter={e => (e.currentTarget.style.backgroundColor = BORDER)}
                     onMouseLeave={e => (e.currentTarget.style.backgroundColor = BG)}
                   >
-                    Ver Perfil
+                    {t("minhas_empresas_view_btn")}
                   </button>
                   <button
                     onClick={() => setLocation(`/app/empresa/${page.id}/editar`)}
-                    title="Editar página"
+                    title={t("minhas_empresas_edit_btn")}
                     style={{
                       padding: "8px 14px", borderRadius: 8, border: `1px solid ${GOLD}60`,
                       backgroundColor: GOLD + "12", cursor: "pointer",
@@ -213,7 +214,7 @@ export default function MinhasEmpresasPage() {
                     onMouseEnter={e => (e.currentTarget.style.backgroundColor = GOLD + "25")}
                     onMouseLeave={e => (e.currentTarget.style.backgroundColor = GOLD + "12")}
                   >
-                    Editar
+                    {t("minhas_empresas_edit_btn")}
                   </button>
                 </div>
               </div>

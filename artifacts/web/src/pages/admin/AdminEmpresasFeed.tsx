@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AdminShell } from "@/components/layout/AdminShell";
 import { supabase } from "@/lib/supabase";
@@ -53,6 +54,7 @@ async function toggleMarketAccess(id: string, value: boolean): Promise<void> {
 }
 
 export default function AdminEmpresasFeed() {
+  const { t } = useTranslation();
   const [companies, setCompanies] = useState<CompanyPage[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -105,11 +107,10 @@ export default function AdminEmpresasFeed() {
         <div style={{ marginBottom: 28 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
             <span style={{ fontSize: 22 }}>📡</span>
-            <h1 style={{ fontSize: 22, fontWeight: 900, color: NAVY, margin: 0 }}>Empresas — Feed de Mercado</h1>
+            <h1 style={{ fontSize: 22, fontWeight: 900, color: NAVY, margin: 0 }}>{t("adm_companies_feed_title")}</h1>
           </div>
           <p style={{ fontSize: 14, color: MUTED, margin: 0 }}>
-            Gerencie quais empresas podem publicar posts no feed exclusivo Mercado &gt; Ideal.BI.
-            Ao ativar, o dono da empresa verá o botão de publicação no feed.
+            {t("adm_companies_feed_desc")}
           </p>
         </div>
 
@@ -117,7 +118,7 @@ export default function AdminEmpresasFeed() {
         <div style={{ display: "flex", gap: 12, marginBottom: 24 }}>
           <div style={{ flex: 1, backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 12, padding: "14px 18px" }}>
             <div style={{ fontSize: 22, fontWeight: 900, color: GOLD }}>{withAccess.length}</div>
-            <div style={{ fontSize: 12, color: MUTED, marginTop: 2 }}>Com acesso ao feed</div>
+            <div style={{ fontSize: 12, color: MUTED, marginTop: 2 }}>{t("adm_with_feed_access")}</div>
           </div>
           <div style={{ flex: 1, backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 12, padding: "14px 18px" }}>
             <div style={{ fontSize: 22, fontWeight: 900, color: NAVY }}>{companies.length}</div>
@@ -130,7 +131,7 @@ export default function AdminEmpresasFeed() {
           <input
             value={search}
             onChange={e => handleSearch(e.target.value)}
-            placeholder="Buscar empresa pelo nome…"
+            placeholder={t("adm_search_company_placeholder")}
             style={{
               width: "100%", boxSizing: "border-box",
               padding: "10px 14px", border: `1px solid ${BORDER}`,
@@ -147,7 +148,7 @@ export default function AdminEmpresasFeed() {
         )}
 
         {loading ? (
-          <div style={{ textAlign: "center", padding: 60, color: MUTED }}>⏳ Carregando empresas…</div>
+          <div style={{ textAlign: "center", padding: 60, color: MUTED }}>{t("adm_loading_companies")}</div>
         ) : companies.length === 0 ? (
           <div style={{ textAlign: "center", padding: 60, color: MUTED, backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14 }}>
             <div style={{ fontSize: 36, marginBottom: 12 }}>🏢</div>
@@ -159,7 +160,7 @@ export default function AdminEmpresasFeed() {
             {withAccess.length > 0 && (
               <div style={{ marginBottom: 24 }}>
                 <div style={{ fontSize: 11, fontWeight: 700, color: GOLD, textTransform: "uppercase", letterSpacing: "0.6px", marginBottom: 10 }}>
-                  ✅ Com acesso ao feed ({withAccess.length})
+                  ✅ {t("adm_with_feed_access")} ({withAccess.length})
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                   {withAccess.map(c => (
@@ -178,7 +179,7 @@ export default function AdminEmpresasFeed() {
             {withoutAccess.length > 0 && (
               <div>
                 <div style={{ fontSize: 11, fontWeight: 700, color: MUTED, textTransform: "uppercase", letterSpacing: "0.6px", marginBottom: 10 }}>
-                  Sem acesso ({withoutAccess.length})
+                  {t("adm_without_access")} ({withoutAccess.length})
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                   {withoutAccess.map(c => (
@@ -204,6 +205,7 @@ function CompanyRow({ company, toggling, onToggle }: {
   toggling: boolean;
   onToggle: () => void;
 }) {
+  const { t } = useTranslation();
   const initials = company.name.slice(0, 2).toUpperCase();
   return (
     <div style={{
@@ -257,7 +259,7 @@ function CompanyRow({ company, toggling, onToggle }: {
           opacity: toggling ? 0.6 : 1,
         }}
       >
-        {toggling ? "…" : company.can_post_market ? "Revogar acesso" : "Liberar acesso"}
+        {toggling ? "…" : company.can_post_market ? t("adm_revoke_access") : t("adm_grant_access")}
       </button>
     </div>
   );

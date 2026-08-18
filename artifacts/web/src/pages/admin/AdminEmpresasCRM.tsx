@@ -1,7 +1,12 @@
+import { useTranslation } from "react-i18next";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { AdminShell } from "@/components/layout/AdminShell";
 import { supabase } from "@/lib/supabase";
+import i18n from "@/i18n";
+import { fmtDate } from "@/lib/formatLocale";
+
+const lang = i18n.language;
 
 const GOLD  = "#c9a84c";
 const NAVY  = "#0d1b2a";
@@ -61,7 +66,7 @@ interface AdminCompany {
 }
 
 function fmt(iso: string) {
-  try { return new Date(iso).toLocaleDateString("pt-BR"); } catch { return iso; }
+  try { return fmtDate(iso, {}, lang); } catch { return iso; }
 }
 
 function MiniAvatar({ src, name, size = 32 }: { src?: string | null; name: string; size?: number }) {
@@ -313,6 +318,7 @@ function CompanyRow({ company }: { company: AdminCompany }) {
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function AdminEmpresasCRM() {
+  const { t } = useTranslation();
   const [companies, setCompanies] = useState<AdminCompany[]>([]);
   const [loading, setLoading]     = useState(true);
   const [error, setError]         = useState<string | null>(null);
@@ -353,9 +359,9 @@ export default function AdminEmpresasCRM() {
 
         {/* Header */}
         <div style={{ marginBottom: 24 }}>
-          <h1 style={{ fontSize: 22, fontWeight: 900, color: NAVY, margin: "0 0 4px" }}>🏢 CRM — Empresas Cadastradas</h1>
+          <h1 style={{ fontSize: 22, fontWeight: 900, color: NAVY, margin: "0 0 4px" }}>🏢 {t("adm_companies_crm_title")}</h1>
           <p style={{ fontSize: 13, color: MUTED, margin: 0 }}>
-            Visualize todas as páginas de empresa, seus proprietários e equipes.
+            {t("adm_companies_crm_desc")}
           </p>
         </div>
 
@@ -383,7 +389,7 @@ export default function AdminEmpresasCRM() {
           <input
             value={search}
             onChange={e => handleSearch(e.target.value)}
-            placeholder="Buscar empresa por nome..."
+            placeholder={t("adm_search_company_placeholder")}
             style={{
               flex: 1, minWidth: 220, padding: "10px 14px", borderRadius: 10,
               border: `1.5px solid ${BORDER}`, fontSize: 14, outline: "none",
@@ -398,7 +404,7 @@ export default function AdminEmpresasCRM() {
               fontSize: 14, backgroundColor: WHITE, fontFamily: "inherit", cursor: "pointer",
             }}
           >
-            <option value="">Todos os planos</option>
+            <option value="">{t("adm_all_plans")}</option>
             {plans.map(p => (
               <option key={p} value={p}>{p.charAt(0).toUpperCase() + p.slice(1)}</option>
             ))}
@@ -415,7 +421,7 @@ export default function AdminEmpresasCRM() {
         {loading ? (
           <div style={{ textAlign: "center", padding: 60, color: MUTED }}>
             <div style={{ width: 36, height: 36, borderRadius: "50%", border: `3px solid ${GOLD}`, borderTopColor: "transparent", animation: "spin 0.8s linear infinite", margin: "0 auto 12px" }} />
-            Carregando empresas...
+            {t("adm_loading_companies")}
           </div>
         ) : filtered.length === 0 ? (
           <div style={{ textAlign: "center", padding: 60, backgroundColor: WHITE, borderRadius: 12, border: `1px solid ${BORDER}`, color: MUTED }}>

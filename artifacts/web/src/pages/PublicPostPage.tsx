@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useEffect, useState } from "react";
 import { linkifyText } from "@/utils/linkify";
 import { useParams, useLocation } from "wouter";
@@ -38,6 +39,7 @@ function Avatar({ src, name, size = 48 }: { src?: string | null; name: string; s
 }
 
 function CadastroModal({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation();
   const [, setLocation] = useLocation();
   return (
     <div
@@ -53,14 +55,14 @@ function CadastroModal({ onClose }: { onClose: () => void }) {
             IBHUB - A Rede do Vinho
           </div>
           <h2 style={{ fontSize: 22, fontWeight: 800, color: NAVY, margin: "0 0 8px" }}>
-            Conecte-se ao mercado do vinho
+            {t("pub_post_modal_title")}
           </h2>
           <p style={{ fontSize: 14, color: "#7a8494", margin: 0, lineHeight: 1.5 }}>
-            Junte-se à maior rede profissional do vinho do Brasil.
+            {t("pub_post_modal_sub")}
           </p>
         </div>
         <button onClick={() => setLocation("/cadastro")} style={{ width: "100%", padding: "14px 20px", borderRadius: 12, background: GOLD, color: WHITE, fontWeight: 700, fontSize: 16, border: "none", cursor: "pointer", marginBottom: 10 }}>
-          Criar conta grátis
+          {t("pub_post_create_account")}
         </button>
         <button
           onClick={() => {
@@ -69,10 +71,10 @@ function CadastroModal({ onClose }: { onClose: () => void }) {
           }}
           style={{ width: "100%", padding: "14px 20px", borderRadius: 12, background: "transparent", color: NAVY, fontWeight: 600, fontSize: 15, border: "1.5px solid #ddd", cursor: "pointer", marginBottom: 14 }}
         >
-          Já tenho conta
+          {t("pub_post_have_account")}
         </button>
         <button onClick={onClose} style={{ width: "100%", background: "none", border: "none", color: "#7a8494", fontSize: 13, cursor: "pointer" }}>
-          Continuar visitando
+          {t("pub_post_continue_browsing")}
         </button>
       </div>
     </div>
@@ -88,6 +90,7 @@ function formatDate(iso: string) {
 }
 
 export default function PublicPostPage() {
+  const { t } = useTranslation();
   const { id } = useParams<{ id: string }>();
   const { session, loading: authLoading } = useAuth();
   const [, setLocation] = useLocation();
@@ -162,19 +165,19 @@ export default function PublicPostPage() {
     return (
       <div style={{ minHeight: "100vh", background: BG, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 16, padding: 24 }}>
         <div style={{ fontSize: 48 }}>🍷</div>
-        <h2 style={{ fontSize: 20, fontWeight: 700, color: NAVY, margin: 0 }}>Publicação não encontrada</h2>
-        <p style={{ color: "#7a8494", fontSize: 14, margin: 0 }}>Esse post pode ter sido removido.</p>
+        <h2 style={{ fontSize: 20, fontWeight: 700, color: NAVY, margin: 0 }}>{t("pub_post_not_found")}</h2>
+        <p style={{ color: "#7a8494", fontSize: 14, margin: 0 }}>{t("pub_post_removed")}</p>
         <button
           onClick={() => setLocation("/cadastro")}
           style={{ marginTop: 8, padding: "12px 28px", borderRadius: 10, background: GOLD, color: WHITE, fontWeight: 700, fontSize: 15, border: "none", cursor: "pointer" }}
         >
-          Criar minha conta
+          {t("pub_post_create_account")}
         </button>
       </div>
     );
   }
 
-  const authorName = post.author?.full_name ?? "Usuário";
+  const authorName = post.author?.full_name ?? t("pub_author_fallback");
 
   return (
     <>
@@ -197,10 +200,10 @@ export default function PublicPostPage() {
                 }}
                 style={{ padding: "7px 14px", borderRadius: 8, background: "transparent", color: WHITE, fontWeight: 600, fontSize: 13, border: "1px solid rgba(255,255,255,0.25)", cursor: "pointer" }}
               >
-                Entrar
+                {t("pub_post_login")}
               </button>
               <button onClick={() => setLocation("/cadastro")} style={{ padding: "7px 14px", borderRadius: 8, background: GOLD, color: WHITE, fontWeight: 700, fontSize: 13, border: "none", cursor: "pointer" }}>
-                Cadastrar
+                {t("pub_post_signup")}
               </button>
             </div>
           )}
@@ -253,7 +256,7 @@ export default function PublicPostPage() {
                   <span style={{ fontSize: 13, color: "#7a8494" }}>❤️ {post.likes_count}</span>
                 )}
                 {post.comments_count > 0 && (
-                  <span style={{ fontSize: 13, color: "#7a8494" }}>💬 {post.comments_count} comentário{post.comments_count !== 1 ? "s" : ""}</span>
+                  <span style={{ fontSize: 13, color: "#7a8494" }}>💬 {post.comments_count} {t("pub_post_comments")}</span>
                 )}
               </div>
             )}
@@ -262,7 +265,7 @@ export default function PublicPostPage() {
           {/* CTA */}
           <div style={{ marginTop: 16, background: WHITE, borderRadius: 14, padding: "20px", boxShadow: "0 2px 12px rgba(0,0,0,0.06)", textAlign: "center" }}>
             <div style={{ fontSize: 14, color: "#374151", marginBottom: 14, lineHeight: 1.5 }}>
-              Veja mais publicações e conecte-se com profissionais do vinho na ibhub
+              {t("pub_post_cta_text")}
             </div>
             <button
               onClick={() => {
@@ -275,21 +278,21 @@ export default function PublicPostPage() {
               }}
               style={{ display: "block", width: "100%", padding: "13px 20px", borderRadius: 11, background: GOLD, color: WHITE, fontWeight: 700, fontSize: 15, border: "none", cursor: "pointer", marginBottom: 10 }}
             >
-              Abrir no app ibhub
+              {t("pub_post_open_app")}
             </button>
             {!session ? (
               <button
                 onClick={() => setLocation("/cadastro")}
                 style={{ width: "100%", padding: "12px 20px", borderRadius: 11, background: "transparent", color: NAVY, fontWeight: 600, fontSize: 14, border: "1.5px solid #ddd", cursor: "pointer" }}
               >
-                Criar conta grátis
+                {t("pub_post_create_account")}
               </button>
             ) : (
               <button
                 onClick={() => setLocation(`/app/posts/${id}`)}
                 style={{ width: "100%", padding: "12px 20px", borderRadius: 11, background: "transparent", color: NAVY, fontWeight: 600, fontSize: 14, border: "1.5px solid #ddd", cursor: "pointer" }}
               >
-                Ver publicação completa
+                {t("pub_post_view_full")}
               </button>
             )}
           </div>

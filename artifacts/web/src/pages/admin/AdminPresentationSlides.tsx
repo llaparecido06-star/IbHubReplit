@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useCallback, useEffect, useState } from "react";
 import { AdminShell } from "@/components/layout/AdminShell";
 import { supabase } from "@/lib/supabase";
@@ -26,6 +27,7 @@ interface Slide {
 }
 
 export default function AdminPresentationSlides() {
+  const { t } = useTranslation();
   const [presentations, setPresentations] = useState<MarketPresentation[]>([]);
   const [selected, setSelected] = useState<MarketPresentation | null>(null);
   const [slides, setSlides] = useState<Slide[]>([]);
@@ -129,31 +131,31 @@ export default function AdminPresentationSlides() {
     <AdminShell>
       <div style={{ maxWidth: 1100, margin: "0 auto", padding: "24px 16px" }}>
         <div style={{ marginBottom: 28 }}>
-          <h1 style={{ fontSize: 24, fontWeight: 900, color: NAVY, margin: "0 0 4px" }}>Slides de Apresentação</h1>
-          <p style={{ fontSize: 14, color: "#8a93a2", margin: 0 }}>Gerencie apresentações e seus slides</p>
+          <h1 style={{ fontSize: 24, fontWeight: 900, color: NAVY, margin: "0 0 4px" }}>{t("adm_pres_slides_title")}</h1>
+          <p style={{ fontSize: 14, color: "#8a93a2", margin: 0 }}>{t("adm_pres_slides_desc")}</p>
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "280px 1fr", gap: 24 }}>
           <div>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-              <div style={{ fontSize: 14, fontWeight: 700, color: NAVY }}>Apresentações</div>
-              <button onClick={() => setShowNewPres(true)} style={{ padding: "5px 12px", backgroundColor: GOLD, color: "#fff", border: "none", borderRadius: 6, cursor: "pointer", fontSize: 12, fontWeight: 700 }}>+ Nova</button>
+              <div style={{ fontSize: 14, fontWeight: 700, color: NAVY }}>{t("adm_presentations")}</div>
+              <button onClick={() => setShowNewPres(true)} style={{ padding: "5px 12px", backgroundColor: GOLD, color: "#fff", border: "none", borderRadius: 6, cursor: "pointer", fontSize: 12, fontWeight: 700 }}>+ {t("adm_new")}</button>
             </div>
 
             {showNewPres && (
               <div style={{ marginBottom: 12, padding: 14, backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 10 }}>
-                <input value={newPresTitle} onChange={(e) => setNewPresTitle(e.target.value)} placeholder="Nome da apresentação" style={{ width: "100%", padding: "8px 10px", border: "1px solid #e8eaed", borderRadius: 7, fontSize: 13, outline: "none", marginBottom: 10, boxSizing: "border-box" }} />
+                <input value={newPresTitle} onChange={(e) => setNewPresTitle(e.target.value)} placeholder={t("adm_pres_name_placeholder")} style={{ width: "100%", padding: "8px 10px", border: "1px solid #e8eaed", borderRadius: 7, fontSize: 13, outline: "none", marginBottom: 10, boxSizing: "border-box" }} />
                 <div style={{ display: "flex", gap: 8 }}>
-                  <button onClick={() => setShowNewPres(false)} style={{ flex: 1, padding: "7px", background: "#f3f4f6", border: "none", borderRadius: 7, cursor: "pointer", fontSize: 12 }}>Cancelar</button>
-                  <button onClick={handleCreatePresentation} disabled={creatingPres} style={{ flex: 1, padding: "7px", backgroundColor: GOLD, color: "#fff", border: "none", borderRadius: 7, cursor: "pointer", fontSize: 12, fontWeight: 700 }}>{creatingPres ? "..." : "Criar"}</button>
+                  <button onClick={() => setShowNewPres(false)} style={{ flex: 1, padding: "7px", background: "#f3f4f6", border: "none", borderRadius: 7, cursor: "pointer", fontSize: 12 }}>{t("adm_cancel")}</button>
+                  <button onClick={handleCreatePresentation} disabled={creatingPres} style={{ flex: 1, padding: "7px", backgroundColor: GOLD, color: "#fff", border: "none", borderRadius: 7, cursor: "pointer", fontSize: 12, fontWeight: 700 }}>{creatingPres ? "..." : t("adm_create")}</button>
                 </div>
               </div>
             )}
 
             {loadingPres ? (
-              <div style={{ textAlign: "center", padding: 40, color: "#aaa", fontSize: 13 }}>Carregando...</div>
+              <div style={{ textAlign: "center", padding: 40, color: "#aaa", fontSize: 13 }}>{t("adm_loading")}</div>
             ) : presentations.length === 0 ? (
-              <div style={{ textAlign: "center", padding: 40, color: "#aaa", fontSize: 13 }}>Nenhuma apresentação.</div>
+              <div style={{ textAlign: "center", padding: 40, color: "#aaa", fontSize: 13 }}>{t("adm_no_presentations")}</div>
             ) : (
               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                 {presentations.map((p) => (
@@ -164,12 +166,12 @@ export default function AdminPresentationSlides() {
                   >
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontSize: 13, fontWeight: 600, color: NAVY, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.title}</div>
-                      <div style={{ fontSize: 11, color: p.is_active ? "#059669" : "#aaa", marginTop: 2 }}>{p.is_active ? "Ativo" : "Inativo"}</div>
+                      <div style={{ fontSize: 11, color: p.is_active ? "#059669" : "#aaa", marginTop: 2 }}>{p.is_active ? t("adm_active") : t("adm_inactive_label")}</div>
                     </div>
                     <button
                       onClick={(e) => { e.stopPropagation(); handleTogglePresActive(p); }}
                       style={{ fontSize: 11, padding: "3px 8px", backgroundColor: p.is_active ? "#fef2f2" : "#f0fdf4", color: p.is_active ? "#dc2626" : "#16a34a", border: "none", borderRadius: 5, cursor: "pointer", flexShrink: 0 }}
-                    >{p.is_active ? "Pausar" : "Ativar"}</button>
+                    >{p.is_active ? t("adm_pause") : t("adm_activate")}</button>
                   </div>
                 ))}
               </div>
@@ -180,7 +182,7 @@ export default function AdminPresentationSlides() {
             {!selected ? (
               <div style={{ backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 14, padding: 60, textAlign: "center", color: "#aaa" }}>
                 <div style={{ fontSize: 40, marginBottom: 12 }}>⧉</div>
-                Selecione uma apresentação para gerenciar seus slides
+                {t("adm_select_presentation")}
               </div>
             ) : (
               <div style={{ backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 14, padding: 24 }}>
@@ -190,7 +192,7 @@ export default function AdminPresentationSlides() {
                     <div style={{ fontSize: 13, color: "#8a93a2" }}>{slides.length} slide{slides.length !== 1 ? "s" : ""}</div>
                   </div>
                   <label style={{ padding: "8px 16px", backgroundColor: GOLD, color: "#fff", borderRadius: 8, cursor: "pointer", fontSize: 13, fontWeight: 700, display: "flex", alignItems: "center", gap: 6 }}>
-                    {uploading ? "Enviando..." : "📤 Adicionar Slide"}
+                    {uploading ? t("adm_uploading") : "📤 " + t("adm_add_slide")}
                     <input type="file" accept="image/*" onChange={handleFileUpload} disabled={uploading} style={{ display: "none" }} />
                   </label>
                 </div>
@@ -202,11 +204,11 @@ export default function AdminPresentationSlides() {
                 )}
 
                 {loadingSlides ? (
-                  <div style={{ textAlign: "center", padding: 60, color: "#aaa" }}>⏳ Carregando slides...</div>
+                  <div style={{ textAlign: "center", padding: 60, color: "#aaa" }}>{t("adm_loading_slides")}</div>
                 ) : slides.length === 0 ? (
                   <div style={{ textAlign: "center", padding: 60, color: "#aaa" }}>
                     <div style={{ fontSize: 32, marginBottom: 10 }}>📄</div>
-                    Nenhum slide. Clique em "Adicionar Slide" para enviar.
+                    {t("adm_no_slides")}
                   </div>
                 ) : (
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))", gap: 12 }}>

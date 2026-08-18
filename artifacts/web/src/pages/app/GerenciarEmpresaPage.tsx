@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useRoute, useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
@@ -82,6 +83,7 @@ function MiniAvatar({ src, name, size = 36 }: { src?: string | null; name: strin
 // ─── Membros Tab ──────────────────────────────────────────────────────────────
 
 function MembrosTab({ companyId, ownerId, currentUserId }: { companyId: string; ownerId: string; currentUserId: string }) {
+  const { t } = useTranslation();
   const [members, setMembers] = useState<WebCompanyMember[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -263,7 +265,7 @@ function MembrosTab({ companyId, ownerId, currentUserId }: { companyId: string; 
         </h3>
 
         {loading ? (
-          <div style={{ textAlign: "center", padding: 24, color: MUTED }}>Carregando...</div>
+          <div style={{ textAlign: "center", padding: 24, color: MUTED }}>{t("company_pg_loading")}</div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
 
@@ -422,6 +424,7 @@ function MembrosTab({ companyId, ownerId, currentUserId }: { companyId: string; 
 }
 
 function OwnerRow({ ownerId }: { ownerId: string }) {
+  const { t } = useTranslation();
   const [profile, setProfile] = useState<{ full_name: string; avatar_url: string | null; position: string | null; company: string | null } | null>(null);
   const { supabase: _supabase } = { supabase: null };
 
@@ -436,7 +439,7 @@ function OwnerRow({ ownerId }: { ownerId: string }) {
     <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
       <MiniAvatar src={profile?.avatar_url} name={profile?.full_name ?? "P"} size={38} />
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 13, fontWeight: 700, color: NAVY }}>{profile?.full_name ?? "Carregando..."}</div>
+        <div style={{ fontSize: 13, fontWeight: 700, color: NAVY }}>{profile?.full_name ?? t("company_pg_loading")}</div>
         {(profile?.position || profile?.company) && (
           <div style={{ fontSize: 12, color: MUTED, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
             {[profile.position, profile.company].filter(Boolean).join(" · ")}
@@ -453,6 +456,7 @@ function OwnerRow({ ownerId }: { ownerId: string }) {
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function GerenciarEmpresaPage() {
+  const { t } = useTranslation();
   const [, params] = useRoute("/app/empresa/:id/editar");
   const [, setLocation] = useLocation();
   const { profile, user } = useAuth();
@@ -673,7 +677,7 @@ export default function GerenciarEmpresaPage() {
         </div>
 
         {loading ? (
-          <div style={{ textAlign: "center", padding: 48, color: MUTED }}>Carregando...</div>
+          <div style={{ textAlign: "center", padding: 48, color: MUTED }}>{t("company_pg_loading")}</div>
         ) : !company ? (
           <div style={{ textAlign: "center", padding: 48 }}>
             <p style={{ color: MUTED }}>Empresa não encontrada.</p>
@@ -887,7 +891,7 @@ export default function GerenciarEmpresaPage() {
                   disabled={saving}
                   style={{ padding: "11px 28px", borderRadius: 10, border: "none", backgroundColor: saving ? BORDER : GOLD, color: saving ? MUTED : WHITE, fontWeight: 700, cursor: saving ? "default" : "pointer", fontSize: 14 }}
                 >
-                  {saving ? "Salvando..." : "Salvar alterações"}
+                  {saving ? t("company_pg_saving") : `${t("company_pg_save_btn")} alterações`}
                 </button>
               </div>
             </div>

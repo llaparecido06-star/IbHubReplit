@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { AdminShell } from "@/components/layout/AdminShell";
 import {
   fetchActivityLogs,
@@ -21,28 +22,7 @@ const PERIOD_OPTIONS: { label: string; days: number }[] = [
   { label: "Total",   days: 0  },
 ];
 
-const CATEGORY_FILTERS: { label: string; value: string }[] = [
-  { label: "Todas atividades", value: "" },
-  { label: "Cadastro",         value: "Cadastro"   },
-  { label: "Curtida",          value: "Curtida"    },
-  { label: "Comentário",       value: "Comentário" },
-  { label: "Publicação",       value: "Publicação" },
-  { label: "Conexão",          value: "Conexão"    },
-  { label: "Seguiu",           value: "Seguiu"     },
-  { label: "Chat / Grupos",    value: "Chat"       },
-  { label: "Mercado",          value: "Mercado"    },
-];
-
-const KPI_ITEMS: { icon: string; iconBg: string; label: string; key: keyof ReturnType<typeof computeActivityCounts>; filterValue: ActivityType | "" }[] = [
-  { icon: "👤", iconBg: "#d1fae5", label: "Cadastros",   key: "cadastros",   filterValue: "Cadastro"   },
-  { icon: "❤️", iconBg: "#ffe4e6", label: "Curtidas",    key: "curtidas",    filterValue: "Curtida"    },
-  { icon: "💬", iconBg: "#e0f2fe", label: "Comentários", key: "comentarios", filterValue: "Comentário" },
-  { icon: "📝", iconBg: "#fef3c7", label: "Publicações", key: "publicacoes", filterValue: "Publicação" },
-  { icon: "🔗", iconBg: "#ede9fe", label: "Conexões",    key: "conexoes",    filterValue: "Conexão"    },
-  { icon: "✓",  iconBg: "#d1fae5", label: "Seguiu",      key: "seguiu",      filterValue: "Seguiu"     },
-  { icon: "💬", iconBg: "#e0e7ff", label: "Chat",        key: "chat",        filterValue: "Chat"       },
-  { icon: "🛒", iconBg: "#fef9ec", label: "Mercado",     key: "mercado",     filterValue: "Mercado"    },
-];
+const CATEGORY_FILTER_VALUES = ["", "Cadastro", "Curtida", "Comentário", "Publicação", "Conexão", "Seguiu", "Chat", "Mercado"];
 
 const TYPE_ICON_COLOR: Record<ActivityType, string> = {
   "Cadastro":   "#059669",
@@ -56,6 +36,7 @@ const TYPE_ICON_COLOR: Record<ActivityType, string> = {
 };
 
 export default function AdminLogs() {
+  const { t } = useTranslation();
   const [loading, setLoading]             = useState(true);
   const [allLogs, setAllLogs]             = useState<ActivityLog[]>([]);
   const [search, setSearch]               = useState("");
@@ -65,6 +46,29 @@ export default function AdminLogs() {
   const [expandedId, setExpandedId]       = useState<string | null>(null);
   const [loginStats, setLoginStats]       = useState<DailyLoginStats | null>(null);
   const [loginListOpen, setLoginListOpen] = useState(false);
+
+  const CATEGORY_FILTERS: { label: string; value: string }[] = [
+    { label: t("adm_all_activities"), value: "" },
+    { label: t("adm_activity_signup"),    value: "Cadastro"   },
+    { label: t("adm_activity_like"),      value: "Curtida"    },
+    { label: t("adm_activity_comment"),   value: "Comentário" },
+    { label: t("adm_activity_post"),      value: "Publicação" },
+    { label: t("adm_activity_connection"),value: "Conexão"    },
+    { label: t("adm_activity_followed"),  value: "Seguiu"     },
+    { label: t("adm_activity_chat"),      value: "Chat"       },
+    { label: t("adm_activity_market"),    value: "Mercado"    },
+  ];
+
+  const KPI_ITEMS: { icon: string; iconBg: string; label: string; key: keyof ReturnType<typeof computeActivityCounts>; filterValue: ActivityType | "" }[] = [
+    { icon: "👤", iconBg: "#d1fae5", label: t("adm_signups_kpi"),    key: "cadastros",   filterValue: "Cadastro"   },
+    { icon: "❤️", iconBg: "#ffe4e6", label: t("adm_likes_kpi"),      key: "curtidas",    filterValue: "Curtida"    },
+    { icon: "💬", iconBg: "#e0f2fe", label: t("adm_comments_kpi"),   key: "comentarios", filterValue: "Comentário" },
+    { icon: "📝", iconBg: "#fef3c7", label: t("adm_posts_kpi"),      key: "publicacoes", filterValue: "Publicação" },
+    { icon: "🔗", iconBg: "#ede9fe", label: t("adm_connections_kpi"),key: "conexoes",    filterValue: "Conexão"    },
+    { icon: "✓",  iconBg: "#d1fae5", label: t("adm_follows_kpi"),    key: "seguiu",      filterValue: "Seguiu"     },
+    { icon: "💬", iconBg: "#e0e7ff", label: t("adm_chat_kpi"),       key: "chat",        filterValue: "Chat"       },
+    { icon: "🛒", iconBg: "#fef9ec", label: t("adm_market_kpi"),     key: "mercado",     filterValue: "Mercado"    },
+  ];
 
   const loadData = useCallback(async (d: number) => {
     setLoading(true);
@@ -93,7 +97,7 @@ export default function AdminLogs() {
   });
 
   const periodLabel = PERIOD_OPTIONS.find(p => p.days === days)?.label ?? "7 dias";
-  const activeFilterLabel = CATEGORY_FILTERS.find(f => f.value === filter)?.label ?? "Todas atividades";
+  const activeFilterLabel = CATEGORY_FILTERS.find(f => f.value === filter)?.label ?? t("adm_all_activities");
 
   return (
     <AdminShell>
@@ -102,15 +106,15 @@ export default function AdminLogs() {
         {/* ── Header ─────────────────────────────────────────────── */}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 20 }}>
           <div>
-            <h1 style={{ fontSize: 24, fontWeight: 900, color: NAVY, margin: "0 0 4px" }}>Logs de Atividade</h1>
+            <h1 style={{ fontSize: 24, fontWeight: 900, color: NAVY, margin: "0 0 4px" }}>{t("adm_logs_title")}</h1>
             <p style={{ fontSize: 14, color: "#8a93a2", margin: 0 }}>
-              {days === 0 ? "Todos os registros" : `Últimos ${days} dias`} · {allLogs.length} eventos
+              {days === 0 ? t("adm_all_records") : `${t("adm_last")} ${days} ${t("adm_days")}`} · {allLogs.length} {t("adm_events_count")}
             </p>
           </div>
           <button
             onClick={() => loadData(days)}
             style={{ padding: "8px 16px", backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 8, cursor: "pointer", fontSize: 13, fontWeight: 600, color: NAVY }}
-          >↻ Atualizar</button>
+          >↻ {t("adm_refresh")}</button>
         </div>
 
         {/* ── Period pills ───────────────────────────────────────── */}
@@ -138,7 +142,7 @@ export default function AdminLogs() {
         {loading ? (
           <div style={{ textAlign: "center", padding: 80 }}>
             <div style={{ fontSize: 32, marginBottom: 12 }}>⏳</div>
-            <p style={{ color: "#aaa" }}>Carregando atividades...</p>
+            <p style={{ color: "#aaa" }}>{t("adm_loading_activities")}</p>
           </div>
         ) : (
           <>
@@ -172,8 +176,8 @@ export default function AdminLogs() {
             {/* ── Sessões / Logins ──────────────────────────────── */}
             <div style={{ marginBottom: 24 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
-                <h2 style={{ fontSize: 14, fontWeight: 700, color: NAVY, margin: 0 }}>Sessões</h2>
-                <span style={{ fontSize: 12, color: "#aaa" }}>baseado em last_sign_in_at</span>
+                <h2 style={{ fontSize: 14, fontWeight: 700, color: NAVY, margin: 0 }}>{t("adm_sessions_title")}</h2>
+                <span style={{ fontSize: 12, color: "#aaa" }}>{t("adm_sessions_hint")}</span>
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 12 }}>
                 {/* Logins hoje */}
@@ -185,7 +189,7 @@ export default function AdminLogs() {
                 >
                   <div style={{ width: 38, height: 38, backgroundColor: "#e0f2fe", borderRadius: 10, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, marginBottom: 10 }}>🔐</div>
                   <div style={{ fontSize: 26, fontWeight: 900, color: NAVY }}>{loginStats?.todayCount ?? "—"}</div>
-                  <div style={{ fontSize: 12, color: "#8a93a2", marginTop: 2 }}>Logins hoje</div>
+                  <div style={{ fontSize: 12, color: "#8a93a2", marginTop: 2 }}>{t("adm_logins_today")}</div>
                 </button>
 
                 {/* Online agora */}
@@ -194,10 +198,10 @@ export default function AdminLogs() {
                   <div style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
                     <div style={{ fontSize: 26, fontWeight: 900, color: NAVY }}>{loginStats?.recentCount ?? "—"}</div>
                     {loginStats && loginStats.recentCount > 0 && (
-                      <span style={{ fontSize: 11, color: "#059669", fontWeight: 600 }}>online</span>
+                      <span style={{ fontSize: 11, color: "#059669", fontWeight: 600 }}>{t("adm_online_now")}</span>
                     )}
                   </div>
-                  <div style={{ fontSize: 12, color: "#8a93a2", marginTop: 2 }}>Ativos (últimos 30min)</div>
+                  <div style={{ fontSize: 12, color: "#8a93a2", marginTop: 2 }}>{t("adm_active_30min")}</div>
                 </div>
               </div>
 
@@ -206,12 +210,12 @@ export default function AdminLogs() {
                 <div style={{ backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 14, overflow: "hidden" }}>
                   <div style={{ padding: "10px 16px", borderBottom: "1px solid #e8eaed", backgroundColor: "#f9fafb", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <span style={{ fontSize: 12, fontWeight: 700, color: "#8a93a2", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-                      Quem acessou hoje ({loginStats.recentLogins.length})
+                      {t("adm_who_accessed_today")} ({loginStats.recentLogins.length})
                     </span>
                     <button onClick={() => setLoginListOpen(false)} style={{ background: "none", border: "none", cursor: "pointer", color: "#aaa", fontSize: 16, padding: 0 }}>✕</button>
                   </div>
                   {loginStats.recentLogins.length === 0 ? (
-                    <div style={{ textAlign: "center", padding: 32, color: "#aaa", fontSize: 13 }}>Nenhum login registrado hoje</div>
+                    <div style={{ textAlign: "center", padding: 32, color: "#aaa", fontSize: 13 }}>{t("adm_no_logins_today")}</div>
                   ) : (
                     loginStats.recentLogins.map((entry, i) => (
                       <div key={entry.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 16px", borderBottom: i < loginStats.recentLogins.length - 1 ? "1px solid #e8eaed" : "none" }}>
@@ -240,7 +244,7 @@ export default function AdminLogs() {
                 <input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Buscar por nome..."
+                  placeholder={t("adm_search_by_name")}
                   style={{ width: "100%", padding: "10px 12px 10px 36px", border: "1px solid #e8eaed", borderRadius: 10, fontSize: 14, outline: "none", backgroundColor: "#fff", boxSizing: "border-box" }}
                 />
               </div>
@@ -300,15 +304,15 @@ export default function AdminLogs() {
               {/* Table header */}
               <div style={{ display: "grid", gridTemplateColumns: "40px 1fr 120px 80px", gap: 0, padding: "10px 18px", borderBottom: "1px solid #e8eaed", backgroundColor: "#f9fafb" }}>
                 <div style={{ fontSize: 11, fontWeight: 700, color: "#8a93a2", textTransform: "uppercase", letterSpacing: "0.05em" }}></div>
-                <div style={{ fontSize: 11, fontWeight: 700, color: "#8a93a2", textTransform: "uppercase", letterSpacing: "0.05em" }}>Atividade</div>
-                <div style={{ fontSize: 11, fontWeight: 700, color: "#8a93a2", textTransform: "uppercase", letterSpacing: "0.05em" }}>Categoria</div>
-                <div style={{ fontSize: 11, fontWeight: 700, color: "#8a93a2", textTransform: "uppercase", letterSpacing: "0.05em", textAlign: "right" }}>Quando</div>
+                <div style={{ fontSize: 11, fontWeight: 700, color: "#8a93a2", textTransform: "uppercase", letterSpacing: "0.05em" }}>{t("adm_activity_col")}</div>
+                <div style={{ fontSize: 11, fontWeight: 700, color: "#8a93a2", textTransform: "uppercase", letterSpacing: "0.05em" }}>{t("adm_category_col")}</div>
+                <div style={{ fontSize: 11, fontWeight: 700, color: "#8a93a2", textTransform: "uppercase", letterSpacing: "0.05em", textAlign: "right" }}>{t("adm_when_col")}</div>
               </div>
 
               {filteredLogs.length === 0 ? (
                 <div style={{ textAlign: "center", padding: 60, color: "#aaa" }}>
                   <div style={{ fontSize: 32, marginBottom: 12 }}>📭</div>
-                  Nenhuma atividade encontrada
+                  {t("adm_no_activity_found")}
                 </div>
               ) : (
                 filteredLogs.map((log, i) => {
@@ -408,7 +412,7 @@ export default function AdminLogs() {
 
             {filteredLogs.length > 0 && (
               <div style={{ textAlign: "center", padding: "14px 0 0", fontSize: 12, color: "#aaa" }}>
-                Exibindo {filteredLogs.length} de {allLogs.length} eventos · período: {periodLabel}
+                {t("adm_showing")} {filteredLogs.length} {t("adm_of")} {allLogs.length} {t("adm_events_count")} · {t("adm_period")}: {periodLabel}
               </div>
             )}
           </>

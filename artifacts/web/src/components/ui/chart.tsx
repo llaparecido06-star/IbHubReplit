@@ -1,5 +1,7 @@
 import * as React from "react"
 import * as RechartsPrimitive from "recharts"
+import { useTranslation } from "react-i18next"
+import { fmtNumber } from "@/lib/formatLocale"
 
 import { cn } from "@/lib/utils"
 
@@ -130,6 +132,7 @@ const ChartTooltipContent = React.forwardRef<
     ref
   ) => {
     const { config } = useChart()
+    const { i18n } = useTranslation()
 
     const tooltipLabel = React.useMemo(() => {
       if (hideLabel || !payload?.length) {
@@ -240,7 +243,7 @@ const ChartTooltipContent = React.forwardRef<
                         </div>
                         {item.value && (
                           <span className="font-mono font-medium tabular-nums text-foreground">
-                            {item.value.toLocaleString()}
+                            {fmtNumber(item.value as number, {}, i18n.language)}
                           </span>
                         )}
                       </div>

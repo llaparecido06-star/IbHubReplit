@@ -1,56 +1,11 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
+import { useTranslation } from "react-i18next";
 
 const GOLD = "#c9a84c";
 const NAVY = "#0d1b2a";
 const SIDEBAR_W = 228;
-
-const SECTIONS = [
-  {
-    title: "VISÃO GERAL",
-    items: [
-      { path: "/admin",                     label: "Dashboard",         icon: "⊞" },
-      { path: "/admin/logs",                label: "Logs de Atividade", icon: "◎" },
-    ],
-  },
-  {
-    title: "GESTÃO DE CONTEÚDO",
-    items: [
-      { path: "/admin/momentos",            label: "Momentos",          icon: "▶" },
-      { path: "/admin/eventos",             label: "Eventos",           icon: "📅" },
-      { path: "/admin/marketplace",         label: "Marketplace",       icon: "🛍" },
-      { path: "/admin/wine-import",         label: "Avaliações de Vinhos", icon: "🍷" },
-      { path: "/admin/slides-mercado",      label: "Mercado",           icon: "📊" },
-      { path: "/admin/creditos-mercado",    label: "Créditos IA",       icon: "🧠" },
-      { path: "/admin/empresas-feed",       label: "Empresas Feed",     icon: "📡" },
-      { path: "/admin/artigos",             label: "Artigos",           icon: "📰" },
-      { path: "/admin/presentation-slides", label: "Slides de Apres.",  icon: "⧉" },
-      { path: "/admin/publicacoes",          label: "Publicações",       icon: "📌" },
-      { path: "/admin/moderacao",           label: "Moderação",         icon: "🛡" },
-      { path: "/admin/campanhas",           label: "Campanhas UTM",     icon: "📣" },
-    ],
-  },
-  {
-    title: "USUÁRIOS & RECEITA",
-    items: [
-      { path: "/admin/crm",                 label: "CRM Usuários",      icon: "👥" },
-      { path: "/admin/empresas-crm",        label: "CRM Empresas",      icon: "🏢" },
-      { path: "/admin/badges",             label: "Central de Badges", icon: "🏅" },
-      { path: "/admin/indicacoes",          label: "Indicações",        icon: "🔗" },
-      { path: "/admin/financeiro",          label: "Financeiro",        icon: "💳" },
-      { path: "/admin/plan-builder",        label: "Plan Builder",      icon: "📦" },
-    ],
-  },
-  {
-    title: "SISTEMA",
-    items: [
-      { path: "/admin/comunicacao",         label: "Comunicação",       icon: "📢" },
-      { path: "/admin/admins",              label: "Admins",            icon: "🔐" },
-      { path: "/admin/configuracoes",       label: "Configurações",     icon: "⚙" },
-    ],
-  },
-];
 
 function isActive(current: string, path: string): boolean {
   if (path === "/admin") return current === "/admin" || current === "/admin/";
@@ -80,6 +35,53 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const [location, setLocation] = useLocation();
   const [isMobile, setIsMobile] = useState(isMobileDevice);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const { t } = useTranslation();
+
+  const SECTIONS = [
+    {
+      title: t("adm_nav_section_overview"),
+      items: [
+        { path: "/admin",                     label: t("adm_nav_dashboard"),           icon: "⊞" },
+        { path: "/admin/logs",                label: t("adm_nav_activity_logs"),       icon: "◎" },
+      ],
+    },
+    {
+      title: t("adm_nav_section_content"),
+      items: [
+        { path: "/admin/momentos",            label: t("adm_nav_momentos"),            icon: "▶" },
+        { path: "/admin/eventos",             label: t("adm_nav_eventos"),             icon: "📅" },
+        { path: "/admin/marketplace",         label: t("adm_nav_marketplace"),         icon: "🛍" },
+        { path: "/admin/wine-import",         label: t("adm_nav_wine_reviews"),        icon: "🍷" },
+        { path: "/admin/slides-mercado",      label: t("adm_nav_market"),              icon: "📊" },
+        { path: "/admin/creditos-mercado",    label: t("adm_nav_ai_credits"),          icon: "🧠" },
+        { path: "/admin/empresas-feed",       label: t("adm_nav_companies_feed"),      icon: "📡" },
+        { path: "/admin/artigos",             label: t("adm_nav_articles"),            icon: "📰" },
+        { path: "/admin/presentation-slides", label: t("adm_nav_pres_slides"),        icon: "⧉" },
+        { path: "/admin/publicacoes",          label: t("adm_nav_publications"),       icon: "📌" },
+        { path: "/admin/moderacao",           label: t("adm_nav_moderation"),          icon: "🛡" },
+        { path: "/admin/campanhas",           label: t("adm_nav_utm_campaigns"),       icon: "📣" },
+      ],
+    },
+    {
+      title: t("adm_nav_section_users_revenue"),
+      items: [
+        { path: "/admin/crm",                 label: t("adm_nav_crm_users"),           icon: "👥" },
+        { path: "/admin/empresas-crm",        label: t("adm_nav_crm_companies"),       icon: "🏢" },
+        { path: "/admin/badges",             label: t("adm_nav_badges"),               icon: "🏅" },
+        { path: "/admin/indicacoes",          label: t("adm_nav_referrals"),           icon: "🔗" },
+        { path: "/admin/financeiro",          label: t("adm_nav_financial"),           icon: "💳" },
+        { path: "/admin/plan-builder",        label: t("adm_nav_plan_builder"),        icon: "📦" },
+      ],
+    },
+    {
+      title: t("adm_nav_section_system"),
+      items: [
+        { path: "/admin/comunicacao",         label: t("adm_nav_communication"),       icon: "📢" },
+        { path: "/admin/admins",              label: t("adm_nav_admins"),              icon: "🔐" },
+        { path: "/admin/configuracoes",       label: t("adm_nav_settings"),            icon: "⚙" },
+      ],
+    },
+  ];
 
   useEffect(() => {
     const mq = window.matchMedia("(pointer: coarse)");
@@ -120,7 +122,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             <button
               onClick={() => setSidebarOpen(false)}
               style={{ marginLeft: "auto", background: "none", border: "none", cursor: "pointer", padding: 4, color: "rgba(255,255,255,0.5)", fontSize: 18, lineHeight: 1 }}
-              aria-label="Fechar menu"
+              aria-label={t("adm_nav_close_menu")}
             >✕</button>
           )}
         </div>
@@ -130,7 +132,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </div>
           <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: 12, fontWeight: 700, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{displayName}</div>
-            <div style={{ fontSize: 10, color: "rgba(255,255,255,0.4)" }}>Administrador</div>
+            <div style={{ fontSize: 10, color: "rgba(255,255,255,0.4)" }}>{t("adm_nav_administrator")}</div>
           </div>
         </div>
       </div>
@@ -177,11 +179,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         <button
           onClick={() => navigate("/app")}
           style={{ width: "100%", padding: "7px 12px", background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 7, color: "rgba(255,255,255,0.55)", fontSize: 12, fontWeight: 600, cursor: "pointer", textAlign: "left" }}
-        >← Voltar ao App</button>
+        >{t("adm_nav_back_to_app")}</button>
         <button
           onClick={handleSignOut}
           style={{ width: "100%", padding: "7px 12px", background: "none", border: "none", cursor: "pointer", color: "rgba(255,255,255,0.35)", fontSize: 12, textAlign: "left" }}
-        >Sair</button>
+        >{t("adm_nav_sign_out")}</button>
       </div>
     </div>
   );
@@ -246,7 +248,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             <button
               onClick={() => setSidebarOpen((o) => !o)}
               style={{ background: "none", border: "none", cursor: "pointer", padding: 4, display: "flex", alignItems: "center", justifyContent: "center" }}
-              aria-label={sidebarOpen ? "Fechar menu" : "Abrir menu"}
+              aria-label={sidebarOpen ? t("adm_nav_close_menu") : t("adm_nav_open_menu")}
             >
               <HamburgerIcon open={sidebarOpen} />
             </button>

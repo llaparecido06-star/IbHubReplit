@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Link } from "wouter";
 import { useState, useEffect } from "react";
 
@@ -16,104 +17,6 @@ const navy  = "#0d1b2a";
 const gold  = "#c9a84c";
 const bg    = "#f5f5f0";
 const white = "#ffffff";
-
-/* ─── Dados ──────────────────────────────── */
-const FEATURES = [
-  {
-    svg: (
-      <svg width="28" height="28" fill="none" stroke={gold} strokeWidth="1.8" viewBox="0 0 24 24">
-        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
-        <path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-      </svg>
-    ),
-    title: "Rede Profissional",
-    desc:  "Conecte-se com produtores, sommeliers, importadores e mais profissionais do vinho.",
-  },
-  {
-    svg: (
-      <svg width="28" height="28" fill="none" stroke={gold} strokeWidth="1.8" viewBox="0 0 24 24">
-        <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/>
-        <line x1="6" y1="20" x2="6" y2="14"/><polyline points="22 12 18 8 14 12"/>
-      </svg>
-    ),
-    title: "Dados de Mercado",
-    desc:  "Acesse indicadores, apresentações e análises exclusivas do mercado vitivinícola.",
-  },
-  {
-    svg: (
-      <svg width="28" height="28" fill="none" stroke={gold} strokeWidth="1.8" viewBox="0 0 24 24">
-        <rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/>
-        <line x1="12" y1="12" x2="12" y2="16"/><line x1="10" y1="14" x2="14" y2="14"/>
-      </svg>
-    ),
-    title: "Oportunidades",
-    desc:  "Vagas, marketplace B2B e negócios diretos entre profissionais do setor.",
-  },
-  {
-    svg: (
-      <svg width="28" height="28" fill="none" stroke={gold} strokeWidth="1.8" viewBox="0 0 24 24">
-        <rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/>
-        <line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
-      </svg>
-    ),
-    title: "Eventos",
-    desc:  "Descubra e participe de degustações, feiras e encontros do mundo do vinho.",
-  },
-  {
-    svg: (
-      <svg width="28" height="28" fill="none" stroke={gold} strokeWidth="1.8" viewBox="0 0 24 24">
-        <path d="M8 22H5a2 2 0 0 1-2-2V6l3-3h14a2 2 0 0 1 2 2v5"/>
-        <polyline points="3 6 5 6 5 3"/><circle cx="16" cy="16" r="6"/>
-        <polyline points="16 13 16 16 18 16"/>
-      </svg>
-    ),
-    title: "Adega Digital",
-    desc:  "Gerencie sua coleção de vinhos, avaliações e notas de degustação.",
-  },
-  {
-    svg: (
-      <svg width="28" height="28" fill="none" stroke={gold} strokeWidth="1.8" viewBox="0 0 24 24">
-        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-      </svg>
-    ),
-    title: "Chat & Grupos",
-    desc:  "Converse e colabore com sua rede em tempo real.",
-  },
-];
-
-const TESTIMONIALS = [
-  {
-    stars: 5,
-    text: '"O ibhub transformou como conecto com importadores. Fechei 3 parcerias no primeiro mês."',
-    name: "Maria Santos",
-    role: "Sommelier Certificada · São Paulo, SP",
-    initials: "MS",
-    avatarBg: "#722f37",
-  },
-  {
-    stars: 5,
-    text: '"Os dados de mercado me ajudam a tomar decisões estratégicas para minha vinícola. Economizo horas de pesquisa toda semana."',
-    name: "João Oliveira",
-    role: "Produtor Vitivinícola · Serra Gaúcha, RS",
-    initials: "JO",
-    avatarBg: "#2d6a4f",
-  },
-  {
-    stars: 5,
-    text: '"Encontro os melhores profissionais do setor em um só lugar. Indispensável para quem trabalha sério com vinho!"',
-    name: "Ana Costa",
-    role: "Importadora · Rio de Janeiro, RJ",
-    initials: "AC",
-    avatarBg: "#1e3a8a",
-  },
-];
-
-const FAQS = [
-  { q: "O ibhub é gratuito?",         a: "Sim! Você pode criar sua conta gratuitamente e usar as funcionalidades básicas sem custo. Planos pagos oferecem recursos adicionais como conexões ilimitadas, dados de mercado e muito mais." },
-  { q: "Quem pode usar o ibhub?",     a: "O ibhub é voltado para qualquer profissional do universo do vinho: sommeliers, produtores, importadores, distribuidores, varejistas e entusiastas que queiram se conectar ao mercado de forma profissional." },
-  { q: "Posso criar uma página empresarial?", a: "Sim, as páginas empresariais estão disponíveis no plano Empresa. Com elas você pode publicar produtos, vagas de emprego e gerenciar contatos de negócios." },
-  { q: "Como funciona o marketplace?", a: "O marketplace B2B do ibhub permite que produtores, importadores e distribuidores negociem diretamente, com visibilidade de preços, regiões e condições comerciais." },
-];
 
 /* ─── Phone frame helper ────────────────────── */
 function PhoneFrame({ src, alt, style = {} }: { src: string; alt: string; style?: React.CSSProperties }) {
@@ -154,6 +57,7 @@ function PhoneFrame({ src, alt, style = {} }: { src: string; alt: string; style?
 
 /* ─── Phone mockup ──────────────────────────── */
 function PhoneMockup() {
+  const { t } = useTranslation();
   const base = import.meta.env.BASE_URL;
   return (
     <div style={{ position: "relative", flexShrink: 0 }}>
@@ -208,8 +112,113 @@ function FaqItem({ q, a }: { q: string; a: string }) {
 
 /* ─── Landing Page ───────────────────────── */
 export default function LandingPage() {
+  const { t } = useTranslation();
   const isMobile = useIsMobile();
   const [menuOpen, setMenuOpen] = useState(false);
+
+  /* ─── Data defined inside component to use t() ─── */
+  const FEATURES = [
+    {
+      svg: (
+        <svg width="28" height="28" fill="none" stroke={gold} strokeWidth="1.8" viewBox="0 0 24 24">
+          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
+          <path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+        </svg>
+      ),
+      title: t("landing_feat_network"),
+      desc:  t("landing_feat_network_desc"),
+    },
+    {
+      svg: (
+        <svg width="28" height="28" fill="none" stroke={gold} strokeWidth="1.8" viewBox="0 0 24 24">
+          <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/>
+          <line x1="6" y1="20" x2="6" y2="14"/><polyline points="22 12 18 8 14 12"/>
+        </svg>
+      ),
+      title: t("landing_feat_market"),
+      desc:  t("landing_feat_market_desc"),
+    },
+    {
+      svg: (
+        <svg width="28" height="28" fill="none" stroke={gold} strokeWidth="1.8" viewBox="0 0 24 24">
+          <rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/>
+          <line x1="12" y1="12" x2="12" y2="16"/><line x1="10" y1="14" x2="14" y2="14"/>
+        </svg>
+      ),
+      title: t("landing_feat_jobs"),
+      desc:  t("landing_feat_jobs_desc"),
+    },
+    {
+      svg: (
+        <svg width="28" height="28" fill="none" stroke={gold} strokeWidth="1.8" viewBox="0 0 24 24">
+          <rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/>
+          <line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
+        </svg>
+      ),
+      title: t("landing_feat_events"),
+      desc:  t("landing_feat_events_desc"),
+    },
+    {
+      svg: (
+        <svg width="28" height="28" fill="none" stroke={gold} strokeWidth="1.8" viewBox="0 0 24 24">
+          <path d="M8 22H5a2 2 0 0 1-2-2V6l3-3h14a2 2 0 0 1 2 2v5"/>
+          <polyline points="3 6 5 6 5 3"/><circle cx="16" cy="16" r="6"/>
+          <polyline points="16 13 16 16 18 16"/>
+        </svg>
+      ),
+      title: t("landing_feat_cellar"),
+      desc:  t("landing_feat_cellar_desc"),
+    },
+    {
+      svg: (
+        <svg width="28" height="28" fill="none" stroke={gold} strokeWidth="1.8" viewBox="0 0 24 24">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+        </svg>
+      ),
+      title: t("landing_feat_chat"),
+      desc:  t("landing_feat_chat_desc"),
+    },
+  ];
+
+  const TESTIMONIALS = [
+    {
+      stars: 5,
+      text: t("landing_testimonial_text"),
+      name: t("landing_testimonial_name"),
+      role: t("landing_testimonial_role"),
+      initials: "MS",
+      avatarBg: "#722f37",
+    },
+    {
+      stars: 5,
+      text: t("landing_testimonial2_text"),
+      name: t("landing_testimonial2_name"),
+      role: t("landing_testimonial2_role"),
+      initials: "JO",
+      avatarBg: "#2d6a4f",
+    },
+    {
+      stars: 5,
+      text: t("landing_testimonial3_text"),
+      name: t("landing_testimonial3_name"),
+      role: t("landing_testimonial3_role"),
+      initials: "AC",
+      avatarBg: "#1e3a8a",
+    },
+  ];
+
+  const FAQS = [
+    { q: t("landing_faq1_q"), a: t("landing_faq1_a") },
+    { q: t("landing_faq2_q"), a: t("landing_faq2_a") },
+    { q: t("landing_faq3_q"), a: t("landing_faq3_a") },
+    { q: t("landing_faq4_q"), a: t("landing_faq4_a") },
+  ];
+
+  const NAV_LINKS = [
+    { label: t("landing_nav_recursos"), href: "#recursos" },
+    { label: t("landing_nav_depoimentos"), href: "#depoimentos" },
+    { label: t("landing_nav_faq"), href: "#faq" },
+  ];
 
   return (
     <div style={{ fontFamily: "'Inter', -apple-system, sans-serif", color: navy, backgroundColor: bg, margin: 0, padding: 0 }}>
@@ -226,13 +235,13 @@ export default function LandingPage() {
         <img src={`${import.meta.env.BASE_URL}logo-ibhub.png`} alt="ibhub" style={{ height: 40, objectFit: "contain" }} />
 
         {isMobile ? (
-          /* ── Mobile: Entrar + Hambúrguer ── */
+          /* ── Mobile: login + hamburger ── */
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <Link href="/login" style={{ fontSize: 13, fontWeight: 600, color: navy, textDecoration: "none" }}>Entrar</Link>
+            <Link href="/login" style={{ fontSize: 13, fontWeight: 600, color: navy, textDecoration: "none" }}>{t("landing_login_btn")}</Link>
             <Link href="/cadastro" style={{
               fontSize: 13, fontWeight: 700, color: navy, textDecoration: "none",
               backgroundColor: gold, padding: "7px 14px", borderRadius: 8,
-            }}>Cadastrar</Link>
+            }}>{t("landing_register_btn")}</Link>
             <button
               onClick={() => setMenuOpen(!menuOpen)}
               style={{ background: "none", border: "none", cursor: "pointer", padding: "6px", display: "flex", flexDirection: "column", gap: 5, marginLeft: 4 }}
@@ -244,21 +253,21 @@ export default function LandingPage() {
             </button>
           </div>
         ) : (
-          /* ── Desktop: links + ações ── */
+          /* ── Desktop: links + actions ── */
           <>
             <div style={{ display: "flex", gap: 36, alignItems: "center" }}>
-              {["Recursos", "Depoimentos", "FAQ"].map((l) => (
-                <a key={l} href={`#${l.toLowerCase()}`}
+              {NAV_LINKS.map((l) => (
+                <a key={l.label} href={l.href}
                   style={{ fontSize: 14, color: "#555", textDecoration: "none", fontWeight: 500 }}
-                >{l}</a>
+                >{l.label}</a>
               ))}
             </div>
             <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-              <Link href="/login" style={{ fontSize: 14, fontWeight: 600, color: navy, textDecoration: "none" }}>Entrar</Link>
+              <Link href="/login" style={{ fontSize: 14, fontWeight: 600, color: navy, textDecoration: "none" }}>{t("landing_login_btn")}</Link>
               <Link href="/cadastro" style={{
                 fontSize: 14, fontWeight: 700, color: navy, textDecoration: "none",
                 backgroundColor: gold, padding: "8px 20px", borderRadius: 8,
-              }}>Cadastrar-se</Link>
+              }}>{t("landing_register_btn_full")}</Link>
             </div>
           </>
         )}
@@ -270,17 +279,17 @@ export default function LandingPage() {
             borderTop: "1px solid #eaeae5",
             padding: "12px 0 16px",
           }}>
-            {["Recursos", "Depoimentos", "FAQ"].map((l) => (
+            {NAV_LINKS.map((l) => (
               <a
-                key={l}
-                href={`#${l.toLowerCase()}`}
+                key={l.label}
+                href={l.href}
                 onClick={() => setMenuOpen(false)}
                 style={{
                   display: "block", padding: "12px 16px",
                   fontSize: 15, fontWeight: 500, color: navy,
                   textDecoration: "none", borderBottom: "1px solid #f0f0eb",
                 }}
-              >{l}</a>
+              >{l.label}</a>
             ))}
           </div>
         )}
@@ -325,7 +334,7 @@ export default function LandingPage() {
               <svg width="14" height="14" fill="none" stroke={gold} strokeWidth="2" viewBox="0 0 24 24">
                 <path d="M8 22H5a2 2 0 0 1-2-2V6l3-3h14a2 2 0 0 1 2 2v5"/><circle cx="16" cy="16" r="6"/>
               </svg>
-              <span style={{ color: "rgba(255,255,255,0.85)", fontSize: 13, fontWeight: 600 }}>A rede do vinho</span>
+              <span style={{ color: "rgba(255,255,255,0.85)", fontSize: 13, fontWeight: 600 }}>{t("landing_badge")}</span>
             </div>
 
             {/* headline */}
@@ -334,8 +343,7 @@ export default function LandingPage() {
               fontWeight: 900, lineHeight: 1.08,
               color: white, letterSpacing: -1.5, margin: "0 0 16px",
             }}>
-              Conecte-se ao<br />mundo do<br />
-              <span style={{ color: gold }}>vinho profissional</span>
+              {t("landing_hero_title")}
             </h1>
 
             {/* subtitle */}
@@ -343,7 +351,7 @@ export default function LandingPage() {
               fontSize: 16, color: "rgba(255,255,255,0.62)", lineHeight: 1.65,
               maxWidth: 480, margin: isMobile ? "0 auto 24px" : "0 0 24px",
             }}>
-              O hub de inteligência e relacionamento que conecta o seu negócio ao mercado global do vinho.
+              {t("landing_hero_subtitle")}
             </p>
 
             {/* CTA buttons */}
@@ -354,14 +362,14 @@ export default function LandingPage() {
                 display: "inline-flex", alignItems: "center", gap: 8,
                 boxShadow: "0 4px 20px rgba(201,168,76,0.35)",
               }}>
-                Comece gratuitamente →
+                {t("landing_hero_cta_start")}
               </Link>
               <Link href="/login" style={{
                 backgroundColor: "rgba(255,255,255,0.08)", color: white, fontWeight: 700, fontSize: 15,
                 textDecoration: "none", padding: "14px 30px", borderRadius: 10,
                 border: "1px solid rgba(255,255,255,0.16)", display: "inline-block",
               }}>
-                Já tenho conta
+                {t("landing_hero_cta_login")}
               </Link>
             </div>
 
@@ -375,9 +383,9 @@ export default function LandingPage() {
               width: "fit-content",
             }}>
               {[
-                { n: "2.400+", l: "profissionais" },
-                { n: "150+",   l: "empresas" },
-                { n: "4,9★",  l: "avaliação" },
+                { n: "2.400+", l: t("landing_hero_stat_professionals") },
+                { n: "150+",   l: t("landing_hero_stat_companies") },
+                { n: "4,9★",  l: t("landing_hero_stat_rating") },
               ].map(({ n, l }, i) => (
                 <div key={l} style={{ display: "flex", alignItems: "center" }}>
                   {i > 0 && (
@@ -398,7 +406,7 @@ export default function LandingPage() {
             }}>
               {[
                 {
-                  store: "App Store", sub: "Baixe na", href: "#",
+                  store: "App Store", sub: t("landing_store_app_label"), href: "#",
                   icon: (
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="white">
                       <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.3.05-2.28-1.32-3.11-2.54C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/>
@@ -406,7 +414,7 @@ export default function LandingPage() {
                   ),
                 },
                 {
-                  store: "Google Play", sub: "Disponível no", href: "https://play.google.com/store/apps/details?id=br.com.ibhub",
+                  store: "Google Play", sub: t("landing_store_play_label"), href: "https://play.google.com/store/apps/details?id=br.com.ibhub",
                   icon: (
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
                       <path d="M3.609 1.814L13.792 12 3.61 22.186A1.5 1.5 0 0 1 3 21V3a1.5 1.5 0 0 1 .609-1.186z" fill="#EA4335"/>
@@ -448,10 +456,10 @@ export default function LandingPage() {
         <div style={{ maxWidth: 1080, margin: "0 auto" }}>
           <div style={{ textAlign: "center", marginBottom: 48 }}>
             <h2 style={{ fontSize: isMobile ? 28 : 34, fontWeight: 900, color: navy, marginBottom: 10, letterSpacing: -0.5 }}>
-              Tudo que você precisa em um só lugar
+              {t("landing_features_title")}
             </h2>
             <p style={{ fontSize: 15, color: "#7a8494", maxWidth: 500, margin: "0 auto", lineHeight: 1.6 }}>
-              Ferramentas projetadas para profissionais do vinho crescerem sua rede e seus negócios.
+              {t("landing_features_subtitle")}
             </p>
           </div>
 
@@ -459,16 +467,16 @@ export default function LandingPage() {
           {[
             {
               img: "screenshot-feed.jpg",
-              title: "Feed Profissional do Vinho",
-              desc: "Acompanhe em tempo real o que sommeliers, produtores e importadores estão compartilhando. Publique degustações, insights de mercado e oportunidades para toda a comunidade.",
-              badge: "Rede Social",
+              title: t("landing_showcase_feed_title"),
+              desc: t("landing_showcase_feed_desc"),
+              badge: t("landing_showcase_feed_badge"),
               reverse: false,
             },
             {
               img: "screenshot-perfil.jpg",
-              title: "Perfis para pessoas e empresas",
-              desc: "Crie seu perfil profissional ou a página da sua empresa. Mostre certificações, portfólio, vagas e conecte-se diretamente com sommeliers, produtores, importadores e distribuidores.",
-              badge: "Perfis & Empresas",
+              title: t("landing_showcase_profiles_title"),
+              desc: t("landing_showcase_profiles_desc"),
+              badge: t("landing_showcase_profiles_badge"),
               reverse: !isMobile,
             },
           ].map(({ img, title, desc, badge, reverse }) => (
@@ -537,12 +545,12 @@ export default function LandingPage() {
       <section id="depoimentos" style={{ padding: "96px 24px", backgroundColor: white }}>
         <div style={{ maxWidth: 1080, margin: "0 auto" }}>
           <h2 style={{ fontSize: 36, fontWeight: 900, color: navy, marginBottom: 56, textAlign: "center", letterSpacing: -0.5 }}>
-            O que dizem nossos membros
+            {t("landing_testimonials_title")}
           </h2>
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 24 }}>
-            {TESTIMONIALS.map((t) => (
-              <div key={t.name} style={{
+            {TESTIMONIALS.map((tm) => (
+              <div key={tm.name} style={{
                 backgroundColor: white,
                 border: "1px solid #eaeae5",
                 borderRadius: 16,
@@ -551,25 +559,25 @@ export default function LandingPage() {
               }}>
                 {/* stars */}
                 <div style={{ display: "flex", gap: 3, marginBottom: 18 }}>
-                  {Array.from({ length: t.stars }).map((_, i) => (
+                  {Array.from({ length: tm.stars }).map((_, i) => (
                     <svg key={i} width="16" height="16" viewBox="0 0 24 24" fill={gold}>
                       <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
                     </svg>
                   ))}
                 </div>
                 {/* quote */}
-                <p style={{ fontSize: 14.5, color: "#3a4555", lineHeight: 1.75, marginBottom: 24, fontStyle: "italic", flex: 1 }}>{t.text}</p>
+                <p style={{ fontSize: 14.5, color: "#3a4555", lineHeight: 1.75, marginBottom: 24, fontStyle: "italic", flex: 1 }}>{tm.text}</p>
                 {/* author with avatar */}
                 <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
                   <div style={{
                     width: 44, height: 44, borderRadius: "50%", flexShrink: 0,
-                    backgroundColor: t.avatarBg,
+                    backgroundColor: tm.avatarBg,
                     display: "flex", alignItems: "center", justifyContent: "center",
                     color: white, fontSize: 15, fontWeight: 800, letterSpacing: 0.5,
-                  }}>{t.initials}</div>
+                  }}>{tm.initials}</div>
                   <div>
-                    <div style={{ fontSize: 14, fontWeight: 800, color: navy }}>{t.name}</div>
-                    <div style={{ fontSize: 12, color: "#7a8494", marginTop: 2 }}>{t.role}</div>
+                    <div style={{ fontSize: 14, fontWeight: 800, color: navy }}>{tm.name}</div>
+                    <div style={{ fontSize: 12, color: "#7a8494", marginTop: 2 }}>{tm.role}</div>
                   </div>
                 </div>
               </div>
@@ -582,7 +590,7 @@ export default function LandingPage() {
       <section id="faq" style={{ padding: "96px 24px", backgroundColor: bg }}>
         <div style={{ maxWidth: 720, margin: "0 auto" }}>
           <h2 style={{ fontSize: 36, fontWeight: 900, color: navy, marginBottom: 48, textAlign: "center", letterSpacing: -0.5 }}>
-            Perguntas Frequentes
+            {t("landing_faq_title")}
           </h2>
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             {FAQS.map((faq) => <FaqItem key={faq.q} q={faq.q} a={faq.a} />)}
@@ -603,17 +611,17 @@ export default function LandingPage() {
               fontSize: "clamp(26px, 4vw, 42px)", fontWeight: 900,
               color: white, marginBottom: 16, letterSpacing: -0.8,
             }}>
-              Pronto para expandir sua rede no mundo do vinho?
+              {t("landing_cta_title")}
             </h2>
             <p style={{ fontSize: 16, color: "rgba(255,255,255,0.6)", marginBottom: 40 }}>
-              Junte-se a milhares de profissionais que já estão conectados no ibhub.
+              {t("landing_cta_subtitle")}
             </p>
             <Link href="/cadastro" style={{
               backgroundColor: gold, color: navy, fontWeight: 800, fontSize: 15,
               textDecoration: "none", padding: "15px 36px", borderRadius: 10,
               display: "inline-flex", alignItems: "center", gap: 8,
             }}>
-              Criar conta gratuita →
+              {t("landing_cta_full")}
             </Link>
           </div>
         </div>
@@ -629,11 +637,11 @@ export default function LandingPage() {
       }}>
         <div style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
           <img src={`${import.meta.env.BASE_URL}logo-ibhub.png`} alt="ibhub" style={{ height: 24, objectFit: "contain" }} />
-          <span style={{ fontSize: 13, color: "#9a9a8e" }}>© 2026 ibhub. Todos os direitos reservados.</span>
+          <span style={{ fontSize: 13, color: "#9a9a8e" }}>{t("landing_footer_rights")}</span>
         </div>
         <div style={{ display: "flex", gap: 24 }}>
-          <Link href="/termos-de-uso" style={{ fontSize: 13, color: "#7a8494", textDecoration: "none" }}>Termos</Link>
-          <Link href="/politica-de-privacidade" style={{ fontSize: 13, color: "#7a8494", textDecoration: "none" }}>Privacidade</Link>
+          <Link href="/termos-de-uso" style={{ fontSize: 13, color: "#7a8494", textDecoration: "none" }}>{t("landing_footer_terms")}</Link>
+          <Link href="/politica-de-privacidade" style={{ fontSize: 13, color: "#7a8494", textDecoration: "none" }}>{t("landing_footer_privacy")}</Link>
         </div>
       </footer>
     </div>

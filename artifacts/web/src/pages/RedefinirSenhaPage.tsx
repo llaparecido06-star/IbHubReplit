@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
+import { useTranslation } from "react-i18next";
 
 export default function RedefinirSenhaPage() {
   const { updatePassword, mustChangePassword } = useAuth();
+  const { t } = useTranslation();
   const [, setLocation] = useLocation();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -13,9 +15,9 @@ export default function RedefinirSenhaPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!password || !confirm) { setError("Preencha todos os campos"); return; }
-    if (password.length < 6) { setError("A senha deve ter ao menos 6 caracteres"); return; }
-    if (password !== confirm) { setError("As senhas não coincidem"); return; }
+    if (!password || !confirm) { setError(t("fill_all_fields")); return; }
+    if (password.length < 6) { setError(t("password_too_short")); return; }
+    if (password !== confirm) { setError(t("passwords_dont_match")); return; }
     setLoading(true);
     setError(null);
     const { error: err } = await updatePassword(password);
@@ -50,9 +52,9 @@ export default function RedefinirSenhaPage() {
           }}>
             <span style={{ fontSize: 18 }}>🔐</span>
             <div>
-              <div style={{ fontSize: 13, fontWeight: 700, color: "#92400e" }}>Troca de senha obrigatória</div>
+              <div style={{ fontSize: 13, fontWeight: 700, color: "#92400e" }}>{t("mandatory_password_change")}</div>
               <div style={{ fontSize: 12, color: "#78350f", marginTop: 2, lineHeight: 1.5 }}>
-                O administrador definiu uma senha temporária para sua conta. Crie uma nova senha para continuar.
+                {t("mandatory_password_change_desc")}
               </div>
             </div>
           </div>
@@ -61,12 +63,12 @@ export default function RedefinirSenhaPage() {
           {success ? (
             <div style={{ textAlign: "center" }}>
               <div style={{ fontSize: 48, marginBottom: 16 }}>✅</div>
-              <h2 style={{ fontSize: 20, fontWeight: 800, color: "#0d1b2a", marginBottom: 12 }}>Senha atualizada!</h2>
-              <p style={{ fontSize: 15, color: "#8a93a2" }}>Redirecionando...</p>
+              <h2 style={{ fontSize: 20, fontWeight: 800, color: "#0d1b2a", marginBottom: 12 }}>{t("password_updated")}</h2>
+              <p style={{ fontSize: 15, color: "#8a93a2" }}>{t("redirecting")}</p>
             </div>
           ) : (
             <>
-              <h1 style={{ fontSize: 20, fontWeight: 800, color: "#0d1b2a", marginBottom: 24 }}>Redefinir senha</h1>
+              <h1 style={{ fontSize: 20, fontWeight: 800, color: "#0d1b2a", marginBottom: 24 }}>{t("reset_password")}</h1>
 
               {error && (
                 <div style={{
@@ -78,12 +80,12 @@ export default function RedefinirSenhaPage() {
 
               <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
                 <div>
-                  <label style={{ fontSize: 13, fontWeight: 700, color: "#0d1b2a", display: "block", marginBottom: 6 }}>Nova senha</label>
+                  <label style={{ fontSize: 13, fontWeight: 700, color: "#0d1b2a", display: "block", marginBottom: 6 }}>{t("new_password")}</label>
                   <input
                     type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Mínimo 6 caracteres"
+                    placeholder={t("password_min")}
                     style={{
                       width: "100%", padding: "12px 14px", borderRadius: 10,
                       border: "1px solid #e8eaed", backgroundColor: "#f4f5f7",
@@ -92,10 +94,10 @@ export default function RedefinirSenhaPage() {
                   />
                   {password.length > 0 && (() => {
                     const rules = [
-                      { ok: password.length >= 6, label: "Mínimo 6 caracteres" },
-                      { ok: /[A-Z]/.test(password), label: "1 letra maiúscula" },
-                      { ok: /[a-z]/.test(password), label: "1 letra minúscula" },
-                      { ok: /[0-9]/.test(password), label: "1 número" },
+                      { ok: password.length >= 6, label: t("rule_min6") },
+                      { ok: /[A-Z]/.test(password), label: t("rule_uppercase") },
+                      { ok: /[a-z]/.test(password), label: t("rule_lowercase") },
+                      { ok: /[0-9]/.test(password), label: t("rule_number") },
                     ];
                     return (
                       <div style={{ marginTop: 8, padding: "10px 12px", background: "#f4f5f7", borderRadius: 8, display: "flex", flexDirection: "column", gap: 5 }}>
@@ -110,12 +112,12 @@ export default function RedefinirSenhaPage() {
                   })()}
                 </div>
                 <div>
-                  <label style={{ fontSize: 13, fontWeight: 700, color: "#0d1b2a", display: "block", marginBottom: 6 }}>Confirmar nova senha</label>
+                  <label style={{ fontSize: 13, fontWeight: 700, color: "#0d1b2a", display: "block", marginBottom: 6 }}>{t("confirm_password")}</label>
                   <input
                     type="password"
                     value={confirm}
                     onChange={(e) => setConfirm(e.target.value)}
-                    placeholder="Repita a senha"
+                    placeholder={t("password_repeat")}
                     style={{
                       width: "100%", padding: "12px 14px", borderRadius: 10,
                       border: "1px solid #e8eaed", backgroundColor: "#f4f5f7",
@@ -131,7 +133,7 @@ export default function RedefinirSenhaPage() {
                     fontSize: 15, padding: "14px", borderRadius: 10, border: "none",
                     cursor: loading ? "not-allowed" : "pointer", opacity: loading ? 0.7 : 1,
                   }}
-                >{loading ? "Salvando..." : "Salvar nova senha"}</button>
+                >{loading ? t("saving") : t("save_new_password")}</button>
               </form>
             </>
           )}

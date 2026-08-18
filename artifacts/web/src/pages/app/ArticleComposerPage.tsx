@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useLocation, useParams, useSearch } from "wouter";
 import { AppShell } from "@/components/layout/AppShell";
 import RichTextEditor from "@/components/RichTextEditor";
@@ -26,6 +27,7 @@ const inputStyle: React.CSSProperties = {
 const labelStyle: React.CSSProperties = { fontSize: 13, fontWeight: 700, color: NAVY, marginBottom: 6, display: "block" };
 
 export default function ArticleComposerPage() {
+  const { t } = useTranslation();
   const params = useParams<{ slug?: string }>();
   const editingSlug = params.slug ?? null;
   const [, setLocation] = useLocation();
@@ -128,7 +130,7 @@ export default function ArticleComposerPage() {
   const handleSaveTranslation = async () => {
     if (!editingSlug) return;
     if (!transTitle.trim() || !transContent.trim()) {
-      setTransError("Título e conteúdo são obrigatórios."); return;
+      setTransError(t("article_trans_required")); return;
     }
     setTransSaving(true); setTransError(null);
     try {
@@ -140,7 +142,7 @@ export default function ArticleComposerPage() {
 
   const handleDeleteTranslation = async () => {
     if (!editingSlug || !transLangs.includes(transLang)) return;
-    if (!confirm(`Apagar a tradução em ${TRANSLATION_LANGS.find((l) => l.code === transLang)?.label}?`)) return;
+    if (!confirm(t("article_trans_delete_confirm", { lang: TRANSLATION_LANGS.find((l) => l.code === transLang)?.label }))) return;
     setTransSaving(true); setTransError(null);
     try {
       await deleteArticleTranslation(editingSlug, transLang);
@@ -184,8 +186,8 @@ export default function ArticleComposerPage() {
   };
 
   const save = async (publish: boolean) => {
-    if (!title.trim()) { setError("Informe um título."); return; }
-    if (!content.trim() || content === "<p></p>") { setError("Escreva o conteúdo do artigo."); return; }
+    if (!title.trim()) { setError(t("article_title_required")); return; }
+    if (!content.trim() || content === "<p></p>") { setError(t("article_content_required")); return; }
     setSaving(true);
     setError(null);
     try {
@@ -218,16 +220,16 @@ export default function ArticleComposerPage() {
   };
 
   if (loading) {
-    return <AppShell><div style={{ textAlign: "center", padding: 80, color: MUTED }}>⏳ Carregando…</div></AppShell>;
+    return <AppShell><div style={{ textAlign: "center", padding: 80, color: MUTED }}>⏳ {t("article_loading")}</div></AppShell>;
   }
 
   return (
     <AppShell>
       <div style={{ maxWidth: 780, margin: "0 auto", padding: "24px 16px 60px" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20, gap: 12, flexWrap: "wrap" }}>
-          <h1 style={{ fontSize: 24, fontWeight: 900, color: NAVY, margin: 0 }}>{editingSlug ? "Editar artigo" : "Escrever artigo"}</h1>
+          <h1 style={{ fontSize: 24, fontWeight: 900, color: NAVY, margin: 0 }}>{editingSlug ? t("article_edit_title") : t("article_compose_title")}</h1>
           <button onClick={() => setPreview((p) => !p)} style={{ padding: "8px 16px", borderRadius: 10, border: `1px solid ${BORDER}`, background: preview ? `${GOLD}15` : WHITE, color: preview ? GOLD : NAVY, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>
-            {preview ? "✏️ Voltar a editar" : "👁 Pré-visualizar"}
+            {preview ? t("article_back_edit") : t("article_preview_btn")}
           </button>
         </div>
 
@@ -244,8 +246,8 @@ export default function ArticleComposerPage() {
             {/* Cover */}
             <div>
               <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 6 }}>
-                <label style={{ ...labelStyle, marginBottom: 0 }}>Imagem de capa</label>
-                <span style={{ fontSize: 12, color: MUTED }}>1280 × 720 px · proporção 16:9 · máx. 8 MB</span>
+                <label style={{ ...labelStyle, marginBottom: 0 }}>{t("article_cover_label")}</label>
+                <span style={{ fontSize: 12, color: MUTED }}>{t("article_cover_hint")}</span>
               </div>
               {(coverPreview ?? coverUrl) ? (
                 <div style={{ position: "relative" }}>
@@ -256,21 +258,21 @@ export default function ArticleComposerPage() {
                   />
                   {uploading && (
                     <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.4)", borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "center", color: WHITE, fontSize: 14, fontWeight: 600 }}>
-                      ⏳ Enviando…
+                      ⏳ {t("article_uploading")}
                     </div>
                   )}
-                  <button onClick={clearCover} style={{ position: "absolute", top: 10, right: 10, background: "rgba(0,0,0,0.6)", border: "none", borderRadius: "50%", width: 30, height: 30, color: WHITE, cursor: "pointer", fontSize: 16 }}>×</button>
+                  <button onClick={clearCover} style={{ position: "absolute", top: 10, right: 10, background: "rgba(0,0,0,0.6)", border: "none", borderRadius: "50%", width: 30, height: 30, color: WHITE, cursor: "pointer", fontSize: 16 }} aria-label={t("article_remove_cover")}>×</button>
                   {/* Allow replacing the cover while one is already set */}
                   <label style={{ position: "absolute", bottom: 10, right: 10, background: "rgba(0,0,0,0.55)", borderRadius: 8, padding: "5px 11px", color: WHITE, fontSize: 12, fontWeight: 600, cursor: "pointer" }}>
-                    🔄 Trocar
+                    🔄 {t("article_cover_change")}
                     <input ref={fileRef} type="file" accept="image/*" style={{ display: "none" }} onChange={handleCover} />
                   </label>
                 </div>
               ) : (
                 <label style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", width: "100%", padding: "40px 0", backgroundColor: BG, border: `2px dashed ${BORDER}`, borderRadius: 12, cursor: uploading ? "wait" : "pointer", gap: 6, boxSizing: "border-box" }}>
                   <span style={{ fontSize: 28 }}>🖼️</span>
-                  <span style={{ fontSize: 14, fontWeight: 600, color: NAVY }}>{uploading ? "⏳ Enviando…" : "Clique para escolher a capa"}</span>
-                  <span style={{ fontSize: 12, color: MUTED }}>PNG, JPG ou WebP · recomendado 1280×720 px</span>
+                  <span style={{ fontSize: 14, fontWeight: 600, color: NAVY }}>{uploading ? `⏳ ${t("article_uploading")}` : t("article_cover_click")}</span>
+                  <span style={{ fontSize: 12, color: MUTED }}>{t("article_cover_hint2")}</span>
                   <input ref={fileRef} type="file" accept="image/*" style={{ display: "none" }} onChange={handleCover} disabled={uploading} />
                 </label>
               )}
@@ -279,7 +281,7 @@ export default function ArticleComposerPage() {
             {/* Identity selector */}
             {identities.length > 1 && (
               <div>
-                <label style={labelStyle}>Publicar como:</label>
+                <label style={labelStyle}>{t("article_publish_as")}</label>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                   {identities.map((id) => {
                     const key = id.company_page_id ?? "person";
@@ -291,7 +293,7 @@ export default function ArticleComposerPage() {
                         ) : (
                           <span style={{ width: 22, height: 22, borderRadius: "50%", background: id.kind === "company" ? GOLD : NAVY, color: WHITE, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, fontWeight: 700 }}>{(id.name?.[0] ?? "?").toUpperCase()}</span>
                         )}
-                        {id.name ?? (id.kind === "company" ? "Empresa" : "Você")}
+                        {id.name ?? (id.kind === "company" ? t("article_company_identity") : t("article_you_identity"))}
                       </button>
                     );
                   })}
@@ -301,19 +303,19 @@ export default function ArticleComposerPage() {
 
             {/* Title */}
             <div>
-              <label style={labelStyle}>Título</label>
-              <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Título do artigo" style={{ ...inputStyle, fontSize: 18, fontWeight: 700 }} />
+              <label style={labelStyle}>{t("article_field_title")}</label>
+              <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("article_field_title_placeholder")} style={{ ...inputStyle, fontSize: 18, fontWeight: 700 }} />
             </div>
 
             {/* Summary */}
             <div>
-              <label style={labelStyle}>Resumo</label>
-              <textarea value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="Um breve resumo que aparece nas listagens…" rows={3} style={{ ...inputStyle, resize: "vertical" }} />
+              <label style={labelStyle}>{t("article_field_summary")}</label>
+              <textarea value={summary} onChange={(e) => setSummary(e.target.value)} placeholder={t("article_field_summary_placeholder")} rows={3} style={{ ...inputStyle, resize: "vertical" }} />
             </div>
 
             {/* Tags */}
             <div>
-              <label style={labelStyle}>Tags</label>
+              <label style={labelStyle}>{t("article_field_tags")}</label>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: tags.length ? 10 : 0 }}>
                 {tags.map((t) => (
                   <span key={t} style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 600, color: GOLD, background: `${GOLD}15`, borderRadius: 8, padding: "4px 10px" }}>
@@ -327,29 +329,29 @@ export default function ArticleComposerPage() {
                 onChange={(e) => setTagInput(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addTag(); } }}
                 onBlur={addTag}
-                placeholder="Digite uma tag e pressione Enter"
+                placeholder={t("article_tag_placeholder")}
                 style={inputStyle}
               />
             </div>
 
             {/* Content */}
             <div>
-              <label style={labelStyle}>Conteúdo</label>
-              <RichTextEditor value={content} onChange={setContent} placeholder="Escreva seu artigo aqui…" />
+              <label style={labelStyle}>{t("article_field_content")}</label>
+              <RichTextEditor value={content} onChange={setContent} placeholder={t("article_field_content_placeholder")} />
             </div>
 
             {/* Actions */}
             <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", flexWrap: "wrap" }}>
-              <button onClick={() => save(false)} disabled={saving} style={{ padding: "11px 20px", borderRadius: 10, border: `1px solid ${BORDER}`, background: WHITE, color: NAVY, fontSize: 14, fontWeight: 700, cursor: saving ? "wait" : "pointer", fontFamily: "inherit", opacity: saving ? 0.6 : 1 }}>Salvar rascunho</button>
-              <button onClick={() => save(true)} disabled={saving} style={{ padding: "11px 24px", borderRadius: 10, border: "none", background: GOLD, color: WHITE, fontSize: 14, fontWeight: 700, cursor: saving ? "wait" : "pointer", fontFamily: "inherit", opacity: saving ? 0.6 : 1 }}>{saving ? "Salvando…" : alreadyPublished ? "Atualizar" : "Publicar"}</button>
+              <button onClick={() => save(false)} disabled={saving} style={{ padding: "11px 20px", borderRadius: 10, border: `1px solid ${BORDER}`, background: WHITE, color: NAVY, fontSize: 14, fontWeight: 700, cursor: saving ? "wait" : "pointer", fontFamily: "inherit", opacity: saving ? 0.6 : 1 }}>{t("article_save_draft")}</button>
+              <button onClick={() => save(true)} disabled={saving} style={{ padding: "11px 24px", borderRadius: 10, border: "none", background: GOLD, color: WHITE, fontSize: 14, fontWeight: 700, cursor: saving ? "wait" : "pointer", fontFamily: "inherit", opacity: saving ? 0.6 : 1 }}>{saving ? t("article_saving") : alreadyPublished ? t("article_update") : t("article_publish")}</button>
             </div>
 
             {/* Translations — only visible when editing a saved article */}
             {articleId && (
               <div style={{ marginTop: 12, borderTop: `2px solid ${BORDER}`, paddingTop: 28 }}>
                 <div style={{ display: "flex", alignItems: "baseline", gap: 12, marginBottom: 18 }}>
-                  <h2 style={{ fontSize: 18, fontWeight: 800, color: NAVY, margin: 0 }}>🌐 Traduções</h2>
-                  <span style={{ fontSize: 13, color: MUTED }}>Disponibilize seu artigo em outros idiomas</span>
+                  <h2 style={{ fontSize: 18, fontWeight: 800, color: NAVY, margin: 0 }}>🌐 {t("article_trans_title")}</h2>
+                  <span style={{ fontSize: 13, color: MUTED }}>{t("article_trans_sub")}</span>
                 </div>
 
                 {/* Language tabs */}
@@ -373,7 +375,7 @@ export default function ArticleComposerPage() {
                 </div>
 
                 {transLoading ? (
-                  <div style={{ color: MUTED, padding: "20px 0", fontSize: 14 }}>⏳ Carregando tradução…</div>
+                  <div style={{ color: MUTED, padding: "20px 0", fontSize: 14 }}>⏳ {t("article_trans_loading")}</div>
                 ) : (
                   <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
                     {transError && (
@@ -381,18 +383,18 @@ export default function ArticleComposerPage() {
                     )}
 
                     <div>
-                      <label style={labelStyle}>Título em {TRANSLATION_LANGS.find((l) => l.code === transLang)?.label}</label>
-                      <input value={transTitle} onChange={(e) => setTransTitle(e.target.value)} placeholder="Tradução do título" style={{ ...inputStyle, fontSize: 16, fontWeight: 600 }} />
+                      <label style={labelStyle}>{t("article_trans_title_in", { lang: TRANSLATION_LANGS.find((l) => l.code === transLang)?.label })}</label>
+                      <input value={transTitle} onChange={(e) => setTransTitle(e.target.value)} placeholder={t("article_trans_title_placeholder")} style={{ ...inputStyle, fontSize: 16, fontWeight: 600 }} />
                     </div>
 
                     <div>
-                      <label style={labelStyle}>Resumo</label>
-                      <textarea value={transSummary} onChange={(e) => setTransSummary(e.target.value)} rows={3} placeholder="Tradução do resumo (opcional)" style={{ ...inputStyle, resize: "vertical" } as React.CSSProperties} />
+                      <label style={labelStyle}>{t("article_field_summary")}</label>
+                      <textarea value={transSummary} onChange={(e) => setTransSummary(e.target.value)} rows={3} placeholder={t("article_trans_summary_placeholder")} style={{ ...inputStyle, resize: "vertical" } as React.CSSProperties} />
                     </div>
 
                     <div>
-                      <label style={labelStyle}>Conteúdo</label>
-                      <RichTextEditor value={transContent} onChange={setTransContent} placeholder="Tradução do conteúdo…" />
+                      <label style={labelStyle}>{t("article_field_content")}</label>
+                      <RichTextEditor value={transContent} onChange={setTransContent} placeholder={t("article_trans_content_placeholder")} />
                     </div>
 
                     <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
@@ -401,14 +403,14 @@ export default function ArticleComposerPage() {
                         disabled={transAiLoading || transSaving}
                         style={{ padding: "10px 18px", borderRadius: 10, border: `1px solid ${BORDER}`, background: WHITE, color: NAVY, fontSize: 13, fontWeight: 700, cursor: transAiLoading ? "wait" : "pointer", fontFamily: "inherit", opacity: transAiLoading || transSaving ? 0.6 : 1 }}
                       >
-                        {transAiLoading ? "⏳ Traduzindo…" : "🤖 Traduzir com IA"}
+                        {transAiLoading ? `⏳ ${t("article_trans_ai_loading")}` : `🤖 ${t("article_trans_ai_btn")}`}
                       </button>
                       <button
                         onClick={handleSaveTranslation}
                         disabled={transSaving || transAiLoading}
                         style={{ padding: "10px 20px", borderRadius: 10, border: "none", background: GOLD, color: WHITE, fontSize: 13, fontWeight: 700, cursor: transSaving ? "wait" : "pointer", fontFamily: "inherit", opacity: transSaving || transAiLoading ? 0.6 : 1 }}
                       >
-                        {transSaving ? "Salvando…" : "Salvar tradução"}
+                        {transSaving ? t("article_saving") : t("article_trans_save")}
                       </button>
                       {transLangs.includes(transLang) && (
                         <button
@@ -416,7 +418,7 @@ export default function ArticleComposerPage() {
                           disabled={transSaving}
                           style={{ padding: "10px 18px", borderRadius: 10, border: "1px solid #fecaca", background: "#fef2f2", color: "#dc2626", fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}
                         >
-                          Apagar
+                          {t("article_trans_delete")}
                         </button>
                       )}
                     </div>

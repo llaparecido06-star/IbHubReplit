@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
@@ -40,13 +41,12 @@ function Avatar({ src, name, size = 40 }: { src?: string | null; name: string; s
   );
 }
 
-const REACTIONS: { type: ReactionType; emoji: string; label: string; color: string }[] = [
-  { type: "curtir",   emoji: "👍", label: "Curtir",    color: "#1a56db" },
-  { type: "saude",    emoji: "🍷", label: "Saúde!",    color: "#c9a84c" },
-  { type: "destaque", emoji: "⭐", label: "Destaque!",  color: "#f59e0b" },
-  { type: "incrivel", emoji: "🔥", label: "Incrível!", color: "#ef4444" },
+const REACTIONS: { type: ReactionType; emoji: string; labelKey: string; color: string }[] = [
+  { type: "curtir",   emoji: "👍", labelKey: "saved_reaction_like",     color: "#1a56db" },
+  { type: "saude",    emoji: "🍷", labelKey: "saved_reaction_saude",    color: "#c9a84c" },
+  { type: "destaque", emoji: "⭐", labelKey: "saved_reaction_destaque", color: "#f59e0b" },
+  { type: "incrivel", emoji: "🔥", labelKey: "saved_reaction_incrivel", color: "#ef4444" },
 ];
-const reactionLabel = (r?: ReactionType | null) => r ? (REACTIONS.find(x => x.type === r)?.label ?? "Curtir") : "Curtir";
 const reactionEmoji = (r?: ReactionType | null) => r ? (REACTIONS.find(x => x.type === r)?.emoji ?? "👍") : "";
 const reactionColor = (r?: ReactionType | null) => r ? (REACTIONS.find(x => x.type === r)?.color ?? MUTED) : MUTED;
 
@@ -65,6 +65,11 @@ function SavedPostCard({ post, onRemove, onLike, currentUserId, onImageClick }: 
   currentUserId: string;
   onImageClick?: (images: string[], index: number) => void;
 }) {
+  const { t } = useTranslation();
+  const reactionLabel = (r?: ReactionType | null) => {
+    const key = r ? (REACTIONS.find(x => x.type === r)?.labelKey ?? "saved_reaction_like") : "saved_reaction_like";
+    return t(key);
+  };
   const [, setLocation] = useLocation();
   const [expanded, setExpanded] = useState(false);
   const [showPicker, setShowPicker] = useState(false);
@@ -73,7 +78,7 @@ function SavedPostCard({ post, onRemove, onLike, currentUserId, onImageClick }: 
   const isLong = content.length > 280;
   const displayContent = isLong && !expanded ? content.slice(0, 280).trimEnd() + "…" : content;
   const companyPage = post.company_page ?? null;
-  const authorName = companyPage ? companyPage.name : (post.author?.full_name ?? "Usuário");
+  const authorName = companyPage ? companyPage.name : (post.author?.full_name ?? t("saved_user_fallback"));
   const authorAvatar = companyPage ? companyPage.avatar_url : post.author?.avatar_url;
   const goToAuthor = () => {
     if (companyPage) { setLocation(`/app/empresa/${companyPage.id}`); return; }
@@ -102,7 +107,7 @@ function SavedPostCard({ post, onRemove, onLike, currentUserId, onImageClick }: 
           {!companyPage && post.author?.headline && <div style={{ fontSize: 12, color: MUTED, marginTop: 1 }}>{post.author.headline}</div>}
           <div style={{ fontSize: 11, color: "#b0b7c3", marginTop: 2 }}>{timeAgo(post.created_at)}</div>
         </div>
-        <button onClick={() => onRemove(post.id)} title="Remover dos salvos" style={{ background: "none", border: "none", cursor: "pointer", padding: 4 }}>
+        <button onClick={() => onRemove(post.id)} title={t("saved_remove")} style={{ background: "none", border: "none", cursor: "pointer", padding: 4 }}>
           <BookmarkFilledIcon />
         </button>
       </div>
@@ -112,7 +117,7 @@ function SavedPostCard({ post, onRemove, onLike, currentUserId, onImageClick }: 
         {displayContent}
         {isLong && (
           <button onClick={() => setExpanded(!expanded)} style={{ background: "none", border: "none", color: GOLD, fontSize: 13, fontWeight: 700, cursor: "pointer", padding: 0, marginLeft: 4 }}>
-            {expanded ? "Ver menos" : "Ver mais"}
+            {expanded ? t("saved_see_less") : t("saved_see_more")}
           </button>
         )}
       </div>
@@ -145,7 +150,7 @@ function SavedPostCard({ post, onRemove, onLike, currentUserId, onImageClick }: 
       {(post.likes_count > 0 || post.comments_count > 0) && (
         <div style={{ display: "flex", gap: 12, padding: "8px 16px", fontSize: 12, color: MUTED, borderTop: `1px solid ${BORDER}` }}>
           {post.likes_count > 0 && <span>👍 {post.likes_count}</span>}
-          {post.comments_count > 0 && <span style={{ marginLeft: "auto" }}>{post.comments_count} comentário{post.comments_count !== 1 ? "s" : ""}</span>}
+          {post.comments_count > 0 && <span style={{ marginLeft: "auto" }}>{post.comments_count} {t("itens_salvos_comments")}</span>}
         </div>
       )}
 
@@ -155,11 +160,11 @@ function SavedPostCard({ post, onRemove, onLike, currentUserId, onImageClick }: 
           {showPicker && (
             <div style={{ position: "absolute", bottom: "calc(100% + 6px)", left: 4, background: WHITE, border: `1px solid ${BORDER}`, borderRadius: 32, boxShadow: "0 4px 20px rgba(0,0,0,0.14)", display: "flex", gap: 2, padding: "6px 8px", zIndex: 300 }}>
               {REACTIONS.map(r => (
-                <button key={r.type} onClick={() => handleReact(r.type)} title={r.label} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 22, padding: "2px 4px", borderRadius: 8, display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}
+                <button key={r.type} onClick={() => handleReact(r.type)} title={t(r.labelKey)} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 22, padding: "2px 4px", borderRadius: 8, display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}
                   onMouseEnter={e => { (e.currentTarget as HTMLElement).style.transform = "scale(1.35)"; }}
                   onMouseLeave={e => { (e.currentTarget as HTMLElement).style.transform = "scale(1)"; }}>
                   <span>{r.emoji}</span>
-                  <span style={{ fontSize: 9, color: r.color, fontWeight: 700 }}>{r.label}</span>
+                  <span style={{ fontSize: 9, color: r.color, fontWeight: 700 }}>{t(r.labelKey)}</span>
                 </button>
               ))}
             </div>
@@ -176,6 +181,7 @@ function SavedPostCard({ post, onRemove, onLike, currentUserId, onImageClick }: 
 }
 
 export default function ItensSalvosPage() {
+  const { t } = useTranslation();
   const { profile, user } = useAuth();
   const [, setLocation] = useLocation();
   const [posts, setPosts] = useState<Post[]>([]);
@@ -219,28 +225,28 @@ export default function ItensSalvosPage() {
       <div style={{ marginBottom: 20 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 4 }}>
           <button onClick={() => setLocation("/app")} style={{ background: "none", border: "none", cursor: "pointer", color: MUTED, fontSize: 20, padding: 0, lineHeight: 1 }}>←</button>
-          <h1 style={{ fontSize: 20, fontWeight: 900, color: NAVY, margin: 0 }}>Itens Salvos</h1>
+          <h1 style={{ fontSize: 20, fontWeight: 900, color: NAVY, margin: 0 }}>{t("saved_title")}</h1>
         </div>
-        <p style={{ fontSize: 13, color: MUTED, margin: 0, marginLeft: 36 }}>Publicações que você guardou para ver depois</p>
+        <p style={{ fontSize: 13, color: MUTED, margin: 0, marginLeft: 36 }}>{t("itens_salvos_subtitle")}</p>
       </div>
 
       {loading ? (
         <div style={{ textAlign: "center", padding: 60, color: MUTED }}>
           <div style={{ fontSize: 32, marginBottom: 8 }}>🔖</div>
-          Carregando itens salvos…
+          {t("itens_salvos_loading")}
         </div>
       ) : posts.length === 0 ? (
         <div style={{ backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14, padding: "48px 24px", textAlign: "center" }}>
           <div style={{ fontSize: 48, marginBottom: 12 }}>🔖</div>
-          <h2 style={{ fontSize: 18, fontWeight: 800, color: NAVY, marginBottom: 8 }}>Nenhum item salvo</h2>
-          <p style={{ fontSize: 14, color: MUTED, marginBottom: 20 }}>Salve publicações clicando no ícone de marcador nos posts do feed</p>
+          <h2 style={{ fontSize: 18, fontWeight: 800, color: NAVY, marginBottom: 8 }}>{t("saved_empty")}</h2>
+          <p style={{ fontSize: 14, color: MUTED, marginBottom: 20 }}>{t("itens_salvos_empty_sub")}</p>
           <button onClick={() => setLocation("/app")} style={{ padding: "10px 24px", backgroundColor: GOLD, color: WHITE, border: "none", borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: "pointer" }}>
-            Explorar feed
+            {t("itens_salvos_explore")}
           </button>
         </div>
       ) : (
         <div>
-          <div style={{ fontSize: 13, color: MUTED, marginBottom: 14 }}>{posts.length} item{posts.length !== 1 ? "s" : ""} salvo{posts.length !== 1 ? "s" : ""}</div>
+          <div style={{ fontSize: 13, color: MUTED, marginBottom: 14 }}>{posts.length} {t("itens_salvos_count")}</div>
           {posts.map(post => (
             <SavedPostCard key={post.id} post={post} onRemove={handleRemove} onLike={handleLike} currentUserId={userId} onImageClick={(images, index) => setLightbox({ images, index })} />
           ))}

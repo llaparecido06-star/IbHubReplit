@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { fmtDate } from "@/lib/formatLocale";
 import React, { useEffect, useState, useRef } from "react";
 import { useLocation, useParams } from "wouter";
 import { useAuth } from "@/context/AuthContext";
@@ -48,7 +50,7 @@ const MUTED  = "#7a8494";
 const BG     = "#f2f3f5";
 
 /* ── helpers ── */
-function timeAgo(iso: string): string {
+function timeAgo(iso: string, lang = "pt"): string {
   const diff = Date.now() - new Date(iso).getTime();
   const m = Math.floor(diff / 60000);
   if (m < 1)  return "agora";
@@ -57,7 +59,7 @@ function timeAgo(iso: string): string {
   if (h < 24) return `${h}h`;
   const d = Math.floor(h / 24);
   if (d < 30) return `${d}d`;
-  return new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" });
+  return fmtDate(iso, { day: "2-digit", month: "short" }, lang);
 }
 function fmtN(n: number) { return n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n); }
 
@@ -80,7 +82,7 @@ function Tag({ label, color = GOLD }: { label: string; color?: string }) {
   );
 }
 
-/* ── Network modal (Conexões / Seguidores / Seguindo) ── */
+/* ── Network modal (Conexões / {t("profile_followers")} / {t("profile_following")}) ── */
 type NetworkModalType = "conexoes" | "seguidores" | "seguindo";
 
 function NetworkModal({
@@ -96,10 +98,11 @@ function NetworkModal({
   onClose: () => void;
   onNavigate: (id: string) => void;
 }) {
+  const { t } = useTranslation();
   const titles: Record<NetworkModalType, string> = {
-    conexoes: "Conexões",
-    seguidores: "Seguidores",
-    seguindo: "Seguindo",
+    conexoes: t("profile_connections"),
+    seguidores: t("profile_followers"),
+    seguindo: t("profile_following"),
   };
 
   return (
@@ -123,7 +126,7 @@ function NetworkModal({
             <div style={{ textAlign: "center", padding: 40, color: MUTED }}>
               <div style={{ width: 28, height: 28, border: `3px solid ${GOLD}30`, borderTopColor: GOLD, borderRadius: "50%", animation: "spin .8s linear infinite", margin: "0 auto 10px" }} />
               <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
-              <div style={{ fontSize: 13 }}>Carregando...</div>
+              <div style={{ fontSize: 13 }}>{t("profile_loading")}</div>
             </div>
           ) : list.length === 0 ? (
             <div style={{ textAlign: "center", padding: 40, color: MUTED }}>
@@ -202,6 +205,7 @@ type PostCardProps = {
 
 function PostCard({ post, currentUserId, onLike, onReact, onBookmark, onDelete, onEdit, onReport, onBlock, onPollVote, onImageClick }: PostCardProps) {
   const [, setLocation] = useLocation();
+  const { i18n } = useTranslation();
   const [showPicker, setShowPicker] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
@@ -301,7 +305,7 @@ function PostCard({ post, currentUserId, onLike, onReact, onBookmark, onDelete, 
           {authorHeadline && <div style={{ fontSize: 12, color: MUTED, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{authorHeadline}</div>}
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
-          <div style={{ fontSize: 12, color: MUTED }}>{timeAgo(post.created_at)}</div>
+          <div style={{ fontSize: 12, color: MUTED }}>{timeAgo(post.created_at, i18n.language)}</div>
           {/* ⋮ menu */}
           <div style={{ position: "relative" }}>
             <button
@@ -619,6 +623,7 @@ function WineModal({ wine, onClose }: { wine: WineEntry; onClose: () => void }) 
    MAIN COMPONENT
 ════════════════════════════════════════════════ */
 export default function PerfilUsuarioPage() {
+  const { t, i18n } = useTranslation();
   const { id: targetId } = useParams<{ id: string }>();
   const { profile: currentProfile, user, activeCompany } = useAuth();
   const [, setLocation] = useLocation();
@@ -876,7 +881,7 @@ export default function PerfilUsuarioPage() {
   const tab2Label = isCompany ? "Portifólio" : "Adega";
 
   /* Connect button state */
-  const connectBtnLabel = connectionStatus === "pending_sent" ? "Solicitado" : "Conectar";
+  const connectBtnLabel = connectionStatus === "pending_sent" ? "Solicitado" : t("profile_connect_btn");
   const connectBtnDisabled = connectionStatus !== "none" || connectLoading;
   const connectBtnBg = connectionStatus === "pending_sent" ? BG : GOLD;
   const connectBtnColor = connectionStatus === "pending_sent" ? MUTED : WHITE;
@@ -930,7 +935,7 @@ export default function PerfilUsuarioPage() {
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", paddingTop: 12, paddingBottom: 8 }}>
               <div style={{ width: 104, flexShrink: 0 }} />{/* spacer matching avatar width so buttons stay clear */}
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                {/* 1. Seguir */}
+                {/* 1. {t("profile_follow_btn")} */}
                 <button
                   onClick={handleFollow}
                   disabled={followLoading}
@@ -942,7 +947,7 @@ export default function PerfilUsuarioPage() {
                     opacity: followLoading ? 0.7 : 1,
                   }}
                 >
-                  {isFollowing ? "Seguindo" : "Seguir"}
+                  {isFollowing ? t("profile_following") : t("profile_follow_btn")}
                 </button>
 
                 {/* 2. Connection actions — depends on current status */}
@@ -1088,8 +1093,8 @@ export default function PerfilUsuarioPage() {
             <div style={{ display: "flex", gap: 0, marginTop: 18, paddingTop: 16, borderTop: `1px solid ${BORDER}` }}>
               {[
                 { label: "Conexões",   value: stats.connections, modal: "conexoes" as NetworkModalType },
-                { label: "Seguidores", value: stats.followers,   modal: "seguidores" as NetworkModalType },
-                { label: "Seguindo",   value: stats.following,   modal: "seguindo" as NetworkModalType },
+                { label: t("profile_followers"), value: stats.followers,   modal: "seguidores" as NetworkModalType },
+                { label: t("profile_following"),   value: stats.following,   modal: "seguindo" as NetworkModalType },
               ].map((s, i, arr) => (
                 <React.Fragment key={s.label}>
                   <button
@@ -1236,7 +1241,7 @@ export default function PerfilUsuarioPage() {
                   <div style={{ fontSize: 14, fontWeight: 700, color: NAVY, overflow: "hidden", textOverflow: "ellipsis", display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 2 }}>{a.title}</div>
                   {a.summary && <div style={{ fontSize: 12, color: MUTED, marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 2 }}>{a.summary}</div>}
                   <div style={{ fontSize: 11, color: MUTED, marginTop: 4 }}>
-                    {a.published_at ? new Date(a.published_at).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" }) : ""} · {a.read_time_minutes} min
+                    {a.published_at ? fmtDate(a.published_at, { day: "2-digit", month: "short", year: "numeric" }, i18n.language) : ""} · {a.read_time_minutes} min
                   </div>
                 </div>
               </div>

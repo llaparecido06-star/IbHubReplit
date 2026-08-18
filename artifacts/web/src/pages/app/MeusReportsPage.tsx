@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useCallback, useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { AppShell } from "@/components/layout/AppShell";
@@ -8,12 +9,6 @@ const NAVY   = "#0d1b2a";
 const WHITE  = "#ffffff";
 const BORDER = "#e8e8e3";
 const MUTED  = "#7a8494";
-
-const STATUS_LABEL: Record<string, { label: string; color: string; bg: string }> = {
-  pending:  { label: "Em análise",  color: "#d97706", bg: "#fffbeb" },
-  approved: { label: "Aprovada",    color: "#059669", bg: "#f0fdf4" },
-  rejected: { label: "Descartada",  color: "#6b7280", bg: "#f9fafb" },
-};
 
 function timeAgo(dateStr: string): string {
   const diff = Date.now() - new Date(dateStr).getTime();
@@ -26,10 +21,17 @@ function timeAgo(dateStr: string): string {
 }
 
 export default function MeusReportsPage() {
+  const { t } = useTranslation();
   const [, setLocation] = useLocation();
   const { user } = useAuth();
   const [reports, setReports] = useState<MyReport[]>([]);
   const [loading, setLoading] = useState(true);
+
+  const STATUS_LABEL: Record<string, { label: string; color: string; bg: string }> = {
+    pending:  { label: t("meus_reports_status_pending"),  color: "#d97706", bg: "#fffbeb" },
+    approved: { label: t("meus_reports_status_approved"), color: "#059669", bg: "#f0fdf4" },
+    rejected: { label: t("meus_reports_status_rejected"), color: "#6b7280", bg: "#f9fafb" },
+  };
 
   const load = useCallback(async () => {
     if (!user?.id) { setLoading(false); return; }
@@ -48,26 +50,26 @@ export default function MeusReportsPage() {
           <button
             type="button"
             onClick={() => setLocation("/app/configuracoes/privacidade")}
-            aria-label="Voltar"
+            aria-label={t("meus_reports_back_aria")}
             style={{ background: "none", border: "none", cursor: "pointer", color: NAVY, fontSize: 22, padding: 4 }}
           >‹</button>
-          <h1 style={{ fontSize: 20, fontWeight: 800, color: NAVY, margin: 0 }}>Minhas Denúncias</h1>
+          <h1 style={{ fontSize: 20, fontWeight: 800, color: NAVY, margin: 0 }}>{t("meus_reports_title")}</h1>
         </div>
 
         <div style={{ fontSize: 13, color: MUTED, lineHeight: 1.55, padding: "0 4px 4px" }}>
-          Histórico das denúncias que você enviou. Nossa equipe analisa cada uma delas.
+          {t("meus_reports_subtitle")}
         </div>
 
         {loading ? (
-          <div style={{ textAlign: "center", padding: 60, color: MUTED }}>Carregando…</div>
+          <div style={{ textAlign: "center", padding: 60, color: MUTED }}>{t("meus_reports_loading")}</div>
         ) : reports.length === 0 ? (
           <div style={{ textAlign: "center", padding: 60 }}>
             <div style={{ fontSize: 36, marginBottom: 10 }} aria-hidden>🚩</div>
             <div style={{ fontSize: 15, fontWeight: 600, color: MUTED, marginBottom: 4 }}>
-              Você ainda não fez nenhuma denúncia.
+              {t("meus_reports_empty_title")}
             </div>
             <div style={{ fontSize: 13, color: MUTED, lineHeight: 1.55, maxWidth: 320, margin: "0 auto" }}>
-              Use o menu "⋯" em posts ou perfis para denunciar conteúdo inadequado.
+              {t("meus_reports_empty_sub")}
             </div>
           </div>
         ) : (
@@ -90,7 +92,7 @@ export default function MeusReportsPage() {
                         {r.reason}
                       </div>
                       <div style={{ fontSize: 12, color: MUTED, marginTop: 1 }}>
-                        {r.post_id ? "Post" : "Usuário"} · {timeAgo(r.created_at)}
+                        {r.post_id ? t("meus_reports_type_post") : t("meus_reports_type_user")} · {timeAgo(r.created_at)}
                       </div>
                     </div>
                     <span style={{

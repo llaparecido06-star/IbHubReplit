@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useCallback, useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
@@ -11,6 +12,7 @@ import {
   leaveGroup,
   requestGroupJoinWeb,
 } from "@/services/api";
+import { fmtNumber } from "@/lib/formatLocale";
 
 const GOLD   = "#c9a84c";
 const NAVY   = "#0d1b2a";
@@ -20,7 +22,6 @@ const MUTED  = "#7a8494";
 
 const CATEGORIES = ["Todos", "Exportação", "Sommelier", "Produção", "Importação", "Enoturismo", "Marketing", "Outros"];
 const ACCESS_ICON: Record<string, string> = { aberto: "🌐", fechado: "🔒", restrito: "🛡️" };
-const ACCESS_LABEL: Record<string, string> = { aberto: "Aberto", fechado: "Fechado", restrito: "Restrito" };
 
 const CATEGORY_COLORS: Record<string, string> = {
   Exportação: "#1d4ed8", Sommelier: "#722f37", Produção: "#15803d",
@@ -51,6 +52,7 @@ function GroupCard({ group, userId, onJoin, onRequest, onLeave }: {
   onRequest: (id: string) => void;
   onLeave: (id: string) => void;
 }) {
+  const { t, i18n } = useTranslation();
   const [busy, setBusy]     = useState(false);
   const [, setLocation]     = useLocation();
   const color = getCategoryColor(group.category);
@@ -68,7 +70,7 @@ function GroupCard({ group, userId, onJoin, onRequest, onLeave }: {
 
   const handleLeave = async () => {
     if (busy) return;
-    if (!window.confirm(`Sair do grupo "${group.name}"?`)) return;
+    if (!window.confirm(t("group_leave_card_confirm", { name: group.name }))) return;
     setBusy(true);
     await onLeave(group.id);
     setBusy(false);
@@ -87,7 +89,7 @@ function GroupCard({ group, userId, onJoin, onRequest, onLeave }: {
             <div style={{ display: "flex", gap: 6, marginTop: 4, flexWrap: "wrap" }}>
               <span style={{ fontSize: 11, backgroundColor: color + "18", color, fontWeight: 700, padding: "2px 8px", borderRadius: 100 }}>{group.category}</span>
               <span style={{ fontSize: 11, backgroundColor: "#f3f4f6", color: MUTED, fontWeight: 600, padding: "2px 8px", borderRadius: 100 }}>
-                {ACCESS_ICON[group.access]} {ACCESS_LABEL[group.access]}
+                {ACCESS_ICON[group.access]} {t(`group_access_${group.access}`)}
               </span>
             </div>
           </div>
@@ -100,13 +102,13 @@ function GroupCard({ group, userId, onJoin, onRequest, onLeave }: {
         )}
 
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <span style={{ fontSize: 12, color: MUTED }}>👥 {(group.member_count ?? 0).toLocaleString("pt-BR")} membro{group.member_count !== 1 ? "s" : ""}</span>
+          <span style={{ fontSize: 12, color: MUTED }}>👥 {t(group.member_count === 1 ? "group_member_count_one" : "group_member_count_other", { count: fmtNumber(group.member_count ?? 0, {}, i18n.language) })}</span>
 
           {group.is_member ? (
             <div style={{ display: "flex", gap: 6 }}>
               {group.is_owner && (
                 <span style={{ fontSize: 11, backgroundColor: `${GOLD}20`, color: GOLD, fontWeight: 700, padding: "5px 10px", borderRadius: 8 }}>
-                  ⭐ Criador
+                  {t("group_owner_label")}
                 </span>
               )}
               <button
@@ -119,16 +121,16 @@ function GroupCard({ group, userId, onJoin, onRequest, onLeave }: {
                 fontSize: 11, fontWeight: 700, padding: "5px 12px", borderRadius: 8,
                 border: `1px solid ${BORDER}`, backgroundColor: "#f5f5f0", color: MUTED, cursor: "pointer",
               }}>
-                Sair
+                {t("group_leave_btn")}
               </button>
             </div>
           ) : group.is_pending ? (
             <span style={{ fontSize: 11, color: MUTED, display: "flex", alignItems: "center", gap: 4 }}>
-              ⏳ Aguardando aprovação
+              {t("group_pending_approval")}
             </span>
           ) : group.access === "restrito" ? (
             <span style={{ fontSize: 11, color: MUTED, display: "flex", alignItems: "center", gap: 4 }}>
-              🛡️ Somente por convite
+              {t("group_invite_only")}
             </span>
           ) : (
             <button onClick={handleJoin} disabled={busy} style={{
@@ -137,7 +139,7 @@ function GroupCard({ group, userId, onJoin, onRequest, onLeave }: {
               backgroundColor: group.access === "fechado" ? "transparent" : `${GOLD}15`,
               color: GOLD, cursor: "pointer",
             }}>
-              {busy ? "…" : group.access === "fechado" ? "Solicitar entrada" : "Participar"}
+              {busy ? "…" : group.access === "fechado" ? t("group_join_closed") : t("group_join_open")}
             </button>
           )}
         </div>
@@ -153,6 +155,7 @@ interface CreateGroupModalProps {
 }
 
 function CreateGroupModal({ userId, onClose, onCreated }: CreateGroupModalProps) {
+  const { t } = useTranslation();
   const [name, setName]         = useState("");
   const [description, setDesc]  = useState("");
   const [category, setCategory] = useState(CATEGORIES[1]);
@@ -161,18 +164,18 @@ function CreateGroupModal({ userId, onClose, onCreated }: CreateGroupModalProps)
   const [error, setError]       = useState<string | null>(null);
 
   const handleCreate = async () => {
-    if (!name.trim()) { setError("O nome é obrigatório."); return; }
+    if (!name.trim()) { setError(t("group_name_required")); return; }
     setLoading(true);
     const g = await createGroup({ owner_id: userId, name: name.trim(), description: description.trim() || undefined, category, access });
     setLoading(false);
-    if (!g) { setError("Erro ao criar grupo. Tente novamente."); return; }
+    if (!g) { setError(t("group_create_error")); return; }
     onCreated(g);
   };
 
   const accessOptions: { value: "aberto" | "fechado" | "restrito"; label: string; desc: string; icon: string }[] = [
-    { value: "aberto",   label: "Aberto",   desc: "Aparece na busca · qualquer pessoa pode entrar",    icon: "🌐" },
-    { value: "fechado",  label: "Fechado",  desc: "Aparece na busca · admin precisa autorizar entrada", icon: "🔒" },
-    { value: "restrito", label: "Restrito", desc: "Não aparece na busca · somente por convite",         icon: "🛡️" },
+    { value: "aberto",   label: t("group_access_open"),       desc: t("group_open_desc"),       icon: "🌐" },
+    { value: "fechado",  label: t("group_access_closed"),     desc: t("group_closed_desc"),     icon: "🔒" },
+    { value: "restrito", label: t("group_access_restricted"), desc: t("group_restricted_desc"), icon: "🛡️" },
   ];
 
   return (
@@ -181,7 +184,7 @@ function CreateGroupModal({ userId, onClose, onCreated }: CreateGroupModalProps)
       <div style={{ backgroundColor: WHITE, borderRadius: 16, padding: 28, width: "100%", maxWidth: 480, maxHeight: "90vh", overflowY: "auto", boxShadow: "0 20px 60px rgba(0,0,0,0.25)" }}
         onClick={e => e.stopPropagation()}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 24 }}>
-          <h2 style={{ fontSize: 18, fontWeight: 900, color: NAVY, margin: 0 }}>Criar Grupo</h2>
+          <h2 style={{ fontSize: 18, fontWeight: 900, color: NAVY, margin: 0 }}>{t("group_modal_title")}</h2>
           <button onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 22, color: MUTED }}>×</button>
         </div>
 
@@ -192,19 +195,19 @@ function CreateGroupModal({ userId, onClose, onCreated }: CreateGroupModalProps)
         )}
 
         <div style={{ marginBottom: 16 }}>
-          <label style={{ fontSize: 13, fontWeight: 700, color: NAVY, display: "block", marginBottom: 6 }}>Nome do grupo *</label>
+          <label style={{ fontSize: 13, fontWeight: 700, color: NAVY, display: "block", marginBottom: 6 }}>{t("group_name_label")}</label>
           <input value={name} onChange={e => setName(e.target.value)} maxLength={60}
-            placeholder="Ex: Importadores do Nordeste" style={{ width: "100%", border: `1px solid ${BORDER}`, borderRadius: 10, padding: "10px 14px", fontSize: 14, fontFamily: "inherit", outline: "none", boxSizing: "border-box" }} />
+            placeholder={t("group_name_placeholder")} style={{ width: "100%", border: `1px solid ${BORDER}`, borderRadius: 10, padding: "10px 14px", fontSize: 14, fontFamily: "inherit", outline: "none", boxSizing: "border-box" }} />
         </div>
 
         <div style={{ marginBottom: 16 }}>
-          <label style={{ fontSize: 13, fontWeight: 700, color: NAVY, display: "block", marginBottom: 6 }}>Descrição</label>
+          <label style={{ fontSize: 13, fontWeight: 700, color: NAVY, display: "block", marginBottom: 6 }}>{t("group_desc_label")}</label>
           <textarea value={description} onChange={e => setDesc(e.target.value)} maxLength={300} rows={3}
-            placeholder="Sobre o grupo..." style={{ width: "100%", border: `1px solid ${BORDER}`, borderRadius: 10, padding: "10px 14px", fontSize: 14, fontFamily: "inherit", outline: "none", resize: "none", boxSizing: "border-box" }} />
+            placeholder={t("group_desc_placeholder")} style={{ width: "100%", border: `1px solid ${BORDER}`, borderRadius: 10, padding: "10px 14px", fontSize: 14, fontFamily: "inherit", outline: "none", resize: "none", boxSizing: "border-box" }} />
         </div>
 
         <div style={{ marginBottom: 16 }}>
-          <label style={{ fontSize: 13, fontWeight: 700, color: NAVY, display: "block", marginBottom: 8 }}>Categoria *</label>
+          <label style={{ fontSize: 13, fontWeight: 700, color: NAVY, display: "block", marginBottom: 8 }}>{t("group_category_label")}</label>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
             {CATEGORIES.slice(1).map(cat => (
               <button key={cat} onClick={() => setCategory(cat)} style={{
@@ -221,7 +224,7 @@ function CreateGroupModal({ userId, onClose, onCreated }: CreateGroupModalProps)
         </div>
 
         <div style={{ marginBottom: 24 }}>
-          <label style={{ fontSize: 13, fontWeight: 700, color: NAVY, display: "block", marginBottom: 8 }}>Tipo de acesso</label>
+          <label style={{ fontSize: 13, fontWeight: 700, color: NAVY, display: "block", marginBottom: 8 }}>{t("group_access_label")}</label>
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             {accessOptions.map(opt => (
               <button key={opt.value} onClick={() => setAccess(opt.value)} style={{
@@ -247,7 +250,7 @@ function CreateGroupModal({ userId, onClose, onCreated }: CreateGroupModalProps)
           color: name.trim() ? WHITE : MUTED, border: "none", borderRadius: 12,
           fontSize: 15, fontWeight: 800, cursor: name.trim() ? "pointer" : "default", fontFamily: "inherit",
         }}>
-          {loading ? "Criando…" : "Criar Grupo"}
+          {loading ? t("group_creating") : t("group_create_btn")}
         </button>
       </div>
     </div>
@@ -255,6 +258,7 @@ function CreateGroupModal({ userId, onClose, onCreated }: CreateGroupModalProps)
 }
 
 export function GruposContent() {
+  const { t } = useTranslation();
   const { profile, user, activeCompany } = useAuth();
   const { hasFeature } = usePermissions();
   const userId = profile?.id ?? user?.id ?? "";
@@ -295,11 +299,11 @@ export function GruposContent() {
   const handleRequest = async (groupId: string) => {
     const result = await requestGroupJoinWeb(groupId, userId, activeCompany?.id ?? null);
     if (result === "ok") {
-      window.alert("Solicitação enviada! O admin do grupo precisa aprovar sua entrada.");
+      window.alert(t("group_request_sent"));
     } else if (result === "already_pending") {
-      window.alert("Você já tem uma solicitação pendente neste grupo.");
+      window.alert(t("group_request_pending"));
     } else if (result !== "already_member") {
-      window.alert("Não foi possível enviar a solicitação. Tente novamente.");
+      window.alert(t("group_request_error"));
     }
     await load();
   };
@@ -334,8 +338,8 @@ export function GruposContent() {
             : <div style={{ width: 36, height: 36, borderRadius: "50%", backgroundColor: GOLD, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, fontWeight: 800, color: WHITE }}>{activeCompany.name[0]}</div>
           }
           <div>
-            <div style={{ fontSize: 11, fontWeight: 700, color: GOLD, letterSpacing: 0.5, textTransform: "uppercase" }}>Modo Empresa</div>
-            <div style={{ fontSize: 14, fontWeight: 800, color: NAVY }}>Grupos de {activeCompany.name}</div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: GOLD, letterSpacing: 0.5, textTransform: "uppercase" }}>{t("group_company_mode_label")}</div>
+            <div style={{ fontSize: 14, fontWeight: 800, color: NAVY }}>{t("group_company_groups_title", { name: activeCompany.name })}</div>
           </div>
         </div>
       )}
@@ -343,30 +347,30 @@ export function GruposContent() {
       {/* Header */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
         <div>
-          <h1 style={{ fontSize: 22, fontWeight: 900, color: NAVY, margin: "0 0 4px" }}>Grupos</h1>
+          <h1 style={{ fontSize: 22, fontWeight: 900, color: NAVY, margin: "0 0 4px" }}>{t("group_title")}</h1>
           <p style={{ fontSize: 14, color: MUTED, margin: 0 }}>
-            {activeCompany ? `Grupos em que ${activeCompany.name} participa` : "Comunidades de profissionais do vinho"}
+            {activeCompany ? t("group_company_sub", { name: activeCompany.name }) : t("group_communities_sub")}
           </p>
         </div>
         <button onClick={() => { if (!canCreateGroups) { setLockedCreate(true); return; } setShowCreate(true); }} style={{
           backgroundColor: GOLD, color: WHITE, fontWeight: 800, fontSize: 13,
           border: "none", borderRadius: 10, padding: "10px 18px", cursor: "pointer",
         }}>
-          + Criar grupo
+          {t("group_btn_create")}
         </button>
       </div>
 
       {/* DB error notice */}
       {dbError && (
         <div style={{ marginBottom: 16, backgroundColor: "#fff7ed", border: "1px solid #fdba74", borderRadius: 12, padding: "14px 18px", fontSize: 13, color: "#9a3412" }}>
-          <strong>⚠️ Tabela de grupos não encontrada.</strong> Execute a migração <code>migrations_v45_groups.sql</code> no Supabase SQL Editor para ativar os grupos.
+          <strong>{t("group_db_error")}</strong>
         </div>
       )}
 
       {/* Search */}
       <div style={{ display: "flex", alignItems: "center", gap: 8, backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 10, padding: "10px 14px", marginBottom: 14 }}>
         <svg width="16" height="16" fill="none" stroke={MUTED} strokeWidth="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar grupos..."
+        <input value={search} onChange={e => setSearch(e.target.value)} placeholder={t("group_search_placeholder")}
           style={{ border: "none", outline: "none", fontSize: 14, flex: 1, fontFamily: "inherit" }} />
       </div>
 
@@ -388,7 +392,7 @@ export function GruposContent() {
       {loading ? (
         <div style={{ textAlign: "center", padding: 80, color: MUTED }}>
           <div style={{ fontSize: 32, marginBottom: 8 }}>🍷</div>
-          Carregando grupos…
+          {t("group_loading")}
         </div>
       ) : (
         <>
@@ -396,7 +400,7 @@ export function GruposContent() {
           {filteredMine.length > 0 && (
             <div style={{ marginBottom: 28 }}>
               <h2 style={{ fontSize: 12, fontWeight: 800, color: MUTED, letterSpacing: 1, textTransform: "uppercase", margin: "0 0 12px" }}>
-                MEUS GRUPOS ({filteredMine.length})
+                {t("group_my_groups_header", { n: filteredMine.length })}
               </h2>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 14 }}>
                 {filteredMine.map(g => (
@@ -410,7 +414,7 @@ export function GruposContent() {
           {filteredExplore.length > 0 && (
             <div style={{ marginBottom: 28 }}>
               <h2 style={{ fontSize: 12, fontWeight: 800, color: MUTED, letterSpacing: 1, textTransform: "uppercase", margin: "0 0 12px" }}>
-                EXPLORAR ({filteredExplore.length})
+                {t("group_explore_header", { n: filteredExplore.length })}
               </h2>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 14 }}>
                 {filteredExplore.map(g => (
@@ -424,17 +428,17 @@ export function GruposContent() {
             <div style={{ textAlign: "center", padding: "60px 0", color: MUTED }}>
               <div style={{ fontSize: 40, marginBottom: 12 }}>🔍</div>
               <p style={{ fontSize: 15, fontWeight: 700, color: NAVY }}>
-                {search || activeCategory !== "Todos" ? "Nenhum grupo encontrado" : "Ainda não há grupos"}
+                {search || activeCategory !== "Todos" ? t("group_empty") : t("group_no_groups_yet")}
               </p>
               <p style={{ fontSize: 13 }}>
-                {search || activeCategory !== "Todos" ? "Tente outra busca ou categoria" : "Seja o primeiro a criar um grupo!"}
+                {search || activeCategory !== "Todos" ? t("group_try_other") : t("group_be_first")}
               </p>
               {!search && activeCategory === "Todos" && (
                 <button onClick={() => { if (!canCreateGroups) { setLockedCreate(true); return; } setShowCreate(true); }} style={{
                   marginTop: 16, padding: "10px 24px", backgroundColor: GOLD, color: WHITE,
                   border: "none", borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: "pointer",
                 }}>
-                  + Criar grupo
+                  {t("group_btn_create")}
                 </button>
               )}
             </div>
@@ -455,14 +459,14 @@ export function GruposContent() {
           <div style={{ backgroundColor: "#fff", borderRadius: 18, padding: 40, maxWidth: 380, width: "90%", textAlign: "center" }}
             onClick={e => e.stopPropagation()}>
             <div style={{ fontSize: 44, marginBottom: 16 }}>🔒</div>
-            <h3 style={{ fontSize: 18, fontWeight: 800, color: "#0d1b2a", marginBottom: 8 }}>Criar Grupos</h3>
+            <h3 style={{ fontSize: 18, fontWeight: 800, color: "#0d1b2a", marginBottom: 8 }}>{t("group_locked_title")}</h3>
             <p style={{ fontSize: 14, color: "#7a8494", marginBottom: 24, lineHeight: 1.6 }}>
-              A criação de grupos está disponível em planos que incluem a funcionalidade "Criar Grupos".
+              {t("group_locked_desc")}
             </p>
             <a href="/assinar" style={{ display: "inline-block", padding: "11px 28px", backgroundColor: "#c9a84c", color: "#0d1b2a", borderRadius: 10, fontWeight: 800, fontSize: 14, textDecoration: "none" }}>
-              Ver Planos
+              {t("group_locked_plans_btn")}
             </a>
-            <button onClick={() => setLockedCreate(false)} style={{ display: "block", margin: "12px auto 0", background: "none", border: "none", fontSize: 13, color: "#7a8494", cursor: "pointer" }}>Fechar</button>
+            <button onClick={() => setLockedCreate(false)} style={{ display: "block", margin: "12px auto 0", background: "none", border: "none", fontSize: 13, color: "#7a8494", cursor: "pointer" }}>{t("group_locked_close_btn")}</button>
           </div>
         </div>
       )}
@@ -471,6 +475,7 @@ export function GruposContent() {
 }
 
 export default function GruposPage() {
+  const { t } = useTranslation();
   return (
     <AppShell>
       <GruposContent />

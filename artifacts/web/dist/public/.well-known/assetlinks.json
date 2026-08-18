@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "br.com.ibhub",
+      "sha256_cert_fingerprints": [
+        "C1:3F:3E:73:72:23:D3:9B:DB:80:A1:25:76:F0:F5:47:C4:76:F6:D5:AE:D8:73:4E:F2:4A:5B:8A:3A:FB:A5:2D"
+      ]
+    }
+  }
+]
