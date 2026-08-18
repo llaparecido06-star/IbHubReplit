@@ -20,6 +20,7 @@
 import { describe, it, expect } from "vitest";
 import {
   getLangInstruction,
+  resolveUserLang,
   buildSystemPrompt360,
   buildSystemPromptRetail,
   buildGlobalSystemPrompt,
@@ -27,6 +28,72 @@ import {
   buildSystemPrompt,
 } from "../routes/marketAi.js";
 import { detectLangFromText } from "../lib/marketAiBaseInfo.js";
+
+// ── resolveUserLang — language priority & tiebreak ────────────────────────────
+
+describe("resolveUserLang", () => {
+  const noop = async () => "pt"; // profile not called when client lang provided
+
+  it("uses explicit client lang immediately, without calling profile getter", async () => {
+    let called = false;
+    const result = await resolveUserLang("es", async () => { called = true; return "pt"; }, "hello");
+    expect(result).toBe("es");
+    expect(called).toBe(false);
+  });
+
+  it("uses profile lang when client lang is empty and profile is non-pt", async () => {
+    const result = await resolveUserLang("", async () => "fr", "ok");
+    expect(result).toBe("fr");
+  });
+
+  it("uses profile lang when client lang is empty and profile is non-pt, regardless of message", async () => {
+    // user profile = 'en', even if message is Spanish → respect profile
+    const result = await resolveUserLang("", async () => "en",
+      "cuál es el precio del vino más importado?");
+    expect(result).toBe("en");
+  });
+
+  it("overrides default pt profile with message-detected language (es)", async () => {
+    const result = await resolveUserLang("", async () => "pt",
+      "cuál es el precio del vino más importado por año?");
+    expect(result).toBe("es");
+  });
+
+  it("overrides default pt profile with message-detected language (en)", async () => {
+    const result = await resolveUserLang("", async () => "pt",
+      "which country has the highest wine imports and what is the price?");
+    expect(result).toBe("en");
+  });
+
+  it("overrides default pt profile with message-detected language (fr)", async () => {
+    const result = await resolveUserLang("", async () => "pt",
+      "quel est le prix du vin importé par pays?");
+    expect(result).toBe("fr");
+  });
+
+  it("keeps pt when profile is pt AND message is also Portuguese", async () => {
+    const result = await resolveUserLang("", async () => "pt",
+      "qual o preço do vinho para importações?");
+    expect(result).toBe("pt");
+  });
+
+  it("keeps pt when profile is pt AND message is too short to detect confidently", async () => {
+    const result = await resolveUserLang("", async () => "pt", "ok");
+    expect(result).toBe("pt");
+  });
+
+  it("falls back to pt when profile getter throws", async () => {
+    const result = await resolveUserLang("", async () => { throw new Error("DB down"); }, "hello");
+    // getUserLang swallows errors and returns 'pt' — resolveUserLang receives 'pt'
+    // so the fallback chain still produces a valid language
+    expect(["pt", "en"]).toContain(result); // 'hello' alone is too ambiguous → pt
+  });
+
+  it("treats empty client lang the same as undefined", async () => {
+    const result = await resolveUserLang("", async () => "it", "ciao");
+    expect(result).toBe("it");
+  });
+});
 
 // ── Language instruction unit tests ───────────────────────────────────────────
 

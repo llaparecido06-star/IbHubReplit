@@ -374,6 +374,43 @@ async function getUserLang(userId: string): Promise<string> {
   }
 }
 
+/**
+ * Resolves the effective language for an AI response.
+ *
+ * Priority:
+ *   1. Explicit lang string sent by the client (highest trust — the app UI knows its locale).
+ *   2. Profile language fetched from the database.
+ *   3. Tiebreak: when the profile returns the default ("pt") AND the current
+ *      message is confidently detected as a different language, use the detected
+ *      language so the AI never silently ignores the user's actual language.
+ *
+ * @internal exported for unit tests only
+ */
+export async function resolveUserLang(
+  clientLang: string,
+  getProfileLang: () => Promise<string>,
+  messageText: string,
+): Promise<string> {
+  // 1. Client explicitly provided a language → use it.
+  if (clientLang) return clientLang;
+
+  // 2. Fetch the user's profile language (swallow errors — DB may be unavailable).
+  let profileLang = "pt";
+  try { profileLang = await getProfileLang(); } catch { /* default to pt */ }
+
+  // 3. If the profile is non-default, respect it unconditionally.
+  if (profileLang && profileLang !== "pt") return profileLang;
+
+  // 4. Profile is the default ("pt") — try to detect from the message.
+  //    detectLangFromText returns "" when confidence is too low (< 2 stopword hits).
+  const detected = detectLangFromText(messageText);
+  if (detected && detected !== "pt") {
+    return detected;
+  }
+
+  return profileLang || "pt";
+}
+
 /** @internal exported for unit tests only */
 export function buildSystemPrompt(filtros: SessionFiltros, paretoCtx: string, tableName: string, lang = "pt"): string {
   const pais      = filtros.pais ?? "Brasil";
@@ -2539,7 +2576,15 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     const history = session_id ? await loadHistory(session_id, userId) : [];
 
     // ── Idioma do usuário ────────────────────────────────────────────────────
-    const userLang = lang ?? await getUserLang(userId);
+    // Priority: 1) explicit lang from client  2) profile lang from DB
+    // Tiebreak: when profile returns the default ('pt') and the message is
+    // confidently detected as a different language, use the detected one so
+    // we never silently ignore the user's actual language preference.
+    const userLang = await resolveUserLang(
+      (lang ?? "").trim(),
+      () => getUserLang(userId),
+      question,
+    );
 
     let aiAnswer        = "";
     let usedTools       = false;
