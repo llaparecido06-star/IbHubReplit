@@ -1660,7 +1660,7 @@ export function AppShell({ children, onPostCreated }: { children: React.ReactNod
       </div>
 
       {/* ── Mini Chat Floating Widget (LinkedIn-style, desktop only, hidden on /app/mensagens) ── */}
-      {!isMobile && !location.startsWith("/app/mensagens") && (
+      {!isMobile && !location.startsWith("/app/mensagens") && !location.startsWith("/app/mercado-ia") && (
         <MiniChatPanel
           convs={miniChatConvs}
           pulseConvId={miniChatPulseId}
