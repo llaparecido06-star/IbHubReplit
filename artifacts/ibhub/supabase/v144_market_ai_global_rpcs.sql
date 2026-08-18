@@ -49,6 +49,22 @@ LANGUAGE sql IMMUTABLE AS $$
 $$;
 REVOKE ALL ON FUNCTION _mg_num(text) FROM PUBLIC;
 
+-- Decodificador de mês: "A - JAN".."L-DEZ" (A=1..L=12) ou numérico. Lixo → NULL.
+CREATE OR REPLACE FUNCTION _mg_mes(v text) RETURNS int
+LANGUAGE plpgsql IMMUTABLE AS $$
+DECLARE
+  s text := upper(trim(coalesce(v, '')));
+  c int;
+BEGIN
+  IF s = '' THEN RETURN NULL; END IF;
+  c := ascii(s);
+  IF c >= 65 AND c <= 76 THEN RETURN c - 64; END IF;
+  RETURN CASE WHEN s ~ '^[0-9]{1,2}$' AND s::int BETWEEN 1 AND 12 THEN s::int ELSE NULL END;
+EXCEPTION WHEN others THEN
+  RETURN NULL;
+END $$;
+REVOKE ALL ON FUNCTION _mg_mes(text) FROM PUBLIC;
+
 -- ── market_global_pareto ─────────────────────────────────────────────────────
 -- Ranking de países de origem (share do FOB) para um país base / direção.
 CREATE OR REPLACE FUNCTION market_global_pareto(
@@ -144,8 +160,8 @@ BEGIN
              _mg_num(("CX9L")::text)    AS cx
       FROM market_global
       WHERE ($1 IS NULL OR ("ANO")::int = $1)
-        AND ($2 IS NULL OR ("MÊS")::int >= $2)
-        AND ($3 IS NULL OR ("MÊS")::int <= $3)
+        AND ($2 IS NULL OR _mg_mes(("MÊS")::text) >= $2)
+        AND ($3 IS NULL OR _mg_mes(("MÊS")::text) <= $3)
         AND (%s)
     ), agg AS (
       SELECT ent, SUM(fob) AS fob, SUM(cx) AS cx FROM base GROUP BY ent

@@ -1,0 +1,224 @@
+/**
+ * marketAiBaseInfo.ts — Perfil e cobertura temporal de cada base da IA de Mercado.
+ *
+ * - BASE_PROFILE: o que cada base contém (dimensões e métricas reais, verificadas
+ *   coluna a coluna no Supabase).
+ * - getBaseCoverage(): último ANO e último MÊS carregados (cache em memória, 6 h).
+ * - buildBaseIntro(): mensagem de boas-vindas exibida ao abrir um chat da base.
+ * - buildCoverageNote(): bloco injetado no system prompt para blindar respostas
+ *   sobre período disponível e cálculo de preço médio.
+ */
+
+import { createClient } from "@supabase/supabase-js";
+
+const supabaseAdmin = createClient(
+  process.env.EXPO_PUBLIC_SUPABASE_URL ?? "",
+  process.env.SUPABASE_SERVICE_ROLE_KEY ?? "",
+);
+
+// ── Colunas de período por tabela (verificadas no banco) ─────────────────────
+// mes: valores no formato "A - JAN" / "E-MAI" — a letra (A..L) dá o nº do mês.
+const COVERAGE_CFG: Record<string, { ano: string; mes: string | null }> = {
+  market_global:         { ano: "ANO",  mes: "MÊS" },
+  market_brasil_imports: { ano: "ANO",  mes: "MÊS" },
+  EXP_BRASIL:            { ano: "ANO",  mes: "MES" },
+  EXP_ARGENTINA:         { ano: "ANO",  mes: "Data" },  // col "Data" contém "F - JUN"
+  EXP_CHILE:             { ano: "YER",  mes: "MONTH" },
+  EXP_URUGUAI:           { ano: "ANO",  mes: "MÊS" },
+  IMP_COLOMBIA:          { ano: "ANO",  mes: "MES" },
+  IMP_EQUADOR:           { ano: "ANO",  mes: "MES" },
+  IMP_MEXICO:            { ano: "Ano",  mes: "Mês" },
+  IMP_PANAMA:            { ano: "ANO",  mes: "MÊS" },
+  IMP_PERU:              { ano: "ANO",  mes: "MÊS" },
+  IMP_REPDOMINICANA:     { ano: "ANO",  mes: "MÊS" },
+  // wine_imports: catálogo sem período — sem cobertura
+};
+
+const MES_NOMES = ["", "janeiro", "fevereiro", "março", "abril", "maio", "junho",
+  "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+
+export interface BaseCoverage {
+  anoMin: number | null;
+  anoMax: number | null;
+  ultimoMes: number | null;       // 1-12
+  ultimoMesNome: string | null;   // "junho"
+}
+
+const coverageCache = new Map<string, { at: number; data: BaseCoverage }>();
+const COVERAGE_TTL_MS = 6 * 60 * 60 * 1000; // 6 h
+
+/** Converte "A - JAN" / "E-MAI" / "L-DEZ" → nº do mês via letra A..L. */
+function parseMesLetter(raw: unknown): number | null {
+  const s = String(raw ?? "").trim().toUpperCase();
+  if (!s) return null;
+  const c = s.charCodeAt(0);
+  if (c >= 65 && c <= 76) return c - 64; // A=1 .. L=12
+  const n = parseInt(s, 10);
+  return n >= 1 && n <= 12 ? n : null;
+}
+
+export async function getBaseCoverage(tableName: string): Promise<BaseCoverage> {
+  const cached = coverageCache.get(tableName);
+  if (cached && Date.now() - cached.at < COVERAGE_TTL_MS) return cached.data;
+
+  const empty: BaseCoverage = { anoMin: null, anoMax: null, ultimoMes: null, ultimoMesNome: null };
+  const cfg = COVERAGE_CFG[tableName];
+  if (!cfg) return empty;
+
+  try {
+    const [maxRes, minRes] = await Promise.all([
+      supabaseAdmin.from(tableName as any).select(`"${cfg.ano}"`).order(cfg.ano, { ascending: false }).limit(50),
+      supabaseAdmin.from(tableName as any).select(`"${cfg.ano}"`).order(cfg.ano, { ascending: true }).limit(50),
+    ]);
+    const parseAnos = (rows: any[] | null) =>
+      (rows ?? []).map(r => parseInt(String(r[cfg.ano]).trim(), 10)).filter(n => n >= 2000 && n <= 2100);
+    const maxAnos = parseAnos(maxRes.data as any[]);
+    const minAnos = parseAnos(minRes.data as any[]);
+    const anoMax = maxAnos.length ? Math.max(...maxAnos) : null;
+    const anoMin = minAnos.length ? Math.min(...minAnos) : null;
+
+    let ultimoMes: number | null = null;
+    if (cfg.mes && anoMax) {
+      // Letra A..L ordena igual ao mês → order desc dá o último mês carregado.
+      const { data } = await supabaseAdmin
+        .from(tableName as any)
+        .select(`"${cfg.mes}"`)
+        .in(cfg.ano, [anoMax, String(anoMax)] as any)
+        .order(cfg.mes, { ascending: false })
+        .limit(1);
+      ultimoMes = parseMesLetter((data as any[])?.[0]?.[cfg.mes]);
+    }
+
+    const result: BaseCoverage = {
+      anoMin, anoMax, ultimoMes,
+      ultimoMesNome: ultimoMes ? MES_NOMES[ultimoMes] : null,
+    };
+    coverageCache.set(tableName, { at: Date.now(), data: result });
+    return result;
+  } catch {
+    return empty;
+  }
+}
+
+// ── Perfil de cada base (dimensões e métricas REAIS — não inventar) ──────────
+export interface BaseProfile {
+  descricao: string;
+  dimensoes: string[];
+  metricas: string[];
+  observacoes?: string;
+  /** Fórmula do preço médio da caixa (default: FOB US$ ÷ caixas 9L). */
+  precoFormula?: string;
+}
+
+export const BASE_PROFILE: Record<string, BaseProfile> = {
+  market_brasil_imports: {
+    descricao: "Importações de vinho do Brasil, embarque a embarque (fonte aduaneira).",
+    dimensoes: ["ano", "mês", "NCM (descrição)", "país de origem", "país de aquisição", "continente", "marca", "uva", "tipo", "região", "subregião", "segmentação de preço (FOB/C9L)", "provável distribuidor", "tipo de espumante"],
+    metricas: ["FOB US$", "caixas 9L (C9L)", "garrafas", "litros", "preço médio US$/C9L"],
+  },
+  market_global: {
+    descricao: "Base global consolidada: fluxos de importação e exportação de vinho de 60+ países base.",
+    dimensoes: ["ano", "mês", "país base", "direção (importação/exportação)", "código e descrição HTS", "país de origem"],
+    metricas: ["FOB US$", "caixas 9L (CX9L)", "preço médio US$/C9L"],
+    observacoes: "Sem marca, uva, região ou importador — para esses detalhes use as bases dedicadas por país.",
+  },
+  EXP_BRASIL: {
+    descricao: "Exportações de vinho do Brasil, embarque a embarque.",
+    dimensoes: ["ano", "mês", "tipo", "país de destino", "porto", "estado", "segmentação de preço"],
+    metricas: ["FOB US$", "caixas 9L (CX-9L)", "preço médio US$/C9L"],
+  },
+  EXP_ARGENTINA: {
+    descricao: "Exportações de vinho da Argentina, embarque a embarque.",
+    dimensoes: ["ano", "mês", "exportador", "país de destino", "tipo", "marca", "segmentação de preço"],
+    metricas: ["FOB US$", "caixas 9L (C9L)", "preço médio US$/C9L"],
+  },
+  EXP_CHILE: {
+    descricao: "Exportações de vinho do Chile, embarque a embarque.",
+    dimensoes: ["ano", "mês", "exportador", "destino", "tipo", "uva", "cor", "marca", "segmentação de valor"],
+    metricas: ["FOB US$", "caixas 9L (C9L)", "preço médio US$/C9L"],
+  },
+  EXP_URUGUAI: {
+    descricao: "Exportações de vinho do Uruguai, embarque a embarque.",
+    dimensoes: ["ano", "mês", "exportador", "país de destino", "tipo", "segmentação de preço"],
+    metricas: ["FOB US$", "caixas 9L (C9L)", "preço médio US$/C9L"],
+  },
+  IMP_COLOMBIA: {
+    descricao: "Importações de vinho da Colômbia, embarque a embarque.",
+    dimensoes: ["ano", "mês", "importador", "fornecedor", "país de origem", "país de procedência", "tipo"],
+    metricas: ["FOB US$", "CIF US$", "caixas 9L (CXS-9L)", "preço médio US$/C9L"],
+  },
+  IMP_EQUADOR: {
+    descricao: "Importações de vinho do Equador, embarque a embarque.",
+    dimensoes: ["ano", "mês", "importador", "fornecedor", "país de origem", "tipo", "marca"],
+    metricas: ["FOB US$", "CIF US$", "caixas 9L (C9L)", "preço médio US$/C9L"],
+  },
+  IMP_MEXICO: {
+    descricao: "Importações de vinho do México, embarque a embarque.",
+    dimensoes: ["ano", "mês", "importador", "fornecedor", "país de origem", "tipo"],
+    metricas: ["CIF US$ (esta base usa CIF, não FOB)", "caixas 9L (CXS-9L)", "preço médio US$/C9L"],
+    precoFormula: "CIF US$ ÷ caixas 9L (esta base não tem FOB)",
+  },
+  IMP_PANAMA: {
+    descricao: "Importações de vinho do Panamá, embarque a embarque.",
+    dimensoes: ["ano", "mês", "importador", "fornecedor", "país de origem", "país de procedência", "tipo"],
+    metricas: ["FOB US$", "CIF US$", "caixas 9L (CXS-9L)", "preço médio US$/C9L"],
+  },
+  IMP_PERU: {
+    descricao: "Importações de vinho do Peru, embarque a embarque.",
+    dimensoes: ["ano", "mês", "importador", "fornecedor", "país de origem", "marca", "tipo"],
+    metricas: ["FOB US$", "CIF US$", "caixas 9L (CX-9L)", "preço médio US$/C9L"],
+  },
+  IMP_REPDOMINICANA: {
+    descricao: "Importações de vinho da República Dominicana, embarque a embarque.",
+    dimensoes: ["ano", "mês", "importador", "fornecedor", "país de origem", "tipo", "cor"],
+    metricas: ["FOB US$", "CIF US$", "caixas 9L (CXS-9L)", "preço médio US$/C9L"],
+  },
+  wine_imports: {
+    descricao: "Catálogo de marcas importadas/exportadas por país (sem valores nem período).",
+    dimensoes: ["marca", "importador", "exportador", "país de origem", "direção (importação/exportação)"],
+    metricas: [],
+    observacoes: "Base de catálogo: não contém FOB, volume nem ano.",
+  },
+};
+
+/** Mensagem de boas-vindas exibida quando o usuário abre o chat de uma base. */
+export function buildBaseIntro(tableName: string, label: string, cov: BaseCoverage): string {
+  const p = BASE_PROFILE[tableName];
+  if (!p) return `Base **${label}** pronta para consulta. Pergunte à vontade!`;
+  const linhas: string[] = [];
+  linhas.push(`👋 Você está consultando a base **${label}**.`);
+  linhas.push("");
+  linhas.push(p.descricao);
+  linhas.push("");
+  linhas.push(`**O que dá para perguntar:** ${p.dimensoes.join(", ")}.`);
+  if (p.metricas.length) linhas.push(`**Métricas:** ${p.metricas.join(", ")}.`);
+  if (cov.anoMax) {
+    const mesTxt = cov.ultimoMesNome ? `${cov.ultimoMesNome} de ${cov.anoMax}` : `${cov.anoMax}`;
+    const inicio = cov.anoMin && cov.anoMin !== cov.anoMax ? ` (histórico desde ${cov.anoMin})` : "";
+    linhas.push(`**📅 Atualizada até:** ${mesTxt}${inicio}.`);
+  }
+  if (p.observacoes) linhas.push(`ℹ️ ${p.observacoes}`);
+  return linhas.join("\n");
+}
+
+/** Bloco injetado no system prompt: cobertura + regras de blindagem. */
+export function buildCoverageNote(tableName: string, cov: BaseCoverage): string {
+  const p = BASE_PROFILE[tableName];
+  const linhas: string[] = ["", "COBERTURA DA BASE (fatos verificados — NUNCA contradiga isto):"];
+  if (cov.anoMax) {
+    const mesTxt = cov.ultimoMesNome ? `${cov.ultimoMesNome}/${cov.anoMax}` : String(cov.anoMax);
+    linhas.push(`• Dados carregados até ${mesTxt}${cov.anoMin ? ` (início: ${cov.anoMin})` : ""}. Se perguntarem por período posterior, diga claramente que a base ainda não tem esses dados — não estime.`);
+    if (cov.ultimoMes) linhas.push(`• O último ano (${cov.anoMax}) é PARCIAL (até o mês ${cov.ultimoMes}); avise isso ao comparar anos.`);
+  }
+  if (p) {
+    linhas.push(`• Dimensões disponíveis: ${p.dimensoes.join(", ")}.`);
+    if (p.metricas.length) linhas.push(`• Métricas disponíveis: ${p.metricas.join(", ")}.`);
+    linhas.push("• Se perguntarem por uma dimensão que NÃO está na lista acima, diga que esta base não tem essa informação (e indique qual base tem, se souber).");
+    if (p.observacoes) linhas.push(`• ${p.observacoes}`);
+  }
+  if (!p || p.metricas.length) {
+    const formula = p?.precoFormula ?? "FOB US$ ÷ caixas 9L (US$/C9L)";
+    linhas.push(`• Preço médio da caixa: SEMPRE ${formula}. Nunca use outra fórmula nem invente preços.`);
+  }
+  return linhas.join("\n");
+}

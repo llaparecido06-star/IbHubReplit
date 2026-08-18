@@ -27,6 +27,25 @@ END $$;
 REVOKE ALL ON FUNCTION _mkt_num(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION _mkt_num(text) TO service_role;
 
+-- ── Decodificador de mês ──────────────────────────────────────────────────────
+-- As colunas de mês usam letra: "A - JAN".."L-DEZ" (A=1..L=12). Aceita também
+-- valores numéricos ("5", "05"). Lixo → NULL (não filtra).
+CREATE OR REPLACE FUNCTION _mkt_mes(v text) RETURNS int
+LANGUAGE plpgsql IMMUTABLE AS $$
+DECLARE
+  s text := upper(trim(coalesce(v, '')));
+  c int;
+BEGIN
+  IF s = '' THEN RETURN NULL; END IF;
+  c := ascii(s);
+  IF c >= 65 AND c <= 76 THEN RETURN c - 64; END IF;  -- A..L → 1..12
+  RETURN CASE WHEN s ~ '^[0-9]{1,2}$' AND s::int BETWEEN 1 AND 12 THEN s::int ELSE NULL END;
+EXCEPTION WHEN others THEN
+  RETURN NULL;
+END $$;
+REVOKE ALL ON FUNCTION _mkt_mes(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION _mkt_mes(text) TO service_role;
+
 -- ── Executor genérico (até 6 filtros) ─────────────────────────────────────────
 -- p_filters: jsonb [ {"dim":"tipo","val":"TINTO"}, ... ]  (máx. 6 aplicados)
 -- p_mes_col NULL → base sem coluna de mês (filtro de mês ignorado)
@@ -74,7 +93,7 @@ BEGIN
   END IF;
 
   mes_where := CASE WHEN p_mes_col IS NULL THEN 'TRUE'
-    ELSE format('($2 IS NULL OR _mkt_num(%1$I::text)::int >= $2) AND ($3 IS NULL OR _mkt_num(%1$I::text)::int <= $3)', p_mes_col) END;
+    ELSE format('($2 IS NULL OR _mkt_mes(%1$I::text) >= $2) AND ($3 IS NULL OR _mkt_mes(%1$I::text) <= $3)', p_mes_col) END;
 
   RETURN QUERY EXECUTE format($q$
     WITH base AS (
@@ -228,8 +247,8 @@ BEGIN
       FROM market_brasil_imports
       WHERE ($1 IS NULL OR _mkt_num("ANO"::text)::int >= $1)
         AND ($2 IS NULL OR _mkt_num("ANO"::text)::int <= $2)
-        AND ($3 IS NULL OR _mkt_num("MÊS"::text)::int >= $3)
-        AND ($4 IS NULL OR _mkt_num("MÊS"::text)::int <= $4)
+        AND ($3 IS NULL OR _mkt_mes("MÊS"::text) >= $3)
+        AND ($4 IS NULL OR _mkt_mes("MÊS"::text) <= $4)
         AND ($5 IS NULL OR upper("DESCRICAO_NCM"::text) = ANY (SELECT upper(unnest($5))))
         AND (%2$s)
     ), agg AS (

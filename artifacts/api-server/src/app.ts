@@ -142,6 +142,10 @@ const UNAUTHED_EXACT_PATHS = new Set([
   "/stripe/webhook",
   "/email/unsubscribe",
   "/crash",
+  // IA de Mercado — metadados públicos (sem PII): opções de filtro e perfil
+  // das bases (o chat em si continua exigindo token + gate de admin).
+  "/market-ai/filters",
+  "/market-ai/base-info",
 ]);
 
 app.use("/api", (req: Request, res: Response, next: NextFunction) => {

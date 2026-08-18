@@ -277,6 +277,7 @@ function MercadoIAPageInner() {
   // Chat
   const [filtros, setFiltros]     = useState<Filtros | null>(null);
   const [messages, setMessages]   = useState<ChatMessage[]>([]);
+  const introSeqRef = useRef(0);
   const [question, setQuestion]   = useState("");
   const [sending, setSending]     = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -385,6 +386,7 @@ function MercadoIAPageInner() {
   }, [api, authedFetch]);
 
   const resetWizard = () => {
+    introSeqRef.current++; // descarta intro em voo da base anterior
     setStep(0); setSelectedBase(null); setSelectedDir(""); setSelectedProds(["Todos"]);
     setFiltros(null); setMessages([]); setSessionId(null); setShowHistory(false);
   };
@@ -395,6 +397,19 @@ function MercadoIAPageInner() {
     const source: "global" | "brasil" | undefined = selectedBase.key === "Global" ? "global" : "brasil";
     setFiltros({ pais: selectedBase.key, direcao: dir, periodo: "3", produtos: NO_PRODUCT_DIRS.has(dir) ? [] : (selectedProds.includes("Todos") ? [] : selectedProds), source });
     setStep(-1);
+    // Mensagem de boas-vindas: o que a base contém + última atualização.
+    // introSeqRef evita que uma resposta atrasada de uma base anterior apareça
+    // no chat de outra base (reset/reabertura do wizard durante o fetch).
+    const seq = ++introSeqRef.current;
+    const qs = source === "global" ? "source=global" : `pais=${encodeURIComponent(selectedBase.key)}&direcao=${encodeURIComponent(dir)}`;
+    authedFetch(`${api}/market-ai/base-info?${qs}`)
+      .then(r => r.json())
+      .then((d: any) => {
+        if (d?.intro && seq === introSeqRef.current) setMessages(prev => prev.length === 0
+          ? [{ id: "intro", role: "assistant", content: d.intro, suggestions: [] }]
+          : prev);
+      })
+      .catch(() => { /* o chat funciona sem a intro */ });
   };
 
   const dirs = selectedBase ? getDirections(apiDirecoes[selectedBase.key]) : [];

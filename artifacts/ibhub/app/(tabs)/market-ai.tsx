@@ -151,6 +151,7 @@ function MarketAIScreenInner() {
   const [credits, setCredits]       = useState<{ remaining: number; total: number } | null>(null);
   const [lowCredits, setLowCredits] = useState(false);
   const flatRef = useRef<FlatList>(null);
+  const introSeqRef = useRef(0);
 
   // ── Load filters on mount ────────────────────────────────────────────────────
   useEffect(() => {
@@ -298,10 +299,31 @@ function MarketAIScreenInner() {
       setStep(3);
     } else if (step === 3) {
       setStep(-1);
+      loadBaseIntro();
     }
   };
 
+  // Mensagem de boas-vindas: o que a base contém + última atualização.
+  // introSeqRef evita que uma resposta atrasada de uma base anterior apareça
+  // no chat de outra base (o usuário pode reiniciar o wizard no meio do fetch).
+  const loadBaseIntro = useCallback(async () => {
+    const seq = ++introSeqRef.current;
+    try {
+      const qs = filtros.source === "global"
+        ? "source=global"
+        : `pais=${encodeURIComponent(filtros.pais)}&direcao=${encodeURIComponent(filtros.direcao)}`;
+      const res  = await guardedFetch(`${API_URL}/market-ai/base-info?${qs}`);
+      const data = await res.json() as { intro?: string };
+      if (data.intro && seq === introSeqRef.current) {
+        setMessages(prev => prev.length === 0
+          ? [{ id: "intro", role: "assistant", content: data.intro!, suggestions: [] }]
+          : prev);
+      }
+    } catch { /* silencioso — o chat funciona sem a intro */ }
+  }, [filtros]);
+
   const resetWizard = () => {
+    introSeqRef.current++; // descarta intro em voo da base anterior
     setStep(0);
     setProdutos([]);
     setFiltros({ produtos: [], pais: "", direcao: "", periodo: "3" });

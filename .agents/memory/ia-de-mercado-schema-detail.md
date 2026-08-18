@@ -67,6 +67,12 @@ description: Nomes exatos de colunas, tipos SQL, casts necessários e RPCs de ca
 - RPCs: `market_global_pareto`, `market_global_filtered`, `market_global_time_series`, `market_global_world_ranking`, `market_global_world_time_series`, `market_global_entity_rank`, `market_global_last_period`
 - **A opção "Global" do wizard deve usar esta tabela — NÃO wine_imports**
 
+## Colunas de MÊS são codificadas por letra
+- Formato: `"A - JAN"`..`"L-DEZ"` (A=1..L=12), NÃO numérico — `::int` quebra e `_mkt_num` extrai lixo
+- Decodificar: `ascii(upper(trim(col))) - 64` (helpers `_mg_mes`/`_mkt_mes` em v144/v145)
+- Colunas por tabela: market_global/brasil/URUGUAI/PANAMA/PERU/REPDOM `"MÊS"`; EXP_BRASIL/COLOMBIA/EQUADOR `"MES"`; MEXICO `"Mês"`; CHILE `"MONTH"` (ano `"YER"`); ARGENTINA usa `"Data"` (contém "F - JUN")
+- Ordenar a coluna de mês desc (texto) dá o último mês corretamente (letra ordena igual ao mês)
+
 ## Padrão de cast numérico em RPCs
 ```sql
 -- Geral (possível vírgula decimal):

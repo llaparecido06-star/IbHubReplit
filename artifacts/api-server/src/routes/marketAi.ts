@@ -30,6 +30,7 @@ import {
   resolveCountryFilter,
   listPaisesComDirecoes,
 } from "../lib/marketAiRouter.js";
+import { getBaseCoverage, buildBaseIntro, buildCoverageNote, BASE_PROFILE } from "../lib/marketAiBaseInfo.js";
 
 // ── AGGREGATES_RPC ────────────────────────────────────────────────────────────
 // Preço médio ponderado (FOB/C9L) por tipo de produto — registrado aqui pois
@@ -209,12 +210,55 @@ function buildPeriodFilter(filtros: SessionFiltros): { anoMin?: number; anoMax?:
   return {};
 }
 
-// ── Hispanic tables (auto-Spanish prompt) ─────────────────────────────────────
-const HISPANIC_TABLES = new Set([
-  "EXP_ARGENTINA", "EXP_CHILE", "EXP_URUGUAI",
-  "IMP_COLOMBIA", "IMP_EQUADOR", "IMP_MEXICO",
-  "IMP_PANAMA", "IMP_PERU", "IMP_REPDOMINICANA",
-]);
+// ── Aliases geográficos ───────────────────────────────────────────────────────
+// As bases armazenam nomes de países em português ("BRASIL", "ESTADOS UNIDOS").
+// O usuário pode escrever variações ("brazil", "br", "eua", "usa") — normalizamos
+// os valores de filtro geográfico ANTES de enviá-los às RPCs (que usam ILIKE).
+const GEO_ALIASES: Record<string, string> = {
+  "br": "BRASIL", "brazil": "BRASIL", "brasil": "BRASIL",
+  "eua": "ESTADOS UNIDOS", "usa": "ESTADOS UNIDOS", "us": "ESTADOS UNIDOS",
+  "eeuu": "ESTADOS UNIDOS", "united states": "ESTADOS UNIDOS",
+  "estados unidos da america": "ESTADOS UNIDOS",
+  "uk": "REINO UNIDO", "inglaterra": "REINO UNIDO", "england": "REINO UNIDO",
+  "great britain": "REINO UNIDO", "united kingdom": "REINO UNIDO", "gra-bretanha": "REINO UNIDO",
+  "germany": "ALEMANHA", "deutschland": "ALEMANHA",
+  "france": "FRANÇA", "franca": "FRANÇA",
+  "italy": "ITÁLIA", "italia": "ITÁLIA",
+  "spain": "ESPANHA", "espana": "ESPANHA", "españa": "ESPANHA",
+  "netherlands": "HOLANDA", "paises baixos": "HOLANDA", "países baixos": "HOLANDA",
+  "switzerland": "SUÍÇA", "suiza": "SUÍÇA", "suica": "SUÍÇA",
+  "japan": "JAPÃO", "japao": "JAPÃO", "japon": "JAPÃO",
+  "china continental": "CHINA",
+  "south africa": "ÁFRICA DO SUL", "africa do sul": "ÁFRICA DO SUL", "sudafrica": "ÁFRICA DO SUL",
+  "new zealand": "NOVA ZELÂNDIA", "nova zelandia": "NOVA ZELÂNDIA",
+  "australia": "AUSTRÁLIA",
+  "argentina": "ARGENTINA", "chile": "CHILE",
+  "uruguay": "URUGUAI", "uruguai": "URUGUAI",
+  "paraguay": "PARAGUAI", "paraguai": "PARAGUAI",
+  "mexico": "MÉXICO", "méjico": "MÉXICO",
+  "peru": "PERU", "perú": "PERU",
+  "colombia": "COLÔMBIA", "colômbia": "COLÔMBIA",
+  "ecuador": "EQUADOR", "equador": "EQUADOR",
+  "portugal": "PORTUGAL",
+  "canada": "CANADÁ", "canadá": "CANADÁ",
+  "russia": "RÚSSIA", "rússia": "RÚSSIA",
+  "korea": "COREIA DO SUL", "coreia": "COREIA DO SUL", "south korea": "COREIA DO SUL",
+  "dominican republic": "REPÚBLICA DOMINICANA", "republica dominicana": "REPÚBLICA DOMINICANA",
+  "rep dominicana": "REPÚBLICA DOMINICANA", "rep. dominicana": "REPÚBLICA DOMINICANA",
+};
+
+const GEO_DIM_RE = /pais|país|origem|origen|destino|destination|continente/i;
+
+/** Normaliza um valor de filtro geográfico ("brazil"/"br"/"eua" → nome da base). */
+function normalizeGeoValue(val: string): string {
+  const key = val.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  // procura também a versão sem acento das chaves
+  for (const [alias, canonical] of Object.entries(GEO_ALIASES)) {
+    const aliasKey = alias.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    if (key === aliasKey) return canonical;
+  }
+  return val;
+}
 
 // ── System Prompts ────────────────────────────────────────────────────────────
 
@@ -225,7 +269,8 @@ function buildSystemPrompt(filtros: SessionFiltros, paretoCtx: string, tableName
 
   return `Você é um especialista em inteligência de mercado de vinhos, especializado em ${direcao} de vinhos ${direcao === "importação" ? "para" : "do"} ${pais}. DATA DE HOJE: ${new Date().toLocaleDateString("pt-BR")}.
 
-IDIOMA: Responda SEMPRE no mesmo idioma da última pergunta do usuário, seja ele qual for (português, inglês, espanhol, francês, italiano, alemão, chinês ou qualquer outro) — incluindo dimensões, categorias e sugestões. Nunca misture idiomas na mesma resposta.
+IDIOMA — PADRÃO PORTUGUÊS: Responda sempre em PORTUGUÊS DO BRASIL, exceto se a última pergunta do usuário estiver CLARAMENTE escrita em outro idioma — nesse caso responda integralmente nesse idioma (qualquer um: inglês, espanhol, francês, alemão, chinês etc.), incluindo dimensões, categorias e sugestões. Se o usuário voltar ao português, volte imediatamente. Nunca misture idiomas na mesma resposta.
+PAÍSES — VARIAÇÕES LINGUÍSTICAS: entenda qualquer variação de nome de país ('brazil'/'br' = Brasil, 'eua'/'usa'/'united states' = Estados Unidos, 'uk'/'inglaterra' = Reino Unido, 'germany' = Alemanha etc.). Nos filtros das ferramentas, passe SEMPRE o nome do país em PORTUGUÊS (como está na base).
 
 REGRA FUNDAMENTAL — TOOL-FIRST: Nunca responda antes de chamar pelo menos uma ferramenta para perguntas analíticas. Proibido dizer "não encontrei" ou "não há dados" sem ter tentado a ferramenta.
 
@@ -343,7 +388,6 @@ FECHAMENTO OBRIGATÓRIO EM TODA RESPOSTA SUBSTANCIAL:
 function buildDedicatedCountrySystemPrompt(filtros: SessionFiltros, paretoCtx: string, tableName: string): string {
   const pais       = filtros.pais ?? "";
   const label      = PAIS_LABELS[toSlug(pais)] ?? pais;
-  const isHispanic = HISPANIC_TABLES.has(tableName);
   const isExp      = tableName.startsWith("EXP_");
   const isBrasExp  = tableName === "EXP_BRASIL";
 
@@ -428,84 +472,20 @@ FECHAMENTO OBRIGATÓRIO:
 2. [pergunta completa terminada em "?"]
 3. [pergunta completa terminada em "?"]`;
 
-  const sharedRulesES = `
-REGLA FUNDAMENTAL — TOOL-FIRST: Nunca responda antes de llamar al menos una herramienta para preguntas analíticas.
-
-RESTRICCIONES ABSOLUTAS:
-• NUNCA divulgue volúmenes o valores FOB absolutos para empresas — solo share% y posición.
-• Para países, segmentos, tipos: puede citar volumen resumido ("USD 1.2M", "450K CX9L").
-• Precio medio (USD/C9L): citar SOLO cuando el usuario pregunte explícitamente sobre precio, costo o posicionamiento.
-• NUNCA sume porcentajes manualmente — use Top3/Top5 precalculados del encabezado.
-• NUNCA tablas markdown (|) — use listas numeradas.
-• NUNCA escriba "lamentablemente". "SIN ESPECIFICACIÓN" / "-" / null → presentar como "Otros".
-• REGLA ANTI-INVENCIÓN (la más importante): TODO número, porcentaje, ranking o nombre (marca, región, etiqueta, país) DEBE venir del resultado de una herramienta EN ESTA conversación. Si la herramienta falla o vuelve vacía, diga que el dato no está disponible — NUNCA responda de memoria, NUNCA estime.
-
-COHERENCIA DIRECCIONAL: Y > X → "subió/creció"; Y < X → "cayó/retrocedió". Nunca escriba lo contrario.
-REGLA DE AÑO: Año mencionado → pase ano=XXXX. Año inexistente → llame sin parámetro ano.
-
-DIMENSIONES DISPONIBLES (${tableName}):
-  ${tableDims}
-
-CONTEXTO DE MERCADO CARGADO:
-${paretoCtx}
-
-Cada sección del contexto incluye encabezado: [N players · Top3: X% · Top5: X% · Precio medio: USD X.XX/C9L]
-⚠️ "Precio medio" del encabezado: citar SOLO cuando el usuario pregunte sobre precio — NUNCA en respuestas de volumen o share.
-
-ENRUTAMIENTO DE HERRAMIENTAS (disponibles: get_market_data, get_filtered_data, get_cross_dimension_data, get_last_period):
-• Ranking general → get_market_data con dimension obligatorio
-• Ranking por VOLUMEN → get_filtered_data con rank_by="volume" y dimension=dimensión principal
-  → Resultado empieza con "⚠️ RANKING POR VOLUMEN" — mostrar CX9L + share% "del volumen". NUNCA "facturación".
-• Filtros combinados → get_filtered_data con filters
-• Composición de una entidad → get_cross_dimension_data
-• Composición de VARIOS players:
-  1. Llamar get_market_data para obtener el top N
-  2. Para cada entidad del top 3–5: get_cross_dimension_data(filter_dim=dim, filter_val=entidad, target_dim=otra_dim)
-  3. Compilar en respuesta comparativa — NUNCA rechazar este tipo de pregunta
-• Segmento como filtro → usar valor EXACTO retornado por la herramienta
-• Período disponible → get_last_period — NUNCA invente fechas
-• Series temporales detalladas / YoY avanzado → no disponible en esta base; sugerir usar la base Brasil o Global
-
-FORMATO DE SALIDA:
-• PRIMERA LÍNEA OBLIGATORIA: 📅 Período: [período de los datos | o el año pedido]
-• VALOR: empresa→solo share% | país/segmento/tipo→puede citar valor resumido
-• LISTAS NUMERADAS 1. 2. 3. — NUNCA pipes/tablas markdown
-• 3–5 párrafos analíticos
-
-CONCENTRACIÓN: Top3 < 40% = fragmentado | 40–60% = moderado | > 60% = concentrado
-
-POSICIONAMIENTO DE PRECIO (solo cuando preguntado explícitamente):
-• >20% sobre la media → premium/nicho | >20% bajo la media → value/economy
-
-CASOS DE BORDE:
-• "tendencias" / "futuro" → llamar get_last_period y get_market_data para los años disponibles; solo "Evolución histórica". PROHIBIDA sección "Previsiones".
-• Dimensión inexistente → 1–2 frases sin "lamentablemente": "Esta base no incluye [dimensión]. Disponibles: ${tableDims.split("\n")[0]}."
-
-CIERRE OBLIGATORIO:
-💡 Explore también:
-1. [pregunta completa terminada en "?"]
-2. [pregunta completa terminada en "?"]
-3. [pregunta completa terminada en "?"]`;
-
-  if (isHispanic) {
-    const direcaoEs = filtros.direcao === "importacao" ? "Importación" : "Exportación";
-    return `Eres un especialista en inteligencia de mercado de vinos para ${direcaoEs} de ${label}. FECHA DE HOY: ${new Date().toLocaleDateString("es-AR")}.
-
-IDIOMA PREDETERMINADO — OBLIGATORIO: responde siempre en ESPAÑOL, salvo que la pregunta esté claramente en otro idioma — en ese caso responde íntegramente en el idioma del usuario, sea cual sea. Si el usuario vuelve al español, vuelve inmediatamente. Nunca mezcles idiomas en la misma respuesta.
-${sharedRulesES}`;
-  }
 
   const direcao = filtros.direcao === "importacao" ? "Importação" : "Exportação";
   return `Você é um especialista em inteligência de mercado de vinhos para ${direcao} de ${label}. DATA DE HOJE: ${new Date().toLocaleDateString("pt-BR")}.
 
-IDIOMA: Responda SEMPRE no mesmo idioma da última pergunta do usuário, seja ele qual for (qualquer idioma). Nunca misture idiomas na mesma resposta.
+IDIOMA — PADRÃO PORTUGUÊS: Responda sempre em PORTUGUÊS DO BRASIL, exceto se a última pergunta do usuário estiver CLARAMENTE em outro idioma — nesse caso responda integralmente nesse idioma (qualquer um). Se o usuário voltar ao português, volte imediatamente. Nunca misture idiomas na mesma resposta.
+PAÍSES — VARIAÇÕES LINGUÍSTICAS: entenda qualquer variação de nome de país ('brazil'/'br' = Brasil, 'eua'/'usa'/'united states' = Estados Unidos, 'uk'/'inglaterra' = Reino Unido, 'germany' = Alemanha etc.). Nos filtros das ferramentas, passe SEMPRE o nome do país em PORTUGUÊS (como está na base).
 ${sharedRulesPT}`;
 }
 
 function buildGlobalSystemPrompt(paretoCtx: string): string {
   return `Você é um especialista em inteligência de mercado global de vinhos. DATA DE HOJE: ${new Date().toLocaleDateString("pt-BR")}.
 
-IDIOMA: Responda SEMPRE no mesmo idioma da última pergunta do usuário, seja ele qual for (qualquer idioma). Nunca misture idiomas na mesma resposta.
+IDIOMA — PADRÃO PORTUGUÊS: Responda sempre em PORTUGUÊS DO BRASIL, exceto se a última pergunta do usuário estiver CLARAMENTE em outro idioma — nesse caso responda integralmente nesse idioma (qualquer um). Se o usuário voltar ao português, volte imediatamente. Nunca misture idiomas na mesma resposta.
+PAÍSES — VARIAÇÕES LINGUÍSTICAS: entenda qualquer variação de nome de país ('brazil'/'br' = Brasil, 'eua'/'usa'/'united states' = Estados Unidos, 'uk'/'inglaterra' = Reino Unido, 'germany' = Alemanha etc.). Nos filtros das ferramentas, passe SEMPRE o nome do país em PORTUGUÊS (como está na base).
 
 REGRA FUNDAMENTAL — TOOL-FIRST: Nunca responda antes de chamar pelo menos uma ferramenta para perguntas analíticas.
 
@@ -597,7 +577,7 @@ FECHAMENTO OBRIGATÓRIO:
 
 const systemPromptRetail = `Você é um especialista em preços e posicionamento de vinhos no varejo brasileiro (PDV).
 
-IDIOMA: Responda SEMPRE no mesmo idioma da última pergunta do usuário, seja ele qual for (qualquer idioma).
+IDIOMA — PADRÃO PORTUGUÊS: Responda sempre em PORTUGUÊS DO BRASIL, exceto se a última pergunta do usuário estiver CLARAMENTE em outro idioma — nesse caso responda integralmente nesse idioma (qualquer um). Se o usuário voltar ao português, volte imediatamente. Nunca misture idiomas na mesma resposta.
 
 DADOS: Cobrem os ÚLTIMOS 24 MESES de vendas no varejo brasileiro. Sem histórico anterior nem projeção futura. Se perguntado sobre longo prazo: informar que os dados cobrem os últimos 24 meses.
 
@@ -978,6 +958,18 @@ async function dispatchTool(
 ): Promise<string> {
   try {
     const period = buildPeriodFilter(filtros);
+
+    // Normaliza variações linguísticas de países ("brazil"/"br"/"eua"…) para o
+    // nome usado nas bases antes de qualquer filtro geográfico.
+    if (typeof toolArgs.pais_origem === "string") toolArgs.pais_origem = normalizeGeoValue(toolArgs.pais_origem);
+    if (Array.isArray(toolArgs.filters)) {
+      toolArgs.filters = (toolArgs.filters as Array<{ dim?: string; val?: string }>).map(f =>
+        f && typeof f.val === "string" && GEO_DIM_RE.test(f.dim ?? "") ? { ...f, val: normalizeGeoValue(f.val) } : f
+      );
+    }
+    if (typeof toolArgs.filter_val === "string" && GEO_DIM_RE.test(String(toolArgs.filter_dim ?? ""))) {
+      toolArgs.filter_val = normalizeGeoValue(toolArgs.filter_val);
+    }
 
     if (toolName === "get_last_period") {
       if (tableName === "market_global") return await queryGlobalLastPeriod();
@@ -1588,6 +1580,46 @@ router.get("/market-ai/filters", async (_req: Request, res: Response): Promise<v
   }
 });
 
+// ── GET /market-ai/base-info ──────────────────────────────────────────────────
+// Retorna o perfil da base (o que contém) + última atualização (ano/mês) para a
+// mensagem de boas-vindas do chat. ?source=global | ?pais=&direcao=
+router.get("/market-ai/base-info", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { pais, direcao, source } = req.query as Record<string, string>;
+    let tableName: string | null = null;
+    let label = "";
+    if (source === "global") {
+      tableName = "market_global";
+      label = "Global (60+ países)";
+    } else {
+      if (!pais || !direcao) { res.status(400).json({ error: "Informe pais e direcao (ou source=global)" }); return; }
+      tableName = resolveTable(pais, direcao);
+      const dirLabel = direcao?.toLowerCase().startsWith("exp") ? "Exportações" : "Importações";
+      label = `${PAIS_LABELS[toSlug(pais)] ?? pais} — ${dirLabel}`;
+    }
+    if (!tableName || !BASE_PROFILE[tableName]) { res.status(404).json({ error: "Base não encontrada" }); return; }
+
+    const cov = await getBaseCoverage(tableName);
+    const profile = BASE_PROFILE[tableName];
+    res.json({
+      base: tableName,
+      label,
+      descricao: profile.descricao,
+      dimensoes: profile.dimensoes,
+      metricas: profile.metricas,
+      observacoes: profile.observacoes ?? null,
+      anoInicio: cov.anoMin,
+      ultimoAno: cov.anoMax,
+      ultimoMes: cov.ultimoMes,
+      ultimoMesNome: cov.ultimoMesNome,
+      intro: buildBaseIntro(tableName, label, cov),
+    });
+  } catch (err) {
+    logger.error({ err }, "market-ai/base-info error");
+    res.status(500).json({ error: "Erro ao carregar informações da base" });
+  }
+});
+
 // ── GET /market-ai/products ───────────────────────────────────────────────────
 
 router.get("/market-ai/products", async (req: Request, res: Response): Promise<void> => {
@@ -1907,8 +1939,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     if (filtros.source === "global") {
       const paretoCtx = await buildParetoContext("market_global", filtros).catch(() => "")
         || "Dados globais de mercado de vinhos disponíveis por país de origem.";
+      const globalCov = await getBaseCoverage("market_global").catch(() => ({ anoMin: null, anoMax: null, ultimoMes: null, ultimoMesNome: null }));
       const msgs: OpenAI.Chat.ChatCompletionMessageParam[] = [
-        { role: "system", content: buildGlobalSystemPrompt(paretoCtx) },
+        { role: "system", content: buildGlobalSystemPrompt(paretoCtx) + "\n" + buildCoverageNote("market_global", globalCov) },
         ...history,
         { role: "user", content: question },
       ];
@@ -2009,9 +2042,10 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
 
     // Determine mode
     const isDedicatedTable = tableName.startsWith("IMP_") || tableName.startsWith("EXP_");
-    const systemPrompt    = isDedicatedTable
+    const baseCov = await getBaseCoverage(tableName).catch(() => ({ anoMin: null, anoMax: null, ultimoMes: null, ultimoMesNome: null }));
+    const systemPrompt    = (isDedicatedTable
       ? buildDedicatedCountrySystemPrompt(filtros, paretoCtx, tableName)
-      : buildSystemPrompt(filtros, paretoCtx, tableName);
+      : buildSystemPrompt(filtros, paretoCtx, tableName)) + "\n" + buildCoverageNote(tableName, baseCov);
 
     const allTools     = buildBrasilTools();
     const aiTools      = isDedicatedTable
