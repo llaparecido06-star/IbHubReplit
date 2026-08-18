@@ -538,7 +538,7 @@ function PackageModal({ pkg, onClose, onSaved }: { pkg: IaCreditPackage | null; 
       ? await createIaPackage({ code, label, credits: cr, price_brl: pr, stripe_price_id: stripeId || null })
       : await updateIaPackage(pkg!.id, { label, credits: cr, price_brl: pr, stripe_price_id: stripeId || null, active });
     setSaving(false);
-    if (!ok) { setErr("Falha ao salvar. Verifique se a tabela ia_credit_packages existe (migração v143)."); return; }
+    if (!ok) { setErr("Falha ao salvar. Verifique se as migrações v142/v143 foram aplicadas no Supabase."); return; }
     onSaved();
     onClose();
   };
@@ -612,7 +612,7 @@ function PackagesTab() {
 
       {packages.length === 0 ? (
         <div style={{ backgroundColor: "#fff", border: `1px solid ${BORDER}`, borderRadius: 14, padding: 40, textAlign: "center", color: MUTED, fontSize: 13 }}>
-          Nenhum pacote cadastrado ainda. A tabela <code>ia_credit_packages</code> precisa da migração v143 aplicada no Supabase.
+          Nenhum pacote cadastrado ainda. Os pacotes IA vivem na tabela <code>credit_packages</code> — aplique as migrações v142/v143 no Supabase.
         </div>
       ) : (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: 16 }}>

@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { createClient } from "@supabase/supabase-js";
 import { resolveUserId } from "../lib/planCheck";
+import { addOneTimeIaCredits } from "../lib/creditUtils.js";
 
 const router = Router();
 
@@ -88,6 +89,126 @@ router.post("/sync", async (req, res) => {
   } catch (err) {
     req.log?.error({ err }, "RevenueCat sync error");
     res.status(500).json({ error: "Internal error during plan sync" });
+  }
+});
+
+// ── IA credit packs (consumíveis) ─────────────────────────────────────────────
+// Espelho do mapa no mobile (artifacts/ibhub/lib/revenuecat.tsx)
+const CREDIT_PACK_MAP: Record<string, number> = {
+  ibhub_credits_20:  20,
+  ibhub_credits_30:  30,
+  ibhub_credits_50:  50,
+  ibhub_credits_100: 100,
+  ibhub_credits_200: 200,
+};
+
+/**
+ * POST /api/revenuecat/grant-credits
+ *
+ * Chamado pelo iOS após a compra de um pacote consumível de créditos IA.
+ * Verifica a compra na RC v1 API, deduplica via credit_purchase_log
+ * (prefixo "rc_") e credita o saldo com addOneTimeIaCredits.
+ */
+router.post("/grant-credits", async (req, res) => {
+  const userId = await resolveUserId(req, res);
+  if (!userId) return;
+
+  const { productIdentifier, transactionId } = req.body as {
+    productIdentifier?: string;
+    transactionId?: string;
+  };
+
+  if (!productIdentifier || !transactionId) {
+    res.status(400).json({ error: "productIdentifier e transactionId são obrigatórios" });
+    return;
+  }
+
+  const credits = CREDIT_PACK_MAP[productIdentifier];
+  if (!credits) {
+    res.status(400).json({ error: "Produto de créditos desconhecido" });
+    return;
+  }
+
+  try {
+    // Verifica a compra server-side na RevenueCat v1 API
+    const rcUrl = `https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(userId)}`;
+    const rcRes = await fetch(rcUrl, {
+      headers: {
+        Authorization: `Bearer ${revenuecatSecretKey}`,
+        "Content-Type": "application/json",
+        "X-Platform": "ios",
+      },
+    });
+
+    if (!rcRes.ok) {
+      const body = await rcRes.text();
+      req.log?.warn({ status: rcRes.status, body }, "RevenueCat subscriber fetch failed (grant-credits)");
+      res.status(502).json({ error: "Falha ao verificar a compra com a RevenueCat" });
+      return;
+    }
+
+    const data = await rcRes.json() as {
+      subscriber: {
+        non_subscriptions?: Record<string, { id: string; purchase_date: string }[]>;
+      };
+    };
+
+    const purchases = data.subscriber.non_subscriptions?.[productIdentifier] ?? [];
+    // O transactionId enviado pelo cliente DEVE corresponder a uma compra real
+    // registrada na RevenueCat — sem isso, IDs forjados poderiam gerar créditos.
+    const matched = purchases.find((p) => p.id === transactionId);
+    if (!matched) {
+      req.log?.warn({ userId, productIdentifier, transactionId }, "grant-credits: transaction not found in RC purchases");
+      res.status(400).json({ error: "Compra não encontrada na RevenueCat" });
+      return;
+    }
+
+    // Deduplicação: prefixo "rc_" evita colisão com session IDs do Stripe
+    const dedupeId = `rc_${transactionId}`;
+    const { data: inserted, error: logErr } = await supabaseAdmin
+      .from("credit_purchase_log")
+      .upsert(
+        { checkout_session_id: dedupeId, user_id: userId },
+        { onConflict: "checkout_session_id", ignoreDuplicates: true },
+      )
+      .select("checkout_session_id");
+
+    if (logErr) {
+      req.log?.error({ error: logErr }, "grant-credits: purchase log insert failed");
+      res.status(500).json({ error: "Falha ao registrar a compra" });
+      return;
+    }
+
+    if (!inserted || inserted.length === 0) {
+      // Já creditado — idempotente
+      res.json({ ok: true, credits_granted: 0, already_processed: true });
+      return;
+    }
+
+    try {
+      await addOneTimeIaCredits(userId, credits);
+    } catch (grantErr) {
+      // Compensação: remove o registro para que uma nova tentativa possa creditar
+      await supabaseAdmin.from("credit_purchase_log").delete().eq("checkout_session_id", dedupeId);
+      req.log?.error({ err: grantErr, userId, dedupeId }, "grant-credits: balance update failed — log row rolled back");
+      res.status(500).json({ error: "Falha ao creditar. Tente novamente." });
+      return;
+    }
+
+    // Auditoria (coluna pode não existir pré-v143 — best-effort)
+    void supabaseAdmin
+      .from("credit_purchase_log")
+      .update({ ia_credits_granted: credits } as any)
+      .eq("checkout_session_id", dedupeId)
+      .then(({ error: e }) => {
+        if (e) req.log?.warn({ error: e.message }, "grant-credits: ia_credits_granted update failed");
+      });
+
+    req.log?.info({ userId, productIdentifier, credits }, "RevenueCat IA credits granted");
+    res.json({ ok: true, credits_granted: credits });
+  } catch (err) {
+    req.log?.error({ err }, "grant-credits error");
+    res.status(500).json({ error: "Erro interno ao creditar a compra" });
   }
 });
 

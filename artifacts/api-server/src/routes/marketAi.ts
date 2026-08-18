@@ -2033,24 +2033,23 @@ router.get("/market-ai/ia-packages", async (req: Request, res: Response): Promis
   const { data: userData, error: userErr } = await supabaseAdmin.auth.getUser(token);
   if (userErr || !userData.user) { res.status(401).json({ error: "Sessão inválida" }); return; }
 
-  // Try ia_credit_packages table first; fall back to static list if not deployed yet
-  let { data, error } = await supabaseAdmin
-    .from("ia_credit_packages" as any)
-    .select("id, code, label, credits, price_brl, sort_order, stripe_price_id")
+  // Fonte de verdade: credit_packages (pacotes IA têm ia_credits > 0)
+  const { data, error } = await supabaseAdmin
+    .from("credit_packages")
+    .select("id, label, ia_credits, price_brl, sort_order")
     .eq("active", true)
+    .gt("ia_credits", 0)
     .order("sort_order", { ascending: true });
 
-  // Column stripe_price_id may not exist yet (pre-v143 DB) — retry without it
-  if (error && /stripe_price_id/i.test(error.message ?? "")) {
-    ({ data, error } = await supabaseAdmin
-      .from("ia_credit_packages" as any)
-      .select("id, code, label, credits, price_brl, sort_order")
-      .eq("active", true)
-      .order("sort_order", { ascending: true }));
-  }
-
   if (!error && data && (data as any[]).length > 0) {
-    res.json(data);
+    res.json((data as any[]).map((p) => ({
+      id:         p.id,
+      code:       p.id,
+      label:      p.label,
+      credits:    p.ia_credits,
+      price_brl:  p.price_brl,
+      sort_order: p.sort_order,
+    })));
     return;
   }
 

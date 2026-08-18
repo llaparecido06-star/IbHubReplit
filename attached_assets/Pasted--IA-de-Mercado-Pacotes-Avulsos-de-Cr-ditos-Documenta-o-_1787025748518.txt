@@ -1,0 +1,504 @@
+# IA de Mercado — Pacotes Avulsos de Créditos
+
+> Documentação completa dos pacotes avulsos de créditos IA: definições, fluxo de compra, backend, banco de dados e administração.  
+> Atualizado em: agosto de 2026
+
+---
+
+## Índice
+
+1. [O que são os pacotes avulsos](#1-o-que-são-os-pacotes-avulsos)
+2. [Pacotes disponíveis](#2-pacotes-disponíveis)
+3. [Pool de créditos (ai_ia_credits)](#3-pool-de-créditos-ai_ia_credits)
+4. [Fluxo de compra — Web (Stripe)](#4-fluxo-de-compra--web-stripe)
+5. [Fluxo de compra — Mobile iOS (RevenueCat)](#5-fluxo-de-compra--mobile-ios-revenuecat)
+6. [Fluxo de compra — Mobile Android/outros (Stripe)](#6-fluxo-de-compra--mobile-androidoutros-stripe)
+7. [Backend — Rotas da API](#7-backend--rotas-da-api)
+8. [Webhook Stripe](#8-webhook-stripe)
+9. [RevenueCat — grant-credits](#9-revenuecat--grant-credits)
+10. [Banco de dados](#10-banco-de-dados)
+11. [Consumo de créditos](#11-consumo-de-créditos)
+12. [Administração](#12-administração)
+13. [Como adicionar um novo pacote](#13-como-adicionar-um-novo-pacote)
+14. [Arquivos relevantes](#14-arquivos-relevantes)
+
+---
+
+## 1. O que são os pacotes avulsos
+
+Pacotes avulsos são compras únicas (one-time) de créditos IA que somam ao saldo do usuário **além** da cota mensal do plano.
+
+Características:
+- Não substituem o plano — somam ao saldo existente
+- Não expiram mensalmente com a renovação do plano — têm validade de **1 ano** a partir da compra
+- Não se perdem quando o plano renova — o saldo remanescente permanece
+- Desconto progressivo por volume (quanto mais créditos, menor o preço por crédito)
+- Compra via **Stripe Checkout** (web e Android) ou **RevenueCat IAP** (iOS)
+
+---
+
+## 2. Pacotes disponíveis
+
+Definidos em: `artifacts/ibhub/supabase/v142_ia_credit_packages.sql`  
+Fonte de verdade em produção: tabela `credit_packages` no Supabase
+
+| ID | Label | Créditos IA | Preço (BRL) | Preço/crédito |
+|---|---|---|---|---|
+| `ia_20` | 20 Créditos IA | 20 | R$ 100,00 | R$ 5,00 |
+| `ia_30` | 30 Créditos IA | 30 | R$ 150,00 | R$ 5,00 |
+| `ia_50` | 50 Créditos IA | 50 | R$ 250,00 | R$ 5,00 |
+| `ia_100` | 100 Créditos IA | 100 | R$ 500,00 | R$ 5,00 |
+| `ia_200` | 200 Créditos IA | 200 | R$ 800,00 | R$ 4,00 |
+
+**Campos da tabela:**
+- `id` — identificador único do pacote (ex: `ia_20`)
+- `label` — nome exibido ao usuário
+- `ia_credits` — créditos IA adicionados ao saldo
+- `ai_credits` — créditos legados Busca IA (atualmente 0)
+- `revelation_credits` — créditos de revelação (atualmente 0)
+- `price_brl` — preço em centavos de real (ex: 10000 = R$ 100,00)
+- `active` — se o pacote está disponível para compra
+- `sort_order` — ordem de exibição
+
+**Pacotes históricos (desativados):**  
+Os pacotes antigos (`iniciante`, `basico`, `intermediario`, `avancado`, `profissional`, `elite`) existem na tabela mas estão com `active=false`. Usavam um modelo diferente com créditos de revelação separados.
+
+---
+
+## 3. Pool de créditos (ai_ia_credits)
+
+Tabela: `ai_ia_credits` (uma linha por usuário)
+
+| Campo | Significado |
+|---|---|
+| `credits_remaining` | Saldo atual disponível para uso |
+| `credits_total` | Cota mensal do plano (não inclui avulsos) |
+| `period_start` | Início do ciclo mensal atual |
+| `one_time_credits_expires_at` | Data de expiração dos créditos avulsos |
+
+**Como funciona a soma:**
+- A compra de um pacote chama `addOneTimeIaCredits` que incrementa `credits_remaining` sem alterar `credits_total`
+- A expiração é definida para 1 ano a partir da compra
+- O saldo remanescente é preservado mesmo quando o plano renova mensalmente
+- Se os créditos avulsos expirarem: apenas o crédito mensal do plano é mantido
+
+**Renovação mensal:**
+- `getOrCreateIaCredits` detecta quando `period_start` + 30 dias passou
+- Reseta `credits_remaining` = `credits_total` (cota do plano)
+- Créditos avulsos não-expirados são somados de volta
+
+---
+
+## 4. Fluxo de compra — Web (Stripe)
+
+**Componente:** `artifacts/web/src/components/CreditShopModal.tsx`  
+**Página de acesso:** `/mercado` → botão "Comprar Créditos"
+
+```
+Usuário clica "Comprar"
+    ↓
+GET /stripe/credit-packages          ← carrega os pacotes ativos
+    ↓
+Usuário seleciona um pacote
+    ↓
+POST /stripe/create-credit-checkout-session
+    body: { packageId: "ia_50" }
+    headers: Authorization: Bearer <supabase_token>
+    ↓
+API cria Stripe Checkout Session (one-time, BRL)
+    ↓
+Retorna { url: "https://checkout.stripe.com/..." }
+    ↓
+window.location.href = url           ← redireciona para o Stripe
+    ↓
+Usuário paga no Stripe
+    ↓
+Stripe envia webhook → POST /stripe/webhook
+    ↓
+checkout.session.completed
+    ↓
+addOneTimeIaCredits(userId, iaCredits)
+    ↓
+Créditos adicionados ao saldo
+```
+
+**O que a UI exibe:**
+- Lista de pacotes com label, créditos e preço em BRL
+- Informação: "Créditos não expiram mensalmente — somam ao seu saldo"
+- Botão "Comprar" por pacote
+
+---
+
+## 5. Fluxo de compra — Mobile iOS (RevenueCat)
+
+**Helper:** `artifacts/ibhub/lib/revenuecat.tsx` → `purchaseCreditPack(pkg)`  
+**Tela:** `artifacts/ibhub/app/credit-shop.tsx`
+
+⚠️ iOS usa RevenueCat IAP — obrigatório pela App Store. Stripe não é exibido no iOS.
+
+**Product IDs no App Store Connect / RevenueCat:**
+
+| RevenueCat Product ID | Créditos |
+|---|---|
+| `ibhub_credits_20` | 20 |
+| `ibhub_credits_30` | 30 |
+| `ibhub_credits_50` | 50 |
+| `ibhub_credits_100` | 100 |
+| `ibhub_credits_200` | 200 |
+
+Os preços ficam no App Store Connect — não são hardcoded no app.
+
+```
+Usuário clica "Comprar" (iOS)
+    ↓
+Purchases.purchasePackage(pkg)       ← RevenueCat SDK
+    ↓
+App Store processa o pagamento
+    ↓
+customerInfo.nonSubscriptions        ← busca última transação consumível
+    ↓
+GET supabase session token
+    ↓
+POST /api/revenuecat/grant-credits
+    body: { productIdentifier: "ibhub_credits_50", transactionId: "..." }
+    headers: Authorization: Bearer <supabase_token>
+    ↓
+Backend verifica a compra na RC v1 API
+    ↓
+Deduplica via credit_purchase_log (prefixo "rc_")
+    ↓
+addOneTimeIaCredits(userId, credits)
+    ↓
+Créditos adicionados ao saldo
+```
+
+---
+
+## 6. Fluxo de compra — Mobile Android/outros (Stripe)
+
+**Tela:** `artifacts/ibhub/app/credit-shop.tsx`
+
+No Android (e outros), o fluxo usa Stripe via WebBrowser:
+
+```
+Usuário clica "Comprar" (Android)
+    ↓
+POST ${API_URL}/stripe/create-credit-checkout-session
+    body: { packageId }
+    headers: Authorization: Bearer <supabase_token>
+    ↓
+Retorna { url }
+    ↓
+WebBrowser.openAuthSessionAsync(url) ← abre o Stripe no browser
+    ↓
+Usuário paga
+    ↓
+Stripe webhook → grant credits (igual ao fluxo web)
+```
+
+---
+
+## 7. Backend — Rotas da API
+
+Arquivo: `artifacts/api-server/src/routes/stripe.ts`
+
+### GET /stripe/credit-packages
+
+Retorna todos os pacotes ativos, ordenados por `sort_order`.
+
+```typescript
+// Campos retornados:
+{
+  id, label, ai_credits, revelation_credits,
+  ia_credits, price_brl, sort_order
+}
+```
+
+Não requer autenticação.
+
+### POST /stripe/create-credit-checkout-session
+
+Requer autenticação (Bearer token Supabase).
+
+```typescript
+// Body:
+{ packageId: string }
+
+// O que faz:
+// 1. Valida packageId
+// 2. Busca o pacote em credit_packages (active=true)
+// 3. Cria Stripe Checkout Session one-time em BRL
+// 4. Injeta metadata: credit_package_id, ia_credits, ai_credits, revelation_credits
+// 5. Retorna { url }
+```
+
+**Configuração do Stripe Checkout:**
+- `mode: "payment"` (one-time, não subscription)
+- `currency: "brl"`
+- `price_data`: criado inline a partir de `price_brl` — não usa stripe_price_id pre-criado
+- `metadata`: carrega os campos de crédito para o webhook processar
+- `success_url` e `cancel_url`: configurados para redirecionar de volta ao app
+
+---
+
+## 8. Webhook Stripe
+
+Arquivo: `artifacts/api-server/src/routes/stripe.ts`  
+Rota: `POST /stripe/webhook`
+
+### Eventos tratados para pacotes avulsos
+
+**`checkout.session.completed`** (pagamento síncrono):
+1. Verifica `metadata.credit_package_id` — se não tiver, ignora (é subscription, não pack)
+2. Lê `ia_credits`, `ai_credits`, `revelation_credits` do metadata
+3. Verifica/insere em `credit_purchase_log` com `checkout_session_id` — **idempotente**
+4. Chama `addOneTimeIaCredits(userId, iaCredits)` para creditar o saldo
+
+**`checkout.session.async_payment_succeeded`** (pagamento assíncrono/boleto):
+- Mesmo fluxo do evento acima
+
+**Deduplicação:**  
+A tabela `credit_purchase_log` tem constraint unique em `checkout_session_id`. Se o webhook disparar duas vezes, o segundo insert falha silenciosamente e os créditos não são adicionados duas vezes.
+
+---
+
+## 9. RevenueCat — grant-credits
+
+Arquivo: `artifacts/api-server/src/routes/revenuecat.ts`  
+Rota: `POST /api/revenuecat/grant-credits`
+
+Mapa de produtos → créditos (espelho do mobile):
+
+```typescript
+const CREDIT_PACK_MAP: Record<string, number> = {
+  ibhub_credits_20:  20,
+  ibhub_credits_30:  30,
+  ibhub_credits_50:  50,
+  ibhub_credits_100: 100,
+  ibhub_credits_200: 200,
+};
+```
+
+**Fluxo do endpoint:**
+1. Recebe `{ productIdentifier, transactionId }` com Bearer token
+2. Verifica se `productIdentifier` está no `CREDIT_PACK_MAP`
+3. Consulta a RC v1 API para verificar a compra em `non_subscriptions`
+4. Tenta inserir em `credit_purchase_log` com `checkout_session_id = "rc_" + transactionId`
+5. Se já existe (compra duplicada): retorna 200 sem creditar novamente
+6. Chama `addOneTimeIaCredits(userId, credits)` para creditar o saldo
+
+**Por que prefixo "rc_"?**  
+A tabela `credit_purchase_log` é compartilhada entre Stripe e RevenueCat. O prefixo garante que IDs do RevenueCat nunca colidam com IDs de sessão do Stripe.
+
+---
+
+## 10. Banco de dados
+
+### Tabela: credit_packages
+
+```sql
+id              TEXT PRIMARY KEY
+label           TEXT NOT NULL
+ai_credits      INTEGER DEFAULT 0
+revelation_credits INTEGER DEFAULT 0
+ia_credits      INTEGER DEFAULT 0
+price_brl       INTEGER NOT NULL  -- em centavos
+stripe_price_id TEXT             -- opcional, não usado ativamente
+sort_order      INTEGER DEFAULT 0
+active          BOOLEAN DEFAULT true
+created_at      TIMESTAMPTZ DEFAULT now()
+```
+
+**Seed atual** (v142_ia_credit_packages.sql):
+```sql
+INSERT INTO credit_packages (id, label, ia_credits, price_brl, sort_order, active) VALUES
+  ('ia_20',  '20 Créditos IA',  20,  10000, 1, true),
+  ('ia_30',  '30 Créditos IA',  30,  15000, 2, true),
+  ('ia_50',  '50 Créditos IA',  50,  25000, 3, true),
+  ('ia_100', '100 Créditos IA', 100, 50000, 4, true),
+  ('ia_200', '200 Créditos IA', 200, 80000, 5, true);
+```
+
+### Tabela: credit_purchase_log
+
+```sql
+id                  UUID PRIMARY KEY DEFAULT gen_random_uuid()
+user_id             UUID REFERENCES auth.users(id)
+credit_package_id   TEXT
+checkout_session_id TEXT UNIQUE NOT NULL  -- stripe session ID ou "rc_" + RC transaction ID
+ia_credits_granted  INTEGER DEFAULT 0
+ai_credits_granted  INTEGER DEFAULT 0
+revelation_credits_granted INTEGER DEFAULT 0
+credited_at         TIMESTAMPTZ DEFAULT now()
+```
+
+**Acesso:** service-role only (sem RLS para cliente).
+
+### Tabela: ai_ia_credits
+
+```sql
+id                          UUID PRIMARY KEY DEFAULT gen_random_uuid()
+user_id                     UUID UNIQUE REFERENCES auth.users(id)
+credits_remaining           INTEGER DEFAULT 0
+credits_total               INTEGER DEFAULT 0
+period_start                TIMESTAMPTZ DEFAULT now()
+one_time_credits_expires_at TIMESTAMPTZ
+created_at                  TIMESTAMPTZ DEFAULT now()
+updated_at                  TIMESTAMPTZ DEFAULT now()
+```
+
+### Tabela: ai_credit_usage_log
+
+```sql
+id          UUID PRIMARY KEY DEFAULT gen_random_uuid()
+user_id     UUID REFERENCES auth.users(id)
+credit_type TEXT              -- 'market_ia'
+credits_used INTEGER DEFAULT 1
+created_at  TIMESTAMPTZ DEFAULT now()
+```
+
+---
+
+## 11. Consumo de créditos
+
+Arquivo: `artifacts/api-server/src/lib/creditUtils.ts`
+
+**Custo:** 1 crédito por query na IA de Mercado.
+
+**Função:** `consumeIaCredit(userId)`
+1. Busca/cria `ai_ia_credits` do usuário
+2. Verifica se `credits_remaining > 0`
+3. Decrementa `credits_remaining`
+4. Insere em `ai_credit_usage_log` com `credit_type='market_ia'`
+
+**Onde é chamado no marketAi.ts:**
+- Após a primeira resposta válida do modelo (quando a IA efetivamente responde com dados)
+- Não consome crédito em mensagens que não geram output (erros internos)
+
+**Cotas mensais por plano** (fallback se `plans.ia_credits` não estiver configurado):
+
+| Plano | Créditos IA/mês |
+|---|---|
+| free | 5 |
+| profissional / basico / premium | 10 |
+| empresa / empresas / business | 30 |
+| executivo / exclusive | 80 |
+
+A tabela `plans` no Supabase pode sobrescrever esses valores via coluna `ia_credits`.
+
+**Referral bonus:**  
+Quando um usuário indicado se cadastra e converte, o usuário que indicou recebe +5 créditos IA via trigger definido em `v142_ia_credit_packages.sql`.
+
+---
+
+## 12. Administração
+
+### Painel admin web
+
+**Página:** `artifacts/web/src/pages/admin/AdminPlanBuilder.tsx`
+
+Funcionalidades:
+- Listar todos os pacotes (ativos e inativos)
+- Criar novo pacote (label, ia_credits, price_brl, sort_order)
+- Editar pacote existente
+- Ativar/desativar pacote
+- Deletar pacote
+
+Acesso: rota `/admin/creditos-mercado` → aba "Pacotes"
+
+### Rotas admin (API)
+
+Arquivo: `artifacts/api-server/src/routes/admin.ts`  
+Todas requerem `requireAdmin`.
+
+**GET /admin/ia-credits/overview**  
+Retorna visão geral de todos os usuários com seus saldos em `ai_ia_credits` + lista de pacotes incluindo `stripe_price_id`.
+
+**POST /admin/ia-credits/packages**  
+Cria novo pacote.
+```typescript
+// Body:
+{
+  id: string,
+  label: string,
+  ia_credits: number,
+  ai_credits?: number,
+  revelation_credits?: number,
+  price_brl: number,        // em centavos
+  stripe_price_id?: string,
+  active?: boolean,
+  sort_order?: number
+}
+```
+
+**PATCH /admin/ia-credits/packages/:id**  
+Atualiza pacote existente (mesmos campos, todos opcionais).
+
+### Ajuste manual de créditos (CRM mobile)
+
+Tela: `artifacts/ibhub/app/admin/crm.tsx`
+
+O admin pode ajustar o saldo de qualquer usuário diretamente. Backend em `admin.ts` — rota de ajuste manual de `ai_ia_credits`.
+
+---
+
+## 13. Como adicionar um novo pacote
+
+### Opção A — Pelo painel admin web
+
+1. Acessar `/admin/creditos-mercado` → aba "Pacotes"
+2. Clicar em "Novo Pacote"
+3. Preencher: label, créditos IA, preço em BRL, ordem
+4. Salvar — disponível imediatamente para compra
+
+### Opção B — Via migration SQL
+
+1. Criar nova migration em `artifacts/ibhub/supabase/`
+2. Inserir na tabela `credit_packages`:
+
+```sql
+INSERT INTO credit_packages (id, label, ia_credits, price_brl, sort_order, active)
+VALUES ('ia_500', '500 Créditos IA', 500, 150000, 6, true);
+```
+
+3. Aplicar no Supabase SQL Editor
+
+### Para iOS — etapas adicionais obrigatórias
+
+Para disponibilizar o pacote no iOS via RevenueCat IAP:
+
+1. **App Store Connect:** criar novo produto consumível com o ID `ibhub_credits_500`
+2. **RevenueCat Dashboard:** adicionar o produto ao offering "credit_packs"
+3. **Atualizar o mapa no mobile** (`artifacts/ibhub/lib/revenuecat.tsx`):
+```typescript
+const CREDIT_PACK_MAP: Record<string, number> = {
+  // ... existentes ...
+  ibhub_credits_500: 500,  // ← adicionar
+};
+```
+4. **Atualizar o mapa no backend** (`artifacts/api-server/src/routes/revenuecat.ts`):
+```typescript
+const CREDIT_PACK_MAP: Record<string, number> = {
+  // ... existentes ...
+  ibhub_credits_500: 500,  // ← adicionar
+};
+```
+5. Build e submit para review na App Store
+
+**Para Stripe (web + Android):** nenhuma etapa adicional — o preço é criado inline a partir de `price_brl`. Não é necessário criar um Price no Stripe Dashboard.
+
+---
+
+## 14. Arquivos relevantes
+
+| Arquivo | Responsabilidade |
+|---|---|
+| `artifacts/ibhub/supabase/v142_ia_credit_packages.sql` | Seed dos pacotes atuais + trigger de referral |
+| `artifacts/api-server/src/routes/stripe.ts` | GET /credit-packages, POST /create-session, webhook |
+| `artifacts/api-server/src/routes/revenuecat.ts` | POST /grant-credits (iOS) |
+| `artifacts/api-server/src/lib/creditUtils.ts` | Pool ai_ia_credits, consumeIaCredit, addOneTimeIaCredits |
+| `artifacts/api-server/src/routes/admin.ts` | Admin CRUD de pacotes e overview de créditos |
+| `artifacts/ibhub/app/credit-shop.tsx` | Tela de compra no mobile |
+| `artifacts/ibhub/lib/revenuecat.tsx` | purchaseCreditPack + mapa de produtos RC |
+| `artifacts/web/src/components/CreditShopModal.tsx` | Modal de compra na web |
+| `artifacts/web/src/pages/admin/AdminPlanBuilder.tsx` | Painel admin web de pacotes |

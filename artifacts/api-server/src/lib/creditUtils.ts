@@ -278,17 +278,18 @@ async function getBillingDayForUser(userId: string): Promise<number | null> {
 // Tabela: ai_ia_credits  |  credit_type: "market_ia"
 // Pool independente dos créditos de busca (ai_search_credits) e revelação (bi_reveal_credits).
 
+// Cotas mensais por plano (fallback quando plans.ia_credits não está configurado)
 const IA_CREDITS_PER_PLAN: Record<string, number> = {
-  gratuito:     3,
-  free:         3,
-  basico:       5,
-  profissional: 5,
+  gratuito:     5,
+  free:         5,
+  basico:       10,
+  profissional: 10,
   premium:      10,
-  empresa:      20,
-  empresas:     20,
-  business:     20,
-  executivo:    50,
-  exclusive:    50,
+  empresa:      30,
+  empresas:     30,
+  business:     30,
+  executivo:    80,
+  exclusive:    80,
 };
 
 async function getIaPlanCreditsForUser(userId: string): Promise<number> {
@@ -318,14 +319,14 @@ async function getIaPlanCreditsForUser(userId: string): Promise<number> {
 export async function getOrCreateIaCredits(userId: string): Promise<{
   credits_remaining: number;
   credits_total: number;
+  one_time_credits: number;
+  has_one_time_cols: boolean;
 }> {
   const { data: existing } = await supabaseAdmin
     .from("ai_ia_credits")
-    .select("credits_remaining, credits_total, period_start")
+    .select("*")
     .eq("user_id", userId)
-    .maybeSingle() as {
-      data: { credits_remaining: number; credits_total: number; period_start: string } | null;
-    };
+    .maybeSingle() as { data: Record<string, any> | null };
 
   const billingDay = await getBillingDayForUser(userId);
   const periodStart = currentPeriodStart(billingDay);
@@ -338,20 +339,38 @@ export async function getOrCreateIaCredits(userId: string): Promise<{
       credits_total:     total,
       period_start:      periodStart,
     });
-    return { credits_remaining: total, credits_total: total };
+    return { credits_remaining: total, credits_total: total, one_time_credits: 0, has_one_time_cols: false };
   }
 
-  // Reset period if it has changed
-  if (existing.period_start < periodStart) {
-    const total = await getIaPlanCreditsForUser(userId);
+  // Colunas de créditos avulsos podem ainda não existir (migração pendente)
+  const hasOneTimeCols = "one_time_credits" in existing;
+  let oneTime = hasOneTimeCols ? (existing.one_time_credits ?? 0) : 0;
+  const expiresAt = existing.one_time_credits_expires_at as string | null | undefined;
+  let remaining = existing.credits_remaining as number;
+
+  // Expiração dos créditos avulsos (validade de 1 ano): mantém só a cota do plano
+  if (hasOneTimeCols && oneTime > 0 && expiresAt && new Date(expiresAt) < new Date()) {
+    remaining = Math.max(0, remaining - oneTime);
+    oneTime = 0;
     await supabaseAdmin
       .from("ai_ia_credits")
-      .update({ credits_remaining: total, credits_total: total, period_start: periodStart, updated_at: new Date().toISOString() })
+      .update({ credits_remaining: remaining, one_time_credits: 0, one_time_credits_expires_at: null, updated_at: new Date().toISOString() } as any)
       .eq("user_id", userId);
-    return { credits_remaining: total, credits_total: total };
+    logger.info({ userId }, "creditUtils: one-time IA credits expired");
   }
 
-  return { credits_remaining: existing.credits_remaining, credits_total: existing.credits_total };
+  // Reset mensal: cota do plano + créditos avulsos não-expirados preservados
+  if (existing.period_start < periodStart) {
+    const total = await getIaPlanCreditsForUser(userId);
+    const newRemaining = total + oneTime;
+    await supabaseAdmin
+      .from("ai_ia_credits")
+      .update({ credits_remaining: newRemaining, credits_total: total, period_start: periodStart, updated_at: new Date().toISOString() })
+      .eq("user_id", userId);
+    return { credits_remaining: newRemaining, credits_total: total, one_time_credits: oneTime, has_one_time_cols: hasOneTimeCols };
+  }
+
+  return { credits_remaining: remaining, credits_total: existing.credits_total, one_time_credits: oneTime, has_one_time_cols: hasOneTimeCols };
 }
 
 /**
@@ -366,11 +385,29 @@ export async function consumeIaCredit(userId: string): Promise<{
   if (current.credits_remaining <= 0) {
     return { ok: false, credits_remaining: 0, credits_total: current.credits_total };
   }
-  const newRemaining = current.credits_remaining - 1;
-  await supabaseAdmin
-    .from("ai_ia_credits")
-    .update({ credits_remaining: newRemaining, updated_at: new Date().toISOString() })
-    .eq("user_id", userId);
+  let newRemaining = current.credits_remaining - 1;
+
+  // Preferência: RPC atômico (v143) — evita corrida entre chats simultâneos
+  const { data: rpcRemaining, error: rpcErr } = await supabaseAdmin
+    .rpc("consume_ia_credit" as any, { p_user_id: userId });
+
+  if (!rpcErr && typeof rpcRemaining === "number") {
+    if (rpcRemaining < 0) {
+      return { ok: false, credits_remaining: 0, credits_total: current.credits_total };
+    }
+    newRemaining = rpcRemaining;
+  } else {
+    // Fallback (função ainda não criada no banco): leitura-modificação-escrita
+    const update: Record<string, unknown> = { credits_remaining: newRemaining, updated_at: new Date().toISOString() };
+    // A cota mensal é consumida primeiro; avulsos só diminuem quando o saldo cai abaixo deles
+    if (current.has_one_time_cols && current.one_time_credits > newRemaining) {
+      update.one_time_credits = newRemaining;
+    }
+    await supabaseAdmin
+      .from("ai_ia_credits")
+      .update(update as any)
+      .eq("user_id", userId);
+  }
   // Fire-and-forget usage log (constraint allows 'market_ia' since v90)
   void supabaseAdmin
     .from("ai_credit_usage_log" as any)
@@ -387,11 +424,46 @@ export async function consumeIaCredit(userId: string): Promise<{
  */
 export async function addOneTimeIaCredits(userId: string, qty: number): Promise<void> {
   if (qty <= 0) return;
+  // Garante que a linha existe e processa expiração/reset pendentes
   const current = await getOrCreateIaCredits(userId);
-  await supabaseAdmin
+
+  // Preferência: RPC atômico (v143) — incremento sem corrida entre compras
+  const { error: rpcErr } = await supabaseAdmin
+    .rpc("grant_one_time_ia_credits" as any, { p_user_id: userId, p_qty: qty });
+
+  if (!rpcErr) {
+    logger.info({ userId, qty }, "creditUtils: one-time IA credits added (rpc)");
+    return;
+  }
+
+  // Fallback (função/colunas ainda não criadas no banco)
+  const expiresAt = new Date();
+  expiresAt.setFullYear(expiresAt.getFullYear() + 1);
+  const { error } = await supabaseAdmin
     .from("ai_ia_credits")
-    .update({ credits_remaining: current.credits_remaining + qty, updated_at: new Date().toISOString() })
+    .update({
+      credits_remaining:           current.credits_remaining + qty,
+      one_time_credits:            current.one_time_credits + qty,
+      one_time_credits_expires_at: expiresAt.toISOString(),
+      updated_at:                  new Date().toISOString(),
+    } as any)
     .eq("user_id", userId);
+
+  if (error && /one_time_credits/i.test(error.message ?? "")) {
+    const { error: legacyErr } = await supabaseAdmin
+      .from("ai_ia_credits")
+      .update({ credits_remaining: current.credits_remaining + qty, updated_at: new Date().toISOString() })
+      .eq("user_id", userId);
+    if (legacyErr) {
+      logger.error({ userId, error: legacyErr.message }, "creditUtils: failed to add one-time IA credits (legacy)");
+      throw new Error(legacyErr.message);
+    }
+    logger.warn({ userId }, "creditUtils: one_time_credits columns missing — applied legacy balance update");
+  } else if (error) {
+    logger.error({ userId, error: error.message }, "creditUtils: failed to add one-time IA credits");
+    throw new Error(error.message);
+  }
+
   logger.info({ userId, qty }, "creditUtils: one-time IA credits added");
 }
 

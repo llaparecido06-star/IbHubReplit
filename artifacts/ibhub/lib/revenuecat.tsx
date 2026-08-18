@@ -88,6 +88,71 @@ export async function syncRevenueCatPlan(): Promise<string> {
   return json.plan;
 }
 
+// ── IA credit packs (consumíveis, iOS) ────────────────────────────────────────
+// Espelho do mapa no backend (artifacts/api-server/src/routes/revenuecat.ts)
+export const CREDIT_PACK_MAP: Record<string, number> = {
+  ibhub_credits_20:  20,
+  ibhub_credits_30:  30,
+  ibhub_credits_50:  50,
+  ibhub_credits_100: 100,
+  ibhub_credits_200: 200,
+};
+
+/** Encontra o product ID do App Store para uma quantidade de créditos. */
+export function productIdForCredits(credits: number): string | null {
+  for (const [productId, c] of Object.entries(CREDIT_PACK_MAP)) {
+    if (c === credits) return productId;
+  }
+  return null;
+}
+
+/**
+ * Compra um pacote consumível de créditos IA via RevenueCat (iOS) e credita
+ * o saldo no backend via POST /api/revenuecat/grant-credits.
+ * Retorna a quantidade de créditos creditados.
+ * Lança erro com mensagem amigável em caso de falha (cancelamento incluso).
+ */
+export async function purchaseCreditPack(credits: number): Promise<number> {
+  const productId = productIdForCredits(credits);
+  if (!productId) throw new Error("Pacote de créditos indisponível no iOS.");
+
+  // Busca o pacote na offering "credit_packs" (fallback: qualquer offering)
+  const offerings = await Purchases.getOfferings();
+  const candidates = [
+    ...(offerings.all["credit_packs"]?.availablePackages ?? []),
+    ...(offerings.current?.availablePackages ?? []),
+  ];
+  const pkg = candidates.find((p) => p.product.identifier === productId);
+  if (!pkg) throw new Error("Pacote de créditos indisponível no momento.");
+
+  const { customerInfo } = await Purchases.purchasePackage(pkg);
+
+  // Última transação consumível deste produto
+  const txns = customerInfo.nonSubscriptionTransactions
+    .filter((t) => t.productIdentifier === productId)
+    .sort((a, b) => (a.purchaseDate < b.purchaseDate ? 1 : -1));
+  const transactionId = txns[0]?.transactionIdentifier;
+  if (!transactionId) throw new Error("Compra concluída, mas a transação não foi localizada.");
+
+  const { data: sessionData } = await supabase.auth.getSession();
+  const token = sessionData?.session?.access_token;
+  if (!token) throw new Error("Sessão expirada. Faça login novamente.");
+
+  const res = await fetch(`${API_URL}/api/revenuecat/grant-credits`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ productIdentifier: productId, transactionId }),
+  });
+  const json = await res.json() as { ok?: boolean; credits_granted?: number; error?: string };
+  if (!res.ok || !json.ok) {
+    throw new Error(json.error ?? "Compra registrada, mas houve erro ao creditar. Contate o suporte.");
+  }
+  return json.credits_granted ?? credits;
+}
+
 // ── Context / Provider ────────────────────────────────────────────────────────
 function useSubscriptionContext() {
   const qc = useQueryClient();

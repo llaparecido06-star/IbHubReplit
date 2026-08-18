@@ -1429,7 +1429,7 @@ router.get("/admin/ia-credits/overview", async (req: Request, res: Response): Pr
 
   const [creditsRes, packagesRes] = await Promise.all([
     supabaseAdmin.from("ai_ia_credits" as any).select("credits_remaining, credits_total"),
-    supabaseAdmin.from("ia_credit_packages" as any).select("*").order("sort_order"),
+    supabaseAdmin.from("credit_packages").select("*").order("sort_order"),
   ]);
 
   const rows = (creditsRes.data ?? []) as any[];
@@ -1440,11 +1440,23 @@ router.get("/admin/ia-credits/overview", async (req: Request, res: Response): Pr
   const high_credits   = rows.filter(r => r.credits_remaining > 20).length;
   const total_remaining = rows.reduce((s, r) => s + (r.credits_remaining ?? 0), 0);
 
+  // Normalize credit_packages rows to the shape the admin UI expects
+  const packages = ((packagesRes.data ?? []) as any[]).map((p) => ({
+    id:              p.id,
+    code:            p.id,
+    label:           p.label,
+    credits:         p.ia_credits ?? 0,
+    price_brl:       p.price_brl,
+    stripe_price_id: p.stripe_price_id ?? null,
+    sort_order:      p.sort_order ?? 0,
+    active:          p.active ?? false,
+  }));
+
   res.json({
     total_users,
     total_remaining,
     distribution: { zero: zero_credits, low: low_credits, medium: medium_credits, high: high_credits },
-    packages: packagesRes.data ?? [],
+    packages,
   });
 });
 
@@ -1460,8 +1472,18 @@ router.post("/admin/ia-credits/packages", async (req: Request, res: Response): P
   }
 
   const { data, error } = await supabaseAdmin
-    .from("ia_credit_packages" as any)
-    .insert({ code, label, credits, price_brl, sort_order: sort_order ?? 99, active: true, stripe_price_id: stripe_price_id || null })
+    .from("credit_packages")
+    .insert({
+      id: code,
+      label,
+      ia_credits: credits,
+      ai_credits: 0,
+      revelation_credits: 0,
+      price_brl,
+      sort_order: sort_order ?? 99,
+      active: true,
+      ...(stripe_price_id ? { stripe_price_id } : {}),
+    } as any)
     .select()
     .single();
 
@@ -1477,7 +1499,10 @@ router.patch("/admin/ia-credits/packages/:id", async (req: Request, res: Respons
   const allowed = ["label", "credits", "price_brl", "sort_order", "active", "stripe_price_id"];
   const updates: Record<string, unknown> = {};
   for (const key of allowed) {
-    if (req.body[key] !== undefined) updates[key] = req.body[key];
+    if (req.body[key] !== undefined) {
+      // Front-end field "credits" maps to credit_packages.ia_credits
+      updates[key === "credits" ? "ia_credits" : key] = req.body[key];
+    }
   }
 
   if (Object.keys(updates).length === 0) {
@@ -1486,8 +1511,8 @@ router.patch("/admin/ia-credits/packages/:id", async (req: Request, res: Respons
   }
 
   const { data, error } = await supabaseAdmin
-    .from("ia_credit_packages" as any)
-    .update(updates)
+    .from("credit_packages")
+    .update(updates as any)
     .eq("id", req.params.id)
     .select()
     .single();

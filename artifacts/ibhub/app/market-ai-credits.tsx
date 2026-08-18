@@ -18,6 +18,7 @@ import { useAuth } from "@/context/AuthContext";
 import { getCanonicalWebBaseUrl } from "@/utils/canonicalUrl";
 import { guardedFetch } from "@/services/api/_shared";
 import { API_URL } from "@/constants/backendConfig";
+import { purchaseCreditPack } from "@/lib/revenuecat";
 
 interface IaPackage {
   id: string;
@@ -84,13 +85,20 @@ export default function MarketAiCreditsScreen() {
     setBuying(pkg.id);
     setError(null);
     try {
-      const res = await guardedFetch(`${apiUrl}/stripe/create-ia-credit-checkout-session`, {
+      if (isIOS) {
+        // iOS: compra via RevenueCat (In-App Purchase consumível)
+        const granted = await purchaseCreditPack(pkg.credits);
+        Alert.alert("Sucesso", `${granted} créditos IA adicionados ao seu saldo!`);
+        load();
+        return;
+      }
+      const res = await guardedFetch(`${apiUrl}/stripe/create-credit-checkout-session`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${session.access_token}`,
         },
-        body: JSON.stringify({ packageId: pkg.code }),
+        body: JSON.stringify({ packageId: pkg.id }),
       });
       const data = await res.json() as { url?: string; error?: string };
       if (!res.ok || !data.url) {
@@ -100,8 +108,10 @@ export default function MarketAiCreditsScreen() {
       await WebBrowser.openAuthSessionAsync(data.url, `${webBase}/mercado`);
       // Refresh balance after returning from checkout
       setTimeout(load, 1500);
-    } catch {
-      Alert.alert("Erro", "Erro ao processar. Tente novamente.");
+    } catch (e: any) {
+      // Cancelamento do usuário no fluxo de compra não é um erro
+      if (e?.userCancelled) return;
+      Alert.alert("Erro", e?.message ?? "Erro ao processar. Tente novamente.");
     } finally {
       setBuying(null);
     }
@@ -172,15 +182,7 @@ export default function MarketAiCreditsScreen() {
           </Text>
         </View>
 
-        {/* iOS guard */}
-        {isIOS ? (
-          <View style={[styles.infoBox, { backgroundColor: "#fff7ed", borderColor: "#fed7aa" }]}>
-            <Feather name="smartphone" size={13} color="#ea580c" />
-            <Text style={[styles.infoText, { color: "#9a3412" }]}>
-              A compra de créditos avulsos não está disponível no aplicativo iOS. Acesse o ibhub pelo navegador para comprar créditos.
-            </Text>
-          </View>
-        ) : loading ? (
+        {loading ? (
           <View style={styles.loadingBox}>
             <ActivityIndicator color={colors.gold} />
             <Text style={[styles.loadingText, { color: colors.mutedForeground }]}>Carregando pacotes…</Text>

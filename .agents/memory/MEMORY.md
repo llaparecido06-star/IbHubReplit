@@ -38,4 +38,5 @@
 - [profiles.role vs is_admin](profiles-role-vs-is-admin.md) — profiles table uses `is_admin boolean`, not a `role text` column; code using `.select("role")` fails with column-not-found; always use `is_admin`.
 - [Artigos feature decisions](articles-feature.md) — migration numbering not sequential (v99!), cover-URL bucket allowlist, PATCH re-checks revoked permission, drafts only via API server.
 - [ibhub security hardening](ibhub-security-hardening.md) — session tokens → expo-secure-store (chunked, ~15.0.8 for SDK 54); social writes → API server (social.ts); global auth gate on /api with explicit public whitelist in app.ts.
+- [IA credit packs](ia-credit-packs.md) — credit_packages é a fonte de verdade; checkout único Stripe + RC grant-credits no iOS; expiry agregado 1 ano; RPCs atômicos v143; rollback do log em falha de grant.
 - [API server artifact paths routing](api-server-artifact-paths.md) — `paths` in artifact.toml controls what reaches Express in prod; anything missing is caught by the SPA static handler; diagnose via response headers.
