@@ -808,11 +808,11 @@ function buildBrasilTools(): OpenAI.Chat.ChatCompletionTool[] {
       type: "function",
       function: {
         name: "get_market_data",
-        description: "Busca o ranking Pareto de UMA dimensão para um período. Use para ranking, market share, top N, líderes de mercado. OBRIGATÓRIO especificar `dimension` com a dimensão solicitada (ex: 'marca', 'pais_origem', 'importador', 'tipo', 'segmento', etc.). Para market share por PAÍS DE ORIGEM use dimension='pais_origem'. Para ranking de MARCAS use dimension='marca'. Para ranking de IMPORTADORES use dimension='importador'.",
+        description: "Busca o ranking Pareto de UMA dimensão para um período. Use para ranking, market share, top N, líderes de mercado. OBRIGATÓRIO especificar `dimension` com a dimensão solicitada. ⚠️ BRASIL IMPORTAÇÃO: 'rotulo'=rótulos/marcas (MARCA COMPLETA — nome no rótulo) | 'produtor'=produtores/exportadores/vinícolas/bodegas (MARCA RELATORIO — empresa produtora) | 'distribuidor'=importadores/distribuidores no Brasil (PROVÁVEL DISTRIBUIDOR). Para ranking de RÓTULOS/VINHOS use dimension='rotulo'. Para ranking de PRODUTORES/EXPORTADORES use dimension='produtor'. Para ranking de DISTRIBUIDORES use dimension='distribuidor'. Para PAÍSES use dimension='pais_origem'. Para IMPORTADORES (bases dedicadas) use dimension='importador'.",
         parameters: {
           type: "object",
           properties: {
-            dimension:   { type: "string", enum: DIM_ENUM, description: "OBRIGATÓRIO. Dimensão a rankear. 'marca'=marcas, 'pais_origem'=países de origem, 'importador'=importadores, 'tipo'=tipos de produto, 'segmento'=segmentos de preço, etc." },
+            dimension:   { type: "string", enum: DIM_ENUM, description: "OBRIGATÓRIO. Dimensão a rankear. ⚠️ Brasil Importação: 'rotulo'=rótulos/vinhos (MARCA COMPLETA), 'produtor'=exportadores/vinícolas/bodegas (MARCA RELATORIO), 'distribuidor'=distribuidores brasileiros (PROVÁVEL DISTRIBUIDOR). Outras bases: 'marca'=marcas, 'importador'=importadores, 'exportador'=exportadores, 'pais_origem'=países de origem, 'tipo'=tipos de produto, 'segmento'=segmentos de preço." },
             ano:         { type: "integer", description: "Ano específico (omitir se não mencionado)" },
             mes:         { type: "integer", description: "Mês inicial 1–12" },
             mes_fim:     { type: "integer", description: "Mês final (padrão = mes)" },
@@ -1252,9 +1252,9 @@ async function dispatchTool(
         let { data, error } = await supabaseAdmin.rpc(dedRpc, params);
         if (error) return toolFailureMsg(error.message);
         if (!data || (data as any[]).length === 0) return emptyResultMsg();
-        // For brasil, use the resolved brasilDim; for others use toolArgs.dimension
-        const resolvedDim = (tableName === "market_brasil_imports" && (params as any).p_dimension)
-          ? String((params as any).p_dimension) : String(toolArgs.dimension ?? "");
+        // Use the original toolArgs.dimension as label — pre-normalization name
+        // (e.g. "produtor" not "marca") so the model sees the right context.
+        const resolvedDim = String(toolArgs.dimension ?? (params as any).p_dimension ?? "");
         let rows0 = tableName === "market_global" && /pais/i.test(resolvedDim)
           ? mergeCountryRows(data as any[]) : (data as any[]);
         return formatGenericResult(rows0, resolvedDim);
@@ -1506,10 +1506,11 @@ async function queryRetailStats(args: any): Promise<string> {
       .select(`${col},"PRECO RETAIL","GARRAFAS"`)
       .order("id", { ascending: true })
       .range(offset, offset + PAGE - 1);
-    if (args.categoria)   q = (q as any).ilike('"CATEGORIA"', args.categoria);
+    if (args.categoria)   q = (q as any).ilike('"CATEGORIA"',    args.categoria);
     if (args.pais_origem) q = (q as any).ilike('"PAIS DE ORIGEM"', `%${args.pais_origem}%`);
-    if (args.nac_imp)     q = (q as any).eq('"NAC / IMP"', args.nac_imp);
-    if (args.tipo)        q = (q as any).ilike('"TIPO"', args.tipo);
+    if (args.nac_imp)     q = (q as any).eq('"NAC / IMP"',       args.nac_imp);
+    if (args.tipo)        q = (q as any).ilike('"TIPO"',          args.tipo);
+    if (args.fabricante)  q = (q as any).ilike('"FABRICANTE"',    `%${args.fabricante}%`);
     const { data: page, error } = await q;
     if (error) return toolFailureMsg(error.message);
     if (!page || (page as any[]).length === 0) break;
@@ -1519,26 +1520,25 @@ async function queryRetailStats(args: any): Promise<string> {
   }
   if (allRows.length === 0) return emptyResultMsg();
 
-  // Aggregate by group
-  // PRECO RETAIL = valor total da linha (não por garrafa); preço correto = SUM(preco) / SUM(garrafas)
-  const groups = new Map<string, { totalPreco: number; totalGarrafas: number }>();
+  // Aggregate by group — média simples de PRECO RETAIL (unit price por linha).
+  // Nota: distorção possível por outliers de preço — a RPC v153 usa média ponderada
+  // por volume via SQL (_mkt_num) e é a fonte preferida quando disponível.
+  const groups = new Map<string, { precos: number[]; itens: number }>();
   for (const row of allRows) {
     const key = String(row[col.replace(/"/g, "")] ?? "Outros");
-    if (!groups.has(key)) groups.set(key, { totalPreco: 0, totalGarrafas: 0 });
+    if (!groups.has(key)) groups.set(key, { precos: [], itens: 0 });
     const g = groups.get(key)!;
-    const preco    = retailNum(row["PRECO RETAIL"]);
+    const p = retailNum(row["PRECO RETAIL"]);
+    if (!isNaN(p) && p > 0) g.precos.push(p);
     const garrafas = retailNum(row["GARRAFAS"]);
-    if (!isNaN(preco) && preco > 0 && !isNaN(garrafas) && garrafas > 0) {
-      g.totalPreco    += preco;
-      g.totalGarrafas += garrafas;
-    }
+    g.itens += !isNaN(garrafas) && garrafas > 0 ? garrafas : 1;
   }
 
   const sorted = [...groups.entries()]
     .map(([name, g]) => ({
       name,
-      precoMedio: g.totalGarrafas > 0 ? g.totalPreco / g.totalGarrafas : 0,
-      itens: g.totalGarrafas,
+      precoMedio: g.precos.length ? g.precos.reduce((a, b) => a + b, 0) / g.precos.length : 0,
+      itens: g.itens,
     }))
     .sort((a, b) => b.itens - a.itens)
     .slice(0, args.top_n ?? 15);

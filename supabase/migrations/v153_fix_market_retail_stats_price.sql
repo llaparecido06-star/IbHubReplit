@@ -1,8 +1,10 @@
 -- v153: corrige market_retail_stats
--- Bug anterior: AVG("PRECO RETAIL") por linha, mas PRECO RETAIL é o valor
--- total da linha (não por garrafa). Fórmula correta:
---   preco_medio = SUM("PRECO RETAIL") / SUM("GARRAFAS")
--- Também adiciona filtros p_fabricante, p_tipo e p_tam_garrafa ausentes.
+-- Bug anterior: AVG("PRECO RETAIL") por linha, onde linhas de alto/baixo volume
+-- tinham peso igual → média distorcida (ex: R$ 99 para Reservado CYT).
+-- "PRECO RETAIL" = preço por garrafa (unit price). Fórmula correta:
+--   preco_medio = SUM("PRECO RETAIL" * "GARRAFAS") / SUM("GARRAFAS")
+-- Média ponderada pelo volume — lojas que vendem mais têm mais peso.
+-- Também adiciona filtros p_fabricante e p_tam_garrafa ausentes.
 
 CREATE OR REPLACE FUNCTION market_retail_stats(
   p_group_by    text,
@@ -32,23 +34,29 @@ BEGIN
   dim_col := col_map ->> lower(coalesce(p_group_by, ''));
   IF dim_col IS NULL THEN RETURN; END IF;
 
-  IF p_categoria   IS NOT NULL THEN
-    where_parts := array_append(where_parts, format('upper("CATEGORIA"::text) = upper(%L)', p_categoria));
+  IF p_categoria IS NOT NULL THEN
+    where_parts := array_append(where_parts,
+      format('upper("CATEGORIA"::text) = upper(%L)', p_categoria));
   END IF;
   IF p_pais_origem IS NOT NULL THEN
-    where_parts := array_append(where_parts, format('upper("PAIS DE ORIGEM"::text) LIKE upper(%L)', '%' || p_pais_origem || '%'));
+    where_parts := array_append(where_parts,
+      format('upper("PAIS DE ORIGEM"::text) LIKE upper(%L)', '%' || p_pais_origem || '%'));
   END IF;
   IF p_nac_imp IS NOT NULL THEN
-    where_parts := array_append(where_parts, format('"NAC / IMP"::text = %L', p_nac_imp));
+    where_parts := array_append(where_parts,
+      format('"NAC / IMP"::text = %L', p_nac_imp));
   END IF;
   IF p_tipo IS NOT NULL THEN
-    where_parts := array_append(where_parts, format('upper("TIPO"::text) = upper(%L)', p_tipo));
+    where_parts := array_append(where_parts,
+      format('upper("TIPO"::text) = upper(%L)', p_tipo));
   END IF;
   IF p_fabricante IS NOT NULL THEN
-    where_parts := array_append(where_parts, format('upper("FABRICANTE"::text) LIKE upper(%L)', '%' || p_fabricante || '%'));
+    where_parts := array_append(where_parts,
+      format('upper("FABRICANTE"::text) LIKE upper(%L)', '%' || p_fabricante || '%'));
   END IF;
   IF p_tam_garrafa IS NOT NULL THEN
-    where_parts := array_append(where_parts, format('_mkt_num("TAM. EMBALAGEM"::text) = %L::numeric', p_tam_garrafa));
+    where_parts := array_append(where_parts,
+      format('_mkt_num("TAM. EMBALAGEM"::text) = %L::numeric', p_tam_garrafa));
   END IF;
 
   RETURN QUERY EXECUTE format($q$
@@ -59,26 +67,28 @@ BEGIN
         _mkt_num("GARRAFAS"::text)                       AS garrafas
       FROM market_brasil_retail
       WHERE %2$s
+        AND _mkt_num("GARRAFAS"::text) > 0
+        AND _mkt_num("PRECO RETAIL"::text) > 0
     ), agg AS (
       SELECT ent,
-             SUM(preco)    AS total_preco,
-             SUM(garrafas) AS total_garrafas
+             SUM(preco * garrafas) AS revenue,   -- receita ponderada
+             SUM(garrafas)         AS total_garrafas
       FROM base
-      WHERE garrafas > 0
       GROUP BY ent
     ), tots AS (
       SELECT
-        NULLIF(SUM(total_preco),    0) AS grand_preco,
-        NULLIF(SUM(total_garrafas), 0) AS grand_garrafas
+        NULLIF(SUM(revenue),         0) AS grand_revenue,
+        NULLIF(SUM(total_garrafas),  0) AS grand_garrafas
       FROM agg
     )
     SELECT
       agg.ent::text,
-      round(agg.total_preco / NULLIF(agg.total_garrafas, 0), 2) AS preco_medio,
-      round(agg.total_preco    / tots.grand_preco    * 100, 1)  AS share_receita,
-      round(agg.total_garrafas / tots.grand_garrafas * 100, 1)  AS share_volume
+      -- preço médio ponderado por volume
+      round(agg.revenue / NULLIF(agg.total_garrafas, 0), 2)          AS preco_medio,
+      round(agg.revenue         / tots.grand_revenue   * 100, 1)     AS share_receita,
+      round(agg.total_garrafas  / tots.grand_garrafas  * 100, 1)     AS share_volume
     FROM agg, tots
-    ORDER BY agg.total_preco DESC
+    ORDER BY agg.revenue DESC
     LIMIT $1
   $q$, dim_col, array_to_string(where_parts, ' AND '))
   USING COALESCE(p_top_n, 15);
