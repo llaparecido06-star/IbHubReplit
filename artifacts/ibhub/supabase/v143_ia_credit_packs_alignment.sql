@@ -4,6 +4,35 @@
 --   2. ai_ia_credits: rastreamento dos créditos avulsos (validade de 1 ano)
 --   3. credit_purchase_log.ia_credits_granted
 -- ⚠️ Aplicar manualmente no Supabase SQL Editor (dev e depois produção).
+-- ⚠️ Ordem: aplicar v143 ANTES de v142 (v142 semeia os pacotes IA nesta tabela).
+
+-- 0. Tabelas-base (podem não existir se a migração original nunca foi aplicada)
+CREATE TABLE IF NOT EXISTS credit_packages (
+  id                 TEXT        PRIMARY KEY,
+  label              TEXT        NOT NULL,
+  ai_credits         INTEGER     NOT NULL DEFAULT 0,
+  revelation_credits INTEGER     NOT NULL DEFAULT 0,
+  price_brl          INTEGER     NOT NULL,   -- centavos, ex.: 10000 = R$100,00
+  stripe_price_id    TEXT,
+  active             BOOLEAN     NOT NULL DEFAULT true,
+  sort_order         INTEGER     NOT NULL DEFAULT 0,
+  created_at         TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE credit_packages ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Public can read active credit packages" ON credit_packages;
+CREATE POLICY "Public can read active credit packages"
+  ON credit_packages FOR SELECT
+  USING (active = true);
+
+CREATE TABLE IF NOT EXISTS credit_purchase_log (
+  id                  BIGSERIAL   PRIMARY KEY,
+  checkout_session_id TEXT        NOT NULL UNIQUE,  -- Stripe cs_xxx ou rc_<txn>
+  user_id             UUID        NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  credited_at         TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+ALTER TABLE credit_purchase_log ENABLE ROW LEVEL SECURITY;
+-- Sem policies: somente o service role (API server) acessa esta tabela.
 
 -- 1. Coluna opcional de Stripe Price ID por pacote
 ALTER TABLE credit_packages ADD COLUMN IF NOT EXISTS stripe_price_id TEXT;
