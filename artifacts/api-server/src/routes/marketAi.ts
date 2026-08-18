@@ -1146,14 +1146,24 @@ async function queryFilteredData(tableName: string, args: any, filtros: SessionF
   return formatGenericResult(data as any[], args.dimension ?? "resultado");
 }
 
+// Parser de número brasileiro ("9690,3" e "1.234,56") — mesma semântica da
+// função SQL _retail_num da migração v147.
+function retailNum(v: unknown): number {
+  const s = String(v ?? "").trim();
+  if (!s || s === "-") return NaN;
+  const norm = s.includes(",") ? s.replace(/\./g, "").replace(",", ".") : s;
+  const n = parseFloat(norm);
+  return isNaN(n) ? NaN : n;
+}
+
 async function queryRetailProducts(args: any): Promise<string> {
   let q = supabaseAdmin.from("market_brasil_retail" as any).select("*");
   if (args.descricao)    q = (q as any).ilike('"DESCRICAO COMPLETA"', `%${args.descricao}%`);
   if (args.marca)        q = (q as any).ilike('"MARCA"', `%${args.marca}%`);
   if (args.fabricante)   q = (q as any).ilike('"FABRICANTE"', `%${args.fabricante}%`);
   if (args.categoria)    q = (q as any).ilike('"CATEGORIA"', args.categoria);
-  if (args.pais_origem)  q = (q as any).ilike('"PAIS ORIGEM"', `%${args.pais_origem}%`);
-  if (args.nac_imp)      q = (q as any).eq('"NAC/IMP"', args.nac_imp);
+  if (args.pais_origem)  q = (q as any).ilike('"PAIS DE ORIGEM"', `%${args.pais_origem}%`);
+  if (args.nac_imp)      q = (q as any).eq('"NAC / IMP"', args.nac_imp);
   if (args.tam_garrafa)  q = (q as any).eq('"TAM. EMBALAGEM"', String(args.tam_garrafa));
   const limit = args.limit ?? 20;
   q = (q as any).limit(limit);
@@ -1165,7 +1175,8 @@ async function queryRetailProducts(args: any): Promise<string> {
   let rows = data as any[];
   if (args.preco_min || args.preco_max) {
     rows = rows.filter((r: any) => {
-      const p = parseFloat(String(r["PREÇO MEDIO"] ?? "0").replace(",", "."));
+      const p = retailNum(r["PRECO RETAIL"]);
+      if (isNaN(p)) return false;
       if (args.preco_min && p < args.preco_min) return false;
       if (args.preco_max && p > args.preco_max) return false;
       return true;
@@ -1173,7 +1184,7 @@ async function queryRetailProducts(args: any): Promise<string> {
   }
 
   const lines = rows.map((r: any) =>
-    `• ${r["MARCA"] ?? "?"} — ${r["DESCRICAO COMPLETA"] ?? ""} | R$ ${r["PREÇO MEDIO"] ?? "N/A"} | ${r["CATEGORIA"] ?? ""} ${r["PAIS ORIGEM"] ? "| " + r["PAIS ORIGEM"] : ""}`
+    `• ${r["MARCA"] ?? "?"} — ${r["DESCRICAO COMPLETA"] ?? ""} | R$ ${r["PRECO RETAIL"] ?? "N/A"} | ${r["CATEGORIA"] ?? ""} ${r["PAIS DE ORIGEM"] ? "| " + r["PAIS DE ORIGEM"] : ""}`
   );
   return `**Produtos encontrados (${rows.length}):**\n${lines.join("\n")}`;
 }
@@ -1181,31 +1192,63 @@ async function queryRetailProducts(args: any): Promise<string> {
 async function queryRetailStats(args: any): Promise<string> {
   const groupBy = args.group_by;
   const colMap: Record<string, string> = {
-    categoria: '"CATEGORIA"', tipo: '"TIPO"', pais_origem: '"PAIS ORIGEM"',
-    marca: '"MARCA"', fabricante: '"FABRICANTE"', segmento: '"SEGMENTO"', nac_imp: '"NAC/IMP"',
+    categoria: '"CATEGORIA"', tipo: '"TIPO"', pais_origem: '"PAIS DE ORIGEM"',
+    marca: '"MARCA"', fabricante: '"FABRICANTE"', segmento: '"SEG PRECO RETAIL"', nac_imp: '"NAC / IMP"',
   };
   const col = colMap[groupBy];
   if (!col) return "Dimensão inválida para estatísticas retail.";
 
-  let q = supabaseAdmin.from("market_brasil_retail" as any).select(`${col},"PREÇO MEDIO","QTD ITENS"`);
-  if (args.categoria)   q = (q as any).ilike('"CATEGORIA"', args.categoria);
-  if (args.pais_origem) q = (q as any).ilike('"PAIS ORIGEM"', `%${args.pais_origem}%`);
-  if (args.nac_imp)     q = (q as any).eq('"NAC/IMP"', args.nac_imp);
-  q = (q as any).limit(1000);
+  // ── Caminho preferido: agregação no banco (base inteira) via RPC v147 ──────
+  const { data: rpcData, error: rpcErr } = await supabaseAdmin.rpc("market_retail_stats", {
+    p_group_by:    groupBy,
+    p_categoria:   args.categoria   ?? null,
+    p_pais_origem: args.pais_origem ?? null,
+    p_nac_imp:     args.nac_imp     ?? null,
+    p_tipo:        args.tipo        ?? null,
+    p_top_n:       args.top_n       ?? 15,
+  });
+  if (!rpcErr) {
+    if (!rpcData || (rpcData as any[]).length === 0) return emptyResultMsg();
+    const rowsR = (rpcData as any[]).map((r, i) => `| ${r.entity} | R$ ${Number(r.preco_medio).toFixed(2)} |`);
+    return `**Estatísticas por ${groupBy}:**\n| ${groupBy} | Preço Médio (R$) |\n|---|---|\n${rowsR.join("\n")}`;
+  }
+  // Se a RPC ainda não existe (migração v147 não aplicada), cai no fallback
+  // paginado abaixo. Qualquer outro erro é falha real.
+  if (!/could not find the function/i.test(rpcErr.message)) return toolFailureMsg(rpcErr.message);
+  logger.warn("marketAi: market_retail_stats RPC ausente — usando fallback paginado (aplicar v147)");
 
-  const { data, error } = await q;
-  if (error) return toolFailureMsg(error.message);
-  if (!data || (data as any[]).length === 0) return emptyResultMsg();
+  // ── Fallback: paginação .range() — o PostgREST limita a 1000 linhas/request ─
+  const PAGE = 1000;
+  const allRows: any[] = [];
+  let offset = 0;
+  while (true) {
+    let q = supabaseAdmin.from("market_brasil_retail" as any)
+      .select(`${col},"PRECO RETAIL","GARRAFAS"`)
+      .order("id", { ascending: true })
+      .range(offset, offset + PAGE - 1);
+    if (args.categoria)   q = (q as any).ilike('"CATEGORIA"', args.categoria);
+    if (args.pais_origem) q = (q as any).ilike('"PAIS DE ORIGEM"', `%${args.pais_origem}%`);
+    if (args.nac_imp)     q = (q as any).eq('"NAC / IMP"', args.nac_imp);
+    if (args.tipo)        q = (q as any).ilike('"TIPO"', args.tipo);
+    const { data: page, error } = await q;
+    if (error) return toolFailureMsg(error.message);
+    if (!page || (page as any[]).length === 0) break;
+    allRows.push(...(page as any[]));
+    if ((page as any[]).length < PAGE) break;
+    offset += PAGE;
+  }
+  if (allRows.length === 0) return emptyResultMsg();
 
   // Aggregate by group
   const groups = new Map<string, { precos: number[]; itens: number }>();
-  for (const row of data as any[]) {
+  for (const row of allRows) {
     const key = String(row[col.replace(/"/g, "")] ?? "Outros");
     if (!groups.has(key)) groups.set(key, { precos: [], itens: 0 });
     const g = groups.get(key)!;
-    const p = parseFloat(String(row["PREÇO MEDIO"] ?? "0").replace(",", "."));
+    const p = retailNum(row["PRECO RETAIL"]);
     if (!isNaN(p) && p > 0) g.precos.push(p);
-    g.itens += parseInt(String(row["QTD ITENS"] ?? "1"), 10) || 1;
+    const garrafas = retailNum(row["GARRAFAS"]);
+    g.itens += !isNaN(garrafas) && garrafas > 0 ? garrafas : 1;
   }
 
   const sorted = [...groups.entries()]
@@ -1444,9 +1487,13 @@ function formatParetoResult(rows: any[], tableName: string): string {
 function formatGenericResult(rows: any[], dimension: string): string {
   if (!rows.length) return "Sem resultados.";
   let unlabeled = 0;
+  const METRIC_KEYS = new Set(["rank", "share_pct", "avg_price_c9l", "volume_cx9l", "fob_usd", "total_fob", "total_cx9l", "pct_acumulado"]);
   const lines = rows.slice(0, 20).map((r: any, i: number) => {
     const keys  = Object.keys(r);
-    const raw   = r[keys[0]];
+    // Nome da entidade: coluna "entity" quando existir; senão a primeira coluna
+    // que não é métrica/rank (RPCs dedicadas retornam rank primeiro!).
+    const nameKey = "entity" in r ? "entity" : keys.find(k => !METRIC_KEYS.has(k)) ?? keys[0];
+    const raw   = r[nameKey];
     // Valores nulos/vazios/placeholder viram "Outros" — NUNCA deixar "?" ou
     // vazio, senão o modelo inventa nomes ("Região 1", "Região 2", …).
     const str = raw == null ? "" : String(raw).trim();

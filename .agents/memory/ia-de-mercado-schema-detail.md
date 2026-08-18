@@ -97,3 +97,8 @@ NULLIF(TRIM(col::text), '')::int
 - `market_ai_messages`: id uuid, session_id, role ('user'|'assistant'), content, created_at
 - `market_ai_missed_searches`: id, user_id (nullable), produto, pais, direcao, periodo, created_at
 - `ai_ia_credits`: user_id PK, credits_remaining (default 5), credits_total (default 5), period_start, updated_at
+
+## market_brasil_retail — colunas reais (verificado 2026-08-18)
+`"PAIS DE ORIGEM"` (não "PAIS ORIGEM"), `"NAC / IMP"` (com espaços), `"PRECO RETAIL"` (não "PREÇO MEDIO"), `"SEG PRECO RETAIL"` (não "SEGMENTO"), `"GARRAFAS"` (não "QTD ITENS"), `"TAM. EMBALAGEM"`, `"FINO / MESA"`. Base sem período (sem ano/mês). Única base SEM market share — só preço médio (PRECO RETAIL = valor pago pelo varejista ÷ garrafas). get_retail_stats agrega no servidor com `.limit(1000)` — amostra, não a tabela toda.
+
+> ATUALIZAÇÃO: get_retail_stats agora agrega no banco via RPC market_retail_stats (v147), com fallback paginado .range() ordenado por id; lição durável: PostgREST corta em 1000 linhas/request silenciosamente — agregue no banco ou pagine com ordenação estável.

@@ -87,6 +87,24 @@ function renderInlineMarkdown(text: string): React.ReactNode[] {
   return nodes;
 }
 
+// Remove o bloco "💡 Explore também: ..." do texto — as sugestões já aparecem
+// como botões, não precisamos duplicar em texto.
+function stripSuggestionBlock(text: string): string {
+  const lines = text.split("\n");
+  const out: string[] = [];
+  let inBlock = false;
+  for (const line of lines) {
+    if (/💡\s*explore\s+também/i.test(line)) { inBlock = true; continue; }
+    if (inBlock) {
+      if (/^[\s•\-\*\d.]+\S/.test(line)) continue;
+      if (!line.trim()) continue;
+      inBlock = false;
+    }
+    out.push(line);
+  }
+  return out.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd();
+}
+
 // ── Suggestion parser ─────────────────────────────────────────────────────────
 function parseSuggestions(text: string): string[] {
   const lines = text.split("\n");
@@ -556,7 +574,7 @@ function MarketAIScreenInner() {
               )}
               <View style={{ flex: 1 }}>
                 {msg.role === "assistant"
-                  ? <View style={{ gap: 2 }}>{renderInlineMarkdown(msg.content)}</View>
+                  ? <View style={{ gap: 2 }}>{renderInlineMarkdown(msg.suggestions.length > 0 ? stripSuggestionBlock(msg.content) : msg.content)}</View>
                   : <Text style={styles.userMsgText}>{msg.content}</Text>
                 }
                 {msg.suggestions.length > 0 && (

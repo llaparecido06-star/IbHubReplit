@@ -99,6 +99,24 @@ function parseSuggestions(text: string): string[] {
   return sug.slice(0, 4);
 }
 
+// Remove o bloco "💡 Explore também: ..." do texto — as sugestões já aparecem
+// como botões, não precisamos duplicar em texto.
+function stripSuggestionBlock(text: string): string {
+  const lines = text.split("\n");
+  const out: string[] = [];
+  let inBlock = false;
+  for (const line of lines) {
+    if (/💡\s*explore\s+também/i.test(line)) { inBlock = true; continue; }
+    if (inBlock) {
+      if (/^[\s•\-\*\d.]+\S/.test(line)) continue;   // bullet da sugestão
+      if (!line.trim()) continue;                     // linha vazia dentro do bloco
+      inBlock = false;                                // texto normal → bloco acabou
+    }
+    out.push(line);
+  }
+  return out.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd();
+}
+
 function renderMarkdown(text: string): React.ReactNode {
   const lines = text.split("\n");
   const nodes: React.ReactNode[] = [];
@@ -679,7 +697,7 @@ function MercadoIAPageInner() {
               {msg.role === "user"
                 ? <div style={{ backgroundColor: NAVY, color: WHITE, padding: "10px 16px", borderRadius: "16px 16px 4px 16px", fontSize: 14, lineHeight: 1.5 }}>{msg.content}</div>
                 : <div style={{ backgroundColor: BG, border: `1px solid ${BORDER}`, padding: "14px 18px", borderRadius: "4px 16px 16px 16px" }}>
-                    {renderMarkdown(msg.content)}
+                    {renderMarkdown(msg.suggestions.length > 0 ? stripSuggestionBlock(msg.content) : msg.content)}
                     {msg.suggestions.length > 0 && (
                       <div style={{ marginTop: 10, display: "flex", flexWrap: "wrap", gap: 6 }}>
                         {msg.suggestions.map((s, i) => (

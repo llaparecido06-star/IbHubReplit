@@ -1,0 +1,68 @@
+# IA de Mercado — Como Ler a Tabela Inteira (Limite de 1.000 Linhas do Supabase)
+
+> O Supabase (PostgREST) devolve no máximo **1.000 linhas por requisição** via client (`supabase.from(...).select(...)`), mesmo sem `.limit()`. Quem esquece isso calcula estatísticas sobre uma **amostra silenciosa** — o resultado vem sem erro nenhum, só errado.
+
+## As duas soluções usadas no projeto
+
+### Solução 1 (preferida): agregar no banco via RPC
+
+Não trazer linhas — trazer o **resultado**. Todas as RPCs de mercado (`market_ai_pareto_*`, `*_aggregates_*`, `*_filtered_*`) fazem `SUM/GROUP BY` dentro do Postgres e retornam poucas dezenas de linhas já agregadas. O limite de 1.000 nunca é atingido porque a tabela inteira é processada no servidor.
+
+**Regra: se a pergunta é "some/agrupe/rankeie a tabela", a resposta certa é uma RPC, não um select paginado.**
+
+### Solução 2: loop de paginação com `.range()`
+
+Usada quando o cálculo precisa acontecer em JS — caso real: `get_retail_stats` em `artifacts/api-server/src/routes/marketAi.ts` (~linha 991), porque o preço do varejo é `IMP 24 MESES ÷ GARRAFAS` sobre colunas `text` com formato brasileiro, que o SQL não parseia sem RPC dedicada.
+
+```ts
+// Paginate: Supabase caps at 1000 rows per request; loop until done
+const PAGE = 1000;
+const allRows: Record<string, unknown>[] = [];
+let offset = 0;
+while (true) {
+  let q = supabaseAdmin
+    .from("market_brasil_retail")
+    .select(selectCols)
+    .not('"PRECO RETAIL"', "is", null)
+    .range(offset, offset + PAGE - 1);   // linhas offset..offset+999
+  q = applyRetailFilters(q, args);       // filtros ANTES de paginar
+  const { data: page, error } = await q;
+  if (error) return `Erro: ${error.message}`;
+  if (!page || page.length === 0) break; // acabou
+  allRows.push(...page);
+  if (page.length < PAGE) break;         // última página (incompleta)
+  offset += PAGE;
+}
+```
+
+**Pontos que fazem o loop funcionar corretamente:**
+
+1. `.range(offset, offset + PAGE - 1)` — intervalo **inclusivo** (0–999 = 1.000 linhas).
+2. Duas condições de parada: página vazia OU página menor que `PAGE` (última).
+3. Os **filtros são aplicados dentro do loop**, antes do range — filtrar depois, em JS, paginaria a tabela inteira à toa.
+4. Selecionar **só as colunas necessárias** (`selectCols`) — paginar `select("*")` numa tabela larga multiplica o tráfego.
+5. Usa `supabaseAdmin` (service_role) — o client do app nem tem acesso a essas tabelas.
+
+## Como detectar o bug da amostra
+
+Sintomas de que algum cálculo está lendo só 1.000 linhas:
+
+- Contagens "redondas" suspeitas (exatamente 1000 SKUs);
+- Estatística que **não muda** ao adicionar dados novos;
+- Total da soma em JS menor que `SELECT SUM(...)` rodado direto no SQL Editor.
+
+Verificação rápida:
+```sql
+SELECT COUNT(*) FROM market_brasil_retail;  -- comparar com o count usado no cálculo
+```
+
+## Regras para código novo
+
+| Situação | Solução |
+|---|---|
+| Ranking/soma/share sobre base analítica | RPC SQL (SECURITY DEFINER, padrão do projeto) |
+| Cálculo que exige parse em JS (text sujo) | Loop `.range()` como acima |
+| Listagem para o usuário (UI) | `.range()` de uma página só + paginação na UI |
+| **Nunca** | `select()` único esperando a tabela inteira |
+
+Relacionados: [ia-de-mercado-supabase-tables.md](ia-de-mercado-supabase-tables.md) (casts), [ia-de-mercado-seguranca-rpcs.md](ia-de-mercado-seguranca-rpcs.md) (por que RPC + service_role).
