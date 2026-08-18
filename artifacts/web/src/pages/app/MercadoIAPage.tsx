@@ -89,7 +89,7 @@ function parseSuggestions(text: string): string[] {
   const sug: string[] = [];
   let inBlock = false;
   for (const line of lines) {
-    if (/💡\s*explore\s+também/i.test(line)) { inBlock = true; continue; }
+    if (/💡?\s*explore\s+(?:tamb[eé]m|también|also|aussi|anche)/i.test(line)) { inBlock = true; continue; }
     if (inBlock) {
       const m = line.match(/^[\s•\-\*\d.]+(.+)/);
       if (m) sug.push(m[1].trim());
@@ -106,7 +106,7 @@ function stripSuggestionBlock(text: string): string {
   const out: string[] = [];
   let inBlock = false;
   for (const line of lines) {
-    if (/💡\s*explore\s+também/i.test(line)) { inBlock = true; continue; }
+    if (/💡?\s*explore\s+(?:tamb[eé]m|también|also|aussi|anche)/i.test(line)) { inBlock = true; continue; }
     if (inBlock) {
       if (/^[\s•\-\*\d.]+\S/.test(line)) continue;   // bullet da sugestão
       if (!line.trim()) continue;                     // linha vazia dentro do bloco

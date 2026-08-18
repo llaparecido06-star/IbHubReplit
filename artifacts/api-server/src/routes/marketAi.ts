@@ -170,7 +170,7 @@ function extractSuggestions(text: string): string[] {
   const suggestions: string[] = [];
   let inSuggestBlock = false;
   for (const line of lines) {
-    if (/💡\s*explore\s+também/i.test(line)) { inSuggestBlock = true; continue; }
+    if (/💡?\s*explore\s+(?:tamb[eé]m|también|also|aussi|anche)/i.test(line)) { inSuggestBlock = true; continue; }
     if (inSuggestBlock) {
       const m = line.match(/^[\s•\-\*\d.]+(.+)/);
       if (m) suggestions.push(m[1].trim());
@@ -1094,6 +1094,15 @@ async function dispatchTool(
       return await queryFilteredData(tableName, toolArgs as any, filtros);
     }
 
+    // Evolução no tempo / comparação entre anos para bases com RPC dedicada:
+    // chama a RPC filtrada ano a ano e monta a série (share% e preço médio).
+    if (
+      (toolName === "get_time_series" || toolName === "get_yoy_comparison" || toolName === "get_trending") &&
+      DEDICATED_FILTERED_RPC[tableName]
+    ) {
+      return await queryDedicatedTimeSeries(tableName, toolName, toolArgs, period, filtros);
+    }
+
     if (toolName === "search_retail_products") {
       return await queryRetailProducts(toolArgs as any);
     }
@@ -1117,6 +1126,100 @@ async function dispatchTool(
     logger.warn({ err, toolName }, "dispatchTool error");
     return toolFailureMsg(`ferramenta ${toolName}`);
   }
+}
+
+// Série anual para bases com RPC dedicada: chama a RPC filtrada uma vez por
+// ano e monta a evolução de share% e preço médio (a base não tem RPC própria
+// de time series; a filtrada aceita p_ano).
+async function queryDedicatedTimeSeries(
+  tableName: string,
+  toolName: string,
+  args: any,
+  period: { anoMin?: number | null; anoMax?: number | null },
+  filtros: SessionFiltros,
+): Promise<string> {
+  const dedRpc = DEDICATED_FILTERED_RPC[tableName];
+  const isBrasil = tableName === "market_brasil_imports";
+  const dim = args.dimension ?? args.dim ?? "tipo";
+
+  // Anos a consultar
+  let anoIni = args.ano_inicio ?? args.ano_base ?? args.ano_a ?? period.anoMin ?? null;
+  let anoFim = args.ano_fim    ?? args.ano_cmp  ?? args.ano_b ?? period.anoMax ?? null;
+  const nowY = new Date().getFullYear();
+  if (!anoIni && !anoFim) { anoIni = nowY - 2; anoFim = nowY; }
+  else if (!anoIni) anoIni = (anoFim as number) - 2;
+  else if (!anoFim) anoFim = anoIni as number;
+  if ((anoFim as number) - (anoIni as number) > 7) anoIni = (anoFim as number) - 7;
+
+  const topN = args.top_n ?? 5;
+  const entities: string[] = Array.isArray(args.entities) ? args.entities.map((e: string) => e.toLowerCase()) : [];
+
+  // ⚠️ Se o filtro é na MESMA dimensão consultada, o share% viraria relativo ao
+  // recorte filtrado (ex.: Brasil = 100% do subconjunto só-Brasil). Converte o
+  // filtro em destaque de entidade, mantendo o share sobre o TOTAL.
+  let filterDim = args.filter_dim as string | undefined;
+  let filterVal = args.filter_val as string | undefined;
+  if (filterDim && filterDim === dim) {
+    if (filterVal) entities.push(String(filterVal).toLowerCase());
+    filterDim = undefined; filterVal = undefined;
+  }
+  const years: number[] = [];
+  for (let y = anoIni as number; y <= (anoFim as number); y++) years.push(y);
+
+  const perYear: Array<{ ano: number; rows: any[]; overall: number | null }> = [];
+  for (const ano of years) {
+    let params: Record<string, unknown>;
+    if (isBrasil) {
+      params = { p_dimension: dim, p_ano_corte: ano, p_ano_fim: ano, p_top_n: Math.max(topN, 15), p_rank_by: args.rank_by ?? "fob" };
+      if (filtros.produtos?.length) params.p_produtos = filtros.produtos;
+      if (filterDim) { params.p_filter1_dim = filterDim; params.p_filter1_val = filterVal; }
+    } else {
+      params = { p_dimension: dim, p_ano: ano, p_mes: null, p_mes_fim: null, p_top_n: Math.max(topN, 15), p_rank_by: args.rank_by ?? "value" };
+      if (filterDim) { params.p_filter_dim_1 = filterDim; params.p_filter_val_1 = filterVal; }
+    }
+    const { data, error } = await supabaseAdmin.rpc(dedRpc, params);
+    if (error) return toolFailureMsg(error.message);
+
+    // Preço médio GERAL do ano = FOB total ÷ volume total (cx9L) da base
+    // inteira — calculado sobre TODOS os tipos (cobrem 100% dos registros),
+    // não apenas o top N da dimensão consultada.
+    let overall: number | null = null;
+    {
+      const pTot: Record<string, unknown> = isBrasil
+        ? { p_dimension: "tipo", p_ano_corte: ano, p_ano_fim: ano, p_top_n: 1000, p_rank_by: args.rank_by ?? "fob" }
+        : { p_dimension: "tipo", p_ano: ano, p_mes: null, p_mes_fim: null, p_top_n: 1000, p_rank_by: args.rank_by ?? "value" };
+      if (isBrasil && filtros.produtos?.length) pTot.p_produtos = filtros.produtos;
+      const { data: tot } = await supabaseAdmin.rpc(dedRpc, pTot);
+      let fob = 0, vol = 0;
+      for (const r of (tot as any[]) ?? []) {
+        const v = Number(r.volume_cx9l ?? 0), p = Number(r.avg_price_c9l ?? 0);
+        if (v > 0 && p > 0) { fob += p * v; vol += v; }
+      }
+      overall = vol > 0 ? fob / vol : null;
+    }
+    perYear.push({ ano, rows: (data as any[]) ?? [], overall });
+  }
+  if (perYear.every(y => y.rows.length === 0)) return emptyResultMsg();
+
+  const nameOf = (r: any) => String(r.entity ?? "?");
+  const lines: string[] = [];
+  for (const { ano, rows, overall: overallNum } of perYear) {
+    if (!rows.length) { lines.push(`**${ano}:** sem registros.`); continue; }
+    const overall = overallNum != null ? overallNum.toFixed(1) : null;
+    const shown = entities.length
+      ? rows.filter(r => entities.some(e => nameOf(r).toLowerCase().includes(e)))
+      : rows.slice(0, topN);
+    const items = shown.map(r =>
+      `${nameOf(r)}: ${Number(r.share_pct ?? 0).toFixed(1)}% share${r.avg_price_c9l != null ? `, preço médio US$ ${Number(r.avg_price_c9l).toFixed(1)}/cx9L` : ""}`
+    );
+    lines.push(`**${ano}**${overall ? ` (preço médio geral: US$ ${overall}/cx9L)` : ""}:\n${items.map(s => `• ${s}`).join("\n")}`);
+  }
+  const nota = entities.length && perYear.some(y => y.rows.length && !y.rows.some(r => entities.some(e => nameOf(r).toLowerCase().includes(e))))
+    ? "\n(Entidades pedidas fora do top do ano não aparecem — informe isso se faltar alguma.)" : "";
+  const notaFiltro = filterDim
+    ? `\n(⚠️ Recorte filtrado por ${filterDim}="${filterVal}" — os share% são relativos a esse recorte, NÃO ao mercado total. Deixe isso claro ao usuário.)`
+    : "";
+  return `**Evolução anual por ${dim} (${years[0]}–${years[years.length - 1]}):**\n${lines.join("\n\n")}${nota}${notaFiltro}`;
 }
 
 async function queryFilteredData(tableName: string, args: any, filtros: SessionFiltros): Promise<string> {
@@ -1329,16 +1432,11 @@ async function queryGenericBrasilTool(toolName: string, args: any, tableName: st
       mes_fim: args.mes_fim,
     }, filtros);
   }
-  if (toolName === "get_trending" || toolName === "get_yoy_comparison" || toolName === "get_entity_comparison") {
-    return `Análise comparativa de ${args.dimension ?? "entidades"} solicitada para ${args.ano_a ?? args.ano_base ?? "período selecionado"} vs ${args.ano_b ?? args.ano_cmp ?? "período de comparação"}. Use os dados do contexto base para complementar.`;
-  }
-  if (toolName === "get_opportunities") {
-    return `Análise de oportunidades premium para ${args.dimension ?? "marcas"} solicitada.`;
-  }
-  if (toolName === "get_seasonality") {
-    return `Análise de sazonalidade para ${args.dimension ?? "entidades"} solicitada.`;
-  }
-  return `Ferramenta ${toolName} processada.`;
+  // Ferramentas sem implementação para esta base: dizer a verdade ao modelo,
+  // senão ele preenche a resposta com números inventados.
+  return `⚠️ A ferramenta ${toolName} não está disponível para esta base. ` +
+    `NÃO invente números — use get_filtered_data/get_market_data para os dados disponíveis ` +
+    `e informe ao usuário qualquer limitação.`;
 }
 
 // ── Pareto Context Builder ────────────────────────────────────────────────────
