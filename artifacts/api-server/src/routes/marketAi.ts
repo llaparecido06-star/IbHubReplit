@@ -712,7 +712,7 @@ País não listado → "O [País] não está nesta base. Países disponíveis: [
 
 PAÍSES PRODUTORES/EXPORTADORES (Chile, Argentina, França, Itália, Espanha, Portugal):
 • Aparecem como pais_ORIGEM, não como pais_base — NUNCA use direcao="EXPORTACAO" para esses países
-• "Chile exporta para quais destinos?" → get_world_ranking(dimension="origem") — mostra fatia do Chile nas importações mundiais
+• "Chile exporta para quais destinos?" → get_global_rankings(pais_base omitido) + explicar que pais_origem="Chile" aparece nas importações de cada país-base
 • "Quanto o Chile exporta para a Alemanha?" → get_market_data(pais_base="FR GERMANY", direcao="IMPORTACAO")
 
 CONTEXTO GLOBAL CARREGADO:
@@ -1107,7 +1107,7 @@ const retailTools: OpenAI.Chat.ChatCompletionTool[] = [
     type: "function",
     function: {
       name: "get_retail_stats",
-      description: "Retorna ranking de marcas/fabricantes/categorias/países/segmentos com preço médio retail (R$), ordenado por relevância de mercado (volume de garrafas). Use para responder: 'quais as marcas mais relevantes?', 'ranking por preço', 'principais países no varejo', 'como está o mercado de espumantes?'. NÃO retorna market share em %, mas retorna lista ordenada por presença no mercado.",
+      description: "Retorna ranking de marcas/fabricantes/categorias/países/segmentos com preço médio retail (R$) e share de mercado (% valor e % volume). Use para: 'quais as marcas mais relevantes?', 'ranking por preço', 'principais países no varejo', 'como está o mercado de espumantes?', 'qual o market share de X?'.",
       parameters: {
         type: "object",
         properties: {
@@ -1118,6 +1118,7 @@ const retailTools: OpenAI.Chat.ChatCompletionTool[] = [
           nac_imp:      { type: "string", description: "Importado | Nacional" },
           fabricante:   { type: "string", description: "Nome do fabricante/produtor (ex: Concha y Toro, Aurora)" },
           tam_garrafa:  { type: "number", description: "Tamanho em ml (ex: 750, 375, 1500)" },
+          rank_by:      { type: "string", enum: ["value", "volume"], description: "Ordenar por: 'value'=share de valor (padrão) | 'volume'=share de volume" },
           top_n:        { type: "integer", description: "Padrão 15" },
         },
         required: ["group_by"],
@@ -1542,8 +1543,8 @@ async function queryRetailStats(args: any): Promise<string> {
     if (!rpcData || (rpcData as any[]).length === 0) return emptyResultMsg();
     const rowsR = (rpcData as any[]).map((r, i) => {
       const preco = `R$ ${Number(r.preco_medio).toFixed(2)}`;
-      const shareR = r.share_receita != null ? ` | ${Number(r.share_receita).toFixed(1)}% receita` : "";
-      const shareV = r.share_volume  != null ? ` | ${Number(r.share_volume).toFixed(1)}% volume`  : "";
+      const shareR = r.share_receita != null ? ` | ${Number(r.share_receita).toFixed(1)}% valor` : "";
+      const shareV = r.share_volume  != null ? ` | ${Number(r.share_volume).toFixed(1)}% vol`    : "";
       return `${i + 1}. ${r.entity ?? "Outros"} — preço médio ${preco}${shareR}${shareV}`;
     });
     return `**Ranking retail por ${groupBy} (ordenado por relevância de mercado):**\n${rowsR.join("\n")}`;
@@ -1938,9 +1939,8 @@ function formatGenericResult(rows: any[], dimension: string): string {
                        : (r.total_fob != null && r.total_cx9l != null && Number(r.total_cx9l) > 0)
                          ? Number(r.total_fob) / Number(r.total_cx9l)
                          : null;
-    const price = rawPrice != null ? `US$ ${rawPrice.toFixed(2)}/C9L` : "";
-    const cum   = r.pct_acumulado  != null ? `acum. ${Number(r.pct_acumulado).toFixed(1)}%` : "";
-    const extras = [share, price, cum].filter(Boolean).join(" | ");
+    const price  = rawPrice != null ? `US$ ${rawPrice.toFixed(2)}/C9L` : "";
+    const extras = [share, price].filter(Boolean).join(" | ");
     return `${i + 1}. ${main}${extras ? ` — ${extras}` : ""}`;
   });
   const shown = Math.min(validRows.length, 20);
