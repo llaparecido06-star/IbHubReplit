@@ -1847,6 +1847,16 @@ function emptyResultMsg(): string {
     `É PROIBIDO preencher a resposta com números ou nomes de memória — apresente apenas o que veio das ferramentas.`;
 }
 
+// Returns true when a tool result contains real queryable data — not a failure,
+// empty, or all-numeric-codes response. Used to decide whether to charge a credit.
+function isToolDataResult(result: string): boolean {
+  if (result.startsWith("⚠️ FALHA NA CONSULTA")) return false;
+  if (result.startsWith("Sem dados para os filtros")) return false;
+  if (result.startsWith("⚠️ A dimensão") && (result.includes("não está preenchida") || result.includes("códigos aduaneiros"))) return false;
+  if (result === "Sem resultados.") return false;
+  return true;
+}
+
 // ── Dimension → Column mapping ────────────────────────────────────────────────
 
 function mapDimToColumn(dim: string, tableName: string): string | null {
@@ -2282,9 +2292,10 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     // ── Idioma do usuário ────────────────────────────────────────────────────
     const userLang = lang ?? await getUserLang(userId);
 
-    let aiAnswer    = "";
-    let usedTools   = false;
-    let finalSessionId = session_id ?? null;
+    let aiAnswer        = "";
+    let usedTools       = false;
+    let toolReturnedData = false; // true only when ≥1 tool returned real data (not failures/empty)
+    let finalSessionId  = session_id ?? null;
 
     // ════════════════════════════════════════════════════════════════════════
     // MODO IDEAL 360°
@@ -2375,6 +2386,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           choice.message.tool_calls.map(async tc => {
             const fn = (tc as any).function;
             const result = await dispatchTool(fn.name, JSON.parse(fn.arguments || "{}"), "market_brasil_retail", filtros);
+            if (isToolDataResult(result)) toolReturnedData = true;
             return { role: "tool" as const, tool_call_id: tc.id, content: result };
           })
         );
@@ -2404,7 +2416,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         aiAnswer = "Não consegui gerar uma resposta para essa pergunta. Tente reformulá-la.";
       }
       await saveMessages(finalSessionId, question, aiAnswer);
-      if (usedTools) {
+      if (usedTools && toolReturnedData) {
         const { credits_remaining, credits_total } = await consumeIaCredit(userId);
         res.json({ answer: aiAnswer, suggestions: extractSuggestions(aiAnswer), session_id: finalSessionId, credits_remaining, credits_total });
       } else {
@@ -2451,6 +2463,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           choice.message.tool_calls.map(async tc => {
             const fn = (tc as any).function;
             const result = await dispatchTool(fn.name, JSON.parse(fn.arguments || "{}"), "market_global", filtros);
+            if (isToolDataResult(result)) toolReturnedData = true;
             return { role: "tool" as const, tool_call_id: tc.id, content: result };
           })
         );
@@ -2480,7 +2493,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         aiAnswer = "Não consegui gerar uma resposta para essa pergunta. Tente reformulá-la.";
       }
       await saveMessages(finalSessionId, question, aiAnswer);
-      if (usedTools) {
+      if (usedTools && toolReturnedData) {
         const { credits_remaining, credits_total } = await consumeIaCredit(userId);
         res.json({ answer: aiAnswer, suggestions: extractSuggestions(aiAnswer), session_id: finalSessionId, credits_remaining, credits_total });
       } else {
@@ -2590,6 +2603,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         choice.message.tool_calls.map(async tc => {
           const fn = (tc as any).function;
           const result = await dispatchTool(fn.name, JSON.parse(fn.arguments || "{}"), tableName, filtros);
+          if (isToolDataResult(result)) toolReturnedData = true;
           return { role: "tool" as const, tool_call_id: tc.id, content: result };
         })
       );
@@ -2623,11 +2637,11 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
 
     await saveMessages(finalSessionId, question, aiAnswer);
 
-    if (usedTools) {
+    if (usedTools && toolReturnedData) {
       const { credits_remaining, credits_total } = await consumeIaCredit(userId);
       res.json({ answer: aiAnswer, suggestions: extractSuggestions(aiAnswer), session_id: finalSessionId, credits_remaining, credits_total });
     } else {
-      // Free response (greeting / simple clarification)
+      // Free response or tool-only-failures — no credit charge
       res.json({ answer: aiAnswer, suggestions: [], session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
     }
 
