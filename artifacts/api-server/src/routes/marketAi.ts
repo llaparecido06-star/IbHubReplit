@@ -1205,11 +1205,25 @@ async function dispatchTool(
           };
           filters.forEach((f, i) => { params[`p_filter_dim_${i+1}`] = f.dim; params[`p_filter_val_${i+1}`] = f.val; });
         }
-        const { data, error } = await supabaseAdmin.rpc(dedRpc, params);
+        let { data, error } = await supabaseAdmin.rpc(dedRpc, params);
         if (error) return toolFailureMsg(error.message);
         if (!data || (data as any[]).length === 0) return emptyResultMsg();
-        const rows0 = tableName === "market_global" && /pais/i.test(String(toolArgs.dimension))
+        let rows0 = tableName === "market_global" && /pais/i.test(String(toolArgs.dimension))
           ? mergeCountryRows(data as any[]) : (data as any[]);
+        // Auto-fallback: se dimension="marca" retornou só códigos numéricos,
+        // tentar novamente com dimension="rotulo" (MARCA COMPLETA)
+        if (
+          tableName === "market_brasil_imports" &&
+          String(toolArgs.dimension) === "marca" &&
+          allNumericCodes(rows0)
+        ) {
+          const fallbackParams = { ...params, p_dimension: "rotulo" };
+          const fb = await supabaseAdmin.rpc(dedRpc, fallbackParams);
+          if (!fb.error && fb.data?.length && !allNumericCodes(fb.data as any[])) {
+            rows0 = fb.data as any[];
+            return formatGenericResult(rows0, "rotulo (MARCA COMPLETA — fallback de MARCA RELATORIO)");
+          }
+        }
         return formatGenericResult(rows0, String(toolArgs.dimension));
       }
       // Brasil standard: direct query
@@ -1803,6 +1817,20 @@ function formatGenericResult(rows: any[], dimension: string): string {
     ? `\n(Posições "Outros" = registros sem especificação na base — não invente nomes para elas.)`
     : "";
   return `**${dimension}:**\n${lines.join("\n")}${note}`;
+}
+
+// Returns true when every entity in an RPC result is a purely-numeric customs
+// code (e.g. "180687") — meaning the brand name column has no real data.
+function allNumericCodes(rows: any[]): boolean {
+  if (!rows.length) return false;
+  const NUMERIC_CODE_RE = /^\d+$/;
+  const METRIC_KEYS = new Set(["rank", "share_pct", "avg_price_c9l", "volume_cx9l", "fob_usd", "total_fob", "total_cx9l", "pct_acumulado"]);
+  return rows.every((r: any) => {
+    const keys = Object.keys(r);
+    const nameKey = "entity" in r ? "entity" : keys.find(k => !METRIC_KEYS.has(k)) ?? keys[0];
+    const str = (r[nameKey] == null ? "" : String(r[nameKey])).trim();
+    return NUMERIC_CODE_RE.test(str);
+  });
 }
 
 // ── Mensagens padronizadas de falha/vazio para o modelo ───────────────────────
