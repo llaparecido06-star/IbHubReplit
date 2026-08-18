@@ -906,7 +906,7 @@ const retailTools: OpenAI.Chat.ChatCompletionTool[] = [
     type: "function",
     function: {
       name: "get_retail_stats",
-      description: "Retorna estatísticas agregadas (preço médio, share receita %, share volume %) por dimensão na base retail.",
+      description: "Retorna o preço médio retail (R$) agregado por dimensão na base retail. Esta base NÃO fornece market share — apenas preço médio.",
       parameters: {
         type: "object",
         properties: {
@@ -1208,19 +1208,18 @@ async function queryRetailStats(args: any): Promise<string> {
     g.itens += parseInt(String(row["QTD ITENS"] ?? "1"), 10) || 1;
   }
 
-  const totalItens = [...groups.values()].reduce((s, g) => s + g.itens, 0);
   const sorted = [...groups.entries()]
     .map(([name, g]) => ({
       name,
       precoMedio: g.precos.length ? g.precos.reduce((a, b) => a + b, 0) / g.precos.length : 0,
-      shareVolume: totalItens > 0 ? (g.itens / totalItens * 100) : 0,
+      itens: g.itens,
     }))
-    .sort((a, b) => b.shareVolume - a.shareVolume)
+    .sort((a, b) => b.itens - a.itens)
     .slice(0, args.top_n ?? 15);
 
-  const header = `| ${groupBy} | Preço Médio (R$) | Share Volume % |`;
-  const sep    = `|---|---|---|`;
-  const rows   = sorted.map(r => `| ${r.name} | R$ ${r.precoMedio.toFixed(2)} | ${r.shareVolume.toFixed(1)}% |`);
+  const header = `| ${groupBy} | Preço Médio (R$) |`;
+  const sep    = `|---|---|`;
+  const rows   = sorted.map(r => `| ${r.name} | R$ ${r.precoMedio.toFixed(2)} |`);
   return `**Estatísticas por ${groupBy}:**\n${header}\n${sep}\n${rows.join("\n")}`;
 }
 
