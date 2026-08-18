@@ -18,37 +18,39 @@ import supertest from "supertest";
 import express from "express";
 
 // ── Shared mock state — must be hoisted so vi.mock factory can access it ──────
-const { dbQueue, mockGetUser } = vi.hoisted(() => {
+const { dbQueue, mockGetUser, callLog } = vi.hoisted(() => {
   const dbQueue: Array<{ data: unknown; error: unknown; count?: number }> = [];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const mockGetUser = vi.fn<() => Promise<any>>();
-  return { dbQueue, mockGetUser };
+  /** Records every builder method call: { method, args } */
+  const callLog: Array<{ method: string; args: unknown[] }> = [];
+  return { dbQueue, mockGetUser, callLog };
 });
 
 // ── Mock @supabase/supabase-js ────────────────────────────────────────────────
-// All chainable query-builder methods return `this`.
+// All chainable query-builder methods return `this` AND log their invocation.
 // Terminal resolution (await, .maybeSingle(), .single()) pops from dbQueue.
 vi.mock("@supabase/supabase-js", () => {
   function makeChain(result: { data: unknown; error: unknown; count?: number }): object {
     const chain: Record<string, unknown> = {};
 
-    // Read builder methods — chainable
+    // Read builder methods — chainable, each call is recorded in callLog
     const passThrough = [
-      "select", "eq", "neq", "or", "ilike", "in", "is",
+      "select", "eq", "neq", "not", "or", "ilike", "in", "is",
       "order", "range", "gte", "lte", "limit",
     ];
     passThrough.forEach((m) => {
-      chain[m] = () => chain;
+      chain[m] = (...args: unknown[]) => { callLog.push({ method: m, args }); return chain; };
     });
 
     // Write builder methods — return a new chain with the same resolved value
     // (supports .insert({}).select().single() without popping an extra result)
     ["insert", "update", "upsert"].forEach((m) => {
-      chain[m] = () => makeChain(result);
+      chain[m] = (...args: unknown[]) => { callLog.push({ method: m, args }); return makeChain(result); };
     });
 
     // .delete() chains like a read (no new pop)
-    chain["delete"] = () => makeChain(result);
+    chain["delete"] = (...args: unknown[]) => { callLog.push({ method: "delete", args }); return makeChain(result); };
 
     // Terminal: make the chain itself awaitable (Supabase QueryBuilder is a thenable)
     chain["then"] = (onFulfill: (v: unknown) => unknown) =>
@@ -105,11 +107,47 @@ const AUTH_HEADER = "Bearer test-token";
 const WINE_ID = "wine-aabb-1234";
 const USER_ID = "user-123";
 
-// Clear the queue between tests so state doesn't leak
+// Clear the queue and call log between tests so state doesn't leak
 beforeEach(() => {
   dbQueue.length = 0;
+  callLog.length = 0;
   mockGetUser.mockReset();
 });
+
+// ── Call-log assertion helpers ────────────────────────────────────────────────
+
+/**
+ * Assert that a builder method was called at least once with the given leading
+ * arguments (additional trailing args are allowed).
+ */
+function assertCalledWith(method: string, ...expectedArgs: unknown[]): void {
+  const found = callLog.some(
+    (c) =>
+      c.method === method &&
+      expectedArgs.every((a, i) => JSON.stringify(c.args[i]) === JSON.stringify(a)),
+  );
+  expect(
+    found,
+    `Expected .${method}(${expectedArgs.map((a) => JSON.stringify(a)).join(", ")}) to have been called.\n` +
+      `Actual calls: ${JSON.stringify(callLog.filter((c) => c.method === method))}`,
+  ).toBe(true);
+}
+
+/**
+ * Assert that a builder method was NEVER called with the given leading args.
+ * Useful for verifying a filter path was skipped.
+ */
+function assertNotCalledWith(method: string, ...expectedArgs: unknown[]): void {
+  const found = callLog.some(
+    (c) =>
+      c.method === method &&
+      expectedArgs.every((a, i) => JSON.stringify(c.args[i]) === JSON.stringify(a)),
+  );
+  expect(
+    found,
+    `Expected .${method}(${expectedArgs.map((a) => JSON.stringify(a)).join(", ")}) NOT to have been called.`,
+  ).toBe(false);
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. Wine search
@@ -197,6 +235,289 @@ describe("GET /wines (search)", () => {
       importadores: [],
       sources: [],
     });
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 1b. Price-sort paths
+// ─────────────────────────────────────────────────────────────────────────────
+describe("GET /wines?sort=price_asc|price_desc", () => {
+  const mockWines = [
+    { id: "wine-cheap", nome: "Cheap Red", preco_real: 50 },
+    { id: "wine-pricey", nome: "Pricey Red", preco_real: 300 },
+  ];
+
+  it("sort=price_asc passes ascending:true and excludes null prices", async () => {
+    // Facets (5 calls)
+    db([{ pais: "Brasil" }], null);
+    db([{ tipo: "Vinho" }], null);
+    db([], null); // cores
+    db([], null); // importadores
+    db([], null); // sources
+    // Main price-sorted query
+    db(mockWines, null, 2);
+    // Scores for page wines
+    db([{ wine_id: "wine-cheap", source: "Adega", is_official: true, nota: 85 }], null);
+
+    const res = await req.get("/wines?sort=price_asc").expect(200);
+
+    // Response shape
+    expect(res.body.wines).toHaveLength(2);
+    expect(res.body.wines[0].scores).toBeDefined();
+    expect(res.body.total).toBe(2);
+
+    // Verify the query builder received the correct sort direction
+    assertCalledWith("order", "preco_real", { ascending: true });
+    // Verify null-price rows are excluded
+    assertCalledWith("not", "preco_real", "is", null);
+    // Descending direction must NOT have been used
+    assertNotCalledWith("order", "preco_real", { ascending: false });
+  });
+
+  it("sort=price_desc passes ascending:false and excludes null prices", async () => {
+    // Facets (5 calls)
+    db([], null);
+    db([], null);
+    db([], null);
+    db([], null);
+    db([], null);
+    // Main price-sorted query (desc)
+    db([mockWines[1], mockWines[0]], null, 2);
+    // Scores
+    db([], null);
+
+    const res = await req.get("/wines?sort=price_desc").expect(200);
+
+    expect(res.body.wines).toHaveLength(2);
+    expect(res.body.wines[0].scores).toBeDefined();
+    expect(res.body.total).toBe(2);
+
+    // Descending direction must be used
+    assertCalledWith("order", "preco_real", { ascending: false });
+    // Null-price rows must be excluded
+    assertCalledWith("not", "preco_real", "is", null);
+    // Ascending direction must NOT have been used
+    assertNotCalledWith("order", "preco_real", { ascending: true });
+  });
+
+  it("sort=price_asc returns empty wines array when no priced wines exist", async () => {
+    // Facets
+    db([], null);
+    db([], null);
+    db([], null);
+    db([], null);
+    db([], null);
+    // Empty price query — no scores call because wineIds is empty
+    db([], null, 0);
+
+    const res = await req.get("/wines?sort=price_asc").expect(200);
+
+    expect(res.body.wines).toEqual([]);
+    expect(res.body.total).toBe(0);
+    expect(res.body.facets).toMatchObject({ paises: [], tipos: [] });
+    // Correct sort direction still applied even when result is empty
+    assertCalledWith("order", "preco_real", { ascending: true });
+    assertCalledWith("not", "preco_real", "is", null);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 1c. Score / reviews sort paths (multi-step: IDs → scores → paginate)
+// ─────────────────────────────────────────────────────────────────────────────
+describe("GET /wines?sort=score|reviews", () => {
+  const wineA = { id: "wine-aaa", nome: "Highly Scored" };
+  const wineB = { id: "wine-bbb", nome: "Many Reviewed" };
+
+  it("sort=score returns wines sorted by highest official nota with scores attached", async () => {
+    // Facets (5 calls)
+    db([{ pais: "Chile" }], null);
+    db([{ tipo: "Vinho" }], null);
+    db([], null);
+    db([], null);
+    db([], null);
+    // Step 1: all matching wine IDs
+    db([{ id: "wine-aaa" }, { id: "wine-bbb" }], null);
+    // Step 2: scores for all IDs (one chunk ≤200)
+    db(
+      [
+        { wine_id: "wine-aaa", is_official: true, nota: 95, source: "Adega" },
+        { wine_id: "wine-bbb", is_official: true, nota: 88, source: "Adega" },
+      ],
+      null,
+    );
+    // Step 4 (step 3 is in-memory sorting): page wine rows
+    db([wineA, wineB], null);
+
+    const res = await req.get("/wines?sort=score").expect(200);
+
+    expect(res.body.wines).toHaveLength(2);
+    // wine-aaa has higher score — must appear first
+    expect(res.body.wines[0].id).toBe("wine-aaa");
+    expect(res.body.wines[0].scores).toBeDefined();
+    expect(res.body.total).toBe(2);
+  });
+
+  it("sort=reviews returns wines sorted by review count with scores attached", async () => {
+    // Facets
+    db([], null);
+    db([], null);
+    db([], null);
+    db([], null);
+    db([], null);
+    // Step 1: all wine IDs
+    db([{ id: "wine-aaa" }, { id: "wine-bbb" }], null);
+    // Step 2: scores — bbb has 2 reviews, aaa has 1
+    db(
+      [
+        { wine_id: "wine-aaa", is_official: true, nota: 90, source: "Adega" },
+        { wine_id: "wine-bbb", is_official: false, nota: 80, source: "User" },
+        { wine_id: "wine-bbb", is_official: true, nota: 88, source: "Adega" },
+      ],
+      null,
+    );
+    // Step 4: page wine rows (bbb first after sort)
+    db([wineB, wineA], null);
+
+    const res = await req.get("/wines?sort=reviews").expect(200);
+
+    expect(res.body.wines).toHaveLength(2);
+    // wine-bbb has more reviews — must be first
+    expect(res.body.wines[0].id).toBe("wine-bbb");
+    expect(res.body.wines[0].scores).toBeDefined();
+    expect(res.body.total).toBe(2);
+  });
+
+  it("sort=score returns empty array when no wines match filters", async () => {
+    // Facets
+    db([], null);
+    db([], null);
+    db([], null);
+    db([], null);
+    db([], null);
+    // Step 1: empty IDs → early return, no further DB calls
+    db([], null);
+
+    const res = await req.get("/wines?sort=score").expect(200);
+
+    expect(res.body.wines).toEqual([]);
+    expect(res.body.total).toBe(0);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 1d. Combined filters: nota_min + q
+// ─────────────────────────────────────────────────────────────────────────────
+describe("GET /wines combined filters (nota_min + q)", () => {
+  it("applies nota score threshold AND text predicate to the main query", async () => {
+    // The nota_min filter resolves to a set of wine IDs (sourceFilterIds) from
+    // wine_reviews.  The main wines query must then receive BOTH:
+    //   .in("id", ["wine-combo-1"])   ← ID allowlist from nota filter
+    //   .or("nome.ilike.%...%,...")    ← text search predicate from ?q=
+    // If either predicate is missing, results would silently widen/drop.
+
+    const mockWine = {
+      id: "wine-combo-1",
+      nome: "Château Combo",
+      produtor: "Domaine Combo",
+      preco_real: 199,
+    };
+
+    // Facets (5 calls — always first)
+    db([{ pais: "França" }], null);
+    db([{ tipo: "Vinho" }], null);
+    db([], null);
+    db([], null);
+    db([{ source: "Revista Adega" }], null);
+    // nota filter → sourceFilterIds = ["wine-combo-1"]
+    db([{ wine_id: "wine-combo-1" }], null);
+    // Main wines query restricted to sourceFilterIds + text search
+    db([mockWine], null, 1);
+    // Scores for page wines
+    db(
+      [{ wine_id: "wine-combo-1", source: "Revista Adega", is_official: true, nota: 92 }],
+      null,
+    );
+
+    const res = await req.get("/wines?nota_min=90&q=Château").expect(200);
+
+    expect(res.body.wines).toHaveLength(1);
+    expect(res.body.wines[0].id).toBe("wine-combo-1");
+    expect(res.body.wines[0].scores).toBeDefined();
+    expect(res.body.total).toBe(1);
+    expect(res.body.facets.paises).toContain("França");
+    expect(res.body.facets.sources).toContain("Revista Adega");
+
+    // ── Critical: verify BOTH filter predicates reached the query builder ──
+
+    // 1. The nota-resolved ID allowlist must be passed to .in("id", [...])
+    assertCalledWith("in", "id", ["wine-combo-1"]);
+
+    // 2. The text-search predicate must be applied via .or("nome.ilike.%..%,...")
+    const orCalls = callLog.filter((c) => c.method === "or");
+    const textSearchApplied = orCalls.some(
+      (c) => typeof c.args[0] === "string" && (c.args[0] as string).includes("ilike"),
+    );
+    expect(textSearchApplied, "Expected .or(...ilike...) to be called for text search").toBe(true);
+
+    // 3. The nota_min threshold must have been applied to the reviews subquery
+    assertCalledWith("gte", "nota", 90);
+  });
+
+  it("nota filter alone (no q) still passes ID allowlist to the main query", async () => {
+    // Regression guard: when q is empty, the text .or() predicate is skipped,
+    // but the sourceFilterIds .in() must still restrict the main query.
+
+    const mockWine = { id: "wine-score-1", nome: "Scored Wine", preco_real: 120 };
+
+    // Facets
+    db([], null);
+    db([], null);
+    db([], null);
+    db([], null);
+    db([], null);
+    // nota filter → sourceFilterIds = ["wine-score-1"]
+    db([{ wine_id: "wine-score-1" }], null);
+    // Main query (recent sort) — restricted by ID allowlist
+    db([mockWine], null, 1);
+    // Scores
+    db([], null);
+
+    const res = await req.get("/wines?nota_min=85").expect(200);
+
+    expect(res.body.wines).toHaveLength(1);
+    // ID allowlist must be passed even without a text query
+    assertCalledWith("in", "id", ["wine-score-1"]);
+    // Nota threshold applied to reviews subquery
+    assertCalledWith("gte", "nota", 85);
+  });
+
+  it("returns empty wines when nota filter eliminates all results even though q would match", async () => {
+    // Facets
+    db([], null);
+    db([], null);
+    db([], null);
+    db([], null);
+    db([], null);
+    // nota filter returns no wine IDs → early return, no main query
+    db([], null);
+
+    const res = await req.get("/wines?nota_min=99&q=Château").expect(200);
+
+    expect(res.body.wines).toEqual([]);
+    expect(res.body.total).toBe(0);
+    // Facets are still present (populated before the early-return)
+    expect(res.body.facets).toMatchObject({
+      paises: [],
+      tipos: [],
+      importadores: [],
+      sources: [],
+    });
+    // Nota threshold must have been applied to the reviews subquery
+    assertCalledWith("gte", "nota", 99);
+    // The main wines table must NOT have been queried (early return after empty sourceFilterIds)
+    // Verify by checking that .in("id", []) was never called (empty allowlist short-circuits)
+    const inCalls = callLog.filter((c) => c.method === "in" && c.args[0] === "id");
+    expect(inCalls).toHaveLength(0);
   });
 });
 
