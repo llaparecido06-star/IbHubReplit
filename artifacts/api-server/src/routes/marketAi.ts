@@ -1927,10 +1927,17 @@ function formatGenericResult(rows: any[], dimension: string): string {
     const isBlank = !str || str === "-" || /^sem especifica/i.test(str) || str === "?";
     if (isBlank) unlabeled++;
     const main  = isBlank ? "Outros (sem especificação na base)" : str;
-    const share = r.share_pct     != null ? `${Number(r.share_pct).toFixed(1)}%`               : "";
-    const price = r.avg_price_c9l  != null ? `US$ ${Number(r.avg_price_c9l).toFixed(2)}/C9L`   :
-                  r.preco_medio_usd != null ? `US$ ${Number(r.preco_medio_usd).toFixed(2)}/C9L` : "";
-    const cum   = r.pct_acumulado  != null ? `acum. ${Number(r.pct_acumulado).toFixed(1)}%`     : "";
+    const share = r.share_pct     != null ? `${Number(r.share_pct).toFixed(1)}%` : "";
+    // Preço: campo direto → fallback calculado (FOB US$ ÷ C9L)
+    const rawPrice = r.avg_price_c9l  != null ? Number(r.avg_price_c9l)  :
+                     r.preco_medio_usd != null ? Number(r.preco_medio_usd) :
+                     (r.fob_usd != null && r.volume_cx9l != null && Number(r.volume_cx9l) > 0)
+                       ? Number(r.fob_usd) / Number(r.volume_cx9l)
+                       : (r.total_fob != null && r.total_cx9l != null && Number(r.total_cx9l) > 0)
+                         ? Number(r.total_fob) / Number(r.total_cx9l)
+                         : null;
+    const price = rawPrice != null ? `US$ ${rawPrice.toFixed(2)}/C9L` : "";
+    const cum   = r.pct_acumulado  != null ? `acum. ${Number(r.pct_acumulado).toFixed(1)}%` : "";
     const extras = [share, price, cum].filter(Boolean).join(" | ");
     return `${i + 1}. ${main}${extras ? ` — ${extras}` : ""}`;
   });
