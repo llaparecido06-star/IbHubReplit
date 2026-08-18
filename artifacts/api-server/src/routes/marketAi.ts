@@ -1105,6 +1105,7 @@ async function dispatchTool(
   filtros: SessionFiltros,
 ): Promise<string> {
   try {
+    logger.info({ toolName, toolArgs, tableName }, "marketAi: dispatchTool called");
     const period = buildPeriodFilter(filtros);
 
     // Normaliza variações linguísticas de países ("brazil"/"br"/"eua"…) para o
