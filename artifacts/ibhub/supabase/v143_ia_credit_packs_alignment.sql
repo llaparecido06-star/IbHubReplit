@@ -34,6 +34,20 @@ CREATE TABLE IF NOT EXISTS credit_purchase_log (
 ALTER TABLE credit_purchase_log ENABLE ROW LEVEL SECURITY;
 -- Sem policies: somente o service role (API server) acessa esta tabela.
 
+-- Saldo de créditos IA (normalmente criado pela v89 — incluído aqui por segurança)
+CREATE TABLE IF NOT EXISTS ai_ia_credits (
+  user_id           UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  credits_remaining INT NOT NULL DEFAULT 0,
+  credits_total     INT NOT NULL DEFAULT 0,
+  period_start      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at        TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+ALTER TABLE ai_ia_credits ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Users can view own ia credits" ON ai_ia_credits;
+CREATE POLICY "Users can view own ia credits"
+  ON ai_ia_credits FOR SELECT
+  USING (auth.uid() = user_id);
+
 -- 1. Coluna opcional de Stripe Price ID por pacote
 ALTER TABLE credit_packages ADD COLUMN IF NOT EXISTS stripe_price_id TEXT;
 
