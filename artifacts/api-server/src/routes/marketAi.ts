@@ -1296,7 +1296,13 @@ async function queryDedicatedTimeSeries(
 ): Promise<string> {
   const dedRpc = DEDICATED_FILTERED_RPC[tableName];
   const isBrasil = tableName === "market_brasil_imports";
-  const dim = args.dimension ?? args.dim ?? "tipo";
+  // Brasil: "marca" → "rotulo" (MARCA COMPLETA = rótulo visível ao consumidor)
+  //         "produtor" → "marca" (MARCA RELATORIO = exportador/produtor no país de origem)
+  let dim = args.dimension ?? args.dim ?? "tipo";
+  if (isBrasil) {
+    if (dim === "marca") dim = "rotulo";
+    else if (dim === "produtor") dim = "marca";
+  }
 
   // Anos a consultar
   let anoIni = args.ano_inicio ?? args.ano_base ?? args.ano_a ?? period.anoMin ?? null;
