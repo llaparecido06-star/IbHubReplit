@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { getCachedSession } from "@/lib/supabase";
 import { CreditShopModal } from "@/components/CreditShopModal";
+import { useAuth } from "@/context/AuthContext";
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 const GOLD   = "#c9a84c";
@@ -202,10 +203,15 @@ function ProdChip({ label, selected, onClick }: { label: string; selected: boole
 }
 
 // ── Main Page ──────────────────────────────────────────────────────────────────
+// Directions that skip the product step entirely
+const NO_PRODUCT_DIRS = new Set(["retail", "ideal360"]);
+
 export function MercadoIAPage() {
   const api = apiBase();
   const windowWidth = useWindowWidth();
   const isMobile = windowWidth < 768;
+  const { profile } = useAuth();
+  const isAdmin = !!(profile as any)?.is_admin;
 
   // Wizard
   const [step, setStep]                   = useState(0);
@@ -229,6 +235,11 @@ export function MercadoIAPage() {
   const [showHistory, setShowHistory] = useState(false); // mobile drawer
   const bottomRef = useRef<HTMLDivElement>(null);
 
+  // Admin
+  const [showAdmin, setShowAdmin]   = useState(false);
+  const [adminStats, setAdminStats] = useState<any | null>(null);
+  const [adminLoading, setAdminLoading] = useState(false);
+
   const authedFetch = useCallback(async (url: string, opts?: RequestInit) => {
     const sess = await getCachedSession();
     return fetch(url, { ...opts, headers: { ...opts?.headers, Authorization: `Bearer ${sess?.access_token ?? ""}` } });
@@ -240,6 +251,18 @@ export function MercadoIAPage() {
       .then((d: any) => { setAllProdutos(d.produtos ?? []); setApiDirecoes(d.paises ?? {}); })
       .catch(() => {});
   }, [api, authedFetch]);
+
+  const loadAdminStats = useCallback(() => {
+    if (!isAdmin) return;
+    setAdminLoading(true);
+    authedFetch(`${api}/market-ai/admin/stats`)
+      .then(r => r.json())
+      .then((d: any) => setAdminStats(d))
+      .catch(() => {})
+      .finally(() => setAdminLoading(false));
+  }, [api, authedFetch, isAdmin]);
+
+  useEffect(() => { if (showAdmin) loadAdminStats(); }, [showAdmin, loadAdminStats]);
 
   // Fetch products specific to the selected base + direction when reaching step 2
   useEffect(() => {
@@ -315,14 +338,124 @@ export function MercadoIAPage() {
     setFiltros(null); setMessages([]); setSessionId(null); setShowHistory(false);
   };
 
-  const startChat = () => {
+  const startChat = (overrideDir?: string) => {
     if (!selectedBase) return;
-    setFiltros({ pais: selectedBase.key, direcao: selectedDir, periodo: "3", produtos: selectedProds.includes("Todos") ? [] : selectedProds, source: selectedBase.key === "Global" ? "global" : "brasil" });
+    const dir = overrideDir ?? selectedDir;
+    const source: "global" | "brasil" | undefined = selectedBase.key === "Global" ? "global" : "brasil";
+    setFiltros({ pais: selectedBase.key, direcao: dir, periodo: "3", produtos: NO_PRODUCT_DIRS.has(dir) ? [] : (selectedProds.includes("Todos") ? [] : selectedProds), source });
     setStep(-1);
   };
 
   const dirs = selectedBase ? getDirections(apiDirecoes[selectedBase.key]) : [];
   const direcaoLabel: Record<string, string> = { importacao: "Importação", exportacao: "Exportação", ideal360: "Ideal 360°", retail: "Preço Retail" };
+
+  // ── Admin panel overlay ────────────────────────────────────────────────────
+  const adminPanel = showAdmin && (
+    <div style={{ position: "fixed", inset: 0, zIndex: 600, display: "flex", alignItems: "flex-start", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.5)", padding: "60px 20px 20px", overflowY: "auto" }}>
+      <div style={{ backgroundColor: WHITE, borderRadius: 16, width: "100%", maxWidth: 900, boxShadow: "0 8px 40px rgba(0,0,0,0.25)", overflow: "hidden" }}>
+        {/* Header */}
+        <div style={{ padding: "18px 24px", borderBottom: `1px solid ${BORDER}`, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <span style={{ fontSize: 18 }}>⚙️</span>
+            <span style={{ fontSize: 17, fontWeight: 800, color: NAVY }}>Admin · IA de Mercado</span>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <button onClick={loadAdminStats} disabled={adminLoading} style={{ fontSize: 12, padding: "5px 12px", border: `1px solid ${BORDER}`, borderRadius: 8, background: WHITE, color: MUTED, cursor: "pointer" }}>
+              {adminLoading ? "Carregando…" : "↺ Atualizar"}
+            </button>
+            <button onClick={() => setShowAdmin(false)} style={{ background: "none", border: "none", fontSize: 20, color: MUTED, cursor: "pointer" }}>✕</button>
+          </div>
+        </div>
+        {adminLoading && !adminStats && (
+          <div style={{ padding: 40, textAlign: "center", color: MUTED }}>Carregando estatísticas…</div>
+        )}
+        {adminStats && (
+          <div style={{ padding: "20px 24px", display: "flex", flexDirection: "column", gap: 24 }}>
+            {/* Totals */}
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12 }}>
+              {[
+                { label: "Sessões", value: adminStats.totals.sessions },
+                { label: "Perguntas", value: adminStats.totals.messages },
+                { label: "Usuários", value: adminStats.totals.users },
+                { label: "Créditos gastos", value: adminStats.totals.credits_consumed },
+              ].map(t => (
+                <div key={t.label} style={{ backgroundColor: BG, borderRadius: 12, padding: "14px 16px", border: `1px solid ${BORDER}` }}>
+                  <div style={{ fontSize: 22, fontWeight: 900, color: NAVY }}>{t.value}</div>
+                  <div style={{ fontSize: 12, color: MUTED, marginTop: 2 }}>{t.label}</div>
+                </div>
+              ))}
+            </div>
+            {/* Breakdown: direction + base */}
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+              <div>
+                <div style={{ fontSize: 12, fontWeight: 700, color: MUTED, textTransform: "uppercase", letterSpacing: 0.7, marginBottom: 8 }}>Por direção</div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                  {Object.entries(adminStats.by_direction as Record<string, number>).sort((a, b) => b[1] - a[1]).map(([dir, count]) => (
+                    <div key={dir} style={{ display: "flex", justifyContent: "space-between", padding: "6px 10px", backgroundColor: BG, borderRadius: 8, fontSize: 13 }}>
+                      <span style={{ color: TEXT }}>{direcaoLabel[dir] ?? dir}</span>
+                      <span style={{ fontWeight: 700, color: NAVY }}>{count}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <div style={{ fontSize: 12, fontWeight: 700, color: MUTED, textTransform: "uppercase", letterSpacing: 0.7, marginBottom: 8 }}>Por base</div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                  {Object.entries(adminStats.by_base as Record<string, number>).sort((a, b) => b[1] - a[1]).map(([base, count]) => (
+                    <div key={base} style={{ display: "flex", justifyContent: "space-between", padding: "6px 10px", backgroundColor: BG, borderRadius: 8, fontSize: 13 }}>
+                      <span style={{ color: TEXT }}>{base}</span>
+                      <span style={{ fontWeight: 700, color: NAVY }}>{count}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+            {/* Top users */}
+            <div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: MUTED, textTransform: "uppercase", letterSpacing: 0.7, marginBottom: 8 }}>Top usuários</div>
+              <div style={{ overflowX: "auto" }}>
+                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+                  <thead>
+                    <tr style={{ borderBottom: `2px solid ${BORDER}` }}>
+                      {["Usuário", "Sessões", "Perguntas", "Créditos restantes"].map(h => (
+                        <th key={h} style={{ textAlign: "left", padding: "6px 10px", color: MUTED, fontWeight: 700, fontSize: 11, textTransform: "uppercase" }}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(adminStats.top_users as any[]).map((u: any, i: number) => (
+                      <tr key={u.user_id} style={{ borderBottom: `1px solid ${BORDER}`, backgroundColor: i % 2 === 0 ? WHITE : BG }}>
+                        <td style={{ padding: "8px 10px", fontWeight: 600, color: TEXT }}>{u.name}</td>
+                        <td style={{ padding: "8px 10px", color: NAVY }}>{u.sessions}</td>
+                        <td style={{ padding: "8px 10px", color: NAVY }}>{u.messages}</td>
+                        <td style={{ padding: "8px 10px", color: u.credits_remaining != null && u.credits_remaining < 20 ? "#e74c3c" : NAVY }}>
+                          {u.credits_remaining != null ? `${u.credits_remaining} / ${u.credits_total}` : "—"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            {/* Recent sessions */}
+            <div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: MUTED, textTransform: "uppercase", letterSpacing: 0.7, marginBottom: 8 }}>Sessões recentes</div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                {(adminStats.recent_sessions as any[]).map((s: any) => (
+                  <div key={s.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "8px 12px", backgroundColor: BG, borderRadius: 8, fontSize: 13 }}>
+                    <span style={{ fontWeight: 700, color: GOLD, minWidth: 90, flexShrink: 0 }}>{s.user_name}</span>
+                    <span style={{ color: TEXT, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.title}</span>
+                    <span style={{ color: MUTED, flexShrink: 0, fontSize: 11 }}>{s.pais} · {direcaoLabel[s.direcao] ?? s.direcao}</span>
+                    <span style={{ color: MUTED, flexShrink: 0, fontSize: 11 }}>{timeAgo(s.updated_at)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
 
   // ── Shared: IA side panel (desktop only) ──────────────────────────────────
   const iaPanel = (
@@ -345,6 +478,11 @@ export function MercadoIAPage() {
         <button onClick={resetWizard} style={{ width: "100%", padding: "10px 0", backgroundColor: NAVY, color: WHITE, fontWeight: 700, fontSize: 14, border: "none", borderRadius: 8, cursor: "pointer" }}>
           + Nova consulta
         </button>
+        {isAdmin && (
+          <button onClick={() => setShowAdmin(true)} style={{ width: "100%", padding: "7px 0", marginTop: 8, backgroundColor: "transparent", color: GOLD, fontWeight: 700, fontSize: 12, border: `1px solid ${GOLD}50`, borderRadius: 8, cursor: "pointer" }}>
+            ⚙ Painel Admin
+          </button>
+        )}
       </div>
       <div style={{ maxHeight: "calc(100vh - 300px)", overflowY: "auto" }}>
         <div style={{ padding: "10px 14px 4px", fontSize: 11, fontWeight: 700, color: MUTED, textTransform: "uppercase", letterSpacing: 0.8 }}>Histórico</div>
@@ -387,7 +525,13 @@ export function MercadoIAPage() {
           </div>
           <div style={{ display: "flex", gap: 10, marginTop: 20 }}>
             <button onClick={() => setStep(0)} style={{ padding: "11px 22px", borderRadius: 10, border: `1.5px solid ${BORDER}`, backgroundColor: WHITE, fontSize: 14, fontWeight: 600, color: TEXT, cursor: "pointer" }}>← Voltar</button>
-            <button onClick={() => setStep(2)} disabled={!selectedDir} style={{ padding: "11px 28px", borderRadius: 10, border: "none", backgroundColor: selectedDir ? GOLD : "#d4ccb5", color: selectedDir ? WHITE : "#a09880", fontSize: 14, fontWeight: 700, cursor: selectedDir ? "pointer" : "not-allowed" }}>Próximo →</button>
+            <button
+              onClick={() => { if (!selectedDir) return; NO_PRODUCT_DIRS.has(selectedDir) ? startChat(selectedDir) : setStep(2); }}
+              disabled={!selectedDir}
+              style={{ padding: "11px 28px", borderRadius: 10, border: "none", backgroundColor: selectedDir ? GOLD : "#d4ccb5", color: selectedDir ? WHITE : "#a09880", fontSize: 14, fontWeight: 700, cursor: selectedDir ? "pointer" : "not-allowed" }}
+            >
+              {selectedDir && NO_PRODUCT_DIRS.has(selectedDir) ? "Iniciar chat →" : "Próximo →"}
+            </button>
           </div>
         </>
       )}
@@ -411,7 +555,7 @@ export function MercadoIAPage() {
           </div>
           <div style={{ display: "flex", gap: 10, marginTop: 20 }}>
             <button onClick={() => setStep(1)} style={{ padding: "11px 22px", borderRadius: 10, border: `1.5px solid ${BORDER}`, backgroundColor: WHITE, fontSize: 14, fontWeight: 600, color: TEXT, cursor: "pointer" }}>← Voltar</button>
-            <button onClick={startChat} style={{ padding: "11px 28px", borderRadius: 10, border: "none", backgroundColor: GOLD, color: WHITE, fontSize: 14, fontWeight: 700, cursor: "pointer" }}>Iniciar chat →</button>
+            <button onClick={() => startChat()} style={{ padding: "11px 28px", borderRadius: 10, border: "none", backgroundColor: GOLD, color: WHITE, fontSize: 14, fontWeight: 700, cursor: "pointer" }}>Iniciar chat →</button>
           </div>
         </>
       )}
@@ -555,6 +699,7 @@ export function MercadoIAPage() {
   return (
     <AppShell>
       {showShop && <CreditShopModal onClose={() => setShowShop(false)} />}
+      {adminPanel}
       {mobileDrawer}
 
       {isMobile ? (

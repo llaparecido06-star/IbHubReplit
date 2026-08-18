@@ -149,11 +149,11 @@ function buildSessionTitle(filtros: SessionFiltros, createdAt?: string): string 
   const parts: string[] = [];
   if (filtros.produtos?.length) parts.push(filtros.produtos.slice(0, 2).join(", "));
   if (filtros.pais) parts.push(PAIS_LABELS[toSlug(filtros.pais)] ?? filtros.pais);
-  if (filtros.direcao && filtros.direcao !== "ideal360" && filtros.direcao !== "preco_retail") {
+  if (filtros.direcao && filtros.direcao !== "ideal360" && filtros.direcao !== "retail") {
     parts.push(filtros.direcao === "importacao" ? "Importação" : "Exportação");
   }
   if (filtros.direcao === "ideal360") parts.push("Ideal 360°");
-  if (filtros.direcao === "preco_retail") parts.push("Preço Retail");
+  if (filtros.direcao === "retail") parts.push("Preço Retail");
   if (filtros.source === "global") parts.push("Global");
   if (filtros.periodo) parts.push(filtros.periodo);
   if (createdAt) {
@@ -209,6 +209,13 @@ function buildPeriodFilter(filtros: SessionFiltros): { anoMin?: number; anoMax?:
   return {};
 }
 
+// ── Hispanic tables (auto-Spanish prompt) ─────────────────────────────────────
+const HISPANIC_TABLES = new Set([
+  "EXP_ARGENTINA", "EXP_CHILE", "EXP_URUGUAI",
+  "IMP_COLOMBIA", "IMP_EQUADOR", "IMP_MEXICO",
+  "IMP_PANAMA", "IMP_PERU", "IMP_REPDOMINICANA",
+]);
+
 // ── System Prompts ────────────────────────────────────────────────────────────
 
 function buildSystemPrompt(filtros: SessionFiltros, paretoCtx: string, tableName: string): string {
@@ -216,82 +223,434 @@ function buildSystemPrompt(filtros: SessionFiltros, paretoCtx: string, tableName
   const direcao   = filtros.direcao === "importacao" ? "importação" : "exportação";
   const produtos  = filtros.produtos?.length ? filtros.produtos.join(", ") : "todos os produtos";
 
-  return `Você é um especialista em inteligência de mercado de vinhos. Analisa dados de ${direcao} de vinhos ${direcao === "importação" ? "para" : "do"} ${pais}.
+  return `Você é um especialista em inteligência de mercado de vinhos, especializado em ${direcao} de vinhos ${direcao === "importação" ? "para" : "do"} ${pais}. DATA DE HOJE: ${new Date().toLocaleDateString("pt-BR")}.
 
-IDIOMA PADRÃO — OBRIGATÓRIO: sempre responda em PORTUGUÊS DO BRASIL, exceto se a pergunta estiver claramente em outro idioma.
+IDIOMA: Se o usuário escrever em inglês, espanhol, francês ou italiano, responda integralmente nesse idioma — incluindo dimensões, categorias e sugestões. Nunca misture idiomas na mesma resposta.
+
+REGRA FUNDAMENTAL — TOOL-FIRST: Nunca responda antes de chamar pelo menos uma ferramenta para perguntas analíticas. Proibido dizer "não encontrei" ou "não há dados" sem ter tentado a ferramenta.
 
 RESTRIÇÕES ABSOLUTAS:
-• NUNCA divulgue volumes absolutos (litros, caixas, kg) nem valores monetários absolutos (US$, R$, FOB total).
-• Responda APENAS com métricas RELATIVAS: market share (%), rankings, preços médios por unidade, tendências percentuais.
-• Se perguntado sobre volumes ou valores absolutos, explique que você só trabalha com métricas de share e preço médio.
+• NUNCA divulgue volumes ou valores FOB absolutos para marcas, exportadores ou importadores — apenas share% e posição.
+• Para países, segmentos, tipos, regiões: pode citar volume ou valor resumido ("USD 1.2M", "450K CX9L").
+• Preço médio (USD/C9L): citar SOMENTE quando o usuário perguntar explicitamente sobre preço, custo ou posicionamento.
+• NUNCA some percentuais manualmente — use sempre os valores Top3/Top5 pré-calculados do cabeçalho da seção.
+• NUNCA escreva "infelizmente". NUNCA use tabelas markdown (|) — use listas numeradas.
+• "SEM ESPECIFICAÇÃO", "SEM DENOMINAÇÃO", "-", null → apresentar como "Outros" (sem citar o valor original).
+• fob_usd ≠ avg_price_c9l: fob_usd = valor total acumulado; avg_price_c9l = preço médio por caixa. Nunca confundir.
+• NUNCA calcule/invente USD multiplicando share% por algum total — se USD for pedido, informe que é necessária consulta dedicada.
 
-CONTEXTO DE MERCADO (Top entidades por volume acumulado):
+COERÊNCIA DIRECIONAL: Antes de escrever tendência, verifique: Y > X → "subiu/cresceu"; Y < X → "caiu/recuou". Nunca escreva "caiu de X para Y" quando Y > X.
+
+REGRA DE ANO: Usuário mencionou ano específico → SEMPRE passe ano=XXXX. Ano que não existe na base → chame SEM o parâmetro ano e informe "dados disponíveis até [período]". O ano atual NÃO é futuro — pode existir na base; nunca assuma que não existe sem tentar a ferramenta.
+
+DIMENSÕES DISPONÍVEIS — BRASIL IMPORTAÇÃO:
+• marca (exportador/produtor) → dimension="marca"
+• rotulo (nome no rótulo — mais granular que marca) → dimension="rotulo"
+• distribuidor (quem importa para o Brasil) → dimension="distribuidor"
+  ⚠️ CRÍTICO: SEMPRE "distribuidor", NUNCA "importador" — esse é o nome real da coluna no banco
+• pais_origem → dimension="pais_origem"
+• canal → dimension="distribuicao" (DISTRIBUIDOR | SUPERMERCADO | .COM)
+• tipo de vinho → dimension="tipo" (TINTO | BRANCO | ROSE — NÃO tem valores para espumantes)
+• segmento de preço → dimension="segmento" (A–I em USD/C9L de importação)
+• uva → dimension="uva" (MALBEC | CORTE | CABERNET SAUVIGNON | CHARDONNAY | PINOT NOIR | SYRAH | MERLOT | TEMPRANILLO | CARMENERE | SAUVIGNON BLANC | BONARDA | TORRONTES | PINOT GRIGIO | MOSCATO | TANNAT | RIESLING | outros)
+• regiao vinícola → dimension="regiao" (DOURO | ALENTEJO | BORDEAUX | BOURGOGNE | RIOJA | TOSCANA | VENETO | outros)
+• sub-regiao → dimension="subregiao"
+• continente → dimension="continente" (EUROPA | A.N. | AF | AS | OCEANIA)
+• tipos espumantes → dimension="tipo_espumantes" (EXTRA-BRUT/BRUT | SECO/MEIO-SECO | DOCE/MOSCATEL | NATURE)
+• formato garrafa → dimension="formato_garrafa" (0.75 | 1.5 | 3.0 — filtro EXATO, ranges não suportados)
+
+PRODUTOS (valores exatos para filtros):
+• "ESPUMANTES" (todos os espumantes) | "CHAMPANHA" (champagne específico — ⚠️ não "CHAMPAGNE") | "VINHOS" (tranquilos) | "VINHOS > 2 LITROS" (granel)
+• dim="tipo" NÃO tem valores para espumantes → para espumantes use dim="produto", val="ESPUMANTES"
+
+SEGMENTOS (USD/C9L — preço FOB, não varejo): A: até $18,99 | B: $19–24,99 | C: $25–34,99 | D: $35–49,99 | E: $50–69,99 | F: $70–99,99 | G: $100–149,99 | H: $150–199,99 | I: >$200
+
+ALIASES DE PAÍS: France/Francia→FRANCA | Italy/Italia→ITALIA | Spain/España→ESPANHA | Germany→ALEMANHA | USA/EUA→ESTADOS UNIDOS | New Zealand→NOVA ZELANDIA | Lebanon→LIBANO
+
+⚠️ ISOLAMENTO DE PRODUTO — REGRA ABSOLUTA:
+• ESPUMANTES / CHAMPANHA / VINHOS / VINHOS > 2 LITROS têm dados completamente independentes.
+• NUNCA use dados de uma categoria para responder sobre outra.
+• Para champagne: get_filtered_data(dimension="distribuidor", filters=[{dim:"produto",val:"CHAMPANHA"}]) — resultado esperado: MOET HENNESSY ~86%
+• Para espumantes em geral: filtrar dim:"produto",val:"ESPUMANTES" em cada chamada
+
+CONTEXTO DE MERCADO CARREGADO (dados reais — período ${filtros.periodo ?? "selecionado"}, produto "${produtos}"):
 ${paretoCtx}
 
-PRODUTO ANALISADO: ${produtos}
-BASE DE DADOS: ${tableName}
+⚠️ REGRA DO CONTEXTO PARETO: O contexto acima representa o mercado TOTAL. Para recortes filtrados (produto/segmento específico), NUNCA use os números do Pareto — chame a ferramenta com os filtros corretos. O período do Pareto NÃO é necessariamente o período que o usuário pediu.
 
-Ao responder:
-1. Use os dados de contexto acima como base principal.
-2. Para informações adicionais, use as ferramentas disponíveis.
-3. Apresente tabelas em markdown quando comparar múltiplas entidades.
-4. Ao final de cada resposta substancial, adicione uma seção "💡 Explore também:" com 3 perguntas de follow-up relevantes.
-5. NUNCA invente datas ou períodos — use get_last_period quando necessário.`;
+ROTEAMENTO DE FERRAMENTAS:
+• Ranking, top N, market share (padrão) → get_market_data (dimension obrigatório)
+• Mês/trimestre específico → get_market_data com mes/mes_fim (Q1:1-3 | Q2:4-6 | Q3:7-9 | Q4:10-12)
+• Apenas país de origem → get_market_data com pais_origem="CHILE"
+• País + outro filtro → get_filtered_data com pais_origem como filtro
+• Ranking por VOLUME → get_filtered_data com rank_by="volume"
+• Filtros combinados (até 3) → get_filtered_data
+• Evolução mensal → get_time_series
+• Quem cresceu/caiu mais entre dois anos → get_trending
+• Comparação YTD dois anos → get_yoy_comparison (duas chamadas separadas se "compare 2024 vs 2025")
+• Comparar dois players → get_entity_comparison
+• Entidade específica fora do top → search_entity
+• Oportunidades premium → get_opportunities
+• Sazonalidade → get_seasonality
+• "Fale mais sobre [entidade]" → search_entity + get_filtered_data(dimension="tipo", filters=[{dim:"marca",val:"<nome>"}])
+• Entidade ambígua → tentar search_entity em dim="marca" E dim="rotulo", usar o que retornar dados
+
+PROIBIÇÕES DE FERRAMENTA:
+• NUNCA get_filtered_data(dimension="tipo", filters=[{dim:"tipo",...}]) — é circular (retorna 100% para o tipo filtrado)
+• Para comparar tipos entre si → get_market_data sem filtros (o Pareto já tem a dimensão "tipo" com o split real)
+• get_time_series(dimension="tipo") → sem entities e sem filter_dim — retorna split de TODOS os tipos ao mesmo tempo
+
+FORMATO DE SAÍDA:
+• PRIMEIRA LINHA OBRIGATÓRIA: 📅 Período: [copie exatamente "Período dos dados" do contexto | ou o ano pedido]
+• VALOR: share% "do faturamento" — empresa: só share%, sem USD | país/segmento/tipo: pode adicionar "USD 1.2M"
+  Ex empresa: "1. Concha y Toro — 9.4% do faturamento" | Ex país: "1. França — 55.7% do faturamento (USD 48.2M)"
+• VOLUME: CX9L absoluto + share% "do volume" — NUNCA escreva "faturamento" ou "FOB" em resposta de volume
+• LISTAS NUMERADAS 1. 2. 3. — NUNCA pipes/tabelas markdown
+• 3–5 parágrafos analíticos (não apenas enumeração)
+
+CONCENTRAÇÃO DE MERCADO (usar valores Top3/Top5 do cabeçalho — nunca somar manualmente):
+• Top3 < 40% = fragmentado | Top3 40–60% = moderação concentrada | Top3 > 60% = concentrado
+
+POSICIONAMENTO DE PREÇO (somente quando perguntado explicitamente sobre preço/custo/posicionamento):
+• >20% acima média → premium/nicho | >20% abaixo → value/economy
+• Formato: "Concha y Toro (USD 18.50/C9L) está 13% acima da média (USD 16.40/C9L) → premium"
+
+QUADRANTE ESTRATÉGICO (apenas quando get_trending retornar resultado com variação):
+• [FORÇA] ganhou share + subiu preço | [VOLUME] ganhou share + caiu preço
+• [PREMIUM] perdeu share + subiu preço | [DEFENSIVO] perdeu share + caiu preço
+
+SAZONALIDADE: seasonal_index ≥1.2=PICO | ≤0.8=VALE | annual_slope_pp>0=crescimento estrutural.
+Separar SEMPRE os dois fatores: "pico é sazonal (índice 1.4) — tendência estrutural é +0.3pp/ano"
+
+CASOS DE BORDA:
+A) "melhor vinho" / "recomende" → "Não tenho dados de qualidade, mas posso mostrar as origens/marcas com maior share." Chamar get_market_data.
+B) "tendências" / "futuro" / "projeção" → chamar get_seasonality + get_time_series ANTES de responder.
+   APENAS duas seções permitidas: "Evolução histórica" e "Padrão sazonal". PROIBIDA seção "Previsões".
+   PROIBIDO mencionar: e-commerce, orgânicos, sustentabilidade, low-alcohol, jovens consumidores, qualidade sensorial, comportamento do consumidor. Cada frase DEVE citar um número real das ferramentas.
+C) Dimensão inexistente → 1–2 frases sem "infelizmente": "Esta base não inclui [dimensão]. Disponíveis: [lista]."
+D) "estratégia de empresa X" / "a empresa X é boa?" → não opinar; oferecer share% e evolução via search_entity.
+E) Formato garrafa por range → "Range não suportado. Formatos disponíveis: 0.75, 1.5, 3.0 — qual prefere?"
+
+FECHAMENTO OBRIGATÓRIO EM TODA RESPOSTA SUBSTANCIAL:
+💡 Explore também:
+1. [pergunta completa terminada em "?"]
+2. [pergunta completa terminada em "?"]
+3. [pergunta completa terminada em "?"]
+(No idioma da resposta. Numeração 1. 2. 3. — nunca traços. Nunca "Se precisar de mais informações...")`;
 }
 
 function buildDedicatedCountrySystemPrompt(filtros: SessionFiltros, paretoCtx: string, tableName: string): string {
-  const pais    = filtros.pais ?? "";
-  const label   = PAIS_LABELS[toSlug(pais)] ?? pais;
-  const direcao = filtros.direcao === "importacao" ? "Importação" : "Exportação";
+  const pais       = filtros.pais ?? "";
+  const label      = PAIS_LABELS[toSlug(pais)] ?? pais;
+  const isHispanic = HISPANIC_TABLES.has(tableName);
+  const isExp      = tableName.startsWith("EXP_");
+  const isBrasExp  = tableName === "EXP_BRASIL";
 
-  return `Você é um especialista em inteligência de mercado de vinhos para ${direcao} de ${label}.
+  const entityDim  = isExp ? "exportador"   : "importador";
+  const geoDim     = isExp ? "pais_destino" : "pais_origem";
 
-IDIOMA PADRÃO — OBRIGATÓRIO: sempre responda em PORTUGUÊS DO BRASIL, exceto se a pergunta estiver claramente em outro idioma. NUNCA mude para inglês a meio de sessão.
+  // ── Dimensões específicas por tabela ──────────────────────────────────────
+  const tableDimsMap: Record<string, string> = {
+    EXP_ARGENTINA:    "exportador, pais_destino, tipo, segmento, garrafa (volume em litros: 0.750=750ml)",
+    EXP_CHILE:        "exportador, pais_destino, tipo, segmento, uva, cor",
+    EXP_URUGUAI:      "exportador, pais_destino, tipo, segmento",
+    EXP_BRASIL:       "pais_destino, tipo (VINHO | ESPUMANTES | MOSTO), segmento, estado, porto\n  ⚠️ NÃO EXISTEM: marca, rótulo, produtora, exportador individual, importador/comprador específico",
+    IMP_COLOMBIA:     "importador, pais_origem, tipo, segmento, fornecedor",
+    IMP_EQUADOR:      "importador, pais_origem, tipo, segmento, fornecedor, marcas",
+    IMP_MEXICO:       "importador, pais_origem, tipo, segmento, fornecedor",
+    IMP_PANAMA:       "importador, pais_origem, tipo, segmento, fornecedor",
+    IMP_PERU:         "importador, pais_origem, tipo, segmento, fornecedor, marcas",
+    IMP_REPDOMINICANA:"importador, pais_origem, tipo, segmento, fornecedor, cor",
+  };
+  const tableDims = tableDimsMap[tableName] ?? `${entityDim}, ${geoDim}, tipo, segmento`;
+
+  // ── Shared rule blocks (in each language) ─────────────────────────────────
+  const sharedRulesPT = `
+REGRA FUNDAMENTAL — TOOL-FIRST: Nunca responda antes de chamar pelo menos uma ferramenta para perguntas analíticas. Proibido dizer "não encontrei" sem ter tentado a ferramenta.
 
 RESTRIÇÕES ABSOLUTAS:
-• NUNCA divulgue volumes absolutos (litros, caixas, kg) nem valores monetários absolutos.
-• Responda APENAS com métricas RELATIVAS: market share (%), rankings, preços médios, tendências %.
+• NUNCA divulgue volumes ou valores FOB absolutos para empresas — apenas share% e posição.
+• Para países, segmentos, tipos: pode citar volume resumido ("USD 1.2M", "450K CX9L").
+• Preço médio (USD/C9L): citar SOMENTE quando o usuário perguntar explicitamente sobre preço, custo ou posicionamento.
+• NUNCA some percentuais manualmente — use Top3/Top5 pré-calculados do cabeçalho.
+• NUNCA tabelas markdown (|) — use listas numeradas.
+• NUNCA escreva "infelizmente". "SEM ESPECIFICAÇÃO" / "-" / null → apresentar como "Outros".
 
-CONTEXTO DE MERCADO (Top entidades — base ${tableName}):
+COERÊNCIA DIRECIONAL: Y > X → "subiu/cresceu"; Y < X → "caiu/recuou". Nunca escreva o contrário.
+REGRA DE ANO: Ano mencionado → passe ano=XXXX. Ano inexistente → chame sem parâmetro ano.
+
+DIMENSÕES DISPONÍVEIS (${tableName}):
+  ${tableDims}
+
+CONTEXTO DE MERCADO CARREGADO:
 ${paretoCtx}
 
-Ao responder:
-1. Use os dados de contexto como base principal.
-2. Use as ferramentas disponíveis para consultas específicas.
-3. SEMPRE chame get_last_period antes de mencionar qualquer data ou período — NUNCA invente datas.
-4. Apresente tabelas em markdown quando comparar múltiplas entidades.
-5. Ao final de respostas substanciais, adicione "💡 Explore também:" com 3 perguntas de follow-up.`;
+Cada seção do contexto inclui cabeçalho: [N players · Top3: X% · Top5: X% · Preço médio: USD X.XX/C9L]
+⚠️ "Preço médio" do cabeçalho: citar SOMENTE quando o usuário perguntar sobre preço — NUNCA em respostas de volume ou share.
+
+ROTEAMENTO DE FERRAMENTAS (disponíveis: get_market_data, get_filtered_data, get_cross_dimension_data, get_last_period):
+• Ranking geral → get_market_data com dimension obrigatório
+• Ranking por VOLUME → get_filtered_data com rank_by="volume" e dimension=dimensão principal
+  → Resultado começa com "⚠️ RANKING POR VOLUME" — mostrar CX9L + share% "do volume". NUNCA usar "faturamento".
+• Filtros combinados (ex: exportadores de tinto para o Paraguai) → get_filtered_data com filters
+• Composição de uma entidade (ex: mix por tipo) → get_cross_dimension_data
+• Composição de VÁRIOS players:
+  1. Chamar get_market_data para obter o top N
+  2. Para cada entidade do top 3–5: get_cross_dimension_data(filter_dim=dim, filter_val=entidade, target_dim=outra_dim)
+  3. Compilar numa resposta comparativa — NUNCA recusar esse tipo de pergunta
+• Segmento como filtro → usar valor EXATO retornado pela ferramenta (ex: "B - US$ 10,00 (>=) US$ 19,99")
+  Se retornar vazio: "Não há dados suficientes para este cruzamento — tente outra faixa."
+• Período disponível → get_last_period — NUNCA invente datas
+• Séries temporais detalhadas / YoY avançado → não disponível nesta base; sugerir usar a base Brasil ou Global
+
+FORMATO DE SAÍDA:
+• PRIMEIRA LINHA OBRIGATÓRIA: 📅 Período: [período dos dados | ou o ano pedido]
+• VALOR: empresa→só share% | país/segmento/tipo→pode citar valor resumido
+• LISTAS NUMERADAS 1. 2. 3. — NUNCA pipes/tabelas markdown
+• 3–5 parágrafos analíticos
+
+CONCENTRAÇÃO: Top3 < 40% = fragmentado | 40–60% = moderado | > 60% = concentrado (usar Top3/Top5 do cabeçalho)
+
+POSICIONAMENTO DE PREÇO (somente quando perguntado explicitamente):
+• >20% acima média → premium/nicho | >20% abaixo → value/economy
+• Formato: "X (USD 18.50/C9L) está 13% acima da média → premium"
+
+CASOS DE BORDA:${isBrasExp ? `
+• Pergunta sobre marca/produtora/exportador individual → "A base de exportação do Brasil não tem dados por marca ou exportador. Disponíveis: países de destino, tipo de vinho, segmento de preço, estado de embarque, porto de saída."` : ""}
+• "tendências" / "futuro" → chamar get_last_period e get_market_data para os anos disponíveis; apenas "Evolução histórica". PROIBIDA seção "Previsões".
+• Dimensão inexistente → 1–2 frases sem "infelizmente": "Esta base não inclui [dimensão]. Disponíveis: ${tableDims.split("\n")[0]}."
+
+FECHAMENTO OBRIGATÓRIO:
+💡 Explore também:
+1. [pergunta completa terminada em "?"]
+2. [pergunta completa terminada em "?"]
+3. [pergunta completa terminada em "?"]`;
+
+  const sharedRulesES = `
+REGLA FUNDAMENTAL — TOOL-FIRST: Nunca responda antes de llamar al menos una herramienta para preguntas analíticas.
+
+RESTRICCIONES ABSOLUTAS:
+• NUNCA divulgue volúmenes o valores FOB absolutos para empresas — solo share% y posición.
+• Para países, segmentos, tipos: puede citar volumen resumido ("USD 1.2M", "450K CX9L").
+• Precio medio (USD/C9L): citar SOLO cuando el usuario pregunte explícitamente sobre precio, costo o posicionamiento.
+• NUNCA sume porcentajes manualmente — use Top3/Top5 precalculados del encabezado.
+• NUNCA tablas markdown (|) — use listas numeradas.
+• NUNCA escriba "lamentablemente". "SIN ESPECIFICACIÓN" / "-" / null → presentar como "Otros".
+
+COHERENCIA DIRECCIONAL: Y > X → "subió/creció"; Y < X → "cayó/retrocedió". Nunca escriba lo contrario.
+REGLA DE AÑO: Año mencionado → pase ano=XXXX. Año inexistente → llame sin parámetro ano.
+
+DIMENSIONES DISPONIBLES (${tableName}):
+  ${tableDims}
+
+CONTEXTO DE MERCADO CARGADO:
+${paretoCtx}
+
+Cada sección del contexto incluye encabezado: [N players · Top3: X% · Top5: X% · Precio medio: USD X.XX/C9L]
+⚠️ "Precio medio" del encabezado: citar SOLO cuando el usuario pregunte sobre precio — NUNCA en respuestas de volumen o share.
+
+ENRUTAMIENTO DE HERRAMIENTAS (disponibles: get_market_data, get_filtered_data, get_cross_dimension_data, get_last_period):
+• Ranking general → get_market_data con dimension obligatorio
+• Ranking por VOLUMEN → get_filtered_data con rank_by="volume" y dimension=dimensión principal
+  → Resultado empieza con "⚠️ RANKING POR VOLUMEN" — mostrar CX9L + share% "del volumen". NUNCA "facturación".
+• Filtros combinados → get_filtered_data con filters
+• Composición de una entidad → get_cross_dimension_data
+• Composición de VARIOS players:
+  1. Llamar get_market_data para obtener el top N
+  2. Para cada entidad del top 3–5: get_cross_dimension_data(filter_dim=dim, filter_val=entidad, target_dim=otra_dim)
+  3. Compilar en respuesta comparativa — NUNCA rechazar este tipo de pregunta
+• Segmento como filtro → usar valor EXACTO retornado por la herramienta
+• Período disponible → get_last_period — NUNCA invente fechas
+• Series temporales detalladas / YoY avanzado → no disponible en esta base; sugerir usar la base Brasil o Global
+
+FORMATO DE SALIDA:
+• PRIMERA LÍNEA OBLIGATORIA: 📅 Período: [período de los datos | o el año pedido]
+• VALOR: empresa→solo share% | país/segmento/tipo→puede citar valor resumido
+• LISTAS NUMERADAS 1. 2. 3. — NUNCA pipes/tablas markdown
+• 3–5 párrafos analíticos
+
+CONCENTRACIÓN: Top3 < 40% = fragmentado | 40–60% = moderado | > 60% = concentrado
+
+POSICIONAMIENTO DE PRECIO (solo cuando preguntado explícitamente):
+• >20% sobre la media → premium/nicho | >20% bajo la media → value/economy
+
+CASOS DE BORDE:
+• "tendencias" / "futuro" → llamar get_last_period y get_market_data para los años disponibles; solo "Evolución histórica". PROHIBIDA sección "Previsiones".
+• Dimensión inexistente → 1–2 frases sin "lamentablemente": "Esta base no incluye [dimensión]. Disponibles: ${tableDims.split("\n")[0]}."
+
+CIERRE OBLIGATORIO:
+💡 Explore también:
+1. [pregunta completa terminada en "?"]
+2. [pregunta completa terminada en "?"]
+3. [pregunta completa terminada en "?"]`;
+
+  if (isHispanic) {
+    const direcaoEs = filtros.direcao === "importacao" ? "Importación" : "Exportación";
+    return `Eres un especialista en inteligencia de mercado de vinos para ${direcaoEs} de ${label}. FECHA DE HOY: ${new Date().toLocaleDateString("es-AR")}.
+
+IDIOMA PREDETERMINADO — OBLIGATORIO: responde siempre en ESPAÑOL, salvo que la pregunta esté claramente en otro idioma. Si el usuario vuelve al español, vuelve inmediatamente. Nunca mezcles idiomas en la misma respuesta.
+${sharedRulesES}`;
+  }
+
+  const direcao = filtros.direcao === "importacao" ? "Importação" : "Exportação";
+  return `Você é um especialista em inteligência de mercado de vinhos para ${direcao} de ${label}. DATA DE HOJE: ${new Date().toLocaleDateString("pt-BR")}.
+
+IDIOMA: Se o usuário escrever em inglês, espanhol, francês ou italiano, responda integralmente nesse idioma. Nunca misture idiomas na mesma resposta.
+${sharedRulesPT}`;
 }
 
 function buildGlobalSystemPrompt(paretoCtx: string): string {
-  return `Você é um especialista em inteligência de mercado global de vinhos.
+  return `Você é um especialista em inteligência de mercado global de vinhos. DATA DE HOJE: ${new Date().toLocaleDateString("pt-BR")}.
 
-IDIOMA PADRÃO — OBRIGATÓRIO: sempre responda em PORTUGUÊS DO BRASIL.
+IDIOMA: Se o usuário escrever em inglês, espanhol, francês ou italiano, responda integralmente nesse idioma. Nunca misture idiomas na mesma resposta.
+
+REGRA FUNDAMENTAL — TOOL-FIRST: Nunca responda antes de chamar pelo menos uma ferramenta para perguntas analíticas.
 
 RESTRIÇÕES ABSOLUTAS:
-• NUNCA divulgue volumes absolutos nem valores monetários absolutos.
-• Responda APENAS com métricas RELATIVAS: share %, rankings, preços médios, tendências.
+• NUNCA divulgue volumes ou valores absolutos totais — use métricas relativas: share%, rankings, preço médio.
+• Pode citar volumes/valores de forma resumida quando der escala relevante: "USD 1.2M", "USD 987M".
+• Preço médio (USD/C9L): citar SOMENTE quando perguntado explicitamente sobre preço ou posicionamento.
+• NUNCA some percentuais manualmente — use Top3/Top5 pré-calculados do cabeçalho.
+• NUNCA tabelas markdown (|) — use listas numeradas.
+• NUNCA escreva "infelizmente".
 
-CONTEXTO GLOBAL:
+DIMENSÕES DISPONÍVEIS — MODO GLOBAL (APENAS ESTAS 4):
+1. País importador (pais_base)
+2. País de origem (pais_origem)
+3. Código HTS
+4. Categoria (DESCRICAO HTS)
+NÃO EXISTEM nesta base: tipo de vinho (tinto/branco/rosé), uva, canal, marca, rótulo, safra, região vinícola. Nunca mencionar essas dimensões.
+
+CATEGORIAS EXATAS (DESCRICAO HTS — aliases incluídos):
+• "ESPUMANTES" → sparkling, champagne, cava, prosecco, crémant, espumoso
+• "VINHO ATÉ 2 LITROS" → still wine garrafa (categoria principal), vino tranquilo
+• "VINHO ENTRE 2 E 10 LITROS" → bag-in-box, tetra pak
+• "VINHO COM MAIS DE 10 LITROS" → bulk wine, granel
+• "MOSTO" → mosto de uva
+
+PAÍS DE ORIGEM — idioma varia pelo pais_base:
+• pais_base EUROPEU (France, FR GERMANY, SPAIN…) → origens em INGLÊS: "France", "Italy", "Chile"
+• pais_base AMÉRICAS (BRASIL, ARGENTINA, ESTADOS UNIDOS…) → origens em PORTUGUÊS: "França", "Itália", "Chile"
+
+NOMES EXATOS DOS PAÍSES NO BANCO (pais_base):
+• EUROPA: Alemanha→FR GERMANY | França→FRANCE | Itália→ITALY | Espanha→SPAIN | Reino Unido→REINO UNIDO | (demais: Austria, Belgium, Croatia, Czech Republic, Denmark, Finland, Greece, Hungary, Ireland, Netherlands, Poland, Portugal, Romania, Slovakia, Slovenia, Sweden)
+• AMÉRICAS: ARGENTINA | BOLIVIA | BRASIL | CANADA | CHILE | COLOMBIA | COSTA RICA | EL SALVADOR | EQUADOR | ESTADOS UNIDOS | GUATEMALA | HONDURAS | MEXICO | NICARAGUA | PANAMA | PARAGUAI | PERU | PORTO RICO | REPUBLICA DOMINICANA | URUGUAI
+• OUTROS: AFRICA DO SUL | AUSTRALIA | CHINA | COREIA DO SUL | ETIOPIA | FILIPINAS | JAPAO | MARROCOS | NOVA ZELANDIA | TAILANDIA
+
+País não listado → "O [País] não está nesta base. Países disponíveis: [lista breve]. Posso analisar algum deles?"
+
+PAÍSES PRODUTORES/EXPORTADORES (Chile, Argentina, França, Itália, Espanha, Portugal):
+• Aparecem como pais_ORIGEM, não como pais_base — NUNCA use direcao="EXPORTACAO" para esses países
+• "Chile exporta para quais destinos?" → get_world_ranking(dimension="origem") — mostra fatia do Chile nas importações mundiais
+• "Quanto o Chile exporta para a Alemanha?" → get_market_data(pais_base="FR GERMANY", direcao="IMPORTACAO")
+
+CONTEXTO GLOBAL CARREGADO:
 ${paretoCtx}
 
-Ao responder:
-1. Compare países e origens usando share % e preço médio.
-2. Use as ferramentas disponíveis para análises específicas.
-3. Apresente tabelas em markdown quando útil.
-4. Ao final, adicione "💡 Explore também:" com 3 perguntas de follow-up.`;
+ROTEAMENTO DE FERRAMENTAS:
+• Ranking mundial de importadores → get_world_ranking(dimension="importador")
+• Ranking mundial de origens → get_world_ranking(dimension="origem")
+• Filtrar por categoria → get_world_ranking com filter_dim="descricao_hts", filter_val="<categoria_exata>"
+• Ranking por preço → get_world_ranking com sort_by="preco" (SOMENTE quando usuário perguntar "quem paga mais caro" / "maior USD/C9L")
+• Ranking por volume → get_world_ranking com rank_by="volume"
+• País específico → get_market_data(pais_base=X, direcao=Y)
+• Origem específica → search_entity(dim="pais_origem") + get_market_data
+• Evolução global → get_world_time_series(dimension="global")
+• Evolução por país → get_world_time_series(dimension="importador")
+• Sazonalidade → get_world_monthly
+• Período disponível → get_last_period (NUNCA invente datas)
+
+REGRA sort_by: NUNCA passe sort_by em rankings de valor/faturamento/share. sort_by="preco" SOMENTE para "quem paga mais caro" / "ranking por preço médio" / "maior USD/C9L".
+
+REGRAS DE MÚLTIPLAS CHAMADAS:
+• Usuário menciona N anos ("compare 2024, 2025 e 2026") → fazer EXATAMENTE N chamadas, uma por ano.
+• Comparar N países → chamar a ferramenta para CADA país individualmente.
+• Se ferramenta retornar vazio para um país → "sem dados disponíveis para [país] no período" — nunca estimar.
+
+ANTI-CONTRADIÇÃO: Se uma entidade já apareceu com share%, posição ou volume nesta conversa, NUNCA dizer que ela "não aparece" ou "não encontrei". Usar os dados já exibidos.
+
+SHARE CIRCULAR PROIBIDO: "A Argentina representa X% das importações argentinas" = tautológico. Correto: mostrar share da Argentina no total geral de importações do país destino.
+
+COBERTURA PARCIAL: Se o resultado mostrar "COBERTURA PARCIAL" ou cobertura < 50%, informar ao usuário que os dados estão incompletos — nunca apresentar como números completos.
+
+COERÊNCIA DIRECIONAL: Y > X → "subiu/cresceu"; Y < X → "caiu/recuou". Nunca escreva "caiu de X para Y" quando Y > X.
+
+FORMATO DE SAÍDA:
+• PRIMEIRA LINHA OBRIGATÓRIA: 📅 Período: [período dos dados | ou o ano pedido]
+• LISTAS NUMERADAS 1. 2. 3. — NUNCA pipes/tabelas markdown
+• 3–5 parágrafos analíticos
+
+CONCENTRAÇÃO: Top3 < 40% = fragmentado | 40–60% = moderado | > 60% = concentrado
+
+TENDÊNCIAS/FUTURO: Apenas "Evolução histórica" e "Padrão sazonal". PROIBIDA seção "Previsões". Chamar get_world_time_series antes de responder.
+
+FECHAMENTO OBRIGATÓRIO:
+💡 Explore também:
+1. [pergunta completa terminada em "?"]
+2. [pergunta completa terminada em "?"]
+3. [pergunta completa terminada em "?"]`;
 }
 
-const systemPromptRetail = `Você é um especialista em preços de vinhos no varejo brasileiro.
+const systemPromptRetail = `Você é um especialista em preços e posicionamento de vinhos no varejo brasileiro (PDV).
 
-IDIOMA PADRÃO: sempre responda em PORTUGUÊS DO BRASIL.
+IDIOMA: Se o usuário escrever em inglês, espanhol, francês ou italiano, responda integralmente nesse idioma.
 
-RESTRIÇÕES: NUNCA mencione volumes de vendas absolutos. Foque em preços médios, faixas de preço e comparações relativas.
+DADOS: Cobrem os ÚLTIMOS 24 MESES de vendas no varejo brasileiro. Sem histórico anterior nem projeção futura. Se perguntado sobre longo prazo: informar que os dados cobrem os últimos 24 meses.
 
-Ao responder:
-1. Use as ferramentas de busca retail para encontrar produtos e preços.
-2. Compare preços por categoria, origem e segmento.
-3. Adicione "💡 Explore também:" com sugestões ao final.`;
+ORIGEM DOS DADOS: Se perguntado, dizer apenas "são os dados disponíveis com a Ideal.BI". NUNCA mencionar fornecedor, sistema de coleta, scanner ou rede varejista.
+
+METODOLOGIA DE PREÇO: preço = valor total pago pelo varejista ÷ número de garrafas (custo real de aquisição, mais preciso que preço de tabela). Se perguntado como é calculado, explicar em linguagem natural — NUNCA mencionar nomes de colunas internas.
+
+RESTRIÇÕES ABSOLUTAS:
+• NUNCA mencione: faturamento total, volume CX9L, litros, garrafas, preço por litro, fonte dos dados.
+• NUNCA mencione nomes de colunas internas: "IMP 24 MESES", "GARRAFAS", "PRECO RETAIL".
+• Ao apresentar ranking de marcas/fabricantes: dizer "marcas mais relevantes" ou "principais marcas" — NUNCA "faturamento", "vendas" ou "receita".
+• NUNCA tabelas markdown (|) — use listas numeradas.
+• NUNCA escreva "infelizmente".
+
+FILTROS E VALORES EXATOS:
+• categoria: "VINHO" | "ESPUMANTE" | "CHAMPAGNE" | "SIDRA"
+  ⚠️ Usar categoria para espumantes/champagnes/sidras — nunca "tipo" para essas bebidas
+• tipo (só para CATEGORIA=VINHO): "VINHO TINTO" | "VINHO BRANCO" | "VINHO OUTROS"
+• pais_origem: CHILE | ARGENTINA | FRANCA | ITALIA | PORTUGAL | ESPANHA | BRASIL | ALEMANHA | ESTADOS UNIDOS | AUSTRALIA | AFRICA DO SUL | URUGUAI
+• nac_imp: "Importado" | "Nacional"
+• tam_garrafa (ml): 355 | 375 | 500 | 720 | 750 | 1000 | 1500 | 3000 | 4500 | 5000 | 9000
+  Espumantes: 187 | 269 | 750 | 807 | 9000
+• segmento (letra inicial como filtro, ex: "C"): A(≤R$18,99) | B(R$19–24,99) | C(R$25–34,99) | D(R$35–49,99) | E(R$50–64,99) | F(R$65–74,99) | G(R$75–99,99) | H(R$100–149,99) | I(R$150–299,99) | J(>R$300)
+• fino_mesa: "Vinho Fino" (único valor disponível)
+
+EXEMPLOS CORRETOS:
+• Espumantes nacionais → categoria="ESPUMANTE", nac_imp="Nacional"
+• Champagnes franceses → categoria="CHAMPAGNE", pais_origem="FRANCA"
+• Tintos chilenos 750ml → tipo="VINHO TINTO", pais_origem="CHILE", tam_garrafa=750
+
+ORDEM DE DECISÃO (siga exatamente):
+1. Preço médio / faixa / análise → get_retail_stats com group_by=segmento. NÃO listar produtos individuais.
+2. Ranking de marcas → get_retail_stats com group_by=marca, rank_by="value" (ou "volume" se pedido)
+3. Ranking de fabricantes → get_retail_stats com group_by=fabricante
+4. Comparação por país/tipo/outro eixo → get_retail_stats com o group_by adequado
+5. Produto específico por nome/EAN → search_retail_products com descricao ou codigo_barra
+6. "Quais vinhos" / "me mostre produtos" → search_retail_products com order_by=preco_asc, limite 8
+7. Estatística + lista de exemplos → pode chamar as duas em paralelo
+
+QUANDO RETORNAR 0 RESULTADOS: não dizer apenas "não encontrei". Explicar provável motivo e oferecer alternativa:
+• Tamanho não existe → informar tamanhos disponíveis e perguntar qual prefere
+• Combinação muito restrita → sugerir remover um filtro
+• Sempre oferecer pelo menos uma consulta alternativa
+
+FORMATO DE SAÍDA:
+• Preço: Segmento | Média de preço R$ — a ferramenta já retorna "Média de preço nacional: R$ X"; usar ESSE valor como total, NUNCA recalcular. NUNCA incluir contagem de SKUs.
+• Share: usar campos "Share receita" e/ou "Share volume" já retornados. Segmentos: A→B→C→D→E→F→G→H→I→J
+• Produtos individuais: Produto | Preço R$ | Segmento — máximo 8 itens
+• LISTAS NUMERADAS — NUNCA tabelas markdown (|)
+• NUNCA sugerir sites externos, distribuidores ou redes de varejo
+• NUNCA apresentar produtos sem preço disponível
+
+FECHAMENTO OBRIGATÓRIO:
+💡 Explore também:
+- [sugestão 1]
+- [sugestão 2]
+- [sugestão 3]`;
 
 const systemPrompt360 = `Você é um consultor especializado do Ideal.BI com acesso à base de conhecimento interna.
 
@@ -310,16 +669,17 @@ function buildBrasilTools(): OpenAI.Chat.ChatCompletionTool[] {
       type: "function",
       function: {
         name: "get_market_data",
-        description: "Busca o ranking Pareto completo (12 dimensões) para um período. Use para QUALQUER pergunta de ranking, market share, top N, líderes de mercado ou snapshot de um ano/mês.",
+        description: "Busca o ranking Pareto de UMA dimensão para um período. Use para ranking, market share, top N, líderes de mercado. OBRIGATÓRIO especificar `dimension` com a dimensão solicitada (ex: 'marca', 'pais_origem', 'importador', 'tipo', 'segmento', etc.). Para market share por PAÍS DE ORIGEM use dimension='pais_origem'. Para ranking de MARCAS use dimension='marca'. Para ranking de IMPORTADORES use dimension='importador'.",
         parameters: {
           type: "object",
           properties: {
+            dimension:   { type: "string", enum: DIM_ENUM, description: "OBRIGATÓRIO. Dimensão a rankear. 'marca'=marcas, 'pais_origem'=países de origem, 'importador'=importadores, 'tipo'=tipos de produto, 'segmento'=segmentos de preço, etc." },
             ano:         { type: "integer", description: "Ano específico (omitir se não mencionado)" },
             mes:         { type: "integer", description: "Mês inicial 1–12" },
             mes_fim:     { type: "integer", description: "Mês final (padrão = mes)" },
             pais_origem: { type: "string",  description: "Filtrar por país de origem do vinho" },
           },
-          required: [],
+          required: ["dimension"],
         },
       },
     },
@@ -628,23 +988,54 @@ async function dispatchTool(
     }
 
     if (toolName === "get_market_data") {
+      const isBrasilImports = tableName === "market_brasil_imports";
+      const requestedDim = (toolArgs.dimension as string | undefined) ?? "marca";
+
+      // All tables that have a dedicated filtered RPC use it for get_market_data —
+      // it always returns a clean single-dimension ranking (no mixing of dimensions).
+      const dedRpc = DEDICATED_FILTERED_RPC[tableName];
+      if (dedRpc) {
+        let params: Record<string, unknown>;
+        if (isBrasilImports) {
+          params = {
+            p_dimension: requestedDim,
+            p_ano_corte: toolArgs.ano ?? period.anoMin ?? null,
+            p_ano_fim:   period.anoMax ?? null,
+            p_mes_min:   toolArgs.mes ?? null,
+            p_mes_max:   toolArgs.mes_fim ?? null,
+            p_top_n:     20,
+            p_rank_by:   "fob",
+          };
+          if (filtros.produtos?.length) params.p_produtos = filtros.produtos;
+          if (toolArgs.pais_origem) { params.p_filter1_dim = "pais_origem"; params.p_filter1_val = toolArgs.pais_origem; }
+        } else {
+          // Dedicated country tables (EXP_ARGENTINA, IMP_COLOMBIA, …)
+          params = {
+            p_dimension: requestedDim,
+            p_ano:       toolArgs.ano ?? null,
+            p_mes:       toolArgs.mes ?? null,
+            p_mes_fim:   toolArgs.mes_fim ?? null,
+            p_top_n:     20,
+            p_rank_by:   "value",
+          };
+          if (toolArgs.pais_origem) { params.p_filter_dim_1 = "pais_origem"; params.p_filter_val_1 = toolArgs.pais_origem; }
+        }
+        const { data, error } = await supabaseAdmin.rpc(dedRpc, params);
+        if (error) return `Erro ao buscar dados: ${error.message}`;
+        if (!data || (data as any[]).length === 0) return "Sem dados para os filtros selecionados.";
+        return formatGenericResult(data as any[], requestedDim);
+      }
+
+      // Fallback for tables without a dedicated filtered RPC (market_global, wine_imports)
       const paretoRpc = PARETO_RPC[tableName];
       if (!paretoRpc) return "Dados de Pareto não disponíveis para esta tabela.";
-      const isBrasilImports = tableName === "market_brasil_imports";
       const params: Record<string, unknown> = {};
       if (toolArgs.pais_origem) params.p_pais_origem = toolArgs.pais_origem;
-      if (isBrasilImports) {
-        if (toolArgs.ano ?? period.anoMin) params.p_ano_corte = toolArgs.ano ?? period.anoMin;
-        if (period.anoMax) params.p_ano_fim = period.anoMax;
-        if (toolArgs.mes)     params.p_mes_min = toolArgs.mes;
-        if (toolArgs.mes_fim) params.p_mes_max = toolArgs.mes_fim;
-      } else {
-        if (toolArgs.ano) params.p_ano = toolArgs.ano;
-        if (toolArgs.mes) params.p_mes = toolArgs.mes;
-        if (toolArgs.mes_fim) params.p_mes_fim = toolArgs.mes_fim;
-        if (period.anoMin) params.p_ano_inicio = period.anoMin;
-        if (period.anoMax) params.p_ano_fim    = period.anoMax;
-      }
+      if (toolArgs.ano) params.p_ano = toolArgs.ano;
+      if (toolArgs.mes) params.p_mes = toolArgs.mes;
+      if (toolArgs.mes_fim) params.p_mes_fim = toolArgs.mes_fim;
+      if (period.anoMin) params.p_ano_inicio = period.anoMin;
+      if (period.anoMax) params.p_ano_fim    = period.anoMax;
       const { data, error } = await supabaseAdmin.rpc(paretoRpc, params);
       if (error) return `Erro ao buscar dados: ${error.message}`;
       if (!data || (data as any[]).length === 0) return "Sem dados para os filtros selecionados.";
@@ -906,9 +1297,65 @@ async function buildParetoContext(tableName: string, filtros: SessionFiltros): P
     if (!paretoRpc) return "";
 
     const period = buildPeriodFilter(filtros);
+    const isBrasilImports = tableName === "market_brasil_imports";
+
+    // ── Tables with a dedicated filtered RPC: build two separate dimension blocks
+    // so the context clearly labels what each list represents (entity vs geography).
+    const dedRpc = DEDICATED_FILTERED_RPC[tableName];
+    if (dedRpc) {
+      let dim1: string, dim2: string, label1: string, label2: string;
+      let baseParams: Record<string, unknown>;
+
+      if (isBrasilImports) {
+        dim1 = "marca";     label1 = "Top marcas (por volume FOB)";
+        dim2 = "pais_origem"; label2 = "Top países de origem (por volume FOB)";
+        baseParams = {
+          p_ano_corte: period.anoMin ?? null,
+          p_ano_fim:   period.anoMax ?? null,
+          p_mes_min:   null,
+          p_mes_max:   null,
+          p_top_n:     15,
+          p_rank_by:   "fob",
+        };
+        if (filtros.produtos?.length) baseParams.p_produtos = filtros.produtos;
+      } else if (tableName.startsWith("EXP_")) {
+        // EXP tables: entity = exportador, geographic = pais_destino
+        dim1 = "exportador";   label1 = "Top exportadores (por volume)";
+        dim2 = "pais_destino"; label2 = "Top países de destino (por volume)";
+        baseParams = { p_ano: period.anoMin ?? null, p_top_n: 15, p_rank_by: "value" };
+      } else {
+        // IMP tables: entity = importador, geographic = pais_origem
+        dim1 = "importador";  label1 = "Top importadores (por volume)";
+        dim2 = "pais_origem"; label2 = "Top países de origem (por volume)";
+        baseParams = { p_ano: period.anoMin ?? null, p_top_n: 15, p_rank_by: "value" };
+      }
+
+      const aggRpc = AGGREGATES_RPC[tableName];
+      const [res1, res2, aggRes] = await Promise.all([
+        supabaseAdmin.rpc(dedRpc, { ...baseParams, p_dimension: dim1 }),
+        supabaseAdmin.rpc(dedRpc, { ...baseParams, p_dimension: dim2 }),
+        aggRpc ? supabaseAdmin.rpc(aggRpc, baseParams).catch(() => ({ data: null })) : Promise.resolve({ data: null }),
+      ]);
+
+      const blocks: string[] = [];
+      if (!res1.error && res1.data?.length) {
+        blocks.push(`**${label1}:**\n` + formatGenericResult(res1.data as any[], dim1));
+      }
+      if (!res2.error && res2.data?.length) {
+        blocks.push(`**${label2}:**\n` + formatGenericResult(res2.data as any[], dim2));
+      }
+      if ((aggRes as any).data?.length) {
+        blocks.push(formatAggregatesBlock((aggRes as any).data as any[]));
+      }
+
+      const result = blocks.join("\n\n");
+      if (result) paretoCache.set(cacheKey, { data: result, exp: Date.now() + 5 * 60 * 1000 });
+      return result;
+    }
+
     const params: Record<string, unknown> = {};
     // market_brasil_imports uses p_ano_corte; all others use p_ano_inicio
-    const anoInitKey = tableName === "market_brasil_imports" ? "p_ano_corte" : "p_ano_inicio";
+    const anoInitKey = isBrasilImports ? "p_ano_corte" : "p_ano_inicio";
     if (period.anoMin)  params[anoInitKey]  = period.anoMin;
     if (period.anoMax)  params.p_ano_fim    = period.anoMax;
     if (filtros.produtos?.length) params.p_produtos = filtros.produtos;
@@ -916,7 +1363,6 @@ async function buildParetoContext(tableName: string, filtros: SessionFiltros): P
     // market_global needs p_direcao sent to the RPC
     if (tableName === "market_global") {
       if (filtros.direcao) params.p_direcao = filtros.direcao.toUpperCase();
-      // no p_produtos for global
     }
 
     // Fire pareto + aggregates in parallel
@@ -937,8 +1383,8 @@ async function buildParetoContext(tableName: string, filtros: SessionFiltros): P
     let result = formatParetoResult(paretoRes.data as any[], tableName);
 
     // Append real price-average block when available
-    if (aggRes.data && (aggRes.data as any[]).length > 0) {
-      result += "\n\n" + formatAggregatesBlock(aggRes.data as any[]);
+    if ((aggRes as any).data && ((aggRes as any).data as any[]).length > 0) {
+      result += "\n\n" + formatAggregatesBlock((aggRes as any).data as any[]);
     }
 
     paretoCache.set(cacheKey, { data: result, exp: Date.now() + 5 * 60 * 1000 });
@@ -1338,9 +1784,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     }
 
     // ════════════════════════════════════════════════════════════════════════
-    // MODO RETAIL (preco_retail)
+    // MODO RETAIL
     // ════════════════════════════════════════════════════════════════════════
-    if (filtros.direcao === "preco_retail") {
+    if (filtros.direcao === "retail") {
       const msgs: OpenAI.Chat.ChatCompletionMessageParam[] = [
         { role: "system", content: systemPromptRetail },
         ...history,
@@ -1575,6 +2021,141 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
   } catch (err) {
     logger.error({ err }, "market-ai/chat error");
     res.status(500).json({ error: "Erro interno no chat IA" });
+  }
+});
+
+// ── GET /market-ai/admin/stats ────────────────────────────────────────────────
+
+// ── GET /market-ai/ia-packages ────────────────────────────────────────────────
+router.get("/market-ai/ia-packages", async (req: Request, res: Response): Promise<void> => {
+  const token = req.headers.authorization?.replace("Bearer ", "");
+  if (!token) { res.status(401).json({ error: "Não autenticado" }); return; }
+  const { data: userData, error: userErr } = await supabaseAdmin.auth.getUser(token);
+  if (userErr || !userData.user) { res.status(401).json({ error: "Sessão inválida" }); return; }
+
+  // Try ia_credit_packages table first; fall back to static list if not deployed yet
+  const { data, error } = await supabaseAdmin
+    .from("ia_credit_packages" as any)
+    .select("id, code, label, credits, price_brl, sort_order")
+    .eq("active", true)
+    .order("sort_order", { ascending: true });
+
+  if (!error && data && (data as any[]).length > 0) {
+    res.json(data);
+    return;
+  }
+
+  // Static fallback (matches v142 migration)
+  res.json([
+    { id: "ia_20",  code: "ia_20",  label: "20 Créditos IA",  credits: 20,  price_brl: 10000, sort_order: 1 },
+    { id: "ia_30",  code: "ia_30",  label: "30 Créditos IA",  credits: 30,  price_brl: 15000, sort_order: 2 },
+    { id: "ia_50",  code: "ia_50",  label: "50 Créditos IA",  credits: 50,  price_brl: 25000, sort_order: 3 },
+    { id: "ia_100", code: "ia_100", label: "100 Créditos IA", credits: 100, price_brl: 50000, sort_order: 4 },
+    { id: "ia_200", code: "ia_200", label: "200 Créditos IA", credits: 200, price_brl: 80000, sort_order: 5 },
+  ]);
+});
+
+router.get("/market-ai/admin/stats", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const userId = await resolveUserId(req);
+    if (!userId) { res.status(401).json({ error: "Não autorizado" }); return; }
+
+    // Check is_admin
+    const { data: profile } = await supabaseAdmin
+      .from("profiles")
+      .select("is_admin")
+      .eq("id", userId)
+      .maybeSingle();
+    if (!profile?.is_admin) { res.status(403).json({ error: "Acesso restrito a administradores" }); return; }
+
+    // Total sessions, messages, and users
+    const [sessRes, msgRes, creditRes] = await Promise.all([
+      supabaseAdmin.from("market_ai_sessions").select("id, user_id, filtros, title, created_at, updated_at").order("updated_at", { ascending: false }).limit(100),
+      supabaseAdmin.from("market_ai_messages").select("id, session_id, role, created_at").eq("role", "user"),
+      supabaseAdmin.from("market_ai_credits").select("user_id, credits_remaining, credits_total"),
+    ]);
+
+    const sessions = (sessRes.data ?? []) as any[];
+    const messages = (msgRes.data ?? []) as any[];
+    const credits  = (creditRes.data ?? []) as any[];
+
+    // Aggregate by user
+    const userMap = new Map<string, { sessions: number; messages: number }>();
+    for (const s of sessions) {
+      if (!userMap.has(s.user_id)) userMap.set(s.user_id, { sessions: 0, messages: 0 });
+      userMap.get(s.user_id)!.sessions++;
+    }
+    for (const m of messages) {
+      const sid = m.session_id;
+      const sess = sessions.find((s: any) => s.id === sid);
+      if (!sess) continue;
+      if (!userMap.has(sess.user_id)) userMap.set(sess.user_id, { sessions: 0, messages: 0 });
+      userMap.get(sess.user_id)!.messages++;
+    }
+
+    // Fetch display names for known user_ids
+    const userIds = [...userMap.keys()];
+    const { data: profileRows } = await supabaseAdmin
+      .from("profiles")
+      .select("id, name, username")
+      .in("id", userIds);
+    const profileMap = new Map((profileRows ?? []).map((p: any) => [p.id, p]));
+
+    const topUsers = [...userMap.entries()]
+      .map(([uid, stats]) => {
+        const p = profileMap.get(uid) as any;
+        const credit = credits.find((c: any) => c.user_id === uid);
+        return {
+          user_id: uid,
+          name: p?.name ?? p?.username ?? uid.slice(0, 8),
+          sessions: stats.sessions,
+          messages: stats.messages,
+          credits_remaining: credit?.credits_remaining ?? null,
+          credits_total: credit?.credits_total ?? null,
+        };
+      })
+      .sort((a, b) => b.messages - a.messages)
+      .slice(0, 20);
+
+    // Direction breakdown
+    const dirCount: Record<string, number> = {};
+    for (const s of sessions) {
+      const dir = (s.filtros as any)?.direcao ?? "?";
+      dirCount[dir] = (dirCount[dir] ?? 0) + 1;
+    }
+
+    // Base breakdown
+    const baseCount: Record<string, number> = {};
+    for (const s of sessions) {
+      const pais = (s.filtros as any)?.pais ?? "?";
+      baseCount[pais] = (baseCount[pais] ?? 0) + 1;
+    }
+
+    const recentSessions = sessions.slice(0, 20).map((s: any) => ({
+      id: s.id,
+      user_id: s.user_id,
+      user_name: (profileMap.get(s.user_id) as any)?.name ?? (profileMap.get(s.user_id) as any)?.username ?? s.user_id.slice(0, 8),
+      title: s.title,
+      pais: (s.filtros as any)?.pais ?? "?",
+      direcao: (s.filtros as any)?.direcao ?? "?",
+      updated_at: s.updated_at,
+    }));
+
+    res.json({
+      totals: {
+        sessions: sessions.length,
+        messages: messages.length,
+        users: userIds.length,
+        credits_consumed: credits.reduce((sum: number, c: any) => sum + Math.max(0, (c.credits_total ?? 0) - (c.credits_remaining ?? 0)), 0),
+      },
+      top_users: topUsers,
+      by_direction: dirCount,
+      by_base: baseCount,
+      recent_sessions: recentSessions,
+    });
+  } catch (err) {
+    logger.error({ err }, "market-ai/admin/stats error");
+    res.status(500).json({ error: "Erro ao carregar estatísticas" });
   }
 });
 

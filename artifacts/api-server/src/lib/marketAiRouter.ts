@@ -21,6 +21,8 @@ export const TABLE_MAP: Record<string, string> = {
   "global+importacao":         "market_global",
   "brasil+importacao":         "market_brasil_imports",
   "brasil+exportacao":         "EXP_BRASIL",
+  "brasil+retail":             "market_brasil_retail",
+  "brasil+ideal360":           "_ideal360",
   "argentina+exportacao":      "EXP_ARGENTINA",
   "chile+exportacao":          "EXP_CHILE",
   "uruguai+exportacao":        "EXP_URUGUAI",
@@ -52,6 +54,8 @@ export const COUNTRY_FILTER_MAP: Record<string, { col: string; val: string } | n
   "global+importacao":         null,  // direção passada via parâmetro ao RPC
   "brasil+importacao":         null,
   "brasil+exportacao":         null,
+  "brasil+retail":             null,
+  "brasil+ideal360":           null,
   "argentina+exportacao":      null,
   "chile+exportacao":          null,
   "uruguai+exportacao":        null,

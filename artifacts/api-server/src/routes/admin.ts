@@ -1305,6 +1305,148 @@ router.get("/admin/daily-logins", async (req: Request, res: Response): Promise<v
   });
 });
 
+// ─── IA de Mercado credit routes ──────────────────────────────────────────────
+
+/** GET /admin/users/:id/ia-credits — IA de Mercado credit balance for a user */
+router.get("/admin/users/:id/ia-credits", async (req: Request, res: Response): Promise<void> => {
+  const adminId = await requireAdmin(req, res);
+  if (!adminId) return;
+
+  const { data } = await supabaseAdmin
+    .from("ai_ia_credits" as any)
+    .select("credits_remaining, credits_total, period_start, updated_at")
+    .eq("user_id", req.params.id)
+    .maybeSingle() as { data: any };
+
+  res.json({
+    credits_remaining: data?.credits_remaining ?? 0,
+    credits_total:     data?.credits_total ?? 0,
+    period_start:      data?.period_start ?? null,
+    updated_at:        data?.updated_at ?? null,
+  });
+});
+
+/** POST /admin/users/:id/ia-credits — Manually adjust IA credits for a user. Body: { amount: number } */
+router.post("/admin/users/:id/ia-credits", async (req: Request, res: Response): Promise<void> => {
+  const adminId = await requireAdmin(req, res);
+  if (!adminId) return;
+
+  const body = parseBody(AmountBody, req.body, res);
+  if (!body) return;
+  const { amount } = body;
+  const targetId = req.params.id as string;
+  const now      = new Date().toISOString();
+  const period   = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}-01`;
+
+  const { data: existing } = await supabaseAdmin
+    .from("ai_ia_credits" as any)
+    .select("credits_remaining, credits_total")
+    .eq("user_id", targetId)
+    .maybeSingle() as { data: any };
+
+  let credits_remaining: number;
+  let credits_total: number;
+
+  if (!existing) {
+    credits_remaining = Math.max(0, amount);
+    credits_total     = Math.max(0, amount);
+    await supabaseAdmin.from("ai_ia_credits" as any).insert({
+      user_id: targetId, credits_remaining, credits_total, period_start: period,
+    });
+  } else {
+    credits_remaining = Math.max(0, existing.credits_remaining + amount);
+    credits_total     = Math.max(0, existing.credits_total + amount);
+    await supabaseAdmin.from("ai_ia_credits" as any)
+      .update({ credits_remaining, credits_total, updated_at: now })
+      .eq("user_id", targetId);
+  }
+
+  if (amount > 0) {
+    void sendPushToUser({
+      userId: targetId,
+      title: "🧠 Créditos IA de Mercado adicionados!",
+      body: `+${amount} crédito${amount === 1 ? "" : "s"} IA adicionado${amount === 1 ? "" : "s"}. Total disponível: ${credits_remaining}.`,
+      data: { type: "credits_granted", deepLink: "/(tabs)/market-ai" },
+    });
+  }
+
+  res.json({ ok: true, credits_remaining, credits_total });
+});
+
+/** GET /admin/ia-credits/overview — Aggregate stats for IA de Mercado credits */
+router.get("/admin/ia-credits/overview", async (req: Request, res: Response): Promise<void> => {
+  const adminId = await requireAdmin(req, res);
+  if (!adminId) return;
+
+  const [creditsRes, packagesRes] = await Promise.all([
+    supabaseAdmin.from("ai_ia_credits" as any).select("credits_remaining, credits_total"),
+    supabaseAdmin.from("ia_credit_packages" as any).select("*").order("sort_order"),
+  ]);
+
+  const rows = (creditsRes.data ?? []) as any[];
+  const total_users    = rows.length;
+  const zero_credits   = rows.filter(r => r.credits_remaining === 0).length;
+  const low_credits    = rows.filter(r => r.credits_remaining > 0 && r.credits_remaining <= 5).length;
+  const medium_credits = rows.filter(r => r.credits_remaining > 5 && r.credits_remaining <= 20).length;
+  const high_credits   = rows.filter(r => r.credits_remaining > 20).length;
+  const total_remaining = rows.reduce((s, r) => s + (r.credits_remaining ?? 0), 0);
+
+  res.json({
+    total_users,
+    total_remaining,
+    distribution: { zero: zero_credits, low: low_credits, medium: medium_credits, high: high_credits },
+    packages: packagesRes.data ?? [],
+  });
+});
+
+/** POST /admin/ia-credits/packages — Create a new IA credit package */
+router.post("/admin/ia-credits/packages", async (req: Request, res: Response): Promise<void> => {
+  const adminId = await requireAdmin(req, res);
+  if (!adminId) return;
+
+  const { code, label, credits, price_brl, sort_order } = req.body as any;
+  if (!code || !label || !credits || !price_brl) {
+    res.status(400).json({ error: "Campos obrigatórios: code, label, credits, price_brl" });
+    return;
+  }
+
+  const { data, error } = await supabaseAdmin
+    .from("ia_credit_packages" as any)
+    .insert({ code, label, credits, price_brl, sort_order: sort_order ?? 99, active: true })
+    .select()
+    .single();
+
+  if (error) { res.status(500).json({ error: error.message }); return; }
+  res.status(201).json(data);
+});
+
+/** PATCH /admin/ia-credits/packages/:id — Update an IA credit package */
+router.patch("/admin/ia-credits/packages/:id", async (req: Request, res: Response): Promise<void> => {
+  const adminId = await requireAdmin(req, res);
+  if (!adminId) return;
+
+  const allowed = ["label", "credits", "price_brl", "sort_order", "active"];
+  const updates: Record<string, unknown> = {};
+  for (const key of allowed) {
+    if (req.body[key] !== undefined) updates[key] = req.body[key];
+  }
+
+  if (Object.keys(updates).length === 0) {
+    res.status(400).json({ error: "Nenhum campo válido para atualizar." });
+    return;
+  }
+
+  const { data, error } = await supabaseAdmin
+    .from("ia_credit_packages" as any)
+    .update(updates)
+    .eq("id", req.params.id)
+    .select()
+    .single();
+
+  if (error) { res.status(500).json({ error: error.message }); return; }
+  res.json(data);
+});
+
 // ─── Brevo contact sync ───────────────────────────────────────────────────────
 router.post("/admin/brevo-sync", async (req: Request, res: Response) => {
   const adminId = await requireAdmin(req, res);
