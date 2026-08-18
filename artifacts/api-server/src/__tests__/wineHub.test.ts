@@ -130,15 +130,17 @@ describe("GET /wines (search)", () => {
       created_at: "2024-01-01T00:00:00.000Z",
     };
 
-    // DB call 1: main wines query
-    db([mockWine], null, 1);
-    // DB call 2: scores (wine_reviews for page wines)
-    db([], null);
-    // DB calls 3-6: facets (paises, tipos, importadores, sources) — via Promise.all
+    // DB calls 1-5: facets via Promise.all (paises, tipos, cores, importadores, sources)
+    // These always run FIRST before the main wines query.
     db([{ pais: "França" }], null);
     db([{ tipo: "Tinto" }], null);
-    db([], null);
+    db([], null); // cores
+    db([], null); // importadores
     db([{ source: "Revista Adega" }], null);
+    // DB call 6: main wines query
+    db([mockWine], null, 1);
+    // DB call 7: scores (wine_reviews for page wines)
+    db([], null);
 
     const res = await req.get("/wines?q=Château").expect(200);
 
@@ -155,14 +157,14 @@ describe("GET /wines (search)", () => {
   });
 
   it("returns empty results with full facets shape when no wines match", async () => {
-    // DB call 1: main wines query — empty
+    // DB calls 1-5: facets via Promise.all (always run first)
+    db([], null); // paises
+    db([], null); // tipos
+    db([], null); // cores
+    db([], null); // importadores
+    db([], null); // sources
+    // DB call 6: main wines query — empty (no scores query since wineIds is empty)
     db([], null, 0);
-    // No scores query (wineIds is empty)
-    // DB calls 2-5: facets
-    db([], null);
-    db([], null);
-    db([], null);
-    db([], null);
 
     const res = await req.get("/wines?q=NonExistentWineXYZ").expect(200);
 
@@ -177,8 +179,14 @@ describe("GET /wines (search)", () => {
   });
 
   it("returns full facets shape with empty arrays when nota filter yields no matching reviews", async () => {
-    // nota_min filter path: reviews query returns empty → early return with full facets
-    db([], null); // wine_reviews subquery for nota filter — empty
+    // DB calls 1-5: facets via Promise.all (always run first, before nota filter)
+    db([], null); // paises
+    db([], null); // tipos
+    db([], null); // cores
+    db([], null); // importadores
+    db([], null); // sources
+    // DB call 6: wine_reviews subquery for nota filter — empty → early return
+    db([], null);
 
     const res = await req.get("/wines?nota_min=99").expect(200);
 
