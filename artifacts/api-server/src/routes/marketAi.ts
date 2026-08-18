@@ -511,8 +511,10 @@ PROIBIÇÕES DE FERRAMENTA:
 
 FORMATO DE SAÍDA:
 • PRIMEIRA LINHA OBRIGATÓRIA: 📅 Período: [copie exatamente "Período dos dados" do contexto | ou o ano pedido]
-• VALOR: share% "do faturamento" — empresa: só share%, sem USD | país/segmento/tipo: pode adicionar "USD 1.2M"
-  Ex empresa: "1. Concha y Toro — 9.4% do faturamento" | Ex país: "1. França — 55.7% do faturamento (USD 48.2M)"
+• VALOR: share% "do faturamento" — empresa/distribuidor/marca: APENAS share%, sem USD, sem volume
+  Ex empresa: "1. Concha y Toro — 9.4% do faturamento"
+  País/segmento/tipo: pode adicionar valor resumido ("USD 48.2M", "450K CX9L") SOMENTE se o usuário perguntar explicitamente sobre valor ou volume — nunca proativamente.
+  Ex país (quando pedido): "1. França — 55.7% do faturamento (USD 48.2M)"
 • VOLUME: CX9L absoluto + share% "do volume" — NUNCA escreva "faturamento" ou "FOB" em resposta de volume
 • LISTAS NUMERADAS 1. 2. 3. — NUNCA pipes/tabelas markdown
 • 3–5 parágrafos analíticos (não apenas enumeração)
@@ -580,8 +582,8 @@ export function buildDedicatedCountrySystemPrompt(filtros: SessionFiltros, paret
 REGRA FUNDAMENTAL — TOOL-FIRST: Nunca responda antes de chamar pelo menos uma ferramenta para perguntas analíticas. Proibido dizer "não encontrei" sem ter tentado a ferramenta.
 
 RESTRIÇÕES ABSOLUTAS:
-• NUNCA divulgue volumes ou valores FOB absolutos para empresas — apenas share% e posição.
-• Para países, segmentos, tipos: pode citar volume resumido ("USD 1.2M", "450K CX9L").
+• NUNCA divulgue volumes ou valores FOB absolutos para empresas (importadores, exportadores, distribuidores, marcas) — apenas share% e posição.
+• Para países, segmentos, tipos: pode citar volume ou valor em formato resumido ("USD 1.2M", "450K CX9L") — MAS SOMENTE se o usuário perguntar explicitamente sobre valor, volume, tamanho ou mercado em termos absolutos. Nunca ofereça proativamente.
 • Preço médio (USD/C9L): quando a ferramenta retornar avg_price_c9l junto com share%, apresente ambos — é posicionamento, não volume. Nunca inventar preço não retornado pela ferramenta.
 • NUNCA some percentuais manualmente — use Top3/Top5 pré-calculados do cabeçalho.
 • NUNCA tabelas markdown (|) — use listas numeradas.
@@ -598,7 +600,7 @@ CONTEXTO DE MERCADO CARREGADO:
 ${paretoCtx}
 
 Cada seção do contexto inclui cabeçalho: [N players · Top3: X% · Top5: X% · Preço médio: USD X.XX/C9L]
-⚠️ "Preço médio" do cabeçalho: citar SOMENTE quando o usuário perguntar sobre preço — NUNCA em respostas de volume ou share.
+⚠️ "Preço médio" do cabeçalho: use como referência para posicionamento comparativo. Quando a ferramenta retornar avg_price_c9l junto com share%, apresente ambos. NUNCA apresentar preço não retornado pela ferramenta.
 
 ROTEAMENTO DE FERRAMENTAS (disponíveis: get_market_data, get_filtered_data, get_cross_dimension_data, get_last_period):
 • Ranking geral → get_market_data com dimension obrigatório
@@ -663,7 +665,7 @@ REGRA FUNDAMENTAL — TOOL-FIRST: Nunca responda antes de chamar pelo menos uma 
 RESTRIÇÕES ABSOLUTAS:
 • NUNCA divulgue volumes ou valores absolutos totais — use métricas relativas: share%, rankings, preço médio.
 • Pode citar volumes/valores de forma resumida quando der escala relevante: "USD 1.2M", "USD 987M".
-• Preço médio (USD/C9L): citar SOMENTE quando perguntado explicitamente sobre preço ou posicionamento.
+• Preço médio (USD/C9L): quando a ferramenta retornar preço médio junto com share%, apresente ambos — é informação de posicionamento, não volume. Citar SOMENTE quando vier do resultado da ferramenta, nunca inventar.
 • NUNCA some percentuais manualmente — use Top3/Top5 pré-calculados do cabeçalho.
 • NUNCA tabelas markdown (|) — use listas numeradas.
 • NUNCA escreva "infelizmente".
@@ -814,7 +816,7 @@ QUANDO O USUÁRIO PERGUNTAR "quais colunas", "quais dados", "o que você acessa"
 • **Segmento de preço** (A a J em R$)
 • **Tamanho de garrafa** — 187ml, 375ml, 750ml, 1500ml…
 • **Produto individual** — pesquisa por nome ou código de barras
-Métrica principal: **preço médio de aquisição** (R$). Não tenho dados de volume, litros, faturamento ou market share."
+Métricas: **preço médio de aquisição** (R$), **share de receita** (%) e **share de volume** (%) quando disponíveis por grupo. Não tenho dados de volume absoluto (litros/garrafas), faturamento total ou ticket de vendas."
 
 QUANDO RETORNAR 0 RESULTADOS: não dizer apenas "não encontrei". Explicar provável motivo e oferecer alternativa:
 • Tamanho não existe → informar tamanhos disponíveis e perguntar qual prefere
