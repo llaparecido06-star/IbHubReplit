@@ -53,9 +53,11 @@ description: Nomes exatos de colunas, tipos SQL, casts necessários e RPCs de ca
 **Regra geral:** valores "-" ou vazios → tratar como "outros" ou vazio, nunca exibir literalmente.
 
 ### Distinção crítica de entidade
-- `MARCA RELATORIO` = quem **produz/exporta** (o fabricante) → dim lógico `"marca"`
-- `MARCA COMPLETA` = o **rótulo** que o consumidor vê → dim lógico `"rotulo"`
+- `MARCA RELATORIO` = quem **produz/exporta** (o fabricante) → dim lógico `"produtor"` (servidor converte para "marca" no RPC)
+- `MARCA COMPLETA` = o **rótulo** que o consumidor vê → dim lógico `"rotulo"` OU `"marca"` (servidor redireciona "marca"→"rotulo" para brasil_imports)
 - `PROVÁVEL DISTRIBUIDOR` = quem **importa/distribui** no Brasil → dim lógico `"distribuidor"`
+
+**Regra server-side (market_brasil_imports):** "marca" → "rotulo" (MARCA COMPLETA); "produtor" → "marca" (MARCA RELATORIO). Isso garante que qualquer query de "marcas de vinho" sempre retorne os rótulos certos, independente do que o modelo chamar.
 
 ### Disponibilidade condicional de colunas
 - `UVA`: só preenchida em vinhos da **América do Sul**

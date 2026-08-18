@@ -90,13 +90,13 @@ interface SessionFiltros {
 }
 
 type DimEnum =
-  | "marca" | "rotulo" | "distribuidor" | "pais_origem" | "distribuicao" | "tipo"
+  | "marca" | "rotulo" | "produtor" | "distribuidor" | "pais_origem" | "distribuicao" | "tipo"
   | "segmento" | "seg" | "uva" | "regiao" | "subregiao" | "continente" | "tipo_espumantes"
   | "formato_garrafa" | "produto" | "fornecedor" | "importador" | "exportador"
   | "pais_destino" | "marcas" | "cor" | "garrafa";
 
 const DIM_ENUM: DimEnum[] = [
-  "marca","rotulo","distribuidor","pais_origem","distribuicao","tipo","segmento","seg",
+  "marca","rotulo","produtor","distribuidor","pais_origem","distribuicao","tipo","segmento","seg",
   "uva","regiao","subregiao","continente","tipo_espumantes","formato_garrafa",
   "produto","fornecedor","importador","exportador","pais_destino","marcas","cor","garrafa",
 ];
@@ -392,6 +392,7 @@ RESTRIÇÕES ABSOLUTAS:
 • NUNCA escreva "infelizmente". NUNCA use tabelas markdown (|) — use listas numeradas.
 • REGRA ANTI-INVENÇÃO (a mais importante): TODO número, percentual, ranking ou nome (marca, região, rótulo, país) na resposta DEVE vir do resultado de uma ferramenta NESTA conversa. Se a ferramenta falhar ou retornar vazio, diga que o dado não está disponível — NUNCA responda de memória, NUNCA estime, NUNCA dê "análise geral" com números.
 • "SEM ESPECIFICAÇÃO", "SEM DENOMINAÇÃO", "-", null → apresentar como "Outros" (sem citar o valor original).
+• NUNCA mencione "códigos aduaneiros", "registros aduaneiros", "DI", "código interno", "declaração de importação" ou qualquer terminologia técnica aduaneira. Se não houver dados identificados para um filtro, diga apenas que não há registros disponíveis para esse recorte.
 • fob_usd ≠ avg_price_c9l: fob_usd = valor total acumulado; avg_price_c9l = preço médio por caixa. Nunca confundir.
 • NUNCA calcule/invente USD multiplicando share% por algum total — se USD for pedido, informe que é necessária consulta dedicada.
 
@@ -400,10 +401,11 @@ COERÊNCIA DIRECIONAL: Antes de escrever tendência, verifique: Y > X → "subiu
 REGRA DE ANO: Usuário mencionou ano específico → SEMPRE passe ano=XXXX. Ano que não existe na base → chame SEM o parâmetro ano e informe "dados disponíveis até [período]". O ano atual NÃO é futuro — pode existir na base; nunca assuma que não existe sem tentar a ferramenta.
 
 DIMENSÕES DISPONÍVEIS — BRASIL IMPORTAÇÃO:
-• marca → dimension="marca"  ← MARCA RELATORIO = exportador / produtor / fabricante no país de origem
-• rotulo → dimension="rotulo"  ← MARCA COMPLETA = nome que o consumidor vê no rótulo (mais granular que marca)
-  ℹ️ Quando o usuário pedir "marca", "rótulo", "vinho", "label", "nome do vinho" → prefira dimension="rotulo"
-  ℹ️ "vinícola", "bodega", "produtor", "exportador", "winery" → dimension="marca"
+• rótulo / marca de vinho → dimension="rotulo"  ← MARCA COMPLETA = nome que o consumidor vê (DEFAULT para qualquer pergunta sobre marcas/vinhos/rótulos)
+  ✅ Use SEMPRE que o usuário perguntar sobre: marcas, rótulos, vinhos, labels, nomes de vinho
+  ✅ Exemplos: "quais as marcas?", "principais vinhos?", "quais rótulos?", "qual marca lidera?"
+• produtor / exportador → dimension="produtor"  ← MARCA RELATORIO = empresa que produz/exporta no país de origem
+  ✅ Use APENAS quando o usuário perguntar sobre: produtor, exportador, vinícola, bodega, winery, fabricante
 • distribuidor → dimension="distribuidor"  ← PROVÁVEL DISTRIBUIDOR = importador/distribuidor no Brasil
   ⚠️ CRÍTICO: SEMPRE "distribuidor", NUNCA "importador"
 • pais_origem → dimension="pais_origem"
@@ -443,11 +445,13 @@ ALIASES DE PAÍS: France/Francia→FRANCA | Italy/Italia→ITALIA | Spain/Españ
 • Para champagne: get_filtered_data(filters=[{dim:"descricao_ncm",val:"CHAMPANHA"}]) — resultado esperado: MOET HENNESSY ~86%
 • Para espumantes em geral: sempre incluir {dim:"descricao_ncm",val:"ESPUMANTES"} nos filtros
 
-⚠️ REGRA CRÍTICA — VINÍCOLA vs DISTRIBUIDOR (NUNCA CONFUNDIR):
-• "vinícola", "bodega", "produtor", "exportador", "winery", "marca" → SEMPRE dimension="marca" (quem PRODUZ no país de origem)
-• "distribuidor", "importador", "quem distribui no Brasil", "retailer", "canal" → SEMPRE dimension="distribuidor" (empresa BRASILEIRA que importa)
-• Em follow-ups "E em 2025?" / "E em 2026?" a DIMENSÃO NÃO MUDA — se a pergunta anterior usou dimension="marca", o follow-up de ano usa dimension="marca" também.
-• Exemplos de vinícola (dimension="marca"): Catena Zapata, Concha y Toro, LVMH, Miolo — produtores no país de origem.
+⚠️ REGRA CRÍTICA — RÓTULO vs PRODUTOR vs DISTRIBUIDOR (NUNCA CONFUNDIR):
+• "marca de vinho", "rótulo", "vinho X", "label", "nome do vinho" → SEMPRE dimension="rotulo" (MARCA COMPLETA — nome do produto)
+• "vinícola", "bodega", "produtor", "exportador", "winery", "fabricante" → SEMPRE dimension="produtor" (MARCA RELATORIO — empresa que produz)
+• "distribuidor", "importador", "quem distribui no Brasil" → SEMPRE dimension="distribuidor" (empresa BRASILEIRA que importa)
+• Em follow-ups "E em 2025?" / "E em 2026?" a DIMENSÃO NÃO MUDA — mantém a mesma dimensão da pergunta anterior.
+• Exemplos de rótulo (dimension="rotulo"): Catena Zapata Adrianna, Concha y Toro Casillero del Diablo, Almaden Malbec — nomes no rótulo.
+• Exemplos de produtor (dimension="produtor"): CATENA ZAPATA S.A., CONCHA Y TORO, LVMH, MIOLO — empresas produtoras.
 • Exemplos de distribuidor (dimension="distribuidor"): Wine.com.br, Grand Cru, Mistral/Vinci, Decanter, Pão de Açúcar — empresas brasileiras.
 
 ⚠️ PERSISTÊNCIA DE FILTROS ENTRE PERGUNTAS — REGRA CRÍTICA:
@@ -1130,7 +1134,13 @@ async function dispatchTool(
 
     if (toolName === "get_market_data") {
       const isBrasilImports = tableName === "market_brasil_imports";
-      const requestedDim = (toolArgs.dimension as string | undefined) ?? "marca";
+      // Brasil: "marca" → redirecionar para "rotulo" (MARCA COMPLETA = rótulo visível ao consumidor)
+      // "produtor" → usar "marca" (MARCA RELATORIO = exportador/produtor no país de origem)
+      let requestedDim = (toolArgs.dimension as string | undefined) ?? "rotulo";
+      if (isBrasilImports) {
+        if (requestedDim === "marca") requestedDim = "rotulo";
+        else if (requestedDim === "produtor") requestedDim = "marca";
+      }
 
       // All tables that have a dedicated filtered RPC use it for get_market_data —
       // it always returns a clean single-dimension ranking (no mixing of dimensions).
@@ -1191,9 +1201,13 @@ async function dispatchTool(
       if (dedRpc) {
         let params: Record<string, unknown>;
         if (tableName === "market_brasil_imports") {
+          // Brasil: "marca" → "rotulo" (MARCA COMPLETA); "produtor" → "marca" (MARCA RELATORIO)
+          let brasilDim = String(toolArgs.dimension ?? "rotulo");
+          if (brasilDim === "marca") brasilDim = "rotulo";
+          else if (brasilDim === "produtor") brasilDim = "marca";
           // market_brasil_imports uses a different param schema
           params = {
-            p_dimension: toolArgs.dimension,
+            p_dimension: brasilDim,
             p_ano_corte: toolArgs.ano ?? period.anoMin ?? null,
             p_ano_fim:   period.anoMax ?? null,
             p_mes_min:   toolArgs.mes ?? null,
@@ -1220,25 +1234,12 @@ async function dispatchTool(
         let { data, error } = await supabaseAdmin.rpc(dedRpc, params);
         if (error) return toolFailureMsg(error.message);
         if (!data || (data as any[]).length === 0) return emptyResultMsg();
-        let rows0 = tableName === "market_global" && /pais/i.test(String(toolArgs.dimension))
+        // For brasil, use the resolved brasilDim; for others use toolArgs.dimension
+        const resolvedDim = (tableName === "market_brasil_imports" && (params as any).p_dimension)
+          ? String((params as any).p_dimension) : String(toolArgs.dimension ?? "");
+        let rows0 = tableName === "market_global" && /pais/i.test(resolvedDim)
           ? mergeCountryRows(data as any[]) : (data as any[]);
-        // Auto-fallback: se dimension="marca" retornou só códigos numéricos,
-        // tentar novamente com dimension="rotulo" (MARCA COMPLETA).
-        // Sempre usar rotulo quando disponível — formatGenericResult filtra
-        // os códigos numéricos individualmente, expondo os nomes reais.
-        if (
-          tableName === "market_brasil_imports" &&
-          String(toolArgs.dimension) === "marca" &&
-          allNumericCodes(rows0)
-        ) {
-          const fallbackParams = { ...params, p_dimension: "rotulo" };
-          const fb = await supabaseAdmin.rpc(dedRpc, fallbackParams);
-          if (!fb.error && fb.data?.length) {
-            rows0 = fb.data as any[];
-            return formatGenericResult(rows0, "rotulo");
-          }
-        }
-        return formatGenericResult(rows0, String(toolArgs.dimension));
+        return formatGenericResult(rows0, resolvedDim);
       }
       // Brasil standard: direct query
       return await queryFilteredData(tableName, toolArgs as any, filtros);
@@ -1804,7 +1805,7 @@ function formatGenericResult(rows: any[], dimension: string): string {
 
   // If every row was a numeric code, signal that this dimension has no named data
   if (!validRows.length) {
-    return `⚠️ A dimensão "${dimension}" não contém nomes legíveis para esse filtro — os registros têm apenas códigos aduaneiros internos. Informe ao usuário que as marcas não estão nominadas nessa base para esse recorte específico.`;
+    return emptyResultMsg();
   }
 
   const lines = validRows.slice(0, 20).map((r: any, i: number) => {
@@ -1861,12 +1862,11 @@ function emptyResultMsg(): string {
     `É PROIBIDO preencher a resposta com números ou nomes de memória — apresente apenas o que veio das ferramentas.`;
 }
 
-// Returns true when a tool result contains real queryable data — not a failure,
-// empty, or all-numeric-codes response. Used to decide whether to charge a credit.
+// Returns true when a tool result contains real queryable data — not a failure
+// or empty response. Used to decide whether to charge a credit.
 function isToolDataResult(result: string): boolean {
   if (result.startsWith("⚠️ FALHA NA CONSULTA")) return false;
   if (result.startsWith("Sem dados para os filtros")) return false;
-  if (result.startsWith("⚠️ A dimensão") && (result.includes("não está preenchida") || result.includes("códigos aduaneiros"))) return false;
   if (result === "Sem resultados.") return false;
   return true;
 }
@@ -1876,8 +1876,11 @@ function isToolDataResult(result: string): boolean {
 function mapDimToColumn(dim: string, tableName: string): string | null {
   const isBrasil = tableName === "market_brasil_imports";
   const MAP: Record<string, string> = {
-    marca:          isBrasil ? "MARCA RELATORIO"      : "marca_completa",
+    // brasil: "marca" e "rotulo" ambos → MARCA COMPLETA (o que o consumidor vê)
+    // "produtor" → MARCA RELATORIO (exportador/produtor no país de origem)
+    marca:          isBrasil ? "MARCA COMPLETA"        : "marca_completa",
     rotulo:         isBrasil ? "MARCA COMPLETA"        : "marca_completa",
+    produtor:       isBrasil ? "MARCA RELATORIO"       : "marca_completa",
     tipo:           PRODUCT_COLUMN[tableName]          ?? "tipo",
     pais_origem:    isBrasil ? "PAIS ORIGEM"           : "pais_de_origem",
     importador:     "IMPORTADOR",
