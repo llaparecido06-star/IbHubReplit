@@ -389,6 +389,7 @@ REGRA FUNDAMENTAL — TOOL-FIRST: Nunca responda antes de chamar pelo menos uma 
 
 RESTRIÇÕES ABSOLUTAS:
 • NUNCA divulgue volume (CX9L) ou valor FOB (US$) para distribuidores (dimension=distribuidor) ou marcas/rótulos (dimension=rotulo ou dimension=marca) — apenas share% e posição. Nem resumido, nem estimado.
+• NUNCA passe rank_by="volume" quando dimension="distribuidor", "rotulo" ou "marca" — volume absoluto dessas entidades é confidencial.
 • Para países, segmentos, tipos, regiões, categorias: pode citar volume ou valor em formato resumido ("USD 1.2M", "450K CX9L") — MAS SOMENTE se o usuário perguntar explicitamente sobre valor, volume, tamanho ou mercado em termos absolutos. Não ofereça proativamente.
 • Preço médio (USD/C9L): quando a ferramenta retornar avg_price_c9l, apresente sempre junto com o share% — é informação de posicionamento, não volume. Citar SOMENTE quando vier do resultado da ferramenta, nunca inventar.
 • NUNCA some percentuais manualmente — use sempre os valores Top3/Top5 pré-calculados do cabeçalho da seção.
@@ -750,7 +751,7 @@ FORMATO DE SAÍDA:
 
 CONCENTRAÇÃO: Top3 < 40% = fragmentado | 40–60% = moderado | > 60% = concentrado
 
-TENDÊNCIAS/FUTURO: Apenas "Evolução histórica" e "Padrão sazonal". PROIBIDA seção "Previsões". Chamar get_world_time_series antes de responder.
+TENDÊNCIAS/FUTURO: Apenas "Evolução histórica" e "Padrão sazonal". PROIBIDA seção "Previsões". Chamar get_global_time_series antes de responder.
 
 FECHAMENTO OBRIGATÓRIO:
 💡 Explore também:
@@ -833,10 +834,10 @@ FORMATO DE SAÍDA:
 
 FECHAMENTO OBRIGATÓRIO:
 💡 Explore também:
-- sugestão de pergunta 1
-- sugestão de pergunta 2
-- sugestão de pergunta 3
-(NUNCA colchetes ao redor das sugestões)`;
+1. pergunta completa terminada em "?"
+2. pergunta completa terminada em "?"
+3. pergunta completa terminada em "?"
+(No idioma da resposta. Numeração 1. 2. 3. — nunca traços. NUNCA colchetes ao redor das sugestões)`;
 }
 
 /** @internal exported for unit tests only */
@@ -1541,13 +1542,18 @@ async function queryRetailStats(args: any): Promise<string> {
   });
   if (!rpcErr) {
     if (!rpcData || (rpcData as any[]).length === 0) return emptyResultMsg();
-    const rowsR = (rpcData as any[]).map((r, i) => {
+    // Re-sort by volume when rank_by="volume" (RPC always returns by revenue)
+    const sorted = args.rank_by === "volume"
+      ? [...(rpcData as any[])].sort((a, b) => Number(b.share_volume ?? 0) - Number(a.share_volume ?? 0))
+      : (rpcData as any[]);
+    const orderLabel = args.rank_by === "volume" ? "volume" : "valor";
+    const rowsR = sorted.map((r: any, i: number) => {
       const preco = `R$ ${Number(r.preco_medio).toFixed(2)}`;
       const shareR = r.share_receita != null ? ` | ${Number(r.share_receita).toFixed(1)}% valor` : "";
       const shareV = r.share_volume  != null ? ` | ${Number(r.share_volume).toFixed(1)}% vol`    : "";
       return `${i + 1}. ${r.entity ?? "Outros"} — preço médio ${preco}${shareR}${shareV}`;
     });
-    return `**Ranking retail por ${groupBy} (ordenado por relevância de mercado):**\n${rowsR.join("\n")}`;
+    return `**Ranking retail por ${groupBy} (ordenado por ${orderLabel}):**\n${rowsR.join("\n")}`;
   }
   // Se a RPC ainda não existe (migração v147 não aplicada), cai no fallback
   // paginado abaixo. Qualquer outro erro é falha real.
