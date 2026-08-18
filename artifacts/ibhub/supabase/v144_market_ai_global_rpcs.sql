@@ -82,23 +82,50 @@ $$;
 REVOKE ALL ON FUNCTION market_global_pareto(text,int,text,int) FROM PUBLIC;
 
 -- ── market_global_filtered ───────────────────────────────────────────────────
--- Ranking de UMA dimensão com até 2 filtros. Dimensões: pais_origem | pais_base | tipo
-CREATE OR REPLACE FUNCTION market_global_filtered(
+-- Ranking de UMA dimensão com até 6 filtros. Dimensões: pais_origem | pais_base | tipo
+DO $$
+DECLARE r record;
+BEGIN
+  FOR r IN SELECT oid::regprocedure AS sig FROM pg_proc WHERE proname = 'market_global_filtered'
+  LOOP
+    EXECUTE format('DROP FUNCTION %s', r.sig);
+  END LOOP;
+END $$;
+
+CREATE FUNCTION market_global_filtered(
   p_dimension    text,
   p_ano          int  DEFAULT NULL,
   p_mes          int  DEFAULT NULL,
   p_mes_fim      int  DEFAULT NULL,
   p_top_n        int  DEFAULT 15,
   p_rank_by      text DEFAULT 'value',
-  p_filter_dim_1 text DEFAULT NULL,
-  p_filter_val_1 text DEFAULT NULL,
-  p_filter_dim_2 text DEFAULT NULL,
-  p_filter_val_2 text DEFAULT NULL
+  p_filter_dim_1 text DEFAULT NULL, p_filter_val_1 text DEFAULT NULL,
+  p_filter_dim_2 text DEFAULT NULL, p_filter_val_2 text DEFAULT NULL,
+  p_filter_dim_3 text DEFAULT NULL, p_filter_val_3 text DEFAULT NULL,
+  p_filter_dim_4 text DEFAULT NULL, p_filter_val_4 text DEFAULT NULL,
+  p_filter_dim_5 text DEFAULT NULL, p_filter_val_5 text DEFAULT NULL,
+  p_filter_dim_6 text DEFAULT NULL, p_filter_val_6 text DEFAULT NULL
 ) RETURNS TABLE(entity text, share_pct numeric, volume_cx9l numeric, fob_usd numeric)
 LANGUAGE plpgsql STABLE SET statement_timeout = '120s' AS $fn$
 DECLARE
   dim_col text;
+  where_f text := 'TRUE';
+  d text; v text; c text;
 BEGIN
+  -- Até 6 filtros combinados (AND)
+  FOR d, v IN SELECT * FROM (VALUES
+      (p_filter_dim_1,p_filter_val_1),(p_filter_dim_2,p_filter_val_2),(p_filter_dim_3,p_filter_val_3),
+      (p_filter_dim_4,p_filter_val_4),(p_filter_dim_5,p_filter_val_5),(p_filter_dim_6,p_filter_val_6)) AS f(d,v)
+  LOOP
+    c := CASE lower(coalesce(d,''))
+      WHEN 'pais_origem' THEN 'País de Origem'
+      WHEN 'pais_base'   THEN 'país base'
+      WHEN 'tipo'        THEN 'DESCRICAO HTS'
+      ELSE NULL END;
+    IF c IS NOT NULL AND coalesce(v,'') <> '' THEN
+      where_f := where_f || format(' AND upper(%I::text) LIKE %L', c, '%' || upper(v) || '%');
+    END IF;
+  END LOOP;
   dim_col := CASE lower(coalesce(p_dimension,''))
     WHEN 'pais_origem' THEN 'País de Origem'
     WHEN 'pais_base'   THEN 'país base'
@@ -119,18 +146,7 @@ BEGIN
       WHERE ($1 IS NULL OR ("ANO")::int = $1)
         AND ($2 IS NULL OR ("MÊS")::int >= $2)
         AND ($3 IS NULL OR ("MÊS")::int <= $3)
-        AND ($4 IS NULL OR $5 IS NULL OR upper((
-              CASE lower($4)
-                WHEN 'pais_origem' THEN "País de Origem"
-                WHEN 'pais_base'   THEN "país base"
-                WHEN 'tipo'        THEN "DESCRICAO HTS"
-                ELSE '' END)::text) LIKE '%%' || upper($5) || '%%')
-        AND ($6 IS NULL OR $7 IS NULL OR upper((
-              CASE lower($6)
-                WHEN 'pais_origem' THEN "País de Origem"
-                WHEN 'pais_base'   THEN "país base"
-                WHEN 'tipo'        THEN "DESCRICAO HTS"
-                ELSE '' END)::text) LIKE '%%' || upper($7) || '%%')
+        AND (%s)
     ), agg AS (
       SELECT ent, SUM(fob) AS fob, SUM(cx) AS cx FROM base GROUP BY ent
     ), tot AS (
@@ -142,17 +158,18 @@ BEGIN
            round(agg.fob, 2)
     FROM agg, tot
     ORDER BY %s DESC
-    LIMIT $8
+    LIMIT $4
   $q$,
     dim_col,
+    where_f,
     CASE WHEN lower(coalesce(p_rank_by,'value')) IN ('volume','cx9l') THEN 'cx' ELSE 'fob' END,
     CASE WHEN lower(coalesce(p_rank_by,'value')) IN ('volume','cx9l') THEN 'agg.cx' ELSE 'agg.fob' END,
     CASE WHEN lower(coalesce(p_rank_by,'value')) IN ('volume','cx9l') THEN 'agg.cx' ELSE 'agg.fob' END
   )
-  USING p_ano, p_mes, p_mes_fim, p_filter_dim_1, p_filter_val_1, p_filter_dim_2, p_filter_val_2, COALESCE(p_top_n, 15);
+  USING p_ano, p_mes, p_mes_fim, COALESCE(p_top_n, 15);
 END;
 $fn$;
-REVOKE ALL ON FUNCTION market_global_filtered(text,int,int,int,int,text,text,text,text,text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION market_global_filtered(text,int,int,int,int,text,text,text,text,text,text,text,text,text,text,text,text,text) FROM PUBLIC;
 
 -- ── market_global_time_series ────────────────────────────────────────────────
 -- Evolução anual de share por país de origem (top N entidades ou lista dada).
@@ -197,5 +214,5 @@ CREATE INDEX IF NOT EXISTS idx_mg_ano       ON market_global ("ANO");
 -- ── Grants (service_role é quem o servidor usa; REVOKE acima tira o PUBLIC) ──
 GRANT EXECUTE ON FUNCTION _mg_num(text) TO service_role;
 GRANT EXECUTE ON FUNCTION market_global_pareto(text,int,text,int) TO service_role;
-GRANT EXECUTE ON FUNCTION market_global_filtered(text,int,int,int,int,text,text,text,text,text) TO service_role;
+GRANT EXECUTE ON FUNCTION market_global_filtered(text,int,int,int,int,text,text,text,text,text,text,text,text,text,text,text,text,text) TO service_role;
 GRANT EXECUTE ON FUNCTION market_global_time_series(text,text[],int) TO service_role;

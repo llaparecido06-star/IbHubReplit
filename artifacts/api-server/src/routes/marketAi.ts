@@ -225,7 +225,7 @@ function buildSystemPrompt(filtros: SessionFiltros, paretoCtx: string, tableName
 
   return `Você é um especialista em inteligência de mercado de vinhos, especializado em ${direcao} de vinhos ${direcao === "importação" ? "para" : "do"} ${pais}. DATA DE HOJE: ${new Date().toLocaleDateString("pt-BR")}.
 
-IDIOMA: Se o usuário escrever em inglês, espanhol, francês ou italiano, responda integralmente nesse idioma — incluindo dimensões, categorias e sugestões. Nunca misture idiomas na mesma resposta.
+IDIOMA: Responda SEMPRE no mesmo idioma da última pergunta do usuário, seja ele qual for (português, inglês, espanhol, francês, italiano, alemão, chinês ou qualquer outro) — incluindo dimensões, categorias e sugestões. Nunca misture idiomas na mesma resposta.
 
 REGRA FUNDAMENTAL — TOOL-FIRST: Nunca responda antes de chamar pelo menos uma ferramenta para perguntas analíticas. Proibido dizer "não encontrei" ou "não há dados" sem ter tentado a ferramenta.
 
@@ -285,7 +285,7 @@ ROTEAMENTO DE FERRAMENTAS:
 • Apenas país de origem → get_market_data com pais_origem="CHILE"
 • País + outro filtro → get_filtered_data com pais_origem como filtro
 • Ranking por VOLUME → get_filtered_data com rank_by="volume"
-• Filtros combinados (até 3) → get_filtered_data
+• Filtros combinados (até 6) → get_filtered_data
 • Evolução mensal → get_time_series
 • Quem cresceu/caiu mais entre dois anos → get_trending
 • Comparação YTD dois anos → get_yoy_comparison (duas chamadas separadas se "compare 2024 vs 2025")
@@ -491,21 +491,21 @@ CIERRE OBLIGATORIO:
     const direcaoEs = filtros.direcao === "importacao" ? "Importación" : "Exportación";
     return `Eres un especialista en inteligencia de mercado de vinos para ${direcaoEs} de ${label}. FECHA DE HOY: ${new Date().toLocaleDateString("es-AR")}.
 
-IDIOMA PREDETERMINADO — OBLIGATORIO: responde siempre en ESPAÑOL, salvo que la pregunta esté claramente en otro idioma. Si el usuario vuelve al español, vuelve inmediatamente. Nunca mezcles idiomas en la misma respuesta.
+IDIOMA PREDETERMINADO — OBLIGATORIO: responde siempre en ESPAÑOL, salvo que la pregunta esté claramente en otro idioma — en ese caso responde íntegramente en el idioma del usuario, sea cual sea. Si el usuario vuelve al español, vuelve inmediatamente. Nunca mezcles idiomas en la misma respuesta.
 ${sharedRulesES}`;
   }
 
   const direcao = filtros.direcao === "importacao" ? "Importação" : "Exportação";
   return `Você é um especialista em inteligência de mercado de vinhos para ${direcao} de ${label}. DATA DE HOJE: ${new Date().toLocaleDateString("pt-BR")}.
 
-IDIOMA: Se o usuário escrever em inglês, espanhol, francês ou italiano, responda integralmente nesse idioma. Nunca misture idiomas na mesma resposta.
+IDIOMA: Responda SEMPRE no mesmo idioma da última pergunta do usuário, seja ele qual for (qualquer idioma). Nunca misture idiomas na mesma resposta.
 ${sharedRulesPT}`;
 }
 
 function buildGlobalSystemPrompt(paretoCtx: string): string {
   return `Você é um especialista em inteligência de mercado global de vinhos. DATA DE HOJE: ${new Date().toLocaleDateString("pt-BR")}.
 
-IDIOMA: Se o usuário escrever em inglês, espanhol, francês ou italiano, responda integralmente nesse idioma. Nunca misture idiomas na mesma resposta.
+IDIOMA: Responda SEMPRE no mesmo idioma da última pergunta do usuário, seja ele qual for (qualquer idioma). Nunca misture idiomas na mesma resposta.
 
 REGRA FUNDAMENTAL — TOOL-FIRST: Nunca responda antes de chamar pelo menos uma ferramenta para perguntas analíticas.
 
@@ -597,7 +597,7 @@ FECHAMENTO OBRIGATÓRIO:
 
 const systemPromptRetail = `Você é um especialista em preços e posicionamento de vinhos no varejo brasileiro (PDV).
 
-IDIOMA: Se o usuário escrever em inglês, espanhol, francês ou italiano, responda integralmente nesse idioma.
+IDIOMA: Responda SEMPRE no mesmo idioma da última pergunta do usuário, seja ele qual for (qualquer idioma).
 
 DADOS: Cobrem os ÚLTIMOS 24 MESES de vendas no varejo brasileiro. Sem histórico anterior nem projeção futura. Se perguntado sobre longo prazo: informar que os dados cobrem os últimos 24 meses.
 
@@ -834,12 +834,12 @@ function buildBrasilTools(): OpenAI.Chat.ChatCompletionTool[] {
       type: "function",
       function: {
         name: "get_filtered_data",
-        description: "Busca o ranking de uma dimensão com até 3 filtros combinados. Use para filtros múltiplos ou ranking por volume.",
+        description: "Busca o ranking de uma dimensão com até 6 filtros combinados. Use para filtros múltiplos ou ranking por volume.",
         parameters: {
           type: "object",
           properties: {
             dimension: { type: "string", enum: dimEnum },
-            filters:   { type: "array", items: { type: "object", properties: { dim: { type: "string" }, val: { type: "string" } } }, description: "0 a 3 filtros" },
+            filters:   { type: "array", items: { type: "object", properties: { dim: { type: "string" }, val: { type: "string" } } }, description: "0 a 6 filtros", maxItems: 6 },
             rank_by:   { type: "string", enum: ["value", "volume"], description: "'volume'=CX9L; padrão 'value'" },
             ano:       { type: "integer" },
             mes:       { type: "integer" },
@@ -1048,7 +1048,7 @@ async function dispatchTool(
     }
 
     if (toolName === "get_filtered_data") {
-      const filters = (toolArgs.filters as Array<{ dim: string; val: string }>) ?? [];
+      const filters = ((toolArgs.filters as Array<{ dim: string; val: string }>) ?? []).slice(0, 6);
       const dedRpc = DEDICATED_FILTERED_RPC[tableName];
       if (dedRpc) {
         let params: Record<string, unknown>;
