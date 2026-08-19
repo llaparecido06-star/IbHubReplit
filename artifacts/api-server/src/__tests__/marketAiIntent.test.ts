@@ -1,0 +1,350 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildIntentInterpreterPrompt,
+  buildValidatedToolArgs,
+  formatIntentConfirmation,
+  getSupportedIntentDimensions,
+  mergeMarketQueryIntentWithPrevious,
+  normalizeIntentDimensionForRpc,
+  parseStoredValidatedRankingIntent,
+  validateMarketQueryIntent,
+  type RawMarketQueryIntent,
+  type ValidatedRankingIntent,
+} from "../lib/marketAiIntent.js";
+import { BASE_PROFILE } from "../lib/marketAiBaseInfo.js";
+import { FILTERED_RPC_DIMENSIONS } from "../lib/marketAiRouter.js";
+
+const ranking = (overrides: Partial<RawMarketQueryIntent> = {}): RawMarketQueryIntent => ({
+  action: "ranking",
+  dimension: "rotulo",
+  filters: [],
+  rank_by: "value",
+  ano: null,
+  mes: null,
+  mes_fim: null,
+  top_n: 10,
+  confidence: 0.98,
+  ambiguities: [],
+  unsupported_filters: [],
+  clarification: null,
+  follow_up: false,
+  clear_filters: false,
+  clear_period: false,
+  remove_filter_dimensions: [],
+  ...overrides,
+});
+
+describe("validateMarketQueryIntent", () => {
+  it("preserves Argentina + Catena Zapata while ranking consumer labels", () => {
+    const result = validateMarketQueryIntent(ranking({
+      filters: [
+        { dim: "pais_origem", val: "Argentina" },
+        { dim: "produtor", val: "Catena Zapata" },
+      ],
+    }), "market_brasil_imports", "pt");
+
+    expect(result.status).toBe("ready");
+    if (result.status !== "ready") return;
+    expect(result.intent).toMatchObject({
+      dimension: "rotulo",
+      filters: [
+        { dim: "pais_origem", val: "Argentina" },
+        { dim: "produtor", val: "Catena Zapata" },
+      ],
+    });
+    expect(buildValidatedToolArgs(result.intent, "market_brasil_imports")).toMatchObject({
+      dimension: "rotulo",
+      filters: [
+        { dim: "pais_origem", val: "Argentina" },
+        { dim: "produtor", val: "Catena Zapata" },
+      ],
+    });
+    expect(normalizeIntentDimensionForRpc("produtor", "market_brasil_imports")).toBe("marca");
+  });
+
+  it("keeps all filters for a dedicated export table", () => {
+    const result = validateMarketQueryIntent(ranking({
+      dimension: "exportador",
+      filters: [
+        { dim: "pais_destino", val: "Paraguai" },
+        { dim: "tipo", val: "VINHO TINTO" },
+      ],
+    }), "EXP_ARGENTINA");
+
+    expect(result).toMatchObject({
+      status: "ready",
+      intent: {
+        dimension: "exportador",
+        filters: [
+          { dim: "pais_destino", val: "Paraguai" },
+          { dim: "tipo", val: "VINHO TINTO" },
+        ],
+      },
+    });
+  });
+
+  it("accepts and preserves exactly six simultaneous filters", () => {
+    const filters = [
+      { dim: "pais_origem", val: "Argentina" },
+      { dim: "tipo", val: "TINTO" },
+      { dim: "seg", val: "PREMIUM" },
+      { dim: "uva", val: "MALBEC" },
+      { dim: "continente", val: "AS" },
+      { dim: "formato_garrafa", val: "0.75" },
+    ];
+    const result = validateMarketQueryIntent(ranking({ filters }), "market_brasil_imports");
+
+    expect(result.status).toBe("ready");
+    if (result.status !== "ready") return;
+    expect(result.intent.filters).toEqual(filters);
+    expect((buildValidatedToolArgs(result.intent, "market_brasil_imports").filters as unknown[])).toHaveLength(6);
+  });
+
+  it("asks which criteria to keep instead of truncating a seventh filter", () => {
+    const result = validateMarketQueryIntent(ranking({
+      filters: [
+        { dim: "pais_origem", val: "Argentina" },
+        { dim: "tipo", val: "TINTO" },
+        { dim: "seg", val: "PREMIUM" },
+        { dim: "uva", val: "MALBEC" },
+        { dim: "continente", val: "AS" },
+        { dim: "formato_garrafa", val: "0.75" },
+        { dim: "distribuicao", val: "DISTRIBUIDOR" },
+      ],
+    }), "market_brasil_imports");
+
+    expect(result.status).toBe("clarify");
+    if (result.status !== "clarify") return;
+    expect(result.message).toMatch(/até seis filtros/i);
+  });
+
+  it("blocks an unsupported dedicated-table dimension", () => {
+    const result = validateMarketQueryIntent(ranking({
+      dimension: "marca",
+    }), "EXP_BRASIL");
+
+    expect(result.status).toBe("clarify");
+    if (result.status !== "clarify") return;
+    expect(result.message).toMatch(/não existe nesta base/i);
+  });
+
+  it("blocks an unknown filter instead of running a general ranking", () => {
+    const result = validateMarketQueryIntent(ranking({
+      unsupported_filters: ["região vinícola"],
+    }), "EXP_ARGENTINA");
+
+    expect(result.status).toBe("clarify");
+    if (result.status !== "clarify") return;
+    expect(result.message).toContain("região vinícola");
+  });
+
+  it("asks for clarification on low-confidence or ambiguous interpretations", () => {
+    const result = validateMarketQueryIntent(ranking({
+      confidence: 0.45,
+      ambiguities: ["Catena Zapata pode ser produtor ou rótulo"],
+    }), "market_brasil_imports");
+
+    expect(result.status).toBe("clarify");
+    if (result.status !== "clarify") return;
+    expect(result.message).toContain("Catena Zapata");
+  });
+
+  it("does not allow a circular ranking/filter pair", () => {
+    const result = validateMarketQueryIntent(ranking({
+      dimension: "tipo",
+      filters: [{ dim: "tipo", val: "TINTO" }],
+    }), "market_brasil_imports");
+
+    expect(result.status).toBe("clarify");
+    if (result.status !== "clarify") return;
+    expect(result.message).toMatch(/também foi usado como filtro/i);
+  });
+
+  it("does not silently combine conflicting values for the same filter", () => {
+    const result = validateMarketQueryIntent(ranking({
+      filters: [
+        { dim: "pais_origem", val: "Argentina" },
+        { dim: "pais_origem", val: "Chile" },
+      ],
+    }), "market_brasil_imports");
+
+    expect(result.status).toBe("clarify");
+    if (result.status !== "clarify") return;
+    expect(result.message).toMatch(/mais de um valor/i);
+  });
+
+  it("keeps a single requested month bounded to itself", () => {
+    const result = validateMarketQueryIntent(ranking({
+      ano: 2025,
+      mes: 3,
+      mes_fim: null,
+    }), "market_brasil_imports");
+
+    expect(result).toMatchObject({
+      status: "ready",
+      intent: { ano: 2025, mes: 3, mes_fim: 3 },
+    });
+  });
+
+  it("blocks a month filter when the deployed RPC cannot apply it", () => {
+    const result = validateMarketQueryIntent(ranking({
+      dimension: "exportador",
+      mes: 3,
+    }), "EXP_ARGENTINA");
+
+    expect(result.status).toBe("clarify");
+    if (result.status !== "clarify") return;
+    expect(result.message).toMatch(/mês nesta base/i);
+  });
+
+  it("passes non-ranking analyses through to the existing tool loop", () => {
+    expect(validateMarketQueryIntent({ action: "other" }, "market_brasil_imports"))
+      .toEqual({ status: "passthrough" });
+  });
+});
+
+describe("deterministic follow-up merging", () => {
+  const previous: ValidatedRankingIntent = {
+    action: "ranking",
+    dimension: "rotulo",
+    filters: [
+      { dim: "pais_origem", val: "Argentina" },
+      { dim: "produtor", val: "Catena Zapata" },
+      { dim: "tipo", val: "TINTO" },
+    ],
+    rank_by: "value",
+    ano: 2024,
+    top_n: 10,
+  };
+
+  it("overrides only the filter mentioned in the follow-up", () => {
+    const merged = mergeMarketQueryIntentWithPrevious(ranking({
+      dimension: null,
+      filters: [{ dim: "pais_origem", val: "Espanha" }],
+      ano: 2025,
+      follow_up: false,
+    }), previous, "E da Espanha em 2025?", "market_brasil_imports");
+    const result = validateMarketQueryIntent(merged, "market_brasil_imports");
+
+    expect(result).toMatchObject({
+      status: "ready",
+      intent: {
+        dimension: "rotulo",
+        ano: 2025,
+        filters: [
+          { dim: "pais_origem", val: "Espanha" },
+          { dim: "produtor", val: "Catena Zapata" },
+          { dim: "tipo", val: "TINTO" },
+        ],
+      },
+    });
+  });
+
+  it("preserves every filter when a follow-up changes only the period", () => {
+    const merged = mergeMarketQueryIntentWithPrevious({
+      action: "other",
+      ano: 2025,
+      follow_up: false,
+    }, previous, "Em 2025?", "market_brasil_imports");
+    const result = validateMarketQueryIntent(merged, "market_brasil_imports");
+
+    expect(result).toMatchObject({
+      status: "ready",
+      intent: {
+        dimension: "rotulo",
+        ano: 2025,
+        filters: previous.filters,
+      },
+    });
+  });
+
+  it("clears inherited filters only when explicitly requested", () => {
+    const merged = mergeMarketQueryIntentWithPrevious(ranking({
+      dimension: null,
+      filters: [],
+      follow_up: false,
+      clear_filters: true,
+    }), previous, "E no geral?", "market_brasil_imports");
+    const result = validateMarketQueryIntent(merged, "market_brasil_imports");
+
+    expect(result).toMatchObject({
+      status: "ready",
+      intent: { dimension: "rotulo", filters: [] },
+    });
+  });
+
+  it("starts a clean ranking scope only after an explicit reset instruction", () => {
+    const merged = mergeMarketQueryIntentWithPrevious(ranking({
+      dimension: "produtor",
+      filters: [{ dim: "pais_origem", val: "Chile" }],
+      follow_up: false,
+    }), previous, "Nova consulta: top produtores do Chile", "market_brasil_imports");
+
+    expect(merged).toMatchObject({
+      dimension: "produtor",
+      filters: [{ dim: "pais_origem", val: "Chile" }],
+    });
+  });
+
+  it("restores only a still-valid server intent from session metadata", () => {
+    expect(parseStoredValidatedRankingIntent(previous, "market_brasil_imports"))
+      .toMatchObject(previous);
+    expect(parseStoredValidatedRankingIntent(previous, "EXP_BRASIL")).toBeNull();
+  });
+});
+
+describe("intent prompt and confirmation", () => {
+  it("uses only BASE_PROFILE dimensions executable by the deployed RPC", () => {
+    expect(getSupportedIntentDimensions("EXP_BRASIL")).toEqual([
+      "tipo", "pais_destino", "estado", "segmento",
+    ]);
+    expect(buildIntentInterpreterPrompt("EXP_BRASIL")).toContain(
+      "DIMENSÕES CANÔNICAS SUPORTADAS: tipo, pais_destino, estado, segmento",
+    );
+  });
+
+  it("keeps every advertised query dimension in lockstep with its RPC map", () => {
+    for (const [tableName, profile] of Object.entries(BASE_PROFILE)) {
+      if (!profile.queryDimensions) continue;
+      const rpcDimensions = new Set(FILTERED_RPC_DIMENSIONS[tableName] ?? []);
+      for (const logicalDim of profile.queryDimensions) {
+        expect(
+          rpcDimensions.has(normalizeIntentDimensionForRpc(logicalDim, tableName)),
+          `${tableName}.${logicalDim} must exist in its filtered RPC dmap`,
+        ).toBe(true);
+      }
+    }
+  });
+
+  it("does not advertise dimensions silently ignored by dedicated RPCs", () => {
+    expect(getSupportedIntentDimensions("EXP_BRASIL")).not.toContain("porto");
+    expect(getSupportedIntentDimensions("EXP_ARGENTINA")).not.toContain("garrafa");
+    expect(getSupportedIntentDimensions("IMP_COLOMBIA")).not.toContain("pais_procedencia");
+    expect(getSupportedIntentDimensions("IMP_PANAMA")).not.toContain("pais_procedencia");
+  });
+
+  it("requires follow-ups to preserve confirmed filters", () => {
+    const prompt = buildIntentInterpreterPrompt("market_brasil_imports");
+    expect(prompt).toMatch(/preserve os filtros e a dimensão confirmados/i);
+    expect(prompt).toMatch(/Nunca descarte um filtro/i);
+  });
+
+  it("formats the server-validated understanding before the result", () => {
+    const intent: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "rotulo",
+      filters: [
+        { dim: "pais_origem", val: "Argentina" },
+        { dim: "produtor", val: "Catena Zapata" },
+      ],
+      rank_by: "value",
+      ano: 2025,
+      top_n: 10,
+    };
+
+    expect(formatIntentConfirmation(intent, "pt")).toBe(
+      "🔎 **Entendimento validado:** ranking de rótulos, com país de origem = Argentina; produtores = Catena Zapata; período = 2025.",
+    );
+    expect(formatIntentConfirmation(intent, "en")).toContain("**Validated understanding:**");
+  });
+});

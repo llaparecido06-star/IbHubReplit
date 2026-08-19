@@ -1,0 +1,30 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+const source = readFileSync(new URL("../routes/marketAi.ts", import.meta.url), "utf8");
+
+describe("market-ai clarification and credit ordering", () => {
+  it("returns a standard-mode clarification before the paid-query credit gate", () => {
+    const standardIntentStart = source.indexOf("// ── Intenção validada server-side");
+    const clarificationBranch = source.indexOf('if (validation.status === "clarify")', standardIntentStart);
+    const paidGateComment = source.indexOf("A partir daqui qualquer caminho pode consultar dados", clarificationBranch);
+    const paidGate = source.indexOf("credits.credits_remaining <= 0", paidGateComment);
+
+    expect(standardIntentStart).toBeGreaterThan(-1);
+    expect(clarificationBranch).toBeGreaterThan(standardIntentStart);
+    expect(paidGateComment).toBeGreaterThan(clarificationBranch);
+    expect(paidGate).toBeGreaterThan(paidGateComment);
+  });
+
+  it("does not expose persisted intent metadata through session endpoints", () => {
+    const helper = source.indexOf("function publicSessionFiltros");
+    const sessionsRoute = source.indexOf('router.get("/market-ai/sessions"');
+    const detailRoute = source.indexOf('router.get("/market-ai/sessions/:id"');
+
+    expect(helper).toBeGreaterThan(-1);
+    expect(source.indexOf("filtros: publicSessionFiltros(s.filtros)", sessionsRoute))
+      .toBeGreaterThan(sessionsRoute);
+    expect(source.indexOf("publicSessionFiltros((session as any).filtros)", detailRoute))
+      .toBeGreaterThan(detailRoute);
+  });
+});

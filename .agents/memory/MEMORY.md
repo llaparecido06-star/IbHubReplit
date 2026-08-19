@@ -19,6 +19,7 @@
 - [AI credit pools (Mercado)](ai-credit-pools-mobile.md) — two separate pools (common vs special/reveal); track/display separately; exportador "Ver" spends COMMON, reveals spend SPECIAL.
 - [IA de Mercado — Mapa de Bases de Dados](ia-de-mercado-database-map.md) — tabelas Supabase, colunas físicas, RPCs e como adicionar novas bases; fonte de verdade para desenvolvimento do módulo.
 - [IA de Mercado — Schema Detalhado](ia-de-mercado-schema-detail.md) — nomes exatos de coluna (case-sensitive), casts SQL, armadilhas por tabela, market_global não implementado.
+- [IA de Mercado — intenção filtrada](ia-de-mercado-filter-intent.md) — rankings herdam o último recorte validado no servidor; só pedido explícito reinicia filtros; esclarecimentos são gratuitos.
 - [schema.sql is stale past v80](supabase-schema-sql-stale.md) — don't trust it as current; grep actual migration files instead; new migrations must be applied manually by the user (no DB runner/credentials).
 - [Email sweep retroactive backfill](email-sweep-retroactive-backfill.md) — a new "col IS NULL = pending" sweep cron fires for the WHOLE existing user base on first run unless existing rows are backfilled in the same deploy step.
 - [Unanchored gitignore drops nested native dir](gitignore-unanchored-nested-native-dir.md) — unanchored `ios/`/`android/` in .gitignore/.easignore also matches `modules/<name>/ios/`; silently ships builds missing a custom native module, zero error anywhere.

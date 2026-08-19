@@ -181,6 +181,45 @@ export const DEDICATED_FILTERED_RPC: Record<string, string> = {
   IMP_REPDOMINICANA:     "market_ai_filtered_imp_repdominicana",
 };
 
+/**
+ * Exact logical keys present in each deployed filtered RPC's dimension map.
+ * Keep this contract in lockstep with the latest SQL function definition.
+ * It is used both to validate ranked dimensions and to reject unknown filters
+ * before an RPC can silently ignore them and return a broader ranking.
+ */
+export const FILTERED_RPC_DIMENSIONS: Record<string, readonly string[]> = {
+  market_brasil_imports: [
+    "marca", "rotulo", "pais_origem", "tipo", "segmento", "seg", "uva",
+    "regiao", "subregiao", "continente", "distribuidor", "importador",
+    "distribuicao", "tipo_espumantes", "produto", "descricao_ncm", "formato_garrafa",
+  ],
+  EXP_BRASIL: ["pais_destino", "tipo", "segmento", "estado"],
+  EXP_ARGENTINA: ["exportador", "pais_destino", "tipo", "segmento", "marca"],
+  EXP_CHILE: ["exportador", "pais_destino", "tipo", "segmento", "uva", "marca", "cor"],
+  EXP_URUGUAI: ["exportador", "pais_destino", "tipo", "segmento", "despachante"],
+  IMP_COLOMBIA: ["importador", "pais_origem", "tipo", "segmento", "fornecedor"],
+  IMP_EQUADOR: ["importador", "pais_origem", "tipo", "segmento", "fornecedor", "marca"],
+  IMP_MEXICO: ["importador", "pais_origem", "tipo", "segmento", "fornecedor"],
+  IMP_PANAMA: ["importador", "pais_origem", "tipo", "segmento", "fornecedor"],
+  IMP_PERU: ["importador", "pais_origem", "tipo", "segmento", "fornecedor", "marca"],
+  IMP_REPDOMINICANA: ["importador", "pais_origem", "tipo", "segmento", "fornecedor", "cor"],
+};
+
+// EXP_ARGENTINA currently passes p_mes_col=NULL to _mkt_filtered_generic, so a
+// month constraint would be ignored there. Every table below applies it.
+export const FILTERED_RPC_MONTH_TABLES = new Set([
+  "market_brasil_imports",
+  "EXP_BRASIL",
+  "EXP_CHILE",
+  "EXP_URUGUAI",
+  "IMP_COLOMBIA",
+  "IMP_EQUADOR",
+  "IMP_MEXICO",
+  "IMP_PANAMA",
+  "IMP_PERU",
+  "IMP_REPDOMINICANA",
+]);
+
 // ── PAIS_LABELS ───────────────────────────────────────────────────────────────
 export const PAIS_LABELS: Record<string, string> = {
   "global":          "Global",

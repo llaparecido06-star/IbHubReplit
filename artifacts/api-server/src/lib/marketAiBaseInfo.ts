@@ -110,6 +110,12 @@ export async function getBaseCoverage(tableName: string): Promise<BaseCoverage> 
 export interface BaseProfile {
   descricao: string;
   dimensoes: string[];
+  /**
+   * Dimensões lógicas aceitas pelas ferramentas da IA.
+   * Diferente de `dimensoes`, esta lista é estável e própria para validação
+   * server-side (sem depender dos rótulos amigáveis exibidos ao usuário).
+   */
+  queryDimensions?: string[];
   metricas: string[];
   observacoes?: string;
   /** Fórmula do preço médio da caixa (default: FOB US$ ÷ caixas 9L). */
@@ -122,6 +128,7 @@ export const BASE_PROFILE: Record<string, BaseProfile> = {
   market_brasil_imports: {
     descricao: "Importações de vinhos, espumantes e champagnes. Fonte Ideal.BI.",
     dimensoes: ["ano", "mês", "NCM (descrição)", "país de origem", "continente", "marca", "uva", "tipo", "região", "subregião", "segmentação de preço (FOB/C9L)", "provável distribuidor", "tipo de espumante"],
+    queryDimensions: ["rotulo", "produtor", "distribuidor", "pais_origem", "distribuicao", "tipo", "descricao_ncm", "segmento", "seg", "uva", "regiao", "subregiao", "continente", "tipo_espumantes", "formato_garrafa"],
     metricas: ["FOB US$", "caixas 9L (C9L)", "garrafas", "litros", "preço médio US$/C9L"],
     exemplos: [
       "Quais os principais países de origem por market share?",
@@ -143,6 +150,7 @@ export const BASE_PROFILE: Record<string, BaseProfile> = {
   EXP_BRASIL: {
     descricao: "Exportações de vinho do Brasil, embarque a embarque.",
     dimensoes: ["ano", "mês", "tipo", "país de destino", "porto", "estado", "segmentação de preço"],
+    queryDimensions: ["tipo", "pais_destino", "estado", "segmento"],
     metricas: ["FOB US$", "caixas 9L (CX-9L)", "preço médio US$/C9L"],
     observacoes: "Sem nomes de exportadores, importadores ou marcas nesta base — análises por empresa não estão disponíveis; use país de destino e tipo.",
     exemplos: [
@@ -154,6 +162,7 @@ export const BASE_PROFILE: Record<string, BaseProfile> = {
   EXP_ARGENTINA: {
     descricao: "Exportações de vinho da Argentina, embarque a embarque.",
     dimensoes: ["ano", "mês", "exportador", "país de destino", "tipo", "marca", "segmentação de preço"],
+    queryDimensions: ["exportador", "pais_destino", "tipo", "marca", "segmento"],
     metricas: ["FOB US$", "caixas 9L (C9L)", "preço médio US$/C9L"],
     exemplos: [
       "Quais os principais exportadores argentinos por market share?",
@@ -164,6 +173,7 @@ export const BASE_PROFILE: Record<string, BaseProfile> = {
   EXP_CHILE: {
     descricao: "Exportações de vinho do Chile, embarque a embarque.",
     dimensoes: ["ano", "mês", "exportador", "destino", "tipo", "uva", "cor", "marca", "segmentação de valor"],
+    queryDimensions: ["exportador", "pais_destino", "tipo", "uva", "cor", "marca", "segmento"],
     metricas: ["FOB US$", "caixas 9L (C9L)", "preço médio US$/C9L"],
     exemplos: [
       "Quais os principais exportadores chilenos por market share?",
@@ -174,6 +184,7 @@ export const BASE_PROFILE: Record<string, BaseProfile> = {
   EXP_URUGUAI: {
     descricao: "Exportações de vinho do Uruguai, embarque a embarque.",
     dimensoes: ["ano", "mês", "exportador", "país de destino", "tipo", "segmentação de preço"],
+    queryDimensions: ["exportador", "pais_destino", "tipo", "segmento"],
     metricas: ["FOB US$", "caixas 9L (C9L)", "preço médio US$/C9L"],
     exemplos: [
       "Quais os principais exportadores uruguaios por market share?",
@@ -184,6 +195,7 @@ export const BASE_PROFILE: Record<string, BaseProfile> = {
   IMP_COLOMBIA: {
     descricao: "Importações de vinho da Colômbia, embarque a embarque.",
     dimensoes: ["ano", "mês", "importador", "fornecedor", "país de origem", "país de procedência", "tipo"],
+    queryDimensions: ["importador", "fornecedor", "pais_origem", "tipo", "segmento"],
     metricas: ["FOB US$", "CIF US$", "caixas 9L (CXS-9L)", "preço médio US$/C9L"],
     exemplos: [
       "Quais os principais importadores da Colômbia por market share?",
@@ -194,6 +206,7 @@ export const BASE_PROFILE: Record<string, BaseProfile> = {
   IMP_EQUADOR: {
     descricao: "Importações de vinho do Equador, embarque a embarque.",
     dimensoes: ["ano", "mês", "importador", "fornecedor", "país de origem", "tipo", "marca"],
+    queryDimensions: ["importador", "fornecedor", "pais_origem", "tipo", "marca", "segmento"],
     metricas: ["FOB US$", "CIF US$", "caixas 9L (C9L)", "preço médio US$/C9L"],
     exemplos: [
       "Quais os principais importadores do Equador por market share?",
@@ -204,6 +217,7 @@ export const BASE_PROFILE: Record<string, BaseProfile> = {
   IMP_MEXICO: {
     descricao: "Importações de vinho do México, embarque a embarque.",
     dimensoes: ["ano", "mês", "importador", "fornecedor", "país de origem", "tipo"],
+    queryDimensions: ["importador", "fornecedor", "pais_origem", "tipo", "segmento"],
     metricas: ["CIF US$ (esta base usa CIF, não FOB)", "caixas 9L (CXS-9L)", "preço médio US$/C9L"],
     precoFormula: "CIF US$ ÷ caixas 9L (esta base não tem FOB)",
     exemplos: [
@@ -215,6 +229,7 @@ export const BASE_PROFILE: Record<string, BaseProfile> = {
   IMP_PANAMA: {
     descricao: "Importações de vinho do Panamá, embarque a embarque.",
     dimensoes: ["ano", "mês", "importador", "fornecedor", "país de origem", "país de procedência", "tipo"],
+    queryDimensions: ["importador", "fornecedor", "pais_origem", "tipo", "segmento"],
     metricas: ["FOB US$", "CIF US$", "caixas 9L (CXS-9L)", "preço médio US$/C9L"],
     exemplos: [
       "Quais os principais importadores do Panamá por market share?",
@@ -225,6 +240,7 @@ export const BASE_PROFILE: Record<string, BaseProfile> = {
   IMP_PERU: {
     descricao: "Importações de vinho do Peru, embarque a embarque.",
     dimensoes: ["ano", "mês", "importador", "fornecedor", "país de origem", "marca", "tipo"],
+    queryDimensions: ["importador", "fornecedor", "pais_origem", "marca", "tipo", "segmento"],
     metricas: ["FOB US$", "CIF US$", "caixas 9L (CX-9L)", "preço médio US$/C9L"],
     exemplos: [
       "Quais os principais importadores do Peru por market share?",
@@ -235,6 +251,7 @@ export const BASE_PROFILE: Record<string, BaseProfile> = {
   IMP_REPDOMINICANA: {
     descricao: "Importações de vinho da República Dominicana, embarque a embarque.",
     dimensoes: ["ano", "mês", "importador", "fornecedor", "país de origem", "tipo", "cor"],
+    queryDimensions: ["importador", "fornecedor", "pais_origem", "tipo", "cor", "segmento"],
     metricas: ["FOB US$", "CIF US$", "caixas 9L (CXS-9L)", "preço médio US$/C9L"],
     exemplos: [
       "Quais os principais importadores da República Dominicana?",

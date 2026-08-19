@@ -1,0 +1,530 @@
+import { BASE_PROFILE } from "./marketAiBaseInfo.js";
+import { FILTERED_RPC_DIMENSIONS, FILTERED_RPC_MONTH_TABLES } from "./marketAiRouter.js";
+
+export interface MarketIntentFilter {
+  dim: string;
+  val: string;
+}
+
+export interface RawMarketQueryIntent {
+  action?: "ranking" | "other" | "clarify";
+  dimension?: string | null;
+  filters?: MarketIntentFilter[];
+  rank_by?: "value" | "volume";
+  ano?: number | null;
+  mes?: number | null;
+  mes_fim?: number | null;
+  top_n?: number | null;
+  confidence?: number;
+  ambiguities?: string[];
+  unsupported_filters?: string[];
+  clarification?: string | null;
+  follow_up?: boolean;
+  clear_filters?: boolean;
+  clear_period?: boolean;
+  remove_filter_dimensions?: string[];
+}
+
+export interface ValidatedRankingIntent {
+  action: "ranking";
+  dimension: string;
+  filters: MarketIntentFilter[];
+  rank_by: "value" | "volume";
+  ano?: number;
+  mes?: number;
+  mes_fim?: number;
+  top_n: number;
+}
+
+export type MarketIntentValidation =
+  | { status: "ready"; intent: ValidatedRankingIntent }
+  | { status: "passthrough" }
+  | { status: "clarify"; message: string };
+
+const SENSITIVE_ENTITY_DIMS = new Set([
+  "distribuidor", "importador", "exportador", "fornecedor", "produtor", "rotulo", "marca",
+]);
+
+const LABELS: Record<string, Record<string, string>> = {
+  pt: {
+    rotulo: "rótulos", produtor: "produtores", distribuidor: "distribuidores",
+    pais_origem: "país de origem", pais_destino: "país de destino", pais_procedencia: "país de procedência",
+    distribuicao: "canal de distribuição", tipo: "tipo", descricao_ncm: "categoria",
+    segmento: "segmento de preço", seg: "segmento de mercado", uva: "uva",
+    regiao: "região", subregiao: "sub-região", continente: "continente",
+    tipo_espumantes: "tipo de espumante", formato_garrafa: "formato da garrafa",
+    marca: "marcas", importador: "importadores", exportador: "exportadores",
+    fornecedor: "fornecedores", cor: "cor", garrafa: "formato da garrafa",
+    estado: "estado", porto: "porto",
+  },
+  en: {
+    rotulo: "labels", produtor: "producers", distribuidor: "distributors",
+    pais_origem: "country of origin", pais_destino: "destination country", pais_procedencia: "country of provenance",
+    distribuicao: "distribution channel", tipo: "type", descricao_ncm: "category",
+    segmento: "price segment", seg: "market segment", uva: "grape",
+    regiao: "region", subregiao: "subregion", continente: "continent",
+    tipo_espumantes: "sparkling wine type", formato_garrafa: "bottle format",
+    marca: "brands", importador: "importers", exportador: "exporters",
+    fornecedor: "suppliers", cor: "color", garrafa: "bottle format",
+    estado: "state", porto: "port",
+  },
+  es: {
+    rotulo: "etiquetas", produtor: "productores", distribuidor: "distribuidores",
+    pais_origem: "país de origen", pais_destino: "país de destino", pais_procedencia: "país de procedencia",
+    distribuicao: "canal de distribución", tipo: "tipo", descricao_ncm: "categoría",
+    segmento: "segmento de precio", seg: "segmento de mercado", uva: "uva",
+    regiao: "región", subregiao: "subregión", continente: "continente",
+    tipo_espumantes: "tipo de espumante", formato_garrafa: "formato de botella",
+    marca: "marcas", importador: "importadores", exportador: "exportadores",
+    fornecedor: "proveedores", cor: "color", garrafa: "formato de botella",
+    estado: "estado", porto: "puerto",
+  },
+  fr: {
+    rotulo: "étiquettes", produtor: "producteurs", distribuidor: "distributeurs",
+    pais_origem: "pays d’origine", pais_destino: "pays de destination", pais_procedencia: "pays de provenance",
+    distribuicao: "canal de distribution", tipo: "type", descricao_ncm: "catégorie",
+    segmento: "segment de prix", seg: "segment de marché", uva: "cépage",
+    regiao: "région", subregiao: "sous-région", continente: "continent",
+    tipo_espumantes: "type de vin effervescent", formato_garrafa: "format de bouteille",
+    marca: "marques", importador: "importateurs", exportador: "exportateurs",
+    fornecedor: "fournisseurs", cor: "couleur", garrafa: "format de bouteille",
+    estado: "état", porto: "port",
+  },
+  it: {
+    rotulo: "etichette", produtor: "produttori", distribuidor: "distributori",
+    pais_origem: "paese di origine", pais_destino: "paese di destinazione", pais_procedencia: "paese di provenienza",
+    distribuicao: "canale di distribuzione", tipo: "tipo", descricao_ncm: "categoria",
+    segmento: "segmento di prezzo", seg: "segmento di mercato", uva: "vitigno",
+    regiao: "regione", subregiao: "sottoregione", continente: "continente",
+    tipo_espumantes: "tipo di spumante", formato_garrafa: "formato bottiglia",
+    marca: "marchi", importador: "importatori", exportador: "esportatori",
+    fornecedor: "fornitori", cor: "colore", garrafa: "formato bottiglia",
+    estado: "stato", porto: "porto",
+  },
+};
+
+const COPY: Record<string, {
+  couldNotValidate: string;
+  unsupported: string;
+  ambiguous: string;
+  tooMany: string;
+  conflicting: string;
+  circular: string;
+  sensitiveVolume: string;
+  prefix: string;
+  ranking: string;
+  with: string;
+  period: string;
+}> = {
+  pt: {
+    couldNotValidate: "Não consegui validar com segurança todos os critérios da pergunta. Você pode informar o que deseja ranquear e quais filtros devo aplicar?",
+    unsupported: "Este recorte usa um filtro que não existe nesta base",
+    ambiguous: "Preciso confirmar um detalhe antes de consultar os dados",
+    tooMany: "Consigo combinar até seis filtros por consulta. Quais seis critérios devo manter?",
+    conflicting: "Há mais de um valor para o mesmo filtro e esta consulta não aceita essa combinação. Qual deles devo usar?",
+    circular: "O item a ranquear também foi usado como filtro. Você quer listar outra dimensão dentro desse recorte?",
+    sensitiveVolume: "Não posso ranquear empresas, produtores ou marcas por volume absoluto. Posso mostrar o ranking por market share de valor?",
+    prefix: "🔎 **Entendimento validado:**",
+    ranking: "ranking de",
+    with: "com",
+    period: "período",
+  },
+  en: {
+    couldNotValidate: "I could not safely validate every criterion in the question. What should I rank, and which filters should I apply?",
+    unsupported: "This request uses a filter that is not available in this database",
+    ambiguous: "I need to confirm one detail before querying the data",
+    tooMany: "I can combine up to six filters per query. Which six criteria should I keep?",
+    conflicting: "There is more than one value for the same filter, and this query cannot combine them. Which one should I use?",
+    circular: "The ranked item was also used as a filter. Do you want me to list a different dimension within this scope?",
+    sensitiveVolume: "I cannot rank companies, producers, or brands by absolute volume. May I show the value market-share ranking instead?",
+    prefix: "🔎 **Validated understanding:**",
+    ranking: "ranking of",
+    with: "with",
+    period: "period",
+  },
+  es: {
+    couldNotValidate: "No pude validar con seguridad todos los criterios de la pregunta. ¿Qué desea clasificar y qué filtros debo aplicar?",
+    unsupported: "Este recorte usa un filtro que no existe en esta base",
+    ambiguous: "Necesito confirmar un detalle antes de consultar los datos",
+    tooMany: "Puedo combinar hasta seis filtros por consulta. ¿Qué seis criterios debo mantener?",
+    conflicting: "Hay más de un valor para el mismo filtro y esta consulta no acepta esa combinación. ¿Cuál debo usar?",
+    circular: "El elemento a clasificar también se usó como filtro. ¿Quiere listar otra dimensión dentro de este recorte?",
+    sensitiveVolume: "No puedo clasificar empresas, productores o marcas por volumen absoluto. ¿Puedo mostrar el ranking por cuota de valor?",
+    prefix: "🔎 **Interpretación validada:**",
+    ranking: "ranking de",
+    with: "con",
+    period: "período",
+  },
+  fr: {
+    couldNotValidate: "Je n’ai pas pu valider tous les critères avec suffisamment de certitude. Que souhaitez-vous classer et quels filtres dois-je appliquer ?",
+    unsupported: "Ce périmètre utilise un filtre qui n’existe pas dans cette base",
+    ambiguous: "Je dois confirmer un détail avant d’interroger les données",
+    tooMany: "Je peux combiner jusqu’à six filtres par requête. Quels sont les six critères à conserver ?",
+    conflicting: "Plusieurs valeurs sont indiquées pour le même filtre et cette requête ne peut pas les combiner. Laquelle dois-je utiliser ?",
+    circular: "L’élément à classer est aussi utilisé comme filtre. Voulez-vous lister une autre dimension dans ce périmètre ?",
+    sensitiveVolume: "Je ne peux pas classer les entreprises, producteurs ou marques par volume absolu. Puis-je afficher le classement par part de valeur ?",
+    prefix: "🔎 **Interprétation validée :**",
+    ranking: "classement de",
+    with: "avec",
+    period: "période",
+  },
+  it: {
+    couldNotValidate: "Non sono riuscito a validare con sicurezza tutti i criteri. Cosa devo classificare e quali filtri devo applicare?",
+    unsupported: "Questo ambito usa un filtro non disponibile in questa base",
+    ambiguous: "Devo confermare un dettaglio prima di interrogare i dati",
+    tooMany: "Posso combinare fino a sei filtri per query. Quali sei criteri devo mantenere?",
+    conflicting: "Sono presenti più valori per lo stesso filtro e questa query non può combinarli. Quale devo usare?",
+    circular: "L’elemento da classificare è stato usato anche come filtro. Vuoi elencare un’altra dimensione in questo ambito?",
+    sensitiveVolume: "Non posso classificare aziende, produttori o marchi per volume assoluto. Posso mostrare la classifica per quota di valore?",
+    prefix: "🔎 **Interpretazione validata:**",
+    ranking: "classifica di",
+    with: "con",
+    period: "periodo",
+  },
+};
+
+function langKey(lang: string): keyof typeof COPY {
+  const key = String(lang || "pt").toLowerCase().split("-")[0];
+  return key in COPY ? key as keyof typeof COPY : "pt";
+}
+
+function normalizeDim(raw: unknown, tableName: string, kind: "ranking" | "filter"): string {
+  let dim = String(raw ?? "").trim().toLowerCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[\s-]+/g, "_");
+
+  const aliases: Record<string, string> = {
+    label: "rotulo",
+    labels: "rotulo",
+    rotulos: "rotulo",
+    produtor_fabricante: "produtor",
+    fabricante: "produtor",
+    pais: tableName.startsWith("EXP_") ? "pais_destino" : "pais_origem",
+    destino: "pais_destino",
+    origem: "pais_origem",
+    categoria: "descricao_ncm",
+    ncm: "descricao_ncm",
+    canal: "distribuicao",
+    formato: "formato_garrafa",
+    bottle: "garrafa",
+    marcas: "marca",
+  };
+  dim = aliases[dim] ?? dim;
+
+  if (tableName === "market_brasil_imports") {
+    if (dim === "marca") return "rotulo";
+    if (dim === "importador") return "distribuidor";
+    if (dim === "produto") return "descricao_ncm";
+  } else {
+    const supported = new Set(BASE_PROFILE[tableName]?.queryDimensions ?? []);
+    if (dim === "rotulo" && supported.has("marca")) return "marca";
+    if (dim === "produtor" && tableName.startsWith("EXP_") && supported.has("exportador")) return "exportador";
+    if (dim === "produtor" && tableName.startsWith("IMP_") && supported.has("fornecedor")) return "fornecedor";
+    if (dim === "distribuidor" && tableName.startsWith("IMP_") && supported.has("importador")) return "importador";
+  }
+
+  // `kind` documents why brand handling differs on Brasil imports. Keep it in
+  // the signature so future aliases cannot accidentally collapse both roles.
+  void kind;
+  return dim;
+}
+
+function unsupportedMessage(lang: string, dimensions: string[]): string {
+  const key = langKey(lang);
+  const copy = COPY[key];
+  const labels = dimensions.map(dim => LABELS[key][dim] ?? dim).join(", ");
+  return `${copy.unsupported}: ${labels}.`;
+}
+
+function validInt(raw: unknown, min: number, max: number): number | undefined {
+  if (raw == null || raw === "") return undefined;
+  const value = Number(raw);
+  return Number.isInteger(value) && value >= min && value <= max ? value : undefined;
+}
+
+export function getSupportedIntentDimensions(tableName: string): string[] {
+  const rpcDimensions = new Set(FILTERED_RPC_DIMENSIONS[tableName] ?? []);
+  return (BASE_PROFILE[tableName]?.queryDimensions ?? [])
+    .filter(dim => rpcDimensions.has(normalizeIntentDimensionForRpc(dim, tableName)));
+}
+
+export function normalizeIntentDimensionForRpc(rawDim: string, tableName: string): string {
+  const dim = normalizeDim(rawDim, tableName, "filter");
+  if (tableName === "market_brasil_imports") {
+    if (dim === "produtor") return "marca";
+    if (dim === "importador") return "distribuidor";
+  }
+  return dim;
+}
+
+function inferredClearFilters(question: string): boolean {
+  return /\b(?:no\s+geral|sem\s+filtros?|vis[aã]o\s+geral|overall|without\s+filters?|in\s+general|sin\s+filtros?|en\s+general|sans\s+filtre|vue\s+g[ée]n[ée]rale|senza\s+filtri|in\s+generale)\b/i.test(question);
+}
+
+function inferredExplicitNewScope(question: string): boolean {
+  return /\b(?:nova\s+consulta|come(?:çar|ce)\s+do\s+zero|ignore\s+(?:os\s+)?filtros?\s+anteriores?|new\s+query|start\s+over|forget\s+(?:the\s+)?previous\s+filters?|nueva\s+consulta|empezar\s+de\s+cero|ignora\s+los\s+filtros\s+anteriores|nouvelle\s+requ[êe]te|repartir\s+de\s+z[ée]ro|nuova\s+ricerca|ricominciare\s+da\s+zero)\b/i.test(question);
+}
+
+function serverParsedPeriodContinuation(
+  raw: RawMarketQueryIntent,
+  previous: ValidatedRankingIntent,
+  question: string,
+): RawMarketQueryIntent | null {
+  const yearOnly = question.trim().match(
+    /^(?:(?:e|and|y|et)\s+)?(?:(?:em|in|en|nel|nella)\s+)?(20\d{2})\s*[?.!]*$/i,
+  );
+  if (!yearOnly) return null;
+  if ((raw.unsupported_filters?.length ?? 0) > 0 || (raw.ambiguities?.length ?? 0) > 0) return null;
+
+  return {
+    ...raw,
+    action: "ranking",
+    dimension: raw.dimension || previous.dimension,
+    filters: raw.filters ?? [],
+    rank_by: raw.rank_by ?? previous.rank_by,
+    ano: Number(yearOnly[1]),
+    mes: raw.mes ?? null,
+    mes_fim: raw.mes_fim ?? null,
+    top_n: raw.top_n ?? previous.top_n,
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    clarification: null,
+    follow_up: true,
+  };
+}
+
+/**
+ * Merges a follow-up into the last validated server intent. This is deliberately
+ * deterministic: the model may propose changes, but it cannot erase an active
+ * filter merely by omitting it from the new JSON.
+ */
+export function mergeMarketQueryIntentWithPrevious(
+  raw: RawMarketQueryIntent,
+  previous: ValidatedRankingIntent | null,
+  question: string,
+  tableName: string,
+): RawMarketQueryIntent {
+  if (!previous) {
+    return raw;
+  }
+
+  const parsedContinuation = serverParsedPeriodContinuation(raw, previous, question);
+  const effectiveRaw = parsedContinuation ?? raw;
+  if (effectiveRaw.action !== "ranking" || inferredExplicitNewScope(question)) return effectiveRaw;
+
+  const clearFilters = Boolean(effectiveRaw.clear_filters) || inferredClearFilters(question);
+  const removed = new Set((effectiveRaw.remove_filter_dimensions ?? []).map(dim => normalizeDim(dim, tableName, "filter")));
+  const merged = new Map<string, MarketIntentFilter>();
+
+  if (!clearFilters) {
+    for (const filter of previous.filters) {
+      if (!removed.has(filter.dim)) merged.set(filter.dim, { ...filter });
+    }
+  }
+  for (const filter of effectiveRaw.filters ?? []) {
+    const dim = normalizeDim(filter.dim, tableName, "filter");
+    if (dim && filter.val?.trim()) merged.set(dim, { dim, val: filter.val.trim() });
+  }
+
+  return {
+    ...effectiveRaw,
+    dimension: effectiveRaw.dimension || previous.dimension,
+    filters: [...merged.values()],
+    rank_by: effectiveRaw.rank_by ?? previous.rank_by,
+    ano: effectiveRaw.clear_period ? null : (effectiveRaw.ano ?? previous.ano ?? null),
+    mes: effectiveRaw.clear_period ? null : (effectiveRaw.mes ?? previous.mes ?? null),
+    mes_fim: effectiveRaw.clear_period ? null : (effectiveRaw.mes_fim ?? previous.mes_fim ?? null),
+    top_n: effectiveRaw.top_n ?? previous.top_n,
+  };
+}
+
+export function validateMarketQueryIntent(
+  raw: RawMarketQueryIntent | null | undefined,
+  tableName: string,
+  lang = "pt",
+): MarketIntentValidation {
+  const key = langKey(lang);
+  const copy = COPY[key];
+  const supported = new Set(getSupportedIntentDimensions(tableName));
+
+  if (!raw || !raw.action) return { status: "clarify", message: copy.couldNotValidate };
+  if (raw.action === "other") return { status: "passthrough" };
+  if (raw.action === "clarify") {
+    return { status: "clarify", message: raw.clarification?.trim() || `${copy.ambiguous}. ${copy.couldNotValidate}` };
+  }
+
+  if ((raw.confidence ?? 0) < 0.7 || (raw.ambiguities?.length ?? 0) > 0) {
+    const detail = raw.ambiguities?.filter(Boolean).join("; ");
+    return { status: "clarify", message: detail ? `${copy.ambiguous}: ${detail}.` : copy.couldNotValidate };
+  }
+
+  const unsupportedFromModel = (raw.unsupported_filters ?? []).filter(Boolean);
+  if (unsupportedFromModel.length) {
+    return { status: "clarify", message: unsupportedMessage(lang, unsupportedFromModel) };
+  }
+
+  const dimension = normalizeDim(raw.dimension, tableName, "ranking");
+  if (!dimension || !supported.has(dimension)) {
+    return { status: "clarify", message: unsupportedMessage(lang, [dimension || String(raw.dimension ?? "dimensão")]) };
+  }
+
+  const rawFilters = Array.isArray(raw.filters) ? raw.filters : [];
+  if (rawFilters.length > 6) return { status: "clarify", message: copy.tooMany };
+
+  const filters: MarketIntentFilter[] = [];
+  const seen = new Map<string, string>();
+  const unsupported: string[] = [];
+
+  for (const filter of rawFilters) {
+    const dim = normalizeDim(filter?.dim, tableName, "filter");
+    const val = String(filter?.val ?? "").trim();
+    if (!dim || !val) {
+      unsupported.push(dim || String(filter?.dim ?? "filtro"));
+      continue;
+    }
+    if (!supported.has(dim)) {
+      unsupported.push(dim);
+      continue;
+    }
+    const prior = seen.get(dim);
+    if (prior && prior.toLocaleLowerCase() !== val.toLocaleLowerCase()) {
+      return { status: "clarify", message: `${copy.conflicting} (${LABELS[key][dim] ?? dim}: ${prior} / ${val})` };
+    }
+    if (!prior) {
+      seen.set(dim, val);
+      filters.push({ dim, val });
+    }
+  }
+
+  if (unsupported.length) return { status: "clarify", message: unsupportedMessage(lang, unsupported) };
+  if (filters.some(filter => filter.dim === dimension)) {
+    return { status: "clarify", message: copy.circular };
+  }
+
+  const rankBy = raw.rank_by === "volume" ? "volume" : "value";
+  if (rankBy === "volume" && SENSITIVE_ENTITY_DIMS.has(dimension)) {
+    return { status: "clarify", message: copy.sensitiveVolume };
+  }
+
+  if ((raw.mes != null || raw.mes_fim != null) && !FILTERED_RPC_MONTH_TABLES.has(tableName)) {
+    return { status: "clarify", message: unsupportedMessage(lang, ["mês nesta base"]) };
+  }
+
+  const origin = filters.find(filter => filter.dim === "pais_origem")?.val
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
+  if (tableName === "market_brasil_imports" && origin) {
+    const southAmerica = ["ARGENTINA", "CHILE", "URUGUAI", "BRASIL", "PARAGUAI", "PERU", "BOLIVIA", "COLOMBIA", "EQUADOR", "VENEZUELA"];
+    const europe = ["FRANCA", "ITALIA", "PORTUGAL", "ESPANHA", "ALEMANHA", "REINO UNIDO"];
+    if ((dimension === "uva" || seen.has("uva")) && !southAmerica.includes(origin)) {
+      return { status: "clarify", message: unsupportedMessage(lang, ["uva para este país de origem"]) };
+    }
+    if ((dimension === "regiao" || dimension === "subregiao" || seen.has("regiao") || seen.has("subregiao")) && southAmerica.includes(origin)) {
+      return { status: "clarify", message: unsupportedMessage(lang, ["região para este país de origem"]) };
+    }
+    if ((dimension === "uva" || seen.has("uva")) && europe.includes(origin)) {
+      return { status: "clarify", message: unsupportedMessage(lang, ["uva para este país de origem"]) };
+    }
+  }
+
+  const mes = validInt(raw.mes, 1, 12);
+  const mesFim = validInt(raw.mes_fim, 1, 12) ?? mes;
+
+  return {
+    status: "ready",
+    intent: {
+      action: "ranking",
+      dimension,
+      filters,
+      rank_by: rankBy,
+      ano: validInt(raw.ano, 2000, 2100),
+      mes,
+      mes_fim: mesFim,
+      top_n: validInt(raw.top_n, 1, 20) ?? 15,
+    },
+  };
+}
+
+/**
+ * Converts the validated logical intent to the exact RPC-facing tool contract.
+ * In Brasil imports, producer is the physical `marca` dimension while consumer
+ * brand/label is `rotulo`; this is where that distinction becomes executable.
+ */
+export function buildValidatedToolArgs(intent: ValidatedRankingIntent, tableName: string): Record<string, unknown> {
+  void tableName;
+  return {
+    // dispatchTool already normalizes the ranked dimension (not the filters).
+    dimension: intent.dimension,
+    filters: intent.filters.map(filter => ({ ...filter })),
+    rank_by: intent.rank_by,
+    ano: intent.ano,
+    mes: intent.mes,
+    mes_fim: intent.mes_fim,
+    top_n: intent.top_n,
+  };
+}
+
+export function parseStoredValidatedRankingIntent(
+  value: unknown,
+  tableName: string,
+): ValidatedRankingIntent | null {
+  if (!value || typeof value !== "object") return null;
+  const candidate = value as Partial<ValidatedRankingIntent>;
+  const validation = validateMarketQueryIntent({
+    ...candidate,
+    action: "ranking",
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    clarification: null,
+  }, tableName);
+  return validation.status === "ready" ? validation.intent : null;
+}
+
+export function formatIntentConfirmation(intent: ValidatedRankingIntent, lang = "pt"): string {
+  const key = langKey(lang);
+  const copy = COPY[key];
+  const labels = LABELS[key];
+  const ranking = labels[intent.dimension] ?? intent.dimension;
+  const details = intent.filters.map(filter => `${labels[filter.dim] ?? filter.dim} = ${filter.val}`);
+
+  const periodParts: string[] = [];
+  if (intent.ano) periodParts.push(String(intent.ano));
+  if (intent.mes) {
+    periodParts.push(intent.mes_fim && intent.mes_fim !== intent.mes
+      ? `${intent.mes}–${intent.mes_fim}`
+      : String(intent.mes));
+  }
+  if (periodParts.length) details.push(`${copy.period} = ${periodParts.join("/")}`);
+
+  return `${copy.prefix} ${copy.ranking} ${ranking}${details.length ? `, ${copy.with} ${details.join("; ")}` : ""}.`;
+}
+
+export function buildIntentInterpreterPrompt(tableName: string, lang = "pt"): string {
+  const profile = BASE_PROFILE[tableName];
+  const dimensions = getSupportedIntentDimensions(tableName);
+  return `Você é a camada de interpretação e validação de consultas da IA de Mercado.
+Sua única tarefa é transformar a pergunta atual em intenção estruturada; não responda à pergunta e não invente dados.
+
+BASE SELECIONADA: ${tableName}
+DESCRIÇÃO: ${profile?.descricao ?? "Base de mercado de vinhos"}
+DIMENSÕES CANÔNICAS SUPORTADAS: ${dimensions.join(", ")}
+IDIOMA DA CLARIFICAÇÃO: ${lang}
+
+REGRAS:
+1. action="ranking" para top, principais, líderes, ranking ou market share de uma dimensão.
+2. action="other" para tendências, comparações temporais, busca de uma entidade, período disponível ou perguntas informativas.
+3. action="clarify" se não for possível determinar com segurança o que ranquear, se houver conflito ou ambiguidade.
+4. Para ranking, retorne a dimensão e TODOS os filtros do pedido, no máximo seis. Nunca descarte um filtro.
+5. Em follow-up, preserve os filtros e a dimensão confirmados na conversa anterior; altere apenas o que o usuário modificar explicitamente. "No geral" ou "sem filtro" limpa os filtros.
+6. Brasil Importação: marca/rótulo/vinho = dimension "rotulo"; produtor/fabricante/vinícola/bodega/Catena Zapata = filtro "produtor"; importador brasileiro = "distribuidor".
+7. Bases EXP_: produtor/vinícola é "exportador". Bases IMP_: produtor estrangeiro é "fornecedor" e empresa compradora local é "importador".
+8. País mencionado dentro do recorte é "pais_origem" em importações e "pais_destino" em exportações.
+9. Liste em unsupported_filters qualquer critério que não esteja em DIMENSÕES CANÔNICAS SUPORTADAS.
+10. confidence deve refletir a certeza entre 0 e 1. Não use ranking geral para escapar de dúvida ou filtro não suportado.
+11. ano, mes e mes_fim são período, não filtros. Retorne-os separadamente.
+12. Se houver mais de seis filtros explícitos, mantenha todos no JSON para o servidor pedir quais remover; não os trunque.
+13. follow_up=true quando a pergunta depende do recorte anterior ("E em 2025?", "E da Espanha?", "What about Chile?"). O servidor herda o recorte anterior por padrão em toda nova pergunta de ranking da mesma sessão. Para reiniciar, o usuário precisa dizer explicitamente "nova consulta", "começar do zero" ou equivalente.
+14. clear_filters=true somente quando o usuário pedir explicitamente visão geral/sem filtros. clear_period=true somente quando pedir todos os períodos.
+15. remove_filter_dimensions lista dimensões que o usuário pediu explicitamente para retirar. Omitir um filtro nunca significa removê-lo.`;
+}
