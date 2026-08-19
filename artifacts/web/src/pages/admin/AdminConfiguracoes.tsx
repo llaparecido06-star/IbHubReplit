@@ -122,6 +122,12 @@ export default function AdminConfiguracoes() {
               {marketAiError && (
                 <div style={{ marginTop: 10, color: "#dc2626", fontSize: 12 }}>{marketAiError}</div>
               )}
+              <a
+                href="/admin/ia-mercado"
+                style={{ display: "inline-block", marginTop: 12, color: "#1e3a5f", fontSize: 12, fontWeight: 800, textDecoration: "none" }}
+              >
+                Gerenciar acessos e documentos do Ideal 360° →
+              </a>
             </div>
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4, flexShrink: 0 }}>
               {marketAiLoading || toggling === "market_ai_enabled" ? (

@@ -2934,6 +2934,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           context = (chunks as any[]).map((c: any) => c.content).join("\n\n---\n\n").slice(0, 350000);
         }
       } catch {
+        // The full-document fallback below also covers an empty semantic result.
+      }
+      if (!context) {
         // Fallback: load full docs
         const { data: docs } = await supabaseAdmin.from("knowledge_docs" as any).select("title, content").limit(10);
         if (docs?.length) {

@@ -22,6 +22,7 @@ import socialRouter from "./social";
 import articlesRouter from "./articles";
 import analyticsRouter from "./analytics";
 import marketAiRouter from "./marketAi";
+import marketAiDocumentsRouter from "./marketAiDocuments";
 
 const router: IRouter = Router();
 
@@ -48,5 +49,6 @@ router.use(socialRouter);
 router.use(articlesRouter);
 router.use(analyticsRouter);
 router.use(marketAiRouter);
+router.use(marketAiDocumentsRouter);
 
 export default router;

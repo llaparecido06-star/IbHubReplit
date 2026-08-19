@@ -41,3 +41,4 @@
 - [ibhub security hardening](ibhub-security-hardening.md) — session tokens → expo-secure-store (chunked, ~15.0.8 for SDK 54); social writes → API server (social.ts); global auth gate on /api with explicit public whitelist in app.ts.
 - [IA credit packs](ia-credit-packs.md) — credit_packages é a fonte de verdade; checkout único Stripe + RC grant-credits no iOS; expiry agregado 1 ano; RPCs atômicos v143; rollback do log em falha de grant.
 - [API server artifact paths routing](api-server-artifact-paths.md) — `paths` in artifact.toml controls what reaches Express in prod; anything missing is caught by the SPA static handler; diagnose via response headers.
+- [PDF parsing runtime dependency](pdf-parse-dommatrix-runtime.md) — pdf-parse 2.x needs direct @napi-rs/canvas in the bundled API or DOMMatrix crashes at boot.

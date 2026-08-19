@@ -68,6 +68,7 @@ import AdminPlanBuilder from "@/pages/admin/AdminPlanBuilder";
 import AdminComunicacao from "@/pages/admin/AdminComunicacao";
 import AdminAdmins from "@/pages/admin/AdminAdmins";
 import AdminConfiguracoes from "@/pages/admin/AdminConfiguracoes";
+import AdminMarketAi from "@/pages/admin/AdminMarketAi";
 import AdminEmpresasFeed from "@/pages/admin/AdminEmpresasFeed";
 import AdminArticlesAccessPage from "@/pages/admin/AdminArticlesAccessPage";
 import AdminArticlesPage from "@/pages/admin/AdminArticlesPage";
@@ -205,6 +206,7 @@ const ADMIN_SUB_ROUTES: Record<string, React.ComponentType> = {
   "/admin/comunicacao":           AdminComunicacao,
   "/admin/admins":                AdminAdmins,
   "/admin/configuracoes":         AdminConfiguracoes,
+  "/admin/ia-mercado":            AdminMarketAi,
   "/admin/empresas-feed":         AdminEmpresasFeed,
   "/admin/artigos-acesso":        AdminArticlesAccessPage,
   "/admin/artigos":               AdminArticlesPage,

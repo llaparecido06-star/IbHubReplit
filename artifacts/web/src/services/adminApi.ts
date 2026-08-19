@@ -65,6 +65,19 @@ export interface MarketAiAdminSettings {
   updated_at: string | null;
 }
 
+export interface MarketAiKnowledgeDocument {
+  id: string;
+  original_name: string;
+  mime_type: string;
+  byte_size: number;
+  status: "uploading" | "processing" | "ready" | "failed";
+  chunk_count: number;
+  error_message: string | null;
+  created_at: string;
+  processed_at: string | null;
+  uploaded_by: string;
+}
+
 export interface ModerationPost {
   id: string;
   content: string | null;
@@ -375,6 +388,65 @@ export async function setMarketAiUserAccess(
     granted: !!json.granted,
     effective_access: !!json.effective_access,
   };
+}
+
+export async function fetchMarketAiKnowledgeDocuments(): Promise<MarketAiKnowledgeDocument[]> {
+  const res = await adminFetch("/admin/market-ai/documents");
+  const json = await res.json() as { documents?: MarketAiKnowledgeDocument[]; error?: string };
+  if (!res.ok) throw new Error(json.error ?? "Erro ao carregar os documentos do Ideal 360°");
+  return json.documents ?? [];
+}
+
+function documentMimeType(file: File): string {
+  if (file.type) return file.type;
+  return file.name.toLowerCase().endsWith(".docx")
+    ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    : "application/pdf";
+}
+
+export async function uploadMarketAiKnowledgeDocument(file: File): Promise<void> {
+  const contentType = documentMimeType(file);
+  const request = await adminFetch("/admin/market-ai/documents/upload-request", {
+    method: "POST",
+    body: JSON.stringify({ name: file.name, size: file.size, contentType }),
+  });
+  const prepared = await request.json() as {
+    document?: MarketAiKnowledgeDocument;
+    upload_url?: string;
+    error?: string;
+  };
+  if (!request.ok || !prepared.document || !prepared.upload_url) {
+    throw new Error(prepared.error ?? "Não foi possível preparar o upload do documento.");
+  }
+
+  const upload = await fetch(prepared.upload_url, {
+    method: "PUT",
+    headers: { "Content-Type": contentType },
+    body: file,
+  });
+  if (!upload.ok) throw new Error("O envio do arquivo privado falhou. Tente novamente.");
+
+  const process = await adminFetch(`/admin/market-ai/documents/${prepared.document.id}/process`, {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+  const processed = await process.json() as { error?: string; detail?: string };
+  if (!process.ok) throw new Error(processed.detail ?? processed.error ?? "Não foi possível indexar o documento.");
+}
+
+export async function reprocessMarketAiKnowledgeDocument(id: string): Promise<void> {
+  const res = await adminFetch(`/admin/market-ai/documents/${id}/process`, {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+  const json = await res.json() as { error?: string; detail?: string };
+  if (!res.ok) throw new Error(json.detail ?? json.error ?? "Não foi possível reprocessar o documento.");
+}
+
+export async function deleteMarketAiKnowledgeDocument(id: string): Promise<void> {
+  const res = await adminFetch(`/admin/market-ai/documents/${id}`, { method: "DELETE" });
+  const json = await res.json() as { error?: string };
+  if (!res.ok) throw new Error(json.error ?? "Não foi possível remover o documento.");
 }
 
 export async function banUser(userId: string, ban: boolean): Promise<boolean> {
