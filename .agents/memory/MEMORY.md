@@ -44,3 +44,4 @@
 - [PDF parsing runtime dependency](pdf-parse-dommatrix-runtime.md) — pdf-parse 2.x needs direct @napi-rs/canvas in the bundled API or DOMMatrix crashes at boot.
 - [Retail query guards](retail-query-guards.md) — exact price ranges use numeric bounds, not segments; generic placeholder brands never enter rankings.
 - [DOCX file-type detection](docx-filetype-mime.md) — valid DOCX uses the Office MIME from file-type, not application/zip; generic ZIPs remain rejected.
+- [Market AI knowledge schema](market-ai-knowledge-schema.md) — existing knowledge_docs uses name/content_text, not generic title/content; check the live Supabase schema first.

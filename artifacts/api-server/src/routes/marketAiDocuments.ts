@@ -166,8 +166,8 @@ async function indexDocument(document: ManagedDocument): Promise<number> {
   const { data: knowledgeDoc, error: docError } = await supabaseAdmin
     .from("knowledge_docs" as any)
     .insert({
-      title: titleFromFileName(document.original_name),
-      content: text.slice(0, MAX_TEXT_LENGTH),
+      name: titleFromFileName(document.original_name),
+      content_text: text.slice(0, MAX_TEXT_LENGTH),
       source_document_id: document.id,
     })
     .select("id")
