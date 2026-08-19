@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { broadcastPushToAllUsers, sendPushToUser } from "../lib/pushUtils.js";
 import { brevoSyncJob } from "../jobs/brevoSync.js";
+import { MARKET_AI_GLOBAL_FLAG } from "../lib/marketAiAccess.js";
 
 // ─── Zod schemas ─────────────────────────────────────────────────────────────
 
@@ -22,6 +23,7 @@ const BroadcastPushBody    = z.object({ title: z.string().min(1).max(200), body:
 const PublishedBody        = z.object({ published: z.boolean() });
 const DeleteUserBody       = z.object({ userId: UuidParam });
 const MarketAccessBody     = z.object({ can_post_market: z.boolean() });
+const MarketAiAccessBody   = z.object({ enabled: z.boolean() });
 const PinPostBody          = z.object({ is_pinned: z.boolean() });
 const CvSignedUrlBody      = z.object({ path: z.string().min(1).refine((p) => p.startsWith("cvs/"), "Path deve começar com cvs/"), application_id: z.string().uuid().optional() });
 const InviteRoleBody       = z.object({ role: z.enum(["editor", "moderador", "visualizador"]) });
@@ -116,8 +118,30 @@ router.get("/admin/users", async (req: Request, res: Response) => {
     return;
   }
 
+  const { data: marketAiGrants, error: grantsErr } = ids.length > 0
+    ? await supabaseAdmin
+        .from("market_ai_access_grants" as any)
+        .select("user_id")
+        .in("user_id", ids)
+    : { data: [], error: null };
+
+  // Before v156 is applied, preserve the old admin-only behavior. Other
+  // database errors are surfaced instead of silently misreporting permissions.
+  if (grantsErr && grantsErr.code !== "42P01" && grantsErr.code !== "PGRST205") {
+    res.status(500).json({ error: grantsErr.message });
+    return;
+  }
+  const marketAiGrantIds = new Set(
+    ((marketAiGrants as Array<{ user_id: string }> | null) ?? []).map((g) => g.user_id),
+  );
+
   const result = ((profiles as Array<Record<string, unknown>>) ?? [])
-    .map((p) => ({ ...p, email: userMap.get(p.id as string) ?? null }) as Record<string, unknown> & { email: string | null })
+    .map((p) => ({
+      ...p,
+      email: userMap.get(p.id as string) ?? null,
+      market_ai_access_granted: marketAiGrantIds.has(p.id as string),
+      market_ai_access: !!p.is_admin || marketAiGrantIds.has(p.id as string),
+    }) as Record<string, unknown> & { email: string | null })
     .filter((p) => {
       if (!search) return true;
       const s = search.toLowerCase();
@@ -129,6 +153,111 @@ router.get("/admin/users", async (req: Request, res: Response) => {
     });
 
   res.json({ users: result });
+});
+
+// ─── IA de Mercado controlled rollout ────────────────────────────────────────
+
+router.get("/admin/market-ai/settings", async (req: Request, res: Response) => {
+  const adminId = await requireAdmin(req, res);
+  if (!adminId) return;
+
+  const { data, error } = await supabaseAdmin
+    .from("feature_flags")
+    .select("enabled, updated_at")
+    .eq("key", MARKET_AI_GLOBAL_FLAG)
+    .maybeSingle();
+
+  if (error) {
+    res.status(500).json({ error: error.message });
+    return;
+  }
+
+  res.json({
+    global_enabled: !!data?.enabled,
+    updated_at: data?.updated_at ?? null,
+  });
+});
+
+router.put("/admin/market-ai/settings", async (req: Request, res: Response) => {
+  const adminId = await requireAdmin(req, res);
+  if (!adminId) return;
+
+  const body = parseBody(MarketAiAccessBody, req.body, res);
+  if (!body) return;
+
+  const now = new Date().toISOString();
+  const { error } = await supabaseAdmin
+    .from("feature_flags")
+    .upsert({
+      key: MARKET_AI_GLOBAL_FLAG,
+      enabled: body.enabled,
+      updated_at: now,
+      updated_by: adminId,
+    }, { onConflict: "key" });
+
+  if (error) {
+    res.status(500).json({ error: error.message });
+    return;
+  }
+
+  res.json({ success: true, global_enabled: body.enabled, updated_at: now });
+});
+
+router.put("/admin/users/:userId/market-ai-access", async (req: Request, res: Response) => {
+  const adminId = await requireAdmin(req, res);
+  if (!adminId) return;
+
+  const userIdResult = UuidParam.safeParse(req.params.userId);
+  if (!userIdResult.success) {
+    res.status(400).json({ error: "ID de usuário inválido" });
+    return;
+  }
+  const body = parseBody(MarketAiAccessBody, req.body, res);
+  if (!body) return;
+
+  const userId = userIdResult.data;
+  const { data: profile, error: profileErr } = await supabaseAdmin
+    .from("profiles")
+    .select("id, is_admin")
+    .eq("id", userId)
+    .maybeSingle();
+  if (profileErr) {
+    res.status(500).json({ error: profileErr.message });
+    return;
+  }
+  if (!profile) {
+    res.status(404).json({ error: "Usuário não encontrado" });
+    return;
+  }
+
+  if (body.enabled) {
+    const { error } = await supabaseAdmin
+      .from("market_ai_access_grants" as any)
+      .upsert({
+        user_id: userId,
+        granted_by: adminId,
+        updated_at: new Date().toISOString(),
+      }, { onConflict: "user_id" });
+    if (error) {
+      res.status(500).json({ error: error.message });
+      return;
+    }
+  } else {
+    const { error } = await supabaseAdmin
+      .from("market_ai_access_grants" as any)
+      .delete()
+      .eq("user_id", userId);
+    if (error) {
+      res.status(500).json({ error: error.message });
+      return;
+    }
+  }
+
+  res.json({
+    success: true,
+    granted: body.enabled,
+    effective_access: !!profile.is_admin || body.enabled,
+  });
 });
 
 router.post("/admin/reset-password", async (req: Request, res: Response) => {

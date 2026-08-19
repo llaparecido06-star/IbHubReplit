@@ -13,7 +13,7 @@ const FeatureFlagsContext = createContext<FeatureFlagsContextValue>({
   isLoading: true,
 });
 
-const FLAG_KEYS = ["enquetes", "stories", "manutencao"];
+const FLAG_KEYS = ["enquetes", "stories", "manutencao", "market_ai_enabled"];
 
 export function FeatureFlagsProvider({ children }: { children: React.ReactNode }) {
   const [flags, setFlags] = useState<Record<string, boolean>>({});

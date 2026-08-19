@@ -2,6 +2,10 @@ import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AdminShell } from "@/components/layout/AdminShell";
 import { supabase } from "@/lib/supabase";
+import {
+  fetchMarketAiAdminSettings,
+  setMarketAiGlobalAccess,
+} from "@/services/adminApi";
 
 const GOLD = "#c9a84c";
 const NAVY = "#0d1b2a";
@@ -27,6 +31,9 @@ export default function AdminConfiguracoes() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [toggling, setToggling] = useState<string | null>(null);
+  const [marketAiGlobal, setMarketAiGlobal] = useState(false);
+  const [marketAiLoading, setMarketAiLoading] = useState(true);
+  const [marketAiError, setMarketAiError] = useState<string | null>(null);
 
   const fetchFlags = async () => {
     setLoading(true);
@@ -48,6 +55,15 @@ export default function AdminConfiguracoes() {
 
   useEffect(() => { void fetchFlags(); }, []);
 
+  useEffect(() => {
+    fetchMarketAiAdminSettings()
+      .then((settings) => setMarketAiGlobal(settings.global_enabled))
+      .catch((err: unknown) => {
+        setMarketAiError(err instanceof Error ? err.message : "Erro ao carregar a configuração");
+      })
+      .finally(() => setMarketAiLoading(false));
+  }, []);
+
   const toggle = async (key: string) => {
     const newVal = !flags[key];
     setFlags((prev) => ({ ...prev, [key]: newVal }));
@@ -62,6 +78,24 @@ export default function AdminConfiguracoes() {
     setToggling(null);
   };
 
+  const toggleMarketAiGlobal = async () => {
+    const newValue = !marketAiGlobal;
+    if (newValue && !window.confirm(
+      "Liberar a IA de Mercado para todos os usuários autenticados agora? Os créditos existentes continuarão sendo consumidos normalmente.",
+    )) return;
+
+    setToggling("market_ai_enabled");
+    setMarketAiError(null);
+    try {
+      const settings = await setMarketAiGlobalAccess(newValue);
+      setMarketAiGlobal(settings.global_enabled);
+    } catch (err) {
+      setMarketAiError(err instanceof Error ? err.message : "Erro ao alterar a configuração");
+    } finally {
+      setToggling(null);
+    }
+  };
+
   return (
     <AdminShell>
       <div style={{ maxWidth: 960, margin: "0 auto", padding: "24px 16px" }}>
@@ -72,6 +106,68 @@ export default function AdminConfiguracoes() {
         <p style={{ fontSize: 14, color: "#8a93a2", margin: "0 0 28px" }}>
           {t("adm_settings_desc")}
         </p>
+
+        <div style={{ backgroundColor: "#fff", border: `1px solid ${marketAiGlobal ? "#86efac" : "#e8eaed"}`, borderRadius: 14, padding: 22, marginBottom: 20 }}>
+          <div style={{ display: "flex", alignItems: "flex-start", gap: 14 }}>
+            <div style={{ width: 44, height: 44, borderRadius: 11, backgroundColor: marketAiGlobal ? "#f0fdf4" : "#fef9ee", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20, flexShrink: 0 }}>
+              🧠
+            </div>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: 15, fontWeight: 800, color: NAVY, marginBottom: 4 }}>Lançamento da IA de Mercado</div>
+              <div style={{ fontSize: 12, color: "#8a93a2", lineHeight: 1.5 }}>
+                {marketAiGlobal
+                  ? "Acesso global ativo: todos os usuários autenticados podem usar a IA, respeitando seus créditos."
+                  : "Pré-lançamento: somente administradores e usuários liberados individualmente no CRM têm acesso."}
+              </div>
+              {marketAiError && (
+                <div style={{ marginTop: 10, color: "#dc2626", fontSize: 12 }}>{marketAiError}</div>
+              )}
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4, flexShrink: 0 }}>
+              {marketAiLoading || toggling === "market_ai_enabled" ? (
+                <div style={{ width: 44, height: 24, backgroundColor: "#e8eaed", borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <span style={{ fontSize: 10, color: "#aaa" }}>...</span>
+                </div>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={marketAiGlobal}
+                    aria-label="Liberar IA de Mercado para todos"
+                    onClick={toggleMarketAiGlobal}
+                    style={{
+                      width: 44,
+                      height: 24,
+                      padding: 0,
+                      border: 0,
+                      borderRadius: 12,
+                      backgroundColor: marketAiGlobal ? "#16a34a" : "#d1d5db",
+                      cursor: "pointer",
+                      position: "relative",
+                      transition: "background 0.2s",
+                    }}
+                  >
+                    <span style={{
+                      position: "absolute",
+                      top: 2,
+                      left: marketAiGlobal ? 22 : 2,
+                      width: 20,
+                      height: 20,
+                      borderRadius: "50%",
+                      backgroundColor: "#fff",
+                      transition: "left 0.2s",
+                      boxShadow: "0 1px 4px rgba(0,0,0,0.2)",
+                    }} />
+                  </button>
+                  <span style={{ fontSize: 10, fontWeight: 700, color: marketAiGlobal ? "#16a34a" : "#9ca3af" }}>
+                    {marketAiGlobal ? "ON" : "OFF"}
+                  </span>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
 
         <div style={{ backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 14, padding: 22, marginBottom: 20 }}>
           <div style={{ fontSize: 15, fontWeight: 800, color: NAVY, marginBottom: 4 }}>{t("adm_feature_flags_title")}</div>
@@ -144,6 +240,7 @@ export default function AdminConfiguracoes() {
           <div style={{ fontSize: 15, fontWeight: 800, color: NAVY, marginBottom: 14 }}>{t("adm_info_title")}</div>
           {[
             { bold: "Feature Flags", text: "permitem controlar funcionalidades sem deploy." },
+            { bold: "IA de Mercado", text: "pode ser liberada para usuários individuais no CRM antes do lançamento global." },
             { bold: t("adm_flag_maintenance"), text: 'exibe uma tela de "Voltamos já" para todos os usuários não-admin.' },
             { bold: "Alterações", text: "são instantâneas e afetam todos os usuários ativos." },
           ].map((item, i) => (

@@ -9,7 +9,7 @@ const GOLD = "#c9a84c";
 const NAVY = "#0d1b2a";
 
 /**
- * Tela "Em breve" da IA de Mercado — exibida para usuários não-admin
+ * Tela "Em breve" da IA de Mercado — exibida para usuários sem acesso
  * enquanto o módulo não é lançado oficialmente. Mostra um mock de chat
  * desfocado (blur) com um selo central.
  */

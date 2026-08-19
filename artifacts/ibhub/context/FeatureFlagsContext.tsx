@@ -14,7 +14,7 @@ const FeatureFlagsContext = createContext<FeatureFlagsContextValue>({
   isLoading: true,
 });
 
-const FLAG_KEYS = ["enquetes", "stories", "manutencao"];
+const FLAG_KEYS = ["enquetes", "stories", "manutencao", "market_ai_enabled"];
 const CACHE_KEY = "@ibhub/feature_flags_cache";
 
 async function readCache(): Promise<Record<string, boolean> | null> {

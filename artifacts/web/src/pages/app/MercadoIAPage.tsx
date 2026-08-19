@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { useMarketAiAccess } from "@/hooks/useMarketAiAccess";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { getCachedSession, bustSessionCache } from "@/lib/supabase";
@@ -273,8 +274,17 @@ function MercadoComingSoon() {
 }
 
 export function MercadoIAPage() {
-  const { profile: gateProfile } = useAuth();
-  if (!(gateProfile as any)?.is_admin) return <MercadoComingSoon />;
+  const { hasAccess, isLoading } = useMarketAiAccess();
+  if (isLoading) {
+    return (
+      <AppShell>
+        <div style={{ minHeight: "70vh", display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 16, background: NAVY }}>
+          <div style={{ width: 28, height: 28, border: `3px solid rgba(255,255,255,0.2)`, borderTopColor: GOLD, borderRadius: "50%", animation: "spin 0.8s linear infinite" }} />
+        </div>
+      </AppShell>
+    );
+  }
+  if (!hasAccess) return <MercadoComingSoon />;
   return <MercadoIAPageInner />;
 }
 
@@ -473,7 +483,7 @@ function MercadoIAPageInner() {
         <div style={{ padding: "18px 24px", borderBottom: `1px solid ${BORDER}`, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <span style={{ fontSize: 18 }}>⚙️</span>
-            <span style={{ fontSize: 17, fontWeight: 800, color: NAVY }}>Admin · {t("market_ai_title")}</span>
+            <span style={{ fontSize: 17, fontWeight: 800, color: NAVY }}>{t("market_ai_title")}</span>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <button onClick={loadAdminStats} disabled={adminLoading} style={{ fontSize: 12, padding: "5px 12px", border: `1px solid ${BORDER}`, borderRadius: 8, background: WHITE, color: MUTED, cursor: "pointer" }}>

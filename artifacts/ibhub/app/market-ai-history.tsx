@@ -12,7 +12,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@/components/ui/Icon";
 import { useColors } from "@/hooks/useColors";
 import { useAuth } from "@/context/AuthContext";
-import MarketAiComingSoon from "@/components/MarketAiComingSoon";
+import MarketAiAccessGate from "@/components/MarketAiAccessGate";
 import { API_URL } from "@/constants/backendConfig";
 import { guardedFetch } from "@/services/api/_shared";
 
@@ -37,9 +37,11 @@ function timeAgo(isoString: string): string {
 }
 
 export default function MarketAIHistoryScreen() {
-  const { profile } = useAuth();
-  if (!profile?.is_admin) return <MarketAiComingSoon />;
-  return <MarketAIHistoryScreenInner />;
+  return (
+    <MarketAiAccessGate>
+      <MarketAIHistoryScreenInner />
+    </MarketAiAccessGate>
+  );
 }
 
 function MarketAIHistoryScreenInner() {

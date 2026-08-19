@@ -56,6 +56,13 @@ export interface AdminUser {
   areas_of_expertise: string[] | null;
   created_at: string;
   avatar_url?: string | null;
+  market_ai_access_granted: boolean;
+  market_ai_access: boolean;
+}
+
+export interface MarketAiAdminSettings {
+  global_enabled: boolean;
+  updated_at: string | null;
 }
 
 export interface ModerationPost {
@@ -331,6 +338,43 @@ export async function fetchAdminUsers(search?: string): Promise<AdminUser[]> {
   }
   const json = await res.json() as { users: AdminUser[] };
   return json.users ?? [];
+}
+
+export async function fetchMarketAiAdminSettings(): Promise<MarketAiAdminSettings> {
+  const res = await adminFetch("/admin/market-ai/settings");
+  const json = await res.json() as MarketAiAdminSettings & { error?: string };
+  if (!res.ok) throw new Error(json.error ?? "Erro ao carregar configuração da IA de Mercado");
+  return json;
+}
+
+export async function setMarketAiGlobalAccess(enabled: boolean): Promise<MarketAiAdminSettings> {
+  const res = await adminFetch("/admin/market-ai/settings", {
+    method: "PUT",
+    body: JSON.stringify({ enabled }),
+  });
+  const json = await res.json() as MarketAiAdminSettings & { error?: string };
+  if (!res.ok) throw new Error(json.error ?? "Erro ao alterar lançamento da IA de Mercado");
+  return json;
+}
+
+export async function setMarketAiUserAccess(
+  userId: string,
+  enabled: boolean,
+): Promise<{ granted: boolean; effective_access: boolean }> {
+  const res = await adminFetch(`/admin/users/${userId}/market-ai-access`, {
+    method: "PUT",
+    body: JSON.stringify({ enabled }),
+  });
+  const json = await res.json() as {
+    granted?: boolean;
+    effective_access?: boolean;
+    error?: string;
+  };
+  if (!res.ok) throw new Error(json.error ?? "Erro ao alterar acesso à IA de Mercado");
+  return {
+    granted: !!json.granted,
+    effective_access: !!json.effective_access,
+  };
 }
 
 export async function banUser(userId: string, ban: boolean): Promise<boolean> {

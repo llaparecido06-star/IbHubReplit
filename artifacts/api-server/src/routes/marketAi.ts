@@ -32,6 +32,7 @@ import {
   normalizeDimForTable,
 } from "../lib/marketAiRouter.js";
 import { getBaseCoverage, buildBaseIntro, buildCoverageNote, translateIntro, detectLangFromText, BASE_PROFILE } from "../lib/marketAiBaseInfo.js";
+import { getMarketAiAccessStatus } from "../lib/marketAiAccess.js";
 
 // ── AGGREGATES_RPC ────────────────────────────────────────────────────────────
 // Preço médio ponderado (FOB/C9L) por tipo de produto — registrado aqui pois
@@ -64,6 +65,50 @@ const supabaseAdmin = createClient(
 const openai = new OpenAI({
   apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY ?? process.env.OPENAI_API_KEY,
   baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL ?? undefined,
+});
+
+// ── Controlled rollout gate ───────────────────────────────────────────────────
+// This status endpoint must remain before the middleware so blocked users can
+// discover whether they should see the pre-launch screen.
+router.get("/market-ai/access", async (req: Request, res: Response): Promise<void> => {
+  const userId = await resolveUserId(req);
+  if (!userId) {
+    res.status(401).json({ error: "Não autorizado" });
+    return;
+  }
+
+  try {
+    res.json(await getMarketAiAccessStatus(userId));
+  } catch (err) {
+    logger.error({ err, userId }, "market-ai/access error");
+    res.status(503).json({ error: "Não foi possível verificar o acesso à IA de Mercado" });
+  }
+});
+
+// Every IA de Mercado resource below this point is protected server-side. The
+// UI gate is only presentation; this middleware is the source of truth.
+router.use("/market-ai", async (req: Request, res: Response, next): Promise<void> => {
+  const userId = await resolveUserId(req);
+  if (!userId) {
+    res.status(401).json({ error: "Não autorizado" });
+    return;
+  }
+
+  try {
+    const access = await getMarketAiAccessStatus(userId);
+    if (!access.has_access) {
+      res.status(403).json({
+        error: "IA de Mercado em breve — acesso restrito durante o pré-lançamento",
+        code: "MARKET_AI_ACCESS_REQUIRED",
+      });
+      return;
+    }
+    res.locals.marketAiUserId = userId;
+    next();
+  } catch (err) {
+    logger.error({ err, userId, path: req.path }, "market-ai access gate error");
+    res.status(503).json({ error: "Não foi possível verificar o acesso à IA de Mercado" });
+  }
 });
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -2646,29 +2691,10 @@ router.get("/market-ai/anos", async (req: Request, res: Response): Promise<void>
 
 // ── POST /market-ai/chat ──────────────────────────────────────────────────────
 
-// ── Gate de pré-lançamento ────────────────────────────────────────────────────
-// Enquanto a IA de Mercado não é lançada oficialmente, somente admins podem
-// usar o chat. Remover (ou trocar para false) no lançamento.
-const MARKET_AI_ADMIN_ONLY = true;
-
-async function isMarketAiAdmin(userId: string): Promise<boolean> {
-  const { data } = await supabaseAdmin
-    .from("profiles")
-    .select("is_admin")
-    .eq("id", userId)
-    .maybeSingle();
-  return !!data?.is_admin;
-}
-
 router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void> => {
   try {
     const userId = await resolveUserId(req);
     if (!userId) { res.status(401).json({ error: "Não autorizado" }); return; }
-
-    if (MARKET_AI_ADMIN_ONLY && !(await isMarketAiAdmin(userId))) {
-      res.status(403).json({ error: "IA de Mercado em breve — acesso restrito durante o pré-lançamento" });
-      return;
-    }
 
     const { session_id, question, filtros, lang } = req.body as {
       session_id?: string;

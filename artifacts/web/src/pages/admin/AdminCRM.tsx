@@ -14,6 +14,7 @@ import {
   getUserRevealCredits,
   addUserRevealCredits,
   deleteUser,
+  setMarketAiUserAccess,
 } from "@/services/adminApi";
 import { supabase } from "@/lib/supabase";
 import i18n from "@/i18n";
@@ -62,6 +63,7 @@ export default function AdminCRM() {
   const [creditsToAdd, setCreditsToAdd] = useState("");
   const [userRevealCredits, setUserRevealCredits] = useState<UserCredits | null>(null);
   const [revealCreditsToAdd, setRevealCreditsToAdd] = useState("");
+  const [marketAiSavingUserId, setMarketAiSavingUserId] = useState<string | null>(null);
 
   useEffect(() => {
     supabase.from("plans").select("id, name").eq("is_active", true).order("sort_order", { ascending: true })
@@ -225,6 +227,25 @@ export default function AdminCRM() {
     }
   };
 
+  const handleMarketAiAccess = async (user: AdminUser) => {
+    if (user.is_admin) return;
+    const nextValue = !user.market_ai_access_granted;
+    setMarketAiSavingUserId(user.id);
+    try {
+      const result = await setMarketAiUserAccess(user.id, nextValue);
+      const patch = {
+        market_ai_access_granted: result.granted,
+        market_ai_access: result.effective_access,
+      };
+      setUsers((prev) => prev.map((u) => u.id === user.id ? { ...u, ...patch } : u));
+      setSelectedUser((prev) => prev?.id === user.id ? { ...prev, ...patch } : prev);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Erro ao alterar o acesso à IA de Mercado.");
+    } finally {
+      setMarketAiSavingUserId(null);
+    }
+  };
+
   return (
     <AdminShell>
       <div style={{ maxWidth: 960, margin: "0 auto", padding: "24px 16px" }}>
@@ -290,6 +311,7 @@ export default function AdminCRM() {
                           <span style={{ fontSize: 14, fontWeight: 700, color: NAVY }}>{user.full_name ?? user.username ?? "—"}</span>
                           {user.is_banned && <span style={{ fontSize: 10, fontWeight: 700, backgroundColor: "#fee2e2", color: "#dc2626", padding: "1px 6px", borderRadius: 5 }}>BANIDO</span>}
                           {user.is_shadowbanned && <span style={{ fontSize: 10, fontWeight: 700, backgroundColor: "#f3f4f6", color: "#6b7280", padding: "1px 6px", borderRadius: 5 }}>SHADOW</span>}
+                          {user.market_ai_access_granted && !user.is_admin && <span style={{ fontSize: 10, fontWeight: 700, backgroundColor: "#ecfdf5", color: "#047857", padding: "1px 6px", borderRadius: 5 }}>IA LIBERADA</span>}
                         </div>
                         <div style={{ fontSize: 12, color: "#8a93a2", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                           {user.email ?? `@${user.username ?? "—"}`} · {planDisplayName(user.plan)}
@@ -336,6 +358,46 @@ export default function AdminCRM() {
                             disabled={savingPlan}
                             style={{ padding: "8px 20px", backgroundColor: GOLD, color: "#fff", border: "none", borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: "pointer", opacity: savingPlan ? 0.6 : 1 }}
                           >{savingPlan ? t("adm_saving") : t("adm_save_plan")}</button>
+                        </div>
+
+                        <div style={{ backgroundColor: "#fff", border: `1px solid ${user.market_ai_access || user.is_admin ? "#86efac" : "#e8eaed"}`, borderRadius: 12, padding: 16 }}>
+                          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 14 }}>
+                            <div>
+                              <div style={{ fontSize: 13, fontWeight: 700, color: NAVY, marginBottom: 4 }}>🧠 Acesso à IA de Mercado</div>
+                              <div style={{ fontSize: 11, color: "#8a93a2", lineHeight: 1.5 }}>
+                                {user.is_admin
+                                  ? "Administradores têm acesso permanente."
+                                  : user.market_ai_access_granted
+                                    ? "Acesso individual ativo, mesmo com o lançamento global desligado."
+                                    : "Sem acesso individual durante o pré-lançamento."}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleMarketAiAccess(user)}
+                              disabled={user.is_admin || marketAiSavingUserId === user.id}
+                              style={{
+                                padding: "8px 14px",
+                                backgroundColor: user.market_ai_access_granted ? "#fef2f2" : "#ecfdf5",
+                                color: user.market_ai_access_granted ? "#dc2626" : "#047857",
+                                border: `1px solid ${user.market_ai_access_granted ? "#fca5a5" : "#86efac"}`,
+                                borderRadius: 8,
+                                fontSize: 12,
+                                fontWeight: 700,
+                                cursor: user.is_admin ? "not-allowed" : "pointer",
+                                opacity: user.is_admin || marketAiSavingUserId === user.id ? 0.55 : 1,
+                                flexShrink: 0,
+                              }}
+                            >
+                              {marketAiSavingUserId === user.id
+                                ? "Salvando..."
+                                : user.is_admin
+                                  ? "Acesso permanente"
+                                  : user.market_ai_access_granted
+                                    ? "Revogar acesso"
+                                    : "Liberar acesso"}
+                            </button>
+                          </div>
                         </div>
 
                         {/* ── Créditos Ideal.BI ── */}

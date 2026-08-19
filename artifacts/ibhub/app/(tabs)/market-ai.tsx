@@ -20,7 +20,7 @@ import { API_URL } from "@/constants/backendConfig";
 import { guardedFetch } from "@/services/api/_shared";
 import i18n from "@/i18n";
 import { useTranslation } from "react-i18next";
-import MarketAiComingSoon from "@/components/MarketAiComingSoon";
+import MarketAiAccessGate from "@/components/MarketAiAccessGate";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -142,9 +142,11 @@ const NAVY  = "#0d1b2a";
 // Gate de lançamento: IA de Mercado visível apenas para admins até o lançamento
 // oficial. Não-admins veem a tela "Em breve" (blur).
 export default function MarketAIScreen() {
-  const { profile } = useAuth();
-  if (!profile?.is_admin) return <MarketAiComingSoon />;
-  return <MarketAIScreenInner />;
+  return (
+    <MarketAiAccessGate>
+      <MarketAIScreenInner />
+    </MarketAiAccessGate>
+  );
 }
 
 function MarketAIScreenInner() {
