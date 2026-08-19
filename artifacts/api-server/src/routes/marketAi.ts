@@ -1006,6 +1006,7 @@ EXEMPLOS CORRETOS:
 • Vinho Fino vs Mesa → get_retail_stats com group_by="fino_mesa"
 • Vinhos mais baratos do Chile → search_retail_products com pais_origem="CHILE", order_by="preco_asc"
 • Ranking de marcas de Vinho Fino → get_retail_stats com group_by="marca", fino_mesa="Vinho Fino"
+• Marcas de vinhos finos brasileiros entre R$50 e R$65 → get_retail_stats com group_by="marca", pais_origem="BRASIL", fino_mesa="Vinho Fino", preco_min=50, preco_max=65
 
 ORDEM DE DECISÃO (siga exatamente):
 1. Preço médio / faixa / análise → get_retail_stats com group_by=segmento. NÃO listar produtos individuais.
@@ -1019,6 +1020,10 @@ ORDEM DE DECISÃO (siga exatamente):
 9. "Mostre os mais baratos / mais caros" → search_retail_products com order_by="preco_asc" ou "preco_desc", filtros de contexto
 10. "Quais vinhos" / "me mostre produtos" → search_retail_products sem filtros de texto, limite 8
 11. Estatística + lista de exemplos → pode chamar as duas em paralelo
+
+REGRA CRÍTICA — FAIXAS EM REAIS:
+• Para QUALQUER faixa explícita em reais, sempre passe preco_min e preco_max à ferramenta escolhida. Nunca substitua uma faixa exata apenas por segmento, pois uma faixa pode atravessar dois segmentos.
+• Preserve TODOS os filtros citados pelo usuário na mesma chamada. Ex.: "marcas de vinhos finos brasileiros entre R$50 e R$65" exige obrigatoriamente group_by="marca", pais_origem="BRASIL", fino_mesa="Vinho Fino", preco_min=50 e preco_max=65.
 
 QUANDO O USUÁRIO PERGUNTAR "quais colunas", "quais dados", "o que você acessa", "quais dimensões" — responda EXATAMENTE com esta lista:
 "Nesta base (Varejo Brasileiro — últimos 24 meses) tenho acesso a:
@@ -1382,6 +1387,40 @@ function buildBrasilTools(): OpenAI.Chat.ChatCompletionTool[] {
 
 const DEDICATED_TOOL_NAMES = new Set(["get_market_data", "get_cross_dimension_data", "get_filtered_data", "get_last_period"]);
 
+function parseRetailPrice(value: string): number | null {
+  const parsed = Number(value.replace(/\./g, "").replace(",", "."));
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+}
+
+/**
+ * The user's explicit Retail constraints are authoritative. Tool calls are
+ * model-generated, so fill omitted constraints before querying rather than
+ * silently broadening a ranking.
+ */
+export function applyRetailQuestionConstraints(
+  toolArgs: Record<string, unknown>,
+  question?: string,
+): void {
+  if (!question) return;
+  const range = question.match(
+    /(?:entre|de)\s*(?:r\$\s*)?([\d.,]+)\s*(?:reais?\s*)?(?:e|a|até|[-–—])\s*(?:r\$\s*)?([\d.,]+)/i,
+  );
+  if (range) {
+    const min = parseRetailPrice(range[1]);
+    const max = parseRetailPrice(range[2]);
+    if (min != null && max != null && min <= max) {
+      toolArgs.preco_min = min;
+      toolArgs.preco_max = max;
+    }
+  }
+  if (!toolArgs.pais_origem && /\bbrasil(?:eiro|eira|eiros|eiras)?\b/i.test(question)) {
+    toolArgs.pais_origem = "BRASIL";
+  }
+  if (!toolArgs.fino_mesa && /\bvinhos?\s+finos?\b/i.test(question)) {
+    toolArgs.fino_mesa = "Vinho Fino";
+  }
+}
+
 const retailTools: OpenAI.Chat.ChatCompletionTool[] = [
   {
     type: "function",
@@ -1427,6 +1466,8 @@ const retailTools: OpenAI.Chat.ChatCompletionTool[] = [
           fino_mesa:    { type: "string", description: "Vinho Fino | Mesa — filtro para restringir o ranking" },
           fabricante:   { type: "string", description: "Nome do fabricante/produtor (ex: Concha y Toro, Aurora)" },
           tam_garrafa:  { type: "number", description: "Tamanho em ml (ex: 750, 375, 1500)" },
+          preco_min:    { type: "number", description: "Preço retail mínimo em R$. Em qualquer faixa explícita, informe junto com preco_max." },
+          preco_max:    { type: "number", description: "Preço retail máximo em R$. Em qualquer faixa explícita, informe junto com preco_min." },
           rank_by:      { type: "string", enum: ["value", "volume"], description: "Ordenar por: 'value'=share de valor (padrão) | 'volume'=share de volume" },
           top_n:        { type: "integer", description: "Padrão 15" },
         },
@@ -1486,9 +1527,13 @@ async function dispatchTool(
   toolArgs: Record<string, unknown>,
   tableName: string,
   filtros: SessionFiltros,
+  sourceQuestion?: string,
 ): Promise<string> {
   try {
     const period = buildPeriodFilter(filtros);
+    if (tableName === "market_brasil_retail") {
+      applyRetailQuestionConstraints(toolArgs, sourceQuestion);
+    }
 
     // Normaliza variações linguísticas de países ("brazil"/"br"/"eua"…) para o
     // nome usado nas bases antes de qualquer filtro geográfico.
@@ -1808,6 +1853,20 @@ function retailNum(v: unknown): number {
   return isNaN(n) ? NaN : n;
 }
 
+/** Values used as catch-all/no-data labels must never rank as a real entity. */
+export function isRetailRankableEntity(value: unknown): boolean {
+  const normalized = String(value ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toUpperCase();
+  return !new Set([
+    "", "-", "?", "N/A", "NA",
+    "OUTRO", "OUTROS", "OUTRA", "OUTRAS", "OUTRA MARCA", "OUTRAS MARCAS",
+    "SEM MARCA", "SEM ESPECIFICACAO", "NAO INFORMADO",
+  ]).has(normalized);
+}
+
 // Formata o código de segmento de preço retail para exibição legível.
 // Ex.: "J - MAIOR DO QUE 300" → "Seg. J (>R$300)"
 const SEG_PRICE_LABELS: Record<string, string> = {
@@ -1933,9 +1992,9 @@ async function queryRetailStats(args: any): Promise<string> {
 
   // Formata o nome da entidade dependendo da dimensão
   const formatEntity = (entity: string): string =>
-    groupBy === "segmento" ? prettifySegmento(entity) : (entity ?? "Outros");
+    groupBy === "segmento" ? prettifySegmento(entity) : entity;
 
-  // ── Caminho preferido: RPC v155 (9 params, fino_mesa suportado) ───────────
+  // ── Caminho preferido: RPC v158 (11 params, faixa de preço suportada) ─────
   const { data: rpcData, error: rpcErr } = await supabaseAdmin.rpc("market_retail_stats", {
     p_group_by:    groupBy,
     p_categoria:   args.categoria    ?? null,
@@ -1945,14 +2004,17 @@ async function queryRetailStats(args: any): Promise<string> {
     p_fabricante:  args.fabricante   ?? null,
     p_tam_garrafa: args.tam_garrafa  ?? null,
     p_fino_mesa:   args.fino_mesa    ?? null,
+    p_preco_min:   args.preco_min    ?? null,
+    p_preco_max:   args.preco_max    ?? null,
     p_top_n:       args.top_n        ?? 15,
   });
   if (!rpcErr) {
-    if (!rpcData || (rpcData as any[]).length === 0) return emptyResultMsg();
+    const validRows = (rpcData as any[] | null)?.filter((row) => isRetailRankableEntity(row.entity)) ?? [];
+    if (validRows.length === 0) return emptyResultMsg();
     // Re-sort by volume when rank_by="volume" (RPC always returns by revenue)
     const sorted = args.rank_by === "volume"
-      ? [...(rpcData as any[])].sort((a, b) => Number(b.share_volume ?? 0) - Number(a.share_volume ?? 0))
-      : (rpcData as any[]);
+      ? [...validRows].sort((a, b) => Number(b.share_volume ?? 0) - Number(a.share_volume ?? 0))
+      : validRows;
     const orderLabel = args.rank_by === "volume" ? "volume" : "valor";
     const rowsR = sorted.map((r: any, i: number) => {
       const preco  = `R$ ${Number(r.preco_medio).toFixed(2)}`;
@@ -1966,7 +2028,7 @@ async function queryRetailStats(args: any): Promise<string> {
   // Erros de parâmetro desconhecido (p_fino_mesa ausente em overload antigo)
   // também geram "could not find the function" no PostgREST.
   if (!/could not find the function/i.test(rpcErr.message)) return toolFailureMsg(rpcErr.message);
-  logger.warn("marketAi: market_retail_stats RPC ausente ou overload incompatível — usando fallback paginado (aplicar v155)");
+  logger.warn("marketAi: market_retail_stats RPC ausente ou overload incompatível — usando fallback paginado (aplicar v158)");
 
   // ── Fallback: paginação .range() ─────────────────────────────────────────
   const PAGE = 1000;
@@ -1994,16 +2056,18 @@ async function queryRetailStats(args: any): Promise<string> {
 
   const groups = new Map<string, { revenue: number; garrafas: number }>();
   for (const row of allRows) {
-    const key = String(row[col.replace(/"/g, "")] ?? "Outros");
-    if (!groups.has(key)) groups.set(key, { revenue: 0, garrafas: 0 });
-    const g = groups.get(key)!;
+    const key = String(row[col.replace(/"/g, "")] ?? "");
     const p = retailNum(row["PRECO RETAIL"]);
     const v = retailNum(row["GARRAFAS"]);
-    if (!isNaN(p) && p > 0 && !isNaN(v) && v > 0) {
-      g.revenue   += p * v;
-      g.garrafas  += v;
-    }
+    if (!isRetailRankableEntity(key) || isNaN(p) || p <= 0 || isNaN(v) || v <= 0) continue;
+    if (args.preco_min != null && p < Number(args.preco_min)) continue;
+    if (args.preco_max != null && p > Number(args.preco_max)) continue;
+    if (!groups.has(key)) groups.set(key, { revenue: 0, garrafas: 0 });
+    const group = groups.get(key)!;
+    group.revenue   += p * v;
+    group.garrafas  += v;
   }
+  if (groups.size === 0) return emptyResultMsg();
 
   const grandRevenue   = [...groups.values()].reduce((s, g) => s + g.revenue, 0)   || 1;
   const grandGarrafas  = [...groups.values()].reduce((s, g) => s + g.garrafas, 0)  || 1;
@@ -3008,7 +3072,13 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         const toolResults = await Promise.all(
           choice.message.tool_calls.map(async tc => {
             const fn = (tc as any).function;
-            const result = await dispatchTool(fn.name, JSON.parse(fn.arguments || "{}"), "market_brasil_retail", filtros);
+            const result = await dispatchTool(
+              fn.name,
+              JSON.parse(fn.arguments || "{}"),
+              "market_brasil_retail",
+              filtros,
+              question,
+            );
             if (isToolDataResult(result)) toolReturnedData = true;
             return { role: "tool" as const, tool_call_id: tc.id, content: result };
           })

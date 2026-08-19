@@ -1,8 +1,9 @@
 export const MARKET_AI_DOCUMENT_MAX_FILE_SIZE = 25 * 1024 * 1024;
+export const MARKET_AI_DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 const allowedMimeTypes = new Set([
   "application/pdf",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  MARKET_AI_DOCX_MIME,
 ]);
 
 export function validateMarketAiDocumentMetadata(name: string, contentType: string): string | null {
@@ -10,9 +11,27 @@ export function validateMarketAiDocumentMetadata(name: string, contentType: stri
   if (!allowedMimeTypes.has(contentType)) return "Envie apenas arquivos PDF ou Word (.docx).";
   if (contentType === "application/pdf" && extension !== "pdf") return "O arquivo precisa ter extensão .pdf.";
   if (
-    contentType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    contentType === MARKET_AI_DOCX_MIME
     && extension !== "docx"
   ) return "O arquivo precisa ter extensão .docx.";
+  return null;
+}
+
+/**
+ * The signed URL upload only validates request metadata. Before extraction,
+ * compare the declared type with the bytes detected by file-type so a renamed
+ * ZIP or PDF cannot be passed to a document parser.
+ */
+export function validateMarketAiDocumentContent(
+  declaredMimeType: string,
+  detectedMimeType: string | undefined,
+): string | null {
+  if (declaredMimeType === "application/pdf" && detectedMimeType !== "application/pdf") {
+    return "O conteúdo não corresponde a um arquivo PDF.";
+  }
+  if (declaredMimeType === MARKET_AI_DOCX_MIME && detectedMimeType !== MARKET_AI_DOCX_MIME) {
+    return "O conteúdo não corresponde a um arquivo Word (.docx).";
+  }
   return null;
 }
 

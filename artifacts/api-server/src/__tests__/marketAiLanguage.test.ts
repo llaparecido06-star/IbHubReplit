@@ -26,6 +26,8 @@ import {
   buildGlobalSystemPrompt,
   buildDedicatedCountrySystemPrompt,
   buildSystemPrompt,
+  applyRetailQuestionConstraints,
+  isRetailRankableEntity,
 } from "../routes/marketAi.js";
 import { detectLangFromText } from "../lib/marketAiBaseInfo.js";
 
@@ -205,6 +207,32 @@ describe("Mode 2 — buildSystemPromptRetail (Brasil Retail)", () => {
 
   it("prompt is non-trivially long (sanity check)", () => {
     expect(buildSystemPromptRetail().length).toBeGreaterThan(500);
+  });
+
+  it("requires exact numeric price bounds alongside all ranking filters", () => {
+    const prompt = buildSystemPromptRetail("pt");
+    expect(prompt).toContain('preco_min=50, preco_max=65');
+    expect(prompt).toContain('pais_origem="BRASIL", fino_mesa="Vinho Fino"');
+  });
+
+  it("does not allow retail placeholders to be ranked as brands", () => {
+    for (const placeholder of ["", "-", "Outros", "Outra Marca", "OUTRAS MARCAS", "Sem marca"]) {
+      expect(isRetailRankableEntity(placeholder)).toBe(false);
+    }
+    expect(isRetailRankableEntity("Vinícola Aurora")).toBe(true);
+    expect(isRetailRankableEntity("VINHO OUTROS")).toBe(true);
+  });
+
+  it("uses explicit retail constraints from the user question when tools omit them", () => {
+    const args: Record<string, unknown> = { group_by: "marca" };
+    applyRetailQuestionConstraints(args, "Quais as marcas de vinhos finos brasileiros entre 50 e 65 reais?");
+    expect(args).toMatchObject({
+      group_by: "marca",
+      pais_origem: "BRASIL",
+      fino_mesa: "Vinho Fino",
+      preco_min: 50,
+      preco_max: 65,
+    });
   });
 });
 

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   chunkMarketAiDocumentText,
+  MARKET_AI_DOCX_MIME,
   MARKET_AI_DOCUMENT_MAX_FILE_SIZE,
+  validateMarketAiDocumentContent,
   validateMarketAiDocumentMetadata,
 } from "../lib/marketAiDocumentUtils.js";
 
@@ -27,5 +29,11 @@ describe("Ideal 360° document intake", () => {
     expect(chunks.every((chunk) => chunk.length >= 40)).toBe(true);
     expect(chunks[0]).toContain("análise do mercado");
     expect(chunks.at(-1)).toContain("Conclusão final");
+  });
+
+  it("accepts the DOCX MIME reported by file-type and rejects generic ZIP archives", () => {
+    expect(validateMarketAiDocumentContent(MARKET_AI_DOCX_MIME, MARKET_AI_DOCX_MIME)).toBeNull();
+    expect(validateMarketAiDocumentContent(MARKET_AI_DOCX_MIME, "application/zip"))
+      .toContain("Word (.docx)");
   });
 });

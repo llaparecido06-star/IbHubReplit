@@ -15,6 +15,7 @@ import {
 import {
   chunkMarketAiDocumentText,
   MARKET_AI_DOCUMENT_MAX_FILE_SIZE,
+  validateMarketAiDocumentContent,
   validateMarketAiDocumentMetadata,
 } from "../lib/marketAiDocumentUtils.js";
 
@@ -152,15 +153,8 @@ async function indexDocument(document: ManagedDocument): Promise<number> {
   if (!buffer.length || buffer.length > MARKET_AI_DOCUMENT_MAX_FILE_SIZE) throw new Error("O arquivo armazenado é inválido ou excede 25 MB.");
 
   const actualType = await fileTypeFromBuffer(buffer);
-  if (document.mime_type === "application/pdf" && actualType?.mime !== "application/pdf") {
-    throw new Error("O conteúdo não corresponde a um arquivo PDF.");
-  }
-  if (
-    document.mime_type.includes("wordprocessingml.document")
-    && actualType?.mime !== "application/zip"
-  ) {
-    throw new Error("O conteúdo não corresponde a um arquivo Word (.docx).");
-  }
+  const contentError = validateMarketAiDocumentContent(document.mime_type, actualType?.mime);
+  if (contentError) throw new Error(contentError);
 
   const text = (await extractText(buffer, document.mime_type)).trim();
   const chunks = chunkMarketAiDocumentText(text);
