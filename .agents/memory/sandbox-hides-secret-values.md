@@ -19,8 +19,11 @@ script and run it via the **bash tool**, where `process.env` DOES contain the re
 values. Confirm presence first without printing values:
 `node -e "console.log(!!process.env.NAME)"`. Never `console.log`/`printenv` a value.
 
-**This repo's OpenAI access:** it's the Replit AI proxy. Bash env has
-`AI_INTEGRATIONS_OPENAI_BASE_URL` + `AI_INTEGRATIONS_OPENAI_API_KEY` (the key is a
-dummy that only works together with the base URL); there is NO raw `OPENAI_API_KEY`
-set. Point the OpenAI SDK/`fetch` base URL at `AI_INTEGRATIONS_OPENAI_BASE_URL` +
-`/chat/completions`. The api-server already uses `gpt-4o-mini` via this proxy.
+**This repo's OpenAI access:** chat requests use the Replit AI proxy through
+`AI_INTEGRATIONS_OPENAI_BASE_URL` + `AI_INTEGRATIONS_OPENAI_API_KEY`. The proxy
+does not support the embeddings API. Market AI document indexing and semantic
+search therefore use the direct `OPENAI_API_KEY` connection, which has been
+verified from the API environment.
+
+**How to apply:** Keep chat clients on the Replit proxy. Route only embeddings
+through the direct OpenAI client; never send embeddings requests to the proxy.

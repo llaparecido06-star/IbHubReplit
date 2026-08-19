@@ -14,6 +14,7 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { createClient } from "@supabase/supabase-js";
 import OpenAI from "openai";
+import { createMarketAiEmbeddings } from "../lib/marketAiEmbeddings.js";
 import { resolveUserIdOptional as resolveUserId } from "../lib/planCheck.js";
 import { getOrCreateIaCredits, consumeIaCredit } from "../lib/creditUtils.js";
 import {
@@ -2988,8 +2989,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       // Semantic search on knowledge chunks
       let context = "";
       try {
-        const embRes = await openai.embeddings.create({ model: "text-embedding-3-small", input: question });
-        const embedding = embRes.data[0].embedding;
+        const embedding = (await createMarketAiEmbeddings(question))[0];
         const { data: chunks } = await supabaseAdmin.rpc("search_knowledge_chunks_semantic", {
           query_embedding: embedding,
           match_count:     20,

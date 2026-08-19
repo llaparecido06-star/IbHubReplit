@@ -1,6 +1,5 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { createClient } from "@supabase/supabase-js";
-import OpenAI from "openai";
 import mammoth from "mammoth";
 import { PDFParse } from "pdf-parse";
 import { fileTypeFromBuffer } from "file-type";
@@ -18,6 +17,7 @@ import {
   validateMarketAiDocumentContent,
   validateMarketAiDocumentMetadata,
 } from "../lib/marketAiDocumentUtils.js";
+import { createMarketAiEmbeddings } from "../lib/marketAiEmbeddings.js";
 
 const router: IRouter = Router();
 const MAX_TEXT_LENGTH = 600_000;
@@ -27,11 +27,6 @@ const supabaseAdmin = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY!,
   { auth: { autoRefreshToken: false, persistSession: false } },
 );
-
-const openai = new OpenAI({
-  apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY ?? process.env.OPENAI_API_KEY,
-  baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL ?? undefined,
-});
 
 const requestUploadSchema = z.object({
   name: z.string().trim().min(1).max(220),
@@ -163,11 +158,7 @@ async function indexDocument(document: ManagedDocument): Promise<number> {
   const vectors: number[][] = [];
   for (let start = 0; start < chunks.length; start += 50) {
     const batch = chunks.slice(start, start + 50);
-    const response = await openai.embeddings.create({
-      model: "text-embedding-3-small",
-      input: batch,
-    });
-    vectors.push(...response.data.map((item) => item.embedding));
+    vectors.push(...await createMarketAiEmbeddings(batch));
   }
 
   // Keep the prior indexed version serving until all extraction and embeddings

@@ -28,7 +28,7 @@
 - [EXPO_PUBLIC inlining fallback](expo-public-env-inlining-fallback.md) — iOS EAS builds can silently skip env inlining; all EXPO_PUBLIC_* reads must go through constants/backendConfig.ts with prod fallbacks.
 - [iOS-only empty feed](ios-feed-empty-removeclippedsubviews.md) — FlatList removeClippedSubviews must be android-only on Fabric iOS; ALSO fetchFeedPosts returns [] silently + loadPosts never re-runs on token arrival; fix both.
 - [RLS SECDEF fn needs anon grant](rls-secdef-fn-anon-grant.md) — policy calling a SECURITY DEFINER fn throws 42501 for anon/stale-session; swallowed client error silently drops rows (e.g. admin company pages show for owner, not admin).
-- [Sandbox hides secret values](sandbox-hides-secret-values.md) — code_execution can't read secret VALUES (viewEnvVars=booleans, process.env undefined); run a Node script via bash where process.env is real. OpenAI = Replit proxy (AI_INTEGRATIONS_OPENAI_*), no raw key.
+- [AI endpoint routing](sandbox-hides-secret-values.md) — code_execution hides secret values; chat uses the Replit proxy, while Market AI embeddings require direct OpenAI.
 - [ibhub i18n translation](ibhub-i18n-translation.md) — pt-BR.ts is master, es complete, en/fr/it AI-generated; fallback=pt-BR so missing keys show Portuguese; web+landing have no i18n yet.
 - [iOS 3.1.1 — now resolved via RevenueCat IAP](ios-3-1-1-no-steering.md) — superseded: IAP fully implemented; all 3.1.1 guards reverted except credit-shop (no RC products yet).
 - [RevenueCat IAP architecture](revenuecat-iap-architecture.md) — RC IAP fully wired: init at module load, logIn on auth, purchasePackage → POST /api/revenuecat/sync (server verifies via RC v1 API); credit-shop still iOS-guarded (no RC products for credits yet).
