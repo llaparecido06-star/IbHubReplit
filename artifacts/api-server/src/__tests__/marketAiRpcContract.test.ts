@@ -12,7 +12,7 @@ const dedicatedSql = readFileSync(
   "utf8",
 );
 const brasilSql = readFileSync(
-  new URL("../../../../supabase/migrations/v162_brasil_imports_single_filtered_rpc.sql", import.meta.url),
+  new URL("../../../../supabase/migrations/v163_brasil_imports_ten_filters.sql", import.meta.url),
   "utf8",
 );
 const globalSql = readFileSync(
@@ -61,7 +61,7 @@ describe("filtered RPC executable-dimension contract", () => {
     expect((brasilSql.match(/CREATE FUNCTION market_brasil_imports_filtered/g) ?? [])).toHaveLength(1);
   });
 
-  it("sends only parameter names accepted by the v162 canonical Brasil Importação RPC", () => {
+  it("sends only parameter names accepted by the v163 canonical Brasil Importação RPC", () => {
     const params = buildBrasilImportsFilteredRpcParams({
       p_dimension: "marca",
       p_ano_corte: 2025,
@@ -83,18 +83,32 @@ describe("filtered RPC executable-dimension contract", () => {
       p_filter5_val: "PREMIUM",
       p_filter6_dim: "continente",
       p_filter6_val: "EUROPA",
+      p_filter7_dim: "uva",
+      p_filter7_val: "CABERNET SAUVIGNON",
+      p_filter8_dim: "regiao",
+      p_filter8_val: "VALE CENTRAL",
+      p_filter9_dim: "subregiao",
+      p_filter9_val: "MAIPO",
+      p_filter10_dim: "formato_garrafa",
+      p_filter10_val: "750 ML",
     });
     const payloadKeys = Object.keys(params).sort();
     expect(payloadKeys).toEqual([
-      "p_ano_corte", "p_ano_fim", "p_dimension", "p_filter1_dim",
-      "p_filter1_val", "p_filter2_dim", "p_filter2_val", "p_filter3_dim",
-      "p_filter3_val", "p_filter4_dim", "p_filter4_val", "p_filter5_dim",
-      "p_filter5_val", "p_filter6_dim", "p_filter6_val", "p_mes_max", "p_mes_min", "p_preco_max_usd",
+       "p_ano_corte", "p_ano_fim", "p_dimension", "p_filter10_dim",
+       "p_filter10_val", "p_filter1_dim", "p_filter1_val", "p_filter2_dim",
+       "p_filter2_val", "p_filter3_dim", "p_filter3_val", "p_filter4_dim",
+       "p_filter4_val", "p_filter5_dim", "p_filter5_val", "p_filter6_dim",
+       "p_filter6_val", "p_filter7_dim", "p_filter7_val", "p_filter8_dim",
+       "p_filter8_val", "p_filter9_dim", "p_filter9_val", "p_mes_max", "p_mes_min", "p_preco_max_usd",
       "p_preco_min_usd", "p_produtos", "p_rank_by", "p_top_n",
     ]);
     for (const key of payloadKeys) {
       expect(brasilSql).toMatch(new RegExp(`\\b${key}\\b`));
     }
+  });
+
+  it("raises the price-range path to the same ten-filter limit", () => {
+    expect(brasilSql).toContain("EXIT WHEN filter_count >= 10;");
   });
 
   it("matches Global share dimensions and direction scope to the canonical migration", () => {

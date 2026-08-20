@@ -47,6 +47,7 @@ import {
   inferBrasilImportsPortfolioIntent,
   inferBrasilImportsNcmRankingIntent,
   formatIntentConfirmation,
+  getMarketQueryFilterLimit,
   getSupportedIntentDimensions,
   mergeMarketQueryIntentWithPrevious,
   normalizeIntentDimensionForRpc,
@@ -2020,7 +2021,7 @@ async function dispatchTool(
 
     if (toolName === "get_filtered_data") {
       const filters = ((toolArgs.filters as Array<{ dim: string; val: string }>) ?? [])
-        .slice(0, 6)
+        .slice(0, getMarketQueryFilterLimit(tableName))
         .map(filter => {
           const dim = normalizeIntentDimensionForRpc(filter.dim, tableName);
           const normalized = tableName === "market_brasil_imports"

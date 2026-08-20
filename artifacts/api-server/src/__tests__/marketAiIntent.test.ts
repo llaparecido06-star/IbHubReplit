@@ -151,22 +151,26 @@ describe("validateMarketQueryIntent", () => {
     }
   });
 
-  it("accepts up to six distinct Brasil Imports filters in one cross-column ranking", () => {
+  it("accepts up to ten distinct Brasil Imports filters in one cross-column ranking", () => {
     const result = validateMarketQueryIntent(ranking({
       dimension: "marca",
       filters: [
-        { dim: "pais_origem", val: "PORTUGAL" },
         { dim: "tipo", val: "TINTO" },
         { dim: "descricao_ncm", val: "VINHOS" },
         { dim: "segmento", val: "C" },
         { dim: "seg", val: "PREMIUM" },
         { dim: "continente", val: "EUROPA" },
+        { dim: "uva", val: "CABERNET SAUVIGNON" },
+        { dim: "regiao", val: "VALE CENTRAL" },
+        { dim: "subregiao", val: "MAIPO" },
+        { dim: "formato_garrafa", val: "750 ML" },
+        { dim: "distribuidor", val: "CANTU IMPORTADORA" },
       ],
     }), "market_brasil_imports");
 
     expect(result.status).toBe("ready");
     if (result.status !== "ready") return;
-    expect(result.intent.filters).toHaveLength(6);
+    expect(result.intent.filters).toHaveLength(10);
   });
 
   it("maps Global HTS aliases to the physical share dimensions", () => {
@@ -316,6 +320,63 @@ describe("validateMarketQueryIntent", () => {
     });
   });
 
+  it("maps sparkling wine wording from the sparkling-type column to NCM only", () => {
+    expect(normalizeBrasilImportsFilter("tipo_espumantes", "ESPUMANTE")).toEqual({
+      dim: "descricao_ncm",
+      val: "ESPUMANTES",
+    });
+    expect(normalizeBrasilImportsFilter("tipo_espumantes", "ESPUMANTES")).toEqual({
+      dim: "descricao_ncm",
+      val: "ESPUMANTES",
+    });
+    expect(normalizeBrasilImportsFilter("tipo_espumantes", "BRUT")).toEqual({
+      dim: "tipo_espumantes",
+      val: "BRUT",
+    });
+    expect(normalizeBrasilImportsFilter("tipo", "BRUT")).toEqual({
+      dim: "tipo_espumantes",
+      val: "BRUT",
+    });
+    expect(normalizeBrasilImportsFilter("tipo", "extra-brut")).toEqual({
+      dim: "tipo_espumantes",
+      val: "EXTRA-BRUT",
+    });
+  });
+
+  it("validates marcas de espumantes da Espanha with NCM instead of sparkling type", () => {
+    const result = validateMarketQueryIntent(ranking({
+      dimension: "marca",
+      filters: [
+        { dim: "pais_origem", val: "ESPANHA" },
+        { dim: "tipo_espumantes", val: "ESPUMANTE" },
+      ],
+    }), "market_brasil_imports");
+    expect(result).toMatchObject({
+      status: "ready",
+      intent: {
+        dimension: "marca",
+        filters: [
+          { dim: "pais_origem", val: "ESPANHA" },
+          { dim: "descricao_ncm", val: "ESPUMANTES" },
+        ],
+      },
+    });
+  });
+
+  it("validates brut as a sparkling-wine style, not the generic type", () => {
+    const result = validateMarketQueryIntent(ranking({
+      dimension: "marca",
+      filters: [{ dim: "tipo", val: "BRUT" }],
+    }), "market_brasil_imports");
+    expect(result).toMatchObject({
+      status: "ready",
+      intent: {
+        dimension: "marca",
+        filters: [{ dim: "tipo_espumantes", val: "BRUT" }],
+      },
+    });
+  });
+
   it("treats Todos as a UI sentinel instead of an NCM filter", () => {
     expect(normalizeMarketProductSelection(["Todos"])).toEqual([]);
     expect(normalizeMarketProductSelection(["Todos", "VINHOS"])).toEqual(["VINHOS"]);
@@ -395,7 +456,7 @@ describe("validateMarketQueryIntent", () => {
     expect((buildValidatedToolArgs(result.intent, "market_brasil_imports").filters as unknown[])).toHaveLength(6);
   });
 
-  it("asks which criteria to keep instead of truncating a seventh filter", () => {
+  it("asks which criteria to keep instead of truncating an eleventh Brasil Imports filter", () => {
     const result = validateMarketQueryIntent(ranking({
       filters: [
         { dim: "pais_origem", val: "Argentina" },
@@ -405,12 +466,16 @@ describe("validateMarketQueryIntent", () => {
         { dim: "continente", val: "AS" },
         { dim: "formato_garrafa", val: "0.75" },
         { dim: "distribuicao", val: "DISTRIBUIDOR" },
+        { dim: "marca", val: "RESERVA" },
+        { dim: "rotulo", val: "CLÁSSICO" },
+        { dim: "regiao", val: "MENDOZA" },
+        { dim: "subregiao", val: "LUJAN DE CUYO" },
       ],
     }), "market_brasil_imports");
 
     expect(result.status).toBe("clarify");
     if (result.status !== "clarify") return;
-    expect(result.message).toMatch(/até seis filtros/i);
+    expect(result.message).toMatch(/até 10 filtros/i);
   });
 
   it("blocks an unsupported dedicated-table dimension", () => {

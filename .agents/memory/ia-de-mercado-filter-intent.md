@@ -24,3 +24,11 @@ A coluna física `SUBREGIAO` não é uma taxonomia geográfica limpa: em alguns 
 **Why:** O modelo pode omitir filtros em follow-ups, RPCs genéricas podem ignorar chaves desconhecidas, um merge cego pode levar um recorte antigo para outro assunto ou combinar uma denominação com a dimensão errada, uma coluna ampla pode ocultar sub-regiões diferentes ou confundir geografia com estilo, e uma reformatação generativa pode mudar valores ou comparar um ano parcial com um ano completo. Todos produzem respostas plausíveis, porém incorretas.
 
 **How to apply:** Qualquer nova base, dimensão ou fluxo de ranking deve validar seu contrato contra a RPC real, rejeitar chaves não mapeadas e manter o merge de sessão server-side. Para agregações exatas, preserve os números e qualificadores de período emitidos pelo servidor; não os reescreva via modelo. Não mova o gate de créditos para antes do retorno de esclarecimento.
+
+## Capacidade de filtros por base
+
+Brasil Importação aceita até dez filtros independentes; as demais bases continuam no limite de seis até que as suas próprias RPCs sejam ampliadas.
+
+**Why:** Liberar dez filtros globalmente faria RPCs com assinaturas antigas ignorarem ou rejeitarem os critérios excedentes, produzindo recortes aparentemente válidos porém mais amplos.
+
+**How to apply:** O teto precisa ser decidido pelo contrato da base e validado antes da consulta. Qualquer expansão para outra base exige ampliar primeiro os parâmetros ou o executor SQL correspondente e depois atualizar esse limite.

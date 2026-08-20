@@ -63,6 +63,15 @@ export type MarketIntentValidation =
   | { status: "passthrough" }
   | { status: "clarify"; message: string };
 
+const DEFAULT_MARKET_QUERY_FILTER_LIMIT = 6;
+export const BRASIL_IMPORTS_QUERY_FILTER_LIMIT = 10;
+
+export function getMarketQueryFilterLimit(tableName: string): number {
+  return tableName === "market_brasil_imports"
+    ? BRASIL_IMPORTS_QUERY_FILTER_LIMIT
+    : DEFAULT_MARKET_QUERY_FILTER_LIMIT;
+}
+
 /**
  * The Brasil Imports `tipo` column stores only the wine color. "vinho branco"
  * is natural-language wording, not a literal value in that column; NCM keeps
@@ -104,8 +113,17 @@ export function normalizeBrasilImportsFilter(
   ) {
     return { dim: "descricao_ncm", val: "CHAMPANHA" };
   }
-  if (dim === "tipo" && /^(?:espumante|espumantes)$/.test(normalized)) {
+  if (
+    ["tipo", "tipo_espumantes"].includes(dim)
+    && /^(?:espumante|espumantes)$/.test(normalized)
+  ) {
     return { dim: "descricao_ncm", val: "ESPUMANTES" };
+  }
+  if (
+    ["tipo", "segmento"].includes(dim)
+    && /^(?:extra\s+brut|brut(?:\s+nature)?|nature|seco|meio\s+seco|demi\s+sec|doce|moscatel)$/.test(normalized)
+  ) {
+    return { dim: "tipo_espumantes", val: value.trim().toUpperCase() };
   }
   if (dim === "segmento" && /^(?:vinho|vinhos)?\s*(?:tinto|tintos|branco|brancos|rose|roses)$/.test(normalized)) {
     return { dim: "tipo", val: normalizeBrasilImportsTypeFilterValue(value) };
@@ -200,7 +218,7 @@ const COPY: Record<string, {
     couldNotValidate: "Não consegui validar com segurança todos os critérios da pergunta. Você pode informar o que deseja ranquear e quais filtros devo aplicar?",
     unsupported: "Este recorte usa um filtro que não existe nesta base",
     ambiguous: "Preciso confirmar um detalhe antes de consultar os dados",
-    tooMany: "Consigo combinar até seis filtros por consulta. Quais seis critérios devo manter?",
+    tooMany: "Consigo combinar até {limit} filtros por consulta. Quais {limit} critérios devo manter?",
     conflicting: "Há mais de um valor para o mesmo filtro e esta consulta não aceita essa combinação. Qual deles devo usar?",
     circular: "O item a ranquear também foi usado como filtro. Você quer listar outra dimensão dentro desse recorte?",
     sensitiveVolume: "Não posso ranquear empresas, produtores ou marcas por volume absoluto. Posso mostrar o ranking por market share de valor?",
@@ -213,7 +231,7 @@ const COPY: Record<string, {
     couldNotValidate: "I could not safely validate every criterion in the question. What should I rank, and which filters should I apply?",
     unsupported: "This request uses a filter that is not available in this database",
     ambiguous: "I need to confirm one detail before querying the data",
-    tooMany: "I can combine up to six filters per query. Which six criteria should I keep?",
+    tooMany: "I can combine up to {limit} filters per query. Which {limit} criteria should I keep?",
     conflicting: "There is more than one value for the same filter, and this query cannot combine them. Which one should I use?",
     circular: "The ranked item was also used as a filter. Do you want me to list a different dimension within this scope?",
     sensitiveVolume: "I cannot rank companies, producers, or brands by absolute volume. May I show the value market-share ranking instead?",
@@ -226,7 +244,7 @@ const COPY: Record<string, {
     couldNotValidate: "No pude validar con seguridad todos los criterios de la pregunta. ¿Qué desea clasificar y qué filtros debo aplicar?",
     unsupported: "Este recorte usa un filtro que no existe en esta base",
     ambiguous: "Necesito confirmar un detalle antes de consultar los datos",
-    tooMany: "Puedo combinar hasta seis filtros por consulta. ¿Qué seis criterios debo mantener?",
+    tooMany: "Puedo combinar hasta {limit} filtros por consulta. ¿Qué {limit} criterios debo mantener?",
     conflicting: "Hay más de un valor para el mismo filtro y esta consulta no acepta esa combinación. ¿Cuál debo usar?",
     circular: "El elemento a clasificar también se usó como filtro. ¿Quiere listar otra dimensión dentro de este recorte?",
     sensitiveVolume: "No puedo clasificar empresas, productores o marcas por volumen absoluto. ¿Puedo mostrar el ranking por cuota de valor?",
@@ -239,7 +257,7 @@ const COPY: Record<string, {
     couldNotValidate: "Je n’ai pas pu valider tous les critères avec suffisamment de certitude. Que souhaitez-vous classer et quels filtres dois-je appliquer ?",
     unsupported: "Ce périmètre utilise un filtre qui n’existe pas dans cette base",
     ambiguous: "Je dois confirmer un détail avant d’interroger les données",
-    tooMany: "Je peux combiner jusqu’à six filtres par requête. Quels sont les six critères à conserver ?",
+    tooMany: "Je peux combiner jusqu’à {limit} filtres par requête. Quels sont les {limit} critères à conserver ?",
     conflicting: "Plusieurs valeurs sont indiquées pour le même filtre et cette requête ne peut pas les combiner. Laquelle dois-je utiliser ?",
     circular: "L’élément à classer est aussi utilisé comme filtre. Voulez-vous lister une autre dimension dans ce périmètre ?",
     sensitiveVolume: "Je ne peux pas classer les entreprises, producteurs ou marques par volume absolu. Puis-je afficher le classement par part de valeur ?",
@@ -252,7 +270,7 @@ const COPY: Record<string, {
     couldNotValidate: "Non sono riuscito a validare con sicurezza tutti i criteri. Cosa devo classificare e quali filtri devo applicare?",
     unsupported: "Questo ambito usa un filtro non disponibile in questa base",
     ambiguous: "Devo confermare un dettaglio prima di interrogare i dati",
-    tooMany: "Posso combinare fino a sei filtri per query. Quali sei criteri devo mantenere?",
+    tooMany: "Posso combinare fino a {limit} filtri per query. Quali {limit} criteri devo mantenere?",
     conflicting: "Sono presenti più valori per lo stesso filtro e questa query non può combinarli. Quale devo usare?",
     circular: "L’elemento da classificare è stato usato anche come filtro. Vuoi elencare un’altra dimensione in questo ambito?",
     sensitiveVolume: "Non posso classificare aziende, produttori o marchi per volume assoluto. Posso mostrare la classifica per quota di valore?",
@@ -266,6 +284,10 @@ const COPY: Record<string, {
 function langKey(lang: string): keyof typeof COPY {
   const key = String(lang || "pt").toLowerCase().split("-")[0];
   return key in COPY ? key as keyof typeof COPY : "pt";
+}
+
+function tooManyFiltersMessage(copy: (typeof COPY)[keyof typeof COPY], limit: number): string {
+  return copy.tooMany.replaceAll("{limit}", String(limit));
 }
 
 function normalizeDim(raw: unknown, tableName: string, kind: "ranking" | "filter"): string {
@@ -807,7 +829,10 @@ export function validateMarketQueryIntent(
   }
 
   const rawFilters = Array.isArray(raw.filters) ? raw.filters : [];
-  if (rawFilters.length > 6) return { status: "clarify", message: copy.tooMany };
+  const filterLimit = getMarketQueryFilterLimit(tableName);
+  if (rawFilters.length > filterLimit) {
+    return { status: "clarify", message: tooManyFiltersMessage(copy, filterLimit) };
+  }
 
   const filters: MarketIntentFilter[] = [];
   const seen = new Map<string, string>();
@@ -993,7 +1018,7 @@ REGRAS:
 1. action="ranking" para top, principais, líderes, ranking, market share OU uma listagem de valores de uma dimensão. Exemplos obrigatórios: "Quais são as regiões de Portugal?" → dimension="regiao", filters=[{dim:"pais_origem",val:"PORTUGAL"}]. "Quais são as sub-regiões da França?" → dimension="subregiao", filters=[{dim:"pais_origem",val:"FRANCA"}]. "Ranking de vinhos italianos de Brunello" → dimension="rotulo", filters=[{dim:"pais_origem",val:"ITALIA"},{dim:"subregiao",val:"BRUNELLO"}]. Brunello, Chablis e Petit Chablis não são valores de tipo nem rótulos; são sub-regiões distintas. Na origem, a coluna SUBREGIAO é ampla e a descrição detalhada separa as linhas de Petit Chablis. "Quais são as regiões da Europa?" → dimension="regiao", filters=[{dim:"continente",val:"EUROPA"}]. Nunca reduza "sub-região" para "regiao".
 2. action="other" para tendências, comparações temporais, busca de uma entidade, período disponível ou perguntas informativas.
 3. action="clarify" se não for possível determinar com segurança o que ranquear, se houver conflito ou ambiguidade.
-4. Para ranking, retorne a dimensão e TODOS os filtros do pedido, no máximo seis. Nunca descarte um filtro.
+4. Para ranking, retorne a dimensão e TODOS os filtros do pedido, no máximo ${getMarketQueryFilterLimit(tableName)}. Nunca descarte um filtro.
 5. Em follow-up curto, preserve os filtros e a dimensão confirmados na conversa anterior; altere apenas o que o usuário modificar explicitamente. Uma pergunta que inicia um novo assunto ("Quais são os principais produtores do Chile?") começa um novo recorte mesmo sem dizer "nova consulta". "No geral" ou "sem filtro" limpa os filtros.
 6. Brasil Importação: marca = dimension "marca" (grupo comercial/produtor); rótulo/vinho/label = dimension "rotulo" (nome do produto); produtor/fabricante/vinícola/bodega/Catena Zapata = filtro "produtor"; importador brasileiro = "distribuidor".
 7. Bases EXP_: produtor/vinícola é "exportador". Bases IMP_: produtor estrangeiro é "fornecedor" e empresa compradora local é "importador".
@@ -1001,7 +1026,7 @@ REGRAS:
 9. Liste em unsupported_filters qualquer critério que não esteja em DIMENSÕES CANÔNICAS SUPORTADAS.
 10. confidence deve refletir a certeza entre 0 e 1. Não use ranking geral para escapar de dúvida ou filtro não suportado.
 11. ano, mes e mes_fim são período, não filtros. Retorne-os separadamente.
-12. Se houver mais de seis filtros explícitos, mantenha todos no JSON para o servidor pedir quais remover; não os trunque.
+12. Se houver mais de ${getMarketQueryFilterLimit(tableName)} filtros explícitos, mantenha todos no JSON para o servidor pedir quais remover; não os trunque.
 13. follow_up=true quando a pergunta depende do recorte anterior ("E em 2025?", "E da Espanha?", "What about Chile?"). O servidor herda o recorte anterior para continuações curtas, mas não para um novo pedido explícito com seus próprios filtros. Para reiniciar, o usuário também pode dizer explicitamente "nova consulta", "começar do zero" ou equivalente.
 14. clear_filters=true somente quando o usuário pedir explicitamente visão geral/sem filtros. clear_period=true somente quando pedir todos os períodos.
 15. remove_filter_dimensions lista dimensões que o usuário pediu explicitamente para retirar. Omitir um filtro nunca significa removê-lo.
