@@ -44,9 +44,11 @@ import {
   normalizeGeoValue,
   applyRetailQuestionConstraints,
   calculateRetailBrandAverages,
+  enforceRetailSkuVolumeOrder,
   isRetailRankableEntity,
   isRetailProductSalesRankingQuestion,
   shouldScanRetailProductRows,
+  sortRetailProductRows,
   isToolDataResult,
 } from "../routes/marketAi.js";
 import { BASE_PROFILE, buildBaseIntro, detectLangFromText } from "../lib/marketAiBaseInfo.js";
@@ -414,10 +416,32 @@ describe("Mode 2 — buildSystemPromptRetail (Brasil Retail)", () => {
     expect(isRetailProductSalesRankingQuestion("Quais as marcas mais vendidas entre R$30 e R$50?")).toBe(false);
   });
 
-  it("scans Retail product pages for exact ranges and price ordering", () => {
+  it("scans Retail product pages for exact ranges, price ordering, and SKU sales relevance", () => {
     expect(shouldScanRetailProductRows({ preco_min: 30, preco_max: 50 })).toBe(true);
     expect(shouldScanRetailProductRows({ order_by: "preco_asc" })).toBe(true);
+    expect(shouldScanRetailProductRows({ order_by: "volume_desc" })).toBe(true);
     expect(shouldScanRetailProductRows({})).toBe(false);
+  });
+
+  it("prioritizes a SKU's EAN variants by sales relevance unless price ordering was explicitly requested", () => {
+    const detailArgs: Record<string, unknown> = { descricao: "Vinho Exemplo", order_by: "preco_desc" };
+    enforceRetailSkuVolumeOrder(detailArgs, "Detalhe este SKU: Vinho Exemplo");
+    expect(detailArgs.order_by).toBe("volume_desc");
+
+    const expensiveFirstArgs: Record<string, unknown> = { descricao: "Vinho Exemplo" };
+    enforceRetailSkuVolumeOrder(expensiveFirstArgs, "Mostre os mais caros do Vinho Exemplo");
+    expect(expensiveFirstArgs.order_by).toBe("preco_desc");
+
+    const ordered = sortRetailProductRows([
+      { "CODIGO BARRA": "7890000000001", "GARRAFAS": "10", "PRECO RETAIL": "400,00" },
+      { "CODIGO BARRA": "7890000000002", "GARRAFAS": "90", "PRECO RETAIL": "40,00" },
+      { "CODIGO BARRA": "7890000000003", "GARRAFAS": "30", "PRECO RETAIL": "200,00" },
+    ], "volume_desc");
+    expect(ordered.map(row => row["CODIGO BARRA"])).toEqual([
+      "7890000000002",
+      "7890000000003",
+      "7890000000001",
+    ]);
   });
 
   it("calculates a named brand's Retail average weighted by bottles", () => {
@@ -433,8 +457,11 @@ describe("Mode 2 — buildSystemPromptRetail (Brasil Retail)", () => {
     expect(buildSystemPromptRetail("pt")).toContain('group_by="marca", marca="Los Haroldos"');
   });
 
-  it("does not present individual products as a sales ranking", () => {
-    expect(buildSystemPromptRetail("pt")).toContain("NÃO oferece ranking de vendas por produto individual");
+  it("prioritizes EANs by sales relevance when detailing a SKU, without exposing product sales", () => {
+    const prompt = buildSystemPromptRetail("pt");
+    expect(prompt).toContain('order_by="volume_desc"');
+    expect(prompt).toContain("priorizar EANs por relevância de vendas");
+    expect(prompt).toContain("não exponha a posição nem o volume absoluto de cada EAN");
   });
 });
 
