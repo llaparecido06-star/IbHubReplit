@@ -30,6 +30,7 @@ import {
   applyGlobalRankingDimensionConstraint,
   inferBrasilImportsRegionListingIntent,
   inferBrasilImportsWineRegionRankingIntent,
+  isBrasilImportsDenominationYearSeriesQuestion,
   normalizeGeoValue,
   applyRetailQuestionConstraints,
   calculateRetailBrandAverages,
@@ -111,6 +112,15 @@ describe("Brasil Importação — listagem de regiões", () => {
       { dim: "pais_origem", val: "FRANÇA" },
       { dim: "subregiao", val: "CHABLIS" },
     ]);
+  });
+
+  it("recognizes a yearly value and growth question for a denomination", () => {
+    expect(isBrasilImportsDenominationYearSeriesQuestion(
+      "Qual é o valor importado de chablis por ano e qual foi o crescimento?",
+    )).toBe(true);
+    expect(isBrasilImportsDenominationYearSeriesQuestion(
+      "Quero um ranking de vinhos franceses de Chablis",
+    )).toBe(false);
   });
 
   it("does not turn a different analytical region question into a static list", () => {

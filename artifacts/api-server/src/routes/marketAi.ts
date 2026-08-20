@@ -447,14 +447,14 @@ export function inferBrasilImportsRegionListingIntent(question: string): RawMark
   };
 }
 
-const BRASIL_IMPORTS_SUBREGION_TERMS: Array<{ pattern: RegExp; value: string }> = [
-  { pattern: /\bbrunello\b/i, value: "BRUNELLO" },
-  { pattern: /\bchablis\b/i, value: "CHABLIS" },
-  { pattern: /\bbarolo\b/i, value: "BAROLO" },
-  { pattern: /\bchianti\b/i, value: "CHIANTI" },
-  { pattern: /\bprosecco\b/i, value: "PROSECCO" },
-  { pattern: /\bmeursault\b/i, value: "MEURSAULT" },
-  { pattern: /\bbourgogne\b/i, value: "BOURGOGNE" },
+const BRASIL_IMPORTS_SUBREGION_TERMS: Array<{ pattern: RegExp; value: string; country: string }> = [
+  { pattern: /\bbrunello\b/i, value: "BRUNELLO", country: "ITÁLIA" },
+  { pattern: /\bchablis\b/i, value: "CHABLIS", country: "FRANÇA" },
+  { pattern: /\bbarolo\b/i, value: "BAROLO", country: "ITÁLIA" },
+  { pattern: /\bchianti\b/i, value: "CHIANTI", country: "ITÁLIA" },
+  { pattern: /\bprosecco\b/i, value: "PROSECCO", country: "ITÁLIA" },
+  { pattern: /\bmeursault\b/i, value: "MEURSAULT", country: "FRANÇA" },
+  { pattern: /\bbourgogne\b/i, value: "BOURGOGNE", country: "FRANÇA" },
 ];
 
 /**
@@ -469,7 +469,7 @@ export function inferBrasilImportsWineRegionRankingIntent(question: string): Raw
   const country = GEO_NAMES.find(geo => geo.aliases.some(alias => {
     const normalizedAlias = stripAccents(alias).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
     return normalizedAlias && normalizedQuestion.includes(` ${normalizedAlias} `);
-  }));
+  })) ?? GEO_NAMES.find(geo => geo.pt === term.country);
   if (!country) return null;
 
   return {
@@ -489,6 +489,12 @@ export function inferBrasilImportsWineRegionRankingIntent(question: string): Raw
     // `tipo=BRUNELLO`; those are invalid filters for these denominations.
     remove_filter_dimensions: ["tipo"],
   };
+}
+
+/** True when a named European denomination requires annual value/growth data. */
+export function isBrasilImportsDenominationYearSeriesQuestion(question: string): boolean {
+  return Boolean(inferBrasilImportsWineRegionRankingIntent(question))
+    && /\b(?:valor(?:\s+importado)?|por\s+ano|ano\s+a\s+ano|crescimento|cresceu|evolu[cç][aã]o|varia[cç][aã]o)\b/i.test(question);
 }
 
 // ── System Prompts ────────────────────────────────────────────────────────────
@@ -1997,6 +2003,91 @@ async function queryDedicatedTimeSeries(
     ? `\n(⚠️ Recorte filtrado por ${filterDim}="${filterVal}" — os share% são relativos a esse recorte, NÃO ao mercado total. Deixe isso claro ao usuário.)`
     : "";
   return `**Evolução anual por ${dim} (${years[0]}–${years[years.length - 1]}):**\n${lines.join("\n\n")}${nota}${notaFiltro}`;
+}
+
+/**
+ * Calculates annual FOB totals for a named European denomination. Dedicated
+ * filtered RPCs return shares and prices by entity, but do not expose the
+ * total FOB required for "valor importado por ano".
+ */
+async function queryBrasilImportsDenominationAnnualValue(
+  filters: Array<{ dim: string; val: string }>,
+  filtros: SessionFiltros,
+): Promise<string> {
+  const country = filters.find(filter => filter.dim === "pais_origem");
+  const subregion = filters.find(filter => filter.dim === "subregiao");
+  if (!country || !subregion) return unsupportedToolFilterMsg(["país de origem e sub-região"]);
+
+  const period = buildPeriodFilter(filtros);
+  const PAGE = 1000;
+  const MAX_ROWS = 50_000;
+  const yearly = new Map<number, { fob: number; c9l: number }>();
+  let offset = 0;
+
+  while (offset < MAX_ROWS) {
+    let query: any = supabaseAdmin
+      .from("market_brasil_imports" as any)
+      .select(`"ANO","FOB US$","C9L"`)
+      .order("ID", { ascending: true })
+      .range(offset, offset + PAGE - 1);
+
+    if (period.anoMin) query = query.gte("ANO", period.anoMin);
+    if (period.anoMax) query = query.lte("ANO", period.anoMax);
+    if (filtros.produtos?.length) query = query.in("DESCRICAO_NCM", filtros.produtos);
+    for (const filter of [country, subregion]) {
+      const column = mapDimToColumn(filter.dim, "market_brasil_imports");
+      const value = filter.dim === "pais_origem"
+        ? normalizeGeoValue(filter.val, "market_brasil_imports")
+        : filter.val;
+      if (column) query = query.ilike(`"${column}"`, `%${value}%`);
+    }
+
+    const { data, error } = await query;
+    if (error) return toolFailureMsg(error.message);
+    const rows = (data as any[] | null) ?? [];
+    for (const row of rows) {
+      const year = Number(row.ANO);
+      const fob = retailNum(row["FOB US$"]);
+      const c9l = retailNum(row.C9L);
+      if (!Number.isInteger(year) || !Number.isFinite(fob)) continue;
+      const total = yearly.get(year) ?? { fob: 0, c9l: 0 };
+      total.fob += fob;
+      total.c9l += Number.isFinite(c9l) ? c9l : 0;
+      yearly.set(year, total);
+    }
+
+    if (rows.length < PAGE) break;
+    offset += PAGE;
+  }
+
+  if (offset >= MAX_ROWS) return toolFailureMsg("A consulta anual excedeu o limite seguro de registros.");
+  const years = [...yearly.keys()].sort((a, b) => a - b);
+  if (!years.length) return emptyResultMsg();
+
+  const formatUsd = (value: number) => value >= 1_000_000
+    ? `US$ ${(value / 1_000_000).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} mi`
+    : `US$ ${value.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const currentYear = new Date().getFullYear();
+  const values = years.map(year => {
+    const total = yearly.get(year)!;
+    const price = total.c9l > 0 ? ` | preço médio ${formatUsd(total.fob / total.c9l)}/C9L` : "";
+    const partial = year === currentYear ? " (parcial — não comparar com ano completo)" : "";
+    return `• ${year}: ${formatUsd(total.fob)}${price}${partial}`;
+  });
+
+  const growth = years.slice(1)
+    .filter(year => year < currentYear)
+    .map(year => {
+      const previous = yearly.get(year - 1);
+      const current = yearly.get(year)!;
+      if (!previous || previous.fob <= 0) return null;
+      const pct = (current.fob / previous.fob - 1) * 100;
+      return `• ${year} vs. ${year - 1}: ${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%`;
+    })
+    .filter(Boolean);
+
+  return `**Valor FOB importado por ano — ${subregion.val} (${country.val}):**\n${values.join("\n")}` +
+    (growth.length ? `\n\n**Crescimento anual do valor FOB:**\n${growth.join("\n")}` : "");
 }
 
 async function queryFilteredData(tableName: string, args: any, filtros: SessionFiltros): Promise<string> {
@@ -3680,11 +3771,17 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
 
     if (validatedRankingIntent) {
       const exactArgs = buildValidatedToolArgs(validatedRankingIntent, tableName);
-      const toolResult = await dispatchTool("get_filtered_data", exactArgs, tableName, filtros, question);
+      const denominationYearSeries = tableName === "market_brasil_imports"
+        && isBrasilImportsDenominationYearSeriesQuestion(question);
+      const toolResult = denominationYearSeries
+        ? await queryBrasilImportsDenominationAnnualValue(validatedRankingIntent.filters, filtros)
+        : await dispatchTool("get_filtered_data", exactArgs, tableName, filtros, question);
       usedTools = true;
       toolReturnedData = isToolDataResult(toolResult);
 
-      const exactScope = formatIntentConfirmation(validatedRankingIntent, userLang);
+      const exactScope = denominationYearSeries
+        ? `🔎 **Entendimento validado:** valor FOB importado por ano e crescimento, com ${validatedRankingIntent.filters.map(filter => `${filter.dim === "pais_origem" ? "país de origem" : "sub-região"} = ${filter.val}`).join("; ")}.`
+        : formatIntentConfirmation(validatedRankingIntent, userLang);
       const completion = await openai.chat.completions.create({
         model:       "gpt-4o-mini",
         messages: [
