@@ -932,6 +932,8 @@ ${paretoCtx}
 
 ROTEAMENTO DE FERRAMENTAS:
 • Ranking/snapshot atual → get_global_rankings
+  - "quais países mais importam?" / "maiores importadores" → get_global_rankings(dimension="pais_base")
+  - "quais países mais exportam?" / "principais origens" → get_global_rankings(dimension="pais_origem")
 • Mercado de um país específico (snapshot) → get_market_data(pais_base=X, direcao=Y)
 • Evolução/tendência/crescimento/dinâmica/mudança mundial → get_global_time_series (sem pais_base)
 • Evolução/tendência/crescimento/dinâmica/mudança do mercado de UM país (ex: "importações do Brasil", "como mudou o mercado brasileiro", "quais países cresceram no Brasil") → get_global_time_series(pais_base="Brasil") — SEMPRE use pais_base nesse caso, NUNCA entities
@@ -1441,6 +1443,21 @@ export function applyRetailQuestionConstraints(
   }
 }
 
+/** Chooses the Global ranking dimension when the model omits an explicit choice. */
+export function applyGlobalRankingDimensionConstraint(
+  toolArgs: Record<string, unknown>,
+  question?: string,
+): void {
+  if (!question || toolArgs.dimension) return;
+  if (/\b(?:quem|quais?)\s+(?:pa[ií]ses?\s+)?(?:mais\s+)?importa(?:m|dor(?:es)?)?\b|\bmaiores?\s+importadores?\b|\bpa[ií]s(?:es)?[-\s]?base\b|\bimporta[cç][aã]o\b/i.test(question)) {
+    toolArgs.dimension = "pais_base";
+    return;
+  }
+  if (/\b(?:quem|quais?)\s+(?:pa[ií]ses?\s+)?(?:mais\s+)?exporta(?:m|dor(?:es)?)?\b|\bprincipais?\s+origens?\b|\bpa[ií]s(?:es)?\s+de\s+origem\b|\bexporta[cç][aã]o\b/i.test(question)) {
+    toolArgs.dimension = "pais_origem";
+  }
+}
+
 /**
  * In Brasil Importação, price means the FOB unit price in USD/C9L. Keep an
  * explicit range from the user's wording authoritative rather than relying on
@@ -1537,13 +1554,14 @@ const globalTools: OpenAI.Chat.ChatCompletionTool[] = [
     type: "function",
     function: {
       name: "get_global_rankings",
-      description: "Busca o ranking de países de origem por market share de volume (FOB) na base global. Use para 'quais países mais exportam', 'top origens', 'ranking por país'. Pode filtrar por país-base de análise e por ano.",
+      description: "Busca rankings globais por FOB. Use dimension='pais_base' para 'quais países mais importam' / 'maiores importadores' e dimension='pais_origem' para 'quais países mais exportam' / 'top origens'. pais_base só é um filtro de mercado quando dimension='pais_origem'.",
       parameters: {
         type: "object",
         properties: {
+          dimension:  { type: "string", enum: ["pais_base", "pais_origem"], description: "Dimensão do ranking: pais_base = países importadores; pais_origem = países exportadores/origens. Padrão: pais_origem." },
           ano:        { type: "integer", description: "Ano específico (omitir para acumulado)" },
-          pais_base:  { type: "string", description: "País de análise — perspectiva do mercado (ex: 'Brasil', 'EUA'). Omitir para visão mundial." },
-          top_n:      { type: "integer", description: "Quantas origens retornar (padrão 15)" },
+          pais_base:  { type: "string", description: "Filtro de mercado importador para um ranking de pais_origem (ex: 'Brasil', 'EUA'). Não usar ao ranquear pais_base." },
+          top_n:      { type: "integer", description: "Quantos países retornar (padrão 15)" },
         },
         required: [],
       },
@@ -1588,6 +1606,9 @@ async function dispatchTool(
     const period = buildPeriodFilter(filtros);
     if (tableName === "market_brasil_retail") {
       applyRetailQuestionConstraints(toolArgs, sourceQuestion);
+    }
+    if (tableName === "market_global" && toolName === "get_global_rankings") {
+      applyGlobalRankingDimensionConstraint(toolArgs, sourceQuestion);
     }
     if (tableName === "market_brasil_imports") {
       applyBrasilImportsPriceRangeConstraints(toolArgs, sourceQuestion);
@@ -2317,24 +2338,33 @@ async function queryRetailStats(args: any): Promise<string> {
 }
 
 async function queryGlobalRankings(args: any, filtros: SessionFiltros): Promise<string> {
-  const params: Record<string, unknown> = {};
-  if (filtros.direcao) params.p_direcao    = filtros.direcao.toUpperCase();
-  if (args.ano)        params.p_ano        = args.ano;
-  if (args.pais_base)  params.p_pais_base  = args.pais_base;
-  if (args.top_n)      params.p_top_n      = args.top_n;
-
-  let { data, error } = await supabaseAdmin.rpc("market_global_pareto", params);
-  if (!error && Array.isArray(data)) {
-    // Funde variantes de idioma do mesmo país (França/France) antes de exibir
-    const col = PARETO_COLUMNS["market_global"]?.entityCol;
-    if (col) {
-      const mapped = (data as any[]).map((r: any) => ({ ...r, entity: r.entity ?? r[col] }));
-      data = mergeCountryRows(mapped).map((r: any) => ({ ...r, [col]: r.entity })) as any;
-    }
+  const dimension = args.dimension === "pais_base" ? "pais_base" : "pais_origem";
+  const topN = Math.min(Math.max(Number(args.top_n) || 15, 1), 50);
+  // Ask for additional source-country rows before merging France/França,
+  // Italy/Itália etc. País-base values already use a single canonical spelling.
+  const fetchTopN = dimension === "pais_origem" ? Math.min(topN * 4, 100) : topN;
+  const params: Record<string, unknown> = {
+    p_dimension: dimension,
+    p_ano: args.ano ?? null,
+    p_mes: null,
+    p_mes_fim: null,
+    p_top_n: fetchTopN,
+    p_rank_by: "value",
+  };
+  if (dimension === "pais_origem" && args.pais_base) {
+    params.p_filter_dim_1 = "pais_base";
+    params.p_filter_val_1 = args.pais_base;
   }
+
+  const { data, error } = await supabaseAdmin.rpc("market_global_filtered", params);
   if (error) return toolFailureMsg(error.message);
   if (!data || (data as any[]).length === 0) return "Sem dados globais para os filtros selecionados.";
-  return formatParetoResult(data as any[], "market_global");
+
+  const rows = dimension === "pais_origem"
+    ? mergeCountryRows(data as any[]).slice(0, topN)
+    : (data as any[]).slice(0, topN);
+  const label = dimension === "pais_base" ? "países importadores (país-base)" : "países de origem/exportadores";
+  return `**Ranking global — ${label}:**\n${formatGenericResult(rows, dimension)}`;
 }
 
 async function queryGlobalTimeSeries(args: any, filtros: SessionFiltros): Promise<string> {
@@ -3385,7 +3415,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         const toolResults = await Promise.all(
           choice.message.tool_calls.map(async tc => {
             const fn = (tc as any).function;
-            const result = await dispatchTool(fn.name, JSON.parse(fn.arguments || "{}"), "market_global", filtros);
+            const result = await dispatchTool(fn.name, JSON.parse(fn.arguments || "{}"), "market_global", filtros, question);
             if (isToolDataResult(result)) toolReturnedData = true;
             return { role: "tool" as const, tool_call_id: tc.id, content: result };
           })

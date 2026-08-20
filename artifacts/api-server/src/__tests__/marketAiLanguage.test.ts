@@ -27,6 +27,7 @@ import {
   buildDedicatedCountrySystemPrompt,
   buildSystemPrompt,
   applyBrasilImportsPriceRangeConstraints,
+  applyGlobalRankingDimensionConstraint,
   applyRetailQuestionConstraints,
   calculateRetailBrandAverages,
   isRetailRankableEntity,
@@ -345,6 +346,20 @@ describe("Mode 3 — buildGlobalSystemPrompt (63-country global aggregate)", () 
   it("includes the paretoCtx string", () => {
     const prompt = buildGlobalSystemPrompt(PARETO, "pt");
     expect(prompt).toContain(PARETO);
+  });
+
+  it("distinguishes importing countries from countries of origin", () => {
+    const importers: Record<string, unknown> = {};
+    applyGlobalRankingDimensionConstraint(importers, "Quais países mais importam vinho?");
+    expect(importers.dimension).toBe("pais_base");
+
+    const exporters: Record<string, unknown> = {};
+    applyGlobalRankingDimensionConstraint(exporters, "Quais países mais exportam vinho?");
+    expect(exporters.dimension).toBe("pais_origem");
+
+    const prompt = buildGlobalSystemPrompt("", "pt");
+    expect(prompt).toContain('get_global_rankings(dimension="pais_base")');
+    expect(prompt).toContain('get_global_rankings(dimension="pais_origem")');
   });
 });
 
