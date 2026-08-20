@@ -82,7 +82,7 @@ function Toggle({ label, desc, value, onChange }: { label: string; desc?: string
 
 export default function MinhaContaPage() {
   const { t, i18n: i18nHook } = useTranslation();
-  const { session, profile, signOut, patchProfile } = useAuth();
+  const { session, profile, signOut, patchProfile, resetPassword } = useAuth();
   const [, setLocation] = useLocation();
   const width = useWindowWidth();
   const isMobile = width < 768;
@@ -508,8 +508,9 @@ export default function MinhaContaPage() {
             <button
               onClick={async () => {
                 if (!session?.user?.email) return;
-                await supabase.auth.resetPasswordForEmail(session.user.email, { redirectTo: `${window.location.origin}/redefinir-senha` });
-                alert(t("account_security_password_sent"));
+                const { error } = await resetPassword(session.user.email);
+                if (error) alert(error);
+                else alert(t("account_security_password_sent"));
               }}
               style={{ backgroundColor: NAVY, color: WHITE, fontWeight: 700, fontSize: 14, border: "none", borderRadius: 10, padding: "11px 24px", cursor: "pointer" }}
             >

@@ -331,13 +331,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const resetPassword = async (email: string) => {
     const base = window.location.origin;
     const basePath = import.meta.env.BASE_URL ?? "/";
-    // Route recovery through /auth/callback (already in Supabase allowlist for OAuth).
-    // We pass ?type=recovery so AuthCallbackPage can redirect to /redefinir-senha
-    // instead of /app after the PKCE code exchange.
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${base}${basePath}auth/callback?type=recovery`,
-    });
-    return { error: error?.message ?? null };
+    // Use the API's ibhub-branded Brevo email instead of Supabase's default
+    // "Supabase Auth" message. The API generates the same Supabase recovery
+    // link and only accepts safe ibhub redirect destinations.
+    try {
+      const response = await fetch("/api/auth/reset-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email,
+          redirectTo: `${base}${basePath}auth/callback?type=recovery`,
+        }),
+      });
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({})) as { error?: string };
+        return { error: body.error ?? "Erro ao enviar o e-mail." };
+      }
+      return { error: null };
+    } catch {
+      return { error: "Verifique sua conexão e tente novamente." };
+    }
   };
 
   const updatePassword = async (newPassword: string) => {

@@ -13,6 +13,43 @@ const supabaseAdmin = createClient(supabaseUrl, supabaseServiceRoleKey, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
 
+const DEFAULT_RECOVERY_REDIRECT = "ibhub://reset-password";
+const ALLOWED_WEB_RECOVERY_HOSTS = new Set([
+  "ibhub.com.br",
+  "www.ibhub.com.br",
+  "localhost",
+  "127.0.0.1",
+]);
+
+/**
+ * Only allow recovery links to return to ibhub. The endpoint is public, so
+ * accepting an arbitrary redirectTo would turn the email sender into an open
+ * redirector.
+ */
+export function sanitizeRecoveryRedirect(value: unknown): string {
+  if (typeof value !== "string" || !value.trim()) return DEFAULT_RECOVERY_REDIRECT;
+
+  const candidate = value.trim();
+  if (candidate === DEFAULT_RECOVERY_REDIRECT) return candidate;
+
+  try {
+    const url = new URL(candidate);
+    const isAllowedWebHost =
+      (url.protocol === "https:" && ALLOWED_WEB_RECOVERY_HOSTS.has(url.hostname)) ||
+      (url.protocol === "http:" && (url.hostname === "localhost" || url.hostname === "127.0.0.1"));
+    const isAllowedDeepLink =
+      url.protocol === "ibhub:" && url.hostname === "" && url.pathname === "/reset-password";
+
+    if ((isAllowedWebHost || isAllowedDeepLink) && url.pathname.endsWith("/auth/callback")) {
+      return url.toString();
+    }
+  } catch {
+    // Invalid or unsupported destinations use the safe mobile default below.
+  }
+
+  return DEFAULT_RECOVERY_REDIRECT;
+}
+
 /**
  * POST /auth/reset-password
  *
@@ -28,19 +65,20 @@ const supabaseAdmin = createClient(supabaseUrl, supabaseServiceRoleKey, {
  * address exists in the system (prevents user enumeration).
  */
 router.post("/auth/reset-password", async (req: Request, res: Response): Promise<void> => {
-  const { email } = req.body as { email?: string };
+  const { email, redirectTo } = req.body as { email?: string; redirectTo?: string };
   if (!email || typeof email !== "string" || !email.includes("@")) {
     res.status(400).json({ error: "E-mail inválido." });
     return;
   }
 
   try {
+    const safeRedirectTo = sanitizeRecoveryRedirect(redirectTo);
     // Generate the recovery link. The redirectTo must match a scheme the
-    // app can intercept: ibhub://reset-password (defined in app.json scheme).
+    // app can intercept: ibhub://reset-password or the web auth callback.
     const { data, error } = await supabaseAdmin.auth.admin.generateLink({
       type: "recovery",
       email: email.trim().toLowerCase(),
-      options: { redirectTo: "ibhub://reset-password" },
+      options: { redirectTo: safeRedirectTo },
     });
 
     if (error || !data?.properties?.action_link) {
@@ -56,10 +94,10 @@ router.post("/auth/reset-password", async (req: Request, res: Response): Promise
     const brevo = getBrevoClient();
     if (!brevo) {
       logger.warn({ email }, "auth/reset-password: Brevo not configured, falling back to Supabase email");
-      // Fallback: let Supabase send the email (may hit rate limits)
-      await supabaseAdmin.auth.admin.generateLink({
-        type: "recovery",
-        email: email.trim().toLowerCase(),
+      // Preserve delivery while the branded sender is being configured. This
+      // intentionally uses Supabase's template as a temporary fallback.
+      await supabaseAdmin.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+        redirectTo: safeRedirectTo,
       });
       res.json({ success: true });
       return;
