@@ -420,8 +420,12 @@ export function normalizeGeoValue(val: string, tableName: string): string {
 export function inferBrasilImportsRegionListingIntent(question: string): RawMarketQueryIntent | null {
   const normalizedQuestion = ` ${stripAccents(question).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ")} `;
   const asksForList = /\b(?:quais?|liste|listar|mostre|mostrar)\b/.test(normalizedQuestion);
-  const asksForSubregions = /\bsub\s+regi(?:ao|oes)\b/.test(normalizedQuestion);
-  const asksForRegions = /\bregi(?:ao|oes)\b/.test(normalizedQuestion);
+  // After punctuation is normalized, users can write sub-região, sub região,
+  // or subregião. All three must map to the physical SUBREGIAO dimension.
+  const asksForSubregions = normalizedQuestion.includes(" subregiao ")
+    || normalizedQuestion.includes(" subregioes ")
+    || /\bsub\s+regi(?:ao|oes)\b/.test(normalizedQuestion);
+  const asksForRegions = asksForSubregions || /\bregi(?:ao|oes)\b/.test(normalizedQuestion);
   if (!asksForList || !asksForRegions) return null;
   const dimension = asksForSubregions ? "subregiao" : "regiao";
 
@@ -1860,7 +1864,16 @@ async function dispatchTool(
           if (toolArgs.pais_origem) { params.p_filter_dim_1 = "pais_origem"; params.p_filter_val_1 = toolArgs.pais_origem; }
         }
         const { data, error } = await supabaseAdmin.rpc(dedRpc, params);
-        if (error) return toolFailureMsg(error.message);
+        if (error) {
+          if (tableName === "market_brasil_imports" && isBrasilImportsFilteredRpcUnavailable(error)) {
+            return await queryBrasilImportsDirectRanking(
+              { ...toolArgs, dimension: requestedDim, top_n: 20 },
+              filtros,
+              toolArgs.pais_origem ? [{ dim: "pais_origem", val: String(toolArgs.pais_origem) }] : [],
+            );
+          }
+          return toolFailureMsg(error.message);
+        }
         if (!data || (data as any[]).length === 0) return emptyResultMsg();
         const rows0 = tableName === "market_global" && /pais/i.test(String(requestedDim))
           ? mergeCountryRows(data as any[]) : (data as any[]);
@@ -1964,7 +1977,16 @@ async function dispatchTool(
             filters,
           );
         }
-        if (error) return toolFailureMsg(error.message);
+        if (error) {
+          if (tableName === "market_brasil_imports" && isBrasilImportsFilteredRpcUnavailable(error)) {
+            return await queryBrasilImportsDirectRanking(
+              { ...toolArgs, dimension: requestedDim, filters },
+              filtros,
+              filters,
+            );
+          }
+          return toolFailureMsg(error.message);
+        }
         if (!data || (data as any[]).length === 0) return emptyResultMsg();
         // Use the original toolArgs.dimension as label — pre-normalization name
         // (e.g. "produtor" not "marca") so the model sees the right context.
@@ -2030,6 +2052,18 @@ export function buildBrasilImportsFilteredRpcParams(
     p_preco_min_usd: null,
     p_preco_max_usd: null,
   };
+}
+
+/**
+ * A deployed database can temporarily lack the ranking RPC (or its schema cache
+ * can still expose an older signature). The data table remains authoritative, so
+ * callers can use the direct, paginated fallback instead of sending this error
+ * back into the model's tool loop.
+ */
+export function isBrasilImportsFilteredRpcUnavailable(error: unknown): boolean {
+  const candidate = error as { code?: unknown; message?: unknown } | null;
+  return candidate?.code === "PGRST202"
+    || /could not find the function\s+public\.market_brasil_imports_filtered/i.test(String(candidate?.message ?? ""));
 }
 
 // Série anual para bases com RPC dedicada: chama a RPC filtrada uma vez por
@@ -2380,6 +2414,75 @@ async function queryFilteredData(tableName: string, args: any, filtros: SessionF
   if (error) return toolFailureMsg(error.message);
   if (!data || (data as any[]).length === 0) return emptyResultMsg();
   return formatGenericResult(data as any[], args.dimension ?? "resultado");
+}
+
+/**
+ * Fallback for Brasil Importação while market_brasil_imports_filtered is absent
+ * or its PostgREST schema cache is stale. It preserves the validated filters,
+ * aggregates every matching row, and returns the same ranking shape as the RPC.
+ */
+async function queryBrasilImportsDirectRanking(
+  args: any,
+  filtros: SessionFiltros,
+  filters: Array<{ dim: string; val: string }>,
+): Promise<string> {
+  const dimension = normalizeIntentDimensionForRpc(String(args.dimension ?? "rotulo"), "market_brasil_imports");
+  const entityColumn = mapDimToColumn(dimension, "market_brasil_imports");
+  if (!entityColumn) return unsupportedToolFilterMsg([dimension]);
+
+  const period = buildPeriodFilter(filtros);
+  const groups = new Map<string, { fob: number; c9l: number }>();
+  const PAGE = 1000;
+  const MAX_ROWS = 50_000;
+  let offset = 0;
+
+  while (offset < MAX_ROWS) {
+    let query: any = supabaseAdmin
+      .from("market_brasil_imports" as any)
+      .select(`"ID","${entityColumn}","FOB US$","C9L"`)
+      .order("ID", { ascending: true })
+      .range(offset, offset + PAGE - 1);
+
+    if (args.ano != null) query = query.eq("ANO", args.ano);
+    else if (period.anoMin) query = query.gte("ANO", period.anoMin);
+    if (args.ano == null && period.anoMax) query = query.lte("ANO", period.anoMax);
+    if (filtros.produtos?.length) query = query.in("DESCRICAO_NCM", filtros.produtos);
+
+    for (const filter of filters) {
+      const column = mapDimToColumn(filter.dim, "market_brasil_imports");
+      if (!column) return unsupportedToolFilterMsg([filter.dim]);
+      query = applyBrasilImportsSubregionConstraint(query, filter.dim, filter.val, column);
+    }
+
+    const { data, error } = await query;
+    if (error) return toolFailureMsg(error.message);
+    const rows = (data as any[] | null) ?? [];
+    for (const row of rows) {
+      const entity = String(row[entityColumn] ?? "").trim().replace(/\s+/g, " ") || "Outros (sem especificação)";
+      const group = groups.get(entity) ?? { fob: 0, c9l: 0 };
+      group.fob += retailNum(row["FOB US$"]);
+      group.c9l += retailNum(row.C9L);
+      groups.set(entity, group);
+    }
+    if (rows.length < PAGE) break;
+    offset += PAGE;
+  }
+
+  if (offset >= MAX_ROWS) return toolFailureMsg("A consulta excedeu o limite seguro de registros.");
+  const rankByVolume = String(args.rank_by ?? "value").toLowerCase() === "volume";
+  const total = [...groups.values()].reduce((sum, group) => sum + (rankByVolume ? group.c9l : group.fob), 0);
+  if (!(total > 0)) return emptyResultMsg();
+
+  const rows = [...groups.entries()]
+    .map(([entity, group]) => ({
+      entity,
+      share_pct: (rankByVolume ? group.c9l : group.fob) / total * 100,
+      avg_price_c9l: group.c9l > 0 ? group.fob / group.c9l : null,
+      volume_cx9l: group.c9l,
+    }))
+    .sort((a, b) => b.share_pct - a.share_pct)
+    .slice(0, Number(args.top_n) || 15);
+  return formatGenericResult(rows, dimension);
 }
 
 /**
@@ -3366,9 +3469,8 @@ export function isToolDataResult(result: string): boolean {
 function mapDimToColumn(dim: string, tableName: string): string | null {
   const isBrasil = tableName === "market_brasil_imports";
   const MAP: Record<string, string> = {
-    // brasil: "marca" e "rotulo" ambos → MARCA COMPLETA (o que o consumidor vê)
-    // "produtor" → MARCA RELATORIO (exportador/produtor no país de origem)
-    marca:          isBrasil ? "MARCA COMPLETA"        : "marca_completa",
+    // Brasil Importação separates commercial brands from consumer labels.
+    marca:          isBrasil ? "MARCA RELATORIO"       : "marca_completa",
     rotulo:         isBrasil ? "MARCA COMPLETA"        : "marca_completa",
     produtor:       isBrasil ? "MARCA RELATORIO"       : "marca_completa",
     tipo:           PRODUCT_COLUMN[tableName]          ?? "tipo",

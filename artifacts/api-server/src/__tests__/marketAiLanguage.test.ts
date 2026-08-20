@@ -35,6 +35,7 @@ import {
   buildGlobalCountryTimeSeriesRpcParams,
   canonicalGlobalDirection,
   buildBrasilImportsFilteredRpcParams,
+  isBrasilImportsFilteredRpcUnavailable,
   inferBrasilImportsRegionListingIntent,
   inferBrasilImportsWineRegionRankingIntent,
   isBrasilImportsDenominationYearSeriesQuestion,
@@ -80,6 +81,22 @@ describe("Brasil Importação — listagem de regiões", () => {
       filters: [{ dim: "pais_origem", val: "FRANÇA" }],
     });
     expect(normalizeGeoValue("France", "market_brasil_imports")).toBe("FRANCA");
+  });
+
+  it("recognizes Italy regions and Portugal subregions even when subregião is written together", () => {
+    expect(inferBrasilImportsRegionListingIntent("Quais são as regiões da Itália?")).toMatchObject({
+      dimension: "regiao",
+      filters: [{ dim: "pais_origem", val: "ITÁLIA" }],
+    });
+    expect(inferBrasilImportsRegionListingIntent("Quais são as subregiões de Portugal?")).toMatchObject({
+      dimension: "subregiao",
+      filters: [{ dim: "pais_origem", val: "PORTUGAL" }],
+    });
+  });
+
+  it("detects a missing Brasil Importação ranking RPC without treating other query failures as retryable", () => {
+    expect(isBrasilImportsFilteredRpcUnavailable({ code: "PGRST202" })).toBe(true);
+    expect(isBrasilImportsFilteredRpcUnavailable({ code: "42501", message: "permission denied" })).toBe(false);
   });
 
   it("maps Brunello and Chablis from the invalid type filter to sub-region", () => {
