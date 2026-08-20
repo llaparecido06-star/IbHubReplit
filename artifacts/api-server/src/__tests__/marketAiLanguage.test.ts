@@ -32,12 +32,13 @@ import {
   inferBrasilImportsWineRegionRankingIntent,
   isBrasilImportsDenominationYearSeriesQuestion,
   isBrasilImportsDenominationVolumeQuestion,
+  logicalBrasilImportsSubregion,
   normalizeGeoValue,
   applyRetailQuestionConstraints,
   calculateRetailBrandAverages,
   isRetailRankableEntity,
 } from "../routes/marketAi.js";
-import { BASE_PROFILE, detectLangFromText } from "../lib/marketAiBaseInfo.js";
+import { BASE_PROFILE, buildBaseIntro, detectLangFromText } from "../lib/marketAiBaseInfo.js";
 import {
   buildIntentInterpreterPrompt,
   mergeMarketQueryIntentWithPrevious,
@@ -139,6 +140,21 @@ describe("Brasil Importação — listagem de regiões", () => {
       { dim: "subregiao", val: "PETIT CHABLIS" },
     ]);
     expect(isBrasilImportsDenominationYearSeriesQuestion("E o volume de Petit Chablis?")).toBe(true);
+  });
+
+  it("splits Petit Chablis only when the physical row is under Chablis", () => {
+    expect(logicalBrasilImportsSubregion(
+      "CHABLIS",
+      "VINHO FINO BRANCO SECO — AOC PETIT CHABLIS",
+    )).toBe("PETIT CHABLIS");
+    expect(logicalBrasilImportsSubregion(
+      "CHABLIS",
+      "VINHO FINO BRANCO SECO — AOC CHABLIS",
+    )).toBe("CHABLIS");
+    expect(logicalBrasilImportsSubregion(
+      "MEURSAULT",
+      "VINHO FINO BRANCO SECO — AOC PETIT CHABLIS",
+    )).toBe("MEURSAULT");
   });
 
   it("recognizes a yearly value and growth question for a denomination", () => {
@@ -410,6 +426,17 @@ describe("Brasil Importação — faixa FOB em dólares", () => {
 });
 
 describe("Brasil Importação — unidade C9L", () => {
+  it("does not show the technical C9L explanation in the base welcome card", () => {
+    const intro = buildBaseIntro("market_brasil_imports", "Brasil · Importação", {
+      anoMin: 2024,
+      anoMax: 2026,
+      ultimoMes: null,
+      ultimoMesNome: null,
+    });
+    expect(intro).not.toContain("C9L (ou CX9L) é a unidade-padrão");
+    expect(intro).toContain("caixas equivalentes de 9 litros (C9L)");
+  });
+
   it("defines C9L as a 9-liter equivalent case in the response prompt", () => {
     const prompt = buildSystemPrompt({ pais: "Brasil", direcao: "importacao" }, "", "market_brasil_imports");
     expect(prompt).toContain("caixa equivalente a 9 litros");

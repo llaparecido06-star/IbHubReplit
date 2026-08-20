@@ -1812,6 +1812,14 @@ async function dispatchTool(
           dim: normalizeIntentDimensionForRpc(filter.dim, tableName),
           val: filter.val,
         }));
+      const requestedDim = normalizeIntentDimensionForRpc(String(toolArgs.dimension ?? "rotulo"), tableName);
+      if (tableName === "market_brasil_imports" && requestedDim === "subregiao") {
+        return await queryBrasilImportsSplitChablisRanking(
+          { ...toolArgs, dimension: requestedDim, filters },
+          filtros,
+          filters,
+        );
+      }
       if (
         tableName === "market_brasil_imports"
         && filters.some(filter => filter.dim === "subregiao" && isSplitChablisSubregion(filter.val))
@@ -1825,7 +1833,6 @@ async function dispatchTool(
       const dedRpc = DEDICATED_FILTERED_RPC[tableName];
       if (dedRpc) {
         const supportedRpcDims = new Set(FILTERED_RPC_DIMENSIONS[tableName] ?? []);
-        const requestedDim = normalizeIntentDimensionForRpc(String(toolArgs.dimension ?? "rotulo"), tableName);
         const unsupported = [
           ...(supportedRpcDims.has(requestedDim) ? [] : [requestedDim]),
           ...filters.filter(filter => !supportedRpcDims.has(filter.dim)).map(filter => filter.dim),
@@ -2122,6 +2129,14 @@ function isSplitChablisSubregion(value: string): boolean {
   return normalized === "CHABLIS" || normalized === "PETIT CHABLIS";
 }
 
+export function logicalBrasilImportsSubregion(physicalSubregion: string, description: string): string {
+  const physical = physicalSubregion.trim().toUpperCase();
+  if (physical === "CHABLIS" && /\bPETIT\s+CHABLIS\b/i.test(description)) {
+    return "PETIT CHABLIS";
+  }
+  return physical;
+}
+
 /**
  * The source stores both Chablis appellations as SUBREGIAO=CHABLIS. The
  * detailed customs description is therefore the authoritative discriminator
@@ -2159,7 +2174,11 @@ async function queryBrasilImportsSplitChablisRanking(
   while (offset < MAX_ROWS) {
     let query: any = supabaseAdmin
       .from("market_brasil_imports" as any)
-      .select(`"${entityColumn}","FOB US$","C9L"`)
+      .select(
+        entityColumn === "SUBREGIAO"
+          ? `"${entityColumn}","DESCRICAO DETALHADA DO PRODUTO","FOB US$","C9L"`
+          : `"${entityColumn}","FOB US$","C9L"`,
+      )
       .order("ID", { ascending: true })
       .range(offset, offset + PAGE - 1);
 
@@ -2182,8 +2201,11 @@ async function queryBrasilImportsSplitChablisRanking(
     if (error) return toolFailureMsg(error.message);
     const rows = (data as any[] | null) ?? [];
     for (const row of rows) {
-      const entity = String(row[entityColumn] ?? "").trim();
-      if (!entity) continue;
+      const rawEntity = String(row[entityColumn] ?? "").trim();
+      const entity = dimension === "subregiao"
+        ? logicalBrasilImportsSubregion(rawEntity, String(row["DESCRICAO DETALHADA DO PRODUTO"] ?? ""))
+        : rawEntity;
+      if (!entity || entity === "-") continue;
       const totals = groups.get(entity) ?? { fob: 0, c9l: 0 };
       totals.fob += retailNum(row["FOB US$"]);
       totals.c9l += retailNum(row.C9L);

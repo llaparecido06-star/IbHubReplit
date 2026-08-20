@@ -206,7 +206,7 @@ export default function Registration() {
 
           {/* App Store badge */}
           <a
-            href="https://apps.apple.com/us/app/ibhub-a-rede-do-vinho/id6764379485"
+            href="https://apps.apple.com/br/app/ibhub-a-rede-do-vinho/id6764379485"
             target="_blank"
             rel="noopener noreferrer"
             style={{
@@ -625,7 +625,7 @@ export default function Registration() {
         </p>
         <div style={{ display: "flex", justifyContent: "center" }}>
           <a
-            href="https://apps.apple.com/us/app/ibhub-a-rede-do-vinho/id6764379485"
+            href="https://apps.apple.com/br/app/ibhub-a-rede-do-vinho/id6764379485"
             target="_blank"
             rel="noopener noreferrer"
             style={{
