@@ -1,5 +1,5 @@
 import { BASE_PROFILE } from "./marketAiBaseInfo.js";
-import { FILTERED_RPC_DIMENSIONS, FILTERED_RPC_MONTH_TABLES } from "./marketAiRouter.js";
+import { FILTERED_RPC_DIMENSIONS, FILTERED_RPC_MONTH_TABLES, getTradePriceInfo } from "./marketAiRouter.js";
 
 export interface MarketIntentFilter {
   dim: string;
@@ -23,6 +23,8 @@ export interface RawMarketQueryIntent {
   clear_filters?: boolean;
   clear_period?: boolean;
   remove_filter_dimensions?: string[];
+  preco_min_usd?: number | null;
+  preco_max_usd?: number | null;
 }
 
 export interface ValidatedRankingIntent {
@@ -34,6 +36,8 @@ export interface ValidatedRankingIntent {
   mes?: number;
   mes_fim?: number;
   top_n: number;
+  preco_min_usd?: number;
+  preco_max_usd?: number;
 }
 
 export type MarketIntentValidation =
@@ -241,6 +245,44 @@ function validInt(raw: unknown, min: number, max: number): number | undefined {
   return Number.isInteger(value) && value >= min && value <= max ? value : undefined;
 }
 
+function validPrice(raw: unknown): number | undefined {
+  if (raw == null || raw === "") return undefined;
+  const value = Number(raw);
+  return Number.isFinite(value) && value >= 0 && value <= 1_000_000 ? value : undefined;
+}
+
+/**
+ * Finds an explicit USD unit-price interval without trusting model output.
+ * A currency cue is required unless the user explicitly calls it a price
+ * range, preventing years and generic numerical rankings from becoming price
+ * filters.
+ */
+export function extractRequestedUsdPriceRange(question: string): { min: number; max: number } | null {
+  if (!question || /\br\$\s*\d/i.test(question)) return null;
+  const mentionsUsd = /\b(?:us\s*\$|usd\b|d[oó]lares?\b|dollars?\b)/i.test(question);
+  const mentionsPrice = /\b(?:faixa\s+de\s+)?pre[çc]o|valor\s+por\s+(?:caixa|c9l|cx9l)|custo\b/i.test(question);
+  if (!mentionsUsd && !mentionsPrice) return null;
+  const match = question.match(
+    /(?:entre|de)\s*(?:us\s*\$\s*|usd\s*)?([\d.,]+)\s*(?:d[oó]lares?\s*)?(?:e|a|até|[-–—])\s*(?:us\s*\$\s*|usd\s*)?([\d.,]+)(?:\s*(?:us\s*\$|usd|d[oó]lares?|dollars?))?/i,
+  );
+  if (!match) return null;
+  const parse = (value: string) => {
+    const normalized = value.replace(/\s/g, "");
+    if (normalized.includes(",") && normalized.includes(".")) {
+      return Number(normalized.replace(/\./g, "").replace(",", "."));
+    }
+    const dots = normalized.split(".");
+    return Number(dots.length > 2
+      ? `${dots.slice(0, -1).join("")}.${dots.at(-1)}`
+      : normalized.replace(",", "."));
+  };
+  const min = parse(match[1]);
+  const max = parse(match[2]);
+  return Number.isFinite(min) && Number.isFinite(max) && min >= 0 && min <= max && max <= 1_000_000
+    ? { min, max }
+    : null;
+}
+
 export function getSupportedIntentDimensions(tableName: string): string[] {
   const rpcDimensions = new Set(FILTERED_RPC_DIMENSIONS[tableName] ?? []);
   return (BASE_PROFILE[tableName]?.queryDimensions ?? [])
@@ -342,6 +384,7 @@ export function mergeMarketQueryIntentWithPrevious(
   }
 
   const clearFilters = Boolean(effectiveRaw.clear_filters) || inferredClearFilters(question);
+  const explicitPriceRange = extractRequestedUsdPriceRange(question);
   const removed = new Set((effectiveRaw.remove_filter_dimensions ?? []).map(dim => normalizeDim(dim, tableName, "filter")));
   const merged = new Map<string, MarketIntentFilter>();
 
@@ -364,6 +407,8 @@ export function mergeMarketQueryIntentWithPrevious(
     mes: effectiveRaw.clear_period ? null : (effectiveRaw.mes ?? previous.mes ?? null),
     mes_fim: effectiveRaw.clear_period ? null : (effectiveRaw.mes_fim ?? previous.mes_fim ?? null),
     top_n: effectiveRaw.top_n ?? previous.top_n,
+    preco_min_usd: explicitPriceRange?.min ?? effectiveRaw.preco_min_usd ?? previous.preco_min_usd ?? null,
+    preco_max_usd: explicitPriceRange?.max ?? effectiveRaw.preco_max_usd ?? previous.preco_max_usd ?? null,
   };
 }
 
@@ -457,6 +502,17 @@ export function validateMarketQueryIntent(
 
   const mes = validInt(raw.mes, 1, 12);
   const mesFim = validInt(raw.mes_fim, 1, 12) ?? mes;
+  const precoMin = validPrice(raw.preco_min_usd);
+  const precoMax = validPrice(raw.preco_max_usd);
+  if ((raw.preco_min_usd != null || raw.preco_max_usd != null) && (precoMin == null || precoMax == null || precoMin > precoMax)) {
+    return { status: "clarify", message: `${copy.ambiguous}: informe uma faixa de preço válida, com mínimo e máximo.` };
+  }
+  if (precoMin != null && !getTradePriceInfo(tableName)) {
+    return {
+      status: "clarify",
+      message: `${copy.unsupported}: faixa exata de preço. Esta base não possui preço e volume suficientes para esse recorte.`,
+    };
+  }
 
   return {
     status: "ready",
@@ -469,6 +525,8 @@ export function validateMarketQueryIntent(
       mes,
       mes_fim: mesFim,
       top_n: validInt(raw.top_n, 1, 20) ?? 15,
+      preco_min_usd: precoMin,
+      preco_max_usd: precoMax,
     },
   };
 }
@@ -489,6 +547,8 @@ export function buildValidatedToolArgs(intent: ValidatedRankingIntent, tableName
     mes: intent.mes,
     mes_fim: intent.mes_fim,
     top_n: intent.top_n,
+    preco_min_usd: intent.preco_min_usd,
+    preco_max_usd: intent.preco_max_usd,
   };
 }
 
@@ -524,6 +584,9 @@ export function formatIntentConfirmation(intent: ValidatedRankingIntent, lang = 
       : String(intent.mes));
   }
   if (periodParts.length) details.push(`${copy.period} = ${periodParts.join("/")}`);
+  if (intent.preco_min_usd != null && intent.preco_max_usd != null) {
+    details.push(`faixa de preço = US$ ${intent.preco_min_usd}–${intent.preco_max_usd}/C9L`);
+  }
 
   return `${copy.prefix} ${copy.ranking} ${ranking}${details.length ? `, ${copy.with} ${details.join("; ")}` : ""}.`;
 }
@@ -536,6 +599,11 @@ export function buildIntentInterpreterPrompt(tableName: string, lang = "pt"): st
     : tableName === "wine_imports"
       ? '16. Esta é uma base de catálogo, sem preço ou volume. C9L/CX9L não é uma unidade disponível e não deve ser tratado como filtro, dimensão ou sinônimo de volume.'
     : '16. C9L/CX9L significa caixa equivalente a 9 litros. Em ranking pedido "por C9L", "por CX9L", "por caixas de 9 litros" ou "em volume", use rank_by="volume"; não trate C9L como filtro ou dimensão.';
+  const priceRangeRule = getTradePriceInfo(tableName)
+    ? `17. Para uma faixa numérica explícita em US$ por C9L (ex.: US$53–61), retorne preco_min_usd e preco_max_usd. Preserve ambos em follow-ups, a menos que o usuário peça outra faixa. Nunca converta essa faixa para segmento. ${getTradePriceInfo(tableName)?.metric === "CIF" ? "Nesta base, o preço é CIF/C9L, não FOB." : "Nesta base, o preço é FOB/C9L."}`
+    : tableName === "wine_imports"
+      ? "17. Esta base não tem preço nem volume. Uma faixa numérica de preço deve usar action=\"clarify\" e unsupported_filters=[\"faixa exata de preço\"]; nunca responda com um ranking mais amplo."
+      : "";
   return `Você é a camada de interpretação e validação de consultas da IA de Mercado.
 Sua única tarefa é transformar a pergunta atual em intenção estruturada; não responda à pergunta e não invente dados.
 
@@ -560,5 +628,6 @@ REGRAS:
 13. follow_up=true quando a pergunta depende do recorte anterior ("E em 2025?", "E da Espanha?", "What about Chile?"). O servidor herda o recorte anterior para continuações curtas, mas não para um novo pedido explícito com seus próprios filtros. Para reiniciar, o usuário também pode dizer explicitamente "nova consulta", "começar do zero" ou equivalente.
 14. clear_filters=true somente quando o usuário pedir explicitamente visão geral/sem filtros. clear_period=true somente quando pedir todos os períodos.
 15. remove_filter_dimensions lista dimensões que o usuário pediu explicitamente para retirar. Omitir um filtro nunca significa removê-lo.
-${volumeUnitRule}`;
+${volumeUnitRule}
+${priceRangeRule}`;
 }

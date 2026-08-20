@@ -26,6 +26,7 @@ import {
   PARETO_COLUMNS,
   DEDICATED_FILTERED_RPC,
   FILTERED_RPC_DIMENSIONS,
+  getTradePriceInfo,
   PAIS_LABELS,
   toSlug,
   resolveTable,
@@ -46,6 +47,7 @@ import {
   validateMarketQueryIntent,
   type RawMarketQueryIntent,
   type ValidatedRankingIntent,
+  extractRequestedUsdPriceRange,
 } from "../lib/marketAiIntent.js";
 
 // ── AGGREGATES_RPC ────────────────────────────────────────────────────────────
@@ -154,13 +156,13 @@ type DimEnum =
   | "segmento" | "seg" | "uva" | "regiao" | "subregiao" | "continente" | "tipo_espumantes"
   | "formato_garrafa" | "produto" | "fornecedor" | "importador" | "exportador"
   | "pais_destino" | "pais_procedencia" | "marcas" | "cor" | "garrafa"
-  | "descricao_ncm" | "estado" | "porto";
+  | "descricao_ncm" | "estado" | "porto" | "pais_base";
 
 const DIM_ENUM: DimEnum[] = [
   "marca","rotulo","produtor","distribuidor","pais_origem","distribuicao","tipo","segmento","seg",
   "uva","regiao","subregiao","continente","tipo_espumantes","formato_garrafa",
   "produto","fornecedor","importador","exportador","pais_destino","pais_procedencia","marcas","cor","garrafa",
-  "descricao_ncm","estado","porto",
+  "descricao_ncm","estado","porto","pais_base",
 ];
 
 // ── Pareto context cache (5 min) ──────────────────────────────────────────────
@@ -852,9 +854,9 @@ Métricas: valor FOB (US$), volume (caixas 9L), preço médio (USD/C9L)."`,
 • **Importador** — empresa mexicana que importa
 • **País de origem** — de onde o vinho veio (Argentina, Chile, França…)
 • **Tipo de vinho** — TINTO | BRANCO | ROSÉ | ESPUMANTE
-• **Segmento de preço** — faixa de preço FOB (USD/C9L)
+• **Segmento de preço** — faixa de preço CIF (USD/C9L)
 • **Fornecedor** — produtor/exportador no país de origem
-Métricas: valor FOB (US$), volume (caixas 9L), preço médio (USD/C9L).
+Métricas: valor CIF (US$), volume (caixas 9L), preço médio CIF (USD/C9L).
 Não tenho dados de marca/rótulo individual."`,
 
     IMP_PANAMA: `"Nesta base (Importação Panamá) tenho acesso a:
@@ -923,6 +925,7 @@ ROTEAMENTO DE FERRAMENTAS (disponíveis: get_market_data, get_filtered_data, get
 • Ranking por VOLUME → get_filtered_data com rank_by="volume" e dimension=dimensão principal
   → Resultado começa com "⚠️ RANKING POR VOLUME" — mostrar CX9L + share% "do volume". NUNCA usar "faturamento".
 • Filtros combinados (ex: exportadores de tinto para o Paraguai) → get_filtered_data com filters
+• Faixa numérica livre em US$/C9L (ex.: US$53–61) → get_filtered_data com preco_min_usd=53 e preco_max_usd=61. A ferramenta filtra cada registro antes do ranking; NUNCA use um segmento como aproximação. ${tableName === "IMP_MEXICO" ? "No México, a faixa é CIF/C9L, não FOB." : "Nesta base, a faixa é FOB/C9L."}
 • Composição de uma entidade (ex: mix por tipo) → get_cross_dimension_data
 • Composição de VÁRIOS players:
   1. Chamar get_market_data para obter o top N
@@ -996,6 +999,7 @@ DIMENSÕES DISPONÍVEIS — MODO GLOBAL (APENAS ESTAS 4):
 4. Categoria (DESCRICAO HTS) — tipo de produto: ESPUMANTES / VINHO ATÉ 2 LITROS / VINHO ENTRE 2 E 10 LITROS / VINHO COM MAIS DE 10 LITROS / MOSTO
 
 MÉTRICAS DISPONÍVEIS: FOB US$ (valor), caixas equivalentes de 9 litros (C9L/CX9L, volume), preço médio (US$/C9L calculado).
+• Faixa numérica livre: para "entre US$53 e US$61 por C9L", use get_global_rankings com preco_min_usd=53 e preco_max_usd=61. A faixa é filtrada registro a registro em FOB/C9L, antes do ranking; NUNCA a aproxime por segmento.
 
 NÃO EXISTEM nesta base: tipo de vinho (tinto/branco/rosé), uva, canal, marca, rótulo, produtor, safra, região vinícola, importador, mês. Nunca mencionar essas dimensões.
 
@@ -1233,11 +1237,14 @@ const MARKET_INTENT_TOOL: OpenAI.Chat.ChatCompletionTool = {
         clear_filters: { type: "boolean" },
         clear_period: { type: "boolean" },
         remove_filter_dimensions: { type: "array", items: { type: "string", enum: DIM_ENUM } },
+        preco_min_usd: { type: ["number", "null"] },
+        preco_max_usd: { type: ["number", "null"] },
       },
       required: [
         "action", "dimension", "filters", "rank_by", "ano", "mes", "mes_fim",
         "top_n", "confidence", "ambiguities", "unsupported_filters", "clarification",
         "follow_up", "clear_filters", "clear_period", "remove_filter_dimensions",
+        "preco_min_usd", "preco_max_usd",
       ],
     },
   },
@@ -1479,8 +1486,8 @@ function buildBrasilTools(): OpenAI.Chat.ChatCompletionTool[] {
             ano:       { type: "integer" },
             mes:       { type: "integer" },
             mes_fim:   { type: "integer" },
-            preco_min_usd: { type: "number", description: "Somente Brasil Importação: preço FOB mínimo em US$/C9L." },
-            preco_max_usd: { type: "number", description: "Somente Brasil Importação: preço FOB máximo em US$/C9L." },
+            preco_min_usd: { type: "number", description: "Faixa mínima exata em US$/C9L. México usa CIF/C9L; as demais bases financeiras usam FOB/C9L." },
+            preco_max_usd: { type: "number", description: "Faixa máxima exata em US$/C9L. Use sempre junto com preco_min_usd; nunca substitua por segmento." },
             top_n:     { type: "integer", description: "Padrão 15" },
           },
           required: ["dimension", "filters"],
@@ -1592,31 +1599,38 @@ export function applyBrasilImportsPriceRangeConstraints(
   toolArgs: Record<string, unknown>,
   question?: string,
 ): void {
-  if (!question || /\br\$\s*\d/i.test(question)) return;
-  const mentionsUsd = /\b(?:us\s*\$|usd|d[oó]lares?|dollars?)\b/i.test(question);
-  const mentionsPrice = /\b(?:faixa|pre[çc]o|valor|custo|custa|entre)\b/i.test(question);
-  if (!mentionsUsd && !mentionsPrice) return;
-  const range = question.match(
-    /(?:entre|de)\s*(?:us\s*\$\s*|usd\s*)?([\d.,]+)\s*(?:d[oó]lares?\s*)?(?:e|a|até|[-–—])\s*(?:us\s*\$\s*|usd\s*)?([\d.,]+)(?:\s*(?:us\s*\$|usd|d[oó]lares?|dollars?))?/i,
-  );
+  const range = question ? extractRequestedUsdPriceRange(question) : null;
   if (!range) return;
-
-  const min = parseRetailPrice(range[1]);
-  const max = parseRetailPrice(range[2]);
-  if (min != null && max != null && min <= max && max <= 1_000) {
-    toolArgs.preco_min_usd = min;
-    toolArgs.preco_max_usd = max;
-  }
+  toolArgs.preco_min_usd = range.min;
+  toolArgs.preco_max_usd = range.max;
 
   const filters = Array.isArray(toolArgs.filters)
     ? toolArgs.filters as Array<{ dim?: string; val?: string }>
     : [];
   if (
-    /\bchile\b/i.test(question) &&
+    question && /\bchile\b/i.test(question) &&
     !filters.some(filter => String(filter?.dim ?? "").toLowerCase() === "pais_origem")
   ) {
     filters.push({ dim: "pais_origem", val: "CHILE" });
     toolArgs.filters = filters;
+  }
+}
+
+/** Applies an explicit free USD/C9L interval to any financial trade base. */
+export function applyTradePriceRangeConstraints(
+  toolArgs: Record<string, unknown>,
+  tableName: string,
+  question?: string,
+): void {
+  if (!getTradePriceInfo(tableName) || !question) return;
+  if (tableName === "market_brasil_imports") {
+    applyBrasilImportsPriceRangeConstraints(toolArgs, question);
+    return;
+  }
+  const range = extractRequestedUsdPriceRange(question);
+  if (range) {
+    toolArgs.preco_min_usd = range.min;
+    toolArgs.preco_max_usd = range.max;
   }
 }
 
@@ -1709,6 +1723,8 @@ const globalTools: OpenAI.Chat.ChatCompletionTool[] = [
           dimension:  { type: "string", enum: ["pais_base", "pais_origem"], description: "Dimensão do ranking: pais_base = países importadores; pais_origem = países exportadores/origens. Padrão: pais_origem." },
           ano:        { type: "integer", description: "Ano específico (omitir para acumulado)" },
           pais_base:  { type: "string", description: "Filtro de mercado importador para um ranking de pais_origem (ex: 'Brasil', 'EUA'). Não usar ao ranquear pais_base." },
+          preco_min_usd: { type: "number", description: "Preço FOB mínimo exato em US$/C9L. Use junto com preco_max_usd; não use segmentos." },
+          preco_max_usd: { type: "number", description: "Preço FOB máximo exato em US$/C9L. Use junto com preco_min_usd; não use segmentos." },
           top_n:      { type: "integer", description: "Quantos países retornar (padrão 15)" },
         },
         required: [],
@@ -1758,9 +1774,7 @@ async function dispatchTool(
     if (tableName === "market_global" && toolName === "get_global_rankings") {
       applyGlobalRankingDimensionConstraint(toolArgs, sourceQuestion);
     }
-    if (tableName === "market_brasil_imports") {
-      applyBrasilImportsPriceRangeConstraints(toolArgs, sourceQuestion);
-    }
+    applyTradePriceRangeConstraints(toolArgs, tableName, sourceQuestion);
 
     // Normaliza variações linguísticas de países ("brazil"/"br"/"eua"…) para o
     // nome usado nas bases antes de qualquer filtro geográfico.
@@ -1793,6 +1807,9 @@ async function dispatchTool(
         (toolArgs.dimension as string | undefined) ?? "rotulo",
         tableName,
       );
+        if (toolArgs.preco_min_usd != null || toolArgs.preco_max_usd != null) {
+          return await queryExactTradePriceRange(tableName, { ...toolArgs, dimension: requestedDim }, filtros, []);
+        }
 
       // All tables that have a dedicated filtered RPC use it for get_market_data —
       // it always returns a clean single-dimension ranking (no mixing of dimensions).
@@ -1858,6 +1875,9 @@ async function dispatchTool(
           val: filter.val,
         }));
       const requestedDim = normalizeIntentDimensionForRpc(String(toolArgs.dimension ?? "rotulo"), tableName);
+        if (toolArgs.preco_min_usd != null || toolArgs.preco_max_usd != null) {
+          return await queryExactTradePriceRange(tableName, { ...toolArgs, dimension: requestedDim }, filtros, filters);
+        }
       if (tableName === "market_brasil_imports" && requestedDim === "subregiao") {
         return await queryBrasilImportsSplitChablisRanking(
           { ...toolArgs, dimension: requestedDim, filters },
@@ -2320,9 +2340,50 @@ async function queryFilteredData(tableName: string, args: any, filtros: SessionF
 }
 
 /**
- * Exact USD/C9L ranges need a row-level calculation (FOB ÷ C9L), while the
- * legacy RPC only filters the stored A–I segment label. This compatibility path
- * keeps the answer exact until the optimized RPC overload is available.
+ * Calls the closed SQL registry for a row-level price filter before aggregation.
+ * This path intentionally never falls back to a segment or unfiltered ranking.
+ */
+async function queryExactTradePriceRange(
+  tableName: string,
+  args: any,
+  filtros: SessionFiltros,
+  filters: Array<{ dim: string; val: string }>,
+): Promise<string> {
+  const info = getTradePriceInfo(tableName);
+  if (!info) {
+    return "⚠️ CONSULTA NÃO DISPONÍVEL. Esta base não possui preço e volume suficientes para analisar uma faixa numérica. Explique isso ao usuário e não retorne um ranking mais amplo.";
+  }
+  const min = Number(args.preco_min_usd);
+  const max = Number(args.preco_max_usd);
+  if (!Number.isFinite(min) || !Number.isFinite(max) || min < 0 || min > max) {
+    return "⚠️ CONSULTA NÃO DISPONÍVEL. Informe uma faixa de preço válida, com mínimo e máximo em US$/C9L.";
+  }
+
+  const period = buildPeriodFilter(filtros);
+  const { data, error } = await supabaseAdmin.rpc("market_ai_exact_trade_price_range", {
+    p_base: tableName,
+    p_dimension: normalizeIntentDimensionForRpc(String(args.dimension ?? "rotulo"), tableName),
+    p_ano_inicio: args.ano ?? period.anoMin ?? null,
+    p_ano_fim: args.ano ?? period.anoMax ?? null,
+    p_mes_min: args.mes ?? null,
+    p_mes_max: args.mes_fim ?? args.mes ?? null,
+    p_top_n: args.top_n ?? 15,
+    p_rank_by: args.rank_by ?? "value",
+    p_filters: filters,
+    p_preco_min_usd: min,
+    p_preco_max_usd: max,
+  });
+  if (error) return toolFailureMsg(error.message);
+  if (!data || (data as any[]).length === 0) return emptyResultMsg();
+
+  const label = info.metric === "CIF" ? "CIF" : "FOB";
+  const dimension = String(args.dimension ?? "resultado");
+  return `**Faixa exata de preço ${label}: US$ ${min.toFixed(2)}–US$ ${max.toFixed(2)}/C9L.**\n${formatGenericResult(data as any[], dimension)}`;
+}
+
+/**
+ * Legacy compatibility path for deployments that do not yet have v159. New
+ * price-range queries use market_ai_exact_trade_price_range above.
  */
 async function queryBrasilImportsPriceRangeFallback(
   args: any,
@@ -2749,6 +2810,17 @@ async function queryRetailStats(args: any): Promise<string> {
 async function queryGlobalRankings(args: any, filtros: SessionFiltros): Promise<string> {
   const dimension = args.dimension === "pais_base" ? "pais_base" : "pais_origem";
   const topN = Math.min(Math.max(Number(args.top_n) || 15, 1), 50);
+  if (args.preco_min_usd != null || args.preco_max_usd != null) {
+    const filters = dimension === "pais_origem" && args.pais_base
+      ? [{ dim: "pais_base", val: String(args.pais_base) }]
+      : [];
+    return queryExactTradePriceRange(
+      "market_global",
+      { ...args, dimension, top_n: topN, rank_by: "value" },
+      filtros,
+      filters,
+    );
+  }
   // Ask for additional source-country rows before merging France/França,
   // Italy/Itália etc. País-base values already use a single canonical spelling.
   const fetchTopN = dimension === "pais_origem" ? Math.min(topN * 4, 100) : topN;
@@ -3145,7 +3217,7 @@ function unsupportedToolFilterMsg(dimensions: string[]): string {
 
 // Returns true when a tool result contains real queryable data — not a failure
 // or empty response. Used to decide whether to charge a credit.
-function isToolDataResult(result: string): boolean {
+export function isToolDataResult(result: string): boolean {
   if (result.startsWith("⚠️ FALHA NA CONSULTA")) return false;
   if (result.startsWith("⚠️ FILTRO NÃO SUPORTADO")) return false;
   if (result.startsWith("⚠️ CONSULTA NÃO DISPONÍVEL")) return false;
@@ -3887,6 +3959,13 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     const tableName = resolveTable(filtros.pais, filtros.direcao);
     if (!tableName) {
       const msg = `Não encontrei dados para ${filtros.produtos?.join(", ") ?? "os produtos selecionados"} em ${filtros.pais} (${filtros.direcao}) no período escolhido. Tente um período maior ou um produto diferente.`;
+      finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+      await saveMessages(finalSessionId, question, msg);
+      res.json({ answer: msg, suggestions: [], session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
+      return;
+    }
+    if (extractRequestedUsdPriceRange(question) && !getTradePriceInfo(tableName)) {
+      const msg = "Esta base não possui preço e volume suficientes para analisar uma faixa numérica de preço. Posso ajudar com os atributos disponíveis, mas não vou substituir o recorte por um ranking mais amplo.";
       finalSessionId = await upsertSession(finalSessionId, userId, filtros);
       await saveMessages(finalSessionId, question, msg);
       res.json({ answer: msg, suggestions: [], session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });

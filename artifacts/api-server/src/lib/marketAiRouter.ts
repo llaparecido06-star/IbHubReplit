@@ -182,6 +182,30 @@ export const DEDICATED_FILTERED_RPC: Record<string, string> = {
 };
 
 /**
+ * Financial trade datasets that can be filtered by an exact row-level unit
+ * price. The SQL RPC remains the source of truth for physical columns and
+ * permitted dimensions; this map only describes the user-facing metric.
+ */
+export const TRADE_PRICE_INFO: Record<string, { metric: "FOB" | "CIF" }> = {
+  market_global:         { metric: "FOB" },
+  market_brasil_imports: { metric: "FOB" },
+  EXP_BRASIL:            { metric: "FOB" },
+  EXP_ARGENTINA:         { metric: "FOB" },
+  EXP_CHILE:             { metric: "FOB" },
+  EXP_URUGUAI:           { metric: "FOB" },
+  IMP_COLOMBIA:          { metric: "FOB" },
+  IMP_EQUADOR:           { metric: "FOB" },
+  IMP_MEXICO:            { metric: "CIF" },
+  IMP_PANAMA:            { metric: "FOB" },
+  IMP_PERU:              { metric: "FOB" },
+  IMP_REPDOMINICANA:     { metric: "FOB" },
+};
+
+export function getTradePriceInfo(tableName: string): { metric: "FOB" | "CIF" } | null {
+  return TRADE_PRICE_INFO[tableName] ?? null;
+}
+
+/**
  * Exact logical keys present in each deployed filtered RPC's dimension map.
  * Keep this contract in lockstep with the latest SQL function definition.
  * It is used both to validate ranked dimensions and to reject unknown filters

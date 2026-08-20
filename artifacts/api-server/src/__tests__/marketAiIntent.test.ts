@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildIntentInterpreterPrompt,
   buildValidatedToolArgs,
+  extractRequestedUsdPriceRange,
   formatIntentConfirmation,
   getSupportedIntentDimensions,
   mergeMarketQueryIntentWithPrevious,
@@ -228,6 +229,8 @@ describe("deterministic follow-up merging", () => {
     rank_by: "value",
     ano: 2024,
     top_n: 10,
+    preco_min_usd: 53,
+    preco_max_usd: 61,
   };
 
   it("overrides only the filter mentioned in the follow-up", () => {
@@ -269,6 +272,29 @@ describe("deterministic follow-up merging", () => {
         filters: previous.filters,
       },
     });
+  });
+
+  it("preserves a validated exact price range in a follow-up", () => {
+    const merged = mergeMarketQueryIntentWithPrevious(ranking({
+      dimension: null,
+      filters: [],
+      ano: 2025,
+      follow_up: true,
+    }), previous, "E em 2025?", "market_brasil_imports");
+    const result = validateMarketQueryIntent(merged, "market_brasil_imports");
+    expect(result).toMatchObject({
+      status: "ready",
+      intent: { preco_min_usd: 53, preco_max_usd: 61, ano: 2025 },
+    });
+  });
+
+  it("replaces a prior exact price range only when the user explicitly asks for another", () => {
+    const merged = mergeMarketQueryIntentWithPrevious(ranking({
+      dimension: null,
+      filters: [],
+      follow_up: true,
+    }), previous, "E entre US$ 70 e US$ 99?", "market_brasil_imports");
+    expect(merged).toMatchObject({ preco_min_usd: 70, preco_max_usd: 99 });
   });
 
   it("clears inherited filters only when explicitly requested", () => {
@@ -368,6 +394,16 @@ describe("intent prompt and confirmation", () => {
     const prompt = buildIntentInterpreterPrompt("market_brasil_imports");
     expect(prompt).toMatch(/preserve os filtros e a dimensão confirmados/i);
     expect(prompt).toMatch(/Nunca descarte um filtro/i);
+  });
+
+  it("extracts decimal USD ranges and rejects a real-denominated range", () => {
+    expect(extractRequestedUsdPriceRange("faixa de preço entre US$ 53.50 e US$ 61.00/C9L"))
+      .toEqual({ min: 53.5, max: 61 });
+    expect(extractRequestedUsdPriceRange("entre R$ 53 e R$ 61")).toBeNull();
+  });
+
+  it("tells Mexico intent interpretation to use CIF/C9L", () => {
+    expect(buildIntentInterpreterPrompt("IMP_MEXICO")).toContain("CIF/C9L, não FOB");
   });
 
   it("formats the server-validated understanding before the result", () => {

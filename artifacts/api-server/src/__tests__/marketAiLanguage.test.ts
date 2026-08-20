@@ -27,6 +27,7 @@ import {
   buildDedicatedCountrySystemPrompt,
   buildSystemPrompt,
   applyBrasilImportsPriceRangeConstraints,
+  applyTradePriceRangeConstraints,
   getBrasilImportsPriceSegmentPrefixes,
   applyGlobalRankingDimensionConstraint,
   inferBrasilImportsRegionListingIntent,
@@ -40,6 +41,7 @@ import {
   isRetailRankableEntity,
   isRetailProductSalesRankingQuestion,
   shouldScanRetailProductRows,
+  isToolDataResult,
 } from "../routes/marketAi.js";
 import { BASE_PROFILE, buildBaseIntro, detectLangFromText } from "../lib/marketAiBaseInfo.js";
 import {
@@ -451,6 +453,37 @@ describe("Brasil Importação — faixa FOB em dólares", () => {
   it("tells the Brasil Importação prompt to use exact USD/C9L bounds", () => {
     const prompt = buildSystemPrompt({ pais: "Brasil", direcao: "importacao" }, "", "market_brasil_imports");
     expect(prompt).toContain("preco_min_usd=50 e preco_max_usd=65");
+  });
+});
+
+describe("Faixas livres de comércio exterior", () => {
+  it("keeps arbitrary inclusive USD bounds for every financial trade base", () => {
+    for (const tableName of [
+      "market_global", "EXP_ARGENTINA", "EXP_BRASIL", "EXP_CHILE", "EXP_URUGUAI",
+      "IMP_COLOMBIA", "IMP_EQUADOR", "IMP_MEXICO", "IMP_PANAMA", "IMP_PERU", "IMP_REPDOMINICANA",
+    ]) {
+      const args: Record<string, unknown> = {};
+      applyTradePriceRangeConstraints(args, tableName, "Ranking entre US$ 53.50 e US$ 61.00 por caixa C9L");
+      expect(args).toMatchObject({ preco_min_usd: 53.5, preco_max_usd: 61 });
+    }
+  });
+
+  it("uses CIF, not FOB, for Mexico and tells the model not to approximate its range", () => {
+    const prompt = buildDedicatedCountrySystemPrompt(
+      { pais: "México", direcao: "importacao" },
+      "",
+      "IMP_MEXICO",
+    );
+    expect(prompt).toContain("CIF/C9L, não FOB");
+    expect(prompt).toContain("valor CIF");
+  });
+
+  it("keeps exact ranges free of segment substitution in Global", () => {
+    expect(buildGlobalSystemPrompt("", "pt")).toContain("preco_min_usd=53 e preco_max_usd=61");
+  });
+
+  it("does not mark an empty exact-price response as creditable data", () => {
+    expect(isToolDataResult("Sem dados para os filtros selecionados. Informe ao usuário que não há registros para esse recorte.")).toBe(false);
   });
 });
 
