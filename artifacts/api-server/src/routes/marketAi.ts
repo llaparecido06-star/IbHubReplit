@@ -557,6 +557,12 @@ Métricas: valor FOB (US$), volume (caixas 9L), preço médio (USD/C9L)."
 SEGMENTOS (USD/C9L — preço FOB, não varejo): A: até $18,99 | B: $19–24,99 | C: $25–34,99 | D: $35–49,99 | E: $50–69,99 | F: $70–99,99 | G: $100–149,99 | H: $150–199,99 | I: >$200
 SEGMENTOS TEXTO (SEG): LOW PRICE | ENTRY LEVEL | PREMIUM | SUPER PREMIUM
 
+UNIDADE PADRÃO DE VOLUME — C9L/CX9L:
+• **C9L** (ou **CX9L**) = **caixa equivalente a 9 litros**. É uma unidade padronizada de volume, não uma garrafa e não o número físico de caixas de um único formato.
+• "volume em C9L", "por C9L", "por CX9L" e "caixas de 9 litros" têm o mesmo significado.
+• Quando usar a sigla pela primeira vez em uma resposta, escreva “caixas equivalentes de 9 litros (C9L)”. Se a pergunta for apenas “o que é C9L?”, responda essa definição diretamente; não é necessário consultar dados.
+• USD/C9L = preço FOB médio por caixa equivalente a 9 litros.
+
 ALIASES DE PAÍS: France/Francia→FRANCA | Italy/Italia→ITALIA | Spain/España→ESPANHA | Germany→ALEMANHA | USA/EUA→ESTADOS UNIDOS | New Zealand→NOVA ZELANDIA | Lebanon→LIBANO
 
 ⚠️ ISOLAMENTO DE CATEGORIA NCM — REGRA ABSOLUTA:
@@ -1350,7 +1356,7 @@ function buildBrasilTools(): OpenAI.Chat.ChatCompletionTool[] {
           properties: {
             dimension: { type: "string", enum: dimEnum },
             filters:   { type: "array", items: { type: "object", properties: { dim: { type: "string" }, val: { type: "string" } } }, description: "0 a 6 filtros", maxItems: 6 },
-            rank_by:   { type: "string", enum: ["value", "volume"], description: "'volume'=CX9L; padrão 'value'" },
+            rank_by:   { type: "string", enum: ["value", "volume"], description: "'volume'=C9L/CX9L, isto é, caixas equivalentes de 9 litros; padrão 'value'." },
             ano:       { type: "integer" },
             mes:       { type: "integer" },
             mes_fim:   { type: "integer" },

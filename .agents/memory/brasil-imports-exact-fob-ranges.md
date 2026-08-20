@@ -15,3 +15,7 @@ and silently changes the user's analysis.
 **How to apply:** Preserve the interval through intent and tool dispatch,
 combine it with all other filters (such as `pais_origem=CHILE`), and use an
 exact database calculation or a complete server-side compatibility aggregation.
+
+`C9L` / `CX9L` is the standard volume unit: a **case equivalent to 9 liters**.
+On first mention in a user-facing answer, expand the abbreviation; a request
+for a ranking “por C9L” is a volume ranking, not a filter.

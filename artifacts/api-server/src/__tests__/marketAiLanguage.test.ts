@@ -31,6 +31,7 @@ import {
   isRetailRankableEntity,
 } from "../routes/marketAi.js";
 import { detectLangFromText } from "../lib/marketAiBaseInfo.js";
+import { buildIntentInterpreterPrompt } from "../lib/marketAiIntent.js";
 
 // ── resolveUserLang — language priority & tiebreak ────────────────────────────
 
@@ -263,6 +264,21 @@ describe("Brasil Importação — faixa FOB em dólares", () => {
   it("tells the Brasil Importação prompt to use exact USD/C9L bounds", () => {
     const prompt = buildSystemPrompt({ pais: "Brasil", direcao: "importacao" }, "", "market_brasil_imports");
     expect(prompt).toContain("preco_min_usd=50 e preco_max_usd=65");
+  });
+});
+
+describe("Brasil Importação — unidade C9L", () => {
+  it("defines C9L as a 9-liter equivalent case in the response prompt", () => {
+    const prompt = buildSystemPrompt({ pais: "Brasil", direcao: "importacao" }, "", "market_brasil_imports");
+    expect(prompt).toContain("caixa equivalente a 9 litros");
+    expect(prompt).toContain("caixas equivalentes de 9 litros (C9L)");
+    expect(prompt).toContain("USD/C9L = preço FOB médio");
+  });
+
+  it("tells the intent interpreter that C9L requests are volume rankings", () => {
+    const prompt = buildIntentInterpreterPrompt("market_brasil_imports", "pt");
+    expect(prompt).toContain('"por C9L", "por CX9L", "por caixas de 9 litros"');
+    expect(prompt).toContain('rank_by="volume"');
   });
 });
 

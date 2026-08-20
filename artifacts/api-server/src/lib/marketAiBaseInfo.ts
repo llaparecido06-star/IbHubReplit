@@ -129,7 +129,8 @@ export const BASE_PROFILE: Record<string, BaseProfile> = {
     descricao: "Importações de vinhos, espumantes e champagnes. Fonte Ideal.BI.",
     dimensoes: ["ano", "mês", "NCM (descrição)", "país de origem", "continente", "marca", "uva", "tipo", "região", "subregião", "segmentação de preço (FOB/C9L)", "provável distribuidor", "tipo de espumante"],
     queryDimensions: ["rotulo", "produtor", "distribuidor", "pais_origem", "distribuicao", "tipo", "descricao_ncm", "segmento", "seg", "uva", "regiao", "subregiao", "continente", "tipo_espumantes", "formato_garrafa"],
-    metricas: ["FOB US$", "caixas 9L (C9L)", "garrafas", "litros", "preço médio US$/C9L"],
+    metricas: ["FOB US$", "caixas equivalentes de 9 litros (C9L)", "garrafas", "litros", "preço médio US$/C9L"],
+    observacoes: "C9L (ou CX9L) é a unidade-padrão de volume: uma caixa equivalente a 9 litros, não uma garrafa.",
     exemplos: [
       "Quais os principais países de origem por market share?",
       "Quais as top 10 marcas de vinho tinto?",
