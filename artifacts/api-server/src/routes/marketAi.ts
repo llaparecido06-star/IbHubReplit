@@ -485,6 +485,9 @@ export function inferBrasilImportsWineRegionRankingIntent(question: string): Raw
     ambiguities: [],
     unsupported_filters: [],
     clarification: null,
+    // A previous model interpretation may have persisted `tipo=CHABLIS` or
+    // `tipo=BRUNELLO`; those are invalid filters for these denominations.
+    remove_filter_dimensions: ["tipo"],
   };
 }
 

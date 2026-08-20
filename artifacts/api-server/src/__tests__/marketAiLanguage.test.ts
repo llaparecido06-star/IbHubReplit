@@ -36,7 +36,11 @@ import {
   isRetailRankableEntity,
 } from "../routes/marketAi.js";
 import { BASE_PROFILE, detectLangFromText } from "../lib/marketAiBaseInfo.js";
-import { buildIntentInterpreterPrompt } from "../lib/marketAiIntent.js";
+import {
+  buildIntentInterpreterPrompt,
+  mergeMarketQueryIntentWithPrevious,
+  type ValidatedRankingIntent,
+} from "../lib/marketAiIntent.js";
 
 describe("Brasil Importação — listagem de regiões", () => {
   it("routes Portugal regions to a validated region ranking", () => {
@@ -66,7 +70,8 @@ describe("Brasil Importação — listagem de regiões", () => {
   });
 
   it("maps Brunello and Chablis from the invalid type filter to sub-region", () => {
-    expect(inferBrasilImportsWineRegionRankingIntent("Quero um ranking de vinhos italianos de Brunello")).toMatchObject({
+    const brunelloIntent = inferBrasilImportsWineRegionRankingIntent("Quero um ranking de vinhos italianos de Brunello");
+    expect(brunelloIntent).toMatchObject({
       action: "ranking",
       dimension: "rotulo",
       filters: [
@@ -74,6 +79,7 @@ describe("Brasil Importação — listagem de regiões", () => {
         { dim: "subregiao", val: "BRUNELLO" },
       ],
     });
+    expect(brunelloIntent?.remove_filter_dimensions).toContain("tipo");
     expect(inferBrasilImportsWineRegionRankingIntent("Quero um ranking de vinhos franceses de Chablis")).toMatchObject({
       dimension: "rotulo",
       filters: [
@@ -81,6 +87,30 @@ describe("Brasil Importação — listagem de regiões", () => {
         { dim: "subregiao", val: "CHABLIS" },
       ],
     });
+  });
+
+  it("removes a stale tipo filter when a follow-up reclassifies Chablis", () => {
+    const previous: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "rotulo",
+      filters: [
+        { dim: "pais_origem", val: "FRANÇA" },
+        { dim: "tipo", val: "CHABLIS" },
+      ],
+      rank_by: "value",
+      top_n: 20,
+    };
+    const current = inferBrasilImportsWineRegionRankingIntent("Quero um ranking de vinhos franceses de Chablis")!;
+    const merged = mergeMarketQueryIntentWithPrevious(
+      current,
+      previous,
+      "Quero um ranking de vinhos franceses de Chablis",
+      "market_brasil_imports",
+    );
+    expect(merged.filters).toEqual([
+      { dim: "pais_origem", val: "FRANÇA" },
+      { dim: "subregiao", val: "CHABLIS" },
+    ]);
   });
 
   it("does not turn a different analytical region question into a static list", () => {
