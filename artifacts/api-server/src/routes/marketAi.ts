@@ -494,7 +494,12 @@ export function inferBrasilImportsWineRegionRankingIntent(question: string): Raw
 /** True when a named European denomination requires annual value/growth data. */
 export function isBrasilImportsDenominationYearSeriesQuestion(question: string): boolean {
   return Boolean(inferBrasilImportsWineRegionRankingIntent(question))
-    && /\b(?:valor(?:\s+importado)?|por\s+ano|ano\s+a\s+ano|crescimento|cresceu|evolu[cç][aã]o|varia[cç][aã]o)\b/i.test(question);
+    && /\b(?:valor(?:\s+importado)?|volume|c9l|caixas?|por\s+ano|ano\s+a\s+ano|crescimento|cresceu|evolu[cç][aã]o|varia[cç][aã]o)\b/i.test(question);
+}
+
+/** True for a volume follow-up that refers to a prior denomination query. */
+export function isBrasilImportsDenominationVolumeQuestion(question: string): boolean {
+  return /\b(?:volume|caixas?|c9l|litros?)\b/i.test(question);
 }
 
 // ── System Prompts ────────────────────────────────────────────────────────────
@@ -2013,6 +2018,7 @@ async function queryDedicatedTimeSeries(
 async function queryBrasilImportsDenominationAnnualValue(
   filters: Array<{ dim: string; val: string }>,
   filtros: SessionFiltros,
+  metric: "value" | "volume" = "value",
 ): Promise<string> {
   const country = filters.find(filter => filter.dim === "pais_origem");
   const subregion = filters.find(filter => filter.dim === "subregiao");
@@ -2070,24 +2076,31 @@ async function queryBrasilImportsDenominationAnnualValue(
   const currentYear = new Date().getFullYear();
   const values = years.map(year => {
     const total = yearly.get(year)!;
-    const price = total.c9l > 0 ? ` | preço médio ${formatUsd(total.fob / total.c9l)}/C9L` : "";
     const partial = year === currentYear ? " (parcial — não comparar com ano completo)" : "";
+    if (metric === "volume") {
+      return `• ${year}: ${total.c9l.toLocaleString("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: 2 })} caixas equivalentes de 9 litros (C9L)${partial}`;
+    }
+    const price = total.c9l > 0 ? ` | preço médio ${formatUsd(total.fob / total.c9l)}/C9L` : "";
     return `• ${year}: ${formatUsd(total.fob)}${price}${partial}`;
   });
 
+  const metricLabel = metric === "volume" ? "volume (C9L)" : "valor FOB";
   const growth = years.slice(1)
     .filter(year => year < currentYear)
     .map(year => {
       const previous = yearly.get(year - 1);
       const current = yearly.get(year)!;
       if (!previous || previous.fob <= 0) return null;
-      const pct = (current.fob / previous.fob - 1) * 100;
+      const previousMetric = metric === "volume" ? previous.c9l : previous.fob;
+      const currentMetric = metric === "volume" ? current.c9l : current.fob;
+      if (previousMetric <= 0) return null;
+      const pct = (currentMetric / previousMetric - 1) * 100;
       return `• ${year} vs. ${year - 1}: ${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%`;
     })
     .filter(Boolean);
 
-  return `**Valor FOB importado por ano — ${subregion.val} (${country.val}):**\n${values.join("\n")}` +
-    (growth.length ? `\n\n**Crescimento anual do valor FOB:**\n${growth.join("\n")}` : "");
+  return `**${metricLabel[0].toUpperCase()}${metricLabel.slice(1)} importado por ano — ${subregion.val} (${country.val}):**\n${values.join("\n")}` +
+    (growth.length ? `\n\n**Crescimento anual do ${metricLabel}:**\n${growth.join("\n")}` : "");
 }
 
 async function queryFilteredData(tableName: string, args: any, filtros: SessionFiltros): Promise<string> {
@@ -3663,8 +3676,10 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     // executed exactly as approved instead of letting a later model call choose
     // a broader tool or silently drop a criterion.
     let validatedRankingIntent: ValidatedRankingIntent | null = null;
+    let previousValidatedIntent: ValidatedRankingIntent | null = null;
     if (DEDICATED_FILTERED_RPC[tableName] && getSupportedIntentDimensions(tableName).length > 0) {
       const previousIntent = await loadSessionValidatedIntent(session_id, userId, tableName);
+      previousValidatedIntent = previousIntent;
         let rawIntent: RawMarketQueryIntent;
         const deterministicBrasilImportsIntent = tableName === "market_brasil_imports"
           ? inferBrasilImportsWineRegionRankingIntent(question)
@@ -3769,25 +3784,48 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       { role: "user", content: question },
     ];
 
-    if (validatedRankingIntent) {
-      const exactArgs = buildValidatedToolArgs(validatedRankingIntent, tableName);
+    const denominationVolumeFollowUpIntent = tableName === "market_brasil_imports"
+      && !validatedRankingIntent
+      && previousValidatedIntent?.filters.some(filter => filter.dim === "subregiao")
+      && isBrasilImportsDenominationVolumeQuestion(question)
+      ? previousValidatedIntent
+      : null;
+    const exactIntent = validatedRankingIntent ?? denominationVolumeFollowUpIntent;
+
+    if (exactIntent) {
+      const exactArgs = buildValidatedToolArgs(exactIntent, tableName);
       const denominationYearSeries = tableName === "market_brasil_imports"
-        && isBrasilImportsDenominationYearSeriesQuestion(question);
+        && (
+          isBrasilImportsDenominationYearSeriesQuestion(question)
+          || Boolean(denominationVolumeFollowUpIntent)
+        );
+      const denominationVolumeSeries = denominationYearSeries
+        && (Boolean(denominationVolumeFollowUpIntent) || isBrasilImportsDenominationVolumeQuestion(question));
       const toolResult = denominationYearSeries
-        ? await queryBrasilImportsDenominationAnnualValue(validatedRankingIntent.filters, filtros)
+        ? await queryBrasilImportsDenominationAnnualValue(
+          exactIntent.filters,
+          filtros,
+          denominationVolumeSeries ? "volume" : "value",
+        )
         : await dispatchTool("get_filtered_data", exactArgs, tableName, filtros, question);
       usedTools = true;
       toolReturnedData = isToolDataResult(toolResult);
 
       const exactScope = denominationYearSeries
-        ? `🔎 **Entendimento validado:** valor FOB importado por ano e crescimento, com ${validatedRankingIntent.filters.map(filter => `${filter.dim === "pais_origem" ? "país de origem" : "sub-região"} = ${filter.val}`).join("; ")}.`
-        : formatIntentConfirmation(validatedRankingIntent, userLang);
-      const completion = await openai.chat.completions.create({
-        model:       "gpt-4o-mini",
-        messages: [
-          {
-            role: "system",
-            content: `${systemPrompt}
+        ? `🔎 **Entendimento validado:** ${denominationVolumeSeries ? "volume importado" : "valor FOB importado"} por ano e crescimento, com ${exactIntent.filters.map(filter => `${filter.dim === "pais_origem" ? "país de origem" : "sub-região"} = ${filter.val}`).join("; ")}.`
+        : formatIntentConfirmation(exactIntent, userLang);
+      if (denominationYearSeries) {
+        // The totals and comparisons are already fully formatted from the
+        // database. Do not pass them through a model, which could round,
+        // omit the partial-year qualifier, or change a numeric value.
+        aiAnswer = `${exactScope}\n\n${toolResult}`;
+      } else {
+        const completion = await openai.chat.completions.create({
+          model:       "gpt-4o-mini",
+          messages: [
+            {
+              role: "system",
+              content: `${systemPrompt}
 
 RECORTE VALIDADO PELO SERVIDOR — FONTE DE VERDADE:
 ${exactScope}
@@ -3797,20 +3835,21 @@ RESULTADO DA CONSULTA EXATA:
 ${toolResult}
 
 Responda somente com base nesse resultado. Não altere a dimensão, não descarte filtros, não faça ranking geral e não repita o cabeçalho de entendimento; o servidor vai adicioná-lo antes da resposta.`,
-          },
-          ...history,
-          { role: "user", content: question },
-        ],
-        max_tokens:  1400,
-        temperature: 0.2,
-      });
-      const generatedAnswer = completion.choices[0]?.message.content?.trimStart() ?? "";
-      // The server adds the validated scope itself. Strip the occasional exact
-      // echo from the model so users do not see the same confirmation twice.
-      const answerWithoutRepeatedScope = generatedAnswer.startsWith(exactScope)
-        ? generatedAnswer.slice(exactScope.length).trimStart()
-        : generatedAnswer;
-      aiAnswer = `${exactScope}\n\n${answerWithoutRepeatedScope}`;
+            },
+            ...history,
+            { role: "user", content: question },
+          ],
+          max_tokens:  1400,
+          temperature: 0.2,
+        });
+        const generatedAnswer = completion.choices[0]?.message.content?.trimStart() ?? "";
+        // The server adds the validated scope itself. Strip the occasional exact
+        // echo from the model so users do not see the same confirmation twice.
+        const answerWithoutRepeatedScope = generatedAnswer.startsWith(exactScope)
+          ? generatedAnswer.slice(exactScope.length).trimStart()
+          : generatedAnswer;
+        aiAnswer = `${exactScope}\n\n${answerWithoutRepeatedScope}`;
+      }
     } else {
       // Tool loop (up to 4 rounds) for non-ranking analyses.
       let round = 0;
@@ -3857,8 +3896,8 @@ Responda somente com base nesse resultado. Não altere a dimensão, não descart
 
     // Sempre salvar sessão antes de retornar — garante histórico correto na próxima mensagem
     finalSessionId = await upsertSession(finalSessionId, userId, filtros);
-    if (validatedRankingIntent) {
-      await saveSessionValidatedIntent(finalSessionId, userId, validatedRankingIntent);
+    if (exactIntent) {
+      await saveSessionValidatedIntent(finalSessionId, userId, exactIntent);
     }
 
     // Guarda 4: filtro de números absolutos

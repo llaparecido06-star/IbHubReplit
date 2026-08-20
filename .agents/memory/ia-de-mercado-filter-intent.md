@@ -13,6 +13,8 @@ Dimensões e filtros aceitos precisam existir no mapa físico da RPC executada. 
 
 Pedidos que resultam apenas em esclarecimento devem retornar antes do bloqueio de saldo e não consumir crédito.
 
-**Why:** O modelo pode omitir filtros em follow-ups e RPCs genéricas podem ignorar chaves desconhecidas. Ambos os casos já produziram rankings gerais com aparência válida, embora o usuário tivesse pedido um recorte combinado.
+Para séries anuais de valor ou volume calculadas diretamente no banco, o servidor deve enviar os totais formatados sem uma etapa posterior de geração pelo modelo. Follow-ups métricos curtos, como “E o volume?”, devem reutilizar o recorte validado anterior quando não iniciam uma nova consulta.
 
-**How to apply:** Qualquer nova base, dimensão ou fluxo de ranking deve validar seu contrato contra a RPC real, rejeitar chaves não mapeadas e manter o merge de sessão server-side. Não mova o gate de créditos para antes do retorno de esclarecimento.
+**Why:** O modelo pode omitir filtros em follow-ups, RPCs genéricas podem ignorar chaves desconhecidas e uma reformatação generativa pode mudar valores ou comparar um ano parcial com um ano completo. Todos produzem respostas plausíveis, porém incorretas.
+
+**How to apply:** Qualquer nova base, dimensão ou fluxo de ranking deve validar seu contrato contra a RPC real, rejeitar chaves não mapeadas e manter o merge de sessão server-side. Para agregações exatas, preserve os números e qualificadores de período emitidos pelo servidor; não os reescreva via modelo. Não mova o gate de créditos para antes do retorno de esclarecimento.

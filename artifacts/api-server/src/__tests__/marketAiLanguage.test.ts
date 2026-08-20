@@ -31,6 +31,7 @@ import {
   inferBrasilImportsRegionListingIntent,
   inferBrasilImportsWineRegionRankingIntent,
   isBrasilImportsDenominationYearSeriesQuestion,
+  isBrasilImportsDenominationVolumeQuestion,
   normalizeGeoValue,
   applyRetailQuestionConstraints,
   calculateRetailBrandAverages,
@@ -121,6 +122,7 @@ describe("Brasil Importação — listagem de regiões", () => {
     expect(isBrasilImportsDenominationYearSeriesQuestion(
       "Quero um ranking de vinhos franceses de Chablis",
     )).toBe(false);
+    expect(isBrasilImportsDenominationVolumeQuestion("E o volume?")).toBe(true);
   });
 
   it("does not turn a different analytical region question into a static list", () => {
