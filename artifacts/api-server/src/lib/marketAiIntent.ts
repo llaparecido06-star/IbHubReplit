@@ -9,6 +9,8 @@ export interface MarketIntentFilter {
 export interface RawMarketQueryIntent {
   action?: "ranking" | "other" | "clarify";
   dimension?: string | null;
+  /** Ordered ranking dimensions requested in one shared scope. */
+  dimensions?: string[];
   filters?: MarketIntentFilter[];
   rank_by?: "value" | "volume";
   ano?: number | null;
@@ -29,6 +31,8 @@ export interface RawMarketQueryIntent {
 
 export interface ValidatedRankingIntent {
   action: "ranking";
+  /** Ordered, executable ranking dimensions. `dimension` remains the legacy first item. */
+  dimensions?: string[];
   dimension: string;
   filters: MarketIntentFilter[];
   rank_by: "value" | "volume";
@@ -38,6 +42,8 @@ export interface ValidatedRankingIntent {
   top_n: number;
   preco_min_usd?: number;
   preco_max_usd?: number;
+  /** Dimensions requested by the user but unavailable in this base. */
+  unsupported_dimensions?: string[];
 }
 
 /**
@@ -206,6 +212,7 @@ const COPY: Record<string, {
   unsupported: string;
   ambiguous: string;
   tooMany: string;
+  tooManyDimensions: string;
   conflicting: string;
   circular: string;
   sensitiveVolume: string;
@@ -219,6 +226,7 @@ const COPY: Record<string, {
     unsupported: "Este recorte usa um filtro que não existe nesta base",
     ambiguous: "Preciso confirmar um detalhe antes de consultar os dados",
     tooMany: "Consigo combinar até {limit} filtros por consulta. Quais {limit} critérios devo manter?",
+    tooManyDimensions: "Consigo apresentar até seis rankings na mesma consulta. Quais seis dimensões devo manter?",
     conflicting: "Há mais de um valor para o mesmo filtro e esta consulta não aceita essa combinação. Qual deles devo usar?",
     circular: "O item a ranquear também foi usado como filtro. Você quer listar outra dimensão dentro desse recorte?",
     sensitiveVolume: "Não posso ranquear empresas, produtores ou marcas por volume absoluto. Posso mostrar o ranking por market share de valor?",
@@ -232,6 +240,7 @@ const COPY: Record<string, {
     unsupported: "This request uses a filter that is not available in this database",
     ambiguous: "I need to confirm one detail before querying the data",
     tooMany: "I can combine up to {limit} filters per query. Which {limit} criteria should I keep?",
+    tooManyDimensions: "I can present up to six rankings in one query. Which six dimensions should I keep?",
     conflicting: "There is more than one value for the same filter, and this query cannot combine them. Which one should I use?",
     circular: "The ranked item was also used as a filter. Do you want me to list a different dimension within this scope?",
     sensitiveVolume: "I cannot rank companies, producers, or brands by absolute volume. May I show the value market-share ranking instead?",
@@ -245,6 +254,7 @@ const COPY: Record<string, {
     unsupported: "Este recorte usa un filtro que no existe en esta base",
     ambiguous: "Necesito confirmar un detalle antes de consultar los datos",
     tooMany: "Puedo combinar hasta {limit} filtros por consulta. ¿Qué {limit} criterios debo mantener?",
+    tooManyDimensions: "Puedo presentar hasta seis rankings en una consulta. ¿Qué seis dimensiones debo mantener?",
     conflicting: "Hay más de un valor para el mismo filtro y esta consulta no acepta esa combinación. ¿Cuál debo usar?",
     circular: "El elemento a clasificar también se usó como filtro. ¿Quiere listar otra dimensión dentro de este recorte?",
     sensitiveVolume: "No puedo clasificar empresas, productores o marcas por volumen absoluto. ¿Puedo mostrar el ranking por cuota de valor?",
@@ -258,6 +268,7 @@ const COPY: Record<string, {
     unsupported: "Ce périmètre utilise un filtre qui n’existe pas dans cette base",
     ambiguous: "Je dois confirmer un détail avant d’interroger les données",
     tooMany: "Je peux combiner jusqu’à {limit} filtres par requête. Quels sont les {limit} critères à conserver ?",
+    tooManyDimensions: "Je peux présenter jusqu’à six classements dans une requête. Lesquels faut-il conserver ?",
     conflicting: "Plusieurs valeurs sont indiquées pour le même filtre et cette requête ne peut pas les combiner. Laquelle dois-je utiliser ?",
     circular: "L’élément à classer est aussi utilisé comme filtre. Voulez-vous lister une autre dimension dans ce périmètre ?",
     sensitiveVolume: "Je ne peux pas classer les entreprises, producteurs ou marques par volume absolu. Puis-je afficher le classement par part de valeur ?",
@@ -271,6 +282,7 @@ const COPY: Record<string, {
     unsupported: "Questo ambito usa un filtro non disponibile in questa base",
     ambiguous: "Devo confermare un dettaglio prima di interrogare i dati",
     tooMany: "Posso combinare fino a {limit} filtri per query. Quali {limit} criteri devo mantenere?",
+    tooManyDimensions: "Posso presentare fino a sei classifiche nella stessa query. Quali sei dimensioni devo mantenere?",
     conflicting: "Sono presenti più valori per lo stesso filtro e questa query non può combinarli. Quale devo usare?",
     circular: "L’elemento da classificare è stato usato anche come filtro. Vuoi elencare un’altra dimensione in questo ambito?",
     sensitiveVolume: "Non posso classificare aziende, produttori o marchi per volume assoluto. Posso mostrare la classifica per quota di valore?",
@@ -345,6 +357,14 @@ function normalizeDim(raw: unknown, tableName: string, kind: "ranking" | "filter
   return dim;
 }
 
+function requestedDimensions(raw: RawMarketQueryIntent): string[] {
+  if (Array.isArray(raw.dimensions) && raw.dimensions.length > 0) {
+    return raw.dimensions.filter((dimension): dimension is string =>
+      typeof dimension === "string" && Boolean(dimension.trim()),
+    );
+  }
+  return raw.dimension ? [raw.dimension] : [];
+}
 function unsupportedMessage(lang: string, dimensions: string[]): string {
   const key = langKey(lang);
   const copy = COPY[key];
@@ -488,6 +508,9 @@ function serverParsedPeriodContinuation(
     ...raw,
     action: "ranking",
     dimension: raw.dimension || previous.dimension,
+    dimensions: raw.dimensions?.length
+      ? raw.dimensions
+      : raw.dimension ? [raw.dimension] : previousDimensions(previous),
     filters: raw.filters ?? [],
     rank_by: raw.rank_by ?? previous.rank_by,
     ano: Number(yearOnly[1]),
@@ -540,9 +563,13 @@ export function mergeMarketQueryIntentWithPrevious(
     if (dim && filter.val?.trim()) merged.set(dim, { dim, val: filter.val.trim() });
   }
 
+  const nextDimensions = effectiveRaw.dimensions?.length
+    ? effectiveRaw.dimensions
+    : effectiveRaw.dimension ? [effectiveRaw.dimension] : previousDimensions(previous);
   return {
     ...effectiveRaw,
-    dimension: effectiveRaw.dimension || previous.dimension,
+    dimension: nextDimensions[0] ?? previous.dimension,
+    dimensions: nextDimensions,
     filters: [...merged.values()],
     rank_by: effectiveRaw.rank_by ?? previous.rank_by,
     ano: effectiveRaw.clear_period ? null : (effectiveRaw.ano ?? previous.ano ?? null),
@@ -578,7 +605,12 @@ export function enforceBrasilImportsBrandRankingIntent(
       val: normalizeBrasilImportsTypeFilterValue(explicitColor),
     });
   }
-  return { ...raw, dimension: "marca", filters };
+  const dimensions = raw.dimensions?.length
+    ? raw.dimensions.map(dimension =>
+      normalizeDim(dimension, "market_brasil_imports", "ranking") === "rotulo" ? "marca" : dimension,
+    )
+    : undefined;
+  return { ...raw, dimension: dimensions?.[0] ?? "marca", dimensions, filters };
 }
 
 /**
@@ -748,6 +780,63 @@ export function inferBrasilImportsNcmRankingIntent(question: string): RawMarketQ
   };
 }
 
+/**
+ * Preserves every independently requested Brasil Importação ranking under one
+ * shared product scope. It covers deterministic wording that otherwise makes a
+ * single-dimension parser choose NCM and silently lose brands/distributors.
+ */
+export function inferBrasilImportsMultipleRankingIntent(question: string): RawMarketQueryIntent | null {
+  const normalized = question.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const requested: Array<{ dimension: string; position: number; tieBreaker: number }> = [];
+  const add = (dimension: string, pattern: RegExp, tieBreaker: number) => {
+    const match = pattern.exec(normalized);
+    if (match?.index !== undefined && !requested.some(item => item.dimension === dimension)) {
+      requested.push({ dimension, position: match.index, tieBreaker });
+    }
+  };
+  add("descricao_ncm", /\b(?:ncm|categor(?:ia|ias)\s+ncm)\b/, 0);
+  add("marca", /\bmarcas?\b/, 1);
+  add("distribuidor", /\b(?:distribuidor(?:es|as)?|importador(?:es|as)?)\b/, 2);
+  add("rotulo", /\b(?:rotulos?|labels?)\b/, 3);
+  add("produtor", /\b(?:produtores?|vinicolas?|bodegas?|fabricantes?)\b/, 4);
+  const dimensions = requested
+    .sort((a, b) => a.position - b.position || a.tieBreaker - b.tieBreaker)
+    .map(item => item.dimension);
+  if (dimensions.length < 2) return null;
+
+  const filters: MarketIntentFilter[] = [];
+  const subregion = normalized.match(/\b(chianti|brunello|chablis|petit chablis)\b/);
+  const type = normalized.match(/\b(tintos?|brancos?|roses?)\b/);
+  const canonicalType = type?.[1].replace(/s$/, "");
+  // This is intentionally a narrow safeguard for the documented Chianti
+  // wording. Other compound queries must reach the structured interpreter so
+  // it can preserve every explicit country, producer, price, and period filter.
+  if (subregion?.[1] !== "chianti" || canonicalType !== "tinto") return null;
+  filters.push({ dim: "pais_origem", val: "ITÁLIA" });
+  filters.push({ dim: "subregiao", val: "CHIANTI" });
+  filters.push({ dim: "tipo", val: "TINTO" });
+  const isContinuation = inferredContinuationQuestion(question);
+
+  return {
+    action: "ranking",
+    dimension: dimensions[0],
+    dimensions,
+    filters,
+    rank_by: "value",
+    ano: null,
+    mes: null,
+    mes_fim: null,
+    top_n: 15,
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    clarification: null,
+    follow_up: isContinuation,
+    clear_filters: !isContinuation,
+    clear_period: false,
+    remove_filter_dimensions: [],
+  };
+}
 /** Recognizes Champagne spelling variants even when the user omits "NCM". */
 export function inferBrasilImportsChampagneRankingIntent(question: string): RawMarketQueryIntent | null {
   const normalized = question
@@ -823,9 +912,23 @@ export function validateMarketQueryIntent(
     return { status: "clarify", message: unsupportedMessage(lang, unsupportedFromModel) };
   }
 
-  const dimension = normalizeDim(raw.dimension, tableName, "ranking");
-  if (!dimension || !supported.has(dimension)) {
-    return { status: "clarify", message: unsupportedMessage(lang, [dimension || String(raw.dimension ?? "dimensão")]) };
+  const rawDimensions = requestedDimensions(raw);
+  if (rawDimensions.length > 6) return { status: "clarify", message: copy.tooManyDimensions };
+  if (!rawDimensions.length) {
+    return { status: "clarify", message: unsupportedMessage(lang, [String(raw.dimension ?? "dimensão")]) };
+  }
+  const dimensions: string[] = [];
+  const unsupportedDimensions: string[] = [];
+  for (const rawDimension of rawDimensions) {
+    const dimension = normalizeDim(rawDimension, tableName, "ranking");
+    if (!dimension || !supported.has(dimension)) {
+      unsupportedDimensions.push(dimension || rawDimension);
+    } else if (!dimensions.includes(dimension)) {
+      dimensions.push(dimension);
+    }
+  }
+  if (!dimensions.length) {
+    return { status: "clarify", message: unsupportedMessage(lang, unsupportedDimensions) };
   }
 
   const rawFilters = Array.isArray(raw.filters) ? raw.filters : [];
@@ -865,12 +968,12 @@ export function validateMarketQueryIntent(
   }
 
   if (unsupported.length) return { status: "clarify", message: unsupportedMessage(lang, unsupported) };
-  if (filters.some(filter => filter.dim === dimension)) {
+  if (filters.some(filter => dimensions.includes(filter.dim))) {
     return { status: "clarify", message: copy.circular };
   }
 
   const rankBy = raw.rank_by === "volume" ? "volume" : "value";
-  if (rankBy === "volume" && SENSITIVE_ENTITY_DIMS.has(dimension)) {
+  if (rankBy === "volume" && dimensions.some(dimension => SENSITIVE_ENTITY_DIMS.has(dimension))) {
     return { status: "clarify", message: copy.sensitiveVolume };
   }
 
@@ -883,13 +986,13 @@ export function validateMarketQueryIntent(
   if (tableName === "market_brasil_imports" && origin) {
     const southAmerica = ["ARGENTINA", "CHILE", "URUGUAI", "BRASIL", "PARAGUAI", "PERU", "BOLIVIA", "COLOMBIA", "EQUADOR", "VENEZUELA"];
     const europe = ["FRANCA", "ITALIA", "PORTUGAL", "ESPANHA", "ALEMANHA", "REINO UNIDO"];
-    if ((dimension === "uva" || seen.has("uva")) && !southAmerica.includes(origin)) {
+    if ((dimensions.includes("uva") || seen.has("uva")) && !southAmerica.includes(origin)) {
       return { status: "clarify", message: unsupportedMessage(lang, ["uva para este país de origem"]) };
     }
-    if ((dimension === "regiao" || dimension === "subregiao" || seen.has("regiao") || seen.has("subregiao")) && southAmerica.includes(origin)) {
+    if ((dimensions.some(dimension => dimension === "regiao" || dimension === "subregiao") || seen.has("regiao") || seen.has("subregiao")) && southAmerica.includes(origin)) {
       return { status: "clarify", message: unsupportedMessage(lang, ["região para este país de origem"]) };
     }
-    if ((dimension === "uva" || seen.has("uva")) && europe.includes(origin)) {
+    if ((dimensions.includes("uva") || seen.has("uva")) && europe.includes(origin)) {
       return { status: "clarify", message: unsupportedMessage(lang, ["uva para este país de origem"]) };
     }
   }
@@ -920,7 +1023,8 @@ export function validateMarketQueryIntent(
     status: "ready",
     intent: {
       action: "ranking",
-      dimension,
+      dimension: dimensions[0],
+      dimensions,
       filters,
       rank_by: rankBy,
       ano: validInt(raw.ano, 2000, 2100),
@@ -929,6 +1033,7 @@ export function validateMarketQueryIntent(
       top_n: validInt(raw.top_n, 1, 20) ?? 15,
       preco_min_usd: precoMin,
       preco_max_usd: precoMax,
+      unsupported_dimensions: unsupportedDimensions.length ? unsupportedDimensions : undefined,
     },
   };
 }
@@ -954,6 +1059,15 @@ export function buildValidatedToolArgs(intent: ValidatedRankingIntent, tableName
   };
 }
 
+/** Builds one immutable tool payload per requested dimension, sharing one validated scope. */
+export function buildValidatedToolArgsForEachDimension(
+  intent: ValidatedRankingIntent,
+  tableName: string,
+): Record<string, unknown>[] {
+  return previousDimensions(intent).map(dimension =>
+    buildValidatedToolArgs({ ...intent, dimension, dimensions: [dimension] }, tableName),
+  );
+}
 export function parseStoredValidatedRankingIntent(
   value: unknown,
   tableName: string,
@@ -975,7 +1089,14 @@ export function formatIntentConfirmation(intent: ValidatedRankingIntent, lang = 
   const key = langKey(lang);
   const copy = COPY[key];
   const labels = LABELS[key];
-  const ranking = labels[intent.dimension] ?? intent.dimension;
+  const dimensions = previousDimensions(intent);
+  const joinLabels = (items: string[]) => {
+    if (items.length <= 1) return items[0] ?? "";
+    if (items.length === 2) return `${items[0]} ${key === "en" ? "and" : key === "fr" ? "et" : key === "it" ? "e" : "e"} ${items[1]}`;
+    const conjunction = key === "en" ? "and" : key === "fr" ? "et" : key === "it" ? "e" : "e";
+    return `${items.slice(0, -1).join(", ")} ${conjunction} ${items.at(-1)}`;
+  };
+  const ranking = joinLabels(dimensions.map(dimension => labels[dimension] ?? dimension));
   const details = intent.filters.map(filter => `${labels[filter.dim] ?? filter.dim} = ${filter.val}`);
 
   const periodParts: string[] = [];
@@ -990,7 +1111,10 @@ export function formatIntentConfirmation(intent: ValidatedRankingIntent, lang = 
     details.push(`faixa de preço = US$ ${intent.preco_min_usd}–${intent.preco_max_usd}/C9L`);
   }
 
-  return `${copy.prefix} ${copy.ranking} ${ranking}${details.length ? `, ${copy.with} ${details.join("; ")}` : ""}.`;
+  const base = `${copy.prefix} ${copy.ranking} ${ranking}${details.length ? `, ${copy.with} ${details.join("; ")}` : ""}.`;
+  return intent.unsupported_dimensions?.length
+    ? `${base} ${unsupportedMessage(lang, intent.unsupported_dimensions)}`
+    : base;
 }
 
 export function buildIntentInterpreterPrompt(tableName: string, lang = "pt"): string {
@@ -1018,18 +1142,22 @@ REGRAS:
 1. action="ranking" para top, principais, líderes, ranking, market share OU uma listagem de valores de uma dimensão. Exemplos obrigatórios: "Quais são as regiões de Portugal?" → dimension="regiao", filters=[{dim:"pais_origem",val:"PORTUGAL"}]. "Quais são as sub-regiões da França?" → dimension="subregiao", filters=[{dim:"pais_origem",val:"FRANCA"}]. "Ranking de vinhos italianos de Brunello" → dimension="rotulo", filters=[{dim:"pais_origem",val:"ITALIA"},{dim:"subregiao",val:"BRUNELLO"}]. Brunello, Chablis e Petit Chablis não são valores de tipo nem rótulos; são sub-regiões distintas. Na origem, a coluna SUBREGIAO é ampla e a descrição detalhada separa as linhas de Petit Chablis. "Quais são as regiões da Europa?" → dimension="regiao", filters=[{dim:"continente",val:"EUROPA"}]. Nunca reduza "sub-região" para "regiao".
 2. action="other" para tendências, comparações temporais, busca de uma entidade, período disponível ou perguntas informativas.
 3. action="clarify" se não for possível determinar com segurança o que ranquear, se houver conflito ou ambiguidade.
-4. Para ranking, retorne a dimensão e TODOS os filtros do pedido, no máximo ${getMarketQueryFilterLimit(tableName)}. Nunca descarte um filtro.
-5. Em follow-up curto, preserve os filtros e a dimensão confirmados na conversa anterior; altere apenas o que o usuário modificar explicitamente. Uma pergunta que inicia um novo assunto ("Quais são os principais produtores do Chile?") começa um novo recorte mesmo sem dizer "nova consulta". "No geral" ou "sem filtro" limpa os filtros.
+4. Para ranking, retorne dimensions como a lista ORDENADA de todas as dimensões pedidas e mantenha dimension igual ao primeiro item dessa lista por compatibilidade. Não trunque a lista: o servidor aplica o limite de seis e pede esclarecimento quando necessário. Todas as dimensões compartilham os mesmos filtros. Nunca transforme uma dimensão solicitada em filtro. Nunca descarte um filtro. Exemplo: "quais os NCM de Chianti e detalhe as marcas e distribuidores de vinhos tintos" → dimensions=["descricao_ncm","marca","distribuidor"], filters=[{dim:"pais_origem",val:"ITÁLIA"},{dim:"subregiao",val:"CHIANTI"},{dim:"tipo",val:"TINTO"}].
+5. Em follow-up curto, preserve os filtros e a dimensão confirmados (ou todas as dimensões, se forem múltiplas) na conversa anterior; altere apenas o que o usuário modificar explicitamente. Uma pergunta que inicia um novo assunto ("Quais são os principais produtores do Chile?") começa um novo recorte mesmo sem dizer "nova consulta". "No geral" ou "sem filtro" limpa os filtros.
 6. Brasil Importação: marca = dimension "marca" (grupo comercial/produtor); rótulo/vinho/label = dimension "rotulo" (nome do produto); produtor/fabricante/vinícola/bodega/Catena Zapata = filtro "produtor"; importador brasileiro = "distribuidor".
 7. Bases EXP_: produtor/vinícola é "exportador". Bases IMP_: produtor estrangeiro é "fornecedor" e empresa compradora local é "importador".
 8. País mencionado dentro do recorte é "pais_origem" em importações e "pais_destino" em exportações.
 9. Liste em unsupported_filters qualquer critério que não esteja em DIMENSÕES CANÔNICAS SUPORTADAS.
 10. confidence deve refletir a certeza entre 0 e 1. Não use ranking geral para escapar de dúvida ou filtro não suportado.
 11. ano, mes e mes_fim são período, não filtros. Retorne-os separadamente.
-12. Se houver mais de ${getMarketQueryFilterLimit(tableName)} filtros explícitos, mantenha todos no JSON para o servidor pedir quais remover; não os trunque.
+12. Se houver mais de ${getMarketQueryFilterLimit(tableName)} filtros explícitos ou mais de seis dimensões solicitadas, mantenha todos no JSON para o servidor pedir quais remover; não os trunque. Se uma dimensão pedida não existir nesta base, mantenha-a em dimensions; o servidor executará as compatíveis e explicará a limitação.
 13. follow_up=true quando a pergunta depende do recorte anterior ("E em 2025?", "E da Espanha?", "What about Chile?"). O servidor herda o recorte anterior para continuações curtas, mas não para um novo pedido explícito com seus próprios filtros. Para reiniciar, o usuário também pode dizer explicitamente "nova consulta", "começar do zero" ou equivalente.
 14. clear_filters=true somente quando o usuário pedir explicitamente visão geral/sem filtros. clear_period=true somente quando pedir todos os períodos.
 15. remove_filter_dimensions lista dimensões que o usuário pediu explicitamente para retirar. Omitir um filtro nunca significa removê-lo.
 ${volumeUnitRule}
 ${priceRangeRule}`;
+}
+
+function previousDimensions(intent: ValidatedRankingIntent): string[] {
+  return intent.dimensions?.length ? intent.dimensions : [intent.dimension];
 }

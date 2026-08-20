@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildIntentInterpreterPrompt,
+  buildValidatedToolArgsForEachDimension,
   enforceBrasilImportsBrandRankingIntent,
   enforceBrasilImportsWineCategoryAndColorIntent,
   inferBrasilImportsChampagneRankingIntent,
@@ -8,6 +9,7 @@ import {
   inferBrasilImportsPortfolioIntent,
   normalizeMarketProductSelection,
   inferBrasilImportsKnownLabelDistributorIntent,
+  inferBrasilImportsMultipleRankingIntent,
   inferBrasilImportsNcmRankingIntent,
   buildValidatedToolArgs,
   extractRequestedUsdPriceRange,
@@ -171,6 +173,118 @@ describe("validateMarketQueryIntent", () => {
     expect(result.status).toBe("ready");
     if (result.status !== "ready") return;
     expect(result.intent.filters).toHaveLength(10);
+  });
+
+  it("runs NCM, brands, and distributors with the Chianti + TINTO scope intact", () => {
+    const question = "Quais os NCM de Chianti e detalhe as marcas e distribuidores de vinhos tintos italianos?";
+    const inferred = inferBrasilImportsMultipleRankingIntent(question);
+    expect(inferred).toMatchObject({
+      dimensions: ["descricao_ncm", "marca", "distribuidor"],
+      filters: [
+        { dim: "pais_origem", val: "ITÁLIA" },
+        { dim: "subregiao", val: "CHIANTI" },
+        { dim: "tipo", val: "TINTO" },
+      ],
+    });
+    expect(inferred?.follow_up).toBe(false);
+
+    const previousScope: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "rotulo",
+      filters: [{ dim: "produtor", val: "FORNECEDOR ANTERIOR" }],
+      rank_by: "value",
+      top_n: 10,
+    };
+    const freshScope = mergeMarketQueryIntentWithPrevious(
+      inferred!,
+      previousScope,
+      question,
+      "market_brasil_imports",
+    );
+    expect(freshScope.filters).toEqual(inferred!.filters);
+
+    const result = validateMarketQueryIntent(freshScope, "market_brasil_imports");
+    expect(result.status).toBe("ready");
+    if (result.status !== "ready") return;
+    expect(result.intent.dimensions).toEqual(["descricao_ncm", "marca", "distribuidor"]);
+    expect(buildValidatedToolArgsForEachDimension(result.intent, "market_brasil_imports"))
+      .toEqual([
+        expect.objectContaining({ dimension: "descricao_ncm", filters: inferred!.filters }),
+        expect.objectContaining({ dimension: "marca", filters: inferred!.filters }),
+        expect.objectContaining({ dimension: "distribuidor", filters: inferred!.filters }),
+      ]);
+  });
+
+  it("does not inherit stale filters when the Chianti multi-ranking request is a standalone fragment", () => {
+    const fragment = "NCM, marcas e distribuidores de Chianti tinto";
+    const inferred = inferBrasilImportsMultipleRankingIntent(fragment);
+    expect(inferred).toMatchObject({ follow_up: false, clear_filters: true });
+
+    const merged = mergeMarketQueryIntentWithPrevious(inferred!, {
+      action: "ranking",
+      dimension: "rotulo",
+      filters: [{ dim: "produtor", val: "FORNECEDOR ANTERIOR" }],
+      rank_by: "value",
+      top_n: 10,
+    }, fragment, "market_brasil_imports");
+
+    expect(merged.filters).toEqual(inferred!.filters);
+  });
+
+  it("preserves the order in which the Chianti rankings were requested", () => {
+    const inferred = inferBrasilImportsMultipleRankingIntent(
+      "Distribuidores, NCM e marcas de Chianti tinto",
+    );
+
+    expect(inferred?.dimensions).toEqual(["distribuidor", "descricao_ncm", "marca"]);
+  });
+
+  it("accepts six result dimensions and six shared filters without mixing their roles", () => {
+    const filters = [
+      { dim: "pais_origem", val: "ITÁLIA" },
+      { dim: "tipo", val: "TINTO" },
+      { dim: "subregiao", val: "CHIANTI" },
+      { dim: "segmento", val: "E" },
+      { dim: "seg", val: "PREMIUM" },
+      { dim: "continente", val: "EUROPA" },
+    ];
+    const result = validateMarketQueryIntent(ranking({
+      dimension: "marca",
+      dimensions: ["marca", "rotulo", "distribuidor", "descricao_ncm", "regiao", "formato_garrafa"],
+      filters,
+    }), "market_brasil_imports");
+
+    expect(result.status).toBe("ready");
+    if (result.status !== "ready") return;
+    expect(result.intent.dimensions).toHaveLength(6);
+    expect(result.intent.filters).toEqual(filters);
+  });
+
+  it("asks for clarification rather than truncating a seventh requested ranking", () => {
+    const result = validateMarketQueryIntent(ranking({
+      dimensions: ["marca", "rotulo", "distribuidor", "descricao_ncm", "regiao", "subregiao", "continente"],
+    }), "market_brasil_imports");
+
+    expect(result.status).toBe("clarify");
+    if (result.status !== "clarify") return;
+    expect(result.message).toMatch(/até seis rankings/i);
+  });
+
+  it("keeps compatible rankings when one requested dimension is unavailable in the selected base", () => {
+    const result = validateMarketQueryIntent(ranking({
+      dimension: "pais_base",
+      dimensions: ["pais_base", "marca"],
+    }), "market_global");
+
+    expect(result).toMatchObject({
+      status: "ready",
+      intent: {
+        dimensions: ["pais_base"],
+        unsupported_dimensions: ["marca"],
+      },
+    });
+    if (result.status !== "ready") return;
+    expect(formatIntentConfirmation(result.intent)).toMatch(/marca/i);
   });
 
   it("maps Global HTS aliases to the physical share dimensions", () => {
@@ -749,6 +863,33 @@ describe("deterministic follow-up merging", () => {
     expect(merged).toMatchObject({
       dimension: "marca",
       filters: portugalTinto.filters,
+    });
+  });
+
+  it("keeps every prior result dimension when a multi-ranking follow-up changes only the period", () => {
+    const previousMulti: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "descricao_ncm",
+      dimensions: ["descricao_ncm", "marca", "distribuidor"],
+      filters: [{ dim: "pais_origem", val: "ITÁLIA" }, { dim: "tipo", val: "TINTO" }],
+      rank_by: "value",
+      top_n: 10,
+    };
+    const merged = mergeMarketQueryIntentWithPrevious(
+      ranking({ dimension: null, dimensions: [], ano: 2025, filters: [], follow_up: true }),
+      previousMulti,
+      "E em 2025?",
+      "market_brasil_imports",
+    );
+    const result = validateMarketQueryIntent(merged, "market_brasil_imports");
+
+    expect(result).toMatchObject({
+      status: "ready",
+      intent: {
+        dimensions: ["descricao_ncm", "marca", "distribuidor"],
+        filters: previousMulti.filters,
+        ano: 2025,
+      },
     });
   });
 
