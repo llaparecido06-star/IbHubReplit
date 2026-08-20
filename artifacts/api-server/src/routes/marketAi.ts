@@ -524,6 +524,7 @@ DIMENSÕES DISPONÍVEIS — BRASIL IMPORTAÇÃO:
 • segmento de mercado (texto) → dimension="seg" (LOW PRICE | ENTRY LEVEL | PREMIUM | SUPER PREMIUM)
   ℹ️ "premium", "super premium", "entry level" → usar dimension="seg"
   ℹ️ Faixa de preço por letra → usar dimension="segmento"
+  ℹ️ Faixa numérica em dólares (ex.: "entre US$50 e US$65") → use preco_min_usd=50 e preco_max_usd=65 em get_filtered_data. Essa faixa é FOB por C9L, não preço de varejo, e NÃO deve ser substituída apenas pela letra do segmento.
 • uva → dimension="uva"  ⚠️ DISPONÍVEL APENAS em vinhos da América do Sul
   Valores: MALBEC | CORTE | CABERNET SAUVIGNON | CHARDONNAY | PINOT NOIR | SYRAH | MERLOT | TEMPRANILLO | CARMENERE | SAUVIGNON BLANC | BONARDA | TORRONTES | PINOT GRIGIO | MOSCATO | TANNAT | RIESLING | outros
   → Para vinhos da EUROPA: esta dimensão está vazia — não usar
@@ -1353,6 +1354,8 @@ function buildBrasilTools(): OpenAI.Chat.ChatCompletionTool[] {
             ano:       { type: "integer" },
             mes:       { type: "integer" },
             mes_fim:   { type: "integer" },
+            preco_min_usd: { type: "number", description: "Somente Brasil Importação: preço FOB mínimo em US$/C9L." },
+            preco_max_usd: { type: "number", description: "Somente Brasil Importação: preço FOB máximo em US$/C9L." },
             top_n:     { type: "integer", description: "Padrão 15" },
           },
           required: ["dimension", "filters"],
@@ -1419,6 +1422,40 @@ export function applyRetailQuestionConstraints(
   }
   if (!toolArgs.fino_mesa && /\bvinhos?\s+finos?\b/i.test(question)) {
     toolArgs.fino_mesa = "Vinho Fino";
+  }
+}
+
+/**
+ * In Brasil Importação, price means the FOB unit price in USD/C9L. Keep an
+ * explicit range from the user's wording authoritative rather than relying on
+ * the model to reduce it to a broad A–I segment.
+ */
+export function applyBrasilImportsPriceRangeConstraints(
+  toolArgs: Record<string, unknown>,
+  question?: string,
+): void {
+  if (!question || !/\b(?:us\s*\$|usd|d[oó]lares?|dollars?)\b/i.test(question)) return;
+  const range = question.match(
+    /(?:entre|de)\s*(?:us\s*\$\s*|usd\s*)?([\d.,]+)\s*(?:d[oó]lares?\s*)?(?:e|a|até|[-–—])\s*(?:us\s*\$\s*|usd\s*)?([\d.,]+)(?:\s*(?:us\s*\$|usd|d[oó]lares?|dollars?))?/i,
+  );
+  if (!range) return;
+
+  const min = parseRetailPrice(range[1]);
+  const max = parseRetailPrice(range[2]);
+  if (min != null && max != null && min <= max) {
+    toolArgs.preco_min_usd = min;
+    toolArgs.preco_max_usd = max;
+  }
+
+  const filters = Array.isArray(toolArgs.filters)
+    ? toolArgs.filters as Array<{ dim?: string; val?: string }>
+    : [];
+  if (
+    /\bchile\b/i.test(question) &&
+    !filters.some(filter => String(filter?.dim ?? "").toLowerCase() === "pais_origem")
+  ) {
+    filters.push({ dim: "pais_origem", val: "CHILE" });
+    toolArgs.filters = filters;
   }
 }
 
@@ -1534,6 +1571,9 @@ async function dispatchTool(
     const period = buildPeriodFilter(filtros);
     if (tableName === "market_brasil_retail") {
       applyRetailQuestionConstraints(toolArgs, sourceQuestion);
+    }
+    if (tableName === "market_brasil_imports") {
+      applyBrasilImportsPriceRangeConstraints(toolArgs, sourceQuestion);
     }
 
     // Normaliza variações linguísticas de países ("brazil"/"br"/"eua"…) para o
@@ -1658,6 +1698,8 @@ async function dispatchTool(
           // Pass dim names as-is — the RPC's internal dmap handles the mapping
           // to physical column names (e.g. "distribuidor" → "PROVÁVEL DISTRIBUIDOR")
           filters.forEach((f, i) => { params[`p_filter${i+1}_dim`] = f.dim; params[`p_filter${i+1}_val`] = f.val; });
+          if (toolArgs.preco_min_usd != null) params.p_preco_min_usd = toolArgs.preco_min_usd;
+          if (toolArgs.preco_max_usd != null) params.p_preco_max_usd = toolArgs.preco_max_usd;
         } else {
           params = {
             p_dimension: requestedDim,
@@ -1670,6 +1712,19 @@ async function dispatchTool(
           filters.forEach((f, i) => { params[`p_filter_dim_${i+1}`] = f.dim; params[`p_filter_val_${i+1}`] = f.val; });
         }
         let { data, error } = await supabaseAdmin.rpc(dedRpc, params);
+        if (
+          error &&
+          tableName === "market_brasil_imports" &&
+          toolArgs.preco_min_usd != null &&
+          toolArgs.preco_max_usd != null &&
+          /could not find the function/i.test(error.message)
+        ) {
+          return await queryBrasilImportsPriceRangeFallback(
+            { ...toolArgs, dimension: requestedDim },
+            filtros,
+            filters,
+          );
+        }
         if (error) return toolFailureMsg(error.message);
         if (!data || (data as any[]).length === 0) return emptyResultMsg();
         // Use the original toolArgs.dimension as label — pre-normalization name
@@ -1842,6 +1897,88 @@ async function queryFilteredData(tableName: string, args: any, filtros: SessionF
   if (error) return toolFailureMsg(error.message);
   if (!data || (data as any[]).length === 0) return emptyResultMsg();
   return formatGenericResult(data as any[], args.dimension ?? "resultado");
+}
+
+/**
+ * Exact USD/C9L ranges need a row-level calculation (FOB ÷ C9L), while the
+ * legacy RPC only filters the stored A–I segment label. This compatibility path
+ * keeps the answer exact until the optimized RPC overload is available.
+ */
+async function queryBrasilImportsPriceRangeFallback(
+  args: any,
+  filtros: SessionFiltros,
+  filters: Array<{ dim: string; val: string }>,
+): Promise<string> {
+  const min = Number(args.preco_min_usd);
+  const max = Number(args.preco_max_usd);
+  const dimension = normalizeIntentDimensionForRpc(String(args.dimension ?? "rotulo"), "market_brasil_imports");
+  const entityColumn = mapDimToColumn(dimension, "market_brasil_imports");
+  if (!entityColumn || !Number.isFinite(min) || !Number.isFinite(max) || min > max) {
+    return unsupportedToolFilterMsg(["faixa de preço FOB"]);
+  }
+
+  const period = buildPeriodFilter(filtros);
+  const PAGE = 1000;
+  const MAX_ROWS = 50_000;
+  const groups = new Map<string, { fob: number; c9l: number }>();
+  let offset = 0;
+
+  while (offset < MAX_ROWS) {
+    let query: any = supabaseAdmin
+      .from("market_brasil_imports" as any)
+      .select(`"${entityColumn}","FOB US$","C9L"`)
+      .order("ID", { ascending: true })
+      .range(offset, offset + PAGE - 1);
+
+    if (args.ano != null) query = query.eq("ANO", args.ano);
+    else if (period.anoMin) query = query.gte("ANO", period.anoMin);
+    if (args.ano == null && period.anoMax) query = query.lte("ANO", period.anoMax);
+    if (filtros.produtos?.length) query = query.in("DESCRICAO_NCM", filtros.produtos);
+    for (const filter of filters) {
+      const column = mapDimToColumn(filter.dim, "market_brasil_imports");
+      if (column) query = query.ilike(`"${column}"`, `%${filter.val}%`);
+    }
+
+    const { data, error } = await query;
+    if (error) return toolFailureMsg(error.message);
+    const rows = (data as any[] | null) ?? [];
+    for (const row of rows) {
+      const fob = retailNum(row["FOB US$"]);
+      const c9l = retailNum(row.C9L);
+      const unitPrice = c9l > 0 ? fob / c9l : NaN;
+      if (!Number.isFinite(unitPrice) || unitPrice < min || unitPrice > max) continue;
+      const rawEntity = String(row[entityColumn] ?? "").trim().replace(/\s+/g, " ");
+      const entity = rawEntity || "Outros (sem especificação)";
+      const previous = groups.get(entity) ?? { fob: 0, c9l: 0 };
+      previous.fob += fob;
+      previous.c9l += c9l;
+      groups.set(entity, previous);
+    }
+
+    if (rows.length < PAGE) break;
+    offset += PAGE;
+  }
+
+  if (offset >= MAX_ROWS) {
+    return toolFailureMsg("A consulta por faixa de preço excedeu o limite seguro de registros.");
+  }
+  if (groups.size === 0) return emptyResultMsg();
+
+  const rankByVolume = String(args.rank_by ?? "fob").toLowerCase() === "volume";
+  const total = [...groups.values()].reduce((sum, group) => sum + (rankByVolume ? group.c9l : group.fob), 0);
+  if (!(total > 0)) return emptyResultMsg();
+
+  const rows = [...groups.entries()]
+    .map(([entity, group]) => ({
+      entity,
+      share_pct: (rankByVolume ? group.c9l : group.fob) / total * 100,
+      avg_price_c9l: group.c9l > 0 ? group.fob / group.c9l : null,
+      volume_cx9l: group.c9l,
+    }))
+    .sort((a, b) => b.share_pct - a.share_pct)
+    .slice(0, Number(args.top_n) || 15);
+
+  return `**Faixa exata de preço FOB: US$ ${min.toFixed(2)}–US$ ${max.toFixed(2)}/C9L.**\n${formatGenericResult(rows, dimension)}`;
 }
 
 // Parser de número brasileiro ("9690,3" e "1.234,56") — mesma semântica da
@@ -3327,7 +3464,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
 
     if (validatedRankingIntent) {
       const exactArgs = buildValidatedToolArgs(validatedRankingIntent, tableName);
-      const toolResult = await dispatchTool("get_filtered_data", exactArgs, tableName, filtros);
+      const toolResult = await dispatchTool("get_filtered_data", exactArgs, tableName, filtros, question);
       usedTools = true;
       toolReturnedData = isToolDataResult(toolResult);
 
@@ -3381,7 +3518,7 @@ Responda somente com base nesse resultado. Não altere a dimensão, não descart
         const toolResults = await Promise.all(
           choice.message.tool_calls.map(async tc => {
             const fn = (tc as any).function;
-            const result = await dispatchTool(fn.name, JSON.parse(fn.arguments || "{}"), tableName, filtros);
+            const result = await dispatchTool(fn.name, JSON.parse(fn.arguments || "{}"), tableName, filtros, question);
             if (isToolDataResult(result)) toolReturnedData = true;
             return { role: "tool" as const, tool_call_id: tc.id, content: result };
           })

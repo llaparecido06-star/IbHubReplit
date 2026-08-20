@@ -46,3 +46,23 @@ REVENUECAT_APPLE_APP_STORE_APP_ID = "app80ee814b19"
 REVENUECAT_GOOGLE_PLAY_STORE_APP_ID = "app639df45534"
 BREVO_API_KEY = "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"
 BREVO_LIST_ID = "22"
+
+[[ports]]
+localPort = 8080
+externalPort = 80
+
+[[ports]]
+localPort = 8081
+externalPort = 8081
+
+[[ports]]
+localPort = 22333
+externalPort = 3002
+
+[[ports]]
+localPort = 22832
+externalPort = 3001
+
+[[ports]]
+localPort = 23965
+externalPort = 3000

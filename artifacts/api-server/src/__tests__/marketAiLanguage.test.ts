@@ -26,6 +26,7 @@ import {
   buildGlobalSystemPrompt,
   buildDedicatedCountrySystemPrompt,
   buildSystemPrompt,
+  applyBrasilImportsPriceRangeConstraints,
   applyRetailQuestionConstraints,
   isRetailRankableEntity,
 } from "../routes/marketAi.js";
@@ -233,6 +234,35 @@ describe("Mode 2 — buildSystemPromptRetail (Brasil Retail)", () => {
       preco_min: 50,
       preco_max: 65,
     });
+  });
+});
+
+describe("Brasil Importação — faixa FOB em dólares", () => {
+  it("preserves an explicit USD/C9L range when the model omits it", () => {
+    const args: Record<string, unknown> = {
+      dimension: "rotulo",
+      filters: [],
+    };
+    applyBrasilImportsPriceRangeConstraints(
+      args,
+      "Quais são as marcas importadas do Chile nos preços entre 50 a 65 dólares?",
+    );
+    expect(args).toMatchObject({
+      preco_min_usd: 50,
+      preco_max_usd: 65,
+      filters: [{ dim: "pais_origem", val: "CHILE" }],
+    });
+  });
+
+  it("does not treat a real-denominated range as a FOB USD constraint", () => {
+    const args: Record<string, unknown> = {};
+    applyBrasilImportsPriceRangeConstraints(args, "Marcas do Chile entre R$ 50 e R$ 65");
+    expect(args).not.toHaveProperty("preco_min_usd");
+  });
+
+  it("tells the Brasil Importação prompt to use exact USD/C9L bounds", () => {
+    const prompt = buildSystemPrompt({ pais: "Brasil", direcao: "importacao" }, "", "market_brasil_imports");
+    expect(prompt).toContain("preco_min_usd=50 e preco_max_usd=65");
   });
 });
 

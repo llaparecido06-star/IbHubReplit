@@ -1,0 +1,17 @@
+---
+name: Brasil Importação exact FOB ranges
+description: Rules for interpreting and filtering explicit US dollar price intervals in the Brasil Importação market dataset.
+---
+
+For **Brasil → Importação**, an explicit price interval in dollars means the
+row-level **FOB US$ divided by C9L** unit price. It must be applied as numeric
+minimum and maximum bounds, never approximated by the broad stored A–I price
+segment.
+
+**Why:** A request such as US$50–65 falls inside part of segment E
+(US$50–69.99); filtering only by E returns rows above the requested ceiling
+and silently changes the user's analysis.
+
+**How to apply:** Preserve the interval through intent and tool dispatch,
+combine it with all other filters (such as `pais_origem=CHILE`), and use an
+exact database calculation or a complete server-side compatibility aggregation.
