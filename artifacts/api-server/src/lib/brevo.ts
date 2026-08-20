@@ -24,7 +24,7 @@ export function getBrevoClient(): BrevoClient | null {
 }
 
 /** Verified Brevo sender, shared across all ibhub transactional emails. */
-export const BREVO_SENDER = { name: "ibhub", email: "atendimento@idealbi.com.br" };
+export const BREVO_SENDER = { name: "ibhub", email: "contato@ibhub.com.br" };
 
 const FOLDER_NAME = "ibhub";
 const LIST_NAME = "ibhub - Usuários";

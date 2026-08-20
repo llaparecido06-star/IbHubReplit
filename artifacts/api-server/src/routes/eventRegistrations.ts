@@ -14,7 +14,7 @@ const supabase = createClient(config.EXPO_PUBLIC_SUPABASE_URL, config.SUPABASE_S
 
 // This landing page has its own event-specific branding, distinct from the
 // shared BREVO_SENDER used for ibhub product emails (welcome/digest).
-const EVENT_SENDER = { name: "ibhub | IDEAL.BI", email: "atendimento@idealbi.com.br" };
+const EVENT_SENDER = { name: "ibhub | IDEAL.BI", email: "contato@ibhub.com.br" };
 
 const registrationSchema = z.object({
   name: z.string().min(2).max(200).transform((s) => s.trim()),
@@ -134,7 +134,7 @@ function buildConfirmationEmail(rawName: string): string {
         ibhub | IDEAL.BI — Inteligência Estratégica para o Mercado de Vinhos
       </p>
       <p style="color:#5a6270;font-size:12px;margin:4px 0 0;">
-        atendimento@idealbi.com.br
+        contato@ibhub.com.br
       </p>
     </div>
   </div>
