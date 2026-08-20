@@ -27,6 +27,7 @@ import {
   buildDedicatedCountrySystemPrompt,
   buildSystemPrompt,
   applyBrasilImportsPriceRangeConstraints,
+  getBrasilImportsPriceSegmentPrefixes,
   applyGlobalRankingDimensionConstraint,
   inferBrasilImportsRegionListingIntent,
   inferBrasilImportsWineRegionRankingIntent,
@@ -434,6 +435,17 @@ describe("Brasil Importação — faixa FOB em dólares", () => {
     const args: Record<string, unknown> = {};
     applyBrasilImportsPriceRangeConstraints(args, "Marcas do Chile entre R$ 50 e R$ 65");
     expect(args).not.toHaveProperty("preco_min_usd");
+  });
+
+  it("uses the active Importação context for an unqualified price-range follow-up", () => {
+    const args: Record<string, unknown> = {};
+    applyBrasilImportsPriceRangeConstraints(args, "E na faixa de preço de 50 a 70?");
+    expect(args).toMatchObject({ preco_min_usd: 50, preco_max_usd: 70 });
+  });
+
+  it("limits fallback scanning to physical segments that overlap the exact range", () => {
+    expect(getBrasilImportsPriceSegmentPrefixes(50, 70)).toEqual(["E", "F"]);
+    expect(getBrasilImportsPriceSegmentPrefixes(19, 24.99)).toEqual(["B"]);
   });
 
   it("tells the Brasil Importação prompt to use exact USD/C9L bounds", () => {

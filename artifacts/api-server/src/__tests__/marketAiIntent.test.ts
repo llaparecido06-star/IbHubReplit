@@ -62,6 +62,19 @@ describe("validateMarketQueryIntent", () => {
     expect(normalizeIntentDimensionForRpc("produtor", "market_brasil_imports")).toBe("marca");
   });
 
+  it("keeps commercial brands distinct from consumer labels in Brasil Importação", () => {
+    const result = validateMarketQueryIntent(ranking({
+      dimension: "marca",
+      filters: [{ dim: "tipo", val: "TINTO" }],
+    }), "market_brasil_imports", "pt");
+
+    expect(result).toMatchObject({
+      status: "ready",
+      intent: { dimension: "marca", filters: [{ dim: "tipo", val: "TINTO" }] },
+    });
+    expect(normalizeIntentDimensionForRpc("marca", "market_brasil_imports")).toBe("marca");
+  });
+
   it("keeps all filters for a dedicated export table", () => {
     const result = validateMarketQueryIntent(ranking({
       dimension: "exportador",

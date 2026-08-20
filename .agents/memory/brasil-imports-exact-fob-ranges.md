@@ -15,6 +15,10 @@ and silently changes the user's analysis.
 **How to apply:** Preserve the interval through intent and tool dispatch,
 combine it with all other filters (such as `pais_origem=CHILE`), and use an
 exact database calculation or a complete server-side compatibility aggregation.
+When the optimized database function is unavailable, first narrow the read to
+the stored price segments that overlap the interval, then still calculate and
+apply the exact row-level bounds. The segments are only a performance prefilter,
+never the result filter.
 
 `C9L` / `CX9L` is the standard volume unit for all trade and Global market
 bases: a **case equivalent to 9 liters**. On first mention in a user-facing

@@ -266,16 +266,15 @@ export function resolveCountryFilter(pais: string, direcao: string): { col: stri
  * Normalise a logical dimension name to the physical column name used by the
  * given table's RPC.
  *
- * market_brasil_imports uses column names that differ from the logical API
- * names the AI sends:
- *   "marca"    → "rotulo"  (MARCA COMPLETA = the wine label the consumer sees)
- *   "produtor" → "marca"   (MARCA RELATORIO = the exporting company/producer)
+ * market_brasil_imports has two distinct brand-related dimensions:
+ *   "rotulo"   → MARCA COMPLETA (the wine label visible to consumers)
+ *   "marca"    → MARCA RELATORIO (the commercial brand / producer grouping)
+ *   "produtor" → "marca" (the same company grouping)
  *
  * All other tables pass the dimension through unchanged.
  */
 export function normalizeDimForTable(dim: string, tableName: string): string {
   if (tableName === "market_brasil_imports") {
-    if (dim === "marca")    return "rotulo";
     if (dim === "produtor") return "marca";
   }
   return dim;

@@ -609,10 +609,11 @@ COERÊNCIA DIRECIONAL: Antes de escrever tendência, verifique: Y > X → "subiu
 REGRA DE ANO: Usuário mencionou ano específico → SEMPRE passe ano=XXXX. Ano que não existe na base → chame SEM o parâmetro ano e informe "dados disponíveis até [período]". O ano atual NÃO é futuro — pode existir na base; nunca assuma que não existe sem tentar a ferramenta.
 
 DIMENSÕES DISPONÍVEIS — BRASIL IMPORTAÇÃO:
-• rótulo / marca de vinho → dimension="rotulo"  ← MARCA COMPLETA = nome que o consumidor vê (DEFAULT para qualquer pergunta sobre marcas/vinhos/rótulos)
-  ✅ Use SEMPRE que o usuário perguntar sobre: marcas, rótulos, vinhos, labels, nomes de vinho
-  ✅ Exemplos: "quais as marcas?", "principais vinhos?", "quais rótulos?", "qual marca lidera?"
-• produtor / exportador → dimension="produtor"  ← MARCA RELATORIO = empresa que produz/exporta no país de origem
+• marca → dimension="marca"  ← MARCA RELATORIO = grupo comercial / empresa produtora
+  ✅ Use para: "quais as marcas?", "qual marca lidera?", "top marcas de vinho tinto?"
+• rótulo / vinho / label → dimension="rotulo"  ← MARCA COMPLETA = nome do produto que o consumidor vê
+  ✅ Use para: "principais vinhos?", "quais rótulos?", "quais labels?"
+• produtor / exportador → dimension="produtor"  ← empresa que produz/exporta no país de origem
   ✅ Use APENAS quando o usuário perguntar sobre: produtor, exportador, vinícola, bodega, winery, fabricante
 • distribuidor → dimension="distribuidor"  ← PROVÁVEL DISTRIBUIDOR = importador/distribuidor no Brasil
   ⚠️ CRÍTICO: SEMPRE "distribuidor", NUNCA "importador"
@@ -643,7 +644,8 @@ DIMENSÕES DISPONÍVEIS — BRASIL IMPORTAÇÃO:
 
 QUANDO O USUÁRIO PERGUNTAR "quais colunas", "quais dados", "o que você acessa", "quais dimensões" — responda EXATAMENTE com esta lista, sem inventar outras:
 "Nesta base (Brasil Importação) tenho acesso a:
-• **Rótulo / marca do vinho** — nome comercial no rótulo (ex: Casillero del Diablo, Almaden Malbec)
+• **Marca** — grupo comercial / empresa produtora (ex: Viña Concha y Toro, LVMH)
+• **Rótulo** — nome comercial do vinho (ex: Casillero del Diablo, Almaden Malbec)
 • **Produtor / exportador** — empresa que produz no país de origem (ex: Concha y Toro, LVMH)
 • **Distribuidor** — importador/distribuidor no Brasil (ex: Mistral, Grand Cru, Interfood)
 • **País de origem** — de onde o vinho veio
@@ -672,8 +674,9 @@ ALIASES DE PAÍS: France/Francia→FRANCA | Italy/Italia→ITALIA | Spain/Españ
 • Para champagne: get_filtered_data(filters=[{dim:"descricao_ncm",val:"CHAMPANHA"}]) — resultado esperado: MOET HENNESSY ~86%
 • Para espumantes em geral: sempre incluir {dim:"descricao_ncm",val:"ESPUMANTES"} nos filtros
 
-⚠️ REGRA CRÍTICA — RÓTULO vs PRODUTOR vs DISTRIBUIDOR (NUNCA CONFUNDIR):
-• "marca de vinho", "rótulo", "vinho X", "label", "nome do vinho" → SEMPRE dimension="rotulo" (MARCA COMPLETA — nome do produto)
+⚠️ REGRA CRÍTICA — MARCA vs RÓTULO vs PRODUTOR vs DISTRIBUIDOR (NUNCA CONFUNDIR):
+• "marca", "top marcas", "qual marca lidera" → SEMPRE dimension="marca" (MARCA RELATORIO — grupo comercial / empresa produtora)
+• "rótulo", "vinho X", "label", "nome do vinho" → SEMPRE dimension="rotulo" (MARCA COMPLETA — nome do produto)
 • "vinícola", "bodega", "produtor", "exportador", "winery", "fabricante" → SEMPRE dimension="produtor" (MARCA RELATORIO — empresa que produz)
 • "distribuidor", "importador", "quem distribui no Brasil" → SEMPRE dimension="distribuidor" (empresa BRASILEIRA que importa)
 • Em follow-ups "E em 2025?" / "E em 2026?" a DIMENSÃO NÃO MUDA — mantém a mesma dimensão da pergunta anterior.
@@ -684,7 +687,7 @@ ALIASES DE PAÍS: France/Francia→FRANCA | Italy/Italia→ITALIA | Spain/Españ
 ⚠️ PERSISTÊNCIA DE FILTROS ENTRE PERGUNTAS — REGRA CRÍTICA:
 Quando o usuário usa "E de [X]?" ou "E da [Y]?" em sequência, ele está MODIFICANDO apenas o que disse explicitamente — todos os filtros ativos da pergunta anterior DEVEM ser mantidos.
 Exemplos:
-• "Top marcas de vinho tinto" → filtros: {tipo=TINTO}
+• "Top marcas de vinho tinto" → dimension="marca", filtros: {tipo=TINTO}
 • "E de Portugal" → filtros: {tipo=TINTO, pais_origem=PORTUGAL} — mantém o tipo!
 • "E da Espanha?" → filtros: {tipo=TINTO, pais_origem=ESPANHA} — mantém o tipo!
 • "E de espumantes da Espanha?" → filtros: {descricao_ncm=ESPUMANTES, pais_origem=ESPANHA} — tipo vira NCM, país mantido!
@@ -1589,7 +1592,10 @@ export function applyBrasilImportsPriceRangeConstraints(
   toolArgs: Record<string, unknown>,
   question?: string,
 ): void {
-  if (!question || !/\b(?:us\s*\$|usd|d[oó]lares?|dollars?)\b/i.test(question)) return;
+  if (!question || /\br\$\s*\d/i.test(question)) return;
+  const mentionsUsd = /\b(?:us\s*\$|usd|d[oó]lares?|dollars?)\b/i.test(question);
+  const mentionsPrice = /\b(?:faixa|pre[çc]o|valor|custo|custa|entre)\b/i.test(question);
+  if (!mentionsUsd && !mentionsPrice) return;
   const range = question.match(
     /(?:entre|de)\s*(?:us\s*\$\s*|usd\s*)?([\d.,]+)\s*(?:d[oó]lares?\s*)?(?:e|a|até|[-–—])\s*(?:us\s*\$\s*|usd\s*)?([\d.,]+)(?:\s*(?:us\s*\$|usd|d[oó]lares?|dollars?))?/i,
   );
@@ -1597,7 +1603,7 @@ export function applyBrasilImportsPriceRangeConstraints(
 
   const min = parseRetailPrice(range[1]);
   const max = parseRetailPrice(range[2]);
-  if (min != null && max != null && min <= max) {
+  if (min != null && max != null && min <= max && max <= 1_000) {
     toolArgs.preco_min_usd = min;
     toolArgs.preco_max_usd = max;
   }
@@ -1612,6 +1618,26 @@ export function applyBrasilImportsPriceRangeConstraints(
     filters.push({ dim: "pais_origem", val: "CHILE" });
     toolArgs.filters = filters;
   }
+}
+
+const BRASIL_IMPORTS_PRICE_SEGMENTS = [
+  { prefix: "A", min: 0, max: 18.99 },
+  { prefix: "B", min: 19, max: 24.99 },
+  { prefix: "C", min: 25, max: 34.99 },
+  { prefix: "D", min: 35, max: 49.99 },
+  { prefix: "E", min: 50, max: 69.99 },
+  { prefix: "F", min: 70, max: 99.99 },
+  { prefix: "G", min: 100, max: 149.99 },
+  { prefix: "H", min: 150, max: 199.99 },
+  { prefix: "I", min: 200, max: Number.POSITIVE_INFINITY },
+] as const;
+
+/** Segments that can contain a requested exact FOB USD/C9L price range. */
+export function getBrasilImportsPriceSegmentPrefixes(min: number, max: number): string[] {
+  if (!Number.isFinite(min) || !Number.isFinite(max) || min > max) return [];
+  return BRASIL_IMPORTS_PRICE_SEGMENTS
+    .filter(segment => max >= segment.min && min <= segment.max)
+    .map(segment => segment.prefix);
 }
 
 const retailTools: OpenAI.Chat.ChatCompletionTool[] = [
@@ -2314,6 +2340,7 @@ async function queryBrasilImportsPriceRangeFallback(
   const period = buildPeriodFilter(filtros);
   const PAGE = 1000;
   const MAX_ROWS = 50_000;
+  const segmentPrefixes = getBrasilImportsPriceSegmentPrefixes(min, max);
   const groups = new Map<string, { fob: number; c9l: number }>();
   let offset = 0;
 
@@ -2331,6 +2358,12 @@ async function queryBrasilImportsPriceRangeFallback(
     for (const filter of filters) {
       const column = mapDimToColumn(filter.dim, "market_brasil_imports");
       if (column) query = query.ilike(`"${column}"`, `%${filter.val}%`);
+    }
+    if (segmentPrefixes.length) {
+      const segmentFilters = segmentPrefixes
+        .map(prefix => `"SEG PREÇO FOB / C9L".ilike.${prefix}%`)
+        .join(",");
+      query = query.or(segmentFilters);
     }
 
     const { data, error } = await query;

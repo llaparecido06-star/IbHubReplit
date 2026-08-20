@@ -7,10 +7,9 @@
  *
  * These tests guard against a class of silent regression where the AI sends
  * dimension="marca" and the RPC receives the wrong column name:
- *   - "marca"    → should become "rotulo"   (MARCA COMPLETA, the wine label the
- *                  consumer sees) for market_brasil_imports
- *   - "produtor" → should become "marca"    (MARCA RELATORIO, the exporting
- *                  company) for market_brasil_imports
+ *   - "marca"    → stays "marca" (MARCA RELATORIO, the commercial brand /
+ *                  producer grouping) for market_brasil_imports
+ *   - "produtor" → becomes "marca" (MARCA RELATORIO, the exporting company)
  *   - All other tables must NOT be redirected (pass-through).
  *
  * No Supabase connection or HTTP server is required.
@@ -24,8 +23,8 @@ import { normalizeDimForTable } from "../lib/marketAiRouter.js";
 describe("normalizeDimForTable — market_brasil_imports", () => {
   const TABLE = "market_brasil_imports";
 
-  it('maps "marca" → "rotulo" (MARCA COMPLETA = wine label visible to consumer)', () => {
-    expect(normalizeDimForTable("marca", TABLE)).toBe("rotulo");
+  it('keeps "marca" distinct from "rotulo"', () => {
+    expect(normalizeDimForTable("marca", TABLE)).toBe("marca");
   });
 
   it('maps "produtor" → "marca" (MARCA RELATORIO = exporter/producer company)', () => {

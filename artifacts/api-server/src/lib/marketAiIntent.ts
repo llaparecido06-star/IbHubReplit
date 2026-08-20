@@ -212,7 +212,6 @@ function normalizeDim(raw: unknown, tableName: string, kind: "ranking" | "filter
   dim = aliases[dim] ?? dim;
 
   if (tableName === "market_brasil_imports") {
-    if (dim === "marca") return "rotulo";
     if (dim === "importador") return "distribuidor";
     if (dim === "produto") return "descricao_ncm";
   } else {
@@ -551,7 +550,7 @@ REGRAS:
 3. action="clarify" se não for possível determinar com segurança o que ranquear, se houver conflito ou ambiguidade.
 4. Para ranking, retorne a dimensão e TODOS os filtros do pedido, no máximo seis. Nunca descarte um filtro.
 5. Em follow-up curto, preserve os filtros e a dimensão confirmados na conversa anterior; altere apenas o que o usuário modificar explicitamente. Uma pergunta que inicia um novo assunto ("Quais são os principais produtores do Chile?") começa um novo recorte mesmo sem dizer "nova consulta". "No geral" ou "sem filtro" limpa os filtros.
-6. Brasil Importação: marca/rótulo/vinho = dimension "rotulo"; produtor/fabricante/vinícola/bodega/Catena Zapata = filtro "produtor"; importador brasileiro = "distribuidor".
+6. Brasil Importação: marca = dimension "marca" (grupo comercial/produtor); rótulo/vinho/label = dimension "rotulo" (nome do produto); produtor/fabricante/vinícola/bodega/Catena Zapata = filtro "produtor"; importador brasileiro = "distribuidor".
 7. Bases EXP_: produtor/vinícola é "exportador". Bases IMP_: produtor estrangeiro é "fornecedor" e empresa compradora local é "importador".
 8. País mencionado dentro do recorte é "pais_origem" em importações e "pais_destino" em exportações.
 9. Liste em unsupported_filters qualquer critério que não esteja em DIMENSÕES CANÔNICAS SUPORTADAS.
