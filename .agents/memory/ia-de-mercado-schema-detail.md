@@ -64,6 +64,18 @@ description: Nomes exatos de colunas, tipos SQL, casts necessários e RPCs de ca
 - `REGIAO` / `SUBREGIAO`: só preenchidas em vinhos da **Europa**
 - `TIPO ESPUMANTES`: só preenchida em espumantes/champagnes
 
+### Denominações vinícolas europeias
+`TIPO` aceita somente a cor do vinho (`TINTO`, `BRANCO`, `ROSE`). Nomes como
+Brunello e Chablis devem filtrar `SUBREGIAO` e então ranquear `ROTULO`, junto
+com o país de origem correspondente.
+
+**Why:** Interpretá-los como `TIPO` gera um recorte plausível, mas vazio, pois
+esses termos são denominações/sub-regiões na base.
+
+**How to apply:** Para “vinhos italianos de Brunello”, use país `ITALIA` +
+sub-região `BRUNELLO`; para “vinhos franceses de Chablis”, use `FRANCA` +
+`CHABLIS`. Nunca enviar Brunello/Chablis como valor de `TIPO`.
+
 ### Colunas métricas para market share
 - Volume: `"C9L"` (caixas de 9L) ← principal
 - Valor: `"FOB US$"` ← secundário

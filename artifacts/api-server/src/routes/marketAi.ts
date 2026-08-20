@@ -356,8 +356,8 @@ const GEO_NAMES: Array<{ aliases: string[]; pt: string; en: string }> = [
   { aliases: ["eua", "usa", "us", "eeuu", "u.s.a", "u.s.a.", "united states", "estados unidos", "estados unidos da america"], pt: "ESTADOS UNIDOS", en: "U.S.A" },
   { aliases: ["uk", "united kingdom", "great britain", "england", "inglaterra", "reino unido", "gra-bretanha"], pt: "REINO UNIDO", en: "UNITED KINGDOM" },
   { aliases: ["germany", "deutschland", "alemania", "alemanha"], pt: "ALEMANHA", en: "GERMANY" },
-  { aliases: ["france", "francia", "franca"], pt: "FRANÇA", en: "FRANCE" },
-  { aliases: ["italy", "italia"], pt: "ITÁLIA", en: "ITALY" },
+  { aliases: ["france", "francia", "franca", "frances", "franceses", "francesa", "francesas"], pt: "FRANÇA", en: "FRANCE" },
+  { aliases: ["italy", "italia", "italiano", "italianos", "italiana", "italianas"], pt: "ITÁLIA", en: "ITALY" },
   { aliases: ["spain", "espana", "espanha"], pt: "ESPANHA", en: "SPAIN" },
   { aliases: ["portugal"], pt: "PORTUGAL", en: "PORTUGAL" },
   { aliases: ["argentina"], pt: "ARGENTINA", en: "ARGENTINA" },
@@ -438,6 +438,47 @@ export function inferBrasilImportsRegionListingIntent(question: string): RawMark
     action: "ranking",
     dimension,
     filters,
+    rank_by: "value",
+    top_n: 20,
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    clarification: null,
+  };
+}
+
+const BRASIL_IMPORTS_SUBREGION_TERMS: Array<{ pattern: RegExp; value: string }> = [
+  { pattern: /\bbrunello\b/i, value: "BRUNELLO" },
+  { pattern: /\bchablis\b/i, value: "CHABLIS" },
+  { pattern: /\bbarolo\b/i, value: "BAROLO" },
+  { pattern: /\bchianti\b/i, value: "CHIANTI" },
+  { pattern: /\bprosecco\b/i, value: "PROSECCO" },
+  { pattern: /\bmeursault\b/i, value: "MEURSAULT" },
+  { pattern: /\bbourgogne\b/i, value: "BOURGOGNE" },
+];
+
+/**
+ * Brunello and Chablis are sub-region references in Brasil Importação, not
+ * values of `tipo` (which only holds TINTO, BRANCO and ROSE).
+ */
+export function inferBrasilImportsWineRegionRankingIntent(question: string): RawMarketQueryIntent | null {
+  const term = BRASIL_IMPORTS_SUBREGION_TERMS.find(candidate => candidate.pattern.test(question));
+  if (!term) return null;
+
+  const normalizedQuestion = ` ${stripAccents(question).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ")} `;
+  const country = GEO_NAMES.find(geo => geo.aliases.some(alias => {
+    const normalizedAlias = stripAccents(alias).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    return normalizedAlias && normalizedQuestion.includes(` ${normalizedAlias} `);
+  }));
+  if (!country) return null;
+
+  return {
+    action: "ranking",
+    dimension: "rotulo",
+    filters: [
+      { dim: "pais_origem", val: country.pt },
+      { dim: "subregiao", val: term.value },
+    ],
     rank_by: "value",
     top_n: 20,
     confidence: 1,
@@ -646,6 +687,7 @@ ROTEAMENTO DE FERRAMENTAS:
 • Filtros combinados (até 6) → get_filtered_data
 • "Quais são as regiões de Portugal/Espanha/França?" → get_filtered_data(dimension="regiao", filters=[{dim:"pais_origem",val:"PAÍS"}]). É uma consulta de dados, não responda que a base não possui essas regiões.
 • "Quais são as sub-regiões da França?" → get_filtered_data(dimension="subregiao", filters=[{dim:"pais_origem",val:"FRANCA"}]). NUNCA troque subregiao por regiao.
+• "Ranking de vinhos italianos de Brunello" / "vinhos franceses de Chablis" → get_filtered_data(dimension="rotulo", filters=[{dim:"pais_origem",val:"PAÍS"},{dim:"subregiao",val:"TERMO"}]). Brunello/Chablis NÃO são valores de tipo.
 • "Quais são as regiões da Europa?" → get_filtered_data(dimension="regiao", filters=[{dim:"continente",val:"EUROPA"}]).
 • Evolução mensal → get_time_series
 • Quem cresceu/caiu mais entre dois anos → get_trending
@@ -3530,11 +3572,12 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     if (DEDICATED_FILTERED_RPC[tableName] && getSupportedIntentDimensions(tableName).length > 0) {
       const previousIntent = await loadSessionValidatedIntent(session_id, userId, tableName);
         let rawIntent: RawMarketQueryIntent;
-        const deterministicRegionList = tableName === "market_brasil_imports"
-          ? inferBrasilImportsRegionListingIntent(question)
+        const deterministicBrasilImportsIntent = tableName === "market_brasil_imports"
+          ? inferBrasilImportsWineRegionRankingIntent(question)
+            ?? inferBrasilImportsRegionListingIntent(question)
           : null;
-        if (deterministicRegionList) {
-          rawIntent = deterministicRegionList;
+        if (deterministicBrasilImportsIntent) {
+          rawIntent = deterministicBrasilImportsIntent;
         } else {
           try {
             rawIntent = await interpretMarketQuery(question, history, tableName, userLang);
@@ -3661,7 +3704,13 @@ Responda somente com base nesse resultado. Não altere a dimensão, não descart
         max_tokens:  1400,
         temperature: 0.2,
       });
-      aiAnswer = `${exactScope}\n\n${completion.choices[0]?.message.content ?? ""}`;
+      const generatedAnswer = completion.choices[0]?.message.content?.trimStart() ?? "";
+      // The server adds the validated scope itself. Strip the occasional exact
+      // echo from the model so users do not see the same confirmation twice.
+      const answerWithoutRepeatedScope = generatedAnswer.startsWith(exactScope)
+        ? generatedAnswer.slice(exactScope.length).trimStart()
+        : generatedAnswer;
+      aiAnswer = `${exactScope}\n\n${answerWithoutRepeatedScope}`;
     } else {
       // Tool loop (up to 4 rounds) for non-ranking analyses.
       let round = 0;

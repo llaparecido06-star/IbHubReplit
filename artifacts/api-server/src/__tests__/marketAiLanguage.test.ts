@@ -29,6 +29,7 @@ import {
   applyBrasilImportsPriceRangeConstraints,
   applyGlobalRankingDimensionConstraint,
   inferBrasilImportsRegionListingIntent,
+  inferBrasilImportsWineRegionRankingIntent,
   normalizeGeoValue,
   applyRetailQuestionConstraints,
   calculateRetailBrandAverages,
@@ -62,6 +63,24 @@ describe("Brasil Importação — listagem de regiões", () => {
       filters: [{ dim: "pais_origem", val: "FRANÇA" }],
     });
     expect(normalizeGeoValue("France", "market_brasil_imports")).toBe("FRANCA");
+  });
+
+  it("maps Brunello and Chablis from the invalid type filter to sub-region", () => {
+    expect(inferBrasilImportsWineRegionRankingIntent("Quero um ranking de vinhos italianos de Brunello")).toMatchObject({
+      action: "ranking",
+      dimension: "rotulo",
+      filters: [
+        { dim: "pais_origem", val: "ITÁLIA" },
+        { dim: "subregiao", val: "BRUNELLO" },
+      ],
+    });
+    expect(inferBrasilImportsWineRegionRankingIntent("Quero um ranking de vinhos franceses de Chablis")).toMatchObject({
+      dimension: "rotulo",
+      filters: [
+        { dim: "pais_origem", val: "FRANÇA" },
+        { dim: "subregiao", val: "CHABLIS" },
+      ],
+    });
   });
 
   it("does not turn a different analytical region question into a static list", () => {
