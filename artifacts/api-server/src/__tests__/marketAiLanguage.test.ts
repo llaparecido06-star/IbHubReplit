@@ -34,6 +34,7 @@ import {
   buildGlobalRankingRpcParams,
   buildGlobalCountryTimeSeriesRpcParams,
   canonicalGlobalDirection,
+  buildBrasilImportsFilteredRpcParams,
   inferBrasilImportsRegionListingIntent,
   inferBrasilImportsWineRegionRankingIntent,
   isBrasilImportsDenominationYearSeriesQuestion,
@@ -607,6 +608,22 @@ describe("Global — shares e recortes de direção", () => {
     expect(prompt).toContain('get_global_rankings(dimension="categoria_hts")');
     expect(prompt).toContain('get_global_rankings(dimension="codigo_hts")');
     expect(prompt).toMatch(/Mês e direção existem somente como recortes/i);
+  });
+});
+
+describe("Brasil Importação — compatibilidade de RPC", () => {
+  it("uses the canonical optional price-bound keys for normal rankings", () => {
+    expect(buildBrasilImportsFilteredRpcParams({
+      p_dimension: "marca",
+      p_filter1_dim: "tipo",
+      p_filter1_val: "TINTO",
+    })).toEqual({
+      p_dimension: "marca",
+      p_filter1_dim: "tipo",
+      p_filter1_val: "TINTO",
+      p_preco_min_usd: null,
+      p_preco_max_usd: null,
+    });
   });
 });
 

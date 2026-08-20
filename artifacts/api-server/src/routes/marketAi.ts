@@ -39,6 +39,7 @@ import { getMarketAiAccessStatus } from "../lib/marketAiAccess.js";
 import {
   buildIntentInterpreterPrompt,
   buildValidatedToolArgs,
+  enforceBrasilImportsBrandRankingIntent,
   formatIntentConfirmation,
   getSupportedIntentDimensions,
   mergeMarketQueryIntentWithPrevious,
@@ -1835,7 +1836,7 @@ async function dispatchTool(
         }
         let params: Record<string, unknown>;
         if (isBrasilImports) {
-          params = {
+          params = buildBrasilImportsFilteredRpcParams({
             p_dimension: requestedDim,
             p_ano_corte: toolArgs.ano ?? period.anoMin ?? null,
             p_ano_fim:   toolArgs.ano ?? period.anoMax ?? null,
@@ -1843,7 +1844,7 @@ async function dispatchTool(
             p_mes_max:   toolArgs.mes_fim ?? toolArgs.mes ?? null,
             p_top_n:     20,
             p_rank_by:   "fob",
-          };
+          });
           if (filtros.produtos?.length) params.p_produtos = filtros.produtos;
           if (toolArgs.pais_origem) { params.p_filter1_dim = "pais_origem"; params.p_filter1_val = toolArgs.pais_origem; }
         } else {
@@ -1922,7 +1923,7 @@ async function dispatchTool(
         let params: Record<string, unknown>;
         if (tableName === "market_brasil_imports") {
           // market_brasil_imports uses a different param schema
-          params = {
+          params = buildBrasilImportsFilteredRpcParams({
             p_dimension: requestedDim,
             p_ano_corte: toolArgs.ano ?? period.anoMin ?? null,
             p_ano_fim:   toolArgs.ano ?? period.anoMax ?? null,
@@ -1930,7 +1931,7 @@ async function dispatchTool(
             p_mes_max:   toolArgs.mes_fim ?? toolArgs.mes ?? null,
             p_top_n:     toolArgs.top_n ?? 15,
             p_rank_by:   toolArgs.rank_by ?? "fob",
-          };
+          });
           if (filtros.produtos?.length) params.p_produtos = filtros.produtos;
           // filter keys: p_filter1_dim / p_filter1_val (not p_filter_dim_1)
           // Pass dim names as-is — the RPC's internal dmap handles the mapping
@@ -2016,6 +2017,21 @@ async function dispatchTool(
   }
 }
 
+/**
+ * Every Brasil Importação call uses the one canonical signature, which has
+ * optional row-level price bounds. Naming both bounds keeps live databases
+ * with the former overload deterministic until v162 removes it.
+ */
+export function buildBrasilImportsFilteredRpcParams(
+  params: Record<string, unknown>,
+): Record<string, unknown> {
+  return {
+    ...params,
+    p_preco_min_usd: null,
+    p_preco_max_usd: null,
+  };
+}
+
 // Série anual para bases com RPC dedicada: chama a RPC filtrada uma vez por
 // ano e monta a evolução de share% e preço médio (a base não tem RPC própria
 // de time series; a filtrada aceita p_ano).
@@ -2059,7 +2075,13 @@ async function queryDedicatedTimeSeries(
   for (const ano of years) {
     let params: Record<string, unknown>;
     if (isBrasil) {
-      params = { p_dimension: dim, p_ano_corte: ano, p_ano_fim: ano, p_top_n: Math.max(topN, 15), p_rank_by: args.rank_by ?? "fob" };
+      params = buildBrasilImportsFilteredRpcParams({
+        p_dimension: dim,
+        p_ano_corte: ano,
+        p_ano_fim: ano,
+        p_top_n: Math.max(topN, 15),
+        p_rank_by: args.rank_by ?? "fob",
+      });
       if (filtros.produtos?.length) params.p_produtos = filtros.produtos;
       if (filterDim) { params.p_filter1_dim = filterDim; params.p_filter1_val = filterVal; }
     } else {
@@ -2075,7 +2097,13 @@ async function queryDedicatedTimeSeries(
     let overall: number | null = null;
     {
       const pTot: Record<string, unknown> = isBrasil
-        ? { p_dimension: "tipo", p_ano_corte: ano, p_ano_fim: ano, p_top_n: 1000, p_rank_by: args.rank_by ?? "fob" }
+        ? buildBrasilImportsFilteredRpcParams({
+          p_dimension: "tipo",
+          p_ano_corte: ano,
+          p_ano_fim: ano,
+          p_top_n: 1000,
+          p_rank_by: args.rank_by ?? "fob",
+        })
         : { p_dimension: "tipo", p_ano: ano, p_mes: null, p_mes_fim: null, p_top_n: 1000, p_rank_by: args.rank_by ?? "value" };
       if (isBrasil && filtros.produtos?.length) pTot.p_produtos = filtros.produtos;
       const { data: tot } = await supabaseAdmin.rpc(dedRpc, pTot);
@@ -3101,14 +3129,14 @@ async function buildParetoContext(tableName: string, filtros: SessionFiltros): P
       if (isBrasilImports) {
         dim1 = "marca";     label1 = "Top marcas (por volume FOB)";
         dim2 = "pais_origem"; label2 = "Top países de origem (por volume FOB)";
-        baseParams = {
+        baseParams = buildBrasilImportsFilteredRpcParams({
           p_ano_corte: period.anoMin ?? null,
           p_ano_fim:   period.anoMax ?? null,
           p_mes_min:   null,
           p_mes_max:   null,
           p_top_n:     15,
           p_rank_by:   "fob",
-        };
+        });
         if (filtros.produtos?.length) baseParams.p_produtos = filtros.produtos;
       } else if (tableName.startsWith("EXP_")) {
         // EXP tables: entity = exportador, geographic = pais_destino
@@ -4108,7 +4136,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         }
 
       const mergedIntent = mergeMarketQueryIntentWithPrevious(
-        rawIntent,
+        tableName === "market_brasil_imports"
+          ? enforceBrasilImportsBrandRankingIntent(rawIntent, question)
+          : rawIntent,
         previousIntent,
         question,
         tableName,

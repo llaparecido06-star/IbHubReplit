@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildIntentInterpreterPrompt,
+  enforceBrasilImportsBrandRankingIntent,
   buildValidatedToolArgs,
   extractRequestedUsdPriceRange,
   formatIntentConfirmation,
@@ -107,6 +108,17 @@ describe("validateMarketQueryIntent", () => {
       intent: { dimension: "marca", filters: [{ dim: "tipo", val: "TINTO" }] },
     });
     expect(normalizeIntentDimensionForRpc("marca", "market_brasil_imports")).toBe("marca");
+  });
+
+  it("corrects an accidental label interpretation when the user explicitly requests brands", () => {
+    const corrected = enforceBrasilImportsBrandRankingIntent(
+      ranking({ dimension: "rotulo", filters: [] }),
+      "Quais as top 10 marcas de vinho tinto?",
+    );
+    expect(corrected).toMatchObject({
+      dimension: "marca",
+      filters: [{ dim: "tipo", val: "TINTO" }],
+    });
   });
 
   it("keeps all filters for a dedicated export table", () => {

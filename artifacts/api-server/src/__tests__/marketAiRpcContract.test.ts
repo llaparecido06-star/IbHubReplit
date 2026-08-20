@@ -5,13 +5,14 @@ import {
   FILTERED_RPC_DIMENSIONS,
   FILTERED_RPC_MONTH_TABLES,
 } from "../lib/marketAiRouter.js";
+import { buildBrasilImportsFilteredRpcParams } from "../routes/marketAi.js";
 
 const dedicatedSql = readFileSync(
   new URL("../../../ibhub/supabase/v145_filtered_rpcs_numeric_fix.sql", import.meta.url),
   "utf8",
 );
 const brasilSql = readFileSync(
-  new URL("../../../../supabase/migrations/v152_brasil_imports_dmap_importador.sql", import.meta.url),
+  new URL("../../../../supabase/migrations/v162_brasil_imports_single_filtered_rpc.sql", import.meta.url),
   "utf8",
 );
 const globalSql = readFileSync(
@@ -49,6 +50,39 @@ describe("filtered RPC executable-dimension contract", () => {
     const sqlDimensions = Object.keys(JSON.parse(match![1]));
     expect(sorted(FILTERED_RPC_DIMENSIONS.market_brasil_imports))
       .toEqual(sorted(sqlDimensions));
+  });
+
+  it("removes every competing Brasil Importação signature before defining one canonical RPC", () => {
+    expect(brasilSql).toContain("WHERE proname = 'market_brasil_imports_filtered'");
+    expect(brasilSql).toContain("DROP FUNCTION %s");
+    expect(brasilSql).toContain("CREATE FUNCTION market_brasil_imports_filtered(");
+    expect(brasilSql).toContain("p_preco_min_usd numeric DEFAULT NULL");
+    expect(brasilSql).toContain("p_preco_max_usd numeric DEFAULT NULL");
+    expect((brasilSql.match(/CREATE FUNCTION market_brasil_imports_filtered/g) ?? [])).toHaveLength(1);
+  });
+
+  it("sends only parameter names accepted by the v162 canonical Brasil Importação RPC", () => {
+    const params = buildBrasilImportsFilteredRpcParams({
+      p_dimension: "marca",
+      p_ano_corte: 2025,
+      p_ano_fim: 2025,
+      p_mes_min: 1,
+      p_mes_max: 12,
+      p_top_n: 10,
+      p_rank_by: "fob",
+      p_produtos: ["VINHO"],
+      p_filter1_dim: "tipo",
+      p_filter1_val: "TINTO",
+    });
+    const payloadKeys = Object.keys(params).sort();
+    expect(payloadKeys).toEqual([
+      "p_ano_corte", "p_ano_fim", "p_dimension", "p_filter1_dim",
+      "p_filter1_val", "p_mes_max", "p_mes_min", "p_preco_max_usd",
+      "p_preco_min_usd", "p_produtos", "p_rank_by", "p_top_n",
+    ]);
+    for (const key of payloadKeys) {
+      expect(brasilSql).toMatch(new RegExp(`\\b${key}\\b`));
+    }
   });
 
   it("matches Global share dimensions and direction scope to the canonical migration", () => {

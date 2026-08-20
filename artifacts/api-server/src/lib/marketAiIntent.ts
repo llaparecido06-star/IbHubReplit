@@ -432,6 +432,26 @@ export function mergeMarketQueryIntentWithPrevious(
   };
 }
 
+/**
+ * The intent model occasionally confuses Brasil Importação's consumer labels
+ * with its commercial-brand dimension. The user's explicit "marca(s)" wording
+ * is unambiguous, so keep it from silently becoming a label ranking.
+ */
+export function enforceBrasilImportsBrandRankingIntent(
+  raw: RawMarketQueryIntent,
+  question: string,
+): RawMarketQueryIntent {
+  if (raw.action !== "ranking") return raw;
+  const normalized = question.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (!/\bmarcas?\b/.test(normalized) || /\b(?:rotulos?|labels?)\b/.test(normalized)) return raw;
+
+  const filters = Array.isArray(raw.filters) ? [...raw.filters] : [];
+  if (/\bvinhos?\s+tintos?\b/.test(normalized) && !filters.some(filter => normalizeDim(filter?.dim, "market_brasil_imports", "filter") === "tipo")) {
+    filters.push({ dim: "tipo", val: "TINTO" });
+  }
+  return { ...raw, dimension: "marca", filters };
+}
+
 export function validateMarketQueryIntent(
   raw: RawMarketQueryIntent | null | undefined,
   tableName: string,
