@@ -198,7 +198,7 @@ BEGIN
     ), totals AS (
       SELECT NULLIF(SUM(%11$s),0) AS total FROM aggregate
     )
-    SELECT row_number() OVER (ORDER BY aggregate.%11$s DESC)::int,
+    SELECT row_number() na OVER (ORDER BY aggregate.%11$s DESC)::int,
            COALESCE(NULLIF(trim(aggregate.ent),''),'Outros (sem especificação)'),
            round(aggregate.%11$s/totals.total*100,1),
            CASE WHEN aggregate.cx>0 THEN round(aggregate.amount/aggregate.cx,2) ELSE NULL END,

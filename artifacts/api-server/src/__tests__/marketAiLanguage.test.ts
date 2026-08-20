@@ -34,6 +34,7 @@ import {
   buildGlobalRankingRpcParams,
   buildGlobalCountryTimeSeriesRpcParams,
   canonicalGlobalDirection,
+  isGlobalFilteredRpcUnavailable,
   buildBrasilImportsFilteredRpcParams,
   isBrasilImportsFilteredRpcUnavailable,
   inferBrasilImportsRegionListingIntent,
@@ -43,6 +44,7 @@ import {
   logicalBrasilImportsSubregion,
   normalizeRetailBrandAlias,
   normalizeGeoValue,
+  canDisplayAbsoluteMetricsForDimension,
   applyRetailQuestionConstraints,
   aggregateRetailRowsByEan,
   calculateRetailBrandAverages,
@@ -62,6 +64,15 @@ import {
 } from "../lib/marketAiIntent.js";
 
 describe("Brasil Importação — listagem de regiões", () => {
+  it("allows absolute metrics for regions but keeps company dimensions confidential", () => {
+    expect(canDisplayAbsoluteMetricsForDimension("regiao")).toBe(true);
+    expect(canDisplayAbsoluteMetricsForDimension("subregiao")).toBe(true);
+    expect(canDisplayAbsoluteMetricsForDimension("pais_origem")).toBe(true);
+    expect(canDisplayAbsoluteMetricsForDimension("marca")).toBe(false);
+    expect(canDisplayAbsoluteMetricsForDimension("rotulo")).toBe(false);
+    expect(canDisplayAbsoluteMetricsForDimension("distribuidor")).toBe(false);
+  });
+
   it("routes Portugal regions to a validated region ranking", () => {
     expect(inferBrasilImportsRegionListingIntent("Quais são as regiões de Portugal?")).toMatchObject({
       action: "ranking",
@@ -93,6 +104,7 @@ describe("Brasil Importação — listagem de regiões", () => {
       dimension: "regiao",
       filters: [{ dim: "pais_origem", val: "ITÁLIA" }],
     });
+    expect(normalizeGeoValue("Itália", "market_brasil_imports")).toBe("ITALIA");
     expect(inferBrasilImportsRegionListingIntent("Quais são as subregiões de Portugal?")).toMatchObject({
       dimension: "subregiao",
       filters: [{ dim: "pais_origem", val: "PORTUGAL" }],
@@ -600,11 +612,18 @@ describe("Faixas livres de comércio exterior", () => {
 });
 
 describe("Global — shares e recortes de direção", () => {
-  it("normalizes the session direction to the physical IMP/EXP values", () => {
-    expect(canonicalGlobalDirection("importacao")).toBe("IMP");
-    expect(canonicalGlobalDirection("importação")).toBe("IMP");
-    expect(canonicalGlobalDirection("exportacao")).toBe("EXP");
+  it("normalizes the session direction to the physical Global table values", () => {
+    expect(canonicalGlobalDirection("importacao")).toBe("IMPORTACAO");
+    expect(canonicalGlobalDirection("importação")).toBe("IMPORTACAO");
+    expect(canonicalGlobalDirection("exportacao")).toBe("EXPORTACAO");
     expect(canonicalGlobalDirection("retail")).toBeNull();
+  });
+
+  it("recognizes a missing Global ranking RPC so the direct fallback can run", () => {
+    expect(isGlobalFilteredRpcUnavailable({
+      code: "PGRST202",
+      message: "Could not find the function public.market_global_filtered in the schema cache",
+    })).toBe(true);
   });
 
   it("chooses HTS category or code when the tool omits the ranking dimension", () => {
@@ -642,7 +661,7 @@ describe("Global — shares e recortes de direção", () => {
       p_mes: 3,
       p_mes_fim: 5,
       p_rank_by: "volume",
-      p_direcao: "IMP",
+      p_direcao: "IMPORTACAO",
       p_filter_dim_1: "pais_base",
       p_filter_val_1: "ESTADOS UNIDOS",
       p_filter_dim_2: "codigo_hts",
@@ -684,7 +703,7 @@ describe("Global — shares e recortes de direção", () => {
       p_mes_min: 4,
       p_mes_max: 6,
       p_rank_by: "volume",
-      p_direcao: "IMP",
+      p_direcao: "IMPORTACAO",
       p_preco_min_usd: 50,
       p_preco_max_usd: 70,
       p_filters: [
@@ -706,7 +725,7 @@ describe("Global — shares e recortes de direção", () => {
       p_ano_fim: 2025,
       p_filter_dim_1: "pais_base",
       p_filter_val_1: "BRASIL",
-      p_direcao: "IMP",
+      p_direcao: "IMPORTACAO",
     });
   });
 

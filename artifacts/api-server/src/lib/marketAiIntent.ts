@@ -442,6 +442,9 @@ export function enforceBrasilImportsBrandRankingIntent(
   question: string,
 ): RawMarketQueryIntent {
   if (raw.action !== "ranking") return raw;
+  // "distribuidor da marca Chilano" still asks for the distributor; "marca"
+  // describes the product and must not turn the ranking into a brand ranking.
+  if (normalizeDim(raw.dimension, "market_brasil_imports", "ranking") === "distribuidor") return raw;
   const normalized = question.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   if (!/\bmarcas?\b/.test(normalized) || /\b(?:rotulos?|labels?)\b/.test(normalized)) return raw;
 
@@ -450,6 +453,81 @@ export function enforceBrasilImportsBrandRankingIntent(
     filters.push({ dim: "tipo", val: "TINTO" });
   }
   return { ...raw, dimension: "marca", filters };
+}
+
+/**
+ * Some product labels closely resemble country names and can be misread by an
+ * LLM as a geography filter. These are canonical labels in Brasil Importação,
+ * so distributor/importer lookups must bind the product name to `rotulo`.
+ */
+const BRASIL_IMPORTS_LABEL_DISTRIBUTOR_ALIASES: Array<{ pattern: RegExp; label: string }> = [
+  { pattern: /\bchilano\b/i, label: "CHILANO" },
+];
+
+export function inferBrasilImportsKnownLabelDistributorIntent(question: string): RawMarketQueryIntent | null {
+  const asksForDistributor = /\b(?:distribuidor(?:a)?|importador(?:a)?|quem\s+(?:distribui|importa))\b/i.test(question);
+  if (!asksForDistributor) return null;
+  const knownLabel = BRASIL_IMPORTS_LABEL_DISTRIBUTOR_ALIASES.find(({ pattern }) => pattern.test(question));
+  if (!knownLabel) return null;
+
+  return {
+    action: "ranking",
+    dimension: "distribuidor",
+    filters: [{ dim: "rotulo", val: knownLabel.label }],
+    rank_by: "value",
+    ano: null,
+    mes: null,
+    mes_fim: null,
+    top_n: 15,
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    clarification: null,
+    follow_up: false,
+    // A prior incorrect attempt may have persisted `pais_origem=CHILE`.
+    // This product lookup starts a distinct subject and must not retain it.
+    clear_filters: true,
+    clear_period: false,
+    remove_filter_dimensions: ["pais_origem"],
+  };
+}
+
+/**
+ * "NCM" is the user-facing name for Brasil Importação's DESCRICAO_NCM
+ * category. A bare "por NCM" asks to rank those categories; existing filters
+ * (such as Portugal and TINTO) remain active through the normal follow-up
+ * merge rather than being discarded.
+ */
+export function inferBrasilImportsNcmRankingIntent(question: string): RawMarketQueryIntent | null {
+  const normalized = question.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (!/\b(?:ncm|categoria\s+ncm)\b/.test(normalized)) return null;
+  if (!/\b(?:qual(?:is)?|principal|principais|maior(?:es)?|ranking|top|por)\b/.test(normalized)) return null;
+  const explicitType = normalized.match(/\b(tinto|branco|rose)\b/);
+  const filters = explicitType
+    ? [{ dim: "tipo", val: explicitType[1].toUpperCase() }]
+    : [];
+
+  return {
+    action: "ranking",
+    dimension: "descricao_ncm",
+    filters,
+    rank_by: "value",
+    ano: null,
+    mes: null,
+    mes_fim: null,
+    top_n: 15,
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    clarification: null,
+    follow_up: true,
+    clear_filters: false,
+    clear_period: false,
+    // In "qual o principal tipo por NCM", "tipo" is the ranking subject,
+    // not a request for the TINTO filter. Remove only a stale/invented type
+    // filter; an explicitly named TINTO/BRANCO/ROSÉ remains active.
+    remove_filter_dimensions: explicitType ? [] : ["tipo"],
+  };
 }
 
 export function validateMarketQueryIntent(
@@ -472,7 +550,18 @@ export function validateMarketQueryIntent(
     return { status: "clarify", message: detail ? `${copy.ambiguous}: ${detail}.` : copy.couldNotValidate };
   }
 
-  const unsupportedFromModel = (raw.unsupported_filters ?? []).filter(Boolean);
+  // The model can mark an alias as unsupported even when it is executable
+  // (e.g. "ncm" → descricao_ncm). Normalize before trusting this advisory
+  // field so a valid query is not rejected before server-side validation.
+  const unsupportedFromModel = (raw.unsupported_filters ?? [])
+    .filter(Boolean)
+    .map(rawDim => ({
+      raw: String(rawDim),
+      normalized: normalizeDim(rawDim, tableName, "filter"),
+    }))
+    .filter(({ normalized }) => !supported.has(normalized))
+    // Keep the original wording in the user-facing clarification.
+    .map(({ raw }) => raw);
   if (unsupportedFromModel.length) {
     return { status: "clarify", message: unsupportedMessage(lang, unsupportedFromModel) };
   }

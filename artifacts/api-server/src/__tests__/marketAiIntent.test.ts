@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   buildIntentInterpreterPrompt,
   enforceBrasilImportsBrandRankingIntent,
+  inferBrasilImportsKnownLabelDistributorIntent,
+  inferBrasilImportsNcmRankingIntent,
   buildValidatedToolArgs,
   extractRequestedUsdPriceRange,
   formatIntentConfirmation,
@@ -37,6 +39,47 @@ const ranking = (overrides: Partial<RawMarketQueryIntent> = {}): RawMarketQueryI
 });
 
 describe("validateMarketQueryIntent", () => {
+  it("treats Chilano as a Brasil Imports consumer label, not Chile", () => {
+    const question = "Qual o distribuidor da marca Chilano?";
+    const intent = inferBrasilImportsKnownLabelDistributorIntent(question);
+    expect(intent).toMatchObject({
+      action: "ranking",
+      dimension: "distribuidor",
+      filters: [{ dim: "rotulo", val: "CHILANO" }],
+      clear_filters: true,
+    });
+    expect(enforceBrasilImportsBrandRankingIntent(intent!, question).dimension).toBe("distribuidor");
+  });
+
+  it("treats a Brasil Imports NCM request as an executable category ranking", () => {
+    const intent = inferBrasilImportsNcmRankingIntent("Qual o principal tipo por NCM?");
+    expect(intent).toMatchObject({
+      action: "ranking",
+      dimension: "descricao_ncm",
+      filters: [],
+      clear_filters: false,
+      remove_filter_dimensions: ["tipo"],
+    });
+
+    const staleTinto: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "marca",
+      filters: [
+        { dim: "pais_origem", val: "PORTUGAL" },
+        { dim: "tipo", val: "TINTO" },
+      ],
+      rank_by: "value",
+      top_n: 10,
+    };
+    const merged = mergeMarketQueryIntentWithPrevious(
+      intent!,
+      staleTinto,
+      "Qual o principal tipo por NCM?",
+      "market_brasil_imports",
+    );
+    expect(merged.filters).toEqual([{ dim: "pais_origem", val: "PORTUGAL" }]);
+  });
+
   it("supports every shareable Global dimension and preserves a Global month range", () => {
     for (const dimension of ["pais_base", "pais_origem", "categoria_hts", "codigo_hts"]) {
       const result = validateMarketQueryIntent(ranking({
@@ -396,6 +439,30 @@ describe("deterministic follow-up merging", () => {
       { dim: "produtor", val: "Catena Zapata" },
       { dim: "tipo", val: "TINTO" },
     ]);
+  });
+
+  it("keeps Portugal and TINTO when a follow-up changes only the ranking dimension", () => {
+    const portugalTinto: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "marca",
+      filters: [
+        { dim: "pais_origem", val: "PORTUGAL" },
+        { dim: "tipo", val: "TINTO" },
+      ],
+      rank_by: "value",
+      top_n: 10,
+    };
+    const merged = mergeMarketQueryIntentWithPrevious(
+      ranking({ dimension: "marca", filters: [], follow_up: true }),
+      portugalTinto,
+      "E a marca?",
+      "market_brasil_imports",
+    );
+
+    expect(merged).toMatchObject({
+      dimension: "marca",
+      filters: portugalTinto.filters,
+    });
   });
 
   it("restores only a still-valid server intent from session metadata", () => {
