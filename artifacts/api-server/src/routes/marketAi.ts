@@ -4136,7 +4136,7 @@ async function detectUserLangFromHistory(authHeader: string | undefined): Promis
 router.get("/market-ai/base-info", async (req: Request, res: Response): Promise<void> => {
   try {
     const { pais, direcao, source, lang } = req.query as Record<string, string>;
-    const tableName = resolveTable(filtros.pais, filtros.direcao);
+    let tableName = "";
     let label = "";
     if (source === "global") {
       tableName = "market_global";
@@ -4184,17 +4184,13 @@ router.get("/market-ai/base-info", async (req: Request, res: Response): Promise<
 router.get("/market-ai/products", async (req: Request, res: Response): Promise<void> => {
   try {
     const { pais, direcao } = req.query as Record<string, string>;
-    const tableName = resolveTable(filtros.pais, filtros.direcao);
+    const tableName = resolveTable(pais, direcao);
     if (!tableName) { res.json({ produtos: [] }); return; }
 
     const rpc = DISTINCT_TIPOS_RPC[tableName];
     if (!rpc) { res.json({ produtos: [] }); return; }
 
-      const { data } = await supabaseAdmin
-        .from("market_global" as any)
-        .select("ANO")
-        .order("ANO", { ascending: false })
-        .limit(1);
+    const { data } = await supabaseAdmin.rpc(rpc as any);
     const produtos = (data ?? [])
       .map((r: any) => r.tipo ?? r.TYPE ?? r.Tipo ?? r.TIPO ?? r.DESCRICAO_NCM ?? "")
       .filter(Boolean);
@@ -4213,7 +4209,7 @@ router.get("/market-ai/credits", async (req: Request, res: Response): Promise<vo
     const userId = await resolveUserId(req);
     if (!userId) { res.status(401).json({ error: "Não autorizado" }); return; }
 
-    const credits = (creditRes.data ?? []) as any[];
+    const credits = await getOrCreateIaCredits(userId);
     res.json(credits);
   } catch (err) {
     logger.error({ err }, "market-ai/credits error");
@@ -4228,11 +4224,12 @@ router.get("/market-ai/sessions", async (req: Request, res: Response): Promise<v
     const userId = await resolveUserId(req);
     if (!userId) { res.status(401).json({ error: "Não autorizado" }); return; }
 
-      const { data } = await supabaseAdmin
-        .from("market_global" as any)
-        .select("ANO")
-        .order("ANO", { ascending: false })
-        .limit(1);
+    const { data } = await supabaseAdmin
+      .from("market_ai_sessions")
+      .select("id, filtros, title, created_at, updated_at")
+      .eq("user_id", userId)
+      .order("updated_at", { ascending: false })
+      .limit(50);
 
     const sessions = (data ?? []).map((s: any) => ({
       ...s,
@@ -4319,11 +4316,10 @@ router.get("/market-ai/anos", async (req: Request, res: Response): Promise<void>
 
     if (source === "global") {
       if (pais_base && direcao) {
-      const { data } = await supabaseAdmin
-        .from("market_global" as any)
-        .select("ANO")
-        .order("ANO", { ascending: false })
-        .limit(1);
+        const { data } = await supabaseAdmin.rpc("market_global_anos", {
+          p_pais_base: pais_base,
+          p_direcao:   direcao,
+        });
         res.json({ anos: data ?? [] }); return;
       }
       const { data } = await supabaseAdmin
@@ -4382,7 +4378,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     // O saldo é carregado agora, mas o bloqueio de consultas pagas acontece
     // depois da interpretação. Assim, pedidos que só precisam de esclarecimento
     // continuam gratuitos mesmo quando o saldo está zerado.
-    const credits = (creditRes.data ?? []) as any[];
+    const credits = await getOrCreateIaCredits(userId);
 
     // ── Carregar histórico ───────────────────────────────────────────────────
     const history = session_id ? await loadHistory(session_id, userId) : [];
@@ -4440,26 +4436,25 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       }
 
       if (!context) {
-      const msg = `Não encontrei dados para ${filtros.produtos?.join(", ") ?? "os produtos selecionados"} em ${filtros.pais} (${filtros.direcao}) no período escolhido. Tente um período maior ou um produto diferente.`;
+        const msg = "Não há documentos indexados no Ideal 360° ainda. Entre em contato com o suporte.";
         finalSessionId = await upsertSession(finalSessionId, userId, filtros);
         await saveMessages(finalSessionId, question, msg);
         res.json({ answer: msg, suggestions: [], session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
         return;
       }
 
-    const msgs: OpenAI.Chat.ChatCompletionMessageParam[] = [
-      { role: "system", content: systemPrompt },
-      ...history,
-      { role: "user", content: question },
-    ];
+      const msgs: OpenAI.Chat.ChatCompletionMessageParam[] = [
+        { role: "system", content: `${buildSystemPrompt360(userLang)}\n\nCONTEXTO DOS DOCUMENTOS:\n${context}` },
+        ...history,
+        { role: "user", content: question },
+      ];
 
-        const completion = await openai.chat.completions.create({
-          model:       "gpt-4o-mini",
-          messages:    msgs,
-          tools:       aiTools,
-          tool_choice: "auto",
-          max_tokens:  1400,
-        });
+      const completion = await openai.chat.completions.create({
+        model:       "gpt-4o-mini",
+        messages:    msgs,
+        max_tokens:  1200,
+        temperature: 0.3,
+      });
       aiAnswer  = completion.choices[0].message.content ?? "";
       usedTools = true; // Ideal 360° always charges
 
@@ -4474,22 +4469,22 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     // MODO RETAIL
     // ════════════════════════════════════════════════════════════════════════
     if (filtros.direcao === "retail") {
-    const msgs: OpenAI.Chat.ChatCompletionMessageParam[] = [
-      { role: "system", content: systemPrompt },
-      ...history,
-      { role: "user", content: question },
-    ];
+      const msgs: OpenAI.Chat.ChatCompletionMessageParam[] = [
+        { role: "system", content: buildSystemPromptRetail(userLang) },
+        ...history,
+        { role: "user", content: question },
+      ];
 
       let round = 0;
-      const MAX_ROUNDS = 4;
+      const MAX_ROUNDS = 6;
 
       while (round < MAX_ROUNDS) {
         const completion = await openai.chat.completions.create({
-          model:       "gpt-4o-mini",
-          messages:    msgs,
-          tools:       aiTools,
-          tool_choice: "auto",
-          max_tokens:  1400,
+          model:      "gpt-4o-mini",
+          messages:   msgs,
+          tools:      retailTools,
+          tool_choice: round === 0 ? "required" : "auto",
+          max_tokens: 2000,
         });
 
         const choice = completion.choices[0];
@@ -4504,14 +4499,13 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         const toolResults = await Promise.all(
           choice.message.tool_calls.map(async tc => {
             const fn = (tc as any).function;
-            const toolArgs = JSON.parse(fn.arguments || "{}");
-            const queriedDimension = toolArgs.dimension ?? toolArgs.dim;
-            if (canDisplayAbsoluteMetricsForDimension(
-              normalizeDimForTable(String(queriedDimension ?? ""), tableName),
-            )) {
-              absoluteMetricsAllowedByQuery = true;
-            }
-            const result = await dispatchTool(fn.name, toolArgs, tableName, filtros, question);
+            const result = await dispatchTool(
+              fn.name,
+              JSON.parse(fn.arguments || "{}"),
+              "market_brasil_retail",
+              filtros,
+              question,
+            );
             if (isToolDataResult(result)) toolReturnedData = true;
             return { role: "tool" as const, tool_call_id: tc.id, content: result };
           })
@@ -4519,7 +4513,6 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         msgs.push(...toolResults);
         round++;
       }
-    }
 
     // Fallback: loop esgotou sem resposta de texto — forçar uma última geração sem ferramentas
     if (!aiAnswer && usedTools) {
@@ -4531,12 +4524,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
 
     // Sempre salvar sessão antes de retornar — garante histórico correto na próxima mensagem
     finalSessionId = await upsertSession(finalSessionId, userId, filtros);
-    if (exactIntent) {
-      await saveSessionValidatedIntent(finalSessionId, userId, exactIntent);
-    }
 
     // Guarda 4: filtro de números absolutos
-    if (containsAbsoluteNumbers(aiAnswer) && !absoluteMetricsAllowedByQuery) {
+    if (containsAbsoluteNumbers(aiAnswer)) {
       const blockedMsg = "Não consigo divulgar volumes ou valores absolutos. Por favor, pergunte sobre market share (%) ou preços médios.";
       await saveMessages(finalSessionId, question, blockedMsg);
       res.json({ answer: blockedMsg, suggestions: [], session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
@@ -4563,24 +4553,25 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     // MODO GLOBAL (source === "global")
     // ════════════════════════════════════════════════════════════════════════
     if (filtros.source === "global") {
-    const paretoCtx = await buildParetoContext(tableName, filtros);
+      const paretoCtx = await buildParetoContext("market_global", filtros).catch(() => "")
+        || "Dados globais de mercado de vinhos disponíveis por país de origem.";
       const globalCov = await getBaseCoverage("market_global").catch(() => ({ anoMin: null, anoMax: null, ultimoMes: null, ultimoMesNome: null }));
-    const msgs: OpenAI.Chat.ChatCompletionMessageParam[] = [
-      { role: "system", content: systemPrompt },
-      ...history,
-      { role: "user", content: question },
-    ];
+      const msgs: OpenAI.Chat.ChatCompletionMessageParam[] = [
+        { role: "system", content: buildGlobalSystemPrompt(paretoCtx, userLang) + "\n" + buildCoverageNote("market_global", globalCov) },
+        ...history,
+        { role: "user", content: question },
+      ];
 
       let round = 0;
-      const MAX_ROUNDS = 4;
+      const MAX_ROUNDS = 8;
 
       while (round < MAX_ROUNDS) {
         const completion = await openai.chat.completions.create({
-          model:       "gpt-4o-mini",
-          messages:    msgs,
-          tools:       aiTools,
-          tool_choice: "auto",
-          max_tokens:  1400,
+          model:      "gpt-4o-mini",
+          messages:   msgs,
+          tools:      globalTools,
+          tool_choice:"auto",
+          max_tokens: 1400,
         });
 
         const choice = completion.choices[0];
@@ -4595,14 +4586,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         const toolResults = await Promise.all(
           choice.message.tool_calls.map(async tc => {
             const fn = (tc as any).function;
-            const toolArgs = JSON.parse(fn.arguments || "{}");
-            const queriedDimension = toolArgs.dimension ?? toolArgs.dim;
-            if (canDisplayAbsoluteMetricsForDimension(
-              normalizeDimForTable(String(queriedDimension ?? ""), tableName),
-            )) {
-              absoluteMetricsAllowedByQuery = true;
-            }
-            const result = await dispatchTool(fn.name, toolArgs, tableName, filtros, question);
+            const result = await dispatchTool(fn.name, JSON.parse(fn.arguments || "{}"), "market_global", filtros, question);
             if (isToolDataResult(result)) toolReturnedData = true;
             return { role: "tool" as const, tool_call_id: tc.id, content: result };
           })
@@ -4610,7 +4594,6 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         msgs.push(...toolResults);
         round++;
       }
-    }
 
     // Fallback: loop esgotou sem resposta de texto — forçar uma última geração sem ferramentas
     if (!aiAnswer && usedTools) {
@@ -4622,12 +4605,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
 
     // Sempre salvar sessão antes de retornar — garante histórico correto na próxima mensagem
     finalSessionId = await upsertSession(finalSessionId, userId, filtros);
-    if (exactIntent) {
-      await saveSessionValidatedIntent(finalSessionId, userId, exactIntent);
-    }
 
     // Guarda 4: filtro de números absolutos
-    if (containsAbsoluteNumbers(aiAnswer) && !absoluteMetricsAllowedByQuery) {
+    if (containsAbsoluteNumbers(aiAnswer)) {
       const blockedMsg = "Não consigo divulgar volumes ou valores absolutos. Por favor, pergunte sobre market share (%) ou preços médios.";
       await saveMessages(finalSessionId, question, blockedMsg);
       res.json({ answer: blockedMsg, suggestions: [], session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
@@ -4668,7 +4648,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       return;
     }
     if (extractRequestedUsdPriceRange(question) && !getTradePriceInfo(tableName)) {
-      const msg = `Não encontrei dados para ${filtros.produtos?.join(", ") ?? "os produtos selecionados"} em ${filtros.pais} (${filtros.direcao}) no período escolhido. Tente um período maior ou um produto diferente.`;
+      const msg = "Esta base não possui preço e volume suficientes para analisar uma faixa numérica de preço. Posso ajudar com os atributos disponíveis, mas não vou substituir o recorte por um ranking mais amplo.";
       finalSessionId = await upsertSession(finalSessionId, userId, filtros);
       await saveMessages(finalSessionId, question, msg);
       res.json({ answer: msg, suggestions: [], session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
@@ -4814,6 +4794,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
 
     if (exactIntent) {
       const exactDimensions = exactIntent.dimensions?.length ? exactIntent.dimensions : [exactIntent.dimension];
+      const exactToolArgs = buildValidatedToolArgsForEachDimension(exactIntent, tableName);
       const denominationYearSeries = tableName === "market_brasil_imports"
         && exactDimensions.length === 1
         && (
@@ -4828,7 +4809,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           filtros,
           denominationVolumeSeries ? "volume" : "value",
         )
-        : (await Promise.all(buildValidatedToolArgsForEachDimension(exactIntent, tableName).map(async (exactArgs, index) => {
+        : (await Promise.all(exactToolArgs.map(async (exactArgs, index) => {
           const dimension = String(exactArgs.dimension);
           const result = await dispatchTool("get_filtered_data", exactArgs, tableName, filtros, question);
           return `## ${index + 1}. ${dimension}\n${result}`;
@@ -4849,10 +4830,25 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       } else {
         const completion = await openai.chat.completions.create({
           model:       "gpt-4o-mini",
-          messages:    msgs,
-          tools:       aiTools,
-          tool_choice: "auto",
+          messages: [
+            {
+              role: "system",
+              content: `${systemPrompt}
+
+RECORTE VALIDADO PELO SERVIDOR — FONTE DE VERDADE:
+${exactScope}
+Argumentos executados: ${JSON.stringify(exactToolArgs)}
+
+RESULTADOS DAS CONSULTAS EXATAS:
+${toolResult}
+
+Responda somente com base nesses resultados. Não altere nenhuma dimensão, não descarte filtros, não faça um ranking geral, não execute novas ferramentas e não repita o cabeçalho de entendimento; o servidor vai adicioná-lo antes da resposta.`,
+            },
+            ...history,
+            { role: "user", content: question },
+          ],
           max_tokens:  1400,
+          temperature: 0.2,
         });
         const generatedAnswer = completion.choices[0]?.message.content?.trimStart() ?? "";
         // The server adds the validated scope itself. Strip the occasional exact
@@ -5042,14 +5038,14 @@ router.get("/market-ai/admin/stats", async (req: Request, res: Response): Promis
     }
 
     // Fetch display names for known user_ids
-    const userIds = [...new Set(rows.map((f: any) => f.user_id).filter(Boolean))];
+    const userIds = [...userMap.keys()];
     // profiles usa full_name (não name); o id de sessão é o auth id, que pode
     // estar em profiles.id OU profiles.user_id — busca pelos dois.
     const { data: profileRows } = await supabaseAdmin
       .from("profiles")
       .select("id, user_id, full_name, username")
       .or(`id.in.(${userIds.join(",")}),user_id.in.(${userIds.join(",")})`);
-    const profileMap = new Map((profiles ?? []).map((p: any) => [p.id, p]));
+    const profileMap = new Map((profileRows ?? []).map((p: any) => [p.id, p]));
     for (const p of (profileRows ?? []) as any[]) {
       profileMap.set(p.id, p);
       if (p.user_id) profileMap.set(p.user_id, p);

@@ -50,3 +50,4 @@
 - [Global ranking RPC deployment](global-ranking-rpc-deployment.md) — generic Global rankings require the published DB aggregate; raw-table pagination is unsafe at production scale.
 - [PostgREST RPC overload ambiguity](postgrest-rpc-overload-ambiguity.md) — default-capable overloads with the same named prefix cause PGRST203; expose one canonical RPC signature.
 - [Brasil Importação: cor de vinho e NCM](brasil-imports-wine-color-ncm.md) — “vinho branco/tinto/rosé” normaliza para cor no tipo; VINHOS é categoria NCM separada.
+- [Market AI post-merge 502 triage](market-ai-post-merge-502.md) — a failed API build can look like a database outage; verify server compilation and its `/api` route first.
