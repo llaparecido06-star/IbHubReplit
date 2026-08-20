@@ -43,6 +43,7 @@ import {
   isBrasilImportsDenominationVolumeQuestion,
   logicalBrasilImportsSubregion,
   normalizeRetailBrandAlias,
+  normalizeBrasilImportsLabelAlias,
   normalizeGeoValue,
   canDisplayAbsoluteMetricsForDimension,
   attachExplicitBrasilImportsCountryFilter,
@@ -65,6 +66,11 @@ import {
 } from "../lib/marketAiIntent.js";
 
 describe("Brasil Importação — listagem de regiões", () => {
+  it("normalizes Reservado Cyt to the label spelling stored in Brasil Importação", () => {
+    expect(normalizeBrasilImportsLabelAlias("Reservado Cyt")).toBe("CYT Reservado");
+    expect(normalizeBrasilImportsLabelAlias("CYT Reservado")).toBe("CYT Reservado");
+  });
+
   it("keeps Portugal as an explicit filter in a deterministic NCM query", () => {
     expect(attachExplicitBrasilImportsCountryFilter({
       action: "ranking",

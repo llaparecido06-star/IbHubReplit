@@ -413,6 +413,15 @@ const GEO_DIM_RE = /pais|país|origem|origen|destino|destination|continente/i;
 
 const stripAccents = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
+/** Normalizes known consumer-label word-order aliases used by Brasil Importação. */
+export function normalizeBrasilImportsLabelAlias(value: string): string {
+  const normalized = stripAccents(value).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  if (normalized === "reservado cyt" || normalized === "cyt reservado") {
+    return "CYT Reservado";
+  }
+  return value;
+}
+
 /** Normaliza um valor de filtro geográfico para o idioma da base. */
 export function normalizeGeoValue(val: string, tableName: string): string {
   const key = stripAccents(val.trim().toLowerCase());
@@ -661,6 +670,7 @@ DIMENSÕES DISPONÍVEIS — BRASIL IMPORTAÇÃO:
 • distribuidor → dimension="distribuidor"  ← PROVÁVEL DISTRIBUIDOR = importador/distribuidor no Brasil
   ⚠️ CRÍTICO: SEMPRE "distribuidor", NUNCA "importador"
   ⚠️ CHILANO é rótulo, não país. "Qual o distribuidor de Chilano?" → dimension="distribuidor" + filtro rotulo="CHILANO"; nunca converta Chilano em pais_origem="CHILE".
+  ⚠️ "Reservado Cyt" e "CYT Reservado" são o mesmo rótulo; use filtro rotulo="CYT Reservado".
 • pais_origem → dimension="pais_origem"
 • canal de distribuição → dimension="distribuicao" (SUPERMERCADO | DISTRIBUIDOR | VCT | .COM)
 • tipo de vinho tranquilo → dimension="tipo" (TINTO | BRANCO | ROSE)
@@ -2005,7 +2015,10 @@ async function dispatchTool(
         .slice(0, 6)
         .map(filter => ({
           dim: normalizeIntentDimensionForRpc(filter.dim, tableName),
-          val: filter.val,
+          val: tableName === "market_brasil_imports"
+            && normalizeIntentDimensionForRpc(filter.dim, tableName) === "rotulo"
+            ? normalizeBrasilImportsLabelAlias(filter.val)
+            : filter.val,
         }));
       const requestedDim = normalizeIntentDimensionForRpc(String(toolArgs.dimension ?? "rotulo"), tableName);
         if (toolArgs.preco_min_usd != null || toolArgs.preco_max_usd != null) {
