@@ -30,7 +30,7 @@ import {
   applyRetailQuestionConstraints,
   isRetailRankableEntity,
 } from "../routes/marketAi.js";
-import { detectLangFromText } from "../lib/marketAiBaseInfo.js";
+import { BASE_PROFILE, detectLangFromText } from "../lib/marketAiBaseInfo.js";
 import { buildIntentInterpreterPrompt } from "../lib/marketAiIntent.js";
 
 // ── resolveUserLang — language priority & tiebreak ────────────────────────────
@@ -279,6 +279,30 @@ describe("Brasil Importação — unidade C9L", () => {
     const prompt = buildIntentInterpreterPrompt("market_brasil_imports", "pt");
     expect(prompt).toContain('"por C9L", "por CX9L", "por caixas de 9 litros"');
     expect(prompt).toContain('rank_by="volume"');
+  });
+
+  it("applies the C9L definition to global and dedicated trade prompts", () => {
+    expect(buildGlobalSystemPrompt("", "pt")).toContain("caixa equivalente a 9 litros");
+    expect(buildDedicatedCountrySystemPrompt({ pais: "Chile", direcao: "exportacao" }, "", "EXP_CHILE", "pt"))
+      .toContain("caixa equivalente a 9 litros");
+  });
+
+  it("uses the same full volume label in every non-retail base profile", () => {
+    for (const [tableName, profile] of Object.entries(BASE_PROFILE)) {
+      if (tableName === "market_brasil_retail" || tableName === "wine_imports") continue;
+      expect(profile.metricas.join(" ")).toContain("caixas equivalentes de 9 litros");
+    }
+  });
+
+  it("keeps C9L explicitly out of the Retail interpretation", () => {
+    expect(buildSystemPromptRetail("pt")).toContain("NÃO se aplica ao Retail");
+    expect(buildIntentInterpreterPrompt("market_brasil_retail", "pt"))
+      .toContain("não é uma unidade aplicável a esta base");
+  });
+
+  it("does not invent a C9L metric for the catalog-only base", () => {
+    expect(buildIntentInterpreterPrompt("wine_imports", "pt"))
+      .toContain("base de catálogo, sem preço ou volume");
   });
 });
 

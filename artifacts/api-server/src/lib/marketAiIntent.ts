@@ -503,6 +503,11 @@ export function formatIntentConfirmation(intent: ValidatedRankingIntent, lang = 
 export function buildIntentInterpreterPrompt(tableName: string, lang = "pt"): string {
   const profile = BASE_PROFILE[tableName];
   const dimensions = getSupportedIntentDimensions(tableName);
+  const volumeUnitRule = tableName === "market_brasil_retail"
+    ? '16. Retail: volume é medido em garrafas. C9L/CX9L não é uma unidade aplicável a esta base e não deve ser tratado como filtro, dimensão ou sinônimo de volume.'
+    : tableName === "wine_imports"
+      ? '16. Esta é uma base de catálogo, sem preço ou volume. C9L/CX9L não é uma unidade disponível e não deve ser tratado como filtro, dimensão ou sinônimo de volume.'
+    : '16. C9L/CX9L significa caixa equivalente a 9 litros. Em ranking pedido "por C9L", "por CX9L", "por caixas de 9 litros" ou "em volume", use rank_by="volume"; não trate C9L como filtro ou dimensão.';
   return `Você é a camada de interpretação e validação de consultas da IA de Mercado.
 Sua única tarefa é transformar a pergunta atual em intenção estruturada; não responda à pergunta e não invente dados.
 
@@ -527,5 +532,5 @@ REGRAS:
 13. follow_up=true quando a pergunta depende do recorte anterior ("E em 2025?", "E da Espanha?", "What about Chile?"). O servidor herda o recorte anterior por padrão em toda nova pergunta de ranking da mesma sessão. Para reiniciar, o usuário precisa dizer explicitamente "nova consulta", "começar do zero" ou equivalente.
 14. clear_filters=true somente quando o usuário pedir explicitamente visão geral/sem filtros. clear_period=true somente quando pedir todos os períodos.
 15. remove_filter_dimensions lista dimensões que o usuário pediu explicitamente para retirar. Omitir um filtro nunca significa removê-lo.
-16. C9L/CX9L significa caixa equivalente a 9 litros. Em ranking pedido "por C9L", "por CX9L", "por caixas de 9 litros" ou "em volume", use rank_by="volume"; não trate C9L como filtro ou dimensão.`;
+${volumeUnitRule}`;
 }

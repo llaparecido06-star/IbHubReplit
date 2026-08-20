@@ -16,6 +16,8 @@ and silently changes the user's analysis.
 combine it with all other filters (such as `pais_origem=CHILE`), and use an
 exact database calculation or a complete server-side compatibility aggregation.
 
-`C9L` / `CX9L` is the standard volume unit: a **case equivalent to 9 liters**.
-On first mention in a user-facing answer, expand the abbreviation; a request
-for a ranking “por C9L” is a volume ranking, not a filter.
+`C9L` / `CX9L` is the standard volume unit for all trade and Global market
+bases: a **case equivalent to 9 liters**. On first mention in a user-facing
+answer, expand the abbreviation; a request for a ranking “por C9L” is a volume
+ranking, not a filter. Retail is the explicit exception: its volume unit is
+bottles. The catalog-only base has no volume or price metric.

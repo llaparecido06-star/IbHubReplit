@@ -422,6 +422,12 @@ export function getLangInstruction(lang: string): string {
   return map[lang] ?? map["pt"];
 }
 
+const C9L_UNIT_GUIDANCE = `UNIDADE PADRÃO DE VOLUME — C9L/CX9L:
+• **C9L** (ou **CX9L**) = **caixa equivalente a 9 litros**. É uma unidade padronizada de volume, não uma garrafa e não o número físico de caixas de um único formato.
+• "volume em C9L", "por C9L", "por CX9L" e "caixas de 9 litros" têm o mesmo significado.
+• Quando usar a sigla pela primeira vez em uma resposta, escreva “caixas equivalentes de 9 litros (C9L)”. Se a pergunta for apenas “o que é C9L?”, responda essa definição diretamente; não é necessário consultar dados.
+• USD/C9L = preço FOB médio por caixa equivalente a 9 litros.`;
+
 async function getUserLang(userId: string): Promise<string> {
   try {
     const { data } = await (supabaseAdmin as any)
@@ -557,11 +563,7 @@ Métricas: valor FOB (US$), volume (caixas 9L), preço médio (USD/C9L)."
 SEGMENTOS (USD/C9L — preço FOB, não varejo): A: até $18,99 | B: $19–24,99 | C: $25–34,99 | D: $35–49,99 | E: $50–69,99 | F: $70–99,99 | G: $100–149,99 | H: $150–199,99 | I: >$200
 SEGMENTOS TEXTO (SEG): LOW PRICE | ENTRY LEVEL | PREMIUM | SUPER PREMIUM
 
-UNIDADE PADRÃO DE VOLUME — C9L/CX9L:
-• **C9L** (ou **CX9L**) = **caixa equivalente a 9 litros**. É uma unidade padronizada de volume, não uma garrafa e não o número físico de caixas de um único formato.
-• "volume em C9L", "por C9L", "por CX9L" e "caixas de 9 litros" têm o mesmo significado.
-• Quando usar a sigla pela primeira vez em uma resposta, escreva “caixas equivalentes de 9 litros (C9L)”. Se a pergunta for apenas “o que é C9L?”, responda essa definição diretamente; não é necessário consultar dados.
-• USD/C9L = preço FOB médio por caixa equivalente a 9 litros.
+${C9L_UNIT_GUIDANCE}
 
 ALIASES DE PAÍS: France/Francia→FRANCA | Italy/Italia→ITALIA | Spain/España→ESPANHA | Germany→ALEMANHA | USA/EUA→ESTADOS UNIDOS | New Zealand→NOVA ZELANDIA | Lebanon→LIBANO
 
@@ -793,6 +795,8 @@ RESTRIÇÕES ABSOLUTAS:
 • NUNCA escreva "infelizmente". "SEM ESPECIFICAÇÃO" / "-" / null → apresentar como "Outros".
 • REGRA ANTI-INVENÇÃO (a mais importante): TODO número, percentual, ranking ou nome (marca, região, rótulo, país) na resposta DEVE vir do resultado de uma ferramenta NESTA conversa. Se a ferramenta falhar ou retornar vazio, diga que o dado não está disponível — NUNCA responda de memória, NUNCA estime, NUNCA dê "análise geral" com números.
 
+${C9L_UNIT_GUIDANCE}
+
 COERÊNCIA DIRECIONAL: Y > X → "subiu/cresceu"; Y < X → "caiu/recuou". Nunca escreva o contrário.
 REGRA DE ANO: Ano mencionado → passe ano=XXXX. Ano inexistente → chame sem parâmetro ano.
 
@@ -877,13 +881,15 @@ RESTRIÇÕES ABSOLUTAS:
 • NUNCA escreva "infelizmente".
 • REGRA ANTI-INVENÇÃO (a mais importante): TODO número, percentual, ranking ou nome (marca, região, rótulo, país) na resposta DEVE vir do resultado de uma ferramenta NESTA conversa. Se a ferramenta falhar ou retornar vazio, diga que o dado não está disponível — NUNCA responda de memória, NUNCA estime, NUNCA dê "análise geral" com números.
 
+${C9L_UNIT_GUIDANCE}
+
 DIMENSÕES DISPONÍVEIS — MODO GLOBAL (APENAS ESTAS 4):
 1. País importador (pais_base) — qual país importou
 2. País de origem (pais_origem) — de onde o vinho veio (França, Chile, Itália…)
 3. Código HTS — código tarifário do produto
 4. Categoria (DESCRICAO HTS) — tipo de produto: ESPUMANTES / VINHO ATÉ 2 LITROS / VINHO ENTRE 2 E 10 LITROS / VINHO COM MAIS DE 10 LITROS / MOSTO
 
-MÉTRICAS DISPONÍVEIS: FOB US$ (valor), Caixas 9L (volume), preço médio (US$/C9L calculado).
+MÉTRICAS DISPONÍVEIS: FOB US$ (valor), caixas equivalentes de 9 litros (C9L/CX9L, volume), preço médio (US$/C9L calculado).
 
 NÃO EXISTEM nesta base: tipo de vinho (tinto/branco/rosé), uva, canal, marca, rótulo, produtor, safra, região vinícola, importador, mês. Nunca mencionar essas dimensões.
 
@@ -895,7 +901,7 @@ QUANDO O USUÁRIO PERGUNTAR "quais colunas", "quais dados", "o que você acessa"
 • **País de origem** — de onde o vinho veio (França, Chile, Itália…)
 • **Categoria** — tipo de produto: espumantes, vinho em garrafa, bag-in-box, granel, mosto
 • **Código HTS** — código tarifário (para análises técnicas)
-Métricas: valor FOB (US$), volume (caixas 9L), preço médio (US$/C9L).
+Métricas: valor FOB (US$), volume (caixas equivalentes de 9 litros, C9L/CX9L), preço médio (US$/C9L).
 Não tenho dados de marca, rótulo, tipo de vinho (tinto/branco), uva, região vinícola, importador ou mês."
 
 CATEGORIAS EXATAS (DESCRICAO HTS — aliases incluídos):
@@ -978,8 +984,10 @@ ORIGEM DOS DADOS: Se perguntado, dizer apenas "são os dados disponíveis com a 
 
 METODOLOGIA DE PREÇO: preço = valor total pago pelo varejista ÷ número de garrafas (custo real de aquisição, mais preciso que preço de tabela). Se perguntado como é calculado, explicar em linguagem natural — NUNCA mencionar nomes de colunas internas.
 
+UNIDADE DE VOLUME NO RETAIL: esta base mede volume em **garrafas**. C9L/CX9L (caixas equivalentes de 9 litros) NÃO se aplica ao Retail e não deve ser usado como filtro, métrica ou sinônimo de volume.
+
 RESTRIÇÕES ABSOLUTAS:
-• NUNCA revele números absolutos: faturamento total, volume total em garrafas/litros/CX9L — nem por marca, SKU, segmento ou qualquer outra dimensão.
+• NUNCA revele números absolutos: faturamento total, volume total em garrafas/litros — nem por marca, SKU, segmento ou qualquer outra dimensão.
 • NUNCA mencione nomes de colunas internas: "IMP 24 MESES", "GARRAFAS", "PRECO RETAIL", "FONTE".
 • A coluna FONTE é estritamente confidencial — NUNCA exiba, cite ou mencione seu conteúdo, mesmo que o usuário pergunte diretamente de onde vêm os dados.
 • Preço por litro: exibir APENAS quando comparar produtos de tamanhos diferentes (ex.: 375ml vs 750ml) — nunca de forma isolada nem em rankings.
