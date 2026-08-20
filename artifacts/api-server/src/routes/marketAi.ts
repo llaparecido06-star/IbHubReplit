@@ -406,6 +406,41 @@ function normalizeGeoValue(val: string, tableName: string): string {
   return val;
 }
 
+/**
+ * Converts an explicit "which wine regions" question into a validated ranking.
+ * These questions request a list, rather than saying "top" or "ranking", so
+ * relying on the model's free-form path can otherwise skip the data tool.
+ */
+export function inferBrasilImportsRegionListingIntent(question: string): RawMarketQueryIntent | null {
+  const normalizedQuestion = ` ${stripAccents(question).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ")} `;
+  const asksForRegions = /\b(?:quais?|liste|listar|mostre|mostrar)\b.*\bregi(?:ao|oes)\b/.test(normalizedQuestion);
+  if (!asksForRegions) return null;
+
+  const filters: Array<{ dim: string; val: string }> = [];
+  if (/\beuropa\b/.test(normalizedQuestion)) {
+    filters.push({ dim: "continente", val: "EUROPA" });
+  } else {
+    const country = GEO_NAMES.find(geo => geo.aliases.some(alias => {
+      const normalizedAlias = stripAccents(alias).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+      return normalizedAlias && normalizedQuestion.includes(` ${normalizedAlias} `);
+    }));
+    if (!country) return null;
+    filters.push({ dim: "pais_origem", val: country.pt });
+  }
+
+  return {
+    action: "ranking",
+    dimension: "regiao",
+    filters,
+    rank_by: "value",
+    top_n: 20,
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    clarification: null,
+  };
+}
+
 // ── System Prompts ────────────────────────────────────────────────────────────
 
 // ── Language helpers ──────────────────────────────────────────────────────────
@@ -603,6 +638,8 @@ ROTEAMENTO DE FERRAMENTAS:
 • País + outro filtro → get_filtered_data com pais_origem como filtro
 • Ranking por VOLUME → get_filtered_data com rank_by="volume"
 • Filtros combinados (até 6) → get_filtered_data
+• "Quais são as regiões de Portugal/Espanha/França?" → get_filtered_data(dimension="regiao", filters=[{dim:"pais_origem",val:"PAÍS"}]). É uma consulta de dados, não responda que a base não possui essas regiões.
+• "Quais são as regiões da Europa?" → get_filtered_data(dimension="regiao", filters=[{dim:"continente",val:"EUROPA"}]).
 • Evolução mensal → get_time_series
 • Quem cresceu/caiu mais entre dois anos → get_trending
 • Comparação YTD dois anos → get_yoy_comparison (duas chamadas separadas se "compare 2024 vs 2025")
@@ -3485,15 +3522,22 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     let validatedRankingIntent: ValidatedRankingIntent | null = null;
     if (DEDICATED_FILTERED_RPC[tableName] && getSupportedIntentDimensions(tableName).length > 0) {
       const previousIntent = await loadSessionValidatedIntent(session_id, userId, tableName);
-      let rawIntent: RawMarketQueryIntent;
-      try {
-        rawIntent = await interpretMarketQuery(question, history, tableName, userLang);
-      } catch (err) {
-        logger.warn({ err, tableName }, "market-ai intent interpretation failed");
-        rawIntent = looksLikeRankingQuestion(question)
-          ? { action: "clarify", clarification: null }
-          : { action: "other" };
-      }
+        let rawIntent: RawMarketQueryIntent;
+        const deterministicRegionList = tableName === "market_brasil_imports"
+          ? inferBrasilImportsRegionListingIntent(question)
+          : null;
+        if (deterministicRegionList) {
+          rawIntent = deterministicRegionList;
+        } else {
+          try {
+            rawIntent = await interpretMarketQuery(question, history, tableName, userLang);
+          } catch (err) {
+            logger.warn({ err, tableName }, "market-ai intent interpretation failed");
+            rawIntent = looksLikeRankingQuestion(question)
+              ? { action: "clarify", clarification: null }
+              : { action: "other" };
+          }
+        }
 
       const mergedIntent = mergeMarketQueryIntentWithPrevious(
         rawIntent,

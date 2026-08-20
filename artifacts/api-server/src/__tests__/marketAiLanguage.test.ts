@@ -28,12 +28,42 @@ import {
   buildSystemPrompt,
   applyBrasilImportsPriceRangeConstraints,
   applyGlobalRankingDimensionConstraint,
+  inferBrasilImportsRegionListingIntent,
   applyRetailQuestionConstraints,
   calculateRetailBrandAverages,
   isRetailRankableEntity,
 } from "../routes/marketAi.js";
 import { BASE_PROFILE, detectLangFromText } from "../lib/marketAiBaseInfo.js";
 import { buildIntentInterpreterPrompt } from "../lib/marketAiIntent.js";
+
+describe("Brasil Importação — listagem de regiões", () => {
+  it("routes Portugal regions to a validated region ranking", () => {
+    expect(inferBrasilImportsRegionListingIntent("Quais são as regiões de Portugal?")).toMatchObject({
+      action: "ranking",
+      dimension: "regiao",
+      filters: [{ dim: "pais_origem", val: "PORTUGAL" }],
+      rank_by: "value",
+    });
+  });
+
+  it("routes Europe region lists through the continent filter", () => {
+    expect(inferBrasilImportsRegionListingIntent("Quais são as regioes da Europa?")).toMatchObject({
+      action: "ranking",
+      dimension: "regiao",
+      filters: [{ dim: "continente", val: "EUROPA" }],
+    });
+  });
+
+  it("does not turn a different analytical region question into a static list", () => {
+    expect(inferBrasilImportsRegionListingIntent("Qual região de Portugal cresceu mais?")).toBeNull();
+  });
+
+  it("instructs the intent interpreter to query country-specific regions", () => {
+    expect(buildIntentInterpreterPrompt("market_brasil_imports")).toContain(
+      '"Quais são as regiões de Portugal?" → dimension="regiao"',
+    );
+  });
+});
 
 // ── resolveUserLang — language priority & tiebreak ────────────────────────────
 

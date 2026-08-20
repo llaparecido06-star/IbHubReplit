@@ -517,7 +517,7 @@ DIMENSÕES CANÔNICAS SUPORTADAS: ${dimensions.join(", ")}
 IDIOMA DA CLARIFICAÇÃO: ${lang}
 
 REGRAS:
-1. action="ranking" para top, principais, líderes, ranking ou market share de uma dimensão.
+1. action="ranking" para top, principais, líderes, ranking, market share OU uma listagem de valores de uma dimensão. Exemplo obrigatório: "Quais são as regiões de Portugal?" → dimension="regiao", filters=[{dim:"pais_origem",val:"PORTUGAL"}]. "Quais são as regiões da Europa?" → dimension="regiao", filters=[{dim:"continente",val:"EUROPA"}].
 2. action="other" para tendências, comparações temporais, busca de uma entidade, período disponível ou perguntas informativas.
 3. action="clarify" se não for possível determinar com segurança o que ranquear, se houver conflito ou ambiguidade.
 4. Para ranking, retorne a dimensão e TODOS os filtros do pedido, no máximo seis. Nunca descarte um filtro.
