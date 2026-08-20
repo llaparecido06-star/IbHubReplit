@@ -28,6 +28,7 @@ import {
   buildSystemPrompt,
   applyBrasilImportsPriceRangeConstraints,
   applyRetailQuestionConstraints,
+  calculateRetailBrandAverages,
   isRetailRankableEntity,
 } from "../routes/marketAi.js";
 import { BASE_PROFILE, detectLangFromText } from "../lib/marketAiBaseInfo.js";
@@ -235,6 +236,19 @@ describe("Mode 2 — buildSystemPromptRetail (Brasil Retail)", () => {
       preco_min: 50,
       preco_max: 65,
     });
+  });
+
+  it("calculates a named brand's Retail average weighted by bottles", () => {
+    const averages = calculateRetailBrandAverages([
+      { MARCA: "LOS HAROLDOS", "PRECO RETAIL": "100,00", GARRAFAS: "10" },
+      { MARCA: "LOS HAROLDOS", "PRECO RETAIL": "200,00", GARRAFAS: "20" },
+      { MARCA: "OUTRA MARCA", "PRECO RETAIL": "20,00", GARRAFAS: "100" },
+    ]);
+    expect(averages).toEqual([{ marca: "LOS HAROLDOS", precoMedio: 166.66666666666666 }]);
+  });
+
+  it("tells Retail to query a brand directly for its average price", () => {
+    expect(buildSystemPromptRetail("pt")).toContain('group_by="marca", marca="Los Haroldos"');
   });
 });
 
