@@ -3,7 +3,7 @@ name: Brasil Importação: cor de vinho e NCM
 description: Distinção semântica entre a cor no campo tipo e a categoria NCM nas consultas de Importação Brasil.
 ---
 
-Para Brasil Importação, expressões naturais como “vinho branco”, “vinhos tintos” e “vinho rosé” devem usar somente `BRANCO`, `TINTO` ou `ROSE` como valor de tipo. “VINHOS” não é parte do valor de tipo: ele pertence à categoria NCM, que também contém categorias como espumantes. “Champagne”, “champanhe”, “champanha” e suas formas plurais, além de “espumantes”, são sempre filtros de NCM (`CHAMPANHA` e `ESPUMANTES`), nunca valores de tipo.
+Para Brasil Importação, `BRANCO`, `TINTO` ou `ROSE` são sempre os valores físicos de tipo; nunca use um literal como “VINHO BRANCO” nesse campo. Quando o usuário menciona explicitamente “vinhos” junto da cor, como “vinhos tintos”, aplique os dois critérios: `descricao_ncm = VINHOS` e o respectivo tipo. Uma cor isolada usa somente tipo. “Champagne”, “champanhe”, “champanha” e suas formas plurais, além de “espumantes”, são sempre filtros de NCM (`CHAMPANHA` e `ESPUMANTES`), nunca valores de tipo.
 
 **Why:** Passar “VINHO BRANCO” literalmente ao filtro de tipo não encontra os dados físicos e mistura duas dimensões diferentes.
 

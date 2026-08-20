@@ -559,6 +559,36 @@ export function enforceBrasilImportsBrandRankingIntent(
   return { ...raw, dimension: "marca", filters };
 }
 
+/**
+ * "Vinhos tintos" contains two independent dimensions in Brasil Importação:
+ * the NCM category VINHOS and the physical color TIPO=TINTO. The model often
+ * keeps only the color, so restore the explicit category before validation.
+ */
+export function enforceBrasilImportsWineCategoryAndColorIntent(
+  raw: RawMarketQueryIntent,
+  question: string,
+): RawMarketQueryIntent {
+  if (raw.action !== "ranking") return raw;
+  const normalized = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  if (!/\bvinhos\b/.test(normalized)) return raw;
+
+  const filters = (Array.isArray(raw.filters) ? raw.filters : [])
+    .map(filter => normalizeBrasilImportsFilter(filter.dim, filter.val));
+  const hasNcm = filters.some(filter => filter.dim === "descricao_ncm");
+  if (!hasNcm) {
+    filters.push({ dim: "descricao_ncm", val: "VINHOS" });
+  }
+
+  const color = normalized.match(/\b(tintos?|brancos?|roses?)\b/)?.[1];
+  if (color && !filters.some(filter => filter.dim === "tipo")) {
+    filters.push({ dim: "tipo", val: normalizeBrasilImportsTypeFilterValue(color) });
+  }
+  return { ...raw, filters };
+}
+
 /** Parses a color-only follow-up such as "apenas tintos". */
 export function inferBrasilImportsColorFollowUpIntent(question: string): RawMarketQueryIntent | null {
   const normalized = question

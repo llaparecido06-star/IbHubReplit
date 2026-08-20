@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildIntentInterpreterPrompt,
   enforceBrasilImportsBrandRankingIntent,
+  enforceBrasilImportsWineCategoryAndColorIntent,
   inferBrasilImportsChampagneRankingIntent,
   inferBrasilImportsColorFollowUpIntent,
   inferBrasilImportsPortfolioIntent,
@@ -234,6 +235,18 @@ describe("validateMarketQueryIntent", () => {
         { dim: "tipo", val: "BRANCO" },
       ],
     });
+  });
+
+  it("keeps both VINHOS NCM and color for explicit vinhos tintos wording", () => {
+    const result = enforceBrasilImportsWineCategoryAndColorIntent(ranking({
+      dimension: "pais_origem",
+      filters: [{ dim: "distribuidor", val: "CANTU IMPORTADORA" }],
+    }), "quais as origens da distribuidora Cantu, de vinhos tintos em 2025");
+    expect(result.filters).toEqual([
+      { dim: "distribuidor", val: "CANTU IMPORTADORA" },
+      { dim: "descricao_ncm", val: "VINHOS" },
+      { dim: "tipo", val: "TINTO" },
+    ]);
   });
 
   it("turns apenas tintos into a follow-up that changes only the color", () => {

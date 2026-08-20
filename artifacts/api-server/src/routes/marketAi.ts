@@ -40,6 +40,7 @@ import {
   buildIntentInterpreterPrompt,
   buildValidatedToolArgs,
   enforceBrasilImportsBrandRankingIntent,
+  enforceBrasilImportsWineCategoryAndColorIntent,
   inferBrasilImportsColorFollowUpIntent,
   inferBrasilImportsChampagneRankingIntent,
   inferBrasilImportsKnownLabelDistributorIntent,
@@ -4682,7 +4683,10 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
 
       const mergedIntent = mergeMarketQueryIntentWithPrevious(
         tableName === "market_brasil_imports"
-          ? enforceBrasilImportsBrandRankingIntent(rawIntent, question)
+          ? enforceBrasilImportsWineCategoryAndColorIntent(
+            enforceBrasilImportsBrandRankingIntent(rawIntent, question),
+            question,
+          )
           : rawIntent,
         previousIntent,
         question,
