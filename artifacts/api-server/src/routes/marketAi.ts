@@ -384,6 +384,9 @@ const GEO_NAMES: Array<{ aliases: string[]; pt: string; en: string }> = [
 // Exceções por tabela (grafia local diferente do padrão do idioma)
 const GEO_TABLE_OVERRIDE: Record<string, Record<string, string>> = {
   EXP_ARGENTINA: { "ESTADOS UNIDOS": "UNITED STATES" }, // não usa "U.S.A"
+  // Brasil Importação armazena o país sem cedilha. A RPC faz ILIKE, mas
+  // PostgreSQL não considera FRANÇA e FRANCA equivalentes sem unaccent.
+  market_brasil_imports: { "FRANÇA": "FRANCA" },
 };
 
 const GEO_DIM_RE = /pais|país|origem|origen|destino|destination|continente/i;
@@ -391,7 +394,7 @@ const GEO_DIM_RE = /pais|país|origem|origen|destino|destination|continente/i;
 const stripAccents = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
 /** Normaliza um valor de filtro geográfico para o idioma da base. */
-function normalizeGeoValue(val: string, tableName: string): string {
+export function normalizeGeoValue(val: string, tableName: string): string {
   const key = stripAccents(val.trim().toLowerCase());
   const lang = TABLE_GEO_LANG[tableName] ?? "pt";
   for (const g of GEO_NAMES) {
@@ -413,8 +416,11 @@ function normalizeGeoValue(val: string, tableName: string): string {
  */
 export function inferBrasilImportsRegionListingIntent(question: string): RawMarketQueryIntent | null {
   const normalizedQuestion = ` ${stripAccents(question).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ")} `;
-  const asksForRegions = /\b(?:quais?|liste|listar|mostre|mostrar)\b.*\bregi(?:ao|oes)\b/.test(normalizedQuestion);
-  if (!asksForRegions) return null;
+  const asksForList = /\b(?:quais?|liste|listar|mostre|mostrar)\b/.test(normalizedQuestion);
+  const asksForSubregions = /\bsub\s+regi(?:ao|oes)\b/.test(normalizedQuestion);
+  const asksForRegions = /\bregi(?:ao|oes)\b/.test(normalizedQuestion);
+  if (!asksForList || !asksForRegions) return null;
+  const dimension = asksForSubregions ? "subregiao" : "regiao";
 
   const filters: Array<{ dim: string; val: string }> = [];
   if (/\beuropa\b/.test(normalizedQuestion)) {
@@ -430,7 +436,7 @@ export function inferBrasilImportsRegionListingIntent(question: string): RawMark
 
   return {
     action: "ranking",
-    dimension: "regiao",
+    dimension,
     filters,
     rank_by: "value",
     top_n: 20,
@@ -639,6 +645,7 @@ ROTEAMENTO DE FERRAMENTAS:
 • Ranking por VOLUME → get_filtered_data com rank_by="volume"
 • Filtros combinados (até 6) → get_filtered_data
 • "Quais são as regiões de Portugal/Espanha/França?" → get_filtered_data(dimension="regiao", filters=[{dim:"pais_origem",val:"PAÍS"}]). É uma consulta de dados, não responda que a base não possui essas regiões.
+• "Quais são as sub-regiões da França?" → get_filtered_data(dimension="subregiao", filters=[{dim:"pais_origem",val:"FRANCA"}]). NUNCA troque subregiao por regiao.
 • "Quais são as regiões da Europa?" → get_filtered_data(dimension="regiao", filters=[{dim:"continente",val:"EUROPA"}]).
 • Evolução mensal → get_time_series
 • Quem cresceu/caiu mais entre dois anos → get_trending

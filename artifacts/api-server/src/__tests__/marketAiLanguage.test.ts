@@ -29,6 +29,7 @@ import {
   applyBrasilImportsPriceRangeConstraints,
   applyGlobalRankingDimensionConstraint,
   inferBrasilImportsRegionListingIntent,
+  normalizeGeoValue,
   applyRetailQuestionConstraints,
   calculateRetailBrandAverages,
   isRetailRankableEntity,
@@ -52,6 +53,15 @@ describe("Brasil Importação — listagem de regiões", () => {
       dimension: "regiao",
       filters: [{ dim: "continente", val: "EUROPA" }],
     });
+  });
+
+  it("keeps the sub-region dimension and normalizes France for this data source", () => {
+    expect(inferBrasilImportsRegionListingIntent("E quais são as sub regiões da França?")).toMatchObject({
+      action: "ranking",
+      dimension: "subregiao",
+      filters: [{ dim: "pais_origem", val: "FRANÇA" }],
+    });
+    expect(normalizeGeoValue("France", "market_brasil_imports")).toBe("FRANCA");
   });
 
   it("does not turn a different analytical region question into a static list", () => {
