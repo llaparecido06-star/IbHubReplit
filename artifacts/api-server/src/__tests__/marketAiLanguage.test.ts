@@ -45,6 +45,7 @@ import {
   normalizeRetailBrandAlias,
   normalizeGeoValue,
   canDisplayAbsoluteMetricsForDimension,
+  attachExplicitBrasilImportsCountryFilter,
   applyRetailQuestionConstraints,
   aggregateRetailRowsByEan,
   calculateRetailBrandAverages,
@@ -64,6 +65,16 @@ import {
 } from "../lib/marketAiIntent.js";
 
 describe("Brasil Importação — listagem de regiões", () => {
+  it("keeps Portugal as an explicit filter in a deterministic NCM query", () => {
+    expect(attachExplicitBrasilImportsCountryFilter({
+      action: "ranking",
+      dimension: "descricao_ncm",
+      filters: [],
+    }, "Qual o share por NCM de Portugal?")).toMatchObject({
+      filters: [{ dim: "pais_origem", val: "PORTUGAL" }],
+    });
+  });
+
   it("allows absolute metrics for regions but keeps company dimensions confidential", () => {
     expect(canDisplayAbsoluteMetricsForDimension("regiao")).toBe(true);
     expect(canDisplayAbsoluteMetricsForDimension("subregiao")).toBe(true);

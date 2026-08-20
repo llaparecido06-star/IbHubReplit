@@ -429,6 +429,24 @@ export function normalizeGeoValue(val: string, tableName: string): string {
   return val;
 }
 
+/** Adds a country explicitly written in a deterministic Brasil Imports query. */
+export function attachExplicitBrasilImportsCountryFilter(
+  intent: RawMarketQueryIntent,
+  question: string,
+): RawMarketQueryIntent {
+  if ((intent.filters ?? []).some(filter => filter.dim === "pais_origem")) return intent;
+  const normalizedQuestion = ` ${stripAccents(question).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ")} `;
+  const country = GEO_NAMES.find(geo => geo.aliases.some(alias => {
+    const normalizedAlias = stripAccents(alias).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    return normalizedAlias && normalizedQuestion.includes(` ${normalizedAlias} `);
+  }));
+  if (!country) return intent;
+  return {
+    ...intent,
+    filters: [...(intent.filters ?? []), { dim: "pais_origem", val: country.pt }],
+  };
+}
+
 /**
  * Converts an explicit "which wine regions" question into a validated ranking.
  * These questions request a list, rather than saying "top" or "ranking", so
@@ -4619,7 +4637,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             ?? inferBrasilImportsRegionListingIntent(question)
           : null;
         if (deterministicBrasilImportsIntent) {
-          rawIntent = deterministicBrasilImportsIntent;
+          rawIntent = attachExplicitBrasilImportsCountryFilter(deterministicBrasilImportsIntent, question);
         } else {
           try {
             rawIntent = await interpretMarketQuery(question, history, tableName, userLang);

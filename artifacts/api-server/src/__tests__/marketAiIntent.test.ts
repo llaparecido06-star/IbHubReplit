@@ -99,6 +99,24 @@ describe("validateMarketQueryIntent", () => {
     }
   });
 
+  it("accepts up to six distinct Brasil Imports filters in one cross-column ranking", () => {
+    const result = validateMarketQueryIntent(ranking({
+      dimension: "marca",
+      filters: [
+        { dim: "pais_origem", val: "PORTUGAL" },
+        { dim: "tipo", val: "TINTO" },
+        { dim: "descricao_ncm", val: "VINHOS" },
+        { dim: "segmento", val: "C" },
+        { dim: "seg", val: "PREMIUM" },
+        { dim: "continente", val: "EUROPA" },
+      ],
+    }), "market_brasil_imports");
+
+    expect(result.status).toBe("ready");
+    if (result.status !== "ready") return;
+    expect(result.intent.filters).toHaveLength(6);
+  });
+
   it("maps Global HTS aliases to the physical share dimensions", () => {
     expect(normalizeIntentDimensionForRpc("categoria", "market_global")).toBe("categoria_hts");
     expect(normalizeIntentDimensionForRpc("tipo", "market_global")).toBe("categoria_hts");

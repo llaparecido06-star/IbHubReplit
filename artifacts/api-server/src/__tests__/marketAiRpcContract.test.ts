@@ -73,11 +73,23 @@ describe("filtered RPC executable-dimension contract", () => {
       p_produtos: ["VINHO"],
       p_filter1_dim: "tipo",
       p_filter1_val: "TINTO",
+      p_filter2_dim: "pais_origem",
+      p_filter2_val: "PORTUGAL",
+      p_filter3_dim: "descricao_ncm",
+      p_filter3_val: "VINHOS",
+      p_filter4_dim: "segmento",
+      p_filter4_val: "C",
+      p_filter5_dim: "seg",
+      p_filter5_val: "PREMIUM",
+      p_filter6_dim: "continente",
+      p_filter6_val: "EUROPA",
     });
     const payloadKeys = Object.keys(params).sort();
     expect(payloadKeys).toEqual([
       "p_ano_corte", "p_ano_fim", "p_dimension", "p_filter1_dim",
-      "p_filter1_val", "p_mes_max", "p_mes_min", "p_preco_max_usd",
+      "p_filter1_val", "p_filter2_dim", "p_filter2_val", "p_filter3_dim",
+      "p_filter3_val", "p_filter4_dim", "p_filter4_val", "p_filter5_dim",
+      "p_filter5_val", "p_filter6_dim", "p_filter6_val", "p_mes_max", "p_mes_min", "p_preco_max_usd",
       "p_preco_min_usd", "p_produtos", "p_rank_by", "p_top_n",
     ]);
     for (const key of payloadKeys) {
