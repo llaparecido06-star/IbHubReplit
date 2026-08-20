@@ -40,6 +40,24 @@ export interface ValidatedRankingIntent {
   preco_max_usd?: number;
 }
 
+/**
+ * "Todos" is a UI sentinel, not a literal DESCRICAO_NCM value. Normalize it
+ * at the API boundary so the question can still request a specific NCM later.
+ */
+export function normalizeMarketProductSelection(raw: unknown): string[] {
+  const values = Array.isArray(raw) ? raw : raw == null ? [] : [raw];
+  const allSentinels = new Set([
+    "todos", "todas", "todos os produtos", "todas as categorias",
+    "all", "all products", "all categories", "tous", "tutti",
+  ]);
+  return values
+    .map(value => String(value ?? "").trim())
+    .filter(Boolean)
+    .filter(value => !allSentinels.has(
+      value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(),
+    ));
+}
+
 export type MarketIntentValidation =
   | { status: "ready"; intent: ValidatedRankingIntent }
   | { status: "passthrough" }

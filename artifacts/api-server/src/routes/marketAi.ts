@@ -50,6 +50,7 @@ import {
   mergeMarketQueryIntentWithPrevious,
   normalizeIntentDimensionForRpc,
   normalizeBrasilImportsFilter,
+  normalizeMarketProductSelection,
   parseStoredValidatedRankingIntent,
   normalizeBrasilImportsTypeFilterValue,
   validateMarketQueryIntent,
@@ -4351,12 +4352,15 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     const userId = await resolveUserId(req);
     if (!userId) { res.status(401).json({ error: "Não autorizado" }); return; }
 
-    const { session_id, question, filtros, lang } = req.body as {
+    const { session_id, question, lang } = req.body as {
       session_id?: string;
       question:    string;
-      filtros:     SessionFiltros;
       lang?:       string;
     };
+    const filtros = {
+      ...((req.body?.filtros ?? {}) as SessionFiltros),
+      produtos: normalizeMarketProductSelection(req.body?.filtros?.produtos),
+    } satisfies SessionFiltros;
 
     if (!question?.trim()) {
       res.status(400).json({ error: "Pergunta obrigatória" });

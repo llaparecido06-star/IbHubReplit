@@ -5,6 +5,7 @@ import {
   inferBrasilImportsChampagneRankingIntent,
   inferBrasilImportsColorFollowUpIntent,
   inferBrasilImportsPortfolioIntent,
+  normalizeMarketProductSelection,
   inferBrasilImportsKnownLabelDistributorIntent,
   inferBrasilImportsNcmRankingIntent,
   buildValidatedToolArgs,
@@ -300,6 +301,12 @@ describe("validateMarketQueryIntent", () => {
         { dim: "tipo", val: "BRANCO" },
       ],
     });
+  });
+
+  it("treats Todos as a UI sentinel instead of an NCM filter", () => {
+    expect(normalizeMarketProductSelection(["Todos"])).toEqual([]);
+    expect(normalizeMarketProductSelection(["Todos", "VINHOS"])).toEqual(["VINHOS"]);
+    expect(normalizeMarketProductSelection(undefined)).toEqual([]);
   });
 
   it("repairs a legacy Cantu entity filter before applying a color follow-up", () => {
