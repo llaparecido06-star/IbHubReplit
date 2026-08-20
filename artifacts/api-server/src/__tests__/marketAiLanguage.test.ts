@@ -411,9 +411,10 @@ describe("Mode 2 — buildSystemPromptRetail (Brasil Retail)", () => {
     });
   });
 
-  it("recognizes unavailable product-level sales rankings", () => {
+  it("blocks generic product sales rankings but allows SKU detail requests", () => {
     expect(isRetailProductSalesRankingQuestion("Quais são os vinhos mais vendidos entre R$30 e R$50?")).toBe(true);
     expect(isRetailProductSalesRankingQuestion("Quais as marcas mais vendidas entre R$30 e R$50?")).toBe(false);
+    expect(isRetailProductSalesRankingQuestion("Detalhar os SKUs mais vendidos de vinhos rosés")).toBe(false);
   });
 
   it("scans Retail product pages for exact ranges, price ordering, and SKU sales relevance", () => {
@@ -462,6 +463,7 @@ describe("Mode 2 — buildSystemPromptRetail (Brasil Retail)", () => {
     expect(prompt).toContain('order_by="volume_desc"');
     expect(prompt).toContain("priorizar EANs por relevância de vendas");
     expect(prompt).toContain("não exponha a posição nem o volume absoluto de cada EAN");
+    expect(prompt).not.toContain("NÃO oferece ranking de vendas por produto individual");
   });
 });
 

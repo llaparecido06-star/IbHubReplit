@@ -1564,9 +1564,14 @@ export function applyRetailQuestionConstraints(
   }
 }
 
-/** Returns whether the user asks for an unavailable product-level sales ranking. */
+/** Returns whether the user asks for an unavailable generic product sales ranking. */
 export function isRetailProductSalesRankingQuestion(question?: string): boolean {
   if (!question) return false;
+  // SKU/EAN detail is supported: it returns matching product variants with
+  // sales relevance ordering, without exposing absolute bottle counts.
+  if (/\b(?:sku|skus|ean|eans|c[oó]digo\s+de\s+barras|detalh(?:ar|e|amento))\b/i.test(question)) {
+    return false;
+  }
   const mentionsProduct = /\b(?:vinhos?|r[oó]tulos?|produtos?)\b/i.test(question);
   const asksSalesRanking = /\bmais\s+vendid(?:o|os|a|as)\b|\bmais\s+vendem\b/i.test(question);
   return mentionsProduct && asksSalesRanking;
