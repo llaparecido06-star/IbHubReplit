@@ -10,6 +10,7 @@ import {
   getSupportedIntentDimensions,
   mergeMarketQueryIntentWithPrevious,
   normalizeIntentDimensionForRpc,
+  normalizeBrasilImportsTypeFilterValue,
   parseStoredValidatedRankingIntent,
   validateMarketQueryIntent,
   type RawMarketQueryIntent,
@@ -78,6 +79,21 @@ describe("validateMarketQueryIntent", () => {
       "market_brasil_imports",
     );
     expect(merged.filters).toEqual([{ dim: "pais_origem", val: "PORTUGAL" }]);
+  });
+
+  it("normalizes wine-color wording to the Brasil Imports tipo value", () => {
+    expect(normalizeBrasilImportsTypeFilterValue("vinho BRANCO")).toBe("BRANCO");
+    expect(normalizeBrasilImportsTypeFilterValue("vinhos tintos")).toBe("TINTO");
+    expect(normalizeBrasilImportsTypeFilterValue("vinho rosé")).toBe("ROSE");
+
+    const result = validateMarketQueryIntent(ranking({
+      dimension: "marca",
+      filters: [{ dim: "tipo", val: "vinho BRANCO" }],
+    }), "market_brasil_imports");
+    expect(result).toMatchObject({
+      status: "ready",
+      intent: { filters: [{ dim: "tipo", val: "BRANCO" }] },
+    });
   });
 
   it("supports every shareable Global dimension and preserves a Global month range", () => {

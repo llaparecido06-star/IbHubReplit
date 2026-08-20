@@ -49,3 +49,4 @@
 - [Global country roles](global-country-roles.md) — Global rankings must distinguish país-base importers from país-origem exporters; never infer them as one dimension.
 - [Global ranking RPC deployment](global-ranking-rpc-deployment.md) — generic Global rankings require the published DB aggregate; raw-table pagination is unsafe at production scale.
 - [PostgREST RPC overload ambiguity](postgrest-rpc-overload-ambiguity.md) — default-capable overloads with the same named prefix cause PGRST203; expose one canonical RPC signature.
+- [Brasil Importação: cor de vinho e NCM](brasil-imports-wine-color-ncm.md) — “vinho branco/tinto/rosé” normaliza para cor no tipo; VINHOS é categoria NCM separada.

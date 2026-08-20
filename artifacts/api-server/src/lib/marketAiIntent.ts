@@ -45,6 +45,27 @@ export type MarketIntentValidation =
   | { status: "passthrough" }
   | { status: "clarify"; message: string };
 
+/**
+ * The Brasil Imports `tipo` column stores only the wine color. "vinho branco"
+ * is natural-language wording, not a literal value in that column; NCM keeps
+ * the product category (`VINHOS`, `ESPUMANTES`, etc.) separately.
+ */
+export function normalizeBrasilImportsTypeFilterValue(value: string): string {
+  const normalized = value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+  const color = normalized.match(
+    /^(?:vinho|vinhos)(?:\s+tranquilo)?\s+(tinto|tintos|branco|brancos|rose|roses)$/,
+  )?.[1];
+  if (!color) return value;
+  if (color.startsWith("tint")) return "TINTO";
+  if (color.startsWith("branc")) return "BRANCO";
+  return "ROSE";
+}
+
 const SENSITIVE_ENTITY_DIMS = new Set([
   "distribuidor", "importador", "exportador", "fornecedor", "produtor", "rotulo", "marca",
 ]);
@@ -580,7 +601,10 @@ export function validateMarketQueryIntent(
 
   for (const filter of rawFilters) {
     const dim = normalizeDim(filter?.dim, tableName, "filter");
-    const val = String(filter?.val ?? "").trim();
+    const rawVal = String(filter?.val ?? "").trim();
+    const val = tableName === "market_brasil_imports" && dim === "tipo"
+      ? normalizeBrasilImportsTypeFilterValue(rawVal)
+      : rawVal;
     if (!dim || !val) {
       unsupported.push(dim || String(filter?.dim ?? "filtro"));
       continue;

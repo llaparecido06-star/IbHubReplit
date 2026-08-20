@@ -47,6 +47,7 @@ import {
   mergeMarketQueryIntentWithPrevious,
   normalizeIntentDimensionForRpc,
   parseStoredValidatedRankingIntent,
+  normalizeBrasilImportsTypeFilterValue,
   validateMarketQueryIntent,
   type RawMarketQueryIntent,
   type ValidatedRankingIntent,
@@ -674,6 +675,7 @@ DIMENSÕES DISPONÍVEIS — BRASIL IMPORTAÇÃO:
 • pais_origem → dimension="pais_origem"
 • canal de distribuição → dimension="distribuicao" (SUPERMERCADO | DISTRIBUIDOR | VCT | .COM)
 • tipo de vinho tranquilo → dimension="tipo" (TINTO | BRANCO | ROSE)
+  ⚠️ "vinho branco", "vinhos tintos" e equivalentes são linguagem natural: o filtro físico é apenas BRANCO/TINTO/ROSE. "VINHOS" pertence à categoria NCM, não ao valor de tipo.
   ⚠️ "tipo" NÃO contém espumantes — para espumantes/champanhe use dim="descricao_ncm"
 • categoria NCM → dimension="descricao_ncm" (ESPUMANTES | CHAMPANHA)
   ⚠️ "NCM", "por NCM" ou "categoria NCM" sem uma categoria específica → dimension="descricao_ncm"; NCM é uma dimensão válida, nunca um filtro inexistente.
@@ -2018,7 +2020,10 @@ async function dispatchTool(
           val: tableName === "market_brasil_imports"
             && normalizeIntentDimensionForRpc(filter.dim, tableName) === "rotulo"
             ? normalizeBrasilImportsLabelAlias(filter.val)
-            : filter.val,
+            : tableName === "market_brasil_imports"
+              && normalizeIntentDimensionForRpc(filter.dim, tableName) === "tipo"
+              ? normalizeBrasilImportsTypeFilterValue(filter.val)
+              : filter.val,
         }));
       const requestedDim = normalizeIntentDimensionForRpc(String(toolArgs.dimension ?? "rotulo"), tableName);
         if (toolArgs.preco_min_usd != null || toolArgs.preco_max_usd != null) {
