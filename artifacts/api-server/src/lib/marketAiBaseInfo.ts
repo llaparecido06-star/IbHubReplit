@@ -139,8 +139,9 @@ export const BASE_PROFILE: Record<string, BaseProfile> = {
   market_global: {
     descricao: "Base de Importação Global com 63 países, cobrindo 93% da importação global de vinho.",
     dimensoes: ["ano", "mês", "país base", "direção (importação/exportação)", "código e descrição HTS", "país de origem"],
+    queryDimensions: ["pais_base", "pais_origem", "categoria_hts", "codigo_hts"],
     metricas: ["FOB US$", "caixas equivalentes de 9 litros (C9L/CX9L)", "preço médio US$/C9L"],
-    observacoes: "Sem marca, uva, região ou importador — para esses detalhes use as bases dedicadas por país.",
+    observacoes: "País-base, país de origem, categoria HTS e código HTS podem receber share. Ano, mês e direção são recortes; sem marca, uva, região ou importador.",
     exemplos: [
       "Quais países mais importam vinho no mundo?",
       "Qual o market share dos países de origem nas importações globais?",

@@ -36,6 +36,39 @@ const ranking = (overrides: Partial<RawMarketQueryIntent> = {}): RawMarketQueryI
 });
 
 describe("validateMarketQueryIntent", () => {
+  it("supports every shareable Global dimension and preserves a Global month range", () => {
+    for (const dimension of ["pais_base", "pais_origem", "categoria_hts", "codigo_hts"]) {
+      const result = validateMarketQueryIntent(ranking({
+        dimension,
+        filters: [{
+          dim: dimension === "pais_base" ? "pais_origem" : "pais_base",
+          val: dimension === "pais_base" ? "CHILE" : "ESTADOS UNIDOS",
+        }],
+        ano: 2025,
+        mes: 2,
+        mes_fim: 4,
+      }), "market_global");
+      expect(result).toMatchObject({
+        status: "ready",
+        intent: { dimension, ano: 2025, mes: 2, mes_fim: 4 },
+      });
+    }
+  });
+
+  it("maps Global HTS aliases to the physical share dimensions", () => {
+    expect(normalizeIntentDimensionForRpc("categoria", "market_global")).toBe("categoria_hts");
+    expect(normalizeIntentDimensionForRpc("tipo", "market_global")).toBe("categoria_hts");
+    expect(normalizeIntentDimensionForRpc("descrição HTS", "market_global")).toBe("categoria_hts");
+    expect(normalizeIntentDimensionForRpc("código tarifário", "market_global")).toBe("codigo_hts");
+  });
+
+  it("rejects Global dimensions that do not exist instead of falling back to a broad ranking", () => {
+    const result = validateMarketQueryIntent(ranking({ dimension: "marca" }), "market_global");
+    expect(result.status).toBe("clarify");
+    if (result.status !== "clarify") return;
+    expect(result.message).toMatch(/não existe nesta base/i);
+  });
+
   it("preserves Argentina + Catena Zapata while ranking consumer labels", () => {
     const result = validateMarketQueryIntent(ranking({
       filters: [
@@ -361,6 +394,15 @@ describe("deterministic follow-up merging", () => {
 });
 
 describe("intent prompt and confirmation", () => {
+  it("advertises the four executable Global share dimensions, not unavailable company data", () => {
+    expect(getSupportedIntentDimensions("market_global")).toEqual([
+      "pais_base", "pais_origem", "categoria_hts", "codigo_hts",
+    ]);
+    expect(buildIntentInterpreterPrompt("market_global")).toContain(
+      "DIMENSÕES CANÔNICAS SUPORTADAS: pais_base, pais_origem, categoria_hts, codigo_hts",
+    );
+  });
+
   it("uses only BASE_PROFILE dimensions executable by the deployed RPC", () => {
     expect(getSupportedIntentDimensions("EXP_BRASIL")).toEqual([
       "tipo", "pais_destino", "estado", "segmento",

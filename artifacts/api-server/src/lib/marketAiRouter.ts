@@ -212,6 +212,7 @@ export function getTradePriceInfo(tableName: string): { metric: "FOB" | "CIF" } 
  * before an RPC can silently ignore them and return a broader ranking.
  */
 export const FILTERED_RPC_DIMENSIONS: Record<string, readonly string[]> = {
+  market_global: ["pais_origem", "pais_base", "categoria_hts", "codigo_hts"],
   market_brasil_imports: [
     "marca", "rotulo", "pais_origem", "tipo", "segmento", "seg", "uva",
     "regiao", "subregiao", "continente", "distribuidor", "importador",
@@ -232,6 +233,7 @@ export const FILTERED_RPC_DIMENSIONS: Record<string, readonly string[]> = {
 // EXP_ARGENTINA currently passes p_mes_col=NULL to _mkt_filtered_generic, so a
 // month constraint would be ignored there. Every table below applies it.
 export const FILTERED_RPC_MONTH_TABLES = new Set([
+  "market_global",
   "market_brasil_imports",
   "EXP_BRASIL",
   "EXP_CHILE",

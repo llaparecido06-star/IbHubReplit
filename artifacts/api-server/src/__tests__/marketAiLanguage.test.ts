@@ -30,6 +30,10 @@ import {
   applyTradePriceRangeConstraints,
   getBrasilImportsPriceSegmentPrefixes,
   applyGlobalRankingDimensionConstraint,
+  buildExactTradePriceRangeRpcParams,
+  buildGlobalRankingRpcParams,
+  buildGlobalCountryTimeSeriesRpcParams,
+  canonicalGlobalDirection,
   inferBrasilImportsRegionListingIntent,
   inferBrasilImportsWineRegionRankingIntent,
   isBrasilImportsDenominationYearSeriesQuestion,
@@ -484,6 +488,125 @@ describe("Faixas livres de comércio exterior", () => {
 
   it("does not mark an empty exact-price response as creditable data", () => {
     expect(isToolDataResult("Sem dados para os filtros selecionados. Informe ao usuário que não há registros para esse recorte.")).toBe(false);
+  });
+});
+
+describe("Global — shares e recortes de direção", () => {
+  it("normalizes the session direction to the physical IMP/EXP values", () => {
+    expect(canonicalGlobalDirection("importacao")).toBe("IMP");
+    expect(canonicalGlobalDirection("importação")).toBe("IMP");
+    expect(canonicalGlobalDirection("exportacao")).toBe("EXP");
+    expect(canonicalGlobalDirection("retail")).toBeNull();
+  });
+
+  it("chooses HTS category or code when the tool omits the ranking dimension", () => {
+    const category: Record<string, unknown> = {};
+    applyGlobalRankingDimensionConstraint(category, "Qual o share das categorias de espumante?");
+    expect(category.dimension).toBe("categoria_hts");
+
+    const code: Record<string, unknown> = {};
+    applyGlobalRankingDimensionConstraint(code, "Quais códigos HTS têm maior share?");
+    expect(code.dimension).toBe("codigo_hts");
+  });
+
+  it("sends direction, period, filters and ranking metric to the Global RPC together", () => {
+    const result = buildGlobalRankingRpcParams({
+      dimension: "categoria_hts",
+      ano: 2024,
+      mes: 3,
+      mes_fim: 5,
+      rank_by: "volume",
+      filters: [
+        { dim: "pais_base", val: "ESTADOS UNIDOS" },
+        { dim: "codigo_hts", val: "220421" },
+      ],
+    }, { source: "global", direcao: "importacao" });
+
+    expect(result.dimension).toBe("categoria_hts");
+    expect(result.filters).toEqual([
+      { dim: "pais_base", val: "ESTADOS UNIDOS" },
+      { dim: "codigo_hts", val: "220421" },
+    ]);
+    expect(result.params).toMatchObject({
+      p_dimension: "categoria_hts",
+      p_ano: 2024,
+      p_ano_fim: 2024,
+      p_mes: 3,
+      p_mes_fim: 5,
+      p_rank_by: "volume",
+      p_direcao: "IMP",
+      p_filter_dim_1: "pais_base",
+      p_filter_val_1: "ESTADOS UNIDOS",
+      p_filter_dim_2: "codigo_hts",
+      p_filter_val_2: "220421",
+    });
+  });
+
+  it("keeps the identical Global scope in a row-level exact FOB/C9L price query", () => {
+    const params = buildExactTradePriceRangeRpcParams("market_global", {
+      dimension: "codigo_hts",
+      ano: 2024,
+      mes: 4,
+      mes_fim: 6,
+      rank_by: "volume",
+      top_n: 12,
+      preco_min_usd: 50,
+      preco_max_usd: 70,
+    }, {
+      source: "global",
+      direcao: "importacao",
+      periodoConfig: {
+        label: "2024",
+        anoInicio: 2024,
+        anoFim: 2024,
+        mesMin: 1,
+        mesMax: 12,
+        comparar: false,
+      },
+    }, [
+      { dim: "pais_base", val: "ESTADOS UNIDOS" },
+      { dim: "categoria_hts", val: "ESPUMANTES" },
+    ]);
+
+    expect(params).toMatchObject({
+      p_base: "market_global",
+      p_dimension: "codigo_hts",
+      p_ano_inicio: 2024,
+      p_ano_fim: 2024,
+      p_mes_min: 4,
+      p_mes_max: 6,
+      p_rank_by: "volume",
+      p_direcao: "IMP",
+      p_preco_min_usd: 50,
+      p_preco_max_usd: 70,
+      p_filters: [
+        { dim: "pais_base", val: "ESTADOS UNIDOS" },
+        { dim: "categoria_hts", val: "ESPUMANTES" },
+      ],
+    });
+  });
+
+  it("pins both inclusive year bounds for each country-market time-series row", () => {
+    expect(buildGlobalCountryTimeSeriesRpcParams(
+      2025,
+      "BRASIL",
+      { top_n: 6 },
+      { source: "global", direcao: "importacao" },
+    )).toMatchObject({
+      p_dimension: "pais_origem",
+      p_ano: 2025,
+      p_ano_fim: 2025,
+      p_filter_dim_1: "pais_base",
+      p_filter_val_1: "BRASIL",
+      p_direcao: "IMP",
+    });
+  });
+
+  it("documents categories and codes as shareable while direction and month remain scopes", () => {
+    const prompt = buildGlobalSystemPrompt("", "pt");
+    expect(prompt).toContain('get_global_rankings(dimension="categoria_hts")');
+    expect(prompt).toContain('get_global_rankings(dimension="codigo_hts")');
+    expect(prompt).toMatch(/Mês e direção existem somente como recortes/i);
   });
 });
 

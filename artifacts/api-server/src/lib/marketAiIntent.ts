@@ -54,6 +54,7 @@ const LABELS: Record<string, Record<string, string>> = {
     rotulo: "rótulos", produtor: "produtores", distribuidor: "distribuidores",
     pais_origem: "país de origem", pais_destino: "país de destino", pais_procedencia: "país de procedência",
     distribuicao: "canal de distribuição", tipo: "tipo", descricao_ncm: "categoria",
+    categoria_hts: "categoria HTS", codigo_hts: "código HTS",
     segmento: "segmento de preço", seg: "segmento de mercado", uva: "uva",
     regiao: "região", subregiao: "sub-região", continente: "continente",
     tipo_espumantes: "tipo de espumante", formato_garrafa: "formato da garrafa",
@@ -65,6 +66,7 @@ const LABELS: Record<string, Record<string, string>> = {
     rotulo: "labels", produtor: "producers", distribuidor: "distributors",
     pais_origem: "country of origin", pais_destino: "destination country", pais_procedencia: "country of provenance",
     distribuicao: "distribution channel", tipo: "type", descricao_ncm: "category",
+    categoria_hts: "HTS category", codigo_hts: "HTS code",
     segmento: "price segment", seg: "market segment", uva: "grape",
     regiao: "region", subregiao: "subregion", continente: "continent",
     tipo_espumantes: "sparkling wine type", formato_garrafa: "bottle format",
@@ -76,6 +78,7 @@ const LABELS: Record<string, Record<string, string>> = {
     rotulo: "etiquetas", produtor: "productores", distribuidor: "distribuidores",
     pais_origem: "país de origen", pais_destino: "país de destino", pais_procedencia: "país de procedencia",
     distribuicao: "canal de distribución", tipo: "tipo", descricao_ncm: "categoría",
+    categoria_hts: "categoría HTS", codigo_hts: "código HTS",
     segmento: "segmento de precio", seg: "segmento de mercado", uva: "uva",
     regiao: "región", subregiao: "subregión", continente: "continente",
     tipo_espumantes: "tipo de espumante", formato_garrafa: "formato de botella",
@@ -87,6 +90,7 @@ const LABELS: Record<string, Record<string, string>> = {
     rotulo: "étiquettes", produtor: "producteurs", distribuidor: "distributeurs",
     pais_origem: "pays d’origine", pais_destino: "pays de destination", pais_procedencia: "pays de provenance",
     distribuicao: "canal de distribution", tipo: "type", descricao_ncm: "catégorie",
+    categoria_hts: "catégorie HTS", codigo_hts: "code HTS",
     segmento: "segment de prix", seg: "segment de marché", uva: "cépage",
     regiao: "région", subregiao: "sous-région", continente: "continent",
     tipo_espumantes: "type de vin effervescent", formato_garrafa: "format de bouteille",
@@ -98,6 +102,7 @@ const LABELS: Record<string, Record<string, string>> = {
     rotulo: "etichette", produtor: "produttori", distribuidor: "distributori",
     pais_origem: "paese di origine", pais_destino: "paese di destinazione", pais_procedencia: "paese di provenienza",
     distribuicao: "canale di distribuzione", tipo: "tipo", descricao_ncm: "categoria",
+    categoria_hts: "categoria HTS", codigo_hts: "codice HTS",
     segmento: "segmento di prezzo", seg: "segmento di mercato", uva: "vitigno",
     regiao: "regione", subregiao: "sottoregione", continente: "continente",
     tipo_espumantes: "tipo di spumante", formato_garrafa: "formato bottiglia",
@@ -214,6 +219,21 @@ function normalizeDim(raw: unknown, tableName: string, kind: "ranking" | "filter
     marcas: "marca",
   };
   dim = aliases[dim] ?? dim;
+
+  if (tableName === "market_global") {
+    const globalAliases: Record<string, string> = {
+      descricao_ncm: "categoria_hts",
+      descricao_hts: "categoria_hts",
+      hts_categoria: "categoria_hts",
+      hts_description: "categoria_hts",
+      produto: "categoria_hts",
+      tipo: "categoria_hts",
+      codigo: "codigo_hts",
+      codigo_tarifario: "codigo_hts",
+      hts_code: "codigo_hts",
+    };
+    return globalAliases[dim] ?? dim;
+  }
 
   if (tableName === "market_brasil_imports") {
     if (dim === "importador") return "distribuidor";

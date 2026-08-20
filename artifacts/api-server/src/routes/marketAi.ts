@@ -156,13 +156,13 @@ type DimEnum =
   | "segmento" | "seg" | "uva" | "regiao" | "subregiao" | "continente" | "tipo_espumantes"
   | "formato_garrafa" | "produto" | "fornecedor" | "importador" | "exportador"
   | "pais_destino" | "pais_procedencia" | "marcas" | "cor" | "garrafa"
-  | "descricao_ncm" | "estado" | "porto" | "pais_base";
+  | "descricao_ncm" | "categoria_hts" | "codigo_hts" | "estado" | "porto" | "pais_base";
 
 const DIM_ENUM: DimEnum[] = [
   "marca","rotulo","produtor","distribuidor","pais_origem","distribuicao","tipo","segmento","seg",
   "uva","regiao","subregiao","continente","tipo_espumantes","formato_garrafa",
   "produto","fornecedor","importador","exportador","pais_destino","pais_procedencia","marcas","cor","garrafa",
-  "descricao_ncm","estado","porto","pais_base",
+  "descricao_ncm","categoria_hts","codigo_hts","estado","porto","pais_base",
 ];
 
 // ── Pareto context cache (5 min) ──────────────────────────────────────────────
@@ -999,9 +999,9 @@ DIMENSÕES DISPONÍVEIS — MODO GLOBAL (APENAS ESTAS 4):
 4. Categoria (DESCRICAO HTS) — tipo de produto: ESPUMANTES / VINHO ATÉ 2 LITROS / VINHO ENTRE 2 E 10 LITROS / VINHO COM MAIS DE 10 LITROS / MOSTO
 
 MÉTRICAS DISPONÍVEIS: FOB US$ (valor), caixas equivalentes de 9 litros (C9L/CX9L, volume), preço médio (US$/C9L calculado).
-• Faixa numérica livre: para "entre US$53 e US$61 por C9L", use get_global_rankings com preco_min_usd=53 e preco_max_usd=61. A faixa é filtrada registro a registro em FOB/C9L, antes do ranking; NUNCA a aproxime por segmento.
+• Faixa numérica livre: para "entre US$53 e US$61 por C9L", use get_global_rankings com preco_min_usd=53 e preco_max_usd=61. A faixa é filtrada registro a registro em FOB/C9L, antes do ranking, e preserva país-base, origem, HTS, ano, mês e a direção selecionada; NUNCA a aproxime por segmento.
 
-NÃO EXISTEM nesta base: tipo de vinho (tinto/branco/rosé), uva, canal, marca, rótulo, produtor, safra, região vinícola, importador, mês. Nunca mencionar essas dimensões.
+NÃO EXISTEM nesta base: tipo de vinho (tinto/branco/rosé), uva, canal, marca, rótulo, produtor, safra, região vinícola ou importador. Mês e direção existem somente como recortes, não como dimensão de share. Nunca inventar outras dimensões.
 
 ⚠️ "direcao" (IMP/EXP) é um FILTRO, NÃO uma coluna de dados — nunca listar como dimensão disponível.
 
@@ -1044,6 +1044,8 @@ ROTEAMENTO DE FERRAMENTAS:
 • Ranking/snapshot atual → get_global_rankings
   - "quais países mais importam?" / "maiores importadores" → get_global_rankings(dimension="pais_base")
   - "quais países mais exportam?" / "principais origens" → get_global_rankings(dimension="pais_origem")
+  - "qual o share das categorias?" → get_global_rankings(dimension="categoria_hts")
+  - "qual o share por código HTS?" → get_global_rankings(dimension="codigo_hts")
 • Mercado de um país específico (snapshot) → get_market_data(pais_base=X, direcao=Y)
 • Evolução/tendência/crescimento/dinâmica/mudança mundial → get_global_time_series (sem pais_base)
 • Evolução/tendência/crescimento/dinâmica/mudança do mercado de UM país (ex: "importações do Brasil", "como mudou o mercado brasileiro", "quais países cresceram no Brasil") → get_global_time_series(pais_base="Brasil") — SEMPRE use pais_base nesse caso, NUNCA entities
@@ -1581,6 +1583,14 @@ export function applyGlobalRankingDimensionConstraint(
   question?: string,
 ): void {
   if (!question || toolArgs.dimension) return;
+  if (/\b(?:c[oó]digos?\s+hts|hts\s+code|c[oó]digo\s+tarif[aá]rio)\b/i.test(question)) {
+    toolArgs.dimension = "codigo_hts";
+    return;
+  }
+  if (/\b(?:categorias?|descri[cç][aã]o\s+hts|hts\s+categor(?:y|ia)|espumantes?|mosto|bag[-\s]?in[-\s]?box|granel)\b/i.test(question)) {
+    toolArgs.dimension = "categoria_hts";
+    return;
+  }
   if (/\b(?:quem|quais?)\s+(?:pa[ií]ses?\s+)?(?:mais\s+)?importa(?:m|dor(?:es)?)?\b|\bmaiores?\s+importadores?\b|\bpa[ií]s(?:es)?[-\s]?base\b|\bimporta[cç][aã]o\b/i.test(question)) {
     toolArgs.dimension = "pais_base";
     return;
@@ -1716,15 +1726,20 @@ const globalTools: OpenAI.Chat.ChatCompletionTool[] = [
     type: "function",
     function: {
       name: "get_global_rankings",
-      description: "Busca rankings globais por FOB. Use dimension='pais_base' para 'quais países mais importam' / 'maiores importadores' e dimension='pais_origem' para 'quais países mais exportam' / 'top origens'. pais_base só é um filtro de mercado quando dimension='pais_origem'.",
+      description: "Busca rankings globais com share por FOB. Dimensões: país-base (mercado importador), país de origem (fornecedor/exportador), categoria HTS e código HTS. Direção é sempre o recorte selecionado na sessão, nunca uma dimensão. Use filters para restringir por país-base, origem, categoria ou código.",
       parameters: {
         type: "object",
         properties: {
-          dimension:  { type: "string", enum: ["pais_base", "pais_origem"], description: "Dimensão do ranking: pais_base = países importadores; pais_origem = países exportadores/origens. Padrão: pais_origem." },
-          ano:        { type: "integer", description: "Ano específico (omitir para acumulado)" },
-          pais_base:  { type: "string", description: "Filtro de mercado importador para um ranking de pais_origem (ex: 'Brasil', 'EUA'). Não usar ao ranquear pais_base." },
+          dimension:  { type: "string", enum: ["pais_base", "pais_origem", "categoria_hts", "codigo_hts"], description: "Dimensão do ranking. pais_base = mercado importador; pais_origem = país fornecedor/exportador; categoria_hts = descrição do produto; codigo_hts = código tarifário." },
+          ano:        { type: "integer", description: "Ano específico (omitir para o período selecionado)" },
+          ano_fim:    { type: "integer", description: "Fim de um intervalo anual, se informado." },
+          mes:        { type: "integer", description: "Mês inicial (1–12), sempre com ano/período." },
+          mes_fim:    { type: "integer", description: "Mês final (1–12)." },
+          pais_base:  { type: "string", description: "Compatibilidade: filtro de mercado importador. Prefira filters." },
+          filters:    { type: "array", items: { type: "object", properties: { dim: { type: "string", enum: ["pais_base", "pais_origem", "categoria_hts", "codigo_hts"] }, val: { type: "string" } }, required: ["dim", "val"] }, description: "Até seis filtros AND nas dimensões Global." },
           preco_min_usd: { type: "number", description: "Preço FOB mínimo exato em US$/C9L. Use junto com preco_max_usd; não use segmentos." },
           preco_max_usd: { type: "number", description: "Preço FOB máximo exato em US$/C9L. Use junto com preco_min_usd; não use segmentos." },
+          rank_by:    { type: "string", enum: ["value", "volume"], description: "value = share FOB (padrão); volume = share C9L." },
           top_n:      { type: "integer", description: "Quantos países retornar (padrão 15)" },
         },
         required: [],
@@ -2343,6 +2358,40 @@ async function queryFilteredData(tableName: string, args: any, filtros: SessionF
  * Calls the closed SQL registry for a row-level price filter before aggregation.
  * This path intentionally never falls back to a segment or unfiltered ranking.
  */
+/** Converts the app's session direction to the exact codes in market_global. */
+export function canonicalGlobalDirection(raw: unknown): "IMP" | "EXP" | null {
+  const value = String(raw ?? "").trim().toLowerCase();
+  if (value === "imp" || value === "importacao" || value === "importação") return "IMP";
+  if (value === "exp" || value === "exportacao" || value === "exportação") return "EXP";
+  return null;
+}
+
+/** @internal exported for contract tests of exact price filtering. */
+export function buildExactTradePriceRangeRpcParams(
+  tableName: string,
+  args: any,
+  filtros: SessionFiltros,
+  filters: Array<{ dim: string; val: string }>,
+): Record<string, unknown> {
+  const period = buildPeriodFilter(filtros);
+  return {
+    p_base: tableName,
+    p_dimension: normalizeIntentDimensionForRpc(String(args.dimension ?? "rotulo"), tableName),
+    p_ano_inicio: args.ano ?? period.anoMin ?? null,
+    p_ano_fim: args.ano_fim ?? (args.ano ?? period.anoMax ?? null),
+    p_mes_min: args.mes ?? period.mesMin ?? null,
+    p_mes_max: args.mes_fim ?? args.mes ?? period.mesMax ?? null,
+    p_top_n: args.top_n ?? 15,
+    p_rank_by: args.rank_by ?? "value",
+    p_filters: filters,
+    p_preco_min_usd: Number(args.preco_min_usd),
+    p_preco_max_usd: Number(args.preco_max_usd),
+    // The shared price-range RPC ignores this for non-Global tables. In Global,
+    // it is mandatory to keep import and export rows from being mixed.
+    p_direcao: tableName === "market_global" ? canonicalGlobalDirection(filtros.direcao) : null,
+  };
+}
+
 async function queryExactTradePriceRange(
   tableName: string,
   args: any,
@@ -2359,20 +2408,10 @@ async function queryExactTradePriceRange(
     return "⚠️ CONSULTA NÃO DISPONÍVEL. Informe uma faixa de preço válida, com mínimo e máximo em US$/C9L.";
   }
 
-  const period = buildPeriodFilter(filtros);
-  const { data, error } = await supabaseAdmin.rpc("market_ai_exact_trade_price_range", {
-    p_base: tableName,
-    p_dimension: normalizeIntentDimensionForRpc(String(args.dimension ?? "rotulo"), tableName),
-    p_ano_inicio: args.ano ?? period.anoMin ?? null,
-    p_ano_fim: args.ano ?? period.anoMax ?? null,
-    p_mes_min: args.mes ?? null,
-    p_mes_max: args.mes_fim ?? args.mes ?? null,
-    p_top_n: args.top_n ?? 15,
-    p_rank_by: args.rank_by ?? "value",
-    p_filters: filters,
-    p_preco_min_usd: min,
-    p_preco_max_usd: max,
-  });
+  const { data, error } = await supabaseAdmin.rpc(
+    "market_ai_exact_trade_price_range",
+    buildExactTradePriceRangeRpcParams(tableName, { ...args, preco_min_usd: min, preco_max_usd: max }, filtros, filters),
+  );
   if (error) return toolFailureMsg(error.message);
   if (!data || (data as any[]).length === 0) return emptyResultMsg();
 
@@ -2807,34 +2846,63 @@ async function queryRetailStats(args: any): Promise<string> {
   return `**Ranking retail por ${groupBy} (ordenado por ${orderLabel2}):**\n${rows2.join("\n")}`;
 }
 
-async function queryGlobalRankings(args: any, filtros: SessionFiltros): Promise<string> {
-  const dimension = args.dimension === "pais_base" ? "pais_base" : "pais_origem";
+/** @internal exported for unit tests and to keep normal and price paths in lockstep. */
+export function buildGlobalRankingRpcParams(
+  args: any,
+  filtros: SessionFiltros,
+): {
+  dimension: string;
+  topN: number;
+  filters: Array<{ dim: string; val: string }>;
+  params: Record<string, unknown>;
+} {
+  const requested = normalizeIntentDimensionForRpc(String(args.dimension ?? "pais_origem"), "market_global");
+  const dimension = ["pais_base", "pais_origem", "categoria_hts", "codigo_hts"].includes(requested)
+    ? requested
+    : "pais_origem";
   const topN = Math.min(Math.max(Number(args.top_n) || 15, 1), 50);
+  const period = buildPeriodFilter(filtros);
+  const filters = (Array.isArray(args.filters) ? args.filters : [])
+    .map((filter: any) => ({
+      dim: normalizeIntentDimensionForRpc(String(filter?.dim ?? ""), "market_global"),
+      val: String(filter?.val ?? "").trim(),
+    }))
+    .filter((filter: { dim: string; val: string }) =>
+      ["pais_base", "pais_origem", "categoria_hts", "codigo_hts"].includes(filter.dim) && Boolean(filter.val),
+    )
+    .slice(0, 6);
+
+  // Legacy tool arguments may still provide pais_base outside `filters`.
+  if (args.pais_base && !filters.some((filter: { dim: string }) => filter.dim === "pais_base")) {
+    filters.push({ dim: "pais_base", val: String(args.pais_base) });
+  }
+
+  const params: Record<string, unknown> = {
+    p_dimension: dimension,
+    p_ano: args.ano ?? period.anoMin ?? null,
+    p_mes: args.mes ?? period.mesMin ?? null,
+    p_mes_fim: args.mes_fim ?? args.mes ?? period.mesMax ?? null,
+    p_top_n: dimension === "pais_origem" ? Math.min(topN * 4, 100) : topN,
+    p_rank_by: args.rank_by === "volume" ? "volume" : "value",
+    p_ano_fim: args.ano_fim ?? (args.ano ?? period.anoMax ?? null),
+    p_direcao: canonicalGlobalDirection(filtros.direcao),
+  };
+  filters.forEach((filter: { dim: string; val: string }, index: number) => {
+    params[`p_filter_dim_${index + 1}`] = filter.dim;
+    params[`p_filter_val_${index + 1}`] = filter.val;
+  });
+  return { dimension, topN, filters, params };
+}
+
+async function queryGlobalRankings(args: any, filtros: SessionFiltros): Promise<string> {
+  const { dimension, topN, filters, params } = buildGlobalRankingRpcParams(args, filtros);
   if (args.preco_min_usd != null || args.preco_max_usd != null) {
-    const filters = dimension === "pais_origem" && args.pais_base
-      ? [{ dim: "pais_base", val: String(args.pais_base) }]
-      : [];
     return queryExactTradePriceRange(
       "market_global",
-      { ...args, dimension, top_n: topN, rank_by: "value" },
+      { ...args, dimension, top_n: topN, rank_by: args.rank_by === "volume" ? "volume" : "value" },
       filtros,
       filters,
     );
-  }
-  // Ask for additional source-country rows before merging France/França,
-  // Italy/Itália etc. País-base values already use a single canonical spelling.
-  const fetchTopN = dimension === "pais_origem" ? Math.min(topN * 4, 100) : topN;
-  const params: Record<string, unknown> = {
-    p_dimension: dimension,
-    p_ano: args.ano ?? null,
-    p_mes: null,
-    p_mes_fim: null,
-    p_top_n: fetchTopN,
-    p_rank_by: "value",
-  };
-  if (dimension === "pais_origem" && args.pais_base) {
-    params.p_filter_dim_1 = "pais_base";
-    params.p_filter_val_1 = args.pais_base;
   }
 
   const { data, error } = await supabaseAdmin.rpc("market_global_filtered", params);
@@ -2844,8 +2912,36 @@ async function queryGlobalRankings(args: any, filtros: SessionFiltros): Promise<
   const rows = dimension === "pais_origem"
     ? mergeCountryRows(data as any[]).slice(0, topN)
     : (data as any[]).slice(0, topN);
-  const label = dimension === "pais_base" ? "países importadores (país-base)" : "países de origem/exportadores";
+  const label = {
+    pais_base: "países importadores (país-base)",
+    pais_origem: "países de origem/exportadores",
+    categoria_hts: "categorias HTS",
+    codigo_hts: "códigos HTS",
+  }[dimension] ?? dimension;
   return `**Ranking global — ${label}:**\n${formatGenericResult(rows, dimension)}`;
+}
+
+/** @internal exported for the per-year Global time-series contract tests. */
+export function buildGlobalCountryTimeSeriesRpcParams(
+  ano: number,
+  paisBase: string,
+  args: any,
+  filtros: SessionFiltros,
+): Record<string, unknown> {
+  return {
+    p_dimension: "pais_origem",
+    // market_global_filtered accepts an inclusive range. A time-series row is
+    // one year, so both bounds must be fixed to avoid cumulative results.
+    p_ano: ano,
+    p_ano_fim: ano,
+    p_mes: null,
+    p_mes_fim: null,
+    p_top_n: Math.max(args.top_n ?? 5, 10),
+    p_rank_by: "value",
+    p_filter_dim_1: "pais_base",
+    p_filter_val_1: paisBase,
+    p_direcao: canonicalGlobalDirection(filtros.direcao),
+  };
 }
 
 async function queryGlobalTimeSeries(args: any, filtros: SessionFiltros): Promise<string> {
@@ -2864,12 +2960,10 @@ async function queryGlobalTimeSeries(args: any, filtros: SessionFiltros): Promis
     const years = [nowY - 2, nowY - 1, nowY];
     const lines: string[] = [];
     for (const ano of years) {
-      const { data, error } = await supabaseAdmin.rpc("market_global_filtered", {
-        p_dimension: "pais_origem",
-        p_ano: ano, p_mes: null, p_mes_fim: null,
-        p_top_n: Math.max(args.top_n ?? 5, 10), p_rank_by: "value",
-        p_filter_dim_1: "pais_base", p_filter_val_1: paisBase,
-      });
+      const { data, error } = await supabaseAdmin.rpc(
+        "market_global_filtered",
+        buildGlobalCountryTimeSeriesRpcParams(ano, paisBase, args, filtros),
+      );
       if (error) return toolFailureMsg(error.message);
       const merged = mergeCountryRows((data as any[]) ?? []).slice(0, args.top_n ?? 5);
       if (!merged.length) { lines.push(`**${ano}:** sem registros.`); continue; }
@@ -2881,7 +2975,8 @@ async function queryGlobalTimeSeries(args: any, filtros: SessionFiltros): Promis
   }
 
   const params: Record<string, unknown> = {};
-  if (filtros.direcao)    params.p_direcao = filtros.direcao.toUpperCase();
+  const globalDirection = canonicalGlobalDirection(filtros.direcao);
+  if (globalDirection) params.p_direcao = globalDirection;
   if (args.entities?.length) params.p_entities = args.entities;
   if (args.top_n)         params.p_top_n   = args.top_n;
 
@@ -2980,7 +3075,12 @@ async function queryGenericBrasilTool(toolName: string, args: any, tableName: st
 // ── Pareto Context Builder ────────────────────────────────────────────────────
 
 async function buildParetoContext(tableName: string, filtros: SessionFiltros): Promise<string> {
-  const cacheKey = JSON.stringify({ tableName, produtos: filtros.produtos, periodo: filtros.periodo });
+  const cacheKey = JSON.stringify({
+    tableName,
+    produtos: filtros.produtos,
+    periodo: filtros.periodo,
+    direcao: filtros.direcao,
+  });
   const cached   = paretoCache.get(cacheKey);
   if (cached && cached.exp > Date.now()) return cached.data;
 
@@ -3019,7 +3119,13 @@ async function buildParetoContext(tableName: string, filtros: SessionFiltros): P
         // Base global: não tem empresas — dimensões são países
         dim1 = "pais_base";   label1 = "Top países (base) por FOB";
         dim2 = "pais_origem"; label2 = "Top países de origem (por FOB)";
-        baseParams = { p_ano: period.anoMin ?? null, p_top_n: 15, p_rank_by: "value" };
+        baseParams = {
+          p_ano: period.anoMin ?? null,
+          p_ano_fim: period.anoMax ?? null,
+          p_top_n: 15,
+          p_rank_by: "value",
+          p_direcao: canonicalGlobalDirection(filtros.direcao),
+        };
       } else {
         // IMP tables: entity = importador, geographic = pais_origem
         dim1 = "importador";  label1 = "Top importadores (por volume)";
@@ -3059,7 +3165,8 @@ async function buildParetoContext(tableName: string, filtros: SessionFiltros): P
 
     // market_global needs p_direcao sent to the RPC
     if (tableName === "market_global") {
-      if (filtros.direcao) params.p_direcao = filtros.direcao.toUpperCase();
+      const direction = canonicalGlobalDirection(filtros.direcao);
+      if (direction) params.p_direcao = direction;
     }
 
     // Fire pareto + aggregates in parallel

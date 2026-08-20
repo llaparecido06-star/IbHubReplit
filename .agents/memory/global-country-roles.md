@@ -16,3 +16,14 @@ answer.
 tool arguments. When a model omits it, infer `pais_base` from importer wording
 and `pais_origem` from exporter/origin wording. A country-base can filter an
 origin ranking for one market; it is not itself an origin.
+
+`IMP/EXP` is a scope selector, never a share dimension. In the app-facing
+Global context, importação maps to `IMP` and exportação maps to `EXP`.
+
+**Why:** Mixing both physical flows produces plausible-looking shares that do
+not describe either imports or exports, and grouping by the flow obscures the
+requested market dimension.
+
+**How to apply:** Carry the selected scope through rankings, time series,
+prefetched context, and row-level price filtering. Year and month are also
+scopes, rather than dimensions to present as an entity share.
