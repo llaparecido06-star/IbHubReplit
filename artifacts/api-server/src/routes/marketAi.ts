@@ -1133,6 +1133,7 @@ FILTROS E VALORES EXATOS:
   Espumantes: 187 | 269 | 750 | 807 | 9000
 • segmento (letra do segmento, ex: "C"): A(≤R$18,99) | B(R$19–24,99) | C(R$25–34,99) | D(R$35–49,99) | E(R$50–64,99) | F(R$65–74,99) | G(R$75–99,99) | H(R$100–149,99) | I(R$150–299,99) | J(>R$300)
 • order_by (só em search_retail_products): "volume_desc" = EANs com maior relevância de vendas primeiro (padrão para detalhar produto/SKU) | "preco_asc" = mais baratos primeiro | "preco_desc" = mais caros primeiro
+• ALIAS DE MARCA: "CYT" significa "Concha y Toro". Converta CYT para Concha y Toro antes de consultar marca, fabricante ou produto.
 
 EXEMPLOS CORRETOS:
 • Espumantes nacionais → categoria="ESPUMANTE", nac_imp="Nacional"
@@ -1535,6 +1536,11 @@ function parseRetailPrice(value: string): number | null {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
 }
 
+/** Retail shorthand used by users and sales teams for Concha y Toro. */
+export function normalizeRetailBrandAlias(value: unknown): string {
+  return String(value ?? "").replace(/\bCYT\b/gi, "Concha y Toro");
+}
+
 /**
  * The user's explicit Retail constraints are authoritative. Tool calls are
  * model-generated, so fill omitted constraints before querying rather than
@@ -1544,7 +1550,19 @@ export function applyRetailQuestionConstraints(
   toolArgs: Record<string, unknown>,
   question?: string,
 ): void {
+  if (typeof toolArgs.marca === "string") {
+    toolArgs.marca = normalizeRetailBrandAlias(toolArgs.marca);
+  }
+  if (typeof toolArgs.fabricante === "string") {
+    toolArgs.fabricante = normalizeRetailBrandAlias(toolArgs.fabricante);
+  }
+  if (typeof toolArgs.descricao === "string") {
+    toolArgs.descricao = normalizeRetailBrandAlias(toolArgs.descricao);
+  }
   if (!question) return;
+  if (!toolArgs.marca && /\bCYT\b/i.test(question)) {
+    toolArgs.marca = "Concha y Toro";
+  }
   const range = question.match(
     /(?:entre|de)\s*(?:r\$\s*)?([\d.,]+)\s*(?:reais?\s*)?(?:e|a|até|[-–—])\s*(?:r\$\s*)?([\d.,]+)/i,
   );

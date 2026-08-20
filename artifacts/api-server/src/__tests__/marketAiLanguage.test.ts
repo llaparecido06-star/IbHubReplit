@@ -41,6 +41,7 @@ import {
   isBrasilImportsDenominationYearSeriesQuestion,
   isBrasilImportsDenominationVolumeQuestion,
   logicalBrasilImportsSubregion,
+  normalizeRetailBrandAlias,
   normalizeGeoValue,
   applyRetailQuestionConstraints,
   calculateRetailBrandAverages,
@@ -408,6 +409,21 @@ describe("Mode 2 — buildSystemPromptRetail (Brasil Retail)", () => {
       fino_mesa: "Vinho Fino",
       preco_min: 50,
       preco_max: 65,
+    });
+  });
+
+  it("normalizes the Retail alias CYT to Concha y Toro in all product lookup fields", () => {
+    expect(normalizeRetailBrandAlias("CYT Gran Reserva")).toBe("Concha y Toro Gran Reserva");
+    const args: Record<string, unknown> = {
+      marca: "CYT",
+      fabricante: "CYT",
+      descricao: "CYT Reservado",
+    };
+    applyRetailQuestionConstraints(args, "Qual o preço da CYT?");
+    expect(args).toMatchObject({
+      marca: "Concha y Toro",
+      fabricante: "Concha y Toro",
+      descricao: "Concha y Toro Reservado",
     });
   });
 
