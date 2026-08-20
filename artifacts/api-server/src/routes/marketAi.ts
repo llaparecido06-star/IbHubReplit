@@ -1106,6 +1106,7 @@ As ferramentas usam volume (garrafas) ou valor (faturamento) internamente para o
 • Quantidade absoluta de garrafas, litros ou caixas (nem por marca, SKU nem segmento)
 • Faturamento total ou por SKU em R$ (nem estimado)
 • Posição de ranking por volume de um produto individual (ex.: "o vinho X é o 3° mais vendido em garrafas")
+• Pedido por "vinhos", "rótulos" ou "produtos" mais vendidos: a base NÃO oferece ranking de vendas por produto individual. NÃO use search_retail_products como se fosse ranking; explique essa limitação e ofereça listar produtos na faixa sem ranking ou apresentar as marcas mais relevantes no recorte.
 
 FILTROS E VALORES EXATOS:
 • categoria: "VINHO" | "ESPUMANTE" | "CHAMPAGNE" | "SIDRA"
@@ -1546,6 +1547,24 @@ export function applyRetailQuestionConstraints(
   }
 }
 
+/** Returns whether the user asks for an unavailable product-level sales ranking. */
+export function isRetailProductSalesRankingQuestion(question?: string): boolean {
+  if (!question) return false;
+  const mentionsProduct = /\b(?:vinhos?|r[oó]tulos?|produtos?)\b/i.test(question);
+  const asksSalesRanking = /\bmais\s+vendid(?:o|os|a|as)\b|\bmais\s+vendem\b/i.test(question);
+  return mentionsProduct && asksSalesRanking;
+}
+
+/** Price columns are text, so exact bounds and price ordering require paging. */
+export function shouldScanRetailProductRows(args: {
+  preco_min?: unknown;
+  preco_max?: unknown;
+  order_by?: unknown;
+}): boolean {
+  return args.preco_min != null || args.preco_max != null
+    || args.order_by === "preco_asc" || args.order_by === "preco_desc";
+}
+
 /** Chooses the Global ranking dimension when the model omits an explicit choice. */
 export function applyGlobalRankingDimensionConstraint(
   toolArgs: Record<string, unknown>,
@@ -1909,6 +1928,9 @@ async function dispatchTool(
     }
 
     if (toolName === "search_retail_products") {
+      if (isRetailProductSalesRankingQuestion(sourceQuestion)) {
+        return unavailableRetailProductSalesRankingMsg();
+      }
       return await queryRetailProducts(toolArgs as any);
     }
 
@@ -2426,55 +2448,75 @@ function prettifySegmento(raw: string): string {
 
 async function queryRetailProducts(args: any): Promise<string> {
   const limit = Math.min(args.limit ?? 20, 50);
-  // Quando order_by está ativo, busca mais linhas para ordenar JS-side
-  // (colunas de preço são texto no BD — não ordenáveis server-side como número)
-  const fetchLimit = args.order_by ? Math.min(limit * 15, 500) : limit;
+  const buildQuery = () => {
+    let q = supabaseAdmin
+      .from("market_brasil_retail" as any)
+      .select("*")
+      .order("id", { ascending: true });
 
-  let q = supabaseAdmin.from("market_brasil_retail" as any).select("*");
+    // ── Filtros de texto ───────────────────────────────────────────────────
+    if (args.descricao)    q = (q as any).ilike('"DESCRICAO COMPLETA"', `%${args.descricao}%`);
+    if (args.marca)        q = (q as any).ilike('"MARCA"', `%${args.marca}%`);
+    if (args.fabricante)   q = (q as any).ilike('"FABRICANTE"', `%${args.fabricante}%`);
+    if (args.pais_origem)  q = (q as any).ilike('"PAIS DE ORIGEM"', `%${args.pais_origem}%`);
+    if (args.segmento)     q = (q as any).ilike('"SEG PRECO RETAIL"', `%${args.segmento}%`);
 
-  // ── Filtros de texto ─────────────────────────────────────────────────────
-  if (args.descricao)    q = (q as any).ilike('"DESCRICAO COMPLETA"', `%${args.descricao}%`);
-  if (args.marca)        q = (q as any).ilike('"MARCA"', `%${args.marca}%`);
-  if (args.fabricante)   q = (q as any).ilike('"FABRICANTE"', `%${args.fabricante}%`);
-  if (args.pais_origem)  q = (q as any).ilike('"PAIS DE ORIGEM"', `%${args.pais_origem}%`);
-  if (args.segmento)     q = (q as any).ilike('"SEG PRECO RETAIL"', `%${args.segmento}%`);
+    // ── Filtros de igualdade ───────────────────────────────────────────────
+    if (args.categoria)    q = (q as any).ilike('"CATEGORIA"', args.categoria);
+    if (args.tipo)         q = (q as any).ilike('"TIPO"', args.tipo);
+    if (args.nac_imp)      q = (q as any).eq('"NAC / IMP"', args.nac_imp);
+    if (args.tam_garrafa)  q = (q as any).eq('"TAM. EMBALAGEM"', String(args.tam_garrafa));
+    if (args.fino_mesa)    q = (q as any).ilike('"FINO / MESA"', `%${args.fino_mesa}%`);
 
-  // ── Filtros de igualdade ─────────────────────────────────────────────────
-  if (args.categoria)    q = (q as any).ilike('"CATEGORIA"', args.categoria);
-  if (args.tipo)         q = (q as any).ilike('"TIPO"', args.tipo);
-  if (args.nac_imp)      q = (q as any).eq('"NAC / IMP"', args.nac_imp);
-  if (args.tam_garrafa)  q = (q as any).eq('"TAM. EMBALAGEM"', String(args.tam_garrafa));
-  if (args.fino_mesa)    q = (q as any).ilike('"FINO / MESA"', `%${args.fino_mesa}%`);
-
-  // ── EAN / código de barras ───────────────────────────────────────────────
-  if (args.codigo_barra) {
-    const raw = String(args.codigo_barra).replace(/\D/g, "");
-    const num = Number(raw);
-    if (!isNaN(num) && raw.length >= 7) {
-      q = (q as any).eq('"CODIGO BARRA"', num);
-    } else if (raw.length > 0) {
-      q = (q as any).filter('"CODIGO BARRA"::text', "ilike", `%${raw}%`);
+    // ── EAN / código de barras ─────────────────────────────────────────────
+    if (args.codigo_barra) {
+      const raw = String(args.codigo_barra).replace(/\D/g, "");
+      const num = Number(raw);
+      if (!isNaN(num) && raw.length >= 7) {
+        q = (q as any).eq('"CODIGO BARRA"', num);
+      } else if (raw.length > 0) {
+        q = (q as any).filter('"CODIGO BARRA"::text', "ilike", `%${raw}%`);
+      }
     }
+    return q;
+  };
+
+  let rows: any[] = [];
+  if (shouldScanRetailProductRows(args)) {
+    // PRECO RETAIL is text in the source table. A partial first page can miss a
+    // valid exact range, so scan stable pages before filtering in JavaScript.
+    const PAGE = 1_000;
+    const MAX_ROWS = 50_000;
+    let offset = 0;
+    while (offset < MAX_ROWS) {
+      const { data, error } = await (buildQuery() as any).range(offset, offset + PAGE - 1);
+      if (error) return toolFailureMsg(error.message);
+      const page = (data ?? []) as any[];
+      if (page.length === 0) break;
+      rows.push(...page);
+      offset += page.length;
+      if (page.length < PAGE) break;
+    }
+    if (offset >= MAX_ROWS) {
+      return toolFailureMsg("A busca de produtos por preço excedeu o limite seguro de registros.");
+    }
+  } else {
+    const { data, error } = await (buildQuery() as any).limit(limit);
+    if (error) return toolFailureMsg(error.message);
+    rows = (data ?? []) as any[];
   }
-
-  q = (q as any).limit(fetchLimit);
-
-  const { data, error } = await q;
-  if (error) return toolFailureMsg(error.message);
-  if (!data || (data as any[]).length === 0) return "Nenhum produto encontrado para os filtros informados.";
-
-  let rows = data as any[];
+  if (rows.length === 0) return emptyResultMsg();
 
   // ── Filtro de preço (JS-side — colunas são texto no BD) ──────────────────
-  if (args.preco_min || args.preco_max) {
+  if (args.preco_min != null || args.preco_max != null) {
     rows = rows.filter((r: any) => {
       const p = retailNum(r["PRECO RETAIL"]);
       if (isNaN(p)) return false;
-      if (args.preco_min && p < args.preco_min) return false;
-      if (args.preco_max && p > args.preco_max) return false;
+      if (args.preco_min != null && p < Number(args.preco_min)) return false;
+      if (args.preco_max != null && p > Number(args.preco_max)) return false;
       return true;
     });
-    if (rows.length === 0) return "Nenhum produto encontrado para os filtros informados.";
+    if (rows.length === 0) return emptyResultMsg();
   }
 
   // ── Ordenação por preço (JS-side) ─────────────────────────────────────────
@@ -3058,6 +3100,11 @@ function emptyResultMsg(): string {
     `É PROIBIDO preencher a resposta com números ou nomes de memória — apresente apenas o que veio das ferramentas.`;
 }
 
+function unavailableRetailProductSalesRankingMsg(): string {
+  return `⚠️ CONSULTA NÃO DISPONÍVEL. A base Retail não oferece ranking de vendas por produto individual. ` +
+    `Explique isso ao usuário e ofereça listar produtos na faixa de preço sem ranking ou mostrar as marcas mais relevantes nesse recorte.`;
+}
+
 function unsupportedToolFilterMsg(dimensions: string[]): string {
   return `⚠️ FILTRO NÃO SUPORTADO. A consulta não foi executada porque a base não aceita: ${dimensions.join(", ")}. ` +
     `Peça ao usuário para escolher um filtro disponível. É PROIBIDO executar ou apresentar um ranking geral como alternativa.`;
@@ -3068,6 +3115,7 @@ function unsupportedToolFilterMsg(dimensions: string[]): string {
 function isToolDataResult(result: string): boolean {
   if (result.startsWith("⚠️ FALHA NA CONSULTA")) return false;
   if (result.startsWith("⚠️ FILTRO NÃO SUPORTADO")) return false;
+  if (result.startsWith("⚠️ CONSULTA NÃO DISPONÍVEL")) return false;
   if (result.startsWith("Sem dados para os filtros")) return false;
   if (result === "Sem resultados.") return false;
   return true;
@@ -3325,6 +3373,7 @@ router.get("/market-ai/base-info", async (req: Request, res: Response): Promise<
     let effLang = (lang ?? "").trim();
     if (!effLang) effLang = await detectUserLangFromHistory(req.headers.authorization);
     const intro = await translateIntro(introPt, effLang, `${tableName}:${cov.anoMax}-${cov.ultimoMes}`);
+    res.set("Cache-Control", "no-store");
     res.json({
       base: tableName,
       label,

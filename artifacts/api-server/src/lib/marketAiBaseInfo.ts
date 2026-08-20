@@ -262,7 +262,7 @@ export const BASE_PROFILE: Record<string, BaseProfile> = {
   market_brasil_retail: {
     descricao: "Preços retail (ponto de venda) do mercado brasileiro de vinhos. Pesquise por rótulos, origens, importadores ou exportadores para achar o preço retail.",
     dimensoes: ["rótulo/descrição do produto", "código de barras (EAN)", "marca", "fabricante", "país de origem", "tipo", "segmento de preço"],
-    metricas: ["preço médio retail R$ (única métrica desta base — sem market share)"],
+    metricas: ["preço médio retail R$"],
     exemplos: [
       "Qual o preço retail médio dos vinhos por segmento?",
       "Quais as marcas mais presentes no varejo brasileiro e seus preços?",

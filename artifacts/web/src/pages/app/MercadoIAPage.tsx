@@ -462,7 +462,7 @@ function MercadoIAPageInner() {
     // no chat de outra base (reset/reabertura do wizard durante o fetch).
     const seq = ++introSeqRef.current;
     const qs = source === "global" ? "source=global" : `pais=${encodeURIComponent(selectedBase.key)}&direcao=${encodeURIComponent(dir)}`;
-    authedFetch(`${api}/market-ai/base-info?${qs}`)
+    authedFetch(`${api}/market-ai/base-info?${qs}`, { cache: "no-store" })
       .then(r => r.json())
       .then((d: any) => {
         if (d?.intro && seq === introSeqRef.current) setMessages(prev => prev.length === 0

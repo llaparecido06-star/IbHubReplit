@@ -37,6 +37,8 @@ import {
   applyRetailQuestionConstraints,
   calculateRetailBrandAverages,
   isRetailRankableEntity,
+  isRetailProductSalesRankingQuestion,
+  shouldScanRetailProductRows,
 } from "../routes/marketAi.js";
 import { BASE_PROFILE, buildBaseIntro, detectLangFromText } from "../lib/marketAiBaseInfo.js";
 import {
@@ -382,6 +384,17 @@ describe("Mode 2 — buildSystemPromptRetail (Brasil Retail)", () => {
     });
   });
 
+  it("recognizes unavailable product-level sales rankings", () => {
+    expect(isRetailProductSalesRankingQuestion("Quais são os vinhos mais vendidos entre R$30 e R$50?")).toBe(true);
+    expect(isRetailProductSalesRankingQuestion("Quais as marcas mais vendidas entre R$30 e R$50?")).toBe(false);
+  });
+
+  it("scans Retail product pages for exact ranges and price ordering", () => {
+    expect(shouldScanRetailProductRows({ preco_min: 30, preco_max: 50 })).toBe(true);
+    expect(shouldScanRetailProductRows({ order_by: "preco_asc" })).toBe(true);
+    expect(shouldScanRetailProductRows({})).toBe(false);
+  });
+
   it("calculates a named brand's Retail average weighted by bottles", () => {
     const averages = calculateRetailBrandAverages([
       { MARCA: "LOS HAROLDOS", "PRECO RETAIL": "100,00", GARRAFAS: "10" },
@@ -393,6 +406,10 @@ describe("Mode 2 — buildSystemPromptRetail (Brasil Retail)", () => {
 
   it("tells Retail to query a brand directly for its average price", () => {
     expect(buildSystemPromptRetail("pt")).toContain('group_by="marca", marca="Los Haroldos"');
+  });
+
+  it("does not present individual products as a sales ranking", () => {
+    expect(buildSystemPromptRetail("pt")).toContain("NÃO oferece ranking de vendas por produto individual");
   });
 });
 
@@ -467,6 +484,18 @@ describe("Brasil Importação — unidade C9L", () => {
     expect(buildSystemPromptRetail("pt")).toContain("NÃO se aplica ao Retail");
     expect(buildIntentInterpreterPrompt("market_brasil_retail", "pt"))
       .toContain("não é uma unidade aplicável a esta base");
+  });
+
+  it("shows only the Retail average price metric", () => {
+    const intro = buildBaseIntro("market_brasil_retail", "Brasil · Preço Retail", {
+      anoMin: null,
+      anoMax: null,
+      ultimoMes: null,
+      ultimoMesNome: null,
+    });
+    expect(intro).toContain("preço médio retail R$");
+    expect(intro).not.toContain("única métrica");
+    expect(intro).not.toContain("sem market share");
   });
 
   it("does not invent a C9L metric for the catalog-only base", () => {
