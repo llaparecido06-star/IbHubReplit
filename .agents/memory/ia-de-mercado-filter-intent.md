@@ -7,7 +7,7 @@ description: Regras duráveis para impedir que rankings e follow-ups descartem f
 
 O servidor é a fonte de verdade para a intenção de rankings. Depois que um recorte é validado, ele deve ser persistido como estado estruturado da sessão e herdado por padrão em todo ranking seguinte. Omitir um filtro na saída do modelo nunca significa removê-lo.
 
-Uma pergunta explícita com novo assunto e filtros próprios inicia um novo recorte, mesmo sem dizer “nova consulta”. Perguntas curtas de continuação, inclusive apenas um novo ano ou “E da Espanha?”, devem reutilizar dimensão, filtros e demais parâmetros já validados. Linguagem explícita para limpar filtros, período ou remover uma dimensão continua tendo precedência.
+Uma pergunta explícita com novo assunto e filtros próprios inicia um novo recorte, mesmo sem dizer “nova consulta”. Isso inclui consultas curtas que nomeiam dimensões ou atributos, como “marcas, branco, chablis”. Perguntas curtas de continuação, inclusive apenas um novo ano, “E da Espanha?” ou uma troca de cor como “apenas tintos”, devem reutilizar dimensão, filtros e demais parâmetros já validados; a troca de cor substitui somente o filtro de tipo. Linguagem explícita para limpar filtros, período ou remover uma dimensão continua tendo precedência.
 
 Dimensões e filtros aceitos precisam existir no mapa físico da RPC executada. Se uma dimensão, filtro ou período não puder ser aplicado, a consulta não deve rodar: o servidor pede esclarecimento em vez de devolver um ranking mais amplo.
 

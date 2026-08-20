@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   buildIntentInterpreterPrompt,
   enforceBrasilImportsBrandRankingIntent,
+  inferBrasilImportsChampagneRankingIntent,
+  inferBrasilImportsColorFollowUpIntent,
+  inferBrasilImportsPortfolioIntent,
   inferBrasilImportsKnownLabelDistributorIntent,
   inferBrasilImportsNcmRankingIntent,
   buildValidatedToolArgs,
@@ -10,6 +13,7 @@ import {
   getSupportedIntentDimensions,
   mergeMarketQueryIntentWithPrevious,
   normalizeIntentDimensionForRpc,
+  normalizeBrasilImportsFilter,
   normalizeBrasilImportsTypeFilterValue,
   parseStoredValidatedRankingIntent,
   validateMarketQueryIntent,
@@ -93,6 +97,36 @@ describe("validateMarketQueryIntent", () => {
     expect(result).toMatchObject({
       status: "ready",
       intent: { filters: [{ dim: "tipo", val: "BRANCO" }] },
+    });
+  });
+
+  it("keeps champagne in NCM and moves misplaced white-wine wording to tipo", () => {
+    expect(normalizeBrasilImportsFilter("tipo", "champagne")).toEqual({
+      dim: "descricao_ncm",
+      val: "CHAMPANHA",
+    });
+    expect(normalizeBrasilImportsFilter("segmento", "brancos")).toEqual({
+      dim: "tipo",
+      val: "BRANCO",
+    });
+
+    const result = validateMarketQueryIntent(ranking({
+      dimension: "marca",
+      filters: [
+        { dim: "tipo", val: "champagne" },
+        { dim: "segmento", val: "brancos" },
+        { dim: "pais_origem", val: "França" },
+      ],
+    }), "market_brasil_imports");
+    expect(result).toMatchObject({
+      status: "ready",
+      intent: {
+        filters: [
+          { dim: "descricao_ncm", val: "CHAMPANHA" },
+          { dim: "tipo", val: "BRANCO" },
+          { dim: "pais_origem", val: "França" },
+        ],
+      },
     });
   });
 
@@ -185,6 +219,111 @@ describe("validateMarketQueryIntent", () => {
       intent: { dimension: "marca", filters: [{ dim: "tipo", val: "TINTO" }] },
     });
     expect(normalizeIntentDimensionForRpc("marca", "market_brasil_imports")).toBe("marca");
+  });
+
+  it("adds an explicit standalone white color to a brand ranking", () => {
+    const result = enforceBrasilImportsBrandRankingIntent(ranking({
+      dimension: "marca",
+      filters: [{ dim: "subregiao", val: "CHABLIS" }],
+    }), "marcas, branco, chablis");
+    expect(result).toMatchObject({
+      dimension: "marca",
+      filters: [
+        { dim: "subregiao", val: "CHABLIS" },
+        { dim: "tipo", val: "BRANCO" },
+      ],
+    });
+  });
+
+  it("turns apenas tintos into a follow-up that changes only the color", () => {
+    expect(inferBrasilImportsColorFollowUpIntent("apenas tintos")).toMatchObject({
+      action: "ranking",
+      dimension: null,
+      filters: [{ dim: "tipo", val: "TINTO" }],
+      follow_up: true,
+    });
+
+    const prior: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "marca",
+      filters: [
+        { dim: "pais_origem", val: "FRANÇA" },
+        { dim: "subregiao", val: "CHABLIS" },
+        { dim: "tipo", val: "BRANCO" },
+      ],
+      rank_by: "value",
+      top_n: 15,
+    };
+    const merged = mergeMarketQueryIntentWithPrevious(
+      inferBrasilImportsColorFollowUpIntent("apenas tintos")!,
+      prior,
+      "apenas tintos",
+      "market_brasil_imports",
+    );
+    expect(merged).toMatchObject({
+      dimension: "marca",
+      filters: [
+        { dim: "pais_origem", val: "FRANÇA" },
+        { dim: "subregiao", val: "CHABLIS" },
+        { dim: "tipo", val: "TINTO" },
+      ],
+    });
+  });
+
+  it("maps Cantu portfolio questions to distributor-filtered label rankings", () => {
+    expect(inferBrasilImportsPortfolioIntent("qual o portfólio da Cantu de tintos")).toMatchObject({
+      action: "ranking",
+      dimension: "rotulo",
+      filters: [
+        { dim: "distribuidor", val: "CANTU IMPORTADORA" },
+        { dim: "tipo", val: "TINTO" },
+      ],
+      clear_filters: true,
+    });
+    expect(inferBrasilImportsPortfolioIntent("detalhar o portfólio da Cantu")).toMatchObject({
+      dimension: "rotulo",
+      filters: [{ dim: "distribuidor", val: "CANTU IMPORTADORA" }],
+    });
+  });
+
+  it("maps Champagne spelling variants to the NCM category", () => {
+    for (const wording of ["champagne", "champanhe", "champanha", "champagnes", "champanhes", "champanhas"]) {
+      expect(inferBrasilImportsChampagneRankingIntent(`rótulos de ${wording}`)).toMatchObject({
+        dimension: "rotulo",
+        filters: [{ dim: "descricao_ncm", val: "CHAMPANHA" }],
+      });
+    }
+    expect(inferBrasilImportsChampagneRankingIntent("marcas de champanhe branco")).toMatchObject({
+      dimension: "marca",
+      filters: [
+        { dim: "descricao_ncm", val: "CHAMPANHA" },
+        { dim: "tipo", val: "BRANCO" },
+      ],
+    });
+  });
+
+  it("repairs a legacy Cantu entity filter before applying a color follow-up", () => {
+    const prior: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "rotulo",
+      filters: [
+        { dim: "marca", val: "CANTU" },
+        { dim: "pais_origem", val: "CHILE" },
+      ],
+      rank_by: "value",
+      top_n: 15,
+    };
+    const merged = mergeMarketQueryIntentWithPrevious(
+      inferBrasilImportsColorFollowUpIntent("apenas brancos")!,
+      prior,
+      "apenas brancos",
+      "market_brasil_imports",
+    );
+    expect(merged.filters).toEqual([
+      { dim: "distribuidor", val: "CANTU IMPORTADORA" },
+      { dim: "pais_origem", val: "CHILE" },
+      { dim: "tipo", val: "BRANCO" },
+    ]);
   });
 
   it("corrects an accidental label interpretation when the user explicitly requests brands", () => {
@@ -461,6 +600,35 @@ describe("deterministic follow-up merging", () => {
     });
   });
 
+  it("starts a clean scope for a short dimension-led query without a verb", () => {
+    const prior: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "marca",
+      filters: [
+        { dim: "pais_origem", val: "FRANÇA" },
+        { dim: "descricao_ncm", val: "CHAMPANHA" },
+      ],
+      rank_by: "value",
+      top_n: 15,
+    };
+    const merged = mergeMarketQueryIntentWithPrevious(ranking({
+      dimension: "marca",
+      filters: [
+        { dim: "subregiao", val: "CHABLIS" },
+        { dim: "tipo", val: "BRANCO" },
+      ],
+      follow_up: false,
+    }), prior, "marcas, branco, chablis", "market_brasil_imports");
+
+    expect(merged).toMatchObject({
+      clear_filters: true,
+      filters: [
+        { dim: "subregiao", val: "CHABLIS" },
+        { dim: "tipo", val: "BRANCO" },
+      ],
+    });
+  });
+
   it("keeps the prior scope for a conjunction follow-up", () => {
     const merged = mergeMarketQueryIntentWithPrevious(ranking({
       dimension: "rotulo",
@@ -554,6 +722,10 @@ describe("intent prompt and confirmation", () => {
   it("extracts decimal USD ranges and rejects a real-denominated range", () => {
     expect(extractRequestedUsdPriceRange("faixa de preço entre US$ 53.50 e US$ 61.00/C9L"))
       .toEqual({ min: 53.5, max: 61 });
+    expect(extractRequestedUsdPriceRange("quais os rótulos até 18,99"))
+      .toEqual({ min: 0, max: 18.99 });
+    expect(extractRequestedUsdPriceRange("preço acima de US$ 50"))
+      .toEqual({ min: 50, max: 1_000_000 });
     expect(extractRequestedUsdPriceRange("entre R$ 53 e R$ 61")).toBeNull();
   });
 

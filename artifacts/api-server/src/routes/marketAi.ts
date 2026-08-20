@@ -40,12 +40,16 @@ import {
   buildIntentInterpreterPrompt,
   buildValidatedToolArgs,
   enforceBrasilImportsBrandRankingIntent,
+  inferBrasilImportsColorFollowUpIntent,
+  inferBrasilImportsChampagneRankingIntent,
   inferBrasilImportsKnownLabelDistributorIntent,
+  inferBrasilImportsPortfolioIntent,
   inferBrasilImportsNcmRankingIntent,
   formatIntentConfirmation,
   getSupportedIntentDimensions,
   mergeMarketQueryIntentWithPrevious,
   normalizeIntentDimensionForRpc,
+  normalizeBrasilImportsFilter,
   parseStoredValidatedRankingIntent,
   normalizeBrasilImportsTypeFilterValue,
   validateMarketQueryIntent,
@@ -2015,16 +2019,18 @@ async function dispatchTool(
     if (toolName === "get_filtered_data") {
       const filters = ((toolArgs.filters as Array<{ dim: string; val: string }>) ?? [])
         .slice(0, 6)
-        .map(filter => ({
-          dim: normalizeIntentDimensionForRpc(filter.dim, tableName),
-          val: tableName === "market_brasil_imports"
-            && normalizeIntentDimensionForRpc(filter.dim, tableName) === "rotulo"
-            ? normalizeBrasilImportsLabelAlias(filter.val)
-            : tableName === "market_brasil_imports"
-              && normalizeIntentDimensionForRpc(filter.dim, tableName) === "tipo"
-              ? normalizeBrasilImportsTypeFilterValue(filter.val)
-              : filter.val,
-        }));
+        .map(filter => {
+          const dim = normalizeIntentDimensionForRpc(filter.dim, tableName);
+          const normalized = tableName === "market_brasil_imports"
+            ? normalizeBrasilImportsFilter(dim, filter.val)
+            : { dim, val: filter.val };
+          return {
+            dim: normalized.dim,
+            val: normalized.dim === "rotulo"
+              ? normalizeBrasilImportsLabelAlias(normalized.val)
+              : normalized.val,
+          };
+        });
       const requestedDim = normalizeIntentDimensionForRpc(String(toolArgs.dimension ?? "rotulo"), tableName);
         if (toolArgs.preco_min_usd != null || toolArgs.preco_max_usd != null) {
           return await queryExactTradePriceRange(tableName, { ...toolArgs, dimension: requestedDim }, filtros, filters);
@@ -4649,7 +4655,10 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       previousValidatedIntent = previousIntent;
         let rawIntent: RawMarketQueryIntent;
         const deterministicBrasilImportsIntent = tableName === "market_brasil_imports"
-          ? inferBrasilImportsKnownLabelDistributorIntent(question)
+          ? inferBrasilImportsPortfolioIntent(question)
+            ?? inferBrasilImportsChampagneRankingIntent(question)
+            ?? (previousIntent ? inferBrasilImportsColorFollowUpIntent(question) : null)
+            ?? inferBrasilImportsKnownLabelDistributorIntent(question)
             ?? inferBrasilImportsNcmRankingIntent(question)
             ?? inferBrasilImportsWineRegionRankingIntent(question)
             ?? inferBrasilImportsRegionListingIntent(question)

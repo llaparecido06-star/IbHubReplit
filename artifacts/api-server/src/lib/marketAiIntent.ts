@@ -58,12 +58,44 @@ export function normalizeBrasilImportsTypeFilterValue(value: string): string {
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
   const color = normalized.match(
-    /^(?:vinho|vinhos)(?:\s+tranquilo)?\s+(tinto|tintos|branco|brancos|rose|roses)$/,
+    /^(?:(?:vinho|vinhos)(?:\s+tranquilo)?\s+)?(tinto|tintos|branco|brancos|rose|roses)$/,
   )?.[1];
   if (!color) return value;
   if (color.startsWith("tint")) return "TINTO";
   if (color.startsWith("branc")) return "BRANCO";
   return "ROSE";
+}
+
+/**
+ * Repairs the common model mix-up where a category or color is assigned to
+ * the wrong Brasil Imports column. Champagne is NCM, while brancos is TIPO.
+ */
+export function normalizeBrasilImportsFilter(
+  dim: string,
+  value: string,
+): MarketIntentFilter {
+  const normalized = value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+  if (
+    ["tipo", "segmento", "descricao_ncm"].includes(dim)
+    && /^(?:champagne|champagnes|champanhe|champanhes|champanha|champanhas)$/.test(normalized)
+  ) {
+    return { dim: "descricao_ncm", val: "CHAMPANHA" };
+  }
+  if (dim === "tipo" && /^(?:espumante|espumantes)$/.test(normalized)) {
+    return { dim: "descricao_ncm", val: "ESPUMANTES" };
+  }
+  if (dim === "segmento" && /^(?:vinho|vinhos)?\s*(?:tinto|tintos|branco|brancos|rose|roses)$/.test(normalized)) {
+    return { dim: "tipo", val: normalizeBrasilImportsTypeFilterValue(value) };
+  }
+  if (dim === "tipo") {
+    return { dim, val: normalizeBrasilImportsTypeFilterValue(value) };
+  }
+  return { dim, val: value };
 }
 
 const SENSITIVE_ENTITY_DIMS = new Set([
@@ -294,19 +326,17 @@ function validPrice(raw: unknown): number | undefined {
 
 /**
  * Finds an explicit USD unit-price interval without trusting model output.
- * A currency cue is required unless the user explicitly calls it a price
- * range, preventing years and generic numerical rankings from becoming price
- * filters.
+ * Open bounds are converted to the safe physical domain (0–1,000,000), so the
+ * deployed exact-price RPC can filter "até 18,99" without broadening results.
+ * A currency/price cue is normally required; a decimal bound after "até" is
+ * also safe enough to recognize in a short product-ranking question.
  */
 export function extractRequestedUsdPriceRange(question: string): { min: number; max: number } | null {
   if (!question || /\br\$\s*\d/i.test(question)) return null;
   const mentionsUsd = /\b(?:us\s*\$|usd\b|d[oó]lares?\b|dollars?\b)/i.test(question);
   const mentionsPrice = /\b(?:faixa\s+de\s+)?pre[çc]o|valor\s+por\s+(?:caixa|c9l|cx9l)|custo\b/i.test(question);
-  if (!mentionsUsd && !mentionsPrice) return null;
-  const match = question.match(
-    /(?:entre|de)\s*(?:us\s*\$\s*|usd\s*)?([\d.,]+)\s*(?:d[oó]lares?\s*)?(?:e|a|até|[-–—])\s*(?:us\s*\$\s*|usd\s*)?([\d.,]+)(?:\s*(?:us\s*\$|usd|d[oó]lares?|dollars?))?/i,
-  );
-  if (!match) return null;
+  const hasDecimalOpenBound = /\b(?:at[eé]|no\s+m[aá]ximo|abaixo\s+de|menos\s+de)\s*(?:us\s*\$\s*|usd\s*)?\d+[.,]\d+/i.test(question);
+  if (!mentionsUsd && !mentionsPrice && !hasDecimalOpenBound) return null;
   const parse = (value: string) => {
     const normalized = value.replace(/\s/g, "");
     if (normalized.includes(",") && normalized.includes(".")) {
@@ -317,11 +347,27 @@ export function extractRequestedUsdPriceRange(question: string): { min: number; 
       ? `${dots.slice(0, -1).join("")}.${dots.at(-1)}`
       : normalized.replace(",", "."));
   };
-  const min = parse(match[1]);
-  const max = parse(match[2]);
-  return Number.isFinite(min) && Number.isFinite(max) && min >= 0 && min <= max && max <= 1_000_000
-    ? { min, max }
-    : null;
+  const match = question.match(
+    /(?:entre|de)\s*(?:us\s*\$\s*|usd\s*)?([\d.,]+)\s*(?:d[oó]lares?\s*)?(?:e|a|até|[-–—])\s*(?:us\s*\$\s*|usd\s*)?([\d.,]+)(?:\s*(?:us\s*\$|usd|d[oó]lares?|dollars?))?/i,
+  );
+  if (match) {
+    const min = parse(match[1]);
+    const max = parse(match[2]);
+    return Number.isFinite(min) && Number.isFinite(max) && min >= 0 && min <= max && max <= 1_000_000
+      ? { min, max }
+      : null;
+  }
+  const upper = question.match(/\b(?:at[eé]|no\s+m[aá]ximo|abaixo\s+de|menos\s+de)\s*(?:us\s*\$\s*|usd\s*)?([\d.,]+)/i);
+  if (upper) {
+    const max = parse(upper[1]);
+    return Number.isFinite(max) && max >= 0 && max <= 1_000_000 ? { min: 0, max } : null;
+  }
+  const lower = question.match(/\b(?:acima\s+de|a\s+partir\s+de|mais\s+de|m[ií]nimo\s+de|desde)\s*(?:us\s*\$\s*|usd\s*)?([\d.,]+)/i);
+  if (lower) {
+    const min = parse(lower[1]);
+    return Number.isFinite(min) && min >= 0 && min <= 1_000_000 ? { min, max: 1_000_000 } : null;
+  }
+  return null;
 }
 
 export function getSupportedIntentDimensions(tableName: string): string[] {
@@ -369,8 +415,22 @@ function inferredNewRankingScope(
     previousByDim.has(filter.dim)
     && previousByDim.get(filter.dim) !== filter.val.trim().toLowerCase(),
   );
-  const hasNewSubjectCue = /\b(?:qual|quais|ranking|top|principais?|maiores?|liste|listar|mostre|mostrar|quero|which|what|ranking|top|show|list)\b/i.test(question);
+  const hasNewSubjectCue = /\b(?:qual|quais|ranking|top|principais?|maiores?|liste|listar|mostre|mostrar|quero|which|what|show|list)\b/i.test(question)
+    // Short, comma-separated queries often omit a verb: "marcas, branco,
+    // chablis" is a new scope, not a continuation of the previous ranking.
+    || /\b(?:marcas?|rotulos?|labels?|distribuidores?|importadores?|produtores?|exportadores?|ncm|categorias?|tipos?|regioes?|subregioes?|brancos?|tintos?|roses?|champagne|champanha|espumantes?|chablis|chianti|brunello|barolo)\b/i.test(question);
   return changedExistingFilter || hasNewSubjectCue;
+}
+
+function normalizeBrasilImportsLegacyBusinessFilter(filter: MarketIntentFilter): MarketIntentFilter {
+  const normalizedValue = filter.val.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (
+    /^(?:marca|produtor|rotulo)$/.test(filter.dim)
+    && /\bcantu\b/.test(normalizedValue)
+  ) {
+    return { dim: "distribuidor", val: "CANTU IMPORTADORA" };
+  }
+  return { ...filter };
 }
 
 function serverParsedPeriodContinuation(
@@ -430,8 +490,9 @@ export function mergeMarketQueryIntentWithPrevious(
   const merged = new Map<string, MarketIntentFilter>();
 
   if (!clearFilters) {
-    for (const filter of previous.filters) {
-      if (!removed.has(filter.dim)) merged.set(filter.dim, { ...filter });
+    for (const rawFilter of previous.filters) {
+      const filter = normalizeBrasilImportsLegacyBusinessFilter(rawFilter);
+      if (!removed.has(filter.dim)) merged.set(filter.dim, filter);
     }
   }
   for (const filter of effectiveRaw.filters ?? []) {
@@ -470,10 +531,76 @@ export function enforceBrasilImportsBrandRankingIntent(
   if (!/\bmarcas?\b/.test(normalized) || /\b(?:rotulos?|labels?)\b/.test(normalized)) return raw;
 
   const filters = Array.isArray(raw.filters) ? [...raw.filters] : [];
-  if (/\bvinhos?\s+tintos?\b/.test(normalized) && !filters.some(filter => normalizeDim(filter?.dim, "market_brasil_imports", "filter") === "tipo")) {
-    filters.push({ dim: "tipo", val: "TINTO" });
+  const explicitColor = normalized.match(/\b(?:vinhos?\s+)?(tintos?|brancos?|roses?)\b/)?.[1];
+  if (explicitColor && !filters.some(filter => normalizeDim(filter?.dim, "market_brasil_imports", "filter") === "tipo")) {
+    filters.push({
+      dim: "tipo",
+      val: normalizeBrasilImportsTypeFilterValue(explicitColor),
+    });
   }
   return { ...raw, dimension: "marca", filters };
+}
+
+/** Parses a color-only follow-up such as "apenas tintos". */
+export function inferBrasilImportsColorFollowUpIntent(question: string): RawMarketQueryIntent | null {
+  const normalized = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+  const color = normalized.match(/^(?:apenas|somente|so|só|only)?\s*(tintos?|brancos?|roses?)$/)?.[1];
+  if (!color) return null;
+  return {
+    action: "ranking",
+    dimension: null,
+    filters: [{ dim: "tipo", val: normalizeBrasilImportsTypeFilterValue(color) }],
+    rank_by: "value",
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    clarification: null,
+    follow_up: true,
+    clear_filters: false,
+    clear_period: false,
+  };
+}
+
+/**
+ * In Brasil Importação, "portfólio da Cantu" refers to the labels handled by
+ * the local distributor, not to a producer named Cantu. Keep this deterministic
+ * because the model commonly maps the company name to `produtor`.
+ */
+export function inferBrasilImportsPortfolioIntent(question: string): RawMarketQueryIntent | null {
+  const normalized = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  if (!/\b(?:portfolio|carteira)\b/.test(normalized)) return null;
+  if (!/\bcantu\b/.test(normalized)) return null;
+
+  const filters: MarketIntentFilter[] = [
+    { dim: "distribuidor", val: "CANTU IMPORTADORA" },
+  ];
+  const color = normalized.match(/\b(tintos?|brancos?|roses?)\b/)?.[1];
+  if (color) {
+    filters.push({ dim: "tipo", val: normalizeBrasilImportsTypeFilterValue(color) });
+  }
+
+  return {
+    action: "ranking",
+    dimension: "rotulo",
+    filters,
+    rank_by: "value",
+    top_n: 15,
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    clarification: null,
+    follow_up: false,
+    clear_filters: true,
+    clear_period: false,
+  };
 }
 
 /**
@@ -551,6 +678,45 @@ export function inferBrasilImportsNcmRankingIntent(question: string): RawMarketQ
   };
 }
 
+/** Recognizes Champagne spelling variants even when the user omits "NCM". */
+export function inferBrasilImportsChampagneRankingIntent(question: string): RawMarketQueryIntent | null {
+  const normalized = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  if (!/\b(?:champagne|champagnes|champanhe|champanhes|champanha|champanhas)\b/.test(normalized)) {
+    return null;
+  }
+
+  const dimension = /\b(?:distribuidor(?:es)?|importador(?:es)?|quem\s+distribui)\b/.test(normalized)
+    ? "distribuidor"
+    : /\b(?:produtor(?:es)?|fabricante(?:s)?|vinicola(?:s)?)\b/.test(normalized)
+      ? "produtor"
+      : /\bmarcas?\b/.test(normalized)
+        ? "marca"
+        : "rotulo";
+  const filters: MarketIntentFilter[] = [
+    { dim: "descricao_ncm", val: "CHAMPANHA" },
+  ];
+  const color = normalized.match(/\b(brancos?|tintos?|roses?)\b/)?.[1];
+  if (color) filters.push({ dim: "tipo", val: normalizeBrasilImportsTypeFilterValue(color) });
+
+  return {
+    action: "ranking",
+    dimension,
+    filters,
+    rank_by: "value",
+    top_n: 15,
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    clarification: null,
+    follow_up: false,
+    clear_filters: true,
+    clear_period: false,
+  };
+}
+
 export function validateMarketQueryIntent(
   raw: RawMarketQueryIntent | null | undefined,
   tableName: string,
@@ -600,11 +766,13 @@ export function validateMarketQueryIntent(
   const unsupported: string[] = [];
 
   for (const filter of rawFilters) {
-    const dim = normalizeDim(filter?.dim, tableName, "filter");
+    const normalizedDim = normalizeDim(filter?.dim, tableName, "filter");
     const rawVal = String(filter?.val ?? "").trim();
-    const val = tableName === "market_brasil_imports" && dim === "tipo"
-      ? normalizeBrasilImportsTypeFilterValue(rawVal)
-      : rawVal;
+    const normalizedFilter = tableName === "market_brasil_imports" && normalizedDim
+      ? normalizeBrasilImportsFilter(normalizedDim, rawVal)
+      : { dim: normalizedDim, val: rawVal };
+    const dim = normalizedFilter.dim;
+    const val = normalizedFilter.val;
     if (!dim || !val) {
       unsupported.push(dim || String(filter?.dim ?? "filtro"));
       continue;
@@ -655,10 +823,18 @@ export function validateMarketQueryIntent(
 
   const mes = validInt(raw.mes, 1, 12);
   const mesFim = validInt(raw.mes_fim, 1, 12) ?? mes;
-  const precoMin = validPrice(raw.preco_min_usd);
-  const precoMax = validPrice(raw.preco_max_usd);
-  if ((raw.preco_min_usd != null || raw.preco_max_usd != null) && (precoMin == null || precoMax == null || precoMin > precoMax)) {
-    return { status: "clarify", message: `${copy.ambiguous}: informe uma faixa de preço válida, com mínimo e máximo.` };
+  const requestedPriceBound = raw.preco_min_usd != null || raw.preco_max_usd != null;
+  const parsedPrecoMin = validPrice(raw.preco_min_usd);
+  const parsedPrecoMax = validPrice(raw.preco_max_usd);
+  if (requestedPriceBound
+    && ((raw.preco_min_usd != null && parsedPrecoMin == null)
+      || (raw.preco_max_usd != null && parsedPrecoMax == null))) {
+    return { status: "clarify", message: `${copy.ambiguous}: informe uma faixa de preço válida.` };
+  }
+  const precoMin = requestedPriceBound ? (parsedPrecoMin ?? 0) : undefined;
+  const precoMax = requestedPriceBound ? (parsedPrecoMax ?? 1_000_000) : undefined;
+  if (precoMin != null && precoMax != null && precoMin > precoMax) {
+    return { status: "clarify", message: `${copy.ambiguous}: o preço mínimo não pode ser maior que o máximo.` };
   }
   if (precoMin != null && !getTradePriceInfo(tableName)) {
     return {
@@ -753,7 +929,7 @@ export function buildIntentInterpreterPrompt(tableName: string, lang = "pt"): st
       ? '16. Esta é uma base de catálogo, sem preço ou volume. C9L/CX9L não é uma unidade disponível e não deve ser tratado como filtro, dimensão ou sinônimo de volume.'
     : '16. C9L/CX9L significa caixa equivalente a 9 litros. Em ranking pedido "por C9L", "por CX9L", "por caixas de 9 litros" ou "em volume", use rank_by="volume"; não trate C9L como filtro ou dimensão.';
   const priceRangeRule = getTradePriceInfo(tableName)
-    ? `17. Para uma faixa numérica explícita em US$ por C9L (ex.: US$53–61), retorne preco_min_usd e preco_max_usd. Preserve ambos em follow-ups, a menos que o usuário peça outra faixa. Nunca converta essa faixa para segmento. ${getTradePriceInfo(tableName)?.metric === "CIF" ? "Nesta base, o preço é CIF/C9L, não FOB." : "Nesta base, o preço é FOB/C9L."}`
+    ? `17. Para uma faixa numérica explícita em US$ por C9L (ex.: US$53–61), retorne preco_min_usd e preco_max_usd. Para “até US$18,99”, retorne preco_max_usd=18.99; para “acima de US$50”, retorne preco_min_usd=50. Preserve a faixa em follow-ups, a menos que o usuário peça outra. Nunca converta preço para segmento. ${getTradePriceInfo(tableName)?.metric === "CIF" ? "Nesta base, o preço é CIF/C9L, não FOB." : "Nesta base, o preço é FOB/C9L."}`
     : tableName === "wine_imports"
       ? "17. Esta base não tem preço nem volume. Uma faixa numérica de preço deve usar action=\"clarify\" e unsupported_filters=[\"faixa exata de preço\"]; nunca responda com um ranking mais amplo."
       : "";
