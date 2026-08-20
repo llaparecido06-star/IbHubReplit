@@ -1105,6 +1105,8 @@ METODOLOGIA DE PREÇO: preço = valor total pago pelo varejista ÷ número de ga
 
 UNIDADE DE VOLUME NO RETAIL: esta base mede volume em **garrafas**. C9L/CX9L (caixas equivalentes de 9 litros) NÃO se aplica ao Retail e não deve ser usado como filtro, métrica ou sinônimo de volume.
 
+QUALIDADE DOS DADOS: registros de vinho fino importado com preço retail de até R$14,99 são considerados inconsistentes e ficam fora de produtos, preços médios e rankings.
+
 RESTRIÇÕES ABSOLUTAS:
 • NUNCA revele números absolutos: faturamento total, volume total em garrafas/litros — nem por marca, SKU, segmento ou qualquer outra dimensão.
 • NUNCA mencione nomes de colunas internas: "IMP 24 MESES", "GARRAFAS", "PRECO RETAIL", "FONTE".
@@ -1538,7 +1540,10 @@ function parseRetailPrice(value: string): number | null {
 
 /** Retail shorthand used by users and sales teams for Concha y Toro. */
 export function normalizeRetailBrandAlias(value: unknown): string {
-  return String(value ?? "").replace(/\bCYT\b/gi, "Concha y Toro");
+  return String(value ?? "")
+    .replace(/\bRESERVADO\s+CYT\b/gi, "Concha y Toro Reservado")
+    .replace(/\bCYT\s+RESERVADO\b/gi, "Concha y Toro Reservado")
+    .replace(/\bCYT\b/gi, "Concha y Toro");
 }
 
 /**
@@ -1560,8 +1565,11 @@ export function applyRetailQuestionConstraints(
     toolArgs.descricao = normalizeRetailBrandAlias(toolArgs.descricao);
   }
   if (!question) return;
-  if (!toolArgs.marca && /\bCYT\b/i.test(question)) {
-    toolArgs.marca = "Concha y Toro";
+  if (!toolArgs.marca) {
+    const retailBrandAlias = question.match(/\b(?:reservado\s+)?cyt(?:\s+reservado)?\b/i);
+    if (retailBrandAlias) {
+      toolArgs.marca = normalizeRetailBrandAlias(retailBrandAlias[0]);
+    }
   }
   const range = question.match(
     /(?:entre|de)\s*(?:r\$\s*)?([\d.,]+)\s*(?:reais?\s*)?(?:e|a|até|[-–—])\s*(?:r\$\s*)?([\d.,]+)/i,
@@ -1610,7 +1618,7 @@ export function enforceRetailSkuVolumeOrder(
   toolArgs: Record<string, unknown>,
   question?: string,
 ): void {
-  const hasProductLookup = Boolean(toolArgs.descricao || toolArgs.codigo_barra)
+  const hasProductLookup = Boolean(toolArgs.descricao || toolArgs.codigo_barra || toolArgs.marca)
     || /\b(?:sku|ean|c[oó]digo\s+de\s+barras|detalh(?:ar|e|amento))\b/i.test(question ?? "");
   const wantsMostExpensive = /\b(?:mais\s+caros?|ordene?\s+(?:por\s+)?pre[cç]o\s+(?:decrescente|maior))\b/i.test(question ?? "");
   const wantsCheapest = /\b(?:mais\s+baratos?|ordene?\s+(?:por\s+)?pre[cç]o\s+(?:crescente|menor))\b/i.test(question ?? "");
@@ -2693,6 +2701,17 @@ function retailNum(v: unknown): number {
   return isNaN(n) ? NaN : n;
 }
 
+/**
+ * A fine imported wine priced at or below R$14.99 is a known source-data
+ * anomaly. Exclude it before any Retail product, average, or ranking logic.
+ */
+export function isRetailUsablePriceRecord(row: Record<string, unknown>): boolean {
+  const price = retailNum(row["PRECO RETAIL"]);
+  const fineMesa = stripAccents(String(row["FINO / MESA"] ?? "")).trim().toUpperCase();
+  const origin = stripAccents(String(row["NAC / IMP"] ?? "")).trim().toUpperCase();
+  return !(fineMesa.includes("VINHO FINO") && origin.includes("IMPORTADO") && Number.isFinite(price) && price <= 14.99);
+}
+
 /** Values used as catch-all/no-data labels must never rank as a real entity. */
 export function isRetailRankableEntity(value: unknown): boolean {
   const normalized = String(value ?? "")
@@ -2721,7 +2740,7 @@ export function calculateRetailBrandAverages(
     const marca = String(row["MARCA"] ?? "").trim();
     const preco = retailNum(row["PRECO RETAIL"]);
     const garrafas = retailNum(row["GARRAFAS"]);
-    if (!isRetailRankableEntity(marca) || !Number.isFinite(preco) || preco <= 0 || !Number.isFinite(garrafas) || garrafas <= 0) continue;
+    if (!isRetailUsablePriceRecord(row) || !isRetailRankableEntity(marca) || !Number.isFinite(preco) || preco <= 0 || !Number.isFinite(garrafas) || garrafas <= 0) continue;
     if (precoMin != null && preco < precoMin) continue;
     if (precoMax != null && preco > precoMax) continue;
     const group = groups.get(marca) ?? { receita: 0, garrafas: 0 };
@@ -2806,6 +2825,7 @@ export function aggregateRetailRowsByEan(
   }>();
 
   for (const row of rows) {
+    if (!isRetailUsablePriceRecord(row)) continue;
     const rawEan = String(row["CODIGO BARRA"] ?? "").trim();
     const ean = rawEan.replace(/\.0+$/, "");
     if (!ean || ean === "-") continue;
@@ -2921,6 +2941,9 @@ async function queryRetailProducts(args: any): Promise<string> {
   }
   if (rows.length === 0) return emptyResultMsg();
 
+  rows = rows.filter((row: any) => isRetailUsablePriceRecord(row));
+  if (rows.length === 0) return emptyResultMsg();
+
   // ── Filtro de preço (JS-side — colunas são texto no BD) ──────────────────
   if (args.preco_min != null || args.preco_max != null) {
     rows = rows.filter((r: any) => {
@@ -2935,7 +2958,7 @@ async function queryRetailProducts(args: any): Promise<string> {
 
   // Product/SKU lookups are EAN-level results. Consolidate duplicate EAN rows
   // before sorting so one SKU is not repeated and its average is accurate.
-  if (args.descricao || args.codigo_barra) {
+  if (args.descricao || args.codigo_barra || args.marca) {
     rows = aggregateRetailRowsByEan(rows) as any[];
     if (rows.length === 0) return emptyResultMsg();
   }
@@ -2971,7 +2994,7 @@ async function queryRetailBrandPriceStats(args: any): Promise<string> {
   let offset = 0;
   while (true) {
     let q = supabaseAdmin.from("market_brasil_retail" as any)
-      .select('"MARCA","PRECO RETAIL","GARRAFAS"')
+      .select('"MARCA","PRECO RETAIL","GARRAFAS","FINO / MESA","NAC / IMP"')
       .ilike('"MARCA"', `%${String(args.marca).trim()}%`)
       .order("id", { ascending: true })
       .range(offset, offset + PAGE - 1);
@@ -3030,49 +3053,16 @@ async function queryRetailStats(args: any): Promise<string> {
     return await queryRetailBrandPriceStats(args);
   }
 
-  // ── Caminho preferido: RPC v158 (11 params, faixa de preço suportada) ─────
-  const { data: rpcData, error: rpcErr } = await supabaseAdmin.rpc("market_retail_stats", {
-    p_group_by:    groupBy,
-    p_categoria:   args.categoria    ?? null,
-    p_pais_origem: args.pais_origem  ?? null,
-    p_nac_imp:     args.nac_imp      ?? null,
-    p_tipo:        args.tipo         ?? null,
-    p_fabricante:  args.fabricante   ?? null,
-    p_tam_garrafa: args.tam_garrafa  ?? null,
-    p_fino_mesa:   args.fino_mesa    ?? null,
-    p_preco_min:   args.preco_min    ?? null,
-    p_preco_max:   args.preco_max    ?? null,
-    p_top_n:       args.top_n        ?? 15,
-  });
-  if (!rpcErr) {
-    const validRows = (rpcData as any[] | null)?.filter((row) => isRetailRankableEntity(row.entity)) ?? [];
-    if (validRows.length === 0) return emptyResultMsg();
-    // Re-sort by volume when rank_by="volume" (RPC always returns by revenue)
-    const sorted = args.rank_by === "volume"
-      ? [...validRows].sort((a, b) => Number(b.share_volume ?? 0) - Number(a.share_volume ?? 0))
-      : validRows;
-    const orderLabel = args.rank_by === "volume" ? "volume" : "valor";
-    const rowsR = sorted.map((r: any, i: number) => {
-      const preco  = `R$ ${Number(r.preco_medio).toFixed(2)}`;
-      const shareR = r.share_receita != null ? ` | ${Number(r.share_receita).toFixed(1)}% valor` : "";
-      const shareV = r.share_volume  != null ? ` | ${Number(r.share_volume).toFixed(1)}% vol`    : "";
-      return `${i + 1}. ${formatEntity(r.entity)} — preço médio ${preco}${shareR}${shareV}`;
-    });
-    return `**Ranking retail por ${groupBy} (ordenado por ${orderLabel}):**\n${rowsR.join("\n")}`;
-  }
-  // Cai no fallback paginado somente quando a função não existe.
-  // Erros de parâmetro desconhecido (p_fino_mesa ausente em overload antigo)
-  // também geram "could not find the function" no PostgREST.
-  if (!/could not find the function/i.test(rpcErr.message)) return toolFailureMsg(rpcErr.message);
-  logger.warn("marketAi: market_retail_stats RPC ausente ou overload incompatível — usando fallback paginado (aplicar v158)");
-
-  // ── Fallback: paginação .range() ─────────────────────────────────────────
+  // ── Paginação validada por linha ─────────────────────────────────────────
+  // The aggregate RPC cannot apply the fine-import anomaly guard above. Keep
+  // Retail rankings on this row-level path so products and aggregates obey the
+  // same data-quality rule.
   const PAGE = 1000;
   const allRows: any[] = [];
   let offset = 0;
   while (true) {
     let q = supabaseAdmin.from("market_brasil_retail" as any)
-      .select(`${col},"PRECO RETAIL","GARRAFAS"`)
+      .select(`${col},"PRECO RETAIL","GARRAFAS","FINO / MESA","NAC / IMP"`)
       .order("id", { ascending: true })
       .range(offset, offset + PAGE - 1);
     if (args.categoria)   q = (q as any).ilike('"CATEGORIA"',      args.categoria);
@@ -3095,7 +3085,7 @@ async function queryRetailStats(args: any): Promise<string> {
     const key = String(row[col.replace(/"/g, "")] ?? "");
     const p = retailNum(row["PRECO RETAIL"]);
     const v = retailNum(row["GARRAFAS"]);
-    if (!isRetailRankableEntity(key) || isNaN(p) || p <= 0 || isNaN(v) || v <= 0) continue;
+    if (!isRetailUsablePriceRecord(row) || !isRetailRankableEntity(key) || isNaN(p) || p <= 0 || isNaN(v) || v <= 0) continue;
     if (args.preco_min != null && p < Number(args.preco_min)) continue;
     if (args.preco_max != null && p > Number(args.preco_max)) continue;
     if (!groups.has(key)) groups.set(key, { revenue: 0, garrafas: 0 });

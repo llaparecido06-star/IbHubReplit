@@ -50,6 +50,7 @@ import {
   isRetailRankableEntity,
   isRetailProductSalesRankingQuestion,
   shouldScanRetailProductRows,
+  isRetailUsablePriceRecord,
   sortRetailProductRows,
   isToolDataResult,
 } from "../routes/marketAi.js";
@@ -401,6 +402,29 @@ describe("Mode 2 — buildSystemPromptRetail (Brasil Retail)", () => {
     expect(isRetailRankableEntity("VINHO OUTROS")).toBe(true);
   });
 
+  it("excludes only implausibly cheap imported fine wines from Retail calculations", () => {
+    expect(isRetailUsablePriceRecord({
+      "FINO / MESA": "Vinho Fino",
+      "NAC / IMP": "Importado",
+      "PRECO RETAIL": "14,99",
+    })).toBe(false);
+    expect(isRetailUsablePriceRecord({
+      "FINO / MESA": "Vinho Fino",
+      "NAC / IMP": "Importado",
+      "PRECO RETAIL": "15,00",
+    })).toBe(true);
+    expect(isRetailUsablePriceRecord({
+      "FINO / MESA": "Vinho Fino",
+      "NAC / IMP": "Nacional",
+      "PRECO RETAIL": "0,01",
+    })).toBe(true);
+    expect(isRetailUsablePriceRecord({
+      "FINO / MESA": "Vinho de Mesa",
+      "NAC / IMP": "Importado",
+      "PRECO RETAIL": "0,01",
+    })).toBe(true);
+  });
+
   it("uses explicit retail constraints from the user question when tools omit them", () => {
     const args: Record<string, unknown> = { group_by: "marca" };
     applyRetailQuestionConstraints(args, "Quais as marcas de vinhos finos brasileiros entre 50 e 65 reais?");
@@ -415,6 +439,8 @@ describe("Mode 2 — buildSystemPromptRetail (Brasil Retail)", () => {
 
   it("normalizes the Retail alias CYT to Concha y Toro in all product lookup fields", () => {
     expect(normalizeRetailBrandAlias("CYT Gran Reserva")).toBe("Concha y Toro Gran Reserva");
+    expect(normalizeRetailBrandAlias("Reservado Cyt")).toBe("Concha y Toro Reservado");
+    expect(normalizeRetailBrandAlias("CYT Reservado")).toBe("Concha y Toro Reservado");
     const args: Record<string, unknown> = {
       marca: "CYT",
       fabricante: "CYT",
@@ -426,6 +452,10 @@ describe("Mode 2 — buildSystemPromptRetail (Brasil Retail)", () => {
       fabricante: "Concha y Toro",
       descricao: "Concha y Toro Reservado",
     });
+
+    const reservedArgs: Record<string, unknown> = {};
+    applyRetailQuestionConstraints(reservedArgs, "Quais os SKUs mais vendidos de Reservado Cyt?");
+    expect(reservedArgs.marca).toBe("Concha y Toro Reservado");
   });
 
   it("blocks generic product sales rankings but allows SKU detail requests", () => {
@@ -466,6 +496,7 @@ describe("Mode 2 — buildSystemPromptRetail (Brasil Retail)", () => {
     const aggregated = aggregateRetailRowsByEan([
       { "CODIGO BARRA": "7890000000001", "DESCRICAO COMPLETA": "Rosé A", "GARRAFAS": "10", "PRECO RETAIL": "100,00" },
       { "CODIGO BARRA": "7890000000001", "DESCRICAO COMPLETA": "Rosé A", "GARRAFAS": "30", "PRECO RETAIL": "200,00" },
+      { "CODIGO BARRA": "7890000000001", "DESCRICAO COMPLETA": "Rosé A", "GARRAFAS": "1000", "PRECO RETAIL": "0,01", "FINO / MESA": "Vinho Fino", "NAC / IMP": "Importado" },
       { "CODIGO BARRA": "7890000000002", "DESCRICAO COMPLETA": "Rosé B", "GARRAFAS": "50", "PRECO RETAIL": "80,00" },
     ]);
     expect(aggregated).toHaveLength(2);
