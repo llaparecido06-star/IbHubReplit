@@ -2787,6 +2787,73 @@ export function sortRetailProductRows(
   });
 }
 
+/**
+ * Retail can contain several records for the same EAN (for example, one per
+ * collection period). SKU detail must consolidate those records before ranking
+ * or displaying the price. The average price is weighted by the bottle signal
+ * whenever that signal is available.
+ */
+export function aggregateRetailRowsByEan(
+  rows: Array<Record<string, unknown>>,
+): Array<Record<string, unknown>> {
+  const groups = new Map<string, {
+    row: Record<string, unknown>;
+    bottles: number;
+    weightedPriceTotal: number;
+    bottlesWithPrice: number;
+    priceTotal: number;
+    priceCount: number;
+  }>();
+
+  for (const row of rows) {
+    const rawEan = String(row["CODIGO BARRA"] ?? "").trim();
+    const ean = rawEan.replace(/\.0+$/, "");
+    if (!ean || ean === "-") continue;
+
+    const bottles = retailNum(row["GARRAFAS"]);
+    const price = retailNum(row["PRECO RETAIL"]);
+    const group = groups.get(ean) ?? {
+      row: { ...row, "CODIGO BARRA": ean },
+      bottles: 0,
+      weightedPriceTotal: 0,
+      bottlesWithPrice: 0,
+      priceTotal: 0,
+      priceCount: 0,
+    };
+
+    if (Number.isFinite(bottles) && bottles > 0) {
+      group.bottles += bottles;
+      if (Number.isFinite(price) && price > 0) {
+        group.weightedPriceTotal += price * bottles;
+        group.bottlesWithPrice += bottles;
+      }
+    }
+    if (Number.isFinite(price) && price > 0) {
+      group.priceTotal += price;
+      group.priceCount += 1;
+    }
+    // Keep the row with the most useful product metadata as the display row.
+    if (!group.row["DESCRICAO COMPLETA"] && row["DESCRICAO COMPLETA"]) {
+      group.row = { ...row, "CODIGO BARRA": ean };
+    }
+    groups.set(ean, group);
+  }
+
+  return [...groups.values()].map(group => {
+    const averagePrice = group.bottlesWithPrice > 0
+      ? group.weightedPriceTotal / group.bottlesWithPrice
+      : group.priceCount > 0 ? group.priceTotal / group.priceCount : NaN;
+    return {
+      ...group.row,
+      "CODIGO BARRA": String(group.row["CODIGO BARRA"] ?? ""),
+      "GARRAFAS": group.bottles,
+      ...(Number.isFinite(averagePrice)
+        ? { "PRECO RETAIL": averagePrice.toFixed(2).replace(".", ",") }
+        : {}),
+    };
+  });
+}
+
 async function queryRetailProducts(args: any): Promise<string> {
   const limit = Math.min(args.limit ?? 20, 50);
   // A product/SKU detail can match several EANs. Unless the user explicitly
@@ -2863,6 +2930,13 @@ async function queryRetailProducts(args: any): Promise<string> {
       if (args.preco_max != null && p > Number(args.preco_max)) return false;
       return true;
     });
+    if (rows.length === 0) return emptyResultMsg();
+  }
+
+  // Product/SKU lookups are EAN-level results. Consolidate duplicate EAN rows
+  // before sorting so one SKU is not repeated and its average is accurate.
+  if (args.descricao || args.codigo_barra) {
+    rows = aggregateRetailRowsByEan(rows) as any[];
     if (rows.length === 0) return emptyResultMsg();
   }
 

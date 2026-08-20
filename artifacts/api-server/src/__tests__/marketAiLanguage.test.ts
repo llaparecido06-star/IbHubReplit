@@ -44,6 +44,7 @@ import {
   normalizeRetailBrandAlias,
   normalizeGeoValue,
   applyRetailQuestionConstraints,
+  aggregateRetailRowsByEan,
   calculateRetailBrandAverages,
   enforceRetailSkuVolumeOrder,
   isRetailRankableEntity,
@@ -459,6 +460,19 @@ describe("Mode 2 — buildSystemPromptRetail (Brasil Retail)", () => {
       "7890000000003",
       "7890000000001",
     ]);
+  });
+
+  it("consolidates duplicate EAN rows before ranking and calculates weighted average price", () => {
+    const aggregated = aggregateRetailRowsByEan([
+      { "CODIGO BARRA": "7890000000001", "DESCRICAO COMPLETA": "Rosé A", "GARRAFAS": "10", "PRECO RETAIL": "100,00" },
+      { "CODIGO BARRA": "7890000000001", "DESCRICAO COMPLETA": "Rosé A", "GARRAFAS": "30", "PRECO RETAIL": "200,00" },
+      { "CODIGO BARRA": "7890000000002", "DESCRICAO COMPLETA": "Rosé B", "GARRAFAS": "50", "PRECO RETAIL": "80,00" },
+    ]);
+    expect(aggregated).toHaveLength(2);
+    expect(aggregated.find(row => row["CODIGO BARRA"] === "7890000000001")).toMatchObject({
+      GARRAFAS: 40,
+      "PRECO RETAIL": "175,00",
+    });
   });
 
   it("calculates a named brand's Retail average weighted by bottles", () => {
