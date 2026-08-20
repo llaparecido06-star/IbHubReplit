@@ -448,6 +448,9 @@ export function inferBrasilImportsRegionListingIntent(question: string): RawMark
 }
 
 const BRASIL_IMPORTS_SUBREGION_TERMS: Array<{ pattern: RegExp; value: string; country: string }> = [
+  // The physical SUBREGIAO column is broad; the detailed product description
+  // distinguishes Petit Chablis from the broader Chablis appellation.
+  { pattern: /\bpetit\s+chablis\b/i, value: "PETIT CHABLIS", country: "FRANÇA" },
   { pattern: /\bbrunello\b/i, value: "BRUNELLO", country: "ITÁLIA" },
   { pattern: /\bchablis\b/i, value: "CHABLIS", country: "FRANÇA" },
   { pattern: /\bbarolo\b/i, value: "BAROLO", country: "ITÁLIA" },
@@ -1809,6 +1812,16 @@ async function dispatchTool(
           dim: normalizeIntentDimensionForRpc(filter.dim, tableName),
           val: filter.val,
         }));
+      if (
+        tableName === "market_brasil_imports"
+        && filters.some(filter => filter.dim === "subregiao" && isSplitChablisSubregion(filter.val))
+      ) {
+        return await queryBrasilImportsSplitChablisRanking(
+          { ...toolArgs, filters },
+          filtros,
+          filters,
+        );
+      }
       const dedRpc = DEDICATED_FILTERED_RPC[tableName];
       if (dedRpc) {
         const supportedRpcDims = new Set(FILTERED_RPC_DIMENSIONS[tableName] ?? []);
@@ -2021,8 +2034,8 @@ async function queryBrasilImportsDenominationAnnualValue(
   metric: "value" | "volume" = "value",
 ): Promise<string> {
   const country = filters.find(filter => filter.dim === "pais_origem");
-  const subregion = filters.find(filter => filter.dim === "subregiao");
-  if (!country || !subregion) return unsupportedToolFilterMsg(["país de origem e sub-região"]);
+  const namedWine = filters.find(filter => filter.dim === "rotulo" || filter.dim === "subregiao");
+  if (!country || !namedWine) return unsupportedToolFilterMsg(["país de origem e rótulo ou sub-região"]);
 
   const period = buildPeriodFilter(filtros);
   const PAGE = 1000;
@@ -2040,12 +2053,13 @@ async function queryBrasilImportsDenominationAnnualValue(
     if (period.anoMin) query = query.gte("ANO", period.anoMin);
     if (period.anoMax) query = query.lte("ANO", period.anoMax);
     if (filtros.produtos?.length) query = query.in("DESCRICAO_NCM", filtros.produtos);
-    for (const filter of [country, subregion]) {
+    for (const filter of [country, namedWine]) {
       const column = mapDimToColumn(filter.dim, "market_brasil_imports");
       const value = filter.dim === "pais_origem"
         ? normalizeGeoValue(filter.val, "market_brasil_imports")
         : filter.val;
-      if (column) query = query.ilike(`"${column}"`, `%${value}%`);
+      if (!column) continue;
+      query = applyBrasilImportsSubregionConstraint(query, filter.dim, value, column);
     }
 
     const { data, error } = await query;
@@ -2099,8 +2113,113 @@ async function queryBrasilImportsDenominationAnnualValue(
     })
     .filter(Boolean);
 
-  return `**${metricLabel[0].toUpperCase()}${metricLabel.slice(1)} importado por ano — ${subregion.val} (${country.val}):**\n${values.join("\n")}` +
+  return `**${metricLabel[0].toUpperCase()}${metricLabel.slice(1)} importado por ano — ${namedWine.val} (${country.val}):**\n${values.join("\n")}` +
     (growth.length ? `\n\n**Crescimento anual do ${metricLabel}:**\n${growth.join("\n")}` : "");
+}
+
+function isSplitChablisSubregion(value: string): boolean {
+  const normalized = stripAccents(value).toUpperCase().trim();
+  return normalized === "CHABLIS" || normalized === "PETIT CHABLIS";
+}
+
+/**
+ * The source stores both Chablis appellations as SUBREGIAO=CHABLIS. The
+ * detailed customs description is therefore the authoritative discriminator
+ * that lets the product answer separately for Chablis and Petit Chablis.
+ */
+function applyBrasilImportsSubregionConstraint(query: any, dim: string, value: string, column: string): any {
+  if (dim !== "subregiao" || !isSplitChablisSubregion(value)) {
+    return query.ilike(`"${column}"`, `%${value}%`);
+  }
+  if (stripAccents(value).toUpperCase().trim() === "PETIT CHABLIS") {
+    return query
+      .ilike(`"${column}"`, "%CHABLIS%")
+      .ilike('"DESCRICAO DETALHADA DO PRODUTO"', "%PETIT CHABLIS%");
+  }
+  return query
+    .ilike(`"${column}"`, "%CHABLIS%")
+    .not('"DESCRICAO DETALHADA DO PRODUTO"', "ilike", "%PETIT CHABLIS%");
+}
+
+async function queryBrasilImportsSplitChablisRanking(
+  args: { dimension?: string; filters?: Array<{ dim: string; val: string }>; rank_by?: string; top_n?: number; ano?: number },
+  filtros: SessionFiltros,
+  filters: Array<{ dim: string; val: string }>,
+): Promise<string> {
+  const dimension = args.dimension ?? "rotulo";
+  const entityColumn = mapDimToColumn(dimension, "market_brasil_imports");
+  if (!entityColumn) return unsupportedToolFilterMsg([dimension]);
+
+  const period = buildPeriodFilter(filtros);
+  const PAGE = 1000;
+  const MAX_ROWS = 50_000;
+  const groups = new Map<string, { fob: number; c9l: number }>();
+  let offset = 0;
+
+  while (offset < MAX_ROWS) {
+    let query: any = supabaseAdmin
+      .from("market_brasil_imports" as any)
+      .select(`"${entityColumn}","FOB US$","C9L"`)
+      .order("ID", { ascending: true })
+      .range(offset, offset + PAGE - 1);
+
+    const yearStart = args.ano ?? period.anoMin;
+    const yearEnd = args.ano ?? period.anoMax;
+    if (yearStart) query = query.gte("ANO", yearStart);
+    if (yearEnd) query = query.lte("ANO", yearEnd);
+    if (filtros.produtos?.length) query = query.in("DESCRICAO_NCM", filtros.produtos);
+
+    for (const filter of filters) {
+      const column = mapDimToColumn(filter.dim, "market_brasil_imports");
+      if (!column) continue;
+      const value = filter.dim === "pais_origem"
+        ? normalizeGeoValue(filter.val, "market_brasil_imports")
+        : filter.val;
+      query = applyBrasilImportsSubregionConstraint(query, filter.dim, value, column);
+    }
+
+    const { data, error } = await query;
+    if (error) return toolFailureMsg(error.message);
+    const rows = (data as any[] | null) ?? [];
+    for (const row of rows) {
+      const entity = String(row[entityColumn] ?? "").trim();
+      if (!entity) continue;
+      const totals = groups.get(entity) ?? { fob: 0, c9l: 0 };
+      totals.fob += retailNum(row["FOB US$"]);
+      totals.c9l += retailNum(row.C9L);
+      groups.set(entity, totals);
+    }
+
+    if (rows.length < PAGE) break;
+    offset += PAGE;
+  }
+
+  if (offset >= MAX_ROWS) return toolFailureMsg("A consulta excedeu o limite seguro de registros.");
+  if (!groups.size) return emptyResultMsg();
+
+  const rankByVolume = /^(?:volume|cx9l|vol)$/i.test(args.rank_by ?? "fob");
+  const totalMetric = [...groups.values()].reduce((sum, row) => sum + (rankByVolume ? row.c9l : row.fob), 0);
+  if (!(totalMetric > 0)) return emptyResultMsg();
+
+  const rows = [...groups.entries()]
+    .map(([entity, totals]) => ({
+      entity,
+      metric: rankByVolume ? totals.c9l : totals.fob,
+      fob: totals.fob,
+      c9l: totals.c9l,
+    }))
+    .filter(row => row.metric > 0)
+    .sort((a, b) => b.metric - a.metric)
+    .slice(0, Math.max(1, Math.min(Number(args.top_n) || 15, 50)))
+    .map((row, index) => ({
+      rank: index + 1,
+      entity: row.entity,
+      share_pct: Number((row.metric / totalMetric * 100).toFixed(1)),
+      avg_price_c9l: row.c9l > 0 ? Number((row.fob / row.c9l).toFixed(1)) : null,
+      volume_cx9l: Number(row.c9l.toFixed(1)),
+    }));
+
+  return formatGenericResult(rows, dimension);
 }
 
 async function queryFilteredData(tableName: string, args: any, filtros: SessionFiltros): Promise<string> {
@@ -3812,7 +3931,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       toolReturnedData = isToolDataResult(toolResult);
 
       const exactScope = denominationYearSeries
-        ? `🔎 **Entendimento validado:** ${denominationVolumeSeries ? "volume importado" : "valor FOB importado"} por ano e crescimento, com ${exactIntent.filters.map(filter => `${filter.dim === "pais_origem" ? "país de origem" : "sub-região"} = ${filter.val}`).join("; ")}.`
+        ? `🔎 **Entendimento validado:** ${denominationVolumeSeries ? "volume importado" : "valor FOB importado"} por ano e crescimento, com ${exactIntent.filters.map(filter => `${filter.dim === "pais_origem" ? "país de origem" : filter.dim === "rotulo" ? "rótulo" : "sub-região"} = ${filter.val}`).join("; ")}.`
         : formatIntentConfirmation(exactIntent, userLang);
       if (denominationYearSeries) {
         // The totals and comparisons are already fully formatted from the

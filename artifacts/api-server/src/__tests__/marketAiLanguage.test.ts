@@ -115,6 +115,32 @@ describe("Brasil Importação — listagem de regiões", () => {
     ]);
   });
 
+  it("keeps Petit Chablis distinct from the broader Chablis sub-region", () => {
+    const previous: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "rotulo",
+      filters: [
+        { dim: "pais_origem", val: "FRANÇA" },
+        { dim: "subregiao", val: "CHABLIS" },
+      ],
+      rank_by: "value",
+      top_n: 20,
+    };
+    const current = inferBrasilImportsWineRegionRankingIntent("E o volume de Petit Chablis?")!;
+    const merged = mergeMarketQueryIntentWithPrevious(
+      current,
+      previous,
+      "E o volume de Petit Chablis?",
+      "market_brasil_imports",
+    );
+
+    expect(merged.filters).toEqual([
+      { dim: "pais_origem", val: "FRANÇA" },
+      { dim: "subregiao", val: "PETIT CHABLIS" },
+    ]);
+    expect(isBrasilImportsDenominationYearSeriesQuestion("E o volume de Petit Chablis?")).toBe(true);
+  });
+
   it("recognizes a yearly value and growth question for a denomination", () => {
     expect(isBrasilImportsDenominationYearSeriesQuestion(
       "Qual é o valor importado de chablis por ano e qual foi o crescimento?",

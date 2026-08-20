@@ -15,6 +15,10 @@ Pedidos que resultam apenas em esclarecimento devem retornar antes do bloqueio d
 
 Para séries anuais de valor ou volume calculadas diretamente no banco, o servidor deve enviar os totais formatados sem uma etapa posterior de geração pelo modelo. Follow-ups métricos curtos, como “E o volume?”, devem reutilizar o recorte validado anterior quando não iniciam uma nova consulta.
 
-**Why:** O modelo pode omitir filtros em follow-ups, RPCs genéricas podem ignorar chaves desconhecidas, um merge cego pode levar um recorte antigo para outro assunto e uma reformatação generativa pode mudar valores ou comparar um ano parcial com um ano completo. Todos produzem respostas plausíveis, porém incorretas.
+Quando a nova pergunta nomeia uma entidade ou denominação mais específica, ela deve usar a dimensão canônica da base e substituir filtros herdados incompatíveis, em vez de acumulá-los. Nunca presuma que um nome vinícola é rótulo: ele pode ser uma sub-região normalizada pela fonte.
+
+Chablis e Petit Chablis são sub-regiões distintas. Nesta fonte, ambas chegam com a coluna `SUBREGIAO` ampla como Chablis; a separação confiável deve usar a descrição detalhada da linha, incluindo Petit Chablis no recorte específico e excluindo-o do recorte Chablis.
+
+**Why:** O modelo pode omitir filtros em follow-ups, RPCs genéricas podem ignorar chaves desconhecidas, um merge cego pode levar um recorte antigo para outro assunto ou combinar uma denominação com a dimensão errada, uma coluna ampla pode ocultar sub-regiões diferentes e uma reformatação generativa pode mudar valores ou comparar um ano parcial com um ano completo. Todos produzem respostas plausíveis, porém incorretas.
 
 **How to apply:** Qualquer nova base, dimensão ou fluxo de ranking deve validar seu contrato contra a RPC real, rejeitar chaves não mapeadas e manter o merge de sessão server-side. Para agregações exatas, preserve os números e qualificadores de período emitidos pelo servidor; não os reescreva via modelo. Não mova o gate de créditos para antes do retorno de esclarecimento.
