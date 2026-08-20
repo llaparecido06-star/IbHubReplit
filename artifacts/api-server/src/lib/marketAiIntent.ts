@@ -265,6 +265,32 @@ function inferredExplicitNewScope(question: string): boolean {
   return /\b(?:nova\s+consulta|come(?:çar|ce)\s+do\s+zero|ignore\s+(?:os\s+)?filtros?\s+anteriores?|new\s+query|start\s+over|forget\s+(?:the\s+)?previous\s+filters?|nueva\s+consulta|empezar\s+de\s+cero|ignora\s+los\s+filtros\s+anteriores|nouvelle\s+requ[êe]te|repartir\s+de\s+z[ée]ro|nuova\s+ricerca|ricominciare\s+da\s+zero)\b/i.test(question);
 }
 
+function inferredContinuationQuestion(question: string): boolean {
+  return /^(?:e|and|y|et)\b|^(?:tamb[eé]m|tambien|also|aussi|anche)\b/i.test(question.trim());
+}
+
+/**
+ * A ranking with explicit new subject matter is a new scope even when the
+ * user did not type "new query". Short conjunction follow-ups remain merges.
+ */
+function inferredNewRankingScope(
+  raw: RawMarketQueryIntent,
+  previous: ValidatedRankingIntent,
+  question: string,
+): boolean {
+  if (raw.follow_up === true || inferredContinuationQuestion(question)) return false;
+  const filters = (raw.filters ?? []).filter(filter => filter.dim && filter.val?.trim());
+  if (!filters.length) return false;
+
+  const previousByDim = new Map(previous.filters.map(filter => [filter.dim, filter.val.trim().toLowerCase()]));
+  const changedExistingFilter = filters.some(filter =>
+    previousByDim.has(filter.dim)
+    && previousByDim.get(filter.dim) !== filter.val.trim().toLowerCase(),
+  );
+  const hasNewSubjectCue = /\b(?:qual|quais|ranking|top|principais?|maiores?|liste|listar|mostre|mostrar|quero|which|what|ranking|top|show|list)\b/i.test(question);
+  return changedExistingFilter || hasNewSubjectCue;
+}
+
 function serverParsedPeriodContinuation(
   raw: RawMarketQueryIntent,
   previous: ValidatedRankingIntent,
@@ -312,6 +338,9 @@ export function mergeMarketQueryIntentWithPrevious(
   const parsedContinuation = serverParsedPeriodContinuation(raw, previous, question);
   const effectiveRaw = parsedContinuation ?? raw;
   if (effectiveRaw.action !== "ranking" || inferredExplicitNewScope(question)) return effectiveRaw;
+  if (inferredNewRankingScope(effectiveRaw, previous, question)) {
+    return { ...effectiveRaw, clear_filters: true };
+  }
 
   const clearFilters = Boolean(effectiveRaw.clear_filters) || inferredClearFilters(question);
   const removed = new Set((effectiveRaw.remove_filter_dimensions ?? []).map(dim => normalizeDim(dim, tableName, "filter")));
@@ -521,7 +550,7 @@ REGRAS:
 2. action="other" para tendências, comparações temporais, busca de uma entidade, período disponível ou perguntas informativas.
 3. action="clarify" se não for possível determinar com segurança o que ranquear, se houver conflito ou ambiguidade.
 4. Para ranking, retorne a dimensão e TODOS os filtros do pedido, no máximo seis. Nunca descarte um filtro.
-5. Em follow-up, preserve os filtros e a dimensão confirmados na conversa anterior; altere apenas o que o usuário modificar explicitamente. "No geral" ou "sem filtro" limpa os filtros.
+5. Em follow-up curto, preserve os filtros e a dimensão confirmados na conversa anterior; altere apenas o que o usuário modificar explicitamente. Uma pergunta que inicia um novo assunto ("Quais são os principais produtores do Chile?") começa um novo recorte mesmo sem dizer "nova consulta". "No geral" ou "sem filtro" limpa os filtros.
 6. Brasil Importação: marca/rótulo/vinho = dimension "rotulo"; produtor/fabricante/vinícola/bodega/Catena Zapata = filtro "produtor"; importador brasileiro = "distribuidor".
 7. Bases EXP_: produtor/vinícola é "exportador". Bases IMP_: produtor estrangeiro é "fornecedor" e empresa compradora local é "importador".
 8. País mencionado dentro do recorte é "pais_origem" em importações e "pais_destino" em exportações.
@@ -529,7 +558,7 @@ REGRAS:
 10. confidence deve refletir a certeza entre 0 e 1. Não use ranking geral para escapar de dúvida ou filtro não suportado.
 11. ano, mes e mes_fim são período, não filtros. Retorne-os separadamente.
 12. Se houver mais de seis filtros explícitos, mantenha todos no JSON para o servidor pedir quais remover; não os trunque.
-13. follow_up=true quando a pergunta depende do recorte anterior ("E em 2025?", "E da Espanha?", "What about Chile?"). O servidor herda o recorte anterior por padrão em toda nova pergunta de ranking da mesma sessão. Para reiniciar, o usuário precisa dizer explicitamente "nova consulta", "começar do zero" ou equivalente.
+13. follow_up=true quando a pergunta depende do recorte anterior ("E em 2025?", "E da Espanha?", "What about Chile?"). O servidor herda o recorte anterior para continuações curtas, mas não para um novo pedido explícito com seus próprios filtros. Para reiniciar, o usuário também pode dizer explicitamente "nova consulta", "começar do zero" ou equivalente.
 14. clear_filters=true somente quando o usuário pedir explicitamente visão geral/sem filtros. clear_period=true somente quando pedir todos os períodos.
 15. remove_filter_dimensions lista dimensões que o usuário pediu explicitamente para retirar. Omitir um filtro nunca significa removê-lo.
 ${volumeUnitRule}`;

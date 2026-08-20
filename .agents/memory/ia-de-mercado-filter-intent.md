@@ -7,7 +7,7 @@ description: Regras duráveis para impedir que rankings e follow-ups descartem f
 
 O servidor é a fonte de verdade para a intenção de rankings. Depois que um recorte é validado, ele deve ser persistido como estado estruturado da sessão e herdado por padrão em todo ranking seguinte. Omitir um filtro na saída do modelo nunca significa removê-lo.
 
-Somente linguagem explícita do usuário para iniciar uma nova consulta, limpar filtros, limpar período ou remover uma dimensão pode reduzir o recorte anterior. Perguntas curtas de continuação, inclusive apenas um novo ano, devem reutilizar dimensão, filtros e demais parâmetros já validados.
+Uma pergunta explícita com novo assunto e filtros próprios inicia um novo recorte, mesmo sem dizer “nova consulta”. Perguntas curtas de continuação, inclusive apenas um novo ano ou “E da Espanha?”, devem reutilizar dimensão, filtros e demais parâmetros já validados. Linguagem explícita para limpar filtros, período ou remover uma dimensão continua tendo precedência.
 
 Dimensões e filtros aceitos precisam existir no mapa físico da RPC executada. Se uma dimensão, filtro ou período não puder ser aplicado, a consulta não deve rodar: o servidor pede esclarecimento em vez de devolver um ranking mais amplo.
 
@@ -15,6 +15,6 @@ Pedidos que resultam apenas em esclarecimento devem retornar antes do bloqueio d
 
 Para séries anuais de valor ou volume calculadas diretamente no banco, o servidor deve enviar os totais formatados sem uma etapa posterior de geração pelo modelo. Follow-ups métricos curtos, como “E o volume?”, devem reutilizar o recorte validado anterior quando não iniciam uma nova consulta.
 
-**Why:** O modelo pode omitir filtros em follow-ups, RPCs genéricas podem ignorar chaves desconhecidas e uma reformatação generativa pode mudar valores ou comparar um ano parcial com um ano completo. Todos produzem respostas plausíveis, porém incorretas.
+**Why:** O modelo pode omitir filtros em follow-ups, RPCs genéricas podem ignorar chaves desconhecidas, um merge cego pode levar um recorte antigo para outro assunto e uma reformatação generativa pode mudar valores ou comparar um ano parcial com um ano completo. Todos produzem respostas plausíveis, porém incorretas.
 
 **How to apply:** Qualquer nova base, dimensão ou fluxo de ranking deve validar seu contrato contra a RPC real, rejeitar chaves não mapeadas e manter o merge de sessão server-side. Para agregações exatas, preserve os números e qualificadores de período emitidos pelo servidor; não os reescreva via modelo. Não mova o gate de créditos para antes do retorno de esclarecimento.

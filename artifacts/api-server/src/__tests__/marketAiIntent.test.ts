@@ -286,6 +286,34 @@ describe("deterministic follow-up merging", () => {
     });
   });
 
+  it("starts a clean scope when a new ranking subject is explicit", () => {
+    const merged = mergeMarketQueryIntentWithPrevious(ranking({
+      dimension: "produtor",
+      filters: [{ dim: "pais_origem", val: "Chile" }],
+      follow_up: false,
+    }), previous, "Quais são os principais produtores do Chile?", "market_brasil_imports");
+
+    expect(merged).toMatchObject({
+      dimension: "produtor",
+      filters: [{ dim: "pais_origem", val: "Chile" }],
+      clear_filters: true,
+    });
+  });
+
+  it("keeps the prior scope for a conjunction follow-up", () => {
+    const merged = mergeMarketQueryIntentWithPrevious(ranking({
+      dimension: "rotulo",
+      filters: [{ dim: "pais_origem", val: "Espanha" }],
+      follow_up: false,
+    }), previous, "E da Espanha em 2025?", "market_brasil_imports");
+
+    expect(merged.filters).toEqual([
+      { dim: "pais_origem", val: "Espanha" },
+      { dim: "produtor", val: "Catena Zapata" },
+      { dim: "tipo", val: "TINTO" },
+    ]);
+  });
+
   it("restores only a still-valid server intent from session metadata", () => {
     expect(parseStoredValidatedRankingIntent(previous, "market_brasil_imports"))
       .toMatchObject(previous);
