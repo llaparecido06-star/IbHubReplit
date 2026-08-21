@@ -1,0 +1,114 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import express from "express";
+import supertest from "supertest";
+
+const { dbQueue, rpcQueue, calls, mockResolveUser } = vi.hoisted(() => ({
+  dbQueue: [] as Array<{ data: unknown; error: unknown }>,
+  rpcQueue: [] as Array<{ data: unknown; error: unknown }>,
+  calls: [] as Array<{ kind: "from" | "rpc" | "query"; name: string; args: unknown[] }>,
+  mockResolveUser: vi.fn<() => Promise<string | null>>(),
+}));
+
+vi.mock("@supabase/supabase-js", () => {
+  function makeChain(result: { data: unknown; error: unknown }): Record<string, unknown> {
+    const chain: Record<string, unknown> = {};
+    for (const method of ["select", "eq", "order", "limit"]) {
+      chain[method] = (...args: unknown[]) => {
+        calls.push({ kind: "query", name: method, args });
+        return chain;
+      };
+    }
+    chain.then = (resolve: (value: unknown) => unknown) => Promise.resolve(result).then(resolve);
+    return chain;
+  }
+
+  return {
+    createClient: () => ({
+      from: (table: string) => {
+        calls.push({ kind: "from", name: table, args: [] });
+        return makeChain(dbQueue.shift() ?? { data: [], error: null });
+      },
+      rpc: (name: string, params: unknown = {}) => {
+        calls.push({ kind: "rpc", name, args: [params] });
+        return Promise.resolve(rpcQueue.shift() ?? { data: [], error: null });
+      },
+    }),
+  };
+});
+
+vi.mock("../lib/planCheck.js", () => ({
+  resolveUserIdOptional: mockResolveUser,
+}));
+
+vi.mock("../lib/marketAiAccess.js", () => ({
+  getMarketAiAccessStatus: vi.fn().mockResolvedValue({ has_access: true }),
+}));
+
+import marketAiRouter from "../routes/marketAi.js";
+
+const app = express();
+app.use(express.json());
+app.use(marketAiRouter);
+const request = supertest(app);
+
+beforeEach(() => {
+  dbQueue.length = 0;
+  rpcQueue.length = 0;
+  calls.length = 0;
+  mockResolveUser.mockReset();
+  mockResolveUser.mockResolvedValue("user-123");
+});
+
+describe("Market AI support endpoints", () => {
+  it("loads products through the selected distinct-products RPC", async () => {
+    rpcQueue.push({ data: [{ tipo: "VINHOS" }, { tipo: "ESPUMANTES" }], error: null });
+
+    const response = await request.get("/market-ai/products")
+      .query({ pais: "Brasil", direcao: "importacao" });
+
+    expect(response.status).toBe(200);
+    expect(response.body.produtos).toEqual(["VINHOS", "ESPUMANTES"]);
+    expect(calls).toContainEqual({
+      kind: "rpc",
+      name: "market_brasil_imports_distinct_tipos",
+      args: [{}],
+    });
+    expect(calls.some((call) => call.kind === "from" && call.name === "market_global")).toBe(false);
+  });
+
+  it("lists only the authenticated user's Market AI sessions", async () => {
+    dbQueue.push({
+      data: [{
+        id: "session-1",
+        filtros: { pais: "Brasil", direcao: "importacao" },
+        title: "Minha consulta",
+        created_at: "2026-01-01T00:00:00Z",
+        updated_at: "2026-01-02T00:00:00Z",
+      }],
+      error: null,
+    });
+
+    const response = await request.get("/market-ai/sessions");
+
+    expect(response.status).toBe(200);
+    expect(response.body.sessions).toHaveLength(1);
+    expect(calls).toContainEqual({ kind: "from", name: "market_ai_sessions", args: [] });
+    expect(calls).toContainEqual({ kind: "query", name: "eq", args: ["user_id", "user-123"] });
+    expect(calls).toContainEqual({ kind: "query", name: "order", args: ["updated_at", { ascending: false }] });
+  });
+
+  it("loads Global years through the country-and-direction scoped RPC", async () => {
+    rpcQueue.push({ data: [{ ano: 2024 }, { ano: 2025 }], error: null });
+
+    const response = await request.get("/market-ai/anos")
+      .query({ source: "global", pais_base: "Brasil", direcao: "IMPORTACAO" });
+
+    expect(response.status).toBe(200);
+    expect(response.body.anos).toEqual([{ ano: 2024 }, { ano: 2025 }]);
+    expect(calls).toContainEqual({
+      kind: "rpc",
+      name: "market_global_anos",
+      args: [{ p_pais_base: "Brasil", p_direcao: "IMPORTACAO" }],
+    });
+  });
+});

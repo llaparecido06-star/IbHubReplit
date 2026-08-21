@@ -137,7 +137,7 @@ BEGIN
     ('market_global','market_global','FOB','_mg_num','FOB US$','CX9L','ANO','MÊS','IMP/EXP',
       '{"pais_origem":"País de Origem","pais_base":"país base","tipo":"DESCRICAO HTS","categoria_hts":"DESCRICAO HTS","codigo_hts":"Código HTS"}'::jsonb),
     ('market_brasil_imports','market_brasil_imports','FOB','_mkt_num','FOB US$','C9L','ANO','MÊS',NULL,
-      '{"marca":"MARCA RELATORIO","rotulo":"MARCA COMPLETA","pais_origem":"PAIS ORIGEM","tipo":"TIPO","segmento":"SEG","uva":"UVA","regiao":"REGIAO","subregiao":"SUBREGIAO","continente":"CONTINENTE","distribuidor":"PROVÁVEL DISTRIBUIDOR","distribuicao":"DISTRIBUIÇÃO","tipo_espumantes":"TIPO ESPUMANTES","produto":"DESCRICAO_NCM"}'::jsonb),
+      '{"marca":"MARCA RELATORIO","rotulo":"MARCA COMPLETA","pais_origem":"PAIS ORIGEM","tipo":"TIPO","segmento":"SEG PREÇO FOB / C9L","seg":"SEG","uva":"UVA","regiao":"REGIAO","subregiao":"SUBREGIAO","continente":"CONTINENTE","distribuidor":"PROVÁVEL DISTRIBUIDOR","importador":"PROVÁVEL DISTRIBUIDOR","distribuicao":"DISTRIBUIÇÃO","tipo_espumantes":"TIPO ESPUMANTES","produto":"DESCRICAO_NCM","descricao_ncm":"DESCRICAO_NCM","formato_garrafa":"LITRO / GF"}'::jsonb),
     ('EXP_URUGUAI','EXP_URUGUAI','FOB','_mkt_num','U$S FOB','C9L','ANO','MÊS',NULL,
       '{"exportador":"Exportador","pais_destino":"País de Destino","tipo":"TIPO","segmento":"SEG. PREÇO","despachante":"Despachante"}'::jsonb),
     ('EXP_CHILE','EXP_CHILE','FOB','_mkt_num','U$S FOB','C9L','YER','MONTH',NULL,
@@ -198,7 +198,7 @@ BEGIN
     ), totals AS (
       SELECT NULLIF(SUM(%11$s),0) AS total FROM aggregate
     )
-    SELECT row_number() na OVER (ORDER BY aggregate.%11$s DESC)::int,
+    SELECT row_number() OVER (ORDER BY aggregate.%11$s DESC)::int,
            COALESCE(NULLIF(trim(aggregate.ent),''),'Outros (sem especificação)'),
            round(aggregate.%11$s/totals.total*100,1),
            CASE WHEN aggregate.cx>0 THEN round(aggregate.amount/aggregate.cx,2) ELSE NULL END,

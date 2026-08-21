@@ -8,7 +8,8 @@
     "build": "node ./build.mjs",
     "start": "node --enable-source-maps ./dist/index.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:market-migrations": "bash ./scripts/verify-market-ai-migrations.sh"
   },
   "dependencies": {
     "@getbrevo/brevo": "^5.0.4",

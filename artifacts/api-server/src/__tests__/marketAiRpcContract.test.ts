@@ -5,7 +5,11 @@ import {
   FILTERED_RPC_DIMENSIONS,
   FILTERED_RPC_MONTH_TABLES,
 } from "../lib/marketAiRouter.js";
-import { buildBrasilImportsFilteredRpcParams } from "../routes/marketAi.js";
+import {
+  buildBrasilImportsFilteredRpcParams,
+  buildDedicatedTimeSeriesRpcParams,
+  buildExactTradeTotalsRpcParams,
+} from "../routes/marketAi.js";
 
 const dedicatedSql = readFileSync(
   new URL("../../../ibhub/supabase/v145_filtered_rpcs_numeric_fix.sql", import.meta.url),
@@ -17,6 +21,10 @@ const brasilSql = readFileSync(
 );
 const globalSql = readFileSync(
   new URL("../../../../supabase/migrations/v161_market_ai_global_shares_and_direction.sql", import.meta.url),
+  "utf8",
+);
+const exactTotalsSql = readFileSync(
+  new URL("../../../../supabase/migrations/v164_market_ai_exact_totals.sql", import.meta.url),
   "utf8",
 );
 
@@ -125,11 +133,20 @@ describe("filtered RPC executable-dimension contract", () => {
 
   it("applies an inclusive row-level FOB/CX9L price range before aggregation in Global", () => {
     expect(globalSql).toContain("CREATE FUNCTION market_ai_exact_trade_price_range(");
+    expect(globalSql).toContain("row_number() OVER (ORDER BY aggregate.%11$s DESC)::int");
+    expect(globalSql).not.toContain("row_number() na OVER");
     expect(globalSql).toContain("'market_global','market_global','FOB','_mg_num','FOB US$','CX9L'");
     expect(globalSql).toContain('"categoria_hts":"DESCRICAO HTS","codigo_hts":"Código HTS"');
     expect(globalSql).toMatch(/AND %8\$s >= \$5 AND %8\$s <= \$6/);
     expect(globalSql).toMatch(/AND \(%10\$s\)/);
     expect(globalSql).toMatch(/SELECT ent,SUM\(amount\) AS amount,SUM\(cx\) AS cx FROM base GROUP BY ent/);
+  });
+
+  it("keeps every canonical Brasil filter available to exact price rankings", () => {
+    expect(globalSql).toContain('"descricao_ncm":"DESCRICAO_NCM"');
+    expect(globalSql).toContain('"formato_garrafa":"LITRO / GF"');
+    expect(globalSql).toContain('"importador":"PROVÁVEL DISTRIBUIDOR"');
+    expect(globalSql).toContain('"segmento":"SEG PREÇO FOB / C9L"');
   });
 
   it("does not claim month support for the Argentine wrapper that passes NULL", () => {
@@ -139,5 +156,82 @@ describe("filtered RPC executable-dimension contract", () => {
     const rowEnd = dedicatedSql.indexOf("::jsonb)", rowStart);
     expect(dedicatedSql.slice(rowStart, rowEnd)).toMatch(/'ANO', NULL,/);
     expect(FILTERED_RPC_MONTH_TABLES.has("EXP_ARGENTINA")).toBe(false);
+  });
+
+  it("uses a source-row aggregate for absolute totals, not rounded ranking averages", () => {
+    expect(exactTotalsSql).toContain("CREATE FUNCTION market_ai_exact_trade_totals(");
+    expect(exactTotalsSql).toContain("SELECT COALESCE(SUM(fob), 0), COALESCE(SUM(cx), 0)");
+    expect(exactTotalsSql).toContain("fob / NULLIF(cx, 0) >= $6");
+    expect(exactTotalsSql).toContain("upper(%I::text) = ANY (ARRAY[%s])");
+    expect(exactTotalsSql).toContain("market_brasil_imports");
+    expect(exactTotalsSql).toContain("market_global");
+    expect(exactTotalsSql).toContain("EXP_CHILE");
+    expect(exactTotalsSql).toContain("IMP_MEXICO");
+    expect(exactTotalsSql).not.toContain("avg_price_c9l");
+  });
+
+  it("sends an exact-total RPC the same closed scope as a ranking period", () => {
+    expect(buildExactTradeTotalsRpcParams(
+      "market_brasil_imports",
+      { ano: 2025, ano_fim: 2025, mes: 1, mes_fim: 1, preco_min_usd: 50, preco_max_usd: 70 },
+      { produtos: ["VINHOS"] } as any,
+      [
+        { dim: "pais_origem", val: "Portugal" },
+        { dim: "tipo", val: "TINTO" },
+        { dim: "descricao_ncm", val: "VINHOS" },
+      ],
+    )).toEqual({
+      p_base: "market_brasil_imports",
+      p_ano_inicio: 2025,
+      p_ano_fim: 2025,
+      p_mes_min: 1,
+      p_mes_max: 1,
+      p_filters: [
+        { dim: "pais_origem", val: "Portugal" },
+        { dim: "tipo", val: "TINTO" },
+        { dim: "descricao_ncm", val: "VINHOS" },
+      ],
+      p_produtos: ["VINHOS"],
+      p_preco_min_usd: 50,
+      p_preco_max_usd: 70,
+      p_direcao: null,
+    });
+  });
+
+  it("preserves a requested month range in dedicated ranking payloads", () => {
+    expect(buildDedicatedTimeSeriesRpcParams("EXP_CHILE", {
+      dimension: "tipo",
+      ano: 2025,
+      mes: 1,
+      mesFim: 3,
+      topN: 10,
+      rankBy: "value",
+      filters: [{ dim: "pais_destino", val: "Brasil" }],
+    })).toMatchObject({
+      p_ano: 2025,
+      p_mes: 1,
+      p_mes_fim: 3,
+      p_filter_dim_1: "pais_destino",
+      p_filter_val_1: "Brasil",
+    });
+  });
+
+  it("preserves a requested month range for Brasil Importação too", () => {
+    expect(buildDedicatedTimeSeriesRpcParams("market_brasil_imports", {
+      dimension: "tipo",
+      ano: 2025,
+      mes: 4,
+      mesFim: 6,
+      topN: 10,
+      rankBy: "fob",
+      filters: [{ dim: "pais_origem", val: "Portugal" }],
+    })).toMatchObject({
+      p_ano_corte: 2025,
+      p_ano_fim: 2025,
+      p_mes_min: 4,
+      p_mes_max: 6,
+      p_filter1_dim: "pais_origem",
+      p_filter1_val: "Portugal",
+    });
   });
 });

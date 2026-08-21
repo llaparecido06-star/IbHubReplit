@@ -22,6 +22,8 @@ import {
   getLangInstruction,
   resolveUserLang,
   buildSystemPrompt360,
+  buildIdeal360SystemMessage,
+  buildValidatedRankingSynthesisMessages,
   buildSystemPromptRetail,
   buildGlobalSystemPrompt,
   buildDedicatedCountrySystemPrompt,
@@ -408,6 +410,39 @@ describe("Mode 1 — buildSystemPrompt360 (Ideal 360°)", () => {
   it("IDIOMA: label appears exactly once", () => {
     const prompt = buildSystemPrompt360("pt");
     expect((prompt.match(/^IDIOMA:/gm) ?? []).length).toBe(1);
+  });
+
+  it("keeps retrieved documents in the system message", () => {
+    const prompt = buildIdeal360SystemMessage("Documento de teste: uvas e regiões.", "pt");
+    expect(prompt).toContain("CONTEXTO DOS DOCUMENTOS:");
+    expect(prompt).toContain("Documento de teste: uvas e regiões.");
+  });
+});
+
+describe("Validated ranking synthesis", () => {
+  it("binds a multi-dimension answer to every executed filter and exact result", () => {
+    const messages = buildValidatedRankingSynthesisMessages(
+      "PROMPT BASE",
+      "🔎 **Entendimento validado:** ranking por tipo e país de origem.",
+      [
+        { dimension: "tipo", filters: [{ dim: "pais_origem", val: "Portugal" }], ano: 2025 },
+        { dimension: "pais_origem", filters: [{ dim: "tipo", val: "TINTO" }], ano: 2025 },
+      ],
+      "## 1. tipo\n1. TINTO — 10 CX9L\n\n## 2. pais_origem\n1. Portugal — 10 CX9L",
+      [{ role: "assistant", content: "Histórico seguro" }],
+      "Compare os dois rankings.",
+    );
+
+    const system = String(messages[0].content);
+    expect(system).toContain("ESCOPO VALIDADO");
+    expect(system).toContain('"dimension":"tipo"');
+    expect(system).toContain('"dimension":"pais_origem"');
+    expect(system).toContain('"pais_origem","val":"Portugal"');
+    expect(system).toContain('"tipo","val":"TINTO"');
+    expect(system).toContain("## 1. tipo");
+    expect(system).toContain("## 2. pais_origem");
+    expect(system).toContain("não consulte novas ferramentas");
+    expect(messages.at(-1)).toMatchObject({ role: "user", content: "Compare os dois rankings." });
   });
 });
 

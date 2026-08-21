@@ -53,3 +53,4 @@
 - [Market AI post-merge 502 triage](market-ai-post-merge-502.md) — a failed API build can look like a database outage; verify server compilation and its `/api` route first.
 - [Brasil Importação wine geography](brasil-imports-wine-geography.md) — named wine places must follow the physical region column; Ribera del Duero is `REGIAO`, not `SUBREGIAO`.
 - [Brasil Importação producer classification](brasil-imports-producer-classification.md) — requests for brand map to the logical producer category; `MARCA RELATORIO` remains the physical source.
+- [Totais absolutos da IA de Mercado](market-ai-absolute-totals.md) — valores e volumes devem ser somas diretas da fonte, nunca reconstruções por médias ou shares.
