@@ -44,3 +44,9 @@ Evoluções anuais de mercado também devem comparar valor FOB e volume C9L entr
 **Why:** listar anos isolados força o usuário a calcular as mudanças e esconde a dinâmica competitiva.
 
 **How to apply:** calcule YoY a partir dos totais exatos; compare share somente em entidades que aparecem nos dois resultados para não confundir ausência do top-N com share zero.
+
+Ano parcial nunca deve ser comparado com ano fechado: mantenha os anos concluídos na série e calcule o período parcial contra o mesmo intervalo do ano anterior (YTD), incluindo share.
+
+**Why:** comparar um acumulado parcial com doze meses transforma sazonalidade em uma falsa queda ou alta anual.
+
+**How to apply:** rotule o ano parcial com o mês de corte e use, por exemplo, 2026 jan–mai versus 2025 jan–mai para valor, volume e market share.

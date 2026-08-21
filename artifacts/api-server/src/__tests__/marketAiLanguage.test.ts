@@ -796,6 +796,13 @@ describe("Brasil Importação — faixa FOB em dólares", () => {
     expect(prompt).toContain("Volume exato");
     expect(prompt).toContain("países, segmentos, tipos, regiões, categorias, uvas e canais");
   });
+
+  it("forbids comparing a partial year with a completed year", () => {
+    const prompt = buildSystemPrompt({ pais: "Brasil", direcao: "importacao" }, "", "market_brasil_imports");
+    expect(prompt).toContain("ANO PARCIAL");
+    expect(prompt).toContain('NUNCA compare o total dele com um ano fechado');
+    expect(prompt).toContain("2026 vs. 2025 (jan–mai)");
+  });
 });
 
 describe("Faixas livres de comércio exterior", () => {

@@ -785,6 +785,7 @@ RESTRIÇÕES ABSOLUTAS:
 • Para países, segmentos, tipos, regiões, categorias, uvas, canais: pode (e deve) citar volume e valor em formato resumido quando relevante ("USD 1.2M", "450K CX9L", "USD 48.2M"). Não é necessário aguardar o usuário perguntar.
   Quando uma ferramenta retornar esses números para uma dimensão autorizada, eles estão aprovados: NUNCA recuse a resposta alegando sigilo e nunca os troque por uma resposta genérica.
 • EVOLUÇÃO AMPLA DO MERCADO: em perguntas como "qual a evolução do mercado de vinhos nos últimos anos?", quando get_time_series retornar "Valor FOB exato" e "Volume exato", inclua esses dois totais resumidos em cada ano e informe a variação ano a ano. Não omita esses números por uma regra genérica de confidencialidade: países, segmentos, tipos, regiões, categorias, uvas e canais são dimensões públicas.
+• ANO PARCIAL: se get_time_series rotular um ano como "até <mês>; parcial", NUNCA compare o total dele com um ano fechado e NUNCA o descreva como queda ou alta anual. Use somente a comparação de mesmo intervalo (por exemplo, "2026 vs. 2025 (jan–mai)") que a ferramenta retornar e deixe o recorte explícito.
 • Preço médio (USD/C9L): quando a ferramenta retornar avg_price_c9l, apresente sempre junto com o share% — é informação de posicionamento, não volume. Citar SOMENTE quando vier do resultado da ferramenta, nunca inventar.
 • NUNCA some percentuais manualmente — use sempre os valores Top3/Top5 pré-calculados do cabeçalho da seção.
 • NUNCA escreva "infelizmente". NUNCA use tabelas markdown (|) — use listas numeradas.
@@ -2525,6 +2526,17 @@ async function queryDedicatedTimeSeries(
   if ((monthMin != null && !Number.isInteger(monthMin)) || (monthMax != null && !Number.isInteger(monthMax)) || (monthMin != null && monthMax != null && monthMin > monthMax)) {
     return "⚠️ CONSULTA NÃO DISPONÍVEL. Informe um intervalo mensal válido entre 1 e 12.";
   }
+  const coverage = isBrasil ? await getBaseCoverage(tableName) : null;
+  const latestAvailableYear = coverage?.anoMax ?? null;
+  const latestAvailableMonth = coverage?.ultimoMes ?? null;
+  const hasExplicitMonthScope = monthMin != null || monthMax != null;
+  const partialCurrentYearMonth = !monthly
+    && !hasExplicitMonthScope
+    && latestAvailableYear === nowY
+    && latestAvailableMonth != null
+    && latestAvailableMonth < 12
+    ? latestAvailableMonth
+    : null;
   const entities: string[] = Array.isArray(args.entities) ? args.entities.map((e: string) => e.toLowerCase()) : [];
   const addEntity = (value: string) => {
     const entity = value.toLowerCase();
@@ -2587,14 +2599,24 @@ async function queryDedicatedTimeSeries(
   const requestGrowth = Boolean(args.growth)
     || /\b(?:crescimento|cresceu|crescer|caiu|tend[eê]ncia|evolu[cç][aã]o|evoluiu|aumentou|diminuiu|varia[cç][aã]o|ano\s+a\s+ano|yoy|year[-\s]?over[-\s]?year)\b/i.test(sourceQuestion ?? "");
 
-  const perPeriod: Array<{ ano: number; mes?: number; rows: any[]; overall: number | null; fob: number; volume: number }> = [];
+  type TimeSeriesPeriod = {
+    ano: number;
+    mes?: number;
+    ytdMonthEnd?: number;
+    rows: any[];
+    overall: number | null;
+    fob: number;
+    volume: number;
+  };
+  const perPeriod: TimeSeriesPeriod[] = [];
   for (const ano of years) {
     const months = monthly
       ? Array.from({ length: (monthMax ?? 12) - (monthMin ?? 1) + 1 }, (_, index) => (monthMin ?? 1) + index)
       : [null];
     for (const mes of months) {
-      const periodMonthMin = mes ?? monthMin;
-      const periodMonthMax = mes ?? monthMax;
+      const isPartialCurrentYear = mes == null && partialCurrentYearMonth != null && ano === latestAvailableYear;
+      const periodMonthMin = mes ?? (isPartialCurrentYear ? 1 : monthMin);
+      const periodMonthMax = mes ?? (isPartialCurrentYear ? partialCurrentYearMonth : monthMax);
       const hasPriceScope = args.preco_min_usd != null || args.preco_max_usd != null;
       let data: any[] | null = null;
       let exactTotals: { total_fob?: unknown; total_cx9l?: unknown } | null = null;
@@ -2681,11 +2703,62 @@ async function queryDedicatedTimeSeries(
       perPeriod.push({
         ano,
         mes: mes ?? undefined,
+        ytdMonthEnd: isPartialCurrentYear ? partialCurrentYearMonth ?? undefined : undefined,
         rows: periodRows,
         overall: volume > 0 ? fob / volume : null,
         fob,
         volume,
       });
+    }
+  }
+  // Keep completed years in the main series, but obtain the same YTD window of
+  // the prior year exclusively for an apples-to-apples comparison with the
+  // latest partial year.
+  let comparablePreviousYtd: TimeSeriesPeriod | null = null;
+  if (
+    partialCurrentYearMonth != null
+    && latestAvailableYear != null
+    && years.includes(latestAvailableYear)
+    && years.includes(latestAvailableYear - 1)
+  ) {
+    const previousYear = latestAvailableYear - 1;
+    const params = buildDedicatedTimeSeriesRpcParams(tableName, {
+      dimension: dim,
+      ano: previousYear,
+      mes: 1,
+      mesFim: partialCurrentYearMonth,
+      topN: Math.max(topN, 15),
+      rankBy: args.rank_by ?? (isBrasil ? "fob" : "value"),
+      filters: scopeFilters,
+      precoMinUsd: args.preco_min_usd,
+      precoMaxUsd: args.preco_max_usd,
+    });
+    if (isBrasil && filtros.produtos?.length) params.p_produtos = filtros.produtos;
+    const [rankResult, totalsResult] = await Promise.all([
+      supabaseAdmin.rpc(dedRpc, params),
+      supabaseAdmin.rpc(
+        "market_ai_exact_trade_totals",
+        buildExactTradeTotalsRpcParams(tableName, {
+          ano: previousYear,
+          ano_fim: previousYear,
+          mes: 1,
+          mes_fim: partialCurrentYearMonth,
+          preco_min_usd: args.preco_min_usd,
+          preco_max_usd: args.preco_max_usd,
+        }, filtros, exactScopeFilters),
+      ),
+    ]);
+    const fob = Number(((totalsResult.data as any[] | null) ?? [])[0]?.total_fob);
+    const volume = Number(((totalsResult.data as any[] | null) ?? [])[0]?.total_cx9l);
+    if (!rankResult.error && !totalsResult.error && Number.isFinite(fob) && Number.isFinite(volume)) {
+      comparablePreviousYtd = {
+        ano: previousYear,
+        ytdMonthEnd: partialCurrentYearMonth,
+        rows: (rankResult.data as any[] | null) ?? [],
+        overall: volume > 0 ? fob / volume : null,
+        fob,
+        volume,
+      };
     }
   }
   if (perPeriod.every(periodRow => periodRow.rows.length === 0)) return emptyResultMsg();
@@ -2696,8 +2769,12 @@ async function queryDedicatedTimeSeries(
   const formatUsd = (value: number) => value >= 1_000_000
     ? `US$ ${(value / 1_000_000).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} mi`
     : `US$ ${value.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  for (const { ano, mes, rows, overall: overallNum, fob, volume } of perPeriod) {
-    const periodLabel = mes ? `${monthLabels[mes - 1]}/${ano}` : String(ano);
+  for (const { ano, mes, ytdMonthEnd, rows, overall: overallNum, fob, volume } of perPeriod) {
+    const periodLabel = mes
+      ? `${monthLabels[mes - 1]}/${ano}`
+      : ytdMonthEnd
+        ? `${ano} (até ${monthLabels[ytdMonthEnd - 1]}; parcial)`
+        : String(ano);
     if (!rows.length) { lines.push(`**${periodLabel}:** sem registros.`); continue; }
     const overall = overallNum != null ? overallNum.toFixed(1) : null;
     const shown = entities.length
@@ -2719,63 +2796,78 @@ async function queryDedicatedTimeSeries(
   const annualPeriods = perPeriod.filter(periodRow => periodRow.mes == null);
   const growthLines: string[] = [];
   const shareChangeLines: string[] = [];
+  const addComparablePeriodAnalysis = (previous: TimeSeriesPeriod, current: TimeSeriesPeriod) => {
+    const sameYtdWindow = current.ytdMonthEnd != null && current.ytdMonthEnd === previous.ytdMonthEnd;
+    const comparisonLabel = sameYtdWindow
+      ? `${current.ano} vs. ${previous.ano} (jan–${monthLabels[current.ytdMonthEnd! - 1]})`
+      : `${current.ano} vs. ${previous.ano}`;
+    const valueGrowth = calculateExactGrowth(
+      { total_fob: previous.fob, total_cx9l: previous.volume },
+      { total_fob: current.fob, total_cx9l: current.volume },
+      "value",
+    );
+    const volumeGrowth = calculateExactGrowth(
+      { total_fob: previous.fob, total_cx9l: previous.volume },
+      { total_fob: current.fob, total_cx9l: current.volume },
+      "volume",
+    );
+    const growthParts = [
+      valueGrowth != null ? `valor FOB ${valueGrowth >= 0 ? "+" : ""}${valueGrowth.toFixed(1)}%` : null,
+      volumeGrowth != null ? `volume C9L ${volumeGrowth >= 0 ? "+" : ""}${volumeGrowth.toFixed(1)}%` : null,
+    ].filter((part): part is string => Boolean(part));
+    if (growthParts.length) {
+      growthLines.push(`• ${comparisonLabel}: ${growthParts.join("; ")}`);
+    }
+
+    // Shares are comparable only for entities present in both returned
+    // periods. This avoids calling an entity absent from a top-N result a
+    // zero-share player when it may simply have fallen below the cutoff.
+    const previousShares = new Map(
+      previous.rows.map(row => [nameOf(row), Number(row.share_pct)] as const)
+        .filter(([, share]) => Number.isFinite(share)),
+    );
+    const currentShares = new Map(
+      current.rows.map(row => [nameOf(row), Number(row.share_pct)] as const)
+        .filter(([, share]) => Number.isFinite(share)),
+    );
+    const changes = [...currentShares.entries()]
+      .filter(([name]) => previousShares.has(name))
+      .map(([name, share]) => ({
+        name,
+        change: share - previousShares.get(name)!,
+      }))
+      .filter(item => Math.abs(item.change) >= 0.05);
+    const gains = changes.filter(item => item.change > 0)
+      .sort((left, right) => right.change - left.change)
+      .slice(0, 3);
+    const losses = changes.filter(item => item.change < 0)
+      .sort((left, right) => left.change - right.change)
+      .slice(0, 3);
+    if (gains.length || losses.length) {
+      const parts = [
+        gains.length
+          ? `ganhos: ${gains.map(item => `${item.name} +${item.change.toFixed(1)} p.p.`).join(", ")}`
+          : null,
+        losses.length
+          ? `perdas: ${losses.map(item => `${item.name} ${item.change.toFixed(1)} p.p.`).join(", ")}`
+          : null,
+      ].filter((part): part is string => Boolean(part));
+      shareChangeLines.push(`• ${comparisonLabel}: ${parts.join("; ")}`);
+    }
+  };
   if (requestGrowth && annualPeriods.length > 1) {
     for (let index = 1; index < annualPeriods.length; index++) {
       const previous = annualPeriods[index - 1];
       const current = annualPeriods[index];
-      const valueGrowth = calculateExactGrowth(
-        { total_fob: previous.fob, total_cx9l: previous.volume },
-        { total_fob: current.fob, total_cx9l: current.volume },
-        "value",
-      );
-      const volumeGrowth = calculateExactGrowth(
-        { total_fob: previous.fob, total_cx9l: previous.volume },
-        { total_fob: current.fob, total_cx9l: current.volume },
-        "volume",
-      );
-      const growthParts = [
-        valueGrowth != null ? `valor FOB ${valueGrowth >= 0 ? "+" : ""}${valueGrowth.toFixed(1)}%` : null,
-        volumeGrowth != null ? `volume C9L ${volumeGrowth >= 0 ? "+" : ""}${volumeGrowth.toFixed(1)}%` : null,
-      ].filter((part): part is string => Boolean(part));
-      if (growthParts.length) {
-        growthLines.push(`• ${current.ano} vs. ${previous.ano}: ${growthParts.join("; ")}`);
-      }
-
-      // Shares are comparable only for entities present in both returned
-      // periods. This avoids calling an entity absent from a top-N result a
-      // zero-share player when it may simply have fallen below the cutoff.
-      const previousShares = new Map(
-        previous.rows.map(row => [nameOf(row), Number(row.share_pct)] as const)
-          .filter(([, share]) => Number.isFinite(share)),
-      );
-      const currentShares = new Map(
-        current.rows.map(row => [nameOf(row), Number(row.share_pct)] as const)
-          .filter(([, share]) => Number.isFinite(share)),
-      );
-      const changes = [...currentShares.entries()]
-        .filter(([name]) => previousShares.has(name))
-        .map(([name, share]) => ({
-          name,
-          change: share - previousShares.get(name)!,
-        }))
-        .filter(item => Math.abs(item.change) >= 0.05);
-      const gains = changes.filter(item => item.change > 0)
-        .sort((left, right) => right.change - left.change)
-        .slice(0, 3);
-      const losses = changes.filter(item => item.change < 0)
-        .sort((left, right) => left.change - right.change)
-        .slice(0, 3);
-      if (gains.length || losses.length) {
-        const parts = [
-          gains.length
-            ? `ganhos: ${gains.map(item => `${item.name} +${item.change.toFixed(1)} p.p.`).join(", ")}`
-            : null,
-          losses.length
-            ? `perdas: ${losses.map(item => `${item.name} ${item.change.toFixed(1)} p.p.`).join(", ")}`
-            : null,
-        ].filter((part): part is string => Boolean(part));
-        shareChangeLines.push(`• ${current.ano} vs. ${previous.ano}: ${parts.join("; ")}`);
-      }
+      const bothClosedYears = previous.ytdMonthEnd == null && current.ytdMonthEnd == null;
+      const sameYtdWindow = previous.ytdMonthEnd != null && previous.ytdMonthEnd === current.ytdMonthEnd;
+      if (bothClosedYears || sameYtdWindow) addComparablePeriodAnalysis(previous, current);
+    }
+    const currentPartialPeriod = annualPeriods.find(
+      periodRow => periodRow.ano === latestAvailableYear && periodRow.ytdMonthEnd != null,
+    );
+    if (currentPartialPeriod && comparablePreviousYtd) {
+      addComparablePeriodAnalysis(comparablePreviousYtd, currentPartialPeriod);
     }
   }
   const heading = monthly
