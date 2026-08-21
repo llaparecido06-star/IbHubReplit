@@ -449,6 +449,38 @@ function inferredContinuationQuestion(question: string): boolean {
 }
 
 /**
+ * Temporal questions are handled by the tool loop rather than the exact
+ * ranking path. Keep the last validated scope available to that loop only
+ * when the question is a continuation; an explicit new query must remain
+ * independent from the previous conversation.
+ */
+export function shouldInheritValidatedScopeForTemporalQuery(
+  raw: RawMarketQueryIntent,
+  previous: ValidatedRankingIntent | null,
+  question: string,
+): boolean {
+  if (
+    !previous
+    || raw.clear_filters === true
+    || inferredExplicitNewScope(question)
+    || inferredClearFilters(question)
+  ) return false;
+
+  // A structured filter starts a new temporal scope, even when the model
+  // calls it a follow-up. It is safer to run that new scope alone than to
+  // silently combine it with an unrelated prior country, producer, or price.
+  if ((raw.filters ?? []).some(filter => filter.dim?.trim() && filter.val?.trim())) return false;
+  if (raw.follow_up === true || inferredContinuationQuestion(question)) return true;
+
+  const isTemporal = /\b(?:evolu[cç][aã]o|evoluiu|evoluir|crescimento|cresceu|crescer|tend[eê]ncia|tendencias?|din[aâ]mica|mudan[cç]a|mudou|aumentou|diminuiu|compar(?:e|ando|a[cç][aã]o)|ano\s+a\s+ano|ao\s+longo\s+dos\s+anos|[úu]ltimos\s+anos|yoy|year[-\s]?over[-\s]?year)\b/i.test(question);
+  if (!isTemporal) return false;
+
+  // A temporal request with its own structured filters starts a new scope.
+  // Empty filters mean "continue the validated ranking scope", even when the
+  // model classified the request as action="other".
+  return true;
+}
+/**
  * A ranking with explicit new subject matter is a new scope even when the
  * user did not type "new query". Short conjunction follow-ups remain merges.
  */

@@ -52,7 +52,6 @@ import {
   formatIntentConfirmation,
   getMarketQueryFilterLimit,
   getSupportedIntentDimensions,
-  inheritValidatedTimeSeriesScope,
   mergeMarketQueryIntentWithPrevious,
   normalizeIntentDimensionForRpc,
   normalizeStructuredPeriodFilters,
@@ -60,6 +59,7 @@ import {
   normalizeMarketProductSelection,
   parseStoredValidatedRankingIntent,
   normalizeBrasilImportsTypeFilterValue,
+  shouldInheritValidatedScopeForTemporalQuery,
   validateMarketQueryIntent,
   type RawMarketQueryIntent,
   type ValidatedRankingIntent,
@@ -2219,6 +2219,108 @@ export function buildBrasilImportsFilteredRpcParams(
 }
 
 /**
+ * Adds a previously validated ranking scope to a temporal tool call. The model
+ * still chooses the time range and requested output dimension, while validated
+ * filters and row-level price bounds remain the server-owned source of truth.
+ */
+export function mergeValidatedTimeSeriesScope(
+  args: Record<string, unknown>,
+  intent: ValidatedRankingIntent,
+  tableName: string,
+): Record<string, unknown> {
+  // Tool arguments are model generated. For a continuation, the server owns
+  // the scope: do not let a tool call replace a validated country, producer,
+  // category, type, or row-level price range.
+  const {
+    filters: _modelFilters,
+    filter_dim: _modelFilterDim,
+    filter_val: _modelFilterVal,
+    pais_origem: _modelCountry,
+    pais_base: _modelBaseCountry,
+    preco_min_usd: _modelPriceMin,
+    preco_max_usd: _modelPriceMax,
+    ...safeArgs
+  } = args;
+  void _modelFilters;
+  void _modelFilterDim;
+  void _modelFilterVal;
+  void _modelCountry;
+  void _modelBaseCountry;
+  void _modelPriceMin;
+  void _modelPriceMax;
+
+  return {
+    ...safeArgs,
+    dimension: args.dimension ?? args.dim ?? intent.dimension,
+    filters: intent.filters.map(filter => ({
+      dim: normalizeIntentDimensionForRpc(filter.dim, tableName),
+      val: filter.val,
+    })),
+    rank_by: intent.rank_by,
+    top_n: args.top_n ?? intent.top_n,
+    preco_min_usd: intent.preco_min_usd,
+    preco_max_usd: intent.preco_max_usd,
+  };
+}
+
+/**
+ * Builds the per-period ranking RPC payload used by dedicated time series.
+ * Both ranking rows and totals use this exact builder so their shares are
+ * always calculated from the same validated scope.
+ */
+export function buildDedicatedTimeSeriesRpcParams(
+  tableName: string,
+  options: {
+    dimension: string;
+    ano: number;
+    mes: number | null;
+    topN: number;
+    rankBy: string;
+    filters: Array<{ dim: string; val: string }>;
+    precoMinUsd?: unknown;
+    precoMaxUsd?: unknown;
+  },
+): Record<string, unknown> {
+  const isBrasil = tableName === "market_brasil_imports";
+  const params: Record<string, unknown> = isBrasil
+    ? buildBrasilImportsFilteredRpcParams({
+      p_dimension: options.dimension,
+      p_ano_corte: options.ano,
+      p_ano_fim: options.ano,
+      p_mes_min: options.mes,
+      p_mes_max: options.mes,
+      p_top_n: options.topN,
+      p_rank_by: options.rankBy,
+    })
+    : {
+      p_dimension: options.dimension,
+      p_ano: options.ano,
+      p_mes: options.mes,
+      p_mes_fim: options.mes,
+      p_top_n: options.topN,
+      p_rank_by: options.rankBy,
+    };
+
+  options.filters
+    .slice(0, getMarketQueryFilterLimit(tableName))
+    .forEach((filter, index) => {
+      const suffix = index + 1;
+      if (isBrasil) {
+        params[`p_filter${suffix}_dim`] = filter.dim;
+        params[`p_filter${suffix}_val`] = filter.val;
+      } else {
+        params[`p_filter_dim_${suffix}`] = filter.dim;
+        params[`p_filter_val_${suffix}`] = filter.val;
+      }
+    });
+  if (isBrasil) {
+    params.p_preco_min_usd = options.precoMinUsd ?? null;
+    params.p_preco_max_usd = options.precoMaxUsd ?? null;
+  }
+  return params;
+}
+
+/**
  * A deployed database can temporarily lack the ranking RPC (or its schema cache
  * can still expose an older signature). The data table remains authoritative, so
  * callers can use the direct, paginated fallback instead of sending this error
@@ -2245,7 +2347,7 @@ async function queryDedicatedTimeSeries(
   const monthly = toolName === "get_time_series"
     || /\b(?:por\s+m[eê]s|mensal(?:mente)?|m[eê]s\s+a\s+m[eê]s|cada\s+m[eê]s)\b/i.test(sourceQuestion ?? "");
   // Brasil: "marca" → "rotulo" (MARCA COMPLETA); "produtor" → "marca" (MARCA RELATORIO)
-  let dim = normalizeDimForTable(String(args.dimension ?? args.dim ?? "tipo"), tableName);
+  const dim = normalizeDimForTable(String(args.dimension ?? args.dim ?? "tipo"), tableName);
 
   // Anos a consultar
   let anoIni = args.ano ?? args.ano_inicio ?? args.ano_base ?? args.ano_a ?? period.anoMin ?? null;
@@ -2258,40 +2360,44 @@ async function queryDedicatedTimeSeries(
 
   const topN = args.top_n ?? 5;
   const entities: string[] = Array.isArray(args.entities) ? args.entities.map((e: string) => e.toLowerCase()) : [];
+  const addEntity = (value: string) => {
+    const entity = value.toLowerCase();
+    if (!entities.includes(entity)) entities.push(entity);
+  };
 
-  // A série temporal pode receber o recorte validado da sessão (vários filtros)
-  // ou o formato legado filter_dim/filter_val da ferramenta. Normalizamos ambos
-  // para os parâmetros canônicos da RPC antes de consultar cada ano.
-  const rawFilters: Array<{ dim?: string; val?: string }> = [
-    ...(Array.isArray(args.filters) ? args.filters : []),
-    ...(args.filter_dim && args.filter_val
-      ? [{ dim: String(args.filter_dim), val: String(args.filter_val) }]
-      : []),
-  ];
-  const filtersByDimension = new Map<string, { dim: string; val: string }>();
-  for (const filter of rawFilters) {
-    const rawDim = normalizeIntentDimensionForRpc(String(filter?.dim ?? ""), tableName);
-    const rawVal = String(filter?.val ?? "").trim();
-    if (!rawDim || !rawVal) continue;
+  // A series may receive several validated filters from the previous ranking.
+  // If one targets the displayed dimension, keep it as an entity highlight
+  // rather than limiting the denominator to that entity (which would show
+  // 100% share for its own subset).
+  const scopeByDimension = new Map<string, { dim: string; val: string }>();
+  const addScopeFilter = (candidate: unknown) => {
+    const filter = candidate as { dim?: unknown; val?: unknown } | null;
+    const initialDim = normalizeIntentDimensionForRpc(String(filter?.dim ?? ""), tableName);
+    const initialVal = String(filter?.val ?? "").trim();
+    if (!initialDim || !initialVal) return;
     const normalized = isBrasil
-      ? normalizeBrasilImportsFilter(rawDim, rawVal)
-      : { dim: rawDim, val: rawVal };
-    const val = normalized.dim === "rotulo"
+      ? normalizeBrasilImportsFilter(initialDim, initialVal)
+      : { dim: initialDim, val: initialVal };
+    const filterDim = normalized.dim;
+    const normalizedValue = filterDim === "rotulo"
       ? normalizeBrasilImportsLabelAlias(normalized.val)
       : normalized.val;
-    filtersByDimension.set(normalized.dim, { dim: normalized.dim, val });
+    const filterVal = /pais/.test(filterDim)
+      ? normalizeGeoValue(normalizedValue, tableName)
+      : normalizedValue;
+    if (filterDim === dim) {
+      addEntity(filterVal);
+      return;
+    }
+    scopeByDimension.set(filterDim, { dim: filterDim, val: filterVal });
+  };
+  if (Array.isArray(args.filters)) args.filters.forEach(addScopeFilter);
+  if (args.filter_dim != null && args.filter_val != null) {
+    addScopeFilter({ dim: args.filter_dim, val: args.filter_val });
   }
-  const scopedFilters = [...filtersByDimension.values()]
+  if (args.pais_origem != null) addScopeFilter({ dim: "pais_origem", val: args.pais_origem });
+  const scopeFilters = [...scopeByDimension.values()]
     .slice(0, getMarketQueryFilterLimit(tableName));
-
-  // ⚠️ Se o filtro é na MESMA dimensão consultada, o share% viraria relativo ao
-  // recorte filtrado (ex.: Brasil = 100% do subconjunto só-Brasil). Converte o
-  // filtro em destaque de entidade, mantendo o share sobre o TOTAL.
-  const queryFilters = scopedFilters.filter(filter => {
-    if (filter.dim !== dim) return true;
-    entities.push(filter.val.toLowerCase());
-    return false;
-  });
   const years: number[] = [];
   for (let y = anoIni as number; y <= (anoFim as number); y++) years.push(y);
 
@@ -2299,77 +2405,91 @@ async function queryDedicatedTimeSeries(
   for (const ano of years) {
     const months = monthly ? Array.from({ length: 12 }, (_, index) => index + 1) : [null];
     for (const mes of months) {
-      let params: Record<string, unknown>;
-      if (isBrasil) {
-        params = buildBrasilImportsFilteredRpcParams({
-          p_dimension: dim,
-          p_ano_corte: ano,
-          p_ano_fim: ano,
-          p_mes_min: mes,
-          p_mes_max: mes,
-          p_top_n: Math.max(topN, 15),
-          p_rank_by: args.rank_by ?? "fob",
-        });
-        if (filtros.produtos?.length) params.p_produtos = filtros.produtos;
-        queryFilters.forEach((filter, index) => {
-          params[`p_filter${index + 1}_dim`] = filter.dim;
-          params[`p_filter${index + 1}_val`] = filter.val;
-        });
-      } else {
-        params = {
-          p_dimension: dim,
-          p_ano: ano,
-          p_mes: mes,
-          p_mes_fim: mes,
-          p_top_n: Math.max(topN, 15),
-          p_rank_by: args.rank_by ?? "value",
-        };
-        queryFilters.forEach((filter, index) => {
-          params[`p_filter_dim_${index + 1}`] = filter.dim;
-          params[`p_filter_val_${index + 1}`] = filter.val;
-        });
-      }
-      const { data, error } = await supabaseAdmin.rpc(dedRpc, params);
-      if (error) return toolFailureMsg(error.message);
-
-      // The overall average is computed in the same month scope as the ranking.
-      const totalParams: Record<string, unknown> = isBrasil
-        ? buildBrasilImportsFilteredRpcParams({
-          p_dimension: "tipo",
-          p_ano_corte: ano,
-          p_ano_fim: ano,
-          p_mes_min: mes,
-          p_mes_max: mes,
-          p_top_n: 1000,
-          p_rank_by: args.rank_by ?? "fob",
-        })
-        : {
-          p_dimension: "tipo",
-          p_ano: ano,
-          p_mes: mes,
-          p_mes_fim: mes,
-          p_top_n: 1000,
-          p_rank_by: args.rank_by ?? "value",
-        };
-      if (isBrasil && filtros.produtos?.length) totalParams.p_produtos = filtros.produtos;
-      queryFilters.forEach((filter, index) => {
-        if (isBrasil) {
-          totalParams[`p_filter${index + 1}_dim`] = filter.dim;
-          totalParams[`p_filter${index + 1}_val`] = filter.val;
-        } else {
-          totalParams[`p_filter_dim_${index + 1}`] = filter.dim;
-          totalParams[`p_filter_val_${index + 1}`] = filter.val;
+      const hasPriceScope = args.preco_min_usd != null || args.preco_max_usd != null;
+      let data: any[] | null = null;
+      let totals: any[] | null = null;
+      if (hasPriceScope && !isBrasil) {
+        // Dedicated-country ranking RPCs do not accept row-level price bounds.
+        // Use the closed exact-price registry year by year instead of silently
+        // broadening a continuation that was validated with a price range.
+        const min = Number(args.preco_min_usd);
+        const max = Number(args.preco_max_usd);
+        if (!Number.isFinite(min) || !Number.isFinite(max) || min < 0 || min > max) {
+          return "⚠️ CONSULTA NÃO DISPONÍVEL. A evolução anual precisa de uma faixa de preço válida em US$/C9L.";
         }
-      });
-      const { data: totals } = await supabaseAdmin.rpc(dedRpc, totalParams);
+        const baseArgs = {
+          ...args,
+          ano,
+          ano_fim: ano,
+          mes,
+          mes_fim: mes,
+          preco_min_usd: min,
+          preco_max_usd: max,
+        };
+        const [rankResult, totalResult] = await Promise.all([
+          supabaseAdmin.rpc(
+            "market_ai_exact_trade_price_range",
+            buildExactTradePriceRangeRpcParams(
+              tableName,
+              { ...baseArgs, dimension: dim, top_n: Math.max(topN, 15) },
+              filtros,
+              scopeFilters,
+            ),
+          ),
+          supabaseAdmin.rpc(
+            "market_ai_exact_trade_price_range",
+            buildExactTradePriceRangeRpcParams(
+              tableName,
+              { ...baseArgs, dimension: "tipo", top_n: 1000 },
+              filtros,
+              scopeFilters,
+            ),
+          ),
+        ]);
+        if (rankResult.error) return toolFailureMsg(rankResult.error.message);
+        if (totalResult.error) return toolFailureMsg(totalResult.error.message);
+        data = rankResult.data as any[] | null;
+        totals = totalResult.data as any[] | null;
+      } else {
+        const params = buildDedicatedTimeSeriesRpcParams(tableName, {
+          dimension: dim,
+          ano,
+          mes,
+          topN: Math.max(topN, 15),
+          rankBy: args.rank_by ?? (isBrasil ? "fob" : "value"),
+          filters: scopeFilters,
+          precoMinUsd: args.preco_min_usd,
+          precoMaxUsd: args.preco_max_usd,
+        });
+        if (isBrasil && filtros.produtos?.length) params.p_produtos = filtros.produtos;
+        const rankResult = await supabaseAdmin.rpc(dedRpc, params);
+        if (rankResult.error) return toolFailureMsg(rankResult.error.message);
+        data = rankResult.data as any[] | null;
+
+        // The overall average is computed in the same month scope as the ranking.
+        const totalParams = buildDedicatedTimeSeriesRpcParams(tableName, {
+          dimension: "tipo",
+          ano,
+          mes,
+          topN: 1000,
+          rankBy: args.rank_by ?? (isBrasil ? "fob" : "value"),
+          filters: scopeFilters,
+          precoMinUsd: args.preco_min_usd,
+          precoMaxUsd: args.preco_max_usd,
+        });
+        if (isBrasil && filtros.produtos?.length) totalParams.p_produtos = filtros.produtos;
+        const totalResult = await supabaseAdmin.rpc(dedRpc, totalParams);
+        if (totalResult.error) return toolFailureMsg(totalResult.error.message);
+        totals = totalResult.data as any[] | null;
+      }
       let fob = 0, volume = 0;
-      for (const row of (totals as any[]) ?? []) {
+      for (const row of totals ?? []) {
         const rowVolume = Number(row.volume_cx9l ?? 0);
         const rowPrice = Number(row.avg_price_c9l ?? 0);
         if (rowVolume > 0 && rowPrice > 0) { fob += rowPrice * rowVolume; volume += rowVolume; }
       }
       const periodRows = tableName === "market_global" && /pais/i.test(String(dim))
-        ? mergeCountryRows((data as any[]) ?? []) : ((data as any[]) ?? []);
+        ? mergeCountryRows(data ?? []) : (data ?? []);
       perPeriod.push({
         ano,
         mes: mes ?? undefined,
@@ -2408,8 +2528,8 @@ async function queryDedicatedTimeSeries(
   }
   const nota = entities.length && perPeriod.some(periodRow => periodRow.rows.length && !periodRow.rows.some(r => entities.some(e => nameOf(r).toLowerCase().includes(e))))
     ? "\n(Entidades pedidas fora do top do ano não aparecem — informe isso se faltar alguma.)" : "";
-  const notaFiltro = queryFilters.length
-    ? `\n(⚠️ Recorte filtrado por ${queryFilters.map(filter => `${filter.dim}="${filter.val}"`).join(", ")} — os share% são relativos a esse recorte, NÃO ao mercado total. Deixe isso claro ao usuário.)`
+  const notaFiltro = scopeFilters.length
+    ? `\n(⚠️ Recorte filtrado por ${scopeFilters.map(filter => `${filter.dim}="${filter.val}"`).join(", ")} — os share% são relativos a esse recorte, NÃO ao mercado total. Deixe isso claro ao usuário.)`
     : "";
   const heading = monthly
     ? `**Evolução mensal por ${dim} (${years[0]}–${years[years.length - 1]}):**`
@@ -3569,7 +3689,111 @@ export function buildGlobalCountryTimeSeriesRpcParams(
   };
 }
 
+/**
+ * Runs a filtered Global time series as one closed aggregation per year.
+ * The legacy Global series RPC has no generic filter contract, so using it for
+ * a continuation would silently turn a prior filtered ranking into a worldwide
+ * series.
+ */
+async function queryScopedGlobalTimeSeries(args: any, filtros: SessionFiltros): Promise<string> {
+  const requestedDim = normalizeIntentDimensionForRpc(String(args.dimension ?? "pais_origem"), "market_global");
+  const dimension = ["pais_base", "pais_origem", "categoria_hts", "codigo_hts"].includes(requestedDim)
+    ? requestedDim
+    : "pais_origem";
+  const entities: string[] = Array.isArray(args.entities)
+    ? args.entities.map((entity: unknown) => String(entity).toLowerCase())
+    : [];
+  const addEntity = (value: string) => {
+    const entity = value.toLowerCase();
+    if (!entities.includes(entity)) entities.push(entity);
+  };
+  const filtersByDimension = new Map<string, { dim: string; val: string }>();
+  for (const candidate of Array.isArray(args.filters) ? args.filters : []) {
+    const filter = candidate as { dim?: unknown; val?: unknown };
+    const dim = normalizeIntentDimensionForRpc(String(filter.dim ?? ""), "market_global");
+    const val = String(filter.val ?? "").trim();
+    if (!dim || !val) continue;
+    if (dim === dimension) {
+      addEntity(val);
+      continue;
+    }
+    filtersByDimension.set(dim, {
+      dim,
+      val: /pais/.test(dim) ? normalizeGeoValue(val, "market_global") : val,
+    });
+  }
+  const scopeFilters = [...filtersByDimension.values()];
+  const hasPriceScope = args.preco_min_usd != null || args.preco_max_usd != null;
+  if (hasPriceScope) {
+    const min = Number(args.preco_min_usd);
+    const max = Number(args.preco_max_usd);
+    if (!Number.isFinite(min) || !Number.isFinite(max) || min < 0 || min > max) {
+      return "⚠️ CONSULTA NÃO DISPONÍVEL. A evolução anual precisa de uma faixa de preço válida em US$/C9L.";
+    }
+  }
+
+  let anoIni = args.ano ?? args.ano_inicio ?? args.ano_base ?? args.ano_a ?? null;
+  let anoFim = args.ano_fim ?? args.ano_cmp ?? args.ano_b ?? null;
+  const nowY = new Date().getFullYear();
+  if (!anoIni && !anoFim) { anoIni = nowY - 2; anoFim = nowY; }
+  else if (!anoIni) anoIni = Number(anoFim) - 2;
+  else if (!anoFim) anoFim = anoIni;
+  if (Number(anoFim) - Number(anoIni) > 7) anoIni = Number(anoFim) - 7;
+
+  const lines: string[] = [];
+  const topN = Math.min(Math.max(Number(args.top_n) || 5, 1), 50);
+  for (let ano = Number(anoIni); ano <= Number(anoFim); ano++) {
+    const periodArgs = {
+      ...args,
+      dimension,
+      ano,
+      ano_fim: ano,
+      mes: null,
+      mes_fim: null,
+      top_n: topN,
+      filters: scopeFilters,
+    };
+    const result = hasPriceScope
+      ? await supabaseAdmin.rpc(
+        "market_ai_exact_trade_price_range",
+        buildExactTradePriceRangeRpcParams("market_global", periodArgs, filtros, scopeFilters),
+      )
+      : await supabaseAdmin.rpc(
+        "market_global_filtered",
+        buildGlobalRankingRpcParams(periodArgs, filtros).params,
+      );
+    if (result.error) return toolFailureMsg(result.error.message);
+    const rows = /pais/.test(dimension)
+      ? mergeCountryRows((result.data as any[]) ?? [])
+      : ((result.data as any[]) ?? []);
+    const shown = entities.length
+      ? rows.filter(row => entities.some(entity => String(row.entity ?? "").toLowerCase().includes(entity)))
+      : rows.slice(0, topN);
+    if (!shown.length) {
+      lines.push(`**${ano}:** sem registros.`);
+      continue;
+    }
+    lines.push(`**${ano}:**\n${shown.map(row =>
+      `• ${row.entity ?? "?"}: ${Number(row.share_pct ?? 0).toFixed(1)}% share${
+        row.avg_price_c9l != null ? `, preço médio US$ ${Number(row.avg_price_c9l).toFixed(1)}/cx9L` : ""
+      }`
+    ).join("\n")}`);
+  }
+  if (!lines.some(line => !line.includes("sem registros"))) return emptyResultMsg();
+  const note = scopeFilters.length
+    ? `\n(share% relativo ao recorte filtrado por ${scopeFilters.map(filter => `${filter.dim}="${filter.val}"`).join(", ")})`
+    : "";
+  return `**Evolução anual por ${dimension} (${anoIni}–${anoFim}):**${note}\n\n${lines.join("\n\n")}`;
+}
+
 async function queryGlobalTimeSeries(args: any, filtros: SessionFiltros): Promise<string> {
+  if (
+    (Array.isArray(args.filters) && args.filters.length > 0)
+    || args.preco_min_usd != null
+    || args.preco_max_usd != null
+  ) {
+    return queryScopedGlobalTimeSeries(args, filtros);
+  }
   // "Importações do país X ao longo dos anos": a RPC de série global não
   // filtra por país-base, então monta a série chamando a RPC filtrada ano a
   // ano (origens fundidas por idioma via mergeCountryRows).
@@ -4187,7 +4411,7 @@ async function detectUserLangFromHistory(authHeader: string | undefined): Promis
 router.get("/market-ai/base-info", async (req: Request, res: Response): Promise<void> => {
   try {
     const { pais, direcao, source, lang } = req.query as Record<string, string>;
-    let tableName = "";
+    const tableName = resolveTable(filtros.pais, filtros.direcao);
     let label = "";
     if (source === "global") {
       tableName = "market_global";
@@ -4235,13 +4459,17 @@ router.get("/market-ai/base-info", async (req: Request, res: Response): Promise<
 router.get("/market-ai/products", async (req: Request, res: Response): Promise<void> => {
   try {
     const { pais, direcao } = req.query as Record<string, string>;
-    const tableName = resolveTable(pais, direcao);
+    const tableName = resolveTable(filtros.pais, filtros.direcao);
     if (!tableName) { res.json({ produtos: [] }); return; }
 
     const rpc = DISTINCT_TIPOS_RPC[tableName];
     if (!rpc) { res.json({ produtos: [] }); return; }
 
-    const { data } = await supabaseAdmin.rpc(rpc as any);
+      const { data } = await supabaseAdmin
+        .from("market_global" as any)
+        .select("ANO")
+        .order("ANO", { ascending: false })
+        .limit(1);
     const produtos = (data ?? [])
       .map((r: any) => r.tipo ?? r.TYPE ?? r.Tipo ?? r.TIPO ?? r.DESCRICAO_NCM ?? "")
       .filter(Boolean);
@@ -4260,7 +4488,7 @@ router.get("/market-ai/credits", async (req: Request, res: Response): Promise<vo
     const userId = await resolveUserId(req);
     if (!userId) { res.status(401).json({ error: "Não autorizado" }); return; }
 
-    const credits = await getOrCreateIaCredits(userId);
+    const credits = (creditRes.data ?? []) as any[];
     res.json(credits);
   } catch (err) {
     logger.error({ err }, "market-ai/credits error");
@@ -4275,12 +4503,11 @@ router.get("/market-ai/sessions", async (req: Request, res: Response): Promise<v
     const userId = await resolveUserId(req);
     if (!userId) { res.status(401).json({ error: "Não autorizado" }); return; }
 
-    const { data } = await supabaseAdmin
-      .from("market_ai_sessions")
-      .select("id, filtros, title, created_at, updated_at")
-      .eq("user_id", userId)
-      .order("updated_at", { ascending: false })
-      .limit(50);
+      const { data } = await supabaseAdmin
+        .from("market_global" as any)
+        .select("ANO")
+        .order("ANO", { ascending: false })
+        .limit(1);
 
     const sessions = (data ?? []).map((s: any) => ({
       ...s,
@@ -4367,10 +4594,11 @@ router.get("/market-ai/anos", async (req: Request, res: Response): Promise<void>
 
     if (source === "global") {
       if (pais_base && direcao) {
-        const { data } = await supabaseAdmin.rpc("market_global_anos", {
-          p_pais_base: pais_base,
-          p_direcao:   direcao,
-        });
+      const { data } = await supabaseAdmin
+        .from("market_global" as any)
+        .select("ANO")
+        .order("ANO", { ascending: false })
+        .limit(1);
         res.json({ anos: data ?? [] }); return;
       }
       const { data } = await supabaseAdmin
@@ -4429,7 +4657,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     // O saldo é carregado agora, mas o bloqueio de consultas pagas acontece
     // depois da interpretação. Assim, pedidos que só precisam de esclarecimento
     // continuam gratuitos mesmo quando o saldo está zerado.
-    const credits = await getOrCreateIaCredits(userId);
+    const credits = (creditRes.data ?? []) as any[];
 
     // ── Carregar histórico ───────────────────────────────────────────────────
     const history = session_id ? await loadHistory(session_id, userId) : [];
@@ -4487,25 +4715,26 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       }
 
       if (!context) {
-        const msg = "Não há documentos indexados no Ideal 360° ainda. Entre em contato com o suporte.";
+      const msg = `Não encontrei dados para ${filtros.produtos?.join(", ") ?? "os produtos selecionados"} em ${filtros.pais} (${filtros.direcao}) no período escolhido. Tente um período maior ou um produto diferente.`;
         finalSessionId = await upsertSession(finalSessionId, userId, filtros);
         await saveMessages(finalSessionId, question, msg);
         res.json({ answer: msg, suggestions: [], session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
         return;
       }
 
-      const msgs: OpenAI.Chat.ChatCompletionMessageParam[] = [
-        { role: "system", content: `${buildSystemPrompt360(userLang)}\n\nCONTEXTO DOS DOCUMENTOS:\n${context}` },
-        ...history,
-        { role: "user", content: question },
-      ];
+    const msgs: OpenAI.Chat.ChatCompletionMessageParam[] = [
+      { role: "system", content: systemPrompt },
+      ...history,
+      { role: "user", content: question },
+    ];
 
-      const completion = await openai.chat.completions.create({
-        model:       "gpt-4o-mini",
-        messages:    msgs,
-        max_tokens:  1200,
-        temperature: 0.3,
-      });
+        const completion = await openai.chat.completions.create({
+          model:       "gpt-4o-mini",
+          messages:    msgs,
+          tools:       aiTools,
+          tool_choice: "auto",
+          max_tokens:  1400,
+        });
       aiAnswer  = completion.choices[0].message.content ?? "";
       usedTools = true; // Ideal 360° always charges
 
@@ -4520,22 +4749,22 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     // MODO RETAIL
     // ════════════════════════════════════════════════════════════════════════
     if (filtros.direcao === "retail") {
-      const msgs: OpenAI.Chat.ChatCompletionMessageParam[] = [
-        { role: "system", content: buildSystemPromptRetail(userLang) },
-        ...history,
-        { role: "user", content: question },
-      ];
+    const msgs: OpenAI.Chat.ChatCompletionMessageParam[] = [
+      { role: "system", content: systemPrompt },
+      ...history,
+      { role: "user", content: question },
+    ];
 
       let round = 0;
-      const MAX_ROUNDS = 6;
+      const MAX_ROUNDS = 4;
 
       while (round < MAX_ROUNDS) {
         const completion = await openai.chat.completions.create({
-          model:      "gpt-4o-mini",
-          messages:   msgs,
-          tools:      retailTools,
-          tool_choice: round === 0 ? "required" : "auto",
-          max_tokens: 2000,
+          model:       "gpt-4o-mini",
+          messages:    msgs,
+          tools:       aiTools,
+          tool_choice: "auto",
+          max_tokens:  1400,
         });
 
         const choice = completion.choices[0];
@@ -4550,13 +4779,18 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         const toolResults = await Promise.all(
           choice.message.tool_calls.map(async tc => {
             const fn = (tc as any).function;
-            const result = await dispatchTool(
-              fn.name,
-              JSON.parse(fn.arguments || "{}"),
-              "market_brasil_retail",
-              filtros,
-              question,
-            );
+            const toolArgs = JSON.parse(fn.arguments || "{}");
+            const scopedToolArgs = temporalContinuationIntent
+              && ["get_time_series", "get_yoy_comparison", "get_trending", "get_global_time_series"].includes(fn.name)
+              ? mergeValidatedTimeSeriesScope(toolArgs, temporalContinuationIntent, tableName)
+              : toolArgs;
+            const queriedDimension = toolArgs.dimension ?? toolArgs.dim;
+            if (canDisplayAbsoluteMetricsForDimension(
+              normalizeDimForTable(String(queriedDimension ?? ""), tableName),
+            )) {
+              absoluteMetricsAllowedByQuery = true;
+            }
+            const result = await dispatchTool(fn.name, scopedToolArgs, tableName, filtros, question);
             if (isToolDataResult(result)) toolReturnedData = true;
             return { role: "tool" as const, tool_call_id: tc.id, content: result };
           })
@@ -4564,6 +4798,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         msgs.push(...toolResults);
         round++;
       }
+    }
 
     // Fallback: loop esgotou sem resposta de texto — forçar uma última geração sem ferramentas
     if (!aiAnswer && usedTools) {
@@ -4575,9 +4810,12 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
 
     // Sempre salvar sessão antes de retornar — garante histórico correto na próxima mensagem
     finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+    if (exactIntent) {
+      await saveSessionValidatedIntent(finalSessionId, userId, exactIntent);
+    }
 
     // Guarda 4: filtro de números absolutos
-    if (containsAbsoluteNumbers(aiAnswer)) {
+    if (containsAbsoluteNumbers(aiAnswer) && !absoluteMetricsAllowedByQuery) {
       const blockedMsg = "Não consigo divulgar volumes ou valores absolutos. Por favor, pergunte sobre market share (%) ou preços médios.";
       await saveMessages(finalSessionId, question, blockedMsg);
       res.json({ answer: blockedMsg, suggestions: [], session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
@@ -4604,25 +4842,50 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     // MODO GLOBAL (source === "global")
     // ════════════════════════════════════════════════════════════════════════
     if (filtros.source === "global") {
-      const paretoCtx = await buildParetoContext("market_global", filtros).catch(() => "")
-        || "Dados globais de mercado de vinhos disponíveis por país de origem.";
+      const previousGlobalIntent = await loadSessionValidatedIntent(session_id, userId, "market_global");
+      let globalRawIntent: RawMarketQueryIntent | null = null;
+      let globalValidatedIntent: ValidatedRankingIntent | null = null;
+      try {
+        globalRawIntent = normalizeStructuredPeriodFilters(
+          await interpretMarketQuery(question, history, "market_global", userLang),
+        );
+        const merged = mergeMarketQueryIntentWithPrevious(
+          globalRawIntent,
+          previousGlobalIntent,
+          question,
+          "market_global",
+        );
+      const validation = validateMarketQueryIntent(mergedIntent, tableName, userLang);
+        if (validation.status === "ready") globalValidatedIntent = validation.intent;
+      } catch (err) {
+        logger.warn({ err }, "global market-ai intent interpretation failed");
+      }
+      const globalTemporalContinuationIntent = globalRawIntent
+        && shouldInheritValidatedScopeForTemporalQuery(
+          globalRawIntent,
+          previousGlobalIntent,
+          question,
+        )
+        ? previousGlobalIntent
+        : null;
+    const paretoCtx = await buildParetoContext(tableName, filtros);
       const globalCov = await getBaseCoverage("market_global").catch(() => ({ anoMin: null, anoMax: null, ultimoMes: null, ultimoMesNome: null }));
-      const msgs: OpenAI.Chat.ChatCompletionMessageParam[] = [
-        { role: "system", content: buildGlobalSystemPrompt(paretoCtx, userLang) + "\n" + buildCoverageNote("market_global", globalCov) },
-        ...history,
-        { role: "user", content: question },
-      ];
+    const msgs: OpenAI.Chat.ChatCompletionMessageParam[] = [
+      { role: "system", content: systemPrompt },
+      ...history,
+      { role: "user", content: question },
+    ];
 
       let round = 0;
-      const MAX_ROUNDS = 8;
+      const MAX_ROUNDS = 4;
 
       while (round < MAX_ROUNDS) {
         const completion = await openai.chat.completions.create({
-          model:      "gpt-4o-mini",
-          messages:   msgs,
-          tools:      globalTools,
-          tool_choice:"auto",
-          max_tokens: 1400,
+          model:       "gpt-4o-mini",
+          messages:    msgs,
+          tools:       aiTools,
+          tool_choice: "auto",
+          max_tokens:  1400,
         });
 
         const choice = completion.choices[0];
@@ -4637,7 +4900,18 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         const toolResults = await Promise.all(
           choice.message.tool_calls.map(async tc => {
             const fn = (tc as any).function;
-            const result = await dispatchTool(fn.name, JSON.parse(fn.arguments || "{}"), "market_global", filtros, question);
+            const toolArgs = JSON.parse(fn.arguments || "{}");
+            const scopedToolArgs = temporalContinuationIntent
+              && ["get_time_series", "get_yoy_comparison", "get_trending", "get_global_time_series"].includes(fn.name)
+              ? mergeValidatedTimeSeriesScope(toolArgs, temporalContinuationIntent, tableName)
+              : toolArgs;
+            const queriedDimension = toolArgs.dimension ?? toolArgs.dim;
+            if (canDisplayAbsoluteMetricsForDimension(
+              normalizeDimForTable(String(queriedDimension ?? ""), tableName),
+            )) {
+              absoluteMetricsAllowedByQuery = true;
+            }
+            const result = await dispatchTool(fn.name, scopedToolArgs, tableName, filtros, question);
             if (isToolDataResult(result)) toolReturnedData = true;
             return { role: "tool" as const, tool_call_id: tc.id, content: result };
           })
@@ -4645,6 +4919,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         msgs.push(...toolResults);
         round++;
       }
+    }
 
     // Fallback: loop esgotou sem resposta de texto — forçar uma última geração sem ferramentas
     if (!aiAnswer && usedTools) {
@@ -4656,9 +4931,12 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
 
     // Sempre salvar sessão antes de retornar — garante histórico correto na próxima mensagem
     finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+    if (exactIntent) {
+      await saveSessionValidatedIntent(finalSessionId, userId, exactIntent);
+    }
 
     // Guarda 4: filtro de números absolutos
-    if (containsAbsoluteNumbers(aiAnswer)) {
+    if (containsAbsoluteNumbers(aiAnswer) && !absoluteMetricsAllowedByQuery) {
       const blockedMsg = "Não consigo divulgar volumes ou valores absolutos. Por favor, pergunte sobre market share (%) ou preços médios.";
       await saveMessages(finalSessionId, question, blockedMsg);
       res.json({ answer: blockedMsg, suggestions: [], session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
@@ -4699,7 +4977,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       return;
     }
     if (extractRequestedUsdPriceRange(question) && !getTradePriceInfo(tableName)) {
-      const msg = "Esta base não possui preço e volume suficientes para analisar uma faixa numérica de preço. Posso ajudar com os atributos disponíveis, mas não vou substituir o recorte por um ranking mais amplo.";
+      const msg = `Não encontrei dados para ${filtros.produtos?.join(", ") ?? "os produtos selecionados"} em ${filtros.pais} (${filtros.direcao}) no período escolhido. Tente um período maior ou um produto diferente.`;
       finalSessionId = await upsertSession(finalSessionId, userId, filtros);
       await saveMessages(finalSessionId, question, msg);
       res.json({ answer: msg, suggestions: [], session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
@@ -4713,6 +4991,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     // a broader tool or silently drop a criterion.
     let validatedRankingIntent: ValidatedRankingIntent | null = null;
     let previousValidatedIntent: ValidatedRankingIntent | null = null;
+    let rawMarketIntent: RawMarketQueryIntent | null = null;
     if (DEDICATED_FILTERED_RPC[tableName] && getSupportedIntentDimensions(tableName).length > 0) {
       const previousIntent = await loadSessionValidatedIntent(session_id, userId, tableName);
       previousValidatedIntent = previousIntent;
@@ -4742,6 +5021,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           }
         }
         rawIntent = normalizeStructuredPeriodFilters(rawIntent);
+        rawMarketIntent = rawIntent;
 
       const mergedIntent = mergeMarketQueryIntentWithPrevious(
         tableName === "market_brasil_imports"
@@ -4841,6 +5121,14 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       ? previousValidatedIntent
       : null;
     const exactIntent = validatedRankingIntent ?? denominationVolumeFollowUpIntent;
+    const temporalContinuationIntent = rawMarketIntent
+      && shouldInheritValidatedScopeForTemporalQuery(
+        rawMarketIntent,
+        previousValidatedIntent,
+        question,
+      )
+      ? previousValidatedIntent
+      : null;
     let absoluteMetricsAllowedByQuery = Boolean(
       (exactIntent?.dimensions ?? (exactIntent ? [exactIntent.dimension] : []))
         .some(canDisplayAbsoluteMetricsForDimension),
@@ -4884,25 +5172,10 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       } else {
         const completion = await openai.chat.completions.create({
           model:       "gpt-4o-mini",
-          messages: [
-            {
-              role: "system",
-              content: `${systemPrompt}
-
-RECORTE VALIDADO PELO SERVIDOR — FONTE DE VERDADE:
-${exactScope}
-Argumentos executados: ${JSON.stringify(exactToolArgs)}
-
-RESULTADOS DAS CONSULTAS EXATAS:
-${toolResult}
-
-Responda somente com base nesses resultados. Não altere nenhuma dimensão, não descarte filtros, não faça um ranking geral, não execute novas ferramentas e não repita o cabeçalho de entendimento; o servidor vai adicioná-lo antes da resposta.`,
-            },
-            ...history,
-            { role: "user", content: question },
-          ],
+          messages:    msgs,
+          tools:       aiTools,
+          tool_choice: "auto",
           max_tokens:  1400,
-          temperature: 0.2,
         });
         const generatedAnswer = completion.choices[0]?.message.content?.trimStart() ?? "";
         // The server adds the validated scope itself. Strip the occasional exact
@@ -4939,14 +5212,11 @@ Responda somente com base nesses resultados. Não altere nenhuma dimensão, não
           choice.message.tool_calls.map(async tc => {
             const fn = (tc as any).function;
             const toolArgs = JSON.parse(fn.arguments || "{}");
-            const scopedToolArgs = inheritValidatedTimeSeriesScope(
-              fn.name,
-              toolArgs,
-              previousValidatedIntent,
-              question,
-              tableName,
-            );
-            const queriedDimension = scopedToolArgs.dimension ?? scopedToolArgs.dim;
+            const scopedToolArgs = temporalContinuationIntent
+              && ["get_time_series", "get_yoy_comparison", "get_trending", "get_global_time_series"].includes(fn.name)
+              ? mergeValidatedTimeSeriesScope(toolArgs, temporalContinuationIntent, tableName)
+              : toolArgs;
+            const queriedDimension = toolArgs.dimension ?? toolArgs.dim;
             if (canDisplayAbsoluteMetricsForDimension(
               normalizeDimForTable(String(queriedDimension ?? ""), tableName),
             )) {
@@ -5099,14 +5369,14 @@ router.get("/market-ai/admin/stats", async (req: Request, res: Response): Promis
     }
 
     // Fetch display names for known user_ids
-    const userIds = [...userMap.keys()];
+    const userIds = [...new Set(rows.map((f: any) => f.user_id).filter(Boolean))];
     // profiles usa full_name (não name); o id de sessão é o auth id, que pode
     // estar em profiles.id OU profiles.user_id — busca pelos dois.
     const { data: profileRows } = await supabaseAdmin
       .from("profiles")
       .select("id, user_id, full_name, username")
       .or(`id.in.(${userIds.join(",")}),user_id.in.(${userIds.join(",")})`);
-    const profileMap = new Map((profileRows ?? []).map((p: any) => [p.id, p]));
+    const profileMap = new Map((profiles ?? []).map((p: any) => [p.id, p]));
     for (const p of (profileRows ?? []) as any[]) {
       profileMap.set(p.id, p);
       if (p.user_id) profileMap.set(p.user_id, p);

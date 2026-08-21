@@ -33,9 +33,11 @@ import {
   buildExactTradePriceRangeRpcParams,
   buildGlobalRankingRpcParams,
   buildGlobalCountryTimeSeriesRpcParams,
+  buildDedicatedTimeSeriesRpcParams,
   canonicalGlobalDirection,
   isGlobalFilteredRpcUnavailable,
   buildBrasilImportsFilteredRpcParams,
+  mergeValidatedTimeSeriesScope,
   isBrasilImportsFilteredRpcUnavailable,
   inferBrasilImportsRegionListingIntent,
   inferBrasilImportsWineRegionRankingIntent,
@@ -782,6 +784,141 @@ describe("Brasil Importação — compatibilidade de RPC", () => {
       p_filter1_val: "TINTO",
       p_preco_min_usd: null,
       p_preco_max_usd: null,
+    });
+  });
+
+  it("keeps every validated filter and price bound in every annual-series RPC", () => {
+    const previous: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "rotulo",
+      filters: [
+        { dim: "pais_origem", val: "ITÁLIA" },
+        { dim: "descricao_ncm", val: "VINHOS" },
+        { dim: "tipo", val: "TINTO" },
+        { dim: "produtor", val: "ANTINORI" },
+        { dim: "segmento", val: "C" },
+      ],
+      rank_by: "value",
+      top_n: 10,
+      preco_min_usd: 53,
+      preco_max_usd: 61,
+    };
+    const scoped = mergeValidatedTimeSeriesScope(
+      { dimension: "rotulo", ano_inicio: 2023, ano_fim: 2025 },
+      previous,
+      "market_brasil_imports",
+    );
+    expect(scoped).toMatchObject({
+      dimension: "rotulo",
+      filters: [
+        { dim: "pais_origem", val: "ITÁLIA" },
+        { dim: "descricao_ncm", val: "VINHOS" },
+        { dim: "tipo", val: "TINTO" },
+        { dim: "marca", val: "ANTINORI" },
+        { dim: "segmento", val: "C" },
+      ],
+      preco_min_usd: 53,
+      preco_max_usd: 61,
+    });
+    expect(mergeValidatedTimeSeriesScope({
+      dimension: "rotulo",
+      filters: [{ dim: "pais_origem", val: "CHILE" }],
+      filter_dim: "tipo",
+      filter_val: "BRANCO",
+      preco_min_usd: 1,
+      preco_max_usd: 2,
+    }, previous, "market_brasil_imports")).toMatchObject({
+      filters: scoped.filters,
+      preco_min_usd: 53,
+      preco_max_usd: 61,
+    });
+
+    const globalPrevious: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "pais_origem",
+      filters: [{ dim: "categoria_hts", val: "ESPUMANTES" }],
+      rank_by: "value",
+      top_n: 10,
+    };
+    const globalScoped = mergeValidatedTimeSeriesScope({
+      dimension: "pais_origem",
+      pais_base: "BRASIL",
+      filters: [{ dim: "pais_base", val: "ESTADOS UNIDOS" }],
+    }, globalPrevious, "market_global");
+    expect(globalScoped).not.toHaveProperty("pais_base");
+    expect(buildGlobalRankingRpcParams({
+      ...globalScoped,
+      ano: 2024,
+      ano_fim: 2024,
+      mes: null,
+      mes_fim: null,
+    }, { source: "global", direcao: "importacao" }).filters).toEqual([
+      { dim: "categoria_hts", val: "ESPUMANTES" },
+    ]);
+
+    const rpcOptions = {
+      ano: 2024,
+      mes: null,
+      topN: 15,
+      rankBy: "fob",
+      filters: scoped.filters as Array<{ dim: string; val: string }>,
+      precoMinUsd: scoped.preco_min_usd,
+      precoMaxUsd: scoped.preco_max_usd,
+    };
+    const rankingParams = buildDedicatedTimeSeriesRpcParams("market_brasil_imports", {
+      ...rpcOptions,
+      dimension: "rotulo",
+    });
+    const totalParams = buildDedicatedTimeSeriesRpcParams("market_brasil_imports", {
+      ...rpcOptions,
+      dimension: "tipo",
+    });
+
+    for (const params of [rankingParams, totalParams]) {
+      expect(params).toMatchObject({
+        p_ano_corte: 2024,
+        p_ano_fim: 2024,
+        p_filter1_dim: "pais_origem",
+        p_filter1_val: "ITÁLIA",
+        p_filter2_dim: "descricao_ncm",
+        p_filter2_val: "VINHOS",
+        p_filter3_dim: "tipo",
+        p_filter3_val: "TINTO",
+        p_filter4_dim: "marca",
+        p_filter4_val: "ANTINORI",
+        p_filter5_dim: "segmento",
+        p_filter5_val: "C",
+        p_preco_min_usd: 53,
+        p_preco_max_usd: 61,
+      });
+    }
+  });
+
+  it("uses the row-level exact-price contract for a non-Brasil annual scope", () => {
+    expect(buildExactTradePriceRangeRpcParams("EXP_CHILE", {
+      dimension: "exportador",
+      ano: 2024,
+      ano_fim: 2024,
+      mes: null,
+      mes_fim: null,
+      top_n: 15,
+      rank_by: "value",
+      preco_min_usd: 20,
+      preco_max_usd: 40,
+    }, { pais: "Chile", direcao: "exportacao" }, [
+      { dim: "pais_destino", val: "BRASIL" },
+      { dim: "tipo", val: "TINTO" },
+    ])).toMatchObject({
+      p_base: "EXP_CHILE",
+      p_dimension: "exportador",
+      p_ano_inicio: 2024,
+      p_ano_fim: 2024,
+      p_preco_min_usd: 20,
+      p_preco_max_usd: 40,
+      p_filters: [
+        { dim: "pais_destino", val: "BRASIL" },
+        { dim: "tipo", val: "TINTO" },
+      ],
     });
   });
 });

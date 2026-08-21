@@ -23,6 +23,8 @@ Pedidos que resultam apenas em esclarecimento devem retornar antes do bloqueio d
 
 Para séries anuais de valor ou volume calculadas diretamente no banco, o servidor deve enviar os totais formatados sem uma etapa posterior de geração pelo modelo. Follow-ups métricos curtos, como “E o volume?”, devem reutilizar o recorte validado anterior quando não iniciam uma nova consulta.
 
+Séries temporais que continuam um ranking precisam aplicar o recorte persistido em cada período, tanto no ranking quanto nos totais que determinam share e preço médio. Argumentos de ferramenta gerados pelo modelo não podem substituir filtros ou faixa de preço já validados. Se o filtro for a mesma dimensão exibida, ele vira destaque de entidade e fica fora do denominador para evitar share artificial de 100%.
+
 Quando a nova pergunta nomeia uma entidade ou denominação mais específica, ela deve usar a dimensão canônica da base e substituir filtros herdados incompatíveis, em vez de acumulá-los. Nunca presuma que um nome vinícola é rótulo: ele pode ser uma sub-região normalizada pela fonte.
 
 Chablis e Petit Chablis são sub-regiões distintas. Nesta fonte, ambas chegam com a coluna `SUBREGIAO` ampla como Chablis; a separação confiável deve usar a descrição detalhada da linha, incluindo Petit Chablis no recorte específico e excluindo-o do recorte Chablis.

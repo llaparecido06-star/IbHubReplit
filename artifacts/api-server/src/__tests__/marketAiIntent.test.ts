@@ -24,6 +24,7 @@ import {
   normalizeBrasilImportsFilter,
   normalizeBrasilImportsTypeFilterValue,
   parseStoredValidatedRankingIntent,
+  shouldInheritValidatedScopeForTemporalQuery,
   validateMarketQueryIntent,
   type RawMarketQueryIntent,
   type ValidatedRankingIntent,
@@ -881,6 +882,39 @@ describe("deterministic follow-up merging", () => {
       status: "ready",
       intent: { preco_min_usd: 53, preco_max_usd: 61, ano: 2025 },
     });
+  });
+
+  it("inherits a validated scope for an annual evolution, but not for a new filtered temporal query", () => {
+    const temporalFollowUp: RawMarketQueryIntent = {
+      action: "other",
+      filters: [],
+    };
+    expect(shouldInheritValidatedScopeForTemporalQuery(
+      temporalFollowUp,
+      previous,
+      "Como evoluiu anualmente?",
+    )).toBe(true);
+
+    expect(shouldInheritValidatedScopeForTemporalQuery(
+      { action: "other", filters: [{ dim: "pais_origem", val: "Chile" }] },
+      previous,
+      "E a evolução anual dos vinhos do Chile?",
+    )).toBe(false);
+    expect(shouldInheritValidatedScopeForTemporalQuery(
+      temporalFollowUp,
+      previous,
+      "Nova consulta: evolução anual sem filtros",
+    )).toBe(false);
+    expect(shouldInheritValidatedScopeForTemporalQuery(
+      temporalFollowUp,
+      previous,
+      "Evolução anual no geral, sem filtros",
+    )).toBe(false);
+    expect(shouldInheritValidatedScopeForTemporalQuery(
+      { action: "other", filters: [], follow_up: true, clear_filters: true },
+      previous,
+      "Clear the filters and show the annual trend",
+    )).toBe(false);
   });
 
   it("replaces a prior exact price range only when the user explicitly asks for another", () => {
