@@ -784,6 +784,7 @@ RESTRIÇÕES ABSOLUTAS:
 • NUNCA passe rank_by="volume" quando dimension="distribuidor", "rotulo" ou "marca" — volume dessas entidades é confidencial.
 • Para países, segmentos, tipos, regiões, categorias, uvas, canais: pode (e deve) citar volume e valor em formato resumido quando relevante ("USD 1.2M", "450K CX9L", "USD 48.2M"). Não é necessário aguardar o usuário perguntar.
   Quando uma ferramenta retornar esses números para uma dimensão autorizada, eles estão aprovados: NUNCA recuse a resposta alegando sigilo e nunca os troque por uma resposta genérica.
+• EVOLUÇÃO AMPLA DO MERCADO: em perguntas como "qual a evolução do mercado de vinhos nos últimos anos?", quando get_time_series retornar "Valor FOB exato" e "Volume exato", inclua esses dois totais resumidos em cada ano e informe a variação ano a ano. Não omita esses números por uma regra genérica de confidencialidade: países, segmentos, tipos, regiões, categorias, uvas e canais são dimensões públicas.
 • Preço médio (USD/C9L): quando a ferramenta retornar avg_price_c9l, apresente sempre junto com o share% — é informação de posicionamento, não volume. Citar SOMENTE quando vier do resultado da ferramenta, nunca inventar.
 • NUNCA some percentuais manualmente — use sempre os valores Top3/Top5 pré-calculados do cabeçalho da seção.
 • NUNCA escreva "infelizmente". NUNCA use tabelas markdown (|) — use listas numeradas.
@@ -923,6 +924,7 @@ FORMATO DE SAÍDA:
   País/segmento/tipo/região/uva/canal: incluir valor resumido quando der escala relevante ("USD 48.2M", "450K CX9L").
   Ex país: "1. França — 55.7% do faturamento (USD 48.2M)"
 • VOLUME: apresente APENAS o share% "do volume"; NUNCA exiba CX9L absoluto, nem escreva "faturamento" ou "FOB" em resposta de volume
+• EXCEÇÃO PARA EVOLUÇÃO AGREGADA: na evolução ampla de mercado por país, segmento, tipo, região, categoria, uva ou canal, os totais "Valor FOB exato" e "Volume exato" retornados pela ferramenta são autorizados e devem ser apresentados por ano, junto com a variação percentual ano a ano.
 • LISTAS NUMERADAS 1. 2. 3. — NUNCA pipes/tabelas markdown
 • 3–5 parágrafos analíticos (não apenas enumeração)
 
@@ -2584,7 +2586,6 @@ async function queryDedicatedTimeSeries(
   }
   const requestGrowth = Boolean(args.growth)
     || /\b(?:crescimento|cresceu|crescer|caiu|tend[eê]ncia|evolu[cç][aã]o|evoluiu|aumentou|diminuiu|varia[cç][aã]o|ano\s+a\s+ano|yoy|year[-\s]?over[-\s]?year)\b/i.test(sourceQuestion ?? "");
-  const requestedMetric: "value" | "volume" = args.metric === "volume" ? "volume" : "value";
 
   const perPeriod: Array<{ ano: number; mes?: number; rows: any[]; overall: number | null; fob: number; volume: number }> = [];
   for (const ano of years) {
@@ -2717,6 +2718,7 @@ async function queryDedicatedTimeSeries(
     : "";
   const annualPeriods = perPeriod.filter(periodRow => periodRow.mes == null);
   const growthLines: string[] = [];
+  const shareChangeLines: string[] = [];
   if (requestGrowth && annualPeriods.length > 1) {
     for (let index = 1; index < annualPeriods.length; index++) {
       const previous = annualPeriods[index - 1];
@@ -2724,11 +2726,55 @@ async function queryDedicatedTimeSeries(
       const valueGrowth = calculateExactGrowth(
         { total_fob: previous.fob, total_cx9l: previous.volume },
         { total_fob: current.fob, total_cx9l: current.volume },
-        requestedMetric,
+        "value",
       );
-      if (valueGrowth != null) {
-        const metricLabel = requestedMetric === "volume" ? "volume" : "valor";
-        growthLines.push(`• ${current.ano} vs. ${previous.ano} (${metricLabel} exato): ${valueGrowth >= 0 ? "+" : ""}${valueGrowth.toFixed(1)}%`);
+      const volumeGrowth = calculateExactGrowth(
+        { total_fob: previous.fob, total_cx9l: previous.volume },
+        { total_fob: current.fob, total_cx9l: current.volume },
+        "volume",
+      );
+      const growthParts = [
+        valueGrowth != null ? `valor FOB ${valueGrowth >= 0 ? "+" : ""}${valueGrowth.toFixed(1)}%` : null,
+        volumeGrowth != null ? `volume C9L ${volumeGrowth >= 0 ? "+" : ""}${volumeGrowth.toFixed(1)}%` : null,
+      ].filter((part): part is string => Boolean(part));
+      if (growthParts.length) {
+        growthLines.push(`• ${current.ano} vs. ${previous.ano}: ${growthParts.join("; ")}`);
+      }
+
+      // Shares are comparable only for entities present in both returned
+      // periods. This avoids calling an entity absent from a top-N result a
+      // zero-share player when it may simply have fallen below the cutoff.
+      const previousShares = new Map(
+        previous.rows.map(row => [nameOf(row), Number(row.share_pct)] as const)
+          .filter(([, share]) => Number.isFinite(share)),
+      );
+      const currentShares = new Map(
+        current.rows.map(row => [nameOf(row), Number(row.share_pct)] as const)
+          .filter(([, share]) => Number.isFinite(share)),
+      );
+      const changes = [...currentShares.entries()]
+        .filter(([name]) => previousShares.has(name))
+        .map(([name, share]) => ({
+          name,
+          change: share - previousShares.get(name)!,
+        }))
+        .filter(item => Math.abs(item.change) >= 0.05);
+      const gains = changes.filter(item => item.change > 0)
+        .sort((left, right) => right.change - left.change)
+        .slice(0, 3);
+      const losses = changes.filter(item => item.change < 0)
+        .sort((left, right) => left.change - right.change)
+        .slice(0, 3);
+      if (gains.length || losses.length) {
+        const parts = [
+          gains.length
+            ? `ganhos: ${gains.map(item => `${item.name} +${item.change.toFixed(1)} p.p.`).join(", ")}`
+            : null,
+          losses.length
+            ? `perdas: ${losses.map(item => `${item.name} ${item.change.toFixed(1)} p.p.`).join(", ")}`
+            : null,
+        ].filter((part): part is string => Boolean(part));
+        shareChangeLines.push(`• ${current.ano} vs. ${previous.ano}: ${parts.join("; ")}`);
       }
     }
   }
@@ -2736,9 +2782,12 @@ async function queryDedicatedTimeSeries(
     ? `**Evolução mensal por ${dim} (${years[0]}–${years[years.length - 1]}):**`
     : `**Evolução anual por ${dim} (${years[0]}–${years[years.length - 1]}):**`;
   const growthBlock = growthLines.length
-    ? `\n\n**Crescimento anual calculado sobre totais exatos:**\n${growthLines.join("\n")}`
+    ? `\n\n**Variação anual do mercado:**\n${growthLines.join("\n")}`
     : "";
-  return `${heading}\n${lines.join("\n\n")}${growthBlock}${nota}${notaFiltro}`;
+  const shareChangeBlock = shareChangeLines.length
+    ? `\n\n**Variação de market share entre os principais ${dim}:**\n${shareChangeLines.join("\n")}`
+    : "";
+  return `${heading}\n${lines.join("\n\n")}${growthBlock}${shareChangeBlock}${nota}${notaFiltro}`;
 }
 
 /**

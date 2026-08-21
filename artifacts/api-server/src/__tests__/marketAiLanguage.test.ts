@@ -788,6 +788,14 @@ describe("Brasil Importação — faixa FOB em dólares", () => {
     const prompt = buildSystemPrompt({ pais: "Brasil", direcao: "importacao" }, "", "market_brasil_imports");
     expect(prompt).toContain("preco_min_usd=50 e preco_max_usd=65");
   });
+
+  it("requires annual FOB and C9L totals for broad public-market evolution", () => {
+    const prompt = buildSystemPrompt({ pais: "Brasil", direcao: "importacao" }, "", "market_brasil_imports");
+    expect(prompt).toContain("EVOLUÇÃO AMPLA DO MERCADO");
+    expect(prompt).toContain("Valor FOB exato");
+    expect(prompt).toContain("Volume exato");
+    expect(prompt).toContain("países, segmentos, tipos, regiões, categorias, uvas e canais");
+  });
 });
 
 describe("Faixas livres de comércio exterior", () => {

@@ -32,3 +32,15 @@ Na apresentação de preço médio anual, mostre os valores por ano e a variaç�
 **Why:** a resposta deve ser executiva e comparável, não uma explicação técnica do pipeline.
 
 **How to apply:** mantenha o cálculo ponderado no servidor, mas apresente somente a série e o YoY; sinalize comparações que envolvem o ano parcial.
+
+Em evolução ampla do mercado por dimensões públicas (país, segmento, tipo, região, categoria, uva ou canal), mostre valor FOB e volume C9L resumidos por ano quando retornados pela agregação exata.
+
+**Why:** esses são agregados autorizados de mercado; omiti-los por uma regra genérica de sigilo empobrece a análise.
+
+**How to apply:** preserve a regra de sigilo apenas para empresa, marca, rótulo, produtor e distribuidor; não derive totais de share ou preço médio.
+
+Evoluções anuais de mercado também devem comparar valor FOB e volume C9L entre anos e destacar ganhos/perdas de share em pontos percentuais para entidades públicas presentes nos dois períodos.
+
+**Why:** listar anos isolados força o usuário a calcular as mudanças e esconde a dinâmica competitiva.
+
+**How to apply:** calcule YoY a partir dos totais exatos; compare share somente em entidades que aparecem nos dois resultados para não confundir ausência do top-N com share zero.
