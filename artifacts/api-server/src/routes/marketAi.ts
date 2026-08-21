@@ -304,6 +304,46 @@ export function canDisplayAbsoluteMetricsForDimension(dimension: string | null |
   return Boolean(dimension && ABSOLUTE_METRIC_DIMENSIONS.has(dimension));
 }
 
+/** An absolute aggregate is permitted only when every constraining dimension is public. */
+export function canDisplayAbsoluteMetricsForScope(
+  dimension: string | null | undefined,
+  filters: Array<{ dim?: string | null }> = [],
+): boolean {
+  return canDisplayAbsoluteMetricsForDimension(dimension)
+    && filters.every(filter => canDisplayAbsoluteMetricsForDimension(filter.dim));
+}
+
+/** Whether a time-series request requires exact absolute source totals. */
+export function requiresExactAbsoluteMetrics(args: { metric?: unknown; growth?: unknown }, sourceQuestion?: string): boolean {
+  return args.metric === "value" || args.metric === "volume" || args.metric === "both"
+    || Boolean(args.growth)
+    || /\b(?:valor(?:es)?|fob|cif|volume(?:s)?|quantidade|quanto\s+foi\s+(?:importado|exportado)|crescimento|cresceu|crescer|caiu|tend[eê]ncia|evolu[cç][aã]o|evoluiu|aumentou|diminuiu|varia[cç][aã]o|ano\s+a\s+ano|yoy|year[-\s]?over[-\s]?year)\b/i.test(sourceQuestion ?? "");
+}
+
+/** Explicit validated tool periods always override the broader session period. */
+export function buildExactDenominationPeriod(
+  filtros: SessionFiltros,
+  scope?: { ano?: unknown; mes?: unknown; mes_fim?: unknown },
+): { anoMin: number | null; anoMax: number | null; mesMin: number | null; mesMax: number | null } {
+  const sessionPeriod = buildPeriodFilter(filtros);
+  const year = Number(scope?.ano);
+  const month = Number(scope?.mes);
+  const monthEnd = Number(scope?.mes_fim);
+  const hasYear = Number.isInteger(year) && year >= 2000 && year <= 2100;
+  const hasMonth = Number.isInteger(month) && month >= 1 && month <= 12;
+  const hasMonthEnd = Number.isInteger(monthEnd) && monthEnd >= 1 && monthEnd <= 12;
+  return {
+    anoMin: hasYear ? year : sessionPeriod.anoMin ?? null,
+    anoMax: hasYear ? year : sessionPeriod.anoMax ?? null,
+    mesMin: hasMonth ? month : sessionPeriod.mesMin ?? null,
+    mesMax: hasMonthEnd ? monthEnd : hasMonth ? month : sessionPeriod.mesMax ?? null,
+  };
+}
+
+function confidentialAbsoluteMetricsMsg(): string {
+  return "⚠️ CONSULTA NÃO DISPONÍVEL. Totais absolutos, valores e volumes por empresas, marcas, rótulos, produtores ou distribuidores são confidenciais nesta base. Posso mostrar participação percentual ou uma dimensão de mercado permitida.";
+}
+
 /** Build session title from filtros */
 function buildSessionTitle(filtros: SessionFiltros, createdAt?: string): string {
   const parts: string[] = [];
@@ -1936,6 +1976,13 @@ const globalTools: OpenAI.Chat.ChatCompletionTool[] = [
           entities:  { type: "array", items: { type: "string" }, description: "Países de origem a acompanhar (ex: ['França', 'Itália'])" },
           top_n:     { type: "integer", description: "Se entities vazio, retorna top N países (padrão 5)" },
           pais_base: { type: "string", description: "País de análise — série das importações/exportações DESSE país por origem (ex: 'Brasil'). Nome exato do banco." },
+          ano:       { type: "integer", description: "Ano inicial ou ano específico." },
+          ano_fim:   { type: "integer", description: "Ano final, inclusive." },
+          metric:    { type: "string", enum: ["share", "price", "volume", "value", "both"], description: "Use value/volume/both quando a pergunta pedir totais absolutos." },
+          growth:    { type: "boolean", description: "Calcular crescimento percentual usando os totais exatos." },
+          filters:   { type: "array", items: { type: "object", properties: { dim: { type: "string", enum: ["pais_base", "pais_origem", "categoria_hts", "codigo_hts"] }, val: { type: "string" } }, required: ["dim", "val"] }, description: "Filtros AND do recorte." },
+          preco_min_usd: { type: "number", description: "Preço FOB mínimo exato em US$/C9L." },
+          preco_max_usd: { type: "number", description: "Preço FOB máximo exato em US$/C9L." },
         },
         required: [],
       },
@@ -2209,9 +2256,9 @@ async function dispatchTool(
       (toolName === "get_time_series" || toolName === "get_yoy_comparison" || toolName === "get_trending") &&
       DEDICATED_FILTERED_RPC[tableName]
     ) {
-      // A base global tem RPC própria de série temporal (e não tem dimensão
-      // "tipo" para o preço médio geral do caminho dedicado).
-      if (tableName === "market_global") return await queryGlobalTimeSeries(toolArgs as any, filtros);
+      // Global also uses its own per-year aggregation because it must preserve
+      // the selected IMP/EXP direction in both ranks and exact totals.
+      if (tableName === "market_global") return await queryGlobalTimeSeries(toolArgs as any, filtros, sourceQuestion);
       return await queryDedicatedTimeSeries(tableName, toolName, toolArgs, period, filtros, sourceQuestion);
     }
 
@@ -2231,7 +2278,7 @@ async function dispatchTool(
     }
 
     if (toolName === "get_global_time_series") {
-      return await queryGlobalTimeSeries(toolArgs as any, filtros);
+      return await queryGlobalTimeSeries(toolArgs as any, filtros, sourceQuestion);
     }
 
     // Other tools for Brasil standard — delegate to RPC or return placeholder
@@ -2389,6 +2436,9 @@ async function queryDedicatedTimeSeries(
     || /\b(?:por\s+m[eê]s|mensal(?:mente)?|m[eê]s\s+a\s+m[eê]s|cada\s+m[eê]s)\b/i.test(sourceQuestion ?? "");
   // Brasil: "marca" → "rotulo" (MARCA COMPLETA); "produtor" → "marca" (MARCA RELATORIO)
   const dim = normalizeDimForTable(String(args.dimension ?? args.dim ?? "tipo"), tableName);
+  if (requiresExactAbsoluteMetrics(args, sourceQuestion) && !canDisplayAbsoluteMetricsForDimension(dim)) {
+    return confidentialAbsoluteMetricsMsg();
+  }
 
   // Anos a consultar
   let anoIni = args.ano ?? args.ano_inicio ?? args.ano_base ?? args.ano_a ?? period.anoMin ?? null;
@@ -2419,6 +2469,9 @@ async function queryDedicatedTimeSeries(
   // rather than limiting the denominator to that entity (which would show
   // 100% share for its own subset).
   const scopeByDimension = new Map<string, { dim: string; val: string }>();
+  // Exact totals have a different contract: the full validated filter set,
+  // including the displayed dimension, defines the absolute market recorte.
+  const exactFiltersByDimension = new Map<string, { dim: string; val: string }>();
   const addScopeFilter = (candidate: unknown) => {
     const filter = candidate as { dim?: unknown; val?: unknown } | null;
     const initialDim = normalizeIntentDimensionForRpc(String(filter?.dim ?? ""), tableName);
@@ -2434,6 +2487,7 @@ async function queryDedicatedTimeSeries(
     const filterVal = /pais/.test(filterDim)
       ? normalizeGeoValue(normalizedValue, tableName)
       : normalizedValue;
+    exactFiltersByDimension.set(filterDim, { dim: filterDim, val: filterVal });
     if (filterDim === dim) {
       addEntity(filterVal);
       return;
@@ -2449,6 +2503,23 @@ async function queryDedicatedTimeSeries(
     .slice(0, getMarketQueryFilterLimit(tableName));
   const years: number[] = [];
   for (let y = anoIni as number; y <= (anoFim as number); y++) years.push(y);
+  const requestTotals = requiresExactAbsoluteMetrics(args, sourceQuestion);
+  if (requestTotals && entities.length > 1) {
+    return "⚠️ CONSULTA NÃO DISPONÍVEL. Para valor, volume ou crescimento exato, consulte uma entidade por vez; totais combinados não podem ser inferidos de uma lista de entidades.";
+  }
+  if (requestTotals && entities.length === 1 && !exactFiltersByDimension.has(dim)) {
+    const rawEntity = String((args.entities as unknown[] | undefined)?.[0] ?? "").trim();
+    const entityValue = /pais/.test(dim) ? normalizeGeoValue(rawEntity, tableName) : rawEntity;
+    if (entityValue) exactFiltersByDimension.set(dim, { dim, val: entityValue });
+  }
+  const exactScopeFilters = [...exactFiltersByDimension.values()]
+    .slice(0, getMarketQueryFilterLimit(tableName));
+  if (requestTotals && !canDisplayAbsoluteMetricsForScope(dim, exactScopeFilters)) {
+    return confidentialAbsoluteMetricsMsg();
+  }
+  const requestGrowth = Boolean(args.growth)
+    || /\b(?:crescimento|cresceu|crescer|caiu|tend[eê]ncia|evolu[cç][aã]o|evoluiu|aumentou|diminuiu|varia[cç][aã]o|ano\s+a\s+ano|yoy|year[-\s]?over[-\s]?year)\b/i.test(sourceQuestion ?? "");
+  const requestedMetric: "value" | "volume" = args.metric === "volume" ? "volume" : "value";
 
   const perPeriod: Array<{ ano: number; mes?: number; rows: any[]; overall: number | null; fob: number; volume: number }> = [];
   for (const ano of years) {
@@ -2495,7 +2566,7 @@ async function queryDedicatedTimeSeries(
               tableName,
               baseArgs,
               filtros,
-              scopeFilters,
+              exactScopeFilters,
             ),
           ),
         ]);
@@ -2523,13 +2594,13 @@ async function queryDedicatedTimeSeries(
         const totalsResult = await supabaseAdmin.rpc(
           "market_ai_exact_trade_totals",
           buildExactTradeTotalsRpcParams(tableName, {
-          ano,
+            ano,
             ano_fim: ano,
-          mes: periodMonthMin,
-          mes_fim: periodMonthMax,
+            mes: periodMonthMin,
+            mes_fim: periodMonthMax,
             preco_min_usd: args.preco_min_usd,
             preco_max_usd: args.preco_max_usd,
-          }, filtros, scopeFilters),
+          }, filtros, exactScopeFilters),
         );
         if (totalsResult.error) return exactTotalsUnavailableMsg(totalsResult.error);
         exactTotals = ((totalsResult.data as any[] | null) ?? [])[0] ?? null;
@@ -2556,9 +2627,6 @@ async function queryDedicatedTimeSeries(
   const nameOf = (r: any) => String(r.entity ?? "?");
   const lines: string[] = [];
   const monthLabels = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
-  const requestTotals = args.metric === "value" || args.metric === "volume"
-    || args.metric === "both"
-    || /\b(?:valor(?:es)?|fob|cif|volume(?:s)?|quantidade|quanto\s+foi\s+(?:importado|exportado))\b/i.test(sourceQuestion ?? "");
   const formatUsd = (value: number) => value >= 1_000_000
     ? `US$ ${(value / 1_000_000).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} mi`
     : `US$ ${value.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -2582,10 +2650,30 @@ async function queryDedicatedTimeSeries(
   const notaFiltro = scopeFilters.length
     ? `\n(⚠️ Recorte filtrado por ${scopeFilters.map(filter => `${filter.dim}="${filter.val}"`).join(", ")} — os share% são relativos a esse recorte, NÃO ao mercado total. Deixe isso claro ao usuário.)`
     : "";
+  const annualPeriods = perPeriod.filter(periodRow => periodRow.mes == null);
+  const growthLines: string[] = [];
+  if (requestGrowth && annualPeriods.length > 1) {
+    for (let index = 1; index < annualPeriods.length; index++) {
+      const previous = annualPeriods[index - 1];
+      const current = annualPeriods[index];
+      const valueGrowth = calculateExactGrowth(
+        { total_fob: previous.fob, total_cx9l: previous.volume },
+        { total_fob: current.fob, total_cx9l: current.volume },
+        requestedMetric,
+      );
+      if (valueGrowth != null) {
+        const metricLabel = requestedMetric === "volume" ? "volume" : "valor";
+        growthLines.push(`• ${current.ano} vs. ${previous.ano} (${metricLabel} exato): ${valueGrowth >= 0 ? "+" : ""}${valueGrowth.toFixed(1)}%`);
+      }
+    }
+  }
   const heading = monthly
     ? `**Evolução mensal por ${dim} (${years[0]}–${years[years.length - 1]}):**`
     : `**Evolução anual por ${dim} (${years[0]}–${years[years.length - 1]}):**`;
-  return `${heading}\n${lines.join("\n\n")}${nota}${notaFiltro}`;
+  const growthBlock = growthLines.length
+    ? `\n\n**Crescimento anual calculado sobre totais exatos:**\n${growthLines.join("\n")}`
+    : "";
+  return `${heading}\n${lines.join("\n\n")}${growthBlock}${nota}${notaFiltro}`;
 }
 
 /**
@@ -2597,34 +2685,60 @@ async function queryBrasilImportsDenominationAnnualValue(
   filters: Array<{ dim: string; val: string }>,
   filtros: SessionFiltros,
   metric: "value" | "volume" = "value",
+  scope?: { ano?: unknown; mes?: unknown; mes_fim?: unknown; preco_min_usd?: unknown; preco_max_usd?: unknown },
 ): Promise<string> {
   const country = filters.find(filter => filter.dim === "pais_origem");
   const namedWine = filters.find(filter => filter.dim === "rotulo" || filter.dim === "subregiao");
   if (!country || !namedWine) return unsupportedToolFilterMsg(["país de origem e rótulo ou sub-região"]);
+  if (!canDisplayAbsoluteMetricsForScope(namedWine.dim, filters)) return confidentialAbsoluteMetricsMsg();
 
-  const period = buildPeriodFilter(filtros);
+  const period = buildExactDenominationPeriod(filtros, scope);
   const PAGE = 1000;
   const MAX_ROWS = 50_000;
   const yearly = new Map<number, { fob: number; c9l: number }>();
+  const hasPriceScope = scope?.preco_min_usd != null || scope?.preco_max_usd != null;
+  const priceMin = Number(scope?.preco_min_usd);
+  const priceMax = Number(scope?.preco_max_usd);
+  if (
+    hasPriceScope
+    && (!Number.isFinite(priceMin) || !Number.isFinite(priceMax) || priceMin < 0 || priceMin > priceMax)
+  ) {
+    return "⚠️ CONSULTA NÃO DISPONÍVEL. Informe uma faixa de preço válida, com mínimo e máximo em US$/C9L.";
+  }
+  const monthNumber = (raw: unknown): number | null => {
+    const text = String(raw ?? "").toUpperCase();
+    const numeric = text.match(/(?:^|\D)(1[0-2]|0?[1-9])(?:\D|$)/)?.[1];
+    if (numeric) return Number(numeric);
+    const byName: Record<string, number> = {
+      JAN: 1, FEV: 2, FEB: 2, MAR: 3, ABR: 4, APR: 4, MAI: 5, MAY: 5,
+      JUN: 6, JUL: 7, AGO: 8, AUG: 8, SET: 9, SEP: 9, OUT: 10, OCT: 10,
+      NOV: 11, DEZ: 12, DEC: 12,
+    };
+    return Object.entries(byName).find(([token]) => new RegExp(`\\b${token}\\b`).test(text))?.[1] ?? null;
+  };
   let offset = 0;
 
   while (offset < MAX_ROWS) {
     let query: any = supabaseAdmin
       .from("market_brasil_imports" as any)
-      .select(`"ANO","FOB US$","C9L"`)
+      .select(`"ANO","MÊS","FOB US$","C9L"`)
       .order("ID", { ascending: true })
       .range(offset, offset + PAGE - 1);
 
     if (period.anoMin) query = query.gte("ANO", period.anoMin);
     if (period.anoMax) query = query.lte("ANO", period.anoMax);
     if (filtros.produtos?.length) query = query.in("DESCRICAO_NCM", filtros.produtos);
-    for (const filter of [country, namedWine]) {
-      const column = mapDimToColumn(filter.dim, "market_brasil_imports");
-      const value = filter.dim === "pais_origem"
-        ? normalizeGeoValue(filter.val, "market_brasil_imports")
-        : filter.val;
+    for (const rawFilter of filters) {
+      const normalized = normalizeBrasilImportsFilter(
+        normalizeIntentDimensionForRpc(rawFilter.dim, "market_brasil_imports"),
+        rawFilter.val,
+      );
+      const column = mapDimToColumn(normalized.dim, "market_brasil_imports");
+      const value = normalized.dim === "pais_origem"
+        ? normalizeGeoValue(normalized.val, "market_brasil_imports")
+        : normalized.val;
       if (!column) continue;
-      query = applyBrasilImportsSubregionConstraint(query, filter.dim, value, column);
+      query = applyBrasilImportsSubregionConstraint(query, normalized.dim, value, column);
     }
 
     const { data, error } = await query;
@@ -2632,9 +2746,17 @@ async function queryBrasilImportsDenominationAnnualValue(
     const rows = (data as any[] | null) ?? [];
     for (const row of rows) {
       const year = Number(row.ANO);
+      const month = monthNumber(row["MÊS"]);
       const fob = retailNum(row["FOB US$"]);
       const c9l = retailNum(row.C9L);
-      if (!Number.isInteger(year) || !Number.isFinite(fob)) continue;
+      const unitPrice = c9l > 0 ? fob / c9l : NaN;
+      if (
+        !Number.isInteger(year)
+        || !Number.isFinite(fob)
+        || (period.mesMin != null && (month == null || month < period.mesMin))
+        || (period.mesMax != null && (month == null || month > period.mesMax))
+        || (hasPriceScope && (!Number.isFinite(unitPrice) || unitPrice < priceMin || unitPrice > priceMax))
+      ) continue;
       const total = yearly.get(year) ?? { fob: 0, c9l: 0 };
       total.fob += fob;
       total.c9l += Number.isFinite(c9l) ? c9l : 0;
@@ -2673,7 +2795,12 @@ async function queryBrasilImportsDenominationAnnualValue(
       const previousMetric = metric === "volume" ? previous.c9l : previous.fob;
       const currentMetric = metric === "volume" ? current.c9l : current.fob;
       if (previousMetric <= 0) return null;
-      const pct = (currentMetric / previousMetric - 1) * 100;
+      const pct = calculateExactGrowth(
+        { total_fob: previous.fob, total_cx9l: previous.c9l },
+        { total_fob: current.fob, total_cx9l: current.c9l },
+        metric,
+      );
+      if (pct == null) return null;
       return `• ${year} vs. ${year - 1}: ${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%`;
     })
     .filter(Boolean);
@@ -2962,6 +3089,22 @@ export function buildExactTradeTotalsRpcParams(
     p_preco_max_usd: args.preco_max_usd ?? null,
     p_direcao: tableName === "market_global" ? canonicalGlobalDirection(filtros.direcao) : null,
   };
+}
+
+/**
+ * Calculates growth from the exact source-row totals returned by the totals
+ * RPC. Keeping this separate from formatting makes it difficult for a future
+ * ranking path to accidentally use rounded share or average-price values.
+ */
+export function calculateExactGrowth(
+  previous: { total_fob?: unknown; total_cx9l?: unknown },
+  current: { total_fob?: unknown; total_cx9l?: unknown },
+  metric: "value" | "volume",
+): number | null {
+  const previousValue = Number(metric === "volume" ? previous.total_cx9l : previous.total_fob);
+  const currentValue = Number(metric === "volume" ? current.total_cx9l : current.total_fob);
+  if (!Number.isFinite(previousValue) || !Number.isFinite(currentValue) || previousValue <= 0) return null;
+  return (currentValue / previousValue - 1) * 100;
 }
 
 function exactTotalsUnavailableMsg(error: unknown): string {
@@ -3775,13 +3918,38 @@ export function buildGlobalCountryTimeSeriesRpcParams(
   };
 }
 
+/** Resolves a Global series period, preferring explicit validated tool fields over session scope. */
+export function buildGlobalTimeSeriesPeriod(
+  args: { ano?: unknown; ano_inicio?: unknown; ano_base?: unknown; ano_a?: unknown; ano_fim?: unknown; ano_cmp?: unknown; ano_b?: unknown; mes?: unknown; mes_fim?: unknown },
+  filtros: SessionFiltros,
+): { anoIni: number; anoFim: number; mesMin: number | null; mesMax: number | null } {
+  const sessionPeriod = buildPeriodFilter(filtros);
+  let anoIni = args.ano ?? args.ano_inicio ?? args.ano_base ?? args.ano_a ?? sessionPeriod.anoMin ?? null;
+  let anoFim = args.ano_fim ?? args.ano_cmp ?? args.ano_b ?? sessionPeriod.anoMax ?? null;
+  const nowY = new Date().getFullYear();
+  if (!anoIni && !anoFim) { anoIni = nowY - 2; anoFim = nowY; }
+  else if (!anoIni) anoIni = Number(anoFim) - 2;
+  else if (!anoFim) anoFim = anoIni;
+  if (Number(anoFim) - Number(anoIni) > 7) anoIni = Number(anoFim) - 7;
+
+  const mesMin = args.mes == null ? sessionPeriod.mesMin ?? null : Number(args.mes);
+  const mesMax = args.mes_fim == null
+    ? (args.mes == null ? sessionPeriod.mesMax ?? mesMin : mesMin)
+    : Number(args.mes_fim);
+  return { anoIni: Number(anoIni), anoFim: Number(anoFim), mesMin, mesMax };
+}
+
 /**
  * Runs a filtered Global time series as one closed aggregation per year.
  * The legacy Global series RPC has no generic filter contract, so using it for
  * a continuation would silently turn a prior filtered ranking into a worldwide
  * series.
  */
-async function queryScopedGlobalTimeSeries(args: any, filtros: SessionFiltros): Promise<string> {
+async function queryScopedGlobalTimeSeries(
+  args: any,
+  filtros: SessionFiltros,
+  sourceQuestion?: string,
+): Promise<string> {
   const requestedDim = normalizeIntentDimensionForRpc(String(args.dimension ?? "pais_origem"), "market_global");
   const dimension = ["pais_base", "pais_origem", "categoria_hts", "codigo_hts"].includes(requestedDim)
     ? requestedDim
@@ -3794,18 +3962,21 @@ async function queryScopedGlobalTimeSeries(args: any, filtros: SessionFiltros): 
     if (!entities.includes(entity)) entities.push(entity);
   };
   const filtersByDimension = new Map<string, { dim: string; val: string }>();
+  const exactFiltersByDimension = new Map<string, { dim: string; val: string }>();
   for (const candidate of Array.isArray(args.filters) ? args.filters : []) {
     const filter = candidate as { dim?: unknown; val?: unknown };
     const dim = normalizeIntentDimensionForRpc(String(filter.dim ?? ""), "market_global");
     const val = String(filter.val ?? "").trim();
     if (!dim || !val) continue;
+    const normalizedVal = /pais/.test(dim) ? normalizeGeoValue(val, "market_global") : val;
+    exactFiltersByDimension.set(dim, { dim, val: normalizedVal });
     if (dim === dimension) {
       addEntity(val);
       continue;
     }
     filtersByDimension.set(dim, {
       dim,
-      val: /pais/.test(dim) ? normalizeGeoValue(val, "market_global") : val,
+      val: normalizedVal,
     });
   }
   const scopeFilters = [...filtersByDimension.values()];
@@ -3818,24 +3989,33 @@ async function queryScopedGlobalTimeSeries(args: any, filtros: SessionFiltros): 
     }
   }
 
-  let anoIni = args.ano ?? args.ano_inicio ?? args.ano_base ?? args.ano_a ?? null;
-  let anoFim = args.ano_fim ?? args.ano_cmp ?? args.ano_b ?? null;
-  const nowY = new Date().getFullYear();
-  if (!anoIni && !anoFim) { anoIni = nowY - 2; anoFim = nowY; }
-  else if (!anoIni) anoIni = Number(anoFim) - 2;
-  else if (!anoFim) anoFim = anoIni;
-  if (Number(anoFim) - Number(anoIni) > 7) anoIni = Number(anoFim) - 7;
+  const { anoIni, anoFim, mesMin, mesMax } = buildGlobalTimeSeriesPeriod(args, filtros);
 
-  const lines: string[] = [];
+  const periods: Array<{ ano: number; rows: any[]; fob: number; volume: number }> = [];
   const topN = Math.min(Math.max(Number(args.top_n) || 5, 1), 50);
+  const requestTotals = args.metric === "value" || args.metric === "volume"
+    || args.metric === "both"
+    || /\b(?:valor(?:es)?|fob|cif|volume(?:s)?|quantidade|quanto\s+foi\s+(?:importado|exportado))\b/i.test(sourceQuestion ?? "");
+  const requestGrowth = Boolean(args.growth)
+    || /\b(?:crescimento|cresceu|crescer|caiu|tend[eê]ncia|evolu[cç][aã]o|evoluiu|aumentou|diminuiu|varia[cç][aã]o|ano\s+a\s+ano|yoy|year[-\s]?over[-\s]?year)\b/i.test(sourceQuestion ?? "");
+  const needsExactEntityScope = requestTotals || requestGrowth;
+  if (needsExactEntityScope && entities.length > 1) {
+    return "⚠️ CONSULTA NÃO DISPONÍVEL. Para valor, volume ou crescimento exato, consulte uma entidade por vez; totais combinados não podem ser inferidos de uma lista de entidades.";
+  }
+  if (needsExactEntityScope && entities.length === 1 && !exactFiltersByDimension.has(dimension)) {
+    const rawEntity = String((args.entities as unknown[] | undefined)?.[0] ?? "").trim();
+    const entityValue = /pais/.test(dimension) ? normalizeGeoValue(rawEntity, "market_global") : rawEntity;
+    if (entityValue) exactFiltersByDimension.set(dimension, { dim: dimension, val: entityValue });
+  }
+  const exactScopeFilters = [...exactFiltersByDimension.values()];
   for (let ano = Number(anoIni); ano <= Number(anoFim); ano++) {
     const periodArgs = {
       ...args,
       dimension,
       ano,
       ano_fim: ano,
-      mes: null,
-      mes_fim: null,
+      mes: mesMin,
+      mes_fim: mesMax,
       top_n: topN,
       filters: scopeFilters,
     };
@@ -3849,95 +4029,100 @@ async function queryScopedGlobalTimeSeries(args: any, filtros: SessionFiltros): 
         buildGlobalRankingRpcParams(periodArgs, filtros).params,
       );
     if (result.error) return toolFailureMsg(result.error.message);
+    const totalsResult = await supabaseAdmin.rpc(
+      "market_ai_exact_trade_totals",
+      buildExactTradeTotalsRpcParams("market_global", periodArgs, filtros, exactScopeFilters),
+    );
+    if (totalsResult.error) return exactTotalsUnavailableMsg(totalsResult.error);
+    const totals = ((totalsResult.data as any[] | null) ?? [])[0] as
+      | { total_fob?: unknown; total_cx9l?: unknown }
+      | undefined;
+    const fob = Number(totals?.total_fob);
+    const volume = Number(totals?.total_cx9l);
+    if (!Number.isFinite(fob) || !Number.isFinite(volume)) {
+      return "⚠️ CONSULTA NÃO DISPONÍVEL. A agregação direta não retornou totais absolutos válidos. Não estime valor ou volume.";
+    }
     const rows = /pais/.test(dimension)
       ? mergeCountryRows((result.data as any[]) ?? [])
       : ((result.data as any[]) ?? []);
+    periods.push({ ano, rows, fob, volume });
+  }
+  if (periods.every(period => period.rows.length === 0)) return emptyResultMsg();
+  const requestedMetric: "value" | "volume" = args.metric === "volume" ? "volume" : "value";
+  const formatUsd = (value: number) => value >= 1_000_000
+    ? `US$ ${(value / 1_000_000).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} mi`
+    : `US$ ${value.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const lines = periods.map(({ ano, rows, fob, volume }) => {
     const shown = entities.length
       ? rows.filter(row => entities.some(entity => String(row.entity ?? "").toLowerCase().includes(entity)))
       : rows.slice(0, topN);
-    if (!shown.length) {
-      lines.push(`**${ano}:** sem registros.`);
-      continue;
+    const ranking = shown.length
+      ? shown.map(row =>
+        `• ${row.entity ?? "?"}: ${Number(row.share_pct ?? 0).toFixed(1)}% share${
+          row.avg_price_c9l != null ? `, preço médio US$ ${Number(row.avg_price_c9l).toFixed(1)}/cx9L` : ""
+        }`
+      ).join("\n")
+      : "sem registros.";
+    const totals = requestTotals || requestGrowth
+      ? `\n• Valor FOB exato: ${formatUsd(fob)}\n• Volume exato: ${volume.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} C9L`
+      : "";
+    return `**${ano}:**${totals}\n${ranking}`;
+  });
+  const growthLines: string[] = [];
+  if (requestGrowth && periods.length > 1) {
+    for (let index = 1; index < periods.length; index++) {
+      const previous = periods[index - 1];
+      const current = periods[index];
+      const growth = calculateExactGrowth(
+        { total_fob: previous.fob, total_cx9l: previous.volume },
+        { total_fob: current.fob, total_cx9l: current.volume },
+        requestedMetric,
+      );
+      if (growth != null) {
+        const metricLabel = requestedMetric === "volume" ? "volume" : "valor";
+        growthLines.push(`• ${current.ano} vs. ${previous.ano} (${metricLabel} exato): ${growth >= 0 ? "+" : ""}${growth.toFixed(1)}%`);
+      }
     }
-    lines.push(`**${ano}:**\n${shown.map(row =>
-      `• ${row.entity ?? "?"}: ${Number(row.share_pct ?? 0).toFixed(1)}% share${
-        row.avg_price_c9l != null ? `, preço médio US$ ${Number(row.avg_price_c9l).toFixed(1)}/cx9L` : ""
-      }`
-    ).join("\n")}`);
   }
-  if (!lines.some(line => !line.includes("sem registros"))) return emptyResultMsg();
   const note = scopeFilters.length
     ? `\n(share% relativo ao recorte filtrado por ${scopeFilters.map(filter => `${filter.dim}="${filter.val}"`).join(", ")})`
     : "";
-  return `**Evolução anual por ${dimension} (${anoIni}–${anoFim}):**${note}\n\n${lines.join("\n\n")}`;
+  const growthBlock = growthLines.length
+    ? `\n\n**Crescimento anual calculado sobre totais exatos:**\n${growthLines.join("\n")}`
+    : "";
+  return `**Evolução anual por ${dimension} (${anoIni}–${anoFim}):**${note}\n\n${lines.join("\n\n")}${growthBlock}`;
 }
 
-async function queryGlobalTimeSeries(args: any, filtros: SessionFiltros): Promise<string> {
-  if (
-    (Array.isArray(args.filters) && args.filters.length > 0)
-    || args.preco_min_usd != null
-    || args.preco_max_usd != null
-  ) {
-    return queryScopedGlobalTimeSeries(args, filtros);
-  }
-  // "Importações do país X ao longo dos anos": a RPC de série global não
-  // filtra por país-base, então monta a série chamando a RPC filtrada ano a
-  // ano (origens fundidas por idioma via mergeCountryRows).
+export function resolveGlobalTimeSeriesMarketScope(args: {
+  pais_base?: unknown;
+  filter_dim?: unknown;
+  filter_val?: unknown;
+  entities?: unknown;
+}): { paisBase?: string; entities: string[] } {
   let paisBase = args.pais_base ?? (args.filter_dim === "pais_base" ? args.filter_val : undefined);
-  // Rede de segurança: o modelo às vezes pede entities=["Brasil"] querendo o
-  // MERCADO brasileiro (Brasil quase não é origem — share ~0). Trata como pais_base.
-  if (!paisBase && Array.isArray(args.entities) && args.entities.length === 1) {
-    const MERCADOS = new Set(["brasil", "estados unidos", "eua", "reino unido", "japão", "japao", "canadá", "canada", "méxico", "mexico", "colômbia", "colombia", "peru", "panamá", "panama"]);
-    if (MERCADOS.has(String(args.entities[0]).trim().toLowerCase())) paisBase = args.entities[0];
-  }
-  if (paisBase) {
-    const nowY = new Date().getFullYear();
-    const years = [nowY - 2, nowY - 1, nowY];
-    const lines: string[] = [];
-    for (const ano of years) {
-      const { data, error } = await supabaseAdmin.rpc(
-        "market_global_filtered",
-        buildGlobalCountryTimeSeriesRpcParams(ano, paisBase, args, filtros),
-      );
-      if (error) return toolFailureMsg(error.message);
-      const merged = mergeCountryRows((data as any[]) ?? []).slice(0, args.top_n ?? 5);
-      if (!merged.length) { lines.push(`**${ano}:** sem registros.`); continue; }
-      lines.push(`**${ano}:**\n` + merged.map((r: any) =>
-        `• ${r.entity}: ${Number(r.share_pct ?? 0).toFixed(1)}% share`).join("\n"));
+  const entities = Array.isArray(args.entities) ? args.entities.map(entity => String(entity)) : [];
+  // Some model calls use entities=["Brasil"] for a country market. Convert
+  // that to a scope filter so the exact denominator is the Brazilian market.
+  if (!paisBase && entities.length === 1) {
+    const mercados = new Set(["brasil", "estados unidos", "eua", "reino unido", "japão", "japao", "canadá", "canada", "méxico", "mexico", "colômbia", "colombia", "peru", "panamá", "panama"]);
+    if (mercados.has(entities[0].trim().toLowerCase())) {
+      return { paisBase: entities[0], entities: [] };
     }
-    if (!lines.some(l => !l.includes("sem registros"))) return emptyResultMsg();
-    return `**Evolução anual das origens — mercado ${paisBase} (${years[0]}–${years[years.length - 1]}):**\n(share% relativo ao total importado por ${paisBase} no ano)\n\n${lines.join("\n\n")}`;
   }
+  return { paisBase: paisBase == null ? undefined : String(paisBase), entities };
+}
 
-  const params: Record<string, unknown> = {};
-  const globalDirection = canonicalGlobalDirection(filtros.direcao);
-  if (globalDirection) params.p_direcao = globalDirection;
-  if (args.entities?.length) params.p_entities = args.entities;
-  if (args.top_n)         params.p_top_n   = args.top_n;
-
-  const { data, error } = await supabaseAdmin.rpc("market_global_time_series", params);
-  if (error) return toolFailureMsg(error.message);
-  if (!data || (data as any[]).length === 0) return "Sem dados de série temporal global.";
-
-  // Funde variantes de idioma do mesmo país (França/France) dentro de cada ano
-  const byYear = new Map<string, any[]>();
-  for (const r of data as any[]) {
-    const ano = String(r.ano ?? r.ANO ?? "?");
-    if (!byYear.has(ano)) byYear.set(ano, []);
-    byYear.get(ano)!.push({ ...r, entity: r.pais_origem ?? r["País de Origem"] ?? r.entity ?? "?" });
-  }
-  const rows: any[] = [];
-  for (const [ano, yearRows] of byYear) {
-    for (const m of mergeCountryRows(yearRows)) rows.push({ ...m, ano });
-  }
-  const lines = rows.slice(0, 25).map((r: any) => {
-    const entity = r.entity ?? "?";
-    const ano    = r.ano ?? "?";
-    const share  = r.share_pct != null ? `${Number(r.share_pct).toFixed(1)}%` : "";
-    const price  = r.preco_medio_usd != null ? ` | US$ ${Number(r.preco_medio_usd).toFixed(2)}/C9L` : "";
-    return `${ano} — ${entity}${share ? `: ${share}` : ""}${price}`;
-  });
-  return `**Série temporal global:**\n${lines.join("\n")}`;
+async function queryGlobalTimeSeries(
+  args: any,
+  filtros: SessionFiltros,
+  sourceQuestion?: string,
+): Promise<string> {
+  const { paisBase, entities } = resolveGlobalTimeSeriesMarketScope(args);
+  const filters = [
+    ...(Array.isArray(args.filters) ? args.filters : []),
+    ...(paisBase ? [{ dim: "pais_base", val: paisBase }] : []),
+  ];
+  return queryScopedGlobalTimeSeries({ ...args, entities, filters }, filtros, sourceQuestion);
 }
 
 async function queryGlobalLastPeriod(): Promise<string> {
@@ -4278,6 +4463,7 @@ function mapDimToColumn(dim: string, tableName: string): string | null {
     rotulo:         isBrasil ? "MARCA COMPLETA"        : "marca_completa",
     produtor:       isBrasil ? "MARCA RELATORIO"       : "marca_completa",
     tipo:           PRODUCT_COLUMN[tableName]          ?? "tipo",
+    descricao_ncm:   isBrasil ? "DESCRICAO_NCM"        : "tipo",
     pais_origem:    isBrasil ? "PAIS ORIGEM"           : "pais_de_origem",
     importador:     "IMPORTADOR",
     exportador:     "Exportador",
@@ -5217,11 +5403,15 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         );
       const denominationVolumeSeries = denominationYearSeries
         && (Boolean(denominationVolumeFollowUpIntent) || isBrasilImportsDenominationVolumeQuestion(question));
-      const toolResult = denominationYearSeries
+      const denominationDimension = exactDimensions[0];
+      const toolResult = denominationYearSeries && !canDisplayAbsoluteMetricsForDimension(denominationDimension)
+        ? confidentialAbsoluteMetricsMsg()
+        : denominationYearSeries
         ? await queryBrasilImportsDenominationAnnualValue(
           exactIntent.filters,
           filtros,
           denominationVolumeSeries ? "volume" : "value",
+          exactIntent,
         )
         : (await Promise.all(exactToolArgs.map(async (exactArgs, index) => {
           const dimension = String(exactArgs.dimension);

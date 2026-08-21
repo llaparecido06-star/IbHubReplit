@@ -35,7 +35,10 @@ import {
   buildExactTradePriceRangeRpcParams,
   buildGlobalRankingRpcParams,
   buildGlobalCountryTimeSeriesRpcParams,
+  buildGlobalTimeSeriesPeriod,
+  resolveGlobalTimeSeriesMarketScope,
   buildDedicatedTimeSeriesRpcParams,
+  calculateExactGrowth,
   canonicalGlobalDirection,
   isGlobalFilteredRpcUnavailable,
   buildBrasilImportsFilteredRpcParams,
@@ -50,6 +53,9 @@ import {
   normalizeBrasilImportsLabelAlias,
   normalizeGeoValue,
   canDisplayAbsoluteMetricsForDimension,
+  canDisplayAbsoluteMetricsForScope,
+  requiresExactAbsoluteMetrics,
+  buildExactDenominationPeriod,
   attachExplicitBrasilImportsCountryFilter,
   applyRetailQuestionConstraints,
   aggregateRetailRowsByEan,
@@ -260,6 +266,60 @@ describe("Brasil Importação — listagem de regiões", () => {
     expect(buildIntentInterpreterPrompt("market_brasil_imports")).toContain(
       '"Quais são as regiões de Portugal?" → dimension="regiao"',
     );
+  });
+});
+
+describe("totais exatos e crescimento", () => {
+  it("calculates value and volume growth only from exact source totals", () => {
+    expect(calculateExactGrowth(
+      { total_fob: "100.005", total_cx9l: "10.005" },
+      { total_fob: "110.005", total_cx9l: "12.005" },
+      "value",
+    )).toBeCloseTo(9.9995, 4);
+    expect(calculateExactGrowth(
+      { total_fob: "100.005", total_cx9l: "10.005" },
+      { total_fob: "110.005", total_cx9l: "12.005" },
+      "volume",
+    )).toBeCloseTo(19.9900, 4);
+    expect(calculateExactGrowth({ total_fob: 0 }, { total_fob: 10 }, "value")).toBeNull();
+  });
+
+  it("requires exact totals for value, volume, and growth but not a share-only request", () => {
+    expect(requiresExactAbsoluteMetrics({ metric: "value" })).toBe(true);
+    expect(requiresExactAbsoluteMetrics({ metric: "volume" })).toBe(true);
+    expect(requiresExactAbsoluteMetrics({ growth: true })).toBe(true);
+    expect(requiresExactAbsoluteMetrics({}, "Qual foi o crescimento anual?")).toBe(true);
+    expect(requiresExactAbsoluteMetrics({ metric: "share" }, "Mostre o share anual.")).toBe(false);
+  });
+
+  it("rejects an absolute market total constrained by a confidential dimension", () => {
+    expect(canDisplayAbsoluteMetricsForScope("pais_origem", [
+      { dim: "marca" },
+    ])).toBe(false);
+    expect(canDisplayAbsoluteMetricsForScope("pais_origem", [
+      { dim: "categoria_hts" },
+    ])).toBe(true);
+  });
+
+  it("uses a validated denomination year and month instead of a broader session period", () => {
+    expect(buildExactDenominationPeriod(
+      { periodo: "2021–2025" } as any,
+      { ano: 2024, mes: 3, mes_fim: 7 },
+    )).toEqual({ anoMin: 2024, anoMax: 2024, mesMin: 3, mesMax: 7 });
+  });
+
+  it("uses the Global session year and month scope when tools omit a period", () => {
+    expect(buildGlobalTimeSeriesPeriod(
+      {},
+      { periodoConfig: { anoInicio: 2021, anoFim: 2023, mesMin: 3, mesMax: 9 } } as any,
+    )).toEqual({ anoIni: 2021, anoFim: 2023, mesMin: 3, mesMax: 9 });
+  });
+
+  it("treats a market-name entity as country scope, not a supplier to display", () => {
+    expect(resolveGlobalTimeSeriesMarketScope({ entities: ["Brasil"] })).toEqual({
+      paisBase: "Brasil",
+      entities: [],
+    });
   });
 });
 

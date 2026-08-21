@@ -198,6 +198,56 @@ describe("filtered RPC executable-dimension contract", () => {
     });
   });
 
+  it("preserves Global direction, category, price, and period in exact totals", () => {
+    expect(buildExactTradeTotalsRpcParams(
+      "market_global",
+      { ano: 2024, ano_fim: 2025, mes: 3, mes_fim: 9, preco_min_usd: 25, preco_max_usd: 80 },
+      { direcao: "exportacao" } as any,
+      [
+        { dim: "pais_base", val: "BRASIL" },
+        { dim: "categoria_hts", val: "ESPUMANTES" },
+      ],
+    )).toEqual({
+      p_base: "market_global",
+      p_ano_inicio: 2024,
+      p_ano_fim: 2025,
+      p_mes_min: 3,
+      p_mes_max: 9,
+      p_filters: [
+        { dim: "pais_base", val: "BRASIL" },
+        { dim: "categoria_hts", val: "ESPUMANTES" },
+      ],
+      p_produtos: null,
+      p_preco_min_usd: 25,
+      p_preco_max_usd: 80,
+      p_direcao: "EXPORTACAO",
+    });
+  });
+
+  it("treats a displayed entity as an exact-total scope filter", () => {
+    expect(buildExactTradeTotalsRpcParams(
+      "IMP_COLOMBIA",
+      { ano: 2025 },
+      {} as any,
+      [{ dim: "pais_origem", val: "FRANÇA" }],
+    )).toMatchObject({
+      p_base: "IMP_COLOMBIA",
+      p_ano_inicio: 2025,
+      p_ano_fim: 2025,
+      p_filters: [{ dim: "pais_origem", val: "FRANÇA" }],
+    });
+    expect(buildExactTradeTotalsRpcParams(
+      "market_global",
+      { ano: 2025 },
+      { direcao: "importacao" } as any,
+      [{ dim: "pais_origem", val: "FRANÇA" }],
+    )).toMatchObject({
+      p_base: "market_global",
+      p_direcao: "IMPORTACAO",
+      p_filters: [{ dim: "pais_origem", val: "FRANÇA" }],
+    });
+  });
+
   it("preserves a requested month range in dedicated ranking payloads", () => {
     expect(buildDedicatedTimeSeriesRpcParams("EXP_CHILE", {
       dimension: "tipo",
