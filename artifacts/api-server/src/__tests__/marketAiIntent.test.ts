@@ -11,12 +11,15 @@ import {
   inferBrasilImportsKnownLabelDistributorIntent,
   inferBrasilImportsMultipleRankingIntent,
   inferBrasilImportsNcmRankingIntent,
+  inferBrasilImportsCountryOfOriginRankingIntent,
+  inferBrasilImportsImporterRankingIntent,
   buildValidatedToolArgs,
   extractRequestedUsdPriceRange,
   formatIntentConfirmation,
   getSupportedIntentDimensions,
   mergeMarketQueryIntentWithPrevious,
   normalizeIntentDimensionForRpc,
+  normalizeStructuredPeriodFilters,
   normalizeBrasilImportsFilter,
   normalizeBrasilImportsTypeFilterValue,
   parseStoredValidatedRankingIntent,
@@ -179,7 +182,7 @@ describe("validateMarketQueryIntent", () => {
     const question = "Quais os NCM de Chianti e detalhe as marcas e distribuidores de vinhos tintos italianos?";
     const inferred = inferBrasilImportsMultipleRankingIntent(question);
     expect(inferred).toMatchObject({
-      dimensions: ["descricao_ncm", "marca", "distribuidor"],
+      dimensions: ["descricao_ncm", "produtor", "distribuidor"],
       filters: [
         { dim: "pais_origem", val: "ITÁLIA" },
         { dim: "subregiao", val: "CHIANTI" },
@@ -206,11 +209,11 @@ describe("validateMarketQueryIntent", () => {
     const result = validateMarketQueryIntent(freshScope, "market_brasil_imports");
     expect(result.status).toBe("ready");
     if (result.status !== "ready") return;
-    expect(result.intent.dimensions).toEqual(["descricao_ncm", "marca", "distribuidor"]);
+    expect(result.intent.dimensions).toEqual(["descricao_ncm", "produtor", "distribuidor"]);
     expect(buildValidatedToolArgsForEachDimension(result.intent, "market_brasil_imports"))
       .toEqual([
         expect.objectContaining({ dimension: "descricao_ncm", filters: inferred!.filters }),
-        expect.objectContaining({ dimension: "marca", filters: inferred!.filters }),
+        expect.objectContaining({ dimension: "produtor", filters: inferred!.filters }),
         expect.objectContaining({ dimension: "distribuidor", filters: inferred!.filters }),
       ]);
   });
@@ -236,7 +239,7 @@ describe("validateMarketQueryIntent", () => {
       "Distribuidores, NCM e marcas de Chianti tinto",
     );
 
-    expect(inferred?.dimensions).toEqual(["distribuidor", "descricao_ncm", "marca"]);
+    expect(inferred?.dimensions).toEqual(["distribuidor", "descricao_ncm", "produtor"]);
   });
 
   it("accepts six result dimensions and six shared filters without mixing their roles", () => {
@@ -328,7 +331,7 @@ describe("validateMarketQueryIntent", () => {
     expect(normalizeIntentDimensionForRpc("produtor", "market_brasil_imports")).toBe("marca");
   });
 
-  it("keeps commercial brands distinct from consumer labels in Brasil Importação", () => {
+  it("categorizes Brasil Importação MARCA as PRODUTOR while keeping labels separate", () => {
     const result = validateMarketQueryIntent(ranking({
       dimension: "marca",
       filters: [{ dim: "tipo", val: "TINTO" }],
@@ -336,7 +339,7 @@ describe("validateMarketQueryIntent", () => {
 
     expect(result).toMatchObject({
       status: "ready",
-      intent: { dimension: "marca", filters: [{ dim: "tipo", val: "TINTO" }] },
+      intent: { dimension: "produtor", filters: [{ dim: "tipo", val: "TINTO" }] },
     });
     expect(normalizeIntentDimensionForRpc("marca", "market_brasil_imports")).toBe("marca");
   });
@@ -347,7 +350,7 @@ describe("validateMarketQueryIntent", () => {
       filters: [{ dim: "subregiao", val: "CHABLIS" }],
     }), "marcas, branco, chablis");
     expect(result).toMatchObject({
-      dimension: "marca",
+      dimension: "produtor",
       filters: [
         { dim: "subregiao", val: "CHABLIS" },
         { dim: "tipo", val: "BRANCO" },
@@ -468,7 +471,7 @@ describe("validateMarketQueryIntent", () => {
     expect(result).toMatchObject({
       status: "ready",
       intent: {
-        dimension: "marca",
+        dimension: "produtor",
         filters: [
           { dim: "pais_origem", val: "ESPANHA" },
           { dim: "descricao_ncm", val: "ESPUMANTES" },
@@ -485,7 +488,7 @@ describe("validateMarketQueryIntent", () => {
     expect(result).toMatchObject({
       status: "ready",
       intent: {
-        dimension: "marca",
+        dimension: "produtor",
         filters: [{ dim: "tipo_espumantes", val: "BRUT" }],
       },
     });
@@ -527,7 +530,7 @@ describe("validateMarketQueryIntent", () => {
       "Quais as top 10 marcas de vinho tinto?",
     );
     expect(corrected).toMatchObject({
-      dimension: "marca",
+      dimension: "produtor",
       filters: [{ dim: "tipo", val: "TINTO" }],
     });
   });
@@ -692,6 +695,87 @@ describe("deterministic follow-up merging", () => {
     preco_min_usd: 53,
     preco_max_usd: 61,
   };
+
+  it("lists countries of origin without keeping a circular inherited country filter", () => {
+    const inferred = inferBrasilImportsCountryOfOriginRankingIntent("E os países de origem?");
+    expect(inferred).toMatchObject({
+      dimension: "pais_origem",
+      dimensions: ["pais_origem"],
+      follow_up: true,
+      remove_filter_dimensions: ["pais_origem"],
+    });
+
+    const merged = mergeMarketQueryIntentWithPrevious(
+      inferred!,
+      previous,
+      "E os países de origem?",
+      "market_brasil_imports",
+    );
+    const result = validateMarketQueryIntent(merged, "market_brasil_imports");
+
+    expect(result).toMatchObject({
+      status: "ready",
+      intent: {
+        dimension: "pais_origem",
+        filters: [
+          { dim: "produtor", val: "Catena Zapata" },
+          { dim: "tipo", val: "TINTO" },
+        ],
+        ano: 2024,
+      },
+    });
+  });
+
+  it("changes a validated scope to importer ranking while retaining its period", () => {
+    const inferred = inferBrasilImportsImporterRankingIntent("E como ficou o ranking de importadores?");
+    expect(inferred).toMatchObject({
+      dimension: "distribuidor",
+      dimensions: ["distribuidor"],
+      follow_up: true,
+      remove_filter_dimensions: ["distribuidor"],
+    });
+
+    const merged = mergeMarketQueryIntentWithPrevious(
+      inferred!,
+      previous,
+      "E como ficou o ranking de importadores?",
+      "market_brasil_imports",
+    );
+    const result = validateMarketQueryIntent(merged, "market_brasil_imports");
+    expect(result).toMatchObject({
+      status: "ready",
+      intent: {
+        dimension: "distribuidor",
+        filters: [
+          { dim: "pais_origem", val: "Argentina" },
+          { dim: "produtor", val: "Catena Zapata" },
+          { dim: "tipo", val: "TINTO" },
+        ],
+        ano: 2024,
+      },
+    });
+  });
+
+  it("moves model-returned year and month filters into period fields", () => {
+    const repaired = normalizeStructuredPeriodFilters(ranking({
+      dimension: "distribuidor",
+      filters: [
+        { dim: "ano", val: "2026" },
+        { dim: "mes", val: "1" },
+        { dim: "mes_fim", val: "6" },
+      ],
+    }));
+    expect(repaired).toMatchObject({
+      filters: [],
+      ano: 2026,
+      mes: 1,
+      mes_fim: 6,
+    });
+    expect(validateMarketQueryIntent(repaired, "market_brasil_imports")).toMatchObject({
+      status: "ready",
+      intent: { dimension: "distribuidor", ano: 2026, mes: 1, mes_fim: 6 },
+    });
+  });
 
   it("overrides only the filter mentioned in the follow-up", () => {
     const merged = mergeMarketQueryIntentWithPrevious(ranking({
@@ -870,7 +954,7 @@ describe("deterministic follow-up merging", () => {
     const previousMulti: ValidatedRankingIntent = {
       action: "ranking",
       dimension: "descricao_ncm",
-      dimensions: ["descricao_ncm", "marca", "distribuidor"],
+      dimensions: ["descricao_ncm", "produtor", "distribuidor"],
       filters: [{ dim: "pais_origem", val: "ITÁLIA" }, { dim: "tipo", val: "TINTO" }],
       rank_by: "value",
       top_n: 10,
@@ -886,7 +970,7 @@ describe("deterministic follow-up merging", () => {
     expect(result).toMatchObject({
       status: "ready",
       intent: {
-        dimensions: ["descricao_ncm", "marca", "distribuidor"],
+        dimensions: ["descricao_ncm", "produtor", "distribuidor"],
         filters: previousMulti.filters,
         ano: 2025,
       },

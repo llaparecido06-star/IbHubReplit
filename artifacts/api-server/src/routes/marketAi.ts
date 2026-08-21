@@ -43,15 +43,18 @@ import {
   enforceBrasilImportsWineCategoryAndColorIntent,
   inferBrasilImportsColorFollowUpIntent,
   inferBrasilImportsChampagneRankingIntent,
+  inferBrasilImportsImporterRankingIntent,
   inferBrasilImportsKnownLabelDistributorIntent,
   inferBrasilImportsMultipleRankingIntent,
   inferBrasilImportsPortfolioIntent,
   inferBrasilImportsNcmRankingIntent,
+  inferBrasilImportsCountryOfOriginRankingIntent,
   formatIntentConfirmation,
   getMarketQueryFilterLimit,
   getSupportedIntentDimensions,
   mergeMarketQueryIntentWithPrevious,
   normalizeIntentDimensionForRpc,
+  normalizeStructuredPeriodFilters,
   normalizeBrasilImportsFilter,
   normalizeMarketProductSelection,
   parseStoredValidatedRankingIntent,
@@ -4687,8 +4690,10 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             ?? inferBrasilImportsChampagneRankingIntent(question)
             ?? (previousIntent ? inferBrasilImportsColorFollowUpIntent(question) : null)
             ?? inferBrasilImportsKnownLabelDistributorIntent(question)
+            ?? (previousIntent ? inferBrasilImportsImporterRankingIntent(question) : null)
             ?? inferBrasilImportsMultipleRankingIntent(question)
             ?? inferBrasilImportsNcmRankingIntent(question)
+            ?? inferBrasilImportsCountryOfOriginRankingIntent(question)
             ?? inferBrasilImportsWineRegionRankingIntent(question)
             ?? inferBrasilImportsRegionListingIntent(question)
           : null;
@@ -4704,6 +4709,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
               : { action: "other" };
           }
         }
+        rawIntent = normalizeStructuredPeriodFilters(rawIntent);
 
       const mergedIntent = mergeMarketQueryIntentWithPrevious(
         tableName === "market_brasil_imports"

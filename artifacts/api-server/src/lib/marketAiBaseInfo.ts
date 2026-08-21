@@ -127,8 +127,8 @@ export interface BaseProfile {
 export const BASE_PROFILE: Record<string, BaseProfile> = {
   market_brasil_imports: {
     descricao: "Importações de vinhos, espumantes e champagnes. Fonte Ideal.BI.",
-    dimensoes: ["ano", "mês", "NCM (descrição)", "país de origem", "continente", "marca", "uva", "tipo", "região", "subregião", "segmentação de preço (FOB/C9L)", "provável distribuidor", "tipo de espumante"],
-    queryDimensions: ["marca", "rotulo", "produtor", "distribuidor", "pais_origem", "distribuicao", "tipo", "descricao_ncm", "segmento", "seg", "uva", "regiao", "subregiao", "continente", "tipo_espumantes", "formato_garrafa"],
+    dimensoes: ["ano", "mês", "NCM (descrição)", "país de origem", "continente", "produtor", "uva", "tipo", "região", "subregião", "segmentação de preço (FOB/C9L)", "provável distribuidor", "tipo de espumante"],
+    queryDimensions: ["produtor", "rotulo", "distribuidor", "pais_origem", "distribuicao", "tipo", "descricao_ncm", "segmento", "seg", "uva", "regiao", "subregiao", "continente", "tipo_espumantes", "formato_garrafa"],
     metricas: ["FOB US$", "caixas equivalentes de 9 litros (C9L)", "garrafas", "litros", "preço médio US$/C9L"],
     exemplos: [
       "Quais os principais países de origem por market share?",

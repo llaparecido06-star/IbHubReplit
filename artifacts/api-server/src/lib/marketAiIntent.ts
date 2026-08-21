@@ -341,6 +341,7 @@ function normalizeDim(raw: unknown, tableName: string, kind: "ranking" | "filter
   }
 
   if (tableName === "market_brasil_imports") {
+    if (dim === "marca") return "produtor";
     if (dim === "importador") return "distribuidor";
     if (dim === "produto") return "descricao_ncm";
   } else {
@@ -606,11 +607,12 @@ export function enforceBrasilImportsBrandRankingIntent(
     });
   }
   const dimensions = raw.dimensions?.length
-    ? raw.dimensions.map(dimension =>
-      normalizeDim(dimension, "market_brasil_imports", "ranking") === "rotulo" ? "marca" : dimension,
-    )
+    ? raw.dimensions.map(dimension => {
+      const normalizedDimension = normalizeDim(dimension, "market_brasil_imports", "ranking");
+      return normalizedDimension === "rotulo" ? "produtor" : normalizedDimension;
+    })
     : undefined;
-  return { ...raw, dimension: dimensions?.[0] ?? "marca", dimensions, filters };
+  return { ...raw, dimension: dimensions?.[0] ?? "produtor", dimensions, filters };
 }
 
 /**
@@ -743,6 +745,42 @@ export function inferBrasilImportsKnownLabelDistributorIntent(question: string):
 }
 
 /**
+ * A generic importer/distributor ranking is a follow-up dimension change. When
+ * a validated scope already exists, remove only an inherited distributor
+ * filter; the product, geography, type and period remain active.
+ */
+export function inferBrasilImportsImporterRankingIntent(question: string): RawMarketQueryIntent | null {
+  const normalized = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  if (!/\b(?:importador(?:es|as)?|distribuidor(?:es|as)?)\b/.test(normalized)) return null;
+  if (!/\b(?:qual(?:is)?|principais?|maiores?|ranking|top|liste|listar|mostre|mostrar|como\s+ficou|por)\b/.test(normalized)) {
+    return null;
+  }
+
+  return {
+    action: "ranking",
+    dimension: "distribuidor",
+    dimensions: ["distribuidor"],
+    filters: [],
+    rank_by: "value",
+    ano: null,
+    mes: null,
+    mes_fim: null,
+    top_n: 15,
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    clarification: null,
+    follow_up: true,
+    clear_filters: false,
+    clear_period: false,
+    remove_filter_dimensions: ["distribuidor"],
+  };
+}
+
+/**
  * "NCM" is the user-facing name for Brasil Importação's DESCRICAO_NCM
  * category. A bare "por NCM" asks to rank those categories; existing filters
  * (such as Portugal and TINTO) remain active through the normal follow-up
@@ -781,6 +819,112 @@ export function inferBrasilImportsNcmRankingIntent(question: string): RawMarketQ
 }
 
 /**
+ * A short “país(es) de origem” follow-up changes the ranking dimension while
+ * retaining the active product scope. Any inherited country filter must be
+ * removed, otherwise the request becomes circular (rank countries while
+ * filtering to one country) and cannot execute.
+ */
+export function inferBrasilImportsCountryOfOriginRankingIntent(question: string): RawMarketQueryIntent | null {
+  const normalized = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+  const mentionsOrigin = /\b(?:paises?\s+de\s+origem|origens?)\b/.test(normalized);
+  if (!mentionsOrigin) return null;
+
+  const isBareDimension = /^(?:e\s+)?(?:os?\s+)?(?:principais?\s+)?(?:paises?\s+de\s+origem|origens?)[?!.\s]*$/.test(normalized);
+  const hasRankingCue = /\b(?:quais?|principal(?:es)?|ranking|top|liste|listar|mostre|mostrar|por)\b/.test(normalized);
+  if (!isBareDimension && !hasRankingCue) return null;
+
+  return {
+    action: "ranking",
+    dimension: "pais_origem",
+    dimensions: ["pais_origem"],
+    filters: [],
+    rank_by: "value",
+    ano: null,
+    mes: null,
+    mes_fim: null,
+    top_n: 15,
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    clarification: null,
+    follow_up: true,
+    clear_filters: false,
+    clear_period: false,
+    remove_filter_dimensions: ["pais_origem"],
+  };
+}
+
+const MONTH_NUMBERS: Record<string, number> = {
+  jan: 1, janeiro: 1, fev: 2, fevereiro: 2, mar: 3, marco: 3, março: 3,
+  abr: 4, abril: 4, mai: 5, maio: 5, jun: 6, junho: 6,
+  jul: 7, julho: 7, ago: 8, agosto: 8, set: 9, setembro: 9,
+  out: 10, outubro: 10, nov: 11, novembro: 11, dez: 12, dezembro: 12,
+};
+
+function parsePeriodFilterValue(raw: string, kind: "year" | "month"): number | null {
+  const value = raw.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (kind === "year") {
+    const year = Number(value);
+    return Number.isInteger(year) && year >= 2000 && year <= 2100 ? year : null;
+  }
+  const month = Number(value);
+  if (Number.isInteger(month) && month >= 1 && month <= 12) return month;
+  return MONTH_NUMBERS[value] ?? null;
+}
+
+/**
+ * Repairs a common structured-interpreter mistake: period fields returned as
+ * filters (`ano`, `mes`, `mes_fim`). They are valid intent properties, not
+ * dimensions accepted by a market RPC.
+ */
+export function normalizeStructuredPeriodFilters(raw: RawMarketQueryIntent): RawMarketQueryIntent {
+  const filters = Array.isArray(raw.filters) ? raw.filters : [];
+  let ano = raw.ano ?? null;
+  let mes = raw.mes ?? null;
+  let mesFim = raw.mes_fim ?? null;
+  const remaining: MarketIntentFilter[] = [];
+
+  for (const filter of filters) {
+    const dim = String(filter?.dim ?? "").trim().toLowerCase()
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/[\s-]+/g, "_");
+    const value = String(filter?.val ?? "");
+    if (dim === "ano" || dim === "year") {
+      ano ??= parsePeriodFilterValue(value, "year");
+      if (ano != null) continue;
+    } else if (dim === "mes" || dim === "month") {
+      const range = value.split(/\s*(?:-|a|ate|até)\s*/i).filter(Boolean);
+      const start = parsePeriodFilterValue(range[0] ?? value, "month");
+      const end = range.length > 1 ? parsePeriodFilterValue(range[1], "month") : null;
+      if (start != null) {
+        mes ??= start;
+        if (end != null) mesFim ??= end;
+        continue;
+      }
+    } else if (dim === "mes_fim" || dim === "month_end") {
+      const end = parsePeriodFilterValue(value, "month");
+      if (end != null) {
+        mesFim ??= end;
+        continue;
+      }
+    }
+    remaining.push(filter);
+  }
+
+  return {
+    ...raw,
+    filters: remaining,
+    ano,
+    mes,
+    mes_fim: mesFim,
+  };
+}
+
+/**
  * Preserves every independently requested Brasil Importação ranking under one
  * shared product scope. It covers deterministic wording that otherwise makes a
  * single-dimension parser choose NCM and silently lose brands/distributors.
@@ -795,7 +939,7 @@ export function inferBrasilImportsMultipleRankingIntent(question: string): RawMa
     }
   };
   add("descricao_ncm", /\b(?:ncm|categor(?:ia|ias)\s+ncm)\b/, 0);
-  add("marca", /\bmarcas?\b/, 1);
+  add("produtor", /\bmarcas?\b/, 1);
   add("distribuidor", /\b(?:distribuidor(?:es|as)?|importador(?:es|as)?)\b/, 2);
   add("rotulo", /\b(?:rotulos?|labels?)\b/, 3);
   add("produtor", /\b(?:produtores?|vinicolas?|bodegas?|fabricantes?)\b/, 4);
