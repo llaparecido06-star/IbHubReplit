@@ -40,9 +40,11 @@ import {
   buildIntentInterpreterPrompt,
   buildValidatedToolArgsForEachDimension,
   enforceBrasilImportsBrandRankingIntent,
+  enforceBrasilImportsBottleSizeIntent,
   enforceBrasilImportsWineCategoryAndColorIntent,
   enforceExportArgentinaTypeQuestionFilter,
   inferBrasilImportsColorFollowUpIntent,
+  inferBrasilImportsBottleSizeRankingIntent,
   inferBrasilImportsChampagneRankingIntent,
   inferBrasilImportsImporterRankingIntent,
   inferBrasilImportsKnownLabelDistributorIntent,
@@ -5848,6 +5850,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
               ?? (previousIntent ? inferBrasilImportsColorFollowUpIntent(question) : null)
               ?? inferBrasilImportsKnownLabelDistributorIntent(question)
               ?? (previousIntent ? inferBrasilImportsImporterRankingIntent(question) : null)
+              ?? inferBrasilImportsBottleSizeRankingIntent(question)
               ?? inferBrasilImportsMultipleRankingIntent(question)
               ?? inferBrasilImportsNcmRankingIntent(question)
               ?? inferBrasilImportsCountryOfOriginRankingIntent(question)
@@ -5949,8 +5952,11 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
 
       const mergedIntent = mergeMarketQueryIntentWithPrevious(
         tableName === "market_brasil_imports"
-          ? enforceBrasilImportsWineCategoryAndColorIntent(
-            enforceBrasilImportsBrandRankingIntent(rawIntent, question),
+          ? enforceBrasilImportsBottleSizeIntent(
+            enforceBrasilImportsWineCategoryAndColorIntent(
+              enforceBrasilImportsBrandRankingIntent(rawIntent, question),
+              question,
+            ),
             question,
           )
           : rawIntent,

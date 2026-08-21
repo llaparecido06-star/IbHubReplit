@@ -128,6 +128,22 @@ export function normalizeBrasilImportsContinentFilterValue(value: string): strin
   return value.trim();
 }
 
+export function normalizeBrasilImportsBottleSizeFilterValue(value: string): string {
+  const normalized = value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(",", ".")
+    .trim();
+  const match = normalized.match(/^(\d+(?:\.\d+)?)\s*(ml|mililitros?|l|litros?)$/);
+  if (!match) return value.trim();
+
+  const amount = Number(match[1]);
+  const liters = /^ml|mililit/.test(match[2]) ? amount / 1000 : amount;
+  if (!Number.isFinite(liters) || liters <= 0 || liters > 20) return value.trim();
+  return Number(liters.toFixed(3)).toString();
+}
+
 /**
  * Repairs the common model mix-up where a category or color is assigned to
  * the wrong Brasil Imports column. Champagne is NCM, while brancos is TIPO.
@@ -168,6 +184,9 @@ export function normalizeBrasilImportsFilter(
   }
   if (dim === "continente") {
     return { dim, val: normalizeBrasilImportsContinentFilterValue(value) };
+  }
+  if (dim === "formato_garrafa") {
+    return { dim, val: normalizeBrasilImportsBottleSizeFilterValue(value) };
   }
   return { dim, val: value };
 }
@@ -800,6 +819,36 @@ function inferMetricOnlyRankingFollowUp(
   };
 }
 
+function inferBrasilImportsSameScopeProducerRankingIntent(
+  raw: RawMarketQueryIntent,
+  previous: ValidatedRankingIntent,
+  question: string,
+  tableName: string,
+): RawMarketQueryIntent | null {
+  if (tableName !== "market_brasil_imports") return null;
+  const normalized = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  if (!/\bprodutores?\b/.test(normalized) || !/\b(?:neste|nesse|mesmo)\s+recorte\b/.test(normalized)) {
+    return null;
+  }
+
+  // The wording explicitly asks to change only the entity being ranked. Drop
+  // model-proposed filters so mergeMarketQueryIntentWithPrevious retains every
+  // validated filter from the immediately preceding result.
+  return {
+    ...raw,
+    action: "ranking",
+    dimension: "produtor",
+    dimensions: ["produtor"],
+    filters: [],
+    rank_by: raw.rank_by ?? previous.rank_by,
+    follow_up: true,
+    clear_filters: false,
+  };
+}
+
 function hasCircularRankingFilter(raw: RawMarketQueryIntent, tableName: string): boolean {
   if (raw.action !== "ranking") return false;
   const dimensions = new Set(
@@ -829,6 +878,12 @@ export function mergeMarketQueryIntentWithPrevious(
   const metricOnlyFollowUp = inferMetricOnlyRankingFollowUp(previous, question);
   const parsedContinuation = serverParsedPeriodContinuation(raw, previous, question);
   const producerLabelsFollowUp = inferBrasilImportsProducerLabelsFollowUp(previous, question, tableName);
+  const sameScopeProducerFollowUp = inferBrasilImportsSameScopeProducerRankingIntent(
+    raw,
+    previous,
+    question,
+    tableName,
+  );
   // A recurring model mistake repeats a previous filter (e.g. distributor =
   // Casa Flora) as the dimension to rank. Do not expose that internal
   // validation failure to the user or discard the established conversation
@@ -846,6 +901,7 @@ export function mergeMarketQueryIntentWithPrevious(
   const effectiveRaw = metricOnlyFollowUp
     ?? parsedContinuation
     ?? producerLabelsFollowUp
+    ?? sameScopeProducerFollowUp
     ?? repairedCircularFollowUp
     ?? raw;
   if (effectiveRaw.action !== "ranking" || inferredExplicitNewScope(question)) return effectiveRaw;
@@ -1022,6 +1078,93 @@ export function enforceBrasilImportsWineCategoryAndColorIntent(
     filters.push({ dim: "tipo", val: normalizeBrasilImportsTypeFilterValue(color) });
   }
   return { ...raw, filters };
+}
+
+function parseBrasilImportsBottleSize(question: string): string | null {
+  const match = question.match(
+    /\b(\d+(?:[.,]\d+)?)\s*(ml|mililitros?|l|litros?)\b/i,
+  );
+  if (!match) return null;
+  const value = normalizeBrasilImportsBottleSizeFilterValue(`${match[1]}${match[2]}`);
+  return value === `${match[1]}${match[2]}` ? null : value;
+}
+
+/**
+ * A numeric bottle size is always a scope filter when the user asks for wines,
+ * labels, brands, producers, or distributors. It must not become a ranking
+ * dimension alongside the requested entity.
+ */
+export function inferBrasilImportsBottleSizeRankingIntent(question: string): RawMarketQueryIntent | null {
+  const normalized = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  const bottleSize = parseBrasilImportsBottleSize(question);
+  if (!bottleSize) return null;
+
+  // If the user is explicitly asking which bottle formats exist, leave the
+  // question to the structured interpreter instead of creating a circular
+  // format ranking filtered by the same format.
+  if (/\b(?:formatos?|tamanhos?)\s+(?:de\s+)?garrafa\b/.test(normalized)) return null;
+
+  const dimension = /\bprodutor(?:es)?\b/.test(normalized)
+    ? "produtor"
+    : /\bdistribuidor(?:es)?\b|\bimportador(?:es)?\b/.test(normalized)
+      ? "distribuidor"
+      : "rotulo";
+  const isContinuation = inferredContinuationQuestion(question);
+
+  return {
+    action: "ranking",
+    dimension,
+    dimensions: [dimension],
+    filters: [{ dim: "formato_garrafa", val: bottleSize }],
+    rank_by: "value",
+    top_n: 15,
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    clarification: null,
+    follow_up: isContinuation,
+    clear_filters: !isContinuation,
+    clear_period: false,
+  };
+}
+
+/**
+ * Repairs model output for size-scoped wine rankings. In particular, "vinhos
+ * de 1,5L" ranks labels while VINHOS, color, and bottle size remain filters.
+ */
+export function enforceBrasilImportsBottleSizeIntent(
+  raw: RawMarketQueryIntent,
+  question: string,
+): RawMarketQueryIntent {
+  if (raw.action !== "ranking") return raw;
+  const bottleSize = parseBrasilImportsBottleSize(question);
+  if (!bottleSize) return raw;
+  const normalized = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  if (/\b(?:formatos?|tamanhos?)\s+(?:de\s+)?garrafa\b/.test(normalized)) return raw;
+
+  const filters = (Array.isArray(raw.filters) ? raw.filters : [])
+    .map(filter => normalizeBrasilImportsFilter(filter.dim, filter.val))
+    .filter(filter => filter.dim !== "formato_garrafa");
+  filters.push({ dim: "formato_garrafa", val: bottleSize });
+
+  const asksTypeRanking = /\b(?:tipos?|cores?|tonalidades?)\b/.test(normalized);
+  const dimensions = (raw.dimensions?.length ? raw.dimensions : raw.dimension ? [raw.dimension] : [])
+    .map(dimension => normalizeDim(dimension, "market_brasil_imports", "ranking"))
+    .filter(dimension => dimension !== "formato_garrafa" && (asksTypeRanking || dimension !== "tipo"));
+  const finalDimensions = dimensions.length ? [...new Set(dimensions)] : ["rotulo"];
+
+  return {
+    ...raw,
+    dimension: finalDimensions[0],
+    dimensions: finalDimensions,
+    filters,
+  };
 }
 
 /** Parses a color-only follow-up such as "apenas tintos". */
@@ -1668,7 +1811,7 @@ export function buildIntentInterpreterPrompt(tableName: string, lang = "pt"): st
     ? '18. EXP_ARGENTINA: a coluna tipo usa somente WINE, SPARKLING e BULK. Quando a pergunta nomear exatamente um deles, inclua filters=[{dim:"tipo",val:"..."}], independentemente do idioma: vinho/vino/wine/vin → WINE; espumante/espumoso/sparkling/vin mousseux/spumante → SPARKLING; a granel/granel/bulk/en vrac/sfuso → BULK. Não adicione esse filtro quando o usuário estiver pedindo um ranking geral da própria dimensão tipo.'
     : "";
   const brasilImportsVocabularyRule = tableName === "market_brasil_imports"
-    ? '18. Brasil Importação — vocabulário obrigatório: NCM/categoria/classificação fiscal → descricao_ncm; origem/país de procedência/procedência → pais_origem; continente: AS = América do Sul, EU = Europa, AN = América do Norte, AF = África, OCEANIA = Oceania, ASIA = Ásia; tamanho da garrafa/capacidade/formato/embalagem → formato_garrafa; segmentação FOB/segmentação de preço/faixa de preço/clusterização de preço → segmento; casta/variedade/espécie → uva; cor/tonalidade → tipo; rótulo/etiqueta/SKU/marca completa → rotulo; produtor/marca/exportador/fornecedor/marca relatório → produtor; distribuidor/importador/vendedor/provável distribuidor → distribuidor; canal/tipo de cliente → distribuicao; terroir/território/localidade → regiao; DOC/sub-região/subregião/tipos de vinho → doc. FOB US$/valor/faturamento/custo usam rank_by="value"; preço médio/ticket médio/valor médio são a métrica USD/C9L, nunca uma dimensão ou filtro.'
+    ? '18. Brasil Importação — vocabulário obrigatório: NCM/categoria/classificação fiscal → descricao_ncm; origem/país de procedência/procedência → pais_origem; continente: AS = América do Sul, EU = Europa, AN = América do Norte, AF = África, OCEANIA = Oceania, ASIA = Ásia; tamanho da garrafa/capacidade/formato/embalagem → formato_garrafa; uma medida específica como 1,5L, 1.5 L ou 1500ml é SEMPRE filters=[{dim:"formato_garrafa",val:"1.5"}] quando o ranking é de vinhos, rótulos, produtores ou distribuidores — nunca uma dimensão extra de ranking; segmentação FOB/segmentação de preço/faixa de preço/clusterização de preço → segmento; casta/variedade/espécie → uva; cor/tonalidade → tipo; rótulo/etiqueta/SKU/marca completa → rotulo; produtor/marca/exportador/fornecedor/marca relatório → produtor; distribuidor/importador/vendedor/provável distribuidor → distribuidor; canal/tipo de cliente → distribuicao; terroir/território/localidade → regiao; DOC/sub-região/subregião/tipos de vinho → doc. FOB US$/valor/faturamento/custo usam rank_by="value"; preço médio/ticket médio/valor médio são a métrica USD/C9L, nunca uma dimensão ou filtro.'
     : "";
   return `Você é a camada de interpretação e validação de consultas da IA de Mercado.
 Sua única tarefa é transformar a pergunta atual em intenção estruturada; não responda à pergunta e não invente dados.

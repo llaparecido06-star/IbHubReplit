@@ -12,6 +12,7 @@ import {
   inferBrasilImportsKnownLabelDistributorIntent,
   inferBrasilImportsMultipleRankingIntent,
   inferBrasilImportsNcmRankingIntent,
+  inferBrasilImportsBottleSizeRankingIntent,
   inferBrasilImportsCountryOfOriginRankingIntent,
   inferBrasilImportsImporterRankingIntent,
   buildValidatedToolArgs,
@@ -23,9 +24,11 @@ import {
   normalizeIntentDimensionForRpc,
   normalizeStructuredPeriodFilters,
   normalizeBrasilImportsFilter,
+  normalizeBrasilImportsBottleSizeFilterValue,
   normalizeExportArgentinaTypeFilterValue,
   normalizeMarketFilterForTable,
   normalizeBrasilImportsTypeFilterValue,
+  enforceBrasilImportsBottleSizeIntent,
   inferExportArgentinaTypeQuestionFilter,
   parseStoredValidatedRankingIntent,
   shouldInheritValidatedScopeForTemporalQuery,
@@ -157,6 +160,75 @@ describe("validateMarketQueryIntent", () => {
     expect(result).toMatchObject({
       status: "ready",
       intent: { filters: [{ dim: "tipo", val: "BRANCO" }] },
+    });
+  });
+
+  it("keeps a bottle size as a Brasil Imports filter, not a ranking dimension", () => {
+    const question = "Quais são os vinhos mais vendidos de 1,5L?";
+    const parsed = inferBrasilImportsBottleSizeRankingIntent(question);
+    expect(parsed).toMatchObject({
+      action: "ranking",
+      dimension: "rotulo",
+      dimensions: ["rotulo"],
+      filters: [{ dim: "formato_garrafa", val: "1.5" }],
+    });
+
+    const scoped = enforceBrasilImportsBottleSizeIntent(
+      enforceBrasilImportsWineCategoryAndColorIntent(parsed!, question),
+      question,
+    );
+    expect(validateMarketQueryIntent(scoped, "market_brasil_imports")).toMatchObject({
+      status: "ready",
+      intent: {
+        dimension: "rotulo",
+        dimensions: ["rotulo"],
+        filters: [
+          { dim: "descricao_ncm", val: "VINHOS" },
+          { dim: "formato_garrafa", val: "1.5" },
+        ],
+      },
+    });
+
+    const modelMistake = enforceBrasilImportsBottleSizeIntent(ranking({
+      dimensions: ["rotulo", "tipo", "formato_garrafa"],
+      filters: [{ dim: "descricao_ncm", val: "VINHOS" }],
+    }), question);
+    expect(modelMistake).toMatchObject({
+      dimension: "rotulo",
+      dimensions: ["rotulo"],
+      filters: [
+        { dim: "descricao_ncm", val: "VINHOS" },
+        { dim: "formato_garrafa", val: "1.5" },
+      ],
+    });
+    expect(normalizeBrasilImportsBottleSizeFilterValue("1500ml")).toBe("1.5");
+    expect(normalizeBrasilImportsBottleSizeFilterValue("1.5 litros")).toBe("1.5");
+  });
+
+  it("keeps the bottle-size scope when ranking producers in the same recorte", () => {
+    const previous: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "rotulo",
+      dimensions: ["rotulo"],
+      filters: [
+        { dim: "descricao_ncm", val: "VINHOS" },
+        { dim: "formato_garrafa", val: "1.5" },
+      ],
+      rank_by: "value",
+      top_n: 15,
+    };
+    const merged = mergeMarketQueryIntentWithPrevious(ranking({
+      dimensions: ["rotulo", "tipo", "formato_garrafa"],
+      filters: [{ dim: "tipo", val: "TINTO" }],
+    }), previous, "Quais são os principais produtores neste mesmo recorte?", "market_brasil_imports");
+
+    expect(merged).toMatchObject({
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: [
+        { dim: "descricao_ncm", val: "VINHOS" },
+        { dim: "formato_garrafa", val: "1.5" },
+      ],
     });
   });
 
