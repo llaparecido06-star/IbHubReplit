@@ -2774,11 +2774,28 @@ async function queryBrasilImportsAnnualAveragePrice(
       const partial = year === currentYear ? " (parcial)" : "";
       return `• ${year}: ${formatPrice(total.fob / total.c9l)}${partial}`;
     });
+    const evolutionLines = years.slice(1)
+      .map(([year, total], index) => {
+        const previousYear = years[index][0];
+        const previousTotal = years[index][1];
+        const previousPrice = previousTotal.c9l > 0 ? previousTotal.fob / previousTotal.c9l : NaN;
+        const currentPrice = total.c9l > 0 ? total.fob / total.c9l : NaN;
+        const change = calculatePriceEvolutionPercent(previousPrice, currentPrice);
+        if (change == null) {
+          return null;
+        }
+        const partial = year === currentYear ? " (parcial)" : "";
+        return `• ${previousYear} → ${year}${partial}: ${change >= 0 ? "+" : ""}${change.toFixed(1)}%`;
+      })
+      .filter((line): line is string => Boolean(line));
+    const evolutionBlock = evolutionLines.length
+      ? `\n\n**Variação percentual do preço médio ano a ano:**\n${evolutionLines.join("\n")}`
+      : "";
     const scope = filters.length
       ? `\n\n_Recorte aplicado: ${filters.map(filter => `${filter.dim}="${filter.val}"`).join(", ")}._`
       : "";
     return `**Evolução anual do preço médio FOB (US$/C9L):**\n${lines.join("\n")}` +
-      "\n\n_Cálculo direto: soma do FOB do ano ÷ soma das C9L do ano; não é uma média simples dos registros._" +
+      evolutionBlock +
       scope;
   };
 
@@ -3314,6 +3331,14 @@ export function calculateExactGrowth(
   const currentValue = Number(metric === "volume" ? current.total_cx9l : current.total_fob);
   if (!Number.isFinite(previousValue) || !Number.isFinite(currentValue) || previousValue <= 0) return null;
   return (currentValue / previousValue - 1) * 100;
+}
+
+/** Percentage change between two already calculated annual average prices. */
+export function calculatePriceEvolutionPercent(previousPrice: unknown, currentPrice: unknown): number | null {
+  const previous = Number(previousPrice);
+  const current = Number(currentPrice);
+  if (!Number.isFinite(previous) || previous <= 0 || !Number.isFinite(current)) return null;
+  return (current / previous - 1) * 100;
 }
 
 function exactTotalsUnavailableMsg(error: unknown): string {

@@ -39,6 +39,7 @@ import {
   resolveGlobalTimeSeriesMarketScope,
   buildDedicatedTimeSeriesRpcParams,
   calculateExactGrowth,
+  calculatePriceEvolutionPercent,
   canonicalGlobalDirection,
   isGlobalFilteredRpcUnavailable,
   buildBrasilImportsFilteredRpcParams,
@@ -335,6 +336,12 @@ describe("Brasil Importação — evolução de preço médio", () => {
     expect(isBrasilImportsAveragePriceAnnualSeriesQuestion(
       "Como evoluiu mensalmente o preço médio US$/C9L?",
     )).toBe(false);
+  });
+
+  it("calculates the annual percentage change in the average price", () => {
+    expect(calculatePriceEvolutionPercent(29.29, 30.03)).toBeCloseTo(2.5265, 4);
+    expect(calculatePriceEvolutionPercent(0, 30.03)).toBeNull();
+    expect(calculatePriceEvolutionPercent("indisponível", 30.03)).toBeNull();
   });
 });
 

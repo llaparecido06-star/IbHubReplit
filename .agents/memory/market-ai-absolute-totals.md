@@ -26,3 +26,9 @@ Para séries anuais extensas, agregue por ano no banco; não aplique um único l
 **Why:** o limite protege a API, mas uma base grande continua sendo dado válido e não deve virar uma falsa indisponibilidade.
 
 **How to apply:** use a agregação exata de FOB e C9L para cada ano e deixe a leitura paginada por ano apenas como compatibilidade para ambientes sem a RPC.
+
+Na apresentação de preço médio anual, mostre os valores por ano e a variação percentual entre anos completos (por exemplo, 2024 → 2025); marque ano corrente como parcial e não exponha a fórmula interna ao usuário.
+
+**Why:** a resposta deve ser executiva e comparável, não uma explicação técnica do pipeline.
+
+**How to apply:** mantenha o cálculo ponderado no servidor, mas apresente somente a série e o YoY; sinalize comparações que envolvem o ano parcial.
