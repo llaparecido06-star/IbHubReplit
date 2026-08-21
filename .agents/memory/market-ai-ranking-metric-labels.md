@@ -7,4 +7,4 @@ Every percentual in a Market AI ranking must identify its metric: **faturamento 
 
 **Why:** An unlabeled ranking lets the synthesis model describe a value/FOB share as volume, producing a materially incorrect market interpretation.
 
-**How to apply:** Keep the metric label in every formatter, including fallbacks. Treat short continuations such as “E em volume?” as a metric switch that preserves the last validated dimension and filters instead of asking for a new dimension.
+**How to apply:** Keep the metric label in every formatter, including fallbacks. Treat short continuations such as “E em volume?” as a metric switch that preserves the last validated dimension and filters. If a model response ranks the same dimension it filters during an established conversation, recover the validated scope rather than expose a technical circular-query clarification.

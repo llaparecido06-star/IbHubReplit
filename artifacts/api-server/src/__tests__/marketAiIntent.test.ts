@@ -539,6 +539,33 @@ describe("validateMarketQueryIntent", () => {
     });
   });
 
+  it("recovers from a circular model response instead of interrupting the established chat scope", () => {
+    const previous: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "rotulo",
+      dimensions: ["rotulo"],
+      filters: [{ dim: "distribuidor", val: "Casa Flora" }],
+      rank_by: "value",
+      top_n: 15,
+    };
+    const merged = mergeMarketQueryIntentWithPrevious(
+      ranking({
+        dimension: "distribuidor",
+        dimensions: ["distribuidor"],
+        filters: [{ dim: "distribuidor", val: "Casa Flora" }],
+      }),
+      previous,
+      "E os principais?",
+      "market_brasil_imports",
+    );
+
+    expect(merged).toMatchObject({
+      dimension: "rotulo",
+      dimensions: ["rotulo"],
+      filters: [{ dim: "distribuidor", val: "Casa Flora" }],
+    });
+  });
+
   it("maps Champagne spelling variants to the NCM category", () => {
     for (const wording of ["champagne", "champanhe", "champanha", "champagnes", "champanhes", "champanhas"]) {
       expect(inferBrasilImportsChampagneRankingIntent(`rótulos de ${wording}`)).toMatchObject({

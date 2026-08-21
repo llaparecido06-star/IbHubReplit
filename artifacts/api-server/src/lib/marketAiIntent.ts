@@ -639,6 +639,17 @@ function inferMetricOnlyRankingFollowUp(
   };
 }
 
+function hasCircularRankingFilter(raw: RawMarketQueryIntent, tableName: string): boolean {
+  if (raw.action !== "ranking") return false;
+  const dimensions = new Set(
+    requestedDimensions(raw)
+      .map(dimension => normalizeDim(dimension, tableName, "ranking"))
+      .filter(Boolean),
+  );
+  return dimensions.size > 0
+    && (raw.filters ?? []).some(filter => dimensions.has(normalizeDim(filter?.dim, tableName, "filter")));
+}
+
 /**
  * Merges a follow-up into the last validated server intent. This is deliberately
  * deterministic: the model may propose changes, but it cannot erase an active
@@ -657,7 +668,25 @@ export function mergeMarketQueryIntentWithPrevious(
   const metricOnlyFollowUp = inferMetricOnlyRankingFollowUp(previous, question);
   const parsedContinuation = serverParsedPeriodContinuation(raw, previous, question);
   const producerLabelsFollowUp = inferBrasilImportsProducerLabelsFollowUp(previous, question, tableName);
-  const effectiveRaw = metricOnlyFollowUp ?? parsedContinuation ?? producerLabelsFollowUp ?? raw;
+  // A recurring model mistake repeats a previous filter (e.g. distributor =
+  // Casa Flora) as the dimension to rank. Do not expose that internal
+  // validation failure to the user or discard the established conversation
+  // scope; retain the prior executable ranking instead.
+  const repairedCircularFollowUp = hasCircularRankingFilter(raw, tableName)
+    && !inferredExplicitNewScope(question)
+    ? {
+      ...raw,
+      dimension: previous.dimension,
+      dimensions: previousDimensions(previous),
+      filters: [],
+      follow_up: true,
+    }
+    : null;
+  const effectiveRaw = metricOnlyFollowUp
+    ?? parsedContinuation
+    ?? producerLabelsFollowUp
+    ?? repairedCircularFollowUp
+    ?? raw;
   if (effectiveRaw.action !== "ranking" || inferredExplicitNewScope(question)) return effectiveRaw;
   if (inferredNewRankingScope(effectiveRaw, previous, question)) {
     return { ...effectiveRaw, clear_filters: true };
