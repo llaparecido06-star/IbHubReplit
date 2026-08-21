@@ -3222,6 +3222,59 @@ const it = {
     title: "IA di Mercato",
     coming_soon: "PROSSIMAMENTE",
     subtitle: "Intelligenza dei dati del mercato vinicolo.\nStiamo preparando il lancio.",
+    wizard: {
+      select_market: "Seleziona il mercato che desideri analizzare:",
+      options: {
+        brasil_ideal360: {
+          title: "IdealBI 360",
+          description: "Intelligence di mercato basata su studi periodici: dimensionamento del settore, categorie, principali origini, comportamento degli acquirenti, macro tendenze e proiezioni future.",
+        },
+        brasil_importacao: {
+          title: "Importati",
+          description: "Studio speciale sul panorama dei vini importati con segmentazioni strategiche.",
+        },
+        brasil_exportacao: {
+          title: "Esportazioni",
+          description: "Monitora l'evoluzione delle esportazioni nazionali con dettagli per categoria, principali destinazioni internazionali e prezzo medio.",
+        },
+        brasil_retail: {
+          title: "Retail",
+          description: "Accedi al prezzo medio di vendita dei principali marchi nazionali e importati, con analisi strategiche per fascia di prezzo e categoria di prodotto. In base alle linee guida della piattaforma, la visualizzazione dei dati assoluti di volume e fatturato è limitata. Le analisi sono presentate esclusivamente come Market Share (% di partecipazione).",
+        },
+        global_importacao: {
+          title: "Importazioni",
+          description: "Segui la dinamica delle importazioni in 63 mercati internazionali: identifica i principali paesi fornitori, analizza le performance per categoria e monitora l'evoluzione del prezzo medio globale.",
+        },
+        global_exportacao: {
+          title: "Esportazioni",
+          description: "Mappatura completa dei maggiori esportatori mondiali di vini e spumanti: identifica i principali mercati di destinazione con analisi per categoria di prodotto e prezzo medio.",
+        },
+        cone_sul_exportacao: {
+          title: "Esportazioni",
+          description: "Monitora la dinamica delle esportazioni: identifica le principali cantine fornitrici, i loro flussi verso i paesi di destinazione, il mix per categoria e l'evoluzione del prezzo medio FOB.",
+        },
+        latam_importacao: {
+          title: "Importazioni",
+          description: "Segui la dinamica delle importazioni con intelligence dettagliata sui portafogli dei principali operatori del mercato, identificando le origini fornitrici e il prezzo medio praticato in ogni segmento.",
+        },
+        generic_importacao: {
+          title: "Importazioni",
+          description: "Segui la dinamica delle importazioni di vino in {{country}}, con informazioni per origine, categoria e prezzo medio.",
+        },
+        generic_exportacao: {
+          title: "Esportazioni",
+          description: "Segui la dinamica delle esportazioni di vino in {{country}}, con informazioni per destinazione, categoria e prezzo medio.",
+        },
+        generic_retail: {
+          title: "Retail",
+          description: "Analizza i prezzi e il posizionamento dei vini nel retail di {{country}}.",
+        },
+        generic_ideal360: {
+          title: "IdealBI 360",
+          description: "Esplora studi e indicatori strategici del mercato del vino.",
+        },
+      },
+    },
   },
   privacy_policy: {
     title: "Informativa sulla privacy",

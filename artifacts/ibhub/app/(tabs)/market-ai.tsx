@@ -139,6 +139,46 @@ const WIZARD_STEPS = ["País", "Direção", "Período"];
 const GOLD  = "#c9a84c";
 const NAVY  = "#0d1b2a";
 
+type MarketBaseOption = {
+  key: string;
+  icon: string;
+};
+
+function getMarketBaseOption(pais: string, direcao: string): MarketBaseOption {
+  if (pais === "Brasil") {
+    const brasilOptions: Record<string, MarketBaseOption> = {
+      ideal360:   { key: "brasil_ideal360", icon: "compass" },
+      importacao: { key: "brasil_importacao", icon: "download" },
+      exportacao: { key: "brasil_exportacao", icon: "upload" },
+      retail:     { key: "brasil_retail", icon: "shopping-bag" },
+    };
+    return brasilOptions[direcao] ?? { key: "generic_exportacao", icon: "upload" };
+  }
+
+  if (pais === "Global") {
+    return direcao === "importacao"
+      ? { key: "global_importacao", icon: "download" }
+      : { key: "global_exportacao", icon: "upload" };
+  }
+
+  if (["Argentina", "Chile", "Uruguai"].includes(pais) && direcao === "exportacao") {
+    return { key: "cone_sul_exportacao", icon: "upload" };
+  }
+
+  if (
+    ["Colômbia", "Equador", "México", "Panamá", "Peru", "Rep. Dominicana"].includes(pais) &&
+    direcao === "importacao"
+  ) {
+    return { key: "latam_importacao", icon: "download" };
+  }
+
+  if (direcao === "retail") return { key: "generic_retail", icon: "shopping-bag" };
+  if (direcao === "ideal360") return { key: "generic_ideal360", icon: "compass" };
+  return direcao === "importacao"
+    ? { key: "generic_importacao", icon: "download" }
+    : { key: "generic_exportacao", icon: "upload" };
+}
+
 // Gate de lançamento: IA de Mercado visível apenas para admins até o lançamento
 // oficial. Não-admins veem a tela "Em breve" (blur).
 export default function MarketAIScreen() {
@@ -420,24 +460,41 @@ function MarketAIScreenInner() {
           {/* Step 1: Direction */}
           {step === 1 && (
             <View style={{ gap: 8 }}>
-              <Text style={styles.stepHint}>Selecione a direção</Text>
-              {(selectedPais?.direcoes ?? ["importacao", "exportacao"]).map(d => (
-                <TouchableOpacity
-                  key={d}
-                  style={[styles.chip, styles.chipLarge, { backgroundColor: filtros.direcao === d ? `${GOLD}20` : "rgba(255,255,255,0.05)", borderColor: filtros.direcao === d ? GOLD : "transparent" }]}
-                  onPress={() => setFiltros(f => ({ ...f, direcao: d }))}
-                >
-                  <Feather name={d === "importacao" ? "download" : "upload"} size={20} color={filtros.direcao === d ? GOLD : "rgba(255,255,255,0.5)"} />
-                  <View>
-                    <Text style={[styles.chipText, { color: filtros.direcao === d ? GOLD : "rgba(255,255,255,0.7)" }]}>
-                      {d === "importacao" ? "Importação" : "Exportação"}
-                    </Text>
-                    <Text style={{ fontSize: 11, color: "rgba(255,255,255,0.35)", marginTop: 2 }}>
-                      {d === "importacao" ? `Vinhos importados para ${filtros.pais}` : `Vinhos exportados de ${filtros.pais}`}
-                    </Text>
-                  </View>
-                </TouchableOpacity>
-              ))}
+              <Text style={styles.stepHint}>{t("market_ai.wizard.select_market")}</Text>
+              {(selectedPais?.direcoes ?? ["importacao", "exportacao"]).map(d => {
+                const option = getMarketBaseOption(filtros.pais, d);
+                const active = filtros.direcao === d;
+                const baseKey = `market_ai.wizard.options.${option.key}`;
+                return (
+                  <TouchableOpacity
+                    key={d}
+                    testID={`market-base-${d}`}
+                    style={[
+                      styles.marketOption,
+                      {
+                        backgroundColor: active ? `${GOLD}20` : "rgba(255,255,255,0.05)",
+                        borderColor: active ? GOLD : "rgba(255,255,255,0.08)",
+                      },
+                    ]}
+                    onPress={() => setFiltros(f => ({ ...f, direcao: d }))}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                  >
+                    <View style={[styles.marketOptionIcon, { backgroundColor: active ? `${GOLD}24` : "rgba(255,255,255,0.06)" }]}>
+                      <Feather name={option.icon as any} size={20} color={active ? GOLD : "rgba(255,255,255,0.6)"} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.marketOptionTitle, { color: active ? GOLD : "#fff" }]}>
+                        {t(`${baseKey}.title`)}
+                      </Text>
+                      <Text style={styles.marketOptionDescription}>
+                        {t(`${baseKey}.description`, { country: filtros.pais })}
+                      </Text>
+                    </View>
+                    {active && <Feather name="check" size={18} color={GOLD} />}
+                  </TouchableOpacity>
+                );
+              })}
             </View>
           )}
 
@@ -670,6 +727,10 @@ const styles = StyleSheet.create({
   chip:             { flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderWidth: 1.5, borderColor: "transparent", borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12 },
   chipLarge:        { paddingVertical: 16, gap: 12 },
   chipText:         { fontSize: 14, fontWeight: "600" },
+   marketOption:     { flexDirection: "row", alignItems: "flex-start", gap: 12, borderWidth: 1.5, borderRadius: 14, padding: 14 },
+   marketOptionIcon: { width: 40, height: 40, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+   marketOptionTitle: { fontSize: 15, fontWeight: "800" },
+   marketOptionDescription: { color: "rgba(255,255,255,0.58)", fontSize: 12, lineHeight: 18, marginTop: 4, paddingRight: 4 },
   wizardFooter:     { flexDirection: "row", gap: 10, paddingHorizontal: 16, paddingTop: 12, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.07)" },
   backStepBtn:      { width: 46, height: 50, borderRadius: 12, backgroundColor: "rgba(255,255,255,0.06)", alignItems: "center", justifyContent: "center" },
   advanceBtn:       { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: GOLD, borderRadius: 12, height: 50 },

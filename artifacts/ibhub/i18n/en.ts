@@ -3222,6 +3222,59 @@ const en = {
     title: "Market AI",
     coming_soon: "COMING SOON",
     subtitle: "Wine market data intelligence.\nWe are preparing the launch.",
+    wizard: {
+      select_market: "Select the market you want to analyze:",
+      options: {
+        brasil_ideal360: {
+          title: "IdealBI 360",
+          description: "Market intelligence based on recurring studies: sector sizing, categories, leading origins, shopper behavior, macro trends, and future projections.",
+        },
+        brasil_importacao: {
+          title: "Imported wines",
+          description: "A specialized study of the imported-wine landscape with strategic market segments.",
+        },
+        brasil_exportacao: {
+          title: "Exports",
+          description: "Monitor the evolution of Brazilian wine exports, with detail by category, leading international destinations, and average pricing.",
+        },
+        brasil_retail: {
+          title: "Retail",
+          description: "Access the average selling price of leading domestic and imported brands, with strategic analysis by price range and product category. Under platform guidelines, absolute volume and revenue figures are restricted. Analyses are presented exclusively as Market Share (% participation).",
+        },
+        global_importacao: {
+          title: "Imports",
+          description: "Track import dynamics across 63 international markets: identify leading supplier countries, analyze performance by category, and monitor changes in the global average price.",
+        },
+        global_exportacao: {
+          title: "Exports",
+          description: "A complete mapping of the world's leading wine and sparkling-wine exporters: identify the principal destination markets with analysis by product category and average price.",
+        },
+        cone_sul_exportacao: {
+          title: "Exports",
+          description: "Monitor export dynamics: identify the leading supplying wineries, their flows to destination countries, the mix by category, and changes in the average FOB price.",
+        },
+        latam_importacao: {
+          title: "Imports",
+          description: "Track import dynamics with detailed intelligence on the portfolios of the market's largest players, identifying supplier origins and the average price practiced in each segment.",
+        },
+        generic_importacao: {
+          title: "Imports",
+          description: "Track wine import dynamics in {{country}}, with information by origin, category, and average price.",
+        },
+        generic_exportacao: {
+          title: "Exports",
+          description: "Track wine export dynamics in {{country}}, with information by destination, category, and average price.",
+        },
+        generic_retail: {
+          title: "Retail",
+          description: "Analyze wine prices and positioning in {{country}}'s retail market.",
+        },
+        generic_ideal360: {
+          title: "IdealBI 360",
+          description: "Explore strategic studies and indicators for the wine market.",
+        },
+      },
+    },
   },
   privacy_policy: {
     title: "Privacy Policy",
