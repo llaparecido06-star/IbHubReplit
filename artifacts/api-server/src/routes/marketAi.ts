@@ -836,7 +836,7 @@ DIMENSÕES DISPONÍVEIS — BRASIL IMPORTAÇÃO:
   Valores: DOURO | ALENTEJO | BORDEAUX | BOURGOGNE | RIOJA | TOSCANA | VENETO | outros
   → Para vinhos da América do Sul: esta dimensão está vazia — não usar
 • DOC / sub-região (nome legado) → dimension="doc"  (disponível em alguns vinhos)
-• continente → dimension="continente" (EUROPA | A.N. | AF | AS | OCEANIA)
+• continente → dimension="continente" (AS = América do Sul | EU = Europa | AN = América do Norte | AF = África | OCEANIA = Oceania | ASIA = Ásia)
 • tipos espumantes → dimension="tipo_espumantes" (EXTRA-BRUT/BRUT | SECO/MEIO-SECO | DOCE/MOSCATEL | NATURE)
 • formato garrafa → dimension="formato_garrafa" (0.75 | 1.5 | 3.0 — filtro EXATO, ranges não suportados)
 
@@ -854,7 +854,7 @@ QUANDO O USUÁRIO PERGUNTAR "quais colunas", "quais dados", "o que você acessa"
 • **Região vinícola** — (apenas vinhos da Europa: Bordeaux, Rioja, Toscana…)
 • **Segmento de preço** — letra A–I (por USD/C9L FOB) ou LOW PRICE / ENTRY LEVEL / PREMIUM / SUPER PREMIUM
 • **Formato de garrafa** — 0,75L | 1,5L | 3,0L
-• **Continente** de origem
+• **Continente** de origem — AS (América do Sul) | EU (Europa) | AN (América do Norte) | AF (África) | OCEANIA | ASIA
 Métricas: valor FOB (US$), volume (caixas 9L), preço médio (USD/C9L)."
 
 ⚠️ REGRA DE VALORES VAZIOS: "-", vazio, null, "SEM ESPECIFICAÇÃO" em qualquer dimensão → apresentar como "Outros", nunca exibir o valor literal.
@@ -4770,6 +4770,25 @@ export function formatParetoResult(rows: any[], tableName: string, rankBy: unkno
   return `**Participação ${shareLabel}:**\n${lines.join("\n")}`;
 }
 
+function formatBrasilImportsContinent(value: string): string {
+  const key = value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "");
+  const labels: Record<string, string> = {
+    AS: "AS — América do Sul",
+    EU: "EU — Europa",
+    EUROPA: "EU — Europa",
+    AN: "AN — América do Norte",
+    AF: "AF — África",
+    OCEANIA: "OCEANIA — Oceania",
+    OCENIA: "OCEANIA — Oceania",
+    ASIA: "ASIA — Ásia",
+  };
+  return labels[key] ?? value;
+}
+
 /** @internal exported for formatter contract tests. */
 export function formatGenericResult(rows: any[], dimension: string, rankBy: unknown = "value"): string {
   if (!rows.length) return "Sem resultados.";
@@ -4807,7 +4826,9 @@ export function formatGenericResult(rows: any[], dimension: string, rankBy: unkn
     const str = raw == null ? "" : String(raw).trim();
     const isBlank = !str || str === "-" || /^sem especifica/i.test(str) || str === "?";
     if (isBlank) unlabeled++;
-    const main  = isBlank ? "Outros (sem especificação na base)" : str;
+    const main  = isBlank
+      ? "Outros (sem especificação na base)"
+      : dimension === "continente" ? formatBrasilImportsContinent(str) : str;
     const share = r.share_pct     != null ? `${Number(r.share_pct).toFixed(1)}%` : "";
     // Preço: campo direto → fallback calculado (FOB US$ ÷ C9L)
     const rawPrice = r.avg_price_c9l  != null ? Number(r.avg_price_c9l)  :

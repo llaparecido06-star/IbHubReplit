@@ -99,6 +99,35 @@ export function normalizeBrasilImportsTypeFilterValue(value: string): string {
   return "ROSE";
 }
 
+export function normalizeBrasilImportsContinentFilterValue(value: string): string {
+  const normalized = value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+
+  if (/^(?:as|america do sul|america del sur|south america|amerique du sud|america del sud)$/.test(normalized)) {
+    return "AS";
+  }
+  if (/^(?:eu|europa|europe|europa)$/.test(normalized)) {
+    return "EUROPA";
+  }
+  if (/^(?:an|a n|america do norte|america del norte|north america|amerique du nord|america del nord)$/.test(normalized)) {
+    return "A.N.";
+  }
+  if (/^(?:af|africa|africa|afrique|africa)$/.test(normalized)) {
+    return "AF";
+  }
+  if (/^(?:oc|oceania|ocenia|oceanie|oceania)$/.test(normalized)) {
+    return "OCEANIA";
+  }
+  if (/^(?:asia|asia|asie|asia)$/.test(normalized)) {
+    return "ASIA";
+  }
+  return value.trim();
+}
+
 /**
  * Repairs the common model mix-up where a category or color is assigned to
  * the wrong Brasil Imports column. Champagne is NCM, while brancos is TIPO.
@@ -136,6 +165,9 @@ export function normalizeBrasilImportsFilter(
   }
   if (dim === "tipo") {
     return { dim, val: normalizeBrasilImportsTypeFilterValue(value) };
+  }
+  if (dim === "continente") {
+    return { dim, val: normalizeBrasilImportsContinentFilterValue(value) };
   }
   return { dim, val: value };
 }
@@ -1636,7 +1668,7 @@ export function buildIntentInterpreterPrompt(tableName: string, lang = "pt"): st
     ? '18. EXP_ARGENTINA: a coluna tipo usa somente WINE, SPARKLING e BULK. Quando a pergunta nomear exatamente um deles, inclua filters=[{dim:"tipo",val:"..."}], independentemente do idioma: vinho/vino/wine/vin → WINE; espumante/espumoso/sparkling/vin mousseux/spumante → SPARKLING; a granel/granel/bulk/en vrac/sfuso → BULK. Não adicione esse filtro quando o usuário estiver pedindo um ranking geral da própria dimensão tipo.'
     : "";
   const brasilImportsVocabularyRule = tableName === "market_brasil_imports"
-    ? '18. Brasil Importação — vocabulário obrigatório: NCM/categoria/classificação fiscal → descricao_ncm; origem/país de procedência/procedência → pais_origem; tamanho da garrafa/capacidade/formato/embalagem → formato_garrafa; segmentação FOB/segmentação de preço/faixa de preço/clusterização de preço → segmento; casta/variedade/espécie → uva; cor/tonalidade → tipo; rótulo/etiqueta/SKU/marca completa → rotulo; produtor/marca/exportador/fornecedor/marca relatório → produtor; distribuidor/importador/vendedor/provável distribuidor → distribuidor; canal/tipo de cliente → distribuicao; terroir/território/localidade → regiao; DOC/sub-região/subregião/tipos de vinho → doc. FOB US$/valor/faturamento/custo usam rank_by="value"; preço médio/ticket médio/valor médio são a métrica USD/C9L, nunca uma dimensão ou filtro.'
+    ? '18. Brasil Importação — vocabulário obrigatório: NCM/categoria/classificação fiscal → descricao_ncm; origem/país de procedência/procedência → pais_origem; continente: AS = América do Sul, EU = Europa, AN = América do Norte, AF = África, OCEANIA = Oceania, ASIA = Ásia; tamanho da garrafa/capacidade/formato/embalagem → formato_garrafa; segmentação FOB/segmentação de preço/faixa de preço/clusterização de preço → segmento; casta/variedade/espécie → uva; cor/tonalidade → tipo; rótulo/etiqueta/SKU/marca completa → rotulo; produtor/marca/exportador/fornecedor/marca relatório → produtor; distribuidor/importador/vendedor/provável distribuidor → distribuidor; canal/tipo de cliente → distribuicao; terroir/território/localidade → regiao; DOC/sub-região/subregião/tipos de vinho → doc. FOB US$/valor/faturamento/custo usam rank_by="value"; preço médio/ticket médio/valor médio são a métrica USD/C9L, nunca uma dimensão ou filtro.'
     : "";
   return `Você é a camada de interpretação e validação de consultas da IA de Mercado.
 Sua única tarefa é transformar a pergunta atual em intenção estruturada; não responda à pergunta e não invente dados.

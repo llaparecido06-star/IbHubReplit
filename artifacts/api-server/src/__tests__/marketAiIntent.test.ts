@@ -205,6 +205,18 @@ describe("validateMarketQueryIntent", () => {
       status: "ready",
       intent: { filters: [{ dim: "pais_origem", val: "ITÁLIA" }] },
     });
+    expect(normalizeBrasilImportsFilter("continente", "América do Sul")).toEqual({
+      dim: "continente",
+      val: "AS",
+    });
+    expect(normalizeBrasilImportsFilter("continente", "EU")).toEqual({
+      dim: "continente",
+      val: "EUROPA",
+    });
+    expect(normalizeBrasilImportsFilter("continente", "América do Norte")).toEqual({
+      dim: "continente",
+      val: "A.N.",
+    });
     expect(buildIntentInterpreterPrompt("market_brasil_imports")).toContain("ticket médio");
   });
 
