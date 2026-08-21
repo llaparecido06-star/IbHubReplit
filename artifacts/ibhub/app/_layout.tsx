@@ -249,6 +249,7 @@ function AppStack() {
       <Stack.Screen name="search" options={{ animation: "slide_from_bottom" }} />
       <Stack.Screen name="certifications" options={{ animation: "slide_from_right" }} />
       <Stack.Screen name="settings" options={{ animation: "slide_from_right" }} />
+      <Stack.Screen name="subscription" options={{ animation: "slide_from_right" }} />
       <Stack.Screen name="edit-profile" options={{ presentation: "modal" }} />
       <Stack.Screen name="events" options={{ animation: "slide_from_right" }} />
       <Stack.Screen name="opportunities" options={{ animation: "slide_from_right" }} />
