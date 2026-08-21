@@ -50,3 +50,9 @@ Ano parcial nunca deve ser comparado com ano fechado: mantenha os anos concluíd
 **Why:** comparar um acumulado parcial com doze meses transforma sazonalidade em uma falsa queda ou alta anual.
 
 **How to apply:** rotule o ano parcial com o mês de corte e use, por exemplo, 2026 jan–mai versus 2025 jan–mai para valor, volume e market share.
+
+Evoluções amplas não podem terminar em uma leitura genérica: detalhar cada categoria pública com share, mudança em pontos percentuais, variação de volume e de preço médio quando retornadas.
+
+**Why:** totais anuais sozinhos não explicam quais categorias sustentaram ou perderam espaço no mercado.
+
+**How to apply:** mostre crescimento de valor somente a partir de totais diretos; não reconstrua faturamento de categoria a partir de share arredondado.

@@ -786,6 +786,7 @@ RESTRIÇÕES ABSOLUTAS:
   Quando uma ferramenta retornar esses números para uma dimensão autorizada, eles estão aprovados: NUNCA recuse a resposta alegando sigilo e nunca os troque por uma resposta genérica.
 • EVOLUÇÃO AMPLA DO MERCADO: em perguntas como "qual a evolução do mercado de vinhos nos últimos anos?", quando get_time_series retornar "Valor FOB exato" e "Volume exato", inclua esses dois totais resumidos em cada ano e informe a variação ano a ano. Não omita esses números por uma regra genérica de confidencialidade: países, segmentos, tipos, regiões, categorias, uvas e canais são dimensões públicas.
 • ANO PARCIAL: se get_time_series rotular um ano como "até <mês>; parcial", NUNCA compare o total dele com um ano fechado e NUNCA o descreva como queda ou alta anual. Use somente a comparação de mesmo intervalo (por exemplo, "2026 vs. 2025 (jan–mai)") que a ferramenta retornar e deixe o recorte explícito.
+• PROFUNDIDADE DA EVOLUÇÃO: se get_time_series retornar os blocos "Variação anual do mercado", "Variação de market share" ou "Detalhamento por <dimensão>", TODOS os indicadores retornados são obrigatórios na resposta. Estruture em: (1) totais e crescimento de valor/volume; (2) evolução de cada categoria/dimensão, citando share%, mudança em p.p., volume% e preço médio% quando vierem da ferramenta; (3) maiores ganhos e perdas de share. Não substitua esses indicadores por uma conclusão genérica.
 • Preço médio (USD/C9L): quando a ferramenta retornar avg_price_c9l, apresente sempre junto com o share% — é informação de posicionamento, não volume. Citar SOMENTE quando vier do resultado da ferramenta, nunca inventar.
 • NUNCA some percentuais manualmente — use sempre os valores Top3/Top5 pré-calculados do cabeçalho da seção.
 • NUNCA escreva "infelizmente". NUNCA use tabelas markdown (|) — use listas numeradas.
@@ -2796,6 +2797,7 @@ async function queryDedicatedTimeSeries(
   const annualPeriods = perPeriod.filter(periodRow => periodRow.mes == null);
   const growthLines: string[] = [];
   const shareChangeLines: string[] = [];
+  const dimensionAnalysisLines: string[] = [];
   const addComparablePeriodAnalysis = (previous: TimeSeriesPeriod, current: TimeSeriesPeriod) => {
     const sameYtdWindow = current.ytdMonthEnd != null && current.ytdMonthEnd === previous.ytdMonthEnd;
     const comparisonLabel = sameYtdWindow
@@ -2830,6 +2832,7 @@ async function queryDedicatedTimeSeries(
       current.rows.map(row => [nameOf(row), Number(row.share_pct)] as const)
         .filter(([, share]) => Number.isFinite(share)),
     );
+    const previousRows = new Map(previous.rows.map(row => [nameOf(row), row] as const));
     const changes = [...currentShares.entries()]
       .filter(([name]) => previousShares.has(name))
       .map(([name, share]) => ({
@@ -2853,6 +2856,45 @@ async function queryDedicatedTimeSeries(
           : null,
       ].filter((part): part is string => Boolean(part));
       shareChangeLines.push(`• ${comparisonLabel}: ${parts.join("; ")}`);
+    }
+
+    // Give the synthesis model a concrete per-category narrative instead of
+    // leaving it to infer changes from isolated annual ranking rows. Revenue
+    // is intentionally excluded here unless the source returns it directly:
+    // share percentages are rounded and must never be used to reconstruct FOB.
+    const shareMetric = args.rank_by === "volume" ? "volume" : "valor FOB";
+    const canShowCategoryVolume = canDisplayAbsoluteMetricsForDimension(dim);
+    const shownCurrentRows = entities.length
+      ? current.rows.filter(row => entities.some(entity => nameOf(row).toLowerCase().includes(entity)))
+      : [...current.rows].sort((left, right) => Number(right.share_pct ?? 0) - Number(left.share_pct ?? 0)).slice(0, topN);
+    const detailRows = shownCurrentRows
+      .map(currentRow => {
+        const previousRow = previousRows.get(nameOf(currentRow));
+        if (!previousRow) return null;
+        const currentShare = Number(currentRow.share_pct);
+        const previousShare = Number(previousRow.share_pct);
+        if (!Number.isFinite(currentShare) || !Number.isFinite(previousShare)) return null;
+        const shareDelta = currentShare - previousShare;
+        const parts = [
+          `share ${currentShare.toFixed(1)}% do ${shareMetric} (${shareDelta >= 0 ? "+" : ""}${shareDelta.toFixed(1)} p.p.)`,
+        ];
+        const previousVolume = Number(previousRow.volume_cx9l);
+        const currentVolume = Number(currentRow.volume_cx9l);
+        if (canShowCategoryVolume && previousVolume > 0 && Number.isFinite(currentVolume)) {
+          const volumeChange = (currentVolume - previousVolume) / previousVolume * 100;
+          parts.push(`volume ${volumeChange >= 0 ? "+" : ""}${volumeChange.toFixed(1)}%`);
+        }
+        const previousPrice = Number(previousRow.avg_price_c9l);
+        const currentPrice = Number(currentRow.avg_price_c9l);
+        if (previousPrice > 0 && Number.isFinite(currentPrice)) {
+          const priceChange = (currentPrice - previousPrice) / previousPrice * 100;
+          parts.push(`preço médio ${priceChange >= 0 ? "+" : ""}${priceChange.toFixed(1)}%`);
+        }
+        return `• ${nameOf(currentRow)}: ${parts.join("; ")}.`;
+      })
+      .filter((line): line is string => Boolean(line));
+    if (detailRows.length) {
+      dimensionAnalysisLines.push(`• ${comparisonLabel}:\n${detailRows.join("\n")}`);
     }
   };
   if (requestGrowth && annualPeriods.length > 1) {
@@ -2879,7 +2921,10 @@ async function queryDedicatedTimeSeries(
   const shareChangeBlock = shareChangeLines.length
     ? `\n\n**Variação de market share entre os principais ${dim}:**\n${shareChangeLines.join("\n")}`
     : "";
-  return `${heading}\n${lines.join("\n\n")}${growthBlock}${shareChangeBlock}${nota}${notaFiltro}`;
+  const dimensionAnalysisBlock = dimensionAnalysisLines.length
+    ? `\n\n**Detalhamento por ${dim} — share, volume e preço:**\n${dimensionAnalysisLines.join("\n")}`
+    : "";
+  return `${heading}\n${lines.join("\n\n")}${growthBlock}${shareChangeBlock}${dimensionAnalysisBlock}${nota}${notaFiltro}`;
 }
 
 /**
