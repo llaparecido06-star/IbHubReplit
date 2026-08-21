@@ -52,6 +52,7 @@ import {
   formatIntentConfirmation,
   getMarketQueryFilterLimit,
   getSupportedIntentDimensions,
+  inheritValidatedTimeSeriesScope,
   mergeMarketQueryIntentWithPrevious,
   normalizeIntentDimensionForRpc,
   normalizeStructuredPeriodFilters,
@@ -2258,15 +2259,39 @@ async function queryDedicatedTimeSeries(
   const topN = args.top_n ?? 5;
   const entities: string[] = Array.isArray(args.entities) ? args.entities.map((e: string) => e.toLowerCase()) : [];
 
+  // A série temporal pode receber o recorte validado da sessão (vários filtros)
+  // ou o formato legado filter_dim/filter_val da ferramenta. Normalizamos ambos
+  // para os parâmetros canônicos da RPC antes de consultar cada ano.
+  const rawFilters: Array<{ dim?: string; val?: string }> = [
+    ...(Array.isArray(args.filters) ? args.filters : []),
+    ...(args.filter_dim && args.filter_val
+      ? [{ dim: String(args.filter_dim), val: String(args.filter_val) }]
+      : []),
+  ];
+  const filtersByDimension = new Map<string, { dim: string; val: string }>();
+  for (const filter of rawFilters) {
+    const rawDim = normalizeIntentDimensionForRpc(String(filter?.dim ?? ""), tableName);
+    const rawVal = String(filter?.val ?? "").trim();
+    if (!rawDim || !rawVal) continue;
+    const normalized = isBrasil
+      ? normalizeBrasilImportsFilter(rawDim, rawVal)
+      : { dim: rawDim, val: rawVal };
+    const val = normalized.dim === "rotulo"
+      ? normalizeBrasilImportsLabelAlias(normalized.val)
+      : normalized.val;
+    filtersByDimension.set(normalized.dim, { dim: normalized.dim, val });
+  }
+  const scopedFilters = [...filtersByDimension.values()]
+    .slice(0, getMarketQueryFilterLimit(tableName));
+
   // ⚠️ Se o filtro é na MESMA dimensão consultada, o share% viraria relativo ao
   // recorte filtrado (ex.: Brasil = 100% do subconjunto só-Brasil). Converte o
   // filtro em destaque de entidade, mantendo o share sobre o TOTAL.
-  let filterDim = args.filter_dim as string | undefined;
-  let filterVal = args.filter_val as string | undefined;
-  if (filterDim && filterDim === dim) {
-    if (filterVal) entities.push(String(filterVal).toLowerCase());
-    filterDim = undefined; filterVal = undefined;
-  }
+  const queryFilters = scopedFilters.filter(filter => {
+    if (filter.dim !== dim) return true;
+    entities.push(filter.val.toLowerCase());
+    return false;
+  });
   const years: number[] = [];
   for (let y = anoIni as number; y <= (anoFim as number); y++) years.push(y);
 
@@ -2286,7 +2311,10 @@ async function queryDedicatedTimeSeries(
           p_rank_by: args.rank_by ?? "fob",
         });
         if (filtros.produtos?.length) params.p_produtos = filtros.produtos;
-        if (filterDim) { params.p_filter1_dim = filterDim; params.p_filter1_val = filterVal; }
+        queryFilters.forEach((filter, index) => {
+          params[`p_filter${index + 1}_dim`] = filter.dim;
+          params[`p_filter${index + 1}_val`] = filter.val;
+        });
       } else {
         params = {
           p_dimension: dim,
@@ -2296,7 +2324,10 @@ async function queryDedicatedTimeSeries(
           p_top_n: Math.max(topN, 15),
           p_rank_by: args.rank_by ?? "value",
         };
-        if (filterDim) { params.p_filter_dim_1 = filterDim; params.p_filter_val_1 = filterVal; }
+        queryFilters.forEach((filter, index) => {
+          params[`p_filter_dim_${index + 1}`] = filter.dim;
+          params[`p_filter_val_${index + 1}`] = filter.val;
+        });
       }
       const { data, error } = await supabaseAdmin.rpc(dedRpc, params);
       if (error) return toolFailureMsg(error.message);
@@ -2321,15 +2352,15 @@ async function queryDedicatedTimeSeries(
           p_rank_by: args.rank_by ?? "value",
         };
       if (isBrasil && filtros.produtos?.length) totalParams.p_produtos = filtros.produtos;
-      if (filterDim) {
+      queryFilters.forEach((filter, index) => {
         if (isBrasil) {
-          totalParams.p_filter1_dim = filterDim;
-          totalParams.p_filter1_val = filterVal;
+          totalParams[`p_filter${index + 1}_dim`] = filter.dim;
+          totalParams[`p_filter${index + 1}_val`] = filter.val;
         } else {
-          totalParams.p_filter_dim_1 = filterDim;
-          totalParams.p_filter_val_1 = filterVal;
+          totalParams[`p_filter_dim_${index + 1}`] = filter.dim;
+          totalParams[`p_filter_val_${index + 1}`] = filter.val;
         }
-      }
+      });
       const { data: totals } = await supabaseAdmin.rpc(dedRpc, totalParams);
       let fob = 0, volume = 0;
       for (const row of (totals as any[]) ?? []) {
@@ -2377,8 +2408,8 @@ async function queryDedicatedTimeSeries(
   }
   const nota = entities.length && perPeriod.some(periodRow => periodRow.rows.length && !periodRow.rows.some(r => entities.some(e => nameOf(r).toLowerCase().includes(e))))
     ? "\n(Entidades pedidas fora do top do ano não aparecem — informe isso se faltar alguma.)" : "";
-  const notaFiltro = filterDim
-    ? `\n(⚠️ Recorte filtrado por ${filterDim}="${filterVal}" — os share% são relativos a esse recorte, NÃO ao mercado total. Deixe isso claro ao usuário.)`
+  const notaFiltro = queryFilters.length
+    ? `\n(⚠️ Recorte filtrado por ${queryFilters.map(filter => `${filter.dim}="${filter.val}"`).join(", ")} — os share% são relativos a esse recorte, NÃO ao mercado total. Deixe isso claro ao usuário.)`
     : "";
   const heading = monthly
     ? `**Evolução mensal por ${dim} (${years[0]}–${years[years.length - 1]}):**`
@@ -4908,13 +4939,20 @@ Responda somente com base nesses resultados. Não altere nenhuma dimensão, não
           choice.message.tool_calls.map(async tc => {
             const fn = (tc as any).function;
             const toolArgs = JSON.parse(fn.arguments || "{}");
-            const queriedDimension = toolArgs.dimension ?? toolArgs.dim;
+            const scopedToolArgs = inheritValidatedTimeSeriesScope(
+              fn.name,
+              toolArgs,
+              previousValidatedIntent,
+              question,
+              tableName,
+            );
+            const queriedDimension = scopedToolArgs.dimension ?? scopedToolArgs.dim;
             if (canDisplayAbsoluteMetricsForDimension(
               normalizeDimForTable(String(queriedDimension ?? ""), tableName),
             )) {
               absoluteMetricsAllowedByQuery = true;
             }
-            const result = await dispatchTool(fn.name, toolArgs, tableName, filtros, question);
+            const result = await dispatchTool(fn.name, scopedToolArgs, tableName, filtros, question);
             if (isToolDataResult(result)) toolReturnedData = true;
             return { role: "tool" as const, tool_call_id: tc.id, content: result };
           })

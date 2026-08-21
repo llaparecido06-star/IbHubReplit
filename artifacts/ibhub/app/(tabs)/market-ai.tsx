@@ -135,7 +135,7 @@ function buildPeriodoOptions() {
 
 // ── Main Screen ───────────────────────────────────────────────────────────────
 
-const WIZARD_STEPS = ["Produto", "País", "Direção", "Período"];
+const WIZARD_STEPS = ["País", "Direção", "Período"];
 const GOLD  = "#c9a84c";
 const NAVY  = "#0d1b2a";
 
@@ -159,8 +159,6 @@ function MarketAIScreenInner() {
 
   // ── Wizard State ────────────────────────────────────────────────────────────
   const [step, setStep]             = useState<number | null>(null); // null = loading, -1 = chat
-  const [produtos, setProdutos]     = useState<string[]>([]);
-  const [allProdutos, setAllProdutos] = useState<string[]>([]);
   const [paises, setPaises]         = useState<PaisOption[]>([]);
   const [filtros, setFiltros]       = useState<Filtros>({
     produtos: [], pais: "", direcao: "", periodo: "3",
@@ -184,10 +182,8 @@ function MarketAIScreenInner() {
       try {
         const res  = await guardedFetch(`${API_URL}/market-ai/filters`);
         const data = await res.json() as {
-          produtos: string[];
           paises:   Record<string, string[]>;
         };
-        setAllProdutos(data.produtos ?? []);
         setPaises(
           Object.entries(data.paises ?? {}).map(([label, direcoes]) => ({ label, direcoes }))
         );
@@ -305,29 +301,21 @@ function MarketAIScreenInner() {
   }, [sending, session, sessionId, filtros]);
 
   // ── Wizard helpers ───────────────────────────────────────────────────────────
-  const toggleProduto = (p: string) => {
-    setProdutos(prev => prev.includes(p) ? prev.filter(x => x !== p) : [...prev, p]);
-  };
-
   const selectedPais = paises.find(p => p.label === filtros.pais);
 
   const canAdvance = () => {
-    if (step === 0) return true; // products optional
-    if (step === 1) return !!filtros.pais;
-    if (step === 2) return !!filtros.direcao;
-    if (step === 3) return !!filtros.periodo;
+    if (step === 0) return !!filtros.pais;
+    if (step === 1) return !!filtros.direcao;
+    if (step === 2) return !!filtros.periodo;
     return false;
   };
 
   const advance = () => {
     if (step === 0) {
-      setFiltros(f => ({ ...f, produtos }));
       setStep(1);
     } else if (step === 1) {
       setStep(2);
     } else if (step === 2) {
-      setStep(3);
-    } else if (step === 3) {
       setStep(-1);
       loadBaseIntro();
     }
@@ -356,7 +344,6 @@ function MarketAIScreenInner() {
   const resetWizard = () => {
     introSeqRef.current++; // descarta intro em voo da base anterior
     setStep(0);
-    setProdutos([]);
     setFiltros({ produtos: [], pais: "", direcao: "", periodo: "3" });
     setMessages([]);
     setSessionId(null);
@@ -413,31 +400,8 @@ function MarketAIScreenInner() {
 
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
 
-          {/* Step 0: Products */}
+          {/* Step 0: Country */}
           {step === 0 && (
-            <View style={{ gap: 8 }}>
-              <Text style={styles.stepHint}>Selecione os produtos a analisar (opcional)</Text>
-              <TouchableOpacity
-                style={[styles.chip, { backgroundColor: produtos.length === 0 ? GOLD : "rgba(255,255,255,0.05)" }]}
-                onPress={() => setProdutos([])}
-              >
-                <Text style={[styles.chipText, { color: produtos.length === 0 ? NAVY : "rgba(255,255,255,0.7)" }]}>Todos os produtos</Text>
-              </TouchableOpacity>
-              {allProdutos.map(p => (
-                <TouchableOpacity
-                  key={p}
-                  style={[styles.chip, { backgroundColor: produtos.includes(p) ? `${GOLD}20` : "rgba(255,255,255,0.05)", borderColor: produtos.includes(p) ? GOLD : "transparent" }]}
-                  onPress={() => toggleProduto(p)}
-                >
-                  <Text style={[styles.chipText, { color: produtos.includes(p) ? GOLD : "rgba(255,255,255,0.7)" }]}>{p}</Text>
-                  {produtos.includes(p) && <Feather name="check" size={14} color={GOLD} />}
-                </TouchableOpacity>
-              ))}
-            </View>
-          )}
-
-          {/* Step 1: Country */}
-          {step === 1 && (
             <View style={{ gap: 8 }}>
               <Text style={styles.stepHint}>Selecione o país</Text>
               {paises.map(p => (
@@ -453,8 +417,8 @@ function MarketAIScreenInner() {
             </View>
           )}
 
-          {/* Step 2: Direction */}
-          {step === 2 && (
+          {/* Step 1: Direction */}
+          {step === 1 && (
             <View style={{ gap: 8 }}>
               <Text style={styles.stepHint}>Selecione a direção</Text>
               {(selectedPais?.direcoes ?? ["importacao", "exportacao"]).map(d => (
@@ -477,8 +441,8 @@ function MarketAIScreenInner() {
             </View>
           )}
 
-          {/* Step 3: Period */}
-          {step === 3 && (
+          {/* Step 2: Period */}
+          {step === 2 && (
             <View style={{ gap: 8 }}>
               <Text style={styles.stepHint}>Selecione o período de análise</Text>
               {buildPeriodoOptions().map(p => (
@@ -508,9 +472,9 @@ function MarketAIScreenInner() {
             disabled={!canAdvance()}
           >
             <Text style={styles.advanceBtnText}>
-              {step === 3 ? "Iniciar Análise" : "Próximo"}
+              {step === 2 ? "Iniciar Análise" : "Próximo"}
             </Text>
-            <Feather name={step === 3 ? "zap" : "arrow-right"} size={18} color={NAVY} />
+            <Feather name={step === 2 ? "zap" : "arrow-right"} size={18} color={NAVY} />
           </TouchableOpacity>
         </View>
       </View>

@@ -573,6 +573,56 @@ export function mergeMarketQueryIntentWithPrevious(
 }
 
 /**
+ * Time-series tools are selected after intent validation by the model's tool
+ * loop. Preserve the latest server-validated scope there too, otherwise an
+ * "evolução anual" follow-up can silently become a whole-market query.
+ */
+export function inheritValidatedTimeSeriesScope(
+  toolName: string,
+  args: Record<string, unknown>,
+  previous: ValidatedRankingIntent | null,
+  question: string,
+  tableName: string,
+): Record<string, unknown> {
+  if (
+    !previous
+    || !["get_time_series", "get_yoy_comparison", "get_trending"].includes(toolName)
+    || /\b(?:nova\s+consulta|sem\s+filtros?|mercado\s+(?:completo|geral)|todos\s+os\s+produtos)\b/i.test(question)
+  ) {
+    return args;
+  }
+
+  const filters = new Map<string, MarketIntentFilter>();
+  for (const filter of previous.filters) {
+    const dim = normalizeDim(filter.dim, tableName, "filter");
+    if (dim && filter.val?.trim()) filters.set(dim, { dim, val: filter.val.trim() });
+  }
+
+  const incoming = Array.isArray(args.filters) ? args.filters : [];
+  for (const candidate of incoming) {
+    const filter = candidate as Partial<MarketIntentFilter>;
+    const dim = normalizeDim(String(filter.dim ?? ""), tableName, "filter");
+    const val = String(filter.val ?? "").trim();
+    if (dim && val) filters.set(dim, { dim, val });
+  }
+
+  const legacyDim = normalizeDim(String(args.filter_dim ?? ""), tableName, "filter");
+  const legacyVal = String(args.filter_val ?? "").trim();
+  if (legacyDim && legacyVal) filters.set(legacyDim, { dim: legacyDim, val: legacyVal });
+
+  return {
+    ...args,
+    dimension: typeof args.dimension === "string" && args.dimension.trim()
+      ? args.dimension
+      : previous.dimension,
+    rank_by: typeof args.rank_by === "string" && args.rank_by.trim()
+      ? args.rank_by
+      : previous.rank_by,
+    filters: [...filters.values()],
+  };
+}
+
+/**
  * The intent model occasionally confuses Brasil Importação's consumer labels
  * with its commercial-brand dimension. The user's explicit "marca(s)" wording
  * is unambiguous, so keep it from silently becoming a label ranking.

@@ -17,6 +17,7 @@ import {
   extractRequestedUsdPriceRange,
   formatIntentConfirmation,
   getSupportedIntentDimensions,
+  inheritValidatedTimeSeriesScope,
   mergeMarketQueryIntentWithPrevious,
   normalizeIntentDimensionForRpc,
   normalizeStructuredPeriodFilters,
@@ -709,6 +710,42 @@ describe("deterministic follow-up merging", () => {
     preco_min_usd: 53,
     preco_max_usd: 61,
   };
+
+  it("keeps every validated filter in an annual-evolution follow-up", () => {
+    const scoped = inheritValidatedTimeSeriesScope(
+      "get_trending",
+      {
+        dimension: "produtor",
+        ano_base: 2024,
+        ano_cmp: 2025,
+        filter_dim: "pais_origem",
+        filter_val: "Chile",
+      },
+      previous,
+      "E a evolução anual de 2025 x 2024?",
+      "market_brasil_imports",
+    );
+
+    expect(scoped).toMatchObject({
+      dimension: "produtor",
+      rank_by: "value",
+      filters: [
+        { dim: "pais_origem", val: "Chile" },
+        { dim: "produtor", val: "Catena Zapata" },
+        { dim: "tipo", val: "TINTO" },
+      ],
+    });
+  });
+
+  it("allows an explicit whole-market request to clear the inherited scope", () => {
+    expect(inheritValidatedTimeSeriesScope(
+      "get_time_series",
+      { dimension: "produtor", ano_inicio: 2024, ano_fim: 2025 },
+      previous,
+      "E a evolução anual do mercado completo?",
+      "market_brasil_imports",
+    )).toEqual({ dimension: "produtor", ano_inicio: 2024, ano_fim: 2025 });
+  });
 
   it("lists countries of origin without keeping a circular inherited country filter", () => {
     const inferred = inferBrasilImportsCountryOfOriginRankingIntent("E os países de origem?");

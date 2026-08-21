@@ -15,6 +15,8 @@ Ano e meses são propriedades do período da intenção, não dimensões de filt
 
 Rankings por volume devem ordenar pelo volume do recorte e apresentar somente o market share de volume (%). A modalidade é válida também para empresas, produtores, rótulos e distribuidores; números absolutos de C9L continuam proibidos na resposta.
 
+Novas conversas da IA de Mercado devem começar com todos os produtos, representados por uma lista vazia de produtos. A segmentação por categoria, tipo ou produto passa a ser feita pela pergunta e validada pelo servidor, não pelo wizard de entrada.
+
 Dimensões e filtros aceitos precisam existir no mapa físico da RPC executada. Se uma dimensão, filtro ou período não puder ser aplicado, a consulta não deve rodar: o servidor pede esclarecimento em vez de devolver um ranking mais amplo.
 
 Pedidos que resultam apenas em esclarecimento devem retornar antes do bloqueio de saldo e não consumir crédito.

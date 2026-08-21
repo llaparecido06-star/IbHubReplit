@@ -168,7 +168,7 @@ function renderMarkdown(text: string): React.ReactNode {
 function StepBar({ step }: { step: number }) {
   return (
     <div style={{ display: "flex", alignItems: "center", marginBottom: 28 }}>
-      {["País", "Direção", "Produto"].map((label, i) => {
+      {["País", "Direção"].map((label, i) => {
         const done = i < step, active = i === step, future = i > step;
         return (
           <React.Fragment key={i}>
@@ -180,7 +180,7 @@ function StepBar({ step }: { step: number }) {
               </div>
               <span style={{ fontSize: 11, fontWeight: active ? 700 : 500, color: active ? NAVY : done ? GOLD : MUTED }}>{label}</span>
             </div>
-            {i < 2 && <div style={{ flex: 1, height: 2, backgroundColor: done ? GOLD : "#e5e2d9", margin: "0 6px", marginBottom: 18 }} />}
+            {i < 1 && <div style={{ flex: 1, height: 2, backgroundColor: done ? GOLD : "#e5e2d9", margin: "0 6px", marginBottom: 18 }} />}
           </React.Fragment>
         );
       })}
@@ -215,18 +215,7 @@ function DirButton({ dir, selected, onClick }: { dir: DirOption; selected: boole
   );
 }
 
-function ProdChip({ label, selected, onClick }: { label: string; selected: boolean; onClick: () => void }) {
-  return (
-    <button onClick={onClick} style={{ padding: "9px 16px", borderRadius: 8, cursor: "pointer", border: selected ? `2px solid ${GOLD}` : `1.5px solid ${BORDER}`, backgroundColor: selected ? GOLD : WHITE, fontSize: 13, fontWeight: 700, color: selected ? WHITE : TEXT, transition: "all 0.15s" }}>
-      {label}
-    </button>
-  );
-}
-
 // ── Main Page ──────────────────────────────────────────────────────────────────
-// Directions that skip the product step entirely
-const NO_PRODUCT_DIRS = new Set(["retail", "ideal360"]);
-
 // ── Coming Soon (não-admins até o lançamento oficial) ─────────────────────────
 function MercadoComingSoon() {
   const { t } = useTranslation();
@@ -300,10 +289,6 @@ function MercadoIAPageInner() {
   const [step, setStep]                   = useState(0);
   const [selectedBase, setSelectedBase]   = useState<BaseOption | null>(null);
   const [selectedDir, setSelectedDir]     = useState("");
-  const [selectedProds, setSelectedProds] = useState<string[]>(["Todos"]);
-  const [allProdutos, setAllProdutos]     = useState<string[]>([]);   // used only for direction data
-  const [baseProdutos, setBaseProdutos]   = useState<string[]>([]);   // products for selected base+dir
-  const [loadingProdutos, setLoadingProdutos] = useState(false);
   const [apiDirecoes, setApiDirecoes]     = useState<Record<string, string[]>>({});
 
   // Chat
@@ -333,7 +318,7 @@ function MercadoIAPageInner() {
   useEffect(() => {
     authedFetch(`${api}/market-ai/filters`)
       .then(r => r.json())
-      .then((d: any) => { setAllProdutos(d.produtos ?? []); setApiDirecoes(d.paises ?? {}); })
+      .then((d: any) => setApiDirecoes(d.paises ?? {}))
       .catch(() => {});
   }, [api, authedFetch]);
 
@@ -348,21 +333,6 @@ function MercadoIAPageInner() {
   }, [api, authedFetch, isAdmin]);
 
   useEffect(() => { if (showAdmin) loadAdminStats(); }, [showAdmin, loadAdminStats]);
-
-  // Fetch products specific to the selected base + direction when reaching step 2
-  useEffect(() => {
-    if (step !== 2 || !selectedBase || !selectedDir) { setBaseProdutos([]); return; }
-    let cancelled = false;
-    setLoadingProdutos(true);
-    const url = `${api}/market-ai/products?pais=${encodeURIComponent(selectedBase.key)}&direcao=${encodeURIComponent(selectedDir)}`;
-    authedFetch(url)
-      .then(r => r.json())
-      .then((d: any) => { if (!cancelled) { setBaseProdutos(d.produtos ?? []); setSelectedProds(["Todos"]); } })
-      .catch(() => { if (!cancelled) setBaseProdutos([]); })
-      .finally(() => { if (!cancelled) setLoadingProdutos(false); });
-    return () => { cancelled = true; };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, api, selectedBase?.key, selectedDir]);
 
   useEffect(() => {
     authedFetch(`${api}/market-ai/credits`)
@@ -447,7 +417,7 @@ function MercadoIAPageInner() {
 
   const resetWizard = () => {
     introSeqRef.current++; // descarta intro em voo da base anterior
-    setStep(0); setSelectedBase(null); setSelectedDir(""); setSelectedProds(["Todos"]);
+    setStep(0); setSelectedBase(null); setSelectedDir("");
     setFiltros(null); setMessages([]); setSessionId(null); setShowHistory(false);
   };
 
@@ -455,7 +425,7 @@ function MercadoIAPageInner() {
     if (!selectedBase) return;
     const dir = overrideDir ?? selectedDir;
     const source: "global" | "brasil" | undefined = selectedBase.key === "Global" ? "global" : "brasil";
-    setFiltros({ pais: selectedBase.key, direcao: dir, periodo: "3", produtos: NO_PRODUCT_DIRS.has(dir) ? [] : (selectedProds.includes("Todos") ? [] : selectedProds), source });
+    setFiltros({ pais: selectedBase.key, direcao: dir, periodo: "3", produtos: [], source });
     setStep(-1);
     // Mensagem de boas-vindas: o que a base contém + última atualização.
     // introSeqRef evita que uma resposta atrasada de uma base anterior apareça
@@ -664,36 +634,12 @@ function MercadoIAPageInner() {
           <div style={{ display: "flex", gap: 10, marginTop: 20 }}>
             <button onClick={() => setStep(0)} style={{ padding: "11px 22px", borderRadius: 10, border: `1.5px solid ${BORDER}`, backgroundColor: WHITE, fontSize: 14, fontWeight: 600, color: TEXT, cursor: "pointer" }}>← Voltar</button>
             <button
-              onClick={() => { if (!selectedDir) return; NO_PRODUCT_DIRS.has(selectedDir) ? startChat(selectedDir) : setStep(2); }}
+              onClick={() => { if (selectedDir) startChat(selectedDir); }}
               disabled={!selectedDir}
               style={{ padding: "11px 28px", borderRadius: 10, border: "none", backgroundColor: selectedDir ? GOLD : "#d4ccb5", color: selectedDir ? WHITE : "#a09880", fontSize: 14, fontWeight: 700, cursor: selectedDir ? "pointer" : "not-allowed" }}
             >
-              {selectedDir && NO_PRODUCT_DIRS.has(selectedDir) ? "Iniciar chat →" : "Próximo →"}
+              Iniciar chat →
             </button>
-          </div>
-        </>
-      )}
-
-      {step === 2 && (
-        <>
-          <h2 style={{ fontSize: isMobile ? 17 : 20, fontWeight: 900, color: NAVY, margin: "0 0 6px" }}>Selecione o(s) produto(s)</h2>
-          <p style={{ fontSize: 13, color: MUTED, margin: "0 0 18px" }}>Combine múltiplos tipos ou "Todos" para não filtrar</p>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
-            {loadingProdutos
-              ? <div style={{ fontSize: 13, color: MUTED, padding: "8px 0" }}>Carregando tipos...</div>
-              : ["Todos", ...baseProdutos].map(p => (
-              <ProdChip key={p} label={p} selected={selectedProds.includes(p)} onClick={() => {
-                if (p === "Todos") { setSelectedProds(["Todos"]); return; }
-                setSelectedProds(prev => {
-                  const without = prev.filter(x => x !== "Todos" && x !== p);
-                  return prev.includes(p) ? (without.length ? without : ["Todos"]) : [...without, p];
-                });
-              }} />
-            ))}
-          </div>
-          <div style={{ display: "flex", gap: 10, marginTop: 20 }}>
-            <button onClick={() => setStep(1)} style={{ padding: "11px 22px", borderRadius: 10, border: `1.5px solid ${BORDER}`, backgroundColor: WHITE, fontSize: 14, fontWeight: 600, color: TEXT, cursor: "pointer" }}>← Voltar</button>
-            <button onClick={() => startChat()} style={{ padding: "11px 28px", borderRadius: 10, border: "none", backgroundColor: GOLD, color: WHITE, fontSize: 14, fontWeight: 700, cursor: "pointer" }}>Iniciar chat →</button>
           </div>
         </>
       )}
