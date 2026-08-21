@@ -507,25 +507,31 @@ export function inferBrasilImportsRegionListingIntent(question: string): RawMark
   };
 }
 
-const BRASIL_IMPORTS_SUBREGION_TERMS: Array<{ pattern: RegExp; value: string; country: string }> = [
+const BRASIL_IMPORTS_WINE_REGION_TERMS: Array<{
+  pattern: RegExp;
+  value: string;
+  country: string;
+  filterDimension: "regiao" | "subregiao";
+}> = [
+  { pattern: /\bribera\s+del\s+duero\b/i, value: "RIBERA DEL DUERO", country: "ESPANHA", filterDimension: "regiao" },
   // The physical SUBREGIAO column is broad; the detailed product description
   // distinguishes Petit Chablis from the broader Chablis appellation.
-  { pattern: /\bpetit\s+chablis\b/i, value: "PETIT CHABLIS", country: "FRANÇA" },
-  { pattern: /\bbrunello\b/i, value: "BRUNELLO", country: "ITÁLIA" },
-  { pattern: /\bchablis\b/i, value: "CHABLIS", country: "FRANÇA" },
-  { pattern: /\bbarolo\b/i, value: "BAROLO", country: "ITÁLIA" },
-  { pattern: /\bchianti\b/i, value: "CHIANTI", country: "ITÁLIA" },
-  { pattern: /\bprosecco\b/i, value: "PROSECCO", country: "ITÁLIA" },
-  { pattern: /\bmeursault\b/i, value: "MEURSAULT", country: "FRANÇA" },
-  { pattern: /\bbourgogne\b/i, value: "BOURGOGNE", country: "FRANÇA" },
+  { pattern: /\bpetit\s+chablis\b/i, value: "PETIT CHABLIS", country: "FRANÇA", filterDimension: "subregiao" },
+  { pattern: /\bbrunello\b/i, value: "BRUNELLO", country: "ITÁLIA", filterDimension: "subregiao" },
+  { pattern: /\bchablis\b/i, value: "CHABLIS", country: "FRANÇA", filterDimension: "subregiao" },
+  { pattern: /\bbarolo\b/i, value: "BAROLO", country: "ITÁLIA", filterDimension: "subregiao" },
+  { pattern: /\bchianti\b/i, value: "CHIANTI", country: "ITÁLIA", filterDimension: "subregiao" },
+  { pattern: /\bprosecco\b/i, value: "PROSECCO", country: "ITÁLIA", filterDimension: "subregiao" },
+  { pattern: /\bmeursault\b/i, value: "MEURSAULT", country: "FRANÇA", filterDimension: "subregiao" },
+  { pattern: /\bbourgogne\b/i, value: "BOURGOGNE", country: "FRANÇA", filterDimension: "subregiao" },
 ];
 
 /**
- * Brunello and Chablis are sub-region references in Brasil Importação, not
- * values of `tipo` (which only holds TINTO, BRANCO and ROSE).
+ * Named European wine places map to their physical Brasil Importação region
+ * column, never to `tipo` (which only holds TINTO, BRANCO and ROSE).
  */
 export function inferBrasilImportsWineRegionRankingIntent(question: string): RawMarketQueryIntent | null {
-  const term = BRASIL_IMPORTS_SUBREGION_TERMS.find(candidate => candidate.pattern.test(question));
+  const term = BRASIL_IMPORTS_WINE_REGION_TERMS.find(candidate => candidate.pattern.test(question));
   if (!term) return null;
 
   const normalizedQuestion = ` ${stripAccents(question).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ")} `;
@@ -534,13 +540,21 @@ export function inferBrasilImportsWineRegionRankingIntent(question: string): Raw
     return normalizedAlias && normalizedQuestion.includes(` ${normalizedAlias} `);
   })) ?? GEO_NAMES.find(geo => geo.pt === term.country);
   if (!country) return null;
+  const dimension = /\b(?:importadores?|distribuidores?)\b/.test(normalizedQuestion)
+    ? "distribuidor"
+    : /\bmarcas?\b/.test(normalizedQuestion)
+      ? "marca"
+      : /\b(?:rotulos?|labels?)\b/.test(normalizedQuestion)
+        ? "rotulo"
+        : "rotulo";
 
   return {
     action: "ranking",
-    dimension: "rotulo",
+    dimension,
+    dimensions: [dimension],
     filters: [
       { dim: "pais_origem", val: country.pt },
-      { dim: "subregiao", val: term.value },
+      { dim: term.filterDimension, val: term.value },
     ],
     rank_by: "value",
     top_n: 20,
@@ -548,8 +562,10 @@ export function inferBrasilImportsWineRegionRankingIntent(question: string): Raw
     ambiguities: [],
     unsupported_filters: [],
     clarification: null,
-    // A previous model interpretation may have persisted `tipo=CHABLIS` or
-    // `tipo=BRUNELLO`; those are invalid filters for these denominations.
+    follow_up: false,
+    clear_filters: true,
+    // A previous model interpretation may have persisted a named wine place in
+    // `tipo`; the physical wine-place filter above replaces that invalid state.
     remove_filter_dimensions: ["tipo"],
   };
 }

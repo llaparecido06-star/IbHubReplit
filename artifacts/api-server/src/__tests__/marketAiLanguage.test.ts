@@ -153,6 +153,22 @@ describe("Brasil Importação — listagem de regiões", () => {
     });
   });
 
+  it("maps Ribera del Duero to the Spain region and keeps an importer request singular", () => {
+    expect(inferBrasilImportsWineRegionRankingIntent(
+      "Quais os principais importadores de Ribera del Duero?",
+    )).toMatchObject({
+      action: "ranking",
+      dimension: "distribuidor",
+      dimensions: ["distribuidor"],
+      filters: [
+        { dim: "pais_origem", val: "ESPANHA" },
+        { dim: "regiao", val: "RIBERA DEL DUERO" },
+      ],
+      follow_up: false,
+      clear_filters: true,
+    });
+  });
+
   it("removes a stale tipo filter when a follow-up reclassifies Chablis", () => {
     const previous: ValidatedRankingIntent = {
       action: "ranking",

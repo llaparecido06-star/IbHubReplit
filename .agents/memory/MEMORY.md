@@ -51,3 +51,4 @@
 - [PostgREST RPC overload ambiguity](postgrest-rpc-overload-ambiguity.md) — default-capable overloads with the same named prefix cause PGRST203; expose one canonical RPC signature.
 - [Brasil Importação: cor de vinho e NCM](brasil-imports-wine-color-ncm.md) — “vinho branco/tinto/rosé” normaliza para cor no tipo; VINHOS é categoria NCM separada.
 - [Market AI post-merge 502 triage](market-ai-post-merge-502.md) — a failed API build can look like a database outage; verify server compilation and its `/api` route first.
+- [Brasil Importação wine geography](brasil-imports-wine-geography.md) — named wine places must follow the physical region column; Ribera del Duero is `REGIAO`, not `SUBREGIAO`.
