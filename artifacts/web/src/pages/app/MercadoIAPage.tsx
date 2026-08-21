@@ -756,7 +756,7 @@ function MercadoIAPageInner() {
           <p style={{ fontSize: 13, color: MUTED, margin: "0 0 18px" }}>
             {t("market_ai_select_market_subtitle", { country: selectedBase?.label })}
           </p>
-          <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(2, minmax(0, 1fr))", gap: 10 }}>
+          <div style={{ display: "grid", gridTemplateColumns: isMobile || selectedBase?.isGlobe ? "1fr" : "repeat(2, minmax(0, 1fr))", gap: 10 }}>
             {dirs.map(dir => (
               <MarketBaseCard
                 key={dir.key}
