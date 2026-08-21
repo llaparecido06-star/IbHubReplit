@@ -12,17 +12,19 @@ describe("Mensagens de boas-vindas por base", () => {
     ultimoMesNome: "maio",
   };
 
-  it("explica a base Brasil Importação com filtros, exemplos e o período real", () => {
+  it("organiza a abertura de Brasil Importação como uma ficha de consulta", () => {
     const intro = buildBaseIntro("market_brasil_imports", "Brasil — Importações", coberturaTemporal);
 
-    expect(intro).toContain("Brasil Importação");
-    expect(intro).toContain("**Fonte:** Ideal.BI.");
-    expect(intro).toContain("**Filtros e dimensões disponíveis:**");
-    expect(intro).toContain("NCM (descrição)");
-    expect(intro).toContain("**Exemplos de perguntas:**");
-    expect(intro).toContain("top 10 marcas de vinho tinto");
+    expect(intro).toContain("**BRASIL**");
+    expect(intro).toContain("mercado brasileiro de vinhos importados. Fonte: Ideal.BI");
+    expect(intro).toContain("**Filtros e Dimensões de Pesquisa:**");
+    expect(intro).toContain("Categoria (NCM)");
+    expect(intro).toContain("Região e DOC");
+    expect(intro).toContain("caixas equivalentes de 9 litros (C9L)");
+    expect(intro).toContain("**Modelo de Pergunta objetiva:**");
+    expect(intro).toContain("Qual o portfólio do distribuidor Casa Flora?");
     expect(intro).toContain("Atualizada até:** maio de 2026 (histórico desde 2020)");
-    expect(intro).toContain("até **3 perguntas de acompanhamento**");
+    expect(intro).toContain("até 3 perguntas de acompanhamento dentro do mesmo tema");
   });
 
   it("descreve Varejo sem inventar um mês ou ano ausente da tabela", () => {

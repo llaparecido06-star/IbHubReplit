@@ -184,6 +184,8 @@ export interface BaseProfile {
   precoFormula?: string;
   /** Perguntas sugeridas mostradas como chips na mensagem de boas-vindas. */
   exemplos?: string[];
+  /** Perguntas-modelo apresentadas no bloco de orientação inicial da base. */
+  objetivos?: string[];
 }
 
 export const BASE_PROFILE: Record<string, BaseProfile> = {
@@ -196,6 +198,15 @@ export const BASE_PROFILE: Record<string, BaseProfile> = {
       "Quais os principais países de origem por market share?",
       "Quais as top 10 marcas de vinho tinto?",
       "Como evoluiu o preço médio US$/C9L nos últimos anos?",
+    ],
+    objetivos: [
+      "Quais os principais distribuidores do Chile?",
+      "Quais os principais produtores da Argentina?",
+      "Como se divide a segmentação de preços de Portugal?",
+      "Quais os principais rótulos do Alentejo?",
+      "Quais as principais marcas de Chablis?",
+      "Qual o share dos principais tipos de vinho no Brasil?",
+      "Qual o portfólio do distribuidor Casa Flora?",
     ],
   },
   market_global: {
@@ -393,6 +404,32 @@ export function buildBaseIntro(tableName: string, label: string, cov: BaseCovera
 
   const greeting = WELCOME_GREETINGS[tableName];
   if (greeting) {
+    if (tableName === "market_brasil_imports") {
+      const linhas = [
+        "**BRASIL**",
+        "",
+        "> 🔎 Você está consultando o mercado brasileiro de vinhos importados. Fonte: Ideal.BI.",
+        "",
+        "**Filtros e Dimensões de Pesquisa:**",
+        "• Período (Ano e Mês) e Categoria (NCM)",
+        "• Origem: Continente, País, Região e DOC",
+        "• Produto: Produtor/Marca, Rótulo, Tipo (tinto, branco ou rosé) e Uva",
+        "• Inteligência Comercial: Segmentação de Preço (FOB/C9L) e Distribuidor",
+        "",
+        `**Métricas disponíveis:** ${p.metricas.join(", ")}.`,
+        "",
+        buildUpdateLine(tableName, cov),
+        "",
+        "**Modelo de Pergunta objetiva:**",
+      ];
+      for (const objetivo of p.objetivos ?? []) linhas.push(`• ${objetivo}`);
+      linhas.push(
+        "",
+        "**A IA está configurada para aprofundar suas análises em até 3 perguntas de acompanhamento dentro do mesmo tema. Para pesquisar um novo assunto, inicie uma nova consulta.**",
+      );
+      return linhas.join("\n");
+    }
+
     const linhas = [
       greeting,
       "",

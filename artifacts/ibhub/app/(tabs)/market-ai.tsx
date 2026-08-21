@@ -45,12 +45,30 @@ interface PaisOption {
 }
 
 // ── Inline Markdown Renderer ──────────────────────────────────────────────────
-function renderInlineMarkdown(text: string): React.ReactNode[] {
+function renderInlineMarkdown(text: string, options: { intro?: boolean } = {}): React.ReactNode[] {
   const lines = text.split("\n");
   const nodes: React.ReactNode[] = [];
+  const lastContentIndex = lines.reduce((last, line, index) => line.trim() ? index : last, -1);
+  const bodyColor = options.intro ? NAVY : "rgba(255,255,255,0.85)";
+  const boldColor = options.intro ? NAVY : "#fff";
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
+
+    // Document-style separators and callouts used by the Brasil Importação intro.
+    if (options.intro && /^-{3,}$/.test(line.trim())) {
+      nodes.push(<View key={i} style={styles.introRule} />);
+      continue;
+    }
+    if (options.intro && line.trim().startsWith(">")) {
+      const calloutText = line.trim().slice(1).trim();
+      nodes.push(
+        <View key={i} style={styles.introCallout}>
+          <Text style={styles.introCalloutText}>{renderMarkdownParts(calloutText, bodyColor, boldColor)}</Text>
+        </View>,
+      );
+      continue;
+    }
 
     // Table rows
     if (line.startsWith("|")) {
@@ -70,22 +88,46 @@ function renderInlineMarkdown(text: string): React.ReactNode[] {
       continue;
     }
 
-    // Bold text
-    const parts = line.split(/(\*\*[^*]+\*\*)/g);
-    const rendered = parts.map((p, j) => {
-      if (p.startsWith("**") && p.endsWith("**")) {
-        return <Text key={j} style={{ fontWeight: "800", color: "#fff" }}>{p.slice(2, -2)}</Text>;
-      }
-      return <Text key={j}>{p}</Text>;
-    });
+    const introHeading = options.intro ? line.match(/^\*\*([^*]+)\*\*$/) : null;
+    const isIntroTitle = introHeading?.[1] === "BRASIL";
+    const isIntroNotice = options.intro && i === lastContentIndex;
+    if (isIntroTitle) {
+      nodes.push(<Text key={i} style={styles.introTitle}>BRASIL</Text>);
+      continue;
+    }
+    if (introHeading) {
+      nodes.push(<Text key={i} style={styles.introSectionTitle}>{introHeading[1]}</Text>);
+      continue;
+    }
 
     nodes.push(
-      <Text key={i} style={{ color: "rgba(255,255,255,0.85)", fontSize: 14, lineHeight: 21, marginBottom: line === "" ? 6 : 0 }}>
-        {rendered}
+      <Text
+        key={i}
+        style={[
+          options.intro ? styles.introBody : styles.messageBody,
+          isIntroNotice && styles.introNotice,
+          { marginBottom: line === "" ? 6 : 0 },
+        ]}
+      >
+        {renderMarkdownParts(
+          line,
+          isIntroNotice ? INTRO_NOTICE_COLOR : bodyColor,
+          isIntroNotice ? INTRO_NOTICE_COLOR : boldColor,
+        )}
       </Text>
     );
   }
   return nodes;
+}
+
+function renderMarkdownParts(text: string, bodyColor: string, boldColor: string): React.ReactNode[] {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, index) => {
+    if (part.startsWith("**") && part.endsWith("**")) {
+      return <Text key={index} style={{ fontWeight: "800", color: boldColor }}>{part.slice(2, -2)}</Text>;
+    }
+    return <Text key={index} style={{ color: bodyColor }}>{part}</Text>;
+  });
 }
 
 // Remove o bloco "💡 Explore também: ..." do texto — as sugestões já aparecem
@@ -128,6 +170,7 @@ function parseSuggestions(text: string): string[] {
 const WIZARD_STEPS = ["País", "Direção"];
 const GOLD  = "#c9a84c";
 const NAVY  = "#0d1b2a";
+const INTRO_NOTICE_COLOR = "#9b2c2c";
 
 type MarketBaseOption = {
   key: string;
@@ -562,14 +605,19 @@ function MarketAIScreenInner() {
           renderItem={({ item: msg, index }) => (
             <View>
               <View style={[styles.msgBubble, msg.role === "user" ? styles.msgUser : styles.msgAI]}>
-                {msg.role === "assistant" && (
+                {msg.role === "assistant" && msg.id !== "intro" && (
                   <View style={styles.aiIcon}>
                     <Feather name="sparkles" size={14} color={GOLD} />
                   </View>
                 )}
                 <View style={{ flex: 1 }}>
                   {msg.role === "assistant"
-                    ? <View style={{ gap: 2 }}>{renderInlineMarkdown(msg.suggestions.length > 0 ? stripSuggestionBlock(msg.content) : msg.content)}</View>
+                    ? <View style={[{ gap: 2 }, msg.id === "intro" && styles.introMessage]}>
+                        {renderInlineMarkdown(
+                          msg.suggestions.length > 0 ? stripSuggestionBlock(msg.content) : msg.content,
+                          { intro: msg.id === "intro" },
+                        )}
+                      </View>
                     : <Text style={styles.userMsgText}>{msg.content}</Text>
                   }
                   {msg.suggestions.length > 0 && (
@@ -584,7 +632,7 @@ function MarketAIScreenInner() {
                 </View>
               </View>
               {msg.role === "assistant" && (
-                <View style={{ flexDirection: "row", alignItems: "center", marginLeft: 36, marginTop: 2 }}>
+                <View style={{ flexDirection: "row", alignItems: "center", marginLeft: msg.id === "intro" ? 0 : 36, marginTop: 2 }}>
                   {feedbackSent.has(msg.id) ? (
                     <Text style={{ fontSize: 12, color: "#10b981", paddingVertical: 3, paddingHorizontal: 8 }}>✓ obrigado</Text>
                   ) : (
@@ -714,6 +762,15 @@ const styles = StyleSheet.create({
   msgBubble:        { flexDirection: "row", gap: 8 },
   msgUser:          { justifyContent: "flex-end" },
   msgAI:            { justifyContent: "flex-start" },
+  messageBody:      { color: "rgba(255,255,255,0.85)", fontSize: 14, lineHeight: 21 },
+  introMessage:     { width: "100%", backgroundColor: "rgba(255,255,255,0.96)", borderWidth: 1, borderColor: "rgba(201,168,76,0.45)", borderRadius: 10, padding: 14 },
+  introTitle:       { color: NAVY, fontSize: 21, lineHeight: 28, fontWeight: "900", borderBottomWidth: 1, borderBottomColor: "rgba(13,27,42,0.55)", paddingBottom: 5, marginBottom: 4 },
+  introSectionTitle:{ color: NAVY, fontSize: 14, lineHeight: 20, fontWeight: "900", marginTop: 2 },
+  introBody:        { color: "rgba(13,27,42,0.82)", fontSize: 13, lineHeight: 19 },
+  introNotice:      { color: INTRO_NOTICE_COLOR, fontWeight: "700", marginTop: 2 },
+  introCallout:     { borderWidth: 1, borderColor: "rgba(13,27,42,0.65)", backgroundColor: "rgba(13,27,42,0.04)", paddingHorizontal: 8, paddingVertical: 6, marginVertical: 2 },
+  introCalloutText: { color: "rgba(13,27,42,0.82)", fontSize: 12, lineHeight: 18 },
+  introRule:        { height: 1, backgroundColor: "rgba(13,27,42,0.55)", marginVertical: 4 },
   aiIcon:           { width: 28, height: 28, borderRadius: 14, backgroundColor: "rgba(201,168,76,0.12)", alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: 2 },
   userMsgText:      { fontSize: 14, color: NAVY, lineHeight: 20, backgroundColor: GOLD, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, alignSelf: "flex-end" },
   inputRow:         { flexDirection: "row", alignItems: "flex-end", gap: 8, paddingHorizontal: 14, paddingTop: 8, backgroundColor: NAVY },
