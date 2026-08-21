@@ -97,6 +97,34 @@ const AGGREGATES_RPC: Record<string, string> = {
 };
 import { logger } from "../lib/logger.js";
 
+class MarketAiOperationTimeoutError extends Error {
+  constructor(operation: string, timeoutMs: number) {
+    super(`${operation} exceeded ${timeoutMs}ms`);
+    this.name = "MarketAiOperationTimeoutError";
+  }
+}
+
+async function withMarketAiOperationTimeout<T>(
+  operation: Promise<T>,
+  operationName: string,
+  timeoutMs: number,
+): Promise<T> {
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      operation,
+      new Promise<never>((_, reject) => {
+        timeout = setTimeout(
+          () => reject(new MarketAiOperationTimeoutError(operationName, timeoutMs)),
+          timeoutMs,
+        );
+      }),
+    ]);
+  } finally {
+    if (timeout) clearTimeout(timeout);
+  }
+}
+
 const router: IRouter = Router();
 
 const supabaseAdmin = createClient(
@@ -6172,18 +6200,31 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           history,
           question,
         );
-        const completion = await openai.chat.completions.create({
-          model:       "gpt-4o-mini",
-          messages:    synthesisMessages,
-          max_tokens:  1400,
-        });
-        const generatedAnswer = completion.choices[0]?.message.content?.trimStart() ?? "";
-        // The server adds the validated scope itself. Strip the occasional exact
-        // echo from the model so users do not see the same confirmation twice.
-        const answerWithoutRepeatedScope = generatedAnswer.startsWith(exactScope)
-          ? generatedAnswer.slice(exactScope.length).trimStart()
-          : generatedAnswer;
-        aiAnswer = `${exactScope}\n\n${answerWithoutRepeatedScope}`;
+        try {
+          // Exact rankings already have a validated scope and formatted source
+          // rows. Synthesis improves the explanation, but must never keep the
+          // user waiting until the browser cancels the request.
+          const completion = await withMarketAiOperationTimeout(
+            openai.chat.completions.create({
+              model:       "gpt-4o-mini",
+              messages:    synthesisMessages,
+              max_tokens:  1400,
+            }),
+            "market-ai exact ranking synthesis",
+            15_000,
+          );
+          const generatedAnswer = completion.choices[0]?.message.content?.trimStart() ?? "";
+          // The server adds the validated scope itself. Strip the occasional exact
+          // echo from the model so users do not see the same confirmation twice.
+          const answerWithoutRepeatedScope = generatedAnswer.startsWith(exactScope)
+            ? generatedAnswer.slice(exactScope.length).trimStart()
+            : generatedAnswer;
+          aiAnswer = `${exactScope}\n\n${answerWithoutRepeatedScope}`;
+        } catch (err) {
+          if (!(err instanceof MarketAiOperationTimeoutError)) throw err;
+          logger.warn({ err, tableName, dimensions: exactDimensions }, "market-ai synthesis timed out; returning formatted ranking directly");
+          aiAnswer = `${exactScope}\n\n${toolResult}`;
+        }
       }
     } else {
       // Tool loop (up to 4 rounds) for non-ranking analyses.
