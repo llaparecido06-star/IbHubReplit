@@ -784,18 +784,37 @@ function MercadoIAPageInner() {
 
   // ── Chat area ──────────────────────────────────────────────────────────────
   const chatArea = (
-    <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", height: isMobile ? "calc(100vh - 130px)" : "calc(100vh - 116px)", backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14, overflow: "hidden" }}>
+    <div style={{
+      flex: 1,
+      minWidth: 0,
+      display: "flex",
+      flexDirection: "column",
+      height: isMobile ? "calc(100dvh - 130px)" : "calc(100vh - 116px)",
+      backgroundColor: WHITE,
+      border: isMobile ? "none" : `1px solid ${BORDER}`,
+      borderRadius: isMobile ? 0 : 14,
+      overflow: "hidden",
+      // AppShell reserves 70px below mobile pages for the fixed tab bar.
+      // Let the chat paint through that reserved area so the composer meets it.
+      marginBottom: isMobile ? -70 : 0,
+    }}>
       {/* Header */}
-      <div style={{ padding: "12px 20px", borderBottom: `1px solid ${BORDER}`, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+      <div style={{ padding: isMobile ? "12px 16px" : "12px 20px", borderBottom: `1px solid ${BORDER}`, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
           {isMobile && (
             <button onClick={() => setShowHistory(true)} style={{ background: "none", border: `1px solid ${BORDER}`, borderRadius: 8, padding: "4px 8px", fontSize: 12, color: MUTED, cursor: "pointer", flexShrink: 0 }}>☰</button>
           )}
           <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: 14, fontWeight: 800, color: NAVY, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-              {filtros?.pais} · {direcaoLabel[filtros?.direcao ?? ""] ?? filtros?.direcao}
+              {isMobile ? t("market_ai_title") : `${filtros?.pais} · ${direcaoLabel[filtros?.direcao ?? ""] ?? filtros?.direcao}`}
             </div>
-            {filtros && filtros.produtos.length > 0 && <div style={{ fontSize: 11, color: MUTED }}>{filtros.produtos.join(", ")}</div>}
+            {filtros && (
+              <div style={{ fontSize: 11, color: MUTED, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                {isMobile
+                  ? `${filtros.pais} · ${direcaoLabel[filtros.direcao] ?? filtros.direcao}`
+                  : filtros.produtos.length > 0 ? filtros.produtos.join(", ") : null}
+              </div>
+            )}
           </div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
@@ -810,7 +829,7 @@ function MercadoIAPageInner() {
       </div>
 
       {/* Messages */}
-      <div style={{ flex: 1, overflowY: "auto", padding: "20px 24px" }}>
+      <div style={{ flex: 1, overflowY: "auto", padding: isMobile ? "16px" : "20px 24px" }}>
         {messages.length === 0 && (
           <div style={{ textAlign: "center", paddingTop: 48 }}>
             <div style={{ fontSize: 36, marginBottom: 10 }}>🧠</div>
@@ -829,11 +848,11 @@ function MercadoIAPageInner() {
             {msg.role === "assistant" && (
               <div style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: `${GOLD}15`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, flexShrink: 0, marginTop: 2 }}>🧠</div>
             )}
-            <div style={{ maxWidth: "80%" }}>
+            <div style={{ maxWidth: isMobile ? "86%" : "80%" }}>
               {msg.role === "user"
                 ? <div style={{ backgroundColor: NAVY, color: WHITE, padding: "10px 16px", borderRadius: "16px 16px 4px 16px", fontSize: 14, lineHeight: 1.5 }}>{msg.content}</div>
                 : <div>
-                    <div style={{ backgroundColor: BG, border: `1px solid ${BORDER}`, padding: "14px 18px", borderRadius: "4px 16px 16px 16px" }}>
+                    <div style={{ backgroundColor: BG, border: isMobile ? "none" : `1px solid ${BORDER}`, padding: isMobile ? "13px 14px" : "14px 18px", borderRadius: "4px 16px 16px 16px" }}>
                       {renderMarkdown(msg.suggestions.length > 0 ? stripSuggestionBlock(msg.content) : msg.content)}
                       {msg.suggestions.length > 0 && (
                         <div style={{ marginTop: 10, display: "flex", flexWrap: "wrap", gap: 6 }}>
@@ -869,7 +888,7 @@ function MercadoIAPageInner() {
         {sending && (
           <div style={{ display: "flex", gap: 10, marginBottom: 18 }}>
             <div style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: `${GOLD}15`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16 }}>🧠</div>
-            <div style={{ backgroundColor: BG, border: `1px solid ${BORDER}`, padding: "12px 16px", borderRadius: "4px 16px 16px 16px", display: "flex", gap: 5, alignItems: "center" }}>
+            <div style={{ backgroundColor: BG, border: isMobile ? "none" : `1px solid ${BORDER}`, padding: "12px 16px", borderRadius: "4px 16px 16px 16px", display: "flex", gap: 5, alignItems: "center" }}>
               {[0, 1, 2].map(i => <div key={i} style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: GOLD, opacity: 0.4 + i * 0.25 }} />)}
             </div>
           </div>
@@ -878,7 +897,7 @@ function MercadoIAPageInner() {
       </div>
 
       {/* Input */}
-      <div style={{ padding: "12px 20px", borderTop: `1px solid ${BORDER}`, flexShrink: 0 }}>
+      <div style={{ padding: isMobile ? "10px 14px 12px" : "12px 20px", borderTop: isMobile ? "none" : `1px solid ${BORDER}`, flexShrink: 0 }}>
         {credits?.remaining === 0 ? (
           <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 16px", backgroundColor: "#fffbeb", border: `1px solid ${GOLD}50`, borderRadius: 10 }}>
             <span style={{ fontSize: 20 }}>⚡</span>
@@ -892,26 +911,26 @@ function MercadoIAPageInner() {
           </div>
         ) : (
           <>
-            <div style={{ display: "flex", gap: 10, alignItems: "flex-end" }}>
+            <div style={{ display: "flex", gap: 10, alignItems: "flex-end", padding: isMobile ? 6 : 0, backgroundColor: isMobile ? BG : "transparent", borderRadius: isMobile ? 24 : 0 }}>
               <textarea
                 value={question}
                 onChange={e => setQuestion(e.target.value)}
                 placeholder="Pergunte sobre market share, preços médios, rankings…"
                 rows={2}
                 onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(question); } }}
-                style={{ flex: 1, resize: "none", border: `1.5px solid ${BORDER}`, borderRadius: 10, padding: "10px 14px", fontSize: 14, fontFamily: "inherit", lineHeight: 1.5, outline: "none", backgroundColor: BG, transition: "border-color 0.15s" }}
-                onFocus={e => { e.currentTarget.style.borderColor = GOLD; }}
-                onBlur={e => { e.currentTarget.style.borderColor = BORDER; }}
+                style={{ flex: 1, resize: "none", border: isMobile ? "none" : `1.5px solid ${BORDER}`, borderRadius: isMobile ? 18 : 10, padding: "10px 12px", fontSize: 14, fontFamily: "inherit", lineHeight: 1.5, outline: "none", backgroundColor: BG, transition: "border-color 0.15s" }}
+                onFocus={e => { if (!isMobile) e.currentTarget.style.borderColor = GOLD; }}
+                onBlur={e => { if (!isMobile) e.currentTarget.style.borderColor = BORDER; }}
               />
               <button
                 onClick={() => sendMessage(question)}
                 disabled={!question.trim() || sending}
-                style={{ padding: "10px 20px", backgroundColor: (!question.trim() || sending) ? "#d4ccb5" : GOLD, color: (!question.trim() || sending) ? "#a09880" : WHITE, fontWeight: 700, fontSize: 14, border: "none", borderRadius: 10, cursor: (!question.trim() || sending) ? "not-allowed" : "pointer", height: 48, flexShrink: 0 }}
+                style={{ padding: isMobile ? "10px 14px" : "10px 20px", backgroundColor: (!question.trim() || sending) ? "#d4ccb5" : GOLD, color: (!question.trim() || sending) ? "#a09880" : WHITE, fontWeight: 700, fontSize: 14, border: "none", borderRadius: isMobile ? 20 : 10, cursor: (!question.trim() || sending) ? "not-allowed" : "pointer", height: 48, flexShrink: 0 }}
               >
                 {sending ? "…" : "Enviar"}
               </button>
             </div>
-            <p style={{ margin: "5px 0 0", fontSize: 11, color: MUTED }}>A IA responde com market share de valor e de volume (%), rankings e preços médios — nunca volumes absolutos.</p>
+            {!isMobile && <p style={{ margin: "5px 0 0", fontSize: 11, color: MUTED }}>A IA responde com market share de valor e de volume (%), rankings e preços médios — nunca volumes absolutos.</p>}
           </>
         )}
       </div>
@@ -959,20 +978,19 @@ function MercadoIAPageInner() {
 
       {isMobile ? (
         /* ── Mobile layout ─────────────────────────────────── */
-        <div style={{ padding: "0 0 70px" }}>
-          {/* Mobile top bar */}
-          <div style={{ backgroundColor: WHITE, borderBottom: `1px solid ${BORDER}`, padding: "12px 16px", display: "flex", alignItems: "center", justifyContent: "space-between", position: "sticky", top: 56, zIndex: 100 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <span style={{ fontSize: 16 }}>🧠</span>
-              <div style={{ fontSize: 15, fontWeight: 800, color: NAVY }}>{t("market_ai_title")}</div>
+        <div style={{ padding: step === -1 ? 0 : "0 0 70px" }}>
+          {step !== -1 && (
+            <div style={{ backgroundColor: WHITE, borderBottom: `1px solid ${BORDER}`, padding: "12px 16px", display: "flex", alignItems: "center", justifyContent: "space-between", position: "sticky", top: 56, zIndex: 100 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <span style={{ fontSize: 16 }}>🧠</span>
+                <div style={{ fontSize: 15, fontWeight: 800, color: NAVY }}>{t("market_ai_title")}</div>
+              </div>
+              <button onClick={() => setShowHistory(true)} style={{ fontSize: 12, padding: "5px 10px", border: `1px solid ${BORDER}`, borderRadius: 8, background: WHITE, color: MUTED, cursor: "pointer" }}>
+                {t("market_ai_history")}
+              </button>
             </div>
-            <button onClick={() => setShowHistory(true)} style={{ fontSize: 12, padding: "5px 10px", border: `1px solid ${BORDER}`, borderRadius: 8, background: WHITE, color: MUTED, cursor: "pointer" }}>
-              {t("market_ai_history")}
-            </button>
-          </div>
-          <div style={{ padding: "16px" }}>
-            {step === -1 ? chatArea : wizardCard}
-          </div>
+          )}
+          {step === -1 ? chatArea : <div style={{ padding: "16px" }}>{wizardCard}</div>}
         </div>
       ) : (
         /* ── Desktop layout ────────────────────────────────── */
