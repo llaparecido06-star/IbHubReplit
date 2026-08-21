@@ -27,7 +27,7 @@ describe("Mensagens de boas-vindas por base", () => {
     expect(intro).toContain("até 3 perguntas de acompanhamento dentro do mesmo tema");
   });
 
-  it("descreve Varejo sem inventar um mês ou ano ausente da tabela", () => {
+  it("organiza a abertura de Varejo como uma ficha de consulta", () => {
     const intro = buildBaseIntro("market_brasil_retail", "Brasil — Preço Retail", {
       anoMin: null,
       anoMax: null,
@@ -35,12 +35,14 @@ describe("Mensagens de boas-vindas por base", () => {
       ultimoMesNome: null,
     });
 
-    expect(intro).toContain("Brasil Varejo");
-    expect(intro).toContain("código de barras (EAN)");
-    expect(intro).toContain("recorte móvel dos últimos 24 meses");
-    expect(intro).toContain("não expõe mês e ano de referência");
-    expect(intro).not.toContain("Atualizada até:");
-    expect(intro).toContain("até **3 perguntas de acompanhamento**");
+    expect(intro).toContain("mercado brasileiro no Varejo. Fonte: Ideal.BI");
+    expect(intro).toContain("**Filtros e Dimensões de Pesquisa:**");
+    expect(intro).toContain("código de barras EAN");
+    expect(intro).toContain("Segmentação de Preço de Venda");
+    expect(intro).toContain("**📅 Atualização:** recorte móvel dos últimos 24 meses");
+    expect(intro).toContain("**Modelo de Pergunta objetiva:**");
+    expect(intro).toContain("Casillero del Diablo");
+    expect(intro).toContain("até 3 perguntas de acompanhamento dentro do mesmo tema");
   });
 
   it("mostra a referência extraída do relatório IdealBI 360 mais recente", () => {

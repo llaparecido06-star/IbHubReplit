@@ -342,6 +342,15 @@ export const BASE_PROFILE: Record<string, BaseProfile> = {
       "Quais as marcas mais presentes no varejo brasileiro e seus preços?",
       "Qual o preço retail de vinhos do Chile?",
     ],
+    objetivos: [
+      "Qual o preço médio de venda da marca Casillero del Diablo?",
+      "Quais os SKUs mais vendidos de Periquita?",
+      "Quais as marcas mais vendidas de vinhos brasileiros?",
+      "Quais os vinhos de mesa mais vendidos?",
+      "Qual a segmentação de preço do vinho fino brasileiro?",
+      "Qual o segmento de preço de vinhos argentinos?",
+      "Quais os principais fabricantes de vinhos brasileiros?",
+    ],
   },
   _ideal360: {
     descricao: "Relatórios e análises proprietárias do Ideal.BI 360°.",
@@ -417,6 +426,26 @@ export function buildBaseIntro(tableName: string, label: string, cov: BaseCovera
         "• Inteligência Comercial: Segmentação de Preço (FOB/C9L) e Distribuidor",
         "",
         `**Métricas disponíveis:** ${p.metricas.join(", ")}.`,
+        "",
+        buildUpdateLine(tableName, cov),
+        "",
+        "**Modelo de Pergunta objetiva:**",
+      ];
+      for (const objetivo of p.objetivos ?? []) linhas.push(`• ${objetivo}`);
+      linhas.push(
+        "",
+        "**A IA está configurada para aprofundar suas análises em até 3 perguntas de acompanhamento dentro do mesmo tema. Para pesquisar um novo assunto, inicie uma nova consulta.**",
+      );
+      return linhas.join("\n");
+    }
+    if (tableName === "market_brasil_retail") {
+      const linhas = [
+        "> 🔎 Você está consultando o mercado brasileiro no Varejo. Fonte: Ideal.BI.",
+        "",
+        "**Filtros e Dimensões de Pesquisa:**",
+        "• Origem: País",
+        "• Produto: Marcas, fabricante, código de barras EAN e origem",
+        "• Inteligência Comercial: Segmentação de Preço de Venda e categoria de produto",
         "",
         buildUpdateLine(tableName, cov),
         "",

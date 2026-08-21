@@ -1078,16 +1078,16 @@ describe("Brasil Importação — unidade C9L", () => {
       .toContain("não é uma unidade aplicável a esta base");
   });
 
-  it("shows only the Retail average price metric", () => {
+  it("keeps the Retail metric in its profile without adding trade units to the new welcome card", () => {
     const intro = buildBaseIntro("market_brasil_retail", "Brasil · Preço Retail", {
       anoMin: null,
       anoMax: null,
       ultimoMes: null,
       ultimoMesNome: null,
     });
-    expect(intro).toContain("preço médio retail R$");
-    expect(intro).not.toContain("única métrica");
-    expect(intro).not.toContain("sem market share");
+    expect(BASE_PROFILE.market_brasil_retail.metricas).toEqual(["preço médio retail R$"]);
+    expect(intro).not.toContain("C9L");
+    expect(intro).toContain("Segmentação de Preço de Venda");
   });
 
   it("does not invent a C9L metric for the catalog-only base", () => {
