@@ -12,6 +12,7 @@ import * as SplashScreen from "expo-splash-screen";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Platform, StyleSheet, Text, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { AuthProvider, useAuth, supabase } from "@/context/AuthContext";
@@ -488,20 +489,22 @@ function RootLayout() {
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
           <GestureHandlerRootView style={{ flex: 1 }}>
-            <AuthProvider>
-              <FeatureFlagsProvider>
-                <PermissionsProvider>
-                  <SubscriptionProvider>
-                    <UnreadProvider>
-                      <MarketFeedBadgeProvider>
-                        <RevenueCatUserSyncer />
-                        <RootLayoutNav />
-                      </MarketFeedBadgeProvider>
-                    </UnreadProvider>
-                  </SubscriptionProvider>
-                </PermissionsProvider>
-              </FeatureFlagsProvider>
-            </AuthProvider>
+            <KeyboardProvider>
+              <AuthProvider>
+                <FeatureFlagsProvider>
+                  <PermissionsProvider>
+                    <SubscriptionProvider>
+                      <UnreadProvider>
+                        <MarketFeedBadgeProvider>
+                          <RevenueCatUserSyncer />
+                          <RootLayoutNav />
+                        </MarketFeedBadgeProvider>
+                      </UnreadProvider>
+                    </SubscriptionProvider>
+                  </PermissionsProvider>
+                </FeatureFlagsProvider>
+              </AuthProvider>
+            </KeyboardProvider>
           </GestureHandlerRootView>
         </QueryClientProvider>
       </SafeAreaProvider>

@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
-  KeyboardAvoidingView,
   Platform,
   ScrollView,
   StyleSheet,
@@ -12,6 +11,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Feather } from "@/components/ui/Icon";
 import { useColors } from "@/hooks/useColors";
@@ -123,19 +123,9 @@ function parseSuggestions(text: string): string[] {
   return suggestions.slice(0, 4);
 }
 
-// ── Period options ────────────────────────────────────────────────────────────
-function buildPeriodoOptions() {
-  return [
-    { value: "1",  label: "Último ano" },
-    { value: "3",  label: "Últimos 3 anos" },
-    { value: "5",  label: "Últimos 5 anos" },
-    { value: "10", label: "Últimos 10 anos" },
-  ];
-}
-
 // ── Main Screen ───────────────────────────────────────────────────────────────
 
-const WIZARD_STEPS = ["País", "Direção", "Período"];
+const WIZARD_STEPS = ["País", "Direção"];
 const GOLD  = "#c9a84c";
 const NAVY  = "#0d1b2a";
 
@@ -343,33 +333,15 @@ function MarketAIScreenInner() {
   // ── Wizard helpers ───────────────────────────────────────────────────────────
   const selectedPais = paises.find(p => p.label === filtros.pais);
 
-  const canAdvance = () => {
-    if (step === 0) return !!filtros.pais;
-    if (step === 1) return !!filtros.direcao;
-    if (step === 2) return !!filtros.periodo;
-    return false;
-  };
-
-  const advance = () => {
-    if (step === 0) {
-      setStep(1);
-    } else if (step === 1) {
-      setStep(2);
-    } else if (step === 2) {
-      setStep(-1);
-      loadBaseIntro();
-    }
-  };
-
   // Mensagem de boas-vindas: o que a base contém + última atualização.
   // introSeqRef evita que uma resposta atrasada de uma base anterior apareça
   // no chat de outra base (o usuário pode reiniciar o wizard no meio do fetch).
-  const loadBaseIntro = useCallback(async () => {
+  const loadBaseIntro = useCallback(async (introFilters: Filtros = filtros) => {
     const seq = ++introSeqRef.current;
     try {
-      const qs = (filtros.source === "global"
+      const qs = (introFilters.source === "global"
         ? "source=global"
-        : `pais=${encodeURIComponent(filtros.pais)}&direcao=${encodeURIComponent(filtros.direcao)}`)
+        : `pais=${encodeURIComponent(introFilters.pais)}&direcao=${encodeURIComponent(introFilters.direcao)}`)
         + `&lang=${encodeURIComponent(i18n.language || "pt-BR")}`;
       const res  = await guardedFetch(`${API_URL}/market-ai/base-info?${qs}`);
       const data = await res.json() as { intro?: string; sugestoes?: string[] };
@@ -380,6 +352,12 @@ function MarketAIScreenInner() {
       }
     } catch { /* silencioso — o chat funciona sem a intro */ }
   }, [filtros]);
+
+  const openChatWithFilters = useCallback((nextFilters: Filtros) => {
+    setFiltros(nextFilters);
+    setStep(-1);
+    void loadBaseIntro(nextFilters);
+  }, [loadBaseIntro]);
 
   const resetWizard = () => {
     introSeqRef.current++; // descarta intro em voo da base anterior
@@ -448,7 +426,15 @@ function MarketAIScreenInner() {
                 <TouchableOpacity
                   key={p.label}
                   style={[styles.chip, { backgroundColor: filtros.pais === p.label ? `${GOLD}20` : "rgba(255,255,255,0.05)", borderColor: filtros.pais === p.label ? GOLD : "transparent" }]}
-                  onPress={() => setFiltros(f => ({ ...f, pais: p.label, direcao: "" }))}
+                  onPress={() => {
+                    setFiltros(f => ({
+                      ...f,
+                      pais: p.label,
+                      direcao: "",
+                      source: p.label === "Global" ? "global" : "brasil",
+                    }));
+                    setStep(1);
+                  }}
                 >
                   <Text style={[styles.chipText, { color: filtros.pais === p.label ? GOLD : "rgba(255,255,255,0.7)" }]}>{p.label}</Text>
                   {filtros.pais === p.label && <Feather name="check" size={14} color={GOLD} />}
@@ -476,7 +462,7 @@ function MarketAIScreenInner() {
                         borderColor: active ? GOLD : "rgba(255,255,255,0.08)",
                       },
                     ]}
-                    onPress={() => setFiltros(f => ({ ...f, direcao: d }))}
+                    onPress={() => openChatWithFilters({ ...filtros, direcao: d })}
                     accessibilityRole="button"
                     accessibilityState={{ selected: active }}
                   >
@@ -498,42 +484,16 @@ function MarketAIScreenInner() {
             </View>
           )}
 
-          {/* Step 2: Period */}
-          {step === 2 && (
-            <View style={{ gap: 8 }}>
-              <Text style={styles.stepHint}>Selecione o período de análise</Text>
-              {buildPeriodoOptions().map(p => (
-                <TouchableOpacity
-                  key={p.value}
-                  style={[styles.chip, { backgroundColor: filtros.periodo === p.value ? `${GOLD}20` : "rgba(255,255,255,0.05)", borderColor: filtros.periodo === p.value ? GOLD : "transparent" }]}
-                  onPress={() => setFiltros(f => ({ ...f, periodo: p.value }))}
-                >
-                  <Text style={[styles.chipText, { color: filtros.periodo === p.value ? GOLD : "rgba(255,255,255,0.7)" }]}>{p.label}</Text>
-                  {filtros.periodo === p.value && <Feather name="check" size={14} color={GOLD} />}
-                </TouchableOpacity>
-              ))}
-            </View>
-          )}
         </ScrollView>
 
-        {/* Advance button */}
-        <View style={[styles.wizardFooter, { paddingBottom: Math.max(botPad, 16) }]}>
-          {step > 0 && (
-            <TouchableOpacity style={styles.backStepBtn} onPress={() => setStep(s => Math.max(0, (s ?? 0) - 1))}>
+        {step > 0 && (
+          <View style={[styles.wizardFooter, { paddingBottom: Math.max(botPad, 16) }]}>
+            <TouchableOpacity style={styles.backStepBtn} onPress={() => setStep(0)}>
               <Feather name="arrow-left" size={18} color="rgba(255,255,255,0.6)" />
+              <Text style={styles.backStepText}>Voltar</Text>
             </TouchableOpacity>
-          )}
-          <TouchableOpacity
-            style={[styles.advanceBtn, { opacity: canAdvance() ? 1 : 0.45, flex: 1 }]}
-            onPress={advance}
-            disabled={!canAdvance()}
-          >
-            <Text style={styles.advanceBtnText}>
-              {step === 2 ? "Iniciar Análise" : "Próximo"}
-            </Text>
-            <Feather name={step === 2 ? "zap" : "arrow-right"} size={18} color={NAVY} />
-          </TouchableOpacity>
-        </View>
+          </View>
+        )}
       </View>
     );
   }
@@ -547,16 +507,16 @@ function MarketAIScreenInner() {
     <View style={[styles.container, { paddingTop: topPad }]}>
       {/* Chat Header */}
       <View style={styles.chatHeader}>
-        <TouchableOpacity onPress={resetWizard} style={{ padding: 4 }}>
+        <TouchableOpacity onPress={resetWizard} style={styles.chatBackButton}>
           <Feather name="arrow-left" size={20} color={GOLD} />
         </TouchableOpacity>
         <View style={{ flex: 1, marginHorizontal: 10 }}>
           <Text style={styles.chatTitle} numberOfLines={1}>
+            IA de Mercado
+          </Text>
+          <Text style={styles.chatSubtitle} numberOfLines={1}>
             {filtros.pais} · {direcaoLabel}
           </Text>
-          {filtros.produtos.length > 0 && (
-            <Text style={styles.chatSubtitle} numberOfLines={1}>{filtros.produtos.join(", ")}</Text>
-          )}
         </View>
         <View style={styles.creditsBadge}>
           <Feather name="zap" size={12} color={GOLD} />
@@ -570,14 +530,16 @@ function MarketAIScreenInner() {
       {/* Messages */}
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 0}
+        behavior="padding"
+        keyboardVerticalOffset={0}
       >
         <FlatList
           ref={flatRef}
           data={messages}
           keyExtractor={m => m.id}
-          contentContainerStyle={{ padding: 14, paddingBottom: 8, gap: 14 }}
+          contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 16, gap: 16, flexGrow: 1 }}
+          keyboardDismissMode="interactive"
+          keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={() => (
             <View style={styles.emptyChat}>
@@ -731,14 +693,14 @@ const styles = StyleSheet.create({
    marketOptionIcon: { width: 40, height: 40, borderRadius: 12, alignItems: "center", justifyContent: "center" },
    marketOptionTitle: { fontSize: 15, fontWeight: "800" },
    marketOptionDescription: { color: "rgba(255,255,255,0.58)", fontSize: 12, lineHeight: 18, marginTop: 4, paddingRight: 4 },
-  wizardFooter:     { flexDirection: "row", gap: 10, paddingHorizontal: 16, paddingTop: 12, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.07)" },
-  backStepBtn:      { width: 46, height: 50, borderRadius: 12, backgroundColor: "rgba(255,255,255,0.06)", alignItems: "center", justifyContent: "center" },
-  advanceBtn:       { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: GOLD, borderRadius: 12, height: 50 },
-  advanceBtnText:   { fontSize: 15, fontWeight: "800", color: NAVY },
+  wizardFooter:     { flexDirection: "row", paddingHorizontal: 16, paddingTop: 12 },
+  backStepBtn:      { height: 46, paddingHorizontal: 14, borderRadius: 23, backgroundColor: "rgba(255,255,255,0.06)", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
+  backStepText:     { color: "rgba(255,255,255,0.72)", fontSize: 14, fontWeight: "700" },
 
   // Chat
-  chatHeader:       { flexDirection: "row", alignItems: "center", paddingHorizontal: 14, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: "rgba(255,255,255,0.07)" },
-  chatTitle:        { fontSize: 14, fontWeight: "700", color: "#fff" },
+  chatHeader:       { flexDirection: "row", alignItems: "center", minHeight: 64, paddingHorizontal: 16, paddingVertical: 10 },
+  chatBackButton:   { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
+  chatTitle:        { fontSize: 15, fontWeight: "800", color: "#fff" },
   chatSubtitle:     { fontSize: 11, color: "rgba(255,255,255,0.4)", marginTop: 1 },
   creditsBadge:     { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: "rgba(201,168,76,0.12)", paddingHorizontal: 8, paddingVertical: 4, borderRadius: 20 },
   creditsText:      { fontSize: 12, fontWeight: "700", color: GOLD },
@@ -754,9 +716,9 @@ const styles = StyleSheet.create({
   msgAI:            { justifyContent: "flex-start" },
   aiIcon:           { width: 28, height: 28, borderRadius: 14, backgroundColor: "rgba(201,168,76,0.12)", alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: 2 },
   userMsgText:      { fontSize: 14, color: NAVY, lineHeight: 20, backgroundColor: GOLD, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, alignSelf: "flex-end" },
-  inputRow:         { flexDirection: "row", alignItems: "flex-end", gap: 10, paddingHorizontal: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.07)" },
-  input:            { flex: 1, backgroundColor: "rgba(255,255,255,0.06)", borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, color: "#fff", fontSize: 14, maxHeight: 100, borderWidth: 1, borderColor: "rgba(255,255,255,0.1)" },
-  sendBtn:          { width: 44, height: 44, borderRadius: 12, backgroundColor: GOLD, alignItems: "center", justifyContent: "center" },
+  inputRow:         { flexDirection: "row", alignItems: "flex-end", gap: 8, paddingHorizontal: 14, paddingTop: 8, backgroundColor: NAVY },
+  input:            { flex: 1, minHeight: 48, backgroundColor: "rgba(255,255,255,0.08)", borderRadius: 24, paddingHorizontal: 16, paddingVertical: 12, color: "#fff", fontSize: 15, lineHeight: 20, maxHeight: 104, borderWidth: 0 },
+  sendBtn:          { width: 48, height: 48, borderRadius: 24, backgroundColor: GOLD, alignItems: "center", justifyContent: "center" },
   lowCreditsCard:   { flexDirection: "row", alignItems: "center", gap: 10, margin: 12, padding: 14, backgroundColor: "rgba(201,168,76,0.08)", borderWidth: 1, borderColor: "rgba(201,168,76,0.2)", borderRadius: 14 },
   lowCreditsTitle:  { fontSize: 13, fontWeight: "700", color: "#fff" },
   lowCreditsText:   { fontSize: 12, color: "rgba(255,255,255,0.5)", marginTop: 2 },

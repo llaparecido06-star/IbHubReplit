@@ -763,7 +763,10 @@ function MercadoIAPageInner() {
                 dir={dir}
                 country={selectedBase?.key ?? ""}
                 selected={selectedDir === dir.key}
-                onClick={() => setSelectedDir(dir.key)}
+                onClick={() => {
+                  setSelectedDir(dir.key);
+                  if (isMobile) startChat(dir.key);
+                }}
               />
             ))}
           </div>
