@@ -399,8 +399,32 @@ function MercadoComingSoon() {
   );
 }
 
+function MercadoReconnecting({ onRetry }: { onRetry: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <AppShell>
+      <div style={{ minHeight: "70vh", borderRadius: 16, background: NAVY, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", padding: 32 }}>
+        <div style={{ width: 58, height: 58, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", border: `1.5px solid ${GOLD}`, background: "rgba(201,168,76,0.12)", fontSize: 26, marginBottom: 18 }}>🧠</div>
+        <div style={{ color: WHITE, fontSize: 24, fontWeight: 800, marginBottom: 8 }}>{t("market_ai_title")}</div>
+        <div style={{ color: "rgba(255,255,255,0.75)", fontSize: 15, lineHeight: 1.5, maxWidth: 420 }}>
+          Reconectando com a IA de Mercado…
+          <br />
+          Seu acesso continua ativo. A página será liberada automaticamente.
+        </div>
+        <button
+          type="button"
+          onClick={onRetry}
+          style={{ marginTop: 20, padding: "10px 18px", borderRadius: 9, border: `1px solid ${GOLD}`, background: "transparent", color: GOLD, fontSize: 13, fontWeight: 700, cursor: "pointer" }}
+        >
+          Tentar novamente
+        </button>
+      </div>
+    </AppShell>
+  );
+}
+
 export function MercadoIAPage() {
-  const { hasAccess, isLoading } = useMarketAiAccess();
+  const { hasAccess, isLoading, isUnavailable, refresh } = useMarketAiAccess();
   if (isLoading) {
     return (
       <AppShell>
@@ -410,6 +434,7 @@ export function MercadoIAPage() {
       </AppShell>
     );
   }
+  if (isUnavailable) return <MercadoReconnecting onRetry={() => void refresh()} />;
   if (!hasAccess) return <MercadoComingSoon />;
   return <MercadoIAPageInner />;
 }

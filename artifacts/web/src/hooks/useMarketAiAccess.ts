@@ -10,47 +10,53 @@ interface MarketAiAccessResponse {
   source: "admin" | "individual" | "global" | "authenticated" | "none";
 }
 
+type MarketAiAccessState = "checking" | "available" | "denied" | "unavailable";
+
 export function useMarketAiAccess() {
   const { session } = useAuth();
-  const [remoteAccess, setRemoteAccess] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [accessState, setAccessState] = useState<MarketAiAccessState>("checking");
 
   const refresh = useCallback(async () => {
     const currentSession = session ?? await getCachedSession();
     if (!currentSession?.access_token) {
-      setRemoteAccess(false);
-      setLoading(false);
+      setAccessState("denied");
       return;
     }
 
     try {
       const response = await fetch(`${API_BASE}/market-ai/access`, {
+        cache: "no-store",
         headers: { Authorization: `Bearer ${currentSession.access_token}` },
       });
       if (!response.ok) {
-        setRemoteAccess(false);
+        // A 401/403 represents a real access decision. All other HTTP failures
+        // can happen while the API restarts and must not be presented as a
+        // product-launch gate to someone who already had access.
+        if (response.status === 401 || response.status === 403) {
+          setAccessState("denied");
+        } else {
+          setAccessState(previous => previous === "available" ? "available" : "unavailable");
+        }
         return;
       }
       const data = await response.json() as MarketAiAccessResponse;
-      setRemoteAccess(!!data.has_access);
+      setAccessState(data.has_access ? "available" : "denied");
     } catch {
-      setRemoteAccess(false);
-    } finally {
-      setLoading(false);
+      setAccessState(previous => previous === "available" ? "available" : "unavailable");
     }
   }, [session]);
 
   useEffect(() => {
-    setLoading(true);
     void refresh();
   }, [refresh]);
 
   useEffect(() => {
     const onFocus = () => void refresh();
     window.addEventListener("focus", onFocus);
-    // This hook only mounts on the IA page. Polling here makes individual
-    // invitations and revocations visible without a reload.
-    const interval = window.setInterval(() => void refresh(), 15_000);
+    // This hook only mounts on the IA page. A short retry interval makes an
+    // API restart recover on its own; successful access remains visible while
+    // a transient check is unavailable.
+    const interval = window.setInterval(() => void refresh(), 5_000);
     return () => {
       window.removeEventListener("focus", onFocus);
       window.clearInterval(interval);
@@ -58,8 +64,9 @@ export function useMarketAiAccess() {
   }, [refresh]);
 
   return {
-    hasAccess: remoteAccess,
-    isLoading: loading,
+    hasAccess: accessState === "available",
+    isLoading: accessState === "checking",
+    isUnavailable: accessState === "unavailable",
     refresh,
   };
 }

@@ -47,6 +47,7 @@
 - [Brasil Importação exact FOB ranges](brasil-imports-exact-fob-ranges.md) — USD ranges must filter row-level FOB/C9L, never be approximated by an A–I segment.
 - [DOCX file-type detection](docx-filetype-mime.md) — valid DOCX uses the Office MIME from file-type, not application/zip; generic ZIPs remain rejected.
 - [Market AI knowledge schema](market-ai-knowledge-schema.md) — existing knowledge_docs uses name/content_text, not generic title/content; check the live Supabase schema first.
+- [Market AI restart access state](market-ai-restart-access-state.md) — transient access-check failures are service availability, never evidence that a user lost access.
 - [Global country roles](global-country-roles.md) — Global rankings must distinguish país-base importers from país-origem exporters; never infer them as one dimension.
 - [Global ranking RPC deployment](global-ranking-rpc-deployment.md) — generic Global rankings require the published DB aggregate; raw-table pagination is unsafe at production scale.
 - [PostgREST RPC overload ambiguity](postgrest-rpc-overload-ambiguity.md) — default-capable overloads with the same named prefix cause PGRST203; expose one canonical RPC signature.
