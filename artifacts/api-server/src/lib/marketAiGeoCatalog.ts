@@ -15,6 +15,8 @@ export interface BrasilImportsGeographyCatalogResolution {
   intent: RawMarketQueryIntent;
 }
 
+const GEOGRAPHY_DIMENSIONS = new Set(["regiao", "doc", "subregiao"]);
+
 const supabaseAdmin = createClient(
   process.env.EXPO_PUBLIC_SUPABASE_URL ?? "",
   process.env.SUPABASE_SERVICE_ROLE_KEY ?? "",
@@ -115,10 +117,18 @@ export function applyBrasilImportsGeographyCatalog(
     }
   }
 
-  const filters = [...(intent.filters ?? [])];
+  let filters = [...(intent.filters ?? [])];
+  const normalizedQuestion = normalizeBrasilImportsGeographyTerm(question);
+  const isGeographyFollowUp = /^(?:e|tambem|agora|entao|então)\b/.test(normalizedQuestion);
+  const explicitlyNamesGeographyDimension = /\b(?:regiao|regioes|doc|docs|denominacao|denominacoes)\b/.test(normalizedQuestion);
+  // "E do Alentejo?" changes the geographic scope. Do not retain a DOC from
+  // the preceding question unless the follow-up explicitly names both axes.
+  if (isGeographyFollowUp && matches.length === 1 && !explicitlyNamesGeographyDimension) {
+    filters = filters.filter(filter => !["regiao", "doc", "subregiao"].includes(String(filter.dim ?? "")));
+  }
   for (const term of matches) {
     const existingIndex = filters.findIndex(filter =>
-      ["regiao", "doc", "subregiao"].includes(String(filter.dim ?? ""))
+      GEOGRAPHY_DIMENSIONS.has(String(filter.dim ?? ""))
       && normalizeBrasilImportsGeographyTerm(filter.val) === term.normalized_value,
     );
     if (existingIndex >= 0) {
@@ -134,6 +144,39 @@ export function applyBrasilImportsGeographyCatalog(
     status: "ready",
     terms: matches,
     intent: { ...intent, filters },
+  };
+}
+
+/**
+ * Protects the follow-up flow even while v165 is still waiting to be applied
+ * in Supabase. The intent interpreter already identifies the newly mentioned
+ * geography; on a short "E do X?" continuation, that new axis replaces the
+ * previous geography rather than inheriting the other axis.
+ */
+export function replaceStaleBrasilImportsGeographyOnFollowUp(
+  mergedIntent: RawMarketQueryIntent,
+  incomingIntent: RawMarketQueryIntent,
+  question: string,
+): RawMarketQueryIntent {
+  if (mergedIntent.action !== "ranking" || incomingIntent.action !== "ranking") return mergedIntent;
+  const normalizedQuestion = normalizeBrasilImportsGeographyTerm(question);
+  if (!/^(?:e|tambem|agora|entao|então)\b/.test(normalizedQuestion)) return mergedIntent;
+  if (/\b(?:regiao|regioes|doc|docs|denominacao|denominacoes)\b/.test(normalizedQuestion)) return mergedIntent;
+
+  const incomingGeoFilters = (incomingIntent.filters ?? []).filter(filter =>
+    GEOGRAPHY_DIMENSIONS.has(String(filter.dim ?? "")),
+  );
+  const incomingDimensions = new Set(incomingGeoFilters.map(filter =>
+    String(filter.dim ?? "") === "subregiao" ? "doc" : String(filter.dim ?? ""),
+  ));
+  if (incomingDimensions.size !== 1) return mergedIntent;
+  const [newDimension] = [...incomingDimensions];
+  return {
+    ...mergedIntent,
+    filters: (mergedIntent.filters ?? []).filter(filter => {
+      const dimension = String(filter.dim ?? "") === "subregiao" ? "doc" : String(filter.dim ?? "");
+      return !GEOGRAPHY_DIMENSIONS.has(dimension) || dimension === newDimension;
+    }),
   };
 }
 

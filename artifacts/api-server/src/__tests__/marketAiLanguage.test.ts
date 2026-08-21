@@ -183,6 +183,18 @@ describe("Brasil Importação — listagem de regiões", () => {
     });
   });
 
+  it("maps Bordeaux to REGIAO, never DOC", () => {
+    expect(inferBrasilImportsWineRegionRankingIntent(
+      "Quais os principais rótulos de Bordeaux?",
+    )).toMatchObject({
+      dimension: "rotulo",
+      filters: [
+        { dim: "pais_origem", val: "FRANÇA" },
+        { dim: "regiao", val: "BORDEAUX" },
+      ],
+    });
+  });
+
   it("removes a stale tipo filter when a follow-up reclassifies Chablis", () => {
     const previous: ValidatedRankingIntent = {
       action: "ranking",

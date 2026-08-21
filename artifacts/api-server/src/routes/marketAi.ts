@@ -68,6 +68,7 @@ import {
 import {
   applyBrasilImportsGeographyCatalog,
   getBrasilImportsGeographyCatalog,
+  replaceStaleBrasilImportsGeographyOnFollowUp,
 } from "../lib/marketAiGeoCatalog.js";
 
 // ── AGGREGATES_RPC ────────────────────────────────────────────────────────────
@@ -562,6 +563,7 @@ const BRASIL_IMPORTS_WINE_REGION_TERMS: Array<{
   country: string;
   filterDimension: "regiao" | "doc";
 }> = [
+  { pattern: /\bbordeaux\b/i, value: "BORDEAUX", country: "FRANÇA", filterDimension: "regiao" },
   { pattern: /\bribera\s+del\s+duero\b/i, value: "RIBERA DEL DUERO", country: "ESPANHA", filterDimension: "regiao" },
   // The physical DOC column is broad; the detailed product description
   // distinguishes Petit Chablis from the broader Chablis appellation.
@@ -5332,6 +5334,42 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         question,
         tableName,
       );
+      if (tableName === "market_brasil_imports") {
+        Object.assign(
+          mergedIntent,
+          replaceStaleBrasilImportsGeographyOnFollowUp(mergedIntent, rawIntent, question),
+        );
+        try {
+          const catalogResolution = applyBrasilImportsGeographyCatalog(
+            mergedIntent,
+            question,
+            await getBrasilImportsGeographyCatalog(),
+          );
+          if (catalogResolution.status === "ambiguous") {
+            const duplicateNames = [...new Set(catalogResolution.terms
+              .filter(term => catalogResolution.terms.some(other =>
+                other.normalized_value === term.normalized_value && other.dimension !== term.dimension,
+              ))
+              .map(term => term.display_value))];
+            const clarification = `Encontrei ${duplicateNames.join(", ")} tanto em Região quanto em DOC. Você quer filtrar por Região ou por DOC?`;
+            finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+            await saveMessages(finalSessionId, question, clarification);
+            res.json({
+              answer: clarification,
+              suggestions: [],
+              session_id: finalSessionId,
+              credits_remaining: credits.credits_remaining,
+              credits_total: credits.credits_total,
+            });
+            return;
+          }
+          // Apply once more after previous-intent merging so a geographic
+          // follow-up can replace stale DOC/REGIAO filters inherited from chat.
+          Object.assign(mergedIntent, catalogResolution.intent);
+        } catch (err) {
+          logger.warn({ err }, "market-ai geography catalog unavailable during scope merge");
+        }
+      }
       const validation = validateMarketQueryIntent(mergedIntent, tableName, userLang);
       if (validation.status === "clarify") {
         finalSessionId = await upsertSession(finalSessionId, userId, filtros);

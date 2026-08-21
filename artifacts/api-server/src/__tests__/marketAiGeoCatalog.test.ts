@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyBrasilImportsGeographyCatalog,
   normalizeBrasilImportsGeographyTerm,
+  replaceStaleBrasilImportsGeographyOnFollowUp,
   resolveBrasilImportsGeographyTerms,
   type BrasilImportsGeographyCatalogTerm,
 } from "../lib/marketAiGeoCatalog.js";
@@ -9,8 +10,10 @@ import type { RawMarketQueryIntent } from "../lib/marketAiIntent.js";
 
 const terms: BrasilImportsGeographyCatalogTerm[] = [
   { dimension: "regiao", display_value: "Bourgogne", normalized_value: "bourgogne" },
+  { dimension: "regiao", display_value: "Bordeaux", normalized_value: "bordeaux" },
   { dimension: "doc", display_value: "Chablis", normalized_value: "chablis" },
   { dimension: "doc", display_value: "Petit Chablis", normalized_value: "petit chablis" },
+  { dimension: "regiao", display_value: "Alentejo", normalized_value: "alentejo" },
   { dimension: "regiao", display_value: "Valpolicella", normalized_value: "valpolicella" },
   { dimension: "doc", display_value: "Valpolicella", normalized_value: "valpolicella" },
 ];
@@ -42,6 +45,16 @@ describe("Brasil Importação geography catalog", () => {
     expect(resolved.intent.filters).toEqual([{ dim: "doc", val: "Chablis" }]);
   });
 
+  it("keeps Bordeaux in REGIAO and never relabels it as DOC", () => {
+    const resolved = applyBrasilImportsGeographyCatalog(
+      ranking([{ dim: "doc", val: "BORDEAUX" }]),
+      "Ranking de rótulos de Bordeaux",
+      terms,
+    );
+    expect(resolved.status).toBe("ready");
+    expect(resolved.intent.filters).toEqual([{ dim: "regiao", val: "Bordeaux" }]);
+  });
+
   it("asks for clarification when one real name exists in both columns", () => {
     const resolved = applyBrasilImportsGeographyCatalog(
       ranking(),
@@ -50,5 +63,36 @@ describe("Brasil Importação geography catalog", () => {
     );
     expect(resolved.status).toBe("ambiguous");
     expect(resolved.terms.map(term => term.dimension).sort()).toEqual(["doc", "regiao"]);
+  });
+
+  it("replaces a stale geographic scope on a short follow-up", () => {
+    const resolved = applyBrasilImportsGeographyCatalog(
+      ranking([
+        { dim: "pais_origem", val: "PORTUGAL" },
+        { dim: "doc", val: "BORDEAUX" },
+      ]),
+      "E do Alentejo?",
+      terms,
+    );
+    expect(resolved.intent.filters).toEqual([
+      { dim: "pais_origem", val: "PORTUGAL" },
+      { dim: "regiao", val: "Alentejo" },
+    ]);
+  });
+
+  it("clears the other geographic axis before the catalog migration is available", () => {
+    const resolved = replaceStaleBrasilImportsGeographyOnFollowUp(
+      ranking([
+        { dim: "pais_origem", val: "PORTUGAL" },
+        { dim: "doc", val: "BORDEAUX" },
+        { dim: "regiao", val: "Alentejo" },
+      ]),
+      ranking([{ dim: "regiao", val: "Alentejo" }]),
+      "E do Alentejo?",
+    );
+    expect(resolved.filters).toEqual([
+      { dim: "pais_origem", val: "PORTUGAL" },
+      { dim: "regiao", val: "Alentejo" },
+    ]);
   });
 });
