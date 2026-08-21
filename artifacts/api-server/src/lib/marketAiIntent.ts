@@ -147,7 +147,7 @@ const LABELS: Record<string, Record<string, string>> = {
     distribuicao: "canal de distribuição", tipo: "tipo", descricao_ncm: "categoria",
     categoria_hts: "categoria HTS", codigo_hts: "código HTS",
     segmento: "segmento de preço", seg: "segmento de mercado", uva: "uva",
-    regiao: "região", subregiao: "sub-região", continente: "continente",
+    regiao: "região", doc: "DOC", continente: "continente",
     tipo_espumantes: "tipo de espumante", formato_garrafa: "formato da garrafa",
     marca: "marcas", importador: "importadores", exportador: "exportadores",
     fornecedor: "fornecedores", cor: "cor", garrafa: "formato da garrafa",
@@ -159,7 +159,7 @@ const LABELS: Record<string, Record<string, string>> = {
     distribuicao: "distribution channel", tipo: "type", descricao_ncm: "category",
     categoria_hts: "HTS category", codigo_hts: "HTS code",
     segmento: "price segment", seg: "market segment", uva: "grape",
-    regiao: "region", subregiao: "subregion", continente: "continent",
+    regiao: "region", doc: "DOC", continente: "continent",
     tipo_espumantes: "sparkling wine type", formato_garrafa: "bottle format",
     marca: "brands", importador: "importers", exportador: "exporters",
     fornecedor: "suppliers", cor: "color", garrafa: "bottle format",
@@ -171,7 +171,7 @@ const LABELS: Record<string, Record<string, string>> = {
     distribuicao: "canal de distribución", tipo: "tipo", descricao_ncm: "categoría",
     categoria_hts: "categoría HTS", codigo_hts: "código HTS",
     segmento: "segmento de precio", seg: "segmento de mercado", uva: "uva",
-    regiao: "región", subregiao: "subregión", continente: "continente",
+    regiao: "región", doc: "DOC", continente: "continente",
     tipo_espumantes: "tipo de espumante", formato_garrafa: "formato de botella",
     marca: "marcas", importador: "importadores", exportador: "exportadores",
     fornecedor: "proveedores", cor: "color", garrafa: "formato de botella",
@@ -183,7 +183,7 @@ const LABELS: Record<string, Record<string, string>> = {
     distribuicao: "canal de distribution", tipo: "type", descricao_ncm: "catégorie",
     categoria_hts: "catégorie HTS", codigo_hts: "code HTS",
     segmento: "segment de prix", seg: "segment de marché", uva: "cépage",
-    regiao: "région", subregiao: "sous-région", continente: "continent",
+    regiao: "région", doc: "DOC", continente: "continent",
     tipo_espumantes: "type de vin effervescent", formato_garrafa: "format de bouteille",
     marca: "marques", importador: "importateurs", exportador: "exportateurs",
     fornecedor: "fournisseurs", cor: "couleur", garrafa: "format de bouteille",
@@ -195,7 +195,7 @@ const LABELS: Record<string, Record<string, string>> = {
     distribuicao: "canale di distribuzione", tipo: "tipo", descricao_ncm: "categoria",
     categoria_hts: "categoria HTS", codigo_hts: "codice HTS",
     segmento: "segmento di prezzo", seg: "segmento di mercato", uva: "vitigno",
-    regiao: "regione", subregiao: "sottoregione", continente: "continente",
+    regiao: "regione", doc: "DOC", continente: "continente",
     tipo_espumantes: "tipo di spumante", formato_garrafa: "formato bottiglia",
     marca: "marchi", importador: "importatori", exportador: "esportatori",
     fornecedor: "fornitori", cor: "colore", garrafa: "formato bottiglia",
@@ -334,6 +334,7 @@ function normalizeDim(raw: unknown, tableName: string, kind: "ranking" | "filter
     if (dim === "marca") return "produtor";
     if (dim === "importador") return "distribuidor";
     if (dim === "produto") return "descricao_ncm";
+    if (dim === "subregiao" || dim === "sub_regiao") return "doc";
   } else {
     const supported = new Set(BASE_PROFILE[tableName]?.queryDimensions ?? []);
     if (dim === "rotulo" && supported.has("marca")) return "marca";
@@ -1029,7 +1030,7 @@ export function inferBrasilImportsMultipleRankingIntent(question: string): RawMa
   // it can preserve every explicit country, producer, price, and period filter.
   if (subregion?.[1] !== "chianti" || canonicalType !== "tinto") return null;
   filters.push({ dim: "pais_origem", val: "ITÁLIA" });
-  filters.push({ dim: "subregiao", val: "CHIANTI" });
+  filters.push({ dim: "doc", val: "CHIANTI" });
   filters.push({ dim: "tipo", val: "TINTO" });
   const isContinuation = inferredContinuationQuestion(question);
 
@@ -1202,7 +1203,7 @@ export function validateMarketQueryIntent(
     if ((dimensions.includes("uva") || seen.has("uva")) && !southAmerica.includes(origin)) {
       return { status: "clarify", message: unsupportedMessage(lang, ["uva para este país de origem"]) };
     }
-    if ((dimensions.some(dimension => dimension === "regiao" || dimension === "subregiao") || seen.has("regiao") || seen.has("subregiao")) && southAmerica.includes(origin)) {
+    if ((dimensions.some(dimension => dimension === "regiao" || dimension === "doc") || seen.has("regiao") || seen.has("doc")) && southAmerica.includes(origin)) {
       return { status: "clarify", message: unsupportedMessage(lang, ["região para este país de origem"]) };
     }
     if ((dimensions.includes("uva") || seen.has("uva")) && europe.includes(origin)) {
@@ -1352,10 +1353,10 @@ DIMENSÕES CANÔNICAS SUPORTADAS: ${dimensions.join(", ")}
 IDIOMA DA CLARIFICAÇÃO: ${lang}
 
 REGRAS:
-1. action="ranking" para top, principais, líderes, ranking, market share OU uma listagem de valores de uma dimensão. Exemplos obrigatórios: "Quais são as regiões de Portugal?" → dimension="regiao", filters=[{dim:"pais_origem",val:"PORTUGAL"}]. "Quais são as sub-regiões da França?" → dimension="subregiao", filters=[{dim:"pais_origem",val:"FRANCA"}]. "Ranking de vinhos italianos de Brunello" → dimension="rotulo", filters=[{dim:"pais_origem",val:"ITALIA"},{dim:"subregiao",val:"BRUNELLO"}]. Brunello, Chablis e Petit Chablis não são valores de tipo nem rótulos; são sub-regiões distintas. Na origem, a coluna SUBREGIAO é ampla e a descrição detalhada separa as linhas de Petit Chablis. "Quais são as regiões da Europa?" → dimension="regiao", filters=[{dim:"continente",val:"EUROPA"}]. Nunca reduza "sub-região" para "regiao".
+1. action="ranking" para top, principais, líderes, ranking, market share OU uma listagem de valores de uma dimensão. Exemplos obrigatórios: "Quais são as regiões de Portugal?" → dimension="regiao", filters=[{dim:"pais_origem",val:"PORTUGAL"}]. "Quais são os DOC da França?" → dimension="doc", filters=[{dim:"pais_origem",val:"FRANCA"}]. "Ranking de vinhos italianos de Brunello" → dimension="rotulo", filters=[{dim:"pais_origem",val:"ITALIA"},{dim:"doc",val:"BRUNELLO"}]. Brunello, Chablis e Petit Chablis não são valores de tipo nem rótulos; são DOC distintos. A coluna física DOC pode agrupar Chablis, portanto a descrição detalhada separa as linhas de Petit Chablis. "Quais são as regiões da Europa?" → dimension="regiao", filters=[{dim:"continente",val:"EUROPA"}]. Nunca troque DOC por regiao nem regiao por DOC.
 2. action="other" para tendências, comparações temporais, busca de uma entidade, período disponível ou perguntas informativas.
 3. action="clarify" se não for possível determinar com segurança o que ranquear, se houver conflito ou ambiguidade.
-4. Para ranking, retorne dimensions como a lista ORDENADA de todas as dimensões pedidas e mantenha dimension igual ao primeiro item dessa lista por compatibilidade. Não trunque a lista: o servidor aplica o limite de seis e pede esclarecimento quando necessário. Todas as dimensões compartilham os mesmos filtros. Nunca transforme uma dimensão solicitada em filtro. Nunca descarte um filtro. Exemplo: "quais os NCM de Chianti e detalhe as marcas e distribuidores de vinhos tintos" → dimensions=["descricao_ncm","marca","distribuidor"], filters=[{dim:"pais_origem",val:"ITÁLIA"},{dim:"subregiao",val:"CHIANTI"},{dim:"tipo",val:"TINTO"}].
+4. Para ranking, retorne dimensions como a lista ORDENADA de todas as dimensões pedidas e mantenha dimension igual ao primeiro item dessa lista por compatibilidade. Não trunque a lista: o servidor aplica o limite de seis e pede esclarecimento quando necessário. Todas as dimensões compartilham os mesmos filtros. Nunca transforme uma dimensão solicitada em filtro. Nunca descarte um filtro. Exemplo: "quais os NCM de Chianti e detalhe as marcas e distribuidores de vinhos tintos" → dimensions=["descricao_ncm","marca","distribuidor"], filters=[{dim:"pais_origem",val:"ITÁLIA"},{dim:"doc",val:"CHIANTI"},{dim:"tipo",val:"TINTO"}].
 5. Em follow-up curto, preserve os filtros e a dimensão confirmados (ou todas as dimensões, se forem múltiplas) na conversa anterior; altere apenas o que o usuário modificar explicitamente. Uma pergunta que inicia um novo assunto ("Quais são os principais produtores do Chile?") começa um novo recorte mesmo sem dizer "nova consulta". "No geral" ou "sem filtro" limpa os filtros.
 6. Brasil Importação: marca = dimension "marca" (grupo comercial/produtor); rótulo/vinho/label = dimension "rotulo" (nome do produto); produtor/fabricante/vinícola/bodega/Catena Zapata = filtro "produtor"; importador brasileiro = "distribuidor".
 7. Bases EXP_: produtor/vinícola é "exportador". Bases IMP_: produtor estrangeiro é "fornecedor" e empresa compradora local é "importador".

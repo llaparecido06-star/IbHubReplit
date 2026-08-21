@@ -215,7 +215,7 @@ export const FILTERED_RPC_DIMENSIONS: Record<string, readonly string[]> = {
   market_global: ["pais_origem", "pais_base", "categoria_hts", "codigo_hts"],
   market_brasil_imports: [
     "marca", "rotulo", "pais_origem", "tipo", "segmento", "seg", "uva",
-    "regiao", "subregiao", "continente", "distribuidor", "importador",
+    "regiao", "doc", "continente", "distribuidor", "importador",
     "distribuicao", "tipo_espumantes", "produto", "descricao_ncm", "formato_garrafa",
   ],
   EXP_BRASIL: ["pais_destino", "tipo", "segmento", "estado"],

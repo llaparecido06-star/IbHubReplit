@@ -97,7 +97,7 @@ describe("Brasil Importação — listagem de regiões", () => {
 
   it("allows absolute metrics for regions but keeps company dimensions confidential", () => {
     expect(canDisplayAbsoluteMetricsForDimension("regiao")).toBe(true);
-    expect(canDisplayAbsoluteMetricsForDimension("subregiao")).toBe(true);
+    expect(canDisplayAbsoluteMetricsForDimension("doc")).toBe(true);
     expect(canDisplayAbsoluteMetricsForDimension("pais_origem")).toBe(true);
     expect(canDisplayAbsoluteMetricsForDimension("marca")).toBe(false);
     expect(canDisplayAbsoluteMetricsForDimension("rotulo")).toBe(false);
@@ -124,7 +124,7 @@ describe("Brasil Importação — listagem de regiões", () => {
   it("keeps the sub-region dimension and normalizes France for this data source", () => {
     expect(inferBrasilImportsRegionListingIntent("E quais são as sub regiões da França?")).toMatchObject({
       action: "ranking",
-      dimension: "subregiao",
+      dimension: "doc",
       filters: [{ dim: "pais_origem", val: "FRANÇA" }],
     });
     expect(normalizeGeoValue("France", "market_brasil_imports")).toBe("FRANCA");
@@ -137,7 +137,7 @@ describe("Brasil Importação — listagem de regiões", () => {
     });
     expect(normalizeGeoValue("Itália", "market_brasil_imports")).toBe("ITALIA");
     expect(inferBrasilImportsRegionListingIntent("Quais são as subregiões de Portugal?")).toMatchObject({
-      dimension: "subregiao",
+      dimension: "doc",
       filters: [{ dim: "pais_origem", val: "PORTUGAL" }],
     });
   });
@@ -154,7 +154,7 @@ describe("Brasil Importação — listagem de regiões", () => {
       dimension: "rotulo",
       filters: [
         { dim: "pais_origem", val: "ITÁLIA" },
-        { dim: "subregiao", val: "BRUNELLO" },
+        { dim: "doc", val: "BRUNELLO" },
       ],
     });
     expect(brunelloIntent?.remove_filter_dimensions).toContain("tipo");
@@ -162,7 +162,7 @@ describe("Brasil Importação — listagem de regiões", () => {
       dimension: "rotulo",
       filters: [
         { dim: "pais_origem", val: "FRANÇA" },
-        { dim: "subregiao", val: "CHABLIS" },
+        { dim: "doc", val: "CHABLIS" },
       ],
     });
   });
@@ -203,7 +203,7 @@ describe("Brasil Importação — listagem de regiões", () => {
     );
     expect(merged.filters).toEqual([
       { dim: "pais_origem", val: "FRANÇA" },
-      { dim: "subregiao", val: "CHABLIS" },
+      { dim: "doc", val: "CHABLIS" },
     ]);
   });
 
@@ -213,7 +213,7 @@ describe("Brasil Importação — listagem de regiões", () => {
       dimension: "rotulo",
       filters: [
         { dim: "pais_origem", val: "FRANÇA" },
-        { dim: "subregiao", val: "CHABLIS" },
+        { dim: "doc", val: "CHABLIS" },
       ],
       rank_by: "value",
       top_n: 20,
@@ -228,7 +228,7 @@ describe("Brasil Importação — listagem de regiões", () => {
 
     expect(merged.filters).toEqual([
       { dim: "pais_origem", val: "FRANÇA" },
-      { dim: "subregiao", val: "PETIT CHABLIS" },
+      { dim: "doc", val: "PETIT CHABLIS" },
     ]);
     expect(isBrasilImportsDenominationYearSeriesQuestion("E o volume de Petit Chablis?")).toBe(true);
   });

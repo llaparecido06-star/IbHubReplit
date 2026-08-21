@@ -201,7 +201,7 @@ describe("validateMarketQueryIntent", () => {
       dimensions: ["descricao_ncm", "produtor", "distribuidor"],
       filters: [
         { dim: "pais_origem", val: "ITÁLIA" },
-        { dim: "subregiao", val: "CHIANTI" },
+        { dim: "doc", val: "CHIANTI" },
         { dim: "tipo", val: "TINTO" },
       ],
     });
@@ -262,7 +262,7 @@ describe("validateMarketQueryIntent", () => {
     const filters = [
       { dim: "pais_origem", val: "ITÁLIA" },
       { dim: "tipo", val: "TINTO" },
-      { dim: "subregiao", val: "CHIANTI" },
+      { dim: "doc", val: "CHIANTI" },
       { dim: "segmento", val: "E" },
       { dim: "seg", val: "PREMIUM" },
       { dim: "continente", val: "EUROPA" },

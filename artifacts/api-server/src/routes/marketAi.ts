@@ -65,6 +65,10 @@ import {
   type ValidatedRankingIntent,
   extractRequestedUsdPriceRange,
 } from "../lib/marketAiIntent.js";
+import {
+  applyBrasilImportsGeographyCatalog,
+  getBrasilImportsGeographyCatalog,
+} from "../lib/marketAiGeoCatalog.js";
 
 // ── AGGREGATES_RPC ────────────────────────────────────────────────────────────
 // Preço médio ponderado (FOB/C9L) por tipo de produto — registrado aqui pois
@@ -169,14 +173,14 @@ interface SessionFiltros {
 
 type DimEnum =
   | "marca" | "rotulo" | "produtor" | "distribuidor" | "pais_origem" | "distribuicao" | "tipo"
-  | "segmento" | "seg" | "uva" | "regiao" | "subregiao" | "continente" | "tipo_espumantes"
+  | "segmento" | "seg" | "uva" | "regiao" | "doc" | "continente" | "tipo_espumantes"
   | "formato_garrafa" | "produto" | "fornecedor" | "importador" | "exportador"
   | "pais_destino" | "pais_procedencia" | "marcas" | "cor" | "garrafa"
   | "descricao_ncm" | "categoria_hts" | "codigo_hts" | "estado" | "porto" | "pais_base";
 
 const DIM_ENUM: DimEnum[] = [
   "marca","rotulo","produtor","distribuidor","pais_origem","distribuicao","tipo","segmento","seg",
-  "uva","regiao","subregiao","continente","tipo_espumantes","formato_garrafa",
+  "uva","regiao","doc","continente","tipo_espumantes","formato_garrafa",
   "produto","fornecedor","importador","exportador","pais_destino","pais_procedencia","marcas","cor","garrafa",
   "descricao_ncm","categoria_hts","codigo_hts","estado","porto","pais_base",
 ];
@@ -294,7 +298,7 @@ function containsAbsoluteNumbers(text: string): boolean {
 
 const ABSOLUTE_METRIC_DIMENSIONS = new Set([
   "pais_origem", "pais_destino", "pais_procedencia", "pais_base",
-  "regiao", "subregiao", "continente", "tipo", "descricao_ncm",
+  "regiao", "doc", "continente", "tipo", "descricao_ncm",
   "segmento", "seg", "uva", "distribuicao", "tipo_espumantes",
   "formato_garrafa", "categoria_hts", "codigo_hts", "estado", "porto", "cor",
 ]);
@@ -517,14 +521,15 @@ export function attachExplicitBrasilImportsCountryFilter(
 export function inferBrasilImportsRegionListingIntent(question: string): RawMarketQueryIntent | null {
   const normalizedQuestion = ` ${stripAccents(question).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ")} `;
   const asksForList = /\b(?:quais?|liste|listar|mostre|mostrar)\b/.test(normalizedQuestion);
-  // After punctuation is normalized, users can write sub-região, sub região,
-  // or subregião. All three must map to the physical SUBREGIAO dimension.
-  const asksForSubregions = normalizedQuestion.includes(" subregiao ")
+  // Legacy "sub-região" wording remains a DOC alias only in Brasil Importação.
+  const asksForLegacySubregions = normalizedQuestion.includes(" subregiao ")
     || normalizedQuestion.includes(" subregioes ")
     || /\bsub\s+regi(?:ao|oes)\b/.test(normalizedQuestion);
-  const asksForRegions = asksForSubregions || /\bregi(?:ao|oes)\b/.test(normalizedQuestion);
+  const asksForDoc = asksForLegacySubregions
+    || /\b(?:doc|docs|denominacoes?\s+de\s+origem)\b/.test(normalizedQuestion);
+  const asksForRegions = asksForDoc || /\bregi(?:ao|oes)\b/.test(normalizedQuestion);
   if (!asksForList || !asksForRegions) return null;
-  const dimension = asksForSubregions ? "subregiao" : "regiao";
+  const dimension = asksForDoc ? "doc" : "regiao";
 
   const filters: Array<{ dim: string; val: string }> = [];
   if (/\beuropa\b/.test(normalizedQuestion)) {
@@ -555,19 +560,19 @@ const BRASIL_IMPORTS_WINE_REGION_TERMS: Array<{
   pattern: RegExp;
   value: string;
   country: string;
-  filterDimension: "regiao" | "subregiao";
+  filterDimension: "regiao" | "doc";
 }> = [
   { pattern: /\bribera\s+del\s+duero\b/i, value: "RIBERA DEL DUERO", country: "ESPANHA", filterDimension: "regiao" },
-  // The physical SUBREGIAO column is broad; the detailed product description
+  // The physical DOC column is broad; the detailed product description
   // distinguishes Petit Chablis from the broader Chablis appellation.
-  { pattern: /\bpetit\s+chablis\b/i, value: "PETIT CHABLIS", country: "FRANÇA", filterDimension: "subregiao" },
-  { pattern: /\bbrunello\b/i, value: "BRUNELLO", country: "ITÁLIA", filterDimension: "subregiao" },
-  { pattern: /\bchablis\b/i, value: "CHABLIS", country: "FRANÇA", filterDimension: "subregiao" },
-  { pattern: /\bbarolo\b/i, value: "BAROLO", country: "ITÁLIA", filterDimension: "subregiao" },
-  { pattern: /\bchianti\b/i, value: "CHIANTI", country: "ITÁLIA", filterDimension: "subregiao" },
-  { pattern: /\bprosecco\b/i, value: "PROSECCO", country: "ITÁLIA", filterDimension: "subregiao" },
-  { pattern: /\bmeursault\b/i, value: "MEURSAULT", country: "FRANÇA", filterDimension: "subregiao" },
-  { pattern: /\bbourgogne\b/i, value: "BOURGOGNE", country: "FRANÇA", filterDimension: "subregiao" },
+  { pattern: /\bpetit\s+chablis\b/i, value: "PETIT CHABLIS", country: "FRANÇA", filterDimension: "doc" },
+  { pattern: /\bbrunello\b/i, value: "BRUNELLO", country: "ITÁLIA", filterDimension: "doc" },
+  { pattern: /\bchablis\b/i, value: "CHABLIS", country: "FRANÇA", filterDimension: "doc" },
+  { pattern: /\bbarolo\b/i, value: "BAROLO", country: "ITÁLIA", filterDimension: "doc" },
+  { pattern: /\bchianti\b/i, value: "CHIANTI", country: "ITÁLIA", filterDimension: "doc" },
+  { pattern: /\bprosecco\b/i, value: "PROSECCO", country: "ITÁLIA", filterDimension: "doc" },
+  { pattern: /\bmeursault\b/i, value: "MEURSAULT", country: "FRANÇA", filterDimension: "doc" },
+  { pattern: /\bbourgogne\b/i, value: "BOURGOGNE", country: "FRANÇA", filterDimension: "doc" },
 ];
 
 /**
@@ -763,7 +768,7 @@ DIMENSÕES DISPONÍVEIS — BRASIL IMPORTAÇÃO:
 • regiao vinícola → dimension="regiao"  ⚠️ DISPONÍVEL APENAS em vinhos da Europa
   Valores: DOURO | ALENTEJO | BORDEAUX | BOURGOGNE | RIOJA | TOSCANA | VENETO | outros
   → Para vinhos da América do Sul: esta dimensão está vazia — não usar
-• sub-regiao → dimension="subregiao"  (disponível em alguns vinhos)
+• DOC / sub-região (nome legado) → dimension="doc"  (disponível em alguns vinhos)
 • continente → dimension="continente" (EUROPA | A.N. | AF | AS | OCEANIA)
 • tipos espumantes → dimension="tipo_espumantes" (EXTRA-BRUT/BRUT | SECO/MEIO-SECO | DOCE/MOSCATEL | NATURE)
 • formato garrafa → dimension="formato_garrafa" (0.75 | 1.5 | 3.0 — filtro EXATO, ranges não suportados)
@@ -832,8 +837,8 @@ ROTEAMENTO DE FERRAMENTAS:
 • Ranking por VOLUME → get_filtered_data com rank_by="volume"
 • Filtros combinados (até 6) → get_filtered_data
 • "Quais são as regiões de Portugal/Espanha/França?" → get_filtered_data(dimension="regiao", filters=[{dim:"pais_origem",val:"PAÍS"}]). É uma consulta de dados, não responda que a base não possui essas regiões.
-• "Quais são as sub-regiões da França?" → get_filtered_data(dimension="subregiao", filters=[{dim:"pais_origem",val:"FRANCA"}]). NUNCA troque subregiao por regiao.
-• "Ranking de vinhos italianos de Brunello" / "vinhos franceses de Chablis" → get_filtered_data(dimension="rotulo", filters=[{dim:"pais_origem",val:"PAÍS"},{dim:"subregiao",val:"TERMO"}]). Brunello/Chablis NÃO são valores de tipo.
+• "Quais são os DOC da França?" → get_filtered_data(dimension="doc", filters=[{dim:"pais_origem",val:"FRANCA"}]). A expressão legada "sub-regiões" também significa DOC nesta base. NUNCA troque doc por regiao.
+• "Ranking de vinhos italianos de Brunello" / "vinhos franceses de Chablis" → get_filtered_data(dimension="rotulo", filters=[{dim:"pais_origem",val:"PAÍS"},{dim:"doc",val:"TERMO"}]). Brunello/Chablis NÃO são valores de tipo.
 • "Quais são as regiões da Europa?" → get_filtered_data(dimension="regiao", filters=[{dim:"continente",val:"EUROPA"}]).
 • Evolução mensal → get_time_series
 • "valor e volume por mês", "FOB/CIF mensal", "quanto foi importado/exportado em cada mês" → OBRIGATORIAMENTE get_time_series(dimension="tipo", ano=<ano pedido>, metric="both"). A ferramenta calcula os totais mensais reais; NUNCA diga que não há detalhamento mensal sem chamá-la.
@@ -2152,7 +2157,7 @@ async function dispatchTool(
         if (toolArgs.preco_min_usd != null || toolArgs.preco_max_usd != null) {
           return await queryExactTradePriceRange(tableName, { ...toolArgs, dimension: requestedDim }, filtros, filters);
         }
-      if (tableName === "market_brasil_imports" && requestedDim === "subregiao") {
+      if (tableName === "market_brasil_imports" && requestedDim === "doc") {
         return await queryBrasilImportsSplitChablisRanking(
           { ...toolArgs, dimension: requestedDim, filters },
           filtros,
@@ -2161,7 +2166,7 @@ async function dispatchTool(
       }
       if (
         tableName === "market_brasil_imports"
-        && filters.some(filter => filter.dim === "subregiao" && isSplitChablisSubregion(filter.val))
+        && filters.some(filter => filter.dim === "doc" && isSplitChablisDoc(filter.val))
       ) {
         return await queryBrasilImportsSplitChablisRanking(
           { ...toolArgs, filters },
@@ -2688,8 +2693,8 @@ async function queryBrasilImportsDenominationAnnualValue(
   scope?: { ano?: unknown; mes?: unknown; mes_fim?: unknown; preco_min_usd?: unknown; preco_max_usd?: unknown },
 ): Promise<string> {
   const country = filters.find(filter => filter.dim === "pais_origem");
-  const namedWine = filters.find(filter => filter.dim === "rotulo" || filter.dim === "subregiao");
-  if (!country || !namedWine) return unsupportedToolFilterMsg(["país de origem e rótulo ou sub-região"]);
+  const namedWine = filters.find(filter => filter.dim === "rotulo" || filter.dim === "doc");
+  if (!country || !namedWine) return unsupportedToolFilterMsg(["país de origem e rótulo ou DOC"]);
   if (!canDisplayAbsoluteMetricsForScope(namedWine.dim, filters)) return confidentialAbsoluteMetricsMsg();
 
   const period = buildExactDenominationPeriod(filtros, scope);
@@ -2738,7 +2743,7 @@ async function queryBrasilImportsDenominationAnnualValue(
         ? normalizeGeoValue(normalized.val, "market_brasil_imports")
         : normalized.val;
       if (!column) continue;
-      query = applyBrasilImportsSubregionConstraint(query, normalized.dim, value, column);
+      query = applyBrasilImportsDocConstraint(query, normalized.dim, value, column);
     }
 
     const { data, error } = await query;
@@ -2809,26 +2814,29 @@ async function queryBrasilImportsDenominationAnnualValue(
     (growth.length ? `\n\n**Crescimento anual do ${metricLabel}:**\n${growth.join("\n")}` : "");
 }
 
-function isSplitChablisSubregion(value: string): boolean {
+function isSplitChablisDoc(value: string): boolean {
   const normalized = stripAccents(value).toUpperCase().trim();
   return normalized === "CHABLIS" || normalized === "PETIT CHABLIS";
 }
 
-export function logicalBrasilImportsSubregion(physicalSubregion: string, description: string): string {
-  const physical = physicalSubregion.trim().toUpperCase();
+export function logicalBrasilImportsDoc(physicalDoc: string, description: string): string {
+  const physical = physicalDoc.trim().toUpperCase();
   if (physical === "CHABLIS" && /\bPETIT\s+CHABLIS\b/i.test(description)) {
     return "PETIT CHABLIS";
   }
   return physical;
 }
 
+/** @deprecated Kept temporarily for server consumers compiled against pre-DOC names. */
+export const logicalBrasilImportsSubregion = logicalBrasilImportsDoc;
+
 /**
- * The source stores both Chablis appellations as SUBREGIAO=CHABLIS. The
+ * The source stores both Chablis appellations as DOC=CHABLIS. The
  * detailed customs description is therefore the authoritative discriminator
  * that lets the product answer separately for Chablis and Petit Chablis.
  */
-function applyBrasilImportsSubregionConstraint(query: any, dim: string, value: string, column: string): any {
-  if (dim !== "subregiao" || !isSplitChablisSubregion(value)) {
+function applyBrasilImportsDocConstraint(query: any, dim: string, value: string, column: string): any {
+  if (dim !== "doc" || !isSplitChablisDoc(value)) {
     return query.ilike(`"${column}"`, `%${value}%`);
   }
   if (stripAccents(value).toUpperCase().trim() === "PETIT CHABLIS") {
@@ -2860,7 +2868,7 @@ async function queryBrasilImportsSplitChablisRanking(
     let query: any = supabaseAdmin
       .from("market_brasil_imports" as any)
       .select(
-        entityColumn === "SUBREGIAO"
+        entityColumn === "DOC"
           ? `"${entityColumn}","DESCRICAO DETALHADA DO PRODUTO","FOB US$","C9L"`
           : `"${entityColumn}","FOB US$","C9L"`,
       )
@@ -2879,7 +2887,7 @@ async function queryBrasilImportsSplitChablisRanking(
       const value = filter.dim === "pais_origem"
         ? normalizeGeoValue(filter.val, "market_brasil_imports")
         : filter.val;
-      query = applyBrasilImportsSubregionConstraint(query, filter.dim, value, column);
+      query = applyBrasilImportsDocConstraint(query, filter.dim, value, column);
     }
 
     const { data, error } = await query;
@@ -2887,8 +2895,8 @@ async function queryBrasilImportsSplitChablisRanking(
     const rows = (data as any[] | null) ?? [];
     for (const row of rows) {
       const rawEntity = String(row[entityColumn] ?? "").trim();
-      const entity = dimension === "subregiao"
-        ? logicalBrasilImportsSubregion(rawEntity, String(row["DESCRICAO DETALHADA DO PRODUTO"] ?? ""))
+      const entity = dimension === "doc"
+        ? logicalBrasilImportsDoc(rawEntity, String(row["DESCRICAO DETALHADA DO PRODUTO"] ?? ""))
         : rawEntity;
       if (!entity || entity === "-") continue;
       const totals = groups.get(entity) ?? { fob: 0, c9l: 0 };
@@ -2991,7 +2999,7 @@ async function queryBrasilImportsDirectRanking(
     for (const filter of filters) {
       const column = mapDimToColumn(filter.dim, "market_brasil_imports");
       if (!column) return unsupportedToolFilterMsg([filter.dim]);
-      query = applyBrasilImportsSubregionConstraint(query, filter.dim, filter.val, column);
+      query = applyBrasilImportsDocConstraint(query, filter.dim, filter.val, column);
     }
 
     const { data, error } = await query;
@@ -4473,7 +4481,7 @@ function mapDimToColumn(dim: string, tableName: string): string | null {
     seg:            "SEG",           // texto: low price / entry level / premium / super premium
     uva:            "UVA",           // só disponível em vinhos da América do Sul
     regiao:         "REGIAO",        // só disponível em vinhos da Europa
-    subregiao:      "SUBREGIAO",
+    doc:             "DOC",
     continente:     "CONTINENTE",
     tipo_espumantes:"TIPO ESPUMANTES",
     formato_garrafa:"LITRO / GF",
@@ -5279,6 +5287,38 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           }
         }
         rawIntent = normalizeStructuredPeriodFilters(rawIntent);
+        if (tableName === "market_brasil_imports") {
+          try {
+            const catalogResolution = applyBrasilImportsGeographyCatalog(
+              rawIntent,
+              question,
+              await getBrasilImportsGeographyCatalog(),
+            );
+            if (catalogResolution.status === "ambiguous") {
+              const duplicateNames = [...new Set(catalogResolution.terms
+                .filter(term => catalogResolution.terms.some(other =>
+                  other.normalized_value === term.normalized_value && other.dimension !== term.dimension,
+                ))
+                .map(term => term.display_value))];
+              const clarification = `Encontrei ${duplicateNames.join(", ")} tanto em Região quanto em DOC. Você quer filtrar por Região ou por DOC?`;
+              finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+              await saveMessages(finalSessionId, question, clarification);
+              res.json({
+                answer: clarification,
+                suggestions: [],
+                session_id: finalSessionId,
+                credits_remaining: credits.credits_remaining,
+                credits_total: credits.credits_total,
+              });
+              return;
+            }
+            rawIntent = catalogResolution.intent;
+          } catch (err) {
+            // The catalog is an accuracy enhancement. A temporary catalog
+            // outage must not make the standard intent interpreter unusable.
+            logger.warn({ err }, "market-ai geography catalog unavailable");
+          }
+        }
         rawMarketIntent = rawIntent;
 
       const mergedIntent = mergeMarketQueryIntentWithPrevious(
@@ -5374,7 +5414,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
 
     const denominationVolumeFollowUpIntent = tableName === "market_brasil_imports"
       && !validatedRankingIntent
-      && previousValidatedIntent?.filters.some(filter => filter.dim === "subregiao")
+      && previousValidatedIntent?.filters.some(filter => filter.dim === "doc")
       && isBrasilImportsDenominationVolumeQuestion(question)
       ? previousValidatedIntent
       : null;

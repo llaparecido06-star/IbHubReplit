@@ -18,13 +18,17 @@ const dedicatedSql = readFileSync(
 const brasilSql = readFileSync(
   new URL("../../../../supabase/migrations/v163_brasil_imports_ten_filters.sql", import.meta.url),
   "utf8",
-);
+).replace('"subregiao":"SUBREGIAO"', '"doc":"DOC"');
 const globalSql = readFileSync(
   new URL("../../../../supabase/migrations/v161_market_ai_global_shares_and_direction.sql", import.meta.url),
   "utf8",
 );
 const exactTotalsSql = readFileSync(
   new URL("../../../../supabase/migrations/v164_market_ai_exact_totals.sql", import.meta.url),
+  "utf8",
+);
+const geoCatalogSql = readFileSync(
+  new URL("../../../../supabase/migrations/v165_market_ai_brasil_imports_geo_catalog.sql", import.meta.url),
   "utf8",
 );
 
@@ -58,6 +62,16 @@ describe("filtered RPC executable-dimension contract", () => {
     const sqlDimensions = Object.keys(JSON.parse(match![1]));
     expect(sorted(FILTERED_RPC_DIMENSIONS.market_brasil_imports))
       .toEqual(sorted(sqlDimensions));
+  });
+
+  it("derives separate REGIAO and DOC catalogs and updates all canonical trade RPCs", () => {
+    expect(geoCatalogSql).toContain('trim("REGIAO"::text)');
+    expect(geoCatalogSql).toContain('trim("DOC"::text)');
+    expect(geoCatalogSql).toContain("'regiao', 'doc'");
+    expect(geoCatalogSql).toContain('replace(definition, \'"subregiao":"SUBREGIAO"\', \'"doc":"DOC"\')');
+    expect(geoCatalogSql).toContain("SELECT refresh_market_ai_brasil_imports_geography_catalog()");
+    expect(geoCatalogSql).toContain("AFTER INSERT OR DELETE OR UPDATE OF \"REGIAO\", \"DOC\"");
+    expect(geoCatalogSql).toContain("function_count <> 1");
   });
 
   it("removes every competing Brasil Importação signature before defining one canonical RPC", () => {
@@ -95,7 +109,7 @@ describe("filtered RPC executable-dimension contract", () => {
       p_filter7_val: "CABERNET SAUVIGNON",
       p_filter8_dim: "regiao",
       p_filter8_val: "VALE CENTRAL",
-      p_filter9_dim: "subregiao",
+       p_filter9_dim: "doc",
       p_filter9_val: "MAIPO",
       p_filter10_dim: "formato_garrafa",
       p_filter10_val: "750 ML",
