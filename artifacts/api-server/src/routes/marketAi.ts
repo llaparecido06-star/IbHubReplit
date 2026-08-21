@@ -564,6 +564,7 @@ const BRASIL_IMPORTS_WINE_REGION_TERMS: Array<{
   filterDimension: "regiao" | "doc";
 }> = [
   { pattern: /\bbordeaux\b/i, value: "BORDEAUX", country: "FRANÇA", filterDimension: "regiao" },
+  { pattern: /\blanguedoc\b/i, value: "LANGUEDOC", country: "FRANÇA", filterDimension: "regiao" },
   { pattern: /\bribera\s+del\s+duero\b/i, value: "RIBERA DEL DUERO", country: "ESPANHA", filterDimension: "regiao" },
   // The physical DOC column is broad; the detailed product description
   // distinguishes Petit Chablis from the broader Chablis appellation.
@@ -616,8 +617,9 @@ export function inferBrasilImportsWineRegionRankingIntent(question: string): Raw
     follow_up: false,
     clear_filters: true,
     // A previous model interpretation may have persisted a named wine place in
-    // `tipo`; the physical wine-place filter above replaces that invalid state.
-    remove_filter_dimensions: ["tipo"],
+    // `tipo` or the opposite geography column; the physical wine-place filter
+    // above replaces that invalid state.
+    remove_filter_dimensions: ["tipo", term.filterDimension === "regiao" ? "doc" : "regiao"],
   };
 }
 

@@ -6,11 +6,12 @@ import {
   resolveBrasilImportsGeographyTerms,
   type BrasilImportsGeographyCatalogTerm,
 } from "../lib/marketAiGeoCatalog.js";
-import type { RawMarketQueryIntent } from "../lib/marketAiIntent.js";
+import { validateMarketQueryIntent, type RawMarketQueryIntent } from "../lib/marketAiIntent.js";
 
 const terms: BrasilImportsGeographyCatalogTerm[] = [
   { dimension: "regiao", display_value: "Bourgogne", normalized_value: "bourgogne" },
   { dimension: "regiao", display_value: "Bordeaux", normalized_value: "bordeaux" },
+  { dimension: "regiao", display_value: "Languedoc", normalized_value: "languedoc" },
   { dimension: "doc", display_value: "Chablis", normalized_value: "chablis" },
   { dimension: "doc", display_value: "Petit Chablis", normalized_value: "petit chablis" },
   { dimension: "regiao", display_value: "Alentejo", normalized_value: "alentejo" },
@@ -23,6 +24,7 @@ const ranking = (filters: Array<{ dim: string; val: string }> = []): RawMarketQu
   dimension: "rotulo",
   filters,
   rank_by: "value",
+  confidence: 1,
 });
 
 describe("Brasil Importação geography catalog", () => {
@@ -53,6 +55,39 @@ describe("Brasil Importação geography catalog", () => {
     );
     expect(resolved.status).toBe("ready");
     expect(resolved.intent.filters).toEqual([{ dim: "regiao", val: "Bordeaux" }]);
+  });
+
+  it("uses a named REGIAO only as a scope when the user requests labels", () => {
+    const resolved = applyBrasilImportsGeographyCatalog(
+      ranking([{ dim: "regiao", val: "LANGUEDOC" }]),
+      "Quais os rótulos da região de Languedoc?",
+      terms,
+    );
+
+    expect(resolved.status).toBe("ready");
+    expect(resolved.intent).toMatchObject({
+      action: "ranking",
+      dimension: "rotulo",
+      dimensions: ["rotulo"],
+      filters: [{ dim: "regiao", val: "Languedoc" }],
+    });
+    expect(validateMarketQueryIntent(resolved.intent, "market_brasil_imports").status).toBe("ready");
+  });
+
+  it("uses a named DOC only as a scope when the user requests labels", () => {
+    const resolved = applyBrasilImportsGeographyCatalog(
+      ranking([{ dim: "doc", val: "CHABLIS" }]),
+      "Quais os rótulos do DOC Chablis?",
+      terms,
+    );
+
+    expect(resolved.status).toBe("ready");
+    expect(resolved.intent).toMatchObject({
+      action: "ranking",
+      dimension: "rotulo",
+      dimensions: ["rotulo"],
+      filters: [{ dim: "doc", val: "Chablis" }],
+    });
   });
 
   it("asks for clarification when one real name exists in both columns", () => {

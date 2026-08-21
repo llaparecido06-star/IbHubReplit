@@ -49,6 +49,21 @@ function isStandaloneTermInQuestion(question: string, normalizedTerm: string): b
 }
 
 /**
+ * A named place is a scope, not the thing the user wants ranked. The
+ * interpreter can incorrectly return `regiao` or `doc` as both a ranking
+ * dimension and a filter for phrases such as "rótulos da região de
+ * Languedoc". Resolve the requested commercial entity deterministically once
+ * the real geography catalog recognizes the place.
+ */
+function requestedBrasilImportsEntityDimension(question: string): string | null {
+  const normalized = normalizeBrasilImportsGeographyTerm(question);
+  if (/\b(?:rotulo|rotulos|label|labels)\b/.test(normalized)) return "rotulo";
+  if (/\b(?:distribuidor|distribuidores|importador|importadores)\b/.test(normalized)) return "distribuidor";
+  if (/\b(?:produtor|produtores|fabricante|fabricantes|marca|marcas)\b/.test(normalized)) return "produtor";
+  return null;
+}
+
+/**
  * Finds the most specific known catalog entries written in a question. When a
  * name exists in both source columns, the caller must ask for clarification;
  * silently choosing a column would produce an incorrect scope.
@@ -87,7 +102,8 @@ export function applyBrasilImportsGeographyCatalog(
   question: string,
   terms: BrasilImportsGeographyCatalogTerm[],
 ): BrasilImportsGeographyCatalogResolution {
-  if (intent.action !== "ranking") return { status: "none", terms: [], intent };
+  const entityDimension = requestedBrasilImportsEntityDimension(question);
+  if (intent.action !== "ranking" && !entityDimension) return { status: "none", terms: [], intent };
   const matches = resolveBrasilImportsGeographyTerms(question, terms);
   if (!matches.length) return { status: "none", terms: [], intent };
 
@@ -139,11 +155,20 @@ export function applyBrasilImportsGeographyCatalog(
       filters.push({ dim: term.dimension, val: term.display_value });
     }
   }
+  const resolvedIntent = entityDimension
+    ? {
+      ...intent,
+      action: "ranking" as const,
+      dimension: entityDimension,
+      dimensions: [entityDimension],
+      filters,
+    }
+    : { ...intent, filters };
 
   return {
     status: "ready",
     terms: matches,
-    intent: { ...intent, filters },
+    intent: resolvedIntent,
   };
 }
 

@@ -76,6 +76,7 @@ import {
 import {
   buildIntentInterpreterPrompt,
   mergeMarketQueryIntentWithPrevious,
+  validateMarketQueryIntent,
   type ValidatedRankingIntent,
 } from "../lib/marketAiIntent.js";
 
@@ -193,6 +194,44 @@ describe("Brasil Importação — listagem de regiões", () => {
         { dim: "regiao", val: "BORDEAUX" },
       ],
     });
+  });
+
+  it("keeps Languedoc as REGIAO when a follow-up requests labels", () => {
+    const previous: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "regiao",
+      filters: [{ dim: "pais_origem", val: "FRANÇA" }],
+      rank_by: "value",
+      top_n: 20,
+    };
+    const current = inferBrasilImportsWineRegionRankingIntent(
+      "quais os rótulos da região de Languedoc?",
+    )!;
+
+    expect(current).toMatchObject({
+      action: "ranking",
+      dimension: "rotulo",
+      filters: [
+        { dim: "pais_origem", val: "FRANÇA" },
+        { dim: "regiao", val: "LANGUEDOC" },
+      ],
+    });
+    expect(current.remove_filter_dimensions).toContain("doc");
+
+    const merged = mergeMarketQueryIntentWithPrevious(
+      current,
+      previous,
+      "quais os rótulos da região de Languedoc?",
+      "market_brasil_imports",
+    );
+    expect(merged).toMatchObject({
+      dimension: "rotulo",
+      filters: [
+        { dim: "pais_origem", val: "FRANÇA" },
+        { dim: "regiao", val: "LANGUEDOC" },
+      ],
+    });
+    expect(validateMarketQueryIntent(merged, "market_brasil_imports").status).toBe("ready");
   });
 
   it("removes a stale tipo filter when a follow-up reclassifies Chablis", () => {
