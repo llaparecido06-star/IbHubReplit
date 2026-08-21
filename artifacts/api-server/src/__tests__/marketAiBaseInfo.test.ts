@@ -1,0 +1,81 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildBaseIntro,
+  extractIdeal360ReportReference,
+} from "../lib/marketAiBaseInfo.js";
+
+describe("Mensagens de boas-vindas por base", () => {
+  const coberturaTemporal = {
+    anoMin: 2020,
+    anoMax: 2026,
+    ultimoMes: 5,
+    ultimoMesNome: "maio",
+  };
+
+  it("explica a base Brasil Importação com filtros, exemplos e o período real", () => {
+    const intro = buildBaseIntro("market_brasil_imports", "Brasil — Importações", coberturaTemporal);
+
+    expect(intro).toContain("Brasil Importação");
+    expect(intro).toContain("**Fonte:** Ideal.BI.");
+    expect(intro).toContain("**Filtros e dimensões disponíveis:**");
+    expect(intro).toContain("NCM (descrição)");
+    expect(intro).toContain("**Exemplos de perguntas:**");
+    expect(intro).toContain("top 10 marcas de vinho tinto");
+    expect(intro).toContain("Atualizada até:** maio de 2026 (histórico desde 2020)");
+    expect(intro).toContain("até **3 perguntas de acompanhamento**");
+  });
+
+  it("descreve Varejo sem inventar um mês ou ano ausente da tabela", () => {
+    const intro = buildBaseIntro("market_brasil_retail", "Brasil — Preço Retail", {
+      anoMin: null,
+      anoMax: null,
+      ultimoMes: null,
+      ultimoMesNome: null,
+    });
+
+    expect(intro).toContain("Brasil Varejo");
+    expect(intro).toContain("código de barras (EAN)");
+    expect(intro).toContain("recorte móvel dos últimos 24 meses");
+    expect(intro).toContain("não expõe mês e ano de referência");
+    expect(intro).not.toContain("Atualizada até:");
+    expect(intro).toContain("até **3 perguntas de acompanhamento**");
+  });
+
+  it("mostra a referência extraída do relatório IdealBI 360 mais recente", () => {
+    const intro = buildBaseIntro("_ideal360", "Brasil — IdealBI 360°", {
+      anoMin: null,
+      anoMax: null,
+      ultimoMes: null,
+      ultimoMesNome: null,
+      referenciaRelatorio: "Relatório de fechamento do ano 2025",
+    });
+
+    expect(intro).toContain("IdealBI 360°");
+    expect(intro).toContain("conteúdo dos relatórios");
+    expect(intro).toContain("Relatório de fechamento do ano 2025");
+    expect(intro).toContain("até **3 perguntas de acompanhamento**");
+  });
+
+  it("reconhece relatórios de fechamento e semestre diretamente pelo nome do arquivo", () => {
+    expect(extractIdeal360ReportReference("IdealBI 360 - fechamento 2025.pdf"))
+      .toBe("Relatório de fechamento do ano 2025");
+    expect(extractIdeal360ReportReference("IDEAL 360 1SEMESTRE - 2026 1.pdf"))
+      .toBe("Relatório do 1º semestre de 2026");
+    expect(extractIdeal360ReportReference("relatorio-sem-periodo.pdf")).toBeNull();
+  });
+
+  it("cria apresentações específicas para Brasil Exportação e Global Importação", () => {
+    const exportacao = buildBaseIntro("EXP_BRASIL", "Brasil — Exportações", coberturaTemporal);
+    const global = buildBaseIntro("market_global", "Global (63 países)", coberturaTemporal);
+
+    expect(exportacao).toContain("Brasil Exportação");
+    expect(exportacao).toContain("país de destino");
+    expect(exportacao).toContain("Atualizada até:** maio de 2026 (histórico desde 2020)");
+    expect(exportacao).toContain("até **3 perguntas de acompanhamento**");
+    expect(global).toContain("Global Importação");
+    expect(global).toContain("63 países");
+    expect(global).toContain("código e descrição HTS");
+    expect(global).toContain("Atualizada até:** maio de 2026 (histórico desde 2020)");
+    expect(global).toContain("até **3 perguntas de acompanhamento**");
+  });
+});

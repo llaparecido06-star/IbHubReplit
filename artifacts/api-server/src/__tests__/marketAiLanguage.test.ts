@@ -62,7 +62,11 @@ import {
   sortRetailProductRows,
   isToolDataResult,
 } from "../routes/marketAi.js";
-import { BASE_PROFILE, buildBaseIntro, detectLangFromText } from "../lib/marketAiBaseInfo.js";
+import {
+  BASE_PROFILE,
+  buildBaseIntro,
+  detectLangFromText,
+} from "../lib/marketAiBaseInfo.js";
 import {
   buildIntentInterpreterPrompt,
   mergeMarketQueryIntentWithPrevious,
@@ -991,7 +995,7 @@ describe("Brasil Importação — unidade C9L", () => {
 
   it("uses the same full volume label in every non-retail base profile", () => {
     for (const [tableName, profile] of Object.entries(BASE_PROFILE)) {
-      if (tableName === "market_brasil_retail" || tableName === "wine_imports") continue;
+      if (tableName === "market_brasil_retail" || tableName === "wine_imports" || tableName === "_ideal360") continue;
       expect(profile.metricas.join(" ")).toContain("caixas equivalentes de 9 litros");
     }
   });

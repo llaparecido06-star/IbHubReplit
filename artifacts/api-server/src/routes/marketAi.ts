@@ -4506,7 +4506,9 @@ router.get("/market-ai/base-info", async (req: Request, res: Response): Promise<
       if (!pais || !direcao) { res.status(400).json({ error: "Informe pais e direcao (ou source=global)" }); return; }
       tableName = resolveTable(pais, direcao) ?? "";
       const d = direcao?.toLowerCase() ?? "";
-      const dirLabel = d === "retail" ? "Preço Retail" : d.startsWith("exp") ? "Exportações" : "Importações";
+      const dirLabel = d === "ideal360"
+        ? "IdealBI 360°"
+        : d === "retail" ? "Preço Retail" : d.startsWith("exp") ? "Exportações" : "Importações";
       label = `${PAIS_LABELS[toSlug(pais)] ?? pais} — ${dirLabel}`;
     }
     if (!tableName || !BASE_PROFILE[tableName]) { res.status(404).json({ error: "Base não encontrada" }); return; }
@@ -4518,7 +4520,11 @@ router.get("/market-ai/base-info", async (req: Request, res: Response): Promise<
     // conversas do usuário (se veio token), 3) português.
     let effLang = (lang ?? "").trim();
     if (!effLang) effLang = await detectUserLangFromHistory(req.headers.authorization);
-    const intro = await translateIntro(introPt, effLang, `${tableName}:${cov.anoMax}-${cov.ultimoMes}`);
+    const intro = await translateIntro(
+      introPt,
+      effLang,
+      `${tableName}:${cov.anoMax}-${cov.ultimoMes}-${cov.referenciaRelatorio ?? ""}`,
+    );
     res.set("Cache-Control", "no-store");
     res.json({
       base: tableName,

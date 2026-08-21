@@ -48,6 +48,11 @@ export interface BaseCoverage {
   anoMax: number | null;
   ultimoMes: number | null;       // 1-12
   ultimoMesNome: string | null;   // "junho"
+  /**
+   * IdealBI 360° is document based rather than a dated trade table. This is
+   * extracted from the title of the most recently indexed source document.
+   */
+  referenciaRelatorio?: string | null;
 }
 
 const coverageCache = new Map<string, { at: number; data: BaseCoverage }>();
@@ -63,11 +68,68 @@ function parseMesLetter(raw: unknown): number | null {
   return n >= 1 && n <= 12 ? n : null;
 }
 
+/**
+ * Turns a real IdealBI 360 document name into a user-facing reporting period.
+ * Do not infer a year from the upload date: the document's own name is the
+ * source of truth for the period covered by the report.
+ */
+export function extractIdeal360ReportReference(fileName: unknown): string | null {
+  const name = String(fileName ?? "").replace(/\.[a-z0-9]+$/i, "").trim();
+  const years = name.match(/\b20\d{2}\b/g) ?? [];
+  const year = years.at(-1);
+  if (!year) return null;
+
+  if (/(?:fechamento|anual|ano\s*completo|year[\s-]*end)/i.test(name)) {
+    return `Relatório de fechamento do ano ${year}`;
+  }
+  if (/(?:1\s*(?:º|°)?\s*(?:semestre|sem)|1\s*semestre|1semestre|primeiro\s+semestre)/i.test(name)) {
+    return `Relatório do 1º semestre de ${year}`;
+  }
+  if (/(?:2\s*(?:º|°)?\s*(?:semestre|sem)|2\s*semestre|2semestre|segundo\s+semestre)/i.test(name)) {
+    return `Relatório do 2º semestre de ${year}`;
+  }
+  return `Relatório IdealBI 360 de ${year}`;
+}
+
+function getIdeal360ReportPeriodOrder(fileName: unknown): number {
+  const name = String(fileName ?? "").replace(/\.[a-z0-9]+$/i, "").trim();
+  const years = name.match(/\b20\d{2}\b/g) ?? [];
+  const year = Number(years.at(-1));
+  if (!Number.isFinite(year)) return -1;
+  if (/(?:fechamento|anual|ano\s*completo|year[\s-]*end)/i.test(name)) return year * 10 + 3;
+  if (/(?:2\s*(?:º|°)?\s*(?:semestre|sem)|2\s*semestre|2semestre|segundo\s+semestre)/i.test(name)) return year * 10 + 2;
+  if (/(?:1\s*(?:º|°)?\s*(?:semestre|sem)|1\s*semestre|1semestre|primeiro\s+semestre)/i.test(name)) return year * 10 + 1;
+  return year * 10;
+}
+
 export async function getBaseCoverage(tableName: string): Promise<BaseCoverage> {
   const cached = coverageCache.get(tableName);
   if (cached && Date.now() - cached.at < COVERAGE_TTL_MS) return cached.data;
 
-  const empty: BaseCoverage = { anoMin: null, anoMax: null, ultimoMes: null, ultimoMesNome: null };
+  const empty: BaseCoverage = {
+    anoMin: null, anoMax: null, ultimoMes: null, ultimoMesNome: null, referenciaRelatorio: null,
+  };
+  if (tableName === "_ideal360") {
+    try {
+      const { data } = await supabaseAdmin
+        .from("market_ai_knowledge_documents" as any)
+        .select("original_name")
+        .eq("status", "ready")
+        .limit(100);
+      const referenciaRelatorio = (data as Array<{ original_name?: string }> ?? [])
+        .map(doc => ({
+          reference: extractIdeal360ReportReference(doc.original_name),
+          order: getIdeal360ReportPeriodOrder(doc.original_name),
+        }))
+        .filter((report): report is { reference: string; order: number } => Boolean(report.reference))
+        .sort((a, b) => b.order - a.order)[0]?.reference ?? null;
+      const result = { ...empty, referenciaRelatorio };
+      coverageCache.set(tableName, { at: Date.now(), data: result });
+      return result;
+    } catch {
+      return empty;
+    }
+  }
   const cfg = COVERAGE_CFG[tableName];
   if (!cfg) return empty;
 
@@ -261,13 +323,25 @@ export const BASE_PROFILE: Record<string, BaseProfile> = {
     ],
   },
   market_brasil_retail: {
-    descricao: "Preços retail (ponto de venda) do mercado brasileiro de vinhos. Pesquise por rótulos, origens, importadores ou exportadores para achar o preço retail.",
-    dimensoes: ["rótulo/descrição do produto", "código de barras (EAN)", "marca", "fabricante", "país de origem", "tipo", "segmento de preço"],
+    descricao: "Preços e posicionamento no varejo brasileiro. Fonte Ideal.BI, com recorte móvel dos últimos 24 meses.",
+    dimensoes: ["rótulo/descrição do produto", "código de barras (EAN)", "marca", "fabricante", "categoria", "tipo", "fino ou mesa", "nacional ou importado", "país de origem", "tamanho da garrafa", "segmento de preço"],
     metricas: ["preço médio retail R$"],
     exemplos: [
       "Qual o preço retail médio dos vinhos por segmento?",
       "Quais as marcas mais presentes no varejo brasileiro e seus preços?",
       "Qual o preço retail de vinhos do Chile?",
+    ],
+  },
+  _ideal360: {
+    descricao: "Relatórios e análises proprietárias do Ideal.BI 360°.",
+    dimensoes: ["temas, indicadores e mercados que constam nos relatórios disponíveis"],
+    queryDimensions: [],
+    metricas: [],
+    observacoes: "A consulta é feita pelo conteúdo dos relatórios; não há filtros estruturados por coluna nesta base.",
+    exemplos: [
+      "Quais foram os principais destaques do relatório mais recente?",
+      "O que o relatório aponta sobre o mercado brasileiro de vinhos?",
+      "Quais tendências e oportunidades foram identificadas?",
     ],
   },
   wine_imports: {
@@ -283,10 +357,58 @@ export const BASE_PROFILE: Record<string, BaseProfile> = {
   },
 };
 
+const WELCOME_GREETINGS: Record<string, string> = {
+  market_brasil_imports: "👋 Olá! Você está na **IA de Mercado · Brasil Importação**.",
+  market_brasil_retail: "👋 Olá! Você está na **IA de Mercado · Brasil Varejo**.",
+  _ideal360: "👋 Olá! Você está no **IdealBI 360°**.",
+  EXP_BRASIL: "👋 Olá! Você está na **IA de Mercado · Brasil Exportação**.",
+  market_global: "👋 Olá! Você está na **IA de Mercado · Global Importação**.",
+};
+
+function buildUpdateLine(tableName: string, cov: BaseCoverage): string {
+  if (tableName === "_ideal360") {
+    return cov.referenciaRelatorio
+      ? `**📅 Relatório mais recente:** ${cov.referenciaRelatorio}.`
+      : "**📅 Relatório mais recente:** não foi possível identificar o período em um documento disponível.";
+  }
+
+  // This source is a 24-month retail snapshot. Its physical table has no
+  // month/year field, so a calendar date here would be invented.
+  if (tableName === "market_brasil_retail") {
+    return "**📅 Atualização:** recorte móvel dos últimos 24 meses; a tabela não expõe mês e ano de referência.";
+  }
+
+  if (cov.anoMax) {
+    const mesTxt = cov.ultimoMesNome ? `${cov.ultimoMesNome} de ${cov.anoMax}` : `${cov.anoMax}`;
+    const inicio = cov.anoMin && cov.anoMin !== cov.anoMax ? ` (histórico desde ${cov.anoMin})` : "";
+    return `**📅 Atualizada até:** ${mesTxt}${inicio}.`;
+  }
+  return "**📅 Atualização:** não foi possível confirmar o período carregado agora.";
+}
+
 /** Mensagem de boas-vindas exibida quando o usuário abre o chat de uma base. */
 export function buildBaseIntro(tableName: string, label: string, cov: BaseCoverage): string {
   const p = BASE_PROFILE[tableName];
   if (!p) return `Base **${label}** pronta para consulta. Pergunte à vontade!`;
+
+  const greeting = WELCOME_GREETINGS[tableName];
+  if (greeting) {
+    const linhas = [
+      greeting,
+      "",
+      `**Fonte:** Ideal.BI. ${p.descricao}`,
+      "",
+      `**Filtros e dimensões disponíveis:** ${p.dimensoes.join(", ")}.`,
+    ];
+    if (p.metricas.length) linhas.push(`**Métricas:** ${p.metricas.join(", ")}.`);
+    if (p.observacoes) linhas.push(`ℹ️ ${p.observacoes}`);
+    linhas.push("", "**Exemplos de perguntas:**");
+    for (const exemplo of p.exemplos ?? []) linhas.push(`• ${exemplo}`);
+    linhas.push("", buildUpdateLine(tableName, cov));
+    linhas.push("**Como continuar:** após a primeira pergunta, você pode fazer até **3 perguntas de acompanhamento** mantendo ou ajustando o mesmo recorte.");
+    return linhas.join("\n");
+  }
+
   const linhas: string[] = [];
   linhas.push(`👋 Você está consultando a base **${label}**.`);
   linhas.push("");
@@ -294,11 +416,7 @@ export function buildBaseIntro(tableName: string, label: string, cov: BaseCovera
   linhas.push("");
   linhas.push(`**O que dá para perguntar:** ${p.dimensoes.join(", ")}.`);
   if (p.metricas.length) linhas.push(`**Métricas:** ${p.metricas.join(", ")}.`);
-  if (cov.anoMax) {
-    const mesTxt = cov.ultimoMesNome ? `${cov.ultimoMesNome} de ${cov.anoMax}` : `${cov.anoMax}`;
-    const inicio = cov.anoMin && cov.anoMin !== cov.anoMax ? ` (histórico desde ${cov.anoMin})` : "";
-    linhas.push(`**📅 Atualizada até:** ${mesTxt}${inicio}.`);
-  }
+  if (cov.anoMax) linhas.push(buildUpdateLine(tableName, cov));
   if (p.observacoes) linhas.push(`ℹ️ ${p.observacoes}`);
   return linhas.join("\n");
 }
