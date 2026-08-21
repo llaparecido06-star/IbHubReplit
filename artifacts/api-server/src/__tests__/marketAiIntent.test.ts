@@ -92,6 +92,20 @@ describe("validateMarketQueryIntent", () => {
     expect(merged.filters).toEqual([{ dim: "pais_origem", val: "PORTUGAL" }]);
   });
 
+  it("allows entity rankings by market share of volume", () => {
+    for (const dimension of ["distribuidor", "produtor", "rotulo"] as const) {
+      expect(validateMarketQueryIntent(ranking({
+        dimension,
+        rank_by: "volume",
+      }), "market_brasil_imports")).toMatchObject({
+        status: "ready",
+        intent: { dimension, rank_by: "volume" },
+      });
+    }
+    expect(buildIntentInterpreterPrompt("market_brasil_imports"))
+      .toContain("market share de volume (%)");
+  });
+
   it("normalizes wine-color wording to the Brasil Imports tipo value", () => {
     expect(normalizeBrasilImportsTypeFilterValue("vinho BRANCO")).toBe("BRANCO");
     expect(normalizeBrasilImportsTypeFilterValue("vinhos tintos")).toBe("TINTO");

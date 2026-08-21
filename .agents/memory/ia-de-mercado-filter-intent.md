@@ -13,6 +13,8 @@ Uma continuação curta que pede “país(es) de origem” troca a dimensão do 
 
 Ano e meses são propriedades do período da intenção, não dimensões de filtro da RPC. Se o interpretador estruturado os devolver como filtros, o servidor deve convertê-los antes da validação; rejeitá-los como filtros torna um recorte temporal válido inutilizável.
 
+Rankings por volume devem ordenar pelo volume do recorte e apresentar somente o market share de volume (%). A modalidade é válida também para empresas, produtores, rótulos e distribuidores; números absolutos de C9L continuam proibidos na resposta.
+
 Dimensões e filtros aceitos precisam existir no mapa físico da RPC executada. Se uma dimensão, filtro ou período não puder ser aplicado, a consulta não deve rodar: o servidor pede esclarecimento em vez de devolver um ranking mais amplo.
 
 Pedidos que resultam apenas em esclarecimento devem retornar antes do bloqueio de saldo e não consumir crédito.

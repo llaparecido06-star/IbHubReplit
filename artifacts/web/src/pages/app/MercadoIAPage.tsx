@@ -736,7 +736,7 @@ function MercadoIAPageInner() {
               Pronto para analisar <strong>{filtros?.pais}</strong> · {direcaoLabel[filtros?.direcao ?? ""] ?? filtros?.direcao}
             </p>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center" }}>
-              {["Top marcas 2024", "Market share por país de origem", "Tendência dos últimos 3 anos"].map(s => (
+              {["Top marcas 2024", "Market share de importadores em volume", "Tendência dos últimos 3 anos"].map(s => (
                 <button key={s} onClick={() => sendMessage(s)} style={{ padding: "8px 14px", backgroundColor: `${GOLD}12`, border: `1px solid ${GOLD}30`, borderRadius: 20, fontSize: 12, color: GOLD, fontWeight: 600, cursor: "pointer" }}>{s}</button>
               ))}
             </div>
@@ -829,7 +829,7 @@ function MercadoIAPageInner() {
                 {sending ? "…" : "Enviar"}
               </button>
             </div>
-            <p style={{ margin: "5px 0 0", fontSize: 11, color: MUTED }}>A IA responde com market share (%), rankings e preços médios — nunca volumes absolutos.</p>
+            <p style={{ margin: "5px 0 0", fontSize: 11, color: MUTED }}>A IA responde com market share de valor e de volume (%), rankings e preços médios — nunca volumes absolutos.</p>
           </>
         )}
       </div>

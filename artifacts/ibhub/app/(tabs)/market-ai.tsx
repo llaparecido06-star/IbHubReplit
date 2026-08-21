@@ -568,7 +568,7 @@ function MarketAIScreenInner() {
                 Pergunte sobre market share, preços médios, rankings ou tendências do mercado de vinhos.
               </Text>
               <View style={styles.suggestionRow}>
-                {["Top marcas 2024", "Ranking por país de origem", "Tendência últimos 3 anos"].map(s => (
+                {["Top marcas 2024", "Market share de importadores em volume", "Tendência últimos 3 anos"].map(s => (
                   <TouchableOpacity key={s} style={styles.suggestionChip} onPress={() => sendMessage(s)}>
                     <Text style={styles.suggestionText}>{s}</Text>
                   </TouchableOpacity>

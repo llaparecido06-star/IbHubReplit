@@ -140,10 +140,6 @@ export function normalizeBrasilImportsFilter(
   return { dim, val: value };
 }
 
-const SENSITIVE_ENTITY_DIMS = new Set([
-  "distribuidor", "importador", "exportador", "fornecedor", "produtor", "rotulo", "marca",
-]);
-
 const LABELS: Record<string, Record<string, string>> = {
   pt: {
     rotulo: "rótulos", produtor: "produtores", distribuidor: "distribuidores",
@@ -215,7 +211,6 @@ const COPY: Record<string, {
   tooManyDimensions: string;
   conflicting: string;
   circular: string;
-  sensitiveVolume: string;
   prefix: string;
   ranking: string;
   with: string;
@@ -229,7 +224,6 @@ const COPY: Record<string, {
     tooManyDimensions: "Consigo apresentar até seis rankings na mesma consulta. Quais seis dimensões devo manter?",
     conflicting: "Há mais de um valor para o mesmo filtro e esta consulta não aceita essa combinação. Qual deles devo usar?",
     circular: "O item a ranquear também foi usado como filtro. Você quer listar outra dimensão dentro desse recorte?",
-    sensitiveVolume: "Não posso ranquear empresas, produtores ou marcas por volume absoluto. Posso mostrar o ranking por market share de valor?",
     prefix: "🔎 **Entendimento validado:**",
     ranking: "ranking de",
     with: "com",
@@ -243,7 +237,6 @@ const COPY: Record<string, {
     tooManyDimensions: "I can present up to six rankings in one query. Which six dimensions should I keep?",
     conflicting: "There is more than one value for the same filter, and this query cannot combine them. Which one should I use?",
     circular: "The ranked item was also used as a filter. Do you want me to list a different dimension within this scope?",
-    sensitiveVolume: "I cannot rank companies, producers, or brands by absolute volume. May I show the value market-share ranking instead?",
     prefix: "🔎 **Validated understanding:**",
     ranking: "ranking of",
     with: "with",
@@ -257,7 +250,6 @@ const COPY: Record<string, {
     tooManyDimensions: "Puedo presentar hasta seis rankings en una consulta. ¿Qué seis dimensiones debo mantener?",
     conflicting: "Hay más de un valor para el mismo filtro y esta consulta no acepta esa combinación. ¿Cuál debo usar?",
     circular: "El elemento a clasificar también se usó como filtro. ¿Quiere listar otra dimensión dentro de este recorte?",
-    sensitiveVolume: "No puedo clasificar empresas, productores o marcas por volumen absoluto. ¿Puedo mostrar el ranking por cuota de valor?",
     prefix: "🔎 **Interpretación validada:**",
     ranking: "ranking de",
     with: "con",
@@ -271,7 +263,6 @@ const COPY: Record<string, {
     tooManyDimensions: "Je peux présenter jusqu’à six classements dans une requête. Lesquels faut-il conserver ?",
     conflicting: "Plusieurs valeurs sont indiquées pour le même filtre et cette requête ne peut pas les combiner. Laquelle dois-je utiliser ?",
     circular: "L’élément à classer est aussi utilisé comme filtre. Voulez-vous lister une autre dimension dans ce périmètre ?",
-    sensitiveVolume: "Je ne peux pas classer les entreprises, producteurs ou marques par volume absolu. Puis-je afficher le classement par part de valeur ?",
     prefix: "🔎 **Interprétation validée :**",
     ranking: "classement de",
     with: "avec",
@@ -285,7 +276,6 @@ const COPY: Record<string, {
     tooManyDimensions: "Posso presentare fino a sei classifiche nella stessa query. Quali sei dimensioni devo mantenere?",
     conflicting: "Sono presenti più valori per lo stesso filtro e questa query non può combinarli. Quale devo usare?",
     circular: "L’elemento da classificare è stato usato anche come filtro. Vuoi elencare un’altra dimensione in questo ambito?",
-    sensitiveVolume: "Non posso classificare aziende, produttori o marchi per volume assoluto. Posso mostrare la classifica per quota di valore?",
     prefix: "🔎 **Interpretazione validata:**",
     ranking: "classifica di",
     with: "con",
@@ -1117,9 +1107,6 @@ export function validateMarketQueryIntent(
   }
 
   const rankBy = raw.rank_by === "volume" ? "volume" : "value";
-  if (rankBy === "volume" && dimensions.some(dimension => SENSITIVE_ENTITY_DIMS.has(dimension))) {
-    return { status: "clarify", message: copy.sensitiveVolume };
-  }
 
   if ((raw.mes != null || raw.mes_fim != null) && !FILTERED_RPC_MONTH_TABLES.has(tableName)) {
     return { status: "clarify", message: unsupportedMessage(lang, ["mês nesta base"]) };
@@ -1268,7 +1255,7 @@ export function buildIntentInterpreterPrompt(tableName: string, lang = "pt"): st
     ? '16. Retail: volume é medido em garrafas. C9L/CX9L não é uma unidade aplicável a esta base e não deve ser tratado como filtro, dimensão ou sinônimo de volume.'
     : tableName === "wine_imports"
       ? '16. Esta é uma base de catálogo, sem preço ou volume. C9L/CX9L não é uma unidade disponível e não deve ser tratado como filtro, dimensão ou sinônimo de volume.'
-    : '16. C9L/CX9L significa caixa equivalente a 9 litros. Em ranking pedido "por C9L", "por CX9L", "por caixas de 9 litros" ou "em volume", use rank_by="volume"; não trate C9L como filtro ou dimensão.';
+    : '16. C9L/CX9L significa caixa equivalente a 9 litros. Em ranking pedido "por C9L", "por CX9L", "por caixas de 9 litros" ou "em volume", use rank_by="volume"; o resultado representa market share de volume (%) e não deve expor C9L absoluto. Não trate C9L como filtro ou dimensão.';
   const priceRangeRule = getTradePriceInfo(tableName)
     ? `17. Para uma faixa numérica explícita em US$ por C9L (ex.: US$53–61), retorne preco_min_usd e preco_max_usd. Para “até US$18,99”, retorne preco_max_usd=18.99; para “acima de US$50”, retorne preco_min_usd=50. Preserve a faixa em follow-ups, a menos que o usuário peça outra. Nunca converta preço para segmento. ${getTradePriceInfo(tableName)?.metric === "CIF" ? "Nesta base, o preço é CIF/C9L, não FOB." : "Nesta base, o preço é FOB/C9L."}`
     : tableName === "wine_imports"

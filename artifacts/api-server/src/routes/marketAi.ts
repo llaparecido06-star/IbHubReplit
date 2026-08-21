@@ -815,7 +815,7 @@ FORMATO DE SAÍDA:
   Ex empresa: "1. Concha y Toro — 9.4% do faturamento"
   País/segmento/tipo/região/uva/canal: incluir valor resumido quando der escala relevante ("USD 48.2M", "450K CX9L").
   Ex país: "1. França — 55.7% do faturamento (USD 48.2M)"
-• VOLUME: CX9L absoluto + share% "do volume" — NUNCA escreva "faturamento" ou "FOB" em resposta de volume
+• VOLUME: apresente APENAS o share% "do volume"; NUNCA exiba CX9L absoluto, nem escreva "faturamento" ou "FOB" em resposta de volume
 • LISTAS NUMERADAS 1. 2. 3. — NUNCA pipes/tabelas markdown
 • 3–5 parágrafos analíticos (não apenas enumeração)
 
@@ -1405,6 +1405,7 @@ function buildBrasilTools(): OpenAI.Chat.ChatCompletionTool[] {
             ano:         { type: "integer", description: "Ano específico (omitir se não mencionado)" },
             mes:         { type: "integer", description: "Mês inicial 1–12" },
             mes_fim:     { type: "integer", description: "Mês final (padrão = mes)" },
+            rank_by:     { type: "string", enum: ["value", "volume"], description: "Use 'volume' para market share de volume (%); nunca exponha volume absoluto." },
             pais_origem: { type: "string",  description: "Filtrar por país de origem do vinho" },
           },
           required: ["dimension"],
