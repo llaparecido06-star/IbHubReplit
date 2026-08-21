@@ -45,6 +45,12 @@ const BASES: BaseOption[] = [
 
 interface DirOption { key: string; label: string; icon: string; }
 
+interface MarketBaseContent {
+  titleKey: string;
+  descriptionKey: string;
+  icon: string;
+}
+
 const DIR_META: Record<string, { label: string; icon: string }> = {
   importacao: { label: "Importação",   icon: "↓" },
   exportacao: { label: "Exportação",   icon: "↑" },
@@ -65,6 +71,63 @@ function getDirections(apiDirecoes?: string[]): DirOption[] {
     { key: "importacao", label: "Importação", icon: "↓" },
     { key: "exportacao", label: "Exportação", icon: "↑" },
   ];
+}
+
+function getMarketBaseContent(country: string, direction: string): MarketBaseContent {
+  if (country === "Brasil") {
+    const brazilOptions: Record<string, MarketBaseContent> = {
+      ideal360: {
+        titleKey: "market_ai_option_brasil_ideal360_title",
+        descriptionKey: "market_ai_option_brasil_ideal360_description",
+        icon: "🧭",
+      },
+      importacao: {
+        titleKey: "market_ai_option_brasil_importacao_title",
+        descriptionKey: "market_ai_option_brasil_importacao_description",
+        icon: "↓",
+      },
+      exportacao: {
+        titleKey: "market_ai_export",
+        descriptionKey: "market_ai_option_brasil_exportacao_description",
+        icon: "↑",
+      },
+      retail: {
+        titleKey: "market_ai_option_brasil_retail_title",
+        descriptionKey: "market_ai_option_brasil_retail_description",
+        icon: "🛍️",
+      },
+    };
+    return brazilOptions[direction] ?? {
+      titleKey: "market_ai_export",
+      descriptionKey: "market_ai_option_generic_exportacao_description",
+      icon: "↑",
+    };
+  }
+
+  if (country === "Global") {
+    return direction === "importacao"
+      ? { titleKey: "market_ai_import", descriptionKey: "market_ai_option_global_importacao_description", icon: "↓" }
+      : { titleKey: "market_ai_export", descriptionKey: "market_ai_option_global_exportacao_description", icon: "↑" };
+  }
+
+  if (["Argentina", "Chile", "Uruguai"].includes(country) && direction === "exportacao") {
+    return { titleKey: "market_ai_export", descriptionKey: "market_ai_option_cone_sul_exportacao_description", icon: "↑" };
+  }
+
+  if (["Colômbia", "Equador", "México", "Panamá", "Peru", "Rep. Dominicana"].includes(country) && direction === "importacao") {
+    return { titleKey: "market_ai_import", descriptionKey: "market_ai_option_latam_importacao_description", icon: "↓" };
+  }
+
+  if (direction === "retail") {
+    return { titleKey: "market_ai_option_brasil_retail_title", descriptionKey: "market_ai_option_generic_retail_description", icon: "🛍️" };
+  }
+  if (direction === "ideal360") {
+    return { titleKey: "market_ai_option_brasil_ideal360_title", descriptionKey: "market_ai_option_generic_ideal360_description", icon: "🧭" };
+  }
+  if (direction === "importacao") {
+    return { titleKey: "market_ai_import", descriptionKey: "market_ai_option_generic_importacao_description", icon: "↓" };
+  }
+  return { titleKey: "market_ai_export", descriptionKey: "market_ai_option_generic_exportacao_description", icon: "↑" };
 }
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -165,10 +228,10 @@ function renderMarkdown(text: string): React.ReactNode {
 }
 
 // ── Step Bar ───────────────────────────────────────────────────────────────────
-function StepBar({ step }: { step: number }) {
+function StepBar({ step, labels }: { step: number; labels: [string, string] }) {
   return (
     <div style={{ display: "flex", alignItems: "center", marginBottom: 28 }}>
-      {["País", "Direção"].map((label, i) => {
+      {labels.map((label, i) => {
         const done = i < step, active = i === step, future = i > step;
         return (
           <React.Fragment key={i}>
@@ -205,12 +268,75 @@ function BaseCard({ base, selected, onClick }: { base: BaseOption; selected: boo
   );
 }
 
-function DirButton({ dir, selected, onClick }: { dir: DirOption; selected: boolean; onClick: () => void }) {
+function MarketBaseCard({
+  dir,
+  country,
+  selected,
+  onClick,
+}: {
+  dir: DirOption;
+  country: string;
+  selected: boolean;
+  onClick: () => void;
+}) {
+  const { t } = useTranslation();
+  const content = getMarketBaseContent(country, dir.key);
+
   return (
-    <button onClick={onClick} style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 20px", borderRadius: 10, cursor: "pointer", border: selected ? `2px solid ${GOLD}` : `1.5px solid ${BORDER}`, backgroundColor: selected ? `${GOLD}10` : WHITE, fontSize: 14, fontWeight: 600, color: selected ? NAVY : TEXT, transition: "all 0.15s" }}
-      onMouseEnter={e => { if (!selected) e.currentTarget.style.borderColor = `${GOLD}55`; }}
-      onMouseLeave={e => { if (!selected) e.currentTarget.style.borderColor = BORDER; }}>
-      <span style={{ fontSize: 17 }}>{dir.icon}</span>{dir.label}
+    <button
+      onClick={onClick}
+      aria-pressed={selected}
+      style={{
+        display: "flex",
+        alignItems: "flex-start",
+        gap: 14,
+        padding: "16px",
+        borderRadius: 12,
+        cursor: "pointer",
+        textAlign: "left",
+        border: selected ? `2px solid ${GOLD}` : `1.5px solid ${BORDER}`,
+        backgroundColor: selected ? `${GOLD}0d` : WHITE,
+        boxShadow: selected ? `0 3px 12px ${GOLD}24` : "0 1px 3px rgba(0,0,0,0.04)",
+        color: TEXT,
+        transition: "all 0.15s",
+      }}
+      onMouseEnter={e => {
+        if (!selected) {
+          e.currentTarget.style.borderColor = `${GOLD}70`;
+          e.currentTarget.style.backgroundColor = `${GOLD}05`;
+        }
+      }}
+      onMouseLeave={e => {
+        if (!selected) {
+          e.currentTarget.style.borderColor = BORDER;
+          e.currentTarget.style.backgroundColor = WHITE;
+        }
+      }}
+    >
+      <span style={{
+        width: 38,
+        height: 38,
+        borderRadius: 10,
+        flexShrink: 0,
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: selected ? `${GOLD}24` : "#f2efe8",
+        color: selected ? GOLD : NAVY,
+        fontSize: content.icon.length > 1 ? 18 : 24,
+        fontWeight: 800,
+      }}>
+        {content.icon}
+      </span>
+      <span style={{ minWidth: 0, flex: 1 }}>
+        <span style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 4 }}>
+          <span style={{ fontSize: 15, fontWeight: 800, color: NAVY }}>{t(content.titleKey)}</span>
+          {selected && <span aria-label="Selecionado" style={{ color: GOLD, fontWeight: 900, fontSize: 17 }}>✓</span>}
+        </span>
+        <span style={{ display: "block", fontSize: 12, color: MUTED, lineHeight: 1.5 }}>
+          {t(content.descriptionKey, { country })}
+        </span>
+      </span>
     </button>
   );
 }
@@ -612,7 +738,7 @@ function MercadoIAPageInner() {
   // ── Wizard card ────────────────────────────────────────────────────────────
   const wizardCard = (
     <div style={{ flex: 1, minWidth: 0, backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14, padding: isMobile ? "20px 16px" : "32px 36px" }}>
-      <StepBar step={step} />
+      <StepBar step={step} labels={[t("market_ai_country_label"), t("market_ai_market_label")]} />
 
       {step === 0 && (
         <>
@@ -626,10 +752,20 @@ function MercadoIAPageInner() {
 
       {step === 1 && (
         <>
-          <h2 style={{ fontSize: isMobile ? 17 : 20, fontWeight: 900, color: NAVY, margin: "0 0 6px" }}>Selecione a direção</h2>
-          <p style={{ fontSize: 13, color: MUTED, margin: "0 0 18px" }}>Fluxo comercial para {selectedBase?.label}</p>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
-            {dirs.map(dir => <DirButton key={dir.key} dir={dir} selected={selectedDir === dir.key} onClick={() => setSelectedDir(dir.key)} />)}
+          <h2 style={{ fontSize: isMobile ? 18 : 21, fontWeight: 900, color: NAVY, margin: "0 0 6px" }}>{t("market_ai_select_market")}</h2>
+          <p style={{ fontSize: 13, color: MUTED, margin: "0 0 18px" }}>
+            {t("market_ai_select_market_subtitle", { country: selectedBase?.label })}
+          </p>
+          <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(2, minmax(0, 1fr))", gap: 10 }}>
+            {dirs.map(dir => (
+              <MarketBaseCard
+                key={dir.key}
+                dir={dir}
+                country={selectedBase?.key ?? ""}
+                selected={selectedDir === dir.key}
+                onClick={() => setSelectedDir(dir.key)}
+              />
+            ))}
           </div>
           <div style={{ display: "flex", gap: 10, marginTop: 20 }}>
             <button onClick={() => setStep(0)} style={{ padding: "11px 22px", borderRadius: 10, border: `1.5px solid ${BORDER}`, backgroundColor: WHITE, fontSize: 14, fontWeight: 600, color: TEXT, cursor: "pointer" }}>← Voltar</button>
