@@ -31,7 +31,7 @@ interface BaseOption {
 }
 const BASES: BaseOption[] = [
   { key: "Brasil",          code: "BR", label: "Brasil",           description: "Informações de importação, exportação, preço retail e mercado brasileiro (Ideal.BI)" },
-  { key: "Global",          code: "🌍", label: "Global",            description: "Comércio de vinhos de 62 países (Europa, Américas, Ásia)", isGlobe: true },
+  { key: "Global",          code: "🌍", label: "Global",            description: "Comércio de vinhos de 63 países (Europa, Américas, Ásia)", isGlobe: true },
   { key: "Argentina",       code: "AR", label: "Argentina",         description: "Exportações argentinas de vinho" },
   { key: "Chile",           code: "CL", label: "Chile",             description: "Exportações chilenas de vinho" },
   { key: "Colômbia",        code: "CO", label: "Colômbia",          description: "Importações de vinho na Colômbia" },
