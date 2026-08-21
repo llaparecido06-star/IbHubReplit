@@ -132,7 +132,18 @@ function getMarketBaseContent(country: string, direction: string): MarketBaseCon
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 interface Filtros { pais: string; direcao: string; periodo: string; produtos: string[]; source?: "global" | "brasil"; }
-interface ChatMessage { id: string; role: "user" | "assistant"; content: string; suggestions: string[]; }
+interface GeographyClarification {
+  kind: "geography_dimension";
+  place: string;
+  options: Array<"regiao" | "doc">;
+}
+interface ChatMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  suggestions: string[];
+  clarification?: GeographyClarification;
+}
 interface Session { id: string; title: string; updated_at: string; }
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
@@ -491,7 +502,7 @@ function MercadoIAPageInner() {
     } catch { /* ignore — feedback is best-effort */ }
   }, [feedbackSent, sessionId, api, authedFetch]);
 
-  const sendMessage = useCallback(async (q: string) => {
+  const sendMessage = useCallback(async (q: string, geographyChoice?: "regiao" | "doc") => {
     if (!q.trim() || sending || !filtros) return;
     setSending(true);
     const userMsg: ChatMessage = { id: Date.now().toString(), role: "user", content: q, suggestions: [] };
@@ -504,7 +515,13 @@ function MercadoIAPageInner() {
       const res  = await fetch(`${api}/market-ai/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${sess?.access_token}` },
-        body: JSON.stringify({ session_id: sessionId, question: q, filtros, lang: localStorage.getItem("ibhub_lang") ?? "pt" }),
+        body: JSON.stringify({
+          session_id: sessionId,
+          question: q,
+          filtros,
+          lang: localStorage.getItem("ibhub_lang") ?? "pt",
+          ...(geographyChoice ? { geography_choice: geographyChoice } : {}),
+        }),
         signal: AbortSignal.timeout(120_000),
       });
       const data = await res.json() as any;
@@ -522,7 +539,13 @@ function MercadoIAPageInner() {
       if (data.error) { setMessages(p => [...p, { id: Date.now().toString(), role: "assistant", content: `⚠️ ${data.error}`, suggestions: [] }]); return; }
       setSessionId(data.session_id);
       setCredits({ remaining: data.credits_remaining, total: data.credits_total });
-      setMessages(p => [...p, { id: Date.now().toString() + "_ai", role: "assistant", content: data.answer, suggestions: data.suggestions?.length ? data.suggestions : parseSuggestions(data.answer) }]);
+      setMessages(p => [...p, {
+        id: Date.now().toString() + "_ai",
+        role: "assistant",
+        content: data.answer,
+        suggestions: data.suggestions?.length ? data.suggestions : parseSuggestions(data.answer),
+        clarification: data.clarification?.kind === "geography_dimension" ? data.clarification : undefined,
+      }]);
       loadSessions();
     } catch {
       setMessages(p => [...p, { id: Date.now().toString(), role: "assistant", content: "⚠️ Erro de conexão. Tente novamente.", suggestions: [] }]);
@@ -535,7 +558,17 @@ function MercadoIAPageInner() {
       const data = await res.json() as any;
       setFiltros(data.session?.filtros);
       setSessionId(s.id);
-      setMessages((data.messages ?? []).map((m: any) => ({ id: m.id, role: m.role, content: m.content, suggestions: m.role === "assistant" ? parseSuggestions(m.content) : [] })));
+      const loadedMessages: ChatMessage[] = (data.messages ?? []).map((m: any) => ({
+        id: m.id,
+        role: m.role,
+        content: m.content,
+        suggestions: m.role === "assistant" ? parseSuggestions(m.content) : [],
+      }));
+      if (data.pending_geography_clarification?.kind === "geography_dimension") {
+        const lastAssistant = [...loadedMessages].reverse().find(message => message.role === "assistant");
+        if (lastAssistant) lastAssistant.clarification = data.pending_geography_clarification;
+      }
+      setMessages(loadedMessages);
       setStep(-1);
       setShowHistory(false);
     } catch { /* ignore */ }
@@ -862,6 +895,34 @@ function MercadoIAPageInner() {
                           {msg.suggestions.map((s, i) => (
                             <button key={i} onClick={() => sendMessage(s)} style={{ padding: "5px 10px", backgroundColor: `${GOLD}10`, border: `1px solid ${GOLD}28`, borderRadius: 16, fontSize: 12, color: GOLD, fontWeight: 600, cursor: "pointer" }}>{s}</button>
                           ))}
+                        </div>
+                      )}
+                      {msg.clarification?.kind === "geography_dimension" && (
+                        <div style={{ marginTop: 12, paddingTop: 10, borderTop: `1px solid ${BORDER}`, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+                          <span style={{ width: "100%", fontSize: 12, color: MUTED }}>Escolha gratuita — não consome crédito.</span>
+                          {msg.clarification.options.map(option => {
+                            const label = option === "regiao" ? "Região" : "DOC";
+                            return (
+                              <button
+                                key={option}
+                                onClick={() => sendMessage(`Usar como ${label}`, option)}
+                                disabled={sending}
+                                style={{
+                                  padding: "7px 12px",
+                                  backgroundColor: option === "regiao" ? NAVY : GOLD,
+                                  color: WHITE,
+                                  border: "none",
+                                  borderRadius: 8,
+                                  fontSize: 12,
+                                  fontWeight: 700,
+                                  cursor: sending ? "not-allowed" : "pointer",
+                                  opacity: sending ? 0.55 : 1,
+                                }}
+                              >
+                                Usar como {label}
+                              </button>
+                            );
+                          })}
                         </div>
                       )}
                     </div>

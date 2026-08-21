@@ -66,9 +66,12 @@ import {
   extractRequestedUsdPriceRange,
 } from "../lib/marketAiIntent.js";
 import {
+  applyBrasilImportsGeographyChoice,
   applyBrasilImportsGeographyCatalog,
   getBrasilImportsGeographyCatalog,
+  inferBrasilImportsGeographyChoice,
   replaceStaleBrasilImportsGeographyOnFollowUp,
+  type BrasilImportsGeographyChoice,
 } from "../lib/marketAiGeoCatalog.js";
 
 // ── AGGREGATES_RPC ────────────────────────────────────────────────────────────
@@ -4504,6 +4507,100 @@ function forcedLangMsg(question: string): OpenAI.Chat.ChatCompletionSystemMessag
 
 // ── Session helpers ───────────────────────────────────────────────────────────
 
+interface PendingBrasilImportsGeographyClarification {
+  kind: "brasil_imports_geography_choice";
+  question: string;
+  intent: RawMarketQueryIntent;
+  options: BrasilImportsGeographyChoice[];
+}
+
+function parsePendingBrasilImportsGeographyClarification(
+  filtros: Record<string, unknown> | null | undefined,
+): PendingBrasilImportsGeographyClarification | null {
+  const pending = filtros?._pendingBrasilImportsGeographyClarification;
+  if (!pending || typeof pending !== "object") return null;
+  const value = pending as Record<string, unknown>;
+  if (value.kind !== "brasil_imports_geography_choice" || typeof value.question !== "string" || !value.question.trim()) {
+    return null;
+  }
+  if (!value.intent || typeof value.intent !== "object" || !Array.isArray(value.options)) return null;
+  const options = value.options
+    .filter((option): option is Record<string, unknown> => Boolean(option) && typeof option === "object")
+    .map(option => ({
+      dimension: option.dimension === "doc" ? "doc" : option.dimension === "regiao" ? "regiao" : null,
+      display_value: String(option.display_value ?? "").trim(),
+      normalized_value: String(option.normalized_value ?? "").trim(),
+    }))
+    .filter((option): option is BrasilImportsGeographyChoice =>
+      option.dimension !== null && Boolean(option.display_value) && Boolean(option.normalized_value),
+    );
+  return options.length === 2
+    ? {
+      kind: "brasil_imports_geography_choice",
+      question: value.question.trim(),
+      intent: value.intent as RawMarketQueryIntent,
+      options,
+    }
+    : null;
+}
+
+async function loadPendingBrasilImportsGeographyClarification(
+  sessionId: string | undefined,
+  userId: string,
+): Promise<PendingBrasilImportsGeographyClarification | null> {
+  if (!sessionId) return null;
+  const { data } = await supabaseAdmin
+    .from("market_ai_sessions")
+    .select("filtros")
+    .eq("id", sessionId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  return parsePendingBrasilImportsGeographyClarification((data as any)?.filtros);
+}
+
+async function savePendingBrasilImportsGeographyClarification(
+  sessionId: string,
+  userId: string,
+  pending: PendingBrasilImportsGeographyClarification,
+): Promise<void> {
+  const { data } = await supabaseAdmin
+    .from("market_ai_sessions")
+    .select("filtros")
+    .eq("id", sessionId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (!data) return;
+  await supabaseAdmin
+    .from("market_ai_sessions")
+    .update({
+      filtros: {
+        ...((data as any).filtros ?? {}),
+        _pendingBrasilImportsGeographyClarification: pending,
+      },
+    })
+    .eq("id", sessionId)
+    .eq("user_id", userId);
+}
+
+async function clearPendingBrasilImportsGeographyClarification(
+  sessionId: string,
+  userId: string,
+): Promise<void> {
+  const { data } = await supabaseAdmin
+    .from("market_ai_sessions")
+    .select("filtros")
+    .eq("id", sessionId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (!data) return;
+  const { _pendingBrasilImportsGeographyClarification: _pending, ...remainingFiltros } = (data as any).filtros ?? {};
+  await supabaseAdmin
+    .from("market_ai_sessions")
+    .update({ filtros: remainingFiltros })
+    .eq("id", sessionId)
+    .eq("user_id", userId);
+}
+
 async function upsertSession(
   sessionId: string | null,
   userId: string,
@@ -4612,8 +4709,13 @@ async function saveSessionValidatedIntent(
 }
 
 function publicSessionFiltros(filtros: Record<string, unknown> | null | undefined): Record<string, unknown> {
-  const { _validatedRankingIntent: _internal, ...publicFiltros } = filtros ?? {};
+  const {
+    _validatedRankingIntent: _internal,
+    _pendingBrasilImportsGeographyClarification: _pending,
+    ...publicFiltros
+  } = filtros ?? {};
   void _internal;
+  void _pending;
   return publicFiltros;
 }
 
@@ -4844,6 +4946,16 @@ router.get("/market-ai/sessions/:id", async (req: Request, res: Response): Promi
         filtros: publicSessionFiltros((session as any).filtros),
       },
       messages: processedMessages,
+      pending_geography_clarification: (() => {
+        const pending = parsePendingBrasilImportsGeographyClarification((session as any).filtros);
+        return pending
+          ? {
+            kind: "geography_dimension",
+            place: pending.options[0].display_value,
+            options: pending.options.map(option => option.dimension),
+          }
+          : null;
+      })(),
     });
   } catch (err) {
     logger.error({ err }, "market-ai/sessions/:id error");
@@ -4925,19 +5037,45 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     const userId = await resolveUserId(req);
     if (!userId) { res.status(401).json({ error: "Não autorizado" }); return; }
 
-    const { session_id, question, lang } = req.body as {
+    const { session_id, question: submittedQuestion, lang, geography_choice } = req.body as {
       session_id?: string;
       question:    string;
       lang?:       string;
+      geography_choice?: "regiao" | "doc";
     };
+    let question = String(submittedQuestion ?? "").trim();
+    let persistedQuestion = question;
+    let selectedGeographyIntent: RawMarketQueryIntent | null = null;
     const filtros = {
       ...((req.body?.filtros ?? {}) as SessionFiltros),
       produtos: normalizeMarketProductSelection(req.body?.filtros?.produtos),
     } satisfies SessionFiltros;
 
-    if (!question?.trim()) {
+    if (!question) {
       res.status(400).json({ error: "Pergunta obrigatória" });
       return;
+    }
+
+    if (geography_choice) {
+      if (filtros.pais !== "Brasil" || filtros.direcao !== "importacao") {
+        res.status(409).json({ error: "Essa escolha só pode ser usada na base Brasil Importação." });
+        return;
+      }
+      const pending = await loadPendingBrasilImportsGeographyClarification(session_id, userId);
+      const selectedOption = pending?.options.find(option => option.dimension === geography_choice);
+      if (!pending || !selectedOption) {
+        res.status(409).json({
+          error: "Essa escolha de Região/DOC expirou. Refaça a pergunta para eu identificar o local novamente.",
+        });
+        return;
+      }
+      question = pending.question;
+      persistedQuestion = geography_choice === "regiao" ? "Usar como Região" : "Usar como DOC";
+      selectedGeographyIntent = applyBrasilImportsGeographyChoice(
+        pending.intent,
+        question,
+        selectedOption,
+      );
     }
 
     // O saldo é carregado agora, mas o bloqueio de consultas pagas acontece
@@ -5266,32 +5404,61 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       const previousIntent = await loadSessionValidatedIntent(session_id, userId, tableName);
       previousValidatedIntent = previousIntent;
         let rawIntent: RawMarketQueryIntent;
-        const deterministicBrasilImportsIntent = tableName === "market_brasil_imports"
-          ? inferBrasilImportsPortfolioIntent(question)
-            ?? inferBrasilImportsChampagneRankingIntent(question)
-            ?? (previousIntent ? inferBrasilImportsColorFollowUpIntent(question) : null)
-            ?? inferBrasilImportsKnownLabelDistributorIntent(question)
-            ?? (previousIntent ? inferBrasilImportsImporterRankingIntent(question) : null)
-            ?? inferBrasilImportsMultipleRankingIntent(question)
-            ?? inferBrasilImportsNcmRankingIntent(question)
-            ?? inferBrasilImportsCountryOfOriginRankingIntent(question)
-            ?? inferBrasilImportsWineRegionRankingIntent(question)
-            ?? inferBrasilImportsRegionListingIntent(question)
-          : null;
-        if (deterministicBrasilImportsIntent) {
-          rawIntent = attachExplicitBrasilImportsCountryFilter(deterministicBrasilImportsIntent, question);
+        if (selectedGeographyIntent) {
+          rawIntent = selectedGeographyIntent;
         } else {
-          try {
-            rawIntent = await interpretMarketQuery(question, history, tableName, userLang);
-          } catch (err) {
-            logger.warn({ err, tableName }, "market-ai intent interpretation failed");
-            rawIntent = looksLikeRankingQuestion(question)
-              ? { action: "clarify", clarification: null }
-              : { action: "other" };
+          const deterministicBrasilImportsIntent = tableName === "market_brasil_imports"
+            ? inferBrasilImportsPortfolioIntent(question)
+              ?? inferBrasilImportsChampagneRankingIntent(question)
+              ?? (previousIntent ? inferBrasilImportsColorFollowUpIntent(question) : null)
+              ?? inferBrasilImportsKnownLabelDistributorIntent(question)
+              ?? (previousIntent ? inferBrasilImportsImporterRankingIntent(question) : null)
+              ?? inferBrasilImportsMultipleRankingIntent(question)
+              ?? inferBrasilImportsNcmRankingIntent(question)
+              ?? inferBrasilImportsCountryOfOriginRankingIntent(question)
+              ?? inferBrasilImportsWineRegionRankingIntent(question)
+              ?? inferBrasilImportsRegionListingIntent(question)
+            : null;
+          if (deterministicBrasilImportsIntent) {
+            rawIntent = attachExplicitBrasilImportsCountryFilter(deterministicBrasilImportsIntent, question);
+          } else {
+            try {
+              rawIntent = await interpretMarketQuery(question, history, tableName, userLang);
+            } catch (err) {
+              logger.warn({ err, tableName }, "market-ai intent interpretation failed");
+              rawIntent = looksLikeRankingQuestion(question)
+                ? { action: "clarify", clarification: null }
+                : { action: "other" };
+            }
           }
         }
         rawIntent = normalizeStructuredPeriodFilters(rawIntent);
-        if (tableName === "market_brasil_imports") {
+        const sendGeographyChoice = async (
+          options: BrasilImportsGeographyChoice[],
+          answer: string,
+        ): Promise<void> => {
+          finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+          await savePendingBrasilImportsGeographyClarification(finalSessionId, userId, {
+            kind: "brasil_imports_geography_choice",
+            question,
+            intent: rawIntent,
+            options,
+          });
+          await saveMessages(finalSessionId, persistedQuestion, answer);
+          res.json({
+            answer,
+            suggestions: [],
+            clarification: {
+              kind: "geography_dimension",
+              place: options[0].display_value,
+              options: options.map(option => option.dimension),
+            },
+            session_id: finalSessionId,
+            credits_remaining: credits.credits_remaining,
+            credits_total: credits.credits_total,
+          });
+        };
+        if (tableName === "market_brasil_imports" && !selectedGeographyIntent) {
           try {
             const catalogResolution = applyBrasilImportsGeographyCatalog(
               rawIntent,
@@ -5305,22 +5472,39 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
                 ))
                 .map(term => term.display_value))];
               const clarification = `Encontrei ${duplicateNames.join(", ")} tanto em Região quanto em DOC. Você quer filtrar por Região ou por DOC?`;
-              finalSessionId = await upsertSession(finalSessionId, userId, filtros);
-              await saveMessages(finalSessionId, question, clarification);
-              res.json({
-                answer: clarification,
-                suggestions: [],
-                session_id: finalSessionId,
-                credits_remaining: credits.credits_remaining,
-                credits_total: credits.credits_total,
-              });
+              const choiceOptions = duplicateNames.length === 1
+                ? catalogResolution.terms.filter(term =>
+                  term.normalized_value === catalogResolution.terms.find(other =>
+                    other.display_value === duplicateNames[0],
+                  )?.normalized_value,
+                )
+                : [];
+              if (choiceOptions.length === 2) {
+                await sendGeographyChoice(choiceOptions, clarification);
+              } else {
+                finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+                await saveMessages(finalSessionId, persistedQuestion, clarification);
+                res.json({
+                  answer: clarification,
+                  suggestions: [],
+                  session_id: finalSessionId,
+                  credits_remaining: credits.credits_remaining,
+                  credits_total: credits.credits_total,
+                });
+              }
               return;
             }
             rawIntent = catalogResolution.intent;
           } catch (err) {
-            // The catalog is an accuracy enhancement. A temporary catalog
-            // outage must not make the standard intent interpreter unusable.
             logger.warn({ err }, "market-ai geography catalog unavailable");
+            const choiceOptions = inferBrasilImportsGeographyChoice(rawIntent, question);
+            if (choiceOptions.length === 2) {
+              await sendGeographyChoice(
+                choiceOptions,
+                `Para aplicar “${choiceOptions[0].display_value}” corretamente, você quer usar esse local como Região ou como DOC?`,
+              );
+              return;
+            }
           }
         }
         rawMarketIntent = rawIntent;
@@ -5336,7 +5520,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         question,
         tableName,
       );
-      if (tableName === "market_brasil_imports") {
+      if (tableName === "market_brasil_imports" && !selectedGeographyIntent) {
         Object.assign(
           mergedIntent,
           replaceStaleBrasilImportsGeographyOnFollowUp(mergedIntent, rawIntent, question),
@@ -5354,15 +5538,26 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
               ))
               .map(term => term.display_value))];
             const clarification = `Encontrei ${duplicateNames.join(", ")} tanto em Região quanto em DOC. Você quer filtrar por Região ou por DOC?`;
-            finalSessionId = await upsertSession(finalSessionId, userId, filtros);
-            await saveMessages(finalSessionId, question, clarification);
-            res.json({
-              answer: clarification,
-              suggestions: [],
-              session_id: finalSessionId,
-              credits_remaining: credits.credits_remaining,
-              credits_total: credits.credits_total,
-            });
+            const choiceOptions = duplicateNames.length === 1
+              ? catalogResolution.terms.filter(term =>
+                term.normalized_value === catalogResolution.terms.find(other =>
+                  other.display_value === duplicateNames[0],
+                )?.normalized_value,
+              )
+              : [];
+            if (choiceOptions.length === 2) {
+              await sendGeographyChoice(choiceOptions, clarification);
+            } else {
+              finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+              await saveMessages(finalSessionId, persistedQuestion, clarification);
+              res.json({
+                answer: clarification,
+                suggestions: [],
+                session_id: finalSessionId,
+                credits_remaining: credits.credits_remaining,
+                credits_total: credits.credits_total,
+              });
+            }
             return;
           }
           // Apply once more after previous-intent merging so a geographic
@@ -5375,7 +5570,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       const validation = validateMarketQueryIntent(mergedIntent, tableName, userLang);
       if (validation.status === "clarify") {
         finalSessionId = await upsertSession(finalSessionId, userId, filtros);
-        await saveMessages(finalSessionId, question, validation.message);
+        await saveMessages(finalSessionId, persistedQuestion, validation.message);
         res.json({
           answer: validation.message,
           suggestions: [],
@@ -5425,7 +5620,10 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       });
       const msg = `Não encontrei dados para ${filtros.produtos?.join(", ") ?? "os produtos selecionados"} em ${filtros.pais} (${filtros.direcao}) no período escolhido. Tente um período maior ou um produto diferente.`;
       finalSessionId = await upsertSession(finalSessionId, userId, filtros);
-      await saveMessages(finalSessionId, question, msg);
+      if (selectedGeographyIntent) {
+        await clearPendingBrasilImportsGeographyClarification(finalSessionId, userId);
+      }
+      await saveMessages(finalSessionId, persistedQuestion, msg);
       res.json({ answer: msg, suggestions: [], session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
       return;
     }
@@ -5590,6 +5788,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
 
     // Sempre salvar sessão antes de retornar — garante histórico correto na próxima mensagem
     finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+    if (selectedGeographyIntent) {
+      await clearPendingBrasilImportsGeographyClarification(finalSessionId, userId);
+    }
     if (exactIntent) {
       await saveSessionValidatedIntent(finalSessionId, userId, exactIntent);
     }
@@ -5597,7 +5798,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     // Guarda 4: filtro de números absolutos
     if (containsAbsoluteNumbers(aiAnswer) && !absoluteMetricsAllowedByQuery) {
       const blockedMsg = "Não consigo divulgar volumes ou valores absolutos. Por favor, pergunte sobre market share (%) ou preços médios.";
-      await saveMessages(finalSessionId, question, blockedMsg);
+      await saveMessages(finalSessionId, persistedQuestion, blockedMsg);
       res.json({ answer: blockedMsg, suggestions: [], session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
       return;
     }
@@ -5607,7 +5808,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       aiAnswer = "Não consegui gerar uma resposta para essa pergunta. Tente reformulá-la.";
     }
 
-    await saveMessages(finalSessionId, question, aiAnswer);
+    await saveMessages(finalSessionId, persistedQuestion, aiAnswer);
 
     if (usedTools && toolReturnedData) {
       const { credits_remaining, credits_total } = await consumeIaCredit(userId);

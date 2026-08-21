@@ -15,6 +15,12 @@ export interface BrasilImportsGeographyCatalogResolution {
   intent: RawMarketQueryIntent;
 }
 
+export interface BrasilImportsGeographyChoice {
+  dimension: BrasilImportsGeographyDimension;
+  display_value: string;
+  normalized_value: string;
+}
+
 const GEOGRAPHY_DIMENSIONS = new Set(["regiao", "doc", "subregiao"]);
 
 const supabaseAdmin = createClient(
@@ -61,6 +67,75 @@ function requestedBrasilImportsEntityDimension(question: string): string | null 
   if (/\b(?:distribuidor|distribuidores|importador|importadores)\b/.test(normalized)) return "distribuidor";
   if (/\b(?:produtor|produtores|fabricante|fabricantes|marca|marcas)\b/.test(normalized)) return "produtor";
   return null;
+}
+
+function explicitlyNamesGeographyDimension(question: string): boolean {
+  return /\b(?:regiao|regioes|doc|docs|denominacao|denominacoes)\b/.test(
+    normalizeBrasilImportsGeographyTerm(question),
+  );
+}
+
+/**
+ * When the catalog table is temporarily unavailable, preserve accuracy by
+ * asking the user which physical column they mean instead of trusting the
+ * model's initial guess. This is only used for a bare place name; explicit
+ * "Região" and "DOC" wording already tells us the intended column.
+ */
+export function inferBrasilImportsGeographyChoice(
+  intent: RawMarketQueryIntent,
+  question: string,
+): BrasilImportsGeographyChoice[] {
+  if (explicitlyNamesGeographyDimension(question)) return [];
+  const candidates = (intent.filters ?? [])
+    .filter(filter => GEOGRAPHY_DIMENSIONS.has(String(filter.dim ?? "")))
+    .map(filter => String(filter.val ?? "").trim())
+    .filter(Boolean);
+  const distinctCandidates = [...new Set(candidates.map(normalizeBrasilImportsGeographyTerm))];
+  if (distinctCandidates.length !== 1) return [];
+
+  const displayValue = candidates.find(value =>
+    normalizeBrasilImportsGeographyTerm(value) === distinctCandidates[0],
+  )!;
+  return (["regiao", "doc"] as const).map(dimension => ({
+    dimension,
+    display_value: displayValue,
+    normalized_value: distinctCandidates[0],
+  }));
+}
+
+/**
+ * Rebuilds the original ranking with a geography dimension explicitly chosen
+ * by the user. The named place is always a filter; rótulos, marcas and
+ * importadores remain the dimensions being ranked.
+ */
+export function applyBrasilImportsGeographyChoice(
+  intent: RawMarketQueryIntent,
+  question: string,
+  choice: BrasilImportsGeographyChoice,
+): RawMarketQueryIntent {
+  const filters = (intent.filters ?? []).filter(filter =>
+    !GEOGRAPHY_DIMENSIONS.has(String(filter.dim ?? "")),
+  );
+  filters.push({ dim: choice.dimension, val: choice.display_value });
+
+  const entityDimension = requestedBrasilImportsEntityDimension(question);
+  const removeFilterDimensions = [
+    ...new Set([
+      ...(intent.remove_filter_dimensions ?? []),
+      "tipo",
+      choice.dimension === "regiao" ? "doc" : "regiao",
+    ]),
+  ];
+  return {
+    ...intent,
+    action: entityDimension ? "ranking" : intent.action,
+    ...(entityDimension ? { dimension: entityDimension, dimensions: [entityDimension] } : {}),
+    filters,
+    remove_filter_dimensions: removeFilterDimensions,
+    confidence: Math.max(intent.confidence ?? 0, 1),
+    ambiguities: [],
+    clarification: null,
+  };
 }
 
 /**
@@ -136,10 +211,10 @@ export function applyBrasilImportsGeographyCatalog(
   let filters = [...(intent.filters ?? [])];
   const normalizedQuestion = normalizeBrasilImportsGeographyTerm(question);
   const isGeographyFollowUp = /^(?:e|tambem|agora|entao|então)\b/.test(normalizedQuestion);
-  const explicitlyNamesGeographyDimension = /\b(?:regiao|regioes|doc|docs|denominacao|denominacoes)\b/.test(normalizedQuestion);
+  const hasExplicitGeographyDimension = explicitlyNamesGeographyDimension(question);
   // "E do Alentejo?" changes the geographic scope. Do not retain a DOC from
   // the preceding question unless the follow-up explicitly names both axes.
-  if (isGeographyFollowUp && matches.length === 1 && !explicitlyNamesGeographyDimension) {
+  if (isGeographyFollowUp && matches.length === 1 && !hasExplicitGeographyDimension) {
     filters = filters.filter(filter => !["regiao", "doc", "subregiao"].includes(String(filter.dim ?? "")));
   }
   for (const term of matches) {

@@ -16,6 +16,17 @@ describe("market-ai clarification and credit ordering", () => {
     expect(paidGate).toBeGreaterThan(paidGateComment);
   });
 
+  it("asks for a Região/DOC choice before the paid-query credit gate", () => {
+    const standardIntentStart = source.indexOf("// ── Intenção validada server-side");
+    const choiceBranch = source.indexOf("const sendGeographyChoice", standardIntentStart);
+    const paidGateComment = source.indexOf("A partir daqui qualquer caminho pode consultar dados", choiceBranch);
+    const paidGate = source.indexOf("credits.credits_remaining <= 0", paidGateComment);
+
+    expect(choiceBranch).toBeGreaterThan(standardIntentStart);
+    expect(paidGateComment).toBeGreaterThan(choiceBranch);
+    expect(paidGate).toBeGreaterThan(paidGateComment);
+  });
+
   it("does not expose persisted intent metadata through session endpoints", () => {
     const helper = source.indexOf("function publicSessionFiltros");
     const sessionsRoute = source.indexOf('router.get("/market-ai/sessions"');

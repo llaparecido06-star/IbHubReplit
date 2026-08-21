@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   applyBrasilImportsGeographyCatalog,
+  applyBrasilImportsGeographyChoice,
+  inferBrasilImportsGeographyChoice,
   normalizeBrasilImportsGeographyTerm,
   replaceStaleBrasilImportsGeographyOnFollowUp,
   resolveBrasilImportsGeographyTerms,
@@ -98,6 +100,35 @@ describe("Brasil Importação geography catalog", () => {
     );
     expect(resolved.status).toBe("ambiguous");
     expect(resolved.terms.map(term => term.dimension).sort()).toEqual(["doc", "regiao"]);
+  });
+
+  it("uses the user's free geography choice instead of the model's initial axis", () => {
+    const options = inferBrasilImportsGeographyChoice(
+      ranking([{ dim: "doc", val: "Valpolicella" }]),
+      "Top rótulos de Valpolicella",
+    );
+    expect(options.map(option => option.dimension)).toEqual(["regiao", "doc"]);
+
+    const selected = applyBrasilImportsGeographyChoice(
+      ranking([{ dim: "doc", val: "Valpolicella" }]),
+      "Top rótulos de Valpolicella",
+      options[0],
+    );
+    expect(selected).toMatchObject({
+      action: "ranking",
+      dimension: "rotulo",
+      dimensions: ["rotulo"],
+      filters: [{ dim: "regiao", val: "Valpolicella" }],
+    });
+    expect(selected.remove_filter_dimensions).toContain("doc");
+    expect(validateMarketQueryIntent(selected, "market_brasil_imports").status).toBe("ready");
+  });
+
+  it("does not ask again when the user already said Região or DOC", () => {
+    expect(inferBrasilImportsGeographyChoice(
+      ranking([{ dim: "regiao", val: "Languedoc" }]),
+      "Top rótulos da região de Languedoc",
+    )).toEqual([]);
   });
 
   it("replaces a stale geographic scope on a short follow-up", () => {
