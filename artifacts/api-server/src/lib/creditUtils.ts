@@ -292,6 +292,57 @@ const IA_CREDITS_PER_PLAN: Record<string, number> = {
   exclusive:    80,
 };
 
+const FREE_IA_PLANS = new Set(["free", "gratuito"]);
+export const FREE_IA_MONTHLY_CREDITS = 5;
+
+export function isFreeIaPlan(planId: string | null | undefined): boolean {
+  return FREE_IA_PLANS.has((planId ?? "free").toLowerCase());
+}
+
+/**
+ * Returns the YYYY-MM period according to the São Paulo civil calendar.
+ * This deliberately does not use the server's UTC month: the free quota
+ * renews at midnight on the first day in America/Sao_Paulo.
+ */
+export function getSaoPauloIaPeriodKey(now = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+  }).formatToParts(now);
+  const year = parts.find((part) => part.type === "year")?.value;
+  const month = parts.find((part) => part.type === "month")?.value;
+  if (!year || !month) throw new Error("Unable to determine São Paulo billing period");
+  return `${year}-${month}`;
+}
+
+export function currentIaPeriodStart(now = new Date()): string {
+  return `${getSaoPauloIaPeriodKey(now)}-01T00:00:00-03:00`;
+}
+
+function storedPeriodKey(periodStart: unknown): string {
+  const match = String(periodStart ?? "").match(/^(\d{4}-\d{2})/);
+  return match?.[1] ?? "";
+}
+
+export function shouldResetFreeIaPeriod(periodStart: unknown, now = new Date()): boolean {
+  const stored = storedPeriodKey(periodStart);
+  return !!stored && stored < getSaoPauloIaPeriodKey(now);
+}
+
+export function resetIaMonthlyBalance(args: {
+  currentRemaining: number;
+  oneTimeCredits: number;
+  monthlyCredits: number;
+}): { credits_remaining: number; credits_total: number } {
+  const oneTimeCredits = Math.max(0, args.oneTimeCredits);
+  const monthlyCredits = Math.max(0, args.monthlyCredits);
+  return {
+    credits_remaining: oneTimeCredits + monthlyCredits,
+    credits_total: monthlyCredits,
+  };
+}
+
 async function getIaPlanCreditsForUser(userId: string): Promise<number> {
   const { data: profile } = await supabaseAdmin
     .from("profiles")
@@ -300,6 +351,10 @@ async function getIaPlanCreditsForUser(userId: string): Promise<number> {
     .maybeSingle() as { data: { plan?: string | null } | null };
 
   const planId = (profile?.plan ?? "free").toLowerCase();
+
+  // The free entitlement is a product rule, not an optional plans-table
+  // setting. This also repairs older databases where it was still zero.
+  if (isFreeIaPlan(planId)) return FREE_IA_MONTHLY_CREDITS;
 
   // Try plans table first
   const { data: planRow } = await supabaseAdmin
@@ -328,23 +383,50 @@ export async function getOrCreateIaCredits(userId: string): Promise<{
     .eq("user_id", userId)
     .maybeSingle() as { data: Record<string, any> | null };
 
-  const billingDay = await getBillingDayForUser(userId);
-  const periodStart = currentPeriodStart(billingDay);
+  const { data: profile } = await supabaseAdmin
+    .from("profiles")
+    .select("plan, billing_day")
+    .eq("id", userId)
+    .maybeSingle() as { data: { plan?: string | null; billing_day?: number | null } | null };
+  const planId = (profile?.plan ?? "free").toLowerCase();
+  const periodStart = isFreeIaPlan(planId)
+    ? currentIaPeriodStart()
+    : currentPeriodStart(profile?.billing_day);
 
   if (!existing) {
     const total = await getIaPlanCreditsForUser(userId);
-    await supabaseAdmin.from("ai_ia_credits").insert({
+    await supabaseAdmin.from("ai_ia_credits").upsert({
       user_id:           userId,
       credits_remaining: total,
       credits_total:     total,
       period_start:      periodStart,
-    });
+    }, { onConflict: "user_id", ignoreDuplicates: true });
+
+    // Another request can create the row at the same time. Always return the
+    // persisted balance, not the optimistic values from this request.
+    const { data: created } = await supabaseAdmin
+      .from("ai_ia_credits")
+      .select("*")
+      .eq("user_id", userId)
+      .maybeSingle() as { data: Record<string, any> | null };
+    if (created) {
+      return {
+        credits_remaining: created.credits_remaining,
+        credits_total: created.credits_total,
+        one_time_credits: Math.max(0, created.one_time_credits ?? 0),
+        has_one_time_cols: "one_time_credits" in created,
+      };
+    }
     return { credits_remaining: total, credits_total: total, one_time_credits: 0, has_one_time_cols: false };
   }
 
   // Colunas de créditos avulsos podem ainda não existir (migração pendente)
   const hasOneTimeCols = "one_time_credits" in existing;
-  let oneTime = hasOneTimeCols ? (existing.one_time_credits ?? 0) : 0;
+  // Before v143, purchased IA credits were not tracked separately. Preserve
+  // the amount above the monthly total when the compatibility path is used.
+  let oneTime = hasOneTimeCols
+    ? Math.max(0, existing.one_time_credits ?? 0)
+    : Math.max(0, (existing.credits_remaining ?? 0) - (existing.credits_total ?? 0));
   const expiresAt = existing.one_time_credits_expires_at as string | null | undefined;
   let remaining = existing.credits_remaining as number;
 
@@ -360,14 +442,52 @@ export async function getOrCreateIaCredits(userId: string): Promise<{
   }
 
   // Reset mensal: cota do plano + créditos avulsos não-expirados preservados
-  if (existing.period_start < periodStart) {
+  const needsReset = isFreeIaPlan(planId)
+    ? shouldResetFreeIaPeriod(existing.period_start)
+    : existing.period_start < periodStart;
+  if (needsReset) {
     const total = await getIaPlanCreditsForUser(userId);
-    const newRemaining = total + oneTime;
+    const newBalance = resetIaMonthlyBalance({
+      currentRemaining: remaining,
+      oneTimeCredits: oneTime,
+      monthlyCredits: total,
+    });
+    const newRemaining = newBalance.credits_remaining;
+
+    // v161 makes the São Paulo monthly renewal atomic. A stale read must never
+    // overwrite a credit that another simultaneous chat has just consumed.
+    if (isFreeIaPlan(planId)) {
+      const { error: renewalRpcError } = await supabaseAdmin.rpc(
+        "renew_free_ia_credits_for_period" as any,
+        { p_user_id: userId, p_monthly_credits: total, p_period_start: periodStart },
+      );
+      if (!renewalRpcError) {
+        const { data: renewed } = await supabaseAdmin
+          .from("ai_ia_credits")
+          .select("*")
+          .eq("user_id", userId)
+          .maybeSingle() as { data: Record<string, any> | null };
+        if (renewed) {
+          const renewedHasOneTimeCols = "one_time_credits" in renewed;
+          return {
+            credits_remaining: renewed.credits_remaining,
+            credits_total: renewed.credits_total,
+            one_time_credits: renewedHasOneTimeCols
+              ? Math.max(0, renewed.one_time_credits ?? 0)
+              : Math.max(0, (renewed.credits_remaining ?? 0) - (renewed.credits_total ?? 0)),
+            has_one_time_cols: renewedHasOneTimeCols,
+          };
+        }
+      }
+    }
+
+    // Compatibility fallback for databases where v161 is not applied yet.
+    // Production must apply v161 to receive the atomic rollover guarantee.
     await supabaseAdmin
       .from("ai_ia_credits")
-      .update({ credits_remaining: newRemaining, credits_total: total, period_start: periodStart, updated_at: new Date().toISOString() })
+      .update({ credits_remaining: newRemaining, credits_total: newBalance.credits_total, period_start: periodStart, updated_at: new Date().toISOString() })
       .eq("user_id", userId);
-    return { credits_remaining: newRemaining, credits_total: total, one_time_credits: oneTime, has_one_time_cols: hasOneTimeCols };
+    return { credits_remaining: newRemaining, credits_total: newBalance.credits_total, one_time_credits: oneTime, has_one_time_cols: hasOneTimeCols };
   }
 
   return { credits_remaining: remaining, credits_total: existing.credits_total, one_time_credits: oneTime, has_one_time_cols: hasOneTimeCols };
@@ -476,13 +596,16 @@ export async function applyPlanChangeToIaCredits(userId: string): Promise<void> 
 
   if (newTotal === current.credits_total) return;
 
-  let newRemaining: number;
+  const oneTimeCredits = Math.max(0, current.one_time_credits);
+  const monthlyRemaining = Math.max(0, current.credits_remaining - oneTimeCredits);
+  let newMonthlyRemaining: number;
   if (newTotal > current.credits_total) {
     const delta = newTotal - current.credits_total;
-    newRemaining = Math.min(current.credits_remaining + delta, newTotal);
+    newMonthlyRemaining = Math.min(monthlyRemaining + delta, newTotal);
   } else {
-    newRemaining = Math.min(current.credits_remaining, newTotal);
+    newMonthlyRemaining = Math.min(monthlyRemaining, newTotal);
   }
+  const newRemaining = newMonthlyRemaining + oneTimeCredits;
 
   await supabaseAdmin
     .from("ai_ia_credits")

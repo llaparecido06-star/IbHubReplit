@@ -2,28 +2,19 @@ import { AppState } from "react-native";
 import { useCallback, useEffect, useState } from "react";
 import { API_URL } from "@/constants/backendConfig";
 import { useAuth } from "@/context/AuthContext";
-import { useFeatureFlags } from "@/context/FeatureFlagsContext";
 import { guardedFetch } from "@/services/api/_shared";
 
 interface MarketAiAccessResponse {
   has_access: boolean;
-  source: "admin" | "individual" | "global" | "none";
+  source: "admin" | "individual" | "global" | "authenticated" | "none";
 }
 
 export function useMarketAiAccess() {
-  const { profile, session } = useAuth();
-  const { isEnabled, isLoading: flagsLoading } = useFeatureFlags();
-  const isAdmin = !!profile?.is_admin;
-  const globalEnabled = isEnabled("market_ai_enabled");
+  const { session } = useAuth();
   const [remoteAccess, setRemoteAccess] = useState(false);
-  const [loading, setLoading] = useState(!isAdmin);
+  const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
-    if (isAdmin) {
-      setRemoteAccess(true);
-      setLoading(false);
-      return;
-    }
     if (!session?.access_token) {
       setRemoteAccess(false);
       setLoading(false);
@@ -46,12 +37,12 @@ export function useMarketAiAccess() {
     } finally {
       setLoading(false);
     }
-  }, [isAdmin, session?.access_token]);
+  }, [session?.access_token]);
 
   useEffect(() => {
-    setLoading(!isAdmin);
+    setLoading(true);
     void refresh();
-  }, [isAdmin, refresh]);
+  }, [refresh]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (state) => {
@@ -67,8 +58,8 @@ export function useMarketAiAccess() {
   }, [refresh]);
 
   return {
-    hasAccess: isAdmin || globalEnabled || remoteAccess,
-    isLoading: !isAdmin && !globalEnabled && (flagsLoading || loading),
+    hasAccess: remoteAccess,
+    isLoading: loading,
     refresh,
   };
 }

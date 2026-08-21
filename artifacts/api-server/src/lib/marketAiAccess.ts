@@ -2,9 +2,10 @@ import { createClient } from "@supabase/supabase-js";
 
 export const MARKET_AI_GLOBAL_FLAG = "market_ai_enabled";
 
-export type MarketAiAccessSource = "admin" | "individual" | "global" | "none";
+export type MarketAiAccessSource = "admin" | "individual" | "global" | "authenticated" | "none";
 
 export interface MarketAiAccessInputs {
+  authenticated: boolean;
   isAdmin: boolean;
   globalEnabled: boolean;
   individualAccess: boolean;
@@ -23,14 +24,16 @@ export interface MarketAiAccessStatus {
  * same rollout rule and the precedence can be covered exhaustively by tests.
  */
 export function evaluateMarketAiAccess(inputs: MarketAiAccessInputs): MarketAiAccessStatus {
-  const { isAdmin, globalEnabled, individualAccess } = inputs;
-  const source: MarketAiAccessSource = isAdmin
-    ? "admin"
-    : individualAccess
-      ? "individual"
-      : globalEnabled
-        ? "global"
-        : "none";
+  const { authenticated, isAdmin, globalEnabled, individualAccess } = inputs;
+  const source: MarketAiAccessSource = !authenticated
+    ? "none"
+    : isAdmin
+      ? "admin"
+      : individualAccess
+        ? "individual"
+        : globalEnabled
+          ? "global"
+          : "authenticated";
 
   return {
     has_access: source !== "none",
@@ -74,6 +77,7 @@ export async function getMarketAiAccessStatus(userId: string): Promise<MarketAiA
   ]);
 
   return evaluateMarketAiAccess({
+    authenticated: true,
     isAdmin: !!profileResult.data?.is_admin,
     globalEnabled: !flagResult.error && !!flagResult.data?.enabled,
     individualAccess: !grantResult.error && !!grantResult.data,

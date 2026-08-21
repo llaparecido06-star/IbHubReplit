@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
-import { useFeatureFlags } from "@/context/FeatureFlagsContext";
 import { getCachedSession } from "@/lib/supabase";
 
 const API_BASE = (import.meta.env.VITE_API_URL as string | undefined)
@@ -8,24 +7,15 @@ const API_BASE = (import.meta.env.VITE_API_URL as string | undefined)
 
 interface MarketAiAccessResponse {
   has_access: boolean;
-  source: "admin" | "individual" | "global" | "none";
+  source: "admin" | "individual" | "global" | "authenticated" | "none";
 }
 
 export function useMarketAiAccess() {
-  const { profile, session } = useAuth();
-  const { isEnabled, isLoading: flagsLoading } = useFeatureFlags();
-  const isAdmin = !!profile?.is_admin;
-  const globalEnabled = isEnabled("market_ai_enabled");
+  const { session } = useAuth();
   const [remoteAccess, setRemoteAccess] = useState(false);
-  const [loading, setLoading] = useState(!isAdmin);
+  const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
-    if (isAdmin) {
-      setRemoteAccess(true);
-      setLoading(false);
-      return;
-    }
-
     const currentSession = session ?? await getCachedSession();
     if (!currentSession?.access_token) {
       setRemoteAccess(false);
@@ -48,12 +38,12 @@ export function useMarketAiAccess() {
     } finally {
       setLoading(false);
     }
-  }, [isAdmin, session]);
+  }, [session]);
 
   useEffect(() => {
-    setLoading(!isAdmin);
+    setLoading(true);
     void refresh();
-  }, [isAdmin, refresh]);
+  }, [refresh]);
 
   useEffect(() => {
     const onFocus = () => void refresh();
@@ -68,8 +58,8 @@ export function useMarketAiAccess() {
   }, [refresh]);
 
   return {
-    hasAccess: isAdmin || globalEnabled || remoteAccess,
-    isLoading: !isAdmin && !globalEnabled && (flagsLoading || loading),
+    hasAccess: remoteAccess,
+    isLoading: loading,
     refresh,
   };
 }

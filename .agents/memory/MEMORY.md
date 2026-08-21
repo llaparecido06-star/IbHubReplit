@@ -54,3 +54,4 @@
 - [Brasil Importação wine geography](brasil-imports-wine-geography.md) — named wine places must follow the physical region column; Ribera del Duero is `REGIAO`, not `SUBREGIAO`.
 - [Brasil Importação producer classification](brasil-imports-producer-classification.md) — requests for brand map to the logical producer category; `MARCA RELATORIO` remains the physical source.
 - [Totais absolutos da IA de Mercado](market-ai-absolute-totals.md) — valores e volumes devem ser somas diretas da fonte, nunca reconstruções por médias ou shares.
+- [Renovação mensal de créditos IA](market-ai-free-credit-renewal.md) — rollover gratuito precisa ser condicional e atômico antes do consumo para não restaurar crédito gasto em chats simultâneos.

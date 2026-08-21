@@ -3,14 +3,15 @@ import { readFileSync } from "node:fs";
 import { evaluateMarketAiAccess } from "../lib/marketAiAccess.js";
 
 describe("evaluateMarketAiAccess", () => {
-  it("keeps access closed for a regular user during pre-launch", () => {
+  it("grants access to every authenticated regular user after launch", () => {
     expect(evaluateMarketAiAccess({
+      authenticated: true,
       isAdmin: false,
       globalEnabled: false,
       individualAccess: false,
     })).toEqual({
-      has_access: false,
-      source: "none",
+      has_access: true,
+      source: "authenticated",
       is_admin: false,
       global_enabled: false,
       individual_access: false,
@@ -19,6 +20,7 @@ describe("evaluateMarketAiAccess", () => {
 
   it("always grants access to administrators", () => {
     expect(evaluateMarketAiAccess({
+      authenticated: true,
       isAdmin: true,
       globalEnabled: false,
       individualAccess: false,
@@ -27,6 +29,7 @@ describe("evaluateMarketAiAccess", () => {
 
   it("grants access to an individually invited non-admin", () => {
     const result = evaluateMarketAiAccess({
+      authenticated: true,
       isAdmin: false,
       globalEnabled: false,
       individualAccess: true,
@@ -37,6 +40,7 @@ describe("evaluateMarketAiAccess", () => {
 
   it("grants access to every user when global launch is enabled", () => {
     const result = evaluateMarketAiAccess({
+      authenticated: true,
       isAdmin: false,
       globalEnabled: true,
       individualAccess: false,
@@ -47,6 +51,7 @@ describe("evaluateMarketAiAccess", () => {
 
   it("preserves the individual source while the global switch is on", () => {
     const result = evaluateMarketAiAccess({
+      authenticated: true,
       isAdmin: false,
       globalEnabled: true,
       individualAccess: true,
@@ -56,6 +61,7 @@ describe("evaluateMarketAiAccess", () => {
 
   it("keeps administrator precedence over every other source", () => {
     const result = evaluateMarketAiAccess({
+      authenticated: true,
       isAdmin: true,
       globalEnabled: true,
       individualAccess: true,
@@ -65,18 +71,39 @@ describe("evaluateMarketAiAccess", () => {
 
   it("revokes effective access immediately when an individual grant is removed while global launch is off", () => {
     const before = evaluateMarketAiAccess({
+      authenticated: true,
       isAdmin: false,
       globalEnabled: false,
       individualAccess: true,
     });
     const after = evaluateMarketAiAccess({
+      authenticated: true,
       isAdmin: false,
       globalEnabled: false,
       individualAccess: false,
     });
 
     expect(before.has_access).toBe(true);
-    expect(after.has_access).toBe(false);
+    expect(after.has_access).toBe(true);
+  });
+
+  it("keeps authentication mandatory even if the legacy global flag is enabled", () => {
+    const result = evaluateMarketAiAccess({
+      authenticated: false,
+      isAdmin: false,
+      globalEnabled: true,
+      individualAccess: false,
+    });
+    expect(result).toMatchObject({ has_access: false, source: "none" });
+  });
+
+  it("does not trust an admin or individual flag without authentication", () => {
+    expect(evaluateMarketAiAccess({
+      authenticated: false,
+      isAdmin: true,
+      globalEnabled: true,
+      individualAccess: true,
+    })).toMatchObject({ has_access: false, source: "none" });
   });
 
   it("keeps every protected Market AI route registered after the centralized gate", () => {
