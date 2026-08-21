@@ -54,10 +54,13 @@ describe("Mensagens de boas-vindas por base", () => {
       referenciaRelatorio: "Relatório de fechamento do ano 2025",
     });
 
-    expect(intro).toContain("IdealBI 360°");
-    expect(intro).toContain("conteúdo dos relatórios");
+    expect(intro).toContain("Ideal.BI 360°");
     expect(intro).toContain("Relatório de fechamento do ano 2025");
-    expect(intro).toContain("até **3 perguntas de acompanhamento**");
+    expect(intro).toContain("mercado brasileiro Ideal.BI 360°");
+    expect(intro).toContain("**Filtros e Dimensões de Pesquisa:**");
+    expect(intro).toContain("• Perguntas analíticas");
+    expect(intro).toContain("**📅 Atualizada até:** Relatório de fechamento do ano 2025");
+    expect(intro).toContain("Qual o perfil do shopper brasileiro para vinhos brancos?");
   });
 
   it("reconhece relatórios de fechamento e semestre diretamente pelo nome do arquivo", () => {
@@ -72,14 +75,38 @@ describe("Mensagens de boas-vindas por base", () => {
     const exportacao = buildBaseIntro("EXP_BRASIL", "Brasil — Exportações", coberturaTemporal);
     const global = buildBaseIntro("market_global", "Global (63 países)", coberturaTemporal);
 
-    expect(exportacao).toContain("Brasil Exportação");
-    expect(exportacao).toContain("país de destino");
+    expect(exportacao).toContain("mercado de exportação brasileiro. Fonte: Ideal.BI");
+    expect(exportacao).toContain("**Filtros e Dimensões de Pesquisa:**");
+    expect(exportacao).toContain("• Destino: País de destino, Estado de origem");
+    expect(exportacao).toContain("• Produto: Tipo");
+    expect(exportacao).toContain("Quais os principais destinos das exportações brasileiras?");
     expect(exportacao).toContain("Atualizada até:** maio de 2026 (histórico desde 2020)");
-    expect(exportacao).toContain("até **3 perguntas de acompanhamento**");
-    expect(global).toContain("Global Importação");
-    expect(global).toContain("63 países");
+    expect(exportacao).toContain("até 3 perguntas de acompanhamento dentro do mesmo tema");
+    expect(global).toContain("**GLOBAL**");
+    expect(global).toContain("mercado de importação Global. Fonte: Ideal.BI");
+    expect(global).toContain("**Filtros e Dimensões de Pesquisa:**");
     expect(global).toContain("código e descrição HTS");
+    expect(global).toContain("País importador e País de origem");
+    expect(global).toContain("Qual a posição do Brasil?");
+    expect(global).toContain("preço médio FOB das importações de espumantes pelo Canadá");
     expect(global).toContain("Atualizada até:** maio de 2026 (histórico desde 2020)");
-    expect(global).toContain("até **3 perguntas de acompanhamento**");
+    expect(global).toContain("até 3 perguntas de acompanhamento dentro do mesmo tema");
+  });
+
+  it("aplica o mesmo formato às demais bases de importação e exportação", () => {
+    const argentina = buildBaseIntro("EXP_ARGENTINA", "Argentina — Exportações", coberturaTemporal);
+    const colombia = buildBaseIntro("IMP_COLOMBIA", "Colômbia — Importações", coberturaTemporal);
+
+    expect(argentina).toContain("mercado de exportação de Argentina. Fonte: Ideal.BI");
+    expect(argentina).toContain("**Filtros e Dimensões de Pesquisa:**");
+    expect(argentina).toContain("• Período (Ano/Mês)");
+    expect(argentina).toContain("• Geografia: país de destino");
+    expect(argentina).toContain("**Modelo de Pergunta objetiva:**");
+    expect(argentina).toContain("Quais as top marcas exportadas pela Argentina?");
+    expect(argentina).toContain("até 3 perguntas de acompanhamento dentro do mesmo tema");
+
+    expect(colombia).toContain("mercado de importação de Colômbia. Fonte: Ideal.BI");
+    expect(colombia).toContain("• Geografia: país de origem, país de procedência");
+    expect(colombia).toContain("• Produto e empresas: importador, fornecedor, tipo");
   });
 });

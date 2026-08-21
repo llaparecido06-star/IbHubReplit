@@ -220,6 +220,13 @@ export const BASE_PROFILE: Record<string, BaseProfile> = {
       "Qual o market share dos países de origem nas importações globais?",
       "Como evoluiu o preço médio global nos últimos anos?",
     ],
+    objetivos: [
+      "Apresentar os principais países importadores.",
+      "Qual a posição do Brasil?",
+      "Quais as principais categorias de importação dos Estados Unidos?",
+      "Qual o preço médio FOB das importações de espumantes pelo Canadá?",
+      "Quais as principais origens para o Reino Unido?",
+    ],
   },
   EXP_BRASIL: {
     descricao: "Exportações de vinho do Brasil, embarque a embarque.",
@@ -231,6 +238,13 @@ export const BASE_PROFILE: Record<string, BaseProfile> = {
       "Quais os principais países de destino do vinho brasileiro?",
       "Qual o market share por tipo de vinho exportado?",
       "Como evoluiu o preço médio de exportação nos últimos anos?",
+    ],
+    objetivos: [
+      "Quais os principais destinos das exportações brasileiras?",
+      "Qual o preço médio de exportação de espumantes?",
+      "Quais os principais tipos exportados?",
+      "Existe uma análise das exportações para o Paraguai?",
+      "Quais os principais estados de origem?",
     ],
   },
   EXP_ARGENTINA: {
@@ -363,6 +377,14 @@ export const BASE_PROFILE: Record<string, BaseProfile> = {
       "O que o relatório aponta sobre o mercado brasileiro de vinhos?",
       "Quais tendências e oportunidades foram identificadas?",
     ],
+    objetivos: [
+      "Realizar um resumo sobre o mercado brasileiro.",
+      "Quais as principais categorias de produto?",
+      "Qual o perfil do shopper brasileiro?",
+      "Qual o perfil do shopper brasileiro para vinhos brancos?",
+      "Quais as principais tendências?",
+      "Listar os principais destaques do mercado em 2025.",
+    ],
   },
   wine_imports: {
     descricao: "Catálogo de marcas importadas/exportadas por país (sem valores nem período).",
@@ -388,8 +410,8 @@ const WELCOME_GREETINGS: Record<string, string> = {
 function buildUpdateLine(tableName: string, cov: BaseCoverage): string {
   if (tableName === "_ideal360") {
     return cov.referenciaRelatorio
-      ? `**📅 Relatório mais recente:** ${cov.referenciaRelatorio}.`
-      : "**📅 Relatório mais recente:** não foi possível identificar o período em um documento disponível.";
+      ? `**📅 Atualizada até:** ${cov.referenciaRelatorio}.`
+      : "**📅 Atualização:** não foi possível identificar o relatório mais recente disponível.";
   }
 
   // This source is a 24-month retail snapshot. Its physical table has no
@@ -412,7 +434,7 @@ export function buildBaseIntro(tableName: string, label: string, cov: BaseCovera
   if (!p) return `Base **${label}** pronta para consulta. Pergunte à vontade!`;
 
   const greeting = WELCOME_GREETINGS[tableName];
-  if (greeting) {
+  if (greeting || /^(?:IMP|EXP)_/.test(tableName)) {
     if (tableName === "market_brasil_imports") {
       const linhas = [
         "**BRASIL**",
@@ -452,6 +474,105 @@ export function buildBaseIntro(tableName: string, label: string, cov: BaseCovera
         "**Modelo de Pergunta objetiva:**",
       ];
       for (const objetivo of p.objetivos ?? []) linhas.push(`• ${objetivo}`);
+      linhas.push(
+        "",
+        "**A IA está configurada para aprofundar suas análises em até 3 perguntas de acompanhamento dentro do mesmo tema. Para pesquisar um novo assunto, inicie uma nova consulta.**",
+      );
+      return linhas.join("\n");
+    }
+    if (tableName === "_ideal360") {
+      const linhas = [
+        "> 🔎 Você está consultando o mercado brasileiro Ideal.BI 360°. Fonte: Ideal.BI.",
+        "",
+        "**Filtros e Dimensões de Pesquisa:**",
+        "• Perguntas analíticas",
+        "",
+        buildUpdateLine(tableName, cov),
+        "",
+        "**Modelo de Pergunta objetiva:**",
+      ];
+      for (const objetivo of p.objetivos ?? []) linhas.push(`• ${objetivo}`);
+      return linhas.join("\n");
+    }
+    if (tableName === "EXP_BRASIL") {
+      const linhas = [
+        "> 🔎 Você está consultando o mercado de exportação brasileiro. Fonte: Ideal.BI.",
+        "",
+        "**Filtros e Dimensões de Pesquisa:**",
+        "• Período (Ano/Mês)",
+        "• Destino: País de destino, Estado de origem",
+        "• Produto: Tipo",
+        "",
+        buildUpdateLine(tableName, cov),
+        "",
+        "**Modelo de Pergunta objetiva:**",
+      ];
+      for (const objetivo of p.objetivos ?? []) linhas.push(`• ${objetivo}`);
+      linhas.push(
+        "",
+        "**A IA está configurada para aprofundar suas análises em até 3 perguntas de acompanhamento dentro do mesmo tema. Para pesquisar um novo assunto, inicie uma nova consulta.**",
+      );
+      return linhas.join("\n");
+    }
+    if (tableName === "market_global") {
+      const linhas = [
+        "**GLOBAL**",
+        "",
+        "> 🔎 Você está consultando o mercado de importação Global. Fonte: Ideal.BI.",
+        "",
+        "**Filtros e Dimensões de Pesquisa:**",
+        "• Período (Ano/Mês) e Categoria (código e descrição HTS)",
+        "• Origem: País importador e País de origem",
+        "• Inteligência Comercial: Segmentação de Preço (FOB/C9L)",
+        "",
+        buildUpdateLine(tableName, cov),
+        "",
+        "**Modelo de Pergunta objetiva:**",
+      ];
+      for (const objetivo of p.objetivos ?? []) linhas.push(`• ${objetivo}`);
+      linhas.push(
+        "",
+        "**A IA está configurada para aprofundar suas análises em até 3 perguntas de acompanhamento dentro do mesmo tema. Para pesquisar um novo assunto, inicie uma nova consulta.**",
+      );
+      return linhas.join("\n");
+    }
+
+    if (/^(?:IMP|EXP)_/.test(tableName)) {
+      const isExport = tableName.startsWith("EXP_");
+      const marketType = isExport ? "exportação" : "importação";
+      const country = label.split(" — ")[0] || label;
+      const periodDimensions = p.dimensoes.filter(d => /\bano\b|\bm[eê]s\b/i.test(d));
+      const geographyDimensions = p.dimensoes.filter(d => /pa[ií]s|destino|proced[eê]ncia|estado|porto|origem/i.test(d));
+      const commercialDimensions = p.dimensoes.filter(d => /segmenta[çc][ãa]o|pre[çc]o/i.test(d));
+      const productDimensions = p.dimensoes.filter(d =>
+        !periodDimensions.includes(d) &&
+        !geographyDimensions.includes(d) &&
+        !commercialDimensions.includes(d),
+      );
+      const linhas = [
+        `> 🔎 Você está consultando o mercado de ${marketType} de ${country}. Fonte: Ideal.BI.`,
+        "",
+        "**Filtros e Dimensões de Pesquisa:**",
+      ];
+      if (periodDimensions.length) {
+        const formattedPeriod = periodDimensions.map(d => {
+          if (/^ano$/i.test(d)) return "Ano";
+          if (/^m[eê]s$/i.test(d)) return "Mês";
+          return d;
+        });
+        linhas.push(`• Período (${formattedPeriod.join("/")})`);
+      }
+      if (geographyDimensions.length) linhas.push(`• Geografia: ${geographyDimensions.join(", ")}`);
+      if (productDimensions.length) linhas.push(`• Produto e empresas: ${productDimensions.join(", ")}`);
+      if (commercialDimensions.length) linhas.push(`• Inteligência Comercial: ${commercialDimensions.join(", ")}`);
+      if (p.metricas.length) linhas.push(`• Métricas: ${p.metricas.join(", ")}`);
+      linhas.push(
+        "",
+        buildUpdateLine(tableName, cov),
+        "",
+        "**Modelo de Pergunta objetiva:**",
+      );
+      for (const exemplo of p.exemplos ?? []) linhas.push(`• ${exemplo}`);
       linhas.push(
         "",
         "**A IA está configurada para aprofundar suas análises em até 3 perguntas de acompanhamento dentro do mesmo tema. Para pesquisar um novo assunto, inicie uma nova consulta.**",
