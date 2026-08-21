@@ -2152,6 +2152,10 @@ export const frPages: Record<string, string> = {
   credit_shop_btn_buy: "Acheter maintenant",
   credit_shop_btn_buying: "Veuillez patienter…",
   credit_shop_secure: "Paiement unique sécurisé via Stripe. Crédits ajoutés immédiatement après confirmation.",
+  credit_shop_plan_required_title: "Choisissez un forfait pour acheter des crédits",
+  credit_shop_plan_required_desc: "Les crédits supplémentaires complètent les forfaits ibhub. Activez un forfait pour poursuivre votre achat.",
+  credit_shop_plan_choose: "Choisir un forfait",
+  credit_shop_plan_back: "Retour aux forfaits de crédits",
 
   // ─── Previously missing keys ─────────────────────────────────────────
   landing_login_btn: "Se connecter",

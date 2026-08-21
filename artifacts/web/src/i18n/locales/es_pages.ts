@@ -2152,6 +2152,10 @@ export const esPages: Record<string, string> = {
   credit_shop_btn_buy: "Comprar ahora",
   credit_shop_btn_buying: "Por favor espere…",
   credit_shop_secure: "Pago único seguro vía Stripe. Créditos añadidos inmediatamente tras la confirmación.",
+  credit_shop_plan_required_title: "Elige un plan para comprar créditos",
+  credit_shop_plan_required_desc: "Los créditos adicionales son un complemento de los planes ibhub. Activa un plan para continuar con tu compra.",
+  credit_shop_plan_choose: "Elegir plan",
+  credit_shop_plan_back: "Volver a los paquetes",
 
   // ─── Previously missing keys ─────────────────────────────────────────
   landing_login_btn: "Iniciar sesión",

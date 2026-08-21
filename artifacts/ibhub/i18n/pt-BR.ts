@@ -2981,6 +2981,8 @@ const ptBR = {
     err_process: "Erro ao processar. Tente novamente.",
     err_load: "Não foi possível carregar os pacotes.",
     err_title: "Erro",
+    plan_required_title: "Escolha um plano para comprar créditos",
+    plan_required_desc: "Os créditos adicionais são um complemento dos planos ibhub. Ative um plano para continuar com a compra.",
   },
   market_ai_credits: {
     title: "Créditos IA de Mercado",

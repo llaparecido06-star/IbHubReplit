@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import Stripe from "stripe";
 import { z } from "zod";
 import { applyPlanChangeToCredits, addOneTimeCredits, addOneTimeIaCredits } from "../lib/creditUtils.js";
+import { requireActivePlanForCreditPurchase } from "../lib/planCheck.js";
 import { validateBody } from "../middlewares/validate.js";
 
 const router: IRouter = Router();
@@ -557,6 +558,7 @@ router.post(
   async (req: Request, res: Response) => {
   const userId = await getUserId(req, res);
   if (!userId) return;
+  if (!await requireActivePlanForCreditPurchase(res, userId)) return;
 
   const { packageId, successUrl, cancelUrl } = req.body as z.infer<typeof CreditCheckoutSchema>;
 

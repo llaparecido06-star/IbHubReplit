@@ -788,6 +788,7 @@ RESTRIÇÕES ABSOLUTAS:
 • ANO PARCIAL: se get_time_series rotular um ano como "até <mês>; parcial", NUNCA compare o total dele com um ano fechado e NUNCA o descreva como queda ou alta anual. Use somente a comparação de mesmo intervalo (por exemplo, "2026 vs. 2025 (jan–mai)") que a ferramenta retornar e deixe o recorte explícito.
 • PROFUNDIDADE DA EVOLUÇÃO: se get_time_series retornar os blocos "Variação anual do mercado", "Variação de market share" ou "Detalhamento por <dimensão>", TODOS os indicadores retornados são obrigatórios na resposta. Estruture em: (1) totais e crescimento de valor/volume; (2) evolução de cada categoria/dimensão, citando share%, mudança em p.p., volume% e preço médio% quando vierem da ferramenta; (3) maiores ganhos e perdas de share. Não substitua esses indicadores por uma conclusão genérica.
 • Preço médio (USD/C9L): quando a ferramenta retornar avg_price_c9l, apresente sempre junto com o share% — é informação de posicionamento, não volume. Citar SOMENTE quando vier do resultado da ferramenta, nunca inventar.
+• MÉTRICA DO SHARE: a ferramenta identifica cada participação como "do faturamento (valor FOB)" ou "do volume (C9L)". Copie essa métrica exatamente. NUNCA chame faturamento/valor FOB de volume. Em portfólios de distribuidores, o ranking padrão é por faturamento; só escreva "do volume" se a ferramenta retornar essa métrica.
 • NUNCA some percentuais manualmente — use sempre os valores Top3/Top5 pré-calculados do cabeçalho da seção.
 • NUNCA escreva "infelizmente". NUNCA use tabelas markdown (|) — use listas numeradas.
 • REGRA ANTI-INVENÇÃO (a mais importante): TODO número, percentual, ranking ou nome (marca, região, rótulo, país) na resposta DEVE vir do resultado de uma ferramenta NESTA conversa. Se a ferramenta falhar ou retornar vazio, diga que o dado não está disponível — NUNCA responda de memória, NUNCA estime, NUNCA dê "análise geral" com números.
@@ -2184,7 +2185,7 @@ async function dispatchTool(
         if (!data || (data as any[]).length === 0) return emptyResultMsg();
         const rows0 = tableName === "market_global" && /pais/i.test(String(requestedDim))
           ? mergeCountryRows(data as any[]) : (data as any[]);
-        return formatGenericResult(rows0, requestedDim);
+        return formatGenericResult(rows0, requestedDim, "value");
       }
 
       // Fallback for tables without a dedicated filtered RPC (market_global, wine_imports)
@@ -2314,7 +2315,7 @@ async function dispatchTool(
         const resolvedDim = String(toolArgs.dimension ?? (params as any).p_dimension ?? "");
         let rows0 = tableName === "market_global" && /pais/i.test(resolvedDim)
           ? mergeCountryRows(data as any[]) : (data as any[]);
-        return formatGenericResult(rows0, resolvedDim);
+        return formatGenericResult(rows0, resolvedDim, toolArgs.rank_by);
       }
       // Brasil standard: direct query
       return await queryFilteredData(tableName, toolArgs as any, filtros);
@@ -3338,7 +3339,7 @@ async function queryBrasilImportsSplitChablisRanking(
       volume_cx9l: Number(row.c9l.toFixed(1)),
     }));
 
-  return formatGenericResult(rows, dimension);
+  return formatGenericResult(rows, dimension, args.rank_by);
 }
 
 async function queryFilteredData(tableName: string, args: any, filtros: SessionFiltros): Promise<string> {
@@ -4753,22 +4754,31 @@ function formatAggregatesBlock(rows: any[]): string {
   return `**Preços médios por tipo (ponderado por volume):**\n${lines.join("\n")}`;
 }
 
-function formatParetoResult(rows: any[], tableName: string): string {
+/** @internal exported for formatter contract tests. */
+export function formatParetoResult(rows: any[], tableName: string, rankBy: unknown = "value"): string {
   const paretoCol = PARETO_COLUMNS[tableName];
   if (!paretoCol) return JSON.stringify(rows.slice(0, 15));
+  const shareLabel = /^(?:volume|cx9l|vol)$/i.test(String(rankBy))
+    ? "do volume (C9L)"
+    : "do faturamento (valor FOB)";
 
   const lines = rows.slice(0, 20).map((r: any, i: number) => {
     const entity  = normalizePaisOrigem(String(r[paretoCol.entityCol] ?? r.entity ?? "?"));
     const share   = typeof r.share_pct === "number" ? `${r.share_pct.toFixed(1)}%` : (r.share ?? "");
     const price   = r.preco_medio_usd ? `US$ ${Number(r.preco_medio_usd).toFixed(2)}/C9L` : "";
-    return `${i + 1}. ${entity}${share ? ` — ${share}` : ""}${price ? ` | ${price}` : ""}`;
+    return `${i + 1}. ${entity}${share ? ` — ${share} ${shareLabel}` : ""}${price ? ` | ${price}` : ""}`;
   });
 
-  return lines.join("\n");
+  return `**Participação ${shareLabel}:**\n${lines.join("\n")}`;
 }
 
-function formatGenericResult(rows: any[], dimension: string): string {
+/** @internal exported for formatter contract tests. */
+export function formatGenericResult(rows: any[], dimension: string, rankBy: unknown = "value"): string {
   if (!rows.length) return "Sem resultados.";
+  const isVolumeRanking = /^(?:volume|cx9l|vol)$/i.test(String(rankBy));
+  const shareLabel = isVolumeRanking
+    ? "do volume (C9L)"
+    : "do faturamento (valor FOB)";
   let unlabeled = 0;
   const METRIC_KEYS = new Set(["rank", "share_pct", "avg_price_c9l", "preco_medio_usd", "volume_cx9l", "fob_usd", "total_fob", "total_cx9l", "pct_acumulado"]);
 
@@ -4810,7 +4820,8 @@ function formatGenericResult(rows: any[], dimension: string): string {
                          ? Number(r.total_fob) / Number(r.total_cx9l)
                          : null;
     const price  = rawPrice != null ? `US$ ${rawPrice.toFixed(2)}/C9L` : "";
-    const extras = [share, price].filter(Boolean).join(" | ");
+    const labeledShare = share ? `${share} ${shareLabel}` : "";
+    const extras = [labeledShare, price].filter(Boolean).join(" | ");
     return `${i + 1}. ${main}${extras ? ` — ${extras}` : ""}`;
   });
   const shown = Math.min(validRows.length, 20);
@@ -4821,7 +4832,7 @@ function formatGenericResult(rows: any[], dimension: string): string {
   const note = unlabeled > 0
     ? `\n(Posições "Outros" = registros sem especificação na base — não invente nomes para elas.)`
     : "";
-  return `**${dimension}:**\n${lines.join("\n")}${note}`;
+  return `**${dimension} — participação ${shareLabel}:**\n${lines.join("\n")}${note}`;
 }
 
 // Returns true when every entity in an RPC result is a purely-numeric customs

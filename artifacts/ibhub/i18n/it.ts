@@ -2854,6 +2854,8 @@ const it = {
     err_process: "Errore durante l'elaborazione. Riprova.",
     err_load: "Impossibile caricare i pacchetti.",
     err_title: "Errore",
+    plan_required_title: "Scegli un piano per acquistare crediti",
+    plan_required_desc: "I crediti aggiuntivi sono un complemento dei piani ibhub. Attiva un piano per continuare l'acquisto.",
   },
   market_ai_credits: {
     title: "Crediti IA di mercato",

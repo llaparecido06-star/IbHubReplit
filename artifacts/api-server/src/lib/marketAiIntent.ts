@@ -601,6 +601,45 @@ function inferBrasilImportsProducerLabelsFollowUp(
 }
 
 /**
+ * “E em volume?” changes only the ranking metric. Treat it before the model
+ * can reintroduce the prior filter as a second ranking dimension, which would
+ * fail the circular-query guard.
+ */
+function inferMetricOnlyRankingFollowUp(
+  previous: ValidatedRankingIntent,
+  question: string,
+): RawMarketQueryIntent | null {
+  const normalized = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim()
+    .replace(/[?.!]+$/g, "");
+  const metric = /^(?:e\s+)?(?:em|por)\s+(?:volume|c9l|cx9l|caixas?\s+(?:de\s+)?9\s*litros?)$/.test(normalized)
+    ? "volume"
+    : /^(?:e\s+)?(?:em|por)\s+(?:valor|faturamento|fob)$/.test(normalized)
+      ? "value"
+      : null;
+  if (!metric) return null;
+
+  return {
+    action: "ranking",
+    dimension: previous.dimension,
+    dimensions: previousDimensions(previous),
+    filters: [],
+    rank_by: metric,
+    top_n: previous.top_n,
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    clarification: null,
+    follow_up: true,
+    clear_filters: false,
+    clear_period: false,
+  };
+}
+
+/**
  * Merges a follow-up into the last validated server intent. This is deliberately
  * deterministic: the model may propose changes, but it cannot erase an active
  * filter merely by omitting it from the new JSON.
@@ -615,9 +654,10 @@ export function mergeMarketQueryIntentWithPrevious(
     return raw;
   }
 
+  const metricOnlyFollowUp = inferMetricOnlyRankingFollowUp(previous, question);
   const parsedContinuation = serverParsedPeriodContinuation(raw, previous, question);
   const producerLabelsFollowUp = inferBrasilImportsProducerLabelsFollowUp(previous, question, tableName);
-  const effectiveRaw = parsedContinuation ?? producerLabelsFollowUp ?? raw;
+  const effectiveRaw = metricOnlyFollowUp ?? parsedContinuation ?? producerLabelsFollowUp ?? raw;
   if (effectiveRaw.action !== "ranking" || inferredExplicitNewScope(question)) return effectiveRaw;
   if (inferredNewRankingScope(effectiveRaw, previous, question)) {
     return { ...effectiveRaw, clear_filters: true };
@@ -830,10 +870,17 @@ export function inferBrasilImportsPortfolioIntent(question: string): RawMarketQu
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
   if (!/\b(?:portfolio|carteira)\b/.test(normalized)) return null;
-  if (!/\bcantu\b/.test(normalized)) return null;
+  const distributorMatch = question.match(
+    /\b(?:portf[oó]lio|carteira)\s+(?:do|da|de)\s+(?:distribuidor(?:a)?\s+)?(.+?)(?:\s+(?:de|com|apenas)\s+(?:vinhos?\s+)?(?:tintos?|brancos?|ros[eé]s?))?\s*[?.!]*$/i,
+  );
+  let distributor = distributorMatch?.[1]?.trim();
+  if (!distributor || distributor.length < 2) return null;
+  // Keep the canonical database spelling for this established alias; all other
+  // distributors are filtered with ILIKE by their wording in the question.
+  if (/\bcantu\b/i.test(distributor)) distributor = "CANTU IMPORTADORA";
 
   const filters: MarketIntentFilter[] = [
-    { dim: "distribuidor", val: "CANTU IMPORTADORA" },
+    { dim: "distribuidor", val: distributor },
   ];
   const color = normalized.match(/\b(tintos?|brancos?|roses?)\b/)?.[1];
   if (color) {
@@ -844,7 +891,7 @@ export function inferBrasilImportsPortfolioIntent(question: string): RawMarketQu
     action: "ranking",
     dimension: "rotulo",
     filters,
-    rank_by: "value",
+    rank_by: /\b(?:em|por)\s+(?:volume|c9l|cx9l)\b/.test(normalized) ? "volume" : "value",
     top_n: 15,
     confidence: 1,
     ambiguities: [],

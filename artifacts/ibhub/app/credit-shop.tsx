@@ -19,6 +19,8 @@ import { getCanonicalWebBaseUrl } from "@/utils/canonicalUrl";
 import { guardedFetch } from "@/services/api/_shared";
 import { API_URL } from "@/constants/backendConfig";
 import { useTranslation } from "react-i18next";
+import { hasPlanAccess } from "@/utils/entitlement";
+import { PlanRequiredModal } from "@/components/PlanRequiredModal";
 
 interface CreditPackage {
   id: string;
@@ -37,7 +39,7 @@ export default function CreditShopScreen() {
   const colors = useColors();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { session } = useAuth();
+  const { session, profile } = useAuth();
   const { t } = useTranslation();
 
   const isIOS   = Platform.OS === "ios";
@@ -50,6 +52,7 @@ export default function CreditShopScreen() {
   const [loading, setLoading]     = useState(true);
   const [buying, setBuying]       = useState<string | null>(null);
   const [error, setError]         = useState<string | null>(null);
+  const [showPlanRequired, setShowPlanRequired] = useState(false);
 
   useEffect(() => {
     guardedFetch(`${apiUrl}/stripe/credit-packages`)
@@ -64,6 +67,10 @@ export default function CreditShopScreen() {
       Alert.alert(t("credit_shop.err_title"), t("credit_shop.err_session"));
       return;
     }
+    if (profile && !hasPlanAccess(profile)) {
+      setShowPlanRequired(true);
+      return;
+    }
     setBuying(pkg.id);
     setError(null);
     try {
@@ -75,8 +82,12 @@ export default function CreditShopScreen() {
         },
         body: JSON.stringify({ packageId: pkg.id }),
       });
-      const data = await res.json() as { url?: string; error?: string };
+      const data = await res.json() as { url?: string; error?: string; code?: string };
       if (!res.ok || !data.url) {
+        if (data.code === "PLAN_REQUIRED") {
+          setShowPlanRequired(true);
+          return;
+        }
         Alert.alert(t("credit_shop.err_title"), data.error ?? t("credit_shop.err_payment"));
         return;
       }
@@ -191,6 +202,7 @@ export default function CreditShopScreen() {
           </>
         )}
       </ScrollView>
+      <PlanRequiredModal visible={showPlanRequired} onClose={() => setShowPlanRequired(false)} />
     </View>
   );
 }

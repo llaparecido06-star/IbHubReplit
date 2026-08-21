@@ -2854,6 +2854,8 @@ const en = {
     err_process: "Error processing. Please try again.",
     err_load: "Unable to load packages.",
     err_title: "Error",
+    plan_required_title: "Choose a plan to buy credits",
+    plan_required_desc: "Extra credits are an add-on to ibhub plans. Activate a plan to continue with your purchase.",
   },
   market_ai_credits: {
     title: "Market AI Credits",

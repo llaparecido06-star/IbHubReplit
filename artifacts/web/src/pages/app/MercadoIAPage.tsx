@@ -403,10 +403,10 @@ function MercadoReconnecting({ onRetry }: { onRetry: () => void }) {
   const { t } = useTranslation();
   return (
     <AppShell>
-      <div style={{ minHeight: "70vh", borderRadius: 16, background: NAVY, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", padding: 32 }}>
-        <div style={{ width: 58, height: 58, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", border: `1.5px solid ${GOLD}`, background: "rgba(201,168,76,0.12)", fontSize: 26, marginBottom: 18 }}>🧠</div>
-        <div style={{ color: WHITE, fontSize: 24, fontWeight: 800, marginBottom: 8 }}>{t("market_ai_title")}</div>
-        <div style={{ color: "rgba(255,255,255,0.75)", fontSize: 15, lineHeight: 1.5, maxWidth: 420 }}>
+      <div style={{ minHeight: "70vh", borderRadius: 16, background: BG, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", padding: 32 }}>
+        <div style={{ width: 58, height: 58, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", border: `1.5px solid ${GOLD}`, background: `${GOLD}12`, fontSize: 26, marginBottom: 18 }}>🧠</div>
+        <div style={{ color: NAVY, fontSize: 24, fontWeight: 800, marginBottom: 8 }}>{t("market_ai_title")}</div>
+        <div style={{ color: MUTED, fontSize: 15, lineHeight: 1.5, maxWidth: 420 }}>
           Reconectando com a IA de Mercado…
           <br />
           Seu acesso continua ativo. A página será liberada automaticamente.
@@ -414,7 +414,7 @@ function MercadoReconnecting({ onRetry }: { onRetry: () => void }) {
         <button
           type="button"
           onClick={onRetry}
-          style={{ marginTop: 20, padding: "10px 18px", borderRadius: 9, border: `1px solid ${GOLD}`, background: "transparent", color: GOLD, fontSize: 13, fontWeight: 700, cursor: "pointer" }}
+          style={{ marginTop: 20, padding: "10px 18px", borderRadius: 9, border: `1px solid ${GOLD}`, background: WHITE, color: NAVY, fontSize: 13, fontWeight: 700, cursor: "pointer" }}
         >
           Tentar novamente
         </button>
@@ -428,8 +428,11 @@ export function MercadoIAPage() {
   if (isLoading) {
     return (
       <AppShell>
-        <div style={{ minHeight: "70vh", display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 16, background: NAVY }}>
-          <div style={{ width: 28, height: 28, border: `3px solid rgba(255,255,255,0.2)`, borderTopColor: GOLD, borderRadius: "50%", animation: "spin 0.8s linear infinite" }} />
+        <div style={{ minHeight: "70vh", borderRadius: 16, background: BG, display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <div style={{ background: WHITE, border: `1px solid ${BORDER}`, borderRadius: 16, padding: "22px 28px", display: "flex", alignItems: "center", gap: 12, boxShadow: "0 8px 24px rgba(13,27,42,0.06)" }}>
+            <div style={{ width: 22, height: 22, border: `3px solid ${GOLD}35`, borderTopColor: GOLD, borderRadius: "50%", animation: "spin 0.8s linear infinite" }} />
+            <span style={{ color: NAVY, fontSize: 14, fontWeight: 700 }}>Carregando IA de Mercado…</span>
+          </div>
         </div>
       </AppShell>
     );

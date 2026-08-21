@@ -21,6 +21,8 @@ import { guardedFetch } from "@/services/api/_shared";
 import { API_URL } from "@/constants/backendConfig";
 import { purchaseCreditPack } from "@/lib/revenuecat";
 import { useTranslation } from "react-i18next";
+import { hasPlanAccess } from "@/utils/entitlement";
+import { PlanRequiredModal } from "@/components/PlanRequiredModal";
 
 interface IaPackage {
   id: string;
@@ -52,7 +54,7 @@ function MarketAiCreditsScreenInner() {
   const colors  = useColors();
   const router  = useRouter();
   const insets  = useSafeAreaInsets();
-  const { session } = useAuth();
+  const { session, profile } = useAuth();
   const { t } = useTranslation();
 
   const isIOS   = Platform.OS === "ios";
@@ -66,6 +68,7 @@ function MarketAiCreditsScreenInner() {
   const [loading,   setLoading]   = useState(true);
   const [buying,    setBuying]    = useState<string | null>(null);
   const [error,     setError]     = useState<string | null>(null);
+  const [showPlanRequired, setShowPlanRequired] = useState(false);
 
   const load = useCallback(async () => {
     if (!session?.access_token) return;
@@ -93,6 +96,10 @@ function MarketAiCreditsScreenInner() {
       Alert.alert(t("market_ai_credits.err_title"), t("market_ai_credits.err_session"));
       return;
     }
+    if (profile && !hasPlanAccess(profile)) {
+      setShowPlanRequired(true);
+      return;
+    }
     setBuying(pkg.id);
     setError(null);
     try {
@@ -111,8 +118,12 @@ function MarketAiCreditsScreenInner() {
         },
         body: JSON.stringify({ packageId: pkg.id }),
       });
-      const data = await res.json() as { url?: string; error?: string };
+      const data = await res.json() as { url?: string; error?: string; code?: string };
       if (!res.ok || !data.url) {
+        if (data.code === "PLAN_REQUIRED") {
+          setShowPlanRequired(true);
+          return;
+        }
         Alert.alert(t("market_ai_credits.err_title"), data.error ?? t("market_ai_credits.err_payment"));
         return;
       }
@@ -240,6 +251,7 @@ function MarketAiCreditsScreenInner() {
           </Text>
         </View>
       </ScrollView>
+      <PlanRequiredModal visible={showPlanRequired} onClose={() => setShowPlanRequired(false)} />
     </View>
   );
 }

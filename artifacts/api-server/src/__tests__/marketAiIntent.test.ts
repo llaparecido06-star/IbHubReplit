@@ -509,6 +509,34 @@ describe("validateMarketQueryIntent", () => {
       dimension: "rotulo",
       filters: [{ dim: "distribuidor", val: "CANTU IMPORTADORA" }],
     });
+    expect(inferBrasilImportsPortfolioIntent("Qual o portfólio do distribuidor Casa Flora?")).toMatchObject({
+      dimension: "rotulo",
+      filters: [{ dim: "distribuidor", val: "Casa Flora" }],
+      rank_by: "value",
+    });
+  });
+
+  it("keeps the portfolio scope when a follow-up changes only the metric", () => {
+    const previous: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "rotulo",
+      dimensions: ["rotulo"],
+      filters: [{ dim: "distribuidor", val: "Casa Flora" }],
+      rank_by: "value",
+      top_n: 15,
+    };
+    const merged = mergeMarketQueryIntentWithPrevious(
+      ranking({ dimension: "distribuidor", filters: [{ dim: "distribuidor", val: "Casa Flora" }] }),
+      previous,
+      "E em volume?",
+      "market_brasil_imports",
+    );
+
+    expect(merged).toMatchObject({
+      dimension: "rotulo",
+      filters: [{ dim: "distribuidor", val: "Casa Flora" }],
+      rank_by: "volume",
+    });
   });
 
   it("maps Champagne spelling variants to the NCM category", () => {

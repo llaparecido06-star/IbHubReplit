@@ -2854,6 +2854,8 @@ const fr = {
     err_process: "Erreur lors du traitement. Réessayez.",
     err_load: "Impossible de charger les packs.",
     err_title: "Erreur",
+    plan_required_title: "Choisissez un forfait pour acheter des crédits",
+    plan_required_desc: "Les crédits supplémentaires complètent les forfaits ibhub. Activez un forfait pour poursuivre votre achat.",
   },
   market_ai_credits: {
     title: "Crédits IA de marché",

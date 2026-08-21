@@ -46,7 +46,7 @@ export async function resolveUserId(req: Request, res: Response): Promise<string
   return data.user.id;
 }
 
-interface CallerProfile {
+export interface CallerProfile {
   plan: string | null;
   is_admin: boolean;
   courtesy_until: string | null;
@@ -104,6 +104,35 @@ function effectivePlan(prof: CallerProfile): string {
  */
 function isCourtesyActive(prof: CallerProfile): boolean {
   return !!prof.courtesy_until && new Date(prof.courtesy_until) > new Date();
+}
+
+/**
+ * Indicates whether the account has a valid paid entitlement. This is
+ * deliberately feature-agnostic: one-time credit packs require an active plan,
+ * but are not themselves a plan feature.
+ */
+export function hasActivePlanEntitlement(prof: CallerProfile | null): boolean {
+  if (!prof) return false;
+  if (prof.is_admin || isCourtesyActive(prof) || isAnnualPlanActive(prof)) return true;
+  return prof.stripe_subscription_status === "active" || prof.stripe_subscription_status === "trialing";
+}
+
+/**
+ * Credit packs are add-ons for an active plan. Keep the gate server-side so a
+ * client cannot create a Stripe Checkout Session by bypassing the UI.
+ */
+export async function requireActivePlanForCreditPurchase(
+  res: Response,
+  userId: string,
+): Promise<boolean> {
+  const prof = await loadCallerProfile(userId);
+  if (hasActivePlanEntitlement(prof)) return true;
+
+  res.status(403).json({
+    code: "PLAN_REQUIRED",
+    error: "É necessário ter um plano ativo para comprar créditos adicionais.",
+  });
+  return false;
 }
 
 /**

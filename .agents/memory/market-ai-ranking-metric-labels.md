@@ -1,0 +1,10 @@
+---
+name: Market AI ranking metric labels
+description: Share rankings must state whether the denominator is FOB value or C9L volume, including fallback formatters and metric-only follow-ups.
+---
+
+Every percentual in a Market AI ranking must identify its metric: **faturamento (valor FOB)** for value rankings or **volume (C9L)** for volume rankings. A percentage with no metric is not sufficient.
+
+**Why:** An unlabeled ranking lets the synthesis model describe a value/FOB share as volume, producing a materially incorrect market interpretation.
+
+**How to apply:** Keep the metric label in every formatter, including fallbacks. Treat short continuations such as “E em volume?” as a metric switch that preserves the last validated dimension and filters instead of asking for a new dimension.

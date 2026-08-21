@@ -2939,6 +2939,8 @@ const es = {
     err_process: "Error al procesar. Inténtalo nuevamente.",
     err_load: "No se pudieron cargar los paquetes.",
     err_title: "Error",
+    plan_required_title: "Elige un plan para comprar créditos",
+    plan_required_desc: "Los créditos adicionales son un complemento de los planes ibhub. Activa un plan para continuar con tu compra.",
   },
   market_ai_credits: {
     title: "Créditos de IA de Mercado",
