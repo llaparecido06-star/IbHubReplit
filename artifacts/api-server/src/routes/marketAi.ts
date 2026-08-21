@@ -371,8 +371,37 @@ function buildSessionTitle(filtros: SessionFiltros, createdAt?: string): string 
   return parts.join(" · ") || "Sessão sem título";
 }
 
-/** Extract bullet suggestions from assistant response */
-function extractSuggestions(text: string): string[] {
+const UNSUPPORTED_MARKET_SUGGESTION_RE = /\b(?:safras?|vintages?|melhores?\s+vinhos?|recomend(?:e|acao|ações)|caracter[ií]sticas?|notas?\s+de\s+degusta[cç][aã]o|degusta[cç][aã]o|aromas?|sabores?|harmoniza[cç][aã]o|terroir|vinifica[cç][aã]o|hist[oó]ria\s+do\s+vinho|qualidade\s+(?:do|dos|das)\s+vinhos?)\b/i;
+
+function stripSuggestionBlockFromAnswer(text: string): string {
+  const lines = text.split("\n");
+  const start = lines.findIndex(line => /💡?\s*explore\s+(?:tamb[eé]m|también|also|aussi|anche)/i.test(line));
+  return start < 0 ? text : lines.slice(0, start).join("\n").trimEnd();
+}
+
+function brasilImportsFollowUpSuggestions(intent: ValidatedRankingIntent | null): string[] {
+  const occupiedDimensions = new Set([
+    intent?.dimension,
+    ...(intent?.dimensions ?? []),
+    ...(intent?.filters.map(filter => filter.dim) ?? []),
+  ]);
+  const suggestions = [
+    ["rotulo", "Quais são os principais rótulos neste mesmo recorte?"],
+    ["produtor", "Quais são os principais produtores neste mesmo recorte?"],
+    ["distribuidor", "Quais são os principais distribuidores neste mesmo recorte?"],
+    ["tipo", "Quais são os principais tipos de vinho neste mesmo recorte?"],
+  ] as const;
+  return suggestions
+    .filter(([dimension]) => !occupiedDimensions.has(dimension))
+    .map(([, question]) => question);
+}
+
+/** Extract only executable suggestion chips from an assistant response. */
+export function extractSuggestions(
+  text: string,
+  tableName?: string,
+  intent: ValidatedRankingIntent | null = null,
+): string[] {
   const lines = text.split("\n");
   const suggestions: string[] = [];
   let inSuggestBlock = false;
@@ -385,7 +414,22 @@ function extractSuggestions(text: string): string[] {
       else inSuggestBlock = false; // texto normal → bloco acabou
     }
   }
-  return suggestions.slice(0, 4);
+  const executable = suggestions.filter(suggestion => !UNSUPPORTED_MARKET_SUGGESTION_RE.test(suggestion));
+  const fallback = tableName === "market_brasil_imports"
+    ? brasilImportsFollowUpSuggestions(intent)
+    : [];
+  return [...new Set([...executable, ...fallback])].slice(0, 3);
+}
+
+function prepareMarketAnswerSuggestions(
+  answer: string,
+  tableName: string,
+  intent: ValidatedRankingIntent | null = null,
+): { answer: string; suggestions: string[] } {
+  return {
+    answer: stripSuggestionBlockFromAnswer(answer),
+    suggestions: extractSuggestions(answer, tableName, intent),
+  };
 }
 
 /** Detect if question has English words */
@@ -637,6 +681,18 @@ export function isBrasilImportsDenominationVolumeQuestion(question: string): boo
   return /\b(?:volume|caixas?|c9l|litros?)\b/i.test(question);
 }
 
+/**
+ * A market-wide price evolution is a closed calculation, not a ranking. Route
+ * it around the model tool loop so a missing ranking dimension can never be
+ * misread as "there were no imports".
+ */
+export function isBrasilImportsAveragePriceAnnualSeriesQuestion(question: string): boolean {
+  const asksAveragePrice = /\b(?:pre[cç]o\s+m[eé]dio|m[eé]dia\s+de\s+pre[cç]o|(?:us\$|usd)\s*\/?\s*(?:c9l|cx9l))\b/i.test(question);
+  const asksTimeSeries = /\b(?:evolu[cç][aã]o|evoluiu|ao\s+longo\s+dos\s+anos|[uú]ltimos?\s+anos?|por\s+ano|anual|ano\s+a\s+ano)\b/i.test(question);
+  const asksMonthly = /\b(?:mensal(?:mente)?|por\s+m[eê]s|m[eê]s\s+a\s+m[eê]s|cada\s+m[eê]s)\b/i.test(question);
+  return asksAveragePrice && asksTimeSeries && !asksMonthly;
+}
+
 // ── System Prompts ────────────────────────────────────────────────────────────
 
 // ── Language helpers ──────────────────────────────────────────────────────────
@@ -743,10 +799,8 @@ COERÊNCIA DIRECIONAL: Antes de escrever tendência, verifique: Y > X → "subiu
 REGRA DE ANO: Usuário mencionou ano específico → SEMPRE passe ano=XXXX. Ano que não existe na base → chame SEM o parâmetro ano e informe "dados disponíveis até [período]". O ano atual NÃO é futuro — pode existir na base; nunca assuma que não existe sem tentar a ferramenta.
 
 DIMENSÕES DISPONÍVEIS — BRASIL IMPORTAÇÃO:
-• marca → dimension="marca"  ← MARCA RELATORIO = grupo comercial / empresa produtora
-  ✅ Use para: "quais as marcas?", "qual marca lidera?", "top marcas de vinho tinto?"
-• rótulo / vinho / label → dimension="rotulo"  ← MARCA COMPLETA = nome do produto que o consumidor vê
-  ✅ Use para: "principais vinhos?", "quais rótulos?", "quais labels?"
+• marca / rótulo / vinho / label → dimension="rotulo"  ← MARCA COMPLETA = nome do produto que o consumidor vê
+  ✅ Use para: "quais as marcas?", "qual marca lidera?", "top marcas de vinho tinto?", "principais vinhos?" e "quais rótulos?"
 • produtor / exportador → dimension="produtor"  ← empresa que produz/exporta no país de origem
   ✅ Use APENAS quando o usuário perguntar sobre: produtor, exportador, vinícola, bodega, winery, fabricante
 • distribuidor → dimension="distribuidor"  ← PROVÁVEL DISTRIBUIDOR = importador/distribuidor no Brasil
@@ -813,8 +867,7 @@ ALIASES DE PAÍS: France/Francia→FRANCA | Italy/Italia→ITALIA | Spain/Españ
 • Para espumantes em geral: sempre incluir {dim:"descricao_ncm",val:"ESPUMANTES"} nos filtros
 
 ⚠️ REGRA CRÍTICA — MARCA vs RÓTULO vs PRODUTOR vs DISTRIBUIDOR (NUNCA CONFUNDIR):
-• "marca", "top marcas", "qual marca lidera" → SEMPRE dimension="marca" (MARCA RELATORIO — grupo comercial / empresa produtora)
-• "rótulo", "vinho X", "label", "nome do vinho" → SEMPRE dimension="rotulo" (MARCA COMPLETA — nome do produto)
+• "marca", "top marcas", "qual marca lidera", "rótulo", "vinho X", "label", "nome do vinho" → SEMPRE dimension="rotulo" (MARCA COMPLETA — nome do produto)
 • "vinícola", "bodega", "produtor", "exportador", "winery", "fabricante" → SEMPRE dimension="produtor" (MARCA RELATORIO — empresa que produz)
 • "distribuidor", "importador", "quem distribui no Brasil" → SEMPRE dimension="distribuidor" (empresa BRASILEIRA que importa)
 • Em follow-ups "E em 2025?" / "E em 2026?" a DIMENSÃO NÃO MUDA — mantém a mesma dimensão da pergunta anterior.
@@ -903,7 +956,8 @@ FECHAMENTO OBRIGATÓRIO EM TODA RESPOSTA SUBSTANCIAL:
 1. pergunta completa terminada em "?"
 2. pergunta completa terminada em "?"
 3. pergunta completa terminada em "?"
-(No idioma da resposta. Numeração 1. 2. 3. — nunca traços. NUNCA colchetes ao redor das sugestões. Nunca "Se precisar de mais informações...")`;
+(No idioma da resposta. Numeração 1. 2. 3. — nunca traços. NUNCA colchetes ao redor das sugestões. Nunca "Se precisar de mais informações..."
+REGRA DE SUGESTÕES: cada sugestão deve ser uma consulta executável exclusivamente com as dimensões e métricas disponíveis nesta base, mantendo o recorte da conversa quando houver um. Nunca sugira safra/vintage, qualidade, características, terroir, história, vinificação, aroma, sabor, degustação, harmonização ou recomendação.)`;
 }
 
 /** @internal exported for unit tests only */
@@ -1540,7 +1594,7 @@ function buildBrasilTools(): OpenAI.Chat.ChatCompletionTool[] {
       type: "function",
       function: {
         name: "get_time_series",
-        description: "Busca a evolução mensal de share% ou preço ao longo do tempo.",
+        description: "Busca uma evolução mensal ou anual de share% ou preço, conforme a pergunta do usuário.",
         parameters: {
           type: "object",
           properties: {
@@ -2444,8 +2498,7 @@ async function queryDedicatedTimeSeries(
 ): Promise<string> {
   const dedRpc = DEDICATED_FILTERED_RPC[tableName];
   const isBrasil = tableName === "market_brasil_imports";
-  const monthly = toolName === "get_time_series"
-    || /\b(?:por\s+m[eê]s|mensal(?:mente)?|m[eê]s\s+a\s+m[eê]s|cada\s+m[eê]s)\b/i.test(sourceQuestion ?? "");
+  const monthly = /\b(?:por\s+m[eê]s|mensal(?:mente)?|m[eê]s\s+a\s+m[eê]s|cada\s+m[eê]s)\b/i.test(sourceQuestion ?? "");
   // Brasil: "marca" → "rotulo" (MARCA COMPLETA); "produtor" → "marca" (MARCA RELATORIO)
   const dim = normalizeDimForTable(String(args.dimension ?? args.dim ?? "tipo"), tableName);
   if (requiresExactAbsoluteMetrics(args, sourceQuestion) && !canDisplayAbsoluteMetricsForDimension(dim)) {
@@ -2686,6 +2739,147 @@ async function queryDedicatedTimeSeries(
     ? `\n\n**Crescimento anual calculado sobre totais exatos:**\n${growthLines.join("\n")}`
     : "";
   return `${heading}\n${lines.join("\n\n")}${growthBlock}${nota}${notaFiltro}`;
+}
+
+/**
+ * Calculates the yearly unit price from the source rows themselves:
+ * sum(FOB US$) / sum(C9L). This intentionally does not depend on a ranking
+ * result, because "preço médio do mercado" has no ranking dimension.
+ */
+async function queryBrasilImportsAnnualAveragePrice(
+  filtros: SessionFiltros,
+  filters: Array<{ dim: string; val: string }> = [],
+): Promise<string> {
+  const currentYear = new Date().getFullYear();
+  const selectedPeriod = buildPeriodFilter(filtros);
+  // "Nos últimos anos" should remain useful and bounded when the session does
+  // not carry an explicit range. The current year is kept and labelled partial.
+  const yearStart = selectedPeriod.anoMin ?? currentYear - 3;
+  const yearEnd = selectedPeriod.anoMax ?? currentYear;
+  const requestedYears = Array.from(
+    { length: Math.max(0, yearEnd - yearStart + 1) },
+    (_, index) => yearStart + index,
+  );
+  const formatYearlyResult = (yearly: Map<number, { fob: number; c9l: number }>): string => {
+    const years = [...yearly.entries()]
+      .filter(([, total]) => total.c9l > 0)
+      .sort(([left], [right]) => left - right);
+    if (!years.length) return emptyResultMsg();
+
+    const formatPrice = (value: number) => `US$ ${value.toLocaleString("pt-BR", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}/C9L`;
+    const lines = years.map(([year, total]) => {
+      const partial = year === currentYear ? " (parcial)" : "";
+      return `• ${year}: ${formatPrice(total.fob / total.c9l)}${partial}`;
+    });
+    const scope = filters.length
+      ? `\n\n_Recorte aplicado: ${filters.map(filter => `${filter.dim}="${filter.val}"`).join(", ")}._`
+      : "";
+    return `**Evolução anual do preço médio FOB (US$/C9L):**\n${lines.join("\n")}` +
+      "\n\n_Cálculo direto: soma do FOB do ano ÷ soma das C9L do ano; não é uma média simples dos registros._" +
+      scope;
+  };
+
+  // Aggregate in the database rather than downloading every source row. Apart
+  // from being faster, this avoids treating a large, valid dataset as a tool
+  // failure solely because it crosses the API pagination safety limit.
+  const exactTotals = await Promise.all(requestedYears.map(async year => {
+    const result = await supabaseAdmin.rpc(
+      "market_ai_exact_trade_totals",
+      buildExactTradeTotalsRpcParams(
+        "market_brasil_imports",
+        { ano: year, ano_fim: year },
+        filtros,
+        filters,
+      ),
+    );
+    const row = ((result.data as any[] | null) ?? [])[0] as
+      | { total_fob?: unknown; total_cx9l?: unknown }
+      | undefined;
+    const fob = Number(row?.total_fob);
+    const c9l = Number(row?.total_cx9l);
+    return {
+      year,
+      error: result.error,
+      fob,
+      c9l,
+    };
+  }));
+  if (exactTotals.every(result => !result.error && Number.isFinite(result.fob) && Number.isFinite(result.c9l))) {
+    const yearly = new Map<number, { fob: number; c9l: number }>();
+    for (const result of exactTotals) {
+      if (result.c9l > 0) yearly.set(result.year, { fob: result.fob, c9l: result.c9l });
+    }
+    return formatYearlyResult(yearly);
+  }
+
+  // The aggregate RPC may not yet be installed in an older environment. Keep
+  // a safe compatibility path, but paginate independently per year so a
+  // multi-year series never fails merely because all years together exceed
+  // the row budget.
+  logger.warn(
+    { errors: exactTotals.filter(result => result.error).map(result => result.error?.message) },
+    "marketAi: exact totals unavailable for annual average-price series; using per-year source fallback",
+  );
+  const yearly = new Map<number, { fob: number; c9l: number }>();
+  const PAGE = 1_000;
+  const MAX_ROWS = 100_000;
+  for (const requestedYear of requestedYears) {
+    let offset = 0;
+    while (offset < MAX_ROWS) {
+      let query: any = supabaseAdmin
+        .from("market_brasil_imports" as any)
+        .select('"ID","ANO","FOB US$","C9L"')
+        .order("ID", { ascending: true })
+        .range(offset, offset + PAGE - 1)
+        .eq("ANO", requestedYear);
+
+      // Match the count guard and the user-facing filters: product labels are
+      // broader categories, not necessarily literal DESCRICAO_NCM values.
+      if (filtros.produtos?.length) {
+        const productConditions = filtros.produtos
+          .map(product => String(product).replace(/[(),%]/g, "").trim())
+          .filter(Boolean)
+          .map(product => `"DESCRICAO_NCM".ilike.%${product}%`)
+          .join(",");
+        if (productConditions) query = query.or(productConditions);
+      }
+      for (const rawFilter of filters) {
+        const normalized = normalizeBrasilImportsFilter(
+          normalizeIntentDimensionForRpc(rawFilter.dim, "market_brasil_imports"),
+          rawFilter.val,
+        );
+        const column = mapDimToColumn(normalized.dim, "market_brasil_imports");
+        if (!column) return unsupportedToolFilterMsg([rawFilter.dim]);
+        const value = normalized.dim === "pais_origem"
+          ? normalizeGeoValue(normalized.val, "market_brasil_imports")
+          : normalized.val;
+        query = applyBrasilImportsDocConstraint(query, normalized.dim, value, column);
+      }
+
+      const { data, error } = await query;
+      if (error) return toolFailureMsg(error.message);
+      const rows = (data as any[] | null) ?? [];
+      for (const row of rows) {
+        const fob = retailNum(row["FOB US$"]);
+        const c9l = retailNum(row.C9L);
+        if (!Number.isFinite(fob) || !Number.isFinite(c9l) || c9l <= 0) continue;
+        const total = yearly.get(requestedYear) ?? { fob: 0, c9l: 0 };
+        total.fob += fob;
+        total.c9l += c9l;
+        yearly.set(requestedYear, total);
+      }
+      if (rows.length < PAGE) break;
+      offset += rows.length;
+    }
+    if (offset >= MAX_ROWS) {
+      return toolFailureMsg(`A série anual de preço excedeu o limite seguro de registros em ${requestedYear}.`);
+    }
+  }
+
+  return formatYearlyResult(yearly);
 }
 
 /**
@@ -5670,7 +5864,17 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         .some(canDisplayAbsoluteMetricsForDimension),
     );
 
-    if (exactIntent) {
+    const isBrasilImportsAveragePriceSeries = tableName === "market_brasil_imports"
+      && isBrasilImportsAveragePriceAnnualSeriesQuestion(question);
+    if (isBrasilImportsAveragePriceSeries) {
+      const inheritedScope = exactIntent?.filters ?? temporalContinuationIntent?.filters ?? [];
+      const toolResult = await queryBrasilImportsAnnualAveragePrice(filtros, inheritedScope);
+      usedTools = true;
+      toolReturnedData = isToolDataResult(toolResult);
+      // This is already a closed source-row calculation. Sending it to the
+      // model caused the inaccurate "FOB zero means no imports" explanation.
+      aiAnswer = toolResult;
+    } else if (exactIntent) {
       const exactDimensions = exactIntent.dimensions?.length ? exactIntent.dimensions : [exactIntent.dimension];
       const exactToolArgs = buildValidatedToolArgsForEachDimension(exactIntent, tableName);
       const denominationYearSeries = tableName === "market_brasil_imports"
@@ -5808,14 +6012,16 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       aiAnswer = "Não consegui gerar uma resposta para essa pergunta. Tente reformulá-la.";
     }
 
+    const preparedResponse = prepareMarketAnswerSuggestions(aiAnswer, tableName, exactIntent ?? temporalContinuationIntent);
+    aiAnswer = preparedResponse.answer;
     await saveMessages(finalSessionId, persistedQuestion, aiAnswer);
 
     if (usedTools && toolReturnedData) {
       const { credits_remaining, credits_total } = await consumeIaCredit(userId);
-      res.json({ answer: aiAnswer, suggestions: extractSuggestions(aiAnswer), session_id: finalSessionId, credits_remaining, credits_total });
+      res.json({ answer: aiAnswer, suggestions: preparedResponse.suggestions, session_id: finalSessionId, credits_remaining, credits_total });
     } else {
       // Free response or tool-only-failures — no credit charge, but still send suggestions
-      res.json({ answer: aiAnswer, suggestions: extractSuggestions(aiAnswer), session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
+      res.json({ answer: aiAnswer, suggestions: preparedResponse.suggestions, session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
     }
 
   } catch (err) {

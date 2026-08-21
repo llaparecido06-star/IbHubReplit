@@ -48,6 +48,7 @@ import {
   inferBrasilImportsWineRegionRankingIntent,
   isBrasilImportsDenominationYearSeriesQuestion,
   isBrasilImportsDenominationVolumeQuestion,
+  isBrasilImportsAveragePriceAnnualSeriesQuestion,
   logicalBrasilImportsSubregion,
   normalizeRetailBrandAlias,
   normalizeBrasilImportsLabelAlias,
@@ -317,6 +318,23 @@ describe("Brasil Importação — listagem de regiões", () => {
     expect(buildIntentInterpreterPrompt("market_brasil_imports")).toContain(
       '"Quais são as regiões de Portugal?" → dimension="regiao"',
     );
+  });
+});
+
+describe("Brasil Importação — evolução de preço médio", () => {
+  it("routes annual average-price evolution to the direct source-row calculation", () => {
+    expect(isBrasilImportsAveragePriceAnnualSeriesQuestion(
+      "Como evoluiu o preço médio US$/C9L nos últimos anos?",
+    )).toBe(true);
+    expect(isBrasilImportsAveragePriceAnnualSeriesQuestion(
+      "Qual foi a evolução anual do preço médio?",
+    )).toBe(true);
+  });
+
+  it("does not replace an explicitly monthly price series", () => {
+    expect(isBrasilImportsAveragePriceAnnualSeriesQuestion(
+      "Como evoluiu mensalmente o preço médio US$/C9L?",
+    )).toBe(false);
   });
 });
 

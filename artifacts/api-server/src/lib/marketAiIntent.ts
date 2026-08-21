@@ -550,6 +550,57 @@ function serverParsedPeriodContinuation(
 }
 
 /**
+ * Resolves a common contextual request without asking the model to distinguish
+ * the requested result dimension from the named producer. For example, after a
+ * producer ranking, "rótulos de Millan em 2025" must rank `rotulo` while
+ * applying `produtor=Millan` as a filter.
+ */
+function inferBrasilImportsProducerLabelsFollowUp(
+  previous: ValidatedRankingIntent,
+  question: string,
+  tableName: string,
+): RawMarketQueryIntent | null {
+  if (tableName !== "market_brasil_imports") return null;
+  const previousRanksProducers = previousDimensions(previous)
+    .some(dimension => dimension === "produtor" || dimension === "marca");
+  if (!previousRanksProducers) return null;
+
+  const normalizedQuestion = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim();
+  const match = normalizedQuestion.match(
+    /\b(?:rotulos?|labels?|vinhos?)\s+(?:de|do|da|dos|das)\s+(.+?)\s*[?.!]*$/i,
+  );
+  if (!match) return null;
+
+  let producer = match[1].trim();
+  const yearMatch = producer.match(/\s+(?:em|no|na)\s+(20\d{2})$/i);
+  const ano = yearMatch ? Number(yearMatch[1]) : null;
+  if (yearMatch) producer = producer.slice(0, yearMatch.index).trim();
+  if (!producer || producer.length < 2) return null;
+
+  return {
+    action: "ranking",
+    dimension: "rotulo",
+    dimensions: ["rotulo"],
+    filters: [{ dim: "produtor", val: producer }],
+    rank_by: previous.rank_by,
+    ano,
+    mes: null,
+    mes_fim: null,
+    top_n: previous.top_n,
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    clarification: null,
+    follow_up: true,
+    clear_filters: false,
+    clear_period: false,
+  };
+}
+
+/**
  * Merges a follow-up into the last validated server intent. This is deliberately
  * deterministic: the model may propose changes, but it cannot erase an active
  * filter merely by omitting it from the new JSON.
@@ -565,7 +616,8 @@ export function mergeMarketQueryIntentWithPrevious(
   }
 
   const parsedContinuation = serverParsedPeriodContinuation(raw, previous, question);
-  const effectiveRaw = parsedContinuation ?? raw;
+  const producerLabelsFollowUp = inferBrasilImportsProducerLabelsFollowUp(previous, question, tableName);
+  const effectiveRaw = parsedContinuation ?? producerLabelsFollowUp ?? raw;
   if (effectiveRaw.action !== "ranking" || inferredExplicitNewScope(question)) return effectiveRaw;
   if (inferredNewRankingScope(effectiveRaw, previous, question)) {
     return { ...effectiveRaw, clear_filters: true };
@@ -656,9 +708,9 @@ export function inheritValidatedTimeSeriesScope(
 }
 
 /**
- * The intent model occasionally confuses Brasil Importação's consumer labels
- * with its commercial-brand dimension. The user's explicit "marca(s)" wording
- * is unambiguous, so keep it from silently becoming a label ranking.
+ * In Brasil Importação, consumer-facing brands live in the product-label
+ * dimension. The user's explicit "marca(s)" wording must therefore rank
+ * `rotulo`, not the producer/exporter grouping.
  */
 export function enforceBrasilImportsBrandRankingIntent(
   raw: RawMarketQueryIntent,
@@ -682,10 +734,22 @@ export function enforceBrasilImportsBrandRankingIntent(
   const dimensions = raw.dimensions?.length
     ? raw.dimensions.map(dimension => {
       const normalizedDimension = normalizeDim(dimension, "market_brasil_imports", "ranking");
-      return normalizedDimension === "rotulo" ? "produtor" : normalizedDimension;
+      return normalizedDimension === "produtor" || normalizedDimension === "rotulo"
+        ? "rotulo"
+        : normalizedDimension;
     })
-    : undefined;
-  return { ...raw, dimension: dimensions?.[0] ?? "produtor", dimensions, filters };
+    : ["rotulo"];
+  return { ...raw, dimension: dimensions[0] ?? "rotulo", dimensions, filters };
+}
+
+function isGenericBrasilImportsWineDescriptor(value: string): boolean {
+  const normalized = value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+  return /^(?:vinhos?\s+)?(?:tintos?|brancos?|roses?)$/.test(normalized);
 }
 
 /**
@@ -702,12 +766,24 @@ export function enforceBrasilImportsWineCategoryAndColorIntent(
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
-  if (!/\bvinhos\b/.test(normalized)) return raw;
+  if (!/\bvinhos?\b/.test(normalized)) return raw;
 
   const filters = (Array.isArray(raw.filters) ? raw.filters : [])
-    .map(filter => normalizeBrasilImportsFilter(filter.dim, filter.val));
+    .map(filter => normalizeBrasilImportsFilter(filter.dim, filter.val))
+    // "produtor = vinho tinto" is not a valid entity filter; it is the model
+    // mistaking a product/color description for the producer dimension.
+    .filter(filter => !(
+      ["produtor", "marca", "rotulo", "distribuidor"].includes(filter.dim)
+      && isGenericBrasilImportsWineDescriptor(filter.val)
+    ));
+  const ranksNcmCategory = [
+    raw.dimension,
+    ...(raw.dimensions ?? []),
+  ].some(dimension => normalizeDim(dimension, "market_brasil_imports", "ranking") === "descricao_ncm");
   const hasNcm = filters.some(filter => filter.dim === "descricao_ncm");
-  if (!hasNcm) {
+  // "share das categorias de vinhos" ranks the categories themselves; adding
+  // DESCRICAO_NCM=VINHOS would make that ranking circular and unusable.
+  if (!hasNcm && !ranksNcmCategory) {
     filters.push({ dim: "descricao_ncm", val: "VINHOS" });
   }
 
@@ -854,15 +930,22 @@ export function inferBrasilImportsImporterRankingIntent(question: string): RawMa
 }
 
 /**
- * "NCM" is the user-facing name for Brasil Importação's DESCRICAO_NCM
- * category. A bare "por NCM" asks to rank those categories; existing filters
- * (such as Portugal and TINTO) remain active through the normal follow-up
- * merge rather than being discarded.
+ * "NCM" and a generic "categoria" are user-facing names for Brasil
+ * Importação's DESCRICAO_NCM dimension. A bare category/share request asks to
+ * rank those categories; existing filters (such as Portugal and TINTO) remain
+ * active through the normal follow-up merge rather than being discarded.
  */
 export function inferBrasilImportsNcmRankingIntent(question: string): RawMarketQueryIntent | null {
   const normalized = question.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  if (!/\b(?:ncm|categoria\s+ncm)\b/.test(normalized)) return null;
-  if (!/\b(?:qual(?:is)?|principal|principais|maior(?:es)?|ranking|top|por)\b/.test(normalized)) return null;
+  const mentionsNcm = /\b(?:ncm|categoria\s+ncm)\b/.test(normalized);
+  const mentionsGenericCategory = /\bcategorias?\b/.test(normalized)
+    && !/\b(?:segmento|faixa|preco|precos)\b/.test(normalized);
+  const isBareCategoryChoice = /^(?:ncm|categoria\s+ncm|categorias?)\s*[?.!]*$/.test(normalized.trim());
+  if (!mentionsNcm && !mentionsGenericCategory) return null;
+  if (
+    !isBareCategoryChoice
+    && !/\b(?:qual(?:is)?|principal|principais|maior(?:es)?|ranking|top|por|share|participa[cç][aã]o)\b/.test(normalized)
+  ) return null;
   const explicitType = normalized.match(/\b(tinto|branco|rose)\b/);
   const filters = explicitType
     ? [{ dim: "tipo", val: explicitType[1].toUpperCase() }]
@@ -1358,7 +1441,7 @@ REGRAS:
 3. action="clarify" se não for possível determinar com segurança o que ranquear, se houver conflito ou ambiguidade.
 4. Para ranking, retorne dimensions como a lista ORDENADA de todas as dimensões pedidas e mantenha dimension igual ao primeiro item dessa lista por compatibilidade. Não trunque a lista: o servidor aplica o limite de seis e pede esclarecimento quando necessário. Todas as dimensões compartilham os mesmos filtros. Nunca transforme uma dimensão solicitada em filtro. Nunca descarte um filtro. Exemplo: "quais os NCM de Chianti e detalhe as marcas e distribuidores de vinhos tintos" → dimensions=["descricao_ncm","marca","distribuidor"], filters=[{dim:"pais_origem",val:"ITÁLIA"},{dim:"doc",val:"CHIANTI"},{dim:"tipo",val:"TINTO"}].
 5. Em follow-up curto, preserve os filtros e a dimensão confirmados (ou todas as dimensões, se forem múltiplas) na conversa anterior; altere apenas o que o usuário modificar explicitamente. Uma pergunta que inicia um novo assunto ("Quais são os principais produtores do Chile?") começa um novo recorte mesmo sem dizer "nova consulta". "No geral" ou "sem filtro" limpa os filtros.
-6. Brasil Importação: marca = dimension "marca" (grupo comercial/produtor); rótulo/vinho/label = dimension "rotulo" (nome do produto); produtor/fabricante/vinícola/bodega/Catena Zapata = filtro "produtor"; importador brasileiro = "distribuidor".
+6. Brasil Importação: marca/rótulo/vinho/label = dimension "rotulo" (nome comercial do produto); produtor/fabricante/vinícola/bodega/Catena Zapata = filtro "produtor"; importador brasileiro = "distribuidor".
 7. Bases EXP_: produtor/vinícola é "exportador". Bases IMP_: produtor estrangeiro é "fornecedor" e empresa compradora local é "importador".
 8. País mencionado dentro do recorte é "pais_origem" em importações e "pais_destino" em exportações.
 9. Liste em unsupported_filters qualquer critério que não esteja em DIMENSÕES CANÔNICAS SUPORTADAS.

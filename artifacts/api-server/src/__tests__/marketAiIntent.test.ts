@@ -94,6 +94,39 @@ describe("validateMarketQueryIntent", () => {
     expect(merged.filters).toEqual([{ dim: "pais_origem", val: "PORTUGAL" }]);
   });
 
+  it("treats category-share wording as an executable NCM ranking", () => {
+    const intent = inferBrasilImportsNcmRankingIntent("Quais são o share das categorias?");
+    expect(intent).toMatchObject({
+      action: "ranking",
+      dimension: "descricao_ncm",
+      rank_by: "value",
+      follow_up: true,
+    });
+
+    const categoriesOfWine = inferBrasilImportsNcmRankingIntent(
+      "Qual o share das categorias de vinhos?",
+    );
+    const withoutCircularWineFilter = enforceBrasilImportsWineCategoryAndColorIntent(
+      categoriesOfWine!,
+      "Qual o share das categorias de vinhos?",
+    );
+    expect(withoutCircularWineFilter.filters).toEqual([]);
+    expect(validateMarketQueryIntent(withoutCircularWineFilter, "market_brasil_imports"))
+      .toMatchObject({ status: "ready", intent: { dimension: "descricao_ncm", rank_by: "value" } });
+  });
+
+  it("uses a bare NCM reply to recover from an earlier category clarification", () => {
+    const recoveryIntent = inferBrasilImportsNcmRankingIntent("NCM");
+    expect(recoveryIntent).toMatchObject({
+      action: "ranking",
+      dimension: "descricao_ncm",
+      rank_by: "value",
+      follow_up: true,
+    });
+    expect(validateMarketQueryIntent(recoveryIntent!, "market_brasil_imports"))
+      .toMatchObject({ status: "ready", intent: { dimension: "descricao_ncm", rank_by: "value" } });
+  });
+
   it("allows entity rankings by market share of volume", () => {
     for (const dimension of ["distribuidor", "produtor", "rotulo"] as const) {
       expect(validateMarketQueryIntent(ranking({
@@ -121,6 +154,47 @@ describe("validateMarketQueryIntent", () => {
       status: "ready",
       intent: { filters: [{ dim: "tipo", val: "BRANCO" }] },
     });
+  });
+
+  it("ranks commercial brands as labels and removes a generic wine descriptor from entity filters", () => {
+    const question = "Quais as top 10 marcas de vinho tinto?";
+    const mistakenModelIntent = ranking({
+      dimension: "produtor",
+      filters: [{ dim: "produtor", val: "vinho tinto" }],
+    });
+    const corrected = enforceBrasilImportsWineCategoryAndColorIntent(
+      enforceBrasilImportsBrandRankingIntent(mistakenModelIntent, question),
+      question,
+    );
+
+    expect(corrected).toMatchObject({
+      dimension: "rotulo",
+      dimensions: ["rotulo"],
+      filters: [
+        { dim: "tipo", val: "TINTO" },
+        { dim: "descricao_ncm", val: "VINHOS" },
+      ],
+    });
+    expect(validateMarketQueryIntent(corrected, "market_brasil_imports"))
+      .toMatchObject({ status: "ready", intent: { dimension: "rotulo" } });
+  });
+
+  it("does not send a label ranking to an invented producer named vinho tinto", () => {
+    const question = "Quais são os principais rótulos de vinho tinto?";
+    const corrected = enforceBrasilImportsWineCategoryAndColorIntent(
+      ranking({
+        dimension: "rotulo",
+        filters: [{ dim: "produtor", val: "vinho tinto" }],
+      }),
+      question,
+    );
+
+    expect(corrected.filters).toEqual([
+      { dim: "descricao_ncm", val: "VINHOS" },
+      { dim: "tipo", val: "TINTO" },
+    ]);
+    expect(validateMarketQueryIntent(corrected, "market_brasil_imports"))
+      .toMatchObject({ status: "ready", intent: { dimension: "rotulo" } });
   });
 
   it("keeps champagne in NCM and moves misplaced white-wine wording to tipo", () => {
@@ -366,7 +440,7 @@ describe("validateMarketQueryIntent", () => {
       filters: [{ dim: "subregiao", val: "CHABLIS" }],
     }), "marcas, branco, chablis");
     expect(result).toMatchObject({
-      dimension: "produtor",
+      dimension: "rotulo",
       filters: [
         { dim: "subregiao", val: "CHABLIS" },
         { dim: "tipo", val: "BRANCO" },
@@ -546,7 +620,7 @@ describe("validateMarketQueryIntent", () => {
       "Quais as top 10 marcas de vinho tinto?",
     );
     expect(corrected).toMatchObject({
-      dimension: "produtor",
+      dimension: "rotulo",
       filters: [{ dim: "tipo", val: "TINTO" }],
     });
   });
@@ -711,6 +785,44 @@ describe("deterministic follow-up merging", () => {
     preco_min_usd: 53,
     preco_max_usd: 61,
   };
+
+  it("turns labels of a named producer into a label ranking inside the prior producer scope", () => {
+    const producerScope: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: [{ dim: "pais_origem", val: "ARGENTINA" }],
+      rank_by: "value",
+      top_n: 15,
+    };
+    // This reproduces the model mistake that previously caused the circular
+    // "item ranqueado também foi usado como filtro" clarification.
+    const modelMistake = ranking({
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: [{ dim: "produtor", val: "Millan" }],
+      ano: null,
+    });
+
+    const merged = mergeMarketQueryIntentWithPrevious(
+      modelMistake,
+      producerScope,
+      "quais os rótulos de Millan em 2025?",
+      "market_brasil_imports",
+    );
+
+    expect(merged).toMatchObject({
+      dimension: "rotulo",
+      dimensions: ["rotulo"],
+      ano: 2025,
+      filters: [
+        { dim: "pais_origem", val: "ARGENTINA" },
+        { dim: "produtor", val: "Millan" },
+      ],
+    });
+    expect(validateMarketQueryIntent(merged, "market_brasil_imports"))
+      .toMatchObject({ status: "ready", intent: { dimension: "rotulo", ano: 2025 } });
+  });
 
   it("keeps every validated filter in an annual-evolution follow-up", () => {
     const scoped = inheritValidatedTimeSeriesScope(

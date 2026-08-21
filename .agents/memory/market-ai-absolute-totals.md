@@ -14,3 +14,15 @@ Totais e crescimento calculados a partir deles só podem ser consultados para di
 **Why:** filtrar o texto final não é suficiente: dados confidenciais enviados como resultado de ferramenta já ficam disponíveis para o modelo.
 
 **How to apply:** aplique a autorização da dimensão no servidor antes de chamar qualquer agregação, inclusive atalhos que somam linhas diretamente, e preserve o mesmo recorte de período, meses e preço.
+
+Séries anuais de preço médio de mercado devem calcular `soma(FOB) ÷ soma(C9L)` por ano diretamente das linhas-fonte; nunca usar a ausência de um ranking como evidência de ausência de importações.
+
+**Why:** preço médio não é uma dimensão de ranking. Um ranking vazio pode refletir uma dimensão inválida, um filtro de produto incompatível ou paginação — não a inexistência de dados financeiros.
+
+**How to apply:** trate produtos selecionados com a mesma correspondência parcial usada pela interface e mantenha o período anual solicitado. Retorne a série já calculada, sem pedir que o modelo interprete ou recalcule os números.
+
+Para séries anuais extensas, agregue por ano no banco; não aplique um único limite de paginação ao conjunto de vários anos.
+
+**Why:** o limite protege a API, mas uma base grande continua sendo dado válido e não deve virar uma falsa indisponibilidade.
+
+**How to apply:** use a agregação exata de FOB e C9L para cada ano e deixe a leitura paginada por ano apenas como compatibilidade para ambientes sem a RPC.
