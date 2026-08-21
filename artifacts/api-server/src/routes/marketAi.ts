@@ -41,6 +41,7 @@ import {
   buildValidatedToolArgsForEachDimension,
   enforceBrasilImportsBrandRankingIntent,
   enforceBrasilImportsWineCategoryAndColorIntent,
+  enforceExportArgentinaTypeQuestionFilter,
   inferBrasilImportsColorFollowUpIntent,
   inferBrasilImportsChampagneRankingIntent,
   inferBrasilImportsImporterRankingIntent,
@@ -56,6 +57,7 @@ import {
   normalizeIntentDimensionForRpc,
   normalizeStructuredPeriodFilters,
   normalizeBrasilImportsFilter,
+  normalizeMarketFilterForTable,
   normalizeMarketProductSelection,
   parseStoredValidatedRankingIntent,
   normalizeBrasilImportsTypeFilterValue,
@@ -995,11 +997,11 @@ export function buildDedicatedCountrySystemPrompt(filtros: SessionFiltros, paret
     EXP_ARGENTINA: `"Nesta base (Exportação Argentina) tenho acesso a:
 • **Exportador** — empresa argentina que exporta (ex: Catena Zapata, Achaval Ferrer, Norton)
 • **País de destino** — para onde o vinho foi exportado
-• **Tipo de vinho** — TINTO | BRANCO | ROSÉ | ESPUMANTE
+• **Tipo de produto** — WINE (vinho) | SPARKLING (espumante) | BULK (a granel)
 • **Segmento de preço** — faixa de preço FOB (USD/C9L)
 • **Formato de garrafa** — em litros (0.750 = 750 ml; 1.5 = magnum; etc.)
 Métricas: valor FOB (US$), volume (caixas 9L), preço médio (USD/C9L).
-Não tenho dados de marca/rótulo individual ou região vinícola."`,
+Não tenho dados de marca/rótulo individual ou região vinícola. Os filtros em português são convertidos automaticamente para os valores da coluna física: vinho → WINE, espumante → SPARKLING, a granel → BULK."`,
 
     EXP_CHILE: `"Nesta base (Exportação Chile) tenho acesso a:
 • **Exportador** — empresa chilena que exporta (ex: Concha y Toro, Santa Rita, Viña San Pedro)
@@ -2209,9 +2211,7 @@ async function dispatchTool(
         .slice(0, getMarketQueryFilterLimit(tableName))
         .map(filter => {
           const dim = normalizeIntentDimensionForRpc(filter.dim, tableName);
-          const normalized = tableName === "market_brasil_imports"
-            ? normalizeBrasilImportsFilter(dim, filter.val)
-            : { dim, val: filter.val };
+          const normalized = normalizeMarketFilterForTable(tableName, dim, filter.val);
           return {
             dim: normalized.dim,
             val: normalized.dim === "rotulo"
@@ -2558,9 +2558,7 @@ async function queryDedicatedTimeSeries(
     const initialDim = normalizeIntentDimensionForRpc(String(filter?.dim ?? ""), tableName);
     const initialVal = String(filter?.val ?? "").trim();
     if (!initialDim || !initialVal) return;
-    const normalized = isBrasil
-      ? normalizeBrasilImportsFilter(initialDim, initialVal)
-      : { dim: initialDim, val: initialVal };
+    const normalized = normalizeMarketFilterForTable(tableName, initialDim, initialVal);
     const filterDim = normalized.dim;
     const normalizedValue = filterDim === "rotulo"
       ? normalizeBrasilImportsLabelAlias(normalized.val)
@@ -5849,6 +5847,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           }
         }
         rawIntent = normalizeStructuredPeriodFilters(rawIntent);
+        if (tableName === "EXP_ARGENTINA") {
+          rawIntent = enforceExportArgentinaTypeQuestionFilter(rawIntent, question);
+        }
         const sendGeographyChoice = async (
           options: BrasilImportsGeographyChoice[],
           answer: string,

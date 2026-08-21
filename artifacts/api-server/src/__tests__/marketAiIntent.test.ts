@@ -4,6 +4,7 @@ import {
   buildValidatedToolArgsForEachDimension,
   enforceBrasilImportsBrandRankingIntent,
   enforceBrasilImportsWineCategoryAndColorIntent,
+  enforceExportArgentinaTypeQuestionFilter,
   inferBrasilImportsChampagneRankingIntent,
   inferBrasilImportsColorFollowUpIntent,
   inferBrasilImportsPortfolioIntent,
@@ -22,7 +23,10 @@ import {
   normalizeIntentDimensionForRpc,
   normalizeStructuredPeriodFilters,
   normalizeBrasilImportsFilter,
+  normalizeExportArgentinaTypeFilterValue,
+  normalizeMarketFilterForTable,
   normalizeBrasilImportsTypeFilterValue,
+  inferExportArgentinaTypeQuestionFilter,
   parseStoredValidatedRankingIntent,
   shouldInheritValidatedScopeForTemporalQuery,
   validateMarketQueryIntent,
@@ -154,6 +158,109 @@ describe("validateMarketQueryIntent", () => {
       status: "ready",
       intent: { filters: [{ dim: "tipo", val: "BRANCO" }] },
     });
+  });
+
+  it("maps Brasil Imports business vocabulary to the executable dimensions", () => {
+    const aliases: Array<[string, string]> = [
+      ["classificação fiscal", "descricao_ncm"],
+      ["país de procedência", "pais_origem"],
+      ["continente de origem", "continente"],
+      ["litro/garrafa", "formato_garrafa"],
+      ["tamanho da garrafa", "formato_garrafa"],
+      ["capacidade", "formato_garrafa"],
+      ["embalagem", "formato_garrafa"],
+      ["segmentação FOB", "segmento"],
+      ["faixas de preço", "segmento"],
+      ["clusterização de preço", "segmento"],
+      ["casta", "uva"],
+      ["variedade", "uva"],
+      ["espécie", "uva"],
+      ["cor", "tipo"],
+      ["tonalidade", "tipo"],
+      ["marca completa", "rotulo"],
+      ["etiqueta", "rotulo"],
+      ["SKU", "rotulo"],
+      ["marca relatório", "produtor"],
+      ["exportador", "produtor"],
+      ["fornecedor", "produtor"],
+      ["provável distribuidor", "distribuidor"],
+      ["vendedor", "distribuidor"],
+      ["tipo de cliente", "distribuicao"],
+      ["terroir", "regiao"],
+      ["território", "regiao"],
+      ["localidade", "regiao"],
+      ["tipos de vinho", "doc"],
+      ["subregioa", "doc"],
+    ];
+
+    for (const [alias, dimension] of aliases) {
+      expect(validateMarketQueryIntent(ranking({ dimension: alias }), "market_brasil_imports"))
+        .toMatchObject({ status: "ready", intent: { dimension } });
+    }
+
+    expect(validateMarketQueryIntent(ranking({
+      dimension: "rótulo",
+      filters: [{ dim: "procedência", val: "ITÁLIA" }],
+    }), "market_brasil_imports")).toMatchObject({
+      status: "ready",
+      intent: { filters: [{ dim: "pais_origem", val: "ITÁLIA" }] },
+    });
+    expect(buildIntentInterpreterPrompt("market_brasil_imports")).toContain("ticket médio");
+  });
+
+  it("normalizes Portuguese product types to Argentina Export values", () => {
+    expect(normalizeExportArgentinaTypeFilterValue("vinho")).toBe("WINE");
+    expect(normalizeExportArgentinaTypeFilterValue("espumantes")).toBe("SPARKLING");
+    expect(normalizeExportArgentinaTypeFilterValue("vinho a granel")).toBe("BULK");
+    expect(normalizeExportArgentinaTypeFilterValue("bulk")).toBe("BULK");
+
+    expect(normalizeMarketFilterForTable("EXP_ARGENTINA", "tipo", "espumante")).toEqual({
+      dim: "tipo",
+      val: "SPARKLING",
+    });
+
+    const result = validateMarketQueryIntent(ranking({
+      dimension: "pais_destino",
+      filters: [{ dim: "tipo", val: "vinho" }],
+    }), "EXP_ARGENTINA");
+    expect(result).toMatchObject({
+      status: "ready",
+      intent: { filters: [{ dim: "tipo", val: "WINE" }] },
+    });
+  });
+
+  it("recognizes Argentina Export type aliases in every supported user language", () => {
+    expect(inferExportArgentinaTypeQuestionFilter("exportações de vinho")).toEqual({ dim: "tipo", val: "WINE" });
+    expect(inferExportArgentinaTypeQuestionFilter("exportaciones de vino")).toEqual({ dim: "tipo", val: "WINE" });
+    expect(inferExportArgentinaTypeQuestionFilter("wine exports")).toEqual({ dim: "tipo", val: "WINE" });
+    expect(inferExportArgentinaTypeQuestionFilter("exportations de vin")).toEqual({ dim: "tipo", val: "WINE" });
+    expect(inferExportArgentinaTypeQuestionFilter("esportazioni di vino")).toEqual({ dim: "tipo", val: "WINE" });
+    expect(inferExportArgentinaTypeQuestionFilter("destinos de espumantes")).toEqual({ dim: "tipo", val: "SPARKLING" });
+    expect(inferExportArgentinaTypeQuestionFilter("destinations du vin mousseux")).toEqual({ dim: "tipo", val: "SPARKLING" });
+    expect(inferExportArgentinaTypeQuestionFilter("exportações de vinho a granel")).toEqual({ dim: "tipo", val: "BULK" });
+    expect(inferExportArgentinaTypeQuestionFilter("esportazioni di vino sfuso")).toEqual({ dim: "tipo", val: "BULK" });
+  });
+
+  it("adds an explicit Argentina product type as a query filter, not only as prose", () => {
+    const raw = ranking({ dimension: "pais_destino", filters: [] });
+    const enforced = enforceExportArgentinaTypeQuestionFilter(
+      raw,
+      "What are the main destinations for sparkling wine?",
+    );
+    expect(enforced.filters).toEqual([{ dim: "tipo", val: "SPARKLING" }]);
+    expect(validateMarketQueryIntent(enforced, "EXP_ARGENTINA")).toMatchObject({
+      status: "ready",
+      intent: {
+        dimension: "pais_destino",
+        filters: [{ dim: "tipo", val: "SPARKLING" }],
+      },
+    });
+
+    const typeRanking = enforceExportArgentinaTypeQuestionFilter(
+      ranking({ dimension: "tipo", filters: [] }),
+      "Quais são os tipos exportados pela Argentina?",
+    );
+    expect(typeRanking.filters).toEqual([]);
   });
 
   it("ranks commercial brands as labels and removes a generic wine descriptor from entity filters", () => {

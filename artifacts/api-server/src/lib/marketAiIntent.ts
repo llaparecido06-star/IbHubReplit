@@ -140,6 +140,97 @@ export function normalizeBrasilImportsFilter(
   return { dim, val: value };
 }
 
+/**
+ * EXP_ARGENTINA stores the product type in English. Keep Portuguese user
+ * wording executable without changing the physical values used by the RPC.
+ */
+export function normalizeExportArgentinaTypeFilterValue(value: string): string {
+  const normalized = value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+
+  if (/^(?:vinho|vinhos|vino|vinos|wine|wines|vin|vins)$/.test(normalized)) return "WINE";
+  if (/^(?:espumante|espumantes|espumoso|espumosos|sparkling(?: wine)?|vin mousseux|vin effervescent|spumante|spumanti)$/.test(normalized)) return "SPARKLING";
+  if (/^(?:bulk(?: wine)?|(?:(?:vinho|vinhos|vino|vinos|wine|wines|vin|vins)\s+)?(?:(?:a\s+)?granel|(?:en\s+)?vrac|sfuso))$/.test(normalized)) return "BULK";
+  return value.trim();
+}
+
+/**
+ * Finds one explicit Argentina Export product type in the user's wording.
+ * The aliases intentionally span supported languages because a user's app
+ * locale and the language of an individual market question can differ.
+ */
+export function inferExportArgentinaTypeQuestionFilter(question: string): MarketIntentFilter | null {
+  const normalized = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+  if (!normalized) return null;
+
+  const hasSparkling = /\b(?:espumantes?|espumosos?|sparkling(?:\s+wines?)?|vins?\s+(?:mousseux|effervescents?)|spumanti?)\b/.test(normalized);
+  const hasBulk = /\b(?:bulk(?:\s+wines?)?|(?:(?:vinhos?|vinos?|wines?|vins?)\s+)?(?:(?:a\s+)?granel|(?:en\s+)?vrac|sfuso))\b/.test(normalized);
+  const withoutSpecificTypes = normalized
+    .replace(/\b(?:espumantes?|espumosos?|sparkling(?:\s+wines?)?|vins?\s+(?:mousseux|effervescents?)|spumanti?)\b/g, " ")
+    .replace(/\b(?:bulk(?:\s+wines?)?|(?:(?:vinhos?|vinos?|wines?|vins?)\s+)?(?:(?:a\s+)?granel|(?:en\s+)?vrac|sfuso))\b/g, " ");
+  const hasWine = /\b(?:vinhos?|vinos?|wines?|vins?)\b/.test(withoutSpecificTypes);
+  const matched = [
+    hasWine ? "WINE" : null,
+    hasSparkling ? "SPARKLING" : null,
+    hasBulk ? "BULK" : null,
+  ].filter((value): value is "WINE" | "SPARKLING" | "BULK" => value !== null);
+
+  // Multiple values normally mean that the user wants a comparison/list of
+  // types, not a filter for an arbitrary one of them.
+  return matched.length === 1 ? { dim: "tipo", val: matched[0] } : null;
+}
+
+/**
+ * The model can leave an explicit type in prose rather than return it as a
+ * filter. Repair that intent before scope merging so it becomes a real query
+ * constraint in every supported language.
+ */
+export function enforceExportArgentinaTypeQuestionFilter(
+  raw: RawMarketQueryIntent,
+  question: string,
+): RawMarketQueryIntent {
+  if (raw.action !== "ranking") return raw;
+  const typeFilter = inferExportArgentinaTypeQuestionFilter(question);
+  if (!typeFilter) return raw;
+  const dimensions = requestedDimensions(raw)
+    .map(dimension => normalizeDim(dimension, "EXP_ARGENTINA", "ranking"));
+  // A ranking of the tipo dimension itself must compare all types. Applying
+  // tipo as a filter there would be circular and report a meaningless 100%.
+  if (dimensions.includes("tipo")) return raw;
+  if ((raw.filters ?? []).some(filter =>
+    normalizeDim(filter?.dim, "EXP_ARGENTINA", "filter") === "tipo",
+  )) return raw;
+
+  return {
+    ...raw,
+    filters: [...(raw.filters ?? []), typeFilter],
+    clear_filters: false,
+  };
+}
+
+export function normalizeMarketFilterForTable(
+  tableName: string,
+  dim: string,
+  value: string,
+): MarketIntentFilter {
+  if (tableName === "market_brasil_imports") {
+    return normalizeBrasilImportsFilter(dim, value);
+  }
+  if (tableName === "EXP_ARGENTINA" && dim === "tipo") {
+    return { dim, val: normalizeExportArgentinaTypeFilterValue(value) };
+  }
+  return { dim, val: value };
+}
+
 const LABELS: Record<string, Record<string, string>> = {
   pt: {
     rotulo: "rótulos", produtor: "produtores", distribuidor: "distribuidores",
@@ -295,7 +386,8 @@ function tooManyFiltersMessage(copy: (typeof COPY)[keyof typeof COPY], limit: nu
 function normalizeDim(raw: unknown, tableName: string, kind: "ranking" | "filter"): string {
   let dim = String(raw ?? "").trim().toLowerCase()
     .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-    .replace(/[\s-]+/g, "_");
+    .replace(/[^\p{L}\p{N}]+/gu, "_")
+    .replace(/^_+|_+$/g, "");
 
   const aliases: Record<string, string> = {
     label: "rotulo",
@@ -331,6 +423,43 @@ function normalizeDim(raw: unknown, tableName: string, kind: "ranking" | "filter
   }
 
   if (tableName === "market_brasil_imports") {
+    const brasilImportsAliases: Record<string, string> = {
+      classificacao_fiscal: "descricao_ncm",
+      categoria_fiscal: "descricao_ncm",
+      pais_de_procedencia: "pais_origem",
+      procedencia: "pais_origem",
+      continente_de_origem: "continente",
+      litro_garrafa: "formato_garrafa",
+      litros_garrafa: "formato_garrafa",
+      tamanho_da_garrafa: "formato_garrafa",
+      capacidade: "formato_garrafa",
+      embalagem: "formato_garrafa",
+      segmentacao_fob: "segmento",
+      segmentacao_de_preco: "segmento",
+      faixa_de_preco: "segmento",
+      faixas_de_preco: "segmento",
+      clusterizacao_de_preco: "segmento",
+      casta: "uva",
+      variedade: "uva",
+      especie: "uva",
+      cor: "tipo",
+      tonalidade: "tipo",
+      marca_completa: "rotulo",
+      etiqueta: "rotulo",
+      sku: "rotulo",
+      marca_relatorio: "produtor",
+      exportador: "produtor",
+      fornecedor: "produtor",
+      provavel_distribuidor: "distribuidor",
+      vendedor: "distribuidor",
+      tipo_de_cliente: "distribuicao",
+      terroir: "regiao",
+      territorio: "regiao",
+      localidade: "regiao",
+      tipos_de_vinho: "doc",
+      subregioa: "doc",
+    };
+    dim = brasilImportsAliases[dim] ?? dim;
     if (dim === "marca") return "produtor";
     if (dim === "importador") return "distribuidor";
     if (dim === "produto") return "descricao_ncm";
@@ -617,7 +746,7 @@ function inferMetricOnlyRankingFollowUp(
     .replace(/[?.!]+$/g, "");
   const metric = /^(?:e\s+)?(?:em|por)\s+(?:volume|c9l|cx9l|caixas?\s+(?:de\s+)?9\s*litros?)$/.test(normalized)
     ? "volume"
-    : /^(?:e\s+)?(?:em|por)\s+(?:valor|faturamento|fob)$/.test(normalized)
+    : /^(?:e\s+)?(?:em|por)\s+(?:valor|faturamento|fob|custo)$/.test(normalized)
       ? "value"
       : null;
   if (!metric) return null;
@@ -1320,8 +1449,8 @@ export function validateMarketQueryIntent(
   for (const filter of rawFilters) {
     const normalizedDim = normalizeDim(filter?.dim, tableName, "filter");
     const rawVal = String(filter?.val ?? "").trim();
-    const normalizedFilter = tableName === "market_brasil_imports" && normalizedDim
-      ? normalizeBrasilImportsFilter(normalizedDim, rawVal)
+    const normalizedFilter = normalizedDim
+      ? normalizeMarketFilterForTable(tableName, normalizedDim, rawVal)
       : { dim: normalizedDim, val: rawVal };
     const dim = normalizedFilter.dim;
     const val = normalizedFilter.val;
@@ -1503,6 +1632,12 @@ export function buildIntentInterpreterPrompt(tableName: string, lang = "pt"): st
     : tableName === "wine_imports"
       ? "17. Esta base não tem preço nem volume. Uma faixa numérica de preço deve usar action=\"clarify\" e unsupported_filters=[\"faixa exata de preço\"]; nunca responda com um ranking mais amplo."
       : "";
+  const argentinaTypeRule = tableName === "EXP_ARGENTINA"
+    ? '18. EXP_ARGENTINA: a coluna tipo usa somente WINE, SPARKLING e BULK. Quando a pergunta nomear exatamente um deles, inclua filters=[{dim:"tipo",val:"..."}], independentemente do idioma: vinho/vino/wine/vin → WINE; espumante/espumoso/sparkling/vin mousseux/spumante → SPARKLING; a granel/granel/bulk/en vrac/sfuso → BULK. Não adicione esse filtro quando o usuário estiver pedindo um ranking geral da própria dimensão tipo.'
+    : "";
+  const brasilImportsVocabularyRule = tableName === "market_brasil_imports"
+    ? '18. Brasil Importação — vocabulário obrigatório: NCM/categoria/classificação fiscal → descricao_ncm; origem/país de procedência/procedência → pais_origem; tamanho da garrafa/capacidade/formato/embalagem → formato_garrafa; segmentação FOB/segmentação de preço/faixa de preço/clusterização de preço → segmento; casta/variedade/espécie → uva; cor/tonalidade → tipo; rótulo/etiqueta/SKU/marca completa → rotulo; produtor/marca/exportador/fornecedor/marca relatório → produtor; distribuidor/importador/vendedor/provável distribuidor → distribuidor; canal/tipo de cliente → distribuicao; terroir/território/localidade → regiao; DOC/sub-região/subregião/tipos de vinho → doc. FOB US$/valor/faturamento/custo usam rank_by="value"; preço médio/ticket médio/valor médio são a métrica USD/C9L, nunca uma dimensão ou filtro.'
+    : "";
   return `Você é a camada de interpretação e validação de consultas da IA de Mercado.
 Sua única tarefa é transformar a pergunta atual em intenção estruturada; não responda à pergunta e não invente dados.
 
@@ -1528,7 +1663,9 @@ REGRAS:
 14. clear_filters=true somente quando o usuário pedir explicitamente visão geral/sem filtros. clear_period=true somente quando pedir todos os períodos.
 15. remove_filter_dimensions lista dimensões que o usuário pediu explicitamente para retirar. Omitir um filtro nunca significa removê-lo.
 ${volumeUnitRule}
-${priceRangeRule}`;
+ ${priceRangeRule}
+ ${argentinaTypeRule}
+ ${brasilImportsVocabularyRule}`;
 }
 
 function previousDimensions(intent: ValidatedRankingIntent): string[] {
