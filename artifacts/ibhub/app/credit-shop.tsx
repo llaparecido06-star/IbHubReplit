@@ -19,8 +19,7 @@ import { getCanonicalWebBaseUrl } from "@/utils/canonicalUrl";
 import { guardedFetch } from "@/services/api/_shared";
 import { API_URL } from "@/constants/backendConfig";
 import { useTranslation } from "react-i18next";
-import { hasPlanAccess } from "@/utils/entitlement";
-import { PlanRequiredModal } from "@/components/PlanRequiredModal";
+import CreditPlanRequiredSheet from "@/components/CreditPlanRequiredSheet";
 
 interface CreditPackage {
   id: string;
@@ -39,7 +38,7 @@ export default function CreditShopScreen() {
   const colors = useColors();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { session, profile } = useAuth();
+  const { session } = useAuth();
   const { t } = useTranslation();
 
   const isIOS   = Platform.OS === "ios";
@@ -52,7 +51,7 @@ export default function CreditShopScreen() {
   const [loading, setLoading]     = useState(true);
   const [buying, setBuying]       = useState<string | null>(null);
   const [error, setError]         = useState<string | null>(null);
-  const [showPlanRequired, setShowPlanRequired] = useState(false);
+  const [planRequired, setPlanRequired] = useState(false);
 
   useEffect(() => {
     guardedFetch(`${apiUrl}/stripe/credit-packages`)
@@ -67,13 +66,18 @@ export default function CreditShopScreen() {
       Alert.alert(t("credit_shop.err_title"), t("credit_shop.err_session"));
       return;
     }
-    if (profile && !hasPlanAccess(profile)) {
-      setShowPlanRequired(true);
-      return;
-    }
     setBuying(pkg.id);
     setError(null);
     try {
+      const eligibilityRes = await guardedFetch(`${apiUrl}/stripe/credit-purchase-eligibility`, {
+        headers: { Authorization: `Bearer ${session.access_token}` },
+        cache: "no-store",
+      });
+      const eligibility = await eligibilityRes.json() as { eligible?: boolean };
+      if (!eligibilityRes.ok || !eligibility.eligible) {
+        setPlanRequired(true);
+        return;
+      }
       const res = await guardedFetch(`${apiUrl}/stripe/create-credit-checkout-session`, {
         method: "POST",
         headers: {
@@ -84,10 +88,37 @@ export default function CreditShopScreen() {
       });
       const data = await res.json() as { url?: string; error?: string; code?: string };
       if (!res.ok || !data.url) {
-        if (data.code === "PLAN_REQUIRED") {
-          setShowPlanRequired(true);
-          return;
-        }
+        if (data.code === "CREDIT_PURCHASE_REQUIRES_PLAN") setPlanRequired(true);
+        Alert.alert(t("credit_shop.err_title"), data.error ?? t("credit_shop.err_payment"));
+        return;
+      }
+      await WebBrowser.openAuthSessionAsync(data.url, `${webBase}/mercado`);
+    } catch {
+      Alert.alert(t("credit_shop.err_title"), t("credit_shop.err_process"));
+    } finally {
+      setBuying(null);
+    }
+  };
+
+  const handleChoosePlan = async (planId: string) => {
+    setPlanRequired(false);
+    if (isIOS) {
+      router.push({ pathname: "/subscription", params: { plan: planId } } as any);
+      return;
+    }
+    if (!session?.access_token) {
+      Alert.alert(t("credit_shop.err_title"), t("credit_shop.err_session"));
+      return;
+    }
+    setBuying(planId);
+    try {
+      const res = await guardedFetch(`${apiUrl}/stripe/create-checkout-session`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify({ plan: planId }),
+      });
+      const data = await res.json() as { url?: string; error?: string };
+      if (!res.ok || !data.url) {
         Alert.alert(t("credit_shop.err_title"), data.error ?? t("credit_shop.err_payment"));
         return;
       }
@@ -202,7 +233,11 @@ export default function CreditShopScreen() {
           </>
         )}
       </ScrollView>
-      <PlanRequiredModal visible={showPlanRequired} onClose={() => setShowPlanRequired(false)} />
+      <CreditPlanRequiredSheet
+        visible={planRequired}
+        onClose={() => setPlanRequired(false)}
+        onChoosePlan={handleChoosePlan}
+      />
     </View>
   );
 }

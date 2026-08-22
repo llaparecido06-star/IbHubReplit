@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { createClient } from "@supabase/supabase-js";
-import { resolveUserId } from "../lib/planCheck";
+import { getCreditPurchaseEligibility, resolveUserId } from "../lib/planCheck";
 import { addOneTimeIaCredits } from "../lib/creditUtils.js";
 
 const router = Router();
@@ -19,6 +19,34 @@ const PLAN_PRIORITY: Record<string, number> = {
   exclusivo: 2,
   premium:   1,
 };
+
+function isRevenueCatSubscriptionMarker(subscriptionId: string | null | undefined): boolean {
+  return !!subscriptionId?.startsWith("revenuecat:");
+}
+
+type RevenueCatEntitlement = {
+  expires_date: string | null;
+  product_identifier: string;
+};
+
+function getActiveRevenueCatPlan(entitlements: Record<string, RevenueCatEntitlement> | undefined): string {
+  const now = new Date();
+  let bestPlan = "gratuito";
+  let bestPriority = 0;
+
+  for (const [entId, ent] of Object.entries(entitlements ?? {})) {
+    const expires = ent.expires_date ? new Date(ent.expires_date) : null;
+    if (expires && expires <= now) continue;
+
+    const priority = PLAN_PRIORITY[entId] ?? 0;
+    if (priority > bestPriority) {
+      bestPriority = priority;
+      bestPlan = entId;
+    }
+  }
+
+  return bestPlan;
+}
 
 /**
  * POST /api/revenuecat/sync
@@ -51,41 +79,61 @@ router.post("/sync", async (req, res) => {
 
     const data = await rcRes.json() as {
       subscriber: {
-        entitlements: Record<string, { expires_date: string | null; product_identifier: string }>;
+        entitlements: Record<string, RevenueCatEntitlement>;
       };
     };
 
-    const now = new Date();
-    let bestPlan = "gratuito";
-    let bestPriority = 0;
-
-    for (const [entId, ent] of Object.entries(data.subscriber.entitlements)) {
-      // Check if entitlement is still active
-      const expires = ent.expires_date ? new Date(ent.expires_date) : null;
-      const isActive = !expires || expires > now;
-      if (!isActive) continue;
-
-      const priority = PLAN_PRIORITY[entId] ?? 0;
-      if (priority > bestPriority) {
-        bestPriority = priority;
-        bestPlan = entId;
-      }
-    }
-
-    // Update the user's plan in Supabase
-    const { error: updateError } = await supabaseAdmin
+    const bestPlan = getActiveRevenueCatPlan(data.subscriber.entitlements);
+    const { data: currentProfile, error: profileLookupError } = await supabaseAdmin
       .from("profiles")
-      .update({ plan: bestPlan })
-      .eq("id", userId);
-
-    if (updateError) {
-      req.log?.error({ error: updateError }, "Failed to update profile plan");
-      res.status(500).json({ error: "Failed to update subscription plan" });
+      .select("plan, stripe_subscription_id, stripe_subscription_status")
+      .eq("id", userId)
+      .maybeSingle();
+    if (profileLookupError) {
+      req.log?.error({ error: profileLookupError }, "Failed to load profile before RevenueCat sync");
+      res.status(500).json({ error: "Failed to load subscription state" });
       return;
     }
 
-    req.log?.info({ userId, plan: bestPlan }, "RevenueCat plan synced");
-    res.json({ plan: bestPlan });
+    const profile = currentProfile as {
+      plan?: string | null;
+      stripe_subscription_id?: string | null;
+      stripe_subscription_status?: string | null;
+    } | null;
+    const hasStripeSubscription = !isRevenueCatSubscriptionMarker(profile?.stripe_subscription_id)
+      && (profile?.stripe_subscription_status === "active" || profile?.stripe_subscription_status === "trialing");
+
+    if (bestPlan !== "gratuito" && !hasStripeSubscription) {
+      // Store a provider marker so an empty RevenueCat response can only
+      // revoke native state, never a valid Stripe subscription.
+      const { error: updateError } = await supabaseAdmin
+        .from("profiles")
+        .update({
+          plan: bestPlan,
+          stripe_subscription_id: `revenuecat:${bestPlan}`,
+          stripe_subscription_status: "active",
+        })
+        .eq("id", userId);
+      if (updateError) {
+        req.log?.error({ error: updateError }, "Failed to update profile plan");
+        res.status(500).json({ error: "Failed to update subscription plan" });
+        return;
+      }
+    } else if (bestPlan === "gratuito" && isRevenueCatSubscriptionMarker(profile?.stripe_subscription_id)) {
+      const { error: updateError } = await supabaseAdmin
+        .from("profiles")
+        .update({ plan: "gratuito", stripe_subscription_id: null, stripe_subscription_status: "canceled" })
+        .eq("id", userId);
+      if (updateError) {
+        req.log?.error({ error: updateError }, "Failed to update expired RevenueCat plan");
+        res.status(500).json({ error: "Failed to update subscription plan" });
+        return;
+      }
+    }
+
+    const effectivePlan = hasStripeSubscription ? profile?.plan ?? "gratuito" : bestPlan;
+    req.log?.info({ userId, plan: effectivePlan }, "RevenueCat plan synced");
+    res.json({ plan: effectivePlan });
   } catch (err) {
     req.log?.error({ err }, "RevenueCat sync error");
     res.status(500).json({ error: "Internal error during plan sync" });
@@ -149,9 +197,56 @@ router.post("/grant-credits", async (req, res) => {
 
     const data = await rcRes.json() as {
       subscriber: {
+        entitlements?: Record<string, RevenueCatEntitlement>;
         non_subscriptions?: Record<string, { id: string; purchase_date: string }[]>;
       };
     };
+
+    const revenueCatPlan = getActiveRevenueCatPlan(data.subscriber.entitlements);
+    const { data: currentProfile, error: profileLookupError } = await supabaseAdmin
+      .from("profiles")
+      .select("stripe_subscription_id, stripe_subscription_status")
+      .eq("id", userId)
+      .maybeSingle();
+    if (profileLookupError) {
+      req.log?.error({ error: profileLookupError }, "grant-credits: failed to load profile");
+      res.status(500).json({ error: "Falha ao consultar a assinatura" });
+      return;
+    }
+    const profile = currentProfile as {
+      stripe_subscription_id?: string | null;
+      stripe_subscription_status?: string | null;
+    } | null;
+    const hasStripeSubscription = !isRevenueCatSubscriptionMarker(profile?.stripe_subscription_id)
+      && (profile?.stripe_subscription_status === "active" || profile?.stripe_subscription_status === "trialing");
+
+    if (revenueCatPlan !== "gratuito" && !hasStripeSubscription) {
+      // Persist the verified iOS state, then apply the same central gate used
+      // by Stripe. Never replace an existing Stripe subscription identifier.
+      const { error: profileError } = await supabaseAdmin
+        .from("profiles")
+        .update({
+          plan: revenueCatPlan,
+          stripe_subscription_id: `revenuecat:${revenueCatPlan}`,
+          stripe_subscription_status: "active",
+        })
+        .eq("id", userId);
+      if (profileError) {
+        req.log?.error({ error: profileError }, "grant-credits: failed to sync verified RevenueCat plan");
+        res.status(500).json({ error: "Falha ao atualizar a assinatura" });
+        return;
+      }
+    }
+
+    const eligibility = await getCreditPurchaseEligibility(userId);
+    if (!eligibility.eligible) {
+      res.status(403).json({
+        error: "A compra de créditos adicionais exige um plano ativo.",
+        code: "CREDIT_PURCHASE_REQUIRES_PLAN",
+        reason: eligibility.reason,
+      });
+      return;
+    }
 
     const purchases = data.subscriber.non_subscriptions?.[productIdentifier] ?? [];
     // O transactionId enviado pelo cliente DEVE corresponder a uma compra real

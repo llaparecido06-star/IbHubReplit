@@ -2984,6 +2984,11 @@ const ptBR = {
     plan_required_title: "Escolha um plano para comprar créditos",
     plan_required_desc: "Os créditos adicionais são um complemento dos planos ibhub. Ative um plano para continuar com a compra.",
   },
+  credit_purchase_gate: {
+    title: "Assine um plano para comprar créditos",
+    description: "Créditos adicionais são exclusivos para contas com plano ativo. Escolha um plano pago para continuar.",
+    choose_plan: "Escolher plano",
+  },
   market_ai_credits: {
     title: "Créditos IA de Mercado",
     balance_title: "IA de Mercado",

@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import Stripe from "stripe";
 import { z } from "zod";
 import { applyPlanChangeToCredits, addOneTimeCredits, addOneTimeIaCredits } from "../lib/creditUtils.js";
-import { requireActivePlanForCreditPurchase } from "../lib/planCheck.js";
+import { getCreditPurchaseEligibility } from "../lib/planCheck.js";
 import { validateBody } from "../middlewares/validate.js";
 
 const router: IRouter = Router();
@@ -17,6 +17,42 @@ const supabaseAdmin = createClient(supabaseUrl, supabaseServiceRoleKey, {
 });
 const supabaseAnon = createClient(supabaseUrl, supabaseAnonKey);
 
+const LEGACY_STRIPE_PLAN_OPTIONS = [
+  { id: "exclusive", name: "Exclusive", envKey: "STRIPE_PRICE_EXCLUSIVE" },
+  { id: "business", name: "Business", envKey: "STRIPE_PRICE_BUSINESS" },
+  { id: "premium", name: "Premium", envKey: "STRIPE_PRICE_PREMIUM" },
+] as const;
+
+function getLegacyStripePlanOptions() {
+  return LEGACY_STRIPE_PLAN_OPTIONS
+    .map((plan, index) => ({
+      id: plan.id,
+      name: plan.name,
+      subtitle: "",
+      price_cents: 0,
+      sort_order: index,
+      stripe_price_id: process.env[plan.envKey],
+    }))
+    .filter((plan): plan is Omit<typeof plan, "stripe_price_id"> & { stripe_price_id: string } =>
+      typeof plan.stripe_price_id === "string" && plan.stripe_price_id.startsWith("price_"));
+}
+
+/**
+ * Checkout creation is only an early gate. A subscription can change while a
+ * payment is pending, so fulfillment must re-check immediately before balance
+ * mutation. We deliberately leave the paid session unfulfilled for support to
+ * resolve rather than granting a standalone credit entitlement.
+ */
+async function canFulfillCreditPurchase(userId: string, sessionId: string, log: Request["log"]): Promise<boolean> {
+  const eligibility = await getCreditPurchaseEligibility(userId);
+  if (eligibility.eligible) return true;
+  log.warn(
+    { sessionId, userId, reason: eligibility.reason },
+    "paid credit checkout not fulfilled because purchaser no longer has an eligible plan",
+  );
+  return false;
+}
+
 /** Fetch all plans that have a stripe_price_id set from the admin plan builder, returns map planId→priceId */
 async function fetchPlanPriceIds(): Promise<Map<string, string>> {
   const m = new Map<string, string>();
@@ -26,6 +62,12 @@ async function fetchPlanPriceIds(): Promise<Map<string, string>> {
     .not("stripe_price_id", "is", null);
   for (const row of (data ?? []) as { id: string; stripe_price_id: string | null }[]) {
     if (row.stripe_price_id) m.set(row.id, row.stripe_price_id);
+  }
+  // Older deployments store the three original plan prices in environment
+  // variables rather than in the plan builder. Keep them usable until the
+  // builder is populated, but never mix them with configured DB plans.
+  if (m.size === 0) {
+    for (const plan of getLegacyStripePlanOptions()) m.set(plan.id, plan.stripe_price_id);
   }
   return m;
 }
@@ -545,6 +587,31 @@ router.get("/stripe/credit-packages", async (_req: Request, res: Response) => {
   res.json(data ?? []);
 });
 
+// ─── GET /stripe/credit-purchase-eligibility ──────────────────────────────────
+// Clients use this immediately before offering a payment flow. The checkout
+// endpoint below repeats the same check, which remains the security boundary.
+router.get("/stripe/credit-purchase-eligibility", async (req: Request, res: Response) => {
+  const userId = await getUserId(req, res);
+  if (!userId) return;
+
+  // Subscription state can change immediately after checkout/webhooks; never
+  // serve a browser's stale entitlement or stale plan options here.
+  res.set("Cache-Control", "private, no-store");
+  const eligibility = await getCreditPurchaseEligibility(userId);
+  const { data, error } = await supabaseAdmin
+    .from("plans")
+    .select("id, name, subtitle, price_cents")
+    .eq("is_active", true)
+    .not("stripe_price_id", "is", null)
+    .order("sort_order", { ascending: true });
+  if (error) req.log.warn({ error }, "Unable to load paid plans for credit purchase eligibility");
+  const plans = !error && data && data.length > 0
+    ? data
+    : getLegacyStripePlanOptions().map(({ stripe_price_id: _stripePriceId, ...plan }) => plan);
+
+  res.json({ ...eligibility, plans });
+});
+
 // ─── POST /stripe/create-credit-checkout-session ──────────────────────────────
 const CreditCheckoutSchema = z.object({
   packageId:  z.string().min(1, "packageId é obrigatório"),
@@ -558,9 +625,21 @@ router.post(
   async (req: Request, res: Response) => {
   const userId = await getUserId(req, res);
   if (!userId) return;
-  if (!await requireActivePlanForCreditPurchase(res, userId)) return;
 
   const { packageId, successUrl, cancelUrl } = req.body as z.infer<typeof CreditCheckoutSchema>;
+
+  const eligibility = await getCreditPurchaseEligibility(userId);
+  if (!eligibility.eligible) {
+    const error = eligibility.reason === "past_due"
+      ? "Regularize o pagamento da sua assinatura antes de comprar créditos adicionais."
+      : "A compra de créditos adicionais exige um plano ativo.";
+    res.status(403).json({
+      error,
+      code: "CREDIT_PURCHASE_REQUIRES_PLAN",
+      reason: eligibility.reason,
+    });
+    return;
+  }
 
   if (!process.env.STRIPE_SECRET_KEY) {
     res.status(503).json({ error: "Pagamentos ainda não configurados. Contate o suporte." });
@@ -680,6 +759,8 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
             break;
           }
 
+          if (!await canFulfillCreditPurchase(userId, sess.id, req.log)) break;
+
           // Idempotency: insert the session ID; if it conflicts we've already credited this purchase
           const { data: inserted } = await supabaseAdmin
             .from("credit_purchase_log")
@@ -768,6 +849,8 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
         if (!userId) break;
 
         if (sess.metadata?.credit_package_id) {
+          if (!await canFulfillCreditPurchase(userId, sess.id, req.log)) break;
+
           const { data: inserted } = await supabaseAdmin
             .from("credit_purchase_log")
             .upsert(

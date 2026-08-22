@@ -5,6 +5,7 @@ const baseProfile: CallerProfile = {
   plan: "gratuito",
   is_admin: false,
   courtesy_until: null,
+  stripe_subscription_id: null,
   stripe_subscription_status: null,
   annual_plan: null,
   annual_plan_expires_at: null,

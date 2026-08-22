@@ -2857,6 +2857,11 @@ const fr = {
     plan_required_title: "Choisissez un forfait pour acheter des crédits",
     plan_required_desc: "Les crédits supplémentaires complètent les forfaits ibhub. Activez un forfait pour poursuivre votre achat.",
   },
+  credit_purchase_gate: {
+    title: "Abonnez-vous à un forfait pour acheter des crédits",
+    description: "Les crédits supplémentaires sont réservés aux comptes avec un forfait actif. Choisissez un forfait payant pour continuer.",
+    choose_plan: "Choisir un forfait",
+  },
   market_ai_credits: {
     title: "Crédits IA de marché",
     balance_title: "IA de marché",

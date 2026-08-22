@@ -21,8 +21,7 @@ import { guardedFetch } from "@/services/api/_shared";
 import { API_URL } from "@/constants/backendConfig";
 import { purchaseCreditPack } from "@/lib/revenuecat";
 import { useTranslation } from "react-i18next";
-import { hasPlanAccess } from "@/utils/entitlement";
-import { PlanRequiredModal } from "@/components/PlanRequiredModal";
+import CreditPlanRequiredSheet from "@/components/CreditPlanRequiredSheet";
 
 interface IaPackage {
   id: string;
@@ -54,7 +53,7 @@ function MarketAiCreditsScreenInner() {
   const colors  = useColors();
   const router  = useRouter();
   const insets  = useSafeAreaInsets();
-  const { session, profile } = useAuth();
+  const { session } = useAuth();
   const { t } = useTranslation();
 
   const isIOS   = Platform.OS === "ios";
@@ -68,7 +67,7 @@ function MarketAiCreditsScreenInner() {
   const [loading,   setLoading]   = useState(true);
   const [buying,    setBuying]    = useState<string | null>(null);
   const [error,     setError]     = useState<string | null>(null);
-  const [showPlanRequired, setShowPlanRequired] = useState(false);
+  const [planRequired, setPlanRequired] = useState(false);
 
   const load = useCallback(async () => {
     if (!session?.access_token) return;
@@ -96,13 +95,18 @@ function MarketAiCreditsScreenInner() {
       Alert.alert(t("market_ai_credits.err_title"), t("market_ai_credits.err_session"));
       return;
     }
-    if (profile && !hasPlanAccess(profile)) {
-      setShowPlanRequired(true);
-      return;
-    }
     setBuying(pkg.id);
     setError(null);
     try {
+      const eligibilityRes = await guardedFetch(`${apiUrl}/stripe/credit-purchase-eligibility`, {
+        headers: { Authorization: `Bearer ${session.access_token}` },
+        cache: "no-store",
+      });
+      const eligibility = await eligibilityRes.json() as { eligible?: boolean };
+      if (!eligibilityRes.ok || !eligibility.eligible) {
+        setPlanRequired(true);
+        return;
+      }
       if (isIOS) {
         // iOS: compra via RevenueCat (In-App Purchase consumível)
         const granted = await purchaseCreditPack(pkg.credits);
@@ -120,10 +124,7 @@ function MarketAiCreditsScreenInner() {
       });
       const data = await res.json() as { url?: string; error?: string; code?: string };
       if (!res.ok || !data.url) {
-        if (data.code === "PLAN_REQUIRED") {
-          setShowPlanRequired(true);
-          return;
-        }
+        if (data.code === "CREDIT_PURCHASE_REQUIRES_PLAN") setPlanRequired(true);
         Alert.alert(t("market_ai_credits.err_title"), data.error ?? t("market_ai_credits.err_payment"));
         return;
       }
@@ -134,6 +135,36 @@ function MarketAiCreditsScreenInner() {
       // Cancelamento do usuário no fluxo de compra não é um erro
       if (e?.userCancelled) return;
       Alert.alert(t("market_ai_credits.err_title"), e?.message ?? t("market_ai_credits.err_process"));
+    } finally {
+      setBuying(null);
+    }
+  };
+
+  const handleChoosePlan = async (planId: string) => {
+    setPlanRequired(false);
+    if (isIOS) {
+      router.push({ pathname: "/subscription", params: { plan: planId } } as any);
+      return;
+    }
+    if (!session?.access_token) {
+      Alert.alert(t("market_ai_credits.err_title"), t("market_ai_credits.err_session"));
+      return;
+    }
+    setBuying(planId);
+    try {
+      const res = await guardedFetch(`${apiUrl}/stripe/create-checkout-session`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify({ plan: planId }),
+      });
+      const data = await res.json() as { url?: string; error?: string };
+      if (!res.ok || !data.url) {
+        Alert.alert(t("market_ai_credits.err_title"), data.error ?? t("market_ai_credits.err_payment"));
+        return;
+      }
+      await WebBrowser.openAuthSessionAsync(data.url, `${webBase}/mercado`);
+    } catch {
+      Alert.alert(t("market_ai_credits.err_title"), t("market_ai_credits.err_process"));
     } finally {
       setBuying(null);
     }
@@ -251,7 +282,11 @@ function MarketAiCreditsScreenInner() {
           </Text>
         </View>
       </ScrollView>
-      <PlanRequiredModal visible={showPlanRequired} onClose={() => setShowPlanRequired(false)} />
+      <CreditPlanRequiredSheet
+        visible={planRequired}
+        onClose={() => setPlanRequired(false)}
+        onChoosePlan={handleChoosePlan}
+      />
     </View>
   );
 }

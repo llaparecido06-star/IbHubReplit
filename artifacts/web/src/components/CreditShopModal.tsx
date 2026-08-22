@@ -2,9 +2,8 @@ import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getCachedSession } from "@/lib/supabase";
 import { fmtBRL } from "@/lib/formatLocale";
-import { useAuth } from "@/context/AuthContext";
-import { hasPlanAccess } from "@/utils/entitlement";
-import { formatPlanPrice, usePlans } from "@/hooks/usePlans";
+import { usePlans, type DbPlan } from "@/hooks/usePlans";
+import { createCheckoutSession } from "@/services/stripe";
 
 const GOLD   = "#c9a84c";
 const NAVY   = "#0d1b2a";
@@ -27,15 +26,16 @@ interface Props {
 
 export function CreditShopModal({ onClose }: Props) {
   const { t, i18n } = useTranslation();
-  const { profile } = useAuth();
-  const { paidPlans, loading: plansLoading } = usePlans();
   const apiBase = (import.meta.env.VITE_API_URL as string | undefined) ?? `${window.location.origin}/api`;
   const [packages, setPackages] = useState<CreditPackage[]>([]);
   const [loading, setLoading]   = useState(true);
   const [buying, setBuying]     = useState<string | null>(null);
   const [error, setError]       = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
-  const [showPlanRequired, setShowPlanRequired] = useState(false);
+  const [planRequired, setPlanRequired] = useState(false);
+  const [subscribing, setSubscribing] = useState<string | null>(null);
+  const [upgradePlans, setUpgradePlans] = useState<DbPlan[] | null>(null);
+  const { paidPlans, loading: plansLoading } = usePlans();
 
   useEffect(() => {
     getCachedSession().then(session => {
@@ -59,17 +59,22 @@ export function CreditShopModal({ onClose }: Props) {
   const handleBuy = async () => {
     const pkg = packages.find(p => p.id === selected);
     if (!pkg) return;
-    if (profile && !hasPlanAccess(profile)) {
-      setError(null);
-      setShowPlanRequired(true);
-      return;
-    }
     setBuying(pkg.id);
     setError(null);
     try {
       const session = await getCachedSession();
       if (!session?.access_token) {
         setError(t("credit_shop_err_session"));
+        return;
+      }
+      const eligibilityRes = await fetch(`${apiBase}/stripe/credit-purchase-eligibility`, {
+        headers: { Authorization: `Bearer ${session.access_token}` },
+        cache: "no-store",
+      });
+      const eligibility = await eligibilityRes.json() as { eligible?: boolean; plans?: DbPlan[] };
+      if (!eligibilityRes.ok || !eligibility.eligible) {
+        setUpgradePlans(Array.isArray(eligibility.plans) ? eligibility.plans : []);
+        setPlanRequired(true);
         return;
       }
       const res = await fetch(`${apiBase}/stripe/create-credit-checkout-session`, {
@@ -82,10 +87,7 @@ export function CreditShopModal({ onClose }: Props) {
       });
       const data = await res.json() as { url?: string; error?: string; code?: string };
       if (!res.ok || !data.url) {
-        if (data.code === "PLAN_REQUIRED") {
-          setShowPlanRequired(true);
-          return;
-        }
+        if (data.code === "CREDIT_PURCHASE_REQUIRES_PLAN") setPlanRequired(true);
         setError(data.error ?? t("credit_shop_err_payment"));
         return;
       }
@@ -97,7 +99,26 @@ export function CreditShopModal({ onClose }: Props) {
     }
   };
 
+  const handleSubscribe = async (planId: string) => {
+    const session = await getCachedSession();
+    if (!session?.access_token) {
+      setError(t("credit_shop_err_session"));
+      return;
+    }
+    setSubscribing(planId);
+    setError(null);
+    try {
+      const { url } = await createCheckoutSession(session.access_token, planId);
+      window.location.href = url;
+    } catch {
+      setError(t("credit_shop_err_payment"));
+    } finally {
+      setSubscribing(null);
+    }
+  };
+
   const selectedPkg = packages.find(p => p.id === selected) ?? null;
+  const displayedUpgradePlans = upgradePlans ?? paidPlans;
 
   return (
     <div
@@ -115,44 +136,41 @@ export function CreditShopModal({ onClose }: Props) {
           <button onClick={onClose} style={{ background: "none", border: "none", fontSize: 22, cursor: "pointer", color: MUTED, lineHeight: 1, padding: 4 }}>×</button>
         </div>
 
-        {/* Package grid */}
+        {/* Package grid / plan requirement */}
         <div style={{ overflowY: "auto", padding: "20px 20px 0", flexGrow: 1 }}>
-          {showPlanRequired ? (
-            <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-              <div style={{ padding: "14px 16px", borderRadius: 12, backgroundColor: `${GOLD}12`, border: `1px solid ${GOLD}35` }}>
-                <div style={{ color: NAVY, fontSize: 15, fontWeight: 800 }}>{t("credit_shop_plan_required_title")}</div>
-                <p style={{ color: MUTED, fontSize: 13, lineHeight: 1.5, margin: "6px 0 0" }}>{t("credit_shop_plan_required_desc")}</p>
+          {planRequired ? (
+            <div>
+              <div style={{ padding: "16px", borderRadius: 12, backgroundColor: "#fff8e8", border: `1px solid ${GOLD}55`, marginBottom: 16 }}>
+                <div style={{ fontSize: 15, fontWeight: 900, color: NAVY }}>{t("credit_shop_plan_required_title")}</div>
+                <p style={{ margin: "7px 0 0", fontSize: 13, color: MUTED, lineHeight: 1.5 }}>{t("credit_shop_plan_required_desc")}</p>
               </div>
-              {plansLoading ? (
-                <div style={{ textAlign: "center", padding: "22px 0", color: MUTED, fontSize: 13 }}>{t("credit_shop_loading")}</div>
-              ) : paidPlans.length ? (
-                paidPlans.map(plan => {
-                  const price = formatPlanPrice(plan);
-                  return (
-                    <div key={plan.id} style={{ border: `1px solid ${BORDER}`, borderRadius: 12, padding: "14px 16px", display: "flex", alignItems: "center", gap: 14, backgroundColor: "#fff" }}>
-                      <div style={{ flex: 1 }}>
-                        <div style={{ color: NAVY, fontSize: 15, fontWeight: 800 }}>{plan.name}</div>
-                        <div style={{ color: MUTED, fontSize: 12, marginTop: 3 }}>{plan.subtitle}</div>
-                        <div style={{ color: GOLD, fontSize: 14, fontWeight: 800, marginTop: 8 }}>{price.main}{price.period}</div>
+              {plansLoading && upgradePlans === null ? (
+                <div style={{ textAlign: "center", padding: 24, color: MUTED, fontSize: 14 }}>{t("credit_shop_loading")}</div>
+              ) : (
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))", gap: 12 }}>
+                  {displayedUpgradePlans.map(plan => (
+                    <div key={plan.id} style={{ border: `1px solid ${BORDER}`, borderRadius: 12, padding: 14, backgroundColor: "#fafaf9" }}>
+                      <div style={{ fontSize: 14, fontWeight: 800, color: NAVY }}>{plan.name}</div>
+                      <div style={{ fontSize: 18, fontWeight: 900, color: NAVY, margin: "7px 0" }}>
+                        {plan.price_cents > 0
+                          ? <>R$ {(plan.price_cents / 100).toFixed(2).replace(".", ",")}<span style={{ color: MUTED, fontSize: 11, fontWeight: 600 }}>/mês</span></>
+                          : t("credit_shop_plan_price_checkout")}
                       </div>
+                      <p style={{ minHeight: 34, margin: "0 0 12px", fontSize: 11, lineHeight: 1.45, color: MUTED }}>{plan.subtitle}</p>
                       <button
-                        type="button"
-                        onClick={() => { window.location.href = `/assinar?plano=${encodeURIComponent(plan.id)}`; }}
-                        style={{ padding: "9px 12px", borderRadius: 8, border: "none", backgroundColor: GOLD, color: NAVY, fontSize: 12, fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap" }}
+                        onClick={() => handleSubscribe(plan.id)}
+                        disabled={subscribing !== null}
+                        style={{ width: "100%", padding: "9px 10px", borderRadius: 8, border: "none", backgroundColor: GOLD, color: NAVY, fontWeight: 800, cursor: subscribing ? "default" : "pointer", fontSize: 12 }}
                       >
-                        {t("credit_shop_plan_choose")}
+                        {subscribing === plan.id ? t("credit_shop_btn_buying") : t("credit_shop_plan_subscribe")}
                       </button>
                     </div>
-                  );
-                })
-              ) : (
-                <div style={{ padding: 14, borderRadius: 10, backgroundColor: "#fef2f2", color: "#b91c1c", fontSize: 13 }}>{t("credit_shop_err_load")}</div>
+                  ))}
+                </div>
               )}
-              <button type="button" onClick={() => setShowPlanRequired(false)} style={{ alignSelf: "center", border: "none", background: "transparent", color: MUTED, fontSize: 13, cursor: "pointer", padding: 8 }}>
-                {t("credit_shop_plan_back")}
-              </button>
             </div>
-          ) : loading ? (
+          ) : (
+          loading ? (
             <div style={{ textAlign: "center", padding: "40px 0", color: MUTED, fontSize: 14 }}>{t("credit_shop_loading")}</div>
           ) : error && packages.length === 0 ? (
             <div style={{ padding: 16, backgroundColor: "#fef2f2", borderRadius: 10, color: "#dc2626", fontSize: 13 }}>{error}</div>
@@ -209,11 +227,12 @@ export function CreditShopModal({ onClose }: Props) {
                 );
               })}
             </div>
+          )
           )}
         </div>
 
         {/* Footer — selected summary + buy button */}
-        {!showPlanRequired && !loading && packages.length > 0 && (
+        {!planRequired && !loading && packages.length > 0 && (
           <div style={{ padding: "16px 20px 20px", borderTop: `1px solid ${BORDER}`, flexShrink: 0, backgroundColor: "#fff" }}>
             {error && (
               <div style={{ marginBottom: 12, padding: "10px 14px", backgroundColor: "#fef2f2", border: "1px solid #fca5a5", borderRadius: 8, fontSize: 13, color: "#dc2626" }}>{error}</div>

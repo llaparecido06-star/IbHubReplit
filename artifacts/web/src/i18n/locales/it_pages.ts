@@ -2154,6 +2154,8 @@ export const itPages: Record<string, string> = {
   credit_shop_secure: "Pagamento unico sicuro tramite Stripe. Crediti aggiunti immediatamente dopo la conferma.",
   credit_shop_plan_required_title: "Scegli un piano per acquistare crediti",
   credit_shop_plan_required_desc: "I crediti aggiuntivi sono un complemento dei piani ibhub. Attiva un piano per continuare l'acquisto.",
+  credit_shop_plan_subscribe: "Abbonati al piano",
+  credit_shop_plan_price_checkout: "Prezzo al checkout",
   credit_shop_plan_choose: "Scegli piano",
   credit_shop_plan_back: "Torna ai pacchetti",
 

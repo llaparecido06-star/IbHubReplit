@@ -50,18 +50,23 @@ export interface CallerProfile {
   plan: string | null;
   is_admin: boolean;
   courtesy_until: string | null;
+  stripe_subscription_id: string | null;
   stripe_subscription_status: string | null;
   annual_plan: string | null;
   annual_plan_expires_at: string | null;
 }
 
+export type CreditPurchaseEligibility = {
+  eligible: boolean;
+  reason: "eligible" | "no_plan" | "past_due" | "profile_not_found";
+};
 /**
  * Loads the caller's profile fields needed for plan-feature checks.
  */
 async function loadCallerProfile(userId: string): Promise<CallerProfile | null> {
   const { data } = await supabaseAdmin
     .from("profiles")
-    .select("plan, is_admin, courtesy_until, stripe_subscription_status, annual_plan, annual_plan_expires_at")
+    .select("plan, is_admin, courtesy_until, stripe_subscription_id, stripe_subscription_status, annual_plan, annual_plan_expires_at")
     .eq("id", userId)
     .maybeSingle();
   if (!data) return null;
@@ -69,6 +74,7 @@ async function loadCallerProfile(userId: string): Promise<CallerProfile | null> 
     plan?: string | null;
     is_admin?: boolean;
     courtesy_until?: string | null;
+    stripe_subscription_id?: string | null;
     stripe_subscription_status?: string | null;
     annual_plan?: string | null;
     annual_plan_expires_at?: string | null;
@@ -77,18 +83,24 @@ async function loadCallerProfile(userId: string): Promise<CallerProfile | null> 
     plan: p.plan ?? "gratuito",
     is_admin: !!p.is_admin,
     courtesy_until: p.courtesy_until ?? null,
+    stripe_subscription_id: p.stripe_subscription_id ?? null,
     stripe_subscription_status: p.stripe_subscription_status ?? null,
     annual_plan: p.annual_plan ?? null,
     annual_plan_expires_at: p.annual_plan_expires_at ?? null,
   };
 }
 
+function isRevenueCatSubscriptionMarker(subscriptionId: string | null): boolean {
+  return !!subscriptionId?.startsWith("revenuecat:");
+}
 /**
  * Returns true if the caller has an active one-time annual plan purchase.
  * Annual plan takes precedence over stripe_subscription_status.
  */
 function isAnnualPlanActive(prof: CallerProfile): boolean {
-  return !!prof.annual_plan_expires_at && new Date(prof.annual_plan_expires_at) > new Date();
+  return !!prof.annual_plan
+    && !!prof.annual_plan_expires_at
+    && new Date(prof.annual_plan_expires_at) > new Date();
 }
 
 /**
@@ -104,6 +116,34 @@ function effectivePlan(prof: CallerProfile): string {
  */
 function isCourtesyActive(prof: CallerProfile): boolean {
   return !!prof.courtesy_until && new Date(prof.courtesy_until) > new Date();
+}
+
+/**
+ * Determines whether the user can buy one-time credit packs.
+ *
+ * Credit packs are add-ons for an eligible subscription, not a standalone
+ * product. Keep this separate from feature flags so every paid entitlement
+ * (active/trialing Stripe, valid courtesy, or valid annual purchase) has the
+ * same purchase rule.
+ */
+export async function getCreditPurchaseEligibility(userId: string): Promise<CreditPurchaseEligibility> {
+  const prof = await loadCallerProfile(userId);
+  if (!prof) return { eligible: false, reason: "profile_not_found" };
+  if (isCourtesyActive(prof) || isAnnualPlanActive(prof)) {
+    return { eligible: true, reason: "eligible" };
+  }
+  if (prof.stripe_subscription_status === "active" || prof.stripe_subscription_status === "trialing") {
+    if (isRevenueCatSubscriptionMarker(prof.stripe_subscription_id)) {
+      return (await hasActiveRevenueCatEntitlement(userId))
+        ? { eligible: true, reason: "eligible" }
+        : { eligible: false, reason: "no_plan" };
+    }
+    return { eligible: true, reason: "eligible" };
+  }
+  if (prof.stripe_subscription_status === "past_due") {
+    return { eligible: false, reason: "past_due" };
+  }
+  return { eligible: false, reason: "no_plan" };
 }
 
 /**
@@ -294,4 +334,27 @@ export async function requireAnyPlanFeature(
 
   res.status(403).json({ error: "Plano atual não inclui acesso a esta funcionalidade." });
   return false;
+}
+
+async function hasActiveRevenueCatEntitlement(userId: string): Promise<boolean> {
+  const secret = process.env.REVENUECAT_SECRET_KEY;
+  if (!secret) return false;
+
+  try {
+    const response = await fetch(`https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(userId)}`, {
+      headers: { Authorization: `Bearer ${secret}`, "X-Platform": "ios" },
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (!response.ok) return false;
+    const body = await response.json() as {
+      subscriber?: { entitlements?: Record<string, { expires_date?: string | null }> };
+    };
+    const now = new Date();
+    return Object.entries(body.subscriber?.entitlements ?? {}).some(([id, entitlement]) => {
+      if (!["business", "exclusivo", "premium"].includes(id)) return false;
+      return !entitlement.expires_date || new Date(entitlement.expires_date) > now;
+    });
+  } catch {
+    return false;
+  }
 }

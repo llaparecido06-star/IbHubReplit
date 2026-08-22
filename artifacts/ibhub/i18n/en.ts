@@ -2857,6 +2857,11 @@ const en = {
     plan_required_title: "Choose a plan to buy credits",
     plan_required_desc: "Extra credits are an add-on to ibhub plans. Activate a plan to continue with your purchase.",
   },
+  credit_purchase_gate: {
+    title: "Subscribe to a plan to buy credits",
+    description: "Additional credits are available only to accounts with an active plan. Choose a paid plan to continue.",
+    choose_plan: "Choose plan",
+  },
   market_ai_credits: {
     title: "Market AI Credits",
     balance_title: "Market AI",
