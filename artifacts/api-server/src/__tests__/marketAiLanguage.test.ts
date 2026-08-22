@@ -36,6 +36,7 @@ import {
   buildGlobalRankingRpcParams,
   buildGlobalCountryTimeSeriesRpcParams,
   buildGlobalTimeSeriesPeriod,
+  isGlobalEvolutionQuestion,
   resolveGlobalTimeSeriesMarketScope,
   buildDedicatedTimeSeriesRpcParams,
   calculateExactGrowth,
@@ -1193,6 +1194,19 @@ describe("Mode 3 — buildGlobalSystemPrompt (63-country global aggregate)", () 
   });
 
   it("embeds pt-BR when lang='pt'", () => assertLangInjection(buildGlobalSystemPrompt("", "pt"), "pt"));
+
+  it("uses Germany as the Global country-base label", () => {
+    const prompt = buildGlobalSystemPrompt("", "pt");
+    expect(prompt).toContain("Alemanha→Germany");
+    expect(prompt).not.toContain("Alemanha→FR GERMANY");
+    expect(normalizeGeoValue("Alemanha", "market_global")).toBe("GERMANY");
+  });
+
+  it("routes crescimento and evolução to the Global time-series intent", () => {
+    expect(isGlobalEvolutionQuestion("Qual foi o crescimento do mercado?")).toBe(true);
+    expect(isGlobalEvolutionQuestion("Como evoluiu o mercado entre os anos?")).toBe(true);
+    expect(isGlobalEvolutionQuestion("Quais países lideram hoje?")).toBe(false);
+  });
   it("embeds English when lang='en'", () => assertLangInjection(buildGlobalSystemPrompt("", "en"), "en"));
   it("embeds Spanish when lang='es'", () => assertLangInjection(buildGlobalSystemPrompt("", "es"), "es"));
   it("embeds Italian when lang='it'", () => assertLangInjection(buildGlobalSystemPrompt("", "it"), "it"));

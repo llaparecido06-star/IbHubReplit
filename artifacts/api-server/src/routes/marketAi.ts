@@ -246,7 +246,7 @@ function normalizePaisOrigem(nome: string): string {
     "REINO UNIDO": "REINO UNIDO", "UK": "REINO UNIDO", "UNITED KINGDOM": "REINO UNIDO",
     "PAÍSES BAIXOS": "PAÍSES BAIXOS", "NETHERLANDS": "PAÍSES BAIXOS", "HOLANDA": "PAÍSES BAIXOS",
     "OUTROS": "OUTROS", "OUTROS (SEM ESPECIFICAÇÃO)": "OUTROS",
-    "FR GERMANY": "ALEMANHA", "DEUTSCHLAND": "ALEMANHA",
+    "FR GERMANY": "GERMANY", "DEUTSCHLAND": "GERMANY",
     "AUSTRIA": "ÁUSTRIA", "ÁUSTRIA": "ÁUSTRIA",
     "BELGIUM": "BÉLGICA", "BÉLGICA": "BÉLGICA", "BELGICA": "BÉLGICA",
     "HUNGARY": "HUNGRIA", "HUNGRIA": "HUNGRIA",
@@ -509,7 +509,7 @@ const GEO_NAMES: Array<{ aliases: string[]; pt: string; en: string }> = [
   { aliases: ["br", "brazil", "brasil"], pt: "BRASIL", en: "BRAZIL" },
   { aliases: ["eua", "usa", "us", "eeuu", "u.s.a", "u.s.a.", "united states", "estados unidos", "estados unidos da america"], pt: "ESTADOS UNIDOS", en: "U.S.A" },
   { aliases: ["uk", "united kingdom", "great britain", "england", "inglaterra", "reino unido", "gra-bretanha"], pt: "REINO UNIDO", en: "UNITED KINGDOM" },
-  { aliases: ["germany", "deutschland", "alemania", "alemanha"], pt: "ALEMANHA", en: "GERMANY" },
+  { aliases: ["germany", "deutschland", "alemania", "alemanha", "fr germany"], pt: "ALEMANHA", en: "GERMANY" },
   { aliases: ["france", "francia", "franca", "frances", "franceses", "francesa", "francesas"], pt: "FRANÇA", en: "FRANCE" },
   { aliases: ["italy", "italia", "italiano", "italianos", "italiana", "italianas"], pt: "ITÁLIA", en: "ITALY" },
   { aliases: ["spain", "espana", "espanha"], pt: "ESPANHA", en: "SPAIN" },
@@ -543,6 +543,9 @@ const GEO_TABLE_OVERRIDE: Record<string, Record<string, string>> = {
   market_brasil_imports: {
     "FRANÇA": "FRANCA",
     "ITÁLIA": "ITALIA",
+  },
+  market_global: {
+    "ALEMANHA": "GERMANY",
   },
 };
 
@@ -1252,11 +1255,11 @@ CATEGORIAS EXATAS (DESCRICAO HTS — aliases incluídos):
 • "MOSTO" → mosto de uva
 
 PAÍS DE ORIGEM — idioma varia pelo pais_base:
-• pais_base EUROPEU (France, FR GERMANY, SPAIN…) → origens em INGLÊS: "France", "Italy", "Chile"
+• pais_base EUROPEU (France, Germany, SPAIN…) → origens em INGLÊS: "France", "Italy", "Chile"
 • pais_base AMÉRICAS (BRASIL, ARGENTINA, ESTADOS UNIDOS…) → origens em PORTUGUÊS: "França", "Itália", "Chile"
 
 NOMES EXATOS DOS PAÍSES NO BANCO (pais_base):
-• EUROPA: Alemanha→FR GERMANY | França→FRANCE | Itália→ITALY | Espanha→SPAIN | Reino Unido→REINO UNIDO | (demais: Austria, Belgium, Croatia, Czech Republic, Denmark, Finland, Greece, Hungary, Ireland, Netherlands, Poland, Portugal, Romania, Slovakia, Slovenia, Sweden)
+• EUROPA: Alemanha→Germany | França→FRANCE | Itália→ITALY | Espanha→SPAIN | Reino Unido→REINO UNIDO | (demais: Austria, Belgium, Croatia, Czech Republic, Denmark, Finland, Greece, Hungary, Ireland, Netherlands, Poland, Portugal, Romania, Slovakia, Slovenia, Sweden)
 • AMÉRICAS: ARGENTINA | BOLIVIA | BRASIL | CANADA | CHILE | COLOMBIA | COSTA RICA | EL SALVADOR | EQUADOR | ESTADOS UNIDOS | GUATEMALA | HONDURAS | MEXICO | NICARAGUA | PANAMA | PARAGUAI | PERU | PORTO RICO | REPUBLICA DOMINICANA | URUGUAI
 • OUTROS: AFRICA DO SUL | AUSTRALIA | CHINA | COREIA DO SUL | ETIOPIA | FILIPINAS | JAPAO | MARROCOS | NOVA ZELANDIA | TAILANDIA
 
@@ -1265,7 +1268,7 @@ País não listado → "O [País] não está nesta base. Países disponíveis: [
 PAÍSES PRODUTORES/EXPORTADORES (Chile, Argentina, França, Itália, Espanha, Portugal):
 • Aparecem como pais_ORIGEM, não como pais_base — NUNCA use direcao="EXPORTACAO" para esses países
 • "Chile exporta para quais destinos?" → get_global_rankings(pais_base omitido) + explicar que pais_origem="Chile" aparece nas importações de cada país-base
-• "Quanto o Chile exporta para a Alemanha?" → get_market_data(pais_base="FR GERMANY", direcao="IMPORTACAO")
+• "Quanto o Chile exporta para a Alemanha?" → get_market_data(pais_base="Germany", direcao="IMPORTACAO")
 
 CONTEXTO GLOBAL CARREGADO:
 ${paretoCtx}
@@ -4388,6 +4391,13 @@ export function buildGlobalTimeSeriesPeriod(
   return { anoIni: Number(anoIni), anoFim: Number(anoFim), mesMin, mesMax };
 }
 
+const GLOBAL_EVOLUTION_WORDS_RE = /\b(?:evolu[cç][aã]o|evoluiu|evoluir|crescimento|cresceu|crescer|caiu|tend[eê]ncia|tendencias?|din[aâ]mica|mudan[cç]a|mudou|aumentou|diminuiu|ganhou\s+mercado|perdeu\s+mercado|ao\s+longo\s+dos\s+anos|[úu]ltimos\s+anos|comparando\s+anos|vem\s+crescendo|yoy|year[-\s]?over[-\s]?year)\b/i;
+
+/** Global evolution words must use the annual time-series tool, not a snapshot ranking. */
+export function isGlobalEvolutionQuestion(question: string): boolean {
+  return GLOBAL_EVOLUTION_WORDS_RE.test(question);
+}
+
 /**
  * Runs a filtered Global time series as one closed aggregation per year.
  * The legacy Global series RPC has no generic filter contract, so using it for
@@ -6114,6 +6124,8 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     const aiTools      = isDedicatedTable
       ? allTools.filter(t => DEDICATED_TOOL_NAMES.has((t as any).function.name))
       : allTools;
+    const forceGlobalEvolutionTool = tableName === "market_global"
+      && isGlobalEvolutionQuestion(question);
 
     // Build messages
     const msgs: OpenAI.Chat.ChatCompletionMessageParam[] = [
@@ -6236,7 +6248,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           model:       "gpt-4o-mini",
           messages:    msgs,
           tools:       aiTools,
-          tool_choice: "auto",
+          tool_choice: forceGlobalEvolutionTool && round === 0
+            ? { type: "function", function: { name: "get_global_time_series" } }
+            : "auto",
           max_tokens:  1400,
         });
 
