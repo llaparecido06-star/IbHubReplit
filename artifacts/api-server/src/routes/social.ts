@@ -81,12 +81,50 @@ router.post("/social/connect/:targetId", async (req, res): Promise<void> => {
   }
 
   try {
-    await supabaseAdmin
+    // Never turn an established connection back into a pending request.
+    // A stale mobile screen can retry this endpoint after the receiver already
+    // accepted; the previous unconditional upsert caused the acceptance button
+    // to reappear in their notifications.
+    const { data: existingConnections, error: existingConnectionError } = await supabaseAdmin
       .from("connections")
-      .upsert(
-        { requester_id: currentUserId, receiver_id: targetId, status: "pending" },
-        { onConflict: "requester_id,receiver_id" },
-      );
+      .select("id, status")
+      .eq("requester_id", currentUserId)
+      .eq("receiver_id", targetId)
+      .order("created_at", { ascending: false });
+    if (existingConnectionError) {
+      res.status(500).json({ error: "Failed to check existing connection" });
+      return;
+    }
+
+    const acceptedConnection = ((existingConnections as any[]) ?? [])
+      .find((connection) => connection.status === "accepted");
+    if (acceptedConnection) {
+      res.json({ ok: true, status: "accepted" });
+      return;
+    }
+
+    let connectionId = (existingConnections as any[])?.[0]?.id as string | undefined;
+    if (connectionId) {
+      const { error: restoreError } = await supabaseAdmin
+        .from("connections")
+        .update({ status: "pending" })
+        .eq("id", connectionId);
+      if (restoreError) {
+        res.status(500).json({ error: "Failed to send connection request" });
+        return;
+      }
+    } else {
+      const { data: createdConnection, error: createError } = await supabaseAdmin
+        .from("connections")
+        .insert({ requester_id: currentUserId, receiver_id: targetId, status: "pending" })
+        .select("id")
+        .single();
+      if (createError || !createdConnection) {
+        res.status(500).json({ error: "Failed to send connection request" });
+        return;
+      }
+      connectionId = (createdConnection as any).id;
+    }
 
     await supabaseAdmin
       .from("follows")
@@ -100,9 +138,10 @@ router.post("/social/connect/:targetId", async (req, res): Promise<void> => {
       actor_id: currentUserId,
       type: "connection",
       message: "enviou um pedido de conexão",
+      metadata: { connection_id: connectionId },
     });
 
-    res.json({ ok: true });
+    res.json({ ok: true, status: "pending", connectionId });
   } catch (err) {
     res.status(500).json({ error: "Failed to send connection request" });
   }

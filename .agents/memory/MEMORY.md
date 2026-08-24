@@ -58,3 +58,4 @@
 - [Totais absolutos da IA de Mercado](market-ai-absolute-totals.md) — valores e volumes devem ser somas diretas da fonte, nunca reconstruções por médias ou shares.
 - [Renovação mensal de créditos IA](market-ai-free-credit-renewal.md) — rollover gratuito precisa ser condicional e atômico antes do consumo para não restaurar crédito gasto em chats simultâneos.
 - [Rótulos de métrica nos rankings IA](market-ai-ranking-metric-labels.md) — todo share deve explicitar FOB/faturamento ou C9L/volume; follow-up de métrica preserva o recorte validado.
+- [Ciclo de vida de conexões](connection-lifecycle-monotonicity.md) — solicitações repetidas nunca podem rebaixar uma conexão já aceita para pendente.

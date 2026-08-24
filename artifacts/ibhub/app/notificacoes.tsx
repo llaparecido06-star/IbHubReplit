@@ -184,6 +184,10 @@ export default function NotificationsScreen() {
 
   const [loading,    setLoading]    = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  // A direct notification reload can return a pending snapshot that started
+  // before the acceptance API response. Keep the resolved action authoritative
+  // for this screen session so that stale read never brings the buttons back.
+  const resolvedConnectionActionsRef = useRef(new Map<string, "accepted" | "rejected">());
 
   const topPad    = Platform.OS === "web" ? 0 : insets.top;
   const bottomPad = Platform.OS === "web" ? 84 : 84 + insets.bottom;
@@ -206,7 +210,14 @@ export default function NotificationsScreen() {
         .eq("owner_id", user.id),
     ]);
 
-    setPersonalNotifs(personal);
+    setPersonalNotifs(personal.map(notif => {
+      const resolvedStatus = notif.connection_id
+        ? resolvedConnectionActionsRef.current.get(notif.connection_id)
+        : undefined;
+      return resolvedStatus
+        ? { ...notif, connection_status: resolvedStatus, read: true }
+        : notif;
+    }));
 
     const companyList: UserCompany[] = (companies.data ?? []).map((c: any) => ({
       id:         c.id,
@@ -229,6 +240,10 @@ export default function NotificationsScreen() {
 
   useEffect(() => { load(); }, [load]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  useEffect(() => {
+    resolvedConnectionActionsRef.current.clear();
+  }, [user?.id]);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -320,6 +335,10 @@ export default function NotificationsScreen() {
         n.id === notif.id ? { ...n, connection_status: "pending", read: prevRead } : n
       ));
     } else {
+      resolvedConnectionActionsRef.current.set(notif.connection_id, "accepted");
+      setPersonalNotifs(prev => prev.map(n =>
+        n.id === notif.id ? { ...n, connection_status: "accepted", read: true } : n
+      ));
       await API.markNotificationRead(notif.id);
     }
   };
@@ -336,6 +355,10 @@ export default function NotificationsScreen() {
         n.id === notif.id ? { ...n, connection_status: "pending", read: prevRead } : n
       ));
     } else {
+      resolvedConnectionActionsRef.current.set(notif.connection_id, "rejected");
+      setPersonalNotifs(prev => prev.map(n =>
+        n.id === notif.id ? { ...n, connection_status: "rejected", read: true } : n
+      ));
       await API.markNotificationRead(notif.id);
     }
   };

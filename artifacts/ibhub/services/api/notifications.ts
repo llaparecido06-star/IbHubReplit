@@ -70,9 +70,15 @@ export async function fetchNotifications(userId: string): Promise<AppNotificatio
       fetchWineNamesForPosts(postIds),
     ]);
 
+    // Old installs may have more than one historical row for the same pair.
+    // Prefer an accepted connection over a stale pending duplicate so an already
+    // accepted request cannot regain its action buttons after a notification refresh.
     const connectionMap = new Map<string, { id: string; status: string }>();
     ((connectionsRes as any).data ?? []).forEach((c: any) => {
-      connectionMap.set(c.requester_id, { id: c.id, status: c.status });
+      const current = connectionMap.get(c.requester_id);
+      if (!current || (current.status !== "accepted" && c.status === "accepted")) {
+        connectionMap.set(c.requester_id, { id: c.id, status: c.status });
+      }
     });
 
     const companyMap = new Map<string, { id: string; name: string; avatar_url?: string | null }>();
