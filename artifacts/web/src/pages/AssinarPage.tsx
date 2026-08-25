@@ -55,7 +55,7 @@ const PLAN_COPY: Record<string, PlanCopy> = {
       { label: "Página corporativa", desc: "Vitrine oficial da sua marca na rede", included: true },
       { label: "Vagas e apresentações", desc: "Atraia talentos e destaque seu negócio", included: true },
       { label: "Análises e reveals", desc: "Dados regionais e volume de exportação", included: true },
-      { label: "Acesso para toda a equipe", desc: "Gestão multiusuário e implantação dedicada", included: false },
+      { label: "Ideal 360 mensal", desc: "Gestão multiusuário e implantação dedicada", included: false },
     ],
   },
   executivo: {
@@ -66,7 +66,7 @@ const PLAN_COPY: Record<string, PlanCopy> = {
       { label: "Conteúdo sem limitações", desc: "Acesso imediato e consumo no seu ritmo", included: true },
       { label: "Créditos de IA ampliados", desc: "Pesquisas para decisões estratégicas", included: true },
       { label: "Reveals ampliados", desc: "Mais acesso a dados e decisores", included: true },
-      { label: "Gestão multiusuário", desc: "Acesso para toda a equipe e implantação", included: false },
+      { label: "Ideal 360 mensal", desc: "Acesso para toda a equipe e implantação", included: true },
     ],
   },
 };
