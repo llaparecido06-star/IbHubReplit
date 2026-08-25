@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
 import { createCheckoutSession, createAnnualCheckoutSession } from "@/services/stripe";
+import { submitEnterpriseInterest, type PreferredEnterpriseContact } from "@/services/enterpriseLeads";
 import { hasPlanAccess } from "@/utils/entitlement";
 import { usePlans, formatPlanPrice, formatOriginalPrice, calcDiscount, formatCents, getAnnualPlanOptions } from "@/hooks/usePlans";
 
@@ -11,44 +12,70 @@ const DEEP  = "#0d1f35";
 const GOLD  = "#c9a84c";
 const WINE  = "#722f37";
 
+interface PlanFeature {
+  label: string;
+  desc: string;
+  included: boolean;
+}
+
 interface PlanCopy {
   tag: string;
   tagline: string;
-  highlights: { label: string; desc: string }[];
+  features: PlanFeature[];
 }
 
 const PLAN_COPY: Record<string, PlanCopy> = {
+  basico: {
+    tag: "Para começar no setor",
+    tagline: "O essencial para se conectar e acompanhar o mercado.",
+    features: [
+      { label: "Rede profissional", desc: "Conexões com quem movimenta o vinho", included: true },
+      { label: "Feed da comunidade", desc: "Conteúdos e oportunidades do setor", included: true },
+      { label: "Créditos de IA", desc: "Buscas inteligentes na plataforma", included: true },
+      { label: "Inteligência de mercado", desc: "Gráficos e KPIs avançados", included: false },
+      { label: "Página corporativa e reveals", desc: "Ferramentas comerciais para empresas", included: false },
+    ],
+  },
   profissional: {
     tag: "Profissional individual",
     tagline: "Inteligência de mercado e dados exclusivos do setor.",
-    highlights: [
-      { label: "1 slide diário de mercado",   desc: "Dados e tendências do setor todo dia" },
-      { label: "Gráficos & KPIs Ideal.BI",    desc: "Inteligência de mercado em tempo real" },
-      { label: "Feed exclusivo da Ideal.BI",  desc: "Conteúdo privilegiado para profissionais" },
-      { label: "50 créditos de IA / mês",     desc: "Busca inteligente no mercado do vinho" },
+    features: [
+      { label: "Tudo do Basic", desc: "Mais recursos para sua rotina profissional", included: true },
+      { label: "Feed exclusivo da Ideal.BI", desc: "Conteúdo privilegiado para profissionais", included: true },
+      { label: "Inteligência de mercado", desc: "Slides, gráficos e KPIs do setor", included: true },
+      { label: "Créditos de IA", desc: "Respostas e oportunidades com mais precisão", included: true },
+      { label: "Página corporativa e reveals", desc: "Ferramentas comerciais para empresas", included: false },
     ],
   },
   empresa: {
     tag: "Importadoras · Distribuidoras · Produtoras",
     tagline: "Presença corporativa e ferramentas de negócio.",
-    highlights: [
-      { label: "Página corporativa",             desc: "Vitrine oficial da sua marca na rede" },
-      { label: "Publicar vagas",                 desc: "Recrute talentos especializados" },
-      { label: "Apresentações diárias",          desc: "Informações novas do mercado todos os dias" },
-      { label: "Análises por região",            desc: "Tendências, variedades e dados regionais" },
-      { label: "3 reveals de volume exportado", desc: "Descubra quanto cada importador exportou no ano" },
+    features: [
+      { label: "Tudo do Professional", desc: "Inteligência e rede em um só lugar", included: true },
+      { label: "Página corporativa", desc: "Vitrine oficial da sua marca na rede", included: true },
+      { label: "Vagas e apresentações", desc: "Atraia talentos e destaque seu negócio", included: true },
+      { label: "Análises e reveals", desc: "Dados regionais e volume de exportação", included: true },
+      { label: "Acesso para toda a equipe", desc: "Gestão multiusuário e implantação dedicada", included: false },
     ],
   },
   executivo: {
     tag: "Líderes e gestores",
     tagline: "Poder total. Sem restrições.",
-    highlights: [
-      { label: "Acesso imediato a todo o conteúdo", desc: "Nenhuma espera — tudo disponível de uma vez" },
-      { label: "100 créditos de IA / mês",          desc: "O dobro do plano Empresa" },
-      { label: "5 reveals de volume exportado",     desc: "Mais acesso direto a decisores" },
-      { label: "Tudo do plano Empresa",             desc: "Sem limitações de cadência ou conteúdo" },
+    features: [
+      { label: "Tudo do Exclusive", desc: "A experiência completa para acelerar decisões", included: true },
+      { label: "Conteúdo sem limitações", desc: "Acesso imediato e consumo no seu ritmo", included: true },
+      { label: "Créditos de IA ampliados", desc: "Pesquisas para decisões estratégicas", included: true },
+      { label: "Reveals ampliados", desc: "Mais acesso a dados e decisores", included: true },
+      { label: "Gestão multiusuário", desc: "Acesso para toda a equipe e implantação", included: false },
     ],
   },
+};
+
+const PLAN_COPY_ALIASES: Record<string, string> = {
+  basic: "basico",
+  professional: "profissional",
+  exclusive: "empresa",
+  enterprise: "executivo",
 };
 
 const TESTIMONIALS = [
@@ -83,6 +110,235 @@ function PriceDisplay({ priceStr, gold }: { priceStr: string; gold?: boolean }) 
   );
 }
 
+function FeatureList({ features, prominent }: { features: PlanFeature[]; prominent: boolean }) {
+  return (
+    <div className="plan-feature-list" style={{ flex: 1, display: "flex", flexDirection: "column", gap: 0, marginBottom: prominent ? 24 : 20 }}>
+      {features.map((feature, index) => (
+        <div
+          key={feature.label}
+          className={`plan-feature-row${prominent ? " highlight-row" : ""}`}
+          style={{
+            display: "flex", alignItems: "flex-start", gap: prominent ? 14 : 12,
+            padding: prominent ? "9px 4px" : "8px 4px",
+            borderBottom: index < features.length - 1
+              ? `1px solid rgba(255,255,255,${prominent ? "0.05" : "0.04"})`
+              : "none",
+            borderRadius: 6,
+            opacity: feature.included ? 1 : 0.62,
+          }}
+        >
+          <div style={{
+            width: prominent ? 20 : 18, height: prominent ? 20 : 18, flexShrink: 0, marginTop: 1,
+            background: feature.included
+              ? prominent ? `${GOLD}20` : "rgba(255,255,255,0.06)"
+              : "rgba(248,113,113,0.08)",
+            borderRadius: "50%",
+            display: "flex", alignItems: "center", justifyContent: "center",
+            border: feature.included
+              ? `1px solid ${prominent ? `${GOLD}40` : "rgba(255,255,255,0.1)"}`
+              : "1px solid rgba(248,113,113,0.25)",
+            color: feature.included ? GOLD : "#f87171",
+              fontSize: prominent ? 12.5 : 12,
+            fontWeight: 900,
+            lineHeight: 1,
+          }}>
+            {feature.included ? "✓" : "×"}
+          </div>
+          <div>
+            <div style={{
+              fontSize: prominent ? 13.5 : 13,
+              fontWeight: prominent ? 700 : 600,
+              color: prominent ? "#fff" : "rgba(255,255,255,0.8)",
+              lineHeight: 1.3,
+            }}>
+              {feature.label}
+            </div>
+            <div style={{
+              fontSize: prominent ? 11 : 10.5,
+              color: prominent ? "rgba(255,255,255,0.38)" : "rgba(255,255,255,0.3)",
+              marginTop: 2, lineHeight: 1.4,
+            }}>
+              {feature.desc}
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+interface EnterpriseFormState {
+  fullName: string;
+  company: string;
+  cnpj: string;
+  email: string;
+  phone: string;
+  preferredContact: PreferredEnterpriseContact;
+  seats: string;
+  interestMessage: string;
+}
+
+function EnterpriseInterestModal({ token, onClose }: { token: string; onClose: () => void }) {
+  const [form, setForm] = useState<EnterpriseFormState>({
+    fullName: "",
+    company: "",
+    cnpj: "",
+    email: "",
+    phone: "",
+    preferredContact: "whatsapp",
+    seats: "10",
+    interestMessage: "",
+  });
+  const [submitting, setSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const fieldStyle = {
+    width: "100%",
+    border: "1px solid #d7dce3",
+    borderRadius: 10,
+    padding: "12px 13px",
+    fontSize: 14,
+    color: NAVY,
+    background: "#fff",
+    outline: "none",
+    fontFamily: "inherit",
+  } as const;
+
+  async function handleSubmit() {
+    setSubmitting(true);
+    setError(null);
+    try {
+      await submitEnterpriseInterest(token, {
+        fullName: form.fullName.trim(),
+        company: form.company.trim(),
+        cnpj: form.cnpj.trim(),
+        email: form.email.trim(),
+        phone: form.phone.trim(),
+        preferredContact: form.preferredContact,
+        seats: Number(form.seats),
+        interestMessage: form.interestMessage.trim(),
+      });
+      setSubmitted(true);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Não foi possível enviar seu interesse.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="enterprise-interest-title"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && !submitting) onClose();
+      }}
+      style={{
+        position: "fixed", inset: 0, zIndex: 500,
+        display: "flex", alignItems: "center", justifyContent: "center",
+        padding: 20, background: "rgba(3,10,19,0.78)", backdropFilter: "blur(8px)",
+      }}
+    >
+      <div style={{
+        width: "100%", maxWidth: 680, maxHeight: "calc(100vh - 40px)", overflowY: "auto",
+        borderRadius: 24, padding: "32px 34px",
+        background: "#f9f8f6", color: NAVY,
+        boxShadow: "0 24px 100px rgba(0,0,0,0.45)",
+      }}>
+        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 20, marginBottom: 24 }}>
+          <div>
+            <p style={{ color: GOLD, fontSize: 11, fontWeight: 900, letterSpacing: 2, textTransform: "uppercase", marginBottom: 8 }}>
+              Plano Empresarial
+            </p>
+            <h2 id="enterprise-interest-title" style={{ fontFamily: "'Playfair Display', Georgia, serif", fontSize: 30, lineHeight: 1.15, margin: 0 }}>
+              Vamos crescer juntos
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={submitting}
+            aria-label="Fechar"
+            style={{ border: "none", background: "transparent", color: "#7b8490", fontSize: 24, lineHeight: 1, cursor: "pointer" }}
+          >
+            ×
+          </button>
+        </div>
+
+        {submitted ? (
+          <div style={{ padding: "28px 0 8px", textAlign: "center" }}>
+            <div style={{ width: 64, height: 64, margin: "0 auto 18px", borderRadius: "50%", background: `${GOLD}22`, color: GOLD, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 32, fontWeight: 900 }}>✓</div>
+            <h3 style={{ fontSize: 22, margin: "0 0 10px" }}>Interesse recebido!</h3>
+            <p style={{ color: "#6b7280", lineHeight: 1.6, margin: "0 auto 24px", maxWidth: 480 }}>
+              Nossa equipe comercial vai entrar em contato para entender seu cenário e apresentar a melhor solução para sua empresa.
+            </p>
+            <button type="button" onClick={onClose} style={{ border: "none", borderRadius: 12, padding: "13px 28px", background: GOLD, color: DEEP, fontWeight: 900, cursor: "pointer" }}>
+              Fechar
+            </button>
+          </div>
+        ) : (
+          <form onSubmit={(event) => { event.preventDefault(); void handleSubmit(); }}>
+            <p style={{ color: "#6b7280", fontSize: 14, lineHeight: 1.6, margin: "0 0 24px" }}>
+              Conte um pouco sobre sua operação. O plano Empresarial é personalizado para equipes que precisam de mais alcance, usuários e suporte comercial.
+            </p>
+
+            <div className="enterprise-interest-form-grid" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 14 }}>
+              <label style={{ fontSize: 12, fontWeight: 800 }}>
+                Seu nome
+                <input required minLength={2} value={form.fullName} onChange={(event) => setForm((prev) => ({ ...prev, fullName: event.target.value }))} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="Nome completo" />
+              </label>
+              <label style={{ fontSize: 12, fontWeight: 800 }}>
+                Empresa
+                <input required minLength={2} value={form.company} onChange={(event) => setForm((prev) => ({ ...prev, company: event.target.value }))} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="Nome da empresa" />
+              </label>
+              <label style={{ fontSize: 12, fontWeight: 800 }}>
+                CNPJ
+                <input required value={form.cnpj} onChange={(event) => setForm((prev) => ({ ...prev, cnpj: event.target.value }))} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="00.000.000/0000-00" />
+              </label>
+              <label style={{ fontSize: 12, fontWeight: 800 }}>
+                E-mail
+                <input required type="email" value={form.email} onChange={(event) => setForm((prev) => ({ ...prev, email: event.target.value }))} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="voce@empresa.com.br" />
+              </label>
+              <label style={{ fontSize: 12, fontWeight: 800 }}>
+                WhatsApp ou telefone
+                <input required value={form.phone} onChange={(event) => setForm((prev) => ({ ...prev, phone: event.target.value }))} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="(11) 99999-9999" />
+              </label>
+              <label style={{ fontSize: 12, fontWeight: 800 }}>
+                Pessoas na equipe
+                <input required type="number" min={1} max={100000} value={form.seats} onChange={(event) => setForm((prev) => ({ ...prev, seats: event.target.value }))} style={{ ...fieldStyle, display: "block", marginTop: 6 }} />
+              </label>
+              <label style={{ fontSize: 12, fontWeight: 800 }}>
+                Melhor canal
+                <select value={form.preferredContact} onChange={(event) => setForm((prev) => ({ ...prev, preferredContact: event.target.value as PreferredEnterpriseContact }))} style={{ ...fieldStyle, display: "block", marginTop: 6 }}>
+                  <option value="whatsapp">WhatsApp</option>
+                  <option value="email">E-mail</option>
+                  <option value="phone">Telefone</option>
+                </select>
+              </label>
+            </div>
+
+            <label style={{ display: "block", fontSize: 12, fontWeight: 800, marginTop: 14 }}>
+              O que sua empresa precisa?
+              <textarea required minLength={10} value={form.interestMessage} onChange={(event) => setForm((prev) => ({ ...prev, interestMessage: event.target.value }))} style={{ ...fieldStyle, display: "block", marginTop: 6, minHeight: 96, resize: "vertical" }} placeholder="Ex.: precisamos de acesso para o time comercial e mais visibilidade para nosso portfólio." />
+            </label>
+
+            {error && <p style={{ color: "#b91c1c", background: "#fee2e2", borderRadius: 10, padding: "10px 12px", fontSize: 13, margin: "16px 0 0" }}>{error}</p>}
+
+            <button type="submit" disabled={submitting} style={{ width: "100%", marginTop: 22, border: "none", borderRadius: 12, padding: "15px 20px", background: `linear-gradient(135deg, ${GOLD}, #e8c87a)`, color: DEEP, fontWeight: 900, fontSize: 14, cursor: submitting ? "wait" : "pointer", opacity: submitting ? 0.7 : 1 }}>
+              {submitting ? "Enviando interesse…" : "Falar com o time comercial"}
+            </button>
+            <p style={{ color: "#9ca3af", fontSize: 11, textAlign: "center", margin: "12px 0 0" }}>
+              Sem cobrança agora. Este formulário apenas registra seu interesse.
+            </p>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function AssinarPage() {
   const { t } = useTranslation();
   const { session, profile } = useAuth();
@@ -91,6 +347,7 @@ export default function AssinarPage() {
   const [error, setError]                 = useState<string | null>(null);
   const [openFaq, setOpenFaq]             = useState<number | null>(null);
   const [billingCycle, setBillingCycle]   = useState<"monthly" | "annual">("monthly");
+  const [enterpriseModalOpen, setEnterpriseModalOpen] = useState(false);
   const autoTriggered                     = useRef(false);
 
   const { paidPlans, freePlan, getPlanLabel, loading: plansLoading } = usePlans();
@@ -110,6 +367,15 @@ export default function AssinarPage() {
         : b.price_cents;
       return priceA - priceB;
     });
+
+  function openEnterpriseInterest() {
+    if (!session) {
+      sessionStorage.setItem("redirect_after_login", "/assinar?interesse=empresarial");
+      setLocation("/login");
+      return;
+    }
+    setEnterpriseModalOpen(true);
+  }
 
   async function handleAssinar(planId: string, mode: "monthly" | "onetime" | "recurring" = "monthly") {
     if (!session) {
@@ -178,6 +444,9 @@ export default function AssinarPage() {
         .highlight-row { transition: background 0.15s; }
         .highlight-row:hover { background: rgba(255,255,255,0.04) !important; }
 
+        .enterprise-plan-card { transition: transform 0.25s ease, box-shadow 0.25s ease; }
+        .enterprise-plan-card:hover { transform: translateY(-3px); }
+
         @keyframes spin    { to { transform: rotate(360deg); } }
         @keyframes fadein  { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
         @keyframes shimmer { 0%,100% { opacity:.7 } 50% { opacity:1 } }
@@ -193,6 +462,26 @@ export default function AssinarPage() {
           .hero-h1 { font-size: 36px !important; }
           .testimonials-grid { grid-template-columns: 1fr !important; }
           .benefits-grid { grid-template-columns: 1fr 1fr !important; }
+          .enterprise-plan-card { grid-template-columns: 1fr !important; }
+        }
+
+        @media (min-width:901px) {
+          .hero-section { padding: 88px 24px 100px !important; }
+          .benefits-section { padding: 72px 24px !important; }
+          .plans-section { padding: 84px 24px 100px !important; }
+          .plan-feature-list {
+            display: grid !important;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            align-content: start;
+            column-gap: 16px;
+          }
+          .plan-feature-row {
+            gap: 9px !important;
+            padding: 8px 0 !important;
+            border-bottom: none !important;
+            border-top: 1px solid rgba(255,255,255,0.05);
+          }
+          .plan-feature-row:nth-child(-n + 2) { border-top: none; }
         }
 
         @media (max-width:768px) {
@@ -218,6 +507,7 @@ export default function AssinarPage() {
           .benefits-section { padding: 72px 20px !important; }
           .benefits-title { font-size: 30px !important; }
           .benefits-grid { grid-template-columns: 1fr 1fr !important; gap: 12px !important; }
+          .enterprise-interest-form-grid { grid-template-columns: 1fr !important; }
         }
 
         @media (max-width:480px) {
@@ -552,7 +842,7 @@ export default function AssinarPage() {
                   display: "grid",
                    gridTemplateColumns: `repeat(${Math.max(displayedPaidPlans.length, 1)}, 1fr)`,
                   gap: 16,
-                  alignItems: "center",
+                  alignItems: "stretch",
                 }}
               >
                  {displayedPaidPlans.map((plan) => {
@@ -565,7 +855,10 @@ export default function AssinarPage() {
                   const price      = formatPlanPrice(plan);
                   const origPrice  = formatOriginalPrice(plan);
                   const discount   = calcDiscount(plan);
-                  const copy       = PLAN_COPY[planKey] ?? null;
+                  const copy       = PLAN_COPY[plan.id]
+                    ?? PLAN_COPY[planKey]
+                    ?? PLAN_COPY[PLAN_COPY_ALIASES[planKey] ?? ""]
+                    ?? null;
 
                    const annualOptions = getAnnualPlanOptions(plan);
                    const primaryAnnual = annualOptions[0];
@@ -689,36 +982,7 @@ export default function AssinarPage() {
                           {/* Separator */}
                           <div style={{ height: 1, background: `linear-gradient(90deg, transparent, ${GOLD}30, transparent)`, marginBottom: 28 }} />
 
-                          {/* Highlights */}
-                          <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 0, marginBottom: 36 }}>
-                            {(copy?.highlights ?? []).map((h, i) => (
-                              <div
-                                key={h.label}
-                                className="highlight-row"
-                                style={{
-                                  display: "flex", alignItems: "flex-start", gap: 14,
-                                  padding: "13px 4px",
-                                  borderBottom: i < (copy?.highlights.length ?? 0) - 1 ? "1px solid rgba(255,255,255,0.05)" : "none",
-                                  borderRadius: 6,
-                                }}
-                              >
-                                <div style={{
-                                  width: 20, height: 20, flexShrink: 0, marginTop: 1,
-                                  background: `${GOLD}20`, borderRadius: "50%",
-                                  display: "flex", alignItems: "center", justifyContent: "center",
-                                  border: `1px solid ${GOLD}40`,
-                                }}>
-                                  <svg width="9" height="7" viewBox="0 0 9 7" fill="none">
-                                    <path d="M1 3.5L3.5 6L8 1" stroke={GOLD} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-                                  </svg>
-                                </div>
-                                <div>
-                                  <div style={{ fontSize: 13.5, fontWeight: 700, color: "#fff", lineHeight: 1.3 }}>{h.label}</div>
-                                  <div style={{ fontSize: 12, color: "rgba(255,255,255,0.38)", marginTop: 2, lineHeight: 1.4 }}>{h.desc}</div>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
+                          <FeatureList features={copy?.features ?? []} prominent />
 
                           {isCurrent ? (
                             <div style={{
@@ -868,34 +1132,7 @@ export default function AssinarPage() {
 
                       <div style={{ height: 1, background: "rgba(255,255,255,0.06)", marginBottom: 22 }} />
 
-                      {/* Highlights */}
-                      <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 0, marginBottom: 28 }}>
-                        {(copy?.highlights ?? []).map((h, i) => (
-                          <div
-                            key={h.label}
-                            style={{
-                              display: "flex", alignItems: "flex-start", gap: 12,
-                              padding: "11px 4px",
-                              borderBottom: i < (copy?.highlights.length ?? 0) - 1 ? "1px solid rgba(255,255,255,0.04)" : "none",
-                            }}
-                          >
-                            <div style={{
-                              width: 18, height: 18, flexShrink: 0, marginTop: 1,
-                              background: "rgba(255,255,255,0.06)", borderRadius: "50%",
-                              display: "flex", alignItems: "center", justifyContent: "center",
-                              border: "1px solid rgba(255,255,255,0.1)",
-                            }}>
-                              <svg width="8" height="6" viewBox="0 0 8 6" fill="none">
-                                <path d="M1 3L3 5L7 1" stroke="rgba(255,255,255,0.5)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-                              </svg>
-                            </div>
-                            <div>
-                              <div style={{ fontSize: 13, fontWeight: 600, color: "rgba(255,255,255,0.8)", lineHeight: 1.3 }}>{h.label}</div>
-                              <div style={{ fontSize: 11.5, color: "rgba(255,255,255,0.3)", marginTop: 2, lineHeight: 1.4 }}>{h.desc}</div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
+                      <FeatureList features={copy?.features ?? []} prominent={false} />
 
                       {isCurrent ? (
                         <div style={{
@@ -958,6 +1195,68 @@ export default function AssinarPage() {
                     </div>
                   );
                 })}
+              </div>
+
+              <div
+                className="enterprise-plan-card"
+                style={{
+                  marginTop: 32,
+                  padding: "30px 34px",
+                  display: "grid",
+                  gridTemplateColumns: "minmax(260px, 1.1fr) minmax(280px, 1.3fr) auto",
+                  alignItems: "center",
+                  gap: 32,
+                  borderRadius: 22,
+                  background: `linear-gradient(110deg, rgba(201,168,76,0.16), rgba(13,31,53,0.75) 42%, rgba(5,150,105,0.10))`,
+                  border: `1px solid ${GOLD}55`,
+                  boxShadow: `0 14px 48px ${GOLD}12`,
+                }}
+              >
+                <div>
+                  <p style={{ color: GOLD, fontWeight: 900, fontSize: 10, letterSpacing: 2, textTransform: "uppercase", marginBottom: 10 }}>
+                    Solução sob medida
+                  </p>
+                  <h2 style={{ fontFamily: "'Playfair Display', Georgia, serif", color: "#fff", fontSize: 32, lineHeight: 1.05, margin: "0 0 10px" }}>
+                    Empresarial
+                  </h2>
+                  <p style={{ color: "rgba(255,255,255,0.56)", fontSize: 13.5, lineHeight: 1.55, margin: 0 }}>
+                    Para empresas que precisam escalar presença, inteligência e colaboração em equipe.
+                  </p>
+                </div>
+
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "12px 20px" }}>
+                  {[
+                    "✓ Usuários e acessos para toda a equipe",
+                    "✓ Créditos de IA sob medida para a operação",
+                    "✓ Página corporativa com maior destaque",
+                    "✓ Suporte comercial e implantação dedicada",
+                  ].map((benefit) => (
+                    <div key={benefit} style={{ color: "rgba(255,255,255,0.78)", fontSize: 12.5, lineHeight: 1.45 }}>
+                      <span style={{ color: GOLD, fontWeight: 900 }}>{benefit.slice(0, 1)}</span>{benefit.slice(1)}
+                    </div>
+                  ))}
+                </div>
+
+                <div style={{ minWidth: 205, textAlign: "center" }}>
+                  <p style={{ color: GOLD, fontSize: 12, fontWeight: 800, margin: "0 0 12px" }}>Preço personalizado</p>
+                  <button
+                    type="button"
+                    className="cta-btn"
+                    onClick={openEnterpriseInterest}
+                    style={{
+                      width: "100%", border: "none", borderRadius: 12,
+                      padding: "15px 20px",
+                      background: `linear-gradient(135deg, ${GOLD}, #e8c87a)`,
+                      color: DEEP, fontWeight: 900, fontSize: 13.5, cursor: "pointer",
+                      boxShadow: `0 6px 28px ${GOLD}35`,
+                    }}
+                  >
+                    Falar com vendas
+                  </button>
+                  <p style={{ color: "rgba(255,255,255,0.32)", fontSize: 10.5, lineHeight: 1.4, margin: "10px 0 0" }}>
+                    Sem checkout automático
+                  </p>
+                </div>
               </div>
 
               {freePlan && (
@@ -1193,6 +1492,12 @@ export default function AssinarPage() {
           </div>
         </div>
       </section>
+      {enterpriseModalOpen && session?.access_token && (
+        <EnterpriseInterestModal
+          token={session.access_token}
+          onClose={() => setEnterpriseModalOpen(false)}
+        />
+      )}
     </div>
   );
 }
