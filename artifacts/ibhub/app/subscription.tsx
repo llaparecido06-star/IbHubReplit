@@ -100,9 +100,18 @@ export default function SubscriptionScreen() {
   const isFree             = entitleStatus === "free";
   const isIOS         = Platform.OS === "ios";
   const hasAnnualPlans = paidPlans.some((plan) => getAnnualPlanOptions(plan).length > 0);
-  const displayedPaidPlans = billingCycle === "annual"
+  const displayedPaidPlans = [...(billingCycle === "annual"
     ? paidPlans.filter((plan) => getAnnualPlanOptions(plan).length > 0)
-    : paidPlans;
+    : paidPlans)].sort((a, b) => {
+      const priceA = billingCycle === "annual"
+        ? getAnnualPlanOptions(a)[0]?.priceCents ?? Number.MAX_SAFE_INTEGER
+        : a.price_cents;
+      const priceB = billingCycle === "annual"
+        ? getAnnualPlanOptions(b)[0]?.priceCents ?? Number.MAX_SAFE_INTEGER
+        : b.price_cents;
+      return priceA - priceB;
+    });
+  const displayedRcPackages = [...rcPackages].sort((a, b) => a.product.price - b.product.price);
 
   const statusKey = (entitleStatus !== "free" ? entitleStatus : null) ?? "";
   const statusCfg = statusKey ? STATUS_CONFIG[statusKey] : null;
@@ -369,10 +378,12 @@ export default function SubscriptionScreen() {
                 <Text style={[styles.infoText, { color: colors.mutedForeground }]}>{t("subscription.ios_notice_body")}</Text>
               </View>
             ) : (
-              rcPackages.map((pkg, idx) => {
+              displayedRcPackages.map((pkg) => {
                 const planId   = PACKAGE_TO_PLAN[pkg.identifier] ?? pkg.identifier;
                 const isActive = currentIosPlan === planId;
-                const isFirst  = idx === 0;
+                const isPopular = planId === "exclusivo"
+                  || pkg.product.title.toLowerCase().includes("exclusive")
+                  || pkg.product.title.toLowerCase().includes("exclusivo");
                 return (
                   <View
                     key={pkg.identifier}
@@ -380,14 +391,14 @@ export default function SubscriptionScreen() {
                       styles.planCard,
                       {
                         backgroundColor: "#fff",
-                        borderColor:     isActive ? colors.gold : isFirst ? `${colors.gold}50` : colors.border,
-                        borderWidth:     isActive ? 2 : isFirst ? 1.5 : 1,
+                        borderColor:     isActive ? colors.gold : isPopular ? `${colors.gold}50` : colors.border,
+                        borderWidth:     isActive ? 2 : isPopular ? 1.5 : 1,
                       },
                     ]}
                   >
-                    {isFirst && !isActive && (
+                    {isPopular && !isActive && (
                       <View style={[styles.popularBadge, { backgroundColor: colors.gold }]}>
-                        <Text style={styles.popularText}>{t("subscription.popular_badge")}</Text>
+                        <Text style={styles.popularText}>MAIS ESCOLHIDO</Text>
                       </View>
                     )}
                     {isActive && (
@@ -409,7 +420,7 @@ export default function SubscriptionScreen() {
                       </View>
                     ) : (
                       <TouchableOpacity
-                        style={[styles.selectBtn, { backgroundColor: isFirst ? colors.gold : colors.navy }]}
+                        style={[styles.selectBtn, { backgroundColor: isPopular ? colors.gold : colors.navy }]}
                         onPress={() => handleIosPurchase(pkg)}
                         disabled={isPurchasing}
                         activeOpacity={0.82}
@@ -443,9 +454,11 @@ export default function SubscriptionScreen() {
             <Text style={[styles.loadingText, { color: colors.mutedForeground }]}>{t("subscription.loading_plans")}</Text>
           </View>
         ) : (
-          displayedPaidPlans.map((plan, idx) => {
+          displayedPaidPlans.map((plan) => {
             const isActive       = plan.id === currentPlan;
-            const isPopular      = idx === 0;
+            const isPopular      = plan.id === "empresa"
+              || plan.name.toLowerCase().includes("exclusive")
+              || plan.price_cents === 37500;
             const price          = formatPlanPrice(plan);
             const originalPrice  = formatOriginalPrice(plan);
             const discount       = calcDiscount(plan);

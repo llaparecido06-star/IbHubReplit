@@ -99,9 +99,17 @@ export default function AssinarPage() {
   const hasActiveSub = hasPlanAccess(profile);
   const isFree       = !hasActiveSub;
   const hasAnnualPlans = paidPlans.some((plan) => getAnnualPlanOptions(plan).length > 0);
-  const displayedPaidPlans = billingCycle === "annual"
+  const displayedPaidPlans = [...(billingCycle === "annual"
     ? paidPlans.filter((plan) => getAnnualPlanOptions(plan).length > 0)
-    : paidPlans;
+    : paidPlans)].sort((a, b) => {
+      const priceA = billingCycle === "annual"
+        ? getAnnualPlanOptions(a)[0]?.priceCents ?? Number.MAX_SAFE_INTEGER
+        : a.price_cents;
+      const priceB = billingCycle === "annual"
+        ? getAnnualPlanOptions(b)[0]?.priceCents ?? Number.MAX_SAFE_INTEGER
+        : b.price_cents;
+      return priceA - priceB;
+    });
 
   async function handleAssinar(planId: string, mode: "monthly" | "onetime" | "recurring" = "monthly") {
     if (!session) {
@@ -551,7 +559,9 @@ export default function AssinarPage() {
                   const isCurrent  = plan.id === currentPlan && hasActiveSub;
                   const isLoading  = loading === plan.id;
                   const planKey    = plan.name.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "");
-                  const isPopular  = planKey.includes("empresa");
+                  const isPopular  = plan.id === "empresa"
+                    || planKey.includes("exclusive")
+                    || plan.price_cents === 37500;
                   const price      = formatPlanPrice(plan);
                   const origPrice  = formatOriginalPrice(plan);
                   const discount   = calcDiscount(plan);
@@ -605,7 +615,7 @@ export default function AssinarPage() {
                             whiteSpace: "nowrap",
                             boxShadow: `0 4px 20px ${GOLD}60`,
                           }}>
-                            ✦ MAIS POPULAR
+                            ✦ MAIS ESCOLHIDO
                           </div>
                         )}
                         {isCurrent && (
