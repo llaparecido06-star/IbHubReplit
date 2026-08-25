@@ -73,6 +73,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         { path: "/admin/indicacoes",          label: t("adm_nav_referrals"),           icon: "🔗" },
         { path: "/admin/financeiro",          label: t("adm_nav_financial"),           icon: "💳" },
         { path: "/admin/plan-builder",        label: t("adm_nav_plan_builder"),        icon: "📦" },
+        { path: "/admin/interesses-empresarial", label: "Interesses EMPRESARIAL",       icon: "🏢" },
       ],
     },
     {

@@ -98,6 +98,7 @@ import { useEffect } from "react";
 import { captureUtm } from "@/lib/utm";
 import AdminCampanhas from "@/pages/admin/AdminCampanhas";
 import AdminIAFeedback from "@/pages/admin/AdminIAFeedback";
+import AdminEnterpriseLeads from "@/pages/admin/AdminEnterpriseLeads";
 
 const queryClient = new QueryClient();
 
@@ -216,6 +217,7 @@ const ADMIN_SUB_ROUTES: Record<string, React.ComponentType> = {
   "/admin/wine-import":           WineImportPage,
   "/admin/campanhas":             AdminCampanhas,
   "/admin/ia-feedback":           AdminIAFeedback,
+  "/admin/interesses-empresarial": AdminEnterpriseLeads,
 };
 
 function AdminSubRouter() {

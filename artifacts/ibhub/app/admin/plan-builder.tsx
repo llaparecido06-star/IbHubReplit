@@ -29,12 +29,7 @@ const ALL_GENERAL_FEATURES = [
   "Upload Certificados",
 ];
 
-const DEFAULT_PLANS = [
-  { id: "gratuito",     name: "Gratuito",     subtitle: "Acesso básico à plataforma",                  price_cents: 0,     features: [], is_active: true, sort_order: 0, ai_search_credits: 0 },
-  { id: "profissional", name: "Profissional", subtitle: "Para profissionais do vinho",                  price_cents: 14990, features: [], is_active: true, sort_order: 1, ai_search_credits: 3 },
-  { id: "empresas",     name: "Empresas",     subtitle: "Para negócios, distribuidoras e importadoras", price_cents: 29990, features: [], is_active: true, sort_order: 2, ai_search_credits: 10 },
-  { id: "premium",      name: "Premium",      subtitle: "Acesso completo à plataforma ibhub",           price_cents: 49990, features: ALL_GENERAL_FEATURES, is_active: true, sort_order: 3, ai_search_credits: 25 },
-];
+const DEFAULT_PLANS: Plan[] = [];
 
 type DeliveryStrategy = "RANDOM_DAILY" | "SEQUENTIAL_MONTHLY" | "FULL_ACCESS" | "NONE";
 
@@ -57,6 +52,10 @@ interface Plan {
   sort_order: number;
   delivery_strategy?: DeliveryStrategy;
   stripe_price_id?: string | null;
+  stripe_price_id_annual_onetime?: string | null;
+  stripe_price_id_annual_recurring?: string | null;
+  price_cents_annual_onetime?: number | null;
+  price_cents_annual_recurring?: number | null;
   ai_search_credits?: number | null;
   reveal_credits?: number | null;
 }
@@ -70,6 +69,10 @@ interface ModalState {
   features: string[];
   delivery: DeliveryStrategy;
   stripeId: string;
+  stripeIdAnnualOnetime: string;
+  stripeIdAnnualRecurring: string;
+  priceAnnualOnetime: string;
+  priceAnnualRecurring: string;
   aiCredits: string;
   revealCredits: string;
 }
@@ -191,6 +194,18 @@ const PlanModal = memo(({
                 <TextInput style={[s.input, { borderColor: colors.border, color: colors.foreground, fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace" }]}
                   placeholder="price_1AbCdEfGhIjKlMnOpQrStUv" placeholderTextColor={colors.mutedForeground}
                   value={state.stripeId} onChangeText={v => onChange("stripeId", v)} autoCapitalize="none" autoCorrect={false} />
+              </Field>
+              <Field label="ANUAL — PAGAMENTO ÚNICO" hint="Configure o valor total do ano e o Price ID correspondente.">
+                <View style={{ gap: 8 }}>
+                  <TextInput style={[s.input, { borderColor: colors.border, color: colors.foreground }]} placeholder="Valor anual (R$)" placeholderTextColor={colors.mutedForeground} value={state.priceAnnualOnetime} onChangeText={v => onChange("priceAnnualOnetime", v)} keyboardType="decimal-pad" />
+                  <TextInput style={[s.input, { borderColor: colors.border, color: colors.foreground, fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace" }]} placeholder="Stripe Price ID anual único" placeholderTextColor={colors.mutedForeground} value={state.stripeIdAnnualOnetime} onChangeText={v => onChange("stripeIdAnnualOnetime", v)} autoCapitalize="none" autoCorrect={false} />
+                </View>
+              </Field>
+              <Field label="ANUAL — COBRANÇA RECORRENTE" hint="Informe o valor mensal e o Price ID com intervalo anual.">
+                <View style={{ gap: 8 }}>
+                  <TextInput style={[s.input, { borderColor: colors.border, color: colors.foreground }]} placeholder="Valor por mês (R$)" placeholderTextColor={colors.mutedForeground} value={state.priceAnnualRecurring} onChangeText={v => onChange("priceAnnualRecurring", v)} keyboardType="decimal-pad" />
+                  <TextInput style={[s.input, { borderColor: colors.border, color: colors.foreground, fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace" }]} placeholder="Stripe Price ID anual recorrente" placeholderTextColor={colors.mutedForeground} value={state.stripeIdAnnualRecurring} onChangeText={v => onChange("stripeIdAnnualRecurring", v)} autoCapitalize="none" autoCorrect={false} />
+                </View>
               </Field>
             </Section>
 
@@ -379,7 +394,10 @@ export default function AdminPlanBuilderScreen() {
 
   const emptyModal = (): ModalState => ({
     name: "", subtitle: "", description: "", price: "0",
-    originalPrice: "", features: [], delivery: "NONE", stripeId: "", aiCredits: "0", revealCredits: "0",
+    originalPrice: "", features: [], delivery: "NONE", stripeId: "",
+    stripeIdAnnualOnetime: "", stripeIdAnnualRecurring: "",
+    priceAnnualOnetime: "", priceAnnualRecurring: "",
+    aiCredits: "0", revealCredits: "0",
   });
 
   const [modalState, setModalState] = useState<ModalState>(emptyModal());
@@ -435,6 +453,10 @@ export default function AdminPlanBuilderScreen() {
     features:      [...plan.features],
     delivery:      (plan.delivery_strategy ?? "NONE") as DeliveryStrategy,
     stripeId:      plan.stripe_price_id ?? "",
+    stripeIdAnnualOnetime: plan.stripe_price_id_annual_onetime ?? "",
+    stripeIdAnnualRecurring: plan.stripe_price_id_annual_recurring ?? "",
+    priceAnnualOnetime: plan.price_cents_annual_onetime ? (plan.price_cents_annual_onetime / 100).toFixed(2).replace(".", ",") : "",
+    priceAnnualRecurring: plan.price_cents_annual_recurring ? (plan.price_cents_annual_recurring / 100).toFixed(2).replace(".", ",") : "",
     aiCredits:     String(plan.ai_search_credits ?? 0),
     revealCredits: String(plan.reveal_credits ?? 0),
   });
@@ -486,6 +508,10 @@ export default function AdminPlanBuilderScreen() {
     features:              modalState.features,
     delivery_strategy:     modalState.delivery,
     stripe_price_id:       modalState.stripeId.trim() || null,
+    stripe_price_id_annual_onetime: modalState.stripeIdAnnualOnetime.trim() || null,
+    stripe_price_id_annual_recurring: modalState.stripeIdAnnualRecurring.trim() || null,
+    price_cents_annual_onetime: parsePriceString(modalState.priceAnnualOnetime) || null,
+    price_cents_annual_recurring: parsePriceString(modalState.priceAnnualRecurring) || null,
     ai_search_credits:     Math.max(0, parseInt(modalState.aiCredits, 10) || 0),
     reveal_credits:        Math.max(0, parseInt(modalState.revealCredits, 10) || 0),
   });

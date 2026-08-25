@@ -22,7 +22,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@/components/ui/Icon";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/context/AuthContext";
-import { applyReferralCode, ensureReferralCode } from "@/services/api";
+import { applyReferralCode, ensureReferralCode, submitEnterpriseInterest } from "@/services/api";
 import { usePlans, formatPlanPrice, formatOriginalPrice, calcDiscount } from "@/hooks/usePlans";
 import { useTranslation } from "react-i18next";
 import { changeLocale } from "@/i18n";
@@ -164,6 +164,10 @@ export default function RegisterScreen() {
 
   const [selectedPlan, setSelectedPlan] = useState("gratuito");
   const { paidPlans, freePlan, loading: plansLoading } = usePlans();
+  const [enterpriseCnpj, setEnterpriseCnpj] = useState("");
+  const [enterpriseContact, setEnterpriseContact] = useState<"email" | "phone" | "whatsapp">("whatsapp");
+  const [enterpriseSeats, setEnterpriseSeats] = useState("1");
+  const [enterpriseMessage, setEnterpriseMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const [loadingMsg, setLoadingMsg] = useState("Criando conta...");
   const [error, setError] = useState<string | null>(null);
@@ -182,6 +186,10 @@ export default function RegisterScreen() {
       try { setPendingUtm(JSON.parse(raw)); } catch { /* ignore */ }
     }).catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (freePlan && selectedPlan === "gratuito") setSelectedPlan(freePlan.id);
+  }, [freePlan, selectedPlan]);
 
   const checkUsername = useCallback(async (value: string) => {
     if (!value) { setUsernameState("idle"); return; }
@@ -341,6 +349,15 @@ export default function RegisterScreen() {
     if (selectedAreas.length === 0) return t("register_screen.error_areas");
     return null;
   };
+  const validatePlanSelection = (): string | null => {
+    if (selectedPlan !== "empresarial") return null;
+    if (!company.trim()) return "Informe o nome da empresa.";
+    if (!enterpriseCnpj.trim()) return "Informe o CNPJ.";
+    if (!phone.trim()) return "Informe um telefone ou WhatsApp para contato.";
+    if (!Number.isInteger(Number(enterpriseSeats)) || Number(enterpriseSeats) < 1) return "Informe a quantidade de usuários.";
+    if (!enterpriseMessage.trim()) return "Conte qual é o objetivo de uso.";
+    return null;
+  };
 
   const nextStep = async () => {
     setError(null);
@@ -355,6 +372,8 @@ export default function RegisterScreen() {
       if (err) { setError(err); return; }
       setStep(3);
     } else {
+      const planError = validatePlanSelection();
+      if (planError) { setError(planError); return; }
       setLoading(true);
       setLoadingMsg(t("register_screen.loading_creating"));
 
@@ -411,7 +430,7 @@ export default function RegisterScreen() {
           company:            company.trim() || null,
           position:           role.trim() || null,
           certifications:     certifications.length > 0 ? certifications : [],
-          plan:               "comunidade_ideal_bi",
+           plan:               selectedPlan === "empresarial" ? (freePlan?.id ?? "gratuito") : selectedPlan,
           lang:               lang === "pt-BR" ? "pt" : lang,
           platform:           Platform.OS,
           ...(avatarUrl ? { avatar_url: avatarUrl } : {}),
@@ -442,11 +461,30 @@ export default function RegisterScreen() {
         // Reload profile so avatar appears immediately in header/tabs
         await refreshProfileByUserId(currentUser.id);
 
+        if (selectedPlan === "empresarial") {
+          try {
+            await submitEnterpriseInterest({
+              fullName: fullName.trim(),
+              company: company.trim(),
+              cnpj: enterpriseCnpj.trim(),
+              email: email.trim(),
+              phone: phoneWithDDI ?? phone.trim(),
+              preferredContact: enterpriseContact,
+              seats: Number(enterpriseSeats),
+              interestMessage: enterpriseMessage.trim(),
+            });
+          } catch (leadError) {
+            setLoading(false);
+            setError(leadError instanceof Error ? leadError.message : "Sua conta foi criada, mas não foi possível registrar o interesse comercial.");
+            return;
+          }
+        }
+
         setLoading(false);
 
         // Paid plans must go through Stripe — redirect to subscription page
         // so the user can complete payment and activate the plan.
-        if (selectedPlan !== "gratuito") {
+         if (selectedPlan !== "empresarial" && selectedPlan !== (freePlan?.id ?? "gratuito")) {
           router.replace("/subscription" as any);
         } else {
           router.replace("/(tabs)" as any);
@@ -896,10 +934,36 @@ export default function RegisterScreen() {
                       </TouchableOpacity>
                     );
                   })}
+                  <TouchableOpacity
+                    style={[styles.planCard, selectedPlan === "empresarial" && styles.planCardActive, { backgroundColor: "#10243a" }]}
+                    onPress={() => setSelectedPlan("empresarial")}
+                    activeOpacity={0.8}
+                  >
+                    <View style={styles.planHeader}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.planName, { color: "#fff" }]}>EMPRESARIAL</Text>
+                        <Text style={[styles.planSubtitle2, { color: "#d7e0ea" }]}>Plano sob medida para equipes e negócios</Text>
+                      </View>
+                      <Text style={[styles.planPrice, { color: "#e8c87a", fontSize: 14 }]}>Fale com vendas</Text>
+                    </View>
+                    <Text style={{ fontSize: 12, color: "#d7e0ea", lineHeight: 17 }}>Múltiplos usuários, condições comerciais e suporte dedicado.</Text>
+                  </TouchableOpacity>
                 </View>
               )}
 
-              {selectedPlan !== "gratuito" && (
+              {selectedPlan === "empresarial" && (
+                <View style={[styles.paymentNotice, { alignItems: "stretch", gap: 10 }]}>
+                  <Text style={{ color: "#0d1b2a", fontWeight: "800" }}>Dados para contato comercial</Text>
+                  <TextInput style={[styles.textInput, { backgroundColor: "#fff", borderRadius: 9, paddingHorizontal: 12 }]} value={enterpriseCnpj} onChangeText={setEnterpriseCnpj} placeholder="CNPJ" placeholderTextColor="#8fa3b8" />
+                  <TextInput style={[styles.textInput, { backgroundColor: "#fff", borderRadius: 9, paddingHorizontal: 12 }]} value={enterpriseSeats} onChangeText={(v) => setEnterpriseSeats(v.replace(/\D/g, ""))} keyboardType="number-pad" placeholder="Quantidade de usuários" placeholderTextColor="#8fa3b8" />
+                  <TextInput style={[styles.textInput, { backgroundColor: "#fff", borderRadius: 9, paddingHorizontal: 12, height: 82, textAlignVertical: "top" }]} value={enterpriseMessage} onChangeText={setEnterpriseMessage} multiline placeholder="Qual é o objetivo de uso?" placeholderTextColor="#8fa3b8" />
+                  <View style={{ flexDirection: "row", gap: 8 }}>
+                    {(["whatsapp", "phone", "email"] as const).map((option) => <TouchableOpacity key={option} onPress={() => setEnterpriseContact(option)} style={{ paddingVertical: 7, paddingHorizontal: 9, borderRadius: 7, backgroundColor: enterpriseContact === option ? "#c9a84c" : "#fff" }}><Text style={{ fontSize: 12, color: "#0d1b2a" }}>{option === "whatsapp" ? "WhatsApp" : option === "phone" ? "Telefone" : "E-mail"}</Text></TouchableOpacity>)}
+                  </View>
+                  <Text style={styles.paymentNoticeText}>O envio não ativa uma assinatura. Nossa equipe entrará em contato.</Text>
+                </View>
+              )}
+              {selectedPlan !== "empresarial" && selectedPlan !== (freePlan?.id ?? "gratuito") && (
                 <View style={styles.paymentNotice}>
                   <Feather name="credit-card" size={14} color="#c9a84c" />
                   <Text style={styles.paymentNoticeText}>
@@ -923,7 +987,7 @@ export default function RegisterScreen() {
             ) : (
               <Text style={styles.continueBtnText}>
                 {step === TOTAL_STEPS
-                  ? (selectedPlan !== "gratuito" ? t("register_screen.btn_pay") : t("register_screen.btn_finish"))
+                   ? (selectedPlan !== "empresarial" && selectedPlan !== (freePlan?.id ?? "gratuito") ? t("register_screen.btn_pay") : selectedPlan === "empresarial" ? "Enviar interesse" : t("register_screen.btn_finish"))
                   : t("register_screen.btn_continue")
                 }
               </Text>
@@ -934,7 +998,7 @@ export default function RegisterScreen() {
           {step === TOTAL_STEPS && (
             <TouchableOpacity
               style={{ paddingVertical: 14, alignItems: "center" }}
-              onPress={() => { setSelectedPlan("gratuito"); nextStep(); }}
+               onPress={() => { setSelectedPlan(freePlan?.id ?? "gratuito"); nextStep(); }}
               disabled={loading}
             >
               <Text style={{ color: "#8fa3b8", fontSize: 13, textDecorationLine: "underline" }}>

@@ -4,7 +4,7 @@ import { useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
 import { createCheckoutSession, createAnnualCheckoutSession } from "@/services/stripe";
 import { hasPlanAccess } from "@/utils/entitlement";
-import { usePlans, formatPlanPrice, formatOriginalPrice, calcDiscount } from "@/hooks/usePlans";
+import { usePlans, formatPlanPrice, formatOriginalPrice, calcDiscount, formatCents, getAnnualPlanOptions } from "@/hooks/usePlans";
 
 const NAVY  = "#0d1b2a";
 const DEEP  = "#0d1f35";
@@ -16,13 +16,6 @@ interface PlanCopy {
   tagline: string;
   highlights: { label: string; desc: string }[];
 }
-
-/** Annual discount percentages by plan ID (off the accumulated 12× monthly price). */
-const ANNUAL_DISCOUNT_PCT: Record<string, number> = {
-  profissional: 10,
-  empresa:      15,
-  executivo:    20,
-};
 
 const PLAN_COPY: Record<string, PlanCopy> = {
   profissional: {
@@ -102,15 +95,13 @@ export default function AssinarPage() {
 
   const { paidPlans, freePlan, getPlanLabel, loading: plansLoading } = usePlans();
 
-  // Lançamento web: somente o plano comunidade_ideal_bi está disponível.
-  // Redireciona para a página de ativação da comunidade.
-  useEffect(() => {
-    setLocation("/comunidade-exclusiva");
-  }, []);
-
   const currentPlan  = profile?.plan ?? "gratuito";
   const hasActiveSub = hasPlanAccess(profile);
   const isFree       = !hasActiveSub;
+  const hasAnnualPlans = paidPlans.some((plan) => getAnnualPlanOptions(plan).length > 0);
+  const displayedPaidPlans = billingCycle === "annual"
+    ? paidPlans.filter((plan) => getAnnualPlanOptions(plan).length > 0)
+    : paidPlans;
 
   async function handleAssinar(planId: string, mode: "monthly" | "onetime" | "recurring" = "monthly") {
     if (!session) {
@@ -453,8 +444,8 @@ export default function AssinarPage() {
             </p>
           </div>
 
-          {/* ── Billing cycle toggle ── */}
-          <div style={{ display: "flex", justifyContent: "center", marginBottom: 48, marginTop: 8 }}>
+           {/* ── Billing cycle toggle ── */}
+           {hasAnnualPlans && <div style={{ display: "flex", justifyContent: "center", marginBottom: 48, marginTop: 8 }}>
             <div style={{
               display: "inline-flex", alignItems: "center",
               background: "rgba(255,255,255,0.05)", borderRadius: 100,
@@ -495,7 +486,7 @@ export default function AssinarPage() {
                 );
               })}
             </div>
-          </div>
+           </div>}
 
           {error && (
             <div style={{
@@ -521,12 +512,12 @@ export default function AssinarPage() {
                 className="plans-grid"
                 style={{
                   display: "grid",
-                  gridTemplateColumns: `repeat(${paidPlans.length}, 1fr)`,
+                   gridTemplateColumns: `repeat(${Math.max(displayedPaidPlans.length, 1)}, 1fr)`,
                   gap: 16,
                   alignItems: "center",
                 }}
               >
-                {paidPlans.map((plan) => {
+                 {displayedPaidPlans.map((plan) => {
                   const isCurrent  = plan.id === currentPlan && hasActiveSub;
                   const isLoading  = loading === plan.id;
                   const planKey    = plan.name.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "");
@@ -536,17 +527,25 @@ export default function AssinarPage() {
                   const discount   = calcDiscount(plan);
                   const copy       = PLAN_COPY[planKey] ?? null;
 
-                  // Annual pricing
-                  const annualDiscPct      = ANNUAL_DISCOUNT_PCT[plan.id] ?? 0;
-                  const isAnnual           = billingCycle === "annual" && annualDiscPct > 0;
-                  const annualMonthly      = plan.price_cents * (1 - annualDiscPct / 100);
-                  const annualTotal        = annualMonthly * 12;
-                  const annualMonthlyStr   = `R$ ${(annualMonthly / 100).toFixed(2).replace(".", ",")}`;
-                  const annualTotalStr     = `R$ ${(annualTotal / 100).toFixed(2).replace(".", ",")}`;
-                  const displayPrice       = isAnnual ? { main: annualMonthlyStr, period: "/mês" } : price;
-                  const displayOrigPrice   = isAnnual ? `R$ ${(plan.price_cents / 100).toFixed(2).replace(".", ",")}` : origPrice;
-                  const displayDiscount    = isAnnual ? annualDiscPct : discount;
-                  const hasAnnualRecurring = !!(plan.stripe_price_id_annual_recurring);
+                   const annualOptions = getAnnualPlanOptions(plan);
+                   const primaryAnnual = annualOptions[0];
+                   const isAnnual = billingCycle === "annual" && !!primaryAnnual;
+                   const comparisonPrice = primaryAnnual?.mode === "onetime"
+                     ? plan.price_cents * 12
+                     : plan.price_cents;
+                   const annualDiscPct = primaryAnnual && comparisonPrice > primaryAnnual.priceCents
+                     ? Math.round(((comparisonPrice - primaryAnnual.priceCents) / comparisonPrice) * 100)
+                     : null;
+                   const displayPrice = isAnnual && primaryAnnual
+                     ? { main: formatCents(primaryAnnual.priceCents), period: primaryAnnual.period }
+                     : price;
+                   const displayOrigPrice = isAnnual && primaryAnnual && annualDiscPct
+                     ? formatCents(comparisonPrice)
+                     : origPrice;
+                   const displayDiscount = isAnnual ? annualDiscPct : discount;
+                   const annualTotalStr = primaryAnnual
+                     ? formatCents(primaryAnnual.mode === "onetime" ? primaryAnnual.priceCents : primaryAnnual.priceCents * 12)
+                     : "";
 
                   if (isPopular) {
                     return (
@@ -687,42 +686,31 @@ export default function AssinarPage() {
                             }}>✓ Plano atual</div>
                           ) : isAnnual ? (
                             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                              <button
-                                className="cta-btn"
-                                onClick={() => handleAssinar(plan.id, "onetime")}
-                                disabled={!!loading}
-                                style={{
-                                  background: `linear-gradient(135deg, ${GOLD} 0%, #e8c87a 50%, #c9a84c 100%)`,
-                                  color: DEEP, border: "none", borderRadius: 14,
-                                  padding: "17px 0", fontSize: 14, fontWeight: 900,
-                                  cursor: !!loading ? "not-allowed" : "pointer",
-                                  opacity: (!!loading && loading !== `${plan.id}-onetime`) ? 0.6 : 1,
-                                  width: "100%", letterSpacing: 0.2,
-                                  boxShadow: `0 6px 32px ${GOLD}45`,
-                                }}
-                              >
-                                {loading === `${plan.id}-onetime` ? "Redirecionando…" : `Pagar ${annualTotalStr} (único anual)`}
-                              </button>
-                              {hasAnnualRecurring && (
+                              {annualOptions.map((option, index) => (
                                 <button
+                                  key={option.mode}
                                   className="cta-btn"
-                                  onClick={() => handleAssinar(plan.id, "recurring")}
+                                  onClick={() => handleAssinar(plan.id, option.mode)}
                                   disabled={!!loading}
                                   style={{
-                                    background: "rgba(255,255,255,0.07)",
-                                    border: `1px solid ${GOLD}40`,
-                                    color: GOLD, borderRadius: 14,
-                                    padding: "14px 0", fontSize: 13, fontWeight: 700,
+                                    background: index === 0 ? `linear-gradient(135deg, ${GOLD} 0%, #e8c87a 50%, #c9a84c 100%)` : "rgba(255,255,255,0.07)",
+                                    color: index === 0 ? DEEP : GOLD,
+                                    border: index === 0 ? "none" : `1px solid ${GOLD}40`,
+                                    borderRadius: 14, padding: index === 0 ? "17px 0" : "14px 0",
+                                    fontSize: index === 0 ? 14 : 13, fontWeight: index === 0 ? 900 : 700,
                                     cursor: !!loading ? "not-allowed" : "pointer",
-                                    opacity: (!!loading && loading !== `${plan.id}-recurring`) ? 0.5 : 1,
+                                    opacity: (!!loading && loading !== `${plan.id}-${option.mode}`) ? 0.6 : 1,
                                     width: "100%", letterSpacing: 0.2,
+                                    boxShadow: index === 0 ? `0 6px 32px ${GOLD}45` : "none",
                                   }}
                                 >
-                                  {loading === `${plan.id}-recurring` ? "Redirecionando…" : "Recorrente · R$ 750/mês"}
+                                  {loading === `${plan.id}-${option.mode}`
+                                    ? "Redirecionando…"
+                                    : `${option.mode === "onetime" ? "Pagar" : "Assinar"} ${formatCents(option.priceCents)}${option.period} · ${option.label}`}
                                 </button>
-                              )}
+                              ))}
                               <p style={{ textAlign: "center", fontSize: 11.5, color: "rgba(255,255,255,0.25)", marginTop: 4, letterSpacing: 0.2 }}>
-                                Cobrança única · Acesso por 12 meses
+                                Condições anuais configuradas para este plano
                               </p>
                             </div>
                           ) : (
@@ -863,42 +851,29 @@ export default function AssinarPage() {
                         }}>✓ Plano atual</div>
                       ) : isAnnual ? (
                         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                          <button
-                            className="cta-btn"
-                            onClick={() => handleAssinar(plan.id, "onetime")}
-                            disabled={!!loading}
-                            style={{
-                              background: "rgba(255,255,255,0.07)",
-                              border: `1px solid ${GOLD}40`,
-                              color: GOLD, borderRadius: 12,
-                              padding: "14px 0", fontSize: 13, fontWeight: 700,
-                              cursor: !!loading ? "not-allowed" : "pointer",
-                              opacity: (!!loading && loading !== `${plan.id}-onetime`) ? 0.5 : 1,
-                              width: "100%", letterSpacing: 0.2,
-                            }}
-                          >
-                            {loading === `${plan.id}-onetime` ? "Redirecionando…" : `Pagar ${annualTotalStr} (único anual)`}
-                          </button>
-                          {hasAnnualRecurring && (
+                          {annualOptions.map((option) => (
                             <button
+                              key={option.mode}
                               className="cta-btn"
-                              onClick={() => handleAssinar(plan.id, "recurring")}
+                              onClick={() => handleAssinar(plan.id, option.mode)}
                               disabled={!!loading}
                               style={{
-                                background: "rgba(255,255,255,0.04)",
-                                border: "1px solid rgba(255,255,255,0.12)",
-                                color: "rgba(255,255,255,0.6)", borderRadius: 12,
-                                padding: "12px 0", fontSize: 12, fontWeight: 600,
+                                background: "rgba(255,255,255,0.07)",
+                                border: `1px solid ${GOLD}40`,
+                                color: GOLD, borderRadius: 12, padding: "14px 0",
+                                fontSize: 13, fontWeight: 700,
                                 cursor: !!loading ? "not-allowed" : "pointer",
-                                opacity: (!!loading && loading !== `${plan.id}-recurring`) ? 0.5 : 1,
+                                opacity: (!!loading && loading !== `${plan.id}-${option.mode}`) ? 0.5 : 1,
                                 width: "100%", letterSpacing: 0.2,
                               }}
                             >
-                              {loading === `${plan.id}-recurring` ? "Redirecionando…" : "Recorrente · R$ 750/mês"}
+                              {loading === `${plan.id}-${option.mode}`
+                                ? "Redirecionando…"
+                                : `${option.mode === "onetime" ? "Pagar" : "Assinar"} ${formatCents(option.priceCents)}${option.period} · ${option.label}`}
                             </button>
-                          )}
+                          ))}
                           <p style={{ textAlign: "center", fontSize: 11, color: "rgba(255,255,255,0.2)", marginTop: 4 }}>
-                            Cobrança única · Acesso por 12 meses
+                            Condições anuais configuradas para este plano
                           </p>
                         </div>
                       ) : (

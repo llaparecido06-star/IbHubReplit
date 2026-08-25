@@ -20,7 +20,7 @@ import { Feather } from "@/components/ui/Icon";
 import { useColors } from "@/hooks/useColors";
 import { useAuth } from "@/context/AuthContext";
 import { getEntitlementStatus } from "@/utils/entitlement";
-import { usePlans, formatPlanPrice, formatOriginalPrice, calcDiscount } from "@/hooks/usePlans";
+import { usePlans, formatPlanPrice, formatOriginalPrice, calcDiscount, formatCents, getAnnualPlanOptions } from "@/hooks/usePlans";
 import { getCanonicalWebBaseUrl } from "@/utils/canonicalUrl";
 import { guardedFetch } from "@/services/api/_shared";
 import { API_URL } from "@/constants/backendConfig";
@@ -30,13 +30,6 @@ import { useSubscription, PACKAGE_TO_PLAN } from "@/lib/revenuecat";
 function getWebBaseUrl(): string {
   return getCanonicalWebBaseUrl();
 }
-
-/** Annual discount percentages by plan ID (off accumulated 12× monthly price). */
-const ANNUAL_DISCOUNT_PCT: Record<string, number> = {
-  profissional: 10,
-  empresa:      15,
-  executivo:    20,
-};
 
 const STATUS_CONFIG: Record<string, { labelKey: string; color: string; bg: string }> = {
   active:   { labelKey: "subscription.status_active",   color: "#059669", bg: "#d1fae5" },
@@ -106,6 +99,10 @@ export default function SubscriptionScreen() {
   const isCourtesy         = entitleStatus === "courtesy";
   const isFree             = entitleStatus === "free";
   const isIOS         = Platform.OS === "ios";
+  const hasAnnualPlans = paidPlans.some((plan) => getAnnualPlanOptions(plan).length > 0);
+  const displayedPaidPlans = billingCycle === "annual"
+    ? paidPlans.filter((plan) => getAnnualPlanOptions(plan).length > 0)
+    : paidPlans;
 
   const statusKey = (entitleStatus !== "free" ? entitleStatus : null) ?? "";
   const statusCfg = statusKey ? STATUS_CONFIG[statusKey] : null;
@@ -300,7 +297,7 @@ export default function SubscriptionScreen() {
         </Text>
 
         {/* Billing cycle toggle */}
-        {!isIOS && (
+        {!isIOS && hasAnnualPlans && (
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", marginBottom: 16, marginTop: 8 }}>
             <View style={{ flexDirection: "row", backgroundColor: colors.background, borderRadius: 100, borderWidth: 1, borderColor: colors.border, padding: 3 }}>
               {(["monthly", "annual"] as const).map(cycle => {
@@ -418,7 +415,7 @@ export default function SubscriptionScreen() {
             <Text style={[styles.loadingText, { color: colors.mutedForeground }]}>{t("subscription.loading_plans")}</Text>
           </View>
         ) : (
-          paidPlans.map((plan, idx) => {
+          displayedPaidPlans.map((plan, idx) => {
             const isActive       = plan.id === currentPlan;
             const isPopular      = idx === 0;
             const price          = formatPlanPrice(plan);
@@ -426,16 +423,25 @@ export default function SubscriptionScreen() {
             const discount       = calcDiscount(plan);
             const generalFeatures = plan.features.filter(f => !f.startsWith("mercado:"));
 
-            // Annual pricing
-            const annualDiscPct    = ANNUAL_DISCOUNT_PCT[plan.id] ?? 0;
-            const isAnnual         = billingCycle === "annual" && annualDiscPct > 0;
-            const annualMonthly    = plan.price_cents * (1 - annualDiscPct / 100);
-            const annualTotal      = annualMonthly * 12;
-            const annualMonthlyStr = `R$ ${(annualMonthly / 100).toFixed(2).replace(".", ",")}`;
-            const annualTotalStr   = `R$ ${(annualTotal / 100).toFixed(2).replace(".", ",")}`;
-            const displayPrice     = isAnnual ? { main: annualMonthlyStr, period: "/mês" } : price;
-            const displayOrig      = isAnnual ? `R$ ${(plan.price_cents / 100).toFixed(2).replace(".", ",")}` : originalPrice;
-            const displayDiscount  = isAnnual ? annualDiscPct : discount;
+            const annualOptions = getAnnualPlanOptions(plan);
+            const primaryAnnual = annualOptions[0];
+            const isAnnual = billingCycle === "annual" && !!primaryAnnual;
+            const comparisonPrice = primaryAnnual?.mode === "onetime"
+              ? plan.price_cents * 12
+              : plan.price_cents;
+            const annualDiscount = primaryAnnual && comparisonPrice > primaryAnnual.priceCents
+              ? Math.round(((comparisonPrice - primaryAnnual.priceCents) / comparisonPrice) * 100)
+              : null;
+            const displayPrice = isAnnual && primaryAnnual
+              ? { main: formatCents(primaryAnnual.priceCents), period: primaryAnnual.period }
+              : price;
+            const displayOrig = isAnnual && primaryAnnual && annualDiscount
+              ? formatCents(comparisonPrice)
+              : originalPrice;
+            const displayDiscount = isAnnual ? annualDiscount : discount;
+            const annualTotalStr = primaryAnnual
+              ? formatCents(primaryAnnual.mode === "onetime" ? primaryAnnual.priceCents : primaryAnnual.priceCents * 12)
+              : "";
 
             return (
               <View

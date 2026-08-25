@@ -14,6 +14,8 @@ export interface DbPlan {
   stripe_price_id: string | null;
   stripe_price_id_annual_onetime?: string | null;
   stripe_price_id_annual_recurring?: string | null;
+  price_cents_annual_onetime?: number | null;
+  price_cents_annual_recurring?: number | null;
   delivery_strategy?: string | null;
   ai_search_credits?: number | null;
   reveal_credits?: number | null;
@@ -34,6 +36,42 @@ export function formatOriginalPrice(plan: DbPlan): string | null {
 export function calcDiscount(plan: DbPlan): number | null {
   if (!plan.original_price_cents || plan.original_price_cents <= plan.price_cents) return null;
   return Math.round(((plan.original_price_cents - plan.price_cents) / plan.original_price_cents) * 100);
+}
+
+export type AnnualPlanOption = {
+  mode: "onetime" | "recurring";
+  priceCents: number;
+  label: string;
+  period: "/ano" | "/mês";
+};
+
+/**
+ * Annual options only exist when both their Stripe price and display price were
+ * explicitly configured by an admin. The UI must never invent a discount.
+ */
+export function getAnnualPlanOptions(plan: DbPlan): AnnualPlanOption[] {
+  const options: AnnualPlanOption[] = [];
+  if (plan.stripe_price_id_annual_onetime && (plan.price_cents_annual_onetime ?? 0) > 0) {
+    options.push({
+      mode: "onetime",
+      priceCents: plan.price_cents_annual_onetime!,
+      label: "Pagamento anual",
+      period: "/ano",
+    });
+  }
+  if (plan.stripe_price_id_annual_recurring && (plan.price_cents_annual_recurring ?? 0) > 0) {
+    options.push({
+      mode: "recurring",
+      priceCents: plan.price_cents_annual_recurring!,
+      label: "Compromisso anual",
+      period: "/mês",
+    });
+  }
+  return options;
+}
+
+export function formatCents(cents: number): string {
+  return `R$ ${(cents / 100).toFixed(2).replace(".", ",")}`;
 }
 
 export function usePlans() {
