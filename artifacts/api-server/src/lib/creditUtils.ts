@@ -615,6 +615,17 @@ export async function applyPlanChangeToIaCredits(userId: string): Promise<void> 
   logger.info({ userId, newTotal, newRemaining }, "creditUtils: IA credits adjusted on plan change");
 }
 
+/**
+ * Applies a plan change to both independent AI credit pools.
+ * Plan changes must update search credits and Market AI credits together.
+ */
+export async function applyPlanChangeToAllCredits(userId: string): Promise<void> {
+  await Promise.all([
+    applyPlanChangeToCredits(userId),
+    applyPlanChangeToIaCredits(userId),
+  ]);
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 
 async function sendPlanChangePush(

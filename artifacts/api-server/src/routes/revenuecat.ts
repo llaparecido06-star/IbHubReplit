@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { createClient } from "@supabase/supabase-js";
 import { getCreditPurchaseEligibility, resolveUserId } from "../lib/planCheck";
-import { addOneTimeIaCredits } from "../lib/creditUtils.js";
+import { addOneTimeIaCredits, applyPlanChangeToAllCredits } from "../lib/creditUtils.js";
 
 const router = Router();
 
@@ -131,7 +131,14 @@ router.post("/sync", async (req, res) => {
       }
     }
 
-    const effectivePlan = hasStripeSubscription ? profile?.plan ?? "gratuito" : bestPlan;
+     if (!hasStripeSubscription) {
+       // Keep both monthly AI pools synchronized with the verified Apple plan.
+       void applyPlanChangeToAllCredits(userId).catch((err) => {
+         req.log?.error({ err, userId }, "credit plan synchronization failed after RevenueCat sync");
+       });
+     }
+
+     const effectivePlan = hasStripeSubscription ? profile?.plan ?? "gratuito" : bestPlan;
     req.log?.info({ userId, plan: effectivePlan }, "RevenueCat plan synced");
     res.json({ plan: effectivePlan });
   } catch (err) {

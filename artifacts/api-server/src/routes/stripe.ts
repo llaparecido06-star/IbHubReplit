@@ -2,7 +2,7 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import { createClient } from "@supabase/supabase-js";
 import Stripe from "stripe";
 import { z } from "zod";
-import { applyPlanChangeToCredits, addOneTimeCredits, addOneTimeIaCredits } from "../lib/creditUtils.js";
+import { applyPlanChangeToAllCredits, addOneTimeCredits, addOneTimeIaCredits } from "../lib/creditUtils.js";
 import { getCreditPurchaseEligibility } from "../lib/planCheck.js";
 import { validateBody } from "../middlewares/validate.js";
 
@@ -812,7 +812,9 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
               annual_plan_expires_at: expiresAt.toISOString(),
               plan,
             }).eq("id", userId);
-            void applyPlanChangeToCredits(userId);
+            void applyPlanChangeToAllCredits(userId).catch((err) => {
+              req.log.error({ err, userId }, "credit plan synchronization failed after annual payment");
+            });
           }
           break;
         }
@@ -837,7 +839,11 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
           if (plan) update.plan = plan;
           await supabaseAdmin.from("profiles").update(update).eq("id", userId);
           // Adjust AI credits immediately so the user doesn't wait for next month's reset
-          if (plan) void applyPlanChangeToCredits(userId);
+            if (plan) {
+              void applyPlanChangeToAllCredits(userId).catch((err) => {
+                req.log.error({ err, userId }, "credit plan synchronization failed after subscription checkout");
+              });
+            }
         }
         break;
       }
@@ -908,7 +914,11 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
           if (plan) update.plan = plan;
           await supabaseAdmin.from("profiles").update(update).eq("id", userId);
           // Adjust AI credits immediately on upgrade or downgrade
-          if (plan) void applyPlanChangeToCredits(userId);
+          if (plan) {
+            void applyPlanChangeToAllCredits(userId).catch((err) => {
+              req.log.error({ err, userId }, "credit plan synchronization failed after subscription update");
+            });
+          }
         }
         break;
       }
@@ -925,7 +935,9 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
             ...(periodEnd ? { stripe_current_period_end: periodEnd } : {}),
           }).eq("id", userId);
           // Revert credits to the free plan allocation
-          void applyPlanChangeToCredits(userId);
+           void applyPlanChangeToAllCredits(userId).catch((err) => {
+             req.log.error({ err, userId }, "credit plan synchronization failed after subscription cancellation");
+           });
         }
         break;
       }
