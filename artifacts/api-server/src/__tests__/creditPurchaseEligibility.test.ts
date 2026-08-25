@@ -103,6 +103,24 @@ describe("credit purchase eligibility", () => {
     expect(mockCheckoutCreate).not.toHaveBeenCalled();
   });
 
+  it("returns paid upgrade options for a free account", async () => {
+    authAs();
+    db(profile());
+    db([]);
+
+    const response = await request
+      .get("/stripe/credit-purchase-eligibility")
+      .set(authHeader);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ eligible: false, reason: "no_plan" });
+    expect(response.body.plans.map((plan: { id: string }) => plan.id)).toEqual([
+      "exclusive",
+      "business",
+      "premium",
+    ]);
+  });
+
   it("reports pending payment as ineligible", async () => {
     authAs();
     db(profile({ plan: "profissional", stripe_subscription_status: "past_due" }));
