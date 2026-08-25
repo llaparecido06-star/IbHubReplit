@@ -683,7 +683,10 @@ function MarketAIScreenInner() {
               <Text style={styles.lowCreditsTitle}>Créditos esgotados</Text>
               <Text style={styles.lowCreditsText}>Compre mais créditos para continuar.</Text>
             </View>
-            <TouchableOpacity style={styles.shopBtn} onPress={() => router.push("/credit-shop" as any)}>
+            <TouchableOpacity
+              style={styles.shopBtn}
+              onPress={() => router.push((Platform.OS === "ios" ? "/market-ai-credits" : "/credit-shop") as any)}
+            >
               <Text style={styles.shopBtnText}>Comprar</Text>
             </TouchableOpacity>
           </View>

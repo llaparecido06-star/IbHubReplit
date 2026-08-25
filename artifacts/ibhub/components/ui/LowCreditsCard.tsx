@@ -50,16 +50,14 @@ export function LowCreditsCard({ aiCredits, revealCredits, compact = false, next
 
       {!compact && (
         <View style={styles.actions}>
-          {Platform.OS !== "ios" && (
-            <TouchableOpacity
-              style={[styles.btnPrimary, { backgroundColor: colors.gold }]}
-              onPress={() => router.push("/credit-shop" as any)}
-              activeOpacity={0.82}
-            >
-              <Feather name="shopping-cart" size={14} color="#fff" />
-              <Text style={styles.btnPrimaryText}>Comprar créditos</Text>
-            </TouchableOpacity>
-          )}
+          <TouchableOpacity
+            style={[styles.btnPrimary, { backgroundColor: colors.gold }]}
+            onPress={() => router.push((Platform.OS === "ios" ? "/market-ai-credits" : "/credit-shop") as any)}
+            activeOpacity={0.82}
+          >
+            <Feather name="shopping-cart" size={14} color="#fff" />
+            <Text style={styles.btnPrimaryText}>Comprar créditos</Text>
+          </TouchableOpacity>
           <TouchableOpacity
             style={[styles.btnSecondary, { borderColor: colors.border }]}
             onPress={() => router.push("/subscription" as any)}

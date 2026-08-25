@@ -54,12 +54,16 @@ export default function CreditShopScreen() {
   const [planRequired, setPlanRequired] = useState(false);
 
   useEffect(() => {
+    if (isIOS) {
+      router.replace("/market-ai-credits" as any);
+      return;
+    }
     guardedFetch(`${apiUrl}/stripe/credit-packages`)
       .then(r => r.json())
       .then((data: CreditPackage[]) => setPackages(data))
       .catch(() => setError(t("credit_shop.err_load")))
       .finally(() => setLoading(false));
-  }, [apiUrl]);
+  }, [apiUrl, isIOS, router, t]);
 
   const handleBuy = async (pkg: CreditPackage) => {
     if (!session?.access_token) {
