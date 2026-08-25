@@ -131,7 +131,7 @@ export default function MinhasEmpresasPage() {
               </button>
             ) : (
               <button
-                onClick={() => setLocation("/comunidade-exclusiva")}
+                onClick={() => setLocation("/assinar")}
                 style={{
                   display: "inline-flex", alignItems: "center", gap: 8,
                   padding: "12px 28px", borderRadius: 10,

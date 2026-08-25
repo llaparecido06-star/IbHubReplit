@@ -1372,7 +1372,7 @@ export function AppShell({ children, onPostCreated }: { children: React.ReactNod
                   </button>
                 ) : (
                   <button
-                    onClick={() => { setUserMenuOpen(false); setLocation("/comunidade-exclusiva"); }}
+                    onClick={() => { setUserMenuOpen(false); setLocation("/assinar"); }}
                     style={{
                       display: "flex", alignItems: "center", gap: 8, width: "100%",
                       padding: "7px 12px", border: "none", borderRadius: 8, cursor: "pointer", textAlign: "left",
@@ -1393,7 +1393,7 @@ export function AppShell({ children, onPostCreated }: { children: React.ReactNod
                   { label: t("shell_my_profile"),        path: "/app/perfil",   emoji: "👤" },
                   { label: t("shell_my_companies"),      path: "/app/minhas-empresas", emoji: "🏢" },
                   { label: t("shell_settings"),          path: "/minha-conta",  emoji: "⚙️" },
-                  { label: t("shell_plans_subscriptions"), path: "/comunidade-exclusiva", emoji: "💎" },
+                  { label: t("shell_plans_subscriptions"), path: "/assinar", emoji: "💎" },
                 ].map(({ label, path, emoji }) => (
                   <button
                     key={path}

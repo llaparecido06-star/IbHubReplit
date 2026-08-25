@@ -57,7 +57,7 @@ export function PaywallPage({ featureName, description, requiredPlan }: PaywallP
           </div>
         )}
         <button
-          onClick={() => setLocation("/comunidade-exclusiva")}
+          onClick={() => setLocation("/assinar")}
           style={{
             background: GOLD, color: "#fff", border: "none",
             borderRadius: 12, padding: "14px 28px",

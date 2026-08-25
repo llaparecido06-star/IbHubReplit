@@ -345,7 +345,7 @@ export default function MinhaContaPage() {
 
             {/* CTA buttons */}
             {(plan === "gratuito" || plan === "basico") && !hasActiveSub ? (
-              <button onClick={() => setLocation("/comunidade-exclusiva")} style={{ width: "100%", backgroundColor: GOLD, color: NAVY, border: "none", borderRadius: 10, padding: "14px 0", fontSize: 15, fontWeight: 800, cursor: "pointer" }}>
+              <button onClick={() => setLocation("/assinar")} style={{ width: "100%", backgroundColor: GOLD, color: NAVY, border: "none", borderRadius: 10, padding: "14px 0", fontSize: 15, fontWeight: 800, cursor: "pointer" }}>
                 {t("account_subscription_upgrade")}
               </button>
             ) : (
@@ -357,12 +357,12 @@ export default function MinhaContaPage() {
                   </button>
                 )}
                 {!hasActiveSub && (
-                  <button onClick={() => setLocation("/comunidade-exclusiva")} style={{ width: "100%", backgroundColor: GOLD, color: NAVY, border: "none", borderRadius: 10, padding: "14px 0", fontSize: 15, fontWeight: 800, cursor: "pointer" }}>
+                  <button onClick={() => setLocation("/assinar")} style={{ width: "100%", backgroundColor: GOLD, color: NAVY, border: "none", borderRadius: 10, padding: "14px 0", fontSize: 15, fontWeight: 800, cursor: "pointer" }}>
                     {t("account_subscription_reactivate")}
                   </button>
                 )}
                 {hasActiveSub && (
-                  <button onClick={() => setLocation("/comunidade-exclusiva")} style={{ width: "100%", backgroundColor: "transparent", color: MUTED, border: `1px solid ${BORDER}`, borderRadius: 10, padding: "12px 0", fontSize: 14, fontWeight: 600, cursor: "pointer" }}>
+                  <button onClick={() => setLocation("/assinar")} style={{ width: "100%", backgroundColor: "transparent", color: MUTED, border: `1px solid ${BORDER}`, borderRadius: 10, padding: "12px 0", fontSize: 14, fontWeight: 600, cursor: "pointer" }}>
                     {t("account_subscription_view_plans")}
                   </button>
                 )}
@@ -627,7 +627,7 @@ export default function MinhaContaPage() {
       {
         title: t("account_mobile_group_subscription"),
         rows: [
-          { kind: "route", icon: Star, label: t("account_mobile_subscription"), sub: t("account_mobile_subscription_sub"), href: "/comunidade-exclusiva" },
+          { kind: "route", icon: Star, label: t("account_mobile_subscription"), sub: t("account_mobile_subscription_sub"), href: "/assinar" },
         ],
       },
       {
@@ -822,7 +822,7 @@ export default function MinhaContaPage() {
           {SECTIONS.map(s => (
             <button
               key={s.key}
-              onClick={() => s.key === "assinatura" ? setLocation("/comunidade-exclusiva") : setActiveSection(s.key)}
+              onClick={() => s.key === "assinatura" ? setLocation("/assinar") : setActiveSection(s.key)}
               style={{
                 padding: "8px 16px", borderRadius: 20, fontSize: 13, fontWeight: activeSection === s.key ? 700 : 500,
                 border: `1px solid ${activeSection === s.key ? GOLD : BORDER}`,
