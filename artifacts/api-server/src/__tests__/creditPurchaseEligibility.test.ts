@@ -139,6 +139,7 @@ describe("credit purchase eligibility", () => {
   it.each([
     ["free plan marked active", profile({ stripe_subscription_status: "active" })],
     ["free plan with a courtesy period", profile({ courtesy_until: "2999-01-01T00:00:00.000Z" })],
+    ["free Community plan marked active", profile({ plan: "comunidade_ideal_bi", stripe_subscription_status: "active" })],
   ])("never allows %s to buy credit packs", async (_label, account) => {
     authAs();
     db(account);

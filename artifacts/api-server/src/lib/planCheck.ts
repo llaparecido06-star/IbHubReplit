@@ -112,9 +112,11 @@ function effectivePlan(prof: CallerProfile): string {
 }
 
 /** Credit packs are add-ons and never unlock the free plan by themselves. */
+const FREE_PLAN_IDS = new Set(["gratuito", "comunidade", "comunidade_ideal_bi"]);
+
 function hasPaidPlan(prof: CallerProfile): boolean {
   const planId = effectivePlan(prof).trim().toLowerCase();
-  return planId.length > 0 && planId !== "gratuito";
+  return planId.length > 0 && !FREE_PLAN_IDS.has(planId);
 }
 
 /**

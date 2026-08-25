@@ -602,6 +602,7 @@ router.get("/stripe/credit-purchase-eligibility", async (req: Request, res: Resp
     .from("plans")
     .select("id, name, subtitle, price_cents")
     .eq("is_active", true)
+    .gt("price_cents", 0)
     .not("stripe_price_id", "is", null)
     .order("sort_order", { ascending: true });
   if (error) req.log.warn({ error }, "Unable to load paid plans for credit purchase eligibility");
