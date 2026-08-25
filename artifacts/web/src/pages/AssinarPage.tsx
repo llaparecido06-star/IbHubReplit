@@ -488,6 +488,36 @@ export default function AssinarPage() {
             </div>
            </div>}
 
+           {billingCycle === "annual" && (
+             <div style={{
+               display: "flex", alignItems: "center", gap: 18,
+               maxWidth: 720, margin: "0 auto 28px", padding: "18px 22px",
+               borderRadius: 18,
+               background: `linear-gradient(110deg, rgba(201,168,76,0.22), rgba(201,168,76,0.07))`,
+               border: `1px solid ${GOLD}70`,
+               boxShadow: `0 10px 38px ${GOLD}18`,
+             }}>
+               <div style={{
+                 width: 48, height: 48, flexShrink: 0, borderRadius: 14,
+                 display: "flex", alignItems: "center", justifyContent: "center",
+                 background: `linear-gradient(135deg, ${GOLD}, #e8c87a)`,
+                 color: DEEP, fontSize: 24, fontWeight: 900,
+               }}>2</div>
+               <div style={{ flex: 1 }}>
+                 <div style={{ color: GOLD, fontSize: 11, fontWeight: 900, letterSpacing: 1.6, textTransform: "uppercase", marginBottom: 4 }}>
+                   A melhor escolha para economizar
+                 </div>
+                 <div style={{ color: "#fff", fontSize: 18, fontWeight: 900, marginBottom: 3 }}>
+                   Ganhe 2 meses grátis no plano anual
+                 </div>
+                 <div style={{ color: "rgba(255,255,255,0.58)", fontSize: 13, lineHeight: 1.45 }}>
+                   Pague por 10 meses e aproveite 12 meses de acesso completo. Mais tempo para crescer, com uma única decisão.
+                 </div>
+               </div>
+               <div style={{ color: GOLD, fontSize: 12, fontWeight: 800, whiteSpace: "nowrap" }}>12 pelo preço de 10</div>
+             </div>
+           )}
+
           {error && (
             <div style={{
               background: "rgba(220,38,38,0.12)", border: "1px solid rgba(220,38,38,0.3)",

@@ -328,6 +328,34 @@ export default function SubscriptionScreen() {
           </View>
         )}
 
+        {billingCycle === "annual" && (
+          <View style={{
+            flexDirection: "row", alignItems: "center", gap: 12,
+            marginBottom: 14, padding: 16, borderRadius: 16,
+            backgroundColor: "rgba(201,168,76,0.13)",
+            borderWidth: 1, borderColor: "rgba(201,168,76,0.48)",
+          }}>
+            <View style={{
+              width: 44, height: 44, borderRadius: 13,
+              alignItems: "center", justifyContent: "center",
+              backgroundColor: colors.gold,
+            }}>
+              <Text style={{ color: colors.navy, fontSize: 22, fontWeight: "900" }}>2</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: colors.gold, fontSize: 10, fontWeight: "900", letterSpacing: 1.2, textTransform: "uppercase" }}>
+                A melhor escolha para economizar
+              </Text>
+              <Text style={{ color: colors.navy, fontSize: 16, fontWeight: "900", marginTop: 3 }}>
+                Ganhe 2 meses grátis no plano anual
+              </Text>
+              <Text style={{ color: colors.mutedForeground, fontSize: 12, lineHeight: 17, marginTop: 3 }}>
+                Pague por 10 meses e aproveite 12 meses de acesso completo.
+              </Text>
+            </View>
+          </View>
+        )}
+
         {isIOS ? (
           <View style={{ gap: 12 }}>
             {rcIsLoading ? (
