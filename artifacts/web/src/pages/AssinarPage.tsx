@@ -468,7 +468,20 @@ export default function AssinarPage() {
         @media (min-width:901px) {
           .hero-section { padding: 88px 24px 100px !important; }
           .benefits-section { padding: 72px 24px !important; }
-          .plans-section { padding: 84px 24px 100px !important; }
+          .plans-section { padding: 48px 24px 72px !important; }
+          .plans-heading { margin-bottom: 32px !important; }
+          .plans-section-title { font-size: 36px !important; margin-bottom: 10px !important; }
+          .billing-cycle-wrap { margin-top: 0 !important; margin-bottom: 24px !important; }
+          .popular-card-inner { padding: 38px 26px 28px !important; }
+          .side-card-inner { padding: 26px 20px 22px !important; }
+          .plans-grid { width: 100%; min-width: 0; }
+          .plans-grid > * { min-width: 0; }
+          .plan-credit-pill { max-width: 100%; min-width: 0; }
+          .plans-grid button { white-space: normal; }
+          .plan-card-tagline { margin-bottom: 18px !important; }
+          .plan-credit-pill { margin-bottom: 16px !important; padding: 7px 10px !important; }
+          .plan-price-block { margin-bottom: 18px !important; }
+          .plan-separator { margin-bottom: 16px !important; }
           .plan-feature-list {
             display: grid !important;
             grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -727,7 +740,7 @@ export default function AssinarPage() {
         <div style={{ position: "absolute", top: "50%", left: "50%", transform: "translate(-50%,-50%)", width: 900, height: 600, borderRadius: "50%", background: `radial-gradient(ellipse, ${GOLD}06 0%, transparent 65%)`, pointerEvents: "none" }} />
 
         <div style={{ maxWidth: 1120, margin: "0 auto", position: "relative", zIndex: 1 }}>
-          <div style={{ textAlign: "center", marginBottom: 80 }}>
+          <div className="plans-heading" style={{ textAlign: "center", marginBottom: 80 }}>
             <p style={{ color: GOLD, fontWeight: 600, fontSize: 11, letterSpacing: 2.5, textTransform: "uppercase", marginBottom: 16 }}>
               {t("plans_choose")}
             </p>
@@ -743,7 +756,7 @@ export default function AssinarPage() {
           </div>
 
            {/* ── Billing cycle toggle ── */}
-           {hasAnnualPlans && <div style={{ display: "flex", justifyContent: "center", marginBottom: 48, marginTop: 8 }}>
+           {hasAnnualPlans && <div className="billing-cycle-wrap" style={{ display: "flex", justifyContent: "center", marginBottom: 48, marginTop: 8 }}>
             <div style={{
               display: "inline-flex", alignItems: "center",
               background: "rgba(255,255,255,0.05)", borderRadius: 100,
@@ -935,11 +948,11 @@ export default function AssinarPage() {
                             marginBottom: 4, letterSpacing: -0.5,
                           }}>{plan.name}</h2>
                           {copy?.tagline && (
-                            <p style={{ fontSize: 13, color: "rgba(255,255,255,0.38)", marginBottom: 32, fontWeight: 400 }}>
+                            <p className="plan-card-tagline" style={{ fontSize: 13, color: "rgba(255,255,255,0.38)", marginBottom: 32, fontWeight: 400 }}>
                               {copy.tagline}
                             </p>
                           )}
-                           <div style={{
+                             <div className="plan-credit-pill" style={{
                              display: "flex", alignItems: "center", gap: 10,
                              width: "fit-content", marginBottom: 24, padding: "10px 14px",
                              borderRadius: 12, background: `linear-gradient(100deg, ${GOLD}28, ${GOLD}0D)`,
@@ -951,7 +964,7 @@ export default function AssinarPage() {
                            </div>
 
                           {/* Price */}
-                          <div style={{ marginBottom: 32 }}>
+                          <div className="plan-price-block" style={{ marginBottom: 32 }}>
                             {displayOrigPrice && (
                               <div style={{ fontSize: 12, color: "rgba(255,255,255,0.25)", textDecoration: "line-through", marginBottom: 6 }}>
                                 De {displayOrigPrice}/mês
@@ -980,7 +993,7 @@ export default function AssinarPage() {
                           </div>
 
                           {/* Separator */}
-                          <div style={{ height: 1, background: `linear-gradient(90deg, transparent, ${GOLD}30, transparent)`, marginBottom: 28 }} />
+                           <div className="plan-separator" style={{ height: 1, background: `linear-gradient(90deg, transparent, ${GOLD}30, transparent)`, marginBottom: 28 }} />
 
                           <FeatureList features={copy?.features ?? []} prominent />
 
@@ -1086,11 +1099,11 @@ export default function AssinarPage() {
                         marginBottom: 4, letterSpacing: -0.3,
                       }}>{plan.name}</h2>
                       {copy?.tagline && (
-                        <p style={{ fontSize: 12.5, color: "rgba(255,255,255,0.3)", marginBottom: 24, fontWeight: 400 }}>
+                        <p className="plan-card-tagline" style={{ fontSize: 12.5, color: "rgba(255,255,255,0.3)", marginBottom: 24, fontWeight: 400 }}>
                           {copy.tagline}
                         </p>
                       )}
-                       <div style={{
+                         <div className="plan-credit-pill" style={{
                          display: "flex", alignItems: "center", gap: 9,
                          width: "fit-content", marginBottom: 20, padding: "9px 12px",
                          borderRadius: 11, background: "rgba(201,168,76,0.12)",
@@ -1102,7 +1115,7 @@ export default function AssinarPage() {
                        </div>
 
                       {/* Price */}
-                      <div style={{ marginBottom: 24 }}>
+                       <div className="plan-price-block" style={{ marginBottom: 24 }}>
                         {displayOrigPrice && (
                           <div style={{ fontSize: 12, color: "rgba(255,255,255,0.2)", textDecoration: "line-through", marginBottom: 4 }}>
                             De {displayOrigPrice}/mês
@@ -1130,7 +1143,7 @@ export default function AssinarPage() {
                         )}
                       </div>
 
-                      <div style={{ height: 1, background: "rgba(255,255,255,0.06)", marginBottom: 22 }} />
+                       <div className="plan-separator" style={{ height: 1, background: "rgba(255,255,255,0.06)", marginBottom: 22 }} />
 
                       <FeatureList features={copy?.features ?? []} prominent={false} />
 
