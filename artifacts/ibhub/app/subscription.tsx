@@ -426,19 +426,11 @@ export default function SubscriptionScreen() {
             const annualOptions = getAnnualPlanOptions(plan);
             const primaryAnnual = annualOptions[0];
             const isAnnual = billingCycle === "annual" && !!primaryAnnual;
-            const comparisonPrice = primaryAnnual?.mode === "onetime"
-              ? plan.price_cents * 12
-              : plan.price_cents;
-            const annualDiscount = primaryAnnual && comparisonPrice > primaryAnnual.priceCents
-              ? Math.round(((comparisonPrice - primaryAnnual.priceCents) / comparisonPrice) * 100)
-              : null;
             const displayPrice = isAnnual && primaryAnnual
               ? { main: formatCents(primaryAnnual.priceCents), period: primaryAnnual.period }
               : price;
-            const displayOrig = isAnnual && primaryAnnual && annualDiscount
-              ? formatCents(comparisonPrice)
-              : originalPrice;
-            const displayDiscount = isAnnual ? annualDiscount : discount;
+            const displayOrig = isAnnual ? null : originalPrice;
+            const displayDiscount = isAnnual ? null : discount;
             const annualTotalStr = primaryAnnual
               ? formatCents(primaryAnnual.mode === "onetime" ? primaryAnnual.priceCents : primaryAnnual.priceCents * 12)
               : "";
@@ -523,8 +515,8 @@ export default function SubscriptionScreen() {
                 ) : (
                   <TouchableOpacity
                     style={[styles.selectBtn, { backgroundColor: isPopular ? colors.gold : colors.navy }]}
-                    onPress={() => openPlanPage(plan.id, isAnnual)}
-                    disabled={openingBrowser}
+                     onPress={() => primaryAnnual?.checkoutAvailable && openPlanPage(plan.id, isAnnual)}
+                     disabled={openingBrowser || (isAnnual && !primaryAnnual?.checkoutAvailable)}
                     activeOpacity={0.82}
                   >
                     {openingBrowser ? (
@@ -535,7 +527,7 @@ export default function SubscriptionScreen() {
                         <Text style={styles.selectBtnText}>
                           {isAnnual
                             ? t("subscription.subscribe_annual", { name: plan.name })
-                            : t("subscription.subscribe_plan", { name: plan.name })}
+                             : t("subscription.subscribe_plan", { name: plan.name })}
                         </Text>
                       </>
                     )}

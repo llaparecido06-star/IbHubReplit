@@ -530,19 +530,11 @@ export default function AssinarPage() {
                    const annualOptions = getAnnualPlanOptions(plan);
                    const primaryAnnual = annualOptions[0];
                    const isAnnual = billingCycle === "annual" && !!primaryAnnual;
-                   const comparisonPrice = primaryAnnual?.mode === "onetime"
-                     ? plan.price_cents * 12
-                     : plan.price_cents;
-                   const annualDiscPct = primaryAnnual && comparisonPrice > primaryAnnual.priceCents
-                     ? Math.round(((comparisonPrice - primaryAnnual.priceCents) / comparisonPrice) * 100)
-                     : null;
                    const displayPrice = isAnnual && primaryAnnual
                      ? { main: formatCents(primaryAnnual.priceCents), period: primaryAnnual.period }
                      : price;
-                   const displayOrigPrice = isAnnual && primaryAnnual && annualDiscPct
-                     ? formatCents(comparisonPrice)
-                     : origPrice;
-                   const displayDiscount = isAnnual ? annualDiscPct : discount;
+                   const displayOrigPrice = isAnnual ? null : origPrice;
+                   const displayDiscount = isAnnual ? null : discount;
                    const annualTotalStr = primaryAnnual
                      ? formatCents(primaryAnnual.mode === "onetime" ? primaryAnnual.priceCents : primaryAnnual.priceCents * 12)
                      : "";
@@ -691,7 +683,7 @@ export default function AssinarPage() {
                                   key={option.mode}
                                   className="cta-btn"
                                   onClick={() => handleAssinar(plan.id, option.mode)}
-                                  disabled={!!loading}
+                                  disabled={!!loading || !option.checkoutAvailable}
                                   style={{
                                     background: index === 0 ? `linear-gradient(135deg, ${GOLD} 0%, #e8c87a 50%, #c9a84c 100%)` : "rgba(255,255,255,0.07)",
                                     color: index === 0 ? DEEP : GOLD,
@@ -706,7 +698,9 @@ export default function AssinarPage() {
                                 >
                                   {loading === `${plan.id}-${option.mode}`
                                     ? "Redirecionando…"
-                                    : `${option.mode === "onetime" ? "Pagar" : "Assinar"} ${formatCents(option.priceCents)}${option.period} · ${option.label}`}
+                                    : option.checkoutAvailable
+                                      ? `${option.mode === "onetime" ? "Pagar" : "Assinar"} ${formatCents(option.priceCents)}${option.period} · ${option.label}`
+                                      : `${formatCents(option.priceCents)}${option.period} · Em breve`}
                                 </button>
                               ))}
                               <p style={{ textAlign: "center", fontSize: 11.5, color: "rgba(255,255,255,0.25)", marginTop: 4, letterSpacing: 0.2 }}>
@@ -856,7 +850,7 @@ export default function AssinarPage() {
                               key={option.mode}
                               className="cta-btn"
                               onClick={() => handleAssinar(plan.id, option.mode)}
-                              disabled={!!loading}
+                              disabled={!!loading || !option.checkoutAvailable}
                               style={{
                                 background: "rgba(255,255,255,0.07)",
                                 border: `1px solid ${GOLD}40`,
@@ -869,7 +863,9 @@ export default function AssinarPage() {
                             >
                               {loading === `${plan.id}-${option.mode}`
                                 ? "Redirecionando…"
-                                : `${option.mode === "onetime" ? "Pagar" : "Assinar"} ${formatCents(option.priceCents)}${option.period} · ${option.label}`}
+                                : option.checkoutAvailable
+                                  ? `${option.mode === "onetime" ? "Pagar" : "Assinar"} ${formatCents(option.priceCents)}${option.period} · ${option.label}`
+                                  : `${formatCents(option.priceCents)}${option.period} · Em breve`}
                             </button>
                           ))}
                           <p style={{ textAlign: "center", fontSize: 11, color: "rgba(255,255,255,0.2)", marginTop: 4 }}>

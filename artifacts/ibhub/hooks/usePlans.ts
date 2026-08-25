@@ -41,6 +41,7 @@ export type AnnualPlanOption = {
   priceCents: number;
   label: string;
   period: "/ano" | "/mês";
+  checkoutAvailable: boolean;
 };
 
 /**
@@ -49,20 +50,22 @@ export type AnnualPlanOption = {
  */
 export function getAnnualPlanOptions(plan: DbPlan): AnnualPlanOption[] {
   const options: AnnualPlanOption[] = [];
-  if (plan.stripe_price_id_annual_onetime && (plan.price_cents_annual_onetime ?? 0) > 0) {
+  if ((plan.price_cents_annual_onetime ?? 0) > 0) {
     options.push({
       mode: "onetime",
       priceCents: plan.price_cents_annual_onetime!,
       label: "Pagamento anual",
       period: "/ano",
+      checkoutAvailable: Boolean(plan.stripe_price_id_annual_onetime),
     });
   }
-  if (plan.stripe_price_id_annual_recurring && (plan.price_cents_annual_recurring ?? 0) > 0) {
+  if ((plan.price_cents_annual_recurring ?? 0) > 0) {
     options.push({
       mode: "recurring",
       priceCents: plan.price_cents_annual_recurring!,
       label: "Compromisso anual",
       period: "/mês",
+      checkoutAvailable: Boolean(plan.stripe_price_id_annual_recurring),
     });
   }
   return options;
