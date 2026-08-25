@@ -517,6 +517,18 @@ export default function SubscriptionScreen() {
                     )}
                   </View>
                 </View>
+                <View style={{
+                  flexDirection: "row", alignItems: "center", alignSelf: "flex-start",
+                  gap: 8, marginTop: 12, paddingHorizontal: 11, paddingVertical: 8,
+                  borderRadius: 10, backgroundColor: "rgba(201,168,76,0.14)",
+                  borderWidth: 1, borderColor: "rgba(201,168,76,0.45)",
+                }}>
+                  <View style={{ width: 23, height: 23, borderRadius: 7, backgroundColor: colors.gold, alignItems: "center", justifyContent: "center" }}>
+                    <Feather name="zap" size={12} color={colors.navy} />
+                  </View>
+                  <Text style={{ color: colors.gold, fontSize: 19, fontWeight: "900" }}>{plan.ai_search_credits ?? 0}</Text>
+                  <Text style={{ color: colors.navy, fontSize: 12, fontWeight: "800" }}>créditos de IA / mês</Text>
+                </View>
 
                 {plan.description && (
                   <Text style={{ fontSize: 13, color: colors.mutedForeground, lineHeight: 19, fontStyle: "italic" }}>

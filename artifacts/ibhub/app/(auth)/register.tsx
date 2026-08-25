@@ -916,6 +916,16 @@ export default function RegisterScreen() {
                             {price.period && <Text style={{ color: "#8fa3b8", fontSize: 11 }}>{price.period}</Text>}
                           </View>
                         </View>
+                        <View style={{
+                          flexDirection: "row", alignItems: "center", alignSelf: "flex-start",
+                          gap: 7, marginTop: 10, paddingHorizontal: 10, paddingVertical: 7,
+                          borderRadius: 9, backgroundColor: "rgba(201,168,76,0.14)",
+                          borderWidth: 1, borderColor: "rgba(201,168,76,0.42)",
+                        }}>
+                          <Feather name="zap" size={13} color="#c9a84c" />
+                          <Text style={{ color: "#c9a84c", fontSize: 18, fontWeight: "900" }}>{plan.ai_search_credits ?? 0}</Text>
+                          <Text style={{ color: "#d7e0ea", fontSize: 11, fontWeight: "800" }}>créditos de IA / mês</Text>
+                        </View>
                         {plan.description && (
                           <Text style={{ fontSize: 12, color: "#8fa3b8", fontStyle: "italic", marginBottom: 6, lineHeight: 17 }}>
                             {plan.description}

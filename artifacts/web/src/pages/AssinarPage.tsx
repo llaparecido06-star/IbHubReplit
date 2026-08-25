@@ -636,6 +636,16 @@ export default function AssinarPage() {
                               {copy.tagline}
                             </p>
                           )}
+                           <div style={{
+                             display: "flex", alignItems: "center", gap: 10,
+                             width: "fit-content", marginBottom: 24, padding: "10px 14px",
+                             borderRadius: 12, background: `linear-gradient(100deg, ${GOLD}28, ${GOLD}0D)`,
+                             border: `1px solid ${GOLD}70`, boxShadow: `0 4px 18px ${GOLD}18`,
+                           }}>
+                             <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 25, height: 25, borderRadius: 8, background: GOLD, color: DEEP, fontSize: 11, fontWeight: 950 }}>IA</span>
+                             <span style={{ color: GOLD, fontSize: 21, fontWeight: 950, lineHeight: 1 }}>{plan.ai_search_credits ?? 0}</span>
+                             <span style={{ color: "rgba(255,255,255,0.72)", fontSize: 12, fontWeight: 800, lineHeight: 1.2 }}>créditos de IA<br /><span style={{ color: "rgba(255,255,255,0.42)", fontWeight: 500 }}>por mês</span></span>
+                           </div>
 
                           {/* Price */}
                           <div style={{ marginBottom: 32 }}>
@@ -806,6 +816,16 @@ export default function AssinarPage() {
                           {copy.tagline}
                         </p>
                       )}
+                       <div style={{
+                         display: "flex", alignItems: "center", gap: 9,
+                         width: "fit-content", marginBottom: 20, padding: "9px 12px",
+                         borderRadius: 11, background: "rgba(201,168,76,0.12)",
+                         border: "1px solid rgba(201,168,76,0.42)",
+                       }}>
+                         <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 23, height: 23, borderRadius: 7, background: GOLD, color: DEEP, fontSize: 10, fontWeight: 950 }}>IA</span>
+                         <span style={{ color: GOLD, fontSize: 19, fontWeight: 950, lineHeight: 1 }}>{plan.ai_search_credits ?? 0}</span>
+                         <span style={{ color: "rgba(255,255,255,0.65)", fontSize: 11.5, fontWeight: 750 }}>créditos de IA / mês</span>
+                       </div>
 
                       {/* Price */}
                       <div style={{ marginBottom: 24 }}>

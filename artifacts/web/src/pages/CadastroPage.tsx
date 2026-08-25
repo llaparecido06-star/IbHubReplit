@@ -707,6 +707,11 @@ export default function CadastroPage() {
                           <strong style={{ color: "#0d1b2a", fontSize: 16 }}>{plan!.name}</strong>
                           <strong style={{ color: "#c9a84c" }}>{formatPlanPrice(plan!).main}{formatPlanPrice(plan!).period}</strong>
                         </div>
+                        <div style={{ display: "flex", alignItems: "center", gap: 8, width: "fit-content", marginTop: 10, padding: "7px 10px", borderRadius: 9, background: "rgba(201,168,76,0.12)", border: "1px solid rgba(201,168,76,0.4)" }}>
+                          <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 21, height: 21, borderRadius: 6, background: "#c9a84c", color: "#0d1b2a", fontSize: 9, fontWeight: 900 }}>IA</span>
+                          <strong style={{ color: "#a47e25", fontSize: 18 }}>{plan!.ai_search_credits ?? 0}</strong>
+                          <span style={{ color: "#6b7280", fontSize: 12, fontWeight: 700 }}>créditos de IA / mês</span>
+                        </div>
                         <p style={{ margin: "7px 0 0", color: "#6b7280", fontSize: 13 }}>{plan!.subtitle || plan!.description}</p>
                       </button>;
                     })}

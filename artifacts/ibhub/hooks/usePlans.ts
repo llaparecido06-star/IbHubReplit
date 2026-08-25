@@ -16,6 +16,8 @@ export interface DbPlan {
   stripe_price_id_annual_recurring?: string | null;
   price_cents_annual_onetime?: number | null;
   price_cents_annual_recurring?: number | null;
+  ai_search_credits?: number | null;
+  reveal_credits?: number | null;
   delivery_strategy?: string | null;
 }
 
@@ -45,8 +47,8 @@ export type AnnualPlanOption = {
 };
 
 /**
- * Only display an annual option after an admin has configured both the
- * checkout Price ID and the price shown to customers.
+ * Display annual pricing as soon as an admin configures the display price.
+ * The checkout Price ID is tracked separately because it may be released later.
  */
 export function getAnnualPlanOptions(plan: DbPlan): AnnualPlanOption[] {
   const options: AnnualPlanOption[] = [];
