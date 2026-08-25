@@ -111,6 +111,12 @@ function effectivePlan(prof: CallerProfile): string {
   return prof.plan ?? "gratuito";
 }
 
+/** Credit packs are add-ons and never unlock the free plan by themselves. */
+function hasPaidPlan(prof: CallerProfile): boolean {
+  const planId = effectivePlan(prof).trim().toLowerCase();
+  return planId.length > 0 && planId !== "gratuito";
+}
+
 /**
  * Returns true if the caller has an active courtesy period.
  */
@@ -129,6 +135,7 @@ function isCourtesyActive(prof: CallerProfile): boolean {
 export async function getCreditPurchaseEligibility(userId: string): Promise<CreditPurchaseEligibility> {
   const prof = await loadCallerProfile(userId);
   if (!prof) return { eligible: false, reason: "profile_not_found" };
+  if (!hasPaidPlan(prof)) return { eligible: false, reason: "no_plan" };
   if (isCourtesyActive(prof) || isAnnualPlanActive(prof)) {
     return { eligible: true, reason: "eligible" };
   }

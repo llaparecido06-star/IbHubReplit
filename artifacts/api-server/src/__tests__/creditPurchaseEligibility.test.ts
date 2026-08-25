@@ -120,7 +120,7 @@ describe("credit purchase eligibility", () => {
   it.each([
     ["active subscription", profile({ plan: "profissional", stripe_subscription_status: "active" })],
     ["trial", profile({ plan: "profissional", stripe_subscription_status: "trialing" })],
-    ["courtesy", profile({ courtesy_until: "2999-01-01T00:00:00.000Z" })],
+    ["courtesy on a paid plan", profile({ plan: "profissional", courtesy_until: "2999-01-01T00:00:00.000Z" })],
     ["annual plan", profile({ annual_plan: "profissional", annual_plan_expires_at: "2999-01-01T00:00:00.000Z" })],
   ])("allows %s", async (_label, account) => {
     authAs();
@@ -134,6 +134,26 @@ describe("credit purchase eligibility", () => {
     expect(response.status).toBe(200);
     expect(response.body).toMatchObject({ eligible: true, reason: "eligible" });
     expect(response.body.plans.map((plan: { id: string }) => plan.id)).toEqual(["exclusive", "business", "premium"]);
+  });
+
+  it.each([
+    ["free plan marked active", profile({ stripe_subscription_status: "active" })],
+    ["free plan with a courtesy period", profile({ courtesy_until: "2999-01-01T00:00:00.000Z" })],
+  ])("never allows %s to buy credit packs", async (_label, account) => {
+    authAs();
+    db(account);
+
+    const response = await request
+      .post("/stripe/create-credit-checkout-session")
+      .set(authHeader)
+      .send({ packageId: "ia_20" });
+
+    expect(response.status).toBe(403);
+    expect(response.body).toMatchObject({
+      code: "CREDIT_PURCHASE_REQUIRES_PLAN",
+      reason: "no_plan",
+    });
+    expect(mockCheckoutCreate).not.toHaveBeenCalled();
   });
 
   it("does not treat an annual expiry date without an annual plan as eligible", async () => {

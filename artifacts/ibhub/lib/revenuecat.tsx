@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Constants from "expo-constants";
 import { supabase } from "@/context/AuthContext";
 import { API_URL } from "@/constants/backendConfig";
+import { getSessionSafe, guardedFetch } from "@/services/api/_shared";
 
 // ── Public API keys (inlined at build time by Expo) ──────────────────────────
 const TEST_KEY    = process.env.EXPO_PUBLIC_REVENUECAT_TEST_API_KEY;
@@ -116,6 +117,20 @@ export async function purchaseCreditPack(credits: number): Promise<number> {
   const productId = productIdForCredits(credits);
   if (!productId) throw new Error("Pacote de créditos indisponível no iOS.");
 
+  // Do this before StoreKit opens: a credit pack is an add-on to a paid plan,
+  // never a standalone product for the free tier.
+  const { data: { session } } = await getSessionSafe();
+  const token = session?.access_token;
+  if (!token) throw new Error("Sessão expirada. Faça login novamente.");
+  const eligibilityRes = await guardedFetch(`${API_URL}/api/stripe/credit-purchase-eligibility`, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  });
+  const eligibility = await eligibilityRes.json() as { eligible?: boolean };
+  if (!eligibilityRes.ok || !eligibility.eligible) {
+    throw new Error("A compra de créditos adicionais exige um plano pago ativo.");
+  }
+
   // Busca o pacote na offering "credit_packs" (fallback: qualquer offering)
   const offerings = await Purchases.getOfferings();
   const candidates = [
@@ -133,10 +148,6 @@ export async function purchaseCreditPack(credits: number): Promise<number> {
     .sort((a, b) => (a.purchaseDate < b.purchaseDate ? 1 : -1));
   const transactionId = txns[0]?.transactionIdentifier;
   if (!transactionId) throw new Error("Compra concluída, mas a transação não foi localizada.");
-
-  const { data: sessionData } = await supabase.auth.getSession();
-  const token = sessionData?.session?.access_token;
-  if (!token) throw new Error("Sessão expirada. Faça login novamente.");
 
   const res = await fetch(`${API_URL}/api/revenuecat/grant-credits`, {
     method: "POST",
