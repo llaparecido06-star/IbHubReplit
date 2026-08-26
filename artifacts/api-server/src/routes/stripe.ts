@@ -4,6 +4,7 @@ import Stripe from "stripe";
 import { z } from "zod";
 import { applyPlanChangeToAllCredits, addOneTimeCredits, addOneTimeIaCredits } from "../lib/creditUtils.js";
 import { getCreditPurchaseEligibility } from "../lib/planCheck.js";
+import { getStripeCheckoutMode } from "../lib/stripeCheckoutMode.js";
 import { validateBody } from "../middlewares/validate.js";
 
 const router: IRouter = Router();
@@ -496,13 +497,24 @@ router.post("/stripe/create-annual-checkout-session", async (req: Request, res: 
 
   try {
     const stripe = getStripe();
+    const stripePrice = await stripe.prices.retrieve(priceId);
+    const checkoutMode = getStripeCheckoutMode(stripePrice);
+    const configuredCheckoutMode = mode === "recurring" ? "subscription" : "payment";
+
+    if (checkoutMode !== configuredCheckoutMode) {
+      req.log.warn(
+        { planId, priceId, configuredMode: mode, checkoutMode },
+        "annual checkout mode normalized from Stripe price type",
+      );
+    }
+
     const { data: authData } = await supabaseAdmin.auth.admin.getUserById(userId);
     const email = authData?.user?.email ?? null;
     const customerId = await getOrCreateCustomer(stripe, userId, email);
 
     let session: Stripe.Checkout.Session;
 
-    if (mode === "onetime") {
+    if (checkoutMode === "payment") {
       session = await stripe.checkout.sessions.create({
         customer: customerId,
         mode: "payment",
