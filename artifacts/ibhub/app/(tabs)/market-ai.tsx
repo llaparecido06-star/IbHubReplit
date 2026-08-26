@@ -237,6 +237,7 @@ function MarketAIScreenInner() {
     produtos: [], pais: "", direcao: "", periodo: "3",
   });
   const [filtersLoading, setFiltersLoading] = useState(true);
+  const [filtersError, setFiltersError] = useState<string | null>(null);
 
   // ── Chat State ──────────────────────────────────────────────────────────────
   const [messages, setMessages]     = useState<ChatMessage[]>([]);
@@ -249,22 +250,45 @@ function MarketAIScreenInner() {
   const flatRef = useRef<FlatList>(null);
   const introSeqRef = useRef(0);
 
-  // ── Load filters on mount ────────────────────────────────────────────────────
-  useEffect(() => {
-    (async () => {
-      try {
-        const res  = await guardedFetch(`${API_URL}/market-ai/filters`);
-        const data = await res.json() as {
-          paises:   Record<string, string[]>;
-        };
-        setPaises(
-          Object.entries(data.paises ?? {}).map(([label, direcoes]) => ({ label, direcoes }))
-        );
-      } catch { /* ignore */ } finally {
-        setFiltersLoading(false);
+  // ── Load filters ──────────────────────────────────────────────────────────────
+  // This route is protected by the Market AI access gate, so the bearer token is
+  // required here too. Without it the API returns 401 and the country list would
+  // otherwise be rendered as an empty screen.
+  const loadFilters = useCallback(async () => {
+    const accessToken = session?.access_token;
+    if (!accessToken) return;
+
+    setFiltersLoading(true);
+    setFiltersError(null);
+    try {
+      const res = await guardedFetch(`${API_URL}/market-ai/filters`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      const data = await res.json() as {
+        paises?: Record<string, string[]>;
+        error?: string;
+      };
+      if (!res.ok) throw new Error(data.error ?? "Não foi possível carregar os países.");
+
+      const countryOptions = Object.entries(data.paises ?? {})
+        .map(([label, direcoes]) => ({ label, direcoes }));
+      if (countryOptions.length === 0) {
+        throw new Error("Nenhum país está disponível no momento.");
       }
-    })();
-  }, []);
+      setPaises(countryOptions);
+    } catch (error) {
+      setPaises([]);
+      setFiltersError(
+        error instanceof Error ? error.message : "Não foi possível carregar os países.",
+      );
+    } finally {
+      setFiltersLoading(false);
+    }
+  }, [session?.access_token]);
+
+  useEffect(() => {
+    void loadFilters();
+  }, [loadFilters]);
 
   // ── Load credits ─────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -479,7 +503,19 @@ function MarketAIScreenInner() {
           {step === 0 && (
             <View style={{ gap: 8 }}>
               <Text style={styles.stepHint}>Selecione o país</Text>
-              {paises.map(p => (
+              {filtersError ? (
+                <View style={styles.filtersError}>
+                  <Feather name="alert-circle" size={22} color={GOLD} />
+                  <Text style={styles.filtersErrorText}>{filtersError}</Text>
+                  <TouchableOpacity
+                    style={styles.filtersRetryButton}
+                    onPress={() => void loadFilters()}
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.filtersRetryText}>Tentar novamente</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : paises.map(p => (
                 <TouchableOpacity
                   key={p.label}
                   style={[styles.chip, { backgroundColor: filtros.pais === p.label ? `${GOLD}20` : "rgba(255,255,255,0.05)", borderColor: filtros.pais === p.label ? GOLD : "transparent" }]}
@@ -754,6 +790,10 @@ const styles = StyleSheet.create({
   chip:             { flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderWidth: 1.5, borderColor: "transparent", borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12 },
   chipLarge:        { paddingVertical: 16, gap: 12 },
   chipText:         { fontSize: 14, fontWeight: "600" },
+  filtersError:     { alignItems: "center", gap: 10, paddingHorizontal: 20, paddingVertical: 28, backgroundColor: "rgba(255,255,255,0.05)", borderRadius: 14, borderWidth: 1, borderColor: "rgba(201,168,76,0.25)" },
+  filtersErrorText: { color: "rgba(255,255,255,0.72)", fontSize: 13, lineHeight: 19, textAlign: "center" },
+  filtersRetryButton: { marginTop: 2, backgroundColor: GOLD, borderRadius: 10, paddingHorizontal: 16, paddingVertical: 10 },
+  filtersRetryText: { color: NAVY, fontSize: 13, fontWeight: "800" },
    marketOption:     { flexDirection: "row", alignItems: "flex-start", gap: 12, borderWidth: 1.5, borderRadius: 14, padding: 14 },
    marketOptionIcon: { width: 40, height: 40, borderRadius: 12, alignItems: "center", justifyContent: "center" },
    marketOptionTitle: { fontSize: 15, fontWeight: "800" },
