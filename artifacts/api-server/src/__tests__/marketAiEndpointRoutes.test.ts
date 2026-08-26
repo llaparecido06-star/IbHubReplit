@@ -3,16 +3,16 @@ import express from "express";
 import supertest from "supertest";
 
 const { dbQueue, rpcQueue, calls, mockResolveUser } = vi.hoisted(() => ({
-  dbQueue: [] as Array<{ data: unknown; error: unknown }>,
+  dbQueue: [] as Array<{ data: unknown; error: unknown; count?: number | null }>,
   rpcQueue: [] as Array<{ data: unknown; error: unknown }>,
   calls: [] as Array<{ kind: "from" | "rpc" | "query"; name: string; args: unknown[] }>,
   mockResolveUser: vi.fn<() => Promise<string | null>>(),
 }));
 
 vi.mock("@supabase/supabase-js", () => {
-  function makeChain(result: { data: unknown; error: unknown }): Record<string, unknown> {
+  function makeChain(result: { data: unknown; error: unknown; count?: number | null }): Record<string, unknown> {
     const chain: Record<string, unknown> = {};
-    for (const method of ["select", "eq", "order", "limit", "or", "maybeSingle"]) {
+    for (const method of ["select", "eq", "order", "limit", "or", "maybeSingle", "range"]) {
       chain[method] = (...args: unknown[]) => {
         calls.push({ kind: "query", name: method, args });
         return chain;
@@ -105,6 +105,52 @@ describe("Market AI support endpoints", () => {
     expect(response.status).toBe(403);
     expect(response.body.error).toContain("administradores");
     expect(calls.some((call) => call.kind === "from" && call.name === "market_ai_sessions")).toBe(false);
+  });
+
+  it("blocks the complete administrative history for non-admin users", async () => {
+    dbQueue.push({ data: { is_admin: false }, error: null });
+
+    const response = await request.get("/market-ai/admin/sessions");
+
+    expect(response.status).toBe(403);
+    expect(response.body.error).toContain("administradores");
+    expect(calls.some((call) => call.kind === "from" && call.name === "market_ai_sessions")).toBe(false);
+  });
+
+  it("lists the complete administrative history in stable pages", async () => {
+    dbQueue.push(
+      { data: { is_admin: true }, error: null },
+      {
+        data: [{
+          id: "session-26",
+          user_id: "owner-456",
+          filtros: { pais: "Brasil", direcao: "importacao", _validatedRankingIntent: { internal: true } },
+          title: "Consulta antiga",
+          created_at: "2025-01-01T00:00:00Z",
+          updated_at: "2025-01-02T00:00:00Z",
+        }],
+        count: 26,
+        error: null,
+      },
+      { data: [{ id: "owner-456", full_name: "Pessoa Auditada", username: "auditada" }], error: null },
+    );
+
+    const response = await request.get("/market-ai/admin/sessions").query({ offset: 25, limit: 1 });
+
+    expect(response.status).toBe(200);
+    expect(response.body.total).toBe(26);
+    expect(response.body.offset).toBe(25);
+    expect(response.body.limit).toBe(1);
+    expect(response.body.has_more).toBe(false);
+    expect(response.body.sessions[0]).toMatchObject({
+      id: "session-26",
+      user_name: "Pessoa Auditada",
+      pais: "Brasil",
+      direcao: "importacao",
+    });
+    expect(calls).toContainEqual({ kind: "query", name: "range", args: [25, 25] });
+    expect(calls).toContainEqual({ kind: "query", name: "order", args: ["updated_at", { ascending: false }] });
+    expect(calls).toContainEqual({ kind: "query", name: "order", args: ["id", { ascending: false }] });
   });
 
   it("loads a complete session history through the protected admin reader", async () => {

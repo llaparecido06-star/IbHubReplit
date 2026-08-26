@@ -7,6 +7,8 @@
  *   GET  /market-ai/credits
  *   GET  /market-ai/sessions
  *   GET  /market-ai/sessions/:id
+ *   GET  /market-ai/admin/sessions
+ *   GET  /market-ai/admin/sessions/:id
  *   GET  /market-ai/anos
  *   POST /market-ai/chat
  */
@@ -6526,6 +6528,80 @@ router.get("/market-ai/admin/stats", async (req: Request, res: Response): Promis
   } catch (err) {
     logger.error({ err }, "market-ai/admin/stats error");
     res.status(500).json({ error: "Erro ao carregar estatísticas" });
+  }
+});
+
+// ── GET /market-ai/admin/sessions ──────────────────────────────────────────────
+// Lista todas as sessões para auditoria, em páginas, sem expor a tabela ao cliente.
+router.get("/market-ai/admin/sessions", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const userId = await resolveUserId(req);
+    if (!userId) { res.status(401).json({ error: "Não autorizado" }); return; }
+
+    const { data: adminProfile } = await supabaseAdmin
+      .from("profiles")
+      .select("is_admin")
+      .eq("id", userId)
+      .maybeSingle();
+    if (!adminProfile?.is_admin) {
+      res.status(403).json({ error: "Acesso restrito a administradores" });
+      return;
+    }
+
+    const parsedLimit = Number.parseInt(String(req.query.limit ?? ""), 10);
+    const parsedOffset = Number.parseInt(String(req.query.offset ?? ""), 10);
+    const limit = Number.isFinite(parsedLimit) ? Math.min(Math.max(parsedLimit, 1), 50) : 25;
+    const offset = Number.isFinite(parsedOffset) ? Math.max(parsedOffset, 0) : 0;
+
+    const { data: rows, count, error } = await supabaseAdmin
+      .from("market_ai_sessions")
+      .select("id, user_id, filtros, title, created_at, updated_at", { count: "exact" })
+      .order("updated_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(offset, offset + limit - 1);
+    if (error) throw error;
+
+    const sessionRows = (rows ?? []) as any[];
+    const userIds = [...new Set(sessionRows.map((session) => String(session.user_id)).filter(Boolean))];
+    const profileMap = new Map<string, any>();
+    if (userIds.length > 0) {
+      const { data: profileRows, error: profileError } = await supabaseAdmin
+        .from("profiles")
+        .select("id, user_id, full_name, username")
+        .or(`id.in.(${userIds.join(",")}),user_id.in.(${userIds.join(",")})`);
+      if (profileError) throw profileError;
+      for (const profile of (profileRows ?? []) as any[]) {
+        profileMap.set(profile.id, profile);
+        if (profile.user_id) profileMap.set(profile.user_id, profile);
+      }
+    }
+
+    const sessions = sessionRows.map((session) => {
+      const filtros = publicSessionFiltros(session.filtros);
+      const owner = profileMap.get(session.user_id) as any;
+      return {
+        id: session.id,
+        user_id: session.user_id,
+        title: session.title || buildSessionTitle(session.filtros ?? {}, session.created_at),
+        created_at: session.created_at,
+        updated_at: session.updated_at,
+        user_name: owner?.full_name ?? owner?.username ?? String(session.user_id).slice(0, 8),
+        pais: String(filtros.pais ?? "?"),
+        direcao: String(filtros.direcao ?? "?"),
+      };
+    });
+    const total = typeof count === "number" ? count : offset + sessions.length;
+
+    res.json({
+      sessions,
+      total,
+      offset,
+      limit,
+      has_more: offset + sessions.length < total,
+    });
+  } catch (err) {
+    logger.error({ err }, "market-ai/admin/sessions error");
+    res.status(500).json({ error: "Erro ao carregar histórico da IA de Mercado" });
   }
 });
 

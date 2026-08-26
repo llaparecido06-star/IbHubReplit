@@ -493,6 +493,12 @@ function MercadoIAPageInner() {
   const [showAdmin, setShowAdmin]   = useState(false);
   const [adminStats, setAdminStats] = useState<any | null>(null);
   const [adminLoading, setAdminLoading] = useState(false);
+  const [adminStatsError, setAdminStatsError] = useState<string | null>(null);
+  const [adminSessions, setAdminSessions] = useState<AdminRecentSession[]>([]);
+  const [adminSessionsTotal, setAdminSessionsTotal] = useState(0);
+  const [adminSessionsHasMore, setAdminSessionsHasMore] = useState(false);
+  const [adminSessionsLoading, setAdminSessionsLoading] = useState(false);
+  const [adminSessionsError, setAdminSessionsError] = useState<string | null>(null);
   const [auditSession, setAuditSession] = useState<AdminRecentSession | null>(null);
   const [auditMessages, setAuditMessages] = useState<AdminAuditMessage[]>([]);
   const [auditLoading, setAuditLoading] = useState(false);
@@ -510,17 +516,48 @@ function MercadoIAPageInner() {
       .catch(() => {});
   }, [api, authedFetch]);
 
-  const loadAdminStats = useCallback(() => {
+  const loadAdminStats = useCallback(async () => {
     if (!isAdmin) return;
     setAdminLoading(true);
-    authedFetch(`${api}/market-ai/admin/stats`)
-      .then(r => r.json())
-      .then((d: any) => setAdminStats(d))
-      .catch(() => {})
-      .finally(() => setAdminLoading(false));
+    setAdminStatsError(null);
+    try {
+      const res = await authedFetch(`${api}/market-ai/admin/stats`);
+      const data = await res.json() as any;
+      if (!res.ok) throw new Error(data.error || "Erro ao carregar estatísticas");
+      setAdminStats(data);
+    } catch (err) {
+      setAdminStatsError(err instanceof Error ? err.message : "Erro ao carregar estatísticas");
+    } finally {
+      setAdminLoading(false);
+    }
   }, [api, authedFetch, isAdmin]);
 
-  useEffect(() => { if (showAdmin) loadAdminStats(); }, [showAdmin, loadAdminStats]);
+  const loadAdminSessions = useCallback(async (offset = 0) => {
+    if (!isAdmin) return;
+    setAdminSessionsLoading(true);
+    setAdminSessionsError(null);
+    try {
+      const res = await authedFetch(`${api}/market-ai/admin/sessions?offset=${offset}&limit=25`);
+      const data = await res.json() as any;
+      if (!res.ok) throw new Error(data.error || "Erro ao carregar histórico");
+      const loaded = (data.sessions ?? []) as AdminRecentSession[];
+      setAdminSessions(current => offset === 0
+        ? loaded
+        : [...current, ...loaded.filter(session => !current.some(existing => existing.id === session.id))]);
+      setAdminSessionsTotal(Number(data.total ?? 0));
+      setAdminSessionsHasMore(Boolean(data.has_more));
+    } catch (err) {
+      setAdminSessionsError(err instanceof Error ? err.message : "Erro ao carregar histórico");
+    } finally {
+      setAdminSessionsLoading(false);
+    }
+  }, [api, authedFetch, isAdmin]);
+
+  useEffect(() => {
+    if (!showAdmin) return;
+    loadAdminStats();
+    void loadAdminSessions(0);
+  }, [showAdmin, loadAdminStats, loadAdminSessions]);
 
   const loadAdminSession = useCallback(async (session: AdminRecentSession) => {
     setAuditSession(session);
@@ -701,17 +738,24 @@ function MercadoIAPageInner() {
             <span style={{ fontSize: 17, fontWeight: 800, color: NAVY }}>{t("market_ai_title")}</span>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <button onClick={loadAdminStats} disabled={adminLoading} style={{ fontSize: 12, padding: "5px 12px", border: `1px solid ${BORDER}`, borderRadius: 8, background: WHITE, color: MUTED, cursor: "pointer" }}>
-              {adminLoading ? "Carregando…" : "↺ Atualizar"}
+            <button onClick={() => { loadAdminStats(); void loadAdminSessions(0); }} disabled={adminLoading || adminSessionsLoading} style={{ fontSize: 12, padding: "5px 12px", border: `1px solid ${BORDER}`, borderRadius: 8, background: WHITE, color: MUTED, cursor: "pointer" }}>
+              {adminLoading || adminSessionsLoading ? "Carregando…" : "↺ Atualizar"}
             </button>
             <button onClick={() => setShowAdmin(false)} style={{ background: "none", border: "none", fontSize: 20, color: MUTED, cursor: "pointer" }}>✕</button>
           </div>
         </div>
-        {adminLoading && !adminStats && (
-          <div style={{ padding: 40, textAlign: "center", color: MUTED }}>Carregando estatísticas…</div>
-        )}
-        {adminStats && (
-          <div style={{ padding: "20px 24px", display: "flex", flexDirection: "column", gap: 24 }}>
+        <div style={{ padding: "20px 24px", display: "flex", flexDirection: "column", gap: 24 }}>
+          {adminLoading && !adminStats && (
+            <div style={{ padding: 20, textAlign: "center", color: MUTED }}>Carregando estatísticas…</div>
+          )}
+          {adminStatsError && (
+            <div style={{ padding: "12px 14px", backgroundColor: "#fff8ed", border: "1px solid #f4cf9c", borderRadius: 8, color: "#934b00", fontSize: 13 }}>
+              <div>As estatísticas não puderam ser carregadas. O histórico continua disponível abaixo.</div>
+              <button type="button" onClick={() => void loadAdminStats()} style={{ marginTop: 8, padding: "6px 10px", border: `1px solid ${GOLD}`, borderRadius: 7, background: WHITE, color: NAVY, fontWeight: 700, cursor: "pointer" }}>Tentar estatísticas novamente</button>
+            </div>
+          )}
+          {adminStats && (
+            <>
             {/* Totals */}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12 }}>
               {[
@@ -778,31 +822,60 @@ function MercadoIAPageInner() {
                 </table>
               </div>
             </div>
-            {/* Recent sessions */}
-            <div>
-              <div style={{ fontSize: 12, fontWeight: 700, color: MUTED, textTransform: "uppercase", letterSpacing: 0.7, marginBottom: 8 }}>Sessões recentes</div>
+            </>
+          )}
+          {/* Complete session history */}
+          <div>
+              <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12, marginBottom: 8 }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: MUTED, textTransform: "uppercase", letterSpacing: 0.7 }}>Histórico completo</div>
+                <div style={{ fontSize: 11, color: MUTED }}>{adminSessionsTotal} {adminSessionsTotal === 1 ? "sessão" : "sessões"}</div>
+              </div>
+              {adminSessionsError && (
+                <div style={{ padding: "12px 14px", backgroundColor: "#fff5f5", border: "1px solid #f1b7b7", borderRadius: 8, color: "#b42318", fontSize: 13 }}>
+                  <div>{adminSessionsError}</div>
+                  <button type="button" onClick={() => void loadAdminSessions(0)} style={{ marginTop: 8, padding: "6px 10px", border: `1px solid ${GOLD}`, borderRadius: 7, background: WHITE, color: NAVY, fontWeight: 700, cursor: "pointer" }}>Tentar novamente</button>
+                </div>
+              )}
+              {!adminSessionsError && adminSessionsLoading && adminSessions.length === 0 && (
+                <div style={{ padding: 24, textAlign: "center", color: MUTED, fontSize: 13 }}>Carregando histórico…</div>
+              )}
+              {!adminSessionsError && !adminSessionsLoading && adminSessions.length === 0 && (
+                <div style={{ padding: 24, textAlign: "center", color: MUTED, fontSize: 13 }}>Nenhuma sessão registrada.</div>
+              )}
               <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                {(adminStats.recent_sessions as AdminRecentSession[]).map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => void loadAdminSession(s)}
-                    aria-label={`Abrir histórico de ${s.user_name}: ${s.title}`}
-                    style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", textAlign: "left", padding: "8px 12px", backgroundColor: BG, border: `1px solid transparent`, borderRadius: 8, fontSize: 13, cursor: "pointer" }}
-                    onMouseEnter={e => { e.currentTarget.style.borderColor = `${GOLD}70`; e.currentTarget.style.backgroundColor = `${GOLD}08`; }}
-                    onMouseLeave={e => { e.currentTarget.style.borderColor = "transparent"; e.currentTarget.style.backgroundColor = BG; }}
-                  >
-                    <span style={{ fontWeight: 700, color: GOLD, minWidth: 90, flexShrink: 0 }}>{s.user_name}</span>
-                    <span style={{ color: TEXT, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.title}</span>
-                    <span style={{ color: MUTED, flexShrink: 0, fontSize: 11 }}>{s.pais} · {direcaoLabel[s.direcao] ?? s.direcao}</span>
-                    <span style={{ color: MUTED, flexShrink: 0, fontSize: 11 }}>{timeAgo(s.updated_at)}</span>
-                    <span aria-hidden="true" style={{ color: GOLD, fontWeight: 800, flexShrink: 0 }}>→</span>
-                  </button>
+                {adminSessions.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => void loadAdminSession(s)}
+                      aria-label={`Abrir histórico de ${s.user_name}: ${s.title}`}
+                      style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", textAlign: "left", padding: "8px 12px", backgroundColor: BG, border: `1px solid transparent`, borderRadius: 8, fontSize: 13, cursor: "pointer" }}
+                      onMouseEnter={e => { e.currentTarget.style.borderColor = `${GOLD}70`; e.currentTarget.style.backgroundColor = `${GOLD}08`; }}
+                      onMouseLeave={e => { e.currentTarget.style.borderColor = "transparent"; e.currentTarget.style.backgroundColor = BG; }}
+                    >
+                      <span style={{ fontWeight: 700, color: GOLD, minWidth: 90, flexShrink: 0 }}>{s.user_name}</span>
+                      <span style={{ color: TEXT, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.title}</span>
+                      <span style={{ color: MUTED, flexShrink: 0, fontSize: 11 }}>{s.pais} · {direcaoLabel[s.direcao] ?? s.direcao}</span>
+                      <span style={{ color: MUTED, flexShrink: 0, fontSize: 11 }}>{timeAgo(s.updated_at)}</span>
+                      <span aria-hidden="true" style={{ color: GOLD, fontWeight: 800, flexShrink: 0 }}>→</span>
+                    </button>
                 ))}
               </div>
-            </div>
+              {adminSessionsHasMore && (
+                <button
+                  type="button"
+                  onClick={() => void loadAdminSessions(adminSessions.length)}
+                  disabled={adminSessionsLoading}
+                  style={{ width: "100%", marginTop: 10, padding: "9px 12px", border: `1px solid ${BORDER}`, borderRadius: 8, background: WHITE, color: NAVY, fontWeight: 700, fontSize: 12, cursor: adminSessionsLoading ? "wait" : "pointer" }}
+                >
+                  {adminSessionsLoading ? "Carregando…" : "Carregar mais sessões"}
+                </button>
+              )}
+              {!adminSessionsHasMore && adminSessions.length > 0 && (
+                <div style={{ marginTop: 10, textAlign: "center", color: MUTED, fontSize: 11 }}>Fim do histórico</div>
+              )}
           </div>
-        )}
+        </div>
       </div>
     </div>
   );
