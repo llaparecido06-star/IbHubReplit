@@ -512,7 +512,7 @@ export function PostCard({ post, currentUserId, isVisible = false, onLike, onRea
             onPress={() => WebBrowser.openBrowserAsync(post.pdf_url!, {
               presentationStyle: WebBrowser.WebBrowserPresentationStyle.FULL_SCREEN,
             })}
-            style={[styles.pdfCard, { borderColor: colors.border, backgroundColor: colors.cardBackground ?? colors.background }]}
+            style={[styles.pdfCard, { borderColor: colors.border, backgroundColor: colors.card }]}
           >
             <View style={styles.pdfIcon}>
               <MaterialCommunityIcons name="file-pdf-box" size={22} color={colors.gold} />
