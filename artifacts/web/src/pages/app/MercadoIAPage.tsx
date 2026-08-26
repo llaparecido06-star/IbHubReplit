@@ -145,6 +145,19 @@ interface ChatMessage {
   clarification?: GeographyClarification;
 }
 interface Session { id: string; title: string; updated_at: string; }
+interface AdminRecentSession extends Session {
+  user_id: string;
+  user_name: string;
+  pais: string;
+  direcao: string;
+}
+interface AdminAuditMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  created_at: string;
+  suggestions?: string[];
+}
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 const apiBase = () =>
@@ -158,6 +171,12 @@ function timeAgo(iso: string): string {
   const hrs = Math.floor(mins / 60);
   if (hrs < 24)  return `${hrs}h`;
   return `${Math.floor(hrs / 24)}d`;
+}
+
+function formatAuditDate(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "Data indisponível";
+  return date.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
 }
 
 function parseSuggestions(text: string): string[] {
@@ -474,6 +493,10 @@ function MercadoIAPageInner() {
   const [showAdmin, setShowAdmin]   = useState(false);
   const [adminStats, setAdminStats] = useState<any | null>(null);
   const [adminLoading, setAdminLoading] = useState(false);
+  const [auditSession, setAuditSession] = useState<AdminRecentSession | null>(null);
+  const [auditMessages, setAuditMessages] = useState<AdminAuditMessage[]>([]);
+  const [auditLoading, setAuditLoading] = useState(false);
+  const [auditError, setAuditError] = useState<string | null>(null);
 
   const authedFetch = useCallback(async (url: string, opts?: RequestInit) => {
     const sess = await getCachedSession();
@@ -498,6 +521,41 @@ function MercadoIAPageInner() {
   }, [api, authedFetch, isAdmin]);
 
   useEffect(() => { if (showAdmin) loadAdminStats(); }, [showAdmin, loadAdminStats]);
+
+  const loadAdminSession = useCallback(async (session: AdminRecentSession) => {
+    setAuditSession(session);
+    setAuditMessages([]);
+    setAuditError(null);
+    setAuditLoading(true);
+    try {
+      const res = await authedFetch(`${api}/market-ai/admin/sessions/${session.id}`);
+      const data = await res.json() as any;
+      if (!res.ok) throw new Error(data.error || "Erro ao carregar histórico");
+      setAuditSession(current => current ? {
+        ...current,
+        ...data.session,
+        user_name: data.session?.user_name || current.user_name,
+      } : current);
+      setAuditMessages((data.messages ?? []).map((message: any) => ({
+        id: message.id,
+        role: message.role,
+        content: message.content,
+        created_at: message.created_at,
+        suggestions: message.suggestions ?? parseSuggestions(message.content),
+      })));
+    } catch (err) {
+      setAuditError(err instanceof Error ? err.message : "Erro ao carregar histórico");
+    } finally {
+      setAuditLoading(false);
+    }
+  }, [api, authedFetch]);
+
+  const closeAuditSession = useCallback(() => {
+    setAuditSession(null);
+    setAuditMessages([]);
+    setAuditError(null);
+    setAuditLoading(false);
+  }, []);
 
   useEffect(() => {
     authedFetch(`${api}/market-ai/credits`)
@@ -724,18 +782,92 @@ function MercadoIAPageInner() {
             <div>
               <div style={{ fontSize: 12, fontWeight: 700, color: MUTED, textTransform: "uppercase", letterSpacing: 0.7, marginBottom: 8 }}>Sessões recentes</div>
               <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                {(adminStats.recent_sessions as any[]).map((s: any) => (
-                  <div key={s.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "8px 12px", backgroundColor: BG, borderRadius: 8, fontSize: 13 }}>
+                {(adminStats.recent_sessions as AdminRecentSession[]).map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => void loadAdminSession(s)}
+                    aria-label={`Abrir histórico de ${s.user_name}: ${s.title}`}
+                    style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", textAlign: "left", padding: "8px 12px", backgroundColor: BG, border: `1px solid transparent`, borderRadius: 8, fontSize: 13, cursor: "pointer" }}
+                    onMouseEnter={e => { e.currentTarget.style.borderColor = `${GOLD}70`; e.currentTarget.style.backgroundColor = `${GOLD}08`; }}
+                    onMouseLeave={e => { e.currentTarget.style.borderColor = "transparent"; e.currentTarget.style.backgroundColor = BG; }}
+                  >
                     <span style={{ fontWeight: 700, color: GOLD, minWidth: 90, flexShrink: 0 }}>{s.user_name}</span>
                     <span style={{ color: TEXT, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.title}</span>
                     <span style={{ color: MUTED, flexShrink: 0, fontSize: 11 }}>{s.pais} · {direcaoLabel[s.direcao] ?? s.direcao}</span>
                     <span style={{ color: MUTED, flexShrink: 0, fontSize: 11 }}>{timeAgo(s.updated_at)}</span>
-                  </div>
+                    <span aria-hidden="true" style={{ color: GOLD, fontWeight: 800, flexShrink: 0 }}>→</span>
+                  </button>
                 ))}
               </div>
             </div>
           </div>
         )}
+      </div>
+    </div>
+  );
+
+  // ── Admin audit viewer ─────────────────────────────────────────────────────
+  const auditViewer = auditSession && (
+    <div
+      role="presentation"
+      style={{ position: "fixed", inset: 0, zIndex: 700, display: "flex", alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.58)", padding: isMobile ? 12 : 28 }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="market-ai-audit-title"
+        style={{ backgroundColor: WHITE, borderRadius: 16, width: "100%", maxWidth: 780, maxHeight: "calc(100dvh - 40px)", display: "flex", flexDirection: "column", overflow: "hidden", boxShadow: "0 12px 48px rgba(0,0,0,0.3)" }}
+      >
+        <div style={{ padding: isMobile ? "15px 16px" : "18px 24px", borderBottom: `1px solid ${BORDER}`, display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16 }}>
+          <div style={{ minWidth: 0 }}>
+            <div id="market-ai-audit-title" style={{ fontSize: isMobile ? 16 : 18, fontWeight: 800, color: NAVY, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              Histórico da sessão
+            </div>
+            <div style={{ marginTop: 4, fontSize: 13, color: MUTED, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              {auditSession.user_name} · {auditSession.title}
+            </div>
+          </div>
+          <button type="button" onClick={closeAuditSession} aria-label="Fechar histórico" style={{ background: "none", border: "none", fontSize: 21, lineHeight: 1, color: MUTED, cursor: "pointer", padding: 2, flexShrink: 0 }}>✕</button>
+        </div>
+
+        <div style={{ padding: isMobile ? "10px 16px" : "12px 24px", backgroundColor: BG, borderBottom: `1px solid ${BORDER}`, display: "flex", flexWrap: "wrap", gap: "5px 16px", fontSize: 12, color: MUTED }}>
+          <span><strong style={{ color: NAVY }}>Usuário:</strong> {auditSession.user_name}</span>
+          <span><strong style={{ color: NAVY }}>Base:</strong> {auditSession.pais || "—"}</span>
+          <span><strong style={{ color: NAVY }}>Direção:</strong> {direcaoLabel[auditSession.direcao] ?? auditSession.direcao ?? "—"}</span>
+          <span><strong style={{ color: NAVY }}>Atualizada:</strong> {formatAuditDate(auditSession.updated_at)}</span>
+        </div>
+
+        <div style={{ flex: 1, minHeight: 180, overflowY: "auto", padding: isMobile ? "16px" : "20px 24px" }}>
+          {auditLoading && (
+            <div style={{ minHeight: 160, display: "flex", alignItems: "center", justifyContent: "center", gap: 10, color: MUTED, fontSize: 14 }}>
+              <div style={{ width: 18, height: 18, border: `2px solid ${GOLD}35`, borderTopColor: GOLD, borderRadius: "50%", animation: "spin 0.8s linear infinite" }} />
+              Carregando histórico…
+            </div>
+          )}
+          {!auditLoading && auditError && (
+            <div style={{ minHeight: 160, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 10, color: "#b42318", fontSize: 14, textAlign: "center" }}>
+              <span style={{ fontSize: 25 }}>⚠️</span>
+              <span>{auditError}</span>
+              <button type="button" onClick={() => void loadAdminSession(auditSession)} style={{ padding: "8px 14px", borderRadius: 8, border: `1px solid ${GOLD}`, background: WHITE, color: NAVY, fontWeight: 700, cursor: "pointer" }}>Tentar novamente</button>
+            </div>
+          )}
+          {!auditLoading && !auditError && auditMessages.length === 0 && (
+            <div style={{ minHeight: 160, display: "flex", alignItems: "center", justifyContent: "center", color: MUTED, fontSize: 14 }}>
+              Esta sessão ainda não possui mensagens.
+            </div>
+          )}
+          {!auditLoading && !auditError && auditMessages.map(message => (
+            <div key={message.id} style={{ display: "flex", flexDirection: "column", alignItems: message.role === "user" ? "flex-end" : "flex-start", marginBottom: 18 }}>
+              <div style={{ marginBottom: 4, fontSize: 11, color: MUTED }}>
+                {message.role === "user" ? auditSession.user_name : "IA de Mercado"} · {formatAuditDate(message.created_at)}
+              </div>
+              {message.role === "user"
+                ? <div style={{ maxWidth: "86%", backgroundColor: NAVY, color: WHITE, padding: "10px 14px", borderRadius: "14px 14px 4px 14px", fontSize: 14, lineHeight: 1.55, whiteSpace: "pre-wrap" }}>{message.content}</div>
+                : <div style={{ maxWidth: "92%", backgroundColor: BG, border: `1px solid ${BORDER}`, padding: isMobile ? "12px 13px" : "13px 16px", borderRadius: "4px 14px 14px 14px" }}>{renderMarkdown(message.content)}</div>}
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -1066,6 +1198,7 @@ function MercadoIAPageInner() {
     <AppShell>
       {showShop && <CreditShopModal onClose={() => setShowShop(false)} />}
       {adminPanel}
+      {auditViewer}
       {mobileDrawer}
 
       {isMobile ? (

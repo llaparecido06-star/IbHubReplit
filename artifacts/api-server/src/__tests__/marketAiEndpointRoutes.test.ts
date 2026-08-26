@@ -12,7 +12,7 @@ const { dbQueue, rpcQueue, calls, mockResolveUser } = vi.hoisted(() => ({
 vi.mock("@supabase/supabase-js", () => {
   function makeChain(result: { data: unknown; error: unknown }): Record<string, unknown> {
     const chain: Record<string, unknown> = {};
-    for (const method of ["select", "eq", "order", "limit"]) {
+    for (const method of ["select", "eq", "order", "limit", "or", "maybeSingle"]) {
       chain[method] = (...args: unknown[]) => {
         calls.push({ kind: "query", name: method, args });
         return chain;
@@ -95,6 +95,61 @@ describe("Market AI support endpoints", () => {
     expect(calls).toContainEqual({ kind: "from", name: "market_ai_sessions", args: [] });
     expect(calls).toContainEqual({ kind: "query", name: "eq", args: ["user_id", "user-123"] });
     expect(calls).toContainEqual({ kind: "query", name: "order", args: ["updated_at", { ascending: false }] });
+  });
+
+  it("blocks the administrative session reader for non-admin users", async () => {
+    dbQueue.push({ data: { is_admin: false }, error: null });
+
+    const response = await request.get("/market-ai/admin/sessions/session-1");
+
+    expect(response.status).toBe(403);
+    expect(response.body.error).toContain("administradores");
+    expect(calls.some((call) => call.kind === "from" && call.name === "market_ai_sessions")).toBe(false);
+  });
+
+  it("loads a complete session history through the protected admin reader", async () => {
+    dbQueue.push(
+      { data: { is_admin: true }, error: null },
+      {
+        data: {
+          id: "session-1",
+          user_id: "owner-456",
+          filtros: { pais: "Brasil", direcao: "importacao", _validatedRankingIntent: { internal: true } },
+          title: "Principais importadores",
+          created_at: "2026-01-01T00:00:00Z",
+          updated_at: "2026-01-02T00:00:00Z",
+        },
+        error: null,
+      },
+      { data: { full_name: "Pessoa Auditada", username: "auditada" }, error: null },
+      {
+        data: [
+          { id: "message-1", role: "user", content: "Quais são os principais importadores?", created_at: "2026-01-01T00:01:00Z" },
+          { id: "message-2", role: "assistant", content: "Os principais importadores são...", created_at: "2026-01-01T00:01:02Z" },
+        ],
+        error: null,
+      },
+    );
+
+    const response = await request.get("/market-ai/admin/sessions/session-1");
+
+    expect(response.status).toBe(200);
+    expect(response.body.session.user_name).toBe("Pessoa Auditada");
+    expect(response.body.session.filtros._validatedRankingIntent).toBeUndefined();
+    expect(response.body.messages.map((message: any) => message.id)).toEqual(["message-1", "message-2"]);
+    expect(response.body.messages[1].suggestions).toEqual([]);
+    expect(calls).toContainEqual({ kind: "query", name: "eq", args: ["session_id", "session-1"] });
+    expect(calls).toContainEqual({ kind: "query", name: "order", args: ["created_at", { ascending: true }] });
+  });
+
+  it("keeps the regular session detail endpoint isolated to its owner", async () => {
+    dbQueue.push({ data: null, error: null });
+
+    const response = await request.get("/market-ai/sessions/session-owned-by-someone-else");
+
+    expect(response.status).toBe(404);
+    expect(response.body.error).toBe("Sessão não encontrada");
+    expect(calls).toContainEqual({ kind: "query", name: "eq", args: ["user_id", "user-123"] });
   });
 
   it("loads Global years through the country-and-direction scoped RPC", async () => {

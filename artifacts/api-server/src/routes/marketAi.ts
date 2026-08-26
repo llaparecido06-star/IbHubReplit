@@ -6529,6 +6529,77 @@ router.get("/market-ai/admin/stats", async (req: Request, res: Response): Promis
   }
 });
 
+// ── GET /market-ai/admin/sessions/:id ─────────────────────────────────────────
+// Leitura administrativa para auditoria. A rota comum acima só permite que um
+// usuário carregue as próprias sessões; não reutilizar essa rota para admins.
+router.get("/market-ai/admin/sessions/:id", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const userId = await resolveUserId(req);
+    if (!userId) { res.status(401).json({ error: "Não autorizado" }); return; }
+
+    const { data: adminProfile } = await supabaseAdmin
+      .from("profiles")
+      .select("is_admin")
+      .eq("id", userId)
+      .maybeSingle();
+    if (!adminProfile?.is_admin) {
+      res.status(403).json({ error: "Acesso restrito a administradores" });
+      return;
+    }
+
+    const { data: session, error: sessionError } = await supabaseAdmin
+      .from("market_ai_sessions")
+      .select("id, user_id, filtros, title, created_at, updated_at")
+      .eq("id", req.params.id)
+      .maybeSingle();
+    if (sessionError) throw sessionError;
+    if (!session) { res.status(404).json({ error: "Sessão não encontrada" }); return; }
+
+    const [ownerProfileResult, messagesResult] = await Promise.all([
+      supabaseAdmin
+        .from("profiles")
+        .select("id, user_id, full_name, username")
+        .or(`id.eq.${(session as any).user_id},user_id.eq.${(session as any).user_id}`)
+        .limit(1)
+        .maybeSingle(),
+      supabaseAdmin
+        .from("market_ai_messages")
+        .select("id, role, content, created_at")
+        .eq("session_id", req.params.id)
+        .order("created_at", { ascending: true }),
+    ]);
+    if (messagesResult.error) throw messagesResult.error;
+
+    const ownerProfile = ownerProfileResult.data as any;
+    const processedMessages = (messagesResult.data ?? []).map((m: any) => ({
+      ...m,
+      suggestions: m.role === "assistant" ? extractSuggestions(m.content) : [],
+    }));
+
+    res.json({
+      session: {
+        ...(session as any),
+        filtros: publicSessionFiltros((session as any).filtros),
+        user_name: ownerProfile?.full_name ?? ownerProfile?.username ?? (session as any).user_id?.slice(0, 8) ?? "Usuário",
+      },
+      messages: processedMessages,
+      pending_geography_clarification: (() => {
+        const pending = parsePendingBrasilImportsGeographyClarification((session as any).filtros);
+        return pending
+          ? {
+            kind: "geography_dimension",
+            place: pending.options[0].display_value,
+            options: pending.options.map(option => option.dimension),
+          }
+          : null;
+      })(),
+    });
+  } catch (err) {
+    logger.error({ err }, "market-ai/admin/sessions/:id error");
+    res.status(500).json({ error: "Erro ao carregar histórico da sessão" });
+  }
+});
+
 // ── GET /market-ai/admin/feedback ────────────────────────────────────────────
 router.get("/market-ai/admin/feedback", async (req: Request, res: Response): Promise<void> => {
   try {
