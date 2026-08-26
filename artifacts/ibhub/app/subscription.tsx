@@ -40,6 +40,15 @@ const STATUS_CONFIG: Record<string, { labelKey: string; color: string; bg: strin
   annual:   { labelKey: "subscription.status_annual",   color: "#c9a84c", bg: "#fef9ee" },
 };
 
+function isMonthlyIosPackage(pkg: PurchasesPackage): boolean {
+  const period = pkg.product.subscriptionPeriod;
+  if (period) return period === "P1M";
+
+  // StoreKit 1 may omit subscriptionPeriod. The seeded iOS products use
+  // the explicit _monthly suffix, so keep annual products out in that case.
+  return /(?:^|[_-])monthly(?:$|[_-])/i.test(pkg.product.identifier);
+}
+
 export default function SubscriptionScreen() {
   const { t }    = useTranslation();
   const colors   = useColors();
@@ -111,7 +120,9 @@ export default function SubscriptionScreen() {
         : b.price_cents;
       return priceA - priceB;
     });
-  const displayedRcPackages = [...rcPackages].sort((a, b) => a.product.price - b.product.price);
+  const displayedRcPackages = [...rcPackages]
+    .filter(isMonthlyIosPackage)
+    .sort((a, b) => a.product.price - b.product.price);
 
   const statusKey = (entitleStatus !== "free" ? entitleStatus : null) ?? "";
   const statusCfg = statusKey ? STATUS_CONFIG[statusKey] : null;
@@ -372,7 +383,7 @@ export default function SubscriptionScreen() {
                 <ActivityIndicator color={colors.gold} />
                 <Text style={[styles.loadingText, { color: colors.mutedForeground }]}>{t("subscription.ios_loading_plans")}</Text>
               </View>
-            ) : rcPackages.length === 0 ? (
+            ) : displayedRcPackages.length === 0 ? (
               <View style={[styles.infoBox, { backgroundColor: `${colors.gold}0A`, borderColor: `${colors.gold}25` }]}>
                 <Feather name="info" size={13} color={colors.gold} />
                 <Text style={[styles.infoText, { color: colors.mutedForeground }]}>{t("subscription.ios_notice_body")}</Text>
