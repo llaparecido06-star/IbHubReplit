@@ -92,6 +92,14 @@ export default function TermsOfUseScreen() {
       title: t("terms_of_use.s9_title"),
       body: t("terms_of_use.s9_body"),
     },
+    {
+      title: t("terms_of_use.s10_title"),
+      body: t("terms_of_use.s10_body"),
+    },
+    {
+      title: t("terms_of_use.s11_title"),
+      body: t("terms_of_use.s11_body"),
+    },
   ], [t]);
 
   return (

@@ -938,7 +938,7 @@ export const enPages: Record<string, string> = {
 
   // ─── PoliticaPrivacidadePage (privacy_policy_pg_*) ───────────────
   privacy_policy_pg_title: "Privacy Policy",
-  privacy_policy_pg_updated: "Last updated",
+  privacy_policy_pg_updated: "Last updated: August 26, 2026",
 
   // ─── TermosUsoPage (terms_pg_*) ───────────────────────────────────
   terms_pg_title: "Terms of Use",
@@ -1072,14 +1072,14 @@ export const enPages: Record<string, string> = {
 
   // ─── TermosUsoPage extra (terms_*) ───────────────────────────────
   terms_pg_back: "Back",
-  terms_pg_last_updated: "Last updated: July 23, 2026",
+  terms_pg_last_updated: "Last updated: August 26, 2026",
   terms_pg_intro: "Welcome to IBHUB - The Wine Network. By using our app or web platform, you agree to the terms and conditions described below. Please read carefully before proceeding. These terms were prepared in accordance with Brazil's General Data Protection Law (LGPD) and other applicable Brazilian legislation.",
   terms_pg_lgpd_note: "These terms were prepared in accordance with Brazil's General Data Protection Law (LGPD) and other applicable Brazilian legislation.",
   terms_pg_copyright: "© 2026 IBHUB - The Wine Network. All rights reserved.",
   terms_s1_title: "1. Acceptance of Terms",
-  terms_s1_body: "By accessing or using the ibhub application or web platform, you agree to be bound by these Terms of Use. If you do not agree with any part of these terms, you may not use the service. Continued use of the application after changes to the terms constitutes acceptance of the new conditions.",
+  terms_s1_body: "By accessing or using ibhub, you agree to these Terms of Use and represent that you are at least 18 years old. If you do not agree, you may not use the service. Continued use after changes constitutes acceptance.",
   terms_s2_title: "2. Use of Service",
-  terms_s2_body: "You agree to use ibhub only for lawful purposes and in accordance with these Terms. It is prohibited to: (a) use the service in a way that violates any applicable law or regulation; (b) transmit unsolicited advertising or promotional material; (c) attempt to gain unauthorised access to parts of the service; (d) interfere with or disrupt the integrity or performance of the service.",
+  terms_s2_body: "You agree to use ibhub only lawfully and under these Terms. You must not violate law, send unsolicited promotions, seek unauthorised access, disrupt the service, or submit confidential, personal or sensitive third-party data without authorisation or a legal basis.",
   terms_s3_title: "3. Subscriptions and Payments",
   terms_s3_item0: "ibhub offers in-app purchases and auto-renewing subscription plans (such as the Monthly Plan) that grant access to premium features and content.",
   terms_s3_label1: "Billing",
@@ -1101,7 +1101,7 @@ export const enPages: Record<string, string> = {
   terms_s5_title: "5. Intellectual Property",
   terms_s5_body: "The ibhub service and its original content, features and functionality are and will remain the exclusive property of ibhub and its licensors. The service is protected by copyright, trademark and other laws of Brazil and other countries. Our trademarks and trade dress may not be used without the prior written consent of ibhub.",
   terms_s6_title: "6. Limitation of Liability",
-  terms_s6_body: "To the maximum extent permitted by applicable law, ibhub shall not be liable for any indirect, incidental, special, consequential or punitive damages, including, without limitation, loss of profits, data, use, goodwill or other intangible losses resulting from your access to or use of (or inability to access or use) the service.",
+  terms_s6_body: "Market AI outputs are informational, may contain errors or outdated data, are not legal, financial, investment or professional advice, and must be independently verified. To the maximum extent permitted by law, ibhub is not liable for indirect, incidental, special, consequential or punitive damages, including loss of profits, data, use, goodwill or other intangible losses.",
   terms_s7_title: "7. Termination and Account Deletion",
   terms_s7_body: "We may terminate or suspend your account and access to the service immediately, without prior notice or liability, for any reason, including if you violate these Terms. If you wish to close your account, you may request permanent deletion of all your data directly in the application under Settings › Privacy and Security › Delete my account. Deletion is irreversible and permanently removes all personal data, posts, connections and history associated with the account.",
   terms_s8_title: "8. Changes to Terms",
@@ -1817,8 +1817,8 @@ export const enPages: Record<string, string> = {
 
   // ─── PoliticaPrivacidadePage (politica_*) ────────────────────────
   politica_back: "Back",
-  politica_intro: "This Privacy Policy describes how ibhub collects, uses and protects your personal information when you use our app and web platform, in accordance with the General Data Protection Law (LGPD — Law 13.709/2018).",
-  politica_commitment: "ibhub is committed to protecting your personal data and to full transparency about adopted privacy practices.",
+  politica_intro: "This Policy explains how personal data is processed on ibhub, its app and web platform, under Brazil's LGPD (Law 13.709/2018).",
+  politica_commitment: "We seek to process personal data transparently, securely and with respect for your rights.",
   politica_footer: "© 2026 IBHUB - The Wine Network. All rights reserved.",
 
   // ─── NotificacoesPage — type labels ─────────────────────────────
@@ -1872,20 +1872,30 @@ export const enPages: Record<string, string> = {
   opor_det_link_placeholder: "https://linkedin.com/in/your-profile",
 
   // ─── PoliticaPrivacidadePage — sections ───────────────────────────
-  politica_s1_title: "1. Data We Collect",
-  politica_s1_body: "We collect information you provide directly when creating your account or using our services: full name, email address, phone, profile photo, professional area and content you publish. If you choose to create your account using third-party services (such as Google or Apple), we will receive basic public profile information permitted by those platforms, such as name and email. We also automatically collect usage data such as IP address, device type, operating system and pages visited within the app.",
-  politica_s2_title: "2. How We Use Your Data",
-  politica_s2_body: "We use your data to: (a) provide, operate and improve the ibhub service; (b) personalise your experience and recommend relevant connections; (c) send notifications, updates and service-related communications; (d) detect, investigate and prevent fraudulent activity and security breaches; (e) comply with applicable legal obligations.",
-  politica_s3_title: "3. Sharing of Information",
-  politica_s3_body: "We do not sell your personal information to third parties. We may share information with: service providers that help us operate the platform (hosting, analytics, support); business partners with your explicit consent; government authorities when required by law or court order. All partners are subject to confidentiality obligations.",
-  politica_s4_title: "4. Data Security",
-  politica_s4_body: "We implement appropriate technical and organisational measures to protect your personal data against unauthorised access, accidental loss or destruction. We use SSL/TLS encryption for data transmission, secure authentication and strict access controls. Despite our efforts, no method of transmission over the internet is 100% secure.",
-  politica_s5_title: "5. Cookies and Similar Technologies",
-  politica_s5_body: "We use cookies and similar technologies to improve your experience, analyse app usage and personalise content. You can control the use of cookies in your device or browser settings. Disabling cookies may limit some service features.",
-  politica_s6_title: "6. Your Rights (LGPD)",
-  politica_s6_body: "Under the LGPD, you have the following rights: access to your personal data; correction of incomplete, inaccurate or outdated data; anonymisation, blocking or deletion of unnecessary data; data portability; deletion of data processed with your consent; information about who we share your data with; withdrawal of consent. To exercise these rights, contact us at atendimento@idealbi.com.br.",
-  politica_s7_title: "7. Contact",
-  politica_s7_body: "For questions, requests or complaints related to data protection and privacy, contact our Data Protection Officer (DPO) at: atendimento@idealbi.com.br. We respond within 15 business days.",
+  politica_s1_title: "1. Controller and scope",
+  politica_s1_body: "The controller is IDEALBI CONSULTING LTDA - ME, CNPJ 30.667.001/0001-55. This Policy applies to data processed through ibhub, its app, web platform and related services.",
+  politica_s2_title: "2. Categories of data collected",
+  politica_s2_body: "We collect account and profile data; social content; private messages, audio and media; location when requested; company, job, event and application data; purchase and subscription metadata; device, IP, push and security logs; and Market AI prompts and history.",
+  politica_s3_title: "3. Purposes and legal bases",
+  politica_s3_body: "We process data to provide, operate, personalise and improve the service; manage accounts, payments and communications; security, fraud prevention and defence of rights; and legal compliance. LGPD bases include contract performance, consent where applicable, legitimate interests, legal or regulatory obligation and regular exercise of rights.",
+  politica_s4_title: "4. Market AI and OpenAI",
+  politica_s4_body: "Market AI prompts and history may be processed by OpenAI to generate responses and operate the feature. Authorised administrators may access conversations for support, security, audit, abuse prevention and quality under access controls. Do not submit unnecessary sensitive, confidential or third-party personal data.",
+  politica_s5_title: "5. Sharing and processors",
+  politica_s5_body: "We do not sell personal data. We share necessary data with Supabase (auth, database and files), Replit (hosting/infrastructure), OpenAI (AI and embeddings), Stripe (web/Android payments), RevenueCat and Apple (iOS purchases), Google/Firebase/Expo (login, notifications and app services), and Brevo (transactional emails), and authorities when required. We do not store full card data.",
+  politica_s6_title: "6. International transfers",
+  politica_s6_body: "Processors may handle data outside Brazil. For international transfers, we use appropriate safeguards, such as contracts, security measures and LGPD-permitted mechanisms.",
+  politica_s7_title: "7. Retention and deletion",
+  politica_s7_body: "After account deletion, we delete active data. We retain only what law, regulatory obligations, fraud prevention or defence of rights requires for the applicable period, then securely delete or anonymise it. Backups are overwritten on technical cycles.",
+  politica_s8_title: "8. Security",
+  politica_s8_body: "We use reasonable technical and organisational measures, including access controls and transmission protection, to reduce risks. No system or transmission is absolutely secure.",
+  politica_s9_title: "9. Cookies, local storage and logs",
+  politica_s9_body: "We use essential cookies, local storage, device identifiers and technical logs for authentication, operation, preferences, security and diagnostics. Disabling them can affect features. This Policy makes no behavioural advertising claim.",
+  politica_s10_title: "10. Minimum age",
+  politica_s10_body: "Account creation and use of ibhub are for people aged 18 or over. We do not knowingly collect data for account creation by people under 18 and, if we identify such data, we will take appropriate steps to delete it.",
+  politica_s11_title: "11. Your LGPD rights",
+  politica_s11_body: "You may request confirmation and access; correction; anonymisation, blocking or deletion; portability subject to regulation; sharing information; consent information and consequences; revocation; opposition; a petition to the ANPD; and review of solely automated decisions, where applicable.",
+  politica_s12_title: "12. Changes and contact",
+  politica_s12_body: "We may update this Policy and will communicate material changes through appropriate channels, in addition to showing the new date. For questions or rights requests, contact contato@ibhub.com.br.",
 
   // ─── OportunidadesPage — new keys ─────────────────────────────────
   opp_heading: "Opportunities",

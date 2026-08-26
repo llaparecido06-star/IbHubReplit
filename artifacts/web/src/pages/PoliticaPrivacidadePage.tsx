@@ -15,6 +15,11 @@ export default function PoliticaPrivacidadePage() {
     { title: t("politica_s5_title"), body: t("politica_s5_body") },
     { title: t("politica_s6_title"), body: t("politica_s6_body") },
     { title: t("politica_s7_title"), body: t("politica_s7_body") },
+    { title: t("politica_s8_title"), body: t("politica_s8_body") },
+    { title: t("politica_s9_title"), body: t("politica_s9_body") },
+    { title: t("politica_s10_title"), body: t("politica_s10_body") },
+    { title: t("politica_s11_title"), body: t("politica_s11_body") },
+    { title: t("politica_s12_title"), body: t("politica_s12_body") },
   ];
   return (
     <div style={{ minHeight: "100vh", backgroundColor: "#f2f3f5", fontFamily: "'Inter', sans-serif" }}>
@@ -43,7 +48,7 @@ export default function PoliticaPrivacidadePage() {
             {t("privacy_policy_pg_title")}
           </h1>
           <p style={{ fontSize: 13, color: "#8a93a2", margin: 0 }}>
-            {t("privacy_policy_pg_updated")}: 28 de abril de 2026
+            {t("privacy_policy_pg_updated")}
           </p>
         </div>
 

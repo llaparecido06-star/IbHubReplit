@@ -1187,7 +1187,7 @@ export const ptPages: Record<string, string> = {
 
   // ─── PoliticaPrivacidadePage (privacy_policy_pg_*) ───────────────
   privacy_policy_pg_title: "Política de Privacidade",
-  privacy_policy_pg_updated: "Última atualização",
+  privacy_policy_pg_updated: "Última atualização: 26 de agosto de 2026",
 
   // ─── TermosUsoPage (terms_pg_*) ───────────────────────────────────
   terms_pg_title: "Termos de Uso",
@@ -1321,14 +1321,14 @@ export const ptPages: Record<string, string> = {
 
   // ─── TermosUsoPage extra (terms_*) ───────────────────────────────
   terms_pg_back: "Voltar",
-  terms_pg_last_updated: "Última atualização: 23 de julho de 2026",
+  terms_pg_last_updated: "Última atualização: 26 de agosto de 2026",
   terms_pg_intro: "Bem-vindo ao IBHUB - A Rede do Vinho. Ao utilizar nosso aplicativo ou plataforma web, você concorda com os termos e condições descritos abaixo. Por favor, leia atentamente antes de prosseguir. Estes termos foram elaborados de acordo com a Lei Geral de Proteção de Dados (LGPD) e demais legislações brasileiras aplicáveis.",
   terms_pg_lgpd_note: "Estes termos foram elaborados de acordo com a Lei Geral de Proteção de Dados (LGPD) e demais legislações brasileiras aplicáveis.",
   terms_pg_copyright: "© 2026 IBHUB - A Rede do Vinho. Todos os direitos reservados.",
   terms_s1_title: "1. Aceitação dos Termos",
-  terms_s1_body: "Ao acessar ou utilizar o aplicativo ou a plataforma web ibhub, você concorda em ficar vinculado a estes Termos de Uso. Se não concordar com qualquer parte destes termos, não poderá usar o serviço. O uso continuado do aplicativo após alterações nos termos constitui aceitação das novas condições.",
+  terms_s1_body: "Ao acessar ou utilizar o aplicativo ou a plataforma web ibhub, você concorda em ficar vinculado a estes Termos de Uso. Você declara ter pelo menos 18 anos. Se não concordar com qualquer parte destes termos, não poderá usar o serviço. O uso continuado após alterações constitui aceitação das novas condições.",
   terms_s2_title: "2. Uso do Serviço",
-  terms_s2_body: "Você concorda em usar o ibhub apenas para fins lícitos e de acordo com estes Termos. É proibido: (a) usar o serviço de maneira que viole qualquer lei ou regulamento aplicável; (b) transmitir material publicitário ou promocional não solicitado; (c) tentar obter acesso não autorizado a partes do serviço; (d) interferir ou interromper a integridade ou o desempenho do serviço.",
+  terms_s2_body: "Você concorda em usar o ibhub apenas para fins lícitos e de acordo com estes Termos. É proibido: (a) violar leis ou regulamentos; (b) transmitir publicidade não solicitada; (c) tentar acesso não autorizado; (d) interferir na integridade ou desempenho do serviço; ou (e) enviar dados confidenciais, pessoais ou sensíveis de terceiros sem autorização ou base legal.",
   terms_s3_title: "3. Assinaturas e Pagamentos",
   terms_s3_item0: "O ibhub oferece compras dentro do aplicativo e planos de assinatura com renovação automática (como o Plano Mensal) que concedem acesso a recursos e conteúdos premium.",
   terms_s3_label1: "Cobrança",
@@ -1346,11 +1346,11 @@ export const ptPages: Record<string, string> = {
   terms_s4_label1: "Tolerância Zero para Abusos",
   terms_s4_item1: "O ibhub é uma comunidade profissional e respeitosa. Não toleramos conteúdos discriminatórios, ofensivos, assédio, violência, pornografia ou qualquer forma de abuso. Usuários que violarem esta regra terão seus conteúdos imediatamente removidos e suas contas banidas permanentemente da plataforma.",
   terms_s4_label2: "Denúncias e Bloqueios",
-  terms_s4_item2: "O aplicativo fornece ferramentas nativas para que qualquer usuário possa denunciar conteúdos inadequados e bloquear contas com comportamento abusivo. Nossa equipe analisará as denúncias e tomará as medidas cabíveis em até 24 horas.",
+  terms_s4_item2: "O aplicativo fornece ferramentas nativas para denunciar conteúdos inadequados e bloquear contas com comportamento abusivo. Não envie dados confidenciais, pessoais ou sensíveis de terceiros sem autorização ou base legal. Nossa equipe analisará denúncias e tomará as medidas cabíveis.",
   terms_s5_title: "5. Propriedade Intelectual",
   terms_s5_body: "O serviço ibhub e seu conteúdo original, recursos e funcionalidade são e continuarão sendo de propriedade exclusiva do ibhub e seus licenciadores. O serviço é protegido por direitos autorais, marcas registradas e outras leis do Brasil e de outros países. Nossas marcas e apresentação comercial não podem ser usadas sem o consentimento prévio por escrito do ibhub.",
   terms_s6_title: "6. Limitações de Responsabilidade",
-  terms_s6_body: "Na extensão máxima permitida pela lei aplicável, o ibhub não será responsável por quaisquer danos indiretos, incidentais, especiais, consequenciais ou punitivos, incluindo, sem limitação, perda de lucros, dados, uso, boa vontade ou outras perdas intangíveis resultantes do seu acesso ou uso (ou incapacidade de acesso ou uso) do serviço.",
+  terms_s6_body: "As respostas da IA de Mercado são informativas, podem conter erros ou dados desatualizados e não constituem aconselhamento jurídico, financeiro, de investimento ou profissional. Verifique-as de forma independente. Na extensão máxima permitida pela lei aplicável, o ibhub não será responsável por danos indiretos, incidentais, especiais, consequenciais ou punitivos, incluindo perda de lucros, dados, uso, boa vontade ou outras perdas intangíveis resultantes do serviço.",
   terms_s7_title: "7. Rescisão e Exclusão de Conta",
   terms_s7_body: "Podemos encerrar ou suspender sua conta e acesso ao serviço imediatamente, sem aviso prévio ou responsabilidade, por qualquer motivo, inclusive se você violar estes Termos. Se desejar encerrar sua conta, você pode solicitar a exclusão permanente de todos os seus dados diretamente no aplicativo, em Configurações › Privacidade e Segurança › Excluir minha conta. A exclusão é irreversível e remove definitivamente todos os dados pessoais, publicações, conexões e histórico associados à conta.",
   terms_s8_title: "8. Alterações nos Termos",
@@ -1868,8 +1868,8 @@ export const ptPages: Record<string, string> = {
 
   // ─── PoliticaPrivacidadePage (politica_*) ────────────────────────
   politica_back: "Voltar",
-  politica_intro: "Esta Política de Privacidade descreve como o ibhub coleta, usa e protege suas informações pessoais ao utilizar nosso aplicativo e plataforma web, em conformidade com a Lei Geral de Proteção de Dados (LGPD — Lei 13.709/2018).",
-  politica_commitment: "O ibhub está comprometido com a proteção dos seus dados pessoais e com total transparência sobre as práticas de privacidade adotadas.",
+  politica_intro: "Esta Política explica como tratamos dados pessoais no ibhub, aplicativo e plataforma web, nos termos da LGPD (Lei 13.709/2018).",
+  politica_commitment: "Buscamos tratar dados pessoais com transparência, segurança e respeito aos seus direitos.",
   politica_footer: "© 2026 IBHUB - A Rede do Vinho. Todos os direitos reservados.",
 
   // ─── NotificacoesPage — type labels ─────────────────────────────
@@ -1923,20 +1923,30 @@ export const ptPages: Record<string, string> = {
   opor_det_link_placeholder: "https://linkedin.com/in/seu-perfil",
 
   // ─── PoliticaPrivacidadePage — sections ───────────────────────────
-  politica_s1_title: "1. Dados que Coletamos",
-  politica_s1_body: "Coletamos informações que você nos fornece diretamente ao criar sua conta ou usar nossos serviços: nome completo, endereço de e-mail, telefone, foto de perfil, área de atuação profissional e conteúdo que você publica. Caso você opte por criar sua conta utilizando serviços de terceiros (como Google ou Apple), receberemos as informações básicas do seu perfil público permitidas por essas plataformas, como nome e e-mail. Também coletamos automaticamente dados de uso, como endereço IP, tipo de dispositivo, sistema operacional e páginas visitadas dentro do aplicativo.",
-  politica_s2_title: "2. Como Usamos seus Dados",
-  politica_s2_body: "Utilizamos seus dados para: (a) fornecer, operar e melhorar o serviço ibhub; (b) personalizar sua experiência e recomendar conexões relevantes; (c) enviar notificações, atualizações e comunicações relacionadas ao serviço; (d) detectar, investigar e prevenir atividades fraudulentas e violações de segurança; (e) cumprir obrigações legais aplicáveis.",
-  politica_s3_title: "3. Compartilhamento de Informações",
-  politica_s3_body: "Não vendemos suas informações pessoais a terceiros. Podemos compartilhar informações com: prestadores de serviços que nos auxiliam na operação da plataforma (hospedagem, análise, suporte); parceiros comerciais com seu consentimento explícito; autoridades governamentais quando exigido por lei ou ordem judicial. Todos os parceiros estão sujeitos a obrigações de confidencialidade.",
-  politica_s4_title: "4. Segurança dos Dados",
-  politica_s4_body: "Implementamos medidas técnicas e organizacionais adequadas para proteger seus dados pessoais contra acesso não autorizado, perda acidental ou destruição. Utilizamos criptografia SSL/TLS para transmissão de dados, autenticação segura e controles de acesso rigorosos. Apesar de nossos esforços, nenhum método de transmissão pela internet é 100% seguro.",
-  politica_s5_title: "5. Cookies e Tecnologias Similares",
-  politica_s5_body: "Utilizamos cookies e tecnologias similares para melhorar sua experiência, analisar o uso do aplicativo e personalizar conteúdo. Você pode controlar o uso de cookies nas configurações do seu dispositivo ou navegador. A desativação de cookies pode limitar algumas funcionalidades do serviço.",
-  politica_s6_title: "6. Seus Direitos (LGPD)",
-  politica_s6_body: "De acordo com a LGPD, você tem os seguintes direitos: acesso aos seus dados pessoais; correção de dados incompletos, inexatos ou desatualizados; anonimização, bloqueio ou eliminação de dados desnecessários; portabilidade dos dados; eliminação dos dados tratados com seu consentimento; informação sobre com quem compartilhamos seus dados; revogação do consentimento. Para exercer esses direitos, entre em contato pelo e-mail atendimento@idealbi.com.br.",
-  politica_s7_title: "7. Contato",
-  politica_s7_body: "Para dúvidas, solicitações ou reclamações relacionadas à proteção de dados e privacidade, entre em contato com nosso Encarregado de Dados (DPO) pelo e-mail: atendimento@idealbi.com.br. Respondemos em até 15 dias úteis.",
+  politica_s1_title: "1. Controlador e escopo",
+  politica_s1_body: "A controladora é IDEALBI CONSULTING LTDA - ME, CNPJ 30.667.001/0001-55. Esta Política se aplica aos dados tratados no ibhub, aplicativo, plataforma web e serviços relacionados.",
+  politica_s2_title: "2. Categorias de dados coletados",
+  politica_s2_body: "Coletamos dados de conta e perfil; conteúdo social; mensagens privadas, áudios e mídias; localização, quando solicitada; dados de empresa, emprego, evento e candidatura; metadados de compra e assinatura; dispositivo, IP, push e registros de segurança; e prompts e histórico da IA de Mercado.",
+  politica_s3_title: "3. Finalidades e bases legais",
+  politica_s3_body: "Tratamos dados para prestar, operar, personalizar e melhorar o serviço; administrar contas, pagamentos e comunicações; segurança, prevenção a fraude e exercício de direitos; e cumprir obrigações legais. As bases da LGPD incluem execução de contrato, consentimento quando aplicável, legítimo interesse, cumprimento de obrigação legal/regulatória e exercício regular de direitos.",
+  politica_s4_title: "4. IA de Mercado e OpenAI",
+  politica_s4_body: "Prompts e histórico da IA de Mercado podem ser processados pela OpenAI para gerar respostas e operar o recurso. Administradores autorizados podem acessar conversas para suporte, segurança, auditoria, prevenção de abuso e qualidade, sob controles de acesso. Não envie dados sensíveis, confidenciais ou pessoais desnecessários de terceiros.",
+  politica_s5_title: "5. Compartilhamento e operadores",
+  politica_s5_body: "Não vendemos dados pessoais. Compartilhamos o necessário com Supabase (autenticação, banco e arquivos), Replit (hospedagem/infraestrutura), OpenAI (IA e embeddings), Stripe (pagamentos web/Android), RevenueCat e Apple (compras iOS), Google/Firebase/Expo (login, notificações e serviços) e Brevo (e-mails transacionais), além de autoridades quando exigido. Não armazenamos dados completos de cartão.",
+  politica_s6_title: "6. Transferências internacionais",
+  politica_s6_body: "Operadores podem tratar dados fora do Brasil. Quando houver transferência internacional, adotamos salvaguardas adequadas, como contratos, medidas de segurança e mecanismos permitidos pela LGPD.",
+  politica_s7_title: "7. Retenção e exclusão",
+  politica_s7_body: "Após a exclusão da conta, excluímos dados ativos. Mantemos somente o exigido por lei, obrigação regulatória, prevenção a fraude ou defesa de direitos, pelo prazo aplicável; depois, eliminamos ou anonimizamos com segurança. Backups são sobrescritos conforme seus ciclos técnicos.",
+  politica_s8_title: "8. Segurança",
+  politica_s8_body: "Adotamos medidas técnicas e organizacionais razoáveis, incluindo controles de acesso e proteção de transmissão, para reduzir riscos de acesso, alteração, perda ou uso indevido. Nenhum sistema ou transmissão é absolutamente seguro.",
+  politica_s9_title: "9. Cookies, armazenamento local e logs",
+  politica_s9_body: "Usamos cookies essenciais, armazenamento local, identificadores de dispositivo e logs técnicos para autenticação, funcionamento, preferências, segurança e diagnóstico. Desativá-los pode afetar recursos. Esta Política não declara uso de publicidade comportamental.",
+  politica_s10_title: "10. Idade mínima",
+  politica_s10_body: "A criação de conta e o uso do ibhub são destinados a pessoas com 18 anos ou mais. Não coletamos intencionalmente dados para criação de conta por menores de 18 anos e, se identificarmos esses dados, adotaremos medidas adequadas para excluí-los.",
+  politica_s11_title: "11. Seus direitos na LGPD",
+  politica_s11_body: "Você pode solicitar confirmação e acesso; correção; anonimização, bloqueio ou eliminação; portabilidade, observada a regulamentação; informação sobre compartilhamento; informação sobre consentimento e suas consequências; revogação; oposição; petição à ANPD; e revisão de decisões tomadas unicamente de forma automatizada, quando aplicável.",
+  politica_s12_title: "12. Alterações e contato",
+  politica_s12_body: "Podemos atualizar esta Política e comunicaremos mudanças relevantes por canais apropriados, além de indicar a nova data. Para dúvidas ou exercer direitos, contate contato@ibhub.com.br.",
 
   // ─── OportunidadesPage — new keys ─────────────────────────────────
   opp_heading: "Oportunidades",

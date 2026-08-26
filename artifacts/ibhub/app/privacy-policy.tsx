@@ -30,6 +30,11 @@ export default function PrivacyPolicyScreen() {
     { title: t("privacy_policy.s5_title"), body: t("privacy_policy.s5_body") },
     { title: t("privacy_policy.s6_title"), body: t("privacy_policy.s6_body") },
     { title: t("privacy_policy.s7_title"), body: t("privacy_policy.s7_body") },
+    { title: t("privacy_policy.s8_title"), body: t("privacy_policy.s8_body") },
+    { title: t("privacy_policy.s9_title"), body: t("privacy_policy.s9_body") },
+    { title: t("privacy_policy.s10_title"), body: t("privacy_policy.s10_body") },
+    { title: t("privacy_policy.s11_title"), body: t("privacy_policy.s11_body") },
+    { title: t("privacy_policy.s12_title"), body: t("privacy_policy.s12_body") },
   ], [t]);
 
   return (
