@@ -936,12 +936,6 @@ export default function AssinarPage() {
                         )}
 
                         <div style={{ position: "relative", zIndex: 1, display: "flex", flexDirection: "column", flex: 1 }}>
-                          {copy?.tag && (
-                            <p style={{
-                              fontSize: 10, fontWeight: 700, letterSpacing: 1.8,
-                              color: GOLD, textTransform: "uppercase", marginBottom: 10,
-                            }}>{copy.tag}</p>
-                          )}
                           <h2 style={{
                             fontFamily: "'Playfair Display', Georgia, serif",
                             fontSize: 32, fontWeight: 900, color: "#fff",
@@ -1087,12 +1081,6 @@ export default function AssinarPage() {
                         </div>
                       )}
 
-                      {copy?.tag && (
-                        <p style={{
-                          fontSize: 10, fontWeight: 700, letterSpacing: 1.8,
-                          color: "rgba(201,168,76,0.7)", textTransform: "uppercase", marginBottom: 8,
-                        }}>{copy.tag}</p>
-                      )}
                       <h2 style={{
                         fontFamily: "'Playfair Display', Georgia, serif",
                         fontSize: 26, fontWeight: 800, color: "rgba(255,255,255,0.9)",
