@@ -146,7 +146,7 @@ export default function TabLayout() {
               backgroundColor: focused ? `${colors.gold}20` : "rgba(201,168,76,0.08)",
               borderRadius: 10,
             }}>
-              <Feather name="sparkles" size={20} color={colors.gold} />
+              <Feather name="star" size={20} color={colors.gold} />
             </View>
           ),
           tabBarLabelStyle: { fontSize: 10, fontWeight: "800", color: colors.gold },

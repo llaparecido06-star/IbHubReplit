@@ -55,13 +55,19 @@ function MarketAIHistoryScreenInner() {
   const [error, setError]       = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    if (!session?.access_token) {
+      setError("Sessão expirada. Entre novamente.");
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
       const res  = await guardedFetch(`${API_URL}/market-ai/sessions`, {
-        headers: { Authorization: `Bearer ${session?.access_token}` },
+        headers: { Authorization: `Bearer ${session.access_token}` },
       });
-      const data = await res.json() as { sessions: Session[] };
+      const data = await res.json() as { sessions?: Session[]; error?: string };
+      if (!res.ok) throw new Error(data.error ?? "Erro ao carregar histórico.");
       setSessions(data.sessions ?? []);
     } catch {
       setError("Erro ao carregar histórico.");

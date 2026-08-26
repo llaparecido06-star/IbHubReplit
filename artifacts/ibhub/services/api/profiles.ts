@@ -240,7 +240,7 @@ export async function toggleFollow(
     const { data: { session } } = await getSessionSafe();
     const token = session?.access_token;
     if (!token || !API_URL) return;
-    await guardedFetch(`${API_URL}/api/social/follow/${targetId}`, {
+    await guardedFetch(`${API_URL}/social/follow/${targetId}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify({ isFollowing }),
@@ -268,7 +268,7 @@ export async function sendConnectionRequest(targetId: string, currentUserId: str
     const { data: { session } } = await getSessionSafe();
     const token = session?.access_token;
     if (!token || !API_URL) return;
-    await guardedFetch(`${API_URL}/api/social/connect/${targetId}`, {
+    await guardedFetch(`${API_URL}/social/connect/${targetId}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify({}),
@@ -349,7 +349,7 @@ export async function removeConnection(targetId: string, currentUserId: string):
     const { data: { session } } = await getSessionSafe();
     const token = session?.access_token;
     if (!token || !API_URL) return false;
-    const res = await guardedFetch(`${API_URL}/api/social/connect/${targetId}`, {
+    const res = await guardedFetch(`${API_URL}/social/connect/${targetId}`, {
       method: "DELETE",
       headers: { Authorization: `Bearer ${token}` },
     });
@@ -368,7 +368,7 @@ export async function respondToConnection(
     const token = session?.access_token;
     if (!token || !API_URL) return false;
     const res = await guardedFetch(
-      `${API_URL}/api/social/connect/${connectionId}/respond`,
+      `${API_URL}/social/connect/${connectionId}/respond`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },

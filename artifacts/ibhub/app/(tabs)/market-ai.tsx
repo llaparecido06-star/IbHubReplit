@@ -272,8 +272,17 @@ function MarketAIScreenInner() {
     guardedFetch(`${API_URL}/market-ai/credits`, {
       headers: { Authorization: `Bearer ${session.access_token}` },
     })
-      .then(r => r.json())
-      .then((d: any) => setCredits({ remaining: d.credits_remaining, total: d.credits_total }))
+      .then(async r => {
+        const data = await r.json() as { credits_remaining?: number; credits_total?: number };
+        if (!r.ok || typeof data.credits_remaining !== "number" || typeof data.credits_total !== "number") {
+          throw new Error("Créditos indisponíveis");
+        }
+        return data;
+      })
+      .then(d => {
+        setCredits({ remaining: d.credits_remaining!, total: d.credits_total! });
+        setLowCredits(d.credits_remaining! <= 2);
+      })
       .catch(() => {});
   }, [session]);
 
@@ -286,9 +295,13 @@ function MarketAIScreenInner() {
           headers: { Authorization: `Bearer ${session.access_token}` },
         });
         const data = await res.json() as {
-          session:  { filtros: Filtros };
-          messages: Array<{ id: string; role: string; content: string }>;
+          session?:  { filtros: Filtros };
+          messages?: Array<{ id: string; role: string; content: string }>;
+          error?: string;
         };
+        if (!res.ok || !data.session || !Array.isArray(data.messages)) {
+          throw new Error(data.error ?? "Sessão não encontrada");
+        }
         setFiltros(data.session.filtros);
         setMessages(data.messages.map((m: any) => ({
           id:          m.id,
@@ -341,6 +354,7 @@ function MarketAIScreenInner() {
 
       if (res.status === 402) {
         setLowCredits(true);
+        setCredits(prev => ({ remaining: 0, total: prev?.total ?? 0 }));
         setMessages(prev => [...prev, {
           id:          Date.now().toString() + "_ai",
           role:        "assistant",
@@ -607,7 +621,7 @@ function MarketAIScreenInner() {
               <View style={[styles.msgBubble, msg.role === "user" ? styles.msgUser : styles.msgAI]}>
                 {msg.role === "assistant" && msg.id !== "intro" && (
                   <View style={styles.aiIcon}>
-                    <Feather name="sparkles" size={14} color={GOLD} />
+                    <Feather name="star" size={14} color={GOLD} />
                   </View>
                 )}
                 <View style={{ flex: 1 }}>

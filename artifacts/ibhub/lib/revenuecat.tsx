@@ -74,7 +74,7 @@ export async function syncRevenueCatPlan(): Promise<string> {
   const token = sessionData?.session?.access_token;
   if (!token) throw new Error("Not authenticated");
 
-  const res = await fetch(`${API_URL}/api/revenuecat/sync`, {
+  const res = await fetch(`${API_URL}/revenuecat/sync`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
@@ -122,7 +122,7 @@ export async function purchaseCreditPack(credits: number): Promise<number> {
   const { data: { session } } = await getSessionSafe();
   const token = session?.access_token;
   if (!token) throw new Error("Sessão expirada. Faça login novamente.");
-  const eligibilityRes = await guardedFetch(`${API_URL}/api/stripe/credit-purchase-eligibility`, {
+  const eligibilityRes = await guardedFetch(`${API_URL}/stripe/credit-purchase-eligibility`, {
     headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",
   });
@@ -149,7 +149,7 @@ export async function purchaseCreditPack(credits: number): Promise<number> {
   const transactionId = txns[0]?.transactionIdentifier;
   if (!transactionId) throw new Error("Compra concluída, mas a transação não foi localizada.");
 
-  const res = await fetch(`${API_URL}/api/revenuecat/grant-credits`, {
+  const res = await fetch(`${API_URL}/revenuecat/grant-credits`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
