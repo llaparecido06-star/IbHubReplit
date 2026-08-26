@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Compiles the Market AI migration chain in an isolated PostgreSQL cluster and
-# invokes the two exact-trade RPCs with fixture data. This catches SQL errors
+# invokes the exact-trade and Global ranking RPCs with fixture data. This catches SQL errors
 # that string-contract tests cannot detect.
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
@@ -56,7 +56,9 @@ CREATE TABLE market_global (
 INSERT INTO market_global VALUES
   ('1000', '10', '2025', '4', 'IMP', 'Portugal', 'Brasil', 'Vinhos', '2204'),
   ('500', '10', '2025', '6', 'IMP', 'Portugal', 'Brasil', 'Vinhos', '2204'),
-  ('900', '10', '2025', '6', 'EXP', 'Portugal', 'Brasil', 'Vinhos', '2204');
+  ('900', '10', '2025', '6', 'EXP', 'Portugal', 'Brasil', 'Vinhos', '2204'),
+  ('18225', '1350000', '2025', '6', 'IMP', 'Brasil', 'Paraguai', 'Vinhos', '2204'),
+  ('68634.12', '9714666.67', '2025', '6', 'IMP', 'Brazil', 'Paraguai', 'Vinhos', '2204');
 CREATE TABLE market_brasil_imports (
   "FOB US$" text, "C9L" text, "ANO" text, "MÊS" text,
   "MARCA RELATORIO" text, "DESCRICAO_NCM" text, "TIPO" text
@@ -67,6 +69,8 @@ INSERT INTO market_brasil_imports VALUES
   ('700', '10', '2025', '5', 'Marca Branco', 'VINHOS', 'BRANCO');
 SQL
 
+"${PSQL[@]}" -f "$ROOT_DIR/supabase/migrations/v166_market_ai_global_country_and_cx9l_normalization.sql" >/dev/null
+
 totals="$("${PSQL[@]}" -Atc "SELECT total_fob || '|' || total_cx9l FROM market_ai_exact_trade_totals('market_global', 2025, 2025, 4, 6, '[]', NULL, 40, 80, 'IMP');")"
 [[ "$totals" == "500|10" ]] || {
   echo "Unexpected exact totals result: $totals" >&2
@@ -76,6 +80,24 @@ totals="$("${PSQL[@]}" -Atc "SELECT total_fob || '|' || total_cx9l FROM market_a
 price_range="$("${PSQL[@]}" -Atc "SELECT entity || '|' || avg_price_c9l || '|' || volume_cx9l FROM market_ai_exact_trade_price_range('market_global', 'categoria_hts', 2025, 2025, 4, 6, 5, 'value', '[]', 40, 80, 'IMP');")"
 [[ "$price_range" == "Vinhos|50.00|10.0" ]] || {
   echo "Unexpected exact price-range result: $price_range" >&2
+  exit 1
+}
+
+global_ranking="$("${PSQL[@]}" -Atc "SELECT entity || '|' || fob_usd || '|' || volume_cx9l FROM market_global_filtered('pais_origem', 2025, 1, 12, 5, 'value', 'pais_base', 'PARAGUAI', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 2025, 'IMP');")"
+[[ "$global_ranking" == "BRASIL|86859.12|11064.7" ]] || {
+  echo "Unexpected normalized Global ranking result: $global_ranking" >&2
+  exit 1
+}
+
+global_price_range="$("${PSQL[@]}" -Atc "SELECT entity || '|' || avg_price_c9l || '|' || volume_cx9l FROM market_global_exact_trade_price_range('market_global', 'pais_origem', 2025, 2025, 1, 12, 5, 'value', '[{\"dim\":\"pais_base\",\"val\":\"PARAGUAI\"}]', 7, 14, 'IMP');")"
+[[ "$global_price_range" == "BRASIL|7.85|11064.7" ]] || {
+  echo "Unexpected normalized Global price-range result: $global_price_range" >&2
+  exit 1
+}
+
+global_totals="$("${PSQL[@]}" -Atc "SELECT total_fob || '|' || round(total_cx9l, 5) FROM market_global_exact_trade_totals('market_global', 2025, 2025, 1, 12, '[{\"dim\":\"pais_base\",\"val\":\"PARAGUAI\"}]', NULL, NULL, NULL, 'IMP');")"
+[[ "$global_totals" == "86859.12|11064.66667" ]] || {
+  echo "Unexpected normalized Global totals result: $global_totals" >&2
   exit 1
 }
 
@@ -92,4 +114,4 @@ brasil_price_range="$("${PSQL[@]}" -Atc "SELECT entity || '|' || avg_price_c9l |
   exit 1
 }
 
-echo "Market AI migrations compile and exact-trade RPCs passed."
+echo "Market AI migrations compile and exact-trade/Global ranking RPCs passed."

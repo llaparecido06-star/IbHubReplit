@@ -34,6 +34,8 @@ import {
   applyGlobalRankingDimensionConstraint,
   buildExactTradePriceRangeRpcParams,
   buildGlobalRankingRpcParams,
+  mergeCountryRows,
+  normalizeGlobalCx9l,
   buildGlobalCountryTimeSeriesRpcParams,
   buildGlobalTimeSeriesPeriod,
   isGlobalEvolutionQuestion,
@@ -845,6 +847,29 @@ describe("Faixas livres de comércio exterior", () => {
 });
 
 describe("Global — shares e recortes de direção", () => {
+  it("corrects the known 1,000x CX9L scale errors without changing valid rows", () => {
+    expect(normalizeGlobalCx9l(18_225, 1_350_000)).toBe(1_350);
+    expect(normalizeGlobalCx9l(68_634.12, 9_714_666.67)).toBeCloseTo(9_714.66667, 5);
+    expect(normalizeGlobalCx9l(94_972.21, 6_512)).toBe(6_512);
+  });
+
+  it("merges multilingual country variants from exact FOB and CX9L totals", () => {
+    const rows = mergeCountryRows([
+      { entity: "BRASIL", share_pct: 8, volume_cx9l: 600, fob_usd: 7_200 },
+      { entity: "BRAZIL", share_pct: 4, volume_cx9l: 400, fob_usd: 5_600 },
+      { entity: "ARGENTINA", share_pct: 10, volume_cx9l: 500, fob_usd: 10_000 },
+    ]);
+
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({
+      entity: "BRASIL",
+      share_pct: 12,
+      volume_cx9l: 1_000,
+      fob_usd: 12_800,
+      avg_price_c9l: 12.8,
+    });
+  });
+
   it("normalizes the session direction to the physical Global table values", () => {
     expect(canonicalGlobalDirection("importacao")).toBe("IMPORTACAO");
     expect(canonicalGlobalDirection("importação")).toBe("IMPORTACAO");

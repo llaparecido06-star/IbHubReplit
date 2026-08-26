@@ -19,10 +19,15 @@ const brasilSql = readFileSync(
   new URL("../../../../supabase/migrations/v163_brasil_imports_ten_filters.sql", import.meta.url),
   "utf8",
 ).replace('"subregiao":"SUBREGIAO"', '"doc":"DOC"');
-const globalSql = readFileSync(
+const globalBaseSql = readFileSync(
   new URL("../../../../supabase/migrations/v161_market_ai_global_shares_and_direction.sql", import.meta.url),
   "utf8",
 );
+const globalNormalizationSql = readFileSync(
+  new URL("../../../../supabase/migrations/v166_market_ai_global_country_and_cx9l_normalization.sql", import.meta.url),
+  "utf8",
+);
+const globalSql = `${globalBaseSql}\n${globalNormalizationSql}`;
 const exactTotalsSql = readFileSync(
   new URL("../../../../supabase/migrations/v164_market_ai_exact_totals.sql", import.meta.url),
   "utf8",
@@ -143,6 +148,17 @@ describe("filtered RPC executable-dimension contract", () => {
     expect(globalSql).toMatch(/WHEN 'categoria_hts' THEN 'DESCRICAO HTS'/);
     expect(globalSql).toMatch(/WHEN 'codigo_hts'\s+THEN 'Código HTS'/);
     expect(globalSql).toMatch(/upper\("IMP\/EXP"::text\) = upper\(\$5\)/);
+    expect(globalNormalizationSql).toContain("CREATE OR REPLACE FUNCTION _mg_country_name");
+    expect(globalNormalizationSql).toContain("CREATE OR REPLACE FUNCTION _mg_global_cx9l");
+    expect(globalNormalizationSql).toContain("fob / cx < 1");
+    expect(globalNormalizationSql).toContain("_mg_country_name(%I::text)");
+    expect(globalNormalizationSql).toContain('_mg_global_cx9l(("FOB US$")::text, ("CX9L")::text)');
+    expect(globalNormalizationSql).toContain("CREATE OR REPLACE FUNCTION market_global_exact_trade_price_range");
+    expect(globalNormalizationSql).toContain("CREATE OR REPLACE FUNCTION market_global_exact_trade_totals");
+    expect(globalNormalizationSql).toMatch(/market_global_exact_trade_price_range[\s\S]*GROUP BY ent[\s\S]*LIMIT \$7/);
+    expect(globalNormalizationSql).toMatch(/market_global_exact_trade_totals[\s\S]*_mg_global_cx9l/);
+    expect(globalNormalizationSql.indexOf("SELECT ent, SUM(fob) AS fob, SUM(cx) AS cx FROM base GROUP BY ent"))
+      .toBeLessThan(globalNormalizationSql.indexOf("LIMIT $6"));
   });
 
   it("applies an inclusive row-level FOB/CX9L price range before aggregation in Global", () => {

@@ -282,7 +282,7 @@ function normalizePaisOrigem(nome: string): string {
  * linhas duplicadas: soma share% e volume, recalcula o preço médio
  * ponderado pelo volume e reordena por share.
  */
-function mergeCountryRows(rows: any[]): any[] {
+export function mergeCountryRows(rows: any[]): any[] {
   if (!rows?.length) return rows;
   const byName = new Map<string, any>();
   for (const r of rows) {
@@ -294,22 +294,34 @@ function mergeCountryRows(rows: any[]): any[] {
     if (!prev) { byName.set(key, { ...r, entity: canon }); continue; }
     const shareA = Number(prev.share_pct ?? 0), shareB = Number(r.share_pct ?? 0);
     const volA = Number(prev.volume_cx9l ?? 0), volB = Number(r.volume_cx9l ?? 0);
-    const priceA = Number(prev.avg_price_c9l ?? 0), priceB = Number(r.avg_price_c9l ?? 0);
     prev.share_pct = shareA + shareB;
     prev.volume_cx9l = volA + volB;
-    // Preço médio ponderado por volume (só quando ambos têm volume+preço)
-    if (volA > 0 && volB > 0 && priceA > 0 && priceB > 0) {
-      prev.avg_price_c9l = (priceA * volA + priceB * volB) / (volA + volB);
-    } else if (priceB > 0 && !(priceA > 0)) {
-      prev.avg_price_c9l = priceB;
-    }
     if (prev.fob_usd != null || r.fob_usd != null) {
       prev.fob_usd = Number(prev.fob_usd ?? 0) + Number(r.fob_usd ?? 0);
     }
   }
-  const merged = [...byName.values()].sort((a, b) => Number(b.share_pct ?? 0) - Number(a.share_pct ?? 0));
+  const merged = [...byName.values()]
+    .map(row => {
+      const fob = Number(row.fob_usd);
+      const volume = Number(row.volume_cx9l);
+      return Number.isFinite(fob) && Number.isFinite(volume) && volume > 0
+        ? { ...row, avg_price_c9l: fob / volume }
+        : row;
+    })
+    .sort((a, b) => Number(b.share_pct ?? 0) - Number(a.share_pct ?? 0));
   merged.forEach((r, i) => { if (r.rank != null) r.rank = i + 1; });
   return merged;
+}
+
+/**
+ * Mirrors the Global SQL data-quality rule for the direct fallback. A small
+ * set of source CX9L values carries three extra decimal places and yields an
+ * impossible sub-US$1/C9L customs price.
+ */
+export function normalizeGlobalCx9l(fob: number, cx9l: number): number {
+  if (!Number.isFinite(cx9l) || cx9l <= 0) return 0;
+  if (Number.isFinite(fob) && fob > 0 && fob / cx9l < 1) return cx9l / 1000;
+  return cx9l;
 }
 
 function containsAbsoluteNumbers(text: string): boolean {
@@ -3582,8 +3594,11 @@ async function queryExactTradePriceRange(
     return "⚠️ CONSULTA NÃO DISPONÍVEL. Informe uma faixa de preço válida, com mínimo e máximo em US$/C9L.";
   }
 
+  const exactPriceRpc = tableName === "market_global"
+    ? "market_global_exact_trade_price_range"
+    : "market_ai_exact_trade_price_range";
   const { data, error } = await supabaseAdmin.rpc(
-    "market_ai_exact_trade_price_range",
+    exactPriceRpc,
     buildExactTradePriceRangeRpcParams(tableName, { ...args, preco_min_usd: min, preco_max_usd: max }, filtros, filters),
   );
   if (error) {
@@ -3591,7 +3606,7 @@ async function queryExactTradePriceRange(
       tableName === "market_global"
       && (
         isGlobalFilteredRpcUnavailable(error)
-        || /could not find the function\s+public\.market_ai_exact_trade_price_range/i.test(error.message)
+        || /could not find the function\s+public\.(?:market_global_exact_trade_price_range|market_ai_exact_trade_price_range)/i.test(error.message)
       )
     ) {
       return queryGlobalDirectRanking({ ...args, filters }, filtros);
@@ -3602,7 +3617,7 @@ async function queryExactTradePriceRange(
 
   const label = info.metric === "CIF" ? "CIF" : "FOB";
   const dimension = String(args.dimension ?? "resultado");
-  return `**Faixa exata de preço ${label}: US$ ${min.toFixed(2)}–US$ ${max.toFixed(2)}/C9L.**\n${formatGenericResult(data as any[], dimension)}`;
+  return `**Faixa exata de preço ${label}: US$ ${min.toFixed(2)}–US$ ${max.toFixed(2)}/C9L.**\n${formatGenericResult(data as any[], dimension, args.rank_by)}`;
 }
 
 /**
@@ -4267,7 +4282,7 @@ async function queryGlobalDirectRanking(args: any, filtros: SessionFiltros): Pro
       const rawEntity = String(row[entityColumn] ?? "").trim();
       const entity = /pais/.test(dimension) ? normalizePaisOrigem(rawEntity) : rawEntity;
       const fob = retailNum(row["FOB US$"]);
-      const cx9l = retailNum(row.CX9L);
+      const cx9l = normalizeGlobalCx9l(fob, retailNum(row.CX9L));
       if (!entity || entity === "-" || !Number.isFinite(fob) || fob <= 0) continue;
       const unitPrice = cx9l > 0 ? fob / cx9l : NaN;
       if (
@@ -4480,7 +4495,7 @@ async function queryScopedGlobalTimeSeries(
     };
     const result = hasPriceScope
       ? await supabaseAdmin.rpc(
-        "market_ai_exact_trade_price_range",
+        "market_global_exact_trade_price_range",
         buildExactTradePriceRangeRpcParams("market_global", periodArgs, filtros, scopeFilters),
       )
       : await supabaseAdmin.rpc(
@@ -4489,7 +4504,7 @@ async function queryScopedGlobalTimeSeries(
       );
     if (result.error) return toolFailureMsg(result.error.message);
     const totalsResult = await supabaseAdmin.rpc(
-      "market_ai_exact_trade_totals",
+      "market_global_exact_trade_totals",
       buildExactTradeTotalsRpcParams("market_global", periodArgs, filtros, exactScopeFilters),
     );
     if (totalsResult.error) return exactTotalsUnavailableMsg(totalsResult.error);

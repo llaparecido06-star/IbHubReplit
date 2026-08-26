@@ -66,3 +66,5 @@
 - `"MÊS"` é código de letra (não YYYYMM nem nome por extenso) — `_mg_mes` decodifica.
 - Somas globais podem duplicar fluxos se misturar importação e exportação sem filtrar `"IMP/EXP"`.
 - Colunas financeiras são text — `_mg_num` tolera formatos sujos, mas confira a ordem de grandeza após cargas.
+- Algumas linhas históricas têm `CX9L` 1.000× inflado; `_mg_global_cx9l` corrige somente os casos com preço aduaneiro impossível abaixo de US$1/C9L, sem alterar a tabela-fonte.
+- Países podem aparecer em idiomas/códigos diferentes; `_mg_country_name` consolida essas variantes antes de calcular share, preço e top-N.
