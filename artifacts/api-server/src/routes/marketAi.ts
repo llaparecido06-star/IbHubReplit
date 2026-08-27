@@ -43,6 +43,7 @@ import {
   buildValidatedToolArgsForEachDimension,
   enforceBrasilImportsBrandRankingIntent,
   enforceBrasilImportsBottleSizeIntent,
+  enforceBrasilImportsExactPriceRangeIntent,
   enforceBrasilImportsWineCategoryAndColorIntent,
   enforceExportArgentinaTypeQuestionFilter,
   inferBrasilImportsColorFollowUpIntent,
@@ -887,8 +888,10 @@ COERÊNCIA DIRECIONAL: Antes de escrever tendência, verifique: Y > X → "subiu
 REGRA DE ANO: Usuário mencionou ano específico → SEMPRE passe ano=XXXX. Ano que não existe na base → chame SEM o parâmetro ano e informe "dados disponíveis até [período]". O ano atual NÃO é futuro — pode existir na base; nunca assuma que não existe sem tentar a ferramenta.
 
 DIMENSÕES DISPONÍVEIS — BRASIL IMPORTAÇÃO:
-• marca / rótulo / vinho / label → dimension="rotulo"  ← MARCA COMPLETA = nome do produto que o consumidor vê
-  ✅ Use para: "quais as marcas?", "qual marca lidera?", "top marcas de vinho tinto?", "principais vinhos?" e "quais rótulos?"
+• marca / marcas → dimension="produtor"  ← MARCA RELATORIO = agrupamento comercial do produtor
+  ✅ Use para: "quais as marcas?", "qual marca lidera?" e "top marcas de vinho tinto?"
+• rótulo / vinho / label → dimension="rotulo"  ← MARCA COMPLETA = nome do produto que o consumidor vê
+  ✅ Use para: "principais vinhos?", "quais rótulos?" e nomes de produtos específicos
 • produtor / exportador → dimension="produtor"  ← empresa que produz/exporta no país de origem
   ✅ Use APENAS quando o usuário perguntar sobre: produtor, exportador, vinícola, bodega, winery, fabricante
 • distribuidor → dimension="distribuidor"  ← PROVÁVEL DISTRIBUIDOR = importador/distribuidor no Brasil
@@ -1991,12 +1994,18 @@ export function applyBrasilImportsPriceRangeConstraints(
   const filters = Array.isArray(toolArgs.filters)
     ? toolArgs.filters as Array<{ dim?: string; val?: string }>
     : [];
+  const explicitlyRequestsLetterSegment = question
+    ? /\bsegmento(?:\s+de\s+pre[çc]o)?\s+[a-i]\b/i.test(question)
+    : false;
+  toolArgs.filters = filters.filter(filter =>
+    normalizeIntentDimensionForRpc(String(filter?.dim ?? ""), "market_brasil_imports") !== "segmento"
+    || explicitlyRequestsLetterSegment,
+  );
   if (
     question && /\bchile\b/i.test(question) &&
     !filters.some(filter => String(filter?.dim ?? "").toLowerCase() === "pais_origem")
   ) {
-    filters.push({ dim: "pais_origem", val: "CHILE" });
-    toolArgs.filters = filters;
+    (toolArgs.filters as Array<{ dim?: string; val?: string }>).push({ dim: "pais_origem", val: "CHILE" });
   }
 }
 
@@ -6051,6 +6060,12 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         question,
         tableName,
       );
+      if (tableName === "market_brasil_imports") {
+        Object.assign(
+          mergedIntent,
+          enforceBrasilImportsExactPriceRangeIntent(mergedIntent, question),
+        );
+      }
       if (tableName === "market_brasil_imports" && !selectedGeographyIntent) {
         Object.assign(
           mergedIntent,

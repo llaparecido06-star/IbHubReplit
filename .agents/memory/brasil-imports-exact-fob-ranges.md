@@ -24,6 +24,12 @@ the stored price segments that overlap the interval, then still calculate and
 apply the exact row-level bounds. The segments are only a performance prefilter,
 never the result filter.
 
+If the intent model duplicates an explicit numeric range as a natural-language
+price-segment filter (for example, `segmento = "acima de 100"`), discard that
+textual segment before validation and query execution. Stored segments contain
+canonical A–I values; applying the prose as a literal filter falsely returns no
+rows even when the exact numeric range has data.
+
 `C9L` / `CX9L` is the standard volume unit for all trade and Global market
 bases: a **case equivalent to 9 liters**. On first mention in a user-facing
 answer, expand the abbreviation; a request for a ranking “por C9L” is a volume

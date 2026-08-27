@@ -770,6 +770,25 @@ describe("Brasil Importação — faixa FOB em dólares", () => {
     });
   });
 
+  it("drops a model-generated textual segment that duplicates an exact open price range", () => {
+    const args: Record<string, unknown> = {
+      dimension: "produtor",
+      filters: [{ dim: "segmento", val: "acima de 100" }],
+    };
+
+    applyBrasilImportsPriceRangeConstraints(
+      args,
+      "quais as principais marcas acima de 100 dólares",
+    );
+
+    expect(args).toMatchObject({
+      dimension: "produtor",
+      filters: [],
+      preco_min_usd: 100,
+      preco_max_usd: 1_000_000,
+    });
+  });
+
   it("does not treat a real-denominated range as a FOB USD constraint", () => {
     const args: Record<string, unknown> = {};
     applyBrasilImportsPriceRangeConstraints(args, "Marcas do Chile entre R$ 50 e R$ 65");

@@ -602,6 +602,34 @@ export function extractRequestedUsdPriceRange(question: string): { min: number; 
   return null;
 }
 
+/**
+ * An explicit numeric FOB/C9L range is the authoritative price constraint for
+ * Brasil Importação. Models sometimes duplicate it as a literal
+ * `segmento="acima de 100"` filter, which can never match the stored A–I
+ * segment values and incorrectly empties the ranking.
+ */
+export function enforceBrasilImportsExactPriceRangeIntent(
+  raw: RawMarketQueryIntent,
+  question: string,
+): RawMarketQueryIntent {
+  if (raw.action !== "ranking") return raw;
+  const range = extractRequestedUsdPriceRange(question);
+  if (!range) return raw;
+
+  const explicitlyRequestsLetterSegment = /\bsegmento(?:\s+de\s+pre[çc]o)?\s+[a-i]\b/i.test(question);
+  const filters = (raw.filters ?? []).filter(filter => {
+    const dim = normalizeDim(filter?.dim, "market_brasil_imports", "filter");
+    return dim !== "segmento" || explicitlyRequestsLetterSegment;
+  });
+
+  return {
+    ...raw,
+    filters,
+    preco_min_usd: range.min,
+    preco_max_usd: range.max,
+  };
+}
+
 export function getSupportedIntentDimensions(tableName: string): string[] {
   const rpcDimensions = new Set(FILTERED_RPC_DIMENSIONS[tableName] ?? []);
   return (BASE_PROFILE[tableName]?.queryDimensions ?? [])
@@ -994,9 +1022,8 @@ export function inheritValidatedTimeSeriesScope(
 }
 
 /**
- * In Brasil Importação, consumer-facing brands live in the product-label
- * dimension. The user's explicit "marca(s)" wording must therefore rank
- * `rotulo`, not the producer/exporter grouping.
+ * In Brasil Importação, "marca(s)" is the commercial producer grouping
+ * (`MARCA RELATORIO`). Product labels remain a separate `rotulo` dimension.
  */
 export function enforceBrasilImportsBrandRankingIntent(
   raw: RawMarketQueryIntent,
@@ -1021,11 +1048,11 @@ export function enforceBrasilImportsBrandRankingIntent(
     ? raw.dimensions.map(dimension => {
       const normalizedDimension = normalizeDim(dimension, "market_brasil_imports", "ranking");
       return normalizedDimension === "produtor" || normalizedDimension === "rotulo"
-        ? "rotulo"
+        ? "produtor"
         : normalizedDimension;
     })
-    : ["rotulo"];
-  return { ...raw, dimension: dimensions[0] ?? "rotulo", dimensions, filters };
+    : ["produtor"];
+  return { ...raw, dimension: dimensions[0] ?? "produtor", dimensions, filters };
 }
 
 function isGenericBrasilImportsWineDescriptor(value: string): boolean {

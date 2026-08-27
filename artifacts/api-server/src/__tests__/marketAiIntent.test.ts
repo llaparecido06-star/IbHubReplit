@@ -3,6 +3,7 @@ import {
   buildIntentInterpreterPrompt,
   buildValidatedToolArgsForEachDimension,
   enforceBrasilImportsBrandRankingIntent,
+  enforceBrasilImportsExactPriceRangeIntent,
   enforceBrasilImportsWineCategoryAndColorIntent,
   enforceExportArgentinaTypeQuestionFilter,
   inferBrasilImportsChampagneRankingIntent,
@@ -347,7 +348,7 @@ describe("validateMarketQueryIntent", () => {
     expect(typeRanking.filters).toEqual([]);
   });
 
-  it("ranks commercial brands as labels and removes a generic wine descriptor from entity filters", () => {
+  it("ranks commercial brands as producers and removes a generic wine descriptor from entity filters", () => {
     const question = "Quais as top 10 marcas de vinho tinto?";
     const mistakenModelIntent = ranking({
       dimension: "produtor",
@@ -359,15 +360,15 @@ describe("validateMarketQueryIntent", () => {
     );
 
     expect(corrected).toMatchObject({
-      dimension: "rotulo",
-      dimensions: ["rotulo"],
+      dimension: "produtor",
+      dimensions: ["produtor"],
       filters: [
         { dim: "tipo", val: "TINTO" },
         { dim: "descricao_ncm", val: "VINHOS" },
       ],
     });
     expect(validateMarketQueryIntent(corrected, "market_brasil_imports"))
-      .toMatchObject({ status: "ready", intent: { dimension: "rotulo" } });
+      .toMatchObject({ status: "ready", intent: { dimension: "produtor" } });
   });
 
   it("does not send a label ranking to an invented producer named vinho tinto", () => {
@@ -631,7 +632,7 @@ describe("validateMarketQueryIntent", () => {
       filters: [{ dim: "subregiao", val: "CHABLIS" }],
     }), "marcas, branco, chablis");
     expect(result).toMatchObject({
-      dimension: "rotulo",
+      dimension: "produtor",
       filters: [
         { dim: "subregiao", val: "CHABLIS" },
         { dim: "tipo", val: "BRANCO" },
@@ -866,7 +867,7 @@ describe("validateMarketQueryIntent", () => {
       "Quais as top 10 marcas de vinho tinto?",
     );
     expect(corrected).toMatchObject({
-      dimension: "rotulo",
+      dimension: "produtor",
       filters: [{ dim: "tipo", val: "TINTO" }],
     });
   });
@@ -1480,6 +1481,33 @@ describe("intent prompt and confirmation", () => {
     expect(extractRequestedUsdPriceRange("preço acima de US$ 50"))
       .toEqual({ min: 50, max: 1_000_000 });
     expect(extractRequestedUsdPriceRange("entre R$ 53 e R$ 61")).toBeNull();
+  });
+
+  it("removes a duplicate textual price-segment filter from an exact Brasil Imports range", () => {
+    const question = "quais as principais marcas acima de 100 dólares";
+    const corrected = enforceBrasilImportsExactPriceRangeIntent(
+      enforceBrasilImportsBrandRankingIntent(ranking({
+        dimension: "rotulo",
+        filters: [{ dim: "segmento", val: "acima de 100" }],
+      }), question),
+      question,
+    );
+
+    expect(corrected).toMatchObject({
+      dimension: "produtor",
+      filters: [],
+      preco_min_usd: 100,
+      preco_max_usd: 1_000_000,
+    });
+    expect(validateMarketQueryIntent(corrected, "market_brasil_imports")).toMatchObject({
+      status: "ready",
+      intent: {
+        dimension: "produtor",
+        filters: [],
+        preco_min_usd: 100,
+        preco_max_usd: 1_000_000,
+      },
+    });
   });
 
   it("tells Mexico intent interpretation to use CIF/C9L", () => {
