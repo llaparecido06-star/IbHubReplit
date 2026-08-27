@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AdminShell } from "@/components/layout/AdminShell";
 import {
@@ -64,26 +64,34 @@ export default function AdminCRM() {
   const [userRevealCredits, setUserRevealCredits] = useState<UserCredits | null>(null);
   const [revealCreditsToAdd, setRevealCreditsToAdd] = useState("");
   const [marketAiSavingUserId, setMarketAiSavingUserId] = useState<string | null>(null);
+  const usersRequestRef = useRef(0);
 
   useEffect(() => {
     supabase.from("plans").select("id, name").eq("is_active", true).order("sort_order", { ascending: true })
       .then(({ data }) => { if (data) setPlanOptions(data as PlanOption[]); });
   }, []);
 
-  const fetchUsers = useCallback(async () => {
+  const fetchUsers = useCallback(async (searchTerm = "") => {
+    const requestId = ++usersRequestRef.current;
     setLoading(true);
     setError(null);
     try {
-      const data = await fetchAdminUsers();
-      setUsers(data);
+      const data = await fetchAdminUsers(searchTerm);
+      if (requestId === usersRequestRef.current) setUsers(data);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Erro ao carregar usuários");
+      if (requestId === usersRequestRef.current) {
+        setError(e instanceof Error ? e.message : "Erro ao carregar usuários");
+      }
     } finally {
-      setLoading(false);
+      if (requestId === usersRequestRef.current) setLoading(false);
     }
   }, []);
 
-  useEffect(() => { void fetchUsers(); }, [fetchUsers]);
+  useEffect(() => {
+    const delay = search.trim() ? 250 : 0;
+    const timer = window.setTimeout(() => void fetchUsers(search.trim()), delay);
+    return () => window.clearTimeout(timer);
+  }, [fetchUsers, search]);
 
   const filtered = users.filter((u) => {
     if (!search.trim()) return true;

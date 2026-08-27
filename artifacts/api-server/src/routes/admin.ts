@@ -89,33 +89,88 @@ router.get("/admin/users", async (req: Request, res: Response) => {
   const limit = Math.min(Number(req.query.limit ?? 100), 500);
   const search = String(req.query.search ?? "").trim();
 
-  const { data: authUsers, error: authErr } = await supabaseAdmin.auth.admin.listUsers({
-    perPage: limit,
-  });
-  if (authErr) {
-    res.status(500).json({ error: authErr.message });
-    return;
-  }
+  let ids: string[] = [];
+  let profiles: Array<Record<string, unknown>> = [];
+  const userMap = new Map<string, string | null>();
 
-  // Exclude virtual campaign users created by the invite-links system
-  const realUsers = authUsers.users.filter((u) => !u.email?.endsWith("@ibhub.internal"));
-  const userMap = new Map(
-    realUsers.map((u) => [u.id, u.email ?? null])
-  );
-  const ids = realUsers.map((u) => u.id);
+  if (search) {
+    // Searching after listUsers() only searched the first page of auth users.
+    // Query profiles directly so a user outside that page is still searchable
+    // by full name or username.
+    const safeSearch = search.replace(/[(),]/g, " ").replace(/\s+/g, " ").trim();
+    const { data: searchedProfiles, error: searchErr } = await supabaseAdmin
+      .from("profiles")
+      .select("id, full_name, username, plan, courtesy_until, areas_of_expertise, created_at, is_banned, is_shadowbanned, is_admin")
+      .or(`full_name.ilike.%${safeSearch}%,username.ilike.%${safeSearch}%`)
+      .not("username", "ilike", "campanha_%")
+      .not("full_name", "ilike", "[Campanha]%")
+      .order("created_at", { ascending: false })
+      .limit(limit);
 
-  let profileQuery = supabaseAdmin
-    .from("profiles")
-    .select("id, full_name, username, plan, courtesy_until, areas_of_expertise, created_at, is_banned, is_shadowbanned, is_admin")
-    .in("id", ids)
-    .not("username", "ilike", "campanha_%")
-    .not("full_name", "ilike", "[Campanha]%")
-    .order("created_at", { ascending: false });
+    if (searchErr) {
+      res.status(500).json({ error: searchErr.message });
+      return;
+    }
+    profiles = (searchedProfiles ?? []) as Array<Record<string, unknown>>;
+    ids = profiles.map((p) => String(p.id));
 
-  const { data: profiles, error: profErr } = await profileQuery;
-  if (profErr) {
-    res.status(500).json({ error: profErr.message });
-    return;
+    // Keep email search working as well, and enrich name matches with email
+    // when the matching auth record is in the returned auth page.
+    const { data: authSearch, error: authSearchErr } = await supabaseAdmin.auth.admin.listUsers({
+      perPage: 1000,
+    });
+    if (authSearchErr) {
+      res.status(500).json({ error: authSearchErr.message });
+      return;
+    }
+    const emailMatches = authSearch.users.filter((u) =>
+      u.email?.toLowerCase().includes(search.toLowerCase()) && !u.email.endsWith("@ibhub.internal"),
+    );
+    for (const user of authSearch.users) {
+      if (!user.email?.endsWith("@ibhub.internal")) userMap.set(user.id, user.email ?? null);
+    }
+    const missingEmailIds = emailMatches.map((u) => u.id).filter((id) => !ids.includes(id));
+    if (missingEmailIds.length > 0) {
+      const { data: emailProfiles, error: emailProfilesErr } = await supabaseAdmin
+        .from("profiles")
+        .select("id, full_name, username, plan, courtesy_until, areas_of_expertise, created_at, is_banned, is_shadowbanned, is_admin")
+        .in("id", missingEmailIds)
+        .not("username", "ilike", "campanha_%")
+        .not("full_name", "ilike", "[Campanha]%")
+        .order("created_at", { ascending: false });
+      if (emailProfilesErr) {
+        res.status(500).json({ error: emailProfilesErr.message });
+        return;
+      }
+      profiles = [...profiles, ...((emailProfiles ?? []) as Array<Record<string, unknown>>)];
+      ids = profiles.map((p) => String(p.id));
+    }
+  } else {
+    const { data: authUsers, error: authErr } = await supabaseAdmin.auth.admin.listUsers({
+      perPage: limit,
+    });
+    if (authErr) {
+      res.status(500).json({ error: authErr.message });
+      return;
+    }
+
+    // Exclude virtual campaign users created by the invite-links system
+    const realUsers = authUsers.users.filter((u) => !u.email?.endsWith("@ibhub.internal"));
+    ids = realUsers.map((u) => u.id);
+    for (const user of realUsers) userMap.set(user.id, user.email ?? null);
+
+    const { data: initialProfiles, error: profErr } = await supabaseAdmin
+      .from("profiles")
+      .select("id, full_name, username, plan, courtesy_until, areas_of_expertise, created_at, is_banned, is_shadowbanned, is_admin")
+      .in("id", ids)
+      .not("username", "ilike", "campanha_%")
+      .not("full_name", "ilike", "[Campanha]%")
+      .order("created_at", { ascending: false });
+    if (profErr) {
+      res.status(500).json({ error: profErr.message });
+      return;
+    }
+    profiles = (initialProfiles ?? []) as Array<Record<string, unknown>>;
   }
 
   const { data: marketAiGrants, error: grantsErr } = ids.length > 0
