@@ -326,7 +326,8 @@ export function normalizeGlobalCx9l(fob: number, cx9l: number): number {
   return cx9l;
 }
 
-function containsAbsoluteNumbers(text: string): boolean {
+/** @internal exported for absolute-number guard contract tests. */
+export function containsAbsoluteNumbers(text: string): boolean {
   if (!text) return false;
   // Only block values that clearly represent absolute totals, NOT unit prices.
   // Unit prices (US$ 45,67/C9L, R$ 120,00/garrafa) must pass through freely.
@@ -344,6 +345,40 @@ function containsAbsoluteNumbers(text: string): boolean {
     /\b\d+[\s]?milhões?\s+de\s+litros?\b/i,
   ];
   return patterns.some(p => p.test(text));
+}
+
+/** Formats an authorized Global aggregate without exposing its exact total. */
+export function formatCompactAbsolute(value: number): string {
+  if (!Number.isFinite(value)) return "indisponível";
+  const absolute = Math.abs(value);
+  if (absolute < 1_000) {
+    return value.toLocaleString("en-US", { maximumFractionDigits: 0 });
+  }
+
+  const units = [
+    { divisor: 1_000_000_000_000, suffix: "T" },
+    { divisor: 1_000_000_000, suffix: "B" },
+    { divisor: 1_000_000, suffix: "M" },
+    { divisor: 1_000, suffix: "K" },
+  ];
+  let unit = units.find(candidate => absolute >= candidate.divisor) ?? units[units.length - 1];
+  let scaled = value / unit.divisor;
+  // Avoid returning 1000K/1000M after rounding at a unit boundary.
+  const nextUnit = units[units.indexOf(unit) - 1];
+  if (nextUnit && Math.abs(scaled) >= 999.5) {
+    unit = nextUnit;
+    scaled = value / unit.divisor;
+  }
+  const fractionDigits = Math.abs(scaled) < 10 ? 1 : 0;
+  return `${scaled.toLocaleString("en-US", {
+    maximumFractionDigits: fractionDigits,
+  })}${unit.suffix}`;
+}
+
+/** Formats the two authorized Global totals in the only user-facing form allowed. */
+export function formatGlobalAbsoluteTotals(fob: number, volume: number): string {
+  return `• Valor FOB (resumido): US$ ${formatCompactAbsolute(fob)}\n` +
+    `• Volume (resumido): ${formatCompactAbsolute(volume)} C9L`;
 }
 
 const ABSOLUTE_METRIC_DIMENSIONS = new Set([
@@ -1229,7 +1264,7 @@ REGRA FUNDAMENTAL — TOOL-FIRST: Nunca responda antes de chamar pelo menos uma 
 
 RESTRIÇÕES ABSOLUTAS:
 • A base Global não tem dimensão de empresa (marca, importador, exportador, produtor) — portanto não há restrição sobre revelar volumes/valores absolutos por dimensão.
-• Citar volume e valor em formato resumido sempre que der escala e contexto relevante: "USD 1.2B", "USD 987M", "450K CX9L". Não é necessário aguardar o usuário perguntar.
+• NÚMEROS ABSOLUTOS AUTORIZADOS: valor FOB e volume podem ser revelados nesta base, mas SEMPRE de forma resumida, usando no máximo uma casa decimal e as unidades K/M/B/T: "US$ 1.2B", "US$ 987M", "450K C9L". NUNCA escreva o total exato com separadores ou todos os algarismos; isso vale tanto para valor quanto para volume.
 • Preço médio (USD/C9L): quando a ferramenta retornar preço médio junto com share%, apresente ambos — é informação de posicionamento, não volume. Citar SOMENTE quando vier do resultado da ferramenta, nunca inventar.
 • NUNCA some percentuais manualmente — use Top3/Top5 pré-calculados do cabeçalho.
 • NUNCA tabelas markdown (|) — use listas numeradas.
@@ -4525,9 +4560,6 @@ async function queryScopedGlobalTimeSeries(
   }
   if (periods.every(period => period.rows.length === 0)) return emptyResultMsg();
   const requestedMetric: "value" | "volume" = args.metric === "volume" ? "volume" : "value";
-  const formatUsd = (value: number) => value >= 1_000_000
-    ? `US$ ${(value / 1_000_000).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} mi`
-    : `US$ ${value.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const lines = periods.map(({ ano, rows, fob, volume }) => {
     const shown = entities.length
       ? rows.filter(row => entities.some(entity => String(row.entity ?? "").toLowerCase().includes(entity)))
@@ -4540,7 +4572,7 @@ async function queryScopedGlobalTimeSeries(
       ).join("\n")
       : "sem registros.";
     const totals = requestTotals || requestGrowth
-      ? `\n• Valor FOB exato: ${formatUsd(fob)}\n• Volume exato: ${volume.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} C9L`
+      ? `\n${formatGlobalAbsoluteTotals(fob, volume)}`
       : "";
     return `**${ano}:**${totals}\n${ranking}`;
   });

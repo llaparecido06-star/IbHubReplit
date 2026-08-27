@@ -56,3 +56,9 @@ Evoluções amplas não podem terminar em uma leitura genérica: detalhar cada c
 **Why:** totais anuais sozinhos não explicam quais categorias sustentaram ou perderam espaço no mercado.
 
 **How to apply:** mostre crescimento de valor somente a partir de totais diretos; não reconstrua faturamento de categoria a partir de share arredondado.
+
+Na base Mercado Global, agregados autorizados de valor FOB e volume podem ser revelados, mas somente em formato compacto com K/M/B/T e no máximo uma casa decimal; nunca exponha o total completo.
+
+**Why:** o produto precisa responder perguntas de escala sem bloquear a análise, preservando ao mesmo tempo a decisão de não revelar algarismos absolutos exatos.
+
+**How to apply:** compacte valor e volume antes de enviar o resultado da ferramenta ao modelo (por exemplo, `US$ 1.2M` e `988M C9L`) e mantenha o bloqueio para números completos.

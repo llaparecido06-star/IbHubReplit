@@ -1220,6 +1220,14 @@ describe("Mode 3 — buildGlobalSystemPrompt (63-country global aggregate)", () 
 
   it("embeds pt-BR when lang='pt'", () => assertLangInjection(buildGlobalSystemPrompt("", "pt"), "pt"));
 
+  it("requires compact absolute values for both Global value and volume", () => {
+    const prompt = buildGlobalSystemPrompt("", "pt");
+    expect(prompt).toContain("NÚMEROS ABSOLUTOS AUTORIZADOS");
+    expect(prompt).toContain("US$ 1.2B");
+    expect(prompt).toContain("450K C9L");
+    expect(prompt).toContain("NUNCA escreva o total exato");
+  });
+
   it("uses Germany as the Global country-base label", () => {
     const prompt = buildGlobalSystemPrompt("", "pt");
     expect(prompt).toContain("Alemanha→Germany");

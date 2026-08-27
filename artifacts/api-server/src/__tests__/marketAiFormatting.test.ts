@@ -1,5 +1,37 @@
 import { describe, expect, it } from "vitest";
-import { formatGenericResult, formatParetoResult } from "../routes/marketAi.js";
+import {
+  containsAbsoluteNumbers,
+  formatCompactAbsolute,
+  formatGenericResult,
+  formatGlobalAbsoluteTotals,
+  formatParetoResult,
+} from "../routes/marketAi.js";
+
+describe("Global absolute metric formatting", () => {
+  it("rounds authorized values to compact K/M/B units", () => {
+    expect(formatCompactAbsolute(1_234_567)).toBe("1.2M");
+    expect(formatCompactAbsolute(987_654_321)).toBe("988M");
+    expect(formatCompactAbsolute(1_200)).toBe("1.2K");
+    expect(formatCompactAbsolute(987)).toBe("987");
+  });
+
+  it("promotes a rounded value instead of returning 1000K", () => {
+    expect(formatCompactAbsolute(999_500)).toBe("1M");
+  });
+
+  it("formats Global value and volume without leaking either exact total", () => {
+    const result = formatGlobalAbsoluteTotals(1_234_567, 987_654_321);
+    expect(result).toContain("Valor FOB (resumido): US$ 1.2M");
+    expect(result).toContain("Volume (resumido): 988M C9L");
+    expect(result).not.toContain("1.234.567");
+    expect(result).not.toContain("987.654.321");
+  });
+
+  it("allows compact Global totals through the absolute-number guard", () => {
+    expect(containsAbsoluteNumbers("US$ 1.2M e 988M C9L")).toBe(false);
+    expect(containsAbsoluteNumbers("US$ 1.234.567 e 987.654.321 C9L")).toBe(true);
+  });
+});
 
 describe("market AI ranking metric labels", () => {
   const rows = [{ entity: "Santa Carolina Reservado", share_pct: 24.5, avg_price_c9l: 17.1 }];
