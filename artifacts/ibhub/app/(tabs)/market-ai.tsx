@@ -435,7 +435,12 @@ function MarketAIScreenInner() {
         ? "source=global"
         : `pais=${encodeURIComponent(introFilters.pais)}&direcao=${encodeURIComponent(introFilters.direcao)}`)
         + `&lang=${encodeURIComponent(i18n.language || "pt-BR")}`;
-      const res  = await guardedFetch(`${API_URL}/market-ai/base-info?${qs}`);
+      const res  = await guardedFetch(`${API_URL}/market-ai/base-info?${qs}`, {
+        headers: session?.access_token
+          ? { Authorization: `Bearer ${session.access_token}` }
+          : undefined,
+      });
+      if (!res.ok) throw new Error(`base-info request failed: ${res.status}`);
       const data = await res.json() as { intro?: string; sugestoes?: string[] };
       if (data.intro && seq === introSeqRef.current) {
         setMessages(prev => prev.length === 0
@@ -443,7 +448,7 @@ function MarketAIScreenInner() {
           : prev);
       }
     } catch { /* silencioso — o chat funciona sem a intro */ }
-  }, [filtros]);
+  }, [filtros, session?.access_token]);
 
   const openChatWithFilters = useCallback((nextFilters: Filtros) => {
     setFiltros(nextFilters);
@@ -616,29 +621,43 @@ function MarketAIScreenInner() {
     <View style={[styles.container, { paddingTop: topPad }]}>
       {/* Chat Header */}
       <View style={styles.chatHeader}>
-        <TouchableOpacity onPress={resetWizard} style={styles.chatBackButton}>
-          <Feather name="arrow-left" size={20} color={colors.gold} />
-        </TouchableOpacity>
-        <View style={{ flex: 1, marginHorizontal: 10 }}>
-          <Text style={styles.chatTitle} numberOfLines={1}>
-            IA de Mercado
-          </Text>
-          <Text style={styles.chatSubtitle} numberOfLines={1}>
-            {filtros.pais} · {direcaoLabel}
-          </Text>
+        <View style={styles.chatHeaderTop}>
+          <TouchableOpacity onPress={resetWizard} style={styles.chatBackButton}>
+            <Feather name="arrow-left" size={20} color={colors.gold} />
+          </TouchableOpacity>
+          <View style={{ flex: 1, marginHorizontal: 10 }}>
+            <Text style={styles.chatTitle} numberOfLines={1}>
+              IA de Mercado
+            </Text>
+            <Text style={styles.chatSubtitle} numberOfLines={1}>
+              {filtros.pais} · {direcaoLabel}
+            </Text>
+          </View>
         </View>
-        <View style={styles.creditsBadge}>
-          <Feather name="zap" size={12} color={colors.gold} />
-          <Text style={styles.creditsText}>{credits?.remaining ?? "–"}</Text>
+        <View style={styles.chatActions}>
+          <View style={styles.creditsBadge}>
+            <Feather name="zap" size={15} color={colors.gold} />
+            <Text style={styles.creditsText}>{credits?.remaining ?? "–"}</Text>
+            <Text style={styles.creditsLabel}>créditos</Text>
+          </View>
+          <TouchableOpacity
+            onPress={() => router.push((Platform.OS === "ios" ? "/market-ai-credits" : "/credit-shop") as any)}
+            style={styles.buyCreditsButton}
+            accessibilityRole="button"
+            accessibilityLabel="Comprar mais créditos"
+          >
+            <Feather name="plus" size={13} color={colors.navy} />
+            <Text style={styles.buyCreditsButtonText}>Comprar mais</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => router.push("/market-ai-history" as any)}
+            style={styles.historyButton}
+            accessibilityRole="button"
+            accessibilityLabel="Abrir histórico"
+          >
+            <Text style={styles.historyButtonText}>Histórico</Text>
+          </TouchableOpacity>
         </View>
-        <TouchableOpacity
-          onPress={() => router.push("/market-ai-history" as any)}
-          style={[styles.historyButton, { marginLeft: 8 }]}
-          accessibilityRole="button"
-          accessibilityLabel="Abrir histórico"
-        >
-          <Text style={styles.historyButtonText}>Histórico</Text>
-        </TouchableOpacity>
       </View>
 
       {/* Messages */}
@@ -825,12 +844,17 @@ const styles = StyleSheet.create({
   backStepText:     { color: MUTED, fontSize: 14, fontWeight: "700" },
 
   // Chat
-  chatHeader:       { flexDirection: "row", alignItems: "center", minHeight: 64, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: WHITE, borderBottomWidth: 1, borderBottomColor: BORDER },
+  chatHeader:       { paddingHorizontal: 16, paddingVertical: 10, backgroundColor: WHITE, borderBottomWidth: 1, borderBottomColor: BORDER },
+  chatHeaderTop:    { flexDirection: "row", alignItems: "center" },
+  chatActions:      { flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 7, marginTop: 8 },
   chatBackButton:   { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
   chatTitle:        { fontSize: 15, fontWeight: "800", color: NAVY },
   chatSubtitle:     { fontSize: 11, color: MUTED, marginTop: 1 },
-  creditsBadge:     { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: SOFT_GOLD, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 20 },
-  creditsText:      { fontSize: 12, fontWeight: "700", color: GOLD },
+  creditsBadge:     { flexDirection: "row", alignItems: "baseline", gap: 5, backgroundColor: SOFT_GOLD, borderWidth: 1, borderColor: `${GOLD}55`, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10 },
+  creditsText:      { fontSize: 18, lineHeight: 20, fontWeight: "900", color: GOLD },
+  creditsLabel:     { fontSize: 10, fontWeight: "700", color: GOLD },
+  buyCreditsButton: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 34, paddingHorizontal: 10, borderRadius: 9, backgroundColor: GOLD },
+  buyCreditsButtonText: { color: NAVY, fontSize: 11, fontWeight: "900" },
   emptyChat:        { flex: 1, alignItems: "center", paddingTop: 40, paddingHorizontal: 20, gap: 10 },
   emptyChatIcon:    { width: 64, height: 64, borderRadius: 32, backgroundColor: SOFT_GOLD, alignItems: "center", justifyContent: "center" },
   emptyChatTitle:   { fontSize: 17, fontWeight: "800", color: NAVY },
