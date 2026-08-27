@@ -711,26 +711,26 @@ function MarketAIScreenInner() {
                     <Feather name="star" size={14} color={GOLD} />
                   </View>
                 )}
-                <View style={{ flex: 1 }}>
-                  {msg.role === "assistant"
-                    ? <View style={[{ gap: 2 }, msg.id === "intro" && styles.introMessage]}>
+                {msg.role === "assistant"
+                  ? <View style={[styles.assistantBubble, msg.id === "intro" && styles.introMessage]}>
+                      <View style={{ gap: 2 }}>
                         {renderInlineMarkdown(
                           msg.suggestions.length > 0 ? stripSuggestionBlock(msg.content) : msg.content,
                           { intro: msg.id === "intro" },
                         )}
                       </View>
-                    : <Text style={styles.userMsgText}>{msg.content}</Text>
-                  }
-                  {msg.suggestions.length > 0 && (
-                    <View style={{ marginTop: 12, gap: 6 }}>
-                      {msg.suggestions.map((s: string, i: number) => (
-                        <TouchableOpacity key={i} style={styles.suggestionChip} onPress={() => sendMessage(s)}>
-                          <Text style={styles.suggestionText}>{s}</Text>
-                        </TouchableOpacity>
-                      ))}
+                      {msg.suggestions.length > 0 && (
+                        <View style={{ marginTop: 12, gap: 6 }}>
+                          {msg.suggestions.map((s: string, i: number) => (
+                            <TouchableOpacity key={i} style={styles.suggestionChip} onPress={() => sendMessage(s)}>
+                              <Text style={styles.suggestionText}>{s}</Text>
+                            </TouchableOpacity>
+                          ))}
+                        </View>
+                      )}
                     </View>
-                  )}
-                </View>
+                  : <Text style={styles.userMsgText}>{msg.content}</Text>
+                }
               </View>
               {msg.role === "assistant" && (
                 <View style={{ flexDirection: "row", alignItems: "center", marginLeft: msg.id === "intro" ? 0 : 36, marginTop: 2 }}>
@@ -875,12 +875,13 @@ const styles = StyleSheet.create({
   suggestionText:   { fontSize: 12, color: GOLD, fontWeight: "600" },
   msgBubble:        { flexDirection: "row", gap: 8 },
   msgUser:          { justifyContent: "flex-end" },
-  msgAI:            { justifyContent: "flex-start" },
+  msgAI:            { justifyContent: "flex-start", alignItems: "flex-start" },
   thinkingRow:      { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 4, marginBottom: 8 },
   thinkingBubble:   { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: WHITE, borderWidth: 1, borderColor: `${GOLD}55`, borderRadius: 14, paddingHorizontal: 13, paddingVertical: 10 },
   thinkingText:     { color: NAVY, fontSize: 13, fontWeight: "700" },
+  assistantBubble:  { flexShrink: 1, maxWidth: "92%", backgroundColor: WHITE, borderWidth: 1, borderColor: BORDER, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12 },
   messageBody:      { color: TEXT, fontSize: 14, lineHeight: 21 },
-  introMessage:     { width: "100%", backgroundColor: WHITE, borderWidth: 1, borderColor: `${GOLD}73`, borderRadius: 10, padding: 14 },
+  introMessage:     { borderColor: `${GOLD}73` },
   introTitle:       { color: NAVY, fontSize: 21, lineHeight: 28, fontWeight: "900", borderBottomWidth: 1, borderBottomColor: `${NAVY}8C`, paddingBottom: 5, marginBottom: 4 },
   introSectionTitle:{ color: NAVY, fontSize: 14, lineHeight: 20, fontWeight: "900", marginTop: 2 },
   introBody:        { color: `${NAVY}D1`, fontSize: 13, lineHeight: 19 },
@@ -889,7 +890,7 @@ const styles = StyleSheet.create({
   introCalloutText: { color: `${NAVY}D1`, fontSize: 12, lineHeight: 18 },
   introRule:        { height: 1, backgroundColor: `${NAVY}8C`, marginVertical: 4 },
   aiIcon:           { width: 28, height: 28, borderRadius: 14, backgroundColor: SOFT_GOLD, alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: 2 },
-  userMsgText:      { fontSize: 14, color: NAVY, lineHeight: 20, backgroundColor: GOLD, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, alignSelf: "flex-end" },
+  userMsgText:      { maxWidth: "86%", fontSize: 14, color: NAVY, lineHeight: 20, backgroundColor: GOLD, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, alignSelf: "flex-end" },
   inputRow:         { flexDirection: "row", alignItems: "flex-end", gap: 8, paddingHorizontal: 14, paddingTop: 8, backgroundColor: WHITE, borderTopWidth: 1, borderTopColor: BORDER },
   input:            { flex: 1, minHeight: 48, backgroundColor: SURFACE, borderRadius: 24, paddingHorizontal: 16, paddingVertical: 12, color: NAVY, fontSize: 15, lineHeight: 20, maxHeight: 104, borderWidth: 1, borderColor: BORDER },
   sendBtn:          { width: 48, height: 48, borderRadius: 24, backgroundColor: GOLD, alignItems: "center", justifyContent: "center" },
