@@ -6,18 +6,20 @@ import MarketAiComingSoon from "@/components/MarketAiComingSoon";
 
 export default function MarketAiAccessGate({ children }: { children: ReactNode }) {
   const colors = useColors();
-  const { hasAccess, isLoading } = useMarketAiAccess();
+  const { hasAccess, isLoading, isUnavailable } = useMarketAiAccess();
 
-  if (isLoading) {
+  if (hasAccess) return <>{children}</>;
+
+  if (isLoading || isUnavailable) {
     return (
-      <View style={[styles.loading, { backgroundColor: colors.navy }]}>
+      <View style={[styles.loading, { backgroundColor: colors.background }]}>
         <ActivityIndicator color={colors.gold} />
       </View>
     );
   }
 
   if (!hasAccess) return <MarketAiComingSoon />;
-  return <>{children}</>;
+  return null;
 }
 
 const styles = StyleSheet.create({

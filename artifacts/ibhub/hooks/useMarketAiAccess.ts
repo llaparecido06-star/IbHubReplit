@@ -9,14 +9,18 @@ interface MarketAiAccessResponse {
   source: "admin" | "individual" | "global" | "authenticated" | "none";
 }
 
+type MarketAiAccessStatus = "loading" | "granted" | "denied" | "unavailable";
+
 export function useMarketAiAccess() {
   const { session } = useAuth();
   const [remoteAccess, setRemoteAccess] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [status, setStatus] = useState<MarketAiAccessStatus>("loading");
 
   const refresh = useCallback(async () => {
     if (!session?.access_token) {
       setRemoteAccess(false);
+      setStatus("denied");
       setLoading(false);
       return;
     }
@@ -26,20 +30,25 @@ export function useMarketAiAccess() {
         headers: { Authorization: `Bearer ${session.access_token}` },
       });
       if (!response.ok) {
-        setRemoteAccess(false);
+        setStatus("unavailable");
         return;
       }
       const data = await response.json() as MarketAiAccessResponse;
-      setRemoteAccess(!!data.has_access);
+      const hasAccess = !!data.has_access;
+      setRemoteAccess(hasAccess);
+      setStatus(hasAccess ? "granted" : "denied");
     } catch {
-      // Fail closed: the server remains the source of truth.
-      setRemoteAccess(false);
+      // A transient API failure must not turn an authorized user into
+      // "Em breve". Keep the last confirmed access decision while retrying.
+      setStatus("unavailable");
     } finally {
       setLoading(false);
     }
   }, [session?.access_token]);
 
   useEffect(() => {
+    setRemoteAccess(false);
+    setStatus(session?.access_token ? "loading" : "denied");
     setLoading(true);
     void refresh();
   }, [refresh]);
@@ -60,6 +69,7 @@ export function useMarketAiAccess() {
   return {
     hasAccess: remoteAccess,
     isLoading: loading,
+    isUnavailable: status === "unavailable",
     refresh,
   };
 }

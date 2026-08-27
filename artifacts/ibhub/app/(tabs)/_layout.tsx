@@ -82,7 +82,7 @@ export default function TabLayout() {
     <Tabs
       screenOptions={{
         tabBarActiveTintColor: colors.gold,
-        tabBarInactiveTintColor: "#9ca3af",
+         tabBarInactiveTintColor: colors.mutedForeground,
         headerShown: false,
         tabBarStyle: isDesktop
           ? { display: "none" }
@@ -140,18 +140,16 @@ export default function TabLayout() {
         name="market-ai"
         options={{
           title: "IA",
-          tabBarIcon: ({ focused }) => (
+          tabBarIcon: ({ focused, color }) => (
             <View style={{
               width: 44, height: 32, alignItems: "center", justifyContent: "center",
-              backgroundColor: focused ? `${colors.gold}20` : "rgba(201,168,76,0.08)",
+               backgroundColor: focused ? `${colors.gold}20` : "transparent",
               borderRadius: 10,
             }}>
-              <Feather name="star" size={20} color={colors.gold} />
+               <Feather name="star" size={20} color={color} />
             </View>
           ),
-          tabBarLabelStyle: { fontSize: 10, fontWeight: "800", color: colors.gold },
-          tabBarActiveTintColor: colors.gold,
-          tabBarInactiveTintColor: colors.gold,
+          tabBarLabelStyle: { fontSize: 10, fontWeight: "800" },
         }}
       />
       <Tabs.Screen

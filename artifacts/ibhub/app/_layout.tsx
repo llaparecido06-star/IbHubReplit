@@ -206,7 +206,7 @@ SplashScreen.preventAutoHideAsync();
 
 const queryClient = new QueryClient();
 
-// Full-screen navy overlay shown on top of the (always-mounted) navigator while
+// Full-screen loading overlay shown on top of the (always-mounted) navigator while
 // auth is resolving or while a redirect to the correct area is in flight. It is
 // purely cosmetic — the navigator underneath is always live.
 function LoadingOverlay() {
@@ -215,16 +215,16 @@ function LoadingOverlay() {
     <View
       style={[
         StyleSheet.absoluteFillObject,
-        { alignItems: "center", justifyContent: "center", backgroundColor: "#0d1b2a" },
+        { alignItems: "center", justifyContent: "center", backgroundColor: "#ffffff" },
       ]}
     >
       <ActivityIndicator color="#c9a84c" size="large" />
       <View style={{ width: 220, marginTop: 28 }}>
         <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 6 }}>
-          <Text style={{ color: "#c9a84c", fontSize: 11 }}>{bootLabel}</Text>
-          <Text style={{ color: "#c9a84c", fontSize: 11, fontWeight: "600" }}>{bootPct}%</Text>
+          <Text style={{ color: "#0d1b2a", fontSize: 11 }}>{bootLabel}</Text>
+          <Text style={{ color: "#0d1b2a", fontSize: 11, fontWeight: "600" }}>{bootPct}%</Text>
         </View>
-        <View style={{ height: 4, backgroundColor: "#1a2e45", borderRadius: 2 }}>
+        <View style={{ height: 4, backgroundColor: "#e5e7eb", borderRadius: 2 }}>
           <View style={{ width: (220 * bootPct) / 100, height: 4, backgroundColor: "#c9a84c", borderRadius: 2 }} />
         </View>
       </View>
@@ -463,14 +463,14 @@ function RootLayout() {
 
   // Show spinner + progress bar while fonts are loading (before AuthContext mounts).
   if (!fontsReady) return (
-    <View style={{ flex: 1, backgroundColor: "#0d1b2a", alignItems: "center", justifyContent: "center" }}>
+    <View style={{ flex: 1, backgroundColor: "#ffffff", alignItems: "center", justifyContent: "center" }}>
       <ActivityIndicator color="#c9a84c" size="large" />
       <View style={{ width: 220, marginTop: 28 }}>
         <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 6 }}>
-          <Text style={{ color: "#c9a84c", fontSize: 11 }}>Carregando fontes…</Text>
-          <Text style={{ color: "#c9a84c", fontSize: 11, fontWeight: "600" }}>5%</Text>
+          <Text style={{ color: "#0d1b2a", fontSize: 11 }}>Carregando fontes…</Text>
+          <Text style={{ color: "#0d1b2a", fontSize: 11, fontWeight: "600" }}>5%</Text>
         </View>
-        <View style={{ height: 4, backgroundColor: "#1a2e45", borderRadius: 2 }}>
+        <View style={{ height: 4, backgroundColor: "#e5e7eb", borderRadius: 2 }}>
           <View style={{ width: 11, height: 4, backgroundColor: "#c9a84c", borderRadius: 2 }} />
         </View>
       </View>
