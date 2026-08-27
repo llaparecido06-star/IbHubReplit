@@ -113,6 +113,7 @@ import { Text, View } from "react-native";
 
 const FEATHER_MAP: Record<string, React.ComponentType<any>> = {
   activity: Activity,
+  cpu: Activity,
   "alert-circle": AlertCircle,
   "alert-triangle": AlertTriangle,
   "arrow-left": ArrowLeft,

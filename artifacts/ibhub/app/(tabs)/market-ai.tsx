@@ -21,6 +21,7 @@ import { guardedFetch } from "@/services/api/_shared";
 import i18n from "@/i18n";
 import { useTranslation } from "react-i18next";
 import MarketAiAccessGate from "@/components/MarketAiAccessGate";
+import appColors from "@/constants/colors";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -49,8 +50,8 @@ function renderInlineMarkdown(text: string, options: { intro?: boolean } = {}): 
   const lines = text.split("\n");
   const nodes: React.ReactNode[] = [];
   const lastContentIndex = lines.reduce((last, line, index) => line.trim() ? index : last, -1);
-  const bodyColor = options.intro ? NAVY : "rgba(255,255,255,0.85)";
-  const boldColor = options.intro ? NAVY : "#fff";
+  const bodyColor = options.intro ? NAVY : TEXT;
+  const boldColor = options.intro ? NAVY : NAVY;
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
@@ -76,9 +77,9 @@ function renderInlineMarkdown(text: string, options: { intro?: boolean } = {}): 
       const isSep = cells.every(c => /^[-:]+$/.test(c));
       if (!isSep) {
         nodes.push(
-          <View key={i} style={{ flexDirection: "row", borderBottomWidth: 1, borderBottomColor: "rgba(255,255,255,0.08)" }}>
+          <View key={i} style={{ flexDirection: "row", borderBottomWidth: 1, borderBottomColor: BORDER }}>
             {cells.map((cell, j) => (
-              <Text key={j} style={{ flex: 1, color: "#fff", fontSize: 12, padding: 6, lineHeight: 18 }}>
+              <Text key={j} style={{ flex: 1, color: TEXT, fontSize: 12, padding: 6, lineHeight: 18 }}>
                 {cell}
               </Text>
             ))}
@@ -168,9 +169,19 @@ function parseSuggestions(text: string): string[] {
 // ── Main Screen ───────────────────────────────────────────────────────────────
 
 const WIZARD_STEPS = ["País", "Direção"];
-const GOLD  = "#c9a84c";
-const NAVY  = "#0d1b2a";
-const INTRO_NOTICE_COLOR = "#9b2c2c";
+const THEME = appColors.light;
+const GOLD = THEME.gold;
+const NAVY = THEME.navy;
+const TEXT = THEME.foreground;
+const MUTED = THEME.mutedForeground;
+const BORDER = THEME.border;
+const BACKGROUND = THEME.background;
+const WHITE = THEME.card;
+const SURFACE = THEME.secondary;
+const DANGER = THEME.destructive;
+const SOFT_GOLD = `${GOLD}18`;
+const SOFT_NAVY = `${NAVY}0A`;
+const INTRO_NOTICE_COLOR = DANGER;
 
 type MarketBaseOption = {
   key: string;
@@ -459,7 +470,7 @@ function MarketAIScreenInner() {
   if (step === null || filtersLoading) {
     return (
       <View style={[styles.container, { justifyContent: "center", alignItems: "center" }]}>
-        <ActivityIndicator color={GOLD} size="large" />
+        <ActivityIndicator color={colors.gold} size="large" />
       </View>
     );
   }
@@ -471,11 +482,11 @@ function MarketAIScreenInner() {
         {/* Header */}
         <View style={styles.wizardHeader}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-            <Feather name="cpu" size={20} color={GOLD} />
+            <Feather name="cpu" size={20} color={colors.gold} />
             <Text style={styles.wizardTitle}>IA de Mercado</Text>
           </View>
           <TouchableOpacity onPress={() => router.push("/market-ai-history" as any)} style={styles.historyBtn}>
-            <Feather name="clock" size={18} color="rgba(255,255,255,0.5)" />
+            <Feather name="clock" size={18} color={colors.mutedForeground} />
           </TouchableOpacity>
         </View>
 
@@ -483,14 +494,14 @@ function MarketAIScreenInner() {
         <View style={styles.stepRow}>
           {WIZARD_STEPS.map((label, i) => (
             <View key={i} style={styles.stepItem}>
-              <View style={[styles.stepDot, { backgroundColor: i <= step ? GOLD : "rgba(255,255,255,0.1)" }]}>
+              <View style={[styles.stepDot, { backgroundColor: i <= step ? colors.gold : colors.border }]}>
                 {i < step
-                  ? <Feather name="check" size={12} color={NAVY} />
-                  : <Text style={[styles.stepNum, { color: i === step ? NAVY : "rgba(255,255,255,0.3)" }]}>{i + 1}</Text>
+                  ? <Feather name="check" size={12} color={colors.navy} />
+                  : <Text style={[styles.stepNum, { color: i === step ? colors.navy : colors.mutedForeground }]}>{i + 1}</Text>
                 }
               </View>
               {i < WIZARD_STEPS.length - 1 && (
-                <View style={[styles.stepLine, { backgroundColor: i < step ? GOLD : "rgba(255,255,255,0.1)" }]} />
+                <View style={[styles.stepLine, { backgroundColor: i < step ? colors.gold : colors.border }]} />
               )}
             </View>
           ))}
@@ -505,7 +516,7 @@ function MarketAIScreenInner() {
               <Text style={styles.stepHint}>Selecione o país</Text>
               {filtersError ? (
                 <View style={styles.filtersError}>
-                  <Feather name="alert-circle" size={22} color={GOLD} />
+                  <Feather name="alert-circle" size={22} color={colors.gold} />
                   <Text style={styles.filtersErrorText}>{filtersError}</Text>
                   <TouchableOpacity
                     style={styles.filtersRetryButton}
@@ -518,7 +529,7 @@ function MarketAIScreenInner() {
               ) : paises.map(p => (
                 <TouchableOpacity
                   key={p.label}
-                  style={[styles.chip, { backgroundColor: filtros.pais === p.label ? `${GOLD}20` : "rgba(255,255,255,0.05)", borderColor: filtros.pais === p.label ? GOLD : "transparent" }]}
+                  style={[styles.chip, { backgroundColor: filtros.pais === p.label ? `${colors.gold}18` : colors.card, borderColor: filtros.pais === p.label ? colors.gold : colors.border }]}
                   onPress={() => {
                     setFiltros(f => ({
                       ...f,
@@ -529,8 +540,8 @@ function MarketAIScreenInner() {
                     setStep(1);
                   }}
                 >
-                  <Text style={[styles.chipText, { color: filtros.pais === p.label ? GOLD : "rgba(255,255,255,0.7)" }]}>{p.label}</Text>
-                  {filtros.pais === p.label && <Feather name="check" size={14} color={GOLD} />}
+                  <Text style={[styles.chipText, { color: filtros.pais === p.label ? colors.gold : colors.foreground }]}>{p.label}</Text>
+                  {filtros.pais === p.label && <Feather name="check" size={14} color={colors.gold} />}
                 </TouchableOpacity>
               ))}
             </View>
@@ -551,19 +562,19 @@ function MarketAIScreenInner() {
                     style={[
                       styles.marketOption,
                       {
-                        backgroundColor: active ? `${GOLD}20` : "rgba(255,255,255,0.05)",
-                        borderColor: active ? GOLD : "rgba(255,255,255,0.08)",
+                        backgroundColor: active ? `${colors.gold}18` : colors.card,
+                        borderColor: active ? colors.gold : colors.border,
                       },
                     ]}
                     onPress={() => openChatWithFilters({ ...filtros, direcao: d })}
                     accessibilityRole="button"
                     accessibilityState={{ selected: active }}
                   >
-                    <View style={[styles.marketOptionIcon, { backgroundColor: active ? `${GOLD}24` : "rgba(255,255,255,0.06)" }]}>
-                      <Feather name={option.icon as any} size={20} color={active ? GOLD : "rgba(255,255,255,0.6)"} />
+                    <View style={[styles.marketOptionIcon, { backgroundColor: active ? `${colors.gold}24` : colors.secondary }]}>
+                      <Feather name={option.icon as any} size={20} color={active ? colors.gold : colors.mutedForeground} />
                     </View>
                     <View style={{ flex: 1 }}>
-                      <Text style={[styles.marketOptionTitle, { color: active ? GOLD : "#fff" }]}>
+                      <Text style={[styles.marketOptionTitle, { color: active ? colors.gold : colors.foreground }]}>
                         {t(`${baseKey}.title`)}
                       </Text>
                       <Text style={styles.marketOptionDescription}>
@@ -582,7 +593,7 @@ function MarketAIScreenInner() {
         {step > 0 && (
           <View style={[styles.wizardFooter, { paddingBottom: Math.max(botPad, 16) }]}>
             <TouchableOpacity style={styles.backStepBtn} onPress={() => setStep(0)}>
-              <Feather name="arrow-left" size={18} color="rgba(255,255,255,0.6)" />
+              <Feather name="arrow-left" size={18} color={colors.mutedForeground} />
               <Text style={styles.backStepText}>Voltar</Text>
             </TouchableOpacity>
           </View>
@@ -601,7 +612,7 @@ function MarketAIScreenInner() {
       {/* Chat Header */}
       <View style={styles.chatHeader}>
         <TouchableOpacity onPress={resetWizard} style={styles.chatBackButton}>
-          <Feather name="arrow-left" size={20} color={GOLD} />
+          <Feather name="arrow-left" size={20} color={colors.gold} />
         </TouchableOpacity>
         <View style={{ flex: 1, marginHorizontal: 10 }}>
           <Text style={styles.chatTitle} numberOfLines={1}>
@@ -612,11 +623,11 @@ function MarketAIScreenInner() {
           </Text>
         </View>
         <View style={styles.creditsBadge}>
-          <Feather name="zap" size={12} color={GOLD} />
+          <Feather name="zap" size={12} color={colors.gold} />
           <Text style={styles.creditsText}>{credits?.remaining ?? "–"}</Text>
         </View>
         <TouchableOpacity onPress={() => router.push("/market-ai-history" as any)} style={{ marginLeft: 8 }}>
-          <Feather name="clock" size={18} color="rgba(255,255,255,0.4)" />
+          <Feather name="clock" size={18} color={colors.mutedForeground} />
         </TouchableOpacity>
       </View>
 
@@ -637,7 +648,7 @@ function MarketAIScreenInner() {
           ListEmptyComponent={() => (
             <View style={styles.emptyChat}>
               <View style={styles.emptyChatIcon}>
-                <Feather name="cpu" size={28} color={GOLD} />
+                <Feather name="cpu" size={28} color={colors.gold} />
               </View>
               <Text style={styles.emptyChatTitle}>IA de Mercado pronta</Text>
               <Text style={styles.emptyChatSub}>
@@ -700,7 +711,7 @@ function MarketAIScreenInner() {
                         }}
                         style={{ paddingVertical: 3, paddingHorizontal: 8 }}
                       >
-                        <Text style={{ fontSize: 12, color: "rgba(255,255,255,0.3)" }}>👍</Text>
+                        <Text style={{ fontSize: 12, color: colors.mutedForeground }}>👍</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
                         onPress={() => {
@@ -715,7 +726,7 @@ function MarketAIScreenInner() {
                         }}
                         style={{ paddingVertical: 3, paddingHorizontal: 8 }}
                       >
-                        <Text style={{ fontSize: 12, color: "rgba(255,255,255,0.3)" }}>👎</Text>
+                        <Text style={{ fontSize: 12, color: colors.mutedForeground }}>👎</Text>
                       </TouchableOpacity>
                     </>
                   )}
@@ -728,7 +739,7 @@ function MarketAIScreenInner() {
         {/* Low credits warning */}
         {lowCredits && credits && credits.remaining <= 0 && (
           <View style={styles.lowCreditsCard}>
-            <Feather name="zap-off" size={18} color={GOLD} />
+            <Feather name="zap-off" size={18} color={colors.gold} />
             <View style={{ flex: 1 }}>
               <Text style={styles.lowCreditsTitle}>Créditos esgotados</Text>
               <Text style={styles.lowCreditsText}>Compre mais créditos para continuar.</Text>
@@ -749,7 +760,7 @@ function MarketAIScreenInner() {
             value={question}
             onChangeText={setQuestion}
             placeholder="Pergunte sobre o mercado…"
-            placeholderTextColor="rgba(255,255,255,0.3)"
+            placeholderTextColor={colors.mutedForeground}
             multiline
             maxLength={500}
             editable={!sending && (credits?.remaining ?? 1) > 0}
@@ -761,8 +772,8 @@ function MarketAIScreenInner() {
             disabled={!question.trim() || sending || (credits?.remaining ?? 1) <= 0}
           >
             {sending
-              ? <ActivityIndicator size="small" color={NAVY} />
-              : <Feather name="send" size={18} color={NAVY} />
+              ? <ActivityIndicator size="small" color={colors.navy} />
+              : <Feather name="send" size={18} color={colors.navy} />
             }
           </TouchableOpacity>
         </View>
@@ -774,68 +785,68 @@ function MarketAIScreenInner() {
 // ── Styles ────────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
-  container:        { flex: 1, backgroundColor: NAVY },
+  container:        { flex: 1, backgroundColor: BACKGROUND },
 
   // Wizard
-  wizardHeader:     { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: "rgba(255,255,255,0.07)" },
-  wizardTitle:      { fontSize: 17, fontWeight: "800", color: "#fff" },
+  wizardHeader:     { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 12, backgroundColor: WHITE, borderBottomWidth: 1, borderBottomColor: BORDER },
+  wizardTitle:      { fontSize: 17, fontWeight: "800", color: NAVY },
   historyBtn:       { padding: 6 },
   stepRow:          { flexDirection: "row", alignItems: "center", paddingHorizontal: 20, paddingVertical: 16 },
   stepItem:         { flexDirection: "row", alignItems: "center", flex: 1 },
   stepDot:          { width: 26, height: 26, borderRadius: 13, alignItems: "center", justifyContent: "center" },
   stepNum:          { fontSize: 12, fontWeight: "700" },
-  stepLine:         { flex: 1, height: 2, marginHorizontal: 4 },
-  stepLabel:        { fontSize: 18, fontWeight: "800", color: "#fff", paddingHorizontal: 16, marginBottom: 12 },
-  stepHint:         { fontSize: 13, color: "rgba(255,255,255,0.45)", marginBottom: 6 },
-  chip:             { flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderWidth: 1.5, borderColor: "transparent", borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12 },
+  stepLine:         { flex: 1, height: 2, marginHorizontal: 4, backgroundColor: BORDER },
+  stepLabel:        { fontSize: 18, fontWeight: "800", color: NAVY, paddingHorizontal: 16, marginBottom: 12 },
+  stepHint:         { fontSize: 13, color: MUTED, marginBottom: 6 },
+  chip:             { flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: WHITE, borderWidth: 1.5, borderColor: BORDER, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12 },
   chipLarge:        { paddingVertical: 16, gap: 12 },
   chipText:         { fontSize: 14, fontWeight: "600" },
-  filtersError:     { alignItems: "center", gap: 10, paddingHorizontal: 20, paddingVertical: 28, backgroundColor: "rgba(255,255,255,0.05)", borderRadius: 14, borderWidth: 1, borderColor: "rgba(201,168,76,0.25)" },
-  filtersErrorText: { color: "rgba(255,255,255,0.72)", fontSize: 13, lineHeight: 19, textAlign: "center" },
+  filtersError:     { alignItems: "center", gap: 10, paddingHorizontal: 20, paddingVertical: 28, backgroundColor: WHITE, borderRadius: 14, borderWidth: 1, borderColor: `${GOLD}66` },
+  filtersErrorText: { color: MUTED, fontSize: 13, lineHeight: 19, textAlign: "center" },
   filtersRetryButton: { marginTop: 2, backgroundColor: GOLD, borderRadius: 10, paddingHorizontal: 16, paddingVertical: 10 },
   filtersRetryText: { color: NAVY, fontSize: 13, fontWeight: "800" },
-   marketOption:     { flexDirection: "row", alignItems: "flex-start", gap: 12, borderWidth: 1.5, borderRadius: 14, padding: 14 },
-   marketOptionIcon: { width: 40, height: 40, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+   marketOption:     { flexDirection: "row", alignItems: "flex-start", gap: 12, backgroundColor: WHITE, borderWidth: 1.5, borderColor: BORDER, borderRadius: 14, padding: 14 },
+   marketOptionIcon: { width: 40, height: 40, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: SURFACE },
    marketOptionTitle: { fontSize: 15, fontWeight: "800" },
-   marketOptionDescription: { color: "rgba(255,255,255,0.58)", fontSize: 12, lineHeight: 18, marginTop: 4, paddingRight: 4 },
-  wizardFooter:     { flexDirection: "row", paddingHorizontal: 16, paddingTop: 12 },
-  backStepBtn:      { height: 46, paddingHorizontal: 14, borderRadius: 23, backgroundColor: "rgba(255,255,255,0.06)", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
-  backStepText:     { color: "rgba(255,255,255,0.72)", fontSize: 14, fontWeight: "700" },
+   marketOptionDescription: { color: MUTED, fontSize: 12, lineHeight: 18, marginTop: 4, paddingRight: 4 },
+  wizardFooter:     { flexDirection: "row", paddingHorizontal: 16, paddingTop: 12, backgroundColor: BACKGROUND },
+  backStepBtn:      { height: 46, paddingHorizontal: 14, borderRadius: 23, backgroundColor: WHITE, borderWidth: 1, borderColor: BORDER, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
+  backStepText:     { color: MUTED, fontSize: 14, fontWeight: "700" },
 
   // Chat
-  chatHeader:       { flexDirection: "row", alignItems: "center", minHeight: 64, paddingHorizontal: 16, paddingVertical: 10 },
+  chatHeader:       { flexDirection: "row", alignItems: "center", minHeight: 64, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: WHITE, borderBottomWidth: 1, borderBottomColor: BORDER },
   chatBackButton:   { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
-  chatTitle:        { fontSize: 15, fontWeight: "800", color: "#fff" },
-  chatSubtitle:     { fontSize: 11, color: "rgba(255,255,255,0.4)", marginTop: 1 },
-  creditsBadge:     { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: "rgba(201,168,76,0.12)", paddingHorizontal: 8, paddingVertical: 4, borderRadius: 20 },
+  chatTitle:        { fontSize: 15, fontWeight: "800", color: NAVY },
+  chatSubtitle:     { fontSize: 11, color: MUTED, marginTop: 1 },
+  creditsBadge:     { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: SOFT_GOLD, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 20 },
   creditsText:      { fontSize: 12, fontWeight: "700", color: GOLD },
   emptyChat:        { flex: 1, alignItems: "center", paddingTop: 40, paddingHorizontal: 20, gap: 10 },
-  emptyChatIcon:    { width: 64, height: 64, borderRadius: 32, backgroundColor: "rgba(201,168,76,0.12)", alignItems: "center", justifyContent: "center" },
-  emptyChatTitle:   { fontSize: 17, fontWeight: "800", color: "#fff" },
-  emptyChatSub:     { fontSize: 13, color: "rgba(255,255,255,0.45)", textAlign: "center", lineHeight: 19 },
+  emptyChatIcon:    { width: 64, height: 64, borderRadius: 32, backgroundColor: SOFT_GOLD, alignItems: "center", justifyContent: "center" },
+  emptyChatTitle:   { fontSize: 17, fontWeight: "800", color: NAVY },
+  emptyChatSub:     { fontSize: 13, color: MUTED, textAlign: "center", lineHeight: 19 },
   suggestionRow:    { flexWrap: "wrap", flexDirection: "row", justifyContent: "center", gap: 8, marginTop: 8 },
-  suggestionChip:   { backgroundColor: "rgba(201,168,76,0.10)", borderWidth: 1, borderColor: "rgba(201,168,76,0.25)", borderRadius: 20, paddingHorizontal: 12, paddingVertical: 7 },
+  suggestionChip:   { backgroundColor: SOFT_GOLD, borderWidth: 1, borderColor: `${GOLD}40`, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 7 },
   suggestionText:   { fontSize: 12, color: GOLD, fontWeight: "600" },
   msgBubble:        { flexDirection: "row", gap: 8 },
   msgUser:          { justifyContent: "flex-end" },
   msgAI:            { justifyContent: "flex-start" },
-  messageBody:      { color: "rgba(255,255,255,0.85)", fontSize: 14, lineHeight: 21 },
-  introMessage:     { width: "100%", backgroundColor: "rgba(255,255,255,0.96)", borderWidth: 1, borderColor: "rgba(201,168,76,0.45)", borderRadius: 10, padding: 14 },
-  introTitle:       { color: NAVY, fontSize: 21, lineHeight: 28, fontWeight: "900", borderBottomWidth: 1, borderBottomColor: "rgba(13,27,42,0.55)", paddingBottom: 5, marginBottom: 4 },
+  messageBody:      { color: TEXT, fontSize: 14, lineHeight: 21 },
+  introMessage:     { width: "100%", backgroundColor: WHITE, borderWidth: 1, borderColor: `${GOLD}73`, borderRadius: 10, padding: 14 },
+  introTitle:       { color: NAVY, fontSize: 21, lineHeight: 28, fontWeight: "900", borderBottomWidth: 1, borderBottomColor: `${NAVY}8C`, paddingBottom: 5, marginBottom: 4 },
   introSectionTitle:{ color: NAVY, fontSize: 14, lineHeight: 20, fontWeight: "900", marginTop: 2 },
-  introBody:        { color: "rgba(13,27,42,0.82)", fontSize: 13, lineHeight: 19 },
+  introBody:        { color: `${NAVY}D1`, fontSize: 13, lineHeight: 19 },
   introNotice:      { color: INTRO_NOTICE_COLOR, fontWeight: "700", marginTop: 2 },
-  introCallout:     { borderWidth: 1, borderColor: "rgba(13,27,42,0.65)", backgroundColor: "rgba(13,27,42,0.04)", paddingHorizontal: 8, paddingVertical: 6, marginVertical: 2 },
-  introCalloutText: { color: "rgba(13,27,42,0.82)", fontSize: 12, lineHeight: 18 },
-  introRule:        { height: 1, backgroundColor: "rgba(13,27,42,0.55)", marginVertical: 4 },
-  aiIcon:           { width: 28, height: 28, borderRadius: 14, backgroundColor: "rgba(201,168,76,0.12)", alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: 2 },
+  introCallout:     { borderWidth: 1, borderColor: `${NAVY}A6`, backgroundColor: SOFT_NAVY, paddingHorizontal: 8, paddingVertical: 6, marginVertical: 2 },
+  introCalloutText: { color: `${NAVY}D1`, fontSize: 12, lineHeight: 18 },
+  introRule:        { height: 1, backgroundColor: `${NAVY}8C`, marginVertical: 4 },
+  aiIcon:           { width: 28, height: 28, borderRadius: 14, backgroundColor: SOFT_GOLD, alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: 2 },
   userMsgText:      { fontSize: 14, color: NAVY, lineHeight: 20, backgroundColor: GOLD, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, alignSelf: "flex-end" },
-  inputRow:         { flexDirection: "row", alignItems: "flex-end", gap: 8, paddingHorizontal: 14, paddingTop: 8, backgroundColor: NAVY },
-  input:            { flex: 1, minHeight: 48, backgroundColor: "rgba(255,255,255,0.08)", borderRadius: 24, paddingHorizontal: 16, paddingVertical: 12, color: "#fff", fontSize: 15, lineHeight: 20, maxHeight: 104, borderWidth: 0 },
+  inputRow:         { flexDirection: "row", alignItems: "flex-end", gap: 8, paddingHorizontal: 14, paddingTop: 8, backgroundColor: WHITE, borderTopWidth: 1, borderTopColor: BORDER },
+  input:            { flex: 1, minHeight: 48, backgroundColor: SURFACE, borderRadius: 24, paddingHorizontal: 16, paddingVertical: 12, color: NAVY, fontSize: 15, lineHeight: 20, maxHeight: 104, borderWidth: 1, borderColor: BORDER },
   sendBtn:          { width: 48, height: 48, borderRadius: 24, backgroundColor: GOLD, alignItems: "center", justifyContent: "center" },
-  lowCreditsCard:   { flexDirection: "row", alignItems: "center", gap: 10, margin: 12, padding: 14, backgroundColor: "rgba(201,168,76,0.08)", borderWidth: 1, borderColor: "rgba(201,168,76,0.2)", borderRadius: 14 },
-  lowCreditsTitle:  { fontSize: 13, fontWeight: "700", color: "#fff" },
-  lowCreditsText:   { fontSize: 12, color: "rgba(255,255,255,0.5)", marginTop: 2 },
+  lowCreditsCard:   { flexDirection: "row", alignItems: "center", gap: 10, margin: 12, padding: 14, backgroundColor: WHITE, borderWidth: 1, borderColor: `${GOLD}40`, borderRadius: 14 },
+  lowCreditsTitle:  { fontSize: 13, fontWeight: "700", color: NAVY },
+  lowCreditsText:   { fontSize: 12, color: MUTED, marginTop: 2 },
   shopBtn:          { backgroundColor: GOLD, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10 },
   shopBtnText:      { fontSize: 13, fontWeight: "700", color: NAVY },
 });

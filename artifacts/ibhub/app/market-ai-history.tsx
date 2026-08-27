@@ -15,6 +15,7 @@ import { useAuth } from "@/context/AuthContext";
 import MarketAiAccessGate from "@/components/MarketAiAccessGate";
 import { API_URL } from "@/constants/backendConfig";
 import { guardedFetch } from "@/services/api/_shared";
+import appColors from "@/constants/colors";
 
 interface Session {
   id:         string;
@@ -23,6 +24,9 @@ interface Session {
   created_at: string;
   updated_at: string;
 }
+
+const THEME = appColors.light;
+const SOFT_GOLD = `${THEME.gold}18`;
 
 function timeAgo(isoString: string): string {
   const diff = Date.now() - new Date(isoString).getTime();
@@ -83,21 +87,21 @@ function MarketAIHistoryScreenInner() {
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: "#0d1b2a", paddingTop: insets.top }]}>
+    <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top }]}>
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <Feather name="arrow-left" size={22} color="#c9a84c" />
+          <Feather name="arrow-left" size={22} color={colors.gold} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Histórico de Sessões</Text>
         <TouchableOpacity onPress={load}>
-          <Feather name="refresh-cw" size={18} color="rgba(255,255,255,0.5)" />
+          <Feather name="refresh-cw" size={18} color={colors.mutedForeground} />
         </TouchableOpacity>
       </View>
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator color="#c9a84c" size="large" />
+          <ActivityIndicator color={colors.gold} size="large" />
         </View>
       ) : error ? (
         <View style={styles.center}>
@@ -109,7 +113,7 @@ function MarketAIHistoryScreenInner() {
         </View>
       ) : sessions.length === 0 ? (
         <View style={styles.center}>
-          <Feather name="message-square" size={40} color="rgba(255,255,255,0.15)" />
+          <Feather name="message-square" size={40} color={colors.mutedForeground} />
           <Text style={styles.emptyText}>Nenhuma sessão ainda</Text>
           <Text style={styles.emptySubText}>Suas conversas com a IA aparecerão aqui</Text>
         </View>
@@ -125,13 +129,13 @@ function MarketAIHistoryScreenInner() {
               activeOpacity={0.8}
             >
               <View style={styles.sessionIcon}>
-                <Feather name="cpu" size={18} color="#c9a84c" />
+                <Feather name="cpu" size={18} color={colors.gold} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.sessionTitle} numberOfLines={2}>{s.title}</Text>
                 <Text style={styles.sessionDate}>{timeAgo(s.updated_at)}</Text>
               </View>
-              <Feather name="chevron-right" size={18} color="rgba(255,255,255,0.3)" />
+              <Feather name="chevron-right" size={18} color={colors.mutedForeground} />
             </TouchableOpacity>
           )}
         />
@@ -142,17 +146,17 @@ function MarketAIHistoryScreenInner() {
 
 const styles = StyleSheet.create({
   container:    { flex: 1 },
-  header:       { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: "rgba(255,255,255,0.08)" },
+  header:       { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 14, backgroundColor: THEME.card, borderBottomWidth: 1, borderBottomColor: THEME.border },
   backBtn:      { padding: 4 },
-  headerTitle:  { fontSize: 17, fontWeight: "700", color: "#fff" },
+  headerTitle:  { fontSize: 17, fontWeight: "700", color: THEME.navy },
   center:       { flex: 1, alignItems: "center", justifyContent: "center", gap: 12 },
-  errorText:    { fontSize: 14, color: "#ef4444" },
-  retryBtn:     { paddingHorizontal: 20, paddingVertical: 10, backgroundColor: "#c9a84c", borderRadius: 10 },
-  retryText:    { fontSize: 14, fontWeight: "700", color: "#0d1b2a" },
-  emptyText:    { fontSize: 16, fontWeight: "700", color: "rgba(255,255,255,0.5)", marginTop: 12 },
-  emptySubText: { fontSize: 13, color: "rgba(255,255,255,0.3)", textAlign: "center", maxWidth: 240 },
-  sessionCard:  { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: "rgba(255,255,255,0.05)", borderWidth: 1, borderColor: "rgba(255,255,255,0.08)", borderRadius: 14, padding: 14 },
-  sessionIcon:  { width: 38, height: 38, borderRadius: 19, backgroundColor: "rgba(201,168,76,0.12)", alignItems: "center", justifyContent: "center" },
-  sessionTitle: { fontSize: 14, fontWeight: "600", color: "#fff", lineHeight: 19 },
-  sessionDate:  { fontSize: 12, color: "rgba(255,255,255,0.4)", marginTop: 3 },
+  errorText:    { fontSize: 14, color: THEME.destructive },
+  retryBtn:     { paddingHorizontal: 20, paddingVertical: 10, backgroundColor: THEME.gold, borderRadius: 10 },
+  retryText:    { fontSize: 14, fontWeight: "700", color: THEME.navy },
+  emptyText:    { fontSize: 16, fontWeight: "700", color: THEME.mutedForeground, marginTop: 12 },
+  emptySubText: { fontSize: 13, color: THEME.mutedForeground, textAlign: "center", maxWidth: 240 },
+  sessionCard:  { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: THEME.card, borderWidth: 1, borderColor: THEME.border, borderRadius: 14, padding: 14 },
+  sessionIcon:  { width: 38, height: 38, borderRadius: 19, backgroundColor: SOFT_GOLD, alignItems: "center", justifyContent: "center" },
+  sessionTitle: { fontSize: 14, fontWeight: "600", color: THEME.navy, lineHeight: 19 },
+  sessionDate:  { fontSize: 12, color: THEME.mutedForeground, marginTop: 3 },
 });
