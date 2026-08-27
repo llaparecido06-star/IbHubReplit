@@ -485,8 +485,13 @@ function MarketAIScreenInner() {
             <Feather name="cpu" size={20} color={colors.gold} />
             <Text style={styles.wizardTitle}>IA de Mercado</Text>
           </View>
-          <TouchableOpacity onPress={() => router.push("/market-ai-history" as any)} style={styles.historyBtn}>
-            <Feather name="clock" size={18} color={colors.mutedForeground} />
+          <TouchableOpacity
+            onPress={() => router.push("/market-ai-history" as any)}
+            style={styles.historyButton}
+            accessibilityRole="button"
+            accessibilityLabel="Abrir histórico"
+          >
+            <Text style={styles.historyButtonText}>Histórico</Text>
           </TouchableOpacity>
         </View>
 
@@ -626,8 +631,13 @@ function MarketAIScreenInner() {
           <Feather name="zap" size={12} color={colors.gold} />
           <Text style={styles.creditsText}>{credits?.remaining ?? "–"}</Text>
         </View>
-        <TouchableOpacity onPress={() => router.push("/market-ai-history" as any)} style={{ marginLeft: 8 }}>
-          <Feather name="clock" size={18} color={colors.mutedForeground} />
+        <TouchableOpacity
+          onPress={() => router.push("/market-ai-history" as any)}
+          style={[styles.historyButton, { marginLeft: 8 }]}
+          accessibilityRole="button"
+          accessibilityLabel="Abrir histórico"
+        >
+          <Text style={styles.historyButtonText}>Histórico</Text>
         </TouchableOpacity>
       </View>
 
@@ -790,7 +800,8 @@ const styles = StyleSheet.create({
   // Wizard
   wizardHeader:     { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 12, backgroundColor: WHITE, borderBottomWidth: 1, borderBottomColor: BORDER },
   wizardTitle:      { fontSize: 17, fontWeight: "800", color: NAVY },
-  historyBtn:       { padding: 6 },
+  historyButton:    { minHeight: 34, paddingHorizontal: 11, paddingVertical: 8, borderRadius: 9, backgroundColor: GOLD, alignItems: "center", justifyContent: "center" },
+  historyButtonText:{ color: NAVY, fontSize: 12, fontWeight: "800", letterSpacing: 0.1 },
   stepRow:          { flexDirection: "row", alignItems: "center", paddingHorizontal: 20, paddingVertical: 16 },
   stepItem:         { flexDirection: "row", alignItems: "center", flex: 1 },
   stepDot:          { width: 26, height: 26, borderRadius: 13, alignItems: "center", justifyContent: "center" },
