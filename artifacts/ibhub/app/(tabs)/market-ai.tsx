@@ -637,8 +637,8 @@ function MarketAIScreenInner() {
         <View style={styles.chatActions}>
           <View style={styles.creditsBadge}>
             <Feather name="zap" size={15} color={colors.gold} />
-            <Text style={styles.creditsText}>{credits?.remaining ?? "–"}</Text>
-            <Text style={styles.creditsLabel}>créditos</Text>
+             <Text style={styles.creditsText} numberOfLines={1}>{credits?.remaining ?? "–"}</Text>
+             <Text style={styles.creditsLabel} numberOfLines={1}>créditos</Text>
           </View>
           <TouchableOpacity
             onPress={() => router.push((Platform.OS === "ios" ? "/market-ai-credits" : "/credit-shop") as any)}
@@ -861,9 +861,9 @@ const styles = StyleSheet.create({
   chatBackButton:   { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
   chatTitle:        { fontSize: 15, fontWeight: "800", color: NAVY },
   chatSubtitle:     { fontSize: 11, color: MUTED, marginTop: 1 },
-  creditsBadge:     { flexDirection: "row", alignItems: "baseline", gap: 5, backgroundColor: SOFT_GOLD, borderWidth: 1, borderColor: `${GOLD}55`, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10 },
-  creditsText:      { fontSize: 18, lineHeight: 20, fontWeight: "900", color: GOLD },
-  creditsLabel:     { fontSize: 10, fontWeight: "700", color: GOLD },
+  creditsBadge:     { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, flexShrink: 0, backgroundColor: SOFT_GOLD, borderWidth: 1, borderColor: `${GOLD}55`, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 10 },
+  creditsText:      { flexShrink: 0, fontSize: 18, lineHeight: 20, fontWeight: "900", color: GOLD },
+  creditsLabel:     { flexShrink: 0, fontSize: 10, fontWeight: "700", color: GOLD },
   buyCreditsButton: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 34, paddingHorizontal: 10, borderRadius: 9, backgroundColor: GOLD },
   buyCreditsButtonText: { color: NAVY, fontSize: 11, fontWeight: "900" },
   emptyChat:        { flex: 1, alignItems: "center", paddingTop: 40, paddingHorizontal: 20, gap: 10 },

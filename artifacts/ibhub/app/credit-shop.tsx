@@ -58,12 +58,46 @@ export default function CreditShopScreen() {
       router.replace("/market-ai-credits" as any);
       return;
     }
-    guardedFetch(`${apiUrl}/stripe/credit-packages`)
-      .then(r => r.json())
-      .then((data: CreditPackage[]) => setPackages(data))
-      .catch(() => setError(t("credit_shop.err_load")))
-      .finally(() => setLoading(false));
-  }, [apiUrl, isIOS, router, t]);
+    if (!session?.access_token) {
+      setLoading(false);
+      setError(t("credit_shop.err_session"));
+      return;
+    }
+
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    guardedFetch(`${apiUrl}/stripe/credit-packages`, {
+      headers: { Authorization: `Bearer ${session.access_token}` },
+      cache: "no-store",
+    })
+      .then(async response => {
+        const data = await response.json() as unknown;
+        if (!response.ok) {
+          const message = data && typeof data === "object" && "error" in data
+            ? String((data as { error?: unknown }).error ?? "")
+            : "";
+          throw new Error(message || `credit-packages request failed: ${response.status}`);
+        }
+        if (!Array.isArray(data)) {
+          throw new Error("credit-packages returned an invalid payload");
+        }
+        return data as CreditPackage[];
+      })
+      .then(data => {
+        if (!cancelled) setPackages(data);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setPackages([]);
+          setError(t("credit_shop.err_load"));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [apiUrl, isIOS, router, session?.access_token, t]);
 
   const handleBuy = async (pkg: CreditPackage) => {
     if (!session?.access_token) {
