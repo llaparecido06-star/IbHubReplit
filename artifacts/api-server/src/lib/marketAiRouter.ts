@@ -307,14 +307,34 @@ export function normalizeDimForTable(dim: string, tableName: string): string {
 }
 
 // ── listPaisesComDirecoes ─────────────────────────────────────────────────────
-// Returns { [paisLabel]: string[] } for all mapped pairs
+// These are the only bases exposed by the current web wizard. The catalog
+// countries below remain routable internally, but they do not have a complete
+// market dataset and must not appear as selectable bases in the clients.
+export const MARKET_AI_COUNTRY_ORDER = [
+  "Brasil",
+  "Global",
+  "Argentina",
+  "Chile",
+  "Colômbia",
+  "Equador",
+  "México",
+  "Panamá",
+  "Peru",
+  "Rep. Dominicana",
+  "Uruguai",
+] as const;
+
+// Returns { [paisLabel]: string[] } in the same order used by the web wizard.
 export function listPaisesComDirecoes(): Record<string, string[]> {
   const result: Record<string, string[]> = {};
-  for (const key of Object.keys(TABLE_MAP)) {
-    const [paisSlug, direcao] = key.split("+");
-    const label = PAIS_LABELS[paisSlug] ?? paisSlug;
-    if (!result[label]) result[label] = [];
-    result[label].push(direcao);
+  for (const label of MARKET_AI_COUNTRY_ORDER) {
+    const paisSlug = toSlug(label);
+    const directions = Object.keys(TABLE_MAP)
+      .filter(key => key.startsWith(`${paisSlug}+`))
+      .map(key => key.slice(paisSlug.length + 1));
+    if (directions.length > 0) {
+      result[label] = directions;
+    }
   }
   return result;
 }

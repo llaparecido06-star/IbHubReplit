@@ -4,6 +4,7 @@ import {
   DEDICATED_FILTERED_RPC,
   FILTERED_RPC_DIMENSIONS,
   FILTERED_RPC_MONTH_TABLES,
+  listPaisesComDirecoes,
 } from "../lib/marketAiRouter.js";
 import {
   buildBrasilImportsFilteredRpcParams,
@@ -313,5 +314,38 @@ describe("filtered RPC executable-dimension contract", () => {
       p_filter1_dim: "pais_origem",
       p_filter1_val: "Portugal",
     });
+  });
+});
+
+describe("Market AI client country contract", () => {
+  it("exposes exactly the bases available in the web wizard, in web order", () => {
+    expect(Object.keys(listPaisesComDirecoes())).toEqual([
+      "Brasil",
+      "Global",
+      "Argentina",
+      "Chile",
+      "Colômbia",
+      "Equador",
+      "México",
+      "Panamá",
+      "Peru",
+      "Rep. Dominicana",
+      "Uruguai",
+    ]);
+    expect(listPaisesComDirecoes()).toEqual({
+      Brasil: ["importacao", "exportacao", "retail", "ideal360"],
+      Global: ["importacao"],
+      Argentina: ["exportacao"],
+      Chile: ["exportacao"],
+      "Colômbia": ["importacao"],
+      Equador: ["importacao"],
+      "México": ["importacao"],
+      "Panamá": ["importacao"],
+      Peru: ["importacao"],
+      "Rep. Dominicana": ["importacao"],
+      Uruguai: ["exportacao"],
+    });
+    expect(listPaisesComDirecoes()).not.toHaveProperty("França");
+    expect(listPaisesComDirecoes()).not.toHaveProperty("Itália");
   });
 });
