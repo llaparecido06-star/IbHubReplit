@@ -5,6 +5,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { getCachedSession, bustSessionCache } from "@/lib/supabase";
 import { CreditShopModal } from "@/components/CreditShopModal";
 import { useAuth } from "@/context/AuthContext";
+import { useLocation } from "wouter";
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 const GOLD   = "#c9a84c";
@@ -442,9 +443,148 @@ function MercadoReconnecting({ onRetry }: { onRetry: () => void }) {
   );
 }
 
+function MercadoAIPublicPreview() {
+  const { t } = useTranslation();
+  const [, setLocation] = useLocation();
+
+  const goToAuth = (path: "/login" | "/cadastro") => {
+    sessionStorage.setItem("redirect_after_login", "/app/mercado-ia");
+    setLocation(path);
+  };
+
+  return (
+    <div style={{ minHeight: "100vh", background: BG, color: TEXT }}>
+      <header style={{
+        height: 68,
+        padding: "0 clamp(18px, 5vw, 64px)",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        background: NAVY,
+        boxSizing: "border-box",
+      }}>
+        <button
+          type="button"
+          onClick={() => setLocation("/")}
+          style={{ display: "flex", alignItems: "center", gap: 10, background: "none", border: "none", color: WHITE, cursor: "pointer", padding: 0 }}
+        >
+          <span style={{ fontSize: 22 }}>🍷</span>
+          <span style={{ fontSize: 18, fontWeight: 900, letterSpacing: 0.4 }}>ibhub</span>
+        </button>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <button
+            type="button"
+            onClick={() => goToAuth("/login")}
+            style={{ padding: "9px 14px", borderRadius: 9, border: "1px solid rgba(255,255,255,0.3)", background: "transparent", color: WHITE, fontWeight: 700, cursor: "pointer" }}
+          >
+            Entrar
+          </button>
+          <button
+            type="button"
+            onClick={() => goToAuth("/cadastro")}
+            style={{ padding: "9px 14px", borderRadius: 9, border: "none", background: GOLD, color: NAVY, fontWeight: 800, cursor: "pointer" }}
+          >
+            Criar conta
+          </button>
+        </div>
+      </header>
+
+      <main style={{ maxWidth: 1100, margin: "0 auto", padding: "54px 20px 48px" }}>
+        <section style={{
+          display: "grid",
+          gridTemplateColumns: "minmax(0, 1.15fr) minmax(280px, 0.85fr)",
+          gap: 34,
+          alignItems: "center",
+          marginBottom: 46,
+        }}>
+          <div>
+            <div style={{ color: GOLD, fontSize: 12, fontWeight: 900, letterSpacing: 2.4, textTransform: "uppercase", marginBottom: 14 }}>
+              Ideal.BI × ibhub
+            </div>
+            <h1 style={{ color: NAVY, fontSize: "clamp(32px, 5vw, 54px)", lineHeight: 1.06, margin: "0 0 18px", letterSpacing: -1.5 }}>
+              Inteligência para decisões melhores no mercado de vinhos.
+            </h1>
+            <p style={{ color: "#5c625f", fontSize: 17, lineHeight: 1.65, maxWidth: 600, margin: "0 0 24px" }}>
+              Conheça as bases de dados e encontre respostas sobre importação, exportação, varejo e tendências. Para fazer uma consulta, entre ou crie sua conta gratuitamente.
+            </p>
+            <button
+              type="button"
+              onClick={() => goToAuth("/cadastro")}
+              style={{ padding: "13px 20px", borderRadius: 10, border: "none", background: GOLD, color: NAVY, fontSize: 15, fontWeight: 900, cursor: "pointer", boxShadow: "0 8px 18px rgba(201,168,76,0.22)" }}
+            >
+              Começar gratuitamente <span aria-hidden>→</span>
+            </button>
+          </div>
+
+          <div style={{ position: "relative", minHeight: 260, borderRadius: 22, padding: 22, overflow: "hidden", background: NAVY, boxShadow: "0 18px 40px rgba(13,27,42,0.18)" }}>
+            <div style={{ position: "absolute", width: 190, height: 190, borderRadius: "50%", right: -50, top: -60, background: "rgba(201,168,76,0.16)" }} />
+            <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 12, marginBottom: 28 }}>
+              <div style={{ width: 42, height: 42, display: "grid", placeItems: "center", borderRadius: 13, background: "rgba(201,168,76,0.18)", color: GOLD, fontSize: 22 }}>✦</div>
+              <div>
+                <div style={{ color: WHITE, fontWeight: 900, fontSize: 16 }}>{t("market_ai_title")}</div>
+                <div style={{ color: "rgba(255,255,255,0.58)", fontSize: 12, marginTop: 3 }}>Análise especializada do setor</div>
+              </div>
+            </div>
+            <div style={{ position: "relative", display: "flex", flexDirection: "column", gap: 11 }}>
+              {[
+                ["Qual a evolução das importações?", "left"],
+                ["Compare os principais mercados", "right"],
+                ["Descubra oportunidades", "left"],
+              ].map(([label, align], i) => (
+                <div key={i} style={{ alignSelf: align === "right" ? "flex-end" : "flex-start", maxWidth: "88%", padding: "11px 13px", borderRadius: align === "right" ? "14px 14px 4px 14px" : "14px 14px 14px 4px", background: align === "right" ? "rgba(201,168,76,0.2)" : "rgba(255,255,255,0.1)", color: align === "right" ? GOLD : "rgba(255,255,255,0.76)", fontSize: 12, lineHeight: 1.4 }}>
+                  {label}
+                </div>
+              ))}
+            </div>
+            <div style={{ position: "relative", height: 38, marginTop: 24, borderRadius: 20, background: "rgba(255,255,255,0.1)", border: "1px solid rgba(255,255,255,0.12)" }} />
+          </div>
+        </section>
+
+        <section>
+          <div style={{ marginBottom: 18 }}>
+            <h2 style={{ color: NAVY, fontSize: 24, margin: 0 }}>Explore as bases disponíveis</h2>
+            <p style={{ color: MUTED, fontSize: 14, margin: "7px 0 0" }}>Escolha um mercado para ver como a IA pode ajudar.</p>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))", gap: 12 }}>
+            {BASES.map(base => (
+              <button
+                key={base.key}
+                type="button"
+                onClick={() => goToAuth("/login")}
+                style={{ textAlign: "left", minHeight: 130, padding: 16, borderRadius: 14, border: `1px solid ${BORDER}`, background: WHITE, cursor: "pointer", boxShadow: "0 4px 14px rgba(13,27,42,0.04)" }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 10 }}>
+                  <span style={{ display: "flex", alignItems: "center", gap: 8, color: NAVY, fontSize: 15, fontWeight: 900 }}>
+                    <span style={{ fontSize: 18 }}>{base.code}</span>{base.label}
+                  </span>
+                  <span style={{ color: GOLD, fontSize: 13 }}>↗</span>
+                </div>
+                <div style={{ color: MUTED, fontSize: 12, lineHeight: 1.45 }}>{base.description}</div>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <div style={{ marginTop: 40, padding: "20px 22px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 18, flexWrap: "wrap", borderRadius: 14, background: WHITE, border: `1px solid ${BORDER}` }}>
+          <div>
+            <div style={{ color: NAVY, fontWeight: 900, fontSize: 15 }}>Pronto para consultar o mercado?</div>
+            <div style={{ color: MUTED, fontSize: 13, marginTop: 4 }}>Sua conta gratuita já inclui acesso inicial à IA.</div>
+          </div>
+          <div style={{ display: "flex", gap: 10 }}>
+            <button type="button" onClick={() => goToAuth("/login")} style={{ padding: "10px 16px", borderRadius: 9, border: `1px solid ${BORDER}`, background: WHITE, color: NAVY, fontWeight: 800, cursor: "pointer" }}>Entrar</button>
+            <button type="button" onClick={() => goToAuth("/cadastro")} style={{ padding: "10px 16px", borderRadius: 9, border: "none", background: NAVY, color: WHITE, fontWeight: 800, cursor: "pointer" }}>Criar conta</button>
+          </div>
+        </div>
+      </main>
+      <style>{`@media (max-width: 720px) { main > section:first-child { grid-template-columns: 1fr !important; } }`}</style>
+    </div>
+  );
+}
+
 export function MercadoIAPage() {
+  const { session, loading: authLoading } = useAuth();
   const { hasAccess, isLoading, isUnavailable, refresh } = useMarketAiAccess();
-  if (isLoading) {
+  if (authLoading || (session && isLoading)) {
     return (
       <AppShell>
         <div style={{ minHeight: "70vh", borderRadius: 16, background: BG, display: "flex", alignItems: "center", justifyContent: "center" }}>
@@ -456,6 +596,7 @@ export function MercadoIAPage() {
       </AppShell>
     );
   }
+  if (!session) return <MercadoAIPublicPreview />;
   if (isUnavailable) return <MercadoReconnecting onRetry={() => void refresh()} />;
   if (!hasAccess) return <MercadoComingSoon />;
   return <MercadoIAPageInner />;

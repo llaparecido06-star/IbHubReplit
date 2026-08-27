@@ -7,7 +7,7 @@ import {
   useFonts,
 } from "@expo-google-fonts/inter";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { Stack, useRouter, usePathname, useSegments, type Href } from "expo-router";
+import { Stack, useLocalSearchParams, useRouter, usePathname, useSegments, type Href } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Platform, StyleSheet, Text, View } from "react-native";
@@ -242,6 +242,7 @@ function AppStack() {
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+      <Stack.Screen name="market-ai-public" options={{ headerShown: false }} />
       <Stack.Screen name="social-complete" options={{ headerShown: false }} />
       <Stack.Screen name="auth/callback" options={{ headerShown: false }} />
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
@@ -300,6 +301,7 @@ function RootLayoutNav() {
   const router = useRouter();
   const segments = useSegments();
   const pathname = usePathname();
+  const { redirect } = useLocalSearchParams<{ redirect?: string }>();
   const isDesktop = useIsDesktop();
   const manutencao = isEnabled("manutencao");
 
@@ -329,6 +331,7 @@ function RootLayoutNav() {
     const onMaintenance = root === "maintenance";
     const onSocialComplete = root === "social-complete";
     const onGate = root === undefined; // transient: no route resolved yet
+    const onPublicMarketAi = pathname === "/market-ai-public";
 
     // Password recovery / forced password change always takes precedence.
     if (isRecovering || mustChangePassword) {
@@ -341,6 +344,7 @@ function RootLayoutNav() {
     // ── Unauthenticated ──
     if (!session) {
       if (onAuthCallback) return; // let the OAuth callback finish exchanging the code
+      if (onPublicMarketAi) return;
       if (manutencao) {
         if (!onMaintenance && !inAuthGroup) router.replace("/maintenance" as any);
       } else if (!inAuthGroup) {
@@ -360,8 +364,8 @@ function RootLayoutNav() {
     // maintenance / gate screens into the app. We deliberately do NOT redirect
     // from the register screen (it drives its own post-signup navigation, which
     // may target /subscription) nor from any in-app screen the user opened.
-    if (onGate || onMaintenance || onAuthCallback || (inAuthGroup && !pathname.includes("register"))) {
-      router.replace("/(tabs)" as any);
+    if (onPublicMarketAi || onGate || onMaintenance || onAuthCallback || (inAuthGroup && !pathname.includes("register"))) {
+      router.replace(redirect === "market-ai" ? "/(tabs)/market-ai" as any : "/(tabs)" as any);
     }
   }, [
     authReady,
@@ -372,6 +376,7 @@ function RootLayoutNav() {
     manutencao,
     segments,
     pathname,
+    redirect,
     router,
   ]);
 

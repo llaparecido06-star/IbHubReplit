@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Image } from "expo-image";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -20,6 +20,7 @@ import { useAuth } from "@/context/AuthContext";
 
 export default function LoginScreen() {
   const router = useRouter();
+  const { redirect } = useLocalSearchParams<{ redirect?: string }>();
   const { signIn } = useAuth();
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
@@ -153,10 +154,21 @@ export default function LoginScreen() {
 
           <View style={styles.footer}>
             <Text style={styles.footerText}>{t("auth.login.no_account")} </Text>
-            <Pressable onPress={() => router.push("/(auth)/register" as any)}>
+            <Pressable onPress={() => router.push({
+              pathname: "/(auth)/register",
+              params: redirect ? { redirect } : undefined,
+            } as any)}>
               <Text style={styles.footerLink}>{t("auth.login.register")}</Text>
             </Pressable>
           </View>
+          <TouchableOpacity
+            style={styles.marketAiLink}
+            onPress={() => router.push("/market-ai-public" as any)}
+            activeOpacity={0.8}
+          >
+            <Feather name="cpu" size={15} color="#c9a84c" />
+            <Text style={styles.marketAiLinkText}>Conheça a IA de Mercado</Text>
+          </TouchableOpacity>
         </ScrollView>
       </KeyboardAvoidingView>
     </View>
@@ -249,4 +261,6 @@ const styles = StyleSheet.create({
   },
   footerText: { color: "#8fa3b8", fontSize: 14 },
   footerLink: { color: "#0d1b2a", fontSize: 14, fontWeight: "800" },
+  marketAiLink: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, marginTop: 24, paddingVertical: 10 },
+  marketAiLinkText: { color: "#c9a84c", fontSize: 13, fontWeight: "800" },
 });

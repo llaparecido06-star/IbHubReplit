@@ -1,7 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as ImagePicker from "expo-image-picker";
 import { Image } from "expo-image";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -124,6 +124,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export default function RegisterScreen() {
   const { t } = useTranslation();
   const router = useRouter();
+  const { redirect } = useLocalSearchParams<{ redirect?: string }>();
   const { signUp, refreshProfileByUserId, clearProfileCompletion } = useAuth();
   const insets = useSafeAreaInsets();
 
@@ -487,13 +488,13 @@ export default function RegisterScreen() {
          if (selectedPlan !== "empresarial" && selectedPlan !== (freePlan?.id ?? "gratuito")) {
           router.replace("/subscription" as any);
         } else {
-          router.replace("/(tabs)" as any);
+          router.replace(redirect === "market-ai" ? "/(tabs)/market-ai" as any : "/(tabs)" as any);
         }
         return;
       }
 
       setLoading(false);
-      router.replace("/(tabs)" as any);
+      router.replace(redirect === "market-ai" ? "/(tabs)/market-ai" as any : "/(tabs)" as any);
     }
   };
 

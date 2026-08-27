@@ -317,7 +317,7 @@ function Router() {
         <PrivateRoute component={MercadoPage} />
       </Route>
       <Route path="/app/mercado-ia">
-        <PrivateRoute component={MercadoIAPage} />
+        <MercadoIAPage />
       </Route>
       <Route path="/app/mensagens">
         <PrivateRoute component={MensagensPage} />

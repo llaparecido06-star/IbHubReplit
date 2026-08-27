@@ -328,7 +328,9 @@ export default function CadastroPage() {
        } else if (selectedPlan !== (freePlan?.id ?? "gratuito")) {
          setLocation(`/assinar?plano=${encodeURIComponent(selectedPlan)}`);
        } else {
-         setLocation("/app");
+         const redirect = sessionStorage.getItem("redirect_after_login");
+         sessionStorage.removeItem("redirect_after_login");
+         setLocation(redirect ?? "/app");
        }
     }
   };
