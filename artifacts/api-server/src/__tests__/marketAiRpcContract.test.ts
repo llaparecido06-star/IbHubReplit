@@ -5,6 +5,8 @@ import {
   FILTERED_RPC_DIMENSIONS,
   FILTERED_RPC_MONTH_TABLES,
   listPaisesComDirecoes,
+  normalizeMarketDirection,
+  resolveTable,
 } from "../lib/marketAiRouter.js";
 import {
   buildBrasilImportsFilteredRpcParams,
@@ -347,5 +349,15 @@ describe("Market AI client country contract", () => {
     });
     expect(listPaisesComDirecoes()).not.toHaveProperty("França");
     expect(listPaisesComDirecoes()).not.toHaveProperty("Itália");
+  });
+
+  it("normalizes the client direction labels before resolving a base", () => {
+    expect(normalizeMarketDirection("Importação")).toBe("importacao");
+    expect(normalizeMarketDirection("Exportações")).toBe("exportacao");
+    expect(normalizeMarketDirection("Varejo")).toBe("retail");
+    expect(normalizeMarketDirection("IdealBI 360")).toBe("ideal360");
+    expect(resolveTable("Brasil", "Preço Retail")).toBe("market_brasil_retail");
+    expect(resolveTable("Brasil", "IdealBI 360")).toBe("_ideal360");
+    expect(resolveTable("Colômbia", "Importação")).toBe("IMP_COLOMBIA");
   });
 });

@@ -34,6 +34,7 @@ import {
   resolveTable,
   resolveCountryFilter,
   listPaisesComDirecoes,
+  normalizeMarketDirection,
   normalizeDimForTable,
 } from "../lib/marketAiRouter.js";
 import { getBaseCoverage, buildBaseIntro, buildCoverageNote, translateIntro, detectLangFromText, BASE_PROFILE } from "../lib/marketAiBaseInfo.js";
@@ -5351,23 +5352,32 @@ async function detectUserLangFromHistory(authHeader: string | undefined): Promis
 // Retorna o perfil da base (o que contém) + última atualização (ano/mês) para a
 // mensagem de boas-vindas do chat. ?source=global | ?pais=&direcao=
 router.get("/market-ai/base-info", async (req: Request, res: Response): Promise<void> => {
+  const requestContext = {
+    pais: typeof req.query.pais === "string" ? req.query.pais : null,
+    direcao: typeof req.query.direcao === "string" ? req.query.direcao : null,
+    source: typeof req.query.source === "string" ? req.query.source : null,
+  };
   try {
     const { pais, direcao, source, lang } = req.query as Record<string, string>;
     let tableName = "";
     let label = "";
-    if (source === "global") {
+    if (source === "global" || toSlug(pais ?? "") === "global") {
       tableName = "market_global";
       label = "Global (63 países)";
     } else {
       if (!pais || !direcao) { res.status(400).json({ error: "Informe pais e direcao (ou source=global)" }); return; }
-      tableName = resolveTable(pais, direcao) ?? "";
-      const d = direcao?.toLowerCase() ?? "";
+      const d = normalizeMarketDirection(direcao);
+      tableName = d ? resolveTable(pais, d) ?? "" : "";
       const dirLabel = d === "ideal360"
         ? "IdealBI 360°"
-        : d === "retail" ? "Preço Retail" : d.startsWith("exp") ? "Exportações" : "Importações";
+        : d === "retail" ? "Preço Retail" : d?.startsWith("exp") ? "Exportações" : "Importações";
       label = `${PAIS_LABELS[toSlug(pais)] ?? pais} — ${dirLabel}`;
     }
-    if (!tableName || !BASE_PROFILE[tableName]) { res.status(404).json({ error: "Base não encontrada" }); return; }
+    if (!tableName || !BASE_PROFILE[tableName]) {
+      logger.warn(requestContext, "market-ai/base-info base unresolved");
+      res.status(404).json({ error: "Base não encontrada" });
+      return;
+    }
 
     const cov = await getBaseCoverage(tableName);
     const profile = BASE_PROFILE[tableName];
@@ -5382,6 +5392,7 @@ router.get("/market-ai/base-info", async (req: Request, res: Response): Promise<
       `${tableName}:${cov.anoMax}-${cov.ultimoMes}-${cov.referenciaRelatorio ?? ""}`,
     );
     res.set("Cache-Control", "no-store");
+    const suggestions = profile.exemplos ?? [];
     res.json({
       base: tableName,
       label,
@@ -5394,10 +5405,11 @@ router.get("/market-ai/base-info", async (req: Request, res: Response): Promise<
       ultimoMes: cov.ultimoMes,
       ultimoMesNome: cov.ultimoMesNome,
       intro,
-      sugestoes: profile.exemplos ?? [],
+      suggestions,
+      sugestoes: suggestions,
     });
   } catch (err) {
-    logger.error({ err }, "market-ai/base-info error");
+    logger.error({ err, ...requestContext }, "market-ai/base-info error");
     res.status(500).json({ error: "Erro ao carregar informações da base" });
   }
 });

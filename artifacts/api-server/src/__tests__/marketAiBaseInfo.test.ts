@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  BASE_PROFILE,
   buildBaseIntro,
   extractIdeal360ReportReference,
 } from "../lib/marketAiBaseInfo.js";
+import { listPaisesComDirecoes, resolveTable } from "../lib/marketAiRouter.js";
 
 describe("Mensagens de boas-vindas por base", () => {
   const coberturaTemporal = {
@@ -39,6 +41,7 @@ describe("Mensagens de boas-vindas por base", () => {
     expect(intro).toContain("**Filtros e Dimensões de Pesquisa:**");
     expect(intro).toContain("código de barras EAN");
     expect(intro).toContain("Segmentação de Preço de Venda");
+    expect(intro).toContain("• Métricas: preço médio retail R$");
     expect(intro).toContain("**📅 Atualização:** recorte móvel dos últimos 24 meses");
     expect(intro).toContain("**Modelo de Pergunta objetiva:**");
     expect(intro).toContain("Casillero del Diablo");
@@ -59,6 +62,7 @@ describe("Mensagens de boas-vindas por base", () => {
     expect(intro).toContain("mercado brasileiro Ideal.BI 360°");
     expect(intro).toContain("**Filtros e Dimensões de Pesquisa:**");
     expect(intro).toContain("• Perguntas analíticas");
+    expect(intro).toContain("não há filtros estruturados por coluna");
     expect(intro).toContain("**📅 Atualizada até:** Relatório de fechamento do ano 2025");
     expect(intro).toContain("Qual o perfil do shopper brasileiro para vinhos brancos?");
   });
@@ -79,6 +83,7 @@ describe("Mensagens de boas-vindas por base", () => {
     expect(exportacao).toContain("**Filtros e Dimensões de Pesquisa:**");
     expect(exportacao).toContain("• Destino: País de destino, Estado de origem");
     expect(exportacao).toContain("• Produto: Tipo");
+    expect(exportacao).toContain("• Métricas: FOB US$");
     expect(exportacao).toContain("Quais os principais destinos das exportações brasileiras?");
     expect(exportacao).toContain("Atualizada até:** maio de 2026 (histórico desde 2020)");
     expect(exportacao).toContain("até 3 perguntas de acompanhamento dentro do mesmo tema");
@@ -87,6 +92,7 @@ describe("Mensagens de boas-vindas por base", () => {
     expect(global).toContain("**Filtros e Dimensões de Pesquisa:**");
     expect(global).toContain("código e descrição HTS");
     expect(global).toContain("País importador e País de origem");
+    expect(global).toContain("• Métricas: FOB US$");
     expect(global).toContain("Qual a posição do Brasil?");
     expect(global).toContain("preço médio FOB das importações de espumantes pelo Canadá");
     expect(global).toContain("Atualizada até:** maio de 2026 (histórico desde 2020)");
@@ -108,5 +114,21 @@ describe("Mensagens de boas-vindas por base", () => {
     expect(colombia).toContain("mercado de importação de Colômbia. Fonte: Ideal.BI");
     expect(colombia).toContain("• Geografia: país de origem, país de procedência");
     expect(colombia).toContain("• Produto e empresas: importador, fornecedor, tipo");
+  });
+
+  it("gera intro específica e exemplos para cada base exposta no wizard", () => {
+    for (const [pais, direcoes] of Object.entries(listPaisesComDirecoes())) {
+      for (const direcao of direcoes) {
+        const tableName = resolveTable(pais, direcao);
+        expect(tableName, `${pais}/${direcao}`).toBeTruthy();
+        const profile = BASE_PROFILE[tableName!];
+        expect(profile, `${pais}/${direcao}`).toBeDefined();
+        expect(profile.exemplos?.length, `${pais}/${direcao}`).toBeGreaterThan(0);
+
+        const intro = buildBaseIntro(tableName!, `${pais} — ${direcao}`, coberturaTemporal);
+        expect(intro, `${pais}/${direcao}`).toContain("**Filtros e Dimensões de Pesquisa:**");
+        expect(intro, `${pais}/${direcao}`).not.toContain("pronta para consulta. Pergunte à vontade!");
+      }
+    }
   });
 });

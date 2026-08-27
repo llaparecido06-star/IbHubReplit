@@ -22,6 +22,12 @@ import i18n from "@/i18n";
 import { useTranslation } from "react-i18next";
 import MarketAiAccessGate from "@/components/MarketAiAccessGate";
 import appColors from "@/constants/colors";
+import {
+  buildMarketAiBaseInfoRequest,
+  buildMarketAiIntroSuggestionItems,
+  parseMarketAiBaseIntroPayload,
+  shouldApplyMarketAiIntroResult,
+} from "@workspace/api-zod";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -39,6 +45,8 @@ interface ChatMessage {
   content:     string;
   suggestions: string[];
 }
+
+type IntroStatus = "idle" | "loading" | "loaded" | "error";
 
 interface PaisOption {
   label:    string;
@@ -258,8 +266,12 @@ function MarketAIScreenInner() {
   const [credits, setCredits]       = useState<{ remaining: number; total: number } | null>(null);
   const [lowCredits, setLowCredits] = useState(false);
   const [feedbackSent, setFeedbackSent] = useState<Set<string>>(new Set());
+  const [introStatus, setIntroStatus] = useState<IntroStatus>("idle");
+  const [introError, setIntroError] = useState<string | null>(null);
   const flatRef = useRef<FlatList>(null);
   const introSeqRef = useRef(0);
+  const activeIntroKeyRef = useRef("");
+  const chatGenerationRef = useRef(0);
 
   // ── Load filters ──────────────────────────────────────────────────────────────
   // This route is protected by the Market AI access gate, so the bearer token is
@@ -364,6 +376,7 @@ function MarketAIScreenInner() {
   // ── Send message ─────────────────────────────────────────────────────────────
   const sendMessage = useCallback(async (q: string) => {
     if (!q.trim() || sending || !session?.access_token) return;
+    const generation = chatGenerationRef.current;
     setSending(true);
     const userMsg: ChatMessage = { id: Date.now().toString(), role: "user", content: q, suggestions: [] };
     setMessages(prev => [...prev, userMsg]);
@@ -386,6 +399,7 @@ function MarketAIScreenInner() {
         credits_total:     number;
         error?:            string;
       };
+      if (generation !== chatGenerationRef.current) return;
 
       if (res.status === 402) {
         setLowCredits(true);
@@ -416,9 +430,10 @@ function MarketAIScreenInner() {
       };
       setMessages(prev => [...prev, aiMsg]);
     } catch {
+      if (generation !== chatGenerationRef.current) return;
       setMessages(prev => [...prev, { id: Date.now().toString(), role: "assistant", content: "⚠️ Erro ao conectar com a IA. Tente novamente.", suggestions: [] }]);
     } finally {
-      setSending(false);
+      if (generation === chatGenerationRef.current) setSending(false);
     }
   }, [sending, session, sessionId, filtros]);
 
@@ -430,38 +445,81 @@ function MarketAIScreenInner() {
   // no chat de outra base (o usuário pode reiniciar o wizard no meio do fetch).
   const loadBaseIntro = useCallback(async (introFilters: Filtros = filtros) => {
     const seq = ++introSeqRef.current;
+    let requestKey = "";
     try {
-      const qs = (introFilters.source === "global"
-        ? "source=global"
-        : `pais=${encodeURIComponent(introFilters.pais)}&direcao=${encodeURIComponent(introFilters.direcao)}`)
-        + `&lang=${encodeURIComponent(i18n.language || "pt-BR")}`;
-      const res  = await guardedFetch(`${API_URL}/market-ai/base-info?${qs}`, {
+      const request = buildMarketAiBaseInfoRequest(introFilters, i18n.language || "pt-BR");
+      requestKey = request.requestKey;
+      activeIntroKeyRef.current = requestKey;
+      setIntroStatus("loading");
+      setIntroError(null);
+
+      const res = await guardedFetch(`${API_URL}/market-ai/base-info?${request.query}`, {
         headers: session?.access_token
           ? { Authorization: `Bearer ${session.access_token}` }
           : undefined,
       });
-      if (!res.ok) throw new Error(`base-info request failed: ${res.status}`);
-      const data = await res.json() as { intro?: string; sugestoes?: string[] };
-      if (data.intro && seq === introSeqRef.current) {
-        setMessages(prev => prev.length === 0
-          ? [{ id: "intro", role: "assistant", content: data.intro!, suggestions: data.sugestoes ?? [] }]
-          : prev);
+      const rawData = await res.json() as Record<string, unknown>;
+      if (!res.ok) {
+        const apiError = typeof rawData.error === "string" ? rawData.error : `HTTP ${res.status}`;
+        throw new Error(apiError);
       }
-    } catch { /* silencioso — o chat funciona sem a intro */ }
-  }, [filtros, session?.access_token]);
+      const data = parseMarketAiBaseIntroPayload(rawData);
+      if (!shouldApplyMarketAiIntroResult(
+        seq,
+        introSeqRef.current,
+        requestKey,
+        activeIntroKeyRef.current,
+      )) return;
+
+      setMessages(prev => {
+        if (prev.some(message => message.id === "intro")) return prev;
+        return [{
+          id: "intro",
+          role: "assistant",
+          content: data.intro,
+          suggestions: data.suggestions,
+        }, ...prev];
+      });
+      setIntroStatus("loaded");
+    } catch (error) {
+      if (seq !== introSeqRef.current || (requestKey && requestKey !== activeIntroKeyRef.current)) return;
+      const message = error instanceof Error
+        ? error.message
+        : "Não foi possível carregar a apresentação desta base.";
+      console.warn("[MarketAI] Falha ao carregar intro da base", {
+        pais: introFilters.pais,
+        direcao: introFilters.direcao,
+        source: introFilters.source ?? null,
+        error: message,
+      });
+      setIntroError(message);
+      setIntroStatus("error");
+    }
+  }, [filtros, session?.access_token, i18n.language]);
 
   const openChatWithFilters = useCallback((nextFilters: Filtros) => {
+    chatGenerationRef.current++;
     setFiltros(nextFilters);
+    setMessages([]);
+    setSessionId(null);
+    setSending(false);
+    setIntroStatus("loading");
+    setIntroError(null);
     setStep(-1);
     void loadBaseIntro(nextFilters);
   }, [loadBaseIntro]);
 
   const resetWizard = () => {
     introSeqRef.current++; // descarta intro em voo da base anterior
+    activeIntroKeyRef.current = "";
+    chatGenerationRef.current++;
     setStep(0);
     setFiltros({ produtos: [], pais: "", direcao: "", periodo: "3" });
     setMessages([]);
     setSessionId(null);
+    setSending(false);
+    setIntroStatus("idle");
+    setIntroError(null);
     setLowCredits(false);
   };
 
@@ -688,19 +746,33 @@ function MarketAIScreenInner() {
           ListEmptyComponent={() => (
             <View style={styles.emptyChat}>
               <View style={styles.emptyChatIcon}>
-                <Feather name="cpu" size={28} color={colors.gold} />
+                {introStatus === "loading"
+                  ? <ActivityIndicator color={colors.gold} />
+                  : <Feather name={introStatus === "error" ? "alert-circle" : "cpu"} size={28} color={colors.gold} />
+                }
               </View>
-              <Text style={styles.emptyChatTitle}>IA de Mercado pronta</Text>
-              <Text style={styles.emptyChatSub}>
-                Pergunte sobre market share, preços médios, rankings ou tendências do mercado de vinhos.
+              <Text style={styles.emptyChatTitle}>
+                {introStatus === "loading"
+                  ? "Preparando esta base"
+                  : introStatus === "error" ? "A apresentação não carregou" : "IA de Mercado pronta"}
               </Text>
-              <View style={styles.suggestionRow}>
-                {["Top marcas 2024", "Market share de importadores em volume", "Tendência últimos 3 anos"].map(s => (
-                  <TouchableOpacity key={s} style={styles.suggestionChip} onPress={() => sendMessage(s)}>
-                    <Text style={styles.suggestionText}>{s}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
+              <Text style={styles.emptyChatSub}>
+                {introStatus === "loading"
+                  ? `Carregando dimensões, métricas e exemplos de ${filtros.pais}.`
+                  : introStatus === "error"
+                    ? "Você ainda pode escrever e enviar sua pergunta normalmente."
+                    : "Pergunte sobre market share, preços médios, rankings ou tendências do mercado de vinhos."}
+              </Text>
+              {introStatus === "error" && (
+                <TouchableOpacity
+                  testID="market-intro-retry"
+                  style={styles.filtersRetryButton}
+                  onPress={() => void loadBaseIntro(filtros)}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.filtersRetryText}>Tentar novamente</Text>
+                </TouchableOpacity>
+              )}
             </View>
           )}
           renderItem={({ item: msg, index }) => (
@@ -721,9 +793,14 @@ function MarketAIScreenInner() {
                       </View>
                       {msg.suggestions.length > 0 && (
                         <View style={{ marginTop: 12, gap: 6 }}>
-                          {msg.suggestions.map((s: string, i: number) => (
-                            <TouchableOpacity key={i} style={styles.suggestionChip} onPress={() => sendMessage(s)}>
-                              <Text style={styles.suggestionText}>{s}</Text>
+                          {buildMarketAiIntroSuggestionItems(msg.suggestions).map((suggestion, i) => (
+                            <TouchableOpacity
+                              key={suggestion.key}
+                              testID={msg.id === "intro" ? `market-intro-suggestion-${i}` : undefined}
+                              style={styles.suggestionChip}
+                              onPress={() => sendMessage(suggestion.label)}
+                            >
+                              <Text style={styles.suggestionText}>{suggestion.label}</Text>
                             </TouchableOpacity>
                           ))}
                         </View>

@@ -277,14 +277,39 @@ export const ACTIVE_TABLES = Object.keys(DISTINCT_TIPOS_RPC);
 
 // ── resolveTable ──────────────────────────────────────────────────────────────
 export function resolveTable(pais: string, direcao: string): string | null {
-  const key = `${toSlug(pais)}+${direcao.toLowerCase()}`;
+  const canonicalDirection = normalizeMarketDirection(direcao);
+  if (!canonicalDirection) return null;
+  const key = `${toSlug(pais)}+${canonicalDirection}`;
   return TABLE_MAP[key] ?? null;
 }
 
 // ── resolveCountryFilter ──────────────────────────────────────────────────────
 export function resolveCountryFilter(pais: string, direcao: string): { col: string; val: string } | null {
-  const key = `${toSlug(pais)}+${direcao.toLowerCase()}`;
+  const canonicalDirection = normalizeMarketDirection(direcao);
+  if (!canonicalDirection) return null;
+  const key = `${toSlug(pais)}+${canonicalDirection}`;
   return COUNTRY_FILTER_MAP[key] ?? null;
+}
+
+export function normalizeMarketDirection(raw: string): string | null {
+  const value = toSlug(raw);
+  const aliases: Record<string, string> = {
+    importacao: "importacao",
+    importacoes: "importacao",
+    imports: "importacao",
+    import: "importacao",
+    exportacao: "exportacao",
+    exportacoes: "exportacao",
+    exports: "exportacao",
+    export: "exportacao",
+    retail: "retail",
+    varejo: "retail",
+    "preco-retail": "retail",
+    ideal360: "ideal360",
+    "ideal-360": "ideal360",
+    "idealbi-360": "ideal360",
+  };
+  return aliases[value] ?? null;
 }
 
 // ── normalizeDimForTable ──────────────────────────────────────────────────────
