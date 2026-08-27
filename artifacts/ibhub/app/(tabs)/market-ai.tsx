@@ -356,10 +356,10 @@ function MarketAIScreenInner() {
 
   // ── Scroll to bottom when messages update ───────────────────────────────────
   useEffect(() => {
-    if (messages.length > 0) {
+    if (messages.length > 0 || sending) {
       setTimeout(() => flatRef.current?.scrollToEnd({ animated: true }), 100);
     }
-  }, [messages]);
+  }, [messages, sending]);
 
   // ── Send message ─────────────────────────────────────────────────────────────
   const sendMessage = useCallback(async (q: string) => {
@@ -674,6 +674,17 @@ function MarketAIScreenInner() {
           keyboardDismissMode="interactive"
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
+          ListFooterComponent={sending ? (
+            <View style={styles.thinkingRow} accessibilityLiveRegion="polite">
+              <View style={styles.aiIcon}>
+                <Feather name="star" size={14} color={GOLD} />
+              </View>
+              <View style={styles.thinkingBubble}>
+                <ActivityIndicator size="small" color={GOLD} />
+                <Text style={styles.thinkingText}>IA está pensando...</Text>
+              </View>
+            </View>
+          ) : null}
           ListEmptyComponent={() => (
             <View style={styles.emptyChat}>
               <View style={styles.emptyChatIcon}>
@@ -865,6 +876,9 @@ const styles = StyleSheet.create({
   msgBubble:        { flexDirection: "row", gap: 8 },
   msgUser:          { justifyContent: "flex-end" },
   msgAI:            { justifyContent: "flex-start" },
+  thinkingRow:      { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 4, marginBottom: 8 },
+  thinkingBubble:   { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: WHITE, borderWidth: 1, borderColor: `${GOLD}55`, borderRadius: 14, paddingHorizontal: 13, paddingVertical: 10 },
+  thinkingText:     { color: NAVY, fontSize: 13, fontWeight: "700" },
   messageBody:      { color: TEXT, fontSize: 14, lineHeight: 21 },
   introMessage:     { width: "100%", backgroundColor: WHITE, borderWidth: 1, borderColor: `${GOLD}73`, borderRadius: 10, padding: 14 },
   introTitle:       { color: NAVY, fontSize: 21, lineHeight: 28, fontWeight: "900", borderBottomWidth: 1, borderBottomColor: `${NAVY}8C`, paddingBottom: 5, marginBottom: 4 },
