@@ -4226,6 +4226,27 @@ export function buildGlobalRankingRpcParams(
   return { dimension, topN, filters, params };
 }
 
+/** Makes the filtered denominator explicit so synthesis cannot present it as worldwide share. */
+export function formatGlobalRankingScopeNote(
+  filters: Array<{ dim: string; val: string }>,
+  rankBy: unknown = "value",
+): string {
+  if (!filters.length) return "";
+  const labels: Record<string, string> = {
+    pais_base: "país importador",
+    pais_origem: "país de origem",
+    categoria_hts: "categoria HTS",
+    codigo_hts: "código HTS",
+  };
+  const metric = rankBy === "volume"
+    ? "participação do volume (C9L)"
+    : "participação do faturamento (valor FOB)";
+  const scope = filters
+    .map(filter => `${labels[filter.dim] ?? filter.dim} = ${filter.val}`)
+    .join("; ");
+  return `**Share do ranking: ${metric}, recalculada somente dentro do recorte ${scope}.**\n`;
+}
+
 /** Detects a Global RPC absent from the deployed schema or PostgREST cache. */
 export function isGlobalFilteredRpcUnavailable(error: unknown): boolean {
   const candidate = error as { code?: unknown; message?: unknown } | null;
@@ -4375,7 +4396,8 @@ async function queryGlobalDirectRanking(args: any, filtros: SessionFiltros): Pro
   const priceHeading = args.preco_min_usd != null && args.preco_max_usd != null
     ? `**Faixa exata de preço FOB: US$ ${Number(args.preco_min_usd).toFixed(2)}–US$ ${Number(args.preco_max_usd).toFixed(2)}/C9L.**\n`
     : "";
-  return `${priceHeading}**Ranking global — ${label}:**\n${formatGenericResult(rows, dimension)}`;
+  const scopeNote = formatGlobalRankingScopeNote(filters, params.p_rank_by);
+  return `${priceHeading}${scopeNote}**Ranking global — ${label}:**\n${formatGenericResult(rows, dimension, params.p_rank_by)}`;
 }
 
 async function queryGlobalRankings(args: any, filtros: SessionFiltros): Promise<string> {
@@ -4405,7 +4427,8 @@ async function queryGlobalRankings(args: any, filtros: SessionFiltros): Promise<
     categoria_hts: "categorias HTS",
     codigo_hts: "códigos HTS",
   }[dimension] ?? dimension;
-  return `**Ranking global — ${label}:**\n${formatGenericResult(rows, dimension)}`;
+  const scopeNote = formatGlobalRankingScopeNote(filters, params.p_rank_by);
+  return `${scopeNote}**Ranking global — ${label}:**\n${formatGenericResult(rows, dimension, params.p_rank_by)}`;
 }
 
 /** @internal exported for the per-year Global time-series contract tests. */
@@ -5811,55 +5834,119 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       const paretoCtx = await buildParetoContext("market_global", filtros).catch(() => "")
         || "Dados globais de mercado de vinhos disponíveis por país de origem.";
       const globalCov = await getBaseCoverage("market_global").catch(() => ({ anoMin: null, anoMax: null, ultimoMes: null, ultimoMesNome: null }));
+      const globalSystemPrompt = buildGlobalSystemPrompt(paretoCtx, userLang) + "\n" + buildCoverageNote("market_global", globalCov);
       const msgs: OpenAI.Chat.ChatCompletionMessageParam[] = [
-        { role: "system", content: buildGlobalSystemPrompt(paretoCtx, userLang) + "\n" + buildCoverageNote("market_global", globalCov) },
+        { role: "system", content: globalSystemPrompt },
         ...history,
         { role: "user", content: question },
       ];
 
-      let round = 0;
-      const MAX_ROUNDS = 8;
       let absoluteMetricsAllowedByQuery = false;
-
-      while (round < MAX_ROUNDS) {
-        const completion = await openai.chat.completions.create({
-          model:       "gpt-4o-mini",
-          messages:    msgs,
-          tools:       globalTools,
-          tool_choice: "auto",
-          max_tokens:  1400,
-        });
-
-        const choice = completion.choices[0];
-        msgs.push(choice.message);
-
-        if (!choice.message.tool_calls?.length) {
-          aiAnswer = choice.message.content ?? "";
-          break;
-        }
-
-        usedTools = true;
-        const toolResults = await Promise.all(
-          choice.message.tool_calls.map(async tc => {
-            const fn = (tc as any).function;
-            const toolArgs = JSON.parse(fn.arguments || "{}");
-            const scopedToolArgs = globalTemporalContinuationIntent
-              && ["get_time_series", "get_yoy_comparison", "get_trending", "get_global_time_series"].includes(fn.name)
-              ? mergeValidatedTimeSeriesScope(toolArgs, globalTemporalContinuationIntent, "market_global")
-              : toolArgs;
-            const queriedDimension = toolArgs.dimension ?? toolArgs.dim;
-            if (canDisplayAbsoluteMetricsForDimension(
-              normalizeDimForTable(String(queriedDimension ?? ""), "market_global"),
-            )) {
-              absoluteMetricsAllowedByQuery = true;
-            }
-            const result = await dispatchTool(fn.name, scopedToolArgs, "market_global", filtros, question);
-            if (isToolDataResult(result)) toolReturnedData = true;
-            return { role: "tool" as const, tool_call_id: tc.id, content: result };
-          })
+      if (globalValidatedIntent) {
+        const exactDimensions = globalValidatedIntent.dimensions?.length
+          ? globalValidatedIntent.dimensions
+          : [globalValidatedIntent.dimension];
+        const exactToolArgs = buildValidatedToolArgsForEachDimension(
+          globalValidatedIntent,
+          "market_global",
         );
-        msgs.push(...toolResults);
-        round++;
+        const toolResult = (await Promise.all(exactToolArgs.map(async (exactArgs, index) => {
+          const dimension = String(exactArgs.dimension);
+          const result = await dispatchTool(
+            "get_global_rankings",
+            exactArgs,
+            "market_global",
+            filtros,
+            question,
+          );
+          return `## ${index + 1}. ${dimension}\n${result}`;
+        }))).join("\n\n");
+        usedTools = true;
+        toolReturnedData = toolResult
+          .split(/\n\n(?=## )/)
+          .some(block => isToolDataResult(block.replace(/^##[^\n]*\n/, "")));
+        absoluteMetricsAllowedByQuery = exactToolArgs.some(exactArgs =>
+          canDisplayAbsoluteMetricsForScope(
+            String(exactArgs.dimension ?? ""),
+            exactArgs.filters as Array<{ dim?: string }>,
+          ),
+        );
+
+        const exactScope = formatIntentConfirmation(globalValidatedIntent, userLang);
+        const synthesisMessages = buildValidatedRankingSynthesisMessages(
+          globalSystemPrompt,
+          exactScope,
+          exactToolArgs,
+          toolResult,
+          history,
+          question,
+        );
+        try {
+          const completion = await withMarketAiOperationTimeout(
+            openai.chat.completions.create({
+              model: "gpt-4o-mini",
+              messages: synthesisMessages,
+              max_tokens: 1400,
+            }),
+            "market-ai global validated ranking synthesis",
+            15_000,
+          );
+          const generatedAnswer = completion.choices[0]?.message.content?.trimStart() ?? "";
+          const answerWithoutRepeatedScope = generatedAnswer.startsWith(exactScope)
+            ? generatedAnswer.slice(exactScope.length).trimStart()
+            : generatedAnswer;
+          aiAnswer = `${exactScope}\n\n${answerWithoutRepeatedScope}`;
+        } catch (err) {
+          if (!(err instanceof MarketAiOperationTimeoutError)) throw err;
+          logger.warn(
+            { err, dimensions: exactDimensions },
+            "global market-ai synthesis timed out; returning formatted ranking directly",
+          );
+          aiAnswer = `${exactScope}\n\n${toolResult}`;
+        }
+      } else {
+        let round = 0;
+        const MAX_ROUNDS = 8;
+        while (round < MAX_ROUNDS) {
+          const completion = await openai.chat.completions.create({
+            model:       "gpt-4o-mini",
+            messages:    msgs,
+            tools:       globalTools,
+            tool_choice: "auto",
+            max_tokens:  1400,
+          });
+
+          const choice = completion.choices[0];
+          msgs.push(choice.message);
+
+          if (!choice.message.tool_calls?.length) {
+            aiAnswer = choice.message.content ?? "";
+            break;
+          }
+
+          usedTools = true;
+          const toolResults = await Promise.all(
+            choice.message.tool_calls.map(async tc => {
+              const fn = (tc as any).function;
+              const toolArgs = JSON.parse(fn.arguments || "{}");
+              const scopedToolArgs = globalTemporalContinuationIntent
+                && ["get_time_series", "get_yoy_comparison", "get_trending", "get_global_time_series"].includes(fn.name)
+                ? mergeValidatedTimeSeriesScope(toolArgs, globalTemporalContinuationIntent, "market_global")
+                : toolArgs;
+              const queriedDimension = toolArgs.dimension ?? toolArgs.dim;
+              if (canDisplayAbsoluteMetricsForDimension(
+                normalizeDimForTable(String(queriedDimension ?? ""), "market_global"),
+              )) {
+                absoluteMetricsAllowedByQuery = true;
+              }
+              const result = await dispatchTool(fn.name, scopedToolArgs, "market_global", filtros, question);
+              if (isToolDataResult(result)) toolReturnedData = true;
+              return { role: "tool" as const, tool_call_id: tc.id, content: result };
+            })
+          );
+          msgs.push(...toolResults);
+          round++;
+        }
       }
 
     // Fallback: loop esgotou sem resposta de texto — forçar uma última geração sem ferramentas

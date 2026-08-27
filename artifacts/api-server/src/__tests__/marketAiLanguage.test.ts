@@ -34,6 +34,7 @@ import {
   applyGlobalRankingDimensionConstraint,
   buildExactTradePriceRangeRpcParams,
   buildGlobalRankingRpcParams,
+  formatGlobalRankingScopeNote,
   mergeCountryRows,
   normalizeGlobalCx9l,
   buildGlobalCountryTimeSeriesRpcParams,
@@ -80,6 +81,7 @@ import {
 } from "../lib/marketAiBaseInfo.js";
 import {
   buildIntentInterpreterPrompt,
+  buildValidatedToolArgsForEachDimension,
   mergeMarketQueryIntentWithPrevious,
   validateMarketQueryIntent,
   type ValidatedRankingIntent,
@@ -944,6 +946,63 @@ describe("Global — shares e recortes de direção", () => {
       p_filter_dim_2: "codigo_hts",
       p_filter_val_2: "220421",
     });
+  });
+
+  it("executes importer rankings for French wine with the validated origin filter and filtered share denominator", () => {
+    const validation = validateMarketQueryIntent({
+      action: "ranking",
+      dimension: "pais_base",
+      dimensions: ["pais_base"],
+      filters: [{ dim: "pais_origem", val: "FRANÇA" }],
+      rank_by: "value",
+      ano: 2026,
+      top_n: 15,
+      confidence: 1,
+      ambiguities: [],
+      unsupported_filters: [],
+    }, "market_global");
+
+    expect(validation.status).toBe("ready");
+    if (validation.status !== "ready") return;
+
+    const [toolArgs] = buildValidatedToolArgsForEachDimension(validation.intent, "market_global");
+    const rpc = buildGlobalRankingRpcParams(
+      toolArgs,
+      { source: "global", direcao: "importacao" },
+    );
+
+    expect(rpc).toMatchObject({
+      dimension: "pais_base",
+      filters: [{ dim: "pais_origem", val: "FRANÇA" }],
+      params: {
+        p_dimension: "pais_base",
+        p_ano: 2026,
+        p_ano_fim: 2026,
+        p_rank_by: "value",
+        p_filter_dim_1: "pais_origem",
+        p_filter_val_1: "FRANÇA",
+        p_direcao: "IMPORTACAO",
+      },
+    });
+    expect(formatGlobalRankingScopeNote(rpc.filters, rpc.params.p_rank_by)).toContain(
+      "recalculada somente dentro do recorte país de origem = FRANÇA",
+    );
+  });
+
+  it("documents importer-by-origin intent and labels the importing-country dimension clearly", () => {
+    expect(buildIntentInterpreterPrompt("market_global")).toContain(
+      'dimension="pais_base", filters=[{dim:"pais_origem",val:"FRANÇA"}]',
+    );
+    const validation = validateMarketQueryIntent({
+      action: "ranking",
+      dimension: "pais_base",
+      filters: [{ dim: "pais_origem", val: "FRANÇA" }],
+      rank_by: "value",
+      confidence: 1,
+      ambiguities: [],
+      unsupported_filters: [],
+    }, "market_global");
+    expect(validation.status).toBe("ready");
   });
 
   it("keeps the identical Global scope in a row-level exact FOB/C9L price query", () => {

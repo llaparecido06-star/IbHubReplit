@@ -17,6 +17,20 @@ tool arguments. When a model omits it, infer `pais_base` from importer wording
 and `pais_origem` from exporter/origin wording. A country-base can filter an
 origin ranking for one market; it is not itself an origin.
 
+After the server validates a Global ranking, execute that validated payload
+directly and allow the model to synthesize only from the returned rows, without
+tools. Never let a second autonomous tool call reselect the dimension or omit
+the filters.
+
+**Why:** A query for countries importing French wine was validated as
+`pais_base` filtered by French `pais_origem`, but a later tool call dropped the
+origin filter and returned the plausible-looking unfiltered worldwide ranking.
+
+**How to apply:** For filtered rankings, calculate share after every validated
+filter is applied and explicitly label it as relative to that filtered
+denominator. Country matching must use the Global canonical country-name
+normalization because source rows mix languages.
+
 `IMP/EXP` is a scope selector, never a share dimension. In the app-facing
 Global context, importação maps to `IMP` and exportação maps to `EXP`.
 

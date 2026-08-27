@@ -285,7 +285,7 @@ export function normalizeMarketFilterForTable(
 const LABELS: Record<string, Record<string, string>> = {
   pt: {
     rotulo: "rótulos", produtor: "produtores", distribuidor: "distribuidores",
-    pais_origem: "país de origem", pais_destino: "país de destino", pais_procedencia: "país de procedência",
+    pais_origem: "país de origem", pais_base: "países importadores", pais_destino: "país de destino", pais_procedencia: "país de procedência",
     distribuicao: "canal de distribuição", tipo: "tipo", descricao_ncm: "categoria",
     categoria_hts: "categoria HTS", codigo_hts: "código HTS",
     segmento: "segmento de preço", seg: "segmento de mercado", uva: "uva",
@@ -297,7 +297,7 @@ const LABELS: Record<string, Record<string, string>> = {
   },
   en: {
     rotulo: "labels", produtor: "producers", distribuidor: "distributors",
-    pais_origem: "country of origin", pais_destino: "destination country", pais_procedencia: "country of provenance",
+    pais_origem: "country of origin", pais_base: "importing countries", pais_destino: "destination country", pais_procedencia: "country of provenance",
     distribuicao: "distribution channel", tipo: "type", descricao_ncm: "category",
     categoria_hts: "HTS category", codigo_hts: "HTS code",
     segmento: "price segment", seg: "market segment", uva: "grape",
@@ -309,7 +309,7 @@ const LABELS: Record<string, Record<string, string>> = {
   },
   es: {
     rotulo: "etiquetas", produtor: "productores", distribuidor: "distribuidores",
-    pais_origem: "país de origen", pais_destino: "país de destino", pais_procedencia: "país de procedencia",
+    pais_origem: "país de origen", pais_base: "países importadores", pais_destino: "país de destino", pais_procedencia: "país de procedencia",
     distribuicao: "canal de distribución", tipo: "tipo", descricao_ncm: "categoría",
     categoria_hts: "categoría HTS", codigo_hts: "código HTS",
     segmento: "segmento de precio", seg: "segmento de mercado", uva: "uva",
@@ -321,7 +321,7 @@ const LABELS: Record<string, Record<string, string>> = {
   },
   fr: {
     rotulo: "étiquettes", produtor: "producteurs", distribuidor: "distributeurs",
-    pais_origem: "pays d’origine", pais_destino: "pays de destination", pais_procedencia: "pays de provenance",
+    pais_origem: "pays d’origine", pais_base: "pays importateurs", pais_destino: "pays de destination", pais_procedencia: "pays de provenance",
     distribuicao: "canal de distribution", tipo: "type", descricao_ncm: "catégorie",
     categoria_hts: "catégorie HTS", codigo_hts: "code HTS",
     segmento: "segment de prix", seg: "segment de marché", uva: "cépage",
@@ -333,7 +333,7 @@ const LABELS: Record<string, Record<string, string>> = {
   },
   it: {
     rotulo: "etichette", produtor: "produttori", distribuidor: "distributori",
-    pais_origem: "paese di origine", pais_destino: "paese di destinazione", pais_procedencia: "paese di provenienza",
+    pais_origem: "paese di origine", pais_base: "paesi importatori", pais_destino: "paese di destinazione", pais_procedencia: "paese di provenienza",
     distribuicao: "canale di distribuzione", tipo: "tipo", descricao_ncm: "categoria",
     categoria_hts: "categoria HTS", codigo_hts: "codice HTS",
     segmento: "segmento di prezzo", seg: "segmento di mercato", uva: "vitigno",
@@ -1840,6 +1840,9 @@ export function buildIntentInterpreterPrompt(tableName: string, lang = "pt"): st
   const brasilImportsVocabularyRule = tableName === "market_brasil_imports"
     ? '18. Brasil Importação — vocabulário obrigatório: NCM/categoria/classificação fiscal → descricao_ncm; origem/país de procedência/procedência → pais_origem; continente: AS = América do Sul, EU = Europa, AN = América do Norte, AF = África, OCEANIA = Oceania, ASIA = Ásia; tamanho da garrafa/capacidade/formato/embalagem → formato_garrafa; uma medida específica como 1,5L, 1.5 L ou 1500ml é SEMPRE filters=[{dim:"formato_garrafa",val:"1.5"}] quando o ranking é de vinhos, rótulos, produtores ou distribuidores — nunca uma dimensão extra de ranking; segmentação FOB/segmentação de preço/faixa de preço/clusterização de preço → segmento; casta/variedade/espécie → uva; cor/tonalidade → tipo; rótulo/etiqueta/SKU/marca completa → rotulo; produtor/marca/exportador/fornecedor/marca relatório → produtor; distribuidor/importador/vendedor/provável distribuidor → distribuidor; canal/tipo de cliente → distribuicao; terroir/território/localidade → regiao; DOC/sub-região/subregião/tipos de vinho → doc. FOB US$/valor/faturamento/custo usam rank_by="value"; preço médio/ticket médio/valor médio são a métrica USD/C9L, nunca uma dimensão ou filtro.'
     : "";
+  const globalCountryRoleRule = tableName === "market_global"
+    ? '18. Global — papéis de país são distintos: “quais países importam mais?” → dimension="pais_base"; “quais países exportam mais?” → dimension="pais_origem"; “quais países importam vinhos franceses/da França?” → dimension="pais_base", filters=[{dim:"pais_origem",val:"FRANÇA"}]. Um follow-up como “somente da França” mantém dimension="pais_base" e aplica/substitui o filtro pais_origem. O share desse ranking deve ser recalculado somente entre os países importadores que passam pelo filtro de origem, nunca reutilizado do ranking mundial sem filtro.'
+    : "";
   return `Você é a camada de interpretação e validação de consultas da IA de Mercado.
 Sua única tarefa é transformar a pergunta atual em intenção estruturada; não responda à pergunta e não invente dados.
 
@@ -1867,7 +1870,8 @@ REGRAS:
 ${volumeUnitRule}
  ${priceRangeRule}
  ${argentinaTypeRule}
- ${brasilImportsVocabularyRule}`;
+ ${brasilImportsVocabularyRule}
+ ${globalCountryRoleRule}`;
 }
 
 function previousDimensions(intent: ValidatedRankingIntent): string[] {
