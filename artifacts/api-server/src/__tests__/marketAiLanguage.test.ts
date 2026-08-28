@@ -664,6 +664,13 @@ describe("Mode 2 — buildSystemPromptRetail (Brasil Retail)", () => {
     });
   });
 
+  it("preserves an Italian country constraint when the model omits it", () => {
+    const args: Record<string, unknown> = { group_by: "marca" };
+    applyRetailQuestionConstraints(args, "Quais são as principais marcas de vinhos italianos?");
+    expect(args.pais_origem).toBe("ITÁLIA");
+    expect(normalizeGeoValue(String(args.pais_origem), "market_brasil_retail")).toBe("ITALIA");
+  });
+
   it("normalizes the Retail alias CYT to Concha y Toro in all product lookup fields", () => {
     expect(normalizeRetailBrandAlias("CYT Gran Reserva")).toBe("Concha y Toro Gran Reserva");
     expect(normalizeRetailBrandAlias("Reservado Cyt")).toBe("Concha y Toro Reservado");

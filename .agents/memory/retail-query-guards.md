@@ -15,4 +15,14 @@ Generic ranking RPCs can omit a valid brand simply because it falls outside
 their returned top-N, which makes the assistant falsely say its price is
 unavailable.
 
-**How to apply:** Preserve explicit Retail constraints from the user's wording at server-side dispatch, pass numeric bounds to the aggregate RPC, and apply the same exclusions/range logic in any fallback query. For a named brand's price, filter Retail products by brand and calculate the bottle-weighted average directly.
+Country constraints written as adjectives (for example, “vinhos italianos”)
+must also be recovered from the user’s wording when a model-generated tool call
+omits them. The Retail source stores its country labels without accents, so the
+canonical user-facing country must be converted to the source spelling before
+the query.
+
+**Why:** PostgreSQL `ILIKE` is case-insensitive but not accent-insensitive.
+Normalizing `ITALIA` to `ITÁLIA`, or dropping “italianos” from the tool call,
+silently turns a valid country ranking into an empty or overly broad result.
+
+**How to apply:** Preserve explicit Retail constraints from the user's wording at server-side dispatch, including adjectival country names; normalize countries to the Retail source spelling; pass numeric bounds to the aggregate RPC; and apply the same exclusions/range logic in any fallback query. For a named brand's price, filter Retail products by brand and calculate the bottle-weighted average directly.

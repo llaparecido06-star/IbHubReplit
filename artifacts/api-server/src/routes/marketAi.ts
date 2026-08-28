@@ -595,6 +595,20 @@ const GEO_TABLE_OVERRIDE: Record<string, Record<string, string>> = {
     "FRANÇA": "FRANCA",
     "ITÁLIA": "ITALIA",
   },
+  // O snapshot de Retail usa os nomes de origem sem acentos (os valores
+  // expostos no contrato da ferramenta também são sem acentos).
+  market_brasil_retail: {
+    "FRANÇA": "FRANCA",
+    "ITÁLIA": "ITALIA",
+    "ÁFRICA DO SUL": "AFRICA DO SUL",
+    "AUSTRÁLIA": "AUSTRALIA",
+    "NOVA ZELÂNDIA": "NOVA ZELANDIA",
+    "MÉXICO": "MEXICO",
+    "COLÔMBIA": "COLOMBIA",
+    "SUÍÇA": "SUICA",
+    "JAPÃO": "JAPAO",
+    "REPÚBLICA DOMINICANA": "REPUBLICA DOMINICANA",
+  },
   market_global: {
     "ALEMANHA": "GERMANY",
   },
@@ -1906,8 +1920,19 @@ export function applyRetailQuestionConstraints(
       toolArgs.preco_max = max;
     }
   }
-  if (!toolArgs.pais_origem && /\bbrasil(?:eiro|eira|eiros|eiras)?\b/i.test(question)) {
-    toolArgs.pais_origem = "BRASIL";
+  if (!toolArgs.pais_origem) {
+    const normalizedQuestion = ` ${stripAccents(question).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ")} `;
+    const country = GEO_NAMES.find(geo => geo.aliases.some(alias => {
+      const normalizedAlias = stripAccents(alias).toLowerCase()
+        .replace(/[^\p{L}\p{N}]+/gu, " ")
+        .trim();
+      return normalizedAlias && normalizedQuestion.includes(` ${normalizedAlias} `);
+    }));
+    if (country) {
+      toolArgs.pais_origem = country.pt;
+    } else if (/\bbrasil(?:eiro|eira|eiros|eiras)?\b/i.test(question)) {
+      toolArgs.pais_origem = "BRASIL";
+    }
   }
   if (!toolArgs.fino_mesa && /\bvinhos?\s+finos?\b/i.test(question)) {
     toolArgs.fino_mesa = "Vinho Fino";
