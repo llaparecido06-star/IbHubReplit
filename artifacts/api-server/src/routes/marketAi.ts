@@ -383,6 +383,40 @@ export function requiresExactAbsoluteMetrics(args: { metric?: unknown; growth?: 
     || /\b(?:valor(?:es)?|fob|cif|volume(?:s)?|quantidade|quanto\s+foi\s+(?:importado|exportado)|crescimento|cresceu|crescer|caiu|tend[eê]ncia|evolu[cç][aã]o|evoluiu|aumentou|diminuiu|varia[cç][aã]o|ano\s+a\s+ano|yoy|year[-\s]?over[-\s]?year)\b/i.test(sourceQuestion ?? "");
 }
 
+/**
+ * Default for evolution questions without an explicit period: use the latest
+ * three years available in the selected base. An explicit start year means one
+ * year; an explicit end year gets the two preceding years for context.
+ */
+export function resolveDefaultEvolutionYearRange(
+  rawStart: unknown,
+  rawEnd: unknown,
+  latestAvailableYear: number | null,
+  currentYear = new Date().getFullYear(),
+): { anoIni: number; anoFim: number } {
+  const parseYear = (value: unknown): number | null => {
+    if (value == null || value === "") return null;
+    const year = Number(value);
+    return Number.isInteger(year) && year >= 2000 && year <= 2100 ? year : null;
+  };
+  let anoIni = parseYear(rawStart);
+  let anoFim = parseYear(rawEnd);
+  if (anoIni == null && anoFim == null) {
+    anoFim = latestAvailableYear ?? currentYear;
+    anoIni = anoFim - 2;
+  } else if (anoIni == null) {
+    anoIni = anoFim! - 2;
+  } else if (anoFim == null) {
+    anoFim = anoIni;
+  }
+  // The branches above always resolve both bounds.
+  if (anoIni == null || anoFim == null) {
+    throw new Error("Could not resolve evolution year range");
+  }
+  if (anoFim - anoIni > 7) anoIni = anoFim - 7;
+  return { anoIni, anoFim };
+}
+
 /** Explicit validated tool periods always override the broader session period. */
 export function buildExactDenominationPeriod(
   filtros: SessionFiltros,
@@ -2589,14 +2623,17 @@ async function queryDedicatedTimeSeries(
     return confidentialAbsoluteMetricsMsg();
   }
 
-  // Anos a consultar
-  let anoIni = args.ano ?? args.ano_inicio ?? args.ano_base ?? args.ano_a ?? period.anoMin ?? null;
-  let anoFim = args.ano_fim    ?? args.ano_cmp  ?? args.ano_b ?? period.anoMax ?? null;
   const nowY = new Date().getFullYear();
-  if (!anoIni && !anoFim) { anoIni = nowY - 2; anoFim = nowY; }
-  else if (!anoIni) anoIni = (anoFim as number) - 2;
-  else if (!anoFim) anoFim = anoIni as number;
-  if ((anoFim as number) - (anoIni as number) > 7) anoIni = (anoFim as number) - 7;
+  const coverage = await getBaseCoverage(tableName).catch(() => null);
+  const latestAvailableYear = coverage?.anoMax ?? null;
+  const requestedStart = args.ano ?? args.ano_inicio ?? args.ano_base ?? args.ano_a ?? period.anoMin ?? null;
+  const requestedEnd = args.ano_fim ?? args.ano_cmp ?? args.ano_b ?? period.anoMax ?? null;
+  const { anoIni, anoFim } = resolveDefaultEvolutionYearRange(
+    requestedStart,
+    requestedEnd,
+    latestAvailableYear,
+    nowY,
+  );
 
   const topN = args.top_n ?? 5;
   const sessionPeriod = buildPeriodFilter(filtros);
@@ -2607,8 +2644,6 @@ async function queryDedicatedTimeSeries(
   if ((monthMin != null && !Number.isInteger(monthMin)) || (monthMax != null && !Number.isInteger(monthMax)) || (monthMin != null && monthMax != null && monthMin > monthMax)) {
     return "⚠️ CONSULTA NÃO DISPONÍVEL. Informe um intervalo mensal válido entre 1 e 12.";
   }
-  const coverage = isBrasil ? await getBaseCoverage(tableName) : null;
-  const latestAvailableYear = coverage?.anoMax ?? null;
   const latestAvailableMonth = coverage?.ultimoMes ?? null;
   const hasExplicitMonthScope = monthMin != null || monthMax != null;
   const partialCurrentYearMonth = !monthly
@@ -4452,21 +4487,22 @@ export function buildGlobalCountryTimeSeriesRpcParams(
 export function buildGlobalTimeSeriesPeriod(
   args: { ano?: unknown; ano_inicio?: unknown; ano_base?: unknown; ano_a?: unknown; ano_fim?: unknown; ano_cmp?: unknown; ano_b?: unknown; mes?: unknown; mes_fim?: unknown },
   filtros: SessionFiltros,
+  latestAvailableYear: number | null = null,
 ): { anoIni: number; anoFim: number; mesMin: number | null; mesMax: number | null } {
   const sessionPeriod = buildPeriodFilter(filtros);
-  let anoIni = args.ano ?? args.ano_inicio ?? args.ano_base ?? args.ano_a ?? sessionPeriod.anoMin ?? null;
-  let anoFim = args.ano_fim ?? args.ano_cmp ?? args.ano_b ?? sessionPeriod.anoMax ?? null;
-  const nowY = new Date().getFullYear();
-  if (!anoIni && !anoFim) { anoIni = nowY - 2; anoFim = nowY; }
-  else if (!anoIni) anoIni = Number(anoFim) - 2;
-  else if (!anoFim) anoFim = anoIni;
-  if (Number(anoFim) - Number(anoIni) > 7) anoIni = Number(anoFim) - 7;
+  const requestedStart = args.ano ?? args.ano_inicio ?? args.ano_base ?? args.ano_a ?? sessionPeriod.anoMin ?? null;
+  const requestedEnd = args.ano_fim ?? args.ano_cmp ?? args.ano_b ?? sessionPeriod.anoMax ?? null;
+  const { anoIni, anoFim } = resolveDefaultEvolutionYearRange(
+    requestedStart,
+    requestedEnd,
+    latestAvailableYear,
+  );
 
   const mesMin = args.mes == null ? sessionPeriod.mesMin ?? null : Number(args.mes);
   const mesMax = args.mes_fim == null
     ? (args.mes == null ? sessionPeriod.mesMax ?? mesMin : mesMin)
     : Number(args.mes_fim);
-  return { anoIni: Number(anoIni), anoFim: Number(anoFim), mesMin, mesMax };
+  return { anoIni, anoFim, mesMin, mesMax };
 }
 
 const GLOBAL_EVOLUTION_WORDS_RE = /\b(?:evolu[cç][aã]o|evoluiu|evoluir|crescimento|cresceu|crescer|caiu|tend[eê]ncia|tendencias?|din[aâ]mica|mudan[cç]a|mudou|aumentou|diminuiu|ganhou\s+mercado|perdeu\s+mercado|ao\s+longo\s+dos\s+anos|[úu]ltimos\s+anos|comparando\s+anos|vem\s+crescendo|yoy|year[-\s]?over[-\s]?year)\b/i;
@@ -4526,7 +4562,12 @@ async function queryScopedGlobalTimeSeries(
     }
   }
 
-  const { anoIni, anoFim, mesMin, mesMax } = buildGlobalTimeSeriesPeriod(args, filtros);
+  const coverage = await getBaseCoverage("market_global").catch(() => null);
+  const { anoIni, anoFim, mesMin, mesMax } = buildGlobalTimeSeriesPeriod(
+    args,
+    filtros,
+    coverage?.anoMax ?? null,
+  );
 
   const periods: Array<{ ano: number; rows: any[]; fob: number; volume: number }> = [];
   const topN = Math.min(Math.max(Number(args.top_n) || 5, 1), 50);

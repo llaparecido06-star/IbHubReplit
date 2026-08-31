@@ -35,6 +35,7 @@ import {
   buildExactTradePriceRangeRpcParams,
   buildGlobalRankingRpcParams,
   formatGlobalRankingScopeNote,
+  formatGenericResult,
   mergeCountryRows,
   normalizeGlobalCx9l,
   buildGlobalCountryTimeSeriesRpcParams,
@@ -61,6 +62,7 @@ import {
   canDisplayAbsoluteMetricsForDimension,
   canDisplayAbsoluteMetricsForScope,
   requiresExactAbsoluteMetrics,
+  resolveDefaultEvolutionYearRange,
   buildExactDenominationPeriod,
   attachExplicitBrasilImportsCountryFilter,
   applyRetailQuestionConstraints,
@@ -88,6 +90,84 @@ import {
 } from "../lib/marketAiIntent.js";
 
 describe("Brasil Importação — listagem de regiões", () => {
+  it("uses the latest three available years when evolution has no explicit period", () => {
+    expect(resolveDefaultEvolutionYearRange(null, null, 2025, 2026)).toEqual({
+      anoIni: 2023,
+      anoFim: 2025,
+    });
+    expect(resolveDefaultEvolutionYearRange(null, 2025, 2025, 2026)).toEqual({
+      anoIni: 2023,
+      anoFim: 2025,
+    });
+    expect(resolveDefaultEvolutionYearRange(2025, null, 2025, 2026)).toEqual({
+      anoIni: 2025,
+      anoFim: 2025,
+    });
+  });
+
+  it("uses a non-Brasil dedicated base coverage year instead of the calendar year", () => {
+    const expChileLatestAvailableYear = 2024;
+    expect(resolveDefaultEvolutionYearRange(
+      null,
+      null,
+      expChileLatestAvailableYear,
+      2026,
+    )).toEqual({
+      anoIni: 2022,
+      anoFim: 2024,
+    });
+  });
+
+  it("ends a no-period Global evolution at the latest covered source year", () => {
+    expect(buildGlobalTimeSeriesPeriod(
+      {},
+      { source: "global", direcao: "importacao" },
+      2024,
+    )).toMatchObject({
+      anoIni: 2022,
+      anoFim: 2024,
+    });
+  });
+
+  it("keeps a metric-only response on the validated producer scope", () => {
+    const previous: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: [
+        { dim: "pais_origem", val: "FRANÇA" },
+        { dim: "tipo", val: "BRANCO" },
+      ],
+      rank_by: "volume",
+      ano: 2025,
+      top_n: 10,
+    };
+    const merged = mergeMarketQueryIntentWithPrevious({
+      action: "ranking",
+      dimension: "produtor",
+      dimensions: ["produtor", "rotulo", "distribuidor"],
+      filters: previous.filters,
+      rank_by: "value",
+    }, previous, "e em share por valor", "market_brasil_imports");
+    const validation = validateMarketQueryIntent(merged, "market_brasil_imports");
+    expect(validation).toMatchObject({
+      status: "ready",
+      intent: {
+        dimensions: ["produtor"],
+        rank_by: "value",
+        ano: 2025,
+      },
+    });
+    if (validation.status !== "ready") return;
+
+    const answer = formatGenericResult([
+      { entity: "ZENITH", share_pct: 2.5, avg_price_c9l: 30.5 },
+    ], validation.intent.dimension, validation.intent.rank_by);
+    expect(answer).toContain("ZENITH");
+    expect(answer).toContain("2.5% do faturamento (valor FOB)");
+    expect(answer).not.toMatch(/rótulos|distribuidores/i);
+  });
+
   it("normalizes Reservado Cyt to the label spelling stored in Brasil Importação", () => {
     expect(normalizeBrasilImportsLabelAlias("Reservado Cyt")).toBe("CYT Reservado");
     expect(normalizeBrasilImportsLabelAlias("CYT Reservado")).toBe("CYT Reservado");

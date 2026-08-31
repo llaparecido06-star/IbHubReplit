@@ -657,6 +657,16 @@ function inferredContinuationQuestion(question: string): boolean {
   return /^(?:e|and|y|et)\b|^(?:tamb[eé]m|tambien|also|aussi|anche)\b/i.test(question.trim());
 }
 
+function inferredFilterOnlyQuestion(question: string): boolean {
+  const normalized = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim()
+    .replace(/[?.!]+$/g, "");
+  return /^(?:(?:e|and|y|et)\s+)?(?:filtr(?:ar|e)|restringir|filter(?: only)?|filtrar|filtrer|filtra)\b/.test(normalized);
+}
+
 /**
  * Temporal questions are handled by the tool loop rather than the exact
  * ranking path. Keep the last validated scope available to that loop only
@@ -698,7 +708,8 @@ function inferredNewRankingScope(
   previous: ValidatedRankingIntent,
   question: string,
 ): boolean {
-  if (raw.follow_up === true || inferredContinuationQuestion(question)) return false;
+  if (inferredContinuationQuestion(question) || inferredFilterOnlyQuestion(question)) return false;
+  if (raw.follow_up === true && !raw.dimension && !(raw.dimensions?.length)) return false;
   const filters = (raw.filters ?? []).filter(filter => filter.dim && filter.val?.trim());
   if (!filters.length) return false;
 
@@ -737,23 +748,57 @@ function serverParsedPeriodContinuation(
   if ((raw.unsupported_filters?.length ?? 0) > 0 || (raw.ambiguities?.length ?? 0) > 0) return null;
 
   return {
-    ...raw,
     action: "ranking",
-    dimension: raw.dimension || previous.dimension,
-    dimensions: raw.dimensions?.length
-      ? raw.dimensions
-      : raw.dimension ? [raw.dimension] : previousDimensions(previous),
-    filters: raw.filters ?? [],
-    rank_by: raw.rank_by ?? previous.rank_by,
+    dimension: previous.dimension,
+    dimensions: previousDimensions(previous),
+    filters: [],
+    rank_by: previous.rank_by,
     ano: Number(yearOnly[1]),
-    mes: raw.mes ?? null,
-    mes_fim: raw.mes_fim ?? null,
-    top_n: raw.top_n ?? previous.top_n,
+    mes: previous.mes ?? null,
+    mes_fim: previous.mes_fim ?? null,
+    top_n: previous.top_n,
     confidence: 1,
     ambiguities: [],
     unsupported_filters: [],
     clarification: null,
     follow_up: true,
+    clear_filters: false,
+    clear_period: false,
+    remove_filter_dimensions: [],
+  };
+}
+
+/**
+ * “Filtrar apenas origem França” changes the active filter set, not the
+ * ranking subject. Models commonly return the filtered dimension as the
+ * ranking dimension too, creating an artificial 100% circular ranking.
+ */
+function inferFilterOnlyRankingFollowUp(
+  raw: RawMarketQueryIntent,
+  previous: ValidatedRankingIntent,
+  question: string,
+): RawMarketQueryIntent | null {
+  if (!inferredFilterOnlyQuestion(question)) return null;
+  const filters = (raw.filters ?? []).filter(filter => filter.dim?.trim() && filter.val?.trim());
+  if (!filters.length) return null;
+  return {
+    action: "ranking",
+    dimension: previous.dimension,
+    dimensions: previousDimensions(previous),
+    filters,
+    rank_by: previous.rank_by,
+    ano: null,
+    mes: null,
+    mes_fim: null,
+    top_n: previous.top_n,
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    clarification: null,
+    follow_up: true,
+    clear_filters: false,
+    clear_period: false,
+    remove_filter_dimensions: [],
   };
 }
 
@@ -823,9 +868,9 @@ function inferMetricOnlyRankingFollowUp(
     .toLowerCase()
     .trim()
     .replace(/[?.!]+$/g, "");
-  const metric = /^(?:e\s+)?(?:em|por)\s+(?:volume|c9l|cx9l|caixas?\s+(?:de\s+)?9\s*litros?)$/.test(normalized)
+  const metric = /^(?:e\s+)?(?:(?:em|por)\s+)?(?:share|market\s+share|participacao)?\s*(?:em|por|de)?\s*(?:volume|c9l|cx9l|caixas?\s+(?:de\s+)?9\s*litros?)$/.test(normalized)
     ? "volume"
-    : /^(?:e\s+)?(?:em|por)\s+(?:valor|faturamento|fob|custo)$/.test(normalized)
+    : /^(?:e\s+)?(?:(?:em|por)\s+)?(?:share|market\s+share|participacao)?\s*(?:em|por|de)?\s*(?:valor|faturamento|fob|custo)$/.test(normalized)
       ? "value"
       : null;
   if (!metric) return null;
@@ -903,6 +948,7 @@ export function mergeMarketQueryIntentWithPrevious(
     return raw;
   }
 
+  const filterOnlyFollowUp = inferFilterOnlyRankingFollowUp(raw, previous, question);
   const metricOnlyFollowUp = inferMetricOnlyRankingFollowUp(previous, question);
   const parsedContinuation = serverParsedPeriodContinuation(raw, previous, question);
   const producerLabelsFollowUp = inferBrasilImportsProducerLabelsFollowUp(previous, question, tableName);
@@ -926,14 +972,15 @@ export function mergeMarketQueryIntentWithPrevious(
       follow_up: true,
     }
     : null;
-  const effectiveRaw = metricOnlyFollowUp
+  const effectiveRaw = filterOnlyFollowUp
+    ?? metricOnlyFollowUp
     ?? parsedContinuation
     ?? producerLabelsFollowUp
     ?? sameScopeProducerFollowUp
     ?? repairedCircularFollowUp
     ?? raw;
   if (effectiveRaw.action !== "ranking" || inferredExplicitNewScope(question)) return effectiveRaw;
-  if (inferredNewRankingScope(effectiveRaw, previous, question)) {
+  if (!producerLabelsFollowUp && inferredNewRankingScope(effectiveRaw, previous, question)) {
     return { ...effectiveRaw, clear_filters: true };
   }
 

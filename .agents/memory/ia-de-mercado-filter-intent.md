@@ -9,6 +9,10 @@ O servidor é a fonte de verdade para a intenção de rankings. Depois que um re
 
 Uma pergunta explícita com novo assunto e filtros próprios inicia um novo recorte, mesmo sem dizer “nova consulta”. Isso inclui consultas curtas que nomeiam dimensões ou atributos, como “marcas, branco, chablis”. Perguntas curtas de continuação, inclusive apenas um novo ano, “E da Espanha?” ou uma troca de cor como “apenas tintos”, devem reutilizar dimensão, filtros e demais parâmetros já validados; a troca de cor substitui somente o filtro de tipo. Linguagem explícita para limpar filtros, período ou remover uma dimensão continua tendo precedência.
 
+Comandos que só alteram estado têm precedência sobre a interpretação do modelo: “filtrar apenas …” muda somente os filtros; um ano isolado muda somente o período; “share por valor/volume” muda somente a métrica. Campos extras sugeridos pelo modelo nessas transições devem ser descartados.
+
+Evolução sem período explícito usa os três anos mais recentes disponíveis na base, encerrando no último ano coberto pela fonte (não necessariamente no ano civil atual).
+
 Uma continuação curta que pede “país(es) de origem” troca a dimensão do ranking para `pais_origem`. Ela mantém o recorte por produto, tipo, produtor, região e período, mas remove um `pais_origem` herdado: agrupar por país enquanto se filtra por um único país é uma consulta circular.
 
 Ano e meses são propriedades do período da intenção, não dimensões de filtro da RPC. Se o interpretador estruturado os devolver como filtros, o servidor deve convertê-los antes da validação; rejeitá-los como filtros torna um recorte temporal válido inutilizável.

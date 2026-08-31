@@ -731,6 +731,66 @@ describe("validateMarketQueryIntent", () => {
     });
   });
 
+  it("treats share por valor as a metric-only transition", () => {
+    const previous: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: [
+        { dim: "pais_origem", val: "FRANÇA" },
+        { dim: "tipo", val: "BRANCO" },
+      ],
+      rank_by: "volume",
+      ano: 2025,
+      top_n: 10,
+    };
+    const merged = mergeMarketQueryIntentWithPrevious(
+      ranking({
+        dimension: "produtor",
+        dimensions: ["produtor", "rotulo", "distribuidor"],
+        filters: previous.filters,
+        rank_by: "value",
+      }),
+      previous,
+      "e em share por valor",
+      "market_brasil_imports",
+    );
+
+    expect(merged).toMatchObject({
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: previous.filters,
+      rank_by: "value",
+      ano: 2025,
+    });
+  });
+
+  it("treats share por volume as a metric-only transition", () => {
+    const previous: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: [{ dim: "pais_origem", val: "FRANÇA" }],
+      rank_by: "value",
+      ano: 2025,
+      top_n: 10,
+    };
+    const merged = mergeMarketQueryIntentWithPrevious(
+      ranking({ dimension: "rotulo", dimensions: ["rotulo", "distribuidor"], rank_by: "volume" }),
+      previous,
+      "por volume",
+      "market_brasil_imports",
+    );
+
+    expect(merged).toMatchObject({
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: previous.filters,
+      rank_by: "volume",
+      ano: 2025,
+    });
+  });
+
   it("recovers from a circular model response instead of interrupting the established chat scope", () => {
     const previous: ValidatedRankingIntent = {
       action: "ranking",
@@ -1211,6 +1271,86 @@ describe("deterministic follow-up merging", () => {
     });
   });
 
+  it("applies a filter-only transition without ranking the filtered origin", () => {
+    const whiteWineScope: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: [{ dim: "tipo", val: "BRANCO" }],
+      rank_by: "value",
+      ano: 2025,
+      top_n: 10,
+    };
+    const merged = mergeMarketQueryIntentWithPrevious(
+      ranking({
+        dimension: "pais_origem",
+        dimensions: ["pais_origem"],
+        filters: [{ dim: "pais_origem", val: "FRANÇA" }],
+        ano: 2024,
+      }),
+      whiteWineScope,
+      "filtrar apenas origem França",
+      "market_brasil_imports",
+    );
+    const result = validateMarketQueryIntent(merged, "market_brasil_imports");
+
+    expect(result).toMatchObject({
+      status: "ready",
+      intent: {
+        dimension: "produtor",
+        dimensions: ["produtor"],
+        filters: [
+          { dim: "tipo", val: "BRANCO" },
+          { dim: "pais_origem", val: "FRANÇA" },
+        ],
+        ano: 2025,
+        rank_by: "value",
+      },
+    });
+  });
+
+  it("ignores model mutators that conflict with a filter-only transition", () => {
+    const whiteWineScope: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "produtor",
+      filters: [{ dim: "tipo", val: "BRANCO" }],
+      rank_by: "volume",
+      ano: 2025,
+      top_n: 10,
+      preco_min_usd: 30,
+      preco_max_usd: 50,
+    };
+    const merged = mergeMarketQueryIntentWithPrevious(
+      ranking({
+        dimension: "pais_origem",
+        filters: [{ dim: "pais_origem", val: "FRANÇA" }],
+        clear_filters: true,
+        clear_period: true,
+        remove_filter_dimensions: ["tipo"],
+        preco_min_usd: 1,
+        preco_max_usd: 2,
+      }),
+      whiteWineScope,
+      "filtrar apenas origem França",
+      "market_brasil_imports",
+    );
+
+    expect(merged).toMatchObject({
+      dimension: "produtor",
+      filters: [
+        { dim: "tipo", val: "BRANCO" },
+        { dim: "pais_origem", val: "FRANÇA" },
+      ],
+      rank_by: "volume",
+      ano: 2025,
+      preco_min_usd: 30,
+      preco_max_usd: 50,
+      clear_filters: false,
+      clear_period: false,
+      remove_filter_dimensions: [],
+    });
+  });
+
   it("preserves every filter when a follow-up changes only the period", () => {
     const merged = mergeMarketQueryIntentWithPrevious({
       action: "other",
@@ -1418,6 +1558,125 @@ describe("deterministic follow-up merging", () => {
         filters: previousMulti.filters,
         ano: 2025,
       },
+    });
+  });
+
+  it("changes only the period even when the model repeats unrelated dimensions and filters", () => {
+    const previousProducerScope: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: [
+        { dim: "pais_origem", val: "FRANÇA" },
+        { dim: "tipo", val: "BRANCO" },
+      ],
+      rank_by: "volume",
+      ano: 2024,
+      top_n: 10,
+    };
+    const merged = mergeMarketQueryIntentWithPrevious(
+      ranking({
+        dimension: "rotulo",
+        dimensions: ["rotulo", "distribuidor"],
+        filters: [{ dim: "distribuidor", val: "World Wine" }],
+        rank_by: "value",
+        ano: 2025,
+      }),
+      previousProducerScope,
+      "e 2025",
+      "market_brasil_imports",
+    );
+
+    expect(merged).toMatchObject({
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: previousProducerScope.filters,
+      rank_by: "volume",
+      ano: 2025,
+    });
+  });
+
+  it("ignores model mutators that conflict with a year-only transition", () => {
+    const previousMonthly: ValidatedRankingIntent = {
+      ...previous,
+      mes: 2,
+      mes_fim: 4,
+    };
+    const merged = mergeMarketQueryIntentWithPrevious(
+      ranking({
+        dimension: "distribuidor",
+        filters: [{ dim: "distribuidor", val: "World Wine" }],
+        ano: 2025,
+        mes: 8,
+        mes_fim: 11,
+        top_n: 3,
+        rank_by: "value",
+        clear_filters: true,
+        clear_period: true,
+        remove_filter_dimensions: ["pais_origem", "tipo"],
+        preco_min_usd: 1,
+        preco_max_usd: 2,
+      }),
+      previousMonthly,
+      "e 2025",
+      "market_brasil_imports",
+    );
+
+    expect(merged).toMatchObject({
+      dimension: previousMonthly.dimension,
+      filters: previousMonthly.filters,
+      rank_by: previousMonthly.rank_by,
+      ano: 2025,
+      mes: 2,
+      mes_fim: 4,
+      top_n: previousMonthly.top_n,
+      preco_min_usd: previousMonthly.preco_min_usd,
+      preco_max_usd: previousMonthly.preco_max_usd,
+      clear_filters: false,
+      clear_period: false,
+      remove_filter_dimensions: [],
+    });
+  });
+
+  it("does not mistake an explicit apenas distributor ranking for a filter command", () => {
+    const merged = mergeMarketQueryIntentWithPrevious(
+      ranking({
+        dimension: "distribuidor",
+        dimensions: ["distribuidor"],
+        filters: [{ dim: "pais_origem", val: "FRANÇA" }],
+        follow_up: true,
+      }),
+      previous,
+      "Apenas os principais distribuidores da França",
+      "market_brasil_imports",
+    );
+
+    expect(merged).toMatchObject({
+      dimension: "distribuidor",
+      dimensions: ["distribuidor"],
+      filters: [{ dim: "pais_origem", val: "FRANÇA" }],
+      clear_filters: true,
+    });
+  });
+
+  it("starts a new explicit distributor question even when the model marks it as a follow-up", () => {
+    const merged = mergeMarketQueryIntentWithPrevious(
+      ranking({
+        dimension: "distribuidor",
+        dimensions: ["distribuidor"],
+        filters: [{ dim: "produtor", val: "ZENITH" }],
+        follow_up: true,
+      }),
+      previous,
+      "Qual é o distribuidor do produtor ZENITH?",
+      "market_brasil_imports",
+    );
+
+    expect(merged).toMatchObject({
+      dimension: "distribuidor",
+      dimensions: ["distribuidor"],
+      filters: [{ dim: "produtor", val: "ZENITH" }],
+      clear_filters: true,
     });
   });
 
