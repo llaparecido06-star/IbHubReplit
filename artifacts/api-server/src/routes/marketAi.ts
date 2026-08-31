@@ -1611,15 +1611,28 @@ function looksLikeRankingQuestion(question: string): boolean {
   return /\b(top|ranking|principais?|lider(?:a|es)?|maiores?|mais\s+(?:importad|exportad|vendid)|market\s*share|participa[cç][aã]o|cuota|classement|classifica)\b/i.test(question);
 }
 
-async function interpretMarketQuery(
+type MarketIntentCompletionResponse = Pick<OpenAI.Chat.ChatCompletion, "choices">;
+
+export type MarketIntentCompletion = (
+  request: OpenAI.Chat.ChatCompletionCreateParamsNonStreaming,
+) => PromiseLike<MarketIntentCompletionResponse>;
+
+/**
+ * Runs the production structured-intent prompt through an injectable model
+ * completion. Tests and offline evaluations can swap model versions while
+ * keeping the question corpus and synthetic evidence fixed.
+ */
+export async function interpretMarketQueryWithCompletion(
+  createCompletion: MarketIntentCompletion,
   question: string,
   history: OpenAI.Chat.ChatCompletionMessageParam[],
   tableName: string,
   lang: string,
+  model = "gpt-4o-mini",
 ): Promise<RawMarketQueryIntent> {
   const transcript = intentHistoryTranscript(history);
-  const completion = await openai.chat.completions.create({
-    model: "gpt-4o-mini",
+  const completion = await createCompletion({
+    model,
     messages: [
       { role: "system", content: buildIntentInterpreterPrompt(tableName, lang) },
       {
@@ -1636,6 +1649,21 @@ async function interpretMarketQuery(
   const toolCall = completion.choices[0]?.message.tool_calls?.[0] as any;
   if (!toolCall?.function?.arguments) throw new Error("intent tool returned no structured arguments");
   return JSON.parse(toolCall.function.arguments) as RawMarketQueryIntent;
+}
+
+async function interpretMarketQuery(
+  question: string,
+  history: OpenAI.Chat.ChatCompletionMessageParam[],
+  tableName: string,
+  lang: string,
+): Promise<RawMarketQueryIntent> {
+  return interpretMarketQueryWithCompletion(
+    request => openai.chat.completions.create(request),
+    question,
+    history,
+    tableName,
+    lang,
+  );
 }
 
 // ── Tool Definitions ──────────────────────────────────────────────────────────
@@ -2920,23 +2948,12 @@ async function queryDedicatedTimeSeries(
     const comparisonLabel = sameYtdWindow
       ? `${current.ano} vs. ${previous.ano} (jan–${monthLabels[current.ytdMonthEnd! - 1]})`
       : `${current.ano} vs. ${previous.ano}`;
-    const valueGrowth = calculateExactGrowth(
+    const growthLine = formatMarketEvolutionGrowthLine(
       { total_fob: previous.fob, total_cx9l: previous.volume },
       { total_fob: current.fob, total_cx9l: current.volume },
-      "value",
+      comparisonLabel,
     );
-    const volumeGrowth = calculateExactGrowth(
-      { total_fob: previous.fob, total_cx9l: previous.volume },
-      { total_fob: current.fob, total_cx9l: current.volume },
-      "volume",
-    );
-    const growthParts = [
-      valueGrowth != null ? `valor FOB ${valueGrowth >= 0 ? "+" : ""}${valueGrowth.toFixed(1)}%` : null,
-      volumeGrowth != null ? `volume C9L ${volumeGrowth >= 0 ? "+" : ""}${volumeGrowth.toFixed(1)}%` : null,
-    ].filter((part): part is string => Boolean(part));
-    if (growthParts.length) {
-      growthLines.push(`• ${comparisonLabel}: ${growthParts.join("; ")}`);
-    }
+    if (growthLine) growthLines.push(growthLine);
 
     // Shares are comparable only for entities present in both returned
     // periods. This avoids calling an entity absent from a top-N result a
@@ -3634,6 +3651,23 @@ export function calculateExactGrowth(
   const currentValue = Number(metric === "volume" ? current.total_cx9l : current.total_fob);
   if (!Number.isFinite(previousValue) || !Number.isFinite(currentValue) || previousValue <= 0) return null;
   return (currentValue / previousValue - 1) * 100;
+}
+
+/** Formats the exact source-total growth line used by time-series answers. */
+export function formatMarketEvolutionGrowthLine(
+  previous: { total_fob?: unknown; total_cx9l?: unknown },
+  current: { total_fob?: unknown; total_cx9l?: unknown },
+  comparisonLabel: string,
+): string | null {
+  const valueGrowth = calculateExactGrowth(previous, current, "value");
+  const volumeGrowth = calculateExactGrowth(previous, current, "volume");
+  const growthParts = [
+    valueGrowth != null ? `valor FOB ${valueGrowth >= 0 ? "+" : ""}${valueGrowth.toFixed(1)}%` : null,
+    volumeGrowth != null ? `volume C9L ${volumeGrowth >= 0 ? "+" : ""}${volumeGrowth.toFixed(1)}%` : null,
+  ].filter((part): part is string => Boolean(part));
+  return growthParts.length
+    ? `• ${comparisonLabel}: ${growthParts.join("; ")}`
+    : null;
 }
 
 /** Percentage change between two already calculated annual average prices. */
