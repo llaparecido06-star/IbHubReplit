@@ -61,3 +61,4 @@
 - [Ciclo de vida de conexões](connection-lifecycle-monotonicity.md) — solicitações repetidas nunca podem rebaixar uma conexão já aceita para pendente.
 - [Paridade de políticas multilíngues](multilingual-policy-parity.md) — valide equivalência semântica entre idiomas e plataformas; adicionar chaves não corrige traduções antigas ou resumidas.
 - [Respostas ancoradas da IA de Mercado](market-ai-grounded-responses.md) — após consultar dados, só o texto formatado pelo servidor pode chegar ao usuário; síntese livre não é confiável.
+- [Expo web preview 404](expo-web-preview-404.md) — o preview web do ibhub pode ficar em branco por 404 do bundle Metro; isso bloqueia testes de interface web/mobile-web.

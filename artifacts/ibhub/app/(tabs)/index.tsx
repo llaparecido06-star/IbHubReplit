@@ -882,6 +882,7 @@ export default function FeedScreen() {
       let uploadedPdfName: string | null = null;
       if (postVideoUri) {
         uploadedVideoUrl = await API.uploadPostVideo(postVideoUri, user.id);
+        if (!uploadedVideoUrl) throw new Error("Post video upload failed");
       } else if (postPdfUri) {
         const pdfResult = await API.uploadPostPdf(postPdfUri, user.id);
         if (pdfResult) { uploadedPdfUrl = pdfResult.url; uploadedPdfName = pdfResult.name; }

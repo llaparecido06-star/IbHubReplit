@@ -241,6 +241,9 @@ export default function CreatePostScreen() {
       }
       if (videoUri && mode === "normal") {
         uploadedVideoUrl = await uploadPostVideo(videoUri, user.id);
+        if (!uploadedVideoUrl) {
+          throw new Error("Post video upload failed");
+        }
       }
       const hashtags = mode === "degustacao"
         ? ["degustação", "vinho", ...(selectedHashtags)]
