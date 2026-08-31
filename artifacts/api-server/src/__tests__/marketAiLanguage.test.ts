@@ -23,7 +23,7 @@ import {
   resolveUserLang,
   buildSystemPrompt360,
   buildIdeal360SystemMessage,
-  buildValidatedRankingSynthesisMessages,
+  selectGroundedMarketAnswer,
   buildSystemPromptRetail,
   buildGlobalSystemPrompt,
   buildDedicatedCountrySystemPrompt,
@@ -564,30 +564,31 @@ describe("Mode 1 — buildSystemPrompt360 (Ideal 360°)", () => {
   });
 });
 
-describe("Validated ranking synthesis", () => {
-  it("binds a multi-dimension answer to every executed filter and exact result", () => {
-    const messages = buildValidatedRankingSynthesisMessages(
-      "PROMPT BASE",
-      "🔎 **Entendimento validado:** ranking por tipo e país de origem.",
+describe("Grounded market answers", () => {
+  it("discards model prose and preserves every server-formatted result", () => {
+    const answer = selectGroundedMarketAnswer(
+      "Concha y Toro tem 99% e não há registros.",
       [
-        { dimension: "tipo", filters: [{ dim: "pais_origem", val: "Portugal" }], ano: 2025 },
-        { dimension: "pais_origem", filters: [{ dim: "tipo", val: "TINTO" }], ano: 2025 },
+        "## 1. tipo\n1. TINTO — 10 CX9L",
+        "## 2. pais_origem\n1. Portugal — 10 CX9L",
       ],
-      "## 1. tipo\n1. TINTO — 10 CX9L\n\n## 2. pais_origem\n1. Portugal — 10 CX9L",
-      [{ role: "assistant", content: "Histórico seguro" }],
-      "Compare os dois rankings.",
+      "🔎 **Entendimento validado:** ranking por tipo e país de origem.",
     );
 
-    const system = String(messages[0].content);
-    expect(system).toContain("ESCOPO VALIDADO");
-    expect(system).toContain('"dimension":"tipo"');
-    expect(system).toContain('"dimension":"pais_origem"');
-    expect(system).toContain('"pais_origem","val":"Portugal"');
-    expect(system).toContain('"tipo","val":"TINTO"');
-    expect(system).toContain("## 1. tipo");
-    expect(system).toContain("## 2. pais_origem");
-    expect(system).toContain("não consulte novas ferramentas");
-    expect(messages.at(-1)).toMatchObject({ role: "user", content: "Compare os dois rankings." });
+    expect(answer).toContain("Entendimento validado");
+    expect(answer).toContain("## 1. tipo");
+    expect(answer).toContain("## 2. pais_origem");
+    expect(answer).toContain("Portugal — 10 CX9L");
+    expect(answer).not.toContain("Concha y Toro");
+    expect(answer).not.toContain("99%");
+    expect(answer).not.toContain("não há registros");
+  });
+
+  it("keeps model prose only when no database tool was used", () => {
+    expect(selectGroundedMarketAnswer(
+      "Preciso que você escolha uma dimensão.",
+      null,
+    )).toBe("Preciso que você escolha uma dimensão.");
   });
 });
 

@@ -101,34 +101,6 @@ const AGGREGATES_RPC: Record<string, string> = {
 };
 import { logger } from "../lib/logger.js";
 
-class MarketAiOperationTimeoutError extends Error {
-  constructor(operation: string, timeoutMs: number) {
-    super(`${operation} exceeded ${timeoutMs}ms`);
-    this.name = "MarketAiOperationTimeoutError";
-  }
-}
-
-async function withMarketAiOperationTimeout<T>(
-  operation: Promise<T>,
-  operationName: string,
-  timeoutMs: number,
-): Promise<T> {
-  let timeout: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      operation,
-      new Promise<never>((_, reject) => {
-        timeout = setTimeout(
-          () => reject(new MarketAiOperationTimeoutError(operationName, timeoutMs)),
-          timeoutMs,
-        );
-      }),
-    ]);
-  } finally {
-    if (timeout) clearTimeout(timeout);
-  }
-}
-
 const router: IRouter = Router();
 
 const supabaseAdmin = createClient(
@@ -1514,35 +1486,25 @@ export function buildIdeal360SystemMessage(context: string, lang = "pt"): string
 }
 
 /**
- * Binds a validated ranking answer to the server-executed payload. The
- * synthesis call intentionally has no tools: a second autonomous query could
- * omit filters, fetch a different period, or replace exact totals with an
- * estimate.
+ * Once a database tool was used, only server-formatted tool output may reach
+ * the user. Model prose is intentionally discarded because instructions alone
+ * cannot prevent invented entities, changed numbers, or false "no data" claims.
  */
-export function buildValidatedRankingSynthesisMessages(
-  systemPrompt: string,
-  exactScope: string,
-  executedArgs: unknown[],
-  exactToolResult: string,
-  history: OpenAI.Chat.ChatCompletionMessageParam[],
-  question: string,
-): OpenAI.Chat.ChatCompletionMessageParam[] {
-  return [
-    {
-      role: "system",
-      content: `${systemPrompt}
+export function selectGroundedMarketAnswer(
+  modelAnswer: string,
+  toolResults: string[] | null,
+  validatedScope = "",
+): string {
+  if (toolResults === null) return modelAnswer;
 
-RESULTADO VINCULADO À CONSULTA VALIDADA — use exclusivamente os dados abaixo para responder.
-ESCOPO VALIDADO (não altere): ${exactScope}
-ARGUMENTOS EXECUTADOS (não altere): ${JSON.stringify(executedArgs)}
-RESULTADO EXATO RETORNADO PELO SERVIDOR (não estime, não recalcule, não consulte novas ferramentas):
-${exactToolResult}
-
-Redija uma resposta clara usando todos os resultados solicitados. Não omita dimensões, filtros, períodos, valores ou volumes retornados. Se algum resultado indicar indisponibilidade, informe isso sem estimar.`,
-    },
-    ...history,
-    { role: "user", content: question },
-  ];
+  const normalizedResults = toolResults
+    .map(result => result.trim())
+    .filter(Boolean);
+  const groundedBody = normalizedResults.length
+    ? normalizedResults.join("\n\n")
+    : emptyResultMsg();
+  const scope = validatedScope.trim();
+  return scope ? `${scope}\n\n${groundedBody}` : groundedBody;
 }
 
 const MARKET_INTENT_TOOL: OpenAI.Chat.ChatCompletionTool = {
@@ -2882,6 +2844,9 @@ async function queryDedicatedTimeSeries(
 
   const nameOf = (r: any) => String(r.entity ?? "?");
   const lines: string[] = [];
+  const shareDenominator = args.rank_by === "volume"
+    ? "volume total (C9L)"
+    : "faturamento total (valor FOB)";
   const monthLabels = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
   const formatUsd = (value: number) => value >= 1_000_000
     ? `US$ ${(value / 1_000_000).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} mi`
@@ -2900,15 +2865,16 @@ async function queryDedicatedTimeSeries(
     const items = shown.map(r =>
       `• ${nameOf(r)}: ${Number(r.share_pct ?? 0).toFixed(1)}% share${r.avg_price_c9l != null ? `, preço médio US$ ${Number(r.avg_price_c9l).toFixed(1)}/cx9L` : ""}`
     );
+    const ranking = items.length
+      ? items.join("\n")
+      : `• A entidade solicitada não apareceu entre as ${rows.length} posições retornadas para este período. Isso não comprova ausência de dados fora do ranking consultado.`;
     const totals = requestTotals
       ? `\n• Valor ${getTradePriceInfo(tableName)?.metric ?? "FOB"}: ${formatUsd(fob)}\n• Volume: ${volume.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} C9L`
       : "";
-    lines.push(`**${periodLabel}**${overall ? ` (preço médio geral: US$ ${overall}/cx9L)` : ""}:${totals}\n${items.join("\n")}`);
+    lines.push(`**${periodLabel}**${overall ? ` (preço médio geral: US$ ${overall}/cx9L)` : ""}:${totals}\n**Denominador do share: ${shareDenominator} no recorte e período acima.**\n${ranking}`);
   }
-  const nota = entities.length && perPeriod.some(periodRow => periodRow.rows.length && !periodRow.rows.some(r => entities.some(e => nameOf(r).toLowerCase().includes(e))))
-    ? "\n(Entidades pedidas fora do top do ano não aparecem — informe isso se faltar alguma.)" : "";
   const notaFiltro = scopeFilters.length
-    ? `\n(⚠️ Recorte filtrado por ${scopeFilters.map(filter => `${filter.dim}="${filter.val}"`).join(", ")} — os share% são relativos a esse recorte, NÃO ao mercado total. Deixe isso claro ao usuário.)`
+    ? `\n(⚠️ Recorte filtrado por ${scopeFilters.map(filter => `${filter.dim}="${filter.val}"`).join(", ")} — os share% são relativos a esse recorte, não ao mercado total.)`
     : "";
   const annualPeriods = perPeriod.filter(periodRow => periodRow.mes == null);
   const growthLines: string[] = [];
@@ -3040,7 +3006,7 @@ async function queryDedicatedTimeSeries(
   const dimensionAnalysisBlock = dimensionAnalysisLines.length
     ? `\n\n**Detalhamento por ${dim} — share, volume e preço:**\n${dimensionAnalysisLines.join("\n")}`
     : "";
-  return `${heading}\n${lines.join("\n\n")}${growthBlock}${shareChangeBlock}${dimensionAnalysisBlock}${nota}${notaFiltro}`;
+  return `${heading}\n${lines.join("\n\n")}${growthBlock}${shareChangeBlock}${dimensionAnalysisBlock}${notaFiltro}`;
 }
 
 /**
@@ -4201,7 +4167,9 @@ async function queryRetailStats(args: any): Promise<string> {
   const rows2 = sorted2.map((r, i) =>
     `${i + 1}. ${formatEntity(r.name)} — preço médio R$ ${r.precoMedio.toFixed(2)} | ${r.shareReceita.toFixed(1)}% valor | ${r.shareVolume.toFixed(1)}% vol`
   );
-  return `**Ranking retail por ${groupBy} (ordenado por ${orderLabel2}):**\n${rows2.join("\n")}`;
+  return `**Ranking retail por ${groupBy} (ordenado por ${orderLabel2}):**\n` +
+    `**Denominadores: faturamento dos registros elegíveis do recorte para % valor; garrafas dos registros elegíveis do recorte para % vol. Registros sem preço/volume válido e entidades genéricas não entram na base.**\n` +
+    rows2.join("\n");
 }
 
 /** @internal exported for unit tests and to keep normal and price paths in lockstep. */
@@ -4618,6 +4586,9 @@ async function queryScopedGlobalTimeSeries(
   }
   if (periods.every(period => period.rows.length === 0)) return emptyResultMsg();
   const requestedMetric: "value" | "volume" = args.metric === "volume" ? "volume" : "value";
+  const shareDenominator = args.rank_by === "volume"
+    ? "volume total (C9L)"
+    : "faturamento total (valor FOB)";
   const lines = periods.map(({ ano, rows, fob, volume }) => {
     const shown = entities.length
       ? rows.filter(row => entities.some(entity => String(row.entity ?? "").toLowerCase().includes(entity)))
@@ -4628,11 +4599,13 @@ async function queryScopedGlobalTimeSeries(
           row.avg_price_c9l != null ? `, preço médio US$ ${Number(row.avg_price_c9l).toFixed(1)}/cx9L` : ""
         }`
       ).join("\n")
-      : "sem registros.";
+      : rows.length
+        ? `A entidade solicitada não apareceu entre as ${rows.length} posições retornadas para este período. Isso não comprova ausência de dados fora do ranking consultado.`
+        : "Sem registros para o recorte e período consultados.";
     const totals = requestTotals || requestGrowth
       ? `\n${formatGlobalAbsoluteTotals(fob, volume)}`
       : "";
-    return `**${ano}:**${totals}\n${ranking}`;
+    return `**${ano}:**${totals}\n**Denominador do share: ${shareDenominator} no recorte e período acima.**\n${ranking}`;
   });
   const growthLines: string[] = [];
   if (requestGrowth && periods.length > 1) {
@@ -4914,7 +4887,7 @@ export function formatParetoResult(rows: any[], tableName: string, rankBy: unkno
     return `${i + 1}. ${entity}${share ? ` — ${share} ${shareLabel}` : ""}${price ? ` | ${price}` : ""}`;
   });
 
-  return `**Participação ${shareLabel}:**\n${lines.join("\n")}`;
+  return `**Participação ${shareLabel}:**\n**Denominador: total ${shareLabel} no recorte consultado.**\n${lines.join("\n")}`;
 }
 
 function formatBrasilImportsContinent(value: string): string {
@@ -4993,12 +4966,12 @@ export function formatGenericResult(rows: any[], dimension: string, rankBy: unkn
   const shown = Math.min(validRows.length, 20);
   // Se a maioria das linhas não tem nome, a dimensão não está preenchida na base
   if (unlabeled >= Math.ceil(shown / 2)) {
-    return `⚠️ A dimensão "${dimension}" não está preenchida para metade ou mais dos registros retornados — os nomes reais não estão disponíveis. Informe isso ao usuário e NÃO invente nomes para as posições. Dados (posições sem nome = registros sem especificação):\n${lines.join("\n")}`;
+    return `⚠️ A dimensão "${dimension}" não está preenchida para metade ou mais dos registros retornados — os nomes reais não estão disponíveis. As posições sem nome aparecem como registros sem especificação; nenhum nome foi estimado.\n**Denominador: total ${shareLabel} no recorte consultado.**\n${lines.join("\n")}`;
   }
   const note = unlabeled > 0
     ? `\n(Posições "Outros" = registros sem especificação na base — não invente nomes para elas.)`
     : "";
-  return `**${dimension} — participação ${shareLabel}:**\n${lines.join("\n")}${note}`;
+  return `**${dimension} — participação ${shareLabel}:**\n**Denominador: total ${shareLabel} no recorte consultado.**\n${lines.join("\n")}${note}`;
 }
 
 // Returns true when every entity in an RPC result is a purely-numeric customs
@@ -5019,14 +4992,12 @@ function allNumericCodes(rows: any[]): boolean {
 // Instruem explicitamente o modelo a NÃO inventar números quando não há dado.
 function toolFailureMsg(detail: string): string {
   logger.warn({ detail }, "marketAi: tool failure returned to model");
-  return `⚠️ FALHA NA CONSULTA. Este dado NÃO está disponível agora. ` +
-    `Informe ao usuário, em uma frase, que não foi possível consultar esse dado no momento e sugira tentar novamente ou reformular. ` +
-    `É PROIBIDO apresentar números, percentuais, rankings ou nomes de marcas/regiões/rótulos de memória — qualquer valor que não veio de uma ferramenta nesta conversa é invenção.`;
+  return `⚠️ FALHA NA CONSULTA. Não foi possível consultar esse dado no momento. ` +
+    `Nenhum número, percentual, ranking ou nome foi estimado. Tente novamente ou reformule a pergunta.`;
 }
 
 function emptyResultMsg(): string {
-  return `Sem dados para os filtros selecionados. Informe ao usuário que não há registros para esse recorte. ` +
-    `É PROIBIDO preencher a resposta com números ou nomes de memória — apresente apenas o que veio das ferramentas.`;
+  return `Sem dados para os filtros selecionados. Não há registros para esse recorte e nenhum número ou nome foi estimado.`;
 }
 
 function unavailableRetailProductSalesRankingMsg(): string {
@@ -5693,6 +5664,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     let aiAnswer        = "";
     let usedTools       = false;
     let toolReturnedData = false; // true only when ≥1 tool returned real data (not failures/empty)
+    const groundedToolResults: string[] = [];
     let finalSessionId  = session_id ?? null;
 
     // Modos sem a etapa estruturada de intenção continuam exigindo saldo antes
@@ -5800,17 +5772,15 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             return { role: "tool" as const, tool_call_id: tc.id, content: result };
           })
         );
+        groundedToolResults.push(...toolResults.map(result => result.content));
         msgs.push(...toolResults);
         round++;
       }
 
-    // Fallback: loop esgotou sem resposta de texto — forçar uma última geração sem ferramentas
-    if (!aiAnswer && usedTools) {
-      const fallback = await openai.chat.completions.create({
-        model: "gpt-4o-mini", messages: msgs, max_tokens: 1400, temperature: 0.2,
-      });
-      aiAnswer = fallback.choices[0].message.content ?? "Não consegui sintetizar uma resposta. Tente reformular a pergunta.";
-    }
+    aiAnswer = selectGroundedMarketAnswer(
+      aiAnswer,
+      usedTools ? groundedToolResults : null,
+    );
 
     // Sempre salvar sessão antes de retornar — garante histórico correto na próxima mensagem
     finalSessionId = await upsertSession(finalSessionId, userId, filtros);
@@ -5880,9 +5850,6 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
 
       let absoluteMetricsAllowedByQuery = false;
       if (globalValidatedIntent) {
-        const exactDimensions = globalValidatedIntent.dimensions?.length
-          ? globalValidatedIntent.dimensions
-          : [globalValidatedIntent.dimension];
         const exactToolArgs = buildValidatedToolArgsForEachDimension(
           globalValidatedIntent,
           "market_global",
@@ -5910,37 +5877,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         );
 
         const exactScope = formatIntentConfirmation(globalValidatedIntent, userLang);
-        const synthesisMessages = buildValidatedRankingSynthesisMessages(
-          globalSystemPrompt,
-          exactScope,
-          exactToolArgs,
-          toolResult,
-          history,
-          question,
-        );
-        try {
-          const completion = await withMarketAiOperationTimeout(
-            openai.chat.completions.create({
-              model: "gpt-4o-mini",
-              messages: synthesisMessages,
-              max_tokens: 1400,
-            }),
-            "market-ai global validated ranking synthesis",
-            15_000,
-          );
-          const generatedAnswer = completion.choices[0]?.message.content?.trimStart() ?? "";
-          const answerWithoutRepeatedScope = generatedAnswer.startsWith(exactScope)
-            ? generatedAnswer.slice(exactScope.length).trimStart()
-            : generatedAnswer;
-          aiAnswer = `${exactScope}\n\n${answerWithoutRepeatedScope}`;
-        } catch (err) {
-          if (!(err instanceof MarketAiOperationTimeoutError)) throw err;
-          logger.warn(
-            { err, dimensions: exactDimensions },
-            "global market-ai synthesis timed out; returning formatted ranking directly",
-          );
-          aiAnswer = `${exactScope}\n\n${toolResult}`;
-        }
+        aiAnswer = selectGroundedMarketAnswer("", [toolResult], exactScope);
       } else {
         let round = 0;
         const MAX_ROUNDS = 8;
@@ -5981,17 +5918,17 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
               return { role: "tool" as const, tool_call_id: tc.id, content: result };
             })
           );
+          groundedToolResults.push(...toolResults.map(result => result.content));
           msgs.push(...toolResults);
           round++;
         }
       }
 
-    // Fallback: loop esgotou sem resposta de texto — forçar uma última geração sem ferramentas
-    if (!aiAnswer && usedTools) {
-      const fallback = await openai.chat.completions.create({
-        model: "gpt-4o-mini", messages: msgs, max_tokens: 1400, temperature: 0.2,
-      });
-      aiAnswer = fallback.choices[0].message.content ?? "Não consegui sintetizar uma resposta. Tente reformular a pergunta.";
+    if (!globalValidatedIntent) {
+      aiAnswer = selectGroundedMarketAnswer(
+        aiAnswer,
+        usedTools ? groundedToolResults : null,
+      );
     }
 
     // Sempre salvar sessão antes de retornar — garante histórico correto na próxima mensagem
@@ -6386,46 +6323,10 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       const exactScope = denominationYearSeries
         ? `🔎 **Entendimento validado:** ${denominationVolumeSeries ? "volume importado" : "valor FOB importado"} por ano e crescimento, com ${exactIntent.filters.map(filter => `${filter.dim === "pais_origem" ? "país de origem" : filter.dim === "rotulo" ? "rótulo" : "sub-região"} = ${filter.val}`).join("; ")}.`
         : formatIntentConfirmation(exactIntent, userLang);
-      if (denominationYearSeries) {
-        // The totals and comparisons are already fully formatted from the
-        // database. Do not pass them through a model, which could round,
-        // omit the partial-year qualifier, or change a numeric value.
-        aiAnswer = `${exactScope}\n\n${toolResult}`;
-      } else {
-        const synthesisMessages = buildValidatedRankingSynthesisMessages(
-          systemPrompt,
-          exactScope,
-          exactToolArgs,
-          toolResult,
-          history,
-          question,
-        );
-        try {
-          // Exact rankings already have a validated scope and formatted source
-          // rows. Synthesis improves the explanation, but must never keep the
-          // user waiting until the browser cancels the request.
-          const completion = await withMarketAiOperationTimeout(
-            openai.chat.completions.create({
-              model:       "gpt-4o-mini",
-              messages:    synthesisMessages,
-              max_tokens:  1400,
-            }),
-            "market-ai exact ranking synthesis",
-            15_000,
-          );
-          const generatedAnswer = completion.choices[0]?.message.content?.trimStart() ?? "";
-          // The server adds the validated scope itself. Strip the occasional exact
-          // echo from the model so users do not see the same confirmation twice.
-          const answerWithoutRepeatedScope = generatedAnswer.startsWith(exactScope)
-            ? generatedAnswer.slice(exactScope.length).trimStart()
-            : generatedAnswer;
-          aiAnswer = `${exactScope}\n\n${answerWithoutRepeatedScope}`;
-        } catch (err) {
-          if (!(err instanceof MarketAiOperationTimeoutError)) throw err;
-          logger.warn({ err, tableName, dimensions: exactDimensions }, "market-ai synthesis timed out; returning formatted ranking directly");
-          aiAnswer = `${exactScope}\n\n${toolResult}`;
-        }
-      }
+      // The result is already fully formatted from validated database rows.
+      // Do not pass it through a model, which could invent an entity, change a
+      // number, omit a qualifier, or contradict a non-empty query.
+      aiAnswer = selectGroundedMarketAnswer("", [toolResult], exactScope);
     } else {
       // Tool loop (up to 4 rounds) for non-ranking analyses.
       let round = 0;
@@ -6470,17 +6371,17 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             return { role: "tool" as const, tool_call_id: tc.id, content: result };
           })
         );
+        groundedToolResults.push(...toolResults.map(result => result.content));
         msgs.push(...toolResults);
         round++;
       }
     }
 
-    // Fallback: loop esgotou sem resposta de texto — forçar uma última geração sem ferramentas
-    if (!aiAnswer && usedTools) {
-      const fallback = await openai.chat.completions.create({
-        model: "gpt-4o-mini", messages: msgs, max_tokens: 1400, temperature: 0.2,
-      });
-      aiAnswer = fallback.choices[0].message.content ?? "Não consegui sintetizar uma resposta. Tente reformular a pergunta.";
+    if (!exactIntent && !isBrasilImportsAveragePriceSeries) {
+      aiAnswer = selectGroundedMarketAnswer(
+        aiAnswer,
+        usedTools ? groundedToolResults : null,
+      );
     }
 
     // Sempre salvar sessão antes de retornar — garante histórico correto na próxima mensagem

@@ -40,6 +40,7 @@ describe("market AI ranking metric labels", () => {
     const result = formatGenericResult(rows, "rotulo", "value");
 
     expect(result).toContain("participação do faturamento (valor FOB)");
+    expect(result).toContain("Denominador: total do faturamento (valor FOB) no recorte consultado");
     expect(result).toContain("24.5% do faturamento (valor FOB)");
     expect(result).not.toContain("24.5% do volume");
   });
@@ -48,6 +49,7 @@ describe("market AI ranking metric labels", () => {
     const result = formatGenericResult(rows, "rotulo", "volume");
 
     expect(result).toContain("participação do volume (C9L)");
+    expect(result).toContain("Denominador: total do volume (C9L) no recorte consultado");
     expect(result).toContain("24.5% do volume (C9L)");
   });
 
@@ -59,6 +61,7 @@ describe("market AI ranking metric labels", () => {
     );
 
     expect(result).toContain("Participação do faturamento (valor FOB)");
+    expect(result).toContain("Denominador: total do faturamento (valor FOB) no recorte consultado");
     expect(result).toContain("24.5% do faturamento (valor FOB)");
   });
 
@@ -74,5 +77,18 @@ describe("market AI ranking metric labels", () => {
     expect(result).toContain("EU — Europa");
     expect(result).toContain("AN — América do Norte");
     expect(result).toContain("ASIA — Ásia");
+  });
+
+  it("keeps the denominator when most returned entities have no real label", () => {
+    const result = formatGenericResult([
+      { entity: null, share_pct: 18.2 },
+      { entity: "?", share_pct: 12.4 },
+      { entity: "Rótulo confirmado", share_pct: 8.1 },
+    ], "rotulo", "value");
+
+    expect(result).toContain("os nomes reais não estão disponíveis");
+    expect(result).toContain("Denominador: total do faturamento (valor FOB) no recorte consultado");
+    expect(result).toContain("Outros (sem especificação na base)");
+    expect(result).toContain("Rótulo confirmado");
   });
 });
