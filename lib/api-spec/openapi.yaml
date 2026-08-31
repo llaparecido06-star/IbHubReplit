@@ -13,6 +13,44 @@ tags:
   - name: stripe
     description: Stripe payment operations
 paths:
+  /uploads/post-image:
+    post:
+      operationId: uploadPostImageFile
+      summary: Upload a post image
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PostImageUploadRequest"
+      responses:
+        "200":
+          description: Uploaded image URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PostImageUploadResponse"
+  /posts/{postId}:
+    delete:
+      operationId: deleteOwnPost
+      summary: Delete a post owned by the authenticated user
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: postId
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Post deleted
+        "403":
+          description: The authenticated user does not own the post
+        "404":
+          description: Post not found
   /healthz:
     get:
       operationId: healthCheck
@@ -99,6 +137,25 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    PostImageUploadRequest:
+      type: object
+      required:
+        - fileBase64
+      properties:
+        fileBase64:
+          type: string
+        fileName:
+          type: string
+        mimeType:
+          type: string
+    PostImageUploadResponse:
+      type: object
+      required:
+        - url
+      properties:
+        url:
+          type: string
+          format: uri
     HealthStatus:
       type: object
       properties:

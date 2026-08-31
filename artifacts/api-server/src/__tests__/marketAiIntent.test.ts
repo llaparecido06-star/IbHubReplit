@@ -8,7 +8,9 @@ import {
   enforceExportArgentinaTypeQuestionFilter,
   inferBrasilImportsChampagneRankingIntent,
   inferBrasilImportsColorFollowUpIntent,
+  inferBrasilImportsEntityRelationshipIntent,
   inferBrasilImportsPortfolioIntent,
+  inferBrasilImportsSingleGeographyMetricIntent,
   normalizeMarketProductSelection,
   inferBrasilImportsKnownLabelDistributorIntent,
   inferBrasilImportsMultipleRankingIntent,
@@ -61,6 +63,33 @@ const ranking = (overrides: Partial<RawMarketQueryIntent> = {}): RawMarketQueryI
 });
 
 describe("validateMarketQueryIntent", () => {
+  it("treats the volume imported from Marche in Italy as one filtered aggregate", () => {
+    const raw = inferBrasilImportsSingleGeographyMetricIntent(
+      "volume de vinhos importados da regiao de marche na italia",
+    );
+    expect(raw).toMatchObject({
+      action: "ranking",
+      dimension: "regiao",
+      dimensions: ["regiao"],
+      rank_by: "volume",
+      top_n: 1,
+      single_value: true,
+      filters: [
+        { dim: "regiao", val: "MARCHE" },
+        { dim: "pais_origem", val: "ITALIA" },
+      ],
+    });
+    expect(validateMarketQueryIntent(raw!, "market_brasil_imports")).toMatchObject({
+      status: "ready",
+      intent: {
+        dimension: "regiao",
+        rank_by: "volume",
+        top_n: 1,
+        single_value: true,
+      },
+    });
+  });
+
   it("treats Chilano as a Brasil Imports consumer label, not Chile", () => {
     const question = "Qual o distribuidor da marca Chilano?";
     const intent = inferBrasilImportsKnownLabelDistributorIntent(question);
@@ -71,6 +100,318 @@ describe("validateMarketQueryIntent", () => {
       clear_filters: true,
     });
     expect(enforceBrasilImportsBrandRankingIntent(intent!, question).dimension).toBe("distribuidor");
+  });
+
+  it.each([
+    ["Qual o distribuidor da marca Chilano?", "distribuidor", "rotulo", "CHILANO"],
+    ["Qual é a origem do produtor: ZENITH?", "pais_origem", "produtor", "ZENITH"],
+    ["Quem produz o rótulo Catena Alta?", "produtor", "rotulo", "CATENA ALTA"],
+    ["Qual o produtor da marca Chilano?", "produtor", "rotulo", "CHILANO"],
+    ["Quem é o fabricante do vinho Catena Alta?", "produtor", "rotulo", "CATENA ALTA"],
+    ["Quais rótulos do produtor Bodega Norton?", "rotulo", "produtor", "BODEGA NORTON"],
+    ["Quais rótulos da marca Catena Zapata?", "rotulo", "produtor", "CATENA ZAPATA"],
+    ["Quais rótulos do distribuidor Cantu?", "rotulo", "distribuidor", "CANTU"],
+    ["Quais produtores o distribuidor Cantu representa?", "produtor", "distribuidor", "CANTU"],
+    ["Qual a origem dos vinhos do distribuidor World Wine?", "pais_origem", "distribuidor", "WORLD WINE"],
+  ])("reads a generic entity relationship from the database: %s", (question, target, source, value) => {
+    expect(inferBrasilImportsEntityRelationshipIntent(question)).toMatchObject({
+      action: "ranking",
+      dimension: target,
+      dimensions: [target],
+      filters: [{ dim: source, val: value }],
+      clear_filters: true,
+    });
+  });
+
+  it("uses the validated producer as the subject of a short distributor follow-up", () => {
+    const previous: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "rotulo",
+      filters: [{ dim: "produtor", val: "ZENITH" }],
+      rank_by: "value",
+      ano: 2025,
+      top_n: 10,
+    };
+    const inferred = inferBrasilImportsEntityRelationshipIntent("E qual é o distribuidor?", previous);
+    expect(inferred).toMatchObject({
+      dimension: "distribuidor",
+      filters: [],
+      follow_up: true,
+      ano: 2025,
+      remove_filter_dimensions: ["distribuidor"],
+    });
+    expect(validateMarketQueryIntent(
+      mergeMarketQueryIntentWithPrevious(inferred!, previous, "E qual é o distribuidor?", "market_brasil_imports"),
+      "market_brasil_imports",
+    )).toMatchObject({
+      status: "ready",
+      intent: {
+        dimension: "distribuidor",
+        filters: [{ dim: "produtor", val: "ZENITH" }],
+        ano: 2025,
+      },
+    });
+  });
+
+  it("changes only the ranking dimension for 'E por produtores?'", () => {
+    const previous: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "rotulo",
+      dimensions: ["rotulo"],
+      filters: [
+        { dim: "pais_origem", val: "FRANÇA" },
+        { dim: "doc", val: "CHABLIS" },
+        { dim: "formato_garrafa", val: "0.75" },
+      ],
+      rank_by: "value",
+      ano: 2026,
+      top_n: 20,
+    };
+    const merged = mergeMarketQueryIntentWithPrevious(
+      ranking({ dimension: "rotulo", dimensions: ["rotulo", "produtor"], filters: [] }),
+      previous,
+      "E por produtores?",
+      "market_brasil_imports",
+    );
+    expect(merged).toMatchObject({
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: previous.filters,
+      ano: 2026,
+    });
+  });
+
+  it("inherits a resolved DOC scope for a later evolution question", () => {
+    const previous: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "distribuidor",
+      filters: [
+        { dim: "pais_origem", val: "FRANÇA" },
+        { dim: "doc", val: "CHABLIS" },
+      ],
+      rank_by: "value",
+      ano: 2026,
+      top_n: 10,
+    };
+    expect(shouldInheritValidatedScopeForTemporalQuery(
+      { action: "other", filters: [] },
+      previous,
+      "Qual a evolução de vendas de Chablis nos últimos anos?",
+    )).toBe(true);
+    expect(inheritValidatedTimeSeriesScope(
+      "get_time_series",
+      { dimension: "doc", metric: "both", growth: true },
+      previous,
+      "Qual a evolução de vendas de Chablis nos últimos anos?",
+      "market_brasil_imports",
+    )).toMatchObject({
+      dimension: "doc",
+      filters: previous.filters,
+    });
+  });
+
+  it("expands a regional ranking without losing Italy", () => {
+    const previous: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "regiao",
+      dimensions: ["regiao"],
+      filters: [{ dim: "pais_origem", val: "ITÁLIA" }],
+      rank_by: "value",
+      ano: 2026,
+      top_n: 10,
+    };
+    const expanded = mergeMarketQueryIntentWithPrevious(
+      ranking({ dimension: null, filters: [], confidence: 0.4 }),
+      previous,
+      "abrir mais regiões",
+      "market_brasil_imports",
+    );
+    expect(expanded).toMatchObject({
+      dimension: "regiao",
+      dimensions: ["regiao"],
+      filters: previous.filters,
+      top_n: 15,
+      ano: 2026,
+    });
+    const explicit = mergeMarketQueryIntentWithPrevious(
+      ranking({ dimension: null, filters: [] }),
+      expanded as ValidatedRankingIntent,
+      "lista das 15 maiores",
+      "market_brasil_imports",
+    );
+    expect(explicit).toMatchObject({ filters: previous.filters, top_n: 15 });
+  });
+
+  it("requests both exact totals for Marche in 2025 and inherits Italy", () => {
+    const previous: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "regiao",
+      filters: [{ dim: "pais_origem", val: "ITÁLIA" }],
+      rank_by: "value",
+      ano: 2026,
+      top_n: 15,
+    };
+    const raw = inferBrasilImportsSingleGeographyMetricIntent(
+      "qual o volume e valor importado em 2025 da região de Marche",
+      previous,
+    );
+    expect(raw).toMatchObject({
+      dimension: "regiao",
+      ano: 2025,
+      metric: "both",
+      single_value: true,
+      follow_up: true,
+      clear_filters: false,
+    });
+    const merged = mergeMarketQueryIntentWithPrevious(
+      raw!,
+      previous,
+      "qual o volume e valor importado em 2025 da região de Marche",
+      "market_brasil_imports",
+    );
+    expect(merged).toMatchObject({
+      filters: [
+        { dim: "pais_origem", val: "ITÁLIA" },
+        { dim: "regiao", val: "MARCHE" },
+      ],
+      ano: 2025,
+      metric: "both",
+      single_value: true,
+    });
+  });
+
+  it("treats a regional analysis as a grounded temporal continuation", () => {
+    const previous: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "regiao",
+      filters: [
+        { dim: "pais_origem", val: "ITÁLIA" },
+        { dim: "regiao", val: "MARCHE" },
+      ],
+      rank_by: "value",
+      ano: 2025,
+      top_n: 1,
+      single_value: true,
+      metric: "both",
+    };
+    expect(shouldInheritValidatedScopeForTemporalQuery(
+      { action: "other", filters: [] },
+      previous,
+      "fazer uma análise da região de Marche",
+    )).toBe(true);
+    expect(shouldInheritValidatedScopeForTemporalQuery(
+      { action: "other", filters: [] },
+      previous,
+      "qual o crescimento da regi",
+    )).toBe(true);
+  });
+
+  it("does not guess a relationship when no source entity is available", () => {
+    expect(inferBrasilImportsEntityRelationshipIntent("Qual é o distribuidor?")).toBeNull();
+  });
+
+  it("does not choose between conflicting inherited producer and label subjects", () => {
+    const previous: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "pais_origem",
+      filters: [
+        { dim: "produtor", val: "ZENITH" },
+        { dim: "rotulo", val: "ZENITH RESERVA" },
+      ],
+      rank_by: "value",
+      top_n: 10,
+    };
+    expect(inferBrasilImportsEntityRelationshipIntent("E qual é o distribuidor?", previous)).toBeNull();
+  });
+
+  it("keeps an explicit year on an entity relationship lookup", () => {
+    expect(inferBrasilImportsEntityRelationshipIntent(
+      "Qual o distribuidor da marca Chilano em 2024?",
+    )).toMatchObject({
+      dimension: "distribuidor",
+      filters: [{ dim: "rotulo", val: "CHILANO" }],
+      ano: 2024,
+      clear_period: false,
+    });
+  });
+
+  it("uses an explicit relationship year for the full year instead of stale months", () => {
+    const previous: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "rotulo",
+      filters: [{ dim: "produtor", val: "ZENITH" }],
+      rank_by: "value",
+      ano: 2023,
+      mes: 3,
+      mes_fim: 4,
+      top_n: 10,
+    };
+    const explicit = inferBrasilImportsEntityRelationshipIntent(
+      "Qual o distribuidor da marca Chilano em 2024?",
+      previous,
+    );
+    const explicitMerged = mergeMarketQueryIntentWithPrevious(
+      explicit!,
+      previous,
+      "Qual o distribuidor da marca Chilano em 2024?",
+      "market_brasil_imports",
+    );
+    expect(explicitMerged).toMatchObject({ ano: 2024, mes: null, mes_fim: null });
+
+    const inherited = inferBrasilImportsEntityRelationshipIntent(
+      "E qual é o distribuidor em 2024?",
+      previous,
+    );
+    const inheritedMerged = mergeMarketQueryIntentWithPrevious(
+      inherited!,
+      previous,
+      "E qual é o distribuidor em 2024?",
+      "market_brasil_imports",
+    );
+    expect(inheritedMerged).toMatchObject({
+      ano: 2024,
+      mes: null,
+      mes_fim: null,
+      filters: [{ dim: "produtor", val: "ZENITH" }],
+    });
+  });
+
+  it("inherits one validated distributor as the source of a relationship follow-up", () => {
+    const previous: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "rotulo",
+      filters: [{ dim: "distribuidor", val: "CANTU IMPORTADORA" }],
+      rank_by: "volume",
+      ano: 2024,
+      top_n: 10,
+    };
+    const inferred = inferBrasilImportsEntityRelationshipIntent("E quais produtores?", previous);
+    const merged = mergeMarketQueryIntentWithPrevious(
+      inferred!,
+      previous,
+      "E quais produtores?",
+      "market_brasil_imports",
+    );
+    expect(validateMarketQueryIntent(merged, "market_brasil_imports")).toMatchObject({
+      status: "ready",
+      intent: {
+        dimension: "produtor",
+        filters: [{ dim: "distribuidor", val: "CANTU IMPORTADORA" }],
+        rank_by: "volume",
+        ano: 2024,
+      },
+    });
+  });
+
+  it("keeps a year when the relationship starts from a distributor", () => {
+    const inferred = inferBrasilImportsEntityRelationshipIntent(
+      "Quais rótulos do distribuidor Cantu em 2025?",
+    );
+    expect(inferred).toMatchObject({
+      dimension: "rotulo",
+      filters: [{ dim: "distribuidor", val: "CANTU" }],
+      ano: 2025,
+    });
   });
 
   it("treats a Brasil Imports NCM request as an executable category ranking", () => {

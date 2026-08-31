@@ -1,9 +1,9 @@
 import { supabase } from "@/context/AuthContext";
 import { Post } from "@/components/feed/PostCard";
 import { compressPostImage } from "@/utils/compressImage";
-import * as FileSystem from "expo-file-system";
+import * as FileSystem from "expo-file-system/legacy";
 import { Platform } from "react-native";
-import { getSessionSafe, refreshAccessToken, API_URL, COMMENT_SELECT_BASE, POST_SELECT_BASE, attachAuthorsToPosts, fetchCommentProfilesForIds, fetchCompanyPagesForIds, fetchProfilesForIds, guardedFetch, VIDEO_UPLOAD_FETCH_TIMEOUT_MS, isNetworkError, normaliseAuthor, normalizePollIndices } from "./_shared";
+import { getSessionSafe, refreshAccessToken, API_URL, COMMENT_SELECT_BASE, POST_SELECT_BASE, attachAuthorsToPosts, fetchCommentProfilesForIds, fetchCompanyPagesForIds, fetchProfilesForIds, guardedFetch, UPLOAD_FETCH_TIMEOUT_MS, VIDEO_UPLOAD_FETCH_TIMEOUT_MS, isNetworkError, normaliseAuthor, normalizePollIndices } from "./_shared";
 import type { AppComment, RawPostRow } from "./types";
 import { reportCrash } from "@/lib/crashReporter";
 
@@ -191,22 +191,46 @@ export async function uploadPostImage(imageUri: string, userId: string): Promise
   let compressed: string = imageUri;
   try {
     compressed = await compressPostImage(imageUri);
-    const ext = "jpg";
-    const mime = "image/jpeg";
-    const filename = `${userId}/${Date.now()}.${ext}`;
+    const { data: { session } } = await getSessionSafe();
+    const token = session?.access_token ?? await refreshAccessToken();
+    if (!token) return null;
 
-    const response = await fetch(compressed);
-    const arrayBuffer = await response.arrayBuffer();
-    const bytes = new Uint8Array(arrayBuffer);
+    let fileBase64: string;
+    if (Platform.OS === "web") {
+      const response = await fetch(compressed);
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      let binary = "";
+      const chunkSize = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunkSize) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+      }
+      fileBase64 = btoa(binary);
+    } else {
+      fileBase64 = await FileSystem.readAsStringAsync(compressed, {
+        encoding: FileSystem.EncodingType.Base64,
+      });
+    }
 
-    const { data, error } = await supabase.storage
-      .from("post-images")
-      .upload(filename, bytes, { contentType: mime, upsert: false });
+    const res = await guardedFetch(`${API_URL}/uploads/post-image`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        fileBase64,
+        fileName: `${userId}_${Date.now()}.jpg`,
+        mimeType: "image/jpeg",
+      }),
+    }, UPLOAD_FETCH_TIMEOUT_MS);
+    if (!res.ok) {
+      const body = await res.text().catch(() => "");
+      console.error("uploadPostImage API error:", res.status, body);
+      return null;
+    }
 
-    if (error) { console.error("uploadPostImage storage error:", error); return null; }
-
-    const { data: urlData } = supabase.storage.from("post-images").getPublicUrl(data.path);
-    return urlData.publicUrl ?? null;
+    const json = await res.json() as { url?: string };
+    return json.url ?? null;
   } catch (e) {
     console.error("uploadPostImage:", e);
     return null;
@@ -216,6 +240,27 @@ export async function uploadPostImage(imageUri: string, userId: string): Promise
     if (Platform.OS !== "web" && compressed !== imageUri) {
       FileSystem.deleteAsync(compressed, { idempotent: true }).catch(() => {});
     }
+  }
+}
+
+export async function deleteOwnPost(postId: string): Promise<boolean> {
+  try {
+    const { data: { session } } = await getSessionSafe();
+    const token = session?.access_token ?? await refreshAccessToken();
+    if (!token) return false;
+
+    const res = await guardedFetch(`${API_URL}/posts/${encodeURIComponent(postId)}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) {
+      console.error("deleteOwnPost:", res.status, await res.text().catch(() => ""));
+      return false;
+    }
+    return true;
+  } catch (e) {
+    console.error("deleteOwnPost:", e);
+    return false;
   }
 }
 

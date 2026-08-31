@@ -235,6 +235,9 @@ export default function CreatePostScreen() {
       if (imageUris.length > 0 && mode === "normal") {
         const uploads = await Promise.all(imageUris.map(uri => uploadPostImage(uri, user.id)));
         uploadedUrls = uploads.filter(Boolean) as string[];
+        if (uploadedUrls.length !== imageUris.length) {
+          throw new Error("One or more post images failed to upload");
+        }
       }
       if (videoUri && mode === "normal") {
         uploadedVideoUrl = await uploadPostVideo(videoUri, user.id);

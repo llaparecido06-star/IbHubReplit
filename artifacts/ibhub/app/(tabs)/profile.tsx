@@ -53,7 +53,7 @@ import {
   toggleLike,
   toggleBookmark,
   addComment,
-  deletePost,
+  deleteOwnPost,
   toggleFollow,
   fetchProfileViewsThisWeek,
   ensureReferralCode,
@@ -410,6 +410,7 @@ function EmpresaTabPage({ companyId, topPad, bottomPad }: { companyId: string; t
                 onLike={() => handleLikePost(post)}
                 onBookmark={() => handleBookmarkPost(post)}
                 onComment={pid => router.push(`/post/${pid}` as any)}
+                onDelete={postId => setPosts(current => current.filter(item => item.id !== postId))}
               />
             ))}
           </View>
@@ -829,7 +830,7 @@ export default function ProfileScreen() {
       { text: t("common.cancel"), style: "cancel" },
       {
         text: t("feed.delete_btn"), style: "destructive", onPress: async () => {
-          const ok = await deletePost(id);
+          const ok = await deleteOwnPost(id);
           if (ok) {
             setPosts((p) => p.filter((x) => x.id !== id));
           } else {
@@ -1332,6 +1333,7 @@ export default function ProfileScreen() {
                 onLike={() => handleLikePost(post)}
                 onBookmark={() => handleBookmarkPost(post)}
                 onComment={pid => router.push(`/post/${pid}` as any)}
+                onDelete={postId => setPosts(current => current.filter(item => item.id !== postId))}
               />
             ))
           )}

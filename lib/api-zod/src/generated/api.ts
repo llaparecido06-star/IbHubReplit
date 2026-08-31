@@ -8,9 +8,88 @@
 import * as zod from "zod";
 
 /**
+ * @summary Upload a post image
+ */
+export const UploadPostImageFileBody = zod.object({
+  fileBase64: zod.string(),
+  fileName: zod.string().optional(),
+  mimeType: zod.string().optional(),
+});
+
+export const UploadPostImageFileResponse = zod.object({
+  url: zod.string().url(),
+});
+
+/**
+ * @summary Delete a post owned by the authenticated user
+ */
+export const DeleteOwnPostParams = zod.object({
+  postId: zod.coerce.string(),
+});
+
+/**
  * Returns server health status
  * @summary Health check
  */
 export const HealthCheckResponse = zod.object({
   status: zod.string(),
+});
+
+/**
+ * Returns all active one-time credit purchase packages ordered by sort_order
+ * @summary List active credit packages
+ */
+export const getCreditPackagesResponseAiCreditsMin = 0;
+
+export const getCreditPackagesResponseRevelationCreditsMin = 0;
+
+export const GetCreditPackagesResponseItem = zod.object({
+  id: zod
+    .string()
+    .describe('Unique identifier (text key, e.g. \"iniciante\", \"basico\")'),
+  label: zod.string(),
+  ai_credits: zod.number().min(getCreditPackagesResponseAiCreditsMin),
+  revelation_credits: zod
+    .number()
+    .min(getCreditPackagesResponseRevelationCreditsMin),
+  price_brl: zod
+    .number()
+    .describe("Price in BRL centavos (e.g. 2990 = R$29,90)"),
+  sort_order: zod.number(),
+});
+export const GetCreditPackagesResponse = zod.array(
+  GetCreditPackagesResponseItem,
+);
+
+/**
+ * Creates a Stripe Checkout session for purchasing a credit package. Requires authentication.
+ * @summary Create a one-time credit purchase checkout session
+ */
+
+export const CreateCreditCheckoutSessionBody = zod.object({
+  packageId: zod
+    .string()
+    .min(1)
+    .describe("UUID of the credit package to purchase"),
+  successUrl: zod
+    .string()
+    .url()
+    .optional()
+    .describe(
+      "URL to redirect to after successful payment (must be an allowed domain)",
+    ),
+  cancelUrl: zod
+    .string()
+    .url()
+    .optional()
+    .describe(
+      "URL to redirect to if payment is cancelled (must be an allowed domain)",
+    ),
+});
+
+export const CreateCreditCheckoutSessionResponse = zod.object({
+  url: zod
+    .string()
+    .url()
+    .describe("Stripe Checkout session URL to redirect the user to"),
 });

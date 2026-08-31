@@ -26,7 +26,7 @@ import { WineTastingCard, canParseWine } from "@/components/feed/PostRichContent
 import { LinkText } from "@/components/LinkText";
 import { PollBlock } from "@/components/feed/PollBlock";
 import { useColors } from "@/hooks/useColors";
-import { createReport, hidePost, blockUser, checkIsFollowing, toggleFollow } from "@/services/api";
+import { createReport, hidePost, blockUser, checkIsFollowing, toggleFollow, deleteOwnPost } from "@/services/api";
 import * as WebBrowser from "expo-web-browser";
 import { PostActionsBar, ReactionIcon, REACTIONS, type ReactionType as SharedReactionType } from "@/components/feed/PostActionsBar";
 
@@ -85,6 +85,7 @@ const CONTENT_CUTOFF = 220;
 
 interface PostCardProps {
   onHide?: (postId: string) => void;
+  onDelete?: (postId: string) => void;
   onBlock?: (userId: string) => void;
   post: Post;
   currentUserId?: string | null;
@@ -270,7 +271,7 @@ function ImageCarousel({ imageUrls, onImagePress }: { imageUrls: string[]; onIma
 export const REPORT_REASONS = ["Spam", "Conteúdo ofensivo", "Informação falsa", "Assédio", "Outro"];
 
 
-export function PostCard({ post, currentUserId, isVisible = false, onLike, onReact, onBookmark, onComment, onVote, onHide, onBlock, onViewLikes, isLiking = false, onUserPlayVideo, onSwipeNextVideo, onSwipeBackVideo, canSwipeNextVideo = false, canSwipeBackVideo = false, playToken = 0 }: PostCardProps) {
+export function PostCard({ post, currentUserId, isVisible = false, onLike, onReact, onBookmark, onComment, onVote, onHide, onDelete, onBlock, onViewLikes, isLiking = false, onUserPlayVideo, onSwipeNextVideo, onSwipeBackVideo, canSwipeNextVideo = false, canSwipeBackVideo = false, playToken = 0 }: PostCardProps) {
   const { width: screenW } = useWindowDimensions();
   const videoWidth = Math.min(screenW, CONTENT_MAX_WIDTH);
   const colors = useColors();
@@ -280,10 +281,12 @@ export function PostCard({ post, currentUserId, isVisible = false, onLike, onRea
   const [showReportModal, setShowReportModal]   = useState(false);
   const [selectedReason, setSelectedReason]     = useState<string | null>(null);
   const [reportSending, setReportSending]       = useState(false);
+  const [deleteSending, setDeleteSending]       = useState(false);
   const [expanded, setExpanded]                 = useState(false);
   const [isFollowing, setIsFollowing]           = useState<boolean | null>(null);
 
   const isUserPost = !post.company_page_id && !!post.author?.id && post.author.id !== currentUserId;
+  const isOwnPost = !!currentUserId && post.user_id === currentUserId;
 
   useEffect(() => {
     if (!isUserPost || !currentUserId || !post.author?.id) return;
@@ -356,6 +359,32 @@ export function PostCard({ post, currentUserId, isVisible = false, onLike, onRea
   const handleVote = (postId: string, optionIndex: number) => {
     if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     onVote?.(postId, optionIndex);
+  };
+
+  const confirmDelete = () => {
+    setShowOptions(false);
+    Alert.alert(
+      "Excluir publicação",
+      "Esta ação não pode ser desfeita.",
+      [
+        { text: "Cancelar", style: "cancel" },
+        {
+          text: "Excluir",
+          style: "destructive",
+          onPress: async () => {
+            if (deleteSending) return;
+            setDeleteSending(true);
+            const ok = await deleteOwnPost(post.id);
+            setDeleteSending(false);
+            if (ok) {
+              onDelete?.(post.id);
+            } else {
+              Alert.alert("Erro", "Não foi possível excluir a publicação. Tente novamente.");
+            }
+          },
+        },
+      ],
+    );
   };
 
   const author = post.author;
@@ -598,6 +627,19 @@ export function PostCard({ post, currentUserId, isVisible = false, onLike, onRea
       <Modal visible={showOptions} transparent animationType="fade" onRequestClose={() => setShowOptions(false)}>
         <Pressable style={styles.overlay} onPress={() => setShowOptions(false)}>
           <View style={[styles.menu, { backgroundColor: "#fff" }]}>
+            {isOwnPost ? (
+              <TouchableOpacity
+                style={styles.menuItem}
+                onPress={confirmDelete}
+                disabled={deleteSending}
+              >
+                <Feather name="trash-2" size={16} color="#dc2626" />
+                <Text style={[styles.menuText, { color: "#dc2626" }]}>
+                  {deleteSending ? "Excluindo…" : "Excluir publicação"}
+                </Text>
+              </TouchableOpacity>
+            ) : (
+              <>
             <TouchableOpacity
               style={styles.menuItem}
               onPress={() => { setShowOptions(false); setSelectedReason(null); setShowReportModal(true); }}
@@ -647,6 +689,8 @@ export function PostCard({ post, currentUserId, isVisible = false, onLike, onRea
               <Feather name="slash" size={16} color="#dc2626" />
               <Text style={[styles.menuText, { color: "#dc2626" }]}>Bloquear usuário</Text>
             </TouchableOpacity>
+              </>
+            )}
           </View>
         </Pressable>
       </Modal>

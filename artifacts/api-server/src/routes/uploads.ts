@@ -310,6 +310,74 @@ router.post(
 );
 
 /**
+ * POST /api/uploads/post-image
+ * Body: { fileBase64: string, fileName?: string, mimeType?: string }
+ * Returns: { url: string }
+ *
+ * The authenticated API owns the Storage write so mobile uploads do not depend
+ * on a client-side Storage session or RLS policy being ready at publish time.
+ */
+router.post("/uploads/post-image", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const userId = await resolveUserId(req, res);
+    if (!userId) return;
+
+    const { fileBase64, fileName, mimeType } = req.body as {
+      fileBase64?: string;
+      fileName?: string;
+      mimeType?: string;
+    };
+    if (!fileBase64) {
+      res.status(400).json({ error: "fileBase64 is required" });
+      return;
+    }
+
+    const candidateMime = (mimeType || "image/jpeg").toLowerCase();
+    if (!candidateMime.startsWith("image/")) {
+      res.status(415).json({ error: "Apenas imagens são permitidas." });
+      return;
+    }
+
+    const buffer = Buffer.from(fileBase64, "base64");
+    if (buffer.length === 0) {
+      res.status(400).json({ error: "Imagem vazia." });
+      return;
+    }
+    if (buffer.length > 5 * 1024 * 1024) {
+      res.status(413).json({ error: "A imagem deve ter no máximo 5 MB." });
+      return;
+    }
+
+    const contentError = await validateFileContent(buffer, candidateMime);
+    if (contentError) {
+      res.status(415).json({ error: contentError });
+      return;
+    }
+
+    const sourceExt = fileName?.split(".").pop()?.toLowerCase();
+    const ext = sourceExt && ["jpg", "jpeg", "png", "webp", "gif"].includes(sourceExt)
+      ? sourceExt
+      : "jpg";
+    const path = `${userId}/${Date.now()}_${Math.random().toString(36).slice(2)}.${ext}`;
+    const { error } = await supabaseAdmin.storage
+      .from("post-images")
+      .upload(path, buffer, { contentType: candidateMime, upsert: false });
+
+    if (error) {
+      req.log.error({ supabaseError: error.message }, "uploads/post-image: storage upload failed");
+      res.status(500).json({ error: error.message });
+      return;
+    }
+
+    const { data } = supabaseAdmin.storage.from("post-images").getPublicUrl(path);
+    res.json({ url: data.publicUrl });
+  } catch (err) {
+    req.log.error({ err }, "uploads/post-image: unexpected error");
+    res.status(500).json({ error: "Upload failed" });
+  }
+});
+
+/**
  * POST /api/uploads/post-video  (multipart/form-data)
  * FormData fields: file (binary), userId (string), mimeType (string)
  * Returns: { url: string }

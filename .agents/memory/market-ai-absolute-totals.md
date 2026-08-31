@@ -62,3 +62,9 @@ Na base Mercado Global, agregados autorizados de valor FOB e volume podem ser re
 **Why:** o produto precisa responder perguntas de escala sem bloquear a análise, preservando ao mesmo tempo a decisão de não revelar algarismos absolutos exatos.
 
 **How to apply:** compacte valor e volume antes de enviar o resultado da ferramenta ao modelo (por exemplo, `US$ 1.2M` e `988M C9L`) e mantenha o bloqueio para números completos.
+
+Perguntas de total para uma única geografia, como o volume de uma região nomeada, devem ser executadas como agregado filtrado de uma linha, não como ranking aberto de todas as geografias.
+
+**Why:** a mesma dimensão precisa identificar o agregado e restringir o recorte; a regra genérica que rejeita dimensão também usada como filtro transforma perguntas de resposta única em rankings incorretos.
+
+**How to apply:** permita dimensão=filtro somente quando um detector determinístico marcar explicitamente a consulta como valor único; rankings normais continuam proibidos de usar filtro circular.

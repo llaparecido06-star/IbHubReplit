@@ -889,7 +889,8 @@ export default function FeedScreen() {
       } else {
         for (const uri of postImageUris) {
           const url = await API.uploadPostImage(uri, user.id);
-          if (url) uploadedUrls.push(url);
+          if (!url) throw new Error("Post image upload failed");
+          uploadedUrls.push(url);
         }
       }
 
@@ -1348,6 +1349,9 @@ export default function FeedScreen() {
               }));
             }}
             onHide={(postId) => {
+              setPosts(prev => prev.filter(p => p.id !== postId));
+            }}
+            onDelete={(postId) => {
               setPosts(prev => prev.filter(p => p.id !== postId));
             }}
             onBlock={(blockedUserId) => {

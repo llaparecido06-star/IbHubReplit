@@ -50,10 +50,12 @@ import {
   inferBrasilImportsColorFollowUpIntent,
   inferBrasilImportsBottleSizeRankingIntent,
   inferBrasilImportsChampagneRankingIntent,
+  inferBrasilImportsEntityRelationshipIntent,
   inferBrasilImportsImporterRankingIntent,
   inferBrasilImportsKnownLabelDistributorIntent,
   inferBrasilImportsMultipleRankingIntent,
   inferBrasilImportsPortfolioIntent,
+  inferBrasilImportsSingleGeographyMetricIntent,
   inferBrasilImportsNcmRankingIntent,
   inferBrasilImportsCountryOfOriginRankingIntent,
   formatIntentConfirmation,
@@ -3637,6 +3639,63 @@ export function buildExactTradeTotalsRpcParams(
   };
 }
 
+async function queryExactSinglePublicAggregate(
+  tableName: string,
+  intent: ValidatedRankingIntent,
+  filtros: SessionFiltros,
+): Promise<string> {
+  if (!canDisplayAbsoluteMetricsForScope(intent.dimension, intent.filters)) {
+    return confidentialAbsoluteMetricsMsg();
+  }
+
+  const { data, error } = await supabaseAdmin.rpc(
+    "market_ai_exact_trade_totals",
+    buildExactTradeTotalsRpcParams(
+      tableName,
+      {
+        ano: intent.ano,
+        mes: intent.mes,
+        mes_fim: intent.mes_fim,
+        preco_min_usd: intent.preco_min_usd,
+        preco_max_usd: intent.preco_max_usd,
+      },
+      filtros,
+      intent.filters,
+    ),
+  );
+  if (error) return exactTotalsUnavailableMsg(error);
+
+  const row = ((data as any[] | null) ?? [])[0] as
+    | { total_fob?: unknown; total_cx9l?: unknown }
+    | undefined;
+  const fob = Number(row?.total_fob);
+  const volume = Number(row?.total_cx9l);
+  if (!Number.isFinite(fob) || !Number.isFinite(volume)) {
+    return exactTotalsUnavailableMsg("A agregação não retornou os totais esperados.");
+  }
+  if (fob === 0 && volume === 0) return emptyResultMsg();
+
+  const metric = intent.metric ?? (intent.rank_by === "volume" ? "volume" : "value");
+  const formatUsdExact = (value: number) => new Intl.NumberFormat("pt-BR", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(value);
+  const lines = [
+    metric === "value" || metric === "both"
+      ? `• Valor FOB importado: ${formatUsdExact(fob)}`
+      : null,
+    metric === "volume" || metric === "both"
+      ? `• Volume importado: ${volume.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} C9L`
+      : null,
+    fob > 0 && volume > 0
+      ? `• Preço médio ponderado: ${formatUsdExact(fob / volume)}/C9L`
+      : null,
+  ].filter((line): line is string => Boolean(line));
+  return lines.join("\n");
+}
+
 /**
  * Calculates growth from the exact source-row totals returned by the totals
  * RPC. Keeping this separate from formatting makes it difficult for a future
@@ -6069,15 +6128,37 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     let validatedRankingIntent: ValidatedRankingIntent | null = null;
     let previousValidatedIntent: ValidatedRankingIntent | null = null;
     let rawMarketIntent: RawMarketQueryIntent | null = null;
+    let forceValidatedTemporalContinuation = false;
     if (DEDICATED_FILTERED_RPC[tableName] && getSupportedIntentDimensions(tableName).length > 0) {
       const previousIntent = await loadSessionValidatedIntent(session_id, userId, tableName);
       previousValidatedIntent = previousIntent;
+        forceValidatedTemporalContinuation = shouldInheritValidatedScopeForTemporalQuery(
+          { action: "other", filters: [] },
+          previousIntent,
+          question,
+        );
         let rawIntent: RawMarketQueryIntent;
         if (selectedGeographyIntent) {
           rawIntent = selectedGeographyIntent;
+        } else if (forceValidatedTemporalContinuation) {
+          // Temporal continuations belong to the time-series path. Running the
+          // ranking interpreter first can turn "evolução de Chablis" into
+          // another ranking or re-open an already resolved DOC/region choice.
+          rawIntent = {
+            action: "other",
+            filters: [],
+            follow_up: true,
+            clear_filters: false,
+            clear_period: false,
+          };
         } else {
+          const relationshipIntent = tableName === "market_brasil_imports"
+            ? inferBrasilImportsEntityRelationshipIntent(question, previousIntent)
+            : null;
           const deterministicBrasilImportsIntent = tableName === "market_brasil_imports"
-            ? inferBrasilImportsPortfolioIntent(question)
+            ? inferBrasilImportsSingleGeographyMetricIntent(question, previousIntent)
+              ?? inferBrasilImportsPortfolioIntent(question)
+              ?? relationshipIntent
               ?? inferBrasilImportsChampagneRankingIntent(question)
               ?? (previousIntent ? inferBrasilImportsColorFollowUpIntent(question) : null)
               ?? inferBrasilImportsKnownLabelDistributorIntent(question)
@@ -6090,7 +6171,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
               ?? inferBrasilImportsRegionListingIntent(question)
             : null;
           if (deterministicBrasilImportsIntent) {
-            rawIntent = attachExplicitBrasilImportsCountryFilter(deterministicBrasilImportsIntent, question);
+            rawIntent = relationshipIntent === deterministicBrasilImportsIntent
+              ? deterministicBrasilImportsIntent
+              : attachExplicitBrasilImportsCountryFilter(deterministicBrasilImportsIntent, question);
           } else {
             try {
               rawIntent = await interpretMarketQuery(question, history, tableName, userLang);
@@ -6131,7 +6214,11 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             credits_total: credits.credits_total,
           });
         };
-        if (tableName === "market_brasil_imports" && !selectedGeographyIntent) {
+        if (
+          tableName === "market_brasil_imports"
+          && !selectedGeographyIntent
+          && !forceValidatedTemporalContinuation
+        ) {
           try {
             const catalogResolution = applyBrasilImportsGeographyCatalog(
               rawIntent,
@@ -6202,7 +6289,11 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           enforceBrasilImportsExactPriceRangeIntent(mergedIntent, question),
         );
       }
-      if (tableName === "market_brasil_imports" && !selectedGeographyIntent) {
+      if (
+        tableName === "market_brasil_imports"
+        && !selectedGeographyIntent
+        && !forceValidatedTemporalContinuation
+      ) {
         Object.assign(
           mergedIntent,
           replaceStaleBrasilImportsGeographyOnFollowUp(mergedIntent, rawIntent, question),
@@ -6340,14 +6431,23 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       && isBrasilImportsDenominationVolumeQuestion(question)
       ? previousValidatedIntent
       : null;
-    const exactIntent = validatedRankingIntent ?? denominationVolumeFollowUpIntent;
-    const temporalContinuationIntent = rawMarketIntent
+    const exactIntent = forceValidatedTemporalContinuation
+      ? null
+      : validatedRankingIntent ?? denominationVolumeFollowUpIntent;
+    const temporalContinuationIntent = forceValidatedTemporalContinuation
+      ? previousValidatedIntent
+      : rawMarketIntent
       && shouldInheritValidatedScopeForTemporalQuery(
         rawMarketIntent,
         previousValidatedIntent,
         question,
       )
       ? previousValidatedIntent
+      : null;
+    const temporalTargetDimension = temporalContinuationIntent
+      ? ["doc", "regiao", "pais_origem", "descricao_ncm", "tipo", "uva", "segmento", "formato_garrafa"]
+        .find(dimension => temporalContinuationIntent.filters.some(filter => filter.dim === dimension))
+        ?? temporalContinuationIntent.dimension
       : null;
     let absoluteMetricsAllowedByQuery = Boolean(
       (exactIntent?.dimensions ?? (exactIntent ? [exactIntent.dimension] : []))
@@ -6376,7 +6476,13 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       const denominationVolumeSeries = denominationYearSeries
         && (Boolean(denominationVolumeFollowUpIntent) || isBrasilImportsDenominationVolumeQuestion(question));
       const denominationDimension = exactDimensions[0];
-      const toolResult = denominationYearSeries && !canDisplayAbsoluteMetricsForDimension(denominationDimension)
+      const singlePublicAggregate = exactIntent.single_value && exactIntent.metric;
+      if (singlePublicAggregate && canDisplayAbsoluteMetricsForScope(exactIntent.dimension, exactIntent.filters)) {
+        absoluteMetricsAllowedByQuery = true;
+      }
+      const toolResult = singlePublicAggregate
+        ? await queryExactSinglePublicAggregate(tableName, exactIntent, filtros)
+        : denominationYearSeries && !canDisplayAbsoluteMetricsForDimension(denominationDimension)
         ? confidentialAbsoluteMetricsMsg()
         : denominationYearSeries
         ? await queryBrasilImportsDenominationAnnualValue(
@@ -6391,11 +6497,13 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           return `## ${index + 1}. ${dimension}\n${result}`;
         }))).join("\n\n");
       usedTools = true;
-      toolReturnedData = denominationYearSeries
+      toolReturnedData = denominationYearSeries || singlePublicAggregate
         ? isToolDataResult(toolResult)
         : toolResult.split(/\n\n(?=## )/).some(block => isToolDataResult(block.replace(/^##[^\n]*\n/, "")));
 
-      const exactScope = denominationYearSeries
+      const exactScope = singlePublicAggregate
+        ? `🔎 **Entendimento validado:** total ${exactIntent.metric === "both" ? "de valor FOB e volume" : exactIntent.metric === "volume" ? "de volume" : "de valor FOB"}, com ${exactIntent.filters.map(filter => `${filter.dim === "pais_origem" ? "país de origem" : filter.dim === "regiao" ? "região" : filter.dim} = ${filter.val}`).join("; ")}${exactIntent.ano ? `; período = ${exactIntent.ano}` : ""}.`
+        : denominationYearSeries
         ? `🔎 **Entendimento validado:** ${denominationVolumeSeries ? "volume importado" : "valor FOB importado"} por ano e crescimento, com ${exactIntent.filters.map(filter => `${filter.dim === "pais_origem" ? "país de origem" : filter.dim === "rotulo" ? "rótulo" : "sub-região"} = ${filter.val}`).join("; ")}.`
         : formatIntentConfirmation(exactIntent, userLang);
       // The result is already fully formatted from validated database rows.
@@ -6414,6 +6522,8 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           tools:       aiTools,
           tool_choice: forceGlobalEvolutionTool && round === 0
             ? { type: "function", function: { name: "get_global_time_series" } }
+            : forceValidatedTemporalContinuation && round === 0
+              ? { type: "function", function: { name: "get_time_series" } }
             : "auto",
           max_tokens:  1400,
         });
@@ -6433,9 +6543,22 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             const toolArgs = JSON.parse(fn.arguments || "{}");
             const scopedToolArgs = temporalContinuationIntent
               && ["get_time_series", "get_yoy_comparison", "get_trending", "get_global_time_series"].includes(fn.name)
-              ? mergeValidatedTimeSeriesScope(toolArgs, temporalContinuationIntent, tableName)
+              ? mergeValidatedTimeSeriesScope(
+                temporalTargetDimension
+                  ? {
+                    ...toolArgs,
+                    dimension: temporalTargetDimension,
+                    ...(forceValidatedTemporalContinuation ? { metric: "both", growth: true } : {}),
+                  }
+                  : {
+                    ...toolArgs,
+                    ...(forceValidatedTemporalContinuation ? { metric: "both", growth: true } : {}),
+                  },
+                temporalContinuationIntent,
+                tableName,
+              )
               : toolArgs;
-            const queriedDimension = toolArgs.dimension ?? toolArgs.dim;
+            const queriedDimension = scopedToolArgs.dimension ?? scopedToolArgs.dim;
             if (canDisplayAbsoluteMetricsForDimension(
               normalizeDimForTable(String(queriedDimension ?? ""), tableName),
             )) {

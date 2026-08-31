@@ -27,6 +27,10 @@ export interface RawMarketQueryIntent {
   remove_filter_dimensions?: string[];
   preco_min_usd?: number | null;
   preco_max_usd?: number | null;
+  /** Explicit one-entity aggregate transported through the filtered ranking RPC. */
+  single_value?: boolean;
+  /** Exact aggregate metric requested for a one-entity public scope. */
+  metric?: "value" | "volume" | "both";
 }
 
 export interface ValidatedRankingIntent {
@@ -44,6 +48,8 @@ export interface ValidatedRankingIntent {
   preco_max_usd?: number;
   /** Dimensions requested by the user but unavailable in this base. */
   unsupported_dimensions?: string[];
+  single_value?: boolean;
+  metric?: "value" | "volume" | "both";
 }
 
 /**
@@ -691,7 +697,7 @@ export function shouldInheritValidatedScopeForTemporalQuery(
   if ((raw.filters ?? []).some(filter => filter.dim?.trim() && filter.val?.trim())) return false;
   if (raw.follow_up === true || inferredContinuationQuestion(question)) return true;
 
-  const isTemporal = /\b(?:evolu[cç][aã]o|evoluiu|evoluir|crescimento|cresceu|crescer|tend[eê]ncia|tendencias?|din[aâ]mica|mudan[cç]a|mudou|aumentou|diminuiu|compar(?:e|ando|a[cç][aã]o)|ano\s+a\s+ano|ao\s+longo\s+dos\s+anos|[úu]ltimos\s+anos|yoy|year[-\s]?over[-\s]?year)\b/i.test(question);
+  const isTemporal = /\b(?:an[aá]lise|analisar|evolu[cç][aã]o|evoluiu|evoluir|crescimento|cresceu|crescer|tend[eê]ncia|tendencias?|din[aâ]mica|mudan[cç]a|mudou|aumentou|diminuiu|compar(?:e|ando|a[cç][aã]o)|ano\s+a\s+ano|ao\s+longo\s+dos\s+anos|[úu]ltimos\s+anos|yoy|year[-\s]?over[-\s]?year)\b/i.test(question);
   if (!isTemporal) return false;
 
   // A temporal request with its own structured filters starts a new scope.
@@ -765,6 +771,45 @@ function serverParsedPeriodContinuation(
     clear_filters: false,
     clear_period: false,
     remove_filter_dimensions: [],
+  };
+}
+
+function inferRankingListExpansionFollowUp(
+  previous: ValidatedRankingIntent,
+  question: string,
+): RawMarketQueryIntent | null {
+  const normalized = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim()
+    .replace(/[?.!]+$/g, "");
+  const expansionCue = /\b(?:abrir\s+mais|mostrar\s+mais|ver\s+mais|aumentar\s+(?:a\s+)?lista|ampliar\s+(?:a\s+)?lista|lista\s+(?:das?\s+)?\d+\s+maiores?|top\s*\d+)\b/.test(normalized);
+  if (!expansionCue) return null;
+
+  const requested = normalized.match(/\b(?:lista\s+(?:das?\s+)?|top\s*)(\d{1,2})\b/)?.[1]
+    ?? normalized.match(/\b(\d{1,2})\s+maiores?\b/)?.[1];
+  const topN = requested
+    ? Math.min(Math.max(Number(requested), 1), 20)
+    : Math.min(Math.max(previous.top_n + 5, 15), 20);
+
+  return {
+    action: "ranking",
+    dimension: previous.dimension,
+    dimensions: previousDimensions(previous),
+    filters: [],
+    rank_by: previous.rank_by,
+    ano: previous.ano ?? null,
+    mes: previous.mes ?? null,
+    mes_fim: previous.mes_fim ?? null,
+    top_n: topN,
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    clarification: null,
+    follow_up: true,
+    clear_filters: false,
+    clear_period: false,
   };
 }
 
@@ -903,7 +948,9 @@ function inferBrasilImportsSameScopeProducerRankingIntent(
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
-  if (!/\bprodutores?\b/.test(normalized) || !/\b(?:neste|nesse|mesmo)\s+recorte\b/.test(normalized)) {
+  const shortDimensionSwitch = /^(?:e\s+)?por\s+produtores?\s*[?.!]*$/.test(normalized.trim());
+  if (!/\bprodutores?\b/.test(normalized)
+    || (!shortDimensionSwitch && !/\b(?:neste|nesse|mesmo)\s+recorte\b/.test(normalized))) {
     return null;
   }
 
@@ -949,6 +996,7 @@ export function mergeMarketQueryIntentWithPrevious(
   }
 
   const filterOnlyFollowUp = inferFilterOnlyRankingFollowUp(raw, previous, question);
+  const listExpansionFollowUp = inferRankingListExpansionFollowUp(previous, question);
   const metricOnlyFollowUp = inferMetricOnlyRankingFollowUp(previous, question);
   const parsedContinuation = serverParsedPeriodContinuation(raw, previous, question);
   const producerLabelsFollowUp = inferBrasilImportsProducerLabelsFollowUp(previous, question, tableName);
@@ -963,6 +1011,7 @@ export function mergeMarketQueryIntentWithPrevious(
   // validation failure to the user or discard the established conversation
   // scope; retain the prior executable ranking instead.
   const repairedCircularFollowUp = hasCircularRankingFilter(raw, tableName)
+    && !raw.single_value
     && !inferredExplicitNewScope(question)
     ? {
       ...raw,
@@ -972,7 +1021,8 @@ export function mergeMarketQueryIntentWithPrevious(
       follow_up: true,
     }
     : null;
-  const effectiveRaw = filterOnlyFollowUp
+  const effectiveRaw = listExpansionFollowUp
+    ?? filterOnlyFollowUp
     ?? metricOnlyFollowUp
     ?? parsedContinuation
     ?? producerLabelsFollowUp
@@ -980,7 +1030,11 @@ export function mergeMarketQueryIntentWithPrevious(
     ?? repairedCircularFollowUp
     ?? raw;
   if (effectiveRaw.action !== "ranking" || inferredExplicitNewScope(question)) return effectiveRaw;
-  if (!producerLabelsFollowUp && inferredNewRankingScope(effectiveRaw, previous, question)) {
+  if (
+    !producerLabelsFollowUp
+    && !effectiveRaw.single_value
+    && inferredNewRankingScope(effectiveRaw, previous, question)
+  ) {
     return { ...effectiveRaw, clear_filters: true };
   }
 
@@ -1003,6 +1057,10 @@ export function mergeMarketQueryIntentWithPrevious(
   const nextDimensions = effectiveRaw.dimensions?.length
     ? effectiveRaw.dimensions
     : effectiveRaw.dimension ? [effectiveRaw.dimension] : previousDimensions(previous);
+  const explicitYearReplacesMonthlyScope = effectiveRaw.ano != null
+    && /\b(?:em|no|na)?\s*20\d{2}\b/i.test(question)
+    && effectiveRaw.mes == null
+    && effectiveRaw.mes_fim == null;
   return {
     ...effectiveRaw,
     dimension: nextDimensions[0] ?? previous.dimension,
@@ -1010,8 +1068,12 @@ export function mergeMarketQueryIntentWithPrevious(
     filters: [...merged.values()],
     rank_by: effectiveRaw.rank_by ?? previous.rank_by,
     ano: effectiveRaw.clear_period ? null : (effectiveRaw.ano ?? previous.ano ?? null),
-    mes: effectiveRaw.clear_period ? null : (effectiveRaw.mes ?? previous.mes ?? null),
-    mes_fim: effectiveRaw.clear_period ? null : (effectiveRaw.mes_fim ?? previous.mes_fim ?? null),
+    mes: effectiveRaw.clear_period || explicitYearReplacesMonthlyScope
+      ? null
+      : (effectiveRaw.mes ?? previous.mes ?? null),
+    mes_fim: effectiveRaw.clear_period || explicitYearReplacesMonthlyScope
+      ? null
+      : (effectiveRaw.mes_fim ?? previous.mes_fim ?? null),
     top_n: effectiveRaw.top_n ?? previous.top_n,
     preco_min_usd: explicitPriceRange?.min ?? effectiveRaw.preco_min_usd ?? previous.preco_min_usd ?? null,
     preco_max_usd: explicitPriceRange?.max ?? effectiveRaw.preco_max_usd ?? previous.preco_max_usd ?? null,
@@ -1311,40 +1373,182 @@ export function inferBrasilImportsPortfolioIntent(question: string): RawMarketQu
 }
 
 /**
- * Some product labels closely resemble country names and can be misread by an
- * LLM as a geography filter. These are canonical labels in Brasil Importação,
- * so distributor/importer lookups must bind the product name to `rotulo`.
+ * Converts a single geographic total into a one-row filtered aggregate.
+ * Example: "volume de vinhos importados da região de Marche na Itália".
  */
-const BRASIL_IMPORTS_LABEL_DISTRIBUTOR_ALIASES: Array<{ pattern: RegExp; label: string }> = [
-  { pattern: /\bchilano\b/i, label: "CHILANO" },
-];
+export function inferBrasilImportsSingleGeographyMetricIntent(
+  question: string,
+  previous: ValidatedRankingIntent | null = null,
+): RawMarketQueryIntent | null {
+  const normalized = question.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const wantsVolume = /\b(?:volume|quantidade|c9l|cx9l)\b/.test(normalized);
+  const wantsValue = /\b(?:valor|fob|faturamento)\b/.test(normalized);
+  if ((!wantsVolume && !wantsValue) || /\b(?:ranking|top|maiores?|principais?|lideres?)\b/.test(normalized)) {
+    return null;
+  }
 
-export function inferBrasilImportsKnownLabelDistributorIntent(question: string): RawMarketQueryIntent | null {
-  const asksForDistributor = /\b(?:distribuidor(?:a)?|importador(?:a)?|quem\s+(?:distribui|importa))\b/i.test(question);
-  if (!asksForDistributor) return null;
-  const knownLabel = BRASIL_IMPORTS_LABEL_DISTRIBUTOR_ALIASES.find(({ pattern }) => pattern.test(question));
-  if (!knownLabel) return null;
+  const regionMatch = question.match(
+    /\bregi[aã]o\s+(?:de|da|do)?\s*([\p{L}][\p{L}\s'’-]*?)(?=\s+(?:na|no|da|do|de)\s+(?:it[aá]lia|fran[cç]a|portugal|espanha|alemanha|reino\s+unido)\b|[?.!,]|$)/iu,
+  );
+  if (!regionMatch?.[1]?.trim()) return null;
+
+  const countryMatch = question.match(
+    /\b(?:na|no|da|do|de)\s+(it[aá]lia|fran[cç]a|portugal|espanha|alemanha|reino\s+unido)\b/i,
+  );
+  const countryAliases: Record<string, string> = {
+    italia: "ITALIA",
+    franca: "FRANCA",
+    portugal: "PORTUGAL",
+    espanha: "ESPANHA",
+    alemanha: "ALEMANHA",
+    "reino unido": "REINO UNIDO",
+  };
+  const filters: MarketIntentFilter[] = [{
+    dim: "regiao",
+    val: regionMatch[1].trim().toLocaleUpperCase("pt-BR"),
+  }];
+  if (countryMatch?.[1]) {
+    const key = countryMatch[1].normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    filters.push({ dim: "pais_origem", val: countryAliases[key] ?? countryMatch[1].toLocaleUpperCase("pt-BR") });
+  }
+
+  const year = Number(normalized.match(/\b(20\d{2})\b/)?.[1]);
+  const inheritsCountry = !countryMatch
+    && Boolean(previous?.filters.some(filter => filter.dim === "pais_origem"));
+  return {
+    action: "ranking",
+    dimension: "regiao",
+    dimensions: ["regiao"],
+    filters,
+    rank_by: wantsVolume ? "volume" : "value",
+    ano: Number.isInteger(year) ? year : null,
+    top_n: 1,
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    clarification: null,
+    follow_up: inheritsCountry,
+    clear_filters: !inheritsCountry,
+    clear_period: false,
+    single_value: true,
+    metric: wantsVolume && wantsValue ? "both" : wantsVolume ? "volume" : "value",
+  };
+}
+
+type BrasilImportsRelationshipDimension = "pais_origem" | "distribuidor" | "produtor" | "rotulo";
+
+function extractBrasilImportsRelationshipSubject(
+  question: string,
+  target: BrasilImportsRelationshipDimension,
+): { dim: "produtor" | "rotulo" | "distribuidor"; val: string } | null {
+  type RelationshipSubject = { dim: "produtor" | "rotulo" | "distribuidor"; pattern: RegExp };
+  const producerPatterns: RelationshipSubject[] = [
+    {
+      dim: "produtor",
+      pattern: /\b(?:produtor(?:a)?|exportador(?:a)?|vin[ií]cola|bodega|fabricante)\s*(?:[:=-]\s*|(?:de|do|da)\s+|\s+)(["“]?[^?”".!]+["”]?)/i,
+    },
+  ];
+  const labelPatterns: RelationshipSubject[] = [
+    {
+      dim: "rotulo",
+      pattern: /\b(?:r[oó]tulo|label|vinho|marca)\s*(?:[:=-]\s*|(?:de|do|da)?\s+)(["“]?[^?”".!]+["”]?)/i,
+    },
+  ];
+  const brandAsProducerPatterns: RelationshipSubject[] = [
+    {
+      dim: "produtor",
+      pattern: /\bmarca\s*(?:[:=-]\s*|(?:de|do|da)?\s+)(["“]?[^?”".!]+["”]?)/i,
+    },
+  ];
+  const distributorPatterns: RelationshipSubject[] = [
+    {
+      dim: "distribuidor",
+      pattern: /\b(?:distribuidor(?:a)?|importador(?:a)?)\s*(?:[:=-]\s*|(?:de|do|da)?\s+)(["“]?[^?”".!]+["”]?)/i,
+    },
+  ];
+  const sourcePatterns = target === "produtor"
+    ? [...labelPatterns, ...distributorPatterns]
+    : target === "rotulo"
+      ? [...producerPatterns, ...brandAsProducerPatterns, ...distributorPatterns]
+      : target === "distribuidor"
+        ? [...producerPatterns, ...labelPatterns]
+        : [...producerPatterns, ...labelPatterns, ...distributorPatterns];
+  for (const { dim, pattern } of sourcePatterns) {
+    const match = question.match(pattern);
+    if (!match?.[1]) continue;
+    const val = match[1]
+      .replace(/^["“]|["”]$/g, "")
+      .replace(/\s+(?:representa|distribui|importa|comercializa)$/i, "")
+      .replace(/\s+(?:em|no|na)\s+20\d{2}$/i, "")
+      .trim()
+      .toLocaleUpperCase("pt-BR");
+    if (val.length >= 2) return { dim, val };
+  }
+  return null;
+}
+
+/**
+ * Resolve entity relationships with one filtered aggregate. The relationship
+ * comes from the physical rows instead of model knowledge, so new names,
+ * accents, abbreviations and names resembling countries follow the same path.
+ */
+export function inferBrasilImportsEntityRelationshipIntent(
+  question: string,
+  previous: ValidatedRankingIntent | null = null,
+): RawMarketQueryIntent | null {
+  const normalized = question.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  let dimension: BrasilImportsRelationshipDimension | null = null;
+  if (/\b(?:pais\s+de\s+origem|origem|de\s+qual\s+pais)\b/.test(normalized)) {
+    dimension = "pais_origem";
+  } else if (/\b(?:quais?|mostrar?|listar?)\s+(?:os?\s+|as?\s+)?(?:produtores?|exportadores?|vinicolas?|bodegas?|fabricantes?)\b/.test(normalized)
+    || /\bquem\s+(?:produz|fabrica|exporta)\b/.test(normalized)
+    || /\b(?:qual|quem)\s+(?:e\s+)?(?:o|a)?\s*(?:produtor|exportador|fabricante)\b/.test(normalized)) {
+    dimension = "produtor";
+  } else if (/\b(?:quais?|mostrar?|listar?)\s+(?:os?\s+)?(?:rotulos?|labels?|vinhos?)\b/.test(normalized)) {
+    dimension = "rotulo";
+  } else if (/\bquem\s+(?:distribui|importa)\b/.test(normalized)
+    || /\b(?:qual|quais)\s+(?:e\s+)?(?:o|a|os|as)?\s*(?:distribuidor(?:a|es|as)?|importador(?:a|es|as)?)\b/.test(normalized)) {
+    dimension = "distribuidor";
+  }
+  if (!dimension) return null;
+
+  const explicitSubject = extractBrasilImportsRelationshipSubject(question, dimension);
+  const explicitYearMatch = question.match(/\b(?:em|no|na)\s+(20\d{2})\b/i);
+  const explicitYear = explicitYearMatch ? Number(explicitYearMatch[1]) : null;
+  const inheritedSubjects = previous?.filters
+    .filter(filter =>
+      filter.dim === "produtor"
+      || filter.dim === "rotulo"
+      || filter.dim === "distribuidor"
+    ) ?? [];
+  const inheritedSubject = inheritedSubjects.length === 1 ? inheritedSubjects[0] : null;
+  const subject = explicitSubject ?? inheritedSubject;
+  if (!subject || subject.dim === dimension) return null;
 
   return {
     action: "ranking",
-    dimension: "distribuidor",
-    filters: [{ dim: "rotulo", val: knownLabel.label }],
-    rank_by: "value",
-    ano: null,
-    mes: null,
-    mes_fim: null,
+    dimension,
+    dimensions: [dimension],
+    filters: explicitSubject ? [explicitSubject] : [],
+    rank_by: previous?.rank_by ?? "value",
+    ano: explicitYear ?? (explicitSubject ? null : (previous?.ano ?? null)),
+    mes: explicitSubject || explicitYear != null ? null : (previous?.mes ?? null),
+    mes_fim: explicitSubject || explicitYear != null ? null : (previous?.mes_fim ?? null),
     top_n: 15,
     confidence: 1,
     ambiguities: [],
     unsupported_filters: [],
     clarification: null,
-    follow_up: false,
-    // A prior incorrect attempt may have persisted `pais_origem=CHILE`.
-    // This product lookup starts a distinct subject and must not retain it.
-    clear_filters: true,
-    clear_period: false,
-    remove_filter_dimensions: ["pais_origem"],
+    follow_up: !explicitSubject,
+    clear_filters: Boolean(explicitSubject),
+    clear_period: Boolean(explicitSubject && explicitYear == null),
+    remove_filter_dimensions: [dimension],
   };
+}
+
+/** @deprecated compatibility export for existing callers and tests. */
+export function inferBrasilImportsKnownLabelDistributorIntent(question: string): RawMarketQueryIntent | null {
+  return inferBrasilImportsEntityRelationshipIntent(question);
 }
 
 /**
@@ -1722,7 +1926,7 @@ export function validateMarketQueryIntent(
   }
 
   if (unsupported.length) return { status: "clarify", message: unsupportedMessage(lang, unsupported) };
-  if (filters.some(filter => dimensions.includes(filter.dim))) {
+  if (!raw.single_value && filters.some(filter => dimensions.includes(filter.dim))) {
     return { status: "clarify", message: copy.circular };
   }
 
@@ -1785,6 +1989,8 @@ export function validateMarketQueryIntent(
       preco_min_usd: precoMin,
       preco_max_usd: precoMax,
       unsupported_dimensions: unsupportedDimensions.length ? unsupportedDimensions : undefined,
+      single_value: raw.single_value === true,
+      metric: raw.metric === "both" || raw.metric === "volume" ? raw.metric : raw.metric === "value" ? "value" : undefined,
     },
   };
 }
@@ -1807,6 +2013,7 @@ export function buildValidatedToolArgs(intent: ValidatedRankingIntent, tableName
     top_n: intent.top_n,
     preco_min_usd: intent.preco_min_usd,
     preco_max_usd: intent.preco_max_usd,
+    metric: intent.metric,
   };
 }
 

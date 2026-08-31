@@ -1,6 +1,6 @@
 ---
 name: ibhub security hardening
-description: Security improvements applied — SecureStore for tokens, social writes via API server, global auth gate.
+description: Security rules for session storage, authenticated social writes, media uploads, and the global API auth gate.
 ---
 
 ## Session tokens — expo-secure-store
@@ -21,6 +21,13 @@ Four functions in `services/api/profiles.ts` (toggleFollow, sendConnectionReques
 The `respond` endpoint uses `supabaseAdmin` for the `conversation_participants` UPDATE (anon RLS blocks this — see `conversation-participants-rls.md`). It returns `{ ok, requesterId }` so the mobile can dispatch the push notification.
 
 **Why:** Direct anon-key writes bypass server-side audit, rate limiting, and the supabaseAdmin requirement for certain RLS-protected tables.
+
+## Post media uploads → authenticated API
+Post images selected on mobile must be uploaded through an authenticated API endpoint, not directly from the Supabase client. If any selected image fails to upload, publishing must fail closed instead of silently creating a text-only post.
+
+**Why:** Native file URIs, delayed mobile sessions, and Storage RLS timing can make direct client uploads fail intermittently; silently dropping failed media misrepresents the user's post.
+
+**How to apply:** For new social-media upload flows, resolve ownership from the bearer token on the server, validate file bytes and size there, and require every selected attachment to return a durable URL before creating the parent record.
 
 ## Global auth gate in app.ts
 Added `app.use("/api", requireBearerToken)` before the main router, with an explicit skip-list:

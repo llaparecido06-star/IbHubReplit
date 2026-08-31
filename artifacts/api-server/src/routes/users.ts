@@ -242,6 +242,58 @@ router.get("/feed/posts", async (req: Request, res: Response) => {
 });
 
 /**
+ * DELETE /posts/:postId
+ * Deletes only a post authored by the authenticated user.
+ * The ownership check is enforced server-side before using the admin client.
+ */
+router.delete("/posts/:postId", async (req: Request, res: Response): Promise<void> => {
+  const authHeader = req.headers.authorization;
+  if (!authHeader?.startsWith("Bearer ")) {
+    res.status(401).json({ error: "Missing authorization" });
+    return;
+  }
+
+  const token = authHeader.slice(7);
+  const { data: userData, error: userError } = await supabaseAnon.auth.getUser(token);
+  if (userError || !userData?.user) {
+    res.status(401).json({ error: "Invalid or expired token" });
+    return;
+  }
+
+  const { postId } = req.params;
+  const { data: post, error: lookupError } = await supabaseAdmin
+    .from("posts")
+    .select("id, user_id")
+    .eq("id", postId)
+    .maybeSingle();
+
+  if (lookupError) {
+    res.status(500).json({ error: lookupError.message });
+    return;
+  }
+  if (!post) {
+    res.status(404).json({ error: "Post not found" });
+    return;
+  }
+  if (post.user_id !== userData.user.id) {
+    res.status(403).json({ error: "You cannot delete this post" });
+    return;
+  }
+
+  const { error: deleteError } = await supabaseAdmin
+    .from("posts")
+    .delete()
+    .eq("id", postId)
+    .eq("user_id", userData.user.id);
+  if (deleteError) {
+    res.status(500).json({ error: deleteError.message });
+    return;
+  }
+
+  res.json({ success: true });
+});
+
+/**
  * GET /search/posts?q=...&limit=N
  * Authoritative server-side post search with shadowban filtering.
  * Admin client used only for banned IDs; post queries use user JWT to respect RLS.

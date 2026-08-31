@@ -5,6 +5,60 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface PostImageUploadRequest {
+  fileBase64: string;
+  fileName?: string;
+  mimeType?: string;
+}
+
+export interface PostImageUploadResponse {
+  url: string;
+}
+
 export interface HealthStatus {
   status: string;
+}
+
+export interface CreditPackage {
+  /** Unique identifier (text key, e.g. "iniciante", "basico") */
+  id: string;
+  label: string;
+  /** @minimum 0 */
+  ai_credits: number;
+  /** @minimum 0 */
+  revelation_credits: number;
+  /** Price in BRL centavos (e.g. 2990 = R$29,90) */
+  price_brl: number;
+  sort_order: number;
+}
+
+export interface CreateCreditCheckoutRequest {
+  /**
+   * UUID of the credit package to purchase
+   * @minLength 1
+   */
+  packageId: string;
+  /** URL to redirect to after successful payment (must be an allowed domain) */
+  successUrl?: string;
+  /** URL to redirect to if payment is cancelled (must be an allowed domain) */
+  cancelUrl?: string;
+}
+
+export interface CheckoutSessionResponse {
+  /** Stripe Checkout session URL to redirect the user to */
+  url: string;
+}
+
+export interface ErrorResponse {
+  error: string;
+}
+
+export type ValidationErrorResponseIssuesItem = {
+  field: string;
+  message: string;
+};
+
+export interface ValidationErrorResponse {
+  error: string;
+  issues: ValidationErrorResponseIssuesItem[];
 }

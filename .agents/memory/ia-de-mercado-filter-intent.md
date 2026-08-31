@@ -11,6 +11,8 @@ Uma pergunta explícita com novo assunto e filtros próprios inicia um novo reco
 
 Comandos que só alteram estado têm precedência sobre a interpretação do modelo: “filtrar apenas …” muda somente os filtros; um ano isolado muda somente o período; “share por valor/volume” muda somente a métrica. Campos extras sugeridos pelo modelo nessas transições devem ser descartados.
 
+Pedidos como “abrir mais”, “aumentar a lista” e “lista das 15 maiores” alteram somente `top_n`; dimensão, país, demais filtros, período e métrica permanecem no recorte validado.
+
 Evolução sem período explícito usa os três anos mais recentes disponíveis na base, encerrando no último ano coberto pela fonte (não necessariamente no ano civil atual).
 
 Uma continuação curta que pede “país(es) de origem” troca a dimensão do ranking para `pais_origem`. Ela mantém o recorte por produto, tipo, produtor, região e período, mas remove um `pais_origem` herdado: agrupar por país enquanto se filtra por um único país é uma consulta circular.
@@ -32,6 +34,10 @@ Pedidos que resultam apenas em esclarecimento devem retornar antes do bloqueio d
 Para séries anuais de valor ou volume calculadas diretamente no banco, o servidor deve enviar os totais formatados sem uma etapa posterior de geração pelo modelo. Follow-ups métricos curtos, como “E o volume?”, devem reutilizar o recorte validado anterior quando não iniciam uma nova consulta.
 
 Séries temporais que continuam um ranking precisam aplicar o recorte persistido em cada período, tanto no ranking quanto nos totais que determinam share e preço médio. Argumentos de ferramenta gerados pelo modelo não podem substituir filtros ou faixa de preço já validados. Se o filtro for a mesma dimensão exibida, ele vira destaque de entidade e fica fora do denominador para evitar share artificial de 100%.
+
+Perguntas explícitas de evolução temporal têm precedência sobre uma nova classificação de ranking. Quando o recorte anterior contém uma geografia pública resolvida (DOC, região ou país), essa geografia ancora a dimensão da série mesmo que o último ranking tenha exibido produtores ou distribuidores.
+
+Uma “análise” de geografia validada deve ser uma série temporal calculada da própria base, não conhecimento enológico geral. Pedidos conjuntos de valor e volume para uma geografia retornam os dois totais absolutos da agregação exata, nunca shares de 100%.
 
 Quando a nova pergunta nomeia uma entidade ou denominação mais específica, ela deve usar a dimensão canônica da base e substituir filtros herdados incompatíveis, em vez de acumulá-los. Nunca presuma que um nome vinícola é rótulo: ele pode ser uma sub-região normalizada pela fonte.
 
