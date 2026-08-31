@@ -2913,9 +2913,7 @@ async function queryDedicatedTimeSeries(
     ? "volume total (C9L)"
     : "faturamento total (valor FOB)";
   const monthLabels = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
-  const formatUsd = (value: number) => value >= 1_000_000
-    ? `US$ ${(value / 1_000_000).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} mi`
-    : `US$ ${value.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const formatUsd = (value: number) => `US$ ${formatCompactAbsolute(value)}`;
   for (const { ano, mes, ytdMonthEnd, rows, overall: overallNum, fob, volume } of perPeriod) {
     const periodLabel = mes
       ? `${monthLabels[mes - 1]}/${ano}`
@@ -2934,7 +2932,7 @@ async function queryDedicatedTimeSeries(
       ? items.join("\n")
       : `• A entidade solicitada não apareceu entre as ${rows.length} posições retornadas para este período. Isso não comprova ausência de dados fora do ranking consultado.`;
     const totals = requestTotals
-      ? `\n• Valor ${getTradePriceInfo(tableName)?.metric ?? "FOB"}: ${formatUsd(fob)}\n• Volume: ${volume.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} C9L`
+      ? `\n• Valor ${getTradePriceInfo(tableName)?.metric ?? "FOB"}: ${formatUsd(fob)}\n• Volume: ${formatCompactAbsolute(volume)} C9L`
       : "";
     lines.push(`**${periodLabel}**${overall ? ` (preço médio geral: US$ ${overall}/cx9L)` : ""}:${totals}\n**Denominador do share: ${shareDenominator} no recorte e período acima.**\n${ranking}`);
   }
@@ -3316,15 +3314,13 @@ async function queryBrasilImportsDenominationAnnualValue(
   const years = [...yearly.keys()].sort((a, b) => a - b);
   if (!years.length) return emptyResultMsg();
 
-  const formatUsd = (value: number) => value >= 1_000_000
-    ? `US$ ${(value / 1_000_000).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} mi`
-    : `US$ ${value.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const formatUsd = (value: number) => `US$ ${formatCompactAbsolute(value)}`;
   const currentYear = new Date().getFullYear();
   const values = years.map(year => {
     const total = yearly.get(year)!;
     const partial = year === currentYear ? " (parcial — não comparar com ano completo)" : "";
     if (metric === "volume") {
-      return `• ${year}: ${total.c9l.toLocaleString("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: 2 })} caixas equivalentes de 9 litros (C9L)${partial}`;
+      return `• ${year}: ${formatCompactAbsolute(total.c9l)} caixas equivalentes de 9 litros (C9L)${partial}`;
     }
     const price = total.c9l > 0 ? ` | preço médio ${formatUsd(total.fob / total.c9l)}/C9L` : "";
     return `• ${year}: ${formatUsd(total.fob)}${price}${partial}`;
@@ -3676,21 +3672,18 @@ async function queryExactSinglePublicAggregate(
   if (fob === 0 && volume === 0) return emptyResultMsg();
 
   const metric = intent.metric ?? (intent.rank_by === "volume" ? "volume" : "value");
-  const formatUsdExact = (value: number) => new Intl.NumberFormat("pt-BR", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(value);
   const lines = [
     metric === "value" || metric === "both"
-      ? `• Valor FOB importado: ${formatUsdExact(fob)}`
+      ? `• Valor FOB importado: US$ ${formatCompactAbsolute(fob)}`
       : null,
     metric === "volume" || metric === "both"
-      ? `• Volume importado: ${volume.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} C9L`
+      ? `• Volume importado: ${formatCompactAbsolute(volume)} C9L`
       : null,
     fob > 0 && volume > 0
-      ? `• Preço médio ponderado: ${formatUsdExact(fob / volume)}/C9L`
+      ? `• Preço médio ponderado: US$ ${(fob / volume).toLocaleString("pt-BR", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })}/C9L`
       : null,
   ].filter((line): line is string => Boolean(line));
   return lines.join("\n");

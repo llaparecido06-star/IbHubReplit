@@ -68,3 +68,9 @@ Perguntas de total para uma única geografia, como o volume de uma região nomea
 **Why:** a mesma dimensão precisa identificar o agregado e restringir o recorte; a regra genérica que rejeita dimensão também usada como filtro transforma perguntas de resposta única em rankings incorretos.
 
 **How to apply:** permita dimensão=filtro somente quando um detector determinístico marcar explicitamente a consulta como valor único; rankings normais continuam proibidos de usar filtro circular.
+
+Valor FOB e volume C9L absolutos devem usar notação compacta consistente (`K`, `M`, `B`, `T`) na apresentação; a precisão completa permanece somente no cálculo interno.
+
+**Why:** Totais completos de C9L tornam séries longas difíceis de ler e ficavam inconsistentes com a apresentação resumida do FOB.
+
+**How to apply:** compacte ambos em respostas pontuais e séries temporais; preserve a precisão normal para preços unitários e variações percentuais.
