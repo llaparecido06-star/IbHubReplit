@@ -790,8 +790,8 @@ function inferRankingListExpansionFollowUp(
   const requested = normalized.match(/\b(?:lista\s+(?:das?\s+)?|top\s*)(\d{1,2})\b/)?.[1]
     ?? normalized.match(/\b(\d{1,2})\s+maiores?\b/)?.[1];
   const topN = requested
-    ? Math.min(Math.max(Number(requested), 1), 20)
-    : Math.min(Math.max(previous.top_n + 5, 15), 20);
+    ? Math.min(Math.max(Number(requested), 1), 50)
+    : Math.min(Math.max(previous.top_n + 5, 15), 50);
 
   return {
     action: "ranking",
@@ -1985,7 +1985,7 @@ export function validateMarketQueryIntent(
       ano: validInt(raw.ano, 2000, 2100),
       mes,
       mes_fim: mesFim,
-      top_n: validInt(raw.top_n, 1, 20) ?? 15,
+      top_n: validInt(raw.top_n, 1, 50) ?? 15,
       preco_min_usd: precoMin,
       preco_max_usd: precoMax,
       unsupported_dimensions: unsupportedDimensions.length ? unsupportedDimensions : undefined,

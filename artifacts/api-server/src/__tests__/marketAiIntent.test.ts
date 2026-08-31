@@ -242,6 +242,37 @@ describe("validateMarketQueryIntent", () => {
     expect(explicit).toMatchObject({ filters: previous.filters, top_n: 15 });
   });
 
+  it("preserves every active filter when expanding to 50 results", () => {
+    const previous: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "regiao",
+      dimensions: ["regiao"],
+      filters: [
+        { dim: "pais_origem", val: "PORTUGAL" },
+        { dim: "tipo", val: "TINTO" },
+        { dim: "doc", val: "DOURO" },
+        { dim: "produtor", val: "EXEMPLO" },
+      ],
+      rank_by: "volume",
+      ano: 2025,
+      top_n: 15,
+    };
+    const expanded = mergeMarketQueryIntentWithPrevious(
+      ranking({ dimension: null, filters: [] }),
+      previous,
+      "lista das 50 maiores",
+      "market_brasil_imports",
+    );
+    expect(expanded).toMatchObject({
+      dimension: "regiao",
+      dimensions: ["regiao"],
+      filters: previous.filters,
+      rank_by: "volume",
+      ano: 2025,
+      top_n: 50,
+    });
+  });
+
   it("requests both exact totals for Marche in 2025 and inherits Italy", () => {
     const previous: ValidatedRankingIntent = {
       action: "ranking",
