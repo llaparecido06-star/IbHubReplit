@@ -1023,9 +1023,11 @@ COERÊNCIA DIRECIONAL: Antes de escrever tendência, verifique: Y > X → "subiu
 REGRA DE ANO: Usuário mencionou ano específico → SEMPRE passe ano=XXXX. Ano que não existe na base → chame SEM o parâmetro ano e informe "dados disponíveis até [período]". O ano atual NÃO é futuro — pode existir na base; nunca assuma que não existe sem tentar a ferramenta.
 
 DIMENSÕES DISPONÍVEIS — BRASIL IMPORTAÇÃO:
+• PRIORIDADE PARA EMPRESAS: ao interpretar uma pergunta sobre empresas, use esta ordem: (1) exportador/produtor, (2) importador/distribuidor, (3) rótulo somente quando o usuário pedir rótulo, vinho, label ou produto nominalmente. Nunca acrescente rótulo como uma segunda lista.
+• empresa / empresas → dimension="produtor"  ← empresa produtora/exportadora; não use dimension="rotulo" por padrão
 • marca / marcas → dimension="produtor"  ← MARCA RELATORIO = agrupamento comercial do produtor
   ✅ Use para: "quais as marcas?", "qual marca lidera?" e "top marcas de vinho tinto?"
-• rótulo / vinho / label → dimension="rotulo"  ← MARCA COMPLETA = nome do produto que o consumidor vê
+• rótulo / vinho / label → dimension="rotulo"  ← MARCA COMPLETA = nome do produto que o consumidor vê; é a terceira e última escolha, somente quando explicitamente solicitado
   ✅ Use para: "principais vinhos?", "quais rótulos?" e nomes de produtos específicos
 • produtor / exportador → dimension="produtor"  ← empresa que produz/exporta no país de origem
   ✅ Use APENAS quando o usuário perguntar sobre: produtor, exportador, vinícola, bodega, winery, fabricante
@@ -1813,11 +1815,11 @@ function buildBrasilTools(): OpenAI.Chat.ChatCompletionTool[] {
       type: "function",
       function: {
         name: "get_market_data",
-        description: "Busca o ranking Pareto de UMA dimensão para um período. Use para ranking, market share, top N, líderes de mercado. OBRIGATÓRIO especificar `dimension` com a dimensão solicitada. ⚠️ BRASIL IMPORTAÇÃO: 'rotulo'=rótulos/marcas (MARCA COMPLETA — nome no rótulo) | 'produtor'=produtores/exportadores/vinícolas/bodegas (MARCA RELATORIO — empresa produtora) | 'distribuidor'=importadores/distribuidores no Brasil (PROVÁVEL DISTRIBUIDOR). Para ranking de RÓTULOS/VINHOS use dimension='rotulo'. Para ranking de PRODUTORES/EXPORTADORES use dimension='produtor'. Para ranking de DISTRIBUIDORES use dimension='distribuidor'. Para PAÍSES use dimension='pais_origem'. Para IMPORTADORES (bases dedicadas) use dimension='importador'.",
+         description: "Busca o ranking Pareto de UMA dimensão para um período. Use para ranking, market share, top N, líderes de mercado. OBRIGATÓRIO especificar `dimension` com a dimensão solicitada. ⚠️ PRIORIDADE BRASIL IMPORTAÇÃO: ao ouvir 'empresa', escolha primeiro produtor/exportador; depois importador/distribuidor quando isso estiver explícito; rótulo é sempre a última opção e só pode ser usado quando o usuário pedir rótulos, vinhos, labels ou produtos. Nunca retorne produtor e rótulo juntos para uma única pergunta sobre empresas. Mapeamento: 'rotulo'=rótulos (MARCA COMPLETA) | 'produtor'=produtores/exportadores/vinícolas/bodegas (MARCA RELATORIO) | 'distribuidor'=importadores/distribuidores no Brasil (PROVÁVEL DISTRIBUIDOR).",
         parameters: {
           type: "object",
           properties: {
-            dimension:   { type: "string", enum: DIM_ENUM, description: "OBRIGATÓRIO. Dimensão a rankear. ⚠️ Brasil Importação: 'rotulo'=rótulos/vinhos (MARCA COMPLETA), 'produtor'=exportadores/vinícolas/bodegas (MARCA RELATORIO), 'distribuidor'=distribuidores brasileiros (PROVÁVEL DISTRIBUIDOR). Outras bases: 'marca'=marcas, 'importador'=importadores, 'exportador'=exportadores, 'pais_origem'=países de origem, 'tipo'=tipos de produto, 'segmento'=segmentos de preço." },
+             dimension:   { type: "string", enum: DIM_ENUM, description: "OBRIGATÓRIO. Dimensão a rankear. ⚠️ Brasil Importação: para 'empresa', priorize 'produtor'; use 'distribuidor' apenas se importador/distribuidor estiver explícito; 'rotulo' é sempre a última opção e somente para rótulos/vinhos/labels/produtos pedidos pelo usuário. Nunca combine produtor e rotulo para uma pergunta sobre empresas. 'rotulo'=rótulos (MARCA COMPLETA), 'produtor'=exportadores/vinícolas/bodegas (MARCA RELATORIO), 'distribuidor'=distribuidores brasileiros (PROVÁVEL DISTRIBUIDOR). Outras bases: 'marca'=marcas, 'importador'=importadores, 'exportador'=exportadores, 'pais_origem'=países de origem, 'tipo'=tipos de produto, 'segmento'=segmentos de preço." },
             ano:         { type: "integer", description: "Ano específico (omitir se não mencionado)" },
             mes:         { type: "integer", description: "Mês inicial 1–12" },
             mes_fim:     { type: "integer", description: "Mês final (padrão = mes)" },
