@@ -2863,7 +2863,7 @@ async function queryDedicatedTimeSeries(
   for (let y = anoIni as number; y <= (anoFim as number); y++) years.push(y);
   const requestTotals = requiresExactAbsoluteMetrics(args, sourceQuestion);
   if (requestTotals && entities.length > 1) {
-    return "⚠️ CONSULTA NÃO DISPONÍVEL. Para valor, volume ou crescimento exato, consulte uma entidade por vez; totais combinados não podem ser inferidos de uma lista de entidades.";
+    return "⚠️ CONSULTA NÃO DISPONÍVEL. Para obter valor, volume ou crescimento exato, consulte uma empresa, marca, rótulo, produtor ou distribuidor por vez; não é seguro somar uma lista de nomes.";
   }
   if (requestTotals && entities.length === 1 && !exactFiltersByDimension.has(dim)) {
     const rawEntity = String((args.entities as unknown[] | undefined)?.[0] ?? "").trim();
@@ -4799,7 +4799,7 @@ async function queryScopedGlobalTimeSeries(
     || /\b(?:crescimento|cresceu|crescer|caiu|tend[eê]ncia|evolu[cç][aã]o|evoluiu|aumentou|diminuiu|varia[cç][aã]o|ano\s+a\s+ano|yoy|year[-\s]?over[-\s]?year)\b/i.test(sourceQuestion ?? "");
   const needsExactEntityScope = requestTotals || requestGrowth;
   if (needsExactEntityScope && entities.length > 1) {
-    return "⚠️ CONSULTA NÃO DISPONÍVEL. Para valor, volume ou crescimento exato, consulte uma entidade por vez; totais combinados não podem ser inferidos de uma lista de entidades.";
+    return "⚠️ CONSULTA NÃO DISPONÍVEL. Para obter valor, volume ou crescimento exato, consulte uma empresa, marca, rótulo, produtor ou distribuidor por vez; não é seguro somar uma lista de nomes.";
   }
   if (needsExactEntityScope && entities.length === 1 && !exactFiltersByDimension.has(dimension)) {
     const rawEntity = String((args.entities as unknown[] | undefined)?.[0] ?? "").trim();
