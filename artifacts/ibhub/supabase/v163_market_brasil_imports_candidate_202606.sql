@@ -9,13 +9,13 @@
 --   TAMANHO DE GARRAFA         -> LITRO / GF
 --   SEGMENTAÇÃO POR US$ / CX9L -> SEG PREÇO FOB / C9L
 --   TIPO DE SEGMENTAÇÃO        -> SEG
---   ROTULO                     -> MARCA COMPLETA e MARCA RELATORIO
+--   ROTULO                     -> MARCA COMPLETA
+--   EXPORTADOR                 -> MARCA RELATORIO
 --   IMPORTADOR                  -> PROVÁVEL DISTRIBUIDOR
 --   TIPO DE DISTRIBUIÇÃO       -> DISTRIBUIÇÃO
 --
--- ROTULO é a única classificação de marca disponível na fonte nova; por isso
--- MARCA RELATORIO recebe o mesmo valor somente para manter as consultas atuais
--- funcionando durante a homologação. A fonte original continua preservada.
+-- A comparação com a base atual confirmou que MARCA RELATORIO corresponde ao
+-- EXPORTADOR da fonte nova, enquanto MARCA COMPLETA corresponde a ROTULO.
 
 BEGIN;
 
@@ -70,7 +70,7 @@ SELECT
   "SEGMENTAÇÃO POR US$ / CX9L" AS "SEG PREÇO FOB / C9L",
   "TIPO DE SEGMENTAÇÃO"        AS "SEG",
   "ROTULO"                     AS "MARCA COMPLETA",
-  "ROTULO"                     AS "MARCA RELATORIO",
+  "EXPORTADOR"                 AS "MARCA RELATORIO",
   "IMPORTADOR"                 AS "PROVÁVEL DISTRIBUIDOR",
   "TIPO DE DISTRIBUIÇÃO"       AS "DISTRIBUIÇÃO"
 FROM public.market_brasil_imports_staging_202606;
@@ -80,6 +80,9 @@ ALTER TABLE public.market_brasil_imports_candidate_202606
 
 CREATE INDEX market_brasil_candidate_202606_period_idx
   ON public.market_brasil_imports_candidate_202606 ("ANO", "MÊS");
+
+CREATE UNIQUE INDEX market_brasil_candidate_202606_id_idx
+  ON public.market_brasil_imports_candidate_202606 ("ID");
 
 CREATE INDEX market_brasil_candidate_202606_origin_idx
   ON public.market_brasil_imports_candidate_202606 ("PAIS ORIGEM");
