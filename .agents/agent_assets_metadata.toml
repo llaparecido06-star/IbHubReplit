@@ -1,5 +1,4 @@
 uploads = []
-outputs = []
 
 [[generated]]
 id = "E-_CjlSobOKRG0oED1oDi"
@@ -36,3 +35,17 @@ id = "YzRQN3Dsn9aph73-_xnes"
 uri = "file://artifacts/landing-vinho/public/opengraph.png"
 type = "image"
 title = "opengraph-wine-event-card"
+
+[[outputs]]
+id = "OjYYKvWfZrDvuyhGWX8Gj"
+uri = "file://attached_assets/BASE_24-26_MARCAS_COMPLETAS_SEM_UNIDADE_DESEMBARACO_202606.csv"
+type = "table"
+title = "Base Brasil — Importações até junho de 2026 (sem unidade de desembaraço)"
+description = "CSV UTF-8 delimitado por ponto e vírgula, com 191.141 registros e 25 colunas. A coluna UNIDADE DESEMBARACO foi removida para compatibilidade com a tabela de homologação."
+logical_id = "c477ee6f-3578-42e0-9bf0-ac6437ccff2a"
+content_hash = "sha256:da0b92f9b0a328719a7051f9156e24d4e3715803ae80fc00ba6c920aa79357dd"
+size = 78829789
+mtime_ms = 1788285251163
+storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:d8bcdebb-60bd-4856-affe-92aeed4161f0/c477ee6f-3578-42e0-9bf0-ac6437ccff2a/1d4bff00-0f02-4928-86c5-b41e1a2278b9"
+storage_version_token = "1788285257394664"
+content_type = "text/csv"
