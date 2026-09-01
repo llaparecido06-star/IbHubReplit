@@ -5,6 +5,7 @@ import {
   formatGenericResult,
   formatGlobalAbsoluteTotals,
   formatParetoResult,
+  getBrasilImportsRollingMonths,
   inferBrasilImportsPositionEntity,
 } from "../routes/marketAi.js";
 
@@ -71,6 +72,18 @@ describe("market AI ranking metric labels", () => {
   it("extracts the requested entity from a position follow-up", () => {
     expect(inferBrasilImportsPositionEntity('Qual a posição de "quinta do Castro"?'))
       .toBe("quinta do Castro");
+  });
+
+  it("recognizes arbitrary rolling periods from the user's wording", () => {
+    expect(getBrasilImportsRollingMonths("ranking dos últimos 8 meses")).toBe(8);
+    expect(getBrasilImportsRollingMonths("ranking dos últimos oito meses")).toBe(8);
+    expect(getBrasilImportsRollingMonths("ranking do ano móvel")).toBe(12);
+    expect(getBrasilImportsRollingMonths("ranking for the last 18 months")).toBe(18);
+  });
+
+  it("rejects unsafe or absent rolling periods", () => {
+    expect(getBrasilImportsRollingMonths("ranking dos últimos 121 meses")).toBeNull();
+    expect(getBrasilImportsRollingMonths("ranking dos últimos anos")).toBeNull();
   });
 
   it("keeps the metric label in the Pareto fallback formatter", () => {

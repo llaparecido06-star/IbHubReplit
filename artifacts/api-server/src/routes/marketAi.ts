@@ -604,13 +604,32 @@ function requestedRankingLimit(question: string | undefined, fallback: unknown):
   return Math.min(Math.max(Number.isInteger(value) && value > 0 ? value : 15, 1), 50);
 }
 
-function isBrasilImportsRollingYearQuestion(question: string | undefined): boolean {
+const MAX_ROLLING_MONTHS = 120;
+
+export function getBrasilImportsRollingMonths(question: string | undefined): number | null {
   const normalized = String(question ?? "")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
-  return /\bano\s+movel\b/.test(normalized)
-    || /\bultimos?\s+(?:de\s+)?12\s+meses\b/.test(normalized);
+  if (/\bano\s+movel\b/.test(normalized)) return 12;
+  const writtenNumbers: Record<string, number> = {
+    um: 1, dois: 2, tres: 3, quatro: 4, cinco: 5, seis: 6,
+    sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12,
+  };
+  const match = normalized.match(
+    /\b(?:ultimos?|last|derniers?|ultimi?)\s+(?:de\s+)?(\d{1,3}|um|dois|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze)\s+(?:meses?|months?|mois|mesi)\b/,
+  );
+  if (!match) return null;
+  const months = Number.isFinite(Number(match[1]))
+    ? Number(match[1])
+    : writtenNumbers[match[1]];
+  return Number.isInteger(months) && months >= 1 && months <= MAX_ROLLING_MONTHS
+    ? months
+    : null;
+}
+
+function isBrasilImportsRollingYearQuestion(question: string | undefined): boolean {
+  return getBrasilImportsRollingMonths(question) != null;
 }
 
 export function inferBrasilImportsPositionEntity(question: string): string | null {
@@ -2541,9 +2560,12 @@ async function dispatchTool(
         });
       const requestedDim = normalizeIntentDimensionForRpc(String(toolArgs.dimension ?? "rotulo"), tableName);
       toolArgs.top_n = requestedRankingLimit(sourceQuestion, toolArgs.top_n);
-      if (tableName === "market_brasil_imports" && isBrasilImportsRollingYearQuestion(sourceQuestion)) {
+      const rollingMonths = tableName === "market_brasil_imports"
+        ? getBrasilImportsRollingMonths(sourceQuestion)
+        : null;
+      if (rollingMonths != null) {
         return await queryBrasilImportsRollingYearRanking(
-          { ...toolArgs, dimension: requestedDim },
+          { ...toolArgs, dimension: requestedDim, rolling_months: rollingMonths },
           filtros,
           filters,
         );
@@ -3768,8 +3790,13 @@ async function queryBrasilImportsRollingYearRanking(
   const endMonth = coverage?.ultimoMes ?? null;
   if (!endYear || !endMonth) return toolFailureMsg("Não foi possível determinar o último mês disponível da base.");
 
+  const rollingMonths = Number.isInteger(args.rolling_months)
+    && args.rolling_months >= 1
+    && args.rolling_months <= MAX_ROLLING_MONTHS
+    ? args.rolling_months
+    : 12;
   const endIndex = endYear * 12 + endMonth - 1;
-  const startIndex = endIndex - 11;
+  const startIndex = endIndex - rollingMonths + 1;
   const startYear = Math.floor(startIndex / 12);
   const startMonth = startIndex % 12 + 1;
   const topN = requestedRankingLimit(undefined, args.top_n);
@@ -3834,7 +3861,7 @@ async function queryBrasilImportsRollingYearRanking(
     .slice(0, topN);
   const monthNames = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
   const periodLabel = `${monthNames[startMonth - 1]} de ${startYear} a ${monthNames[endMonth - 1]} de ${endYear}`;
-  return `**Período: ${periodLabel} — 12 meses disponíveis mais recentes.**\n\n${formatGenericResult(rows, dimension, args.rank_by)}`;
+  return `**Período: ${periodLabel} — ${rollingMonths} meses disponíveis mais recentes.**\n\n${formatGenericResult(rows, dimension, args.rank_by)}`;
 }
 
 async function queryBrasilImportsEntityPosition(
@@ -6757,7 +6784,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       if (validation.status === "ready") {
         validatedRankingIntent = tableName === "market_brasil_imports"
           && isBrasilImportsRollingYearQuestion(question)
-          ? { ...validation.intent, rolling_months: 12 }
+          ? { ...validation.intent, rolling_months: getBrasilImportsRollingMonths(question) ?? 12 }
           : validation.intent;
       }
     }
@@ -6868,10 +6895,15 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     )?.content;
     const positionScopeIntent = previousValidatedIntent
       && (
-        previousValidatedIntent.rolling_months === 12
-        || isBrasilImportsRollingYearQuestion(typeof previousUserQuestion === "string" ? previousUserQuestion : undefined)
+        previousValidatedIntent.rolling_months != null
+        || getBrasilImportsRollingMonths(typeof previousUserQuestion === "string" ? previousUserQuestion : undefined) != null
       )
-      ? { ...previousValidatedIntent, rolling_months: 12 }
+      ? {
+        ...previousValidatedIntent,
+        rolling_months: previousValidatedIntent.rolling_months
+          ?? getBrasilImportsRollingMonths(typeof previousUserQuestion === "string" ? previousUserQuestion : undefined)
+          ?? 12,
+      }
       : previousValidatedIntent;
     const positionLookupHandled = Boolean(positionEntity && positionScopeIntent);
     if (positionEntity && positionScopeIntent) {

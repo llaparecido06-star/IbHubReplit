@@ -2355,8 +2355,12 @@ export function parseStoredValidatedRankingIntent(
     clarification: null,
   }, tableName);
   if (validation.status !== "ready") return null;
-  return candidate.rolling_months === 12
-    ? { ...validation.intent, rolling_months: 12 }
+  const rollingMonths = candidate.rolling_months;
+  return typeof rollingMonths === "number"
+    && Number.isInteger(rollingMonths)
+    && rollingMonths >= 1
+    && rollingMonths <= 120
+    ? { ...validation.intent, rolling_months: rollingMonths }
     : validation.intent;
 }
 
@@ -2379,7 +2383,9 @@ export function formatIntentConfirmation(intent: ValidatedRankingIntent, lang = 
   }
 
   const periodParts: string[] = [];
-  if (intent.rolling_months === 12) periodParts.push("últimos 12 meses disponíveis");
+  if (intent.rolling_months) {
+    periodParts.push(`últimos ${intent.rolling_months} meses disponíveis`);
+  }
   if (intent.ano) periodParts.push(String(intent.ano));
   if (intent.mes) {
     periodParts.push(intent.mes_fim && intent.mes_fim !== intent.mes
