@@ -28,12 +28,18 @@ import {
   formatMarketEvolutionGrowthLine,
   inferBrasilImportsWineRegionRankingIntent,
   interpretMarketQueryWithCompletion,
+  marketDataToolChoice,
   mergeValidatedTimeSeriesScope,
   selectGroundedMarketAnswer,
   type MarketIntentCompletion,
 } from "../routes/marketAi.js";
 
 describe("Brasil Imports country and distributor grounding", () => {
+  it("requires a database tool before accepting any market-data answer", () => {
+    expect(marketDataToolChoice(0)).toBe("required");
+    expect(marketDataToolChoice(1)).toBe("auto");
+  });
+
   it("maps Provence to the physical REGIAO column", () => {
     expect(inferBrasilImportsWineRegionRankingIntent(
       "Ranking dos importadores de rosé de Provence entre 2024 e maio de 2026",

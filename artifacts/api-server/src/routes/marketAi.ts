@@ -1614,6 +1614,17 @@ export function selectGroundedMarketAnswer(
   return scope ? `${scope}\n\n${groundedBody}` : groundedBody;
 }
 
+const UNGROUNDED_MARKET_ANSWER_BLOCKED =
+  "Não consegui validar essa resposta na base selecionada. Nenhum registro, nome, ranking ou número foi apresentado. Reformule a pergunta usando uma dimensão disponível.";
+
+/**
+ * Every market-data answer must begin with a real database tool call. Model
+ * prose is never accepted as a substitute for source rows.
+ */
+export function marketDataToolChoice(round: number): "required" | "auto" {
+  return round === 0 ? "required" : "auto";
+}
+
 const MARKET_INTENT_TOOL: OpenAI.Chat.ChatCompletionTool = {
   type: "function",
   function: {
@@ -5961,7 +5972,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           model:       "gpt-4o-mini",
           messages:    msgs,
           tools:       retailTools,
-          tool_choice: "auto",
+          tool_choice: marketDataToolChoice(round),
           max_tokens:  1400,
         });
 
@@ -5969,7 +5980,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         msgs.push(choice.message);
 
         if (!choice.message.tool_calls?.length) {
-          aiAnswer = choice.message.content ?? "";
+          aiAnswer = round === 0
+            ? UNGROUNDED_MARKET_ANSWER_BLOCKED
+            : choice.message.content ?? "";
           break;
         }
 
@@ -6097,7 +6110,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             model:       "gpt-4o-mini",
             messages:    msgs,
             tools:       globalTools,
-            tool_choice: "auto",
+            tool_choice: marketDataToolChoice(round),
             max_tokens:  1400,
           });
 
@@ -6105,7 +6118,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           msgs.push(choice.message);
 
           if (!choice.message.tool_calls?.length) {
-            aiAnswer = choice.message.content ?? "";
+            aiAnswer = round === 0
+              ? UNGROUNDED_MARKET_ANSWER_BLOCKED
+              : choice.message.content ?? "";
             break;
           }
 
@@ -6609,7 +6624,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             ? { type: "function", function: { name: "get_global_time_series" } }
             : forceValidatedTemporalContinuation && round === 0
               ? { type: "function", function: { name: "get_time_series" } }
-            : "auto",
+              : marketDataToolChoice(round),
           max_tokens:  1400,
         });
 
@@ -6617,7 +6632,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         msgs.push(choice.message);
 
         if (!choice.message.tool_calls?.length) {
-          aiAnswer = choice.message.content ?? "";
+          aiAnswer = round === 0
+            ? UNGROUNDED_MARKET_ANSWER_BLOCKED
+            : choice.message.content ?? "";
           break;
         }
 
