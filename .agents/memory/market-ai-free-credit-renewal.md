@@ -14,3 +14,9 @@ Uma renovação somente no endpoint de consulta/consumo é “lazy”: no primei
 **Why:** sem sweep, a base mostra uma mistura de períodos antigos e atuais, parecendo que alguns usuários receberam créditos e outros não.
 
 **How to apply:** o sweep deve usar a mesma RPC condicional atômica do caminho sob demanda, nunca uma atualização irrestrita que possa restaurar créditos já consumidos.
+
+Após aplicar migrações de créditos no Supabase, o PostgREST pode ficar temporariamente com schema cache antigo: a API pode responder que uma coluna/RPC não existe mesmo quando o SQL já foi aplicado. Uma nova checagem após o refresh do cache deve preceder qualquer diagnóstico de migração ausente.
+
+**Why:** a verificação REST inicialmente não encontrou `one_time_credits` nem a RPC, mas ambos passaram a existir sem nova alteração de banco.
+
+**How to apply:** diferencie cache stale (404/42703 no REST, seguido de sucesso após refresh) de migração ausente; não reexecute DDL nem altere saldos por causa do primeiro erro.
