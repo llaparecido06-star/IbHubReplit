@@ -3,7 +3,8 @@
 -- PRÉ-REQUISITOS:
 --   1. market_brasil_imports_candidate_202606 existe.
 --   2. v164_fix_brasil_imports_candidate_mapping.sql retornou 0.
---   3. A tabela market_brasil_imports_backup_202606 ainda não existe.
+--   3. Se market_brasil_imports_backup_202606 já existir, ele precisa ser o
+--      backup original com 181227 linhas e DATA nula.
 --
 -- O script mantém o nome da tabela principal para que os RPCs e o servidor
 -- continuem funcionando sem alteração de rota. Toda a substituição acontece
@@ -12,10 +13,26 @@
 BEGIN;
 
 DO $$
+DECLARE
+  backup_rows bigint;
+  backup_rows_with_new_data bigint;
 BEGIN
   IF to_regclass('public.market_brasil_imports_backup_202606') IS NOT NULL THEN
-    RAISE EXCEPTION
-      'Backup public.market_brasil_imports_backup_202606 já existe; promoção cancelada para evitar sobrescrever rollback';
+    SELECT COUNT(*)
+      INTO backup_rows
+      FROM public.market_brasil_imports_backup_202606;
+
+    SELECT COUNT(*)
+      INTO backup_rows_with_new_data
+      FROM public.market_brasil_imports_backup_202606
+      WHERE "DATA" IS NOT NULL;
+
+    IF backup_rows <> 181227 OR backup_rows_with_new_data <> 0 THEN
+      RAISE EXCEPTION
+        'Backup existente não corresponde à base original: linhas=%, linhas_com_data=%',
+        backup_rows,
+        backup_rows_with_new_data;
+    END IF;
   END IF;
 END
 $$;
@@ -34,7 +51,9 @@ ALTER TABLE public.market_brasil_imports
   ADD COLUMN IF NOT EXISTS "UNIDADE DESEMBARACO" text;
 
 -- Backup inclui o schema atual e todos os dados anteriores à promoção.
-CREATE TABLE public.market_brasil_imports_backup_202606
+-- IF NOT EXISTS permite repetir a promoção depois de um rollback sem
+-- sobrescrever o backup original.
+CREATE TABLE IF NOT EXISTS public.market_brasil_imports_backup_202606
 AS TABLE public.market_brasil_imports;
 
 ALTER TABLE public.market_brasil_imports_backup_202606
