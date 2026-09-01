@@ -6243,6 +6243,13 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           question,
         );
         let rawIntent: RawMarketQueryIntent;
+        // Keep a server-owned geography result available even when the
+        // database-derived catalog has not been installed or is refreshing.
+        // Known places such as Provence have an unambiguous physical column,
+        // so a missing catalog must never broaden the query.
+        const knownWineGeographyIntent = tableName === "market_brasil_imports"
+          ? inferBrasilImportsWineRegionRankingIntent(question)
+          : null;
         if (selectedGeographyIntent) {
           rawIntent = selectedGeographyIntent;
         } else if (forceValidatedTemporalContinuation) {
@@ -6274,7 +6281,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
               ?? inferBrasilImportsMultipleRankingIntent(question)
               ?? inferBrasilImportsNcmRankingIntent(question)
               ?? inferBrasilImportsCountryOfOriginRankingIntent(question)
-              ?? inferBrasilImportsWineRegionRankingIntent(question)
+              ?? knownWineGeographyIntent
               ?? inferBrasilImportsRegionListingIntent(question)
             : null;
           if (deterministicBrasilImportsIntent) {
@@ -6367,7 +6374,16 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             rawIntent = catalogResolution.intent;
           } catch (err) {
             logger.warn({ err }, "market-ai geography catalog unavailable");
-            const choiceOptions = inferBrasilImportsGeographyChoice(rawIntent, question);
+            // A deterministic known-place mapping is already authoritative.
+            // Asking Região/DOC again—or trusting a model call after this
+            // failure—would risk dropping the exact filter.
+            const hasKnownWineGeography = knownWineGeographyIntent?.action === "ranking"
+              && (knownWineGeographyIntent.filters ?? []).some(filter =>
+                filter.dim === "regiao" || filter.dim === "doc"
+              );
+            const choiceOptions = hasKnownWineGeography
+              ? []
+              : inferBrasilImportsGeographyChoice(rawIntent, question);
             if (choiceOptions.length === 2) {
               await sendGeographyChoice(
                 choiceOptions,

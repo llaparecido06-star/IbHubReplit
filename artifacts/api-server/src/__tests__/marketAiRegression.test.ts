@@ -66,6 +66,20 @@ describe("Brasil Imports country and distributor grounding", () => {
     });
   });
 
+  it.each([
+    "Quais as 20 principais marcas de Região Provence em valor, com faixa de preço?",
+    "Quais as 20 principais marcas de vinho de Provence?",
+  ])("never drops Provence from the exact user wording: %s", question => {
+    expect(inferBrasilImportsWineRegionRankingIntent(question)).toMatchObject({
+      action: "ranking",
+      dimension: "marca",
+      filters: [
+        { dim: "pais_origem", val: "FRANÇA" },
+        { dim: "regiao", val: "PROVENCE" },
+      ],
+    });
+  });
+
   it("does not invent Provence DOC/AOP/IGP subdivisions absent from the source", () => {
     const intent = inferBrasilImportsWineRegionRankingIntent(
       "Diferencie Côtes de Provence, Coteaux d’Aix-en-Provence e IGPs",
