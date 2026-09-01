@@ -13,6 +13,7 @@ import {
   inferBrasilImportsSingleGeographyMetricIntent,
   normalizeMarketProductSelection,
   inferBrasilImportsKnownLabelDistributorIntent,
+  inferBrasilImportsChileanProducerRankingIntent,
   inferBrasilImportsMultipleRankingIntent,
   inferBrasilImportsNcmRankingIntent,
   inferBrasilImportsBottleSizeRankingIntent,
@@ -100,6 +101,34 @@ describe("validateMarketQueryIntent", () => {
       clear_filters: true,
     });
     expect(enforceBrasilImportsBrandRankingIntent(intent!, question).dimension).toBe("distribuidor");
+  });
+
+  it("keeps permitted rankings of Chilean wineries scoped to Chile", () => {
+    const inferred = inferBrasilImportsChileanProducerRankingIntent(
+      "Traga as informações liberadas das principais 10 vinícolas chilenas",
+    );
+    expect(inferred).toMatchObject({
+      action: "ranking",
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: [{ dim: "pais_origem", val: "CHILE" }],
+      top_n: 10,
+      clear_filters: true,
+    });
+    expect(validateMarketQueryIntent(inferred, "market_brasil_imports")).toMatchObject({
+      status: "ready",
+      intent: {
+        dimension: "produtor",
+        filters: [{ dim: "pais_origem", val: "CHILE" }],
+        top_n: 10,
+      },
+    });
+  });
+
+  it("leaves Chilean producer growth questions on the temporal path", () => {
+    expect(inferBrasilImportsChileanProducerRankingIntent(
+      "Qual o crescimento em volume ou faturamento das top 10 vinícolas chilenas presentes no Brasil?",
+    )).toBeNull();
   });
 
   it.each([

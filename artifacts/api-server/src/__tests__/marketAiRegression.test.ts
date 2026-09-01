@@ -18,7 +18,10 @@ import {
 } from "../lib/marketAiIntent.js";
 import {
   buildGlobalTimeSeriesPeriod,
+  attachExplicitBrasilImportsCountryFilter,
+  attachExplicitBrasilImportsCountryToToolArgs,
   calculateExactGrowth,
+  formatBrasilImportsDistributorScope,
   formatGenericResult,
   formatMarketEvolutionGrowthLine,
   interpretMarketQueryWithCompletion,
@@ -26,6 +29,51 @@ import {
   selectGroundedMarketAnswer,
   type MarketIntentCompletion,
 } from "../routes/marketAi.js";
+
+describe("Brasil Imports country and distributor grounding", () => {
+  it.each(["chilena", "chilenas", "chileno", "chilenos"])(
+    "maps the nationality adjective %s to Chile",
+    adjective => {
+      expect(attachExplicitBrasilImportsCountryFilter(
+        { action: "ranking", filters: [] },
+        `principais vinícolas ${adjective}`,
+      )).toMatchObject({
+        filters: [{ dim: "pais_origem", val: "CHILE" }],
+      });
+    },
+  );
+
+  it("adds Chile to free-form tool arguments without dropping the distributor", () => {
+    expect(attachExplicitBrasilImportsCountryToToolArgs({
+      dimension: "produtor",
+      filters: [{ dim: "distribuidor", val: "Grand Cru" }],
+    }, "vinícolas chilenas que trabalham com Grand Cru")).toMatchObject({
+      filters: [
+        { dim: "distribuidor", val: "Grand Cru" },
+        { dim: "pais_origem", val: "CHILE" },
+      ],
+    });
+  });
+
+  it("preserves a legacy distributor filter when adding Chile", () => {
+    expect(attachExplicitBrasilImportsCountryToToolArgs({
+      dimension: "produtor",
+      filter_dim: "distribuidor",
+      filter_val: "Cantu",
+    }, "vinícolas chilenas que trabalham com Cantu")).toMatchObject({
+      filters: [
+        { dim: "distribuidor", val: "Cantu" },
+        { dim: "pais_origem", val: "CHILE" },
+      ],
+    });
+  });
+
+  it("labels grounded result blocks with the distributor that was queried", () => {
+    expect(formatBrasilImportsDistributorScope({
+      filters: [{ dim: "distribuidor", val: "World Wine" }],
+    })).toBe("**Distribuidor consultado: World Wine**\n");
+  });
+});
 
 const TABLE = "market_brasil_imports";
 

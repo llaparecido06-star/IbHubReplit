@@ -39,6 +39,10 @@ Perguntas explícitas de evolução temporal têm precedência sobre uma nova cl
 
 Uma “análise” de geografia validada deve ser uma série temporal calculada da própria base, não conhecimento enológico geral. Pedidos conjuntos de valor e volume para uma geografia retornam os dois totais absolutos da agregação exata, nunca shares de 100%.
 
+Nacionalidades escritas como adjetivo também são filtros geográficos explícitos: “vinícola chilena/chilenas” deve aplicar `pais_origem=CHILE`, inclusive em chamadas de ferramenta do modo livre. O filtro não pode desaparecer após uma resposta de confidencialidade.
+
+Quando uma pergunta consulta produtores separadamente por distribuidor, cada bloco de resultado deve identificar o distribuidor usado no recorte. Rankings anônimos impedem verificar a relação solicitada mesmo quando os dados vieram da fonte.
+
 Quando a nova pergunta nomeia uma entidade ou denominação mais específica, ela deve usar a dimensão canônica da base e substituir filtros herdados incompatíveis, em vez de acumulá-los. Nunca presuma que um nome vinícola é rótulo: ele pode ser uma sub-região normalizada pela fonte.
 
 Em um follow-up que pede uma dimensão dentro de uma entidade anterior — por exemplo, “rótulos de Millan em 2025” após produtores — a dimensão solicitada é o ranking e a entidade nomeada é filtro. O servidor deve corrigir essa separação mesmo se o interpretador devolver a dimensão da entidade.

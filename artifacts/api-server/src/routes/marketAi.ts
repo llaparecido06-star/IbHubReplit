@@ -49,6 +49,7 @@ import {
   enforceExportArgentinaTypeQuestionFilter,
   inferBrasilImportsColorFollowUpIntent,
   inferBrasilImportsBottleSizeRankingIntent,
+  inferBrasilImportsChileanProducerRankingIntent,
   inferBrasilImportsChampagneRankingIntent,
   inferBrasilImportsEntityRelationshipIntent,
   inferBrasilImportsImporterRankingIntent,
@@ -574,7 +575,7 @@ const GEO_NAMES: Array<{ aliases: string[]; pt: string; en: string }> = [
   { aliases: ["spain", "espana", "espanha"], pt: "ESPANHA", en: "SPAIN" },
   { aliases: ["portugal"], pt: "PORTUGAL", en: "PORTUGAL" },
   { aliases: ["argentina"], pt: "ARGENTINA", en: "ARGENTINA" },
-  { aliases: ["chile"], pt: "CHILE", en: "CHILE" },
+  { aliases: ["chile", "chileno", "chilenos", "chilena", "chilenas"], pt: "CHILE", en: "CHILE" },
   { aliases: ["uruguay", "uruguai"], pt: "URUGUAI", en: "URUGUAY" },
   { aliases: ["paraguay", "paraguai"], pt: "PARAGUAI", en: "PARAGUAY" },
   { aliases: ["mexico", "mejico"], pt: "MÉXICO", en: "MEXICO" },
@@ -667,6 +668,60 @@ export function attachExplicitBrasilImportsCountryFilter(
     ...intent,
     filters: [...(intent.filters ?? []), { dim: "pais_origem", val: country.pt }],
   };
+}
+
+/** Adds an explicit country adjective/name to free-form tool calls as well. */
+export function attachExplicitBrasilImportsCountryToToolArgs(
+  toolArgs: Record<string, any>,
+  question: string,
+): Record<string, any> {
+  const existingFilters: Array<{ dim: string; val: string }> = Array.isArray(toolArgs.filters)
+    ? toolArgs.filters.map((filter: any) => ({ dim: String(filter.dim ?? ""), val: String(filter.val ?? "") }))
+    : [];
+  const legacyDim = String(toolArgs.filter_dim ?? toolArgs.p_filter1_dim ?? "").trim();
+  const legacyVal = String(toolArgs.filter_val ?? toolArgs.p_filter1_val ?? "").trim();
+  if (
+    legacyDim
+    && legacyVal
+    && !existingFilters.some(filter =>
+      filter.dim.toLocaleLowerCase() === legacyDim.toLocaleLowerCase()
+      && filter.val.toLocaleLowerCase() === legacyVal.toLocaleLowerCase()
+    )
+  ) {
+    existingFilters.push({ dim: legacyDim, val: legacyVal });
+  }
+  const repaired = attachExplicitBrasilImportsCountryFilter(
+    { action: "ranking", filters: existingFilters },
+    question,
+  );
+  const repairedFilters = repaired.filters ?? existingFilters;
+  const originalFilters = Array.isArray(toolArgs.filters) ? toolArgs.filters : [];
+  if (
+    repairedFilters.length === originalFilters.length
+    && repairedFilters.every((filter, index) =>
+      filter.dim === originalFilters[index]?.dim && filter.val === originalFilters[index]?.val
+    )
+  ) {
+    return toolArgs;
+  }
+  return { ...toolArgs, filters: repairedFilters };
+}
+
+/** Identifies each grounded result block when the query is scoped by distributor. */
+export function formatBrasilImportsDistributorScope(toolArgs: Record<string, any>): string {
+  const filters: Array<{ dim?: unknown; val?: unknown }> = Array.isArray(toolArgs.filters)
+    ? toolArgs.filters
+    : [];
+  const legacyDim = String(toolArgs.filter_dim ?? toolArgs.p_filter1_dim ?? "");
+  const legacyVal = String(toolArgs.filter_val ?? toolArgs.p_filter1_val ?? "");
+  if (legacyDim && legacyVal) filters.push({ dim: legacyDim, val: legacyVal });
+  const distributor = filters.find(filter =>
+    /^(?:distribuidor|importador)$/i.test(String(filter.dim ?? "").trim())
+    && String(filter.val ?? "").trim(),
+  );
+  return distributor
+    ? `**Distribuidor consultado: ${String(distributor.val).trim()}**\n`
+    : "";
 }
 
 /**
@@ -6150,6 +6205,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             : null;
           const deterministicBrasilImportsIntent = tableName === "market_brasil_imports"
             ? inferBrasilImportsSingleGeographyMetricIntent(question, previousIntent)
+              ?? inferBrasilImportsChileanProducerRankingIntent(question)
               ?? inferBrasilImportsPortfolioIntent(question)
               ?? relationshipIntent
               ?? inferBrasilImportsChampagneRankingIntent(question)
@@ -6176,6 +6232,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
                 ? { action: "clarify", clarification: null }
                 : { action: "other" };
             }
+          }
+          if (tableName === "market_brasil_imports") {
+            rawIntent = attachExplicitBrasilImportsCountryFilter(rawIntent, question);
           }
         }
         rawIntent = normalizeStructuredPeriodFilters(rawIntent);
@@ -6534,7 +6593,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           choice.message.tool_calls.map(async tc => {
             const fn = (tc as any).function;
             const toolArgs = JSON.parse(fn.arguments || "{}");
-            const scopedToolArgs = temporalContinuationIntent
+            let scopedToolArgs = temporalContinuationIntent
               && ["get_time_series", "get_yoy_comparison", "get_trending", "get_global_time_series"].includes(fn.name)
               ? mergeValidatedTimeSeriesScope(
                 temporalTargetDimension
@@ -6551,6 +6610,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
                 tableName,
               )
               : toolArgs;
+            if (tableName === "market_brasil_imports") {
+              scopedToolArgs = attachExplicitBrasilImportsCountryToToolArgs(scopedToolArgs, question);
+            }
             const queriedDimension = scopedToolArgs.dimension ?? scopedToolArgs.dim;
             if (canDisplayAbsoluteMetricsForDimension(
               normalizeDimForTable(String(queriedDimension ?? ""), tableName),
@@ -6559,7 +6621,10 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             }
             const result = await dispatchTool(fn.name, scopedToolArgs, tableName, filtros, question);
             if (isToolDataResult(result)) toolReturnedData = true;
-            return { role: "tool" as const, tool_call_id: tc.id, content: result };
+            const scopeLabel = tableName === "market_brasil_imports"
+              ? formatBrasilImportsDistributorScope(scopedToolArgs)
+              : "";
+            return { role: "tool" as const, tool_call_id: tc.id, content: `${scopeLabel}${result}` };
           })
         );
         groundedToolResults.push(...toolResults.map(result => result.content));

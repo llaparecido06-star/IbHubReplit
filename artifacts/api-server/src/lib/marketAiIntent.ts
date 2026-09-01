@@ -1268,6 +1268,43 @@ export function inferBrasilImportsBottleSizeRankingIntent(question: string): Raw
 }
 
 /**
+ * Keeps producer rankings with an explicit Chilean nationality inside the
+ * Chile scope even when the model treats "chilenas" as an adjective instead
+ * of a country filter. Absolute-metric/growth requests stay on their dedicated
+ * paths; this parser covers the permitted ranking requested afterwards.
+ */
+export function inferBrasilImportsChileanProducerRankingIntent(question: string): RawMarketQueryIntent | null {
+  const normalized = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  const asksProducerRanking = /\b(?:vinicolas?|bodegas?|produtores?|fabricantes?)\b/.test(normalized)
+    && /\b(?:principais?|maiores?|top|ranking|informacoes?\s+liberadas?|liste|listar|mostre|mostrar|traga)\b/.test(normalized);
+  const isChilean = /\bchilen(?:o|a|os|as)\b/.test(normalized);
+  const isTemporal = /\b(?:crescimento|cresceu|evolucao|evoluiu|tendencia|ano\s+a\s+ano)\b/.test(normalized);
+  if (!asksProducerRanking || !isChilean || isTemporal) return null;
+
+  const requestedTop = Number(normalized.match(/\b(?:top\s*)?(\d{1,2})\b/)?.[1]);
+  return {
+    action: "ranking",
+    dimension: "produtor",
+    dimensions: ["produtor"],
+    filters: [{ dim: "pais_origem", val: "CHILE" }],
+    rank_by: /\b(?:por|em)\s+(?:volume|c9l|cx9l)\b/.test(normalized) ? "volume" : "value",
+    ano: Number(question.match(/\b(20\d{2})\b/)?.[1]) || null,
+    top_n: Number.isInteger(requestedTop) && requestedTop > 0 ? requestedTop : 10,
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    clarification: null,
+    follow_up: false,
+    clear_filters: true,
+    clear_period: false,
+    remove_filter_dimensions: [],
+  };
+}
+
+/**
  * Repairs model output for size-scoped wine rankings. In particular, "vinhos
  * de 1,5L" ranks labels while VINHOS, color, and bottle size remain filters.
  */
