@@ -5,6 +5,7 @@ import {
   formatGenericResult,
   formatGlobalAbsoluteTotals,
   formatParetoResult,
+  findBrasilImportsRankedEntityMatch,
   getBrasilImportsRollingMonths,
   inferBrasilImportsPositionEntity,
 } from "../routes/marketAi.js";
@@ -72,6 +73,20 @@ describe("market AI ranking metric labels", () => {
   it("extracts the requested entity from a position follow-up", () => {
     expect(inferBrasilImportsPositionEntity('Qual a posição de "quinta do Castro"?'))
       .toBe("quinta do Castro");
+  });
+
+  it("resolves a small spelling variation only against names present in the ranking", () => {
+    expect(findBrasilImportsRankedEntityMatch(
+      ["QUINTA DO VALLADO", "QUINTA DO CRASTO", "QUINTA DO INFANTADO"],
+      "quinta do castro",
+    )).toEqual({ index: 1, name: "QUINTA DO CRASTO", approximate: true });
+  });
+
+  it("does not guess when approximate entity matches are ambiguous", () => {
+    expect(findBrasilImportsRankedEntityMatch(
+      ["CASA PORTO", "CAVA PORTO"],
+      "CATA PORTO",
+    )).toBeNull();
   });
 
   it("recognizes arbitrary rolling periods from the user's wording", () => {

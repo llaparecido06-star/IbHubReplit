@@ -15,6 +15,12 @@ Quando um recorte não retornar dados, diga explicitamente que a informação n�
 
 **How to apply:** resultados vazios e falhas são gratuitos; nunca apresente o similar automaticamente. Uma nova consulta só deve ocorrer depois que o usuário escolher procurar alternativas, e qualquer alternativa exibida também precisa vir da base.
 
+Variações de grafia em consultas de posição só podem sugerir um nome próximo que já exista no ranking consultado. Não atribua automaticamente a posição desse nome ao texto digitado: peça confirmação e rejeite sugestões ambíguas.
+
+**Why:** corrigir silenciosamente um nome pode trocar a empresa ou o produtor e apresentar uma posição verdadeira para a entidade errada.
+
+**How to apply:** tente primeiro igualdade normalizada; se falhar, aceite no máximo uma sugestão única dentro de um limite pequeno de edição e mantenha a tentativa gratuita até o usuário confirmar o nome.
+
 Perguntas de vínculo (origem, produtor, rótulo e distribuidor) devem ser transformadas em um ranking da entidade-alvo filtrado pela entidade-fonte. Se houver mais de uma fonte herdada possível, não escolher pela ordem dos filtros; esclarecer. Um país citado dentro do nome de uma entidade não pode virar também filtro geográfico.
 
 **Why:** o modelo já confundiu nomes de rótulos com países e reutilizou vínculos de outro contexto, produzindo origens e distribuidores sem sustentação nos registros físicos.

@@ -641,6 +641,56 @@ export function inferBrasilImportsPositionEntity(question: string): string | nul
   return entity && entity.length >= 2 ? entity : null;
 }
 
+function normalizedEntityName(value: string): string {
+  return stripAccents(value).toUpperCase().replace(/[^\p{L}\p{N}]+/gu, " ").replace(/\s+/g, " ").trim();
+}
+
+function entityNameEditDistance(left: string, right: string): number {
+  const previous = Array.from({ length: right.length + 1 }, (_, index) => index);
+  for (let leftIndex = 1; leftIndex <= left.length; leftIndex++) {
+    const current = [leftIndex];
+    for (let rightIndex = 1; rightIndex <= right.length; rightIndex++) {
+      current[rightIndex] = Math.min(
+        current[rightIndex - 1] + 1,
+        previous[rightIndex] + 1,
+        previous[rightIndex - 1] + (left[leftIndex - 1] === right[rightIndex - 1] ? 0 : 1),
+      );
+    }
+    previous.splice(0, previous.length, ...current);
+  }
+  return previous[right.length];
+}
+
+/** Resolves a position lookup only against entities that actually exist in the queried ranking. */
+export function findBrasilImportsRankedEntityMatch(
+  rankedNames: string[],
+  requestedName: string,
+): { index: number; name: string; approximate: boolean } | null {
+  const target = normalizedEntityName(requestedName);
+  if (!target) return null;
+  const normalizedRows = rankedNames.map((name, index) => ({
+    index,
+    name,
+    normalized: normalizedEntityName(name),
+  }));
+  const exact = normalizedRows.find(row => row.normalized === target)
+    ?? normalizedRows.find(row => row.normalized.includes(target) || target.includes(row.normalized));
+  if (exact) return { index: exact.index, name: exact.name, approximate: false };
+  if (target.length < 6) return null;
+
+  const threshold = Math.max(2, Math.floor(target.length * 0.15));
+  const candidates = normalizedRows
+    .map(row => ({ ...row, distance: entityNameEditDistance(row.normalized, target) }))
+    .filter(row => row.distance <= threshold)
+    .sort((left, right) => left.distance - right.distance || left.index - right.index);
+  if (!candidates.length || candidates[1]?.distance === candidates[0].distance) return null;
+  return {
+    index: candidates[0].index,
+    name: candidates[0].name,
+    approximate: true,
+  };
+}
+
 function brasilImportsMonthNumber(raw: unknown): number | null {
   const text = String(raw ?? "").toUpperCase();
   const numeric = text.match(/(?:^|\D)(1[0-2]|0?[1-9])(?:\D|$)/)?.[1];
@@ -3861,7 +3911,8 @@ async function queryBrasilImportsRollingYearRanking(
     .slice(0, topN);
   const monthNames = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
   const periodLabel = `${monthNames[startMonth - 1]} de ${startYear} a ${monthNames[endMonth - 1]} de ${endYear}`;
-  return `**Período: ${periodLabel} — ${rollingMonths} meses disponíveis mais recentes.**\n\n${formatGenericResult(rows, dimension, args.rank_by)}`;
+  const displayDimension = dimension === "marca" ? "produtor" : dimension;
+  return `**Período: ${periodLabel} — ${rollingMonths} meses disponíveis mais recentes.**\n\n${formatGenericResult(rows, displayDimension, args.rank_by)}`;
 }
 
 async function queryBrasilImportsEntityPosition(
@@ -3963,15 +4014,20 @@ async function queryBrasilImportsEntityPosition(
       share: (rankByVolume ? group.c9l : group.fob) / total * 100,
     }))
     .sort((left, right) => right.metric - left.metric || left.name.localeCompare(right.name, "pt-BR"));
-  const normalizedTarget = stripAccents(entityName).toUpperCase().replace(/\s+/g, " ").trim();
-  const match = ranked.find(row => stripAccents(row.name).toUpperCase().replace(/\s+/g, " ") === normalizedTarget)
-    ?? ranked.find(row => stripAccents(row.name).toUpperCase().replace(/\s+/g, " ").includes(normalizedTarget));
-  if (!match) {
-    return `Não encontrei "${entityName}" no ranking de ${dimension} dentro do recorte consultado.`;
+  const resolvedMatch = findBrasilImportsRankedEntityMatch(ranked.map(row => row.name), entityName);
+  const displayDimension = dimension === "marca" ? "produtor" : dimension;
+  if (!resolvedMatch) {
+    return `Não encontrei "${entityName}" no ranking de ${displayDimension} dentro do recorte consultado.`;
   }
-  const position = ranked.indexOf(match) + 1;
+  if (resolvedMatch.approximate) {
+    return `Não encontrei o nome exato "${entityName}" no ranking de ${displayDimension}. ` +
+      `Encontrei um único nome próximo na base: **${resolvedMatch.name}**. ` +
+      `Você quis consultar essa entidade?`;
+  }
+  const match = ranked[resolvedMatch.index];
+  const position = resolvedMatch.index + 1;
   const metricLabel = rankByVolume ? "do volume (C9L)" : "do faturamento (valor FOB)";
-  return `**${match.name} está na posição ${position} no ranking de ${dimension}.**\n\n` +
+  return `**${match.name} está na posição ${position} no ranking de ${displayDimension}.**\n\n` +
     `Participação: ${match.share.toFixed(1)}% ${metricLabel} no recorte consultado.${rollingPeriodLabel}`;
 }
 
