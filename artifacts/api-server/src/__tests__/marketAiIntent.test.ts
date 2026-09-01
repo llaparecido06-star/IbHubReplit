@@ -525,6 +525,23 @@ describe("validateMarketQueryIntent", () => {
     });
   });
 
+  it.each([
+    ["Qual a evolução do faturamento FOB de vinho de Região Provence em 2024, 2025 e 2026?", "value"],
+    ["Qual a evolução do FOB de vinho de Região Provence em 2024, 2025 e 2026?", "value"],
+    ["Qual a crescimento de vinhos da Região Provence em 2024, 2025 e 2026?", "both"],
+    ["Qual a evolução do faturamento de vinho de Região Provence em 2024, 2025 e 2026, em valor e volume?", "both"],
+  ] as const)("turns a public regional evolution into an executable aggregate: %s", (question, metric) => {
+    expect(inferBrasilImportsSingleGeographyMetricIntent(question)).toMatchObject({
+      action: "ranking",
+      dimension: "regiao",
+      dimensions: ["regiao"],
+      filters: [{ dim: "regiao", val: "PROVENCE" }],
+      ano: null,
+      single_value: true,
+      metric,
+    });
+  });
+
   it("treats a regional analysis as a grounded temporal continuation", () => {
     const previous: ValidatedRankingIntent = {
       action: "ranking",

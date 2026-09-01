@@ -387,6 +387,36 @@ export function requiresExactAbsoluteMetrics(args: { metric?: unknown; growth?: 
     || /\b(?:valor(?:es)?|fob|cif|volume(?:s)?|quantidade|quanto\s+foi\s+(?:importado|exportado)|crescimento|cresceu|crescer|caiu|tend[eê]ncia|evolu[cç][aã]o|evoluiu|aumentou|diminuiu|varia[cç][aã]o|ano\s+a\s+ano|yoy|year[-\s]?over[-\s]?year)\b/i.test(sourceQuestion ?? "");
 }
 
+/** Public regional evolution questions are executable exact-total series, not confidential entity lookups. */
+export function isBrasilImportsPublicAggregateEvolutionQuestion(question: string): boolean {
+  const normalized = question.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  return /\bregiao\b/.test(normalized)
+    && /\b(?:evolucao|evoluiu|crescimento|cresceu|crescer|tendencia|variacao|ano\s+a\s+ano)\b/.test(normalized);
+}
+
+/** Extracts the inclusive year range explicitly written by the user. */
+export function extractEvolutionYearRangeFromQuestion(
+  question: string,
+): { anoInicio: number; anoFim: number } | null {
+  const years = [...question.matchAll(/\b(20\d{2})\b/g)]
+    .map(match => Number(match[1]))
+    .filter(year => Number.isInteger(year));
+  if (!years.length) return null;
+  return { anoInicio: Math.min(...years), anoFim: Math.max(...years) };
+}
+
+/** Defaults a generic growth request to both source metrics instead of blocking it. */
+export function inferPublicAggregateEvolutionMetric(
+  question: string,
+): "value" | "volume" | "both" {
+  const normalized = question.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const wantsVolume = /\b(?:volume|quantidade|c9l|cx9l)\b/.test(normalized);
+  const wantsValue = /\b(?:valor|fob|faturamento)\b/.test(normalized);
+  if (wantsValue && !wantsVolume) return "value";
+  if (wantsVolume && !wantsValue) return "volume";
+  return "both";
+}
+
 /**
  * Default for evolution questions without an explicit period: use the latest
  * three years available in the selected base. An explicit start year means one
@@ -6580,9 +6610,51 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         .some(canDisplayAbsoluteMetricsForDimension),
     );
 
+    const isBrasilImportsPublicAggregateEvolution = tableName === "market_brasil_imports"
+      && Boolean(exactIntent)
+      && isBrasilImportsPublicAggregateEvolutionQuestion(question);
     const isBrasilImportsAveragePriceSeries = tableName === "market_brasil_imports"
       && isBrasilImportsAveragePriceAnnualSeriesQuestion(question);
-    if (isBrasilImportsAveragePriceSeries) {
+    if (isBrasilImportsPublicAggregateEvolution && exactIntent) {
+      const requestedRange = extractEvolutionYearRangeFromQuestion(question);
+      const requestedMetric = inferPublicAggregateEvolutionMetric(question);
+      const toolResult = await queryDedicatedTimeSeries(
+        tableName,
+        "get_time_series",
+        {
+          dimension: exactIntent.dimension,
+          filters: exactIntent.filters,
+          ano_inicio: requestedRange?.anoInicio,
+          ano_fim: requestedRange?.anoFim,
+          metric: requestedMetric,
+          growth: true,
+          rank_by: requestedMetric === "volume" ? "volume" : "value",
+          top_n: 5,
+        },
+        period,
+        filtros,
+        question,
+      );
+      usedTools = true;
+      toolReturnedData = isToolDataResult(toolResult);
+      absoluteMetricsAllowedByQuery = canDisplayAbsoluteMetricsForScope(
+        exactIntent.dimension,
+        exactIntent.filters,
+      );
+      const metricLabel = requestedMetric === "both"
+        ? "valor FOB e volume C9L"
+        : requestedMetric === "volume"
+          ? "volume C9L"
+          : "valor FOB";
+      const scope = exactIntent.filters
+        .map(filter => `${filter.dim === "pais_origem" ? "país de origem" : filter.dim === "regiao" ? "região" : filter.dim} = ${filter.val}`)
+        .join("; ");
+      aiAnswer = selectGroundedMarketAnswer(
+        "",
+        [toolResult],
+        `🔎 **Entendimento validado:** evolução anual de ${metricLabel}, com ${scope}.`,
+      );
+    } else if (isBrasilImportsAveragePriceSeries) {
       const inheritedScope = exactIntent?.filters ?? temporalContinuationIntent?.filters ?? [];
       const toolResult = await queryBrasilImportsAnnualAveragePrice(filtros, inheritedScope);
       usedTools = true;
@@ -6712,7 +6784,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       }
     }
 
-    if (!exactIntent && !isBrasilImportsAveragePriceSeries) {
+    if (!exactIntent && !isBrasilImportsAveragePriceSeries && !isBrasilImportsPublicAggregateEvolution) {
       aiAnswer = selectGroundedMarketAnswer(
         aiAnswer,
         usedTools ? groundedToolResults : null,

@@ -62,6 +62,9 @@ import {
   canDisplayAbsoluteMetricsForDimension,
   canDisplayAbsoluteMetricsForScope,
   requiresExactAbsoluteMetrics,
+  isBrasilImportsPublicAggregateEvolutionQuestion,
+  extractEvolutionYearRangeFromQuestion,
+  inferPublicAggregateEvolutionMetric,
   resolveDefaultEvolutionYearRange,
   buildExactDenominationPeriod,
   attachExplicitBrasilImportsCountryFilter,
@@ -431,6 +434,19 @@ describe("Brasil Importação — evolução de preço médio", () => {
 });
 
 describe("totais exatos e crescimento", () => {
+  it.each([
+    ["Qual a evolução do faturamento FOB de vinho de Região Provence em 2024, 2025 e 2026?", "value"],
+    ["Qual a crescimento de vinhos da Região Provence em 2024, 2025 e 2026?", "both"],
+    ["Qual a evolução do faturamento de vinho de Região Provence em 2024, 2025 e 2026, em valor e volume?", "both"],
+  ] as const)("routes public regional evolution to exact annual totals: %s", (question, metric) => {
+    expect(isBrasilImportsPublicAggregateEvolutionQuestion(question)).toBe(true);
+    expect(extractEvolutionYearRangeFromQuestion(question)).toEqual({
+      anoInicio: 2024,
+      anoFim: 2026,
+    });
+    expect(inferPublicAggregateEvolutionMetric(question)).toBe(metric);
+  });
+
   it("calculates value and volume growth only from exact source totals", () => {
     expect(calculateExactGrowth(
       { total_fob: "100.005", total_cx9l: "10.005" },

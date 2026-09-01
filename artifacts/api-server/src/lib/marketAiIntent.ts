@@ -1509,12 +1509,13 @@ export function inferBrasilImportsSingleGeographyMetricIntent(
   const normalized = question.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const wantsVolume = /\b(?:volume|quantidade|c9l|cx9l)\b/.test(normalized);
   const wantsValue = /\b(?:valor|fob|faturamento)\b/.test(normalized);
-  if ((!wantsVolume && !wantsValue) || /\b(?:ranking|top|maiores?|principais?|lideres?)\b/.test(normalized)) {
+  const wantsEvolution = /\b(?:evolucao|evoluiu|crescimento|cresceu|crescer|tendencia|variacao|ano\s+a\s+ano)\b/.test(normalized);
+  if ((!wantsVolume && !wantsValue && !wantsEvolution) || /\b(?:ranking|top|maiores?|principais?|lideres?)\b/.test(normalized)) {
     return null;
   }
 
   const regionMatch = question.match(
-    /\bregi[aã]o\s+(?:de|da|do)?\s*([\p{L}][\p{L}\s'’-]*?)(?=\s+(?:na|no|da|do|de)\s+(?:it[aá]lia|fran[cç]a|portugal|espanha|alemanha|reino\s+unido)\b|[?.!,]|$)/iu,
+    /\bregi[aã]o\s+(?:de|da|do)?\s*([\p{L}][\p{L}\s'’-]*?)(?=\s+(?:em|entre)\s+20\d{2}\b|\s+(?:na|no|da|do|de)\s+(?:it[aá]lia|fran[cç]a|portugal|espanha|alemanha|reino\s+unido)\b|[?.!,]|$)/iu,
   );
   if (!regionMatch?.[1]?.trim()) return null;
 
@@ -1538,7 +1539,8 @@ export function inferBrasilImportsSingleGeographyMetricIntent(
     filters.push({ dim: "pais_origem", val: countryAliases[key] ?? countryMatch[1].toLocaleUpperCase("pt-BR") });
   }
 
-  const year = Number(normalized.match(/\b(20\d{2})\b/)?.[1]);
+  const years = [...normalized.matchAll(/\b(20\d{2})\b/g)].map(match => Number(match[1]));
+  const year = years.length === 1 ? years[0] : null;
   const inheritsCountry = !countryMatch
     && Boolean(previous?.filters.some(filter => filter.dim === "pais_origem"));
   return {
@@ -1557,7 +1559,13 @@ export function inferBrasilImportsSingleGeographyMetricIntent(
     clear_filters: !inheritsCountry,
     clear_period: false,
     single_value: true,
-    metric: wantsVolume && wantsValue ? "both" : wantsVolume ? "volume" : "value",
+    metric: wantsVolume && wantsValue
+      ? "both"
+      : wantsVolume
+        ? "volume"
+        : wantsValue
+          ? "value"
+          : "both",
   };
 }
 
