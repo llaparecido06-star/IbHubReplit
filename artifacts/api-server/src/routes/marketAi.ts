@@ -51,6 +51,7 @@ import {
   inferBrasilImportsBottleSizeRankingIntent,
   inferBrasilImportsChileanProducerRankingIntent,
   inferBrasilImportsChampagneRankingIntent,
+  inferBrasilImportsCompanyRankingIntent,
   inferBrasilImportsEntityRelationshipIntent,
   inferBrasilImportsImporterRankingIntent,
   inferBrasilImportsKnownLabelDistributorIntent,
@@ -6304,6 +6305,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
               ?? inferBrasilImportsPortfolioIntent(question)
               ?? relationshipIntent
               ?? inferBrasilImportsChampagneRankingIntent(question)
+              ?? inferBrasilImportsCompanyRankingIntent(question)
               ?? (previousIntent ? inferBrasilImportsColorFollowUpIntent(question) : null)
               ?? inferBrasilImportsKnownLabelDistributorIntent(question)
               ?? (previousIntent ? inferBrasilImportsImporterRankingIntent(question) : null)

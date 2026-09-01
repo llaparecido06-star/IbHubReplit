@@ -14,6 +14,7 @@ import {
   normalizeMarketProductSelection,
   inferBrasilImportsKnownLabelDistributorIntent,
   inferBrasilImportsChileanProducerRankingIntent,
+  inferBrasilImportsCompanyRankingIntent,
   inferBrasilImportsMultipleDistributorRankingIntent,
   inferBrasilImportsMultipleRankingIntent,
   inferBrasilImportsNcmRankingIntent,
@@ -66,6 +67,33 @@ const ranking = (overrides: Partial<RawMarketQueryIntent> = {}): RawMarketQueryI
 });
 
 describe("validateMarketQueryIntent", () => {
+  it("ranks only producers when the user asks for top wine companies", () => {
+    expect(inferBrasilImportsCompanyRankingIntent(
+      "top 5 empresas de vinho francês que mais importaram pro brasil em 2025 e share de cada uma",
+    )).toMatchObject({
+      action: "ranking",
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: [{ dim: "descricao_ncm", val: "VINHOS" }],
+      ano: 2025,
+      top_n: 5,
+      rank_by: "value",
+      clear_filters: true,
+    });
+  });
+
+  it("ranks only distributors when importer companies are explicit", () => {
+    expect(inferBrasilImportsCompanyRankingIntent(
+      "top 5 empresas importadoras de vinho francês em 2025",
+    )).toMatchObject({
+      dimension: "distribuidor",
+      dimensions: ["distribuidor"],
+      filters: [{ dim: "descricao_ncm", val: "VINHOS" }],
+      ano: 2025,
+      top_n: 5,
+    });
+  });
+
   it("splits every requested distributor across slashes, commas, and the final conjunction", () => {
     const question = "Quais vinícolas chilenas trabalham com World Wine/La Pastina, Casaflora/Porto a Porto, Cantu, Grand Cru, Zaffari e Angeloni em 2024 por volume?";
 

@@ -1842,6 +1842,55 @@ export function inferBrasilImportsCountryOfOriginRankingIntent(question: string)
   };
 }
 
+/**
+ * “Empresa” means a business ranking, never an additional label ranking.
+ * In Brasil Importação, generic companies map to producers/exporters; wording
+ * that explicitly says importer/distributor maps to the Brazilian distributor.
+ */
+export function inferBrasilImportsCompanyRankingIntent(question: string): RawMarketQueryIntent | null {
+  const normalized = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  if (!/\b(?:empresas?|companhias?)\b/.test(normalized)) return null;
+  if (!/\b(?:top|ranking|principais?|maiores?|mais\s+(?:importaram|exportaram|venderam)|share|participacao)\b/.test(normalized)) {
+    return null;
+  }
+
+  const explicitDistributor = /\b(?:empresas?|companhias?)\s+(?:importadoras?|distribuidoras?)\b/.test(normalized);
+  const dimension = explicitDistributor ? "distribuidor" : "produtor";
+  const requestedTop = Number(
+    normalized.match(/\btop\s*(\d{1,2})\b/)?.[1]
+      ?? normalized.match(/\b(\d{1,2})\s+(?:principais?|maiores?)\b/)?.[1],
+  );
+  const year = Number(normalized.match(/\b(20\d{2})\b/)?.[1]);
+  const filters: MarketIntentFilter[] = [];
+  if (/\bvinhos?\b/.test(normalized)) {
+    filters.push({ dim: "descricao_ncm", val: "VINHOS" });
+  }
+  const isContinuation = inferredContinuationQuestion(question);
+
+  return {
+    action: "ranking",
+    dimension,
+    dimensions: [dimension],
+    filters,
+    rank_by: /\b(?:por|em)\s+(?:volume|c9l|cx9l)\b/.test(normalized) ? "volume" : "value",
+    ano: Number.isInteger(year) ? year : null,
+    mes: null,
+    mes_fim: null,
+    top_n: Number.isInteger(requestedTop) && requestedTop > 0 ? requestedTop : 15,
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    clarification: null,
+    follow_up: isContinuation,
+    clear_filters: !isContinuation,
+    clear_period: false,
+    remove_filter_dimensions: [dimension],
+  };
+}
+
 const MONTH_NUMBERS: Record<string, number> = {
   jan: 1, janeiro: 1, fev: 2, fevereiro: 2, mar: 3, marco: 3, março: 3,
   abr: 4, abril: 4, mai: 5, maio: 5, jun: 6, junho: 6,
