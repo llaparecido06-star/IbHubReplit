@@ -9,6 +9,12 @@ Toda resposta sobre dados de mercado deve começar com uma consulta real à base
 
 **How to apply:** exija uma ferramenta de banco na primeira rodada; se ela não responder, retorne uma limitação sem nomes ou números. Mantenha nomes e métricas no formatador do servidor, explicite o denominador de todo share e diferencie “entidade fora do top-N” de ausência real de registros. Para preservar outros idiomas, localize os formatadores deterministicamente; não reintroduza síntese livre sobre resultados.
 
+Quando um recorte não retornar dados, diga explicitamente que a informação não está disponível na base e que nenhum crédito foi descontado. Pergunte antes de ampliar ou trocar o escopo: ofereça procurar opções semelhantes comprovadas pela base ou deixar o usuário reformular.
+
+**Why:** substituir silenciosamente o pedido por algo “parecido” pode induzir o cliente ao erro e fazê-lo sentir que perdeu um crédito sem receber a informação solicitada.
+
+**How to apply:** resultados vazios e falhas são gratuitos; nunca apresente o similar automaticamente. Uma nova consulta só deve ocorrer depois que o usuário escolher procurar alternativas, e qualquer alternativa exibida também precisa vir da base.
+
 Perguntas de vínculo (origem, produtor, rótulo e distribuidor) devem ser transformadas em um ranking da entidade-alvo filtrado pela entidade-fonte. Se houver mais de uma fonte herdada possível, não escolher pela ordem dos filtros; esclarecer. Um país citado dentro do nome de uma entidade não pode virar também filtro geográfico.
 
 **Why:** o modelo já confundiu nomes de rótulos com países e reutilizou vínculos de outro contexto, produzindo origens e distribuidores sem sustentação nos registros físicos.

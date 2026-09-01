@@ -23,6 +23,8 @@ import {
   attachExplicitBrasilImportsCountryFilter,
   attachExplicitBrasilImportsCountryToToolArgs,
   calculateExactGrowth,
+  emptyResultMsg,
+  extractSuggestions,
   formatBrasilImportsDistributorScope,
   formatGenericResult,
   formatMarketEvolutionGrowthLine,
@@ -35,6 +37,17 @@ import {
 } from "../routes/marketAi.js";
 
 describe("Brasil Imports country and distributor grounding", () => {
+  it("is honest and free when the requested records do not exist", () => {
+    const answer = emptyResultMsg();
+    expect(answer).toContain("NÃO ENCONTRADO NA BASE");
+    expect(answer).toContain("nenhum crédito será descontado");
+    expect(answer).toContain("opções semelhantes que realmente existam");
+    expect(extractSuggestions(answer, "market_brasil_imports")).toEqual([
+      "Procure opções semelhantes que realmente existam nesta base.",
+      "Quais dimensões e filtros estão disponíveis nesta base?",
+    ]);
+  });
+
   it("requires a database tool before accepting any market-data answer", () => {
     expect(marketDataToolChoice(0)).toBe("required");
     expect(marketDataToolChoice(1)).toBe("auto");

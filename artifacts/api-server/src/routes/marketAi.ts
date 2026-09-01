@@ -495,6 +495,16 @@ export function extractSuggestions(
   tableName?: string,
   intent: ValidatedRankingIntent | null = null,
 ): string[] {
+  if (
+    text.includes("NÃO ENCONTRADO NA BASE")
+    || text.includes("FALHA NA CONSULTA")
+    || text.includes("Não consegui validar essa resposta na base")
+  ) {
+    return [
+      "Procure opções semelhantes que realmente existam nesta base.",
+      "Quais dimensões e filtros estão disponíveis nesta base?",
+    ];
+  }
   const lines = text.split("\n");
   const suggestions: string[] = [];
   let inSuggestBlock = false;
@@ -5133,7 +5143,7 @@ function formatBrasilImportsContinent(value: string): string {
 
 /** @internal exported for formatter contract tests. */
 export function formatGenericResult(rows: any[], dimension: string, rankBy: unknown = "value"): string {
-  if (!rows.length) return "Sem resultados.";
+  if (!rows.length) return emptyResultMsg();
   const isVolumeRanking = /^(?:volume|cx9l|vol)$/i.test(String(rankBy));
   const shareLabel = isVolumeRanking
     ? "do volume (C9L)"
@@ -5215,11 +5225,13 @@ function allNumericCodes(rows: any[]): boolean {
 function toolFailureMsg(detail: string): string {
   logger.warn({ detail }, "marketAi: tool failure returned to model");
   return `⚠️ FALHA NA CONSULTA. Não foi possível consultar esse dado no momento. ` +
-    `Nenhum número, percentual, ranking ou nome foi estimado. Tente novamente ou reformule a pergunta.`;
+    `Nenhum número, percentual, ranking ou nome foi estimado, e nenhum crédito será descontado por esta tentativa. ` +
+    `Você prefere tentar novamente ou reformular a pergunta?`;
 }
 
-function emptyResultMsg(): string {
-  return `Sem dados para os filtros selecionados. Não há registros para esse recorte e nenhum número ou nome foi estimado.`;
+export function emptyResultMsg(): string {
+  return `ℹ️ NÃO ENCONTRADO NA BASE. Não há registros para o recorte solicitado; nenhum número ou nome foi estimado e nenhum crédito será descontado por esta tentativa. ` +
+    `Você quer que eu procure opções semelhantes que realmente existam nesta base ou prefere reformular a pergunta?`;
 }
 
 function unavailableRetailProductSalesRankingMsg(): string {
@@ -5238,6 +5250,7 @@ export function isToolDataResult(result: string): boolean {
   if (result.startsWith("⚠️ FALHA NA CONSULTA")) return false;
   if (result.startsWith("⚠️ FILTRO NÃO SUPORTADO")) return false;
   if (result.startsWith("⚠️ CONSULTA NÃO DISPONÍVEL")) return false;
+  if (result.startsWith("ℹ️ NÃO ENCONTRADO NA BASE")) return false;
   if (result.startsWith("Sem dados para os filtros")) return false;
   if (result === "Sem resultados.") return false;
   return true;
