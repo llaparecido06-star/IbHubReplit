@@ -82,6 +82,45 @@ async function requireAdmin(req: Request, res: Response): Promise<string | null>
   return userId;
 }
 
+type AdminCreditProfile = {
+  id: string;
+  user_id?: string | null;
+  full_name: string | null;
+  username: string | null;
+  avatar_url: string | null;
+  plan: string | null;
+};
+
+async function fetchAdminCreditProfiles(userIds: string[]): Promise<Map<string, AdminCreditProfile>> {
+  const ids = [...new Set(userIds.filter(Boolean))];
+  const profileMap = new Map<string, AdminCreditProfile>();
+  const chunkSize = 100;
+
+  for (let offset = 0; offset < ids.length; offset += chunkSize) {
+    const chunk = ids.slice(offset, offset + chunkSize);
+    const [byId, byAuthUserId] = await Promise.all([
+      supabaseAdmin
+        .from("profiles")
+        .select("id, user_id, full_name, username, avatar_url, plan")
+        .in("id", chunk),
+      supabaseAdmin
+        .from("profiles")
+        .select("id, user_id, full_name, username, avatar_url, plan")
+        .in("user_id", chunk),
+    ]);
+
+    if (byId.error) throw byId.error;
+    if (byAuthUserId.error) throw byAuthUserId.error;
+
+    for (const profile of [...(byId.data ?? []), ...(byAuthUserId.data ?? [])] as AdminCreditProfile[]) {
+      profileMap.set(profile.id, profile);
+      if (profile.user_id) profileMap.set(profile.user_id, profile);
+    }
+  }
+
+  return profileMap;
+}
+
 router.get("/admin/users", async (req: Request, res: Response) => {
   const adminId = await requireAdmin(req, res);
   if (!adminId) return;
@@ -1416,23 +1455,17 @@ router.get("/admin/credits/top-users", async (req: Request, res: Response): Prom
 
   if (topUsers.length === 0) { res.json({ users: [] }); return; }
 
-  const { data: profiles } = await supabaseAdmin
-    .from("profiles")
-    .select("id, full_name, username, avatar_url, plan")
-    .in("id", topUsers.map((u) => u.uid));
-
-  const pm = Object.fromEntries(
-    ((profiles ?? []) as { id: string; full_name: string | null; username: string | null; avatar_url: string | null; plan: string | null }[])
-      .map((p) => [p.id, p])
-  );
+  // Credit logs store the auth user id. Legacy profiles may store that id in
+  // profiles.user_id while newer rows use profiles.id as the auth id.
+  const pm = await fetchAdminCreditProfiles(topUsers.map((u) => u.uid));
 
   res.json({
     users: topUsers.map((u) => ({
       user_id:    u.uid,
-      full_name:  pm[u.uid]?.full_name  ?? null,
-      username:   pm[u.uid]?.username   ?? null,
-      avatar_url: pm[u.uid]?.avatar_url ?? null,
-      plan:       pm[u.uid]?.plan       ?? null,
+      full_name:  pm.get(u.uid)?.full_name  ?? null,
+      username:   pm.get(u.uid)?.username   ?? null,
+      avatar_url: pm.get(u.uid)?.avatar_url ?? null,
+      plan:       pm.get(u.uid)?.plan       ?? null,
       ai_search:  u.ai_search,
       bi_reveal:  u.bi_reveal,
       total:      u.total,
@@ -1582,22 +1615,20 @@ router.get("/admin/ia-credits/users", async (req: Request, res: Response): Promi
   const list = rows ?? [];
   if (list.length === 0) { res.json({ users: [] }); return; }
 
-  const { data: profiles } = await supabaseAdmin
-    .from("profiles")
-    .select("id, full_name, username, avatar_url, plan")
-    .in("id", list.map((r) => r.user_id));
-
-  const pm = Object.fromEntries(((profiles ?? []) as any[]).map((p) => [p.id, p]));
+  // ai_ia_credits.user_id references auth.users. Resolve both profile
+  // identity conventions in bounded batches so large user lists do not exceed
+  // PostgREST URL limits.
+  const pm = await fetchAdminCreditProfiles(list.map((r) => r.user_id));
 
   res.json({
     users: list.map((r) => {
-      const p = pm[r.user_id] ?? {};
+      const p = pm.get(r.user_id);
       return {
         user_id:           r.user_id,
-        full_name:         p.full_name ?? null,
-        username:          p.username ?? null,
-        avatar_url:        p.avatar_url ?? null,
-        plan:              p.plan ?? null,
+        full_name:         p?.full_name ?? null,
+        username:          p?.username ?? null,
+        avatar_url:        p?.avatar_url ?? null,
+        plan:              p?.plan ?? null,
         credits_remaining: r.credits_remaining ?? 0,
         credits_total:     r.credits_total ?? 0,
         updated_at:        r.updated_at ?? null,
