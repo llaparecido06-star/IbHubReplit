@@ -12,6 +12,8 @@ export interface RawMarketQueryIntent {
   /** Ordered ranking dimensions requested in one shared scope. */
   dimensions?: string[];
   filters?: MarketIntentFilter[];
+  /** Alternative values for one filter dimension; each value is queried separately. */
+  or_filters?: MarketIntentFilter[];
   rank_by?: "value" | "volume";
   ano?: number | null;
   mes?: number | null;
@@ -39,6 +41,8 @@ export interface ValidatedRankingIntent {
   dimensions?: string[];
   dimension: string;
   filters: MarketIntentFilter[];
+  /** Alternative values for one filter dimension, executed as separate OR blocks. */
+  or_filters?: MarketIntentFilter[];
   rank_by: "value" | "volume";
   ano?: number;
   mes?: number;
@@ -543,6 +547,71 @@ function requestedDimensions(raw: RawMarketQueryIntent): string[] {
   }
   return raw.dimension ? [raw.dimension] : [];
 }
+
+/**
+ * Extracts the complete distributor list from requests such as
+ * "vinícolas chilenas que trabalham com World Wine/La Pastina, Cantu e
+ * Grand Cru". A slash is a separator here, not part of a distributor name.
+ *
+ * The model is deliberately not involved in this extraction: every value is
+ * retained as an independent OR branch so a long list cannot be shortened by
+ * a later tool call.
+ */
+export function extractBrasilImportsDistributorNames(question: string): string[] {
+  const match = question.match(
+    /\b(?:(?:trabalham|trabalha|trabalhar)\s+com|(?:distribu[ií]d[ao]s?|representad[ao]s?)\s+por|(?:work|works|working)\s+with|(?:distributed|represented)\s+by|(?:trabajan?|trabajar)\s+con|(?:distribuid[ao]s?|representad[ao]s?)\s+por|(?:travaillent?|travailler)\s+avec|(?:distribu[eé]s?|repr[eé]sent[eé]s?)\s+par|(?:lavorano?|lavorare)\s+con|(?:distribuit[ei]|rappresentat[ei])\s+da)\s+(.+?)(?=\s+(?:em|no|na|in|en|nel|nella)\s+20\d{2}\b|\s+(?:por|em|by|par|per)\s+(?:valor|value|volume|faturamento|revenue|FOB|c9l|cx9l)\b|[?.!]|$)/i,
+  );
+  if (!match) return [];
+
+  const values = match[1]
+    .split(/\s*\/\s*|\s*,\s*|\s*;\s*|\s+(?:e|ou|and|or|y|o|et)\s+/i)
+    .map(value => value.trim())
+    .filter(Boolean);
+  return [...new Set(values.map(value => value.replace(/\s+/g, " ")))];
+}
+
+/**
+ * Recognizes a producer ranking scoped to multiple distributors. The
+ * distributors are represented as OR branches rather than same-dimension
+ * filters, which would incorrectly mean AND (and would be rejected as a
+ * conflict by intent validation).
+ */
+export function inferBrasilImportsMultipleDistributorRankingIntent(
+  question: string,
+): RawMarketQueryIntent | null {
+  const distributors = extractBrasilImportsDistributorNames(question);
+  if (distributors.length < 2) return null;
+
+  const normalized = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  const asksProducerRanking = /\b(?:vinicolas?|vinicoles?|bodegas?|produtores?|fabricantes?|wineries|producers?|winemakers?|domaines?|producteurs?|cantine|produttori?)\b/.test(normalized);
+  if (!asksProducerRanking) return null;
+
+  const yearMatch = question.match(/\b(20\d{2})\b/);
+  const topMatch = normalized.match(/\btop\s*(\d{1,2})\b/);
+  return {
+    action: "ranking",
+    dimension: "produtor",
+    dimensions: ["produtor"],
+    filters: [],
+    or_filters: distributors.map(val => ({ dim: "distribuidor", val })),
+    rank_by: /\b(?:volume|volumen|c9l|cx9l)\b/.test(normalized) ? "volume" : "value",
+    ano: yearMatch ? Number(yearMatch[1]) : null,
+    mes: null,
+    mes_fim: null,
+    top_n: topMatch ? Number(topMatch[1]) : 15,
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    clarification: null,
+    follow_up: false,
+    clear_filters: true,
+    clear_period: false,
+    remove_filter_dimensions: [],
+  };
+}
 function unsupportedMessage(lang: string, dimensions: string[]): string {
   const key = langKey(lang);
   const copy = COPY[key];
@@ -716,10 +785,16 @@ function inferredNewRankingScope(
 ): boolean {
   if (inferredContinuationQuestion(question) || inferredFilterOnlyQuestion(question)) return false;
   if (raw.follow_up === true && !raw.dimension && !(raw.dimensions?.length)) return false;
-  const filters = (raw.filters ?? []).filter(filter => filter.dim && filter.val?.trim());
+  const filters = [
+    ...(raw.filters ?? []),
+    ...(raw.or_filters ?? []),
+  ].filter(filter => filter.dim && filter.val?.trim());
   if (!filters.length) return false;
 
-  const previousByDim = new Map(previous.filters.map(filter => [filter.dim, filter.val.trim().toLowerCase()]));
+  const previousByDim = new Map([
+    ...previous.filters,
+    ...(previous.or_filters ?? []),
+  ].map(filter => [filter.dim, filter.val.trim().toLowerCase()]));
   const changedExistingFilter = filters.some(filter =>
     previousByDim.has(filter.dim)
     && previousByDim.get(filter.dim) !== filter.val.trim().toLowerCase(),
@@ -1053,6 +1128,19 @@ export function mergeMarketQueryIntentWithPrevious(
     const dim = normalizeDim(filter.dim, tableName, "filter");
     if (dim && filter.val?.trim()) merged.set(dim, { dim, val: filter.val.trim() });
   }
+  const incomingFilterDimensions = new Set(
+    (effectiveRaw.filters ?? [])
+      .map(filter => normalizeDim(filter.dim, tableName, "filter"))
+      .filter(Boolean),
+  );
+  const nextOrFilters = effectiveRaw.or_filters?.length
+    ? effectiveRaw.or_filters
+    : clearFilters
+      ? undefined
+      : previous.or_filters?.filter(filter =>
+        !removed.has(normalizeDim(filter.dim, tableName, "filter"))
+        && !incomingFilterDimensions.has(normalizeDim(filter.dim, tableName, "filter")),
+      );
 
   const nextDimensions = effectiveRaw.dimensions?.length
     ? effectiveRaw.dimensions
@@ -1066,6 +1154,7 @@ export function mergeMarketQueryIntentWithPrevious(
     dimension: nextDimensions[0] ?? previous.dimension,
     dimensions: nextDimensions,
     filters: [...merged.values()],
+    or_filters: nextOrFilters?.length ? nextOrFilters : undefined,
     rank_by: effectiveRaw.rank_by ?? previous.rank_by,
     ano: effectiveRaw.clear_period ? null : (effectiveRaw.ano ?? previous.ano ?? null),
     mes: effectiveRaw.clear_period || explicitYearReplacesMonthlyScope
@@ -1962,8 +2051,41 @@ export function validateMarketQueryIntent(
     }
   }
 
+  const orFilters: MarketIntentFilter[] = [];
+  const rawOrFilters = Array.isArray(raw.or_filters) ? raw.or_filters : [];
+  let orDimension: string | null = null;
+  for (const filter of rawOrFilters) {
+    const normalizedDim = normalizeDim(filter?.dim, tableName, "filter");
+    const rawVal = String(filter?.val ?? "").trim();
+    const normalizedFilter = normalizedDim
+      ? normalizeMarketFilterForTable(tableName, normalizedDim, rawVal)
+      : { dim: normalizedDim, val: rawVal };
+    const dim = normalizedFilter.dim;
+    const val = normalizedFilter.val;
+    if (!dim || !val || !supported.has(dim)) {
+      unsupported.push(dim || String(filter?.dim ?? "filtro"));
+      continue;
+    }
+    if (orDimension && orDimension !== dim) {
+      return { status: "clarify", message: copy.conflicting };
+    }
+    orDimension = dim;
+    if (!orFilters.some(existing => existing.val.toLocaleLowerCase() === val.toLocaleLowerCase())) {
+      orFilters.push({ dim, val });
+    }
+  }
+  if (orDimension && seen.has(orDimension)) {
+    return {
+      status: "clarify",
+      message: `${copy.conflicting} (${LABELS[key][orDimension] ?? orDimension})`,
+    };
+  }
+
   if (unsupported.length) return { status: "clarify", message: unsupportedMessage(lang, unsupported) };
-  if (!raw.single_value && filters.some(filter => dimensions.includes(filter.dim))) {
+  if (!raw.single_value && (
+    filters.some(filter => dimensions.includes(filter.dim))
+    || orFilters.some(filter => dimensions.includes(filter.dim))
+  )) {
     return { status: "clarify", message: copy.circular };
   }
 
@@ -2018,6 +2140,7 @@ export function validateMarketQueryIntent(
       dimension: dimensions[0],
       dimensions,
       filters,
+      or_filters: orFilters.length ? orFilters : undefined,
       rank_by: rankBy,
       ano: validInt(raw.ano, 2000, 2100),
       mes,
@@ -2059,8 +2182,20 @@ export function buildValidatedToolArgsForEachDimension(
   intent: ValidatedRankingIntent,
   tableName: string,
 ): Record<string, unknown>[] {
-  return previousDimensions(intent).map(dimension =>
-    buildValidatedToolArgs({ ...intent, dimension, dimensions: [dimension] }, tableName),
+  const branches = intent.or_filters?.length
+    ? intent.or_filters.map(orFilter => ({
+      ...intent,
+      filters: [
+        ...intent.filters.filter(filter => filter.dim !== orFilter.dim),
+        { ...orFilter },
+      ],
+      or_filters: undefined,
+    }))
+    : [intent];
+  return branches.flatMap(branch =>
+    previousDimensions(branch).map(dimension =>
+      buildValidatedToolArgs({ ...branch, dimension, dimensions: [dimension] }, tableName),
+    ),
   );
 }
 export function parseStoredValidatedRankingIntent(
@@ -2093,6 +2228,10 @@ export function formatIntentConfirmation(intent: ValidatedRankingIntent, lang = 
   };
   const ranking = joinLabels(dimensions.map(dimension => labels[dimension] ?? dimension));
   const details = intent.filters.map(filter => `${labels[filter.dim] ?? filter.dim} = ${filter.val}`);
+  if (intent.or_filters?.length) {
+    const orLabel = labels[intent.or_filters[0].dim] ?? intent.or_filters[0].dim;
+    details.push(`${orLabel} = ${intent.or_filters.map(filter => filter.val).join(" OR ")}`);
+  }
 
   const periodParts: string[] = [];
   if (intent.ano) periodParts.push(String(intent.ano));
@@ -2147,6 +2286,7 @@ REGRAS:
 2. action="other" para tendências, comparações temporais, busca de uma entidade, período disponível ou perguntas informativas.
 3. action="clarify" se não for possível determinar com segurança o que ranquear, se houver conflito ou ambiguidade.
 4. Para ranking, retorne dimensions como a lista ORDENADA de todas as dimensões pedidas e mantenha dimension igual ao primeiro item dessa lista por compatibilidade. Não trunque a lista: o servidor aplica o limite de seis e pede esclarecimento quando necessário. Todas as dimensões compartilham os mesmos filtros. Nunca transforme uma dimensão solicitada em filtro. Nunca descarte um filtro. Exemplo: "quais os NCM de Chianti e detalhe as marcas e distribuidores de vinhos tintos" → dimensions=["descricao_ncm","marca","distribuidor"], filters=[{dim:"pais_origem",val:"ITÁLIA"},{dim:"doc",val:"CHIANTI"},{dim:"tipo",val:"TINTO"}].
+4A. Valores alternativos da MESMA dimensão têm semântica OR e devem ir todos em or_filters, nunca juntos em filters. Use uma única dimensão em or_filters e preserve cada nome na ordem pedida. Exemplo: “vinícolas distribuídas por World Wine/La Pastina, Cantu e Grand Cru” → dimension="produtor", filters=[], or_filters=[{dim:"distribuidor",val:"World Wine"},{dim:"distribuidor",val:"La Pastina"},{dim:"distribuidor",val:"Cantu"},{dim:"distribuidor",val:"Grand Cru"}]. A mesma regra vale em qualquer idioma e para “trabalham com”, “distribuídas por”, “work with”, “distributed by”, “trabajan con” e equivalentes.
 5. Em follow-up curto, preserve os filtros e a dimensão confirmados (ou todas as dimensões, se forem múltiplas) na conversa anterior; altere apenas o que o usuário modificar explicitamente. Uma pergunta que inicia um novo assunto ("Quais são os principais produtores do Chile?") começa um novo recorte mesmo sem dizer "nova consulta". "No geral" ou "sem filtro" limpa os filtros.
 6. Brasil Importação: marca/rótulo/vinho/label = dimension "rotulo" (nome comercial do produto); produtor/fabricante/vinícola/bodega/Catena Zapata = filtro "produtor"; importador brasileiro = "distribuidor".
 7. Bases EXP_: produtor/vinícola é "exportador". Bases IMP_: produtor estrangeiro é "fornecedor" e empresa compradora local é "importador".

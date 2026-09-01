@@ -54,6 +54,7 @@ import {
   inferBrasilImportsEntityRelationshipIntent,
   inferBrasilImportsImporterRankingIntent,
   inferBrasilImportsKnownLabelDistributorIntent,
+  inferBrasilImportsMultipleDistributorRankingIntent,
   inferBrasilImportsMultipleRankingIntent,
   inferBrasilImportsPortfolioIntent,
   inferBrasilImportsSingleGeographyMetricIntent,
@@ -575,7 +576,7 @@ const GEO_NAMES: Array<{ aliases: string[]; pt: string; en: string }> = [
   { aliases: ["spain", "espana", "espanha"], pt: "ESPANHA", en: "SPAIN" },
   { aliases: ["portugal"], pt: "PORTUGAL", en: "PORTUGAL" },
   { aliases: ["argentina"], pt: "ARGENTINA", en: "ARGENTINA" },
-  { aliases: ["chile", "chileno", "chilenos", "chilena", "chilenas"], pt: "CHILE", en: "CHILE" },
+  { aliases: ["chile", "chileno", "chilenos", "chilena", "chilenas", "chilean", "chileans", "chilien", "chilienne", "chiliens", "chiliennes", "cileno", "cilena", "cileni", "cilene"], pt: "CHILE", en: "CHILE" },
   { aliases: ["uruguay", "uruguai"], pt: "URUGUAI", en: "URUGUAY" },
   { aliases: ["paraguay", "paraguai"], pt: "PARAGUAI", en: "PARAGUAY" },
   { aliases: ["mexico", "mejico"], pt: "MÉXICO", en: "MEXICO" },
@@ -1615,6 +1616,19 @@ const MARKET_INTENT_TOOL: OpenAI.Chat.ChatCompletionTool = {
         },
         filters: {
           type: "array",
+          description: "Filtros simultâneos (AND). Nunca coloque aqui dois valores alternativos da mesma dimensão; use or_filters.",
+          items: {
+            type: "object",
+            properties: {
+              dim: { type: "string", enum: DIM_ENUM },
+              val: { type: "string" },
+            },
+            required: ["dim", "val"],
+          },
+        },
+        or_filters: {
+          type: "array",
+          description: "Todos os valores alternativos (OR) de uma única dimensão. Preserve cada nome solicitado; o servidor executará um bloco separado por valor, mantendo os filtros AND, período e métrica.",
           items: {
             type: "object",
             properties: {
@@ -1641,7 +1655,7 @@ const MARKET_INTENT_TOOL: OpenAI.Chat.ChatCompletionTool = {
         preco_max_usd: { type: ["number", "null"] },
       },
       required: [
-        "action", "dimension", "dimensions", "filters", "rank_by", "ano", "mes", "mes_fim",
+        "action", "dimension", "dimensions", "filters", "or_filters", "rank_by", "ano", "mes", "mes_fim",
         "top_n", "confidence", "ambiguities", "unsupported_filters", "clarification",
         "follow_up", "clear_filters", "clear_period", "remove_filter_dimensions",
         "preco_min_usd", "preco_max_usd",
@@ -6205,6 +6219,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             : null;
           const deterministicBrasilImportsIntent = tableName === "market_brasil_imports"
             ? inferBrasilImportsSingleGeographyMetricIntent(question, previousIntent)
+              ?? inferBrasilImportsMultipleDistributorRankingIntent(question)
               ?? inferBrasilImportsChileanProducerRankingIntent(question)
               ?? inferBrasilImportsPortfolioIntent(question)
               ?? relationshipIntent
@@ -6546,7 +6561,10 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         : (await Promise.all(exactToolArgs.map(async (exactArgs, index) => {
           const dimension = String(exactArgs.dimension);
           const result = await dispatchTool("get_filtered_data", exactArgs, tableName, filtros, question);
-          return `## ${index + 1}. ${dimension}\n${result}`;
+          const scopeLabel = tableName === "market_brasil_imports"
+            ? formatBrasilImportsDistributorScope(exactArgs)
+            : "";
+          return `## ${index + 1}. ${dimension}\n${scopeLabel}${result}`;
         }))).join("\n\n");
       usedTools = true;
       toolReturnedData = denominationYearSeries || singlePublicAggregate

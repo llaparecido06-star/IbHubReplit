@@ -14,12 +14,14 @@ import {
   normalizeMarketProductSelection,
   inferBrasilImportsKnownLabelDistributorIntent,
   inferBrasilImportsChileanProducerRankingIntent,
+  inferBrasilImportsMultipleDistributorRankingIntent,
   inferBrasilImportsMultipleRankingIntent,
   inferBrasilImportsNcmRankingIntent,
   inferBrasilImportsBottleSizeRankingIntent,
   inferBrasilImportsCountryOfOriginRankingIntent,
   inferBrasilImportsImporterRankingIntent,
   buildValidatedToolArgs,
+  extractBrasilImportsDistributorNames,
   extractRequestedUsdPriceRange,
   formatIntentConfirmation,
   getSupportedIntentDimensions,
@@ -64,6 +66,157 @@ const ranking = (overrides: Partial<RawMarketQueryIntent> = {}): RawMarketQueryI
 });
 
 describe("validateMarketQueryIntent", () => {
+  it("splits every requested distributor across slashes, commas, and the final conjunction", () => {
+    const question = "Quais vinícolas chilenas trabalham com World Wine/La Pastina, Casaflora/Porto a Porto, Cantu, Grand Cru, Zaffari e Angeloni em 2024 por volume?";
+
+    expect(extractBrasilImportsDistributorNames(question)).toEqual([
+      "World Wine",
+      "La Pastina",
+      "Casaflora",
+      "Porto a Porto",
+      "Cantu",
+      "Grand Cru",
+      "Zaffari",
+      "Angeloni",
+    ]);
+
+    const inferred = inferBrasilImportsMultipleDistributorRankingIntent(question);
+    expect(inferred).toMatchObject({
+      action: "ranking",
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: [],
+      or_filters: [
+        { dim: "distribuidor", val: "World Wine" },
+        { dim: "distribuidor", val: "La Pastina" },
+        { dim: "distribuidor", val: "Casaflora" },
+        { dim: "distribuidor", val: "Porto a Porto" },
+        { dim: "distribuidor", val: "Cantu" },
+        { dim: "distribuidor", val: "Grand Cru" },
+        { dim: "distribuidor", val: "Zaffari" },
+        { dim: "distribuidor", val: "Angeloni" },
+      ],
+      rank_by: "volume",
+      ano: 2024,
+    });
+  });
+
+  it.each([
+    ["en", "Which Chilean wineries work with World Wine/La Pastina, Cantu and Angeloni in 2024 by volume?"],
+    ["es", "¿Qué bodegas chilenas trabajan con World Wine/La Pastina, Cantu y Angeloni en 2024 por volumen?"],
+    ["fr", "Quelles vinicoles chiliennes travaillent avec World Wine/La Pastina, Cantu et Angeloni en 2024 par volume ?"],
+    ["it", "Quali cantine cilene lavorano con World Wine/La Pastina, Cantu e Angeloni nel 2024 per volume?"],
+  ])("keeps the requested volume metric in %s multi-distributor queries", (_lang, question) => {
+    const inferred = inferBrasilImportsMultipleDistributorRankingIntent(question);
+    expect(inferred).toMatchObject({
+      action: "ranking",
+      dimension: "produtor",
+      ano: 2024,
+      rank_by: "volume",
+      or_filters: [
+        { dim: "distribuidor", val: "World Wine" },
+        { dim: "distribuidor", val: "La Pastina" },
+        { dim: "distribuidor", val: "Cantu" },
+        { dim: "distribuidor", val: "Angeloni" },
+      ],
+    });
+  });
+
+  it("builds one OR query per distributor while preserving country, period, and metric", () => {
+    const raw = {
+      ...inferBrasilImportsMultipleDistributorRankingIntent(
+        "Vinícolas chilenas que trabalham com World Wine/La Pastina, Cantu e Angeloni em 2024 por volume",
+      )!,
+      filters: [{ dim: "pais_origem", val: "CHILE" }],
+    };
+    const validation = validateMarketQueryIntent(raw, "market_brasil_imports");
+    expect(validation.status).toBe("ready");
+    if (validation.status !== "ready") return;
+
+    const calls = buildValidatedToolArgsForEachDimension(
+      validation.intent,
+      "market_brasil_imports",
+    );
+    expect(calls).toHaveLength(4);
+    expect(calls.map(call => call.filters)).toEqual([
+      [{ dim: "pais_origem", val: "CHILE" }, { dim: "distribuidor", val: "World Wine" }],
+      [{ dim: "pais_origem", val: "CHILE" }, { dim: "distribuidor", val: "La Pastina" }],
+      [{ dim: "pais_origem", val: "CHILE" }, { dim: "distribuidor", val: "Cantu" }],
+      [{ dim: "pais_origem", val: "CHILE" }, { dim: "distribuidor", val: "Angeloni" }],
+    ]);
+    expect(calls.every(call =>
+      call.dimension === "produtor"
+      && call.ano === 2024
+      && call.rank_by === "volume"
+      && (call.filters as Array<{ dim: string }>).filter(filter => filter.dim === "distribuidor").length === 1
+    )).toBe(true);
+  });
+
+  it("keeps all distributor OR branches when a follow-up changes only the period", () => {
+    const initial = validateMarketQueryIntent({
+      ...inferBrasilImportsMultipleDistributorRankingIntent(
+        "Vinícolas chilenas que trabalham com World Wine/La Pastina, Cantu e Angeloni por volume",
+      )!,
+      filters: [{ dim: "pais_origem", val: "CHILE" }],
+    }, "market_brasil_imports");
+    expect(initial.status).toBe("ready");
+    if (initial.status !== "ready") return;
+
+    const merged = mergeMarketQueryIntentWithPrevious(
+      ranking({ dimension: null, dimensions: [], ano: 2025, filters: [], follow_up: true }),
+      initial.intent,
+      "E em 2025?",
+      "market_brasil_imports",
+    );
+    const followUp = validateMarketQueryIntent(merged, "market_brasil_imports");
+    expect(followUp).toMatchObject({
+      status: "ready",
+      intent: {
+        ano: 2025,
+        rank_by: "volume",
+        filters: [{ dim: "pais_origem", val: "CHILE" }],
+        or_filters: initial.intent.or_filters,
+      },
+    });
+  });
+
+  it("replaces a prior single distributor with a newly requested OR scope", () => {
+    const previousWithOneDistributor: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: [
+        { dim: "pais_origem", val: "CHILE" },
+        { dim: "distribuidor", val: "Distribuidor Antigo" },
+      ],
+      rank_by: "value",
+      ano: 2023,
+      top_n: 10,
+    };
+    const raw = {
+      ...inferBrasilImportsMultipleDistributorRankingIntent(
+        "Quais vinícolas chilenas são distribuídas por Cantu, Grand Cru e Angeloni em 2024?",
+      )!,
+      filters: [{ dim: "pais_origem", val: "CHILE" }],
+      clear_filters: false,
+    };
+    const merged = mergeMarketQueryIntentWithPrevious(
+      raw,
+      previousWithOneDistributor,
+      "Quais vinícolas chilenas são distribuídas por Cantu, Grand Cru e Angeloni em 2024?",
+      "market_brasil_imports",
+    );
+
+    expect(merged.clear_filters).toBe(true);
+    expect(merged.filters).toEqual([{ dim: "pais_origem", val: "CHILE" }]);
+    expect(merged.or_filters).toEqual([
+      { dim: "distribuidor", val: "Cantu" },
+      { dim: "distribuidor", val: "Grand Cru" },
+      { dim: "distribuidor", val: "Angeloni" },
+    ]);
+    expect(validateMarketQueryIntent(merged, "market_brasil_imports").status).toBe("ready");
+  });
+
   it("treats the volume imported from Marche in Italy as one filtered aggregate", () => {
     const raw = inferBrasilImportsSingleGeographyMetricIntent(
       "volume de vinhos importados da regiao de marche na italia",

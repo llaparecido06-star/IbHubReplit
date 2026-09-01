@@ -5,10 +5,12 @@ import {
   type MarketAiRegressionCaseForScoring,
 } from "../lib/marketAiRegression.js";
 import {
+  buildValidatedToolArgsForEachDimension,
   buildValidatedToolArgs,
   enforceBrasilImportsBrandRankingIntent,
   inferBrasilImportsCountryOfOriginRankingIntent,
   inferBrasilImportsKnownLabelDistributorIntent,
+  inferBrasilImportsMultipleDistributorRankingIntent,
   inferBrasilImportsPortfolioIntent,
   mergeMarketQueryIntentWithPrevious,
   normalizeStructuredPeriodFilters,
@@ -72,6 +74,126 @@ describe("Brasil Imports country and distributor grounding", () => {
     expect(formatBrasilImportsDistributorScope({
       filters: [{ dim: "distribuidor", val: "World Wine" }],
     })).toBe("**Distribuidor consultado: World Wine**\n");
+  });
+
+  it("keeps every requested distributor visible in independently executable result blocks", () => {
+    const question = "Vinícolas chilenas que trabalham com World Wine/La Pastina, Casaflora/Porto a Porto, Cantu, Grand Cru, Zaffari e Angeloni em 2024";
+    const raw = inferBrasilImportsMultipleDistributorRankingIntent(question);
+    const validation = validateMarketQueryIntent({
+      ...raw!,
+      filters: [{ dim: "pais_origem", val: "CHILE" }],
+    }, "market_brasil_imports");
+    expect(validation.status).toBe("ready");
+    if (validation.status !== "ready") return;
+
+    const calls = buildValidatedToolArgsForEachDimension(
+      validation.intent,
+      "market_brasil_imports",
+    );
+    const labels = calls.map(formatBrasilImportsDistributorScope);
+    expect(labels).toEqual([
+      "**Distribuidor consultado: World Wine**\n",
+      "**Distribuidor consultado: La Pastina**\n",
+      "**Distribuidor consultado: Casaflora**\n",
+      "**Distribuidor consultado: Porto a Porto**\n",
+      "**Distribuidor consultado: Cantu**\n",
+      "**Distribuidor consultado: Grand Cru**\n",
+      "**Distribuidor consultado: Zaffari**\n",
+      "**Distribuidor consultado: Angeloni**\n",
+    ]);
+    expect(calls.every(call =>
+      call.ano === 2024
+      && (call.filters as Array<{ dim: string }>).some(filter =>
+        filter.dim === "pais_origem"
+      )
+    )).toBe(true);
+  });
+
+  it.each([
+    {
+      lang: "pt",
+      question: "Quais vinícolas chilenas são distribuídas por World Wine/La Pastina, Cantu e Angeloni em 2024?",
+      names: ["World Wine", "La Pastina", "Cantu", "Angeloni"],
+    },
+    {
+      lang: "es",
+      question: "¿Qué bodegas chilenas trabajan con World Wine/La Pastina, Cantu y Angeloni en 2024 por volumen?",
+      names: ["World Wine", "La Pastina", "Cantu", "Angeloni"],
+    },
+    {
+      lang: "en",
+      question: "Which Chilean wineries work with World Wine/La Pastina, Cantu and Angeloni in 2024 by volume?",
+      names: ["World Wine", "La Pastina", "Cantu", "Angeloni"],
+    },
+    {
+      lang: "fr",
+      question: "Quelles vinicoles chiliennes travaillent avec World Wine/La Pastina, Cantu et Angeloni en 2024 par volume ?",
+      names: ["World Wine", "La Pastina", "Cantu", "Angeloni"],
+    },
+    {
+      lang: "it",
+      question: "Quali cantine cilene lavorano con World Wine/La Pastina, Cantu e Angeloni nel 2024 per volume?",
+      names: ["World Wine", "La Pastina", "Cantu", "Angeloni"],
+    },
+  ])("supports OR distributor branches through the normal $lang interpreted-intent path", async ({
+    lang,
+    question,
+    names,
+  }) => {
+    const completion: MarketIntentCompletion = async request => {
+      const toolSchema = JSON.stringify(request.tools);
+      const systemPrompt = String(request.messages[0]?.content ?? "");
+      expect(toolSchema).toContain("or_filters");
+      expect(systemPrompt).toContain("or_filters");
+      return {
+        choices: [{
+          message: {
+            tool_calls: [{
+              function: {
+                arguments: JSON.stringify({
+                  ...intent({
+                    dimension: "produtor",
+                    dimensions: ["produtor"],
+                    filters: [],
+                    ano: 2024,
+                    rank_by: /\b(?:volume|volumen)\b/i.test(question) ? "volume" : "value",
+                  }),
+                  or_filters: names.map(val => ({ dim: "distribuidor", val })),
+                }),
+              },
+            }],
+          },
+        }],
+      } as never;
+    };
+
+    const interpreted = await interpretMarketQueryWithCompletion(
+      completion,
+      question,
+      [],
+      "market_brasil_imports",
+      lang,
+    );
+    const scoped = attachExplicitBrasilImportsCountryFilter(interpreted, question);
+    const validation = validateMarketQueryIntent(scoped, "market_brasil_imports", lang);
+    expect(validation.status).toBe("ready");
+    if (validation.status !== "ready") return;
+
+    const calls = buildValidatedToolArgsForEachDimension(
+      validation.intent,
+      "market_brasil_imports",
+    );
+    expect(calls).toHaveLength(names.length);
+    expect(calls.map(formatBrasilImportsDistributorScope)).toEqual(
+      names.map(name => `**Distribuidor consultado: ${name}**\n`),
+    );
+    expect(calls.every(call =>
+      call.ano === 2024
+      && call.rank_by === (/\b(?:volume|volumen)\b/i.test(question) ? "volume" : "value")
+      && (call.filters as Array<{ dim: string; val: string }>).some(filter =>
+        filter.dim === "pais_origem" && filter.val === "CHILE"
+      )
+    )).toBe(true);
   });
 });
 

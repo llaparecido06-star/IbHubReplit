@@ -43,6 +43,8 @@ Nacionalidades escritas como adjetivo também são filtros geográficos explíci
 
 Quando uma pergunta consulta produtores separadamente por distribuidor, cada bloco de resultado deve identificar o distribuidor usado no recorte. Rankings anônimos impedem verificar a relação solicitada mesmo quando os dados vieram da fonte.
 
+Listas de valores alternativos na mesma dimensão, como vários distribuidores após “trabalham com”, são ramos OR independentes. Cada ramo deve herdar país, período, métrica e dimensão de ranking; nunca envie os valores juntos como filtros AND nem permita que o modelo escolha quais nomes consultar.
+
 Quando a nova pergunta nomeia uma entidade ou denominação mais específica, ela deve usar a dimensão canônica da base e substituir filtros herdados incompatíveis, em vez de acumulá-los. Nunca presuma que um nome vinícola é rótulo: ele pode ser uma sub-região normalizada pela fonte.
 
 Em um follow-up que pede uma dimensão dentro de uma entidade anterior — por exemplo, “rótulos de Millan em 2025” após produtores — a dimensão solicitada é o ranking e a entidade nomeada é filtro. O servidor deve corrigir essa separação mesmo se o interpretador devolver a dimensão da entidade.
