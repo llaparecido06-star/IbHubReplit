@@ -596,6 +596,44 @@ function buildPeriodFilter(filtros: SessionFiltros): { anoMin?: number; anoMax?:
   return {};
 }
 
+function requestedRankingLimit(question: string | undefined, fallback: unknown): number {
+  const explicit = question?.match(
+    /\b(?:top\s*)?(\d{1,2})\s+(?:principais?\s+|maiores?\s+)?(?:produtores?|exportadores?|importadores?|distribuidores?|empresas?|marcas?|r[oó]tulos?|vinhos?|pa[ií]ses?|regi[oõ]es?|docs?|tipos?|uvas?)\b/i,
+  )?.[1];
+  const value = explicit == null ? Number(fallback) : Number(explicit);
+  return Math.min(Math.max(Number.isInteger(value) && value > 0 ? value : 15, 1), 50);
+}
+
+function isBrasilImportsRollingYearQuestion(question: string | undefined): boolean {
+  const normalized = String(question ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  return /\bano\s+movel\b/.test(normalized)
+    || /\bultimos?\s+(?:de\s+)?12\s+meses\b/.test(normalized);
+}
+
+export function inferBrasilImportsPositionEntity(question: string): string | null {
+  if (!/\bposi[cç][aã]o\b/i.test(question)) return null;
+  const match = question.match(
+    /\bposi[cç][aã]o\s+(?:de|do|da|dos|das)?\s*[\"“']?(.+?)[\"”']?\s*[?.!]*$/i,
+  );
+  const entity = match?.[1]?.trim().replace(/^[\"“']|[\"”']$/g, "").trim();
+  return entity && entity.length >= 2 ? entity : null;
+}
+
+function brasilImportsMonthNumber(raw: unknown): number | null {
+  const text = String(raw ?? "").toUpperCase();
+  const numeric = text.match(/(?:^|\D)(1[0-2]|0?[1-9])(?:\D|$)/)?.[1];
+  if (numeric) return Number(numeric);
+  const byName: Record<string, number> = {
+    JAN: 1, FEV: 2, FEB: 2, MAR: 3, ABR: 4, APR: 4, MAI: 5, MAY: 5,
+    JUN: 6, JUL: 7, AGO: 8, AUG: 8, SET: 9, SEP: 9, OUT: 10, OCT: 10,
+    NOV: 11, DEZ: 12, DEC: 12,
+  };
+  return Object.entries(byName).find(([token]) => new RegExp(`\\b${token}\\b`).test(text))?.[1] ?? null;
+}
+
 // ── Aliases geográficos ───────────────────────────────────────────────────────
 // O usuário pode escrever variações ("brazil", "br", "eua", "usa"). Cada base
 // armazena nomes de países num idioma próprio (verificado no banco):
@@ -2405,6 +2443,7 @@ async function dispatchTool(
         (toolArgs.dimension as string | undefined) ?? "rotulo",
         tableName,
       );
+      toolArgs.top_n = requestedRankingLimit(sourceQuestion, toolArgs.top_n);
         if (toolArgs.preco_min_usd != null || toolArgs.preco_max_usd != null) {
           return await queryExactTradePriceRange(tableName, { ...toolArgs, dimension: requestedDim }, filtros, []);
         }
@@ -2424,7 +2463,7 @@ async function dispatchTool(
             p_ano_fim:   toolArgs.ano ?? period.anoMax ?? null,
             p_mes_min:   toolArgs.mes ?? null,
             p_mes_max:   toolArgs.mes_fim ?? toolArgs.mes ?? null,
-            p_top_n:     20,
+            p_top_n:     toolArgs.top_n,
             p_rank_by:   "fob",
           });
           if (filtros.produtos?.length) params.p_produtos = filtros.produtos;
@@ -2436,7 +2475,7 @@ async function dispatchTool(
             p_ano:       toolArgs.ano ?? null,
             p_mes:       toolArgs.mes ?? null,
             p_mes_fim:   toolArgs.mes_fim ?? null,
-            p_top_n:     20,
+            p_top_n:     toolArgs.top_n,
             p_rank_by:   "value",
           };
           if (toolArgs.pais_origem) { params.p_filter_dim_1 = "pais_origem"; params.p_filter_val_1 = toolArgs.pais_origem; }
@@ -2445,7 +2484,7 @@ async function dispatchTool(
         if (error) {
           if (tableName === "market_brasil_imports" && isBrasilImportsFilteredRpcUnavailable(error)) {
             return await queryBrasilImportsDirectRanking(
-              { ...toolArgs, dimension: requestedDim, top_n: 20 },
+              { ...toolArgs, dimension: requestedDim },
               filtros,
               toolArgs.pais_origem ? [{ dim: "pais_origem", val: String(toolArgs.pais_origem) }] : [],
             );
@@ -2455,7 +2494,7 @@ async function dispatchTool(
               {
                 ...toolArgs,
                 dimension: requestedDim,
-                top_n: 20,
+                top_n: toolArgs.top_n,
                 filters: toolArgs.pais_origem
                   ? [{ dim: "pais_origem", val: String(toolArgs.pais_origem) }]
                   : [],
@@ -2501,6 +2540,14 @@ async function dispatchTool(
           };
         });
       const requestedDim = normalizeIntentDimensionForRpc(String(toolArgs.dimension ?? "rotulo"), tableName);
+      toolArgs.top_n = requestedRankingLimit(sourceQuestion, toolArgs.top_n);
+      if (tableName === "market_brasil_imports" && isBrasilImportsRollingYearQuestion(sourceQuestion)) {
+        return await queryBrasilImportsRollingYearRanking(
+          { ...toolArgs, dimension: requestedDim },
+          filtros,
+          filters,
+        );
+      }
         if (toolArgs.preco_min_usd != null || toolArgs.preco_max_usd != null) {
           return await queryExactTradePriceRange(tableName, { ...toolArgs, dimension: requestedDim }, filtros, filters);
         }
@@ -3705,6 +3752,200 @@ async function queryBrasilImportsDirectRanking(
     .sort((a, b) => b.share_pct - a.share_pct)
     .slice(0, Number(args.top_n) || 15);
   return formatGenericResult(rows, dimension);
+}
+
+async function queryBrasilImportsRollingYearRanking(
+  args: any,
+  filtros: SessionFiltros,
+  filters: Array<{ dim: string; val: string }>,
+): Promise<string> {
+  const dimension = normalizeIntentDimensionForRpc(String(args.dimension ?? "rotulo"), "market_brasil_imports");
+  const entityColumn = mapDimToColumn(dimension, "market_brasil_imports");
+  if (!entityColumn) return unsupportedToolFilterMsg([dimension]);
+
+  const coverage = await getBaseCoverage("market_brasil_imports").catch(() => null);
+  const endYear = coverage?.anoMax ?? null;
+  const endMonth = coverage?.ultimoMes ?? null;
+  if (!endYear || !endMonth) return toolFailureMsg("Não foi possível determinar o último mês disponível da base.");
+
+  const endIndex = endYear * 12 + endMonth - 1;
+  const startIndex = endIndex - 11;
+  const startYear = Math.floor(startIndex / 12);
+  const startMonth = startIndex % 12 + 1;
+  const topN = requestedRankingLimit(undefined, args.top_n);
+  const groups = new Map<string, { fob: number; c9l: number }>();
+  const PAGE = 1000;
+  const MAX_ROWS = 200_000;
+  let offset = 0;
+
+  while (offset < MAX_ROWS) {
+    let query: any = supabaseAdmin
+      .from("market_brasil_imports" as any)
+      .select(`"ID","ANO","MÊS","${entityColumn}","FOB US$","C9L"`)
+      .gte("ANO", startYear)
+      .lte("ANO", endYear)
+      .order("ID", { ascending: true })
+      .range(offset, offset + PAGE - 1);
+    if (filtros.produtos?.length) query = query.in("DESCRICAO_NCM", filtros.produtos);
+    for (const rawFilter of filters) {
+      const normalized = normalizeBrasilImportsFilter(
+        normalizeIntentDimensionForRpc(rawFilter.dim, "market_brasil_imports"),
+        rawFilter.val,
+      );
+      const column = mapDimToColumn(normalized.dim, "market_brasil_imports");
+      if (!column) return unsupportedToolFilterMsg([normalized.dim]);
+      const value = normalized.dim === "pais_origem"
+        ? normalizeGeoValue(normalized.val, "market_brasil_imports")
+        : normalized.val;
+      query = applyBrasilImportsDocConstraint(query, normalized.dim, value, column);
+    }
+
+    const { data, error } = await query;
+    if (error) return toolFailureMsg(error.message);
+    const rows = (data as any[] | null) ?? [];
+    for (const row of rows) {
+      const year = Number(row.ANO);
+      const month = brasilImportsMonthNumber(row["MÊS"]);
+      if (!Number.isInteger(year) || month == null) continue;
+      const monthIndex = year * 12 + month - 1;
+      if (monthIndex < startIndex || monthIndex > endIndex) continue;
+      const entity = String(row[entityColumn] ?? "").trim().replace(/\s+/g, " ");
+      if (!entity || entity === "-" || /^\d+$/.test(entity)) continue;
+      const group = groups.get(entity) ?? { fob: 0, c9l: 0 };
+      group.fob += retailNum(row["FOB US$"]);
+      group.c9l += retailNum(row.C9L);
+      groups.set(entity, group);
+    }
+    if (rows.length < PAGE) break;
+    offset += PAGE;
+  }
+
+  if (offset >= MAX_ROWS) return toolFailureMsg("A consulta excedeu o limite seguro de registros.");
+  const rankByVolume = String(args.rank_by ?? "value").toLowerCase() === "volume";
+  const total = [...groups.values()].reduce((sum, group) => sum + (rankByVolume ? group.c9l : group.fob), 0);
+  if (!(total > 0)) return emptyResultMsg();
+  const rows = [...groups.entries()]
+    .map(([entity, group]) => ({
+      entity,
+      share_pct: (rankByVolume ? group.c9l : group.fob) / total * 100,
+      avg_price_c9l: group.c9l > 0 ? group.fob / group.c9l : null,
+    }))
+    .sort((left, right) => right.share_pct - left.share_pct)
+    .slice(0, topN);
+  const monthNames = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+  const periodLabel = `${monthNames[startMonth - 1]} de ${startYear} a ${monthNames[endMonth - 1]} de ${endYear}`;
+  return `**Período: ${periodLabel} — 12 meses disponíveis mais recentes.**\n\n${formatGenericResult(rows, dimension, args.rank_by)}`;
+}
+
+async function queryBrasilImportsEntityPosition(
+  entityName: string,
+  intent: ValidatedRankingIntent,
+  filtros: SessionFiltros,
+): Promise<string> {
+  const dimension = normalizeIntentDimensionForRpc(intent.dimension, "market_brasil_imports");
+  const entityColumn = mapDimToColumn(dimension, "market_brasil_imports");
+  if (!entityColumn) return unsupportedToolFilterMsg([dimension]);
+
+  const sessionPeriod = buildPeriodFilter(filtros);
+  let yearMin = intent.ano ?? sessionPeriod.anoMin;
+  let yearMax = intent.ano ?? sessionPeriod.anoMax;
+  let monthMin = intent.mes ?? sessionPeriod.mesMin;
+  let monthMax = intent.mes_fim ?? sessionPeriod.mesMax;
+  let rollingStartIndex: number | null = null;
+  let rollingEndIndex: number | null = null;
+  let rollingPeriodLabel = "";
+  if (intent.rolling_months === 12) {
+    const coverage = await getBaseCoverage("market_brasil_imports").catch(() => null);
+    const endYear = coverage?.anoMax ?? null;
+    const endMonth = coverage?.ultimoMes ?? null;
+    if (!endYear || !endMonth) return toolFailureMsg("Não foi possível determinar o último mês disponível da base.");
+    rollingEndIndex = endYear * 12 + endMonth - 1;
+    rollingStartIndex = rollingEndIndex - 11;
+    yearMin = Math.floor(rollingStartIndex / 12);
+    yearMax = endYear;
+    monthMin = undefined;
+    monthMax = undefined;
+    const startMonth = rollingStartIndex % 12 + 1;
+    const monthNames = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+    rollingPeriodLabel = `\nPeríodo: ${monthNames[startMonth - 1]} de ${yearMin} a ${monthNames[endMonth - 1]} de ${endYear}.`;
+  }
+  const groups = new Map<string, { fob: number; c9l: number }>();
+  const PAGE = 1000;
+  const MAX_ROWS = 200_000;
+  let offset = 0;
+
+  while (offset < MAX_ROWS) {
+    let query: any = supabaseAdmin
+      .from("market_brasil_imports" as any)
+      .select(`"ID","ANO","MÊS","${entityColumn}","FOB US$","C9L"`)
+      .order("ID", { ascending: true })
+      .range(offset, offset + PAGE - 1);
+    if (yearMin != null) query = query.gte("ANO", yearMin);
+    if (yearMax != null) query = query.lte("ANO", yearMax);
+    if (filtros.produtos?.length) query = query.in("DESCRICAO_NCM", filtros.produtos);
+    for (const filter of intent.filters) {
+      const normalized = normalizeBrasilImportsFilter(
+        normalizeIntentDimensionForRpc(filter.dim, "market_brasil_imports"),
+        filter.val,
+      );
+      const column = mapDimToColumn(normalized.dim, "market_brasil_imports");
+      if (!column) return unsupportedToolFilterMsg([normalized.dim]);
+      const value = normalized.dim === "pais_origem"
+        ? normalizeGeoValue(normalized.val, "market_brasil_imports")
+        : normalized.val;
+      query = applyBrasilImportsDocConstraint(query, normalized.dim, value, column);
+    }
+
+    const { data, error } = await query;
+    if (error) return toolFailureMsg(error.message);
+    const rows = (data as any[] | null) ?? [];
+    for (const row of rows) {
+      const year = Number(row.ANO);
+      const month = brasilImportsMonthNumber(row["MÊS"]);
+      if (
+        !Number.isInteger(year)
+        || month == null
+        || (monthMin != null && month < monthMin)
+        || (monthMax != null && month > monthMax)
+      ) continue;
+      const monthIndex = year * 12 + month - 1;
+      if (
+        rollingStartIndex != null
+        && rollingEndIndex != null
+        && (monthIndex < rollingStartIndex || monthIndex > rollingEndIndex)
+      ) continue;
+      const name = String(row[entityColumn] ?? "").trim().replace(/\s+/g, " ");
+      if (!name || name === "-" || /^\d+$/.test(name)) continue;
+      const group = groups.get(name) ?? { fob: 0, c9l: 0 };
+      group.fob += retailNum(row["FOB US$"]);
+      group.c9l += retailNum(row.C9L);
+      groups.set(name, group);
+    }
+    if (rows.length < PAGE) break;
+    offset += PAGE;
+  }
+
+  if (offset >= MAX_ROWS) return toolFailureMsg("A consulta excedeu o limite seguro de registros.");
+  const rankByVolume = intent.rank_by === "volume";
+  const total = [...groups.values()].reduce((sum, group) => sum + (rankByVolume ? group.c9l : group.fob), 0);
+  if (!(total > 0)) return emptyResultMsg();
+  const ranked = [...groups.entries()]
+    .map(([name, group]) => ({
+      name,
+      metric: rankByVolume ? group.c9l : group.fob,
+      share: (rankByVolume ? group.c9l : group.fob) / total * 100,
+    }))
+    .sort((left, right) => right.metric - left.metric || left.name.localeCompare(right.name, "pt-BR"));
+  const normalizedTarget = stripAccents(entityName).toUpperCase().replace(/\s+/g, " ").trim();
+  const match = ranked.find(row => stripAccents(row.name).toUpperCase().replace(/\s+/g, " ") === normalizedTarget)
+    ?? ranked.find(row => stripAccents(row.name).toUpperCase().replace(/\s+/g, " ").includes(normalizedTarget));
+  if (!match) {
+    return `Não encontrei "${entityName}" no ranking de ${dimension} dentro do recorte consultado.`;
+  }
+  const position = ranked.indexOf(match) + 1;
+  const metricLabel = rankByVolume ? "do volume (C9L)" : "do faturamento (valor FOB)";
+  return `**${match.name} está na posição ${position} no ranking de ${dimension}.**\n\n` +
+    `Participação: ${match.share.toFixed(1)}% ${metricLabel} no recorte consultado.${rollingPeriodLabel}`;
 }
 
 /**
@@ -5200,7 +5441,7 @@ export function formatGenericResult(rows: any[], dimension: string, rankBy: unkn
     return emptyResultMsg();
   }
 
-  const lines = validRows.slice(0, 20).map((r: any, i: number) => {
+  const lines = validRows.slice(0, 50).map((r: any, i: number) => {
     const keys  = Object.keys(r);
     // Nome da entidade: coluna "entity" quando existir; senão a primeira coluna
     // que não é métrica/rank (RPCs dedicadas retornam rank primeiro!).
@@ -5228,7 +5469,7 @@ export function formatGenericResult(rows: any[], dimension: string, rankBy: unkn
     const extras = [labeledShare, price].filter(Boolean).join(" | ");
     return `${i + 1}. ${main}${extras ? ` — ${extras}` : ""}`;
   });
-  const shown = Math.min(validRows.length, 20);
+  const shown = Math.min(validRows.length, 50);
   // Se a maioria das linhas não tem nome, a dimensão não está preenchida na base
   if (unlabeled >= Math.ceil(shown / 2)) {
     return `⚠️ A dimensão "${dimension}" não está preenchida para metade ou mais dos registros retornados — os nomes reais não estão disponíveis. As posições sem nome aparecem como registros sem especificação; nenhum nome foi estimado.\n**Denominador: total ${shareLabel} no recorte consultado.**\n${lines.join("\n")}`;
@@ -6513,7 +6754,12 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         });
         return;
       }
-      if (validation.status === "ready") validatedRankingIntent = validation.intent;
+      if (validation.status === "ready") {
+        validatedRankingIntent = tableName === "market_brasil_imports"
+          && isBrasilImportsRollingYearQuestion(question)
+          ? { ...validation.intent, rolling_months: 12 }
+          : validation.intent;
+      }
     }
 
     // A partir daqui qualquer caminho pode consultar dados ou gerar uma resposta
@@ -6614,12 +6860,44 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         .some(canDisplayAbsoluteMetricsForDimension),
     );
 
-    const isBrasilImportsPublicAggregateEvolution = tableName === "market_brasil_imports"
+    const positionEntity = tableName === "market_brasil_imports"
+      ? inferBrasilImportsPositionEntity(question)
+      : null;
+    const previousUserQuestion = [...history].reverse().find(message =>
+      message.role === "user" && typeof message.content === "string"
+    )?.content;
+    const positionScopeIntent = previousValidatedIntent
+      && (
+        previousValidatedIntent.rolling_months === 12
+        || isBrasilImportsRollingYearQuestion(typeof previousUserQuestion === "string" ? previousUserQuestion : undefined)
+      )
+      ? { ...previousValidatedIntent, rolling_months: 12 }
+      : previousValidatedIntent;
+    const positionLookupHandled = Boolean(positionEntity && positionScopeIntent);
+    if (positionEntity && positionScopeIntent) {
+      const toolResult = await queryBrasilImportsEntityPosition(
+        positionEntity,
+        positionScopeIntent,
+        filtros,
+      );
+      usedTools = true;
+      toolReturnedData = !/^Não encontrei|^⚠️/i.test(toolResult.trim());
+      aiAnswer = selectGroundedMarketAnswer(
+        "",
+        [toolResult],
+        `🔎 **Entendimento validado:** posição de ${positionEntity} no ranking de ${positionScopeIntent.dimension}, preservando o recorte anterior.`,
+      );
+    }
+
+    const isBrasilImportsPublicAggregateEvolution = !positionLookupHandled
+      && tableName === "market_brasil_imports"
       && Boolean(exactIntent)
       && isBrasilImportsPublicAggregateEvolutionQuestion(question);
     const isBrasilImportsAveragePriceSeries = tableName === "market_brasil_imports"
       && isBrasilImportsAveragePriceAnnualSeriesQuestion(question);
-    if (isBrasilImportsPublicAggregateEvolution && exactIntent) {
+    if (positionLookupHandled) {
+      // The deterministic position lookup above already produced the answer.
+    } else if (isBrasilImportsPublicAggregateEvolution && exactIntent) {
       const requestedRange = extractEvolutionYearRangeFromQuestion(question);
       const requestedMetric = inferPublicAggregateEvolutionMetric(question);
       const toolResult = await queryDedicatedTimeSeries(
@@ -6788,7 +7066,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       }
     }
 
-    if (!exactIntent && !isBrasilImportsAveragePriceSeries && !isBrasilImportsPublicAggregateEvolution) {
+    if (!positionLookupHandled && !exactIntent && !isBrasilImportsAveragePriceSeries && !isBrasilImportsPublicAggregateEvolution) {
       aiAnswer = selectGroundedMarketAnswer(
         aiAnswer,
         usedTools ? groundedToolResults : null,
@@ -6800,7 +7078,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     if (selectedGeographyIntent) {
       await clearPendingBrasilImportsGeographyClarification(finalSessionId, userId);
     }
-    if (exactIntent) {
+    if (exactIntent && !positionLookupHandled) {
       await saveSessionValidatedIntent(finalSessionId, userId, exactIntent);
     }
 

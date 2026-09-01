@@ -5,6 +5,7 @@ import {
   formatGenericResult,
   formatGlobalAbsoluteTotals,
   formatParetoResult,
+  inferBrasilImportsPositionEntity,
 } from "../routes/marketAi.js";
 
 describe("Global absolute metric formatting", () => {
@@ -51,6 +52,25 @@ describe("market AI ranking metric labels", () => {
     expect(result).toContain("participação do volume (C9L)");
     expect(result).toContain("Denominador: total do volume (C9L) no recorte consultado");
     expect(result).toContain("24.5% do volume (C9L)");
+  });
+
+  it("does not truncate a 30-position ranking at 20", () => {
+    const result = formatGenericResult(
+      Array.from({ length: 30 }, (_, index) => ({
+        entity: `Produtor ${index + 1}`,
+        share_pct: 30 - index,
+      })),
+      "produtor",
+      "value",
+    );
+
+    expect(result).toContain("20. Produtor 20");
+    expect(result).toContain("30. Produtor 30");
+  });
+
+  it("extracts the requested entity from a position follow-up", () => {
+    expect(inferBrasilImportsPositionEntity('Qual a posição de "quinta do Castro"?'))
+      .toBe("quinta do Castro");
   });
 
   it("keeps the metric label in the Pareto fallback formatter", () => {

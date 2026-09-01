@@ -54,6 +54,8 @@ export interface ValidatedRankingIntent {
   unsupported_dimensions?: string[];
   single_value?: boolean;
   metric?: "value" | "volume" | "both";
+  /** Rolling period anchored to the latest available source month. */
+  rolling_months?: number;
 }
 
 /**
@@ -2352,7 +2354,10 @@ export function parseStoredValidatedRankingIntent(
     unsupported_filters: [],
     clarification: null,
   }, tableName);
-  return validation.status === "ready" ? validation.intent : null;
+  if (validation.status !== "ready") return null;
+  return candidate.rolling_months === 12
+    ? { ...validation.intent, rolling_months: 12 }
+    : validation.intent;
 }
 
 export function formatIntentConfirmation(intent: ValidatedRankingIntent, lang = "pt"): string {
@@ -2374,6 +2379,7 @@ export function formatIntentConfirmation(intent: ValidatedRankingIntent, lang = 
   }
 
   const periodParts: string[] = [];
+  if (intent.rolling_months === 12) periodParts.push("últimos 12 meses disponíveis");
   if (intent.ano) periodParts.push(String(intent.ano));
   if (intent.mes) {
     periodParts.push(intent.mes_fim && intent.mes_fim !== intent.mes
