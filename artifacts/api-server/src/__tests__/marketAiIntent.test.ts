@@ -82,6 +82,17 @@ describe("validateMarketQueryIntent", () => {
     });
   });
 
+  it("understands a short importer-of-company relationship", () => {
+    expect(inferBrasilImportsEntityRelationshipIntent("Importadores de Vinoterra")).toMatchObject({
+      action: "ranking",
+      dimension: "distribuidor",
+      dimensions: ["distribuidor"],
+      filters: [{ dim: "produtor", val: "VINOTERRA" }],
+      clear_filters: true,
+      follow_up: false,
+    });
+  });
+
   it("ranks only exporters when exporter companies are explicit", () => {
     expect(inferBrasilImportsCompanyRankingIntent(
       "top 5 empresas exportadoras de vinho francês em 2025",
@@ -1674,7 +1685,7 @@ describe("validateMarketQueryIntent", () => {
 
     expect(result.status).toBe("clarify");
     if (result.status !== "clarify") return;
-    expect(result.message).toMatch(/também foi usado como filtro/i);
+    expect(result.message).toMatch(/mistura o nome procurado com o tipo de informação solicitado/i);
   });
 
   it("does not silently combine conflicting values for the same filter", () => {

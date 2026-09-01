@@ -375,7 +375,7 @@ const COPY: Record<string, {
     tooMany: "Consigo combinar até {limit} filtros por consulta. Quais {limit} critérios devo manter?",
     tooManyDimensions: "Consigo apresentar até seis rankings na mesma consulta. Quais seis dimensões devo manter?",
     conflicting: "Há mais de um valor para o mesmo filtro e esta consulta não aceita essa combinação. Qual deles devo usar?",
-    circular: "O item a ranquear também foi usado como filtro. Você quer listar outra dimensão dentro desse recorte?",
+    circular: "Essa busca mistura o nome procurado com o tipo de informação solicitado. Posso procurar outra informação sobre esse nome?",
     prefix: "🔎 **Entendimento validado:**",
     ranking: "ranking de",
     with: "com",
@@ -1649,7 +1649,8 @@ export function inferBrasilImportsEntityRelationshipIntent(
     dimension = "produtor";
   } else if (/\b(?:quais?|mostrar?|listar?)\s+(?:os?\s+)?(?:(?:principais?|maiores?)\s+)?(?:rotulos?|labels?|vinhos?)\b/.test(normalized)) {
     dimension = "rotulo";
-  } else if (/\bquem\s+(?:distribui|importa)\b/.test(normalized)
+  } else if (/\b(?:importadores?|distribuidores?)\s+(?:de|do|da|dos|das)\b/.test(normalized)
+    || /\bquem\s+(?:distribui|importa)\b/.test(normalized)
     || /\b(?:qual|quais)\s+(?:e\s+)?(?:o|a|os|as)?\s*(?:(?:principais?|maiores?)\s+)?(?:distribuidor(?:a|es|as)?|importador(?:a|es|as)?)\b/.test(normalized)) {
     dimension = "distribuidor";
   }
