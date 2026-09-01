@@ -822,6 +822,46 @@ function serverParsedPeriodContinuation(
   previous: ValidatedRankingIntent,
   question: string,
 ): RawMarketQueryIntent | null {
+  const normalizedQuestion = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+  const quarterMatch = normalizedQuestion.match(
+    /\b(primeiro|segundo|terceiro|quarto|1o|1º|2o|2º|3o|3º|4o|4º)\s+trimestre\b/,
+  );
+  const quarterNumber = quarterMatch
+    ? ({
+      primeiro: 1, "1o": 1, "1º": 1,
+      segundo: 2, "2o": 2, "2º": 2,
+      terceiro: 3, "3o": 3, "3º": 3,
+      quarto: 4, "4o": 4, "4º": 4,
+    } as Record<string, number>)[quarterMatch[1]]
+    : null;
+  const explicitYearMatch = question.match(/\b20\d{2}\b/);
+  const continuationYear = explicitYearMatch ? Number(explicitYearMatch[0]) : previous.ano ?? null;
+  if (quarterNumber != null) {
+    if ((raw.unsupported_filters?.length ?? 0) > 0 || (raw.ambiguities?.length ?? 0) > 0) return null;
+    return {
+      action: "ranking",
+      dimension: previous.dimension,
+      dimensions: previousDimensions(previous),
+      filters: [],
+      rank_by: previous.rank_by,
+      ano: continuationYear,
+      mes: (quarterNumber - 1) * 3 + 1,
+      mes_fim: quarterNumber * 3,
+      top_n: previous.top_n,
+      confidence: 1,
+      ambiguities: [],
+      unsupported_filters: [],
+      clarification: null,
+      follow_up: true,
+      clear_filters: false,
+      clear_period: false,
+      remove_filter_dimensions: [],
+    };
+  }
   const yearOnly = question.trim().match(
     /^(?:(?:e|and|y|et)\s+)?(?:(?:em|in|en|nel|nella)\s+)?(20\d{2})\s*[?.!]*$/i,
   );

@@ -1811,6 +1811,35 @@ describe("deterministic follow-up merging", () => {
     });
   });
 
+  it("keeps the producer ranking and applies a requested quarter", () => {
+    const scoped: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: [{ dim: "distribuidor", val: "VINOTERRA" }],
+      rank_by: "value",
+      ano: 2026,
+      top_n: 15,
+    };
+    const merged = mergeMarketQueryIntentWithPrevious(
+      { action: "other", filters: [] },
+      scoped,
+      "E de quem a Vinoterra importou nesse segundo trimestre?",
+      "market_brasil_imports",
+    );
+    expect(merged).toMatchObject({
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: [{ dim: "distribuidor", val: "VINOTERRA" }],
+      ano: 2026,
+      mes: 4,
+      mes_fim: 6,
+      rank_by: "value",
+    });
+    expect(validateMarketQueryIntent(merged, "market_brasil_imports"))
+      .toMatchObject({ status: "ready", intent: { dimension: "produtor", ano: 2026, mes: 4, mes_fim: 6 } });
+  });
+
   it("allows an explicit whole-market request to clear the inherited scope", () => {
     expect(inheritValidatedTimeSeriesScope(
       "get_time_series",
