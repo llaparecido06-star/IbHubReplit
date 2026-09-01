@@ -26,6 +26,7 @@ import {
   formatBrasilImportsDistributorScope,
   formatGenericResult,
   formatMarketEvolutionGrowthLine,
+  inferBrasilImportsWineRegionRankingIntent,
   interpretMarketQueryWithCompletion,
   mergeValidatedTimeSeriesScope,
   selectGroundedMarketAnswer,
@@ -33,6 +34,28 @@ import {
 } from "../routes/marketAi.js";
 
 describe("Brasil Imports country and distributor grounding", () => {
+  it("maps Provence to the physical REGIAO column", () => {
+    expect(inferBrasilImportsWineRegionRankingIntent(
+      "Ranking dos importadores de rosé de Provence entre 2024 e maio de 2026",
+    )).toMatchObject({
+      action: "ranking",
+      dimension: "distribuidor",
+      filters: [
+        { dim: "pais_origem", val: "FRANÇA" },
+        { dim: "regiao", val: "PROVENCE" },
+      ],
+    });
+  });
+
+  it("does not invent Provence DOC/AOP/IGP subdivisions absent from the source", () => {
+    const intent = inferBrasilImportsWineRegionRankingIntent(
+      "Diferencie Côtes de Provence, Coteaux d’Aix-en-Provence e IGPs",
+    );
+    expect(intent).toMatchObject({ action: "clarify" });
+    expect(intent?.clarification).toContain("somente como Região = PROVENCE");
+    expect(intent?.clarification).toContain("campo DOC está vazio");
+  });
+
   it.each(["chilena", "chilenas", "chileno", "chilenos"])(
     "maps the nationality adjective %s to Chile",
     adjective => {

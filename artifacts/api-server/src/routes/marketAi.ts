@@ -776,6 +776,7 @@ const BRASIL_IMPORTS_WINE_REGION_TERMS: Array<{
 }> = [
   { pattern: /\bbordeaux\b/i, value: "BORDEAUX", country: "FRANÇA", filterDimension: "regiao" },
   { pattern: /\blanguedoc\b/i, value: "LANGUEDOC", country: "FRANÇA", filterDimension: "regiao" },
+  { pattern: /\bprovence\b/i, value: "PROVENCE", country: "FRANÇA", filterDimension: "regiao" },
   { pattern: /\bribera\s+del\s+duero\b/i, value: "RIBERA DEL DUERO", country: "ESPANHA", filterDimension: "regiao" },
   // The physical DOC column is broad; the detailed product description
   // distinguishes Petit Chablis from the broader Chablis appellation.
@@ -798,6 +799,20 @@ export function inferBrasilImportsWineRegionRankingIntent(question: string): Raw
   if (!term) return null;
 
   const normalizedQuestion = ` ${stripAccents(question).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ")} `;
+  const requestsUnavailableProvenceSubdivision = term.value === "PROVENCE"
+    && /\b(?:aop|aops|igp|igps|cotes?\s+de\s+provence|coteaux\s+d\s+aix\s+en\s+provence|coteaux\s+varois\s+en\s+provence)\b/.test(normalizedQuestion);
+  if (requestsUnavailableProvenceSubdivision) {
+    return {
+      action: "clarify",
+      clarification: "A base Brasil Importação registra esses vinhos somente como Região = PROVENCE; o campo DOC está vazio e não permite separar Côtes de Provence, Coteaux d’Aix-en-Provence, Coteaux Varois-en-Provence ou IGPs. Posso apresentar o ranking agregado de Provence como Região.",
+      confidence: 1,
+      ambiguities: [],
+      unsupported_filters: [],
+      follow_up: false,
+      clear_filters: true,
+      clear_period: false,
+    };
+  }
   const country = GEO_NAMES.find(geo => geo.aliases.some(alias => {
     const normalizedAlias = stripAccents(alias).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
     return normalizedAlias && normalizedQuestion.includes(` ${normalizedAlias} `);
