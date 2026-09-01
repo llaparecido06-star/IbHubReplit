@@ -63,3 +63,4 @@
 - [Respostas ancoradas da IA de Mercado](market-ai-grounded-responses.md) — após consultar dados, só o texto formatado pelo servidor pode chegar ao usuário; síntese livre não é confiável.
 - [Expo web preview 404](expo-web-preview-404.md) — o preview web do ibhub pode ficar em branco por 404 do bundle Metro; isso bloqueia testes de interface web/mobile-web.
 - [Publish image-layer failures](publish-image-layer-failures.md) — a build pode concluir todos os artefatos e falhar ao enviar camadas; trate primeiro como falha da publicação.
+- [Supabase CSV numeric locale](supabase-csv-locale-numbers.md) — importações numéricas exigem ponto decimal (`1194.42`), não o formato brasileiro (`1.194,42`).

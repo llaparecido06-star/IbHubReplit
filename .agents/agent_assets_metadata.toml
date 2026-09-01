@@ -49,3 +49,17 @@ mtime_ms = 1788285251163
 storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:d8bcdebb-60bd-4856-affe-92aeed4161f0/c477ee6f-3578-42e0-9bf0-ac6437ccff2a/1d4bff00-0f02-4928-86c5-b41e1a2278b9"
 storage_version_token = "1788285257394664"
 content_type = "text/csv"
+
+[[outputs]]
+id = "cVSbUL6OKXHg5Z-ykq91Z"
+uri = "file://attached_assets/BASE_24-26_MARCAS_COMPLETAS_IMPORTACAO_202606.csv"
+type = "table"
+title = "Base Brasil — Importações até junho de 2026 (formato Supabase)"
+description = "CSV UTF-8 delimitado por ponto e vírgula, com 191.141 registros e 25 colunas. A coluna de unidade de desembaraço foi removida e os campos numéricos foram convertidos de 1.194,42 para 1194.42."
+logical_id = "bac02dd1-a894-44ef-8170-7815e1efd0ac"
+content_hash = "sha256:9682e7adc57d52f561986208fae2d3d17b4c93be5c51b795ce499810c395da4a"
+size = 74450262
+mtime_ms = 1788285303571
+storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:d8bcdebb-60bd-4856-affe-92aeed4161f0/bac02dd1-a894-44ef-8170-7815e1efd0ac/7fd33b52-903d-403f-905c-80cc1b5218cb"
+storage_version_token = "1788285310425204"
+content_type = "text/csv"
