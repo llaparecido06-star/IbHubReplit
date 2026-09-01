@@ -1592,12 +1592,21 @@ function extractBrasilImportsRelationshipSubject(
       pattern: /\b(?:distribuidor(?:a)?|importador(?:a)?)\s*(?:[:=-]\s*|(?:de|do|da)?\s+)(["“]?[^?”".!]+["”]?)/i,
     },
   ];
+  const distributorTargetSubjectPatterns: RelationshipSubject[] = [
+    {
+      // "Quais os importadores da Concha y Toro?" names the producer
+      // directly after the target dimension. Keep this deterministic so a
+      // place-like token inside the producer name is never reinterpreted.
+      dim: "produtor",
+      pattern: /\b(?:distribuidor(?:es|as)?|importador(?:es|as)?)\s+(?:de|do|da|dos|das)\s+(["“]?[^?”".!]+["”]?)/i,
+    },
+  ];
   const sourcePatterns = target === "produtor"
     ? [...labelPatterns, ...distributorPatterns]
     : target === "rotulo"
       ? [...producerPatterns, ...brandAsProducerPatterns, ...distributorPatterns]
       : target === "distribuidor"
-        ? [...producerPatterns, ...labelPatterns]
+        ? [...producerPatterns, ...labelPatterns, ...distributorTargetSubjectPatterns]
         : [...producerPatterns, ...labelPatterns, ...distributorPatterns];
   for (const { dim, pattern } of sourcePatterns) {
     const match = question.match(pattern);
@@ -1626,14 +1635,14 @@ export function inferBrasilImportsEntityRelationshipIntent(
   let dimension: BrasilImportsRelationshipDimension | null = null;
   if (/\b(?:pais\s+de\s+origem|origem|de\s+qual\s+pais)\b/.test(normalized)) {
     dimension = "pais_origem";
-  } else if (/\b(?:quais?|mostrar?|listar?)\s+(?:os?\s+|as?\s+)?(?:produtores?|exportadores?|vinicolas?|bodegas?|fabricantes?)\b/.test(normalized)
+  } else if (/\b(?:quais?|mostrar?|listar?)\s+(?:os?\s+|as?\s+)?(?:(?:principais?|maiores?)\s+)?(?:produtores?|exportadores?|vinicolas?|bodegas?|fabricantes?)\b/.test(normalized)
     || /\bquem\s+(?:produz|fabrica|exporta)\b/.test(normalized)
     || /\b(?:qual|quem)\s+(?:e\s+)?(?:o|a)?\s*(?:produtor|exportador|fabricante)\b/.test(normalized)) {
     dimension = "produtor";
-  } else if (/\b(?:quais?|mostrar?|listar?)\s+(?:os?\s+)?(?:rotulos?|labels?|vinhos?)\b/.test(normalized)) {
+  } else if (/\b(?:quais?|mostrar?|listar?)\s+(?:os?\s+)?(?:(?:principais?|maiores?)\s+)?(?:rotulos?|labels?|vinhos?)\b/.test(normalized)) {
     dimension = "rotulo";
   } else if (/\bquem\s+(?:distribui|importa)\b/.test(normalized)
-    || /\b(?:qual|quais)\s+(?:e\s+)?(?:o|a|os|as)?\s*(?:distribuidor(?:a|es|as)?|importador(?:a|es|as)?)\b/.test(normalized)) {
+    || /\b(?:qual|quais)\s+(?:e\s+)?(?:o|a|os|as)?\s*(?:(?:principais?|maiores?)\s+)?(?:distribuidor(?:a|es|as)?|importador(?:a|es|as)?)\b/.test(normalized)) {
     dimension = "distribuidor";
   }
   if (!dimension) return null;
@@ -1649,7 +1658,34 @@ export function inferBrasilImportsEntityRelationshipIntent(
     ) ?? [];
   const inheritedSubject = inheritedSubjects.length === 1 ? inheritedSubjects[0] : null;
   const subject = explicitSubject ?? inheritedSubject;
-  if (!subject || subject.dim === dimension) return null;
+  if (!subject) return null;
+  if (subject.dim === dimension) {
+    const asksRanking = /\b(?:quais?|principais?|maiores?|ranking|top|liste|listar|mostre|mostrar)\b/.test(normalized);
+    if (explicitSubject || !asksRanking) return null;
+    // "Quais os principais produtores?" after a lookup filtered to one
+    // producer means rank producers in the remaining validated scope. Keeping
+    // the producer filter would be circular and must not block the word
+    // "principais".
+    return {
+      action: "ranking",
+      dimension,
+      dimensions: [dimension],
+      filters: [],
+      rank_by: previous?.rank_by ?? "value",
+      ano: previous?.ano ?? null,
+      mes: previous?.mes ?? null,
+      mes_fim: previous?.mes_fim ?? null,
+      top_n: 15,
+      confidence: 1,
+      ambiguities: [],
+      unsupported_filters: [],
+      clarification: null,
+      follow_up: true,
+      clear_filters: false,
+      clear_period: false,
+      remove_filter_dimensions: [dimension],
+    };
+  }
 
   return {
     action: "ranking",

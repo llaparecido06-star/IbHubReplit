@@ -295,6 +295,7 @@ describe("validateMarketQueryIntent", () => {
     ["Quais rótulos do distribuidor Cantu?", "rotulo", "distribuidor", "CANTU"],
     ["Quais produtores o distribuidor Cantu representa?", "produtor", "distribuidor", "CANTU"],
     ["Qual a origem dos vinhos do distribuidor World Wine?", "pais_origem", "distribuidor", "WORLD WINE"],
+    ["Quais os importadores da Concha y Toro?", "distribuidor", "produtor", "CONCHA Y TORO"],
   ])("reads a generic entity relationship from the database: %s", (question, target, source, value) => {
     expect(inferBrasilImportsEntityRelationshipIntent(question)).toMatchObject({
       action: "ranking",
@@ -302,6 +303,37 @@ describe("validateMarketQueryIntent", () => {
       dimensions: [target],
       filters: [{ dim: source, val: value }],
       clear_filters: true,
+    });
+  });
+
+  it("removes a circular producer filter when a follow-up asks for the principal producers", () => {
+    const previous: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "distribuidor",
+      filters: [{ dim: "produtor", val: "CONCHA Y TORO" }],
+      rank_by: "value",
+      top_n: 15,
+    };
+    const inferred = inferBrasilImportsEntityRelationshipIntent(
+      "quais os principais produtores?",
+      previous,
+    );
+    const merged = mergeMarketQueryIntentWithPrevious(
+      inferred!,
+      previous,
+      "quais os principais produtores?",
+      "market_brasil_imports",
+    );
+
+    expect(inferred).toMatchObject({
+      action: "ranking",
+      dimension: "produtor",
+      remove_filter_dimensions: ["produtor"],
+    });
+    expect(merged.filters).toEqual([]);
+    expect(validateMarketQueryIntent(merged, "market_brasil_imports")).toMatchObject({
+      status: "ready",
+      intent: { dimension: "produtor" },
     });
   });
 

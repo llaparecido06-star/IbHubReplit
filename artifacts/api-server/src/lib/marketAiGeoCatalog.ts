@@ -179,7 +179,19 @@ export function applyBrasilImportsGeographyCatalog(
 ): BrasilImportsGeographyCatalogResolution {
   const entityDimension = requestedBrasilImportsEntityDimension(question);
   if (intent.action !== "ranking" && !entityDimension) return { status: "none", terms: [], intent };
-  const matches = resolveBrasilImportsGeographyTerms(question, terms);
+  const entityFilterValues = (intent.filters ?? [])
+    .filter(filter => !GEOGRAPHY_DIMENSIONS.has(String(filter.dim ?? "")))
+    .map(filter => normalizeBrasilImportsGeographyTerm(filter.val))
+    .filter(Boolean);
+  const matches = resolveBrasilImportsGeographyTerms(question, terms).filter(term =>
+    // A catalog term can also be part of a commercial entity name. For
+    // example, TORO is a real region but "Concha y Toro" is a producer. Once
+    // the validated intent has captured that full entity, its words must not
+    // be added again as geography filters.
+    !entityFilterValues.some(value =>
+      ` ${value} `.includes(` ${term.normalized_value} `)
+    )
+  );
   if (!matches.length) return { status: "none", terms: [], intent };
 
   const dimensionsByName = new Map<string, Set<BrasilImportsGeographyDimension>>();

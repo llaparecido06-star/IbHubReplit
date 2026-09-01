@@ -146,6 +146,23 @@ describe("Brasil Importação geography catalog", () => {
     ]);
   });
 
+  it("does not turn TORO inside the producer Concha y Toro into a region filter", () => {
+    const resolved = applyBrasilImportsGeographyCatalog(
+      {
+        action: "ranking",
+        dimension: "distribuidor",
+        filters: [{ dim: "produtor", val: "CONCHA Y TORO" }],
+      },
+      "Quais os importadores da Concha y Toro?",
+      [{ dimension: "regiao", display_value: "TORO", normalized_value: "toro" }],
+    );
+
+    expect(resolved.status).toBe("none");
+    expect(resolved.intent.filters).toEqual([
+      { dim: "produtor", val: "CONCHA Y TORO" },
+    ]);
+  });
+
   it("clears the other geographic axis before the catalog migration is available", () => {
     const resolved = replaceStaleBrasilImportsGeographyOnFollowUp(
       ranking([
