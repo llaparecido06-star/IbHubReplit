@@ -1843,9 +1843,9 @@ export function inferBrasilImportsCountryOfOriginRankingIntent(question: string)
 }
 
 /**
- * “Empresa” means a business ranking, never an additional label ranking.
- * In Brasil Importação, generic companies map to producers/exporters; wording
- * that explicitly says importer/distributor maps to the Brazilian distributor.
+ * “Empresa” is intentionally resolved in business-role order:
+ * importer/distributor first, exporter/producer second, and label last.
+ * A generic company question therefore must not create a second label ranking.
  */
 export function inferBrasilImportsCompanyRankingIntent(question: string): RawMarketQueryIntent | null {
   const normalized = question
@@ -1857,8 +1857,14 @@ export function inferBrasilImportsCompanyRankingIntent(question: string): RawMar
     return null;
   }
 
-  const explicitDistributor = /\b(?:empresas?|companhias?)\s+(?:importadoras?|distribuidoras?)\b/.test(normalized);
-  const dimension = explicitDistributor ? "distribuidor" : "produtor";
+  const explicitExporter = /\b(?:empresas?|companhias?)\s+(?:exportadoras?|produtoras?|fabricantes?)\b/.test(normalized)
+    || /\b(?:exportadoras?|produtoras?|fabricantes?|vinicolas?|bodegas?)\b/.test(normalized);
+  const explicitLabel = /\b(?:rotulos?|labels?)\b/.test(normalized);
+  const dimension = explicitLabel
+    ? "rotulo"
+    : explicitExporter
+      ? "produtor"
+      : "distribuidor";
   const requestedTop = Number(
     normalized.match(/\btop\s*(\d{1,2})\b/)?.[1]
       ?? normalized.match(/\b(\d{1,2})\s+(?:principais?|maiores?)\b/)?.[1],

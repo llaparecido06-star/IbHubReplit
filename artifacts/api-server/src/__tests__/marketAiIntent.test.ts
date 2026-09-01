@@ -67,13 +67,13 @@ const ranking = (overrides: Partial<RawMarketQueryIntent> = {}): RawMarketQueryI
 });
 
 describe("validateMarketQueryIntent", () => {
-  it("ranks only producers when the user asks for top wine companies", () => {
+  it("ranks only importers when the user asks for top wine companies", () => {
     expect(inferBrasilImportsCompanyRankingIntent(
       "top 5 empresas de vinho francês que mais importaram pro brasil em 2025 e share de cada uma",
     )).toMatchObject({
       action: "ranking",
-      dimension: "produtor",
-      dimensions: ["produtor"],
+      dimension: "distribuidor",
+      dimensions: ["distribuidor"],
       filters: [{ dim: "descricao_ncm", val: "VINHOS" }],
       ano: 2025,
       top_n: 5,
@@ -82,7 +82,19 @@ describe("validateMarketQueryIntent", () => {
     });
   });
 
-  it("ranks only distributors when importer companies are explicit", () => {
+  it("ranks only exporters when exporter companies are explicit", () => {
+    expect(inferBrasilImportsCompanyRankingIntent(
+      "top 5 empresas exportadoras de vinho francês em 2025",
+    )).toMatchObject({
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: [{ dim: "descricao_ncm", val: "VINHOS" }],
+      ano: 2025,
+      top_n: 5,
+    });
+  });
+
+  it("keeps importer companies on the importer dimension", () => {
     expect(inferBrasilImportsCompanyRankingIntent(
       "top 5 empresas importadoras de vinho francês em 2025",
     )).toMatchObject({
