@@ -2164,6 +2164,17 @@ export function normalizeRetailBrandAlias(value: unknown): string {
     .replace(/\bCYT\b/gi, "Concha y Toro");
 }
 
+/** Compares Retail brand names by words, ignoring accents on either side. */
+export function matchesRetailBrandName(value: unknown, query: unknown): boolean {
+  const normalize = (input: unknown) => stripAccents(String(input ?? ""))
+    .toUpperCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+  const haystack = normalize(value);
+  const needle = normalize(query);
+  return Boolean(haystack && needle && ` ${haystack} `.includes(` ${needle} `));
+}
+
 /** Extracts an explicit named-brand average-price request without model inference. */
 export function inferRetailNamedBrandPriceQuery(question: string): string | null {
   if (!/\bpre[cç]o\s+m[eé]dio(?:\s+de\s+venda)?\b/i.test(question)) return null;
@@ -4892,6 +4903,35 @@ async function queryRetailBrandPriceStats(args: any): Promise<string> {
     allRows.push(...(page as any[]));
     if ((page as any[]).length < PAGE) break;
     offset += PAGE;
+  }
+
+  // PostgreSQL ILIKE is accent-sensitive unless the unaccent extension is
+  // installed. If the fast SQL lookup missed, scan the stable source pages and
+  // compare canonical word forms so accented and unaccented data stay linked.
+  if (allRows.length === 0) {
+    offset = 0;
+    while (offset < 100_000) {
+      let q = supabaseAdmin.from("market_brasil_retail" as any)
+        .select('"MARCA","PRECO RETAIL","GARRAFAS","FINO / MESA","NAC / IMP"')
+        .order("id", { ascending: true })
+        .range(offset, offset + PAGE - 1);
+      if (args.categoria)   q = (q as any).ilike('"CATEGORIA"', args.categoria);
+      if (args.pais_origem) q = (q as any).ilike('"PAIS DE ORIGEM"', `%${args.pais_origem}%`);
+      if (args.nac_imp)     q = (q as any).eq('"NAC / IMP"', args.nac_imp);
+      if (args.tipo)        q = (q as any).ilike('"TIPO"', args.tipo);
+      if (args.fabricante)  q = (q as any).ilike('"FABRICANTE"', `%${args.fabricante}%`);
+      if (args.fino_mesa)   q = (q as any).ilike('"FINO / MESA"', `%${args.fino_mesa}%`);
+      if (args.tam_garrafa) q = (q as any).eq('"TAM. EMBALAGEM"', String(args.tam_garrafa));
+      const { data: page, error } = await q;
+      if (error) return toolFailureMsg(error.message);
+      const rows = (page ?? []) as any[];
+      allRows.push(...rows.filter(row => matchesRetailBrandName(row["MARCA"], args.marca)));
+      if (rows.length < PAGE) break;
+      offset += PAGE;
+    }
+    if (offset >= 100_000) {
+      return toolFailureMsg("A busca de marcas por preço excedeu o limite seguro de registros.");
+    }
   }
 
   const averages = calculateRetailBrandAverages(

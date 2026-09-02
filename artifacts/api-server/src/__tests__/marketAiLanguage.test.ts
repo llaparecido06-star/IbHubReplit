@@ -62,6 +62,7 @@ import {
   logicalBrasilImportsSubregion,
   normalizeRetailBrandAlias,
   inferRetailNamedBrandPriceQuery,
+  matchesRetailBrandName,
   normalizeBrasilImportsLabelAlias,
   normalizeGeoValue,
   canDisplayAbsoluteMetricsForDimension,
@@ -820,9 +821,15 @@ describe("Mode 2 — buildSystemPromptRetail (Brasil Retail)", () => {
 
   it("normalizes accents and extracts a named Retail brand price request deterministically", () => {
     expect(normalizeRetailBrandAlias("Eugénio de Almeida")).toBe("Eugenio de Almeida");
+    expect(normalizeRetailBrandAlias("Eugenio de Almeida")).toBe("Eugenio de Almeida");
     expect(inferRetailNamedBrandPriceQuery(
       "preço médio de venda da marca Eugénio de Almeida ?",
     )).toBe("Eugenio de Almeida");
+    expect(inferRetailNamedBrandPriceQuery(
+      "preco medio de venda da marca Eugenio de Almeida?",
+    )).toBe("Eugenio de Almeida");
+    expect(matchesRetailBrandName("Eugénio de Almeida", "Eugenio de Almeida")).toBe(true);
+    expect(matchesRetailBrandName("Eugenio de Almeida", "Eugénio de Almeida")).toBe(true);
   });
 
   it("blocks generic product sales rankings but allows SKU detail requests", () => {
