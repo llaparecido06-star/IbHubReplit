@@ -68,6 +68,13 @@ const ranking = (overrides: Partial<RawMarketQueryIntent> = {}): RawMarketQueryI
 });
 
 describe("validateMarketQueryIntent", () => {
+  it("preserves either accented or unaccented entity spelling for database-side canonical matching", () => {
+    expect(normalizeMarketFilterForTable("EXP_ARGENTINA", "exportador", "  Bódéga Álvarez  "))
+      .toEqual({ dim: "exportador", val: "Bódéga Álvarez" });
+    expect(normalizeMarketFilterForTable("IMP_COLOMBIA", "importador", "Bodega Alvarez"))
+      .toEqual({ dim: "importador", val: "Bodega Alvarez" });
+  });
+
   it("ranks only importers when the user asks for top wine companies", () => {
     expect(inferBrasilImportsCompanyRankingIntent(
       "top 5 empresas de vinho francês que mais importaram pro brasil em 2025 e share de cada uma",

@@ -291,7 +291,7 @@ export function normalizeMarketFilterForTable(
   if (tableName === "EXP_ARGENTINA" && dim === "tipo") {
     return { dim, val: normalizeExportArgentinaTypeFilterValue(value) };
   }
-  return { dim, val: value };
+  return { dim, val: value.trim() };
 }
 
 const LABELS: Record<string, Record<string, string>> = {

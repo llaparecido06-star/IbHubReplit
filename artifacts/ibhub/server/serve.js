@@ -16,6 +16,7 @@ const path = require("path");
 const STATIC_ROOT = path.resolve(__dirname, "..", "static-build");
 const TEMPLATE_PATH = path.resolve(__dirname, "templates", "landing-page.html");
 const basePath = (process.env.BASE_PATH || "/").replace(/\/+$/, "");
+const publishedMobilePath = "/mobile";
 
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -113,6 +114,12 @@ const server = http.createServer((req, res) => {
 
   if (basePath && pathname.startsWith(basePath)) {
     pathname = pathname.slice(basePath.length) || "/";
+  }
+  // Monorepo publishing can forward the configured artifact prefix unchanged.
+  // Accept /mobile and /mobile/** even when BASE_PATH is left at its local "/"
+  // default, so the public artifact path and its health probe do not return 404.
+  if (pathname === publishedMobilePath || pathname.startsWith(`${publishedMobilePath}/`)) {
+    pathname = pathname.slice(publishedMobilePath.length) || "/";
   }
 
   // Health-check endpoint — responds immediately so deployment probes pass.

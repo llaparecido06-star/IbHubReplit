@@ -2149,7 +2149,18 @@ function buildBrasilTools(): OpenAI.Chat.ChatCompletionTool[] {
   ];
 }
 
-const DEDICATED_TOOL_NAMES = new Set(["get_market_data", "get_cross_dimension_data", "get_filtered_data", "get_last_period"]);
+const DEDICATED_TOOL_NAMES = new Set([
+  "get_market_data",
+  "get_cross_dimension_data",
+  "get_filtered_data",
+  "get_last_period",
+  // Temporal continuations can be forced below via tool_choice. These tools
+  // must remain in the declared list or OpenAI rejects the whole request with
+  // "no function named get_time_series was specified".
+  "get_time_series",
+  "get_yoy_comparison",
+  "get_trending",
+]);
 
 function parseRetailPrice(value: string): number | null {
   const parsed = Number(value.replace(/\./g, "").replace(",", "."));
