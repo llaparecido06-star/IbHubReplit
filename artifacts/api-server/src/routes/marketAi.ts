@@ -5612,12 +5612,11 @@ async function queryGlobalLastPeriod(): Promise<string> {
 async function queryGenericBrasilTool(toolName: string, args: any, tableName: string, filtros: SessionFiltros): Promise<string> {
   // For tools not yet individually implemented, fall back to get_filtered_data style
   if (toolName === "get_cross_dimension_data" || toolName === "search_entity") {
-    // For brasil_imports, redirect through get_filtered_data so the dedicated RPC
-    // (market_brasil_imports_filtered) is used — it has the dmap that maps logical
-    // dimension names ("distribuidor") to physical column names ("PROVÁVEL DISTRIBUIDOR").
-    // Direct queryFilteredData doesn't know about these mappings and fails with
-    // "column IMPORTADOR does not exist" etc.
-    if (tableName === "market_brasil_imports") {
+    // Any table with a dedicated filtered RPC must use it for cross-dimension
+    // queries. A direct table query returns transaction rows, so repeated
+    // destinations (e.g. BRAZIL fifteen times) can leak into the answer instead
+    // of one aggregated ranking with share%.
+    if (DEDICATED_FILTERED_RPC[tableName]) {
       // Normalize filter dim: the model sometimes uses "importador" (natural language)
       // but the brasil table maps both "importador" and "distribuidor" → "PROVÁVEL DISTRIBUIDOR".
       // Also normalize target_dim: "marca" → "rotulo" consistent with get_filtered_data redirect.

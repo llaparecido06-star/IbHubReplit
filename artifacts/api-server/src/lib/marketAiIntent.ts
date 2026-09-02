@@ -1787,28 +1787,36 @@ export function inferDedicatedExportDestinationIntent(
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
-  const asksDestinations = /\b(?:paises?\s+de\s+destino|destinos?|destination\s+countries|destinations?|paises?\s+de\s+destino|destinazioni?|pays\s+de\s+destination)\b/.test(normalized);
+  const asksDestinations = /\b(?:paises?\s+de\s+destino|destinos?|destination\s+countries|destinations?|paises?\s+de\s+destino|destinazioni?|pays\s+de\s+destination)\b/.test(normalized)
+    || (/\bpara\s+(?:quem|onde)\b/.test(normalized) && /\bexport\w*\b/.test(normalized));
   if (!asksDestinations) return null;
 
   const explicitExporter = question.match(
     /\b(?:exportador(?:a)?|exporter|bodega(?:s)?|vin[ií]cola)\s*[:=-]\s*(["“]?[^?”".!]+["”]?)/i,
   )?.[1];
-  const destinationSubject = question.match(
-    /\b(?:pa[ií]ses?\s+de\s+destino|destinos?|destination\s+countries|destinations?|destinazioni?|pays\s+de\s+destination)\s+(?:da|do|de|del|della|of|du|des)\s+(?:exporta[cç][aã]o\s+(?:da|do|de)\s+)?(["“]?[^?”".!]+["”]?)/i,
+  const recipientQuestionExporter = question.match(
+    /\bpara\s+(?:quem|onde)\s+(?:(?:a|o|as|os)\s+)?([^?”".!,]+?)\s+export\w*\b/i,
+  )?.[1] ?? question.match(
+    /\bpara\s+(?:quem|onde)\s+export\w*\s+(?:(?:a|o|as|os)\s+)?([^?”".!,]+)/i,
   )?.[1];
-  const subject = (explicitExporter ?? destinationSubject)
+  const destinationSubject = question.match(
+    /\b(?:pa[ií]ses?\s+de\s+destino|destinos?|destination\s+countries|destinations?|destinazioni?|pays\s+de\s+destination)\s+(?:da|do|das|dos|de|del|della|of|du|des)\s+(?:exporta[cç][aã]o\s+(?:da|do|das|dos|de)\s+)?(["“]?[^?”".!]+["”]?)/i,
+  )?.[1];
+  const subject = (explicitExporter ?? recipientQuestionExporter ?? destinationSubject)
     ?.replace(/^["“]|["”]$/g, "")
+    .replace(/^(?:a|o|as|os)\s+/i, "")
     .replace(/^(?:exportador(?:a)?|exporter)\s*[:=-]?\s*/i, "")
     .replace(/\s+(?:em|no|na)\s+20\d{2}$/i, "")
     .trim();
   if (!subject || subject.length < 2) return null;
+  const normalizedSubject = subject.replace(/^BODEGAS\b/i, "BODEGA");
 
   const explicitYear = question.match(/\b(?:em|no|na|in|en|nel)\s+(20\d{2})\b/i)?.[1];
   return {
     action: "ranking",
     dimension: "pais_destino",
     dimensions: ["pais_destino"],
-    filters: [{ dim: "exportador", val: subject.toLocaleUpperCase("pt-BR") }],
+    filters: [{ dim: "exportador", val: normalizedSubject.toLocaleUpperCase("pt-BR") }],
     rank_by: previous?.rank_by ?? "value",
     ano: explicitYear ? Number(explicitYear) : (previous?.ano ?? null),
     mes: explicitYear ? null : (previous?.mes ?? null),

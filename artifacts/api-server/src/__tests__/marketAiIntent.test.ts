@@ -1628,7 +1628,11 @@ describe("validateMarketQueryIntent", () => {
 
   it.each([
     "quais os destinos da exportação da Bodega Norton?",
+    "Quais são os destinos das Bodegas Norton?",
     "quais os paises de destino do exportador: Bodega Norton?",
+    "Para quem a Bodega Norton exporta?",
+    "Para quem exporta a Bodega Norton?",
+    "Para onde a Bodega Norton exporta?",
   ])("routes an Argentina exporter destination follow-up deterministically: %s", question => {
     const previous: ValidatedRankingIntent = {
       action: "ranking",
@@ -1664,6 +1668,18 @@ describe("validateMarketQueryIntent", () => {
         filters: [{ dim: "exportador", val: "BODEGA NORTON" }],
         ano: 2025,
       },
+    });
+  });
+
+  it("extracts an exporter without a bodega prefix from a recipient-style question", () => {
+    const inferred = inferDedicatedExportDestinationIntent("Para quem a FECOVITA exporta?");
+
+    expect(inferred).toMatchObject({
+      action: "ranking",
+      dimension: "pais_destino",
+      dimensions: ["pais_destino"],
+      filters: [{ dim: "exportador", val: "FECOVITA" }],
+      clear_filters: true,
     });
   });
 
