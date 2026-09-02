@@ -5849,12 +5849,25 @@ export function formatGenericResult(rows: any[], dimension: string, rankBy: unkn
   // Purely-numeric strings (e.g. "180687") are customs registration codes
   // stored in MARCA RELATORIO when the brand name was not declared — discard them.
   const NUMERIC_CODE_RE = /^\d+$/;
+  const INTERNAL_ROW_ID_RE = /^(?:ARGENTINA|BRASIL|CHILE|URUGUAI|COLOMBIA|EQUADOR|MEXICO|PANAMA|PERU|REPDOMINICANA)0*\d+$/i;
+  const preferredEntityKeys: Record<string, string[]> = {
+    pais_destino: ["País de Destino", "Pais de Destino", "DESTINATION", "DESTINO"],
+    pais_origem: ["PAIS ORIGEM", "País de Origem", "Pais de Origem", "COUNTRY OF ORIGIN"],
+    exportador: ["Exportador", "EXPORTER"],
+    importador: ["IMPORTADOR", "Importador"],
+  };
+  const nameKeyOf = (row: any): string => {
+    if ("entity" in row) return "entity";
+    const preferred = preferredEntityKeys[dimension]?.find(key => key in row);
+    if (preferred) return preferred;
+    const keys = Object.keys(row);
+    return keys.find(key => !METRIC_KEYS.has(key) && key !== "Identificador" && key !== "ID") ?? keys[0];
+  };
 
   const validRows = rows.filter((r: any) => {
-    const keys = Object.keys(r);
-    const nameKey = "entity" in r ? "entity" : keys.find(k => !METRIC_KEYS.has(k)) ?? keys[0];
+    const nameKey = nameKeyOf(r);
     const str = (r[nameKey] == null ? "" : String(r[nameKey])).trim();
-    return !NUMERIC_CODE_RE.test(str);
+    return !NUMERIC_CODE_RE.test(str) && !INTERNAL_ROW_ID_RE.test(str);
   });
 
   // If every row was a numeric code, signal that this dimension has no named data
@@ -5863,10 +5876,9 @@ export function formatGenericResult(rows: any[], dimension: string, rankBy: unkn
   }
 
   const lines = validRows.slice(0, 50).map((r: any, i: number) => {
-    const keys  = Object.keys(r);
     // Nome da entidade: coluna "entity" quando existir; senão a primeira coluna
     // que não é métrica/rank (RPCs dedicadas retornam rank primeiro!).
-    const nameKey = "entity" in r ? "entity" : keys.find(k => !METRIC_KEYS.has(k)) ?? keys[0];
+    const nameKey = nameKeyOf(r);
     const raw   = r[nameKey];
     // Valores nulos/vazios/placeholder viram "Outros" — NUNCA deixar "?" ou
     // vazio, senão o modelo inventa nomes ("Região 1", "Região 2", …).

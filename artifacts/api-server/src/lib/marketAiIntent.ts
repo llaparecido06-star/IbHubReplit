@@ -291,6 +291,16 @@ export function normalizeMarketFilterForTable(
   if (tableName === "EXP_ARGENTINA" && dim === "tipo") {
     return { dim, val: normalizeExportArgentinaTypeFilterValue(value) };
   }
+  if (tableName === "EXP_ARGENTINA" && dim === "exportador") {
+    // The source commonly stores the legal entity as singular "BODEGA …",
+    // while users naturally alternate between "Bodega" and "Bodegas".
+    // Canonicalize only that generic prefix; keep the actual company name and
+    // its accents intact for the database-side accent-insensitive comparison.
+    return {
+      dim,
+      val: value.trim().replace(/^BODEGAS(\s+)/i, "BODEGA$1"),
+    };
+  }
   return { dim, val: value.trim() };
 }
 

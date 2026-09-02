@@ -56,6 +56,30 @@ describe("market AI ranking metric labels", () => {
     expect(result).toContain("24.5% do volume (C9L)");
   });
 
+  it("uses the physical destination column instead of an internal Argentina row identifier", () => {
+    const result = formatGenericResult([
+      {
+        Identificador: "ARGENTINA0000129950",
+        "País de Destino": "NETHERLANDS",
+        "U$S FOB": "1204",
+        C9L: "70",
+      },
+    ], "pais_destino", "value");
+
+    expect(result).toContain("NETHERLANDS");
+    expect(result).not.toContain("ARGENTINA0000129950");
+  });
+
+  it("never presents Argentina internal row identifiers as destination countries", () => {
+    const result = formatGenericResult([
+      { entity: "ARGENTINA0000129950" },
+      { entity: "ARGENTINA0000129951" },
+    ], "pais_destino", "value");
+
+    expect(result).toContain("NÃO ENCONTRADO NA BASE");
+    expect(result).not.toContain("ARGENTINA0000129950");
+  });
+
   it("does not truncate a 30-position ranking at 20", () => {
     const result = formatGenericResult(
       Array.from({ length: 30 }, (_, index) => ({

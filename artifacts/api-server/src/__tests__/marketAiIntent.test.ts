@@ -75,6 +75,11 @@ describe("validateMarketQueryIntent", () => {
       .toEqual({ dim: "importador", val: "Bodega Alvarez" });
   });
 
+  it("matches the common plural spelling of an Argentine bodega to the stored exporter name", () => {
+    expect(normalizeMarketFilterForTable("EXP_ARGENTINA", "exportador", "BODEGAS NORTON"))
+      .toEqual({ dim: "exportador", val: "BODEGA NORTON" });
+  });
+
   it("ranks only importers when the user asks for top wine companies", () => {
     expect(inferBrasilImportsCompanyRankingIntent(
       "top 5 empresas de vinho francês que mais importaram pro brasil em 2025 e share de cada uma",
