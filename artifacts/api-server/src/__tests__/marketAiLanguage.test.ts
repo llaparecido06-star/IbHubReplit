@@ -71,6 +71,7 @@ import {
   applyRetailQuestionConstraints,
   aggregateRetailRowsByEan,
   calculateRetailBrandAverages,
+  calculateRetailProductAverages,
   enforceRetailSkuVolumeOrder,
   isRetailRankableEntity,
   isRetailProductSalesRankingQuestion,
@@ -846,8 +847,35 @@ describe("Mode 2 — buildSystemPromptRetail (Brasil Retail)", () => {
     expect(averages).toEqual([{ marca: "LOS HAROLDOS", precoMedio: 166.66666666666666 }]);
   });
 
+  it("treats Vitis as a wine/product and Casa Perini as its producer", () => {
+    const args: Record<string, unknown> = {
+      group_by: "marca",
+      marca: "Vitis Casa Perini",
+    };
+    applyRetailQuestionConstraints(args, "Qual preço médio de venda vinho vitis casa perini");
+    expect(args).toMatchObject({
+      group_by: "marca",
+      descricao: "VITIS",
+      fabricante: "CASA PERINI",
+    });
+    expect(args).not.toHaveProperty("marca");
+  });
+
+  it("calculates a named Retail product's average weighted by bottles", () => {
+    const averages = calculateRetailProductAverages([
+      { "DESCRICAO COMPLETA": "VINHO VITIS TINTO 750ML", "PRECO RETAIL": "50,00", GARRAFAS: "10" },
+      { "DESCRICAO COMPLETA": "VINHO VITIS TINTO 750ML", "PRECO RETAIL": "80,00", GARRAFAS: "20" },
+      { "DESCRICAO COMPLETA": "OUTRO VINHO", "PRECO RETAIL": "20,00", GARRAFAS: "100" },
+    ]);
+    expect(averages).toEqual([
+      { produto: "VINHO VITIS TINTO 750ML", precoMedio: 70 },
+      { produto: "OUTRO VINHO", precoMedio: 20 },
+    ]);
+  });
+
   it("tells Retail to query a brand directly for its average price", () => {
     expect(buildSystemPromptRetail("pt")).toContain('group_by="marca", marca="Los Haroldos"');
+    expect(buildSystemPromptRetail("pt")).toContain('descricao="Vitis", fabricante="Casa Perini"');
   });
 
   it("prioritizes EANs by sales relevance when detailing a SKU, without exposing product sales", () => {

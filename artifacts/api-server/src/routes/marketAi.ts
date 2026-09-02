@@ -1672,10 +1672,12 @@ EXEMPLOS CORRETOS:
 • Ranking de marcas de Vinho Fino → get_retail_stats com group_by="marca", fino_mesa="Vinho Fino"
 • Marcas de vinhos finos brasileiros entre R$50 e R$65 → get_retail_stats com group_by="marca", pais_origem="BRASIL", fino_mesa="Vinho Fino", preco_min=50, preco_max=65
 • Qual o preço médio de Los Haroldos? → get_retail_stats com group_by="marca", marca="Los Haroldos"
+• Qual o preço médio do vinho Vitis Casa Perini? → get_retail_stats com group_by="marca", descricao="Vitis", fabricante="Casa Perini"
 
 ORDEM DE DECISÃO (siga exatamente):
 1. Preço médio / faixa / análise → get_retail_stats com group_by=segmento. NÃO listar produtos individuais.
    Exceção: preço médio de uma marca específica → get_retail_stats com group_by="marca" e marca="<nome da marca>".
+   Para preço médio de um vinho específico, use group_by="marca" com descricao="<nome do vinho>" e, quando informado, fabricante="<produtor>".
 2. Ranking de marcas → get_retail_stats com group_by=marca, rank_by="value" (ou "volume" se o usuário pedir por vendas)
 3. Ranking de fabricantes → get_retail_stats com group_by=fabricante
 4. Comparação Nacional vs Importado → get_retail_stats com group_by=nac_imp
@@ -2209,6 +2211,18 @@ export function applyRetailQuestionConstraints(
   if (!toolArgs.fino_mesa && /\bvinhos?\s+finos?\b/i.test(question)) {
     toolArgs.fino_mesa = "Vinho Fino";
   }
+  // "Vitis" identifies the wine/product in this wording; Casa Perini is its
+  // producer. Keep both source-column filters separate even if the model sends
+  // the entire phrase as one MARCA value.
+  if (/\bvitis(?:\s+vin[ií]fera)?\b/i.test(question)) {
+    toolArgs.descricao = "VITIS";
+    if (/\bcasa\s+perini\b/i.test(question)) {
+      toolArgs.fabricante = "CASA PERINI";
+    }
+    if (typeof toolArgs.marca === "string" && /\bvitis\b/i.test(toolArgs.marca)) {
+      delete toolArgs.marca;
+    }
+  }
 }
 
 /** Returns whether the user asks for an unavailable generic product sales ranking. */
@@ -2390,6 +2404,7 @@ const retailTools: OpenAI.Chat.ChatCompletionTool[] = [
           nac_imp:      { type: "string", description: "Importado | Nacional" },
           fino_mesa:    { type: "string", description: "Vinho Fino | Mesa — filtro para restringir o ranking" },
           fabricante:   { type: "string", description: "Nome do fabricante/produtor (ex: Concha y Toro, Aurora)" },
+          descricao:    { type: "string", description: "Texto do nome do vinho/produto para calcular seu preço médio (ex.: Vitis)" },
           tam_garrafa:  { type: "number", description: "Tamanho em ml (ex: 750, 375, 1500)" },
           preco_min:    { type: "number", description: "Preço retail mínimo em R$. Em qualquer faixa explícita, informe junto com preco_max." },
           preco_max:    { type: "number", description: "Preço retail máximo em R$. Em qualquer faixa explícita, informe junto com preco_min." },
@@ -4392,6 +4407,30 @@ export function calculateRetailBrandAverages(
     .sort((a, b) => b.precoMedio - a.precoMedio);
 }
 
+/** Calculates bottle-weighted averages for named Retail wine/product rows. */
+export function calculateRetailProductAverages(
+  rows: Array<Record<string, unknown>>,
+  precoMin?: number,
+  precoMax?: number,
+): Array<{ produto: string; precoMedio: number }> {
+  const groups = new Map<string, { receita: number; garrafas: number }>();
+  for (const row of rows) {
+    const produto = String(row["DESCRICAO COMPLETA"] ?? "").trim();
+    const preco = retailNum(row["PRECO RETAIL"]);
+    const garrafas = retailNum(row["GARRAFAS"]);
+    if (!isRetailUsablePriceRecord(row) || !isRetailRankableEntity(produto) || !Number.isFinite(preco) || preco <= 0 || !Number.isFinite(garrafas) || garrafas <= 0) continue;
+    if (precoMin != null && preco < precoMin) continue;
+    if (precoMax != null && preco > precoMax) continue;
+    const group = groups.get(produto) ?? { receita: 0, garrafas: 0 };
+    group.receita += preco * garrafas;
+    group.garrafas += garrafas;
+    groups.set(produto, group);
+  }
+  return [...groups.entries()]
+    .map(([produto, group]) => ({ produto, precoMedio: group.receita / group.garrafas }))
+    .sort((a, b) => b.precoMedio - a.precoMedio);
+}
+
 // Formata o código de segmento de preço retail para exibição legível.
 // Ex.: "J - MAIOR DO QUE 300" → "Seg. J (>R$300)"
 const SEG_PRICE_LABELS: Record<string, string> = {
@@ -4665,6 +4704,45 @@ async function queryRetailBrandPriceStats(args: any): Promise<string> {
   return `**Preço médio retail por marca:**\n${lines.join("\n")}`;
 }
 
+async function queryRetailProductPriceStats(args: any): Promise<string> {
+  const PAGE = 1000;
+  const allRows: any[] = [];
+  let offset = 0;
+  while (true) {
+    let q = supabaseAdmin.from("market_brasil_retail" as any)
+      .select('"DESCRICAO COMPLETA","MARCA","FABRICANTE","PRECO RETAIL","GARRAFAS","FINO / MESA","NAC / IMP"')
+      .ilike('"DESCRICAO COMPLETA"', `%${String(args.descricao).trim()}%`)
+      .order("id", { ascending: true })
+      .range(offset, offset + PAGE - 1);
+    if (args.marca)        q = (q as any).ilike('"MARCA"', `%${args.marca}%`);
+    if (args.fabricante)   q = (q as any).ilike('"FABRICANTE"', `%${args.fabricante}%`);
+    if (args.categoria)    q = (q as any).ilike('"CATEGORIA"', args.categoria);
+    if (args.pais_origem)  q = (q as any).ilike('"PAIS DE ORIGEM"', `%${args.pais_origem}%`);
+    if (args.nac_imp)      q = (q as any).eq('"NAC / IMP"', args.nac_imp);
+    if (args.tipo)         q = (q as any).ilike('"TIPO"', args.tipo);
+    if (args.fino_mesa)    q = (q as any).ilike('"FINO / MESA"', `%${args.fino_mesa}%`);
+    if (args.tam_garrafa)  q = (q as any).eq('"TAM. EMBALAGEM"', String(args.tam_garrafa));
+    const { data: page, error } = await q;
+    if (error) return toolFailureMsg(error.message);
+    if (!page || (page as any[]).length === 0) break;
+    allRows.push(...(page as any[]));
+    if ((page as any[]).length < PAGE) break;
+    offset += PAGE;
+  }
+
+  const averages = calculateRetailProductAverages(
+    allRows,
+    args.preco_min != null ? Number(args.preco_min) : undefined,
+    args.preco_max != null ? Number(args.preco_max) : undefined,
+  );
+  if (averages.length === 0) return emptyResultMsg();
+  const topN = Math.min(Math.max(Number(args.top_n) || 15, 1), 50);
+  const lines = averages.slice(0, topN).map((row, index) =>
+    `${index + 1}. ${row.produto} — preço médio R$ ${row.precoMedio.toFixed(2)}`
+  );
+  return `**Preço médio retail do vinho/produto:**\n${lines.join("\n")}`;
+}
+
 async function queryRetailStats(args: any): Promise<string> {
   const groupBy = args.group_by;
   const colMap: Record<string, string> = {
@@ -4688,6 +4766,9 @@ async function queryRetailStats(args: any): Promise<string> {
   // The aggregate RPC ranks only the top entities and has no brand parameter.
   // A direct brand request must query its matching products, otherwise a real
   // brand outside the generic top-N can be incorrectly reported as unavailable.
+  if (typeof args.descricao === "string" && args.descricao.trim()) {
+    return await queryRetailProductPriceStats(args);
+  }
   if (typeof args.marca === "string" && args.marca.trim()) {
     return await queryRetailBrandPriceStats(args);
   }
