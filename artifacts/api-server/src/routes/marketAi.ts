@@ -6235,24 +6235,20 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       );
     }
 
-    // O saldo é carregado agora, mas o bloqueio de consultas pagas acontece
-    // depois da interpretação. Assim, pedidos que só precisam de esclarecimento
-    // continuam gratuitos mesmo quando o saldo está zerado.
-    const credits = await getOrCreateIaCredits(userId);
-
-    // ── Carregar histórico ───────────────────────────────────────────────────
-    const history = session_id ? await loadHistory(session_id, userId) : [];
-
-    // ── Idioma do usuário ────────────────────────────────────────────────────
-    // Priority: 1) explicit lang from client  2) profile lang from DB
-    // Tiebreak: when profile returns the default ('pt') and the message is
-    // confidently detected as a different language, use the detected one so
-    // we never silently ignore the user's actual language preference.
-    const userLang = await resolveUserLang(
-      (lang ?? "").trim(),
-      () => getUserLang(userId),
-      question,
-    );
+    // Saldo, histórico e idioma são independentes. Executá-los em paralelo
+    // evita somar três latências de banco antes mesmo de interpretar a pergunta.
+    // O bloqueio de consultas pagas continua acontecendo somente abaixo, para
+    // que esclarecimentos gratuitos mantenham o comportamento atual.
+    const [credits, history, userLang] = await Promise.all([
+      getOrCreateIaCredits(userId),
+      session_id ? loadHistory(session_id, userId) : Promise.resolve([]),
+      // Priority: 1) explicit lang from client  2) profile lang from DB.
+      resolveUserLang(
+        (lang ?? "").trim(),
+        () => getUserLang(userId),
+        question,
+      ),
+    ]);
 
     let aiAnswer        = "";
     let usedTools       = false;
@@ -6407,13 +6403,17 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     // MODO GLOBAL (source === "global")
     // ════════════════════════════════════════════════════════════════════════
     if (filtros.source === "global") {
-      const previousGlobalIntent = await loadSessionValidatedIntent(session_id, userId, "market_global");
+      const globalStartedAt = Date.now();
       let globalRawIntent: RawMarketQueryIntent | null = null;
       let globalValidatedIntent: ValidatedRankingIntent | null = null;
+      let previousGlobalIntent: ValidatedRankingIntent | null = null;
       try {
-        globalRawIntent = normalizeStructuredPeriodFilters(
-          await interpretMarketQuery(question, history, "market_global", userLang),
-        );
+        const [loadedPreviousIntent, interpretedIntent] = await Promise.all([
+          loadSessionValidatedIntent(session_id, userId, "market_global"),
+          interpretMarketQuery(question, history, "market_global", userLang),
+        ]);
+        previousGlobalIntent = loadedPreviousIntent;
+        globalRawIntent = normalizeStructuredPeriodFilters(interpretedIntent);
         const mergedIntent = mergeMarketQueryIntentWithPrevious(
           globalRawIntent,
           previousGlobalIntent,
@@ -6433,15 +6433,6 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         )
         ? previousGlobalIntent
         : null;
-      const paretoCtx = await buildParetoContext("market_global", filtros).catch(() => "")
-        || "Dados globais de mercado de vinhos disponíveis por país de origem.";
-      const globalCov = await getBaseCoverage("market_global").catch(() => ({ anoMin: null, anoMax: null, ultimoMes: null, ultimoMesNome: null }));
-      const globalSystemPrompt = buildGlobalSystemPrompt(paretoCtx, userLang) + "\n" + buildCoverageNote("market_global", globalCov);
-      const msgs: OpenAI.Chat.ChatCompletionMessageParam[] = [
-        { role: "system", content: globalSystemPrompt },
-        ...history,
-        { role: "user", content: question },
-      ];
 
       let absoluteMetricsAllowedByQuery = false;
       if (globalValidatedIntent) {
@@ -6474,6 +6465,28 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         const exactScope = formatIntentConfirmation(globalValidatedIntent, userLang);
         aiAnswer = selectGroundedMarketAnswer("", [toolResult], exactScope);
       } else {
+        // Pareto and coverage are only useful to the model-driven fallback.
+        // A validated request is answered directly from the closed RPC and
+        // must not wait for these extra database reads.
+        const [paretoResult, globalCov] = await Promise.all([
+          buildParetoContext("market_global", filtros).catch(() => ""),
+          getBaseCoverage("market_global").catch(() => ({
+            anoMin: null,
+            anoMax: null,
+            ultimoMes: null,
+            ultimoMesNome: null,
+          })),
+        ]);
+        const paretoCtx = paretoResult
+          || "Dados globais de mercado de vinhos disponíveis por país de origem.";
+        const globalSystemPrompt = buildGlobalSystemPrompt(paretoCtx, userLang)
+          + "\n"
+          + buildCoverageNote("market_global", globalCov);
+        const msgs: OpenAI.Chat.ChatCompletionMessageParam[] = [
+          { role: "system", content: globalSystemPrompt },
+          ...history,
+          { role: "user", content: question },
+        ];
         let round = 0;
         const MAX_ROUNDS = 8;
         while (round < MAX_ROUNDS) {
@@ -6533,6 +6546,12 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     if (globalValidatedIntent) {
       await saveSessionValidatedIntent(finalSessionId, userId, globalValidatedIntent);
     }
+    logger.info({
+      durationMs: Date.now() - globalStartedAt,
+      validatedIntent: Boolean(globalValidatedIntent),
+      usedTools,
+      toolReturnedData,
+    }, "global market-ai request completed");
 
     // Guarda 4: filtro de números absolutos
     if (containsAbsoluteNumbers(aiAnswer) && !absoluteMetricsAllowedByQuery) {
