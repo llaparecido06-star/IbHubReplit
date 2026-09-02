@@ -1759,6 +1759,58 @@ export function inferBrasilImportsEntityRelationshipIntent(
   };
 }
 
+/**
+ * Resolves destination-country questions for dedicated export datasets.
+ * Example: after ranking Argentine exporters in 2025, "quais os destinos da
+ * exportação da Bodega Norton?" becomes pais_destino filtered by exportador,
+ * while retaining the validated 2025 period.
+ */
+export function inferDedicatedExportDestinationIntent(
+  question: string,
+  previous: ValidatedRankingIntent | null = null,
+): RawMarketQueryIntent | null {
+  const normalized = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  const asksDestinations = /\b(?:paises?\s+de\s+destino|destinos?|destination\s+countries|destinations?|paises?\s+de\s+destino|destinazioni?|pays\s+de\s+destination)\b/.test(normalized);
+  if (!asksDestinations) return null;
+
+  const explicitExporter = question.match(
+    /\b(?:exportador(?:a)?|exporter|bodega(?:s)?|vin[ií]cola)\s*[:=-]\s*(["“]?[^?”".!]+["”]?)/i,
+  )?.[1];
+  const destinationSubject = question.match(
+    /\b(?:pa[ií]ses?\s+de\s+destino|destinos?|destination\s+countries|destinations?|destinazioni?|pays\s+de\s+destination)\s+(?:da|do|de|del|della|of|du|des)\s+(?:exporta[cç][aã]o\s+(?:da|do|de)\s+)?(["“]?[^?”".!]+["”]?)/i,
+  )?.[1];
+  const subject = (explicitExporter ?? destinationSubject)
+    ?.replace(/^["“]|["”]$/g, "")
+    .replace(/^(?:exportador(?:a)?|exporter)\s*[:=-]?\s*/i, "")
+    .replace(/\s+(?:em|no|na)\s+20\d{2}$/i, "")
+    .trim();
+  if (!subject || subject.length < 2) return null;
+
+  const explicitYear = question.match(/\b(?:em|no|na|in|en|nel)\s+(20\d{2})\b/i)?.[1];
+  return {
+    action: "ranking",
+    dimension: "pais_destino",
+    dimensions: ["pais_destino"],
+    filters: [{ dim: "exportador", val: subject.toLocaleUpperCase("pt-BR") }],
+    rank_by: previous?.rank_by ?? "value",
+    ano: explicitYear ? Number(explicitYear) : (previous?.ano ?? null),
+    mes: explicitYear ? null : (previous?.mes ?? null),
+    mes_fim: explicitYear ? null : (previous?.mes_fim ?? null),
+    top_n: previous?.top_n ?? 15,
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    clarification: null,
+    follow_up: Boolean(previous),
+    clear_filters: true,
+    clear_period: false,
+    remove_filter_dimensions: ["pais_destino"],
+  };
+}
+
 /** @deprecated compatibility export for existing callers and tests. */
 export function inferBrasilImportsKnownLabelDistributorIntent(question: string): RawMarketQueryIntent | null {
   return inferBrasilImportsEntityRelationshipIntent(question);

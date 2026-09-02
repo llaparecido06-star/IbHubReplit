@@ -53,6 +53,7 @@ import {
   inferBrasilImportsChampagneRankingIntent,
   inferBrasilImportsCompanyRankingIntent,
   inferBrasilImportsEntityRelationshipIntent,
+  inferDedicatedExportDestinationIntent,
   inferBrasilImportsImporterRankingIntent,
   inferBrasilImportsKnownLabelDistributorIntent,
   inferBrasilImportsMultipleDistributorRankingIntent,
@@ -6623,7 +6624,11 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         } else {
           const relationshipIntent = tableName === "market_brasil_imports"
             ? inferBrasilImportsEntityRelationshipIntent(question, previousIntent)
-            : null;
+            : tableName.startsWith("EXP_")
+              && getSupportedIntentDimensions(tableName).includes("exportador")
+              && getSupportedIntentDimensions(tableName).includes("pais_destino")
+              ? inferDedicatedExportDestinationIntent(question, previousIntent)
+              : null;
           const deterministicBrasilImportsIntent = tableName === "market_brasil_imports"
             ? inferBrasilImportsSingleGeographyMetricIntent(question, previousIntent)
               ?? inferBrasilImportsMultipleDistributorRankingIntent(question)
@@ -6646,6 +6651,8 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             rawIntent = relationshipIntent === deterministicBrasilImportsIntent
               ? deterministicBrasilImportsIntent
               : attachExplicitBrasilImportsCountryFilter(deterministicBrasilImportsIntent, question);
+          } else if (relationshipIntent) {
+            rawIntent = relationshipIntent;
           } else {
             try {
               rawIntent = await interpretMarketQuery(question, history, tableName, userLang);

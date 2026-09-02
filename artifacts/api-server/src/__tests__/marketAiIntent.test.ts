@@ -9,6 +9,7 @@ import {
   inferBrasilImportsChampagneRankingIntent,
   inferBrasilImportsColorFollowUpIntent,
   inferBrasilImportsEntityRelationshipIntent,
+  inferDedicatedExportDestinationIntent,
   inferBrasilImportsPortfolioIntent,
   inferBrasilImportsSingleGeographyMetricIntent,
   normalizeMarketProductSelection,
@@ -1603,6 +1604,47 @@ describe("validateMarketQueryIntent", () => {
           { dim: "pais_destino", val: "Paraguai" },
           { dim: "tipo", val: "VINHO TINTO" },
         ],
+      },
+    });
+  });
+
+  it.each([
+    "quais os destinos da exportação da Bodega Norton?",
+    "quais os paises de destino do exportador: Bodega Norton?",
+  ])("routes an Argentina exporter destination follow-up deterministically: %s", question => {
+    const previous: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "exportador",
+      dimensions: ["exportador"],
+      filters: [],
+      rank_by: "value",
+      ano: 2025,
+      top_n: 15,
+    };
+    const inferred = inferDedicatedExportDestinationIntent(question, previous);
+    expect(inferred).toMatchObject({
+      action: "ranking",
+      dimension: "pais_destino",
+      dimensions: ["pais_destino"],
+      filters: [{ dim: "exportador", val: "BODEGA NORTON" }],
+      rank_by: "value",
+      ano: 2025,
+      follow_up: true,
+      clear_filters: true,
+      clear_period: false,
+    });
+    const merged = mergeMarketQueryIntentWithPrevious(
+      inferred!,
+      previous,
+      question,
+      "EXP_ARGENTINA",
+    );
+    expect(validateMarketQueryIntent(merged, "EXP_ARGENTINA")).toMatchObject({
+      status: "ready",
+      intent: {
+        dimension: "pais_destino",
+        filters: [{ dim: "exportador", val: "BODEGA NORTON" }],
+        ano: 2025,
       },
     });
   });
