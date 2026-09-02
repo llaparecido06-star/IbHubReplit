@@ -1368,6 +1368,9 @@ export function inferBrasilImportsBottleSizeRankingIntent(question: string): Raw
     .toLowerCase();
   const bottleSize = parseBrasilImportsBottleSize(question);
   if (!bottleSize) return null;
+  // A bottle size inside a margin or product-price question is descriptive
+  // context, not evidence that the user asked for a bottle-format ranking.
+  if (/\bmargem\b|\bpreco\s+medio\b|\bmedia\s+de\s+preco\b/.test(normalized)) return null;
 
   // If the user is explicitly asking which bottle formats exist, leave the
   // question to the structured interpreter instead of creating a circular
@@ -1450,6 +1453,7 @@ export function enforceBrasilImportsBottleSizeIntent(
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
+  if (/\bmargem\b|\bpreco\s+medio\b|\bmedia\s+de\s+preco\b/.test(normalized)) return raw;
   if (/\b(?:formatos?|tamanhos?)\s+(?:de\s+)?garrafa\b/.test(normalized)) return raw;
 
   const filters = (Array.isArray(raw.filters) ? raw.filters : [])

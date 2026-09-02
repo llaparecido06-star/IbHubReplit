@@ -1281,6 +1281,12 @@ describe("validateMarketQueryIntent", () => {
     expect(normalizeIntentDimensionForRpc("marca", "market_brasil_imports")).toBe("marca");
   });
 
+  it("does not turn a bottle size into a ranking when the user asks for margin", () => {
+    const question = "Qual margem do Cartuxa Colheita tinto 750ml?";
+    expect(inferBrasilImportsBottleSizeRankingIntent(question)).toBeNull();
+    expect(enforceBrasilImportsBottleSizeIntent(ranking(), question)).toEqual(ranking());
+  });
+
   it("adds an explicit standalone white color to a brand ranking", () => {
     const result = enforceBrasilImportsBrandRankingIntent(ranking({
       dimension: "marca",

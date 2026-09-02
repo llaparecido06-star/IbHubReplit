@@ -55,8 +55,13 @@ import {
   isBrasilImportsDenominationYearSeriesQuestion,
   isBrasilImportsDenominationVolumeQuestion,
   isBrasilImportsAveragePriceAnnualSeriesQuestion,
+  isBrasilImportsMarginQuestion,
+  brasilImportsMarginUnavailableMsg,
+  inferBrasilImportsProducerAveragePriceEvolutionIntent,
+  extractRequestedRecentYears,
   logicalBrasilImportsSubregion,
   normalizeRetailBrandAlias,
+  inferRetailNamedBrandPriceQuery,
   normalizeBrasilImportsLabelAlias,
   normalizeGeoValue,
   canDisplayAbsoluteMetricsForDimension,
@@ -72,6 +77,10 @@ import {
   aggregateRetailRowsByEan,
   calculateRetailBrandAverages,
   calculateRetailProductAverages,
+  inferRetailNamedProductPriceQueries,
+  isRetailMarginQuestion,
+  matchesRetailProductDescription,
+  retailMarginUnavailableMsg,
   enforceRetailSkuVolumeOrder,
   isRetailRankableEntity,
   isRetailProductSalesRankingQuestion,
@@ -425,6 +434,25 @@ describe("Brasil Importação — evolução de preço médio", () => {
     expect(isBrasilImportsAveragePriceAnnualSeriesQuestion(
       "Como evoluiu mensalmente o preço médio US$/C9L?",
     )).toBe(false);
+  });
+
+  it("builds a fresh producer-vs-market scope for the requested five years", () => {
+    const question = "Como evoluiu, nos últimos 5 anos, o preço médio dos vinhos da Fundação Eugénio de Almeida em comparação com o mercado?";
+    expect(extractRequestedRecentYears(question)).toBe(5);
+    expect(inferBrasilImportsProducerAveragePriceEvolutionIntent(question)).toMatchObject({
+      action: "ranking",
+      dimension: "produtor",
+      filters: [{ dim: "produtor", val: "Fundação Eugénio de Almeida" }],
+      clear_filters: true,
+      clear_period: true,
+      follow_up: false,
+    });
+  });
+
+  it("blocks an import-margin question instead of substituting a ranking", () => {
+    const question = "Qual margem do Cartuxa Colheita tinto 750ml?";
+    expect(isBrasilImportsMarginQuestion(question)).toBe(true);
+    expect(brasilImportsMarginUnavailableMsg()).toMatch(/não vou estimar uma margem/i);
   });
 
   it("calculates the annual percentage change in the average price", () => {
@@ -790,6 +818,13 @@ describe("Mode 2 — buildSystemPromptRetail (Brasil Retail)", () => {
     expect(reservedArgs.marca).toBe("Concha y Toro Reservado");
   });
 
+  it("normalizes accents and extracts a named Retail brand price request deterministically", () => {
+    expect(normalizeRetailBrandAlias("Eugénio de Almeida")).toBe("Eugenio de Almeida");
+    expect(inferRetailNamedBrandPriceQuery(
+      "preço médio de venda da marca Eugénio de Almeida ?",
+    )).toBe("Eugenio de Almeida");
+  });
+
   it("blocks generic product sales rankings but allows SKU detail requests", () => {
     expect(isRetailProductSalesRankingQuestion("Quais são os vinhos mais vendidos entre R$30 e R$50?")).toBe(true);
     expect(isRetailProductSalesRankingQuestion("Quais as marcas mais vendidas entre R$30 e R$50?")).toBe(false);
@@ -871,6 +906,32 @@ describe("Mode 2 — buildSystemPromptRetail (Brasil Retail)", () => {
       { produto: "VINHO VITIS TINTO 750ML", precoMedio: 70 },
       { produto: "OUTRO VINHO", precoMedio: 20 },
     ]);
+  });
+
+  it("matches short product names as complete words instead of arbitrary substrings", () => {
+    expect(matchesRetailProductDescription("VINHO EA TINTO 750ML", "EA")).toBe(true);
+    expect(matchesRetailProductDescription("CHATEAU LEOVILLE POYFERRE", "EA")).toBe(false);
+    expect(matchesRetailProductDescription("QUINTA DO VALE MEAO", "EA")).toBe(false);
+    expect(matchesRetailProductDescription("CARTUXA COLHEITA TINTO 750 ML", "Cartuxa Colheita")).toBe(true);
+  });
+
+  it("parses every wine in a multi-product average-price question", () => {
+    expect(inferRetailNamedProductPriceQueries(
+      "Qual o preço médio de venda do vinho EA tinto 750ml e do vinho Cartuxa Colheita tinto 750ml?",
+    )).toEqual([
+      { label: "EA tinto 750ml", descricao: "EA", tipo: "VINHO TINTO", tam_garrafa: 750 },
+      { label: "Cartuxa Colheita tinto 750ml", descricao: "Cartuxa Colheita", tipo: "VINHO TINTO", tam_garrafa: 750 },
+    ]);
+  });
+
+  it("blocks unsafe import-margin calculations instead of returning a generic ranking", () => {
+    expect(isRetailMarginQuestion(
+      "considerando o preço de importação, qual a margem do vinho Cartuxa Colheita?",
+    )).toBe(true);
+    const message = retailMarginUnavailableMsg();
+    expect(message).toContain("Não é possível calcular uma margem real");
+    expect(message).toContain("não vou estimar uma margem");
+    expect(message).toContain("ranking geral");
   });
 
   it("tells Retail to query a brand directly for its average price", () => {

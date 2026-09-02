@@ -1673,6 +1673,7 @@ EXEMPLOS CORRETOS:
 • Marcas de vinhos finos brasileiros entre R$50 e R$65 → get_retail_stats com group_by="marca", pais_origem="BRASIL", fino_mesa="Vinho Fino", preco_min=50, preco_max=65
 • Qual o preço médio de Los Haroldos? → get_retail_stats com group_by="marca", marca="Los Haroldos"
 • Qual o preço médio do vinho Vitis Casa Perini? → get_retail_stats com group_by="marca", descricao="Vitis", fabricante="Casa Perini"
+• Preço médio de dois ou mais vinhos → faça UMA chamada separada para CADA vinho, preservando nome completo, tipo e tamanho.
 
 ORDEM DE DECISÃO (siga exatamente):
 1. Preço médio / faixa / análise → get_retail_stats com group_by=segmento. NÃO listar produtos individuais.
@@ -1688,6 +1689,11 @@ ORDEM DE DECISÃO (siga exatamente):
 9. "Mostre os mais baratos / mais caros" → search_retail_products com order_by="preco_asc" ou "preco_desc", filtros de contexto
 10. "Quais vinhos" / "me mostre produtos" → search_retail_products sem filtros de texto, limite 8
 11. Estatística + lista de exemplos → pode chamar as duas em paralelo
+
+MARGEM E PREÇO DE IMPORTAÇÃO:
+• Esta base não calcula margem. O preço Retail é aquisição pelo varejista, não venda final ao consumidor.
+• FOB de importação não é custo internalizado: não inclui câmbio da operação, impostos, frete, seguro e armazenagem.
+• Não há chave única de SKU entre as bases Retail e Importação. NUNCA calcule ou estime margem e NUNCA devolva ranking geral como substituto.
 
 REGRA CRÍTICA — FAIXAS EM REAIS:
 • Para QUALQUER faixa explícita em reais, sempre passe preco_min e preco_max à ferramenta escolhida. Nunca substitua uma faixa exata apenas por segmento, pois uma faixa pode atravessar dois segmentos.
@@ -2152,10 +2158,20 @@ function parseRetailPrice(value: string): number | null {
 
 /** Retail shorthand used by users and sales teams for Concha y Toro. */
 export function normalizeRetailBrandAlias(value: unknown): string {
-  return String(value ?? "")
+  return stripAccents(String(value ?? ""))
     .replace(/\bRESERVADO\s+CYT\b/gi, "Concha y Toro Reservado")
     .replace(/\bCYT\s+RESERVADO\b/gi, "Concha y Toro Reservado")
     .replace(/\bCYT\b/gi, "Concha y Toro");
+}
+
+/** Extracts an explicit named-brand average-price request without model inference. */
+export function inferRetailNamedBrandPriceQuery(question: string): string | null {
+  if (!/\bpre[cç]o\s+m[eé]dio(?:\s+de\s+venda)?\b/i.test(question)) return null;
+  const match = question.match(
+    /\bmarca\s+(.+?)(?=\s+(?:no|na|em|entre|durante)\s+(?:retail|varejo|brasil|mercado|20\d{2})\b|[?.!]|$)/i,
+  );
+  const brand = normalizeRetailBrandAlias(match?.[1]?.trim());
+  return brand || null;
 }
 
 /**
@@ -2223,6 +2239,113 @@ export function applyRetailQuestionConstraints(
       delete toolArgs.marca;
     }
   }
+}
+
+/** Match a product query as complete normalized words, not arbitrary substrings. */
+export function matchesRetailProductDescription(value: unknown, query: unknown): boolean {
+  const normalize = (input: unknown) => stripAccents(String(input ?? ""))
+    .toUpperCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+  const haystack = normalize(value);
+  const needle = normalize(query);
+  return Boolean(haystack && needle && ` ${haystack} `.includes(` ${needle} `));
+}
+
+export interface RetailNamedProductQuery {
+  label: string;
+  descricao: string;
+  tipo?: "VINHO TINTO" | "VINHO BRANCO" | "VINHO OUTROS";
+  tam_garrafa?: number;
+}
+
+/** Parse explicit multi-wine average-price questions without relying on the model. */
+export function inferRetailNamedProductPriceQueries(question: string): RetailNamedProductQuery[] {
+  if (!/\bpre[cç]o\s+m[eé]dio\b/i.test(question) || !/\bvinhos?\b/i.test(question)) return [];
+  const firstWine = question.search(/\bvinhos?\b/i);
+  if (firstWine < 0) return [];
+  const parts = question.slice(firstWine)
+    .replace(/[?!.]+$/g, "")
+    .split(/\s+e\s+(?:(?:do|da|de)\s+)?vinho\s+/i);
+  if (parts.length < 2) return [];
+
+  return parts.map((part, index) => {
+    const text = part.replace(index === 0 ? /^\s*vinhos?\s+/i : /^\s*/, "").trim();
+    const sizeMatch = text.match(/\b(\d{3,4})\s*ml\b/i);
+    const tipo = /\btinto\b/i.test(text) ? "VINHO TINTO" as const
+      : /\bbranco\b/i.test(text) ? "VINHO BRANCO" as const
+        : /\b(?:ros[eé]|rose)\b/i.test(text) ? "VINHO OUTROS" as const
+          : undefined;
+    const descricao = text
+      .replace(/\b\d{3,4}\s*ml\b/ig, " ")
+      .replace(/\b(?:tinto|branco|ros[eé]|rose)\b/ig, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    return {
+      label: text,
+      descricao,
+      ...(tipo ? { tipo } : {}),
+      ...(sizeMatch ? { tam_garrafa: Number(sizeMatch[1]) } : {}),
+    };
+  }).filter(item => item.descricao);
+}
+
+export function isRetailMarginQuestion(question: string): boolean {
+  return /\bmargem\b/i.test(question)
+    && /\b(?:importa[cç][aã]o|importado|fob|custo)\b/i.test(question);
+}
+
+export function retailMarginUnavailableMsg(): string {
+  return "⚠️ **Não é possível calcular uma margem real com segurança nesta base.** "
+    + "O Retail informa o preço médio de aquisição pelo varejista, não o preço final ao consumidor. "
+    + "Já o preço de importação é FOB em US$/caixa de 9 litros e não inclui câmbio da operação, impostos, frete, seguro, armazenagem nem outros custos de internalização. "
+    + "Além disso, as bases não possuem uma chave única de SKU que permita ligar automaticamente o mesmo vinho entre importação e varejo. "
+    + "Por isso, não vou estimar uma margem nem substituir a pergunta por um ranking geral.";
+}
+
+export function isBrasilImportsMarginQuestion(question: string): boolean {
+  return /\bmargem\b/i.test(question);
+}
+
+export function brasilImportsMarginUnavailableMsg(): string {
+  return "⚠️ **Não é possível calcular uma margem real apenas com a Base Brasil — Importação.** "
+    + "Ela informa valor FOB e volume C9L, mas não contém preço final de venda nem todos os custos de internalização, como câmbio, impostos, frete, seguro e armazenagem. "
+    + "Por isso, não vou estimar uma margem nem substituir o vinho informado por um ranking geral.";
+}
+
+export function inferBrasilImportsProducerAveragePriceEvolutionIntent(
+  question: string,
+): RawMarketQueryIntent | null {
+  if (!isBrasilImportsAveragePriceAnnualSeriesQuestion(question)) return null;
+  const match = question.match(
+    /\bvinhos?\s+(?:da|do|de)\s+(.+?)(?=\s+em\s+compara[cç][aã]o\s+com\s+(?:o\s+)?mercado\b|[?.!]|$)/i,
+  );
+  const producer = match?.[1]?.trim();
+  if (!producer) return null;
+  return {
+    action: "ranking",
+    dimension: "produtor",
+    dimensions: ["produtor"],
+    filters: [{ dim: "produtor", val: producer }],
+    rank_by: "value",
+    top_n: 10,
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    clarification: null,
+    follow_up: false,
+    clear_filters: true,
+    clear_period: true,
+    remove_filter_dimensions: [],
+  };
+}
+
+export function extractRequestedRecentYears(question: string): number | null {
+  const normalized = question.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const match = normalized.match(/(?:^|\s)(?:ultimos?|recentes?)\s+(\d{1,3})\s+anos?\b/);
+  if (!match) return null;
+  const count = Number(match[1]);
+  return Number.isInteger(count) && count >= 1 && count <= 120 ? count : null;
 }
 
 /** Returns whether the user asks for an unavailable generic product sales ranking. */
@@ -3492,6 +3615,79 @@ async function queryBrasilImportsAnnualAveragePrice(
   return formatYearlyResult(yearly);
 }
 
+async function queryBrasilImportsProducerVsMarketAnnualAveragePrice(
+  filtros: SessionFiltros,
+  producerFilter: { dim: string; val: string },
+  question: string,
+): Promise<string> {
+  const currentYear = new Date().getFullYear();
+  const selectedPeriod = buildPeriodFilter(filtros);
+  const recentYears = extractRequestedRecentYears(question) ?? 4;
+  const yearEnd = extractRequestedRecentYears(question) != null
+    ? currentYear
+    : selectedPeriod.anoMax ?? currentYear;
+  const yearStart = extractRequestedRecentYears(question) != null
+    ? yearEnd - recentYears + 1
+    : selectedPeriod.anoMin ?? yearEnd - recentYears + 1;
+  const years = Array.from({ length: Math.max(0, yearEnd - yearStart + 1) }, (_, index) => yearStart + index);
+
+  const results = await Promise.all(years.flatMap(year => [
+    supabaseAdmin.rpc(
+      "market_ai_exact_trade_totals",
+      buildExactTradeTotalsRpcParams(
+        "market_brasil_imports",
+        { ano: year, ano_fim: year },
+        filtros,
+        [producerFilter],
+      ),
+    ).then(result => ({ year, scope: "producer" as const, ...result })),
+    supabaseAdmin.rpc(
+      "market_ai_exact_trade_totals",
+      buildExactTradeTotalsRpcParams(
+        "market_brasil_imports",
+        { ano: year, ano_fim: year },
+        filtros,
+        [],
+      ),
+    ).then(result => ({ year, scope: "market" as const, ...result })),
+  ]));
+  if (results.some(result => result.error)) {
+    logger.warn(
+      { errors: results.filter(result => result.error).map(result => result.error?.message) },
+      "marketAi: producer-vs-market annual price comparison failed",
+    );
+    return toolFailureMsg("Falha ao consultar a comparação anual de preço médio por produtor.");
+  }
+
+  const byYear = new Map<number, { producer?: number; market?: number }>();
+  for (const result of results) {
+    const row = ((result.data as any[] | null) ?? [])[0] as
+      | { total_fob?: unknown; total_cx9l?: unknown }
+      | undefined;
+    const fob = Number(row?.total_fob);
+    const c9l = Number(row?.total_cx9l);
+    if (!Number.isFinite(fob) || !Number.isFinite(c9l) || c9l <= 0) continue;
+    byYear.set(result.year, {
+      ...byYear.get(result.year),
+      [result.scope]: fob / c9l,
+    });
+  }
+  const formatPrice = (value: number | undefined) => value == null
+    ? "sem dados no recorte"
+    : `US$ ${value.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/C9L`;
+  const lines = years.map(year => {
+    const values = byYear.get(year);
+    const difference = values?.producer != null && values.market != null
+      ? ` (${values.producer >= values.market ? "+" : ""}${(((values.producer / values.market) - 1) * 100).toFixed(1)}% vs. mercado)`
+      : "";
+    const partial = year === currentYear ? " (parcial)" : "";
+    return `• ${year}${partial}: **${producerFilter.val}** ${formatPrice(values?.producer)} | **Mercado** ${formatPrice(values?.market)}${difference}`;
+  });
+  return `**Preço médio FOB anual — ${producerFilter.val} versus mercado (${yearStart}–${yearEnd}):**\n`
+    + `${lines.join("\n")}\n\n`
+    + "_Cálculo direto em cada série: soma do FOB US$ ÷ soma do C9L. O mercado não herda filtros da consulta anterior._";
+}
+
 /**
  * Calculates annual FOB totals for a named European denomination. Dedicated
  * filtered RPCs return shares and prices by entity, but do not expose the
@@ -4619,6 +4815,13 @@ async function queryRetailProducts(args: any): Promise<string> {
   }
   if (rows.length === 0) return emptyResultMsg();
 
+  if (args.descricao) {
+    rows = rows.filter((row: any) =>
+      matchesRetailProductDescription(row["DESCRICAO COMPLETA"], args.descricao)
+    );
+    if (rows.length === 0) return emptyResultMsg();
+  }
+
   rows = rows.filter((row: any) => isRetailUsablePriceRecord(row));
   if (rows.length === 0) return emptyResultMsg();
 
@@ -4731,7 +4934,9 @@ async function queryRetailProductPriceStats(args: any): Promise<string> {
   }
 
   const averages = calculateRetailProductAverages(
-    allRows,
+    allRows.filter(row =>
+      matchesRetailProductDescription(row["DESCRICAO COMPLETA"], args.descricao)
+    ),
     args.preco_min != null ? Number(args.preco_min) : undefined,
     args.preco_max != null ? Number(args.preco_max) : undefined,
   );
@@ -6406,6 +6611,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     // MODO RETAIL
     // ════════════════════════════════════════════════════════════════════════
     if (filtros.direcao === "retail") {
+      const namedProductQueries = inferRetailNamedProductPriceQueries(question);
+      const namedBrandQuery = inferRetailNamedBrandPriceQuery(question);
+      const marginQuestion = isRetailMarginQuestion(question);
       const msgs: OpenAI.Chat.ChatCompletionMessageParam[] = [
         { role: "system", content: buildSystemPromptRetail(userLang) },
         ...history,
@@ -6415,7 +6623,34 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       let round = 0;
       const MAX_ROUNDS = 4;
 
-      while (round < MAX_ROUNDS) {
+      if (marginQuestion) {
+        aiAnswer = retailMarginUnavailableMsg();
+      } else if (namedProductQueries.length >= 2) {
+        const directResults = await Promise.all(namedProductQueries.map(async product => {
+          const result = await queryRetailProductPriceStats({
+            group_by: "marca",
+            descricao: product.descricao,
+            tipo: product.tipo,
+            tam_garrafa: product.tam_garrafa,
+          });
+          return `## ${product.label}\n${result}`;
+        }));
+        usedTools = true;
+        toolReturnedData = directResults.some(result =>
+          isToolDataResult(result.replace(/^##[^\n]*\n/, ""))
+        );
+        groundedToolResults.push(...directResults);
+        aiAnswer = selectGroundedMarketAnswer("", directResults);
+      } else if (namedBrandQuery) {
+        const directResult = await queryRetailBrandPriceStats({
+          marca: namedBrandQuery,
+          top_n: 15,
+        });
+        usedTools = true;
+        toolReturnedData = isToolDataResult(directResult);
+        groundedToolResults.push(directResult);
+        aiAnswer = selectGroundedMarketAnswer("", [directResult]);
+      } else while (round < MAX_ROUNDS) {
         const completion = await openai.chat.completions.create({
           model:       "gpt-4o-mini",
           messages:    msgs,
@@ -6692,10 +6927,25 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     let previousValidatedIntent: ValidatedRankingIntent | null = null;
     let rawMarketIntent: RawMarketQueryIntent | null = null;
     let forceValidatedTemporalContinuation = false;
+    if (tableName === "market_brasil_imports" && isBrasilImportsMarginQuestion(question)) {
+      aiAnswer = brasilImportsMarginUnavailableMsg();
+      finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+      res.json({
+        answer: aiAnswer,
+        suggestions: [],
+        session_id: finalSessionId,
+        credits_remaining: credits.credits_remaining,
+        credits_total: credits.credits_total,
+      });
+      return;
+    }
     if (DEDICATED_FILTERED_RPC[tableName] && getSupportedIntentDimensions(tableName).length > 0) {
       const previousIntent = await loadSessionValidatedIntent(session_id, userId, tableName);
       previousValidatedIntent = previousIntent;
-        forceValidatedTemporalContinuation = shouldInheritValidatedScopeForTemporalQuery(
+        const producerAveragePriceIntent = tableName === "market_brasil_imports"
+          ? inferBrasilImportsProducerAveragePriceEvolutionIntent(question)
+          : null;
+        forceValidatedTemporalContinuation = !producerAveragePriceIntent && shouldInheritValidatedScopeForTemporalQuery(
           { action: "other", filters: [] },
           previousIntent,
           question,
@@ -6730,7 +6980,8 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
               ? inferDedicatedExportDestinationIntent(question, previousIntent)
               : null;
           const deterministicBrasilImportsIntent = tableName === "market_brasil_imports"
-            ? inferBrasilImportsSingleGeographyMetricIntent(question, previousIntent)
+            ? producerAveragePriceIntent
+              ?? inferBrasilImportsSingleGeographyMetricIntent(question, previousIntent)
               ?? inferBrasilImportsMultipleDistributorRankingIntent(question)
               ?? inferBrasilImportsChileanProducerRankingIntent(question)
               ?? inferBrasilImportsPortfolioIntent(question)
@@ -7133,7 +7384,11 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       );
     } else if (isBrasilImportsAveragePriceSeries) {
       const inheritedScope = exactIntent?.filters ?? temporalContinuationIntent?.filters ?? [];
-      const toolResult = await queryBrasilImportsAnnualAveragePrice(filtros, inheritedScope);
+      const producerFilter = inheritedScope.find(filter => filter.dim === "produtor");
+      const comparesWithMarket = /\bem\s+compara[cç][aã]o\s+com\s+(?:o\s+)?mercado\b/i.test(question);
+      const toolResult = producerFilter && comparesWithMarket
+        ? await queryBrasilImportsProducerVsMarketAnnualAveragePrice(filtros, producerFilter, question)
+        : await queryBrasilImportsAnnualAveragePrice(filtros, inheritedScope);
       usedTools = true;
       toolReturnedData = isToolDataResult(toolResult);
       // This is already a closed source-row calculation. Sending it to the
