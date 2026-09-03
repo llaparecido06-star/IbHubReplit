@@ -2593,6 +2593,35 @@ export function inferRetailUnsupportedRegionClarification(question: string): str
   ].join(" ");
 }
 
+export function inferBrazilExportForeignOriginMismatch(
+  question: string,
+  history: OpenAI.Chat.ChatCompletionMessageParam[] = [],
+  lang = "pt",
+): string | null {
+  const isMismatchQuestion = (text: string): boolean => {
+    const normalized = stripAccents(text).toLowerCase();
+    const asksForeignExporter = /\bexportadores?\s+(?:espanhois?|estrangeiros?)\b/.test(normalized)
+      || /\b(?:espanhois?|estrangeiros?)\s+exportadores?\b/.test(normalized);
+    const targetsBrazilianMarket = /\b(?:mercado\s+brasileiro|no\s+brasil|para\s+o\s+brasil)\b/.test(normalized);
+    return asksForeignExporter && targetsBrazilianMarket;
+  };
+  const originalMismatch = history.some(message =>
+    message.role === "user"
+    && typeof message.content === "string"
+    && isMismatchQuestion(message.content),
+  );
+  if (!isMismatchQuestion(question) && !originalMismatch) return null;
+
+  const messages: Record<string, string> = {
+    pt: "A base selecionada, Brasil · Exportação, acompanha produtos exportados pelo Brasil. Ela não possui país de origem estrangeiro nem exportadores espanhóis individuais. Sua pergunta corresponde à base Brasil · Importação, onde é possível consultar produtores/exportadores com país de origem Espanha presentes no mercado brasileiro. Troque para Brasil → Importação e refaça a pergunta; este esclarecimento não consome crédito.",
+    en: "The selected database, Brazil · Exports, covers products exported by Brazil. It does not contain a foreign country of origin or individual Spanish exporters. Your question belongs in Brazil · Imports, where producers/exporters from Spain present in the Brazilian market can be queried. Switch to Brazil → Imports and ask the question again; this clarification does not use a credit.",
+    es: "La base seleccionada, Brasil · Exportación, contiene productos exportados por Brasil. No incluye un país de origen extranjero ni exportadores españoles individuales. La consulta corresponde a Brasil · Importación, donde se pueden consultar productores/exportadores con origen España presentes en el mercado brasileño. Cambia a Brasil → Importación y repite la pregunta; esta aclaración no consume crédito.",
+    fr: "La base sélectionnée, Brésil · Exportation, couvre les produits exportés par le Brésil. Elle ne contient ni pays d’origine étranger ni exportateurs espagnols individuels. Votre question relève de Brésil · Importation, où les producteurs/exportateurs originaires d’Espagne présents sur le marché brésilien peuvent être consultés. Passez à Brésil → Importation et reposez la question ; cette clarification ne consomme aucun crédit.",
+    it: "La base selezionata, Brasile · Esportazione, contiene i prodotti esportati dal Brasile. Non include un paese d’origine estero né singoli esportatori spagnoli. La domanda appartiene alla base Brasile · Importazione, dove si possono consultare produttori/esportatori con origine Spagna presenti nel mercato brasiliano. Passa a Brasile → Importazione e ripeti la domanda; questo chiarimento non consuma crediti.",
+  };
+  return messages[lang] ?? messages.pt;
+}
+
 export function retailMarginUnavailableMsg(): string {
   return "⚠️ **Não é possível calcular uma margem real com segurança nesta base.** "
     + "O Retail informa o preço médio de aquisição pelo varejista, não o preço final ao consumidor. "
@@ -6990,6 +7019,25 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       await saveMessages(finalSessionId, persistedQuestion, retailRegionClarification);
       res.json({
         answer: retailRegionClarification,
+        suggestions: [],
+        session_id: finalSessionId,
+        credits_remaining: credits.credits_remaining,
+        credits_total: credits.credits_total,
+      });
+      return;
+    }
+
+    const brazilExportOriginMismatch = filtros.pais === "Brasil" && filtros.direcao === "exportacao"
+      ? inferBrazilExportForeignOriginMismatch(question, history, userLang)
+      : null;
+    if (brazilExportOriginMismatch) {
+      const answer = credits.credits_remaining <= 0
+        ? `${brazilExportOriginMismatch} Para executar a consulta na base correta, será necessário ter crédito disponível.`
+        : brazilExportOriginMismatch;
+      finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+      await saveMessages(finalSessionId, persistedQuestion, answer);
+      res.json({
+        answer,
         suggestions: [],
         session_id: finalSessionId,
         credits_remaining: credits.credits_remaining,

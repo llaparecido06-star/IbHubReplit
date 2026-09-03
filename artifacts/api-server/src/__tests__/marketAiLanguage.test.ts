@@ -68,6 +68,7 @@ import {
   inferRetailNamedBrandPriceQuery,
   inferRetailUnsupportedRegionClarification,
   inferRetailStructuredFollowUp,
+  inferBrazilExportForeignOriginMismatch,
   matchesRetailBrandName,
   normalizeBrasilImportsLabelAlias,
   normalizeGeoValue,
@@ -769,6 +770,34 @@ describe("Grounded market answers", () => {
       "Preciso que você escolha uma dimensão.",
       null,
     )).toBe("Preciso que você escolha uma dimensão.");
+  });
+});
+
+describe("Brasil Exportação — foreign-origin mismatch", () => {
+  const originalQuestion = "Quais são os principais exportadores espanhóis no mercado brasileiro?";
+  const history = [
+    { role: "user" as const, content: originalQuestion },
+    { role: "assistant" as const, content: "A consulta corresponde à base Brasil · Importação." },
+  ];
+
+  it("redirects the contradictory initial question to Brasil Importação for free", () => {
+    const message = inferBrazilExportForeignOriginMismatch(originalQuestion, [], "pt");
+    expect(message).toContain("Brasil · Exportação");
+    expect(message).toContain("Brasil · Importação");
+    expect(message).toContain("país de origem Espanha");
+    expect(message).toContain("não consome crédito");
+  });
+
+  it.each(["Espanha", "Exports"])(
+    "preserves the original mismatch on the short follow-up %s",
+    followUp => {
+      expect(inferBrazilExportForeignOriginMismatch(followUp, history, "pt"))
+        .toContain("Brasil · Importação");
+    },
+  );
+
+  it("does not treat Spain alone as a mismatch in a fresh Brazil-export session", () => {
+    expect(inferBrazilExportForeignOriginMismatch("Espanha", [], "pt")).toBeNull();
   });
 });
 
