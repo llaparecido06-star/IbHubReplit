@@ -63,6 +63,7 @@ import {
   inferBrasilImportsMultipleRankingIntent,
   inferBrasilImportsAmbiguousPortfolioIntent,
   inferBrasilImportsPortfolioIntent,
+  inferBrasilImportsZonaSulDistributorIntent,
   preservePendingBusinessEntityClarification,
   inferBrasilImportsSingleGeographyMetricIntent,
   inferBrasilImportsNcmRankingIntent,
@@ -1072,6 +1073,8 @@ export function inferBrasilImportsWineRegionRankingIntent(question: string): Raw
       : /\b(?:rotulos?|labels?)\b/.test(normalizedQuestion)
         ? "rotulo"
         : "rotulo";
+  const explicitZonaSulDistributor = /\bimportad[oa]s?\s+pela\s+zona\s+sul\b/.test(normalizedQuestion)
+    || /\b(?:supermercado|rede)\s+zona\s+sul\b/.test(normalizedQuestion);
 
   return {
     action: "ranking",
@@ -1080,6 +1083,7 @@ export function inferBrasilImportsWineRegionRankingIntent(question: string): Raw
     filters: [
       { dim: "pais_origem", val: country.pt },
       { dim: term.filterDimension, val: term.value },
+      ...(explicitZonaSulDistributor ? [{ dim: "distribuidor", val: "ZONA SUL" }] : []),
     ],
     rank_by: "value",
     top_n: 50,
@@ -7521,6 +7525,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             : null;
           const deterministicBrasilImportsIntent = tableName === "market_brasil_imports"
             ? (knownWineGeographyIntent?.action === "clarify" ? knownWineGeographyIntent : null)
+              ?? (knownWineGeographyIntent?.filters?.some(filter => filter.dim === "distribuidor")
+                ? knownWineGeographyIntent
+                : null)
               ?? inferBrasilImportsConfidentialRankingFollowUp(question, history)
               ?? preservePendingBusinessEntityClarification(previousAssistantContent, question)
               ?? inferBrasilImportsAmbiguousPortfolioIntent(question)
@@ -7529,6 +7536,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
               ?? inferBrasilImportsSingleGeographyMetricIntent(question, previousIntent)
               ?? inferBrasilImportsMultipleDistributorRankingIntent(question)
               ?? inferBrasilImportsChileanProducerRankingIntent(question)
+              ?? inferBrasilImportsZonaSulDistributorIntent(question)
               ?? inferBrasilImportsPortfolioIntent(question)
               ?? relationshipIntent
               ?? inferBrasilImportsChampagneRankingIntent(question)

@@ -67,6 +67,20 @@ describe("Brasil Imports country and distributor grounding", () => {
     });
   });
 
+  it("keeps Zona Sul as distributor when asking which Brunello it imported", () => {
+    expect(inferBrasilImportsWineRegionRankingIntent(
+      "Quais os Brunello importados pela Zona Sul e os preços?",
+    )).toMatchObject({
+      action: "ranking",
+      dimension: "rotulo",
+      filters: [
+        { dim: "pais_origem", val: "ITÁLIA" },
+        { dim: "doc", val: "BRUNELLO" },
+        { dim: "distribuidor", val: "ZONA SUL" },
+      ],
+    });
+  });
+
   it.each([
     "Quais as 20 principais marcas de Região Provence em valor, com faixa de preço?",
     "Quais as 20 principais marcas de vinho de Provence?",

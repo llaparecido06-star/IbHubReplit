@@ -12,6 +12,7 @@ import {
   inferBrasilImportsEntityRelationshipIntent,
   inferDedicatedExportDestinationIntent,
   inferBrasilImportsPortfolioIntent,
+  inferBrasilImportsZonaSulDistributorIntent,
   inferBrasilImportsAmbiguousPortfolioIntent,
   preservePendingBusinessEntityClarification,
   inferBrasilImportsSingleGeographyMetricIntent,
@@ -1541,6 +1542,39 @@ describe("validateMarketQueryIntent", () => {
       filters: [{ dim: "distribuidor", val: "Casa Flora" }],
       rank_by: "value",
     });
+  });
+
+  it("maps the Zona Sul supermarket portfolio to labels filtered by distributor and Italy", () => {
+    expect(inferBrasilImportsPortfolioIntent(
+      "Qual o portfólio italiano do supermercado Zona Sul?",
+    )).toMatchObject({
+      action: "ranking",
+      dimension: "rotulo",
+      dimensions: ["rotulo"],
+      filters: [
+        { dim: "distribuidor", val: "Zona Sul" },
+        { dim: "pais_origem", val: "ITÁLIA" },
+      ],
+    });
+  });
+
+  it("treats Italian wine imports from Zona Sul as a distributor portfolio, not a region", () => {
+    const intent = inferBrasilImportsZonaSulDistributorIntent(
+      "Quais sao as importacoes de vinho italiano da Zona Sul ???",
+    );
+    expect(intent).toMatchObject({
+      action: "ranking",
+      dimension: "rotulo",
+      dimensions: ["rotulo"],
+      filters: [
+        { dim: "distribuidor", val: "ZONA SUL" },
+        { dim: "pais_origem", val: "ITÁLIA" },
+        { dim: "descricao_ncm", val: "VINHOS" },
+      ],
+      remove_filter_dimensions: ["regiao"],
+    });
+    expect(intent?.dimensions).not.toContain("distribuidor");
+    expect(intent?.filters).not.toContainEqual({ dim: "regiao", val: "ZONA SUL" });
   });
 
   it("does not inherit a previous distributor for a new bare portfolio company", () => {
