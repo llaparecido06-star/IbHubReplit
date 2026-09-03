@@ -2276,7 +2276,8 @@ export function matchesRetailProductDescription(value: unknown, query: unknown):
 
 export interface RetailNamedProductQuery {
   label: string;
-  descricao: string;
+  descricao?: string;
+  marca?: string;
   tipo?: "VINHO TINTO" | "VINHO BRANCO" | "VINHO OUTROS";
   tam_garrafa?: number;
 }
@@ -2291,7 +2292,7 @@ export function inferRetailNamedProductPriceQueries(question: string): RetailNam
     .split(/\s+e\s+(?:(?:do|da|de)\s+)?vinho\s+/i);
   if (parts.length < 2) return [];
 
-  return parts.map((part, index) => {
+  return parts.map((part, index): RetailNamedProductQuery => {
     const text = part.replace(index === 0 ? /^\s*vinhos?\s+/i : /^\s*/, "").trim();
     const sizeMatch = text.match(/\b(\d{3,4})\s*ml\b/i);
     const tipo = /\btinto\b/i.test(text) ? "VINHO TINTO" as const
@@ -2303,13 +2304,29 @@ export function inferRetailNamedProductPriceQueries(question: string): RetailNam
       .replace(/\b(?:tinto|branco|ros[eé]|rose)\b/ig, " ")
       .replace(/\s+/g, " ")
       .trim();
+    const isEaBrand = /^EA$/i.test(descricao);
     return {
       label: text,
-      descricao,
+      ...(isEaBrand ? { marca: "EA" } : { descricao }),
       ...(tipo ? { tipo } : {}),
       ...(sizeMatch ? { tam_garrafa: Number(sizeMatch[1]) } : {}),
     };
-  }).filter(item => item.descricao);
+  }).filter(item => item.descricao || item.marca);
+}
+
+/** Retail snapshots mix values such as "VINHO TINTO" and legacy "TINTO". */
+export function matchesRetailWineType(value: unknown, requested: unknown): boolean {
+  const normalize = (input: unknown) => stripAccents(String(input ?? ""))
+    .toUpperCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+  const actual = normalize(value);
+  const expected = normalize(requested);
+  if (!actual || !expected) return false;
+  if (expected.includes("TINTO")) return actual === "TINTO" || actual === "VINHO TINTO";
+  if (expected.includes("BRANCO")) return actual === "BRANCO" || actual === "VINHO BRANCO";
+  if (expected.includes("OUTROS")) return actual === "OUTROS" || actual === "VINHO OUTROS";
+  return actual === expected;
 }
 
 export function isRetailMarginQuestion(question: string): boolean {
@@ -4945,8 +4962,9 @@ async function queryRetailBrandPriceStats(args: any): Promise<string> {
     }
   }
 
+  const exactBrandRows = allRows.filter(row => matchesRetailBrandName(row["MARCA"], args.marca));
   const averages = calculateRetailBrandAverages(
-    allRows,
+    exactBrandRows,
     args.preco_min != null ? Number(args.preco_min) : undefined,
     args.preco_max != null ? Number(args.preco_max) : undefined,
   );
@@ -4964,7 +4982,7 @@ async function queryRetailProductPriceStats(args: any): Promise<string> {
   let offset = 0;
   while (true) {
     let q = supabaseAdmin.from("market_brasil_retail" as any)
-      .select('"DESCRICAO COMPLETA","MARCA","FABRICANTE","PRECO RETAIL","GARRAFAS","FINO / MESA","NAC / IMP"')
+      .select('"DESCRICAO COMPLETA","MARCA","FABRICANTE","CODIGO BARRA","TIPO","TAM. EMBALAGEM","PRECO RETAIL","GARRAFAS","FINO / MESA","NAC / IMP"')
       .ilike('"DESCRICAO COMPLETA"', `%${String(args.descricao).trim()}%`)
       .order("id", { ascending: true })
       .range(offset, offset + PAGE - 1);
@@ -4973,7 +4991,6 @@ async function queryRetailProductPriceStats(args: any): Promise<string> {
     if (args.categoria)    q = (q as any).ilike('"CATEGORIA"', args.categoria);
     if (args.pais_origem)  q = (q as any).ilike('"PAIS DE ORIGEM"', `%${args.pais_origem}%`);
     if (args.nac_imp)      q = (q as any).eq('"NAC / IMP"', args.nac_imp);
-    if (args.tipo)         q = (q as any).ilike('"TIPO"', args.tipo);
     if (args.fino_mesa)    q = (q as any).ilike('"FINO / MESA"', `%${args.fino_mesa}%`);
     if (args.tam_garrafa)  q = (q as any).eq('"TAM. EMBALAGEM"', String(args.tam_garrafa));
     const { data: page, error } = await q;
@@ -4984,10 +5001,31 @@ async function queryRetailProductPriceStats(args: any): Promise<string> {
     offset += PAGE;
   }
 
+  let matchedRows = allRows.filter(row =>
+    matchesRetailProductDescription(row["DESCRICAO COMPLETA"], args.descricao)
+    && (!args.tipo || matchesRetailWineType(row["TIPO"], args.tipo))
+  );
+
+  // One EAN can span several snapshot rows, while only one row carries the
+  // complete description. Expand exact EAN matches before averaging.
+  const matchedEans = [...new Set(
+    matchedRows
+      .map(row => String(row["CODIGO BARRA"] ?? "").replace(/\D/g, ""))
+      .filter(Boolean)
+  )];
+  if (matchedEans.length > 0) {
+    const { data: eanRows, error: eanError } = await supabaseAdmin
+      .from("market_brasil_retail" as any)
+      .select('"DESCRICAO COMPLETA","MARCA","FABRICANTE","CODIGO BARRA","TIPO","TAM. EMBALAGEM","PRECO RETAIL","GARRAFAS","FINO / MESA","NAC / IMP"')
+      .in('"CODIGO BARRA"', matchedEans.map(Number));
+    if (eanError) return toolFailureMsg(eanError.message);
+    const matchedEanSet = new Set(matchedEans);
+    matchedRows = aggregateRetailRowsByEan((eanRows ?? []) as any[])
+      .filter(row => matchedEanSet.has(String(row["CODIGO BARRA"] ?? "").replace(/\D/g, ""))) as any[];
+  }
+
   const averages = calculateRetailProductAverages(
-    allRows.filter(row =>
-      matchesRetailProductDescription(row["DESCRICAO COMPLETA"], args.descricao)
-    ),
+    matchedRows,
     args.preco_min != null ? Number(args.preco_min) : undefined,
     args.preco_max != null ? Number(args.preco_max) : undefined,
   );
@@ -6689,12 +6727,19 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         aiAnswer = retailMarginUnavailableMsg();
       } else if (namedProductQueries.length >= 2) {
         const directResults = await Promise.all(namedProductQueries.map(async product => {
-          const result = await queryRetailProductPriceStats({
-            group_by: "marca",
-            descricao: product.descricao,
-            tipo: product.tipo,
-            tam_garrafa: product.tam_garrafa,
-          });
+          const result = product.marca
+            ? await queryRetailBrandPriceStats({
+              group_by: "marca",
+              marca: product.marca,
+              tipo: product.tipo,
+              tam_garrafa: product.tam_garrafa,
+            })
+            : await queryRetailProductPriceStats({
+              group_by: "marca",
+              descricao: product.descricao,
+              tipo: product.tipo,
+              tam_garrafa: product.tam_garrafa,
+            });
           return `## ${product.label}\n${result}`;
         }));
         usedTools = true;

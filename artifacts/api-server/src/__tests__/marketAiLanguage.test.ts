@@ -81,6 +81,7 @@ import {
   inferRetailNamedProductPriceQueries,
   isRetailMarginQuestion,
   matchesRetailProductDescription,
+  matchesRetailWineType,
   retailMarginUnavailableMsg,
   enforceRetailSkuVolumeOrder,
   isRetailRankableEntity,
@@ -922,11 +923,17 @@ describe("Mode 2 — buildSystemPromptRetail (Brasil Retail)", () => {
     expect(matchesRetailProductDescription("CARTUXA COLHEITA TINTO 750 ML", "Cartuxa Colheita")).toBe(true);
   });
 
+  it("matches canonical and legacy Retail wine type labels", () => {
+    expect(matchesRetailWineType("VINHO TINTO", "VINHO TINTO")).toBe(true);
+    expect(matchesRetailWineType("TINTO", "VINHO TINTO")).toBe(true);
+    expect(matchesRetailWineType("BRANCO", "VINHO TINTO")).toBe(false);
+  });
+
   it("parses every wine in a multi-product average-price question", () => {
     expect(inferRetailNamedProductPriceQueries(
       "Qual o preço médio de venda do vinho EA tinto 750ml e do vinho Cartuxa Colheita tinto 750ml?",
     )).toEqual([
-      { label: "EA tinto 750ml", descricao: "EA", tipo: "VINHO TINTO", tam_garrafa: 750 },
+      { label: "EA tinto 750ml", marca: "EA", tipo: "VINHO TINTO", tam_garrafa: 750 },
       { label: "Cartuxa Colheita tinto 750ml", descricao: "Cartuxa Colheita", tipo: "VINHO TINTO", tam_garrafa: 750 },
     ]);
   });
