@@ -1,0 +1,487 @@
+Running 'gradlew :app:bundleRelease' in /home/expo/workingdir/build/artifacts/ibhub/android
+Downloading https://services.gradle.org/distributions/gradle-8.14.3-bin.zip
+10%.
+20%.
+30%
+40%.
+50%.
+60%.
+70%.
+80%.
+90%.
+100%
+Welcome to Gradle 8.14.3!
+Here are the highlights of this release:
+- Java 24 support
+- GraalVM Native Image toolchain selection
+ - Enhancements to test reporting
+- Build Authoring improvements
+For more details see https://docs.gradle.org/8.14.3/release-notes.html
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build
+> Configure project :expo-gradle-plugin:expo-autolinking-plugin
+w: file:///home/expo/workingdir/build/node_modules/.pnpm/expo-modules-autolinking@3.0.26/node_modules/expo-modules-autolinking/android/expo-gradle-plugin/expo-autolinking-plugin/build.gradle.kts:25:3: 'kotlinOptions(KotlinJvmOptionsDeprecated /* = KotlinJvmOptions */.() -> Unit): Unit' is deprecated. Please migrate to the compilerOptions DSL. More details are here: https://kotl.in/u1r8ln
+> Configure project :expo-gradle-plugin:expo-autolinking-settings-plugin
+w: file:///home/expo/workingdir/build/node_modules/.pnpm/expo-modules-autolinking@3.0.26/node_modules/expo-modules-autolinking/android/expo-gradle-plugin/expo-autolinking-settings-plugin/build.gradle.kts:30:3: 'kotlinOptions(KotlinJvmOptionsDeprecated /* = KotlinJvmOptions */.() -> Unit): Unit' is deprecated. Please migrate to the compilerOptions DSL. More details are here: https://kotl.in/u1r8ln
+> Task :expo-gradle-plugin:expo-autolinking-plugin-shared:checkKotlinGradlePluginConfigurationErrors
+SKIPPED
+> Task :gradle-plugin:settings-plugin:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :expo-gradle-plugin:expo-autolinking-settings-plugin:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :gradle-plugin:shared:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :expo-gradle-plugin:expo-autolinking-settings-plugin:pluginDescriptors
+> Task :gradle-plugin:settings-plugin:pluginDescriptors
+> Task :gradle-plugin:settings-plugin:processResources
+> Task :expo-gradle-plugin:expo-autolinking-settings-plugin:processResources
+> Task :gradle-plugin:shared:processResources NO-SOURCE
+> Task :expo-gradle-plugin:expo-autolinking-plugin-shared:processResources NO-SOURCE
+> Task :gradle-plugin:shared:compileKotlin
+> Task :gradle-plugin:shared:compileJava NO-SOURCE
+> Task :gradle-plugin:shared:classes UP-TO-DATE
+> Task :expo-gradle-plugin:expo-autolinking-plugin-shared:compileKotlin
+> Task :expo-gradle-plugin:expo-autolinking-plugin-shared:compileJava NO-SOURCE
+> Task :expo-gradle-plugin:expo-autolinking-plugin-shared:classes UP-TO-DATE
+> Task :gradle-plugin:shared:jar
+> Task :expo-gradle-plugin:expo-autolinking-plugin-shared:jar
+> Task :gradle-plugin:settings-plugin:compileKotlin
+> Task :gradle-plugin:settings-plugin:compileJava NO-SOURCE
+> Task :gradle-plugin:settings-plugin:classes
+> Task :gradle-plugin:settings-plugin:jar
+> Task :expo-gradle-plugin:expo-autolinking-settings-plugin:compileKotlin
+> Task :expo-gradle-plugin:expo-autolinking-settings-plugin:compileJava NO-SOURCE
+> Task :expo-gradle-plugin:expo-autolinking-settings-plugin:classes
+> Task :expo-gradle-plugin:expo-autolinking-settings-plugin:jar
+> Configure project :expo-module-gradle-plugin
+w: file:///home/expo/workingdir/build/node_modules/.pnpm/expo-modules-core@3.0.30_react-native@0.81.5_@babel+core@7.29.0_@types+react@19.1.17_react@19.1.0__react@19.1.0/node_modules/expo-modules-core/expo-module-gradle-plugin/build.gradle.kts:58:3: 'kotlinOptions(KotlinJvmOptionsDeprecated /* = KotlinJvmOptions */.() -> Unit): Unit' is deprecated. Please migrate to the compilerOptions DSL. More details are here: https://kotl.in/u1r8ln
+> Task :expo-gradle-plugin:expo-autolinking-plugin:checkKotlinGradlePluginConfigurationErrors
+SKIPPED
+> Task :expo-module-gradle-plugin:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :gradle-plugin:react-native-gradle-plugin:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :expo-module-gradle-plugin:pluginDescriptors
+> Task :expo-module-gradle-plugin:processResources
+> Task :expo-gradle-plugin:expo-autolinking-plugin:pluginDescriptors
+> Task :expo-gradle-plugin:expo-autolinking-plugin:processResources
+> Task :expo-gradle-plugin:expo-autolinking-plugin:compileKotlin
+> Task :expo-gradle-plugin:expo-autolinking-plugin:compileJava NO-SOURCE
+> Task :expo-gradle-plugin:expo-autolinking-plugin:classes
+> Task :expo-gradle-plugin:expo-autolinking-plugin:jar
+> Task :gradle-plugin:react-native-gradle-plugin:pluginDescriptors
+> Task :gradle-plugin:react-native-gradle-plugin:processResources
+> Task :gradle-plugin:react-native-gradle-plugin:compileKotlin
+> Task :gradle-plugin:react-native-gradle-plugin:compileJava NO-SOURCE
+> Task :gradle-plugin:react-native-gradle-plugin:classes
+> Task :gradle-plugin:react-native-gradle-plugin:jar
+> Task :expo-module-gradle-plugin:compileKotlin
+w: file:///home/expo/workingdir/build/node_modules/.pnpm/expo-modules-core@3.0.30_react-native@0.81.5_@babel+core@7.29.0_@types+react@19.1.17_react@19.1.0__react@19.1.0/node_modules/expo-modules-core/expo-module-gradle-plugin/src/main/kotlin/expo/modules/plugin/android/AndroidLibraryExtension.kt:9:24 'var targetSdk: Int?' is deprecated. Will be removed from library DSL in v9.0. Use testOptions.targetSdk or/and lint.targetSdk instead.
+> Task :expo-module-gradle-plugin:compileJava NO-SOURCE
+> Task :expo-module-gradle-plugin:classes
+> Task :expo-module-gradle-plugin:jar
+[Incubating] Problems report is available at: file:///home/expo/workingdir/build/artifacts/ibhub/android/build/reports/problems/problems-report.html
+FAILURE: Build failed with an exception.
+* What went wrong:
+A problem occurred configuring root project 'IBHUB - A Rede do Vinho'.
+> Could not resolve all artifacts for configuration 'classpath'.
+   > Could not find grpc-util-1.69.1.jar (io.grpc:grpc-util:1.69.1).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/io/grpc/grpc-util/1.69.1/grpc-util-1.69.1.jar
+   > Could not find grpc-core-1.69.1.jar (io.grpc:grpc-core:1.69.1).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/io/grpc/grpc-core/1.69.1/grpc-core-1.69.1.jar
+   > Could not find grpc-protobuf-1.69.1.jar (io.grpc:grpc-protobuf:1.69.1).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/io/grpc/grpc-protobuf/1.69.1/grpc-protobuf-1.69.1.jar
+   > Could not find grpc-stub-1.69.1.jar (io.grpc:grpc-stub:1.69.1).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/io/grpc/grpc-stub/1.69.1/grpc-stub-1.69.1.jar
+   > Could not find jimfs-1.1.jar (com.google.jimfs:jimfs:1.1).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/com/google/jimfs/jimfs/1.1/jimfs-1.1.jar
+   > Could not find grpc-context-1.69.1.jar (io.grpc:grpc-context:1.69.1).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/io/grpc/grpc-context/1.69.1/grpc-context-1.69.1.jar
+   > Could not find grpc-protobuf-lite-1.69.1.jar (io.grpc:grpc-protobuf-lite:1.69.1).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/io/grpc/grpc-protobuf-lite/1.69.1/grpc-protobuf-lite-1.69.1.jar
+   > Could not find grpc-api-1.69.1.jar (io.grpc:grpc-api:1.69.1).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/io/grpc/grpc-api/1.69.1/grpc-api-1.69.1.jar
+   > Could not find guava-33.3.1-jre.jar (com.google.guava:guava:33.3.1-jre).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/com/google/guava/guava/33.3.1-jre/guava-33.3.1-jre.jar
+   > Could not find annotations-23.0.0.jar (org.jetbrains:annotations:23.0.0).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/org/jetbrains/annotations/23.0.0/annotations-23.0.0.jar
+   > Could not find httpmime-4.5.6.jar (org.apache.httpcomponents:httpmime:4.5.6).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/org/apache/httpcomponents/httpmime/4.5.6/httpmime-4.5.6.jar
+   > Could not find asm-commons-9.7.1.jar (org.ow2.asm:asm-commons:9.7.1).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/org/ow2/asm/asm-commons/9.7.1/asm-commons-9.7.1.jar
+   > Could not find asm-util-9.7.1.jar (org.ow2.asm:asm-util:9.7.1).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/org/ow2/asm/asm-util/9.7.1/asm-util-9.7.1.jar
+   > Could not find asm-analysis-9.7.1.jar (org.ow2.asm:asm-analysis:9.7.1).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/org/ow2/asm/asm-analysis/9.7.1/asm-analysis-9.7.1.jar
+   > Could not find asm-tree-9.7.1.jar (org.ow2.asm:asm-tree:9.7.1).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/org/ow2/asm/asm-tree/9.7.1/asm-tree-9.7.1.jar
+   > Could not find bcpkix-jdk18on-1.79.jar (org.bouncycastle:bcpkix-jdk18on:1.79).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/org/bouncycastle/bcpkix-jdk18on/1.79/bcpkix-jdk18on-1.79.jar
+   > Could not find jaxb-runtime-2.3.2.jar (org.glassfish.jaxb:jaxb-runtime:2.3.2).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/org/glassfish/jaxb/jaxb-runtime/2.3.2/jaxb-runtime-2.3.2.jar
+   > Could not find jopt-simple-4.9.jar (net.sf.jopt-simple:jopt-simple:4.9).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/net/sf/jopt-simple/jopt-simple/4.9/jopt-simple-4.9.jar
+> Could not find proto-google-common-protos-2.48.0.jar (com.google.api.grpc:proto-google-common-protos:2.48.0).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/com/google/api/grpc/proto-google-common-protos/2.48.0/proto-google-common-protos-2.48.0.jar
+   > Could not find protobuf-java-3.25.5.jar (com.google.protobuf:protobuf-java:3.25.5).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/com/google/protobuf/protobuf-java/3.25.5/protobuf-java-3.25.5.jar
+   > Could not find tensorflow-lite-metadata-0.2.0.jar (org.tensorflow:tensorflow-lite-metadata:0.2.0).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/org/tensorflow/tensorflow-lite-metadata/0.2.0/tensorflow-lite-metadata-0.2.0.jar
+   > Could not find flatbuffers-java-1.12.0.jar (com.google.flatbuffers:flatbuffers-java:1.12.0).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/com/google/flatbuffers/flatbuffers-java/1.12.0/flatbuffers-java-1.12.0.jar
+   > Could not find failureaccess-1.0.2.jar (com.google.guava:failureaccess:1.0.2).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/com/google/guava/failureaccess/1.0.2/failureaccess-1.0.2.jar
+   > Could not find checker-qual-3.43.0.jar (org.checkerframework:checker-qual:3.43.0).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/org/checkerframework/checker-qual/3.43.0/checker-qual-3.43.0.jar
+   > Could not find error_prone_annotations-2.30.0.jar (com.google.errorprone:error_prone_annotations:2.30.0).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/com/google/errorprone/error_prone_annotations/2.30.0/error_prone_annotations-2.30.0.jar
+   > Could not find j2objc-annotations-3.0.0.jar (com.google.j2objc:j2objc-annotations:3.0.0).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/com/google/j2objc/j2objc-annotations/3.0.0/j2objc-annotations-3.0.0.jar
+   > Could not find dagger-2.28.3.jar (com.google.dagger:dagger:2.28.3).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/com/google/dagger/dagger/2.28.3/dagger-2.28.3.jar
+   > Could not find javax.inject-1.jar (javax.inject:javax.inject:1).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/javax/inject/javax.inject/1/javax.inject-1.jar
+   > Could not find kxml2-2.3.0.jar (net.sf.kxml:kxml2:2.3.0).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/net/sf/kxml/kxml2/2.3.0/kxml2-2.3.0.jar
+   > Could not find commons-compress-1.21.jar (org.apache.commons:commons-compress:1.21).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/org/apache/commons/commons-compress/1.21/commons-compress-1.21.jar
+   > Could not find bcutil-jdk18on-1.79.jar (org.bouncycastle:bcutil-jdk18on:1.79).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/org/bouncycastle/bcutil-jdk18on/1.79/bcutil-jdk18on-1.79.jar
+   > Could not find bcprov-jdk18on-1.79.jar (org.bouncycastle:bcprov-jdk18on:1.79).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/org/bouncycastle/bcprov-jdk18on/1.79/bcprov-jdk18on-1.79.jar
+   > Could not find javax.activation-1.2.0.jar (com.sun.activation:javax.activation:1.2.0).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/com/sun/activation/javax.activation/1.2.0/javax.activation-1.2.0.jar
+   > Could not find jna-platform-5.6.0.jar (net.java.dev.jna:jna-platform:5.6.0).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/net/java/dev/jna/jna-platform/5.6.0/jna-platform-5.6.0.jar
+   > Could not find juniversalchardet-1.0.3.jar (com.googlecode.juniversalchardet:juniversalchardet:1.0.3).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/com/googlecode/juniversalchardet/juniversalchardet/1.0.3/juniversalchardet-1.0.3.jar
+   > Could not find javax.annotation-api-1.3.2.jar (javax.annotation:javax.annotation-api:1.3.2).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/javax/annotation/javax.annotation-api/1.3.2/javax.annotation-api-1.3.2.jar
+   > Could not find stax-ex-1.8.1.jar (org.jvnet.staxex:stax-ex:1.8.1).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/org/jvnet/staxex/stax-ex/1.8.1/stax-ex-1.8.1.jar
+   > Could not find jakarta.xml.bind-api-2.3.2.jar (jakarta.xml.bind:jakarta.xml.bind-api:2.3.2).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/jakarta/xml/bind/jakarta.xml.bind-api/2.3.2/jakarta.xml.bind-api-2.3.2.jar
+   > Could not find txw2-2.3.2.jar (org.glassfish.jaxb:txw2:2.3.2).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/org/glassfish/jaxb/txw2/2.3.2/txw2-2.3.2.jar
+   > Could not find istack-commons-runtime-3.0.8.jar (com.sun.istack:istack-commons-runtime:3.0.8).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/com/sun/istack/istack-commons-runtime/3.0.8/istack-commons-runtime-3.0.8.jar
+   > Could not find FastInfoset-1.2.16.jar (com.sun.xml.fastinfoset:FastInfoset:1.2.16).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/com/sun/xml/fastinfoset/FastInfoset/1.2.16/FastInfoset-1.2.16.jar
+   > Could not find jakarta.activation-api-1.2.1.jar (jakarta.activation:jakarta.activation-api:1.2.1).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/jakarta/activation/jakarta.activation-api/1.2.1/jakarta.activation-api-1.2.1.jar
+   > Could not find auto-value-annotations-1.6.2.jar (com.google.auto.value:auto-value-annotations:1.6.2).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/com/google/auto/value/auto-value-annotations/1.6.2/auto-value-annotations-1.6.2.jar
+   > Could not find jose4j-0.9.5.jar (org.bitbucket.b_c:jose4j:0.9.5).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/org/bitbucket/b_c/jose4j/0.9.5/jose4j-0.9.5.jar
+   > Could not find slf4j-api-1.7.30.jar (org.slf4j:slf4j-api:1.7.30).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/org/slf4j/slf4j-api/1.7.30/slf4j-api-1.7.30.jar
+   > Could not find jdom2-2.0.6.jar (org.jdom:jdom2:2.0.6).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/org/jdom/jdom2/2.0.6/jdom2-2.0.6.jar
+   > Could not find annotations-4.1.1.4.jar (com.google.android:annotations:4.1.1.4).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/com/google/android/annotations/4.1.1.4/annotations-4.1.1.4.jar
+   > Could not find animal-sniffer-annotations-1.24.jar (org.codehaus.mojo:animal-sniffer-annotations:1.24).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/org/codehaus/mojo/animal-sniffer-annotations/1.24/animal-sniffer-annotations-1.24.jar
+   > Could not find perfmark-api-0.27.0.jar (io.perfmark:perfmark-api:0.27.0).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/io/perfmark/perfmark-api/0.27.0/perfmark-api-0.27.0.jar
+   > Could not find netty-codec-http2-4.1.110.Final.jar (io.netty:netty-codec-http2:4.1.110.Final).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/io/netty/netty-codec-http2/4.1.110.Final/netty-codec-http2-4.1.110.Final.jar
+   > Could not find netty-handler-proxy-4.1.110.Final.jar (io.netty:netty-handler-proxy:4.1.110.Final).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/io/netty/netty-handler-proxy/4.1.110.Final/netty-handler-proxy-4.1.110.Final.jar
+   > Could not find netty-codec-http-4.1.110.Final.jar (io.netty:netty-codec-http:4.1.110.Final).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/io/netty/netty-codec-http/4.1.110.Final/netty-codec-http-4.1.110.Final.jar
+   > Could not find netty-handler-4.1.110.Final.jar (io.netty:netty-handler:4.1.110.Final).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/io/netty/netty-handler/4.1.110.Final/netty-handler-4.1.110.Final.jar
+> Could not find netty-transport-native-unix-common-4.1.110.Final.jar (io.netty:netty-transport-native-unix-common:4.1.110.Final).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/io/netty/netty-transport-native-unix-common/4.1.110.Final/netty-transport-native-unix-common-4.1.110.Final.jar
+   > Could not find commons-codec-1.11.jar (commons-codec:commons-codec:1.11).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/commons-codec/commons-codec/1.11/commons-codec-1.11.jar
+   > Could not find jna-5.6.0.jar (net.java.dev.jna:jna:5.6.0).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/net/java/dev/jna/jna/5.6.0/jna-5.6.0.jar
+   > Could not find netty-codec-socks-4.1.110.Final.jar (io.netty:netty-codec-socks:4.1.110.Final).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/io/netty/netty-codec-socks/4.1.110.Final/netty-codec-socks-4.1.110.Final.jar
+   > Could not find netty-codec-4.1.110.Final.jar (io.netty:netty-codec:4.1.110.Final).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/io/netty/netty-codec/4.1.110.Final/netty-codec-4.1.110.Final.jar
+   > Could not find netty-transport-4.1.110.Final.jar (io.netty:netty-transport:4.1.110.Final).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/io/netty/netty-transport/4.1.110.Final/netty-transport-4.1.110.Final.jar
+   > Could not find netty-buffer-4.1.110.Final.jar (io.netty:netty-buffer:4.1.110.Final).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/io/netty/netty-buffer/4.1.110.Final/netty-buffer-4.1.110.Final.jar
+   > Could not find netty-resolver-4.1.110.Final.jar (io.netty:netty-resolver:4.1.110.Final).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/io/netty/netty-resolver/4.1.110.Final/netty-resolver-4.1.110.Final.jar
+   > Could not find netty-common-4.1.110.Final.jar (io.netty:netty-common:4.1.110.Final).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/io/netty/netty-common/4.1.110.Final/netty-common-4.1.110.Final.jar
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
+BUILD FAILED in 2m 27s
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+24 actionable tasks: 24 executed
+FAILURE: Build failed with an exception.
+* What went wrong:
+A problem occurred configuring root project 'IBHUB - A Rede do Vinho'.
+> Could not resolve all artifacts for configuration 'classpath'.
+   > Could not find grpc-util-1.69.1.jar (io.grpc:grpc-util:1.69.1).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/io/grpc/grpc-util/1.69.1/grpc-util-1.69.1.jar
+   > Could not find grpc-core-1.69.1.jar (io.grpc:grpc-core:1.69.1).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/io/grpc/grpc-core/1.69.1/grpc-core-1.69.1.jar
+   > Could not find grpc-protobuf-1.69.1.jar (io.grpc:grpc-protobuf:1.69.1).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/io/grpc/grpc-protobuf/1.69.1/grpc-protobuf-1.69.1.jar
+   > Could not find grpc-stub-1.69.1.jar (io.grpc:grpc-stub:1.69.1).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/io/grpc/grpc-stub/1.69.1/grpc-stub-1.69.1.jar
+   > Could not find jimfs-1.1.jar (com.google.jimfs:jimfs:1.1).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/com/google/jimfs/jimfs/1.1/jimfs-1.1.jar
+   > Could not find grpc-context-1.69.1.jar (io.grpc:grpc-context:1.69.1).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/io/grpc/grpc-context/1.69.1/grpc-context-1.69.1.jar
+   > Could not find grpc-protobuf-lite-1.69.1.jar (io.grpc:grpc-protobuf-lite:1.69.1).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/io/grpc/grpc-protobuf-lite/1.69.1/grpc-protobuf-lite-1.69.1.jar
+   > Could not find grpc-api-1.69.1.jar (io.grpc:grpc-api:1.69.1).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/io/grpc/grpc-api/1.69.1/grpc-api-1.69.1.jar
+   > Could not find guava-33.3.1-jre.jar (com.google.guava:guava:33.3.1-jre).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/com/google/guava/guava/33.3.1-jre/guava-33.3.1-jre.jar
+   > Could not find annotations-23.0.0.jar (org.jetbrains:annotations:23.0.0).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/org/jetbrains/annotations/23.0.0/annotations-23.0.0.jar
+   > Could not find httpmime-4.5.6.jar (org.apache.httpcomponents:httpmime:4.5.6).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/org/apache/httpcomponents/httpmime/4.5.6/httpmime-4.5.6.jar
+   > Could not find asm-commons-9.7.1.jar (org.ow2.asm:asm-commons:9.7.1).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/org/ow2/asm/asm-commons/9.7.1/asm-commons-9.7.1.jar
+   > Could not find asm-util-9.7.1.jar (org.ow2.asm:asm-util:9.7.1).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/org/ow2/asm/asm-util/9.7.1/asm-util-9.7.1.jar
+   > Could not find asm-analysis-9.7.1.jar (org.ow2.asm:asm-analysis:9.7.1).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/org/ow2/asm/asm-analysis/9.7.1/asm-analysis-9.7.1.jar
+   > Could not find asm-tree-9.7.1.jar (org.ow2.asm:asm-tree:9.7.1).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/org/ow2/asm/asm-tree/9.7.1/asm-tree-9.7.1.jar
+   > Could not find bcpkix-jdk18on-1.79.jar (org.bouncycastle:bcpkix-jdk18on:1.79).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/org/bouncycastle/bcpkix-jdk18on/1.79/bcpkix-jdk18on-1.79.jar
+   > Could not find jaxb-runtime-2.3.2.jar (org.glassfish.jaxb:jaxb-runtime:2.3.2).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/org/glassfish/jaxb/jaxb-runtime/2.3.2/jaxb-runtime-2.3.2.jar
+   > Could not find jopt-simple-4.9.jar (net.sf.jopt-simple:jopt-simple:4.9).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/net/sf/jopt-simple/jopt-simple/4.9/jopt-simple-4.9.jar
+   > Could not find proto-google-common-protos-2.48.0.jar (com.google.api.grpc:proto-google-common-protos:2.48.0).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/com/google/api/grpc/proto-google-common-protos/2.48.0/proto-google-common-protos-2.48.0.jar
+   > Could not find protobuf-java-3.25.5.jar (com.google.protobuf:protobuf-java:3.25.5).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/com/google/protobuf/protobuf-java/3.25.5/protobuf-java-3.25.5.jar
+   > Could not find tensorflow-lite-metadata-0.2.0.jar (org.tensorflow:tensorflow-lite-metadata:0.2.0).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/org/tensorflow/tensorflow-lite-metadata/0.2.0/tensorflow-lite-metadata-0.2.0.jar
+   > Could not find flatbuffers-java-1.12.0.jar (com.google.flatbuffers:flatbuffers-java:1.12.0).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/com/google/flatbuffers/flatbuffers-java/1.12.0/flatbuffers-java-1.12.0.jar
+   > Could not find failureaccess-1.0.2.jar (com.google.guava:failureaccess:1.0.2).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/com/google/guava/failureaccess/1.0.2/failureaccess-1.0.2.jar
+   > Could not find checker-qual-3.43.0.jar (org.checkerframework:checker-qual:3.43.0).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/org/checkerframework/checker-qual/3.43.0/checker-qual-3.43.0.jar
+   > Could not find error_prone_annotations-2.30.0.jar (com.google.errorprone:error_prone_annotations:2.30.0).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/com/google/errorprone/error_prone_annotations/2.30.0/error_prone_annotations-2.30.0.jar
+   > Could not find j2objc-annotations-3.0.0.jar (com.google.j2objc:j2objc-annotations:3.0.0).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/com/google/j2objc/j2objc-annotations/3.0.0/j2objc-annotations-3.0.0.jar
+   > Could not find dagger-2.28.3.jar (com.google.dagger:dagger:2.28.3).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/com/google/dagger/dagger/2.28.3/dagger-2.28.3.jar
+   > Could not find javax.inject-1.jar (javax.inject:javax.inject:1).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/javax/inject/javax.inject/1/javax.inject-1.jar
+   > Could not find kxml2-2.3.0.jar (net.sf.kxml:kxml2:2.3.0).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/net/sf/kxml/kxml2/2.3.0/kxml2-2.3.0.jar
+   > Could not find commons-compress-1.21.jar (org.apache.commons:commons-compress:1.21).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/org/apache/commons/commons-compress/1.21/commons-compress-1.21.jar
+   > Could not find bcutil-jdk18on-1.79.jar (org.bouncycastle:bcutil-jdk18on:1.79).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/org/bouncycastle/bcutil-jdk18on/1.79/bcutil-jdk18on-1.79.jar
+   > Could not find bcprov-jdk18on-1.79.jar (org.bouncycastle:bcprov-jdk18on:1.79).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/org/bouncycastle/bcprov-jdk18on/1.79/bcprov-jdk18on-1.79.jar
+   > Could not find javax.activation-1.2.0.jar (com.sun.activation:javax.activation:1.2.0).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/com/sun/activation/javax.activation/1.2.0/javax.activation-1.2.0.jar
+   >
+Could not find jna-platform-5.6.0.jar (net.java.dev.jna:jna-platform:5.6.0).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/net/java/dev/jna/jna-platform/5.6.0/jna-platform-5.6.0.jar
+   > Could not find juniversalchardet-1.0.3.jar (com.googlecode.juniversalchardet:juniversalchardet:1.0.3).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/com/googlecode/juniversalchardet/juniversalchardet/1.0.3/juniversalchardet-1.0.3.jar
+   > Could not find javax.annotation-api-1.3.2.jar (javax.annotation:javax.annotation-api:1.3.2).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/javax/annotation/javax.annotation-api/1.3.2/javax.annotation-api-1.3.2.jar
+   > Could not find stax-ex-1.8.1.jar (org.jvnet.staxex:stax-ex:1.8.1).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/org/jvnet/staxex/stax-ex/1.8.1/stax-ex-1.8.1.jar
+   > Could not find jakarta.xml.bind-api-2.3.2.jar (jakarta.xml.bind:jakarta.xml.bind-api:2.3.2).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/jakarta/xml/bind/jakarta.xml.bind-api/2.3.2/jakarta.xml.bind-api-2.3.2.jar
+   > Could not find txw2-2.3.2.jar (org.glassfish.jaxb:txw2:2.3.2).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/org/glassfish/jaxb/txw2/2.3.2/txw2-2.3.2.jar
+   > Could not find istack-commons-runtime-3.0.8.jar (com.sun.istack:istack-commons-runtime:3.0.8).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/com/sun/istack/istack-commons-runtime/3.0.8/istack-commons-runtime-3.0.8.jar
+   > Could not find FastInfoset-1.2.16.jar (com.sun.xml.fastinfoset:FastInfoset:1.2.16).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/com/sun/xml/fastinfoset/FastInfoset/1.2.16/FastInfoset-1.2.16.jar
+   > Could not find jakarta.activation-api-1.2.1.jar (jakarta.activation:jakarta.activation-api:1.2.1).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/jakarta/activation/jakarta.activation-api/1.2.1/jakarta.activation-api-1.2.1.jar
+   > Could not find auto-value-annotations-1.6.2.jar (com.google.auto.value:auto-value-annotations:1.6.2).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/com/google/auto/value/auto-value-annotations/1.6.2/auto-value-annotations-1.6.2.jar
+   > Could not find jose4j-0.9.5.jar (org.bitbucket.b_c:jose4j:0.9.5).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/org/bitbucket/b_c/jose4j/0.9.5/jose4j-0.9.5.jar
+   > Could not find slf4j-api-1.7.30.jar (org.slf4j:slf4j-api:1.7.30).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/org/slf4j/slf4j-api/1.7.30/slf4j-api-1.7.30.jar
+   > Could not find jdom2-2.0.6.jar (org.jdom:jdom2:2.0.6).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/org/jdom/jdom2/2.0.6/jdom2-2.0.6.jar
+   > Could not find annotations-4.1.1.4.jar (com.google.android:annotations:4.1.1.4).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/com/google/android/annotations/4.1.1.4/annotations-4.1.1.4.jar
+   > Could not find animal-sniffer-annotations-1.24.jar (org.codehaus.mojo:animal-sniffer-annotations:1.24).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/org/codehaus/mojo/animal-sniffer-annotations/1.24/animal-sniffer-annotations-1.24.jar
+   > Could not find perfmark-api-0.27.0.jar (io.perfmark:perfmark-api:0.27.0).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/io/perfmark/perfmark-api/0.27.0/perfmark-api-0.27.0.jar
+   > Could not find netty-codec-http2-4.1.110.Final.jar (io.netty:netty-codec-http2:4.1.110.Final).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/io/netty/netty-codec-http2/4.1.110.Final/netty-codec-http2-4.1.110.Final.jar
+   > Could not find netty-handler-proxy-4.1.110.Final.jar (io.netty:netty-handler-proxy:4.1.110.Final).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/io/netty/netty-handler-proxy/4.1.110.Final/netty-handler-proxy-4.1.110.Final.jar
+   > Could not find netty-codec-http-4.1.110.Final.jar (io.netty:netty-codec-http:4.1.110.Final).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/io/netty/netty-codec-http/4.1.110.Final/netty-codec-http-4.1.110.Final.jar
+   > Could not find netty-handler-4.1.110.Final.jar (io.netty:netty-handler:4.1.110.Final).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/io/netty/netty-handler/4.1.110.Final/netty-handler-4.1.110.Final.jar
+   > Could not find netty-transport-native-unix-common-4.1.110.Final.jar (io.netty:netty-transport-native-unix-common:4.1.110.Final).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/io/netty/netty-transport-native-unix-common/4.1.110.Final/netty-transport-native-unix-common-4.1.110.Final.jar
+   > Could not find commons-codec-1.11.jar (commons-codec:commons-codec:1.11).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/commons-codec/commons-codec/1.11/commons-codec-1.11.jar
+   > Could not find jna-5.6.0.jar (net.java.dev.jna:jna:5.6.0).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/net/java/dev/jna/jna/5.6.0/jna-5.6.0.jar
+   > Could not find netty-codec-socks-4.1.110.Final.jar (io.netty:netty-codec-socks:4.1.110.Final).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/io/netty/netty-codec-socks/4.1.110.Final/netty-codec-socks-4.1.110.Final.jar
+   > Could not find netty-codec-4.1.110.Final.jar (io.netty:netty-codec:4.1.110.Final).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/io/netty/netty-codec/4.1.110.Final/netty-codec-4.1.110.Final.jar
+   > Could not find netty-transport-4.1.110.Final.jar (io.netty:netty-transport:4.1.110.Final).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/io/netty/netty-transport/4.1.110.Final/netty-transport-4.1.110.Final.jar
+   > Could not find netty-buffer-4.1.110.Final.jar (io.netty:netty-buffer:4.1.110.Final).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/io/netty/netty-buffer/4.1.110.Final/netty-buffer-4.1.110.Final.jar
+   > Could not find netty-resolver-4.1.110.Final.jar (io.netty:netty-resolver:4.1.110.Final).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/io/netty/netty-resolver/4.1.110.Final/netty-resolver-4.1.110.Final.jar
+   > Could not find netty-common-4.1.110.Final.jar (io.netty:netty-common:4.1.110.Final).
+     Searched in the following locations:
+         http://maven.production.caches.eas-build.internal/artifactory/libs-release/io/netty/netty-common/4.1.110.Final/netty-common-4.1.110.Final.jar
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
+BUILD FAILED in 2m 27s
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+FAILURE: Build failed with an exception.
+* What went wrong:
+Could not receive a message from the daemon.
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
+Error: Gradle build failed with unknown error. See logs for the "Run gradlew" phase for more information.
