@@ -34,6 +34,7 @@ import {
   applyGlobalRankingDimensionConstraint,
   buildExactTradePriceRangeRpcParams,
   buildGlobalRankingRpcParams,
+  globalRegionSourceCountryValues,
   formatGlobalRankingScopeNote,
   formatGenericResult,
   mergeCountryRows,
@@ -1226,6 +1227,31 @@ describe("Global — shares e recortes de direção", () => {
     });
     expect(formatGlobalRankingScopeNote(rpc.filters, rpc.params.p_rank_by)).toContain(
       "recalculada somente dentro do recorte país de origem = FRANÇA",
+    );
+  });
+
+  it("maps the Global regional country union to source aliases and labels its denominator", () => {
+    expect(globalRegionSourceCountryValues([
+      "BRASIL",
+      "PANAMÁ",
+      "COLÔMBIA",
+      "URUGUAI",
+    ])).toEqual(expect.arrayContaining([
+      "BRASIL",
+      "BRAZIL",
+      "PANAMA",
+      "PANAMÁ",
+      "COLOMBIA",
+      "COLÔMBIA",
+      "URUGUAI",
+      "URUGUAY",
+    ]));
+    expect(formatGlobalRankingScopeNote(
+      [{ dim: "pais_origem", val: "ESPANHA" }],
+      "value",
+      "Américas Central e do Sul",
+    )).toContain(
+      "região dos países importadores = Américas Central e do Sul",
     );
   });
 

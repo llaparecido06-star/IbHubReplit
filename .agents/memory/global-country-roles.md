@@ -31,6 +31,20 @@ filter is applied and explicitly label it as relative to that filtered
 denominator. Country matching must use the Global canonical country-name
 normalization because source rows mix languages.
 
+Regional requests over importing markets must be represented as one closed
+country union and aggregated together before ranking. They must not be modeled
+as independent OR ranking branches, because that creates one denominator per
+country instead of one denominator for the requested region.
+
+**Why:** Global has no physical continent column. A follow-up asking for Central
+and South America once inherited the prior Spanish-origin ranking but silently
+dropped the new region and repeated the worldwide result.
+
+**How to apply:** Resolve supported region wording deterministically to
+`pais_base` countries, preserve the previous origin/product/period filters, and
+force a scoped row aggregation. If a region cannot be resolved, clarify before
+querying and never charge for a repeated broader result.
+
 `IMP/EXP` is a scope selector, never a share dimension. In the app-facing
 Global context, importação maps to `IMP` and exportação maps to `EXP`.
 

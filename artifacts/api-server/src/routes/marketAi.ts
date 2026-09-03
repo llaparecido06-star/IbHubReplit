@@ -40,6 +40,7 @@ import {
 import { getBaseCoverage, buildBaseIntro, buildCoverageNote, translateIntro, detectLangFromText, BASE_PROFILE } from "../lib/marketAiBaseInfo.js";
 import { getMarketAiAccessStatus } from "../lib/marketAiAccess.js";
 import {
+  applyGlobalRegionalCountryScope,
   buildIntentInterpreterPrompt,
   buildValidatedToolArgsForEachDimension,
   enforceBrasilImportsBrandRankingIntent,
@@ -5199,12 +5200,51 @@ export function buildGlobalRankingRpcParams(
   return { dimension, topN, filters, params };
 }
 
+const GLOBAL_REGION_SOURCE_COUNTRY_ALIASES: Record<string, string[]> = {
+  BELIZE: ["BELIZE"],
+  "COSTA RICA": ["COSTA RICA"],
+  "EL SALVADOR": ["EL SALVADOR"],
+  GUATEMALA: ["GUATEMALA"],
+  HONDURAS: ["HONDURAS"],
+  NICARAGUA: ["NICARAGUA"],
+  PANAMA: ["PANAMA", "PANAMÁ"],
+  ARGENTINA: ["ARGENTINA"],
+  BOLIVIA: ["BOLIVIA", "BOLÍVIA"],
+  BRASIL: ["BRASIL", "BRAZIL"],
+  CHILE: ["CHILE"],
+  COLOMBIA: ["COLOMBIA", "COLÔMBIA"],
+  EQUADOR: ["EQUADOR", "ECUADOR"],
+  GUIANA: ["GUIANA", "GUYANA"],
+  "GUIANA FRANCESA": ["GUIANA FRANCESA", "FRENCH GUIANA"],
+  PARAGUAI: ["PARAGUAI", "PARAGUAY"],
+  PERU: ["PERU"],
+  SURINAME: ["SURINAME"],
+  URUGUAI: ["URUGUAI", "URUGUAY"],
+  VENEZUELA: ["VENEZUELA"],
+};
+
+function normalizedGlobalRegionCountry(value: unknown): string {
+  return stripAccents(normalizePaisOrigem(String(value ?? "")))
+    .toUpperCase()
+    .trim();
+}
+
+/** @internal exported for regional-scope regression tests. */
+export function globalRegionSourceCountryValues(countryScope: unknown): string[] {
+  if (!Array.isArray(countryScope)) return [];
+  return [...new Set(countryScope.flatMap(country => {
+    const normalized = normalizedGlobalRegionCountry(country);
+    return GLOBAL_REGION_SOURCE_COUNTRY_ALIASES[normalized] ?? [String(country).trim()];
+  }).filter(Boolean))];
+}
+
 /** Makes the filtered denominator explicit so synthesis cannot present it as worldwide share. */
 export function formatGlobalRankingScopeNote(
   filters: Array<{ dim: string; val: string }>,
   rankBy: unknown = "value",
+  countryScopeLabel?: string,
 ): string {
-  if (!filters.length) return "";
+  if (!filters.length && !countryScopeLabel) return "";
   const labels: Record<string, string> = {
     pais_base: "país importador",
     pais_origem: "país de origem",
@@ -5214,9 +5254,10 @@ export function formatGlobalRankingScopeNote(
   const metric = rankBy === "volume"
     ? "participação do volume (C9L)"
     : "participação do faturamento (valor FOB)";
-  const scope = filters
+  const scopeParts = filters
     .map(filter => `${labels[filter.dim] ?? filter.dim} = ${filter.val}`)
-    .join("; ");
+  if (countryScopeLabel) scopeParts.push(`região dos países importadores = ${countryScopeLabel}`);
+  const scope = scopeParts.join("; ");
   return `**Share do ranking: ${metric}, recalculada somente dentro do recorte ${scope}.**\n`;
 }
 
@@ -5267,6 +5308,11 @@ function globalMonthMatches(rawValue: unknown, minMonth: unknown, maxMonth: unkn
  */
 async function queryGlobalDirectRanking(args: any, filtros: SessionFiltros): Promise<string> {
   const { dimension, topN, filters, params } = buildGlobalRankingRpcParams(args, filtros);
+  const countryScope = Array.isArray(args.country_scope)
+    ? args.country_scope.map(normalizedGlobalRegionCountry).filter(Boolean)
+    : [];
+  const countryScopeSet = new Set(countryScope);
+  const countrySourceValues = globalRegionSourceCountryValues(args.country_scope);
   const entityColumn = GLOBAL_DIMENSION_COLUMNS[dimension];
   if (!entityColumn) return unsupportedToolFilterMsg([dimension]);
   // market_global has hundreds of thousands of source rows. An unscoped
@@ -5294,6 +5340,7 @@ async function queryGlobalDirectRanking(args: any, filtros: SessionFiltros): Pro
     if (params.p_ano != null) query = query.gte('"ANO"', params.p_ano);
     if (params.p_ano_fim != null) query = query.lte('"ANO"', params.p_ano_fim);
     if (params.p_direcao) query = query.eq('"IMP/EXP"', params.p_direcao);
+    if (countrySourceValues.length > 0) query = query.in('"país base"', countrySourceValues);
     for (const filter of filters) {
       const column = GLOBAL_DIMENSION_COLUMNS[filter.dim];
       if (!column) return unsupportedToolFilterMsg([filter.dim]);
@@ -5308,6 +5355,10 @@ async function queryGlobalDirectRanking(args: any, filtros: SessionFiltros): Pro
     const sourceRows = (data as any[] | null) ?? [];
     for (const row of sourceRows) {
       if (!globalMonthMatches(row["MÊS"], params.p_mes, params.p_mes_fim)) continue;
+      if (
+        countryScopeSet.size > 0
+        && !countryScopeSet.has(normalizedGlobalRegionCountry(row["país base"]))
+      ) continue;
       const matchesFilters = filters.every(filter => {
         const column = GLOBAL_DIMENSION_COLUMNS[filter.dim];
         if (!column) return false;
@@ -5369,12 +5420,15 @@ async function queryGlobalDirectRanking(args: any, filtros: SessionFiltros): Pro
   const priceHeading = args.preco_min_usd != null && args.preco_max_usd != null
     ? `**Faixa exata de preço FOB: US$ ${Number(args.preco_min_usd).toFixed(2)}–US$ ${Number(args.preco_max_usd).toFixed(2)}/C9L.**\n`
     : "";
-  const scopeNote = formatGlobalRankingScopeNote(filters, params.p_rank_by);
+  const scopeNote = formatGlobalRankingScopeNote(filters, params.p_rank_by, args.country_scope_label);
   return `${priceHeading}${scopeNote}**Ranking global — ${label}:**\n${formatGenericResult(rows, dimension, params.p_rank_by)}`;
 }
 
 async function queryGlobalRankings(args: any, filtros: SessionFiltros): Promise<string> {
   const { dimension, topN, filters, params } = buildGlobalRankingRpcParams(args, filtros);
+  if (Array.isArray(args.country_scope) && args.country_scope.length > 0) {
+    return queryGlobalDirectRanking({ ...args, dimension, top_n: topN, filters }, filtros);
+  }
   if (args.preco_min_usd != null || args.preco_max_usd != null) {
     return queryExactTradePriceRange(
       "market_global",
@@ -5400,7 +5454,7 @@ async function queryGlobalRankings(args: any, filtros: SessionFiltros): Promise<
     categoria_hts: "categorias HTS",
     codigo_hts: "códigos HTS",
   }[dimension] ?? dimension;
-  const scopeNote = formatGlobalRankingScopeNote(filters, params.p_rank_by);
+  const scopeNote = formatGlobalRankingScopeNote(filters, params.p_rank_by, args.country_scope_label);
   return `${scopeNote}**Ranking global — ${label}:**\n${formatGenericResult(rows, dimension, params.p_rank_by)}`;
 }
 
@@ -7235,6 +7289,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
               return;
             }
           }
+        }
+        if (tableName === "market_global") {
+          rawIntent = applyGlobalRegionalCountryScope(rawIntent, previousIntent, question);
         }
         rawMarketIntent = rawIntent;
 

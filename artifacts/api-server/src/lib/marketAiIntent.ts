@@ -33,6 +33,10 @@ export interface RawMarketQueryIntent {
   single_value?: boolean;
   /** Exact aggregate metric requested for a one-entity public scope. */
   metric?: "value" | "volume" | "both";
+  /** Server-owned Global importer-country union used for regional scopes. */
+  country_scope?: string[];
+  /** User-facing label for the server-owned regional scope. */
+  country_scope_label?: string;
 }
 
 export interface ValidatedRankingIntent {
@@ -56,6 +60,93 @@ export interface ValidatedRankingIntent {
   metric?: "value" | "volume" | "both";
   /** Rolling period anchored to the latest available source month. */
   rolling_months?: number;
+  /** Server-owned Global importer-country union used for regional scopes. */
+  country_scope?: string[];
+  /** User-facing label for the server-owned regional scope. */
+  country_scope_label?: string;
+}
+
+const GLOBAL_CENTRAL_AMERICA_COUNTRIES = [
+  "BELIZE",
+  "COSTA RICA",
+  "EL SALVADOR",
+  "GUATEMALA",
+  "HONDURAS",
+  "NICARAGUA",
+  "PANAMÁ",
+] as const;
+
+const GLOBAL_SOUTH_AMERICA_COUNTRIES = [
+  "ARGENTINA",
+  "BOLÍVIA",
+  "BRASIL",
+  "CHILE",
+  "COLÔMBIA",
+  "EQUADOR",
+  "GUIANA",
+  "GUIANA FRANCESA",
+  "PARAGUAI",
+  "PERU",
+  "SURINAME",
+  "URUGUAI",
+  "VENEZUELA",
+] as const;
+
+/**
+ * Converts explicit regional wording into a closed importer-country union.
+ * Global has no continent column, so leaving this to the model would either
+ * discard the criterion or incorrectly rerun the prior worldwide ranking.
+ */
+export function applyGlobalRegionalCountryScope(
+  raw: RawMarketQueryIntent,
+  previous: ValidatedRankingIntent | null,
+  question: string,
+): RawMarketQueryIntent {
+  const normalized = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+  const hasCentralAmerica = /\bamerica(?:s)?\s+central(?:es)?\b|\bcentral america\b|\bamerica central\b/.test(normalized);
+  const hasSouthAmerica = /\bamerica(?:s)?\s+(?:do\s+)?sul\b|\b(?:america(?:s)?\s+central(?:es)?\s+e\s+)?(?:do\s+)?sul\b|\bsouth america\b|\bamerica del sur\b|\bamerique du sud\b|\bamerica del sud\b/.test(normalized);
+  if (!hasCentralAmerica && !hasSouthAmerica) return raw;
+
+  const countries = [
+    ...(hasCentralAmerica ? GLOBAL_CENTRAL_AMERICA_COUNTRIES : []),
+    ...(hasSouthAmerica ? GLOBAL_SOUTH_AMERICA_COUNTRIES : []),
+  ];
+  const countryScope = [...new Set(countries)];
+  const countryScopeLabel = hasCentralAmerica && hasSouthAmerica
+    ? "Américas Central e do Sul"
+    : hasCentralAmerica
+      ? "América Central"
+      : "América do Sul";
+  const inheritedDimensions = previous?.dimensions?.length
+    ? previous.dimensions
+    : previous ? [previous.dimension] : [];
+  const rawDimensions = requestedDimensions(raw);
+  const dimensions = rawDimensions.length ? rawDimensions : inheritedDimensions;
+
+  return {
+    ...raw,
+    action: dimensions.length ? "ranking" : raw.action,
+    dimension: dimensions[0] ?? raw.dimension,
+    dimensions,
+    // `continente` is not a Global physical dimension. Replace any model
+    // approximation with the exact server-owned country union.
+    filters: (raw.filters ?? []).filter(filter =>
+      normalizeDim(filter?.dim, "market_global", "filter") !== "continente"
+      && normalizeDim(filter?.dim, "market_global", "filter") !== "pais_base",
+    ),
+    unsupported_filters: (raw.unsupported_filters ?? []).filter(filter =>
+      normalizeDim(filter, "market_global", "filter") !== "continente",
+    ),
+    country_scope: countryScope,
+    country_scope_label: countryScopeLabel,
+    follow_up: Boolean(previous) || raw.follow_up,
+    clear_filters: false,
+  };
 }
 
 /**
@@ -1224,6 +1315,12 @@ export function mergeMarketQueryIntentWithPrevious(
     top_n: effectiveRaw.top_n ?? previous.top_n,
     preco_min_usd: explicitPriceRange?.min ?? effectiveRaw.preco_min_usd ?? previous.preco_min_usd ?? null,
     preco_max_usd: explicitPriceRange?.max ?? effectiveRaw.preco_max_usd ?? previous.preco_max_usd ?? null,
+    country_scope: clearFilters
+      ? undefined
+      : effectiveRaw.country_scope ?? previous.country_scope,
+    country_scope_label: clearFilters
+      ? undefined
+      : effectiveRaw.country_scope_label ?? previous.country_scope_label,
   };
 }
 
@@ -2373,6 +2470,18 @@ export function validateMarketQueryIntent(
       unsupported_dimensions: unsupportedDimensions.length ? unsupportedDimensions : undefined,
       single_value: raw.single_value === true,
       metric: raw.metric === "both" || raw.metric === "volume" ? raw.metric : raw.metric === "value" ? "value" : undefined,
+      country_scope: tableName === "market_global"
+        && Array.isArray(raw.country_scope)
+        && raw.country_scope.length > 0
+        && raw.country_scope.length <= 40
+        && raw.country_scope.every(country => typeof country === "string" && country.trim())
+        ? [...new Set(raw.country_scope.map(country => country.trim()))]
+        : undefined,
+      country_scope_label: tableName === "market_global"
+        && typeof raw.country_scope_label === "string"
+        && raw.country_scope_label.trim()
+        ? raw.country_scope_label.trim()
+        : undefined,
     },
   };
 }
@@ -2396,6 +2505,8 @@ export function buildValidatedToolArgs(intent: ValidatedRankingIntent, tableName
     preco_min_usd: intent.preco_min_usd,
     preco_max_usd: intent.preco_max_usd,
     metric: intent.metric,
+    country_scope: intent.country_scope ? [...intent.country_scope] : undefined,
+    country_scope_label: intent.country_scope_label,
   };
 }
 
@@ -2460,6 +2571,9 @@ export function formatIntentConfirmation(intent: ValidatedRankingIntent, lang = 
   if (intent.or_filters?.length) {
     const orLabel = labels[intent.or_filters[0].dim] ?? intent.or_filters[0].dim;
     details.push(`${orLabel} = ${intent.or_filters.map(filter => filter.val).join(" OR ")}`);
+  }
+  if (intent.country_scope_label) {
+    details.push(`região dos países importadores = ${intent.country_scope_label}`);
   }
 
   const periodParts: string[] = [];

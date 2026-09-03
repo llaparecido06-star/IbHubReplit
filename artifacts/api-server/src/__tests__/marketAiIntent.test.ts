@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  applyGlobalRegionalCountryScope,
   buildIntentInterpreterPrompt,
   buildValidatedToolArgsForEachDimension,
   enforceBrasilImportsBrandRankingIntent,
@@ -1251,6 +1252,59 @@ describe("validateMarketQueryIntent", () => {
     expect(result.status).toBe("clarify");
     if (result.status !== "clarify") return;
     expect(result.message).toMatch(/não existe nesta base/i);
+  });
+
+  it("turns a Global Central + South America follow-up into one executable regional scope", () => {
+    const previous: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "pais_base",
+      dimensions: ["pais_base"],
+      filters: [{ dim: "pais_origem", val: "ESPANHA" }],
+      rank_by: "value",
+      top_n: 15,
+    };
+    const regional = applyGlobalRegionalCountryScope({
+      action: "ranking",
+      dimension: "pais_base",
+      dimensions: ["pais_base"],
+      filters: [],
+      rank_by: "value",
+      confidence: 1,
+      ambiguities: [],
+      unsupported_filters: ["continente"],
+      follow_up: true,
+    }, previous, "E se considerarmos somente as Américas Central e do Sul?");
+    const merged = mergeMarketQueryIntentWithPrevious(
+      regional,
+      previous,
+      "E se considerarmos somente as Américas Central e do Sul?",
+      "market_global",
+    );
+    const validation = validateMarketQueryIntent(merged, "market_global", "pt");
+
+    expect(validation.status).toBe("ready");
+    if (validation.status !== "ready") return;
+    expect(validation.intent.filters).toEqual([{ dim: "pais_origem", val: "ESPANHA" }]);
+    expect(validation.intent.country_scope_label).toBe("Américas Central e do Sul");
+    expect(validation.intent.country_scope).toEqual(expect.arrayContaining([
+      "PANAMÁ",
+      "BRASIL",
+      "ARGENTINA",
+      "CHILE",
+      "COLÔMBIA",
+      "PERU",
+    ]));
+    expect(validation.intent.country_scope).not.toContain("ALEMANHA");
+
+    const [toolArgs] = buildValidatedToolArgsForEachDimension(validation.intent, "market_global");
+    expect(toolArgs).toMatchObject({
+      dimension: "pais_base",
+      filters: [{ dim: "pais_origem", val: "ESPANHA" }],
+      country_scope_label: "Américas Central e do Sul",
+    });
+    expect(formatIntentConfirmation(validation.intent, "pt")).toMatch(
+      /região dos países importadores = Américas Central e do Sul/i,
+    );
   });
 
   it("preserves Argentina + Catena Zapata while ranking consumer labels", () => {
