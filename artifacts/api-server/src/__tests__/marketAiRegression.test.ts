@@ -96,6 +96,20 @@ describe("Brasil Imports country and distributor grounding", () => {
     });
   });
 
+  it("keeps Zona Sul as distributor in an explicit structured Brunello scope", () => {
+    expect(inferBrasilImportsWineRegionRankingIntent(
+      "Zona Sul Origem: Italia DOC: Brunello",
+    )).toMatchObject({
+      action: "ranking",
+      dimension: "rotulo",
+      filters: [
+        { dim: "pais_origem", val: "ITÁLIA" },
+        { dim: "doc", val: "BRUNELLO" },
+        { dim: "distribuidor", val: "ZONA SUL" },
+      ],
+    });
+  });
+
   it("bypasses stale aggregate RPCs whenever a physical DOC filter must be enforced", () => {
     expect(shouldUseBrasilImportsDirectDocRanking([
       { dim: "pais_origem", val: "ITÁLIA" },

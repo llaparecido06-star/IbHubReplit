@@ -1750,6 +1750,30 @@ export function inferBrasilImportsZonaSulDistributorIntent(question: string): Ra
   };
 }
 
+/** Adds Zona Sul as a distributor without discarding the validated prior scope. */
+export function inferBrasilImportsZonaSulFollowUpIntent(question: string): RawMarketQueryIntent | null {
+  const normalized = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim()
+    .replace(/[?.!]+$/g, "");
+  if (!/^(?:e\s+)?(?:do|da|de)\s+zona\s+sul$/.test(normalized)) return null;
+  return {
+    action: "ranking",
+    dimension: null,
+    filters: [{ dim: "distribuidor", val: "ZONA SUL" }],
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    clarification: null,
+    follow_up: true,
+    clear_filters: false,
+    clear_period: false,
+    remove_filter_dimensions: ["regiao"],
+  };
+}
+
 /**
  * "Portfolio Adega Alentejana" names a new company but does not say whether
  * the company is being requested as producer, distributor, or label scope.

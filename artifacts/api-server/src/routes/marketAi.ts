@@ -64,6 +64,7 @@ import {
   inferBrasilImportsAmbiguousPortfolioIntent,
   inferBrasilImportsPortfolioIntent,
   inferBrasilImportsZonaSulDistributorIntent,
+  inferBrasilImportsZonaSulFollowUpIntent,
   preservePendingBusinessEntityClarification,
   inferBrasilImportsSingleGeographyMetricIntent,
   inferBrasilImportsNcmRankingIntent,
@@ -1075,7 +1076,12 @@ export function inferBrasilImportsWineRegionRankingIntent(question: string): Raw
         : "rotulo";
   const explicitZonaSulDistributor = /\bimportad[oa]s?\s+pela\s+zona\s+sul\b/.test(normalizedQuestion)
     || /\b(?:supermercado|rede)\s+zona\s+sul\b/.test(normalizedQuestion)
-    || /\bzona\s+sul\s+importa\b/.test(normalizedQuestion);
+    || /\bzona\s+sul\s+importa\b/.test(normalizedQuestion)
+    || (
+      /\bzona\s+sul\b/.test(normalizedQuestion)
+      && /\borigem\b/.test(normalizedQuestion)
+      && /\bdoc\b/.test(normalizedQuestion)
+    );
 
   return {
     action: "ranking",
@@ -7547,6 +7553,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
               ?? (knownWineGeographyIntent?.filters?.some(filter => filter.dim === "distribuidor")
                 ? knownWineGeographyIntent
                 : null)
+              ?? inferBrasilImportsZonaSulFollowUpIntent(question)
               ?? inferBrasilImportsConfidentialRankingFollowUp(question, history)
               ?? preservePendingBusinessEntityClarification(previousAssistantContent, question)
               ?? inferBrasilImportsAmbiguousPortfolioIntent(question)

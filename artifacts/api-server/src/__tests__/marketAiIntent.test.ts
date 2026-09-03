@@ -13,6 +13,7 @@ import {
   inferDedicatedExportDestinationIntent,
   inferBrasilImportsPortfolioIntent,
   inferBrasilImportsZonaSulDistributorIntent,
+  inferBrasilImportsZonaSulFollowUpIntent,
   inferBrasilImportsAmbiguousPortfolioIntent,
   preservePendingBusinessEntityClarification,
   inferBrasilImportsSingleGeographyMetricIntent,
@@ -1587,6 +1588,42 @@ describe("validateMarketQueryIntent", () => {
       filters: [
         { dim: "distribuidor", val: "ZONA SUL" },
         { dim: "pais_origem", val: "ITÁLIA" },
+      ],
+    });
+  });
+
+  it("adds Zona Sul to the previous scope without dropping Italy or Brunello", () => {
+    const previous: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "rotulo",
+      dimensions: ["rotulo"],
+      filters: [
+        { dim: "pais_origem", val: "ITÁLIA" },
+        { dim: "doc", val: "BRUNELLO" },
+      ],
+      rank_by: "value",
+      top_n: 50,
+    };
+    const followUp = inferBrasilImportsZonaSulFollowUpIntent("E do Zona Sul?");
+    expect(followUp).toMatchObject({
+      action: "ranking",
+      dimension: null,
+      filters: [{ dim: "distribuidor", val: "ZONA SUL" }],
+      follow_up: true,
+      clear_filters: false,
+    });
+    expect(mergeMarketQueryIntentWithPrevious(
+      followUp!,
+      previous,
+      "E do Zona Sul?",
+      "market_brasil_imports",
+    )).toMatchObject({
+      dimension: "rotulo",
+      dimensions: ["rotulo"],
+      filters: [
+        { dim: "pais_origem", val: "ITÁLIA" },
+        { dim: "doc", val: "BRUNELLO" },
+        { dim: "distribuidor", val: "ZONA SUL" },
       ],
     });
   });
