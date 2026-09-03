@@ -286,10 +286,9 @@ describe("validateMarketQueryIntent", () => {
   });
 
   it("treats the volume imported from Marche in Italy as one filtered aggregate", () => {
-    const raw = inferBrasilImportsSingleGeographyMetricIntent(
-      "volume de vinhos importados da regiao de marche na italia",
-    );
-    expect(raw).toMatchObject({
+    const question = "volume de vinhos importados da regiao de marche na italia";
+    const inferred = inferBrasilImportsSingleGeographyMetricIntent(question);
+    expect(inferred).toMatchObject({
       action: "ranking",
       dimension: "regiao",
       dimensions: ["regiao"],
@@ -301,13 +300,30 @@ describe("validateMarketQueryIntent", () => {
         { dim: "pais_origem", val: "ITALIA" },
       ],
     });
-    expect(validateMarketQueryIntent(raw!, "market_brasil_imports")).toMatchObject({
+    const enriched = enforceBrasilImportsWineCategoryAndColorIntent(inferred!, question);
+    expect(enriched).toMatchObject({
+      metric: "volume",
+      unsupported_filters: [],
+      filters: [
+        { dim: "regiao", val: "MARCHE" },
+        { dim: "pais_origem", val: "ITALIA" },
+        { dim: "descricao_ncm", val: "VINHOS" },
+      ],
+    });
+    expect(validateMarketQueryIntent(enriched, "market_brasil_imports")).toMatchObject({
       status: "ready",
       intent: {
         dimension: "regiao",
         rank_by: "volume",
         top_n: 1,
         single_value: true,
+        metric: "volume",
+        unsupported_dimensions: undefined,
+        filters: [
+          { dim: "regiao", val: "MARCHE" },
+          { dim: "pais_origem", val: "ITALIA" },
+          { dim: "descricao_ncm", val: "VINHOS" },
+        ],
       },
     });
   });
