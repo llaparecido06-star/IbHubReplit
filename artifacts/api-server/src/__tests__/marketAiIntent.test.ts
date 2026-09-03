@@ -19,6 +19,7 @@ import {
   inferBrasilImportsKnownLabelDistributorIntent,
   inferBrasilImportsChileanProducerRankingIntent,
   inferBrasilImportsCompanyRankingIntent,
+  inferBrasilImportsPartnerProspectingIntent,
   inferBrasilImportsMultipleDistributorRankingIntent,
   inferBrasilImportsMultipleRankingIntent,
   inferBrasilImportsNcmRankingIntent,
@@ -343,6 +344,21 @@ describe("validateMarketQueryIntent", () => {
         top_n: 10,
       },
     });
+  });
+
+  it("does not treat a prospecting client as an imported producer filter", () => {
+    const question = "Quais os melhores importadores de vinhos no mercado brasileiro para apresentar para o produtor italiano Velenosi, que produz vinhos em Marche e Abruzzo. O ideal são importadoras de médio porte, com penetração nos principais mercados do Brasil, principalmente São Paulo, e volume de compra relevante";
+    const inferred = inferBrasilImportsPartnerProspectingIntent(question);
+
+    expect(inferred).toMatchObject({
+      action: "clarify",
+      clear_filters: true,
+      follow_up: false,
+    });
+    expect(inferred?.clarification).toContain("origem Itália e regiões Marche ou Abruzzo");
+    expect(inferred?.clarification).toContain("faça uma nova consulta");
+    expect(inferred?.clarification).toContain("Velenosi é o produtor prospectado");
+    expect(inferred?.filters).toBeUndefined();
   });
 
   it("leaves Chilean producer growth questions on the temporal path", () => {

@@ -27,6 +27,8 @@ O inverso também vale: se o servidor perguntou “produtores, distribuidores ou
 
 Um novo pedido de portfólio que nomeia outra empresa nunca herda a empresa do portfólio anterior. Se a redação não identifica com segurança o papel da nova empresa, limpe o recorte anterior e peça a dimensão; não repita os dados da empresa anterior.
 
+Em prospecção, a empresa apresentada como cliente (“importadores para apresentar ao produtor X”) não é filtro de transações já realizadas por X. Porte empresarial e penetração por estado, quando ausentes da base, precisam ser explicitados antes da consulta.
+
 Rankings por volume devem ordenar pelo volume do recorte e apresentar somente o market share de volume (%). A modalidade é válida também para empresas, produtores, rótulos e distribuidores; números absolutos de C9L continuam proibidos na resposta.
 
 Novas conversas da IA de Mercado devem começar com todos os produtos, representados por uma lista vazia de produtos. A segmentação por categoria, tipo ou produto passa a ser feita pela pergunta e validada pelo servidor, não pelo wizard de entrada.
@@ -59,9 +61,9 @@ Chablis e Petit Chablis são sub-regiões distintas. Nesta fonte, ambas chegam c
 
 A coluna física `SUBREGIAO` não é uma taxonomia geográfica limpa: em alguns países também contém estilos e uvas. Novas distinções só devem ser criadas quando a própria fonte colapsa duas denominações geográficas comprovadamente diferentes, não apenas por nomes que se contêm.
 
-**Why:** O modelo pode omitir filtros em follow-ups, RPCs genéricas podem ignorar chaves desconhecidas, um merge cego pode levar um recorte antigo para outro assunto ou combinar uma denominação com a dimensão errada, uma coluna ampla pode ocultar sub-regiões diferentes ou confundir geografia com estilo, e uma reformatação generativa pode mudar valores ou comparar um ano parcial com um ano completo. Todos produzem respostas plausíveis, porém incorretas.
+**Why:** O modelo pode omitir filtros em follow-ups, confundir o cliente prospectado com uma entidade já importada, RPCs genéricas podem ignorar chaves desconhecidas, um merge cego pode levar um recorte antigo para outro assunto ou combinar uma denominação com a dimensão errada, uma coluna ampla pode ocultar sub-regiões diferentes ou confundir geografia com estilo, e uma reformatação generativa pode mudar valores ou comparar um ano parcial com um ano completo. Todos produzem respostas plausíveis, porém incorretas.
 
-**How to apply:** Qualquer nova base, dimensão ou fluxo de ranking deve validar seu contrato contra a RPC real, rejeitar chaves não mapeadas e manter o merge de sessão server-side. Para agregações exatas, preserve os números e qualificadores de período emitidos pelo servidor; não os reescreva via modelo. Não mova o gate de créditos para antes do retorno de esclarecimento.
+**How to apply:** Qualquer nova base, dimensão ou fluxo de ranking deve validar seu contrato contra a RPC real, rejeitar chaves não mapeadas e manter o merge de sessão server-side. Separe destinatários comerciais dos filtros físicos e ofereça somente o recorte comprovável por origem, região e share/volume. Para agregações exatas, preserve os números e qualificadores de período emitidos pelo servidor; não os reescreva via modelo. Não mova o gate de créditos para antes do retorno de esclarecimento.
 
 ## Capacidade de filtros por base
 

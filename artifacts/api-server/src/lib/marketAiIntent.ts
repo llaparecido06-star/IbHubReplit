@@ -2202,6 +2202,38 @@ export function inferBrasilImportsCompanyRankingIntent(question: string): RawMar
   };
 }
 
+/**
+ * Prospecting language ("importers to present to producer X") names the client,
+ * not an already-imported producer filter. Medium size and local penetration
+ * are also unavailable dimensions, so confirm the executable scope first.
+ */
+export function inferBrasilImportsPartnerProspectingIntent(question: string): RawMarketQueryIntent | null {
+  const normalized = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  const asksImporters = /\b(?:importadores?|distribuidores?)\b/.test(normalized);
+  const prospectingProducer = /\b(?:para\s+apresentar|apresentar\s+para|para\s+representar|representar\s+o)\b[\s\S]*\bprodutor\b/.test(normalized);
+  const hasUnavailableCriteria =
+    /\b(?:medio\s+porte|porte\s+medio|penetracao|sao\s+paulo|principais\s+mercados)\b/.test(normalized);
+  if (!asksImporters || !prospectingProducer || !hasUnavailableCriteria) return null;
+
+  return {
+    action: "clarify",
+    clarification: [
+      "Posso ranquear distribuidores por participação no volume de vinhos italianos das regiões de Marche e Abruzzo.",
+      "A base não contém porte empresarial nem penetração específica em São Paulo, e Velenosi é o produtor prospectado — não um filtro de importações já realizadas.",
+      "Para executar apenas o recorte comprovável, faça uma nova consulta: “Quais são os principais distribuidores por participação no volume de vinhos com origem Itália e regiões Marche ou Abruzzo?”",
+    ].join(" "),
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    follow_up: false,
+    clear_filters: true,
+    clear_period: false,
+  };
+}
+
 const MONTH_NUMBERS: Record<string, number> = {
   jan: 1, janeiro: 1, fev: 2, fevereiro: 2, mar: 3, marco: 3, março: 3,
   abr: 4, abril: 4, mai: 5, maio: 5, jun: 6, junho: 6,
