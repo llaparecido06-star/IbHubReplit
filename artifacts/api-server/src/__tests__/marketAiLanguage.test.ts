@@ -29,6 +29,7 @@ import {
   buildSystemPromptRetail,
   buildGlobalSystemPrompt,
   buildDedicatedCountrySystemPrompt,
+  removeImplicitDedicatedImportMarketOrigin,
   buildSystemPrompt,
   applyBrasilImportsPriceRangeConstraints,
   applyTradePriceRangeConstraints,
@@ -1659,6 +1660,53 @@ describe("Mode 4 — buildDedicatedCountrySystemPrompt (EXP_/IMP_ tables)", () =
       });
     });
   }
+
+  it("does not turn the selected Mexican market into a country-of-origin filter", () => {
+    const repaired = removeImplicitDedicatedImportMarketOrigin(
+      {
+        action: "ranking",
+        dimension: "tipo",
+        dimensions: ["tipo"],
+        filters: [{ dim: "pais_origem", val: "MEXICO" }],
+        rank_by: "value",
+        confidence: 1,
+        ambiguities: [],
+        unsupported_filters: [],
+      },
+      "Quais tipos de vinhos são mais importados no México?",
+      "IMP_MEXICO",
+    );
+    expect(repaired.filters).toEqual([]);
+  });
+
+  it("preserves Mexico when the user explicitly requests Mexican-origin wine", () => {
+    const intent = {
+      action: "ranking" as const,
+      dimension: "tipo",
+      dimensions: ["tipo"],
+      filters: [{ dim: "pais_origem", val: "MEXICO" }],
+      rank_by: "value" as const,
+      confidence: 1,
+      ambiguities: [],
+      unsupported_filters: [],
+    };
+    expect(removeImplicitDedicatedImportMarketOrigin(
+      intent,
+      "Quais tipos de vinhos de origem mexicana são importados no México?",
+      "IMP_MEXICO",
+    ).filters).toEqual([{ dim: "pais_origem", val: "MEXICO" }]);
+  });
+
+  it("teaches dedicated import prompts that the selected country is the destination market", () => {
+    const prompt = buildDedicatedCountrySystemPrompt(
+      { pais: "México", direcao: "importacao" } as any,
+      "",
+      "IMP_MEXICO",
+      "pt",
+    );
+    expect(prompt).toContain("México é o mercado importador fixo desta base");
+    expect(prompt).toContain("não criam filtro pais_origem=MÉXICO");
+  });
 });
 
 // ── Mode 5: buildSystemPrompt (standard — Brasil imports and others) ──────────

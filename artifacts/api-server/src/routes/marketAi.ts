@@ -1427,6 +1427,12 @@ Não tenho dados de marca/rótulo individual."`,
   const sharedRulesPT = `
 REGRA FUNDAMENTAL — TOOL-FIRST: Nunca responda antes de chamar pelo menos uma ferramenta para perguntas analíticas. Proibido dizer "não encontrei" sem ter tentado a ferramenta.
 
+PAPÉIS DE PAÍS NA BASE SELECIONADA:
+• ${isExp
+    ? `${label} é o país exportador fixo desta base. Menções como “na exportação de ${label}” não criam filtro de país de destino.`
+    : `${label} é o mercado importador fixo desta base. Menções como “no ${label}”, “em ${label}” ou “importações ${label}” não criam filtro pais_origem=${label.toUpperCase()}.`}
+• ${geoDim} só pode ser filtrado quando o usuário nomear explicitamente ${isExp ? "um destino" : "uma origem ou país fornecedor"}; nunca converta o país-base em ${geoDim}.
+
 RESTRIÇÕES ABSOLUTAS:
 • NUNCA divulgue volumes ou valores FOB absolutos para empresas (importadores, exportadores, distribuidores, marcas/fornecedores individuais) — apenas share% e posição, nem resumido, nem estimado.
 • Para países, segmentos, tipos e demais dimensões agregadas: pode (e deve) citar volume e valor em formato resumido quando relevante ("USD 1.2M", "450K CX9L"). Não é necessário aguardar o usuário perguntar explicitamente.
@@ -1504,6 +1510,62 @@ FECHAMENTO OBRIGATÓRIO:
 IDIOMA: ${getLangInstruction(lang)}
 PAÍSES — VARIAÇÕES LINGUÍSTICAS: entenda qualquer variação de nome de país ('brazil'/'br' = Brasil, 'eua'/'usa'/'united states' = Estados Unidos, 'uk'/'inglaterra' = Reino Unido, 'germany' = Alemanha etc.). Nos filtros das ferramentas, passe o nome do país em PORTUGUÊS — o servidor adapta automaticamente para o idioma usado em cada base.
 ${sharedRulesPT}`;
+}
+
+const DEDICATED_IMPORT_MARKET_ALIASES: Record<string, string[]> = {
+  IMP_COLOMBIA: ["colombia", "colombiano", "colombiana", "colombianos", "colombianas"],
+  IMP_EQUADOR: ["equador", "ecuador", "equatoriano", "equatoriana", "equatorianos", "equatorianas"],
+  IMP_MEXICO: ["mexico", "mexicano", "mexicana", "mexicanos", "mexicanas"],
+  IMP_PANAMA: ["panama", "panamenho", "panamenha", "panamenhos", "panamenhas"],
+  IMP_PERU: ["peru", "peruano", "peruana", "peruanos", "peruanas"],
+  IMP_REPDOMINICANA: ["republica dominicana", "dominicano", "dominicana", "dominicanos", "dominicanas"],
+};
+
+/**
+ * The selected country in a dedicated import base is the fixed destination
+ * market. Remove a model-generated origin equal to that market unless the user
+ * explicitly describes products as originating there.
+ */
+export function removeImplicitDedicatedImportMarketOrigin(
+  intent: RawMarketQueryIntent,
+  question: string,
+  tableName: string,
+): RawMarketQueryIntent {
+  const aliases = DEDICATED_IMPORT_MARKET_ALIASES[tableName];
+  if (!aliases) return intent;
+  const normalize = (value: unknown) => stripAccents(String(value ?? ""))
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+  const normalizedQuestion = ` ${normalize(question)} `;
+  const mentionedAliases = aliases.filter(alias =>
+    normalizedQuestion.includes(` ${normalize(alias)} `),
+  );
+  if (!mentionedAliases.length) return intent;
+
+  const explicitOrigin = mentionedAliases.some(alias => {
+    const token = normalize(alias).replace(/\s+/g, "\\s+");
+    return new RegExp(
+      `(?:origem|procedente|procedentes|proveniente|provenientes|vindo|vindos|vinda|vindas|exportado|exportados|exportada|exportadas|fornecedor|fornecedores)\\s+(?:do|da|de|dos|das)?\\s*${token}(?:$|\\s)`
+      + `|(?:vinho|vinhos|produto|produtos)\\s+${token}(?:$|\\s)`
+      + `|${token}\\s+(?:de\\s+origem|como\\s+origem|fornecedor|fornecedores|exportador|exportadores)(?:$|\\s)`,
+    ).test(normalizedQuestion.trim());
+  });
+  if (explicitOrigin) return intent;
+
+  const isMarketCountryValue = (value: unknown) => {
+    const normalizedValue = normalize(value);
+    return aliases.some(alias => normalize(alias) === normalizedValue);
+  };
+  const isMarketOriginFilter = (filter: { dim?: unknown; val?: unknown }) =>
+    normalize(filter.dim).replace(/\s+/g, "_") === "pais_origem"
+    && isMarketCountryValue(filter.val);
+  const filters = (intent.filters ?? []).filter(filter => !isMarketOriginFilter(filter));
+  const orFilters = (intent.or_filters ?? []).filter(filter => !isMarketOriginFilter(filter));
+  if (filters.length === (intent.filters ?? []).length && orFilters.length === (intent.or_filters ?? []).length) {
+    return intent;
+  }
+  return { ...intent, filters, or_filters: orFilters };
 }
 
 /** @internal exported for unit tests only */
@@ -7253,6 +7315,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           }
         }
         rawIntent = normalizeStructuredPeriodFilters(rawIntent);
+        rawIntent = removeImplicitDedicatedImportMarketOrigin(rawIntent, question, tableName);
         if (tableName === "EXP_ARGENTINA") {
           rawIntent = enforceExportArgentinaTypeQuestionFilter(rawIntent, question);
         }
