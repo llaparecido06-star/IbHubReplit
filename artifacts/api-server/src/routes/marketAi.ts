@@ -2520,6 +2520,22 @@ export function isRetailMarginQuestion(question: string): boolean {
     && /\b(?:importa[cç][aã]o|importado|fob|custo)\b/i.test(question);
 }
 
+/**
+ * Retail has country, type, brand and product text, but no trusted region/DOC
+ * dimension. Never silently replace Provence with France or a price segment.
+ */
+export function inferRetailUnsupportedRegionClarification(question: string): string | null {
+  const normalized = stripAccents(question).toLowerCase();
+  if (!/\bprovence\b/.test(normalized) || !/\b(?:rose|roses)\b/.test(normalized)) {
+    return null;
+  }
+  return [
+    "A base Retail não possui uma dimensão confiável de região, DOC ou denominação, então não consigo garantir quais vinhos são de Provence.",
+    "Posso consultar as principais marcas de rosé com país de origem França, ou procurar produtos cuja descrição contenha “Provence” — são critérios diferentes.",
+    "Qual opção você prefere?",
+  ].join(" ");
+}
+
 export function retailMarginUnavailableMsg(): string {
   return "⚠️ **Não é possível calcular uma margem real com segurança nesta base.** "
     + "O Retail informa o preço médio de aquisição pelo varejista, não o preço final ao consumidor. "
@@ -6899,6 +6915,22 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     let toolReturnedData = false; // true only when ≥1 tool returned real data (not failures/empty)
     const groundedToolResults: string[] = [];
     let finalSessionId  = session_id ?? null;
+
+    const retailRegionClarification = filtros.direcao === "retail"
+      ? inferRetailUnsupportedRegionClarification(question)
+      : null;
+    if (retailRegionClarification) {
+      finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+      await saveMessages(finalSessionId, persistedQuestion, retailRegionClarification);
+      res.json({
+        answer: retailRegionClarification,
+        suggestions: [],
+        session_id: finalSessionId,
+        credits_remaining: credits.credits_remaining,
+        credits_total: credits.credits_total,
+      });
+      return;
+    }
 
     // Modos sem a etapa estruturada de intenção continuam exigindo saldo antes
     // de qualquer geração/resposta paga.

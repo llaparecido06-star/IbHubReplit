@@ -66,6 +66,7 @@ import {
   logicalBrasilImportsSubregion,
   normalizeRetailBrandAlias,
   inferRetailNamedBrandPriceQuery,
+  inferRetailUnsupportedRegionClarification,
   matchesRetailBrandName,
   normalizeBrasilImportsLabelAlias,
   normalizeGeoValue,
@@ -806,6 +807,17 @@ describe("Mode 2 — buildSystemPromptRetail (Brasil Retail)", () => {
     }
     expect(isRetailRankableEntity("Vinícola Aurora")).toBe(true);
     expect(isRetailRankableEntity("VINHO OUTROS")).toBe(true);
+  });
+
+  it.each([
+    "Quais são as 20 marcas de rosé de provence mais vendidas no Brasil?",
+    "Qual é o preço médio dos vinhos rosé de provence e seu marketshare no mercado de vinho rosé total?",
+  ])("clarifies unsupported Provence geography instead of changing the Retail dimension: %s", question => {
+    const message = inferRetailUnsupportedRegionClarification(question);
+    expect(message).toMatch(/não possui.*região, DOC ou denominação/i);
+    expect(message).toMatch(/país de origem França/i);
+    expect(message).toMatch(/descrição contenha “Provence”/i);
+    expect(message).not.toMatch(/segmento/i);
   });
 
   it("excludes only implausibly cheap imported fine wines from Retail calculations", () => {
