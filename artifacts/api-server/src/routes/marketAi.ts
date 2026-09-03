@@ -502,6 +502,18 @@ function buildSessionTitle(filtros: SessionFiltros, createdAt?: string): string 
 
 const UNSUPPORTED_MARKET_SUGGESTION_RE = /\b(?:safras?|vintages?|melhores?\s+vinhos?|recomend(?:e|acao|ações)|caracter[ií]sticas?|notas?\s+de\s+degusta[cç][aã]o|degusta[cç][aã]o|aromas?|sabores?|harmoniza[cç][aã]o|terroir|vinifica[cç][aã]o|hist[oó]ria\s+do\s+vinho|qualidade\s+(?:do|dos|das)\s+vinhos?)\b/i;
 
+function suggestionMentionsUnavailableDimension(suggestion: string, tableName?: string): boolean {
+  if (!tableName) return false;
+  const supported = new Set(getSupportedIntentDimensions(tableName));
+  const asksForBrandOrLabel = /\b(?:marca(?:s)?|brand(?:s)?|r[oó]tulo(?:s)?|label(?:s)?)\b/i.test(suggestion);
+  if (!asksForBrandOrLabel) return false;
+
+  // Do not expose a chip that the selected base cannot execute. In particular,
+  // Argentina exports have no reliable brand/label dimension; allowing this
+  // suggestion would reopen the false "Outros = 100%" path.
+  return !supported.has("marca") && !supported.has("rotulo");
+}
+
 function stripSuggestionBlockFromAnswer(text: string): string {
   const lines = text.split("\n");
   const start = lines.findIndex(line => /💡?\s*explore\s+(?:tamb[eé]m|también|also|aussi|anche)/i.test(line));
@@ -553,7 +565,10 @@ export function extractSuggestions(
       else inSuggestBlock = false; // texto normal → bloco acabou
     }
   }
-  const executable = suggestions.filter(suggestion => !UNSUPPORTED_MARKET_SUGGESTION_RE.test(suggestion));
+  const executable = suggestions.filter(suggestion =>
+    !UNSUPPORTED_MARKET_SUGGESTION_RE.test(suggestion)
+    && !suggestionMentionsUnavailableDimension(suggestion, tableName)
+  );
   const fallback = tableName === "market_brasil_imports"
     ? brasilImportsFollowUpSuggestions(intent)
     : [];

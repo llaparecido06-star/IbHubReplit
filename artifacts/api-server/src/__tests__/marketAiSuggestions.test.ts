@@ -29,4 +29,18 @@ describe("market AI suggestions", () => {
       "Quais são os principais distribuidores neste mesmo recorte?",
     ]);
   });
+
+  it("removes brand and label suggestions from Argentina exports", () => {
+    const answer = `Resposta baseada na consulta.
+
+💡 Explore também:
+1. Quais as top marcas exportadas pela Argentina?
+2. Quais os principais destinos do vinho argentino?
+3. Quais os principais tipos de vinho exportados?`;
+
+    expect(extractSuggestions(answer, "EXP_ARGENTINA")).toEqual([
+      "Quais os principais destinos do vinho argentino?",
+      "Quais os principais tipos de vinho exportados?",
+    ]);
+  });
 });
