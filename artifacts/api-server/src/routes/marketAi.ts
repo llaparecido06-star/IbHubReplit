@@ -6910,7 +6910,11 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           interpretMarketQuery(question, history, "market_global", userLang),
         ]);
         previousGlobalIntent = loadedPreviousIntent;
-        globalRawIntent = normalizeStructuredPeriodFilters(interpretedIntent);
+        globalRawIntent = applyGlobalRegionalCountryScope(
+          normalizeStructuredPeriodFilters(interpretedIntent),
+          previousGlobalIntent,
+          question,
+        );
         const mergedIntent = mergeMarketQueryIntentWithPrevious(
           globalRawIntent,
           previousGlobalIntent,

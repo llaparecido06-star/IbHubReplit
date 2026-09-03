@@ -108,8 +108,8 @@ export function applyGlobalRegionalCountryScope(
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
-  const hasCentralAmerica = /\bamerica(?:s)?\s+central(?:es)?\b|\bcentral america\b|\bamerica central\b/.test(normalized);
-  const hasSouthAmerica = /\bamerica(?:s)?\s+(?:do\s+)?sul\b|\b(?:america(?:s)?\s+central(?:es)?\s+e\s+)?(?:do\s+)?sul\b|\bsouth america\b|\bamerica del sur\b|\bamerique du sud\b|\bamerica del sud\b/.test(normalized);
+  const hasCentralAmerica = /\bamerica(?:s)?\s+centra(?:l|is)\b|\bcentral america\b|\bamerica central\b/.test(normalized);
+  const hasSouthAmerica = /\bamerica(?:s)?\s+(?:do\s+)?sul\b|\b(?:america(?:s)?\s+centra(?:l|is)\s+e\s+)?(?:do\s+)?sul\b|\bsouth america\b|\bamerica del sur\b|\bamerique du sud\b|\bamerica del sud\b/.test(normalized);
   if (!hasCentralAmerica && !hasSouthAmerica) return raw;
 
   const countries = [

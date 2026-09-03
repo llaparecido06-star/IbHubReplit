@@ -1273,11 +1273,11 @@ describe("validateMarketQueryIntent", () => {
       ambiguities: [],
       unsupported_filters: ["continente"],
       follow_up: true,
-    }, previous, "E se considerarmos somente as Américas Central e do Sul?");
+    }, previous, "E se considerarmos somente as americas centrais e do sul");
     const merged = mergeMarketQueryIntentWithPrevious(
       regional,
       previous,
-      "E se considerarmos somente as Américas Central e do Sul?",
+      "E se considerarmos somente as americas centrais e do sul",
       "market_global",
     );
     const validation = validateMarketQueryIntent(merged, "market_global", "pt");
