@@ -623,8 +623,13 @@ function requestedRankingLimit(question: string | undefined, fallback: unknown):
   const explicit = question?.match(
     /\b(?:top\s*)?(\d{1,2})\s+(?:principais?\s+|maiores?\s+)?(?:produtores?|exportadores?|importadores?|distribuidores?|empresas?|marcas?|r[oó]tulos?|vinhos?|pa[ií]ses?|regi[oõ]es?|docs?|tipos?|uvas?)\b/i,
   )?.[1];
-  const value = explicit == null ? Number(fallback) : Number(explicit);
+  const value = explicit == null ? 15 : Number(explicit);
   return Math.min(Math.max(Number.isInteger(value) && value > 0 ? value : 15, 1), 50);
+}
+
+function hasExplicitRankingLimit(question: string | undefined): boolean {
+  return /\b(?:top\s*)?\d{1,2}\s+(?:principais?\s+|maiores?\s+)?(?:produtores?|exportadores?|importadores?|distribuidores?|empresas?|marcas?|r[oó]tulos?|vinhos?|pa[ií]ses?|regi[oõ]es?|docs?|tipos?|uvas?)\b/i
+    .test(String(question ?? ""));
 }
 
 const MAX_ROLLING_MONTHS = 120;
@@ -1009,7 +1014,7 @@ export function inferBrasilImportsRegionListingIntent(question: string): RawMark
     dimension,
     filters,
     rank_by: "value",
-    top_n: 50,
+    top_n: 15,
     confidence: 1,
     ambiguities: [],
     unsupported_filters: [],
@@ -3067,7 +3072,10 @@ async function dispatchTool(
         if (!data || (data as any[]).length === 0) return emptyResultMsg();
         const rows0 = tableName === "market_global" && /pais/i.test(String(requestedDim))
           ? mergeCountryRows(data as any[]) : (data as any[]);
-        return formatGenericResult(rows0, requestedDim, "value");
+        return formatGenericResult(rows0, requestedDim, "value", {
+          limit: Number(toolArgs.top_n) || 15,
+          showMoreLabelsHint: !hasExplicitRankingLimit(sourceQuestion),
+        });
       }
 
       // Fallback for tables without a dedicated filtered RPC (market_global, wine_imports)
@@ -3213,7 +3221,10 @@ async function dispatchTool(
         const resolvedDim = String(toolArgs.dimension ?? (params as any).p_dimension ?? "");
         let rows0 = tableName === "market_global" && /pais/i.test(resolvedDim)
           ? mergeCountryRows(data as any[]) : (data as any[]);
-        return formatGenericResult(rows0, resolvedDim, toolArgs.rank_by);
+        return formatGenericResult(rows0, resolvedDim, toolArgs.rank_by, {
+          limit: Number(toolArgs.top_n) || 15,
+          showMoreLabelsHint: !hasExplicitRankingLimit(sourceQuestion),
+        });
       }
       // Brasil standard: direct query
       return await queryFilteredData(tableName, toolArgs as any, filtros);
@@ -6272,7 +6283,12 @@ function formatBrasilImportsContinent(value: string): string {
 }
 
 /** @internal exported for formatter contract tests. */
-export function formatGenericResult(rows: any[], dimension: string, rankBy: unknown = "value"): string {
+export function formatGenericResult(
+  rows: any[],
+  dimension: string,
+  rankBy: unknown = "value",
+  options: { limit?: number; showMoreLabelsHint?: boolean } = {},
+): string {
   if (!rows.length) return emptyResultMsg();
   const isVolumeRanking = /^(?:volume|cx9l|vol)$/i.test(String(rankBy));
   const shareLabel = isVolumeRanking
@@ -6310,7 +6326,8 @@ export function formatGenericResult(rows: any[], dimension: string, rankBy: unkn
     return emptyResultMsg();
   }
 
-  const lines = validRows.slice(0, 50).map((r: any, i: number) => {
+  const limit = Math.min(Math.max(Number(options.limit) || 50, 1), 50);
+  const lines = validRows.slice(0, limit).map((r: any, i: number) => {
     // Nome da entidade: coluna "entity" quando existir; senão a primeira coluna
     // que não é métrica/rank (RPCs dedicadas retornam rank primeiro!).
     const nameKey = nameKeyOf(r);
@@ -6337,7 +6354,7 @@ export function formatGenericResult(rows: any[], dimension: string, rankBy: unkn
     const extras = [labeledShare, price].filter(Boolean).join(" | ");
     return `${i + 1}. ${main}${extras ? ` — ${extras}` : ""}`;
   });
-  const shown = Math.min(validRows.length, 50);
+  const shown = Math.min(validRows.length, limit);
   // Se a maioria das linhas não tem nome, a dimensão não está preenchida na base
   if (unlabeled >= Math.ceil(shown / 2)) {
     return `⚠️ A dimensão "${dimension}" não está preenchida para metade ou mais dos registros retornados — os nomes reais não estão disponíveis. As posições sem nome aparecem como registros sem especificação; nenhum nome foi estimado.\n**Denominador: total ${shareLabel} no recorte consultado.**\n${lines.join("\n")}`;
@@ -6345,7 +6362,12 @@ export function formatGenericResult(rows: any[], dimension: string, rankBy: unkn
   const note = unlabeled > 0
     ? `\n(Posições "Outros" = registros sem especificação na base — não invente nomes para elas.)`
     : "";
-  return `**${dimension} — participação ${shareLabel}:**\n**Denominador: total ${shareLabel} no recorte consultado.**\n${lines.join("\n")}${note}`;
+  const moreLabelsHint = options.showMoreLabelsHint
+    && dimension === "rotulo"
+    && validRows.length >= limit
+    ? "\n\nHá mais rótulos disponíveis neste recorte. Se quiser, peça para ver mais."
+    : "";
+  return `**${dimension} — participação ${shareLabel}:**\n**Denominador: total ${shareLabel} no recorte consultado.**\n${lines.join("\n")}${note}${moreLabelsHint}`;
 }
 
 // Returns true when every entity in an RPC result is a purely-numeric customs

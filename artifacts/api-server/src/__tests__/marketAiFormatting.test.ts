@@ -94,6 +94,38 @@ describe("market AI ranking metric labels", () => {
     expect(result).toContain("30. Produtor 30");
   });
 
+  it("limits an unspecified label ranking to 15 and offers more labels", () => {
+    const result = formatGenericResult(
+      Array.from({ length: 20 }, (_, index) => ({
+        entity: `Rótulo ${index + 1}`,
+        share_pct: 20 - index,
+      })),
+      "rotulo",
+      "value",
+      { limit: 15, showMoreLabelsHint: true },
+    );
+
+    expect(result).toContain("15. Rótulo 15");
+    expect(result).not.toContain("16. Rótulo 16");
+    expect(result).toContain("Há mais rótulos disponíveis neste recorte");
+  });
+
+  it("does not add the more-labels message when the user requested an explicit top", () => {
+    const result = formatGenericResult(
+      Array.from({ length: 20 }, (_, index) => ({
+        entity: `Rótulo ${index + 1}`,
+        share_pct: 20 - index,
+      })),
+      "rotulo",
+      "value",
+      { limit: 10, showMoreLabelsHint: false },
+    );
+
+    expect(result).toContain("10. Rótulo 10");
+    expect(result).not.toContain("11. Rótulo 11");
+    expect(result).not.toContain("Há mais rótulos disponíveis");
+  });
+
   it("extracts the requested entity from a position follow-up", () => {
     expect(inferBrasilImportsPositionEntity('Qual a posição de "quinta do Castro"?'))
       .toBe("quinta do Castro");

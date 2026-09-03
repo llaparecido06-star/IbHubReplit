@@ -1739,7 +1739,7 @@ export function inferBrasilImportsZonaSulDistributorIntent(question: string): Ra
     dimensions: [dimension],
     filters,
     rank_by: "value",
-    top_n: 50,
+    top_n: 15,
     confidence: 1,
     ambiguities: [],
     unsupported_filters: [],
