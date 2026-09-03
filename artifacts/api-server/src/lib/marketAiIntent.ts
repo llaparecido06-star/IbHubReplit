@@ -668,7 +668,7 @@ function requestedDimensions(raw: RawMarketQueryIntent): string[] {
  */
 export function extractBrasilImportsDistributorNames(question: string): string[] {
   const match = question.match(
-    /\b(?:(?:trabalham|trabalha|trabalhar)\s+com|(?:distribu[ií]d[ao]s?|representad[ao]s?)\s+por|(?:work|works|working)\s+with|(?:distributed|represented)\s+by|(?:trabajan?|trabajar)\s+con|(?:distribuid[ao]s?|representad[ao]s?)\s+por|(?:travaillent?|travailler)\s+avec|(?:distribu[eé]s?|repr[eé]sent[eé]s?)\s+par|(?:lavorano?|lavorare)\s+con|(?:distribuit[ei]|rappresentat[ei])\s+da)\s+(.+?)(?=\s+(?:em|no|na|in|en|nel|nella)\s+20\d{2}\b|\s+(?:por|em|by|par|per)\s+(?:valor|value|volume|faturamento|revenue|FOB|c9l|cx9l)\b|[?.!]|$)/i,
+    /\b(?:(?:trabalham|trabalha|trabalhar)\s+com|(?:distribu[ií]d[ao]s?|representad[ao]s?)\s+por|(?:work|works|working)\s+with|(?:distributed|represented)\s+by|(?:trabajan?|trabajar)\s+con|(?:distribuid[ao]s?|representad[ao]s?)\s+por|(?:travaillent?|travailler)\s+avec|(?:distribu[eé]s?|repr[eé]sent[eé]s?)\s+par|(?:lavorano?|lavorare)\s+con|(?:distribuit[ei]|rappresentat[ei])\s+da)\s*(?:[:\-]\s*)?(.+?)(?=\s+(?:em|no|na|in|en|nel|nella)\s+20\d{2}\b|\s+(?:por|em|by|par|per)\s+(?:valor|value|volume|faturamento|revenue|FOB|c9l|cx9l)\b|[?.!]|$)/i,
   );
   if (!match) return [];
 
@@ -697,6 +697,24 @@ export function inferBrasilImportsMultipleDistributorRankingIntent(
     .toLowerCase();
   const asksProducerRanking = /\b(?:vinicolas?|vinicoles?|bodegas?|produtores?|fabricantes?|wineries|producers?|winemakers?|domaines?|producteurs?|cantine|produttori?)\b/.test(normalized);
   if (!asksProducerRanking) return null;
+
+  const asksConfidentialAbsoluteMetrics =
+    /\b(?:volume\s*(?:c9l|cx9l)|faturamento\s*(?:fob|us\$)|valor\s*fob|fob\s*us\$)\b/.test(normalized);
+  if (asksConfidentialAbsoluteMetrics) {
+    return {
+      action: "clarify",
+      clarification: [
+        "Os totais absolutos de volume C9L e faturamento FOB por vinícola, produtor ou distribuidor são confidenciais nesta base.",
+        "Posso mostrar, sem consumir este crédito, o ranking das vinícolas chilenas por participação percentual de volume ou de faturamento para cada distribuidor informado.",
+      ].join(" "),
+      confidence: 1,
+      ambiguities: [],
+      unsupported_filters: [],
+      follow_up: false,
+      clear_filters: true,
+      clear_period: false,
+    };
+  }
 
   const yearMatch = question.match(/\b(20\d{2})\b/);
   const topMatch = normalized.match(/\btop\s*(\d{1,2})\b/);

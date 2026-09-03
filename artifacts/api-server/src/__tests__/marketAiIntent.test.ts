@@ -169,6 +169,21 @@ describe("validateMarketQueryIntent", () => {
     });
   });
 
+  it("clarifies confidential absolute totals instead of replacing them with distributor rankings", () => {
+    const result = inferBrasilImportsMultipleDistributorRankingIntent(
+      "Qual volume C9L e faturamento FOB US$ no acumulado de 2026 das vinícolas chilenas que trabalham com: World Wine/La Pastina, Casaflora/Porto a Porto, Cantu, Grand Cru, Zaffari e Angeloni?",
+    );
+
+    expect(result).toMatchObject({
+      action: "clarify",
+      clear_filters: true,
+      follow_up: false,
+    });
+    expect(result?.clarification).toMatch(/totais absolutos.*confidenciais/i);
+    expect(result?.clarification).toMatch(/participação percentual/i);
+    expect(result?.or_filters).toBeUndefined();
+  });
+
   it.each([
     ["en", "Which Chilean wineries work with World Wine/La Pastina, Cantu and Angeloni in 2024 by volume?"],
     ["es", "¿Qué bodegas chilenas trabajan con World Wine/La Pastina, Cantu y Angeloni en 2024 por volumen?"],
