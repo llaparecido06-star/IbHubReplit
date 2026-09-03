@@ -235,6 +235,43 @@ describe("validateMarketQueryIntent", () => {
     )).toBe(true);
   });
 
+  it("builds value and volume rankings independently for every distributor", () => {
+    const validation = validateMarketQueryIntent({
+      action: "ranking",
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: [{ dim: "pais_origem", val: "CHILE" }],
+      or_filters: [
+        { dim: "distribuidor", val: "World Wine" },
+        { dim: "distribuidor", val: "Cantu" },
+      ],
+      rank_by: "value",
+      rank_metrics: ["value", "volume"],
+      ano: 2026,
+      confidence: 1,
+      ambiguities: [],
+      unsupported_filters: [],
+    }, "market_brasil_imports");
+    expect(validation.status).toBe("ready");
+    if (validation.status !== "ready") return;
+
+    const calls = buildValidatedToolArgsForEachDimension(
+      validation.intent,
+      "market_brasil_imports",
+    );
+    expect(calls.map(call => ({
+      distributor: (call.filters as Array<{ dim: string; val: string }>)
+        .find(filter => filter.dim === "distribuidor")?.val,
+      rankBy: call.rank_by,
+      year: call.ano,
+    }))).toEqual([
+      { distributor: "World Wine", rankBy: "value", year: 2026 },
+      { distributor: "World Wine", rankBy: "volume", year: 2026 },
+      { distributor: "Cantu", rankBy: "value", year: 2026 },
+      { distributor: "Cantu", rankBy: "volume", year: 2026 },
+    ]);
+  });
+
   it("keeps all distributor OR branches when a follow-up changes only the period", () => {
     const initial = validateMarketQueryIntent({
       ...inferBrasilImportsMultipleDistributorRankingIntent(

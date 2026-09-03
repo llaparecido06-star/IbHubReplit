@@ -15,6 +15,8 @@ export interface RawMarketQueryIntent {
   /** Alternative values for one filter dimension; each value is queried separately. */
   or_filters?: MarketIntentFilter[];
   rank_by?: "value" | "volume";
+  /** Multiple ranking metrics explicitly requested for the same scope. */
+  rank_metrics?: Array<"value" | "volume">;
   ano?: number | null;
   mes?: number | null;
   mes_fim?: number | null;
@@ -48,6 +50,8 @@ export interface ValidatedRankingIntent {
   /** Alternative values for one filter dimension, executed as separate OR blocks. */
   or_filters?: MarketIntentFilter[];
   rank_by: "value" | "volume";
+  /** Multiple ranking metrics executed as independent result blocks. */
+  rank_metrics?: Array<"value" | "volume">;
   ano?: number;
   mes?: number;
   mes_fim?: number;
@@ -2606,6 +2610,9 @@ export function validateMarketQueryIntent(
       filters,
       or_filters: orFilters.length ? orFilters : undefined,
       rank_by: rankBy,
+      rank_metrics: Array.isArray(raw.rank_metrics)
+        ? [...new Set(raw.rank_metrics.filter(metric => metric === "value" || metric === "volume"))]
+        : undefined,
       ano: validInt(raw.ano, 2000, 2100),
       mes,
       mes_fim: mesFim,
@@ -2671,8 +2678,15 @@ export function buildValidatedToolArgsForEachDimension(
     }))
     : [intent];
   return branches.flatMap(branch =>
-    previousDimensions(branch).map(dimension =>
-      buildValidatedToolArgs({ ...branch, dimension, dimensions: [dimension] }, tableName),
+    previousDimensions(branch).flatMap(dimension =>
+      (branch.rank_metrics?.length ? branch.rank_metrics : [branch.rank_by]).map(rankBy =>
+        buildValidatedToolArgs({
+          ...branch,
+          dimension,
+          dimensions: [dimension],
+          rank_by: rankBy,
+        }, tableName),
+      ),
     ),
   );
 }

@@ -29,6 +29,7 @@ import {
   formatGenericResult,
   formatMarketEvolutionGrowthLine,
   inferBrasilImportsWineRegionRankingIntent,
+  inferBrasilImportsConfidentialRankingFollowUp,
   interpretMarketQueryWithCompletion,
   marketDataToolChoice,
   mergeValidatedTimeSeriesScope,
@@ -163,6 +164,27 @@ describe("Brasil Imports country and distributor grounding", () => {
         filter.dim === "pais_origem"
       )
     )).toBe(true);
+  });
+
+  it("resumes the confidential totals clarification as value and volume rankings", () => {
+    const original = "Qual volume C9L e faturamento FOB US$ no acumulado de 2026 das vinícolas chilenas que trabalham com: World Wine/La Pastina, Casaflora/Porto a Porto, Cantu, Grand Cru, Zaffari e Angeloni?";
+    const clarification = "Os totais absolutos de volume C9L e faturamento FOB por vinícola, produtor ou distribuidor são confidenciais nesta base. Posso mostrar o ranking por participação percentual.";
+    const resumed = inferBrasilImportsConfidentialRankingFollowUp(
+      "Pode ser o ranking por valor e por volume",
+      [
+        { role: "user", content: original },
+        { role: "assistant", content: clarification },
+      ],
+    );
+
+    expect(resumed).toMatchObject({
+      action: "ranking",
+      filters: [{ dim: "pais_origem", val: "CHILE" }],
+      rank_metrics: ["value", "volume"],
+      ano: 2026,
+      follow_up: true,
+    });
+    expect(resumed?.or_filters).toHaveLength(8);
   });
 
   it.each([

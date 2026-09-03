@@ -59,6 +59,7 @@ import {
   inferBrasilImportsImporterRankingIntent,
   inferBrasilImportsKnownLabelDistributorIntent,
   inferBrasilImportsMultipleDistributorRankingIntent,
+  extractBrasilImportsDistributorNames,
   inferBrasilImportsMultipleRankingIntent,
   inferBrasilImportsAmbiguousPortfolioIntent,
   inferBrasilImportsPortfolioIntent,
@@ -874,6 +875,84 @@ export function attachExplicitBrasilImportsCountryToToolArgs(
     return toolArgs;
   }
   return { ...toolArgs, filters: repairedFilters };
+}
+
+/**
+ * Resumes a confidential absolute-metric request when the user accepts the
+ * offered percentage rankings. The original question remains the source of
+ * truth for country, year, and every distributor name.
+ */
+export function inferBrasilImportsConfidentialRankingFollowUp(
+  question: string,
+  history: OpenAI.Chat.ChatCompletionMessageParam[],
+): RawMarketQueryIntent | null {
+  const normalized = stripAccents(question).toLowerCase();
+  const asksForRanking = /\branking\b/.test(normalized);
+  const recentUserText = history
+    .filter(message => message.role === "user" && typeof message.content === "string")
+    .slice(-2)
+    .map(message => String(message.content))
+    .join(" ");
+  const metricText = `${recentUserText} ${question}`;
+  const wantsValue = /\b(?:valor|faturamento|fob)\b/i.test(metricText);
+  const wantsVolume = /\b(?:volume|c9l|cx9l)\b/i.test(metricText);
+  if (!asksForRanking || (!wantsValue && !wantsVolume)) return null;
+
+  let confidentialAssistantIndex = -1;
+  for (let index = history.length - 1; index >= 0; index--) {
+    const message = history[index];
+    if (
+      message.role === "assistant"
+      && typeof message.content === "string"
+      && /totais absolutos de volume c9l e faturamento fob.*confidenciais/i.test(
+        stripAccents(String(message.content)).toLowerCase(),
+      )
+    ) {
+      confidentialAssistantIndex = index;
+      break;
+    }
+  }
+  if (confidentialAssistantIndex < 0) return null;
+
+  const originalQuestion = history
+    .slice(0, confidentialAssistantIndex)
+    .reverse()
+    .find(message => message.role === "user" && typeof message.content === "string")
+    ?.content;
+  if (typeof originalQuestion !== "string") return null;
+  const distributors = extractBrasilImportsDistributorNames(originalQuestion);
+  if (distributors.length < 2) return null;
+
+  const originalNormalized = stripAccents(originalQuestion).toLowerCase();
+  const countryFilter = /\bchilen(?:o|a|os|as)\b/.test(originalNormalized)
+    ? [{ dim: "pais_origem", val: "CHILE" }]
+    : [];
+  const year = Number(originalQuestion.match(/\b(20\d{2})\b/)?.[1]);
+  const rankMetrics: Array<"value" | "volume"> = [
+    ...(wantsValue ? ["value" as const] : []),
+    ...(wantsVolume ? ["volume" as const] : []),
+  ];
+
+  return {
+    action: "ranking",
+    dimension: "produtor",
+    dimensions: ["produtor"],
+    filters: countryFilter,
+    or_filters: distributors.map(val => ({ dim: "distribuidor", val })),
+    rank_by: rankMetrics[0] ?? "value",
+    rank_metrics: rankMetrics,
+    ano: Number.isInteger(year) ? year : null,
+    mes: null,
+    mes_fim: null,
+    top_n: 15,
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    clarification: null,
+    follow_up: true,
+    clear_filters: true,
+    clear_period: false,
+  };
 }
 
 /** Identifies each grounded result block when the query is scoped by distributor. */
@@ -7288,7 +7367,8 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             ? lastAssistantMessage.content
             : null;
           const deterministicBrasilImportsIntent = tableName === "market_brasil_imports"
-            ? preservePendingBusinessEntityClarification(previousAssistantContent, question)
+            ? inferBrasilImportsConfidentialRankingFollowUp(question, history)
+              ?? preservePendingBusinessEntityClarification(previousAssistantContent, question)
               ?? inferBrasilImportsAmbiguousPortfolioIntent(question)
               ?? inferBrasilImportsPartnerProspectingIntent(question)
               ?? producerAveragePriceIntent
@@ -7742,7 +7822,10 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           const scopeLabel = tableName === "market_brasil_imports"
             ? formatBrasilImportsDistributorScope(exactArgs)
             : "";
-          return `## ${index + 1}. ${dimension}\n${scopeLabel}${result}`;
+          const metricLabel = exactIntent.rank_metrics?.length
+            ? exactArgs.rank_by === "volume" ? "por volume" : "por valor"
+            : "";
+          return `## ${index + 1}. ${dimension}${metricLabel ? ` — ${metricLabel}` : ""}\n${scopeLabel}${result}`;
         }))).join("\n\n");
       usedTools = true;
       toolReturnedData = denominationYearSeries || singlePublicAggregate
