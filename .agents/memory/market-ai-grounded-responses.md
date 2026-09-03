@@ -27,6 +27,12 @@ Perguntas de vínculo (origem, produtor, rótulo e distribuidor) devem ser trans
 
 **How to apply:** extraia papéis de origem e destino antes de anexar filtros de geografia, preserve períodos explicitamente pedidos e deixe o agregado da base revelar todos os vínculos encontrados, inclusive conflitos.
 
+Indicadores agregados de país ou categoria nunca sustentam recomendações nominais de parceiros. Para classificar importadores, distribuidores ou produtores, cada critério pedido — porte, geografia, volume, relacionamento — precisa de evidência própria na base selecionada.
+
+**Why:** baixa concentração de um país pode descrever o mercado, mas não prova que uma empresa tenha porte médio, presença em São Paulo ou capacidade de compra relevante.
+
+**How to apply:** se o modo selecionado não tiver dados estruturados por empresa, responda com a limitação e indique a base capaz de consultar os critérios disponíveis; não complete com estratégia genérica ou fontes externas.
+
 Para evoluções filtradas, o formato padrão deve manter a leitura comparativa completa: recorte validado, evolução por período, denominador do share, preço médio, variações de share em pontos percentuais, maiores ganhos e perdas e detalhamento por entidade. Em distribuidor, produtor, marca e rótulo, omita totais absolutos, crescimento de FOB/volume e volume por entidade, preservando share e preço.
 
 **Why:** esse formato permite analisar tendência e posicionamento sem transformar uma consulta confidencial em uma resposta vaga ou expor métricas absolutas protegidas.

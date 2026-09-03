@@ -23,6 +23,8 @@ import {
   resolveUserLang,
   buildSystemPrompt360,
   buildIdeal360SystemMessage,
+  isIdeal360PartnerRecommendationQuestion,
+  ideal360PartnerRecommendationUnavailableMsg,
   selectGroundedMarketAnswer,
   buildSystemPromptRetail,
   buildGlobalSystemPrompt,
@@ -722,6 +724,20 @@ describe("Mode 1 — buildSystemPrompt360 (Ideal 360°)", () => {
     const prompt = buildIdeal360SystemMessage("Documento de teste: uvas e regiões.", "pt");
     expect(prompt).toContain("CONTEXTO DOS DOCUMENTOS:");
     expect(prompt).toContain("Documento de teste: uvas e regiões.");
+  });
+
+  it("does not turn country-level context into importer recommendations", () => {
+    const question = "Quais os melhores importadores de vinhos no mercado brasileiro para apresentar para o produtor italiano Velenosi, com penetração em São Paulo e volume relevante?";
+    expect(isIdeal360PartnerRecommendationQuestion(question)).toBe(true);
+
+    const answer = ideal360PartnerRecommendationUnavailableMsg();
+    expect(answer).toContain("Brasil → Importação");
+    expect(answer).toContain("não comprova porte empresarial nem presença específica em São Paulo");
+    expect(answer).not.toContain("Infelizmente");
+
+    const prompt = buildSystemPrompt360("pt");
+    expect(prompt).toContain("Nunca transforme indicadores agregados de país ou categoria em recomendação");
+    expect(prompt).toContain("não complete a resposta com tendências genéricas");
   });
 });
 

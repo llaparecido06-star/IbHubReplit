@@ -1747,7 +1747,32 @@ IDIOMA: ${getLangInstruction(lang)}
 
 Responda às perguntas usando EXCLUSIVAMENTE as informações dos documentos fornecidos no contexto.
 Se a informação não estiver nos documentos, diga claramente que não encontrou nos materiais disponíveis.
+Nunca transforme indicadores agregados de país ou categoria em recomendação de uma empresa específica.
+Só recomende ou classifique importadores, distribuidores, produtores ou parceiros quando os documentos trouxerem explicitamente os nomes e evidências para TODOS os critérios pedidos.
+Porte, penetração geográfica, presença em São Paulo e volume de compra são critérios distintos. Não presuma nenhum deles a partir de concentração de mercado, origem italiana ou variedade de portfólio.
+Se faltarem evidências, não complete a resposta com tendências genéricas, hipóteses, estratégia comercial, feiras, associações, consultorias ou fontes externas.
+Para rankings estruturados de distribuidores/importadores do Brasil, oriente o usuário a selecionar Brasil → Importação. Informe também quais critérios solicitados continuam indisponíveis nessa base, sem inventar substitutos.
+Não use “infelizmente”.
 Seja preciso, cite partes relevantes e mantenha um tom profissional e consultivo.`;
+}
+
+/** Questions that ask Ideal 360° to choose operating partners require structured company data. */
+export function isIdeal360PartnerRecommendationQuestion(question: string): boolean {
+  const normalized = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  const namesPartner = /\b(?:importadores?|distribuidores?|parceiros?)\b/.test(normalized);
+  const asksSelection = /\b(?:melhores?|recomend(?:ar|e|acao|acoes)|indic(?:ar|e|acao|acoes)|ideal|adequad[oa]s?|apresentar\s+para)\b/.test(normalized);
+  return namesPartner && asksSelection;
+}
+
+export function ideal360PartnerRecommendationUnavailableMsg(): string {
+  return [
+    "O modo Ideal 360° não possui dados estruturados para recomendar importadores específicos por porte, penetração geográfica ou volume de compra. Um indicador agregado sobre a Itália não comprova que uma empresa seja adequada para representar a Velenosi.",
+    "",
+    "Para uma análise baseada em dados reais, selecione **Brasil → Importação** e pergunte: “Quais são os principais distribuidores por participação no volume de vinhos italianos das regiões de Marche e Abruzzo?”. Essa base pode ordenar distribuidores pelo recorte comercial disponível, mas não comprova porte empresarial nem presença específica em São Paulo.",
+  ].join("\n");
 }
 
 /** @internal exported to guarantee the retrieved Ideal 360 documents reach the model. */
@@ -6732,6 +6757,20 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     // MODO IDEAL 360°
     // ════════════════════════════════════════════════════════════════════════
     if (filtros.direcao === "ideal360") {
+      if (isIdeal360PartnerRecommendationQuestion(question)) {
+        const msg = ideal360PartnerRecommendationUnavailableMsg();
+        finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+        await saveMessages(finalSessionId, question, msg);
+        res.json({
+          answer: msg,
+          suggestions: [],
+          session_id: finalSessionId,
+          credits_remaining: credits.credits_remaining,
+          credits_total: credits.credits_total,
+        });
+        return;
+      }
+
       // Semantic search on knowledge chunks
       let context = "";
       try {
