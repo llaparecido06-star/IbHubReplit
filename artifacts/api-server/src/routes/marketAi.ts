@@ -386,7 +386,7 @@ export function canDisplayAbsoluteMetricsForScope(
 export function requiresExactAbsoluteMetrics(args: { metric?: unknown; growth?: unknown }, sourceQuestion?: string): boolean {
   return args.metric === "value" || args.metric === "volume" || args.metric === "both"
     || Boolean(args.growth)
-    || /\b(?:valor(?:es)?|fob|cif|volume(?:s)?|quantidade|quanto\s+foi\s+(?:importado|exportado)|crescimento|cresceu|crescer|caiu|tend[eê]ncia|evolu[cç][aã]o|evoluiu|aumentou|diminuiu|varia[cç][aã]o|ano\s+a\s+ano|yoy|year[-\s]?over[-\s]?year)\b/i.test(sourceQuestion ?? "");
+    || /\b(?:valor(?:es)?|fob|cif|volume(?:s)?|quantidade|quanto\s+foi\s+(?:importado|exportado)|crescimento|cresceu|crescer|caiu|aumentou|diminuiu|ano\s+a\s+ano|yoy|year[-\s]?over[-\s]?year)\b/i.test(sourceQuestion ?? "");
 }
 
 /** Public regional evolution questions are executable exact-total series, not confidential entity lookups. */
@@ -7608,11 +7608,23 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
                   ? {
                     ...toolArgs,
                     dimension: temporalTargetDimension,
-                    ...(forceValidatedTemporalContinuation ? { metric: "both", growth: true } : {}),
+                    ...(forceValidatedTemporalContinuation
+                      ? {
+                        metric: canDisplayAbsoluteMetricsForDimension(temporalTargetDimension) ? "both" : "share",
+                        growth: false,
+                      }
+                      : {}),
                   }
                   : {
                     ...toolArgs,
-                    ...(forceValidatedTemporalContinuation ? { metric: "both", growth: true } : {}),
+                  ...(forceValidatedTemporalContinuation
+                    ? {
+                      metric: canDisplayAbsoluteMetricsForDimension(
+                        normalizeDimForTable(String(toolArgs.dimension ?? toolArgs.dim ?? ""), tableName),
+                      ) ? "both" : "share",
+                      growth: false,
+                    }
+                    : {}),
                   },
                 temporalContinuationIntent,
                 tableName,

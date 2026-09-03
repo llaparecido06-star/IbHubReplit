@@ -512,6 +512,10 @@ describe("totais exatos e crescimento", () => {
     expect(requiresExactAbsoluteMetrics({ growth: true })).toBe(true);
     expect(requiresExactAbsoluteMetrics({}, "Qual foi o crescimento anual?")).toBe(true);
     expect(requiresExactAbsoluteMetrics({ metric: "share" }, "Mostre o share anual.")).toBe(false);
+    expect(requiresExactAbsoluteMetrics(
+      { metric: "share", growth: false },
+      "Evolução dos últimos anos de cada rótulo exportado",
+    )).toBe(false);
   });
 
   it("rejects an absolute market total constrained by a confidential dimension", () => {
