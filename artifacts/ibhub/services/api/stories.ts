@@ -6,6 +6,30 @@ import { getSessionSafe, refreshAccessToken, fetchCommentProfilesForIds, fetchCo
 import type { AppStory, StoryGroup } from "./types";
 import type { Group } from "./groups";
 
+async function storyAuthenticatedFetch(
+  path: string,
+  init: RequestInit,
+  timeoutMs: number,
+): Promise<Response> {
+  const initialToken = (await getSessionSafe()).data.session?.access_token ?? await refreshAccessToken();
+  if (!initialToken) throw new Error("Sessão expirada");
+
+  const makeRequest = (token: string) => guardedFetch(path, {
+    ...init,
+    headers: {
+      ...(init.headers ?? {}),
+      Authorization: `Bearer ${token}`,
+    },
+  }, timeoutMs);
+
+  let response = await makeRequest(initialToken);
+  if (response.status === 401) {
+    const refreshedToken = await refreshAccessToken(initialToken);
+    if (refreshedToken) response = await makeRequest(refreshedToken);
+  }
+  return response;
+}
+
 // ─── STORIES ─────────────────────────────────────────────────────────────────
 
 export async function fetchActiveStories(): Promise<AppStory[]> {
@@ -145,9 +169,6 @@ export async function uploadStoryImage(userId: string, uri: string): Promise<str
   let compressed = uri;
   try {
     compressed = await compressPostImage(uri);
-    const token = (await getSessionSafe()).data.session?.access_token ?? await refreshAccessToken();
-    if (!token) return null;
-
     let fileBase64: string;
     if (Platform.OS === "web") {
       const bytes = new Uint8Array(await (await fetch(compressed)).arrayBuffer());
@@ -162,9 +183,9 @@ export async function uploadStoryImage(userId: string, uri: string): Promise<str
       });
     }
 
-    const response = await guardedFetch(`${API_URL}/uploads/story-image`, {
+    const response = await storyAuthenticatedFetch(`${API_URL}/uploads/story-image`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         fileBase64,
         fileName: `${userId}_${Date.now()}.jpg`,
@@ -217,9 +238,6 @@ export async function uploadStoryVideo(userId: string, uri: string): Promise<str
   try {
     const ext = uri.split(".").pop()?.split("?")[0]?.toLowerCase() ?? "mp4";
     const mimeType = ext === "mov" ? "video/quicktime" : `video/${ext}`;
-    const token = (await getSessionSafe()).data.session?.access_token ?? await refreshAccessToken();
-    if (!token) return null;
-
     let localUri = uri;
     if (Platform.OS !== "web" && (uri.startsWith("content://") || uri.startsWith("ph://"))) {
       localUri = `${(FileSystem as any).cacheDirectory}tmp_story_${Date.now()}.${ext}`;
@@ -234,9 +252,8 @@ export async function uploadStoryVideo(userId: string, uri: string): Promise<str
       formData.append("file", { uri: localUri, name: `story.${ext}`, type: mimeType } as any);
     }
 
-    const response = await guardedFetch(`${API_URL}/uploads/story-video`, {
+    const response = await storyAuthenticatedFetch(`${API_URL}/uploads/story-video`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${token}` },
       body: formData,
     }, VIDEO_UPLOAD_FETCH_TIMEOUT_MS);
     if (!response.ok) {
@@ -258,11 +275,9 @@ async function publishStoryRows(options: {
   companyPageId?: string | null;
   videoDurationMs?: number;
 }): Promise<AppStory[]> {
-  const token = (await getSessionSafe()).data.session?.access_token ?? await refreshAccessToken();
-  if (!token) return [];
-  const response = await guardedFetch(`${API_URL}/stories`, {
+  const response = await storyAuthenticatedFetch(`${API_URL}/stories`, {
     method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(options),
   }, UPLOAD_FETCH_TIMEOUT_MS);
   if (!response.ok) {
