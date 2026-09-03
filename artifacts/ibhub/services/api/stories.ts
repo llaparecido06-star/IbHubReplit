@@ -1,5 +1,8 @@
 import { supabase } from "@/context/AuthContext";
-import { getSessionSafe, fetchCommentProfilesForIds, fetchCompanyPagesForIds, API_URL, guardedFetch } from "./_shared";
+import * as FileSystem from "expo-file-system/legacy";
+import { Platform } from "react-native";
+import { compressPostImage } from "@/utils/compressImage";
+import { getSessionSafe, refreshAccessToken, fetchCommentProfilesForIds, fetchCompanyPagesForIds, API_URL, guardedFetch, UPLOAD_FETCH_TIMEOUT_MS, VIDEO_UPLOAD_FETCH_TIMEOUT_MS } from "./_shared";
 import type { AppStory, StoryGroup } from "./types";
 import type { Group } from "./groups";
 
@@ -139,25 +142,47 @@ export async function fetchStoryViewers(storyId: string): Promise<{ id: string; 
 }
 
 export async function uploadStoryImage(userId: string, uri: string): Promise<string | null> {
+  let compressed = uri;
   try {
-    const ext = uri.split(".").pop()?.split("?")[0] ?? "jpg";
-    const fileName = `${userId}/${Date.now()}.${ext}`;
+    compressed = await compressPostImage(uri);
+    const token = (await getSessionSafe()).data.session?.access_token ?? await refreshAccessToken();
+    if (!token) return null;
 
-    const response = await fetch(uri);
-    const arrayBuffer = await response.arrayBuffer();
-    const bytes = new Uint8Array(arrayBuffer);
+    let fileBase64: string;
+    if (Platform.OS === "web") {
+      const bytes = new Uint8Array(await (await fetch(compressed)).arrayBuffer());
+      let binary = "";
+      for (let i = 0; i < bytes.length; i += 0x8000) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      }
+      fileBase64 = btoa(binary);
+    } else {
+      fileBase64 = await FileSystem.readAsStringAsync(compressed, {
+        encoding: FileSystem.EncodingType.Base64,
+      });
+    }
 
-    const { data, error } = await supabase.storage
-      .from("stories")
-      .upload(fileName, bytes, { contentType: `image/${ext === "jpg" ? "jpeg" : ext}`, upsert: true });
-
-    if (error) { console.error("uploadStoryImage:", error); return null; }
-
-    const { data: urlData } = supabase.storage.from("stories").getPublicUrl(data.path);
-    return urlData.publicUrl;
+    const response = await guardedFetch(`${API_URL}/uploads/story-image`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        fileBase64,
+        fileName: `${userId}_${Date.now()}.jpg`,
+        mimeType: "image/jpeg",
+      }),
+    }, UPLOAD_FETCH_TIMEOUT_MS);
+    if (!response.ok) {
+      console.error("uploadStoryImage API:", response.status, await response.text().catch(() => ""));
+      return null;
+    }
+    return ((await response.json()) as { url?: string }).url ?? null;
   } catch (e) {
     console.error("uploadStoryImage:", e);
     return null;
+  } finally {
+    if (Platform.OS !== "web" && compressed !== uri) {
+      FileSystem.deleteAsync(compressed, { idempotent: true }).catch(() => {});
+    }
   }
 }
 
@@ -191,21 +216,61 @@ function buildVideoUrlWithPartInfo(baseUrl: string, startTime: number, endTime: 
 export async function uploadStoryVideo(userId: string, uri: string): Promise<string | null> {
   try {
     const ext = uri.split(".").pop()?.split("?")[0]?.toLowerCase() ?? "mp4";
-    const fileName = `${userId}/video_${Date.now()}.${ext}`;
-    const response = await fetch(uri);
-    const arrayBuffer = await response.arrayBuffer();
-    const bytes = new Uint8Array(arrayBuffer);
     const mimeType = ext === "mov" ? "video/quicktime" : `video/${ext}`;
-    const { data, error } = await supabase.storage
-      .from("stories")
-      .upload(fileName, bytes, { contentType: mimeType, upsert: true });
-    if (error) { console.error("uploadStoryVideo:", error); return null; }
-    const { data: urlData } = supabase.storage.from("stories").getPublicUrl(data.path);
-    return urlData.publicUrl;
+    const token = (await getSessionSafe()).data.session?.access_token ?? await refreshAccessToken();
+    if (!token) return null;
+
+    let localUri = uri;
+    if (Platform.OS !== "web" && (uri.startsWith("content://") || uri.startsWith("ph://"))) {
+      localUri = `${(FileSystem as any).cacheDirectory}tmp_story_${Date.now()}.${ext}`;
+      await FileSystem.copyAsync({ from: uri, to: localUri });
+    }
+    const formData = new FormData();
+    formData.append("userId", userId);
+    formData.append("mimeType", mimeType);
+    if (Platform.OS === "web") {
+      formData.append("file", await (await fetch(localUri)).blob(), `story.${ext}`);
+    } else {
+      formData.append("file", { uri: localUri, name: `story.${ext}`, type: mimeType } as any);
+    }
+
+    const response = await guardedFetch(`${API_URL}/uploads/story-video`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: formData,
+    }, VIDEO_UPLOAD_FETCH_TIMEOUT_MS);
+    if (!response.ok) {
+      console.error("uploadStoryVideo API:", response.status, await response.text().catch(() => ""));
+      return null;
+    }
+    return ((await response.json()) as { url?: string }).url ?? null;
   } catch (e) {
     console.error("uploadStoryVideo:", e);
     return null;
   }
+}
+
+async function publishStoryRows(options: {
+  text?: string;
+  imageUrl?: string | null;
+  videoUrl?: string | null;
+  taggedUsers?: string[];
+  companyPageId?: string | null;
+  videoDurationMs?: number;
+}): Promise<AppStory[]> {
+  const token = (await getSessionSafe()).data.session?.access_token ?? await refreshAccessToken();
+  if (!token) return [];
+  const response = await guardedFetch(`${API_URL}/stories`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify(options),
+  }, UPLOAD_FETCH_TIMEOUT_MS);
+  if (!response.ok) {
+    console.error("publishStoryRows API:", response.status, await response.text().catch(() => ""));
+    return [];
+  }
+  const json = await response.json() as { stories?: AppStory[] };
+  return json.stories ?? [];
 }
 
 export async function createStory(
@@ -232,28 +297,18 @@ export async function createStory(
       }
     }
 
-    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-    const insertPayload: any = {
-      user_id: userId,
-      text: options.text ?? null,
-      image_url: imageUrl,
-      video_url: videoUrl,
-      tagged_users: options.taggedUsers ?? [],
-      expires_at: expiresAt,
-    };
-    if (options.companyPageId) insertPayload.company_page_id = options.companyPageId;
+    const [data] = await publishStoryRows({
+      text: options.text,
+      imageUrl,
+      videoUrl,
+      taggedUsers: options.taggedUsers,
+      companyPageId: options.companyPageId,
+    });
+    if (!data) return null;
 
-    const { data, error } = await supabase
-      .from("stories")
-      .insert(insertPayload)
-      .select("id, user_id, company_page_id, image_url, video_url, text, tagged_users, created_at, expires_at")
-      .single();
-
-    if (error) { console.error("createStory:", error); return null; }
-
-    const storyId = (data as any).id;
-    const csUserId = (data as any).user_id;
-    const csCompanyId = (data as any).company_page_id;
+    const storyId = data.id;
+    const csUserId = data.user_id;
+    const csCompanyId = data.company_page_id;
     const [csProfileMap, csCompanyMap] = await Promise.all([
       fetchCommentProfilesForIds([csUserId]),
       csCompanyId ? fetchCompanyPagesForIds([csCompanyId]) : Promise.resolve(new Map()),
@@ -286,7 +341,7 @@ export async function createStory(
     }
 
     return {
-      ...(data as any),
+      ...data,
       author: csProfileMap.get(csUserId) ?? null,
       company_page: csCompanyId ? (csCompanyMap.get(csCompanyId) ?? null) : null,
     } as unknown as AppStory;
@@ -310,31 +365,15 @@ export async function createVideoStoryParts(
     const videoUrl = await uploadStoryVideo(userId, options.videoUri);
     if (!videoUrl) { console.error("createVideoStoryParts: upload failed"); return false; }
 
-    const totalDurationSec = Math.ceil(options.videoDurationMs / 1000);
-    const segmentSec = 60;
-    const totalParts = Math.ceil(totalDurationSec / segmentSec);
-    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
     const taggedIds: string[] = (options.taggedUsers ?? []).filter(id => id !== userId);
-
-    const inserts: any[] = [];
-    for (let i = 0; i < totalParts; i++) {
-      const startTime = i * segmentSec;
-      const endTime = Math.min((i + 1) * segmentSec, totalDurationSec);
-      const partUrl = buildVideoUrlWithPartInfo(videoUrl, startTime, endTime, i + 1, totalParts);
-      const payload: any = {
-        user_id: userId,
-        text: options.text ?? null,
-        image_url: null,
-        video_url: partUrl,
-        tagged_users: options.taggedUsers ?? [],
-        expires_at: expiresAt,
-      };
-      if (options.companyPageId) payload.company_page_id = options.companyPageId;
-      inserts.push(payload);
-    }
-
-    const { data, error } = await supabase.from("stories").insert(inserts).select("id, user_id");
-    if (error) { console.error("createVideoStoryParts:", error); return false; }
+    const data = await publishStoryRows({
+      text: options.text,
+      videoUrl,
+      taggedUsers: options.taggedUsers,
+      companyPageId: options.companyPageId,
+      videoDurationMs: options.videoDurationMs,
+    });
+    if (data.length === 0) return false;
 
     if (taggedIds.length > 0 && data && (data as any[]).length > 0) {
       const firstId = (data as any[])[0].id;

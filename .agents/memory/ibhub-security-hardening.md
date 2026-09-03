@@ -22,12 +22,12 @@ The `respond` endpoint uses `supabaseAdmin` for the `conversation_participants` 
 
 **Why:** Direct anon-key writes bypass server-side audit, rate limiting, and the supabaseAdmin requirement for certain RLS-protected tables.
 
-## Post media uploads → authenticated API
-Post images selected on mobile must be uploaded through an authenticated API endpoint, not directly from the Supabase client. If any selected image fails to upload, publishing must fail closed instead of silently creating a text-only post.
+## Social media uploads and publishing → authenticated API
+Post and Story/Momento media selected on mobile must be uploaded through authenticated API endpoints, not directly from the Supabase client. Their parent records must also be created by the authenticated API. If any selected media fails to upload, publishing must fail closed instead of silently creating incomplete content.
 
-**Why:** Native file URIs, delayed mobile sessions, and Storage RLS timing can make direct client uploads fail intermittently; silently dropping failed media misrepresents the user's post.
+**Why:** Native file URIs, delayed mobile sessions, token refreshes, and Storage/table RLS timing can make direct client uploads or inserts fail intermittently. Server-owned writes derive identity from the bearer token and expose actionable failures.
 
-**How to apply:** For new social-media upload flows, resolve ownership from the bearer token on the server, validate file bytes and size there, and require every selected attachment to return a durable URL before creating the parent record.
+**How to apply:** For social-media publishing flows, resolve ownership from the bearer token on the server, validate file bytes and size there, authorize company-page publishing server-side, and require every attachment to return a durable URL before creating the parent record.
 
 ## Global auth gate in app.ts
 Added `app.use("/api", requireBearerToken)` before the main router, with an explicit skip-list:
