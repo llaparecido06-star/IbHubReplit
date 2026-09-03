@@ -67,6 +67,7 @@ import {
   normalizeRetailBrandAlias,
   inferRetailNamedBrandPriceQuery,
   inferRetailUnsupportedRegionClarification,
+  inferRetailStructuredFollowUp,
   matchesRetailBrandName,
   normalizeBrasilImportsLabelAlias,
   normalizeGeoValue,
@@ -818,6 +819,41 @@ describe("Mode 2 — buildSystemPromptRetail (Brasil Retail)", () => {
     expect(message).toMatch(/país de origem França/i);
     expect(message).toMatch(/descrição contenha “Provence”/i);
     expect(message).not.toMatch(/segmento/i);
+  });
+
+  it("turns the Provence text-search choice into an aggregated brand ranking", () => {
+    expect(inferRetailStructuredFollowUp(
+      "Consultar principais marcas que contenham Provence",
+      [
+        { role: "user", content: "marcas mais vendidas de Rosé de Provence" },
+        { role: "assistant", content: "Posso procurar produtos cuja descrição contenha Provence." },
+      ],
+    )).toEqual({
+      group_by: "marca",
+      rank_by: "volume",
+      top_n: 20,
+      tipo: "VINHO ROSE",
+      descricao: "PROVENCE",
+    });
+  });
+
+  it.each(["ROSE", "VINHO ROSE", "VINHO ROSÉ"])(
+    "recognizes the source Retail rosé type variant %s",
+    actual => {
+      expect(matchesRetailWineType(actual, "VINHO ROSE")).toBe(true);
+    },
+  );
+
+  it("turns the French rosé choice into one highlighted country against the full rosé denominator", () => {
+    expect(inferRetailStructuredFollowUp(
+      "Vinhos Rosé com origem França",
+    )).toEqual({
+      group_by: "pais_origem",
+      rank_by: "value",
+      top_n: 50,
+      tipo: "VINHO ROSE",
+      display_entity: "FRANCA",
+    });
   });
 
   it("excludes only implausibly cheap imported fine wines from Retail calculations", () => {

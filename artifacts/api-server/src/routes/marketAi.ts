@@ -1813,7 +1813,7 @@ As ferramentas usam volume (garrafas) ou valor (faturamento) internamente para o
 FILTROS E VALORES EXATOS:
 • categoria: "VINHO" | "ESPUMANTE" | "CHAMPAGNE" | "SIDRA"
   ⚠️ Usar categoria para espumantes/champagnes/sidras — nunca "tipo" para essas bebidas
-• tipo (só para CATEGORIA=VINHO): "VINHO TINTO" | "VINHO BRANCO" | "VINHO OUTROS"
+• tipo (só para CATEGORIA=VINHO): "VINHO TINTO" | "VINHO BRANCO" | "VINHO ROSE" | "VINHO OUTROS"
 • nac_imp: "Importado" | "Nacional"
 • fino_mesa: "Vinho Fino" | "Mesa"
 • pais_origem: CHILE | ARGENTINA | FRANCA | ITALIA | PORTUGAL | ESPANHA | BRASIL | ALEMANHA | ESTADOS UNIDOS | AUSTRALIA | AFRICA DO SUL | URUGUAI
@@ -2435,6 +2435,9 @@ export function applyRetailQuestionConstraints(
   if (!toolArgs.fino_mesa && /\bvinhos?\s+finos?\b/i.test(question)) {
     toolArgs.fino_mesa = "Vinho Fino";
   }
+  if (!toolArgs.tipo && /\bros[eé]s?\b/i.test(question)) {
+    toolArgs.tipo = "VINHO ROSE";
+  }
   // "Vitis" identifies the wine/product in this wording; Casa Perini is its
   // producer. Keep both source-column filters separate even if the model sends
   // the entire phrase as one MARCA value.
@@ -2511,8 +2514,62 @@ export function matchesRetailWineType(value: unknown, requested: unknown): boole
   if (!actual || !expected) return false;
   if (expected.includes("TINTO")) return actual === "TINTO" || actual === "VINHO TINTO";
   if (expected.includes("BRANCO")) return actual === "BRANCO" || actual === "VINHO BRANCO";
+  if (expected.includes("ROSE")) return actual === "ROSE" || actual === "VINHO ROSE";
   if (expected.includes("OUTROS")) return actual === "OUTROS" || actual === "VINHO OUTROS";
   return actual === expected;
+}
+
+export interface RetailStructuredFollowUp {
+  group_by: "marca" | "pais_origem";
+  rank_by: "value" | "volume";
+  top_n: number;
+  tipo?: "VINHO ROSE";
+  descricao?: string;
+  display_entity?: string;
+}
+
+/**
+ * Executes the two choices offered by the unsupported-Provence clarification
+ * without sending them back to the free-form tool selector.
+ */
+export function inferRetailStructuredFollowUp(
+  question: string,
+  history: OpenAI.Chat.ChatCompletionMessageParam[] = [],
+): RetailStructuredFollowUp | null {
+  const normalized = stripAccents(question).toLowerCase();
+  const recentContext = history
+    .filter(message => typeof message.content === "string")
+    .slice(-4)
+    .map(message => stripAccents(String(message.content)).toLowerCase())
+    .join(" ");
+  const roseContext = /\broses?\b/.test(`${recentContext} ${normalized}`);
+
+  if (
+    /\bprovence\b/.test(normalized)
+    && /\b(?:marcas?|principais?|contenham?|contendo|consultar)\b/.test(normalized)
+  ) {
+    return {
+      group_by: "marca",
+      rank_by: "volume",
+      top_n: 20,
+      ...(roseContext ? { tipo: "VINHO ROSE" as const } : {}),
+      descricao: "PROVENCE",
+    };
+  }
+  if (
+    roseContext
+    && /\bfranca\b/.test(normalized)
+    && /\b(?:origem|pais|frances|franceses|francesa|francesas)\b/.test(normalized)
+  ) {
+    return {
+      group_by: "pais_origem",
+      rank_by: "value",
+      top_n: 50,
+      tipo: "VINHO ROSE",
+      display_entity: "FRANCA",
+    };
+  }
+  return null;
 }
 
 export function isRetailMarginQuestion(question: string): boolean {
@@ -5297,13 +5354,15 @@ async function queryRetailStats(args: any): Promise<string> {
   let offset = 0;
   while (true) {
     let q = supabaseAdmin.from("market_brasil_retail" as any)
-      .select(`${col},"PRECO RETAIL","GARRAFAS","FINO / MESA","NAC / IMP"`)
+      .select(`${col},"DESCRICAO COMPLETA","TIPO","PAIS DE ORIGEM","PRECO RETAIL","GARRAFAS","FINO / MESA","NAC / IMP"`)
       .order("id", { ascending: true })
       .range(offset, offset + PAGE - 1);
     if (args.categoria)   q = (q as any).ilike('"CATEGORIA"',      args.categoria);
-    if (args.pais_origem) q = (q as any).ilike('"PAIS DE ORIGEM"', `%${args.pais_origem}%`);
+    if (args.pais_origem && !args.display_entity) q = (q as any).ilike('"PAIS DE ORIGEM"', `%${args.pais_origem}%`);
     if (args.nac_imp)     q = (q as any).eq('"NAC / IMP"',         args.nac_imp);
-    if (args.tipo)        q = (q as any).ilike('"TIPO"',            args.tipo);
+    if (args.tipo && !/\bROSE\b/i.test(String(args.tipo))) {
+      q = (q as any).ilike('"TIPO"', args.tipo);
+    }
     if (args.fabricante)  q = (q as any).ilike('"FABRICANTE"',      `%${args.fabricante}%`);
     if (args.fino_mesa)   q = (q as any).ilike('"FINO / MESA"',     `%${args.fino_mesa}%`);
     const { data: page, error } = await q;
@@ -5321,6 +5380,8 @@ async function queryRetailStats(args: any): Promise<string> {
     const p = retailNum(row["PRECO RETAIL"]);
     const v = retailNum(row["GARRAFAS"]);
     if (!isRetailUsablePriceRecord(row) || !isRetailRankableEntity(key) || isNaN(p) || p <= 0 || isNaN(v) || v <= 0) continue;
+    if (args.tipo && !matchesRetailWineType(row["TIPO"], args.tipo)) continue;
+    if (args.descricao && !matchesRetailProductDescription(row["DESCRICAO COMPLETA"], args.descricao)) continue;
     if (args.preco_min != null && p < Number(args.preco_min)) continue;
     if (args.preco_max != null && p > Number(args.preco_max)) continue;
     if (!groups.has(key)) groups.set(key, { revenue: 0, garrafas: 0 });
@@ -5333,15 +5394,20 @@ async function queryRetailStats(args: any): Promise<string> {
   const grandRevenue   = [...groups.values()].reduce((s, g) => s + g.revenue, 0)   || 1;
   const grandGarrafas  = [...groups.values()].reduce((s, g) => s + g.garrafas, 0)  || 1;
 
-  const sorted2 = [...groups.entries()]
+  const rankedGroups = [...groups.entries()]
     .map(([name, g]) => ({
       name,
       precoMedio:   g.garrafas > 0 ? g.revenue / g.garrafas : 0,
       shareReceita: g.revenue   / grandRevenue  * 100,
       shareVolume:  g.garrafas  / grandGarrafas * 100,
     }))
-    .sort((a, b) => args.rank_by === "volume" ? b.shareVolume - a.shareVolume : b.shareReceita - a.shareReceita)
+    .sort((a, b) => args.rank_by === "volume" ? b.shareVolume - a.shareVolume : b.shareReceita - a.shareReceita);
+  const normalizedDisplayEntity = stripAccents(String(args.display_entity ?? "")).toUpperCase();
+  const sorted2 = (normalizedDisplayEntity
+    ? rankedGroups.filter(row => stripAccents(row.name).toUpperCase() === normalizedDisplayEntity)
+    : rankedGroups)
     .slice(0, args.top_n ?? 15);
+  if (sorted2.length === 0) return emptyResultMsg();
 
   const orderLabel2 = args.rank_by === "volume" ? "volume" : "valor";
   const rows2 = sorted2.map((r, i) =>
@@ -7017,6 +7083,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     if (filtros.direcao === "retail") {
       const namedProductQueries = inferRetailNamedProductPriceQueries(question);
       const namedBrandQuery = inferRetailNamedBrandPriceQuery(question);
+      const structuredFollowUp = inferRetailStructuredFollowUp(question, history);
       const marginQuestion = isRetailMarginQuestion(question);
       const msgs: OpenAI.Chat.ChatCompletionMessageParam[] = [
         { role: "system", content: buildSystemPromptRetail(userLang) },
@@ -7029,6 +7096,12 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
 
       if (marginQuestion) {
         aiAnswer = retailMarginUnavailableMsg();
+      } else if (structuredFollowUp) {
+        const directResult = await queryRetailStats(structuredFollowUp);
+        usedTools = true;
+        toolReturnedData = isToolDataResult(directResult);
+        groundedToolResults.push(directResult);
+        aiAnswer = selectGroundedMarketAnswer("", [directResult]);
       } else if (namedProductQueries.length >= 2) {
         const directResults = await Promise.all(namedProductQueries.map(async product => {
           const result = product.marca
