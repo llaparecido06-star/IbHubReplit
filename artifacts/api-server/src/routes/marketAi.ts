@@ -1115,6 +1115,7 @@ RESTRIÇÕES ABSOLUTAS:
 • EVOLUÇÃO AMPLA DO MERCADO: em perguntas como "qual a evolução do mercado de vinhos nos últimos anos?", quando get_time_series retornar "Valor FOB exato" e "Volume exato", inclua esses dois totais resumidos em cada ano e informe a variação ano a ano. Não omita esses números por uma regra genérica de confidencialidade: países, segmentos, tipos, regiões, categorias, uvas e canais são dimensões públicas.
 • ANO PARCIAL: se get_time_series rotular um ano como "até <mês>; parcial", NUNCA compare o total dele com um ano fechado e NUNCA o descreva como queda ou alta anual. Use somente a comparação de mesmo intervalo (por exemplo, "2026 vs. 2025 (jan–mai)") que a ferramenta retornar e deixe o recorte explícito.
 • PROFUNDIDADE DA EVOLUÇÃO: se get_time_series retornar os blocos "Variação anual do mercado", "Variação de market share" ou "Detalhamento por <dimensão>", TODOS os indicadores retornados são obrigatórios na resposta. Estruture em: (1) totais e crescimento de valor/volume; (2) evolução de cada categoria/dimensão, citando share%, mudança em p.p., volume% e preço médio% quando vierem da ferramenta; (3) maiores ganhos e perdas de share. Não substitua esses indicadores por uma conclusão genérica.
+• EVOLUÇÃO DE DIMENSÕES CONFIDENCIAIS: para dimension="distribuidor", "produtor", "rotulo" ou "marca", mantenha a mesma análise comparativa por período, com share%, mudança em p.p., preço médio e ganhos/perdas. Não acrescente totais, crescimento absoluto de valor FOB ou volume, nem volume% por entidade; esses dados são omitidos pelo formatador por regra de confidencialidade.
 • Preço médio (USD/C9L): quando a ferramenta retornar avg_price_c9l, apresente sempre junto com o share% — é informação de posicionamento, não volume. Citar SOMENTE quando vier do resultado da ferramenta, nunca inventar.
 • MÉTRICA DO SHARE: a ferramenta identifica cada participação como "do faturamento (valor FOB)" ou "do volume (C9L)". Copie essa métrica exatamente. NUNCA chame faturamento/valor FOB de volume. Em portfólios de distribuidores, o ranking padrão é por faturamento; só escreva "do volume" se a ferramenta retornar essa métrica.
 • NUNCA some percentuais manualmente — use sempre os valores Top3/Top5 pré-calculados do cabeçalho da seção.
@@ -3499,13 +3500,14 @@ async function queryDedicatedTimeSeries(
     ? `**Evolução mensal por ${dim} (${years[0]}–${years[years.length - 1]}):**`
     : `**Evolução anual por ${dim} (${years[0]}–${years[years.length - 1]}):**`;
   const growthBlock = growthLines.length
+    && canDisplayAbsoluteMetricsForDimension(dim)
     ? `\n\n**Variação anual do mercado:**\n${growthLines.join("\n")}`
     : "";
   const shareChangeBlock = shareChangeLines.length
     ? `\n\n**Variação de market share entre os principais ${dim}:**\n${shareChangeLines.join("\n")}`
     : "";
   const dimensionAnalysisBlock = dimensionAnalysisLines.length
-    ? `\n\n**Detalhamento por ${dim} — share, volume e preço:**\n${dimensionAnalysisLines.join("\n")}`
+    ? `\n\n**Detalhamento por ${dim} — share e preço:**\n${dimensionAnalysisLines.join("\n")}`
     : "";
   return `${heading}\n${lines.join("\n\n")}${growthBlock}${shareChangeBlock}${dimensionAnalysisBlock}${notaFiltro}`;
 }

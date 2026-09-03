@@ -518,6 +518,21 @@ describe("totais exatos e crescimento", () => {
     )).toBe(false);
   });
 
+  it("keeps confidential-dimension evolution on share and price instead of absolute growth", () => {
+    const prompt = buildSystemPrompt(
+      {
+        pais: "Brasil",
+        direcao: "importacao",
+        produtos: [],
+      } as any,
+      "",
+      "market_brasil_imports",
+    );
+
+    expect(prompt).toContain("EVOLUÇÃO DE DIMENSÕES CONFIDENCIAIS");
+    expect(prompt).toContain("Não acrescente totais, crescimento absoluto de valor FOB ou volume");
+  });
+
   it("rejects an absolute market total constrained by a confidential dimension", () => {
     expect(canDisplayAbsoluteMetricsForScope("pais_origem", [
       { dim: "marca" },

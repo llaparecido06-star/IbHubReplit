@@ -26,3 +26,9 @@ Perguntas de vínculo (origem, produtor, rótulo e distribuidor) devem ser trans
 **Why:** o modelo já confundiu nomes de rótulos com países e reutilizou vínculos de outro contexto, produzindo origens e distribuidores sem sustentação nos registros físicos.
 
 **How to apply:** extraia papéis de origem e destino antes de anexar filtros de geografia, preserve períodos explicitamente pedidos e deixe o agregado da base revelar todos os vínculos encontrados, inclusive conflitos.
+
+Para evoluções filtradas, o formato padrão deve manter a leitura comparativa completa: recorte validado, evolução por período, denominador do share, preço médio, variações de share em pontos percentuais, maiores ganhos e perdas e detalhamento por entidade. Em distribuidor, produtor, marca e rótulo, omita totais absolutos, crescimento de FOB/volume e volume por entidade, preservando share e preço.
+
+**Why:** esse formato permite analisar tendência e posicionamento sem transformar uma consulta confidencial em uma resposta vaga ou expor métricas absolutas protegidas.
+
+**How to apply:** use o formatador determinístico para compor a sequência; só inclua o bloco de variação absoluta do mercado quando a dimensão permitir esses números. O texto livre do modelo não deve restaurar blocos omitidos.
