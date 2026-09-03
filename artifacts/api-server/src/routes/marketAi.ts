@@ -1074,7 +1074,8 @@ export function inferBrasilImportsWineRegionRankingIntent(question: string): Raw
         ? "rotulo"
         : "rotulo";
   const explicitZonaSulDistributor = /\bimportad[oa]s?\s+pela\s+zona\s+sul\b/.test(normalizedQuestion)
-    || /\b(?:supermercado|rede)\s+zona\s+sul\b/.test(normalizedQuestion);
+    || /\b(?:supermercado|rede)\s+zona\s+sul\b/.test(normalizedQuestion)
+    || /\bzona\s+sul\s+importa\b/.test(normalizedQuestion);
 
   return {
     action: "ranking",
