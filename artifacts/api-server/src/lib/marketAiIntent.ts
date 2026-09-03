@@ -200,6 +200,12 @@ export function normalizeBrasilImportsFilter(
   if (dim === "formato_garrafa") {
     return { dim, val: normalizeBrasilImportsBottleSizeFilterValue(value) };
   }
+  if (dim === "produtor" && normalized === "fea") {
+    return { dim, val: "FUNDACAO EUGENIO DE ALMEIDA" };
+  }
+  if (dim === "rotulo" && normalized === "cartuxa colheita") {
+    return { dim, val: "CARTUXA" };
+  }
   return { dim, val: value };
 }
 

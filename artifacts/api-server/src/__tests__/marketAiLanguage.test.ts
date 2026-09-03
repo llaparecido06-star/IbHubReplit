@@ -451,6 +451,20 @@ describe("Brasil Importação — evolução de preço médio", () => {
     });
   });
 
+  it("builds an exact label scope for Cartuxa Colheita price evolution", () => {
+    expect(inferBrasilImportsProducerAveragePriceEvolutionIntent(
+      "Preço do rótulo: Cartuxa Colheita tinto 750ml e evolução dos últimos anos?",
+    )).toMatchObject({
+      action: "ranking",
+      dimension: "rotulo",
+      filters: [
+        { dim: "rotulo", val: "Cartuxa Colheita" },
+        { dim: "tipo", val: "TINTO" },
+        { dim: "formato_garrafa", val: "750ml" },
+      ],
+    });
+  });
+
   it("blocks an import-margin question instead of substituting a ranking", () => {
     const question = "Qual margem do Cartuxa Colheita tinto 750ml?";
     expect(isBrasilImportsMarginQuestion(question)).toBe(true);

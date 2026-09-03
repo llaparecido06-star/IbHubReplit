@@ -1015,7 +1015,7 @@ export function isBrasilImportsDenominationVolumeQuestion(question: string): boo
  * misread as "there were no imports".
  */
 export function isBrasilImportsAveragePriceAnnualSeriesQuestion(question: string): boolean {
-  const asksAveragePrice = /\b(?:pre[cç]o\s+m[eé]dio|m[eé]dia\s+de\s+pre[cç]o|(?:us\$|usd)\s*\/?\s*(?:c9l|cx9l))\b/i.test(question);
+  const asksAveragePrice = /\b(?:pre[cç]o\s+m[eé]dio|m[eé]dia\s+de\s+pre[cç]o|pre[cç]o\s+(?:do|da|de)\s+(?:r[oó]tulo|produtor|fornecedor|exportador)|(?:us\$|usd)\s*\/?\s*(?:c9l|cx9l))\b/i.test(question);
   const asksTimeSeries = /\b(?:evolu[cç][aã]o|evoluiu|ao\s+longo\s+dos\s+anos|[uú]ltimos?\s+anos?|por\s+ano|anual|ano\s+a\s+ano)\b/i.test(question);
   const asksMonthly = /\b(?:mensal(?:mente)?|por\s+m[eê]s|m[eê]s\s+a\s+m[eê]s|cada\s+m[eê]s)\b/i.test(question);
   return asksAveragePrice && asksTimeSeries && !asksMonthly;
@@ -2356,16 +2356,30 @@ export function inferBrasilImportsProducerAveragePriceEvolutionIntent(
   question: string,
 ): RawMarketQueryIntent | null {
   if (!isBrasilImportsAveragePriceAnnualSeriesQuestion(question)) return null;
-  const match = question.match(
+  const producerMatch = question.match(
     /\bvinhos?\s+(?:da|do|de)\s+(.+?)(?=\s+em\s+compara[cç][aã]o\s+com\s+(?:o\s+)?mercado\b|[?.!]|$)/i,
   );
-  const producer = match?.[1]?.trim();
-  if (!producer) return null;
+  const namedProducerMatch = question.match(
+    /\bpre[cç]o(?:\s+m[eé]dio)?\s+(?:do|da|de)\s+(?:produtor|fornecedor|exportador)\s*:?\s*(.+?)(?=\s+(?:em\s+compara[cç][aã]o|evolu[cç][aã]o|nos?\s+[uú]ltimos?)\b|[?.!]|$)/i,
+  );
+  const labelMatch = question.match(
+    /\b(?:pre[cç]o(?:\s+m[eé]dio)?\s+(?:do|da|de)\s+)?r[oó]tulo\s*:?\s*(.+?)(?=\s+(?:tinto|branco|ros[eé]|\d{3,4}\s*ml|e\s+evolu[cç][aã]o|evolu[cç][aã]o|nos?\s+[uú]ltimos?)\b|[?.!]|$)/i,
+  );
+  const dimension = labelMatch ? "rotulo" : "produtor";
+  const entity = (labelMatch?.[1] ?? namedProducerMatch?.[1] ?? producerMatch?.[1])?.trim();
+  if (!entity) return null;
+  const filters: Array<{ dim: string; val: string }> = [{ dim: dimension, val: entity }];
+  if (labelMatch) {
+    if (/\btinto\b/i.test(question)) filters.push({ dim: "tipo", val: "TINTO" });
+    else if (/\bbranco\b/i.test(question)) filters.push({ dim: "tipo", val: "BRANCO" });
+    const size = question.match(/\b(\d{3,4})\s*ml\b/i);
+    if (size) filters.push({ dim: "formato_garrafa", val: `${size[1]}ml` });
+  }
   return {
     action: "ranking",
-    dimension: "produtor",
-    dimensions: ["produtor"],
-    filters: [{ dim: "produtor", val: producer }],
+    dimension,
+    dimensions: [dimension],
+    filters,
     rank_by: "value",
     top_n: 10,
     confidence: 1,
@@ -3504,13 +3518,17 @@ async function queryDedicatedTimeSeries(
 async function queryBrasilImportsAnnualAveragePrice(
   filtros: SessionFiltros,
   filters: Array<{ dim: string; val: string }> = [],
+  question?: string,
 ): Promise<string> {
   const currentYear = new Date().getFullYear();
   const selectedPeriod = buildPeriodFilter(filtros);
+  const recentYears = extractRequestedRecentYears(question ?? "");
   // "Nos últimos anos" should remain useful and bounded when the session does
   // not carry an explicit range. The current year is kept and labelled partial.
-  const yearStart = selectedPeriod.anoMin ?? currentYear - 3;
-  const yearEnd = selectedPeriod.anoMax ?? currentYear;
+  const yearEnd = recentYears != null ? currentYear : selectedPeriod.anoMax ?? currentYear;
+  const yearStart = recentYears != null
+    ? yearEnd - recentYears + 1
+    : selectedPeriod.anoMin ?? currentYear - 3;
   const requestedYears = Array.from(
     { length: Math.max(0, yearEnd - yearStart + 1) },
     (_, index) => yearStart + index,
@@ -7495,7 +7513,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       const comparesWithMarket = /\bem\s+compara[cç][aã]o\s+com\s+(?:o\s+)?mercado\b/i.test(question);
       const toolResult = producerFilter && comparesWithMarket
         ? await queryBrasilImportsProducerVsMarketAnnualAveragePrice(filtros, producerFilter, question)
-        : await queryBrasilImportsAnnualAveragePrice(filtros, inheritedScope);
+        : await queryBrasilImportsAnnualAveragePrice(filtros, inheritedScope, question);
       usedTools = true;
       toolReturnedData = isToolDataResult(toolResult);
       // This is already a closed source-row calculation. Sending it to the
