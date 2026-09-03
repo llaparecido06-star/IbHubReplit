@@ -34,6 +34,7 @@ import {
   marketDataToolChoice,
   mergeValidatedTimeSeriesScope,
   selectGroundedMarketAnswer,
+  shouldUseBrasilImportsDirectDocRanking,
   type MarketIntentCompletion,
 } from "../routes/marketAi.js";
 
@@ -79,6 +80,22 @@ describe("Brasil Imports country and distributor grounding", () => {
         { dim: "distribuidor", val: "ZONA SUL" },
       ],
     });
+  });
+
+  it("bypasses stale aggregate RPCs whenever a physical DOC filter must be enforced", () => {
+    expect(shouldUseBrasilImportsDirectDocRanking([
+      { dim: "pais_origem", val: "ITÁLIA" },
+      { dim: "doc", val: "BRUNELLO" },
+      { dim: "distribuidor", val: "ZONA SUL" },
+    ])).toBe(true);
+    expect(shouldUseBrasilImportsDirectDocRanking([
+      { dim: "pais_origem", val: "ITÁLIA" },
+      { dim: "distribuidor", val: "ZONA SUL" },
+    ])).toBe(false);
+    // Chablis already has a stricter source-row path that separates Petit Chablis.
+    expect(shouldUseBrasilImportsDirectDocRanking([
+      { dim: "doc", val: "CHABLIS" },
+    ])).toBe(false);
   });
 
   it.each([

@@ -3124,6 +3124,13 @@ async function dispatchTool(
           filters,
         );
       }
+      if (tableName === "market_brasil_imports" && shouldUseBrasilImportsDirectDocRanking(filters)) {
+        return await queryBrasilImportsDirectRanking(
+          { ...toolArgs, dimension: requestedDim, filters },
+          filtros,
+          filters,
+        );
+      }
       const dedRpc = DEDICATED_FILTERED_RPC[tableName];
       if (dedRpc) {
         const supportedRpcDims = new Set(FILTERED_RPC_DIMENSIONS[tableName] ?? []);
@@ -4174,6 +4181,17 @@ function isSplitChablisDoc(value: string): boolean {
   return normalized === "CHABLIS" || normalized === "PETIT CHABLIS";
 }
 
+/**
+ * DOC filters must use the physical source column. Older deployed versions of
+ * market_brasil_imports_filtered silently ignore `doc`, producing an unfiltered
+ * country ranking while claiming the DOC scope was applied.
+ */
+export function shouldUseBrasilImportsDirectDocRanking(
+  filters: Array<{ dim: string; val: string }>,
+): boolean {
+  return filters.some(filter => filter.dim === "doc" && !isSplitChablisDoc(filter.val));
+}
+
 export function logicalBrasilImportsDoc(physicalDoc: string, description: string): string {
   const physical = physicalDoc.trim().toUpperCase();
   if (physical === "CHABLIS" && /\bPETIT\s+CHABLIS\b/i.test(description)) {
@@ -4385,7 +4403,7 @@ async function queryBrasilImportsDirectRanking(
     }))
     .sort((a, b) => b.share_pct - a.share_pct)
     .slice(0, Number(args.top_n) || 15);
-  return formatGenericResult(rows, dimension);
+  return formatGenericResult(rows, dimension, args.rank_by);
 }
 
 async function queryBrasilImportsRollingYearRanking(
