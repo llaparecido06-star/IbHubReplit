@@ -66,3 +66,4 @@
 - [Publish image-layer failures](publish-image-layer-failures.md) — a build pode concluir todos os artefatos e falhar ao enviar camadas; trate primeiro como falha da publicação.
 - [Supabase CSV numeric locale](supabase-csv-locale-numbers.md) — importações numéricas exigem ponto decimal (`1194.42`), não o formato brasileiro (`1.194,42`).
 - [IA de Mercado — períodos móveis](market-ai-rolling-periods.md) — qualquer quantidade explícita de meses deve ancorar no último mês disponível e ser preservada nos follow-ups.
+- [Auditoria de créditos por sessão](market-ai-session-credit-audit.md) — consumo por pesquisa exige vínculo explícito no log; históricos antigos sem vínculo nunca devem ser estimados.

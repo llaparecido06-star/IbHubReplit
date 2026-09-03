@@ -149,9 +149,15 @@ interface Session { id: string; title: string; updated_at: string; }
 interface AdminRecentSession extends Session {
   user_id: string;
   user_name: string;
+  user_email?: string | null;
+  active_plan?: string | null;
+  credits_spent?: number | null;
+  credits_remaining?: number | null;
+  credits_total?: number | null;
   pais: string;
   direcao: string;
 }
+type AdminAudience = "all" | "clients" | "admins";
 interface AdminAuditMessage {
   id: string;
   role: "user" | "assistant";
@@ -178,6 +184,23 @@ function formatAuditDate(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "Data indisponível";
   return date.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+}
+
+function formatPlanLabel(plan?: string | null): string {
+  const labels: Record<string, string> = {
+    gratuito: "Gratuito",
+    free: "Gratuito",
+    basico: "Básico",
+    profissional: "Profissional",
+    premium: "Premium",
+    empresa: "Empresas",
+    empresas: "Empresas",
+    business: "Business",
+    executivo: "Executivo",
+    exclusive: "Exclusive",
+  };
+  const normalized = String(plan ?? "").trim().toLowerCase();
+  return labels[normalized] ?? (plan || "Não informado");
 }
 
 function parseSuggestions(text: string): string[] {
@@ -640,6 +663,7 @@ function MercadoIAPageInner() {
   const [adminSessionsHasMore, setAdminSessionsHasMore] = useState(false);
   const [adminSessionsLoading, setAdminSessionsLoading] = useState(false);
   const [adminSessionsError, setAdminSessionsError] = useState<string | null>(null);
+  const [adminAudience, setAdminAudience] = useState<AdminAudience>("all");
   const [auditSession, setAuditSession] = useState<AdminRecentSession | null>(null);
   const [auditMessages, setAuditMessages] = useState<AdminAuditMessage[]>([]);
   const [auditLoading, setAuditLoading] = useState(false);
@@ -678,7 +702,7 @@ function MercadoIAPageInner() {
     setAdminSessionsLoading(true);
     setAdminSessionsError(null);
     try {
-      const res = await authedFetch(`${api}/market-ai/admin/sessions?offset=${offset}&limit=25`);
+      const res = await authedFetch(`${api}/market-ai/admin/sessions?audience=${adminAudience}&offset=${offset}&limit=25`);
       const data = await res.json() as any;
       if (!res.ok) throw new Error(data.error || "Erro ao carregar histórico");
       const loaded = (data.sessions ?? []) as AdminRecentSession[];
@@ -692,7 +716,7 @@ function MercadoIAPageInner() {
     } finally {
       setAdminSessionsLoading(false);
     }
-  }, [api, authedFetch, isAdmin]);
+  }, [api, authedFetch, isAdmin, adminAudience]);
 
   useEffect(() => {
     if (!showAdmin) return;
@@ -967,6 +991,38 @@ function MercadoIAPageInner() {
           )}
           {/* Complete session history */}
           <div>
+              <div style={{ display: "flex", alignItems: isMobile ? "stretch" : "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10, marginBottom: 10 }}>
+                <div style={{ fontSize: 11, fontWeight: 800, color: MUTED, textTransform: "uppercase", letterSpacing: 0.7 }}>Filtrar histórico</div>
+                <div role="group" aria-label="Filtrar histórico por tipo de usuário" style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+                  {([
+                    { value: "all", label: "Todos" },
+                    { value: "clients", label: "Clientes" },
+                    { value: "admins", label: "Admins" },
+                  ] as Array<{ value: AdminAudience; label: string }>).map(option => {
+                    const active = adminAudience === option.value;
+                    return (
+                      <button
+                        key={option.value}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setAdminAudience(option.value)}
+                        style={{
+                          padding: "6px 11px",
+                          border: `1px solid ${active ? GOLD : BORDER}`,
+                          borderRadius: 8,
+                          backgroundColor: active ? `${GOLD}18` : WHITE,
+                          color: active ? NAVY : MUTED,
+                          fontSize: 12,
+                          fontWeight: active ? 800 : 600,
+                          cursor: "pointer",
+                        }}
+                      >
+                        {option.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
               <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12, marginBottom: 8 }}>
                 <div style={{ fontSize: 12, fontWeight: 700, color: MUTED, textTransform: "uppercase", letterSpacing: 0.7 }}>Histórico completo</div>
                 <div style={{ fontSize: 11, color: MUTED }}>{adminSessionsTotal} {adminSessionsTotal === 1 ? "sessão" : "sessões"}</div>
@@ -1045,11 +1101,29 @@ function MercadoIAPageInner() {
           <button type="button" onClick={closeAuditSession} aria-label="Fechar histórico" style={{ background: "none", border: "none", fontSize: 21, lineHeight: 1, color: MUTED, cursor: "pointer", padding: 2, flexShrink: 0 }}>✕</button>
         </div>
 
-        <div style={{ padding: isMobile ? "10px 16px" : "12px 24px", backgroundColor: BG, borderBottom: `1px solid ${BORDER}`, display: "flex", flexWrap: "wrap", gap: "5px 16px", fontSize: 12, color: MUTED }}>
-          <span><strong style={{ color: NAVY }}>Usuário:</strong> {auditSession.user_name}</span>
-          <span><strong style={{ color: NAVY }}>Base:</strong> {auditSession.pais || "—"}</span>
-          <span><strong style={{ color: NAVY }}>Direção:</strong> {direcaoLabel[auditSession.direcao] ?? auditSession.direcao ?? "—"}</span>
-          <span><strong style={{ color: NAVY }}>Atualizada:</strong> {formatAuditDate(auditSession.updated_at)}</span>
+        <div style={{ padding: isMobile ? "12px 16px" : "14px 24px", backgroundColor: BG, borderBottom: `1px solid ${BORDER}`, display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(4, minmax(0, 1fr))", gap: "10px 18px" }}>
+          {[
+            { label: "Usuário", value: auditSession.user_name },
+            { label: "E-mail", value: auditSession.user_email || "Não informado" },
+            { label: "Plano ativo", value: formatPlanLabel(auditSession.active_plan) },
+            { label: "Créditos gastos", value: auditSession.credits_spent == null ? "Não rastreado" : String(auditSession.credits_spent) },
+            {
+              label: "Créditos restantes",
+              value: auditSession.credits_remaining == null
+                ? "Não informado"
+                : auditSession.credits_total == null
+                  ? String(auditSession.credits_remaining)
+                  : `${auditSession.credits_remaining} de ${auditSession.credits_total}`,
+            },
+            { label: "Base", value: auditSession.pais || "—" },
+            { label: "Direção", value: direcaoLabel[auditSession.direcao] ?? auditSession.direcao ?? "—" },
+            { label: "Atualizada", value: formatAuditDate(auditSession.updated_at) },
+          ].map(item => (
+            <div key={item.label} style={{ minWidth: 0 }}>
+              <div style={{ color: MUTED, fontSize: 10, fontWeight: 800, textTransform: "uppercase", letterSpacing: 0.55, marginBottom: 2 }}>{item.label}</div>
+              <div title={item.value} style={{ color: NAVY, fontSize: 12, fontWeight: 650, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.value}</div>
+            </div>
+          ))}
         </div>
 
         <div style={{ flex: 1, minHeight: 180, overflowY: "auto", padding: isMobile ? "16px" : "20px 24px" }}>

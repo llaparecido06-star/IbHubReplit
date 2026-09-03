@@ -24,6 +24,14 @@ vi.mock("@supabase/supabase-js", () => {
 
   return {
     createClient: () => ({
+      auth: {
+        admin: {
+          getUserById: async (userId: string) => ({
+            data: { user: { id: userId, email: "auditada@ibhub.test" } },
+            error: null,
+          }),
+        },
+      },
       from: (table: string) => {
         calls.push({ kind: "from", name: table, args: [] });
         return makeChain(dbQueue.shift() ?? { data: [], error: null });
@@ -153,6 +161,51 @@ describe("Market AI support endpoints", () => {
     expect(calls).toContainEqual({ kind: "query", name: "order", args: ["id", { ascending: false }] });
   });
 
+  it("filters the administrative history by client or admin before pagination", async () => {
+    dbQueue.push(
+      { data: { is_admin: true }, error: null },
+      {
+        data: [
+          {
+            id: "session-admin",
+            user_id: "owner-admin",
+            filtros: { pais: "Brasil", direcao: "importacao" },
+            title: "Consulta do admin",
+            created_at: "2026-01-01T00:00:00Z",
+            updated_at: "2026-01-03T00:00:00Z",
+          },
+          {
+            id: "session-client",
+            user_id: "owner-client",
+            filtros: { pais: "Brasil", direcao: "importacao" },
+            title: "Consulta do cliente",
+            created_at: "2026-01-01T00:00:00Z",
+            updated_at: "2026-01-02T00:00:00Z",
+          },
+        ],
+        error: null,
+      },
+      {
+        data: [
+          { id: "owner-admin", full_name: "Admin", username: "admin", is_admin: true },
+          { id: "owner-client", full_name: "Cliente", username: "cliente", is_admin: false },
+        ],
+        error: null,
+      },
+      { data: [{ id: "owner-admin", full_name: "Admin", username: "admin", is_admin: true }], error: null },
+    );
+
+    const response = await request.get("/market-ai/admin/sessions")
+      .query({ audience: "admins", offset: 0, limit: 25 });
+
+    expect(response.status).toBe(200);
+    expect(response.body.audience).toBe("admins");
+    expect(response.body.total).toBe(1);
+    expect(response.body.sessions).toHaveLength(1);
+    expect(response.body.sessions[0]).toMatchObject({ id: "session-admin", user_name: "Admin" });
+    expect(response.body.has_more).toBe(false);
+  });
+
   it("loads a complete session history through the protected admin reader", async () => {
     dbQueue.push(
       { data: { is_admin: true }, error: null },
@@ -175,12 +228,19 @@ describe("Market AI support endpoints", () => {
         ],
         error: null,
       },
+      { data: { credits_remaining: 7, credits_total: 10 }, error: null },
+      { data: [{ credits_used: 1 }, { credits_used: 1 }], error: null },
     );
 
     const response = await request.get("/market-ai/admin/sessions/session-1");
 
     expect(response.status).toBe(200);
     expect(response.body.session.user_name).toBe("Pessoa Auditada");
+    expect(response.body.session.user_email).toBe("auditada@ibhub.test");
+    expect(response.body.session.active_plan).toBe("gratuito");
+    expect(response.body.session.credits_spent).toBe(2);
+    expect(response.body.session.credits_remaining).toBe(7);
+    expect(response.body.session.credits_total).toBe(10);
     expect(response.body.session.filtros._validatedRankingIntent).toBeUndefined();
     expect(response.body.messages.map((message: any) => message.id)).toEqual(["message-1", "message-2"]);
     expect(response.body.messages[1].suggestions).toEqual([]);

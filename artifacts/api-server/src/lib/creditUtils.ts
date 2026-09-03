@@ -496,7 +496,7 @@ export async function getOrCreateIaCredits(userId: string): Promise<{
 /**
  * Consume 1 IA credit. Returns updated balances or ok:false if insufficient.
  */
-export async function consumeIaCredit(userId: string): Promise<{
+export async function consumeIaCredit(userId: string, sessionId?: string | null): Promise<{
   ok: boolean;
   credits_remaining: number;
   credits_total: number;
@@ -528,12 +528,25 @@ export async function consumeIaCredit(userId: string): Promise<{
       .update(update as any)
       .eq("user_id", userId);
   }
-  // Fire-and-forget usage log (constraint allows 'market_ia' since v90)
+  // Fire-and-forget usage log (constraint allows 'market_ia' since v90).
+  // New rows are tied to the session so admins can audit consumption per
+  // research. Keep a compatibility retry for databases before that migration.
   void supabaseAdmin
     .from("ai_credit_usage_log" as any)
-    .insert({ user_id: userId, credit_type: "market_ia" })
-    .then(({ error }) => {
-      if (error) logger.warn({ error: error.message }, "creditUtils: failed to log market_ia usage");
+    .insert({
+      user_id: userId,
+      credit_type: "market_ia",
+      ...(sessionId ? { session_id: sessionId } : {}),
+    })
+    .then(async ({ error }) => {
+      if (!error) return;
+      if (sessionId) {
+        const { error: compatibilityError } = await supabaseAdmin
+          .from("ai_credit_usage_log" as any)
+          .insert({ user_id: userId, credit_type: "market_ia" });
+        if (!compatibilityError) return;
+      }
+      logger.warn({ error: error.message }, "creditUtils: failed to log market_ia usage");
     });
   return { ok: true, credits_remaining: newRemaining, credits_total: current.credits_total };
 }

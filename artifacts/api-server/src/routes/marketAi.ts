@@ -6722,7 +6722,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
 
       finalSessionId = await upsertSession(finalSessionId, userId, filtros);
       await saveMessages(finalSessionId, question, aiAnswer);
-      const { credits_remaining, credits_total } = await consumeIaCredit(userId);
+      const { credits_remaining, credits_total } = await consumeIaCredit(userId, finalSessionId);
       res.json({ answer: aiAnswer, suggestions: extractSuggestions(aiAnswer), session_id: finalSessionId, credits_remaining, credits_total });
       return;
     }
@@ -6834,7 +6834,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     await saveMessages(finalSessionId, question, aiAnswer);
 
     if (usedTools && toolReturnedData) {
-      const { credits_remaining, credits_total } = await consumeIaCredit(userId);
+      const { credits_remaining, credits_total } = await consumeIaCredit(userId, finalSessionId);
         res.json({ answer: aiAnswer, suggestions: extractSuggestions(aiAnswer), session_id: finalSessionId, credits_remaining, credits_total });
       } else {
         res.json({ answer: aiAnswer, suggestions: extractSuggestions(aiAnswer), session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
@@ -7012,7 +7012,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     await saveMessages(finalSessionId, question, aiAnswer);
 
     if (usedTools && toolReturnedData) {
-      const { credits_remaining, credits_total } = await consumeIaCredit(userId);
+      const { credits_remaining, credits_total } = await consumeIaCredit(userId, finalSessionId);
         res.json({ answer: aiAnswer, suggestions: extractSuggestions(aiAnswer), session_id: finalSessionId, credits_remaining, credits_total });
       } else {
         res.json({ answer: aiAnswer, suggestions: extractSuggestions(aiAnswer), session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
@@ -7689,7 +7689,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     await saveMessages(finalSessionId, persistedQuestion, aiAnswer);
 
     if (usedTools && toolReturnedData) {
-      const { credits_remaining, credits_total } = await consumeIaCredit(userId);
+      const { credits_remaining, credits_total } = await consumeIaCredit(userId, finalSessionId);
       res.json({ answer: aiAnswer, suggestions: preparedResponse.suggestions, session_id: finalSessionId, credits_remaining, credits_total });
     } else {
       // Free response or tool-only-failures — no credit charge, but still send suggestions
@@ -7881,6 +7881,35 @@ router.get("/market-ai/admin/stats", async (req: Request, res: Response): Promis
   }
 });
 
+export type AdminSessionAudience = "all" | "clients" | "admins";
+
+/** Normalizes the audience selector used by the administrative history. */
+export function normalizeAdminSessionAudience(value: unknown): AdminSessionAudience {
+  const normalized = String(value ?? "all").trim().toLowerCase();
+  if (normalized === "clients" || normalized === "client") return "clients";
+  if (normalized === "admins" || normalized === "admin") return "admins";
+  return "all";
+}
+
+export function resolveAdminEffectivePlan(profile: {
+  plan?: string | null;
+  annual_plan?: string | null;
+  annual_plan_expires_at?: string | null;
+} | null | undefined, now = new Date()): string {
+  const annualExpiresAt = profile?.annual_plan_expires_at
+    ? new Date(profile.annual_plan_expires_at)
+    : null;
+  if (
+    profile?.annual_plan
+    && annualExpiresAt
+    && !Number.isNaN(annualExpiresAt.getTime())
+    && annualExpiresAt > now
+  ) {
+    return profile.annual_plan;
+  }
+  return profile?.plan ?? "gratuito";
+}
+
 // ── GET /market-ai/admin/sessions ──────────────────────────────────────────────
 // Lista todas as sessões para auditoria, em páginas, sem expor a tabela ao cliente.
 router.get("/market-ai/admin/sessions", async (req: Request, res: Response): Promise<void> => {
@@ -7902,22 +7931,70 @@ router.get("/market-ai/admin/sessions", async (req: Request, res: Response): Pro
     const parsedOffset = Number.parseInt(String(req.query.offset ?? ""), 10);
     const limit = Number.isFinite(parsedLimit) ? Math.min(Math.max(parsedLimit, 1), 50) : 25;
     const offset = Number.isFinite(parsedOffset) ? Math.max(parsedOffset, 0) : 0;
+    const audience = normalizeAdminSessionAudience(req.query.audience);
 
-    const { data: rows, count, error } = await supabaseAdmin
-      .from("market_ai_sessions")
-      .select("id, user_id, filtros, title, created_at, updated_at", { count: "exact" })
-      .order("updated_at", { ascending: false })
-      .order("id", { ascending: false })
-      .range(offset, offset + limit - 1);
-    if (error) throw error;
+    let sessionRows: any[];
+    let total: number;
+    let profileMap = new Map<string, any>();
 
-    const sessionRows = (rows ?? []) as any[];
+    if (audience === "all") {
+      const { data: rows, count, error } = await supabaseAdmin
+        .from("market_ai_sessions")
+        .select("id, user_id, filtros, title, created_at, updated_at", { count: "exact" })
+        .order("updated_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(offset, offset + limit - 1);
+      if (error) throw error;
+      sessionRows = (rows ?? []) as any[];
+      total = typeof count === "number" ? count : offset + sessionRows.length;
+    } else {
+      // A role filter must be applied before pagination. Fetching only one page
+      // first could return too few rows and an incorrect total after filtering.
+      const PAGE = 1000;
+      const allRows: any[] = [];
+      let pageOffset = 0;
+      while (true) {
+        const { data: page, error } = await supabaseAdmin
+          .from("market_ai_sessions")
+          .select("id, user_id, filtros, title, created_at, updated_at")
+          .order("updated_at", { ascending: false })
+          .order("id", { ascending: false })
+          .range(pageOffset, pageOffset + PAGE - 1);
+        if (error) throw error;
+        const loaded = (page ?? []) as any[];
+        allRows.push(...loaded);
+        if (loaded.length < PAGE) break;
+        pageOffset += PAGE;
+      }
+
+      const allUserIds = [...new Set(allRows.map((session) => String(session.user_id)).filter(Boolean))];
+      if (allUserIds.length > 0) {
+        const { data: profileRows, error: profileError } = await supabaseAdmin
+          .from("profiles")
+          .select("id, user_id, full_name, username, is_admin")
+          .or(`id.in.(${allUserIds.join(",")}),user_id.in.(${allUserIds.join(",")})`);
+        if (profileError) throw profileError;
+        profileMap = new Map<string, any>();
+        for (const profile of (profileRows ?? []) as any[]) {
+          profileMap.set(profile.id, profile);
+          if (profile.user_id) profileMap.set(profile.user_id, profile);
+        }
+      }
+
+      const wantAdmin = audience === "admins";
+      const filteredRows = allRows.filter((session) => {
+        const owner = profileMap.get(session.user_id) as any;
+        return owner && Boolean(owner.is_admin) === wantAdmin;
+      });
+      total = filteredRows.length;
+      sessionRows = filteredRows.slice(offset, offset + limit);
+    }
+
     const userIds = [...new Set(sessionRows.map((session) => String(session.user_id)).filter(Boolean))];
-    const profileMap = new Map<string, any>();
     if (userIds.length > 0) {
       const { data: profileRows, error: profileError } = await supabaseAdmin
         .from("profiles")
-        .select("id, user_id, full_name, username")
+        .select("id, user_id, full_name, username, is_admin")
         .or(`id.in.(${userIds.join(",")}),user_id.in.(${userIds.join(",")})`);
       if (profileError) throw profileError;
       for (const profile of (profileRows ?? []) as any[]) {
@@ -7940,7 +8017,6 @@ router.get("/market-ai/admin/sessions", async (req: Request, res: Response): Pro
         direcao: String(filtros.direcao ?? "?"),
       };
     });
-    const total = typeof count === "number" ? count : offset + sessions.length;
 
     res.json({
       sessions,
@@ -7948,6 +8024,7 @@ router.get("/market-ai/admin/sessions", async (req: Request, res: Response): Pro
       offset,
       limit,
       has_more: offset + sessions.length < total,
+      audience,
     });
   } catch (err) {
     logger.error({ err }, "market-ai/admin/sessions error");
@@ -7981,22 +8058,38 @@ router.get("/market-ai/admin/sessions/:id", async (req: Request, res: Response):
     if (sessionError) throw sessionError;
     if (!session) { res.status(404).json({ error: "Sessão não encontrada" }); return; }
 
-    const [ownerProfileResult, messagesResult] = await Promise.all([
+    const [ownerProfileResult, ownerAuthResult, messagesResult, creditsResult, usageResult] = await Promise.all([
       supabaseAdmin
         .from("profiles")
-        .select("id, user_id, full_name, username")
+        .select("id, user_id, full_name, username, plan, annual_plan, annual_plan_expires_at")
         .or(`id.eq.${(session as any).user_id},user_id.eq.${(session as any).user_id}`)
         .limit(1)
         .maybeSingle(),
+      supabaseAdmin.auth.admin.getUserById((session as any).user_id),
       supabaseAdmin
         .from("market_ai_messages")
         .select("id, role, content, created_at")
         .eq("session_id", req.params.id)
         .order("created_at", { ascending: true }),
+      supabaseAdmin
+        .from("ai_ia_credits")
+        .select("credits_remaining, credits_total")
+        .eq("user_id", (session as any).user_id)
+        .maybeSingle(),
+      supabaseAdmin
+        .from("ai_credit_usage_log")
+        .select("credits_used")
+        .eq("session_id", req.params.id)
+        .eq("credit_type", "market_ia"),
     ]);
     if (messagesResult.error) throw messagesResult.error;
 
     const ownerProfile = ownerProfileResult.data as any;
+    const currentCredits = creditsResult.data as any;
+    const usageRows = usageResult.error ? null : (usageResult.data ?? []) as any[];
+    const creditsSpent = usageRows?.length
+      ? usageRows.reduce((sum, row) => sum + Math.max(0, Number(row.credits_used) || 0), 0)
+      : null;
     const processedMessages = (messagesResult.data ?? []).map((m: any) => ({
       ...m,
       suggestions: m.role === "assistant" ? extractSuggestions(m.content) : [],
@@ -8007,6 +8100,11 @@ router.get("/market-ai/admin/sessions/:id", async (req: Request, res: Response):
         ...(session as any),
         filtros: publicSessionFiltros((session as any).filtros),
         user_name: ownerProfile?.full_name ?? ownerProfile?.username ?? (session as any).user_id?.slice(0, 8) ?? "Usuário",
+        user_email: ownerAuthResult.data?.user?.email ?? null,
+        active_plan: resolveAdminEffectivePlan(ownerProfile),
+        credits_spent: creditsSpent,
+        credits_remaining: currentCredits?.credits_remaining ?? null,
+        credits_total: currentCredits?.credits_total ?? null,
       },
       messages: processedMessages,
       pending_geography_clarification: (() => {
