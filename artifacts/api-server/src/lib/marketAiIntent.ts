@@ -2437,6 +2437,16 @@ export function validateMarketQueryIntent(
   if (!rawDimensions.length) {
     return { status: "clarify", message: unsupportedMessage(lang, [String(raw.dimension ?? "dimensão")]) };
   }
+  const primaryDimension = normalizeDim(raw.dimension, tableName, "ranking");
+  // Never replace the user's primary request with a secondary dimension merely
+  // because the interpreter returned both. Example: a brand request in a base
+  // without brands must not silently become an exporter ranking.
+  if (!primaryDimension || !supported.has(primaryDimension)) {
+    return {
+      status: "clarify",
+      message: unsupportedMessage(lang, [primaryDimension || String(raw.dimension ?? "dimensão")]),
+    };
+  }
   const dimensions: string[] = [];
   const unsupportedDimensions: string[] = [];
   for (const rawDimension of rawDimensions) {

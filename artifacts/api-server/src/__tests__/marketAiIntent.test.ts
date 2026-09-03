@@ -1274,6 +1274,20 @@ describe("validateMarketQueryIntent", () => {
     expect(formatIntentConfirmation(result.intent)).toMatch(/marca/i);
   });
 
+  it("does not replace an unsupported Argentina brand request with an exporter ranking", () => {
+    expect(getSupportedIntentDimensions("EXP_ARGENTINA")).not.toContain("marca");
+
+    const result = validateMarketQueryIntent(ranking({
+      dimension: "marca",
+      dimensions: ["marca", "exportador"],
+    }), "EXP_ARGENTINA");
+
+    expect(result.status).toBe("clarify");
+    if (result.status !== "clarify") return;
+    expect(result.message).toMatch(/marca/i);
+    expect(result.message).toMatch(/não existe nesta base/i);
+  });
+
   it("maps Global HTS aliases to the physical share dimensions", () => {
     expect(normalizeIntentDimensionForRpc("categoria", "market_global")).toBe("categoria_hts");
     expect(normalizeIntentDimensionForRpc("tipo", "market_global")).toBe("categoria_hts");

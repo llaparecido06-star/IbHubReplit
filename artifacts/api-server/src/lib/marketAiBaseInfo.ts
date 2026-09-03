@@ -249,12 +249,13 @@ export const BASE_PROFILE: Record<string, BaseProfile> = {
   },
   EXP_ARGENTINA: {
     descricao: "Exportações de vinho da Argentina, embarque a embarque.",
-    dimensoes: ["ano", "mês", "exportador", "país de destino", "tipo", "marca", "segmentação de preço"],
-    queryDimensions: ["exportador", "pais_destino", "tipo", "marca", "segmento"],
+    dimensoes: ["ano", "mês", "exportador", "país de destino", "tipo", "segmentação de preço"],
+    queryDimensions: ["exportador", "pais_destino", "tipo", "segmento"],
     metricas: ["FOB US$", "caixas equivalentes de 9 litros (C9L/CX9L)", "preço médio US$/C9L"],
+    observacoes: "Sem marca ou rótulo individual confiável nesta base; não substitua pedidos de marcas por rankings de exportadores.",
     exemplos: [
       "Quais os principais exportadores argentinos por market share?",
-      "Quais as top marcas exportadas pela Argentina?",
+      "Quais os tipos de vinho mais exportados pela Argentina?",
       "Quais os principais destinos do vinho argentino?",
     ],
   },
