@@ -1720,20 +1720,22 @@ export function inferBrasilImportsZonaSulDistributorIntent(question: string): Ra
   if (/\b(?:brunello|barolo|chablis|provence|bordeaux|chianti|prosecco)\b/.test(normalized)) return null;
   const explicitCompany = /\b(?:supermercado|rede)\s+zona\s+sul\b/.test(normalized)
     || /\bimportad[oa]s?\s+pela\s+zona\s+sul\b/.test(normalized)
-    || /\bimportacoes?\s+.+\s+da\s+zona\s+sul\b/.test(normalized);
-  if (!explicitCompany || !/\b(?:importacoes?|vinhos?|portfolio|carteira)\b/.test(normalized)) return null;
+    || /\bimportacoes?\s+.+\s+da\s+zona\s+sul\b/.test(normalized)
+    || (/\b(?:do|da|de)\s+zona\s+sul\b/.test(normalized) && /\bprodutor(?:a|es|as)?\b/.test(normalized));
+  if (!explicitCompany || !/\b(?:importacoes?|vinhos?|portfolio|carteira|produtor(?:a|es|as)?)\b/.test(normalized)) return null;
 
   const filters: MarketIntentFilter[] = [{ dim: "distribuidor", val: "ZONA SUL" }];
-  if (/\bitalian(?:o|a|os|as)\b/.test(normalized)) {
+  if (/\b(?:italia|italian(?:o|a|os|as))\b/.test(normalized)) {
     filters.push({ dim: "pais_origem", val: "ITÁLIA" });
   }
   if (/\bvinhos?\b/.test(normalized)) {
     filters.push({ dim: "descricao_ncm", val: "VINHOS" });
   }
+  const dimension = /\bprodutor(?:a|es|as)?\b/.test(normalized) ? "produtor" : "rotulo";
   return {
     action: "ranking",
-    dimension: "rotulo",
-    dimensions: ["rotulo"],
+    dimension,
+    dimensions: [dimension],
     filters,
     rank_by: "value",
     top_n: 50,

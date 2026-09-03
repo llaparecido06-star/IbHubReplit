@@ -1577,6 +1577,20 @@ describe("validateMarketQueryIntent", () => {
     expect(intent?.filters).not.toContainEqual({ dim: "regiao", val: "ZONA SUL" });
   });
 
+  it("honors an explicit producer dimension in a Zona Sul portfolio request", () => {
+    expect(inferBrasilImportsZonaSulDistributorIntent(
+      "Somente do Zona Sul - Italia - Por produtor",
+    )).toMatchObject({
+      action: "ranking",
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: [
+        { dim: "distribuidor", val: "ZONA SUL" },
+        { dim: "pais_origem", val: "ITÁLIA" },
+      ],
+    });
+  });
+
   it("does not inherit a previous distributor for a new bare portfolio company", () => {
     expect(inferBrasilImportsAmbiguousPortfolioIntent("Portfolio Adega Alentejana?")).toMatchObject({
       action: "clarify",
