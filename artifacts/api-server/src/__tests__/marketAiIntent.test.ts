@@ -1592,6 +1592,36 @@ describe("validateMarketQueryIntent", () => {
     });
   });
 
+  it("returns Italian labels imported by Zona Sul without a generic entity clarification", () => {
+    expect(inferBrasilImportsZonaSulDistributorIntent(
+      "Quais vinhos italianos o Zona Sul importa?",
+    )).toMatchObject({
+      action: "ranking",
+      dimension: "rotulo",
+      dimensions: ["rotulo"],
+      filters: [
+        { dim: "distribuidor", val: "ZONA SUL" },
+        { dim: "pais_origem", val: "ITÁLIA" },
+        { dim: "descricao_ncm", val: "VINHOS" },
+      ],
+      confidence: 1,
+    });
+  });
+
+  it("recognizes imported by Zona Sul with the masculine Portuguese article", () => {
+    expect(inferBrasilImportsZonaSulDistributorIntent(
+      "Não, ranking dos vinhos importados pelo Zona Sul",
+    )).toMatchObject({
+      action: "ranking",
+      dimension: "rotulo",
+      dimensions: ["rotulo"],
+      filters: [
+        { dim: "distribuidor", val: "ZONA SUL" },
+        { dim: "descricao_ncm", val: "VINHOS" },
+      ],
+    });
+  });
+
   it("adds Zona Sul to the previous scope without dropping Italy or Brunello", () => {
     const previous: ValidatedRankingIntent = {
       action: "ranking",

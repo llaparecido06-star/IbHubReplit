@@ -1719,10 +1719,11 @@ export function inferBrasilImportsZonaSulDistributorIntent(question: string): Ra
   if (!/\bzona\s+sul\b/.test(normalized)) return null;
   if (/\b(?:brunello|barolo|chablis|provence|bordeaux|chianti|prosecco)\b/.test(normalized)) return null;
   const explicitCompany = /\b(?:supermercado|rede)\s+zona\s+sul\b/.test(normalized)
-    || /\bimportad[oa]s?\s+pela\s+zona\s+sul\b/.test(normalized)
+    || /\bimportad[oa]s?\s+pel[oa]\s+zona\s+sul\b/.test(normalized)
+    || /\bzona\s+sul\s+importa\b/.test(normalized)
     || /\bimportacoes?\s+.+\s+da\s+zona\s+sul\b/.test(normalized)
     || (/\b(?:do|da|de)\s+zona\s+sul\b/.test(normalized) && /\bprodutor(?:a|es|as)?\b/.test(normalized));
-  if (!explicitCompany || !/\b(?:importacoes?|vinhos?|portfolio|carteira|produtor(?:a|es|as)?)\b/.test(normalized)) return null;
+  if (!explicitCompany || !/\b(?:ranking|importa|importad[oa]s?|importacoes?|vinhos?|portfolio|carteira|produtor(?:a|es|as)?)\b/.test(normalized)) return null;
 
   const filters: MarketIntentFilter[] = [{ dim: "distribuidor", val: "ZONA SUL" }];
   if (/\b(?:italia|italian(?:o|a|os|as))\b/.test(normalized)) {
