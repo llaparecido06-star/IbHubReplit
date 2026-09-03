@@ -12,6 +12,7 @@ import {
   inferBrasilImportsEntityRelationshipIntent,
   inferDedicatedExportDestinationIntent,
   inferBrasilImportsPortfolioIntent,
+  preservePendingBusinessEntityClarification,
   inferBrasilImportsSingleGeographyMetricIntent,
   normalizeMarketProductSelection,
   inferBrasilImportsKnownLabelDistributorIntent,
@@ -1433,6 +1434,18 @@ describe("validateMarketQueryIntent", () => {
       filters: [{ dim: "distribuidor", val: "Casa Flora" }],
       rank_by: "value",
     });
+  });
+
+  it("does not guess a producer ranking from a bare entity after a portfolio clarification", () => {
+    const priorReply = "Por favor, especifique se você está interessado em produtores, distribuidores ou rótulos da Adega Alentejana.";
+
+    expect(preservePendingBusinessEntityClarification(priorReply, "Adega Alentejana")).toMatchObject({
+      action: "clarify",
+      clarification: priorReply,
+      follow_up: true,
+    });
+    expect(preservePendingBusinessEntityClarification(priorReply, "produtores da Adega Alentejana")).toBeNull();
+    expect(preservePendingBusinessEntityClarification(priorReply, "rótulos da Adega Alentejana")).toBeNull();
   });
 
   it("keeps the portfolio scope when a follow-up changes only the metric", () => {

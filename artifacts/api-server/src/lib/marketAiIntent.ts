@@ -1658,6 +1658,56 @@ export function inferBrasilImportsPortfolioIntent(question: string): RawMarketQu
 }
 
 /**
+ * A bare company/entity name does not answer a prior clarification asking
+ * whether the user means producers, distributors, or labels. Keep the
+ * clarification pending instead of letting the model guess a ranking dimension.
+ */
+export function preservePendingBusinessEntityClarification(
+  previousAssistantMessage: string | null | undefined,
+  question: string,
+): RawMarketQueryIntent | null {
+  const previous = (previousAssistantMessage ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  const asksBusinessDimension =
+    /\b(?:especifique|confirme|escolha|interessad[oa])\b/.test(previous)
+    && /\bprodutores?\b/.test(previous)
+    && /\bdistribuidores?\b/.test(previous)
+    && /\brotulos?\b/.test(previous);
+  if (!asksBusinessDimension) return null;
+
+  const normalizedQuestion = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[?.!]+$/g, "")
+    .trim();
+  const explicitlyChoosesDimension =
+    /\b(?:produtores?|distribuidores?|importadores?|rotulos?|labels?|vinhos?|portfolio|carteira)\b/.test(normalizedQuestion);
+  const asksAnalyticalQuestion =
+    /\b(?:ranking|top|principais?|maiores?|participacao|share|valor|volume|preco|quais?|mostre|liste)\b/.test(normalizedQuestion);
+  const looksLikeBareEntity =
+    normalizedQuestion.length >= 2
+    && normalizedQuestion.length <= 100
+    && !explicitlyChoosesDimension
+    && !asksAnalyticalQuestion;
+  if (!looksLikeBareEntity) return null;
+
+  return {
+    action: "clarify",
+    clarification: previousAssistantMessage?.trim()
+      || "Por favor, especifique se você está interessado em produtores, distribuidores ou rótulos.",
+    confidence: 1,
+    ambiguities: ["dimensão de negócio não escolhida"],
+    unsupported_filters: [],
+    follow_up: true,
+    clear_filters: false,
+    clear_period: false,
+  };
+}
+
+/**
  * Converts a single geographic total into a one-row filtered aggregate.
  * Example: "volume de vinhos importados da região de Marche na Itália".
  */
