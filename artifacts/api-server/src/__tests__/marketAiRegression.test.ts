@@ -90,6 +90,19 @@ describe("Brasil Imports country and distributor grounding", () => {
     expect(intent?.clarification).toContain("campo DOC está vazio");
   });
 
+  it("blocks the exact multi-ranking Provence request before conflicting DOC interpretation", () => {
+    const intent = inferBrasilImportsWineRegionRankingIntent(
+      "Ranking dos importadores e marcas de vinhos rosé de provence entre 2024 e maio 2026, diferenciando as AOPs Cotes de Provence, Coteaux d'Aix-en-Provence e Coteaux Varois-en-Provence, das IGPs. Preço médio US$/C9L",
+    );
+    expect(intent).toMatchObject({
+      action: "clarify",
+      confidence: 1,
+    });
+    expect(intent?.clarification).toContain("somente como Região = PROVENCE");
+    expect(intent?.clarification).toContain("sem atribuir os registros a uma AOP ou IGP específica");
+    expect(intent?.clarification).not.toContain("Qual deles devo usar");
+  });
+
   it.each(["chilena", "chilenas", "chileno", "chilenos"])(
     "maps the nationality adjective %s to Chile",
     adjective => {

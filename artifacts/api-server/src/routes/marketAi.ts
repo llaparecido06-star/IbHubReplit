@@ -1051,7 +1051,7 @@ export function inferBrasilImportsWineRegionRankingIntent(question: string): Raw
   if (requestsUnavailableProvenceSubdivision) {
     return {
       action: "clarify",
-      clarification: "A base Brasil Importação registra esses vinhos somente como Região = PROVENCE; o campo DOC está vazio e não permite separar Côtes de Provence, Coteaux d’Aix-en-Provence, Coteaux Varois-en-Provence ou IGPs. Posso apresentar o ranking agregado de Provence como Região.",
+      clarification: "A base Brasil Importação registra esses vinhos somente como Região = PROVENCE; o campo DOC está vazio e não permite separar Côtes de Provence, Coteaux d’Aix-en-Provence, Coteaux Varois-en-Provence ou IGPs. Posso apresentar o ranking agregado da Região Provence, preservando o período, as entidades e a métrica solicitados, mas sem atribuir os registros a uma AOP ou IGP específica.",
       confidence: 1,
       ambiguities: [],
       unsupported_filters: [],
@@ -7472,7 +7472,8 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             ? lastAssistantMessage.content
             : null;
           const deterministicBrasilImportsIntent = tableName === "market_brasil_imports"
-            ? inferBrasilImportsConfidentialRankingFollowUp(question, history)
+            ? (knownWineGeographyIntent?.action === "clarify" ? knownWineGeographyIntent : null)
+              ?? inferBrasilImportsConfidentialRankingFollowUp(question, history)
               ?? preservePendingBusinessEntityClarification(previousAssistantContent, question)
               ?? inferBrasilImportsAmbiguousPortfolioIntent(question)
               ?? inferBrasilImportsPartnerProspectingIntent(question)
