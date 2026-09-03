@@ -12,6 +12,7 @@ import {
   inferBrasilImportsEntityRelationshipIntent,
   inferDedicatedExportDestinationIntent,
   inferBrasilImportsPortfolioIntent,
+  inferBrasilImportsAmbiguousPortfolioIntent,
   preservePendingBusinessEntityClarification,
   inferBrasilImportsSingleGeographyMetricIntent,
   normalizeMarketProductSelection,
@@ -1434,6 +1435,15 @@ describe("validateMarketQueryIntent", () => {
       filters: [{ dim: "distribuidor", val: "Casa Flora" }],
       rank_by: "value",
     });
+  });
+
+  it("does not inherit a previous distributor for a new bare portfolio company", () => {
+    expect(inferBrasilImportsAmbiguousPortfolioIntent("Portfolio Adega Alentejana?")).toMatchObject({
+      action: "clarify",
+      clear_filters: true,
+      clarification: "Você quer consultar produtores, distribuidores ou rótulos relacionados a Adega Alentejana?",
+    });
+    expect(inferBrasilImportsAmbiguousPortfolioIntent("portfolio da Cantu?")).toBeNull();
   });
 
   it("does not guess a producer ranking from a bare entity after a portfolio clarification", () => {

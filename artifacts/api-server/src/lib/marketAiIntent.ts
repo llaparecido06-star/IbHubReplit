@@ -1658,6 +1658,41 @@ export function inferBrasilImportsPortfolioIntent(question: string): RawMarketQu
 }
 
 /**
+ * "Portfolio Adega Alentejana" names a new company but does not say whether
+ * the company is being requested as producer, distributor, or label scope.
+ * It must not inherit the previous portfolio's distributor filter.
+ */
+export function inferBrasilImportsAmbiguousPortfolioIntent(question: string): RawMarketQueryIntent | null {
+  const normalized = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+  const match = normalized.match(/^(?:o\s+)?(?:portfolio|carteira)\s+(.+?)\s*[?.!]*$/);
+  if (!match) return null;
+
+  const target = match[1].trim();
+  if (!target || /^(?:do|da|de)\b/.test(target)) return null;
+  const displayTarget = question
+    .trim()
+    .replace(/^(?:o\s+)?(?:portfolio|carteira)\s+/i, "")
+    .replace(/[?.!]+$/g, "")
+    .trim();
+  if (!displayTarget) return null;
+
+  return {
+    action: "clarify",
+    clarification: `Você quer consultar produtores, distribuidores ou rótulos relacionados a ${displayTarget}?`,
+    confidence: 1,
+    ambiguities: ["dimensão de negócio não escolhida"],
+    unsupported_filters: [],
+    follow_up: false,
+    clear_filters: true,
+    clear_period: false,
+  };
+}
+
+/**
  * A bare company/entity name does not answer a prior clarification asking
  * whether the user means producers, distributors, or labels. Keep the
  * clarification pending instead of letting the model guess a ranking dimension.

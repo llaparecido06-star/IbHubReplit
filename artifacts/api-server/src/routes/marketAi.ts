@@ -59,6 +59,7 @@ import {
   inferBrasilImportsKnownLabelDistributorIntent,
   inferBrasilImportsMultipleDistributorRankingIntent,
   inferBrasilImportsMultipleRankingIntent,
+  inferBrasilImportsAmbiguousPortfolioIntent,
   inferBrasilImportsPortfolioIntent,
   preservePendingBusinessEntityClarification,
   inferBrasilImportsSingleGeographyMetricIntent,
@@ -7171,6 +7172,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             : null;
           const deterministicBrasilImportsIntent = tableName === "market_brasil_imports"
             ? preservePendingBusinessEntityClarification(previousAssistantContent, question)
+              ?? inferBrasilImportsAmbiguousPortfolioIntent(question)
               ?? producerAveragePriceIntent
               ?? inferBrasilImportsSingleGeographyMetricIntent(question, previousIntent)
               ?? inferBrasilImportsMultipleDistributorRankingIntent(question)

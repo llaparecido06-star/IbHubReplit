@@ -25,6 +25,8 @@ Depois de um esclarecimento, uma resposta curta que nomeia a dimensão, como “
 
 O inverso também vale: se o servidor perguntou “produtores, distribuidores ou rótulos?”, uma resposta contendo apenas o nome da empresa não escolhe nenhuma dessas dimensões. O esclarecimento deve permanecer pendente e gratuito; o modelo não pode assumir produtor, distribuidor ou rótulo.
 
+Um novo pedido de portfólio que nomeia outra empresa nunca herda a empresa do portfólio anterior. Se a redação não identifica com segurança o papel da nova empresa, limpe o recorte anterior e peça a dimensão; não repita os dados da empresa anterior.
+
 Rankings por volume devem ordenar pelo volume do recorte e apresentar somente o market share de volume (%). A modalidade é válida também para empresas, produtores, rótulos e distribuidores; números absolutos de C9L continuam proibidos na resposta.
 
 Novas conversas da IA de Mercado devem começar com todos os produtos, representados por uma lista vazia de produtos. A segmentação por categoria, tipo ou produto passa a ser feita pela pergunta e validada pelo servidor, não pelo wizard de entrada.
