@@ -1551,7 +1551,31 @@ export function inferBrasilImportsChileanProducerRankingIntent(question: string)
     && /\b(?:principais?|maiores?|top|ranking|informacoes?\s+liberadas?|liste|listar|mostre|mostrar|traga)\b/.test(normalized);
   const isChilean = /\bchilen(?:o|a|os|as)\b/.test(normalized);
   const isTemporal = /\b(?:crescimento|cresceu|evolucao|evoluiu|tendencia|ano\s+a\s+ano)\b/.test(normalized);
-  if (!asksProducerRanking || !isChilean || isTemporal) return null;
+  if (!asksProducerRanking || !isChilean) return null;
+  if (isTemporal) {
+    const years = [...question.matchAll(/\b(20\d{2})\b/g)];
+    const hasComparisonPeriod = years.length >= 2;
+    const explicitlyRequestsShare = /\b(?:participacao|market\s*share|share)\b/.test(normalized);
+    if (!hasComparisonPeriod || !explicitlyRequestsShare) {
+      return {
+        action: "clarify",
+        clarification: [
+          "O crescimento absoluto em volume C9L ou faturamento FOB por vinícola é confidencial nesta base.",
+          "Posso calcular a evolução da participação percentual das 10 principais vinícolas chilenas por valor ou por volume.",
+          hasComparisonPeriod
+            ? "Você prefere participação por valor ou por volume?"
+            : "Informe o período de comparação e se prefere participação por valor ou por volume.",
+        ].join(" "),
+        confidence: 1,
+        ambiguities: [],
+        unsupported_filters: [],
+        follow_up: false,
+        clear_filters: true,
+        clear_period: false,
+      };
+    }
+    return null;
+  }
 
   const requestedTop = Number(normalized.match(/\b(?:top\s*)?(\d{1,2})\b/)?.[1]);
   return {

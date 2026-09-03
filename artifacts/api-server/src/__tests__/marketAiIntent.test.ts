@@ -429,10 +429,18 @@ describe("validateMarketQueryIntent", () => {
     expect(inferred?.filters).toBeUndefined();
   });
 
-  it("leaves Chilean producer growth questions on the temporal path", () => {
-    expect(inferBrasilImportsChileanProducerRankingIntent(
+  it("clarifies Chilean producer growth instead of returning a point-in-time ranking", () => {
+    const result = inferBrasilImportsChileanProducerRankingIntent(
       "Qual o crescimento em volume ou faturamento das top 10 vinícolas chilenas presentes no Brasil?",
-    )).toBeNull();
+    );
+    expect(result).toMatchObject({
+      action: "clarify",
+      clear_filters: true,
+      follow_up: false,
+    });
+    expect(result?.clarification).toMatch(/crescimento absoluto.*confidencial/i);
+    expect(result?.clarification).toMatch(/evolução da participação percentual/i);
+    expect(result?.clarification).toMatch(/período de comparação/i);
   });
 
   it.each([
