@@ -49,6 +49,8 @@ import {
   buildGlobalGrowthContinuationArgs,
   isGlobalEvolutionQuestion,
   formatMarketEvolutionGrowthLine,
+  formatTemporalDimensionResults,
+  emptyResultMsg,
   resolveGlobalTimeSeriesMarketScope,
   buildDedicatedTimeSeriesRpcParams,
   calculateExactGrowth,
@@ -1756,6 +1758,18 @@ describe("Mode 3 — buildGlobalSystemPrompt (63-country global aggregate)", () 
       { total_fob: 1_400_000_000, total_cx9l: 23_000_000 },
       "2025 vs. 2024",
     )).toBe("• 2025 vs. 2024: valor FOB -12.5%; volume C9L -25.8%");
+  });
+
+  it("labels an empty DOC series without claiming the whole temporal scope is empty", () => {
+    const result = formatTemporalDimensionResults([
+      { dimension: "regiao", result: "**Evolução anual por regiao:**\n• TOSCANA: 18.9% share" },
+      { dimension: "doc", result: emptyResultMsg() },
+    ]).join("\n\n");
+    expect(result).toContain("## regiao");
+    expect(result).toContain("## doc");
+    expect(result).toContain("Não há registros disponíveis para esta dimensão");
+    expect(result).not.toContain("Não há registros para o recorte solicitado");
+    expect(result).not.toContain("nenhum crédito será descontado");
   });
   it("embeds English when lang='en'", () => assertLangInjection(buildGlobalSystemPrompt("", "en"), "en"));
   it("embeds Spanish when lang='es'", () => assertLangInjection(buildGlobalSystemPrompt("", "es"), "es"));

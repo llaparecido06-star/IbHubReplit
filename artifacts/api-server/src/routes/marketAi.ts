@@ -1977,6 +1977,22 @@ export function selectGroundedMarketAnswer(
   return scope ? `${scope}\n\n${groundedBody}` : groundedBody;
 }
 
+/**
+ * Multi-dimension temporal queries may have data for one dimension and none for
+ * another. Label each series and avoid turning one empty dimension into the
+ * false claim that the entire validated scope has no records.
+ */
+export function formatTemporalDimensionResults(
+  results: Array<{ dimension: string; result: string }>,
+): string[] {
+  const hasAnyData = results.some(item => isToolDataResult(item.result));
+  if (!hasAnyData) return [emptyResultMsg()];
+  return results.map(({ dimension, result }) => {
+    if (isToolDataResult(result)) return `## ${dimension}\n${result}`;
+    return `## ${dimension}\nℹ️ Não há registros disponíveis para esta dimensão no recorte e nos períodos consultados. As demais dimensões apresentadas continuam válidas.`;
+  });
+}
+
 const UNGROUNDED_MARKET_ANSWER_BLOCKED =
   "Não consegui validar essa resposta na base selecionada. Nenhum registro, nome, ranking ou número foi apresentado. Reformule a pergunta usando uma dimensão disponível.";
 
@@ -8072,18 +8088,21 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         question,
       );
       const temporalDimensions = getTemporalContinuationDimensions(temporalContinuationIntent);
-      const toolResults = await Promise.all(
-        temporalDimensions.map(dimension => queryDedicatedTimeSeries(
-          tableName,
-          "get_time_series",
-          { ...continuationArgs, dimension },
-          period,
-          filtros,
-          question,
-        )),
+      const dimensionResults = await Promise.all(
+        temporalDimensions.map(async dimension => ({
+          dimension,
+          result: await queryDedicatedTimeSeries(
+            tableName,
+            "get_time_series",
+            { ...continuationArgs, dimension },
+            period,
+            filtros,
+            question,
+          ),
+        })),
       );
       usedTools = true;
-      toolReturnedData = toolResults.some(isToolDataResult);
+      toolReturnedData = dimensionResults.some(item => isToolDataResult(item.result));
       absoluteMetricsAllowedByQuery = temporalDimensions.some(
         dimension => canDisplayAbsoluteMetricsForScope(
           dimension,
@@ -8092,7 +8111,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       );
       aiAnswer = selectGroundedMarketAnswer(
         "",
-        toolResults,
+        formatTemporalDimensionResults(dimensionResults),
         "🔎 **Entendimento validado:** análise de crescimento e variação de market share, preservando o recorte e os anos anteriores.",
       );
     } else if (
@@ -8125,27 +8144,30 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       const requestedRange = extractEvolutionYearRangeFromQuestion(question);
       const requestedMetric = inferPublicAggregateEvolutionMetric(question);
       const temporalDimensions = getTemporalContinuationDimensions(exactIntent);
-      const toolResults = await Promise.all(
-        temporalDimensions.map(dimension => queryDedicatedTimeSeries(
-          tableName,
-          "get_time_series",
-          {
-            dimension,
-            filters: exactIntent.filters,
-            ano_inicio: requestedRange?.anoInicio,
-            ano_fim: requestedRange?.anoFim,
-            metric: requestedMetric,
-            growth: true,
-            rank_by: requestedMetric === "volume" ? "volume" : "value",
-            top_n: 15,
-          },
-          period,
-          filtros,
-          question,
-        )),
+      const dimensionResults = await Promise.all(
+        temporalDimensions.map(async dimension => ({
+          dimension,
+          result: await queryDedicatedTimeSeries(
+            tableName,
+            "get_time_series",
+            {
+              dimension,
+              filters: exactIntent.filters,
+              ano_inicio: requestedRange?.anoInicio,
+              ano_fim: requestedRange?.anoFim,
+              metric: requestedMetric,
+              growth: true,
+              rank_by: requestedMetric === "volume" ? "volume" : "value",
+              top_n: 15,
+            },
+            period,
+            filtros,
+            question,
+          ),
+        })),
       );
       usedTools = true;
-      toolReturnedData = toolResults.some(isToolDataResult);
+      toolReturnedData = dimensionResults.some(item => isToolDataResult(item.result));
       absoluteMetricsAllowedByQuery = temporalDimensions.some(
         dimension => canDisplayAbsoluteMetricsForScope(dimension, exactIntent.filters),
       );
@@ -8161,7 +8183,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         .join("; ");
       aiAnswer = selectGroundedMarketAnswer(
         "",
-        toolResults,
+        formatTemporalDimensionResults(dimensionResults),
         `🔎 **Entendimento validado:** evolução anual de ${metricLabel}, com ${scope}.`,
       );
     } else if (isBrasilImportsAveragePriceSeries) {
