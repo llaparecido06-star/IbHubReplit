@@ -1682,6 +1682,11 @@ describe("Mode 3 — buildGlobalSystemPrompt (63-country global aggregate)", () 
     expect(isGlobalEvolutionQuestion("Quais países lideram hoje?")).toBe(false);
   });
 
+  it("defaults an evolution without dates to the latest three source years", () => {
+    expect(resolveDefaultEvolutionYearRange(null, null, 2026, 2026))
+      .toEqual({ anoIni: 2024, anoFim: 2026 });
+  });
+
   it("keeps a Global growth follow-up in one inherited multi-year query", () => {
     expect(buildGlobalGrowthContinuationArgs({
       action: "ranking",

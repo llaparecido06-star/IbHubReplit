@@ -5933,7 +5933,7 @@ async function queryScopedGlobalTimeSeries(
     coverage?.anoMax ?? null,
   );
 
-  const periods: Array<{ ano: number; rows: any[]; fob: number; volume: number }> = [];
+  const periods: Array<{ ano: number; rows: any[]; fob: number; volume: number; ytdMonthEnd?: number }> = [];
   const topN = Math.min(Math.max(Number(args.top_n) || 5, 1), 50);
   const requestTotals = args.metric === "value" || args.metric === "volume"
     || args.metric === "both"
@@ -5950,14 +5950,27 @@ async function queryScopedGlobalTimeSeries(
     if (entityValue) exactFiltersByDimension.set(dimension, { dim: dimension, val: entityValue });
   }
   const exactScopeFilters = [...exactFiltersByDimension.values()];
-  for (let ano = Number(anoIni); ano <= Number(anoFim); ano++) {
+  const currentYear = new Date().getFullYear();
+  const latestAvailableMonth = coverage?.ultimoMes ?? null;
+  const hasExplicitMonthScope = mesMin != null || mesMax != null;
+  const partialCurrentYearMonth = !hasExplicitMonthScope
+    && anoFim === currentYear
+    && latestAvailableMonth != null
+    && latestAvailableMonth < 12
+    ? latestAvailableMonth
+    : null;
+  const fetchPeriod = async (
+    ano: number,
+    periodMesMin: number | null,
+    periodMesMax: number | null,
+  ): Promise<{ ano: number; rows: any[]; fob: number; volume: number } | string> => {
     const periodArgs = {
       ...args,
       dimension,
       ano,
       ano_fim: ano,
-      mes: mesMin,
-      mes_fim: mesMax,
+      mes: periodMesMin,
+      mes_fim: periodMesMax,
       top_n: topN,
       filters: scopeFilters,
     };
@@ -5987,13 +6000,32 @@ async function queryScopedGlobalTimeSeries(
     const rows = /pais/.test(dimension)
       ? mergeCountryRows((result.data as any[]) ?? [])
       : ((result.data as any[]) ?? []);
-    periods.push({ ano, rows, fob, volume });
+    return { ano, rows, fob, volume };
+  };
+  for (let ano = Number(anoIni); ano <= Number(anoFim); ano++) {
+    const isPartialCurrentYear = partialCurrentYearMonth != null && ano === anoFim;
+    const fetched = await fetchPeriod(
+      ano,
+      isPartialCurrentYear ? 1 : mesMin,
+      isPartialCurrentYear ? partialCurrentYearMonth : mesMax,
+    );
+    if (typeof fetched === "string") return fetched;
+    periods.push({
+      ...fetched,
+      ytdMonthEnd: isPartialCurrentYear ? partialCurrentYearMonth : undefined,
+    });
+  }
+  let comparablePreviousYtd: { ano: number; rows: any[]; fob: number; volume: number; ytdMonthEnd: number } | null = null;
+  if (partialCurrentYearMonth != null && anoFim - 1 >= anoIni) {
+    const fetched = await fetchPeriod(anoFim - 1, 1, partialCurrentYearMonth);
+    if (typeof fetched === "string") return fetched;
+    comparablePreviousYtd = { ...fetched, ytdMonthEnd: partialCurrentYearMonth };
   }
   if (periods.every(period => period.rows.length === 0)) return emptyResultMsg();
   const shareDenominator = args.rank_by === "volume"
     ? "volume total (C9L)"
     : "faturamento total (valor FOB)";
-  const lines = periods.map(({ ano, rows, fob, volume }) => {
+  const lines = periods.map(({ ano, rows, fob, volume, ytdMonthEnd }) => {
     const shown = entities.length
       ? rows.filter(row => entities.some(entity => String(row.entity ?? "").toLowerCase().includes(entity)))
       : rows.slice(0, topN);
@@ -6009,13 +6041,18 @@ async function queryScopedGlobalTimeSeries(
     const totals = requestTotals || requestGrowth
       ? `\n${formatGlobalAbsoluteTotals(fob, volume)}`
       : "";
-    return `**${ano}:**${totals}\n**Denominador do share: ${shareDenominator} no recorte e período acima.**\n${ranking}`;
+    const periodLabel = ytdMonthEnd != null ? `${ano} (YTD jan–${ytdMonthEnd})` : String(ano);
+    return `**${periodLabel}:**${totals}\n**Denominador do share: ${shareDenominator} no recorte e período acima.**\n${ranking}`;
   });
   const growthLines: string[] = [];
   if (requestGrowth && periods.length > 1) {
     for (let index = 1; index < periods.length; index++) {
       const previous = periods[index - 1];
       const current = periods[index];
+      const bothClosedYears = previous.ytdMonthEnd == null && current.ytdMonthEnd == null;
+      const sameYtdWindow = previous.ytdMonthEnd != null
+        && previous.ytdMonthEnd === current.ytdMonthEnd;
+      if (!bothClosedYears && !sameYtdWindow) continue;
       const comparisonLabel = `${current.ano} vs. ${previous.ano}`;
       const previousTotals = { total_fob: previous.fob, total_cx9l: previous.volume };
       const currentTotals = { total_fob: current.fob, total_cx9l: current.volume };
@@ -6038,6 +6075,15 @@ async function queryScopedGlobalTimeSeries(
         const metricLabel = requestedMetric === "volume" ? "volume" : "valor";
         growthLines.push(`• ${comparisonLabel} (${metricLabel} exato): ${growth >= 0 ? "+" : ""}${growth.toFixed(1)}%`);
       }
+    }
+    const currentPartial = periods.find(period => period.ytdMonthEnd != null);
+    if (currentPartial && comparablePreviousYtd) {
+      const line = formatMarketEvolutionGrowthLine(
+        { total_fob: comparablePreviousYtd.fob, total_cx9l: comparablePreviousYtd.volume },
+        { total_fob: currentPartial.fob, total_cx9l: currentPartial.volume },
+        `${currentPartial.ano} vs. ${comparablePreviousYtd.ano} (YTD jan–${currentPartial.ytdMonthEnd})`,
+      );
+      if (line) growthLines.push(line);
     }
   }
   const note = scopeFilters.length
