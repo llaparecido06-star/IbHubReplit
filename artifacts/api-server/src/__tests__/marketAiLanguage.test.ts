@@ -49,6 +49,7 @@ import {
   buildGlobalGrowthContinuationArgs,
   isGlobalEvolutionQuestion,
   applyBrasilImportsDefaultEvolutionPeriod,
+  resolveBrasilImportsEvolutionYearArgs,
   formatMarketEvolutionGrowthLine,
   formatTemporalDimensionResults,
   emptyResultMsg,
@@ -1704,6 +1705,13 @@ describe("Mode 3 — buildGlobalSystemPrompt (63-country global aggregate)", () 
     });
   });
 
+  it("passes the validated default range into the public evolution executor", () => {
+    expect(resolveBrasilImportsEvolutionYearArgs(
+      "Qual a evolução da Itália?",
+      { ano_inicio: 2024, ano_fim: 2026 },
+    )).toEqual({ ano_inicio: 2024, ano_fim: 2026 });
+  });
+
   it("keeps years explicitly requested by the user", () => {
     const result = applyBrasilImportsDefaultEvolutionPeriod({
       action: "ranking",
@@ -1768,6 +1776,21 @@ describe("Mode 3 — buildGlobalSystemPrompt (63-country global aggregate)", () 
       ano_inicio: 2024,
       ano_fim: 2026,
       metric: "both",
+      growth: true,
+    });
+  });
+
+  it("expands a legacy single-year scope for a new generic evolution request", () => {
+    expect(buildBrasilImportsGrowthContinuationArgs({
+      action: "ranking",
+      dimension: "pais_origem",
+      filters: [{ dim: "pais_origem", val: "ITALIA" }],
+      rank_by: "value",
+      top_n: 15,
+      ano: 2024,
+    }, "Ranking da Itália", "Qual a evolução?")).toMatchObject({
+      ano_inicio: 2024,
+      ano_fim: 2026,
       growth: true,
     });
   });

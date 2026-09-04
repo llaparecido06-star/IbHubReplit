@@ -3540,8 +3540,15 @@ async function queryDedicatedTimeSeries(
   const nowY = new Date().getFullYear();
   const coverage = await getBaseCoverage(tableName).catch(() => null);
   const latestAvailableYear = coverage?.anoMax ?? null;
-  const requestedStart = args.ano_inicio ?? args.ano ?? args.ano_base ?? args.ano_a ?? period.anoMin ?? null;
-  const requestedEnd = args.ano_fim ?? args.ano_cmp ?? args.ano_b ?? args.ano ?? period.anoMax ?? null;
+  const enforceBrasilDefaultEvolutionRange = isBrasil
+    && isGlobalEvolutionQuestion(sourceQuestion ?? "")
+    && !extractEvolutionYearRangeFromQuestion(sourceQuestion ?? "");
+  const requestedStart = enforceBrasilDefaultEvolutionRange
+    ? 2024
+    : args.ano_inicio ?? args.ano ?? args.ano_base ?? args.ano_a ?? period.anoMin ?? null;
+  const requestedEnd = enforceBrasilDefaultEvolutionRange
+    ? 2026
+    : args.ano_fim ?? args.ano_cmp ?? args.ano_b ?? args.ano ?? period.anoMax ?? null;
   const { anoIni, anoFim } = resolveDefaultEvolutionYearRange(
     requestedStart,
     requestedEnd,
@@ -6017,6 +6024,17 @@ export function applyBrasilImportsDefaultEvolutionPeriod(
   };
 }
 
+export function resolveBrasilImportsEvolutionYearArgs(
+  question: string,
+  intent: Pick<ValidatedRankingIntent, "ano_inicio" | "ano_fim">,
+): { ano_inicio?: number; ano_fim?: number } {
+  const explicit = extractEvolutionYearRangeFromQuestion(question);
+  return {
+    ano_inicio: explicit?.anoInicio ?? intent.ano_inicio,
+    ano_fim: explicit?.anoFim ?? intent.ano_fim,
+  };
+}
+
 /** Keeps a validated Global scope in one multi-year call so growth is calculable. */
 export function buildGlobalGrowthContinuationArgs(
   previous: ValidatedRankingIntent,
@@ -6042,10 +6060,13 @@ export function buildBrasilImportsGrowthContinuationArgs(
 ): Record<string, unknown> {
   const requestedRange = extractEvolutionYearRangeFromQuestion(currentQuestion)
     ?? extractEvolutionYearRangeFromQuestion(previousQuestion);
+  const defaultRange = isGlobalEvolutionQuestion(currentQuestion) && !requestedRange
+    ? { anoInicio: 2024, anoFim: 2026 }
+    : null;
   return {
     ...buildValidatedToolArgs(previous, "market_brasil_imports"),
-    ano_inicio: requestedRange?.anoInicio ?? previous.ano_inicio ?? previous.ano ?? undefined,
-    ano_fim: requestedRange?.anoFim ?? previous.ano_fim ?? previous.ano ?? undefined,
+    ano_inicio: requestedRange?.anoInicio ?? previous.ano_inicio ?? defaultRange?.anoInicio ?? previous.ano ?? undefined,
+    ano_fim: requestedRange?.anoFim ?? previous.ano_fim ?? defaultRange?.anoFim ?? previous.ano ?? undefined,
     metric: "both",
     growth: true,
   };
@@ -8206,6 +8227,18 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           && isBrasilImportsRollingYearQuestion(question)
           ? { ...validation.intent, rolling_months: getBrasilImportsRollingMonths(question) ?? 12 }
           : validation.intent;
+        if (
+          tableName === "market_brasil_imports"
+          && isGlobalEvolutionQuestion(question)
+          && !extractEvolutionYearRangeFromQuestion(question)
+        ) {
+          validatedRankingIntent = {
+            ...validatedRankingIntent,
+            ano: undefined,
+            ano_inicio: 2024,
+            ano_fim: 2026,
+          };
+        }
       }
     }
 
@@ -8417,7 +8450,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         "🔎 **Entendimento validado:** análise de crescimento em valor FOB e volume C9L, preservando o recorte e os anos anteriores.",
       );
     } else if (isBrasilImportsPublicAggregateEvolution && exactIntent) {
-      const requestedRange = extractEvolutionYearRangeFromQuestion(question);
+      const requestedYears = resolveBrasilImportsEvolutionYearArgs(question, exactIntent);
       const requestedMetric = inferPublicAggregateEvolutionMetric(question);
       const temporalDimensions = getTemporalContinuationDimensions(exactIntent);
       const dimensionResults = await Promise.all(
@@ -8429,8 +8462,8 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             {
               dimension,
               filters: exactIntent.filters,
-              ano_inicio: requestedRange?.anoInicio,
-              ano_fim: requestedRange?.anoFim,
+              ano_inicio: requestedYears.ano_inicio,
+              ano_fim: requestedYears.ano_fim,
               metric: requestedMetric,
               growth: true,
               rank_by: requestedMetric === "volume" ? "volume" : "value",

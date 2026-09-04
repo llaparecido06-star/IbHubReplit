@@ -50,3 +50,9 @@ Em Brasil Importação, “evolução” sem anos explícitos usa 2024–2026 e 
 **Why:** o modelo já reduziu uma evolução genérica a 2024 e follow-ups perderam anos. Além disso, exibir 2025 completo ao lado de 2026 parcial torna um cálculo YTD correto visualmente enganoso.
 
 **How to apply:** persista início e fim do intervalo nos follow-ups. Preserve 2024×2025 como anos completos e, no comparativo com 2026 parcial, exiba também os snapshots de 2025 e 2026 nos mesmos meses.
+
+A faixa temporal padrão deve ser reforçada no executor comum de séries, não apenas na interpretação ou na intenção validada.
+
+**Why:** o replay real mostrou que caminhos alternativos ainda conseguiam chegar ao executor com um ano isolado, apesar de a intenção intermediária estar correta.
+
+**How to apply:** para Brasil Importação, o executor final reconhece “evolução” sem ano explícito e monta 2024–2026 antes de consultar a fonte; testes só da camada de intenção não substituem replay pelo endpoint real.

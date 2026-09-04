@@ -63,3 +63,31 @@ mtime_ms = 1788285303571
 storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:d8bcdebb-60bd-4856-affe-92aeed4161f0/bac02dd1-a894-44ef-8170-7815e1efd0ac/7fd33b52-903d-403f-905c-80cc1b5218cb"
 storage_version_token = "1788285310425204"
 content_type = "text/csv"
+
+[[outputs]]
+id = "xqiBPelrXtBAru5s5KMjK"
+uri = "file://reports/market-ai-importacao-brasil-replay-2026-09-04.md"
+type = "text"
+title = "Resumo do replay — IA de Mercado"
+description = "Resumo dos 93 testes reais, indicadores e casos que merecem revisão manual."
+logical_id = "24286fee-eb34-4d4b-8e29-ad1b4a42f4b5"
+content_hash = "sha256:ee4af69b87f88adba419851a3f9ef11146390f9ca5c6de65cbf0134d4480f028"
+size = 5049
+mtime_ms = 1788545250113
+storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:d8bcdebb-60bd-4856-affe-92aeed4161f0/24286fee-eb34-4d4b-8e29-ad1b4a42f4b5/fc07f797-609d-4014-9b7f-dec8dada3014"
+storage_version_token = "1788545279909662"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "b0Zk0w-BNJblYPxrRo5FK"
+uri = "file://reports/market-ai-importacao-brasil-replay-2026-09-04.json"
+type = "unspecified"
+title = "Comparação completa das 93 perguntas"
+description = "Perguntas, respostas anteriores e respostas refeitas pela IA atual, sem IDs de usuário ou sessão."
+logical_id = "2fdfb69f-9dc3-4e25-9cb2-eb2055e820ce"
+content_hash = "sha256:732f7ba8a8b924a6b6ef9e8bb8645cd3caf33658eda8dd891a9e4bc4900cac77"
+size = 336597
+mtime_ms = 1788545250109
+storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:d8bcdebb-60bd-4856-affe-92aeed4161f0/2fdfb69f-9dc3-4e25-9cb2-eb2055e820ce/ef83cfba-a008-4d49-bfbf-d6dced1a69f3"
+storage_version_token = "1788545280721679"
+content_type = "application/octet-stream"
