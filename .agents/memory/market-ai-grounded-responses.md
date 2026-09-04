@@ -33,11 +33,11 @@ Indicadores agregados de país ou categoria nunca sustentam recomendações nomi
 
 **How to apply:** se o modo selecionado não tiver dados estruturados por empresa, responda com a limitação e indique a base capaz de consultar os critérios disponíveis; não complete com estratégia genérica ou fontes externas.
 
-Para evoluções filtradas, o formato padrão deve manter a leitura comparativa completa: recorte validado, evolução por período, denominador do share, preço médio, variações de share em pontos percentuais, maiores ganhos e perdas e detalhamento por entidade. Em distribuidor, produtor, marca e rótulo, omita totais absolutos, crescimento de FOB/volume e volume por entidade, preservando share e preço.
+Para evoluções filtradas, o formato padrão deve manter a leitura comparativa completa: recorte validado, evolução por período, denominador do share, preço médio, variações de share em pontos percentuais, maiores ganhos e perdas e detalhamento por entidade. Em distribuidor, produtor, marca e rótulo, omita totais absolutos e volume por entidade, preservando share, preço e variações percentuais relativas.
 
 **Why:** esse formato permite analisar tendência e posicionamento sem transformar uma consulta confidencial em uma resposta vaga ou expor métricas absolutas protegidas.
 
-**How to apply:** use o formatador determinístico para compor a sequência; só inclua o bloco de variação absoluta do mercado quando a dimensão permitir esses números. O texto livre do modelo não deve restaurar blocos omitidos.
+**How to apply:** use o formatador determinístico para compor a sequência; só inclua o bloco de variação absoluta do mercado quando a dimensão permitir esses números. Crescimento percentual de volume pode aparecer em evoluções, inclusive com filtro de distribuidor, desde que nenhum volume absoluto seja revelado. O texto livre do modelo não deve restaurar blocos omitidos.
 
 Um retorno analítico vazio em Brasil Importação não prova ausência quando a fonte física confirma linhas no mesmo recorte, dimensão e período.
 
