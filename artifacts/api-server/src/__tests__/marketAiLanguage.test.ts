@@ -44,6 +44,7 @@ import {
   normalizeGlobalCx9l,
   buildGlobalCountryTimeSeriesRpcParams,
   buildGlobalTimeSeriesPeriod,
+  buildBrasilImportsGrowthContinuationArgs,
   buildGlobalGrowthContinuationArgs,
   isGlobalEvolutionQuestion,
   formatMarketEvolutionGrowthLine,
@@ -1693,6 +1694,25 @@ describe("Mode 3 — buildGlobalSystemPrompt (63-country global aggregate)", () 
     } as any, "qual a evolução em volume e valor das importações da China 2024 x 2025")).toMatchObject({
       dimension: "pais_origem",
       filters: [{ dim: "pais_base", val: "CHINA" }],
+      ano_inicio: 2024,
+      ano_fim: 2025,
+      metric: "both",
+      growth: true,
+    });
+  });
+
+  it("keeps a Brasil Importação share-growth follow-up in one inherited multi-year query", () => {
+    expect(buildBrasilImportsGrowthContinuationArgs({
+      action: "ranking",
+      dimension: "pais_origem",
+      dimensions: ["pais_origem"],
+      filters: [{ dim: "tipo", val: "TINTO" }],
+      rank_by: "value",
+      top_n: 15,
+      ano: 2024,
+    } as any, "evolução do market share dos tintos entre 2024 e 2025")).toMatchObject({
+      dimension: "pais_origem",
+      filters: [{ dim: "tipo", val: "TINTO" }],
       ano_inicio: 2024,
       ano_fim: 2025,
       metric: "both",

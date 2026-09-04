@@ -5861,6 +5861,21 @@ export function buildGlobalGrowthContinuationArgs(
   };
 }
 
+/** Keeps a validated Brasil Importação scope in one comparable multi-year call. */
+export function buildBrasilImportsGrowthContinuationArgs(
+  previous: ValidatedRankingIntent,
+  previousQuestion = "",
+): Record<string, unknown> {
+  const previousRange = extractEvolutionYearRangeFromQuestion(previousQuestion);
+  return {
+    ...buildValidatedToolArgs(previous, "market_brasil_imports"),
+    ano_inicio: previousRange?.anoInicio ?? previous.ano ?? undefined,
+    ano_fim: previousRange?.anoFim ?? previous.ano ?? undefined,
+    metric: "both",
+    growth: true,
+  };
+}
+
 /**
  * Runs a filtered Global time series as one closed aggregation per year.
  * The legacy Global series RPC has no generic filter contract, so using it for
@@ -7976,6 +7991,36 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       && isBrasilImportsAveragePriceAnnualSeriesQuestion(question);
     if (positionLookupHandled) {
       // The deterministic position lookup above already produced the answer.
+    } else if (
+      tableName === "market_brasil_imports"
+      && temporalContinuationIntent
+      && isGlobalEvolutionQuestion(question)
+    ) {
+      const previousUserQuestion = [...history]
+        .reverse()
+        .find(message => message.role === "user" && typeof message.content === "string")
+        ?.content;
+      const toolResult = await queryDedicatedTimeSeries(
+        tableName,
+        "get_time_series",
+        buildBrasilImportsGrowthContinuationArgs(
+          temporalContinuationIntent,
+          typeof previousUserQuestion === "string" ? previousUserQuestion : "",
+        ),
+        period,
+        filtros,
+        question,
+      );
+      usedTools = true;
+      toolReturnedData = isToolDataResult(toolResult);
+      absoluteMetricsAllowedByQuery = canDisplayAbsoluteMetricsForDimension(
+        temporalContinuationIntent.dimension,
+      );
+      aiAnswer = selectGroundedMarketAnswer(
+        "",
+        [toolResult],
+        "🔎 **Entendimento validado:** análise de crescimento e variação de market share, preservando o recorte e os anos anteriores.",
+      );
     } else if (
       tableName === "market_global"
       && temporalContinuationIntent
