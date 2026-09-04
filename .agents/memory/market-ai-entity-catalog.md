@@ -20,3 +20,9 @@ Valores físicos continuam imutáveis. O catálogo mantém valor canônico/exibi
 **Why:** produtores e distribuidores podem ter razões sociais e nomes comerciais diferentes; unir registros por semelhança textual sem confirmação pode misturar empresas distintas.
 
 **How to apply:** aliases comerciais devem ser confirmados e revisáveis. Atualizações da fonte recompõem o catálogo de valores, mas não apagam aliases ainda vinculados a valores canônicos existentes.
+
+Zona Sul, Itália e regiões citadas em regressões são apenas amostras, não entidades privilegiadas nem defaults do produto.
+
+**Why:** corrigir somente exemplos recorrentes cria regras superajustadas e não demonstra que distribuidores, países, regiões, DOCs, produtores e rótulos arbitrários funcionam.
+
+**How to apply:** construa baterias por dimensão e selecione múltiplas entidades reais do catálogo, incluindo frequentes, raras, ambíguas e inexistentes. Toda regra especial deve generalizar pela dimensão.
