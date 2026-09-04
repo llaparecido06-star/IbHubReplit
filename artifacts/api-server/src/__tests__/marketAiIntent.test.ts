@@ -13,6 +13,7 @@ import {
   inferDedicatedExportDestinationIntent,
   inferBrasilImportsPortfolioIntent,
   inferBrasilImportsZonaSulDistributorIntent,
+  repairBrasilImportsRegionAndDocEvolutionIntent,
   inferBrasilImportsZonaSulFollowUpIntent,
   inferBrasilImportsAmbiguousPortfolioIntent,
   preservePendingBusinessEntityClarification,
@@ -74,6 +75,29 @@ const ranking = (overrides: Partial<RawMarketQueryIntent> = {}): RawMarketQueryI
 });
 
 describe("validateMarketQueryIntent", () => {
+  it("treats região e DOC as two evolution dimensions and restores the commercial scope", () => {
+    const repaired = repairBrasilImportsRegionAndDocEvolutionIntent(
+      ranking({
+        dimension: "regiao",
+        dimensions: ["regiao"],
+        filters: [
+          { dim: "regiao", val: "E DOC" },
+          { dim: "pais_origem", val: "ITALIA" },
+        ],
+      }),
+      "Qual a evolução de 2024 x 2025 e 2025 x 2026 das importações da região e doc da italia do importador zona sul",
+    );
+    expect(repaired).toMatchObject({
+      dimension: "regiao",
+      dimensions: ["regiao", "doc"],
+      filters: [
+        { dim: "pais_origem", val: "ITALIA" },
+        { dim: "distribuidor", val: "ZONA SUL" },
+      ],
+      clear_filters: true,
+    });
+    expect(repaired.filters).not.toContainEqual({ dim: "regiao", val: "E DOC" });
+  });
   it("preserves either accented or unaccented entity spelling for database-side canonical matching", () => {
     expect(normalizeMarketFilterForTable("EXP_ARGENTINA", "exportador", "  Bódéga Álvarez  "))
       .toEqual({ dim: "exportador", val: "Bódéga Álvarez" });

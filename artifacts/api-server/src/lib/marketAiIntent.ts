@@ -905,6 +905,47 @@ export function shouldInheritValidatedScopeForTemporalQuery(
   // model classified the request as action="other".
   return true;
 }
+
+/**
+ * "evolução da região e DOC" names two output dimensions. Language models can
+ * misread the conjunction as a literal geography value ("regiao = E DOC").
+ * Repair that structure and restore explicit Italy/Zona Sul roles before any
+ * catalog lookup or database query.
+ */
+export function repairBrasilImportsRegionAndDocEvolutionIntent(
+  raw: RawMarketQueryIntent,
+  question: string,
+): RawMarketQueryIntent {
+  const normalized = question.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const isEvolution = /\b(?:evolucao|crescimento|variacao|tendencia)\b/.test(normalized);
+  const requestsBoth = /\bregiao\s+e\s+(?:o\s+)?doc\b/.test(normalized);
+  if (!isEvolution || !requestsBoth) return raw;
+
+  const filters = (raw.filters ?? []).filter(filter => {
+    const dim = normalizeDim(filter.dim, "market_brasil_imports", "filter");
+    const value = filter.val.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+    return !(dim === "regiao" && /^(?:e\s+)?doc$/.test(value));
+  });
+  const upsertFilter = (dim: string, val: string) => {
+    const index = filters.findIndex(filter =>
+      normalizeDim(filter.dim, "market_brasil_imports", "filter") === dim
+    );
+    if (index >= 0) filters[index] = { dim, val };
+    else filters.push({ dim, val });
+  };
+  if (/\bitalia\b/.test(normalized)) upsertFilter("pais_origem", "ITALIA");
+  if (/\bzona\s+sul\b/.test(normalized)) upsertFilter("distribuidor", "ZONA SUL");
+
+  return {
+    ...raw,
+    action: "ranking",
+    dimension: "regiao",
+    dimensions: ["regiao", "doc"],
+    filters,
+    follow_up: false,
+    clear_filters: true,
+  };
+}
 /**
  * A ranking with explicit new subject matter is a new scope even when the
  * user did not type "new query". Short conjunction follow-ups remain merges.

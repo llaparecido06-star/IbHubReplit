@@ -67,6 +67,7 @@ import {
   inferBrasilImportsZonaSulDistributorIntent,
   inferBrasilImportsZonaSulFollowUpIntent,
   preservePendingBusinessEntityClarification,
+  repairBrasilImportsRegionAndDocEvolutionIntent,
   inferBrasilImportsSingleGeographyMetricIntent,
   inferBrasilImportsNcmRankingIntent,
   inferBrasilImportsCountryOfOriginRankingIntent,
@@ -7724,6 +7725,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           }
           if (tableName === "market_brasil_imports") {
             rawIntent = attachExplicitBrasilImportsCountryFilter(rawIntent, question);
+            rawIntent = repairBrasilImportsRegionAndDocEvolutionIntent(rawIntent, question);
           }
         }
         rawIntent = normalizeStructuredPeriodFilters(rawIntent);
@@ -8122,40 +8124,44 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     } else if (isBrasilImportsPublicAggregateEvolution && exactIntent) {
       const requestedRange = extractEvolutionYearRangeFromQuestion(question);
       const requestedMetric = inferPublicAggregateEvolutionMetric(question);
-      const toolResult = await queryDedicatedTimeSeries(
-        tableName,
-        "get_time_series",
-        {
-          dimension: exactIntent.dimension,
-          filters: exactIntent.filters,
-          ano_inicio: requestedRange?.anoInicio,
-          ano_fim: requestedRange?.anoFim,
-          metric: requestedMetric,
-          growth: true,
-          rank_by: requestedMetric === "volume" ? "volume" : "value",
-          top_n: 5,
-        },
-        period,
-        filtros,
-        question,
+      const temporalDimensions = getTemporalContinuationDimensions(exactIntent);
+      const toolResults = await Promise.all(
+        temporalDimensions.map(dimension => queryDedicatedTimeSeries(
+          tableName,
+          "get_time_series",
+          {
+            dimension,
+            filters: exactIntent.filters,
+            ano_inicio: requestedRange?.anoInicio,
+            ano_fim: requestedRange?.anoFim,
+            metric: requestedMetric,
+            growth: true,
+            rank_by: requestedMetric === "volume" ? "volume" : "value",
+            top_n: 15,
+          },
+          period,
+          filtros,
+          question,
+        )),
       );
       usedTools = true;
-      toolReturnedData = isToolDataResult(toolResult);
-      absoluteMetricsAllowedByQuery = canDisplayAbsoluteMetricsForScope(
-        exactIntent.dimension,
-        exactIntent.filters,
+      toolReturnedData = toolResults.some(isToolDataResult);
+      absoluteMetricsAllowedByQuery = temporalDimensions.some(
+        dimension => canDisplayAbsoluteMetricsForScope(dimension, exactIntent.filters),
       );
-      const metricLabel = requestedMetric === "both"
-        ? "valor FOB e volume C9L"
-        : requestedMetric === "volume"
-          ? "volume C9L"
-          : "valor FOB";
+      const metricLabel = absoluteMetricsAllowedByQuery
+        ? requestedMetric === "both"
+          ? "valor FOB e volume C9L"
+          : requestedMetric === "volume"
+            ? "volume C9L"
+            : "valor FOB"
+        : "share e preço médio";
       const scope = exactIntent.filters
         .map(filter => `${filter.dim === "pais_origem" ? "país de origem" : filter.dim === "regiao" ? "região" : filter.dim} = ${filter.val}`)
         .join("; ");
       aiAnswer = selectGroundedMarketAnswer(
         "",
-        [toolResult],
+        toolResults,
         `🔎 **Entendimento validado:** evolução anual de ${metricLabel}, com ${scope}.`,
       );
     } else if (isBrasilImportsAveragePriceSeries) {
