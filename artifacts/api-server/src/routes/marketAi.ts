@@ -7907,7 +7907,12 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         const producerAveragePriceIntent = tableName === "market_brasil_imports"
           ? inferBrasilImportsProducerAveragePriceEvolutionIntent(question)
           : null;
-        forceValidatedTemporalContinuation = !producerAveragePriceIntent && shouldInheritValidatedScopeForTemporalQuery(
+        const hasExplicitBrasilImportsEvolutionScope = tableName === "market_brasil_imports"
+          && isBrasilImportsPublicAggregateEvolutionQuestion(question)
+          && brasilImportsQuestionCatalog.matches.length > 0;
+        forceValidatedTemporalContinuation = !producerAveragePriceIntent
+          && !hasExplicitBrasilImportsEvolutionScope
+          && shouldInheritValidatedScopeForTemporalQuery(
           { action: "other", filters: [] },
           previousIntent,
           question,

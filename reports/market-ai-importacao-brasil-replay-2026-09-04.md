@@ -107,3 +107,17 @@ Preciso confirmar um detalhe antes de consultar os dados. Não consegui validar 
 
 
 O JSON contém as 93 comparações completas, sem IDs de usuário ou de sessão.
+
+## Validação posterior com confirmação do responsável pela base
+
+Após a revisão dos casos sinalizados, foi confirmado que S07-Q03, S08-Q04, S11-Q03 e S20-Q01 possuem dados, enquanto S25-Q01 é um vazio real. S20-Q02 é uma correção conversacional, não uma nova pergunta independente.
+
+As cinco situações corrigíveis foram refeitas pelo endpoint real:
+
+- **S07-Q03:** retornou evolução de DOC entre 2024 e 2026.
+- **S08-Q04:** retornou evoluções separadas de Região e DOC entre 2024 e 2026.
+- **S11-Q03:** interpretou distribuidor = ZONA SUL, sem incorporar o verbo “tem”.
+- **S20-Q01:** retornou ranking de rótulos italianos importados pelo Zona Sul.
+- **S20-Q02:** preservou a pergunta anterior, aplicou Zona Sul como distribuidor e refez o ranking.
+
+Todas responderam com HTTP 200 e dados; nenhuma retornou “NÃO ENCONTRADO NA BASE”.

@@ -148,6 +148,44 @@ describe("validateMarketQueryIntent", () => {
     });
   });
 
+  it("keeps 'tem' outside the Zona Sul distributor name", () => {
+    expect(inferBrasilImportsZonaSulDistributorIntent(
+      "Quais vinhos italianos o importador Zona Sul tem?",
+    )).toMatchObject({
+      dimension: "rotulo",
+      filters: [
+        { dim: "distribuidor", val: "ZONA SUL" },
+        { dim: "pais_origem", val: "ITÁLIA" },
+        { dim: "descricao_ncm", val: "VINHOS" },
+      ],
+    });
+  });
+
+  it("understands imports made pelo Zona Sul", () => {
+    expect(inferBrasilImportsZonaSulDistributorIntent(
+      "quais as importações de vinhos italianos pelo Zona Sul?",
+    )).toMatchObject({
+      dimension: "rotulo",
+      filters: [
+        { dim: "distribuidor", val: "ZONA SUL" },
+        { dim: "pais_origem", val: "ITÁLIA" },
+        { dim: "descricao_ncm", val: "VINHOS" },
+      ],
+    });
+  });
+
+  it("treats 'Zona Sul é distribuidor' as a conversational correction", () => {
+    expect(inferBrasilImportsZonaSulFollowUpIntent(
+      "Zona Sul é distribuidor",
+    )).toMatchObject({
+      action: "ranking",
+      dimension: null,
+      filters: [{ dim: "distribuidor", val: "ZONA SUL" }],
+      follow_up: true,
+      clear_filters: false,
+    });
+  });
+
   it("ranks only exporters when exporter companies are explicit", () => {
     expect(inferBrasilImportsCompanyRankingIntent(
       "top 5 empresas exportadoras de vinho francês em 2025",

@@ -56,3 +56,9 @@ A faixa temporal padrão deve ser reforçada no executor comum de séries, não 
 **Why:** o replay real mostrou que caminhos alternativos ainda conseguiam chegar ao executor com um ano isolado, apesar de a intenção intermediária estar correta.
 
 **How to apply:** para Brasil Importação, o executor final reconhece “evolução” sem ano explícito e monta 2024–2026 antes de consultar a fonte; testes só da camada de intenção não substituem replay pelo endpoint real.
+
+Perguntas temporais completas com entidades repetidas substituem o recorte anterior; somente follow-ups realmente genéricos herdam integralmente a intenção validada.
+
+**Why:** recortes com Itália + Zona Sul + Região/DOC tinham dados confirmados, mas eram ignorados porque a palavra “evolução” forçava herança de um escopo anterior contaminado.
+
+**How to apply:** antes de marcar continuação temporal, verifique se a pergunta atual traz entidades confirmadas pelo catálogo. Se trouxer, interprete e valide o novo recorte completo.

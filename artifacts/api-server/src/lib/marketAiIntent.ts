@@ -1773,7 +1773,9 @@ export function inferBrasilImportsZonaSulDistributorIntent(question: string): Ra
   if (/\b(?:brunello|barolo|chablis|provence|bordeaux|chianti|prosecco)\b/.test(normalized)) return null;
   const explicitCompany = /\b(?:supermercado|rede)\s+zona\s+sul\b/.test(normalized)
     || /\b(?:do|da|de)\s+(?:o\s+|a\s+)?importador(?:a)?\s+zona\s+sul\b/.test(normalized)
+    || /\b(?:o|a)\s+importador(?:a)?\s+zona\s+sul\b/.test(normalized)
     || /\bimportad[oa]s?\s+pel[oa]\s+zona\s+sul\b/.test(normalized)
+    || (/\bpel[oa]\s+zona\s+sul\b/.test(normalized) && /\bimportacoes?\b/.test(normalized))
     || /\bzona\s+sul\s+importa\b/.test(normalized)
     || /\bimportacoes?\s+.+\s+da\s+zona\s+sul\b/.test(normalized)
     || (/\b(?:do|da|de)\s+zona\s+sul\b/.test(normalized) && /\bprodutor(?:a|es|as)?\b/.test(normalized));
@@ -1820,7 +1822,10 @@ export function inferBrasilImportsZonaSulFollowUpIntent(question: string): RawMa
     .toLowerCase()
     .trim()
     .replace(/[?.!]+$/g, "");
-  if (!/^(?:e\s+)?(?:do|da|de)\s+zona\s+sul$/.test(normalized)) return null;
+  if (
+    !/^(?:e\s+)?(?:do|da|de)\s+zona\s+sul$/.test(normalized)
+    && !/^zona\s+sul\s+(?:e|eh)\s+(?:o\s+|a\s+)?(?:distribuidor|importador)(?:a)?$/.test(normalized)
+  ) return null;
   return {
     action: "ranking",
     dimension: null,
