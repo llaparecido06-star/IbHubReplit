@@ -96,6 +96,10 @@ import {
   replaceStaleBrasilImportsGeographyOnFollowUp,
   type BrasilImportsGeographyChoice,
 } from "../lib/marketAiGeoCatalog.js";
+import {
+  applyBrasilImportsEntityCatalog,
+  getBrasilImportsEntityCatalog,
+} from "../lib/marketAiEntityCatalog.js";
 
 // ── AGGREGATES_RPC ────────────────────────────────────────────────────────────
 // Preço médio ponderado (FOB/C9L) por tipo de produto — registrado aqui pois
@@ -7952,6 +7956,16 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         if (tableName === "market_global") {
           rawIntent = applyGlobalRegionalCountryScope(rawIntent, previousIntent, question);
         }
+        if (tableName === "market_brasil_imports") {
+          try {
+            rawIntent = applyBrasilImportsEntityCatalog(
+              rawIntent,
+              await getBrasilImportsEntityCatalog(),
+            );
+          } catch (err) {
+            logger.warn({ err }, "market-ai entity catalog unavailable");
+          }
+        }
         rawMarketIntent = rawIntent;
 
       const mergedIntent = mergeMarketQueryIntentWithPrevious(
@@ -8023,6 +8037,19 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           Object.assign(mergedIntent, catalogResolution.intent);
         } catch (err) {
           logger.warn({ err }, "market-ai geography catalog unavailable during scope merge");
+        }
+      }
+      if (tableName === "market_brasil_imports") {
+        try {
+          Object.assign(
+            mergedIntent,
+            applyBrasilImportsEntityCatalog(
+              mergedIntent,
+              await getBrasilImportsEntityCatalog(),
+            ),
+          );
+        } catch (err) {
+          logger.warn({ err }, "market-ai entity catalog unavailable during scope merge");
         }
       }
       const validation = validateMarketQueryIntent(mergedIntent, tableName, userLang);
