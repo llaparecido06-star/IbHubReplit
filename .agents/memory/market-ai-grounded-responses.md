@@ -62,3 +62,9 @@ Perguntas temporais completas com entidades repetidas substituem o recorte anter
 **Why:** recortes com Itália + Zona Sul + Região/DOC tinham dados confirmados, mas eram ignorados porque a palavra “evolução” forçava herança de um escopo anterior contaminado.
 
 **How to apply:** antes de marcar continuação temporal, verifique se a pergunta atual traz entidades confirmadas pelo catálogo. Se trouxer, interprete e valide o novo recorte completo.
+
+Uma pergunta temporal genérica sem contexto, como “Qual a evolução?”, é incompleta: deve pedir o recorte necessário gratuitamente, nunca responder “não encontrado”. Dentro de uma sessão, “crescimento/evolução nos últimos anos” deve herdar o último recorte validado.
+
+**Why:** foi confirmado que uma ocorrência isolada de “Qual a evolução?” não tinha contexto, enquanto ocorrências genéricas posteriores a uma consulta sobre Zona Sul, Itália, regiões e DOC dependiam explicitamente desse contexto.
+
+**How to apply:** diferencie ausência de contexto de ausência de dados. Sem intenção anterior válida, esclareça; com intenção anterior válida, execute usando o recorte persistido.
