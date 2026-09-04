@@ -1760,6 +1760,7 @@ export function inferBrasilImportsZonaSulDistributorIntent(question: string): Ra
   if (!/\bzona\s+sul\b/.test(normalized)) return null;
   if (/\b(?:brunello|barolo|chablis|provence|bordeaux|chianti|prosecco)\b/.test(normalized)) return null;
   const explicitCompany = /\b(?:supermercado|rede)\s+zona\s+sul\b/.test(normalized)
+    || /\b(?:do|da|de)\s+(?:o\s+|a\s+)?importador(?:a)?\s+zona\s+sul\b/.test(normalized)
     || /\bimportad[oa]s?\s+pel[oa]\s+zona\s+sul\b/.test(normalized)
     || /\bzona\s+sul\s+importa\b/.test(normalized)
     || /\bimportacoes?\s+.+\s+da\s+zona\s+sul\b/.test(normalized)
@@ -1773,7 +1774,14 @@ export function inferBrasilImportsZonaSulDistributorIntent(question: string): Ra
   if (/\bvinhos?\b/.test(normalized)) {
     filters.push({ dim: "descricao_ncm", val: "VINHOS" });
   }
-  const dimension = /\bprodutor(?:a|es|as)?\b/.test(normalized) ? "produtor" : "rotulo";
+  const isEvolution = /\b(?:evolucao|crescimento|variacao|tendencia)\b/.test(normalized);
+  const dimension = isEvolution && /\bdoc\b/.test(normalized)
+    ? "doc"
+    : isEvolution && /\bregiao\b/.test(normalized)
+      ? "regiao"
+      : /\bprodutor(?:a|es|as)?\b/.test(normalized)
+        ? "produtor"
+        : "rotulo";
   return {
     action: "ranking",
     dimension,

@@ -401,7 +401,7 @@ export function requiresExactAbsoluteMetrics(args: { metric?: unknown; growth?: 
 /** Public regional evolution questions are executable exact-total series, not confidential entity lookups. */
 export function isBrasilImportsPublicAggregateEvolutionQuestion(question: string): boolean {
   const normalized = question.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  return /\bregiao\b/.test(normalized)
+  return /\b(?:regiao|doc)\b/.test(normalized)
     && /\b(?:evolucao|evoluiu|crescimento|cresceu|crescer|tendencia|variacao|ano\s+a\s+ano)\b/.test(normalized);
 }
 

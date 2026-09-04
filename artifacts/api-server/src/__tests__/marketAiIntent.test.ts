@@ -98,6 +98,18 @@ describe("validateMarketQueryIntent", () => {
     });
     expect(repaired.filters).not.toContainEqual({ dim: "regiao", val: "E DOC" });
   });
+  it("routes a Zona Sul DOC evolution to DOC rather than labels", () => {
+    expect(inferBrasilImportsZonaSulDistributorIntent(
+      "Qual a evolução de 2024 x 2025 e 2025 x 2026 das importações de doc da italia do importador zona sul",
+    )).toMatchObject({
+      dimension: "doc",
+      dimensions: ["doc"],
+      filters: [
+        { dim: "distribuidor", val: "ZONA SUL" },
+        { dim: "pais_origem", val: "ITÁLIA" },
+      ],
+    });
+  });
   it("preserves either accented or unaccented entity spelling for database-side canonical matching", () => {
     expect(normalizeMarketFilterForTable("EXP_ARGENTINA", "exportador", "  Bódéga Álvarez  "))
       .toEqual({ dim: "exportador", val: "Bódéga Álvarez" });
