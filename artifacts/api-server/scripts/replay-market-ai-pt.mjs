@@ -9,6 +9,19 @@ let t=await ask("toscana-regioes","quais as principais regiões da Italia?",null
 t=await ask("toscana-doc","quais as doc da Toscana?",t,{data:true,contains:["doc","Toscana"],delta:-1});
 t=await ask("toscana-tipos","quais os tipos de vinho da Toscana?",t,{data:true,contains:["doc","Toscana"],delta:-1});
 await ask("toscana-ranking-doc","Ranquear os principais DOC da região da Toscana",t,{data:true,contains:["doc","Toscana"],delta:-1});
+}else if(focus==="geography-closure"){
+await ask("piemonte-doc","Quais os principais DOC da região do Piemonte?",null,{data:true,contains:["doc","Piemonte"],delta:-1});
+await ask("barolo-rotulos","Quais os principais rótulos do DOC Barolo?",null,{data:true,contains:["rótulo","Barolo"],delta:-1});
+await ask("chianti-distribuidores","Quais distribuidores trabalham com vinhos do DOC Chianti?",null,{data:true,contains:["distribuidor","Chianti"],delta:-1});
+await ask("brunello-regioes","Em quais regiões aparecem vinhos do DOC Brunello?",null,{data:true,contains:["regiao","Brunello"],delta:-1});
+await ask("puglia-doc-volume","Quais os principais DOC da região da Puglia por volume?",null,{data:true,contains:["doc","Puglia","volume"],delta:-1});
+let g=await ask("portugal-regioes","Quais as principais regiões de Portugal?",null,{data:true,contains:["regiao","PORTUGAL"],delta:-1});
+await ask("alentejo-doc-followup","E quais os principais DOC da região do Alentejo?",g,{data:true,contains:["doc","Alentejo","PORTUGAL"],delta:-1});
+}else if(focus==="france-doc"){
+await ask("bordeaux-doc","Quais os principais DOC da região de Bordeaux?",null,{empty:true,contains:["doc","Bordeaux"],delta:0});
+await ask("chablis-rotulos","Quais os principais rótulos do DOC Chablis?",null,{data:true,contains:["rótulo","Chablis"],delta:-1});
+await ask("chablis-regioes","Em quais regiões aparecem vinhos do DOC Chablis?",null,{data:true,contains:["regiao","Chablis"],delta:-1});
+await ask("chablis-distribuidores","Quais distribuidores trabalham com vinhos do DOC Chablis?",null,{data:true,contains:["distribuidor","Chablis"],delta:-1});
 }else{
 if(focus==="all")await ask("sem-contexto","Qual a evolução?",null,{clarify:true,delta:0});
 let s=await ask("cantu-base","Quais vinícolas chilenas trabalham com Cantu em 2024 por volume?",null,{data:true,contains:["Cantu","Chile"],delta:-1});s=await ask("cantu-crescimento","Qual o crescimento nos últimos anos?",s,{data:true,contains:["Cantu","Chile"],delta:-1});await ask("cantu-evolucao","E a evolução?",s,{data:true,contains:["Cantu","Chile"],delta:-1});

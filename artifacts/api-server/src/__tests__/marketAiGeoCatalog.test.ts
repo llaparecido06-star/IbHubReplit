@@ -18,6 +18,7 @@ const terms: BrasilImportsGeographyCatalogTerm[] = [
   { dimension: "doc", display_value: "Petit Chablis", normalized_value: "petit chablis" },
   { dimension: "regiao", display_value: "Alentejo", normalized_value: "alentejo" },
   { dimension: "regiao", display_value: "Toscana", normalized_value: "toscana" },
+  { dimension: "doc", display_value: "Brunello", normalized_value: "brunello" },
   { dimension: "regiao", display_value: "Valpolicella", normalized_value: "valpolicella" },
   { dimension: "doc", display_value: "Valpolicella", normalized_value: "valpolicella" },
 ];
@@ -117,6 +118,33 @@ describe("Brasil Importação geography catalog", () => {
       dimension: "doc",
       dimensions: ["doc"],
       filters: [{ dim: "regiao", val: "Toscana" }],
+    });
+    expect(validateMarketQueryIntent(resolved.intent, "market_brasil_imports").status).toBe("ready");
+  });
+
+  it.each([
+    ["Em quais regiões aparecem vinhos do DOC Brunello?", "Brunello"],
+    ["Quais as principais regiões do DOC Brunello?", "Brunello"],
+  ])("ranks Região within a recognized DOC for: %s", (question, doc) => {
+    const resolved = applyBrasilImportsGeographyCatalog(
+      {
+        action: "ranking",
+        dimension: "regiao",
+        dimensions: ["regiao"],
+        filters: [{ dim: "regiao", val: doc.toUpperCase() }],
+        rank_by: "value",
+        confidence: 1,
+      },
+      question,
+      terms,
+    );
+
+    expect(resolved.status).toBe("ready");
+    expect(resolved.intent).toMatchObject({
+      action: "ranking",
+      dimension: "regiao",
+      dimensions: ["regiao"],
+      filters: [{ dim: "doc", val: doc }],
     });
     expect(validateMarketQueryIntent(resolved.intent, "market_brasil_imports").status).toBe("ready");
   });

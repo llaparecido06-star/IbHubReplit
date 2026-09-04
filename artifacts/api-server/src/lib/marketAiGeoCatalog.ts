@@ -66,6 +66,10 @@ function requestedBrasilImportsEntityDimension(question: string): string | null 
   if (/\b(?:rotulo|rotulos|label|labels)\b/.test(normalized)) return "rotulo";
   if (/\b(?:distribuidor|distribuidores|importador|importadores)\b/.test(normalized)) return "distribuidor";
   if (/\b(?:produtor|produtores|fabricante|fabricantes|marca|marcas)\b/.test(normalized)) return "produtor";
+  if (
+    /\b(?:em\s+)?quais\s+(?:as\s+)?(?:principais\s+)?regioes\b/.test(normalized)
+    || /\branquear\s+(?:as\s+)?(?:principais\s+)?regioes\b/.test(normalized)
+  ) return "regiao";
   if (/\b(?:doc|docs|denominacao|denominacoes)\b/.test(normalized)) return "doc";
   if (/\btipos?\s+de\s+vinho\b/.test(normalized)) return "doc";
   return null;
