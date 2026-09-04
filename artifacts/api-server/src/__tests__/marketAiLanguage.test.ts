@@ -44,7 +44,9 @@ import {
   normalizeGlobalCx9l,
   buildGlobalCountryTimeSeriesRpcParams,
   buildGlobalTimeSeriesPeriod,
+  buildGlobalGrowthContinuationArgs,
   isGlobalEvolutionQuestion,
+  formatMarketEvolutionGrowthLine,
   resolveGlobalTimeSeriesMarketScope,
   buildDedicatedTimeSeriesRpcParams,
   calculateExactGrowth,
@@ -1677,6 +1679,33 @@ describe("Mode 3 — buildGlobalSystemPrompt (63-country global aggregate)", () 
     expect(isGlobalEvolutionQuestion("Qual foi o crescimento do mercado?")).toBe(true);
     expect(isGlobalEvolutionQuestion("Como evoluiu o mercado entre os anos?")).toBe(true);
     expect(isGlobalEvolutionQuestion("Quais países lideram hoje?")).toBe(false);
+  });
+
+  it("keeps a Global growth follow-up in one inherited multi-year query", () => {
+    expect(buildGlobalGrowthContinuationArgs({
+      action: "ranking",
+      dimension: "pais_origem",
+      dimensions: ["pais_origem"],
+      filters: [{ dim: "pais_base", val: "CHINA" }],
+      rank_by: "value",
+      top_n: 5,
+      ano: 2024,
+    } as any, "qual a evolução em volume e valor das importações da China 2024 x 2025")).toMatchObject({
+      dimension: "pais_origem",
+      filters: [{ dim: "pais_base", val: "CHINA" }],
+      ano_inicio: 2024,
+      ano_fim: 2025,
+      metric: "both",
+      growth: true,
+    });
+  });
+
+  it("formats value and volume growth together for a Global comparison", () => {
+    expect(formatMarketEvolutionGrowthLine(
+      { total_fob: 1_600_000_000, total_cx9l: 31_000_000 },
+      { total_fob: 1_400_000_000, total_cx9l: 23_000_000 },
+      "2025 vs. 2024",
+    )).toBe("• 2025 vs. 2024: valor FOB -12.5%; volume C9L -25.8%");
   });
   it("embeds English when lang='en'", () => assertLangInjection(buildGlobalSystemPrompt("", "en"), "en"));
   it("embeds Spanish when lang='es'", () => assertLangInjection(buildGlobalSystemPrompt("", "es"), "es"));

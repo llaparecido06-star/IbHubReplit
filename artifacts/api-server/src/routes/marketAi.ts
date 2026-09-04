@@ -42,6 +42,7 @@ import { getMarketAiAccessStatus } from "../lib/marketAiAccess.js";
 import {
   applyGlobalRegionalCountryScope,
   buildIntentInterpreterPrompt,
+  buildValidatedToolArgs,
   buildValidatedToolArgsForEachDimension,
   enforceBrasilImportsBrandRankingIntent,
   enforceBrasilImportsBottleSizeIntent,
@@ -5845,6 +5846,21 @@ export function isGlobalEvolutionQuestion(question: string): boolean {
   return GLOBAL_EVOLUTION_WORDS_RE.test(question);
 }
 
+/** Keeps a validated Global scope in one multi-year call so growth is calculable. */
+export function buildGlobalGrowthContinuationArgs(
+  previous: ValidatedRankingIntent,
+  previousQuestion = "",
+): Record<string, unknown> {
+  const previousRange = extractEvolutionYearRangeFromQuestion(previousQuestion);
+  return {
+    ...buildValidatedToolArgs(previous, "market_global"),
+    ano_inicio: previousRange?.anoInicio ?? previous.ano ?? undefined,
+    ano_fim: previousRange?.anoFim ?? previous.ano ?? undefined,
+    metric: "both",
+    growth: true,
+  };
+}
+
 /**
  * Runs a filtered Global time series as one closed aggregation per year.
  * The legacy Global series RPC has no generic filter contract, so using it for
@@ -5959,7 +5975,6 @@ async function queryScopedGlobalTimeSeries(
     periods.push({ ano, rows, fob, volume });
   }
   if (periods.every(period => period.rows.length === 0)) return emptyResultMsg();
-  const requestedMetric: "value" | "volume" = args.metric === "volume" ? "volume" : "value";
   const shareDenominator = args.rank_by === "volume"
     ? "volume total (C9L)"
     : "faturamento total (valor FOB)";
@@ -5986,14 +6001,27 @@ async function queryScopedGlobalTimeSeries(
     for (let index = 1; index < periods.length; index++) {
       const previous = periods[index - 1];
       const current = periods[index];
+      const comparisonLabel = `${current.ano} vs. ${previous.ano}`;
+      const previousTotals = { total_fob: previous.fob, total_cx9l: previous.volume };
+      const currentTotals = { total_fob: current.fob, total_cx9l: current.volume };
+      if (args.metric === "both") {
+        const line = formatMarketEvolutionGrowthLine(
+          previousTotals,
+          currentTotals,
+          comparisonLabel,
+        );
+        if (line) growthLines.push(line);
+        continue;
+      }
+      const requestedMetric: "value" | "volume" = args.metric === "volume" ? "volume" : "value";
       const growth = calculateExactGrowth(
-        { total_fob: previous.fob, total_cx9l: previous.volume },
-        { total_fob: current.fob, total_cx9l: current.volume },
+        previousTotals,
+        currentTotals,
         requestedMetric,
       );
       if (growth != null) {
         const metricLabel = requestedMetric === "volume" ? "volume" : "valor";
-        growthLines.push(`• ${current.ano} vs. ${previous.ano} (${metricLabel} exato): ${growth >= 0 ? "+" : ""}${growth.toFixed(1)}%`);
+        growthLines.push(`• ${comparisonLabel} (${metricLabel} exato): ${growth >= 0 ? "+" : ""}${growth.toFixed(1)}%`);
       }
     }
   }
@@ -7948,6 +7976,31 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       && isBrasilImportsAveragePriceAnnualSeriesQuestion(question);
     if (positionLookupHandled) {
       // The deterministic position lookup above already produced the answer.
+    } else if (
+      tableName === "market_global"
+      && temporalContinuationIntent
+      && forceGlobalEvolutionTool
+    ) {
+      const previousUserQuestion = [...history]
+        .reverse()
+        .find(message => message.role === "user" && typeof message.content === "string")
+        ?.content;
+      const toolResult = await queryScopedGlobalTimeSeries(
+        buildGlobalGrowthContinuationArgs(
+          temporalContinuationIntent,
+          typeof previousUserQuestion === "string" ? previousUserQuestion : "",
+        ),
+        filtros,
+        question,
+      );
+      usedTools = true;
+      toolReturnedData = isToolDataResult(toolResult);
+      absoluteMetricsAllowedByQuery = true;
+      aiAnswer = selectGroundedMarketAnswer(
+        "",
+        [toolResult],
+        "🔎 **Entendimento validado:** análise de crescimento em valor FOB e volume C9L, preservando o recorte e os anos anteriores.",
+      );
     } else if (isBrasilImportsPublicAggregateEvolution && exactIntent) {
       const requestedRange = extractEvolutionYearRangeFromQuestion(question);
       const requestedMetric = inferPublicAggregateEvolutionMetric(question);
