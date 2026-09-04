@@ -923,8 +923,6 @@ export function shouldInheritValidatedScopeForTemporalQuery(
   // calls it a follow-up. It is safer to run that new scope alone than to
   // silently combine it with an unrelated prior country, producer, or price.
   if ((raw.filters ?? []).some(filter => filter.dim?.trim() && filter.val?.trim())) return false;
-  if (raw.follow_up === true || inferredContinuationQuestion(question)) return true;
-
   const isTemporal = /\b(?:an[aá]lise|analisar|evolu[cç][aã]o|evoluiu|evoluir|crescimento|cresceu|crescer|tend[eê]ncia|tendencias?|din[aâ]mica|mudan[cç]a|mudou|aumentou|diminuiu|compar(?:e|ando|a[cç][aã]o)|ano\s+a\s+ano|ao\s+longo\s+dos\s+anos|[úu]ltimos\s+anos|yoy|year[-\s]?over[-\s]?year)\b/i.test(question);
   if (!isTemporal) return false;
 
@@ -935,7 +933,7 @@ export function shouldInheritValidatedScopeForTemporalQuery(
 }
 
 /**
- * "evolução da região e DOC" names two output dimensions. Language models can
+ * "região e DOC" names two output dimensions. Language models can
  * misread the conjunction as a literal geography value ("regiao = E DOC").
  * Repair that structure and restore explicit Italy/Zona Sul roles before any
  * catalog lookup or database query.
@@ -946,8 +944,8 @@ export function repairBrasilImportsRegionAndDocEvolutionIntent(
 ): RawMarketQueryIntent {
   const normalized = question.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const isEvolution = /\b(?:evolucao|crescimento|variacao|tendencia)\b/.test(normalized);
-  const requestsBoth = /\bregiao\s+e\s+(?:o\s+)?doc\b/.test(normalized);
-  if (!isEvolution || !requestsBoth) return raw;
+  const requestsBoth = /\b(?:regiao|regioes)\s+e\s+(?:o\s+)?doc\b/.test(normalized);
+  if (!requestsBoth) return raw;
 
   const filters = (raw.filters ?? []).filter(filter => {
     const dim = normalizeDim(filter.dim, "market_brasil_imports", "filter");
@@ -970,8 +968,7 @@ export function repairBrasilImportsRegionAndDocEvolutionIntent(
     dimension: "regiao",
     dimensions: ["regiao", "doc"],
     filters,
-    follow_up: false,
-    clear_filters: true,
+    ...(isEvolution ? { follow_up: false, clear_filters: true } : {}),
   };
 }
 /**

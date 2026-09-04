@@ -1,0 +1,62 @@
+{
+  "run_id": "efdfb36c-595c-4f9d-9abe-f3b33c257566",
+  "summary": {
+    "total": 5,
+    "passed": 5,
+    "failed_cases": 0,
+    "failures": 0
+  },
+  "failures": [],
+  "results": [
+    {
+      "id": "portugal-regioes",
+      "question": "Quais as principais regiões de Portugal?",
+      "status": 200,
+      "before": 100,
+      "after": 99,
+      "delta": -1,
+      "session_id": "d446be24-b955-443f-963f-608c4a33f58c",
+      "answer_preview": "🔎 **Entendimento validado:** ranking de região, com país de origem = PORTUGAL.\n\n## 1. regiao\n**regiao — participação do faturamento (valor FOB):**\n**Denominador: total do faturamento (valor FOB) no recorte consultado.**\n1. ALENTEJO — 28.0% do faturamento (valor FOB) | US$ 30.00/C9L\n2. VINHO VERDE — 19.1% do faturamento (valor FOB) | US$ 24.20/C9L\n3. LISBOA — 15.8% do faturamento (valor FOB) | US$ 21.90/C9L\n4. DOURO — 10.9% do faturamento (valor FOB) | US$ 47.60/C9L\n5. OUTROS — 9.1% do faturamento (valor FOB) | US$ 19.30/C9L\n6. SETUBAL — 4.7% do faturamento (valor FOB) | US$ 28.20/C9L\n7. PORTO — 4.0% do faturamento (valor FOB) | US$ 55.20/C9L\n8. DAO — 3.5% do faturamento (valor FOB) | US$ 30.00/C9L\n9. BAIRRADA — 1.9% do faturamento (valor FOB) | US$ 27.30/C9L\n10. TEJO — 1.7% do faturamento (valor FOB) | US$ 23.60/C9L\n11. BEIRAS — 0.8% do faturamento (valor FOB) | US$ 22.00/C9L\n12. TRAS O"
+    },
+    {
+      "id": "alentejo-doc-followup",
+      "question": "E quais os principais DOC da região do Alentejo?",
+      "status": 200,
+      "before": 99,
+      "after": 99,
+      "delta": 0,
+      "session_id": "d446be24-b955-443f-963f-608c4a33f58c",
+      "answer_preview": "🔎 **Entendimento validado:** ranking de DOC, com país de origem = PORTUGAL; região = ALENTEJO.\n\n## 1. doc\nℹ️ NÃO ENCONTRADO NA BASE. Não há registros para o recorte solicitado; nenhum número ou nome foi estimado e nenhum crédito será descontado por esta tentativa. Você quer que eu procure opções semelhantes que realmente existam nesta base ou prefere reformular a pergunta?"
+    },
+    {
+      "id": "portugal-regiao-doc",
+      "question": "Quais as principais regiões e DOC de Portugal?",
+      "status": 200,
+      "before": 99,
+      "after": 98,
+      "delta": -1,
+      "session_id": "b9a67005-d810-4126-8114-e86f605522ed",
+      "answer_preview": "🔎 **Entendimento validado:** ranking de região e DOC, com país de origem = PORTUGAL.\n\n## 1. regiao\n**regiao — participação do faturamento (valor FOB):**\n**Denominador: total do faturamento (valor FOB) no recorte consultado.**\n1. ALENTEJO — 28.0% do faturamento (valor FOB) | US$ 30.00/C9L\n2. VINHO VERDE — 19.1% do faturamento (valor FOB) | US$ 24.20/C9L\n3. LISBOA — 15.8% do faturamento (valor FOB) | US$ 21.90/C9L\n4. DOURO — 10.9% do faturamento (valor FOB) | US$ 47.60/C9L\n5. OUTROS — 9.1% do faturamento (valor FOB) | US$ 19.30/C9L\n6. SETUBAL — 4.7% do faturamento (valor FOB) | US$ 28.20/C9L\n7. PORTO — 4.0% do faturamento (valor FOB) | US$ 55.20/C9L\n8. DAO — 3.5% do faturamento (valor FOB) | US$ 30.00/C9L\n9. BAIRRADA — 1.9% do faturamento (valor FOB) | US$ 27.30/C9L\n10. TEJO — 1.7% do faturamento (valor FOB) | US$ 23.60/C9L\n11. BEIRAS — 0.8% do faturamento (valor FOB) | US$ 22.00/C9L\n12. "
+    },
+    {
+      "id": "douro-doc",
+      "question": "Quais os principais DOC da região do Douro em Portugal?",
+      "status": 200,
+      "before": 98,
+      "after": 97,
+      "delta": -1,
+      "session_id": "68d43a1b-6b6f-4420-9220-a0c33b656c72",
+      "answer_preview": "🔎 **Entendimento validado:** ranking de DOC, com país de origem = PORTUGAL; região = DOURO.\n\n## 1. doc\n**doc — participação do faturamento (valor FOB):**\n**Denominador: total do faturamento (valor FOB) no recorte consultado.**\n1. TAWNY — 84.4% do faturamento (valor FOB) | US$ 48.60/C9L\n2. TAWNY 30 ANOS — 14.0% do faturamento (valor FOB) | US$ 415.20/C9L\n3. TAWNY 20 ANOS — 1.2% do faturamento (valor FOB) | US$ 141.00/C9L\n4. TAWNY 10 ANOS — 0.4% do faturamento (valor FOB) | US$ 63.50/C9L"
+    },
+    {
+      "id": "ruby-regioes",
+      "question": "Em quais regiões aparecem vinhos do DOC Ruby de Portugal?",
+      "status": 200,
+      "before": 97,
+      "after": 96,
+      "delta": -1,
+      "session_id": "a83f03b0-8630-4858-9dea-fdb65f42d528",
+      "answer_preview": "🔎 **Entendimento validado:** ranking de região, com país de origem = PORTUGAL; DOC = RUBY; categoria = VINHOS.\n\n## 1. regiao\n**regiao — participação do faturamento (valor FOB):**\n**Denominador: total do faturamento (valor FOB) no recorte consultado.**\n1. PORTO — 100.0% do faturamento (valor FOB) | US$ 41.47/C9L"
+    }
+  ]
+}

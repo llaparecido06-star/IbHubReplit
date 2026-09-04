@@ -22,6 +22,12 @@ await ask("bordeaux-doc","Quais os principais DOC da região de Bordeaux?",null,
 await ask("chablis-rotulos","Quais os principais rótulos do DOC Chablis?",null,{data:true,contains:["rótulo","Chablis"],delta:-1});
 await ask("chablis-regioes","Em quais regiões aparecem vinhos do DOC Chablis?",null,{data:true,contains:["regiao","Chablis"],delta:-1});
 await ask("chablis-distribuidores","Quais distribuidores trabalham com vinhos do DOC Chablis?",null,{data:true,contains:["distribuidor","Chablis"],delta:-1});
+}else if(focus==="portugal-region-doc"){
+let p=await ask("portugal-regioes","Quais as principais regiões de Portugal?",null,{data:true,contains:["regiao","PORTUGAL"],delta:-1});
+await ask("alentejo-doc-followup","E quais os principais DOC da região do Alentejo?",p,{empty:true,contains:["doc","Alentejo","PORTUGAL"],delta:0});
+await ask("portugal-regiao-doc","Quais as principais regiões e DOC de Portugal?",null,{data:true,contains:["regiao","doc","PORTUGAL"],delta:-1});
+await ask("douro-doc","Quais os principais DOC da região do Douro em Portugal?",null,{data:true,contains:["doc","Douro","PORTUGAL"],delta:-1});
+await ask("ruby-regioes","Em quais regiões aparecem vinhos do DOC Ruby de Portugal?",null,{data:true,contains:["regiao","Ruby","PORTUGAL"],delta:-1});
 }else{
 if(focus==="all")await ask("sem-contexto","Qual a evolução?",null,{clarify:true,delta:0});
 let s=await ask("cantu-base","Quais vinícolas chilenas trabalham com Cantu em 2024 por volume?",null,{data:true,contains:["Cantu","Chile"],delta:-1});s=await ask("cantu-crescimento","Qual o crescimento nos últimos anos?",s,{data:true,contains:["Cantu","Chile"],delta:-1});await ask("cantu-evolucao","E a evolução?",s,{data:true,contains:["Cantu","Chile"],delta:-1});

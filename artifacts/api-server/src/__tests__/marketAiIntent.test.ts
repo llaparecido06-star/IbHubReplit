@@ -100,6 +100,22 @@ describe("validateMarketQueryIntent", () => {
     });
     expect(repaired.filters).not.toContainEqual({ dim: "regiao", val: "E DOC" });
   });
+  it("treats região e DOC as two ranking dimensions outside temporal questions", () => {
+    const repaired = repairBrasilImportsRegionAndDocEvolutionIntent(
+      ranking({
+        dimension: "doc",
+        dimensions: ["doc"],
+        filters: [{ dim: "pais_origem", val: "PORTUGAL" }],
+      }),
+      "Quais as principais regiões e DOC de Portugal?",
+    );
+    expect(repaired).toMatchObject({
+      action: "ranking",
+      dimension: "regiao",
+      dimensions: ["regiao", "doc"],
+      filters: [{ dim: "pais_origem", val: "PORTUGAL" }],
+    });
+  });
   it("routes a Zona Sul DOC evolution to DOC rather than labels", () => {
     expect(inferBrasilImportsZonaSulDistributorIntent(
       "Qual a evolução de 2024 x 2025 e 2025 x 2026 das importações de doc da italia do importador zona sul",
@@ -2654,6 +2670,11 @@ describe("deterministic follow-up merging", () => {
       previous,
       "Como evoluiu anualmente?",
     )).toBe(true);
+    expect(shouldInheritValidatedScopeForTemporalQuery(
+      { action: "other", filters: [], follow_up: true },
+      previous,
+      "E quais os principais DOC da região do Alentejo?",
+    )).toBe(false);
 
     expect(shouldInheritValidatedScopeForTemporalQuery(
       { action: "other", filters: [{ dim: "pais_origem", val: "Chile" }] },

@@ -43,6 +43,10 @@ Séries temporais que continuam um ranking precisam aplicar o recorte persistido
 
 Perguntas explícitas de evolução temporal têm precedência sobre uma nova classificação de ranking. Quando o recorte anterior contém uma geografia pública resolvida (DOC, região ou país), essa geografia ancora a dimensão da série mesmo que o último ranking tenha exibido produtores ou distribuidores.
 
+Uma continuação iniciada por “E…” só entra no fluxo temporal se a própria frase contiver intenção temporal, como evolução, crescimento, tendência ou período. “E quais os DOC da região X?” é um ranking comum: herda o país validado, troca a saída para DOC e não pode ser convertido em série de valor/volume.
+
+Pedidos explícitos de “Região e DOC” — no singular ou plural — exigem dois rankings independentes no mesmo recorte. Uma dimensão vazia não invalida nem apaga a outra, e o modelo não pode reduzir silenciosamente a solicitação conjunta a apenas DOC.
+
 Uma “análise” de geografia validada deve ser uma série temporal calculada da própria base, não conhecimento enológico geral. Pedidos conjuntos de valor e volume para uma geografia retornam os dois totais absolutos da agregação exata, nunca shares de 100%.
 
 Nacionalidades escritas como adjetivo também são filtros geográficos explícitos: “vinícola chilena/chilenas” deve aplicar `pais_origem=CHILE`, inclusive em chamadas de ferramenta do modo livre. O filtro não pode desaparecer após uma resposta de confidencialidade.
