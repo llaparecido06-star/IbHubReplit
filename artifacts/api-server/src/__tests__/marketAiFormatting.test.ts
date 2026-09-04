@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  brasilImportsQueryInconsistencyMsg,
+  isMarketEmptyResult,
   containsAbsoluteNumbers,
   formatCompactAbsolute,
   formatGenericResult,
@@ -33,6 +35,22 @@ describe("Global absolute metric formatting", () => {
   it("allows compact Global totals through the absolute-number guard", () => {
     expect(containsAbsoluteNumbers("US$ 1.2M e 988M C9L")).toBe(false);
     expect(containsAbsoluteNumbers("US$ 1.234.567 e 987.654.321 C9L")).toBe(true);
+  });
+});
+
+describe("Brasil Importação empty-result diagnosis", () => {
+  it("recognizes standard and per-dimension empty responses", () => {
+    expect(isMarketEmptyResult("ℹ️ NÃO ENCONTRADO NA BASE. Sem dados.")).toBe(true);
+    expect(isMarketEmptyResult("## DOC\nℹ️ Não há registros disponíveis para esta dimensão no recorte.")).toBe(true);
+    expect(isMarketEmptyResult("1. Barolo — 12,5%")).toBe(false);
+  });
+
+  it("reports a source-confirmed empty as technical and explicitly free", () => {
+    const message = brasilImportsQueryInconsistencyMsg();
+    expect(message).toContain("INCONSISTÊNCIA TÉCNICA");
+    expect(message).toContain("fonte confirma registros");
+    expect(message).toContain("nenhum crédito será descontado");
+    expect(message).not.toContain("NÃO ENCONTRADO NA BASE");
   });
 });
 

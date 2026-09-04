@@ -38,3 +38,9 @@ Para evoluções filtradas, o formato padrão deve manter a leitura comparativa 
 **Why:** esse formato permite analisar tendência e posicionamento sem transformar uma consulta confidencial em uma resposta vaga ou expor métricas absolutas protegidas.
 
 **How to apply:** use o formatador determinístico para compor a sequência; só inclua o bloco de variação absoluta do mercado quando a dimensão permitir esses números. O texto livre do modelo não deve restaurar blocos omitidos.
+
+Um retorno analítico vazio em Brasil Importação não prova ausência quando a fonte física confirma linhas no mesmo recorte, dimensão e período.
+
+**Why:** RPCs e agregações podem falhar ou ficar desatualizadas enquanto os registros físicos continuam disponíveis; chamar isso de “não encontrado” cria um fato falso.
+
+**How to apply:** antes da resposta vazia, confirme diretamente o recorte completo na fonte, inclusive dimensão não vazia e mês/ano. Se houver linhas, marque inconsistência técnica, registre diagnóstico e não consuma crédito.

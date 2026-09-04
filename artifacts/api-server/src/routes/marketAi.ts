@@ -6646,6 +6646,74 @@ export function emptyResultMsg(): string {
     `Você quer que eu procure opções semelhantes que realmente existam nesta base ou prefere reformular a pergunta?`;
 }
 
+export function brasilImportsQueryInconsistencyMsg(): string {
+  return "⚠️ INCONSISTÊNCIA TÉCNICA NA CONSULTA. A fonte confirma registros para o país, distribuidor, dimensão e período solicitados, mas a consulta analítica não retornou esses dados. Nenhum número foi estimado e nenhum crédito será descontado por esta tentativa.";
+}
+
+export function isMarketEmptyResult(answer: string): boolean {
+  return answer.includes("NÃO ENCONTRADO NA BASE")
+    || answer.includes("Não há registros disponíveis para esta dimensão");
+}
+
+async function brasilImportsSourceConfirmsScope(
+  intent: ValidatedRankingIntent,
+  filtros: SessionFiltros,
+  question: string,
+): Promise<boolean> {
+  const hasMonthScope = intent.mes != null || intent.mes_fim != null;
+  const dimensions = intent.dimensions?.length ? intent.dimensions : [intent.dimension];
+  const dimensionColumns = dimensions
+    .map(dimension => mapDimToColumn(
+      normalizeIntentDimensionForRpc(dimension, "market_brasil_imports"),
+      "market_brasil_imports",
+    ))
+    .filter((column): column is string => Boolean(column));
+  if (!dimensionColumns.length) return false;
+
+  let query: any = supabaseAdmin
+    .from("market_brasil_imports" as any)
+    .select(hasMonthScope ? '"MÊS"' : "*", hasMonthScope
+      ? {}
+      : { count: "exact", head: true });
+  const requestedRange = extractEvolutionYearRangeFromQuestion(question);
+  const period = buildPeriodFilter(filtros);
+  const yearStart = intent.ano ?? requestedRange?.anoInicio ?? period.anoMin;
+  const yearEnd = intent.ano ?? requestedRange?.anoFim ?? period.anoMax;
+  if (yearStart != null) query = query.gte("ANO", yearStart);
+  if (yearEnd != null) query = query.lte("ANO", yearEnd);
+  if (filtros.produtos?.length) query = query.in("DESCRICAO_NCM", filtros.produtos);
+
+  for (const rawFilter of intent.filters) {
+    const filter = normalizeMarketFilterForTable(
+      "market_brasil_imports",
+      rawFilter.dim,
+      rawFilter.val,
+    );
+    const column = mapDimToColumn(filter.dim, "market_brasil_imports");
+    if (!column) return false;
+    const value = filter.dim === "pais_origem"
+      ? normalizeGeoValue(filter.val, "market_brasil_imports")
+      : filter.val;
+    query = applyBrasilImportsDocConstraint(query, filter.dim, value, column);
+  }
+  for (const column of dimensionColumns) {
+    query = query.not(column, "is", null).neq(column, "").neq(column, "-");
+  }
+  if (hasMonthScope) query = query.limit(10_000);
+  const { count, data, error } = await query;
+  if (error) {
+    logger.warn({ error, dimensions, filters: intent.filters }, "market-ai empty-scope diagnostic failed");
+    return false;
+  }
+  if (!hasMonthScope) return Number(count ?? 0) > 0;
+  const monthStart = intent.mes ?? 1;
+  const monthEnd = intent.mes_fim ?? intent.mes ?? 12;
+  return ((data as any[] | null) ?? []).some(row => {
+    const month = brasilImportsMonthNumber(row["MÊS"]);
+    return month != null && month >= monthStart && month <= monthEnd;
+  });
+}
+
 function unavailableRetailProductSalesRankingMsg(): string {
   return `⚠️ CONSULTA NÃO DISPONÍVEL. A base Retail não oferece ranking de vendas por produto individual. ` +
     `Explique isso ao usuário e ofereça listar produtos na faixa de preço sem ranking ou mostrar as marcas mais relevantes nesse recorte.`;
@@ -8520,6 +8588,29 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     }
     if (exactIntent && !positionLookupHandled) {
       await saveSessionValidatedIntent(finalSessionId, userId, exactIntent);
+    }
+
+    if (
+      tableName === "market_brasil_imports"
+      && usedTools
+      && !toolReturnedData
+      && isMarketEmptyResult(aiAnswer)
+    ) {
+      const diagnosticIntent = exactIntent ?? temporalContinuationIntent;
+      if (
+        diagnosticIntent
+        && await brasilImportsSourceConfirmsScope(diagnosticIntent, filtros, question)
+      ) {
+        logger.warn({
+          dimension: diagnosticIntent.dimension,
+          dimensions: diagnosticIntent.dimensions,
+          filters: diagnosticIntent.filters,
+          ano: diagnosticIntent.ano,
+          mes: diagnosticIntent.mes,
+          mes_fim: diagnosticIntent.mes_fim,
+        }, "market-ai aggregate returned empty for source-confirmed scope");
+        aiAnswer = brasilImportsQueryInconsistencyMsg();
+      }
     }
 
     // Guarda 4: filtro de números absolutos
