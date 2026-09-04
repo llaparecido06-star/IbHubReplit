@@ -2221,6 +2221,31 @@ describe("deterministic follow-up merging", () => {
     });
   });
 
+  it("validates, persists and executes an inherited multi-year range", () => {
+    const validation = validateMarketQueryIntent({
+      action: "ranking",
+      dimension: "doc",
+      filters: [{ dim: "pais_origem", val: "ITALIA" }],
+      rank_by: "value",
+      ano_inicio: 2024,
+      ano_fim: 2026,
+      confidence: 0.99,
+    }, "market_brasil_imports");
+    expect(validation).toMatchObject({
+      status: "ready",
+      intent: { ano: undefined, ano_inicio: 2024, ano_fim: 2026 },
+    });
+    if (validation.status !== "ready") throw new Error("Expected ready intent");
+    expect(parseStoredValidatedRankingIntent(
+      validation.intent,
+      "market_brasil_imports",
+    )).toMatchObject({ ano_inicio: 2024, ano_fim: 2026 });
+    expect(buildValidatedToolArgs(
+      validation.intent,
+      "market_brasil_imports",
+    )).toMatchObject({ ano_inicio: 2024, ano_fim: 2026 });
+  });
+
   it("keeps the producer ranking and applies a requested quarter", () => {
     const scoped: ValidatedRankingIntent = {
       action: "ranking",

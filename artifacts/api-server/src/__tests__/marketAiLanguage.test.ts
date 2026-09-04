@@ -48,6 +48,7 @@ import {
   getTemporalContinuationDimensions,
   buildGlobalGrowthContinuationArgs,
   isGlobalEvolutionQuestion,
+  applyBrasilImportsDefaultEvolutionPeriod,
   formatMarketEvolutionGrowthLine,
   formatTemporalDimensionResults,
   emptyResultMsg,
@@ -1690,6 +1691,31 @@ describe("Mode 3 — buildGlobalSystemPrompt (63-country global aggregate)", () 
       .toEqual({ anoIni: 2024, anoFim: 2026 });
   });
 
+  it("overrides a model-invented single year for a generic Brasil evolution", () => {
+    expect(applyBrasilImportsDefaultEvolutionPeriod({
+      action: "ranking",
+      dimension: "pais_origem",
+      filters: [{ dim: "pais_origem", val: "ITALIA" }],
+      ano: 2024,
+    }, "Qual a evolução da Itália?")).toMatchObject({
+      ano: null,
+      ano_inicio: 2024,
+      ano_fim: 2026,
+    });
+  });
+
+  it("keeps years explicitly requested by the user", () => {
+    const result = applyBrasilImportsDefaultEvolutionPeriod({
+      action: "ranking",
+      dimension: "pais_origem",
+      filters: [{ dim: "pais_origem", val: "ITALIA" }],
+      ano: 2025,
+    }, "Qual a evolução da Itália em 2025?");
+    expect(result.ano).toBe(2025);
+    expect(result).not.toHaveProperty("ano_inicio");
+    expect(result).not.toHaveProperty("ano_fim");
+  });
+
   it("keeps a Global growth follow-up in one inherited multi-year query", () => {
     expect(buildGlobalGrowthContinuationArgs({
       action: "ranking",
@@ -1723,6 +1749,24 @@ describe("Mode 3 — buildGlobalSystemPrompt (63-country global aggregate)", () 
       filters: [{ dim: "tipo", val: "TINTO" }],
       ano_inicio: 2024,
       ano_fim: 2025,
+      metric: "both",
+      growth: true,
+    });
+  });
+
+  it("preserves a server-owned 2024–2026 range in Brasil Importação follow-ups", () => {
+    expect(buildBrasilImportsGrowthContinuationArgs({
+      action: "ranking",
+      dimension: "pais_origem",
+      dimensions: ["pais_origem"],
+      filters: [{ dim: "pais_origem", val: "ITALIA" }],
+      rank_by: "value",
+      top_n: 15,
+      ano_inicio: 2024,
+      ano_fim: 2026,
+    }, "Qual a evolução da Itália?", "E qual o volume e faturamento?")).toMatchObject({
+      ano_inicio: 2024,
+      ano_fim: 2026,
       metric: "both",
       growth: true,
     });

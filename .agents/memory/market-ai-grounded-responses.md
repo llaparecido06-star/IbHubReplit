@@ -44,3 +44,9 @@ Um retorno analítico vazio em Brasil Importação não prova ausência quando a
 **Why:** RPCs e agregações podem falhar ou ficar desatualizadas enquanto os registros físicos continuam disponíveis; chamar isso de “não encontrado” cria um fato falso.
 
 **How to apply:** antes da resposta vazia, confirme diretamente o recorte completo na fonte, inclusive dimensão não vazia e mês/ano. Se houver linhas, marque inconsistência técnica, registre diagnóstico e não consuma crédito.
+
+Em Brasil Importação, “evolução” sem anos explícitos usa 2024–2026 e esse intervalo pertence ao escopo validado da sessão, não à decisão posterior do modelo.
+
+**Why:** o modelo já reduziu uma evolução genérica a 2024 e follow-ups perderam anos. Além disso, exibir 2025 completo ao lado de 2026 parcial torna um cálculo YTD correto visualmente enganoso.
+
+**How to apply:** persista início e fim do intervalo nos follow-ups. Preserve 2024×2025 como anos completos e, no comparativo com 2026 parcial, exiba também os snapshots de 2025 e 2026 nos mesmos meses.

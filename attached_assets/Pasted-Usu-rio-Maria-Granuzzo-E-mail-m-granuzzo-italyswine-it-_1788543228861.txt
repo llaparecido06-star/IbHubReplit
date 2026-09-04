@@ -1,0 +1,96 @@
+Usuário
+Maria Granuzzo
+E-mail
+m.granuzzo@italyswine.it
+Plano ativo
+Gratuito
+Créditos gastos
+2
+Créditos restantes
+3 de 5
+Base
+Brasil
+Direção
+Importação
+Atualizada
+04/09/2026, 14:26
+Maria Granuzzo · 04/09/2026, 14:22
+Periodo: 2025 e 2026 divididos
+NCM: vinho
+Origem: Italia
+Marca: Contri
+Para quais distribuidores a marca Contri exportou no Brasil no periodo de 2025 e 2026 (colocar as informaçoes separadas por ano)? Apresentar nome do(s) distribuidor(es), FOB US$, caixas equivalentes de 9 litros (C9L), garrafas, litros, preço médio US$/C9L.
+IA de Mercado · 04/09/2026, 14:22
+Essa busca mistura o nome procurado com o tipo de informação solicitado. Posso procurar outra informação sobre esse nome?
+
+Maria Granuzzo · 04/09/2026, 14:23
+Procure as exportaçoes da marca Contri nos anos 2025 e 2026
+IA de Mercado · 04/09/2026, 14:23
+distribuidor — participação do faturamento (valor FOB):
+
+Denominador: total do faturamento (valor FOB) no recorte consultado.
+
+1. NOVO CONTINENTE — 57.9% do faturamento (valor FOB) | US$ 14.30/C9L
+
+2. GANESH — 15.8% do faturamento (valor FOB) | US$ 12.40/C9L
+
+3. SUPERMERCADOS BH — 12.7% do faturamento (valor FOB) | US$ 21.00/C9L
+
+4. PHD COMERCIO — 6.8% do faturamento (valor FOB) | US$ 48.30/C9L
+
+5. ESPECIARYA — 3.6% do faturamento (valor FOB) | US$ 33.00/C9L
+
+6. ARCUS COMERCIAL — 2.2% do faturamento (valor FOB) | US$ 33.30/C9L
+
+7. SELECTA COMERCIO — 0.9% do faturamento (valor FOB) | US$ 22.60/C9L
+
+distribuidor — participação do faturamento (valor FOB):
+
+Denominador: total do faturamento (valor FOB) no recorte consultado.
+
+1. NOVO CONTINENTE — 87.4% do faturamento (valor FOB) | US$ 13.60/C9L
+
+2. BOISSE BRASIL — 12.6% do faturamento (valor FOB) | US$ 26.50/C9L
+
+Maria Granuzzo · 04/09/2026, 14:26
+Quais são os principais rótulos neste mesmo recorte?
+IA de Mercado · 04/09/2026, 14:26
+🔎 Entendimento validado: ranking de rótulos, com país de origem = ITÁLIA; período = 2025.
+
+## 1. rotulo
+
+rotulo — participação do faturamento (valor FOB):
+
+Denominador: total do faturamento (valor FOB) no recorte consultado.
+
+1. VILLA ANTINORI — 1.6% do faturamento (valor FOB) | US$ 72.60/C9L
+
+2. FREIXENET PINOT GRIGIO GARDA — 1.5% do faturamento (valor FOB) | US$ 26.80/C9L
+
+3. TIGNANELLO — 1.2% do faturamento (valor FOB) | US$ 671.50/C9L
+
+4. TERRE DI SAN VINCENZO DAL 1947 — 1.1% do faturamento (valor FOB) | US$ 97.70/C9L
+
+5. CORBELLI — 1.0% do faturamento (valor FOB) | US$ 26.60/C9L
+
+6. ASIO OTUS — 0.9% do faturamento (valor FOB) | US$ 35.20/C9L
+
+7. ZONIN — 0.8% do faturamento (valor FOB) | US$ 50.30/C9L
+
+8. NOTTE ROSSA — 0.7% do faturamento (valor FOB) | US$ 36.80/C9L
+
+9. TENUTE DI CASALNUOVO ESPERANTO — 0.6% do faturamento (valor FOB) | US$ 21.20/C9L
+
+10. SASSICAIA — 0.6% do faturamento (valor FOB) | US$ 1147.40/C9L
+
+11. GIACONDICASA — 0.6% do faturamento (valor FOB) | US$ 22.50/C9L
+
+12. CODICI — 0.6% do faturamento (valor FOB) | US$ 29.10/C9L
+
+13. LUCCARELLI PRIMITIVO — 0.6% do faturamento (valor FOB) | US$ 42.50/C9L
+
+14. RIPORTA — 0.6% do faturamento (valor FOB) | US$ 41.60/C9L
+
+15. VILLA GIADA — 0.5% do faturamento (valor FOB) | US$ 17.20/C9L
+
+Há mais rótulos disponíveis neste recorte. Se quiser, peça para ver mais.

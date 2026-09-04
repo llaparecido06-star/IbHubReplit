@@ -18,6 +18,9 @@ export interface RawMarketQueryIntent {
   /** Multiple ranking metrics explicitly requested for the same scope. */
   rank_metrics?: Array<"value" | "volume">;
   ano?: number | null;
+  /** Inclusive multi-year range owned by the server for temporal continuations. */
+  ano_inicio?: number | null;
+  ano_fim?: number | null;
   mes?: number | null;
   mes_fim?: number | null;
   top_n?: number | null;
@@ -53,6 +56,9 @@ export interface ValidatedRankingIntent {
   /** Multiple ranking metrics executed as independent result blocks. */
   rank_metrics?: Array<"value" | "volume">;
   ano?: number;
+  /** Inclusive multi-year range preserved across follow-ups. */
+  ano_inicio?: number;
+  ano_fim?: number;
   mes?: number;
   mes_fim?: number;
   top_n: number;
@@ -1369,6 +1375,12 @@ export function mergeMarketQueryIntentWithPrevious(
     or_filters: nextOrFilters?.length ? nextOrFilters : undefined,
     rank_by: effectiveRaw.rank_by ?? previous.rank_by,
     ano: effectiveRaw.clear_period ? null : (effectiveRaw.ano ?? previous.ano ?? null),
+    ano_inicio: effectiveRaw.clear_period
+      ? null
+      : (effectiveRaw.ano_inicio ?? previous.ano_inicio ?? null),
+    ano_fim: effectiveRaw.clear_period
+      ? null
+      : (effectiveRaw.ano_fim ?? previous.ano_fim ?? null),
     mes: effectiveRaw.clear_period || explicitYearReplacesMonthlyScope
       ? null
       : (effectiveRaw.mes ?? previous.mes ?? null),
@@ -2759,6 +2771,8 @@ export function validateMarketQueryIntent(
         ? [...new Set(raw.rank_metrics.filter(metric => metric === "value" || metric === "volume"))]
         : undefined,
       ano: validInt(raw.ano, 2000, 2100),
+      ano_inicio: validInt(raw.ano_inicio, 2000, 2100),
+      ano_fim: validInt(raw.ano_fim, 2000, 2100),
       mes,
       mes_fim: mesFim,
       top_n: validInt(raw.top_n, 1, 50) ?? 15,
@@ -2796,6 +2810,8 @@ export function buildValidatedToolArgs(intent: ValidatedRankingIntent, tableName
     filters: intent.filters.map(filter => ({ ...filter })),
     rank_by: intent.rank_by,
     ano: intent.ano,
+    ano_inicio: intent.ano_inicio,
+    ano_fim: intent.ano_fim,
     mes: intent.mes,
     mes_fim: intent.mes_fim,
     top_n: intent.top_n,

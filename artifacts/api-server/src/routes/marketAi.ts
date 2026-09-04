@@ -3540,8 +3540,8 @@ async function queryDedicatedTimeSeries(
   const nowY = new Date().getFullYear();
   const coverage = await getBaseCoverage(tableName).catch(() => null);
   const latestAvailableYear = coverage?.anoMax ?? null;
-  const requestedStart = args.ano ?? args.ano_inicio ?? args.ano_base ?? args.ano_a ?? period.anoMin ?? null;
-  const requestedEnd = args.ano_fim ?? args.ano_cmp ?? args.ano_b ?? period.anoMax ?? null;
+  const requestedStart = args.ano_inicio ?? args.ano ?? args.ano_base ?? args.ano_a ?? period.anoMin ?? null;
+  const requestedEnd = args.ano_fim ?? args.ano_cmp ?? args.ano_b ?? args.ano ?? period.anoMax ?? null;
   const { anoIni, anoFim } = resolveDefaultEvolutionYearRange(
     requestedStart,
     requestedEnd,
@@ -3828,13 +3828,13 @@ async function queryDedicatedTimeSeries(
     : "faturamento total (valor FOB)";
   const monthLabels = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
   const formatUsd = (value: number) => `US$ ${formatCompactAbsolute(value)}`;
-  for (const { ano, mes, ytdMonthEnd, rows, overall: overallNum, fob, volume } of perPeriod) {
+  const formatPeriod = ({ ano, mes, ytdMonthEnd, rows, overall: overallNum, fob, volume }: TimeSeriesPeriod): string => {
     const periodLabel = mes
       ? `${monthLabels[mes - 1]}/${ano}`
       : ytdMonthEnd
         ? `${ano} (até ${monthLabels[ytdMonthEnd - 1]}; parcial)`
         : String(ano);
-    if (!rows.length) { lines.push(`**${periodLabel}:** sem registros.`); continue; }
+    if (!rows.length) return `**${periodLabel}:** sem registros.`;
     const overall = overallNum != null ? overallNum.toFixed(1) : null;
     const shown = entities.length
       ? rows.filter(r => entities.some(e => nameOf(r).toLowerCase().includes(e)))
@@ -3848,7 +3848,10 @@ async function queryDedicatedTimeSeries(
     const totals = requestTotals
       ? `\n• Valor ${getTradePriceInfo(tableName)?.metric ?? "FOB"}: ${formatUsd(fob)}\n• Volume: ${formatCompactAbsolute(volume)} C9L`
       : "";
-    lines.push(`**${periodLabel}**${overall ? ` (preço médio geral: US$ ${overall}/cx9L)` : ""}:${totals}\n**Denominador do share: ${shareDenominator} no recorte e período acima.**\n${ranking}`);
+    return `**${periodLabel}**${overall ? ` (preço médio geral: US$ ${overall}/cx9L)` : ""}:${totals}\n**Denominador do share: ${shareDenominator} no recorte e período acima.**\n${ranking}`;
+  };
+  for (const periodRow of perPeriod) {
+    lines.push(formatPeriod(periodRow));
   }
   const notaFiltro = scopeFilters.length
     ? `\n(⚠️ Recorte filtrado por ${scopeFilters.map(filter => `${filter.dim}="${filter.val}"`).join(", ")} — os share% são relativos a esse recorte, não ao mercado total.)`
@@ -3973,7 +3976,13 @@ async function queryDedicatedTimeSeries(
   const dimensionAnalysisBlock = dimensionAnalysisLines.length
     ? `\n\n**Detalhamento por ${dim} — share e preço:**\n${dimensionAnalysisLines.join("\n")}`
     : "";
-  return `${heading}\n${lines.join("\n\n")}${growthBlock}${shareChangeBlock}${dimensionAnalysisBlock}${notaFiltro}`;
+  const currentPartialPeriod = annualPeriods.find(
+    periodRow => periodRow.ano === latestAvailableYear && periodRow.ytdMonthEnd != null,
+  );
+  const ytdComparisonBlock = comparablePreviousYtd && currentPartialPeriod
+    ? `\n\n**Base comparável para ${comparablePreviousYtd.ano} × ${currentPartialPeriod.ano} (mesmos meses):**\n${formatPeriod(comparablePreviousYtd)}\n\n${formatPeriod(currentPartialPeriod)}`
+    : "";
+  return `${heading}\n${lines.join("\n\n")}${ytdComparisonBlock}${growthBlock}${shareChangeBlock}${dimensionAnalysisBlock}${notaFiltro}`;
 }
 
 /**
@@ -5993,6 +6002,21 @@ export function isGlobalEvolutionQuestion(question: string): boolean {
   return GLOBAL_EVOLUTION_WORDS_RE.test(question);
 }
 
+export function applyBrasilImportsDefaultEvolutionPeriod(
+  intent: RawMarketQueryIntent,
+  question: string,
+): RawMarketQueryIntent {
+  if (!isGlobalEvolutionQuestion(question) || extractEvolutionYearRangeFromQuestion(question)) {
+    return intent;
+  }
+  return {
+    ...intent,
+    ano: null,
+    ano_inicio: 2024,
+    ano_fim: 2026,
+  };
+}
+
 /** Keeps a validated Global scope in one multi-year call so growth is calculable. */
 export function buildGlobalGrowthContinuationArgs(
   previous: ValidatedRankingIntent,
@@ -6020,8 +6044,8 @@ export function buildBrasilImportsGrowthContinuationArgs(
     ?? extractEvolutionYearRangeFromQuestion(previousQuestion);
   return {
     ...buildValidatedToolArgs(previous, "market_brasil_imports"),
-    ano_inicio: requestedRange?.anoInicio ?? previous.ano ?? undefined,
-    ano_fim: requestedRange?.anoFim ?? previous.ano ?? undefined,
+    ano_inicio: requestedRange?.anoInicio ?? previous.ano_inicio ?? previous.ano ?? undefined,
+    ano_fim: requestedRange?.anoFim ?? previous.ano_fim ?? previous.ano ?? undefined,
     metric: "both",
     growth: true,
   };
@@ -8081,6 +8105,19 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         question,
         tableName,
       );
+      if (
+        tableName === "market_brasil_imports"
+        && isGlobalEvolutionQuestion(question)
+        && !extractEvolutionYearRangeFromQuestion(question)
+      ) {
+        // The model sometimes invents the first available year for a generic
+        // "evolução" request. The product rule is the full 2024–2026 window,
+        // persisted so metric and dimension follow-ups keep the same period.
+        Object.assign(
+          mergedIntent,
+          applyBrasilImportsDefaultEvolutionPeriod(mergedIntent, question),
+        );
+      }
       if (tableName === "market_brasil_imports") {
         Object.assign(
           mergedIntent,
