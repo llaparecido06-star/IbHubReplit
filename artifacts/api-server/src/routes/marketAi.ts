@@ -3416,7 +3416,13 @@ async function queryDedicatedTimeSeries(
   const monthly = /\b(?:por\s+m[eê]s|mensal(?:mente)?|m[eê]s\s+a\s+m[eê]s|cada\s+m[eê]s)\b/i.test(sourceQuestion ?? "");
   // Brasil: "marca" → "rotulo" (MARCA COMPLETA); "produtor" → "marca" (MARCA RELATORIO)
   const dim = normalizeDimForTable(String(args.dimension ?? args.dim ?? "tipo"), tableName);
-  if (requiresExactAbsoluteMetrics(args, sourceQuestion) && !canDisplayAbsoluteMetricsForDimension(dim)) {
+  const requestGrowth = Boolean(args.growth)
+    || /\b(?:crescimento|cresceu|crescer|caiu|tend[eê]ncia|evolu[cç][aã]o|evoluiu|aumentou|diminuiu|varia[cç][aã]o|ano\s+a\s+ano|yoy|year[-\s]?over[-\s]?year)\b/i.test(sourceQuestion ?? "");
+  if (
+    requiresExactAbsoluteMetrics(args, sourceQuestion)
+    && !requestGrowth
+    && !canDisplayAbsoluteMetricsForDimension(dim)
+  ) {
     return confidentialAbsoluteMetricsMsg();
   }
 
@@ -3493,22 +3499,22 @@ async function queryDedicatedTimeSeries(
     .slice(0, getMarketQueryFilterLimit(tableName));
   const years: number[] = [];
   for (let y = anoIni as number; y <= (anoFim as number); y++) years.push(y);
-  const requestTotals = requiresExactAbsoluteMetrics(args, sourceQuestion);
-  if (requestTotals && entities.length > 1) {
+  const requiresExactMetrics = requiresExactAbsoluteMetrics(args, sourceQuestion);
+  if (requiresExactMetrics && !requestGrowth && entities.length > 1) {
     return "⚠️ CONSULTA NÃO DISPONÍVEL. Para obter valor, volume ou crescimento exato, consulte uma empresa, marca, rótulo, produtor ou distribuidor por vez; não é seguro somar uma lista de nomes.";
   }
-  if (requestTotals && entities.length === 1 && !exactFiltersByDimension.has(dim)) {
+  if (requiresExactMetrics && entities.length === 1 && !exactFiltersByDimension.has(dim)) {
     const rawEntity = String((args.entities as unknown[] | undefined)?.[0] ?? "").trim();
     const entityValue = /pais/.test(dim) ? normalizeGeoValue(rawEntity, tableName) : rawEntity;
     if (entityValue) exactFiltersByDimension.set(dim, { dim, val: entityValue });
   }
   const exactScopeFilters = [...exactFiltersByDimension.values()]
     .slice(0, getMarketQueryFilterLimit(tableName));
-  if (requestTotals && !canDisplayAbsoluteMetricsForScope(dim, exactScopeFilters)) {
+  const requestTotals = requiresExactMetrics
+    && canDisplayAbsoluteMetricsForScope(dim, exactScopeFilters);
+  if (requiresExactMetrics && !requestGrowth && !requestTotals) {
     return confidentialAbsoluteMetricsMsg();
   }
-  const requestGrowth = Boolean(args.growth)
-    || /\b(?:crescimento|cresceu|crescer|caiu|tend[eê]ncia|evolu[cç][aã]o|evoluiu|aumentou|diminuiu|varia[cç][aã]o|ano\s+a\s+ano|yoy|year[-\s]?over[-\s]?year)\b/i.test(sourceQuestion ?? "");
 
   type TimeSeriesPeriod = {
     ano: number;
@@ -3817,7 +3823,7 @@ async function queryDedicatedTimeSeries(
     ? `**Evolução mensal por ${dim} (${years[0]}–${years[years.length - 1]}):**`
     : `**Evolução anual por ${dim} (${years[0]}–${years[years.length - 1]}):**`;
   const growthBlock = growthLines.length
-    && canDisplayAbsoluteMetricsForDimension(dim)
+    && canDisplayAbsoluteMetricsForScope(dim, exactScopeFilters)
     ? `\n\n**Variação anual do mercado:**\n${growthLines.join("\n")}`
     : "";
   const shareChangeBlock = shareChangeLines.length
@@ -5850,12 +5856,14 @@ export function isGlobalEvolutionQuestion(question: string): boolean {
 export function buildGlobalGrowthContinuationArgs(
   previous: ValidatedRankingIntent,
   previousQuestion = "",
+  currentQuestion = "",
 ): Record<string, unknown> {
-  const previousRange = extractEvolutionYearRangeFromQuestion(previousQuestion);
+  const requestedRange = extractEvolutionYearRangeFromQuestion(currentQuestion)
+    ?? extractEvolutionYearRangeFromQuestion(previousQuestion);
   return {
     ...buildValidatedToolArgs(previous, "market_global"),
-    ano_inicio: previousRange?.anoInicio ?? previous.ano ?? undefined,
-    ano_fim: previousRange?.anoFim ?? previous.ano ?? undefined,
+    ano_inicio: requestedRange?.anoInicio ?? previous.ano ?? undefined,
+    ano_fim: requestedRange?.anoFim ?? previous.ano ?? undefined,
     metric: "both",
     growth: true,
   };
@@ -5865,15 +5873,25 @@ export function buildGlobalGrowthContinuationArgs(
 export function buildBrasilImportsGrowthContinuationArgs(
   previous: ValidatedRankingIntent,
   previousQuestion = "",
+  currentQuestion = "",
 ): Record<string, unknown> {
-  const previousRange = extractEvolutionYearRangeFromQuestion(previousQuestion);
+  const requestedRange = extractEvolutionYearRangeFromQuestion(currentQuestion)
+    ?? extractEvolutionYearRangeFromQuestion(previousQuestion);
   return {
     ...buildValidatedToolArgs(previous, "market_brasil_imports"),
-    ano_inicio: previousRange?.anoInicio ?? previous.ano ?? undefined,
-    ano_fim: previousRange?.anoFim ?? previous.ano ?? undefined,
+    ano_inicio: requestedRange?.anoInicio ?? previous.ano ?? undefined,
+    ano_fim: requestedRange?.anoFim ?? previous.ano ?? undefined,
     metric: "both",
     growth: true,
   };
+}
+
+/** Runs every explicitly requested ranking dimension as its own comparable series. */
+export function getTemporalContinuationDimensions(
+  intent: ValidatedRankingIntent,
+): string[] {
+  const candidates = intent.dimensions?.length ? intent.dimensions : [intent.dimension];
+  return [...new Set(candidates.filter(Boolean))];
 }
 
 /**
@@ -8046,25 +8064,33 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         .reverse()
         .find(message => message.role === "user" && typeof message.content === "string")
         ?.content;
-      const toolResult = await queryDedicatedTimeSeries(
-        tableName,
-        "get_time_series",
-        buildBrasilImportsGrowthContinuationArgs(
-          temporalContinuationIntent,
-          typeof previousUserQuestion === "string" ? previousUserQuestion : "",
-        ),
-        period,
-        filtros,
+      const continuationArgs = buildBrasilImportsGrowthContinuationArgs(
+        temporalContinuationIntent,
+        typeof previousUserQuestion === "string" ? previousUserQuestion : "",
         question,
       );
+      const temporalDimensions = getTemporalContinuationDimensions(temporalContinuationIntent);
+      const toolResults = await Promise.all(
+        temporalDimensions.map(dimension => queryDedicatedTimeSeries(
+          tableName,
+          "get_time_series",
+          { ...continuationArgs, dimension },
+          period,
+          filtros,
+          question,
+        )),
+      );
       usedTools = true;
-      toolReturnedData = isToolDataResult(toolResult);
-      absoluteMetricsAllowedByQuery = canDisplayAbsoluteMetricsForDimension(
-        temporalContinuationIntent.dimension,
+      toolReturnedData = toolResults.some(isToolDataResult);
+      absoluteMetricsAllowedByQuery = temporalDimensions.some(
+        dimension => canDisplayAbsoluteMetricsForScope(
+          dimension,
+          temporalContinuationIntent.filters,
+        ),
       );
       aiAnswer = selectGroundedMarketAnswer(
         "",
-        [toolResult],
+        toolResults,
         "🔎 **Entendimento validado:** análise de crescimento e variação de market share, preservando o recorte e os anos anteriores.",
       );
     } else if (
@@ -8080,6 +8106,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         buildGlobalGrowthContinuationArgs(
           temporalContinuationIntent,
           typeof previousUserQuestion === "string" ? previousUserQuestion : "",
+          question,
         ),
         filtros,
         question,

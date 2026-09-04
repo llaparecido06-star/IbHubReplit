@@ -45,6 +45,7 @@ import {
   buildGlobalCountryTimeSeriesRpcParams,
   buildGlobalTimeSeriesPeriod,
   buildBrasilImportsGrowthContinuationArgs,
+  getTemporalContinuationDimensions,
   buildGlobalGrowthContinuationArgs,
   isGlobalEvolutionQuestion,
   formatMarketEvolutionGrowthLine,
@@ -1723,6 +1724,30 @@ describe("Mode 3 — buildGlobalSystemPrompt (63-country global aggregate)", () 
       metric: "both",
       growth: true,
     });
+  });
+
+  it("uses the current evolution period and preserves both region and DOC series", () => {
+    const intent = {
+      action: "ranking",
+      dimension: "regiao",
+      dimensions: ["regiao", "doc"],
+      filters: [
+        { dim: "distribuidor", val: "ZONA SUL" },
+        { dim: "pais_origem", val: "ITALIA" },
+      ],
+      rank_by: "value",
+      top_n: 15,
+    } as any;
+    expect(buildBrasilImportsGrowthContinuationArgs(
+      intent,
+      "ranking atual",
+      "evolução de 2024 x 2025 e 2025 x 2026",
+    )).toMatchObject({
+      ano_inicio: 2024,
+      ano_fim: 2026,
+      growth: true,
+    });
+    expect(getTemporalContinuationDimensions(intent)).toEqual(["regiao", "doc"]);
   });
 
   it("formats value and volume growth together for a Global comparison", () => {
