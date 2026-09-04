@@ -59,6 +59,7 @@ import {
   inferDedicatedExportDestinationIntent,
   inferBrasilImportsImporterRankingIntent,
   inferBrasilImportsKnownLabelDistributorIntent,
+  inferBrasilImportsLabelContainsRankingIntent,
   inferBrasilImportsMultipleDistributorRankingIntent,
   extractBrasilImportsDistributorNames,
   inferBrasilImportsMultipleRankingIntent,
@@ -3136,6 +3137,7 @@ async function dispatchTool(
             val: normalized.dim === "rotulo"
               ? normalizeBrasilImportsLabelAlias(normalized.val)
               : normalized.val,
+            ...((filter as { op?: unknown }).op === "contains" ? { op: "contains" as const } : {}),
           };
         });
       const requestedDim = normalizeIntentDimensionForRpc(String(toolArgs.dimension ?? "rotulo"), tableName);
@@ -3170,7 +3172,13 @@ async function dispatchTool(
           filters,
         );
       }
-      if (tableName === "market_brasil_imports" && shouldUseBrasilImportsDirectDocRanking(filters)) {
+      if (
+        tableName === "market_brasil_imports"
+        && (
+          shouldUseBrasilImportsDirectDocRanking(filters)
+          || filters.some(filter => (filter as { op?: unknown }).op === "contains")
+        )
+      ) {
         return await queryBrasilImportsDirectRanking(
           { ...toolArgs, dimension: requestedDim, filters },
           filtros,
@@ -7985,6 +7993,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
               ?? inferBrasilImportsChileanProducerRankingIntent(question)
               ?? inferBrasilImportsZonaSulDistributorIntent(question)
               ?? inferBrasilImportsPortfolioIntent(question)
+              ?? inferBrasilImportsLabelContainsRankingIntent(question)
               ?? relationshipIntent
               ?? inferBrasilImportsChampagneRankingIntent(question)
               ?? inferBrasilImportsCompanyRankingIntent(question)

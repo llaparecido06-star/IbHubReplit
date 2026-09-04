@@ -1,0 +1,22 @@
+{
+  "run_id": "896778f2-aaf3-4551-b3bc-d2c4b773ddf4",
+  "summary": {
+    "total": 1,
+    "passed": 1,
+    "failed_cases": 0,
+    "failures": 0
+  },
+  "failures": [],
+  "results": [
+    {
+      "id": "gran-reserva-chile",
+      "question": "quais os principais rótulos Gran Reserva do Chile?",
+      "status": 200,
+      "before": 100,
+      "after": 99,
+      "delta": -1,
+      "session_id": "23777c6a-1ae7-4e12-96bd-39d3674b64e4",
+      "answer_preview": "🔎 **Entendimento validado:** ranking de rótulos, com rótulos = GRAN RESERVA; país de origem = CHILE.\n\n## 1. rotulo\n**rotulo — participação do faturamento (valor FOB):**\n**Denominador: total do faturamento (valor FOB) no recorte consultado.**\n1. PEREZ CRUZ GRAN RESERVA — 15.5% do faturamento (valor FOB) | US$ 46.87/C9L\n2. TARAPACA GRAN RESERVA — 7.7% do faturamento (valor FOB) | US$ 65.95/C9L\n3. CONQUEST GOLD GRAN RESERVA — 7.4% do faturamento (valor FOB) | US$ 45.72/C9L\n4. KIM GRAN RESERVA — 5.1% do faturamento (valor FOB) | US$ 65.21/C9L\n5. SANTA EMA GRAN RESERVA — 5.0% do faturamento (valor FOB) | US$ 52.56/C9L\n6. TORO DE PIEDRA GRAN RESERVA — 2.6% do faturamento (valor FOB) | US$ 62.33/C9L\n7. MEDALLA REAL GRAN RESERVA — 2.6% do faturamento (valor FOB) | US$ 77.51/C9L\n8. CASAS PATRONALES GRAN RESERVA — 2.3% do faturamento (valor FOB) | US$ 62.92/C9L\n9. CASA SILVA FAMILY WINES GRAN RES"
+    }
+  ]
+}

@@ -22,6 +22,7 @@ import {
   inferBrasilImportsSingleGeographyMetricIntent,
   normalizeMarketProductSelection,
   inferBrasilImportsKnownLabelDistributorIntent,
+  inferBrasilImportsLabelContainsRankingIntent,
   inferBrasilImportsChileanProducerRankingIntent,
   inferBrasilImportsCompanyRankingIntent,
   inferBrasilImportsPartnerProspectingIntent,
@@ -53,6 +54,39 @@ import {
   type RawMarketQueryIntent,
   type ValidatedRankingIntent,
 } from "../lib/marketAiIntent.js";
+
+describe("Brasil Importação label substring intent", () => {
+  it("keeps Gran Reserva as a required part of every ranked label", () => {
+    const raw = inferBrasilImportsLabelContainsRankingIntent(
+      "quais os principais rótulos Gran Reserva do Chile?",
+    );
+    expect(raw).toMatchObject({
+      action: "ranking",
+      dimension: "rotulo",
+      filters: [{ dim: "rotulo", val: "GRAN RESERVA", op: "contains" }],
+      clear_filters: true,
+    });
+    expect(validateMarketQueryIntent(
+      {
+        ...raw!,
+        filters: [
+          ...(raw?.filters ?? []),
+          { dim: "pais_origem", val: "CHILE" },
+        ],
+      },
+      "market_brasil_imports",
+    )).toMatchObject({
+      status: "ready",
+      intent: {
+        dimension: "rotulo",
+        filters: [
+          { dim: "rotulo", val: "GRAN RESERVA", op: "contains" },
+          { dim: "pais_origem", val: "CHILE" },
+        ],
+      },
+    });
+  });
+});
 import { BASE_PROFILE } from "../lib/marketAiBaseInfo.js";
 import { FILTERED_RPC_DIMENSIONS } from "../lib/marketAiRouter.js";
 

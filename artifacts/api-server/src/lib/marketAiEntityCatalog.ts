@@ -122,7 +122,9 @@ export function applyBrasilImportsEntityCatalog(
 ): RawMarketQueryIntent {
   return {
     ...intent,
-    filters: intent.filters?.map(filter => resolveBrasilImportsEntityFilter(filter, terms)),
+    filters: intent.filters?.map(filter =>
+      filter.op === "contains" ? filter : resolveBrasilImportsEntityFilter(filter, terms)
+    ),
     or_filters: intent.or_filters?.map(filter => resolveBrasilImportsEntityFilter(filter, terms)),
   };
 }
@@ -225,6 +227,15 @@ export function applyConfirmedBrasilImportsQuestionMatches(
   if (!resolution.matches.length) return intent;
   let filters = [...(intent.filters ?? [])];
   for (const match of resolution.matches) {
+    // A validated substring predicate describes a family of labels rather than
+    // one catalog entity. Never collapse it into an exact label or drop its
+    // operator while canonicalizing the remaining filters.
+    if (filters.some(filter =>
+      filter.op === "contains"
+      && DIMENSION_ALIASES[filter.dim] === match.dimension
+    )) {
+      continue;
+    }
     const matchedForms = new Set([
       match.text,
       match.normalized_value,

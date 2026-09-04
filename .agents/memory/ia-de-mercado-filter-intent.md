@@ -63,6 +63,8 @@ Em um follow-up que pede uma dimensão dentro de uma entidade anterior — por e
 
 Se um nome explícito coincide com uma entidade já validada no recorte da sessão, seu papel anterior tem precedência sobre heurísticas genéricas de relacionamento. Assim, após `rotulo=TIGNANELLO`, “qual o importador de Tignanello?” deve ranquear distribuidores filtrando pelo rótulo e preservando a geografia aplicável; não pode reclassificar o nome como produtor.
 
+Pedidos como “principais rótulos Gran Reserva do Chile” significam `rotulo contém GRAN RESERVA`, não um ranking amplo do país nem igualdade com um rótulo. O operador parcial deve sobreviver à canonicalização, à fusão de contexto e à validação circular; a execução deve usar a coluna física de rótulo com busca parcial e retornar somente nomes que contenham o trecho.
+
 Na Brasil Importação, “marca”, “rótulo”, “vinho” e “label” consultam o nome comercial do produto; produtor/vinícola/bodega/fabricante é uma entidade distinta. Uma descrição genérica de produto ou cor, como “vinho tinto”, nunca pode virar filtro de produtor, marca, rótulo ou distribuidor.
 
 “Trabalham com” não prova sozinho uma relação comercial. Quando o complemento pode ser um atributo vinícola qualificado por origem — por exemplo, uma casta seguida de “do Chile” — não o promova deterministicamente a distribuidor; preserve a interpretação estruturada `uva + pais_origem`. Relações explicitamente nomeadas com distribuidor/importador continuam comerciais.

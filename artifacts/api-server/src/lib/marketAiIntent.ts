@@ -4,6 +4,8 @@ import { FILTERED_RPC_DIMENSIONS, FILTERED_RPC_MONTH_TABLES, getTradePriceInfo }
 export interface MarketIntentFilter {
   dim: string;
   val: string;
+  /** Match the value as a substring instead of an exact entity. */
+  op?: "contains";
 }
 
 export interface RawMarketQueryIntent {
@@ -1303,7 +1305,40 @@ function hasCircularRankingFilter(raw: RawMarketQueryIntent, tableName: string):
       .filter(Boolean),
   );
   return dimensions.size > 0
-    && (raw.filters ?? []).some(filter => dimensions.has(normalizeDim(filter?.dim, tableName, "filter")));
+    && (raw.filters ?? []).some(filter =>
+      filter.op !== "contains"
+      && dimensions.has(normalizeDim(filter?.dim, tableName, "filter"))
+    );
+}
+
+/**
+ * “Principais rótulos Gran Reserva do Chile” asks for labels whose complete
+ * name contains a phrase. It is not an exact-label aggregate and must not be
+ * broadened to every Chilean label.
+ */
+export function inferBrasilImportsLabelContainsRankingIntent(
+  question: string,
+): RawMarketQueryIntent | null {
+  const match = question.match(
+    /\br[oó]tulos?\s+(?:(?:que\s+)?(?:contenham?|contendo)|com(?:\s+o\s+nome)?)?\s*(.+?)\s+(?:do|da|de)\s+(?:chile|argentina|uruguai|brasil|fran[cç]a|it[aá]lia|espanha|portugal)\b/i,
+  );
+  const phrase = match?.[1]?.trim().replace(/[?.!,;:]+$/g, "");
+  if (!phrase || /^(?:de|do|da|dos|das)$/i.test(phrase)) return null;
+  return {
+    action: "ranking",
+    dimension: "rotulo",
+    dimensions: ["rotulo"],
+    filters: [{ dim: "rotulo", val: phrase.toLocaleUpperCase("pt-BR"), op: "contains" }],
+    rank_by: "value",
+    top_n: null,
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    clarification: null,
+    follow_up: false,
+    clear_filters: true,
+    clear_period: true,
+  };
 }
 
 /**
@@ -1377,7 +1412,13 @@ export function mergeMarketQueryIntentWithPrevious(
   }
   for (const filter of effectiveRaw.filters ?? []) {
     const dim = normalizeDim(filter.dim, tableName, "filter");
-    if (dim && filter.val?.trim()) merged.set(dim, { dim, val: filter.val.trim() });
+    if (dim && filter.val?.trim()) {
+      merged.set(dim, {
+        dim,
+        val: filter.val.trim(),
+        ...(filter.op === "contains" ? { op: "contains" as const } : {}),
+      });
+    }
   }
   const incomingFilterDimensions = new Set(
     (effectiveRaw.filters ?? [])
@@ -2748,7 +2789,11 @@ export function validateMarketQueryIntent(
     }
     if (!prior) {
       seen.set(dim, val);
-      filters.push({ dim, val });
+      filters.push({
+        dim,
+        val,
+        ...(filter.op === "contains" && dim === "rotulo" ? { op: "contains" as const } : {}),
+      });
     }
   }
 
@@ -2784,7 +2829,7 @@ export function validateMarketQueryIntent(
 
   if (unsupported.length) return { status: "clarify", message: unsupportedMessage(lang, unsupported) };
   if (!raw.single_value && (
-    filters.some(filter => dimensions.includes(filter.dim))
+    filters.some(filter => filter.op !== "contains" && dimensions.includes(filter.dim))
     || orFilters.some(filter => dimensions.includes(filter.dim))
   )) {
     return { status: "clarify", message: copy.circular };
