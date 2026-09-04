@@ -241,6 +241,28 @@ export function normalizeBrasilImportsContinentFilterValue(value: string): strin
   return value.trim();
 }
 
+/** A temporal phrase with no entity, dimension or metric needs prior validated scope. */
+export function isBrasilImportsContextlessTemporalQuestion(question: string): boolean {
+  const normalized = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[?.!]+$/g, "")
+    .trim();
+  return /^(?:e\s+)?(?:(?:(?:qual|como\s+foi)\s+)?(?:a|o)\s+)?(?:evolucao|crescimento|variacao|tendencia)(?:\s+(?:nos?|dos?)\s+ultimos?\s+anos?)?$/.test(normalized);
+}
+
+/** Explicit entity-dimension corrections are free even when the prior query is rerun. */
+export function isBrasilImportsFreeContextCorrection(question: string): boolean {
+  const normalized = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[?.!]+$/g, "")
+    .trim();
+  return /^(?:nao[,:\s]+)?[\p{L}\p{N}][\p{L}\p{N}\s.'&/-]*\s+(?:e|eh)\s+(?:o\s+|a\s+)?(?:distribuidor|importador|produtor|exportador|rotulo|marca)$/u.test(normalized);
+}
+
 export function normalizeBrasilImportsBottleSizeFilterValue(value: string): string {
   const normalized = value
     .normalize("NFD")
@@ -2028,6 +2050,12 @@ function extractBrasilImportsRelationshipSubject(
       pattern: /\b(?:distribuidor(?:a)?|importador(?:a)?)\s*(?:[:=-]\s*|(?:de|do|da)?\s+)(["“]?[^?”".!]+["”]?)/i,
     },
   ];
+  const worksWithDistributorPatterns: RelationshipSubject[] = [
+    {
+      dim: "distribuidor",
+      pattern: /\b(?:trabalha|trabalham|comercializa|comercializam|opera|operam)\s+com\s+(["“]?[^?”".!]+?["”]?)(?=\s+(?:em|no|na)\s+20\d{2}\b|\s+por\s+(?:volume|valor|faturamento)\b|[?”".!]|$)/i,
+    },
+  ];
   const distributorTargetSubjectPatterns: RelationshipSubject[] = [
     {
       // "Quais os importadores da Concha y Toro?" names the producer
@@ -2038,7 +2066,7 @@ function extractBrasilImportsRelationshipSubject(
     },
   ];
   const sourcePatterns = target === "produtor"
-    ? [...labelPatterns, ...distributorPatterns]
+    ? [...labelPatterns, ...distributorPatterns, ...worksWithDistributorPatterns]
     : target === "rotulo"
       ? [...producerPatterns, ...brandAsProducerPatterns, ...distributorPatterns]
       : target === "distribuidor"
@@ -2129,7 +2157,9 @@ export function inferBrasilImportsEntityRelationshipIntent(
     dimension,
     dimensions: [dimension],
     filters: explicitSubject ? [explicitSubject] : [],
-    rank_by: previous?.rank_by ?? "value",
+    rank_by: explicitSubject
+      ? (/\b(?:volume|c9l|cx9l)\b/.test(normalized) ? "volume" : "value")
+      : (previous?.rank_by ?? "value"),
     ano: explicitYear ?? (explicitSubject ? null : (previous?.ano ?? null)),
     mes: explicitSubject || explicitYear != null ? null : (previous?.mes ?? null),
     mes_fim: explicitSubject || explicitYear != null ? null : (previous?.mes_fim ?? null),
@@ -2727,17 +2757,24 @@ export function validateMarketQueryIntent(
 
   const origin = filters.find(filter => filter.dim === "pais_origem")?.val
     .normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
-  if (tableName === "market_brasil_imports" && origin) {
+  const continent = filters.find(filter => filter.dim === "continente")?.val
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
+  if (tableName === "market_brasil_imports" && (origin || continent)) {
     const southAmerica = ["ARGENTINA", "CHILE", "URUGUAI", "BRASIL", "PARAGUAI", "PERU", "BOLIVIA", "COLOMBIA", "EQUADOR", "VENEZUELA"];
-    const europe = ["FRANCA", "ITALIA", "PORTUGAL", "ESPANHA", "ALEMANHA", "REINO UNIDO"];
-    if ((dimensions.includes("uva") || seen.has("uva")) && !southAmerica.includes(origin)) {
+    const isSouthAmericanScope = (origin != null && southAmerica.includes(origin))
+      || continent === "AS";
+    const isNonSouthAmericanScope = (origin != null && !southAmerica.includes(origin))
+      || (continent != null && continent !== "AS");
+    if ((dimensions.includes("uva") || seen.has("uva")) && isNonSouthAmericanScope) {
       return { status: "clarify", message: unsupportedMessage(lang, ["uva para este país de origem"]) };
     }
-    if ((dimensions.some(dimension => dimension === "regiao" || dimension === "doc") || seen.has("regiao") || seen.has("doc")) && southAmerica.includes(origin)) {
-      return { status: "clarify", message: unsupportedMessage(lang, ["região para este país de origem"]) };
-    }
-    if ((dimensions.includes("uva") || seen.has("uva")) && europe.includes(origin)) {
-      return { status: "clarify", message: unsupportedMessage(lang, ["uva para este país de origem"]) };
+    if (
+      (dimensions.some(dimension => dimension === "regiao" || dimension === "doc")
+        || seen.has("regiao")
+        || seen.has("doc"))
+      && isSouthAmericanScope
+    ) {
+      return { status: "clarify", message: unsupportedMessage(lang, ["região ou DOC para este país de origem"]) };
     }
   }
 

@@ -66,6 +66,8 @@ function requestedBrasilImportsEntityDimension(question: string): string | null 
   if (/\b(?:rotulo|rotulos|label|labels)\b/.test(normalized)) return "rotulo";
   if (/\b(?:distribuidor|distribuidores|importador|importadores)\b/.test(normalized)) return "distribuidor";
   if (/\b(?:produtor|produtores|fabricante|fabricantes|marca|marcas)\b/.test(normalized)) return "produtor";
+  if (/\b(?:doc|docs|denominacao|denominacoes)\b/.test(normalized)) return "doc";
+  if (/\btipos?\s+de\s+vinho\b/.test(normalized)) return "doc";
   return null;
 }
 
@@ -180,7 +182,8 @@ export function applyBrasilImportsGeographyCatalog(
   const entityDimension = requestedBrasilImportsEntityDimension(question);
   if (intent.action !== "ranking" && !entityDimension) return { status: "none", terms: [], intent };
   const entityFilterValues = (intent.filters ?? [])
-    .filter(filter => !GEOGRAPHY_DIMENSIONS.has(String(filter.dim ?? "")))
+    .filter(filter => ["rotulo", "marca", "produtor", "distribuidor", "importador"]
+      .includes(String(filter.dim ?? "")))
     .map(filter => normalizeBrasilImportsGeographyTerm(filter.val))
     .filter(Boolean);
   const matches = resolveBrasilImportsGeographyTerms(question, terms).filter(term =>
@@ -230,6 +233,14 @@ export function applyBrasilImportsGeographyCatalog(
     filters = filters.filter(filter => !["regiao", "doc", "subregiao"].includes(String(filter.dim ?? "")));
   }
   for (const term of matches) {
+    // Models sometimes place a recognized wine geography in `tipo`, notably
+    // for "tipos de vinho da Toscana". Once the catalog proves that value is
+    // a Região or DOC, discard the stale classification before adding the
+    // physical geography filter.
+    filters = filters.filter(filter =>
+      !(String(filter.dim ?? "") === "tipo"
+        && normalizeBrasilImportsGeographyTerm(filter.val) === term.normalized_value)
+    );
     const existingIndex = filters.findIndex(filter =>
       GEOGRAPHY_DIMENSIONS.has(String(filter.dim ?? ""))
       && normalizeBrasilImportsGeographyTerm(filter.val) === term.normalized_value,

@@ -66,6 +66,8 @@ import {
   inferBrasilImportsPortfolioIntent,
   inferBrasilImportsZonaSulDistributorIntent,
   inferBrasilImportsZonaSulFollowUpIntent,
+  isBrasilImportsContextlessTemporalQuestion,
+  isBrasilImportsFreeContextCorrection,
   preservePendingBusinessEntityClarification,
   repairBrasilImportsRegionAndDocEvolutionIntent,
   inferBrasilImportsSingleGeographyMetricIntent,
@@ -7890,6 +7892,23 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     if (DEDICATED_FILTERED_RPC[tableName] && getSupportedIntentDimensions(tableName).length > 0) {
       const previousIntent = await loadSessionValidatedIntent(session_id, userId, tableName);
       previousValidatedIntent = previousIntent;
+        if (
+          tableName === "market_brasil_imports"
+          && !previousIntent
+          && isBrasilImportsContextlessTemporalQuestion(question)
+        ) {
+          const msg = "Para calcular a evolução, preciso saber qual mercado, dimensão ou recorte você quer analisar. Por exemplo: país de origem, distribuidor, produtor, rótulo, uva, Região ou DOC. Este esclarecimento não consome crédito.";
+          finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+          await saveMessages(finalSessionId, persistedQuestion, msg);
+          res.json({
+            answer: msg,
+            suggestions: [],
+            session_id: finalSessionId,
+            credits_remaining: credits.credits_remaining,
+            credits_total: credits.credits_total,
+          });
+          return;
+        }
         let brasilImportsQuestionCatalog: BrasilImportsQuestionCatalogResolution = {
           matches: [],
           prompt_context: "",
@@ -8649,7 +8668,13 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       }
     }
 
-    if (!positionLookupHandled && !exactIntent && !isBrasilImportsAveragePriceSeries && !isBrasilImportsPublicAggregateEvolution) {
+    if (
+      groundedToolResults.length > 0
+      && !positionLookupHandled
+      && !exactIntent
+      && !isBrasilImportsAveragePriceSeries
+      && !isBrasilImportsPublicAggregateEvolution
+    ) {
       aiAnswer = selectGroundedMarketAnswer(
         aiAnswer,
         usedTools ? groundedToolResults : null,
@@ -8705,7 +8730,11 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     aiAnswer = preparedResponse.answer;
     await saveMessages(finalSessionId, persistedQuestion, aiAnswer);
 
-    if (usedTools && toolReturnedData) {
+    if (
+      usedTools
+      && toolReturnedData
+      && !(tableName === "market_brasil_imports" && isBrasilImportsFreeContextCorrection(question))
+    ) {
       const { credits_remaining, credits_total } = await consumeIaCredit(userId, finalSessionId);
       res.json({ answer: aiAnswer, suggestions: preparedResponse.suggestions, session_id: finalSessionId, credits_remaining, credits_total });
     } else {

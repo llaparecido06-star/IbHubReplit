@@ -68,3 +68,9 @@ Uma pergunta temporal genérica sem contexto, como “Qual a evolução?”, é 
 **Why:** foi confirmado que uma ocorrência isolada de “Qual a evolução?” não tinha contexto, enquanto ocorrências genéricas posteriores a uma consulta sobre Zona Sul, Itália, regiões e DOC dependiam explicitamente desse contexto.
 
 **How to apply:** diferencie ausência de contexto de ausência de dados. Sem intenção anterior válida, esclareça; com intenção anterior válida, execute usando o recorte persistido.
+
+Respostas determinísticas produzidas fora do loop de ferramentas do modelo não podem passar pela etapa que recompõe a resposta a partir dos resultados desse loop.
+
+**Why:** uma série temporal válida e cobrável foi substituída por “não encontrado” porque o recompositor recebeu uma lista vazia, embora a consulta determinística já tivesse retornado dados.
+
+**How to apply:** só recomponha a resposta quando o loop do modelo realmente tiver acumulado resultados; caminhos determinísticos preservam diretamente seu formatador ancorado. No replay, valide resposta e delta de crédito juntos para detectar esse estado contraditório.

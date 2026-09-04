@@ -17,6 +17,7 @@ const terms: BrasilImportsGeographyCatalogTerm[] = [
   { dimension: "doc", display_value: "Chablis", normalized_value: "chablis" },
   { dimension: "doc", display_value: "Petit Chablis", normalized_value: "petit chablis" },
   { dimension: "regiao", display_value: "Alentejo", normalized_value: "alentejo" },
+  { dimension: "regiao", display_value: "Toscana", normalized_value: "toscana" },
   { dimension: "regiao", display_value: "Valpolicella", normalized_value: "valpolicella" },
   { dimension: "doc", display_value: "Valpolicella", normalized_value: "valpolicella" },
 ];
@@ -90,6 +91,34 @@ describe("Brasil Importação geography catalog", () => {
       dimensions: ["rotulo"],
       filters: [{ dim: "doc", val: "Chablis" }],
     });
+  });
+
+  it.each([
+    ["quais as DOC da Toscana?", "doc"],
+    ["quais os tipos de vinho da Toscana?", "tipo"],
+    ["Ranquear os principais DOC da região da Toscana", "doc"],
+  ])("ranks DOC within a recognized Região for: %s", (question, mistakenFilterDimension) => {
+    const resolved = applyBrasilImportsGeographyCatalog(
+      {
+        action: "ranking",
+        dimension: mistakenFilterDimension,
+        dimensions: [mistakenFilterDimension],
+        filters: [{ dim: mistakenFilterDimension, val: "TOSCANA" }],
+        rank_by: "value",
+        confidence: 1,
+      },
+      question,
+      terms,
+    );
+
+    expect(resolved.status).toBe("ready");
+    expect(resolved.intent).toMatchObject({
+      action: "ranking",
+      dimension: "doc",
+      dimensions: ["doc"],
+      filters: [{ dim: "regiao", val: "Toscana" }],
+    });
+    expect(validateMarketQueryIntent(resolved.intent, "market_brasil_imports").status).toBe("ready");
   });
 
   it("asks for clarification when one real name exists in both columns", () => {

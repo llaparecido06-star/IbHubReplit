@@ -15,6 +15,8 @@ import {
   inferBrasilImportsZonaSulDistributorIntent,
   repairBrasilImportsRegionAndDocEvolutionIntent,
   inferBrasilImportsZonaSulFollowUpIntent,
+  isBrasilImportsContextlessTemporalQuestion,
+  isBrasilImportsFreeContextCorrection,
   inferBrasilImportsAmbiguousPortfolioIntent,
   preservePendingBusinessEntityClarification,
   inferBrasilImportsSingleGeographyMetricIntent,
@@ -117,6 +119,79 @@ describe("validateMarketQueryIntent", () => {
       .toEqual({ dim: "importador", val: "Bodega Alvarez" });
   });
 
+  it.each(["ARGENTINA", "CHILE", "URUGUAI", "BRASIL", "COLÔMBIA"])(
+    "allows grape analysis for South American origin %s",
+    country => {
+      expect(validateMarketQueryIntent(ranking({
+        dimension: "uva",
+        dimensions: ["uva"],
+        filters: [{ dim: "pais_origem", val: country }],
+      }), "market_brasil_imports")).toMatchObject({
+        status: "ready",
+        intent: { dimension: "uva" },
+      });
+    },
+  );
+
+  it.each(["FRANÇA", "ITÁLIA", "PORTUGAL", "ESPANHA", "ALEMANHA"])(
+    "rejects grape analysis for European origin %s",
+    country => {
+      expect(validateMarketQueryIntent(ranking({
+        dimension: "uva",
+        dimensions: ["uva"],
+        filters: [{ dim: "pais_origem", val: country }],
+      }), "market_brasil_imports")).toMatchObject({ status: "clarify" });
+    },
+  );
+
+  it.each(["regiao", "doc"] as const)(
+    "rejects %s analysis for South American origins",
+    dimension => {
+      expect(validateMarketQueryIntent(ranking({
+        dimension,
+        dimensions: [dimension],
+        filters: [{ dim: "pais_origem", val: "CHILE" }],
+      }), "market_brasil_imports")).toMatchObject({ status: "clarify" });
+    },
+  );
+
+  it.each(["regiao", "doc"] as const)(
+    "allows %s analysis for European origins",
+    dimension => {
+      expect(validateMarketQueryIntent(ranking({
+        dimension,
+        dimensions: [dimension],
+        filters: [{ dim: "pais_origem", val: "ITÁLIA" }],
+      }), "market_brasil_imports")).toMatchObject({
+        status: "ready",
+        intent: { dimension },
+      });
+    },
+  );
+
+  it("applies grape/region availability to continent-wide scopes", () => {
+    expect(validateMarketQueryIntent(ranking({
+      dimension: "uva",
+      dimensions: ["uva"],
+      filters: [{ dim: "continente", val: "América do Sul" }],
+    }), "market_brasil_imports")).toMatchObject({ status: "ready" });
+    expect(validateMarketQueryIntent(ranking({
+      dimension: "regiao",
+      dimensions: ["regiao"],
+      filters: [{ dim: "continente", val: "América do Sul" }],
+    }), "market_brasil_imports")).toMatchObject({ status: "clarify" });
+    expect(validateMarketQueryIntent(ranking({
+      dimension: "regiao",
+      dimensions: ["regiao"],
+      filters: [{ dim: "continente", val: "Europa" }],
+    }), "market_brasil_imports")).toMatchObject({ status: "ready" });
+    expect(validateMarketQueryIntent(ranking({
+      dimension: "uva",
+      dimensions: ["uva"],
+      filters: [{ dim: "continente", val: "Europa" }],
+    }), "market_brasil_imports")).toMatchObject({ status: "clarify" });
+  });
+
   it("matches the common plural spelling of an Argentine bodega to the stored exporter name", () => {
     expect(normalizeMarketFilterForTable("EXP_ARGENTINA", "exportador", "BODEGAS NORTON"))
       .toEqual({ dim: "exportador", val: "BODEGA NORTON" });
@@ -183,6 +258,36 @@ describe("validateMarketQueryIntent", () => {
       filters: [{ dim: "distribuidor", val: "ZONA SUL" }],
       follow_up: true,
       clear_filters: false,
+    });
+  });
+
+  it.each([
+    "Qual a evolução?",
+    "qual o crescimento nos últimos anos",
+    "E a evolução?",
+    "Variação nos últimos anos",
+  ])("recognizes a contextless temporal question: %s", question => {
+    expect(isBrasilImportsContextlessTemporalQuestion(question)).toBe(true);
+  });
+
+  it.each([
+    "Zona Sul é distribuidor",
+    "Não, Cantu é o importador",
+    "Vinoterra é produtor",
+    "Chilano é o rótulo",
+  ])("recognizes a free entity-dimension correction: %s", question => {
+    expect(isBrasilImportsFreeContextCorrection(question)).toBe(true);
+  });
+
+  it("resolves one named distributor in a producer relationship", () => {
+    expect(inferBrasilImportsEntityRelationshipIntent(
+      "Quais vinícolas chilenas trabalham com Cantu em 2024 por volume?",
+    )).toMatchObject({
+      dimension: "produtor",
+      filters: [{ dim: "distribuidor", val: "CANTU" }],
+      ano: 2024,
+      rank_by: "volume",
+      clear_filters: true,
     });
   });
 
@@ -1284,10 +1389,10 @@ describe("validateMarketQueryIntent", () => {
         { dim: "descricao_ncm", val: "VINHOS" },
         { dim: "segmento", val: "C" },
         { dim: "seg", val: "PREMIUM" },
-        { dim: "continente", val: "EUROPA" },
+        { dim: "continente", val: "AS" },
         { dim: "uva", val: "CABERNET SAUVIGNON" },
-        { dim: "regiao", val: "VALE CENTRAL" },
-        { dim: "subregiao", val: "MAIPO" },
+        { dim: "pais_origem", val: "CHILE" },
+        { dim: "distribuicao", val: "VAREJO" },
         { dim: "formato_garrafa", val: "750 ML" },
         { dim: "distribuidor", val: "CANTU IMPORTADORA" },
       ],
