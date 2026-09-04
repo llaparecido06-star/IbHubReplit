@@ -35,6 +35,12 @@ await ask("uva-america-sul-volume","Quais as principais uvas dos vinhos da Amér
 await ask("uva-europa-indisponivel","Quais as principais uvas dos vinhos da Europa?",null,{clarify:true,delta:0});
 await ask("malbec-distribuidores","Quais distribuidores trabalham com Malbec da Argentina?",null,{data:true,contains:["distribuidor","Malbec","ARGENTINA"],delta:-1});
 await ask("cabernet-produtores","Quais produtores trabalham com Cabernet Sauvignon do Chile?",null,{data:true,contains:["produtor","Cabernet Sauvignon","CHILE"],delta:-1});
+}else if(focus==="tignanello-conversation"){
+let c=await ask("toscana-doc","quais os principais doc da Toscana?",null,{data:true,contains:["doc","Toscana","ITÁLIA"],delta:-1});
+c=await ask("apenas-vinho","filtar apenas vinho",c,{data:true,contains:["categoria = VINHOS"],notContains:["tipo = VINHO"],delta:-1});
+c=await ask("chianti-rotulos","principais rótulos de Chianti",c,{data:true,contains:["rótulo","Chianti","ITÁLIA"],delta:-1});
+c=await ask("tignanello-doc","quais os doc de Tignanello?",c,{data:true,contains:["doc","Tignanello","ITÁLIA"],delta:-1});
+await ask("tignanello-importador","Qual o importador de Tignanello",c,{data:true,contains:["distribuidor","Tignanello","ITÁLIA","Toscana"],delta:-1});
 }else{
 if(focus==="all")await ask("sem-contexto","Qual a evolução?",null,{clarify:true,delta:0});
 let s=await ask("cantu-base","Quais vinícolas chilenas trabalham com Cantu em 2024 por volume?",null,{data:true,contains:["Cantu","Chile"],delta:-1});s=await ask("cantu-crescimento","Qual o crescimento nos últimos anos?",s,{data:true,contains:["Cantu","Chile"],delta:-1});await ask("cantu-evolucao","E a evolução?",s,{data:true,contains:["Cantu","Chile"],delta:-1});

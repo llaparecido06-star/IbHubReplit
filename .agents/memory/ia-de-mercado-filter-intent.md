@@ -11,6 +11,8 @@ Uma pergunta explícita com novo assunto e filtros próprios inicia um novo reco
 
 Comandos que só alteram estado têm precedência sobre a interpretação do modelo: “filtrar apenas …” muda somente os filtros; um ano isolado muda somente o período; “share por valor/volume” muda somente a métrica. Campos extras sugeridos pelo modelo nessas transições devem ser descartados.
 
+Na Brasil Importação, “filtrar apenas vinho” aplica somente `descricao_ncm=VINHOS`; nunca acrescente `tipo=VINHO`, pois `tipo` é reservado às classificações de cor/estilo da fonte. A regra também deve tolerar o erro de digitação comum “filtar”.
+
 Pedidos como “abrir mais”, “aumentar a lista” e “lista das 15 maiores” alteram somente `top_n`; dimensão, país, demais filtros, período e métrica permanecem no recorte validado.
 
 Evolução sem período explícito usa os três anos mais recentes disponíveis na base, encerrando no último ano coberto pela fonte (não necessariamente no ano civil atual).
@@ -58,6 +60,8 @@ Listas de valores alternativos na mesma dimensão, como vários distribuidores a
 Quando a nova pergunta nomeia uma entidade ou denominação mais específica, ela deve usar a dimensão canônica da base e substituir filtros herdados incompatíveis, em vez de acumulá-los. Nunca presuma que um nome vinícola é rótulo: ele pode ser uma sub-região normalizada pela fonte.
 
 Em um follow-up que pede uma dimensão dentro de uma entidade anterior — por exemplo, “rótulos de Millan em 2025” após produtores — a dimensão solicitada é o ranking e a entidade nomeada é filtro. O servidor deve corrigir essa separação mesmo se o interpretador devolver a dimensão da entidade.
+
+Se um nome explícito coincide com uma entidade já validada no recorte da sessão, seu papel anterior tem precedência sobre heurísticas genéricas de relacionamento. Assim, após `rotulo=TIGNANELLO`, “qual o importador de Tignanello?” deve ranquear distribuidores filtrando pelo rótulo e preservando a geografia aplicável; não pode reclassificar o nome como produtor.
 
 Na Brasil Importação, “marca”, “rótulo”, “vinho” e “label” consultam o nome comercial do produto; produtor/vinícola/bodega/fabricante é uma entidade distinta. Uma descrição genérica de produto ou cor, como “vinho tinto”, nunca pode virar filtro de produtor, marca, rótulo ou distribuidor.
 

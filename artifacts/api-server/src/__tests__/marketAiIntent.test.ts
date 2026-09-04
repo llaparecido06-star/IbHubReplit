@@ -668,6 +668,34 @@ describe("validateMarketQueryIntent", () => {
     });
   });
 
+  it("keeps a validated label role and geography when asking for its importer", () => {
+    const previous: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "doc",
+      dimensions: ["doc"],
+      filters: [
+        { dim: "pais_origem", val: "ITÁLIA" },
+        { dim: "regiao", val: "TOSCANA" },
+        { dim: "rotulo", val: "TIGNANELLO" },
+      ],
+      rank_by: "value",
+      top_n: 15,
+    };
+    expect(inferBrasilImportsEntityRelationshipIntent(
+      "Qual o importador de Tignanello",
+      previous,
+    )).toMatchObject({
+      dimension: "distribuidor",
+      filters: [
+        { dim: "pais_origem", val: "ITÁLIA" },
+        { dim: "regiao", val: "TOSCANA" },
+        { dim: "rotulo", val: "TIGNANELLO" },
+      ],
+      follow_up: true,
+      clear_filters: false,
+    });
+  });
+
   it("removes a circular producer filter when a follow-up asks for the principal producers", () => {
     const previous: ValidatedRankingIntent = {
       action: "ranking",
@@ -2590,6 +2618,38 @@ describe("deterministic follow-up merging", () => {
         rank_by: "value",
       },
     });
+  });
+
+  it("maps a misspelled 'filtar apenas vinho' follow-up only to the wine category", () => {
+    const previous: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "doc",
+      dimensions: ["doc"],
+      filters: [
+        { dim: "pais_origem", val: "ITÁLIA" },
+        { dim: "regiao", val: "TOSCANA" },
+      ],
+      rank_by: "value",
+      top_n: 15,
+    };
+    const merged = mergeMarketQueryIntentWithPrevious(
+      ranking({
+        dimension: "doc",
+        dimensions: ["doc"],
+        filters: [
+          { dim: "tipo", val: "VINHO" },
+          { dim: "descricao_ncm", val: "VINHOS" },
+        ],
+      }),
+      previous,
+      "filtar apenas vinho",
+      "market_brasil_imports",
+    );
+    expect(merged.filters).toEqual([
+      { dim: "pais_origem", val: "ITÁLIA" },
+      { dim: "regiao", val: "TOSCANA" },
+      { dim: "descricao_ncm", val: "VINHOS" },
+    ]);
   });
 
   it("ignores model mutators that conflict with a filter-only transition", () => {

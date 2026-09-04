@@ -898,7 +898,7 @@ function inferredFilterOnlyQuestion(question: string): boolean {
     .toLowerCase()
     .trim()
     .replace(/[?.!]+$/g, "");
-  return /^(?:(?:e|and|y|et)\s+)?(?:filtr(?:ar|e)|restringir|filter(?: only)?|filtrar|filtrer|filtra)\b/.test(normalized);
+  return /^(?:(?:e|and|y|et)\s+)?(?:filtr(?:ar|e)|filtar|restringir|filter(?: only)?|filtrar|filtrer|filtra)\b/.test(normalized);
 }
 
 /**
@@ -1134,9 +1134,23 @@ function inferFilterOnlyRankingFollowUp(
   raw: RawMarketQueryIntent,
   previous: ValidatedRankingIntent,
   question: string,
+  tableName: string,
 ): RawMarketQueryIntent | null {
   if (!inferredFilterOnlyQuestion(question)) return null;
-  const filters = (raw.filters ?? []).filter(filter => filter.dim?.trim() && filter.val?.trim());
+  let filters = (raw.filters ?? []).filter(filter => filter.dim?.trim() && filter.val?.trim());
+  const normalizedQuestion = question.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  if (
+    tableName === "market_brasil_imports"
+    && /^(?:e\s+)?(?:filtrar|filtar|filtre)\s+apenas\s+vinhos?\b/.test(normalizedQuestion)
+  ) {
+    filters = filters.filter(filter =>
+      !(normalizeDim(filter.dim, tableName, "filter") === "tipo"
+        && /^vinhos?$/i.test(filter.val.trim()))
+    );
+    if (!filters.some(filter => normalizeDim(filter.dim, tableName, "filter") === "descricao_ncm")) {
+      filters.push({ dim: "descricao_ncm", val: "VINHOS" });
+    }
+  }
   if (!filters.length) return null;
   return {
     action: "ranking",
@@ -1307,7 +1321,7 @@ export function mergeMarketQueryIntentWithPrevious(
     return raw;
   }
 
-  const filterOnlyFollowUp = inferFilterOnlyRankingFollowUp(raw, previous, question);
+  const filterOnlyFollowUp = inferFilterOnlyRankingFollowUp(raw, previous, question, tableName);
   const listExpansionFollowUp = inferRankingListExpansionFollowUp(previous, question);
   const metricOnlyFollowUp = inferMetricOnlyRankingFollowUp(previous, question);
   const parsedContinuation = serverParsedPeriodContinuation(raw, previous, question);
@@ -2109,7 +2123,21 @@ export function inferBrasilImportsEntityRelationshipIntent(
   }
   if (!dimension) return null;
 
-  const explicitSubject = extractBrasilImportsRelationshipSubject(question, dimension);
+  let explicitSubject = extractBrasilImportsRelationshipSubject(question, dimension);
+  const previousMatchingSubject = explicitSubject
+    ? previous?.filters.find(filter =>
+      (filter.dim === "produtor" || filter.dim === "rotulo" || filter.dim === "distribuidor")
+      && filter.val.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase()
+        === explicitSubject!.val.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase()
+    )
+    : null;
+  const usesValidatedSubjectRole = Boolean(previousMatchingSubject);
+  if (previousMatchingSubject) {
+    explicitSubject = {
+      dim: previousMatchingSubject.dim as "produtor" | "rotulo" | "distribuidor",
+      val: previousMatchingSubject.val,
+    };
+  }
   const countryQualifiedSubjectCouldBeWineAttribute = dimension === "produtor"
     && explicitSubject?.dim === "distribuidor"
     && !/\b(?:distribuidor|importador)\b/.test(normalized)
@@ -2160,25 +2188,30 @@ export function inferBrasilImportsEntityRelationshipIntent(
     };
   }
 
+  const contextualFilters = usesValidatedSubjectRole
+    ? [
+      ...(previous?.filters ?? []).filter(filter => filter.dim !== dimension),
+    ]
+    : explicitSubject ? [explicitSubject] : [];
   return {
     action: "ranking",
     dimension,
     dimensions: [dimension],
-    filters: explicitSubject ? [explicitSubject] : [],
+    filters: contextualFilters,
     rank_by: explicitSubject
       ? (/\b(?:volume|c9l|cx9l)\b/.test(normalized) ? "volume" : "value")
       : (previous?.rank_by ?? "value"),
-    ano: explicitYear ?? (explicitSubject ? null : (previous?.ano ?? null)),
-    mes: explicitSubject || explicitYear != null ? null : (previous?.mes ?? null),
-    mes_fim: explicitSubject || explicitYear != null ? null : (previous?.mes_fim ?? null),
+    ano: explicitYear ?? (usesValidatedSubjectRole ? (previous?.ano ?? null) : explicitSubject ? null : (previous?.ano ?? null)),
+    mes: explicitYear != null || (explicitSubject && !usesValidatedSubjectRole) ? null : (previous?.mes ?? null),
+    mes_fim: explicitYear != null || (explicitSubject && !usesValidatedSubjectRole) ? null : (previous?.mes_fim ?? null),
     top_n: 15,
     confidence: 1,
     ambiguities: [],
     unsupported_filters: [],
     clarification: null,
-    follow_up: !explicitSubject,
-    clear_filters: Boolean(explicitSubject),
-    clear_period: Boolean(explicitSubject && explicitYear == null),
+    follow_up: !explicitSubject || usesValidatedSubjectRole,
+    clear_filters: Boolean(explicitSubject && !usesValidatedSubjectRole),
+    clear_period: Boolean(explicitSubject && !usesValidatedSubjectRole && explicitYear == null),
     remove_filter_dimensions: [dimension],
   };
 }
