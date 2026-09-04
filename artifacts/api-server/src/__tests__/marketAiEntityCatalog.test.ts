@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import {
   applyBrasilImportsEntityCatalog,
+  applyConfirmedBrasilImportsQuestionMatches,
   brasilImportsEntitySimilarity,
   normalizeBrasilImportsEntityTerm,
   resolveBrasilImportsEntityFilter,
+  resolveBrasilImportsQuestionAgainstCatalog,
   type BrasilImportsEntityCatalogTerm,
 } from "../lib/marketAiEntityCatalog.js";
 
@@ -82,5 +84,48 @@ describe("Brasil Importação entity catalog", () => {
       ],
       or_filters: [{ dim: "doc", val: "BRUNELLO" }],
     });
+  });
+
+  it("finds confirmed aliases in the question before model interpretation", () => {
+    const resolution = resolveBrasilImportsQuestionAgainstCatalog(
+      "Evolução dos DOCs da Itália do supermercado Zona Sul",
+      terms,
+    );
+    expect(resolution.matches).toEqual([
+      expect.objectContaining({
+        dimension: "distribuidor",
+        display_value: "ZONA SUL",
+      }),
+      expect.objectContaining({
+        dimension: "pais_origem",
+        display_value: "ITALIA",
+      }),
+    ]);
+    expect(resolution.prompt_context).toContain("FATOS CONFIRMADOS NO CATÁLOGO");
+  });
+
+  it("restores confirmed filters if the model changes their dimensions", () => {
+    const resolution = resolveBrasilImportsQuestionAgainstCatalog(
+      "DOCs da Itália do importador Zona Sul",
+      terms,
+    );
+    expect(applyConfirmedBrasilImportsQuestionMatches({
+      action: "ranking",
+      dimension: "doc",
+      filters: [
+        { dim: "pais_origem", val: "FRANCA" },
+        { dim: "produtor", val: "ZONA SUL" },
+      ],
+    }, resolution).filters).toEqual([
+      { dim: "pais_origem", val: "ITALIA" },
+      { dim: "distribuidor", val: "ZONA SUL" },
+    ]);
+  });
+
+  it("does not scan commercial names without a dimension cue", () => {
+    expect(resolveBrasilImportsQuestionAgainstCatalog(
+      "Quero saber mais sobre Concha y Toro",
+      terms,
+    ).matches).toEqual([]);
   });
 });

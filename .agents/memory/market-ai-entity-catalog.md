@@ -9,6 +9,12 @@ O catálogo semântico canonicaliza apenas entidades que a interpretação já c
 
 **How to apply:** tente correspondência normalizada exata, depois alias confirmado e, por último, correção ortográfica somente com limiar alto e diferença clara para o segundo candidato. Em dúvida, preserve o texto ou peça esclarecimento; nunca troque silenciosamente de dimensão.
 
+Antes do modelo, aliases confirmados podem ser extraídos literalmente da pergunta; valores comerciais físicos só podem ser extraídos quando a frase também contém um indicador da dimensão (por exemplo, importador/distribuidor ou produtor/exportador).
+
+**Why:** o pré-contexto reduz erros do modelo, mas uma busca irrestrita entre milhares de rótulos e empresas pode transformar palavras comuns em filtros falsos.
+
+**How to apply:** envie ao interpretador apenas os poucos fatos confirmados e reaplique esses fatos depois da interpretação, removendo a mesma entidade se o modelo a colocou na dimensão errada.
+
 Valores físicos continuam imutáveis. O catálogo mantém valor canônico/exibido e aliases separados, para que novas formas de escrita sejam aprendidas sem reescrever a fonte.
 
 **Why:** produtores e distribuidores podem ter razões sociais e nomes comerciais diferentes; unir registros por semelhança textual sem confirmação pode misturar empresas distintas.
