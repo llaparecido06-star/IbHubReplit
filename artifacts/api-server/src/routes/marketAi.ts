@@ -3406,6 +3406,89 @@ export function buildDedicatedTimeSeriesRpcParams(
   return params;
 }
 
+async function queryBrasilImportsDirectTimeSeriesRows(options: {
+  dimension: string;
+  ano: number;
+  mesMin: number | null;
+  mesMax: number | null;
+  topN: number;
+  rankBy: string;
+  filters: Array<{ dim: string; val: string }>;
+}, filtros: SessionFiltros): Promise<any[] | string> {
+  const entityColumn = mapDimToColumn(options.dimension, "market_brasil_imports");
+  if (!entityColumn) return unsupportedToolFilterMsg([options.dimension]);
+  const groups = new Map<string, { fob: number; c9l: number }>();
+  const PAGE = 1_000;
+  const MAX_ROWS = 50_000;
+  let offset = 0;
+
+  while (offset < MAX_ROWS) {
+    const descriptionColumn = options.dimension === "doc"
+      ? ',"DESCRICAO DETALHADA DO PRODUTO"'
+      : "";
+    let query: any = supabaseAdmin
+      .from("market_brasil_imports" as any)
+      .select(`"ID","ANO","MÊS","${entityColumn}"${descriptionColumn},"FOB US$","C9L"`)
+      .eq("ANO", options.ano)
+      .order("ID", { ascending: true })
+      .range(offset, offset + PAGE - 1);
+    if (filtros.produtos?.length) query = query.in("DESCRICAO_NCM", filtros.produtos);
+    for (const rawFilter of options.filters) {
+      const filter = normalizeMarketFilterForTable(
+        "market_brasil_imports",
+        rawFilter.dim,
+        rawFilter.val,
+      );
+      const column = mapDimToColumn(filter.dim, "market_brasil_imports");
+      if (!column) return unsupportedToolFilterMsg([filter.dim]);
+      const value = filter.dim === "pais_origem"
+        ? normalizeGeoValue(filter.val, "market_brasil_imports")
+        : filter.val;
+      query = applyBrasilImportsDocConstraint(query, filter.dim, value, column);
+    }
+
+    const { data, error } = await query;
+    if (error) return toolFailureMsg(error.message);
+    const sourceRows = (data as any[] | null) ?? [];
+    for (const row of sourceRows) {
+      const month = brasilImportsMonthNumber(row["MÊS"]);
+      if ((options.mesMin != null || options.mesMax != null) && month == null) continue;
+      if (options.mesMin != null && month != null && month < options.mesMin) continue;
+      if (options.mesMax != null && month != null && month > options.mesMax) continue;
+      const rawEntity = String(row[entityColumn] ?? "").trim();
+      const entity = options.dimension === "doc" && rawEntity
+        ? logicalBrasilImportsDoc(
+          rawEntity,
+          String(row["DESCRICAO DETALHADA DO PRODUTO"] ?? ""),
+        )
+        : rawEntity || "OUTROS";
+      const group = groups.get(entity) ?? { fob: 0, c9l: 0 };
+      group.fob += retailNum(row["FOB US$"]);
+      group.c9l += retailNum(row.C9L);
+      groups.set(entity, group);
+    }
+    if (sourceRows.length < PAGE) break;
+    offset += PAGE;
+  }
+  if (offset >= MAX_ROWS) return toolFailureMsg("A consulta DOC excedeu o limite seguro de registros.");
+  const rankByVolume = options.rankBy === "volume";
+  const total = [...groups.values()].reduce(
+    (sum, group) => sum + (rankByVolume ? group.c9l : group.fob),
+    0,
+  );
+  if (!(total > 0)) return [];
+  return [...groups.entries()]
+    .map(([entity, group]) => ({
+      entity,
+      share_pct: (rankByVolume ? group.c9l : group.fob) / total * 100,
+      avg_price_c9l: group.c9l > 0 ? group.fob / group.c9l : null,
+      volume_cx9l: group.c9l,
+    }))
+    .filter(row => Number.isFinite(row.share_pct))
+    .sort((left, right) => right.share_pct - left.share_pct)
+    .slice(0, options.topN);
+}
+
 /**
  * A deployed database can temporarily lack the ranking RPC (or its schema cache
  * can still expose an older signature). The data table remains authoritative, so
@@ -3597,6 +3680,18 @@ async function queryDedicatedTimeSeries(
         data = rankResult.data as any[] | null;
         exactTotals = ((totalsResult.data as any[] | null) ?? [])[0] ?? null;
       } else {
+        const directDocRows = isBrasil && dim === "doc"
+          ? await queryBrasilImportsDirectTimeSeriesRows({
+            dimension: dim,
+            ano,
+            mesMin: periodMonthMin,
+            mesMax: periodMonthMax,
+            topN: Math.max(topN, 15),
+            rankBy: args.rank_by ?? "fob",
+            filters: scopeFilters,
+          }, filtros)
+          : null;
+        if (typeof directDocRows === "string") return directDocRows;
         const params = buildDedicatedTimeSeriesRpcParams(tableName, {
           dimension: dim,
           ano,
@@ -3609,9 +3704,13 @@ async function queryDedicatedTimeSeries(
           precoMaxUsd: args.preco_max_usd,
         });
         if (isBrasil && filtros.produtos?.length) params.p_produtos = filtros.produtos;
-        const rankResult = await supabaseAdmin.rpc(dedRpc, params);
-        if (rankResult.error) return toolFailureMsg(rankResult.error.message);
-        data = rankResult.data as any[] | null;
+        if (directDocRows) {
+          data = directDocRows;
+        } else {
+          const rankResult = await supabaseAdmin.rpc(dedRpc, params);
+          if (rankResult.error) return toolFailureMsg(rankResult.error.message);
+          data = rankResult.data as any[] | null;
+        }
 
         const totalsResult = await supabaseAdmin.rpc(
           "market_ai_exact_trade_totals",
@@ -3668,8 +3767,22 @@ async function queryDedicatedTimeSeries(
       precoMaxUsd: args.preco_max_usd,
     });
     if (isBrasil && filtros.produtos?.length) params.p_produtos = filtros.produtos;
+    const directDocRows = isBrasil && dim === "doc"
+      ? await queryBrasilImportsDirectTimeSeriesRows({
+        dimension: dim,
+        ano: previousYear,
+        mesMin: 1,
+        mesMax: partialCurrentYearMonth,
+        topN: Math.max(topN, 15),
+        rankBy: args.rank_by ?? "fob",
+        filters: scopeFilters,
+      }, filtros)
+      : null;
+    if (typeof directDocRows === "string") return directDocRows;
     const [rankResult, totalsResult] = await Promise.all([
-      supabaseAdmin.rpc(dedRpc, params),
+      directDocRows
+        ? Promise.resolve({ data: directDocRows, error: null })
+        : supabaseAdmin.rpc(dedRpc, params),
       supabaseAdmin.rpc(
         "market_ai_exact_trade_totals",
         buildExactTradeTotalsRpcParams(tableName, {

@@ -15,8 +15,8 @@ When a place can reasonably refer to either physical axis, ask the user to choos
 
 **How to apply:** do not spend a credit for this clarification; persist the original question plus the two validated options, then rerun that original intent with the selected axis as a filter. If the user already named Região or DOC, honor the explicit wording without asking again.
 
-For rankings filtered by DOC, enforce the physical source column before aggregation instead of trusting an older deployed aggregate RPC to understand the logical `doc` dimension.
+For rankings filtered by DOC and for temporal series grouped by DOC, enforce the physical source column before aggregation instead of trusting an older deployed aggregate RPC to understand the logical `doc` dimension.
 
 **Why:** a stale RPC can silently ignore `doc` while returning a valid-looking country-wide ranking, even though the validated scope claims the DOC was applied.
 
-**How to apply:** keep DOC-filtered rankings on a source-row path (including all companion filters such as country and distributor), then calculate shares and weighted FOB/C9L prices only from those matching rows.
+**How to apply:** keep DOC-filtered rankings and DOC-grouped yearly/YTD series on a source-row path (including all companion filters such as country and distributor), then calculate shares and weighted FOB/C9L prices only from those matching rows.
