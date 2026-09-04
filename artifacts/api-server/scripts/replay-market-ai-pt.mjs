@@ -28,6 +28,13 @@ await ask("alentejo-doc-followup","E quais os principais DOC da região do Alent
 await ask("portugal-regiao-doc","Quais as principais regiões e DOC de Portugal?",null,{data:true,contains:["regiao","doc","PORTUGAL"],delta:-1});
 await ask("douro-doc","Quais os principais DOC da região do Douro em Portugal?",null,{data:true,contains:["doc","Douro","PORTUGAL"],delta:-1});
 await ask("ruby-regioes","Em quais regiões aparecem vinhos do DOC Ruby de Portugal?",null,{data:true,contains:["regiao","Ruby","PORTUGAL"],delta:-1});
+}else if(focus==="uva-closure"){
+let u=await ask("uva-chile","Quais as principais uvas dos vinhos do Chile?",null,{data:true,contains:["uva","CHILE"],delta:-1});
+await ask("uva-argentina-followup","E da Argentina?",u,{data:true,contains:["uva","ARGENTINA"],delta:-1});
+await ask("uva-america-sul-volume","Quais as principais uvas dos vinhos da América do Sul por volume?",null,{data:true,contains:["uva","volume"],delta:-1});
+await ask("uva-europa-indisponivel","Quais as principais uvas dos vinhos da Europa?",null,{clarify:true,delta:0});
+await ask("malbec-distribuidores","Quais distribuidores trabalham com Malbec da Argentina?",null,{data:true,contains:["distribuidor","Malbec","ARGENTINA"],delta:-1});
+await ask("cabernet-produtores","Quais produtores trabalham com Cabernet Sauvignon do Chile?",null,{data:true,contains:["produtor","Cabernet Sauvignon","CHILE"],delta:-1});
 }else{
 if(focus==="all")await ask("sem-contexto","Qual a evolução?",null,{clarify:true,delta:0});
 let s=await ask("cantu-base","Quais vinícolas chilenas trabalham com Cantu em 2024 por volume?",null,{data:true,contains:["Cantu","Chile"],delta:-1});s=await ask("cantu-crescimento","Qual o crescimento nos últimos anos?",s,{data:true,contains:["Cantu","Chile"],delta:-1});await ask("cantu-evolucao","E a evolução?",s,{data:true,contains:["Cantu","Chile"],delta:-1});

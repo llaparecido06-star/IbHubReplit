@@ -1,0 +1,72 @@
+{
+  "run_id": "6c714c89-3941-4a71-930a-b65b945cef42",
+  "summary": {
+    "total": 6,
+    "passed": 6,
+    "failed_cases": 0,
+    "failures": 0
+  },
+  "failures": [],
+  "results": [
+    {
+      "id": "uva-chile",
+      "question": "Quais as principais uvas dos vinhos do Chile?",
+      "status": 200,
+      "before": 100,
+      "after": 99,
+      "delta": -1,
+      "session_id": "a222d345-d9d0-4a33-95c9-e8a94f427030",
+      "answer_preview": "🔎 **Entendimento validado:** ranking de uva, com país de origem = CHILE; categoria = VINHOS.\n\n## 1. uva\n**uva — participação do faturamento (valor FOB):**\n**Denominador: total do faturamento (valor FOB) no recorte consultado.**\n1. CABERNET SAUVIGNON — 29.1% do faturamento (valor FOB) | US$ 23.40/C9L\n2. CORTE — 19.6% do faturamento (valor FOB) | US$ 31.30/C9L\n3. CARMENERE — 16.1% do faturamento (valor FOB) | US$ 23.30/C9L\n4. MERLOT — 8.1% do faturamento (valor FOB) | US$ 20.90/C9L\n5. SAUVIGNON BLANC — 7.7% do faturamento (valor FOB) | US$ 22.50/C9L\n6. CHARDONNAY — 6.6% do faturamento (valor FOB) | US$ 25.10/C9L\n7. MALBEC — 3.8% do faturamento (valor FOB) | US$ 21.70/C9L\n8. PINOT NOIR — 2.8% do faturamento (valor FOB) | US$ 31.70/C9L\n9. SYRAH — 2.3% do faturamento (valor FOB) | US$ 27.00/C9L\n10. CABERNET FRANC — 1.3% do faturamento (valor FOB) | US$ 108.60/C9L\n11. MOSCATO — 1.2% do fatura"
+    },
+    {
+      "id": "uva-argentina-followup",
+      "question": "E da Argentina?",
+      "status": 200,
+      "before": 99,
+      "after": 98,
+      "delta": -1,
+      "session_id": "a222d345-d9d0-4a33-95c9-e8a94f427030",
+      "answer_preview": "🔎 **Entendimento validado:** ranking de uva, com país de origem = ARGENTINA; categoria = VINHOS.\n\n## 1. uva\n**uva — participação do faturamento (valor FOB):**\n**Denominador: total do faturamento (valor FOB) no recorte consultado.**\n1. MALBEC — 47.2% do faturamento (valor FOB) | US$ 33.40/C9L\n2. CORTE — 16.8% do faturamento (valor FOB) | US$ 28.80/C9L\n3. CABERNET SAUVIGNON — 13.2% do faturamento (valor FOB) | US$ 29.50/C9L\n4. CHARDONNAY — 6.9% do faturamento (valor FOB) | US$ 33.00/C9L\n5. CABERNET FRANC — 3.8% do faturamento (valor FOB) | US$ 48.50/C9L\n6. TORRONTES — 2.5% do faturamento (valor FOB) | US$ 26.60/C9L\n7. SAUVIGNON BLANC — 1.8% do faturamento (valor FOB) | US$ 30.90/C9L\n8. PINOT NOIR — 1.7% do faturamento (valor FOB) | US$ 45.90/C9L\n9. BONARDA — 1.6% do faturamento (valor FOB) | US$ 33.30/C9L\n10. SYRAH — 1.3% do faturamento (valor FOB) | US$ 29.40/C9L\n11. MERLOT — 1.0% do fat"
+    },
+    {
+      "id": "uva-america-sul-volume",
+      "question": "Quais as principais uvas dos vinhos da América do Sul por volume?",
+      "status": 200,
+      "before": 98,
+      "after": 97,
+      "delta": -1,
+      "session_id": "2e0e98ec-f01c-4b62-85ec-c8f2768217f0",
+      "answer_preview": "🔎 **Entendimento validado:** ranking de uva, com continente = AS; categoria = VINHOS.\n\n## 1. uva\n**uva — participação do volume (C9L):**\n**Denominador: total do volume (C9L) no recorte consultado.**\n1. Outros (sem especificação na base) — 95.8% do volume (C9L) | US$ 63.80/C9L\n2. SYRAH — 1.9% do volume (C9L) | US$ 96.80/C9L\n3. PINOT NOIR — 1.3% do volume (C9L) | US$ 51.50/C9L\n4. CHENIN BLANC — 0.6% do volume (C9L) | US$ 17.10/C9L\n5. MERLOT — 0.4% do volume (C9L) | US$ 75.60/C9L\n(Posições \"Outros\" = registros sem especificação na base — não invente nomes para elas.)"
+    },
+    {
+      "id": "uva-europa-indisponivel",
+      "question": "Quais as principais uvas dos vinhos da Europa?",
+      "status": 200,
+      "before": 97,
+      "after": 97,
+      "delta": 0,
+      "session_id": "77edcc06-17e9-44c6-b893-e551409449cb",
+      "answer_preview": "Este recorte usa um filtro que não existe nesta base: uva para este país de origem."
+    },
+    {
+      "id": "malbec-distribuidores",
+      "question": "Quais distribuidores trabalham com Malbec da Argentina?",
+      "status": 200,
+      "before": 97,
+      "after": 96,
+      "delta": -1,
+      "session_id": "ff49bbfa-aa52-42cb-a583-2790cd12cccf",
+      "answer_preview": "🔎 **Entendimento validado:** ranking de distribuidores e rótulos, com país de origem = ARGENTINA; uva = MALBEC.\n\n## 1. distribuidor\n**distribuidor — participação do faturamento (valor FOB):**\n**Denominador: total do faturamento (valor FOB) no recorte consultado.**\n1. GRUPO VISSIMO — 9.2% do faturamento (valor FOB) | US$ 32.60/C9L\n2. WINE.COM.BR — 7.6% do faturamento (valor FOB) | US$ 29.10/C9L\n3. MISTRAL/VINCI — 6.7% do faturamento (valor FOB) | US$ 63.00/C9L\n4. GRUPO PAO DE ACUCAR — 5.1% do faturamento (valor FOB) | US$ 40.00/C9L\n5. VCT BRASIL — 4.7% do faturamento (valor FOB) | US$ 31.00/C9L\n6. DECANTER VINHOS FINOS — 4.1% do faturamento (valor FOB) | US$ 43.90/C9L\n7. CASA FLORA / PORTO A PORTO — 3.7% do faturamento (valor FOB) | US$ 33.40/C9L\n8. GRUPO ZAFFARI — 3.6% do faturamento (valor FOB) | US$ 35.90/C9L\n9. INTERFOOD — 3.4% do faturamento (valor FOB) | US$ 24.00/C9L\n10. CEREALIST"
+    },
+    {
+      "id": "cabernet-produtores",
+      "question": "Quais produtores trabalham com Cabernet Sauvignon do Chile?",
+      "status": 200,
+      "before": 96,
+      "after": 95,
+      "delta": -1,
+      "session_id": "a1f8ecc8-1c2c-40b1-9685-1ba5031c6ad9",
+      "answer_preview": "🔎 **Entendimento validado:** ranking de produtores e rótulos, com país de origem = CHILE; uva = CABERNET SAUVIGNON.\n\n## 1. produtor\n**produtor — participação do faturamento (valor FOB):**\n**Denominador: total do faturamento (valor FOB) no recorte consultado.**\n1. VINA CONCHA Y TORO — 25.1% do faturamento (valor FOB) | US$ 21.50/C9L\n2. VINA SAN PEDRO TARAPACA — 8.4% do faturamento (valor FOB) | US$ 23.20/C9L\n3. VITIVINICOLA PEREZ CRUZ — 4.2% do faturamento (valor FOB) | US$ 51.20/C9L\n4. VINA SANTA RITA — 3.7% do faturamento (valor FOB) | US$ 28.90/C9L\n5. BODEGAS Y VINEDOS DE AGUIRRE — 3.4% do faturamento (valor FOB) | US$ 16.60/C9L\n6. SUR ANDINO — 3.2% do faturamento (valor FOB) | US$ 24.90/C9L\n7. TERRAUSTRAL — 3.1% do faturamento (valor FOB) | US$ 21.30/C9L\n8. VYF WINES — 3.0% do faturamento (valor FOB) | US$ 17.90/C9L\n9. LUIS FELIPE EDWARDS — 2.9% do faturamento (valor FOB) | US$ 22.20"
+    }
+  ]
+}

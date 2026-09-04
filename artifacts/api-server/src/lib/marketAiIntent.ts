@@ -2110,6 +2110,17 @@ export function inferBrasilImportsEntityRelationshipIntent(
   if (!dimension) return null;
 
   const explicitSubject = extractBrasilImportsRelationshipSubject(question, dimension);
+  const countryQualifiedSubjectCouldBeWineAttribute = dimension === "produtor"
+    && explicitSubject?.dim === "distribuidor"
+    && !/\b(?:distribuidor|importador)\b/.test(normalized)
+    && /\b(?:do|da|de)\s+(?:chile|argentina|uruguai|brasil|paraguai)\s*$/.test(
+      explicitSubject.val.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(),
+    );
+  // "trabalham com Cantu" is a commercial relationship, but "trabalham com
+  // Cabernet Sauvignon do Chile" can name a wine attribute plus origin. Do not
+  // deterministically promote the latter to distributor; leave it to the
+  // structured vocabulary parser, which can emit uva + pais_origem.
+  if (countryQualifiedSubjectCouldBeWineAttribute) return null;
   const explicitYearMatch = question.match(/\b(?:em|no|na)\s+(20\d{2})\b/i);
   const explicitYear = explicitYearMatch ? Number(explicitYearMatch[1]) : null;
   const inheritedSubjects = previous?.filters

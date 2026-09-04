@@ -307,6 +307,12 @@ describe("validateMarketQueryIntent", () => {
     });
   });
 
+  it("does not turn a country-qualified grape into a distributor after 'trabalham com'", () => {
+    expect(inferBrasilImportsEntityRelationshipIntent(
+      "Quais produtores trabalham com Cabernet Sauvignon do Chile?",
+    )).toBeNull();
+  });
+
   it("ranks only exporters when exporter companies are explicit", () => {
     expect(inferBrasilImportsCompanyRankingIntent(
       "top 5 empresas exportadoras de vinho francês em 2025",

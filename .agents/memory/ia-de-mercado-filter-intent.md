@@ -61,6 +61,8 @@ Em um follow-up que pede uma dimensão dentro de uma entidade anterior — por e
 
 Na Brasil Importação, “marca”, “rótulo”, “vinho” e “label” consultam o nome comercial do produto; produtor/vinícola/bodega/fabricante é uma entidade distinta. Uma descrição genérica de produto ou cor, como “vinho tinto”, nunca pode virar filtro de produtor, marca, rótulo ou distribuidor.
 
+“Trabalham com” não prova sozinho uma relação comercial. Quando o complemento pode ser um atributo vinícola qualificado por origem — por exemplo, uma casta seguida de “do Chile” — não o promova deterministicamente a distribuidor; preserve a interpretação estruturada `uva + pais_origem`. Relações explicitamente nomeadas com distribuidor/importador continuam comerciais.
+
 Chablis e Petit Chablis são sub-regiões distintas. Nesta fonte, ambas chegam com a coluna `SUBREGIAO` ampla como Chablis; a separação confiável deve usar a descrição detalhada da linha, incluindo Petit Chablis no recorte específico e excluindo-o do recorte Chablis.
 
 A coluna física `SUBREGIAO` não é uma taxonomia geográfica limpa: em alguns países também contém estilos e uvas. Novas distinções só devem ser criadas quando a própria fonte colapsa duas denominações geográficas comprovadamente diferentes, não apenas por nomes que se contêm.
