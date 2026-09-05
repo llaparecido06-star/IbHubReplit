@@ -60,6 +60,7 @@ import {
   inferBrasilImportsImporterRankingIntent,
   inferBrasilImportsKnownLabelDistributorIntent,
   inferBrasilImportsLabelContainsRankingIntent,
+  inferBrasilImportsNamedBusinessAnalysisIntent,
   inferBrasilImportsMultipleDistributorRankingIntent,
   extractBrasilImportsDistributorNames,
   inferBrasilImportsMultipleRankingIntent,
@@ -7983,6 +7984,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
                 ? knownWineGeographyIntent
                 : null)
               ?? inferBrasilImportsZonaSulFollowUpIntent(question)
+              ?? inferBrasilImportsNamedBusinessAnalysisIntent(question)
               ?? inferBrasilImportsConfidentialRankingFollowUp(question, history)
               ?? preservePendingBusinessEntityClarification(previousAssistantContent, question)
               ?? inferBrasilImportsAmbiguousPortfolioIntent(question)
@@ -8556,18 +8558,41 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       if (singlePublicAggregate && canDisplayAbsoluteMetricsForScope(exactIntent.dimension, exactIntent.filters)) {
         absoluteMetricsAllowedByQuery = true;
       }
-      const toolResult = singlePublicAggregate
-        ? await queryExactSinglePublicAggregate(tableName, exactIntent, filtros)
-        : denominationYearSeries && !canDisplayAbsoluteMetricsForDimension(denominationDimension)
-        ? confidentialAbsoluteMetricsMsg()
-        : denominationYearSeries
-        ? await queryBrasilImportsDenominationAnnualValue(
+      let toolResult: string;
+      if (exactIntent.comparison_years?.length) {
+        const yearBlocks = await Promise.all(exactIntent.comparison_years.map(async year => {
+          const dimensionBlocks = await Promise.all(exactToolArgs.map(async exactArgs => {
+            const dimension = String(exactArgs.dimension);
+            const result = await dispatchTool(
+              "get_filtered_data",
+              {
+                ...exactArgs,
+                ano: year,
+                ano_inicio: undefined,
+                ano_fim: undefined,
+              },
+              tableName,
+              filtros,
+              question,
+            );
+            return `### ${dimension}\n${result}`;
+          }));
+          return `## ${year}\n${dimensionBlocks.join("\n\n")}`;
+        }));
+        toolResult = yearBlocks.join("\n\n");
+      } else if (singlePublicAggregate) {
+        toolResult = await queryExactSinglePublicAggregate(tableName, exactIntent, filtros);
+      } else if (denominationYearSeries && !canDisplayAbsoluteMetricsForDimension(denominationDimension)) {
+        toolResult = confidentialAbsoluteMetricsMsg();
+      } else if (denominationYearSeries) {
+        toolResult = await queryBrasilImportsDenominationAnnualValue(
           exactIntent.filters,
           filtros,
           denominationVolumeSeries ? "volume" : "value",
           exactIntent,
-        )
-        : (await Promise.all(exactToolArgs.map(async (exactArgs, index) => {
+        );
+      } else {
+        toolResult = (await Promise.all(exactToolArgs.map(async (exactArgs, index) => {
           const dimension = String(exactArgs.dimension);
           const result = await dispatchTool("get_filtered_data", exactArgs, tableName, filtros, question);
           const scopeLabel = tableName === "market_brasil_imports"
@@ -8578,6 +8603,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             : "";
           return `## ${index + 1}. ${dimension}${metricLabel ? ` — ${metricLabel}` : ""}\n${scopeLabel}${result}`;
         }))).join("\n\n");
+      }
       usedTools = true;
       toolReturnedData = denominationYearSeries || singlePublicAggregate
         ? isToolDataResult(toolResult)

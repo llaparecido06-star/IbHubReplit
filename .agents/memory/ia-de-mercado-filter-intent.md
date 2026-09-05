@@ -65,6 +65,10 @@ Se um nome explícito coincide com uma entidade já validada no recorte da sess�
 
 Pedidos como “principais rótulos Gran Reserva do Chile” significam `rotulo contém GRAN RESERVA`, não um ranking amplo do país nem igualdade com um rótulo. O operador parcial deve sobreviver à canonicalização, à fusão de contexto e à validação circular; a execução deve usar a coluna física de rótulo com busca parcial e retornar somente nomes que contenham o trecho.
 
+Uma entidade nomeada em “análise do produtor/marca X” nunca pode desaparecer e virar ranking geral: ela é filtro de produtor, enquanto a dimensão de saída mostra seus distribuidores. “Análise das importações de X” trata X como distribuidor e retorna um único ranking de produtores, sem bloco geral nem duplicação marca/produtor.
+
+Correções explícitas de papel (“produtor X”, “filtrar X como produtor”) substituem o papel comercial anterior em vez de acumulá-lo. Follow-ups “apenas 2026” são período, mesmo se o modelo chamar `ano` de filtro não suportado; “separar 2024, 2025 e 2026” executa e exibe um ranking independente por ano.
+
 Na Brasil Importação, “marca”, “rótulo”, “vinho” e “label” consultam o nome comercial do produto; produtor/vinícola/bodega/fabricante é uma entidade distinta. Uma descrição genérica de produto ou cor, como “vinho tinto”, nunca pode virar filtro de produtor, marca, rótulo ou distribuidor.
 
 “Trabalham com” não prova sozinho uma relação comercial. Quando o complemento pode ser um atributo vinícola qualificado por origem — por exemplo, uma casta seguida de “do Chile” — não o promova deterministicamente a distribuidor; preserve a interpretação estruturada `uva + pais_origem`. Relações explicitamente nomeadas com distribuidor/importador continuam comerciais.

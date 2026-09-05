@@ -44,6 +44,8 @@ export interface RawMarketQueryIntent {
   country_scope?: string[];
   /** User-facing label for the server-owned regional scope. */
   country_scope_label?: string;
+  /** Explicit years that must be rendered as independent ranking blocks. */
+  comparison_years?: number[];
 }
 
 export interface ValidatedRankingIntent {
@@ -70,6 +72,7 @@ export interface ValidatedRankingIntent {
   unsupported_dimensions?: string[];
   single_value?: boolean;
   metric?: "value" | "volume" | "both";
+  comparison_years?: number[];
   /** Rolling period anchored to the latest available source month. */
   rolling_months?: number;
   /** Server-owned Global importer-country union used for regional scopes. */
@@ -1061,11 +1064,37 @@ function serverParsedPeriodContinuation(
       remove_filter_dimensions: [],
     };
   }
+  const separateYears = [...question.matchAll(/\b(20\d{2})\b/g)].map(match => Number(match[1]));
+  if (separateYears.length >= 2 && /\b(?:separar|separe|separado|anos?)\b/i.test(question)) {
+    return {
+      action: "ranking",
+      dimension: previous.dimension,
+      dimensions: previousDimensions(previous),
+      filters: [],
+      rank_by: previous.rank_by,
+      ano: null,
+      ano_inicio: Math.min(...separateYears),
+      ano_fim: Math.max(...separateYears),
+      comparison_years: [...new Set(separateYears)].sort(),
+      top_n: previous.top_n,
+      confidence: 1,
+      ambiguities: [],
+      unsupported_filters: [],
+      clarification: null,
+      follow_up: true,
+      clear_filters: false,
+      clear_period: true,
+      remove_filter_dimensions: [],
+    };
+  }
   const yearOnly = question.trim().match(
-    /^(?:(?:e|and|y|et)\s+)?(?:(?:em|in|en|nel|nella)\s+)?(20\d{2})\s*[?.!]*$/i,
+    /^(?:(?:e|and|y|et)\s+)?(?:(?:apenas|somente|s[oó]|only)\s+)?(?:(?:em|in|en|nel|nella)\s+)?(20\d{2})\s*[?.!]*$/i,
   );
   if (!yearOnly) return null;
-  if ((raw.unsupported_filters?.length ?? 0) > 0 || (raw.ambiguities?.length ?? 0) > 0) return null;
+  const nonPeriodUnsupported = (raw.unsupported_filters ?? []).filter(filter =>
+    !/^(?:ano|year|año)$/i.test(filter.trim())
+  );
+  if (nonPeriodUnsupported.length > 0 || (raw.ambiguities?.length ?? 0) > 0) return null;
 
   return {
     action: "ranking",
@@ -1085,6 +1114,81 @@ function serverParsedPeriodContinuation(
     clear_filters: false,
     clear_period: false,
     remove_filter_dimensions: [],
+  };
+}
+
+function inferBrasilImportsExplicitProducerRoleCorrection(
+  previous: ValidatedRankingIntent,
+  question: string,
+): RawMarketQueryIntent | null {
+  const match = question.match(
+    /^(?:filtr(?:ar|e)|filtar)?\s*(?:o\s+)?(?:produtor\s+(.+?)|(.+?)\s+como\s+produtor)\s*[?.!]*$/i,
+  );
+  const value = (match?.[1] ?? match?.[2])?.trim();
+  if (!value) return null;
+  return {
+    action: "ranking",
+    dimension: previous.dimension,
+    dimensions: previousDimensions(previous),
+    filters: [{ dim: "produtor", val: value.toLocaleUpperCase("pt-BR") }],
+    rank_by: previous.rank_by,
+    top_n: previous.top_n,
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    clarification: null,
+    follow_up: true,
+    clear_filters: true,
+    clear_period: false,
+  };
+}
+
+export function inferBrasilImportsNamedBusinessAnalysisIntent(
+  question: string,
+): RawMarketQueryIntent | null {
+  const distributorAnalysis = question.match(
+    /\b(?:an[aá]lise|analisar)\b.*?\b(?:importa[cç][aã]o|importa[cç][oõ]es|portf[oó]lio)\s+(?:da|do|de)\s+(.+?)\s*[?.!]*$/i,
+  );
+  if (distributorAnalysis) {
+    return {
+      action: "ranking",
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: [{ dim: "distribuidor", val: distributorAnalysis[1].trim().toLocaleUpperCase("pt-BR") }],
+      rank_by: "value",
+      top_n: 15,
+      confidence: 1,
+      ambiguities: [],
+      unsupported_filters: [],
+      clarification: null,
+      follow_up: false,
+      clear_filters: true,
+      clear_period: false,
+    };
+  }
+  const producerAnalysis = question.match(
+    /\b(?:an[aá]lise|analisar|procure)\b.*?\b(?:produtor|marca)\s+(.+?)(?=\s+(?:em|nos?)\s+(?:anos?\s+)?20\d{2}\b|[?.!]|\s+IA\s*$|$)/i,
+  );
+  if (!producerAnalysis) return null;
+  const years = [...question.matchAll(/\b(20\d{2})\b/g)].map(match => Number(match[1]));
+  return {
+    action: "ranking",
+    dimension: "distribuidor",
+    dimensions: ["distribuidor"],
+    filters: [{ dim: "produtor", val: producerAnalysis[1].trim().toLocaleUpperCase("pt-BR") }],
+    rank_by: "value",
+    ano: years.length === 1 ? years[0] : null,
+    ano_inicio: years.length > 1 ? Math.min(...years) : null,
+    ano_fim: years.length > 1 ? Math.max(...years) : null,
+    comparison_years: years.length > 1 ? [...new Set(years)].sort() : undefined,
+    top_n: 15,
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    clarification: null,
+    follow_up: false,
+    clear_filters: true,
+    clear_period: years.length > 0,
   };
 }
 
@@ -1356,6 +1460,9 @@ export function mergeMarketQueryIntentWithPrevious(
     return raw;
   }
 
+  const explicitProducerRoleCorrection = tableName === "market_brasil_imports"
+    ? inferBrasilImportsExplicitProducerRoleCorrection(previous, question)
+    : null;
   const filterOnlyFollowUp = inferFilterOnlyRankingFollowUp(raw, previous, question, tableName);
   const listExpansionFollowUp = inferRankingListExpansionFollowUp(previous, question);
   const metricOnlyFollowUp = inferMetricOnlyRankingFollowUp(previous, question);
@@ -1382,7 +1489,8 @@ export function mergeMarketQueryIntentWithPrevious(
       follow_up: true,
     }
     : null;
-  const effectiveRaw = listExpansionFollowUp
+  const effectiveRaw = explicitProducerRoleCorrection
+    ?? listExpansionFollowUp
     ?? filterOnlyFollowUp
     ?? metricOnlyFollowUp
     ?? parsedContinuation
@@ -1470,6 +1578,7 @@ export function mergeMarketQueryIntentWithPrevious(
     country_scope_label: clearFilters
       ? undefined
       : effectiveRaw.country_scope_label ?? previous.country_scope_label,
+    comparison_years: effectiveRaw.comparison_years,
   };
 }
 
@@ -2909,6 +3018,9 @@ export function validateMarketQueryIntent(
       unsupported_dimensions: unsupportedDimensions.length ? unsupportedDimensions : undefined,
       single_value: raw.single_value === true,
       metric: raw.metric === "both" || raw.metric === "volume" ? raw.metric : raw.metric === "value" ? "value" : undefined,
+      comparison_years: raw.comparison_years
+        ?.filter(year => Number.isInteger(year) && year >= 2000 && year <= 2100)
+        .slice(0, 6),
       country_scope: tableName === "market_global"
         && Array.isArray(raw.country_scope)
         && raw.country_scope.length > 0

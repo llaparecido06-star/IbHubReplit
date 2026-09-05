@@ -46,6 +46,14 @@ await ask("gran-reserva-chile","quais os principais rótulos Gran Reserva do Chi
 const rankedLabels=results.at(-1).answer.split("\n").map(line=>line.trim()).filter(line=>/^\d+\.\s+/.test(line));
 check(rankedLabels.length>0,"gran-reserva-chile: deve retornar linhas de ranking",results.at(-1).answer.slice(0,500));
 for(const line of rankedLabels)check(line.toLocaleLowerCase("pt-BR").includes("gran reserva"),"gran-reserva-chile: todo rótulo deve conter Gran Reserva",line);
+}else if(focus==="last-12h-regressions"){
+await ask("contri-analysis-years","faça uma analise do produtor Contri em 2025 e 2026",null,{data:true,contains:["produtores = CONTRI","## 2025","## 2026","NOVO CONTINENTE"],notContains:["VINA CONCHA Y TORO"],delta:-1});
+let role=await ask("contri-label-start","quais os distribuidores da marca Contri",null,{data:true,contains:["CONTRI"],delta:-1});
+await ask("contri-role-correction","filtrar contri como produtor",role,{data:true,contains:["produtores = CONTRI","GANESH"],notContains:["rótulos = CONTRI"],delta:-1});
+let years=await ask("contri-distributors","quais os principais distribuidores do produtor Contri",null,{data:true,contains:["produtores = CONTRI","NOVO CONTINENTE"],delta:-1});
+years=await ask("contri-only-2026","apenas 2026",years,{data:true,contains:["2026","produtores = CONTRI"],notContains:["FILTRO NÃO SUPORTADO"],delta:-1});
+await ask("contri-split-years","separar 2024, 2025 e 2026",years,{data:true,contains:["## 2024","## 2025","## 2026","produtores = CONTRI"],notContains:["FILTRO NÃO SUPORTADO"],delta:-1});
+await ask("mistral-analysis","faça uma analise completa sobre as importações da Mistral",null,{data:true,contains:["distribuidores = MISTRAL","CATENA ZAPATA"],notContains:["VCT BRASIL","## 2."],delta:-1});
 }else{
 if(focus==="all")await ask("sem-contexto","Qual a evolução?",null,{clarify:true,delta:0});
 let s=await ask("cantu-base","Quais vinícolas chilenas trabalham com Cantu em 2024 por volume?",null,{data:true,contains:["Cantu","Chile"],delta:-1});s=await ask("cantu-crescimento","Qual o crescimento nos últimos anos?",s,{data:true,contains:["Cantu","Chile"],delta:-1});await ask("cantu-evolucao","E a evolução?",s,{data:true,contains:["Cantu","Chile"],delta:-1});

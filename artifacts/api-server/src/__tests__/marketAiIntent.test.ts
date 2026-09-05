@@ -23,6 +23,7 @@ import {
   normalizeMarketProductSelection,
   inferBrasilImportsKnownLabelDistributorIntent,
   inferBrasilImportsLabelContainsRankingIntent,
+  inferBrasilImportsNamedBusinessAnalysisIntent,
   inferBrasilImportsChileanProducerRankingIntent,
   inferBrasilImportsCompanyRankingIntent,
   inferBrasilImportsPartnerProspectingIntent,
@@ -84,6 +85,77 @@ describe("Brasil Importação label substring intent", () => {
           { dim: "pais_origem", val: "CHILE" },
         ],
       },
+    });
+  });
+});
+
+describe("Brasil Importação recent-session corrections", () => {
+  const contriScope: ValidatedRankingIntent = {
+    action: "ranking",
+    dimension: "distribuidor",
+    dimensions: ["distribuidor"],
+    filters: [{ dim: "rotulo", val: "CONTRI" }],
+    rank_by: "value",
+    top_n: 15,
+  };
+
+  it("keeps Contri as a producer filter in named business analysis", () => {
+    expect(inferBrasilImportsNamedBusinessAnalysisIntent(
+      "faça uma analise do produtor Contri em 2025 e 2026",
+    )).toMatchObject({
+      dimension: "distribuidor",
+      filters: [{ dim: "produtor", val: "CONTRI" }],
+      comparison_years: [2025, 2026],
+    });
+  });
+
+  it("scopes a complete Mistral analysis without a general distributor ranking", () => {
+    expect(inferBrasilImportsNamedBusinessAnalysisIntent(
+      "faça uma analise completa sobre as importações da Mistral",
+    )).toMatchObject({
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: [{ dim: "distribuidor", val: "MISTRAL" }],
+    });
+  });
+
+  it("replaces a stale label role when the user explicitly says producer", () => {
+    expect(mergeMarketQueryIntentWithPrevious(
+      ranking({ dimension: "distribuidor", filters: [{ dim: "rotulo", val: "CONTRI" }] }),
+      contriScope,
+      "filtrar contri como produtor",
+      "market_brasil_imports",
+    )).toMatchObject({
+      dimension: "distribuidor",
+      filters: [{ dim: "produtor", val: "CONTRI" }],
+      clear_filters: true,
+    });
+  });
+
+  it("treats 'apenas 2026' as a period-only continuation", () => {
+    expect(mergeMarketQueryIntentWithPrevious(
+      { action: "other", unsupported_filters: ["ano"] },
+      { ...contriScope, filters: [{ dim: "produtor", val: "CONTRI" }] },
+      "apenas 2026",
+      "market_brasil_imports",
+    )).toMatchObject({
+      action: "ranking",
+      ano: 2026,
+      filters: [{ dim: "produtor", val: "CONTRI" }],
+      unsupported_filters: [],
+    });
+  });
+
+  it("preserves explicit years as independent ranking blocks", () => {
+    expect(mergeMarketQueryIntentWithPrevious(
+      { action: "other" },
+      { ...contriScope, filters: [{ dim: "produtor", val: "CONTRI" }] },
+      "separar 2024, 2025 e 2026",
+      "market_brasil_imports",
+    )).toMatchObject({
+      action: "ranking",
+      comparison_years: [2024, 2025, 2026],
+      filters: [{ dim: "produtor", val: "CONTRI" }],
     });
   });
 });
