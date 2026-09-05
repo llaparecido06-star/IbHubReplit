@@ -48,8 +48,8 @@ check(rankedLabels.length>0,"gran-reserva-chile: deve retornar linhas de ranking
 for(const line of rankedLabels)check(line.toLocaleLowerCase("pt-BR").includes("gran reserva"),"gran-reserva-chile: todo rótulo deve conter Gran Reserva",line);
 }else if(focus==="last-12h-regressions"){
 await ask("contri-analysis-years","faça uma analise do produtor Contri em 2025 e 2026",null,{data:true,contains:["produtores = CONTRI","## 2025","## 2026","NOVO CONTINENTE"],notContains:["VINA CONCHA Y TORO"],delta:-1});
-let role=await ask("contri-label-start","quais os distribuidores da marca Contri",null,{data:true,contains:["CONTRI"],delta:-1});
-await ask("contri-role-correction","filtrar contri como produtor",role,{data:true,contains:["produtores = CONTRI","GANESH"],notContains:["rótulos = CONTRI"],delta:-1});
+let role=await ask("contri-label-start","quais os distribuidores da marca Contri",null,{data:true,contains:["produtores = CONTRI"],notContains:["rótulos = CONTRI"],delta:-1});
+await ask("contri-role-correction","filtrar contri como produtor",role,{data:true,contains:["produtores = CONTRI","GANESH"],notContains:["rótulos = CONTRI"],delta:0});
 let years=await ask("contri-distributors","quais os principais distribuidores do produtor Contri",null,{data:true,contains:["produtores = CONTRI","NOVO CONTINENTE"],delta:-1});
 years=await ask("contri-only-2026","apenas 2026",years,{data:true,contains:["2026","produtores = CONTRI"],notContains:["FILTRO NÃO SUPORTADO"],delta:-1});
 await ask("contri-split-years","separar 2024, 2025 e 2026",years,{data:true,contains:["## 2024","## 2025","## 2026","produtores = CONTRI"],notContains:["FILTRO NÃO SUPORTADO"],delta:-1});

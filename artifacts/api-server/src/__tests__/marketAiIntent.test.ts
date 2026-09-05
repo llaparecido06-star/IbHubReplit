@@ -24,6 +24,8 @@ import {
   inferBrasilImportsKnownLabelDistributorIntent,
   inferBrasilImportsLabelContainsRankingIntent,
   inferBrasilImportsNamedBusinessAnalysisIntent,
+  validateBrasilImportsPostQueryReceipt,
+  validateBrasilImportsPreQueryReceipt,
   inferBrasilImportsChileanProducerRankingIntent,
   inferBrasilImportsCompanyRankingIntent,
   inferBrasilImportsPartnerProspectingIntent,
@@ -109,6 +111,15 @@ describe("Brasil Importação recent-session corrections", () => {
     });
   });
 
+  it("treats a named brand as producer when asking for its distributors", () => {
+    expect(inferBrasilImportsNamedBusinessAnalysisIntent(
+      "quais os distribuidores da marca Contri?",
+    )).toMatchObject({
+      dimension: "distribuidor",
+      filters: [{ dim: "produtor", val: "CONTRI" }],
+    });
+  });
+
   it("scopes a complete Mistral analysis without a general distributor ranking", () => {
     expect(inferBrasilImportsNamedBusinessAnalysisIntent(
       "faça uma analise completa sobre as importações da Mistral",
@@ -157,6 +168,69 @@ describe("Brasil Importação recent-session corrections", () => {
       comparison_years: [2024, 2025, 2026],
       filters: [{ dim: "produtor", val: "CONTRI" }],
     });
+  });
+});
+
+describe("Brasil Importação double-check receipts", () => {
+  const intent: ValidatedRankingIntent = {
+    action: "ranking",
+    dimension: "distribuidor",
+    dimensions: ["distribuidor"],
+    filters: [{ dim: "produtor", val: "CONTRI" }],
+    rank_by: "value",
+    ano_inicio: 2025,
+    ano_fim: 2026,
+    comparison_years: [2025, 2026],
+    top_n: 15,
+  };
+
+  it("approves an intent that preserves the explicit entity and years", () => {
+    expect(validateBrasilImportsPreQueryReceipt(
+      "faça uma análise do produtor Contri nos anos 2025 e 2026",
+      intent,
+    )).toMatchObject({ ok: true, reasons: [] });
+  });
+
+  it("blocks execution when the explicit producer disappears", () => {
+    expect(validateBrasilImportsPreQueryReceipt(
+      "faça uma análise do produtor Contri nos anos 2025 e 2026",
+      { ...intent, filters: [] },
+    )).toMatchObject({
+      ok: false,
+      reasons: ["explicit_entity_missing:produtor:CONTRI"],
+    });
+  });
+
+  it("blocks execution when separated years collapse into one range", () => {
+    expect(validateBrasilImportsPreQueryReceipt(
+      "separar os anos 2025 e 2026",
+      { ...intent, comparison_years: undefined },
+    )).toMatchObject({
+      ok: false,
+      reasons: ["separate_years_not_preserved"],
+    });
+  });
+
+  it("approves post-query execution only with every independent year block", () => {
+    expect(validateBrasilImportsPostQueryReceipt(intent, {
+      toolReturnedData: true,
+      executedYears: [2025, 2026],
+      answer: "## 2025\n1. A\n\n## 2026\n1. B",
+    })).toMatchObject({ ok: true, reasons: [] });
+  });
+
+  it("blocks charging when a year block is absent or an error is mixed in", () => {
+    const receipt = validateBrasilImportsPostQueryReceipt(intent, {
+      toolReturnedData: true,
+      executedYears: [2025],
+      answer: "FILTRO NÃO SUPORTADO: ano\n\n## 2025\n1. A",
+    });
+    expect(receipt.ok).toBe(false);
+    expect(receipt.reasons).toEqual(expect.arrayContaining([
+      "error_mixed_with_answer",
+      "year_block_missing:2026",
+      "year_heading_missing:2026",
+    ]));
   });
 });
 import { BASE_PROFILE } from "../lib/marketAiBaseInfo.js";
@@ -397,6 +471,8 @@ describe("validateMarketQueryIntent", () => {
     "Não, Cantu é o importador",
     "Vinoterra é produtor",
     "Chilano é o rótulo",
+    "filtrar Contri como produtor",
+    "filtrar o produtor Contri",
   ])("recognizes a free entity-dimension correction: %s", question => {
     expect(isBrasilImportsFreeContextCorrection(question)).toBe(true);
   });

@@ -81,6 +81,120 @@ export interface ValidatedRankingIntent {
   country_scope_label?: string;
 }
 
+export interface MarketIntentValidationReceipt {
+  ok: boolean;
+  stage: "pre_query" | "post_query";
+  reasons: string[];
+  explicit_years: number[];
+  explicit_entities: Array<{ dim: MarketIntentFilter["dim"]; val: string }>;
+}
+
+function normalizeReceiptEntity(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[?.!,;:]+$/g, "")
+    .trim()
+    .toLocaleUpperCase("pt-BR");
+}
+
+function extractExplicitReceiptEntities(
+  question: string,
+): Array<{ dim: MarketIntentFilter["dim"]; val: string }> {
+  const patterns: Array<[MarketIntentFilter["dim"], RegExp]> = [
+    ["produtor", /\b(?:produtor|marca)\s+(.+?)(?=\s+(?:em|nos?|entre|durante)\s+(?:os\s+)?(?:anos?\s+)?20\d{2}\b|[?.!,;:]|$)/gi],
+    ["distribuidor", /\bdistribuidor\s+(.+?)(?=\s+(?:em|nos?|entre|durante)\s+(?:os\s+)?(?:anos?\s+)?20\d{2}\b|[?.!,;:]|$)/gi],
+    ["rotulo", /\br[oó]tulo\s+(.+?)(?=\s+(?:em|nos?|entre|durante)\s+(?:os\s+)?(?:anos?\s+)?20\d{2}\b|[?.!,;:]|$)/gi],
+  ];
+  const entities: Array<{ dim: MarketIntentFilter["dim"]; val: string }> = [];
+  for (const [dim, pattern] of patterns) {
+    for (const match of question.matchAll(pattern)) {
+      const val = normalizeReceiptEntity(match[1] ?? "");
+      if (val && !entities.some(entity => entity.dim === dim && entity.val === val)) {
+        entities.push({ dim, val });
+      }
+    }
+  }
+  return entities;
+}
+
+/**
+ * Fail-closed validation between the user's explicit constraints and the final
+ * server-owned intent. This deliberately checks structure, never answer prose.
+ */
+export function validateBrasilImportsPreQueryReceipt(
+  question: string,
+  intent: ValidatedRankingIntent,
+): MarketIntentValidationReceipt {
+  const explicitYears = [...new Set(
+    [...question.matchAll(/\b(20\d{2})\b/g)].map(match => Number(match[1])),
+  )].sort();
+  const explicitEntities = extractExplicitReceiptEntities(question);
+  const reasons: string[] = [];
+  const intentYears = new Set<number>([
+    ...(intent.comparison_years ?? []),
+    ...(intent.ano != null ? [intent.ano] : []),
+  ]);
+  if (intent.ano_inicio != null && intent.ano_fim != null) {
+    for (let year = intent.ano_inicio; year <= intent.ano_fim; year += 1) intentYears.add(year);
+  }
+  for (const year of explicitYears) {
+    if (!intentYears.has(year)) reasons.push(`explicit_year_missing:${year}`);
+  }
+  const asksForSeparatedYears = explicitYears.length > 1
+    && /\b(?:separar|separe|separado|anos?)\b/i.test(question);
+  if (
+    asksForSeparatedYears
+    && explicitYears.some(year => !(intent.comparison_years ?? []).includes(year))
+  ) {
+    reasons.push("separate_years_not_preserved");
+  }
+  for (const entity of explicitEntities) {
+    const matchingFilter = intent.filters.find(filter =>
+      filter.dim === entity.dim
+      && normalizeReceiptEntity(filter.val) === entity.val
+    );
+    if (!matchingFilter) reasons.push(`explicit_entity_missing:${entity.dim}:${entity.val}`);
+  }
+  return {
+    ok: reasons.length === 0,
+    stage: "pre_query",
+    reasons,
+    explicit_years: explicitYears,
+    explicit_entities: explicitEntities,
+  };
+}
+
+export function validateBrasilImportsPostQueryReceipt(
+  intent: ValidatedRankingIntent,
+  execution: {
+    toolReturnedData: boolean;
+    executedYears?: number[];
+    answer: string;
+  },
+): MarketIntentValidationReceipt {
+  const reasons: string[] = [];
+  const expectedYears = intent.comparison_years ?? [];
+  const executedYears = new Set(execution.executedYears ?? []);
+  if (!execution.toolReturnedData) reasons.push("no_verified_data");
+  if (/FILTRO N[ÃA]O SUPORTADO|erro ao consultar|consulta falhou/i.test(execution.answer)) {
+    reasons.push("error_mixed_with_answer");
+  }
+  for (const year of expectedYears) {
+    if (!executedYears.has(year)) reasons.push(`year_block_missing:${year}`);
+    if (!new RegExp(`^##\\s+${year}\\s*$`, "m").test(execution.answer)) {
+      reasons.push(`year_heading_missing:${year}`);
+    }
+  }
+  return {
+    ok: reasons.length === 0,
+    stage: "post_query",
+    reasons,
+    explicit_years: expectedYears,
+    explicit_entities: [],
+  };
+}
+
 const GLOBAL_CENTRAL_AMERICA_COUNTRIES = [
   "BELIZE",
   "COSTA RICA",
@@ -265,7 +379,8 @@ export function isBrasilImportsFreeContextCorrection(question: string): boolean 
     .toLowerCase()
     .replace(/[?.!]+$/g, "")
     .trim();
-  return /^(?:nao[,:\s]+)?[\p{L}\p{N}][\p{L}\p{N}\s.'&/-]*\s+(?:e|eh)\s+(?:o\s+|a\s+)?(?:distribuidor|importador|produtor|exportador|rotulo|marca)$/u.test(normalized);
+  return /^(?:nao[,:\s]+)?[\p{L}\p{N}][\p{L}\p{N}\s.'&/-]*\s+(?:e|eh)\s+(?:o\s+|a\s+)?(?:distribuidor|importador|produtor|exportador|rotulo|marca)$/u.test(normalized)
+    || /^(?:filtrar|filtre|filtar)\s+(?:o\s+)?(?:produtor\s+[\p{L}\p{N}][\p{L}\p{N}\s.'&/-]*|[\p{L}\p{N}][\p{L}\p{N}\s.'&/-]*\s+como\s+produtor)$/u.test(normalized);
 }
 
 export function normalizeBrasilImportsBottleSizeFilterValue(value: string): string {
@@ -1146,6 +1261,26 @@ function inferBrasilImportsExplicitProducerRoleCorrection(
 export function inferBrasilImportsNamedBusinessAnalysisIntent(
   question: string,
 ): RawMarketQueryIntent | null {
+  const producerDistributors = question.match(
+    /\bdistribuidores?\s+(?:da\s+marca|do\s+produtor|de\s+produtor)\s+(.+?)\s*[?.!]*$/i,
+  );
+  if (producerDistributors) {
+    return {
+      action: "ranking",
+      dimension: "distribuidor",
+      dimensions: ["distribuidor"],
+      filters: [{ dim: "produtor", val: producerDistributors[1].trim().toLocaleUpperCase("pt-BR") }],
+      rank_by: "value",
+      top_n: 15,
+      confidence: 1,
+      ambiguities: [],
+      unsupported_filters: [],
+      clarification: null,
+      follow_up: false,
+      clear_filters: true,
+      clear_period: false,
+    };
+  }
   const distributorAnalysis = question.match(
     /\b(?:an[aá]lise|analisar)\b.*?\b(?:importa[cç][aã]o|importa[cç][oõ]es|portf[oó]lio)\s+(?:da|do|de)\s+(.+?)\s*[?.!]*$/i,
   );

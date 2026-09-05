@@ -88,6 +88,8 @@ import {
   normalizeBrasilImportsTypeFilterValue,
   shouldInheritValidatedScopeForTemporalQuery,
   validateMarketQueryIntent,
+  validateBrasilImportsPostQueryReceipt,
+  validateBrasilImportsPreQueryReceipt,
   type RawMarketQueryIntent,
   type ValidatedRankingIntent,
   extractRequestedUsdPriceRange,
@@ -8374,6 +8376,32 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       (exactIntent?.dimensions ?? (exactIntent ? [exactIntent.dimension] : []))
         .some(canDisplayAbsoluteMetricsForDimension),
     );
+    const receiptIntent = tableName === "market_brasil_imports"
+      ? exactIntent ?? temporalContinuationIntent
+      : null;
+    const preQueryReceipt = receiptIntent
+      ? validateBrasilImportsPreQueryReceipt(question, receiptIntent)
+      : null;
+    if (receiptIntent && preQueryReceipt && !preQueryReceipt.ok) {
+      logger.warn({
+        reasons: preQueryReceipt.reasons,
+        explicitYears: preQueryReceipt.explicit_years,
+        explicitEntities: preQueryReceipt.explicit_entities,
+        intent: receiptIntent,
+      }, "market-ai pre-query receipt blocked execution");
+      const blockedMsg = "Não consegui confirmar com segurança todos os nomes, papéis e períodos da sua pergunta. Nenhum crédito foi descontado. Por favor, confirme o recorte para eu consultar sem ampliar ou trocar o pedido.";
+      finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+      await saveMessages(finalSessionId, persistedQuestion, blockedMsg);
+      res.json({
+        answer: blockedMsg,
+        suggestions: [],
+        session_id: finalSessionId,
+        credits_remaining: credits.credits_remaining,
+        credits_total: credits.credits_total,
+      });
+      return;
+    }
+    let receiptExecutedYears: number[] = [];
 
     const positionEntity = tableName === "market_brasil_imports"
       ? inferBrasilImportsPositionEntity(question)
@@ -8560,6 +8588,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       }
       let toolResult: string;
       if (exactIntent.comparison_years?.length) {
+        receiptExecutedYears = [...exactIntent.comparison_years];
         const yearBlocks = await Promise.all(exactIntent.comparison_years.map(async year => {
           const dimensionBlocks = await Promise.all(exactToolArgs.map(async exactArgs => {
             const dimension = String(exactArgs.dimension);
@@ -8759,6 +8788,30 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     // Guard contra resposta vazia — não salvar string vazia no histórico
     if (!aiAnswer) {
       aiAnswer = "Não consegui gerar uma resposta para essa pergunta. Tente reformulá-la.";
+    }
+
+    if (tableName === "market_brasil_imports" && usedTools && toolReturnedData) {
+      const postQueryReceipt = receiptIntent
+        ? validateBrasilImportsPostQueryReceipt(receiptIntent, {
+          toolReturnedData,
+          executedYears: receiptExecutedYears,
+          answer: aiAnswer,
+        })
+        : {
+          ok: false,
+          stage: "post_query" as const,
+          reasons: ["no_validated_intent"],
+          explicit_years: [],
+          explicit_entities: [],
+        };
+      if (!preQueryReceipt?.ok || !postQueryReceipt.ok) {
+        logger.warn({
+          preQueryReceipt,
+          postQueryReceipt,
+        }, "market-ai double-check blocked answer and charge");
+        aiAnswer = "A consulta retornou um resultado, mas o duplo check não conseguiu comprovar que ele corresponde exatamente ao recorte solicitado. O resultado foi bloqueado e nenhum crédito foi descontado.";
+        toolReturnedData = false;
+      }
     }
 
     const preparedResponse = prepareMarketAnswerSuggestions(aiAnswer, tableName, exactIntent ?? temporalContinuationIntent);

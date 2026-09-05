@@ -74,3 +74,9 @@ Respostas determinísticas produzidas fora do loop de ferramentas do modelo não
 **Why:** uma série temporal válida e cobrável foi substituída por “não encontrado” porque o recompositor recebeu uma lista vazia, embora a consulta determinística já tivesse retornado dados.
 
 **How to apply:** só recomponha a resposta quando o loop do modelo realmente tiver acumulado resultados; caminhos determinísticos preservam diretamente seu formatador ancorado. No replay, valide resposta e delta de crédito juntos para detectar esse estado contraditório.
+
+Brasil Importação usa recibos fail-closed em duas etapas. Antes da consulta, entidades, papéis e anos explícitos da pergunta devem existir na intenção final; depois, os dados e todos os blocos anuais esperados devem estar comprovados, sem erro misturado à resposta. A cobrança só ocorre após as duas aprovações.
+
+**Why:** uma migração incompleta da estrutura de intenção permitiu perder entidades, agregar anos pedidos separadamente e concatenar erros com rankings antigos. Um segundo modelo teria risco de repetir a mesma interpretação; o servidor precisa ser a autoridade.
+
+**How to apply:** compare estruturas normalizadas, nunca prosa livre. Reprovação prévia não chama ferramenta; reprovação posterior bloqueia o resultado e zera a cobrança. Correções explícitas de papel continuam gratuitas mesmo quando reexecutam a consulta.
