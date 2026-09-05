@@ -86,3 +86,9 @@ A auditoria de conversas deve parear turnos sequencialmente e comparar mensagens
 **Why:** reutilizar a primeira resposta posterior ou a intenção mais recente para todo o histórico cria falsos positivos; append concorrente de JSON pode apagar evidência e acusar cobrança sem recibo.
 
 **How to apply:** audite por janela de criação, pagine todas as sessões, trate erro no log de créditos como falha da varredura e sinalize cobrança positiva mesmo quando não houver recibo algum. Exponha somente a admins.
+
+O painel administrativo nunca deve derivar uma “resposta correta” do texto errado ou dos códigos da auditoria. Correção só pode ser exibida após reexecutar a intenção contra dados reais, aprovar pré/pós-validação e persistir o resultado.
+
+**Why:** uma explicação de falha é evidência diagnóstica, não evidência suficiente para reconstruir números ou rankings corretos.
+
+**How to apply:** até existir reexecução validada, mostrar estado explícito “correção indisponível”; não gerar, resumir nem rotular respostas no cliente como corrigidas.

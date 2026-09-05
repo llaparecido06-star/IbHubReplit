@@ -1069,6 +1069,107 @@ export async function fetchIaFeedback(
   return res.json() as Promise<{ items: IaFeedbackItem[]; totals: IaFeedbackTotals }>;
 }
 
+// ─── IA de Mercado audit ─────────────────────────────────────────────────────
+
+export type MarketAiAuditCode =
+  | "explicit_entity_absent"
+  | "explicit_year_ignored"
+  | "specific_query_became_general"
+  | "error_mixed_with_data"
+  | "duplicate_blocks"
+  | "repeated_corrections"
+  | "charge_without_approved_receipt";
+
+export interface MarketAiAuditCase {
+  code: MarketAiAuditCode;
+  severity: "warning" | "critical";
+  message_index?: number;
+  detail: string;
+}
+
+export interface MarketAiAuditedSession {
+  session_id: string;
+  user_id: string;
+  title: string;
+  updated_at: string;
+  cases: MarketAiAuditCase[];
+}
+
+export interface MarketAiAuditSnapshot {
+  generated_at: string;
+  since: string;
+  sessions_scanned: number;
+  sessions_flagged: number;
+  critical_cases: number;
+  warning_cases: number;
+  by_code: Partial<Record<MarketAiAuditCode, number>>;
+  sessions: MarketAiAuditedSession[];
+}
+
+export interface MarketAiValidationReceipt {
+  created_at: string | null;
+  question: string;
+  pre_ok: boolean;
+  post_ok: boolean;
+  charged: boolean;
+  reasons: string[];
+}
+
+export interface MarketAiAdminMessage {
+  id: string;
+  role: "user" | "assistant" | "system";
+  content: string;
+  created_at: string;
+  suggestions: string[];
+}
+
+export interface MarketAiAuditSessionDetail {
+  session: {
+    id: string;
+    user_id: string;
+    title: string;
+    created_at: string;
+    updated_at: string;
+    user_name: string;
+    user_email: string | null;
+    active_plan: string;
+    credits_spent: number | null;
+    credits_remaining: number | null;
+    credits_total: number | null;
+    filtros: Record<string, unknown>;
+  };
+  messages: MarketAiAdminMessage[];
+  audit: MarketAiAuditedSession | null;
+  receipts: MarketAiValidationReceipt[];
+  correction: {
+    status: "not_available";
+    answer: null;
+    reason: string;
+  };
+}
+
+async function parseAdminResponse<T>(res: Response, fallback: string): Promise<T> {
+  if (res.ok) return res.json() as Promise<T>;
+  const payload = await res.json().catch(() => null) as { error?: string } | null;
+  throw new Error(payload?.error || `${fallback} (${res.status})`);
+}
+
+export async function fetchMarketAiAudit(options: {
+  hours?: number;
+  refresh?: boolean;
+} = {}): Promise<MarketAiAuditSnapshot> {
+  const params = new URLSearchParams();
+  params.set("hours", String(options.hours ?? 12));
+  if (options.refresh) params.set("refresh", "1");
+  const res = await adminFetch(`/market-ai/admin/audit?${params.toString()}`);
+  return parseAdminResponse<MarketAiAuditSnapshot>(res, "Erro ao carregar auditoria");
+}
+
+export async function fetchMarketAiAuditSession(id: string): Promise<MarketAiAuditSessionDetail> {
+  const res = await adminFetch(`/market-ai/admin/sessions/${encodeURIComponent(id)}`);
+  return parseAdminResponse<MarketAiAuditSessionDetail>(res, "Erro ao carregar sessão");
+}
+
 // ─── Brevo sync ───────────────────────────────────────────────────────────────
 export async function syncBrevoContacts(): Promise<{ ok: boolean; synced?: number; error?: string }> {
   try {

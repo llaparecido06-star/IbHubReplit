@@ -99,6 +99,7 @@ import { captureUtm } from "@/lib/utm";
 import AdminCampanhas from "@/pages/admin/AdminCampanhas";
 import AdminIAFeedback from "@/pages/admin/AdminIAFeedback";
 import AdminEnterpriseLeads from "@/pages/admin/AdminEnterpriseLeads";
+import AdminMarketAiAudit from "@/pages/admin/AdminMarketAiAudit";
 
 const queryClient = new QueryClient();
 
@@ -208,6 +209,7 @@ const ADMIN_SUB_ROUTES: Record<string, React.ComponentType> = {
   "/admin/admins":                AdminAdmins,
   "/admin/configuracoes":         AdminConfiguracoes,
   "/admin/ia-mercado":            AdminMarketAi,
+  "/admin/ia-auditoria":          AdminMarketAiAudit,
   "/admin/empresas-feed":         AdminEmpresasFeed,
   "/admin/artigos-acesso":        AdminArticlesAccessPage,
   "/admin/artigos":               AdminArticlesPage,

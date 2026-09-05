@@ -9312,6 +9312,19 @@ router.get("/market-ai/admin/sessions/:id", async (req: Request, res: Response):
       ...m,
       suggestions: m.role === "assistant" ? extractSuggestions(m.content) : [],
     }));
+    const rawReceipts = Array.isArray((session as any).filtros?._marketAiValidationReceipts)
+      ? (session as any).filtros._marketAiValidationReceipts
+      : [];
+    const receipts = rawReceipts.slice(-200).map((receipt: any) => ({
+      created_at: typeof receipt?.created_at === "string" ? receipt.created_at : null,
+      question: typeof receipt?.question === "string" ? receipt.question : "",
+      pre_ok: receipt?.pre_ok === true,
+      post_ok: receipt?.post_ok === true,
+      charged: receipt?.charged === true,
+      reasons: Array.isArray(receipt?.reasons)
+        ? receipt.reasons.filter((reason: unknown): reason is string => typeof reason === "string")
+        : [],
+    }));
 
     res.json({
       session: {
@@ -9336,6 +9349,12 @@ router.get("/market-ai/admin/sessions/:id", async (req: Request, res: Response):
           : null;
       })(),
       audit: getMarketAiAuditSnapshot().sessions.find(item => item.session_id === req.params.id) ?? null,
+      receipts,
+      correction: {
+        status: "not_available",
+        answer: null,
+        reason: "Nenhuma resposta corrigida e revalidada foi registrada para esta sessão.",
+      },
     });
   } catch (err) {
     logger.error({ err }, "market-ai/admin/sessions/:id error");
