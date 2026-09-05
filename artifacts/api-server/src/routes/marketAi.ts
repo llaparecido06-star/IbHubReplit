@@ -19,6 +19,7 @@ import OpenAI from "openai";
 import { createMarketAiEmbeddings } from "../lib/marketAiEmbeddings.js";
 import { resolveUserIdOptional as resolveUserId } from "../lib/planCheck.js";
 import { getOrCreateIaCredits, consumeIaCredit } from "../lib/creditUtils.js";
+import { getMarketAiAuditSnapshot, marketAiConversationAuditJob } from "../jobs/marketAiConversationAudit.js";
 import {
   TABLE_MAP,
   DISTINCT_TIPOS_RPC,
@@ -7034,14 +7035,57 @@ async function saveSessionValidatedIntent(
     .eq("user_id", userId);
 }
 
+async function appendSessionValidationReceipt(
+  sessionId: string,
+  userId: string,
+  receipt: {
+    created_at: string;
+    question: string;
+    pre_ok: boolean;
+    post_ok: boolean;
+    charged: boolean;
+    reasons: string[];
+  },
+): Promise<void> {
+  const { data: appended, error: appendError } = await supabaseAdmin.rpc(
+    "append_market_ai_validation_receipt" as any,
+    { p_session_id: sessionId, p_user_id: userId, p_receipt: receipt },
+  );
+  if (!appendError && appended === true) return;
+  logger.warn({ error: appendError?.message }, "market-ai validation receipt atomic append unavailable; using compatibility fallback");
+  const { data } = await supabaseAdmin
+    .from("market_ai_sessions")
+    .select("filtros")
+    .eq("id", sessionId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (!data) return;
+  const filtros = (data as any).filtros ?? {};
+  const previous = Array.isArray(filtros._marketAiValidationReceipts)
+    ? filtros._marketAiValidationReceipts
+    : [];
+  await supabaseAdmin
+    .from("market_ai_sessions")
+    .update({
+      filtros: {
+        ...filtros,
+        _marketAiValidationReceipts: [...previous, receipt].slice(-200),
+      },
+    })
+    .eq("id", sessionId)
+    .eq("user_id", userId);
+}
+
 function publicSessionFiltros(filtros: Record<string, unknown> | null | undefined): Record<string, unknown> {
   const {
     _validatedRankingIntent: _internal,
     _pendingBrasilImportsGeographyClarification: _pending,
+    _marketAiValidationReceipts: _receipts,
     ...publicFiltros
   } = filtros ?? {};
   void _internal;
   void _pending;
+  void _receipts;
   return publicFiltros;
 }
 
@@ -8392,6 +8436,14 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       const blockedMsg = "Não consegui confirmar com segurança todos os nomes, papéis e períodos da sua pergunta. Nenhum crédito foi descontado. Por favor, confirme o recorte para eu consultar sem ampliar ou trocar o pedido.";
       finalSessionId = await upsertSession(finalSessionId, userId, filtros);
       await saveMessages(finalSessionId, persistedQuestion, blockedMsg);
+      await appendSessionValidationReceipt(finalSessionId, userId, {
+        created_at: new Date().toISOString(),
+        question: persistedQuestion,
+        pre_ok: false,
+        post_ok: false,
+        charged: false,
+        reasons: preQueryReceipt.reasons,
+      });
       res.json({
         answer: blockedMsg,
         suggestions: [],
@@ -8402,6 +8454,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       return;
     }
     let receiptExecutedYears: number[] = [];
+    let finalPostQueryReceipt: ReturnType<typeof validateBrasilImportsPostQueryReceipt> | null = null;
 
     const positionEntity = tableName === "market_brasil_imports"
       ? inferBrasilImportsPositionEntity(question)
@@ -8804,6 +8857,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           explicit_years: [],
           explicit_entities: [],
         };
+      finalPostQueryReceipt = postQueryReceipt;
       if (!preQueryReceipt?.ok || !postQueryReceipt.ok) {
         logger.warn({
           preQueryReceipt,
@@ -8823,9 +8877,29 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       && toolReturnedData
       && !(tableName === "market_brasil_imports" && isBrasilImportsFreeContextCorrection(question))
     ) {
-      const { credits_remaining, credits_total } = await consumeIaCredit(userId, finalSessionId);
+      const { ok: creditConsumed, credits_remaining, credits_total } = await consumeIaCredit(userId, finalSessionId);
+      if (tableName === "market_brasil_imports" && preQueryReceipt) {
+        await appendSessionValidationReceipt(finalSessionId, userId, {
+          created_at: new Date().toISOString(),
+          question: persistedQuestion,
+          pre_ok: preQueryReceipt.ok,
+          post_ok: finalPostQueryReceipt?.ok ?? false,
+          charged: creditConsumed,
+          reasons: [...preQueryReceipt.reasons, ...(finalPostQueryReceipt?.reasons ?? [])],
+        });
+      }
       res.json({ answer: aiAnswer, suggestions: preparedResponse.suggestions, session_id: finalSessionId, credits_remaining, credits_total });
     } else {
+      if (tableName === "market_brasil_imports" && preQueryReceipt) {
+        await appendSessionValidationReceipt(finalSessionId, userId, {
+          created_at: new Date().toISOString(),
+          question: persistedQuestion,
+          pre_ok: preQueryReceipt.ok,
+          post_ok: finalPostQueryReceipt?.ok ?? !usedTools,
+          charged: false,
+          reasons: [...preQueryReceipt.reasons, ...(finalPostQueryReceipt?.reasons ?? [])],
+        });
+      }
       // Free response or tool-only-failures — no credit charge, but still send suggestions
       res.json({ answer: aiAnswer, suggestions: preparedResponse.suggestions, session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
     }
@@ -9137,6 +9211,8 @@ router.get("/market-ai/admin/sessions", async (req: Request, res: Response): Pro
       }
     }
 
+    const auditSnapshot = getMarketAiAuditSnapshot();
+    const auditBySession = new Map(auditSnapshot.sessions.map(item => [item.session_id, item]));
     const sessions = sessionRows.map((session) => {
       const filtros = publicSessionFiltros(session.filtros);
       const owner = profileMap.get(session.user_id) as any;
@@ -9149,6 +9225,14 @@ router.get("/market-ai/admin/sessions", async (req: Request, res: Response): Pro
         user_name: owner?.full_name ?? owner?.username ?? String(session.user_id).slice(0, 8),
         pais: String(filtros.pais ?? "?"),
         direcao: String(filtros.direcao ?? "?"),
+        audit: (() => {
+          const item = auditBySession.get(session.id);
+          return item ? {
+            critical: item.cases.filter(entry => entry.severity === "critical").length,
+            warnings: item.cases.filter(entry => entry.severity === "warning").length,
+            codes: [...new Set(item.cases.map(entry => entry.code))],
+          } : null;
+        })(),
       };
     });
 
@@ -9251,10 +9335,28 @@ router.get("/market-ai/admin/sessions/:id", async (req: Request, res: Response):
           }
           : null;
       })(),
+      audit: getMarketAiAuditSnapshot().sessions.find(item => item.session_id === req.params.id) ?? null,
     });
   } catch (err) {
     logger.error({ err }, "market-ai/admin/sessions/:id error");
     res.status(500).json({ error: "Erro ao carregar histórico da sessão" });
+  }
+});
+
+router.get("/market-ai/admin/audit", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const userId = await resolveUserId(req);
+    if (!userId) { res.status(401).json({ error: "Não autorizado" }); return; }
+    const { data: profile } = await supabaseAdmin.from("profiles").select("is_admin").eq("id", userId).maybeSingle();
+    if (!profile?.is_admin) { res.status(403).json({ error: "Acesso restrito a administradores" }); return; }
+    const refresh = String(req.query.refresh ?? "") === "1";
+    const parsedHours = Number.parseInt(String(req.query.hours ?? "12"), 10);
+    const hours = Number.isFinite(parsedHours) ? Math.min(Math.max(parsedHours, 1), 72) : 12;
+    const audit = refresh ? await marketAiConversationAuditJob(hours) : getMarketAiAuditSnapshot();
+    res.json(audit);
+  } catch (err) {
+    logger.error({ err }, "market-ai/admin/audit error");
+    res.status(500).json({ error: "Erro ao carregar auditoria da IA de Mercado" });
   }
 });
 

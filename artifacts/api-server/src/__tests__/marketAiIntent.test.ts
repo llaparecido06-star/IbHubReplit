@@ -26,6 +26,7 @@ import {
   inferBrasilImportsNamedBusinessAnalysisIntent,
   validateBrasilImportsPostQueryReceipt,
   validateBrasilImportsPreQueryReceipt,
+  auditMarketAiConversation,
   inferBrasilImportsChileanProducerRankingIntent,
   inferBrasilImportsCompanyRankingIntent,
   inferBrasilImportsPartnerProspectingIntent,
@@ -231,6 +232,70 @@ describe("Brasil Importação double-check receipts", () => {
       "year_block_missing:2026",
       "year_heading_missing:2026",
     ]));
+  });
+});
+
+describe("periodic Market AI conversation audit", () => {
+  it("signals missing entities, ignored years and a broad ranking", () => {
+    const cases = auditMarketAiConversation({
+      messages: [
+        { role: "user", content: "analise o produtor Contri em 2026" },
+        { role: "assistant", content: "## Ranking\n1. OUTRO PRODUTOR" },
+      ],
+    });
+    expect(cases.map(item => item.code)).toEqual(expect.arrayContaining([
+      "explicit_entity_absent",
+      "explicit_year_ignored",
+      "specific_query_became_general",
+    ]));
+  });
+
+  it("signals errors mixed with data and duplicate blocks", () => {
+    const cases = auditMarketAiConversation({
+      messages: [
+        { role: "user", content: "separar 2025 e 2026" },
+        { role: "assistant", content: "FILTRO NÃO SUPORTADO: ano\n## 2025\n1. A\n## 2025\n1. B\n## 2026\n1. C" },
+      ],
+    });
+    expect(cases.map(item => item.code)).toEqual(expect.arrayContaining([
+      "error_mixed_with_data",
+      "duplicate_blocks",
+    ]));
+  });
+
+  it("signals repeated corrections and charges without approved receipts", () => {
+    const cases = auditMarketAiConversation({
+      messages: [
+        { role: "user", content: "filtrar Contri como produtor" },
+        { role: "assistant", content: "ok" },
+        { role: "user", content: "filtrar o produtor Contri" },
+        { role: "assistant", content: "ok" },
+      ],
+      receipts: [{
+        created_at: "2026-09-05T12:00:00.000Z",
+        question: "teste",
+        pre_ok: true,
+        post_ok: false,
+        charged: false,
+        reasons: ["no_verified_data"],
+      }],
+      usageCount: 1,
+    });
+    expect(cases.map(item => item.code)).toEqual(expect.arrayContaining([
+      "repeated_corrections",
+      "charge_without_approved_receipt",
+    ]));
+  });
+
+  it("signals a charge when no validation receipt exists", () => {
+    expect(auditMarketAiConversation({
+      messages: [],
+      receipts: [],
+      usageCount: 1,
+    })).toContainEqual(expect.objectContaining({
+      code: "charge_without_approved_receipt",
+      severity: "critical",
+    }));
   });
 });
 import { BASE_PROFILE } from "../lib/marketAiBaseInfo.js";

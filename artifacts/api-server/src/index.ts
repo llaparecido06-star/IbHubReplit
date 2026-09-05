@@ -5,6 +5,7 @@ import { dailyUnlockJob } from "./jobs/dailyUnlock.js";
 import { welcomeEmailSweepJob } from "./jobs/welcomeEmailSweep.js";
 import { weeklyDigestJob } from "./jobs/weeklyDigest.js";
 import { brevoSyncJob } from "./jobs/brevoSync.js";
+import { marketAiConversationAuditJob } from "./jobs/marketAiConversationAudit.js";
 
 const rawPort = process.env["PORT"];
 
@@ -76,4 +77,14 @@ app.listen(port, (err) => {
   });
 
   logger.info("Brevo sync cron scheduled daily at 03:00 BRT (06:00 UTC)");
+
+  cron.schedule("17 * * * *", async () => {
+    try {
+      await marketAiConversationAuditJob();
+    } catch (e) {
+      logger.error({ err: e }, "marketAiConversationAuditJob failed");
+    }
+  });
+  void marketAiConversationAuditJob().catch(e => logger.error({ err: e }, "initial marketAiConversationAuditJob failed"));
+  logger.info("Market AI conversation audit scheduled hourly");
 });

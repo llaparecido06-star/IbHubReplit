@@ -89,6 +89,98 @@ export interface MarketIntentValidationReceipt {
   explicit_entities: Array<{ dim: MarketIntentFilter["dim"]; val: string }>;
 }
 
+export interface StoredMarketValidationReceipt {
+  created_at: string;
+  question: string;
+  pre_ok: boolean;
+  post_ok: boolean;
+  charged: boolean;
+  reasons: string[];
+}
+
+export type MarketConversationAuditCode =
+  | "explicit_entity_absent"
+  | "explicit_year_ignored"
+  | "specific_query_became_general"
+  | "error_mixed_with_data"
+  | "duplicate_blocks"
+  | "repeated_corrections"
+  | "charge_without_approved_receipt";
+
+export interface MarketConversationAuditCase {
+  code: MarketConversationAuditCode;
+  severity: "warning" | "critical";
+  message_index?: number;
+  detail: string;
+}
+
+export function auditMarketAiConversation(input: {
+  messages: Array<{ role: string; content: string }>;
+  intent?: ValidatedRankingIntent | null;
+  receipts?: StoredMarketValidationReceipt[];
+  usageCount?: number | null;
+}): MarketConversationAuditCase[] {
+  const cases: MarketConversationAuditCase[] = [];
+  const exchanges: Array<{ question: string; answer: string; messageIndex: number }> = [];
+  for (let index = 0; index < input.messages.length; index += 1) {
+    const message = input.messages[index];
+    if (message.role !== "user") continue;
+    const answer = input.messages[index + 1]?.role === "assistant"
+      ? input.messages[index + 1]
+      : null;
+    if (answer) exchanges.push({ question: message.content, answer: answer.content, messageIndex: index });
+  }
+  for (const exchange of exchanges) {
+    const years = [...new Set([...exchange.question.matchAll(/\b(20\d{2})\b/g)].map(match => match[1]))];
+    for (const year of years) {
+      if (!new RegExp(`\\b${year}\\b`).test(exchange.answer)) {
+        cases.push({ code: "explicit_year_ignored", severity: "critical", message_index: exchange.messageIndex, detail: `Ano ${year} não aparece na resposta.` });
+      }
+    }
+    const entities = extractExplicitReceiptEntities(exchange.question);
+    for (const entity of entities) {
+      if (!normalizeReceiptEntity(exchange.answer).includes(entity.val)) {
+        cases.push({ code: "explicit_entity_absent", severity: "critical", message_index: exchange.messageIndex, detail: `${entity.dim} ${entity.val} não aparece na resposta.` });
+        if (/^\s*(?:##|\d+\.)/m.test(exchange.answer)) {
+          cases.push({ code: "specific_query_became_general", severity: "critical", message_index: exchange.messageIndex, detail: "A resposta contém ranking, mas omite a entidade explicitamente pedida." });
+        }
+      }
+    }
+    if (
+      /FILTRO N[ÃA]O SUPORTADO|erro ao consultar|consulta falhou/i.test(exchange.answer)
+      && /(?:^|\n)\s*(?:##|\d+\.)|(?:\d+[,.]\d+\s*%)/m.test(exchange.answer)
+    ) {
+      cases.push({ code: "error_mixed_with_data", severity: "critical", message_index: exchange.messageIndex, detail: "Erro e dados foram apresentados na mesma resposta." });
+    }
+    const headings = [...exchange.answer.matchAll(/^#{2,3}\s+(.+)$/gm)].map(match => normalizeReceiptEntity(match[1]));
+    const duplicates = headings.filter((heading, index) => headings.indexOf(heading) !== index);
+    if (duplicates.length > 0) {
+      cases.push({ code: "duplicate_blocks", severity: "warning", message_index: exchange.messageIndex, detail: `Blocos repetidos: ${[...new Set(duplicates)].join(", ")}.` });
+    }
+  }
+  const correctionCount = input.messages.filter(message =>
+    message.role === "user" && isBrasilImportsFreeContextCorrection(message.content)
+  ).length;
+  if (correctionCount >= 2) {
+    cases.push({ code: "repeated_corrections", severity: "warning", detail: `${correctionCount} correções explícitas na mesma sessão.` });
+  }
+  const approvedChargedReceipts = (input.receipts ?? []).filter(receipt =>
+    receipt.pre_ok && receipt.post_ok && receipt.charged
+  ).length;
+  if (
+    input.usageCount != null
+    && input.usageCount > 0
+    && input.usageCount > approvedChargedReceipts
+  ) {
+    cases.push({
+      code: "charge_without_approved_receipt",
+      severity: "critical",
+      detail: `${input.usageCount} cobranças para ${approvedChargedReceipts} recibos aprovados.`,
+    });
+  }
+  return cases;
+}
+
 function normalizeReceiptEntity(value: string): string {
   return value
     .normalize("NFD")

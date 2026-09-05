@@ -80,3 +80,9 @@ Brasil Importação usa recibos fail-closed em duas etapas. Antes da consulta, e
 **Why:** uma migração incompleta da estrutura de intenção permitiu perder entidades, agregar anos pedidos separadamente e concatenar erros com rankings antigos. Um segundo modelo teria risco de repetir a mesma interpretação; o servidor precisa ser a autoridade.
 
 **How to apply:** compare estruturas normalizadas, nunca prosa livre. Reprovação prévia não chama ferramenta; reprovação posterior bloqueia o resultado e zera a cobrança. Correções explícitas de papel continuam gratuitas mesmo quando reexecutam a consulta.
+
+A auditoria de conversas deve parear turnos sequencialmente e comparar mensagens, recibos e cobranças dentro da mesma janela. Recibos precisam de append atômico por sessão; fallback read-modify-write serve apenas para compatibilidade até a migração chegar ao banco.
+
+**Why:** reutilizar a primeira resposta posterior ou a intenção mais recente para todo o histórico cria falsos positivos; append concorrente de JSON pode apagar evidência e acusar cobrança sem recibo.
+
+**How to apply:** audite por janela de criação, pagine todas as sessões, trate erro no log de créditos como falha da varredura e sinalize cobrança positiva mesmo quando não houver recibo algum. Exponha somente a admins.
