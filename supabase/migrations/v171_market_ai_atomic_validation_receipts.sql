@@ -9,31 +9,43 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
-  updated_count integer;
+  current_filtros jsonb;
+  updated_receipts jsonb;
 BEGIN
+  SELECT COALESCE(filtros, '{}'::jsonb)
+  INTO current_filtros
+  FROM market_ai_sessions
+  WHERE id = p_session_id
+    AND user_id = p_user_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RETURN false;
+  END IF;
+
+  SELECT COALESCE(jsonb_agg(entry ORDER BY ordinality), '[]'::jsonb)
+  INTO updated_receipts
+  FROM (
+    SELECT entry, ordinality
+    FROM jsonb_array_elements(
+      COALESCE(current_filtros -> '_marketAiValidationReceipts', '[]'::jsonb)
+      || jsonb_build_array(p_receipt)
+    ) WITH ORDINALITY AS items(entry, ordinality)
+    ORDER BY ordinality DESC
+    LIMIT 200
+  ) kept;
+
   UPDATE market_ai_sessions
   SET filtros = jsonb_set(
-    COALESCE(filtros, '{}'::jsonb),
+    current_filtros,
     '{_marketAiValidationReceipts}',
-    (
-      SELECT COALESCE(jsonb_agg(entry ORDER BY ordinality), '[]'::jsonb)
-      FROM (
-        SELECT entry, ordinality
-        FROM jsonb_array_elements(
-          COALESCE(filtros -> '_marketAiValidationReceipts', '[]'::jsonb)
-          || jsonb_build_array(p_receipt)
-        ) WITH ORDINALITY AS items(entry, ordinality)
-        ORDER BY ordinality DESC
-        LIMIT 200
-      ) kept
-    ),
+    updated_receipts,
     true
   )
   WHERE id = p_session_id
     AND user_id = p_user_id;
 
-  GET DIAGNOSTICS updated_count = ROW_COUNT;
-  RETURN updated_count = 1;
+  RETURN true;
 END;
 $$;
 
