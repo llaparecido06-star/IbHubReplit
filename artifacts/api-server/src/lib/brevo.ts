@@ -28,8 +28,45 @@ export const BREVO_SENDER = { name: "ibhub", email: "contato@ibhub.com.br" };
 
 const FOLDER_NAME = "ibhub";
 const LIST_NAME = "ibhub - Usuários";
+const EVENT_LIST_NAME = "IBHub - Lançamento Outubro 2026";
 
 let _listIdPromise: Promise<number | null> | null = null;
+let _eventListIdPromise: Promise<number | null> | null = null;
+
+async function resolveOrCreateList(listName: string): Promise<number | null> {
+  const brevo = getBrevoClient();
+  if (!brevo) return null;
+
+  try {
+    const folders = await brevo.contacts.getFolders({ limit: 50 });
+    let folder = folders.folders?.find((f) => f.name === FOLDER_NAME);
+    let folderId = folder?.id;
+
+    if (!folderId) {
+      const created = await brevo.contacts.createFolder({ name: FOLDER_NAME });
+      folderId = created.id;
+    }
+
+    if (!folderId) {
+      logger.warn("Brevo: could not resolve or create the ibhub contacts folder");
+      return null;
+    }
+
+    const lists = await brevo.contacts.getFolderLists({ folderId, limit: 50 });
+    const list = lists.lists?.find((item) => item.name === listName);
+    if (list) return list.id;
+
+    const createdList = await brevo.contacts.createList({ folderId, name: listName });
+    return createdList.id ?? null;
+  } catch (err) {
+    const e = err as Record<string, unknown>;
+    logger.error(
+      { listName, brevoStatus: e.statusCode, brevoBody: e.body, brevoMessage: e.message ?? String(err) },
+      "Brevo: failed to resolve contacts list",
+    );
+    return null;
+  }
+}
 
 /**
  * Finds (or creates) the "ibhub - Usuários" contact list inside an "ibhub"
@@ -41,41 +78,45 @@ export async function getOrCreateIbhubListId(): Promise<number | null> {
   if (_listIdPromise) return _listIdPromise;
 
   _listIdPromise = (async () => {
-    const brevo = getBrevoClient();
-    if (!brevo) return null;
-
-    try {
-      const folders = await brevo.contacts.getFolders({ limit: 50 });
-      let folder = folders.folders?.find((f) => f.name === FOLDER_NAME);
-      let folderId = folder?.id;
-
-      if (!folderId) {
-        const created = await brevo.contacts.createFolder({ name: FOLDER_NAME });
-        folderId = created.id;
-      }
-
-      if (!folderId) {
-        logger.warn("Brevo: could not resolve or create the ibhub contacts folder");
-        return null;
-      }
-
-      const lists = await brevo.contacts.getFolderLists({ folderId, limit: 50 });
-      const list = lists.lists?.find((l) => l.name === LIST_NAME);
-      if (list) return list.id;
-
-      const createdList = await brevo.contacts.createList({ folderId, name: LIST_NAME });
-      return createdList.id;
-    } catch (err) {
-      const e = err as Record<string, unknown>;
-      logger.error(
-        { brevoStatus: e.statusCode, brevoBody: e.body, brevoMessage: e.message ?? String(err) },
-        "Brevo: failed to resolve the ibhub contacts list",
-      );
-      return null;
-    }
+    return resolveOrCreateList(LIST_NAME);
   })();
 
   return _listIdPromise;
+}
+
+export async function getOrCreateEventListId(): Promise<number | null> {
+  if (!_eventListIdPromise) {
+    _eventListIdPromise = resolveOrCreateList(EVENT_LIST_NAME);
+  }
+  return _eventListIdPromise;
+}
+
+export async function upsertEventRegistrationContact(input: {
+  email: string;
+  fullName: string;
+}): Promise<boolean> {
+  const brevo = getBrevoClient();
+  if (!brevo) return false;
+
+  const listId = await getOrCreateEventListId();
+  if (!listId) return false;
+
+  try {
+    await brevo.contacts.createContact({
+      email: input.email,
+      updateEnabled: true,
+      listIds: [listId],
+      attributes: { NOME: input.fullName },
+    });
+    return true;
+  } catch (err) {
+    const e = err as Record<string, unknown>;
+    logger.error(
+      { email: input.email, brevoStatus: e.statusCode, brevoBody: e.body, brevoMessage: e.message ?? String(err) },
+      "Brevo: failed to sync event registration contact",
+    );
+    return false;
+  }
 }
 
 export interface BrevoContactInput {

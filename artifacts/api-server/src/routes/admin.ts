@@ -4,6 +4,7 @@ import { z } from "zod";
 import { broadcastPushToAllUsers, sendPushToUser } from "../lib/pushUtils.js";
 import { brevoSyncJob } from "../jobs/brevoSync.js";
 import { MARKET_AI_GLOBAL_FLAG } from "../lib/marketAiAccess.js";
+import { upsertEventRegistrationContact } from "../lib/brevo.js";
 
 // ─── Zod schemas ─────────────────────────────────────────────────────────────
 
@@ -40,6 +41,7 @@ function parseBody<T>(schema: z.ZodType<T>, body: unknown, res: Response): T | n
 }
 
 const router: IRouter = Router();
+const CURRENT_EVENT_SLUG = "ibhub-lancamento-outubro-2026";
 
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -247,6 +249,109 @@ router.get("/admin/users", async (req: Request, res: Response) => {
     });
 
   res.json({ users: result });
+});
+
+router.get("/admin/event-registrations", async (req: Request, res: Response) => {
+  const adminId = await requireAdmin(req, res);
+  if (!adminId) return;
+
+  const eventSlug = String(req.query.eventSlug ?? CURRENT_EVENT_SLUG).trim();
+  const search = String(req.query.search ?? "").trim().replace(/[(),]/g, " ").replace(/\s+/g, " ");
+  const syncStatus = String(req.query.syncStatus ?? "all");
+
+  let query = supabaseAdmin
+    .from("event_registrations")
+    .select("id,event_slug,name,email,whatsapp,company,created_at,brevo_synced_at,confirmation_email_sent_at", { count: "exact" })
+    .eq("event_slug", eventSlug)
+    .order("created_at", { ascending: false })
+    .limit(5000);
+
+  if (search) {
+    query = query.or(`name.ilike.%${search}%,email.ilike.%${search}%,company.ilike.%${search}%,whatsapp.ilike.%${search}%`);
+  }
+  if (syncStatus === "synced") query = query.not("brevo_synced_at", "is", null);
+  if (syncStatus === "pending") query = query.is("brevo_synced_at", null);
+
+  const [
+    { data, error },
+    { count: totalCount, error: totalError },
+    { count: syncedCount, error: syncedError },
+    { count: confirmationCount, error: confirmationError },
+  ] = await Promise.all([
+    query,
+    supabaseAdmin
+      .from("event_registrations")
+      .select("id", { count: "exact", head: true })
+      .eq("event_slug", eventSlug),
+    supabaseAdmin
+      .from("event_registrations")
+      .select("id", { count: "exact", head: true })
+      .eq("event_slug", eventSlug)
+      .not("brevo_synced_at", "is", null),
+    supabaseAdmin
+      .from("event_registrations")
+      .select("id", { count: "exact", head: true })
+      .eq("event_slug", eventSlug)
+      .not("confirmation_email_sent_at", "is", null),
+  ]);
+  if (error) {
+    res.status(500).json({ error: error.message });
+    return;
+  }
+  const summaryError = totalError ?? syncedError ?? confirmationError;
+  if (summaryError) {
+    res.status(500).json({ error: summaryError.message });
+    return;
+  }
+
+  const rows = data ?? [];
+  res.json({
+    registrations: rows,
+    summary: {
+      total: totalCount ?? 0,
+      brevoSynced: syncedCount ?? 0,
+      confirmationsSent: confirmationCount ?? 0,
+    },
+  });
+});
+
+router.post("/admin/event-registrations/sync-brevo", async (req: Request, res: Response) => {
+  const adminId = await requireAdmin(req, res);
+  if (!adminId) return;
+
+  const eventSlug = String(req.body?.eventSlug ?? CURRENT_EVENT_SLUG).trim();
+  const { data, error } = await supabaseAdmin
+    .from("event_registrations")
+    .select("id,email,name")
+    .eq("event_slug", eventSlug)
+    .is("brevo_synced_at", null)
+    .order("created_at", { ascending: true })
+    .limit(5000);
+
+  if (error) {
+    res.status(500).json({ error: error.message });
+    return;
+  }
+
+  let synced = 0;
+  let failed = 0;
+  for (const registration of data ?? []) {
+    const ok = await upsertEventRegistrationContact({
+      email: registration.email,
+      fullName: registration.name,
+    });
+    if (ok) {
+      synced += 1;
+      await supabaseAdmin
+        .from("event_registrations")
+        .update({ brevo_synced_at: new Date().toISOString() })
+        .eq("id", registration.id);
+    } else {
+      failed += 1;
+    }
+  }
+
+  res.json({ success: failed === 0, total: data?.length ?? 0, synced, failed });
 });
 
 // ─── IA de Mercado controlled rollout ────────────────────────────────────────

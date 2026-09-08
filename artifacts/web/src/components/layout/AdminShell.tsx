@@ -69,6 +69,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       title: t("adm_nav_section_users_revenue"),
       items: [
         { path: "/admin/crm",                 label: t("adm_nav_crm_users"),           icon: "👥" },
+        { path: "/admin/inscricoes-evento",   label: t("adm_nav_event_registrations"), icon: "IN" },
         { path: "/admin/empresas-crm",        label: t("adm_nav_crm_companies"),       icon: "🏢" },
         { path: "/admin/badges",             label: t("adm_nav_badges"),               icon: "🏅" },
         { path: "/admin/indicacoes",          label: t("adm_nav_referrals"),           icon: "🔗" },

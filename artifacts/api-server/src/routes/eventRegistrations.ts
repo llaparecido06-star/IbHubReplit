@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { logger } from "../lib/logger.js";
 import { config } from "../lib/config.js";
-import { getBrevoClient } from "../lib/brevo.js";
+import { getBrevoClient, upsertEventRegistrationContact } from "../lib/brevo.js";
 import { escapeHtml } from "../lib/emailTemplates.js";
 
 const router = Router();
@@ -72,6 +72,14 @@ router.post("/event-registrations", async (req, res) => {
       return;
     }
 
+    const brevoSynced = await upsertEventRegistrationContact({ email, fullName: name });
+    if (brevoSynced) {
+      await supabase
+        .from("event_registrations")
+        .update({ brevo_synced_at: new Date().toISOString() })
+        .eq("id", data.id);
+    }
+
     const brevo = getBrevoClient();
     if (brevo) {
       try {
@@ -81,6 +89,10 @@ router.post("/event-registrations", async (req, res) => {
           subject: "Inscrição confirmada — Lançamento oficial do IBHub",
           htmlContent: buildConfirmationEmail(name),
         });
+        await supabase
+          .from("event_registrations")
+          .update({ confirmation_email_sent_at: new Date().toISOString() })
+          .eq("id", data.id);
         logger.info({ email }, "Confirmation email sent via Brevo");
       } catch (emailErr) {
         const e = emailErr as Record<string, unknown>;

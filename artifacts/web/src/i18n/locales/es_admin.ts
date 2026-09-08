@@ -869,6 +869,7 @@ export const esAdmin: Record<string, string> = {
   adm_nav_moderation: "Moderación",
   adm_nav_utm_campaigns: "Campañas UTM",
   adm_nav_crm_users: "CRM Usuarios",
+  adm_nav_event_registrations: "Inscripciones de Eventos",
   adm_nav_crm_companies: "CRM Empresas",
   adm_nav_badges: "Centro de Insignias",
   adm_nav_referrals: "Referidos",

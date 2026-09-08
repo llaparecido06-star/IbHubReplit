@@ -869,6 +869,7 @@ export const itAdmin: Record<string, string> = {
   adm_nav_moderation: "Moderazione",
   adm_nav_utm_campaigns: "Campagne UTM",
   adm_nav_crm_users: "CRM Utenti",
+  adm_nav_event_registrations: "Iscrizioni agli Eventi",
   adm_nav_crm_companies: "CRM Aziende",
   adm_nav_badges: "Centro Badge",
   adm_nav_referrals: "Referral",

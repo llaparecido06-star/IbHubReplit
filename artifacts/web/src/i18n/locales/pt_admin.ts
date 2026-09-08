@@ -869,6 +869,7 @@ export const ptAdmin: Record<string, string> = {
   adm_nav_moderation: "Moderação",
   adm_nav_utm_campaigns: "Campanhas UTM",
   adm_nav_crm_users: "CRM Usuários",
+  adm_nav_event_registrations: "Inscrições do Evento",
   adm_nav_crm_companies: "CRM Empresas",
   adm_nav_badges: "Central de Badges",
   adm_nav_referrals: "Indicações",

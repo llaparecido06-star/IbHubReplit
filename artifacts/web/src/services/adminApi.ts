@@ -1181,3 +1181,55 @@ export async function syncBrevoContacts(): Promise<{ ok: boolean; synced?: numbe
     return { ok: false, error: e?.message ?? "Falha de rede" };
   }
 }
+
+// ─── Event Registrations ───────────────────────────────────────────────────────
+export interface EventRegistration {
+  id: string;
+  event_slug: string;
+  name: string;
+  email: string;
+  whatsapp: string | null;
+  company: string | null;
+  created_at: string;
+  brevo_synced_at: string | null;
+  confirmation_email_sent_at: string | null;
+}
+
+export interface EventRegistrationsSummary {
+  total: number;
+  brevoSynced: number;
+  confirmationsSent: number;
+}
+
+export interface EventRegistrationsResponse {
+  registrations: EventRegistration[];
+  summary: EventRegistrationsSummary;
+}
+
+export async function fetchEventRegistrations(eventSlug: string, search: string = "", syncStatus: "all" | "synced" | "pending" = "all"): Promise<EventRegistrationsResponse> {
+  const params = new URLSearchParams({ eventSlug });
+  if (search) params.set("search", search);
+  if (syncStatus && syncStatus !== "all") params.set("syncStatus", syncStatus);
+  const res = await adminFetch(`/admin/event-registrations?${params.toString()}`);
+  return parseAdminResponse<EventRegistrationsResponse>(res, "Erro ao carregar inscrições");
+}
+
+export async function syncEventRegistrationsToBrevo(eventSlug: string): Promise<{ success: boolean; total: number; synced: number; failed: number; error?: string }> {
+  try {
+    const res = await adminFetch("/admin/event-registrations/sync-brevo", {
+      method: "POST",
+      body: JSON.stringify({ eventSlug })
+    });
+    const data = await res.json() as any;
+    if (!res.ok) return { success: false, total: 0, synced: 0, failed: 0, error: data?.error ?? "Erro desconhecido" };
+    return {
+      success: !!data.success,
+      total: data.total ?? 0,
+      synced: data.synced ?? 0,
+      failed: data.failed ?? 0,
+      error: data.success ? undefined : "Alguns contatos não puderam ser sincronizados",
+    };
+  } catch (e: any) {
+    return { success: false, total: 0, synced: 0, failed: 0, error: e?.message ?? "Falha de rede" };
+  }
+}

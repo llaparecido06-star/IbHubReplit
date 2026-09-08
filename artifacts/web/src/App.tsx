@@ -74,6 +74,7 @@ import AdminArticlesAccessPage from "@/pages/admin/AdminArticlesAccessPage";
 import AdminArticlesPage from "@/pages/admin/AdminArticlesPage";
 import AdminBadges from "@/pages/admin/AdminBadges";
 import AdminEmpresasCRM from "@/pages/admin/AdminEmpresasCRM";
+import AdminEventRegistrations from "@/pages/admin/AdminEventRegistrations";
 import AdminCreditsMercado from "@/pages/admin/AdminCreditsMercado";
 import WineImportPage from "@/pages/admin/WineImportPage";
 import AssinarPage from "@/pages/AssinarPage";
@@ -215,6 +216,7 @@ const ADMIN_SUB_ROUTES: Record<string, React.ComponentType> = {
   "/admin/artigos":               AdminArticlesPage,
   "/admin/badges":                AdminBadges,
   "/admin/empresas-crm":          AdminEmpresasCRM,
+  "/admin/inscricoes-evento":     AdminEventRegistrations,
   "/admin/creditos-mercado":      AdminCreditsMercado,
   "/admin/wine-import":           WineImportPage,
   "/admin/campanhas":             AdminCampanhas,
