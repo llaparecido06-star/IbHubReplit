@@ -15,6 +15,7 @@ const supabase = createClient(config.EXPO_PUBLIC_SUPABASE_URL, config.SUPABASE_S
 // This landing page has its own event-specific branding, distinct from the
 // shared BREVO_SENDER used for ibhub product emails (welcome/digest).
 const EVENT_SENDER = { name: "ibhub | IDEAL.BI", email: "contato@ibhub.com.br" };
+const EVENT_SLUG = "ibhub-lancamento-outubro-2026";
 
 const registrationSchema = z.object({
   name: z.string().min(2).max(200).transform((s) => s.trim()),
@@ -37,11 +38,23 @@ router.post("/event-registrations", async (req, res) => {
 
     const { name, email, whatsapp, company } = parsed.data;
 
-    const { data, error: dbError } = await supabase
+    let { data, error: dbError } = await supabase
       .from("event_registrations")
-      .insert({ name, email, whatsapp, company: company || null })
+      .insert({ name, email, whatsapp, company: company || null, event_slug: EVENT_SLUG })
       .select("id")
       .single();
+
+    // Compatibilidade durante o intervalo entre a publicação da API e a
+    // aplicação da migração que separa inscrições por evento.
+    if (dbError?.code === "PGRST204" && dbError.message?.includes("event_slug")) {
+      const legacyInsert = await supabase
+        .from("event_registrations")
+        .insert({ name, email, whatsapp, company: company || null })
+        .select("id")
+        .single();
+      data = legacyInsert.data;
+      dbError = legacyInsert.error;
+    }
 
     if (dbError) {
       if (dbError.code === "23505") {
@@ -53,13 +66,19 @@ router.post("/event-registrations", async (req, res) => {
       return;
     }
 
+    if (!data) {
+      logger.error("Event registration insert returned no row");
+      res.status(500).json({ error: "DB_ERROR" });
+      return;
+    }
+
     const brevo = getBrevoClient();
     if (brevo) {
       try {
         await brevo.transactionalEmails.sendTransacEmail({
           sender: EVENT_SENDER,
           to: [{ email, name }],
-          subject: "Inscrição confirmada — O Futuro no Mercado de Vinhos",
+          subject: "Inscrição confirmada — Lançamento oficial do IBHub",
           htmlContent: buildConfirmationEmail(name),
         });
         logger.info({ email }, "Confirmation email sent via Brevo");
@@ -99,7 +118,7 @@ function buildConfirmationEmail(rawName: string): string {
       Olá <strong>${name}</strong>,
     </p>
     <p style="color:#9aa0a8;font-size:15px;line-height:1.7;margin:0 0 16px;">
-      Sua inscrição para o encontro <strong style="color:#ffffff;">O Futuro no Mercado de Vinhos</strong> foi realizada com sucesso!
+      Sua inscrição para o <strong style="color:#ffffff;">lançamento oficial do IBHub</strong> foi realizada com sucesso!
     </p>
 
     <div style="background:#111318;border:1px solid #2a2f3a;border-radius:8px;padding:24px;margin:24px 0;">
@@ -109,24 +128,24 @@ function buildConfirmationEmail(rawName: string): string {
       <table style="width:100%;border-collapse:collapse;">
         <tr>
           <td style="color:#5a6270;font-size:13px;padding:4px 0;">Data</td>
-          <td style="color:#ffffff;font-size:14px;font-weight:600;padding:4px 0;text-align:right;">01 de Junho, Segunda-feira</td>
-        </tr>
-        <tr>
-          <td style="color:#5a6270;font-size:13px;padding:4px 0;">Horário</td>
-          <td style="color:#ffffff;font-size:14px;font-weight:600;padding:4px 0;text-align:right;">20h00 (60 minutos)</td>
+          <td style="color:#ffffff;font-size:14px;font-weight:600;padding:4px 0;text-align:right;">01 de outubro de 2026</td>
         </tr>
         <tr>
           <td style="color:#5a6270;font-size:13px;padding:4px 0;">Formato</td>
-          <td style="color:#ffffff;font-size:14px;font-weight:600;padding:4px 0;text-align:right;">Evento Fechado</td>
+          <td style="color:#ffffff;font-size:14px;font-weight:600;padding:4px 0;text-align:right;">100% online</td>
+        </tr>
+        <tr>
+          <td style="color:#5a6270;font-size:13px;padding:4px 0;">Inscrição</td>
+          <td style="color:#ffffff;font-size:14px;font-weight:600;padding:4px 0;text-align:right;">Gratuita</td>
         </tr>
       </table>
     </div>
 
     <p style="color:#9aa0a8;font-size:14px;line-height:1.7;margin:0 0 8px;">
-      Em breve você receberá o <strong style="color:#ffffff;">material preparatório (Parte 1 do Raio-X do Mercado de Vinhos 2026)</strong>.
+      Os detalhes de acesso ao evento serão enviados para este e-mail.
     </p>
     <p style="color:#9aa0a8;font-size:14px;line-height:1.7;margin:0 0 24px;">
-      Fique atento ao seu e-mail para mais informações.
+      Fique atento à sua caixa de entrada e, se necessário, verifique também a pasta de spam.
     </p>
 
     <div style="border-top:1px solid #2a2f3a;padding-top:24px;text-align:center;">

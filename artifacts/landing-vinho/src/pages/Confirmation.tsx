@@ -1,412 +1,144 @@
-import { useEffect, useState } from "react";
+import React from "react";
+import { useLocation } from "wouter";
+import { CheckCircle2, Calendar, Globe, Mail, Bell, ArrowRight } from "lucide-react";
 
 const BASE = import.meta.env.BASE_URL;
 
-const C = {
-  bg:     "#0c0d0f",
-  dark:   "#111318",
-  card:   "#13161e",
-  gold:   "#c9a84c",
-  goldL:  "#e0b84a",
-  white:  "#ffffff",
-  muted:  "#9aa0a8",
-  dimmed: "#5a6270",
-  border: "rgba(201,168,76,0.15)",
-};
-
-const IconCheck = () => (
-  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#0c0d0f" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-    <polyline points="20 6 9 17 4 12" />
-  </svg>
-);
-
-const IconCalendar = () => (
-  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-);
-
-const IconClock = () => (
-  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-);
-
-const IconLock = () => (
-  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-);
-
-const IconMail = () => (
-  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke={C.gold} strokeWidth="1.5"><rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="2 7 12 13 22 7"/></svg>
-);
-
-const IconBook = () => (
-  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke={C.gold} strokeWidth="1.5"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
-);
-
-const IconStar = () => (
-  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke={C.gold} strokeWidth="1.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+const Container = ({ children, className = "" }: any) => (
+  <div className={`max-w-4xl mx-auto px-6 md:px-12 ${className}`}>
+    {children}
+  </div>
 );
 
 export default function Confirmation() {
-  const [isMobile, setIsMobile] = useState(false);
-
-  useEffect(() => {
-    const check = () => setIsMobile(window.innerWidth <= 768);
-    check();
-    window.addEventListener("resize", check);
-    return () => window.removeEventListener("resize", check);
-  }, []);
+  const [, setLocation] = useLocation();
 
   return (
-    <div style={{ background: C.bg, color: C.white, fontFamily: "'Inter', sans-serif", minHeight: "100vh" }}>
-
+    <div className="min-h-screen flex flex-col text-white font-sans bg-[#05070a] selection:bg-yellow-500/30">
+      
       {/* ── HEADER ── */}
-      <header style={{
-        padding: isMobile ? "12px 20px" : "16px 52px",
-        display: "flex", alignItems: "center", gap: "16px",
-        borderBottom: `1px solid ${C.border}`,
-        background: "rgba(12,13,15,0.97)",
-        backdropFilter: "blur(8px)",
-        position: "sticky", top: 0, zIndex: 10,
-      }}>
-        <div style={{
-          position: "absolute", top: 0, left: 0, right: 0, height: "1px",
-          background: "linear-gradient(90deg, rgba(201,168,76,0.6) 0%, rgba(201,168,76,0.15) 60%, transparent 100%)",
-        }} />
-        <img src={`${BASE}ibhub-logo-white-transparent.png`} alt="ibhub" style={{ height: isMobile ? "28px" : "36px" }} />
-        <div style={{ width: "1px", height: "24px", background: "linear-gradient(180deg, transparent, rgba(201,168,76,0.5), transparent)" }} />
-        <img src={`${BASE}idealbi-logo2-transparent.png`} alt="IDEAL.BI" style={{ height: isMobile ? "68px" : "88px" }} />
+      <header className="py-5 px-6 md:px-12 border-b border-white/5 bg-[#0a0d14]/80 backdrop-blur-md sticky top-0 z-50 flex items-center justify-between">
+        <div className="flex items-center gap-6">
+          <img src={`${BASE}idealbi-logo2-transparent.png`} alt="IDEAL.BI" className="h-6 md:h-8 opacity-90" />
+          
+          <div className="w-px h-6 bg-gradient-to-b from-transparent via-yellow-500/50 to-transparent"></div>
+          
+          <img src={`${BASE}ibhub-logo-white-transparent.png`} alt="IBHub" className="h-5 md:h-6 opacity-90" />
+        </div>
       </header>
 
       {/* ── HERO ── */}
-      <div style={{
-        background: "radial-gradient(ellipse 80% 60% at 50% 0%, rgba(201,168,76,0.08) 0%, transparent 70%)",
-        borderBottom: `1px solid ${C.border}`,
-        padding: isMobile ? "44px 24px 40px" : "60px 48px 52px",
-        textAlign: "center",
-        position: "relative",
+      <section className="flex-1 flex flex-col items-center pt-16 pb-24 md:py-24 relative overflow-hidden" style={{
+        backgroundImage: `radial-gradient(ellipse at top, rgba(234,179,8,0.08) 0%, transparent 70%)`
       }}>
-        <div style={{
-          display: "inline-flex", alignItems: "center", justifyContent: "center",
-          width: "64px", height: "64px", borderRadius: "50%",
-          background: `linear-gradient(135deg, ${C.gold}, ${C.goldL})`,
-          boxShadow: "0 0 0 8px rgba(201,168,76,0.12), 0 0 0 18px rgba(201,168,76,0.05)",
-          marginBottom: "24px",
-        }}>
-          <IconCheck />
-        </div>
+        {/* Subtle grid pattern background */}
+        <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAiIGhlaWdodD0iMjAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHBhdGggZD0iTTE5IDE5SDBWMGgxOXYxOXoiIGZpbGw9Im5vbmUiIHN0cm9rZT0icmdiYSgyNTUsMjU1LDI1NSwwLjAyKSIgc3Ryb2tlLXdpZHRoPSIxIi8+PC9zdmc+')] [mask-image:linear-gradient(to_bottom,white,transparent)] opacity-40 z-0"></div>
 
-        <div style={{ fontSize: "10px", color: C.dimmed, letterSpacing: "0.14em", textTransform: "uppercase", marginBottom: "14px", fontWeight: 500 }}>
-          Inteligência Estratégica para o Mercado de Vinhos
-        </div>
-
-        <h1 style={{
-          fontFamily: "'Barlow Condensed', sans-serif",
-          fontWeight: 900,
-          fontSize: isMobile ? "clamp(36px, 10vw, 54px)" : "clamp(42px, 6vw, 72px)",
-          lineHeight: 1,
-          textTransform: "uppercase",
-          color: C.white,
-          margin: "0 0 14px",
-        }}>
-          INSCRIÇÃO CONFIRMADA!
-        </h1>
-
-        <p style={{ fontSize: isMobile ? "16px" : "19px", color: C.gold, fontWeight: 600, margin: "0 0 24px" }}>
-          Você já está dentro.
-        </p>
-
-        <div style={{
-          display: "inline-flex", alignItems: "center", gap: "10px",
-          background: "rgba(201,168,76,0.07)",
-          border: "1px solid rgba(201,168,76,0.22)",
-          borderRadius: "100px",
-          padding: "10px 18px",
-          fontSize: "13px", color: C.muted,
-          maxWidth: isMobile ? "100%" : "none",
-          textAlign: "left",
-        }}>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={C.gold} strokeWidth="1.5" style={{ flexShrink: 0 }}><rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="2 7 12 13 22 7"/></svg>
-          <span>Material enviado ao seu e-mail.{" "}
-            <span style={{ color: C.dimmed }}>Cheque o spam se necessário.</span>
-          </span>
-        </div>
-      </div>
-
-      {/* ── MAIN CONTENT ── */}
-      <div style={{ maxWidth: "900px", margin: "0 auto", padding: isMobile ? "32px 20px 0" : "48px 48px 0" }}>
-
-        {/* EBOOK CARD */}
-        <div style={{
-          background: "linear-gradient(135deg, rgba(201,168,76,0.06) 0%, rgba(201,168,76,0.02) 50%, rgba(201,168,76,0.05) 100%)",
-          border: "1px solid rgba(201,168,76,0.22)",
-          borderRadius: "16px",
-          padding: isMobile ? "28px 20px" : "40px 44px",
-          marginBottom: "16px",
-          position: "relative",
-          overflow: "hidden",
-        }}>
-          <div style={{
-            position: "absolute", top: 0, left: "10%", right: "10%", height: "1px",
-            background: "linear-gradient(90deg, transparent, rgba(201,168,76,0.6), transparent)",
-          }} />
-
-          <div style={{ display: "inline-flex", alignItems: "center", gap: "8px", marginBottom: "12px" }}>
-            <div style={{ width: "5px", height: "5px", borderRadius: "50%", background: C.gold, boxShadow: `0 0 6px ${C.gold}` }} />
-            <span style={{ fontSize: "11px", color: C.gold, textTransform: "uppercase", letterSpacing: "0.14em", fontWeight: 700 }}>
-              Você acabou de receber
-            </span>
+        <Container className="relative z-10 w-full text-center flex flex-col items-center">
+          
+          <div className="w-20 h-20 md:w-24 md:h-24 rounded-full bg-gradient-to-br from-yellow-500 to-yellow-300 shadow-[0_0_0_8px_rgba(234,179,8,0.1),0_0_0_16px_rgba(234,179,8,0.05)] flex items-center justify-center mb-10 text-black">
+            <CheckCircle2 className="w-10 h-10 md:w-12 md:h-12" />
           </div>
 
-          <h2 style={{
-            fontFamily: "'Barlow Condensed', sans-serif",
-            fontWeight: 900, fontSize: isMobile ? "22px" : "30px",
-            textTransform: "uppercase", color: C.white,
-            marginBottom: "10px",
-          }}>
-            O FUTURO NO MERCADO DE VINHOS{" "}
-            <span style={{ color: C.gold }}>– PARTE 1</span>
-          </h2>
-          <p style={{ fontSize: "15px", color: C.muted, marginBottom: "28px", lineHeight: 1.65 }}>
-            Esse material mostra como estamos lendo o mercado hoje.
+          <div className="text-[10px] md:text-xs text-yellow-500 font-bold tracking-[0.2em] uppercase mb-4 px-4 py-1.5 rounded-full border border-yellow-500/20 bg-yellow-500/10 backdrop-blur-sm">
+            O futuro do mercado de vinhos
+          </div>
+
+          <h1 className="text-5xl md:text-7xl font-black font-[Barlow\ Condensed] uppercase tracking-wide leading-none mb-6">
+            INSCRIÇÃO <br className="md:hidden" /><span className="text-transparent bg-clip-text bg-gradient-to-r from-yellow-500 to-yellow-200">CONFIRMADA!</span>
+          </h1>
+
+          <p className="text-xl md:text-2xl text-white font-medium mb-10">
+            Você já está dentro.
           </p>
 
-          <div style={{
-            borderLeft: `3px solid ${C.gold}`,
-            background: "rgba(201,168,76,0.05)",
-            borderRadius: "0 10px 10px 0",
-            padding: "18px 20px",
-            marginBottom: "32px",
-          }}>
-            <p style={{ fontSize: "15px", color: C.white, fontWeight: 700, lineHeight: 1.75, margin: 0 }}>
-              Mas presta atenção nisso:
-            </p>
-            <p style={{ fontSize: "14px", color: C.muted, lineHeight: 1.75, margin: "6px 0 0" }}>
-              O que você recebeu <strong style={{ color: C.gold }}>NÃO</strong> é a parte mais importante.<br />
-              O material mostra o cenário — mas não mostra como usar isso na prática.
-            </p>
+          <div className="inline-flex items-center gap-3 bg-green-500/10 border border-green-500/20 rounded-full px-5 py-3 text-sm text-green-400 mb-16 shadow-[0_0_20px_rgba(34,197,94,0.1)]">
+            <Mail className="w-4 h-4 shrink-0" />
+            <span>Sua confirmação foi enviada ao seu e-mail. <span className="text-green-400/60 hidden md:inline">Os dados de acesso serão enviados por lá.</span></span>
           </div>
 
-          <div style={{
-            display: "grid",
-            gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr",
-            gap: isMobile ? "20px" : "32px",
-            alignItems: "start",
-            borderTop: "1px solid rgba(201,168,76,0.12)", paddingTop: "24px",
-          }}>
-            <div>
-              <p style={{ fontSize: "11px", color: C.dimmed, textTransform: "uppercase", letterSpacing: "0.12em", fontWeight: 700, marginBottom: "8px" }}>
-                No dia 01 de junho, liberamos
-              </p>
-              <p style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: "28px", fontWeight: 900, color: C.gold, textTransform: "uppercase", margin: 0, lineHeight: 1.1 }}>
-                A PARTE 2
-              </p>
-            </div>
-            <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: "10px" }}>
-              {[
-                "Como transformar essa leitura em decisão",
-                "Onde está o dinheiro de verdade",
-                "Como operar com mais clareza no mercado",
-              ].map((item, i) => (
-                <li key={i} style={{ display: "flex", alignItems: "flex-start", gap: "10px", fontSize: "13px", color: C.muted, lineHeight: 1.55 }}>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={C.gold} strokeWidth="2" style={{ marginTop: "2px", flexShrink: 0 }}><polyline points="20 6 9 17 4 12"/></svg>
-                  {item}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-
-        {/* EVENT META */}
-        <div style={{
-          display: "flex",
-          background: "linear-gradient(135deg, rgba(201,168,76,0.07) 0%, rgba(201,168,76,0.03) 50%, rgba(201,168,76,0.06) 100%)",
-          border: "1px solid rgba(201,168,76,0.22)",
-          borderRadius: "14px",
-          overflow: "hidden",
-          marginBottom: "16px",
-          position: "relative",
-        }}>
-          <div style={{
-            position: "absolute", top: 0, left: "10%", right: "10%", height: "1px",
-            background: "linear-gradient(90deg, transparent, rgba(201,168,76,0.6), transparent)",
-          }} />
-          {[
-            { icon: <IconCalendar />, top: "01 DE JUNHO",    bot: "Segunda-feira"   },
-            { icon: <IconClock />,    top: "20H00",          bot: "Duração: 60 min" },
-            { icon: <IconLock />,     top: "Evento fechado", bot: "Apenas membros"  },
-          ].map((col, i) => (
-            <div key={i} style={{
-              flex: 1, padding: isMobile ? "14px 10px 12px" : "20px 20px 18px",
-              borderRight: i < 2 ? "1px solid rgba(201,168,76,0.12)" : "none",
-              display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "6px",
-            }}>
-              <div style={{
-                width: isMobile ? "28px" : "32px", height: isMobile ? "28px" : "32px",
-                borderRadius: "8px",
-                background: "rgba(201,168,76,0.12)",
-                border: "1px solid rgba(201,168,76,0.2)",
-                display: "flex", alignItems: "center", justifyContent: "center",
-                boxShadow: "0 0 10px rgba(201,168,76,0.1)",
-                color: C.gold,
-              }}>
-                {col.icon}
-              </div>
-              <div style={{
-                fontSize: isMobile ? "11px" : "13px", fontWeight: 900, letterSpacing: "0.03em",
-                background: `linear-gradient(135deg, #fff 30%, ${C.goldL})`,
-                WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent",
-                lineHeight: 1,
-              }}>
-                {col.top}
-              </div>
-              <div style={{ fontSize: "9px", color: C.dimmed, letterSpacing: "0.03em", lineHeight: 1 }}>
-                {col.bot}
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* IMPORTANTE */}
-        <div style={{
-          background: "rgba(220,38,38,0.06)",
-          border: "1px solid rgba(220,38,38,0.18)",
-          borderRadius: "12px",
-          padding: "14px 20px",
-          display: "flex", alignItems: "flex-start", gap: "12px",
-          marginBottom: "32px",
-        }}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fca5a5" strokeWidth="1.5" style={{ flexShrink: 0, marginTop: "1px" }}><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-          <p style={{ fontSize: "14px", fontWeight: 600, color: "#fca5a5", margin: 0, lineHeight: 1.6 }}>
-            <strong>IMPORTANTE:</strong> Se você não participar ao vivo, vai perder a parte mais importante.
-          </p>
-        </div>
-
-        {/* STEPS */}
-        <div style={{ marginBottom: "48px" }}>
-          <div style={{ display: "inline-flex", alignItems: "center", gap: "8px", marginBottom: "18px" }}>
-            <div style={{ width: "5px", height: "5px", borderRadius: "50%", background: C.gold, boxShadow: `0 0 6px ${C.gold}` }} />
-            <h3 style={{
-              fontFamily: "'Barlow Condensed', sans-serif",
-              fontWeight: 800, fontSize: "20px",
-              textTransform: "uppercase", letterSpacing: "0.1em",
-              color: C.white, margin: 0,
-            }}>
-              Agora faça o seguinte:
-            </h3>
-          </div>
-          <div style={{
-            display: "grid",
-            gridTemplateColumns: isMobile ? "1fr" : "repeat(3, 1fr)",
-            gap: "12px",
-          }}>
-            {[
-              { n: "01", icon: <IconMail />, title: "Verifique seu e-mail", body: "O material já está a caminho." },
-              { n: "02", icon: <IconBook />, title: "Leia o material",       body: "Com calma e atenção." },
-              { n: "03", icon: <IconStar />, title: "Esteja no dia 01/06",   body: "A Parte 2 é liberada exclusivamente ao vivo." },
-            ].map((step, i) => (
-              <div key={i} style={{
-                background: "linear-gradient(135deg, rgba(201,168,76,0.06) 0%, rgba(201,168,76,0.02) 100%)",
-                border: "1px solid rgba(201,168,76,0.18)",
-                borderRadius: "14px",
-                padding: isMobile ? "20px 18px" : "24px 22px",
-                position: "relative",
-                overflow: "hidden",
-                display: isMobile ? "flex" : "block",
-                alignItems: isMobile ? "flex-start" : undefined,
-                gap: isMobile ? "16px" : undefined,
-              }}>
-                <div style={{
-                  position: "absolute", top: 0, left: 0, right: 0, height: "2px",
-                  background: `linear-gradient(90deg, ${C.gold}, transparent)`,
-                }} />
-                {isMobile && (
-                  <div style={{
-                    width: "36px", height: "36px", borderRadius: "10px", flexShrink: 0,
-                    background: "rgba(201,168,76,0.1)",
-                    border: "1px solid rgba(201,168,76,0.2)",
-                    display: "flex", alignItems: "center", justifyContent: "center",
-                  }}>
-                    {step.icon}
-                  </div>
-                )}
-                <div style={{ flex: isMobile ? 1 : undefined }}>
-                  {!isMobile && (
-                    <>
-                      <div style={{
-                        position: "absolute", top: 8, right: 14,
-                        fontFamily: "'Barlow Condensed', sans-serif",
-                        fontSize: "52px", fontWeight: 900,
-                        color: "rgba(201,168,76,0.07)", lineHeight: 1,
-                        letterSpacing: "-2px", userSelect: "none",
-                      }}>
-                        {step.n}
-                      </div>
-                      <div style={{
-                        width: "36px", height: "36px", borderRadius: "10px",
-                        background: "rgba(201,168,76,0.1)",
-                        border: "1px solid rgba(201,168,76,0.2)",
-                        display: "flex", alignItems: "center", justifyContent: "center",
-                        marginBottom: "14px",
-                      }}>
-                        {step.icon}
-                      </div>
-                    </>
-                  )}
-                  <div style={{ fontSize: "14px", fontWeight: 700, color: C.white, marginBottom: "4px" }}>
-                    {step.title}
-                  </div>
-                  <div style={{ fontSize: "13px", color: C.dimmed, lineHeight: 1.65 }}>
-                    {step.body}
-                  </div>
+          {/* ── EVENT DETAILS CARD ── */}
+          <div className="w-full max-w-2xl bg-white/5 border border-white/10 rounded-2xl p-6 md:p-8 backdrop-blur-md mb-12 shadow-2xl relative overflow-hidden text-left">
+            <div className="absolute top-0 left-10 right-10 h-px bg-gradient-to-r from-transparent via-yellow-500/50 to-transparent"></div>
+            
+            <h2 className="text-2xl font-black font-[Barlow\ Condensed] uppercase tracking-wide mb-6 flex items-center gap-3">
+              <span className="w-2 h-6 bg-yellow-500 rounded-sm"></span>
+              Detalhes do Lançamento
+            </h2>
+            
+            <div className="grid sm:grid-cols-2 gap-6">
+              <div className="flex items-start gap-4 p-4 rounded-xl bg-black/40 border border-white/5">
+                <div className="w-10 h-10 rounded-lg bg-yellow-500/10 border border-yellow-500/20 flex items-center justify-center shrink-0">
+                  <Calendar className="w-5 h-5 text-yellow-500" />
+                </div>
+                <div>
+                  <p className="text-xs text-zinc-400 font-bold uppercase tracking-wider mb-1">Data</p>
+                  <p className="font-semibold text-white">01 de Outubro de 2026</p>
                 </div>
               </div>
-            ))}
+              
+              <div className="flex items-start gap-4 p-4 rounded-xl bg-black/40 border border-white/5">
+                <div className="w-10 h-10 rounded-lg bg-yellow-500/10 border border-yellow-500/20 flex items-center justify-center shrink-0">
+                  <Globe className="w-5 h-5 text-yellow-500" />
+                </div>
+                <div>
+                  <p className="text-xs text-zinc-400 font-bold uppercase tracking-wider mb-1">Formato</p>
+                  <p className="font-semibold text-white">100% Online & Gratuito</p>
+                </div>
+              </div>
+            </div>
+            
+            <div className="mt-6 pt-6 border-t border-white/10">
+              <p className="text-sm text-zinc-300 leading-relaxed">
+                Prepare-se para conhecer o <strong className="text-white">IBHub</strong>, o ecossistema que conectará produtores, importadores, atacadistas e todo o mercado com a inteligência de dados da IDEAL.BI. 
+              </p>
+            </div>
           </div>
-        </div>
-
-        {/* CLOSING QUOTE */}
-        <div style={{
-          display: "grid",
-          gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr",
-          borderTop: "1px solid rgba(201,168,76,0.15)",
-          paddingTop: "36px", gap: "0",
-          marginBottom: "56px",
-        }}>
-          <div style={{
-            borderRight: isMobile ? "none" : "1px solid rgba(201,168,76,0.15)",
-            borderBottom: isMobile ? "1px solid rgba(201,168,76,0.15)" : "none",
-            paddingRight: isMobile ? "0" : "44px",
-            paddingBottom: isMobile ? "24px" : "0",
-            marginBottom: isMobile ? "24px" : "0",
-            fontSize: "15px", color: C.dimmed, lineHeight: 1.9,
-            fontStyle: "italic",
-            textAlign: isMobile ? "center" : "left",
-          }}>
-            "Quem só consome informação<br />continua no mesmo lugar."
+          
+          {/* ── PRÓXIMOS PASSOS ── */}
+          <div className="w-full max-w-2xl text-left">
+            <h3 className="text-lg font-bold mb-6 flex items-center gap-3">
+              <Bell className="w-5 h-5 text-yellow-500" /> Agora faça o seguinte:
+            </h3>
+            
+            <div className="space-y-4">
+              {[
+                { n: "01", title: "Reserve na sua agenda", desc: "Marque o dia 01 de outubro para não perder este momento." },
+                { n: "02", title: "Verifique seu e-mail", desc: "Enviamos o link da transmissão e os lembretes por lá." },
+                { n: "03", title: "Prepare-se para o futuro", desc: "A inteligência de mercado será transformada." },
+              ].map((step, i) => (
+                <div key={i} className="flex items-start gap-5 p-5 rounded-xl border border-white/5 bg-white/[0.02] hover:bg-white/[0.04] transition-colors">
+                  <div className="text-3xl font-black font-[Barlow\ Condensed] text-yellow-500/30 leading-none pt-1">{step.n}</div>
+                  <div>
+                    <h4 className="font-bold text-white mb-1">{step.title}</h4>
+                    <p className="text-sm text-zinc-400">{step.desc}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
-          <div style={{
-            paddingLeft: isMobile ? "0" : "44px",
-            fontSize: "15px", color: C.muted, lineHeight: 1.9,
-            textAlign: isMobile ? "center" : "left",
-          }}>
-            Quem entende como usar<br />
-            começa a operar diferente.<br />
-            <strong style={{ color: C.white, fontWeight: 700, fontStyle: "normal" }}>Nos vemos no dia 01/06!</strong>
+          
+          <div className="mt-16">
+            <button 
+              onClick={() => setLocation("/")}
+              className="text-sm text-zinc-500 hover:text-white flex items-center gap-2 transition-colors uppercase tracking-wider font-bold"
+            >
+              Voltar ao início <ArrowRight className="w-4 h-4" />
+            </button>
           </div>
-        </div>
-      </div>
-
+          
+        </Container>
+      </section>
+      
       {/* ── FOOTER ── */}
-      <footer style={{
-        borderTop: "1px solid rgba(201,168,76,0.15)",
-        padding: isMobile ? "20px 20px" : "22px 48px",
-        textAlign: "center",
-        background: "#0c0d0f",
-      }}>
-        <p style={{ fontSize: "13px", color: C.dimmed, margin: 0 }}>
+      <footer className="py-8 text-center border-t border-white/5 bg-[#030508] relative z-10">
+        <p className="text-xs text-zinc-600 mb-2">
           Dúvidas? Fale com a gente:{" "}
-          <a href="mailto:atendimento@idealbi.com.br" style={{ color: C.gold, textDecoration: "none", fontWeight: 600 }}>
-            atendimento@idealbi.com.br
+          <a href="mailto:contato@ibhub.com.br" className="text-yellow-500/80 hover:text-yellow-500 transition-colors font-semibold">
+            contato@ibhub.com.br
           </a>
         </p>
+        <p className="text-[10px] text-zinc-700">© 2026 IBHub. Todos os direitos reservados.</p>
       </footer>
     </div>
   );

@@ -1,67 +1,47 @@
-import { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import { useLocation } from "wouter";
+import {
+  Calendar, MapPin, CheckCircle2, ChevronRight, Globe, Lock, TrendingUp, 
+  Users, Briefcase, BarChart3, Grape, Truck, Store, UserCheck, Landmark, Wine, 
+  Send, Database, FileText
+} from "lucide-react";
 
 const BASE = import.meta.env.BASE_URL;
 
-const C = {
-  bg:      "#0c0d0f",
-  dark:    "#111318",
-  gold:    "#c9a84c",
-  goldL:   "#e0b84a",
-  white:   "#ffffff",
-  muted:   "#9aa0a8",
-  dimmed:  "#5a6270",
-  border:  "#2a2f3a",
-  borderL: "#353d4e",
-  inputBg: "#0a0c10",
-};
+const Section = ({ children, className = "", style = {}, id = "" }: any) => (
+  <section id={id} className={`w-full relative overflow-hidden ${className}`} style={style}>
+    {children}
+  </section>
+);
 
-const IconCalendar = () => (
-  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+const Container = ({ children, className = "" }: any) => (
+  <div className={`max-w-7xl mx-auto px-6 md:px-12 ${className}`}>
+    {children}
+  </div>
 );
-const IconClock = () => (
-  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-);
-const IconLock = () => (
-  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-);
-const IconUser = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={C.dimmed} strokeWidth="1.5"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-);
-const IconMail = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={C.dimmed} strokeWidth="1.5"><rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="2 7 12 13 22 7"/></svg>
-);
-const IconPhone = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={C.dimmed} strokeWidth="1.5"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.15 12 19.79 19.79 0 0 1 1.08 3.4 2 2 0 0 1 3.06 1h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11l-1.27 1.27a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
-);
-const IconBriefcase = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={C.dimmed} strokeWidth="1.5"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
-);
-const IconTarget = () => (
-  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke={C.gold} strokeWidth="1.5"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
-);
-const IconChart = () => (
-  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke={C.gold} strokeWidth="1.5"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
-);
-const IconGlobe = () => (
-  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke={C.gold} strokeWidth="1.5"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 0 20M12 2a15.3 15.3 0 0 0 0 20"/></svg>
-);
-const IconUsers = () => (
-  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke={C.gold} strokeWidth="1.5"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+
+const Button = ({
+  children,
+  className = "",
+  ...props
+}: React.ButtonHTMLAttributes<HTMLButtonElement>) => (
+  <button
+    {...props}
+    className={`inline-flex items-center justify-center gap-2 bg-gradient-to-r from-yellow-500 to-yellow-400 hover:from-yellow-400 hover:to-yellow-300 text-black font-black uppercase tracking-widest text-sm py-4 px-8 rounded-lg shadow-[0_4px_24px_rgba(234,179,8,0.3)] transition-all duration-300 transform hover:scale-[1.02] active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed ${className}`}
+  >
+    {children}
+  </button>
 );
 
 export default function Registration() {
   const [, setLocation] = useLocation();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [isMobile, setIsMobile] = useState(false);
-
-  useEffect(() => {
-    const check = () => setIsMobile(window.innerWidth <= 768);
-    check();
-    window.addEventListener("resize", check);
-    return () => window.removeEventListener("resize", check);
-  }, []);
+  
+  const scrollToForm = (e: React.MouseEvent) => {
+    e.preventDefault();
+    document.getElementById("inscricao")?.scrollIntoView({ behavior: "smooth" });
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -96,555 +76,528 @@ export default function Registration() {
   };
 
   return (
-    <div style={{ background: C.bg, color: C.white, fontFamily: "'Inter', sans-serif", overflowX: "hidden" }}>
-
-      {/* ═══ HERO ═══ */}
-      <section style={{
-        display: "grid",
-        gridTemplateColumns: isMobile ? "1fr" : "44% 56%",
-        minHeight: isMobile ? "auto" : "620px",
-        position: "relative",
-        overflow: "hidden",
+    <div className="min-h-screen text-white font-sans bg-[#05070a] selection:bg-yellow-500/30">
+      
+      {/* ================= HERO ================= */}
+      <Section className="min-h-[100dvh] flex flex-col justify-center pt-24 pb-20 md:py-32 border-b border-white/5" style={{
+        backgroundImage: `linear-gradient(to right, rgba(5,7,10,1) 0%, rgba(5,7,10,0.9) 40%, rgba(5,7,10,0.4) 100%), url(${BASE}bg-hero.jpg)`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
       }}>
-        {/* Mobile background image — sits behind content */}
-        {isMobile && (
-          <div style={{ position: "absolute", inset: 0, zIndex: 0 }}>
-            <img
-              src={`${BASE}hero-wine2.png`}
-              alt=""
-              style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "62% 20%", display: "block", filter: "brightness(0.75) contrast(1.06)" }}
-            />
-            <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(12,13,15,0.55) 0%, rgba(12,13,15,0.7) 50%, rgba(12,13,15,0.97) 85%)" }} />
-          </div>
-        )}
-
-        {/* LEFT — content */}
-        <div style={{
-          background: isMobile ? "transparent" : `radial-gradient(ellipse 100% 70% at -10% 60%, rgba(201,168,76,0.09) 0%, transparent 65%),
-                       radial-gradient(ellipse 60% 40% at 50% 0%, rgba(201,168,76,0.04) 0%, transparent 70%),
-                       ${C.bg}`,
-          padding: isMobile ? "16px 24px 96px" : "14px 64px 56px",
-          display: "flex", flexDirection: "column", justifyContent: "flex-start",
-          position: "relative", zIndex: 1,
-          order: isMobile ? 1 : 0,
-        }}>
-          {/* thin gold line top */}
-          <div style={{
-            position: "absolute", top: 0, left: 0, right: 0, height: "1px",
-            background: "linear-gradient(90deg, rgba(201,168,76,0.6) 0%, rgba(201,168,76,0.15) 60%, transparent 100%)",
-          }} />
-
-          {/* Logos */}
-          <div style={{ display: "flex", alignItems: "center", gap: "16px", marginBottom: "-6px", marginTop: "-8px" }}>
-            <img src={`${BASE}ibhub-logo-white-transparent.png`} alt="ibhub" style={{ height: isMobile ? "32px" : "40px" }} />
-            <div style={{ width: "1px", height: "26px", background: "linear-gradient(180deg, transparent, rgba(201,168,76,0.5), transparent)" }} />
-            <img src={`${BASE}idealbi-logo2-transparent.png`} alt="IDEAL.BI" style={{ height: isMobile ? "80px" : "110px" }} />
-          </div>
-          <div style={{
-            fontSize: "10px", color: C.dimmed,
-            letterSpacing: isMobile ? "0.04em" : "0.14em",
-            marginBottom: isMobile ? "10px" : "14px",
-            textTransform: "uppercase", fontWeight: 500,
-            lineHeight: 1.5,
-          }}>
-            Inteligência Estratégica para o Mercado de Vinhos
-          </div>
-
-          {/* Eyebrow pill */}
-          <div style={{
-            display: "inline-flex", alignItems: "center", gap: "8px",
-            background: "rgba(201,168,76,0.08)",
-            border: "1px solid rgba(201,168,76,0.28)",
-            borderRadius: "100px",
-            padding: "6px 14px",
-            marginBottom: "18px",
-            alignSelf: "flex-start",
-          }}>
-            <div style={{ width: "6px", height: "6px", borderRadius: "50%", background: C.gold, boxShadow: `0 0 8px ${C.gold}` }} />
-            <span style={{ fontSize: "11px", color: C.gold, letterSpacing: isMobile ? "0.06em" : "0.16em", textTransform: "uppercase", fontWeight: 700 }}>
-              Encontro exclusivo para a comunidade
-            </span>
-          </div>
-
-          <h1 style={{
-            fontFamily: "'Barlow Condensed', sans-serif",
-            fontWeight: 900,
-            fontSize: isMobile ? "clamp(34px, 8.8vw, 48px)" : "clamp(40px, 3.9vw, 54px)",
-            lineHeight: 0.95,
-            textTransform: "uppercase",
-            margin: "0 0 18px",
-            whiteSpace: isMobile ? "normal" : "nowrap",
-          }}>
-            <span style={{ color: C.white }}>OS ÚLTIMOS 10 ANOS</span><br />
-            <span style={{ color: C.gold }}>DO MERCADO DE VINHOS</span>
-          </h1>
-
-          <p style={{ fontSize: "15px", color: C.muted, lineHeight: 1.75, margin: "0 0 24px", maxWidth: isMobile ? "100%" : "380px" }}>
-            O que está acontecendo no mercado hoje{!isMobile && <br />} e como isso impacta suas decisões.
-          </p>
-
-          {/* CTA scroll */}
-          <a
-            href="#inscricao"
-            onClick={e => { e.preventDefault(); document.getElementById("inscricao")?.scrollIntoView({ behavior: "smooth" }); }}
-            style={{
-              display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "10px",
-              background: `linear-gradient(135deg, ${C.gold} 0%, ${C.goldL} 100%)`,
-              color: "#0a0800", borderRadius: "10px",
-              padding: "14px 24px",
-              fontSize: "12px", fontWeight: 900,
-              letterSpacing: "0.08em", textTransform: "uppercase",
-              textDecoration: "none",
-              alignSelf: isMobile ? "stretch" : "flex-start",
-              boxShadow: "0 4px 24px rgba(201,168,76,0.35)",
-              marginBottom: "16px",
-            }}
-          >
-            Garantir minha vaga
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-          </a>
-
-          {/* App Store badge */}
-          <a
-            href="https://apps.apple.com/br/app/ibhub-a-rede-do-vinho/id6764379485"
-            target="_blank"
-            rel="noopener noreferrer"
-            style={{
-              display: "inline-flex", alignItems: "center", gap: "10px",
-              background: "#000",
-              border: "1px solid rgba(255,255,255,0.18)",
-              borderRadius: "10px",
-              padding: "9px 16px",
-              textDecoration: "none",
-              alignSelf: isMobile ? "stretch" : "flex-start",
-              marginBottom: "32px",
-              boxShadow: "0 2px 12px rgba(0,0,0,0.5)",
-              justifyContent: isMobile ? "center" : "flex-start",
-            }}
-          >
-            <svg width="22" height="22" viewBox="0 0 814 1000" fill="white"><path d="M788.1 340.9c-5.8 4.5-108.2 62.2-108.2 190.5 0 148.4 130.3 200.9 134.2 202.2-.6 3.2-20.7 71.9-68.7 141.9-42.8 61.6-87.5 123.1-155.5 123.1s-85.5-39.5-164-39.5c-76 0-103.7 40.8-165.9 40.8s-105-42.8-169.4-116.4C112 375.5 64.5 318 64.5 177.7c0-117.1 39.5-178.8 93-228.6 43.8-40.4 117.6-73.3 190.5-73.3 73.4 0 137.3 35.5 183.8 35.5 45.1 0 123.8-38.1 212.1-38.1zm-164.8-203.8c19.5-30.4 31.1-67 31.1-107.4 0-5.8-.6-11.6-1.3-16.1-33.4 2.6-73.1 22.1-97.9 51.4C535.5 88.4 521.2 126 521.2 162.6c0 6.4.6 12.9 1.3 16.1 3.2.6 7.7 1.3 12.3 1.3 28.5 0 65.7-17 89.5-42.9z"/></svg>
-            <div style={{ display: "flex", flexDirection: "column", lineHeight: 1.2 }}>
-              <span style={{ fontSize: "9px", color: "rgba(255,255,255,0.7)", letterSpacing: "0.06em", textTransform: "uppercase" }}>Disponível na</span>
-              <span style={{ fontSize: "17px", color: "#fff", fontWeight: 600, letterSpacing: "-0.3px" }}>App Store</span>
+        <Container className="relative z-10 grid md:grid-cols-2 gap-12 items-center">
+          <div className="flex flex-col items-start gap-6 animate-in slide-in-from-bottom-8 duration-700 fade-in">
+            <div className="inline-flex items-center gap-3 px-4 py-1.5 rounded-full border border-yellow-500/30 bg-yellow-500/10 text-yellow-500 text-[10px] md:text-xs font-bold tracking-[0.2em] uppercase backdrop-blur-sm">
+              <span>01 DE OUTUBRO</span>
+              <span className="w-1 h-1 rounded-full bg-yellow-500"></span>
+              <span>EVENTO ONLINE</span>
+              <span className="w-1 h-1 rounded-full bg-yellow-500"></span>
+              <span>GRATUITO</span>
             </div>
-          </a>
+            
+            <h1 className="text-5xl md:text-7xl lg:text-[5rem] font-black leading-[0.95] tracking-tight uppercase font-[Barlow\ Condensed] text-white drop-shadow-2xl">
+              O MUNDO <br className="hidden md:block"/>
+              DO VINHO. <br/>
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-yellow-500 to-yellow-200">
+                CONECTADO.
+              </span>
+            </h1>
+            
+            <p className="text-lg md:text-xl text-zinc-300 max-w-lg leading-relaxed">
+              O lançamento oficial do <strong className="text-white">IBHub</strong>, o ecossistema digital que vai transformar a forma como o mercado de vinhos se conecta, se informa e faz mais negócios.
+            </p>
+            
+            <div className="flex flex-col items-start gap-4 mt-4 w-full sm:w-auto">
+              <Button onClick={scrollToForm} className="w-full sm:w-auto px-10 py-5 text-sm">
+                GARANTIR MINHA VAGA GRATUITA <ChevronRight className="w-5 h-5" />
+              </Button>
+              <div className="flex items-center gap-4 text-xs md:text-sm text-zinc-400 font-medium">
+                <span className="flex items-center gap-2"><Calendar className="w-4 h-4 text-yellow-500" /> Vagas limitadas</span>
+                <span className="w-px h-4 bg-zinc-700"></span>
+                <span className="flex items-center gap-2"><Globe className="w-4 h-4 text-yellow-500" /> Participação 100% online</span>
+              </div>
+            </div>
+          </div>
+        </Container>
+      </Section>
 
-          {/* Event meta — premium status bar */}
-          <div style={{
-            display: "flex",
-            background: "linear-gradient(135deg, rgba(201,168,76,0.07) 0%, rgba(201,168,76,0.03) 50%, rgba(201,168,76,0.06) 100%)",
-            border: "1px solid rgba(201,168,76,0.22)",
-            borderRadius: "14px",
-            overflow: "hidden",
-            maxWidth: isMobile ? "100%" : "430px",
-            position: "relative",
-          }}>
-            <div style={{
-              position: "absolute", top: 0, left: "10%", right: "10%", height: "1px",
-              background: "linear-gradient(90deg, transparent, rgba(201,168,76,0.6), transparent)",
-            }} />
+      {/* ================= IDEAL.BI X IBHUB BANNER ================= */}
+      <Section className="bg-[#0a0d14] border-b border-white/5 py-16 md:py-20 relative">
+        <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-yellow-500/50 to-transparent"></div>
+        <Container>
+          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-10">
+            {/* Left Col */}
+            <div className="md:w-1/3">
+              <h2 className="text-xl md:text-2xl font-bold uppercase tracking-wide leading-snug mb-6 text-zinc-100">
+                Por trás de tudo, uma inteligência que o mercado já <span className="text-yellow-500">confia.</span>
+              </h2>
+              
+              <div className="flex items-center gap-6 mb-6">
+                <img src={`${BASE}idealbi-logo2-transparent.png`} alt="IDEAL.BI" className="h-10 opacity-90" />
+                
+                <span className="text-zinc-600 font-light text-2xl">✕</span>
+                
+                <img src={`${BASE}ibhub-logo-white-transparent.png`} alt="IBHub" className="h-8 opacity-90" />
+              </div>
+              
+              <p className="text-sm text-zinc-400 leading-relaxed border-l-2 border-yellow-500/30 pl-4">
+                A experiência e a inteligência de mercado da IDEAL.BI agora se conecta a um novo ecossistema criado para aproximar pessoas, empresas, dados e oportunidades.
+              </p>
+            </div>
+            
+            {/* Right Col Grid */}
+            <div className="md:w-2/3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="bg-white/5 border border-white/10 rounded-xl p-5 hover:border-yellow-500/30 transition-colors">
+                <Globe className="w-8 h-8 text-yellow-500 mb-4" />
+                <div className="font-black text-2xl mb-1">63 PAÍSES</div>
+                <div className="text-xs text-zinc-400 leading-relaxed">que representam 93% da importação global de vinhos</div>
+              </div>
+              
+              <div className="bg-white/5 border border-white/10 rounded-xl p-5 hover:border-yellow-500/30 transition-colors">
+                <BarChart3 className="w-8 h-8 text-yellow-500 mb-4" />
+                <div className="font-black text-2xl mb-1">+10 ANOS</div>
+                <div className="text-xs text-zinc-400 leading-relaxed">de construção de inteligência e dados de mercado</div>
+              </div>
+              
+              <div className="bg-white/5 border border-white/10 rounded-xl p-5 hover:border-yellow-500/30 transition-colors">
+                <Database className="w-8 h-8 text-yellow-500 mb-4" />
+                <div className="font-black text-2xl mb-1">MILHÕES</div>
+                <div className="text-xs text-zinc-400 leading-relaxed">de registros e transações monitorados continuamente</div>
+              </div>
+
+              <div className="bg-yellow-500/5 border border-yellow-500/20 rounded-xl p-5 flex flex-col justify-center">
+                <ul className="space-y-3">
+                  {['Mais dados', 'Mais conexões', 'Mais oportunidades', 'Uma nova experiência'].map((item, i) => (
+                    <li key={i} className="flex items-center gap-2 text-sm font-semibold text-zinc-200">
+                      <CheckCircle2 className="w-4 h-4 text-yellow-500 shrink-0" />
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </div>
+        </Container>
+      </Section>
+
+      {/* ================= ECOSSISTEMA ================= */}
+      <Section className="bg-[#faf9f6] text-black py-20 md:py-32 relative" style={{
+        backgroundImage: `url(${BASE}bg-ecosystem.jpg)`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+      }}>
+        <Container className="relative z-10">
+          <h2 className="text-3xl md:text-5xl font-black text-center mb-16 font-[Barlow\ Condensed] uppercase tracking-wide">
+            O IBHub <span className="text-amber-700">conecta</span> todo o ecossistema <br className="hidden md:block" />do mercado de vinhos em um só lugar.
+          </h2>
+          
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-8 md:gap-4 divide-x-0 md:divide-x divide-black/10">
             {[
-              { icon: <IconCalendar />, top: "01 DE JUNHO",    bot: "Segunda-feira"   },
-              { icon: <IconClock />,    top: "20H00",          bot: "Duração: 60 min" },
-              { icon: <IconLock />,     top: "Evento fechado", bot: "Apenas membros"  },
+              { icon: <Users />, title: "PESSOAS", desc: "Conecte-se com profissionais e especialistas do setor." },
+              { icon: <Store />, title: "EMPRESAS", desc: "Encontre fornecedores, parceiros e clientes." },
+              { icon: <FileText />, title: "CONTEÚDO", desc: "Acesse artigos, análises e tendências relevantes." },
+              { icon: <Database />, title: "INTELIGÊNCIA", desc: "Use dados e IA para decisões mais seguras." },
+              { icon: <Briefcase />, title: "NEGÓCIOS", desc: "Descubra e gere oportunidades reais." }
             ].map((col, i) => (
-              <div key={i} style={{
-                flex: 1, padding: isMobile ? "14px 10px 12px" : "18px 16px 16px",
-                borderRight: i < 2 ? "1px solid rgba(201,168,76,0.12)" : "none",
-                display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "6px",
-              }}>
-                <div style={{
-                  width: isMobile ? "28px" : "32px", height: isMobile ? "28px" : "32px",
-                  borderRadius: "8px",
-                  background: "rgba(201,168,76,0.12)",
-                  border: "1px solid rgba(201,168,76,0.2)",
-                  display: "flex", alignItems: "center", justifyContent: "center",
-                  boxShadow: "0 0 10px rgba(201,168,76,0.1)",
-                  color: C.gold,
-                }}>
-                  {col.icon}
+              <div key={i} className="flex flex-col items-center text-center px-4">
+                <div className="w-16 h-16 rounded-full bg-amber-100 flex items-center justify-center text-amber-700 mb-6 shadow-sm">
+                  {React.cloneElement(col.icon as any, { className: "w-8 h-8" })}
                 </div>
-                <div style={{
-                  fontSize: isMobile ? "11px" : "13px", fontWeight: 900, letterSpacing: "0.03em",
-                  background: `linear-gradient(135deg, #fff 30%, ${C.goldL})`,
-                  WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent",
-                  lineHeight: 1,
-                }}>
-                  {col.top}
+                <h3 className="font-black text-lg mb-2">{col.title}</h3>
+                <p className="text-sm text-zinc-600 leading-relaxed">{col.desc}</p>
+              </div>
+            ))}
+          </div>
+        </Container>
+      </Section>
+
+      {/* ================= IA DE MERCADO ================= */}
+      <Section className="bg-[#040608] py-20 md:py-32 relative overflow-hidden border-b border-white/5">
+        <div className="absolute top-0 right-0 w-1/2 h-full bg-gradient-to-l from-yellow-500/10 to-transparent blur-3xl opacity-50 pointer-events-none"></div>
+        <Container>
+          <div className="grid md:grid-cols-2 gap-16 items-center">
+            {/* Left Content */}
+            <div className="order-2 md:order-1 relative z-10">
+              <h2 className="text-4xl md:text-5xl font-black font-[Barlow\ Condensed] uppercase tracking-wide leading-[1.1] mb-6">
+                A INTELIGÊNCIA DA IDEAL.BI.<br/>
+                <span className="text-yellow-500">AGORA, É SÓ PERGUNTAR.</span>
+              </h2>
+              <p className="text-lg text-zinc-300 mb-8 max-w-md">
+                Conheça a IA de Mercado do IBHub, conectada aos dados e à inteligência de mercado da Ideal.BI.
+              </p>
+              
+              <ul className="space-y-4 mb-10">
+                {[
+                  "Dados globais e do varejo brasileiro",
+                  "Respostas objetivas e confiáveis",
+                  "Informação que vira vantagem para você"
+                ].map((item, i) => (
+                  <li key={i} className="flex items-center gap-3 text-zinc-200 font-medium">
+                    <div className="w-6 h-6 rounded-full bg-yellow-500 flex items-center justify-center shrink-0">
+                      <CheckCircle2 className="w-4 h-4 text-black" />
+                    </div>
+                    {item}
+                  </li>
+                ))}
+              </ul>
+              
+              <Button onClick={scrollToForm}>VER A IA EM AÇÃO <ChevronRight className="w-5 h-5" /></Button>
+            </div>
+            
+            {/* Right Chat UI Mockup */}
+            <div className="order-1 md:order-2 relative perspective-1000 z-10">
+              <div className="transform rotate-y-[-5deg] rotate-x-[2deg] shadow-2xl rounded-2xl overflow-hidden border border-white/10 bg-[#0a0d14]">
+                {/* Chat Header */}
+                <div className="flex items-center justify-between px-5 py-4 border-b border-white/10 bg-white/5">
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-lg bg-yellow-500/20 border border-yellow-500/40 flex items-center justify-center font-bold text-yellow-500 text-xs">IB</div>
+                    <span className="font-semibold text-sm">IA de Mercado</span>
+                  </div>
+                  <div className="flex items-center gap-2 text-xs text-zinc-400">
+                    <span className="w-2 h-2 rounded-full bg-green-500"></span> Online
+                  </div>
                 </div>
-                <div style={{ fontSize: "9px", color: C.dimmed, letterSpacing: "0.03em", lineHeight: 1 }}>
-                  {col.bot}
+                
+                {/* Chat Body */}
+                <div className="p-5 space-y-6 bg-gradient-to-b from-[#0a0d14] to-[#121826]">
+                  {/* User message */}
+                  <div className="flex justify-end">
+                    <div className="bg-white/10 border border-white/5 rounded-2xl rounded-tr-none px-4 py-3 text-sm max-w-[85%]">
+                      Quais os principais países importadores do mundo?
+                    </div>
+                  </div>
+                  
+                  {/* AI message */}
+                  <div className="flex justify-start">
+                    <div className="bg-gradient-to-br from-white/5 to-transparent border border-white/10 rounded-2xl rounded-tl-none px-5 py-4 text-sm max-w-[90%] shadow-lg">
+                      <p className="mb-4 text-zinc-200">Os principais países importadores de vinhos em 2024 foram:</p>
+                      <div className="space-y-3 mb-4">
+                        {[
+                          { n: "1", f: "US", t: "Estados Unidos" },
+                          { n: "2", f: "DE", t: "Alemanha" },
+                          { n: "3", f: "GB", t: "Reino Unido" },
+                          { n: "4", f: "CN", t: "China" },
+                          { n: "5", f: "CA", t: "Canadá" }
+                        ].map((r) => (
+                          <div key={r.n} className="flex items-center gap-3">
+                            <span className="text-yellow-500 font-bold w-4">{r.n}</span>
+                            <span className="inline-flex min-w-7 justify-center rounded border border-white/10 bg-white/5 px-1 py-0.5 text-[10px] font-bold text-zinc-400">{r.f}</span>
+                            <span className="font-medium">{r.t}</span>
+                          </div>
+                        ))}
+                      </div>
+                      
+                      {/* Faux Chart */}
+                      <div className="flex items-end gap-1.5 h-16 mt-6 opacity-80">
+                        {[40, 55, 30, 45, 70, 60, 85, 100, 90, 75, 50, 65].map((h, i) => (
+                          <div key={i} className="flex-1 bg-gradient-to-t from-yellow-500 to-yellow-300 rounded-t-sm" style={{ height: `${h}%` }}></div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                
+                {/* Chat Input */}
+                <div className="p-4 border-t border-white/10 bg-[#0a0d14]">
+                  <div className="flex items-center bg-white/5 border border-white/10 rounded-full px-4 py-2">
+                    <span className="text-zinc-500 text-sm flex-1">Faça sua pergunta sobre o mercado...</span>
+                    <div className="w-8 h-8 rounded-full bg-yellow-500 flex items-center justify-center text-black">
+                      <Send className="w-4 h-4 ml-[-2px]" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+              
+              {/* Decorative glows */}
+              <div className="absolute -top-10 -right-10 w-32 h-32 bg-yellow-500/20 blur-[50px] rounded-full z-0 pointer-events-none"></div>
+              <div className="absolute -bottom-10 -left-10 w-40 h-40 bg-blue-500/20 blur-[60px] rounded-full z-0 pointer-events-none"></div>
+            </div>
+          </div>
+          
+          {/* Questions Callout */}
+          <div className="mt-20 border-t border-white/10 pt-16">
+            <h3 className="text-yellow-500 text-xl font-bold mb-8 text-center md:text-left">Perguntas que você poderá fazer no lançamento:</h3>
+            <div className="grid md:grid-cols-3 gap-6">
+              {[
+                { icon: <Database className="w-6 h-6 text-yellow-500" />, q: "Quais os principais países importadores do mundo?" },
+                { icon: <TrendingUp className="w-6 h-6 text-yellow-500" />, q: "Qual a evolução das importações da China 2024 x 2025?" },
+                { icon: <BarChart3 className="w-6 h-6 text-yellow-500" />, q: "Qual a posição do Brasil em volume e valor no ranking global?" }
+              ].map((item, i) => (
+                <div key={i} className="bg-white/5 border border-white/10 rounded-xl p-5 flex items-start gap-4 hover:bg-white/10 transition-colors cursor-pointer group">
+                  <div className="mt-1">{item.icon}</div>
+                  <p className="text-sm font-medium text-zinc-200 group-hover:text-white transition-colors leading-relaxed">{item.q}</p>
+                  <ChevronRight className="w-4 h-4 text-zinc-500 ml-auto mt-1 shrink-0" />
+                </div>
+              ))}
+            </div>
+          </div>
+        </Container>
+      </Section>
+
+      {/* ================= O QUE VOCÊ VAI DESCOBRIR ================= */}
+      <Section className="bg-[#f0ece1] text-black py-20 md:py-32">
+        <Container>
+          <div className="text-center mb-16">
+            <h2 className="text-4xl md:text-5xl font-black font-[Barlow\ Condensed] uppercase tracking-wide mb-4">
+              O que você vai <span className="text-amber-600 underline decoration-amber-600/30 underline-offset-4">descobrir</span> no lançamento
+            </h2>
+            <p className="text-lg text-zinc-700 max-w-2xl mx-auto">
+              Um evento pensado para mostrar, na prática, como o IBHub vai conectar e impulsionar o mercado de vinhos.
+            </p>
+          </div>
+          
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6">
+            {[
+              { num: "01", title: "O NOVO IBHUB", desc: "Conheça a plataforma e suas experiências da plataforma.", img: "card-1.jpg" },
+              { num: "02", title: "CONEXÕES", desc: "Pessoas e empresas em um único ambiente.", img: "card-2.jpg" },
+              { num: "03", title: "IA DE MERCADO", desc: "Veja a inteligência de dados sendo aplicada ao vinho.", img: "card-3.jpg" },
+              { num: "04", title: "MERCADO GLOBAL", desc: "Descubra novas formas de acessar informações e oportunidades.", img: "card-4.jpg" },
+              { num: "05", title: "ANÚNCIO ESPECIAL", desc: "Uma novidade que vai mover o início dessa nova fase.", img: "card-5.jpg" },
+            ].map((card, i) => (
+              <div key={i} className="bg-black text-white rounded-2xl overflow-hidden shadow-2xl flex flex-col group hover:-translate-y-2 transition-transform duration-300">
+                <div className="h-40 overflow-hidden relative">
+                  <div className="absolute inset-0 bg-black/20 group-hover:bg-transparent transition-colors z-10"></div>
+                  <img src={`${BASE}${card.img}`} alt={card.title} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
+                </div>
+                <div className="p-6 flex-1 flex flex-col">
+                  <div className="flex items-center gap-3 mb-3">
+                    <span className="text-yellow-500 font-black text-3xl font-[Barlow\ Condensed] leading-none">{card.num}</span>
+                    <h3 className="font-bold text-sm uppercase tracking-wider">{card.title}</h3>
+                  </div>
+                  <p className="text-sm text-zinc-400 leading-relaxed">{card.desc}</p>
                 </div>
               </div>
             ))}
           </div>
-        </div>
+        </Container>
+      </Section>
 
-        {/* RIGHT — wine image (desktop only) */}
-        {!isMobile && (
-          <div style={{ position: "relative", overflow: "hidden", background: "#06080a" }}>
-            <img
-              src={`${BASE}hero-wine2.png`}
-              alt="Taça de vinho"
-              style={{
-                width: "100%", height: "100%",
-                objectFit: "cover", objectPosition: "62% center",
-                display: "block",
-                filter: "brightness(0.88) contrast(1.06)",
-              }}
-            />
-            <div style={{
-              position: "absolute", inset: 0,
-              background: "linear-gradient(90deg, #0c0d0f 0%, rgba(12,13,15,0.92) 8%, rgba(12,13,15,0.6) 20%, rgba(12,13,15,0.2) 38%, transparent 58%)",
-            }} />
-            <div style={{
-              position: "absolute", inset: 0,
-              background: "linear-gradient(270deg, #0c0d0f 0%, rgba(12,13,15,0.5) 8%, transparent 22%)",
-            }} />
-            <div style={{
-              position: "absolute", inset: 0,
-              background: "linear-gradient(180deg, transparent 60%, rgba(12,13,15,0.65) 100%)",
-            }} />
-          </div>
-        )}
-
-        {/* ▼ Scroll-down indicator — tells users there's more below */}
-        <a
-          href="#inscricao"
-          aria-label="Rolar para a próxima seção"
-          onClick={e => { e.preventDefault(); document.getElementById("inscricao")?.scrollIntoView({ behavior: "smooth" }); }}
-          style={{
-            position: "absolute",
-            left: isMobile ? "50%" : "46%",
-            right: "auto",
-            bottom: isMobile ? "22px" : "88px",
-            transform: isMobile ? "translateX(-50%)" : "none",
-            display: "inline-flex",
-            flexDirection: "column",
-            alignItems: "center",
-            gap: "6px",
-            color: C.gold,
-            textDecoration: "none",
-            zIndex: 3,
-            padding: "6px 14px",
-            cursor: "pointer",
-          }}
-        >
-          <span style={{
-            fontSize: "10px",
-            fontWeight: 700,
-            letterSpacing: "0.18em",
-            textTransform: "uppercase",
-            color: C.gold,
-            textShadow: "0 1px 8px rgba(0,0,0,0.6)",
-          }}>
-            Veja mais
-          </span>
-          <span className="ibhub-scroll-arrow" style={{
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            width: "34px",
-            height: "34px",
-            borderRadius: "50%",
-            background: "rgba(201,168,76,0.10)",
-            border: "1px solid rgba(201,168,76,0.45)",
-            boxShadow: "0 0 14px rgba(201,168,76,0.18)",
-          }}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="6 9 12 15 18 9" />
-            </svg>
-          </span>
-        </a>
-      </section>
-
-      {/* ═══ PARTICIPE + FORM ═══ */}
-      <section id="inscricao" style={{
-        display: "grid",
-        gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr",
-        borderTop: "1px solid rgba(201,168,76,0.15)",
-        background: `radial-gradient(ellipse 70% 80% at 25% 50%, rgba(201,168,76,0.05) 0%, transparent 65%), #0c0d0f`,
-        alignItems: "center",
-        position: "relative",
+      {/* ================= PÚBLICOS ================= */}
+      <Section className="bg-[#05070a] py-20 md:py-24 border-b border-white/5 relative overflow-hidden" style={{
+        backgroundImage: `radial-gradient(ellipse at bottom, rgba(234,179,8,0.15) 0%, transparent 60%)`
       }}>
-        {/* LEFT — ebook pitch */}
-        <div style={{
-          padding: isMobile ? "40px 24px 32px" : "56px 44px 56px 56px",
-          display: "flex", flexDirection: "column", justifyContent: "center",
-        }}>
-          <h2 style={{
-            fontFamily: "'Barlow Condensed', sans-serif",
-            fontWeight: 900, fontSize: isMobile ? "28px" : "38px",
-            textTransform: "uppercase",
-            letterSpacing: "0.02em", lineHeight: 1.1,
-            marginBottom: isMobile ? "28px" : "40px",
-            marginLeft: isMobile ? "0" : "45px",
-            textAlign: isMobile ? "center" : "left",
-          }}>
-            PARTICIPE E RECEBA<br />
-            <span style={{ color: C.gold }}>O MATERIAL PREPARATÓRIO</span>
+        <div className="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-yellow-500 to-transparent opacity-50"></div>
+        <Container className="relative z-10">
+          <h2 className="text-2xl md:text-4xl text-center font-medium mb-16 text-zinc-200">
+            Se você faz parte do mercado de vinhos,<br/>
+            <span className="text-yellow-500 font-bold">este lançamento é para você.</span>
           </h2>
-
-          <div style={{
-            display: "flex",
-            flexDirection: isMobile ? "column" : "row",
-            alignItems: isMobile ? "center" : "center",
-            gap: isMobile ? "24px" : "36px",
-          }}>
-            <div style={{ perspective: "900px", flexShrink: 0 }}>
-              <div style={{ position: "relative", display: "inline-block" }}>
-                <div style={{
-                  position: "absolute", inset: "-30px -20px",
-                  background: "radial-gradient(ellipse at 50% 65%, rgba(201,168,76,0.28) 0%, transparent 65%)",
-                  filter: "blur(24px)", zIndex: 0,
-                }} />
-                <img
-                  src={`${BASE}ebook-parte1.png`}
-                  alt="Os Últimos 10 Anos do Mercado de Vinhos — Parte 1"
-                  style={{
-                    width: isMobile ? "150px" : "200px",
-                    display: "block", position: "relative", zIndex: 1,
-                    transform: "rotateY(-12deg) rotateX(3deg)",
-                    transformOrigin: "center center",
-                    filter: "drop-shadow(24px 36px 64px rgba(0,0,0,1))",
-                  }}
-                />
-              </div>
-            </div>
-
-            <div style={{ fontSize: "15px", color: C.muted, lineHeight: 1.8, flex: 1 }}>
-              <p style={{ margin: "0 0 12px" }}>
-                Ao se inscrever, você recebe a{" "}
-                <strong style={{ color: C.white, fontWeight: 600 }}>Parte 1 do Raio-X do Mercado de Vinhos 2026</strong>.
-              </p>
-              <p style={{ margin: "0 0 16px" }}>
-                Um material estratégico com a base da nossa leitura de mercado.
-              </p>
-              <div style={{
-                borderLeft: `3px solid ${C.gold}`,
-                background: "rgba(201,168,76,0.04)",
-                borderRadius: "0 8px 8px 0",
-                padding: "14px 16px",
-              }}>
-                <p style={{ margin: 0, fontWeight: 700, color: C.white, fontSize: "15px", lineHeight: 1.7 }}>
-                  Mas o mais importante não está nele.<br />
-                  <span style={{ fontWeight: 400, color: C.muted }}>A aplicação prática será revelada no encontro.</span>
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* RIGHT — card de inscrição */}
-        <div style={{
-          padding: isMobile ? "8px 24px 48px" : "48px 56px 48px 32px",
-          display: "flex", alignItems: "center", justifyContent: "center",
-        }}>
-          <div style={{
-            position: "relative",
-            width: "100%", maxWidth: "440px",
-            background: "linear-gradient(160deg, #161a24 0%, #111318 100%)",
-            border: "1.5px solid rgba(201,168,76,0.5)",
-            borderRadius: "18px",
-            padding: isMobile ? "32px 20px 24px" : "40px 36px 32px",
-            boxShadow: "0 0 0 1px rgba(201,168,76,0.08), 0 8px 48px rgba(0,0,0,0.6), 0 0 80px rgba(201,168,76,0.07)",
-          }}>
-            <div style={{
-              position: "absolute", top: 0, left: "15%", right: "15%", height: "3px",
-              background: `linear-gradient(90deg, transparent, ${C.gold}, ${C.goldL}, ${C.gold}, transparent)`,
-              borderRadius: "0 0 4px 4px",
-            }} />
-
-            <h3 style={{
-              fontFamily: "'Barlow Condensed', sans-serif",
-              fontWeight: 900, fontSize: "34px",
-              textTransform: "uppercase", letterSpacing: "0.04em",
-              color: C.white, marginBottom: "6px", textAlign: "center",
-            }}>
-              GARANTA SUA VAGA
-            </h3>
-            <p style={{ fontSize: "13px", color: C.muted, marginBottom: "24px", lineHeight: 1.6, textAlign: "center" }}>
-              Preencha seus dados para se inscrever<br />e receber o material preparatório.
-            </p>
-
-            <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-              {[
-                { ph: "Nome completo",               icon: <IconUser />,      type: "text",  req: true,  name: "name"    },
-                { ph: "E-mail",                       icon: <IconMail />,      type: "email", req: true,  name: "email"   },
-                { ph: "WhatsApp",                     icon: <IconPhone />,     type: "tel",   req: true,  name: "whatsapp"},
-                { ph: "Atuação / Empresa (opcional)", icon: <IconBriefcase />, type: "text",  req: false, name: "company" },
-              ].map((f, i) => (
-                <div key={i} style={{
-                  display: "flex", alignItems: "center", gap: "12px",
-                  background: "rgba(255,255,255,0.04)", border: `1px solid ${C.border}`,
-                  borderRadius: "10px", padding: "13px 16px",
-                  transition: "border-color 0.2s, background 0.2s",
-                }}>
-                  {f.icon}
-                  <input
-                    name={f.name}
-                    type={f.type}
-                    required={f.req}
-                    placeholder={f.ph}
-                    style={{
-                      flex: 1, background: "transparent", border: "none",
-                      fontSize: "14px", color: C.white, outline: "none",
-                    }}
-                    onFocus={e => {
-                      const p = e.target.parentElement as HTMLElement;
-                      p.style.borderColor = C.gold;
-                      p.style.background = "rgba(201,168,76,0.04)";
-                    }}
-                    onBlur={e => {
-                      const p = e.target.parentElement as HTMLElement;
-                      p.style.borderColor = C.border;
-                      p.style.background = "rgba(255,255,255,0.04)";
-                    }}
-                  />
+          
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-8 text-center">
+            {[
+              { icon: <Grape />, label: "Produtores e Vinícolas" },
+              { icon: <Truck />, label: "Importadores e Distribuidores" },
+              { icon: <Store />, label: "Atacadistas e Varejistas" },
+              { icon: <UserCheck />, label: "Profissionais e Consultores" },
+              { icon: <Landmark />, label: "Investidores e Empreendedores" },
+              { icon: <Wine />, label: "Entusiastas e Apreciadores" },
+            ].map((item, i) => (
+              <div key={i} className="flex flex-col items-center group cursor-default">
+                <div className="w-20 h-20 rounded-full border-2 border-yellow-500/40 flex items-center justify-center mb-4 text-yellow-500 group-hover:bg-yellow-500 group-hover:text-black transition-all duration-300 shadow-[0_0_15px_rgba(234,179,8,0.1)]">
+                  {React.cloneElement(item.icon as any, { className: "w-8 h-8" })}
                 </div>
-              ))}
-
-              <button
-                type="submit"
-                disabled={loading}
-                style={{
-                  marginTop: "16px",
-                  background: loading ? "#6a5018" : `linear-gradient(135deg, ${C.gold} 0%, ${C.goldL} 60%, ${C.gold} 100%)`,
-                  color: "#0a0800",
-                  border: "none", borderRadius: "12px",
-                  padding: "20px 16px",
-                  fontSize: "13px", fontWeight: 900,
-                  letterSpacing: "0.08em", textTransform: "uppercase",
-                  cursor: loading ? "not-allowed" : "pointer",
-                  textAlign: "center", lineHeight: 1.5,
-                  boxShadow: loading ? "none" : "0 4px 24px rgba(201,168,76,0.4), 0 0 0 1px rgba(201,168,76,0.2)",
-                  fontFamily: "'Inter', sans-serif",
-                  width: "100%",
-                }}
-              >
-                {loading ? "PROCESSANDO..." : <>QUERO PARTICIPAR E RECEBER<br />O MATERIAL PREPARATÓRIO</>}
-              </button>
-
-              {error && (
-                <p style={{ fontSize: "13px", color: "#e05252", textAlign: "center", margin: "4px 0 0", display: "flex", alignItems: "center", justifyContent: "center", gap: "6px" }}>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#e05252" strokeWidth="1.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-                  {error}
-                </p>
-              )}
-
-              <p style={{ fontSize: "12px", color: C.dimmed, textAlign: "center", display: "flex", alignItems: "center", justifyContent: "center", gap: "5px", marginTop: "12px" }}>
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={C.dimmed} strokeWidth="1.5"><rect x="5" y="11" width="14" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                Seus dados estão seguros conosco.
-              </p>
-            </form>
+                <span className="text-sm font-semibold text-zinc-300 px-2 leading-tight">{item.label}</span>
+              </div>
+            ))}
           </div>
-        </div>
-      </section>
+        </Container>
+      </Section>
 
-      {/* ═══ POR QUE PARTICIPAR? ═══ */}
-      <section style={{
-        background: `radial-gradient(ellipse 90% 60% at 50% 100%, rgba(201,168,76,0.06) 0%, transparent 70%), #0c0d0f`,
-        borderTop: "1px solid rgba(201,168,76,0.15)",
-        padding: isMobile ? "56px 20px 64px" : "80px 64px 96px",
-        position: "relative",
+      {/* ================= PARCEIROS ================= */}
+      <Section className="bg-[#faf9f6] border-b border-black/5 py-12 md:py-8">
+        <Container>
+          <div className="flex flex-col lg:flex-row items-center justify-between gap-8 lg:gap-16">
+            <div className="flex flex-col sm:flex-row items-center gap-6 border-b lg:border-b-0 lg:border-r border-black/10 pb-8 lg:pb-0 lg:pr-16 w-full lg:w-auto justify-center text-center sm:text-left">
+              <img src={`${BASE}idealbi-logo2-transparent.png`} alt="IDEAL.BI" className="h-10 opacity-90 invert" />
+              <p className="text-xs font-semibold text-zinc-600 leading-snug sm:border-l border-black/20 sm:pl-4 sm:py-1 max-w-[200px]">
+                Referência em inteligência de mercado para o setor
+              </p>
+            </div>
+            
+            <div className="text-center flex-1">
+              <p className="font-black text-xl mb-1 text-black">"Do dado à decisão."</p>
+              <p className="text-sm text-zinc-600">Agora levamos essa inteligência para um ecossistema completo de conexões e oportunidades.</p>
+            </div>
+            
+            <div className="flex flex-col items-center border-t lg:border-t-0 lg:border-l border-black/10 pt-8 lg:pt-0 lg:pl-16 w-full lg:w-auto">
+              <p className="text-xs font-bold text-zinc-500 uppercase tracking-wider mb-4">Apoiadores e parceiros</p>
+              <div className="flex items-center gap-8 opacity-80 grayscale hover:grayscale-0 transition-all">
+                <span className="font-black text-xl tracking-tighter text-blue-900">KDS</span>
+                <div className="flex flex-col items-center leading-none">
+                  <Wine className="mb-1 h-6 w-6 text-blue-800" />
+                  <span className="text-[10px] font-bold text-blue-800">ProWine</span>
+                </div>
+                <div className="w-12 h-12 rounded-full border-2 border-red-900 flex items-center justify-center text-red-900 font-bold text-[10px]">ABS</div>
+              </div>
+            </div>
+          </div>
+        </Container>
+      </Section>
+
+      {/* ================= FOOTER CTA FORM ================= */}
+      <Section id="inscricao" className="relative pb-10 min-h-[600px] flex items-center" style={{
+        backgroundImage: `linear-gradient(to bottom, rgba(5,7,10,0.8), rgba(5,7,10,1)), url(${BASE}bg-footer.jpg)`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
       }}>
-        <div style={{ textAlign: "center", marginBottom: isMobile ? "40px" : "64px" }}>
-          <p style={{
-            fontSize: "11px", letterSpacing: "0.25em", textTransform: "uppercase",
-            color: C.gold, fontWeight: 600, marginBottom: "16px",
-          }}>
-            BENEFÍCIOS EXCLUSIVOS
-          </p>
-          <h2 style={{
-            fontFamily: "'Barlow Condensed', sans-serif",
-            fontWeight: 900, fontSize: isMobile ? "28px" : "36px",
-            textTransform: "uppercase", letterSpacing: "0.12em",
-            color: C.white, marginBottom: "20px",
-          }}>
-            POR QUE PARTICIPAR?
-          </h2>
-          <div style={{ width: "56px", height: "2px", background: `linear-gradient(90deg, transparent, ${C.gold}, ${C.goldL}, transparent)`, margin: "0 auto" }} />
-        </div>
-
-        <div style={{
-          display: "grid",
-          gridTemplateColumns: isMobile ? "1fr 1fr" : "repeat(4, 1fr)",
-          gap: isMobile ? "14px" : "24px",
-          maxWidth: "1140px", margin: "0 auto",
-        }}>
-          {[
-            { icon: <IconTarget />, title: "Conteúdo prático e direto ao ponto",  body: "Nada de teoria. Só o que realmente importa para o seu negócio." },
-            { icon: <IconChart />,  title: "Baseado em dados e inteligência real", body: "Informação confiável para tomar decisões melhores." },
-            { icon: <IconGlobe />,  title: "Visão estratégica do mercado",         body: "Entenda o todo para agir melhor em cada detalhe." },
-            { icon: <IconUsers />,  title: "Comunidade que pensa à frente",        body: "Conecte-se com quem está construindo o futuro do vinho." },
-          ].map((item, i) => (
-            <div key={i} style={{
-              textAlign: "center",
-              background: "linear-gradient(160deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0.01) 100%)",
-              border: "1px solid rgba(201,168,76,0.18)",
-              borderRadius: "16px",
-              padding: isMobile ? "24px 14px 20px" : "36px 24px 32px",
-              position: "relative",
-              overflow: "hidden",
-            }}>
-              <div style={{
-                position: "absolute", top: 0, left: "20%", right: "20%", height: "1px",
-                background: "linear-gradient(90deg, transparent, rgba(201,168,76,0.5), transparent)",
-              }} />
-              <div style={{
-                width: isMobile ? "44px" : "56px", height: isMobile ? "44px" : "56px",
-                borderRadius: "14px",
-                border: "1px solid rgba(201,168,76,0.3)",
-                background: "linear-gradient(135deg, rgba(201,168,76,0.1) 0%, rgba(201,168,76,0.03) 100%)",
-                display: "flex", alignItems: "center", justifyContent: "center",
-                margin: "0 auto 16px",
-              }}>
-                {item.icon}
-              </div>
-              <div style={{ fontSize: isMobile ? "12px" : "14px", fontWeight: 700, color: C.white, lineHeight: 1.4, marginBottom: "10px" }}>
-                {item.title}
-              </div>
-              <div style={{ fontSize: isMobile ? "11px" : "12px", color: C.dimmed, lineHeight: 1.7 }}>
-                {item.body}
+        {/* The top gradient fade */}
+        <div className="absolute top-0 left-0 right-0 h-32 bg-gradient-to-b from-[#faf9f6] to-transparent"></div>
+        
+        <Container className="relative z-10 pt-20">
+          <div className="grid lg:grid-cols-2 gap-16 items-center">
+            
+            {/* Left Copy */}
+            <div className="text-left">
+              <p className="text-yellow-500 font-bold tracking-widest text-sm uppercase mb-4">Faça parte do início</p>
+              <h2 className="text-4xl md:text-5xl font-black font-[Barlow\ Condensed] uppercase tracking-wide leading-tight mb-6 drop-shadow-lg">
+                Garanta sua vaga no lançamento oficial do <span className="text-yellow-500">IBHub</span>
+              </h2>
+              <p className="text-xl text-zinc-300 mb-10 drop-shadow-md">
+                e acompanhe a nova fase do mercado de vinhos.
+              </p>
+              
+              <ul className="space-y-4 mb-12 drop-shadow-md">
+                {[
+                  "Participação gratuita e online",
+                  "Conteúdo exclusivo",
+                  "Certificado de participação"
+                ].map((item, i) => (
+                  <li key={i} className="flex items-center gap-3 text-lg font-medium">
+                    <CheckCircle2 className="w-6 h-6 text-yellow-500 shrink-0" />
+                    {item}
+                  </li>
+                ))}
+              </ul>
+              
+               <div className="inline-flex flex-col items-start gap-2 rounded-xl border border-yellow-500/20 bg-black/60 px-5 py-4 backdrop-blur-md shadow-[0_4px_20px_rgba(0,0,0,0.5)]">
+                 <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-yellow-500">O grande dia está chegando</p>
+                 <div className="flex items-center gap-3">
+                   <Calendar className="h-6 w-6 text-yellow-500" />
+                   <div>
+                     <div className="font-[Barlow\ Condensed] text-2xl font-black uppercase text-white">01 de outubro de 2026</div>
+                     <div className="text-xs text-zinc-400">Online e gratuito · acesso enviado por e-mail</div>
+                   </div>
+                 </div>
               </div>
             </div>
-          ))}
-        </div>
-      </section>
+            
+            {/* Right Form */}
+            <div className="bg-[#0b0f16]/95 backdrop-blur-xl border border-white/10 rounded-2xl p-6 sm:p-10 shadow-2xl relative">
+              {/* Form subtle glow */}
+              <div className="absolute -top-px left-10 right-10 h-px bg-gradient-to-r from-transparent via-yellow-500/50 to-transparent"></div>
+              
+              <h3 className="text-2xl font-black text-center mb-8 uppercase tracking-wide font-[Barlow\ Condensed]">Inscreva-se Gratuitamente</h3>
+              
+              <form onSubmit={submit} className="space-y-5">
+                <div className="space-y-5">
+                  <div>
+                    <label className="block text-xs font-semibold text-zinc-400 mb-1.5 ml-1">Nome completo <span className="text-red-500">*</span></label>
+                    <input
+                      name="name"
+                      type="text"
+                      required
+                      autoComplete="name"
+                      placeholder="Seu nome completo"
+                      data-testid="input-name"
+                      className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-3 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 transition-all"
+                    />
+                  </div>
+                  
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <div>
+                      <label className="block text-xs font-semibold text-zinc-400 mb-1.5 ml-1">E-mail <span className="text-red-500">*</span></label>
+                      <input
+                        name="email"
+                        type="email"
+                        required
+                         autoComplete="email"
+                        placeholder="seu@email.com"
+                        data-testid="input-email"
+                        className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-3 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 transition-all"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-zinc-400 mb-1.5 ml-1">WhatsApp <span className="text-red-500">*</span></label>
+                      <input
+                        name="whatsapp"
+                        type="tel"
+                        required
+                         autoComplete="tel"
+                         inputMode="tel"
+                        placeholder="(11) 99999-9999"
+                        data-testid="input-whatsapp"
+                        className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-3 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 transition-all"
+                      />
+                    </div>
+                  </div>
+                  
+                  <div>
+                    <label className="block text-xs font-semibold text-zinc-400 mb-1.5 ml-1">Empresa</label>
+                    <input
+                      name="company"
+                      type="text"
+                      placeholder="Nome da empresa (opcional)"
+                      autoComplete="organization"
+                      data-testid="input-company"
+                      className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-3 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 transition-all"
+                    />
+                  </div>
+                </div>
 
-      {/* ═══ FOOTER ═══ */}
-      <footer style={{ textAlign: "center", padding: isMobile ? "32px 20px" : "36px 32px", background: "#0c0d0f", borderTop: "1px solid rgba(201,168,76,0.15)" }}>
-        <p style={{ fontSize: "13px", fontWeight: 700, letterSpacing: "0.12em", textTransform: "uppercase", color: C.dimmed, margin: "0 0 8px" }}>
-          VAGAS LIMITADAS. GARANTA SUA PARTICIPAÇÃO.
-        </p>
-        <p style={{ fontSize: "12px", color: C.dimmed, margin: "0 0 20px" }}>
-          Dúvidas?{" "}
-          <a href="mailto:atendimento@idealbi.com.br" style={{ color: C.gold, textDecoration: "none" }}>
-            atendimento@idealbi.com.br
-          </a>
-        </p>
-        <div style={{ display: "flex", justifyContent: "center" }}>
-          <a
-            href="https://apps.apple.com/br/app/ibhub-a-rede-do-vinho/id6764379485"
-            target="_blank"
-            rel="noopener noreferrer"
-            style={{
-              display: "inline-flex", alignItems: "center", gap: "10px",
-              background: "#000",
-              border: "1px solid rgba(255,255,255,0.15)",
-              borderRadius: "10px",
-              padding: "9px 16px",
-              textDecoration: "none",
-              boxShadow: "0 2px 12px rgba(0,0,0,0.5)",
-            }}
-          >
-            <svg width="20" height="20" viewBox="0 0 814 1000" fill="white"><path d="M788.1 340.9c-5.8 4.5-108.2 62.2-108.2 190.5 0 148.4 130.3 200.9 134.2 202.2-.6 3.2-20.7 71.9-68.7 141.9-42.8 61.6-87.5 123.1-155.5 123.1s-85.5-39.5-164-39.5c-76 0-103.7 40.8-165.9 40.8s-105-42.8-169.4-116.4C112 375.5 64.5 318 64.5 177.7c0-117.1 39.5-178.8 93-228.6 43.8-40.4 117.6-73.3 190.5-73.3 73.4 0 137.3 35.5 183.8 35.5 45.1 0 123.8-38.1 212.1-38.1zm-164.8-203.8c19.5-30.4 31.1-67 31.1-107.4 0-5.8-.6-11.6-1.3-16.1-33.4 2.6-73.1 22.1-97.9 51.4C535.5 88.4 521.2 126 521.2 162.6c0 6.4.6 12.9 1.3 16.1 3.2.6 7.7 1.3 12.3 1.3 28.5 0 65.7-17 89.5-42.9z"/></svg>
-            <div style={{ display: "flex", flexDirection: "column", lineHeight: 1.2, textAlign: "left" }}>
-              <span style={{ fontSize: "9px", color: "rgba(255,255,255,0.6)", letterSpacing: "0.06em", textTransform: "uppercase" }}>Disponível na</span>
-              <span style={{ fontSize: "16px", color: "#fff", fontWeight: 600, letterSpacing: "-0.3px" }}>App Store</span>
+                <div className="pt-4">
+                  <Button type="submit" disabled={loading} className="w-full py-5 text-sm md:text-base" data-testid="button-submit">
+                    {loading ? "Processando..." : (
+                      <>
+                        <Lock className="w-4 h-4 mr-1" /> GARANTIR MINHA VAGA <ChevronRight className="w-5 h-5 ml-1" />
+                      </>
+                    )}
+                  </Button>
+                </div>
+                
+                {error && (
+                  <p className="text-sm text-red-400 text-center flex items-center justify-center gap-2 mt-4 bg-red-500/10 py-2 rounded-lg border border-red-500/20" data-testid="text-error">
+                    <CheckCircle2 className="w-4 h-4" /> {error}
+                  </p>
+                )}
+                
+                <p className="text-xs text-zinc-500 text-center mt-6">
+                  Vagas limitadas. Não fique de fora.
+                </p>
+              </form>
             </div>
-          </a>
-        </div>
+            
+          </div>
+        </Container>
+      </Section>
+
+      {/* ================= TRUE FOOTER ================= */}
+      <footer className="bg-black border-t border-white/5 py-8">
+        <Container>
+          <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+            <div className="flex items-center gap-6">
+              <img src={`${BASE}ibhub-logo-white-transparent.png`} alt="IBHub" className="h-6" onError={(e) => { e.currentTarget.style.display='none'; }} />
+              <div className="text-[10px] text-zinc-500 font-medium uppercase tracking-wider leading-relaxed border-l border-white/10 pl-6">
+                Conectado ao mercado de vinhos<br/>
+                com inteligência de mercado Ideal.BI<br/>
+                <span className="text-zinc-600 capitalize text-[9px] mt-1 block">© 2026 IBHub. Todos os direitos reservados.</span>
+              </div>
+            </div>
+            
+            <div className="flex items-center gap-4">
+              <div className="w-10 h-10 rounded-full border border-white/10 flex items-center justify-center text-zinc-400 hover:bg-white/5 hover:text-white transition-colors cursor-pointer text-xs font-bold font-serif">
+                in
+              </div>
+              <div className="w-10 h-10 rounded-full border border-white/10 flex items-center justify-center text-zinc-400 hover:bg-white/5 hover:text-white transition-colors cursor-pointer text-xs font-bold font-serif">
+                ig
+              </div>
+              <div className="w-10 h-10 rounded-full border border-white/10 flex items-center justify-center text-zinc-400 hover:bg-white/5 hover:text-white transition-colors cursor-pointer text-xs font-bold font-serif">
+                yt
+              </div>
+              <div className="px-4 py-2 rounded-full border border-white/10 text-xs font-medium text-zinc-400 flex items-center gap-2 ml-4">
+                <Globe className="w-3 h-3 text-yellow-500" /> Evento 100% online
+              </div>
+            </div>
+          </div>
+        </Container>
       </footer>
     </div>
   );
