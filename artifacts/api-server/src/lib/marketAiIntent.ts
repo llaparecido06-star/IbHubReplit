@@ -1521,6 +1521,7 @@ export function inferBrasilImportsNamedBusinessAnalysisIntent(
     ano_fim: years.length > 1 ? Math.max(...years) : null,
     comparison_years: years.length > 1 ? [...new Set(years)].sort() : undefined,
     top_n: isDetailRequest ? 1 : 15,
+    single_value: isDetailRequest,
     confidence: 1,
     ambiguities: [],
     unsupported_filters: [],
@@ -2497,6 +2498,7 @@ export function resumeBrasilImportsImportExportClarification(
     filters: [{ dim: "produtor", val: entity.toLocaleUpperCase("pt-BR") }],
     rank_by: "value",
     top_n: 1,
+    single_value: true,
     confidence: 1,
     ambiguities: [],
     unsupported_filters: [],
@@ -2505,6 +2507,34 @@ export function resumeBrasilImportsImportExportClarification(
     clear_filters: true,
     clear_period: false,
   };
+}
+
+export function resumeBrasilImportsNamedBusinessConfirmation(
+  history: Array<{ role?: string; content?: unknown }>,
+  question: string,
+): RawMarketQueryIntent | null {
+  const normalizedReply = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[?.!,;:]+$/g, "")
+    .trim();
+  const confirms =
+    /^(?:sim|ta|esta|tudo)\s*(?:correto|certo)?(?:\s*,?\s*pode\s+(?:mandar|continuar|consultar))?$/.test(normalizedReply)
+    || /^pode\s+(?:mandar|continuar|consultar)$/.test(normalizedReply);
+  if (!confirms) return null;
+
+  for (const message of [...history].reverse()) {
+    if (message.role !== "user" || typeof message.content !== "string") continue;
+    const intent = inferBrasilImportsNamedBusinessAnalysisIntent(message.content);
+    if (!intent?.single_value) continue;
+    return {
+      ...intent,
+      follow_up: true,
+      clear_filters: true,
+    };
+  }
+  return null;
 }
 
 /**

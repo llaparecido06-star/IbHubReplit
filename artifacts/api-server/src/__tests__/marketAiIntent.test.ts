@@ -20,6 +20,7 @@ import {
   inferBrasilImportsAmbiguousPortfolioIntent,
   preservePendingBusinessEntityClarification,
   resumeBrasilImportsImportExportClarification,
+  resumeBrasilImportsNamedBusinessConfirmation,
   inferBrasilImportsSingleGeographyMetricIntent,
   normalizeMarketProductSelection,
   inferBrasilImportsKnownLabelDistributorIntent,
@@ -128,14 +129,27 @@ describe("Brasil Importação recent-session corrections", () => {
   });
 
   it("treats a detailed import-market exporter as a producer over time", () => {
-    expect(inferBrasilImportsNamedBusinessAnalysisIntent(
+    const intent = inferBrasilImportsNamedBusinessAnalysisIntent(
       "Detalhe o exportador Conha y toro nos últimos anos",
-    )).toMatchObject({
+    );
+    expect(intent).toMatchObject({
       action: "ranking",
       dimension: "produtor",
       dimensions: ["produtor"],
       filters: [{ dim: "produtor", val: "CONHA Y TORO" }],
       top_n: 1,
+      single_value: true,
+    });
+    expect(validateMarketQueryIntent(
+      intent!,
+      "market_brasil_imports",
+    )).toMatchObject({
+      status: "ready",
+      intent: {
+        dimension: "produtor",
+        filters: [{ dim: "produtor", val: "CONHA Y TORO" }],
+        single_value: true,
+      },
     });
   });
 
@@ -2261,6 +2275,19 @@ describe("validateMarketQueryIntent", () => {
   it("does not guess when the reply rejects or changes the pending ambiguity", () => {
     const priorReply = "A consulta não é clara se você deseja informações sobre as importações ou exportações de Concha y Toro. Por favor, especifique.";
     expect(resumeBrasilImportsImportExportClarification(priorReply, "não, quero outra empresa")).toBeNull();
+  });
+
+  it("recovers a detailed producer request after a circular-warning session", () => {
+    expect(resumeBrasilImportsNamedBusinessConfirmation([
+      { role: "user", content: "Detalhe o produtor Concha y toro nos ultimos anos" },
+      { role: "assistant", content: "Essa busca mistura o nome procurado com o tipo de informação solicitado." },
+    ], "Sim")).toMatchObject({
+      action: "ranking",
+      dimension: "produtor",
+      filters: [{ dim: "produtor", val: "CONCHA Y TORO" }],
+      single_value: true,
+      follow_up: true,
+    });
   });
 
   it("keeps the portfolio scope when a follow-up changes only the metric", () => {

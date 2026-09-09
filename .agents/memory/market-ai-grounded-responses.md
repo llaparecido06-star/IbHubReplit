@@ -140,3 +140,14 @@ tratados como perguntas novas sem contexto.
 **How to apply:** reconheça a pergunta de esclarecimento anterior, preserve sua
 entidade e resolva respostas afirmativas pela base ativa; rejeições ou mudanças
 de entidade continuam exigindo interpretação explícita.
+
+Detalhar uma entidade é uma exceção legítima à proteção contra ranking circular:
+a dimensão e o filtro podem ser iguais somente quando a intenção declara
+explicitamente uma consulta de valor único.
+
+**Why:** `produtor` ranqueado com filtro `produtor=CONCHA Y TORO` foi bloqueado
+como circular, embora fosse o recorte exato pedido pelo usuário.
+
+**How to apply:** marque detalhes individuais como `single_value`; mantenha o
+bloqueio circular para rankings comuns e recupere confirmações pelo último pedido
+individual válido do histórico.
