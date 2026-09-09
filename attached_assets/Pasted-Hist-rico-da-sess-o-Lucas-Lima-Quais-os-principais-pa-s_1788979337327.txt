@@ -1,0 +1,332 @@
+Histórico da sessão
+Lucas Lima · Quais os principais países de origem por market share?
+✕
+Usuário
+Lucas Lima
+E-mail
+lucasla925@gmail.com
+Plano ativo
+Executivo
+Créditos gastos
+2
+Créditos restantes
+78 de 80
+Base
+Brasil
+Direção
+Importação
+Atualizada
+09/09/2026, 15:40
+Lucas Lima · 09/09/2026, 15:40
+Quais os principais países de origem por market share?
+IA de Mercado · 09/09/2026, 15:40
+🔎 Entendimento validado: ranking de país de origem.
+
+## 1. pais_origem
+
+pais_origem — participação do faturamento (valor FOB):
+
+Denominador: total do faturamento (valor FOB) no recorte consultado.
+
+1. CHILE — 39.3% do faturamento (valor FOB) | US$ 24.90/C9L
+
+2. ARGENTINA — 18.2% do faturamento (valor FOB) | US$ 32.00/C9L
+
+3. PORTUGAL — 15.4% do faturamento (valor FOB) | US$ 27.10/C9L
+
+4. FRANCA — 10.3% do faturamento (valor FOB) | US$ 78.20/C9L
+
+5. ITALIA — 8.4% do faturamento (valor FOB) | US$ 38.70/C9L
+
+6. ESPANHA — 5.1% do faturamento (valor FOB) | US$ 27.40/C9L
+
+7. URUGUAI — 1.6% do faturamento (valor FOB) | US$ 30.30/C9L
+
+8. ESTADOS UNIDOS — 0.4% do faturamento (valor FOB) | US$ 83.80/C9L
+
+9. AFRICA DO SUL — 0.4% do faturamento (valor FOB) | US$ 30.80/C9L
+
+10. AUSTRALIA — 0.3% do faturamento (valor FOB) | US$ 30.30/C9L
+
+11. ALEMANHA — 0.2% do faturamento (valor FOB) | US$ 47.20/C9L
+
+12. NOVA ZELANDIA — 0.1% do faturamento (valor FOB) | US$ 62.90/C9L
+
+13. HUNGRIA — 0.0% do faturamento (valor FOB) | US$ 65.10/C9L
+
+14. ISRAEL — 0.0% do faturamento (valor FOB) | US$ 74.10/C9L
+
+15. GRECIA — 0.0% do faturamento (valor FOB) | US$ 37.10/C9L
+
+Lucas Lima · 09/09/2026, 15:40
+Como evoluiu o preço médio US$/C9L nos últimos anos?
+IA de Mercado · 09/09/2026, 15:40
+🔎 Entendimento validado: análise de crescimento e variação de market share, preservando o recorte e os anos anteriores.
+
+## pais_origem
+
+Evolução anual por pais_origem (2024–2026):
+
+2024 (preço médio geral: US$ 29.3/cx9L):
+
+• Valor FOB: US$ 518M
+
+• Volume: 18M C9L
+
+Denominador do share: faturamento total (valor FOB) no recorte e período acima.
+
+• CHILE: 39.3% share, preço médio US$ 25.0/cx9L
+
+• ARGENTINA: 18.9% share, preço médio US$ 32.3/cx9L
+
+• PORTUGAL: 15.6% share, preço médio US$ 26.4/cx9L
+
+• FRANCA: 9.8% share, preço médio US$ 74.8/cx9L
+
+• ITALIA: 8.1% share, preço médio US$ 34.9/cx9L
+
+• ESPANHA: 5.0% share, preço médio US$ 24.8/cx9L
+
+• URUGUAI: 1.9% share, preço médio US$ 29.9/cx9L
+
+• AFRICA DO SUL: 0.4% share, preço médio US$ 29.0/cx9L
+
+• ESTADOS UNIDOS: 0.4% share, preço médio US$ 67.2/cx9L
+
+• AUSTRALIA: 0.2% share, preço médio US$ 28.2/cx9L
+
+• ALEMANHA: 0.2% share, preço médio US$ 55.6/cx9L
+
+• NOVA ZELANDIA: 0.1% share, preço médio US$ 91.0/cx9L
+
+• HUNGRIA: 0.1% share, preço médio US$ 67.2/cx9L
+
+• MOLDAVIA: 0.0% share, preço médio US$ 27.7/cx9L
+
+• GRECIA: 0.0% share, preço médio US$ 36.8/cx9L
+
+2025 (preço médio geral: US$ 30.0/cx9L):
+
+• Valor FOB: US$ 551M
+
+• Volume: 18M C9L
+
+Denominador do share: faturamento total (valor FOB) no recorte e período acima.
+
+• CHILE: 39.2% share, preço médio US$ 24.7/cx9L
+
+• ARGENTINA: 18.2% share, preço médio US$ 32.3/cx9L
+
+• PORTUGAL: 15.1% share, preço médio US$ 27.1/cx9L
+
+• FRANCA: 10.4% share, preço médio US$ 77.3/cx9L
+
+• ITALIA: 8.6% share, preço médio US$ 40.1/cx9L
+
+• ESPANHA: 5.6% share, preço médio US$ 28.7/cx9L
+
+• URUGUAI: 1.4% share, preço médio US$ 30.5/cx9L
+
+• ESTADOS UNIDOS: 0.4% share, preço médio US$ 84.4/cx9L
+
+• AFRICA DO SUL: 0.3% share, preço médio US$ 31.9/cx9L
+
+• AUSTRALIA: 0.2% share, preço médio US$ 35.1/cx9L
+
+• ALEMANHA: 0.1% share, preço médio US$ 44.1/cx9L
+
+• NOVA ZELANDIA: 0.1% share, preço médio US$ 49.0/cx9L
+
+• ISRAEL: 0.0% share, preço médio US$ 83.2/cx9L
+
+• HUNGRIA: 0.0% share, preço médio US$ 64.8/cx9L
+
+• AUSTRIA: 0.0% share, preço médio US$ 51.6/cx9L
+
+2026 (até Jun; parcial) (preço médio geral: US$ 30.8/cx9L):
+
+• Valor FOB: US$ 272M
+
+• Volume: 8.8M C9L
+
+Denominador do share: faturamento total (valor FOB) no recorte e período acima.
+
+• CHILE: 39.7% share, preço médio US$ 25.1/cx9L
+
+• ARGENTINA: 17.1% share, preço médio US$ 30.7/cx9L
+
+• PORTUGAL: 15.8% share, preço médio US$ 28.5/cx9L
+
+• FRANCA: 10.9% share, preço médio US$ 86.9/cx9L
+
+• ITALIA: 8.8% share, preço médio US$ 44.2/cx9L
+
+• ESPANHA: 4.4% share, preço médio US$ 30.5/cx9L
+
+• URUGUAI: 1.4% share, preço médio US$ 31.0/cx9L
+
+• ESTADOS UNIDOS: 0.6% share, preço médio US$ 116.6/cx9L
+
+• ALEMANHA: 0.3% share, preço médio US$ 43.7/cx9L
+
+• AFRICA DO SUL: 0.3% share, preço médio US$ 33.9/cx9L
+
+• AUSTRALIA: 0.3% share, preço médio US$ 27.2/cx9L
+
+• NOVA ZELANDIA: 0.1% share, preço médio US$ 69.3/cx9L
+
+• AUSTRIA: 0.0% share, preço médio US$ 80.7/cx9L
+
+• ISRAEL: 0.0% share, preço médio US$ 93.8/cx9L
+
+• MOLDAVIA: 0.0% share, preço médio US$ 31.0/cx9L
+
+Base comparável para 2025 × 2026 (mesmos meses):
+
+2025 (até Jun; parcial) (preço médio geral: US$ 29.5/cx9L):
+
+• Valor FOB: US$ 239M
+
+• Volume: 8.1M C9L
+
+Denominador do share: faturamento total (valor FOB) no recorte e período acima.
+
+• CHILE: 39.4% share, preço médio US$ 24.1/cx9L
+
+• ARGENTINA: 18.3% share, preço médio US$ 32.8/cx9L
+
+• PORTUGAL: 14.9% share, preço médio US$ 25.6/cx9L
+
+• FRANCA: 11.3% share, preço médio US$ 81.4/cx9L
+
+• ITALIA: 8.2% share, preço médio US$ 37.6/cx9L
+
+• ESPANHA: 4.7% share, preço médio US$ 26.8/cx9L
+
+• URUGUAI: 1.2% share, preço médio US$ 31.0/cx9L
+
+• ESTADOS UNIDOS: 0.7% share, preço médio US$ 96.1/cx9L
+
+• AFRICA DO SUL: 0.4% share, preço médio US$ 29.8/cx9L
+
+• AUSTRALIA: 0.3% share, preço médio US$ 39.0/cx9L
+
+• ALEMANHA: 0.2% share, preço médio US$ 46.6/cx9L
+
+• NOVA ZELANDIA: 0.1% share, preço médio US$ 44.9/cx9L
+
+• ISRAEL: 0.0% share, preço médio US$ 102.6/cx9L
+
+• GRECIA: 0.0% share, preço médio US$ 38.1/cx9L
+
+• AUSTRIA: 0.0% share, preço médio US$ 46.5/cx9L
+
+2026 (até Jun; parcial) (preço médio geral: US$ 30.8/cx9L):
+
+• Valor FOB: US$ 272M
+
+• Volume: 8.8M C9L
+
+Denominador do share: faturamento total (valor FOB) no recorte e período acima.
+
+• CHILE: 39.7% share, preço médio US$ 25.1/cx9L
+
+• ARGENTINA: 17.1% share, preço médio US$ 30.7/cx9L
+
+• PORTUGAL: 15.8% share, preço médio US$ 28.5/cx9L
+
+• FRANCA: 10.9% share, preço médio US$ 86.9/cx9L
+
+• ITALIA: 8.8% share, preço médio US$ 44.2/cx9L
+
+• ESPANHA: 4.4% share, preço médio US$ 30.5/cx9L
+
+• URUGUAI: 1.4% share, preço médio US$ 31.0/cx9L
+
+• ESTADOS UNIDOS: 0.6% share, preço médio US$ 116.6/cx9L
+
+• ALEMANHA: 0.3% share, preço médio US$ 43.7/cx9L
+
+• AFRICA DO SUL: 0.3% share, preço médio US$ 33.9/cx9L
+
+• AUSTRALIA: 0.3% share, preço médio US$ 27.2/cx9L
+
+• NOVA ZELANDIA: 0.1% share, preço médio US$ 69.3/cx9L
+
+• AUSTRIA: 0.0% share, preço médio US$ 80.7/cx9L
+
+• ISRAEL: 0.0% share, preço médio US$ 93.8/cx9L
+
+• MOLDAVIA: 0.0% share, preço médio US$ 31.0/cx9L
+
+Variação anual do mercado:
+
+• 2025 vs. 2024: valor FOB +6.3%; volume C9L +3.7%
+
+• 2026 vs. 2025 (jan–Jun): valor FOB +13.9%; volume C9L +9.0%
+
+Variação de market share entre os principais pais_origem:
+
+• 2025 vs. 2024: ganhos: FRANCA +0.6 p.p., ESPANHA +0.6 p.p., ITALIA +0.5 p.p.; perdas: ARGENTINA -0.7 p.p., PORTUGAL -0.5 p.p., URUGUAI -0.5 p.p.
+
+• 2026 vs. 2025 (jan–Jun): ganhos: PORTUGAL +0.9 p.p., ITALIA +0.6 p.p., CHILE +0.3 p.p.; perdas: ARGENTINA -1.2 p.p., FRANCA -0.4 p.p., ESPANHA -0.3 p.p.
+
+Detalhamento por pais_origem — share e preço:
+
+• 2025 vs. 2024:
+
+• CHILE: share 39.2% do valor FOB (-0.1 p.p.); volume +7.1%; preço médio -1.2%.
+
+• ARGENTINA: share 18.2% do valor FOB (-0.7 p.p.); volume +1.8%; preço médio +0.0%.
+
+• PORTUGAL: share 15.1% do valor FOB (-0.5 p.p.); volume +0.5%; preço médio +2.7%.
+
+• FRANCA: share 10.4% do valor FOB (+0.6 p.p.); volume +9.9%; preço médio +3.3%.
+
+• ITALIA: share 8.6% do valor FOB (+0.5 p.p.); volume -1.0%; preço médio +14.9%.
+
+• ESPANHA: share 5.6% do valor FOB (+0.6 p.p.); volume +3.4%; preço médio +15.7%.
+
+• URUGUAI: share 1.4% do valor FOB (-0.5 p.p.); volume -25.9%; preço médio +2.0%.
+
+• ESTADOS UNIDOS: share 0.4% do valor FOB (+0.0 p.p.); volume +2.6%; preço médio +25.6%.
+
+• AFRICA DO SUL: share 0.3% do valor FOB (-0.1 p.p.); volume -17.8%; preço médio +10.0%.
+
+• AUSTRALIA: share 0.2% do valor FOB (+0.0 p.p.); volume -14.1%; preço médio +24.5%.
+
+• ALEMANHA: share 0.1% do valor FOB (-0.1 p.p.); volume +20.8%; preço médio -20.7%.
+
+• NOVA ZELANDIA: share 0.1% do valor FOB (+0.0 p.p.); volume +174.1%; preço médio -46.2%.
+
+• HUNGRIA: share 0.0% do valor FOB (-0.1 p.p.); volume -9.9%; preço médio -3.6%.
+
+• 2026 vs. 2025 (jan–Jun):
+
+• CHILE: share 39.7% do valor FOB (+0.3 p.p.); volume +9.9%; preço médio +4.1%.
+
+• ARGENTINA: share 17.1% do valor FOB (-1.2 p.p.); volume +13.8%; preço médio -6.4%.
+
+• PORTUGAL: share 15.8% do valor FOB (+0.9 p.p.); volume +8.4%; preço médio +11.3%.
+
+• FRANCA: share 10.9% do valor FOB (-0.4 p.p.); volume +2.9%; preço médio +6.8%.
+
+• ITALIA: share 8.8% do valor FOB (+0.6 p.p.); volume +4.0%; preço médio +17.6%.
+
+• ESPANHA: share 4.4% do valor FOB (-0.3 p.p.); volume -5.9%; preço médio +13.8%.
+
+• URUGUAI: share 1.4% do valor FOB (+0.2 p.p.); volume +24.1%; preço médio +0.0%.
+
+• ESTADOS UNIDOS: share 0.6% do valor FOB (-0.1 p.p.); volume -21.9%; preço médio +21.3%.
+
+• ALEMANHA: share 0.3% do valor FOB (+0.1 p.p.); volume +150.5%; preço médio -6.2%.
+
+• AFRICA DO SUL: share 0.3% do valor FOB (-0.1 p.p.); volume -25.3%; preço médio +13.8%.
+
+• AUSTRALIA: share 0.3% do valor FOB (+0.0 p.p.); volume +51.6%; preço médio -30.3%.
+
+• NOVA ZELANDIA: share 0.1% do valor FOB (+0.0 p.p.); volume -14.1%; preço médio +54.3%.
+
+• AUSTRIA: share 0.0% do valor FOB (+0.0 p.p.); volume -37.5%; preço médio +73.5%.
+
+• ISRAEL: share 0.0% do valor FOB (+0.0 p.p.); volume -11.3%; preço médio -8.6%.
