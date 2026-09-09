@@ -2021,6 +2021,31 @@ describe("validateMarketQueryIntent", () => {
     });
   });
 
+  it("accepts common portfolio misspellings and distribution wording", () => {
+    expect(inferBrasilImportsPortfolioIntent("qual o portifolio da decanter?")).toMatchObject({
+      action: "ranking",
+      dimension: "rotulo",
+      dimensions: ["rotulo"],
+      filters: [{ dim: "distribuidor", val: "decanter" }],
+    });
+    expect(inferBrasilImportsPortfolioIntent(
+      "qual o portifolio de distribuição da importadora decanter?",
+    )).toMatchObject({
+      action: "ranking",
+      dimension: "rotulo",
+      dimensions: ["rotulo"],
+      filters: [{ dim: "distribuidor", val: "decanter" }],
+    });
+    expect(inferBrasilImportsPortfolioIntent(
+      "qual o portifolio da importadora cellar por produtor?",
+    )).toMatchObject({
+      action: "ranking",
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: [{ dim: "distribuidor", val: "cellar" }],
+    });
+  });
+
   it("maps the Zona Sul supermarket portfolio to labels filtered by distributor and Italy", () => {
     expect(inferBrasilImportsPortfolioIntent(
       "Qual o portfólio italiano do supermercado Zona Sul?",

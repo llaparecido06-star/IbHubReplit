@@ -57,12 +57,13 @@ prefetched context, and row-level price filtering. Year and month are also
 scopes, rather than dimensions to present as an entity share.
 
 In a dedicated import base, the country selected in the UI is the fixed importing
-market, not a `pais_origem` filter. Phrases such as “no México” and “importações
-mexicanas” describe that market; only explicit source wording should set Mexico
-as origin.
+market, not a `pais_origem` filter. Phrases such as “no México”, “no Brasil” and
+“importações mexicanas” describe that market; only explicit source wording
+should set the same country as origin.
 
-**Why:** A type-ranking follow-up in Mexico once became
-`pais_origem=MEXICO`, producing an empty but plausible response.
+**Why:** Type-ranking follow-ups in dedicated import bases once interpreted the
+market named in “no México” or “no Brasil” as the wine origin, producing empty
+or plausible-but-wrong results.
 
 **How to apply:** Strip a model-generated origin equal to the dedicated market
 unless the question explicitly says “origem mexicana”, “vinhos mexicanos”,

@@ -2132,9 +2132,9 @@ export function inferBrasilImportsPortfolioIntent(question: string): RawMarketQu
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
-  if (!/\b(?:portfolio|carteira)\b/.test(normalized)) return null;
+  if (!/\b(?:port(?:i)?folio|carteira)\b/.test(normalized)) return null;
   const distributorMatch = question.match(
-    /\b(?:portf[oó]lio|carteira)(?:\s+(?:italian[oa]s?|franc[eê]s(?:es|as)?|argentinos?|argentinas?|chilenos?|chilenas?))?\s+(?:do|da|de)\s+(?:(?:distribuidor(?:a)?|supermercado|rede)\s+)?(.+?)(?:\s+(?:de|com|apenas)\s+(?:vinhos?\s+)?(?:tintos?|brancos?|ros[eé]s?))?\s*[?.!]*$/i,
+    /\b(?:portf[oó]lio|portif[oó]lio|carteira)(?:\s+de\s+distribui[cç][aã]o)?(?:\s+(?:italian[oa]s?|franc[eê]s(?:es|as)?|argentinos?|argentinas?|chilenos?|chilenas?))?\s+(?:do|da|de)\s+(?:(?:distribuidor(?:a)?|importador(?:a)?|supermercado|rede)\s+)?(.+?)(?:\s+(?:de|com|apenas)\s+(?:vinhos?\s+)?(?:tintos?|brancos?|ros[eé]s?))?(?:\s+(?:em|por)\s+(?:produtor(?:a|es|as)?|r[oó]tulos?|volume|c9l|cx9l))?\s*[?.!]*$/i,
   );
   let distributor = distributorMatch?.[1]?.trim();
   if (!distributor || distributor.length < 2) return null;
@@ -2153,10 +2153,14 @@ export function inferBrasilImportsPortfolioIntent(question: string): RawMarketQu
     filters.push({ dim: "tipo", val: normalizeBrasilImportsTypeFilterValue(color) });
   }
 
+  const dimension = /\b(?:em|por)\s+produtor(?:a|es|as)?\b/.test(normalized)
+    ? "produtor"
+    : "rotulo";
+
   return {
     action: "ranking",
-    dimension: "rotulo",
-    dimensions: ["rotulo"],
+    dimension,
+    dimensions: [dimension],
     filters,
     rank_by: /\b(?:em|por)\s+(?:volume|c9l|cx9l)\b/.test(normalized) ? "volume" : "value",
     top_n: 15,
@@ -2262,14 +2266,14 @@ export function inferBrasilImportsAmbiguousPortfolioIntent(question: string): Ra
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .trim();
-  const match = normalized.match(/^(?:o\s+)?(?:portfolio|carteira)\s+(.+?)\s*[?.!]*$/);
+  const match = normalized.match(/^(?:o\s+)?(?:port(?:i)?folio|carteira)\s+(.+?)\s*[?.!]*$/);
   if (!match) return null;
 
   const target = match[1].trim();
   if (!target || /^(?:do|da|de)\b/.test(target)) return null;
   const displayTarget = question
     .trim()
-    .replace(/^(?:o\s+)?(?:portfolio|carteira)\s+/i, "")
+    .replace(/^(?:o\s+)?(?:portf[oó]lio|portif[oó]lio|carteira)\s+/i, "")
     .replace(/[?.!]+$/g, "")
     .trim();
   if (!displayTarget) return null;
@@ -2313,7 +2317,7 @@ export function preservePendingBusinessEntityClarification(
     .replace(/[?.!]+$/g, "")
     .trim();
   const explicitlyChoosesDimension =
-    /\b(?:produtores?|distribuidores?|importadores?|rotulos?|labels?|vinhos?|portfolio|carteira)\b/.test(normalizedQuestion);
+    /\b(?:produtores?|distribuidores?|importadores?|rotulos?|labels?|vinhos?|port(?:i)?folio|carteira)\b/.test(normalizedQuestion);
   const asksAnalyticalQuestion =
     /\b(?:ranking|top|principais?|maiores?|participacao|share|valor|volume|preco|quais?|mostre|liste)\b/.test(normalizedQuestion);
   const looksLikeBareEntity =

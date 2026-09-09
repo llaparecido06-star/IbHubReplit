@@ -771,7 +771,7 @@ const GEO_NAMES: Array<{ aliases: string[]; pt: string; en: string }> = [
   { aliases: ["italy", "italia", "italiano", "italianos", "italiana", "italianas"], pt: "ITÁLIA", en: "ITALY" },
   { aliases: ["spain", "espana", "espanha"], pt: "ESPANHA", en: "SPAIN" },
   { aliases: ["portugal"], pt: "PORTUGAL", en: "PORTUGAL" },
-  { aliases: ["argentina"], pt: "ARGENTINA", en: "ARGENTINA" },
+  { aliases: ["argentina", "argentino", "argentinos", "argentinas"], pt: "ARGENTINA", en: "ARGENTINA" },
   { aliases: ["chile", "chileno", "chilenos", "chilena", "chilenas", "chilean", "chileans", "chilien", "chilienne", "chiliens", "chiliennes", "cileno", "cilena", "cileni", "cilene"], pt: "CHILE", en: "CHILE" },
   { aliases: ["uruguay", "uruguai"], pt: "URUGUAI", en: "URUGUAY" },
   { aliases: ["paraguay", "paraguai"], pt: "PARAGUAI", en: "PARAGUAY" },
@@ -854,16 +854,30 @@ export function attachExplicitBrasilImportsCountryFilter(
   intent: RawMarketQueryIntent,
   question: string,
 ): RawMarketQueryIntent {
-  if ((intent.filters ?? []).some(filter => filter.dim === "pais_origem")) return intent;
   const normalizedQuestion = ` ${stripAccents(question).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ")} `;
+  const mentionsBrasilAsDestination =
+    /\b(?:no|para\s+o|ao|pelo)\s+brasil\b/.test(normalizedQuestion)
+    && !/\b(?:origem|procedencia)\s+(?:do|de\s+)?brasil\b/.test(normalizedQuestion)
+    && !/\b(?:vinhos?|produtos?)\s+(?:do|de)\s+brasil\b/.test(normalizedQuestion)
+    && !/\bbrasileir[oa]s?\b/.test(normalizedQuestion)
+    && !/\bproduzid[oa]s?\s+no\s+brasil\b/.test(normalizedQuestion);
+  const filters = (intent.filters ?? []).filter(filter =>
+    !(mentionsBrasilAsDestination
+      && filter.dim === "pais_origem"
+      && stripAccents(filter.val).toUpperCase() === "BRASIL"),
+  );
+  const sanitizedIntent = filters.length === (intent.filters ?? []).length
+    ? intent
+    : { ...intent, filters };
+  if (filters.some(filter => filter.dim === "pais_origem")) return sanitizedIntent;
   const country = GEO_NAMES.find(geo => geo.aliases.some(alias => {
     const normalizedAlias = stripAccents(alias).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
     return normalizedAlias && normalizedQuestion.includes(` ${normalizedAlias} `);
-  }));
-  if (!country) return intent;
+  }) && !(mentionsBrasilAsDestination && geo.pt === "BRASIL"));
+  if (!country) return sanitizedIntent;
   return {
-    ...intent,
-    filters: [...(intent.filters ?? []), { dim: "pais_origem", val: country.pt }],
+    ...sanitizedIntent,
+    filters: [...filters, { dim: "pais_origem", val: country.pt }],
   };
 }
 

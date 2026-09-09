@@ -213,6 +213,42 @@ describe("Brasil Importação — listagem de regiões", () => {
     });
   });
 
+  it("treats Brasil as the implicit destination in Brasil Importação", () => {
+    expect(attachExplicitBrasilImportsCountryFilter({
+      action: "ranking",
+      dimension: "tipo",
+      dimensions: ["tipo"],
+      filters: [
+        { dim: "pais_origem", val: "BRASIL" },
+        { dim: "descricao_ncm", val: "VINHOS" },
+      ],
+    }, "Qual o share dos principais tipos de vinhos no Brasil?")).toMatchObject({
+      filters: [{ dim: "descricao_ncm", val: "VINHOS" }],
+    });
+  });
+
+  it("keeps an explicit origin country when Brasil is also the destination", () => {
+    expect(attachExplicitBrasilImportsCountryFilter({
+      action: "ranking",
+      dimension: "tipo",
+      dimensions: ["tipo"],
+      filters: [],
+    }, "Quais tipos de vinhos argentinos são importados no Brasil?")).toMatchObject({
+      filters: [{ dim: "pais_origem", val: "ARGENTINA" }],
+    });
+  });
+
+  it("still accepts Brasil when it is explicitly the wine origin", () => {
+    expect(attachExplicitBrasilImportsCountryFilter({
+      action: "ranking",
+      dimension: "tipo",
+      dimensions: ["tipo"],
+      filters: [],
+    }, "Quais os tipos de vinhos de origem do Brasil?")).toMatchObject({
+      filters: [{ dim: "pais_origem", val: "BRASIL" }],
+    });
+  });
+
   it("allows absolute metrics for regions but keeps company dimensions confidential", () => {
     expect(canDisplayAbsoluteMetricsForDimension("regiao")).toBe(true);
     expect(canDisplayAbsoluteMetricsForDimension("doc")).toBe(true);
