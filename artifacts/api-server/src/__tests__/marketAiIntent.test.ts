@@ -126,6 +126,18 @@ describe("Brasil Importação recent-session corrections", () => {
     });
   });
 
+  it("treats a detailed import-market exporter as a producer over time", () => {
+    expect(inferBrasilImportsNamedBusinessAnalysisIntent(
+      "Detalhe o exportador Conha y toro nos últimos anos",
+    )).toMatchObject({
+      action: "ranking",
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: [{ dim: "produtor", val: "CONHA Y TORO" }],
+      top_n: 1,
+    });
+  });
+
   it("treats a named brand as producer when asking for its distributors", () => {
     expect(inferBrasilImportsNamedBusinessAnalysisIntent(
       "quais os distribuidores da marca Contri?",

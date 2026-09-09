@@ -117,3 +117,15 @@ anterior e devolveu market share, valor e volume não solicitados.
 **How to apply:** preserve somente filtros reais no cálculo fechado. Quando o
 último ano estiver parcial, compare seu preço com os mesmos meses do ano anterior
 e nunca com o ano anterior completo.
+
+O recibo deve comparar a entidade explícita com o valor canônico confirmado pelo
+catálogo, aceitando apenas a mesma correção ortográfica de alta confiança que
+foi aplicada ao filtro.
+
+**Why:** bloquear `Conha y Toro` depois de o catálogo resolver com segurança
+`CONCHA Y TORO` cria um falso negativo; aceitar similaridade sem a dimensão
+correta, por outro lado, enfraquece o duplo check.
+
+**How to apply:** preserve o papel físico da base (`exportador` na pergunta de
+Brasil Importação = filtro `produtor`) e limite a tolerância do recibo a pequenas
+distâncias dentro da mesma dimensão.

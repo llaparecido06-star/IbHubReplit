@@ -265,7 +265,7 @@ function extractExplicitReceiptEntities(
   question: string,
 ): Array<{ dim: MarketIntentFilter["dim"]; val: string }> {
   const patterns: Array<[MarketIntentFilter["dim"], RegExp]> = [
-    ["produtor", /\b(?:produtor|marca)\s+(.+?)(?=\s+(?:em|nos?|entre|durante)\s+(?:os\s+)?(?:anos?\s+)?20\d{2}\b|[?.!,;:]|$)/gi],
+    ["produtor", /\b(?:produtor|marca|exportador)\s+(.+?)(?=\s+(?:(?:em|entre|durante)\s+(?:os\s+)?(?:anos?\s+)?20\d{2}|nos?\s+(?:(?:anos?\s+)?20\d{2}|(?:[uú]ltimos?|recentes?)\s+anos?))\b|[?.!,;:]|$)/gi],
     ["distribuidor", /\bdistribuidor\s+(.+?)(?=\s+(?:em|nos?|entre|durante)\s+(?:os\s+)?(?:anos?\s+)?20\d{2}\b|[?.!,;:]|$)/gi],
     ["rotulo", /\br[oó]tulo\s+(.+?)(?=\s+(?:em|nos?|entre|durante)\s+(?:os\s+)?(?:anos?\s+)?20\d{2}\b|[?.!,;:]|$)/gi],
   ];
@@ -279,6 +279,16 @@ function extractExplicitReceiptEntities(
     }
   }
   return entities;
+}
+
+function receiptEntityMatches(explicitValue: string, filterValue: string): boolean {
+  const explicit = normalizeReceiptEntity(explicitValue);
+  const canonical = normalizeReceiptEntity(filterValue);
+  if (explicit === canonical) return true;
+  const longest = Math.max(explicit.length, canonical.length);
+  if (longest < 5 || Math.abs(explicit.length - canonical.length) > 2) return false;
+  const maxDistance = Math.max(1, Math.floor(longest * 0.13));
+  return boundedEditDistance(explicit, canonical, maxDistance) <= maxDistance;
 }
 
 /**
@@ -315,7 +325,7 @@ export function validateBrasilImportsPreQueryReceipt(
   for (const entity of explicitEntities) {
     const matchingFilter = intent.filters.find(filter =>
       filter.dim === entity.dim
-      && normalizeReceiptEntity(filter.val) === entity.val
+      && receiptEntityMatches(entity.val, filter.val)
     );
     if (!matchingFilter) reasons.push(`explicit_entity_missing:${entity.dim}:${entity.val}`);
   }
@@ -1495,21 +1505,22 @@ export function inferBrasilImportsNamedBusinessAnalysisIntent(
     };
   }
   const producerAnalysis = question.match(
-    /\b(?:an[aá]lise|analisar|procure)\b.*?\b(?:produtor|marca)\s+(.+?)(?=\s+(?:em|nos?)\s+(?:anos?\s+)?20\d{2}\b|[?.!]|\s+IA\s*$|$)/i,
+    /\b(?:detalhe|detalhar|an[aá]lise|analisar|procure)\b.*?\b(?:produtor|exportador|marca)\s+(.+?)(?=\s+(?:(?:em|entre|durante)\s+(?:os\s+)?(?:anos?\s+)?20\d{2}|nos?\s+(?:(?:anos?\s+)?20\d{2}|(?:[uú]ltimos?|recentes?)\s+anos?))\b|[?.!]|\s+IA\s*$|$)/i,
   );
   if (!producerAnalysis) return null;
   const years = [...question.matchAll(/\b(20\d{2})\b/g)].map(match => Number(match[1]));
+  const isDetailRequest = /\b(?:detalhe|detalhar)\b/i.test(question);
   return {
     action: "ranking",
-    dimension: "distribuidor",
-    dimensions: ["distribuidor"],
+    dimension: isDetailRequest ? "produtor" : "distribuidor",
+    dimensions: [isDetailRequest ? "produtor" : "distribuidor"],
     filters: [{ dim: "produtor", val: producerAnalysis[1].trim().toLocaleUpperCase("pt-BR") }],
     rank_by: "value",
     ano: years.length === 1 ? years[0] : null,
     ano_inicio: years.length > 1 ? Math.min(...years) : null,
     ano_fim: years.length > 1 ? Math.max(...years) : null,
     comparison_years: years.length > 1 ? [...new Set(years)].sort() : undefined,
-    top_n: 15,
+    top_n: isDetailRequest ? 1 : 15,
     confidence: 1,
     ambiguities: [],
     unsupported_filters: [],

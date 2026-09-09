@@ -59,6 +59,13 @@ describe("Brasil Importação entity catalog", () => {
     )).toEqual({ dim: "doc", val: "BRUNELLO" });
   });
 
+  it("corrects a misspelled producer after its role is identified", () => {
+    expect(resolveBrasilImportsEntityFilter(
+      { dim: "produtor", val: "Conha y toro" },
+      terms,
+    )).toEqual({ dim: "produtor", val: "CONCHA Y TORO" });
+  });
+
   it("does not guess short or uncertain values", () => {
     expect(resolveBrasilImportsEntityFilter(
       { dim: "doc", val: "Bar" },

@@ -116,6 +116,7 @@ import {
   buildIntentInterpreterPrompt,
   buildValidatedToolArgsForEachDimension,
   mergeMarketQueryIntentWithPrevious,
+  validateBrasilImportsPreQueryReceipt,
   validateMarketQueryIntent,
   type ValidatedRankingIntent,
 } from "../lib/marketAiIntent.js";
@@ -540,6 +541,25 @@ describe("Brasil Importação — evolução de preço médio", () => {
     expect(calculatePriceEvolutionPercent(29.29, 30.03)).toBeCloseTo(2.5265, 4);
     expect(calculatePriceEvolutionPercent(0, 30.03)).toBeNull();
     expect(calculatePriceEvolutionPercent("indisponível", 30.03)).toBeNull();
+  });
+});
+
+describe("Brasil Importação — recibo de entidade", () => {
+  it("accepts a catalog-corrected exporter typo without losing the producer role", () => {
+    expect(validateBrasilImportsPreQueryReceipt(
+      "Detalhe o exportador Conha y toro nos últimos anos",
+      {
+        action: "ranking",
+        dimension: "produtor",
+        dimensions: ["produtor"],
+        filters: [{ dim: "produtor", val: "CONCHA Y TORO" }],
+        rank_by: "value",
+        top_n: 1,
+      },
+    )).toMatchObject({
+      ok: true,
+      explicit_entities: [{ dim: "produtor", val: "CONHA Y TORO" }],
+    });
   });
 });
 
