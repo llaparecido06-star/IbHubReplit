@@ -1315,6 +1315,24 @@ export interface FinanceDetail {
     ia_remaining: number;
     ia_total: number;
   } | null;
+  fiscal_data: {
+    name: string | null;
+    email: string | null;
+    phone: string | null;
+    tax_ids: Array<{
+      type: string;
+      value: string;
+      verification_status: string | null;
+    }>;
+    address: {
+      line1: string | null;
+      line2: string | null;
+      city: string | null;
+      state: string | null;
+      postal_code: string | null;
+      country: string | null;
+    } | null;
+  } | null;
   invoices: Array<{
     id: string;
     status: string;

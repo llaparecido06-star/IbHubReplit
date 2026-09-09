@@ -288,12 +288,27 @@ router.get("/admin/finance/subscribers/:userId", async (req: Request, res: Respo
     const row = profile as Profile;
     let subscription: Stripe.Subscription | null = null;
     let invoices: Stripe.Invoice[] = [];
-    if (row.stripe_subscription_id && !row.stripe_subscription_id.startsWith("revenuecat:")) {
+    let stripeCustomer: Stripe.Customer | null = null;
+    let taxIds: Stripe.TaxId[] = [];
+    if (
+      (row.stripe_customer_id || row.stripe_subscription_id)
+      && !row.stripe_subscription_id?.startsWith("revenuecat:")
+    ) {
       const stripe = getStripe();
       subscription = await resolveCurrentSubscription(stripe, row);
-      if (!subscription) throw new Error("Stripe subscription not found");
-      const customerId = typeof subscription.customer === "string" ? subscription.customer : subscription.customer.id;
-      invoices = (await stripe.invoices.list({ customer: customerId, limit: 24 })).data;
+      const customerId = subscription
+        ? (typeof subscription.customer === "string" ? subscription.customer : subscription.customer.id)
+        : row.stripe_customer_id;
+      if (customerId) {
+        const [customer, invoiceList, taxIdList] = await Promise.all([
+          stripe.customers.retrieve(customerId),
+          stripe.invoices.list({ customer: customerId, limit: 24 }),
+          stripe.customers.listTaxIds(customerId, { limit: 100 }),
+        ]);
+        if (!customer.deleted) stripeCustomer = customer;
+        invoices = invoiceList.data;
+        taxIds = taxIdList.data;
+      }
     }
     const pricing = subscription ? amountAndInterval(subscription) : { amount_cents: 0, interval: null, mrr_cents: 0 };
     const [searchBalance, iaBalance] = balances;
@@ -326,6 +341,24 @@ router.get("/admin/finance/subscribers/:userId", async (req: Request, res: Respo
         ia_remaining: (iaBalance.data as any)?.credits_remaining ?? 0,
         ia_total: (iaBalance.data as any)?.credits_total ?? 0,
       },
+      fiscal_data: stripeCustomer ? {
+        name: stripeCustomer.name,
+        email: stripeCustomer.email,
+        phone: stripeCustomer.phone,
+        tax_ids: taxIds.map((taxId) => ({
+          type: taxId.type,
+          value: taxId.value,
+          verification_status: taxId.verification?.status ?? null,
+        })),
+        address: stripeCustomer.address ? {
+          line1: stripeCustomer.address.line1,
+          line2: stripeCustomer.address.line2,
+          city: stripeCustomer.address.city,
+          state: stripeCustomer.address.state,
+          postal_code: stripeCustomer.address.postal_code,
+          country: stripeCustomer.address.country,
+        } : null,
+      } : null,
       invoices: invoices.map((invoice) => ({
         id: maskId(invoice.id),
         status: invoice.status,

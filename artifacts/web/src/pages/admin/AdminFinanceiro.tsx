@@ -44,7 +44,8 @@ import {
   Loader2,
   X,
   Layers,
-  Settings
+  Settings,
+  Landmark
 } from "lucide-react";
 
 const lang = i18n.language;
@@ -477,6 +478,58 @@ export default function AdminFinanceiro() {
                     </div>
                   </div>
                 )}
+
+                <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden" data-testid="card-fiscal-data">
+                  <div className="bg-slate-50 px-4 py-3 border-b border-slate-200 font-bold text-slate-700 text-sm flex items-center gap-2">
+                    <Landmark className="w-4 h-4 text-slate-400" />
+                    Dados fiscais
+                  </div>
+                  {detail.fiscal_data ? (
+                    <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                      <div>
+                        <div className="text-slate-500 mb-1 text-[10px] font-bold uppercase tracking-wider">Nome / Razão social</div>
+                        <div className="font-medium text-slate-900 break-words">{detail.fiscal_data.name || "Não informado"}</div>
+                      </div>
+                      <div>
+                        <div className="text-slate-500 mb-1 text-[10px] font-bold uppercase tracking-wider">CPF / CNPJ</div>
+                        <div className="font-medium text-slate-900">
+                          {detail.fiscal_data.tax_ids.length > 0
+                            ? detail.fiscal_data.tax_ids.map((taxId) => taxId.value).join(", ")
+                            : "Não informado"}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-slate-500 mb-1 text-[10px] font-bold uppercase tracking-wider">E-mail fiscal</div>
+                        <div className="font-medium text-slate-900 break-all">{detail.fiscal_data.email || "Não informado"}</div>
+                      </div>
+                      <div>
+                        <div className="text-slate-500 mb-1 text-[10px] font-bold uppercase tracking-wider">Telefone</div>
+                        <div className="font-medium text-slate-900">{detail.fiscal_data.phone || "Não informado"}</div>
+                      </div>
+                      <div className="sm:col-span-2 border-t border-slate-100 pt-4">
+                        <div className="text-slate-500 mb-1 text-[10px] font-bold uppercase tracking-wider">Endereço de cobrança</div>
+                        <div className="font-medium text-slate-900 leading-relaxed">
+                          {detail.fiscal_data.address ? (
+                            <>
+                              {[detail.fiscal_data.address.line1, detail.fiscal_data.address.line2].filter(Boolean).join(", ") || "Logradouro não informado"}
+                              <br />
+                              {[detail.fiscal_data.address.city, detail.fiscal_data.address.state].filter(Boolean).join(" - ")}
+                              {detail.fiscal_data.address.postal_code ? ` · CEP ${detail.fiscal_data.address.postal_code}` : ""}
+                              {detail.fiscal_data.address.country ? ` · ${detail.fiscal_data.address.country}` : ""}
+                            </>
+                          ) : "Não informado"}
+                        </div>
+                      </div>
+                      <div className="sm:col-span-2 text-xs text-slate-500 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2">
+                        Dados carregados do Stripe para lançamento manual no Omie.
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="p-4 text-sm text-slate-500">
+                      Nenhum cadastro fiscal disponível no Stripe.
+                    </div>
+                  )}
+                </div>
 
                 <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
                   <div className="bg-slate-50 px-4 py-3 border-b border-slate-200 font-bold text-slate-700 text-sm flex items-center gap-2">
