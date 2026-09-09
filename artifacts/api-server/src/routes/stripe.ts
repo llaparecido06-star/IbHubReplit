@@ -18,11 +18,53 @@ const supabaseAdmin = createClient(supabaseUrl, supabaseServiceRoleKey, {
 });
 const supabaseAnon = createClient(supabaseUrl, supabaseAnonKey);
 
+async function updateProfileOrThrow(userId: string, values: Record<string, unknown>): Promise<void> {
+  const { error } = await supabaseAdmin.from("profiles").update(values).eq("id", userId);
+  if (error) throw new Error(`Failed to update subscription profile: ${error.message}`);
+}
+
 const LEGACY_STRIPE_PLAN_OPTIONS = [
   { id: "exclusive", name: "Exclusive", envKey: "STRIPE_PRICE_EXCLUSIVE" },
   { id: "business", name: "Business", envKey: "STRIPE_PRICE_BUSINESS" },
   { id: "premium", name: "Premium", envKey: "STRIPE_PRICE_PREMIUM" },
 ] as const;
+
+const PLAN_ID_ALIASES: Record<string, string> = {
+  professional: "profissional",
+  basic: "basico",
+  company: "empresa",
+  executive: "executivo",
+};
+
+function normalizePlanId(planId: string | null | undefined): string | null {
+  if (!planId) return null;
+  const normalized = planId.trim().toLowerCase();
+  return PLAN_ID_ALIASES[normalized] ?? normalized;
+}
+
+function hasSubscriptionEntitlement(status: Stripe.Subscription.Status): boolean {
+  return status === "active" || status === "trialing" || status === "past_due";
+}
+
+async function getProfileSubscriptionState(userId: string): Promise<{
+  subscriptionId: string | null;
+  status: string | null;
+}> {
+  const { data, error } = await supabaseAdmin
+    .from("profiles")
+    .select("stripe_subscription_id, stripe_subscription_status")
+    .eq("id", userId)
+    .maybeSingle();
+  if (error) throw new Error(`Failed to load current subscription state: ${error.message}`);
+  const row = data as {
+    stripe_subscription_id?: string | null;
+    stripe_subscription_status?: string | null;
+  } | null;
+  return {
+    subscriptionId: row?.stripe_subscription_id ?? null,
+    status: row?.stripe_subscription_status ?? null,
+  };
+}
 
 function getLegacyStripePlanOptions() {
   return LEGACY_STRIPE_PLAN_OPTIONS
@@ -57,10 +99,11 @@ async function canFulfillCreditPurchase(userId: string, sessionId: string, log: 
 /** Fetch all plans that have a stripe_price_id set from the admin plan builder, returns map planId→priceId */
 async function fetchPlanPriceIds(): Promise<Map<string, string>> {
   const m = new Map<string, string>();
-  const { data } = await supabaseAdmin
+  const { data, error } = await supabaseAdmin
     .from("plans")
     .select("id, stripe_price_id")
     .not("stripe_price_id", "is", null);
+  if (error) throw new Error(`Failed to load Stripe plan prices: ${error.message}`);
   for (const row of (data ?? []) as { id: string; stripe_price_id: string | null }[]) {
     if (row.stripe_price_id) m.set(row.id, row.stripe_price_id);
   }
@@ -81,7 +124,7 @@ async function buildPriceToplanMap(): Promise<Map<string, string>> {
   const planPrices = await fetchPlanPriceIds();
   const m = new Map<string, string>();
   for (const [planId, priceId] of planPrices) {
-    m.set(priceId, planId);
+    m.set(priceId, normalizePlanId(planId) ?? planId);
   }
   return m;
 }
@@ -116,6 +159,15 @@ function getBillingDay(sub: Stripe.Subscription): number | null {
   return new Date(ts * 1000).getUTCDate();
 }
 
+function getInvoiceSubscriptionId(invoice: Stripe.Invoice): string | null {
+  const legacy = (invoice as any).subscription;
+  const current = (invoice as any).parent?.subscription_details?.subscription;
+  const value = current ?? legacy;
+  if (typeof value === "string") return value;
+  if (value && typeof value.id === "string") return value.id;
+  return null;
+}
+
 /**
  * Determine the plan from a Stripe subscription's price items.
  *
@@ -135,7 +187,7 @@ function resolvePlanFromSubscription(
     if (plan) return plan;
   }
   // Fallback: metadata (set at checkout; may be stale after portal plan change)
-  return sub.metadata?.plan ?? null;
+  return normalizePlanId(sub.metadata?.plan);
 }
 
 // ─── Allowed return URL hosts (security: prevent open-redirect) ───────────────
@@ -196,11 +248,12 @@ async function resolveUserId(
   if (userIdFromMeta) return userIdFromMeta;
   if (!customerId) return null;
 
-  const { data } = await supabaseAdmin
+  const { data, error } = await supabaseAdmin
     .from("profiles")
     .select("id")
     .eq("stripe_customer_id", customerId)
     .maybeSingle();
+  if (error) throw new Error(`Failed to resolve Stripe customer: ${error.message}`);
 
   return (data as { id: string } | null)?.id ?? null;
 }
@@ -815,18 +868,17 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
 
         // ── One-time annual payment ───────────────────────────────────────────
         if (sess.metadata?.annual_mode === "onetime") {
-          const plan = sess.metadata?.plan;
+          const plan = normalizePlanId(sess.metadata?.plan);
           if (plan) {
             const expiresAt = new Date();
             expiresAt.setFullYear(expiresAt.getFullYear() + 1);
-            await supabaseAdmin.from("profiles").update({
+            await updateProfileOrThrow(userId, {
               annual_plan:            plan,
               annual_plan_expires_at: expiresAt.toISOString(),
               plan,
-            }).eq("id", userId);
-            void applyPlanChangeToAllCredits(userId).catch((err) => {
-              req.log.error({ err, userId }, "credit plan synchronization failed after annual payment");
             });
+            await applyPlanChangeToAllCredits(userId);
+            req.log.info({ userId, plan }, "all credit pools synchronized after annual payment");
           }
           break;
         }
@@ -839,6 +891,13 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
           const sub  = await stripe.subscriptions.retrieve(sess.subscription as string, {
             expand: ["items.data.price"],
           });
+          if (!hasSubscriptionEntitlement(sub.status)) {
+            req.log.warn(
+              { userId, subscriptionId: sub.id, status: sub.status, paymentStatus: sess.payment_status },
+              "subscription checkout completed without an active entitlement",
+            );
+            break;
+          }
           const plan      = resolvePlanFromSubscription(sub, priceToplan);
           const periodEnd = getPeriodEnd(sub);
           const billingDay = getBillingDay(sub);
@@ -849,12 +908,11 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
             ...(billingDay  ? { billing_day: billingDay }               : {}),
           };
           if (plan) update.plan = plan;
-          await supabaseAdmin.from("profiles").update(update).eq("id", userId);
+          await updateProfileOrThrow(userId, update);
           // Adjust AI credits immediately so the user doesn't wait for next month's reset
             if (plan) {
-              void applyPlanChangeToAllCredits(userId).catch((err) => {
-                req.log.error({ err, userId }, "credit plan synchronization failed after subscription checkout");
-              });
+              await applyPlanChangeToAllCredits(userId);
+              req.log.info({ userId, plan }, "all credit pools synchronized after subscription checkout");
             }
         }
         break;
@@ -915,6 +973,28 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
         const priceToplan = await buildPriceToplanMap();
         const plan        = resolvePlanFromSubscription(sub, priceToplan);
         if (userId) {
+          const current = await getProfileSubscriptionState(userId);
+          const incomingEntitled = hasSubscriptionEntitlement(sub.status);
+          const currentEntitled = current.status === "active"
+            || current.status === "trialing"
+            || current.status === "past_due";
+          if (
+            current.subscriptionId
+            && current.subscriptionId !== sub.id
+            && currentEntitled
+            && !incomingEntitled
+          ) {
+            req.log.warn(
+              {
+                userId,
+                ignoredSubscriptionId: sub.id,
+                ignoredStatus: sub.status,
+                activeSubscriptionId: current.subscriptionId,
+              },
+              "ignored stale inactive subscription update because another subscription is active",
+            );
+            break;
+          }
           const periodEnd  = getPeriodEnd(sub);
           const billingDay = getBillingDay(sub);
           const update: Record<string, unknown> = {
@@ -923,13 +1003,19 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
             ...(periodEnd  ? { stripe_current_period_end: periodEnd } : {}),
             ...(billingDay ? { billing_day: billingDay }               : {}),
           };
-          if (plan) update.plan = plan;
-          await supabaseAdmin.from("profiles").update(update).eq("id", userId);
+          if (incomingEntitled && plan) {
+            update.plan = plan;
+          } else {
+            update.plan = "gratuito";
+          }
+          await updateProfileOrThrow(userId, update);
           // Adjust AI credits immediately on upgrade or downgrade
-          if (plan) {
-            void applyPlanChangeToAllCredits(userId).catch((err) => {
-              req.log.error({ err, userId }, "credit plan synchronization failed after subscription update");
-            });
+          if ((incomingEntitled && plan) || !incomingEntitled) {
+            await applyPlanChangeToAllCredits(userId);
+            req.log.info(
+              { userId, plan: incomingEntitled ? plan : "gratuito", status: sub.status },
+              "all credit pools synchronized after subscription update",
+            );
           }
         }
         break;
@@ -940,16 +1026,27 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
         const custId = typeof sub.customer === "string" ? sub.customer : undefined;
         const userId = await resolveUserId(sub.metadata?.supabase_user_id, custId);
         if (userId) {
+          const current = await getProfileSubscriptionState(userId);
+          if (current.subscriptionId && current.subscriptionId !== sub.id) {
+            req.log.warn(
+              {
+                userId,
+                ignoredSubscriptionId: sub.id,
+                activeSubscriptionId: current.subscriptionId,
+              },
+              "ignored deletion of a non-current subscription",
+            );
+            break;
+          }
           const periodEnd = getPeriodEnd(sub);
-          await supabaseAdmin.from("profiles").update({
+          await updateProfileOrThrow(userId, {
             plan:                       "gratuito",
             stripe_subscription_status: "canceled",
             ...(periodEnd ? { stripe_current_period_end: periodEnd } : {}),
-          }).eq("id", userId);
+          });
           // Revert credits to the free plan allocation
-           void applyPlanChangeToAllCredits(userId).catch((err) => {
-             req.log.error({ err, userId }, "credit plan synchronization failed after subscription cancellation");
-           });
+           await applyPlanChangeToAllCredits(userId);
+           req.log.info({ userId }, "all credit pools synchronized after subscription cancellation");
         }
         break;
       }
@@ -959,14 +1056,26 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
         const custId   = typeof inv.customer === "string" ? inv.customer : undefined;
         const userId   = await resolveUserId(undefined, custId);
         if (userId) {
-          await supabaseAdmin.from("profiles")
-            .update({ stripe_subscription_status: "past_due" })
-            .eq("id", userId);
+          const current = await getProfileSubscriptionState(userId);
+          const failedSubscriptionId = getInvoiceSubscriptionId(inv);
+          if (
+            failedSubscriptionId
+            && current.subscriptionId
+            && failedSubscriptionId !== current.subscriptionId
+          ) {
+            req.log.warn(
+              {
+                userId,
+                ignoredSubscriptionId: failedSubscriptionId,
+                activeSubscriptionId: current.subscriptionId,
+              },
+              "ignored failed invoice from a non-current subscription",
+            );
+            break;
+          }
+          await updateProfileOrThrow(userId, { stripe_subscription_status: "past_due" });
         } else if (custId) {
-          // Fallback: update by customer ID directly (profile may not have id indexed yet)
-          await supabaseAdmin.from("profiles")
-            .update({ stripe_subscription_status: "past_due" })
-            .eq("stripe_customer_id", custId);
+          throw new Error(`Could not resolve profile for failed invoice customer ${custId}`);
         }
         break;
       }

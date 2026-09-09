@@ -68,3 +68,4 @@
 - [IA de Mercado — períodos móveis](market-ai-rolling-periods.md) — qualquer quantidade explícita de meses deve ancorar no último mês disponível e ser preservada nos follow-ups.
 - [Auditoria de créditos por sessão](market-ai-session-credit-audit.md) — consumo por pesquisa exige vínculo explícito no log; históricos antigos sem vínculo nunca devem ser estimados.
 - [Catálogo semântico Brasil Importação](market-ai-entity-catalog.md) — valores reais e aliases canonicalizam filtros; correção aproximada só ocorre com alta confiança e distância clara.
+- [Sincronização de créditos de planos](paid-plan-credit-sync.md) — carteiras de busca e IA devem sincronizar atomicamente antes do ACK ao provedor, preservando avulsos.

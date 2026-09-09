@@ -2,12 +2,21 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import express from "express";
 import supertest from "supertest";
 
-const { dbQueue, mockFetch, mockGetUser, mockUpdate } = vi.hoisted(() => ({
+const { dbQueue, mockFetch, mockGetUser, mockUpdate, mockApplyPlanChange } = vi.hoisted(() => ({
   dbQueue: [] as Array<{ data: unknown; error: unknown }>,
   mockFetch: vi.fn(),
   mockGetUser: vi.fn(),
   mockUpdate: vi.fn(),
+  mockApplyPlanChange: vi.fn(),
 }));
+
+vi.mock("../lib/creditUtils.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../lib/creditUtils.js")>();
+  return {
+    ...actual,
+    applyPlanChangeToAllCredits: mockApplyPlanChange,
+  };
+});
 
 vi.mock("@supabase/supabase-js", () => {
   function chain(result: { data: unknown; error: unknown }) {
@@ -57,6 +66,8 @@ beforeEach(() => {
   mockFetch.mockReset();
   mockGetUser.mockReset();
   mockUpdate.mockReset();
+  mockApplyPlanChange.mockReset();
+  mockApplyPlanChange.mockResolvedValue(undefined);
 });
 
 describe("RevenueCat credit purchase gate", () => {
@@ -80,6 +91,7 @@ describe("RevenueCat credit purchase gate", () => {
       stripe_subscription_id: "revenuecat:premium",
       stripe_subscription_status: "active",
     });
+    expect(mockApplyPlanChange).toHaveBeenCalledWith("ios-user");
   });
 
   it("does not cancel a valid Stripe subscription when RevenueCat has no entitlement", async () => {

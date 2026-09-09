@@ -2,6 +2,7 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import { createClient } from "@supabase/supabase-js";
 import { resolveUserId } from "../lib/planCheck.js";
 import { sendPushToUser } from "../lib/pushUtils.js";
+import { applyPlanChangeToAllCredits } from "../lib/creditUtils.js";
 import OpenAI from "openai";
 
 // Lazy singleton — prioriza OPENAI_API_KEY direto; cai para integração Replit se ausente
@@ -95,7 +96,7 @@ async function getPlanCredits(userId: string): Promise<number> {
   return CREDITS_FALLBACK[planId] ?? 0;
 }
 
-async function getOrCreateCredits(userId: string): Promise<{
+async function legacyGetOrCreateCredits(userId: string): Promise<{
   credits_remaining: number;
   credits_total: number;
   period_start: string;
@@ -147,6 +148,20 @@ async function getOrCreateCredits(userId: string): Promise<{
   return existing as { credits_remaining: number; credits_total: number; period_start: string };
 }
 
+async function getOrCreateCredits(userId: string): Promise<{
+  credits_remaining: number;
+  credits_total: number;
+  period_start: string;
+}> {
+  void legacyGetOrCreateCredits;
+  const synchronized = await applyPlanChangeToAllCredits(userId);
+  return {
+    credits_remaining: synchronized.search_remaining,
+    credits_total: synchronized.search_total,
+    period_start: synchronized.search_period_start,
+  };
+}
+
 const EXTRACT_SYSTEM_PROMPT = `Você é um assistente especializado em extrair nomes de marcas de vinho de consultas de usuários para um banco de dados profissional da indústria vinícola brasileira.
 
 Sua ÚNICA função é identificar e normalizar o nome da marca de vinho que o usuário está buscando.
@@ -196,15 +211,14 @@ async function logCreditUsage(userId: string, creditType: "ai_search" | "bi_reve
 }
 
 async function consumeCredit(userId: string): Promise<{ credits_remaining: number; credits_total: number } | null> {
-  const current = await getOrCreateCredits(userId);
-  if (current.credits_remaining <= 0) return null;
-  const newRemaining = current.credits_remaining - 1;
-  await supabaseAdmin
-    .from("ai_search_credits")
-    .update({ credits_remaining: newRemaining, updated_at: new Date().toISOString() })
-    .eq("user_id", userId);
+  const { data, error } = await supabaseAdmin.rpc("consume_ai_search_credit" as any, {
+    p_user_id: userId,
+  });
+  if (error) throw new Error(`Failed to consume search credit: ${error.message}`);
+  if (!data) return null;
+  const result = data as { credits_remaining: number; credits_total: number };
   void logCreditUsage(userId, "ai_search");
-  return { credits_remaining: newRemaining, credits_total: current.credits_total };
+  return result;
 }
 
 router.get("/wine-imports/bi-search/importadores", async (req: Request, res: Response) => {

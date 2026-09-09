@@ -15,8 +15,8 @@ const supabaseAdmin = createClient(supabaseUrl, supabaseServiceRoleKey, {
 
 // Priority order: highest plan wins when multiple entitlements are active
 const PLAN_PRIORITY: Record<string, number> = {
-  business:  3,
-  exclusivo: 2,
+  exclusivo: 3,
+  business:  2,
   premium:   1,
 };
 
@@ -133,9 +133,8 @@ router.post("/sync", async (req, res) => {
 
      if (!hasStripeSubscription) {
        // Keep both monthly AI pools synchronized with the verified Apple plan.
-       void applyPlanChangeToAllCredits(userId).catch((err) => {
-         req.log?.error({ err, userId }, "credit plan synchronization failed after RevenueCat sync");
-       });
+       await applyPlanChangeToAllCredits(userId);
+       req.log?.info({ userId, plan: bestPlan }, "all credit pools synchronized after RevenueCat sync");
      }
 
      const effectivePlan = hasStripeSubscription ? profile?.plan ?? "gratuito" : bestPlan;

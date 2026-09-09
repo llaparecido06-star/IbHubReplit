@@ -1,0 +1,26 @@
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@supabase/supabase-js", () => ({
+  createClient: () => ({}),
+}));
+
+import { getIaCreditsForPlan } from "../lib/creditUtils.js";
+
+describe("IA de Mercado plan quotas", () => {
+  it.each([
+    ["gratuito", 5],
+    ["premium", 10],
+    ["profissional", 10],
+    ["professional", 10],
+    ["empresa", 30],
+    ["business", 30],
+    ["exclusivo", 80],
+    ["exclusive", 80],
+  ])("maps the %s plan alias to %i monthly credits", (plan, expected) => {
+    expect(getIaCreditsForPlan(plan)).toBe(expected);
+  });
+
+  it("uses an explicitly configured plan quota", () => {
+    expect(getIaCreditsForPlan("premium", 42)).toBe(42);
+  });
+});

@@ -18,7 +18,7 @@ import { createClient } from "@supabase/supabase-js";
 import OpenAI from "openai";
 import { createMarketAiEmbeddings } from "../lib/marketAiEmbeddings.js";
 import { resolveUserIdOptional as resolveUserId } from "../lib/planCheck.js";
-import { getOrCreateIaCredits, consumeIaCredit } from "../lib/creditUtils.js";
+import { applyPlanChangeToAllCredits, getOrCreateIaCredits, consumeIaCredit } from "../lib/creditUtils.js";
 import { getMarketAiAuditSnapshot, marketAiConversationAuditJob } from "../jobs/marketAiConversationAudit.js";
 import {
   TABLE_MAP,
@@ -7257,8 +7257,15 @@ router.get("/market-ai/credits", async (req: Request, res: Response): Promise<vo
     const userId = await resolveUserId(req);
     if (!userId) { res.status(401).json({ error: "Não autorizado" }); return; }
 
-    const credits = await getOrCreateIaCredits(userId);
-    res.json(credits);
+    // Idempotent self-heal: if a subscription webhook previously updated the
+    // plan but one credit pool failed, opening the IA restores the plan quota.
+    const credits = await applyPlanChangeToAllCredits(userId);
+    res.json({
+      credits_remaining: credits.ia_remaining,
+      credits_total: credits.ia_total,
+      one_time_credits: credits.ia_one_time_credits,
+      has_one_time_cols: true,
+    });
   } catch (err) {
     logger.error({ err }, "market-ai/credits error");
     res.status(500).json({ error: "Erro ao buscar créditos" });

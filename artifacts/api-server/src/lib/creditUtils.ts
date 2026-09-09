@@ -19,6 +19,7 @@ const CREDITS_FALLBACK: Record<string, number> = {
   gratuito:     0,
   free:         0,
   profissional: 3,
+  professional:  3,
   basico:       3,
   premium:      3,
   empresa:      10,
@@ -26,12 +27,13 @@ const CREDITS_FALLBACK: Record<string, number> = {
   business:     10,
   executivo:    25,
   exclusive:    25,
+  exclusivo:    25,
 };
 
 const REVEAL_CREDITS_FALLBACK: Record<string, number> = {
   gratuito: 0, free: 0, basico: 0, profissional: 0,
   premium: 3, empresa: 5, empresas: 5, business: 5,
-  executivo: 15, exclusive: 15,
+  executivo: 15, exclusive: 15, exclusivo: 15,
 };
 
 /**
@@ -185,26 +187,11 @@ export async function addOneTimeCredits(
   const billingDay = await getBillingDayForUser(userId);
 
   if (aiCredits > 0) {
-    const { data: existing } = await supabaseAdmin
-      .from("ai_search_credits")
-      .select("credits_remaining, credits_total")
-      .eq("user_id", userId)
-      .maybeSingle() as { data: { credits_remaining: number; credits_total: number } | null };
-
-    if (!existing) {
-      const planTotal = await getPlanCreditsForUser(userId);
-      await supabaseAdmin.from("ai_search_credits").insert({
-        user_id:           userId,
-        credits_remaining: planTotal + aiCredits,
-        credits_total:     planTotal,
-        period_start:      currentPeriodStart(billingDay),
-      });
-    } else {
-      await supabaseAdmin
-        .from("ai_search_credits")
-        .update({ credits_remaining: existing.credits_remaining + aiCredits, updated_at: now })
-        .eq("user_id", userId);
-    }
+    const { error } = await supabaseAdmin.rpc("grant_one_time_search_credits" as any, {
+      p_user_id: userId,
+      p_qty: aiCredits,
+    });
+    if (error) throw new Error(`Failed to grant one-time search credits: ${error.message}`);
   }
 
   if (revelationCredits > 0) {
@@ -284,12 +271,14 @@ const IA_CREDITS_PER_PLAN: Record<string, number> = {
   free:         5,
   basico:       10,
   profissional: 10,
+  professional:  10,
   premium:      10,
   empresa:      30,
   empresas:     30,
   business:     30,
   executivo:    80,
   exclusive:    80,
+  exclusivo:    80,
 };
 
 const FREE_IA_PLANS = new Set(["free", "gratuito"]);
@@ -343,45 +332,63 @@ export function resetIaMonthlyBalance(args: {
   };
 }
 
+export function getIaCreditsForPlan(planId: string, configuredCredits?: number | null): number {
+  const normalizedPlanId = (planId || "free").toLowerCase();
+  if (isFreeIaPlan(normalizedPlanId)) return FREE_IA_MONTHLY_CREDITS;
+  if (typeof configuredCredits === "number") return configuredCredits;
+  return IA_CREDITS_PER_PLAN[normalizedPlanId] ?? 3;
+}
+
 async function getIaPlanCreditsForUser(userId: string): Promise<number> {
-  const { data: profile } = await supabaseAdmin
+  const { data: profile, error: profileError } = await supabaseAdmin
     .from("profiles")
     .select("plan")
     .eq("id", userId)
-    .maybeSingle() as { data: { plan?: string | null } | null };
+    .maybeSingle() as {
+      data: { plan?: string | null } | null;
+      error: { code?: string; message: string } | null;
+    };
+  if (profileError) throw new Error(`Failed to load IA credit plan: ${profileError.message}`);
 
   const planId = (profile?.plan ?? "free").toLowerCase();
 
-  // The free entitlement is a product rule, not an optional plans-table
-  // setting. This also repairs older databases where it was still zero.
-  if (isFreeIaPlan(planId)) return FREE_IA_MONTHLY_CREDITS;
-
   // Try plans table first
-  const { data: planRow } = await supabaseAdmin
+  const { data: planRow, error: planError } = await supabaseAdmin
     .from("plans")
     .select("ia_credits")
     .eq("id", planId)
-    .maybeSingle() as { data: { ia_credits?: number | null } | null };
-
-  if (typeof planRow?.ia_credits === "number") return planRow.ia_credits;
-  return IA_CREDITS_PER_PLAN[planId] ?? 3;
+    .maybeSingle() as {
+      data: { ia_credits?: number | null } | null;
+      error: { code?: string; message: string } | null;
+    };
+  // Older production schemas may not have plans.ia_credits yet. Only that
+  // known compatibility case may use the fallback; other DB failures must
+  // fail the webhook so Stripe can retry.
+  if (planError && planError.code !== "42703") {
+    throw new Error(`Failed to load IA credit quota: ${planError.message}`);
+  }
+  return getIaCreditsForPlan(planId, planRow?.ia_credits);
 }
 
 /**
  * Get or create the ai_ia_credits row for the user.
  * Applies period reset if needed.
  */
-export async function getOrCreateIaCredits(userId: string): Promise<{
+async function legacyGetOrCreateIaCredits(userId: string): Promise<{
   credits_remaining: number;
   credits_total: number;
   one_time_credits: number;
   has_one_time_cols: boolean;
 }> {
-  const { data: existing } = await supabaseAdmin
+  const { data: existing, error: existingError } = await supabaseAdmin
     .from("ai_ia_credits")
     .select("*")
     .eq("user_id", userId)
-    .maybeSingle() as { data: Record<string, any> | null };
+    .maybeSingle() as {
+      data: Record<string, any> | null;
+      error: { message: string } | null;
+    };
+  if (existingError) throw new Error(`Failed to load IA credits: ${existingError.message}`);
 
   const { data: profile } = await supabaseAdmin
     .from("profiles")
@@ -395,20 +402,25 @@ export async function getOrCreateIaCredits(userId: string): Promise<{
 
   if (!existing) {
     const total = await getIaPlanCreditsForUser(userId);
-    await supabaseAdmin.from("ai_ia_credits").upsert({
+    const { error: createError } = await supabaseAdmin.from("ai_ia_credits").upsert({
       user_id:           userId,
       credits_remaining: total,
       credits_total:     total,
       period_start:      periodStart,
     }, { onConflict: "user_id", ignoreDuplicates: true });
+    if (createError) throw new Error(`Failed to create IA credits: ${createError.message}`);
 
     // Another request can create the row at the same time. Always return the
     // persisted balance, not the optimistic values from this request.
-    const { data: created } = await supabaseAdmin
+    const { data: created, error: createdError } = await supabaseAdmin
       .from("ai_ia_credits")
       .select("*")
       .eq("user_id", userId)
-      .maybeSingle() as { data: Record<string, any> | null };
+      .maybeSingle() as {
+        data: Record<string, any> | null;
+        error: { message: string } | null;
+      };
+    if (createdError) throw new Error(`Failed to confirm IA credits: ${createdError.message}`);
     if (created) {
       return {
         credits_remaining: created.credits_remaining,
@@ -491,6 +503,22 @@ export async function getOrCreateIaCredits(userId: string): Promise<{
   }
 
   return { credits_remaining: remaining, credits_total: existing.credits_total, one_time_credits: oneTime, has_one_time_cols: hasOneTimeCols };
+}
+
+export async function getOrCreateIaCredits(userId: string): Promise<{
+  credits_remaining: number;
+  credits_total: number;
+  one_time_credits: number;
+  has_one_time_cols: boolean;
+}> {
+  void legacyGetOrCreateIaCredits;
+  const synchronized = await applyPlanChangeToAllCredits(userId);
+  return {
+    credits_remaining: synchronized.ia_remaining,
+    credits_total: synchronized.ia_total,
+    one_time_credits: synchronized.ia_one_time_credits,
+    has_one_time_cols: true,
+  };
 }
 
 /**
@@ -620,10 +648,11 @@ export async function applyPlanChangeToIaCredits(userId: string): Promise<void> 
   }
   const newRemaining = newMonthlyRemaining + oneTimeCredits;
 
-  await supabaseAdmin
+  const { error: updateError } = await supabaseAdmin
     .from("ai_ia_credits")
     .update({ credits_remaining: newRemaining, credits_total: newTotal, updated_at: new Date().toISOString() })
     .eq("user_id", userId);
+  if (updateError) throw new Error(`Failed to synchronize IA credits: ${updateError.message}`);
 
   logger.info({ userId, newTotal, newRemaining }, "creditUtils: IA credits adjusted on plan change");
 }
@@ -632,11 +661,28 @@ export async function applyPlanChangeToIaCredits(userId: string): Promise<void> 
  * Applies a plan change to both independent AI credit pools.
  * Plan changes must update search credits and Market AI credits together.
  */
-export async function applyPlanChangeToAllCredits(userId: string): Promise<void> {
-  await Promise.all([
-    applyPlanChangeToCredits(userId),
-    applyPlanChangeToIaCredits(userId),
-  ]);
+export async function applyPlanChangeToAllCredits(userId: string): Promise<{
+  search_remaining: number;
+  search_total: number;
+  ia_remaining: number;
+  ia_total: number;
+  ia_one_time_credits: number;
+  search_period_start: string;
+}> {
+  const { data, error } = await supabaseAdmin.rpc("sync_paid_plan_ai_credits" as any, {
+    p_user_id: userId,
+  });
+  if (error) throw new Error(`Failed to synchronize paid plan credit pools: ${error.message}`);
+  const balances = data as {
+    search_remaining: number;
+    search_total: number;
+    ia_remaining: number;
+    ia_total: number;
+    ia_one_time_credits: number;
+    search_period_start: string;
+  };
+  logger.info({ userId, balances }, "creditUtils: paid plan credit pools synchronized");
+  return balances;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
