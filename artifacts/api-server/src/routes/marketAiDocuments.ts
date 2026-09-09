@@ -4,7 +4,7 @@ import mammoth from "mammoth";
 import { PDFParse } from "pdf-parse";
 import { fileTypeFromBuffer } from "file-type";
 import { z } from "zod";
-import { requireAdmin, resolveUserId } from "../lib/planCheck.js";
+import { requireAdminPermission, resolveUserId } from "../lib/planCheck.js";
 import { logger } from "../lib/logger.js";
 import {
   createMarketAiDocumentUpload,
@@ -71,7 +71,7 @@ async function extractText(buffer: Buffer, mimeType: string): Promise<string> {
 async function ensureAdmin(req: Request, res: Response): Promise<string | null> {
   const userId = await resolveUserId(req, res);
   if (!userId) return null;
-  return await requireAdmin(req, res, userId) ? userId : null;
+  return await requireAdminPermission(req, res, userId, "admin.market_ai") ? userId : null;
 }
 
 async function loadDocument(id: string): Promise<ManagedDocument | null> {

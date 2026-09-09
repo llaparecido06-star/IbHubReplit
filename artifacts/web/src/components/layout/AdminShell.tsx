@@ -40,56 +40,56 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation();
 
   const isGlobalAdmin = profile?.is_admin || is_super_admin;
-  const isLimitedAdmin = !isGlobalAdmin && hasPermission("finance.read");
+  const isLimitedAdmin = !isGlobalAdmin;
   const roleName = roles.length > 0 ? roles.map(r => r.name).join(", ") : t("adm_nav_administrator");
 
   const SECTIONS = [
     {
       title: t("adm_nav_section_overview"),
       items: [
-        { path: "/admin",                     label: t("adm_nav_dashboard"),           icon: "⊞" },
-        { path: "/admin/logs",                label: t("adm_nav_activity_logs"),       icon: "◎" },
+        { path: "/admin",                     permission: "admin.dashboard", label: t("adm_nav_dashboard"),           icon: "⊞" },
+        { path: "/admin/logs",                permission: "admin.logs", label: t("adm_nav_activity_logs"),       icon: "◎" },
       ],
     },
     {
       title: t("adm_nav_section_content"),
       items: [
-        { path: "/admin/momentos",            label: t("adm_nav_momentos"),            icon: "▶" },
-        { path: "/admin/eventos",             label: t("adm_nav_eventos"),             icon: "📅" },
-        { path: "/admin/marketplace",         label: t("adm_nav_marketplace"),         icon: "🛍" },
-        { path: "/admin/wine-import",         label: t("adm_nav_wine_reviews"),        icon: "🍷" },
-        { path: "/admin/slides-mercado",      label: t("adm_nav_market"),              icon: "📊" },
-        { path: "/admin/creditos-mercado",    label: t("adm_nav_ai_credits"),          icon: "🧠" },
-        { path: "/admin/ia-mercado",          label: "IA de Mercado",                  icon: "IA" },
-        { path: "/admin/ia-auditoria",        label: "Auditoria da IA",                icon: "AU" },
-        { path: "/admin/ia-feedback",         label: t("adm_nav_ia_feedback"),         icon: "💬" },
-        { path: "/admin/empresas-feed",       label: t("adm_nav_companies_feed"),      icon: "📡" },
-        { path: "/admin/artigos",             label: t("adm_nav_articles"),            icon: "📰" },
-        { path: "/admin/presentation-slides", label: t("adm_nav_pres_slides"),        icon: "⧉" },
-        { path: "/admin/publicacoes",          label: t("adm_nav_publications"),       icon: "📌" },
-        { path: "/admin/moderacao",           label: t("adm_nav_moderation"),          icon: "🛡" },
-        { path: "/admin/campanhas",           label: t("adm_nav_utm_campaigns"),       icon: "📣" },
+        { path: "/admin/momentos", permission: "admin.momentos", label: t("adm_nav_momentos"), icon: "▶" },
+        { path: "/admin/eventos", permission: "admin.eventos", label: t("adm_nav_eventos"), icon: "📅" },
+        { path: "/admin/marketplace", permission: "admin.marketplace", label: t("adm_nav_marketplace"), icon: "🛍" },
+        { path: "/admin/wine-import", permission: "admin.wine_import", label: t("adm_nav_wine_reviews"), icon: "🍷" },
+        { path: "/admin/slides-mercado", permission: "admin.market", label: t("adm_nav_market"), icon: "📊" },
+        { path: "/admin/creditos-mercado", permission: "admin.market_ai_credits", label: t("adm_nav_ai_credits"), icon: "🧠" },
+        { path: "/admin/ia-mercado", permission: "admin.market_ai", label: "IA de Mercado", icon: "IA" },
+        { path: "/admin/ia-auditoria", permission: "admin.market_ai_audit", label: "Auditoria da IA", icon: "AU" },
+        { path: "/admin/ia-feedback", permission: "admin.market_ai_feedback", label: t("adm_nav_ia_feedback"), icon: "💬" },
+        { path: "/admin/empresas-feed", permission: "admin.companies_feed", label: t("adm_nav_companies_feed"), icon: "📡" },
+        { path: "/admin/artigos", permission: "admin.articles", label: t("adm_nav_articles"), icon: "📰" },
+        { path: "/admin/presentation-slides", permission: "admin.presentation_slides", label: t("adm_nav_pres_slides"), icon: "⧉" },
+        { path: "/admin/publicacoes", permission: "admin.publications", label: t("adm_nav_publications"), icon: "📌" },
+        { path: "/admin/moderacao", permission: "admin.moderation", label: t("adm_nav_moderation"), icon: "🛡" },
+        { path: "/admin/campanhas", permission: "admin.campaigns", label: t("adm_nav_utm_campaigns"), icon: "📣" },
       ],
     },
     {
       title: t("adm_nav_section_users_revenue"),
       items: [
-        { path: "/admin/crm",                 label: t("adm_nav_crm_users"),           icon: "👥" },
-        { path: "/admin/inscricoes-evento",   label: t("adm_nav_event_registrations"), icon: "IN" },
-        { path: "/admin/empresas-crm",        label: t("adm_nav_crm_companies"),       icon: "🏢" },
-        { path: "/admin/badges",             label: t("adm_nav_badges"),               icon: "🏅" },
-        { path: "/admin/indicacoes",          label: t("adm_nav_referrals"),           icon: "🔗" },
-        { path: "/admin/financeiro",          label: t("adm_nav_financial"),           icon: "💳" },
-        { path: "/admin/plan-builder",        label: t("adm_nav_plan_builder"),        icon: "📦" },
-        { path: "/admin/interesses-empresarial", label: "Interesses EMPRESARIAL",       icon: "🏢" },
+        { path: "/admin/crm", permission: "admin.crm_users", label: t("adm_nav_crm_users"), icon: "👥" },
+        { path: "/admin/inscricoes-evento", permission: "admin.event_registrations", label: t("adm_nav_event_registrations"), icon: "IN" },
+        { path: "/admin/empresas-crm", permission: "admin.crm_companies", label: t("adm_nav_crm_companies"), icon: "🏢" },
+        { path: "/admin/badges", permission: "admin.badges", label: t("adm_nav_badges"), icon: "🏅" },
+        { path: "/admin/indicacoes", permission: "admin.referrals", label: t("adm_nav_referrals"), icon: "🔗" },
+        { path: "/admin/financeiro", permission: "finance.read", label: t("adm_nav_financial"), icon: "💳" },
+        { path: "/admin/plan-builder", permission: "admin.plan_builder", label: t("adm_nav_plan_builder"), icon: "📦" },
+        { path: "/admin/interesses-empresarial", permission: "admin.enterprise_leads", label: "Interesses EMPRESARIAL", icon: "🏢" },
       ],
     },
     {
       title: t("adm_nav_section_system"),
       items: [
-        { path: "/admin/comunicacao",         label: t("adm_nav_communication"),       icon: "📢" },
-        { path: "/admin/admins",              label: t("adm_nav_admins"),              icon: "🔐" },
-        { path: "/admin/configuracoes",       label: t("adm_nav_settings"),            icon: "⚙" },
+        { path: "/admin/comunicacao", permission: "admin.communication", label: t("adm_nav_communication"), icon: "📢" },
+        { path: "/admin/admins", permission: "admin.admins", label: t("adm_nav_admins"), icon: "🔐" },
+        { path: "/admin/configuracoes", permission: "admin.settings", label: t("adm_nav_settings"), icon: "⚙" },
       ],
     },
   ];
@@ -98,10 +98,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   if (isLimitedAdmin) {
     visibleSections = SECTIONS.map(sec => ({
       ...sec,
-      items: sec.items.filter(item => {
-         if (item.path === "/admin/financeiro" && hasPermission("finance.read")) return true;
-         return false;
-      })
+      items: sec.items.filter(item => item.path !== "/admin/admins" && hasPermission(item.permission))
     })).filter(sec => sec.items.length > 0);
   }
 

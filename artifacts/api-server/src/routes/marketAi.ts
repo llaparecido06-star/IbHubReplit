@@ -17,7 +17,7 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import { createClient } from "@supabase/supabase-js";
 import OpenAI from "openai";
 import { createMarketAiEmbeddings } from "../lib/marketAiEmbeddings.js";
-import { resolveUserIdOptional as resolveUserId } from "../lib/planCheck.js";
+import { requireAdminPermission, resolveUserIdOptional as resolveUserId } from "../lib/planCheck.js";
 import { applyPlanChangeToAllCredits, getOrCreateIaCredits, consumeIaCredit } from "../lib/creditUtils.js";
 import { getMarketAiAuditSnapshot, marketAiConversationAuditJob } from "../jobs/marketAiConversationAudit.js";
 import {
@@ -137,6 +137,10 @@ const supabaseAdmin = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY!,
   { auth: { autoRefreshToken: false, persistSession: false } },
 );
+
+async function requireMarketAiAdmin(req: Request, res: Response, userId: string, key = "admin.market_ai"): Promise<boolean> {
+  return requireAdminPermission(req, res, userId, key);
+}
 
 // OpenAI client — prefer Replit AI Integrations proxy, fallback to direct key
 const openai = new OpenAI({
@@ -8966,7 +8970,7 @@ router.get("/market-ai/admin/stats", async (req: Request, res: Response): Promis
       .select("is_admin")
       .eq("id", userId)
       .maybeSingle();
-    if (!profile?.is_admin) { res.status(403).json({ error: "Acesso restrito a administradores" }); return; }
+    if (!(await requireMarketAiAdmin(req, res, userId))) return;
 
     // Lê TODAS as sessões e perguntas com paginação — o PostgREST corta em
     // 1000 linhas/request e um .limit(100) mostraria totais errados.
@@ -9137,10 +9141,7 @@ router.get("/market-ai/admin/sessions", async (req: Request, res: Response): Pro
       .select("is_admin")
       .eq("id", userId)
       .maybeSingle();
-    if (!adminProfile?.is_admin) {
-      res.status(403).json({ error: "Acesso restrito a administradores" });
-      return;
-    }
+    if (!(await requireMarketAiAdmin(req, res, userId))) return;
 
     const parsedLimit = Number.parseInt(String(req.query.limit ?? ""), 10);
     const parsedOffset = Number.parseInt(String(req.query.offset ?? ""), 10);
@@ -9270,10 +9271,7 @@ router.get("/market-ai/admin/sessions/:id", async (req: Request, res: Response):
       .select("is_admin")
       .eq("id", userId)
       .maybeSingle();
-    if (!adminProfile?.is_admin) {
-      res.status(403).json({ error: "Acesso restrito a administradores" });
-      return;
-    }
+    if (!(await requireMarketAiAdmin(req, res, userId))) return;
 
     const { data: session, error: sessionError } = await supabaseAdmin
       .from("market_ai_sessions")
@@ -9378,10 +9376,7 @@ router.patch("/market-ai/admin/audit/:findingId", async (req: Request, res: Resp
       .select("is_admin")
       .eq("id", adminUserId)
       .maybeSingle();
-    if (!adminProfile?.is_admin) {
-      res.status(403).json({ error: "Acesso restrito a administradores" });
-      return;
-    }
+    if (!(await requireMarketAiAdmin(req, res, adminUserId, "admin.market_ai_audit"))) return;
 
     const allowedStatuses = new Set(["pending", "confirmed", "false_positive", "corrected"]);
     const status = String(req.body?.status ?? "");
@@ -9445,7 +9440,7 @@ router.get("/market-ai/admin/audit", async (req: Request, res: Response): Promis
     const userId = await resolveUserId(req);
     if (!userId) { res.status(401).json({ error: "Não autorizado" }); return; }
     const { data: profile } = await supabaseAdmin.from("profiles").select("is_admin").eq("id", userId).maybeSingle();
-    if (!profile?.is_admin) { res.status(403).json({ error: "Acesso restrito a administradores" }); return; }
+    if (!(await requireMarketAiAdmin(req, res, userId, "admin.market_ai_audit"))) return;
     const refresh = String(req.query.refresh ?? "") === "1";
     const parsedHours = Number.parseInt(String(req.query.hours ?? "12"), 10);
     const hours = Number.isFinite(parsedHours) ? Math.min(Math.max(parsedHours, 1), 72) : 12;
@@ -9468,7 +9463,7 @@ router.get("/market-ai/admin/feedback", async (req: Request, res: Response): Pro
       .select("is_admin")
       .eq("id", userId)
       .maybeSingle();
-    if (!profile?.is_admin) { res.status(403).json({ error: "Acesso restrito a administradores" }); return; }
+    if (!(await requireMarketAiAdmin(req, res, userId, "admin.market_ai_feedback"))) return;
 
     const { type: typeFilter, limit: limitParam } = req.query as Record<string, string>;
     const limit = Math.min(parseInt(limitParam ?? "300", 10) || 300, 1000);

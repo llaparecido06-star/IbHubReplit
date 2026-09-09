@@ -70,7 +70,8 @@ export function AdminAccessProvider({ children }: { children: React.ReactNode })
     <AdminAccessContext.Provider value={{
       ...data,
       isLoading,
-      hasPermission: (perm) => data.is_super_admin || data.permissions.includes(perm)
+       hasPermission: (perm) => data.is_super_admin || data.permissions.includes(perm) ||
+         (perm === "finance.read" && data.permissions.includes("finance.manage"))
     }}>
       {children}
     </AdminAccessContext.Provider>

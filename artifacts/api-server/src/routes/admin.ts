@@ -5,6 +5,7 @@ import { broadcastPushToAllUsers, sendPushToUser } from "../lib/pushUtils.js";
 import { brevoSyncJob } from "../jobs/brevoSync.js";
 import { MARKET_AI_GLOBAL_FLAG } from "../lib/marketAiAccess.js";
 import { upsertEventRegistrationContact } from "../lib/brevo.js";
+import { requireAdminPermission } from "../lib/planCheck.js";
 
 // ─── Zod schemas ─────────────────────────────────────────────────────────────
 
@@ -59,6 +60,35 @@ const supabaseAdmin = createClient(supabaseUrl, supabaseServiceRoleKey, {
 
 const supabaseAnon = createClient(supabaseUrl, supabaseAnonKey);
 
+function adminPermissionForPath(path: string): string | null {
+  if (path.includes("event-registrations")) return "admin.event_registrations";
+  if (path.includes("market-ai")) return "admin.market_ai";
+  if (path.includes("presentation")) return "admin.presentation_slides";
+  if (path.includes("broadcast") || path.includes("notification") || path.includes("push")) return "admin.communication";
+  if (path.includes("posts")) return "admin.publications";
+  if (path.includes("ban") || path.includes("shadowban")) return "admin.moderation";
+  if (path.includes("company-pages")) return "admin.companies_feed";
+  if (path.includes("ia-credits")) return "admin.market_ai_credits";
+  if (path.includes("credits")) return "admin.market";
+  if (path.includes("daily-logins")) return "admin.dashboard";
+  if (path.includes("brevo-sync")) return "admin.communication";
+  if (path.includes("change-plan")) return "admin.plan_builder";
+  if (path.includes("user-by-email") || path.includes("/cv/")) return "admin.crm_users";
+  if (path.includes("user")) return "admin.crm_users";
+  return null;
+}
+
+const SUPER_ADMIN_PATHS = [
+  "/admin/admin-list",
+  "/admin/create-admin",
+  "/admin/grant-admin",
+  "/admin/revoke-admin",
+  "/admin/search-users",
+  "/admin/reset-password",
+  "/admin/set-password",
+  "/admin/delete-user",
+];
+
 async function requireAdmin(req: Request, res: Response): Promise<string | null> {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
@@ -72,16 +102,18 @@ async function requireAdmin(req: Request, res: Response): Promise<string | null>
     return null;
   }
   const userId = userData.user.id;
-  const { data: profile, error: profileErr } = await supabaseAdmin
-    .from("profiles")
-    .select("is_admin")
-    .eq("id", userId)
-    .maybeSingle();
-  if (profileErr || !profile || !(profile as { is_admin: boolean }).is_admin) {
-    res.status(403).json({ error: "Admin access required" });
-    return null;
+  const permission = adminPermissionForPath(req.path);
+  if (SUPER_ADMIN_PATHS.some((route) => req.path === route) || !permission) {
+    const { data: profile } = await supabaseAdmin.from("profiles").select("is_admin").eq("id", userId).maybeSingle();
+    if (!profile?.is_admin) {
+      res.status(403).json({ error: "Admin access required" });
+      return null;
+    }
+    return userId;
   }
-  return userId;
+  return await requireAdminPermission(req, res, userId, permission)
+    ? userId
+    : null;
 }
 
 type AdminCreditProfile = {

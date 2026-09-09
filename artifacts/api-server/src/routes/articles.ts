@@ -1,7 +1,7 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { createClient } from "@supabase/supabase-js";
 import OpenAI from "openai";
-import { resolveUserId, resolveUserIdOptional } from "../lib/planCheck.js";
+import { requireAdminPermission, resolveUserId, resolveUserIdOptional } from "../lib/planCheck.js";
 
 const router: IRouter = Router();
 
@@ -38,6 +38,12 @@ async function requireAdmin(req: Request, res: Response): Promise<string | null>
     res.status(403).json({ error: "Admin access required" });
     return null;
   }
+  return userId;
+}
+
+async function requireArticlesAdmin(req: Request, res: Response): Promise<string | null> {
+  const userId = await resolveUserId(req, res);
+  if (!userId || !(await requireAdminPermission(req, res, userId, "admin.articles"))) return null;
   return userId;
 }
 
@@ -557,7 +563,7 @@ router.delete("/articles/:id", async (req: Request, res: Response): Promise<void
 
 /** GET /admin/articles-access/companies?q= */
 router.get("/admin/articles-access/companies", async (req: Request, res: Response): Promise<void> => {
-  const adminId = await requireAdmin(req, res);
+  const adminId = await requireArticlesAdmin(req, res);
   if (!adminId) return;
 
   const q = (req.query.q as string | undefined)?.trim() ?? "";
@@ -574,7 +580,7 @@ router.get("/admin/articles-access/companies", async (req: Request, res: Respons
 
 /** PATCH /admin/articles-access/companies/:id  Body: { can_post_articles } */
 router.patch("/admin/articles-access/companies/:id", async (req: Request, res: Response): Promise<void> => {
-  const adminId = await requireAdmin(req, res);
+  const adminId = await requireArticlesAdmin(req, res);
   if (!adminId) return;
 
   const value = !!(req.body as { can_post_articles?: boolean }).can_post_articles;
@@ -591,7 +597,7 @@ router.patch("/admin/articles-access/companies/:id", async (req: Request, res: R
 
 /** GET /admin/articles-access/users?q= */
 router.get("/admin/articles-access/users", async (req: Request, res: Response): Promise<void> => {
-  const adminId = await requireAdmin(req, res);
+  const adminId = await requireArticlesAdmin(req, res);
   if (!adminId) return;
 
   const q = (req.query.q as string | undefined)?.trim() ?? "";
@@ -612,7 +618,7 @@ router.get("/admin/articles-access/users", async (req: Request, res: Response): 
 
 /** PATCH /admin/articles-access/users/:id  Body: { can_post_articles } */
 router.patch("/admin/articles-access/users/:id", async (req: Request, res: Response): Promise<void> => {
-  const adminId = await requireAdmin(req, res);
+  const adminId = await requireArticlesAdmin(req, res);
   if (!adminId) return;
 
   const value = !!(req.body as { can_post_articles?: boolean }).can_post_articles;
@@ -629,7 +635,7 @@ router.patch("/admin/articles-access/users/:id", async (req: Request, res: Respo
 
 /** GET /admin/articles — every article (drafts included). */
 router.get("/admin/articles", async (req: Request, res: Response): Promise<void> => {
-  const adminId = await requireAdmin(req, res);
+  const adminId = await requireArticlesAdmin(req, res);
   if (!adminId) return;
 
   const { data, error } = await supabaseAdmin
@@ -642,7 +648,7 @@ router.get("/admin/articles", async (req: Request, res: Response): Promise<void>
 
 /** PATCH /admin/articles/:id/featured  Body: { is_featured } */
 router.patch("/admin/articles/:id/featured", async (req: Request, res: Response): Promise<void> => {
-  const adminId = await requireAdmin(req, res);
+  const adminId = await requireArticlesAdmin(req, res);
   if (!adminId) return;
 
   const value = !!(req.body as { is_featured?: boolean }).is_featured;
@@ -680,7 +686,7 @@ router.patch("/admin/articles/:id/featured", async (req: Request, res: Response)
 
 /** PATCH /admin/articles/:id/publish  Body: { publish } */
 router.patch("/admin/articles/:id/publish", async (req: Request, res: Response): Promise<void> => {
-  const adminId = await requireAdmin(req, res);
+  const adminId = await requireArticlesAdmin(req, res);
   if (!adminId) return;
 
   const publish = !!(req.body as { publish?: boolean }).publish;
@@ -701,7 +707,7 @@ router.patch("/admin/articles/:id/publish", async (req: Request, res: Response):
 
 /** DELETE /admin/articles/:id */
 router.delete("/admin/articles/:id", async (req: Request, res: Response): Promise<void> => {
-  const adminId = await requireAdmin(req, res);
+  const adminId = await requireArticlesAdmin(req, res);
   if (!adminId) return;
 
   const { error } = await supabaseAdmin.from("articles").delete().eq("id", req.params.id);

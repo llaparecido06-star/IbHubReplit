@@ -1,5 +1,6 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { createClient } from "@supabase/supabase-js";
+import { requireAdminPermission } from "../lib/planCheck.js";
 
 const router: IRouter = Router();
 
@@ -39,6 +40,12 @@ async function requireAdmin(req: Request, res: Response): Promise<string | null>
     res.status(403).json({ error: "Admin access required" });
     return null;
   }
+  return userId;
+}
+
+async function requirePresentationsAdmin(req: Request, res: Response): Promise<string | null> {
+  const userId = await requireAuth(req, res);
+  if (!userId || !(await requireAdminPermission(req, res, userId, "admin.presentation_slides"))) return null;
   return userId;
 }
 
@@ -282,7 +289,7 @@ router.post("/presentations/:id/access", async (req: Request, res: Response) => 
 
 // POST /admin/update-plan-strategy
 router.post("/admin/update-plan-strategy", async (req: Request, res: Response) => {
-  const adminId = await requireAdmin(req, res);
+  const adminId = await requirePresentationsAdmin(req, res);
   if (!adminId) return;
 
   const { plan_id, delivery_strategy } = req.body as { plan_id?: string; delivery_strategy?: string };
@@ -312,7 +319,7 @@ router.post("/admin/update-plan-strategy", async (req: Request, res: Response) =
 
 // POST /admin/presentations/:id/slides — Upload slide metadata (storage upload happens on client)
 router.post("/admin/presentations/:id/slides", async (req: Request, res: Response) => {
-  const adminId = await requireAdmin(req, res);
+  const adminId = await requirePresentationsAdmin(req, res);
   if (!adminId) return;
 
   const presentationId = req.params.id;
@@ -340,7 +347,7 @@ router.post("/admin/presentations/:id/slides", async (req: Request, res: Respons
 
 // DELETE /admin/slides/:slideId
 router.delete("/admin/slides/:slideId", async (req: Request, res: Response) => {
-  const adminId = await requireAdmin(req, res);
+  const adminId = await requirePresentationsAdmin(req, res);
   if (!adminId) return;
 
   const slideId = req.params.slideId;
@@ -369,7 +376,7 @@ router.delete("/admin/slides/:slideId", async (req: Request, res: Response) => {
 
 // POST /admin/presentations/:id/slides/signed-upload — Get signed upload URL for a slide
 router.post("/admin/presentations/:id/slides/signed-upload", async (req: Request, res: Response) => {
-  const adminId = await requireAdmin(req, res);
+  const adminId = await requirePresentationsAdmin(req, res);
   if (!adminId) return;
 
   const presentationId = req.params.id;

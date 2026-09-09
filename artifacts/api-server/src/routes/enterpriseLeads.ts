@@ -2,6 +2,7 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { CreateEnterpriseLeadBody, EnterpriseLeadStatus, UpdateEnterpriseLeadBody } from "../lib/enterpriseLeads.js";
+import { requireAdminPermission } from "../lib/planCheck.js";
 
 const router: IRouter = Router();
 
@@ -46,6 +47,12 @@ async function requireAdmin(req: Request, res: Response): Promise<string | null>
     res.status(403).json({ error: "Admin access required" });
     return null;
   }
+  return userId;
+}
+
+async function requireEnterpriseLeadsAdmin(req: Request, res: Response): Promise<string | null> {
+  const userId = await getUserId(req, res);
+  if (!userId || !(await requireAdminPermission(req, res, userId, "admin.enterprise_leads"))) return null;
   return userId;
 }
 
@@ -102,7 +109,7 @@ router.post("/enterprise-leads", async (req: Request, res: Response): Promise<vo
 });
 
 router.get("/admin/enterprise-leads", async (req: Request, res: Response): Promise<void> => {
-  const adminId = await requireAdmin(req, res);
+  const adminId = await requireEnterpriseLeadsAdmin(req, res);
   if (!adminId) return;
 
   const statusResult = EnterpriseLeadStatus.optional().safeParse(req.query.status);
@@ -130,7 +137,7 @@ router.get("/admin/enterprise-leads", async (req: Request, res: Response): Promi
 });
 
 router.patch("/admin/enterprise-leads/:id", async (req: Request, res: Response): Promise<void> => {
-  const adminId = await requireAdmin(req, res);
+  const adminId = await requireEnterpriseLeadsAdmin(req, res);
   if (!adminId) return;
 
   const id = getParam(req.params.id);

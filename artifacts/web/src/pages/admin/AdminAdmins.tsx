@@ -18,8 +18,34 @@ const API_BASE = (import.meta.env.VITE_API_URL as string | undefined)
   ?? `${window.location.origin.replace(/:\d+$/, "")}/api`;
 
 const AVAILABLE_PERMISSIONS = [
-  { id: "finance.read", label: "Acessar Financeiro", desc: "Permite ver e gerenciar finanças e pagamentos" },
-  { id: "finance.manage", label: "Gerenciar assinaturas", desc: "Permite gerenciar planos e faturamento" }
+  { id: "admin.dashboard", label: "Dashboard", desc: "Acessar o dashboard administrativo" },
+  { id: "admin.logs", label: "Logs", desc: "Acessar os logs de atividade" },
+  { id: "admin.momentos", label: "Momentos", desc: "Gerenciar momentos" },
+  { id: "admin.eventos", label: "Eventos", desc: "Gerenciar eventos" },
+  { id: "admin.marketplace", label: "Marketplace", desc: "Gerenciar marketplace" },
+  { id: "admin.wine_import", label: "Importação de vinhos", desc: "Gerenciar importação de vinhos" },
+  { id: "admin.market", label: "Mercado", desc: "Gerenciar mercado" },
+  { id: "admin.market_ai_credits", label: "Créditos IA", desc: "Gerenciar créditos da IA de mercado" },
+  { id: "admin.market_ai", label: "IA de Mercado", desc: "Acessar a IA de mercado" },
+  { id: "admin.market_ai_audit", label: "Auditoria da IA", desc: "Auditar a IA de mercado" },
+  { id: "admin.market_ai_feedback", label: "Feedback da IA", desc: "Gerenciar feedback da IA" },
+  { id: "admin.companies_feed", label: "Feed de empresas", desc: "Gerenciar feed de empresas" },
+  { id: "admin.articles", label: "Artigos", desc: "Gerenciar artigos" },
+  { id: "admin.presentation_slides", label: "Slides", desc: "Gerenciar slides" },
+  { id: "admin.publications", label: "Publicações", desc: "Gerenciar publicações" },
+  { id: "admin.moderation", label: "Moderação", desc: "Gerenciar moderação" },
+  { id: "admin.campaigns", label: "Campanhas", desc: "Gerenciar campanhas" },
+  { id: "admin.crm_users", label: "CRM usuários", desc: "Gerenciar usuários do CRM" },
+  { id: "admin.event_registrations", label: "Inscrições", desc: "Gerenciar inscrições" },
+  { id: "admin.crm_companies", label: "CRM empresas", desc: "Gerenciar empresas do CRM" },
+  { id: "admin.badges", label: "Badges", desc: "Gerenciar badges" },
+  { id: "admin.referrals", label: "Indicações", desc: "Gerenciar indicações" },
+  { id: "finance.read", label: "Acessar Financeiro", desc: "Visualizar finanças e pagamentos" },
+  { id: "finance.manage", label: "Gerenciar assinaturas", desc: "Gerenciar planos e faturamento" },
+  { id: "admin.plan_builder", label: "Construtor de planos", desc: "Gerenciar planos" },
+  { id: "admin.enterprise_leads", label: "Leads empresarial", desc: "Gerenciar leads empresarial" },
+  { id: "admin.communication", label: "Comunicação", desc: "Gerenciar comunicação" },
+  { id: "admin.settings", label: "Configurações", desc: "Gerenciar configurações" }
 ];
 
 interface RoleUser {

@@ -1,5 +1,6 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { createClient } from "@supabase/supabase-js";
+import { requireAdminPermission } from "../lib/planCheck.js";
 
 const router: IRouter = Router();
 
@@ -35,6 +36,21 @@ async function isAdmin(userId: string): Promise<boolean> {
     .eq("id", userId)
     .maybeSingle();
   return !!(data as { is_admin?: boolean } | null)?.is_admin;
+}
+
+async function requireReferralsAdmin(req: Request, res: Response): Promise<string | null> {
+  const userId = await resolveUserId(req, res);
+  if (!userId || !(await requireAdminPermission(req, res, userId, "admin.referrals"))) return null;
+  return userId;
+}
+
+async function requireGlobalAdmin(req: Request, res: Response): Promise<string | null> {
+  const userId = await resolveUserId(req, res);
+  if (!userId || !(await isAdmin(userId))) {
+    if (userId) res.status(403).json({ error: "Admin access required" });
+    return null;
+  }
+  return userId;
 }
 
 async function hasRepresentativeRole(userId: string): Promise<boolean> {
@@ -217,13 +233,8 @@ router.get("/referrals/dashboard", async (req: Request, res: Response) => {
 // ─── GET /admin/referrals/dashboard ──────────────────────────────────────────
 // Admin-only: returns the dashboard for any representative by ID.
 router.get("/admin/referrals/dashboard", async (req: Request, res: Response) => {
-  const userId = await resolveUserId(req, res);
+  const userId = await requireReferralsAdmin(req, res);
   if (!userId) return;
-
-  if (!(await isAdmin(userId))) {
-    res.status(403).json({ error: "Admin access required" });
-    return;
-  }
 
   const representativeId = String(req.query.representativeId ?? "").trim();
   if (!representativeId) {
@@ -244,13 +255,8 @@ router.get("/admin/referrals/dashboard", async (req: Request, res: Response) => 
 // ─── GET /admin/representatives ───────────────────────────────────────────────
 // List all users with representante or embaixador badge.
 router.get("/admin/representatives", async (req: Request, res: Response) => {
-  const userId = await resolveUserId(req, res);
+  const userId = await requireReferralsAdmin(req, res);
   if (!userId) return;
-
-  if (!(await isAdmin(userId))) {
-    res.status(403).json({ error: "Admin access required" });
-    return;
-  }
 
   const { data: badges, error } = await supabaseAdmin
     .from("user_badges")
@@ -300,13 +306,8 @@ router.get("/admin/representatives", async (req: Request, res: Response) => {
 // Grant or revoke 'representante' or 'embaixador' badge for a user.
 // Body: { targetUserId: string, badgeKey: "representante"|"embaixador", action: "grant"|"revoke" }
 router.post("/admin/roles", async (req: Request, res: Response) => {
-  const userId = await resolveUserId(req, res);
+  const userId = await requireReferralsAdmin(req, res);
   if (!userId) return;
-
-  if (!(await isAdmin(userId))) {
-    res.status(403).json({ error: "Admin access required" });
-    return;
-  }
 
   const { targetUserId, badgeKey, action } = req.body as {
     targetUserId?: string;
@@ -369,13 +370,8 @@ router.post("/admin/roles", async (req: Request, res: Response) => {
 // ─── GET /admin/roles/search ──────────────────────────────────────────────────
 // Search users by name/username for role management.
 router.get("/admin/roles/search", async (req: Request, res: Response) => {
-  const userId = await resolveUserId(req, res);
+  const userId = await requireReferralsAdmin(req, res);
   if (!userId) return;
-
-  if (!(await isAdmin(userId))) {
-    res.status(403).json({ error: "Admin access required" });
-    return;
-  }
 
   const q = String(req.query.q ?? "").trim();
   if (q.length < 2) {
@@ -542,12 +538,8 @@ router.post("/apply-code", async (req: Request, res: Response) => {
 
 // GET /admin/invite-links — list all + signup counts (each link has its own virtual profile)
 router.get("/admin/invite-links", async (req: Request, res: Response) => {
-  const userId = await resolveUserId(req, res);
+  const userId = await requireGlobalAdmin(req, res);
   if (!userId) return;
-  if (!(await isAdmin(userId))) {
-    res.status(403).json({ error: "Admin access required" });
-    return;
-  }
 
   const { data: links, error } = await supabaseAdmin
     .from("admin_invite_links")
@@ -584,12 +576,8 @@ router.get("/admin/invite-links", async (req: Request, res: Response) => {
 
 // POST /admin/invite-links — create a new invite link with its own virtual tracking profile
 router.post("/admin/invite-links", async (req: Request, res: Response) => {
-  const userId = await resolveUserId(req, res);
+  const userId = await requireGlobalAdmin(req, res);
   if (!userId) return;
-  if (!(await isAdmin(userId))) {
-    res.status(403).json({ error: "Admin access required" });
-    return;
-  }
 
   const { label, code: rawCode, description } = req.body as {
     label?: string;
@@ -666,12 +654,8 @@ router.post("/admin/invite-links", async (req: Request, res: Response) => {
 
 // DELETE /admin/invite-links/:id — delete a link and its virtual auth user
 router.delete("/admin/invite-links/:id", async (req: Request, res: Response) => {
-  const userId = await resolveUserId(req, res);
+  const userId = await requireGlobalAdmin(req, res);
   if (!userId) return;
-  if (!(await isAdmin(userId))) {
-    res.status(403).json({ error: "Admin access required" });
-    return;
-  }
 
   const { id } = req.params as { id: string };
 
@@ -696,12 +680,8 @@ router.delete("/admin/invite-links/:id", async (req: Request, res: Response) => 
 
 // GET /admin/invite-links/:code/stats — signup breakdown for one link
 router.get("/admin/invite-links/:code/stats", async (req: Request, res: Response) => {
-  const userId = await resolveUserId(req, res);
+  const userId = await requireGlobalAdmin(req, res);
   if (!userId) return;
-  if (!(await isAdmin(userId))) {
-    res.status(403).json({ error: "Admin access required" });
-    return;
-  }
 
   const code = (req.params as { code: string }).code?.toUpperCase();
   if (!code) { res.status(400).json({ error: "code obrigatório" }); return; }

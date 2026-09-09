@@ -7,14 +7,23 @@ const router = Router();
 const db = createClient(process.env.EXPO_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
+const ADMIN_PERMISSION_KEYS = [
+  "admin.dashboard", "admin.logs", "admin.momentos", "admin.eventos", "admin.marketplace",
+  "admin.wine_import", "admin.market", "admin.market_ai_credits", "admin.market_ai",
+  "admin.market_ai_audit", "admin.market_ai_feedback", "admin.companies_feed", "admin.articles",
+  "admin.presentation_slides", "admin.publications", "admin.moderation", "admin.campaigns",
+  "admin.crm_users", "admin.event_registrations", "admin.crm_companies", "admin.badges",
+  "admin.referrals", "finance.read", "finance.manage", "admin.plan_builder",
+  "admin.enterprise_leads", "admin.communication", "admin.settings",
+] as const;
 const RoleBody = z.object({
   name: z.string().trim().min(1).max(100),
   description: z.string().trim().max(500).nullable().optional(),
-  permissions: z.array(z.enum(["finance.read", "finance.manage"])).max(2).default([]),
+  permissions: z.array(z.enum(ADMIN_PERMISSION_KEYS)).max(ADMIN_PERMISSION_KEYS.length).default([]),
 });
 const UserBody = z.object({ user_id: z.string().uuid() });
 
-function normalizedPermissions(permissions: Array<"finance.read" | "finance.manage">) {
+function normalizedPermissions(permissions: readonly string[]) {
   const normalized = new Set(permissions);
   if (normalized.has("finance.manage")) normalized.add("finance.read");
   return [...normalized];

@@ -155,12 +155,10 @@ function AdminRoute({ component: Component }: { component: React.ComponentType }
       setLocation("/login");
     } else if (profile) {
       const isGlobalAdmin = profile.is_admin || is_super_admin;
-      const isLimitedAdmin = hasPermission("finance.read");
-
-      if (!isGlobalAdmin && !isLimitedAdmin) {
-        setLocation("/app");
-      } else if (!isGlobalAdmin && isLimitedAdmin && !location.startsWith("/admin/financeiro")) {
-        setLocation("/admin/financeiro", { replace: true });
+      const requiredPermission = ADMIN_ROUTE_PERMISSIONS[location.split("?")[0]];
+      if (!isGlobalAdmin && (!requiredPermission || !hasPermission(requiredPermission))) {
+        const firstAllowed = ADMIN_NAV_ROUTES.find(route => hasPermission(route.permission))?.path ?? "/app";
+        setLocation(firstAllowed, { replace: true });
       }
     }
   }, [loading, accessLoading, session, profile, is_super_admin, hasPermission, location, setLocation]);
@@ -170,10 +168,8 @@ function AdminRoute({ component: Component }: { component: React.ComponentType }
   if (!profile) return <LoadingScreen />;
 
   const isGlobalAdmin = profile.is_admin || is_super_admin;
-  const isLimitedAdmin = hasPermission("finance.read");
-
-  if (!isGlobalAdmin && !isLimitedAdmin) return null;
-  if (!isGlobalAdmin && location.split("?")[0] !== "/admin/financeiro") return null;
+  const requiredPermission = ADMIN_ROUTE_PERMISSIONS[location.split("?")[0]];
+  if (!isGlobalAdmin && (!requiredPermission || !hasPermission(requiredPermission))) return null;
 
   return <Component />;
 }
@@ -237,6 +233,40 @@ const ADMIN_SUB_ROUTES: Record<string, React.ComponentType> = {
   "/admin/ia-feedback":           AdminIAFeedback,
   "/admin/interesses-empresarial": AdminEnterpriseLeads,
 };
+
+const ADMIN_NAV_ROUTES = [
+  { path: "/admin", permission: "admin.dashboard" },
+  { path: "/admin/logs", permission: "admin.logs" },
+  { path: "/admin/momentos", permission: "admin.momentos" },
+  { path: "/admin/eventos", permission: "admin.eventos" },
+  { path: "/admin/marketplace", permission: "admin.marketplace" },
+  { path: "/admin/wine-import", permission: "admin.wine_import" },
+  { path: "/admin/slides-mercado", permission: "admin.market" },
+  { path: "/admin/creditos-mercado", permission: "admin.market_ai_credits" },
+  { path: "/admin/ia-mercado", permission: "admin.market_ai" },
+  { path: "/admin/ia-auditoria", permission: "admin.market_ai_audit" },
+  { path: "/admin/ia-feedback", permission: "admin.market_ai_feedback" },
+  { path: "/admin/empresas-feed", permission: "admin.companies_feed" },
+  { path: "/admin/artigos", permission: "admin.articles" },
+  { path: "/admin/artigos-acesso", permission: "admin.articles" },
+  { path: "/admin/presentation-slides", permission: "admin.presentation_slides" },
+  { path: "/admin/publicacoes", permission: "admin.publications" },
+  { path: "/admin/moderacao", permission: "admin.moderation" },
+  { path: "/admin/campanhas", permission: "admin.campaigns" },
+  { path: "/admin/crm", permission: "admin.crm_users" },
+  { path: "/admin/inscricoes-evento", permission: "admin.event_registrations" },
+  { path: "/admin/empresas-crm", permission: "admin.crm_companies" },
+  { path: "/admin/badges", permission: "admin.badges" },
+  { path: "/admin/indicacoes", permission: "admin.referrals" },
+  { path: "/admin/financeiro", permission: "finance.read" },
+  { path: "/admin/plan-builder", permission: "admin.plan_builder" },
+  { path: "/admin/interesses-empresarial", permission: "admin.enterprise_leads" },
+  { path: "/admin/comunicacao", permission: "admin.communication" },
+  { path: "/admin/configuracoes", permission: "admin.settings" },
+] as const;
+const ADMIN_ROUTE_PERMISSIONS: Record<string, string> = Object.fromEntries(
+  ADMIN_NAV_ROUTES.map(route => [route.path, route.permission]),
+);
 
 function AdminSubRouter() {
   const [location] = useLocation();

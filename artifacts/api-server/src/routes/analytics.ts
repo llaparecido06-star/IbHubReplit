@@ -15,6 +15,7 @@
  */
 import { Router, type IRouter, type Request, type Response } from "express";
 import { createClient } from "@supabase/supabase-js";
+import { requireAdminPermission, resolveUserId } from "../lib/planCheck.js";
 
 const supabaseUrl            = process.env.EXPO_PUBLIC_SUPABASE_URL!;
 const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
@@ -74,7 +75,9 @@ router.post("/analytics/visit", async (req: Request, res: Response) => {
  * Admin-only: returns aggregated visit counts per source+campaign.
  * Auth is enforced by the global requireBearerToken middleware upstream.
  */
-router.get("/analytics/campaign-visits", async (_req: Request, res: Response) => {
+router.get("/analytics/campaign-visits", async (req: Request, res: Response) => {
+  const userId = await resolveUserId(req, res);
+  if (!userId || !(await requireAdminPermission(req, res, userId, "admin.campaigns"))) return;
   try {
     const { data, error } = await supabaseAdmin
       .from("campaign_visits")
