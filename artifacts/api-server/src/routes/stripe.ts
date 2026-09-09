@@ -35,6 +35,9 @@ const PLAN_ID_ALIASES: Record<string, string> = {
   executive: "executivo",
 };
 
+const STRIPE_PORTAL_CONFIGURATION_ID =
+  process.env.STRIPE_PORTAL_CONFIGURATION_ID ?? "bpc_1U98rSHyY0Uat4N41SLL8r82";
+
 function normalizePlanId(planId: string | null | undefined): string | null {
   if (!planId) return null;
   const normalized = planId.trim().toLowerCase();
@@ -627,6 +630,7 @@ router.post("/stripe/create-portal-session", async (req: Request, res: Response)
 
     const session = await stripe.billingPortal.sessions.create({
       customer: customerId,
+      configuration: STRIPE_PORTAL_CONFIGURATION_ID,
       return_url: `${webBase}/minha-conta`,
     });
 
