@@ -12,6 +12,7 @@ import {
   FinanceSubscriber,
   FinanceDetail
 } from "@/services/adminApi";
+import { useAdminAccess } from "@/context/AdminAccessContext";
 import {
   Sheet,
   SheetContent
@@ -91,6 +92,8 @@ function StatusBadge({ status, isCourtesy }: { status: string | null, isCourtesy
 
 export default function AdminFinanceiro() {
   const { t } = useTranslation();
+  const { is_super_admin, hasPermission } = useAdminAccess();
+  const canManageSubscriptions = hasPermission("finance.manage");
   const [loading, setLoading] = useState(true);
   const [overview, setOverview] = useState<FinanceOverview | null>(null);
   const [subscribers, setSubscribers] = useState<FinanceSubscriber[]>([]);
@@ -229,10 +232,12 @@ export default function AdminFinanceiro() {
             <p className="text-sm text-slate-500 mt-1">{t("adm_financial_desc")}</p>
           </div>
           <div className="flex gap-3 w-full md:w-auto">
-            <button onClick={() => { setShowModal(true); setSaveMsg(null); }} className="flex-1 md:flex-none flex items-center justify-center gap-2 bg-[#c9a84c] text-white px-4 py-2 rounded-lg font-bold text-sm hover:bg-[#b89a45] transition-colors" data-testid="button-grant-courtesy">
-              <Gift className="w-4 h-4" />
-              {t("adm_grant_courtesy")}
-            </button>
+            {is_super_admin && (
+              <button onClick={() => { setShowModal(true); setSaveMsg(null); }} className="flex-1 md:flex-none flex items-center justify-center gap-2 bg-[#c9a84c] text-white px-4 py-2 rounded-lg font-bold text-sm hover:bg-[#b89a45] transition-colors" data-testid="button-grant-courtesy">
+                <Gift className="w-4 h-4" />
+                {t("adm_grant_courtesy")}
+              </button>
+            )}
             <button onClick={loadData} disabled={loading} className="flex items-center justify-center bg-white border border-slate-200 text-slate-700 px-4 py-2 rounded-lg font-semibold text-sm hover:bg-slate-50 transition-colors" data-testid="button-refresh-finance">
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             </button>
@@ -337,7 +342,7 @@ export default function AdminFinanceiro() {
         )}
       </div>
 
-      {showModal && (
+      {showModal && is_super_admin && (
         <div className="fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
           <div className="bg-white rounded-2xl p-7 max-w-[440px] w-full shadow-2xl">
             <h2 className="text-xl font-black text-[#0d1b2a] mb-5 flex items-center gap-2">
@@ -531,12 +536,13 @@ export default function AdminFinanceiro() {
                   )}
                 </div>
 
-                <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-                  <div className="bg-slate-50 px-4 py-3 border-b border-slate-200 font-bold text-slate-700 text-sm flex items-center gap-2">
-                    <Settings className="w-4 h-4 text-slate-400" />
-                    Ações
-                  </div>
-                  <div className="p-4 flex flex-col gap-2.5">
+                {canManageSubscriptions && (
+                  <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div className="bg-slate-50 px-4 py-3 border-b border-slate-200 font-bold text-slate-700 text-sm flex items-center gap-2">
+                      <Settings className="w-4 h-4 text-slate-400" />
+                      Ações
+                    </div>
+                    <div className="p-4 flex flex-col gap-2.5">
                     {!detail.subscriber.cancel_at_period_end && detail.subscriber.subscription_status === 'active' && detail.subscription && (
                       <button
                         onClick={() => handleAction("cancel_at_period_end")}
@@ -581,8 +587,9 @@ export default function AdminFinanceiro() {
                     >
                       <RefreshCw className={`w-3.5 h-3.5 ${actionLoading ? 'animate-spin' : ''}`} /> Sincronizar com Stripe
                     </button>}
+                    </div>
                   </div>
-                </div>
+                )}
 
                 {detail.invoices.length > 0 && (
                   <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden mb-6">
@@ -618,7 +625,7 @@ export default function AdminFinanceiro() {
         </SheetContent>
       </Sheet>
 
-      <Dialog open={confirmImmediateCancel} onOpenChange={setConfirmImmediateCancel}>
+      <Dialog open={canManageSubscriptions && confirmImmediateCancel} onOpenChange={setConfirmImmediateCancel}>
         <DialogContent className="max-w-md bg-white rounded-2xl p-6 shadow-2xl border-none">
           <DialogHeader>
             <DialogTitle className="text-xl font-black text-[#0d1b2a] flex items-center gap-2">

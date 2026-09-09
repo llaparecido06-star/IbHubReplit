@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import Stripe from "stripe";
 import { z } from "zod";
 import { applyPlanChangeToAllCredits } from "../lib/creditUtils.js";
-import { requireAdmin, resolveUserId } from "../lib/planCheck.js";
+import { requireAdminPermission, resolveUserId } from "../lib/planCheck.js";
 
 const router = Router();
 const supabaseAdmin = createClient(
@@ -39,10 +39,10 @@ function getStripe(): Stripe {
   return new Stripe(key, { apiVersion: "2026-03-25.dahlia" });
 }
 
-async function requireFinanceAdmin(req: Request, res: Response): Promise<string | null> {
+async function requireFinanceAdmin(req: Request, res: Response, permission: "finance.read" | "finance.manage"): Promise<string | null> {
   const adminId = await resolveUserId(req, res);
   if (!adminId) return null;
-  if (!(await requireAdmin(req, res, adminId))) return null;
+  if (!(await requireAdminPermission(req, res, adminId, permission))) return null;
   return adminId;
 }
 
@@ -260,7 +260,7 @@ async function buildFinanceData() {
 
 router.get("/admin/finance/overview", async (req: Request, res: Response): Promise<void> => {
   try {
-    if (!(await requireFinanceAdmin(req, res))) return;
+    if (!(await requireFinanceAdmin(req, res, "finance.read"))) return;
     const data = await buildFinanceData();
     res.json({ overview: data.overview, subscribers: data.rows });
   } catch (error) {
@@ -271,7 +271,7 @@ router.get("/admin/finance/overview", async (req: Request, res: Response): Promi
 
 router.get("/admin/finance/subscribers/:userId", async (req: Request, res: Response): Promise<void> => {
   try {
-    if (!(await requireFinanceAdmin(req, res))) return;
+    if (!(await requireFinanceAdmin(req, res, "finance.read"))) return;
     const userId = String(req.params.userId);
     const [{ data: profile, error: profileError }, emailData, balances] = await Promise.all([
       supabaseAdmin.from("profiles")
@@ -379,7 +379,7 @@ router.get("/admin/finance/subscribers/:userId", async (req: Request, res: Respo
 
 router.post("/admin/finance/subscribers/:userId/action", async (req: Request, res: Response): Promise<void> => {
   try {
-    const adminId = await requireFinanceAdmin(req, res);
+    const adminId = await requireFinanceAdmin(req, res, "finance.manage");
     if (!adminId) return;
     const parsed = ActionBody.safeParse(req.body);
     if (!parsed.success) { res.status(400).json({ error: "Invalid finance action" }); return; }
@@ -394,8 +394,19 @@ router.post("/admin/finance/subscribers/:userId/action", async (req: Request, re
       return;
     }
     const stripe = getStripe();
-    let subscription = await resolveCurrentSubscription(stripe, row);
-    if (!subscription) throw new Error("Stripe subscription not found");
+    let subscription = await stripe.subscriptions.retrieve(row.stripe_subscription_id, {
+      expand: ["items.data.price"],
+    });
+    const subscriptionCustomerId = typeof subscription.customer === "string"
+      ? subscription.customer
+      : subscription.customer.id;
+    const metadataUserId = subscription.metadata?.supabase_user_id;
+    const customerMatches = !!row.stripe_customer_id && subscriptionCustomerId === row.stripe_customer_id;
+    const metadataMatches = metadataUserId === userId;
+    if (!customerMatches && !metadataMatches) {
+      res.status(409).json({ error: "The recorded Stripe subscription does not belong to this user" });
+      return;
+    }
     const before = { status: subscription.status, cancel_at_period_end: subscription.cancel_at_period_end, plan: row.plan };
     if (parsed.data.action === "cancel_at_period_end") {
       subscription = await stripe.subscriptions.update(subscription.id, { cancel_at_period_end: true });

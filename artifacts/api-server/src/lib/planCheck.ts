@@ -236,6 +236,49 @@ export async function requireAdmin(
 }
 
 /**
+ * Gates a named admin capability. The legacy is_admin flag remains an
+ * unrestricted super-admin; named roles are checked using the service-role
+ * client so callers cannot influence the permission query with their JWT.
+ */
+export async function requireAdminPermission(
+  req: Request,
+  res: Response,
+  userId: string,
+  permissionKey: string,
+): Promise<boolean> {
+  const prof = await loadCallerProfile(userId);
+  if (!prof) {
+    res.status(404).json({ error: "Profile not found" });
+    return false;
+  }
+  if (prof.is_admin) return true;
+  const { data: assignments, error: assignmentError } = await supabaseAdmin
+    .from("admin_user_roles")
+    .select("role_id")
+    .eq("user_id", userId);
+  if (assignmentError) {
+    res.status(500).json({ error: "Unable to verify admin permission" });
+    return false;
+  }
+  const roleIds = (assignments ?? []).map((assignment) => assignment.role_id);
+  if (roleIds.length > 0) {
+    const { data: permissions, error: permissionError } = await supabaseAdmin
+      .from("admin_role_permissions")
+      .select("role_id")
+      .in("role_id", roleIds)
+      .eq("permission_key", permissionKey)
+      .limit(1);
+    if (permissionError) {
+      res.status(500).json({ error: "Unable to verify admin permission" });
+      return false;
+    }
+    if (permissions && permissions.length > 0) return true;
+  }
+  res.status(403).json({ error: `Admin permission required: ${permissionKey}` });
+  return false;
+}
+
+/**
  * Server-side plan feature gate. Call this before serving gated resources.
  *
  * - Admins always pass.

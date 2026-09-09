@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
+import { useAdminAccess } from "@/context/AdminAccessContext";
 import { useTranslation } from "react-i18next";
 
 const GOLD = "#c9a84c";
@@ -32,10 +33,15 @@ function HamburgerIcon({ open }: { open: boolean }) {
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const { profile, user, signOut } = useAuth();
+  const { is_super_admin, hasPermission, roles } = useAdminAccess();
   const [location, setLocation] = useLocation();
   const [isMobile, setIsMobile] = useState(isMobileDevice);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const { t } = useTranslation();
+
+  const isGlobalAdmin = profile?.is_admin || is_super_admin;
+  const isLimitedAdmin = !isGlobalAdmin && hasPermission("finance.read");
+  const roleName = roles.length > 0 ? roles.map(r => r.name).join(", ") : t("adm_nav_administrator");
 
   const SECTIONS = [
     {
@@ -88,6 +94,17 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     },
   ];
 
+  let visibleSections = SECTIONS;
+  if (isLimitedAdmin) {
+    visibleSections = SECTIONS.map(sec => ({
+      ...sec,
+      items: sec.items.filter(item => {
+         if (item.path === "/admin/financeiro" && hasPermission("finance.read")) return true;
+         return false;
+      })
+    })).filter(sec => sec.items.length > 0);
+  }
+
   useEffect(() => {
     const mq = window.matchMedia("(pointer: coarse)");
     const check = () => {
@@ -137,13 +154,13 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </div>
           <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: 12, fontWeight: 700, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{displayName}</div>
-            <div style={{ fontSize: 10, color: "rgba(255,255,255,0.4)" }}>{t("adm_nav_administrator")}</div>
+            <div style={{ fontSize: 10, color: "rgba(255,255,255,0.4)" }}>{isLimitedAdmin ? roleName : t("adm_nav_administrator")}</div>
           </div>
         </div>
       </div>
 
       <nav style={{ flex: 1, overflowY: "auto", padding: "6px 0" }}>
-        {SECTIONS.map((section) => (
+        {visibleSections.map((section) => (
           <div key={section.title} style={{ marginBottom: 2 }}>
             <div style={{ fontSize: 9, fontWeight: 800, letterSpacing: 1.2, color: "rgba(255,255,255,0.28)", padding: "10px 16px 4px", textTransform: "uppercase" }}>
               {section.title}

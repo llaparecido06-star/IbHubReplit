@@ -4,6 +4,9 @@ import { AdminShell } from "@/components/layout/AdminShell";
 import { getCachedSession } from "@/lib/supabase";
 import i18n from "@/i18n";
 import { fmtDate as _fmtDate } from "@/lib/formatLocale";
+import { useAdminAccess } from "@/context/AdminAccessContext";
+import { useAuth } from "@/context/AuthContext";
+import { useLocation } from "wouter";
 
 const lang = i18n.language;
 
@@ -13,6 +16,27 @@ const BASE_INVITE_URL = "https://www.ibhub.com.br/cadastro?ref=";
 
 const API_BASE = (import.meta.env.VITE_API_URL as string | undefined)
   ?? `${window.location.origin.replace(/:\d+$/, "")}/api`;
+
+const AVAILABLE_PERMISSIONS = [
+  { id: "finance.read", label: "Acessar Financeiro", desc: "Permite ver e gerenciar finanças e pagamentos" },
+  { id: "finance.manage", label: "Gerenciar assinaturas", desc: "Permite gerenciar planos e faturamento" }
+];
+
+interface RoleUser {
+  id: string;
+  full_name: string | null;
+  email: string | null;
+  avatar_url?: string | null;
+  username?: string | null;
+}
+
+interface AdminRole {
+  id: string;
+  name: string;
+  description: string | null;
+  permissions: string[];
+  users: RoleUser[];
+}
 
 interface AdminProfile {
   id: string;
@@ -78,6 +102,15 @@ function fmtDate(iso: string) {
 
 export default function AdminAdmins() {
   const { t } = useTranslation();
+  const { is_super_admin, isLoading: accessLoading } = useAdminAccess();
+  const [, setLocation] = useLocation();
+
+  useEffect(() => {
+    if (!accessLoading && !is_super_admin) {
+      setLocation("/admin");
+    }
+  }, [accessLoading, is_super_admin, setLocation]);
+
   // ── Admins state ──────────────────────────────────────────────────────────
   const [admins, setAdmins] = useState<AdminProfile[]>([]);
   const [loadingAdmins, setLoadingAdmins] = useState(true);
@@ -103,6 +136,23 @@ export default function AdminAdmins() {
   const [statsLink, setStatsLink] = useState<InviteLink | null>(null);
   const [stats, setStats] = useState<LinkStats | null>(null);
   const [loadingStats, setLoadingStats] = useState(false);
+
+  // ── Roles state ───────────────────────────────────────────────────────────
+  const [roles, setRoles] = useState<AdminRole[]>([]);
+  const [loadingRoles, setLoadingRoles] = useState(true);
+  const [roleError, setRoleError] = useState<string | null>(null);
+  const [isCreatingRole, setIsCreatingRole] = useState(false);
+  const [editingRole, setEditingRole] = useState<AdminRole | null>(null);
+  const [roleFormName, setRoleFormName] = useState("");
+  const [roleFormDesc, setRoleFormDesc] = useState("");
+  const [roleFormPerms, setRoleFormPerms] = useState<string[]>([]);
+  const [savingRole, setSavingRole] = useState(false);
+  const [roleSearchQueries, setRoleSearchQueries] = useState<Record<string, string>>({});
+  const [roleSearchResults, setRoleSearchResults] = useState<Record<string, AdminProfile[]>>({});
+  const [roleSearching, setRoleSearching] = useState<Record<string, boolean>>({});
+  const [assigningRole, setAssigningRole] = useState<{roleId: string, userId: string} | null>(null);
+  const [removingRole, setRemovingRole] = useState<{roleId: string, userId: string} | null>(null);
+  const roleSearchTimer = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
   // ── Admin fetch ───────────────────────────────────────────────────────────
   const fetchAdmins = useCallback(async () => {
@@ -142,7 +192,30 @@ export default function AdminAdmins() {
     setLoadingLinks(false);
   }, [t]);
 
-  useEffect(() => { void fetchAdmins(); void fetchLinks(); }, [fetchAdmins, fetchLinks]);
+  // ── Roles fetch ───────────────────────────────────────────────────────────
+  const fetchRoles = useCallback(async () => {
+    setLoadingRoles(true);
+    try {
+      const res = await authFetch("/admin/access/roles");
+      if (res.ok) {
+        const json = await res.json() as { roles?: AdminRole[] };
+        setRoles(json.roles ?? []);
+      } else {
+        setRoleError("Erro ao carregar funções.");
+      }
+    } catch {
+      setRoleError("Erro de conexão.");
+    }
+    setLoadingRoles(false);
+  }, []);
+
+  useEffect(() => {
+    if (is_super_admin) {
+      void fetchAdmins();
+      void fetchLinks();
+      void fetchRoles();
+    }
+  }, [fetchAdmins, fetchLinks, fetchRoles, is_super_admin]);
 
   // ── Admin search ──────────────────────────────────────────────────────────
   const runSearch = useCallback(async (q: string) => {
@@ -202,6 +275,122 @@ export default function AdminAdmins() {
     setRevoking(null);
   };
 
+  // ── Roles CRUD ────────────────────────────────────────────────────────────
+  const handleOpenCreateRole = () => {
+    setRoleFormName("");
+    setRoleFormDesc("");
+    setRoleFormPerms([]);
+    setEditingRole(null);
+    setIsCreatingRole(true);
+  };
+
+  const handleOpenEditRole = (role: AdminRole) => {
+    setRoleFormName(role.name);
+    setRoleFormDesc(role.description || "");
+    setRoleFormPerms(role.permissions);
+    setEditingRole(role);
+    setIsCreatingRole(true);
+  };
+
+  const handleSaveRole = async () => {
+    if (!roleFormName.trim()) return;
+    setSavingRole(true);
+    try {
+      const isEdit = !!editingRole;
+      const url = isEdit ? `/admin/access/roles/${editingRole.id}` : "/admin/access/roles";
+      const method = isEdit ? "PATCH" : "POST";
+      const res = await authFetch(url, {
+        method,
+        body: JSON.stringify({
+          name: roleFormName.trim(),
+          description: roleFormDesc.trim() || undefined,
+          permissions: roleFormPerms
+        })
+      });
+      if (res.ok) {
+        await fetchRoles();
+        setIsCreatingRole(false);
+      } else {
+        alert("Erro ao salvar função.");
+      }
+    } catch {
+      alert("Falha de conexão.");
+    }
+    setSavingRole(false);
+  };
+
+  const handleDeleteRole = async (id: string) => {
+    if (!confirm("Tem certeza que deseja excluir esta função? Todos os usuários perderão este acesso.")) return;
+    try {
+      const res = await authFetch(`/admin/access/roles/${id}`, { method: "DELETE" });
+      if (res.ok) {
+        await fetchRoles();
+      } else {
+        alert("Erro ao excluir função.");
+      }
+    } catch {
+      alert("Falha de conexão.");
+    }
+  };
+
+  const handleRoleSearchChange = (roleId: string, text: string) => {
+    setRoleSearchQueries(prev => ({ ...prev, [roleId]: text }));
+    if (roleSearchTimer.current[roleId]) clearTimeout(roleSearchTimer.current[roleId]);
+
+    roleSearchTimer.current[roleId] = setTimeout(async () => {
+      if (text.trim().length < 2) {
+        setRoleSearchResults(prev => ({ ...prev, [roleId]: [] }));
+        return;
+      }
+      setRoleSearching(prev => ({ ...prev, [roleId]: true }));
+      try {
+        const res = await authFetch(`/admin/search-users?q=${encodeURIComponent(text.trim())}`);
+        if (res.ok) {
+          const json = await res.json() as { users?: AdminProfile[] };
+          setRoleSearchResults(prev => ({ ...prev, [roleId]: json.users ?? [] }));
+        }
+      } catch {}
+      setRoleSearching(prev => ({ ...prev, [roleId]: false }));
+    }, 400);
+  };
+
+  const handleAssignRole = async (roleId: string, user: AdminProfile) => {
+    setAssigningRole({ roleId, userId: user.id });
+    try {
+      const res = await authFetch(`/admin/access/roles/${roleId}/users`, {
+        method: "POST",
+        body: JSON.stringify({ user_id: user.id })
+      });
+      if (res.ok) {
+        setRoleSearchQueries(prev => ({ ...prev, [roleId]: "" }));
+        setRoleSearchResults(prev => ({ ...prev, [roleId]: [] }));
+        await fetchRoles();
+      } else {
+        const json = await res.json().catch(() => ({}));
+        alert((json as any).error || "Erro ao atribuir usuário.");
+      }
+    } catch {
+      alert("Erro de conexão.");
+    }
+    setAssigningRole(null);
+  };
+
+  const handleRemoveRole = async (roleId: string, userId: string) => {
+    if (!confirm("Remover usuário desta função?")) return;
+    setRemovingRole({ roleId, userId });
+    try {
+      const res = await authFetch(`/admin/access/roles/${roleId}/users/${userId}`, { method: "DELETE" });
+      if (res.ok) {
+        await fetchRoles();
+      } else {
+        alert("Erro ao remover usuário.");
+      }
+    } catch {
+      alert("Falha de conexão.");
+    }
+    setRemovingRole(null);
+  };
+
   // ── Invite link CRUD ──────────────────────────────────────────────────────
   const handleCreateLink = async () => {
     if (!newLabel.trim()) { setCreateError(t("adm_campaign_name_required")); return; }
@@ -259,6 +448,8 @@ export default function AdminAdmins() {
 
   const totalSignups = links.reduce((s, l) => s + l.signups, 0);
 
+  if (!is_super_admin) return null;
+
   return (
     <AdminShell>
       <div style={{ maxWidth: 1060, margin: "0 auto", padding: "24px 16px" }}>
@@ -270,7 +461,7 @@ export default function AdminAdmins() {
             <p style={{ fontSize: 14, color: "#8a93a2", margin: 0 }}>{t("adm_admins_subtitle")}</p>
           </div>
           <button
-            onClick={() => { void fetchAdmins(); void fetchLinks(); }}
+            onClick={() => { void fetchAdmins(); void fetchLinks(); void fetchRoles(); }}
             style={{ padding: "8px 16px", backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 8, cursor: "pointer", fontSize: 13, fontWeight: 600, color: NAVY }}
           >↻</button>
         </div>
@@ -308,12 +499,11 @@ export default function AdminAdmins() {
           <div style={{ backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 14, padding: 22 }}>
             <div style={{ fontSize: 15, fontWeight: 800, color: NAVY, marginBottom: 16 }}>{t("adm_add_admin")}</div>
             <div style={{ position: "relative", marginBottom: 16 }}>
-              <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "#aaa" }}>🔍</span>
               <input
                 value={searchQuery}
                 onChange={(e) => handleSearchChange(e.target.value)}
                 placeholder={t("adm_search_user_placeholder")}
-                style={{ width: "100%", padding: "10px 12px 10px 36px", border: "1px solid #e8eaed", borderRadius: 10, fontSize: 14, outline: "none", boxSizing: "border-box" }}
+                style={{ width: "100%", padding: "10px 12px", border: "1px solid #e8eaed", borderRadius: 10, fontSize: 14, outline: "none", boxSizing: "border-box" }}
               />
             </div>
             {searching && <div style={{ textAlign: "center", padding: 20, color: "#aaa", fontSize: 13 }}>{t("adm_searching")}</div>}
@@ -339,6 +529,110 @@ export default function AdminAdmins() {
               <div style={{ textAlign: "center", padding: 20, color: "#aaa", fontSize: 13 }}>{t("adm_no_user_found")}</div>
             )}
           </div>
+        </div>
+
+        {/* ── Roles management section ── */}
+        <div style={{ backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 14, padding: 24, marginBottom: 28 }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20 }}>
+            <div>
+              <div style={{ fontSize: 17, fontWeight: 800, color: NAVY }}>Funções de Acesso (Roles)</div>
+              <div style={{ fontSize: 13, color: "#8a93a2", marginTop: 2 }}>
+                Crie funções customizadas para conceder acesso restrito a áreas específicas do painel.
+              </div>
+            </div>
+            <button
+              onClick={handleOpenCreateRole}
+              style={{ padding: "8px 16px", backgroundColor: GOLD, color: "#fff", border: "none", borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: "pointer" }}
+            >+ Nova Função</button>
+          </div>
+
+          {loadingRoles ? (
+            <div style={{ textAlign: "center", padding: 32, color: "#aaa" }}>Carregando funções...</div>
+          ) : roleError ? (
+            <div style={{ padding: 16, backgroundColor: "#fef2f2", border: "1px solid #fca5a5", borderRadius: 10, color: "#dc2626", fontSize: 13 }}>{roleError}</div>
+          ) : roles.length === 0 ? (
+            <div style={{ textAlign: "center", padding: 32, color: "#aaa", fontSize: 14 }}>Nenhuma função criada.</div>
+          ) : (
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(360px, 1fr))", gap: 16 }}>
+              {roles.map(role => (
+                <div key={role.id} style={{ border: "1px solid #e8eaed", borderRadius: 12, padding: 18, display: "flex", flexDirection: "column" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 12 }}>
+                    <div>
+                      <div style={{ fontSize: 15, fontWeight: 800, color: NAVY }}>{role.name}</div>
+                      {role.description && <div style={{ fontSize: 13, color: "#8a93a2", marginTop: 4 }}>{role.description}</div>}
+                    </div>
+                    <div style={{ display: "flex", gap: 6 }}>
+                      <button onClick={() => handleOpenEditRole(role)} style={{ padding: 6, background: "none", border: "none", color: "#8a93a2", cursor: "pointer", fontSize: 13, fontWeight: 700 }}>Editar</button>
+                      <button onClick={() => handleDeleteRole(role.id)} style={{ padding: 6, background: "none", border: "none", color: "#dc2626", cursor: "pointer", fontSize: 13, fontWeight: 700 }}>Excluir</button>
+                    </div>
+                  </div>
+
+                  <div style={{ marginBottom: 16 }}>
+                    <div style={{ fontSize: 11, fontWeight: 700, color: "#8a93a2", textTransform: "uppercase", letterSpacing: 1, marginBottom: 8 }}>Permissões</div>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                      {role.permissions.map(perm => {
+                        const info = AVAILABLE_PERMISSIONS.find(p => p.id === perm);
+                        return (
+                          <span key={perm} style={{ fontSize: 11, fontWeight: 600, backgroundColor: `${GOLD}15`, color: GOLD, padding: "4px 8px", borderRadius: 6 }}>
+                            {info?.label || perm}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div style={{ borderTop: "1px solid #e8eaed", paddingTop: 16, marginTop: "auto" }}>
+                    <div style={{ fontSize: 11, fontWeight: 700, color: "#8a93a2", textTransform: "uppercase", letterSpacing: 1, marginBottom: 12 }}>Membros ({role.users?.length || 0})</div>
+
+                    <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 12 }}>
+                      {(role.users || []).map(u => (
+                        <div key={u.id} style={{ display: "flex", alignItems: "center", gap: 8, backgroundColor: "#fafbfc", padding: "6px 8px", borderRadius: 8 }}>
+                          <Avatar name={u.full_name} size={24} />
+                          <div style={{ flex: 1, minWidth: 0, fontSize: 12, fontWeight: 600, color: NAVY, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                            {u.full_name || u.email}
+                          </div>
+                          <button
+                            onClick={() => handleRemoveRole(role.id, u.id)}
+                            disabled={removingRole?.roleId === role.id && removingRole?.userId === u.id}
+                            style={{ background: "none", border: "none", color: "#dc2626", cursor: "pointer", fontSize: 16, padding: 4 }}
+                          >×</button>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div style={{ position: "relative" }}>
+                      <input
+                        value={roleSearchQueries[role.id] || ""}
+                        onChange={(e) => handleRoleSearchChange(role.id, e.target.value)}
+                        placeholder="Buscar e adicionar usuário..."
+                        style={{ width: "100%", padding: "8px 12px", border: "1px solid #e8eaed", borderRadius: 8, fontSize: 12, outline: "none", boxSizing: "border-box" }}
+                      />
+                    </div>
+
+                    {roleSearching[role.id] && <div style={{ fontSize: 11, color: "#aaa", textAlign: "center", padding: 8 }}>Buscando...</div>}
+
+                    {(roleSearchResults[role.id] || []).length > 0 && (
+                      <div style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 6, maxHeight: 180, overflowY: "auto", backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 8, padding: 6, position: "absolute", zIndex: 10, width: "calc(100% - 38px)", boxShadow: "0 4px 12px rgba(0,0,0,0.1)" }}>
+                        {(roleSearchResults[role.id] || []).map(u => (
+                          <div key={u.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "6px 8px", backgroundColor: "#fafbfc", borderRadius: 6 }}>
+                            <div style={{ minWidth: 0, flex: 1, paddingRight: 8 }}>
+                              <div style={{ fontSize: 12, fontWeight: 700, color: NAVY, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{u.full_name || "—"}</div>
+                              <div style={{ fontSize: 10, color: "#8a93a2", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{u.email}</div>
+                            </div>
+                            <button
+                              onClick={() => handleAssignRole(role.id, u)}
+                              disabled={assigningRole?.roleId === role.id && assigningRole?.userId === u.id}
+                              style={{ padding: "4px 8px", backgroundColor: GOLD, color: "#fff", border: "none", borderRadius: 4, fontSize: 10, fontWeight: 700, cursor: "pointer", flexShrink: 0 }}
+                            >Adicionar</button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* ── Invite Links section ── */}
@@ -459,7 +753,7 @@ export default function AdminAdmins() {
                         disabled={deletingId === link.id}
                         title="Excluir link"
                         style={{ padding: "7px 10px", backgroundColor: "#fef2f2", color: "#dc2626", border: "1px solid #fca5a5", borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: deletingId === link.id ? "not-allowed" : "pointer" }}
-                      >{deletingId === link.id ? "..." : "🗑"}</button>
+                      >{deletingId === link.id ? "..." : "Excluir"}</button>
                     </div>
                   </div>
                 );
@@ -468,6 +762,84 @@ export default function AdminAdmins() {
           )}
         </div>
       </div>
+
+      {/* Role Creation/Edit Modal */}
+      {isCreatingRole && (
+        <div style={{ position: "fixed", inset: 0, zIndex: 300, backgroundColor: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+          <div style={{ backgroundColor: "#fff", borderRadius: 16, width: "100%", maxWidth: 500, padding: 24, boxShadow: "0 12px 32px rgba(0,0,0,0.15)" }}>
+            <div style={{ fontSize: 18, fontWeight: 900, color: NAVY, marginBottom: 16 }}>{editingRole ? "Editar Função" : "Nova Função de Acesso"}</div>
+
+            <div style={{ marginBottom: 16 }}>
+              <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#8a93a2", marginBottom: 6 }}>NOME DA FUNÇÃO</label>
+              <input
+                value={roleFormName}
+                onChange={e => setRoleFormName(e.target.value)}
+                placeholder="Ex: Equipe Financeira"
+                style={{ width: "100%", padding: "10px 14px", border: "1px solid #e8eaed", borderRadius: 8, outline: "none", fontSize: 14 }}
+              />
+            </div>
+
+            <div style={{ marginBottom: 20 }}>
+              <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#8a93a2", marginBottom: 6 }}>DESCRIÇÃO (OPCIONAL)</label>
+              <input
+                value={roleFormDesc}
+                onChange={e => setRoleFormDesc(e.target.value)}
+                placeholder="Ex: Acesso apenas às ferramentas de receita"
+                style={{ width: "100%", padding: "10px 14px", border: "1px solid #e8eaed", borderRadius: 8, outline: "none", fontSize: 14 }}
+              />
+            </div>
+
+            <div style={{ marginBottom: 24 }}>
+              <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#8a93a2", marginBottom: 8 }}>PERMISSÕES ATRIBUÍDAS</label>
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                {AVAILABLE_PERMISSIONS.map(p => {
+                  const isSelected = roleFormPerms.includes(p.id);
+                  return (
+                    <div
+                      key={p.id}
+                      onClick={() => {
+                        setRoleFormPerms(prev =>
+                          isSelected ? prev.filter(x => x !== p.id) : [...prev, p.id]
+                        )
+                      }}
+                      style={{
+                        padding: "10px 14px",
+                        border: `1px solid ${isSelected ? GOLD : "#e8eaed"}`,
+                        borderRadius: 8,
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 12,
+                        cursor: "pointer",
+                        backgroundColor: isSelected ? `${GOLD}11` : "#fff"
+                      }}
+                    >
+                      <div style={{ width: 18, height: 18, borderRadius: 4, border: `2px solid ${isSelected ? GOLD : "#cbd5e1"}`, display: "flex", alignItems: "center", justifyContent: "center", backgroundColor: isSelected ? GOLD : "transparent" }}>
+                        {isSelected && <span style={{ color: "#fff", fontSize: 12, fontWeight: 900 }}>✓</span>}
+                      </div>
+                      <div>
+                        <div style={{ fontSize: 13, fontWeight: 700, color: NAVY }}>{p.label}</div>
+                        <div style={{ fontSize: 11, color: "#8a93a2" }}>{p.desc}</div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div style={{ display: "flex", gap: 12, justifyContent: "flex-end" }}>
+              <button
+                onClick={() => setIsCreatingRole(false)}
+                style={{ padding: "10px 16px", backgroundColor: "#f1f3f5", color: NAVY, border: "none", borderRadius: 8, fontWeight: 600, cursor: "pointer" }}
+              >Cancelar</button>
+              <button
+                onClick={handleSaveRole}
+                disabled={savingRole || !roleFormName.trim()}
+                style={{ padding: "10px 20px", backgroundColor: (!roleFormName.trim() || savingRole) ? "#e8eaed" : GOLD, color: (!roleFormName.trim() || savingRole) ? "#aaa" : "#fff", border: "none", borderRadius: 8, fontWeight: 700, cursor: (!roleFormName.trim() || savingRole) ? "not-allowed" : "pointer" }}
+              >{savingRole ? "Salvando..." : "Salvar Função"}</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ── Stats slide-in panel ── */}
       {statsLink && (
@@ -544,24 +916,24 @@ export default function AdminAdmins() {
                     {stats.users.map((u) => {
                       const statusColor: Record<string, { bg: string; text: string; label: string }> = {
                         gratuito:  { bg: "#f1f3f5", text: "#8a93a2", label: "Gratuito" },
-                        ativo:     { bg: "#f0fdf4", text: "#16a34a", label: "Pagante" },
-                        trial:     { bg: "#fffbeb", text: "#d97706", label: "Trial" },
+                        ativo:     { bg: "#f0fdf4", text: "#16a34a", label: "Ativo" },
+                        trial:     { bg: "#e0f2fe", text: "#0284c7", label: "Trial" },
                         cancelado: { bg: "#fef2f2", text: "#dc2626", label: "Cancelado" },
                         vencido:   { bg: "#fef2f2", text: "#dc2626", label: "Vencido" },
-                        em_atraso: { bg: "#fff7ed", text: "#ea580c", label: "Em atraso" },
+                        em_atraso: { bg: "#fffbeb", text: "#d97706", label: "Atrasado" },
                       };
-                      const sc = statusColor[u.status] ?? statusColor.gratuito;
+                      const st = statusColor[u.status] ?? statusColor.gratuito;
                       return (
-                        <div key={u.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", backgroundColor: "#fafbfc", border: "1px solid #e8eaed", borderRadius: 10 }}>
-                          <Avatar name={u.full_name} size={36} />
+                        <div key={u.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 12px", backgroundColor: "#fafbfc", border: "1px solid #e8eaed", borderRadius: 10 }}>
+                          <Avatar name={u.full_name} size={32} />
                           <div style={{ flex: 1, minWidth: 0 }}>
-                            <div style={{ fontSize: 13, fontWeight: 700, color: NAVY, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                              {u.full_name ?? u.username ?? "Usuário"}
-                            </div>
-                            <div style={{ fontSize: 11, color: "#8a93a2", marginTop: 1 }}>{u.plan_name}</div>
+                            <div style={{ fontSize: 13, fontWeight: 700, color: NAVY, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{u.full_name ?? "—"}</div>
+                            <div style={{ fontSize: 11, color: "#8a93a2", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{u.plan_name}</div>
                           </div>
-                          <span style={{ padding: "3px 9px", backgroundColor: sc.bg, color: sc.text, borderRadius: 20, fontSize: 11, fontWeight: 700, flexShrink: 0 }}>{sc.label}</span>
-                          <span style={{ fontSize: 11, color: "#c0c4cd", flexShrink: 0 }}>{fmtDate(u.created_at)}</span>
+                          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4, flexShrink: 0 }}>
+                            <span style={{ fontSize: 10, fontWeight: 700, padding: "3px 6px", backgroundColor: st.bg, color: st.text, borderRadius: 4, textTransform: "uppercase", letterSpacing: 0.5 }}>{st.label}</span>
+                            <span style={{ fontSize: 10, color: "#c0c4cd" }}>{fmtDate(u.created_at)}</span>
+                          </div>
                         </div>
                       );
                     })}
@@ -571,6 +943,88 @@ export default function AdminAdmins() {
             </div>
           </div>
         </>
+      )}
+
+      {/* Role Creation/Editing Modal Overlay */}
+      {isCreatingRole && (
+        <div style={{ position: "fixed", inset: 0, backgroundColor: "rgba(13,27,42,0.5)", zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center", padding: 16, backdropFilter: "blur(2px)" }}>
+          <div style={{ backgroundColor: "#fff", borderRadius: 16, width: "100%", maxWidth: 520, boxShadow: "0 8px 32px rgba(0,0,0,0.15)", overflow: "hidden", display: "flex", flexDirection: "column", maxHeight: "90vh" }}>
+            <div style={{ padding: "20px 24px", borderBottom: "1px solid #e8eaed", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <div style={{ fontSize: 18, fontWeight: 800, color: NAVY }}>{editingRole ? "Editar Função" : "Nova Função"}</div>
+              <button onClick={() => setIsCreatingRole(false)} style={{ background: "none", border: "none", fontSize: 20, cursor: "pointer", color: "#8a93a2" }}>✕</button>
+            </div>
+
+            <div style={{ padding: "24px", overflowY: "auto" }}>
+              <div style={{ marginBottom: 16 }}>
+                <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: NAVY, marginBottom: 6 }}>Nome da Função</label>
+                <input
+                  value={roleFormName}
+                  onChange={e => setRoleFormName(e.target.value)}
+                  placeholder="Ex: Equipe Financeira"
+                  style={{ width: "100%", padding: "10px 12px", border: "1px solid #e8eaed", borderRadius: 8, fontSize: 14, outline: "none", boxSizing: "border-box" }}
+                />
+              </div>
+
+              <div style={{ marginBottom: 24 }}>
+                <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: NAVY, marginBottom: 6 }}>Descrição (Opcional)</label>
+                <input
+                  value={roleFormDesc}
+                  onChange={e => setRoleFormDesc(e.target.value)}
+                  placeholder="Ex: Acesso restrito a relatórios e painel financeiro"
+                  style={{ width: "100%", padding: "10px 12px", border: "1px solid #e8eaed", borderRadius: 8, fontSize: 14, outline: "none", boxSizing: "border-box" }}
+                />
+              </div>
+
+              <div style={{ fontSize: 14, fontWeight: 800, color: NAVY, marginBottom: 12 }}>Permissões</div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                {AVAILABLE_PERMISSIONS.map(perm => {
+                  const isChecked = roleFormPerms.includes(perm.id);
+                  return (
+                    <label key={perm.id} style={{ display: "flex", alignItems: "flex-start", gap: 12, padding: "12px 14px", border: `1px solid ${isChecked ? GOLD : "#e8eaed"}`, borderRadius: 10, backgroundColor: isChecked ? `${GOLD}0A` : "#fff", cursor: "pointer", transition: "all 0.15s" }}>
+                      <input
+                        type="checkbox"
+                        checked={isChecked}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setRoleFormPerms(prev => {
+                              const next = new Set([...prev, perm.id]);
+                              if (perm.id === "finance.manage") next.add("finance.read");
+                              return Array.from(next);
+                            });
+                          } else {
+                            setRoleFormPerms(prev => {
+                              const next = new Set(prev);
+                              next.delete(perm.id);
+                              if (perm.id === "finance.read") next.delete("finance.manage");
+                              return Array.from(next);
+                            });
+                          }
+                        }}
+                        style={{ marginTop: 2, accentColor: GOLD, width: 16, height: 16, cursor: "pointer" }}
+                      />
+                      <div>
+                        <div style={{ fontSize: 14, fontWeight: 700, color: NAVY }}>{perm.label}</div>
+                        <div style={{ fontSize: 12, color: "#8a93a2", marginTop: 2 }}>{perm.desc}</div>
+                      </div>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div style={{ padding: "16px 24px", borderTop: "1px solid #e8eaed", backgroundColor: "#fafbfc", display: "flex", justifyContent: "flex-end", gap: 12 }}>
+              <button
+                onClick={() => setIsCreatingRole(false)}
+                style={{ padding: "10px 16px", backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 8, fontSize: 14, fontWeight: 600, color: NAVY, cursor: "pointer" }}
+              >Cancelar</button>
+              <button
+                onClick={handleSaveRole}
+                disabled={savingRole || !roleFormName.trim()}
+                style={{ padding: "10px 20px", backgroundColor: savingRole || !roleFormName.trim() ? "#e8eaed" : GOLD, border: "none", borderRadius: 8, fontSize: 14, fontWeight: 700, color: savingRole || !roleFormName.trim() ? "#aaa" : "#fff", cursor: savingRole || !roleFormName.trim() ? "not-allowed" : "pointer" }}
+              >{savingRole ? "Salvando..." : "Salvar Função"}</button>
+            </div>
+          </div>
+        </div>
       )}
     </AdminShell>
   );

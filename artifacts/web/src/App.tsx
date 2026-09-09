@@ -93,6 +93,7 @@ import PublicMercadoPage from "@/pages/PublicMercadoPage";
 import SocialCompletePage from "@/pages/SocialCompletePage";
 import { AdminShell } from "@/components/layout/AdminShell";
 import { FeatureFlagsProvider, useFeatureFlags } from "@/context/FeatureFlagsContext";
+import { AdminAccessProvider, useAdminAccess } from "@/context/AdminAccessContext";
 import MaintenancePage from "@/pages/MaintenancePage";
 import { supabase } from "@/lib/supabase";
 import { useEffect } from "react";
@@ -145,21 +146,34 @@ function PrivateRoute({ component: Component }: { component: React.ComponentType
 
 function AdminRoute({ component: Component }: { component: React.ComponentType }) {
   const { session, profile, loading } = useAuth();
-  const [, setLocation] = useLocation();
+  const { isLoading: accessLoading, is_super_admin, hasPermission } = useAdminAccess();
+  const [location, setLocation] = useLocation();
 
   useEffect(() => {
-    if (loading) return;
+    if (loading || accessLoading) return;
     if (!session) {
       setLocation("/login");
-    } else if (profile && !profile.is_admin) {
-      setLocation("/app");
-    }
-  }, [loading, session, profile, setLocation]);
+    } else if (profile) {
+      const isGlobalAdmin = profile.is_admin || is_super_admin;
+      const isLimitedAdmin = hasPermission("finance.read");
 
-  if (loading) return <LoadingScreen />;
+      if (!isGlobalAdmin && !isLimitedAdmin) {
+        setLocation("/app");
+      } else if (!isGlobalAdmin && isLimitedAdmin && !location.startsWith("/admin/financeiro")) {
+        setLocation("/admin/financeiro", { replace: true });
+      }
+    }
+  }, [loading, accessLoading, session, profile, is_super_admin, hasPermission, location, setLocation]);
+
+  if (loading || accessLoading) return <LoadingScreen />;
   if (!session) return null;
   if (!profile) return <LoadingScreen />;
-  if (!profile.is_admin) return null;
+
+  const isGlobalAdmin = profile.is_admin || is_super_admin;
+  const isLimitedAdmin = hasPermission("finance.read");
+
+  if (!isGlobalAdmin && !isLimitedAdmin) return null;
+  if (!isGlobalAdmin && location.split("?")[0] !== "/admin/financeiro") return null;
 
   return <Component />;
 }
@@ -492,7 +506,9 @@ function App() {
           <PermissionsProvider>
             <MarketFeedBadgeProvider>
               <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-                <Router />
+                <AdminAccessProvider>
+                  <Router />
+                </AdminAccessProvider>
               </WouterRouter>
             </MarketFeedBadgeProvider>
           </PermissionsProvider>
