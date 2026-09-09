@@ -85,6 +85,7 @@ import {
   normalizeBrasilImportsFilter,
   normalizeMarketFilterForTable,
   normalizeMarketProductSelection,
+  normalizeMarketQuestionTypos,
   parseStoredValidatedRankingIntent,
   normalizeBrasilImportsTypeFilterValue,
   shouldInheritValidatedScopeForTemporalQuery,
@@ -7553,6 +7554,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         selectedOption,
       );
     }
+    question = normalizeMarketQuestionTypos(question);
 
     // Saldo, histórico e idioma são independentes. Executá-los em paralelo
     // evita somar três latências de banco antes mesmo de interpretar a pergunta.

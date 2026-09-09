@@ -26,3 +26,16 @@ Zona Sul, Itália e regiões citadas em regressões são apenas amostras, não e
 **Why:** corrigir somente exemplos recorrentes cria regras superajustadas e não demonstra que distribuidores, países, regiões, DOCs, produtores e rótulos arbitrários funcionam.
 
 **How to apply:** construa baterias por dimensão e selecione múltiplas entidades reais do catálogo, incluindo frequentes, raras, ambíguas e inexistentes. Toda regra especial deve generalizar pela dimensão.
+
+Erros ortográficos em vocabulário analítico devem ser corrigidos antes da
+interpretação, mas essa correção não pode alcançar tokens desconhecidos. Termos
+como ranking, origem, evolução, preço, volume e portfólio pertencem ao
+vocabulário controlado; nomes de empresas, produtores, rótulos e lugares não.
+
+**Why:** tolerância ortográfica ampla melhora perguntas comuns, mas autocorreção
+de nomes próprios pode consultar uma entidade diferente e produzir uma resposta
+plausível para o recorte errado.
+
+**How to apply:** corrija somente aliases conhecidos ou correspondências únicas
+e próximas do vocabulário analítico. Preserve tokens desconhecidos byte a byte;
+casos ambíguos só podem ser corrigidos por contexto seguro ou esclarecimento.

@@ -45,6 +45,7 @@ import {
   mergeMarketQueryIntentWithPrevious,
   normalizeIntentDimensionForRpc,
   normalizeStructuredPeriodFilters,
+  normalizeMarketQuestionTypos,
   normalizeBrasilImportsFilter,
   normalizeBrasilImportsBottleSizeFilterValue,
   normalizeExportArgentinaTypeFilterValue,
@@ -93,6 +94,19 @@ describe("Brasil Importação label substring intent", () => {
 });
 
 describe("Brasil Importação recent-session corrections", () => {
+  it("repairs analytical typos without changing business entity names", () => {
+    expect(normalizeMarketQuestionTypos(
+      "Quais os pricipais paises de orrigem por market sher da Decanter?",
+    )).toBe(
+      "Quais os principais paises de origem por market share da Decanter?",
+    );
+    expect(normalizeMarketQuestionTypos(
+      "Como evoluio o preso mediu dos vinhos da Fundação Eugénio de Almeida?",
+    )).toBe(
+      "Como evoluiu o preco medio dos vinhos da Fundação Eugénio de Almeida?",
+    );
+  });
+
   const contriScope: ValidatedRankingIntent = {
     action: "ranking",
     dimension: "distribuidor",

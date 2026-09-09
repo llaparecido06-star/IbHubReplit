@@ -89,6 +89,77 @@ export interface MarketIntentValidationReceipt {
   explicit_entities: Array<{ dim: MarketIntentFilter["dim"]; val: string }>;
 }
 
+const MARKET_INTENT_VOCABULARY = [
+  "principais", "principal", "maiores", "ranking", "paises", "pais", "origem",
+  "destino", "market", "share", "participacao", "evoluiu", "evolucao", "crescimento",
+  "preco", "medio", "media", "faturamento", "valor", "volume", "ultimos", "anos",
+  "ano", "meses", "mes", "importador", "importadora", "importadores", "distribuidor",
+  "distribuidora", "distribuidores", "produtor", "produtores", "rotulo", "rotulos",
+  "portfolio", "carteira", "regiao", "regioes", "vinho", "vinhos", "apenas", "somente",
+] as const;
+
+const MARKET_INTENT_TYPO_ALIASES: Record<string, string> = {
+  portifolio: "portfolio",
+  portifólio: "portfolio",
+  sher: "share",
+  xare: "share",
+  evoluio: "evoluiu",
+  evoluil: "evoluiu",
+};
+
+function normalizedIntentToken(value: string): string {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+function boundedEditDistance(left: string, right: string, maxDistance: number): number {
+  if (Math.abs(left.length - right.length) > maxDistance) return maxDistance + 1;
+  let previous = Array.from({ length: right.length + 1 }, (_, index) => index);
+  for (let leftIndex = 1; leftIndex <= left.length; leftIndex += 1) {
+    const current = [leftIndex];
+    let rowMinimum = current[0];
+    for (let rightIndex = 1; rightIndex <= right.length; rightIndex += 1) {
+      const substitutionCost = left[leftIndex - 1] === right[rightIndex - 1] ? 0 : 1;
+      current[rightIndex] = Math.min(
+        current[rightIndex - 1] + 1,
+        previous[rightIndex] + 1,
+        previous[rightIndex - 1] + substitutionCost,
+      );
+      rowMinimum = Math.min(rowMinimum, current[rightIndex]);
+    }
+    if (rowMinimum > maxDistance) return maxDistance + 1;
+    previous = current;
+  }
+  return previous[right.length];
+}
+
+/**
+ * Repairs only the controlled analytical vocabulary. Unknown tokens are kept
+ * byte-for-byte so company, producer, label and geography names are never
+ * autocorrected into another entity.
+ */
+export function normalizeMarketQuestionTypos(question: string): string {
+  const correctedTokens = question.replace(/\p{L}+/gu, token => {
+    const normalized = normalizedIntentToken(token);
+    const alias = MARKET_INTENT_TYPO_ALIASES[normalized];
+    if (alias) return alias;
+    if ((MARKET_INTENT_VOCABULARY as readonly string[]).includes(normalized)) return token;
+
+    const maxDistance = normalized.length >= 8 ? 2 : normalized.length >= 5 ? 1 : 0;
+    if (maxDistance === 0) return token;
+    const candidates = MARKET_INTENT_VOCABULARY
+      .map(candidate => ({
+        candidate,
+        distance: boundedEditDistance(normalized, candidate, maxDistance),
+      }))
+      .filter(match => match.distance <= maxDistance)
+      .sort((left, right) => left.distance - right.distance);
+    if (!candidates.length) return token;
+    if (candidates[1]?.distance === candidates[0].distance) return token;
+    return candidates[0].candidate;
+  });
+  return correctedTokens.replace(/\b(pre[cç]o)\s+mediu\b/gi, "$1 medio");
+}
+
 export interface StoredMarketValidationReceipt {
   created_at: string;
   question: string;
