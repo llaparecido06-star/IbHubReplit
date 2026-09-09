@@ -25,6 +25,7 @@ import marketAiRouter from "./marketAi";
 import marketAiDocumentsRouter from "./marketAiDocuments";
 import enterpriseLeadsRouter from "./enterpriseLeads";
 import storiesRouter from "./stories";
+import adminFinanceRouter from "./adminFinance";
 
 const router: IRouter = Router();
 
@@ -54,5 +55,6 @@ router.use(marketAiRouter);
 router.use(marketAiDocumentsRouter);
 router.use(enterpriseLeadsRouter);
 router.use(storiesRouter);
+router.use(adminFinanceRouter);
 
 export default router;

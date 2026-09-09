@@ -30,7 +30,6 @@ const LEGACY_STRIPE_PLAN_OPTIONS = [
 ] as const;
 
 const PLAN_ID_ALIASES: Record<string, string> = {
-  professional: "profissional",
   basic: "basico",
   company: "empresa",
   executive: "executivo",

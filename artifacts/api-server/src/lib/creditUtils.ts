@@ -36,6 +36,12 @@ const REVEAL_CREDITS_FALLBACK: Record<string, number> = {
   executivo: 15, exclusive: 15, exclusivo: 15,
 };
 
+function planLookupIds(planId: string): string[] {
+  if (planId === "profissional") return ["profissional", "professional"];
+  if (planId === "professional") return ["professional", "profissional"];
+  return [planId];
+}
+
 /**
  * Returns how many reveal credits the user's current plan grants per month.
  * Mirrors the logic in wineImports.ts getRevealPlanCredits to stay in sync.
@@ -68,11 +74,11 @@ export async function getPlanCreditsForUser(userId: string): Promise<number> {
 
   const planId = (profile?.plan as string | null)?.toLowerCase() ?? "free";
 
-  const { data: planRow } = await supabaseAdmin
+  const { data: planRows } = await supabaseAdmin
     .from("plans")
-    .select("ai_search_credits")
-    .eq("id", planId)
-    .maybeSingle();
+    .select("id, ai_search_credits")
+    .in("id", planLookupIds(planId));
+  const planRow = (planRows ?? []).find((row) => row.id === planId) ?? planRows?.[0];
 
   if (planRow && typeof planRow.ai_search_credits === "number") {
     return planRow.ai_search_credits;
@@ -353,12 +359,11 @@ async function getIaPlanCreditsForUser(userId: string): Promise<number> {
   const planId = (profile?.plan ?? "free").toLowerCase();
 
   // Try plans table first
-  const { data: planRow, error: planError } = await supabaseAdmin
+  const { data: planRows, error: planError } = await supabaseAdmin
     .from("plans")
-    .select("ia_credits")
-    .eq("id", planId)
-    .maybeSingle() as {
-      data: { ia_credits?: number | null } | null;
+    .select("id, ia_credits")
+    .in("id", planLookupIds(planId)) as {
+      data: { id: string; ia_credits?: number | null }[] | null;
       error: { code?: string; message: string } | null;
     };
   // Older production schemas may not have plans.ia_credits yet. Only that
@@ -367,6 +372,7 @@ async function getIaPlanCreditsForUser(userId: string): Promise<number> {
   if (planError && planError.code !== "42703") {
     throw new Error(`Failed to load IA credit quota: ${planError.message}`);
   }
+  const planRow = (planRows ?? []).find((row) => row.id === planId) ?? planRows?.[0];
   return getIaCreditsForPlan(planId, planRow?.ia_credits);
 }
 
