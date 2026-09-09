@@ -3,7 +3,7 @@ import { useLocation } from "wouter";
 import {
   Calendar, MapPin, CheckCircle2, ChevronRight, Globe, Lock, TrendingUp, 
   Users, Briefcase, BarChart3, Grape, Truck, Store, UserCheck, Landmark, Wine, 
-  Send, Database, FileText
+  Send, Database, FileText, Eye
 } from "lucide-react";
 
 const BASE = import.meta.env.BASE_URL;
@@ -116,6 +116,92 @@ export default function Registration() {
                 <span className="flex items-center gap-2"><Globe className="w-4 h-4 text-yellow-500" /> Participação 100% online</span>
               </div>
             </div>
+          </div>
+        </Container>
+      </Section>
+
+      {/* ================= DESAFIOS DO MERCADO ================= */}
+      <Section id="desafios" className="bg-[#f5f0e5] py-16 md:py-24 text-[#111318] border-b border-black/10">
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 opacity-60"
+          style={{
+            backgroundImage:
+              "radial-gradient(circle at 50% 15%, rgba(255,255,255,.95), transparent 35%), linear-gradient(135deg, transparent 46%, rgba(181,151,91,.12) 47%, transparent 50%), linear-gradient(45deg, transparent 46%, rgba(181,151,91,.1) 47%, transparent 50%)",
+            backgroundSize: "auto, 280px 280px, 280px 280px",
+          }}
+        />
+        <Container className="relative z-10">
+          <div className="text-center max-w-4xl mx-auto mb-10 md:mb-14">
+            <h2 className="font-[Barlow\ Condensed] text-4xl md:text-5xl lg:text-6xl font-black uppercase leading-[0.95] tracking-tight">
+              Quem vive o mercado de vinhos
+              <br />
+              enfrenta <span className="text-[#dd7a22]">desafios</span> todos os dias.
+            </h2>
+            <p className="mt-4 text-base md:text-xl text-zinc-700">
+              E se todos eles pudessem ser resolvidos em um único lugar?
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 lg:gap-0">
+            {[
+              {
+                icon: Users,
+                title: "Conexões",
+                text: "Encontrar os profissionais, empresas, fornecedores, parceiros e clientes certos.",
+              },
+              {
+                icon: Eye,
+                title: "Visibilidade",
+                text: "Fazer seu trabalho, sua empresa ou seus produtos chegarem a quem realmente importa.",
+              },
+              {
+                icon: FileText,
+                title: "Informação",
+                text: "Encontrar conteúdo e informações relevantes sem depender de inúmeras fontes diferentes.",
+              },
+              {
+                icon: BarChart3,
+                title: "Inteligência",
+                text: "Transformar dados de mercado em respostas que ajudem nas decisões.",
+              },
+              {
+                icon: TrendingUp,
+                title: "Oportunidades",
+                text: "Descobrir novos contatos, mercados e possibilidades de negócio.",
+              },
+            ].map(({ icon: Icon, title, text }, index) => (
+              <article
+                key={title}
+                className={`group text-center px-5 py-6 rounded-2xl lg:rounded-none bg-white/55 lg:bg-transparent border border-[#d9cfbb]/70 lg:border-y-0 lg:border-l-0 ${
+                  index < 4 ? "lg:border-r" : ""
+                } transition-all duration-300 hover:bg-white/80 hover:-translate-y-1`}
+              >
+                <div className="w-14 h-14 mx-auto mb-5 rounded-full bg-[#ffe9a8] flex items-center justify-center shadow-sm">
+                  <Icon className="w-7 h-7 text-[#c85a18]" strokeWidth={2.25} />
+                </div>
+                <h3 className="font-[Barlow\ Condensed] text-xl font-black uppercase mb-2">
+                  {title}
+                </h3>
+                <p className="text-sm leading-relaxed text-zinc-700">{text}</p>
+              </article>
+            ))}
+          </div>
+
+          <div className="mt-12 md:mt-16 flex items-center gap-5">
+            <span className="hidden md:block h-px flex-1 bg-gradient-to-r from-transparent to-[#c9a75d]" />
+            <div className="text-center max-w-3xl">
+              <h3 className="font-[Barlow\ Condensed] text-2xl md:text-4xl font-black uppercase leading-tight">
+                E se tudo isso estivesse conectado em um único lugar?
+              </h3>
+              <p className="mt-2 text-sm md:text-base font-semibold text-zinc-700">
+                É isso que vamos apresentar no dia 01 de outubro.
+              </p>
+              <Button onClick={scrollToForm} className="mt-6 px-8 md:px-10">
+                Quero conhecer o IBHub <ChevronRight className="w-5 h-5" />
+              </Button>
+            </div>
+            <span className="hidden md:block h-px flex-1 bg-gradient-to-l from-transparent to-[#c9a75d]" />
           </div>
         </Container>
       </Section>
