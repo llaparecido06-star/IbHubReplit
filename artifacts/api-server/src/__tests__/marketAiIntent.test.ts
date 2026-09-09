@@ -297,6 +297,22 @@ describe("Brasil Importação double-check receipts", () => {
     })).toMatchObject({ ok: true, reasons: [] });
   });
 
+  it("approves comparative time-series year headings", () => {
+    expect(validateBrasilImportsPostQueryReceipt(intent, {
+      toolReturnedData: true,
+      executedYears: [2025, 2026],
+      answer: [
+        "**Evolução anual por distribuidor (2025–2026):**",
+        "**2025**:",
+        "• A: 60.0% share",
+        "**2026 (até Ago; parcial)**:",
+        "• A: 55.0% share",
+        "**Variação de market share entre os principais distribuidor:**",
+        "• 2026 vs. 2025: perdas: A -5.0 p.p.",
+      ].join("\n"),
+    })).toMatchObject({ ok: true, reasons: [] });
+  });
+
   it("blocks charging when a year block is absent or an error is mixed in", () => {
     const receipt = validateBrasilImportsPostQueryReceipt(intent, {
       toolReturnedData: true,

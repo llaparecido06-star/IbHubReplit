@@ -355,7 +355,11 @@ export function validateBrasilImportsPostQueryReceipt(
   }
   for (const year of expectedYears) {
     if (!executedYears.has(year)) reasons.push(`year_block_missing:${year}`);
-    if (!new RegExp(`^##\\s+${year}\\s*$`, "m").test(execution.answer)) {
+    const hasYearHeading = new RegExp(
+      `^(?:##\\s+${year}\\s*$|\\*\\*${year}(?:\\s+\\([^\\n]*\\))?\\*\\*)`,
+      "m",
+    ).test(execution.answer);
+    if (!hasYearHeading) {
       reasons.push(`year_heading_missing:${year}`);
     }
   }

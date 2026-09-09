@@ -152,3 +152,12 @@ quem importa, quais produtos compõem o negócio nem como ele evoluiu.
 para “últimos anos”, use a série temporal comparativa, com mudança em pontos
 percentuais e maiores ganhos/perdas de share entre anos, além dos blocos anuais.
 Confirmações recuperam esse relatório multidimensional do histórico.
+
+O recibo pós-consulta deve aceitar os dois formatos legítimos de período usados
+pelos formatadores: títulos `## ANO` e séries `**ANO**` (inclusive período parcial).
+
+**Why:** exigir apenas títulos Markdown `##` bloqueou uma série temporal válida,
+mesmo com todos os anos executados e dados retornados.
+
+**How to apply:** valide simultaneamente os anos executados e a presença de um
+título de período reconhecido; não acople o recibo a um único estilo Markdown.
