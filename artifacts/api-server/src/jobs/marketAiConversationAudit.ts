@@ -15,6 +15,7 @@ const supabaseAdmin = createClient(config.EXPO_PUBLIC_SUPABASE_URL, config.SUPAB
 export interface MarketAiAuditedSession {
   session_id: string;
   user_id: string;
+  user_name: string;
   title: string | null;
   updated_at: string;
   cases: MarketConversationAuditCase[];
@@ -72,6 +73,20 @@ export async function marketAiConversationAuditJob(hours = 12): Promise<MarketAi
   ]);
   if (messagesResult.error) throw messagesResult.error;
   if (usageResult.error) throw usageResult.error;
+  const userIds = [...new Set(sessions.map((session: any) => String(session.user_id)).filter(Boolean))];
+  const [profilesByIdResult, profilesByUserIdResult] = await Promise.all([
+    supabaseAdmin.from("profiles").select("id, user_id, full_name, username").in("id", userIds),
+    supabaseAdmin.from("profiles").select("id, user_id, full_name, username").in("user_id", userIds),
+  ]);
+  if (profilesByIdResult.error) throw profilesByIdResult.error;
+  if (profilesByUserIdResult.error) throw profilesByUserIdResult.error;
+  const userNames = new Map<string, string>();
+  for (const profile of [...(profilesByIdResult.data ?? []), ...(profilesByUserIdResult.data ?? [])] as any[]) {
+    const name = String(profile.full_name ?? profile.username ?? "").trim();
+    if (!name) continue;
+    if (profile.id) userNames.set(String(profile.id), name);
+    if (profile.user_id) userNames.set(String(profile.user_id), name);
+  }
   const messagesBySession = new Map<string, Array<{ role: string; content: string }>>();
   for (const message of messagesResult.data ?? []) {
     const list = messagesBySession.get((message as any).session_id) ?? [];
@@ -107,7 +122,14 @@ export async function marketAiConversationAuditJob(hours = 12): Promise<MarketAi
       if (item.severity === "critical") critical += 1;
       else warning += 1;
     }
-    flagged.push({ session_id: raw.id, user_id: raw.user_id, title: raw.title, updated_at: raw.updated_at, cases });
+    flagged.push({
+      session_id: raw.id,
+      user_id: raw.user_id,
+      user_name: userNames.get(String(raw.user_id)) ?? "Usuário sem nome",
+      title: raw.title,
+      updated_at: raw.updated_at,
+      cases,
+    });
   }
   snapshot = {
     generated_at: new Date().toISOString(),

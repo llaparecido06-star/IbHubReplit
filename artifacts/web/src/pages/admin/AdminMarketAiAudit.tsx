@@ -48,6 +48,20 @@ function findMessages(index: number | undefined, messages: MarketAiAdminMessage[
   return { question, answer };
 }
 
+const AUDIT_LABELS: Record<string, string> = {
+  explicit_entity_absent: "Entidade pedida não apareceu na resposta",
+  explicit_year_ignored: "Período pedido não foi respeitado",
+  specific_query_became_general: "Pergunta específica recebeu resposta genérica",
+  error_mixed_with_data: "Resposta misturou erro com dados",
+  duplicate_blocks: "Resposta contém blocos repetidos",
+  repeated_corrections: "A conversa exigiu correções repetidas",
+  charge_without_approved_receipt: "Cobrança sem comprovação vinculada",
+};
+
+function auditLabel(code: string) {
+  return AUDIT_LABELS[code] ?? code;
+}
+
 function StatCard({ title, value, icon, color = 'navy' }: { title: string, value: number, icon: React.ReactNode, color?: 'navy'|'wine'|'gold' }) {
   const isDark = color !== 'navy';
   const colorClasses = {
@@ -130,7 +144,7 @@ export default function AdminMarketAiAudit() {
         const q = search.toLowerCase();
         const matchTitle = s.title?.toLowerCase().includes(q);
         const matchId = s.session_id.toLowerCase().includes(q);
-        const matchUser = s.user_id.toLowerCase().includes(q);
+        const matchUser = s.user_id.toLowerCase().includes(q) || s.user_name?.toLowerCase().includes(q);
         if (!matchTitle && !matchId && !matchUser) return false;
       }
       
@@ -198,6 +212,15 @@ export default function AdminMarketAiAudit() {
               <StatCard title="Avisos" value={snapshot.warning_cases} icon={<AlertTriangle />} color="gold" />
             </div>
           )}
+          <div className="flex items-start gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-blue-950">
+            <Info className="mt-0.5 h-5 w-5 shrink-0 text-blue-600" />
+            <div>
+              <p className="text-sm font-bold">A detecção é automática; a decisão é manual.</p>
+              <p className="mt-0.5 text-xs leading-relaxed text-blue-800">
+                A API revisa as conversas a cada hora. Esta tela sinaliza suspeitas, mas não confirma erro, não estorna créditos e não altera respostas automaticamente.
+              </p>
+            </div>
+          </div>
         </header>
 
         {error ? (
@@ -225,7 +248,7 @@ export default function AdminMarketAiAudit() {
                    <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
                    <input 
                      type="text"
-                     placeholder="Buscar por ID, usuário ou título..."
+                      placeholder="Buscar por nome, ID ou pergunta..."
                      value={search}
                      onChange={(e) => setSearch(e.target.value)}
                      data-testid="input-search"
@@ -276,13 +299,16 @@ export default function AdminMarketAiAudit() {
                          <h4 className="font-bold text-[#0d1b2a] text-sm truncate flex-1 leading-tight">{session.title || "Sessão sem título"}</h4>
                          <span className="text-[10px] text-gray-400 whitespace-nowrap pt-0.5">{formatTime(session.updated_at)}</span>
                        </div>
-                       <div className="text-xs text-gray-500 truncate mb-3 font-mono opacity-70" title={session.user_id}>Usr: {session.user_id.split('-')[0]}...</div>
+                        <div className="mb-3 flex items-center gap-1.5 text-xs font-semibold text-gray-600" title={session.user_id}>
+                          <UserIcon className="h-3.5 w-3.5 text-gray-400" />
+                          <span className="truncate">{session.user_name || "Usuário sem nome"}</span>
+                        </div>
                        <div className="flex flex-wrap gap-1.5">
                          {session.cases.slice(0, 3).map((c, i) => (
                            <span key={i} className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-md flex items-center gap-1 ${c.severity === 'critical' ? 'bg-[#722f37]/10 text-[#722f37]' : c.severity === 'warning' ? 'bg-[#c9a84c]/15 text-[#a68630]' : 'bg-gray-100 text-gray-600'}`}>
                              {c.severity === 'critical' && <ShieldAlert className="w-3 h-3" />}
                              {c.severity === 'warning' && <AlertTriangle className="w-3 h-3" />}
-                             {c.code}
+                              {auditLabel(c.code)}
                            </span>
                          ))}
                          {session.cases.length > 3 && (
@@ -331,8 +357,12 @@ export default function AdminMarketAiAudit() {
                       </button>
                       <div className="flex-1 min-w-0">
                         <h2 className="text-lg lg:text-xl font-black text-[#0d1b2a] truncate">{detail.session.title || "Sessão sem título"}</h2>
-                        <div className="flex items-center gap-3 text-xs text-gray-500 mt-1.5">
-                          <span className="font-mono bg-gray-100 px-2 py-0.5 rounded text-gray-600">ID: {detail.session.id}</span>
+                         <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
+                           <span className="flex items-center gap-1 font-bold text-gray-700">
+                             <UserIcon className="h-3.5 w-3.5" />
+                             {detail.session.user_name}
+                           </span>
+                           {detail.session.user_email && <span>{detail.session.user_email}</span>}
                           <span className="hidden sm:inline">•</span>
                           <span className="hidden sm:inline">Atualizado: {formatDate(detail.session.updated_at)}</span>
                         </div>
@@ -342,7 +372,38 @@ export default function AdminMarketAiAudit() {
                     {/* Detail Content */}
                     <div className="flex-1 overflow-y-auto p-4 lg:p-6 space-y-8">
                       
-                      {/* Flagged Cases */}
+                       {/* Full conversation */}
+                       <section>
+                         <h3 className="mb-4 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-gray-400">
+                           <MessageSquare className="h-4 w-4" />
+                           Histórico completo ({detail.messages.filter(message => message.role !== "system").length} mensagens)
+                         </h3>
+                         <div className="space-y-3 rounded-xl border border-[#e8eaed] bg-white p-4 shadow-sm lg:p-5">
+                           {detail.messages.filter(message => message.role !== "system").length === 0 ? (
+                             <p className="py-4 text-center text-sm text-gray-500">Nenhuma mensagem registrada nesta conversa.</p>
+                           ) : detail.messages.filter(message => message.role !== "system").map((message) => (
+                             <div key={message.id} className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}>
+                               <div className={`max-w-[92%] rounded-xl border px-4 py-3 lg:max-w-[82%] ${
+                                 message.role === "user"
+                                   ? "border-[#c9a84c]/30 bg-[#c9a84c]/10"
+                                   : "border-blue-100 bg-blue-50/60"
+                               }`}>
+                                 <div className="mb-1.5 flex items-center justify-between gap-4 text-[10px] font-bold uppercase tracking-wide">
+                                   <span className={message.role === "user" ? "text-[#8a6d20]" : "text-blue-700"}>
+                                     {message.role === "user" ? detail.session.user_name : "IA de Mercado"}
+                                   </span>
+                                   <span className="font-normal normal-case text-gray-400">{formatDate(message.created_at)}</span>
+                                 </div>
+                                 <p className="whitespace-pre-wrap text-sm leading-relaxed text-gray-800">{message.content}</p>
+                               </div>
+                             </div>
+                           ))}
+                         </div>
+                       </section>
+
+                       <hr className="border-[#e8eaed]" />
+
+                       {/* Flagged Cases */}
                       <section>
                         <h3 className="text-sm font-bold text-gray-400 uppercase tracking-wider mb-4 flex items-center gap-2">
                           <ShieldAlert className="w-4 h-4" />
@@ -360,7 +421,10 @@ export default function AdminMarketAiAudit() {
                                  <div className={`px-4 py-3 border-b flex justify-between items-center ${c.severity === 'critical' ? 'bg-[#722f37]/5 border-[#722f37]/20' : c.severity === 'warning' ? 'bg-[#c9a84c]/5 border-[#c9a84c]/20' : 'bg-gray-50 border-gray-200'}`}>
                                    <div className="flex items-center gap-2">
                                      {c.severity === 'critical' ? <ShieldAlert className="w-4 h-4 text-[#722f37]" /> : <AlertTriangle className="w-4 h-4 text-[#c9a84c]" />}
-                                     <span className={`font-black text-sm ${c.severity === 'critical' ? 'text-[#722f37]' : c.severity === 'warning' ? 'text-[#a68630]' : 'text-gray-700'}`}>{c.code}</span>
+                                      <div>
+                                        <span className={`block font-black text-sm ${c.severity === 'critical' ? 'text-[#722f37]' : c.severity === 'warning' ? 'text-[#a68630]' : 'text-gray-700'}`}>{auditLabel(c.code)}</span>
+                                        <span className="mt-0.5 block font-mono text-[9px] uppercase text-gray-400">{c.code}</span>
+                                      </div>
                                    </div>
                                    <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${c.severity === 'critical' ? 'bg-[#722f37] text-white' : c.severity === 'warning' ? 'bg-[#c9a84c] text-white' : 'bg-gray-200 text-gray-600'}`}>
                                      {c.severity}
@@ -451,7 +515,7 @@ export default function AdminMarketAiAudit() {
                         <section>
                           <h3 className="text-sm font-bold text-gray-400 uppercase tracking-wider mb-4 flex items-center gap-2">
                             <CheckCircle className="w-4 h-4" />
-                            Status de Correção
+                             Revisão e correção
                           </h3>
                           {detail.correction ? (
                             <div className="bg-white border border-[#e8eaed] rounded-xl overflow-hidden shadow-sm p-5">
@@ -459,8 +523,10 @@ export default function AdminMarketAiAudit() {
                                 <div className="flex items-start gap-3 text-gray-700 bg-gray-50 p-4 rounded-lg border border-gray-200">
                                   <Info className="w-5 h-5 text-gray-400 shrink-0 mt-0.5" />
                                   <div>
-                                    <div className="text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">Correção Indisponível</div>
-                                    <p className="text-sm leading-relaxed">{detail.correction.reason}</p>
+                                     <div className="text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">Aguardando análise manual</div>
+                                     <p className="text-sm leading-relaxed">
+                                       O sistema encontrou uma suspeita, mas não tomou nenhuma ação. Revise o histórico e os recibos antes de confirmar uma falha ou ajustar créditos.
+                                     </p>
                                   </div>
                                 </div>
                               ) : (

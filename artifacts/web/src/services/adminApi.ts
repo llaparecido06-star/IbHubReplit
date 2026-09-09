@@ -1090,6 +1090,7 @@ export interface MarketAiAuditCase {
 export interface MarketAiAuditedSession {
   session_id: string;
   user_id: string;
+  user_name: string;
   title: string;
   updated_at: string;
   cases: MarketAiAuditCase[];
