@@ -8800,6 +8800,11 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         ? `🔎 **Entendimento validado:** total ${exactIntent.metric === "both" ? "de valor FOB e volume" : exactIntent.metric === "volume" ? "de volume" : "de valor FOB"}, com ${exactIntent.filters.map(filter => `${filter.dim === "pais_origem" ? "país de origem" : filter.dim === "regiao" ? "região" : filter.dim} = ${filter.val}`).join("; ")}${exactIntent.ano ? `; período = ${exactIntent.ano}` : ""}.`
         : denominationYearSeries
         ? `🔎 **Entendimento validado:** ${denominationVolumeSeries ? "volume importado" : "valor FOB importado"} por ano e crescimento, com ${exactIntent.filters.map(filter => `${filter.dim === "pais_origem" ? "país de origem" : filter.dim === "rotulo" ? "rótulo" : "sub-região"} = ${filter.val}`).join("; ")}.`
+        : tableName === "market_brasil_imports"
+          && exactIntent.filters.some(filter => filter.dim === "produtor")
+          && exactIntent.dimensions?.includes("distribuidor")
+          && exactIntent.dimensions?.includes("rotulo")
+        ? `🔎 **Entendimento validado:** detalhamento da presença de ${exactIntent.filters.find(filter => filter.dim === "produtor")?.val} no Brasil por ano, incluindo importadores/distribuidores, rótulos, tipos e segmentos.`
         : formatIntentConfirmation(exactIntent, userLang);
       // The result is already fully formatted from validated database rows.
       // Do not pass it through a model, which could invent an entity, change a

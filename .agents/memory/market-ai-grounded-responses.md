@@ -141,13 +141,13 @@ tratados como perguntas novas sem contexto.
 entidade e resolva respostas afirmativas pela base ativa; rejeições ou mudanças
 de entidade continuam exigindo interpretação explícita.
 
-Detalhar uma entidade é uma exceção legítima à proteção contra ranking circular:
-a dimensão e o filtro podem ser iguais somente quando a intenção declara
-explicitamente uma consulta de valor único.
+Detalhar um produtor não significa ranquear o próprio produtor dentro do filtro
+dele. O relatório deve abrir sua presença no Brasil em dimensões complementares,
+como importadores, rótulos, tipos e segmentos, separadas por período.
 
-**Why:** `produtor` ranqueado com filtro `produtor=CONCHA Y TORO` foi bloqueado
-como circular, embora fosse o recorte exato pedido pelo usuário.
+**Why:** agrupar `produtor` com filtro no mesmo produtor gera 100% e não explica
+quem importa, quais produtos compõem o negócio nem como ele evoluiu.
 
-**How to apply:** marque detalhes individuais como `single_value`; mantenha o
-bloqueio circular para rankings comuns e recupere confirmações pelo último pedido
-individual válido do histórico.
+**How to apply:** mantenha o produtor como filtro e consulte dimensões cruzadas;
+para “últimos anos”, produza blocos anuais comparáveis. Confirmações recuperam
+esse relatório multidimensional do histórico.

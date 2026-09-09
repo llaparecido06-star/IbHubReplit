@@ -1510,18 +1510,28 @@ export function inferBrasilImportsNamedBusinessAnalysisIntent(
   if (!producerAnalysis) return null;
   const years = [...question.matchAll(/\b(20\d{2})\b/g)].map(match => Number(match[1]));
   const isDetailRequest = /\b(?:detalhe|detalhar)\b/i.test(question);
+  const normalizedDetailQuestion = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  const detailYears = isDetailRequest
+    && years.length === 0
+    && /\b(?:ultimos?|recentes?)\s+anos?\b/.test(normalizedDetailQuestion)
+    ? [2024, 2025, 2026]
+    : undefined;
   return {
     action: "ranking",
-    dimension: isDetailRequest ? "produtor" : "distribuidor",
-    dimensions: [isDetailRequest ? "produtor" : "distribuidor"],
+    dimension: "distribuidor",
+    dimensions: isDetailRequest
+      ? ["distribuidor", "rotulo", "tipo", "segmento"]
+      : ["distribuidor"],
     filters: [{ dim: "produtor", val: producerAnalysis[1].trim().toLocaleUpperCase("pt-BR") }],
     rank_by: "value",
     ano: years.length === 1 ? years[0] : null,
     ano_inicio: years.length > 1 ? Math.min(...years) : null,
     ano_fim: years.length > 1 ? Math.max(...years) : null,
-    comparison_years: years.length > 1 ? [...new Set(years)].sort() : undefined,
-    top_n: isDetailRequest ? 1 : 15,
-    single_value: isDetailRequest,
+    comparison_years: years.length > 1 ? [...new Set(years)].sort() : detailYears,
+    top_n: isDetailRequest ? 10 : 15,
     confidence: 1,
     ambiguities: [],
     unsupported_filters: [],
@@ -2493,12 +2503,12 @@ export function resumeBrasilImportsImportExportClarification(
 
   return {
     action: "ranking",
-    dimension: "produtor",
-    dimensions: ["produtor"],
+    dimension: "distribuidor",
+    dimensions: ["distribuidor", "rotulo", "tipo", "segmento"],
     filters: [{ dim: "produtor", val: entity.toLocaleUpperCase("pt-BR") }],
     rank_by: "value",
-    top_n: 1,
-    single_value: true,
+    comparison_years: [2024, 2025, 2026],
+    top_n: 10,
     confidence: 1,
     ambiguities: [],
     unsupported_filters: [],
@@ -2527,7 +2537,11 @@ export function resumeBrasilImportsNamedBusinessConfirmation(
   for (const message of [...history].reverse()) {
     if (message.role !== "user" || typeof message.content !== "string") continue;
     const intent = inferBrasilImportsNamedBusinessAnalysisIntent(message.content);
-    if (!intent?.single_value) continue;
+    if (
+      !intent
+      || !intent.filters?.some(filter => filter.dim === "produtor")
+      || !intent.dimensions?.includes("rotulo")
+    ) continue;
     return {
       ...intent,
       follow_up: true,

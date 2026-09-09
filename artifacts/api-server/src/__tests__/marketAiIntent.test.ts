@@ -134,11 +134,11 @@ describe("Brasil Importação recent-session corrections", () => {
     );
     expect(intent).toMatchObject({
       action: "ranking",
-      dimension: "produtor",
-      dimensions: ["produtor"],
+      dimension: "distribuidor",
+      dimensions: ["distribuidor", "rotulo", "tipo", "segmento"],
       filters: [{ dim: "produtor", val: "CONHA Y TORO" }],
-      top_n: 1,
-      single_value: true,
+      comparison_years: [2024, 2025, 2026],
+      top_n: 10,
     });
     expect(validateMarketQueryIntent(
       intent!,
@@ -146,9 +146,10 @@ describe("Brasil Importação recent-session corrections", () => {
     )).toMatchObject({
       status: "ready",
       intent: {
-        dimension: "produtor",
+        dimension: "distribuidor",
+        dimensions: ["distribuidor", "rotulo", "tipo", "segmento"],
         filters: [{ dim: "produtor", val: "CONHA Y TORO" }],
-        single_value: true,
+        comparison_years: [2024, 2025, 2026],
       },
     });
   });
@@ -2265,7 +2266,8 @@ describe("validateMarketQueryIntent", () => {
     const priorReply = "A consulta não é clara se você deseja informações sobre as importações ou exportações de Concha y Toro. Por favor, especifique.";
     expect(resumeBrasilImportsImportExportClarification(priorReply, reply)).toMatchObject({
       action: "ranking",
-      dimension: "produtor",
+      dimension: "distribuidor",
+      dimensions: ["distribuidor", "rotulo", "tipo", "segmento"],
       filters: [{ dim: "produtor", val: "CONCHA Y TORO" }],
       follow_up: true,
       clear_filters: true,
@@ -2283,9 +2285,10 @@ describe("validateMarketQueryIntent", () => {
       { role: "assistant", content: "Essa busca mistura o nome procurado com o tipo de informação solicitado." },
     ], "Sim")).toMatchObject({
       action: "ranking",
-      dimension: "produtor",
+      dimension: "distribuidor",
+      dimensions: ["distribuidor", "rotulo", "tipo", "segmento"],
       filters: [{ dim: "produtor", val: "CONCHA Y TORO" }],
-      single_value: true,
+      comparison_years: [2024, 2025, 2026],
       follow_up: true,
     });
   });
