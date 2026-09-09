@@ -1169,6 +1169,26 @@ export function isBrasilImportsAveragePriceAnnualSeriesQuestion(question: string
   return asksAveragePrice && asksTimeSeries && !asksMonthly;
 }
 
+export function resolveBrasilImportsReceiptIntent(
+  tableName: string,
+  question: string,
+  exactIntent: ValidatedRankingIntent | null,
+  temporalContinuationIntent: ValidatedRankingIntent | null,
+): ValidatedRankingIntent | null {
+  if (tableName !== "market_brasil_imports") return null;
+  if (exactIntent) return exactIntent;
+  if (temporalContinuationIntent) return temporalContinuationIntent;
+  if (!isBrasilImportsAveragePriceAnnualSeriesQuestion(question)) return null;
+  return {
+    action: "ranking",
+    dimension: "tipo",
+    dimensions: ["tipo"],
+    filters: [],
+    rank_by: "value",
+    top_n: 10,
+  };
+}
+
 // ── System Prompts ────────────────────────────────────────────────────────────
 
 // ── Language helpers ──────────────────────────────────────────────────────────
@@ -8445,9 +8465,12 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       (exactIntent?.dimensions ?? (exactIntent ? [exactIntent.dimension] : []))
         .some(canDisplayAbsoluteMetricsForDimension),
     );
-    const receiptIntent = tableName === "market_brasil_imports"
-      ? exactIntent ?? temporalContinuationIntent
-      : null;
+    const receiptIntent = resolveBrasilImportsReceiptIntent(
+      tableName,
+      question,
+      exactIntent,
+      temporalContinuationIntent,
+    );
     const preQueryReceipt = receiptIntent
       ? validateBrasilImportsPreQueryReceipt(question, receiptIntent)
       : null;

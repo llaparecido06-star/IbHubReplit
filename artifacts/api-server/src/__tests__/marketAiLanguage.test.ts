@@ -67,6 +67,7 @@ import {
   isBrasilImportsDenominationYearSeriesQuestion,
   isBrasilImportsDenominationVolumeQuestion,
   isBrasilImportsAveragePriceAnnualSeriesQuestion,
+  resolveBrasilImportsReceiptIntent,
   isBrasilImportsMarginQuestion,
   brasilImportsMarginUnavailableMsg,
   inferBrasilImportsProducerAveragePriceEvolutionIntent,
@@ -487,6 +488,19 @@ describe("Brasil Importação — evolução de preço médio", () => {
     expect(isBrasilImportsAveragePriceAnnualSeriesQuestion(
       "Como evoluiu mensalmente o preço médio US$/C9L?",
     )).toBe(false);
+  });
+
+  it("creates a validation receipt for a market-wide annual average-price query", () => {
+    expect(resolveBrasilImportsReceiptIntent(
+      "market_brasil_imports",
+      "Como evoluiu o preço médio US$/C9L nos últimos anos?",
+      null,
+      null,
+    )).toMatchObject({
+      action: "ranking",
+      filters: [],
+      rank_by: "value",
+    });
   });
 
   it("builds a fresh producer-vs-market scope for the requested five years", () => {

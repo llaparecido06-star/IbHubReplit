@@ -92,3 +92,16 @@ O painel administrativo nunca deve derivar uma “resposta correta” do texto e
 **Why:** uma explicação de falha é evidência diagnóstica, não evidência suficiente para reconstruir números ou rankings corretos.
 
 **How to apply:** até existir reexecução validada, mostrar estado explícito “correção indisponível”; não gerar, resumir nem rotular respostas no cliente como corrigidas.
+
+Consultas temporais fechadas que não são rankings também precisam de um recibo
+estrutural próprio. A ausência de uma dimensão de ranking não pode virar
+`no_validated_intent` quando o servidor reconheceu e executou deterministicamente
+um cálculo válido, como a evolução anual do preço médio do mercado inteiro.
+
+**Why:** O duplo check deve bloquear divergências reais entre pergunta, recorte e
+execução; exigir um ranking artificial em cálculos fechados bloqueia resultados
+corretos depois da consulta.
+
+**How to apply:** antes da execução, crie um intent-recibo mínimo e server-owned
+para cada cálculo fechado reconhecido; use nele o recorte herdado ou explícito e
+mantenha as validações pré e pós-consulta obrigatórias.
