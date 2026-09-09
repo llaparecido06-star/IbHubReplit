@@ -483,6 +483,10 @@ router.post("/stripe/create-checkout-session", async (req: Request, res: Respons
       },
       allow_promotion_codes: true,
       locale: "pt-BR",
+      billing_address_collection: "required",
+      tax_id_collection: { enabled: true },
+      phone_number_collection: { enabled: true },
+      customer_update: { address: "auto", name: "auto" },
       // Omit payment_method_types to let Stripe show all enabled methods
       // including card, Pix, and boleto (configured per-product in Stripe Dashboard)
     });
@@ -579,6 +583,10 @@ router.post("/stripe/create-annual-checkout-session", async (req: Request, res: 
         metadata: { supabase_user_id: userId, plan: planId, annual_mode: "onetime" },
         allow_promotion_codes: true,
         locale: "pt-BR",
+        billing_address_collection: "required",
+        tax_id_collection: { enabled: true },
+        phone_number_collection: { enabled: true },
+        customer_update: { address: "auto", name: "auto" },
       });
     } else {
       session = await stripe.checkout.sessions.create({
@@ -591,6 +599,10 @@ router.post("/stripe/create-annual-checkout-session", async (req: Request, res: 
         subscription_data: { metadata: { supabase_user_id: userId, plan: planId } },
         allow_promotion_codes: true,
         locale: "pt-BR",
+        billing_address_collection: "required",
+        tax_id_collection: { enabled: true },
+        phone_number_collection: { enabled: true },
+        customer_update: { address: "auto", name: "auto" },
       });
     }
 
@@ -774,6 +786,10 @@ router.post(
         revelation_credits:  String(pkg.revelation_credits),
       },
       locale: "pt-BR",
+      billing_address_collection: "required",
+      tax_id_collection: { enabled: true },
+      phone_number_collection: { enabled: true },
+      customer_update: { address: "auto", name: "auto" },
     });
 
     res.json({ url: session.url });
