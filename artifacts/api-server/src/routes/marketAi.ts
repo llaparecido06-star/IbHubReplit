@@ -4054,7 +4054,11 @@ async function queryBrasilImportsAnnualAveragePrice(
   filters: Array<{ dim: string; val: string }> = [],
   question?: string,
 ): Promise<string> {
-  const currentYear = new Date().getFullYear();
+  const coverage = await getBaseCoverage("market_brasil_imports").catch(() => null);
+  const currentYear = coverage?.anoMax ?? new Date().getFullYear();
+  const currentMonth = coverage?.ultimoMes ?? 12;
+  const currentYearIsPartial = currentMonth < 12;
+  const monthLabels = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
   const selectedPeriod = buildPeriodFilter(filtros);
   const recentYears = extractRequestedRecentYears(question ?? "");
   // "Nos últimos anos" should remain useful and bounded when the session does
@@ -4067,7 +4071,10 @@ async function queryBrasilImportsAnnualAveragePrice(
     { length: Math.max(0, yearEnd - yearStart + 1) },
     (_, index) => yearStart + index,
   );
-  const formatYearlyResult = (yearly: Map<number, { fob: number; c9l: number }>): string => {
+  const formatYearlyResult = (
+    yearly: Map<number, { fob: number; c9l: number }>,
+    comparablePreviousYtd?: { fob: number; c9l: number } | null,
+  ): string => {
     const years = [...yearly.entries()]
       .filter(([, total]) => total.c9l > 0)
       .sort(([left], [right]) => left - right);
@@ -4078,23 +4085,44 @@ async function queryBrasilImportsAnnualAveragePrice(
       maximumFractionDigits: 2,
     })}/C9L`;
     const lines = years.map(([year, total]) => {
-      const partial = year === currentYear ? " (parcial)" : "";
+      const partial = year === currentYear && currentYearIsPartial
+        ? ` (até ${monthLabels[currentMonth - 1]}; parcial)`
+        : "";
       return `• ${year}: ${formatPrice(total.fob / total.c9l)}${partial}`;
     });
     const evolutionLines = years.slice(1)
       .map(([year, total], index) => {
         const previousYear = years[index][0];
         const previousTotal = years[index][1];
+        if (year === currentYear && currentYearIsPartial) return null;
         const previousPrice = previousTotal.c9l > 0 ? previousTotal.fob / previousTotal.c9l : NaN;
         const currentPrice = total.c9l > 0 ? total.fob / total.c9l : NaN;
         const change = calculatePriceEvolutionPercent(previousPrice, currentPrice);
         if (change == null) {
           return null;
         }
-        const partial = year === currentYear ? " (parcial)" : "";
-        return `• ${previousYear} → ${year}${partial}: ${change >= 0 ? "+" : ""}${change.toFixed(1)}%`;
+        return `• ${previousYear} → ${year}: ${change >= 0 ? "+" : ""}${change.toFixed(1)}%`;
       })
       .filter((line): line is string => Boolean(line));
+    const currentTotal = yearly.get(currentYear);
+    const previousYtdPrice = comparablePreviousYtd && comparablePreviousYtd.c9l > 0
+      ? comparablePreviousYtd.fob / comparablePreviousYtd.c9l
+      : null;
+    const currentYtdPrice = currentTotal && currentTotal.c9l > 0
+      ? currentTotal.fob / currentTotal.c9l
+      : null;
+    const ytdChange = previousYtdPrice != null && currentYtdPrice != null
+      ? calculatePriceEvolutionPercent(previousYtdPrice, currentYtdPrice)
+      : null;
+    const ytdComparisonBlock = currentYearIsPartial
+      && previousYtdPrice != null
+      && currentYtdPrice != null
+      && ytdChange != null
+      ? `\n\n**Comparação equivalente — Jan–${monthLabels[currentMonth - 1]}:**\n`
+        + `• ${currentYear - 1}: ${formatPrice(previousYtdPrice)}\n`
+        + `• ${currentYear}: ${formatPrice(currentYtdPrice)}\n`
+        + `• Variação: ${ytdChange >= 0 ? "+" : ""}${ytdChange.toFixed(1)}%`
+      : "";
     const evolutionBlock = evolutionLines.length
       ? `\n\n**Variação percentual do preço médio ano a ano:**\n${evolutionLines.join("\n")}`
       : "";
@@ -4103,6 +4131,7 @@ async function queryBrasilImportsAnnualAveragePrice(
       : "";
     return `**Evolução anual do preço médio FOB (US$/C9L):**\n${lines.join("\n")}` +
       evolutionBlock +
+      ytdComparisonBlock +
       scope;
   };
 
@@ -4131,12 +4160,33 @@ async function queryBrasilImportsAnnualAveragePrice(
       c9l,
     };
   }));
+  const comparablePreviousYtdResult = currentYearIsPartial && requestedYears.includes(currentYear)
+    ? await supabaseAdmin.rpc(
+        "market_ai_exact_trade_totals",
+        buildExactTradeTotalsRpcParams(
+          "market_brasil_imports",
+          { ano: currentYear - 1, ano_fim: currentYear - 1, mes: 1, mes_fim: currentMonth },
+          filtros,
+          filters,
+        ),
+      )
+    : null;
   if (exactTotals.every(result => !result.error && Number.isFinite(result.fob) && Number.isFinite(result.c9l))) {
     const yearly = new Map<number, { fob: number; c9l: number }>();
     for (const result of exactTotals) {
       if (result.c9l > 0) yearly.set(result.year, { fob: result.fob, c9l: result.c9l });
     }
-    return formatYearlyResult(yearly);
+    const comparableRow = (((comparablePreviousYtdResult?.data as any[] | null) ?? [])[0] ?? null) as
+      | { total_fob?: unknown; total_cx9l?: unknown }
+      | null;
+    const comparableFob = Number(comparableRow?.total_fob);
+    const comparableC9l = Number(comparableRow?.total_cx9l);
+    const comparablePreviousYtd = !comparablePreviousYtdResult?.error
+      && Number.isFinite(comparableFob)
+      && comparableC9l > 0
+      ? { fob: comparableFob, c9l: comparableC9l }
+      : null;
+    return formatYearlyResult(yearly, comparablePreviousYtd);
   }
 
   // The aggregate RPC may not yet be installed in an older environment. Keep
@@ -8546,6 +8596,19 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       && isBrasilImportsAveragePriceAnnualSeriesQuestion(question);
     if (positionLookupHandled) {
       // The deterministic position lookup above already produced the answer.
+    } else if (isBrasilImportsAveragePriceSeries) {
+      const inheritedScope = exactIntent?.filters ?? temporalContinuationIntent?.filters ?? [];
+      const producerFilter = inheritedScope.find(filter => filter.dim === "produtor");
+      const comparesWithMarket = /\bem\s+compara[cç][aã]o\s+com\s+(?:o\s+)?mercado\b/i.test(question);
+      const toolResult = producerFilter && comparesWithMarket
+        ? await queryBrasilImportsProducerVsMarketAnnualAveragePrice(filtros, producerFilter, question)
+        : await queryBrasilImportsAnnualAveragePrice(filtros, inheritedScope, question);
+      usedTools = true;
+      toolReturnedData = isToolDataResult(toolResult);
+      // This is a closed source-row calculation. It must take precedence over
+      // generic temporal inheritance, which otherwise turns a market-wide
+      // price question into a ranking by the previous display dimension.
+      aiAnswer = toolResult;
     } else if (
       tableName === "market_brasil_imports"
       && temporalContinuationIntent
@@ -8659,18 +8722,6 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         formatTemporalDimensionResults(dimensionResults),
         `🔎 **Entendimento validado:** evolução anual de ${metricLabel}, com ${scope}.`,
       );
-    } else if (isBrasilImportsAveragePriceSeries) {
-      const inheritedScope = exactIntent?.filters ?? temporalContinuationIntent?.filters ?? [];
-      const producerFilter = inheritedScope.find(filter => filter.dim === "produtor");
-      const comparesWithMarket = /\bem\s+compara[cç][aã]o\s+com\s+(?:o\s+)?mercado\b/i.test(question);
-      const toolResult = producerFilter && comparesWithMarket
-        ? await queryBrasilImportsProducerVsMarketAnnualAveragePrice(filtros, producerFilter, question)
-        : await queryBrasilImportsAnnualAveragePrice(filtros, inheritedScope, question);
-      usedTools = true;
-      toolReturnedData = isToolDataResult(toolResult);
-      // This is already a closed source-row calculation. Sending it to the
-      // model caused the inaccurate "FOB zero means no imports" explanation.
-      aiAnswer = toolResult;
     } else if (exactIntent) {
       const exactDimensions = exactIntent.dimensions?.length ? exactIntent.dimensions : [exactIntent.dimension];
       const exactToolArgs = buildValidatedToolArgsForEachDimension(exactIntent, tableName);

@@ -105,3 +105,15 @@ corretos depois da consulta.
 **How to apply:** antes da execução, crie um intent-recibo mínimo e server-owned
 para cada cálculo fechado reconhecido; use nele o recorte herdado ou explícito e
 mantenha as validações pré e pós-consulta obrigatórias.
+
+Cálculos fechados reconhecidos, como preço médio geral, devem ser executados
+antes da continuação temporal genérica. Uma dimensão anterior de apresentação
+não é um filtro e não deve transformar uma métrica geral em detalhamento por
+país, produtor ou outra categoria.
+
+**Why:** uma pergunta geral de preço médio herdou `pais_origem` de um ranking
+anterior e devolveu market share, valor e volume não solicitados.
+
+**How to apply:** preserve somente filtros reais no cálculo fechado. Quando o
+último ano estiver parcial, compare seu preço com os mesmos meses do ano anterior
+e nunca com o ano anterior completo.
