@@ -46,6 +46,7 @@ import {
   buildGlobalTimeSeriesPeriod,
   buildBrasilImportsGrowthContinuationArgs,
   getTemporalContinuationDimensions,
+  isBrasilImportsProducerDetailEvolutionIntent,
   buildGlobalGrowthContinuationArgs,
   isGlobalEvolutionQuestion,
   applyBrasilImportsDefaultEvolutionPeriod,
@@ -541,6 +542,24 @@ describe("Brasil Importação — evolução de preço médio", () => {
     expect(calculatePriceEvolutionPercent(29.29, 30.03)).toBeCloseTo(2.5265, 4);
     expect(calculatePriceEvolutionPercent(0, 30.03)).toBeNull();
     expect(calculatePriceEvolutionPercent("indisponível", 30.03)).toBeNull();
+  });
+});
+
+describe("Brasil Importação — detalhamento temporal de produtor", () => {
+  it("routes a producer detail through the comparative time-series path", () => {
+    expect(isBrasilImportsProducerDetailEvolutionIntent(
+      "market_brasil_imports",
+      {
+        action: "ranking",
+        dimension: "distribuidor",
+        dimensions: ["distribuidor", "rotulo", "tipo", "segmento"],
+        filters: [{ dim: "produtor", val: "CONCHA Y TORO" }],
+        rank_by: "value",
+        comparison_years: [2024, 2025, 2026],
+        top_n: 10,
+      },
+      "Detalhe o produtor Concha y Toro nos últimos anos",
+    )).toBe(true);
   });
 });
 

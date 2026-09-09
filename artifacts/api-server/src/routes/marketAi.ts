@@ -6111,7 +6111,10 @@ const GLOBAL_EVOLUTION_WORDS_RE = /\b(?:evolu[cç][aã]o|evoluiu|evoluir|crescim
 
 /** Global evolution words must use the annual time-series tool, not a snapshot ranking. */
 export function isGlobalEvolutionQuestion(question: string): boolean {
-  return GLOBAL_EVOLUTION_WORDS_RE.test(question);
+  const normalized = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+  return GLOBAL_EVOLUTION_WORDS_RE.test(normalized);
 }
 
 export function applyBrasilImportsDefaultEvolutionPeriod(
@@ -6183,6 +6186,18 @@ export function getTemporalContinuationDimensions(
 ): string[] {
   const candidates = intent.dimensions?.length ? intent.dimensions : [intent.dimension];
   return [...new Set(candidates.filter(Boolean))];
+}
+
+export function isBrasilImportsProducerDetailEvolutionIntent(
+  tableName: string,
+  intent: ValidatedRankingIntent | null,
+  question: string,
+): boolean {
+  return tableName === "market_brasil_imports"
+    && Boolean(intent?.filters.some(filter => filter.dim === "produtor"))
+    && Boolean(intent?.dimensions?.includes("distribuidor"))
+    && Boolean(intent?.dimensions?.includes("rotulo"))
+    && isGlobalEvolutionQuestion(question);
 }
 
 /**
@@ -8600,6 +8615,8 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       && isBrasilImportsPublicAggregateEvolutionQuestion(question);
     const isBrasilImportsAveragePriceSeries = tableName === "market_brasil_imports"
       && isBrasilImportsAveragePriceAnnualSeriesQuestion(question);
+    const isBrasilImportsProducerDetailEvolution =
+      isBrasilImportsProducerDetailEvolutionIntent(tableName, exactIntent, question);
     if (positionLookupHandled) {
       // The deterministic position lookup above already produced the answer.
     } else if (isBrasilImportsAveragePriceSeries) {
@@ -8615,6 +8632,43 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       // generic temporal inheritance, which otherwise turns a market-wide
       // price question into a ranking by the previous display dimension.
       aiAnswer = toolResult;
+    } else if (isBrasilImportsProducerDetailEvolution && exactIntent) {
+      const requestedYears = exactIntent.comparison_years?.length
+        ? [...exactIntent.comparison_years].sort((left, right) => left - right)
+        : [exactIntent.ano_inicio ?? 2024, exactIntent.ano_fim ?? 2026];
+      receiptExecutedYears = [...requestedYears];
+      const dimensions = getTemporalContinuationDimensions(exactIntent);
+      const dimensionResults = await Promise.all(
+        dimensions.map(async dimension => ({
+          dimension,
+          result: await queryDedicatedTimeSeries(
+            tableName,
+            "get_time_series",
+            {
+              dimension,
+              filters: exactIntent.filters,
+              ano_inicio: requestedYears[0],
+              ano_fim: requestedYears[requestedYears.length - 1],
+              metric: "both",
+              growth: true,
+              rank_by: "value",
+              top_n: exactIntent.top_n,
+            },
+            period,
+            filtros,
+            question,
+          ),
+        })),
+      );
+      usedTools = true;
+      toolReturnedData = dimensionResults.some(item => isToolDataResult(item.result));
+      absoluteMetricsAllowedByQuery = false;
+      const producer = exactIntent.filters.find(filter => filter.dim === "produtor")?.val;
+      aiAnswer = selectGroundedMarketAnswer(
+        "",
+        formatTemporalDimensionResults(dimensionResults),
+        `🔎 **Entendimento validado:** evolução da presença de ${producer} no Brasil, com comparação anual de share, ganhos e perdas por importador/distribuidor, rótulo, tipo e segmento.`,
+      );
     } else if (
       tableName === "market_brasil_imports"
       && temporalContinuationIntent

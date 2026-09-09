@@ -149,5 +149,6 @@ como importadores, rótulos, tipos e segmentos, separadas por período.
 quem importa, quais produtos compõem o negócio nem como ele evoluiu.
 
 **How to apply:** mantenha o produtor como filtro e consulte dimensões cruzadas;
-para “últimos anos”, produza blocos anuais comparáveis. Confirmações recuperam
-esse relatório multidimensional do histórico.
+para “últimos anos”, use a série temporal comparativa, com mudança em pontos
+percentuais e maiores ganhos/perdas de share entre anos, além dos blocos anuais.
+Confirmações recuperam esse relatório multidimensional do histórico.
