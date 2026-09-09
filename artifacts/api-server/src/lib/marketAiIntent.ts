@@ -1294,10 +1294,40 @@ function serverParsedPeriodContinuation(
       remove_filter_dimensions: [],
     };
   }
+  const monthOnly = normalizedQuestion.match(
+    /^(?:(?:e|and|y|et)\s+)?(?:(?:apenas|somente|so|only)\s+)?(?:(?:em|no\s+mes\s+de|mes\s+de|mes)\s+)?(jan(?:eiro)?|fev(?:ereiro)?|mar(?:co)?|abr(?:il)?|mai(?:o)?|jun(?:ho)?|jul(?:ho)?|ago(?:sto)?|set(?:embro)?|out(?:ubro)?|nov(?:embro)?|dez(?:embro)?)(?:\s+de\s+(20\d{2}))?\s*[?.!]*$/,
+  );
+  const continuationMonth = monthOnly ? MONTH_NUMBERS[monthOnly[1]] ?? null : null;
+  if (continuationMonth != null) {
+    const nonPeriodUnsupported = (raw.unsupported_filters ?? []).filter(filter =>
+      !/^(?:ano|year|año|mes|mês|month)$/i.test(filter.trim())
+    );
+    if (nonPeriodUnsupported.length > 0 || (raw.ambiguities?.length ?? 0) > 0) return null;
+    return {
+      action: "ranking",
+      dimension: previous.dimension,
+      dimensions: previousDimensions(previous),
+      filters: [],
+      rank_by: previous.rank_by,
+      ano: monthOnly?.[2] ? Number(monthOnly[2]) : previous.ano ?? null,
+      mes: continuationMonth,
+      mes_fim: continuationMonth,
+      top_n: previous.top_n,
+      confidence: 1,
+      ambiguities: [],
+      unsupported_filters: [],
+      clarification: null,
+      follow_up: true,
+      clear_filters: false,
+      clear_period: true,
+      remove_filter_dimensions: [],
+    };
+  }
   const yearOnly = question.trim().match(
     /^(?:(?:e|and|y|et)\s+)?(?:(?:apenas|somente|s[oó]|only)\s+)?(?:(?:em|in|en|nel|nella)\s+)?(20\d{2})\s*[?.!]*$/i,
   );
   if (!yearOnly) return null;
+  const restrictiveYearOnly = /\b(?:apenas|somente|s[oó]|only)\b/i.test(question);
   const nonPeriodUnsupported = (raw.unsupported_filters ?? []).filter(filter =>
     !/^(?:ano|year|año)$/i.test(filter.trim())
   );
@@ -1310,8 +1340,8 @@ function serverParsedPeriodContinuation(
     filters: [],
     rank_by: previous.rank_by,
     ano: Number(yearOnly[1]),
-    mes: previous.mes ?? null,
-    mes_fim: previous.mes_fim ?? null,
+    mes: restrictiveYearOnly ? null : previous.mes ?? null,
+    mes_fim: restrictiveYearOnly ? null : previous.mes_fim ?? null,
     top_n: previous.top_n,
     confidence: 1,
     ambiguities: [],
@@ -1319,7 +1349,7 @@ function serverParsedPeriodContinuation(
     clarification: null,
     follow_up: true,
     clear_filters: false,
-    clear_period: false,
+    clear_period: restrictiveYearOnly,
     remove_filter_dimensions: [],
   };
 }
@@ -1783,18 +1813,24 @@ export function mergeMarketQueryIntentWithPrevious(
     filters: [...merged.values()],
     or_filters: nextOrFilters?.length ? nextOrFilters : undefined,
     rank_by: effectiveRaw.rank_by ?? previous.rank_by,
-    ano: effectiveRaw.clear_period ? null : (effectiveRaw.ano ?? previous.ano ?? null),
+    ano: effectiveRaw.clear_period
+      ? (effectiveRaw.ano ?? null)
+      : (effectiveRaw.ano ?? previous.ano ?? null),
     ano_inicio: effectiveRaw.clear_period
-      ? null
+      ? (effectiveRaw.ano_inicio ?? null)
       : (effectiveRaw.ano_inicio ?? previous.ano_inicio ?? null),
     ano_fim: effectiveRaw.clear_period
-      ? null
+      ? (effectiveRaw.ano_fim ?? null)
       : (effectiveRaw.ano_fim ?? previous.ano_fim ?? null),
-    mes: effectiveRaw.clear_period || explicitYearReplacesMonthlyScope
-      ? null
+    mes: effectiveRaw.clear_period
+      ? (effectiveRaw.mes ?? null)
+      : explicitYearReplacesMonthlyScope
+        ? null
       : (effectiveRaw.mes ?? previous.mes ?? null),
-    mes_fim: effectiveRaw.clear_period || explicitYearReplacesMonthlyScope
-      ? null
+    mes_fim: effectiveRaw.clear_period
+      ? (effectiveRaw.mes_fim ?? null)
+      : explicitYearReplacesMonthlyScope
+        ? null
       : (effectiveRaw.mes_fim ?? previous.mes_fim ?? null),
     top_n: effectiveRaw.top_n ?? previous.top_n,
     preco_min_usd: explicitPriceRange?.min ?? effectiveRaw.preco_min_usd ?? previous.preco_min_usd ?? null,

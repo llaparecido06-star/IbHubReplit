@@ -147,14 +147,49 @@ describe("Brasil Importação recent-session corrections", () => {
   it("treats 'apenas 2026' as a period-only continuation", () => {
     expect(mergeMarketQueryIntentWithPrevious(
       { action: "other", unsupported_filters: ["ano"] },
-      { ...contriScope, filters: [{ dim: "produtor", val: "CONTRI" }] },
+      { ...contriScope, filters: [{ dim: "produtor", val: "CONTRI" }], mes: 3, mes_fim: 6 },
       "apenas 2026",
       "market_brasil_imports",
     )).toMatchObject({
       action: "ranking",
       ano: 2026,
+      mes: null,
+      mes_fim: null,
       filters: [{ dim: "produtor", val: "CONTRI" }],
       unsupported_filters: [],
+      clear_period: true,
+    });
+  });
+
+  it("treats a month name as a period-only continuation", () => {
+    expect(mergeMarketQueryIntentWithPrevious(
+      { action: "other", unsupported_filters: ["mês"] },
+      { ...contriScope, filters: [{ dim: "produtor", val: "CONTRI" }], ano: 2025 },
+      "apenas maio",
+      "market_brasil_imports",
+    )).toMatchObject({
+      action: "ranking",
+      ano: 2025,
+      mes: 5,
+      mes_fim: 5,
+      filters: [{ dim: "produtor", val: "CONTRI" }],
+      unsupported_filters: [],
+      clear_period: true,
+    });
+  });
+
+  it("accepts a month and year together in a short continuation", () => {
+    expect(mergeMarketQueryIntentWithPrevious(
+      { action: "other" },
+      { ...contriScope, filters: [{ dim: "produtor", val: "CONTRI" }], ano: 2025 },
+      "somente setembro de 2026",
+      "market_brasil_imports",
+    )).toMatchObject({
+      action: "ranking",
+      ano: 2026,
+      mes: 9,
+      mes_fim: 9,
+      filters: [{ dim: "produtor", val: "CONTRI" }],
     });
   });
 
