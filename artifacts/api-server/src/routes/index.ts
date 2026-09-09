@@ -27,6 +27,9 @@ import enterpriseLeadsRouter from "./enterpriseLeads";
 import storiesRouter from "./stories";
 import adminFinanceRouter from "./adminFinance";
 import adminAccessRouter from "./adminAccess";
+import legacyAdminRouter from "./legacyAdmin";
+import adminLegacyPagesRouter from "./adminLegacyPages";
+import planBuilderRouter from "./planBuilder";
 
 const router: IRouter = Router();
 
@@ -58,5 +61,8 @@ router.use(enterpriseLeadsRouter);
 router.use(storiesRouter);
 router.use(adminFinanceRouter);
 router.use(adminAccessRouter);
+router.use(legacyAdminRouter);
+router.use(adminLegacyPagesRouter);
+router.use(planBuilderRouter);
 
 export default router;

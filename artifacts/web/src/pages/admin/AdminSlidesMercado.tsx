@@ -88,6 +88,16 @@ async function biApiFetch(path: string, method: string, body?: object): Promise<
   return res.json() as Promise<unknown>;
 }
 
+async function adminMarketFetch(path: string, method = "GET", body?: object): Promise<any> {
+  const { data: { session } } = await supabase.auth.getSession();
+  const res = await fetch(`${API_BASE}/admin/market${path}`, {
+    method, headers: { "Content-Type": "application/json", Authorization: `Bearer ${session?.access_token ?? ""}` },
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+  });
+  if (!res.ok) throw new Error(await res.text());
+  return res.status === 204 ? null : res.json();
+}
+
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function numArr(s: string): number[] {
@@ -164,10 +174,7 @@ export default function AdminSlidesMercado() {
 
   const loadPresentations = useCallback(async () => {
     setLoadingPres(true);
-    const { data } = await supabase
-      .from("market_presentations")
-      .select("*")
-      .order("created_at", { ascending: false });
+    const data = await adminMarketFetch("/presentations");
     setPresentations((data ?? []) as MarketPresentation[]);
     setLoadingPres(false);
   }, []);
@@ -199,9 +206,9 @@ export default function AdminSlidesMercado() {
       updated_at: new Date().toISOString(),
     };
     if (presEdit) {
-      await supabase.from("market_presentations").update(payload).eq("id", presEdit.id);
+      await adminMarketFetch(`/presentations/${presEdit.id}`, "PATCH", payload);
     } else {
-      await supabase.from("market_presentations").insert({ ...payload, created_at: new Date().toISOString() });
+      await adminMarketFetch("/presentations", "POST", payload);
     }
     setPresSaving(false);
     setPresModal(false);
@@ -211,19 +218,13 @@ export default function AdminSlidesMercado() {
   const handleDeletePres = async (p: MarketPresentation) => {
     if (!confirm(`Excluir "${p.title}"?`)) return;
     setDeletingPresId(p.id);
-    await supabase.from("market_presentations").delete().eq("id", p.id);
+    await adminMarketFetch(`/presentations/${p.id}`, "DELETE");
     setPresentations(prev => prev.filter(x => x.id !== p.id));
     setDeletingPresId(null);
   };
 
   const handleTogglePublished = async (p: MarketPresentation) => {
-    const { data: { session } } = await supabase.auth.getSession();
-    const token = session?.access_token ?? "";
-    await fetch(`${API_BASE}/admin/presentations/${p.id}/published`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ published: !p.published }),
-    });
+    await adminMarketFetch(`/presentations/${p.id}/published`, "PUT", { published: !p.published });
     void loadPresentations();
   };
 
@@ -269,7 +270,7 @@ export default function AdminSlidesMercado() {
 
   const loadOverview = useCallback(async (p: Period) => {
     setLoadingData(true);
-    const { data } = await supabase.from("market_overview").select("*").eq("period", p).maybeSingle();
+    const data = await adminMarketFetch(`/overview/${p}`);
     if (data) {
       const d = data as MarketOverview;
       setOverview(d);
@@ -316,7 +317,8 @@ export default function AdminSlidesMercado() {
       ...customData,
       updated_at: new Date().toISOString(),
     };
-    const { error } = await supabase.from("market_overview").upsert(payload, { onConflict: "period" });
+    let error: Error | null = null;
+    try { await adminMarketFetch(`/overview/${period}`, "PUT", payload); } catch (e) { error = e instanceof Error ? e : new Error(String(e)); }
     setSaving(false);
     if (!error) { setSaved(true); setTimeout(() => setSaved(false), 2500); }
     else alert("Erro ao salvar: " + error.message);
@@ -332,7 +334,7 @@ export default function AdminSlidesMercado() {
   const saveSecTitle = async () => {
     if (!editingSecId || !editingSecTitle.trim()) return;
     setSavingSecTitle(true);
-    await supabase.from("market_permissions").update({ title: editingSecTitle.trim(), font_size: editingSecFontSize }).eq("id", editingSecId);
+    await adminMarketFetch(`/permissions/${editingSecId}`, "PATCH", { title: editingSecTitle.trim(), font_size: editingSecFontSize });
     setSavingSecTitle(false);
     setEditingSecId(null);
     void loadPermissions();
@@ -340,7 +342,7 @@ export default function AdminSlidesMercado() {
 
   const deleteSection = async (perm: MarketPermission) => {
     if (!confirm(`Excluir seção "${perm.title}"?\n\nOs dados desta seção serão removidos no próximo Salvar.`)) return;
-    await supabase.from("market_permissions").delete().eq("id", perm.id);
+    await adminMarketFetch(`/permissions/${perm.id}`, "DELETE");
     void loadPermissions();
   };
 
@@ -486,7 +488,7 @@ export default function AdminSlidesMercado() {
 
   const loadPermissions = useCallback(async () => {
     setLoadingPerms(true);
-    const { data } = await supabase.from("market_permissions").select("*").order("sort_order", { ascending: true });
+    const data = await adminMarketFetch("/permissions");
     setPermissions((data ?? []) as MarketPermission[]);
     setLoadingPerms(false);
   }, []);
@@ -524,14 +526,14 @@ export default function AdminSlidesMercado() {
     setPermSaving(true);
     const fs = parseInt(permFontSize) || 14;
     if (permEdit) {
-      await supabase.from("market_permissions").update({
+      await adminMarketFetch(`/permissions/${permEdit.id}`, "PATCH", {
         title: permTitle.trim(), icon: permIcon, section_type: permSectionType,
         periods: permPeriods, font_size: fs,
-      }).eq("id", permEdit.id);
+      });
     } else {
       const slug = toSlug(permTitle.trim()) || `mp_${Date.now()}`;
       const maxOrder = permissions.reduce((m, p) => Math.max(m, p.sort_order ?? 0), -1);
-      await supabase.from("market_permissions").insert({
+      await adminMarketFetch("/permissions", "POST", {
         id: slug, title: permTitle.trim(), icon: permIcon, section_type: permSectionType,
         sort_order: maxOrder + 1, periods: permPeriods, font_size: fs,
       });
@@ -544,7 +546,7 @@ export default function AdminSlidesMercado() {
   const handleDeletePerm = async (p: MarketPermission) => {
     if (!confirm(`Remover categoria "${p.title}"?`)) return;
     setDeletingPermId(p.id);
-    await supabase.from("market_permissions").delete().eq("id", p.id);
+    await adminMarketFetch(`/permissions/${p.id}`, "DELETE");
     setPermissions(prev => prev.filter(x => x.id !== p.id));
     setDeletingPermId(null);
   };
@@ -583,9 +585,9 @@ export default function AdminSlidesMercado() {
     setBiLoadError(null);
     try {
       const [ir, er, pr] = await Promise.all([
-        biApiFetch("/market/bi/importadores?limit=200", "GET") as Promise<{ items: BiImp[] }>,
-        biApiFetch("/market/bi/exportadores?limit=200", "GET") as Promise<{ items: BiExp[] }>,
-        biApiFetch("/market/bi/produtores?limit=200", "GET") as Promise<{ items: BiProd[] }>,
+        biApiFetch("/admin/market/bi/importadores?limit=200", "GET") as Promise<{ items: BiImp[] }>,
+        biApiFetch("/admin/market/bi/exportadores?limit=200", "GET") as Promise<{ items: BiExp[] }>,
+        biApiFetch("/admin/market/bi/produtores?limit=200", "GET") as Promise<{ items: BiProd[] }>,
       ]);
       setBiImps(ir.items);
       setBiExps(er.items);
@@ -630,8 +632,8 @@ export default function AdminSlidesMercado() {
       if (kind === "Importadores") {
         const body = { name: biName.trim(), pais: biPais.trim(), segmentos: biSegmentos.trim(), estado: biEstado.trim(), exportador: biExportadorImp.trim() || null };
         if (!body.name || !body.pais || !body.segmentos) { alert("Nome, país e segmentos são obrigatórios"); setBiSaving(false); return; }
-        if (id) await biApiFetch(`/market/bi/importadores/${id}`, "PATCH", body);
-        else await biApiFetch("/market/bi/importadores", "POST", body);
+        if (id) await biApiFetch(`/admin/market/bi/importadores/${id}`, "PATCH", body);
+        else await biApiFetch("/admin/market/bi/importadores", "POST", body);
       } else if (kind === "Exportadores") {
         const body = {
           name: biName.trim(),
@@ -642,8 +644,8 @@ export default function AdminSlidesMercado() {
           usd_por_cx9l: parseFloat(biPreco) || null,
         };
         if (!body.name || !body.origem_exportador) { alert("Nome e país de origem são obrigatórios"); setBiSaving(false); return; }
-        if (id) await biApiFetch(`/market/bi/exportadores/${id}`, "PATCH", body);
-        else await biApiFetch("/market/bi/exportadores", "POST", body);
+        if (id) await biApiFetch(`/admin/market/bi/exportadores/${id}`, "PATCH", body);
+        else await biApiFetch("/admin/market/bi/exportadores", "POST", body);
       } else {
         const body = {
           name: biName.trim(),
@@ -654,8 +656,8 @@ export default function AdminSlidesMercado() {
           fundado: biFundado ? parseInt(biFundado) : null,
         };
         if (!body.name || !body.regiao || !body.tipos) { alert("Razão Social, região e tipos são obrigatórios"); setBiSaving(false); return; }
-        if (id) await biApiFetch(`/market/bi/produtores/${id}`, "PATCH", body);
-        else await biApiFetch("/market/bi/produtores", "POST", body);
+        if (id) await biApiFetch(`/admin/market/bi/produtores/${id}`, "PATCH", body);
+        else await biApiFetch("/admin/market/bi/produtores", "POST", body);
       }
       setBiModal(null);
       void loadBi();
@@ -671,7 +673,7 @@ export default function AdminSlidesMercado() {
     setBiDeletingId(row.id);
     try {
       const seg = kind === "Importadores" ? "importadores" : kind === "Exportadores" ? "exportadores" : "produtores";
-      await biApiFetch(`/market/bi/${seg}/${row.id}`, "DELETE");
+      await biApiFetch(`/admin/market/bi/${seg}/${row.id}`, "DELETE");
       void loadBi();
     } catch (e) {
       alert("Erro ao excluir: " + (e instanceof Error ? e.message : String(e)));

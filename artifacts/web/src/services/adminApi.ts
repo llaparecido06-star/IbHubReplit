@@ -16,6 +16,45 @@ async function adminFetch(path: string, options: RequestInit = {}): Promise<Resp
   });
 }
 
+export interface LegacyAdminStory {
+  id: string; user_id: string; image_url: string | null; expires_at: string | null;
+  created_at: string; profile?: { full_name: string | null; username: string | null }[] | { full_name: string | null; username: string | null } | null;
+}
+export interface LegacyAdminEvent {
+  id: string; title: string; description: string | null; start_date: string; end_date: string | null;
+  location: string | null; location_type: string | null; entry_type: string | null;
+  image_url: string | null; created_at: string; user_id: string; capacity: number | null;
+  attendees_count: number;
+}
+export interface LegacyAdminOpportunity {
+  id: string; title: string; description: string | null; type: "vaga" | "marketplace" | "servico";
+  is_active: boolean; created_at: string; user_id: string; price_cents?: number | null;
+}
+
+export async function fetchAdminMomentos(): Promise<{ stories: LegacyAdminStory[]; viewsCount: number; likesCount: number }> {
+  const res = await adminFetch("/admin/momentos");
+  if (!res.ok) throw new Error(`Erro ${res.status}`);
+  return await res.json();
+}
+export async function deleteAdminMomento(id: string): Promise<boolean> {
+  const res = await adminFetch(`/admin/momentos/${id}`, { method: "DELETE" });
+  return res.ok;
+}
+export async function fetchAdminEventos(): Promise<{ events: LegacyAdminEvent[]; totalAttendances: number }> {
+  const res = await adminFetch("/admin/eventos");
+  if (!res.ok) throw new Error(`Erro ${res.status}`);
+  return await res.json();
+}
+export async function fetchAdminMarketplace(): Promise<{ opportunities: LegacyAdminOpportunity[]; applicationsCount: number }> {
+  const res = await adminFetch("/admin/marketplace");
+  if (!res.ok) throw new Error(`Erro ${res.status}`);
+  return await res.json();
+}
+export async function setAdminMarketplaceActive(id: string, is_active: boolean): Promise<boolean> {
+  const res = await adminFetch(`/admin/marketplace/${id}`, { method: "PATCH", body: JSON.stringify({ is_active }) });
+  return res.ok;
+}
+
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 export interface AdminStats {
@@ -107,34 +146,9 @@ export interface NotificationLog {
 // ─── Stats ────────────────────────────────────────────────────────────────────
 
 export async function fetchAdminStats(): Promise<AdminStats> {
-  const now = new Date();
-  const todayStart = new Date(now);
-  todayStart.setHours(0, 0, 0, 0);
-  const yesterdayStart = new Date(todayStart);
-  yesterdayStart.setDate(yesterdayStart.getDate() - 1);
-  const weekStart = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-
-  // Exclude virtual campaign profiles ([Campanha] prefix) from all user counts
-  const realProfiles = () => supabase.from("profiles").select("id", { count: "exact", head: true }).not("full_name", "like", "[Campanha]%");
-  const [usersRes, postsRes, storiesRes, subsRes, todayRes, yestRes, weekRes] = await Promise.all([
-    realProfiles(),
-    supabase.from("posts").select("id", { count: "exact", head: true }),
-    supabase.from("stories").select("id", { count: "exact", head: true }).gt("expires_at", now.toISOString()),
-    realProfiles().neq("plan", "gratuito"),
-    realProfiles().gte("created_at", todayStart.toISOString()),
-    realProfiles().gte("created_at", yesterdayStart.toISOString()).lt("created_at", todayStart.toISOString()),
-    realProfiles().gte("created_at", weekStart),
-  ]);
-
-  return {
-    totalUsers: usersRes.count ?? 0,
-    totalPosts: postsRes.count ?? 0,
-    activeStories: storiesRes.count ?? 0,
-    activeSubscribers: subsRes.count ?? 0,
-    todaySignups: todayRes.count ?? 0,
-    yesterdaySignups: yestRes.count ?? 0,
-    weekSignups: weekRes.count ?? 0,
-  };
+  const res = await adminFetch("/admin/dashboard/stats");
+  if (!res.ok) throw new Error(`Erro ${res.status}`);
+  return await res.json() as AdminStats;
 }
 
 function localDateStr(d: Date): string {
@@ -145,43 +159,15 @@ function localDateStr(d: Date): string {
 }
 
 export async function fetchUserGrowth(): Promise<UserGrowthPoint[]> {
-  const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
-
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("created_at")
-    .not("full_name", "like", "[Campanha]%")
-    .gte("created_at", since)
-    .order("created_at", { ascending: true });
-
-  const grouped: Record<string, number> = {};
-  if (!error && data) {
-    for (const row of data as { created_at: string }[]) {
-      const day = localDateStr(new Date(row.created_at));
-      grouped[day] = (grouped[day] ?? 0) + 1;
-    }
-  }
-
-  const result: UserGrowthPoint[] = [];
-  for (let i = 29; i >= 0; i--) {
-    const d = new Date(Date.now() - i * 24 * 60 * 60 * 1000);
-    const day = localDateStr(d);
-    result.push({ date: day, count: grouped[day] ?? 0 });
-  }
-  return result;
+  const res = await adminFetch("/admin/dashboard/growth");
+  if (!res.ok) throw new Error(`Erro ${res.status}`);
+  return (await res.json() as { growth: UserGrowthPoint[] }).growth;
 }
 
 export async function fetchPlanBreakdown(): Promise<PlanPoint[]> {
-  const { data, error } = await supabase.from("profiles").select("plan");
-  if (error || !data) return [];
-  const grouped: Record<string, number> = {};
-  for (const row of data as { plan: string | null }[]) {
-    const p = row.plan ?? "gratuito";
-    grouped[p] = (grouped[p] ?? 0) + 1;
-  }
-  return Object.entries(grouped)
-    .map(([plan, count]) => ({ plan, count }))
-    .sort((a, b) => b.count - a.count);
+  const res = await adminFetch("/admin/dashboard/plans");
+  if (!res.ok) throw new Error(`Erro ${res.status}`);
+  return (await res.json() as { plans: PlanPoint[] }).plans;
 }
 
 // ─── Credit Analytics ─────────────────────────────────────────────────────────
@@ -293,7 +279,7 @@ export async function updateIaPackage(id: string, updates: Partial<Pick<IaCredit
 
 export async function fetchCreditDailyStats(days = 30): Promise<CreditDailyPoint[]> {
   try {
-    const res = await adminFetch(`/admin/credits/daily?days=${days}`);
+    const res = await adminFetch(`/admin/dashboard/credits/daily?days=${days}`);
     if (!res.ok) return [];
     const json = await res.json() as { daily: CreditDailyPoint[] };
     return json.daily ?? [];
@@ -314,28 +300,9 @@ export async function fetchCreditTopUsers(days = 30, limit = 20): Promise<Credit
 }
 
 export async function fetchPostsByType(): Promise<PostsByTypePoint[]> {
-  const { data, error } = await supabase
-    .from("posts")
-    .select("image_url, poll");
-
-  if (error || !data) return [];
-
-  let texto = 0;
-  let enquete = 0;
-  let imagem = 0;
-
-  type PostRow = { image_url: string | null; poll: Record<string, unknown> | null };
-  for (const row of data as PostRow[]) {
-    if (row.poll && typeof row.poll === "object") enquete++;
-    else if (row.image_url) imagem++;
-    else texto++;
-  }
-
-  return [
-    { label: "Texto", v: texto },
-    { label: "Imagem", v: imagem },
-    { label: "Enquete", v: enquete },
-  ];
+  const res = await adminFetch("/admin/dashboard/posts-by-type");
+  if (!res.ok) throw new Error(`Erro ${res.status}`);
+  return (await res.json() as { posts: PostsByTypePoint[] }).posts;
 }
 
 // ─── Users ────────────────────────────────────────────────────────────────────
@@ -369,6 +336,54 @@ export async function setMarketAiGlobalAccess(enabled: boolean): Promise<MarketA
   if (!res.ok) throw new Error(json.error ?? "Erro ao alterar lançamento da IA de Mercado");
   return json;
 }
+
+export async function fetchAdminFeatureFlags(): Promise<Array<{ key: string; enabled: boolean }>> {
+  const res = await adminFetch("/admin/settings/feature-flags");
+  const json = await res.json() as { flags?: Array<{ key: string; enabled: boolean }>; error?: string };
+  if (!res.ok) throw new Error(json.error ?? "Erro ao carregar configurações");
+  return json.flags ?? [];
+}
+
+export async function setAdminFeatureFlag(key: string, enabled: boolean): Promise<void> {
+  const res = await adminFetch("/admin/settings/feature-flags", {
+    method: "PUT", body: JSON.stringify({ key, enabled }),
+  });
+  if (!res.ok) {
+    const json = await res.json() as { error?: string };
+    throw new Error(json.error ?? "Erro ao salvar configuração");
+  }
+}
+
+export interface AdminPlanBuilderData {
+  plans: Array<Record<string, unknown>>;
+  permissions: Array<Record<string, unknown>>;
+  packages: Array<Record<string, unknown>>;
+}
+export async function fetchAdminPlanBuilder(): Promise<AdminPlanBuilderData> {
+  const [plans, permissions, packages] = await Promise.all([
+    adminFetch("/admin/plan-builder/plans"),
+    adminFetch("/admin/plan-builder/market-permissions"),
+    adminFetch("/admin/plan-builder/credit-packages"),
+  ]);
+  if (!plans.ok || !permissions.ok || !packages.ok) throw new Error("Erro ao carregar construtor de planos");
+  return {
+    plans: (await plans.json() as { plans: Array<Record<string, unknown>> }).plans ?? [],
+    permissions: (await permissions.json() as { permissions: Array<Record<string, unknown>> }).permissions ?? [],
+    packages: (await packages.json() as { packages: Array<Record<string, unknown>> }).packages ?? [],
+  };
+}
+async function planBuilderMutation(path: string, method: string, payload?: unknown): Promise<Record<string, unknown>> {
+  const res = await adminFetch(path, { method, body: payload === undefined ? undefined : JSON.stringify(payload) });
+  const json = await res.json() as Record<string, unknown> & { error?: string };
+  if (!res.ok) throw new Error(json.error ?? "Erro no construtor de planos");
+  return json;
+}
+export const createAdminPlan = (plan: Record<string, unknown>) => planBuilderMutation("/admin/plan-builder/plans", "POST", plan);
+export const updateAdminPlan = (id: string, plan: Record<string, unknown>) => planBuilderMutation(`/admin/plan-builder/plans/${id}`, "PATCH", plan);
+export const deleteAdminPlan = (id: string) => planBuilderMutation(`/admin/plan-builder/plans/${id}`, "DELETE");
+export const createAdminCreditPackage = (pkg: Record<string, unknown>) => planBuilderMutation("/admin/plan-builder/credit-packages", "POST", pkg);
+export const updateAdminCreditPackage = (id: string, pkg: Record<string, unknown>) => planBuilderMutation(`/admin/plan-builder/credit-packages/${id}`, "PATCH", pkg);
+export const deleteAdminCreditPackage = (id: string) => planBuilderMutation(`/admin/plan-builder/credit-packages/${id}`, "DELETE");
 
 export async function setMarketAiUserAccess(
   userId: string,
@@ -1210,7 +1225,7 @@ export async function updateMarketAiAuditFinding(
 // ─── Brevo sync ───────────────────────────────────────────────────────────────
 export async function syncBrevoContacts(): Promise<{ ok: boolean; synced?: number; error?: string }> {
   try {
-    const res = await adminFetch("/admin/brevo-sync", { method: "POST" });
+    const res = await adminFetch("/admin/dashboard/brevo-sync", { method: "POST" });
     const data = await res.json() as any;
     if (!res.ok) return { ok: false, error: data?.error ?? "Erro desconhecido" };
     return { ok: true, synced: data.synced };

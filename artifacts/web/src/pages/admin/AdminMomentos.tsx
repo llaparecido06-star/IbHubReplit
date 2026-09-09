@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AdminShell } from "@/components/layout/AdminShell";
-import { supabase } from "@/lib/supabase";
+import { deleteAdminMomento, fetchAdminMomentos } from "@/services/adminApi";
 import i18n from "@/i18n";
 import { fmtDateTime } from "@/lib/formatLocale";
 
@@ -48,12 +48,8 @@ export default function AdminMomentos() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [storiesRes, viewsRes, likesRes] = await Promise.all([
-        supabase.from("stories").select("id, user_id, image_url, expires_at, created_at, profile:profiles!stories_user_id_fkey(full_name, username)").order("created_at", { ascending: false }),
-        supabase.from("story_views").select("id", { count: "exact", head: true }),
-        supabase.from("story_likes").select("id", { count: "exact", head: true }),
-      ]);
-      const raw = (storiesRes.data ?? []) as unknown as Array<{ id: string; user_id: string; image_url: string | null; expires_at: string | null; created_at: string; profile: { full_name: string | null; username: string | null }[] | { full_name: string | null; username: string | null } | null }>;
+      const storiesRes = await fetchAdminMomentos();
+      const raw = storiesRes.stories;
       setStories(raw.map((s) => ({
         id: s.id,
         user_id: s.user_id,
@@ -63,8 +59,8 @@ export default function AdminMomentos() {
         author_name: Array.isArray(s.profile) ? s.profile[0]?.full_name : s.profile?.full_name,
         author_username: Array.isArray(s.profile) ? s.profile[0]?.username : s.profile?.username,
       })));
-      setViewsCount(viewsRes.count ?? 0);
-      setLikesCount(likesRes.count ?? 0);
+      setViewsCount(storiesRes.viewsCount);
+      setLikesCount(storiesRes.likesCount);
     } catch (e) {
       console.error("AdminMomentos load:", e);
     } finally {
@@ -77,8 +73,7 @@ export default function AdminMomentos() {
   const handleDelete = async (story: AppStory) => {
     if (!confirm(t("adm_confirm_remove_story"))) return;
     setDeletingId(story.id);
-    const { error } = await supabase.from("stories").delete().eq("id", story.id);
-    if (!error) {
+    if (await deleteAdminMomento(story.id)) {
       setStories((prev) => prev.filter((s) => s.id !== story.id));
     } else {
       alert(t("adm_story_remove_error"));

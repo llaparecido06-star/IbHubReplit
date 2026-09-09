@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AdminShell } from "@/components/layout/AdminShell";
-import { supabase } from "@/lib/supabase";
+import { fetchAdminMarketplace, setAdminMarketplaceActive, LegacyAdminOpportunity } from "@/services/adminApi";
 import i18n from "@/i18n";
 import { fmtDate } from "@/lib/formatLocale";
 
@@ -10,16 +10,7 @@ const lang = i18n.language;
 const GOLD = "#c9a84c";
 const NAVY = "#0d1b2a";
 
-interface Opportunity {
-  id: string;
-  title: string;
-  description: string | null;
-  type: "vaga" | "marketplace" | "servico";
-  is_active: boolean;
-  created_at: string;
-  user_id: string;
-  price_cents?: number | null;
-}
+type Opportunity = LegacyAdminOpportunity;
 
 function typeBg(type: string) {
   if (type === "vaga") return { bg: "#ede9fe", color: "#6d28d9" };
@@ -53,12 +44,9 @@ export default function AdminMarketplace() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [oppRes, appRes] = await Promise.all([
-        supabase.from("opportunities").select("*").order("created_at", { ascending: false }),
-        supabase.from("opportunity_applications").select("id", { count: "exact", head: true }),
-      ]);
-      setOpportunities((oppRes.data ?? []) as Opportunity[]);
-      setApplicationsCount(appRes.count ?? 0);
+      const result = await fetchAdminMarketplace();
+      setOpportunities(result.opportunities);
+      setApplicationsCount(result.applicationsCount);
     } catch (e) {
       console.error("AdminMarketplace load:", e);
     } finally {
@@ -71,8 +59,7 @@ export default function AdminMarketplace() {
   const handleToggle = async (opp: Opportunity) => {
     setTogglingId(opp.id);
     const newVal = !opp.is_active;
-    const { error } = await supabase.from("opportunities").update({ is_active: newVal }).eq("id", opp.id);
-    if (!error) {
+    if (await setAdminMarketplaceActive(opp.id, newVal)) {
       setOpportunities((prev) => prev.map((o) => o.id === opp.id ? { ...o, is_active: newVal } : o));
     } else {
       alert(t("adm_update_status_error"));

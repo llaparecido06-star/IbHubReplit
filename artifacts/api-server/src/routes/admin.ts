@@ -26,6 +26,7 @@ const PublishedBody        = z.object({ published: z.boolean() });
 const DeleteUserBody       = z.object({ userId: UuidParam });
 const MarketAccessBody     = z.object({ can_post_market: z.boolean() });
 const MarketAiAccessBody   = z.object({ enabled: z.boolean() });
+const FeatureFlagsBody     = z.object({ key: z.enum(["enquetes", "stories", "manutencao"]), enabled: z.boolean() });
 const PinPostBody          = z.object({ is_pinned: z.boolean() });
 const CvSignedUrlBody      = z.object({ path: z.string().min(1).refine((p) => p.startsWith("cvs/"), "Path deve começar com cvs/"), application_id: z.string().uuid().optional() });
 const InviteRoleBody       = z.object({ role: z.enum(["editor", "moderador", "visualizador"]) });
@@ -61,6 +62,7 @@ const supabaseAdmin = createClient(supabaseUrl, supabaseServiceRoleKey, {
 const supabaseAnon = createClient(supabaseUrl, supabaseAnonKey);
 
 function adminPermissionForPath(path: string): string | null {
+  if (path.includes("/settings")) return "admin.settings";
   if (path.includes("event-registrations")) return "admin.event_registrations";
   if (path.includes("market-ai")) return "admin.market_ai";
   if (path.includes("presentation")) return "admin.presentation_slides";
@@ -432,6 +434,27 @@ router.put("/admin/market-ai/settings", async (req: Request, res: Response) => {
   }
 
   res.json({ success: true, global_enabled: body.enabled, updated_at: now });
+});
+
+router.get("/admin/settings/feature-flags", async (req: Request, res: Response) => {
+  const adminId = await requireAdmin(req, res);
+  if (!adminId) return;
+  const { data, error } = await supabaseAdmin.from("feature_flags")
+    .select("key, enabled").in("key", ["enquetes", "stories", "manutencao"]);
+  if (error) { res.status(500).json({ error: error.message }); return; }
+  res.json({ flags: data ?? [] });
+});
+
+router.put("/admin/settings/feature-flags", async (req: Request, res: Response) => {
+  const adminId = await requireAdmin(req, res);
+  if (!adminId) return;
+  const value = parseBody(FeatureFlagsBody, req.body, res);
+  if (!value) return;
+  const { data, error } = await supabaseAdmin.from("feature_flags")
+    .upsert({ key: value.key, enabled: value.enabled, updated_at: new Date().toISOString(), updated_by: adminId }, { onConflict: "key" })
+    .select("key, enabled").single();
+  if (error) { res.status(500).json({ error: error.message }); return; }
+  res.json(data);
 });
 
 router.put("/admin/users/:userId/market-ai-access", async (req: Request, res: Response) => {

@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AdminShell } from "@/components/layout/AdminShell";
-import { supabase } from "@/lib/supabase";
 import {
   fetchMarketAiAdminSettings,
   setMarketAiGlobalAccess,
+  fetchAdminFeatureFlags,
+  setAdminFeatureFlag,
 } from "@/services/adminApi";
 
 const GOLD = "#c9a84c";
@@ -38,17 +39,16 @@ export default function AdminConfiguracoes() {
   const fetchFlags = async () => {
     setLoading(true);
     setLoadError(null);
-    const keys = FLAGS.map((f) => f.key);
-    const { data, error } = await supabase.from("feature_flags").select("key, enabled").in("key", keys);
-    if (error) {
-      setLoadError(t("adm_flags_load_error") + " " + error.message);
-    } else if (data) {
+    try {
+      const data = await fetchAdminFeatureFlags();
       const map: Record<string, boolean> = {};
       for (const f of FLAGS) {
-        const found = (data as Array<{ key: string; enabled: boolean }>).find((d) => d.key === f.key);
+        const found = data.find((d) => d.key === f.key);
         map[f.key] = found ? found.enabled : false;
       }
       setFlags(map);
+    } catch (error) {
+      setLoadError(t("adm_flags_load_error") + " " + (error instanceof Error ? error.message : ""));
     }
     setLoading(false);
   };
@@ -68,11 +68,9 @@ export default function AdminConfiguracoes() {
     const newVal = !flags[key];
     setFlags((prev) => ({ ...prev, [key]: newVal }));
     setToggling(key);
-    const { error } = await supabase.from("feature_flags").upsert(
-      { key, enabled: newVal, updated_at: new Date().toISOString() },
-      { onConflict: "key" }
-    );
-    if (error) {
+    try {
+      await setAdminFeatureFlag(key, newVal);
+    } catch {
       setFlags((prev) => ({ ...prev, [key]: !newVal }));
     }
     setToggling(null);

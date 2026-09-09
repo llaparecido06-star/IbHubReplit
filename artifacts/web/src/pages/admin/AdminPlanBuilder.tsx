@@ -1,7 +1,10 @@
 import { useTranslation } from "react-i18next";
 import React, { useCallback, useEffect, useState } from "react";
 import { AdminShell } from "@/components/layout/AdminShell";
-import { supabase } from "@/lib/supabase";
+import {
+  fetchAdminPlanBuilder, createAdminPlan, updateAdminPlan, deleteAdminPlan,
+  createAdminCreditPackage, updateAdminCreditPackage, deleteAdminCreditPackage,
+} from "@/services/adminApi";
 import i18n from "@/i18n";
 import { fmtBRL as _fmtBRL } from "@/lib/formatLocale";
 
@@ -48,8 +51,8 @@ function CreditPackagesSection() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const { data } = await supabase.from("credit_packages").select("*").order("sort_order", { ascending: true });
-    setPackages((data ?? []) as CreditPackage[]);
+    const data = await fetchAdminPlanBuilder();
+    setPackages(data.packages as unknown as CreditPackage[]);
     setLoading(false);
   }, []);
 
@@ -83,14 +86,12 @@ function CreditPackagesSection() {
     };
     try {
       if (editPkg) {
-        const { error } = await supabase.from("credit_packages").update(row).eq("id", editPkg.id);
-        if (error) throw error;
+        await updateAdminCreditPackage(editPkg.id, row);
         setMsg({ type: "success", text: "Pacote atualizado!" });
       } else {
         const maxOrder = packages.reduce((m, p) => Math.max(m, p.sort_order), -1);
         const newId = pkgModal.label.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, "") || `pkg_${Date.now()}`;
-        const { error } = await supabase.from("credit_packages").insert({ ...row, id: newId, sort_order: maxOrder + 1 });
-        if (error) throw error;
+        await createAdminCreditPackage({ ...row, id: newId, sort_order: maxOrder + 1 });
         setMsg({ type: "success", text: "Pacote criado!" });
       }
       void load();
@@ -100,13 +101,13 @@ function CreditPackagesSection() {
   };
 
   const handleToggle = async (pkg: CreditPackage) => {
-    await supabase.from("credit_packages").update({ active: !pkg.active }).eq("id", pkg.id);
+    await updateAdminCreditPackage(pkg.id, { active: !pkg.active });
     void load();
   };
 
   const handleDelete = async (pkg: CreditPackage) => {
     if (!confirm(`Excluir pacote "${pkg.label}"?`)) return;
-    await supabase.from("credit_packages").delete().eq("id", pkg.id);
+    await deleteAdminCreditPackage(pkg.id);
     void load();
   };
 
@@ -326,15 +327,15 @@ export default function AdminPlanBuilder() {
 
   const loadPlans = useCallback(async () => {
     setLoading(true);
-    const { data } = await supabase.from("plans").select("*").order("sort_order", { ascending: true });
-    setPlans((data ?? []) as Plan[]);
+    const data = await fetchAdminPlanBuilder();
+    setPlans(data.plans as unknown as Plan[]);
     setLoading(false);
   }, []);
 
   const loadMarketPerms = useCallback(async () => {
     setLoadingMp(true);
-    const { data } = await supabase.from("market_permissions").select("*").order("sort_order", { ascending: true });
-    setMarketPerms((data ?? []) as MarketPermission[]);
+    const data = await fetchAdminPlanBuilder();
+    setMarketPerms(data.permissions as unknown as MarketPermission[]);
     setLoadingMp(false);
   }, []);
 
@@ -342,17 +343,6 @@ export default function AdminPlanBuilder() {
     void loadPlans();
     void loadMarketPerms();
   }, [loadPlans, loadMarketPerms]);
-
-  // Realtime: refresh market permissions whenever a category is added/updated/deleted
-  useEffect(() => {
-    const channel = supabase
-      .channel("plan-builder-market-perms")
-      .on("postgres_changes", { event: "*", schema: "public", table: "market_permissions" }, () => {
-        void loadMarketPerms();
-      })
-      .subscribe();
-    return () => { void supabase.removeChannel(channel); };
-  }, [loadMarketPerms]);
 
   const openEdit = (plan: Plan) => {
     setEditPlan(plan);
@@ -393,13 +383,13 @@ export default function AdminPlanBuilder() {
 
   const handleToggleActive = async (plan: Plan) => {
     if (!confirm(`${plan.is_active ? "Desativar" : "Ativar"} plano "${plan.name}"?`)) return;
-    await supabase.from("plans").update({ is_active: !plan.is_active }).eq("id", plan.id);
+    await updateAdminPlan(plan.id, { is_active: !plan.is_active });
     void loadPlans();
   };
 
   const handleDelete = async (plan: Plan) => {
     if (!confirm(`Excluir o plano "${plan.name}"? Esta ação é irreversível.`)) return;
-    await supabase.from("plans").delete().eq("id", plan.id);
+    await deleteAdminPlan(plan.id);
     void loadPlans();
   };
 
@@ -428,14 +418,12 @@ export default function AdminPlanBuilder() {
     };
     try {
       if (editPlan) {
-        const { error } = await supabase.from("plans").update(data).eq("id", editPlan.id);
-        if (error) throw error;
+        await updateAdminPlan(editPlan.id, data);
         setSaveMsg({ type: "success", text: "Plano atualizado com sucesso!" });
       } else {
         const newId = toSlug(modal.name) || `plano_${Date.now()}`;
         const maxOrder = plans.reduce((m, p) => Math.max(m, p.sort_order), -1);
-        const { error } = await supabase.from("plans").insert({ ...data, id: newId, sort_order: maxOrder + 1 });
-        if (error) throw error;
+        await createAdminPlan({ ...data, id: newId, sort_order: maxOrder + 1 });
         setSaveMsg({ type: "success", text: "Plano criado com sucesso!" });
       }
       void loadPlans();

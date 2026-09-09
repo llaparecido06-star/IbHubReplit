@@ -14,6 +14,7 @@ const BORDER = "#e5e7eb";
 const MUTED  = "#8a93a2";
 const WHITE  = "#ffffff";
 const BG     = "#f2f3f5";
+const API_BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "") ?? "/api";
 
 const ROLE_LABELS: Record<string, string> = {
   owner:        "Proprietário",
@@ -88,83 +89,22 @@ function PlanBadge({ plan }: { plan: string | null }) {
   );
 }
 
+async function crmFetch(path: string): Promise<any> {
+  const { data: { session } } = await supabase.auth.getSession();
+  const response = await fetch(`${API_BASE}/admin/crm${path}`, {
+    headers: { Authorization: `Bearer ${session?.access_token ?? ""}` },
+  });
+  if (!response.ok) throw new Error(await response.text());
+  return response.json();
+}
+
 async function loadCompanies(search: string): Promise<AdminCompany[]> {
-  let q = supabase
-    .from("company_pages")
-    .select("id, name, username, avatar_url, industry, location, plan, created_at, owner_id")
-    .order("created_at", { ascending: false })
-    .limit(200);
-
-  if (search.trim()) {
-    q = q.ilike("name", `%${search.trim()}%`);
-  }
-
-  const { data: companies, error } = await q;
-  if (error || !companies || companies.length === 0) return [];
-
-  const ownerIds = [...new Set((companies as any[]).map(c => c.owner_id).filter(Boolean))];
-  const companyIds = (companies as any[]).map(c => c.id);
-
-  const [profilesRes, adminsRes] = await Promise.all([
-    ownerIds.length > 0
-      ? supabase.from("profiles").select("id, full_name, avatar_url, plan").in("id", ownerIds)
-      : Promise.resolve({ data: [] }),
-    supabase
-      .from("company_page_admins")
-      .select("company_id, user_id, role, added_at")
-      .in("company_id", companyIds),
-  ]);
-
-  const profileMap = new Map<string, any>();
-  ((profilesRes.data ?? []) as any[]).forEach((p: any) => profileMap.set(p.id, p));
-
-  // Count members per company
-  const memberCountMap = new Map<string, number>();
-  ((adminsRes.data ?? []) as any[]).forEach((a: any) => {
-    memberCountMap.set(a.company_id, (memberCountMap.get(a.company_id) ?? 0) + 1);
-  });
-
-  return (companies as any[]).map(c => {
-    const owner = profileMap.get(c.owner_id);
-    return {
-      ...c,
-      owner_name:   owner?.full_name ?? null,
-      owner_avatar: owner?.avatar_url ?? null,
-      owner_plan:   owner?.plan ?? null,
-      member_count: memberCountMap.get(c.id) ?? 0,
-    };
-  });
+  const query = search.trim() ? `?search=${encodeURIComponent(search.trim())}` : "";
+  return await crmFetch(`/companies${query}`) as AdminCompany[];
 }
 
 async function loadMembers(companyId: string, ownerId: string): Promise<CompanyMember[]> {
-  const { data: rows } = await supabase
-    .from("company_page_admins")
-    .select("company_id, user_id, role, added_at")
-    .eq("company_id", companyId)
-    .order("added_at", { ascending: true });
-
-  if (!rows || rows.length === 0) return [];
-
-  const userIds = [...new Set((rows as any[]).map((r: any) => r.user_id).filter(Boolean))];
-  const { data: profiles } = await supabase
-    .from("profiles")
-    .select("id, full_name, avatar_url, plan")
-    .in("id", userIds);
-
-  const pMap = new Map<string, any>();
-  ((profiles ?? []) as any[]).forEach((p: any) => pMap.set(p.id, p));
-
-  return (rows as any[]).map((r: any) => {
-    const p = pMap.get(r.user_id);
-    return {
-      user_id:     r.user_id,
-      role:        r.role,
-      added_at:    r.added_at,
-      full_name:   p?.full_name ?? null,
-      avatar_url:  p?.avatar_url ?? null,
-      member_plan: p?.plan ?? null,
-    };
-  });
+  return await crmFetch(`/companies/${companyId}/members`) as CompanyMember[];
 }
 
 // ─── Company Row ──────────────────────────────────────────────────────────────

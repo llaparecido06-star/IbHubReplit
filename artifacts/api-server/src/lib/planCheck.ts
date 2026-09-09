@@ -264,7 +264,7 @@ export async function requireAdminPermission(
   if (roleIds.length > 0) {
     const { data: permissions, error: permissionError } = await supabaseAdmin
       .from("admin_role_permissions")
-      .select("role_id")
+      .select("permission_key")
       .in("role_id", roleIds)
       .eq("permission_key", permissionKey)
       .limit(1);
@@ -272,10 +272,18 @@ export async function requireAdminPermission(
       res.status(500).json({ error: "Unable to verify admin permission" });
       return false;
     }
-    if (permissions && permissions.length > 0) return true;
+    if (hasAdminPermission(false, (permissions ?? []).map((row) => row.permission_key), permissionKey)) return true;
   }
   res.status(403).json({ error: `Admin permission required: ${permissionKey}` });
   return false;
+}
+
+export function hasAdminPermission(
+  isSuperAdmin: boolean,
+  assignedPermissions: readonly string[],
+  requiredPermission: string,
+): boolean {
+  return isSuperAdmin || assignedPermissions.includes(requiredPermission);
 }
 
 /**

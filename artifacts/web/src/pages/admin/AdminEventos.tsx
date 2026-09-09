@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AdminShell } from "@/components/layout/AdminShell";
-import { supabase } from "@/lib/supabase";
+import { fetchAdminEventos, LegacyAdminEvent } from "@/services/adminApi";
 import i18n from "@/i18n";
 import { fmtDate } from "@/lib/formatLocale";
 
@@ -10,18 +10,7 @@ const lang = i18n.language;
 const GOLD = "#c9a84c";
 const NAVY = "#0d1b2a";
 
-interface AppEvent {
-  id: string;
-  title: string;
-  description: string | null;
-  date: string;
-  location: string | null;
-  image_url: string | null;
-  created_at: string;
-  user_id: string;
-  price_cents?: number | null;
-  is_online?: boolean;
-}
+type AppEvent = LegacyAdminEvent;
 
 function formatDate(d: string) {
   try { return fmtDate(d, { day: "2-digit", month: "short", year: "numeric" }, lang); } catch { return d; }
@@ -45,12 +34,9 @@ export default function AdminEventos() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [eventsRes, attendRes] = await Promise.all([
-        supabase.from("events").select("*").order("date", { ascending: false }),
-        supabase.from("event_attendances").select("id", { count: "exact", head: true }).eq("status", "confirmed"),
-      ]);
-      setAllEvents((eventsRes.data ?? []) as AppEvent[]);
-      setTotalAttendances(attendRes.count ?? 0);
+      const result = await fetchAdminEventos();
+      setAllEvents(result.events);
+      setTotalAttendances(result.totalAttendances);
     } catch (e) {
       console.error("AdminEventos load:", e);
     } finally {
@@ -66,7 +52,7 @@ export default function AdminEventos() {
       !search.trim() ||
       e.title.toLowerCase().includes(search.toLowerCase()) ||
       (e.location ?? "").toLowerCase().includes(search.toLowerCase());
-    const eventDate = new Date(e.date);
+    const eventDate = new Date(e.start_date);
     const matchesTab =
       tab === "all" ||
       (tab === "upcoming" && eventDate >= now) ||
@@ -74,8 +60,8 @@ export default function AdminEventos() {
     return matchesSearch && matchesTab;
   });
 
-  const upcoming = allEvents.filter((e) => new Date(e.date) >= now).length;
-  const past = allEvents.filter((e) => new Date(e.date) < now).length;
+  const upcoming = allEvents.filter((e) => new Date(e.start_date) >= now).length;
+  const past = allEvents.filter((e) => new Date(e.start_date) < now).length;
 
   const kpiItems = [
     { icon: "📅", iconBg: "#ede9fe", label: t("adm_total_events"), value: allEvents.length },
@@ -134,7 +120,7 @@ export default function AdminEventos() {
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             {filtered.map((event) => {
-              const isPast = new Date(event.date) < now;
+              const isPast = new Date(event.start_date) < now;
               return (
                 <div key={event.id} style={{ backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 14, padding: 18, display: "flex", gap: 16, alignItems: "flex-start" }}>
                   {event.image_url ? (
@@ -151,10 +137,10 @@ export default function AdminEventos() {
                     </div>
                     {event.description && <p style={{ fontSize: 13, color: "#555", margin: "0 0 8px", lineHeight: 1.5, overflow: "hidden", textOverflow: "ellipsis", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>{event.description}</p>}
                     <div style={{ display: "flex", gap: 16, fontSize: 12, color: "#8a93a2" }}>
-                      <span>📅 {formatDate(event.date)}</span>
+                      <span>📅 {formatDate(event.start_date)}</span>
                       {event.location && <span>📍 {event.location}</span>}
-                      {event.price_cents != null && <span>💰 {event.price_cents === 0 ? t("adm_free") : `R$ ${(event.price_cents / 100).toFixed(2)}`}</span>}
-                      {event.is_online && <span>🌐 {t("adm_online")}</span>}
+                      {event.entry_type && <span>🎟 {event.entry_type === "gratuito" ? t("adm_free") : event.entry_type}</span>}
+                      {event.location_type === "online" && <span>🌐 {t("adm_online")}</span>}
                     </div>
                   </div>
                 </div>
