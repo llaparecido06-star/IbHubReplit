@@ -1488,6 +1488,39 @@ export function inferBrasilImportsNamedBusinessAnalysisIntent(
       clear_period: false,
     };
   }
+  const years = [...question.matchAll(/\b(20\d{2})\b/g)].map(match => Number(match[1]));
+  const normalizedDetailQuestion = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  const detailYears = years.length === 0
+    && /\b(?:ultimos?|recentes?)\s+anos?\b/.test(normalizedDetailQuestion)
+    ? [2024, 2025, 2026]
+    : undefined;
+  const distributorDetail = question.match(
+    /\b(?:detalhe|detalhar)\b.*?\b(?:importador|distribuidor)\s+(.+?)(?=\s+(?:(?:em|entre|durante)\s+(?:os\s+)?(?:anos?\s+)?20\d{2}|nos?\s+(?:(?:anos?\s+)?20\d{2}|(?:[uú]ltimos?|recentes?)\s+anos?))\b|[?.!]|\s+IA\s*$|$)/i,
+  );
+  if (distributorDetail) {
+    return {
+      action: "ranking",
+      dimension: "produtor",
+      dimensions: ["produtor", "rotulo", "pais_origem", "tipo", "segmento"],
+      filters: [{ dim: "distribuidor", val: distributorDetail[1].trim().toLocaleUpperCase("pt-BR") }],
+      rank_by: "value",
+      ano: years.length === 1 ? years[0] : null,
+      ano_inicio: years.length > 1 ? Math.min(...years) : null,
+      ano_fim: years.length > 1 ? Math.max(...years) : null,
+      comparison_years: years.length > 1 ? [...new Set(years)].sort() : detailYears,
+      top_n: 10,
+      confidence: 1,
+      ambiguities: [],
+      unsupported_filters: [],
+      clarification: null,
+      follow_up: false,
+      clear_filters: true,
+      clear_period: years.length > 0,
+    };
+  }
   const distributorAnalysis = question.match(
     /\b(?:an[aá]lise|analisar)\b.*?\b(?:importa[cç][aã]o|importa[cç][oõ]es|portf[oó]lio)\s+(?:da|do|de)\s+(.+?)\s*[?.!]*$/i,
   );
@@ -1512,13 +1545,8 @@ export function inferBrasilImportsNamedBusinessAnalysisIntent(
     /\b(?:detalhe|detalhar|an[aá]lise|analisar|procure)\b.*?\b(?:produtor|exportador|marca)\s+(.+?)(?=\s+(?:(?:em|entre|durante)\s+(?:os\s+)?(?:anos?\s+)?20\d{2}|nos?\s+(?:(?:anos?\s+)?20\d{2}|(?:[uú]ltimos?|recentes?)\s+anos?))\b|[?.!]|\s+IA\s*$|$)/i,
   );
   if (!producerAnalysis) return null;
-  const years = [...question.matchAll(/\b(20\d{2})\b/g)].map(match => Number(match[1]));
   const isDetailRequest = /\b(?:detalhe|detalhar)\b/i.test(question);
-  const normalizedDetailQuestion = question
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
-  const detailYears = isDetailRequest
+  const producerDetailYears = isDetailRequest
     && years.length === 0
     && /\b(?:ultimos?|recentes?)\s+anos?\b/.test(normalizedDetailQuestion)
     ? [2024, 2025, 2026]
@@ -1534,7 +1562,7 @@ export function inferBrasilImportsNamedBusinessAnalysisIntent(
     ano: years.length === 1 ? years[0] : null,
     ano_inicio: years.length > 1 ? Math.min(...years) : null,
     ano_fim: years.length > 1 ? Math.max(...years) : null,
-    comparison_years: years.length > 1 ? [...new Set(years)].sort() : detailYears,
+    comparison_years: years.length > 1 ? [...new Set(years)].sort() : producerDetailYears,
     top_n: isDetailRequest ? 10 : 15,
     confidence: 1,
     ambiguities: [],

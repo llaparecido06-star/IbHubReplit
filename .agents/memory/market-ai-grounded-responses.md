@@ -141,14 +141,14 @@ tratados como perguntas novas sem contexto.
 entidade e resolva respostas afirmativas pela base ativa; rejeições ou mudanças
 de entidade continuam exigindo interpretação explícita.
 
-Detalhar um produtor não significa ranquear o próprio produtor dentro do filtro
-dele. O relatório deve abrir sua presença no Brasil em dimensões complementares,
-como importadores, rótulos, tipos e segmentos, separadas por período.
+Detalhar uma empresa não significa ranqueá-la dentro do próprio filtro. Produtor
+fica como filtro para abrir importadores e portfólio; importador fica como filtro
+para abrir produtores, origens e portfólio, sempre em dimensões complementares.
 
 **Why:** agrupar `produtor` com filtro no mesmo produtor gera 100% e não explica
 quem importa, quais produtos compõem o negócio nem como ele evoluiu.
 
-**How to apply:** mantenha o produtor como filtro e consulte dimensões cruzadas;
+**How to apply:** mantenha a empresa nomeada no papel correto como filtro e consulte dimensões cruzadas;
 para “últimos anos”, use a série temporal comparativa, com mudança em pontos
 percentuais e maiores ganhos/perdas de share entre anos, além dos blocos anuais.
 Confirmações recuperam esse relatório multidimensional do histórico.

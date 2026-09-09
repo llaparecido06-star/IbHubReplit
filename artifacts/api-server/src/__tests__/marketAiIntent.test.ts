@@ -154,6 +154,19 @@ describe("Brasil Importação recent-session corrections", () => {
     });
   });
 
+  it("details a named importer through its suppliers and portfolio over time", () => {
+    expect(inferBrasilImportsNamedBusinessAnalysisIntent(
+      "Detalhe o importador VCT Brasil nos ultimos anos",
+    )).toMatchObject({
+      action: "ranking",
+      dimension: "produtor",
+      dimensions: ["produtor", "rotulo", "pais_origem", "tipo", "segmento"],
+      filters: [{ dim: "distribuidor", val: "VCT BRASIL" }],
+      comparison_years: [2024, 2025, 2026],
+      top_n: 10,
+    });
+  });
+
   it("treats a named brand as producer when asking for its distributors", () => {
     expect(inferBrasilImportsNamedBusinessAnalysisIntent(
       "quais os distribuidores da marca Contri?",

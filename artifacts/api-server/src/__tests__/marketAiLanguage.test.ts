@@ -46,7 +46,7 @@ import {
   buildGlobalTimeSeriesPeriod,
   buildBrasilImportsGrowthContinuationArgs,
   getTemporalContinuationDimensions,
-  isBrasilImportsProducerDetailEvolutionIntent,
+  isBrasilImportsNamedBusinessDetailEvolutionIntent,
   buildGlobalGrowthContinuationArgs,
   isGlobalEvolutionQuestion,
   applyBrasilImportsDefaultEvolutionPeriod,
@@ -547,7 +547,7 @@ describe("Brasil Importação — evolução de preço médio", () => {
 
 describe("Brasil Importação — detalhamento temporal de produtor", () => {
   it("routes a producer detail through the comparative time-series path", () => {
-    expect(isBrasilImportsProducerDetailEvolutionIntent(
+    expect(isBrasilImportsNamedBusinessDetailEvolutionIntent(
       "market_brasil_imports",
       {
         action: "ranking",
@@ -559,6 +559,22 @@ describe("Brasil Importação — detalhamento temporal de produtor", () => {
         top_n: 10,
       },
       "Detalhe o produtor Concha y Toro nos últimos anos",
+    )).toBe(true);
+  });
+
+  it("routes an importer detail through the comparative time-series path", () => {
+    expect(isBrasilImportsNamedBusinessDetailEvolutionIntent(
+      "market_brasil_imports",
+      {
+        action: "ranking",
+        dimension: "produtor",
+        dimensions: ["produtor", "rotulo", "pais_origem", "tipo", "segmento"],
+        filters: [{ dim: "distribuidor", val: "VCT BRASIL" }],
+        rank_by: "value",
+        comparison_years: [2024, 2025, 2026],
+        top_n: 10,
+      },
+      "Detalhe o importador VCT Brasil nos últimos anos",
     )).toBe(true);
   });
 });
