@@ -19,6 +19,7 @@ import {
   isBrasilImportsFreeContextCorrection,
   inferBrasilImportsAmbiguousPortfolioIntent,
   preservePendingBusinessEntityClarification,
+  resumeBrasilImportsImportExportClarification,
   inferBrasilImportsSingleGeographyMetricIntent,
   normalizeMarketProductSelection,
   inferBrasilImportsKnownLabelDistributorIntent,
@@ -2239,6 +2240,27 @@ describe("validateMarketQueryIntent", () => {
     });
     expect(preservePendingBusinessEntityClarification(priorReply, "produtores da Adega Alentejana")).toBeNull();
     expect(preservePendingBusinessEntityClarification(priorReply, "rótulos da Adega Alentejana")).toBeNull();
+  });
+
+  it.each([
+    "Tá correto, pode mandar",
+    "Sim",
+    "importação",
+    "Concha y Toro",
+  ])("recovers an old import/export ambiguity in the selected import base: %s", reply => {
+    const priorReply = "A consulta não é clara se você deseja informações sobre as importações ou exportações de Concha y Toro. Por favor, especifique.";
+    expect(resumeBrasilImportsImportExportClarification(priorReply, reply)).toMatchObject({
+      action: "ranking",
+      dimension: "produtor",
+      filters: [{ dim: "produtor", val: "CONCHA Y TORO" }],
+      follow_up: true,
+      clear_filters: true,
+    });
+  });
+
+  it("does not guess when the reply rejects or changes the pending ambiguity", () => {
+    const priorReply = "A consulta não é clara se você deseja informações sobre as importações ou exportações de Concha y Toro. Por favor, especifique.";
+    expect(resumeBrasilImportsImportExportClarification(priorReply, "não, quero outra empresa")).toBeNull();
   });
 
   it("keeps the portfolio scope when a follow-up changes only the metric", () => {

@@ -72,6 +72,7 @@ import {
   isBrasilImportsContextlessTemporalQuestion,
   isBrasilImportsFreeContextCorrection,
   preservePendingBusinessEntityClarification,
+  resumeBrasilImportsImportExportClarification,
   repairBrasilImportsRegionAndDocEvolutionIntent,
   inferBrasilImportsSingleGeographyMetricIntent,
   inferBrasilImportsNcmRankingIntent,
@@ -8129,6 +8130,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
               ?? inferBrasilImportsZonaSulFollowUpIntent(question)
               ?? inferBrasilImportsNamedBusinessAnalysisIntent(question)
               ?? inferBrasilImportsConfidentialRankingFollowUp(question, history)
+              ?? resumeBrasilImportsImportExportClarification(previousAssistantContent, question)
               ?? preservePendingBusinessEntityClarification(previousAssistantContent, question)
               ?? inferBrasilImportsAmbiguousPortfolioIntent(question)
               ?? inferBrasilImportsPartnerProspectingIntent(question)

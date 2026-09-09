@@ -129,3 +129,14 @@ correta, por outro lado, enfraquece o duplo check.
 **How to apply:** preserve o papel físico da base (`exportador` na pergunta de
 Brasil Importação = filtro `produtor`) e limite a tolerância do recibo a pequenas
 distâncias dentro da mesma dimensão.
+
+Uma ambiguidade emitida pela IA precisa ser recuperável no turno seguinte e
+respeitar a base já selecionada. Confirmações afirmativas não podem reiniciar a
+interpretação nem repetir indefinidamente a mesma pergunta.
+
+**Why:** sessões antigas ficaram presas quando “sim” ou “pode mandar” eram
+tratados como perguntas novas sem contexto.
+
+**How to apply:** reconheça a pergunta de esclarecimento anterior, preserve sua
+entidade e resolva respostas afirmativas pela base ativa; rejeições ou mudanças
+de entidade continuam exigindo interpretação explícita.

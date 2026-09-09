@@ -2459,6 +2459,55 @@ export function preservePendingBusinessEntityClarification(
 }
 
 /**
+ * Heals sessions created by the old generic import/export clarification. In
+ * Brasil Importação, an affirmative reply means "continue in the selected
+ * import base", where the named foreign exporter is physically a producer.
+ */
+export function resumeBrasilImportsImportExportClarification(
+  previousAssistantMessage: string | null | undefined,
+  question: string,
+): RawMarketQueryIntent | null {
+  const previous = previousAssistantMessage?.trim() ?? "";
+  const entityMatch = previous.match(
+    /\bimporta[cç][oõ]es\s+ou\s+exporta[cç][oõ]es\s+de\s+(.+?)(?=[?.!]\s*(?:por\s+favor|please|$))/i,
+  );
+  const entity = entityMatch?.[1]?.trim();
+  if (!entity) return null;
+
+  const normalizedReply = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[?.!,;:]+$/g, "")
+    .trim();
+  const normalizedEntity = entity
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  const confirmsCurrentBase =
+    /^(?:ta|esta|tudo)\s+(?:correto|certo)(?:\s*,?\s*pode\s+(?:mandar|continuar|consultar))?$/.test(normalizedReply)
+    || /^(?:sim|pode\s+(?:mandar|continuar|consultar)|importa[cç][aã]o|importa[cç][oõ]es)$/.test(normalizedReply)
+    || normalizedReply === normalizedEntity;
+  if (!confirmsCurrentBase) return null;
+
+  return {
+    action: "ranking",
+    dimension: "produtor",
+    dimensions: ["produtor"],
+    filters: [{ dim: "produtor", val: entity.toLocaleUpperCase("pt-BR") }],
+    rank_by: "value",
+    top_n: 1,
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    clarification: null,
+    follow_up: true,
+    clear_filters: true,
+    clear_period: false,
+  };
+}
+
+/**
  * Converts a single geographic total into a one-row filtered aggregate.
  * Example: "volume de vinhos importados da região de Marche na Itália".
  */
