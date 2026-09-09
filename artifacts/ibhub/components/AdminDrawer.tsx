@@ -65,6 +65,15 @@ export default function AdminDrawer({ visible, onClose, activeRoute }: Props) {
       ],
     },
     {
+      titleKey: "admin_drawer.section_ai",
+      items: [
+        { icon: "cpu"          as const, labelKey: "admin_drawer.item_market_ai",      route: "/admin/market-ai" },
+        { icon: "zap"          as const, labelKey: "admin_drawer.item_ai_credits",     route: "/admin/ai-credits" },
+        { icon: "shield"       as const, labelKey: "admin_drawer.item_ai_audit",       route: "/admin/ai-audit" },
+        { icon: "message-square" as const, labelKey: "admin_drawer.item_ai_feedback",  route: "/admin/ai-feedback" },
+      ],
+    },
+    {
       titleKey: "admin_drawer.section_system",
       items: [
         { icon: "send"         as const, labelKey: "admin_drawer.item_communications", route: "/admin/comunicacao" },

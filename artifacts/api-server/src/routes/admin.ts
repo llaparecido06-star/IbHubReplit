@@ -1573,6 +1573,7 @@ router.get("/admin/credits/top-users", async (req: Request, res: Response): Prom
       plan:       pm.get(u.uid)?.plan       ?? null,
       ai_search:  u.ai_search,
       bi_reveal:  u.bi_reveal,
+      market_ia:  u.market_ia,
       total:      u.total,
       last_used:  u.last_used,
     })),
