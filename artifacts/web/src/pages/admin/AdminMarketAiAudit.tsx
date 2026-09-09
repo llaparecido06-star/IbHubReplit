@@ -2,13 +2,15 @@ import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { AdminShell } from "@/components/layout/AdminShell";
 import {
   Search, ShieldAlert, AlertTriangle, RefreshCw, Clock,
-  Receipt, FileText, CheckCircle, Info, ChevronLeft, User as UserIcon, MessageSquare, AlertCircle, Activity
+  Receipt, FileText, CheckCircle, Info, ChevronLeft, User as UserIcon, MessageSquare, AlertCircle, Activity, Save
 } from "lucide-react";
 
 // The API methods are assumed to be exported by the main agent in this file.
 import {
   fetchMarketAiAudit,
   fetchMarketAiAuditSession,
+  updateMarketAiAuditFinding,
+  type MarketAiAuditCase,
   type MarketAiAdminMessage,
   type MarketAiAuditSessionDetail,
   type MarketAiAuditSnapshot,
@@ -62,6 +64,115 @@ function auditLabel(code: string) {
   return AUDIT_LABELS[code] ?? code;
 }
 
+const REVIEW_LABELS: Record<MarketAiAuditCase["review_status"], string> = {
+  pending: "Pendente",
+  confirmed: "Falha confirmada",
+  false_positive: "Falso positivo",
+  corrected: "Correção concluída",
+};
+
+function ReviewControls({ auditCase, onSaved }: {
+  auditCase: MarketAiAuditCase;
+  onSaved: () => Promise<void>;
+}) {
+  const [status, setStatus] = useState(auditCase.review_status);
+  const [note, setNote] = useState(auditCase.review_note ?? "");
+  const [creditAdjustment, setCreditAdjustment] = useState(
+    auditCase.manual_credit_adjustment == null ? "" : String(auditCase.manual_credit_adjustment)
+  );
+  const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState<string | null>(null);
+
+  const save = async () => {
+    setSaving(true);
+    setFeedback(null);
+    try {
+      await updateMarketAiAuditFinding(auditCase.finding_id, {
+        status,
+        review_note: note.trim() || null,
+        manual_credit_adjustment: creditAdjustment === "" ? null : Number(creditAdjustment),
+      });
+      await onSaved();
+      setFeedback("Revisão salva.");
+    } catch (error: any) {
+      setFeedback(error.message || "Não foi possível salvar.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="mt-5 rounded-xl border border-gray-200 bg-gray-50 p-4">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p className="text-xs font-black uppercase tracking-wider text-gray-600">Decisão administrativa</p>
+          {auditCase.reviewed_at && (
+            <p className="mt-1 text-[10px] text-gray-400">Última revisão: {formatDate(auditCase.reviewed_at)}</p>
+          )}
+        </div>
+        <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${
+          status === "confirmed" ? "bg-red-100 text-red-700"
+            : status === "false_positive" ? "bg-gray-200 text-gray-700"
+              : status === "corrected" ? "bg-green-100 text-green-700"
+                : "bg-amber-100 text-amber-700"
+        }`}>
+          {REVIEW_LABELS[status]}
+        </span>
+      </div>
+      <div className="grid gap-3 lg:grid-cols-[220px_1fr_180px]">
+        <label className="text-xs font-bold text-gray-600">
+          Status
+          <select
+            value={status}
+            onChange={event => setStatus(event.target.value as MarketAiAuditCase["review_status"])}
+            className="mt-1.5 w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium"
+          >
+            {Object.entries(REVIEW_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
+          </select>
+        </label>
+        <label className="text-xs font-bold text-gray-600">
+          Observação
+          <textarea
+            value={note}
+            onChange={event => setNote(event.target.value)}
+            maxLength={2000}
+            rows={2}
+            placeholder="Explique o que foi verificado e a decisão tomada."
+            className="mt-1.5 w-full resize-y rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-normal"
+          />
+        </label>
+        <label className="text-xs font-bold text-gray-600">
+          Créditos ajustados
+          <input
+            type="number"
+            min={0}
+            step={1}
+            value={creditAdjustment}
+            onChange={event => setCreditAdjustment(event.target.value)}
+            placeholder="Somente registro"
+            className="mt-1.5 w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-normal"
+          />
+          <span className="mt-1 block text-[9px] font-normal leading-tight text-gray-400">Não altera o saldo.</span>
+        </label>
+      </div>
+      <div className="mt-3 flex items-center justify-between gap-3">
+        <p className={`text-xs ${feedback?.includes("salva") ? "text-green-700" : "text-red-600"}`}>{feedback}</p>
+        <button
+          type="button"
+          onClick={save}
+          disabled={saving}
+          className="flex items-center gap-2 rounded-lg bg-[#0d1b2a] px-4 py-2 text-xs font-bold text-white disabled:opacity-60"
+        >
+          <Save className="h-3.5 w-3.5" />
+          {saving ? "Salvando..." : "Salvar revisão"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function StatCard({ title, value, icon, color = 'navy' }: { title: string, value: number, icon: React.ReactNode, color?: 'navy'|'wine'|'gold' }) {
   const isDark = color !== 'navy';
   const colorClasses = {
@@ -100,6 +211,7 @@ export default function AdminMarketAiAudit() {
   const [search, setSearch] = useState("");
   const [severityFilter, setSeverityFilter] = useState("all");
   const [codeFilter, setCodeFilter] = useState("all");
+  const [reviewFilter, setReviewFilter] = useState("all");
 
   const loadData = useCallback(async (refresh = false, requestedHours = hours) => {
     if (refresh) setIsRefreshing(true);
@@ -155,10 +267,14 @@ export default function AdminMarketAiAudit() {
       if (codeFilter !== "all") {
         if (!s.cases.some(c => c.code === codeFilter)) return false;
       }
+
+      if (reviewFilter !== "all") {
+        if (!s.cases.some(c => c.review_status === reviewFilter)) return false;
+      }
       
       return true;
     });
-  }, [snapshot, search, severityFilter, codeFilter]);
+  }, [snapshot, search, severityFilter, codeFilter, reviewFilter]);
 
   return (
     <AdminShell>
@@ -205,11 +321,31 @@ export default function AdminMarketAiAudit() {
           </div>
           
           {snapshot && (
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-4">
-              <StatCard title="Sessões Analisadas" value={snapshot.sessions_scanned} icon={<Activity />} color="navy" />
-              <StatCard title="Sessões Sinalizadas" value={snapshot.sessions_flagged} icon={<Search />} color="navy" />
-              <StatCard title="Casos Críticos" value={snapshot.critical_cases} icon={<ShieldAlert />} color="wine" />
-              <StatCard title="Avisos" value={snapshot.warning_cases} icon={<AlertTriangle />} color="gold" />
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-4">
+                <StatCard title="Sessões Analisadas" value={snapshot.sessions_scanned} icon={<Activity />} color="navy" />
+                <StatCard title="Sessões Sinalizadas" value={snapshot.sessions_flagged} icon={<Search />} color="navy" />
+                <StatCard title="Casos Críticos" value={snapshot.critical_cases} icon={<ShieldAlert />} color="wine" />
+                <StatCard title="Avisos" value={snapshot.warning_cases} icon={<AlertTriangle />} color="gold" />
+              </div>
+              <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+                <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2">
+                  <p className="text-[10px] font-bold uppercase text-amber-700">Pendentes</p>
+                  <p className="text-xl font-black text-amber-900">{snapshot.review_counts?.pending ?? 0}</p>
+                </div>
+                <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2">
+                  <p className="text-[10px] font-bold uppercase text-red-700">Confirmadas</p>
+                  <p className="text-xl font-black text-red-900">{snapshot.review_counts?.confirmed ?? 0}</p>
+                </div>
+                <div className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2">
+                  <p className="text-[10px] font-bold uppercase text-gray-600">Falsos positivos</p>
+                  <p className="text-xl font-black text-gray-800">{snapshot.review_counts?.false_positive ?? 0}</p>
+                </div>
+                <div className="rounded-lg border border-green-200 bg-green-50 px-3 py-2">
+                  <p className="text-[10px] font-bold uppercase text-green-700">Corrigidas</p>
+                  <p className="text-xl font-black text-green-900">{snapshot.review_counts?.corrected ?? 0}</p>
+                </div>
+              </div>
             </div>
           )}
           <div className="flex items-start gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-blue-950">
@@ -255,7 +391,7 @@ export default function AdminMarketAiAudit() {
                      className="w-full pl-9 pr-3 py-2 text-sm border border-[#e8eaed] rounded-lg focus:outline-none focus:border-[#c9a84c] focus:ring-1 focus:ring-[#c9a84c]"
                    />
                  </div>
-                 <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                    <select 
                      value={severityFilter} 
                      onChange={(e) => setSeverityFilter(e.target.value)}
@@ -278,6 +414,17 @@ export default function AdminMarketAiAudit() {
                        <option key={code} value={code}>{code} ({count ?? 0})</option>
                      ))}
                    </select>
+                    <select
+                      value={reviewFilter}
+                      onChange={(e) => setReviewFilter(e.target.value)}
+                      className="min-w-[140px] flex-1 rounded-lg border border-[#e8eaed] bg-white px-2 py-2 text-xs font-medium text-gray-700 focus:outline-none focus:ring-1 focus:ring-[#c9a84c]"
+                    >
+                      <option value="all">Todas revisões</option>
+                      <option value="pending">Pendentes</option>
+                      <option value="confirmed">Confirmadas</option>
+                      <option value="false_positive">Falsos positivos</option>
+                      <option value="corrected">Corrigidas</option>
+                    </select>
                  </div>
                </div>
 
@@ -455,6 +602,19 @@ export default function AdminMarketAiAudit() {
                                            </div>
                                          </div>
                                        )}
+                                    {c.finding_id ? (
+                                      <ReviewControls
+                                        auditCase={c}
+                                        onSaved={async () => {
+                                          await loadData(true);
+                                          await handleSelectSession(detail.session.id);
+                                        }}
+                                      />
+                                    ) : (
+                                      <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">
+                                        O registro persistente desta ocorrência será habilitado após a migração da auditoria.
+                                      </div>
+                                    )}
                                      </div>
                                    )}
                                  </div>

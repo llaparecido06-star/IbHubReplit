@@ -1085,6 +1085,12 @@ export interface MarketAiAuditCase {
   severity: "warning" | "critical";
   message_index?: number;
   detail: string;
+  finding_id: string;
+  review_status: "pending" | "confirmed" | "false_positive" | "corrected";
+  review_note: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  manual_credit_adjustment: number | null;
 }
 
 export interface MarketAiAuditedSession {
@@ -1104,6 +1110,12 @@ export interface MarketAiAuditSnapshot {
   critical_cases: number;
   warning_cases: number;
   by_code: Partial<Record<MarketAiAuditCode, number>>;
+  review_counts: {
+    pending: number;
+    confirmed: number;
+    false_positive: number;
+    corrected: number;
+  };
   sessions: MarketAiAuditedSession[];
 }
 
@@ -1169,6 +1181,30 @@ export async function fetchMarketAiAudit(options: {
 export async function fetchMarketAiAuditSession(id: string): Promise<MarketAiAuditSessionDetail> {
   const res = await adminFetch(`/market-ai/admin/sessions/${encodeURIComponent(id)}`);
   return parseAdminResponse<MarketAiAuditSessionDetail>(res, "Erro ao carregar sessão");
+}
+
+export async function updateMarketAiAuditFinding(
+  findingId: string,
+  input: {
+    status: MarketAiAuditCase["review_status"];
+    review_note: string | null;
+    manual_credit_adjustment: number | null;
+  }
+): Promise<{ finding: {
+  id: string;
+  session_id: string;
+  status: MarketAiAuditCase["review_status"];
+  review_note: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  manual_credit_adjustment: number | null;
+} }> {
+  const res = await adminFetch(`/market-ai/admin/audit/${encodeURIComponent(findingId)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  return parseAdminResponse(res, "Erro ao salvar revisão");
 }
 
 // ─── Brevo sync ───────────────────────────────────────────────────────────────

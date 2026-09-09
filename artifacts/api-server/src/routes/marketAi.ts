@@ -9362,6 +9362,77 @@ router.get("/market-ai/admin/sessions/:id", async (req: Request, res: Response):
   }
 });
 
+router.patch("/market-ai/admin/audit/:findingId", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const adminUserId = await resolveUserId(req);
+    if (!adminUserId) { res.status(401).json({ error: "Não autorizado" }); return; }
+    const { data: adminProfile } = await supabaseAdmin
+      .from("profiles")
+      .select("is_admin")
+      .eq("id", adminUserId)
+      .maybeSingle();
+    if (!adminProfile?.is_admin) {
+      res.status(403).json({ error: "Acesso restrito a administradores" });
+      return;
+    }
+
+    const allowedStatuses = new Set(["pending", "confirmed", "false_positive", "corrected"]);
+    const status = String(req.body?.status ?? "");
+    if (!allowedStatuses.has(status)) {
+      res.status(400).json({ error: "Status de revisão inválido" });
+      return;
+    }
+    const reviewNote = req.body?.review_note == null ? null : String(req.body.review_note).trim();
+    if (reviewNote && reviewNote.length > 2000) {
+      res.status(400).json({ error: "A observação deve ter no máximo 2.000 caracteres" });
+      return;
+    }
+    const rawAdjustment = req.body?.manual_credit_adjustment;
+    const manualCreditAdjustment = rawAdjustment == null || rawAdjustment === ""
+      ? null
+      : Number(rawAdjustment);
+    if (
+      manualCreditAdjustment != null
+      && (!Number.isInteger(manualCreditAdjustment) || manualCreditAdjustment < 0)
+    ) {
+      res.status(400).json({ error: "O ajuste informado deve ser um número inteiro positivo" });
+      return;
+    }
+
+    const reviewFields = status === "pending"
+      ? { reviewed_by: null, reviewed_at: null }
+      : { reviewed_by: adminUserId, reviewed_at: new Date().toISOString() };
+    const { data: finding, error } = await supabaseAdmin
+      .from("market_ai_audit_findings")
+      .update({
+        status,
+        review_note: reviewNote,
+        manual_credit_adjustment: manualCreditAdjustment,
+        ...reviewFields,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", req.params.findingId)
+      .select("id, session_id, status, review_note, reviewed_by, reviewed_at, manual_credit_adjustment")
+      .maybeSingle();
+    if (error) throw error;
+    if (!finding) {
+      res.status(404).json({ error: "Ocorrência de auditoria não encontrada" });
+      return;
+    }
+    logger.info({
+      findingId: req.params.findingId,
+      sessionId: (finding as any).session_id,
+      adminUserId,
+      status,
+      manualCreditAdjustment,
+    }, "market-ai audit review updated");
+    res.json({ finding });
+  } catch (err) {
+    logger.error({ err }, "market-ai/admin/audit/:findingId update error");
+    res.status(500).json({ error: "Erro ao salvar revisão da auditoria" });
+  }
+});
+
 router.get("/market-ai/admin/audit", async (req: Request, res: Response): Promise<void> => {
   try {
     const userId = await resolveUserId(req);

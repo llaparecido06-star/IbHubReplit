@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { createHash } from "node:crypto";
 import { config } from "../lib/config.js";
 import { logger } from "../lib/logger.js";
 import {
@@ -18,7 +19,14 @@ export interface MarketAiAuditedSession {
   user_name: string;
   title: string | null;
   updated_at: string;
-  cases: MarketConversationAuditCase[];
+  cases: Array<MarketConversationAuditCase & {
+    finding_id: string;
+    review_status: "pending" | "confirmed" | "false_positive" | "corrected";
+    review_note: string | null;
+    reviewed_by: string | null;
+    reviewed_at: string | null;
+    manual_credit_adjustment: number | null;
+  }>;
 }
 
 export interface MarketAiAuditSnapshot {
@@ -29,6 +37,12 @@ export interface MarketAiAuditSnapshot {
   critical_cases: number;
   warning_cases: number;
   by_code: Record<string, number>;
+  review_counts: {
+    pending: number;
+    confirmed: number;
+    false_positive: number;
+    corrected: number;
+  };
   sessions: MarketAiAuditedSession[];
 }
 
@@ -40,6 +54,7 @@ let snapshot: MarketAiAuditSnapshot = {
   critical_cases: 0,
   warning_cases: 0,
   by_code: {},
+  review_counts: { pending: 0, confirmed: 0, false_positive: 0, corrected: 0 },
   sessions: [],
 };
 
@@ -64,7 +79,7 @@ export async function marketAiConversationAuditJob(hours = 12): Promise<MarketAi
   }
   const ids = sessions.map((session: any) => session.id);
   if (ids.length === 0) {
-    snapshot = { ...snapshot, generated_at: new Date().toISOString(), since, sessions_scanned: 0, sessions_flagged: 0, critical_cases: 0, warning_cases: 0, by_code: {}, sessions: [] };
+    snapshot = { ...snapshot, generated_at: new Date().toISOString(), since, sessions_scanned: 0, sessions_flagged: 0, critical_cases: 0, warning_cases: 0, by_code: {}, review_counts: { pending: 0, confirmed: 0, false_positive: 0, corrected: 0 }, sessions: [] };
     return snapshot;
   }
   const [messagesResult, usageResult] = await Promise.all([
@@ -101,7 +116,10 @@ export async function marketAiConversationAuditJob(hours = 12): Promise<MarketAi
       usageBySession.set(id, (usageBySession.get(id) ?? 0) + amount);
     }
   }
-  const flagged: MarketAiAuditedSession[] = [];
+  const detected: Array<{
+    session: any;
+    cases: Array<MarketConversationAuditCase & { finding_key: string }>;
+  }> = [];
   const byCode: Record<string, number> = {};
   let critical = 0;
   let warning = 0;
@@ -122,15 +140,61 @@ export async function marketAiConversationAuditJob(hours = 12): Promise<MarketAi
       if (item.severity === "critical") critical += 1;
       else warning += 1;
     }
-    flagged.push({
-      session_id: raw.id,
-      user_id: raw.user_id,
-      user_name: userNames.get(String(raw.user_id)) ?? "Usuário sem nome",
-      title: raw.title,
-      updated_at: raw.updated_at,
-      cases,
+    detected.push({
+      session: raw,
+      cases: cases.map(item => ({
+        ...item,
+        finding_key: `${item.code}:${item.message_index ?? -1}:${createHash("sha256").update(item.detail).digest("hex").slice(0, 16)}`,
+      })),
     });
   }
+  const now = new Date().toISOString();
+  const findingRows = detected.flatMap(({ session, cases }) => cases.map(item => ({
+    session_id: session.id,
+    finding_key: item.finding_key,
+    code: item.code,
+    severity: item.severity,
+    message_index: item.message_index ?? null,
+    detail: item.detail,
+    last_detected_at: now,
+    updated_at: now,
+  })));
+  if (findingRows.length > 0) {
+    const { error } = await supabaseAdmin
+      .from("market_ai_audit_findings")
+      .upsert(findingRows, { onConflict: "session_id,finding_key" });
+    if (error) throw error;
+  }
+  const { data: storedFindings, error: storedFindingsError } = await supabaseAdmin
+    .from("market_ai_audit_findings")
+    .select("id, session_id, finding_key, status, review_note, reviewed_by, reviewed_at, manual_credit_adjustment")
+    .in("session_id", ids);
+  if (storedFindingsError) throw storedFindingsError;
+  const storedByKey = new Map(
+    (storedFindings ?? []).map((item: any) => [`${item.session_id}:${item.finding_key}`, item])
+  );
+  const reviewCounts = { pending: 0, confirmed: 0, false_positive: 0, corrected: 0 };
+  const flagged: MarketAiAuditedSession[] = detected.map(({ session: raw, cases }) => ({
+    session_id: raw.id,
+    user_id: raw.user_id,
+    user_name: userNames.get(String(raw.user_id)) ?? "Usuário sem nome",
+    title: raw.title,
+    updated_at: raw.updated_at,
+    cases: cases.map(({ finding_key, ...item }) => {
+      const stored: any = storedByKey.get(`${raw.id}:${finding_key}`);
+      const status = (stored?.status ?? "pending") as keyof typeof reviewCounts;
+      reviewCounts[status] += 1;
+      return {
+        ...item,
+        finding_id: stored.id,
+        review_status: status,
+        review_note: stored.review_note ?? null,
+        reviewed_by: stored.reviewed_by ?? null,
+        reviewed_at: stored.reviewed_at ?? null,
+        manual_credit_adjustment: stored.manual_credit_adjustment ?? null,
+      };
+    }),
+  }));
   snapshot = {
     generated_at: new Date().toISOString(),
     since,
@@ -139,6 +203,7 @@ export async function marketAiConversationAuditJob(hours = 12): Promise<MarketAi
     critical_cases: critical,
     warning_cases: warning,
     by_code: byCode,
+    review_counts: reviewCounts,
     sessions: flagged,
   };
   logger.info({
