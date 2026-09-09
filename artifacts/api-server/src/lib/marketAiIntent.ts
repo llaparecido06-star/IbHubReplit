@@ -267,6 +267,7 @@ function extractExplicitReceiptEntities(
   const patterns: Array<[MarketIntentFilter["dim"], RegExp]> = [
     ["produtor", /\b(?:produtor|marca|exportador)\s+(.+?)(?=\s+(?:(?:em|entre|durante)\s+(?:os\s+)?(?:anos?\s+)?20\d{2}|nos?\s+(?:(?:anos?\s+)?20\d{2}|(?:[uú]ltimos?|recentes?)\s+anos?))\b|[?.!,;:]|$)/gi],
     ["distribuidor", /\bdistribuidor\s+(.+?)(?=\s+(?:em|nos?|entre|durante)\s+(?:os\s+)?(?:anos?\s+)?20\d{2}\b|[?.!,;:]|$)/gi],
+    ["distribuidor", /\b(?:o\s+que|quais?\s+(?:vinhos?|r[oó]tulos?|produtos?))\s+(?:a|o)\s+(?:(?:importador(?:a)?|distribuidor(?:a)?)\s+)?(.+?)\s+(?:importou|importa|importava)\b/gi],
     ["rotulo", /\br[oó]tulo\s+(.+?)(?=\s+(?:em|nos?|entre|durante)\s+(?:os\s+)?(?:anos?\s+)?20\d{2}\b|[?.!,;:]|$)/gi],
   ];
   const entities: Array<{ dim: MarketIntentFilter["dim"]; val: string }> = [];
@@ -285,6 +286,16 @@ function receiptEntityMatches(explicitValue: string, filterValue: string): boole
   const explicit = normalizeReceiptEntity(explicitValue);
   const canonical = normalizeReceiptEntity(filterValue);
   if (explicit === canonical) return true;
+  const removeCountryQualifier = (value: string) => value.replace(
+    /\s+(?:BRASIL|BRAZIL|ARGENTINA|CHILE|URUGUAI|URUGUAY|PORTUGAL|ITALIA|ITALY|FRANCA|FRANCE|ESPANHA|SPAIN|ALEMANHA|GERMANY)$/i,
+    "",
+  ).trim();
+  const explicitWithoutCountry = removeCountryQualifier(explicit);
+  const canonicalWithoutCountry = removeCountryQualifier(canonical);
+  if (
+    explicitWithoutCountry.length >= 3
+    && explicitWithoutCountry === canonicalWithoutCountry
+  ) return true;
   const longest = Math.max(explicit.length, canonical.length);
   if (longest < 5 || Math.abs(explicit.length - canonical.length) > 2) return false;
   const maxDistance = Math.max(1, Math.floor(longest * 0.13));
@@ -328,6 +339,30 @@ export function validateBrasilImportsPreQueryReceipt(
       && receiptEntityMatches(entity.val, filter.val)
     );
     if (!matchingFilter) reasons.push(`explicit_entity_missing:${entity.dim}:${entity.val}`);
+  }
+  const normalizedQuestion = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  const monthMatch = normalizedQuestion.match(
+    /\b(jan(?:eiro)?|fev(?:ereiro)?|mar(?:co)?|abr(?:il)?|mai(?:o)?|jun(?:ho)?|jul(?:ho)?|ago(?:sto)?|set(?:embro)?|out(?:ubro)?|nov(?:embro)?|dez(?:embro)?)\b/,
+  );
+  const explicitMonth = monthMatch ? parsePeriodFilterValue(monthMatch[1], "month") : null;
+  if (explicitMonth != null && intent.mes !== explicitMonth) {
+    reasons.push(`explicit_month_missing:${explicitMonth}`);
+  }
+  const explicitType = /\b(?:vinhos?\s+)?tintos?\b/.test(normalizedQuestion)
+    ? "TINTO"
+    : /\b(?:vinhos?\s+)?brancos?\b/.test(normalizedQuestion)
+      ? "BRANCO"
+      : /\b(?:vinhos?\s+)?roses?\b/.test(normalizedQuestion)
+        ? "ROSE"
+        : null;
+  if (
+    explicitType
+    && !intent.filters.some(filter => filter.dim === "tipo" && filter.val === explicitType)
+  ) {
+    reasons.push(`explicit_type_missing:${explicitType}`);
   }
   return {
     ok: reasons.length === 0,
@@ -1300,6 +1335,61 @@ function inferredNewRankingScope(
   return changedExistingFilter || hasNewSubjectCue;
 }
 
+function inferDimensionOnlyRankingFollowUp(
+  raw: RawMarketQueryIntent,
+  question: string,
+  tableName: string,
+): RawMarketQueryIntent | null {
+  const normalized = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+  const match = normalized.match(
+    /^(?:e\s+)?(?:(?:qual|quais)\s+(?:(?:e|sao)\s+)?(?:o|a|os|as)?\s*)?(?:por\s+)?(tipos?|cores?|rotulos?|produtores?|marcas?|distribuidores?|importadores?|paises?|origens?|segmentos?|regioes?|subregioes?|docs?)$/,
+  );
+  const token = match?.[1];
+  if (!token) return null;
+  const dimension = /^tip|^cor/.test(token)
+    ? "tipo"
+    : /^rotulo/.test(token)
+      ? "rotulo"
+      : /^produtor|^marca/.test(token)
+        ? "produtor"
+        : /^distribuidor|^importador/.test(token)
+          ? "distribuidor"
+          : /^pais|^origen/.test(token)
+            ? "pais_origem"
+            : /^segmento/.test(token)
+              ? "segmento"
+              : /^subregiao/.test(token)
+                ? "subregiao"
+                : /^regiao/.test(token)
+                  ? "regiao"
+                  : "doc";
+  const normalizedDimension = normalizeDim(dimension, tableName, "ranking");
+  const filters = (raw.filters ?? []).filter(filter =>
+    normalizeDim(filter.dim, tableName, "filter") !== normalizedDimension
+  );
+  return {
+    ...raw,
+    action: "ranking",
+    dimension: normalizedDimension,
+    dimensions: [normalizedDimension],
+    filters,
+    remove_filter_dimensions: [
+      ...new Set([...(raw.remove_filter_dimensions ?? []), normalizedDimension]),
+    ],
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    clarification: null,
+    follow_up: true,
+    clear_filters: false,
+  };
+}
+
 function normalizeBrasilImportsLegacyBusinessFilter(filter: MarketIntentFilter): MarketIntentFilter {
   const normalizedValue = filter.val.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   if (
@@ -1571,6 +1661,57 @@ export function inferBrasilImportsNamedBusinessAnalysisIntent(
     follow_up: false,
     clear_filters: true,
     clear_period: years.length > 0,
+  };
+}
+
+export function inferBrasilImportsNamedImporterActivityIntent(
+  question: string,
+): RawMarketQueryIntent | null {
+  const subject = question.match(
+    /^\s*(?:o\s+que|quais?\s+(?:vinhos?|r[oó]tulos?|produtos?))\s+(?:a|o)\s+(?:(?:importador(?:a)?|distribuidor(?:a)?)\s+)?(.+?)\s+(?:importou|importa|importava)\b/i,
+  )?.[1]?.trim();
+  if (!subject) return null;
+
+  const normalized = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  const filters: MarketIntentFilter[] = [
+    { dim: "distribuidor", val: subject.toLocaleUpperCase("pt-BR") },
+  ];
+  if (/\bvinhos?\b/.test(normalized)) {
+    filters.push({ dim: "descricao_ncm", val: "VINHOS" });
+  }
+  if (/\b(?:vinhos?\s+)?tintos?\b/.test(normalized)) {
+    filters.push({ dim: "tipo", val: "TINTO" });
+  } else if (/\b(?:vinhos?\s+)?brancos?\b/.test(normalized)) {
+    filters.push({ dim: "tipo", val: "BRANCO" });
+  } else if (/\b(?:vinhos?\s+)?roses?\b/.test(normalized)) {
+    filters.push({ dim: "tipo", val: "ROSE" });
+  }
+  const year = Number(normalized.match(/\b(20\d{2})\b/)?.[1]);
+  const monthToken = normalized.match(
+    /\b(jan(?:eiro)?|fev(?:ereiro)?|mar(?:co)?|abr(?:il)?|mai(?:o)?|jun(?:ho)?|jul(?:ho)?|ago(?:sto)?|set(?:embro)?|out(?:ubro)?|nov(?:embro)?|dez(?:embro)?)\b/,
+  )?.[1];
+  const month = monthToken ? parsePeriodFilterValue(monthToken, "month") : null;
+
+  return {
+    action: "ranking",
+    dimension: "rotulo",
+    dimensions: ["rotulo", "produtor"],
+    filters,
+    rank_by: "value",
+    ano: Number.isInteger(year) ? year : null,
+    mes: month,
+    mes_fim: month,
+    top_n: 15,
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    clarification: null,
+    follow_up: false,
+    clear_filters: true,
+    clear_period: true,
   };
 }
 
@@ -1849,6 +1990,7 @@ export function mergeMarketQueryIntentWithPrevious(
   const listExpansionFollowUp = inferRankingListExpansionFollowUp(previous, question);
   const metricOnlyFollowUp = inferMetricOnlyRankingFollowUp(previous, question);
   const parsedContinuation = serverParsedPeriodContinuation(raw, previous, question);
+  const dimensionOnlyFollowUp = inferDimensionOnlyRankingFollowUp(raw, question, tableName);
   const producerLabelsFollowUp = inferBrasilImportsProducerLabelsFollowUp(previous, question, tableName);
   const sameScopeProducerFollowUp = inferBrasilImportsSameScopeProducerRankingIntent(
     raw,
@@ -1872,6 +2014,7 @@ export function mergeMarketQueryIntentWithPrevious(
     }
     : null;
   const effectiveRaw = explicitProducerRoleCorrection
+    ?? dimensionOnlyFollowUp
     ?? listExpansionFollowUp
     ?? filterOnlyFollowUp
     ?? metricOnlyFollowUp
@@ -2571,7 +2714,9 @@ export function resumeBrasilImportsNamedBusinessConfirmation(
     const intent = inferBrasilImportsNamedBusinessAnalysisIntent(message.content);
     if (
       !intent
-      || !intent.filters?.some(filter => filter.dim === "produtor")
+      || !intent.filters?.some(filter =>
+        filter.dim === "produtor" || filter.dim === "distribuidor"
+      )
       || !intent.dimensions?.includes("rotulo")
     ) continue;
     return {

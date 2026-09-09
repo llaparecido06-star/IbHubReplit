@@ -39,3 +39,24 @@ plausível para o recorte errado.
 **How to apply:** corrija somente aliases conhecidos ou correspondências únicas
 e próximas do vocabulário analítico. Preserve tokens desconhecidos byte a byte;
 casos ambíguos só podem ser corrigidos por contexto seguro ou esclarecimento.
+
+Palavras de país contidas em um nome comercial já validado não são filtros
+geográficos independentes.
+
+**Why:** “VCT Brasil” foi reconhecido como distribuidor, mas “Brasil” voltou como
+`pais_origem`; ao também ranquear origens, o relatório ficou falsamente circular.
+
+**How to apply:** antes de anexar um país explícito, exclua tokens que já estejam
+contidos nos filtros de produtor, distribuidor, importador, marca ou rótulo; antes
+da validação, sanitize novamente o intent final porque outro resolvedor pode ter
+anexado o país em uma etapa intermediária.
+
+Um país no fim do nome comercial pode ser um qualificador informal, não parte do
+valor físico da base.
+
+**Why:** a base armazena o importador como `VCT`, enquanto usuários naturalmente
+pedem `VCT Brasil`; preservar o texto literal produz recorte vazio.
+
+**How to apply:** retire o sufixo de país apenas quando o restante corresponder
+exatamente a uma única entidade da mesma dimensão; o recibo deve reconhecer essa
+canonicalização sem aceitar trocas aproximadas de empresa.

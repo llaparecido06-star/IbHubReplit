@@ -153,6 +153,26 @@ para “últimos anos”, use a série temporal comparativa, com mudança em pon
 percentuais e maiores ganhos/perdas de share entre anos, além dos blocos anuais.
 Confirmações recuperam esse relatório multidimensional do histórico.
 
+Uma nova pergunta temporal que nomeia explicitamente outra empresa reinicia o
+recorte de entidade; não é continuação temporal da análise anterior.
+
+**Why:** a herança temporal executada antes da interpretação nominal misturou um
+produtor anterior com um novo importador e criou uma falsa consulta circular.
+
+**How to apply:** reconheça detalhes nominais antes de decidir herdar o recorte;
+o recuperador de confirmação deve aceitar produtor e distribuidor.
+
+Perguntas compostas continuam sendo uma única intenção: entidade, categoria,
+tipo, mês e ano devem coexistir no mesmo recorte validado.
+
+**Why:** depender apenas da interpretação livre para “o que a empresa importou
+de vinhos tintos em março de 2026” permitiu consultar dados sem gerar intenção
+validada, e o pós-check precisou bloquear o resultado.
+
+**How to apply:** extraia deterministicamente o sujeito importador e preserve
+cor/categoria/período; o recibo pré-consulta deve comprovar entidade, mês, ano e
+tipo antes da execução.
+
 O recibo pós-consulta deve aceitar os dois formatos legítimos de período usados
 pelos formatadores: títulos `## ANO` e séries `**ANO**` (inclusive período parcial).
 

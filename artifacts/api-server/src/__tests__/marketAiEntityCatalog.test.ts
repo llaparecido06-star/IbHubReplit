@@ -21,6 +21,7 @@ const terms: BrasilImportsEntityCatalogTerm[] = [
   { dimension: "doc", display_value: "BRUNELLO", normalized_value: "brunello" },
   { dimension: "doc", display_value: "BAROLO", normalized_value: "barolo" },
   { dimension: "produtor", display_value: "CONCHA Y TORO", normalized_value: "concha y toro" },
+  { dimension: "distribuidor", display_value: "VCT", normalized_value: "vct" },
 ];
 
 describe("Brasil Importação entity catalog", () => {
@@ -71,6 +72,13 @@ describe("Brasil Importação entity catalog", () => {
       { dim: "doc", val: "Bar" },
       terms,
     )).toEqual({ dim: "doc", val: "Bar" });
+  });
+
+  it("canonicalizes a unique commercial name with a trailing country qualifier", () => {
+    expect(resolveBrasilImportsEntityFilter(
+      { dim: "distribuidor", val: "VCT Brasil" },
+      terms,
+    )).toEqual({ dim: "distribuidor", val: "VCT" });
   });
 
   it("canonicalizes regular and OR filters while preserving the intent", () => {

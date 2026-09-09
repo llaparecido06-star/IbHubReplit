@@ -62,6 +62,7 @@ import {
   inferBrasilImportsKnownLabelDistributorIntent,
   inferBrasilImportsLabelContainsRankingIntent,
   inferBrasilImportsNamedBusinessAnalysisIntent,
+  inferBrasilImportsNamedImporterActivityIntent,
   inferBrasilImportsMultipleDistributorRankingIntent,
   extractBrasilImportsDistributorNames,
   inferBrasilImportsMultipleRankingIntent,
@@ -858,6 +859,9 @@ export function attachExplicitBrasilImportsCountryFilter(
   question: string,
 ): RawMarketQueryIntent {
   const normalizedQuestion = ` ${stripAccents(question).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ")} `;
+  const commercialEntityValues = (intent.filters ?? [])
+    .filter(filter => ["rotulo", "marca", "produtor", "distribuidor", "importador"].includes(filter.dim))
+    .map(filter => ` ${stripAccents(filter.val).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `);
   const mentionsBrasilAsDestination =
     /\b(?:no|para\s+o|ao|pelo)\s+brasil\b/.test(normalizedQuestion)
     && !/\b(?:origem|procedencia)\s+(?:do|de\s+)?brasil\b/.test(normalizedQuestion)
@@ -875,13 +879,42 @@ export function attachExplicitBrasilImportsCountryFilter(
   if (filters.some(filter => filter.dim === "pais_origem")) return sanitizedIntent;
   const country = GEO_NAMES.find(geo => geo.aliases.some(alias => {
     const normalizedAlias = stripAccents(alias).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-    return normalizedAlias && normalizedQuestion.includes(` ${normalizedAlias} `);
+    return normalizedAlias
+      && normalizedQuestion.includes(` ${normalizedAlias} `)
+      && !commercialEntityValues.some(entity => entity.includes(` ${normalizedAlias} `));
   }) && !(mentionsBrasilAsDestination && geo.pt === "BRASIL"));
   if (!country) return sanitizedIntent;
   return {
     ...sanitizedIntent,
     filters: [...filters, { dim: "pais_origem", val: country.pt }],
   };
+}
+
+export function removeCountryFiltersDerivedFromCommercialNames(
+  intent: RawMarketQueryIntent,
+  question: string,
+): RawMarketQueryIntent {
+  const normalizedQuestion = stripAccents(question).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const commercialEntityValues = (intent.filters ?? [])
+    .filter(filter => ["rotulo", "marca", "produtor", "distribuidor", "importador"].includes(filter.dim))
+    .map(filter => stripAccents(filter.val).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim())
+    .filter(Boolean);
+  if (!commercialEntityValues.length) return intent;
+
+  const filters = (intent.filters ?? []).filter(filter => {
+    if (filter.dim !== "pais_origem") return true;
+    const country = stripAccents(filter.val).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    if (!country || !commercialEntityValues.some(entity => ` ${entity} `.includes(` ${country} `))) {
+      return true;
+    }
+    const escapedCountry = country.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const explicitOrigin = new RegExp(
+      `(?:origem|procedencia)\\s+(?:do|da|de\\s+)?${escapedCountry}\\b|(?:vinhos?|produtos?)\\s+(?:do|da|de)\\s+${escapedCountry}\\b|produzid[oa]s?\\s+(?:no|na|em)\\s+${escapedCountry}\\b`,
+    ).test(normalizedQuestion);
+    const explicitNationality = country === "brasil" && /\bbrasileir[oa]s?\b/.test(normalizedQuestion);
+    return explicitOrigin || explicitNationality;
+  });
+  return filters.length === (intent.filters ?? []).length ? intent : { ...intent, filters };
 }
 
 /** Adds an explicit country adjective/name to free-form tool calls as well. */
@@ -8101,7 +8134,12 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         const hasExplicitBrasilImportsEvolutionScope = tableName === "market_brasil_imports"
           && isBrasilImportsPublicAggregateEvolutionQuestion(question)
           && brasilImportsQuestionCatalog.matches.length > 0;
+        const namedBusinessAnalysisIntent = tableName === "market_brasil_imports"
+          ? inferBrasilImportsNamedImporterActivityIntent(question)
+            ?? inferBrasilImportsNamedBusinessAnalysisIntent(question)
+          : null;
         forceValidatedTemporalContinuation = !producerAveragePriceIntent
+          && !namedBusinessAnalysisIntent
           && !hasExplicitBrasilImportsEvolutionScope
           && shouldInheritValidatedScopeForTemporalQuery(
           { action: "other", filters: [] },
@@ -8147,7 +8185,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
                 ? knownWineGeographyIntent
                 : null)
               ?? inferBrasilImportsZonaSulFollowUpIntent(question)
-              ?? inferBrasilImportsNamedBusinessAnalysisIntent(question)
+              ?? namedBusinessAnalysisIntent
               ?? resumeBrasilImportsNamedBusinessConfirmation(history, question)
               ?? inferBrasilImportsConfidentialRankingFollowUp(question, history)
               ?? resumeBrasilImportsImportExportClarification(previousAssistantContent, question)
@@ -8408,6 +8446,10 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         } catch (err) {
           logger.warn({ err }, "market-ai entity catalog unavailable during scope merge");
         }
+        Object.assign(
+          mergedIntent,
+          removeCountryFiltersDerivedFromCommercialNames(mergedIntent, question),
+        );
       }
       const validation = validateMarketQueryIntent(mergedIntent, tableName, userLang);
       if (validation.status === "clarify") {

@@ -93,6 +93,18 @@ export function resolveBrasilImportsEntityFilter(
     [term.normalized_value, ...(term.match_values ?? [])].includes(input)
   );
   if (exact) return { dim: dimension, val: exact.display_value };
+  const withoutCountryQualifier = input.replace(
+    /\s+(?:brasil|brazil|argentina|chile|uruguai|uruguay|portugal|italia|italy|franca|france|espanha|spain|alemanha|germany)$/i,
+    "",
+  ).trim();
+  if (withoutCountryQualifier !== input && withoutCountryQualifier.length >= 3) {
+    const qualifiedMatches = candidates.filter(term =>
+      [term.normalized_value, ...(term.match_values ?? [])].includes(withoutCountryQualifier)
+    );
+    if (qualifiedMatches.length === 1) {
+      return { dim: dimension, val: qualifiedMatches[0].display_value };
+    }
+  }
   if (input.length < 5) return { dim: dimension, val: filter.val };
 
   const ranked = candidates

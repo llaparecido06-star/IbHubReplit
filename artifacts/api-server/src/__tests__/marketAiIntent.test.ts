@@ -26,6 +26,7 @@ import {
   inferBrasilImportsKnownLabelDistributorIntent,
   inferBrasilImportsLabelContainsRankingIntent,
   inferBrasilImportsNamedBusinessAnalysisIntent,
+  inferBrasilImportsNamedImporterActivityIntent,
   validateBrasilImportsPostQueryReceipt,
   validateBrasilImportsPreQueryReceipt,
   auditMarketAiConversation,
@@ -164,6 +165,98 @@ describe("Brasil Importação recent-session corrections", () => {
       filters: [{ dim: "distribuidor", val: "VCT BRASIL" }],
       comparison_years: [2024, 2025, 2026],
       top_n: 10,
+    });
+  });
+
+  it("preserves a composite importer, wine type, month and year request", () => {
+    const raw = inferBrasilImportsNamedImporterActivityIntent(
+      "O que a VCT Brasil importou de vinhos tintos em Março de 2026?",
+    );
+    expect(raw).toMatchObject({
+      action: "ranking",
+      dimension: "rotulo",
+      dimensions: ["rotulo", "produtor"],
+      filters: [
+        { dim: "distribuidor", val: "VCT BRASIL" },
+        { dim: "descricao_ncm", val: "VINHOS" },
+        { dim: "tipo", val: "TINTO" },
+      ],
+      ano: 2026,
+      mes: 3,
+      mes_fim: 3,
+    });
+
+    const validated = validateMarketQueryIntent(raw!, "market_brasil_imports", "pt");
+    expect(validated.status).toBe("ready");
+    if (validated.status !== "ready") return;
+    expect(validateBrasilImportsPreQueryReceipt(
+      "O que a VCT Brasil importou de vinhos tintos em Março de 2026?",
+      validated.intent,
+    )).toMatchObject({ ok: true, reasons: [] });
+  });
+
+  it("accepts a catalog-canonicalized importer with a trailing country name", () => {
+    expect(validateBrasilImportsPreQueryReceipt(
+      "O que a VCT Brasil importou de vinhos tintos em Março de 2026?",
+      {
+        action: "ranking",
+        dimension: "rotulo",
+        dimensions: ["rotulo", "produtor"],
+        filters: [
+          { dim: "distribuidor", val: "VCT" },
+          { dim: "descricao_ncm", val: "VINHOS" },
+          { dim: "tipo", val: "TINTO" },
+        ],
+        rank_by: "value",
+        ano: 2026,
+        mes: 3,
+        mes_fim: 3,
+        top_n: 15,
+      },
+    )).toMatchObject({ ok: true, reasons: [] });
+  });
+
+  it("changes a short follow-up to a type ranking and removes the prior type filter", () => {
+    const merged = mergeMarketQueryIntentWithPrevious(
+      {
+        action: "ranking",
+        dimension: null,
+        filters: [],
+        rank_by: "value",
+        confidence: 1,
+        ambiguities: [],
+        unsupported_filters: [],
+        follow_up: true,
+      },
+      {
+        action: "ranking",
+        dimension: "rotulo",
+        dimensions: ["rotulo", "produtor"],
+        filters: [
+          { dim: "distribuidor", val: "VCT" },
+          { dim: "descricao_ncm", val: "VINHOS" },
+          { dim: "tipo", val: "TINTO" },
+        ],
+        rank_by: "value",
+        ano: 2026,
+        mes: 3,
+        mes_fim: 3,
+        top_n: 15,
+      },
+      "E quais os tipos?",
+      "market_brasil_imports",
+    );
+    expect(merged).toMatchObject({
+      action: "ranking",
+      dimension: "tipo",
+      dimensions: ["tipo"],
+      filters: [
+        { dim: "distribuidor", val: "VCT" },
+        { dim: "descricao_ncm", val: "VINHOS" },
+      ],
+      ano: 2026,
+      mes: 3,
+      mes_fim: 3,
     });
   });
 
@@ -2319,6 +2412,21 @@ describe("validateMarketQueryIntent", () => {
       filters: [{ dim: "produtor", val: "CONCHA Y TORO" }],
       comparison_years: [2024, 2025, 2026],
       follow_up: true,
+    });
+  });
+
+  it("recovers a detailed importer request after a circular-warning session", () => {
+    expect(resumeBrasilImportsNamedBusinessConfirmation([
+      { role: "user", content: "Detalhe o importador VCT Brasil nos ultimos anos" },
+      { role: "assistant", content: "Essa busca mistura o nome procurado com o tipo de informação solicitado." },
+    ], "Sim")).toMatchObject({
+      action: "ranking",
+      dimension: "produtor",
+      dimensions: ["produtor", "rotulo", "pais_origem", "tipo", "segmento"],
+      filters: [{ dim: "distribuidor", val: "VCT BRASIL" }],
+      comparison_years: [2024, 2025, 2026],
+      follow_up: true,
+      clear_filters: true,
     });
   });
 

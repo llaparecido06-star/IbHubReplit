@@ -91,6 +91,7 @@ import {
   resolveDefaultEvolutionYearRange,
   buildExactDenominationPeriod,
   attachExplicitBrasilImportsCountryFilter,
+  removeCountryFiltersDerivedFromCommercialNames,
   applyRetailQuestionConstraints,
   aggregateRetailRowsByEan,
   calculateRetailBrandAverages,
@@ -576,6 +577,57 @@ describe("Brasil Importação — detalhamento temporal de produtor", () => {
       },
       "Detalhe o importador VCT Brasil nos últimos anos",
     )).toBe(true);
+  });
+
+  it("does not treat a country word inside an importer name as origin", () => {
+    const intent = {
+      action: "ranking" as const,
+      dimension: "produtor",
+      dimensions: ["produtor", "rotulo", "pais_origem", "tipo", "segmento"],
+      filters: [{ dim: "distribuidor", val: "VCT BRASIL" }],
+      rank_by: "value" as const,
+      comparison_years: [2024, 2025, 2026],
+      top_n: 10,
+    };
+    expect(attachExplicitBrasilImportsCountryFilter(
+      intent,
+      "Detalhe o importador VCT Brasil nos últimos anos",
+    ).filters).toEqual([
+      { dim: "distribuidor", val: "VCT BRASIL" },
+    ]);
+  });
+
+  it("removes a stale origin filter added from a commercial name before validation", () => {
+    const cleaned = removeCountryFiltersDerivedFromCommercialNames({
+      action: "ranking",
+      dimension: "produtor",
+      dimensions: ["produtor", "rotulo", "pais_origem", "tipo", "segmento"],
+      filters: [
+        { dim: "distribuidor", val: "VCT BRASIL" },
+        { dim: "pais_origem", val: "BRASIL" },
+      ],
+      rank_by: "value",
+      confidence: 1,
+      ambiguities: [],
+      unsupported_filters: [],
+    }, "Detalhe o importador VCT Brasil nos últimos anos");
+    expect(cleaned.filters).toEqual([{ dim: "distribuidor", val: "VCT BRASIL" }]);
+    expect(validateMarketQueryIntent(cleaned, "market_brasil_imports", "pt").status).toBe("ready");
+  });
+
+  it("keeps an origin explicitly requested outside the commercial name", () => {
+    expect(removeCountryFiltersDerivedFromCommercialNames({
+      action: "ranking",
+      dimension: "produtor",
+      filters: [
+        { dim: "distribuidor", val: "VCT BRASIL" },
+        { dim: "pais_origem", val: "BRASIL" },
+      ],
+      rank_by: "value",
+    }, "Quais produtos do Brasil o importador VCT Brasil trouxe?").filters).toContainEqual({
+      dim: "pais_origem",
+      val: "BRASIL",
+    });
   });
 });
 

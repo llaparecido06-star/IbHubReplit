@@ -19,6 +19,16 @@ Evolução sem período explícito usa os três anos mais recentes disponíveis 
 
 Uma continuação curta que pede “país(es) de origem” troca a dimensão do ranking para `pais_origem`. Ela mantém o recorte por produto, tipo, produtor, região e período, mas remove um `pais_origem` herdado: agrupar por país enquanto se filtra por um único país é uma consulta circular.
 
+A mesma regra vale para continuações curtas que nomeiam tipos, rótulos,
+produtores, distribuidores, segmentos ou regiões: troque o agrupamento para a
+dimensão solicitada e remova qualquer filtro herdado dessa própria dimensão.
+
+**Why:** depois de `tipo=TINTO`, “E quais os tipos?” repetia os rankings de
+rótulos e produtores; manter TINTO ao agrupar por tipo também daria 100% TINTO.
+
+**How to apply:** preserve os demais filtros, período e métrica, mas use somente
+a nova dimensão como saída e retire o filtro homônimo antes da validação.
+
 Ano e meses são propriedades do período da intenção, não dimensões de filtro da RPC. Se o interpretador estruturado os devolver como filtros, o servidor deve convertê-los antes da validação; rejeitá-los como filtros torna um recorte temporal válido inutilizável.
 
 Na Brasil Importação, “categoria(s)” sem outra qualificação significa a dimensão `descricao_ncm`; “share das categorias” é um ranking por valor padrão, não uma pergunta ambígua. Quando a própria categoria é o ranking, “vinhos” não pode virar o filtro `descricao_ncm=VINHOS`, pois isso tornaria a consulta circular.
