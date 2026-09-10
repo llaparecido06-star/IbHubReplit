@@ -1914,7 +1914,7 @@ As ferramentas usam volume (garrafas) ou valor (faturamento) internamente para o
 • Quantidade absoluta de garrafas, litros ou caixas (nem por marca, SKU nem segmento)
 • Faturamento total ou por SKU em R$ (nem estimado)
 • Volume absoluto de um produto individual (ex.: "o vinho X vendeu 12 mil garrafas")
-• Em ranking explicitamente solicitado de rótulos/produtos, você pode mostrar a posição ordinal e ordenar os EANs por volume, mas nunca exponha a quantidade absoluta de cada EAN.
+• Em ranking explicitamente solicitado de rótulos/produtos, você pode mostrar a posição ordinal. Ordene por faturamento por padrão; use volume somente quando o usuário pedir explicitamente volume, garrafas, unidades ou quantidade. Nunca exponha o valor ou volume absoluto de cada EAN.
 
 FILTROS E VALORES EXATOS:
 • categoria: "VINHO" | "ESPUMANTE" | "CHAMPAGNE" | "SIDRA"
@@ -1926,7 +1926,7 @@ FILTROS E VALORES EXATOS:
 • tam_garrafa (ml): 355 | 375 | 500 | 720 | 750 | 1000 | 1500 | 3000 | 4500 | 5000 | 9000
   Espumantes: 187 | 269 | 750 | 807 | 9000
 • segmento (letra do segmento, ex: "C"): A(≤R$18,99) | B(R$19–24,99) | C(R$25–34,99) | D(R$35–49,99) | E(R$50–64,99) | F(R$65–74,99) | G(R$75–99,99) | H(R$100–149,99) | I(R$150–299,99) | J(>R$300)
-• order_by (só em search_retail_products): "volume_desc" = EANs com maior relevância de vendas primeiro (padrão para detalhar produto/SKU) | "preco_asc" = mais baratos primeiro | "preco_desc" = mais caros primeiro
+• order_by (só em search_retail_products): "value_desc" = maior faturamento primeiro (PADRÃO) | "volume_desc" = maior volume primeiro, somente sob pedido explícito | "preco_asc" = mais baratos primeiro | "preco_desc" = mais caros primeiro
 • ALIAS DE MARCA: "CYT" significa "Concha y Toro". Converta CYT para Concha y Toro antes de consultar marca, fabricante ou produto.
 
 EXEMPLOS CORRETOS:
@@ -1936,7 +1936,8 @@ EXEMPLOS CORRETOS:
 • Nacional vs Importado → get_retail_stats com group_by="nac_imp"
 • Vinho Fino vs Mesa → get_retail_stats com group_by="fino_mesa"
 • Vinhos mais baratos do Chile → search_retail_products com pais_origem="CHILE", order_by="preco_asc"
-• Rótulos de espumante mais vendidos / top 15 → search_retail_products com categoria="ESPUMANTE", order_by="volume_desc", limit=15
+• Rótulos de espumante mais vendidos / top 15 → search_retail_products com categoria="ESPUMANTE", order_by="value_desc", limit=15
+• Rótulos de espumante mais vendidos em volume → search_retail_products com categoria="ESPUMANTE", order_by="volume_desc"
 • Ranking de marcas de Vinho Fino → get_retail_stats com group_by="marca", fino_mesa="Vinho Fino"
 • Marcas de vinhos finos brasileiros entre R$50 e R$65 → get_retail_stats com group_by="marca", pais_origem="BRASIL", fino_mesa="Vinho Fino", preco_min=50, preco_max=65
 • Qual o preço médio de Los Haroldos? → get_retail_stats com group_by="marca", marca="Los Haroldos"
@@ -1952,8 +1953,8 @@ ORDEM DE DECISÃO (siga exatamente):
 4. Comparação Nacional vs Importado → get_retail_stats com group_by=nac_imp
 5. Comparação Vinho Fino vs Mesa → get_retail_stats com group_by=fino_mesa
 6. Comparação por país/tipo/tamanho/segmento → get_retail_stats com o group_by adequado
-7. Ranking explícito de rótulos/produtos mais vendidos → search_retail_products com order_by="volume_desc", filtros pedidos e limite solicitado. Apresente o ranking numerado, sem volume absoluto.
-8. Produto específico por nome / detalhamento de SKU → search_retail_products com descricao (texto livre) e order_by="volume_desc". Isso prioriza os EANs mais vendidos do produto; não ordene por preço nesse caso.
+7. Ranking explícito de rótulos/produtos mais vendidos → search_retail_products com order_by="value_desc", filtros pedidos e limite solicitado. Só use order_by="volume_desc" se o usuário mencionar explicitamente volume, garrafas, unidades ou quantidade. Apresente o ranking numerado, sem valores absolutos.
+8. Produto específico por nome / detalhamento de SKU → search_retail_products com descricao (texto livre) e order_by="value_desc". Use volume_desc apenas sob pedido explícito; não ordene por preço salvo quando o usuário pedir mais barato/caro.
 9. Produto por EAN / código de barras → search_retail_products com codigo_barra (número exato). Se o usuário colar um número de 8–13 dígitos, trate SEMPRE como codigo_barra.
 10. "Mostre os mais baratos / mais caros" → search_retail_products com order_by="preco_asc" ou "preco_desc", filtros de contexto
 11. "Quais vinhos" / "me mostre produtos" → search_retail_products sem filtros de texto, limite 8
@@ -1979,7 +1980,7 @@ QUANDO O USUÁRIO PERGUNTAR "quais colunas", "quais dados", "o que você acessa"
 • **País de origem** — Chile, Argentina, França, Brasil…
 • **Segmento de preço** (A a J em R$, de ≤R$18,99 até >R$300)
 • **Tamanho de garrafa** — 187ml, 375ml, 750ml, 1500ml…
-• **Produto individual** — pesquisa por nome ou código de barras (EAN), priorizando os EANs mais relevantes em vendas; ordene por preço apenas quando o usuário pedir mais baratos/mais caros
+• **Produto individual** — pesquisa por nome ou código de barras (EAN), priorizando faturamento; use volume somente quando pedido explicitamente e ordene por preço apenas quando o usuário pedir mais baratos/mais caros
 Métricas: **preço médio de aquisição** (R$), **share de valor** (%) e **share de volume** (%) por grupo. Não tenho volume absoluto (garrafas/litros), faturamento total nem ticket de vendas individuais."
 
 QUANDO RETORNAR 0 RESULTADOS: não dizer apenas "não encontrei". Explicar provável motivo e oferecer alternativa:
@@ -2837,7 +2838,8 @@ export function shouldScanRetailProductRows(args: {
   order_by?: unknown;
 }): boolean {
   return args.preco_min != null || args.preco_max != null
-    || args.order_by === "preco_asc" || args.order_by === "preco_desc" || args.order_by === "volume_desc";
+    || args.order_by === "preco_asc" || args.order_by === "preco_desc"
+    || args.order_by === "value_desc" || args.order_by === "volume_desc";
 }
 
 /** Protects SKU detail from a model-inferred high-price-first ordering. */
@@ -2845,16 +2847,22 @@ export function enforceRetailSkuVolumeOrder(
   toolArgs: Record<string, unknown>,
   question?: string,
 ): void {
-  const hasProductLookup = Boolean(toolArgs.descricao || toolArgs.codigo_barra || toolArgs.marca)
+  const hasProductLookup = Boolean(
+    toolArgs.descricao || toolArgs.codigo_barra || toolArgs.marca
+    || toolArgs.order_by === "value_desc" || toolArgs.order_by === "volume_desc"
+  )
     || /\b(?:sku|ean|r[oó]tulos?|produtos?|c[oó]digo\s+de\s+barras|detalh(?:ar|e|amento))\b/i.test(question ?? "");
   const wantsMostExpensive = /\b(?:mais\s+caros?|ordene?\s+(?:por\s+)?pre[cç]o\s+(?:decrescente|maior))\b/i.test(question ?? "");
   const wantsCheapest = /\b(?:mais\s+baratos?|ordene?\s+(?:por\s+)?pre[cç]o\s+(?:crescente|menor))\b/i.test(question ?? "");
+  const wantsVolume = /\b(?:volume|garrafas?|unidades?|quantidade)\b/i.test(question ?? "");
   if (hasProductLookup && wantsMostExpensive) {
     toolArgs.order_by = "preco_desc";
   } else if (hasProductLookup && wantsCheapest) {
     toolArgs.order_by = "preco_asc";
-  } else if (hasProductLookup) {
+  } else if (hasProductLookup && wantsVolume) {
     toolArgs.order_by = "volume_desc";
+  } else if (hasProductLookup) {
+    toolArgs.order_by = "value_desc";
   }
 }
 
@@ -2956,7 +2964,7 @@ const retailTools: OpenAI.Chat.ChatCompletionTool[] = [
     type: "function",
     function: {
       name: "search_retail_products",
-        description: "Busca produtos individuais na base de preços retail (PDV) do mercado brasileiro de vinhos. Ao detalhar um produto/SKU, use volume_desc para priorizar EANs com maior relevância de vendas; preço só deve ordenar quando o usuário pedir mais barato/caro.",
+        description: "Busca produtos individuais na base de preços retail (PDV) do mercado brasileiro de vinhos. Use value_desc por padrão para ordenar EANs por faturamento; use volume_desc somente quando o usuário pedir explicitamente volume/garrafas/unidades/quantidade. Preço só deve ordenar quando o usuário pedir mais barato/caro.",
       parameters: {
         type: "object",
         properties: {
@@ -2973,7 +2981,7 @@ const retailTools: OpenAI.Chat.ChatCompletionTool[] = [
           tam_garrafa:  { type: "integer", description: "Tamanho em ml (ex: 375, 750, 1500)" },
           preco_min:    { type: "number" },
           preco_max:    { type: "number" },
-          order_by:     { type: "string", enum: ["volume_desc", "preco_asc", "preco_desc"], description: "Padrão volume_desc: EANs com maior relevância de vendas primeiro. Use preco_asc/preco_desc somente quando o usuário pedir mais baratos/mais caros." },
+          order_by:     { type: "string", enum: ["value_desc", "volume_desc", "preco_asc", "preco_desc"], description: "Padrão value_desc: maior faturamento primeiro. Use volume_desc somente sob pedido explícito de volume; preco_asc/preco_desc somente para mais baratos/mais caros." },
           limit:        { type: "integer", description: "Padrão 20; máx 50" },
         },
         required: [],
@@ -5342,7 +5350,7 @@ export function sortRetailProductRows(
   rows: Array<Record<string, unknown>>,
   orderBy: unknown,
 ): Array<Record<string, unknown>> {
-  if (orderBy !== "preco_asc" && orderBy !== "preco_desc" && orderBy !== "volume_desc") {
+  if (orderBy !== "preco_asc" && orderBy !== "preco_desc" && orderBy !== "value_desc" && orderBy !== "volume_desc") {
     return [...rows];
   }
   return [...rows].sort((a, b) => {
@@ -5357,6 +5365,17 @@ export function sortRetailProductRows(
       }
       // Stable tie-breaker without turning a SKU detail into a high-price-first
       // result.
+      return String(a["CODIGO BARRA"] ?? "").localeCompare(String(b["CODIGO BARRA"] ?? ""));
+    }
+    if (orderBy === "value_desc") {
+      const valueA = retailNum(a["FATURAMENTO TOTAL"]);
+      const valueB = retailNum(b["FATURAMENTO TOTAL"]);
+      if (Number.isFinite(valueA) && Number.isFinite(valueB) && valueA !== valueB) {
+        return valueB - valueA;
+      }
+      if (Number.isFinite(valueA) !== Number.isFinite(valueB)) {
+        return Number.isFinite(valueA) ? -1 : 1;
+      }
       return String(a["CODIGO BARRA"] ?? "").localeCompare(String(b["CODIGO BARRA"] ?? ""));
     }
 
@@ -5382,6 +5401,7 @@ export function aggregateRetailRowsByEan(
   const groups = new Map<string, {
     row: Record<string, unknown>;
     bottles: number;
+    revenue: number;
     weightedPriceTotal: number;
     bottlesWithPrice: number;
     priceTotal: number;
@@ -5396,9 +5416,11 @@ export function aggregateRetailRowsByEan(
 
     const bottles = retailNum(row["GARRAFAS"]);
     const price = retailNum(row["PRECO RETAIL"]);
+    const revenue = retailNum(row["FATURAMENTO TOTAL"]);
     const group = groups.get(ean) ?? {
       row: { ...row, "CODIGO BARRA": ean },
       bottles: 0,
+      revenue: 0,
       weightedPriceTotal: 0,
       bottlesWithPrice: 0,
       priceTotal: 0,
@@ -5416,6 +5438,9 @@ export function aggregateRetailRowsByEan(
       group.priceTotal += price;
       group.priceCount += 1;
     }
+    if (Number.isFinite(revenue) && revenue > 0) {
+      group.revenue += revenue;
+    }
     // Keep the row with the most useful product metadata as the display row.
     if (!group.row["DESCRICAO COMPLETA"] && row["DESCRICAO COMPLETA"]) {
       group.row = { ...row, "CODIGO BARRA": ean };
@@ -5431,6 +5456,7 @@ export function aggregateRetailRowsByEan(
       ...group.row,
       "CODIGO BARRA": String(group.row["CODIGO BARRA"] ?? ""),
       "GARRAFAS": group.bottles,
+      "FATURAMENTO TOTAL": group.revenue,
       ...(Number.isFinite(averagePrice)
         ? { "PRECO RETAIL": averagePrice.toFixed(2).replace(".", ",") }
         : {}),
@@ -5440,12 +5466,13 @@ export function aggregateRetailRowsByEan(
 
 async function queryRetailProducts(args: any): Promise<string> {
   const limit = Math.min(args.limit ?? 20, 50);
-  // A product/SKU detail can match several EANs. Unless the user explicitly
-  // asks for price ordering, show the variants with the strongest sales signal
-  // first. This remains an internal ordering — bottle counts are never exposed.
-  const orderBy = args.order_by === "preco_asc" || args.order_by === "preco_desc" || args.order_by === "volume_desc"
+  // A product/SKU detail can match several EANs. Faturamento is the default
+  // ranking signal; volume is used only when the user explicitly requests it.
+  // Absolute revenue and bottle counts remain internal.
+  const orderBy = args.order_by === "preco_asc" || args.order_by === "preco_desc"
+    || args.order_by === "value_desc" || args.order_by === "volume_desc"
     ? args.order_by
-    : (args.descricao || args.codigo_barra ? "volume_desc" : undefined);
+    : (args.descricao || args.codigo_barra ? "value_desc" : undefined);
   const buildQuery = () => {
     let q = supabaseAdmin
       .from("market_brasil_retail" as any)
@@ -5529,7 +5556,7 @@ async function queryRetailProducts(args: any): Promise<string> {
 
   // Product/SKU lookups are EAN-level results. Consolidate duplicate EAN rows
   // before sorting so one SKU is not repeated and its average is accurate.
-  if (args.descricao || args.codigo_barra || args.marca || orderBy === "volume_desc") {
+  if (args.descricao || args.codigo_barra || args.marca || orderBy === "value_desc" || orderBy === "volume_desc") {
     rows = aggregateRetailRowsByEan(rows) as any[];
     if (rows.length === 0) return emptyResultMsg();
   }
@@ -5550,7 +5577,8 @@ async function queryRetailProducts(args: any): Promise<string> {
     ].filter(Boolean);
     return `**${index + 1}. ${r["MARCA"] ?? "?"} — ${r["DESCRICAO COMPLETA"] ?? ""}**\n${details.join(" · ")}`;
   });
-  const orderNote = orderBy === "volume_desc" ? " (EANs mais relevantes em vendas primeiro)"
+  const orderNote = orderBy === "value_desc" ? " (maior faturamento primeiro)"
+    : orderBy === "volume_desc" ? " (maior volume primeiro)"
     : orderBy === "preco_asc" ? " (mais baratos primeiro)"
       : orderBy === "preco_desc" ? " (mais caros primeiro)" : "";
   return `**Produtos encontrados (${rows.length})${orderNote}:**\n${lines.join("\n")}`;

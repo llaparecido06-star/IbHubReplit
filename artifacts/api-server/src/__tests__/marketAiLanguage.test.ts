@@ -1137,14 +1137,15 @@ describe("Mode 2 — buildSystemPromptRetail (Brasil Retail)", () => {
   it("scans Retail product pages for exact ranges, price ordering, and SKU sales relevance", () => {
     expect(shouldScanRetailProductRows({ preco_min: 30, preco_max: 50 })).toBe(true);
     expect(shouldScanRetailProductRows({ order_by: "preco_asc" })).toBe(true);
+    expect(shouldScanRetailProductRows({ order_by: "value_desc" })).toBe(true);
     expect(shouldScanRetailProductRows({ order_by: "volume_desc" })).toBe(true);
     expect(shouldScanRetailProductRows({})).toBe(false);
   });
 
-  it("prioritizes a SKU's EAN variants by sales relevance unless price ordering was explicitly requested", () => {
+  it("defaults product rankings to value and uses volume only when explicitly requested", () => {
     const detailArgs: Record<string, unknown> = { descricao: "Vinho Exemplo", order_by: "preco_desc" };
     enforceRetailSkuVolumeOrder(detailArgs, "Detalhe este SKU: Vinho Exemplo");
-    expect(detailArgs.order_by).toBe("volume_desc");
+    expect(detailArgs.order_by).toBe("value_desc");
 
     const expensiveFirstArgs: Record<string, unknown> = { descricao: "Vinho Exemplo" };
     enforceRetailSkuVolumeOrder(expensiveFirstArgs, "Mostre os mais caros do Vinho Exemplo");
@@ -1163,7 +1164,15 @@ describe("Mode 2 — buildSystemPromptRetail (Brasil Retail)", () => {
 
     const rankingArgs: Record<string, unknown> = { categoria: "ESPUMANTE", limit: 15 };
     enforceRetailSkuVolumeOrder(rankingArgs, "Quais são os rótulos de espumantes mais vendidos? Qual o top 15?");
-    expect(rankingArgs.order_by).toBe("volume_desc");
+    expect(rankingArgs.order_by).toBe("value_desc");
+
+    const volumeArgs: Record<string, unknown> = { categoria: "ESPUMANTE", limit: 15 };
+    enforceRetailSkuVolumeOrder(volumeArgs, "Quais são os rótulos de espumantes mais vendidos em volume?");
+    expect(volumeArgs.order_by).toBe("volume_desc");
+
+    const valueFollowUpArgs: Record<string, unknown> = { categoria: "ESPUMANTE", limit: 15, order_by: "volume_desc" };
+    enforceRetailSkuVolumeOrder(valueFollowUpArgs, "E em faturamento?");
+    expect(valueFollowUpArgs.order_by).toBe("value_desc");
   });
 
   it("consolidates duplicate EAN rows before ranking and calculates weighted average price", () => {
@@ -1177,7 +1186,14 @@ describe("Mode 2 — buildSystemPromptRetail (Brasil Retail)", () => {
     expect(aggregated.find(row => row["CODIGO BARRA"] === "7890000000001")).toMatchObject({
       GARRAFAS: 40,
       "PRECO RETAIL": "175,00",
+      "FATURAMENTO TOTAL": 0,
     });
+
+    const rankedByValue = sortRetailProductRows([
+      { "CODIGO BARRA": "1", "FATURAMENTO TOTAL": "100", "GARRAFAS": "1000" },
+      { "CODIGO BARRA": "2", "FATURAMENTO TOTAL": "900", "GARRAFAS": "10" },
+    ], "value_desc");
+    expect(rankedByValue.map(row => row["CODIGO BARRA"])).toEqual(["2", "1"]);
   });
 
   it("calculates a named brand's Retail average weighted by bottles", () => {
@@ -1257,7 +1273,7 @@ describe("Mode 2 — buildSystemPromptRetail (Brasil Retail)", () => {
     expect(prompt).toContain('order_by="volume_desc"');
     expect(prompt).toContain("ranking explicitamente solicitado de rótulos/produtos");
     expect(prompt).toContain("posição ordinal");
-    expect(prompt).toContain("nunca exponha a quantidade absoluta de cada EAN");
+    expect(prompt).toContain("Nunca exponha o valor ou volume absoluto de cada EAN");
     expect(prompt).toContain("ranking numerado em duas linhas por item");
     expect(prompt).not.toContain("NÃO oferece ranking de vendas por produto individual");
   });
