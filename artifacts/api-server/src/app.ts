@@ -105,11 +105,16 @@ app.use(express.urlencoded({ extended: true, limit: "75mb" }));
 // ─── Rate limiting ─────────────────────────────────────────────────────────
 // Tight cap on the highest-risk surfaces (admin actions, billing/checkout,
 // chat sends, push notifications), then a broad cap on the rest of the API.
-// Webhooks and the unauthenticated health probe are exempted so external
+// Webhooks and the unauthenticated health probes are exempted so external
 // services and monitors aren't throttled.
 app.use("/api/healthz", (_req, _res, next) => next());
+app.use("/api/readyz", (_req, _res, next) => next());
 app.use((req, _res, next) => {
-  if (req.path === "/api/stripe/webhook" || req.path === "/api/healthz") return next();
+  if (
+    req.path === "/api/stripe/webhook"
+    || req.path === "/api/healthz"
+    || req.path === "/api/readyz"
+  ) return next();
   return apiLimiter(req as Request, _res, next);
 });
 app.use("/api/admin", sensitiveLimiter);
@@ -129,6 +134,7 @@ app.use("/api/revenuecat", revenuecatRouter);
 // Skip-list (no token required):
 //   • /auth/*          — login, reset-password and other auth flows
 //   • /healthz         — uptime monitoring probes
+//   • /readyz          — dependency readiness monitoring
 //   • /stripe/webhook  — Stripe signature-verified webhook
 //   • /email/unsubscribe — signed unsubscribe link
 //   • /crash           — explicitly unauthenticated crash reporter
@@ -139,6 +145,7 @@ app.use("/api/revenuecat", revenuecatRouter);
 // upload or IAP request.
 const UNAUTHED_EXACT_PATHS = new Set([
   "/healthz",
+  "/readyz",
   "/stripe/webhook",
   "/email/unsubscribe",
   "/crash",
