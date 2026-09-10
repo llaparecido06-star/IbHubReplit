@@ -72,3 +72,4 @@
 - [Sincronização de créditos de planos](paid-plan-credit-sync.md) — carteiras de busca e IA devem sincronizar atomicamente antes do ACK ao provedor, preservando avulsos.
 - [Acesso administrativo por funções](admin-role-access.md) — is_admin é super-admin; acessos delegados exigem permissão nominal aplicada no menu, rota e API.
 - [Listagem administrativa de usuários](supabase-admin-users-pagination.md) — não solicite 1.000 usuários do Auth em uma chamada; pagine em lotes menores para evitar falhas de transporte.
+- [Chaves PEM no Replit Secrets](replit-secrets-pem-format.md) — Secrets pode achatar PEM em uma linha; valide o material e restaure cabeçalho, corpo e rodapé antes do uso.
