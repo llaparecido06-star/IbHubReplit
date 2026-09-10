@@ -88,7 +88,7 @@ export default function AdminCRM() {
     setLoading(true);
     setError(null);
     try {
-      const data = await fetchAdminUsers(searchTerm);
+      const data = await fetchAdminUsers(searchTerm, planFilter);
       if (requestId === usersRequestRef.current) setUsers(data);
     } catch (e) {
       if (requestId === usersRequestRef.current) {
@@ -97,7 +97,7 @@ export default function AdminCRM() {
     } finally {
       if (requestId === usersRequestRef.current) setLoading(false);
     }
-  }, []);
+  }, [planFilter]);
 
   const fetchSummary = useCallback(async () => {
     try {

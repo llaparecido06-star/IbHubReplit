@@ -235,24 +235,30 @@ router.get("/admin/users", async (req: Request, res: Response) => {
 
   const limit = Math.min(Number(req.query.limit ?? 100), 1000);
   const search = String(req.query.search ?? "").trim();
+  const plan = String(req.query.plan ?? "").trim();
 
   let ids: string[] = [];
   let profiles: Array<Record<string, unknown>> = [];
   const userMap = new Map<string, string | null>();
 
-  if (search) {
-    // Searching after listUsers() only searched the first page of auth users.
-    // Query profiles directly so a user outside that page is still searchable
-    // by full name or username.
+  if (search || plan) {
+    // Server-side filters must query profiles directly. The default CRM list is
+    // capped, so filtering that client-side can disagree with the global summary.
     const safeSearch = search.replace(/[(),]/g, " ").replace(/\s+/g, " ").trim();
-    const { data: searchedProfiles, error: searchErr } = await supabaseAdmin
+    let filteredProfilesQuery = supabaseAdmin
       .from("profiles")
       .select("id, full_name, username, plan, courtesy_until, areas_of_expertise, created_at, is_banned, is_shadowbanned, is_admin")
-      .or(`full_name.ilike.%${safeSearch}%,username.ilike.%${safeSearch}%`)
       .not("username", "ilike", "campanha_%")
       .not("full_name", "ilike", "[Campanha]%")
       .order("created_at", { ascending: false })
       .limit(limit);
+    if (safeSearch) {
+      filteredProfilesQuery = filteredProfilesQuery.or(`full_name.ilike.%${safeSearch}%,username.ilike.%${safeSearch}%`);
+    }
+    if (plan) {
+      filteredProfilesQuery = filteredProfilesQuery.eq("plan", plan);
+    }
+    const { data: searchedProfiles, error: searchErr } = await filteredProfilesQuery;
 
     if (searchErr) {
       res.status(500).json({ error: searchErr.message });
@@ -273,9 +279,9 @@ router.get("/admin/users", async (req: Request, res: Response) => {
       );
       authSearch = [];
     }
-    const emailMatches = authSearch.filter((u) =>
+    const emailMatches = search ? authSearch.filter((u) =>
       u.email?.toLowerCase().includes(search.toLowerCase()) && !u.email.endsWith("@ibhub.internal"),
-    );
+    ) : [];
     for (const user of authSearch) {
       if (!user.email?.endsWith("@ibhub.internal")) userMap.set(user.id, user.email ?? null);
     }
