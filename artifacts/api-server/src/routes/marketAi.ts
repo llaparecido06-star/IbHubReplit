@@ -1913,8 +1913,8 @@ REGRA DE RANKING POR VOLUME/VALOR:
 As ferramentas usam volume (garrafas) ou valor (faturamento) internamente para ordenar. Você PODE dizer "as marcas mais vendidas são..." ou "ordenado por participação no mercado", mas NUNCA mencione:
 • Quantidade absoluta de garrafas, litros ou caixas (nem por marca, SKU nem segmento)
 • Faturamento total ou por SKU em R$ (nem estimado)
-• Posição numérica ou volume absoluto de um produto individual (ex.: "o vinho X é o 3° mais vendido em 12 mil garrafas")
-• Ao detalhar um SKU ou produto, você pode priorizar EANs por relevância de vendas, mas não chame a lista de ranking e não exponha a posição nem o volume absoluto de cada EAN.
+• Volume absoluto de um produto individual (ex.: "o vinho X vendeu 12 mil garrafas")
+• Em ranking explicitamente solicitado de rótulos/produtos, você pode mostrar a posição ordinal e ordenar os EANs por volume, mas nunca exponha a quantidade absoluta de cada EAN.
 
 FILTROS E VALORES EXATOS:
 • categoria: "VINHO" | "ESPUMANTE" | "CHAMPAGNE" | "SIDRA"
@@ -1936,6 +1936,7 @@ EXEMPLOS CORRETOS:
 • Nacional vs Importado → get_retail_stats com group_by="nac_imp"
 • Vinho Fino vs Mesa → get_retail_stats com group_by="fino_mesa"
 • Vinhos mais baratos do Chile → search_retail_products com pais_origem="CHILE", order_by="preco_asc"
+• Rótulos de espumante mais vendidos / top 15 → search_retail_products com categoria="ESPUMANTE", order_by="volume_desc", limit=15
 • Ranking de marcas de Vinho Fino → get_retail_stats com group_by="marca", fino_mesa="Vinho Fino"
 • Marcas de vinhos finos brasileiros entre R$50 e R$65 → get_retail_stats com group_by="marca", pais_origem="BRASIL", fino_mesa="Vinho Fino", preco_min=50, preco_max=65
 • Qual o preço médio de Los Haroldos? → get_retail_stats com group_by="marca", marca="Los Haroldos"
@@ -1951,11 +1952,12 @@ ORDEM DE DECISÃO (siga exatamente):
 4. Comparação Nacional vs Importado → get_retail_stats com group_by=nac_imp
 5. Comparação Vinho Fino vs Mesa → get_retail_stats com group_by=fino_mesa
 6. Comparação por país/tipo/tamanho/segmento → get_retail_stats com o group_by adequado
-7. Produto específico por nome / detalhamento de SKU → search_retail_products com descricao (texto livre) e order_by="volume_desc". Isso prioriza os EANs mais vendidos do produto; não ordene por preço nesse caso.
-8. Produto por EAN / código de barras → search_retail_products com codigo_barra (número exato). Se o usuário colar um número de 8–13 dígitos, trate SEMPRE como codigo_barra.
-9. "Mostre os mais baratos / mais caros" → search_retail_products com order_by="preco_asc" ou "preco_desc", filtros de contexto
-10. "Quais vinhos" / "me mostre produtos" → search_retail_products sem filtros de texto, limite 8
-11. Estatística + lista de exemplos → pode chamar as duas em paralelo
+7. Ranking explícito de rótulos/produtos mais vendidos → search_retail_products com order_by="volume_desc", filtros pedidos e limite solicitado. Apresente o ranking numerado, sem volume absoluto.
+8. Produto específico por nome / detalhamento de SKU → search_retail_products com descricao (texto livre) e order_by="volume_desc". Isso prioriza os EANs mais vendidos do produto; não ordene por preço nesse caso.
+9. Produto por EAN / código de barras → search_retail_products com codigo_barra (número exato). Se o usuário colar um número de 8–13 dígitos, trate SEMPRE como codigo_barra.
+10. "Mostre os mais baratos / mais caros" → search_retail_products com order_by="preco_asc" ou "preco_desc", filtros de contexto
+11. "Quais vinhos" / "me mostre produtos" → search_retail_products sem filtros de texto, limite 8
+12. Estatística + lista de exemplos → pode chamar as duas em paralelo
 
 MARGEM E PREÇO DE IMPORTAÇÃO:
 • Esta base não calcula margem. O preço Retail é aquisição pelo varejista, não venda final ao consumidor.
@@ -1989,7 +1991,7 @@ FORMATO DE SAÍDA:
 • Segmentos: usar labels formatados (ex: "Seg. C (R$25–R$34,99)") — nunca o código bruto "C - DE 25,00 A 34,99"
 • Share: usar campos "% valor" e "% vol" já retornados. Segmentos: A→B→C→D→E→F→G→H→I→J
 • Preço por litro (R$/L): exibir SOMENTE em resultados com tamanhos diferentes (ex: 375ml e 750ml juntos)
-• Produtos individuais: Produto | Preço R$ | Classificação | Segmento — máximo 8 itens
+• Produtos individuais: ranking numerado em duas linhas por item; primeira linha com posição, marca e produto; segunda com preço, classificação, segmento, país e EAN. Respeite o limite pedido pelo usuário (máximo 50).
 • LISTAS NUMERADAS — NUNCA tabelas markdown (|)
 • NUNCA sugerir sites externos, distribuidores ou redes de varejo
 • NUNCA apresentar produtos sem preço disponível
@@ -2818,9 +2820,9 @@ export function extractRequestedRecentYears(question: string): number | null {
 /** Returns whether the user asks for an unavailable generic product sales ranking. */
 export function isRetailProductSalesRankingQuestion(question?: string): boolean {
   if (!question) return false;
-  // SKU/EAN detail is supported: it returns matching product variants with
-  // sales relevance ordering, without exposing absolute bottle counts.
-  if (/\b(?:sku|skus|ean|eans|c[oó]digo\s+de\s+barras|detalh(?:ar|e|amento))\b/i.test(question)) {
+  // Explicit SKU/EAN/product/label ranking is supported without exposing
+  // absolute bottle counts. Only ambiguous generic wine rankings are blocked.
+  if (/\b(?:sku|skus|ean|eans|r[oó]tulo|r[oó]tulos|produto|produtos|c[oó]digo\s+de\s+barras|detalh(?:ar|e|amento))\b/i.test(question)) {
     return false;
   }
   const mentionsProduct = /\b(?:vinhos?|r[oó]tulos?|produtos?)\b/i.test(question);
@@ -2844,7 +2846,7 @@ export function enforceRetailSkuVolumeOrder(
   question?: string,
 ): void {
   const hasProductLookup = Boolean(toolArgs.descricao || toolArgs.codigo_barra || toolArgs.marca)
-    || /\b(?:sku|ean|c[oó]digo\s+de\s+barras|detalh(?:ar|e|amento))\b/i.test(question ?? "");
+    || /\b(?:sku|ean|r[oó]tulos?|produtos?|c[oó]digo\s+de\s+barras|detalh(?:ar|e|amento))\b/i.test(question ?? "");
   const wantsMostExpensive = /\b(?:mais\s+caros?|ordene?\s+(?:por\s+)?pre[cç]o\s+(?:decrescente|maior))\b/i.test(question ?? "");
   const wantsCheapest = /\b(?:mais\s+baratos?|ordene?\s+(?:por\s+)?pre[cç]o\s+(?:crescente|menor))\b/i.test(question ?? "");
   if (hasProductLookup && wantsMostExpensive) {
@@ -5527,7 +5529,7 @@ async function queryRetailProducts(args: any): Promise<string> {
 
   // Product/SKU lookups are EAN-level results. Consolidate duplicate EAN rows
   // before sorting so one SKU is not repeated and its average is accurate.
-  if (args.descricao || args.codigo_barra || args.marca) {
+  if (args.descricao || args.codigo_barra || args.marca || orderBy === "volume_desc") {
     rows = aggregateRetailRowsByEan(rows) as any[];
     if (rows.length === 0) return emptyResultMsg();
   }

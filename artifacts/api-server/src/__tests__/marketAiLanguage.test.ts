@@ -1126,10 +1126,12 @@ describe("Mode 2 — buildSystemPromptRetail (Brasil Retail)", () => {
     expect(matchesRetailBrandName("Eugenio de Almeida", "Eugénio de Almeida")).toBe(true);
   });
 
-  it("blocks generic product sales rankings but allows SKU detail requests", () => {
+  it("blocks ambiguous generic wine rankings but allows explicit product and label rankings", () => {
     expect(isRetailProductSalesRankingQuestion("Quais são os vinhos mais vendidos entre R$30 e R$50?")).toBe(true);
     expect(isRetailProductSalesRankingQuestion("Quais as marcas mais vendidas entre R$30 e R$50?")).toBe(false);
     expect(isRetailProductSalesRankingQuestion("Detalhar os SKUs mais vendidos de vinhos rosés")).toBe(false);
+    expect(isRetailProductSalesRankingQuestion("Quais são os rótulos de espumantes mais vendidos? Qual o top 15?")).toBe(false);
+    expect(isRetailProductSalesRankingQuestion("Quais produtos são os mais vendidos?")).toBe(false);
   });
 
   it("scans Retail product pages for exact ranges, price ordering, and SKU sales relevance", () => {
@@ -1158,6 +1160,10 @@ describe("Mode 2 — buildSystemPromptRetail (Brasil Retail)", () => {
       "7890000000003",
       "7890000000001",
     ]);
+
+    const rankingArgs: Record<string, unknown> = { categoria: "ESPUMANTE", limit: 15 };
+    enforceRetailSkuVolumeOrder(rankingArgs, "Quais são os rótulos de espumantes mais vendidos? Qual o top 15?");
+    expect(rankingArgs.order_by).toBe("volume_desc");
   });
 
   it("consolidates duplicate EAN rows before ranking and calculates weighted average price", () => {
@@ -1246,11 +1252,13 @@ describe("Mode 2 — buildSystemPromptRetail (Brasil Retail)", () => {
     expect(buildSystemPromptRetail("pt")).toContain('descricao="Vitis", fabricante="Casa Perini"');
   });
 
-  it("prioritizes EANs by sales relevance when detailing a SKU, without exposing product sales", () => {
+  it("allows ordinal product rankings while keeping absolute product sales private", () => {
     const prompt = buildSystemPromptRetail("pt");
     expect(prompt).toContain('order_by="volume_desc"');
-    expect(prompt).toContain("priorizar EANs por relevância de vendas");
-    expect(prompt).toContain("não exponha a posição nem o volume absoluto de cada EAN");
+    expect(prompt).toContain("ranking explicitamente solicitado de rótulos/produtos");
+    expect(prompt).toContain("posição ordinal");
+    expect(prompt).toContain("nunca exponha a quantidade absoluta de cada EAN");
+    expect(prompt).toContain("ranking numerado em duas linhas por item");
     expect(prompt).not.toContain("NÃO oferece ranking de vendas por produto individual");
   });
 });
