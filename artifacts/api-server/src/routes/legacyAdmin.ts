@@ -2,7 +2,8 @@ import { Router, type Request, type Response } from "express";
 import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import { z } from "zod";
 import { requireAdminPermission, resolveUserId } from "../lib/planCheck.js";
-import { brevoSyncJob } from "../jobs/brevoSync.js";
+import { enqueueArtifact } from "../lib/artifactQueue.js";
+import { ARTIFACT_JOB_TYPES } from "../lib/queueHandlers.js";
 
 const router = Router();
 const db = createClient(
@@ -98,10 +99,14 @@ router.get("/admin/dashboard/credits/daily", async (req, res) => {
 router.post("/admin/dashboard/brevo-sync", async (req, res) => {
   if (!(await gate(req, res, "admin.dashboard"))) return;
   try {
-    const result = await brevoSyncJob();
-    res.json({ ok: true, synced: result.synced, processId: result.processId });
+    const job = await enqueueArtifact({
+      type: ARTIFACT_JOB_TYPES.brevoSync,
+      payload: { source: "legacy-admin" },
+      idempotencyKey: `manual:${ARTIFACT_JOB_TYPES.brevoSync}:legacy:${Date.now()}`,
+    });
+    res.status(202).json({ ok: true, queued: true, jobId: job.id });
   } catch (e: any) {
-    res.status(e?.message?.includes("BREVO_API_KEY") ? 500 : 502).json({ error: "Falha na sincronização", detail: e?.message });
+    res.status(503).json({ error: "Falha ao agendar sincronização", detail: e?.message });
   }
 });
 

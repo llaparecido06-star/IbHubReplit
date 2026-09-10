@@ -1,0 +1,86 @@
+import type { ArtifactHandler, ArtifactJob } from "./artifactQueue.js";
+import { dailyUnlockJob } from "../jobs/dailyUnlock.js";
+import { welcomeEmailSweepJob } from "../jobs/welcomeEmailSweep.js";
+import { weeklyDigestJob } from "../jobs/weeklyDigest.js";
+import { brevoSyncJob } from "../jobs/brevoSync.js";
+import { marketAiConversationAuditJob } from "../jobs/marketAiConversationAudit.js";
+import { handleExpoPushUser, handleExpoPushBroadcast, handleExpoReceiptCheck } from "./pushUtils.js";
+import { handleWebPushUser } from "./webPushUtils.js";
+import { EMAIL_JOB_TYPES, handleTransactionalEmail } from "./emailQueue.js";
+
+export const ARTIFACT_JOB_TYPES = {
+  dailyUnlock: "dailyUnlockJob",
+  welcomeEmailSweep: "welcomeEmailSweepJob",
+  weeklyDigest: "weeklyDigestJob",
+  brevoSync: "brevoSyncJob",
+  marketAiAudit: "marketAiConversationAuditJob",
+  expoPushUser: "expoPushUser",
+  expoPushBroadcast: "expoPushBroadcast",
+  expoReceiptCheck: "expoReceiptCheck",
+  webPushUser: "webPushUser",
+  transactionalEmail: EMAIL_JOB_TYPES.transactional,
+} as const;
+
+/** The queue payload is deliberately small; the jobs remain the source of truth. */
+export const artifactHandlers: Record<string, ArtifactHandler> = {
+  [ARTIFACT_JOB_TYPES.dailyUnlock]: async () => { await dailyUnlockJob(); },
+  [ARTIFACT_JOB_TYPES.welcomeEmailSweep]: async () => { await welcomeEmailSweepJob(); },
+  [ARTIFACT_JOB_TYPES.weeklyDigest]: async (job: ArtifactJob) => {
+    const payload = job.payload as { scheduleWindow?: unknown };
+    await weeklyDigestJob(typeof payload.scheduleWindow === "string" ? payload.scheduleWindow : undefined);
+  },
+  [ARTIFACT_JOB_TYPES.brevoSync]: async () => { await brevoSyncJob(); },
+  [ARTIFACT_JOB_TYPES.marketAiAudit]: async (job: ArtifactJob) => {
+    const payload = job.payload as { hours?: unknown };
+    const hours = typeof payload.hours === "number" && Number.isFinite(payload.hours)
+      ? payload.hours
+      : 12;
+    await marketAiConversationAuditJob(hours);
+  },
+  [ARTIFACT_JOB_TYPES.expoPushUser]: handleExpoPushUser,
+  [ARTIFACT_JOB_TYPES.expoPushBroadcast]: handleExpoPushBroadcast,
+  [ARTIFACT_JOB_TYPES.expoReceiptCheck]: handleExpoReceiptCheck,
+  [ARTIFACT_JOB_TYPES.webPushUser]: handleWebPushUser,
+  [ARTIFACT_JOB_TYPES.transactionalEmail]: handleTransactionalEmail,
+};
+
+// Named export kept explicit for callers that want to pass the registry
+// directly to runArtifactWorker.
+export const queueHandlers = artifactHandlers;
+
+/**
+ * Return an idempotency key for a UTC schedule window.  The cron expressions
+ * are UTC expressions (their BRT times are documented at the call sites), so
+ * this remains stable regardless of the host's local timezone.
+ */
+export function getScheduleIdempotencyKey(
+  jobType: string,
+  now: Date = new Date(),
+  scheduleWindow?: string,
+): string {
+  if (jobType === ARTIFACT_JOB_TYPES.weeklyDigest && scheduleWindow) {
+    return `schedule:${jobType}:${scheduleWindow}`;
+  }
+  const time = now.getTime();
+  let windowMs: number;
+  switch (jobType) {
+    case ARTIFACT_JOB_TYPES.welcomeEmailSweep:
+      windowMs = 10 * 60 * 1000;
+      break;
+    case ARTIFACT_JOB_TYPES.marketAiAudit:
+      windowMs = 60 * 60 * 1000;
+      break;
+    case ARTIFACT_JOB_TYPES.weeklyDigest: {
+      const weekStart = new Date(Date.UTC(
+        now.getUTCFullYear(),
+        now.getUTCMonth(),
+        now.getUTCDate() - ((now.getUTCDay() + 6) % 7),
+      ));
+      return `schedule:${jobType}:${weekStart.toISOString()}`;
+    }
+    default:
+      windowMs = 24 * 60 * 60 * 1000;
+  }
+  const windowStart = new Date(Math.floor(time / windowMs) * windowMs);
+  return `schedule:${jobType}:${windowStart.toISOString()}`;
+}

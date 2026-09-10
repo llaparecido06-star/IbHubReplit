@@ -1,12 +1,10 @@
 import app from "./app";
+import type { Server } from "node:http";
+import type { ScheduledTask } from "node-cron";
 import { logger } from "./lib/logger";
 import cron from "node-cron";
-import { dailyUnlockJob } from "./jobs/dailyUnlock.js";
-import { welcomeEmailSweepJob } from "./jobs/welcomeEmailSweep.js";
-import { weeklyDigestJob } from "./jobs/weeklyDigest.js";
-import { brevoSyncJob } from "./jobs/brevoSync.js";
-import { marketAiConversationAuditJob } from "./jobs/marketAiConversationAudit.js";
-import { runWithDistributedLease } from "./lib/distributedLease.js";
+import { enqueueArtifact, runArtifactWorker } from "./lib/artifactQueue.js";
+import { artifactHandlers, ARTIFACT_JOB_TYPES, getScheduleIdempotencyKey } from "./lib/queueHandlers.js";
 
 const rawPort = process.env["PORT"];
 
@@ -22,71 +20,106 @@ if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
 }
 
-app.listen(port, (err) => {
-  if (err) {
-    logger.error({ err }, "Error listening on port");
-    process.exit(1);
-  }
+const server: Server = app.listen(port, () => {
 
   logger.info({ port }, "Server listening");
 
-  // Schedule daily unlock job at 08:00 BRT (UTC-3 = 11:00 UTC)
-  cron.schedule("0 11 * * *", async () => {
-    logger.info("Running dailyUnlockJob (scheduled)");
-    try {
-      await runWithDistributedLease("dailyUnlockJob", dailyUnlockJob);
-    } catch (e) {
-      logger.error({ err: e }, "dailyUnlockJob failed");
-    }
+  const workerAbort = new AbortController();
+  const scheduledTasks: ScheduledTask[] = [];
+  let workerPromise: Promise<void> | undefined;
+  let shuttingDown = false;
+  workerPromise = runArtifactWorker({
+    concurrency: 2,
+    pollMs: 10_000,
+    leaseSeconds: 15 * 60,
+    handlers: artifactHandlers,
+    signal: workerAbort.signal,
+  }).catch((err) => {
+    if (!workerAbort.signal.aborted) logger.error({ err }, "artifact queue worker stopped unexpectedly");
   });
+
+  const enqueueScheduled = (
+    jobType: string,
+    payload: unknown = {},
+    now = new Date(),
+  ): Promise<unknown> => {
+    const scheduleWindow = jobType === ARTIFACT_JOB_TYPES.weeklyDigest
+      ? new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - ((now.getUTCDay() + 6) % 7))).toISOString()
+      : undefined;
+    const idempotencyKey = getScheduleIdempotencyKey(jobType, now, scheduleWindow);
+    return (async () => {
+      let lastError: unknown;
+      for (let attempt = 1; attempt <= 10; attempt++) {
+        try {
+          return await enqueueArtifact({
+            type: jobType,
+            payload: scheduleWindow ? { ...((payload ?? {}) as object), scheduleWindow } : payload,
+            idempotencyKey,
+          });
+        } catch (err) {
+          lastError = err;
+          logger.error({ err, jobType, idempotencyKey, attempt }, "scheduled artifact enqueue attempt failed");
+          if (attempt < 10) {
+            await new Promise(resolve => setTimeout(resolve, Math.min(30_000, 1_000 * 2 ** (attempt - 1))));
+          }
+        }
+      }
+      throw lastError;
+    })();
+  };
+
+  const schedule = (jobType: string, payload?: unknown) => {
+    void enqueueScheduled(jobType, payload).catch((err) => {
+      logger.fatal({ err, jobType }, "scheduled artifact could not be persisted after retries");
+    });
+  };
+
+  // Schedule daily unlock job at 08:00 BRT (UTC-3 = 11:00 UTC)
+  scheduledTasks.push(cron.schedule("0 11 * * *", () => schedule(ARTIFACT_JOB_TYPES.dailyUnlock), { timezone: "UTC" }));
 
   logger.info("Daily unlock cron scheduled at 08:00 BRT (11:00 UTC)");
 
   // Welcome-email sweep: every 10 minutes, catch any user whose Supabase
   // Auth confirmation hasn't been welcomed yet.
-  cron.schedule("*/10 * * * *", async () => {
-    logger.info("Running welcomeEmailSweepJob (scheduled)");
-    try {
-      await runWithDistributedLease("welcomeEmailSweepJob", welcomeEmailSweepJob);
-    } catch (e) {
-      logger.error({ err: e }, "welcomeEmailSweepJob failed");
-    }
-  });
+  scheduledTasks.push(cron.schedule("*/10 * * * *", () => schedule(ARTIFACT_JOB_TYPES.welcomeEmailSweep), { timezone: "UTC" }));
 
   logger.info("Welcome email sweep cron scheduled every 10 minutes");
 
   // Weekly digest: Mondays at 09:00 BRT (UTC-3 = 12:00 UTC)
-  cron.schedule("0 12 * * 1", async () => {
-    logger.info("Running weeklyDigestJob (scheduled)");
-    try {
-      await runWithDistributedLease("weeklyDigestJob", weeklyDigestJob);
-    } catch (e) {
-      logger.error({ err: e }, "weeklyDigestJob failed");
-    }
-  });
+  scheduledTasks.push(cron.schedule("0 12 * * 1", () => schedule(ARTIFACT_JOB_TYPES.weeklyDigest), { timezone: "UTC" }));
 
   logger.info("Weekly digest cron scheduled for Mondays at 09:00 BRT (12:00 UTC)");
 
   // Brevo contact sync: daily at 03:00 BRT (UTC-3 = 06:00 UTC)
-  cron.schedule("0 6 * * *", async () => {
-    logger.info("Running brevoSyncJob (scheduled)");
-    try {
-      await runWithDistributedLease("brevoSyncJob", brevoSyncJob);
-    } catch (e) {
-      logger.error({ err: e }, "brevoSyncJob failed");
-    }
-  });
+  scheduledTasks.push(cron.schedule("0 6 * * *", () => schedule(ARTIFACT_JOB_TYPES.brevoSync), { timezone: "UTC" }));
 
   logger.info("Brevo sync cron scheduled daily at 03:00 BRT (06:00 UTC)");
 
-  cron.schedule("17 * * * *", async () => {
-    try {
-      await runWithDistributedLease("marketAiConversationAuditJob", marketAiConversationAuditJob);
-    } catch (e) {
-      logger.error({ err: e }, "marketAiConversationAuditJob failed");
-    }
-  });
-  void runWithDistributedLease("marketAiConversationAuditJob", marketAiConversationAuditJob)
-    .catch(e => logger.error({ err: e }, "initial marketAiConversationAuditJob failed"));
+  scheduledTasks.push(cron.schedule("17 * * * *", () => schedule(ARTIFACT_JOB_TYPES.marketAiAudit, { hours: 12 }), { timezone: "UTC" }));
+  schedule(ARTIFACT_JOB_TYPES.marketAiAudit, { hours: 12 });
   logger.info("Market AI conversation audit scheduled hourly");
+
+  const shutdown = async () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    logger.info("Shutting down API server");
+    for (const task of scheduledTasks) task.stop();
+    workerAbort.abort();
+    const closePromise = new Promise<void>((resolve) => server.close(() => resolve()));
+    let timeoutHandle: NodeJS.Timeout | undefined;
+    const timeout = new Promise<"timeout">((resolve) => {
+      timeoutHandle = setTimeout(() => resolve("timeout"), 10_000);
+    });
+    const result = await Promise.race([
+      Promise.all([workerPromise ?? Promise.resolve(), closePromise]).then(() => "done" as const),
+      timeout,
+    ]);
+    if (timeoutHandle) clearTimeout(timeoutHandle);
+    if (result === "timeout") {
+      logger.error("API shutdown timed out");
+      process.exit(1);
+    }
+  };
+  process.once("SIGTERM", () => { void shutdown(); });
+  process.once("SIGINT", () => { void shutdown(); });
 });

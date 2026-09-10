@@ -1,9 +1,9 @@
 import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import { config } from "../lib/config.js";
 import { logger } from "../lib/logger.js";
-import { getBrevoClient, BREVO_SENDER, upsertBrevoContact } from "../lib/brevo.js";
 import { buildWeeklyDigestHtml, type DigestOpportunity, type DigestPost } from "../lib/emailTemplates.js";
 import { buildUnsubscribeUrl } from "../lib/emailUnsubscribe.js";
+import { enqueueTransactionalEmail } from "../lib/emailQueue.js";
 
 function getSupabaseAdmin() {
   return createClient(config.EXPO_PUBLIC_SUPABASE_URL, config.SUPABASE_SERVICE_ROLE_KEY, {
@@ -28,20 +28,22 @@ const SEND_CHUNK = 10;
  * opportunities. Sent to every user with notif_email = true (opt-out model),
  * with an unsubscribe link in every email.
  */
-export async function weeklyDigestJob(): Promise<void> {
-  if (!config.BREVO_API_KEY) {
-    logger.warn("weeklyDigestJob: BREVO_API_KEY not set, skipping");
-    return;
-  }
-
+export async function weeklyDigestJob(scheduleWindow?: string): Promise<void> {
   const supabaseAdmin = getSupabaseAdmin();
-  const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+  const requestedWindow = scheduleWindow ? new Date(scheduleWindow) : new Date();
+  if (Number.isNaN(requestedWindow.getTime())) throw new Error(`Invalid weekly digest schedule window: ${scheduleWindow}`);
+  const weekStart = new Date(Date.UTC(
+    requestedWindow.getUTCFullYear(),
+    requestedWindow.getUTCMonth(),
+    requestedWindow.getUTCDate() - ((requestedWindow.getUTCDay() + 6) % 7),
+  ));
+  const since = new Date(weekStart.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
   const nowIso = new Date().toISOString();
 
   const { data: recipients, error: recipientsErr } = await supabaseAdmin.rpc("get_digest_recipients");
   if (recipientsErr) {
     logger.error({ err: recipientsErr }, "weeklyDigestJob: failed to fetch recipients");
-    return;
+    throw recipientsErr;
   }
 
   const rows = (recipients ?? []) as DigestRecipientRow[];
@@ -76,6 +78,8 @@ export async function weeklyDigestJob(): Promise<void> {
       .order("start_date", { ascending: true })
       .limit(5),
   ]);
+  const sourceErrors = [trendingRes.error, newMembersRes.error, jobsRes.error, eventsRes.error].filter(Boolean);
+  if (sourceErrors.length) throw new AggregateError(sourceErrors, "weeklyDigestJob: failed to load digest data");
 
   const trendingPosts: DigestPost[] = (trendingRes.data ?? []).map((p) => ({
     content: p.content ?? "",
@@ -103,6 +107,8 @@ export async function weeklyDigestJob(): Promise<void> {
     supabaseAdmin.from("likes").select("post_id, created_at").gte("created_at", since),
     supabaseAdmin.from("comments").select("post_id, created_at").gte("created_at", since),
   ]);
+  const aggregateErrors = [connectionsRes.error, likesRes.error, commentsRes.error].filter(Boolean);
+  if (aggregateErrors.length) throw new AggregateError(aggregateErrors, "weeklyDigestJob: failed to load user activity");
 
   const connectionsCountByUser = new Map<string, number>();
   for (const c of connectionsRes.data ?? []) {
@@ -116,7 +122,8 @@ export async function weeklyDigestJob(): Promise<void> {
 
   const postOwnerById = new Map<string, string>();
   if (allPostIds.length > 0) {
-    const { data: postsData } = await supabaseAdmin.from("posts").select("id, user_id").in("id", allPostIds);
+    const { data: postsData, error: postsErr } = await supabaseAdmin.from("posts").select("id, user_id").in("id", allPostIds);
+    if (postsErr) throw postsErr;
     for (const p of postsData ?? []) {
       if (p.id && p.user_id) postOwnerById.set(p.id, p.user_id);
     }
@@ -138,15 +145,13 @@ export async function weeklyDigestJob(): Promise<void> {
 
   let sent = 0;
   let failed = 0;
+  const enqueueErrors: unknown[] = [];
 
   for (let i = 0; i < rows.length; i += SEND_CHUNK) {
     const batch = rows.slice(i, i + SEND_CHUNK);
     const results = await Promise.allSettled(
       batch.map(async (row) => {
         if (!row.email) return;
-
-        const brevo = getBrevoClient();
-        if (!brevo) throw new Error("Brevo client unavailable");
 
         const html = buildWeeklyDigestHtml({
           name: row.full_name ?? row.username ?? "membro da ibhub",
@@ -162,28 +167,23 @@ export async function weeklyDigestJob(): Promise<void> {
           unsubscribeUrl: buildUnsubscribeUrl(row.id),
         });
 
-        await brevo.transactionalEmails.sendTransacEmail({
-          sender: BREVO_SENDER,
-          to: [{ email: row.email, name: row.full_name ?? row.email }],
+        await enqueueTransactionalEmail({
+          kind: "weeklyDigest",
+          email: row.email,
+          name: row.full_name ?? row.email,
           subject: "Seu resumo semanal na ibhub",
-          htmlContent: html,
-        });
-
-        if (!row.brevo_contact_synced_at) {
-          const synced = await upsertBrevoContact({
-            email: row.email,
-            fullName: row.full_name,
-            username: row.username,
-            plan: row.plan,
-            signupDate: row.created_at,
-          });
-          if (synced) {
-            await supabaseAdmin
-              .from("profiles")
-              .update({ brevo_contact_synced_at: new Date().toISOString() })
-              .eq("id", row.id);
-          }
-        }
+          html,
+          ...(!row.brevo_contact_synced_at ? {
+            contact: {
+              email: row.email,
+              fullName: row.full_name,
+              username: row.username,
+              plan: row.plan,
+              signupDate: row.created_at,
+            },
+            contactProfileId: row.id,
+          } : {}),
+        }, `weeklyDigest:${since.slice(0, 10)}:${row.id}`);
       }),
     );
 
@@ -191,10 +191,12 @@ export async function weeklyDigestJob(): Promise<void> {
       if (r.status === "fulfilled") sent++;
       else {
         failed++;
+        enqueueErrors.push(r.reason);
         logger.error({ err: r.reason }, "weeklyDigestJob: failed to send digest to a recipient");
       }
     }
   }
 
   logger.info({ sent, failed }, "weeklyDigestJob: done");
+  if (failed > 0) throw new AggregateError(enqueueErrors, `weeklyDigestJob: failed to enqueue ${failed} recipient email(s)`);
 }

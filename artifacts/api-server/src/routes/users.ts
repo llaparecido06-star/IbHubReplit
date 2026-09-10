@@ -1,6 +1,7 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import { sendPushToUser } from "../lib/pushUtils.js";
+import { logger } from "../lib/logger.js";
 
 const router: IRouter = Router();
 
@@ -513,7 +514,7 @@ router.post("/posts/:postId/poll/vote", async (req: Request, res: Response): Pro
         title: "Novo voto na sua enquete",
         body: `${voterName} votou em "${chosenOptionText}"`,
         data: { type: "poll_vote", postId, deepLink: `/post/${postId}` },
-      });
+      }).catch((err) => logger.error({ err, userId: recipientUserId }, "users: failed to enqueue push"));
     }
   }
 

@@ -2,6 +2,7 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import { resolveUserId } from "../lib/planCheck.js";
 import { sendPushToUser } from "../lib/pushUtils.js";
+import { logger } from "../lib/logger.js";
 import { applyPlanChangeToAllCredits } from "../lib/creditUtils.js";
 import OpenAI from "openai";
 import { PROVIDER_TIMEOUTS_MS } from "../lib/providerTimeouts.js";
@@ -140,7 +141,7 @@ async function legacyGetOrCreateCredits(userId: string): Promise<{
         title: "✨ Créditos de IA renovados!",
         body: `Você tem ${total} crédito${total === 1 ? "" : "s"} disponíve${total === 1 ? "l" : "is"} este mês na busca inteligente de vinhos.`,
         data: { type: "credits_renewed", deepLink: "/(tabs)/mercado" },
-      });
+      }).catch((err) => logger.error({ err, userId }, "wine import: failed to enqueue push"));
     }
 
     return { credits_remaining: newRemaining, credits_total: total, period_start: period };

@@ -3,12 +3,14 @@ import { type User } from "@supabase/supabase-js";
 import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import { z } from "zod";
 import { broadcastPushToAllUsers, sendPushToUser } from "../lib/pushUtils.js";
-import { brevoSyncJob } from "../jobs/brevoSync.js";
+import { enqueueArtifact } from "../lib/artifactQueue.js";
+import { ARTIFACT_JOB_TYPES } from "../lib/queueHandlers.js";
 import { MARKET_AI_GLOBAL_FLAG } from "../lib/marketAiAccess.js";
 import { upsertEventRegistrationContact } from "../lib/brevo.js";
 import { requireAdminPermission } from "../lib/planCheck.js";
 import { getOrCreateIaCredits } from "../lib/creditUtils.js";
 import { providerTimeoutSignal } from "../lib/providerTimeouts.js";
+import { logger } from "../lib/logger.js";
 
 // ─── Zod schemas ─────────────────────────────────────────────────────────────
 
@@ -1346,7 +1348,7 @@ router.put("/admin/presentations/:id/published", async (req: Request, res: Respo
         presentationId,
         deepLink: "/(tabs)/mercado",
       },
-    });
+    }).catch((err) => logger.error({ err }, "admin: failed to enqueue broadcast push"));
   }
 
   res.json({ ok: true, published });
@@ -1417,7 +1419,7 @@ router.post("/admin/users/:id/credits", async (req: Request, res: Response): Pro
       title: "🎁 Créditos de IA adicionados!",
       body: `+${amount} crédito${amount === 1 ? "" : "s"} de busca IA adicionado${amount === 1 ? "" : "s"} à sua conta. Total disponível: ${credits_remaining}.`,
       data: { type: "credits_granted", deepLink: "/(tabs)/mercado" },
-    });
+    }).catch((err) => logger.error({ err, userId: targetId }, "admin: failed to enqueue credit push"));
   }
 
   res.json({ ok: true, credits_remaining, credits_total });
@@ -1485,7 +1487,7 @@ router.post("/admin/users/:id/reveal-credits", async (req: Request, res: Respons
       title: "🎁 Consultas especiais adicionadas!",
       body: `+${amount} consulta${amount === 1 ? "" : "s"} especial${amount === 1 ? "" : "is"} adicionada${amount === 1 ? "" : "s"} à sua conta.`,
       data: { type: "credits_granted", deepLink: "/(tabs)/mercado" },
-    });
+    }).catch((err) => logger.error({ err, userId: targetId }, "admin: failed to enqueue credit push"));
   }
 
   res.json({ ok: true, credits_remaining, credits_total });
@@ -1861,7 +1863,7 @@ router.post("/admin/users/:id/ia-credits", async (req: Request, res: Response): 
       title: "🧠 Créditos IA de Mercado adicionados!",
       body: `+${amount} crédito${amount === 1 ? "" : "s"} IA adicionado${amount === 1 ? "" : "s"}. Total disponível: ${credits_remaining}.`,
       data: { type: "credits_granted", deepLink: "/(tabs)/market-ai" },
-    });
+    }).catch((err) => logger.error({ err, userId: targetId }, "admin: failed to enqueue credit push"));
   }
 
   res.json({ ok: true, credits_remaining, credits_total });
@@ -2016,11 +2018,14 @@ router.post("/admin/brevo-sync", async (req: Request, res: Response) => {
   if (!adminId) return;
 
   try {
-    const result = await brevoSyncJob();
-    res.json({ ok: true, synced: result.synced, processId: result.processId });
+    const job = await enqueueArtifact({
+      type: ARTIFACT_JOB_TYPES.brevoSync,
+      payload: { requestedBy: adminId, source: "admin" },
+      idempotencyKey: `manual:${ARTIFACT_JOB_TYPES.brevoSync}:${adminId}:${Date.now()}`,
+    });
+    res.status(202).json({ ok: true, queued: true, jobId: job.id });
   } catch (e: any) {
-    const isConfig = e?.message?.includes("BREVO_API_KEY");
-    res.status(isConfig ? 500 : 502).json({ error: "Falha na sincronização", detail: e?.message });
+    res.status(503).json({ error: "Falha ao agendar sincronização", detail: e?.message });
   }
 });
 

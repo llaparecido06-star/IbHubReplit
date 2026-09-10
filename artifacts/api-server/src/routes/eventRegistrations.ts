@@ -3,7 +3,6 @@ import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import { z } from "zod";
 import { logger } from "../lib/logger.js";
 import { config } from "../lib/config.js";
-import { getBrevoClient, upsertEventRegistrationContact } from "../lib/brevo.js";
 import { escapeHtml } from "../lib/emailTemplates.js";
 
 const router = Router();
@@ -12,9 +11,6 @@ const supabase = createClient(config.EXPO_PUBLIC_SUPABASE_URL, config.SUPABASE_S
   auth: { autoRefreshToken: false, persistSession: false },
 });
 
-// This landing page has its own event-specific branding, distinct from the
-// shared BREVO_SENDER used for ibhub product emails (welcome/digest).
-const EVENT_SENDER = { name: "ibhub | IDEAL.BI", email: "contato@ibhub.com.br" };
 const EVENT_SLUG = "ibhub-lancamento-outubro-2026";
 
 const registrationSchema = z.object({
@@ -38,23 +34,22 @@ router.post("/event-registrations", async (req, res) => {
 
     const { name, email, whatsapp, company } = parsed.data;
 
-    let { data, error: dbError } = await supabase
-      .from("event_registrations")
-      .insert({ name, email, whatsapp, company: company || null, event_slug: EVENT_SLUG })
-      .select("id")
-      .single();
-
-    // Compatibilidade durante o intervalo entre a publicação da API e a
-    // aplicação da migração que separa inscrições por evento.
-    if (dbError?.code === "PGRST204" && dbError.message?.includes("event_slug")) {
-      const legacyInsert = await supabase
-        .from("event_registrations")
-        .insert({ name, email, whatsapp, company: company || null })
-        .select("id")
-        .single();
-      data = legacyInsert.data;
-      dbError = legacyInsert.error;
-    }
+    const { data, error: dbError } = await supabase.rpc("create_event_registration_with_email", {
+      p_name: name,
+      p_email: email,
+      p_whatsapp: whatsapp,
+      p_company: company || null,
+      p_event_slug: EVENT_SLUG,
+      p_email_payload: {
+        kind: "eventRegistration",
+        registrationId: "",
+        email,
+        name,
+        subject: "Inscrição confirmada — Lançamento oficial do IBHub",
+        html: buildConfirmationEmail(name),
+        contact: { email, fullName: name },
+      },
+    });
 
     if (dbError) {
       if (dbError.code === "23505") {
@@ -70,38 +65,6 @@ router.post("/event-registrations", async (req, res) => {
       logger.error("Event registration insert returned no row");
       res.status(500).json({ error: "DB_ERROR" });
       return;
-    }
-
-    const brevoSynced = await upsertEventRegistrationContact({ email, fullName: name });
-    if (brevoSynced) {
-      await supabase
-        .from("event_registrations")
-        .update({ brevo_synced_at: new Date().toISOString() })
-        .eq("id", data.id);
-    }
-
-    const brevo = getBrevoClient();
-    if (brevo) {
-      try {
-        await brevo.transactionalEmails.sendTransacEmail({
-          sender: EVENT_SENDER,
-          to: [{ email, name }],
-          subject: "Inscrição confirmada — Lançamento oficial do IBHub",
-          htmlContent: buildConfirmationEmail(name),
-        });
-        await supabase
-          .from("event_registrations")
-          .update({ confirmation_email_sent_at: new Date().toISOString() })
-          .eq("id", data.id);
-        logger.info({ email }, "Confirmation email sent via Brevo");
-      } catch (emailErr) {
-        const e = emailErr as Record<string, unknown>;
-        logger.error({
-          brevoStatus:  e.statusCode,
-          brevoBody:    e.body,
-          brevoMessage: e.message ?? String(emailErr),
-        }, "Failed to send confirmation email via Brevo");
-      }
     }
 
     res.status(201).json({ success: true, id: data.id });

@@ -2,6 +2,7 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import { resolveUserId, requirePlanFeature, requireAnyPlanFeature, requireAdmin } from "../lib/planCheck.js";
 import { broadcastPushToAllUsers } from "../lib/pushUtils.js";
+import { logger } from "../lib/logger.js";
 
 const router: IRouter = Router();
 
@@ -213,7 +214,7 @@ router.post("/market/posts", async (req: Request, res: Response): Promise<void> 
 
   // Fire-and-forget: notify all users about the new market post
   const previewBody = (data as any).content?.slice(0, 100) ?? "Novo conteúdo disponível";
-  broadcastPushToAllUsers({
+  void broadcastPushToAllUsers({
     title: "📡 Novo post Ideal.BI",
     body: previewBody,
     data: {
@@ -222,7 +223,7 @@ router.post("/market/posts", async (req: Request, res: Response): Promise<void> 
       deepLink: "/(tabs)/mercado",
     },
     excludeUserId: userId,
-  });
+  }).catch((err) => logger.error({ err, userId }, "market: failed to enqueue broadcast push"));
 
   res.status(201).json({ post: data });
 });

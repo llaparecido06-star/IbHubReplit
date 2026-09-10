@@ -77,3 +77,4 @@
 - [Baseline Supabase e ACLs](supabase-baseline-acls.md) — normalize grants da aplicação; não tente alterar default privileges do papel interno supabase_admin.
 - [Política de timeouts da API](api-timeout-policy.md) — toda chamada externa precisa de prazo por classe; preserve budgets longos para jobs, IA e uploads.
 - [Locks de jobs agendados](scheduled-job-leases.md) — crons em múltiplas instâncias exigem lease atômica, heartbeat e liberação condicionada ao proprietário.
+- [Fila persistente da API](persistent-api-queue.md) — use outbox transacional para eventos; entregas externas são at-least-once, com idempotência, lease, retry e dead-letter.

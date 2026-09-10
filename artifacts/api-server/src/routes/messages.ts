@@ -237,13 +237,14 @@ router.post("/messages/send", validateBody(SendMessageSchema), async (req: Reque
                 conversationId: conversation_id,
                 deepLink: `/mensagens/${conversation_id}`,
               },
+              idempotencyKey: `message:${conversation_id}:${data.id}:expo:${userId}`,
             }),
             sendWebPushToUser(userId, {
               title: senderName,
               body: preview,
               url: `/app/mensagens/${conversation_id}`,
               tag: `dm-${conversation_id}`,
-            }),
+            }, `message:${conversation_id}:${data.id}:web:${userId}`),
           ]),
         );
 
@@ -326,13 +327,14 @@ router.post("/messages/send", validateBody(SendMessageSchema), async (req: Reque
                 conversationId: conversation_id,
                 deepLink: `/group-chat/${conversation_id}`,
               },
+              idempotencyKey: `message:${conversation_id}:${data.id}:expo:${userId}`,
             }),
             sendWebPushToUser(userId, {
               title: `${senderName} em ${groupName}`,
               body: preview,
               url: `/app/grupo-chat/${conversation_id}`,
               tag: `group-${conversation_id}`,
-            }),
+            }, `message:${conversation_id}:${data.id}:web:${userId}`),
           ]),
         );
 

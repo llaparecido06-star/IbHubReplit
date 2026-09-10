@@ -1,7 +1,6 @@
 import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import { config } from "../lib/config.js";
 import { logger } from "../lib/logger.js";
-import { getBrevoClient, BREVO_SENDER, upsertBrevoContact } from "../lib/brevo.js";
 import { buildWelcomeEmailHtml } from "../lib/emailTemplates.js";
 
 function getSupabaseAdmin() {
@@ -30,17 +29,13 @@ interface WelcomePendingRow {
  * reverted so the next sweep retries.
  */
 export async function welcomeEmailSweepJob(): Promise<void> {
-  if (!config.BREVO_API_KEY) {
-    return;
-  }
-
   const supabaseAdmin = getSupabaseAdmin();
 
   const { data: pending, error } = await supabaseAdmin.rpc("get_welcome_pending", { p_limit: 100 });
 
   if (error) {
     logger.error({ err: error }, "welcomeEmailSweepJob: failed to fetch pending users");
-    return;
+    throw error;
   }
 
   const rows = (pending ?? []) as WelcomePendingRow[];
@@ -50,58 +45,44 @@ export async function welcomeEmailSweepJob(): Promise<void> {
 
   let sent = 0;
   let failed = 0;
+  const enqueueErrors: unknown[] = [];
 
   for (const row of rows) {
     if (!row.email) continue;
 
-    // Atomic claim: only proceed if we're the one flipping it from NULL.
-    const { data: claimed, error: claimErr } = await supabaseAdmin
-      .from("profiles")
-      .update({ welcome_email_sent_at: new Date().toISOString() })
-      .eq("id", row.id)
-      .is("welcome_email_sent_at", null)
-      .select("id")
-      .maybeSingle();
-
-    if (claimErr || !claimed) continue;
-
-    try {
-      const brevo = getBrevoClient();
-      if (!brevo) throw new Error("Brevo client unavailable");
-
-      await brevo.transactionalEmails.sendTransacEmail({
-        sender: BREVO_SENDER,
-        to: [{ email: row.email, name: row.full_name ?? row.email }],
-        subject: "Bem-vindo(a) à ibhub!",
-        htmlContent: buildWelcomeEmailHtml({ name: row.full_name ?? row.username ?? "membro da ibhub" }),
-      });
-
-      sent++;
-
-      const synced = await upsertBrevoContact({
+    const { data: claimed, error: claimErr } = await supabaseAdmin.rpc("claim_welcome_email", {
+      p_profile_id: row.id,
+      p_email_payload: {
+        kind: "welcome",
         email: row.email,
-        fullName: row.full_name,
-        username: row.username,
-        plan: row.plan,
-        signupDate: row.created_at,
-      });
-      if (synced) {
-        await supabaseAdmin
-          .from("profiles")
-          .update({ brevo_contact_synced_at: new Date().toISOString() })
-          .eq("id", row.id);
-      }
-    } catch (sendErr) {
+        name: row.full_name ?? row.username ?? "membro da ibhub",
+        subject: "Bem-vindo(a) à ibhub!",
+        html: buildWelcomeEmailHtml({ name: row.full_name ?? row.username ?? "membro da ibhub" }),
+        contact: {
+          email: row.email,
+          fullName: row.full_name,
+          username: row.username,
+          plan: row.plan,
+          signupDate: row.created_at,
+        },
+        contactProfileId: row.id,
+      },
+      p_idempotency_key: `welcome:${row.id}`,
+    });
+
+    if (claimErr) {
       failed++;
-      const e = sendErr as Record<string, unknown>;
-      logger.error(
-        { userId: row.id, brevoStatus: e.statusCode, brevoBody: e.body, brevoMessage: e.message ?? String(sendErr) },
-        "welcomeEmailSweepJob: failed to send welcome email — reverting claim for retry",
-      );
-      // Revert the claim so a future sweep retries this user.
-      await supabaseAdmin.from("profiles").update({ welcome_email_sent_at: null }).eq("id", row.id);
+      enqueueErrors.push(claimErr);
+      logger.error({ userId: row.id, err: claimErr }, "welcomeEmailSweepJob: failed to claim/enqueue welcome email");
+      continue;
+    }
+    if (claimed) {
+      sent++;
     }
   }
 
   logger.info({ sent, failed }, "welcomeEmailSweepJob: done");
+  if (failed > 0) {
+    throw new AggregateError(enqueueErrors, `welcomeEmailSweepJob: failed to enqueue ${failed} recipient email(s)`);
+  }
 }
