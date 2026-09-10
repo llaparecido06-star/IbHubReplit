@@ -1,5 +1,5 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type User } from "@supabase/supabase-js";
 import { z } from "zod";
 import { broadcastPushToAllUsers, sendPushToUser } from "../lib/pushUtils.js";
 import { brevoSyncJob } from "../jobs/brevoSync.js";
@@ -58,6 +58,25 @@ if (!supabaseUrl || !supabaseServiceRoleKey || !supabaseAnonKey) {
 const supabaseAdmin = createClient(supabaseUrl, supabaseServiceRoleKey, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
+
+async function listAuthUsersUpTo(limit: number): Promise<User[]> {
+  const users: User[] = [];
+  const perPage = 200;
+
+  for (let page = 1; users.length < limit; page += 1) {
+    const remaining = limit - users.length;
+    const { data, error } = await supabaseAdmin.auth.admin.listUsers({
+      page,
+      perPage: Math.min(perPage, remaining),
+    });
+    if (error) throw error;
+
+    users.push(...data.users);
+    if (data.users.length < Math.min(perPage, remaining)) break;
+  }
+
+  return users;
+}
 
 const supabaseAnon = createClient(supabaseUrl, supabaseAnonKey);
 
@@ -243,17 +262,17 @@ router.get("/admin/users", async (req: Request, res: Response) => {
 
     // Keep email search working as well, and enrich name matches with email
     // when the matching auth record is in the returned auth page.
-    const { data: authSearch, error: authSearchErr } = await supabaseAdmin.auth.admin.listUsers({
-      perPage: 1000,
-    });
-    if (authSearchErr) {
-      res.status(500).json({ error: authSearchErr.message });
+    let authSearch: User[];
+    try {
+      authSearch = await listAuthUsersUpTo(1000);
+    } catch (authSearchErr) {
+      res.status(500).json({ error: authSearchErr instanceof Error ? authSearchErr.message : "Falha ao buscar usuários autenticados" });
       return;
     }
-    const emailMatches = authSearch.users.filter((u) =>
+    const emailMatches = authSearch.filter((u) =>
       u.email?.toLowerCase().includes(search.toLowerCase()) && !u.email.endsWith("@ibhub.internal"),
     );
-    for (const user of authSearch.users) {
+    for (const user of authSearch) {
       if (!user.email?.endsWith("@ibhub.internal")) userMap.set(user.id, user.email ?? null);
     }
     const missingEmailIds = emailMatches.map((u) => u.id).filter((id) => !ids.includes(id));
@@ -273,16 +292,16 @@ router.get("/admin/users", async (req: Request, res: Response) => {
       ids = profiles.map((p) => String(p.id));
     }
   } else {
-    const { data: authUsers, error: authErr } = await supabaseAdmin.auth.admin.listUsers({
-      perPage: limit,
-    });
-    if (authErr) {
-      res.status(500).json({ error: authErr.message });
+    let authUsers: User[];
+    try {
+      authUsers = await listAuthUsersUpTo(limit);
+    } catch (authErr) {
+      res.status(500).json({ error: authErr instanceof Error ? authErr.message : "Falha ao buscar usuários autenticados" });
       return;
     }
 
     // Exclude virtual campaign users created by the invite-links system
-    const realUsers = authUsers.users.filter((u) => !u.email?.endsWith("@ibhub.internal"));
+    const realUsers = authUsers.filter((u) => !u.email?.endsWith("@ibhub.internal"));
     ids = realUsers.map((u) => u.id);
     for (const user of realUsers) userMap.set(user.id, user.email ?? null);
 
