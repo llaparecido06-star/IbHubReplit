@@ -8,7 +8,7 @@
 |---|---|
 | Tabela | `market_brasil_retail` |
 | Natureza | Catálogo de produtos no varejo (nível SKU/código de barras) |
-| Cobertura | Últimos **24 meses** — sem histórico anterior nem projeção |
+| Cobertura | Espumantes: últimos **12 meses**; demais categorias: últimos **24 meses** — sem histórico anterior nem projeção |
 | Moeda | **R$ (Reais)** — única base em moeda local |
 | Idioma padrão | **Português** (muda só se a pergunta atual estiver em outro idioma) |
 

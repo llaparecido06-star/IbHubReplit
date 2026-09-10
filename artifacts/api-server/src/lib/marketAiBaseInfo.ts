@@ -415,10 +415,10 @@ function buildUpdateLine(tableName: string, cov: BaseCoverage): string {
       : "**📅 Atualização:** não foi possível identificar o relatório mais recente disponível.";
   }
 
-  // This source is a 24-month retail snapshot. Its physical table has no
-  // month/year field, so a calendar date here would be invented.
+  // Retail has category-dependent rolling windows and no physical month/year
+  // field, so a calendar date here would be invented.
   if (tableName === "market_brasil_retail") {
-    return "**📅 Atualização:** recorte móvel dos últimos 24 meses; a tabela não expõe mês e ano de referência.";
+    return "**📅 Atualização:** espumantes cobrem os últimos 12 meses; as demais categorias cobrem os últimos 24 meses. A tabela não expõe mês e ano de referência.";
   }
 
   if (cov.anoMax) {

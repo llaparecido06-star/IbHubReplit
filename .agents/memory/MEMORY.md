@@ -65,6 +65,7 @@
 - [Expo web preview 404](expo-web-preview-404.md) — o preview web do ibhub pode ficar em branco por 404 do bundle Metro; isso bloqueia testes de interface web/mobile-web.
 - [Publish image-layer failures](publish-image-layer-failures.md) — a build pode concluir todos os artefatos e falhar ao enviar camadas; trate primeiro como falha da publicação.
 - [Supabase CSV numeric locale](supabase-csv-locale-numbers.md) — importações numéricas exigem ponto decimal (`1194.42`), não o formato brasileiro (`1.194,42`).
+- [Retail CSV replacement loads](retail-csv-replacement-loads.md) — `market_brasil_retail.id` não é autogerado; insira com IDs explícitos antes de remover o recorte antigo.
 - [IA de Mercado — períodos móveis](market-ai-rolling-periods.md) — qualquer quantidade explícita de meses deve ancorar no último mês disponível e ser preservada nos follow-ups.
 - [Auditoria de créditos por sessão](market-ai-session-credit-audit.md) — consumo por pesquisa exige vínculo explícito no log; históricos antigos sem vínculo nunca devem ser estimados.
 - [Catálogo semântico Brasil Importação](market-ai-entity-catalog.md) — valores reais e aliases canonicalizam filtros; correção aproximada só ocorre com alta confiança e distância clara.

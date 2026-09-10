@@ -1889,7 +1889,7 @@ export function buildSystemPromptRetail(lang = "pt"): string {
 
 IDIOMA: ${getLangInstruction(lang)}
 
-DADOS: Cobrem os ÚLTIMOS 24 MESES de vendas no varejo brasileiro. Sem histórico anterior nem projeção futura. Se perguntado sobre longo prazo: informar que os dados cobrem os últimos 24 meses.
+DADOS: Espumantes cobrem os ÚLTIMOS 12 MESES; as demais categorias cobrem os ÚLTIMOS 24 MESES de varejo brasileiro. Sem histórico anterior nem projeção futura. Sempre informe a janela correspondente à categoria consultada; em comparações que misturem espumantes e outras categorias, avise que as janelas são diferentes.
 
 ORIGEM DOS DADOS: Se perguntado, dizer apenas "são os dados disponíveis com a Ideal.BI". NUNCA mencionar fornecedor, sistema de coleta, scanner, rede varejista ou qualquer nome de fonte (ex.: SCANTECH, Nielsen, IRI, etc.).
 
