@@ -5,7 +5,7 @@
 --
 -- Este script:
 --   1. verifica a presença de tabelas características do banco antigo;
---   2. recusa execução se encontrar tabelas centrais do ibhub;
+--   2. exige a assinatura exata dos 81 objetos encontrados no banco de teste;
 --   3. apaga todo o schema public;
 --   4. recria o schema public vazio e seus grants padrão;
 --   5. preserva auth, storage, realtime e demais schemas do Supabase.
@@ -13,6 +13,8 @@
 begin;
 
 do $reset_guard$
+declare
+  schema_fingerprint text;
 begin
   if to_regclass('public.catalogo_atividade') is null
      or to_regclass('public.usuario') is null
@@ -21,11 +23,21 @@ begin
       'RESET RECUSADO: este banco não corresponde ao legado Ideal.BI esperado';
   end if;
 
-  if to_regclass('public.profiles') is not null
-     or to_regclass('public.posts') is not null
-     or to_regclass('public.market_ai_sessions') is not null then
+  select md5(
+    string_agg(
+      n.nspname || '.' || c.relname || ':' || c.relkind::text,
+      ',' order by n.nspname, c.relname, c.relkind::text
+    )
+  )
+  into schema_fingerprint
+  from pg_class c
+  join pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'public'
+    and c.relkind in ('r', 'p', 'v', 'm', 'S');
+
+  if schema_fingerprint is distinct from 'd087e5e26a2bdcd0c22345ccf5ac5e57' then
     raise exception
-      'RESET RECUSADO: foram encontradas tabelas centrais do ibhub';
+      'RESET RECUSADO: a assinatura do schema não corresponde ao banco de teste aprovado';
   end if;
 end
 $reset_guard$;
