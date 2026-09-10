@@ -2577,6 +2577,78 @@ describe("validateMarketQueryIntent", () => {
       dim: "tipo_espumantes",
       val: "EXTRA-BRUT",
     });
+    expect(normalizeBrasilImportsFilter("tipo_espumantes", "ROSE")).toEqual({
+      dim: "tipo",
+      val: "ROSE",
+    });
+  });
+
+  it("switches VINHOS rosé to ESPUMANTES rosé without keeping the stale category", () => {
+    const previous = ranking({
+      dimension: "rotulo",
+      dimensions: ["rotulo", "distribuidor"],
+      filters: [
+        { dim: "descricao_ncm", val: "VINHOS" },
+        { dim: "tipo", val: "ROSE" },
+      ],
+    }) as ValidatedRankingIntent;
+    const merged = mergeMarketQueryIntentWithPrevious(
+      ranking({
+        dimension: null,
+        dimensions: [],
+        filters: [
+          { dim: "descricao_ncm", val: "VINHOS" },
+          { dim: "descricao_ncm", val: "ESPUMANTES" },
+          { dim: "tipo_espumantes", val: "ROSE" },
+        ],
+        ambiguities: ["categoria: ESPUMANTES / VINHOS"],
+      }),
+      previous,
+      "E em espumantes roses?",
+      "market_brasil_imports",
+    );
+
+    expect(merged).toMatchObject({
+      dimension: "rotulo",
+      dimensions: ["rotulo", "distribuidor"],
+      filters: [
+        { dim: "descricao_ncm", val: "ESPUMANTES" },
+        { dim: "tipo", val: "ROSE" },
+      ],
+      ambiguities: [],
+      clarification: null,
+    });
+    expect(merged.filters).not.toContainEqual({ dim: "descricao_ncm", val: "VINHOS" });
+    expect(merged.filters).not.toContainEqual({ dim: "tipo_espumantes", val: "ROSE" });
+  });
+
+  it("accepts Espumantes as a clarification and preserves the prior rosé color", () => {
+    const previous = ranking({
+      dimension: "rotulo",
+      dimensions: ["rotulo", "distribuidor"],
+      filters: [
+        { dim: "descricao_ncm", val: "VINHOS" },
+        { dim: "tipo", val: "ROSE" },
+      ],
+    }) as ValidatedRankingIntent;
+    const merged = mergeMarketQueryIntentWithPrevious(
+      ranking({
+        dimension: null,
+        dimensions: [],
+        filters: [
+          { dim: "descricao_ncm", val: "VINHOS" },
+          { dim: "tipo", val: "ESPUMANTES" },
+        ],
+      }),
+      previous,
+      "Espumantes",
+      "market_brasil_imports",
+    );
+
+    expect(merged.filters).toEqual([
+      { dim: "descricao_ncm", val: "ESPUMANTES" },
+      { dim: "tipo", val: "ROSE" },
+    ]);
   });
 
   it("validates marcas de espumantes da Espanha with NCM instead of sparkling type", () => {

@@ -237,13 +237,16 @@ Uma mesma pessoa pode exercer mais de uma função, mas cada incidente deve regi
 - [ ] Executar o primeiro teste de restauração.
 - [ ] Registrar RPO/RTO medidos.
 
-## Lacuna de migrations
+## Baseline e migrations
 
-As migrations atuais são histórico de evolução, não uma imagem canônica recuperável. Até que sejam consolidadas:
+Uma baseline canônica do schema de produção foi criada e validada em projeto
+Supabase isolado em 10 de setembro de 2026:
 
-- não usar `schema.sql` como fonte de verdade;
-- não aplicar todos os SQLs por ordem lexicográfica;
-- usar o backup/PITR como mecanismo principal de recuperação;
-- validar functions, RPCs, grants, triggers, RLS, buckets e realtime após qualquer restauração.
+- `artifacts/ibhub/supabase/canonical/00_prerequisites.sql`;
+- `artifacts/ibhub/supabase/canonical/01_baseline.sql`;
+- `artifacts/ibhub/supabase/canonical/02_platform_config.sql`;
+- `artifacts/ibhub/supabase/canonical/migrations/`.
 
-Como trabalho separado, deve ser criada uma baseline canônica do schema atual e uma trilha única de migrations futuras.
+Os SQLs antigos e `schema.sql` permanecem apenas como histórico. Não devem ser
+reaplicados por ordem lexicográfica. Backup/PITR continua sendo o mecanismo de
+recuperação dos dados; a baseline reconstrói somente o schema e a configuração.

@@ -7,4 +7,4 @@ Para Brasil Importação, `BRANCO`, `TINTO` ou `ROSE` são sempre os valores fí
 
 **Why:** Passar “VINHO BRANCO” literalmente ao filtro de tipo não encontra os dados físicos e mistura duas dimensões diferentes.
 
-**How to apply:** Normalize a expressão de cor antes de validar ou executar filtros de tipo; se uma cor vier incorretamente como segmento, mova-a para tipo. Mantenha NCM como uma dimensão própria quando a pergunta mencionar a categoria do produto.
+**How to apply:** Normalize a expressão de cor antes de validar ou executar filtros de tipo; se vier como segmento ou `tipo_espumantes`, mova-a para tipo. Ao trocar VINHOS por ESPUMANTES em follow-up, substitua apenas a categoria NCM e preserve a cor; elimine categorias herdadas conflitantes. Mantenha NCM como dimensão própria.

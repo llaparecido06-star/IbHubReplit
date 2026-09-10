@@ -638,6 +638,12 @@ export function normalizeBrasilImportsFilter(
     return { dim: "descricao_ncm", val: "ESPUMANTES" };
   }
   if (
+    ["tipo", "tipo_espumantes", "segmento"].includes(dim)
+    && /^(?:(?:vinho|vinhos)\s+)?(?:tinto|tintos|branco|brancos|rose|roses)$/.test(normalized)
+  ) {
+    return { dim: "tipo", val: normalizeBrasilImportsTypeFilterValue(value) };
+  }
+  if (
     ["tipo", "segmento"].includes(dim)
     && /^(?:extra\s+brut|brut(?:\s+nature)?|nature|seco|meio\s+seco|demi\s+sec|doce|moscatel)$/.test(normalized)
   ) {
@@ -1803,6 +1809,60 @@ function inferFilterOnlyRankingFollowUp(
 }
 
 /**
+ * An explicit switch to sparkling wines replaces the previous NCM category.
+ * Models sometimes return both VINHOS and ESPUMANTES, or encode ROSE in the
+ * sparkling-style column. Keep the previous ranking dimensions and repair the
+ * category/color deterministically before ambiguity validation.
+ */
+function inferBrasilImportsSparklingCategoryFollowUp(
+  raw: RawMarketQueryIntent,
+  previous: ValidatedRankingIntent,
+  question: string,
+  tableName: string,
+): RawMarketQueryIntent | null {
+  if (tableName !== "market_brasil_imports") return null;
+  const normalizedQuestion = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  if (!/\bespumantes?\b/.test(normalizedQuestion)) return null;
+
+  const filters = (raw.filters ?? [])
+    .filter(filter => filter.dim?.trim() && filter.val?.trim())
+    .map(filter => normalizeMarketFilterForTable(
+      tableName,
+      normalizeDim(filter.dim, tableName, "filter"),
+      filter.val,
+    ))
+    .filter(filter => filter.dim !== "descricao_ncm");
+  const byDimension = new Map(filters.map(filter => [filter.dim, filter]));
+  byDimension.set("descricao_ncm", { dim: "descricao_ncm", val: "ESPUMANTES" });
+  if (/\broses?\b/.test(normalizedQuestion)) {
+    byDimension.delete("tipo_espumantes");
+    byDimension.set("tipo", { dim: "tipo", val: "ROSE" });
+  }
+
+  const dimensions = raw.dimensions?.length
+    ? raw.dimensions
+    : raw.dimension
+      ? [raw.dimension]
+      : previousDimensions(previous);
+  return {
+    ...raw,
+    action: "ranking",
+    dimension: dimensions[0] ?? previous.dimension,
+    dimensions,
+    filters: [...byDimension.values()],
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    clarification: null,
+    follow_up: true,
+    clear_filters: false,
+  };
+}
+
+/**
  * Resolves a common contextual request without asking the model to distinguish
  * the requested result dimension from the named producer. For example, after a
  * producer ranking, "rótulos de Millan em 2025" must rank `rotulo` while
@@ -1987,6 +2047,12 @@ export function mergeMarketQueryIntentWithPrevious(
     ? inferBrasilImportsExplicitProducerRoleCorrection(previous, question)
     : null;
   const filterOnlyFollowUp = inferFilterOnlyRankingFollowUp(raw, previous, question, tableName);
+  const sparklingCategoryFollowUp = inferBrasilImportsSparklingCategoryFollowUp(
+    raw,
+    previous,
+    question,
+    tableName,
+  );
   const listExpansionFollowUp = inferRankingListExpansionFollowUp(previous, question);
   const metricOnlyFollowUp = inferMetricOnlyRankingFollowUp(previous, question);
   const parsedContinuation = serverParsedPeriodContinuation(raw, previous, question);
@@ -2016,6 +2082,7 @@ export function mergeMarketQueryIntentWithPrevious(
   const effectiveRaw = explicitProducerRoleCorrection
     ?? dimensionOnlyFollowUp
     ?? listExpansionFollowUp
+    ?? sparklingCategoryFollowUp
     ?? filterOnlyFollowUp
     ?? metricOnlyFollowUp
     ?? parsedContinuation
@@ -2026,6 +2093,7 @@ export function mergeMarketQueryIntentWithPrevious(
   if (effectiveRaw.action !== "ranking" || inferredExplicitNewScope(question)) return effectiveRaw;
   if (
     !producerLabelsFollowUp
+    && !sparklingCategoryFollowUp
     && !effectiveRaw.single_value
     && inferredNewRankingScope(effectiveRaw, previous, question)
   ) {
@@ -2046,9 +2114,10 @@ export function mergeMarketQueryIntentWithPrevious(
   for (const filter of effectiveRaw.filters ?? []) {
     const dim = normalizeDim(filter.dim, tableName, "filter");
     if (dim && filter.val?.trim()) {
-      merged.set(dim, {
-        dim,
-        val: filter.val.trim(),
+      const normalizedFilter = normalizeMarketFilterForTable(tableName, dim, filter.val);
+      merged.set(normalizedFilter.dim, {
+        dim: normalizedFilter.dim,
+        val: normalizedFilter.val,
         ...(filter.op === "contains" ? { op: "contains" as const } : {}),
       });
     }

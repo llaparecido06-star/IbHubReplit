@@ -25,7 +25,7 @@ pg_dump "$SUPABASE_DB_URL" \
   --file="$tmp"
 
 python3 - "$tmp" "$out" <<'PY'
-import pathlib, sys
+import pathlib, re, sys
 src = pathlib.Path(sys.argv[1]).read_text()
 needle = 'CREATE SCHEMA "public";'
 guard = '''DO $baseline_guard$
@@ -45,6 +45,30 @@ $baseline_guard$;
 if needle not in src:
     raise SystemExit('CREATE SCHEMA public não encontrado no dump')
 src = src.replace(needle, guard, 1)
+# O papel interno supabase_admin não pode ter seus default privileges alterados
+# pela connection string do projeto. O próprio Supabase gerencia esses defaults.
+src = re.sub(
+    r'--\n-- Name: DEFAULT PRIVILEGES FOR (?:SEQUENCES|FUNCTIONS|TABLES);'
+    r' Type: DEFAULT ACL; Schema: public; Owner: -\n--\n\n'
+    r'ALTER DEFAULT PRIVILEGES FOR ROLE "supabase_admin".*?;\n\n',
+    '',
+    src,
+    flags=re.S,
+)
+acl_marker = '''--
+-- Name: SCHEMA "public"; Type: ACL; Schema: -; Owner: -
+--'''
+acl_reset = '''-- Normalize ACLs before replaying the production grants below.
+-- Fresh Supabase projects may have broader default privileges.
+REVOKE ALL ON SCHEMA "public" FROM PUBLIC, "postgres", "anon", "authenticated", "service_role", "supabase_admin";
+REVOKE ALL ON ALL TABLES IN SCHEMA "public" FROM "anon", "authenticated", "service_role";
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA "public" FROM "anon", "authenticated", "service_role";
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA "public" FROM "anon", "authenticated", "service_role";
+
+'''
+if acl_marker not in src:
+    raise SystemExit('Bloco ACL do schema public não encontrado no dump')
+src = src.replace(acl_marker, acl_reset + acl_marker, 1)
 header = '''-- BASELINE CANÔNICA GERADA DO SCHEMA REAL DE PRODUÇÃO.
 -- SOMENTE PARA PROJETO SUPABASE NOVO E VAZIO.
 -- Não contém dados de usuários ou de negócio.

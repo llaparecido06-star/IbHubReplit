@@ -31,6 +31,11 @@ usuários, conteúdo, arquivos ou dados de negócio. Esses itens pertencem ao pr
 
 ## Validação
 
-Uma validação completa exige um projeto Supabase vazio e isolado. Após aplicar os três arquivos,
-compare o inventário com `baseline-manifest.txt` e execute o checklist de restauração em
-`docs/checklist-teste-restauracao.md`.
+A baseline foi restaurada com sucesso em um projeto Supabase vazio e isolado em
+10 de setembro de 2026. Estrutura, RLS, triggers, privilégios efetivos, buckets e
+Realtime foram comparados com produção.
+
+Para testes futuros, após aplicar os três arquivos, compare o inventário com
+`baseline-manifest.txt` e execute o checklist em `docs/checklist-teste-restauracao.md`.
+
+Registro da validação inicial: `docs/teste-restauracao-schema-2026-09-10.md`.
