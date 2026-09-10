@@ -264,10 +264,13 @@ router.get("/admin/users", async (req: Request, res: Response) => {
     // when the matching auth record is in the returned auth page.
     let authSearch: User[];
     try {
-      authSearch = await listAuthUsersUpTo(1000);
+      authSearch = await listAuthUsersUpTo(200);
     } catch (authSearchErr) {
-      res.status(500).json({ error: authSearchErr instanceof Error ? authSearchErr.message : "Falha ao buscar usuários autenticados" });
-      return;
+      req.log.warn(
+        { err: authSearchErr instanceof Error ? authSearchErr.message : authSearchErr },
+        "CRM email enrichment unavailable; returning profile matches without auth emails",
+      );
+      authSearch = [];
     }
     const emailMatches = authSearch.filter((u) =>
       u.email?.toLowerCase().includes(search.toLowerCase()) && !u.email.endsWith("@ibhub.internal"),
@@ -292,31 +295,44 @@ router.get("/admin/users", async (req: Request, res: Response) => {
       ids = profiles.map((p) => String(p.id));
     }
   } else {
-    let authUsers: User[];
     try {
-      authUsers = await listAuthUsersUpTo(limit);
+      const authUsers = await listAuthUsersUpTo(limit);
+      // Exclude virtual campaign users created by the invite-links system
+      const realUsers = authUsers.filter((u) => !u.email?.endsWith("@ibhub.internal"));
+      ids = realUsers.map((u) => u.id);
+      for (const user of realUsers) userMap.set(user.id, user.email ?? null);
+
+      const { data: initialProfiles, error: profErr } = await supabaseAdmin
+        .from("profiles")
+        .select("id, full_name, username, plan, courtesy_until, areas_of_expertise, created_at, is_banned, is_shadowbanned, is_admin")
+        .in("id", ids)
+        .not("username", "ilike", "campanha_%")
+        .not("full_name", "ilike", "[Campanha]%")
+        .order("created_at", { ascending: false });
+      if (profErr) {
+        res.status(500).json({ error: profErr.message });
+        return;
+      }
+      profiles = (initialProfiles ?? []) as Array<Record<string, unknown>>;
     } catch (authErr) {
-      res.status(500).json({ error: authErr instanceof Error ? authErr.message : "Falha ao buscar usuários autenticados" });
-      return;
+      req.log.warn(
+        { err: authErr instanceof Error ? authErr.message : authErr },
+        "CRM auth user listing unavailable; falling back to profiles",
+      );
+      const { data: fallbackProfiles, error: fallbackErr } = await supabaseAdmin
+        .from("profiles")
+        .select("id, full_name, username, plan, courtesy_until, areas_of_expertise, created_at, is_banned, is_shadowbanned, is_admin")
+        .not("username", "ilike", "campanha_%")
+        .not("full_name", "ilike", "[Campanha]%")
+        .order("created_at", { ascending: false })
+        .limit(limit);
+      if (fallbackErr) {
+        res.status(500).json({ error: fallbackErr.message });
+        return;
+      }
+      profiles = (fallbackProfiles ?? []) as Array<Record<string, unknown>>;
+      ids = profiles.map((profile) => String(profile.id));
     }
-
-    // Exclude virtual campaign users created by the invite-links system
-    const realUsers = authUsers.filter((u) => !u.email?.endsWith("@ibhub.internal"));
-    ids = realUsers.map((u) => u.id);
-    for (const user of realUsers) userMap.set(user.id, user.email ?? null);
-
-    const { data: initialProfiles, error: profErr } = await supabaseAdmin
-      .from("profiles")
-      .select("id, full_name, username, plan, courtesy_until, areas_of_expertise, created_at, is_banned, is_shadowbanned, is_admin")
-      .in("id", ids)
-      .not("username", "ilike", "campanha_%")
-      .not("full_name", "ilike", "[Campanha]%")
-      .order("created_at", { ascending: false });
-    if (profErr) {
-      res.status(500).json({ error: profErr.message });
-      return;
-    }
-    profiles = (initialProfiles ?? []) as Array<Record<string, unknown>>;
   }
 
   const { data: marketAiGrants, error: grantsErr } = ids.length > 0

@@ -319,8 +319,8 @@ export async function fetchPostsByType(): Promise<PostsByTypePoint[]> {
 
 export async function fetchAdminUsers(search?: string): Promise<AdminUser[]> {
   const url = search
-    ? `/admin/users?search=${encodeURIComponent(search)}&limit=1000`
-    : `/admin/users?limit=1000`;
+    ? `/admin/users?search=${encodeURIComponent(search)}&limit=200`
+    : `/admin/users?limit=200`;
   const res = await adminFetch(url);
   if (!res.ok) {
     const body = await res.text().catch(() => res.statusText);

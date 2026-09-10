@@ -321,7 +321,7 @@ export default function AdminCRM() {
             { label: "Restrições", value: summary?.banned, tone: "#dc2626" },
           ].map((item) => (
             <div key={item.label} className="rounded-xl border border-[#e1e5ea] bg-white p-4 shadow-sm">
-              <div className="mb-1 text-[11px] font-bold uppercase tracking-wide text-[#8a93a2]">{item.label}</div>
+              <div className="mb-1 flex min-h-8 items-start text-[11px] font-bold uppercase leading-4 tracking-wide text-[#8a93a2]">{item.label}</div>
               <div className="text-2xl font-black" style={{ color: item.tone }}>{item.value ?? "—"}</div>
             </div>
           ))}

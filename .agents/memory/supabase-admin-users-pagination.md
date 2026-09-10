@@ -3,8 +3,8 @@ name: Listagem administrativa de usuários
 description: Limite operacional observado ao listar usuários pelo Supabase Auth Admin.
 ---
 
-Busque grandes listas do Supabase Auth Admin em páginas de até 200 usuários e combine os resultados no servidor.
+Não use o Supabase Auth Admin para varrer toda a base durante a abertura de uma tela. Mantenha a listagem inicial em um lote de até 200 usuários e obtenha totais globais pela tabela de perfis.
 
-**Why:** Uma chamada única com `perPage: 1000` falhou como erro de transporte (`TypeError: fetch failed`), enquanto consultas paginadas menores são estáveis.
+**Why:** Tanto uma chamada única de 1.000 quanto a paginação da varredura completa falharam como erro de transporte (`TypeError: fetch failed`). Uma chamada de até 200 é estável.
 
-**How to apply:** Em CRM, exportações ou rotinas que precisam percorrer a base de autenticação, use `page` + `perPage` e interrompa ao receber uma página incompleta.
+**How to apply:** Em CRM, use perfis para métricas e busca por nome; consulte um lote limitado do Auth apenas para enriquecer a lista com e-mails. Se o Auth falhar, retorne perfis sem e-mail em vez de derrubar a tela. Processos realmente globais precisam de outra fonte.
