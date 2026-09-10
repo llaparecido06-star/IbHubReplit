@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
+import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { resolveUserId } from "../lib/planCheck.js";
 

@@ -1,5 +1,5 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { createClient } from "@supabase/supabase-js";
+import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import { logger } from "../lib/logger.js";
 import { getBrevoClient, BREVO_SENDER } from "../lib/brevo.js";
 import { buildPasswordResetHtml } from "../lib/emailTemplates.js";

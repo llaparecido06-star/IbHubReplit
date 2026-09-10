@@ -14,8 +14,9 @@
  */
 
 import { Router, type IRouter, type Request, type Response } from "express";
-import { createClient } from "@supabase/supabase-js";
+import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import OpenAI from "openai";
+import { PROVIDER_TIMEOUTS_MS } from "../lib/providerTimeouts.js";
 import { createMarketAiEmbeddings } from "../lib/marketAiEmbeddings.js";
 import { requireAdminPermission, resolveUserIdOptional as resolveUserId } from "../lib/planCheck.js";
 import { applyPlanChangeToAllCredits, getOrCreateIaCredits, consumeIaCredit } from "../lib/creditUtils.js";
@@ -140,6 +141,7 @@ const supabaseAdmin = createClient(
   process.env.EXPO_PUBLIC_SUPABASE_URL!,
   process.env.SUPABASE_SERVICE_ROLE_KEY!,
   { auth: { autoRefreshToken: false, persistSession: false } },
+  "background",
 );
 
 async function requireMarketAiAdmin(req: Request, res: Response, userId: string, key = "admin.market_ai"): Promise<boolean> {
@@ -150,6 +152,7 @@ async function requireMarketAiAdmin(req: Request, res: Response, userId: string,
 const openai = new OpenAI({
   apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY ?? process.env.OPENAI_API_KEY,
   baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL ?? undefined,
+  timeout: PROVIDER_TIMEOUTS_MS.openAi,
 });
 
 // ── Controlled rollout gate ───────────────────────────────────────────────────

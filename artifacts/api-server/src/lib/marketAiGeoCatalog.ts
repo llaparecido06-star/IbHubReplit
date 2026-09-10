@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
+import { createSupabaseClient as createClient } from "./supabase.js";
 import type { RawMarketQueryIntent } from "./marketAiIntent.js";
 
 export type BrasilImportsGeographyDimension = "regiao" | "doc";

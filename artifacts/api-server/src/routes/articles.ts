@@ -1,6 +1,7 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { createClient } from "@supabase/supabase-js";
+import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import OpenAI from "openai";
+import { PROVIDER_TIMEOUTS_MS } from "../lib/providerTimeouts.js";
 import { requireAdminPermission, resolveUserId, resolveUserIdOptional } from "../lib/planCheck.js";
 
 const router: IRouter = Router();
@@ -859,7 +860,7 @@ router.post("/articles/:slug/translations/:lang/ai-translate", async (req: Reque
   const baseURL = process.env.AI_INTEGRATIONS_OPENAI_BASE_URL;
   if (!apiKey || !baseURL) { res.status(503).json({ error: "Serviço de IA não configurado" }); return; }
 
-  const openai = new OpenAI({ apiKey, baseURL });
+  const openai = new OpenAI({ apiKey, baseURL, timeout: PROVIDER_TIMEOUTS_MS.openAi });
   const langName = LANG_NAMES[lang];
 
   let completion;

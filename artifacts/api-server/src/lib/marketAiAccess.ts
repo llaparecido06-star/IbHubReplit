@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
+import { createSupabaseClient as createClient } from "./supabase.js";
 
 export const MARKET_AI_GLOBAL_FLAG = "market_ai_enabled";
 

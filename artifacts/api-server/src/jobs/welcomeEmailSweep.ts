@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
+import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import { config } from "../lib/config.js";
 import { logger } from "../lib/logger.js";
 import { getBrevoClient, BREVO_SENDER, upsertBrevoContact } from "../lib/brevo.js";
@@ -7,7 +7,7 @@ import { buildWelcomeEmailHtml } from "../lib/emailTemplates.js";
 function getSupabaseAdmin() {
   return createClient(config.EXPO_PUBLIC_SUPABASE_URL, config.SUPABASE_SERVICE_ROLE_KEY, {
     auth: { autoRefreshToken: false, persistSession: false },
-  });
+  }, "background");
 }
 
 interface WelcomePendingRow {

@@ -10,7 +10,7 @@
  */
 
 import { Router } from "express";
-import { createClient } from "@supabase/supabase-js";
+import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import { resolveUserId } from "../lib/planCheck.js";
 
 const router = Router();

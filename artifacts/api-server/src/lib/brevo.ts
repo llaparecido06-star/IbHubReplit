@@ -1,6 +1,7 @@
 import { BrevoClient } from "@getbrevo/brevo";
 import { logger } from "./logger.js";
 import { config } from "./config.js";
+import { PROVIDER_TIMEOUTS_MS } from "./providerTimeouts.js";
 
 /**
  * Shared Brevo (transactional email + contacts) client and helpers.
@@ -18,7 +19,10 @@ export function getBrevoClient(): BrevoClient | null {
     return null;
   }
   if (!_brevo) {
-    _brevo = new BrevoClient({ apiKey: config.BREVO_API_KEY });
+    _brevo = new BrevoClient({
+      apiKey: config.BREVO_API_KEY,
+      timeoutInSeconds: PROVIDER_TIMEOUTS_MS.brevo / 1000,
+    });
   }
   return _brevo;
 }

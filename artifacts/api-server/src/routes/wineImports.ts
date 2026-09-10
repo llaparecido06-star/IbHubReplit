@@ -1,9 +1,10 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { createClient } from "@supabase/supabase-js";
+import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import { resolveUserId } from "../lib/planCheck.js";
 import { sendPushToUser } from "../lib/pushUtils.js";
 import { applyPlanChangeToAllCredits } from "../lib/creditUtils.js";
 import OpenAI from "openai";
+import { PROVIDER_TIMEOUTS_MS } from "../lib/providerTimeouts.js";
 
 // Lazy singleton — prioriza OPENAI_API_KEY direto; cai para integração Replit se ausente
 let _openai: OpenAI | null = null;
@@ -15,7 +16,7 @@ function getOpenAI(): OpenAI {
     if (!apiKey) throw new Error("OpenAI API key não configurada (defina OPENAI_API_KEY nos secrets)");
     // Usa o proxy Replit apenas quando não há chave direta
     const baseURL = directKey ? undefined : process.env.AI_INTEGRATIONS_OPENAI_BASE_URL;
-    _openai = new OpenAI({ apiKey, ...(baseURL ? { baseURL } : {}) });
+    _openai = new OpenAI({ apiKey, timeout: PROVIDER_TIMEOUTS_MS.openAi, ...(baseURL ? { baseURL } : {}) });
   }
   return _openai;
 }

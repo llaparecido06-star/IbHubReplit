@@ -9,8 +9,9 @@
  *   sobre período disponível e cálculo de preço médio.
  */
 
-import { createClient } from "@supabase/supabase-js";
+import { createSupabaseClient as createClient } from "./supabase.js";
 import OpenAI from "openai";
+import { PROVIDER_TIMEOUTS_MS } from "./providerTimeouts.js";
 
 const supabaseAdmin = createClient(
   process.env.EXPO_PUBLIC_SUPABASE_URL ?? "",
@@ -20,6 +21,7 @@ const supabaseAdmin = createClient(
 const openai = new OpenAI({
   apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY ?? process.env.OPENAI_API_KEY,
   baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL ?? undefined,
+  timeout: PROVIDER_TIMEOUTS_MS.openAi,
 });
 
 // ── Colunas de período por tabela (verificadas no banco) ─────────────────────

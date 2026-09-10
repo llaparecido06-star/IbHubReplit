@@ -1,5 +1,6 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { createClient, type User } from "@supabase/supabase-js";
+import { type User } from "@supabase/supabase-js";
+import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import { z } from "zod";
 import { broadcastPushToAllUsers, sendPushToUser } from "../lib/pushUtils.js";
 import { brevoSyncJob } from "../jobs/brevoSync.js";
@@ -7,6 +8,7 @@ import { MARKET_AI_GLOBAL_FLAG } from "../lib/marketAiAccess.js";
 import { upsertEventRegistrationContact } from "../lib/brevo.js";
 import { requireAdminPermission } from "../lib/planCheck.js";
 import { getOrCreateIaCredits } from "../lib/creditUtils.js";
+import { providerTimeoutSignal } from "../lib/providerTimeouts.js";
 
 // ─── Zod schemas ─────────────────────────────────────────────────────────────
 
@@ -1272,6 +1274,7 @@ router.post("/admin/broadcast-push", async (req: Request, res: Response) => {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify(messages),
+        signal: providerTimeoutSignal("expoPush"),
       });
       if (pushRes.ok) sent += chunk.length;
     } catch {}

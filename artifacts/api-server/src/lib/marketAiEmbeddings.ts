@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import { PROVIDER_TIMEOUTS_MS } from "./providerTimeouts.js";
 
 const EMBEDDING_MODEL = "text-embedding-3-small";
 let embeddingsClient: OpenAI | null = null;
@@ -15,7 +16,7 @@ function getEmbeddingsClient(): OpenAI {
 
   // Replit's AI Integrations proxy supports chat, but not the embeddings API.
   // Embeddings therefore use the direct OpenAI key rather than the chat proxy.
-  embeddingsClient = new OpenAI({ apiKey });
+  embeddingsClient = new OpenAI({ apiKey, timeout: PROVIDER_TIMEOUTS_MS.openAi });
   return embeddingsClient;
 }
 

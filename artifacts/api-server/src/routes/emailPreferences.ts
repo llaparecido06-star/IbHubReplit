@@ -1,5 +1,5 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { createClient } from "@supabase/supabase-js";
+import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import { config } from "../lib/config.js";
 import { logger } from "../lib/logger.js";
 import { verifyUnsubscribeToken } from "../lib/emailUnsubscribe.js";

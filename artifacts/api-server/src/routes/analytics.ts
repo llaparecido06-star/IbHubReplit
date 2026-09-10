@@ -14,7 +14,7 @@
  * service-role) queries this table.
  */
 import { Router, type IRouter, type Request, type Response } from "express";
-import { createClient } from "@supabase/supabase-js";
+import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import { requireAdminPermission, resolveUserId } from "../lib/planCheck.js";
 
 const supabaseUrl            = process.env.EXPO_PUBLIC_SUPABASE_URL!;

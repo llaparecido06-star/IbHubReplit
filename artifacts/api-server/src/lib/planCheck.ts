@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
-import { createClient } from "@supabase/supabase-js";
+import { createSupabaseClient as createClient } from "./supabase.js";
+import { providerTimeoutSignal } from "./providerTimeouts.js";
 
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL!;
 const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
@@ -403,7 +404,7 @@ async function hasActiveRevenueCatEntitlement(userId: string): Promise<boolean> 
   try {
     const response = await fetch(`https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(userId)}`, {
       headers: { Authorization: `Bearer ${secret}`, "X-Platform": "ios" },
-      signal: AbortSignal.timeout(5_000),
+      signal: providerTimeoutSignal("revenueCat"),
     });
     if (!response.ok) return false;
     const body = await response.json() as {

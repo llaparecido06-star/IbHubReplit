@@ -10,10 +10,11 @@
  */
 
 import { Router, type IRouter, type Request, type Response } from "express";
-import { createClient } from "@supabase/supabase-js";
+import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { logger } from "../lib/logger.js";
+import { providerTimeoutSignal } from "../lib/providerTimeouts.js";
 import { getCanonicalWebBaseUrl } from "../lib/canonicalUrl.js";
 import { buildPostMeta, escapeHtmlAttr, injectPostMeta, type PostMeta } from "../lib/postShareMeta.js";
 
@@ -52,6 +53,7 @@ async function loadIndexHtmlShell(): Promise<string> {
     const port = process.env["WEB_DEV_PORT"] ?? "22333";
     const res = await fetch(`http://localhost:${port}/`, {
       headers: { Accept: "text/html" },
+      signal: providerTimeoutSignal("internalRender"),
     });
     if (!res.ok) {
       throw new Error(`Failed to load web index.html (status ${res.status})`);

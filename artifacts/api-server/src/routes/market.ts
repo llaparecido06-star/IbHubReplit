@@ -1,5 +1,5 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { createClient } from "@supabase/supabase-js";
+import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import { resolveUserId, requirePlanFeature, requireAnyPlanFeature, requireAdmin } from "../lib/planCheck.js";
 import { broadcastPushToAllUsers } from "../lib/pushUtils.js";
 

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Storage, type File } from "@google-cloud/storage";
+import { providerTimeoutSignal } from "./providerTimeouts.js";
 
 const REPLIT_SIDECAR_ENDPOINT = "http://127.0.0.1:1106";
 
@@ -48,7 +49,7 @@ async function signObjectUrl(
       method,
       expires_at: new Date(Date.now() + ttlSeconds * 1000).toISOString(),
     }),
-    signal: AbortSignal.timeout(30_000),
+    signal: providerTimeoutSignal("objectStorageControlPlane"),
   });
   if (!response.ok) throw new Error(`Não foi possível preparar o upload privado (${response.status}).`);
   const body = await response.json() as { signed_url?: string };

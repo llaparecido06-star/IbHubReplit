@@ -1,5 +1,5 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { createClient } from "@supabase/supabase-js";
+import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { resolveUserId, requirePlanFeature } from "../lib/planCheck.js";

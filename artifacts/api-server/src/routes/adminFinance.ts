@@ -1,6 +1,7 @@
 import { Router, type Request, type Response } from "express";
-import { createClient } from "@supabase/supabase-js";
+import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import Stripe from "stripe";
+import { PROVIDER_TIMEOUTS_MS } from "../lib/providerTimeouts.js";
 import { z } from "zod";
 import { applyPlanChangeToAllCredits } from "../lib/creditUtils.js";
 import { requireAdminPermission, resolveUserId } from "../lib/planCheck.js";
@@ -36,7 +37,7 @@ type Profile = {
 function getStripe(): Stripe {
   const key = process.env.STRIPE_SECRET_KEY;
   if (!key) throw new Error("Stripe is not configured");
-  return new Stripe(key, { apiVersion: "2026-03-25.dahlia" });
+  return new Stripe(key, { apiVersion: "2026-03-25.dahlia", timeout: PROVIDER_TIMEOUTS_MS.stripe });
 }
 
 async function requireFinanceAdmin(req: Request, res: Response, permission: "finance.read" | "finance.manage"): Promise<string | null> {

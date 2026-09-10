@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { createClient } from "@supabase/supabase-js";
+import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import { HealthCheckResponse } from "@workspace/api-zod";
 import { config } from "../lib/config.js";
 
@@ -10,6 +10,7 @@ const defaultReadinessCheck: ReadinessCheck = async () => {
     config.EXPO_PUBLIC_SUPABASE_URL,
     config.SUPABASE_SERVICE_ROLE_KEY,
     { auth: { persistSession: false, autoRefreshToken: false } },
+    "fast",
   );
   const { error } = await supabase.from("profiles").select("id").limit(1);
   if (error) throw error;

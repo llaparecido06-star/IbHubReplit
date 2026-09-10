@@ -1,7 +1,8 @@
 import { Router } from "express";
-import { createClient } from "@supabase/supabase-js";
+import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import { getCreditPurchaseEligibility, resolveUserId } from "../lib/planCheck";
 import { addOneTimeIaCredits, applyPlanChangeToAllCredits } from "../lib/creditUtils.js";
+import { providerTimeoutSignal } from "../lib/providerTimeouts.js";
 
 const router = Router();
 
@@ -68,6 +69,7 @@ router.post("/sync", async (req, res) => {
         "Content-Type": "application/json",
         "X-Platform": "ios",
       },
+      signal: providerTimeoutSignal("revenueCat"),
     });
 
     if (!rcRes.ok) {
@@ -192,6 +194,7 @@ router.post("/grant-credits", async (req, res) => {
         "Content-Type": "application/json",
         "X-Platform": "ios",
       },
+      signal: providerTimeoutSignal("revenueCat"),
     });
 
     if (!rcRes.ok) {

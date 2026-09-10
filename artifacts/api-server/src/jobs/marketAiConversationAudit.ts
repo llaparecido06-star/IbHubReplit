@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
+import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import { createHash } from "node:crypto";
 import { config } from "../lib/config.js";
 import { logger } from "../lib/logger.js";
@@ -11,7 +11,7 @@ import {
 
 const supabaseAdmin = createClient(config.EXPO_PUBLIC_SUPABASE_URL, config.SUPABASE_SERVICE_ROLE_KEY, {
   auth: { autoRefreshToken: false, persistSession: false },
-});
+}, "background");
 
 export interface MarketAiAuditedSession {
   session_id: string;

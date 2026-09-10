@@ -1,5 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
-import { createClient } from "@supabase/supabase-js";
+import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import { logger } from "../lib/logger.js";
 
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL!;

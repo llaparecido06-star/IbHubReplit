@@ -1,5 +1,5 @@
 import webpush from "web-push";
-import { createClient } from "@supabase/supabase-js";
+import { createSupabaseClient as createClient } from "./supabase.js";
 import { logger } from "./logger.js";
 
 const supabaseAdmin = createClient(

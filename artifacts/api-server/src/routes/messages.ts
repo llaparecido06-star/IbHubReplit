@@ -1,5 +1,5 @@
 import { Router, type Request, type Response } from "express";
-import { createClient } from "@supabase/supabase-js";
+import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import { z } from "zod";
 import { resolveUserId } from "../lib/planCheck.js";
 import { validateBody } from "../middlewares/validate.js";

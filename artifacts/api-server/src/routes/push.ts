@@ -1,10 +1,11 @@
 import { Router, type Request, type Response } from "express";
-import { createClient } from "@supabase/supabase-js";
+import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import { logger } from "../lib/logger";
 import { resolveUserId } from "../lib/planCheck.js";
 import { extractWineName, truncate } from "../lib/winePost.js";
 import { sendPushToUser } from "../lib/pushUtils.js";
 import { sendWebPushToUser } from "../lib/webPushUtils.js";
+import { providerTimeoutSignal } from "../lib/providerTimeouts.js";
 
 const router = Router();
 
@@ -52,6 +53,7 @@ async function sendExpoPushNotifications(messages: ExpoPushMessage[]): Promise<v
           "Content-Type": "application/json",
         },
         body: JSON.stringify(chunk),
+        signal: providerTimeoutSignal("expoPush"),
       });
       if (!res.ok) {
         logger.warn({ status: res.status }, "Expo push API returned non-OK");

@@ -1,5 +1,5 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { createClient } from "@supabase/supabase-js";
+import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import mammoth from "mammoth";
 import { PDFParse } from "pdf-parse";
 import { fileTypeFromBuffer } from "file-type";

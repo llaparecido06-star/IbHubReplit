@@ -5,7 +5,7 @@
  * Used by wineImports (monthly reset) and stripe webhook (immediate plan upgrade).
  */
 
-import { createClient } from "@supabase/supabase-js";
+import { createSupabaseClient as createClient } from "./supabase.js";
 import { sendPushToUser } from "./pushUtils.js";
 import { logger } from "./logger.js";
 

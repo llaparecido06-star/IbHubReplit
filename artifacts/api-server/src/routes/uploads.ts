@@ -1,5 +1,5 @@
 import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
-import { createClient } from "@supabase/supabase-js";
+import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import { resolveUserId, requirePlanFeature } from "../lib/planCheck.js";
 import multer from "multer";
 import { logger } from "../lib/logger.js";
@@ -12,7 +12,7 @@ const supabaseServiceKey   = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 
 const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey, {
   auth: { autoRefreshToken: false, persistSession: false },
-});
+}, "upload");
 
 const BUCKET = "chat-attachments";
 let bucketReady = false;

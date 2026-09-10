@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
+import { createSupabaseClient as createClient } from "./supabase.js";
 import type { MarketIntentFilter, RawMarketQueryIntent } from "./marketAiIntent.js";
 
 export type BrasilImportsEntityDimension =

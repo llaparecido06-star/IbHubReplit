@@ -1,5 +1,6 @@
-import { createClient } from "@supabase/supabase-js";
+import { createSupabaseClient as createClient } from "./supabase.js";
 import { logger } from "./logger.js";
+import { providerTimeoutSignal } from "./providerTimeouts.js";
 
 const supabaseAdmin = createClient(
   process.env.EXPO_PUBLIC_SUPABASE_URL!,
@@ -86,6 +87,7 @@ async function sendExpoPushChunks(messages: ExpoPushMessage[]): Promise<SendResu
           "Content-Type": "application/json",
         },
         body: JSON.stringify(chunk),
+        signal: providerTimeoutSignal("expoPush"),
       });
 
       if (!res.ok) {
@@ -169,6 +171,7 @@ function scheduleReceiptCheck(receiptIds: string[], context: string): void {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({ ids: receiptIds }),
+        signal: providerTimeoutSignal("expoPush"),
       });
 
       if (!res.ok) {
