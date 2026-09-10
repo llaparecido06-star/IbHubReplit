@@ -317,10 +317,19 @@ export async function fetchPostsByType(): Promise<PostsByTypePoint[]> {
 
 // ─── Users ────────────────────────────────────────────────────────────────────
 
-export async function fetchAdminUsers(search?: string, plan?: string): Promise<AdminUser[]> {
+export async function fetchAdminUsers(filters: {
+  search?: string;
+  plan?: string;
+  account?: string;
+  status?: string;
+  period?: string;
+} = {}): Promise<AdminUser[]> {
   const params = new URLSearchParams({ limit: "200" });
-  if (search) params.set("search", search);
-  if (plan && plan !== "all") params.set("plan", plan);
+  if (filters.search) params.set("search", filters.search);
+  if (filters.plan && filters.plan !== "all") params.set("plan", filters.plan);
+  if (filters.account && filters.account !== "all") params.set("account", filters.account);
+  if (filters.status && filters.status !== "all") params.set("status", filters.status);
+  if (filters.period && filters.period !== "all") params.set("period", filters.period);
   const url = `/admin/users?${params.toString()}`;
   const res = await adminFetch(url);
   if (!res.ok) {

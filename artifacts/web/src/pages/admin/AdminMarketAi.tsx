@@ -104,7 +104,7 @@ export default function AdminMarketAi() {
   const loadUsers = async (search: string) => {
     setUsersLoading(true);
     try {
-      const data = await fetchAdminUsers(search);
+      const data = await fetchAdminUsers({ search });
       setUsers(data);
     } catch (err: any) {
       console.error(err);

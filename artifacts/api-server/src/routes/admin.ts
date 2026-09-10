@@ -236,12 +236,15 @@ router.get("/admin/users", async (req: Request, res: Response) => {
   const limit = Math.min(Number(req.query.limit ?? 100), 1000);
   const search = String(req.query.search ?? "").trim();
   const plan = String(req.query.plan ?? "").trim();
+  const account = String(req.query.account ?? "").trim();
+  const status = String(req.query.status ?? "").trim();
+  const periodDays = Number(req.query.period ?? 0);
 
   let ids: string[] = [];
   let profiles: Array<Record<string, unknown>> = [];
   const userMap = new Map<string, string | null>();
 
-  if (search || plan) {
+  if (search || plan || account || status || periodDays > 0) {
     // Server-side filters must query profiles directly. The default CRM list is
     // capped, so filtering that client-side can disagree with the global summary.
     const safeSearch = search.replace(/[(),]/g, " ").replace(/\s+/g, " ").trim();
@@ -257,6 +260,23 @@ router.get("/admin/users", async (req: Request, res: Response) => {
     }
     if (plan) {
       filteredProfilesQuery = filteredProfilesQuery.eq("plan", plan);
+    }
+    if (account === "admin") {
+      filteredProfilesQuery = filteredProfilesQuery.eq("is_admin", true);
+    } else if (account === "regular") {
+      filteredProfilesQuery = filteredProfilesQuery.eq("is_admin", false);
+    }
+    if (status === "active") {
+      filteredProfilesQuery = filteredProfilesQuery.eq("is_banned", false).eq("is_shadowbanned", false);
+    } else if (status === "banned") {
+      filteredProfilesQuery = filteredProfilesQuery.eq("is_banned", true);
+    } else if (status === "shadowbanned") {
+      filteredProfilesQuery = filteredProfilesQuery.eq("is_shadowbanned", true);
+    }
+    if ([7, 30, 90].includes(periodDays)) {
+      const cutoff = new Date();
+      cutoff.setDate(cutoff.getDate() - periodDays);
+      filteredProfilesQuery = filteredProfilesQuery.gte("created_at", cutoff.toISOString());
     }
     const { data: searchedProfiles, error: searchErr } = await filteredProfilesQuery;
 
