@@ -109,7 +109,7 @@ describe("Mensagens de boas-vindas por base", () => {
     expect(argentina).toContain("• Período (Ano/Mês)");
     expect(argentina).toContain("• Geografia: país de destino");
     expect(argentina).toContain("**Modelo de Pergunta objetiva:**");
-    expect(argentina).toContain("Quais as top marcas exportadas pela Argentina?");
+    expect(argentina).toContain("Quais os principais exportadores argentinos por market share?");
     expect(argentina).toContain("até 3 perguntas de acompanhamento dentro do mesmo tema");
 
     expect(colombia).toContain("mercado de importação de Colômbia. Fonte: Ideal.BI");

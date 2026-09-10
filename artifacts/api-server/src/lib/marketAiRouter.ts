@@ -221,7 +221,7 @@ export const FILTERED_RPC_DIMENSIONS: Record<string, readonly string[]> = {
   EXP_BRASIL: ["pais_destino", "tipo", "segmento", "estado"],
   // The Argentina export source has no usable brand/label field. Treating its
   // generic/empty values as brands produces a false "Outros = 100%" ranking.
-  EXP_ARGENTINA: ["exportador", "pais_destino", "tipo", "segmento"],
+  EXP_ARGENTINA: ["exportador", "pais_destino", "tipo", "segmento", "marca"],
   EXP_CHILE: ["exportador", "pais_destino", "tipo", "segmento", "uva", "marca", "cor"],
   EXP_URUGUAI: ["exportador", "pais_destino", "tipo", "segmento", "despachante"],
   IMP_COLOMBIA: ["importador", "pais_origem", "tipo", "segmento", "fornecedor"],

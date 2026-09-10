@@ -6,6 +6,7 @@ import { welcomeEmailSweepJob } from "./jobs/welcomeEmailSweep.js";
 import { weeklyDigestJob } from "./jobs/weeklyDigest.js";
 import { brevoSyncJob } from "./jobs/brevoSync.js";
 import { marketAiConversationAuditJob } from "./jobs/marketAiConversationAudit.js";
+import { runWithDistributedLease } from "./lib/distributedLease.js";
 
 const rawPort = process.env["PORT"];
 
@@ -33,7 +34,7 @@ app.listen(port, (err) => {
   cron.schedule("0 11 * * *", async () => {
     logger.info("Running dailyUnlockJob (scheduled)");
     try {
-      await dailyUnlockJob();
+      await runWithDistributedLease("dailyUnlockJob", dailyUnlockJob);
     } catch (e) {
       logger.error({ err: e }, "dailyUnlockJob failed");
     }
@@ -46,7 +47,7 @@ app.listen(port, (err) => {
   cron.schedule("*/10 * * * *", async () => {
     logger.info("Running welcomeEmailSweepJob (scheduled)");
     try {
-      await welcomeEmailSweepJob();
+      await runWithDistributedLease("welcomeEmailSweepJob", welcomeEmailSweepJob);
     } catch (e) {
       logger.error({ err: e }, "welcomeEmailSweepJob failed");
     }
@@ -58,7 +59,7 @@ app.listen(port, (err) => {
   cron.schedule("0 12 * * 1", async () => {
     logger.info("Running weeklyDigestJob (scheduled)");
     try {
-      await weeklyDigestJob();
+      await runWithDistributedLease("weeklyDigestJob", weeklyDigestJob);
     } catch (e) {
       logger.error({ err: e }, "weeklyDigestJob failed");
     }
@@ -70,7 +71,7 @@ app.listen(port, (err) => {
   cron.schedule("0 6 * * *", async () => {
     logger.info("Running brevoSyncJob (scheduled)");
     try {
-      await brevoSyncJob();
+      await runWithDistributedLease("brevoSyncJob", brevoSyncJob);
     } catch (e) {
       logger.error({ err: e }, "brevoSyncJob failed");
     }
@@ -80,11 +81,12 @@ app.listen(port, (err) => {
 
   cron.schedule("17 * * * *", async () => {
     try {
-      await marketAiConversationAuditJob();
+      await runWithDistributedLease("marketAiConversationAuditJob", marketAiConversationAuditJob);
     } catch (e) {
       logger.error({ err: e }, "marketAiConversationAuditJob failed");
     }
   });
-  void marketAiConversationAuditJob().catch(e => logger.error({ err: e }, "initial marketAiConversationAuditJob failed"));
+  void runWithDistributedLease("marketAiConversationAuditJob", marketAiConversationAuditJob)
+    .catch(e => logger.error({ err: e }, "initial marketAiConversationAuditJob failed"));
   logger.info("Market AI conversation audit scheduled hourly");
 });

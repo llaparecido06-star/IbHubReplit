@@ -2,11 +2,24 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import express from "express";
 import supertest from "supertest";
 
-const { dbQueue, rpcQueue, calls, mockResolveUser } = vi.hoisted(() => ({
+const { dbQueue, rpcQueue, calls, mockResolveUser, lastProfile } = vi.hoisted(() => ({
   dbQueue: [] as Array<{ data: unknown; error: unknown; count?: number | null }>,
   rpcQueue: [] as Array<{ data: unknown; error: unknown }>,
   calls: [] as Array<{ kind: "from" | "rpc" | "query"; name: string; args: unknown[] }>,
   mockResolveUser: vi.fn<() => Promise<string | null>>(),
+  lastProfile: { value: null as unknown },
+}));
+
+const mockRequireAdminPermission = vi.hoisted(() => vi.fn(async (
+  _req: unknown,
+  res: any,
+  _userId: string,
+  _permissionKey: string,
+) => {
+  const profile = lastProfile.value as { is_admin?: boolean } | null | undefined;
+  if (profile?.is_admin) return true;
+  res.status(403).json({ error: "Apenas administradores do IbHub podem acessar o histórico do Market AI." });
+  return false;
 }));
 
 vi.mock("@supabase/supabase-js", () => {
@@ -34,7 +47,9 @@ vi.mock("@supabase/supabase-js", () => {
       },
       from: (table: string) => {
         calls.push({ kind: "from", name: table, args: [] });
-        return makeChain(dbQueue.shift() ?? { data: [], error: null });
+        const result = dbQueue.shift() ?? { data: [], error: null };
+        if (table === "profiles") lastProfile.value = result.data;
+        return makeChain(result);
       },
       rpc: (name: string, params: unknown = {}) => {
         calls.push({ kind: "rpc", name, args: [params] });
@@ -46,6 +61,7 @@ vi.mock("@supabase/supabase-js", () => {
 
 vi.mock("../lib/planCheck.js", () => ({
   resolveUserIdOptional: mockResolveUser,
+  requireAdminPermission: mockRequireAdminPermission,
 }));
 
 vi.mock("../lib/marketAiAccess.js", () => ({
@@ -63,6 +79,7 @@ beforeEach(() => {
   dbQueue.length = 0;
   rpcQueue.length = 0;
   calls.length = 0;
+  lastProfile.value = null;
   mockResolveUser.mockReset();
   mockResolveUser.mockResolvedValue("user-123");
 });

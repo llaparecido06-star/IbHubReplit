@@ -6,8 +6,11 @@
   "scripts": {
     "preinstall": "sh -c 'rm -f package-lock.json yarn.lock; case \"$npm_config_user_agent\" in pnpm/*) ;; *) echo \"Use pnpm instead\" >&2; exit 1 ;; esac'",
     "build": "pnpm run typecheck && pnpm -r --if-present run build",
+    "build:ci": "PORT=4173 BASE_PATH=/ pnpm --workspace-concurrency=1 --filter @workspace/api-server --filter @workspace/web --filter @workspace/landing-vinho --filter @workspace/mockup-sandbox --if-present run build",
+    "ci": "pnpm run typecheck && pnpm run test && pnpm run build:ci",
+    "test": "pnpm --filter @workspace/api-server run test",
     "typecheck:libs": "tsc --build",
-    "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck"
+    "typecheck": "pnpm run typecheck:libs && pnpm --workspace-concurrency=1 -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck"
   },
   "private": true,
   "devDependencies": {
