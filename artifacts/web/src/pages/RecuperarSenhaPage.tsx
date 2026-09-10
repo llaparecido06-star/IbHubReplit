@@ -35,12 +35,27 @@ export default function RecuperarSenhaPage() {
 
       <div style={{ width: "100%", maxWidth: 440 }}>
         <div style={{ textAlign: "center", marginBottom: 36 }}>
-          <Link href="/login" style={{ fontSize: 32, fontWeight: 900, color: "#0d1b2a", textDecoration: "none", letterSpacing: -0.5, display: "inline-block" }}>ibhub</Link>
-          <div style={{ display: "flex", justifyContent: "center", marginTop: 6 }}>
-            <div style={{ backgroundColor: "#0d1b2a", padding: "3px 10px", borderRadius: 4 }}>
-              <span style={{ fontSize: 9, fontWeight: 800, color: "#c9a84c", letterSpacing: 2.5 }}>REDE DO VINHO</span>
-            </div>
-          </div>
+          <Link
+            href="/login"
+            aria-label="Voltar ao login do ibhub"
+            style={{ display: "inline-flex", flexDirection: "column", alignItems: "center", textDecoration: "none" }}
+          >
+            <img
+              src={`${import.meta.env.BASE_URL}logo-ibhub.png`}
+              alt="ibhub"
+              style={{ height: 52, objectFit: "contain", display: "block" }}
+            />
+            <span style={{
+              marginTop: 7,
+              color: "#0d1b2a",
+              fontSize: 11,
+              fontWeight: 600,
+              lineHeight: 1.2,
+              letterSpacing: 0.4,
+            }}>
+              A Rede do Vinho
+            </span>
+          </Link>
         </div>
 
         <div style={{
