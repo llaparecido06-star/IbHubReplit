@@ -1352,10 +1352,13 @@ function inferDimensionOnlyRankingFollowUp(
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
-  const match = normalized.match(
+  const typeExamplesMatch = normalized.match(
+    /^(?:e\s+)?(?:(?:qual|quais)\s+(?:(?:e|sao)\s+)?(?:o|a|os|as)?\s*)?(?:por\s+)?(tipos?|cores?)(?:\s+de\s+vinhos?)?(?:\s+(?:como|por\s+exemplo))?\s+(?:tintos?|brancos?|roses?)(?:\s+(?:(?:e|ou)\s+)?(?:tintos?|brancos?|roses?)){1,}$/,
+  );
+  const dimensionOnlyMatch = normalized.match(
     /^(?:e\s+)?(?:(?:qual|quais)\s+(?:(?:e|sao)\s+)?(?:o|a|os|as)?\s*)?(?:por\s+)?(tipos?|cores?|rotulos?|produtores?|marcas?|distribuidores?|importadores?|paises?|origens?|segmentos?|regioes?|subregioes?|docs?)$/,
   );
-  const token = match?.[1];
+  const token = typeExamplesMatch?.[1] ?? dimensionOnlyMatch?.[1];
   if (!token) return null;
   const dimension = /^tip|^cor/.test(token)
     ? "tipo"

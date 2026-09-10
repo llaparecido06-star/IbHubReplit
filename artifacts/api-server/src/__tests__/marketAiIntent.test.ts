@@ -2944,6 +2944,58 @@ describe("deterministic follow-up merging", () => {
     preco_max_usd: 61,
   };
 
+  it.each([
+    "Quais são os tipos? Tinto, rosé e branco",
+    "Quais são as cores? Tinto, rose e branco",
+    "Quais os tipos de vinho: tintos, roses, brancos",
+    "E tipos? Branco e tinto",
+  ])("ranks wine types from examples while preserving the Petit Chablis scope: %s", question => {
+    const petitChablisScope: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "rotulo",
+      dimensions: ["rotulo"],
+      filters: [
+        { dim: "pais_origem", val: "FRANCA" },
+        { dim: "doc", val: "PETIT CHABLIS" },
+        { dim: "ncm", val: "VINHOS" },
+      ],
+      rank_by: "value",
+      ano: 2025,
+      top_n: 15,
+    };
+    // Reproduces the model interpreting the examples as restrictive filters.
+    const modelMistake = ranking({
+      dimension: "tipo",
+      dimensions: ["tipo"],
+      filters: [
+        { dim: "tipo", val: "TINTO" },
+        { dim: "tipo", val: "ROSE" },
+        { dim: "tipo", val: "BRANCO" },
+      ],
+      ano: null,
+    });
+
+    const merged = mergeMarketQueryIntentWithPrevious(
+      modelMistake,
+      petitChablisScope,
+      question,
+      "market_brasil_imports",
+    );
+
+    expect(merged).toMatchObject({
+      dimension: "tipo",
+      dimensions: ["tipo"],
+      ano: 2025,
+      filters: [
+        { dim: "pais_origem", val: "FRANCA" },
+        { dim: "doc", val: "PETIT CHABLIS" },
+        { dim: "ncm", val: "VINHOS" },
+      ],
+    });
+    expect(validateMarketQueryIntent(merged, "market_brasil_imports"))
+      .toMatchObject({ status: "ready", intent: { dimension: "tipo" } });
+  });
+
   it("turns labels of a named producer into a label ranking inside the prior producer scope", () => {
     const producerScope: ValidatedRankingIntent = {
       action: "ranking",
