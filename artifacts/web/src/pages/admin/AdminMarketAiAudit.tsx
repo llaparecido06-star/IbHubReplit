@@ -278,7 +278,7 @@ export default function AdminMarketAiAudit() {
 
   return (
     <AdminShell>
-      <div className="flex flex-col h-[calc(100dvh-52px)] lg:h-[100dvh] bg-[#f2f3f5]">
+      <div className="flex min-h-[calc(100dvh-52px)] flex-col bg-[#f2f3f5] lg:min-h-screen">
         
         {/* Top Header */}
         <header className="px-4 py-4 md:px-6 md:py-5 border-b border-[#e8eaed] bg-white shrink-0 shadow-sm z-10 flex flex-col gap-4">
@@ -373,10 +373,10 @@ export default function AdminMarketAiAudit() {
              <RefreshCw className="w-8 h-8 animate-spin text-[#c9a84c]" />
            </div>
         ) : (
-           <div className="flex flex-1 min-h-0 relative">
+            <div className="relative flex h-[720px] min-h-[620px] flex-none md:h-[calc(100dvh-280px)] md:min-h-[620px] xl:min-h-[680px]">
              
              {/* Left Panel - Session List */}
-             <div className={`w-full md:w-[380px] lg:w-[420px] bg-white border-r border-[#e8eaed] flex flex-col absolute md:static inset-0 z-10 transition-transform duration-300 ${selectedSessionId ? '-translate-x-full md:translate-x-0' : 'translate-x-0'}`}>
+              <div className={`absolute inset-0 z-10 flex w-full flex-col border-r border-[#e8eaed] bg-white transition-transform duration-300 md:static md:w-[360px] lg:w-[400px] xl:w-[420px] ${selectedSessionId ? '-translate-x-full md:translate-x-0' : 'translate-x-0'}`}>
                
                {/* Filters */}
                <div className="p-4 border-b border-[#e8eaed] bg-gray-50 space-y-3 shrink-0">
@@ -429,7 +429,7 @@ export default function AdminMarketAiAudit() {
                </div>
 
                {/* List */}
-               <div className="flex-1 overflow-y-auto p-3 space-y-2">
+                <div className="flex-1 space-y-2 overflow-y-auto overscroll-contain p-3 pb-8">
                  {filteredSessions.length === 0 ? (
                    <div className="p-8 text-center text-gray-400 text-sm">
                      Nenhuma sessão encontrada com os filtros atuais.
@@ -469,7 +469,7 @@ export default function AdminMarketAiAudit() {
              </div>
 
              {/* Right Panel - Session Detail */}
-             <div className={`flex-1 flex flex-col bg-[#f8f9fa] absolute md:static inset-0 z-20 transition-transform duration-300 ${!selectedSessionId ? 'translate-x-full md:translate-x-0 md:flex' : 'translate-x-0'}`} data-testid="detail-pane">
+              <div className={`absolute inset-0 z-20 flex min-w-0 flex-1 flex-col bg-[#f8f9fa] transition-transform duration-300 md:static ${!selectedSessionId ? 'translate-x-full md:flex md:translate-x-0' : 'translate-x-0'}`} data-testid="detail-pane">
                 {!selectedSessionId ? (
                   <div className="hidden md:flex flex-1 items-center justify-center text-gray-400 flex-col">
                     <FileText className="w-12 h-12 mb-4 text-gray-300" />
@@ -491,10 +491,10 @@ export default function AdminMarketAiAudit() {
                     </div>
                   </div>
                 ) : detail ? (
-                  <div className="flex flex-col h-full">
+                   <div className="flex h-full min-h-0 flex-col">
                     
                     {/* Detail Header */}
-                    <div className="bg-white border-b border-[#e8eaed] p-4 lg:p-6 shrink-0 flex items-center gap-3">
+                     <div className="z-10 flex shrink-0 items-center gap-3 border-b border-[#e8eaed] bg-white p-4 shadow-sm lg:px-6 lg:py-5">
                       <button 
                         onClick={() => setSelectedSessionId(null)}
                         data-testid="btn-back"
@@ -517,7 +517,7 @@ export default function AdminMarketAiAudit() {
                     </div>
                     
                     {/* Detail Content */}
-                    <div className="flex-1 overflow-y-auto p-4 lg:p-6 space-y-8">
+                     <div className="flex-1 space-y-8 overflow-y-auto overscroll-contain p-4 pb-12 lg:p-6 lg:pb-16">
                       
                        {/* Full conversation */}
                        <section>
@@ -525,23 +525,23 @@ export default function AdminMarketAiAudit() {
                            <MessageSquare className="h-4 w-4" />
                            Histórico completo ({detail.messages.filter(message => message.role !== "system").length} mensagens)
                          </h3>
-                         <div className="space-y-3 rounded-xl border border-[#e8eaed] bg-white p-4 shadow-sm lg:p-5">
+                          <div className="space-y-4 rounded-2xl border border-[#e1e5ea] bg-white p-4 shadow-sm lg:p-6">
                            {detail.messages.filter(message => message.role !== "system").length === 0 ? (
                              <p className="py-4 text-center text-sm text-gray-500">Nenhuma mensagem registrada nesta conversa.</p>
                            ) : detail.messages.filter(message => message.role !== "system").map((message) => (
-                             <div key={message.id} className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}>
-                               <div className={`max-w-[92%] rounded-xl border px-4 py-3 lg:max-w-[82%] ${
+                              <div key={message.id} className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}>
+                                <div className={`max-w-[96%] rounded-2xl border px-4 py-3.5 shadow-sm sm:max-w-[88%] lg:px-5 lg:py-4 ${
                                  message.role === "user"
-                                   ? "border-[#c9a84c]/30 bg-[#c9a84c]/10"
-                                   : "border-blue-100 bg-blue-50/60"
+                                    ? "border-[#d8bc6b] bg-[#fff9e9]"
+                                    : "border-[#cbdcf0] bg-[#f3f8ff]"
                                }`}>
-                                 <div className="mb-1.5 flex items-center justify-between gap-4 text-[10px] font-bold uppercase tracking-wide">
-                                   <span className={message.role === "user" ? "text-[#8a6d20]" : "text-blue-700"}>
+                                  <div className="mb-2 flex items-center justify-between gap-4 text-[10px] font-bold uppercase tracking-wide">
+                                    <span className={`rounded-full px-2 py-1 ${message.role === "user" ? "bg-[#c9a84c]/15 text-[#72591c]" : "bg-blue-100 text-blue-800"}`}>
                                      {message.role === "user" ? detail.session.user_name : "IA de Mercado"}
                                    </span>
                                    <span className="font-normal normal-case text-gray-400">{formatDate(message.created_at)}</span>
                                  </div>
-                                 <p className="whitespace-pre-wrap text-sm leading-relaxed text-gray-800">{message.content}</p>
+                                  <p className="whitespace-pre-wrap break-words text-[15px] leading-7 text-[#233142]">{message.content}</p>
                                </div>
                              </div>
                            ))}
@@ -587,7 +587,7 @@ export default function AdminMarketAiAudit() {
                                            <div className="text-[10px] font-bold text-gray-500 uppercase tracking-wide mb-1.5 ml-1 flex items-center gap-1.5">
                                              <UserIcon className="w-3 h-3"/> Pergunta do Usuário
                                            </div>
-                                           <div className="text-sm text-gray-800 bg-white p-3.5 rounded-lg border border-gray-200 leading-relaxed shadow-sm">
+                                            <div className="whitespace-pre-wrap break-words rounded-xl border border-amber-200 bg-white p-4 text-sm leading-7 text-gray-900 shadow-sm">
                                              {question.content}
                                            </div>
                                          </div>
@@ -597,7 +597,7 @@ export default function AdminMarketAiAudit() {
                                            <div className="text-[10px] font-bold text-blue-600 uppercase tracking-wide mb-1.5 ml-1 flex items-center gap-1.5">
                                              <MessageSquare className="w-3 h-3"/> Resposta da IA
                                            </div>
-                                           <div className="text-sm text-gray-900 bg-blue-50/50 p-3.5 rounded-lg border border-blue-100 leading-relaxed shadow-sm">
+                                            <div className="whitespace-pre-wrap break-words rounded-xl border border-blue-200 bg-blue-50/70 p-4 text-sm leading-7 text-gray-900 shadow-sm">
                                              {answer.content}
                                            </div>
                                          </div>
