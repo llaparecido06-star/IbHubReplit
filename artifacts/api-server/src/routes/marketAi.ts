@@ -5538,11 +5538,12 @@ async function queryRetailProducts(args: any): Promise<string> {
 
   const lines = rows.map((r: any) => {
     const seg      = r["SEG PRECO RETAIL"] ? ` | ${prettifySegmento(r["SEG PRECO RETAIL"])}` : "";
+    const fm       = r["FINO / MESA"] ? ` | ${r["FINO / MESA"]}` : "";
     const pais     = r["PAIS DE ORIGEM"] ? ` | ${r["PAIS DE ORIGEM"]}` : "";
     const ean      = r["CODIGO BARRA"] ? ` | EAN ${r["CODIGO BARRA"]}` : "";
     const price    = retailNum(r["PRECO RETAIL"]);
     const priceTxt = Number.isFinite(price) ? price.toFixed(2).replace(".", ",") : "N/A";
-    return `• ${r["MARCA"] ?? "?"} — ${r["DESCRICAO COMPLETA"] ?? ""} | R$ ${priceTxt}${seg}${pais}${ean}`;
+    return `• ${r["MARCA"] ?? "?"} — ${r["DESCRICAO COMPLETA"] ?? ""} | R$ ${priceTxt}${fm}${seg}${pais}${ean}`;
   });
   const orderNote = orderBy === "volume_desc" ? " (EANs mais relevantes em vendas primeiro)"
     : orderBy === "preco_asc" ? " (mais baratos primeiro)"
