@@ -899,6 +899,16 @@ export interface UserCredits {
   credits_total: number;
 }
 
+export interface MarketIaUserCredits extends UserCredits {
+  one_time_credits: number;
+}
+
+export async function getUserIaCredits(userId: string): Promise<MarketIaUserCredits> {
+  const res = await adminFetch(`/admin/users/${userId}/ia-credits`);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json() as Promise<MarketIaUserCredits>;
+}
+
 export async function getUserCredits(userId: string): Promise<UserCredits> {
   const res = await adminFetch(`/admin/users/${userId}/credits`);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);

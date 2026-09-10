@@ -6,6 +6,7 @@ import { brevoSyncJob } from "../jobs/brevoSync.js";
 import { MARKET_AI_GLOBAL_FLAG } from "../lib/marketAiAccess.js";
 import { upsertEventRegistrationContact } from "../lib/brevo.js";
 import { requireAdminPermission } from "../lib/planCheck.js";
+import { getOrCreateIaCredits } from "../lib/creditUtils.js";
 
 // ─── Zod schemas ─────────────────────────────────────────────────────────────
 
@@ -1780,18 +1781,14 @@ router.get("/admin/users/:id/ia-credits", async (req: Request, res: Response): P
   const adminId = await requireAdmin(req, res);
   if (!adminId) return;
 
-  const { data } = await supabaseAdmin
-    .from("ai_ia_credits" as any)
-    .select("credits_remaining, credits_total, period_start, updated_at")
-    .eq("user_id", req.params.id)
-    .maybeSingle() as { data: any };
-
-  res.json({
-    credits_remaining: data?.credits_remaining ?? 0,
-    credits_total:     data?.credits_total ?? 0,
-    period_start:      data?.period_start ?? null,
-    updated_at:        data?.updated_at ?? null,
-  });
+  try {
+    const userId = String(req.params.id);
+    const credits = await getOrCreateIaCredits(userId);
+    res.json(credits);
+  } catch (error) {
+    req.log.error({ err: error, userId: req.params.id }, "Failed to load IA de Mercado credits");
+    res.status(500).json({ error: error instanceof Error ? error.message : "Falha ao carregar créditos da IA de Mercado" });
+  }
 });
 
 /** POST /admin/users/:id/ia-credits — Manually adjust IA credits for a user. Body: { amount: number } */

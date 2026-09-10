@@ -4,6 +4,7 @@ import { AdminShell } from "@/components/layout/AdminShell";
 import {
   AdminUser,
   AdminUsersSummary,
+  MarketIaUserCredits,
   UserCredits,
   fetchAdminUsers,
   fetchAdminUsersSummary,
@@ -15,6 +16,8 @@ import {
   addUserCredits,
   getUserRevealCredits,
   addUserRevealCredits,
+  getUserIaCredits,
+  adjustIaCredits,
   deleteUser,
   setMarketAiUserAccess,
 } from "@/services/adminApi";
@@ -68,6 +71,8 @@ export default function AdminCRM() {
   const [planOptions, setPlanOptions] = useState<PlanOption[]>([]);
   const [userCredits, setUserCredits] = useState<UserCredits | null>(null);
   const [creditsToAdd, setCreditsToAdd] = useState("");
+  const [marketIaCredits, setMarketIaCredits] = useState<MarketIaUserCredits | null>(null);
+  const [marketIaCreditsToAdd, setMarketIaCreditsToAdd] = useState("");
   const [userRevealCredits, setUserRevealCredits] = useState<UserCredits | null>(null);
   const [revealCreditsToAdd, setRevealCreditsToAdd] = useState("");
   const [marketAiSavingUserId, setMarketAiSavingUserId] = useState<string | null>(null);
@@ -158,6 +163,8 @@ export default function AdminCRM() {
       setResetLinkMsg(null);
       setUserCredits(null);
       setCreditsToAdd("");
+      setMarketIaCredits(null);
+      setMarketIaCreditsToAdd("");
       setUserRevealCredits(null);
       setRevealCreditsToAdd("");
     } else {
@@ -167,10 +174,13 @@ export default function AdminCRM() {
       setResetLinkMsg(null);
       setUserCredits(null);
       setCreditsToAdd("");
+      setMarketIaCredits(null);
+      setMarketIaCreditsToAdd("");
       setUserRevealCredits(null);
       setRevealCreditsToAdd("");
       getUserCredits(user.id).then(setUserCredits).catch(() => {});
       getUserRevealCredits(user.id).then(setUserRevealCredits).catch(() => {});
+      getUserIaCredits(user.id).then(setMarketIaCredits).catch(() => {});
     }
   };
 
@@ -224,6 +234,7 @@ export default function AdminCRM() {
       setSelectedUser((prev) => prev ? { ...prev, plan: planEdit } : prev);
       // Refresh credits as plan change may have adjusted them
       getUserCredits(user.id).then(setUserCredits).catch(() => {});
+      getUserIaCredits(user.id).then(setMarketIaCredits).catch(() => {});
       alert(`Plano atualizado para "${planEdit}"${isCourtesy ? " (Cortesia)" : ""}.`);
     } else {
       alert("Erro ao atualizar plano.");
@@ -244,6 +255,21 @@ export default function AdminCRM() {
     } catch (e) {
       alert(e instanceof Error ? e.message : "Erro ao ajustar créditos.");
     }
+  };
+
+  const handleAddMarketIaCredits = async (user: AdminUser) => {
+    const amount = parseInt(marketIaCreditsToAdd, 10);
+    if (isNaN(amount) || amount === 0) {
+      alert("Insira uma quantidade válida (diferente de zero).");
+      return;
+    }
+    const result = await adjustIaCredits(user.id, amount);
+    if (!result.ok) {
+      alert("Erro ao ajustar créditos da IA de Mercado.");
+      return;
+    }
+    setMarketIaCreditsToAdd("");
+    getUserIaCredits(user.id).then(setMarketIaCredits).catch(() => {});
   };
 
   const handleAddRevealCredits = async (user: AdminUser) => {
@@ -511,6 +537,40 @@ export default function AdminCRM() {
                           </div>
                         </div>
 
+                        {/* ── Créditos IA de Mercado ── */}
+                        <div style={{ backgroundColor: "#fff", border: "1px solid #bfdbfe", borderRadius: 12, padding: 16 }}>
+                          <div style={{ fontSize: 11, fontWeight: 700, color: "#2563eb", textTransform: "uppercase" as const, letterSpacing: 0.8, marginBottom: 10 }}>IA de Mercado — Créditos mensais</div>
+                          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
+                            <div>
+                              <div style={{ fontSize: 13, fontWeight: 700, color: NAVY }}>🧠 Pesquisas na IA de Mercado</div>
+                              <div style={{ fontSize: 12, color: "#64748b", marginTop: 3 }}>
+                                {marketIaCredits
+                                  ? `Disponível: ${marketIaCredits.credits_remaining} / ${marketIaCredits.credits_total} neste mês`
+                                  : "Carregando saldo mensal..."}
+                              </div>
+                              {!!marketIaCredits?.one_time_credits && (
+                                <div style={{ fontSize: 11, color: "#2563eb", marginTop: 3 }}>
+                                  Inclui {marketIaCredits.one_time_credits} crédito{marketIaCredits.one_time_credits === 1 ? "" : "s"} avulso{marketIaCredits.one_time_credits === 1 ? "" : "s"}.
+                                </div>
+                              )}
+                            </div>
+                            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                              <input
+                                type="number"
+                                value={marketIaCreditsToAdd}
+                                onChange={(e) => setMarketIaCreditsToAdd(e.target.value)}
+                                placeholder="Ex: 5 ou -2"
+                                style={{ width: 110, padding: "8px 10px", border: "1px solid #bfdbfe", borderRadius: 8, fontSize: 14, outline: "none" }}
+                              />
+                              <button
+                                onClick={() => handleAddMarketIaCredits(user)}
+                                disabled={!marketIaCreditsToAdd || marketIaCreditsToAdd === "0"}
+                                style={{ padding: "8px 16px", backgroundColor: "#2563eb", color: "#fff", border: "none", borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: "pointer", opacity: !marketIaCreditsToAdd || marketIaCreditsToAdd === "0" ? 0.5 : 1 }}
+                              >{t("adm_apply")}</button>
+                            </div>
+                          </div>
+                        </div>
+
                         {/* ── Créditos Ideal.BI ── */}
                         <div style={{ backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 12, padding: 16 }}>
                           <div style={{ fontSize: 11, fontWeight: 700, color: GOLD, textTransform: "uppercase" as const, letterSpacing: 0.8, marginBottom: 10 }}>Ideal.BI — {t("adm_credits_label")}</div>
@@ -519,7 +579,7 @@ export default function AdminCRM() {
                           <div style={{ marginBottom: 14 }}>
                             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
                               <div>
-                                <div style={{ fontSize: 13, fontWeight: 700, color: NAVY }}>⚡ {t("adm_ai_queries")}</div>
+                                <div style={{ fontSize: 13, fontWeight: 700, color: NAVY }}>⚡ Buscas na base Ideal.BI</div>
                                 <div style={{ fontSize: 11, color: "#8a93a2" }}>
                                   {userCredits
                                     ? `Disponível: ${userCredits.credits_remaining} / ${userCredits.credits_total} este mês`
