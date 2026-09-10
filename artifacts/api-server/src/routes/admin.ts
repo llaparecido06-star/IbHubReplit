@@ -157,11 +157,63 @@ async function fetchAdminCreditProfiles(userIds: string[]): Promise<Map<string, 
   return profileMap;
 }
 
+router.get("/admin/users/summary", async (req: Request, res: Response) => {
+  const adminId = await requireAdmin(req, res);
+  if (!adminId) return;
+
+  const { data, error } = await supabaseAdmin
+    .from("profiles")
+    .select("id, plan, courtesy_until, created_at, is_admin, is_banned, is_shadowbanned, stripe_subscription_status, annual_plan, annual_plan_expires_at")
+    .not("username", "ilike", "campanha_%")
+    .not("full_name", "ilike", "[Campanha]%")
+    .limit(5000);
+
+  if (error) {
+    res.status(500).json({ error: error.message });
+    return;
+  }
+
+  const now = new Date();
+  const thirtyDaysAgo = new Date(now);
+  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+  const rows = data ?? [];
+  const byPlan = new Map<string, number>();
+  let contractedPlans = 0;
+  let courtesyPlans = 0;
+
+  for (const profile of rows) {
+    const plan = String(profile.plan ?? "gratuito");
+    byPlan.set(plan, (byPlan.get(plan) ?? 0) + 1);
+
+    const stripeActive = profile.stripe_subscription_status === "active"
+      || profile.stripe_subscription_status === "trialing";
+    const annualActive = !!profile.annual_plan
+      && !!profile.annual_plan_expires_at
+      && new Date(profile.annual_plan_expires_at) > now;
+    if (stripeActive || annualActive) contractedPlans += 1;
+
+    if (profile.courtesy_until && new Date(profile.courtesy_until) > now) {
+      courtesyPlans += 1;
+    }
+  }
+
+  res.json({
+    totalUsers: rows.length,
+    contractedPlans,
+    courtesyPlans,
+    admins: rows.filter((profile) => profile.is_admin).length,
+    banned: rows.filter((profile) => profile.is_banned || profile.is_shadowbanned).length,
+    newLast30Days: rows.filter((profile) => new Date(profile.created_at) >= thirtyDaysAgo).length,
+    plans: Array.from(byPlan, ([plan, count]) => ({ plan, count }))
+      .sort((a, b) => b.count - a.count),
+  });
+});
+
 router.get("/admin/users", async (req: Request, res: Response) => {
   const adminId = await requireAdmin(req, res);
   if (!adminId) return;
 
-  const limit = Math.min(Number(req.query.limit ?? 100), 500);
+  const limit = Math.min(Number(req.query.limit ?? 100), 1000);
   const search = String(req.query.search ?? "").trim();
 
   let ids: string[] = [];

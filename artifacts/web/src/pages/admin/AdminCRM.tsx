@@ -3,8 +3,10 @@ import { useTranslation } from "react-i18next";
 import { AdminShell } from "@/components/layout/AdminShell";
 import {
   AdminUser,
+  AdminUsersSummary,
   UserCredits,
   fetchAdminUsers,
+  fetchAdminUsersSummary,
   banUser,
   shadowbanUser,
   changeUserPlan,
@@ -52,6 +54,11 @@ export default function AdminCRM() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [summary, setSummary] = useState<AdminUsersSummary | null>(null);
+  const [planFilter, setPlanFilter] = useState("all");
+  const [accountFilter, setAccountFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [periodFilter, setPeriodFilter] = useState("all");
   const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null);
   const [planEdit, setPlanEdit] = useState("");
   const [isCourtesy, setIsCourtesy] = useState(false);
@@ -87,21 +94,57 @@ export default function AdminCRM() {
     }
   }, []);
 
+  const fetchSummary = useCallback(async () => {
+    try {
+      setSummary(await fetchAdminUsersSummary());
+    } catch {
+      setSummary(null);
+    }
+  }, []);
+
   useEffect(() => {
     const delay = search.trim() ? 250 : 0;
     const timer = window.setTimeout(() => void fetchUsers(search.trim()), delay);
     return () => window.clearTimeout(timer);
   }, [fetchUsers, search]);
 
+  useEffect(() => {
+    void fetchSummary();
+  }, [fetchSummary]);
+
   const filtered = users.filter((u) => {
-    if (!search.trim()) return true;
-    const s = search.toLowerCase();
-    return (
-      (u.full_name ?? "").toLowerCase().includes(s) ||
-      (u.username ?? "").toLowerCase().includes(s) ||
-      (u.email ?? "").toLowerCase().includes(s)
-    );
+    if (search.trim()) {
+      const s = search.toLowerCase();
+      const matchesSearch = (
+        (u.full_name ?? "").toLowerCase().includes(s) ||
+        (u.username ?? "").toLowerCase().includes(s) ||
+        (u.email ?? "").toLowerCase().includes(s)
+      );
+      if (!matchesSearch) return false;
+    }
+    if (planFilter !== "all" && u.plan !== planFilter) return false;
+    if (accountFilter === "admin" && !u.is_admin) return false;
+    if (accountFilter === "regular" && u.is_admin) return false;
+    if (statusFilter === "active" && (u.is_banned || u.is_shadowbanned)) return false;
+    if (statusFilter === "banned" && !u.is_banned) return false;
+    if (statusFilter === "shadowbanned" && !u.is_shadowbanned) return false;
+    if (periodFilter !== "all") {
+      const cutoff = new Date();
+      cutoff.setDate(cutoff.getDate() - Number(periodFilter));
+      if (new Date(u.created_at) < cutoff) return false;
+    }
+    return true;
   });
+
+  const activeFilterCount = [planFilter, accountFilter, statusFilter, periodFilter]
+    .filter((value) => value !== "all").length;
+
+  const clearFilters = () => {
+    setPlanFilter("all");
+    setAccountFilter("all");
+    setStatusFilter("all");
+    setPeriodFilter("all");
+  };
 
   const planDisplayName = (planId: string): string => {
     const found = planOptions.find((p) => p.id === planId);
@@ -256,26 +299,86 @@ export default function AdminCRM() {
 
   return (
     <AdminShell>
-      <div style={{ maxWidth: 960, margin: "0 auto", padding: "24px 16px" }}>
+      <div style={{ maxWidth: 1120, margin: "0 auto", padding: "24px 16px 48px" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 24 }}>
           <div>
             <h1 style={{ fontSize: 24, fontWeight: 900, color: NAVY, margin: "0 0 4px" }}>{t("adm_crm_title")}</h1>
             <p style={{ fontSize: 14, color: "#8a93a2", margin: 0 }}>{t("adm_crm_desc")}</p>
           </div>
           <button
-            onClick={() => fetchUsers()}
+            onClick={() => { void fetchUsers(search.trim()); void fetchSummary(); }}
             style={{ padding: "8px 16px", backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 8, cursor: "pointer", fontSize: 13, fontWeight: 600, color: NAVY }}
           >↻ {t("adm_refresh")}</button>
         </div>
 
-        <div style={{ position: "relative", marginBottom: 20 }}>
-          <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "#aaa" }}>🔍</span>
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t("adm_search_user_placeholder")}
-            style={{ width: "100%", padding: "11px 12px 11px 36px", border: "1px solid #e8eaed", borderRadius: 10, fontSize: 14, outline: "none", backgroundColor: "#fff", boxSizing: "border-box" }}
-          />
+        <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-6">
+          {[
+            { label: "Cadastros", value: summary?.totalUsers, tone: NAVY },
+            { label: "Planos contratados", value: summary?.contractedPlans, tone: "#047857" },
+            { label: "Administradores", value: summary?.admins, tone: "#7c3aed" },
+            { label: "Novos em 30 dias", value: summary?.newLast30Days, tone: "#2563eb" },
+            { label: "Cortesias ativas", value: summary?.courtesyPlans, tone: "#a16207" },
+            { label: "Restrições", value: summary?.banned, tone: "#dc2626" },
+          ].map((item) => (
+            <div key={item.label} className="rounded-xl border border-[#e1e5ea] bg-white p-4 shadow-sm">
+              <div className="mb-1 text-[11px] font-bold uppercase tracking-wide text-[#8a93a2]">{item.label}</div>
+              <div className="text-2xl font-black" style={{ color: item.tone }}>{item.value ?? "—"}</div>
+            </div>
+          ))}
+        </div>
+
+        {summary && summary.plans.length > 0 && (
+          <div className="mb-5 flex flex-wrap items-center gap-2 rounded-xl border border-[#e1e5ea] bg-white px-4 py-3">
+            <span className="mr-1 text-xs font-bold uppercase tracking-wide text-[#8a93a2]">Usuários por plano</span>
+            {summary.plans.map(({ plan, count }) => (
+              <span key={plan} className="rounded-full border border-[#e1e5ea] bg-[#f8f9fa] px-3 py-1 text-xs font-semibold text-[#445064]">
+                {planDisplayName(plan)} <strong className="ml-1 text-[#0d1b2a]">{count}</strong>
+              </span>
+            ))}
+          </div>
+        )}
+
+        <div className="mb-5 rounded-xl border border-[#e1e5ea] bg-white p-4 shadow-sm">
+          <div className="relative mb-3">
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">🔍</span>
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={t("adm_search_user_placeholder")}
+              className="w-full rounded-lg border border-[#dfe3e8] bg-[#fafbfc] py-2.5 pl-9 pr-3 text-sm outline-none focus:border-[#c9a84c]"
+            />
+          </div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            <select value={planFilter} onChange={(e) => setPlanFilter(e.target.value)} className="rounded-lg border border-[#dfe3e8] bg-white px-3 py-2.5 text-sm text-[#445064]">
+              <option value="all">Todos os planos</option>
+              {(summary?.plans ?? []).map(({ plan }) => <option key={plan} value={plan}>{planDisplayName(plan)}</option>)}
+            </select>
+            <select value={accountFilter} onChange={(e) => setAccountFilter(e.target.value)} className="rounded-lg border border-[#dfe3e8] bg-white px-3 py-2.5 text-sm text-[#445064]">
+              <option value="all">Todos os tipos de conta</option>
+              <option value="admin">Administradores</option>
+              <option value="regular">Usuários comuns</option>
+            </select>
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="rounded-lg border border-[#dfe3e8] bg-white px-3 py-2.5 text-sm text-[#445064]">
+              <option value="all">Todas as situações</option>
+              <option value="active">Ativos</option>
+              <option value="banned">Banidos</option>
+              <option value="shadowbanned">Shadowban</option>
+            </select>
+            <select value={periodFilter} onChange={(e) => setPeriodFilter(e.target.value)} className="rounded-lg border border-[#dfe3e8] bg-white px-3 py-2.5 text-sm text-[#445064]">
+              <option value="all">Qualquer data de cadastro</option>
+              <option value="7">Últimos 7 dias</option>
+              <option value="30">Últimos 30 dias</option>
+              <option value="90">Últimos 90 dias</option>
+            </select>
+          </div>
+          <div className="mt-3 flex items-center justify-between gap-3 text-xs text-[#8a93a2]">
+            <span>{loading ? "Atualizando usuários..." : `${filtered.length} usuário${filtered.length === 1 ? "" : "s"} encontrado${filtered.length === 1 ? "" : "s"}`}</span>
+            {activeFilterCount > 0 && (
+              <button type="button" onClick={clearFilters} className="font-bold text-[#8a6d20] hover:underline">
+                Limpar {activeFilterCount} filtro{activeFilterCount === 1 ? "" : "s"}
+              </button>
+            )}
+          </div>
         </div>
 
         {loading ? (

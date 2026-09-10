@@ -99,6 +99,16 @@ export interface AdminUser {
   market_ai_access: boolean;
 }
 
+export interface AdminUsersSummary {
+  totalUsers: number;
+  contractedPlans: number;
+  courtesyPlans: number;
+  admins: number;
+  banned: number;
+  newLast30Days: number;
+  plans: PlanPoint[];
+}
+
 export interface MarketAiAdminSettings {
   global_enabled: boolean;
   updated_at: string | null;
@@ -309,8 +319,8 @@ export async function fetchPostsByType(): Promise<PostsByTypePoint[]> {
 
 export async function fetchAdminUsers(search?: string): Promise<AdminUser[]> {
   const url = search
-    ? `/admin/users?search=${encodeURIComponent(search)}&limit=200`
-    : `/admin/users?limit=200`;
+    ? `/admin/users?search=${encodeURIComponent(search)}&limit=1000`
+    : `/admin/users?limit=1000`;
   const res = await adminFetch(url);
   if (!res.ok) {
     const body = await res.text().catch(() => res.statusText);
@@ -318,6 +328,15 @@ export async function fetchAdminUsers(search?: string): Promise<AdminUser[]> {
   }
   const json = await res.json() as { users: AdminUser[] };
   return json.users ?? [];
+}
+
+export async function fetchAdminUsersSummary(): Promise<AdminUsersSummary> {
+  const res = await adminFetch("/admin/users/summary");
+  if (!res.ok) {
+    const body = await res.text().catch(() => res.statusText);
+    throw new Error(`Erro ${res.status}: ${body}`);
+  }
+  return await res.json() as AdminUsersSummary;
 }
 
 export async function fetchMarketAiAdminSettings(): Promise<MarketAiAdminSettings> {
