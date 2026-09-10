@@ -235,6 +235,7 @@ function buildVideoUrlWithPartInfo(baseUrl: string, startTime: number, endTime: 
 }
 
 export async function uploadStoryVideo(userId: string, uri: string): Promise<string | null> {
+  let temporaryUri: string | null = null;
   try {
     const ext = uri.split(".").pop()?.split("?")[0]?.toLowerCase() ?? "mp4";
     const mimeType = ext === "mov" ? "video/quicktime" : `video/${ext}`;
@@ -242,6 +243,7 @@ export async function uploadStoryVideo(userId: string, uri: string): Promise<str
     if (Platform.OS !== "web" && (uri.startsWith("content://") || uri.startsWith("ph://"))) {
       localUri = `${(FileSystem as any).cacheDirectory}tmp_story_${Date.now()}.${ext}`;
       await FileSystem.copyAsync({ from: uri, to: localUri });
+      temporaryUri = localUri;
     }
     const formData = new FormData();
     formData.append("userId", userId);
@@ -264,6 +266,10 @@ export async function uploadStoryVideo(userId: string, uri: string): Promise<str
   } catch (e) {
     console.error("uploadStoryVideo:", e);
     return null;
+  } finally {
+    if (temporaryUri) {
+      await FileSystem.deleteAsync(temporaryUri, { idempotent: true }).catch(() => undefined);
+    }
   }
 }
 

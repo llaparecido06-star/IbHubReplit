@@ -6,6 +6,7 @@ import { extractWineName, truncate } from "../lib/winePost.js";
 import { sendPushToUser } from "../lib/pushUtils.js";
 import { sendWebPushToUser } from "../lib/webPushUtils.js";
 import { providerTimeoutSignal } from "../lib/providerTimeouts.js";
+import { SupabaseRateLimitStore } from "../lib/distributedRateLimit.js";
 
 const router = Router();
 
@@ -79,29 +80,14 @@ async function sendExpoPushNotifications(messages: ExpoPushMessage[]): Promise<v
   }
 }
 
-// ─── In-memory rate limiter ───────────────────────────────────────────────────
-// Max 20 push dispatches per user per 60 seconds.
-const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
+// Max 20 push dispatches per user per 60 seconds, shared by all instances.
+const pushRateLimitStore = new SupabaseRateLimitStore("push-user");
+pushRateLimitStore.init({ windowMs: 60_000 } as never);
 
-function checkRateLimit(userId: string): boolean {
-  const now = Date.now();
-  const entry = rateLimitMap.get(userId);
-  if (!entry || now > entry.resetAt) {
-    rateLimitMap.set(userId, { count: 1, resetAt: now + 60_000 });
-    return true;
-  }
-  if (entry.count >= 20) return false;
-  entry.count += 1;
-  return true;
+async function checkRateLimit(userId: string): Promise<boolean> {
+  const result = await pushRateLimitStore.increment(userId);
+  return result.totalHits <= 20;
 }
-
-// Periodically purge expired entries to avoid memory leaks
-setInterval(() => {
-  const now = Date.now();
-  for (const [key, val] of rateLimitMap) {
-    if (now > val.resetAt) rateLimitMap.delete(key);
-  }
-}, 120_000);
 
 // ─── POST /push/send ─────────────────────────────────────────────────────────
 /**
@@ -120,7 +106,7 @@ router.post("/push/send", async (req: Request, res: Response): Promise<void> => 
   if (!callerId) return;
 
   // Rate limit: 20 dispatches per user per minute
-  if (!checkRateLimit(callerId)) {
+  if (!(await checkRateLimit(callerId))) {
     res.status(429).json({ error: "Muitas solicitações — tente novamente em breve." });
     return;
   }
@@ -221,7 +207,7 @@ router.post("/push/social", async (req: Request, res: Response): Promise<void> =
   const actorId = await resolveUserId(req, res);
   if (!actorId) return;
 
-  if (!checkRateLimit(actorId)) {
+  if (!(await checkRateLimit(actorId))) {
     res.status(429).json({ error: "Muitas solicitações — tente novamente em breve." });
     return;
   }
@@ -465,7 +451,7 @@ router.post("/push/mention", async (req: Request, res: Response): Promise<void> 
   const actorId = await resolveUserId(req, res);
   if (!actorId) return;
 
-  if (!checkRateLimit(actorId)) {
+  if (!(await checkRateLimit(actorId))) {
     res.status(429).json({ error: "Muitas solicitações — tente novamente em breve." });
     return;
   }
@@ -625,7 +611,7 @@ router.post("/push/connection", async (req: Request, res: Response): Promise<voi
   const actorId = await resolveUserId(req, res);
   if (!actorId) return;
 
-  if (!checkRateLimit(actorId)) {
+  if (!(await checkRateLimit(actorId))) {
     res.status(429).json({ error: "Muitas solicitações — tente novamente em breve." });
     return;
   }
@@ -681,7 +667,7 @@ router.post("/push/connection-accepted", async (req: Request, res: Response): Pr
   const acceptorId = await resolveUserId(req, res);
   if (!acceptorId) return;
 
-  if (!checkRateLimit(acceptorId)) {
+  if (!(await checkRateLimit(acceptorId))) {
     res.status(429).json({ error: "Muitas solicitações — tente novamente em breve." });
     return;
   }
@@ -737,7 +723,7 @@ router.post("/push/follow", async (req: Request, res: Response): Promise<void> =
   const actorId = await resolveUserId(req, res);
   if (!actorId) return;
 
-  if (!checkRateLimit(actorId)) {
+  if (!(await checkRateLimit(actorId))) {
     res.status(429).json({ error: "Muitas solicitações — tente novamente em breve." });
     return;
   }
@@ -792,7 +778,7 @@ router.post("/push/comment-reply", async (req: Request, res: Response): Promise<
   const actorId = await resolveUserId(req, res);
   if (!actorId) return;
 
-  if (!checkRateLimit(actorId)) {
+  if (!(await checkRateLimit(actorId))) {
     res.status(429).json({ error: "Muitas solicitações — tente novamente em breve." });
     return;
   }
@@ -859,7 +845,7 @@ router.post("/push/comment-like", async (req: Request, res: Response): Promise<v
   const actorId = await resolveUserId(req, res);
   if (!actorId) return;
 
-  if (!checkRateLimit(actorId)) {
+  if (!(await checkRateLimit(actorId))) {
     res.status(429).json({ error: "Muitas solicitações — tente novamente em breve." });
     return;
   }
@@ -920,7 +906,7 @@ router.post("/push/company-follow", async (req: Request, res: Response): Promise
   const actorId = await resolveUserId(req, res);
   if (!actorId) return;
 
-  if (!checkRateLimit(actorId)) {
+  if (!(await checkRateLimit(actorId))) {
     res.status(429).json({ error: "Muitas solicitações — tente novamente em breve." });
     return;
   }
@@ -980,7 +966,7 @@ router.post("/push/event-rsvp", async (req: Request, res: Response): Promise<voi
   const actorId = await resolveUserId(req, res);
   if (!actorId) return;
 
-  if (!checkRateLimit(actorId)) {
+  if (!(await checkRateLimit(actorId))) {
     res.status(429).json({ error: "Muitas solicitações — tente novamente em breve." });
     return;
   }
@@ -1039,7 +1025,7 @@ router.post("/push/story-tag", async (req: Request, res: Response): Promise<void
   const actorId = await resolveUserId(req, res);
   if (!actorId) return;
 
-  if (!checkRateLimit(actorId)) {
+  if (!(await checkRateLimit(actorId))) {
     res.status(429).json({ error: "Muitas solicitações — tente novamente em breve." });
     return;
   }

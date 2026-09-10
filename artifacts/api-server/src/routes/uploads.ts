@@ -4,6 +4,11 @@ import { resolveUserId, requirePlanFeature } from "../lib/planCheck.js";
 import multer from "multer";
 import { logger } from "../lib/logger.js";
 import { fileTypeFromBuffer } from "file-type";
+import {
+  createValidatedUploadStream,
+  removeSupabaseStorageObject,
+  uploadReadableStreamToSupabase,
+} from "../lib/storageStream.js";
 
 const router: IRouter = Router();
 
@@ -241,8 +246,87 @@ router.post("/uploads/chat", async (req: Request, res: Response): Promise<void> 
  * Note: requireBearerToken is mounted at the app level for /api/uploads/* so
  * authentication has already been verified before multer buffers the body.
  */
+type StreamingFile = Express.Multer.File & {
+  bucket: string;
+  objectPath: string;
+};
+
+function uploadTarget(kind: "chat" | "post-video" | "story-video", userId: string, mime: string) {
+  if (rejectMimeWithoutResponse(mime, kind)) {
+    const error = new Error(`Tipo de arquivo não suportado: ${mime || "desconhecido"}`);
+    Object.assign(error, { statusCode: 415 });
+    throw error;
+  }
+  const ext = (mime.split("/")[1] ?? (kind === "chat" ? "bin" : "mp4"))
+    .replace("jpeg", "jpg")
+    .replace("quicktime", "mov")
+    .replace("x-m4a", "m4a");
+  const suffix = `${Date.now()}_${Math.random().toString(36).slice(2)}.${ext}`;
+  if (kind === "chat") return { bucket: BUCKET, objectPath: `chat/${userId}/${suffix}` };
+  if (kind === "post-video") return { bucket: "post-videos", objectPath: `${userId}/${suffix}` };
+  return { bucket: "stories", objectPath: `${userId}/video_${suffix}` };
+}
+
+function rejectMimeWithoutResponse(mime: string, kind: "chat" | "post-video" | "story-video") {
+  if (!mime || mime === "application/octet-stream") return true;
+  return kind === "chat" ? !ALLOWED_MIME_TYPES.includes(mime as any) : !mime.startsWith("video/");
+}
+
+function streamingStorage(kind: "chat" | "post-video" | "story-video"): multer.StorageEngine {
+  return {
+    _handleFile(req, file, callback) {
+      const userId = req.res?.locals.authUserId as string | undefined;
+      if (!userId) return callback(Object.assign(new Error("Verified upload user is missing"), { statusCode: 401 }));
+      const mime = file.mimetype.toLowerCase();
+      let target: { bucket: string; objectPath: string };
+      try {
+        target = uploadTarget(kind, userId, mime);
+      } catch (error) {
+        return callback(error as Error);
+      }
+      let size = 0;
+      const disconnect = new AbortController();
+      const abort = () => disconnect.abort(new Error("Upload client disconnected"));
+      req.once("aborted", abort);
+      req.res?.once("close", abort);
+      void Promise.all([
+        kind === "chat" ? ensureBucket() : Promise.resolve(),
+        createValidatedUploadStream(
+          file.stream,
+          (signature) => validateFileContent(signature, mime),
+          (count) => { size += count; },
+        ),
+      ]).then(([, body]) => uploadReadableStreamToSupabase(
+          target.bucket,
+          target.objectPath,
+          body,
+          mime,
+          AbortSignal.any([disconnect.signal, AbortSignal.timeout(90 * 60 * 1000)]),
+        )).then(async () => {
+        if (size === 0) {
+          await removeSupabaseStorageObject(target.bucket, target.objectPath).catch(() => undefined);
+          callback(Object.assign(new Error("Empty upload"), { statusCode: 400 }));
+          return;
+        }
+        callback(null, { ...target, size });
+      }).catch(async (error) => {
+        await removeSupabaseStorageObject(target.bucket, target.objectPath).catch(() => undefined);
+        callback(error as Error);
+      }).finally(() => {
+        req.off("aborted", abort);
+        req.res?.off("close", abort);
+      });
+    },
+    _removeFile(_req, file: StreamingFile, callback) {
+      void removeSupabaseStorageObject(file.bucket, file.objectPath)
+        .then(() => callback(null))
+        .catch(callback);
+    },
+  };
+}
+
 const chatUpload = multer({
-  storage: multer.memoryStorage(),
+  storage: streamingStorage("chat"),
   limits: { fileSize: 75 * 1024 * 1024 },
 });
 
@@ -250,61 +334,28 @@ router.post(
   "/uploads/chat-form",
   chatUpload.single("file"),
   async (req: Request, res: Response): Promise<void> => {
+    let file: StreamingFile | undefined;
+    let keepObject = false;
     try {
-      // Authenticate the uploader from the Bearer token. We deliberately
-      // ignore any `userId` field in the FormData — clients used to pass
-      // it, but trusting it would let user A upload files into user B's
-      // Storage path. Always derive the userId from the verified token.
-      const userId = await resolveUserId(req, res);
-      if (!userId) return;
-
-      const file = (req as any).file as Express.Multer.File | undefined;
+      file = req.file as StreamingFile | undefined;
       if (!file) {
         res.status(400).json({ error: "No file uploaded" });
         return;
       }
 
-      const { mimeType } = req.body as { mimeType?: string };
-
-      const candidateMime = (mimeType || file.mimetype || "").toLowerCase();
-      if (rejectGenericMime(res, candidateMime || "application/octet-stream")) return;
-      if (!ALLOWED_MIME_TYPES.includes(candidateMime as any)) {
-        res.status(415).json({ error: `Tipo de arquivo não suportado: ${candidateMime || "desconhecido"}` });
-        return;
-      }
-
-      // Validate actual file content against claimed MIME type
-      const contentError = await validateFileContent(file.buffer, candidateMime);
-      if (contentError) {
-        res.status(415).json({ error: contentError });
-        return;
-      }
-
-      const safeMime = candidateMime;
-      const ext = (safeMime.split("/")[1] ?? "bin")
-        .replace("jpeg", "jpg")
-        .replace("quicktime", "mov")
-        .replace("x-m4a", "m4a");
-      const fileName = `${Date.now()}_${Math.random().toString(36).slice(2)}.${ext}`;
-      const path = `chat/${userId}/${fileName}`;
-
       await ensureBucket();
-
-      const { error } = await supabaseAdmin.storage
-        .from(BUCKET)
-        .upload(path, file.buffer, { contentType: safeMime, upsert: false });
-
-      if (error) {
-        req.log.error({ supabaseError: error.message }, "uploads/chat-form: storage upload failed");
-        res.status(500).json({ error: error.message });
-        return;
-      }
-
-      const signedUrl = await createSignedUrlOrThrow(BUCKET, path, SIGNED_URL_TTL_SECONDS);
+      const signedUrl = await createSignedUrlOrThrow(file.bucket, file.objectPath, SIGNED_URL_TTL_SECONDS);
+      keepObject = true;
       res.json({ url: signedUrl });
     } catch (err) {
       req.log.error({ err }, "uploads/chat-form: unexpected error");
       res.status(500).json({ error: "Upload failed" });
+    } finally {
+      if (file && !keepObject) {
+        await removeSupabaseStorageObject(file.bucket, file.objectPath).catch((err) => {
+          req.log.warn({ err }, "uploads/chat-form: failed to compensate storage object");
+        });
+      }
     }
   }
 );
@@ -452,7 +503,7 @@ router.post("/uploads/story-image", async (req: Request, res: Response): Promise
  * authentication has already been verified before multer buffers the body.
  */
 const postVideoUpload = multer({
-  storage: multer.memoryStorage(),
+  storage: streamingStorage("post-video"),
   limits: { fileSize: 2 * 1024 * 1024 * 1024 }, // 2 GB (suporta vídeos de até 1h)
 });
 
@@ -466,55 +517,27 @@ router.post(
   },
   postVideoUpload.single("file"),
   async (req: Request, res: Response): Promise<void> => {
+    let file: StreamingFile | undefined;
+    let keepObject = false;
     try {
-      // Authenticate uploader from the verified token; never trust a userId
-      // sent in the body, otherwise user A could write files into user B's
-      // storage path.
-      const userId = await resolveUserId(req, res);
-      if (!userId) return;
-
-      const file = (req as any).file as Express.Multer.File | undefined;
+      file = req.file as StreamingFile | undefined;
       if (!file) {
         res.status(400).json({ error: "No file uploaded" });
         return;
       }
 
-      const { mimeType } = req.body as { mimeType?: string };
-
-      const candidateMime = (mimeType || file.mimetype || "video/mp4").toLowerCase();
-      if (rejectGenericMime(res, candidateMime)) return;
-      if (!candidateMime.startsWith("video/")) {
-        res.status(415).json({ error: `Tipo de arquivo não suportado: ${candidateMime}` });
-        return;
-      }
-
-      // Validate actual file content against claimed MIME type
-      const contentError = await validateFileContent(file.buffer, candidateMime);
-      if (contentError) {
-        res.status(415).json({ error: contentError });
-        return;
-      }
-
-      const safeMime = candidateMime;
-      const ext = (safeMime.split("/")[1] ?? "mp4")
-        .replace("quicktime", "mov");
-      const fileName = `${userId}/${Date.now()}_${Math.random().toString(36).slice(2)}.${ext}`;
-
-      const { error } = await supabaseAdmin.storage
-        .from("post-videos")
-        .upload(fileName, file.buffer, { contentType: safeMime, upsert: false });
-
-      if (error) {
-        req.log.error({ supabaseError: error.message }, "uploads/post-video: storage upload failed");
-        res.status(500).json({ error: error.message });
-        return;
-      }
-
-      const { data } = supabaseAdmin.storage.from("post-videos").getPublicUrl(fileName);
+      const { data } = supabaseAdmin.storage.from(file.bucket).getPublicUrl(file.objectPath);
+      keepObject = true;
       res.json({ url: data.publicUrl });
     } catch (err) {
       req.log.error({ err }, "uploads/post-video: unexpected error");
       res.status(500).json({ error: "Upload failed" });
+    } finally {
+      if (file && !keepObject) {
+        await removeSupabaseStorageObject(file.bucket, file.objectPath).catch((err) => {
+          req.log.warn({ err }, "uploads/post-video: failed to compensate storage object");
+        });
+      }
     }
   }
 );
@@ -527,47 +550,27 @@ router.post(
   },
   postVideoUpload.single("file"),
   async (req: Request, res: Response): Promise<void> => {
+    let file: StreamingFile | undefined;
+    let keepObject = false;
     try {
-      const userId = await resolveUserId(req, res);
-      if (!userId) return;
-
-      const file = (req as any).file as Express.Multer.File | undefined;
+      file = req.file as StreamingFile | undefined;
       if (!file) {
         res.status(400).json({ error: "No file uploaded" });
         return;
       }
 
-      const { mimeType } = req.body as { mimeType?: string };
-      const candidateMime = (mimeType || file.mimetype || "video/mp4").toLowerCase();
-      if (rejectGenericMime(res, candidateMime)) return;
-      if (!candidateMime.startsWith("video/")) {
-        res.status(415).json({ error: `Tipo de arquivo não suportado: ${candidateMime}` });
-        return;
-      }
-
-      const contentError = await validateFileContent(file.buffer, candidateMime);
-      if (contentError) {
-        res.status(415).json({ error: contentError });
-        return;
-      }
-
-      const ext = (candidateMime.split("/")[1] ?? "mp4").replace("quicktime", "mov");
-      const path = `${userId}/video_${Date.now()}_${Math.random().toString(36).slice(2)}.${ext}`;
-      const { error } = await supabaseAdmin.storage
-        .from("stories")
-        .upload(path, file.buffer, { contentType: candidateMime, upsert: false });
-
-      if (error) {
-        req.log.error({ supabaseError: error.message }, "uploads/story-video: storage upload failed");
-        res.status(500).json({ error: error.message });
-        return;
-      }
-
-      const { data } = supabaseAdmin.storage.from("stories").getPublicUrl(path);
+      const { data } = supabaseAdmin.storage.from(file.bucket).getPublicUrl(file.objectPath);
+      keepObject = true;
       res.json({ url: data.publicUrl });
     } catch (err) {
       req.log.error({ err }, "uploads/story-video: unexpected error");
       res.status(500).json({ error: "Upload failed" });
+    } finally {
+      if (file && !keepObject) {
+        await removeSupabaseStorageObject(file.bucket, file.objectPath).catch((err) => {
+          req.log.warn({ err }, "uploads/story-video: failed to compensate storage object");
+        });
+      }
     }
   },
 );

@@ -35,6 +35,7 @@ export async function requireBearerToken(
       res.status(401).json({ error: "Invalid or expired token" });
       return;
     }
+    res.locals.authUserId = data.user.id;
     next();
   } catch (err) {
     logger.warn({ err }, "requireBearerToken: token verification failed");

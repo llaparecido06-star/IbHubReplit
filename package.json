@@ -9,6 +9,7 @@
     "build:ci": "PORT=4173 BASE_PATH=/ pnpm --workspace-concurrency=1 --filter @workspace/api-server --filter @workspace/web --filter @workspace/landing-vinho --filter @workspace/mockup-sandbox --if-present run build",
     "ci": "pnpm run typecheck && pnpm run test && pnpm run build:ci",
     "test": "pnpm --filter @workspace/api-server run test",
+    "load-test:rate-limit": "node scripts/load-rate-limit.mjs",
     "typecheck:libs": "tsc --build",
     "typecheck": "pnpm run typecheck:libs && pnpm --workspace-concurrency=1 -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck"
   },

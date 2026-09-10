@@ -7,6 +7,8 @@ import { marketAiConversationAuditJob } from "../jobs/marketAiConversationAudit.
 import { handleExpoPushUser, handleExpoPushBroadcast, handleExpoReceiptCheck } from "./pushUtils.js";
 import { handleWebPushUser } from "./webPushUtils.js";
 import { EMAIL_JOB_TYPES, handleTransactionalEmail } from "./emailQueue.js";
+import { cleanupDistributedRateLimits } from "./distributedRateLimit.js";
+import { logger } from "./logger.js";
 
 export const ARTIFACT_JOB_TYPES = {
   dailyUnlock: "dailyUnlockJob",
@@ -19,6 +21,7 @@ export const ARTIFACT_JOB_TYPES = {
   expoReceiptCheck: "expoReceiptCheck",
   webPushUser: "webPushUser",
   transactionalEmail: EMAIL_JOB_TYPES.transactional,
+  rateLimitCleanup: "rateLimitCleanupJob",
 } as const;
 
 /** The queue payload is deliberately small; the jobs remain the source of truth. */
@@ -42,6 +45,17 @@ export const artifactHandlers: Record<string, ArtifactHandler> = {
   [ARTIFACT_JOB_TYPES.expoReceiptCheck]: handleExpoReceiptCheck,
   [ARTIFACT_JOB_TYPES.webPushUser]: handleWebPushUser,
   [ARTIFACT_JOB_TYPES.transactionalEmail]: handleTransactionalEmail,
+  [ARTIFACT_JOB_TYPES.rateLimitCleanup]: async () => {
+    let total = 0;
+    let hasMore = false;
+    for (let batch = 0; batch < 10; batch++) {
+      const deleted = await cleanupDistributedRateLimits(1000);
+      total += deleted;
+      hasMore = deleted === 1000;
+      if (!hasMore) break;
+    }
+    logger.info({ deleted: total, hasMore }, "distributed rate-limit cleanup completed");
+  },
 };
 
 // Named export kept explicit for callers that want to pass the registry

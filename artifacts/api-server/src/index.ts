@@ -95,6 +95,9 @@ const server: Server = app.listen(port, () => {
 
   logger.info("Brevo sync cron scheduled daily at 03:00 BRT (06:00 UTC)");
 
+  scheduledTasks.push(cron.schedule("30 5 * * *", () => schedule(ARTIFACT_JOB_TYPES.rateLimitCleanup), { timezone: "UTC" }));
+  logger.info("Rate-limit cleanup scheduled daily at 05:30 UTC");
+
   scheduledTasks.push(cron.schedule("17 * * * *", () => schedule(ARTIFACT_JOB_TYPES.marketAiAudit, { hours: 12 }), { timezone: "UTC" }));
   schedule(ARTIFACT_JOB_TYPES.marketAiAudit, { hours: 12 });
   logger.info("Market AI conversation audit scheduled hourly");
@@ -123,3 +126,4 @@ const server: Server = app.listen(port, () => {
   process.once("SIGTERM", () => { void shutdown(); });
   process.once("SIGINT", () => { void shutdown(); });
 });
+server.requestTimeout = 90 * 60 * 1000;

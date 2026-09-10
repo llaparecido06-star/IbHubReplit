@@ -302,6 +302,7 @@ export async function uploadChatMedia(
   fileObj?: File | null,
   opts?: { accessToken?: string; userId?: string },
 ): Promise<string | null> {
+  let temporaryUri: string | null = null;
   try {
     const safeMime = mimeType || "image/jpeg";
     const ext = safeMime.includes("/")
@@ -339,6 +340,7 @@ export async function uploadChatMedia(
         const tmpPath = `${(FileSystem as any).cacheDirectory}tmp_upload_${Date.now()}.${ext}`;
         await FileSystem.copyAsync({ from: localUri, to: tmpPath });
         localUri = tmpPath;
+        temporaryUri = tmpPath;
       }
 
       // Stream via { uri, name, type } to avoid loading the entire file into the JS heap
@@ -366,6 +368,10 @@ export async function uploadChatMedia(
   } catch (e) {
     console.error("uploadChatMedia:", e);
     return null;
+  } finally {
+    if (temporaryUri) {
+      await FileSystem.deleteAsync(temporaryUri, { idempotent: true }).catch(() => undefined);
+    }
   }
 }
 

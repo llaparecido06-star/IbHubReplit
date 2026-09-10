@@ -265,6 +265,7 @@ export async function deleteOwnPost(postId: string): Promise<boolean> {
 }
 
 export async function uploadPostVideo(videoUri: string, userId: string): Promise<string | null> {
+  let temporaryUri: string | null = null;
   try {
     const ext = videoUri.split(".").pop()?.split("?")[0]?.toLowerCase() ?? "mp4";
     const mime = ext === "mov" ? "video/quicktime" : "video/mp4";
@@ -279,6 +280,7 @@ export async function uploadPostVideo(videoUri: string, userId: string): Promise
       const tmpPath = `${(FileSystem as any).cacheDirectory}tmp_video_${Date.now()}.${ext}`;
       await FileSystem.copyAsync({ from: localUri, to: tmpPath });
       localUri = tmpPath;
+      temporaryUri = tmpPath;
     }
 
     // Use FormData with the file URI — React Native's native HTTP layer streams
@@ -312,6 +314,10 @@ export async function uploadPostVideo(videoUri: string, userId: string): Promise
   } catch (e) {
     console.error("uploadPostVideo:", e);
     return null;
+  } finally {
+    if (temporaryUri) {
+      await FileSystem.deleteAsync(temporaryUri, { idempotent: true }).catch(() => undefined);
+    }
   }
 }
 

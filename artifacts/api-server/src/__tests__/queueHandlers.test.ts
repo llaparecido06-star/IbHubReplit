@@ -23,6 +23,7 @@ describe("scheduled artifact jobs", () => {
       ARTIFACT_JOB_TYPES.marketAiAudit,
       ARTIFACT_JOB_TYPES.weeklyDigest,
       ARTIFACT_JOB_TYPES.welcomeEmailSweep,
+      ARTIFACT_JOB_TYPES.rateLimitCleanup,
     ]));
   });
 });

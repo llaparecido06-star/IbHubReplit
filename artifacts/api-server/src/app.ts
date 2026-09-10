@@ -97,7 +97,8 @@ app.use("/api/stripe/webhook", express.raw({ type: "application/json" }));
 app.use("/api/uploads", uploadLimiter);
 app.use("/api/uploads", requireBearerToken);
 
-// Increase limit for chat file uploads (base64 encoded, so 50MB file ≈ 70MB JSON)
+// Legacy base64 upload endpoints still need a larger JSON parser. Multipart
+// chat/video routes stream through temporary files and do not use this parser.
 app.use("/api/uploads", express.json({ limit: "75mb" }));
 app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: true, limit: "75mb" }));
@@ -202,6 +203,16 @@ app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
   const message = err instanceof Error ? err.message : String(err);
   if (message.includes("not allowed by CORS")) {
     res.status(403).json({ error: "CORS_REJECTED", message });
+    return;
+  }
+  const code = (err as { code?: string })?.code;
+  const explicitStatus = Number((err as { statusCode?: number })?.statusCode);
+  if (code === "LIMIT_FILE_SIZE") {
+    res.status(413).json({ error: "Arquivo excede o tamanho máximo permitido." });
+    return;
+  }
+  if (explicitStatus >= 400 && explicitStatus < 500) {
+    res.status(explicitStatus).json({ error: message });
     return;
   }
   logger.error({ err }, "Unhandled error");
