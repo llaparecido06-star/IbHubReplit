@@ -5536,20 +5536,13 @@ async function queryRetailProducts(args: any): Promise<string> {
   rows = sortRetailProductRows(rows, orderBy) as any[];
   rows = rows.slice(0, limit);
 
-  // ── Detecta se há múltiplos tamanhos nos resultados (para preço/litro) ────
-  const sizes = new Set(rows.map((r: any) => String(r["TAM. EMBALAGEM"] ?? "").trim()).filter(Boolean));
-  const showPorLitro = sizes.size > 1 || !!args.tam_garrafa;
-
   const lines = rows.map((r: any) => {
     const seg      = r["SEG PRECO RETAIL"] ? ` | ${prettifySegmento(r["SEG PRECO RETAIL"])}` : "";
-    const tipo     = r["TIPO"] ? ` | ${r["TIPO"]}` : "";
     const pais     = r["PAIS DE ORIGEM"] ? ` | ${r["PAIS DE ORIGEM"]}` : "";
     const ean      = r["CODIGO BARRA"] ? ` | EAN ${r["CODIGO BARRA"]}` : "";
-    const porLitro = showPorLitro && r["PRECO POR LITRO"]
-      ? ` | R$${retailNum(r["PRECO POR LITRO"]).toFixed(2)}/L`
-      : "";
-    const fm       = r["FINO / MESA"] ? ` | ${r["FINO / MESA"]}` : "";
-    return `• ${r["MARCA"] ?? "?"} — ${r["DESCRICAO COMPLETA"] ?? ""} | R$ ${r["PRECO RETAIL"] ?? "N/A"}${porLitro}${tipo}${fm}${seg}${pais}${ean}`;
+    const price    = retailNum(r["PRECO RETAIL"]);
+    const priceTxt = Number.isFinite(price) ? price.toFixed(2).replace(".", ",") : "N/A";
+    return `• ${r["MARCA"] ?? "?"} — ${r["DESCRICAO COMPLETA"] ?? ""} | R$ ${priceTxt}${seg}${pais}${ean}`;
   });
   const orderNote = orderBy === "volume_desc" ? " (EANs mais relevantes em vendas primeiro)"
     : orderBy === "preco_asc" ? " (mais baratos primeiro)"
