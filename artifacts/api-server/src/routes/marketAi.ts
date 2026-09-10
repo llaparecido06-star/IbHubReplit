@@ -5536,14 +5536,17 @@ async function queryRetailProducts(args: any): Promise<string> {
   rows = sortRetailProductRows(rows, orderBy) as any[];
   rows = rows.slice(0, limit);
 
-  const lines = rows.map((r: any) => {
-    const seg      = r["SEG PRECO RETAIL"] ? ` | ${prettifySegmento(r["SEG PRECO RETAIL"])}` : "";
-    const fm       = r["FINO / MESA"] ? ` | ${r["FINO / MESA"]}` : "";
-    const pais     = r["PAIS DE ORIGEM"] ? ` | ${r["PAIS DE ORIGEM"]}` : "";
-    const ean      = r["CODIGO BARRA"] ? ` | EAN ${r["CODIGO BARRA"]}` : "";
+  const lines = rows.map((r: any, index: number) => {
     const price    = retailNum(r["PRECO RETAIL"]);
     const priceTxt = Number.isFinite(price) ? price.toFixed(2).replace(".", ",") : "N/A";
-    return `• ${r["MARCA"] ?? "?"} — ${r["DESCRICAO COMPLETA"] ?? ""} | R$ ${priceTxt}${fm}${seg}${pais}${ean}`;
+    const details = [
+      `R$ ${priceTxt}`,
+      r["FINO / MESA"],
+      r["SEG PRECO RETAIL"] ? prettifySegmento(r["SEG PRECO RETAIL"]) : null,
+      r["PAIS DE ORIGEM"],
+      r["CODIGO BARRA"] ? `EAN ${r["CODIGO BARRA"]}` : null,
+    ].filter(Boolean);
+    return `**${index + 1}. ${r["MARCA"] ?? "?"} — ${r["DESCRICAO COMPLETA"] ?? ""}**\n${details.join(" · ")}`;
   });
   const orderNote = orderBy === "volume_desc" ? " (EANs mais relevantes em vendas primeiro)"
     : orderBy === "preco_asc" ? " (mais baratos primeiro)"
