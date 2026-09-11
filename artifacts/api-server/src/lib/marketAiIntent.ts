@@ -266,7 +266,7 @@ function extractExplicitReceiptEntities(
 ): Array<{ dim: MarketIntentFilter["dim"]; val: string }> {
   const patterns: Array<[MarketIntentFilter["dim"], RegExp]> = [
     ["produtor", /\b(?:produtor|marca|exportador)\s+(.+?)(?=\s+(?:(?:em|entre|durante)\s+(?:os\s+)?(?:anos?\s+)?20\d{2}|nos?\s+(?:(?:anos?\s+)?20\d{2}|(?:[uú]ltimos?|recentes?)\s+anos?))\b|[?.!,;:]|$)/gi],
-    ["distribuidor", /\bdistribuidor\s+(.+?)(?=\s+(?:em|nos?|entre|durante)\s+(?:os\s+)?(?:anos?\s+)?20\d{2}\b|[?.!,;:]|$)/gi],
+    ["distribuidor", /\bdistribuidor\s+(?!d[oa]s?\b|de\b)(.+?)(?=\s+(?:em|nos?|entre|durante)\s+(?:os\s+)?(?:anos?\s+)?20\d{2}\b|[?.!,;:]|$)/gi],
     ["distribuidor", /\b(?:o\s+que|quais?\s+(?:vinhos?|r[oó]tulos?|produtos?))\s+(?:a|o)\s+(?:(?:importador(?:a)?|distribuidor(?:a)?)\s+)?(.+?)\s+(?:importou|importa|importava)\b/gi],
     ["rotulo", /\br[oó]tulo\s+(.+?)(?=\s+(?:em|nos?|entre|durante)\s+(?:os\s+)?(?:anos?\s+)?20\d{2}\b|[?.!,;:]|$)/gi],
   ];
@@ -413,9 +413,7 @@ export function validateBrasilImportsPostQueryReceipt(
         { length: intent.ano_fim - intent.ano_inicio + 1 },
         (_, index) => intent.ano_inicio! + index,
       )
-      : intent.ano != null
-        ? [intent.ano]
-        : [];
+      : [];
   const executedYears = execution.executedYears
     ? new Set(execution.executedYears)
     : null;

@@ -405,6 +405,33 @@ describe("Brasil Importação double-check receipts", () => {
     });
   });
 
+  it("treats singular distributor-of-label wording as a relationship, not a distributor name", () => {
+    const almavivaIntent: ValidatedRankingIntent = {
+      ...intent,
+      dimension: "distribuidor",
+      dimensions: ["distribuidor"],
+      filters: [{ dim: "rotulo", val: "ALMAVIVA" }],
+      comparison_years: undefined,
+      ano_inicio: undefined,
+      ano_fim: undefined,
+    };
+    expect(validateBrasilImportsPreQueryReceipt(
+      "Qual o distribuidor do rótulo Almaviva?",
+      almavivaIntent,
+    )).toMatchObject({
+      ok: true,
+      reasons: [],
+      explicit_entities: [{ dim: "rotulo", val: "ALMAVIVA" }],
+    });
+    expect(validateBrasilImportsPreQueryReceipt(
+      "Qual o distribuidor do rótulo Almaviva?",
+      { ...almavivaIntent, filters: [] },
+    )).toMatchObject({
+      ok: false,
+      reasons: ["explicit_entity_missing:rotulo:ALMAVIVA"],
+    });
+  });
+
   it("blocks execution when separated years collapse into one range", () => {
     expect(validateBrasilImportsPreQueryReceipt(
       "separar os anos 2025 e 2026",
@@ -456,6 +483,20 @@ describe("Brasil Importação double-check receipts", () => {
         "**2026 (até Ago; parcial)**:",
         "• França: 16,0% share",
       ].join("\n"),
+    })).toMatchObject({ ok: true, reasons: [] });
+  });
+
+  it("does not require a year heading for a current snapshot with an implicit latest year", () => {
+    expect(validateBrasilImportsPostQueryReceipt({
+      ...intent,
+      filters: [{ dim: "pais_origem", val: "FRANÇA" }],
+      comparison_years: undefined,
+      ano_inicio: undefined,
+      ano_fim: undefined,
+      ano: 2026,
+    }, {
+      toolReturnedData: true,
+      answer: "## 1. pais_origem\nFRANÇA — 15,4% do faturamento (valor FOB)",
     })).toMatchObject({ ok: true, reasons: [] });
   });
 

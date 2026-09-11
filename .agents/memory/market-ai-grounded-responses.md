@@ -87,6 +87,12 @@ Séries temporais executadas em uma única chamada por intervalo não podem ser 
 
 **How to apply:** derive anos esperados de `comparison_years` ou do intervalo inclusivo; preserve o filtro explícito de país de origem; mantenha o bloqueio quando qualquer seção anual esperada ou o filtro do país estiver ausente.
 
+Perguntas singulares e plurais sobre o mesmo vínculo precisam gerar o mesmo recibo estrutural. Em “qual o distribuidor do rótulo X”, o trecho “do rótulo X” descreve a origem do vínculo, não o nome do distribuidor. Um ano padrão implícito de fotografia atual não exige cabeçalho anual.
+
+**Why:** “qual o distribuidor do rótulo Almaviva?” extraía `DO RÓTULO ALMAVIVA` como distribuidor, enquanto o plural funcionava; “qual o share da França?” era bloqueado por exigir uma seção anual não solicitada.
+
+**How to apply:** extraia o rótulo como filtro e distribuidor como dimensão nos dois números; só exija seções anuais para comparação ou intervalo temporal explícito/validado.
+
 A auditoria de conversas deve parear turnos sequencialmente e comparar mensagens, recibos e cobranças dentro da mesma janela. Recibos precisam de append atômico por sessão; fallback read-modify-write serve apenas para compatibilidade até a migração chegar ao banco.
 
 **Why:** reutilizar a primeira resposta posterior ou a intenção mais recente para todo o histórico cria falsos positivos; append concorrente de JSON pode apagar evidência e acusar cobrança sem recibo.
