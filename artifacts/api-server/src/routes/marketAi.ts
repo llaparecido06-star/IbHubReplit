@@ -8647,7 +8647,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       });
       return;
     }
-    let receiptExecutedYears: number[] = [];
+    let receiptExecutedYears: number[] | undefined;
     let finalPostQueryReceipt: ReturnType<typeof validateBrasilImportsPostQueryReceipt> | null = null;
 
     const positionEntity = tableName === "market_brasil_imports"
@@ -8711,7 +8711,10 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       const requestedYears = exactIntent.comparison_years?.length
         ? [...exactIntent.comparison_years].sort((left, right) => left - right)
         : [exactIntent.ano_inicio ?? 2024, exactIntent.ano_fim ?? 2026];
-      receiptExecutedYears = [...requestedYears];
+      receiptExecutedYears = Array.from(
+        { length: requestedYears[requestedYears.length - 1] - requestedYears[0] + 1 },
+        (_, index) => requestedYears[0] + index,
+      );
       const dimensions = getTemporalContinuationDimensions(exactIntent);
       const dimensionResults = await Promise.all(
         dimensions.map(async dimension => ({
@@ -8816,6 +8819,12 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       );
     } else if (isBrasilImportsPublicAggregateEvolution && exactIntent) {
       const requestedYears = resolveBrasilImportsEvolutionYearArgs(question, exactIntent);
+      if (requestedYears.ano_inicio != null && requestedYears.ano_fim != null) {
+        receiptExecutedYears = Array.from(
+          { length: requestedYears.ano_fim - requestedYears.ano_inicio + 1 },
+          (_, index) => requestedYears.ano_inicio! + index,
+        );
+      }
       const requestedMetric = inferPublicAggregateEvolutionMetric(question);
       const temporalDimensions = getTemporalContinuationDimensions(exactIntent);
       const dimensionResults = await Promise.all(

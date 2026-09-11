@@ -81,6 +81,12 @@ Brasil Importação usa recibos fail-closed em duas etapas. Antes da consulta, e
 
 **How to apply:** compare estruturas normalizadas, nunca prosa livre. Reprovação prévia não chama ferramenta; reprovação posterior bloqueia o resultado e zera a cobrança. Correções explícitas de papel continuam gratuitas mesmo quando reexecutam a consulta.
 
+Séries temporais executadas em uma única chamada por intervalo não podem ser reprovadas por ausência de chamadas anuais independentes. O recibo confirma todos os anos pelas seções determinísticas da série e só exige `executedYears` quando o executor realmente produz blocos separados.
+
+**Why:** a evolução válida do share, volume e valor da França foi bloqueada porque a consulta retornou o intervalo completo, mas o recibo interpretou a lista vazia de chamadas anuais como anos não executados.
+
+**How to apply:** derive anos esperados de `comparison_years` ou do intervalo inclusivo; preserve o filtro explícito de país de origem; mantenha o bloqueio quando qualquer seção anual esperada ou o filtro do país estiver ausente.
+
 A auditoria de conversas deve parear turnos sequencialmente e comparar mensagens, recibos e cobranças dentro da mesma janela. Recibos precisam de append atômico por sessão; fallback read-modify-write serve apenas para compatibilidade até a migração chegar ao banco.
 
 **Why:** reutilizar a primeira resposta posterior ou a intenção mais recente para todo o histórico cria falsos positivos; append concorrente de JSON pode apagar evidência e acusar cobrança sem recibo.

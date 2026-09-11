@@ -385,6 +385,26 @@ describe("Brasil Importação double-check receipts", () => {
     });
   });
 
+  it("requires France to remain an origin-country filter for supplier wording", () => {
+    const franceIntent: ValidatedRankingIntent = {
+      ...intent,
+      dimension: "pais_origem",
+      dimensions: ["pais_origem"],
+      filters: [{ dim: "pais_origem", val: "FRANÇA" }],
+    };
+    expect(validateBrasilImportsPreQueryReceipt(
+      "Qual a posição da França como fornecedor do Brasil e sua evolução?",
+      franceIntent,
+    )).toMatchObject({ ok: true, reasons: [] });
+    expect(validateBrasilImportsPreQueryReceipt(
+      "Qual a posição da França como fornecedor do Brasil e sua evolução?",
+      { ...franceIntent, filters: [] },
+    )).toMatchObject({
+      ok: false,
+      reasons: ["explicit_entity_missing:pais_origem:FRANÇA"],
+    });
+  });
+
   it("blocks execution when separated years collapse into one range", () => {
     expect(validateBrasilImportsPreQueryReceipt(
       "separar os anos 2025 e 2026",
@@ -415,6 +435,26 @@ describe("Brasil Importação double-check receipts", () => {
         "• A: 55.0% share",
         "**Variação de market share entre os principais distribuidor:**",
         "• 2026 vs. 2025: perdas: A -5.0 p.p.",
+      ].join("\n"),
+    })).toMatchObject({ ok: true, reasons: [] });
+  });
+
+  it("approves a verified France evolution range without independent year calls", () => {
+    expect(validateBrasilImportsPostQueryReceipt({
+      ...intent,
+      filters: [{ dim: "pais_origem", val: "FRANÇA" }],
+      comparison_years: undefined,
+      ano_inicio: 2024,
+      ano_fim: 2026,
+    }, {
+      toolReturnedData: true,
+      answer: [
+        "**2024**:",
+        "• França: 14,0% share",
+        "**2025**:",
+        "• França: 15,0% share",
+        "**2026 (até Ago; parcial)**:",
+        "• França: 16,0% share",
       ].join("\n"),
     })).toMatchObject({ ok: true, reasons: [] });
   });

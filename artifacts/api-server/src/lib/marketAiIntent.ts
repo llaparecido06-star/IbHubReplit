@@ -279,6 +279,30 @@ function extractExplicitReceiptEntities(
       }
     }
   }
+  const normalizedQuestion = normalizeReceiptEntity(question);
+  const explicitCountries: Array<[string, string]> = [
+    ["FRANCA", "FRANÇA"],
+    ["FRANCE", "FRANÇA"],
+    ["CHILE", "CHILE"],
+    ["ARGENTINA", "ARGENTINA"],
+    ["PORTUGAL", "PORTUGAL"],
+    ["ITALIA", "ITÁLIA"],
+    ["ITALY", "ITÁLIA"],
+    ["ESPANHA", "ESPANHA"],
+    ["SPAIN", "ESPANHA"],
+    ["ALEMANHA", "ALEMANHA"],
+    ["GERMANY", "ALEMANHA"],
+    ["URUGUAI", "URUGUAI"],
+    ["URUGUAY", "URUGUAI"],
+  ];
+  for (const [alias, canonical] of explicitCountries) {
+    if (
+      new RegExp(`(?:^|\\s)${alias}(?:\\s|$)`).test(normalizedQuestion)
+      && !entities.some(entity => entity.dim === "pais_origem" && entity.val === canonical)
+    ) {
+      entities.push({ dim: "pais_origem", val: canonical });
+    }
+  }
   return entities;
 }
 
@@ -382,14 +406,25 @@ export function validateBrasilImportsPostQueryReceipt(
   },
 ): MarketIntentValidationReceipt {
   const reasons: string[] = [];
-  const expectedYears = intent.comparison_years ?? [];
-  const executedYears = new Set(execution.executedYears ?? []);
+  const expectedYears = intent.comparison_years?.length
+    ? intent.comparison_years
+    : intent.ano_inicio != null && intent.ano_fim != null
+      ? Array.from(
+        { length: intent.ano_fim - intent.ano_inicio + 1 },
+        (_, index) => intent.ano_inicio! + index,
+      )
+      : intent.ano != null
+        ? [intent.ano]
+        : [];
+  const executedYears = execution.executedYears
+    ? new Set(execution.executedYears)
+    : null;
   if (!execution.toolReturnedData) reasons.push("no_verified_data");
   if (/FILTRO N[ÃA]O SUPORTADO|erro ao consultar|consulta falhou/i.test(execution.answer)) {
     reasons.push("error_mixed_with_answer");
   }
   for (const year of expectedYears) {
-    if (!executedYears.has(year)) reasons.push(`year_block_missing:${year}`);
+    if (executedYears && !executedYears.has(year)) reasons.push(`year_block_missing:${year}`);
     const hasYearHeading = new RegExp(
       `^(?:##\\s+${year}\\s*$|\\*\\*${year}(?:\\s+\\([^\\n]*\\))?\\*\\*)`,
       "m",
