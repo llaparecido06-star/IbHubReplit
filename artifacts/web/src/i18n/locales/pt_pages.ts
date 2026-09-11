@@ -1560,7 +1560,7 @@ export const ptPages: Record<string, string> = {
   nav_opportunities: "Oportunidades",
   nav_messages: "Mensagens",
   nav_groups: "Grupos",
-  nav_wine_reviews: "Vinhos",
+  nav_wine_reviews: "Avaliações de Vinhos",
   nav_notifications: "Notificações",
   // Company nav
   company_nav_home: "Início",

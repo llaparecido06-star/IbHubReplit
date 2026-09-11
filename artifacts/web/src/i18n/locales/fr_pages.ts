@@ -1309,7 +1309,7 @@ export const frPages: Record<string, string> = {
   nav_opportunities: "Opportunités",
   nav_messages: "Messages",
   nav_groups: "Groupes",
-  nav_wine_reviews: "Vins",
+  nav_wine_reviews: "Avis sur les Vins",
   nav_notifications: "Notifications",
   company_nav_home: "Accueil",
   company_nav_chat: "Chat",
