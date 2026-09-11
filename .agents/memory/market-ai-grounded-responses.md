@@ -93,6 +93,12 @@ Perguntas singulares e plurais sobre o mesmo vínculo precisam gerar o mesmo rec
 
 **How to apply:** extraia o rótulo como filtro e distribuidor como dimensão nos dois números; só exija seções anuais para comparação ou intervalo temporal explícito/validado.
 
+O formato da resposta deve respeitar a cardinalidade pedida. Pergunta singular com entidade concreta retorna uma resposta direta; plural ou termos como ranking, top, principais e maiores retornam uma lista ordenada.
+
+**Why:** limitar um ranking a uma linha ainda expõe linguagem de ranking e não responde naturalmente a “qual o share” ou “qual o distribuidor”. O cliente pediu um fato, não uma tabela truncada.
+
+**How to apply:** classifique a cardinalidade no servidor, não apenas no prompt. Share direto calcula numerador da entidade contra o denominador do recorte sem esse filtro; vínculo singular retorna o principal resultado sem numeração.
+
 A auditoria de conversas deve parear turnos sequencialmente e comparar mensagens, recibos e cobranças dentro da mesma janela. Recibos precisam de append atômico por sessão; fallback read-modify-write serve apenas para compatibilidade até a migração chegar ao banco.
 
 **Why:** reutilizar a primeira resposta posterior ou a intenção mais recente para todo o histórico cria falsos positivos; append concorrente de JSON pode apagar evidência e acusar cobrança sem recibo.

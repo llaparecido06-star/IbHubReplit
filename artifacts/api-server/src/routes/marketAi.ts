@@ -47,6 +47,7 @@ import {
   buildValidatedToolArgs,
   buildValidatedToolArgsForEachDimension,
   enforceBrasilImportsBrandRankingIntent,
+  enforceBrasilImportsDirectAnswerIntent,
   enforceBrasilImportsBottleSizeIntent,
   enforceBrasilImportsExactPriceRangeIntent,
   enforceBrasilImportsWineCategoryAndColorIntent,
@@ -5064,6 +5065,59 @@ async function queryExactSinglePublicAggregate(
   return lines.join("\n");
 }
 
+async function queryExactSinglePublicShare(
+  tableName: string,
+  intent: ValidatedRankingIntent,
+  filtros: SessionFiltros,
+): Promise<string> {
+  const entityFilter = intent.filters.find(filter => filter.dim === intent.dimension);
+  if (!entityFilter) return exactTotalsUnavailableMsg("A entidade solicitada não foi preservada no recorte.");
+  const denominatorFilters = intent.filters.filter(filter => filter !== entityFilter);
+  const args = {
+    ano: intent.ano,
+    mes: intent.mes,
+    mes_fim: intent.mes_fim,
+    preco_min_usd: intent.preco_min_usd,
+    preco_max_usd: intent.preco_max_usd,
+  };
+  const [numeratorResult, denominatorResult] = await Promise.all([
+    supabaseAdmin.rpc(
+      "market_ai_exact_trade_totals",
+      buildExactTradeTotalsRpcParams(tableName, args, filtros, intent.filters),
+    ),
+    supabaseAdmin.rpc(
+      "market_ai_exact_trade_totals",
+      buildExactTradeTotalsRpcParams(tableName, args, filtros, denominatorFilters),
+    ),
+  ]);
+  if (numeratorResult.error) return exactTotalsUnavailableMsg(numeratorResult.error);
+  if (denominatorResult.error) return exactTotalsUnavailableMsg(denominatorResult.error);
+  const numerator = ((numeratorResult.data as any[] | null) ?? [])[0];
+  const denominator = ((denominatorResult.data as any[] | null) ?? [])[0];
+  const numeratorValue = intent.rank_by === "volume"
+    ? Number(numerator?.total_cx9l)
+    : Number(numerator?.total_fob);
+  const denominatorValue = intent.rank_by === "volume"
+    ? Number(denominator?.total_cx9l)
+    : Number(denominator?.total_fob);
+  if (!Number.isFinite(numeratorValue) || !Number.isFinite(denominatorValue) || denominatorValue <= 0) {
+    return exactTotalsUnavailableMsg("A agregação não retornou um denominador válido.");
+  }
+  if (numeratorValue <= 0) return emptyResultMsg();
+  const metricLabel = intent.rank_by === "volume"
+    ? "do volume (C9L)"
+    : "do faturamento (valor FOB)";
+  return `**${entityFilter.val}:** ${((numeratorValue / denominatorValue) * 100).toFixed(1)}% ${metricLabel} no recorte consultado.`;
+}
+
+/** @internal exported for formatter contract tests. */
+export function formatDirectFirstMatchResult(result: string, dimension: string): string {
+  const firstResult = result.split("\n").find(line => /^1\.\s+/.test(line.trim()));
+  if (!firstResult) return result;
+  const value = firstResult.trim().replace(/^1\.\s+/, "");
+  return `**Principal ${dimension} no recorte:** ${value}`;
+}
+
 /**
  * Calculates growth from the exact source-row totals returned by the totals
  * RPC. Keeping this separate from formatting makes it difficult for a future
@@ -8271,6 +8325,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
               rawIntent,
               brasilImportsQuestionCatalog,
             );
+            rawIntent = enforceBrasilImportsDirectAnswerIntent(rawIntent, question);
           }
         }
         rawIntent = normalizeStructuredPeriodFilters(rawIntent);
@@ -8881,7 +8936,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       const denominationVolumeSeries = denominationYearSeries
         && (Boolean(denominationVolumeFollowUpIntent) || isBrasilImportsDenominationVolumeQuestion(question));
       const denominationDimension = exactDimensions[0];
-      const singlePublicAggregate = exactIntent.single_value && exactIntent.metric;
+      const directShare = exactIntent.single_value && exactIntent.direct_answer === "share";
+      const directFirstMatch = exactIntent.single_value && exactIntent.direct_answer === "first_match";
+      const singlePublicAggregate = exactIntent.single_value && exactIntent.metric && !directShare;
       if (singlePublicAggregate && canDisplayAbsoluteMetricsForScope(exactIntent.dimension, exactIntent.filters)) {
         absoluteMetricsAllowedByQuery = true;
       }
@@ -8908,8 +8965,16 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           return `## ${year}\n${dimensionBlocks.join("\n\n")}`;
         }));
         toolResult = yearBlocks.join("\n\n");
+      } else if (directShare) {
+        toolResult = await queryExactSinglePublicShare(tableName, exactIntent, filtros);
       } else if (singlePublicAggregate) {
         toolResult = await queryExactSinglePublicAggregate(tableName, exactIntent, filtros);
+      } else if (directFirstMatch) {
+        const exactArgs = { ...exactToolArgs[0], top_n: 1 };
+        toolResult = formatDirectFirstMatchResult(
+          await dispatchTool("get_filtered_data", exactArgs, tableName, filtros, question),
+          exactIntent.dimension,
+        );
       } else if (denominationYearSeries && !canDisplayAbsoluteMetricsForDimension(denominationDimension)) {
         toolResult = confidentialAbsoluteMetricsMsg();
       } else if (denominationYearSeries) {

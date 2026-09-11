@@ -40,6 +40,8 @@ export interface RawMarketQueryIntent {
   single_value?: boolean;
   /** Exact aggregate metric requested for a one-entity public scope. */
   metric?: "value" | "volume" | "both";
+  /** Server-owned presentation contract for a direct question. */
+  direct_answer?: "share" | "first_match";
   /** Server-owned Global importer-country union used for regional scopes. */
   country_scope?: string[];
   /** User-facing label for the server-owned regional scope. */
@@ -72,6 +74,7 @@ export interface ValidatedRankingIntent {
   unsupported_dimensions?: string[];
   single_value?: boolean;
   metric?: "value" | "volume" | "both";
+  direct_answer?: "share" | "first_match";
   comparison_years?: number[];
   /** Rolling period anchored to the latest available source month. */
   rolling_months?: number;
@@ -3067,6 +3070,11 @@ export function inferBrasilImportsEntityRelationshipIntent(
       ...(previous?.filters ?? []).filter(filter => filter.dim !== dimension),
     ]
     : explicitSubject ? [explicitSubject] : [];
+  const asksForList = /\b(?:quais|principais?|maiores?|ranking|top|liste|listar|mostre|mostrar)\b/.test(normalized);
+  const asksDirectly = !asksForList && (
+    /\bqual\s+(?:e\s+)?(?:o|a)\b/.test(normalized)
+    || /\bquem\s+(?:distribui|importa|produz|fabrica|exporta)\b/.test(normalized)
+  );
   return {
     action: "ranking",
     dimension,
@@ -3078,7 +3086,7 @@ export function inferBrasilImportsEntityRelationshipIntent(
     ano: explicitYear ?? (usesValidatedSubjectRole ? (previous?.ano ?? null) : explicitSubject ? null : (previous?.ano ?? null)),
     mes: explicitYear != null || (explicitSubject && !usesValidatedSubjectRole) ? null : (previous?.mes ?? null),
     mes_fim: explicitYear != null || (explicitSubject && !usesValidatedSubjectRole) ? null : (previous?.mes_fim ?? null),
-    top_n: 15,
+    top_n: asksDirectly ? 1 : 15,
     confidence: 1,
     ambiguities: [],
     unsupported_filters: [],
@@ -3087,6 +3095,34 @@ export function inferBrasilImportsEntityRelationshipIntent(
     clear_filters: Boolean(explicitSubject && !usesValidatedSubjectRole),
     clear_period: Boolean(explicitSubject && !usesValidatedSubjectRole && explicitYear == null),
     remove_filter_dimensions: [dimension],
+    single_value: asksDirectly,
+    direct_answer: asksDirectly ? "first_match" : undefined,
+  };
+}
+
+/**
+ * Keeps direct questions direct. A concrete singular entity asks for one
+ * grounded answer; plural/list wording keeps the normal ranking contract.
+ */
+export function enforceBrasilImportsDirectAnswerIntent(
+  raw: RawMarketQueryIntent,
+  question: string,
+): RawMarketQueryIntent {
+  if (raw.action !== "ranking" || !raw.dimension || !raw.filters?.length) return raw;
+  const normalized = question.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const asksForList = /\b(?:quais|principais?|maiores?|ranking|top|liste|listar|mostre|mostrar)\b/.test(normalized);
+  if (asksForList) {
+    return { ...raw, single_value: false, direct_answer: undefined };
+  }
+  const hasConcreteEntity = raw.filters.some(filter => filter.dim === raw.dimension);
+  const asksDirectShare = hasConcreteEntity
+    && /\bqual\s+(?:e\s+)?(?:o|a)\s+(?:share|participacao)\b/.test(normalized);
+  if (!asksDirectShare) return raw;
+  return {
+    ...raw,
+    top_n: 1,
+    single_value: true,
+    direct_answer: "share",
   };
 }
 
@@ -3742,6 +3778,9 @@ export function validateMarketQueryIntent(
       unsupported_dimensions: unsupportedDimensions.length ? unsupportedDimensions : undefined,
       single_value: raw.single_value === true,
       metric: raw.metric === "both" || raw.metric === "volume" ? raw.metric : raw.metric === "value" ? "value" : undefined,
+      direct_answer: raw.direct_answer === "share" || raw.direct_answer === "first_match"
+        ? raw.direct_answer
+        : undefined,
       comparison_years: raw.comparison_years
         ?.filter(year => Number.isInteger(year) && year >= 2000 && year <= 2100)
         .slice(0, 6),
@@ -3912,7 +3951,7 @@ DIMENSÕES CANÔNICAS SUPORTADAS: ${dimensions.join(", ")}
 IDIOMA DA CLARIFICAÇÃO: ${lang}
 
 REGRAS:
-1. action="ranking" para top, principais, líderes, ranking, market share OU uma listagem de valores de uma dimensão. Exemplos obrigatórios: "Quais são as regiões de Portugal?" → dimension="regiao", filters=[{dim:"pais_origem",val:"PORTUGAL"}]. "Quais são os DOC da França?" → dimension="doc", filters=[{dim:"pais_origem",val:"FRANCA"}]. "Ranking de vinhos italianos de Brunello" → dimension="rotulo", filters=[{dim:"pais_origem",val:"ITALIA"},{dim:"doc",val:"BRUNELLO"}]. Brunello, Chablis e Petit Chablis não são valores de tipo nem rótulos; são DOC distintos. A coluna física DOC pode agrupar Chablis, portanto a descrição detalhada separa as linhas de Petit Chablis. "Quais são as regiões da Europa?" → dimension="regiao", filters=[{dim:"continente",val:"EUROPA"}]. Nunca troque DOC por regiao nem regiao por DOC.
+1. action="ranking" transporta consultas à base, mas o formato deve respeitar o número pedido. Pergunta singular e concreta ("Qual o share da França?", "Qual o distribuidor do rótulo Almaviva?") pede uma resposta direta de uma entidade: top_n=1 e single_value=true. Pergunta plural ou com top/principais/líderes/ranking/maiores pede lista e single_value=false. Exemplos obrigatórios: "Quais são as regiões de Portugal?" → dimension="regiao", filters=[{dim:"pais_origem",val:"PORTUGAL"}]. "Quais são os DOC da França?" → dimension="doc", filters=[{dim:"pais_origem",val:"FRANCA"}]. "Ranking de vinhos italianos de Brunello" → dimension="rotulo", filters=[{dim:"pais_origem",val:"ITALIA"},{dim:"doc",val:"BRUNELLO"}]. Brunello, Chablis e Petit Chablis não são valores de tipo nem rótulos; são DOC distintos. A coluna física DOC pode agrupar Chablis, portanto a descrição detalhada separa as linhas de Petit Chablis. "Quais são as regiões da Europa?" → dimension="regiao", filters=[{dim:"continente",val:"EUROPA"}]. Nunca troque DOC por regiao nem regiao por DOC.
 2. action="other" para tendências, comparações temporais, busca de uma entidade, período disponível ou perguntas informativas.
 3. action="clarify" se não for possível determinar com segurança o que ranquear, se houver conflito ou ambiguidade.
 4. Para ranking, retorne dimensions como a lista ORDENADA de todas as dimensões pedidas e mantenha dimension igual ao primeiro item dessa lista por compatibilidade. Não trunque a lista: o servidor aplica o limite de seis e pede esclarecimento quando necessário. Todas as dimensões compartilham os mesmos filtros. Nunca transforme uma dimensão solicitada em filtro. Nunca descarte um filtro. Exemplo: "quais os NCM de Chianti e detalhe as marcas e distribuidores de vinhos tintos" → dimensions=["descricao_ncm","marca","distribuidor"], filters=[{dim:"pais_origem",val:"ITÁLIA"},{dim:"doc",val:"CHIANTI"},{dim:"tipo",val:"TINTO"}].

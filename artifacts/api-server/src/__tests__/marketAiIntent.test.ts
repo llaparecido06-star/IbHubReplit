@@ -4,6 +4,7 @@ import {
   buildIntentInterpreterPrompt,
   buildValidatedToolArgsForEachDimension,
   enforceBrasilImportsBrandRankingIntent,
+  enforceBrasilImportsDirectAnswerIntent,
   enforceBrasilImportsExactPriceRangeIntent,
   enforceBrasilImportsWineCategoryAndColorIntent,
   enforceExportArgentinaTypeQuestionFilter,
@@ -1120,6 +1121,55 @@ describe("validateMarketQueryIntent", () => {
       clear_filters: true,
     });
     expect(enforceBrasilImportsBrandRankingIntent(intent!, question).dimension).toBe("distribuidor");
+  });
+
+  it("returns one direct distributor for singular wording and keeps plural wording as a ranking", () => {
+    const singular = inferBrasilImportsKnownLabelDistributorIntent(
+      "Qual o distribuidor do rótulo Almaviva?",
+    );
+    const plural = inferBrasilImportsKnownLabelDistributorIntent(
+      "Quais os distribuidores do rótulo Almaviva?",
+    );
+    expect(singular).toMatchObject({
+      dimension: "distribuidor",
+      filters: [{ dim: "rotulo", val: "ALMAVIVA" }],
+      top_n: 1,
+      single_value: true,
+      direct_answer: "first_match",
+    });
+    expect(plural).toMatchObject({
+      dimension: "distribuidor",
+      filters: [{ dim: "rotulo", val: "ALMAVIVA" }],
+      top_n: 15,
+    });
+    expect(plural?.single_value).toBeFalsy();
+    expect(plural?.direct_answer).toBeUndefined();
+  });
+
+  it("turns a concrete singular share into a direct answer without changing plural rankings", () => {
+    const franceIntent: RawMarketQueryIntent = {
+      action: "ranking",
+      dimension: "pais_origem",
+      dimensions: ["pais_origem"],
+      filters: [{ dim: "pais_origem", val: "FRANÇA" }],
+      rank_by: "value",
+      top_n: 15,
+    };
+    expect(enforceBrasilImportsDirectAnswerIntent(
+      franceIntent,
+      "Qual o share da França?",
+    )).toMatchObject({
+      top_n: 1,
+      single_value: true,
+      direct_answer: "share",
+    });
+    expect(enforceBrasilImportsDirectAnswerIntent(
+      franceIntent,
+      "Quais os principais países por share?",
+    )).toMatchObject({
+      top_n: 15,
+      single_value: false,
+    });
   });
 
   it("keeps permitted rankings of Chilean wineries scoped to Chile", () => {

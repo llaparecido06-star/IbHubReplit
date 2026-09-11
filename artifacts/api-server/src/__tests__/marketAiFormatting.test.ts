@@ -5,6 +5,7 @@ import {
   containsAbsoluteNumbers,
   formatCompactAbsolute,
   formatGenericResult,
+  formatDirectFirstMatchResult,
   formatGlobalAbsoluteTotals,
   formatParetoResult,
   findBrasilImportsRankedEntityMatch,
@@ -35,6 +36,23 @@ describe("Global absolute metric formatting", () => {
   it("allows compact Global totals through the absolute-number guard", () => {
     expect(containsAbsoluteNumbers("US$ 1.2M e 988M C9L")).toBe(false);
     expect(containsAbsoluteNumbers("US$ 1.234.567 e 987.654.321 C9L")).toBe(true);
+  });
+});
+
+describe("Direct answer formatting", () => {
+  it("returns only the first grounded match without ranking syntax", () => {
+    const ranking = [
+      "distribuidor — participação do faturamento (valor FOB):",
+      "",
+      "**Denominador: total do faturamento (valor FOB) no recorte consultado.**",
+      "1. VILA PORTO — 35.1% do faturamento (valor FOB) | US$ 1221.60/C9L",
+    ].join("\n");
+    const answer = formatDirectFirstMatchResult(ranking, "distribuidor");
+    expect(answer).toBe(
+      "**Principal distribuidor no recorte:** VILA PORTO — 35.1% do faturamento (valor FOB) | US$ 1221.60/C9L",
+    );
+    expect(answer).not.toMatch(/(?:^|\n)1\.\s/);
+    expect(answer).not.toContain("Denominador");
   });
 });
 
