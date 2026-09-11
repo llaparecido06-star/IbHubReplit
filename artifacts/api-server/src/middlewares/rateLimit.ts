@@ -37,6 +37,13 @@ export const sensitiveLimiter = rateLimit({
   store: new SupabaseRateLimitStore("sensitive"),
 });
 
+export const analyticsIngestLimiter = rateLimit({
+  ...COMMON,
+  windowMs: 60 * 1000,
+  limit: 120,
+  store: new SupabaseRateLimitStore("analytics-ingest"),
+});
+
 /**
  * Tight limit for upload endpoints. Each request can consume tens or hundreds
  * of megabytes of memory, so even a handful of concurrent requests from one IP

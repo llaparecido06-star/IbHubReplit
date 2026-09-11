@@ -179,6 +179,9 @@ app.use("/api", (req: Request, res: Response, next: NextFunction) => {
   // Campaign visit logging — fire-and-forget from the web/mobile app.
   // No PII is stored; deduplication is handled in the route handler.
   if (req.method === "POST" && req.path === "/analytics/visit") return next();
+  // First-party page analytics is public and best-effort; the handler
+  // optionally resolves (but never requires) a Bearer token.
+  if (req.method === "POST" && req.path === "/analytics/page-view") return next();
   // Public market teaser — 4 recent posts shown on the unauthenticated /mercado page.
   if (req.method === "GET" && req.path === "/market/preview") return next();
   return requireBearerToken(req, res, next);

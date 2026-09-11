@@ -69,6 +69,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         { path: "/admin/publicacoes", permission: "admin.publications", label: t("adm_nav_publications"), icon: "📌" },
         { path: "/admin/moderacao", permission: "admin.moderation", label: t("adm_nav_moderation"), icon: "🛡" },
         { path: "/admin/campanhas", permission: "admin.campaigns", label: t("adm_nav_utm_campaigns"), icon: "📣" },
+        { path: "/admin/analytics-pages", permission: "admin.campaigns", label: t("adm_nav_page_analytics", "Analytics de páginas"), icon: "📈" },
       ],
     },
     {

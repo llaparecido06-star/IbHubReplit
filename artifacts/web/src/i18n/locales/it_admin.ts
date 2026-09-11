@@ -859,6 +859,7 @@ export const itAdmin: Record<string, string> = {
   adm_nav_eventos: "Eventi",
   adm_nav_marketplace: "Marketplace",
   adm_nav_wine_reviews: "Recensioni Vini",
+  adm_nav_page_analytics: "Analisi delle pagine",
   adm_nav_market: "Mercato",
   adm_nav_ai_credits: "Crediti IA",
   adm_nav_ia_feedback: "Feedback IA",

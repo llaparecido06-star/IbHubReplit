@@ -98,6 +98,9 @@ const server: Server = app.listen(port, () => {
   scheduledTasks.push(cron.schedule("30 5 * * *", () => schedule(ARTIFACT_JOB_TYPES.rateLimitCleanup), { timezone: "UTC" }));
   logger.info("Rate-limit cleanup scheduled daily at 05:30 UTC");
 
+  scheduledTasks.push(cron.schedule("45 5 * * *", () => schedule(ARTIFACT_JOB_TYPES.pageViewRetention), { timezone: "UTC" }));
+  logger.info("Page-view retention cleanup scheduled daily at 05:45 UTC");
+
   scheduledTasks.push(cron.schedule("17 * * * *", () => schedule(ARTIFACT_JOB_TYPES.marketAiAudit, { hours: 12 }), { timezone: "UTC" }));
   schedule(ARTIFACT_JOB_TYPES.marketAiAudit, { hours: 12 });
   logger.info("Market AI conversation audit scheduled hourly");

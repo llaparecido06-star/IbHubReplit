@@ -15,7 +15,8 @@
  */
 import { Router, type IRouter, type Request, type Response } from "express";
 import { createSupabaseClient as createClient } from "../lib/supabase.js";
-import { requireAdminPermission, resolveUserId } from "../lib/planCheck.js";
+import { requireAdminPermission, resolveUserId, resolveUserIdOptional } from "../lib/planCheck.js";
+import { analyticsIngestLimiter } from "../middlewares/rateLimit.js";
 
 const supabaseUrl            = process.env.EXPO_PUBLIC_SUPABASE_URL!;
 const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
@@ -24,6 +25,107 @@ const supabaseAdmin = createClient(supabaseUrl, supabaseServiceRoleKey, {
 });
 
 const router: IRouter = Router();
+
+const MAX = { path: 512, sessionId: 128, appVersion: 64 };
+const PLATFORMS = new Set(["web", "ios", "android"]);
+const KNOWN_SEGMENTS = new Set([
+  "app", "admin", "auth", "callback", "login", "cadastro", "register", "forgot-password", "reset-password",
+  "recuperar-senha", "redefinir-senha", "completar-perfil", "manutencao", "maintenance", "analytics",
+  "eventos", "events", "event", "new-event", "meus-eventos", "my-events", "grupos", "groups", "grupo",
+  "new-group", "group-chat", "group-settings", "mensagens", "messages", "new-message", "chat",
+  "oportunidades", "opportunities", "opportunity", "new-opportunity", "job", "vagas", "adega", "wine-cellar",
+  "vinhos", "wine", "add-wine", "ranking-vinho", "wine-ranking", "mercado", "mercado-ia", "market-ai",
+  "market-ai-public", "market-ai-history", "market-ai-credits", "market-item", "credit-shop", "artigos",
+  "artigo", "novo", "meus", "editar", "posts", "post", "create-post", "story", "story-viewer",
+  "profile", "perfil", "edit-profile", "usuario", "u", "p", "empresa", "create-company", "criar-empresa",
+  "manage-business-page", "my-companies", "minhas-empresas", "conexoes", "network", "notificacoes",
+  "notifications", "notification-settings", "busca", "search", "salvos", "blocked-users", "bloqueados",
+  "certifications", "settings", "configuracoes", "privacy-policy", "privacy-security", "politica-de-privacidade",
+  "terms-of-use", "termos-de-uso", "contact", "contato", "report-bug", "reportar-bug", "subscription",
+  "assinar", "sucesso", "cancelado", "referral-dashboard", "referral-ranking", "my-reports", "create-momento",
+  "social-complete", "minha-conta", "comunidade-exclusiva", "excluir-conta", "not-found",
+  "admins", "ai-audit", "ai-credits", "ai-feedback", "comunicacao", "crm", "financeiro", "logs",
+  "marketplace", "moderacao", "momentos", "plan-builder", "presentation-slides", "slides-mercado",
+  "wine-import", "campanhas", "analytics-pages", "publicacoes", "inscricoes-evento", "empresas-crm",
+]);
+function validString(value: unknown, max: number): value is string {
+  return typeof value === "string" && value.length > 0 && value.length <= max && !/[\u0000-\u001f]/.test(value);
+}
+function validInternalPath(value: unknown, max: number): value is string {
+  return validString(value, max)
+    && value.startsWith("/")
+    && !value.startsWith("//")
+    && !value.includes("\\")
+    && !value.includes("?")
+    && !value.includes("#");
+}
+export function normalizePageRoute(path: string): string {
+  if (path === "/") return "/";
+  const segments = path.split("/").filter(Boolean).slice(0, 8);
+  const normalized = segments.map(segment => KNOWN_SEGMENTS.has(segment.toLowerCase()) ? segment.toLowerCase() : ":id");
+  return `/${normalized.join("/")}`;
+}
+export function validatePageView(body: unknown): { ok: true; value: Record<string, string | null> } | { ok: false } {
+  if (!body || typeof body !== "object") return { ok: false };
+  const b = body as Record<string, unknown>;
+  const path = b.path;
+  if (!validInternalPath(path, MAX.path)) return { ok: false };
+  if (!PLATFORMS.has(b.platform as string) || !validString(b.sessionId, MAX.sessionId)) return { ok: false };
+  const optional: Array<[string, number]> = [["appVersion", MAX.appVersion]];
+  for (const [key, max] of optional) if (b[key] !== undefined && b[key] !== null && !validString(b[key], max)) return { ok: false };
+  return { ok: true, value: {
+    routePattern: normalizePageRoute(b.path as string), platform: b.platform as string,
+    sessionId: b.sessionId as string, appVersion: (b.appVersion as string | undefined) ?? null,
+  }};
+}
+
+router.post("/analytics/page-view", analyticsIngestLimiter, async (req: Request, res: Response) => {
+  // Tracking is deliberately best-effort, including malformed optional auth.
+  try {
+    const parsed = validatePageView(req.body);
+    if (!parsed.ok) return res.status(202).json({ ok: false });
+    const userId = await resolveUserIdOptional(req);
+    const v = parsed.value;
+    const { error } = await supabaseAdmin.from("page_views").insert({
+      route_pattern: v.routePattern, platform: v.platform, session_id: v.sessionId,
+      user_id: userId, app_version: v.appVersion,
+    });
+    if (error) req.log?.warn?.({ err: error }, "page view ingestion failed");
+  } catch (err) {
+    req.log?.warn?.({ err }, "page view ingestion error");
+  }
+  return res.status(202).json({ ok: true });
+});
+
+function dateOnly(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+router.get("/analytics/page-views", async (req: Request, res: Response) => {
+  const userId = await resolveUserId(req, res);
+  if (!userId || !(await requireAdminPermission(req, res, userId, "admin.campaigns"))) return;
+  const from = req.query.from;
+  const to = req.query.to;
+  if ((from !== undefined && !dateOnly(from)) || (to !== undefined && !dateOnly(to))) return res.status(400).json({ error: "Invalid date" });
+  const end = (to as string | undefined) ?? new Date().toISOString().slice(0, 10);
+  const start = (from as string | undefined) ?? new Date(Date.now() - 29 * 86400000).toISOString().slice(0, 10);
+  const startMs = Date.parse(`${start}T00:00:00Z`), endMs = Date.parse(`${end}T00:00:00Z`);
+  if (startMs > endMs || endMs - startMs > 365 * 86400000) return res.status(400).json({ error: "Date range must be at most 366 days" });
+  try {
+    const { data, error } = await supabaseAdmin.rpc("get_page_view_analytics", {
+      p_from: start,
+      p_to: end,
+      p_timezone: "America/Sao_Paulo",
+    });
+    if (error) throw error;
+    return res.json(data ?? { summary: { views: 0, visitors: 0 }, daily: [], pages: [], platforms: [] });
+  } catch (err) {
+    req.log?.error?.({ err }, "page view report failed");
+    return res.status(500).json({ error: "internal" });
+  }
+});
 
 router.post("/analytics/visit", async (req: Request, res: Response) => {
   try {

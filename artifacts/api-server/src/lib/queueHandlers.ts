@@ -8,6 +8,7 @@ import { handleExpoPushUser, handleExpoPushBroadcast, handleExpoReceiptCheck } f
 import { handleWebPushUser } from "./webPushUtils.js";
 import { EMAIL_JOB_TYPES, handleTransactionalEmail } from "./emailQueue.js";
 import { cleanupDistributedRateLimits } from "./distributedRateLimit.js";
+import { pageViewRetentionJob } from "../jobs/pageViewRetention.js";
 import { logger } from "./logger.js";
 
 export const ARTIFACT_JOB_TYPES = {
@@ -22,6 +23,7 @@ export const ARTIFACT_JOB_TYPES = {
   webPushUser: "webPushUser",
   transactionalEmail: EMAIL_JOB_TYPES.transactional,
   rateLimitCleanup: "rateLimitCleanupJob",
+  pageViewRetention: "pageViewRetentionJob",
 } as const;
 
 /** The queue payload is deliberately small; the jobs remain the source of truth. */
@@ -55,6 +57,10 @@ export const artifactHandlers: Record<string, ArtifactHandler> = {
       if (!hasMore) break;
     }
     logger.info({ deleted: total, hasMore }, "distributed rate-limit cleanup completed");
+  },
+  [ARTIFACT_JOB_TYPES.pageViewRetention]: async () => {
+    const deleted = await pageViewRetentionJob();
+    logger.info({ deleted, retentionMonths: 13 }, "page-view retention cleanup completed");
   },
 };
 

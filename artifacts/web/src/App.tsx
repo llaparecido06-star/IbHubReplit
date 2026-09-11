@@ -102,6 +102,8 @@ import AdminCampanhas from "@/pages/admin/AdminCampanhas";
 import AdminIAFeedback from "@/pages/admin/AdminIAFeedback";
 import AdminEnterpriseLeads from "@/pages/admin/AdminEnterpriseLeads";
 import AdminMarketAiAudit from "@/pages/admin/AdminMarketAiAudit";
+import AdminPageViews from "@/pages/admin/AdminPageViews";
+import { trackPageView } from "@/lib/analytics";
 
 const queryClient = new QueryClient();
 
@@ -230,6 +232,7 @@ const ADMIN_SUB_ROUTES: Record<string, React.ComponentType> = {
   "/admin/creditos-mercado":      AdminCreditsMercado,
   "/admin/wine-import":           WineImportPage,
   "/admin/campanhas":             AdminCampanhas,
+  "/admin/analytics-pages":       AdminPageViews,
   "/admin/ia-feedback":           AdminIAFeedback,
   "/admin/interesses-empresarial": AdminEnterpriseLeads,
 };
@@ -253,6 +256,7 @@ const ADMIN_NAV_ROUTES = [
   { path: "/admin/publicacoes", permission: "admin.publications" },
   { path: "/admin/moderacao", permission: "admin.moderation" },
   { path: "/admin/campanhas", permission: "admin.campaigns" },
+  { path: "/admin/analytics-pages", permission: "admin.campaigns" },
   { path: "/admin/crm", permission: "admin.crm_users" },
   { path: "/admin/inscricoes-evento", permission: "admin.event_registrations" },
   { path: "/admin/empresas-crm", permission: "admin.crm_companies" },
@@ -318,9 +322,12 @@ function MaintenanceGuard({ children }: { children: React.ReactNode }) {
 }
 
 function Router() {
+  const [location] = useLocation();
+
   // Capture UTM params on app boot so campaign attribution is available at
   // sign-up time even if the user navigates away from the landing URL first.
   useEffect(() => { captureUtm(); }, []);
+  useEffect(() => { trackPageView(location); }, [location]);
 
   return (
     <MaintenanceGuard>

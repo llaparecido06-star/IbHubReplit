@@ -80,3 +80,4 @@
 - [Fila persistente da API](persistent-api-queue.md) — use outbox transacional para eventos; entregas externas são at-least-once, com idempotência, lease, retry e dead-letter.
 - [Rate limit distribuído](distributed-rate-limit.md) — PostgreSQL aplica cotas globais; falhas degradam para memória local com circuit breaker half-open de uma sonda.
 - [Uploads grandes em streaming](large-upload-streaming.md) — multipart deve fluir direto ao Storage após validar 8 KiB; não use heap nem spool em disco para vídeos de até 2 GB.
+- [Analytics próprio com privacidade](first-party-page-analytics.md) — agregue rotas no servidor, gire IDs anônimos mensalmente, use fuso BRT e retenha eventos por no máximo 13 meses.

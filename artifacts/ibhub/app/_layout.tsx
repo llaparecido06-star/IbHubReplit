@@ -25,6 +25,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import * as SafeNotifications from "@/utils/safeNotifications";
 import { installGlobalErrorHandler, reportCrash } from "@/lib/crashReporter";
 import { initializeRevenueCat, SubscriptionProvider, loginRevenueCat } from "@/lib/revenuecat";
+import { trackPageView } from "@/services/analytics/pageViewTracking";
 
 // Install global JS error handler as early as possible — before any provider
 // or component renders. This catches fatal and non-fatal JS exceptions and
@@ -304,6 +305,19 @@ function RootLayoutNav() {
   const { redirect } = useLocalSearchParams<{ redirect?: string }>();
   const isDesktop = useIsDesktop();
   const manutencao = isEnabled("manutencao");
+  const lastTrackedRouteRef = useRef<string | null>(null);
+
+  // RootLayoutNav is permanently mounted, so this observes every Expo Router
+  // screen (including screens added later) without instrumenting individual files.
+  // Keep only the last key: returning to a prior screen after another navigation
+  // is a genuine view, while effect reruns for the same navigation are ignored.
+  useEffect(() => {
+    if (Platform.OS === "web" || !pathname) return;
+    const routeKey = `${pathname}|${segments.join("/")}`;
+    if (lastTrackedRouteRef.current === routeKey) return;
+    lastTrackedRouteRef.current = routeKey;
+    void trackPageView(pathname, segments);
+  }, [pathname, segments]);
 
   // Auth is "ready" once the session state is known and — when logged in — the
   // first profile fetch has resolved. Both conditions have upstream timeouts in
