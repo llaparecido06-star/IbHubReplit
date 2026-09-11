@@ -17,6 +17,18 @@ tool arguments. When a model omits it, infer `pais_base` from importer wording
 and `pais_origem` from exporter/origin wording. A country-base can filter an
 origin ranking for one market; it is not itself an origin.
 
+Country availability must be checked separately in both roles and answered
+directly, without falling back to an unfiltered country ranking.
+
+**Why:** Haiti had no rows as an importing market but did exist as an origin.
+“Haiti está na base?” returned a broad world ranking, while an importer query
+said only “sem dados” and hid the valid alternate role.
+
+**How to apply:** Probe `pais_base` and `pais_origem` independently across the
+base. State which roles exist. If the requested role is empty but the alternate
+role exists, offer that analysis without silently changing or charging the
+original query.
+
 After the server validates a Global ranking, execute that validated payload
 directly and allow the model to synthesize only from the returned rows, without
 tools. Never let a second autonomous tool call reselect the dimension or omit

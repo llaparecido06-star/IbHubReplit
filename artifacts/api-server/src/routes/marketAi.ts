@@ -4957,6 +4957,95 @@ export function canonicalGlobalDirection(raw: unknown): "IMPORTACAO" | "EXPORTAC
   return null;
 }
 
+/** @internal exported for deterministic availability-question tests. */
+export function extractGlobalAvailabilityCountry(question: string): string | null {
+  const normalized = question.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (!/\b(?:esta|existe|consta|aparece|tem|possui|ha)\b[\s\S]*\b(?:base|dados|registros?)\b|\b(?:base|dados|registros?)\b[\s\S]*\b(?:esta|existe|consta|aparece|tem|possui|ha)\b/.test(normalized)) {
+    return null;
+  }
+  const leading = question.match(
+    /^\s*(?:o\s+pa[ií]s\s+)?([\p{L}][\p{L}\s'’-]*?)\s+(?:est[aá]|existe|consta|aparece|tem|possui)(?=\s|[?.!,;:]|$)/iu,
+  )?.[1];
+  const embedded = question.match(
+    /\b(?:dados|registros?)\s+(?:de|do|da)\s+([\p{L}][\p{L}\s'’-]*?)(?=\s+(?:na|no|em)\s+(?:base|banco)|[?.!,;:]|$)/iu,
+  )?.[1];
+  const country = (leading ?? embedded)?.trim();
+  return country && country.length >= 2 ? country : null;
+}
+
+/** @internal exported for role-ambiguity tests. */
+export function extractGlobalImporterScopeCountry(question: string): string | null {
+  if (/\b(?:origem|origin[aá]rios?|provenientes?|exporta[cç][aã]o|exportadores?)\b/i.test(question)) {
+    return null;
+  }
+  const match = question.match(
+    /\b(?:importadores?|importa[cç][oõ]es?|compras?)\s+(?:de|do|da|dos|das)\s+([\p{L}][\p{L}\s'’-]*?)(?=[?.!,;:]|$)/iu,
+  );
+  return match?.[1]?.trim() || null;
+}
+
+interface GlobalCountryAvailability {
+  country: string;
+  asImporterBase: boolean;
+  asOrigin: boolean;
+}
+
+function formatGlobalCountryAvailability(result: GlobalCountryAvailability): string {
+  if (result.asImporterBase && result.asOrigin) {
+    return `Sim. **${result.country}** aparece na base Global tanto como país importador (país-base) quanto como país de origem.`;
+  }
+  if (result.asImporterBase) {
+    return `Sim. **${result.country}** aparece na base Global como país importador (país-base), mas não como país de origem.`;
+  }
+  if (result.asOrigin) {
+    return `Sim. **${result.country}** aparece na base Global como país de origem, mas não como país importador (país-base).`;
+  }
+  return `Não encontrei **${result.country}** na base Global nem como país importador (país-base), nem como país de origem.`;
+}
+
+async function queryGlobalCountryAvailability(
+  country: string,
+  filtros: SessionFiltros,
+): Promise<GlobalCountryAvailability> {
+  const canonicalCountry = normalizeGeoValue(country, "market_global");
+  const unboundedFilters: SessionFiltros = {
+    ...filtros,
+    periodo: undefined,
+    periodoConfig: null,
+  };
+  const [importerResult, originResult] = await Promise.all([
+    supabaseAdmin.rpc(
+      "market_global_exact_trade_totals",
+      buildExactTradeTotalsRpcParams(
+        "market_global",
+        {},
+        unboundedFilters,
+        [{ dim: "pais_base", val: canonicalCountry }],
+      ),
+    ),
+    supabaseAdmin.rpc(
+      "market_global_exact_trade_totals",
+      buildExactTradeTotalsRpcParams(
+        "market_global",
+        {},
+        unboundedFilters,
+        [{ dim: "pais_origem", val: canonicalCountry }],
+      ),
+    ),
+  ]);
+  if (importerResult.error) throw importerResult.error;
+  if (originResult.error) throw originResult.error;
+  const hasTotals = (data: unknown): boolean => {
+    const row = ((data as any[] | null) ?? [])[0];
+    return Number(row?.total_fob) > 0 || Number(row?.total_cx9l) > 0;
+  };
+  return {
+    country: country.trim().toLocaleUpperCase("pt-BR"),
+    asImporterBase: hasTotals(importerResult.data),
+    asOrigin: hasTotals(originResult.data),
+  };
+}
+
 /** @internal exported for contract tests of exact price filtering. */
 export function buildExactTradePriceRangeRpcParams(
   tableName: string,
@@ -7955,6 +8044,48 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     // ════════════════════════════════════════════════════════════════════════
     if (filtros.source === "global") {
       const globalStartedAt = Date.now();
+      const availabilityCountry = extractGlobalAvailabilityCountry(question);
+      if (availabilityCountry) {
+        try {
+          aiAnswer = formatGlobalCountryAvailability(
+            await queryGlobalCountryAvailability(availabilityCountry, filtros),
+          );
+        } catch (err) {
+          logger.warn({ err, availabilityCountry }, "global country availability lookup failed");
+          aiAnswer = "Não consegui verificar agora se esse país está disponível na base Global. Nenhum crédito foi descontado.";
+        }
+        finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+        await saveMessages(finalSessionId, question, aiAnswer);
+        res.json({
+          answer: aiAnswer,
+          suggestions: [],
+          session_id: finalSessionId,
+          credits_remaining: credits.credits_remaining,
+          credits_total: credits.credits_total,
+        });
+        return;
+      }
+      const importerScopeCountry = extractGlobalImporterScopeCountry(question);
+      if (importerScopeCountry) {
+        try {
+          const availability = await queryGlobalCountryAvailability(importerScopeCountry, filtros);
+          if (!availability.asImporterBase && availability.asOrigin) {
+            aiAnswer = `Não há registros de **${availability.country}** como país importador (país-base). Ele existe na base como país de origem. Você quer analisar **quem importa produtos originários de ${availability.country}**? Nenhum crédito foi descontado.`;
+            finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+            await saveMessages(finalSessionId, question, aiAnswer);
+            res.json({
+              answer: aiAnswer,
+              suggestions: [`Quais países importam produtos originários de ${availability.country}?`],
+              session_id: finalSessionId,
+              credits_remaining: credits.credits_remaining,
+              credits_total: credits.credits_total,
+            });
+            return;
+          }
+        } catch (err) {
+          logger.warn({ err, importerScopeCountry }, "global importer-role preflight failed");
+        }
+      }
       let globalRawIntent: RawMarketQueryIntent | null = null;
       let globalValidatedIntent: ValidatedRankingIntent | null = null;
       let previousGlobalIntent: ValidatedRankingIntent | null = null;
@@ -8094,6 +8225,22 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         aiAnswer,
         usedTools ? groundedToolResults : null,
       );
+    }
+    if (isMarketEmptyResult(aiAnswer)) {
+      const mentionedCountry = question.match(
+        /\b(?:de|do|da|no|na)\s+([\p{L}][\p{L}\s'’-]*?)(?=[?.!,;:]|$)/iu,
+      )?.[1]?.trim();
+      if (mentionedCountry && /\b(?:importadores?|importa[cç][aã]o|compras?)\b/i.test(question)) {
+        try {
+          const availability = await queryGlobalCountryAvailability(mentionedCountry, filtros);
+          if (!availability.asImporterBase && availability.asOrigin) {
+            aiAnswer = `Não encontrei **${availability.country}** como país importador (país-base) no recorte solicitado. Ele existe na base como país de origem. Se quiser, posso analisar quais países importam produtos originários de ${availability.country}.`;
+            toolReturnedData = false;
+          }
+        } catch (err) {
+          logger.warn({ err, mentionedCountry }, "global alternate country-role lookup failed");
+        }
+      }
     }
 
     // Sempre salvar sessão antes de retornar — garante histórico correto na próxima mensagem

@@ -8,6 +8,8 @@ import {
   formatDirectFirstMatchResult,
   formatGlobalAbsoluteTotals,
   formatParetoResult,
+  extractGlobalAvailabilityCountry,
+  extractGlobalImporterScopeCountry,
   findBrasilImportsRankedEntityMatch,
   getBrasilImportsRollingMonths,
   inferBrasilImportsPositionEntity,
@@ -53,6 +55,27 @@ describe("Direct answer formatting", () => {
     );
     expect(answer).not.toMatch(/(?:^|\n)1\.\s/);
     expect(answer).not.toContain("Denominador");
+  });
+});
+
+describe("Global country availability questions", () => {
+  it("extracts a direct country-existence question instead of treating it as a ranking", () => {
+    expect(extractGlobalAvailabilityCountry("Haiti está na base de dados?")).toBe("Haiti");
+    expect(extractGlobalAvailabilityCountry("Há dados do Haiti na base?")).toBe("Haiti");
+  });
+
+  it("does not intercept ordinary country analysis questions", () => {
+    expect(extractGlobalAvailabilityCountry("Efetuar uma análise das importações do Haiti")).toBeNull();
+    expect(extractGlobalAvailabilityCountry("Quais países importam vinho do Haiti?")).toBeNull();
+  });
+
+  it("detects an importer-country scope that may need role clarification", () => {
+    expect(extractGlobalImporterScopeCountry(
+      "Efetuar uma análise das importações do Haiti",
+    )).toBe("Haiti");
+    expect(extractGlobalImporterScopeCountry(
+      "Quais países importam produtos originários do Haiti?",
+    )).toBeNull();
   });
 });
 
