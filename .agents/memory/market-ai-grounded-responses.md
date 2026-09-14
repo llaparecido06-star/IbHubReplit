@@ -27,6 +27,16 @@ Perguntas de vínculo (origem, produtor, rótulo e distribuidor) devem ser trans
 
 **How to apply:** extraia papéis de origem e destino antes de anexar filtros de geografia, preserve períodos explicitamente pedidos e deixe o agregado da base revelar todos os vínculos encontrados, inclusive conflitos.
 
+Em Brasil Importação, um país escrito depois de “importadores/distribuidores
+de/do/da” nunca é produtor. Brasil é o mercado de destino fixo; outro país é
+filtro de `pais_origem`.
+
+**Why:** “principais importadores do Brasil?” virou `produtor = BRASIL` e
+retornou ausência falsa, embora a base tenha distribuidores.
+
+**How to apply:** resolva primeiro o país nessa construção; ranqueie
+`distribuidor`, remova filtro para Brasil e use `pais_origem` para os demais.
+
 Indicadores agregados de país ou categoria nunca sustentam recomendações nominais de parceiros. Para classificar importadores, distribuidores ou produtores, cada critério pedido — porte, geografia, volume, relacionamento — precisa de evidência própria na base selecionada.
 
 **Why:** baixa concentração de um país pode descrever o mercado, mas não prova que uma empresa tenha porte médio, presença em São Paulo ou capacidade de compra relevante.

@@ -2984,6 +2984,77 @@ export function inferBrasilImportsEntityRelationshipIntent(
   previous: ValidatedRankingIntent | null = null,
 ): RawMarketQueryIntent | null {
   const normalized = question.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const importerCountryMatch = normalized.match(
+    /\b(?:importadores?|distribuidores?)\s+(?:de|do|da|dos|das)\s+([a-z][a-z.\s-]*?)(?=\s+(?:em|entre|nos?)\s+(?:os\s+)?(?:anos?\s+)?20\d{2}\b|[?.!,;:]|$)/,
+  );
+  const countryMap: Record<string, string> = {
+    br: "BRASIL", brazil: "BRASIL", brasil: "BRASIL",
+    eua: "ESTADOS UNIDOS", usa: "ESTADOS UNIDOS", us: "ESTADOS UNIDOS",
+    "u.s.a": "ESTADOS UNIDOS", "u.s.a.": "ESTADOS UNIDOS", "estados unidos": "ESTADOS UNIDOS",
+    uk: "REINO UNIDO", inglaterra: "REINO UNIDO", "reino unido": "REINO UNIDO",
+    germany: "ALEMANHA", alemania: "ALEMANHA", alemanha: "ALEMANHA",
+    france: "FRANÇA", francia: "FRANÇA", franca: "FRANÇA", frances: "FRANÇA", franceses: "FRANÇA", francesa: "FRANÇA", francesas: "FRANÇA",
+    italy: "ITÁLIA", italia: "ITÁLIA", italiano: "ITÁLIA", italianos: "ITÁLIA", italiana: "ITÁLIA", italianas: "ITÁLIA",
+    spain: "ESPANHA", espana: "ESPANHA", espanha: "ESPANHA", espanhol: "ESPANHA", espanhois: "ESPANHA", espanhola: "ESPANHA", espanholas: "ESPANHA",
+    portugal: "PORTUGAL", chile: "CHILE",
+    argentino: "ARGENTINA", argentinos: "ARGENTINA", argentina: "ARGENTINA", argentinas: "ARGENTINA",
+    chileno: "CHILE", chilenos: "CHILE", chilena: "CHILE", chilenas: "CHILE",
+    uruguay: "URUGUAI", uruguai: "URUGUAI", paraguay: "PARAGUAI", paraguai: "PARAGUAI",
+    mexico: "MÉXICO", peru: "PERU", colombia: "COLÔMBIA", ecuador: "EQUADOR", equador: "EQUADOR",
+    netherlands: "HOLANDA", holanda: "HOLANDA", "paises baixos": "HOLANDA",
+    switzerland: "SUÍÇA", suica: "SUÍÇA", japan: "JAPÃO", japao: "JAPÃO",
+    china: "CHINA", "africa do sul": "ÁFRICA DO SUL", australia: "AUSTRÁLIA",
+    "nova zelandia": "NOVA ZELÂNDIA", canada: "CANADÁ", russia: "RÚSSIA",
+    coreia: "COREIA DO SUL", "coreia do sul": "COREIA DO SUL",
+    "republica dominicana": "REPÚBLICA DOMINICANA",
+  };
+  const importerCountry = importerCountryMatch?.[1]?.trim();
+  const country = importerCountry ? countryMap[importerCountry] : undefined;
+  if (country) {
+    const isDestinationBrasil = country === "BRASIL";
+    return {
+      action: "ranking",
+      dimension: "distribuidor",
+      dimensions: ["distribuidor"],
+      filters: isDestinationBrasil ? [] : [{ dim: "pais_origem", val: country }],
+      rank_by: /\b(?:volume|c9l|cx9l)\b/.test(normalized) ? "volume" : "value",
+      top_n: 15,
+      confidence: 1,
+      ambiguities: [],
+      unsupported_filters: [],
+      clarification: null,
+      follow_up: false,
+      clear_filters: true,
+      clear_period: false,
+    };
+  }
+  const roleCountryMatch = normalized.match(
+    /\b(?:com\s+origem|origem|vinhos?|produtos?\s+originarios?\s+(?:de|do|da)?|exportadores?|produtores?)\s+(?:de|do|da)?\s*(argentinos?|argentinas?|chilenos?|chilenas?|franceses?|francesas?|italianos?|italianas?|espanhois|espanholas?|portugueses?|portuguesas?|uruguaios?|uruguaias?)\b/,
+  );
+  const roleCountry = roleCountryMatch?.[1] ? countryMap[roleCountryMatch[1]] : undefined;
+  if (
+    roleCountry
+    && /\b(?:importadores?|importadoras?|distribuidores?|distribuidoras?|exportadores?|produtores?)\b/.test(normalized)
+  ) {
+    const targetDimension = /\b(?:exportadores?|produtores?)\b/.test(normalized)
+      ? "produtor"
+      : "distribuidor";
+    return {
+      action: "ranking",
+      dimension: targetDimension,
+      dimensions: [targetDimension],
+      filters: [{ dim: "pais_origem", val: roleCountry }],
+      rank_by: /\b(?:volume|c9l|cx9l)\b/.test(normalized) ? "volume" : "value",
+      top_n: 15,
+      confidence: 1,
+      ambiguities: [],
+      unsupported_filters: [],
+      clarification: null,
+      follow_up: false,
+      clear_filters: true,
+      clear_period: false,
+    };
+  }
   let dimension: BrasilImportsRelationshipDimension | null = null;
   if (/\b(?:pais\s+de\s+origem|origem|de\s+qual\s+pais)\b/.test(normalized)) {
     dimension = "pais_origem";

@@ -433,6 +433,40 @@ describe("Brasil Importação double-check receipts", () => {
     });
   });
 
+  it("does not interpret the destination country as a producer", () => {
+    expect(inferBrasilImportsEntityRelationshipIntent(
+      "Quais são os principais importadores do Brasil?",
+    )).toMatchObject({
+      dimension: "distribuidor",
+      filters: [],
+      clear_filters: true,
+    });
+    expect(inferBrasilImportsEntityRelationshipIntent(
+      "Quais são os principais importadores da Argentina?",
+    )).toMatchObject({
+      dimension: "distribuidor",
+      filters: [{ dim: "pais_origem", val: "ARGENTINA" }],
+    });
+    expect(inferBrasilImportsEntityRelationshipIntent(
+      "Principais importadores com origem Argentina",
+    )).toMatchObject({
+      dimension: "distribuidor",
+      filters: [{ dim: "pais_origem", val: "ARGENTINA" }],
+    });
+    expect(inferBrasilImportsEntityRelationshipIntent(
+      "Principais importadoras de vinho argentino no Brasil e preços médios",
+    )).toMatchObject({
+      dimension: "distribuidor",
+      filters: [{ dim: "pais_origem", val: "ARGENTINA" }],
+    });
+    expect(inferBrasilImportsEntityRelationshipIntent(
+      "Quais os principais exportadores argentinos por market share?",
+    )).toMatchObject({
+      dimension: "produtor",
+      filters: [{ dim: "pais_origem", val: "ARGENTINA" }],
+    });
+  });
+
   it("blocks execution when separated years collapse into one range", () => {
     expect(validateBrasilImportsPreQueryReceipt(
       "separar os anos 2025 e 2026",
