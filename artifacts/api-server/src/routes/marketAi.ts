@@ -7081,6 +7081,27 @@ export function isMarketEmptyResult(answer: string): boolean {
     || answer.includes("Não há registros disponíveis para esta dimensão");
 }
 
+export function shouldChargeMarketAiResponse(input: {
+  tableName: string;
+  answer: string;
+  usedTools: boolean;
+  toolReturnedData: boolean;
+  isFreeContextCorrection: boolean;
+  preQueryOk?: boolean;
+  postQueryOk?: boolean;
+}): boolean {
+  if (!input.usedTools || !input.toolReturnedData || input.isFreeContextCorrection) return false;
+  if (isMarketEmptyResult(input.answer)) return false;
+  // Validation receipts remain diagnostic and never block the answer. They do,
+  // however, prevent charging when the server cannot prove that the executed
+  // country/entity/period matches the user's explicit request.
+  if (
+    input.tableName === "market_brasil_imports"
+    && (input.preQueryOk === false || input.postQueryOk === false)
+  ) return false;
+  return true;
+}
+
 async function brasilImportsSourceConfirmsScope(
   intent: ValidatedRankingIntent,
   filtros: SessionFiltros,
@@ -9371,11 +9392,17 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     aiAnswer = preparedResponse.answer;
     await saveMessages(finalSessionId, persistedQuestion, aiAnswer);
 
-    if (
-      usedTools
-      && toolReturnedData
-      && !(tableName === "market_brasil_imports" && isBrasilImportsFreeContextCorrection(question))
-    ) {
+    if (shouldChargeMarketAiResponse({
+      tableName,
+      answer: aiAnswer,
+      usedTools,
+      toolReturnedData,
+      isFreeContextCorrection:
+        tableName === "market_brasil_imports"
+        && isBrasilImportsFreeContextCorrection(question),
+      preQueryOk: preQueryReceipt?.ok,
+      postQueryOk: finalPostQueryReceipt?.ok,
+    })) {
       const { ok: creditConsumed, credits_remaining, credits_total } = await consumeIaCredit(userId, finalSessionId);
       if (tableName === "market_brasil_imports" && preQueryReceipt) {
         await appendSessionValidationReceipt(finalSessionId, userId, {

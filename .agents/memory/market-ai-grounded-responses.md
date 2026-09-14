@@ -110,6 +110,16 @@ reprovações pré e pós-consulta para auditoria, mas não interrompa a execuç
 substitua a resposta ou force `toolReturnedData=false`. Falhas reais da consulta
 continuam gratuitas pelas guardas normais.
 
+Recibos divergentes não bloqueiam a resposta, mas bloqueiam a cobrança; respostas
+vazias também são sempre gratuitas.
+
+**Why:** a auditoria de 47 interações encontrou respostas cobradas com
+`pre_ok=false`, além de respostas “sem dados” cobradas.
+
+**How to apply:** antes de consumir crédito, exija resultado não vazio e, em
+Brasil Importação, recibos pré e pós-consulta aprovados. Entregue a resposta
+mesmo quando essa condição de cobrança falhar.
+
 Séries temporais executadas em uma única chamada por intervalo não podem ser reprovadas por ausência de chamadas anuais independentes. O recibo confirma todos os anos pelas seções determinísticas da série e só exige `executedYears` quando o executor realmente produz blocos separados.
 
 **Why:** a evolução válida do share, volume e valor da França foi bloqueada porque a consulta retornou o intervalo completo, mas o recibo interpretou a lista vazia de chamadas anuais como anos não executados.

@@ -91,3 +91,17 @@ mtime_ms = 1788545250109
 storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:d8bcdebb-60bd-4856-affe-92aeed4161f0/2fdfb69f-9dc3-4e25-9cb2-eb2055e820ce/ef83cfba-a008-4d49-bfbf-d6dced1a69f3"
 storage_version_token = "1788545280721679"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "KuAd9jssgjWzS9FGTG-IN"
+uri = "file://reports/market-ai-audit-2026-09-14.md"
+type = "text"
+title = "Auditoria da IA de Mercado — 47 interações"
+description = "Revisão individual das 47 perguntas, causas sistêmicas, divergências de cobrança e correções aplicadas."
+logical_id = "960819ec-ef7d-471e-a573-79f1d635db69"
+content_hash = "sha256:fd5020d48f49e082b0a4d77edea064108470cd0a6f109e1dbf0a42f65daf0290"
+size = 9082
+mtime_ms = 1789413063591
+storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:d8bcdebb-60bd-4856-affe-92aeed4161f0/960819ec-ef7d-471e-a573-79f1d635db69/0cc31376-68c8-4c53-ba2e-9c37f6b3a043"
+storage_version_token = "1789413279723255"
+content_type = "text/markdown"

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   brasilImportsQueryInconsistencyMsg,
   isMarketEmptyResult,
+  shouldChargeMarketAiResponse,
   containsAbsoluteNumbers,
   formatCompactAbsolute,
   formatGenericResult,
@@ -118,6 +119,33 @@ describe("Brasil Importação empty-result diagnosis", () => {
     expect(message).toContain("fonte confirma registros");
     expect(message).toContain("nenhum crédito será descontado");
     expect(message).not.toContain("NÃO ENCONTRADO NA BASE");
+  });
+
+  it("does not charge empty or unvalidated Brasil Importação answers", () => {
+    const base = {
+      tableName: "market_brasil_imports",
+      usedTools: true,
+      toolReturnedData: true,
+      isFreeContextCorrection: false,
+    };
+    expect(shouldChargeMarketAiResponse({
+      ...base,
+      answer: "ℹ️ NÃO ENCONTRADO NA BASE. Sem dados.",
+      preQueryOk: true,
+      postQueryOk: true,
+    })).toBe(false);
+    expect(shouldChargeMarketAiResponse({
+      ...base,
+      answer: "1. WINE.COM.BR — 8,6%",
+      preQueryOk: false,
+      postQueryOk: true,
+    })).toBe(false);
+    expect(shouldChargeMarketAiResponse({
+      ...base,
+      answer: "1. WINE.COM.BR — 8,6%",
+      preQueryOk: true,
+      postQueryOk: true,
+    })).toBe(true);
   });
 });
 
