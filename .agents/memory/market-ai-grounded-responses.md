@@ -120,6 +120,16 @@ vazias também são sempre gratuitas.
 Brasil Importação, recibos pré e pós-consulta aprovados. Entregue a resposta
 mesmo quando essa condição de cobrança falhar.
 
+A intenção validada só pode virar contexto da sessão depois de uma execução com
+dados e, em Brasil Importação, recibos pré e pós-consulta aprovados.
+
+**Why:** intenções com país tratado como produtor eram persistidas antes do
+pós-check e contaminavam todos os follow-ups seguintes.
+
+**How to apply:** faça persistência e cobrança dependerem da mesma decisão final
+de execução; resposta vazia, ferramenta sem dados, consulta de posição ou recibo
+divergente preservam a última intenção válida.
+
 Séries temporais executadas em uma única chamada por intervalo não podem ser reprovadas por ausência de chamadas anuais independentes. O recibo confirma todos os anos pelas seções determinísticas da série e só exige `executedYears` quando o executor realmente produz blocos separados.
 
 **Why:** a evolução válida do share, volume e valor da França foi bloqueada porque a consulta retornou o intervalo completo, mas o recibo interpretou a lista vazia de chamadas anuais como anos não executados.

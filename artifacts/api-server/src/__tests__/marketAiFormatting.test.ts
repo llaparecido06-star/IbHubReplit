@@ -3,6 +3,7 @@ import {
   brasilImportsQueryInconsistencyMsg,
   isMarketEmptyResult,
   shouldChargeMarketAiResponse,
+  shouldPersistMarketAiIntent,
   containsAbsoluteNumbers,
   formatCompactAbsolute,
   formatGenericResult,
@@ -143,9 +144,53 @@ describe("Brasil Importação empty-result diagnosis", () => {
     expect(shouldChargeMarketAiResponse({
       ...base,
       answer: "1. WINE.COM.BR — 8,6%",
+      preQueryOk: undefined,
+      postQueryOk: true,
+    })).toBe(false);
+    expect(shouldChargeMarketAiResponse({
+      ...base,
+      answer: "1. WINE.COM.BR — 8,6%",
+      preQueryOk: true,
+      postQueryOk: undefined,
+    })).toBe(false);
+    expect(shouldChargeMarketAiResponse({
+      ...base,
+      answer: "1. WINE.COM.BR — 8,6%",
       preQueryOk: true,
       postQueryOk: true,
     })).toBe(true);
+  });
+
+  it("persists only an executed and fully validated intent", () => {
+    const base = {
+      tableName: "market_brasil_imports",
+      answer: "1. WINE.COM.BR — 8,6%",
+      usedTools: true,
+      toolReturnedData: true,
+      positionLookupHandled: false,
+    };
+    expect(shouldPersistMarketAiIntent({
+      ...base,
+      preQueryOk: true,
+      postQueryOk: true,
+    })).toBe(true);
+    expect(shouldPersistMarketAiIntent({
+      ...base,
+      preQueryOk: false,
+      postQueryOk: true,
+    })).toBe(false);
+    expect(shouldPersistMarketAiIntent({
+      ...base,
+      answer: "ℹ️ NÃO ENCONTRADO NA BASE. Sem dados.",
+      preQueryOk: true,
+      postQueryOk: true,
+    })).toBe(false);
+    expect(shouldPersistMarketAiIntent({
+      ...base,
+      toolReturnedData: false,
+      preQueryOk: true,
+      postQueryOk: true,
+    })).toBe(false);
   });
 });
 

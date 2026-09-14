@@ -7097,7 +7097,29 @@ export function shouldChargeMarketAiResponse(input: {
   // country/entity/period matches the user's explicit request.
   if (
     input.tableName === "market_brasil_imports"
-    && (input.preQueryOk === false || input.postQueryOk === false)
+    && (input.preQueryOk !== true || input.postQueryOk !== true)
+  ) return false;
+  return true;
+}
+
+export function shouldPersistMarketAiIntent(input: {
+  tableName: string;
+  answer: string;
+  usedTools: boolean;
+  toolReturnedData: boolean;
+  positionLookupHandled: boolean;
+  preQueryOk?: boolean;
+  postQueryOk?: boolean;
+}): boolean {
+  if (
+    input.positionLookupHandled
+    || !input.usedTools
+    || !input.toolReturnedData
+    || isMarketEmptyResult(input.answer)
+  ) return false;
+  if (
+    input.tableName === "market_brasil_imports"
+    && (input.preQueryOk !== true || input.postQueryOk !== true)
   ) return false;
   return true;
 }
@@ -8318,9 +8340,6 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
 
     // Sempre salvar sessão antes de retornar — garante histórico correto na próxima mensagem
     finalSessionId = await upsertSession(finalSessionId, userId, filtros);
-    if (globalValidatedIntent) {
-      await saveSessionValidatedIntent(finalSessionId, userId, globalValidatedIntent);
-    }
     logger.info({
       durationMs: Date.now() - globalStartedAt,
       validatedIntent: Boolean(globalValidatedIntent),
@@ -8341,9 +8360,27 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       aiAnswer = "Não consegui gerar uma resposta para essa pergunta. Tente reformulá-la.";
     }
 
+    if (
+      globalValidatedIntent
+      && shouldPersistMarketAiIntent({
+        tableName: "market_global",
+        answer: aiAnswer,
+        usedTools,
+        toolReturnedData,
+        positionLookupHandled: false,
+      })
+    ) {
+      await saveSessionValidatedIntent(finalSessionId, userId, globalValidatedIntent);
+    }
     await saveMessages(finalSessionId, question, aiAnswer);
 
-    if (usedTools && toolReturnedData) {
+    if (shouldChargeMarketAiResponse({
+      tableName: "market_global",
+      answer: aiAnswer,
+      usedTools,
+      toolReturnedData,
+      isFreeContextCorrection: false,
+    })) {
       const { credits_remaining, credits_total } = await consumeIaCredit(userId, finalSessionId);
         res.json({ answer: aiAnswer, suggestions: extractSuggestions(aiAnswer), session_id: finalSessionId, credits_remaining, credits_total });
       } else {
@@ -9325,10 +9362,6 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     if (selectedGeographyIntent) {
       await clearPendingBrasilImportsGeographyClarification(finalSessionId, userId);
     }
-    if (exactIntent && !positionLookupHandled) {
-      await saveSessionValidatedIntent(finalSessionId, userId, exactIntent);
-    }
-
     if (
       tableName === "market_brasil_imports"
       && usedTools
@@ -9390,6 +9423,20 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
 
     const preparedResponse = prepareMarketAnswerSuggestions(aiAnswer, tableName, exactIntent ?? temporalContinuationIntent);
     aiAnswer = preparedResponse.answer;
+    if (
+      exactIntent
+      && shouldPersistMarketAiIntent({
+        tableName,
+        answer: aiAnswer,
+        usedTools,
+        toolReturnedData,
+        positionLookupHandled,
+        preQueryOk: preQueryReceipt?.ok,
+        postQueryOk: finalPostQueryReceipt?.ok,
+      })
+    ) {
+      await saveSessionValidatedIntent(finalSessionId, userId, exactIntent);
+    }
     await saveMessages(finalSessionId, persistedQuestion, aiAnswer);
 
     if (shouldChargeMarketAiResponse({
