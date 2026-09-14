@@ -10,6 +10,7 @@ import {
   formatParetoResult,
   extractGlobalAvailabilityCountry,
   extractGlobalImporterScopeCountry,
+  inferBrasilImportsCountryMetricIntent,
   findBrasilImportsRankedEntityMatch,
   getBrasilImportsRollingMonths,
   inferBrasilImportsPositionEntity,
@@ -76,6 +77,31 @@ describe("Global country availability questions", () => {
     expect(extractGlobalImporterScopeCountry(
       "Quais países importam produtos originários do Haiti?",
     )).toBeNull();
+  });
+});
+
+describe("Brasil Imports country metric intent", () => {
+  it("keeps the named country and both comparison years server-side", () => {
+    expect(inferBrasilImportsCountryMetricIntent(
+      "qual o crescimento em volume e valor da França entre 2024 x 2025?",
+    )).toMatchObject({
+      filters: [{ dim: "pais_origem", val: "FRANÇA" }],
+      ano_inicio: 2024,
+      ano_fim: 2025,
+      comparison_years: [2024, 2025],
+      metric: "both",
+    });
+  });
+
+  it("keeps a direct country average-price request out of generic rankings", () => {
+    expect(inferBrasilImportsCountryMetricIntent(
+      "qual o preço médio da França?",
+    )).toMatchObject({
+      filters: [{ dim: "pais_origem", val: "FRANÇA" }],
+      single_value: true,
+      metric: "value",
+      top_n: 1,
+    });
   });
 });
 

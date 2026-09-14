@@ -894,6 +894,58 @@ export function attachExplicitBrasilImportsCountryFilter(
   };
 }
 
+/**
+ * Builds a server-owned intent for a named origin country's direct metric or
+ * evolution. These constraints must not depend on the model preserving them.
+ */
+export function inferBrasilImportsCountryMetricIntent(
+  question: string,
+): RawMarketQueryIntent | null {
+  const normalized = stripAccents(question).toLowerCase();
+  const asksEvolution = /\b(?:evolu[cç][aã]o|evoluiu|crescimento|cresceu|varia[cç][aã]o|tend[eê]ncia|entre\s+20\d{2}|20\d{2}\s*[x×-]\s*20\d{2})\b/i.test(question);
+  const asksAveragePrice = /\b(?:pre[cç]o\s+m[eé]dio|m[eé]dia\s+de\s+pre[cç]o|usd\s*\/?\s*c9l|us\$\s*\/?\s*c9l)\b/i.test(question);
+  if (!asksEvolution && !asksAveragePrice) return null;
+
+  const withCountry = attachExplicitBrasilImportsCountryFilter({
+    action: "ranking",
+    dimension: "pais_origem",
+    dimensions: ["pais_origem"],
+    filters: [],
+    rank_by: /\b(?:volume|c9l|cx9l|caixas?)\b/.test(normalized) ? "volume" : "value",
+    top_n: 1,
+  }, question);
+  const countryFilter = withCountry.filters?.find(filter => filter.dim === "pais_origem");
+  if (!countryFilter) return null;
+
+  const years = [...new Set(
+    [...question.matchAll(/\b(20\d{2})\b/g)].map(match => Number(match[1])),
+  )].sort((left, right) => left - right);
+  const asksValue = /\b(?:valor|fob|faturamento)\b/.test(normalized);
+  const asksVolume = /\b(?:volume|c9l|cx9l|caixas?)\b/.test(normalized);
+  return {
+    ...withCountry,
+    filters: [countryFilter],
+    ano: years.length === 1 ? years[0] : undefined,
+    ano_inicio: years.length > 1 ? years[0] : asksEvolution ? 2024 : undefined,
+    ano_fim: years.length > 1 ? years[years.length - 1] : asksEvolution ? 2026 : undefined,
+    comparison_years: years.length > 1 ? years : undefined,
+    single_value: asksAveragePrice && !asksEvolution,
+    metric: asksEvolution
+      ? asksValue && asksVolume
+        ? "both"
+        : asksVolume
+          ? "volume"
+          : "value"
+      : "value",
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    clarification: null,
+    clear_filters: true,
+    clear_period: true,
+  };
+}
+
 export function removeCountryFiltersDerivedFromCommercialNames(
   intent: RawMarketQueryIntent,
   question: string,
@@ -8369,8 +8421,12 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           ? inferBrasilImportsNamedImporterActivityIntent(question)
             ?? inferBrasilImportsNamedBusinessAnalysisIntent(question)
           : null;
+        const countryMetricIntent = tableName === "market_brasil_imports"
+          ? inferBrasilImportsCountryMetricIntent(question)
+          : null;
         forceValidatedTemporalContinuation = !producerAveragePriceIntent
           && !namedBusinessAnalysisIntent
+          && !countryMetricIntent
           && !hasExplicitBrasilImportsEvolutionScope
           && shouldInheritValidatedScopeForTemporalQuery(
           { action: "other", filters: [] },
@@ -8424,6 +8480,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
               ?? inferBrasilImportsAmbiguousPortfolioIntent(question)
               ?? inferBrasilImportsPartnerProspectingIntent(question)
               ?? producerAveragePriceIntent
+              ?? countryMetricIntent
               ?? inferBrasilImportsSingleGeographyMetricIntent(question, previousIntent)
               ?? inferBrasilImportsMultipleDistributorRankingIntent(question)
               ?? inferBrasilImportsChileanProducerRankingIntent(question)

@@ -63,6 +63,17 @@ Perguntas temporais completas com entidades repetidas substituem o recorte anter
 
 **How to apply:** antes de marcar continuação temporal, verifique se a pergunta atual traz entidades confirmadas pelo catálogo. Se trouxer, interprete e valide o novo recorte completo.
 
+País e anos escritos numa consulta de preço ou evolução são restrições
+server-owned; devem ser anexados antes da herança temporal e da interpretação
+livre, não apenas conferidos depois.
+
+**Why:** o interpretador descartou França e 2024–2025; o recibo detectou a perda,
+mas só bloqueou todas as respostas válidas em vez de impedir a perda na origem.
+
+**How to apply:** construa deterministicamente a intenção de métrica por país,
+incluindo intervalo, anos comparados e métrica pedida. O duplo check permanece
+como defesa final, nunca como substituto dessa normalização.
+
 Uma pergunta temporal genérica sem contexto, como “Qual a evolução?”, é incompleta: deve pedir o recorte necessário gratuitamente, nunca responder “não encontrado”. Dentro de uma sessão, “crescimento/evolução nos últimos anos” deve herdar o último recorte validado.
 
 **Why:** foi confirmado que uma ocorrência isolada de “Qual a evolução?” não tinha contexto, enquanto ocorrências genéricas posteriores a uma consulta sobre Zona Sul, Itália, regiões e DOC dependiam explicitamente desse contexto.
