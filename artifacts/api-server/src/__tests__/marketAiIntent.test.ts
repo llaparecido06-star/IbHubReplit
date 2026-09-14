@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   applyGlobalRegionalCountryScope,
   buildIntentInterpreterPrompt,
+  captureBrasilImportsExplicitIntentConstraints,
+  enforceBrasilImportsExplicitIntentConstraints,
   buildValidatedToolArgsForEachDimension,
   enforceBrasilImportsBrandRankingIntent,
   enforceBrasilImportsDirectAnswerIntent,
@@ -3949,5 +3951,361 @@ describe("intent prompt and confirmation", () => {
       "🔎 **Entendimento validado:** ranking de rótulos, com país de origem = Argentina; produtores = Catena Zapata; período = 2025.",
     );
     expect(formatIntentConfirmation(intent, "en")).toContain("**Validated understanding:**");
+  });
+});
+
+describe("immutable explicit Brasil Importação constraints", () => {
+  it("restores the explicit country and importer role after history or catalogs mutate them", () => {
+    const question = "Quais os principais importadores da Argentina em 2024 e 2025?";
+    const currentTurn = ranking({
+      dimension: "distribuidor",
+      filters: [{ dim: "pais_origem", val: "ARGENTINA" }],
+      comparison_years: [2024, 2025],
+      ano_inicio: 2024,
+      ano_fim: 2025,
+    });
+    const constraints = captureBrasilImportsExplicitIntentConstraints(
+      question,
+      currentTurn,
+    );
+    const enforced = enforceBrasilImportsExplicitIntentConstraints(
+      ranking({
+        dimension: "produtor",
+        dimensions: ["produtor"],
+        filters: [{ dim: "produtor", val: "ARGENTINA" }],
+        ano: 2026,
+        comparison_years: undefined,
+      }),
+      constraints,
+    );
+
+    expect(enforced.intent).toMatchObject({
+      dimension: "distribuidor",
+      dimensions: ["distribuidor"],
+      filters: [{ dim: "pais_origem", val: "ARGENTINA" }],
+      ano: undefined,
+      ano_inicio: 2024,
+      ano_fim: 2025,
+      comparison_years: [2024, 2025],
+    });
+    expect(enforced.conflicts).toEqual(expect.arrayContaining([
+      "explicit_constraint_changed:dimension",
+      "explicit_constraint_changed:filter:pais_origem",
+      "explicit_constraint_changed:comparison_years",
+    ]));
+  });
+
+  it("keeps an explicit country, metric and period intact through the final merge", () => {
+    const question = "Evolução da França em valor e volume entre 2024 e 2025";
+    const currentTurn = ranking({
+      dimension: "pais_origem",
+      filters: [{ dim: "pais_origem", val: "FRANÇA" }],
+      rank_by: "value",
+      rank_metrics: ["value", "volume"],
+      metric: "both",
+      ano_inicio: 2024,
+      ano_fim: 2025,
+      comparison_years: [2024, 2025],
+    });
+    const constraints = captureBrasilImportsExplicitIntentConstraints(
+      question,
+      currentTurn,
+    );
+    const enforced = enforceBrasilImportsExplicitIntentConstraints(
+      ranking({
+        dimension: "rotulo",
+        filters: [{ dim: "pais_origem", val: "CHILE" }],
+        rank_by: "volume",
+        metric: "volume",
+        ano_inicio: 2023,
+        ano_fim: 2026,
+      }),
+      constraints,
+    );
+
+    expect(enforced.intent).toMatchObject({
+      filters: [{ dim: "pais_origem", val: "FRANÇA" }],
+      rank_by: "value",
+      rank_metrics: ["value", "volume"],
+      metric: "both",
+      ano_inicio: 2024,
+      ano_fim: 2025,
+      comparison_years: [2024, 2025],
+    });
+    expect(enforced.conflicts.length).toBeGreaterThan(0);
+  });
+
+  it("clears an inherited comparison when the current turn explicitly asks for one year", () => {
+    const question = "Principais importadores da Argentina em 2025";
+    const currentTurn = ranking({
+      dimension: "distribuidor",
+      filters: [{ dim: "pais_origem", val: "ARGENTINA" }],
+      ano: 2025,
+    });
+    const constraints = captureBrasilImportsExplicitIntentConstraints(question, currentTurn);
+    const enforced = enforceBrasilImportsExplicitIntentConstraints(
+      ranking({
+        dimension: "distribuidor",
+        filters: [{ dim: "pais_origem", val: "ARGENTINA" }],
+        ano: 2025,
+        ano_inicio: 2023,
+        ano_fim: 2025,
+        comparison_years: [2023, 2024, 2025],
+      }),
+      constraints,
+    );
+
+    expect(enforced.intent).toMatchObject({
+      ano: 2025,
+      ano_inicio: undefined,
+      ano_fim: undefined,
+      comparison_years: undefined,
+    });
+    expect(enforced.conflicts).toEqual(expect.arrayContaining([
+      "explicit_constraint_changed:ano_inicio",
+      "explicit_constraint_changed:ano_fim",
+      "explicit_constraint_changed:comparison_years",
+    ]));
+  });
+
+  it("does not report a conflict for an equivalent partially populated intent", () => {
+    const question = "Principais importadores da Argentina em 2025";
+    const currentTurn: RawMarketQueryIntent = {
+      action: "ranking",
+      dimension: "distribuidor",
+      filters: [{ dim: "pais_origem", val: "ARGENTINA" }],
+      rank_by: "value",
+      ano: 2025,
+    };
+    const constraints = captureBrasilImportsExplicitIntentConstraints(question, currentTurn);
+    const enforced = enforceBrasilImportsExplicitIntentConstraints(
+      { ...currentTurn, dimensions: undefined },
+      constraints,
+    );
+
+    expect(enforced.conflicts).toEqual([]);
+    expect(enforced.intent.dimensions).toEqual(["distribuidor"]);
+  });
+
+  it("preserves the explicit commercial entity role while allowing canonical spelling", () => {
+    const question = "Analise a marca Marqués de Cáceres em 2025";
+    const currentTurn = ranking({
+      dimension: "rotulo",
+      filters: [{ dim: "produtor", val: "MARQUÉS DE CÁCERES" }],
+      ano: 2025,
+    });
+    const constraints = captureBrasilImportsExplicitIntentConstraints(
+      question,
+      currentTurn,
+    );
+    const enforced = enforceBrasilImportsExplicitIntentConstraints(
+      ranking({
+        dimension: "rotulo",
+        filters: [{ dim: "distribuidor", val: "MARQUÉS DE CÁCERES" }],
+        ano: 2024,
+      }),
+      constraints,
+    );
+
+    expect(enforced.intent.filters).toContainEqual({
+      dim: "produtor",
+      val: "MARQUÉS DE CÁCERES",
+    });
+    expect(enforced.intent.filters).not.toContainEqual({
+      dim: "distribuidor",
+      val: "MARQUÉS DE CÁCERES",
+    });
+    expect(enforced.intent.ano).toBe(2025);
+    expect(enforced.conflicts).toContain("explicit_constraint_changed:filter:produtor");
+  });
+
+  it("does not mistake Brasil as origin when it is explicitly the destination", () => {
+    const question = "Quais vinhos os importadores trazem para o Brasil?";
+    const constraints = captureBrasilImportsExplicitIntentConstraints(
+      question,
+      ranking({ dimension: "rotulo", filters: [] }),
+    );
+
+    expect(constraints.filters).not.toContainEqual(
+      expect.objectContaining({ dim: "pais_origem", val: "BRASIL" }),
+    );
+  });
+
+  it("does not mistake the English pronoun us for United States", () => {
+    const constraints = captureBrasilImportsExplicitIntentConstraints(
+      "Show us the top importers by volume",
+      ranking({ dimension: "distribuidor", filters: [], rank_by: "volume" }),
+    );
+
+    expect(constraints.filters).not.toContainEqual(
+      expect.objectContaining({ dim: "pais_origem", val: "ESTADOS UNIDOS" }),
+    );
+  });
+
+  it("protects a named importer as the physical distributor role", () => {
+    const question = "Analise o importador Mistral com origem da Argentina em 2025";
+    const currentTurn = ranking({
+      dimension: "rotulo",
+      filters: [
+        { dim: "distribuidor", val: "MISTRAL" },
+        { dim: "pais_origem", val: "ARGENTINA" },
+      ],
+      ano: 2025,
+    });
+    const constraints = captureBrasilImportsExplicitIntentConstraints(question, currentTurn);
+    const enforced = enforceBrasilImportsExplicitIntentConstraints(
+      ranking({
+        dimension: "rotulo",
+        filters: [
+          { dim: "produtor", val: "MISTRAL" },
+          { dim: "pais_origem", val: "ARGENTINA" },
+        ],
+        ano: 2025,
+      }),
+      constraints,
+    );
+
+    expect(enforced.intent.filters).toEqual(expect.arrayContaining([
+      { dim: "distribuidor", val: "MISTRAL" },
+      { dim: "pais_origem", val: "ARGENTINA" },
+    ]));
+    expect(enforced.intent.filters).not.toContainEqual({ dim: "produtor", val: "MISTRAL" });
+  });
+
+  it("does not turn a country inside a commercial name into an origin filter", () => {
+    const namedOnly = captureBrasilImportsExplicitIntentConstraints(
+      "Analise a marca Wines of Argentina em 2025",
+      ranking({
+        dimension: "rotulo",
+        filters: [{ dim: "produtor", val: "WINES OF ARGENTINA" }],
+        ano: 2025,
+      }),
+    );
+    expect(namedOnly.filters).toContainEqual({
+      dim: "produtor",
+      val: "WINES OF ARGENTINA",
+    });
+    expect(namedOnly.filters).not.toContainEqual(
+      expect.objectContaining({ dim: "pais_origem" }),
+    );
+
+    const withDeclaredOrigin = captureBrasilImportsExplicitIntentConstraints(
+      "Analise a marca Wines of Argentina com origem da Argentina em 2025",
+      ranking({
+        dimension: "rotulo",
+        filters: [
+          { dim: "produtor", val: "WINES OF ARGENTINA" },
+          { dim: "pais_origem", val: "ARGENTINA" },
+        ],
+        ano: 2025,
+      }),
+    );
+    expect(withDeclaredOrigin.filters).toContainEqual({
+      dim: "pais_origem",
+      val: "ARGENTINA",
+    });
+
+    const crossLanguageAlias = captureBrasilImportsExplicitIntentConstraints(
+      "Analise a marca Wines of France com origem da Itália em 2025",
+      ranking({
+        dimension: "rotulo",
+        filters: [
+          { dim: "produtor", val: "WINES OF FRANCE" },
+          { dim: "pais_origem", val: "ITÁLIA" },
+        ],
+        ano: 2025,
+      }),
+    );
+    expect(crossLanguageAlias.filters).toContainEqual({
+      dim: "pais_origem",
+      val: "ITÁLIA",
+    });
+    expect(crossLanguageAlias.filters).not.toContainEqual({
+      dim: "pais_origem",
+      val: "FRANÇA",
+    });
+
+    const originSyntaxInsideName = captureBrasilImportsExplicitIntentConstraints(
+      "Analise a marca Vinhos de Portugal em 2025",
+      ranking({
+        dimension: "rotulo",
+        filters: [{ dim: "produtor", val: "VINHOS DE PORTUGAL" }],
+        ano: 2025,
+      }),
+    );
+    expect(originSyntaxInsideName.filters).not.toContainEqual(
+      expect.objectContaining({ dim: "pais_origem" }),
+    );
+
+    const originAfterName = captureBrasilImportsExplicitIntentConstraints(
+      "Analise a marca Vinhos de Portugal com origem da Itália em 2025",
+      ranking({
+        dimension: "rotulo",
+        filters: [
+          { dim: "produtor", val: "VINHOS DE PORTUGAL" },
+          { dim: "pais_origem", val: "ITÁLIA" },
+        ],
+        ano: 2025,
+      }),
+    );
+    expect(originAfterName.filters).toContainEqual({
+      dim: "pais_origem",
+      val: "ITÁLIA",
+    });
+    expect(originAfterName.filters).not.toContainEqual({
+      dim: "pais_origem",
+      val: "PORTUGAL",
+    });
+  });
+
+  it("restores explicit calendar months and rolling periods", () => {
+    const monthConstraints = captureBrasilImportsExplicitIntentConstraints(
+      "Evolução da França de março a junho de 2025",
+      ranking({
+        dimension: "pais_origem",
+        filters: [{ dim: "pais_origem", val: "FRANÇA" }],
+        ano: 2025,
+        mes: 3,
+        mes_fim: 6,
+      }),
+    );
+    const monthEnforced = enforceBrasilImportsExplicitIntentConstraints(
+      ranking({
+        dimension: "pais_origem",
+        filters: [{ dim: "pais_origem", val: "FRANÇA" }],
+        ano: 2025,
+        mes: 1,
+        mes_fim: 12,
+      }),
+      monthConstraints,
+    );
+    expect(monthEnforced.intent).toMatchObject({ ano: 2025, mes: 3, mes_fim: 6 });
+
+    const rollingConstraints = captureBrasilImportsExplicitIntentConstraints(
+      "Evolução da França nos últimos 12 meses",
+      ranking({
+        dimension: "rotulo",
+        filters: [{ dim: "pais_origem", val: "FRANÇA" }],
+      }),
+    );
+    const rollingEnforced = enforceBrasilImportsExplicitIntentConstraints(
+      ranking({
+        dimension: "rotulo",
+        filters: [{ dim: "pais_origem", val: "FRANÇA" }],
+      }),
+      rollingConstraints,
+    );
+    expect(rollingEnforced.intent.rolling_months).toBe(12);
+    const validated = validateMarketQueryIntent(
+      rollingEnforced.intent,
+      "market_brasil_imports",
+    );
+    expect(validated.status).toBe("ready");
+    if (validated.status === "ready") {
+      expect(buildValidatedToolArgsForEachDimension(
+        validated.intent,
+        "market_brasil_imports",
+      )[0]).toMatchObject({ rolling_months: 12 });
+    }
   });
 });

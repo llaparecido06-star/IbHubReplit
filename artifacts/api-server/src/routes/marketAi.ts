@@ -46,10 +46,12 @@ import {
   buildIntentInterpreterPrompt,
   buildValidatedToolArgs,
   buildValidatedToolArgsForEachDimension,
+  captureBrasilImportsExplicitIntentConstraints,
   enforceBrasilImportsBrandRankingIntent,
   enforceBrasilImportsDirectAnswerIntent,
   enforceBrasilImportsBottleSizeIntent,
   enforceBrasilImportsExactPriceRangeIntent,
+  enforceBrasilImportsExplicitIntentConstraints,
   enforceBrasilImportsWineCategoryAndColorIntent,
   enforceExportArgentinaTypeQuestionFilter,
   inferBrasilImportsColorFollowUpIntent,
@@ -98,6 +100,7 @@ import {
   validateBrasilImportsPostQueryReceipt,
   validateBrasilImportsPreQueryReceipt,
   type RawMarketQueryIntent,
+  type BrasilImportsExplicitIntentConstraints,
   type ValidatedRankingIntent,
   extractRequestedUsdPriceRange,
 } from "../lib/marketAiIntent.js";
@@ -929,6 +932,7 @@ export function inferBrasilImportsCountryMetricIntent(
     ano_inicio: years.length > 1 ? years[0] : asksEvolution ? 2024 : undefined,
     ano_fim: years.length > 1 ? years[years.length - 1] : asksEvolution ? 2026 : undefined,
     comparison_years: years.length > 1 ? years : undefined,
+    rank_metrics: asksValue && asksVolume ? ["value", "volume"] : undefined,
     single_value: asksAveragePrice && !asksEvolution,
     metric: asksEvolution
       ? asksValue && asksVolume
@@ -8422,6 +8426,8 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     let validatedRankingIntent: ValidatedRankingIntent | null = null;
     let previousValidatedIntent: ValidatedRankingIntent | null = null;
     let rawMarketIntent: RawMarketQueryIntent | null = null;
+    let explicitIntentConstraints: BrasilImportsExplicitIntentConstraints | null = null;
+    let explicitIntentConstraintConflicts: string[] = [];
     let forceValidatedTemporalContinuation = false;
     if (tableName === "market_brasil_imports" && isBrasilImportsMarginQuestion(question)) {
       aiAnswer = brasilImportsMarginUnavailableMsg();
@@ -8583,6 +8589,11 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           if (tableName === "market_brasil_imports") {
             rawIntent = attachExplicitBrasilImportsCountryFilter(rawIntent, question);
             rawIntent = repairBrasilImportsRegionAndDocEvolutionIntent(rawIntent, question);
+            explicitIntentConstraints = captureBrasilImportsExplicitIntentConstraints(
+              question,
+              rawIntent,
+              previousIntent,
+            );
             rawIntent = applyConfirmedBrasilImportsQuestionMatches(
               rawIntent,
               brasilImportsQuestionCatalog,
@@ -8797,6 +8808,20 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           mergedIntent,
           removeCountryFiltersDerivedFromCommercialNames(mergedIntent, question),
         );
+        if (explicitIntentConstraints) {
+          const enforced = enforceBrasilImportsExplicitIntentConstraints(
+            mergedIntent,
+            explicitIntentConstraints,
+          );
+          Object.assign(mergedIntent, enforced.intent);
+          explicitIntentConstraintConflicts = enforced.conflicts;
+          if (enforced.conflicts.length) {
+            logger.warn({
+              conflicts: enforced.conflicts,
+              constraints: explicitIntentConstraints,
+            }, "market-ai explicit intent constraints restored after mutation");
+          }
+        }
       }
       const validation = validateMarketQueryIntent(mergedIntent, tableName, userLang);
       if (validation.status === "clarify") {
@@ -8934,9 +8959,19 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       exactIntent,
       temporalContinuationIntent,
     );
-    const preQueryReceipt = receiptIntent
+    const basePreQueryReceipt = receiptIntent
       ? validateBrasilImportsPreQueryReceipt(question, receiptIntent)
       : null;
+    const preQueryReceipt = basePreQueryReceipt && explicitIntentConstraintConflicts.length
+      ? {
+        ...basePreQueryReceipt,
+        ok: false,
+        reasons: [
+          ...basePreQueryReceipt.reasons,
+          ...explicitIntentConstraintConflicts,
+        ],
+      }
+      : basePreQueryReceipt;
     if (receiptIntent && preQueryReceipt && !preQueryReceipt.ok) {
       logger.warn({
         reasons: preQueryReceipt.reasons,

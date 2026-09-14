@@ -130,6 +130,19 @@ pós-check e contaminavam todos os follow-ups seguintes.
 de execução; resposta vazia, ferramenta sem dados, consulta de posição ou recibo
 divergente preservam a última intenção válida.
 
+Restrições explícitas do turno são imutáveis após a primeira interpretação:
+papéis, filtros, anos, meses, período móvel e métricas são reaplicados depois de
+histórico e catálogos.
+
+**Why:** camadas posteriores trocavam país de origem por produtor/distribuidor,
+perdiam períodos e reduziam pedidos de valor+volume a uma única métrica.
+
+**How to apply:** capture proveniência antes dos catálogos, permita apenas
+canonicalização de grafia e restaure qualquer mutação antes da validação. O
+conflito não bloqueia a resposta, mas impede cobrança e persistência. Mascare
+nomes comerciais antes de inferir países para não tratar “Vinhos de Portugal”
+ou “Wines of France” como origem.
+
 Séries temporais executadas em uma única chamada por intervalo não podem ser reprovadas por ausência de chamadas anuais independentes. O recibo confirma todos os anos pelas seções determinísticas da série e só exige `executedYears` quando o executor realmente produz blocos separados.
 
 **Why:** a evolução válida do share, volume e valor da França foi bloqueada porque a consulta retornou o intervalo completo, mas o recibo interpretou a lista vazia de chamadas anuais como anos não executados.

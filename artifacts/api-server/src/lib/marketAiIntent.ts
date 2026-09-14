@@ -48,6 +48,8 @@ export interface RawMarketQueryIntent {
   country_scope_label?: string;
   /** Explicit years that must be rendered as independent ranking blocks. */
   comparison_years?: number[];
+  /** Rolling period explicitly requested in the current turn. */
+  rolling_months?: number;
 }
 
 export interface ValidatedRankingIntent {
@@ -264,12 +266,33 @@ function normalizeReceiptEntity(value: string): string {
     .toLocaleUpperCase("pt-BR");
 }
 
+const BRASIL_IMPORTS_COUNTRY_ALIASES: Record<string, string> = {
+  br: "BRASIL", brazil: "BRASIL", brasil: "BRASIL", brasileiro: "BRASIL", brasileiros: "BRASIL", brasileira: "BRASIL", brasileiras: "BRASIL",
+  eua: "ESTADOS UNIDOS", usa: "ESTADOS UNIDOS", us: "ESTADOS UNIDOS", "u.s.a": "ESTADOS UNIDOS", "u.s.a.": "ESTADOS UNIDOS", "estados unidos": "ESTADOS UNIDOS",
+  uk: "REINO UNIDO", inglaterra: "REINO UNIDO", "reino unido": "REINO UNIDO",
+  germany: "ALEMANHA", alemania: "ALEMANHA", alemanha: "ALEMANHA",
+  france: "FRANÇA", francia: "FRANÇA", franca: "FRANÇA", frances: "FRANÇA", franceses: "FRANÇA", francesa: "FRANÇA", francesas: "FRANÇA",
+  italy: "ITÁLIA", italia: "ITÁLIA", italiano: "ITÁLIA", italianos: "ITÁLIA", italiana: "ITÁLIA", italianas: "ITÁLIA",
+  spain: "ESPANHA", espana: "ESPANHA", espanha: "ESPANHA", espanhol: "ESPANHA", espanhois: "ESPANHA", espanhola: "ESPANHA", espanholas: "ESPANHA",
+  portugal: "PORTUGAL", chile: "CHILE",
+  argentino: "ARGENTINA", argentinos: "ARGENTINA", argentina: "ARGENTINA", argentinas: "ARGENTINA",
+  chileno: "CHILE", chilenos: "CHILE", chilena: "CHILE", chilenas: "CHILE",
+  uruguay: "URUGUAI", uruguai: "URUGUAI", paraguay: "PARAGUAI", paraguai: "PARAGUAI",
+  mexico: "MÉXICO", peru: "PERU", colombia: "COLÔMBIA", ecuador: "EQUADOR", equador: "EQUADOR",
+  netherlands: "HOLANDA", holanda: "HOLANDA", "paises baixos": "HOLANDA",
+  switzerland: "SUÍÇA", suica: "SUÍÇA", japan: "JAPÃO", japao: "JAPÃO",
+  china: "CHINA", "africa do sul": "ÁFRICA DO SUL", australia: "AUSTRÁLIA",
+  "nova zelandia": "NOVA ZELÂNDIA", canada: "CANADÁ", russia: "RÚSSIA",
+  coreia: "COREIA DO SUL", "coreia do sul": "COREIA DO SUL",
+  "republica dominicana": "REPÚBLICA DOMINICANA",
+};
+
 function extractExplicitReceiptEntities(
   question: string,
 ): Array<{ dim: MarketIntentFilter["dim"]; val: string }> {
   const patterns: Array<[MarketIntentFilter["dim"], RegExp]> = [
-    ["produtor", /\b(?:produtor|marca|exportador)\s+(.+?)(?=\s+(?:(?:em|entre|durante)\s+(?:os\s+)?(?:anos?\s+)?20\d{2}|nos?\s+(?:(?:anos?\s+)?20\d{2}|(?:[uú]ltimos?|recentes?)\s+anos?))\b|[?.!,;:]|$)/gi],
-    ["distribuidor", /\bdistribuidor\s+(?!d[oa]s?\b|de\b)(.+?)(?=\s+(?:em|nos?|entre|durante)\s+(?:os\s+)?(?:anos?\s+)?20\d{2}\b|[?.!,;:]|$)/gi],
+    ["produtor", /\b(?:produtor|marca|exportador)\s+(.+?)(?=\s+(?:(?:com\s+)?(?:origem|proced[eê]ncia)\b|(?:em|entre|durante)\s+(?:os\s+)?(?:anos?\s+)?20\d{2}|nos?\s+(?:(?:anos?\s+)?20\d{2}|(?:[uú]ltimos?|recentes?)\s+anos?))\b|[?.!,;:]|$)/gi],
+    ["distribuidor", /\b(?:distribuidor(?:a)?|importador(?:a)?)\s+(?!d[oa]s?\b|de\b)(.+?)(?=\s+(?:(?:com\s+)?(?:origem|proced[eê]ncia)\b|(?:em|nos?|entre|durante)\s+(?:os\s+)?(?:anos?\s+)?20\d{2}\b)|[?.!,;:]|$)/gi],
     ["distribuidor", /\b(?:o\s+que|quais?\s+(?:vinhos?|r[oó]tulos?|produtos?))\s+(?:a|o)\s+(?:(?:importador(?:a)?|distribuidor(?:a)?)\s+)?(.+?)\s+(?:importou|importa|importava)\b/gi],
     ["rotulo", /\br[oó]tulo\s+(.+?)(?=\s+(?:em|nos?|entre|durante)\s+(?:os\s+)?(?:anos?\s+)?20\d{2}\b|[?.!,;:]|$)/gi],
   ];
@@ -283,30 +306,276 @@ function extractExplicitReceiptEntities(
     }
   }
   const normalizedQuestion = normalizeReceiptEntity(question);
-  const explicitCountries: Array<[string, string]> = [
-    ["FRANCA", "FRANÇA"],
-    ["FRANCE", "FRANÇA"],
-    ["CHILE", "CHILE"],
-    ["ARGENTINA", "ARGENTINA"],
-    ["PORTUGAL", "PORTUGAL"],
-    ["ITALIA", "ITÁLIA"],
-    ["ITALY", "ITÁLIA"],
-    ["ESPANHA", "ESPANHA"],
-    ["SPAIN", "ESPANHA"],
-    ["ALEMANHA", "ALEMANHA"],
-    ["GERMANY", "ALEMANHA"],
-    ["URUGUAI", "URUGUAI"],
-    ["URUGUAY", "URUGUAI"],
-  ];
-  for (const [alias, canonical] of explicitCountries) {
+  const brasilIsExplicitOrigin = /\b(?:origem|procedencia)\s+(?:do|de\s+)?brasil\b|\b(?:vinhos?|produtos?)\s+(?:do|de)\s+brasil\b|\bproduzid[oa]s?\s+(?:no|em)\s+brasil\b|\bbrasileir[oa]s?\b/i
+    .test(normalizedQuestion);
+  for (const [rawAlias, canonical] of Object.entries(BRASIL_IMPORTS_COUNTRY_ALIASES)) {
+    if (rawAlias === "us" || rawAlias === "br") continue;
+    const alias = normalizeReceiptEntity(rawAlias);
+    const escapedAlias = alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (canonical === "BRASIL" && !brasilIsExplicitOrigin) continue;
     if (
-      new RegExp(`(?:^|\\s)${alias}(?:\\s|$)`).test(normalizedQuestion)
+      new RegExp(`(?:^|\\s)${escapedAlias}(?:\\s|$)`).test(normalizedQuestion)
       && !entities.some(entity => entity.dim === "pais_origem" && entity.val === canonical)
     ) {
       entities.push({ dim: "pais_origem", val: canonical });
     }
   }
   return entities;
+}
+
+export interface BrasilImportsExplicitIntentConstraints {
+  dimension?: string;
+  dimensions?: string[];
+  filters: MarketIntentFilter[];
+  protected_filter_dimensions: string[];
+  rank_by?: "value" | "volume";
+  rank_metrics?: Array<"value" | "volume">;
+  metric?: "value" | "volume" | "both";
+  ano?: number | null;
+  ano_inicio?: number | null;
+  ano_fim?: number | null;
+  comparison_years?: number[];
+  mes?: number | null;
+  mes_fim?: number | null;
+  rolling_months?: number;
+}
+
+export interface BrasilImportsExplicitIntentEnforcement {
+  intent: RawMarketQueryIntent;
+  conflicts: string[];
+}
+
+function sameIntentValue(left: unknown, right: unknown): boolean {
+  if (left == null && right == null) return true;
+  if (Array.isArray(left) || Array.isArray(right)) {
+    return JSON.stringify(left ?? null) === JSON.stringify(right ?? null);
+  }
+  return left === right;
+}
+
+/**
+ * Captures only constraints stated in the current turn. Values already passed
+ * through the first catalog pass may be used for spelling, but their role and
+ * period come from deterministic parsing of the user's text.
+ */
+export function captureBrasilImportsExplicitIntentConstraints(
+  question: string,
+  currentTurnIntent: RawMarketQueryIntent,
+  previous: ValidatedRankingIntent | null = null,
+): BrasilImportsExplicitIntentConstraints {
+  const normalized = question.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const explicitlyAsksRelationship = /\b(?:qual|quais|quem|listar|liste|mostrar|mostre|importador(?:a|es|as)?|distribuidor(?:a|es|as)?|exportador(?:a|es|as)?|produtor(?:a|es|as)?)\b/
+    .test(normalized);
+  const relationship = explicitlyAsksRelationship
+    ? inferBrasilImportsEntityRelationshipIntent(question, previous)
+    : null;
+  const receiptEntities = extractExplicitReceiptEntities(question);
+  const explicitEntities = receiptEntities
+    .filter(entity => entity.dim !== "pais_origem");
+  let normalizedOutsideCommercialNames = normalized;
+  for (const commercial of explicitEntities) {
+    const normalizedCommercial = commercial.val
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    normalizedOutsideCommercialNames = normalizedOutsideCommercialNames.replace(
+      new RegExp(normalizedCommercial, "g"),
+      " ",
+    );
+  }
+  const countryFilter = receiptEntities
+    .filter(entity => entity.dim === "pais_origem")
+    .find(entity => {
+      const country = normalizeReceiptEntity(entity.val);
+      const countryAliases = Object.entries(BRASIL_IMPORTS_COUNTRY_ALIASES)
+        .filter(([, canonical]) => normalizeReceiptEntity(canonical) === country)
+        .map(([alias]) => alias
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .toLowerCase(),
+        )
+        .filter(alias => alias !== "us" && alias !== "br");
+      const appearsInsideCommercialName = explicitEntities.some(commercial =>
+        countryAliases.some(alias =>
+          ` ${commercial.val.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()} `
+            .includes(` ${alias} `)
+        )
+      );
+      const explicitlyDeclaredOutsideName = countryAliases.some(alias => {
+        const escapedAlias = alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        return new RegExp(
+          `\\b(?:origem|procedencia)\\s+(?:(?:do|da|de)\\s+)?${escapedAlias}\\b|\\b(?:vinhos?|produtos?)\\s+(?:do|da|de)\\s+${escapedAlias}\\b|\\bproduzid[oa]s?\\s+(?:no|na|em)\\s+${escapedAlias}\\b`,
+        ).test(normalizedOutsideCommercialNames);
+      });
+      return explicitlyDeclaredOutsideName || !appearsInsideCommercialName;
+    });
+  const protectedFilters = new Map<string, MarketIntentFilter>();
+
+  if (countryFilter) protectedFilters.set("pais_origem", countryFilter);
+  for (const filter of relationship?.filters ?? []) {
+    protectedFilters.set(filter.dim, filter);
+  }
+  for (const entity of explicitEntities) {
+    const canonical = (currentTurnIntent.filters ?? []).find(filter =>
+      filter.dim === entity.dim && receiptEntityMatches(entity.val, filter.val)
+    );
+    if (canonical) protectedFilters.set(entity.dim, canonical);
+  }
+  const protectedFilterDimensions = new Set(protectedFilters.keys());
+  if (
+    explicitEntities.some(entity =>
+      entity.dim === "produtor"
+      || entity.dim === "distribuidor"
+      || entity.dim === "importador"
+    )
+  ) {
+    protectedFilterDimensions.add("produtor");
+    protectedFilterDimensions.add("distribuidor");
+    protectedFilterDimensions.add("importador");
+  }
+  if (
+    countryFilter
+  ) {
+    protectedFilterDimensions.add("pais_base");
+    protectedFilterDimensions.add("produtor");
+    protectedFilterDimensions.add("distribuidor");
+    protectedFilterDimensions.add("importador");
+  }
+
+  const years = [...new Set(
+    [...question.matchAll(/\b(20\d{2})\b/g)].map(match => Number(match[1])),
+  )].sort((left, right) => left - right);
+  const asksValue = /\b(?:valor(?:es)?|fob|faturamento)\b/.test(normalized);
+  const asksVolume = /\b(?:volume(?:s)?|c9l|cx9l|caixas?)\b/.test(normalized);
+  const asksAveragePrice = /\b(?:preco\s+medio|media\s+de\s+preco|usd\s*\/?\s*c9l|us\$\s*\/?\s*c9l)\b/.test(normalized);
+  const monthTokens = [...normalized.matchAll(
+    /\b(jan(?:eiro)?|fev(?:ereiro)?|mar(?:co)?|abr(?:il)?|mai(?:o)?|jun(?:ho)?|jul(?:ho)?|ago(?:sto)?|set(?:embro)?|out(?:ubro)?|nov(?:embro)?|dez(?:embro)?)\b/g,
+  )]
+    .map(match => parsePeriodFilterValue(match[1], "month"))
+    .filter((month): month is number => month != null);
+  const writtenNumbers: Record<string, number> = {
+    um: 1, dois: 2, tres: 3, quatro: 4, cinco: 5, seis: 6,
+    sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12,
+  };
+  const rollingMatch = normalized.match(
+    /\b(?:ultimos?|last)\s+(?:de\s+)?(\d{1,3}|um|dois|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze)\s+(?:meses?|months?)\b/,
+  );
+  const rollingMonths = rollingMatch
+    ? Number.isFinite(Number(rollingMatch[1]))
+      ? Number(rollingMatch[1])
+      : writtenNumbers[rollingMatch[1]]
+    : /\bano\s+movel\b/.test(normalized)
+      ? 12
+      : undefined;
+  const metric = asksValue && asksVolume
+    ? "both"
+    : asksVolume
+      ? "volume"
+      : asksValue || asksAveragePrice
+        ? "value"
+        : undefined;
+
+  return {
+    dimension: relationship?.dimension ?? undefined,
+    dimensions: relationship?.dimensions,
+    filters: [...protectedFilters.values()],
+    protected_filter_dimensions: [...protectedFilterDimensions],
+    rank_by: asksVolume && !asksValue ? "volume" : asksValue || asksAveragePrice ? "value" : undefined,
+    rank_metrics: asksValue && asksVolume ? ["value", "volume"] : undefined,
+    metric: currentTurnIntent.metric != null || (asksValue && asksVolume) ? metric : undefined,
+    ano: years.length === 1 ? years[0] : undefined,
+    ano_inicio: years.length > 1 ? years[0] : undefined,
+    ano_fim: years.length > 1 ? years[years.length - 1] : undefined,
+    comparison_years: years.length > 1 ? years : undefined,
+    mes: monthTokens.length ? monthTokens[0] : undefined,
+    mes_fim: monthTokens.length ? monthTokens[monthTokens.length - 1] : undefined,
+    rolling_months: rollingMonths,
+  };
+}
+
+/**
+ * Reapplies current-turn constraints after model, history and catalog merges.
+ * Attempted mutations are reported so billing and persistence can fail closed,
+ * while the corrected intent remains executable and the answer is not blocked.
+ */
+export function enforceBrasilImportsExplicitIntentConstraints(
+  candidate: RawMarketQueryIntent,
+  constraints: BrasilImportsExplicitIntentConstraints,
+): BrasilImportsExplicitIntentEnforcement {
+  const conflicts: string[] = [];
+  const next: RawMarketQueryIntent = { ...candidate };
+
+  const enforceField = <K extends keyof RawMarketQueryIntent>(
+    field: K,
+    value: RawMarketQueryIntent[K] | undefined,
+  ) => {
+    if (value === undefined) return;
+    if (!sameIntentValue(candidate[field], value)) conflicts.push(`explicit_constraint_changed:${String(field)}`);
+    next[field] = value;
+  };
+  const clearField = <K extends keyof RawMarketQueryIntent>(field: K) => {
+    if (candidate[field] != null) conflicts.push(`explicit_constraint_changed:${String(field)}`);
+    next[field] = undefined;
+  };
+
+  enforceField("dimension", constraints.dimension);
+  if (
+    constraints.dimensions
+    && candidate.dimensions
+    && !sameIntentValue(candidate.dimensions, constraints.dimensions)
+  ) {
+    conflicts.push("explicit_constraint_changed:dimensions");
+  }
+  if (constraints.dimensions) next.dimensions = constraints.dimensions;
+  enforceField("rank_by", constraints.rank_by);
+  enforceField("rank_metrics", constraints.rank_metrics);
+  enforceField("metric", constraints.metric);
+  enforceField("mes", constraints.mes);
+  enforceField("mes_fim", constraints.mes_fim);
+  enforceField("rolling_months", constraints.rolling_months);
+  if (constraints.ano !== undefined) {
+    enforceField("ano", constraints.ano);
+    clearField("ano_inicio");
+    clearField("ano_fim");
+    clearField("comparison_years");
+  } else if (constraints.ano_inicio !== undefined && constraints.ano_fim !== undefined) {
+    clearField("ano");
+    enforceField("ano_inicio", constraints.ano_inicio);
+    enforceField("ano_fim", constraints.ano_fim);
+    enforceField("comparison_years", constraints.comparison_years);
+  }
+
+  if (constraints.protected_filter_dimensions.length) {
+    const protectedDimensions = new Set(constraints.protected_filter_dimensions);
+    const currentByDimension = new Map(
+      (candidate.filters ?? []).map(filter => [filter.dim, filter]),
+    );
+    for (const expected of constraints.filters) {
+      const actual = currentByDimension.get(expected.dim);
+      if (
+        !actual
+        || !receiptEntityMatches(expected.val, actual.val)
+        || actual.op !== expected.op
+      ) {
+        conflicts.push(`explicit_constraint_changed:filter:${expected.dim}`);
+      }
+    }
+    for (const actual of candidate.filters ?? []) {
+      if (
+        protectedDimensions.has(actual.dim)
+        && !constraints.filters.some(expected => expected.dim === actual.dim)
+      ) {
+        conflicts.push(`explicit_constraint_changed:filter:${actual.dim}`);
+      }
+    }
+    next.filters = [
+      ...(candidate.filters ?? []).filter(filter => !protectedDimensions.has(filter.dim)),
+      ...constraints.filters,
+    ];
+  }
+
+  return { intent: next, conflicts: [...new Set(conflicts)] };
 }
 
 function receiptEntityMatches(explicitValue: string, filterValue: string): boolean {
@@ -2987,29 +3256,8 @@ export function inferBrasilImportsEntityRelationshipIntent(
   const importerCountryMatch = normalized.match(
     /\b(?:importadores?|distribuidores?)\s+(?:de|do|da|dos|das)\s+([a-z][a-z.\s-]*?)(?=\s+(?:em|entre|nos?)\s+(?:os\s+)?(?:anos?\s+)?20\d{2}\b|[?.!,;:]|$)/,
   );
-  const countryMap: Record<string, string> = {
-    br: "BRASIL", brazil: "BRASIL", brasil: "BRASIL",
-    eua: "ESTADOS UNIDOS", usa: "ESTADOS UNIDOS", us: "ESTADOS UNIDOS",
-    "u.s.a": "ESTADOS UNIDOS", "u.s.a.": "ESTADOS UNIDOS", "estados unidos": "ESTADOS UNIDOS",
-    uk: "REINO UNIDO", inglaterra: "REINO UNIDO", "reino unido": "REINO UNIDO",
-    germany: "ALEMANHA", alemania: "ALEMANHA", alemanha: "ALEMANHA",
-    france: "FRANÇA", francia: "FRANÇA", franca: "FRANÇA", frances: "FRANÇA", franceses: "FRANÇA", francesa: "FRANÇA", francesas: "FRANÇA",
-    italy: "ITÁLIA", italia: "ITÁLIA", italiano: "ITÁLIA", italianos: "ITÁLIA", italiana: "ITÁLIA", italianas: "ITÁLIA",
-    spain: "ESPANHA", espana: "ESPANHA", espanha: "ESPANHA", espanhol: "ESPANHA", espanhois: "ESPANHA", espanhola: "ESPANHA", espanholas: "ESPANHA",
-    portugal: "PORTUGAL", chile: "CHILE",
-    argentino: "ARGENTINA", argentinos: "ARGENTINA", argentina: "ARGENTINA", argentinas: "ARGENTINA",
-    chileno: "CHILE", chilenos: "CHILE", chilena: "CHILE", chilenas: "CHILE",
-    uruguay: "URUGUAI", uruguai: "URUGUAI", paraguay: "PARAGUAI", paraguai: "PARAGUAI",
-    mexico: "MÉXICO", peru: "PERU", colombia: "COLÔMBIA", ecuador: "EQUADOR", equador: "EQUADOR",
-    netherlands: "HOLANDA", holanda: "HOLANDA", "paises baixos": "HOLANDA",
-    switzerland: "SUÍÇA", suica: "SUÍÇA", japan: "JAPÃO", japao: "JAPÃO",
-    china: "CHINA", "africa do sul": "ÁFRICA DO SUL", australia: "AUSTRÁLIA",
-    "nova zelandia": "NOVA ZELÂNDIA", canada: "CANADÁ", russia: "RÚSSIA",
-    coreia: "COREIA DO SUL", "coreia do sul": "COREIA DO SUL",
-    "republica dominicana": "REPÚBLICA DOMINICANA",
-  };
   const importerCountry = importerCountryMatch?.[1]?.trim();
-  const country = importerCountry ? countryMap[importerCountry] : undefined;
+  const country = importerCountry ? BRASIL_IMPORTS_COUNTRY_ALIASES[importerCountry] : undefined;
   if (country) {
     const isDestinationBrasil = country === "BRASIL";
     return {
@@ -3031,7 +3279,7 @@ export function inferBrasilImportsEntityRelationshipIntent(
   const roleCountryMatch = normalized.match(
     /\b(?:com\s+origem|origem|vinhos?|produtos?\s+originarios?\s+(?:de|do|da)?|exportadores?|produtores?)\s+(?:de|do|da)?\s*(argentinos?|argentinas?|chilenos?|chilenas?|franceses?|francesas?|italianos?|italianas?|espanhois|espanholas?|portugueses?|portuguesas?|uruguaios?|uruguaias?)\b/,
   );
-  const roleCountry = roleCountryMatch?.[1] ? countryMap[roleCountryMatch[1]] : undefined;
+  const roleCountry = roleCountryMatch?.[1] ? BRASIL_IMPORTS_COUNTRY_ALIASES[roleCountryMatch[1]] : undefined;
   if (
     roleCountry
     && /\b(?:importadores?|importadoras?|distribuidores?|distribuidoras?|exportadores?|produtores?)\b/.test(normalized)
@@ -3855,6 +4103,7 @@ export function validateMarketQueryIntent(
       comparison_years: raw.comparison_years
         ?.filter(year => Number.isInteger(year) && year >= 2000 && year <= 2100)
         .slice(0, 6),
+      rolling_months: validInt(raw.rolling_months, 1, 120),
       country_scope: tableName === "market_global"
         && Array.isArray(raw.country_scope)
         && raw.country_scope.length > 0
@@ -3892,6 +4141,7 @@ export function buildValidatedToolArgs(intent: ValidatedRankingIntent, tableName
     preco_min_usd: intent.preco_min_usd,
     preco_max_usd: intent.preco_max_usd,
     metric: intent.metric,
+    rolling_months: intent.rolling_months,
     country_scope: intent.country_scope ? [...intent.country_scope] : undefined,
     country_scope_label: intent.country_scope_label,
   };
