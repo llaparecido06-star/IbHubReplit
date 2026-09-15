@@ -3505,6 +3505,51 @@ export function inferDedicatedExportDestinationIntent(
   };
 }
 
+/**
+ * Keeps the primary commercial role of dedicated country datasets deterministic.
+ * In EXP_* tables, an explicit request for exporters/producers always ranks the
+ * physical `exportador` dimension; it must never become an importer filter.
+ */
+export function inferDedicatedTradeActorRankingIntent(
+  question: string,
+  tableName: string,
+  previous: ValidatedRankingIntent | null = null,
+): RawMarketQueryIntent | null {
+  if (!tableName.startsWith("EXP_") || !getSupportedIntentDimensions(tableName).includes("exportador")) {
+    return null;
+  }
+  const normalized = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  const explicitlyAsksExporters = /\b(?:exportadores?|exportadoras?|produtores?|produtoras?|vinicolas?|bodegas?|exporters?|producers?|wineries|exportadores?|productores?|bodegas?|exportateurs?|producteurs?|domaines?|esportatori|produttori|cantine)\b/
+    .test(normalized);
+  if (!explicitlyAsksExporters) return null;
+
+  const explicitYear = question.match(/\b(?:em|no|na|in|en|nel|nella)\s+(20\d{2})\b/i)?.[1];
+  return {
+    action: "ranking",
+    dimension: "exportador",
+    dimensions: ["exportador"],
+    filters: [],
+    rank_by: /\b(?:volume|c9l|cx9l|caixas?|cases?)\b/.test(normalized)
+      ? "volume"
+      : previous?.rank_by ?? "value",
+    ano: explicitYear ? Number(explicitYear) : (previous?.ano ?? null),
+    mes: explicitYear ? null : (previous?.mes ?? null),
+    mes_fim: explicitYear ? null : (previous?.mes_fim ?? null),
+    top_n: previous?.top_n ?? 15,
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    clarification: null,
+    follow_up: Boolean(previous),
+    clear_filters: false,
+    clear_period: false,
+    remove_filter_dimensions: ["exportador", "importador", "distribuidor"],
+  };
+}
+
 /** @deprecated compatibility export for existing callers and tests. */
 export function inferBrasilImportsKnownLabelDistributorIntent(question: string): RawMarketQueryIntent | null {
   return inferBrasilImportsEntityRelationshipIntent(question);

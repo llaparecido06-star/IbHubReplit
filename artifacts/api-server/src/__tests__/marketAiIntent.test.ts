@@ -14,6 +14,7 @@ import {
   inferBrasilImportsColorFollowUpIntent,
   inferBrasilImportsEntityRelationshipIntent,
   inferDedicatedExportDestinationIntent,
+  inferDedicatedTradeActorRankingIntent,
   inferBrasilImportsPortfolioIntent,
   inferBrasilImportsZonaSulDistributorIntent,
   repairBrasilImportsRegionAndDocEvolutionIntent,
@@ -2968,6 +2969,46 @@ describe("validateMarketQueryIntent", () => {
       dimensions: ["pais_destino"],
       filters: [{ dim: "exportador", val: "FECOVITA" }],
       clear_filters: true,
+    });
+  });
+
+  it("keeps a short Argentina export follow-up on the exporter dimension", () => {
+    const previous: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "pais_destino",
+      dimensions: ["pais_destino"],
+      filters: [{ dim: "exportador", val: "BODEGA NORTON" }],
+      rank_by: "value",
+      ano: 2025,
+      top_n: 15,
+    };
+    const inferred = inferDedicatedTradeActorRankingIntent(
+      "quais os principais exportadores?",
+      "EXP_ARGENTINA",
+      previous,
+    );
+
+    expect(inferred).toMatchObject({
+      action: "ranking",
+      dimension: "exportador",
+      dimensions: ["exportador"],
+      filters: [],
+      unsupported_filters: [],
+      remove_filter_dimensions: ["exportador", "importador", "distribuidor"],
+    });
+    const merged = mergeMarketQueryIntentWithPrevious(
+      inferred!,
+      previous,
+      "quais os principais exportadores?",
+      "EXP_ARGENTINA",
+    );
+    expect(validateMarketQueryIntent(merged, "EXP_ARGENTINA")).toMatchObject({
+      status: "ready",
+      intent: {
+        dimension: "exportador",
+        filters: [],
+        ano: 2025,
+      },
     });
   });
 

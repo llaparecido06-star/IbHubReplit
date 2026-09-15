@@ -62,6 +62,7 @@ import {
   inferBrasilImportsPartnerProspectingIntent,
   inferBrasilImportsEntityRelationshipIntent,
   inferDedicatedExportDestinationIntent,
+  inferDedicatedTradeActorRankingIntent,
   inferBrasilImportsImporterRankingIntent,
   inferBrasilImportsKnownLabelDistributorIntent,
   inferBrasilImportsLabelContainsRankingIntent,
@@ -8524,7 +8525,8 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             : tableName.startsWith("EXP_")
               && getSupportedIntentDimensions(tableName).includes("exportador")
               && getSupportedIntentDimensions(tableName).includes("pais_destino")
-              ? inferDedicatedExportDestinationIntent(question, previousIntent)
+              ? inferDedicatedTradeActorRankingIntent(question, tableName, previousIntent)
+                ?? inferDedicatedExportDestinationIntent(question, previousIntent)
               : null;
           const lastAssistantMessage = [...history].reverse().find(message => message.role === "assistant");
           const previousAssistantContent = typeof lastAssistantMessage?.content === "string"

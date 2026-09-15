@@ -143,6 +143,17 @@ conflito não bloqueia a resposta, mas impede cobrança e persistência. Mascare
 nomes comerciais antes de inferir países para não tratar “Vinhos de Portugal”
 ou “Wines of France” como origem.
 
+Papéis comerciais explícitos também precisam de interpretação determinística
+nas bases dedicadas por país, não apenas em Brasil Importação.
+
+**Why:** em Exportação Argentina, “principais exportadores” foi entregue ao
+modelo e voltou como filtro de importadores, embora a própria base exponha
+exportador como dimensão principal.
+
+**How to apply:** antes do modelo, converta o papel compatível com a direção da
+base em dimensão física (`exportador` em EXP_*); remova esse papel de filtros
+herdados para evitar ranking circular e preserve apenas recortes válidos.
+
 Séries temporais executadas em uma única chamada por intervalo não podem ser reprovadas por ausência de chamadas anuais independentes. O recibo confirma todos os anos pelas seções determinísticas da série e só exige `executedYears` quando o executor realmente produz blocos separados.
 
 **Why:** a evolução válida do share, volume e valor da França foi bloqueada porque a consulta retornou o intervalo completo, mas o recibo interpretou a lista vazia de chamadas anuais como anos não executados.
