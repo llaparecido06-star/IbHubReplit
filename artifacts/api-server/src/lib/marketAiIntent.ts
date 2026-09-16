@@ -452,8 +452,16 @@ export function captureBrasilImportsExplicitIntentConstraints(
     ? inferBrasilImportsEntityRelationshipIntent(question, previous)
     : null;
   const receiptEntities = extractExplicitReceiptEntities(question);
+  const continentFilter = extractExplicitBrasilImportsContinentFilter(question);
   const explicitEntities = receiptEntities
-    .filter(entity => entity.dim !== "pais_origem");
+    .filter(entity =>
+      entity.dim !== "pais_origem"
+      && !(
+        continentFilter
+        && ["produtor", "distribuidor", "importador"].includes(entity.dim)
+        && exactBrasilImportsContinentFilterValue(entity.val) === continentFilter.val
+      )
+    );
   let normalizedOutsideCommercialNames = normalized;
   for (const commercial of explicitEntities) {
     const normalizedCommercial = commercial.val
@@ -518,7 +526,6 @@ export function captureBrasilImportsExplicitIntentConstraints(
   ) {
     explicitlyRankedDimensions.push("rotulo");
   }
-  const continentFilter = extractExplicitBrasilImportsContinentFilter(question);
   const countryFilter = receiptEntities
     .filter(entity =>
       entity.dim === "pais_origem"

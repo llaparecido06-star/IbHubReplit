@@ -4887,6 +4887,38 @@ describe("immutable explicit Brasil Importação constraints", () => {
     ]);
   });
 
+  it("does not capture a continent alias as an explicit actor constraint", () => {
+    const question = "“Quais os rótulos mais importados da América do Sul?”";
+    const interpreted = attachExplicitBrasilImportsContinentFilter(
+      ranking({
+        dimension: "rotulo",
+        dimensions: ["rotulo"],
+        filters: [{ dim: "distribuidor", val: "AMÉRICA DO SUL" }],
+        rank_by: "value",
+      }),
+      question,
+    );
+    const constraints = captureBrasilImportsExplicitIntentConstraints(
+      question,
+      interpreted,
+    );
+    expect(constraints.filters).toEqual([
+      { dim: "continente", val: "AMERICA DO SUL" },
+    ]);
+    expect(constraints.protected_filter_dimensions).toContain("distribuidor");
+    expect(constraints.rank_by).toBe("volume");
+    const enforced = enforceBrasilImportsExplicitIntentConstraints(
+      interpreted,
+      constraints,
+    );
+    expect(enforced.intent).toMatchObject({
+      dimension: "rotulo",
+      dimensions: ["rotulo"],
+      filters: [{ dim: "continente", val: "AMERICA DO SUL" }],
+      rank_by: "volume",
+    });
+  });
+
   it("preserves a named producer when a follow-up adds a continent", () => {
     const previous: ValidatedRankingIntent = {
       action: "ranking",
