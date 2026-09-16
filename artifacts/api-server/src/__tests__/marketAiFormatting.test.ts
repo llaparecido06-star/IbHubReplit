@@ -8,6 +8,7 @@ import {
   formatCompactAbsolute,
   formatGenericResult,
   formatDirectFirstMatchResult,
+  formatFocusedAggregatePeriod,
   formatGlobalAbsoluteTotals,
   formatParetoResult,
   extractGlobalAvailabilityCountry,
@@ -50,6 +51,24 @@ describe("Global absolute metric formatting", () => {
   it("allows compact Global totals through the absolute-number guard", () => {
     expect(containsAbsoluteNumbers("US$ 1.2M e 988M C9L")).toBe(false);
     expect(containsAbsoluteNumbers("US$ 1.234.567 e 987.654.321 C9L")).toBe(true);
+  });
+});
+
+describe("focused public aggregate formatting", () => {
+  it("shows Rioja's exact value, volume and price without presenting a Spain share ranking", () => {
+    const result = formatFocusedAggregatePeriod({
+      periodLabel: "2025",
+      entity: "RIOJA",
+      fob: 5_200_000,
+      volume: 74_000,
+      averagePrice: 70.27,
+    });
+    expect(result).toContain("Valor FOB de RIOJA: US$ 5.2M");
+    expect(result).toContain("Volume de RIOJA: 74K C9L");
+    expect(result).toContain("Preço médio de RIOJA: US$ 70.3/C9L");
+    expect(result).not.toContain("share");
+    expect(result).not.toContain("preço médio geral");
+    expect(result).not.toContain("Denominador");
   });
 });
 

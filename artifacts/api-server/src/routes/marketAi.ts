@@ -3857,6 +3857,11 @@ async function queryDedicatedTimeSeries(
     .slice(0, getMarketQueryFilterLimit(tableName));
   const requestTotals = requiresExactMetrics
     && canDisplayAbsoluteMetricsForScope(dim, exactScopeFilters);
+  const focusedAggregateEntity = requestTotals
+    && entities.length === 1
+    && exactFiltersByDimension.has(dim)
+    ? exactFiltersByDimension.get(dim)!.val
+    : null;
   if (requiresExactMetrics && !requestGrowth && !requestTotals) {
     return confidentialAbsoluteMetricsMsg();
   }
@@ -4053,7 +4058,7 @@ async function queryDedicatedTimeSeries(
       };
     }
   }
-  if (perPeriod.every(periodRow => periodRow.rows.length === 0)) return emptyResultMsg();
+  if (!focusedAggregateEntity && perPeriod.every(periodRow => periodRow.rows.length === 0)) return emptyResultMsg();
 
   const nameOf = (r: any) => String(r.entity ?? "?");
   const lines: string[] = [];
@@ -4068,8 +4073,15 @@ async function queryDedicatedTimeSeries(
       : ytdMonthEnd
         ? `${ano} (até ${monthLabels[ytdMonthEnd - 1]}; parcial)`
         : String(ano);
-    if (!rows.length) return `**${periodLabel}:** sem registros.`;
     const overall = overallNum != null ? overallNum.toFixed(1) : null;
+    if (focusedAggregateEntity) return formatFocusedAggregatePeriod({
+      periodLabel,
+      entity: focusedAggregateEntity,
+      fob,
+      volume,
+      averagePrice: overallNum,
+    });
+    if (!rows.length) return `**${periodLabel}:** sem registros.`;
     const shown = entities.length
       ? rows.filter(r => entities.some(e => nameOf(r).toLowerCase().includes(e)))
       : rows.slice(0, topN);
@@ -4104,7 +4116,15 @@ async function queryDedicatedTimeSeries(
       { total_fob: current.fob, total_cx9l: current.volume },
       comparisonLabel,
     );
-    if (growthLine) growthLines.push(growthLine);
+    if (growthLine) {
+      const priceGrowth = focusedAggregateEntity
+        ? calculatePriceEvolutionPercent(previous.overall, current.overall)
+        : null;
+      growthLines.push(priceGrowth == null
+        ? growthLine
+        : `${growthLine}; preço médio ${priceGrowth >= 0 ? "+" : ""}${priceGrowth.toFixed(1)}%`);
+    }
+    if (focusedAggregateEntity) return;
 
     // Shares are comparable only for entities present in both returned
     // periods. This avoids calling an entity absent from a top-N result a
@@ -4197,17 +4217,19 @@ async function queryDedicatedTimeSeries(
       addComparablePeriodAnalysis(comparablePreviousYtd, currentPartialPeriod);
     }
   }
-  const heading = monthly
-    ? `**Evolução mensal por ${dim} (${years[0]}–${years[years.length - 1]}):**`
-    : `**Evolução anual por ${dim} (${years[0]}–${years[years.length - 1]}):**`;
+  const heading = focusedAggregateEntity
+    ? `**Evolução ${monthly ? "mensal" : "anual"} de ${focusedAggregateEntity} (${years[0]}–${years[years.length - 1]}):**`
+    : monthly
+      ? `**Evolução mensal por ${dim} (${years[0]}–${years[years.length - 1]}):**`
+      : `**Evolução anual por ${dim} (${years[0]}–${years[years.length - 1]}):**`;
   const growthBlock = growthLines.length
     && canDisplayAbsoluteMetricsForScope(dim, exactScopeFilters)
-    ? `\n\n**Variação anual do mercado:**\n${growthLines.join("\n")}`
+    ? `\n\n**Variação anual ${focusedAggregateEntity ? `de ${focusedAggregateEntity}` : "do mercado"}:**\n${growthLines.join("\n")}`
     : "";
-  const shareChangeBlock = shareChangeLines.length
+  const shareChangeBlock = !focusedAggregateEntity && shareChangeLines.length
     ? `\n\n**Variação de market share entre os principais ${dim}:**\n${shareChangeLines.join("\n")}`
     : "";
-  const dimensionAnalysisBlock = dimensionAnalysisLines.length
+  const dimensionAnalysisBlock = !focusedAggregateEntity && dimensionAnalysisLines.length
     ? `\n\n**Detalhamento por ${dim} — share e preço:**\n${dimensionAnalysisLines.join("\n")}`
     : "";
   const currentPartialPeriod = annualPeriods.find(
@@ -4216,7 +4238,10 @@ async function queryDedicatedTimeSeries(
   const ytdComparisonBlock = comparablePreviousYtd && currentPartialPeriod
     ? `\n\n**Base comparável para ${comparablePreviousYtd.ano} × ${currentPartialPeriod.ano} (mesmos meses):**\n${formatPeriod(comparablePreviousYtd)}\n\n${formatPeriod(currentPartialPeriod)}`
     : "";
-  return `${heading}\n${lines.join("\n\n")}${ytdComparisonBlock}${growthBlock}${shareChangeBlock}${dimensionAnalysisBlock}${notaFiltro}`;
+  const exactScopeNote = focusedAggregateEntity
+    ? `\n(Recorte absoluto: ${exactScopeFilters.map(filter => `${filter.dim}="${filter.val}"`).join(", ")}.)`
+    : notaFiltro;
+  return `${heading}\n${lines.join("\n\n")}${ytdComparisonBlock}${growthBlock}${shareChangeBlock}${dimensionAnalysisBlock}${exactScopeNote}`;
 }
 
 /**
@@ -5589,6 +5614,20 @@ export function calculatePriceEvolutionPercent(previousPrice: unknown, currentPr
   const current = Number(currentPrice);
   if (!Number.isFinite(previous) || previous <= 0 || !Number.isFinite(current)) return null;
   return (current / previous - 1) * 100;
+}
+
+/** Formats one exact entity period without mixing it with market-share rankings. */
+export function formatFocusedAggregatePeriod(input: {
+  periodLabel: string;
+  entity: string;
+  fob: number;
+  volume: number;
+  averagePrice: number | null;
+}): string {
+  const averagePrice = input.averagePrice != null && Number.isFinite(input.averagePrice)
+    ? `\n• Preço médio de ${input.entity}: US$ ${input.averagePrice.toFixed(1)}/C9L`
+    : "";
+  return `**${input.periodLabel}:**\n• Valor FOB de ${input.entity}: US$ ${formatCompactAbsolute(input.fob)}\n• Volume de ${input.entity}: ${formatCompactAbsolute(input.volume)} C9L${averagePrice}`;
 }
 
 function exactTotalsUnavailableMsg(error: unknown): string {
@@ -9911,7 +9950,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       aiAnswer = selectGroundedMarketAnswer(
         "",
         formatTemporalDimensionResults(dimensionResults),
-        "🔎 **Entendimento validado:** análise de crescimento e variação de market share, preservando o recorte e os anos anteriores.",
+        asksExactMarketMetrics && temporalTargetDimension
+          ? `🔎 **Entendimento validado:** evolução anual de valor FOB, volume C9L e preço médio do recorte ${temporalContinuationIntent.filters.map(filter => `${filter.dim} = ${filter.val}`).join("; ")}.`
+          : "🔎 **Entendimento validado:** análise de crescimento e variação de market share, preservando o recorte e os anos anteriores.",
       );
     } else if (
       tableName === "market_global"
