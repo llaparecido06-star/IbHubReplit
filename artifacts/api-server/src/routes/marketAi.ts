@@ -73,6 +73,7 @@ import {
   inferBrasilImportsNamedBusinessAnalysisIntent,
   inferBrasilImportsNamedImporterActivityIntent,
   inferBrasilImportsMultipleDistributorRankingIntent,
+  removeBrasilImportsContinentActorFilters,
   extractBrasilImportsDistributorNames,
   inferBrasilImportsMultipleRankingIntent,
   inferBrasilImportsAmbiguousPortfolioIntent,
@@ -9938,6 +9939,10 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         Object.assign(
           mergedIntent,
           removeCountryFiltersDerivedFromCommercialNames(mergedIntent, question),
+        );
+        Object.assign(
+          mergedIntent,
+          removeBrasilImportsContinentActorFilters(mergedIntent),
         );
         if (pendingIntentForRevision) {
           // Revision constraints must describe the merged plan, not the

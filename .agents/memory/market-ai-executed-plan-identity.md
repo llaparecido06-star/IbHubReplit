@@ -13,7 +13,7 @@ Uma geografia não pode sobreviver como filtro de ator comercial apenas porque o
 
 **Why:** “Europa” foi executada simultaneamente como continente e distribuidor; bloquear toda a dimensão corrigiria isso, mas apagaria produtores legítimos herdados em acompanhamentos.
 
-**How to apply:** Remova produtor, distribuidor ou importador somente quando seu valor canonicalizado for exatamente o continente explícito. Preserve atores nomeados diferentes durante revisões e follow-ups.
+**How to apply:** Remova produtor, distribuidor ou importador somente quando seu valor canonicalizado for exatamente o continente explícito. Preserve atores nomeados diferentes durante revisões e follow-ups. Repita essa limpeza no plano final, depois de catálogo e mesclagem e antes de validação/consulta, porque etapas intermediárias podem reintroduzir o filtro falso.
 
 Uma confirmação pendente só pode ser removida depois que a consulta paga for concluída e o débito confirmado. Um envio explícito de “Confirmar e consultar” sem plano pendente deve expirar com segurança, nunca ser interpretado como uma nova consulta.
 

@@ -1227,6 +1227,26 @@ function exactBrasilImportsContinentFilterValue(value: string): string | null {
     : null;
 }
 
+export function removeBrasilImportsContinentActorFilters(
+  intent: RawMarketQueryIntent,
+): RawMarketQueryIntent {
+  const continentValues = new Set(
+    (intent.filters ?? [])
+      .filter(filter => filter.dim === "continente")
+      .map(filter => exactBrasilImportsContinentFilterValue(filter.val))
+      .filter((value): value is string => value != null),
+  );
+  if (!continentValues.size) return intent;
+  const isDuplicatedAsActor = (filter: MarketIntentFilter) =>
+    ["produtor", "distribuidor", "importador"].includes(filter.dim)
+    && continentValues.has(exactBrasilImportsContinentFilterValue(filter.val) ?? "");
+  return {
+    ...intent,
+    filters: (intent.filters ?? []).filter(filter => !isDuplicatedAsActor(filter)),
+    or_filters: intent.or_filters?.filter(filter => !isDuplicatedAsActor(filter)),
+  };
+}
+
 function extractExplicitBrasilImportsContinentFilter(
   question: string,
 ): MarketIntentFilter | null {

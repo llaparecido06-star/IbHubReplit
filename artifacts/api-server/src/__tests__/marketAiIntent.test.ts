@@ -66,6 +66,7 @@ import {
   enforceBrasilImportsBottleSizeIntent,
   inferExportArgentinaTypeQuestionFilter,
   parseStoredValidatedRankingIntent,
+  removeBrasilImportsContinentActorFilters,
   requireProgressiveMarketIntentClarification,
   shouldInheritValidatedScopeForTemporalQuery,
   validateMarketQueryIntent,
@@ -4875,6 +4876,15 @@ describe("immutable explicit Brasil Importação constraints", () => {
         "explicit_constraint_changed:filter:distribuidor",
       ]),
     );
+    expect(removeBrasilImportsContinentActorFilters({
+      ...enforced.intent,
+      filters: [
+        ...(enforced.intent.filters ?? []),
+        { dim: "distribuidor", val: "EUROPA" },
+      ],
+    }).filters).toEqual([
+      { dim: "continente", val: "EUROPA" },
+    ]);
   });
 
   it("preserves a named producer when a follow-up adds a continent", () => {
