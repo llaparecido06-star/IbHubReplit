@@ -1703,6 +1703,35 @@ export function repairBrasilImportsRegionAndDocEvolutionIntent(
 ): RawMarketQueryIntent {
   const normalized = question.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const isEvolution = /\b(?:evolucao|crescimento|variacao|tendencia)\b/.test(normalized);
+  const asksAggregateMarketEvolution = isEvolution
+    && /\b(?:evolucao|crescimento|variacao|tendencia)\s+(?:do|de)\s+mercado\b/.test(normalized);
+  if (asksAggregateMarketEvolution) {
+    const filters = raw.filters ?? [];
+    const aggregateDimension = ["doc", "regiao", "pais_origem", "continente"]
+      .find(dimension => filters.some(filter =>
+        normalizeDim(filter.dim, "market_brasil_imports", "filter") === dimension
+      ));
+    if (aggregateDimension) {
+      return {
+        ...raw,
+        action: "ranking",
+        dimension: aggregateDimension,
+        dimensions: [aggregateDimension],
+        filters,
+        rank_by: "value",
+        rank_metrics: ["value", "volume"],
+        top_n: 1,
+        confidence: 1,
+        ambiguities: [],
+        unsupported_filters: [],
+        clarification: null,
+        follow_up: false,
+        clear_filters: true,
+        single_value: true,
+        direct_answer: undefined,
+      };
+    }
+  }
   const requestsBoth = /\b(?:regiao|regioes)\s+e\s+(?:o\s+)?doc\b/.test(normalized);
   if (!requestsBoth) return raw;
 

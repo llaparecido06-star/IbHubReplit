@@ -434,7 +434,8 @@ export function requiresExactAbsoluteMetrics(args: { metric?: unknown; growth?: 
 /** Public regional evolution questions are executable exact-total series, not confidential entity lookups. */
 export function isBrasilImportsPublicAggregateEvolutionQuestion(question: string): boolean {
   const normalized = question.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  return /\b(?:regiao|doc)\b/.test(normalized)
+  return (/\b(?:regiao|doc)\b/.test(normalized)
+      || /\b(?:evolucao|crescimento|variacao|tendencia)\s+(?:do|de)\s+mercado\b/.test(normalized))
     && /\b(?:evolucao|evoluiu|crescimento|cresceu|crescer|tendencia|variacao|ano\s+a\s+ano)\b/.test(normalized);
 }
 
@@ -7916,6 +7917,7 @@ export function formatMarketIntentConfirmation(
       ? confidentialRanking ? "participação no volume C9L (%)" : "volume C9L"
       : confidentialRanking ? "participação no valor FOB (%)" : "valor FOB"
   );
+  const limitLine = intent.single_value ? [] : [`- ${lang === "es" ? "Límite" : "Limite"}: Top ${intent.top_n ?? 15}`];
   if (lang === "es") {
     return {
       answer: [
@@ -7924,7 +7926,7 @@ export function formatMarketIntentConfirmation(
         ...filterLines,
         `- Período: ${period}`,
         `- Dimensiones: ${dimensions.join(", ")}`,
-        `- Límite: Top ${intent.top_n ?? 15}`,
+        ...limitLine,
         `- Métricas: ${metricLabels.join(" y ")}; precio medio US$/C9L cuando esté disponible`,
         "",
         "Todavía no consulté los datos ni desconté créditos. ¿Está correcto este entendimiento?",
@@ -7939,7 +7941,7 @@ export function formatMarketIntentConfirmation(
       ...filterLines,
       `- Período: ${period}`,
       `- Dimensões: ${dimensions.join(", ")}`,
-      `- Limite: Top ${intent.top_n ?? 15}`,
+      ...limitLine,
       `- Métricas: ${metricLabels.join(" e ")}; preço médio US$/C9L quando disponível`,
       "",
       "Ainda não consultei os dados nem descontei créditos. Esse entendimento está correto?",

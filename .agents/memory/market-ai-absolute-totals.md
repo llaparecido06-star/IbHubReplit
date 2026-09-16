@@ -74,3 +74,5 @@ Valor FOB e volume C9L absolutos devem usar notação compacta consistente (`K`,
 **Why:** Totais completos de C9L tornam séries longas difíceis de ler e ficavam inconsistentes com a apresentação resumida do FOB.
 
 **How to apply:** compacte ambos em respostas pontuais e séries temporais; preserve a precisão normal para preços unitários e variações percentuais.
+
+“Evolução do mercado” com uma geografia nomeada é uma série agregada pública do recorte, não um ranking aberto nem o nome de uma entidade. Marque-a como valor único antes da validação circular e preserve valor, volume e preço médio.

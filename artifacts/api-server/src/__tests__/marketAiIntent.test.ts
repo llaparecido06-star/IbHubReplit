@@ -3511,6 +3511,44 @@ describe("deterministic follow-up merging", () => {
     });
   });
 
+  it("treats Evolução do Mercado for France and Bordeaux as a public aggregate", () => {
+    const question = "Por favor, mostre o Evolução do Mercado considerando Volume e Valor e Preço Médio no período: Últimos 3 anos. Aplicar os seguintes filtros: Da França de Bordeaux";
+    const repaired = repairBrasilImportsRegionAndDocEvolutionIntent({
+      action: "ranking",
+      dimension: "regiao",
+      dimensions: ["regiao"],
+      filters: [
+        { dim: "regiao", val: "BORDEAUX" },
+        { dim: "pais_origem", val: "FRANÇA" },
+      ],
+      rank_by: "value",
+      top_n: 50,
+      confidence: 0.8,
+    }, question);
+
+    expect(repaired).toMatchObject({
+      action: "ranking",
+      dimension: "regiao",
+      dimensions: ["regiao"],
+      rank_metrics: ["value", "volume"],
+      single_value: true,
+      follow_up: false,
+      clear_filters: true,
+    });
+    expect(validateMarketQueryIntent(
+      applyBrasilImportsDefaultEvolutionPeriod(repaired, question),
+      "market_brasil_imports",
+    )).toMatchObject({
+      status: "ready",
+      intent: {
+        dimension: "regiao",
+        ano_inicio: 2024,
+        ano_fim: 2026,
+        single_value: true,
+      },
+    });
+  });
+
   it("round-trips a confirmed producer ranking with both metrics", () => {
     const validation = validateMarketQueryIntent({
       action: "ranking",
