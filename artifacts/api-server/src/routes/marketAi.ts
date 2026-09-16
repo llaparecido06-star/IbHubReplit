@@ -3808,8 +3808,23 @@ async function queryDedicatedTimeSeries(
   const dedRpc = DEDICATED_FILTERED_RPC[tableName];
   const isBrasil = tableName === "market_brasil_imports";
   const monthly = /\b(?:por\s+m[eê]s|mensal(?:mente)?|m[eê]s\s+a\s+m[eê]s|cada\s+m[eê]s)\b/i.test(sourceQuestion ?? "");
-  // Brasil: "marca" → "rotulo" (MARCA COMPLETA); "produtor" → "marca" (MARCA RELATORIO)
-  const dim = normalizeDimForTable(String(args.dimension ?? args.dim ?? "tipo"), tableName);
+  // Brasil: "marca" → "rotulo" (MARCA COMPLETA); "produtor" → "marca" (MARCA RELATORIO).
+  // Keep the logical dimension for user-facing labels so a producer ranking is
+  // never described as a brand ranking merely because both share a physical column.
+  const logicalDim = String(args.dimension ?? args.dim ?? "tipo");
+  const dim = normalizeDimForTable(logicalDim, tableName);
+  const displayDim = tableName === "market_brasil_imports" && logicalDim === "produtor"
+    ? "produtor"
+    : logicalDim;
+  const displayDimPlural = ({
+    produtor: "produtores",
+    marca: "marcas",
+    rotulo: "rótulos",
+    distribuidor: "distribuidores",
+    importador: "importadores",
+  } as Record<string, string>)[displayDim] ?? displayDim;
+  const compactConfidentialRanking = tableName === "market_brasil_imports"
+    && ["produtor", "marca", "rotulo", "distribuidor", "importador"].includes(displayDim);
   const requestGrowth = Boolean(args.growth)
     || /\b(?:crescimento|cresceu|crescer|caiu|tend[eê]ncia|evolu[cç][aã]o|evoluiu|aumentou|diminuiu|varia[cç][aã]o|ano\s+a\s+ano|yoy|year[-\s]?over[-\s]?year)\b/i.test(sourceQuestion ?? "");
   if (
@@ -3839,7 +3854,7 @@ async function queryDedicatedTimeSeries(
     nowY,
   );
 
-  const topN = args.top_n ?? 5;
+  const topN = Math.min(Math.max(Number(args.top_n) || 15, 1), 50);
   const sessionPeriod = buildPeriodFilter(filtros);
   const rawMonthMin = args.mes ?? sessionPeriod.mesMin ?? null;
   const rawMonthMax = args.mes_fim ?? args.mes ?? sessionPeriod.mesMax ?? rawMonthMin;
@@ -4150,7 +4165,7 @@ async function queryDedicatedTimeSeries(
     const totals = requestTotals
       ? `\n• Valor ${getTradePriceInfo(tableName)?.metric ?? "FOB"}: ${formatUsd(fob)}\n• Volume: ${formatCompactAbsolute(volume)} C9L`
       : "";
-    return `**${periodLabel}**${overall ? ` (preço médio geral: US$ ${overall}/cx9L)` : ""}:${totals}\n**Denominador do share: ${shareDenominator} no recorte e período acima.**\n${ranking}`;
+    return `**${periodLabel}**${overall ? ` (preço médio geral: US$ ${overall}/cx9L)` : ""}:${totals}\n${ranking}`;
   };
   for (const periodRow of perPeriod) {
     lines.push(formatPeriod(periodRow));
@@ -4276,28 +4291,35 @@ async function queryDedicatedTimeSeries(
   const heading = focusedAggregateEntity
     ? `**Evolução ${monthly ? "mensal" : "anual"} de ${focusedAggregateEntity} (${years[0]}–${years[years.length - 1]}):**`
     : monthly
-      ? `**Evolução mensal por ${dim} (${years[0]}–${years[years.length - 1]}):**`
-      : `**Evolução anual por ${dim} (${years[0]}–${years[years.length - 1]}):**`;
+      ? `**Evolução mensal por ${displayDim} — Top ${topN} (${years[0]}–${years[years.length - 1]}):**`
+      : `**Evolução anual por ${displayDim} — Top ${topN} (${years[0]}–${years[years.length - 1]}):**`;
   const growthBlock = growthLines.length
     && canDisplayAbsoluteMetricsForScope(dim, exactScopeFilters)
     ? `\n\n**Variação anual ${focusedAggregateEntity ? `de ${focusedAggregateEntity}` : "do mercado"}:**\n${growthLines.join("\n")}`
     : "";
   const shareChangeBlock = !focusedAggregateEntity && shareChangeLines.length
-    ? `\n\n**Variação de market share entre os principais ${dim}:**\n${shareChangeLines.join("\n")}`
+    ? `\n\n**Maiores mudanças de participação entre ${displayDimPlural}:**\n${shareChangeLines.join("\n")}`
     : "";
-  const dimensionAnalysisBlock = !focusedAggregateEntity && dimensionAnalysisLines.length
-    ? `\n\n**Detalhamento por ${dim} — share e preço:**\n${dimensionAnalysisLines.join("\n")}`
+  const dimensionAnalysisBlock = !focusedAggregateEntity
+    && !compactConfidentialRanking
+    && dimensionAnalysisLines.length
+    ? `\n\n**Detalhamento por ${displayDim} — share e preço:**\n${dimensionAnalysisLines.join("\n")}`
     : "";
   const currentPartialPeriod = annualPeriods.find(
     periodRow => periodRow.ano === latestAvailableYear && periodRow.ytdMonthEnd != null,
   );
-  const ytdComparisonBlock = comparablePreviousYtd && currentPartialPeriod
+  const ytdComparisonBlock = comparablePreviousYtd
+    && currentPartialPeriod
+    && !compactConfidentialRanking
     ? `\n\n**Base comparável para ${comparablePreviousYtd.ano} × ${currentPartialPeriod.ano} (mesmos meses):**\n${formatPeriod(comparablePreviousYtd)}\n\n${formatPeriod(currentPartialPeriod)}`
+    : "";
+  const shareDenominatorNote = !focusedAggregateEntity
+    ? `\n**Share calculado sobre o ${shareDenominator} de cada ano dentro do recorte confirmado.**`
     : "";
   const exactScopeNote = focusedAggregateEntity
     ? `\n(Recorte absoluto: ${exactScopeFilters.map(filter => `${filter.dim}="${filter.val}"`).join(", ")}.)`
     : notaFiltro;
-  return `${heading}\n${lines.join("\n\n")}${ytdComparisonBlock}${growthBlock}${shareChangeBlock}${dimensionAnalysisBlock}${exactScopeNote}`;
+  return `${heading}${shareDenominatorNote}\n${lines.join("\n\n")}${ytdComparisonBlock}${growthBlock}${shareChangeBlock}${dimensionAnalysisBlock}${exactScopeNote}`;
 }
 
 /**
@@ -7902,6 +7924,7 @@ export function formatMarketIntentConfirmation(
         ...filterLines,
         `- Período: ${period}`,
         `- Dimensiones: ${dimensions.join(", ")}`,
+        `- Límite: Top ${intent.top_n ?? 15}`,
         `- Métricas: ${metricLabels.join(" y ")}; precio medio US$/C9L cuando esté disponible`,
         "",
         "Todavía no consulté los datos ni desconté créditos. ¿Está correcto este entendimiento?",
@@ -7916,6 +7939,7 @@ export function formatMarketIntentConfirmation(
       ...filterLines,
       `- Período: ${period}`,
       `- Dimensões: ${dimensions.join(", ")}`,
+      `- Limite: Top ${intent.top_n ?? 15}`,
       `- Métricas: ${metricLabels.join(" e ")}; preço médio US$/C9L quando disponível`,
       "",
       "Ainda não consultei os dados nem descontei créditos. Esse entendimento está correto?",
@@ -9631,6 +9655,12 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
               constraints: explicitIntentConstraints,
             }, "market-ai explicit intent constraints restored after mutation");
           }
+        }
+        // The interpreter may invent a large top-N even when the user did not
+        // request one. The product default is always Top 15; explicit limits
+        // such as "Top 20 produtores" remain authoritative.
+        if (mergedIntent.action === "ranking") {
+          mergedIntent.top_n = requestedRankingLimit(question, mergedIntent.top_n);
         }
       }
       const validation = validateMarketQueryIntent(mergedIntent, tableName, userLang);

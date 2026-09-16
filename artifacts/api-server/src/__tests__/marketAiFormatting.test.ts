@@ -103,7 +103,24 @@ describe("Brasil Importação confidential ranking confirmation", () => {
     expect(confirmation.answer).toContain("participação no valor FOB (%)");
     expect(confirmation.answer).toContain("participação no volume C9L (%)");
     expect(confirmation.answer).toContain("preço médio US$/C9L");
+    expect(confirmation.answer).toContain("- Limite: Top 10");
     expect(confirmation.answer).not.toContain("- Métricas: valor FOB e volume C9L");
+  });
+
+  it("shows Top 15 when the validated intent has no explicit limit", () => {
+    const confirmation = formatMarketIntentConfirmation({
+      action: "ranking",
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: [{ dim: "regiao", val: "PROVENCE" }],
+      rank_by: "value",
+      rank_metrics: ["value", "volume"],
+      ano_inicio: 2024,
+      ano_fim: 2026,
+      top_n: undefined as unknown as number,
+    }, "pt");
+
+    expect(confirmation.answer).toContain("- Limite: Top 15");
   });
 });
 
