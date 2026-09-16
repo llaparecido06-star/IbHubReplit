@@ -1,0 +1,1028 @@
+Brasil · Importação
+⚡
+100
+Nova consulta
+🧠
+BRASIL
+
+> 🔎 Você está consultando o mercado brasileiro de vinhos importados. Fonte: Ideal.BI.
+
+Filtros e Dimensões de Pesquisa:
+
+• Período (Ano e Mês) e Categoria (NCM)
+
+• Origem: Continente, País, Região e DOC
+
+• Produto: Produtor/Marca, Rótulo, Tipo (tinto, branco ou rosé) e Uva
+
+• Inteligência Comercial: Segmentação de Preço (FOB/C9L) e Distribuidor
+
+Métricas disponíveis: FOB US$, caixas equivalentes de 9 litros (C9L), garrafas, litros, preço médio US$/C9L.
+
+📅 Atualizada até: junho de 2026 (histórico desde 2024).
+
+Modelo de Pergunta objetiva:
+
+• Quais os principais distribuidores do Chile?
+
+• Quais os principais produtores da Argentina?
+
+• Como se divide a segmentação de preços de Portugal?
+
+• Quais os principais rótulos do Alentejo?
+
+• Quais as principais marcas de Chablis?
+
+• Qual o share dos principais tipos de vinho no Brasil?
+
+• Qual o portfólio do distribuidor Casa Flora?
+
+A IA está configurada para aprofundar suas análises em até 3 perguntas de acompanhamento dentro do mesmo tema. Para pesquisar um novo assunto, inicie uma nova consulta.
+
+Quais os principais países de origem por market share?
+Quais as top 10 marcas de vinho tinto?
+Como evoluiu o preço médio US$/C9L nos últimos anos?
+👍
+👎
+Por favor, mostre o Ranking de Produtores considerando Volume e Valor no período: Últimos 3 anos. Aplicar os seguintes filtros: Somente da França
+🧠
+Confira sua pesquisa antes de consultar os dados
+
+- pais_origem: FRANÇA
+
+- Período: 2024–2026
+
+- Dimensões: produtor
+
+- Limite: Top 15
+
+- Métricas: participação no valor FOB (%) e participação no volume C9L (%); preço médio US$/C9L quando disponível
+
+Ainda não consultei os dados nem descontei créditos. Esse entendimento está correto?
+
+Confirmar e consultar — 1 crédito
+Alterar pesquisa
+Cancelar
+👍
+👎
+Confirmar e consultar — 1 crédito
+🧠
+⚠️ Erro de conexão. Tente novamente.
+
+👍
+👎
+Confirmar e consultar — 1 crédito
+🧠
+⚠️ Erro de conexão. Tente novamente.
+
+👍
+👎
+Confirmar e consultar — 1 crédito
+🧠
+🔎 Entendimento validado: ranking de produtores, com país de origem = FRANÇA; período = 2024.
+
+## 1. produtor
+
+produtor — participação do faturamento (valor FOB):
+
+Denominador: total do faturamento (valor FOB) no recorte consultado.
+
+1. VEUVE CLICQUOT — 8.9% do faturamento (valor FOB) | US$ 289.70/C9L
+
+2. MOET & CHANDON — 7.4% do faturamento (valor FOB) | US$ 259.40/C9L
+
+3. DOM PERIGNON — 5.9% do faturamento (valor FOB) | US$ 1235.70/C9L
+
+4. LES GRANDS CHAIS DE FRANCE — 3.9% do faturamento (valor FOB) | US$ 33.60/C9L
+
+5. TAITTINGER — 2.7% do faturamento (valor FOB) | US$ 279.60/C9L
+
+6. VINOVALIE — 2.0% do faturamento (valor FOB) | US$ 33.80/C9L
+
+7. DOMAINE DU PERE GUILLOT — 1.9% do faturamento (valor FOB) | US$ 19.80/C9L
+
+8. LGI WINES — 1.7% do faturamento (valor FOB) | US$ 30.00/C9L
+
+9. LOUIS ROEDERER — 1.6% do faturamento (valor FOB) | US$ 541.80/C9L
+
+10. PERRIER JOUET — 1.5% do faturamento (valor FOB) | US$ 154.10/C9L
+
+11. LOUIS LATOUR — 1.5% do faturamento (valor FOB) | US$ 115.90/C9L
+
+12. LES DOMAINES PAUL MAS — 1.3% do faturamento (valor FOB) | US$ 29.90/C9L
+
+13. CHAMPAGNE RUINART — 1.3% do faturamento (valor FOB) | US$ 380.20/C9L
+
+14. VINS BREBAN — 1.2% do faturamento (valor FOB) | US$ 38.60/C9L
+
+15. CASTEL FRERES — 1.1% do faturamento (valor FOB) | US$ 26.50/C9L
+
+Quais são os principais rótulos neste mesmo recorte?
+Quais são os principais distribuidores neste mesmo recorte?
+Quais são os principais tipos de vinho neste mesmo recorte?
+👍
+👎
+Faça uma analise completa da França nos ultimos anos
+🧠
+🔎 Entendimento validado: análise de crescimento e variação de market share, preservando o recorte e os anos anteriores.
+
+## produtor
+
+Evolução anual por produtor — Top 15 (2024–2026):
+
+Share calculado sobre o faturamento total (valor FOB) de cada ano dentro do recorte confirmado.
+
+2024 (preço médio geral: US$ 74.8/C9L):
+
+• VEUVE CLICQUOT: 8.9% share, preço médio US$ 289.7/C9L
+
+• MOET & CHANDON: 7.4% share, preço médio US$ 259.4/C9L
+
+• DOM PERIGNON: 5.9% share, preço médio US$ 1235.7/C9L
+
+• LES GRANDS CHAIS DE FRANCE: 3.9% share, preço médio US$ 33.6/C9L
+
+• TAITTINGER: 2.7% share, preço médio US$ 279.6/C9L
+
+• VINOVALIE: 2.0% share, preço médio US$ 33.8/C9L
+
+• DOMAINE DU PERE GUILLOT: 1.9% share, preço médio US$ 19.8/C9L
+
+• LGI WINES: 1.7% share, preço médio US$ 30.0/C9L
+
+• LOUIS ROEDERER: 1.6% share, preço médio US$ 541.8/C9L
+
+• PERRIER JOUET: 1.5% share, preço médio US$ 154.1/C9L
+
+• LOUIS LATOUR: 1.5% share, preço médio US$ 115.9/C9L
+
+• LES DOMAINES PAUL MAS: 1.3% share, preço médio US$ 29.9/C9L
+
+• CHAMPAGNE RUINART: 1.3% share, preço médio US$ 380.2/C9L
+
+• VINS BREBAN: 1.2% share, preço médio US$ 38.6/C9L
+
+• CASTEL FRERES: 1.1% share, preço médio US$ 26.5/C9L
+
+2025 (preço médio geral: US$ 77.3/C9L):
+
+• MOET & CHANDON: 7.3% share, preço médio US$ 251.4/C9L
+
+• VEUVE CLICQUOT: 6.6% share, preço médio US$ 249.2/C9L
+
+• LES GRANDS CHAIS DE FRANCE: 4.2% share, preço médio US$ 31.5/C9L
+
+• DOM PERIGNON: 2.8% share, preço médio US$ 1195.2/C9L
+
+• VINOVALIE: 2.6% share, preço médio US$ 35.9/C9L
+
+• DOMAINE DU PERE GUILLOT: 2.0% share, preço médio US$ 22.1/C9L
+
+• CHAMPAGNE RUINART: 1.9% share, preço médio US$ 373.5/C9L
+
+• TAITTINGER: 1.9% share, preço médio US$ 277.0/C9L
+
+• PERRIER JOUET: 1.8% share, preço médio US$ 219.0/C9L
+
+• LGI WINES: 1.5% share, preço médio US$ 32.3/C9L
+
+• LA CHABLISIENNE: 1.4% share, preço médio US$ 123.0/C9L
+
+• CASTEL FRERES: 1.3% share, preço médio US$ 36.5/C9L
+
+• LOUIS LATOUR: 1.2% share, preço médio US$ 131.4/C9L
+
+• LES DOMAINES PAUL MAS: 1.1% share, preço médio US$ 31.8/C9L
+
+• VINS BREBAN: 1.0% share, preço médio US$ 42.9/C9L
+
+2026 (até Jun; parcial) (preço médio geral: US$ 86.9/C9L):
+
+• MOET & CHANDON: 13.3% share, preço médio US$ 327.3/C9L
+
+• VEUVE CLICQUOT: 10.0% share, preço médio US$ 237.1/C9L
+
+• DOMAINE DU PERE GUILLOT: 2.6% share, preço médio US$ 29.2/C9L
+
+• LES GRANDS CHAIS DE FRANCE: 2.2% share, preço médio US$ 48.7/C9L
+
+• LGI WINES: 1.5% share, preço médio US$ 35.4/C9L
+
+• LES DOMAINES PAUL MAS: 1.4% share, preço médio US$ 34.3/C9L
+
+• VIGNERONS PROPRIETES: 1.3% share, preço médio US$ 18.4/C9L
+
+• CHAMPAGNE RUINART: 1.3% share, preço médio US$ 415.0/C9L
+
+• ALBERT BICHOT: 1.1% share, preço médio US$ 109.9/C9L
+
+• TAITTINGER: 1.1% share, preço médio US$ 323.5/C9L
+
+• VEUVE AMBAL: 1.1% share, preço médio US$ 37.1/C9L
+
+• CASTEL FRERES: 1.0% share, preço médio US$ 44.7/C9L
+
+• LOUIS LATOUR: 1.0% share, preço médio US$ 121.2/C9L
+
+• SEIGNOURET FRERES: 1.0% share, preço médio US$ 28.0/C9L
+
+• VINS BREBAN: 1.0% share, preço médio US$ 43.1/C9L
+
+Maiores mudanças de participação entre produtores:
+
+• 2025 vs. 2024: ganhos: VINOVALIE +0.6 p.p., CHAMPAGNE RUINART +0.6 p.p., LES GRANDS CHAIS DE FRANCE +0.3 p.p.; perdas: DOM PERIGNON -3.1 p.p., VEUVE CLICQUOT -2.3 p.p., TAITTINGER -0.8 p.p.
+
+• 2026 vs. 2025 (jan–Jun): ganhos: MOET & CHANDON +2.5 p.p., DOMAINE DU PERE GUILLOT +1.1 p.p., LGI WINES +0.2 p.p.; perdas: LES GRANDS CHAIS DE FRANCE -2.7 p.p., CHAMPAGNE RUINART -0.7 p.p., CASTEL FRERES -0.7 p.p.
+
+(⚠️ Recorte filtrado por pais_origem="FRANCA" — os share% são relativos a esse recorte, não ao mercado total.)
+
+Quais são os principais rótulos neste mesmo recorte?
+Quais são os principais distribuidores neste mesmo recorte?
+Quais são os principais tipos de vinho neste mesmo recorte?
+👍
+👎
+E por rotulo?
+🧠
+⚠️ Erro de conexão. Tente novamente.
+
+👍
+👎
+E por região e doc?
+🧠
+⚠️ Erro de conexão. Tente novamente.
+
+👍
+👎
+E por rotulo?
+🧠
+🔎 Entendimento validado: evolução anual de share e preço médio, com país de origem = FRANÇA.
+
+## rotulo
+
+### Participação por valor FOB
+
+Evolução anual por rotulo — Top 15 (2024–2026):
+
+Share calculado sobre o faturamento total (valor FOB) de cada ano dentro do recorte confirmado.
+
+2024 (preço médio geral: US$ 74.8/C9L):
+
+• PONSARDIN: 8.8% share, preço médio US$ 288.9/C9L
+
+• IMPERIAL: 6.1% share, preço médio US$ 255.4/C9L
+
+• DOM PERIGNON: 5.9% share, preço médio US$ 1235.9/C9L
+
+• TAITTINGER RESERVA: 2.4% share, preço médio US$ 267.7/C9L
+
+• PISCINE: 1.9% share, preço médio US$ 33.9/C9L
+
+• MAISON LOUIS LATOUR: 1.4% share, preço médio US$ 112.1/C9L
+
+• RUINART: 1.3% share, preço médio US$ 380.2/C9L
+
+• CLAUDE VAL: 1.0% share, preço médio US$ 28.2/C9L
+
+• PERRIER JOUET GRAND BRUT: 1.0% share, preço médio US$ 137.1/C9L
+
+• LA ROCHE: 0.7% share, preço médio US$ 21.3/C9L
+
+• MAISON LOUIS JADOT: 0.6% share, preço médio US$ 147.1/C9L
+
+• DOMAINE DE LA ROMANEE CONTI: 0.5% share, preço médio US$ 6711.1/C9L
+
+• CHANSON ROYALE: 0.5% share, preço médio US$ 37.7/C9L
+
+• HOSPICES DE BEAUNE PREMIER CRU: 0.5% share, preço médio US$ 960.6/C9L
+
+• PREMIER RENDEZ VOUS: 0.5% share, preço médio US$ 29.4/C9L
+
+2025 (preço médio geral: US$ 77.3/C9L):
+
+• PONSARDIN: 6.5% share, preço médio US$ 245.6/C9L
+
+• IMPERIAL: 6.4% share, preço médio US$ 238.7/C9L
+
+• DOM PERIGNON: 3.1% share, preço médio US$ 1186.5/C9L
+
+• PISCINE: 2.3% share, preço médio US$ 35.5/C9L
+
+• TAITTINGER RESERVA: 1.9% share, preço médio US$ 275.0/C9L
+
+• RUINART: 1.9% share, preço médio US$ 363.7/C9L
+
+• PERRIER JOUET GRAND BRUT: 1.6% share, preço médio US$ 245.7/C9L
+
+• MAISON LOUIS LATOUR: 1.2% share, preço médio US$ 127.5/C9L
+
+• MAISON LOUIS JADOT: 1.0% share, preço médio US$ 156.9/C9L
+
+• LA CHABLISIENNE: 0.9% share, preço médio US$ 113.9/C9L
+
+• CLAUDE VAL: 0.9% share, preço médio US$ 29.4/C9L
+
+• LOUIS ROEDERER CRISTAL: 0.8% share, preço médio US$ 1733.9/C9L
+
+• PREMIER RENDEZ VOUS: 0.8% share, preço médio US$ 31.2/C9L
+
+• ZE MAUDIT FRANCAIS: 0.7% share, preço médio US$ 17.8/C9L
+
+• LE GOURMANDIN: 0.7% share, preço médio US$ 18.5/C9L
+
+2026 (até Jun; parcial) (preço médio geral: US$ 86.9/C9L):
+
+• VEUVE CLICQUOT PONSARDIN: 9.9% share, preço médio US$ 235.8/C9L
+
+• IMPERIAL: 5.0% share, preço médio US$ 244.2/C9L
+
+• DOM PERIGNON: 4.3% share, preço médio US$ 1158.1/C9L
+
+• MOET ET CHANDON: 2.1% share, preço médio US$ 226.3/C9L
+
+• RUINART: 1.1% share, preço médio US$ 386.1/C9L
+
+• CLAUDE VAL: 1.1% share, preço médio US$ 31.3/C9L
+
+• MOET ET CHANDON IMPERIAL: 1.0% share, preço médio US$ 246.9/C9L
+
+• PERRIER JOUET GRAND BRUT: 0.9% share, preço médio US$ 266.0/C9L
+
+• TAITTINGER RESERVA: 0.8% share, preço médio US$ 303.9/C9L
+
+• PREMIER RENDEZ VOUS: 0.8% share, preço médio US$ 32.3/C9L
+
+• PISCINE: 0.8% share, preço médio US$ 33.9/C9L
+
+• CHABLIS: 0.7% share, preço médio US$ 130.4/C9L
+
+• LES VIEILLES PIERRES: 0.6% share, preço médio US$ 18.4/C9L
+
+• LA CROIX DU CHENE: 0.6% share, preço médio US$ 18.4/C9L
+
+• BOURGOGNE: 0.6% share, preço médio US$ 172.6/C9L
+
+Maiores mudanças de participação entre rótulos:
+
+• 2025 vs. 2024: ganhos: PERRIER JOUET GRAND BRUT +0.6 p.p., RUINART +0.6 p.p., MAISON LOUIS JADOT +0.4 p.p.; perdas: DOM PERIGNON -2.8 p.p., PONSARDIN -2.3 p.p., TAITTINGER RESERVA -0.5 p.p.
+
+• 2026 vs. 2025 (jan–Jun): ganhos: CLAUDE VAL +0.2 p.p., TAITTINGER RESERVA +0.1 p.p.; perdas: IMPERIAL -4.8 p.p., PISCINE -1.1 p.p., RUINART -0.7 p.p.
+
+(⚠️ Recorte filtrado por pais_origem="FRANCA" — os share% são relativos a esse recorte, não ao mercado total.)
+
+### Participação por volume C9L
+
+Evolução anual por rotulo — Top 15 (2024–2026):
+
+Share calculado sobre o volume total (C9L) de cada ano dentro do recorte confirmado.
+
+2024 (preço médio geral: US$ 74.8/C9L):
+
+• PISCINE: 4.1% share, preço médio US$ 33.9/C9L
+
+• CLAUDE VAL: 2.6% share, preço médio US$ 28.2/C9L
+
+• LA ROCHE: 2.6% share, preço médio US$ 21.3/C9L
+
+• PONSARDIN: 2.3% share, preço médio US$ 288.9/C9L
+
+• IMPERIAL: 1.8% share, preço médio US$ 255.4/C9L
+
+• SAISON DE LA VIGNE: 1.6% share, preço médio US$ 18.7/C9L
+
+• ORDINAL: 1.6% share, preço médio US$ 18.7/C9L
+
+• COTIN JAILLET: 1.5% share, preço médio US$ 20.3/C9L
+
+• SARMENAC: 1.5% share, preço médio US$ 18.4/C9L
+
+• PREMIER RENDEZ VOUS: 1.2% share, preço médio US$ 29.4/C9L
+
+• CHANSON ROYALE: 1.0% share, preço médio US$ 37.7/C9L
+
+• TONELETCE: 1.0% share, preço médio US$ 11.0/C9L
+
+• MAISON LOUIS LATOUR: 0.9% share, preço médio US$ 112.1/C9L
+
+• VEUVE NOIRE: 0.9% share, preço médio US$ 23.1/C9L
+
+• VEUVE DU VERNAY: 0.8% share, preço médio US$ 24.9/C9L
+
+2025 (preço médio geral: US$ 77.3/C9L):
+
+• PISCINE: 5.0% share, preço médio US$ 35.5/C9L
+
+• ZE MAUDIT FRANCAIS: 3.1% share, preço médio US$ 17.8/C9L
+
+• LE GOURMANDIN: 2.7% share, preço médio US$ 18.5/C9L
+
+• CLAUDE VAL: 2.3% share, preço médio US$ 29.4/C9L
+
+• LA ROCHE: 2.2% share, preço médio US$ 22.6/C9L
+
+• IMPERIAL: 2.1% share, preço médio US$ 238.7/C9L
+
+• PONSARDIN: 2.0% share, preço médio US$ 245.6/C9L
+
+• PREMIER RENDEZ VOUS: 1.9% share, preço médio US$ 31.2/C9L
+
+• TONELETCE: 1.6% share, preço médio US$ 11.6/C9L
+
+• JP CHENET: 1.4% share, preço médio US$ 31.5/C9L
+
+• EXCELLENCE: 1.4% share, preço médio US$ 27.0/C9L
+
+• DUFOULEUR PERE ET FILS: 0.9% share, preço médio US$ 51.4/C9L
+
+• VEUVE DU VERNAY: 0.8% share, preço médio US$ 25.9/C9L
+
+• LOUISE DE VILLARD: 0.8% share, preço médio US$ 40.6/C9L
+
+• VEUVE DEVIENNE: 0.8% share, preço médio US$ 30.5/C9L
+
+2026 (até Jun; parcial) (preço médio geral: US$ 86.9/C9L):
+
+• VEUVE CLICQUOT PONSARDIN: 3.6% share, preço médio US$ 235.8/C9L
+
+• LES VIEILLES PIERRES: 3.0% share, preço médio US$ 18.4/C9L
+
+• LA CROIX DU CHENE: 3.0% share, preço médio US$ 18.4/C9L
+
+• CLAUDE VAL: 3.0% share, preço médio US$ 31.3/C9L
+
+• PREMIER RENDEZ VOUS: 2.1% share, preço médio US$ 32.3/C9L
+
+• PISCINE: 2.0% share, preço médio US$ 33.9/C9L
+
+• IMPERIAL: 1.8% share, preço médio US$ 244.2/C9L
+
+• CAZAUVIEILH: 1.5% share, preço médio US$ 27.9/C9L
+
+• CONTREFORT DE BAQUE: 1.5% share, preço médio US$ 21.1/C9L
+
+• LA ROCHE: 1.2% share, preço médio US$ 23.2/C9L
+
+• EXCELLENCE DE SEIGNOURET: 1.2% share, preço médio US$ 27.8/C9L
+
+• TONELETCE: 1.0% share, preço médio US$ 11.9/C9L
+
+• MICHEL PARTIER: 0.9% share, preço médio US$ 32.6/C9L
+
+• MOET ET CHANDON: 0.8% share, preço médio US$ 226.3/C9L
+
+• EXCELLENCE: 0.8% share, preço médio US$ 28.3/C9L
+
+Maiores mudanças de participação entre rótulos:
+
+• 2025 vs. 2024: ganhos: PISCINE +0.9 p.p., PREMIER RENDEZ VOUS +0.7 p.p., TONELETCE +0.6 p.p.; perdas: LA ROCHE -0.4 p.p., CLAUDE VAL -0.3 p.p., PONSARDIN -0.3 p.p.
+
+• 2026 vs. 2025 (jan–Jun): ganhos: PREMIER RENDEZ VOUS +0.5 p.p., CLAUDE VAL +0.3 p.p.; perdas: PISCINE -2.5 p.p., IMPERIAL -1.4 p.p., LA ROCHE -0.6 p.p.
+
+(⚠️ Recorte filtrado por pais_origem="FRANCA" — os share% são relativos a esse recorte, não ao mercado total.)
+
+Quais são os principais produtores neste mesmo recorte?
+Quais são os principais distribuidores neste mesmo recorte?
+Quais são os principais tipos de vinho neste mesmo recorte?
+👍
+👎
+E por região e doc?
+🧠
+Confira sua pesquisa antes de consultar os dados
+
+- pais_origem: FRANÇA
+
+- Período: 2024–2026
+
+- Dimensões: regiao, doc
+
+- Limite: Top 15
+
+- Métricas: valor FOB; preço médio US$/C9L quando disponível
+
+Ainda não consultei os dados nem descontei créditos. Esse entendimento está correto?
+
+Confirmar e consultar — 1 crédito
+Alterar pesquisa
+Cancelar
+👍
+👎
+Confirmar e consultar — 1 crédito
+🧠
+🔎 Entendimento validado: rankings anuais dos 15 maiores regiao e doc, com pais_origem = FRANÇA.
+
+## regiao
+
+Evolução anual por regiao — Top 15 (2024–2026):
+
+Share calculado sobre o faturamento total (valor FOB) de cada ano dentro do recorte confirmado.
+
+2024 (preço médio geral: US$ 74.8/C9L):
+
+• Valor FOB: US$ 51M
+
+• Volume: 676K C9L
+
+• CHAMPAGNE: 35.4% share, preço médio US$ 312.2/C9L
+
+• BOURGOGNE: 18.4% share, preço médio US$ 130.8/C9L
+
+• BORDEAUX: 17.8% share, preço médio US$ 81.5/C9L
+
+• LANGUEDOC: 7.0% share, preço médio US$ 31.8/C9L
+
+• OUTROS: 6.4% share, preço médio US$ 26.5/C9L
+
+• COTES DU RHONE: 3.7% share, preço médio US$ 47.9/C9L
+
+• PROVENCE: 3.1% share, preço médio US$ 39.2/C9L
+
+• VIN DE FRANCE: 2.8% share, preço médio US$ 27.6/C9L
+
+• SUD QUEST: 2.8% share, preço médio US$ 34.1/C9L
+
+• LOIRE: 1.4% share, preço médio US$ 57.2/C9L
+
+• VCE: 0.4% share, preço médio US$ 14.3/C9L
+
+• ALSACE: 0.4% share, preço médio US$ 77.7/C9L
+
+• JURA: 0.2% share, preço médio US$ 188.2/C9L
+
+• CORSEGA: 0.2% share, preço médio US$ 65.0/C9L
+
+• TOSCANA: 0.0% share, preço médio US$ 1994.8/C9L
+
+2025 (preço médio geral: US$ 77.3/C9L):
+
+• Valor FOB: US$ 57M
+
+• Volume: 743K C9L
+
+• CHAMPAGNE: 29.2% share, preço médio US$ 303.9/C9L
+
+• BOURGOGNE: 26.5% share, preço médio US$ 148.7/C9L
+
+• BORDEAUX: 15.8% share, preço médio US$ 66.5/C9L
+
+• LANGUEDOC: 7.0% share, preço médio US$ 31.0/C9L
+
+• OUTROS: 5.2% share, preço médio US$ 31.5/C9L
+
+• PROVENCE: 3.6% share, preço médio US$ 43.7/C9L
+
+• SUD QUEST: 3.4% share, preço médio US$ 35.3/C9L
+
+• COTES DU RHONE: 3.3% share, preço médio US$ 75.1/C9L
+
+• VIN DE FRANCE: 2.9% share, preço médio US$ 30.0/C9L
+
+• LOIRE: 1.6% share, preço médio US$ 71.2/C9L
+
+• VCE: 0.6% share, preço médio US$ 15.0/C9L
+
+• ALSACE: 0.5% share, preço médio US$ 79.1/C9L
+
+• JURA: 0.2% share, preço médio US$ 190.0/C9L
+
+• CORSEGA: 0.0% share, preço médio US$ 67.2/C9L
+
+• SAVOIE: 0.0% share, preço médio US$ 118.0/C9L
+
+2026 (até Jun; parcial) (preço médio geral: US$ 86.9/C9L):
+
+• Valor FOB: US$ 30M
+
+• Volume: 343K C9L
+
+• CHAMPAGNE: 31.4% share, preço médio US$ 300.9/C9L
+
+• BOURGOGNE: 27.8% share, preço médio US$ 172.8/C9L
+
+• BORDEAUX: 15.0% share, preço médio US$ 61.9/C9L
+
+• LANGUEDOC: 7.7% share, preço médio US$ 32.9/C9L
+
+• OUTROS: 4.6% share, preço médio US$ 36.5/C9L
+
+• COTES DU RHONE: 4.2% share, preço médio US$ 49.1/C9L
+
+• PROVENCE: 2.6% share, preço médio US$ 53.0/C9L
+
+• VIN DE FRANCE: 2.2% share, preço médio US$ 38.6/C9L
+
+• LOIRE: 1.8% share, preço médio US$ 82.5/C9L
+
+• SUD QUEST: 1.5% share, preço médio US$ 35.1/C9L
+
+• ALSACE: 0.6% share, preço médio US$ 124.1/C9L
+
+• VCE: 0.3% share, preço médio US$ 13.8/C9L
+
+• JURA: 0.2% share, preço médio US$ 188.1/C9L
+
+• SAVOIE: 0.0% share, preço médio US$ 82.4/C9L
+
+• CORSEGA: 0.0% share, preço médio US$ 43.3/C9L
+
+Base comparável para 2025 × 2026 (mesmos meses):
+
+2025 (até Jun; parcial) (preço médio geral: US$ 81.4/C9L):
+
+• Valor FOB: US$ 27M
+
+• Volume: 333K C9L
+
+• CHAMPAGNE: 34.1% share, preço médio US$ 312.4/C9L
+
+• BOURGOGNE: 23.4% share, preço médio US$ 137.2/C9L
+
+• BORDEAUX: 16.1% share, preço médio US$ 77.3/C9L
+
+• LANGUEDOC: 7.9% share, preço médio US$ 29.6/C9L
+
+• OUTROS: 3.9% share, preço médio US$ 29.5/C9L
+
+• COTES DU RHONE: 3.3% share, preço médio US$ 74.2/C9L
+
+• VIN DE FRANCE: 2.9% share, preço médio US$ 33.5/C9L
+
+• SUD QUEST: 2.9% share, preço médio US$ 33.1/C9L
+
+• PROVENCE: 2.8% share, preço médio US$ 55.5/C9L
+
+• LOIRE: 1.4% share, preço médio US$ 72.0/C9L
+
+• VCE: 0.7% share, preço médio US$ 15.6/C9L
+
+• ALSACE: 0.3% share, preço médio US$ 75.3/C9L
+
+• JURA: 0.2% share, preço médio US$ 172.9/C9L
+
+• CORSEGA: 0.1% share, preço médio US$ 62.9/C9L
+
+• SAVOIE: 0.0% share, preço médio US$ 66.1/C9L
+
+2026 (até Jun; parcial) (preço médio geral: US$ 86.9/C9L):
+
+• Valor FOB: US$ 30M
+
+• Volume: 343K C9L
+
+• CHAMPAGNE: 31.4% share, preço médio US$ 300.9/C9L
+
+• BOURGOGNE: 27.8% share, preço médio US$ 172.8/C9L
+
+• BORDEAUX: 15.0% share, preço médio US$ 61.9/C9L
+
+• LANGUEDOC: 7.7% share, preço médio US$ 32.9/C9L
+
+• OUTROS: 4.6% share, preço médio US$ 36.5/C9L
+
+• COTES DU RHONE: 4.2% share, preço médio US$ 49.1/C9L
+
+• PROVENCE: 2.6% share, preço médio US$ 53.0/C9L
+
+• VIN DE FRANCE: 2.2% share, preço médio US$ 38.6/C9L
+
+• LOIRE: 1.8% share, preço médio US$ 82.5/C9L
+
+• SUD QUEST: 1.5% share, preço médio US$ 35.1/C9L
+
+• ALSACE: 0.6% share, preço médio US$ 124.1/C9L
+
+• VCE: 0.3% share, preço médio US$ 13.8/C9L
+
+• JURA: 0.2% share, preço médio US$ 188.1/C9L
+
+• SAVOIE: 0.0% share, preço médio US$ 82.4/C9L
+
+• CORSEGA: 0.0% share, preço médio US$ 43.3/C9L
+
+Variação anual do mercado:
+
+• 2025 vs. 2024: valor FOB +13.5%; volume C9L +9.9%
+
+• 2026 vs. 2025 (jan–Jun): valor FOB +9.9%; volume C9L +2.9%
+
+Maiores mudanças de participação entre regiao:
+
+• 2025 vs. 2024: ganhos: BOURGOGNE +8.1 p.p., SUD QUEST +0.6 p.p., PROVENCE +0.5 p.p.; perdas: CHAMPAGNE -6.2 p.p., BORDEAUX -2.0 p.p., OUTROS -1.2 p.p.
+
+• 2026 vs. 2025 (jan–Jun): ganhos: BOURGOGNE +4.4 p.p., COTES DU RHONE +0.9 p.p., OUTROS +0.7 p.p.; perdas: CHAMPAGNE -2.7 p.p., SUD QUEST -1.4 p.p., BORDEAUX -1.1 p.p.
+
+Detalhamento por regiao — share e preço:
+
+• 2025 vs. 2024:
+
+• CHAMPAGNE: share 29.2% do valor FOB (-6.2 p.p.); volume -3.5%; preço médio -2.7%.
+
+• BOURGOGNE: share 26.5% do valor FOB (+8.1 p.p.); volume +43.7%; preço médio +13.7%.
+
+• BORDEAUX: share 15.8% do valor FOB (-2.0 p.p.); volume +23.1%; preço médio -18.4%.
+
+• LANGUEDOC: share 7.0% do valor FOB (+0.0 p.p.); volume +15.6%; preço médio -2.5%.
+
+• OUTROS: share 5.2% do valor FOB (-1.2 p.p.); volume -21.5%; preço médio +18.9%.
+
+• PROVENCE: share 3.6% do valor FOB (+0.5 p.p.); volume +20.2%; preço médio +11.5%.
+
+• SUD QUEST: share 3.4% do valor FOB (+0.6 p.p.); volume +33.8%; preço médio +3.5%.
+
+• COTES DU RHONE: share 3.3% do valor FOB (-0.4 p.p.); volume -33.8%; preço médio +56.8%.
+
+• VIN DE FRANCE: share 2.9% do valor FOB (+0.1 p.p.); volume +7.8%; preço médio +8.7%.
+
+• LOIRE: share 1.6% do valor FOB (+0.2 p.p.); volume +4.1%; preço médio +24.5%.
+
+• VCE: share 0.6% do valor FOB (+0.2 p.p.); volume +48.7%; preço médio +4.9%.
+
+• ALSACE: share 0.5% do valor FOB (+0.1 p.p.); volume +33.9%; preço médio +1.8%.
+
+• JURA: share 0.2% do valor FOB (+0.0 p.p.); volume +22.3%; preço médio +1.0%.
+
+• CORSEGA: share 0.0% do valor FOB (-0.2 p.p.); volume -70.2%; preço médio +3.4%.
+
+• 2026 vs. 2025 (jan–Jun):
+
+• CHAMPAGNE: share 31.4% do valor FOB (-2.7 p.p.); volume +4.9%; preço médio -3.7%.
+
+• BOURGOGNE: share 27.8% do valor FOB (+4.4 p.p.); volume +3.6%; preço médio +25.9%.
+
+• BORDEAUX: share 15.0% do valor FOB (-1.1 p.p.); volume +28.1%; preço médio -19.9%.
+
+• LANGUEDOC: share 7.7% do valor FOB (-0.2 p.p.); volume -3.2%; preço médio +11.1%.
+
+• OUTROS: share 4.6% do valor FOB (+0.7 p.p.); volume +6.2%; preço médio +23.7%.
+
+• COTES DU RHONE: share 4.2% do valor FOB (+0.9 p.p.); volume +115.3%; preço médio -33.8%.
+
+• PROVENCE: share 2.6% do valor FOB (-0.2 p.p.); volume +6.9%; preço médio -4.5%.
+
+• VIN DE FRANCE: share 2.2% do valor FOB (-0.7 p.p.); volume -28.8%; preço médio +15.2%.
+
+• LOIRE: share 1.8% do valor FOB (+0.4 p.p.); volume +22.0%; preço médio +14.6%.
+
+• SUD QUEST: share 1.5% do valor FOB (-1.4 p.p.); volume -48.0%; preço médio +6.0%.
+
+• ALSACE: share 0.6% do valor FOB (+0.3 p.p.); volume +28.3%; preço médio +64.8%.
+
+• VCE: share 0.3% do valor FOB (-0.4 p.p.); volume -57.0%; preço médio -11.5%.
+
+• JURA: share 0.2% do valor FOB (+0.0 p.p.); volume +67.6%; preço médio +8.8%.
+
+• SAVOIE: share 0.0% do valor FOB (+0.0 p.p.); volume +165.5%; preço médio +24.7%.
+
+• CORSEGA: share 0.0% do valor FOB (-0.1 p.p.); volume -36.3%; preço médio -31.2%.
+
+(⚠️ Recorte filtrado por pais_origem="FRANCA" — os share% são relativos a esse recorte, não ao mercado total.)
+
+## doc
+
+Evolução anual por doc — Top 15 (2024–2026):
+
+Share calculado sobre o faturamento total (valor FOB) de cada ano dentro do recorte confirmado.
+
+2024 (preço médio geral: US$ 74.8/C9L):
+
+• Valor FOB: US$ 51M
+
+• Volume: 676K C9L
+
+• -: 84.8% share, preço médio US$ 71.3/C9L
+
+• CHABLIS: 5.7% share, preço médio US$ 116.8/C9L
+
+• COTES DU RHONE: 1.6% share, preço médio US$ 30.5/C9L
+
+• PETIT CHABLIS: 1.1% share, preço médio US$ 97.6/C9L
+
+• CHATEAUNEUF DU PAPE: 0.9% share, preço médio US$ 204.7/C9L
+
+• MEURSAULT: 0.6% share, preço médio US$ 713.6/C9L
+
+• VOLNAY: 0.4% share, preço médio US$ 644.4/C9L
+
+• GEVREY CHAMBERTIN: 0.4% share, preço médio US$ 491.8/C9L
+
+• POMMARD: 0.3% share, preço médio US$ 520.9/C9L
+
+• COTES DE BEAUNE: 0.3% share, preço médio US$ 350.1/C9L
+
+• VOSNE ROMANEE: 0.3% share, preço médio US$ 1440.9/C9L
+
+• CHASSAGNE MONTRACHET: 0.3% share, preço médio US$ 427.3/C9L
+
+• NUITS SAINT GEORGES: 0.3% share, preço médio US$ 462.8/C9L
+
+• PULIGNY-MONTRACHET: 0.3% share, preço médio US$ 643.4/C9L
+
+• POUILLY FUISSE: 0.2% share, preço médio US$ 182.4/C9L
+
+2025 (preço médio geral: US$ 77.3/C9L):
+
+• Valor FOB: US$ 57M
+
+• Volume: 743K C9L
+
+• -: 81.8% share, preço médio US$ 69.8/C9L
+
+• CHABLIS: 8.3% share, preço médio US$ 122.0/C9L
+
+• PETIT CHABLIS: 2.0% share, preço médio US$ 99.2/C9L
+
+• MEURSAULT: 1.0% share, preço médio US$ 737.0/C9L
+
+• CHASSAGNE MONTRACHET: 0.7% share, preço médio US$ 491.1/C9L
+
+• PULIGNY-MONTRACHET: 0.6% share, preço médio US$ 650.3/C9L
+
+• COTES DE BEAUNE: 0.6% share, preço médio US$ 379.8/C9L
+
+• GEVREY CHAMBERTIN: 0.5% share, preço médio US$ 584.5/C9L
+
+• NUITS SAINT GEORGES: 0.5% share, preço médio US$ 504.6/C9L
+
+• VOSNE ROMANEE: 0.5% share, preço médio US$ 936.3/C9L
+
+• POMMARD: 0.4% share, preço médio US$ 512.1/C9L
+
+• CHAMBOLLE MUSIGNY: 0.4% share, preço médio US$ 1001.0/C9L
+
+• BEAUJOLAIS AOC: 0.3% share, preço médio US$ 47.2/C9L
+
+• VOLNAY: 0.3% share, preço médio US$ 467.6/C9L
+
+• BOURGOGNE ALIGOTE: 0.3% share, preço médio US$ 108.4/C9L
+
+2026 (até Jun; parcial) (preço médio geral: US$ 86.9/C9L):
+
+• Valor FOB: US$ 30M
+
+• Volume: 343K C9L
+
+• -: 90.4% share, preço médio US$ 83.9/C9L
+
+• CHABLIS: 6.8% share, preço médio US$ 129.5/C9L
+
+• PETIT CHABLIS: 1.8% share, preço médio US$ 102.5/C9L
+
+• CHAMBOLLE MUSIGNY: 0.2% share, preço médio US$ 1796.7/C9L
+
+• HAUTES COTES DE NUITS: 0.1% share, preço médio US$ 185.0/C9L
+
+• COTEAUX BOURGUIGNONS: 0.1% share, preço médio US$ 108.0/C9L
+
+• COTES DE BEAUNE: 0.1% share, preço médio US$ 409.7/C9L
+
+• NUITS SAINT GEORGES: 0.1% share, preço médio US$ 668.2/C9L
+
+• PULIGNY-MONTRACHET: 0.1% share, preço médio US$ 738.0/C9L
+
+• MEURSAULT: 0.1% share, preço médio US$ 636.3/C9L
+
+• POUILLY FUISSE: 0.0% share, preço médio US$ 351.2/C9L
+
+• CHENAS: 0.0% share, preço médio US$ 241.4/C9L
+
+• MOULIN A VENT: 0.0% share, preço médio US$ 289.1/C9L
+
+• GEVREY CHAMBERTIN: 0.0% share, preço médio US$ 751.4/C9L
+
+• BOURGOGNE ALIGOTE: 0.0% share, preço médio US$ 98.7/C9L
+
+Base comparável para 2025 × 2026 (mesmos meses):
+
+2025 (até Jun; parcial) (preço médio geral: US$ 81.4/C9L):
+
+• Valor FOB: US$ 27M
+
+• Volume: 333K C9L
+
+• -: 84.0% share, preço médio US$ 75.4/C9L
+
+• CHABLIS: 7.1% share, preço médio US$ 111.4/C9L
+
+• PETIT CHABLIS: 1.8% share, preço médio US$ 99.5/C9L
+
+• MEURSAULT: 0.9% share, preço médio US$ 960.7/C9L
+
+• COTES DE BEAUNE: 0.6% share, preço médio US$ 442.7/C9L
+
+• CHAMBOLLE MUSIGNY: 0.5% share, preço médio US$ 1145.8/C9L
+
+• GEVREY CHAMBERTIN: 0.4% share, preço médio US$ 504.1/C9L
+
+• NUITS SAINT GEORGES: 0.4% share, preço médio US$ 402.0/C9L
+
+• POMMARD: 0.4% share, preço médio US$ 535.7/C9L
+
+• PULIGNY-MONTRACHET: 0.4% share, preço médio US$ 639.8/C9L
+
+• CHASSAGNE MONTRACHET: 0.4% share, preço médio US$ 388.3/C9L
+
+• BEAUJOLAIS AOC: 0.3% share, preço médio US$ 45.2/C9L
+
+• POUILLY FUISSE: 0.3% share, preço médio US$ 218.7/C9L
+
+• MERCUREY: 0.3% share, preço médio US$ 205.8/C9L
+
+• VOSNE ROMANEE: 0.3% share, preço médio US$ 709.0/C9L
+
+2026 (até Jun; parcial) (preço médio geral: US$ 86.9/C9L):
+
+• Valor FOB: US$ 30M
+
+• Volume: 343K C9L
+
+• -: 90.4% share, preço médio US$ 83.9/C9L
+
+• CHABLIS: 6.8% share, preço médio US$ 129.5/C9L
+
+• PETIT CHABLIS: 1.8% share, preço médio US$ 102.5/C9L
+
+• CHAMBOLLE MUSIGNY: 0.2% share, preço médio US$ 1796.7/C9L
+
+• HAUTES COTES DE NUITS: 0.1% share, preço médio US$ 185.0/C9L
+
+• COTEAUX BOURGUIGNONS: 0.1% share, preço médio US$ 108.0/C9L
+
+• COTES DE BEAUNE: 0.1% share, preço médio US$ 409.7/C9L
+
+• NUITS SAINT GEORGES: 0.1% share, preço médio US$ 668.2/C9L
+
+• PULIGNY-MONTRACHET: 0.1% share, preço médio US$ 738.0/C9L
+
+• MEURSAULT: 0.1% share, preço médio US$ 636.3/C9L
+
+• POUILLY FUISSE: 0.0% share, preço médio US$ 351.2/C9L
+
+• CHENAS: 0.0% share, preço médio US$ 241.4/C9L
+
+• MOULIN A VENT: 0.0% share, preço médio US$ 289.1/C9L
+
+• GEVREY CHAMBERTIN: 0.0% share, preço médio US$ 751.4/C9L
+
+• BOURGOGNE ALIGOTE: 0.0% share, preço médio US$ 98.7/C9L
+
+Variação anual do mercado:
+
+• 2025 vs. 2024: valor FOB +13.5%; volume C9L +9.9%
+
+• 2026 vs. 2025 (jan–Jun): valor FOB +9.9%; volume C9L +2.9%
+
+Maiores mudanças de participação entre doc:
+
+• 2025 vs. 2024: ganhos: CHABLIS +2.5 p.p., PETIT CHABLIS +0.9 p.p., MEURSAULT +0.4 p.p.; perdas: - -3.0 p.p., VOLNAY -0.1 p.p.
+
+• 2026 vs. 2025 (jan–Jun): ganhos: - +6.3 p.p.; perdas: MEURSAULT -0.9 p.p., COTES DE BEAUNE -0.6 p.p., GEVREY CHAMBERTIN -0.4 p.p.
+
+Detalhamento por doc — share e preço:
+
+• 2025 vs. 2024:
+
+• -: share 81.8% do valor FOB (-3.0 p.p.); volume +12.0%; preço médio -2.2%.
+
+• CHABLIS: share 8.3% do valor FOB (+2.5 p.p.); volume +56.6%; preço médio +4.5%.
+
+• PETIT CHABLIS: share 2.0% do valor FOB (+0.9 p.p.); volume +98.3%; preço médio +1.7%.
+
+• MEURSAULT: share 1.0% do valor FOB (+0.4 p.p.); volume +83.7%; preço médio +3.3%.
+
+• CHASSAGNE MONTRACHET: share 0.7% do valor FOB (+0.4 p.p.); volume +129.3%; preço médio +14.9%.
+
+• PULIGNY-MONTRACHET: share 0.6% do valor FOB (+0.3 p.p.); volume +159.1%; preço médio +1.1%.
+
+• COTES DE BEAUNE: share 0.6% do valor FOB (+0.2 p.p.); volume +83.4%; preço médio +8.5%.
+
+• GEVREY CHAMBERTIN: share 0.5% do valor FOB (+0.2 p.p.); volume +39.7%; preço médio +18.8%.
+
+• NUITS SAINT GEORGES: share 0.5% do valor FOB (+0.2 p.p.); volume +68.7%; preço médio +9.0%.
+
+• VOSNE ROMANEE: share 0.5% do valor FOB (+0.1 p.p.); volume +155.2%; preço médio -35.0%.
+
+• POMMARD: share 0.4% do valor FOB (+0.1 p.p.); volume +35.0%; preço médio -1.7%.
+
+• VOLNAY: share 0.3% do valor FOB (-0.1 p.p.); volume +24.0%; preço médio -27.4%.
+
+• 2026 vs. 2025 (jan–Jun):
+
+• -: share 90.4% do valor FOB (+6.3 p.p.); volume +6.3%; preço médio +11.2%.
+
+• CHABLIS: share 6.8% do valor FOB (-0.4 p.p.); volume -10.2%; preço médio +16.2%.
+
+• PETIT CHABLIS: share 1.8% do valor FOB (-0.1 p.p.); volume +3.6%; preço médio +3.0%.
+
+• CHAMBOLLE MUSIGNY: share 0.2% do valor FOB (-0.3 p.p.); volume -69.0%; preço médio +56.8%.
+
+• COTES DE BEAUNE: share 0.1% do valor FOB (-0.6 p.p.); volume -83.9%; preço médio -7.5%.
+
+• NUITS SAINT GEORGES: share 0.1% do valor FOB (-0.3 p.p.); volume -86.6%; preço médio +66.2%.
+
+• PULIGNY-MONTRACHET: share 0.1% do valor FOB (-0.3 p.p.); volume -85.4%; preço médio +15.3%.
+
+• MEURSAULT: share 0.1% do valor FOB (-0.9 p.p.); volume -90.6%; preço médio -33.8%.
+
+• POUILLY FUISSE: share 0.0% do valor FOB (-0.3 p.p.); volume -89.4%; preço médio +60.6%.
+
+• GEVREY CHAMBERTIN: share 0.0% do valor FOB (-0.4 p.p.); volume -93.9%; preço médio +49.1%.
+
+(⚠️ Recorte filtrado por pais_origem="FRANCA" — os share% são relativos a esse recorte, não ao mercado total.)
