@@ -5041,6 +5041,28 @@ export function extractGlobalImporterScopeCountry(question: string): string | nu
   return match?.[1]?.trim() || null;
 }
 
+/** @internal exported for deterministic unsupported-scope tests. */
+export function getGlobalUnsupportedBusinessDimensions(question: string): string[] {
+  const normalized = question.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const unsupported: string[] = [];
+  if (/\b(?:marca|marcas|brand|brands)\b/.test(normalized)) unsupported.push("marca");
+  if (/\b(?:produtor|produtores|producer|producers|vinicola|vinicolas|bodega|bodegas)\b/.test(normalized)) {
+    unsupported.push("produtor/vinícola");
+  }
+  if (/\b(?:distribuidor|distribuidores|distributor|distributors)\b/.test(normalized)) {
+    unsupported.push("distribuidor");
+  }
+  if (/\b(?:regiao|regioes|subregiao|subregioes|region|regions)\b/.test(normalized)) {
+    unsupported.push("região vitivinícola");
+  }
+  return unsupported;
+}
+
+function formatGlobalUnsupportedBusinessDimensions(dimensions: string[]): string {
+  const requested = dimensions.join(", ");
+  return `A base Global não possui dados por ${requested}. Ela permite análises por país importador (país-base), país de origem e categoria ou código HTS. Por isso, não consigo analisar marcas, empresas importadoras ou regiões como Rioja nesta base sem inventar dados. Nenhum crédito foi descontado.`;
+}
+
 interface GlobalCountryAvailability {
   country: string;
   asImporterBase: boolean;
@@ -8144,6 +8166,23 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     // ════════════════════════════════════════════════════════════════════════
     if (filtros.source === "global") {
       const globalStartedAt = Date.now();
+      const unsupportedBusinessDimensions = getGlobalUnsupportedBusinessDimensions(question);
+      if (unsupportedBusinessDimensions.length > 0) {
+        aiAnswer = formatGlobalUnsupportedBusinessDimensions(unsupportedBusinessDimensions);
+        finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+        await saveMessages(finalSessionId, question, aiAnswer);
+        res.json({
+          answer: aiAnswer,
+          suggestions: [
+            "Quais países importam vinhos originários da Espanha?",
+            "Compare o FOB e o volume da Espanha em 2025 e 2026",
+          ],
+          session_id: finalSessionId,
+          credits_remaining: credits.credits_remaining,
+          credits_total: credits.credits_total,
+        });
+        return;
+      }
       const availabilityCountry = extractGlobalAvailabilityCountry(question);
       if (availabilityCountry) {
         try {
@@ -8327,10 +8366,8 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       );
     }
     if (isMarketEmptyResult(aiAnswer)) {
-      const mentionedCountry = question.match(
-        /\b(?:de|do|da|no|na)\s+([\p{L}][\p{L}\s'’-]*?)(?=[?.!,;:]|$)/iu,
-      )?.[1]?.trim();
-      if (mentionedCountry && /\b(?:importadores?|importa[cç][aã]o|compras?)\b/i.test(question)) {
+      const mentionedCountry = extractGlobalImporterScopeCountry(question);
+      if (mentionedCountry) {
         try {
           const availability = await queryGlobalCountryAvailability(mentionedCountry, filtros);
           if (!availability.asImporterBase && availability.asOrigin) {

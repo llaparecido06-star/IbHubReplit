@@ -1,0 +1,74 @@
+Histórico da sessão
+Caio Cesar Cabral Gonçalves · Preciso da informação de volume e FOB dos ultimos 12 meses com dados fechados…
+✕
+Usuário
+Caio Cesar Cabral Gonçalves
+E-mail
+caio.cabral@inovini.com.br
+Plano ativo
+Gratuito
+Créditos gastos
+1
+Créditos restantes
+4 de 5
+Base
+Global
+Direção
+Importação
+Atualizada
+14/09/2026, 11:39
+Caio Cesar Cabral Gonçalves · 14/09/2026, 11:34
+Preciso da informação de volume e FOB dos ultimos 12 meses com dados fechados e comparação ao mesmo periodo do ano anterior para a marcar espanholas importador para o Brasil, ordenando as em ranking da maior para a menor. Pode trazer as 10 maiores. E inclua marques de cáceres caso não esteja entre as 10. Faça a mesma coisa com as marcas da região do Rioja especificamente. Se puder deixar em tabelas, melhor. inclua tambem a informação de US$/C9L Variação % nas duas.
+IA de Mercado · 14/09/2026, 11:34
+Evolução anual por pais_origem (2025–2025):
+
+(share% relativo ao recorte filtrado por pais_base="BRASIL")
+
+2025:
+
+• Valor FOB (resumido): US$ 31M
+
+• Volume (resumido): 1.1M C9L
+
+Denominador do share: faturamento total (valor FOB) no recorte e período acima.
+
+A entidade solicitada não apareceu entre as 20 posições retornadas para este período. Isso não comprova ausência de dados fora do ranking consultado.
+
+ℹ️ NÃO ENCONTRADO NA BASE. Não há registros para o recorte solicitado; nenhum número ou nome foi estimado e nenhum crédito será descontado por esta tentativa. Você quer que eu procure opções semelhantes que realmente existam nesta base ou prefere reformular a pergunta?
+
+Evolução anual por pais_origem (2025–2025):
+
+(share% relativo ao recorte filtrado por pais_base="BRASIL")
+
+2025:
+
+• Valor FOB (resumido): US$ 0
+
+• Volume (resumido): 0 C9L
+
+Denominador do share: faturamento total (valor FOB) no recorte e período acima.
+
+A entidade solicitada não apareceu entre as 20 posições retornadas para este período. Isso não comprova ausência de dados fora do ranking consultado.
+
+ℹ️ NÃO ENCONTRADO NA BASE. Não há registros para o recorte solicitado; nenhum número ou nome foi estimado e nenhum crédito será descontado por esta tentativa. Você quer que eu procure opções semelhantes que realmente existam nesta base ou prefere reformular a pergunta?
+
+Evolução anual por pais_origem (2025–2025):
+
+(share% relativo ao recorte filtrado por pais_base="BRASIL")
+
+2025:
+
+• Valor FOB (resumido): US$ 0
+
+• Volume (resumido): 0 C9L
+
+Denominador do share: faturamento total (valor FOB) no recorte e período acima.
+
+A entidade solicitada não apareceu entre as 20 posições retornadas para este período. Isso não comprova ausência de dados fora do ranking consultado.
+
+ℹ️ NÃO ENCONTRADO NA BASE. Não há registros para o recorte solicitado; nenhum número ou nome foi estimado e nenhum crédito será descontado por esta tentativa. Você quer que eu procure opções semelhantes que realmente existam nesta base ou prefere reformular a pergunta?
+
+Caio Cesar Cabral Gonçalves · 14/09/2026, 11:39
+Faça uma análise sobre a Marca Marqués de Cáceres com todos os dados que você possui. Compare 2026x2025 (se possível, use ano móvel para cobrir 12 meses). Traga informação de FOB e de Volume, comparando com as importadores tanto de origem espanhola, quanto da região do Rioja
+IA de Mercado · 14/09/2026, 11:39
+Não encontrei FAÇA UMA ANÁLISE SOBRE A MARCA MARQUÉS DE CÁCERES COM TODOS OS DADOS QUE VOCÊ na base Global nem como país importador (país-base), nem como país de origem.

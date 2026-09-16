@@ -12,6 +12,7 @@ import {
   formatParetoResult,
   extractGlobalAvailabilityCountry,
   extractGlobalImporterScopeCountry,
+  getGlobalUnsupportedBusinessDimensions,
   inferBrasilImportsCountryMetricIntent,
   findBrasilImportsRankedEntityMatch,
   getBrasilImportsRollingMonths,
@@ -79,6 +80,21 @@ describe("Global country availability questions", () => {
     expect(extractGlobalImporterScopeCountry(
       "Quais países importam produtos originários do Haiti?",
     )).toBeNull();
+  });
+
+  it("does not turn a long named-brand follow-up into an importer country", () => {
+    const question = "Faça uma análise sobre a Marca Marqués de Cáceres com todos os dados que você possui. Compare 2026x2025 (se possível, use ano móvel para cobrir 12 meses). Traga informação de FOB e de Volume, comparando com as importadores tanto de origem espanhola, quanto da região do Rioja";
+    expect(extractGlobalImporterScopeCountry(question)).toBeNull();
+    expect(getGlobalUnsupportedBusinessDimensions(question)).toEqual([
+      "marca",
+      "região vitivinícola",
+    ]);
+  });
+
+  it("keeps supported country-level Global questions out of the business-dimension guard", () => {
+    expect(getGlobalUnsupportedBusinessDimensions(
+      "Compare FOB e volume dos países importadores de vinhos originários da Espanha em 2025 e 2026",
+    )).toEqual([]);
   });
 });
 
