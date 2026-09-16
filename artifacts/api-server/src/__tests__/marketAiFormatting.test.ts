@@ -9,6 +9,7 @@ import {
   formatGenericResult,
   formatDirectFirstMatchResult,
   formatFocusedAggregatePeriod,
+  formatBrasilImportsScopeFilter,
   formatGlobalAbsoluteTotals,
   formatParetoResult,
   extractGlobalAvailabilityCountry,
@@ -69,6 +70,15 @@ describe("focused public aggregate formatting", () => {
     expect(result).not.toContain("share");
     expect(result).not.toContain("preço médio geral");
     expect(result).not.toContain("Denominador");
+  });
+});
+
+describe("Brasil Importação scope labels", () => {
+  it("labels Bordeaux as a region when the validated filter dimension is regiao", () => {
+    expect(formatBrasilImportsScopeFilter({ dim: "regiao", val: "BORDEAUX" }))
+      .toBe("região = BORDEAUX");
+    expect(formatBrasilImportsScopeFilter({ dim: "doc", val: "CHABLIS" }))
+      .toBe("DOC = CHABLIS");
   });
 });
 

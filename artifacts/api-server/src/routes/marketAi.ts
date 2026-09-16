@@ -2252,6 +2252,23 @@ export function formatTemporalDimensionResults(
   });
 }
 
+export function formatBrasilImportsScopeFilter(
+  filter: { dim: string; val: string },
+): string {
+  const labels: Record<string, string> = {
+    pais_origem: "país de origem",
+    continente: "continente",
+    regiao: "região",
+    doc: "DOC",
+    rotulo: "rótulo",
+    produtor: "produtor",
+    distribuidor: "distribuidor",
+    tipo: "tipo",
+    uva: "uva",
+  };
+  return `${labels[filter.dim] ?? filter.dim} = ${filter.val}`;
+}
+
 const UNGROUNDED_MARKET_ANSWER_BLOCKED =
   "Não consegui validar essa resposta na base selecionada. Nenhum registro, nome, ranking ou número foi apresentado. Reformule a pergunta usando uma dimensão disponível.";
 
@@ -10228,7 +10245,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       const exactScope = singlePublicAggregate
         ? `🔎 **Entendimento validado:** total ${exactIntent.metric === "both" ? "de valor FOB e volume" : exactIntent.metric === "volume" ? "de volume" : "de valor FOB"}, com ${exactIntent.filters.map(filter => `${filter.dim === "pais_origem" ? "país de origem" : filter.dim === "regiao" ? "região" : filter.dim} = ${filter.val}`).join("; ")}${exactIntent.ano ? `; período = ${exactIntent.ano}` : ""}.`
         : denominationYearSeries
-        ? `🔎 **Entendimento validado:** ${denominationVolumeSeries ? "volume importado" : "valor FOB importado"} por ano e crescimento, com ${exactIntent.filters.map(filter => `${filter.dim === "pais_origem" ? "país de origem" : filter.dim === "rotulo" ? "rótulo" : "sub-região"} = ${filter.val}`).join("; ")}.`
+        ? `🔎 **Entendimento validado:** ${denominationVolumeSeries ? "volume importado" : "valor FOB importado"} por ano e crescimento, com ${exactIntent.filters.map(formatBrasilImportsScopeFilter).join("; ")}.`
         : tableName === "market_brasil_imports"
           && exactIntent.filters.some(filter => filter.dim === "produtor")
           && exactIntent.dimensions?.includes("distribuidor")
