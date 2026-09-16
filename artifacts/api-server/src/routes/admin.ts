@@ -1386,31 +1386,12 @@ router.post("/admin/users/:id/credits", async (req: Request, res: Response): Pro
 
   const targetId = req.params.id as string;
 
-  const { data: existing } = await supabaseAdmin
-    .from("ai_search_credits")
-    .select("credits_remaining, credits_total")
-    .eq("user_id", targetId)
-    .maybeSingle() as { data: { credits_remaining: number; credits_total: number } | null };
-
-  const now = new Date().toISOString();
-  const period = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}-01`;
-
-  let credits_remaining: number;
-  let credits_total: number;
-
-  if (!existing) {
-    credits_remaining = Math.max(0, amount);
-    credits_total     = Math.max(0, amount);
-    await supabaseAdmin.from("ai_search_credits").insert({
-      user_id: targetId, credits_remaining, credits_total, period_start: period,
-    });
-  } else {
-    credits_remaining = Math.max(0, existing.credits_remaining + amount);
-    credits_total     = Math.max(0, existing.credits_total + amount);
-    await supabaseAdmin.from("ai_search_credits")
-      .update({ credits_remaining, credits_total, updated_at: now })
-      .eq("user_id", targetId);
-  }
+  const { data, error } = await supabaseAdmin.rpc("admin_adjust_shared_ai_credits" as any, {
+    p_user_id: targetId,
+    p_amount: amount,
+  });
+  if (error) { res.status(500).json({ error: error.message }); return; }
+  const { credits_remaining, credits_total } = data as { credits_remaining: number; credits_total: number };
 
   // Notify the user about the manual grant
   if (amount > 0) {
@@ -1831,31 +1812,12 @@ router.post("/admin/users/:id/ia-credits", async (req: Request, res: Response): 
   if (!body) return;
   const { amount } = body;
   const targetId = req.params.id as string;
-  const now      = new Date().toISOString();
-  const period   = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}-01`;
-
-  const { data: existing } = await supabaseAdmin
-    .from("ai_ia_credits" as any)
-    .select("credits_remaining, credits_total")
-    .eq("user_id", targetId)
-    .maybeSingle() as { data: any };
-
-  let credits_remaining: number;
-  let credits_total: number;
-
-  if (!existing) {
-    credits_remaining = Math.max(0, amount);
-    credits_total     = Math.max(0, amount);
-    await supabaseAdmin.from("ai_ia_credits" as any).insert({
-      user_id: targetId, credits_remaining, credits_total, period_start: period,
-    });
-  } else {
-    credits_remaining = Math.max(0, existing.credits_remaining + amount);
-    credits_total     = Math.max(0, existing.credits_total + amount);
-    await supabaseAdmin.from("ai_ia_credits" as any)
-      .update({ credits_remaining, credits_total, updated_at: now })
-      .eq("user_id", targetId);
-  }
+  const { data, error } = await supabaseAdmin.rpc("admin_adjust_shared_ai_credits" as any, {
+    p_user_id: targetId,
+    p_amount: amount,
+  });
+  if (error) { res.status(500).json({ error: error.message }); return; }
+  const { credits_remaining, credits_total } = data as { credits_remaining: number; credits_total: number };
 
   if (amount > 0) {
     void sendPushToUser({
@@ -1875,7 +1837,7 @@ router.get("/admin/ia-credits/users", async (req: Request, res: Response): Promi
   if (!adminId) return;
 
   const { data: rows, error } = await supabaseAdmin
-    .from("ai_ia_credits" as any)
+    .from("ai_search_credits" as any)
     .select("user_id, credits_remaining, credits_total, updated_at")
     .order("updated_at", { ascending: false }) as { data: any[] | null; error: any };
 
@@ -1891,7 +1853,7 @@ router.get("/admin/ia-credits/users", async (req: Request, res: Response): Promi
   const list = rows ?? [];
   if (list.length === 0) { res.json({ users: [] }); return; }
 
-  // ai_ia_credits.user_id references auth.users. Resolve both profile
+  // The shared AI wallet references auth.users. Resolve both profile
   // identity conventions in bounded batches so large user lists do not exceed
   // PostgREST URL limits.
   const pm = await fetchAdminCreditProfiles(list.map((r) => r.user_id));
@@ -1919,7 +1881,7 @@ router.get("/admin/ia-credits/overview", async (req: Request, res: Response): Pr
   if (!adminId) return;
 
   const [creditsRes, packagesRes] = await Promise.all([
-    supabaseAdmin.from("ai_ia_credits" as any).select("credits_remaining, credits_total"),
+    supabaseAdmin.from("ai_search_credits" as any).select("credits_remaining, credits_total"),
     supabaseAdmin.from("credit_packages").select("*").order("sort_order"),
   ]);
 

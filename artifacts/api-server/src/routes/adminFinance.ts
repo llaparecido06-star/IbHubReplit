@@ -281,7 +281,7 @@ router.get("/admin/finance/subscribers/:userId", async (req: Request, res: Respo
       supabaseAdmin.auth.admin.getUserById(userId),
       Promise.all([
         supabaseAdmin.from("ai_search_credits").select("credits_remaining,credits_total").eq("user_id", userId).maybeSingle(),
-        supabaseAdmin.from("ai_ia_credits").select("credits_remaining,credits_total").eq("user_id", userId).maybeSingle(),
+        supabaseAdmin.from("ai_search_credits").select("credits_remaining,credits_total").eq("user_id", userId).maybeSingle(),
       ]),
     ]);
     if (profileError) throw new Error(profileError.message);

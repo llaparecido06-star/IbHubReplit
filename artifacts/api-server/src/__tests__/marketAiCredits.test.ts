@@ -46,17 +46,20 @@ describe("Market AI session credit audit", () => {
     );
   });
 
-  it("keeps the debit and session usage log in one restricted database transaction", () => {
+  it("debits the shared wallet and writes the session log in one restricted transaction", () => {
     const migration = readFileSync(
-      new URL("../../../../supabase/migrations/v179_market_ai_atomic_session_credit_usage.sql", import.meta.url),
+      new URL("../../../../supabase/migrations/v180_unified_ai_credit_wallet.sql", import.meta.url),
       "utf8",
     );
     expect(migration).toContain("CREATE OR REPLACE FUNCTION public.commit_market_ai_paid_turn");
-    expect(migration).toContain("UPDATE public.ai_ia_credits");
+    expect(migration).toContain("UPDATE public.ai_search_credits");
     expect(migration).toContain("INSERT INTO public.ai_credit_usage_log");
     expect(migration).toContain("INSERT INTO public.market_ai_messages");
     expect(migration).toContain("'market_ia'");
     expect(migration).toContain("p_session_id");
+    expect(migration).toContain("SET ai_search_credits = 40");
+    expect(migration).toContain("unified_wallet_migrated_at");
+    expect(migration).toContain("CREATE OR REPLACE FUNCTION public.consume_ai_search_credit");
     expect(migration).toContain("REVOKE ALL ON FUNCTION public.commit_market_ai_paid_turn(UUID, UUID, TEXT, TEXT) FROM PUBLIC");
     expect(migration).toContain("GRANT EXECUTE ON FUNCTION public.commit_market_ai_paid_turn(UUID, UUID, TEXT, TEXT) TO service_role");
   });

@@ -664,8 +664,8 @@ export async function applyPlanChangeToIaCredits(userId: string): Promise<void> 
 }
 
 /**
- * Applies a plan change to both independent AI credit pools.
- * Plan changes must update search credits and Market AI credits together.
+ * Synchronizes the single AI wallet shared by search and Market AI.
+ * The legacy IA fields returned by the RPC mirror the canonical search wallet.
  */
 export async function applyPlanChangeToAllCredits(userId: string): Promise<{
   search_remaining: number;

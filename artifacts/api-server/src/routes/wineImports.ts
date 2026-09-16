@@ -336,11 +336,14 @@ router.post("/wine-imports/bi/importadores/reveal", async (req: Request, res: Re
     .map(r => ({ exportador: r.exportador!, pais: r.pais ?? "" }));
 
   const consumed = await consumeCredit(userId);
+  if (!consumed) {
+    return res.status(402).json({ error: "Sem créditos", credits_remaining: 0, credits_total: credits.credits_total });
+  }
 
   return res.json({
     exportadores,
-    credits_remaining: consumed?.credits_remaining ?? credits.credits_remaining - 1,
-    credits_total: credits.credits_total,
+    credits_remaining: consumed.credits_remaining,
+    credits_total: consumed.credits_total,
   });
 });
 
@@ -359,7 +362,10 @@ router.get("/wine-imports/bi-search/produtores", async (req: Request, res: Respo
       return res.status(402).json({ error: "Sem créditos", credits_remaining: 0, credits_total: credits.credits_total });
     }
     const consumed = await consumeCredit(userId);
-    if (consumed) credits = { ...credits, ...consumed };
+    if (!consumed) {
+      return res.status(402).json({ error: "Sem créditos", credits_remaining: 0, credits_total: credits.credits_total });
+    }
+    credits = { ...credits, ...consumed };
   }
 
   let query = supabaseAdmin
@@ -683,19 +689,17 @@ router.get("/wine-imports/search", async (req: Request, res: Response) => {
   }
 
   if (rows.length > 0) {
-    const newRemaining = credits.credits_remaining - 1;
-    await supabaseAdmin
-      .from("ai_search_credits")
-      .update({ credits_remaining: newRemaining, updated_at: new Date().toISOString() })
-      .eq("user_id", userId);
-    void logCreditUsage(userId, "ai_search");
+    const consumed = await consumeCredit(userId);
+    if (!consumed) {
+      return res.status(402).json({ error: "Sem créditos de IA disponíveis", credits_remaining: 0 });
+    }
 
     return res.json({
       data: rows,
       distribuidores: distribuidoresList,
       brand_extracted: brandName,
-      credits_remaining: newRemaining,
-      credits_total: credits.credits_total,
+      credits_remaining: consumed.credits_remaining,
+      credits_total: consumed.credits_total,
     });
   }
 

@@ -3,7 +3,7 @@ import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import Stripe from "stripe";
 import { PROVIDER_TIMEOUTS_MS } from "../lib/providerTimeouts.js";
 import { z } from "zod";
-import { applyPlanChangeToAllCredits, addOneTimeCredits, addOneTimeIaCredits } from "../lib/creditUtils.js";
+import { applyPlanChangeToAllCredits } from "../lib/creditUtils.js";
 import { getCreditPurchaseEligibility } from "../lib/planCheck.js";
 import { getStripeCheckoutMode } from "../lib/stripeCheckoutMode.js";
 import { validateBody } from "../middlewares/validate.js";
@@ -97,6 +97,22 @@ async function canFulfillCreditPurchase(userId: string, sessionId: string, log: 
     "paid credit checkout not fulfilled because purchaser no longer has an eligible plan",
   );
   return false;
+}
+
+async function fulfillCreditPurchase(
+  sessionId: string,
+  userId: string,
+  aiCredits: number,
+  revealCredits: number,
+): Promise<boolean> {
+  const { data, error } = await supabaseAdmin.rpc("fulfill_shared_ai_credit_purchase" as any, {
+    p_checkout_session_id: sessionId,
+    p_user_id: userId,
+    p_ai_credits: aiCredits,
+    p_reveal_credits: revealCredits,
+  });
+  if (error) throw new Error(`Failed to fulfill credit purchase: ${error.message}`);
+  return data === true;
 }
 
 /** Fetch all plans that have a stripe_price_id set from the admin plan builder, returns map planId→priceId */
@@ -847,40 +863,13 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
 
           if (!await canFulfillCreditPurchase(userId, sess.id, req.log)) break;
 
-          // Idempotency: insert the session ID; if it conflicts we've already credited this purchase
-          const { data: inserted } = await supabaseAdmin
-            .from("credit_purchase_log")
-            .upsert(
-              { checkout_session_id: sess.id, user_id: userId },
-              { onConflict: "checkout_session_id", ignoreDuplicates: true },
-            )
-            .select("checkout_session_id");
-
-          if (!inserted || inserted.length === 0) {
-            req.log.info({ sessionId: sess.id }, "credit purchase already processed — skipping duplicate webhook");
-            break;
-          }
-
           const iaCredits         = parseInt(sess.metadata.ia_credits         ?? "0", 10);
           const aiCredits         = parseInt(sess.metadata.ai_credits         ?? "0", 10);
           const revelationCredits = parseInt(sess.metadata.revelation_credits ?? "0", 10);
-          try {
-            if (iaCredits > 0) await addOneTimeIaCredits(userId, iaCredits);
-            if (aiCredits > 0 || revelationCredits > 0) await addOneTimeCredits(userId, aiCredits, revelationCredits);
-          } catch (grantErr) {
-            // Compensação: remove o registro para que o retry do Stripe possa creditar
-            await supabaseAdmin.from("credit_purchase_log").delete().eq("checkout_session_id", sess.id);
-            req.log.error({ err: grantErr, sessionId: sess.id }, "credit grant failed — purchase log rolled back for retry");
-            throw grantErr;
-          }
-          if (iaCredits > 0) {
-            void supabaseAdmin
-              .from("credit_purchase_log")
-              .update({ ia_credits_granted: iaCredits } as any)
-              .eq("checkout_session_id", sess.id)
-              .then(({ error: e }) => {
-                if (e) req.log.warn({ error: e.message }, "ia_credits_granted update failed (pre-v143?)");
-              });
+          const unifiedAiCredits = Math.max(iaCredits, aiCredits);
+          if (!await fulfillCreditPurchase(sess.id, userId, unifiedAiCredits, revelationCredits)) {
+            req.log.info({ sessionId: sess.id }, "credit purchase already processed — skipping duplicate webhook");
+            break;
           }
           req.log.info({ sessionId: sess.id, userId, iaCredits, aiCredits, revelationCredits }, "one-time credits granted");
           break;
@@ -948,38 +937,13 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
         if (sess.metadata?.credit_package_id) {
           if (!await canFulfillCreditPurchase(userId, sess.id, req.log)) break;
 
-          const { data: inserted } = await supabaseAdmin
-            .from("credit_purchase_log")
-            .upsert(
-              { checkout_session_id: sess.id, user_id: userId },
-              { onConflict: "checkout_session_id", ignoreDuplicates: true },
-            )
-            .select("checkout_session_id");
-
-          if (!inserted || inserted.length === 0) {
-            req.log.info({ sessionId: sess.id }, "async credit purchase already processed — skipping");
-            break;
-          }
-
           const iaCredits         = parseInt(sess.metadata.ia_credits         ?? "0", 10);
           const aiCredits         = parseInt(sess.metadata.ai_credits         ?? "0", 10);
           const revelationCredits = parseInt(sess.metadata.revelation_credits ?? "0", 10);
-          try {
-            if (iaCredits > 0) await addOneTimeIaCredits(userId, iaCredits);
-            if (aiCredits > 0 || revelationCredits > 0) await addOneTimeCredits(userId, aiCredits, revelationCredits);
-          } catch (grantErr) {
-            await supabaseAdmin.from("credit_purchase_log").delete().eq("checkout_session_id", sess.id);
-            req.log.error({ err: grantErr, sessionId: sess.id }, "async credit grant failed — purchase log rolled back for retry");
-            throw grantErr;
-          }
-          if (iaCredits > 0) {
-            void supabaseAdmin
-              .from("credit_purchase_log")
-              .update({ ia_credits_granted: iaCredits } as any)
-              .eq("checkout_session_id", sess.id)
-              .then(({ error: e }) => {
-                if (e) req.log.warn({ error: e.message }, "ia_credits_granted update failed (pre-v143?)");
-              });
+          const unifiedAiCredits = Math.max(iaCredits, aiCredits);
+          if (!await fulfillCreditPurchase(sess.id, userId, unifiedAiCredits, revelationCredits)) {
+            req.log.info({ sessionId: sess.id }, "async credit purchase already processed — skipping");
+            break;
           }
           req.log.info({ sessionId: sess.id, userId, iaCredits, aiCredits, revelationCredits }, "async one-time credits granted");
         }

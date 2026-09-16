@@ -10394,8 +10394,8 @@ router.get("/market-ai/admin/stats", async (req: Request, res: Response): Promis
     const [sessions, messages, creditRes] = await Promise.all([
       fetchAll("market_ai_sessions", "id, user_id, filtros, title, created_at, updated_at"),
       fetchAll("market_ai_messages", "id, session_id, role, created_at", (q) => q.eq("role", "user")),
-      // Tabela real de créditos IA: ai_ia_credits (market_ai_credits não existe)
-      supabaseAdmin.from("ai_ia_credits").select("user_id, credits_remaining, credits_total"),
+      // Carteira única: pesquisa e IA de Mercado consomem ai_search_credits.
+      supabaseAdmin.from("ai_search_credits").select("user_id, credits_remaining, credits_total"),
     ]);
     sessions.sort((a: any, b: any) => String(b.updated_at).localeCompare(String(a.updated_at)));
     const credits = (creditRes.data ?? []) as any[];
@@ -10695,7 +10695,7 @@ router.get("/market-ai/admin/sessions/:id", async (req: Request, res: Response):
         .eq("session_id", req.params.id)
         .order("created_at", { ascending: true }),
       supabaseAdmin
-        .from("ai_ia_credits")
+        .from("ai_search_credits")
         .select("credits_remaining, credits_total")
         .eq("user_id", (session as any).user_id)
         .maybeSingle(),
