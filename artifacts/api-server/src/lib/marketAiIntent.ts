@@ -338,6 +338,7 @@ export interface BrasilImportsExplicitIntentConstraints {
   mes?: number | null;
   mes_fim?: number | null;
   rolling_months?: number;
+  top_n?: number;
 }
 
 export interface BrasilImportsExplicitIntentEnforcement {
@@ -468,6 +469,35 @@ export function captureBrasilImportsExplicitIntentConstraints(
     : /\bano\s+movel\b/.test(normalized)
       ? 12
       : undefined;
+  const explicitTopNMatch = normalized.match(
+    /\b(?:top|ate)\s*(\d{1,3})(?:\s+(?:posicoes|resultados|marcas|produtores|importadores|distribuidores))?/,
+  );
+  const explicitTopN = explicitTopNMatch
+    ? Math.min(Math.max(Number(explicitTopNMatch[1]), 1), 100)
+    : undefined;
+  const compositeProducer = explicitEntities.find(entity => entity.dim === "produtor");
+  const asksCompositeBrandAnalysis = Boolean(
+    compositeProducer
+    && /\b(?:marca|produtor)\b/.test(normalized)
+    && /\b(?:espanha|espanhola|spain|spanish)\b/.test(normalized)
+    && /\brioja\b/.test(normalized)
+    && /\b(?:importadores?|distribuidores?)\b/.test(normalized)
+    && asksValue
+    && asksVolume
+    && years.length > 1
+    && rollingMonths != null,
+  );
+  if (asksCompositeBrandAnalysis) {
+    const canonicalProducer = (currentTurnIntent.filters ?? []).find(filter =>
+      filter.dim === "produtor" && receiptEntityMatches(compositeProducer!.val, filter.val)
+    ) ?? compositeProducer!;
+    protectedFilters.set("produtor", canonicalProducer);
+    protectedFilters.set("pais_origem", countryFilter ?? { dim: "pais_origem", val: "ESPANHA" });
+    const canonicalRioja = (currentTurnIntent.filters ?? []).find(filter =>
+      filter.dim === "regiao" && /rioja/i.test(filter.val)
+    );
+    protectedFilters.set("regiao", canonicalRioja ?? { dim: "regiao", val: "RIOJA" });
+  }
   const metric = asksValue && asksVolume
     ? "both"
     : asksVolume
@@ -477,8 +507,8 @@ export function captureBrasilImportsExplicitIntentConstraints(
         : undefined;
 
   return {
-    dimension: relationship?.dimension ?? undefined,
-    dimensions: relationship?.dimensions,
+    dimension: asksCompositeBrandAnalysis ? "produtor" : relationship?.dimension ?? undefined,
+    dimensions: asksCompositeBrandAnalysis ? ["produtor", "distribuidor"] : relationship?.dimensions,
     filters: [...protectedFilters.values()],
     protected_filter_dimensions: [...protectedFilterDimensions],
     rank_by: asksVolume && !asksValue ? "volume" : asksValue || asksAveragePrice ? "value" : undefined,
@@ -491,6 +521,7 @@ export function captureBrasilImportsExplicitIntentConstraints(
     mes: monthTokens.length ? monthTokens[0] : undefined,
     mes_fim: monthTokens.length ? monthTokens[monthTokens.length - 1] : undefined,
     rolling_months: rollingMonths,
+    top_n: explicitTopN,
   };
 }
 
@@ -534,6 +565,7 @@ export function enforceBrasilImportsExplicitIntentConstraints(
   enforceField("mes", constraints.mes);
   enforceField("mes_fim", constraints.mes_fim);
   enforceField("rolling_months", constraints.rolling_months);
+  enforceField("top_n", constraints.top_n);
   if (constraints.ano !== undefined) {
     enforceField("ano", constraints.ano);
     clearField("ano_inicio");
@@ -4068,8 +4100,22 @@ export function validateMarketQueryIntent(
   }
 
   if (unsupported.length) return { status: "clarify", message: unsupportedMessage(lang, unsupported) };
+  const isCompositeBrandHighlight = tableName === "market_brasil_imports"
+    && dimensions.includes("produtor")
+    && dimensions.includes("distribuidor")
+    && filters.some(filter => filter.dim === "produtor")
+    && filters.some(filter => filter.dim === "pais_origem" && /ESPANHA|SPAIN/i.test(filter.val))
+    && filters.some(filter => filter.dim === "regiao" && /RIOJA/i.test(filter.val))
+    && raw.rank_metrics?.includes("value")
+    && raw.rank_metrics?.includes("volume")
+    && validInt(raw.rolling_months, 1, 120) != null
+    && ((raw.comparison_years?.length ?? 0) >= 2 || (raw.ano_inicio != null && raw.ano_fim != null));
   if (!raw.single_value && (
-    filters.some(filter => filter.op !== "contains" && dimensions.includes(filter.dim))
+    filters.some(filter =>
+      filter.op !== "contains"
+      && dimensions.includes(filter.dim)
+      && !(isCompositeBrandHighlight && filter.dim === "produtor")
+    )
     || orFilters.some(filter => dimensions.includes(filter.dim))
   )) {
     return { status: "clarify", message: copy.circular };
@@ -4233,22 +4279,113 @@ export function parseStoredValidatedRankingIntent(
 ): ValidatedRankingIntent | null {
   if (!value || typeof value !== "object") return null;
   const candidate = value as Partial<ValidatedRankingIntent>;
+  const storedDimensions = Array.isArray(candidate.dimensions)
+    ? candidate.dimensions
+    : typeof candidate.dimension === "string" && candidate.dimension.trim()
+      ? [candidate.dimension]
+      : null;
+  if (
+    candidate.action !== "ranking"
+    || typeof candidate.dimension !== "string"
+    || !candidate.dimension.trim()
+    || !storedDimensions
+    || storedDimensions.length === 0
+    || storedDimensions.some(dimension => typeof dimension !== "string" || !dimension.trim())
+    || !Array.isArray(candidate.filters)
+    || candidate.filters.some(filter =>
+      !filter
+      || typeof filter.dim !== "string"
+      || !filter.dim.trim()
+      || typeof filter.val !== "string"
+      || !filter.val.trim()
+      || (filter.op != null && filter.op !== "contains")
+    )
+    || (candidate.or_filters != null && (
+      !Array.isArray(candidate.or_filters)
+      || candidate.or_filters.some(filter =>
+        !filter
+        || typeof filter.dim !== "string"
+        || !filter.dim.trim()
+        || typeof filter.val !== "string"
+        || !filter.val.trim()
+        || (filter.op != null && filter.op !== "contains")
+      )
+    ))
+    || (candidate.rank_by !== "value" && candidate.rank_by !== "volume")
+    || !Number.isInteger(candidate.top_n)
+    || candidate.top_n! < 1
+    || candidate.top_n! > 50
+    || (candidate.rank_metrics != null && (
+      !Array.isArray(candidate.rank_metrics)
+      || candidate.rank_metrics.length === 0
+      || candidate.rank_metrics.some(metric => metric !== "value" && metric !== "volume")
+    ))
+    || (candidate.rolling_months != null && (
+      !Number.isInteger(candidate.rolling_months)
+      || candidate.rolling_months < 1
+      || candidate.rolling_months > 120
+    ))
+    || (candidate.comparison_years != null && (
+      !Array.isArray(candidate.comparison_years)
+      || candidate.comparison_years.length < 2
+      || candidate.comparison_years.length > 6
+      || candidate.comparison_years.some(year => !Number.isInteger(year) || year < 2000 || year > 2100)
+    ))
+    || (candidate.single_value != null && typeof candidate.single_value !== "boolean")
+    || (candidate.direct_answer != null
+      && candidate.direct_answer !== "share"
+      && candidate.direct_answer !== "first_match")
+    || (candidate.country_scope != null && (
+      tableName !== "market_global"
+      || !Array.isArray(candidate.country_scope)
+      || candidate.country_scope.length === 0
+      || candidate.country_scope.length > 40
+      || candidate.country_scope.some(country => typeof country !== "string" || !country.trim())
+    ))
+    || (candidate.country_scope_label != null && (
+      tableName !== "market_global"
+      || typeof candidate.country_scope_label !== "string"
+      || !candidate.country_scope_label.trim()
+    ))
+    // A validated plan never executes unsupported dimensions. Persisting this
+    // advisory field and then dropping it during restoration would silently
+    // broaden the confirmed request, so fail closed instead.
+    || (candidate.unsupported_dimensions?.length ?? 0) > 0
+  ) return null;
   const validation = validateMarketQueryIntent({
     ...candidate,
-    action: "ranking",
+    dimensions: storedDimensions,
     confidence: 1,
     ambiguities: [],
     unsupported_filters: [],
     clarification: null,
   }, tableName);
   if (validation.status !== "ready") return null;
-  const rollingMonths = candidate.rolling_months;
-  return typeof rollingMonths === "number"
-    && Number.isInteger(rollingMonths)
-    && rollingMonths >= 1
-    && rollingMonths <= 120
-    ? { ...validation.intent, rolling_months: rollingMonths }
-    : validation.intent;
+  const restored = validation.intent;
+  const sameStoredPlan = candidate.dimension === restored.dimension
+    && JSON.stringify(storedDimensions) === JSON.stringify(restored.dimensions)
+    && JSON.stringify(candidate.filters) === JSON.stringify(restored.filters)
+    && JSON.stringify(candidate.or_filters ?? undefined) === JSON.stringify(restored.or_filters ?? undefined)
+    && candidate.rank_by === restored.rank_by
+    && JSON.stringify(candidate.rank_metrics ?? undefined) === JSON.stringify(restored.rank_metrics ?? undefined)
+    && candidate.top_n === restored.top_n
+    && candidate.ano === restored.ano
+    && candidate.ano_inicio === restored.ano_inicio
+    && candidate.ano_fim === restored.ano_fim
+    && candidate.mes === restored.mes
+    && candidate.mes_fim === restored.mes_fim
+    && JSON.stringify(candidate.comparison_years ?? undefined) === JSON.stringify(restored.comparison_years ?? undefined)
+    && candidate.rolling_months === restored.rolling_months
+    && candidate.metric === restored.metric
+    && candidate.preco_min_usd === restored.preco_min_usd
+    && candidate.preco_max_usd === restored.preco_max_usd
+    && (candidate.single_value ?? false) === restored.single_value
+    && candidate.direct_answer === restored.direct_answer
+    && JSON.stringify(candidate.country_scope ?? undefined) === JSON.stringify(restored.country_scope ?? undefined)
+    && candidate.country_scope_label === restored.country_scope_label
+    && JSON.stringify(candidate.unsupported_dimensions ?? undefined)
+      === JSON.stringify(restored.unsupported_dimensions ?? undefined);
+  return sameStoredPlan ? restored : null;
 }
 
 export function formatIntentConfirmation(intent: ValidatedRankingIntent, lang = "pt"): string {

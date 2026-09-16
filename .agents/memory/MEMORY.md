@@ -82,3 +82,4 @@
 - [Uploads grandes em streaming](large-upload-streaming.md) — multipart deve fluir direto ao Storage após validar 8 KiB; não use heap nem spool em disco para vídeos de até 2 GB.
 - [Analytics próprio com privacidade](first-party-page-analytics.md) — agregue rotas no servidor, gire IDs anônimos mensalmente, use fuso BRT e retenha eventos por no máximo 13 meses.
 - [Confirmação adaptativa da IA de Mercado](market-ai-adaptive-confirmation.md) — consultas complexas congelam intenção validada e pedem confirmação gratuita antes de consultar ou cobrar.
+- [Análises compostas da IA de Mercado](market-ai-composite-analysis.md) — cada bloco usa escopo próprio; cobrança exige completude estrutural de período, métrica e entidade.

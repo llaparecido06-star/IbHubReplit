@@ -669,6 +669,17 @@ function MercadoIAPageInner() {
   const [auditLoading, setAuditLoading] = useState(false);
   const [auditError, setAuditError] = useState<string | null>(null);
 
+  // Builder
+  const [showBuilder, setShowBuilder] = useState(false);
+  const [bStep, setBStep] = useState(0);
+  const [bData, setBData] = useState<{category: string; dimension: string; period: string; metrics: string[]; customFilters: string}>({
+    category: "",
+    dimension: "",
+    period: "",
+    metrics: [],
+    customFilters: "",
+  });
+
   const authedFetch = useCallback(async (url: string, opts?: RequestInit) => {
     const sess = await getCachedSession();
     return fetch(url, { ...opts, headers: { ...opts?.headers, Authorization: `Bearer ${sess?.access_token ?? ""}` } });
@@ -1267,6 +1278,166 @@ function MercadoIAPageInner() {
   );
 
   // ── Chat area ──────────────────────────────────────────────────────────────
+  const builderArea = (
+    <div style={{
+      flex: 1,
+      minWidth: 0,
+      display: "flex",
+      flexDirection: "column",
+      height: isMobile ? "calc(100dvh - 130px)" : "calc(100vh - 116px)",
+      backgroundColor: WHITE,
+      border: isMobile ? "none" : `1px solid ${BORDER}`,
+      borderRadius: isMobile ? 0 : 14,
+      overflow: "hidden",
+      marginBottom: isMobile ? -70 : 0,
+    }}>
+      <div style={{ padding: isMobile ? "12px 16px" : "12px 20px", borderBottom: `1px solid ${BORDER}`, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+        <div style={{ fontSize: 16, fontWeight: 800, color: NAVY }}>Montar pesquisa</div>
+        <button onClick={() => setShowBuilder(false)} style={{ background: "none", border: "none", fontSize: 24, lineHeight: 1, color: MUTED, cursor: "pointer" }}>✕</button>
+      </div>
+
+      <div style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column" }}>
+        {/* Accumulated Summary */}
+        <div style={{ padding: "16px 20px", backgroundColor: BG, borderBottom: `1px solid ${BORDER}`, flexShrink: 0 }}>
+          <div style={{ fontSize: 11, fontWeight: 700, color: MUTED, textTransform: "uppercase", marginBottom: 8, letterSpacing: 0.5 }}>Resumo da pesquisa</div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            <span style={{ fontSize: 13, color: NAVY, padding: "4px 8px", backgroundColor: WHITE, borderRadius: 6, border: `1px solid ${BORDER}` }}>
+              Base: {filtros?.pais} / {direcaoLabel[filtros?.direcao ?? ""] ?? filtros?.direcao}
+            </span>
+            {bData.category && <span style={{ fontSize: 13, color: NAVY, padding: "4px 8px", backgroundColor: `${GOLD}15`, borderRadius: 6, border: `1px solid ${GOLD}40` }}>Categoria: {bData.category}</span>}
+            {bData.dimension && <span style={{ fontSize: 13, color: NAVY, padding: "4px 8px", backgroundColor: `${GOLD}15`, borderRadius: 6, border: `1px solid ${GOLD}40` }}>Análise: {bData.dimension}</span>}
+            {bData.period && <span style={{ fontSize: 13, color: NAVY, padding: "4px 8px", backgroundColor: `${GOLD}15`, borderRadius: 6, border: `1px solid ${GOLD}40` }}>Período: {bData.period}</span>}
+            {bData.metrics.length > 0 && <span style={{ fontSize: 13, color: NAVY, padding: "4px 8px", backgroundColor: `${GOLD}15`, borderRadius: 6, border: `1px solid ${GOLD}40` }}>Métricas: {bData.metrics.join(", ")}</span>}
+            {bData.customFilters && <span style={{ fontSize: 13, color: NAVY, padding: "4px 8px", backgroundColor: `${GOLD}15`, borderRadius: 6, border: `1px solid ${GOLD}40` }}>Filtros: {bData.customFilters}</span>}
+          </div>
+        </div>
+
+        <div style={{ padding: "24px 20px", flex: 1 }}>
+          {bStep === 0 && (
+            <div>
+              <h3 style={{ fontSize: 18, color: NAVY, margin: "0 0 16px" }}>Qual categoria deseja analisar?</h3>
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                {["Total do mercado", "Vinhos", "Espumantes", "Champagne"].map(opt => (
+                  <button
+                    key={opt}
+                    onClick={() => setBData(p => ({ ...p, category: opt }))}
+                    style={{ padding: "14px 16px", textAlign: "left", borderRadius: 10, border: bData.category === opt ? `2px solid ${GOLD}` : `1px solid ${BORDER}`, backgroundColor: bData.category === opt ? `${GOLD}10` : WHITE, color: NAVY, fontWeight: bData.category === opt ? 700 : 500, cursor: "pointer" }}
+                  >
+                    {opt}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {bStep === 1 && (
+            <div>
+              <h3 style={{ fontSize: 18, color: NAVY, margin: "0 0 16px" }}>O que você deseja analisar?</h3>
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                {["Ranking de Marcas", "Ranking de Produtores", "Ranking de Importadores", "Evolução do Mercado", "Comparativo de Países de Origem", "Comparativo de Tipos de Vinho"].map(opt => (
+                  <button
+                    key={opt}
+                    onClick={() => setBData(p => ({ ...p, dimension: opt }))}
+                    style={{ padding: "14px 16px", textAlign: "left", borderRadius: 10, border: bData.dimension === opt ? `2px solid ${GOLD}` : `1px solid ${BORDER}`, backgroundColor: bData.dimension === opt ? `${GOLD}10` : WHITE, color: NAVY, fontWeight: bData.dimension === opt ? 700 : 500, cursor: "pointer", transition: "all 0.15s" }}
+                  >
+                    {opt}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {bStep === 2 && (
+            <div>
+              <h3 style={{ fontSize: 18, color: NAVY, margin: "0 0 16px" }}>Qual o período da análise?</h3>
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                {["Últimos 12 meses", "Ano atual (YTD)", "Ano anterior fechado", "Últimos 3 anos"].map(opt => (
+                  <button
+                    key={opt}
+                    onClick={() => setBData(p => ({ ...p, period: opt }))}
+                    style={{ padding: "14px 16px", textAlign: "left", borderRadius: 10, border: bData.period === opt ? `2px solid ${GOLD}` : `1px solid ${BORDER}`, backgroundColor: bData.period === opt ? `${GOLD}10` : WHITE, color: NAVY, fontWeight: bData.period === opt ? 700 : 500, cursor: "pointer", transition: "all 0.15s" }}
+                  >
+                    {opt}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {bStep === 3 && (
+            <div>
+              <h3 style={{ fontSize: 18, color: NAVY, margin: "0 0 16px" }}>Quais métricas incluir?</h3>
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                {["Volume", "Valor", "Preço Médio"].map(opt => {
+                  const isSel = bData.metrics.includes(opt);
+                  return (
+                    <button
+                      key={opt}
+                      onClick={() => setBData(p => ({ ...p, metrics: isSel ? p.metrics.filter(m => m !== opt) : [...p.metrics, opt] }))}
+                      style={{ padding: "14px 16px", textAlign: "left", borderRadius: 10, border: isSel ? `2px solid ${GOLD}` : `1px solid ${BORDER}`, backgroundColor: isSel ? `${GOLD}10` : WHITE, color: NAVY, fontWeight: isSel ? 700 : 500, cursor: "pointer", transition: "all 0.15s", display: "flex", justifyContent: "space-between" }}
+                    >
+                      <span>{opt}</span>
+                      {isSel && <span style={{ color: GOLD, fontWeight: 900 }}>✓</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {bStep === 4 && (
+            <div>
+              <h3 style={{ fontSize: 18, color: NAVY, margin: "0 0 16px" }}>Algum filtro adicional? (Opcional)</h3>
+              <textarea
+                value={bData.customFilters}
+                onChange={e => setBData(p => ({ ...p, customFilters: e.target.value }))}
+                placeholder="Exemplo: Apenas vinhos tintos, focar em vinhos da Itália..."
+                rows={4}
+                style={{ width: "100%", padding: "14px 16px", borderRadius: 10, border: `1px solid ${BORDER}`, fontSize: 14, fontFamily: "inherit", backgroundColor: WHITE, outline: "none", resize: "none" }}
+              />
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div style={{ padding: "16px 20px", borderTop: `1px solid ${BORDER}`, display: "flex", justifyContent: "space-between", backgroundColor: BG, flexShrink: 0 }}>
+        <button
+          onClick={() => bStep > 0 ? setBStep(bStep - 1) : setShowBuilder(false)}
+          style={{ padding: "10px 20px", borderRadius: 8, border: `1px solid ${BORDER}`, backgroundColor: WHITE, color: NAVY, fontWeight: 600, cursor: "pointer" }}
+        >
+          {bStep > 0 ? "Voltar" : "Cancelar"}
+        </button>
+        {bStep < 4 ? (
+          <button
+            onClick={() => setBStep(bStep + 1)}
+            disabled={(bStep === 0 && !bData.category) || (bStep === 1 && !bData.dimension) || (bStep === 2 && !bData.period) || (bStep === 3 && bData.metrics.length === 0)}
+            style={{ padding: "10px 20px", borderRadius: 8, border: "none", backgroundColor: ((bStep === 0 && !bData.category) || (bStep === 1 && !bData.dimension) || (bStep === 2 && !bData.period) || (bStep === 3 && bData.metrics.length === 0)) ? BORDER : GOLD, color: ((bStep === 0 && !bData.category) || (bStep === 1 && !bData.dimension) || (bStep === 2 && !bData.period) || (bStep === 3 && bData.metrics.length === 0)) ? MUTED : WHITE, fontWeight: 700, cursor: ((bStep === 0 && !bData.category) || (bStep === 1 && !bData.dimension) || (bStep === 2 && !bData.period) || (bStep === 3 && bData.metrics.length === 0)) ? "not-allowed" : "pointer" }}
+          >
+            Próximo
+          </button>
+        ) : (
+          <button
+            onClick={() => {
+              const dim = bData.dimension || "panorama do mercado";
+              const category = bData.category && bData.category !== "Total do mercado" ? ` para a categoria ${bData.category}` : "";
+              const metrics = bData.metrics.length > 0 ? ` considerando ${bData.metrics.join(" e ")}` : "";
+              const period = bData.period ? ` no período: ${bData.period}` : "";
+              const filters = bData.customFilters ? ` Aplicar os seguintes filtros: ${bData.customFilters}` : "";
+              const query = `Por favor, mostre o ${dim}${category}${metrics}${period}.${filters}`.trim();
+              sendMessage(query);
+              setShowBuilder(false);
+              setBStep(0);
+              setBData({ category: "", dimension: "", period: "", metrics: [], customFilters: "" });
+            }}
+            style={{ padding: "10px 20px", borderRadius: 8, border: "none", backgroundColor: GOLD, color: WHITE, fontWeight: 700, cursor: "pointer" }}
+          >
+            Enviar pesquisa
+          </button>
+        )}
+      </div>
+    </div>
+  );
+
   const chatArea = (
     <div style={{
       flex: 1,
@@ -1423,6 +1594,31 @@ function MercadoIAPageInner() {
           </div>
         ) : (
           <>
+            <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
+              <button
+                onClick={() => {
+                  const knownCategory = filtros?.produtos?.join(", ") ?? "";
+                  setBStep(knownCategory ? 1 : 0);
+                  setBData({ category: knownCategory, dimension: "", period: "", metrics: [], customFilters: "" });
+                  setShowBuilder(true);
+                }}
+                style={{
+                  padding: "6px 14px",
+                  borderRadius: 16,
+                  border: `1px solid ${GOLD}40`,
+                  backgroundColor: `${GOLD}10`,
+                  color: NAVY,
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  transition: "all 0.15s",
+                }}
+                onMouseEnter={e => e.currentTarget.style.backgroundColor = `${GOLD}20`}
+                onMouseLeave={e => e.currentTarget.style.backgroundColor = `${GOLD}10`}
+              >
+                Montar pesquisa passo a passo
+              </button>
+            </div>
             <div style={{ display: "flex", gap: 10, alignItems: "flex-end", padding: isMobile ? 6 : 0, backgroundColor: isMobile ? BG : "transparent", borderRadius: isMobile ? 24 : 0 }}>
               <textarea
                 value={question}
@@ -1503,13 +1699,13 @@ function MercadoIAPageInner() {
               </button>
             </div>
           )}
-          {step === -1 ? chatArea : <div style={{ padding: "16px" }}>{wizardCard}</div>}
+          {step === -1 ? (showBuilder ? builderArea : chatArea) : <div style={{ padding: "16px" }}>{wizardCard}</div>}
         </div>
       ) : (
         /* ── Desktop layout ────────────────────────────────── */
         <div style={{ display: "flex", gap: 20, alignItems: "flex-start" }}>
           {iaPanel}
-          {step === -1 ? chatArea : wizardCard}
+          {step === -1 ? (showBuilder ? builderArea : chatArea) : wizardCard}
         </div>
       )}
     </AppShell>

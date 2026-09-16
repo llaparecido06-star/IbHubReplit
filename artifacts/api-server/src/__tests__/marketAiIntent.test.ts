@@ -3293,6 +3293,136 @@ describe("deterministic follow-up merging", () => {
     )).toMatchObject({ ano_inicio: 2024, ano_fim: 2026 });
   });
 
+  it("round-trips a confirmed producer ranking with both metrics", () => {
+    const validation = validateMarketQueryIntent({
+      action: "ranking",
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: [],
+      rank_by: "value",
+      rank_metrics: ["value", "volume"],
+      top_n: 15,
+      confidence: 1,
+      ambiguities: [],
+      unsupported_filters: [],
+      clarification: null,
+    }, "market_brasil_imports");
+    if (validation.status !== "ready") throw new Error("Expected ready intent");
+
+    expect(parseStoredValidatedRankingIntent(
+      validation.intent,
+      "market_brasil_imports",
+    )).toMatchObject({
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      rank_by: "value",
+      rank_metrics: ["value", "volume"],
+      top_n: 15,
+    });
+  });
+
+  it("round-trips every required field of a confirmed composite plan", () => {
+    const stored = parseStoredValidatedRankingIntent({
+      action: "ranking",
+      dimension: "produtor",
+      dimensions: ["produtor", "distribuidor"],
+      filters: [
+        { dim: "produtor", val: "MARQUÉS DE CÁCERES" },
+        { dim: "pais_origem", val: "ESPANHA" },
+        { dim: "regiao", val: "RIOJA" },
+      ],
+      rank_by: "value",
+      rank_metrics: ["value", "volume"],
+      comparison_years: [2025, 2026],
+      ano_inicio: 2025,
+      ano_fim: 2026,
+      rolling_months: 12,
+      top_n: 10,
+    }, "market_brasil_imports");
+
+    expect(stored).toMatchObject({
+      dimension: "produtor",
+      dimensions: ["produtor", "distribuidor"],
+      rank_metrics: ["value", "volume"],
+      comparison_years: [2025, 2026],
+      ano_inicio: 2025,
+      ano_fim: 2026,
+      rolling_months: 12,
+      top_n: 10,
+    });
+    expect(stored?.filters).toEqual(expect.arrayContaining([
+      { dim: "produtor", val: "MARQUÉS DE CÁCERES" },
+      { dim: "pais_origem", val: "ESPANHA" },
+      { dim: "regiao", val: "RIOJA" },
+    ]));
+  });
+
+  it("rejects incomplete or mutated stored confirmation plans", () => {
+    expect(parseStoredValidatedRankingIntent(
+      { dimension: "produtor" },
+      "market_brasil_imports",
+    )).toBeNull();
+
+    expect(parseStoredValidatedRankingIntent({
+      action: "ranking",
+      dimension: "produtor",
+      dimensions: ["produtor", "distribuidor"],
+      filters: [
+        { dim: "produtor", val: "MARQUÉS DE CÁCERES" },
+        { dim: "pais_origem", val: "ESPANHA" },
+        { dim: "regiao", val: "RIOJA" },
+      ],
+      rank_by: "value",
+      rank_metrics: ["value", "volume"],
+      comparison_years: [2025, 2026],
+      ano_inicio: 2025,
+      ano_fim: 2026,
+      rolling_months: 121,
+      top_n: 10,
+    }, "market_brasil_imports")).toBeNull();
+
+    expect(parseStoredValidatedRankingIntent({
+      action: "ranking",
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: [],
+      rank_by: "value",
+      rank_metrics: ["value", "unsupported"],
+      top_n: 10,
+    }, "market_brasil_imports")).toBeNull();
+
+    expect(parseStoredValidatedRankingIntent({
+      action: "ranking",
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: [],
+      rank_by: "value",
+      top_n: 10,
+      single_value: "yes",
+    }, "market_brasil_imports")).toBeNull();
+
+    expect(parseStoredValidatedRankingIntent({
+      action: "ranking",
+      dimension: "pais_base",
+      dimensions: ["pais_base"],
+      filters: [],
+      rank_by: "value",
+      top_n: 10,
+      country_scope: ["Brasil", 42],
+      country_scope_label: "América do Sul",
+    }, "market_global")).toBeNull();
+
+    expect(parseStoredValidatedRankingIntent({
+      action: "ranking",
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: [],
+      rank_by: "value",
+      top_n: 10,
+      unsupported_dimensions: ["campo_inventado"],
+    }, "market_brasil_imports")).toBeNull();
+  });
+
   it("keeps the producer ranking and applies a requested quarter", () => {
     const scoped: ValidatedRankingIntent = {
       action: "ranking",
@@ -4161,6 +4291,35 @@ describe("immutable explicit Brasil Importação constraints", () => {
     });
     expect(enforced.intent.ano).toBe(2025);
     expect(enforced.conflicts).toContain("explicit_constraint_changed:filter:produtor");
+  });
+
+  it("preserves every scope in the exact composite brand request", () => {
+    const question = "Faça uma análise da marca Marqués de Cáceres. Compare 2026 com 2025 e use os últimos 12 meses com dados fechados. Mostre a evolução de valor FOB, volume C9L e US$/C9L. Compare com as principais marcas de origem espanhola e da região de Rioja. Apresente rankings por valor e volume com até 10 posições e mostre os principais importadores/distribuidores relacionados à marca.";
+    const currentTurn = ranking({
+      dimension: "distribuidor",
+      dimensions: ["distribuidor"],
+      filters: [
+        { dim: "produtor", val: "MARQUÉS DE CÁCERES" },
+        { dim: "pais_origem", val: "ESPANHA" },
+      ],
+      rank_by: "value",
+    });
+    const constraints = captureBrasilImportsExplicitIntentConstraints(question, currentTurn);
+    const enforced = enforceBrasilImportsExplicitIntentConstraints(currentTurn, constraints);
+
+    expect(enforced.intent).toMatchObject({
+      dimension: "produtor",
+      dimensions: ["produtor", "distribuidor"],
+      rank_metrics: ["value", "volume"],
+      comparison_years: [2025, 2026],
+      rolling_months: 12,
+      top_n: 10,
+    });
+    expect(enforced.intent.filters).toEqual(expect.arrayContaining([
+      { dim: "produtor", val: "MARQUÉS DE CÁCERES" },
+      { dim: "pais_origem", val: "ESPANHA" },
+      { dim: "regiao", val: "RIOJA" },
+    ]));
   });
 
   it("does not mistake Brasil as origin when it is explicitly the destination", () => {

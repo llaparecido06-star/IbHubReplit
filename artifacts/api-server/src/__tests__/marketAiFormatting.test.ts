@@ -20,6 +20,10 @@ import {
   inferBrasilImportsPositionEntity,
   getMarketIntentConfirmationAction,
   requiresMarketIntentConfirmation,
+  isBrasilImportsCompositeBrandRequest,
+  buildBrasilImportsCompositePlan,
+  allRequiredMarketBlocksHaveData,
+  resolveCompositeAnnualMonthCutoff,
 } from "../routes/marketAi.js";
 
 describe("Global absolute metric formatting", () => {
@@ -93,6 +97,83 @@ describe("Market AI conversational confirmation", () => {
       ano_inicio: 2025,
       ano_fim: 2026,
     }, "Compare a marca, os rankings da Espanha e de Rioja e os distribuidores")).toBe(true);
+  });
+});
+
+describe("Brasil Imports composite brand plan", () => {
+  const compositeIntent = {
+    action: "ranking" as const,
+    dimension: "produtor",
+    dimensions: ["produtor", "distribuidor"],
+    filters: [
+      { dim: "pais_origem", val: "ESPANHA" },
+      { dim: "regiao", val: "RIOJA" },
+      { dim: "produtor", val: "MARQUÉS DE CÁCERES" },
+    ],
+    rank_by: "value" as const,
+    rank_metrics: ["value", "volume"] as Array<"value" | "volume">,
+    comparison_years: [2025, 2026],
+    ano_inicio: 2025,
+    ano_fim: 2026,
+    rolling_months: 12,
+    top_n: 10,
+  };
+
+  it("detects the confirmed multi-scope request", () => {
+    expect(isBrasilImportsCompositeBrandRequest("market_brasil_imports", compositeIntent)).toBe(true);
+    expect(isBrasilImportsCompositeBrandRequest("market_global", compositeIntent)).toBe(false);
+  });
+
+  it("builds independent denominator scopes without leaking the brand filter", () => {
+    const plan = buildBrasilImportsCompositePlan(compositeIntent);
+    expect(plan).not.toBeNull();
+    expect(plan?.annualFilters).toEqual([
+      { dim: "produtor", val: "MARQUÉS DE CÁCERES" },
+    ]);
+    expect(plan?.spainFilters).toEqual([{ dim: "pais_origem", val: "ESPANHA" }]);
+    expect(plan?.riojaFilters).toEqual([
+      { dim: "pais_origem", val: "ESPANHA" },
+      { dim: "regiao", val: "RIOJA" },
+    ]);
+    expect(plan?.distributorFilters).toEqual([
+      { dim: "produtor", val: "MARQUÉS DE CÁCERES" },
+    ]);
+    expect(plan?.years).toEqual([2025, 2026]);
+    expect(plan?.rollingMonths).toBe(12);
+  });
+
+  it("blocks charging when any required composite block is empty or fails", () => {
+    const complete = [
+      "produtor — participação do faturamento: 1. MARCA A — 10%",
+      "distribuidor — participação do volume: 1. DISTRIBUIDOR A — 20%",
+    ];
+    const partial = [...complete, "ℹ️ NÃO ENCONTRADO NA BASE. Nenhum dado."];
+    expect(allRequiredMarketBlocksHaveData(complete)).toBe(true);
+    expect(allRequiredMarketBlocksHaveData(partial)).toBe(false);
+    expect(shouldChargeMarketAiResponse({
+      tableName: "market_brasil_imports",
+      answer: complete.join("\n"),
+      usedTools: true,
+      toolReturnedData: allRequiredMarketBlocksHaveData(partial),
+      isFreeContextCorrection: false,
+      preQueryOk: true,
+      postQueryOk: true,
+    })).toBe(false);
+  });
+
+  it("uses the same closed-month cutoff for a partial latest year", () => {
+    expect(resolveCompositeAnnualMonthCutoff(
+      [2025, 2026],
+      { anoMax: 2026, ultimoMes: 9 },
+    )).toBe(9);
+    expect(resolveCompositeAnnualMonthCutoff(
+      [2024, 2025],
+      { anoMax: 2026, ultimoMes: 9 },
+    )).toBeNull();
+    expect(resolveCompositeAnnualMonthCutoff(
+      [2025, 2026],
+      { anoMax: 2026, ultimoMes: 12 },
+    )).toBeNull();
   });
 });
 

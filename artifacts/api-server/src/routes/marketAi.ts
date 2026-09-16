@@ -4946,6 +4946,193 @@ async function queryBrasilImportsRollingYearRanking(
   return `**Período: ${periodLabel} — ${rollingMonths} meses disponíveis mais recentes.**\n\n${formatGenericResult(rows, displayDimension, args.rank_by)}`;
 }
 
+type CompositeQueryResult = { result: string; complete: boolean };
+
+export function resolveCompositeAnnualMonthCutoff(
+  years: number[],
+  coverage: { anoMax?: number | null; ultimoMes?: number | null } | null,
+): number | null {
+  if (!years.length || !coverage?.anoMax || !coverage.ultimoMes) return null;
+  const latestRequestedYear = Math.max(...years);
+  return coverage.anoMax === latestRequestedYear && coverage.ultimoMes < 12
+    ? coverage.ultimoMes
+    : null;
+}
+
+async function queryBrasilImportsAnnualBrandComparison(
+  producer: { dim: "produtor"; val: string },
+  filters: Array<{ dim: string; val: string }>,
+  years: number[],
+  filtros: SessionFiltros,
+): Promise<CompositeQueryResult> {
+  const coverage = await getBaseCoverage("market_brasil_imports").catch(() => null);
+  const latestRequestedYear = Math.max(...years);
+  if (!coverage?.anoMax || coverage.anoMax < latestRequestedYear) {
+    return {
+      result: toolFailureMsg("A cobertura da base não permite formar todos os anos da comparação solicitada."),
+      complete: false,
+    };
+  }
+  const commonMonthEnd = resolveCompositeAnnualMonthCutoff(years, coverage);
+  const totals = new Map(years.map(year => [year, { fob: 0, c9l: 0 }]));
+  let offset = 0;
+  const PAGE = 1000;
+  const MAX_ROWS = 200_000;
+  while (offset < MAX_ROWS) {
+    let query: any = supabaseAdmin
+      .from("market_brasil_imports" as any)
+      .select('"ID","ANO","MÊS","FOB US$","C9L"')
+      .in("ANO", years)
+      .order("ID", { ascending: true })
+      .range(offset, offset + PAGE - 1);
+    if (filtros.produtos?.length) query = query.in("DESCRICAO_NCM", filtros.produtos);
+    for (const rawFilter of [producer, ...filters]) {
+      const normalized = normalizeBrasilImportsFilter(
+        normalizeIntentDimensionForRpc(rawFilter.dim, "market_brasil_imports"),
+        rawFilter.val,
+      );
+      const filterColumn = mapDimToColumn(normalized.dim, "market_brasil_imports");
+      if (!filterColumn) return { result: unsupportedToolFilterMsg([normalized.dim]), complete: false };
+      query = applyBrasilImportsDocConstraint(query, normalized.dim, normalized.val, filterColumn);
+    }
+    const { data, error } = await query;
+    if (error) return { result: toolFailureMsg(error.message), complete: false };
+    const rows = ((data as any[] | null) ?? []);
+    for (const row of rows) {
+      const month = brasilImportsMonthNumber(row["MÊS"]);
+      if (commonMonthEnd != null && (month == null || month > commonMonthEnd)) continue;
+      const bucket = totals.get(Number(row.ANO));
+      if (!bucket) continue;
+      bucket.fob += retailNum(row["FOB US$"]);
+      bucket.c9l += retailNum(row.C9L);
+    }
+    if (rows.length < PAGE) break;
+    offset += PAGE;
+  }
+  if (offset >= MAX_ROWS) {
+    return { result: toolFailureMsg("A consulta excedeu o limite seguro de registros."), complete: false };
+  }
+  const complete = years.every(year => {
+    const bucket = totals.get(year)!;
+    return bucket.fob > 0 && bucket.c9l > 0;
+  });
+  if (!complete) {
+    const missing = years.filter(year => {
+      const bucket = totals.get(year)!;
+      return !(bucket.fob > 0 && bucket.c9l > 0);
+    });
+    return {
+      result: `${emptyResultMsg()}\n\nAnos sem valor FOB e volume C9L completos para ${producer.val}: ${missing.join(", ")}.`,
+      complete: false,
+    };
+  }
+  const pct = (current: number, previous: number) =>
+    `${((current - previous) / previous * 100).toFixed(1)}%`;
+  const lines = [
+    `**Comparação anual da marca ${producer.val}${commonMonthEnd != null ? ` — janeiro a ${["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"][commonMonthEnd - 1]} em todos os anos` : ""}.**`,
+    ...years.map(year => {
+      const bucket = totals.get(year)!;
+      const periodLabel = commonMonthEnd != null
+        ? `${year} (jan–${["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"][commonMonthEnd - 1]})`
+        : String(year);
+      return `- ${periodLabel}: preço médio US$ ${(bucket.fob / bucket.c9l).toFixed(2)}/C9L.`;
+    }),
+  ];
+  for (let index = 1; index < years.length; index++) {
+    const previousYear = years[index - 1];
+    const currentYear = years[index];
+    const previous = totals.get(previousYear)!;
+    const current = totals.get(currentYear)!;
+    lines.push(
+      `- ${currentYear} vs. ${previousYear}: valor FOB ${pct(current.fob, previous.fob)}; volume C9L ${pct(current.c9l, previous.c9l)}; preço médio ${pct(current.fob / current.c9l, previous.fob / previous.c9l)}.`,
+    );
+  }
+  return { result: lines.join("\n"), complete: true };
+}
+
+async function queryBrasilImportsRollingBrandComparison(
+  producer: { dim: "produtor"; val: string },
+  filters: Array<{ dim: string; val: string }>,
+  rollingMonths: number,
+  filtros: SessionFiltros,
+): Promise<CompositeQueryResult> {
+  const coverage = await getBaseCoverage("market_brasil_imports").catch(() => null);
+  const endYear = coverage?.anoMax ?? null;
+  const endMonth = coverage?.ultimoMes ?? null;
+  if (!endYear || !endMonth) {
+    return { result: toolFailureMsg("Não foi possível determinar o último mês disponível da base."), complete: false };
+  }
+  const currentEnd = endYear * 12 + endMonth - 1;
+  const currentStart = currentEnd - rollingMonths + 1;
+  const previousEnd = currentStart - 1;
+  const previousStart = previousEnd - rollingMonths + 1;
+  const groups = { current: { fob: 0, c9l: 0 }, previous: { fob: 0, c9l: 0 } };
+  let offset = 0;
+  const PAGE = 1000;
+  const MAX_ROWS = 200_000;
+  const column = mapDimToColumn("produtor", "market_brasil_imports");
+  if (!column) return { result: unsupportedToolFilterMsg(["produtor"]), complete: false };
+  while (offset < MAX_ROWS) {
+    let query: any = supabaseAdmin
+      .from("market_brasil_imports" as any)
+      .select(`"ID","ANO","MÊS","${column}","FOB US$","C9L"`)
+      .gte("ANO", Math.floor(previousStart / 12))
+      .lte("ANO", endYear)
+      .order("ID", { ascending: true })
+      .range(offset, offset + PAGE - 1);
+    if (filtros.produtos?.length) query = query.in("DESCRICAO_NCM", filtros.produtos);
+    for (const rawFilter of [producer, ...filters]) {
+      const normalized = normalizeBrasilImportsFilter(
+        normalizeIntentDimensionForRpc(rawFilter.dim, "market_brasil_imports"),
+        rawFilter.val,
+      );
+      const filterColumn = mapDimToColumn(normalized.dim, "market_brasil_imports");
+      if (!filterColumn) return { result: unsupportedToolFilterMsg([normalized.dim]), complete: false };
+      const value = normalized.dim === "pais_origem"
+        ? normalizeGeoValue(normalized.val, "market_brasil_imports")
+        : normalized.val;
+      query = applyBrasilImportsDocConstraint(query, normalized.dim, value, filterColumn);
+    }
+    const { data, error } = await query;
+    if (error) return { result: toolFailureMsg(error.message), complete: false };
+    for (const row of ((data as any[] | null) ?? [])) {
+      const year = Number(row.ANO);
+      const month = brasilImportsMonthNumber(row["MÊS"]);
+      if (!Number.isInteger(year) || month == null) continue;
+      const index = year * 12 + month - 1;
+      const bucket = index >= currentStart && index <= currentEnd
+        ? groups.current
+        : index >= previousStart && index <= previousEnd ? groups.previous : null;
+      if (!bucket) continue;
+      bucket.fob += retailNum(row["FOB US$"]);
+      bucket.c9l += retailNum(row.C9L);
+    }
+    const rows = ((data as any[] | null) ?? []);
+    if (rows.length < PAGE) break;
+    offset += PAGE;
+  }
+  if (offset >= MAX_ROWS) {
+    return { result: toolFailureMsg("A consulta excedeu o limite seguro de registros."), complete: false };
+  }
+  if (!(groups.current.fob > 0 && groups.current.c9l > 0)
+    || !(groups.previous.fob > 0 && groups.previous.c9l > 0)) {
+    return { result: emptyResultMsg(), complete: false };
+  }
+  const pct = (current: number, previous: number) => previous > 0
+    ? `${((current - previous) / previous * 100).toFixed(1)}%`
+    : "não calculável";
+  const currentPrice = groups.current.c9l > 0 ? groups.current.fob / groups.current.c9l : 0;
+  const previousPrice = groups.previous.c9l > 0 ? groups.previous.fob / groups.previous.c9l : 0;
+  const monthNames = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+  const label = `${monthNames[currentStart % 12]} de ${Math.floor(currentStart / 12)} a ${monthNames[currentEnd % 12]} de ${Math.floor(currentEnd / 12)}`;
+  return { result: [
+    `**Comparação móvel da marca ${producer.val} — ${rollingMonths} meses consecutivos por janela (${label}).**`,
+    `- Valor FOB: ${pct(groups.current.fob, groups.previous.fob)} na janela atual versus a anterior.`,
+    `- Volume C9L: ${pct(groups.current.c9l, groups.previous.c9l)} na janela atual versus a anterior.`,
+    `- Preço médio US$/C9L: ${currentPrice > 0 && previousPrice > 0 ? pct(currentPrice, previousPrice) : "não calculável"} na janela atual versus a anterior.`,
+  ].join("\n"), complete: true };
+}
+
 async function queryBrasilImportsEntityPosition(
   entityName: string,
   intent: ValidatedRankingIntent,
@@ -4963,13 +5150,13 @@ async function queryBrasilImportsEntityPosition(
   let rollingStartIndex: number | null = null;
   let rollingEndIndex: number | null = null;
   let rollingPeriodLabel = "";
-  if (intent.rolling_months === 12) {
+  if (intent.rolling_months != null) {
     const coverage = await getBaseCoverage("market_brasil_imports").catch(() => null);
     const endYear = coverage?.anoMax ?? null;
     const endMonth = coverage?.ultimoMes ?? null;
     if (!endYear || !endMonth) return toolFailureMsg("Não foi possível determinar o último mês disponível da base.");
     rollingEndIndex = endYear * 12 + endMonth - 1;
-    rollingStartIndex = rollingEndIndex - 11;
+    rollingStartIndex = rollingEndIndex - intent.rolling_months + 1;
     yearMin = Math.floor(rollingStartIndex / 12);
     yearMax = endYear;
     monthMin = undefined;
@@ -7302,6 +7489,12 @@ export function isToolDataResult(result: string): boolean {
   return true;
 }
 
+export function allRequiredMarketBlocksHaveData(results: string[]): boolean {
+  return results.length > 0 && results.every(result =>
+    isToolDataResult(result) && !/^Não encontrei/i.test(result.trim()),
+  );
+}
+
 // ── Dimension → Column mapping ────────────────────────────────────────────────
 
 function mapDimToColumn(dim: string, tableName: string): string | null {
@@ -7488,6 +7681,86 @@ export function requiresMarketIntentConfirmation(
     || Boolean(intent.rolling_months)
     || (asksComparison && (intent.ano_inicio != null || intent.ano_fim != null))
     || (intent.filters.length >= 2 && asksMultipleOutputs);
+}
+
+export interface BrasilImportsCompositePlan {
+  producer: { dim: "produtor"; val: string };
+  annualFilters: Array<{ dim: string; val: string }>;
+  spainFilters: Array<{ dim: string; val: string }>;
+  riojaFilters: Array<{ dim: string; val: string }>;
+  distributorFilters: Array<{ dim: string; val: string }>;
+  years: number[];
+  rollingMonths: number;
+  topN: number;
+}
+
+/** Detects the explicitly confirmed multi-scope brand analysis. */
+export function isBrasilImportsCompositeBrandRequest(
+  tableName: string,
+  intent: ValidatedRankingIntent | null | undefined,
+): boolean {
+  if (tableName !== "market_brasil_imports" || !intent) return false;
+  const dimensions = new Set((intent.dimensions?.length ? intent.dimensions : [intent.dimension])
+    .map(value => normalizeIntentDimensionForRpc(value, tableName)));
+  const producer = intent.filters.find(filter =>
+    ["produtor", "marca"].includes(normalizeIntentDimensionForRpc(filter.dim, tableName)),
+  );
+  const country = intent.filters.some(filter =>
+    normalizeIntentDimensionForRpc(filter.dim, tableName) === "pais_origem"
+      && /ESPANHA|SPAIN/i.test(filter.val),
+  );
+  const rioja = intent.filters.some(filter =>
+    normalizeIntentDimensionForRpc(filter.dim, tableName) === "regiao"
+      && /RIOJA/i.test(filter.val),
+  );
+  const metrics = new Set(intent.rank_metrics ?? [intent.rank_by]);
+  return Boolean(
+    producer
+    && country
+    && rioja
+    && (dimensions.has("produtor") || dimensions.has("marca"))
+    && dimensions.has("distribuidor")
+    && metrics.has("value")
+    && metrics.has("volume")
+    && (intent.comparison_years?.length || (intent.ano_inicio != null && intent.ano_fim != null))
+    && intent.rolling_months != null,
+  );
+}
+
+/** Creates immutable, denominator-specific scopes for the composite request. */
+export function buildBrasilImportsCompositePlan(
+  intent: ValidatedRankingIntent,
+): BrasilImportsCompositePlan | null {
+  if (!isBrasilImportsCompositeBrandRequest("market_brasil_imports", intent)) return null;
+  const normalized = intent.filters.map(filter => ({
+    ...filter,
+    dim: normalizeIntentDimensionForRpc(filter.dim, "market_brasil_imports"),
+  }));
+  const producer = normalized.find(filter => ["produtor", "marca"].includes(filter.dim));
+  if (!producer) return null;
+  const competitorFilters = normalized.filter(filter =>
+    !["produtor", "marca", "distribuidor", "regiao", "pais_origem"].includes(filter.dim),
+  );
+  const country = normalized.filter(filter =>
+    filter.dim === "pais_origem" && /ESPANHA|SPAIN/i.test(filter.val),
+  );
+  const region = normalized.filter(filter => filter.dim === "regiao" && /RIOJA/i.test(filter.val));
+  const years = intent.comparison_years?.length
+    ? [...new Set(intent.comparison_years)].sort((a, b) => a - b)
+    : Array.from(
+      { length: (intent.ano_fim ?? 0) - (intent.ano_inicio ?? 0) + 1 },
+      (_, index) => (intent.ano_inicio ?? 0) + index,
+    );
+  return {
+    producer: { dim: "produtor", val: producer.val },
+    annualFilters: [{ ...producer, dim: "produtor" }, ...competitorFilters],
+    spainFilters: [...country, ...competitorFilters],
+    riojaFilters: [...country, ...region, ...competitorFilters],
+    distributorFilters: [{ ...producer, dim: "produtor" }, ...competitorFilters],
+    years,
+    rollingMonths: intent.rolling_months ?? 12,
+    topN: intent.top_n,
+  };
 }
 
 function formatMarketIntentConfirmation(
@@ -8727,7 +9000,11 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     }
     if (pendingConfirmation && confirmationAction === "confirm") {
       question = pendingConfirmation.question;
-      selectedGeographyIntent = pendingConfirmation.intent as RawMarketQueryIntent;
+      // The pending plan has already passed server-side validation and is the
+      // exact plan the user approved. Do not feed it through interpretation,
+      // catalog resolution, history merge or validation a second time: those
+      // stages can mutate a valid confirmed plan into a clarification.
+      validatedRankingIntent = pendingConfirmation.intent;
       confirmedMarketIntent = true;
       await clearPendingMarketIntentConfirmation(session_id!, userId);
     } else if (pendingConfirmation && confirmationAction === "revise") {
@@ -8776,7 +9053,11 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       });
       return;
     }
-    if (DEDICATED_FILTERED_RPC[tableName] && getSupportedIntentDimensions(tableName).length > 0) {
+    if (
+      !validatedRankingIntent
+      && DEDICATED_FILTERED_RPC[tableName]
+      && getSupportedIntentDimensions(tableName).length > 0
+    ) {
       if (tableName === "market_brasil_imports") {
         const unsupportedPriceClarification = getBrasilImportsUnsupportedPriceClarification(question, userLang);
         if (unsupportedPriceClarification) {
@@ -9377,8 +9658,11 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           ?? 12,
       }
       : previousValidatedIntent;
-    const positionLookupHandled = Boolean(positionEntity && positionScopeIntent);
-    if (positionEntity && positionScopeIntent) {
+    const compositePlan = exactIntent
+      ? buildBrasilImportsCompositePlan(exactIntent)
+      : null;
+    const positionLookupHandled = Boolean(positionEntity && positionScopeIntent && !compositePlan);
+    if (positionEntity && positionScopeIntent && !compositePlan) {
       const toolResult = await queryBrasilImportsEntityPosition(
         positionEntity,
         positionScopeIntent,
@@ -9416,6 +9700,88 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       // generic temporal inheritance, which otherwise turns a market-wide
       // price question into a ranking by the previous display dimension.
       aiAnswer = toolResult;
+    } else if (compositePlan && exactIntent) {
+      receiptExecutedYears = [...compositePlan.years];
+      const annualResult = await queryBrasilImportsAnnualBrandComparison(
+        compositePlan.producer,
+        compositePlan.annualFilters.filter(filter => filter.dim !== "produtor"),
+        compositePlan.years,
+        filtros,
+      );
+      const rollingResult = await queryBrasilImportsRollingBrandComparison(
+        compositePlan.producer,
+        compositePlan.annualFilters.filter(filter => filter.dim !== "produtor"),
+        compositePlan.rollingMonths,
+        filtros,
+      );
+      const rankingBlocks = await Promise.all([
+        ["Espanha — ranking de produtores por valor FOB", compositePlan.spainFilters, "value"],
+        ["Espanha — ranking de produtores por volume C9L", compositePlan.spainFilters, "volume"],
+        ["Rioja — ranking de produtores por valor FOB", compositePlan.riojaFilters, "value"],
+        ["Rioja — ranking de produtores por volume C9L", compositePlan.riojaFilters, "volume"],
+      ].map(async ([title, filters, rankBy]) => ({
+        title,
+        result: await queryBrasilImportsRollingYearRanking(
+          {
+            dimension: "produtor",
+            rank_by: rankBy,
+            top_n: compositePlan.topN,
+            rolling_months: compositePlan.rollingMonths,
+          },
+          filtros,
+          filters as Array<{ dim: string; val: string }>,
+        ),
+      })));
+      const positionBlocks = await Promise.all([
+        ["Espanha — posição da marca por valor FOB", compositePlan.spainFilters, "value"],
+        ["Espanha — posição da marca por volume C9L", compositePlan.spainFilters, "volume"],
+        ["Rioja — posição da marca por valor FOB", compositePlan.riojaFilters, "value"],
+        ["Rioja — posição da marca por volume C9L", compositePlan.riojaFilters, "volume"],
+      ].map(async ([title, filters, rankBy]) => ({
+        title,
+        result: await queryBrasilImportsEntityPosition(
+          compositePlan.producer.val,
+          {
+            ...exactIntent,
+            dimension: "produtor",
+            dimensions: ["produtor"],
+            filters: filters as Array<{ dim: string; val: string }>,
+            rank_by: rankBy as "value" | "volume",
+            rank_metrics: [rankBy as "value" | "volume"],
+            rolling_months: compositePlan.rollingMonths,
+          },
+          filtros,
+        ),
+      })));
+      const distributorResult = await queryBrasilImportsRollingYearRanking(
+          {
+            dimension: "distribuidor",
+            rank_by: "value",
+            top_n: compositePlan.topN,
+            rolling_months: compositePlan.rollingMonths,
+          },
+          filtros,
+          compositePlan.distributorFilters,
+        );
+      const blocks = [
+        ["1. Evolução anual da marca", annualResult.result],
+        ["2. Comparação móvel da marca", rollingResult.result],
+        ...rankingBlocks.map(block => [block.title, block.result] as const),
+        ...positionBlocks.map(block => [block.title, block.result] as const),
+        ["11. Distribuidores relacionados à marca", distributorResult],
+      ] as Array<[string, string]>;
+      const allBlocksHaveData = annualResult.complete
+        && rollingResult.complete
+        && allRequiredMarketBlocksHaveData(blocks.slice(2).map(([, result]) => result));
+      usedTools = true;
+      toolReturnedData = allBlocksHaveData;
+      absoluteMetricsAllowedByQuery = false;
+      const renderedBlocks = blocks.map(([title, result]) => `## ${title}\n${result}`).join("\n\n");
+      aiAnswer = selectGroundedMarketAnswer(
+        "",
+        [renderedBlocks],
+        `🔎 **Entendimento validado:** análise composta de ${compositePlan.producer.val}, com evolução anual, comparação móvel, rankings independentes de Espanha e Rioja por valor e volume, posição da marca e distribuidores. ${allBlocksHaveData ? "" : "Um ou mais blocos obrigatórios não retornaram dados; nenhum crédito será descontado."}`,
+      );
     } else if (isBrasilImportsNamedBusinessDetailEvolution && exactIntent) {
       const requestedYears = exactIntent.comparison_years?.length
         ? [...exactIntent.comparison_years].sort((left, right) => left - right)

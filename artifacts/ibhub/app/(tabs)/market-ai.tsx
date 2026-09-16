@@ -177,6 +177,7 @@ function parseSuggestions(text: string): string[] {
 // ── Main Screen ───────────────────────────────────────────────────────────────
 
 const WIZARD_STEPS = ["País", "Direção"];
+const BUILDER_STEPS = ["Categoria", "Análise", "Período", "Métricas", "Filtros"];
 const THEME = appColors.light;
 const GOLD = THEME.gold;
 const NAVY = THEME.navy;
@@ -257,6 +258,42 @@ function MarketAIScreenInner() {
   });
   const [filtersLoading, setFiltersLoading] = useState(true);
   const [filtersError, setFiltersError] = useState<string | null>(null);
+
+  // ── Builder State ───────────────────────────────────────────────────────────
+  const [builderStep, setBuilderStep] = useState<number | null>(null);
+  const [builderCategory, setBuilderCategory] = useState("");
+  const [builderDim, setBuilderDim] = useState("");
+  const [builderPeriod, setBuilderPeriod] = useState("");
+  const [builderMetrics, setBuilderMetrics] = useState<string[]>([]);
+  const [builderFilters, setBuilderFilters] = useState("");
+
+  const closeBuilder = useCallback(() => {
+    setBuilderStep(null);
+    setBuilderCategory("");
+    setBuilderDim("");
+    setBuilderPeriod("");
+    setBuilderMetrics([]);
+    setBuilderFilters("");
+  }, []);
+
+  const compileResearchQuestion = useCallback(() => {
+    const parts = [];
+    if (builderDim) parts.push(`uma análise de ${builderDim.toLowerCase()}`);
+    if (builderCategory && builderCategory !== "Total do mercado") {
+      parts.push(`para a categoria ${builderCategory.toLowerCase()}`);
+    }
+    if (builderPeriod) parts.push(`no período de ${builderPeriod.toLowerCase()}`);
+    if (builderMetrics.length > 0) parts.push(`considerando as métricas de ${builderMetrics.join(", ").toLowerCase()}`);
+
+    if (parts.length === 0) return "";
+
+    let q = `Quero ver ${parts.join(" ")}`;
+    if (builderFilters.trim()) {
+      q += `. Considerar os seguintes detalhes ou filtros: ${builderFilters.trim()}`;
+    }
+    q += ".";
+    return q;
+  }, [builderCategory, builderDim, builderPeriod, builderMetrics, builderFilters]);
 
   // ── Chat State ──────────────────────────────────────────────────────────────
   const [messages, setMessages]     = useState<ChatMessage[]>([]);
@@ -506,6 +543,7 @@ function MarketAIScreenInner() {
     setIntroStatus("loading");
     setIntroError(null);
     setStep(-1);
+    setBuilderStep(null);
     void loadBaseIntro(nextFilters);
   }, [loadBaseIntro]);
 
@@ -521,6 +559,7 @@ function MarketAIScreenInner() {
     setIntroStatus("idle");
     setIntroError(null);
     setLowCredits(false);
+    setBuilderStep(null);
   };
 
   // ─────────────────────────────────────────────────────────────────────────────
@@ -718,183 +757,348 @@ function MarketAIScreenInner() {
         </View>
       </View>
 
-      {/* Messages */}
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior="padding"
-        keyboardVerticalOffset={0}
-      >
-        <FlatList
-          ref={flatRef}
-          data={messages}
-          keyExtractor={m => m.id}
-          contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 16, gap: 16, flexGrow: 1 }}
-          keyboardDismissMode="interactive"
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-          ListFooterComponent={sending ? (
-            <View style={styles.thinkingRow} accessibilityLiveRegion="polite">
-              <View style={styles.aiIcon}>
-                <Feather name="star" size={14} color={GOLD} />
-              </View>
-              <View style={styles.thinkingBubble}>
-                <ActivityIndicator size="small" color={GOLD} />
-                <Text style={styles.thinkingText}>IA está pensando...</Text>
-              </View>
-            </View>
-          ) : null}
-          ListEmptyComponent={() => (
-            <View style={styles.emptyChat}>
-              <View style={styles.emptyChatIcon}>
-                {introStatus === "loading"
-                  ? <ActivityIndicator color={colors.gold} />
-                  : <Feather name={introStatus === "error" ? "alert-circle" : "cpu"} size={28} color={colors.gold} />
-                }
-              </View>
-              <Text style={styles.emptyChatTitle}>
-                {introStatus === "loading"
-                  ? "Preparando esta base"
-                  : introStatus === "error" ? "A apresentação não carregou" : "IA de Mercado pronta"}
-              </Text>
-              <Text style={styles.emptyChatSub}>
-                {introStatus === "loading"
-                  ? `Carregando dimensões, métricas e exemplos de ${filtros.pais}.`
-                  : introStatus === "error"
-                    ? "Você ainda pode escrever e enviar sua pergunta normalmente."
-                    : "Pergunte sobre market share, preços médios, rankings ou tendências do mercado de vinhos."}
-              </Text>
-              {introStatus === "error" && (
-                <TouchableOpacity
-                  testID="market-intro-retry"
-                  style={styles.filtersRetryButton}
-                  onPress={() => void loadBaseIntro(filtros)}
-                  accessibilityRole="button"
-                >
-                  <Text style={styles.filtersRetryText}>Tentar novamente</Text>
-                </TouchableOpacity>
-              )}
-            </View>
-          )}
-          renderItem={({ item: msg, index }) => (
-            <View>
-              <View style={[styles.msgBubble, msg.role === "user" ? styles.msgUser : styles.msgAI]}>
-                {msg.role === "assistant" && msg.id !== "intro" && (
-                  <View style={styles.aiIcon}>
-                    <Feather name="star" size={14} color={GOLD} />
-                  </View>
+      {builderStep !== null ? (
+        <View style={{ flex: 1, backgroundColor: BACKGROUND }}>
+          {/* Builder Step indicator */}
+          <View style={styles.stepRow}>
+            {BUILDER_STEPS.map((label, i) => (
+              <View key={i} style={[styles.stepItem, i === BUILDER_STEPS.length - 1 && { flex: 0 }]}>
+                <View style={[styles.stepDot, { backgroundColor: i <= builderStep ? colors.gold : colors.border }]}>
+                  {i < builderStep
+                    ? <Feather name="check" size={12} color={colors.navy} />
+                    : <Text style={[styles.stepNum, { color: i === builderStep ? colors.navy : colors.mutedForeground }]}>{i + 1}</Text>
+                  }
+                </View>
+                {i < BUILDER_STEPS.length - 1 && (
+                  <View style={[styles.stepLine, { backgroundColor: i < builderStep ? colors.gold : colors.border }]} />
                 )}
-                {msg.role === "assistant"
-                  ? <View style={[styles.assistantBubble, msg.id === "intro" && styles.introMessage]}>
-                      <View style={{ gap: 2 }}>
-                        {renderInlineMarkdown(
-                          msg.suggestions.length > 0 ? stripSuggestionBlock(msg.content) : msg.content,
-                          { intro: msg.id === "intro" },
+              </View>
+            ))}
+          </View>
+          <Text style={styles.stepLabel}>{BUILDER_STEPS[builderStep]}</Text>
+
+          {/* Accumulated summary */}
+          <View style={styles.builderSummaryBox}>
+            <Text style={styles.builderSummaryTitle}>Resumo da pesquisa:</Text>
+            <Text style={styles.builderSummaryText}>{compileResearchQuestion() || "Nenhuma opção selecionada."}</Text>
+          </View>
+
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
+            {/* Step 0: Categoria */}
+            {builderStep === 0 && (
+              <View style={{ gap: 8 }}>
+                <Text style={styles.stepHint}>Qual categoria você deseja analisar?</Text>
+                {["Total do mercado", "Vinhos", "Espumantes", "Champagne"].map(opt => (
+                  <TouchableOpacity
+                    key={opt}
+                    style={[styles.chip, { backgroundColor: builderCategory === opt ? `${colors.gold}18` : colors.card, borderColor: builderCategory === opt ? colors.gold : colors.border }]}
+                    onPress={() => { setBuilderCategory(opt); setBuilderStep(1); }}
+                  >
+                    <Text style={[styles.chipText, { color: builderCategory === opt ? colors.gold : colors.foreground }]}>{opt}</Text>
+                    {builderCategory === opt && <Feather name="check" size={14} color={colors.gold} />}
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
+
+            {/* Step 1: Análise */}
+            {builderStep === 1 && (
+              <View style={{ gap: 8 }}>
+                <Text style={styles.stepHint}>O que você quer analisar?</Text>
+                {["Principais origens", "Principais marcas ou produtores", "Principais importadores ou distribuidores", "Principais rótulos", "Evolução do mercado", "Segmentação de preço FOB"].map(opt => (
+                  <TouchableOpacity
+                    key={opt}
+                    style={[styles.chip, { backgroundColor: builderDim === opt ? `${colors.gold}18` : colors.card, borderColor: builderDim === opt ? colors.gold : colors.border }]}
+                    onPress={() => { setBuilderDim(opt); setBuilderStep(2); }}
+                  >
+                    <Text style={[styles.chipText, { color: builderDim === opt ? colors.gold : colors.foreground }]}>{opt}</Text>
+                    {builderDim === opt && <Feather name="check" size={14} color={colors.gold} />}
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
+
+            {/* Step 2: Período */}
+            {builderStep === 2 && (
+              <View style={{ gap: 8 }}>
+                <Text style={styles.stepHint}>Qual período de tempo?</Text>
+                {["Último mês", "Últimos 3 meses", "Últimos 6 meses", "Últimos 12 meses fechados", "Ano atual (YTD)", "Último ano completo"].map(opt => (
+                  <TouchableOpacity
+                    key={opt}
+                    style={[styles.chip, { backgroundColor: builderPeriod === opt ? `${colors.gold}18` : colors.card, borderColor: builderPeriod === opt ? colors.gold : colors.border }]}
+                    onPress={() => { setBuilderPeriod(opt); setBuilderStep(3); }}
+                  >
+                    <Text style={[styles.chipText, { color: builderPeriod === opt ? colors.gold : colors.foreground }]}>{opt}</Text>
+                    {builderPeriod === opt && <Feather name="check" size={14} color={colors.gold} />}
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
+
+            {/* Step 3: Métricas */}
+            {builderStep === 3 && (
+              <View style={{ gap: 8 }}>
+                <Text style={styles.stepHint}>Selecione uma ou mais métricas:</Text>
+                {["Volume C9L", "Valor FOB", "Preço médio US$/C9L"].map(opt => {
+                  const active = builderMetrics.includes(opt);
+                  return (
+                    <TouchableOpacity
+                      key={opt}
+                      style={[styles.chip, { backgroundColor: active ? `${colors.gold}18` : colors.card, borderColor: active ? colors.gold : colors.border }]}
+                      onPress={() => {
+                        setBuilderMetrics(prev => active ? prev.filter(m => m !== opt) : [...prev, opt]);
+                      }}
+                    >
+                      <Text style={[styles.chipText, { color: active ? colors.gold : colors.foreground }]}>{opt}</Text>
+                      {active && <Feather name="check" size={14} color={colors.gold} />}
+                    </TouchableOpacity>
+                  );
+                })}
+                <TouchableOpacity
+                  style={[styles.builderNextBtn, { opacity: builderMetrics.length > 0 ? 1 : 0.5 }]}
+                  disabled={builderMetrics.length === 0}
+                  onPress={() => setBuilderStep(4)}
+                >
+                  <Text style={styles.builderNextBtnText}>Avançar</Text>
+                  <Feather name="arrow-right" size={16} color={colors.navy} />
+                </TouchableOpacity>
+              </View>
+            )}
+
+            {/* Step 4: Filtros */}
+            {builderStep === 4 && (
+              <View style={{ gap: 16 }}>
+                <Text style={styles.stepHint}>Quer focar em algum detalhe específico? (Opcional)</Text>
+                <TextInput
+                  style={[styles.input, { minHeight: 80, maxHeight: 160 }]}
+                  value={builderFilters}
+                  onChangeText={setBuilderFilters}
+                  placeholder="Ex: Apenas vinhos tintos, focar em NCM X, garrafas de 750ml..."
+                  placeholderTextColor={colors.mutedForeground}
+                  multiline
+                />
+                <TouchableOpacity
+                  style={styles.builderConfirmBtn}
+                  onPress={() => {
+                    const q = compileResearchQuestion();
+                    closeBuilder();
+                    sendMessage(q);
+                  }}
+                >
+                  <Text style={styles.builderConfirmBtnText}>Enviar Pesquisa</Text>
+                  <Feather name="send" size={16} color={colors.navy} />
+                </TouchableOpacity>
+              </View>
+            )}
+          </ScrollView>
+
+          <View style={[styles.wizardFooter, { paddingBottom: Math.max(botPad, 16), justifyContent: "space-between" }]}>
+             <TouchableOpacity style={styles.backStepBtn} onPress={() => {
+                if (builderStep > 0) setBuilderStep(builderStep - 1);
+                else closeBuilder();
+             }}>
+               <Feather name={builderStep === 0 ? "x" : "arrow-left"} size={18} color={colors.mutedForeground} />
+               <Text style={styles.backStepText}>{builderStep === 0 ? "Cancelar" : "Voltar"}</Text>
+             </TouchableOpacity>
+          </View>
+        </View>
+      ) : (
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior="padding"
+          keyboardVerticalOffset={0}
+        >
+          <FlatList
+            ref={flatRef}
+            data={messages}
+            keyExtractor={m => m.id}
+            contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 16, gap: 16, flexGrow: 1 }}
+            keyboardDismissMode="interactive"
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            ListFooterComponent={sending ? (
+              <View style={styles.thinkingRow} accessibilityLiveRegion="polite">
+                <View style={styles.aiIcon}>
+                  <Feather name="star" size={14} color={GOLD} />
+                </View>
+                <View style={styles.thinkingBubble}>
+                  <ActivityIndicator size="small" color={GOLD} />
+                  <Text style={styles.thinkingText}>IA está pensando...</Text>
+                </View>
+              </View>
+            ) : null}
+            ListEmptyComponent={() => (
+              <View style={styles.emptyChat}>
+                <View style={styles.emptyChatIcon}>
+                  {introStatus === "loading"
+                    ? <ActivityIndicator color={colors.gold} />
+                    : <Feather name={introStatus === "error" ? "alert-circle" : "cpu"} size={28} color={colors.gold} />
+                  }
+                </View>
+                <Text style={styles.emptyChatTitle}>
+                  {introStatus === "loading"
+                    ? "Preparando esta base"
+                    : introStatus === "error" ? "A apresentação não carregou" : "IA de Mercado pronta"}
+                </Text>
+                <Text style={styles.emptyChatSub}>
+                  {introStatus === "loading"
+                    ? `Carregando dimensões, métricas e exemplos de ${filtros.pais}.`
+                    : introStatus === "error"
+                      ? "Você ainda pode escrever e enviar sua pergunta normalmente."
+                      : "Pergunte sobre market share, preços médios, rankings ou tendências do mercado de vinhos."}
+                </Text>
+                {introStatus === "error" && (
+                  <TouchableOpacity
+                    testID="market-intro-retry"
+                    style={styles.filtersRetryButton}
+                    onPress={() => void loadBaseIntro(filtros)}
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.filtersRetryText}>Tentar novamente</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            )}
+            renderItem={({ item: msg, index }) => (
+              <View>
+                <View style={[styles.msgBubble, msg.role === "user" ? styles.msgUser : styles.msgAI]}>
+                  {msg.role === "assistant" && msg.id !== "intro" && (
+                    <View style={styles.aiIcon}>
+                      <Feather name="star" size={14} color={GOLD} />
+                    </View>
+                  )}
+                  {msg.role === "assistant"
+                    ? <View style={[styles.assistantBubble, msg.id === "intro" && styles.introMessage]}>
+                        <View style={{ gap: 2 }}>
+                          {renderInlineMarkdown(
+                            msg.suggestions.length > 0 ? stripSuggestionBlock(msg.content) : msg.content,
+                            { intro: msg.id === "intro" },
+                          )}
+                        </View>
+                        {msg.suggestions.length > 0 && (
+                          <View style={{ marginTop: 12, gap: 6 }}>
+                            {buildMarketAiIntroSuggestionItems(msg.suggestions).map((suggestion, i) => (
+                              <TouchableOpacity
+                                key={suggestion.key}
+                                testID={msg.id === "intro" ? `market-intro-suggestion-${i}` : undefined}
+                                style={styles.suggestionChip}
+                                onPress={() => sendMessage(suggestion.label)}
+                              >
+                                <Text style={styles.suggestionText}>{suggestion.label}</Text>
+                              </TouchableOpacity>
+                            ))}
+                          </View>
                         )}
                       </View>
-                      {msg.suggestions.length > 0 && (
-                        <View style={{ marginTop: 12, gap: 6 }}>
-                          {buildMarketAiIntroSuggestionItems(msg.suggestions).map((suggestion, i) => (
-                            <TouchableOpacity
-                              key={suggestion.key}
-                              testID={msg.id === "intro" ? `market-intro-suggestion-${i}` : undefined}
-                              style={styles.suggestionChip}
-                              onPress={() => sendMessage(suggestion.label)}
-                            >
-                              <Text style={styles.suggestionText}>{suggestion.label}</Text>
-                            </TouchableOpacity>
-                          ))}
-                        </View>
-                      )}
-                    </View>
-                  : <Text style={styles.userMsgText}>{msg.content}</Text>
-                }
-              </View>
-              {msg.role === "assistant" && (
-                <View style={{ flexDirection: "row", alignItems: "center", marginLeft: msg.id === "intro" ? 0 : 36, marginTop: 2 }}>
-                  {feedbackSent.has(msg.id) ? (
-                    <Text style={{ fontSize: 12, color: "#10b981", paddingVertical: 3, paddingHorizontal: 8 }}>✓ obrigado</Text>
-                  ) : (
-                    <>
-                      <TouchableOpacity
-                        onPress={() => {
-                          if (feedbackSent.has(msg.id)) return;
-                          setFeedbackSent(prev => { const s = new Set(prev); s.add(msg.id); return s; });
-                          const prevQ = index > 0 ? messages[index - 1]?.content ?? "" : "";
-                          guardedFetch(`${API_URL}/market-ai/feedback`, {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json", Authorization: `Bearer ${session?.access_token}` },
-                            body: JSON.stringify({ session_id: sessionId, question: prevQ, ai_response: msg.content, type: "positive" }),
-                          }).catch(() => {});
-                        }}
-                        style={{ paddingVertical: 3, paddingHorizontal: 8 }}
-                      >
-                        <Text style={{ fontSize: 12, color: colors.mutedForeground }}>👍</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        onPress={() => {
-                          if (feedbackSent.has(msg.id)) return;
-                          setFeedbackSent(prev => { const s = new Set(prev); s.add(msg.id); return s; });
-                          const prevQ = index > 0 ? messages[index - 1]?.content ?? "" : "";
-                          guardedFetch(`${API_URL}/market-ai/feedback`, {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json", Authorization: `Bearer ${session?.access_token}` },
-                            body: JSON.stringify({ session_id: sessionId, question: prevQ, ai_response: msg.content, type: "negative" }),
-                          }).catch(() => {});
-                        }}
-                        style={{ paddingVertical: 3, paddingHorizontal: 8 }}
-                      >
-                        <Text style={{ fontSize: 12, color: colors.mutedForeground }}>👎</Text>
-                      </TouchableOpacity>
-                    </>
-                  )}
+                    : <Text style={styles.userMsgText}>{msg.content}</Text>
+                  }
                 </View>
-              )}
+                {msg.role === "assistant" && (
+                  <View style={{ flexDirection: "row", alignItems: "center", marginLeft: msg.id === "intro" ? 0 : 36, marginTop: 2 }}>
+                    {feedbackSent.has(msg.id) ? (
+                      <Text style={{ fontSize: 12, color: "#10b981", paddingVertical: 3, paddingHorizontal: 8 }}>✓ obrigado</Text>
+                    ) : (
+                      <>
+                        <TouchableOpacity
+                          onPress={() => {
+                            if (feedbackSent.has(msg.id)) return;
+                            setFeedbackSent(prev => { const s = new Set(prev); s.add(msg.id); return s; });
+                            const prevQ = index > 0 ? messages[index - 1]?.content ?? "" : "";
+                            guardedFetch(`${API_URL}/market-ai/feedback`, {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json", Authorization: `Bearer ${session?.access_token}` },
+                              body: JSON.stringify({ session_id: sessionId, question: prevQ, ai_response: msg.content, type: "positive" }),
+                            }).catch(() => {});
+                          }}
+                          style={{ paddingVertical: 3, paddingHorizontal: 8 }}
+                        >
+                          <Text style={{ fontSize: 12, color: colors.mutedForeground }}>👍</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          onPress={() => {
+                            if (feedbackSent.has(msg.id)) return;
+                            setFeedbackSent(prev => { const s = new Set(prev); s.add(msg.id); return s; });
+                            const prevQ = index > 0 ? messages[index - 1]?.content ?? "" : "";
+                            guardedFetch(`${API_URL}/market-ai/feedback`, {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json", Authorization: `Bearer ${session?.access_token}` },
+                              body: JSON.stringify({ session_id: sessionId, question: prevQ, ai_response: msg.content, type: "negative" }),
+                            }).catch(() => {});
+                          }}
+                          style={{ paddingVertical: 3, paddingHorizontal: 8 }}
+                        >
+                          <Text style={{ fontSize: 12, color: colors.mutedForeground }}>👎</Text>
+                        </TouchableOpacity>
+                      </>
+                    )}
+                  </View>
+                )}
+              </View>
+            )}
+          />
+
+          {/* Low credits warning */}
+          {lowCredits && credits && credits.remaining <= 0 && (
+            <View style={styles.lowCreditsCard}>
+              <Feather name="zap-off" size={18} color={colors.gold} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.lowCreditsTitle}>Créditos esgotados</Text>
+                <Text style={styles.lowCreditsText}>Compre mais créditos para continuar.</Text>
+              </View>
+              <TouchableOpacity
+                style={styles.shopBtn}
+                onPress={() => router.push((Platform.OS === "ios" ? "/market-ai-credits" : "/credit-shop") as any)}
+              >
+                <Text style={styles.shopBtnText}>Comprar</Text>
+              </TouchableOpacity>
             </View>
           )}
-        />
 
-        {/* Low credits warning */}
-        {lowCredits && credits && credits.remaining <= 0 && (
-          <View style={styles.lowCreditsCard}>
-            <Feather name="zap-off" size={18} color={colors.gold} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.lowCreditsTitle}>Créditos esgotados</Text>
-              <Text style={styles.lowCreditsText}>Compre mais créditos para continuar.</Text>
-            </View>
+          {/* Builder start button */}
+          <View style={{ paddingHorizontal: 16, paddingBottom: 10, alignItems: "flex-start" }}>
             <TouchableOpacity
-              style={styles.shopBtn}
-              onPress={() => router.push((Platform.OS === "ios" ? "/market-ai-credits" : "/credit-shop") as any)}
+              style={styles.builderStartBtn}
+              onPress={() => {
+                const knownCategory = filtros.produtos?.join(", ") ?? "";
+                setBuilderStep(knownCategory ? 1 : 0);
+                setBuilderCategory(knownCategory);
+                setBuilderDim("");
+                setBuilderPeriod("");
+                setBuilderMetrics([]);
+                setBuilderFilters("");
+              }}
             >
-              <Text style={styles.shopBtnText}>Comprar</Text>
+              <Feather name="layers" size={14} color={colors.gold} />
+              <Text style={styles.builderStartBtnText}>Montar pesquisa passo a passo</Text>
             </TouchableOpacity>
           </View>
-        )}
 
-        {/* Input */}
-        <View style={[styles.inputRow, { paddingBottom: Math.max(botPad + 4, 12) }]}>
-          <TextInput
-            style={styles.input}
-            value={question}
-            onChangeText={setQuestion}
-            placeholder="Pergunte sobre o mercado…"
-            placeholderTextColor={colors.mutedForeground}
-            multiline
-            maxLength={500}
-            editable={!sending && (credits?.remaining ?? 1) > 0}
-            onSubmitEditing={() => sendMessage(question)}
-          />
-          <TouchableOpacity
-            style={[styles.sendBtn, { opacity: (!question.trim() || sending || (credits?.remaining ?? 1) <= 0) ? 0.4 : 1 }]}
-            onPress={() => sendMessage(question)}
-            disabled={!question.trim() || sending || (credits?.remaining ?? 1) <= 0}
-          >
-            {sending
-              ? <ActivityIndicator size="small" color={colors.navy} />
-              : <Feather name="send" size={18} color={colors.navy} />
-            }
-          </TouchableOpacity>
-        </View>
-      </KeyboardAvoidingView>
+          {/* Input */}
+          <View style={[styles.inputRow, { paddingBottom: Math.max(botPad + 4, 12) }]}>
+            <TextInput
+              style={styles.input}
+              value={question}
+              onChangeText={setQuestion}
+              placeholder="Pergunte sobre o mercado…"
+              placeholderTextColor={colors.mutedForeground}
+              multiline
+              maxLength={500}
+              editable={!sending && (credits?.remaining ?? 1) > 0}
+              onSubmitEditing={() => sendMessage(question)}
+            />
+            <TouchableOpacity
+              style={[styles.sendBtn, { opacity: (!question.trim() || sending || (credits?.remaining ?? 1) <= 0) ? 0.4 : 1 }]}
+              onPress={() => sendMessage(question)}
+              disabled={!question.trim() || sending || (credits?.remaining ?? 1) <= 0}
+            >
+              {sending
+                ? <ActivityIndicator size="small" color={colors.navy} />
+                : <Feather name="send" size={18} color={colors.navy} />
+              }
+            </TouchableOpacity>
+          </View>
+        </KeyboardAvoidingView>
+      )}
     </View>
   );
 }
@@ -976,4 +1180,13 @@ const styles = StyleSheet.create({
   lowCreditsText:   { fontSize: 12, color: MUTED, marginTop: 2 },
   shopBtn:          { backgroundColor: GOLD, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10 },
   shopBtnText:      { fontSize: 13, fontWeight: "700", color: NAVY },
+  builderStartBtn: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: SOFT_GOLD, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, borderWidth: 1, borderColor: `${GOLD}40` },
+  builderStartBtnText: { fontSize: 13, fontWeight: "700", color: GOLD },
+  builderSummaryBox: { marginHorizontal: 16, marginBottom: 12, padding: 14, backgroundColor: SURFACE, borderRadius: 12, borderWidth: 1, borderColor: BORDER },
+  builderSummaryTitle: { fontSize: 12, fontWeight: "800", color: NAVY, marginBottom: 4 },
+  builderSummaryText: { fontSize: 14, color: TEXT, lineHeight: 20 },
+  builderNextBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: GOLD, paddingVertical: 14, borderRadius: 12, marginTop: 8 },
+  builderNextBtnText: { fontSize: 15, fontWeight: "800", color: NAVY },
+  builderConfirmBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: GOLD, paddingVertical: 14, borderRadius: 12, marginTop: 8 },
+  builderConfirmBtnText: { fontSize: 15, fontWeight: "800", color: NAVY },
 });
