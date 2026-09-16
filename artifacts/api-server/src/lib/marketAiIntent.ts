@@ -1168,16 +1168,16 @@ export function normalizeBrasilImportsContinentFilterValue(value: string): strin
     .trim();
 
   if (/^(?:as|america do sul|america del sur|south america|amerique du sud|america del sud)$/.test(normalized)) {
-    return "AS";
+    return "AMERICA DO SUL";
   }
   if (/^(?:eu|europa|europe|europa)$/.test(normalized)) {
     return "EUROPA";
   }
   if (/^(?:an|a n|america do norte|america del norte|north america|amerique du nord|america del nord)$/.test(normalized)) {
-    return "A.N.";
+    return "AMERICA DO NORTE";
   }
   if (/^(?:af|africa|africa|afrique|africa)$/.test(normalized)) {
-    return "AF";
+    return "AFRICA";
   }
   if (/^(?:oc|oceania|ocenia|oceanie|oceania)$/.test(normalized)) {
     return "OCEANIA";
@@ -1198,10 +1198,10 @@ function extractExplicitBrasilImportsContinentFilter(
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
   const matches = [
-    { pattern: /\b(?:america do sul|america del sur|south america|amerique du sud|america del sud)\b/, val: "AS" },
-    { pattern: /\b(?:america do norte|america del norte|north america|amerique du nord|america del nord)\b/, val: "A.N." },
+    { pattern: /\b(?:america do sul|america del sur|south america|amerique du sud|america del sud)\b/, val: "AMERICA DO SUL" },
+    { pattern: /\b(?:america do norte|america del norte|north america|amerique du nord|america del nord)\b/, val: "AMERICA DO NORTE" },
     { pattern: /\b(?:europa|europe)\b/, val: "EUROPA" },
-    { pattern: /\b(?:africa|afrique)\b/, val: "AF" },
+    { pattern: /\b(?:africa|afrique)\b/, val: "AFRICA" },
     { pattern: /\b(?:oceania|ocenia|oceanie)\b/, val: "OCEANIA" },
     { pattern: /\b(?:asia|asie)\b/, val: "ASIA" },
   ].filter(candidate => candidate.pattern.test(normalized));
@@ -4587,9 +4587,9 @@ export function validateMarketQueryIntent(
   if (tableName === "market_brasil_imports" && (origin || continent)) {
     const southAmerica = ["ARGENTINA", "CHILE", "URUGUAI", "BRASIL", "PARAGUAI", "PERU", "BOLIVIA", "COLOMBIA", "EQUADOR", "VENEZUELA"];
     const isSouthAmericanScope = (origin != null && southAmerica.includes(origin))
-      || continent === "AS";
+      || continent === "AMERICA DO SUL";
     const isNonSouthAmericanScope = (origin != null && !southAmerica.includes(origin))
-      || (continent != null && continent !== "AS");
+      || (continent != null && continent !== "AMERICA DO SUL");
     if ((dimensions.includes("uva") || seen.has("uva")) && isNonSouthAmericanScope) {
       return { status: "clarify", message: unsupportedMessage(lang, ["uva para este país de origem"]) };
     }
@@ -4900,7 +4900,7 @@ export function buildIntentInterpreterPrompt(tableName: string, lang = "pt"): st
     ? '18. EXP_ARGENTINA: a coluna tipo usa somente WINE, SPARKLING e BULK. Quando a pergunta nomear exatamente um deles, inclua filters=[{dim:"tipo",val:"..."}], independentemente do idioma: vinho/vino/wine/vin → WINE; espumante/espumoso/sparkling/vin mousseux/spumante → SPARKLING; a granel/granel/bulk/en vrac/sfuso → BULK. Não adicione esse filtro quando o usuário estiver pedindo um ranking geral da própria dimensão tipo.'
     : "";
   const brasilImportsVocabularyRule = tableName === "market_brasil_imports"
-    ? '18. Brasil Importação — vocabulário obrigatório: NCM/categoria/classificação fiscal → descricao_ncm; origem/país de procedência/procedência → pais_origem; continente: AS = América do Sul, EU = Europa, AN = América do Norte, AF = África, OCEANIA = Oceania, ASIA = Ásia; tamanho da garrafa/capacidade/formato/embalagem → formato_garrafa; uma medida específica como 1,5L, 1.5 L ou 1500ml é SEMPRE filters=[{dim:"formato_garrafa",val:"1.5"}] quando o ranking é de vinhos, rótulos, produtores ou distribuidores — nunca uma dimensão extra de ranking; segmentação FOB/segmentação de preço/faixa de preço/clusterização de preço → segmento; casta/variedade/espécie → uva; cor/tonalidade → tipo; marca/rótulo/etiqueta/SKU/marca completa → rotulo; produtor/fabricante/vinícola/bodega/exportador/fornecedor/marca relatório → produtor; distribuidor/importador/vendedor/provável distribuidor → distribuidor; canal/tipo de cliente → distribuicao; terroir/território/localidade → regiao; DOC/sub-região/subregião/tipos de vinho → doc. FOB US$/valor/faturamento/custo usam rank_by="value"; preço médio/ticket médio/valor médio são a métrica USD/C9L, nunca uma dimensão ou filtro.'
+    ? '18. Brasil Importação — vocabulário obrigatório: NCM/categoria/classificação fiscal → descricao_ncm; origem/país de procedência/procedência → pais_origem; continente: AMERICA DO SUL = América do Sul, EUROPA = Europa, AMERICA DO NORTE = América do Norte, AFRICA = África, OCEANIA = Oceania, ASIA = Ásia; tamanho da garrafa/capacidade/formato/embalagem → formato_garrafa; uma medida específica como 1,5L, 1.5 L ou 1500ml é SEMPRE filters=[{dim:"formato_garrafa",val:"1.5"}] quando o ranking é de vinhos, rótulos, produtores ou distribuidores — nunca uma dimensão extra de ranking; segmentação FOB/segmentação de preço/faixa de preço/clusterização de preço → segmento; casta/variedade/espécie → uva; cor/tonalidade → tipo; marca/rótulo/etiqueta/SKU/marca completa → rotulo; produtor/fabricante/vinícola/bodega/exportador/fornecedor/marca relatório → produtor; distribuidor/importador/vendedor/provável distribuidor → distribuidor; canal/tipo de cliente → distribuicao; terroir/território/localidade → regiao; DOC/sub-região/subregião/tipos de vinho → doc. FOB US$/valor/faturamento/custo usam rank_by="value"; preço médio/ticket médio/valor médio são a métrica USD/C9L, nunca uma dimensão ou filtro.'
     : "";
   const globalCountryRoleRule = tableName === "market_global"
     ? '18. Global — papéis de país são distintos: “quais países importam mais?” → dimension="pais_base"; “quais países exportam mais?” → dimension="pais_origem"; “quais países importam vinhos franceses/da França?” → dimension="pais_base", filters=[{dim:"pais_origem",val:"FRANÇA"}]. Um follow-up como “somente da França” mantém dimension="pais_base" e aplica/substitui o filtro pais_origem. O share desse ranking deve ser recalculado somente entre os países importadores que passam pelo filtro de origem, nunca reutilizado do ranking mundial sem filtro.'

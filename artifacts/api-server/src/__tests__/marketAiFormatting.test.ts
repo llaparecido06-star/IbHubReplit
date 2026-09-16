@@ -585,16 +585,16 @@ describe("market AI ranking metric labels", () => {
 
   it("explains Brasil Imports continent codes in generic rankings", () => {
     const result = formatGenericResult([
-      { entity: "AS", share_pct: 46.2 },
+      { entity: "AMERICA DO SUL", share_pct: 46.2 },
       { entity: "EUROPA", share_pct: 41.8 },
-      { entity: "A.N.", share_pct: 8.4 },
-      { entity: "ASIA", share_pct: 3.6 },
+      { entity: "AMERICA DO NORTE", share_pct: 8.4 },
+      { entity: "AFRICA", share_pct: 3.6 },
     ], "continente", "value");
 
-    expect(result).toContain("AS — América do Sul");
+    expect(result).toContain("América do Sul");
     expect(result).toContain("EU — Europa");
-    expect(result).toContain("AN — América do Norte");
-    expect(result).toContain("ASIA — Ásia");
+    expect(result).toContain("América do Norte");
+    expect(result).toContain("África");
   });
 
   it("keeps the denominator when most returned entities have no real label", () => {

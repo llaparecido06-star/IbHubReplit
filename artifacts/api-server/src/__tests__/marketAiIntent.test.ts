@@ -2439,7 +2439,7 @@ describe("validateMarketQueryIntent", () => {
     });
     expect(normalizeBrasilImportsFilter("continente", "América do Sul")).toEqual({
       dim: "continente",
-      val: "AS",
+      val: "AMERICA DO SUL",
     });
     expect(normalizeBrasilImportsFilter("continente", "EU")).toEqual({
       dim: "continente",
@@ -2447,9 +2447,19 @@ describe("validateMarketQueryIntent", () => {
     });
     expect(normalizeBrasilImportsFilter("continente", "América do Norte")).toEqual({
       dim: "continente",
-      val: "A.N.",
+      val: "AMERICA DO NORTE",
+    });
+    expect(normalizeBrasilImportsFilter("continente", "África")).toEqual({
+      dim: "continente",
+      val: "AFRICA",
     });
     expect(buildIntentInterpreterPrompt("market_brasil_imports")).toContain("ticket médio");
+    expect(buildIntentInterpreterPrompt("market_brasil_imports")).toContain(
+      "AMERICA DO SUL = América do Sul",
+    );
+    expect(buildIntentInterpreterPrompt("market_brasil_imports")).not.toContain(
+      "AS = América do Sul",
+    );
   });
 
   it("normalizes Portuguese product types to Argentina Export values", () => {
@@ -2605,7 +2615,7 @@ describe("validateMarketQueryIntent", () => {
         { dim: "descricao_ncm", val: "VINHOS" },
         { dim: "segmento", val: "C" },
         { dim: "seg", val: "PREMIUM" },
-        { dim: "continente", val: "AS" },
+        { dim: "continente", val: "AMERICA DO SUL" },
         { dim: "uva", val: "CABERNET SAUVIGNON" },
         { dim: "pais_origem", val: "CHILE" },
         { dim: "distribuicao", val: "VAREJO" },
@@ -3608,7 +3618,7 @@ describe("validateMarketQueryIntent", () => {
       { dim: "tipo", val: "TINTO" },
       { dim: "seg", val: "PREMIUM" },
       { dim: "uva", val: "MALBEC" },
-      { dim: "continente", val: "AS" },
+      { dim: "continente", val: "AMERICA DO SUL" },
       { dim: "formato_garrafa", val: "0.75" },
     ];
     const result = validateMarketQueryIntent(ranking({ filters }), "market_brasil_imports");
@@ -3626,7 +3636,7 @@ describe("validateMarketQueryIntent", () => {
         { dim: "tipo", val: "TINTO" },
         { dim: "seg", val: "PREMIUM" },
         { dim: "uva", val: "MALBEC" },
-        { dim: "continente", val: "AS" },
+        { dim: "continente", val: "AMERICA DO SUL" },
         { dim: "formato_garrafa", val: "0.75" },
         { dim: "distribuicao", val: "DISTRIBUIDOR" },
         { dim: "marca", val: "RESERVA" },
@@ -4793,9 +4803,9 @@ describe("intent prompt and confirmation", () => {
 
 describe("immutable explicit Brasil Importação constraints", () => {
   it.each([
-    ["Quem são os maiores produtores da América do Sul?", "AS"],
-    ["Who are the biggest producers in South America?", "AS"],
-    ["¿Quiénes son los mayores productores de América del Sur?", "AS"],
+    ["Quem são os maiores produtores da América do Sul?", "AMERICA DO SUL"],
+    ["Who are the biggest producers in South America?", "AMERICA DO SUL"],
+    ["¿Quiénes son los mayores productores de América del Sur?", "AMERICA DO SUL"],
   ])("protects the explicit continent through confirmation and execution: %s", (question, continent) => {
     const raw = attachExplicitBrasilImportsContinentFilter(
       ranking({
@@ -4819,7 +4829,7 @@ describe("immutable explicit Brasil Importação constraints", () => {
     expect(validation.status).toBe("ready");
     if (validation.status !== "ready") return;
     expect(validation.intent.filters).toContainEqual({ dim: "continente", val: continent });
-    expect(formatIntentConfirmation(validation.intent, "pt")).toContain("continente = AS");
+    expect(formatIntentConfirmation(validation.intent, "pt")).toContain("continente = AMERICA DO SUL");
     expect(buildValidatedToolArgs(validation.intent, "market_brasil_imports"))
       .toMatchObject({ filters: [{ dim: "continente", val: continent }] });
   });
