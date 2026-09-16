@@ -87,6 +87,8 @@ Listas de valores alternativos na mesma dimensão, como vários distribuidores a
 
 Quando a nova pergunta nomeia uma entidade ou denominação mais específica, ela deve usar a dimensão canônica da base e substituir filtros herdados incompatíveis, em vez de acumulá-los. Nunca presuma que um nome vinícola é rótulo: ele pode ser uma sub-região normalizada pela fonte.
 
+Se o país explícito contradizer a geografia vinícola reconhecida — por exemplo, Itália com Bourgogne — não execute nem produza alerta circular. Explique a associação correta e peça que o usuário escolha entre a geografia reconhecida e o país informado. Uma resposta isolada como “sim” não resolve duas opções e deve manter o esclarecimento aberto, nunca retornar “confirmação expirada”.
+
 Em um follow-up que pede uma dimensão dentro de uma entidade anterior — por exemplo, “rótulos de Millan em 2025” após produtores — a dimensão solicitada é o ranking e a entidade nomeada é filtro. O servidor deve corrigir essa separação mesmo se o interpretador devolver a dimensão da entidade.
 
 Se um nome explícito coincide com uma entidade já validada no recorte da sessão, seu papel anterior tem precedência sobre heurísticas genéricas de relacionamento. Assim, após `rotulo=TIGNANELLO`, “qual o importador de Tignanello?” deve ranquear distribuidores filtrando pelo rótulo e preservando a geografia aplicável; não pode reclassificar o nome como produtor.

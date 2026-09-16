@@ -164,6 +164,7 @@ export function normalizeMarketQuestionTypos(question: string): string {
   });
   return correctedTokens
     .replace(/\b(pre[cç]o)\s+mediu\b/gi, "$1 medio")
+    .replace(/\bbourgnone\b/gi, "bourgogne")
     // A common mobile-input omission: "análise dos últimos do volume e valor"
     // means "dos últimos anos". Complete only when analytical metrics follow,
     // never when an entity/geography name follows.

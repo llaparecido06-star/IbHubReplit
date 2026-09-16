@@ -1201,13 +1201,31 @@ export function inferBrasilImportsWineRegionRankingIntent(question: string): Raw
       clear_period: false,
     };
   }
-  const country = GEO_NAMES.find(geo => geo.aliases.some(alias => {
+  const explicitlyNamedCountry = GEO_NAMES.find(geo => geo.aliases.some(alias => {
     const normalizedAlias = stripAccents(alias).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
     return normalizedAlias && normalizedQuestion.includes(` ${normalizedAlias} `);
-  })) ?? GEO_NAMES.find(geo => geo.pt === term.country);
+  }));
+  if (
+    explicitlyNamedCountry
+    && stripAccents(explicitlyNamedCountry.pt).toUpperCase() !== stripAccents(term.country).toUpperCase()
+  ) {
+    return {
+      action: "clarify",
+      clarification: `${term.value} pertence à ${term.country}, não à ${explicitlyNamedCountry.pt}. Escolha uma opção: produtores de ${term.value}, ${term.country}; ou produtores da ${explicitlyNamedCountry.pt}, informando a região italiana desejada. Este esclarecimento não consome crédito.`,
+      confidence: 1,
+      ambiguities: ["country_region_conflict"],
+      unsupported_filters: [],
+      follow_up: false,
+      clear_filters: true,
+      clear_period: false,
+    };
+  }
+  const country = explicitlyNamedCountry ?? GEO_NAMES.find(geo => geo.pt === term.country);
   if (!country) return null;
   const dimension = /\b(?:importadores?|distribuidores?)\b/.test(normalizedQuestion)
     ? "distribuidor"
+    : /\b(?:produtores?|fabricantes?|vinicolas?)\b/.test(normalizedQuestion)
+      ? "produtor"
     : /\bmarcas?\b/.test(normalizedQuestion)
       ? "marca"
       : /\b(?:rotulos?|labels?)\b/.test(normalizedQuestion)
@@ -1243,6 +1261,27 @@ export function inferBrasilImportsWineRegionRankingIntent(question: string): Raw
     // `tipo` or the opposite geography column; the physical wine-place filter
     // above replaces that invalid state.
     remove_filter_dimensions: ["tipo", term.filterDimension === "regiao" ? "doc" : "regiao"],
+  };
+}
+
+/** Keeps a country/region conflict open when the user replies only "sim". */
+export function preservePendingCountryRegionConflict(
+  previousAssistantContent: string | null | undefined,
+  question: string,
+): RawMarketQueryIntent | null {
+  if (!previousAssistantContent || getMarketIntentConfirmationAction(question) !== "confirm") return null;
+  if (!/\bpertence\s+(?:à|a)\s/i.test(previousAssistantContent) || !/\bescolha\s+uma\s+op[cç][aã]o\b/i.test(previousAssistantContent)) {
+    return null;
+  }
+  return {
+    action: "clarify",
+    clarification: `${previousAssistantContent}\n\nPara continuar, escreva qual das duas opções deseja. “Sim” não identifica o país e a região.`,
+    confidence: 1,
+    ambiguities: ["country_region_conflict_choice_required"],
+    unsupported_filters: [],
+    follow_up: true,
+    clear_filters: false,
+    clear_period: false,
   };
 }
 
@@ -9069,7 +9108,14 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
 
     const confirmationAction = getMarketIntentConfirmationAction(persistedQuestion);
     const pendingConfirmation = await loadPendingMarketIntentConfirmation(session_id, userId, tableName);
-    if (confirmationAction && !pendingConfirmation) {
+    const latestAssistantBeforeConfirmation = [...history].reverse().find(message =>
+      message.role === "assistant" && typeof message.content === "string"
+    )?.content;
+    const followsFormalIntentConfirmation = typeof latestAssistantBeforeConfirmation === "string"
+      && /Entendimento validado|Validated understanding|Interpretaci[oó]n validada|Interpr[eé]tation valid[eé]e/i.test(
+        latestAssistantBeforeConfirmation,
+      );
+    if (confirmationAction && !pendingConfirmation && followsFormalIntentConfirmation) {
       res.status(409).json({
         error: "Essa confirmação expirou ou já foi utilizada. Refaça a pesquisa para eu apresentar o entendimento novamente.",
       });
@@ -9253,6 +9299,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
                 : null)
               ?? inferBrasilImportsZonaSulFollowUpIntent(question)
               ?? namedBusinessAnalysisIntent
+              ?? preservePendingCountryRegionConflict(previousAssistantContent, question)
               ?? resumeBrasilImportsNamedBusinessConfirmation(history, question)
               ?? inferBrasilImportsConfidentialRankingFollowUp(question, history)
               ?? resumeBrasilImportsImportExportClarification(previousAssistantContent, question)

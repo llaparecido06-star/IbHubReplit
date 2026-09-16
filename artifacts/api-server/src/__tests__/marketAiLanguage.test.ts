@@ -65,6 +65,7 @@ import {
   isBrasilImportsFilteredRpcUnavailable,
   inferBrasilImportsRegionListingIntent,
   inferBrasilImportsWineRegionRankingIntent,
+  preservePendingCountryRegionConflict,
   isBrasilImportsDenominationYearSeriesQuestion,
   isBrasilImportsDenominationVolumeQuestion,
   isBrasilImportsAveragePriceAnnualSeriesQuestion,
@@ -119,6 +120,7 @@ import {
   buildIntentInterpreterPrompt,
   buildValidatedToolArgsForEachDimension,
   mergeMarketQueryIntentWithPrevious,
+  normalizeMarketQuestionTypos,
   validateBrasilImportsPreQueryReceipt,
   validateMarketQueryIntent,
   type ValidatedRankingIntent,
@@ -322,6 +324,42 @@ describe("Brasil Importação — listagem de regiões", () => {
       filters: [
         { dim: "pais_origem", val: "FRANÇA" },
         { dim: "doc", val: "CHABLIS" },
+      ],
+    });
+  });
+
+  it("corrects Bourgnone and asks the user to resolve the Italy-Bourgogne conflict", () => {
+    const question = normalizeMarketQuestionTypos(
+      "Preciso dos prinpais produtores da italia da região de bourgnone",
+    );
+    expect(question).toContain("bourgogne");
+    expect(inferBrasilImportsWineRegionRankingIntent(question)).toMatchObject({
+      action: "clarify",
+      ambiguities: ["country_region_conflict"],
+    });
+    expect(inferBrasilImportsWineRegionRankingIntent(question)?.clarification)
+      .toMatch(/BOURGOGNE pertence à FRANÇA, não à ITÁLIA/i);
+  });
+
+  it("keeps the geography choice open when a bare Sim cannot select either option", () => {
+    const previous = "BOURGOGNE pertence à FRANÇA, não à ITÁLIA. Escolha uma opção: produtores de BOURGOGNE, FRANÇA; ou produtores da ITÁLIA, informando a região italiana desejada.";
+    expect(preservePendingCountryRegionConflict(previous, "Sim")).toMatchObject({
+      action: "clarify",
+      ambiguities: ["country_region_conflict_choice_required"],
+      follow_up: true,
+    });
+  });
+
+  it("ranks producers when Bourgogne is paired with its correct country", () => {
+    expect(inferBrasilImportsWineRegionRankingIntent(
+      "Principais produtores de Bourgogne, França",
+    )).toMatchObject({
+      action: "ranking",
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: [
+        { dim: "pais_origem", val: "FRANÇA" },
+        { dim: "doc", val: "BOURGOGNE" },
       ],
     });
   });
