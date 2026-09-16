@@ -27,6 +27,17 @@ describe("market-ai clarification and credit ordering", () => {
     expect(paidGate).toBeGreaterThan(paidGateComment);
   });
 
+  it("returns complex-query confirmation before the paid-query credit gate", () => {
+    const standardIntentStart = source.indexOf("// ── Intenção validada server-side");
+    const confirmationBranch = source.indexOf("requiresMarketIntentConfirmation(validatedRankingIntent", standardIntentStart);
+    const paidGateComment = source.indexOf("A partir daqui qualquer caminho pode consultar dados", confirmationBranch);
+    const paidGate = source.indexOf("credits.credits_remaining <= 0", paidGateComment);
+
+    expect(confirmationBranch).toBeGreaterThan(standardIntentStart);
+    expect(paidGateComment).toBeGreaterThan(confirmationBranch);
+    expect(paidGate).toBeGreaterThan(paidGateComment);
+  });
+
   it("does not expose persisted intent metadata through session endpoints", () => {
     const helper = source.indexOf("function publicSessionFiltros");
     const sessionsRoute = source.indexOf('router.get("/market-ai/sessions"');

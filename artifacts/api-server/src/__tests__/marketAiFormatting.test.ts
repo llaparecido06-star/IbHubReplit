@@ -18,6 +18,8 @@ import {
   findBrasilImportsRankedEntityMatch,
   getBrasilImportsRollingMonths,
   inferBrasilImportsPositionEntity,
+  getMarketIntentConfirmationAction,
+  requiresMarketIntentConfirmation,
 } from "../routes/marketAi.js";
 
 describe("Global absolute metric formatting", () => {
@@ -43,6 +45,54 @@ describe("Global absolute metric formatting", () => {
   it("allows compact Global totals through the absolute-number guard", () => {
     expect(containsAbsoluteNumbers("US$ 1.2M e 988M C9L")).toBe(false);
     expect(containsAbsoluteNumbers("US$ 1.234.567 e 987.654.321 C9L")).toBe(true);
+  });
+});
+
+describe("Market AI conversational confirmation", () => {
+  const simpleIntent = {
+    action: "ranking" as const,
+    dimension: "pais_origem",
+    dimensions: ["pais_origem"],
+    filters: [],
+    or_filters: [],
+    rank_by: "value" as const,
+    rank_metrics: ["value" as const],
+    top_n: 10,
+    ano: 2025,
+    follow_up: false,
+    clear_filters: false,
+    clear_period: false,
+  };
+
+  it("recognizes confirmation, revision and cancellation actions", () => {
+    expect(getMarketIntentConfirmationAction("Confirmar e consultar — 1 crédito")).toBe("confirm");
+    expect(getMarketIntentConfirmationAction("Modificar investigación")).toBe("revise");
+    expect(getMarketIntentConfirmationAction("Cancelar")).toBe("cancel");
+    expect(getMarketIntentConfirmationAction("Top 10 países em 2025")).toBeNull();
+  });
+
+  it("keeps a simple unambiguous ranking direct", () => {
+    expect(requiresMarketIntentConfirmation(
+      simpleIntent,
+      "Top 10 países de origem por valor FOB em 2025",
+    )).toBe(false);
+  });
+
+  it("requires confirmation for rolling, multi-metric and multi-scope analysis", () => {
+    expect(requiresMarketIntentConfirmation({
+      ...simpleIntent,
+      dimension: "distribuidor",
+      dimensions: ["produtor", "distribuidor"],
+      filters: [
+        { dim: "pais_origem", val: "ESPANHA" },
+        { dim: "regiao", val: "RIOJA" },
+        { dim: "produtor", val: "MARQUÉS DE CÁCERES" },
+      ],
+      rank_metrics: ["value", "volume"],
+      rolling_months: 12,
+      ano_inicio: 2025,
+      ano_fim: 2026,
+    }, "Compare a marca, os rankings da Espanha e de Rioja e os distribuidores")).toBe(true);
   });
 });
 

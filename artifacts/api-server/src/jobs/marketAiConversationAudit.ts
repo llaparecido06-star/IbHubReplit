@@ -149,7 +149,7 @@ export async function marketAiConversationAuditJob(hours = 12): Promise<MarketAi
     });
   }
   const now = new Date().toISOString();
-  const findingRows = detected.flatMap(({ session, cases }) => cases.map(item => ({
+  const rawFindingRows = detected.flatMap(({ session, cases }) => cases.map(item => ({
     session_id: session.id,
     finding_key: item.finding_key,
     code: item.code,
@@ -159,6 +159,9 @@ export async function marketAiConversationAuditJob(hours = 12): Promise<MarketAi
     last_detected_at: now,
     updated_at: now,
   })));
+  const findingRows = [...new Map(
+    rawFindingRows.map(row => [`${row.session_id}:${row.finding_key}`, row]),
+  ).values()];
   if (findingRows.length > 0) {
     const { error } = await supabaseAdmin
       .from("market_ai_audit_findings")

@@ -7378,6 +7378,163 @@ function parsePendingBrasilImportsGeographyClarification(
     : null;
 }
 
+interface PendingMarketIntentConfirmation {
+  kind: "market_intent_confirmation";
+  question: string;
+  table_name: string;
+  intent: ValidatedRankingIntent;
+  created_at: string;
+}
+
+function parsePendingMarketIntentConfirmation(
+  filtros: Record<string, unknown> | null | undefined,
+  tableName: string,
+): PendingMarketIntentConfirmation | null {
+  const value = filtros?._pendingMarketIntentConfirmation;
+  if (!value || typeof value !== "object") return null;
+  const raw = value as Record<string, unknown>;
+  if (raw.kind !== "market_intent_confirmation" || raw.table_name !== tableName || typeof raw.question !== "string") {
+    return null;
+  }
+  const intent = parseStoredValidatedRankingIntent(raw.intent, tableName);
+  if (!intent) return null;
+  return {
+    kind: "market_intent_confirmation",
+    question: raw.question,
+    table_name: tableName,
+    intent,
+    created_at: typeof raw.created_at === "string" ? raw.created_at : new Date(0).toISOString(),
+  };
+}
+
+async function loadPendingMarketIntentConfirmation(
+  sessionId: string | undefined,
+  userId: string,
+  tableName: string,
+): Promise<PendingMarketIntentConfirmation | null> {
+  if (!sessionId) return null;
+  const { data } = await supabaseAdmin
+    .from("market_ai_sessions")
+    .select("filtros")
+    .eq("id", sessionId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  return parsePendingMarketIntentConfirmation((data as any)?.filtros, tableName);
+}
+
+async function savePendingMarketIntentConfirmation(
+  sessionId: string,
+  userId: string,
+  pending: PendingMarketIntentConfirmation,
+): Promise<void> {
+  const { data } = await supabaseAdmin
+    .from("market_ai_sessions")
+    .select("filtros")
+    .eq("id", sessionId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (!data) return;
+  await supabaseAdmin
+    .from("market_ai_sessions")
+    .update({
+      filtros: {
+        ...((data as any).filtros ?? {}),
+        _pendingMarketIntentConfirmation: pending,
+      },
+    })
+    .eq("id", sessionId)
+    .eq("user_id", userId);
+}
+
+async function clearPendingMarketIntentConfirmation(
+  sessionId: string,
+  userId: string,
+): Promise<void> {
+  const { data } = await supabaseAdmin
+    .from("market_ai_sessions")
+    .select("filtros")
+    .eq("id", sessionId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (!data) return;
+  const { _pendingMarketIntentConfirmation: _pending, ...remainingFiltros } = (data as any).filtros ?? {};
+  void _pending;
+  await supabaseAdmin
+    .from("market_ai_sessions")
+    .update({ filtros: remainingFiltros })
+    .eq("id", sessionId)
+    .eq("user_id", userId);
+}
+
+export function getMarketIntentConfirmationAction(question: string): "confirm" | "revise" | "cancel" | null {
+  const normalized = toSlug(question).replace(/[^a-z0-9]+/g, " ").replace(/\s+/g, " ").trim();
+  if (/^(?:confirmar e consultar(?: 1 credito)?|confirmar y consultar(?: 1 credito)?|confirmar|sim consultar dados|si consultar datos|sim|si)$/.test(normalized)) return "confirm";
+  if (/^(?:alterar pesquisa|modificar investigacion|quero corrigir|corrigir|editar pesquisa)$/.test(normalized)) return "revise";
+  if (/^(?:cancelar|cancelar pesquisa|nao|no)$/.test(normalized)) return "cancel";
+  return null;
+}
+
+export function requiresMarketIntentConfirmation(
+  intent: ValidatedRankingIntent,
+  question: string,
+): boolean {
+  const normalized = toSlug(question);
+  const dimensions = intent.dimensions ?? [intent.dimension];
+  const rankMetrics = intent.rank_metrics ?? [intent.rank_by];
+  const asksComparison = /\b(?:compar|versus|vs)\w*/.test(normalized);
+  const asksMultipleOutputs = /\b(?:separadamente|tambem|evolucao|analise|principais importadores|principais distribuidores)\b/.test(normalized);
+  return dimensions.length > 1
+    || rankMetrics.length > 1
+    || Boolean(intent.rolling_months)
+    || (asksComparison && (intent.ano_inicio != null || intent.ano_fim != null))
+    || (intent.filters.length >= 2 && asksMultipleOutputs);
+}
+
+function formatMarketIntentConfirmation(
+  intent: ValidatedRankingIntent,
+  lang: string,
+): { answer: string; suggestions: string[] } {
+  const dimensions = intent.dimensions ?? [intent.dimension];
+  const metrics = intent.rank_metrics ?? [intent.rank_by];
+  const filterLines = intent.filters.map(filter => `- ${filter.dim}: ${filter.val}`);
+  const period = intent.rolling_months
+    ? `${intent.rolling_months} meses mais recentes e fechados`
+    : intent.ano_inicio || intent.ano_fim
+      ? `${intent.ano_inicio ?? intent.ano_fim}–${intent.ano_fim ?? intent.ano_inicio}`
+      : intent.ano
+        ? String(intent.ano)
+        : "período selecionado";
+  const metricLabels = metrics.map(metric => metric === "volume" ? "volume C9L" : "valor FOB");
+  if (lang === "es") {
+    return {
+      answer: [
+        "**Confirma tu investigación antes de consultar los datos**",
+        "",
+        ...filterLines,
+        `- Período: ${period}`,
+        `- Dimensiones: ${dimensions.join(", ")}`,
+        `- Métricas: ${metricLabels.join(" y ")}; precio medio US$/C9L cuando esté disponible`,
+        "",
+        "Todavía no consulté los datos ni desconté créditos. ¿Está correcto este entendimiento?",
+      ].join("\n"),
+      suggestions: ["Confirmar y consultar — 1 crédito", "Modificar investigación", "Cancelar"],
+    };
+  }
+  return {
+    answer: [
+      "**Confira sua pesquisa antes de consultar os dados**",
+      "",
+      ...filterLines,
+      `- Período: ${period}`,
+      `- Dimensões: ${dimensions.join(", ")}`,
+      `- Métricas: ${metricLabels.join(" e ")}; preço médio US$/C9L quando disponível`,
+      "",
+      "Ainda não consultei os dados nem descontei créditos. Esse entendimento está correto?",
+    ].join("\n"),
+    suggestions: ["Confirmar e consultar — 1 crédito", "Alterar pesquisa", "Cancelar"],
+  };
+}
+
 async function loadPendingBrasilImportsGeographyClarification(
   sessionId: string | undefined,
   userId: string,
@@ -7587,11 +7744,13 @@ function publicSessionFiltros(filtros: Record<string, unknown> | null | undefine
   const {
     _validatedRankingIntent: _internal,
     _pendingBrasilImportsGeographyClarification: _pending,
+    _pendingMarketIntentConfirmation: _pendingConfirmation,
     _marketAiValidationReceipts: _receipts,
     ...publicFiltros
   } = filtros ?? {};
   void _internal;
   void _pending;
+  void _pendingConfirmation;
   void _receipts;
   return publicFiltros;
 }
@@ -8555,6 +8714,56 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     let explicitIntentConstraints: BrasilImportsExplicitIntentConstraints | null = null;
     let explicitIntentConstraintConflicts: string[] = [];
     let forceValidatedTemporalContinuation = false;
+    let confirmedMarketIntent = false;
+    let pendingIntentForRevision: ValidatedRankingIntent | null = null;
+
+    const confirmationAction = getMarketIntentConfirmationAction(persistedQuestion);
+    const pendingConfirmation = await loadPendingMarketIntentConfirmation(session_id, userId, tableName);
+    if (confirmationAction && !pendingConfirmation) {
+      res.status(409).json({
+        error: "Essa confirmação expirou ou já foi utilizada. Refaça a pesquisa para eu apresentar o entendimento novamente.",
+      });
+      return;
+    }
+    if (pendingConfirmation && confirmationAction === "confirm") {
+      question = pendingConfirmation.question;
+      selectedGeographyIntent = pendingConfirmation.intent as RawMarketQueryIntent;
+      confirmedMarketIntent = true;
+      await clearPendingMarketIntentConfirmation(session_id!, userId);
+    } else if (pendingConfirmation && confirmationAction === "revise") {
+      const msg = userLang === "es"
+        ? "Claro. Dime qué quieres agregar, quitar o corregir. No se descontó ningún crédito."
+        : "Claro. Diga o que deseja adicionar, remover ou corrigir. Nenhum crédito foi descontado.";
+      await saveMessages(session_id!, persistedQuestion, msg);
+      res.json({
+        answer: msg,
+        suggestions: [],
+        session_id,
+        credits_remaining: credits.credits_remaining,
+        credits_total: credits.credits_total,
+      });
+      return;
+    } else if (pendingConfirmation && confirmationAction === "cancel") {
+      const msg = userLang === "es"
+        ? "Investigación cancelada. No se consultaron datos ni se descontaron créditos."
+        : "Pesquisa cancelada. Nenhum dado foi consultado e nenhum crédito foi descontado.";
+      await clearPendingMarketIntentConfirmation(session_id!, userId);
+      await saveMessages(session_id!, persistedQuestion, msg);
+      res.json({
+        answer: msg,
+        suggestions: [],
+        session_id,
+        credits_remaining: credits.credits_remaining,
+        credits_total: credits.credits_total,
+      });
+      return;
+    } else if (pendingConfirmation && !confirmationAction) {
+      // A free-form reply replaces the pending plan and is interpreted as the
+      // user's correction, inheriting the last unexecuted validated plan.
+      pendingIntentForRevision = pendingConfirmation.intent;
+      await clearPendingMarketIntentConfirmation(session_id!, userId);
+    }
+
     if (tableName === "market_brasil_imports" && isBrasilImportsMarginQuestion(question)) {
       aiAnswer = brasilImportsMarginUnavailableMsg();
       finalSessionId = await upsertSession(finalSessionId, userId, filtros);
@@ -8583,7 +8792,8 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           return;
         }
       }
-      const previousIntent = await loadSessionValidatedIntent(session_id, userId, tableName);
+      const previousIntent = pendingIntentForRevision
+        ?? await loadSessionValidatedIntent(session_id, userId, tableName);
       previousValidatedIntent = previousIntent;
         if (
           tableName === "market_brasil_imports"
@@ -8994,6 +9204,30 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             ano_inicio: 2024,
             ano_fim: 2026,
           };
+        }
+        if (
+          !confirmedMarketIntent
+          && requiresMarketIntentConfirmation(validatedRankingIntent, question)
+        ) {
+          const confirmation = formatMarketIntentConfirmation(validatedRankingIntent, userLang);
+          finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+          await savePendingMarketIntentConfirmation(finalSessionId, userId, {
+            kind: "market_intent_confirmation",
+            question,
+            table_name: tableName,
+            intent: validatedRankingIntent,
+            created_at: new Date().toISOString(),
+          });
+          await saveMessages(finalSessionId, persistedQuestion, confirmation.answer);
+          res.json({
+            answer: confirmation.answer,
+            suggestions: confirmation.suggestions,
+            session_id: finalSessionId,
+            credits_remaining: credits.credits_remaining,
+            credits_total: credits.credits_total,
+            pending_confirmation: true,
+          });
+          return;
         }
       }
     }
