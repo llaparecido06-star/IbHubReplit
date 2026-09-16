@@ -16,6 +16,10 @@ SET ai_search_credits = 40
 WHERE lower(id) IN ('professional', 'profissional');
 
 UPDATE public.plans
+SET ai_search_credits = 5
+WHERE lower(id) IN ('gratuito', 'free');
+
+UPDATE public.plans
 SET ia_credits = ai_search_credits
 WHERE ia_credits IS DISTINCT FROM ai_search_credits;
 

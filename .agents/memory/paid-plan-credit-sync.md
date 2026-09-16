@@ -5,6 +5,7 @@ description: Rules for the single wallet consumed by search and Market AI.
 
 Search and Market AI consume one shared wallet. The plan's `ai_search_credits`
 quota is canonical; Professional grants 40 total credits usable on either front.
+The free/Gratuito plan grants 5 shared credits.
 The former IA wallet is only a temporary compatibility mirror and must never be
 treated as a second entitlement.
 
