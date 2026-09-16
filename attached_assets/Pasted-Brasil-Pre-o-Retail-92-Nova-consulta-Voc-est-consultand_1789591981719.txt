@@ -1,0 +1,83 @@
+Brasil · Preço Retail
+⚡
+92
+Nova consulta
+🧠
+> 🔎 Você está consultando o mercado brasileiro no Varejo. Fonte: Ideal.BI.
+
+Filtros e Dimensões de Pesquisa:
+
+• Origem: País
+
+• Produto: Marcas, fabricante, código de barras EAN e origem
+
+• Inteligência Comercial: Segmentação de Preço de Venda e categoria de produto
+
+• Métricas: preço médio retail R$
+
+📅 Atualização: espumantes cobrem os últimos 12 meses; as demais categorias cobrem os últimos 24 meses. A tabela não expõe mês e ano de referência.
+
+Modelo de Pergunta objetiva:
+
+• Qual o preço médio de venda da marca Casillero del Diablo?
+
+• Quais os SKUs mais vendidos de Periquita?
+
+• Quais as marcas mais vendidas de vinhos brasileiros?
+
+• Quais os vinhos de mesa mais vendidos?
+
+• Qual a segmentação de preço do vinho fino brasileiro?
+
+• Qual o segmento de preço de vinhos argentinos?
+
+• Quais os principais fabricantes de vinhos brasileiros?
+
+A IA está configurada para aprofundar suas análises em até 3 perguntas de acompanhamento dentro do mesmo tema. Para pesquisar um novo assunto, inicie uma nova consulta.
+
+Qual o preço retail médio dos vinhos por segmento?
+Quais as marcas mais presentes no varejo brasileiro e seus preços?
+Qual o preço retail de vinhos do Chile?
+👍
+👎
+Quais vinhos mais vendidos da Argentina?
+🧠
+⚠️ CONSULTA NÃO DISPONÍVEL. A base Retail não oferece ranking de vendas por produto individual. Explique isso ao usuário e ofereça listar produtos na faixa de preço sem ranking ou mostrar as marcas mais relevantes nesse recorte.
+
+👍
+👎
+Quais o ranking de vinhos da Argentina?
+🧠
+Ranking retail por marca (ordenado por valor):
+
+Denominadores: faturamento dos registros elegíveis do recorte para % valor; garrafas dos registros elegíveis do recorte para % vol. Registros sem preço/volume válido e entidades genéricas não entram na base.
+
+1. CORDERO CON PIEL DE LOBO — preço médio R$ 52.54 | 10.1% valor | 9.8% vol
+
+2. RESERVADO CYT — preço médio R$ 29.31 | 5.0% valor | 8.7% vol
+
+3. BENJAMIN NIETO — preço médio R$ 41.53 | 5.0% valor | 6.0% vol
+
+4. TORO CENTENARIO — preço médio R$ 32.30 | 4.7% valor | 7.4% vol
+
+5. TRIVENTO RESERVE — preço médio R$ 60.74 | 4.0% valor | 3.4% vol
+
+6. NORTON — preço médio R$ 56.38 | 4.0% valor | 3.6% vol
+
+7. CHAC CHAC — preço médio R$ 39.60 | 3.5% valor | 4.5% vol
+
+8. TRAPICHE VARIETAL — preço médio R$ 48.55 | 2.7% valor | 2.8% vol
+
+9. ALAMOS — preço médio R$ 119.99 | 2.3% valor | 1.0% vol
+
+10. NOVECENTO — preço médio R$ 33.21 | 1.8% valor | 2.8% vol
+
+11. LA LINDA — preço médio R$ 76.38 | 1.8% valor | 1.2% vol
+
+12. LATITUD 33 — preço médio R$ 58.40 | 1.8% valor | 1.5% vol
+
+13. CATENA — preço médio R$ 210.18 | 1.7% valor | 0.4% vol
+
+14. LA MASCOTA — preço médio R$ 72.01 | 1.6% valor | 1.1% vol
+
+15. DV CATENA — preço médio R$ 201.02 | 1.5% valor | 0.4% vol

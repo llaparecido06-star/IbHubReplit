@@ -133,6 +133,214 @@ function getMarketBaseContent(country: string, direction: string): MarketBaseCon
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 interface Filtros { pais: string; direcao: string; periodo: string; produtos: string[]; source?: "global" | "brasil"; }
+interface BuilderOption {
+  label: string;
+  description: string;
+}
+interface BuilderConfig {
+  title: string;
+  description: string;
+  categories: BuilderOption[];
+  analyses: BuilderOption[];
+  periods: BuilderOption[];
+  metrics: BuilderOption[];
+  filterPlaceholder: string;
+  limitations?: string;
+}
+
+const option = (label: string, description: string): BuilderOption => ({ label, description });
+const TRADE_PERIODS = [
+  option("Últimos 12 meses", "Janela móvel até o último mês disponível na base."),
+  option("Ano atual (YTD)", "Do início do ano até o último mês disponível."),
+  option("Ano anterior fechado", "Os 12 meses completos do último ano encerrado."),
+  option("Últimos 3 anos", "Comparação da evolução anual dos três anos mais recentes."),
+];
+const TRADE_METRICS = [
+  option("Volume C9L", "Participação e ranking por caixas equivalentes de 9 litros."),
+  option("Valor FOB", "Participação e ranking pelo valor aduaneiro FOB em dólares."),
+  option("Preço médio US$/C9L", "Valor médio por caixa equivalente de 9 litros."),
+];
+const IMPORT_CATEGORIES = [
+  option("Total do mercado", "Todas as categorias disponíveis nesta base."),
+  option("Vinhos", "Vinhos tranquilos classificados na categoria VINHOS."),
+  option("Espumantes", "Espumantes, exceto quando classificados como Champagne."),
+  option("Champagne", "Categoria aduaneira CHAMPANHA; não aplica região automaticamente."),
+];
+
+function getBuilderConfig(pais: string, direcao: string): BuilderConfig {
+  if (pais === "Brasil" && direcao === "importacao") {
+    return {
+      title: "Brasil / Importação",
+      description: "Importações brasileiras embarque a embarque, com origem, produtor, provável distribuidor, rótulo, uva, tipo, região, DOC e faixa de preço.",
+      categories: IMPORT_CATEGORIES,
+      analyses: [
+        option("Ranking de Marcas/Rótulos", "Identifica os rótulos líderes por valor ou volume."),
+        option("Ranking de Produtores", "Compara produtores presentes nas importações brasileiras."),
+        option("Ranking de Importadores", "Compara prováveis distribuidores/importadores."),
+        option("Comparativo de Países de Origem", "Compara origens e seus respectivos market shares."),
+        option("Comparativo de Tipos de Vinho", "Compara tipos, uvas, regiões, DOCs ou espumantes."),
+        option("Segmentação de Preço", "Mostra a distribuição por faixas de preço FOB/C9L."),
+        option("Evolução do Mercado", "Acompanha valor, volume e preço médio ao longo do tempo."),
+      ],
+      periods: TRADE_PERIODS,
+      metrics: TRADE_METRICS,
+      filterPlaceholder: "Ex.: origem Chile, vinho tinto, uva Malbec, região Rioja, produtor específico...",
+    };
+  }
+
+  if (pais === "Brasil" && direcao === "exportacao") {
+    return {
+      title: "Brasil / Exportação",
+      description: "Exportações brasileiras por destino, tipo, estado, porto e segmentação de preço.",
+      categories: [
+        option("Total exportado", "Todos os tipos de vinho disponíveis."),
+        option("Vinhos", "Recorta os tipos classificados como vinho."),
+        option("Espumantes", "Recorta os tipos classificados como espumante."),
+      ],
+      analyses: [
+        option("Ranking de Países de Destino", "Compara os mercados que mais recebem vinho brasileiro."),
+        option("Comparativo de Tipos", "Compara os tipos de vinho exportados."),
+        option("Ranking de Estados de Origem", "Compara os estados brasileiros de origem."),
+        option("Segmentação de Preço", "Distribui as exportações por faixa de preço."),
+        option("Evolução das Exportações", "Acompanha o desempenho exportador ao longo do tempo."),
+      ],
+      periods: TRADE_PERIODS,
+      metrics: TRADE_METRICS,
+      filterPlaceholder: "Ex.: destino Paraguai, estado Rio Grande do Sul, tipo espumante...",
+      limitations: "Esta base não contém nomes de exportadores, importadores, marcas ou rótulos.",
+    };
+  }
+
+  if (pais === "Brasil" && direcao === "retail") {
+    return {
+      title: "Brasil / Preço Retail",
+      description: "Preços e presença de produtos no varejo brasileiro, com marca, fabricante, categoria, origem, tamanho e segmento.",
+      categories: [
+        option("Total do varejo", "Todos os produtos disponíveis no levantamento."),
+        option("Vinhos", "Vinhos de mesa e vinhos finos."),
+        option("Espumantes", "Espumantes presentes no varejo."),
+        option("Importados", "Produtos classificados como importados."),
+        option("Nacionais", "Produtos classificados como nacionais."),
+      ],
+      analyses: [
+        option("Ranking de Marcas", "Compara presença e preço médio das marcas."),
+        option("Ranking de Fabricantes", "Compara fabricantes presentes no varejo."),
+        option("Ranking de Rótulos/SKUs", "Compara produtos e códigos EAN."),
+        option("Comparativo de Países de Origem", "Compara preços e presença por origem."),
+        option("Segmentação de Preço", "Distribui produtos pelas faixas de preço retail."),
+        option("Comparativo de Tipos", "Compara categorias, tipos e tamanhos de garrafa."),
+      ],
+      periods: [
+        option("Período disponível", "Usa a cobertura disponível para a categoria selecionada."),
+        option("Últimos 12 meses", "Disponível para espumantes."),
+        option("Últimos 24 meses", "Disponível para as demais categorias."),
+      ],
+      metrics: [
+        option("Preço médio retail R$", "Preço médio ao consumidor em reais."),
+        option("Presença no varejo", "Quantidade relativa de produtos/SKUs encontrados."),
+      ],
+      filterPlaceholder: "Ex.: marca Casillero del Diablo, origem Argentina, garrafa 750 ml, vinho fino...",
+      limitations: "Esta base não contém FOB, C9L nem volume de vendas.",
+    };
+  }
+
+  if (pais === "Brasil" && direcao === "ideal360") {
+    return {
+      title: "Brasil / IdealBI 360°",
+      description: "Pesquisa qualitativa nos relatórios proprietários disponíveis, com tendências, shopper, categorias e destaques de mercado.",
+      categories: [
+        option("Mercado brasileiro", "Visão geral do mercado brasileiro de vinhos."),
+        option("Categorias de produto", "Recorte por categorias analisadas nos relatórios."),
+        option("Perfil do shopper", "Comportamento e perfil do consumidor."),
+        option("Tendências e oportunidades", "Sinais, mudanças e oportunidades identificadas."),
+      ],
+      analyses: [
+        option("Resumo do Mercado", "Sintetiza os principais dados e conclusões disponíveis."),
+        option("Principais Destaques", "Lista os achados mais relevantes dos relatórios."),
+        option("Perfil do Shopper", "Detalha perfis, hábitos e comportamentos."),
+        option("Tendências", "Identifica movimentos e oportunidades apontados."),
+        option("Comparativo entre Relatórios", "Compara evidências entre períodos disponíveis."),
+      ],
+      periods: [
+        option("Relatório mais recente", "Prioriza o documento mais novo disponível."),
+        option("Todos os relatórios", "Pesquisa o conjunto completo de documentos indexados."),
+        option("Ano específico", "Informe o ano desejado no filtro adicional."),
+      ],
+      metrics: [
+        option("Indicadores citados", "Inclui os indicadores encontrados nos relatórios."),
+        option("Evidências e conclusões", "Inclui evidências textuais e conclusões documentadas."),
+      ],
+      filterPlaceholder: "Ex.: shopper de vinhos brancos, relatório de 2025, oportunidades para espumantes...",
+      limitations: "Base documental: as opções dependem do conteúdo dos relatórios e não de colunas estruturadas.",
+    };
+  }
+
+  if (pais === "Global") {
+    return {
+      title: `Global / ${direcao === "exportacao" ? "Exportação" : "Importação"}`,
+      description: "Comércio global de vinhos em 63 países, com país-base, origem/destino e categorias HTS.",
+      categories: [
+        option("Total do mercado", "Todas as categorias HTS de vinho disponíveis."),
+        option("Vinhos", "Categorias HTS de vinhos tranquilos."),
+        option("Espumantes", "Categorias HTS de espumantes."),
+        option("Categoria HTS específica", "Informe o código ou a descrição no filtro adicional."),
+      ],
+      analyses: [
+        option("Ranking de Países-base", `Compara os países que mais ${direcao === "exportacao" ? "exportam" : "importam"} vinho.`),
+        option(`Ranking de Países de ${direcao === "exportacao" ? "Destino" : "Origem"}`, "Compara os parceiros comerciais do recorte selecionado."),
+        option("Comparativo de Categorias HTS", "Compara categorias ou códigos aduaneiros."),
+        option("Evolução do Mercado Global", "Acompanha valor, volume e preço médio no tempo."),
+      ],
+      periods: TRADE_PERIODS,
+      metrics: TRADE_METRICS,
+      filterPlaceholder: "Ex.: país-base Canadá, origem França, código HTS específico...",
+      limitations: "Esta base não contém marca, uva, região, produtor ou importador.",
+    };
+  }
+
+  const isExport = direcao === "exportacao";
+  const hasBrand = pais === "Chile" || pais === "Equador" || pais === "Peru";
+  const hasGrape = pais === "Chile";
+  const isMexico = pais === "México";
+  return {
+    title: `${pais} / ${isExport ? "Exportação" : "Importação"}`,
+    description: isExport
+      ? `Exportações de vinho de ${pais}, embarque a embarque, com destino, tipo e segmentação de preço.`
+      : `Importações de vinho de ${pais}, embarque a embarque, com importador, fornecedor, origem, tipo e segmentação.`,
+    categories: [
+      option("Total do mercado", "Todos os tipos disponíveis na base."),
+      option("Vinhos", "Produtos classificados como vinho."),
+      option("Espumantes", "Produtos classificados como espumante, quando disponíveis."),
+    ],
+    analyses: [
+      ...(isExport
+        ? [
+            option("Ranking de Exportadores", "Compara as empresas exportadoras identificadas na base."),
+            option("Ranking de Países de Destino", "Compara os mercados de destino."),
+          ]
+        : [
+            option("Ranking de Importadores", "Compara as empresas importadoras identificadas na base."),
+            option("Ranking de Fornecedores", "Compara os fornecedores internacionais."),
+            option("Comparativo de Países de Origem", "Compara as origens dos produtos importados."),
+          ]),
+      ...(hasBrand ? [option("Ranking de Marcas", "Compara as marcas identificadas nesta base.")] : []),
+      ...(hasGrape ? [option("Comparativo de Uvas", "Compara as variedades de uva identificadas.")] : []),
+      option("Comparativo de Tipos", "Compara os tipos de vinho disponíveis."),
+      option("Segmentação de Preço", "Distribui o mercado por faixa de preço."),
+      option("Evolução do Mercado", "Acompanha valor, volume e preço médio ao longo do tempo."),
+    ],
+    periods: TRADE_PERIODS,
+    metrics: [
+      option("Volume C9L", "Participação e ranking por caixas equivalentes de 9 litros."),
+      option(isMexico ? "Valor CIF" : "Valor FOB", isMexico ? "Valor aduaneiro CIF em dólares." : "Valor aduaneiro FOB em dólares."),
+      option("Preço médio US$/C9L", `Calculado por ${isMexico ? "CIF" : "FOB"} dividido por C9L.`),
+    ],
+    filterPlaceholder: isExport
+      ? "Ex.: destino Estados Unidos, tipo tinto, exportador específico..."
+      : "Ex.: origem Chile, importador específico, fornecedor ou tipo de vinho...",
+    limitations: !hasBrand ? "Esta base não oferece ranking confiável de marcas ou rótulos." : undefined,
+  };
+}
 interface GeographyClarification {
   kind: "geography_dimension";
   place: string;
@@ -679,6 +887,7 @@ function MercadoIAPageInner() {
     metrics: [],
     customFilters: "",
   });
+  const builderConfig = getBuilderConfig(filtros?.pais ?? "", filtros?.direcao ?? "");
 
   const authedFetch = useCallback(async (url: string, opts?: RequestInit) => {
     const sess = await getCachedSession();
@@ -1304,6 +1513,15 @@ function MercadoIAPageInner() {
         {/* Accumulated Summary */}
         <div style={{ padding: "16px 20px", backgroundColor: BG, borderBottom: `1px solid ${BORDER}`, flexShrink: 0 }}>
           <div style={{ fontSize: 11, fontWeight: 700, color: MUTED, textTransform: "uppercase", marginBottom: 8, letterSpacing: 0.5 }}>Resumo da pesquisa</div>
+          <div style={{ marginBottom: 10 }}>
+            <div style={{ fontSize: 14, fontWeight: 800, color: NAVY }}>{builderConfig.title}</div>
+            <div style={{ fontSize: 12, lineHeight: 1.45, color: MUTED, marginTop: 3 }}>{builderConfig.description}</div>
+            {builderConfig.limitations && (
+              <div style={{ fontSize: 12, lineHeight: 1.4, color: "#7a5a00", marginTop: 7, padding: "7px 9px", backgroundColor: "#fff8dc", border: "1px solid #ead99a", borderRadius: 7 }}>
+                {builderConfig.limitations}
+              </div>
+            )}
+          </div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
             <span style={{ fontSize: 13, color: NAVY, padding: "4px 8px", backgroundColor: WHITE, borderRadius: 6, border: `1px solid ${BORDER}` }}>
               Base: {filtros?.pais} / {direcaoLabel[filtros?.direcao ?? ""] ?? filtros?.direcao}
@@ -1321,13 +1539,15 @@ function MercadoIAPageInner() {
             <div>
               <h3 style={{ fontSize: 18, color: NAVY, margin: "0 0 16px" }}>Qual categoria deseja analisar?</h3>
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                {["Total do mercado", "Vinhos", "Espumantes", "Champagne"].map(opt => (
+                {builderConfig.categories.map(opt => (
                   <button
-                    key={opt}
-                    onClick={() => setBData(p => ({ ...p, category: opt }))}
-                    style={{ padding: "14px 16px", textAlign: "left", borderRadius: 10, border: bData.category === opt ? `2px solid ${GOLD}` : `1px solid ${BORDER}`, backgroundColor: bData.category === opt ? `${GOLD}10` : WHITE, color: NAVY, fontWeight: bData.category === opt ? 700 : 500, cursor: "pointer" }}
+                    key={opt.label}
+                    onClick={() => setBData(p => ({ ...p, category: opt.label }))}
+                    aria-pressed={bData.category === opt.label}
+                    style={{ padding: "13px 16px", textAlign: "left", borderRadius: 10, border: bData.category === opt.label ? `2px solid ${GOLD}` : `1px solid ${BORDER}`, backgroundColor: bData.category === opt.label ? `${GOLD}10` : WHITE, color: NAVY, cursor: "pointer" }}
                   >
-                    {opt}
+                    <span style={{ display: "block", fontWeight: bData.category === opt.label ? 750 : 650 }}>{opt.label}</span>
+                    <span style={{ display: "block", color: MUTED, fontSize: 12, lineHeight: 1.4, marginTop: 3 }}>{opt.description}</span>
                   </button>
                 ))}
               </div>
@@ -1338,13 +1558,15 @@ function MercadoIAPageInner() {
             <div>
               <h3 style={{ fontSize: 18, color: NAVY, margin: "0 0 16px" }}>O que você deseja analisar?</h3>
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                {["Ranking de Marcas/Rótulos", "Ranking de Produtores", "Ranking de Importadores", "Evolução do Mercado", "Comparativo de Países de Origem", "Comparativo de Tipos de Vinho"].map(opt => (
+                {builderConfig.analyses.map(opt => (
                   <button
-                    key={opt}
-                    onClick={() => setBData(p => ({ ...p, dimension: opt }))}
-                    style={{ padding: "14px 16px", textAlign: "left", borderRadius: 10, border: bData.dimension === opt ? `2px solid ${GOLD}` : `1px solid ${BORDER}`, backgroundColor: bData.dimension === opt ? `${GOLD}10` : WHITE, color: NAVY, fontWeight: bData.dimension === opt ? 700 : 500, cursor: "pointer", transition: "all 0.15s" }}
+                    key={opt.label}
+                    onClick={() => setBData(p => ({ ...p, dimension: opt.label }))}
+                    aria-pressed={bData.dimension === opt.label}
+                    style={{ padding: "13px 16px", textAlign: "left", borderRadius: 10, border: bData.dimension === opt.label ? `2px solid ${GOLD}` : `1px solid ${BORDER}`, backgroundColor: bData.dimension === opt.label ? `${GOLD}10` : WHITE, color: NAVY, cursor: "pointer", transition: "all 0.15s" }}
                   >
-                    {opt}
+                    <span style={{ display: "block", fontWeight: bData.dimension === opt.label ? 750 : 650 }}>{opt.label}</span>
+                    <span style={{ display: "block", color: MUTED, fontSize: 12, lineHeight: 1.4, marginTop: 3 }}>{opt.description}</span>
                   </button>
                 ))}
               </div>
@@ -1355,13 +1577,15 @@ function MercadoIAPageInner() {
             <div>
               <h3 style={{ fontSize: 18, color: NAVY, margin: "0 0 16px" }}>Qual o período da análise?</h3>
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                {["Últimos 12 meses", "Ano atual (YTD)", "Ano anterior fechado", "Últimos 3 anos"].map(opt => (
+                {builderConfig.periods.map(opt => (
                   <button
-                    key={opt}
-                    onClick={() => setBData(p => ({ ...p, period: opt }))}
-                    style={{ padding: "14px 16px", textAlign: "left", borderRadius: 10, border: bData.period === opt ? `2px solid ${GOLD}` : `1px solid ${BORDER}`, backgroundColor: bData.period === opt ? `${GOLD}10` : WHITE, color: NAVY, fontWeight: bData.period === opt ? 700 : 500, cursor: "pointer", transition: "all 0.15s" }}
+                    key={opt.label}
+                    onClick={() => setBData(p => ({ ...p, period: opt.label }))}
+                    aria-pressed={bData.period === opt.label}
+                    style={{ padding: "13px 16px", textAlign: "left", borderRadius: 10, border: bData.period === opt.label ? `2px solid ${GOLD}` : `1px solid ${BORDER}`, backgroundColor: bData.period === opt.label ? `${GOLD}10` : WHITE, color: NAVY, cursor: "pointer", transition: "all 0.15s" }}
                   >
-                    {opt}
+                    <span style={{ display: "block", fontWeight: bData.period === opt.label ? 750 : 650 }}>{opt.label}</span>
+                    <span style={{ display: "block", color: MUTED, fontSize: 12, lineHeight: 1.4, marginTop: 3 }}>{opt.description}</span>
                   </button>
                 ))}
               </div>
@@ -1372,15 +1596,19 @@ function MercadoIAPageInner() {
             <div>
               <h3 style={{ fontSize: 18, color: NAVY, margin: "0 0 16px" }}>Quais métricas incluir?</h3>
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                {["Volume", "Valor", "Preço Médio"].map(opt => {
-                  const isSel = bData.metrics.includes(opt);
+                {builderConfig.metrics.map(opt => {
+                  const isSel = bData.metrics.includes(opt.label);
                   return (
                     <button
-                      key={opt}
-                      onClick={() => setBData(p => ({ ...p, metrics: isSel ? p.metrics.filter(m => m !== opt) : [...p.metrics, opt] }))}
-                      style={{ padding: "14px 16px", textAlign: "left", borderRadius: 10, border: isSel ? `2px solid ${GOLD}` : `1px solid ${BORDER}`, backgroundColor: isSel ? `${GOLD}10` : WHITE, color: NAVY, fontWeight: isSel ? 700 : 500, cursor: "pointer", transition: "all 0.15s", display: "flex", justifyContent: "space-between" }}
+                      key={opt.label}
+                      onClick={() => setBData(p => ({ ...p, metrics: isSel ? p.metrics.filter(m => m !== opt.label) : [...p.metrics, opt.label] }))}
+                      aria-pressed={isSel}
+                      style={{ padding: "13px 16px", textAlign: "left", borderRadius: 10, border: isSel ? `2px solid ${GOLD}` : `1px solid ${BORDER}`, backgroundColor: isSel ? `${GOLD}10` : WHITE, color: NAVY, cursor: "pointer", transition: "all 0.15s", display: "flex", justifyContent: "space-between", gap: 12 }}
                     >
-                      <span>{opt}</span>
+                      <span>
+                        <span style={{ display: "block", fontWeight: isSel ? 750 : 650 }}>{opt.label}</span>
+                        <span style={{ display: "block", color: MUTED, fontSize: 12, lineHeight: 1.4, marginTop: 3 }}>{opt.description}</span>
+                      </span>
                       {isSel && <span style={{ color: GOLD, fontWeight: 900 }}>✓</span>}
                     </button>
                   );
@@ -1395,7 +1623,8 @@ function MercadoIAPageInner() {
               <textarea
                 value={bData.customFilters}
                 onChange={e => setBData(p => ({ ...p, customFilters: e.target.value }))}
-                placeholder="Exemplo: Apenas vinhos tintos, focar em vinhos da Itália..."
+                placeholder={builderConfig.filterPlaceholder}
+                aria-label="Filtros adicionais da pesquisa"
                 rows={4}
                 style={{ width: "100%", padding: "14px 16px", borderRadius: 10, border: `1px solid ${BORDER}`, fontSize: 14, fontFamily: "inherit", backgroundColor: WHITE, outline: "none", resize: "none" }}
               />
@@ -1423,7 +1652,9 @@ function MercadoIAPageInner() {
           <button
             onClick={() => {
               const dim = bData.dimension || "panorama do mercado";
-              const category = bData.category && bData.category !== "Total do mercado" ? ` para a categoria ${bData.category}` : "";
+              const category = bData.category && !bData.category.startsWith("Total")
+                ? ` para a categoria ${bData.category}`
+                : "";
               const metrics = bData.metrics.length > 0 ? ` considerando ${bData.metrics.join(" e ")}` : "";
               const period = bData.period ? ` no período: ${bData.period}` : "";
               const filters = bData.customFilters ? ` Aplicar os seguintes filtros: ${bData.customFilters}` : "";

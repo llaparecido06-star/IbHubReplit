@@ -1,0 +1,116 @@
+Brasil · Importação
+⚡
+94
+Nova consulta
+🧠
+BRASIL
+
+> 🔎 Você está consultando o mercado brasileiro de vinhos importados. Fonte: Ideal.BI.
+
+Filtros e Dimensões de Pesquisa:
+
+• Período (Ano e Mês) e Categoria (NCM)
+
+• Origem: Continente, País, Região e DOC
+
+• Produto: Produtor/Marca, Rótulo, Tipo (tinto, branco ou rosé) e Uva
+
+• Inteligência Comercial: Segmentação de Preço (FOB/C9L) e Distribuidor
+
+Métricas disponíveis: FOB US$, caixas equivalentes de 9 litros (C9L), garrafas, litros, preço médio US$/C9L.
+
+📅 Atualizada até: junho de 2026 (histórico desde 2024).
+
+Modelo de Pergunta objetiva:
+
+• Quais os principais distribuidores do Chile?
+
+• Quais os principais produtores da Argentina?
+
+• Como se divide a segmentação de preços de Portugal?
+
+• Quais os principais rótulos do Alentejo?
+
+• Quais as principais marcas de Chablis?
+
+• Qual o share dos principais tipos de vinho no Brasil?
+
+• Qual o portfólio do distribuidor Casa Flora?
+
+A IA está configurada para aprofundar suas análises em até 3 perguntas de acompanhamento dentro do mesmo tema. Para pesquisar um novo assunto, inicie uma nova consulta.
+
+Quais os principais países de origem por market share?
+Quais as top 10 marcas de vinho tinto?
+Como evoluiu o preço médio US$/C9L nos últimos anos?
+👍
+👎
+“Quais os rótulos mais importados da Europa?”
+🧠
+Confira sua pesquisa antes de consultar os dados
+
+- continente: EUROPA
+
+- distribuidor: EUROPA
+
+- Período: período selecionado
+
+- Dimensões: rotulo
+
+- Limite: Top 15
+
+- Métricas: participação no valor FOB (%); preço médio US$/C9L quando disponível
+
+Ainda não consultei os dados nem descontei créditos. Esse entendimento está correto?
+
+Confirmar e consultar — 1 crédito
+Alterar pesquisa
+Cancelar
+👍
+👎
+Alterar pesquisa
+🧠
+Claro. Diga o que deseja adicionar, remover ou corrigir. Nenhum crédito foi descontado.
+
+👍
+👎
+Remover Distribuidor
+🧠
+🔎 Entendimento validado: ranking de rótulos, com continente = EUROPA.
+
+## 1. rotulo
+
+rotulo — participação do faturamento (valor FOB):
+
+Denominador: total do faturamento (valor FOB) no recorte consultado.
+
+1. CASAL GARCIA — 2.4% do faturamento (valor FOB) | US$ 25.70/C9L
+
+2. IMPERIAL — 1.6% do faturamento (valor FOB) | US$ 243.80/C9L
+
+3. PONSARDIN — 1.5% do faturamento (valor FOB) | US$ 267.40/C9L
+
+4. QUINTA DE BONS VENTOS — 1.3% do faturamento (valor FOB) | US$ 22.10/C9L
+
+5. DOM PERIGNON — 1.1% do faturamento (valor FOB) | US$ 1204.20/C9L
+
+6. CASAL GARCIA SWEET — 1.1% do faturamento (valor FOB) | US$ 25.90/C9L
+
+7. CASAL MENDES — 1.0% do faturamento (valor FOB) | US$ 24.70/C9L
+
+8. EA REGIONAL — 1.0% do faturamento (valor FOB) | US$ 25.60/C9L
+
+9. MATEUS — 0.9% do faturamento (valor FOB) | US$ 25.70/C9L
+
+10. CARTUXA — 0.9% do faturamento (valor FOB) | US$ 100.20/C9L
+
+11. JULIA FLORISTA — 0.9% do faturamento (valor FOB) | US$ 17.20/C9L
+
+12. CORDON NEGRO — 0.7% do faturamento (valor FOB) | US$ 32.30/C9L
+
+13. CARTA NEVADA — 0.7% do faturamento (valor FOB) | US$ 30.50/C9L
+
+14. PORTA 6 — 0.7% do faturamento (valor FOB) | US$ 25.10/C9L
+
+15. PATA NEGRA ORO — 0.6% do faturamento (valor FOB) | US$ 18.40/C9L
+
+Há mais rótulos disponíveis neste recorte. Se quiser, peça para ver mais.

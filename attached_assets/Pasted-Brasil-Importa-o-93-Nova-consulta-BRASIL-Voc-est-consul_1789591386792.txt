@@ -1,0 +1,294 @@
+Brasil · Importação
+⚡
+93
+Nova consulta
+🧠
+BRASIL
+
+> 🔎 Você está consultando o mercado brasileiro de vinhos importados. Fonte: Ideal.BI.
+
+Filtros e Dimensões de Pesquisa:
+
+• Período (Ano e Mês) e Categoria (NCM)
+
+• Origem: Continente, País, Região e DOC
+
+• Produto: Produtor/Marca, Rótulo, Tipo (tinto, branco ou rosé) e Uva
+
+• Inteligência Comercial: Segmentação de Preço (FOB/C9L) e Distribuidor
+
+Métricas disponíveis: FOB US$, caixas equivalentes de 9 litros (C9L), garrafas, litros, preço médio US$/C9L.
+
+📅 Atualizada até: junho de 2026 (histórico desde 2024).
+
+Modelo de Pergunta objetiva:
+
+• Quais os principais distribuidores do Chile?
+
+• Quais os principais produtores da Argentina?
+
+• Como se divide a segmentação de preços de Portugal?
+
+• Quais os principais rótulos do Alentejo?
+
+• Quais as principais marcas de Chablis?
+
+• Qual o share dos principais tipos de vinho no Brasil?
+
+• Qual o portfólio do distribuidor Casa Flora?
+
+A IA está configurada para aprofundar suas análises em até 3 perguntas de acompanhamento dentro do mesmo tema. Para pesquisar um novo assunto, inicie uma nova consulta.
+
+Quais os principais países de origem por market share?
+Quais as top 10 marcas de vinho tinto?
+Como evoluiu o preço médio US$/C9L nos últimos anos?
+👍
+👎
+Por favor, mostre o Ranking de Importadores para a categoria Champagne considerando Volume e Valor e Preço Médio no período: Últimos 3 anos.
+🧠
+Confira sua pesquisa antes de consultar os dados
+
+- descricao_ncm: CHAMPANHA
+
+- regiao: CHAMPAGNE
+
+- Período: 2024–2026
+
+- Dimensões: distribuidor
+
+- Limite: Top 15
+
+- Métricas: participação no valor FOB (%) e participação no volume C9L (%); preço médio US$/C9L quando disponível
+
+Ainda não consultei os dados nem descontei créditos. Esse entendimento está correto?
+
+Confirmar e consultar — 1 crédito
+Alterar pesquisa
+Cancelar
+👍
+👎
+Confirmar e consultar — 1 crédito
+🧠
+🔎 Entendimento validado: evolução anual de share e preço médio, com descricao_ncm = CHAMPANHA; região = CHAMPAGNE.
+
+## distribuidor
+
+### Participação por valor FOB
+
+Evolução anual por distribuidor — Top 15 (2024–2026):
+
+Share calculado sobre o faturamento total (valor FOB) de cada ano dentro do recorte confirmado.
+
+2024 (preço médio geral: US$ 312.3/C9L):
+
+• MOET HENNESSY DO BRASIL: 67.8% share, preço médio US$ 354.5/C9L
+
+• INTERFOOD: 6.9% share, preço médio US$ 273.7/C9L
+
+• PERNOD RICARD BRASIL: 4.8% share, preço médio US$ 134.0/C9L
+
+• EPICE IMPORTADORA: 3.7% share, preço médio US$ 532.9/C9L
+
+• MISTRAL/VINCI: 1.7% share, preço médio US$ 387.4/C9L
+
+• BOISSE BRASIL: 1.3% share, preço médio US$ 192.8/C9L
+
+• CASA SANTA LUZIA: 1.1% share, preço médio US$ 341.6/C9L
+
+• DIA DISTRIBUICAO: 0.9% share, preço médio US$ 581.5/C9L
+
+• WINE.COM.BR: 0.8% share, preço médio US$ 195.5/C9L
+
+• BEAUNE IMPORTADORA: 0.8% share, preço médio US$ 357.1/C9L
+
+• CLARETS: 0.6% share, preço médio US$ 173.9/C9L
+
+• CASA FLORA / PORTO A PORTO: 0.6% share, preço médio US$ 379.1/C9L
+
+• DEL MAIPO: 0.6% share, preço médio US$ 205.3/C9L
+
+• WORLD WINE / LA PASTINA: 0.6% share, preço médio US$ 341.8/C9L
+
+• ANIMA VINUM: 0.6% share, preço médio US$ 489.4/C9L
+
+2025 (preço médio geral: US$ 304.0/C9L):
+
+• MOET HENNESSY DO BRASIL: 66.4% share, preço médio US$ 304.3/C9L
+
+• INTERFOOD: 6.8% share, preço médio US$ 279.2/C9L
+
+• PERNOD RICARD BRASIL: 6.6% share, preço médio US$ 226.5/C9L
+
+• EPICE IMPORTADORA: 2.5% share, preço médio US$ 1465.9/C9L
+
+• BEAUNE IMPORTADORA: 1.6% share, preço médio US$ 385.7/C9L
+
+• WORLD WINE / LA PASTINA: 1.4% share, preço médio US$ 280.5/C9L
+
+• CAMPARI DO BRASIL: 1.3% share, preço médio US$ 244.3/C9L
+
+• CANTU IMPORTADORA: 1.2% share, preço médio US$ 252.6/C9L
+
+• DIA DISTRIBUICAO: 1.1% share, preço médio US$ 562.4/C9L
+
+• ANIMA VINUM: 0.9% share, preço médio US$ 385.5/C9L
+
+• DEL MAIPO: 0.8% share, preço médio US$ 227.1/C9L
+
+• MISTRAL/VINCI: 0.8% share, preço médio US$ 426.9/C9L
+
+• RICEX: 0.8% share, preço médio US$ 420.0/C9L
+
+• WINE.COM.BR: 0.6% share, preço médio US$ 223.0/C9L
+
+• CLARETS: 0.6% share, preço médio US$ 484.5/C9L
+
+2026 (até Jun; parcial) (preço médio geral: US$ 300.8/C9L):
+
+• MOET HENNESSY DO BRASIL: 81.1% share, preço médio US$ 294.4/C9L
+
+• INTERFOOD: 3.1% share, preço médio US$ 313.7/C9L
+
+• MISTRAL/VINCI: 3.1% share, preço médio US$ 426.2/C9L
+
+• PERNOD RICARD BRASIL: 3.0% share, preço médio US$ 268.7/C9L
+
+• BEAUNE IMPORTADORA: 1.4% share, preço médio US$ 424.9/C9L
+
+• CASA SANTA LUZIA: 1.3% share, preço médio US$ 372.3/C9L
+
+• ANIMA VINUM: 0.8% share, preço médio US$ 414.5/C9L
+
+• 011 SHOP IMPORTACAO: 0.6% share, preço médio US$ 573.6/C9L
+
+• CANTU IMPORTADORA: 0.6% share, preço médio US$ 194.7/C9L
+
+• CLARETS: 0.6% share, preço médio US$ 576.3/C9L
+
+• TANYNO: 0.5% share, preço médio US$ 325.0/C9L
+
+• CAMPARI DO BRASIL: 0.5% share, preço médio US$ 243.0/C9L
+
+• CIA BEAL DE ALIMENTOS: 0.4% share, preço médio US$ 287.5/C9L
+
+• BANK LOGISTICA: 0.3% share, preço médio US$ 702.4/C9L
+
+• WORLD WINE / LA PASTINA: 0.3% share, preço médio US$ 331.7/C9L
+
+Maiores mudanças de participação entre distribuidores:
+
+• 2025 vs. 2024: ganhos: PERNOD RICARD BRASIL +1.8 p.p., BEAUNE IMPORTADORA +0.8 p.p., WORLD WINE / LA PASTINA +0.8 p.p.; perdas: MOET HENNESSY DO BRASIL -1.4 p.p., EPICE IMPORTADORA -1.2 p.p., MISTRAL/VINCI -0.9 p.p.
+
+• 2026 vs. 2025 (jan–Jun): ganhos: PERNOD RICARD BRASIL +1.4 p.p., INTERFOOD +1.0 p.p., BEAUNE IMPORTADORA +0.5 p.p.; perdas: MOET HENNESSY DO BRASIL -2.2 p.p., WORLD WINE / LA PASTINA -0.8 p.p., ANIMA VINUM -0.7 p.p.
+
+(⚠️ Recorte filtrado por descricao_ncm="CHAMPANHA", regiao="CHAMPAGNE" — os share% são relativos a esse recorte, não ao mercado total.)
+
+### Participação por volume C9L
+
+Evolução anual por distribuidor — Top 15 (2024–2026):
+
+Share calculado sobre o volume total (C9L) de cada ano dentro do recorte confirmado.
+
+2024 (preço médio geral: US$ 312.3/C9L):
+
+• MOET HENNESSY DO BRASIL: 59.8% share, preço médio US$ 354.5/C9L
+
+• PERNOD RICARD BRASIL: 11.2% share, preço médio US$ 134.0/C9L
+
+• INTERFOOD: 7.9% share, preço médio US$ 273.7/C9L
+
+• EPICE IMPORTADORA: 2.2% share, preço médio US$ 532.9/C9L
+
+• BOISSE BRASIL: 2.1% share, preço médio US$ 192.8/C9L
+
+• MISTRAL/VINCI: 1.4% share, preço médio US$ 387.4/C9L
+
+• WINE.COM.BR: 1.3% share, preço médio US$ 195.5/C9L
+
+• CLARETS: 1.1% share, preço médio US$ 173.9/C9L
+
+• CASA SANTA LUZIA: 1.0% share, preço médio US$ 341.6/C9L
+
+• DEL MAIPO: 0.9% share, preço médio US$ 205.3/C9L
+
+• ADEGA ALENTEJANA: 0.7% share, preço médio US$ 190.5/C9L
+
+• BEAUNE IMPORTADORA: 0.7% share, preço médio US$ 357.1/C9L
+
+• CANTU IMPORTADORA: 0.6% share, preço médio US$ 286.6/C9L
+
+• PREXX: 0.6% share, preço médio US$ 149.3/C9L
+
+• CIA BEAL DE ALIMENTOS: 0.5% share, preço médio US$ 264.0/C9L
+
+2025 (preço médio geral: US$ 304.0/C9L):
+
+• MOET HENNESSY DO BRASIL: 66.3% share, preço médio US$ 304.3/C9L
+
+• PERNOD RICARD BRASIL: 8.9% share, preço médio US$ 226.5/C9L
+
+• INTERFOOD: 7.4% share, preço médio US$ 279.2/C9L
+
+• CAMPARI DO BRASIL: 1.6% share, preço médio US$ 244.3/C9L
+
+• CANTU IMPORTADORA: 1.5% share, preço médio US$ 252.6/C9L
+
+• WORLD WINE / LA PASTINA: 1.5% share, preço médio US$ 280.5/C9L
+
+• BEAUNE IMPORTADORA: 1.2% share, preço médio US$ 385.7/C9L
+
+• DEL MAIPO: 1.1% share, preço médio US$ 227.1/C9L
+
+• WINE.COM.BR: 0.9% share, preço médio US$ 223.0/C9L
+
+• ANIMA VINUM: 0.7% share, preço médio US$ 385.5/C9L
+
+• GRUPO VISSIMO: 0.7% share, preço médio US$ 195.4/C9L
+
+• GRUPO ANGELONI: 0.6% share, preço médio US$ 248.2/C9L
+
+• DIA DISTRIBUICAO: 0.6% share, preço médio US$ 562.4/C9L
+
+• MISTRAL/VINCI: 0.6% share, preço médio US$ 426.9/C9L
+
+• RICEX: 0.5% share, preço médio US$ 420.0/C9L
+
+2026 (até Jun; parcial) (preço médio geral: US$ 300.8/C9L):
+
+• MOET HENNESSY DO BRASIL: 82.9% share, preço médio US$ 294.4/C9L
+
+• PERNOD RICARD BRASIL: 3.4% share, preço médio US$ 268.7/C9L
+
+• INTERFOOD: 2.9% share, preço médio US$ 313.7/C9L
+
+• MISTRAL/VINCI: 2.2% share, preço médio US$ 426.2/C9L
+
+• CASA SANTA LUZIA: 1.0% share, preço médio US$ 372.3/C9L
+
+• BEAUNE IMPORTADORA: 1.0% share, preço médio US$ 424.9/C9L
+
+• CANTU IMPORTADORA: 1.0% share, preço médio US$ 194.7/C9L
+
+• CAMPARI DO BRASIL: 0.6% share, preço médio US$ 243.0/C9L
+
+• ANIMA VINUM: 0.6% share, preço médio US$ 414.5/C9L
+
+• TANYNO: 0.5% share, preço médio US$ 325.0/C9L
+
+• CIA BEAL DE ALIMENTOS: 0.4% share, preço médio US$ 287.5/C9L
+
+• 011 SHOP IMPORTACAO: 0.3% share, preço médio US$ 573.6/C9L
+
+• ADEGA CORTON: 0.3% share, preço médio US$ 268.9/C9L
+
+• WORLD WINE / LA PASTINA: 0.3% share, preço médio US$ 331.7/C9L
+
+• CLARETS: 0.3% share, preço médio US$ 576.3/C9L
+
+Maiores mudanças de participação entre distribuidores:
+
+• 2025 vs. 2024: ganhos: MOET HENNESSY DO BRASIL +6.5 p.p., CANTU IMPORTADORA +0.9 p.p., BEAUNE IMPORTADORA +0.5 p.p.; perdas: PERNOD RICARD BRASIL -2.3 p.p., MISTRAL/VINCI -0.8 p.p., INTERFOOD -0.5 p.p.
+
+• 2026 vs. 2025 (jan–Jun): ganhos: INTERFOOD +0.3 p.p., CANTU IMPORTADORA +0.2 p.p., BEAUNE IMPORTADORA +0.1 p.p.; perdas: MOET HENNESSY DO BRASIL -1.0 p.p., WORLD WINE / LA PASTINA -0.9 p.p., ANIMA VINUM -0.7 p.p.
+
+(⚠️ Recorte filtrado por descricao_ncm="CHAMPANHA", regiao="CHAMPAGNE" — os share% são relativos a esse recorte, não ao mercado total.)

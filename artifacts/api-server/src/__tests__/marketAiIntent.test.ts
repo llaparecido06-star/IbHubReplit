@@ -4803,6 +4803,138 @@ describe("intent prompt and confirmation", () => {
 });
 
 describe("immutable explicit Brasil Importação constraints", () => {
+  it("treats categoria Champagne as NCM only, not as the Champagne region", () => {
+    const question = "Por favor, mostre o Ranking de Importadores para a categoria Champagne considerando Volume e Valor e Preço Médio no período: Últimos 3 anos.";
+    const interpreted = ranking({
+      dimension: "distribuidor",
+      dimensions: ["distribuidor"],
+      filters: [
+        { dim: "descricao_ncm", val: "CHAMPANHA" },
+        { dim: "regiao", val: "CHAMPAGNE" },
+      ],
+      rank_by: "value",
+      rank_metrics: ["value", "volume"],
+    });
+    const constraints = captureBrasilImportsExplicitIntentConstraints(
+      question,
+      interpreted,
+    );
+    expect(constraints.filters).toContainEqual({
+      dim: "descricao_ncm",
+      val: "CHAMPANHA",
+    });
+    expect(constraints.filters).not.toContainEqual(
+      expect.objectContaining({ dim: "regiao" }),
+    );
+    expect(constraints.protected_filter_dimensions).toContain("regiao");
+    const enforced = enforceBrasilImportsExplicitIntentConstraints(
+      interpreted,
+      constraints,
+    );
+    expect(enforced.intent.filters).toEqual([
+      { dim: "descricao_ncm", val: "CHAMPANHA" },
+    ]);
+  });
+
+  it("preserves an explicitly requested Champagne region alongside the category", () => {
+    const question = "Ranking por volume da categoria Champagne na região: Champagne";
+    const interpreted = ranking({
+      dimension: "distribuidor",
+      dimensions: ["distribuidor"],
+      filters: [
+        { dim: "descricao_ncm", val: "CHAMPANHA" },
+        { dim: "regiao", val: "CHAMPAGNE" },
+      ],
+      rank_by: "volume",
+    });
+    const constraints = captureBrasilImportsExplicitIntentConstraints(
+      question,
+      interpreted,
+    );
+    expect(constraints.filters).toEqual(
+      expect.arrayContaining([
+        { dim: "descricao_ncm", val: "CHAMPANHA" },
+        { dim: "regiao", val: "CHAMPAGNE" },
+      ]),
+    );
+  });
+
+  it("does not erase a different inherited region when adding categoria Champagne", () => {
+    const question = "E na categoria Champagne?";
+    const previous: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "distribuidor",
+      dimensions: ["distribuidor"],
+      filters: [{ dim: "regiao", val: "BORDEAUX" }],
+      rank_by: "volume",
+      top_n: 15,
+    };
+    const merged = ranking({
+      dimension: "distribuidor",
+      dimensions: ["distribuidor"],
+      filters: [
+        { dim: "regiao", val: "BORDEAUX" },
+        { dim: "descricao_ncm", val: "CHAMPANHA" },
+      ],
+      rank_by: "volume",
+      follow_up: true,
+    });
+    const constraints = captureBrasilImportsExplicitIntentConstraints(
+      question,
+      merged,
+      previous,
+    );
+    expect(constraints.protected_filter_dimensions).not.toContain("regiao");
+    const enforced = enforceBrasilImportsExplicitIntentConstraints(
+      merged,
+      constraints,
+    );
+    expect(enforced.intent.filters).toEqual(
+      expect.arrayContaining([
+        { dim: "regiao", val: "BORDEAUX" },
+        { dim: "descricao_ncm", val: "CHAMPANHA" },
+      ]),
+    );
+  });
+
+  it("does not erase an inherited Champagne region when adding the category", () => {
+    const question = "E na categoria Champagne?";
+    const previous: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "distribuidor",
+      dimensions: ["distribuidor"],
+      filters: [{ dim: "regiao", val: "CHAMPAGNE" }],
+      rank_by: "volume",
+      top_n: 15,
+    };
+    const merged = ranking({
+      dimension: "distribuidor",
+      dimensions: ["distribuidor"],
+      filters: [
+        { dim: "regiao", val: "CHAMPAGNE" },
+        { dim: "descricao_ncm", val: "CHAMPANHA" },
+      ],
+      rank_by: "volume",
+      follow_up: true,
+    });
+    const constraints = captureBrasilImportsExplicitIntentConstraints(
+      question,
+      merged,
+      previous,
+    );
+    expect(constraints.protected_filter_dimensions).not.toContain("regiao");
+    const enforced = enforceBrasilImportsExplicitIntentConstraints(
+      merged,
+      constraints,
+    );
+    expect(enforced.intent.filters).toEqual(
+      expect.arrayContaining([
+        { dim: "regiao", val: "CHAMPAGNE" },
+        { dim: "descricao_ncm", val: "CHAMPANHA" },
+      ]),
+    );
+  });
+
   it("turns 'rótulos mais importados da América do Sul' into one volume ranking and one continent filter", () => {
     const question = "Os rótulos mais importados da América do Sul?";
     const interpreted = attachExplicitBrasilImportsContinentFilter(
@@ -4917,6 +5049,44 @@ describe("immutable explicit Brasil Importação constraints", () => {
       filters: [{ dim: "continente", val: "AMERICA DO SUL" }],
       rank_by: "volume",
     });
+  });
+
+  it("does not restore a previous continent-shaped distributor through relationship inference", () => {
+    const question = "“Quais os rótulos mais importados da Europa?”";
+    const previous: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "rotulo",
+      dimensions: ["rotulo"],
+      filters: [{ dim: "distribuidor", val: "EUROPA" }],
+      rank_by: "value",
+      top_n: 15,
+    };
+    const interpreted = attachExplicitBrasilImportsContinentFilter(
+      ranking({
+        dimension: "rotulo",
+        dimensions: ["rotulo"],
+        filters: [{ dim: "distribuidor", val: "EUROPA" }],
+        rank_by: "value",
+      }),
+      question,
+    );
+    const constraints = captureBrasilImportsExplicitIntentConstraints(
+      question,
+      interpreted,
+      previous,
+    );
+    expect(constraints.filters).toEqual([
+      { dim: "continente", val: "EUROPA" },
+    ]);
+    expect(constraints.rank_by).toBe("volume");
+    const enforced = enforceBrasilImportsExplicitIntentConstraints(
+      interpreted,
+      constraints,
+    );
+    expect(enforced.intent.filters).toEqual([
+      { dim: "continente", val: "EUROPA" },
+    ]);
+    expect(enforced.intent.rank_by).toBe("volume");
   });
 
   it("preserves a named producer when a follow-up adds a continent", () => {

@@ -109,7 +109,6 @@ import {
   retailMarginUnavailableMsg,
   enforceRetailSkuVolumeOrder,
   isRetailRankableEntity,
-  isRetailProductSalesRankingQuestion,
   shouldScanRetailProductRows,
   isRetailUsablePriceRecord,
   sortRetailProductRows,
@@ -1203,14 +1202,6 @@ describe("Mode 2 — buildSystemPromptRetail (Brasil Retail)", () => {
     )).toBe("Eugenio de Almeida");
     expect(matchesRetailBrandName("Eugénio de Almeida", "Eugenio de Almeida")).toBe(true);
     expect(matchesRetailBrandName("Eugenio de Almeida", "Eugénio de Almeida")).toBe(true);
-  });
-
-  it("blocks ambiguous generic wine rankings but allows explicit product and label rankings", () => {
-    expect(isRetailProductSalesRankingQuestion("Quais são os vinhos mais vendidos entre R$30 e R$50?")).toBe(true);
-    expect(isRetailProductSalesRankingQuestion("Quais as marcas mais vendidas entre R$30 e R$50?")).toBe(false);
-    expect(isRetailProductSalesRankingQuestion("Detalhar os SKUs mais vendidos de vinhos rosés")).toBe(false);
-    expect(isRetailProductSalesRankingQuestion("Quais são os rótulos de espumantes mais vendidos? Qual o top 15?")).toBe(false);
-    expect(isRetailProductSalesRankingQuestion("Quais produtos são os mais vendidos?")).toBe(false);
   });
 
   it("scans Retail product pages for exact ranges, price ordering, and SKU sales relevance", () => {

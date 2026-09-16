@@ -3052,19 +3052,6 @@ export function extractRequestedRecentYears(question: string): number | null {
   return Number.isInteger(count) && count >= 1 && count <= 120 ? count : null;
 }
 
-/** Returns whether the user asks for an unavailable generic product sales ranking. */
-export function isRetailProductSalesRankingQuestion(question?: string): boolean {
-  if (!question) return false;
-  // Explicit SKU/EAN/product/label ranking is supported without exposing
-  // absolute bottle counts. Only ambiguous generic wine rankings are blocked.
-  if (/\b(?:sku|skus|ean|eans|r[oó]tulo|r[oó]tulos|produto|produtos|c[oó]digo\s+de\s+barras|detalh(?:ar|e|amento))\b/i.test(question)) {
-    return false;
-  }
-  const mentionsProduct = /\b(?:vinhos?|r[oó]tulos?|produtos?)\b/i.test(question);
-  const asksSalesRanking = /\bmais\s+vendid(?:o|os|a|as)\b|\bmais\s+vendem\b/i.test(question);
-  return mentionsProduct && asksSalesRanking;
-}
-
 /** Price columns are text, so exact bounds and price ordering require paging. */
 export function shouldScanRetailProductRows(args: {
   preco_min?: unknown;
@@ -3604,9 +3591,6 @@ async function dispatchTool(
     }
 
     if (toolName === "search_retail_products") {
-      if (isRetailProductSalesRankingQuestion(sourceQuestion)) {
-        return unavailableRetailProductSalesRankingMsg();
-      }
       return await queryRetailProducts(toolArgs as any);
     }
 
@@ -7701,11 +7685,6 @@ async function brasilImportsSourceConfirmsScope(
     const month = brasilImportsMonthNumber(row["MÊS"]);
     return month != null && month >= monthStart && month <= monthEnd;
   });
-}
-
-function unavailableRetailProductSalesRankingMsg(): string {
-  return `⚠️ CONSULTA NÃO DISPONÍVEL. A base Retail não oferece ranking de vendas por produto individual. ` +
-    `Explique isso ao usuário e ofereça listar produtos na faixa de preço sem ranking ou mostrar as marcas mais relevantes nesse recorte.`;
 }
 
 function unsupportedToolFilterMsg(dimensions: string[]): string {

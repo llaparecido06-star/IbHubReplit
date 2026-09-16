@@ -13,7 +13,7 @@ Uma geografia não pode sobreviver como filtro de ator comercial apenas porque o
 
 **Why:** “Europa” foi executada simultaneamente como continente e distribuidor; bloquear toda a dimensão corrigiria isso, mas apagaria produtores legítimos herdados em acompanhamentos.
 
-**How to apply:** Remova produtor, distribuidor ou importador somente quando seu valor canonicalizado for exatamente o continente explícito. Preserve atores nomeados diferentes durante revisões e follow-ups. Faça isso também na captura das restrições explícitas: limpar só o plano candidato não basta, pois a etapa de enforcement pode recolocar o ator falso. Repita a limpeza no plano final, depois de catálogo e mesclagem e antes de validação/consulta.
+**How to apply:** Remova produtor, distribuidor ou importador somente quando seu valor canonicalizado for exatamente o continente explícito. Preserve atores nomeados diferentes durante revisões e follow-ups. Faça isso em todas as fontes das restrições explícitas, inclusive inferência de relacionamento com intenção anterior: limpar só o plano candidato não basta, pois o enforcement pode recolocar o ator falso. Repita a limpeza no plano final, depois de catálogo e mesclagem e antes de validação/consulta.
 
 Uma confirmação pendente só pode ser removida depois que a consulta paga for concluída e o débito confirmado. Um envio explícito de “Confirmar e consultar” sem plano pendente deve expirar com segurança, nunca ser interpretado como uma nova consulta.
 
@@ -26,3 +26,9 @@ Edições de campo em um plano pendente devem ser mescladas ao plano completo an
 **Why:** Interpretar uma edição isolada primeiro fazia o sistema iniciar uma coleta progressiva vazia ou tratar filtros herdados válidos como invenções do modelo.
 
 **How to apply:** Ao receber uma correção depois de “Alterar pesquisa”, use o plano pendente como base, aplique somente adições/remoções explícitas, recalcule as restrições sobre o resultado e só então valide, confirme ou consulte.
+
+Categoria e geografia com o mesmo nome continuam sendo dimensões distintas. “Categoria Champagne” significa apenas NCM CHAMPANHA; região CHAMPAGNE só entra por menção geográfica explícita ou herança válida.
+
+**Why:** O catálogo tratou a palavra Champagne simultaneamente como categoria e região, estreitando silenciosamente o recorte confirmado.
+
+**How to apply:** Proteja a categoria NCM diretamente. Remova somente uma região CHAMPAGNE recém-inventada; preserve regiões explicitamente pedidas e qualquer região já validada no plano anterior.

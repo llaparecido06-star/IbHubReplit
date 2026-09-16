@@ -453,9 +453,23 @@ export function captureBrasilImportsExplicitIntentConstraints(
     : null;
   const receiptEntities = extractExplicitReceiptEntities(question);
   const continentFilter = extractExplicitBrasilImportsContinentFilter(question);
+  const champagneToken = "(?:champagne|champagnes|champanhe|champanhes|champanha|champanhas)";
+  const explicitlyAsksChampagneCategory = new RegExp(
+    `\\b(?:categoria|category|categorie|ncm)\\s*(?::|-)??\\s*(?:de\\s+)?${champagneToken}\\b`,
+  )
+      .test(normalized);
+  const explicitlyAsksChampagneRegion = new RegExp(
+    `\\b(?:regiao|regioes|region|regions)\\s*(?::|-)?\\s*(?:(?:de|del|du|of)\\s+)?${champagneToken}\\b|\\b${champagneToken}\\s+(?:regiao|regioes|region|regions)\\b`,
+  ).test(normalized);
   const explicitEntities = receiptEntities
     .filter(entity =>
       entity.dim !== "pais_origem"
+      && !(
+        explicitlyAsksChampagneCategory
+        && !explicitlyAsksChampagneRegion
+        && entity.dim === "regiao"
+        && normalizeReceiptEntity(entity.val) === "CHAMPAGNE"
+      )
       && !(
         continentFilter
         && ["produtor", "distribuidor", "importador"].includes(entity.dim)
@@ -559,6 +573,12 @@ export function captureBrasilImportsExplicitIntentConstraints(
 
   if (countryFilter) protectedFilters.set("pais_origem", countryFilter);
   if (continentFilter) protectedFilters.set("continente", continentFilter);
+  if (explicitlyAsksChampagneCategory) {
+    protectedFilters.set("descricao_ncm", { dim: "descricao_ncm", val: "CHAMPANHA" });
+  }
+  if (explicitlyAsksChampagneRegion) {
+    protectedFilters.set("regiao", { dim: "regiao", val: "CHAMPAGNE" });
+  }
   const explicitColor = normalizedOutsideCommercialNames.match(/\b(tintos?|brancos?|roses?)\b/)?.[1];
   if (explicitColor) {
     protectedFilters.set("tipo", {
@@ -571,6 +591,13 @@ export function captureBrasilImportsExplicitIntentConstraints(
     protectedFilters.set("descricao_ncm", { dim: "descricao_ncm", val: "VINHOS" });
   }
   for (const filter of relationship?.filters ?? []) {
+    if (
+      continentFilter
+      && ["produtor", "distribuidor", "importador"].includes(filter.dim)
+      && exactBrasilImportsContinentFilterValue(filter.val) === continentFilter.val
+    ) {
+      continue;
+    }
     protectedFilters.set(filter.dim, filter);
   }
   const explicitOrFilters: MarketIntentFilter[] = [];
@@ -597,6 +624,20 @@ export function captureBrasilImportsExplicitIntentConstraints(
     }
   }
   const protectedFilterDimensions = new Set(protectedFilters.keys());
+  if (
+    explicitlyAsksChampagneCategory
+    && !explicitlyAsksChampagneRegion
+    && !(previous?.filters ?? []).some(filter =>
+      filter.dim === "regiao"
+      && normalizeReceiptEntity(filter.val) === "CHAMPAGNE"
+    )
+    && (currentTurnIntent.filters ?? []).some(filter =>
+      filter.dim === "regiao"
+      && normalizeReceiptEntity(filter.val) === "CHAMPAGNE"
+    )
+  ) {
+    protectedFilterDimensions.add("regiao");
+  }
   if (continentFilter && !countryFilter && currentTurnIntent.follow_up !== true) {
     protectedFilterDimensions.add("pais_origem");
   }
