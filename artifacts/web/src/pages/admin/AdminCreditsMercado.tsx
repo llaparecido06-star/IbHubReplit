@@ -261,6 +261,41 @@ function KpiCard({ icon, bg, value, label, sub, highlight }: { icon: string; bg:
 
 // ─── Tab 1: IA de Mercado (créditos por usuário) ─────────────────────────────
 
+function NumberRangeFilter({
+  label,
+  min,
+  max,
+  onMinChange,
+  onMaxChange,
+}: {
+  label: string;
+  min: string;
+  max: string;
+  onMinChange: (value: string) => void;
+  onMaxChange: (value: string) => void;
+}) {
+  const inputStyle: React.CSSProperties = {
+    width: 70,
+    minWidth: 0,
+    padding: "7px 8px",
+    border: `1px solid ${BORDER}`,
+    borderRadius: 7,
+    fontSize: 12,
+    boxSizing: "border-box",
+  };
+
+  return (
+    <div>
+      <div style={{ fontSize: 10, fontWeight: 700, color: MUTED, textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: 4 }}>{label}</div>
+      <div style={{ display: "flex", gap: 5, alignItems: "center" }}>
+        <input type="number" min="0" value={min} onChange={(e) => onMinChange(e.target.value)} placeholder="Mín." aria-label={`${label} mínimo`} style={inputStyle} />
+        <span style={{ color: MUTED, fontSize: 11 }}>até</span>
+        <input type="number" min="0" value={max} onChange={(e) => onMaxChange(e.target.value)} placeholder="Máx." aria-label={`${label} máximo`} style={inputStyle} />
+      </div>
+    </div>
+  );
+}
+
 function AdjustModal({ user, onClose, onSaved }: { user: IaCreditUser; onClose: () => void; onSaved: () => void }) {
   const [amount, setAmount] = useState("");
   const [saving, setSaving] = useState(false);
@@ -309,6 +344,14 @@ function UsersTab() {
   const [users, setUsers] = useState<IaCreditUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [planFilter, setPlanFilter] = useState("");
+  const [balanceFilter, setBalanceFilter] = useState("");
+  const [remainingMin, setRemainingMin] = useState("");
+  const [remainingMax, setRemainingMax] = useState("");
+  const [totalMin, setTotalMin] = useState("");
+  const [totalMax, setTotalMax] = useState("");
+  const [consumedMin, setConsumedMin] = useState("");
+  const [consumedMax, setConsumedMax] = useState("");
   const [adjusting, setAdjusting] = useState<IaCreditUser | null>(null);
   const [schemaMissing, setSchemaMissing] = useState(false);
   const [loadError, setLoadError] = useState(false);
@@ -323,13 +366,54 @@ function UsersTab() {
   };
   useEffect(() => { void load(); }, []);
 
+  const planOptions = useMemo(
+    () => Array.from(new Set(users.map((u) => u.plan).filter((plan): plan is string => Boolean(plan))))
+      .sort((a, b) => planLabel(a).localeCompare(planLabel(b), "pt-BR")),
+    [users],
+  );
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return users;
-    return users.filter((u) =>
-      (u.full_name ?? "").toLowerCase().includes(q) || (u.username ?? "").toLowerCase().includes(q)
-    );
-  }, [users, search]);
+    const minRemaining = remainingMin === "" ? null : Number(remainingMin);
+    const maxRemaining = remainingMax === "" ? null : Number(remainingMax);
+    const minTotal = totalMin === "" ? null : Number(totalMin);
+    const maxTotal = totalMax === "" ? null : Number(totalMax);
+    const minConsumed = consumedMin === "" ? null : Number(consumedMin);
+    const maxConsumed = consumedMax === "" ? null : Number(consumedMax);
+
+    return users.filter((u) => {
+      const consumed = Math.max(0, u.credits_total - u.credits_remaining);
+      if (q && !(u.full_name ?? "").toLowerCase().includes(q) && !(u.username ?? "").toLowerCase().includes(q)) return false;
+      if (planFilter && u.plan !== planFilter) return false;
+      if (balanceFilter === "available" && u.credits_remaining <= 0) return false;
+      if (balanceFilter === "depleted" && u.credits_remaining !== 0) return false;
+      if (balanceFilter === "low" && (u.credits_remaining <= 0 || u.credits_remaining >= 10)) return false;
+      if (minRemaining !== null && u.credits_remaining < minRemaining) return false;
+      if (maxRemaining !== null && u.credits_remaining > maxRemaining) return false;
+      if (minTotal !== null && u.credits_total < minTotal) return false;
+      if (maxTotal !== null && u.credits_total > maxTotal) return false;
+      if (minConsumed !== null && consumed < minConsumed) return false;
+      if (maxConsumed !== null && consumed > maxConsumed) return false;
+      return true;
+    });
+  }, [users, search, planFilter, balanceFilter, remainingMin, remainingMax, totalMin, totalMax, consumedMin, consumedMax]);
+
+  const hasFilters = Boolean(
+    search || planFilter || balanceFilter || remainingMin || remainingMax ||
+    totalMin || totalMax || consumedMin || consumedMax,
+  );
+
+  const clearFilters = () => {
+    setSearch("");
+    setPlanFilter("");
+    setBalanceFilter("");
+    setRemainingMin("");
+    setRemainingMax("");
+    setTotalMin("");
+    setTotalMax("");
+    setConsumedMin("");
+    setConsumedMax("");
+  };
 
   const totalUsers   = users.length;
   const withBalance  = users.filter((u) => u.credits_remaining > 0).length;
@@ -362,7 +446,7 @@ function UsersTab() {
       </div>
 
       <div style={{ backgroundColor: "#fff", border: `1px solid ${BORDER}`, borderRadius: 14, padding: 20 }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16, gap: 12, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12, gap: 12, flexWrap: "wrap" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <span>👤</span>
             <h3 style={{ fontSize: 14, fontWeight: 700, color: NAVY, margin: 0 }}>Créditos por usuário</h3>
@@ -375,6 +459,39 @@ function UsersTab() {
               style={{ padding: "8px 12px", border: `1px solid ${BORDER}`, borderRadius: 8, fontSize: 13, width: 200 }}
             />
             <button onClick={() => load()} style={{ padding: "8px 12px", backgroundColor: "#fff", border: `1px solid ${BORDER}`, borderRadius: 8, cursor: "pointer", fontSize: 13, fontWeight: 600, color: NAVY }}>↻</button>
+          </div>
+        </div>
+
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "flex-end", padding: 12, marginBottom: 12, backgroundColor: "#f8fafc", border: `1px solid ${BORDER}`, borderRadius: 10 }}>
+          <label>
+            <div style={{ fontSize: 10, fontWeight: 700, color: MUTED, textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: 4 }}>Plano</div>
+            <select value={planFilter} onChange={(e) => setPlanFilter(e.target.value)} style={{ padding: "7px 28px 7px 9px", border: `1px solid ${BORDER}`, borderRadius: 7, backgroundColor: "#fff", fontSize: 12 }}>
+              <option value="">Todos os planos</option>
+              {planOptions.map((plan) => <option key={plan} value={plan}>{planLabel(plan)}</option>)}
+            </select>
+          </label>
+          <label>
+            <div style={{ fontSize: 10, fontWeight: 700, color: MUTED, textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: 4 }}>Situação</div>
+            <select value={balanceFilter} onChange={(e) => setBalanceFilter(e.target.value)} style={{ padding: "7px 28px 7px 9px", border: `1px solid ${BORDER}`, borderRadius: 7, backgroundColor: "#fff", fontSize: 12 }}>
+              <option value="">Todos os saldos</option>
+              <option value="available">Com saldo</option>
+              <option value="low">Saldo baixo</option>
+              <option value="depleted">Esgotados</option>
+            </select>
+          </label>
+          <NumberRangeFilter label="Restante" min={remainingMin} max={remainingMax} onMinChange={setRemainingMin} onMaxChange={setRemainingMax} />
+          <NumberRangeFilter label="Total" min={totalMin} max={totalMax} onMinChange={setTotalMin} onMaxChange={setTotalMax} />
+          <NumberRangeFilter label="Consumido" min={consumedMin} max={consumedMax} onMinChange={setConsumedMin} onMaxChange={setConsumedMax} />
+          <button
+            type="button"
+            onClick={clearFilters}
+            disabled={!hasFilters}
+            style={{ padding: "8px 12px", border: `1px solid ${BORDER}`, borderRadius: 8, backgroundColor: "#fff", color: hasFilters ? NAVY : MUTED, cursor: hasFilters ? "pointer" : "default", fontSize: 12, fontWeight: 700 }}
+          >
+            Limpar filtros
+          </button>
+          <div style={{ marginLeft: "auto", paddingBottom: 7, color: MUTED, fontSize: 12, whiteSpace: "nowrap" }}>
+            <b style={{ color: NAVY }}>{filtered.length}</b> de {users.length} usuários
           </div>
         </div>
 
