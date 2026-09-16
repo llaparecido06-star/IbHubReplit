@@ -7867,12 +7867,15 @@ export function buildBrasilImportsCompositePlan(
   };
 }
 
-function formatMarketIntentConfirmation(
+export function formatMarketIntentConfirmation(
   intent: ValidatedRankingIntent,
   lang: string,
 ): { answer: string; suggestions: string[] } {
   const dimensions = intent.dimensions ?? [intent.dimension];
   const metrics = intent.rank_metrics ?? [intent.rank_by];
+  const confidentialRanking = dimensions.some(dimension =>
+    ["produtor", "marca", "rotulo", "distribuidor", "importador"].includes(dimension)
+  );
   const filterLines = intent.filters.map(filter => `- ${filter.dim}: ${filter.val}`);
   const period = intent.rolling_months
     ? `${intent.rolling_months} meses mais recentes e fechados`
@@ -7881,7 +7884,11 @@ function formatMarketIntentConfirmation(
       : intent.ano
         ? String(intent.ano)
         : "período selecionado";
-  const metricLabels = metrics.map(metric => metric === "volume" ? "volume C9L" : "valor FOB");
+  const metricLabels = metrics.map(metric =>
+    metric === "volume"
+      ? confidentialRanking ? "participação no volume C9L (%)" : "volume C9L"
+      : confidentialRanking ? "participação no valor FOB (%)" : "valor FOB"
+  );
   if (lang === "es") {
     return {
       answer: [
@@ -9842,10 +9849,24 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       );
     }
 
+    const exactDimensionsForEvolution = exactIntent?.dimensions?.length
+      ? exactIntent.dimensions
+      : exactIntent ? [exactIntent.dimension] : [];
+    const isConfidentialBusinessRankingEvolution = exactDimensionsForEvolution.some(dimension =>
+      ["produtor", "marca", "rotulo", "distribuidor", "importador"].includes(dimension)
+    ) && Boolean(
+      exactIntent?.ano_inicio != null
+      || exactIntent?.ano_fim != null
+      || (exactIntent?.comparison_years?.length ?? 0) > 1
+      || /\b(?:últimos?|ultimos?)\s+\d+\s+anos?\b/i.test(question)
+    );
     const isBrasilImportsPublicAggregateEvolution = !positionLookupHandled
       && tableName === "market_brasil_imports"
       && Boolean(exactIntent)
-      && isBrasilImportsPublicAggregateEvolutionQuestion(question);
+      && (
+        isBrasilImportsPublicAggregateEvolutionQuestion(question)
+        || isConfidentialBusinessRankingEvolution
+      );
     const isBrasilImportsAveragePriceSeries = tableName === "market_brasil_imports"
       && isBrasilImportsAveragePriceAnnualSeriesQuestion(question);
     const isBrasilImportsNamedBusinessDetailEvolution =
@@ -10123,29 +10144,46 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       const requestedMetric = inferPublicAggregateEvolutionMetric(question);
       const temporalDimensions = getTemporalContinuationDimensions(exactIntent);
       const dimensionResults = await Promise.all(
-        temporalDimensions.map(async dimension => ({
-          dimension,
-          result: await queryDedicatedTimeSeries(
-            tableName,
-            "get_time_series",
-            {
-              dimension,
-              filters: exactIntent.filters,
-              ano_inicio: requestedYears.ano_inicio,
-              ano_fim: requestedYears.ano_fim,
-              metric: requestedMetric,
-              growth: true,
-              rank_by: requestedMetric === "volume" ? "volume" : "value",
-              top_n: 15,
-            },
-            period,
-            filtros,
-            question,
-          ),
-        })),
+        temporalDimensions.map(async dimension => {
+          const canShowAbsolute = canDisplayAbsoluteMetricsForScope(dimension, exactIntent.filters);
+          const rankingMetrics: Array<"value" | "volume"> = canShowAbsolute
+            ? [requestedMetric === "volume" ? "volume" : "value"]
+            : exactIntent.rank_metrics?.length
+              ? exactIntent.rank_metrics
+              : requestedMetric === "both"
+                ? ["value", "volume"]
+                : [requestedMetric];
+          const metricResults = await Promise.all(rankingMetrics.map(async rankBy => ({
+            rankBy,
+            result: await queryDedicatedTimeSeries(
+              tableName,
+              "get_time_series",
+              {
+                dimension,
+                filters: exactIntent.filters,
+                ano_inicio: requestedYears.ano_inicio,
+                ano_fim: requestedYears.ano_fim,
+                metric: canShowAbsolute ? requestedMetric : "share",
+                growth: true,
+                rank_by: rankBy,
+                top_n: exactIntent.top_n,
+              },
+              period,
+              filtros,
+              question,
+            ),
+          })));
+          return {
+            dimension,
+            result: metricResults.map(({ rankBy, result }) =>
+              `### Participação por ${rankBy === "volume" ? "volume C9L" : "valor FOB"}\n${result}`
+            ).join("\n\n"),
+            complete: metricResults.every(item => isToolDataResult(item.result)),
+          };
+        }),
       );
       usedTools = true;
-      toolReturnedData = dimensionResults.some(item => isToolDataResult(item.result));
+      toolReturnedData = dimensionResults.every(item => item.complete);
       absoluteMetricsAllowedByQuery = temporalDimensions.some(
         dimension => canDisplayAbsoluteMetricsForScope(dimension, exactIntent.filters),
       );

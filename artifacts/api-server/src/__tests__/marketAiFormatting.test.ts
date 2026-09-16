@@ -10,6 +10,7 @@ import {
   formatDirectFirstMatchResult,
   formatFocusedAggregatePeriod,
   formatBrasilImportsScopeFilter,
+  formatMarketIntentConfirmation,
   formatGlobalAbsoluteTotals,
   formatParetoResult,
   extractGlobalAvailabilityCountry,
@@ -79,6 +80,30 @@ describe("Brasil Importação scope labels", () => {
       .toBe("região = BORDEAUX");
     expect(formatBrasilImportsScopeFilter({ dim: "doc", val: "CHABLIS" }))
       .toBe("DOC = CHABLIS");
+  });
+});
+
+describe("Brasil Importação confidential ranking confirmation", () => {
+  it("describes producer value and volume rankings as shares before confirmation", () => {
+    const confirmation = formatMarketIntentConfirmation({
+      action: "ranking",
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: [
+        { dim: "regiao", val: "BORDEAUX" },
+        { dim: "pais_origem", val: "FRANÇA" },
+      ],
+      rank_by: "value",
+      rank_metrics: ["value", "volume"],
+      ano_inicio: 2024,
+      ano_fim: 2026,
+      top_n: 10,
+    }, "pt");
+
+    expect(confirmation.answer).toContain("participação no valor FOB (%)");
+    expect(confirmation.answer).toContain("participação no volume C9L (%)");
+    expect(confirmation.answer).toContain("preço médio US$/C9L");
+    expect(confirmation.answer).not.toContain("- Métricas: valor FOB e volume C9L");
   });
 });
 
