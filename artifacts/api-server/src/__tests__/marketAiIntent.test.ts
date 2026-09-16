@@ -4802,6 +4802,125 @@ describe("intent prompt and confirmation", () => {
 });
 
 describe("immutable explicit Brasil Importação constraints", () => {
+  it("turns 'rótulos mais importados da América do Sul' into one volume ranking and one continent filter", () => {
+    const question = "Os rótulos mais importados da América do Sul?";
+    const interpreted = attachExplicitBrasilImportsContinentFilter(
+      ranking({
+        dimension: "rotulo",
+        dimensions: ["rotulo", "distribuidor"],
+        filters: [{ dim: "pais_origem", val: "AMERICA DO SUL" }],
+        rank_by: "value",
+      }),
+      question,
+    );
+    const constraints = captureBrasilImportsExplicitIntentConstraints(
+      question,
+      interpreted,
+    );
+    const enforced = enforceBrasilImportsExplicitIntentConstraints(
+      interpreted,
+      constraints,
+    );
+    expect(enforced.intent).toMatchObject({
+      dimension: "rotulo",
+      dimensions: ["rotulo"],
+      filters: [{ dim: "continente", val: "AMERICA DO SUL" }],
+      rank_by: "volume",
+    });
+    expect(enforced.intent.filters).not.toContainEqual(
+      expect.objectContaining({ dim: "pais_origem" }),
+    );
+    const validation = validateMarketQueryIntent(enforced.intent, "market_brasil_imports");
+    expect(validation.status).toBe("ready");
+    if (validation.status !== "ready") return;
+    expect(buildValidatedToolArgs(validation.intent, "market_brasil_imports"))
+      .toMatchObject({
+        dimension: "rotulo",
+        filters: [{ dim: "continente", val: "AMERICA DO SUL" }],
+        rank_by: "volume",
+      });
+  });
+
+  it("merges a continent-only revision into the pending complete plan before clarification", () => {
+    const pending: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "rotulo",
+      dimensions: ["rotulo"],
+      filters: [],
+      rank_by: "volume",
+      top_n: 15,
+    };
+    const revised = mergeMarketQueryIntentWithPrevious(
+      {
+        action: "clarify",
+        filters: [{ dim: "continente", val: "AMERICA DO SUL" }],
+        missing_fields: ["dimension"],
+      },
+      pending,
+      "Continente: América do Sul",
+      "market_brasil_imports",
+    );
+    expect(revised).toMatchObject({
+      action: "ranking",
+      dimension: "rotulo",
+      dimensions: ["rotulo"],
+      filters: [{ dim: "continente", val: "AMERICA DO SUL" }],
+      rank_by: "volume",
+    });
+    expect(requireProgressiveMarketIntentClarification(
+      revised,
+      "Continente: América do Sul",
+      "pt",
+    ).action).toBe("ranking");
+  });
+
+  it("preserves an existing country when a revision adds its continent", () => {
+    const pending: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "rotulo",
+      dimensions: ["rotulo"],
+      filters: [{ dim: "pais_origem", val: "CHILE" }],
+      rank_by: "volume",
+      top_n: 15,
+    };
+    const revised = mergeMarketQueryIntentWithPrevious(
+      {
+        action: "clarify",
+        filters: [{ dim: "continente", val: "AMERICA DO SUL" }],
+        missing_fields: ["dimension"],
+      },
+      pending,
+      "Continente: América do Sul",
+      "market_brasil_imports",
+    );
+    const constraints = captureBrasilImportsExplicitIntentConstraints(
+      "Continente: América do Sul",
+      revised,
+      pending,
+    );
+    const enforced = enforceBrasilImportsExplicitIntentConstraints(revised, constraints);
+    expect(enforced.intent.filters).toEqual([
+      { dim: "pais_origem", val: "CHILE" },
+      { dim: "continente", val: "AMERICA DO SUL" },
+    ]);
+  });
+
+  it("keeps África do Sul as a country rather than broadening it to continent África", () => {
+    const question = "Quais os principais produtores da África do Sul?";
+    const interpreted = attachExplicitBrasilImportsContinentFilter(
+      ranking({
+        dimension: "produtor",
+        filters: [{ dim: "pais_origem", val: "AFRICA DO SUL" }],
+      }),
+      question,
+    );
+    expect(interpreted.filters).toEqual([
+      { dim: "pais_origem", val: "AFRICA DO SUL" },
+    ]);
+    expect(captureBrasilImportsExplicitIntentConstraints(question, interpreted).filters)
+      .toContainEqual({ dim: "pais_origem", val: "ÁFRICA DO SUL" });
+  });
+
   it.each([
     ["Quem são os maiores produtores da América do Sul?", "AMERICA DO SUL"],
     ["Who are the biggest producers in South America?", "AMERICA DO SUL"],

@@ -9798,7 +9798,17 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             logger.warn({ err }, "market-ai entity catalog unavailable");
           }
         }
-        if (pendingProgressiveIntent) {
+        if (pendingIntentForRevision) {
+          // A field-only edit belongs to the already complete pending plan.
+          // Merge it before progressive clarification so "Continente: América
+          // do Sul" updates the filter instead of starting an empty form.
+          rawIntent = mergeMarketQueryIntentWithPrevious(
+            rawIntent,
+            pendingIntentForRevision,
+            question,
+            tableName,
+          );
+        } else if (pendingProgressiveIntent) {
           rawIntent = mergeProgressiveMarketIntent(
             pendingProgressiveIntent.partial_intent,
             rawIntent,
@@ -9929,6 +9939,16 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           mergedIntent,
           removeCountryFiltersDerivedFromCommercialNames(mergedIntent, question),
         );
+        if (pendingIntentForRevision) {
+          // Revision constraints must describe the merged plan, not the
+          // interpreter's field-only fragment. Otherwise an inherited country
+          // can be mistaken for a hallucinated filter and removed.
+          explicitIntentConstraints = captureBrasilImportsExplicitIntentConstraints(
+            question,
+            mergedIntent,
+            pendingIntentForRevision,
+          );
+        }
         if (explicitIntentConstraints) {
           const enforced = enforceBrasilImportsExplicitIntentConstraints(
             mergedIntent,

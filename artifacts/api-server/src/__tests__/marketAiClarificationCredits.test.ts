@@ -135,4 +135,33 @@ describe("market-ai clarification and credit ordering", () => {
     expect(assignment).toBeGreaterThan(validation);
     expect(confirmation).toBeGreaterThan(assignment);
   });
+
+  it("merges a pending field revision before progressive clarification", () => {
+    const revisionMerge = source.indexOf("if (pendingIntentForRevision) {");
+    const progressiveMerge = source.indexOf("else if (pendingProgressiveIntent)", revisionMerge);
+    const progressiveClarification = source.indexOf(
+      "requireProgressiveMarketIntentClarification(rawIntent",
+      progressiveMerge,
+    );
+    expect(revisionMerge).toBeGreaterThan(-1);
+    expect(progressiveMerge).toBeGreaterThan(revisionMerge);
+    expect(progressiveClarification).toBeGreaterThan(progressiveMerge);
+  });
+
+  it("recaptures explicit constraints from the merged revision before enforcement", () => {
+    const mergedIntent = source.indexOf(
+      "const mergedIntent = mergeMarketQueryIntentWithPrevious(",
+    );
+    const revisionRecapture = source.indexOf(
+      "if (pendingIntentForRevision) {",
+      mergedIntent,
+    );
+    const enforcement = source.indexOf(
+      "enforceBrasilImportsExplicitIntentConstraints(",
+      revisionRecapture,
+    );
+    expect(mergedIntent).toBeGreaterThan(-1);
+    expect(revisionRecapture).toBeGreaterThan(mergedIntent);
+    expect(enforcement).toBeGreaterThan(revisionRecapture);
+  });
 });

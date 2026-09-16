@@ -512,8 +512,18 @@ export function captureBrasilImportsExplicitIntentConstraints(
       lastAcceptedTokenEnd = (match.index ?? 0) + match[0].length;
     }
   }
+  if (
+    /\b(?:os?\s+|as?\s+)?r[oó]tulos?\s+mais\s+importad[oa]s?\b/.test(question.toLowerCase())
+    && !explicitlyRankedDimensions.includes("rotulo")
+  ) {
+    explicitlyRankedDimensions.push("rotulo");
+  }
+  const continentFilter = extractExplicitBrasilImportsContinentFilter(question);
   const countryFilter = receiptEntities
-    .filter(entity => entity.dim === "pais_origem")
+    .filter(entity =>
+      entity.dim === "pais_origem"
+      && !exactBrasilImportsContinentFilterValue(entity.val)
+    )
     .find(entity => {
       const country = normalizeReceiptEntity(entity.val);
       const countryAliases = Object.entries(BRASIL_IMPORTS_COUNTRY_ALIASES)
@@ -541,7 +551,6 @@ export function captureBrasilImportsExplicitIntentConstraints(
   const protectedFilters = new Map<string, MarketIntentFilter>();
 
   if (countryFilter) protectedFilters.set("pais_origem", countryFilter);
-  const continentFilter = extractExplicitBrasilImportsContinentFilter(question);
   if (continentFilter) protectedFilters.set("continente", continentFilter);
   const explicitColor = normalizedOutsideCommercialNames.match(/\b(tintos?|brancos?|roses?)\b/)?.[1];
   if (explicitColor) {
@@ -581,6 +590,9 @@ export function captureBrasilImportsExplicitIntentConstraints(
     }
   }
   const protectedFilterDimensions = new Set(protectedFilters.keys());
+  if (continentFilter && !countryFilter && currentTurnIntent.follow_up !== true) {
+    protectedFilterDimensions.add("pais_origem");
+  }
   if (explicitColor) protectedFilterDimensions.add("tipo");
   if (/\bvinhos?\b/.test(normalizedOutsideCommercialNames) && !ranksNcmCategory) {
     protectedFilterDimensions.add("descricao_ncm");
@@ -609,7 +621,7 @@ export function captureBrasilImportsExplicitIntentConstraints(
     [...question.matchAll(/\b(20\d{2})\b/g)].map(match => Number(match[1])),
   )].sort((left, right) => left - right);
   const asksValue = /\b(?:valor(?:es)?|fob|faturamento)\b/.test(normalized);
-  const asksVolume = /\b(?:volume(?:s)?|c9l|cx9l|caixas?)\b/.test(normalized);
+  const asksVolume = /\b(?:volume(?:s)?|c9l|cx9l|caixas?|mais\s+importad[oa]s?)\b/.test(normalized);
   const asksAveragePrice = /\b(?:preco\s+medio|media\s+de\s+preco|usd\s*\/?\s*c9l|us\$\s*\/?\s*c9l)\b/.test(normalized);
   const monthTokens = [...normalized.matchAll(
     /\b(jan(?:eiro)?|fev(?:ereiro)?|mar(?:co)?|abr(?:il)?|mai(?:o)?|jun(?:ho)?|jul(?:ho)?|ago(?:sto)?|set(?:embro)?|out(?:ubro)?|nov(?:embro)?|dez(?:embro)?)\b/g,
@@ -1188,6 +1200,20 @@ export function normalizeBrasilImportsContinentFilterValue(value: string): strin
   return value.trim();
 }
 
+function exactBrasilImportsContinentFilterValue(value: string): string | null {
+  const canonical = normalizeBrasilImportsContinentFilterValue(value);
+  return [
+    "AMERICA DO SUL",
+    "AMERICA DO NORTE",
+    "EUROPA",
+    "AFRICA",
+    "OCEANIA",
+    "ASIA",
+  ].includes(canonical)
+    ? canonical
+    : null;
+}
+
 function extractExplicitBrasilImportsContinentFilter(
   question: string,
 ): MarketIntentFilter | null {
@@ -1196,6 +1222,8 @@ function extractExplicitBrasilImportsContinentFilter(
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .replace(/\b(?:africa do sul|africa del sur|south africa|afrique du sud|sudafrica)\b/g, " ")
+    .replace(/\s+/g, " ")
     .trim();
   const matches = [
     { pattern: /\b(?:america do sul|america del sur|south america|amerique du sud|america del sud)\b/, val: "AMERICA DO SUL" },
@@ -1217,7 +1245,13 @@ export function attachExplicitBrasilImportsContinentFilter(
   return {
     ...intent,
     filters: [
-      ...(intent.filters ?? []).filter(filter => filter.dim !== "continente"),
+      ...(intent.filters ?? []).filter(filter =>
+        filter.dim !== "continente"
+        && !(
+          filter.dim === "pais_origem"
+          && exactBrasilImportsContinentFilterValue(filter.val) === explicit.val
+        )
+      ),
       explicit,
     ],
   };
@@ -1894,7 +1928,8 @@ function inferredFilterOnlyQuestion(question: string): boolean {
     .toLowerCase()
     .trim()
     .replace(/[?.!]+$/g, "");
-  return /^(?:(?:e|and|y|et)\s+)?(?:filtr(?:ar|e)|filtar|restringir|filter(?: only)?|filtrar|filtrer|filtra)\b/.test(normalized);
+  return /^(?:(?:e|and|y|et)\s+)?(?:filtr(?:ar|e)|filtar|restringir|filter(?: only)?|filtrar|filtrer|filtra)\b/.test(normalized)
+    || /^(?:continente|pais(?:\s+de\s+origem)?|procedencia|regiao|doc|uva|tipo|segmento|distribuidor|importador|produtor|marca|rotulo)\s*[:=]/.test(normalized);
 }
 
 /**

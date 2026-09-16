@@ -1,0 +1,75 @@
+BRASIL
+
+> 🔎 Você está consultando o mercado brasileiro de vinhos importados. Fonte: Ideal.BI.
+
+Filtros e Dimensões de Pesquisa:
+
+• Período (Ano e Mês) e Categoria (NCM)
+
+• Origem: Continente, País, Região e DOC
+
+• Produto: Produtor/Marca, Rótulo, Tipo (tinto, branco ou rosé) e Uva
+
+• Inteligência Comercial: Segmentação de Preço (FOB/C9L) e Distribuidor
+
+Métricas disponíveis: FOB US$, caixas equivalentes de 9 litros (C9L), garrafas, litros, preço médio US$/C9L.
+
+📅 Atualizada até: junho de 2026 (histórico desde 2024).
+
+Modelo de Pergunta objetiva:
+
+• Quais os principais distribuidores do Chile?
+
+• Quais os principais produtores da Argentina?
+
+• Como se divide a segmentação de preços de Portugal?
+
+• Quais os principais rótulos do Alentejo?
+
+• Quais as principais marcas de Chablis?
+
+• Qual o share dos principais tipos de vinho no Brasil?
+
+• Qual o portfólio do distribuidor Casa Flora?
+
+A IA está configurada para aprofundar suas análises em até 3 perguntas de acompanhamento dentro do mesmo tema. Para pesquisar um novo assunto, inicie uma nova consulta.
+
+Quais os principais países de origem por market share?
+Quais as top 10 marcas de vinho tinto?
+Como evoluiu o preço médio US$/C9L nos últimos anos?
+👍
+👎
+Os rotulos mais importados da america do sul?
+🧠
+Confira sua pesquisa antes de consultar os dados
+
+- pais_origem: AMERICA DO SUL
+
+- continente: AMERICA DO SUL
+
+- Período: período selecionado
+
+- Dimensões: rotulo, distribuidor
+
+- Limite: Top 15
+
+- Métricas: participação no valor FOB (%); preço médio US$/C9L quando disponível
+
+Ainda não consultei os dados nem descontei créditos. Esse entendimento está correto?
+
+Confirmar e consultar — 1 crédito
+Alterar pesquisa
+Cancelar
+👍
+👎
+Confirmar e consultar — 1 crédito
+🧠
+🔎 Entendimento validado: ranking de rótulos e distribuidores, com país de origem = AMERICA DO SUL; continente = AMERICA DO SUL.
+
+## 1. rotulo
+
+ℹ️ NÃO ENCONTRADO NA BASE. Não há registros para o recorte solicitado; nenhum número ou nome foi estimado e nenhum crédito será descontado por esta tentativa. Você quer que eu procure opções semelhantes que realmente existam nesta base ou prefere reformular a pergunta?
+
+## 2. distribuidor
+
+ℹ️ NÃO ENCONTRADO NA BASE. Não há registros para o recorte solicitado; nenhum número ou nome foi estimado e nenhum crédito será descontado por esta tentativa. Você quer que eu procure opções semelhantes que realmente existam nesta base ou prefere reformular a pergunta?

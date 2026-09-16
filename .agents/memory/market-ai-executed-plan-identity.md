@@ -14,3 +14,9 @@ Uma confirmação pendente só pode ser removida depois que a consulta paga for 
 **Why:** Reiniciar a API depois de remover a confirmação, mas antes de responder, fazia a tentativa seguinte cair no interpretador e reutilizar um recorte antigo.
 
 **How to apply:** Mantenha o plano confirmado persistido durante consulta, recibos e commit do crédito. Em falha intermediária, preserve-o para repetição; sem plano correspondente, rejeite o controle expirado.
+
+Edições de campo em um plano pendente devem ser mescladas ao plano completo antes de qualquer verificação de campos faltantes. As restrições explícitas precisam ser recalculadas depois dessa mesclagem e antes da execução.
+
+**Why:** Interpretar uma edição isolada primeiro fazia o sistema iniciar uma coleta progressiva vazia ou tratar filtros herdados válidos como invenções do modelo.
+
+**How to apply:** Ao receber uma correção depois de “Alterar pesquisa”, use o plano pendente como base, aplique somente adições/remoções explícitas, recalcule as restrições sobre o resultado e só então valide, confirme ou consulte.
