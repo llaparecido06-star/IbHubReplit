@@ -69,4 +69,36 @@ describe("market-ai clarification and credit ordering", () => {
     expect(rankingInterpreter).toBeGreaterThan(deterministicAveragePriceBranch);
     expect(annualAveragePriceExecution).toBeGreaterThan(rankingInterpreter);
   });
+
+  it("requires free confirmation when server enforcement restores an explicit constraint", () => {
+    const enforcement = source.indexOf("explicitIntentConstraintConflicts = enforced.conflicts");
+    const confirmation = source.indexOf(
+      "explicitIntentConstraintConflicts.length > 0",
+      enforcement,
+    );
+    const paidGate = source.indexOf(
+      "A partir daqui qualquer caminho pode consultar dados",
+      confirmation,
+    );
+    expect(enforcement).toBeGreaterThan(-1);
+    expect(confirmation).toBeGreaterThan(enforcement);
+    expect(paidGate).toBeGreaterThan(confirmation);
+  });
+
+  it("persists and suggests from the same scope used for execution", () => {
+    const executedScope = source.indexOf(
+      "const executedScopeIntent = exactIntent ?? temporalExecutionIntent",
+    );
+    const suggestions = source.indexOf(
+      "prepareMarketAnswerSuggestions(aiAnswer, tableName, executedScopeIntent)",
+      executedScope,
+    );
+    const persistence = source.indexOf(
+      "saveSessionValidatedIntent(finalSessionId, userId, executedScopeIntent)",
+      suggestions,
+    );
+    expect(executedScope).toBeGreaterThan(-1);
+    expect(suggestions).toBeGreaterThan(executedScope);
+    expect(persistence).toBeGreaterThan(suggestions);
+  });
 });

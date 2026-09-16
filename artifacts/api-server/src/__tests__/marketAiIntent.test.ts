@@ -73,6 +73,7 @@ import {
 import {
   applyBrasilImportsDefaultEvolutionPeriod,
   isGlobalEvolutionQuestion,
+  materializeBrasilImportsTemporalExecutionIntent,
 } from "../routes/marketAi.js";
 
 describe("progressive market intent collection", () => {
@@ -142,6 +143,257 @@ describe("progressive market intent collection", () => {
     expect(prompt).toContain("missing_fields");
     expect(prompt).toMatch(/UMA única pergunta curta/);
     expect(prompt).toContain("PESQUISA PARCIAL");
+  });
+});
+
+describe("Brasil Importação current-turn scope invariants", () => {
+  const previousTintoScope: ValidatedRankingIntent = {
+    action: "ranking",
+    dimension: "rotulo",
+    dimensions: ["rotulo"],
+    filters: [
+      { dim: "tipo", val: "TINTO" },
+      { dim: "descricao_ncm", val: "VINHOS" },
+    ],
+    rank_by: "value",
+    top_n: 10,
+  };
+
+  it("replaces stale color and preserves every explicitly requested dimension", () => {
+    const question = "E o top 15 rótulos de vinho branco da França e os principais produtores dos últimos anos";
+    const modelIntent: RawMarketQueryIntent = {
+      action: "ranking",
+      dimension: "rotulo",
+      dimensions: ["rotulo"],
+      filters: [{ dim: "pais_origem", val: "FRANÇA" }],
+      rank_by: "value",
+      top_n: 15,
+    };
+    const constraints = captureBrasilImportsExplicitIntentConstraints(
+      question,
+      modelIntent,
+      previousTintoScope,
+    );
+    expect(constraints).toMatchObject({
+      dimension: "rotulo",
+      dimensions: ["rotulo", "produtor"],
+      top_n: 15,
+    });
+    expect(constraints.filters).toEqual(expect.arrayContaining([
+      { dim: "tipo", val: "BRANCO" },
+      { dim: "descricao_ncm", val: "VINHOS" },
+      { dim: "pais_origem", val: "FRANÇA" },
+    ]));
+
+    const merged = mergeMarketQueryIntentWithPrevious(
+      modelIntent,
+      previousTintoScope,
+      question,
+      "market_brasil_imports",
+    );
+    const enforced = enforceBrasilImportsExplicitIntentConstraints(merged, constraints);
+    expect(enforced.intent.dimensions).toEqual(["rotulo", "produtor"]);
+    expect(enforced.intent.filters).toEqual(expect.arrayContaining([
+      { dim: "tipo", val: "BRANCO" },
+      { dim: "descricao_ncm", val: "VINHOS" },
+      { dim: "pais_origem", val: "FRANÇA" },
+    ]));
+    expect(enforced.intent.filters).not.toContainEqual({ dim: "tipo", val: "TINTO" });
+    expect(enforced.conflicts).toEqual(expect.arrayContaining([
+      "explicit_constraint_changed:dimensions",
+      "explicit_constraint_changed:filter:tipo",
+    ]));
+
+    const validation = validateMarketQueryIntent(enforced.intent, "market_brasil_imports");
+    expect(validation.status).toBe("ready");
+    if (validation.status === "ready") {
+      expect(validation.intent.dimensions).toEqual(["rotulo", "produtor"]);
+      expect(validation.intent.filters).toEqual(expect.arrayContaining([
+        { dim: "tipo", val: "BRANCO" },
+        { dim: "pais_origem", val: "FRANÇA" },
+      ]));
+    }
+  });
+
+  it.each([
+    {
+      question: "Top 20 produtores de vinho rosé do Chile e principais distribuidores",
+      dimensions: ["produtor", "distribuidor"],
+      color: "ROSE",
+      country: "CHILE",
+      topN: 20,
+    },
+    {
+      question: "Ranking das marcas e países de origem dos vinhos brancos de Portugal",
+      dimensions: ["rotulo", "pais_origem"],
+      color: "BRANCO",
+      country: "PORTUGAL",
+      topN: undefined,
+    },
+  ])("captures reusable multi-scope constraints: $question", ({ question, dimensions, color, country, topN }) => {
+    const constraints = captureBrasilImportsExplicitIntentConstraints(question, {
+      action: "ranking",
+      filters: [],
+    });
+    expect(constraints.dimensions).toEqual(dimensions);
+    expect(constraints.filters).toEqual(expect.arrayContaining([
+      { dim: "tipo", val: color },
+      { dim: "descricao_ncm", val: "VINHOS" },
+      { dim: "pais_origem", val: country },
+    ]));
+    expect(constraints.top_n).toBe(topN);
+  });
+
+  it("keeps a named producer as a filter instead of promoting it to a ranking dimension", () => {
+    const question = "Top 10 rótulos do produtor Contri";
+    const constraints = captureBrasilImportsExplicitIntentConstraints(question, {
+      action: "ranking",
+      dimension: "rotulo",
+      dimensions: ["rotulo"],
+      filters: [],
+      rank_by: "value",
+      top_n: 10,
+    });
+    expect(constraints.dimensions).toEqual(["rotulo"]);
+    expect(constraints.filters).toContainEqual({ dim: "produtor", val: "CONTRI" });
+  });
+
+  it("restores and flags a named entity even when the model omitted its filter", () => {
+    const question = "Quais são os principais distribuidores do produtor Contri?";
+    const modelIntent: RawMarketQueryIntent = {
+      action: "ranking",
+      dimension: "distribuidor",
+      dimensions: ["distribuidor"],
+      filters: [],
+      rank_by: "value",
+      top_n: 10,
+    };
+    const constraints = captureBrasilImportsExplicitIntentConstraints(question, modelIntent);
+    const enforced = enforceBrasilImportsExplicitIntentConstraints(modelIntent, constraints);
+    expect(enforced.intent.dimensions).toEqual(["distribuidor"]);
+    expect(enforced.intent.filters).toContainEqual({ dim: "produtor", val: "CONTRI" });
+    expect(enforced.conflicts).toContain("explicit_constraint_changed:filter:produtor");
+  });
+
+  it("materializes the temporal target and effective years as the executed scope", () => {
+    const previous: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "rotulo",
+      dimensions: ["rotulo", "produtor"],
+      filters: [
+        { dim: "tipo", val: "BRANCO" },
+        { dim: "pais_origem", val: "FRANÇA" },
+      ],
+      rank_by: "value",
+      top_n: 15,
+    };
+    const executed = materializeBrasilImportsTemporalExecutionIntent(
+      previous,
+      "Como evoluíram o valor FOB, volume C9L e preço médio nos últimos anos?",
+      "tipo",
+    );
+    expect(executed).toMatchObject({
+      dimension: "tipo",
+      dimensions: ["tipo"],
+      ano_inicio: 2024,
+      ano_fim: 2026,
+      metric: "both",
+    });
+    expect(executed.filters).toEqual(previous.filters);
+  });
+
+  it.each([
+    ["Ranking por região", "regiao"],
+    ["Evolução por país de origem", "pais_origem"],
+    ["Top 1 produtor", "produtor"],
+  ])("protects a singular dimension in an explicit ranking clause: %s", (question, dimension) => {
+    const constraints = captureBrasilImportsExplicitIntentConstraints(question, {
+      action: "ranking",
+      filters: [],
+    });
+    expect(constraints.dimension).toBe(dimension);
+    expect(constraints.dimensions).toEqual([dimension]);
+  });
+
+  it.each([
+    "Top 10 distribuidores da marca Vinhos de Portugal",
+    "Principais distribuidores do produtor Branco Wines",
+  ])("does not derive wine category or color from a commercial name: %s", question => {
+    const constraints = captureBrasilImportsExplicitIntentConstraints(question, {
+      action: "ranking",
+      dimension: "distribuidor",
+      dimensions: ["distribuidor"],
+      filters: [],
+    });
+    expect(constraints.filters.some(filter => filter.dim === "descricao_ncm")).toBe(false);
+    expect(constraints.filters.some(filter => filter.dim === "tipo")).toBe(false);
+  });
+
+  it("uses the prior question period when materializing a temporal continuation", () => {
+    const previous: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: [{ dim: "pais_origem", val: "CHILE" }],
+      rank_by: "value",
+      top_n: 10,
+    };
+    const executed = materializeBrasilImportsTemporalExecutionIntent(
+      previous,
+      "E a evolução?",
+      null,
+      "Quais os principais produtores do Chile em 2025?",
+    );
+    expect(executed).toMatchObject({
+      ano_inicio: 2025,
+      ano_fim: 2025,
+      dimensions: ["produtor"],
+    });
+  });
+
+  it("clears stale comparison years when a temporal continuation changes the period", () => {
+    const previous: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: [{ dim: "pais_origem", val: "CHILE" }],
+      rank_by: "value",
+      top_n: 10,
+      ano_inicio: 2024,
+      ano_fim: 2025,
+      comparison_years: [2024, 2025],
+    };
+    const executed = materializeBrasilImportsTemporalExecutionIntent(
+      previous,
+      "E a evolução em 2026?",
+    );
+    expect(executed).toMatchObject({ ano_inicio: 2026, ano_fim: 2026 });
+    expect(executed.comparison_years).toBeUndefined();
+  });
+
+  it.each([
+    ["Top 10 rótulos dos produtores Contri e Catena", "rotulo"],
+    ["Principais distribuidores dos produtores Contri e Catena", "distribuidor"],
+  ])("keeps plural named relationships as filters, not output dimensions: %s", (question, dimension) => {
+    const constraints = captureBrasilImportsExplicitIntentConstraints(question, {
+      action: "ranking",
+      filters: [],
+    });
+    expect(constraints.dimensions).toEqual([dimension]);
+    expect(constraints.filters.some(filter => filter.dim === "produtor")).toBe(false);
+    expect(constraints.or_filters).toEqual([
+      { dim: "produtor", val: "CONTRI" },
+      { dim: "produtor", val: "CATENA" },
+    ]);
+  });
+
+  it("stops a plural entity list before a new ranked dimension", () => {
+    const constraints = captureBrasilImportsExplicitIntentConstraints(
+      "Top rótulos dos produtores Contri e principais distribuidores",
+      { action: "ranking", filters: [] },
+    );
+    expect(constraints.dimensions).toEqual(["rotulo", "distribuidor"]);
+    expect(constraints.filters).toContainEqual({ dim: "produtor", val: "CONTRI" });
   });
 });
 

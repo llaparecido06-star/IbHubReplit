@@ -1,0 +1,286 @@
+Brasil · Importação
+⚡
+104
+Nova consulta
+🧠
+BRASIL
+
+> 🔎 Você está consultando o mercado brasileiro de vinhos importados. Fonte: Ideal.BI.
+
+Filtros e Dimensões de Pesquisa:
+
+• Período (Ano e Mês) e Categoria (NCM)
+
+• Origem: Continente, País, Região e DOC
+
+• Produto: Produtor/Marca, Rótulo, Tipo (tinto, branco ou rosé) e Uva
+
+• Inteligência Comercial: Segmentação de Preço (FOB/C9L) e Distribuidor
+
+Métricas disponíveis: FOB US$, caixas equivalentes de 9 litros (C9L), garrafas, litros, preço médio US$/C9L.
+
+📅 Atualizada até: junho de 2026 (histórico desde 2024).
+
+Modelo de Pergunta objetiva:
+
+• Quais os principais distribuidores do Chile?
+
+• Quais os principais produtores da Argentina?
+
+• Como se divide a segmentação de preços de Portugal?
+
+• Quais os principais rótulos do Alentejo?
+
+• Quais as principais marcas de Chablis?
+
+• Qual o share dos principais tipos de vinho no Brasil?
+
+• Qual o portfólio do distribuidor Casa Flora?
+
+A IA está configurada para aprofundar suas análises em até 3 perguntas de acompanhamento dentro do mesmo tema. Para pesquisar um novo assunto, inicie uma nova consulta.
+
+Quais os principais países de origem por market share?
+Quais as top 10 marcas de vinho tinto?
+Como evoluiu o preço médio US$/C9L nos últimos anos?
+👍
+👎
+Por favor, mostre o Ranking de Produtores considerando Volume e Valor no período: Últimos 3 anos.
+🧠
+Confira sua pesquisa antes de consultar os dados
+
+- Período: 2024–2026
+
+- Dimensões: produtor
+
+- Limite: Top 15
+
+- Métricas: participação no valor FOB (%) e participação no volume C9L (%); preço médio US$/C9L quando disponível
+
+Ainda não consultei os dados nem descontei créditos. Esse entendimento está correto?
+
+Confirmar e consultar — 1 crédito
+Alterar pesquisa
+Cancelar
+👍
+👎
+Confirmar e consultar — 1 crédito
+🧠
+🔎 Entendimento validado: evolução anual de share e preço médio, com .
+
+## produtor
+
+### Participação por valor FOB
+
+Evolução anual por produtor — Top 15 (2024–2026):
+
+Share calculado sobre o faturamento total (valor FOB) de cada ano dentro do recorte confirmado.
+
+2024 (preço médio geral: US$ 29.3/cx9L):
+
+• VINA CONCHA Y TORO: 8.3% share, preço médio US$ 21.4/cx9L
+
+• VINA SAN PEDRO TARAPACA: 2.8% share, preço médio US$ 24.9/cx9L
+
+• MILLAN: 2.3% share, preço médio US$ 42.2/cx9L
+
+• LUIS FELIPE EDWARDS: 1.6% share, preço médio US$ 24.8/cx9L
+
+• SANTA CAROLINA: 1.5% share, preço médio US$ 18.4/cx9L
+
+• VINA SANTA RITA: 1.5% share, preço médio US$ 27.0/cx9L
+
+• VYF WINES: 1.5% share, preço médio US$ 18.0/cx9L
+
+• AVELEDA: 1.4% share, preço médio US$ 24.9/cx9L
+
+• TERRAUSTRAL: 1.2% share, preço médio US$ 22.3/cx9L
+
+• FUNDACAO EUGENIO DE ALMEIDA: 1.2% share, preço médio US$ 46.0/cx9L
+
+• GRUPO PENAFLOR: 1.1% share, preço médio US$ 24.0/cx9L
+
+• FECOVITA: 1.1% share, preço médio US$ 18.5/cx9L
+
+• FREIXENET: 1.0% share, preço médio US$ 28.0/cx9L
+
+• CATENA ZAPATA: 1.0% share, preço médio US$ 64.5/cx9L
+
+• BODEGAS Y VINEDOS DE AGUIRRE: 1.0% share, preço médio US$ 16.3/cx9L
+
+2025 (preço médio geral: US$ 30.0/cx9L):
+
+• VINA CONCHA Y TORO: 9.7% share, preço médio US$ 21.1/cx9L
+
+• VINA SAN PEDRO TARAPACA: 2.7% share, preço médio US$ 23.7/cx9L
+
+• MILLAN: 2.2% share, preço médio US$ 42.5/cx9L
+
+• FREIXENET: 1.5% share, preço médio US$ 31.3/cx9L
+
+• VYF WINES: 1.4% share, preço médio US$ 18.1/cx9L
+
+• GRUPO PENAFLOR: 1.2% share, preço médio US$ 24.4/cx9L
+
+• VINA SANTA RITA: 1.2% share, preço médio US$ 28.4/cx9L
+
+• AVELEDA: 1.2% share, preço médio US$ 26.4/cx9L
+
+• BODEGAS Y VINEDOS DE AGUIRRE: 1.2% share, preço médio US$ 15.9/cx9L
+
+• TERRAUSTRAL: 1.2% share, preço médio US$ 23.2/cx9L
+
+• LUIS FELIPE EDWARDS: 1.1% share, preço médio US$ 23.5/cx9L
+
+• CATENA ZAPATA: 1.1% share, preço médio US$ 61.5/cx9L
+
+• FUNDACAO EUGENIO DE ALMEIDA: 1.0% share, preço médio US$ 48.6/cx9L
+
+• SANTA CAROLINA: 1.0% share, preço médio US$ 17.7/cx9L
+
+• CASA SANTOS LIMA: 0.9% share, preço médio US$ 23.5/cx9L
+
+2026 (até Jun; parcial) (preço médio geral: US$ 30.8/cx9L):
+
+• VINA CONCHA Y TORO: 12.7% share, preço médio US$ 22.0/cx9L
+
+• VINA SAN PEDRO TARAPACA: 2.7% share, preço médio US$ 23.2/cx9L
+
+• AVELEDA: 1.7% share, preço médio US$ 27.0/cx9L
+
+• GRUPO PENAFLOR: 1.7% share, preço médio US$ 24.6/cx9L
+
+• MILLAN: 1.7% share, preço médio US$ 40.3/cx9L
+
+• MOET & CHANDON: 1.5% share, preço médio US$ 327.3/cx9L
+
+• BODEGAS Y VINEDOS DE AGUIRRE: 1.4% share, preço médio US$ 16.2/cx9L
+
+• LUIS FELIPE EDWARDS: 1.3% share, preço médio US$ 22.4/cx9L
+
+• VINA SANTA RITA: 1.3% share, preço médio US$ 27.4/cx9L
+
+• VYF WINES: 1.2% share, preço médio US$ 18.0/cx9L
+
+• ESPORAO: 1.2% share, preço médio US$ 33.3/cx9L
+
+• VEUVE CLICQUOT: 1.1% share, preço médio US$ 237.1/cx9L
+
+• FECOVITA: 1.0% share, preço médio US$ 16.3/cx9L
+
+• TERRAUSTRAL: 1.0% share, preço médio US$ 22.0/cx9L
+
+• CASA SANTOS LIMA: 1.0% share, preço médio US$ 24.3/cx9L
+
+Maiores mudanças de participação entre produtores:
+
+• 2025 vs. 2024: ganhos: VINA CONCHA Y TORO +1.4 p.p., FREIXENET +0.5 p.p., BODEGAS Y VINEDOS DE AGUIRRE +0.2 p.p.; perdas: LUIS FELIPE EDWARDS -0.5 p.p., SANTA CAROLINA -0.5 p.p., VINA SANTA RITA -0.3 p.p.
+
+• 2026 vs. 2025 (jan–Jun): ganhos: VINA CONCHA Y TORO +2.0 p.p., GRUPO PENAFLOR +0.5 p.p., AVELEDA +0.4 p.p.; perdas: MILLAN -0.7 p.p., VINA SAN PEDRO TARAPACA -0.3 p.p., VYF WINES -0.2 p.p.
+
+### Participação por volume C9L
+
+Evolução anual por produtor — Top 15 (2024–2026):
+
+Share calculado sobre o volume total (C9L) de cada ano dentro do recorte confirmado.
+
+2024 (preço médio geral: US$ 29.3/cx9L):
+
+• VINA CONCHA Y TORO: 11.4% share, preço médio US$ 21.4/cx9L
+
+• VINA SAN PEDRO TARAPACA: 3.3% share, preço médio US$ 24.9/cx9L
+
+• SANTA CAROLINA: 2.4% share, preço médio US$ 18.4/cx9L
+
+• VYF WINES: 2.4% share, preço médio US$ 18.0/cx9L
+
+• LUIS FELIPE EDWARDS: 1.9% share, preço médio US$ 24.8/cx9L
+
+• BODEGAS Y VINEDOS DE AGUIRRE: 1.8% share, preço médio US$ 16.3/cx9L
+
+• FECOVITA: 1.7% share, preço médio US$ 18.5/cx9L
+
+• AVELEDA: 1.7% share, preço médio US$ 24.9/cx9L
+
+• TERRAUSTRAL: 1.6% share, preço médio US$ 22.3/cx9L
+
+• MILLAN: 1.6% share, preço médio US$ 42.2/cx9L
+
+• VINA SANTA RITA: 1.6% share, preço médio US$ 27.0/cx9L
+
+• GRUPO PENAFLOR: 1.4% share, preço médio US$ 24.0/cx9L
+
+• ABEGOARIA / VIDIGAL WINES: 1.4% share, preço médio US$ 19.7/cx9L
+
+• CASA SANTOS LIMA: 1.3% share, preço médio US$ 21.9/cx9L
+
+• CARTA VIEJA: 1.3% share, preço médio US$ 16.1/cx9L
+
+2025 (preço médio geral: US$ 30.0/cx9L):
+
+• VINA CONCHA Y TORO: 13.8% share, preço médio US$ 21.1/cx9L
+
+• VINA SAN PEDRO TARAPACA: 3.5% share, preço médio US$ 23.7/cx9L
+
+• VYF WINES: 2.3% share, preço médio US$ 18.1/cx9L
+
+• BODEGAS Y VINEDOS DE AGUIRRE: 2.2% share, preço médio US$ 15.9/cx9L
+
+• SANTA CAROLINA: 1.7% share, preço médio US$ 17.7/cx9L
+
+• MILLAN: 1.6% share, preço médio US$ 42.5/cx9L
+
+• FECOVITA: 1.6% share, preço médio US$ 17.2/cx9L
+
+• TERRAUSTRAL: 1.5% share, preço médio US$ 23.2/cx9L
+
+• GRUPO PENAFLOR: 1.5% share, preço médio US$ 24.4/cx9L
+
+• LUIS FELIPE EDWARDS: 1.4% share, preço médio US$ 23.5/cx9L
+
+• FREIXENET: 1.4% share, preço médio US$ 31.3/cx9L
+
+• AVELEDA: 1.4% share, preço médio US$ 26.4/cx9L
+
+• ABEGOARIA / VIDIGAL WINES: 1.3% share, preço médio US$ 20.4/cx9L
+
+• CREMASCHI BARRIGA: 1.3% share, preço médio US$ 18.7/cx9L
+
+• VINA SANTA RITA: 1.3% share, preço médio US$ 28.4/cx9L
+
+2026 (até Jun; parcial) (preço médio geral: US$ 30.8/cx9L):
+
+• VINA CONCHA Y TORO: 17.8% share, preço médio US$ 22.0/cx9L
+
+• VINA SAN PEDRO TARAPACA: 3.6% share, preço médio US$ 23.2/cx9L
+
+• BODEGAS Y VINEDOS DE AGUIRRE: 2.6% share, preço médio US$ 16.2/cx9L
+
+• GRUPO PENAFLOR: 2.2% share, preço médio US$ 24.6/cx9L
+
+• VYF WINES: 2.1% share, preço médio US$ 18.0/cx9L
+
+• AVELEDA: 2.0% share, preço médio US$ 27.0/cx9L
+
+• FECOVITA: 2.0% share, preço médio US$ 16.3/cx9L
+
+• LUIS FELIPE EDWARDS: 1.8% share, preço médio US$ 22.4/cx9L
+
+• TERRAUSTRAL: 1.4% share, preço médio US$ 22.0/cx9L
+
+• VINA SANTA RITA: 1.4% share, preço médio US$ 27.4/cx9L
+
+• MILLAN: 1.3% share, preço médio US$ 40.3/cx9L
+
+• CASA SANTOS LIMA: 1.3% share, preço médio US$ 24.3/cx9L
+
+• SUR ANDINO: 1.1% share, preço médio US$ 27.4/cx9L
+
+• ESPORAO: 1.1% share, preço médio US$ 33.3/cx9L
+
+• CREMASCHI BARRIGA: 1.0% share, preço médio US$ 19.8/cx9L
+
+Maiores mudanças de participação entre produtores:
+
+• 2025 vs. 2024: ganhos: VINA CONCHA Y TORO +2.4 p.p., BODEGAS Y VINEDOS DE AGUIRRE +0.4 p.p., VINA SAN PEDRO TARAPACA +0.2 p.p.; perdas: SANTA CAROLINA -0.7 p.p., LUIS FELIPE EDWARDS -0.5 p.p., AVELEDA -0.3 p.p.
+
+• 2026 vs. 2025 (jan–Jun): ganhos: VINA CONCHA Y TORO +2.1 p.p., GRUPO PENAFLOR +0.8 p.p., BODEGAS Y VINEDOS DE AGUIRRE +0.6 p.p.; perdas: MILLAN -0.4 p.p., CREMASCHI BARRIGA -0.2 p.p., VINA SAN PEDRO TARAPACA -0.1 p.p.

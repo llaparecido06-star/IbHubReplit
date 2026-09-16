@@ -2253,6 +2253,16 @@ export function formatTemporalDimensionResults(
   });
 }
 
+export function formatAnnualRankingsUnderstanding(
+  intent: ValidatedRankingIntent,
+  dimensions: string[],
+): string {
+  const filterScope = intent.filters.length
+    ? `, com ${intent.filters.map(filter => `${filter.dim} = ${filter.val}`).join("; ")}`
+    : "";
+  return `🔎 **Entendimento validado:** rankings anuais dos ${intent.top_n} maiores ${dimensions.join(" e ")}${filterScope}.`;
+}
+
 export function formatBrasilImportsScopeFilter(
   filter: { dim: string; val: string },
 ): string {
@@ -4163,7 +4173,7 @@ async function queryDedicatedTimeSeries(
       ? rows.filter(r => entities.some(e => nameOf(r).toLowerCase().includes(e)))
       : rows.slice(0, topN);
     const items = shown.map(r =>
-      `• ${nameOf(r)}: ${Number(r.share_pct ?? 0).toFixed(1)}% share${r.avg_price_c9l != null ? `, preço médio US$ ${Number(r.avg_price_c9l).toFixed(1)}/cx9L` : ""}`
+      `• ${nameOf(r)}: ${Number(r.share_pct ?? 0).toFixed(1)}% share${r.avg_price_c9l != null ? `, preço médio US$ ${Number(r.avg_price_c9l).toFixed(1)}/C9L` : ""}`
     );
     const ranking = items.length
       ? items.join("\n")
@@ -4171,7 +4181,7 @@ async function queryDedicatedTimeSeries(
     const totals = requestTotals
       ? `\n• Valor ${getTradePriceInfo(tableName)?.metric ?? "FOB"}: ${formatUsd(fob)}\n• Volume: ${formatCompactAbsolute(volume)} C9L`
       : "";
-    return `**${periodLabel}**${overall ? ` (preço médio geral: US$ ${overall}/cx9L)` : ""}:${totals}\n${ranking}`;
+    return `**${periodLabel}**${overall ? ` (preço médio geral: US$ ${overall}/C9L)` : ""}:${totals}\n${ranking}`;
   };
   for (const periodRow of perPeriod) {
     lines.push(formatPeriod(periodRow));
@@ -6857,6 +6867,28 @@ export function buildBrasilImportsGrowthContinuationArgs(
   };
 }
 
+export function materializeBrasilImportsTemporalExecutionIntent(
+  previous: ValidatedRankingIntent,
+  question: string,
+  targetDimension: string | null = null,
+  previousQuestion = "",
+): ValidatedRankingIntent {
+  const args = buildBrasilImportsGrowthContinuationArgs(previous, previousQuestion, question);
+  const dimensions = targetDimension
+    ? [targetDimension]
+    : getTemporalContinuationDimensions(previous);
+  return {
+    ...previous,
+    dimension: dimensions[0] ?? previous.dimension,
+    dimensions,
+    ano: undefined,
+    ano_inicio: typeof args.ano_inicio === "number" ? args.ano_inicio : previous.ano_inicio,
+    ano_fim: typeof args.ano_fim === "number" ? args.ano_fim : previous.ano_fim,
+    comparison_years: undefined,
+    metric: args.metric === "both" ? "both" : previous.metric,
+  };
+}
+
 /** Runs every explicitly requested ranking dimension as its own comparable series. */
 export function getTemporalContinuationDimensions(
   intent: ValidatedRankingIntent,
@@ -7036,7 +7068,7 @@ async function queryScopedGlobalTimeSeries(
     const ranking = shown.length
       ? shown.map(row =>
         `• ${row.entity ?? "?"}: ${Number(row.share_pct ?? 0).toFixed(1)}% share${
-          row.avg_price_c9l != null ? `, preço médio US$ ${Number(row.avg_price_c9l).toFixed(1)}/cx9L` : ""
+          row.avg_price_c9l != null ? `, preço médio US$ ${Number(row.avg_price_c9l).toFixed(1)}/C9L` : ""
         }`
       ).join("\n")
       : rows.length
@@ -9882,7 +9914,10 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         }
         if (
           !confirmedMarketIntent
-          && requiresMarketIntentConfirmation(validatedRankingIntent, question)
+          && (
+            requiresMarketIntentConfirmation(validatedRankingIntent, question)
+            || explicitIntentConstraintConflicts.length > 0
+          )
         ) {
           const confirmation = formatMarketIntentConfirmation(validatedRankingIntent, userLang);
           finalSessionId = await upsertSession(finalSessionId, userId, filtros);
@@ -10000,6 +10035,20 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         .find(dimension => temporalContinuationIntent.filters.some(filter => filter.dim === dimension))
         ?? temporalContinuationIntent.dimension
       : null;
+    const priorScopeQuestion = [...history]
+      .reverse()
+      .find(message => message.role === "user" && typeof message.content === "string")
+      ?.content;
+    const temporalExecutionIntent = tableName === "market_brasil_imports"
+      && temporalContinuationIntent
+      && isGlobalEvolutionQuestion(question)
+      ? materializeBrasilImportsTemporalExecutionIntent(
+        temporalContinuationIntent,
+        question,
+        requiresExactAbsoluteMetrics({}, question) ? temporalTargetDimension : null,
+        typeof priorScopeQuestion === "string" ? priorScopeQuestion : "",
+      )
+      : temporalContinuationIntent;
     let absoluteMetricsAllowedByQuery = Boolean(
       (exactIntent?.dimensions ?? (exactIntent ? [exactIntent.dimension] : []))
         .some(canDisplayAbsoluteMetricsForDimension),
@@ -10008,7 +10057,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       tableName,
       question,
       exactIntent,
-      temporalContinuationIntent,
+      temporalExecutionIntent,
     );
     const basePreQueryReceipt = receiptIntent
       ? validateBrasilImportsPreQueryReceipt(question, receiptIntent)
@@ -10281,21 +10330,15 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       aiAnswer = selectGroundedMarketAnswer(
         "",
         formatTemporalDimensionResults(dimensionResults),
-        `🔎 **Entendimento validado:** rankings anuais dos ${exactIntent.top_n} maiores ${dimensions.join(" e ")}, com ${exactIntent.filters.map(filter => `${filter.dim} = ${filter.val}`).join("; ")}.`,
+        formatAnnualRankingsUnderstanding(exactIntent, dimensions),
       );
     } else if (
       tableName === "market_brasil_imports"
       && temporalContinuationIntent
       && isGlobalEvolutionQuestion(question)
     ) {
-      const previousUserQuestion = [...history]
-        .reverse()
-        .find(message => message.role === "user" && typeof message.content === "string")
-        ?.content;
       const continuationArgs = buildBrasilImportsGrowthContinuationArgs(
-        temporalContinuationIntent,
-        typeof previousUserQuestion === "string" ? previousUserQuestion : "",
-        question,
+        temporalExecutionIntent ?? temporalContinuationIntent,
       );
       const asksExactMarketMetrics = requiresExactAbsoluteMetrics({}, question);
       const temporalDimensions = asksExactMarketMetrics && temporalTargetDimension
@@ -10678,10 +10721,11 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       }
     }
 
-    const preparedResponse = prepareMarketAnswerSuggestions(aiAnswer, tableName, exactIntent ?? temporalContinuationIntent);
+    const executedScopeIntent = exactIntent ?? temporalExecutionIntent;
+    const preparedResponse = prepareMarketAnswerSuggestions(aiAnswer, tableName, executedScopeIntent);
     aiAnswer = preparedResponse.answer;
     if (
-      exactIntent
+      executedScopeIntent
       && shouldPersistMarketAiIntent({
         tableName,
         answer: aiAnswer,
@@ -10692,7 +10736,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         postQueryOk: finalPostQueryReceipt?.ok,
       })
     ) {
-      await saveSessionValidatedIntent(finalSessionId, userId, exactIntent);
+      await saveSessionValidatedIntent(finalSessionId, userId, executedScopeIntent);
     }
     if (shouldChargeMarketAiResponse({
       tableName,

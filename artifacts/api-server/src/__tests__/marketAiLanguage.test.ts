@@ -53,6 +53,7 @@ import {
   resolveBrasilImportsEvolutionYearArgs,
   formatMarketEvolutionGrowthLine,
   formatTemporalDimensionResults,
+  formatAnnualRankingsUnderstanding,
   emptyResultMsg,
   resolveGlobalTimeSeriesMarketScope,
   buildDedicatedTimeSeriesRpcParams,
@@ -2093,6 +2094,22 @@ describe("Mode 3 — buildGlobalSystemPrompt (63-country global aggregate)", () 
     expect(result).toContain("Não há registros disponíveis para esta dimensão");
     expect(result).not.toContain("Não há registros para o recorte solicitado");
     expect(result).not.toContain("nenhum crédito será descontado");
+  });
+  it("does not render an empty 'com' clause for unfiltered annual rankings", () => {
+    const answer = formatAnnualRankingsUnderstanding({
+      action: "ranking",
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: [],
+      rank_by: "value",
+      rank_metrics: ["value", "volume"],
+      metric: "both",
+      ano_inicio: 2024,
+      ano_fim: 2026,
+      top_n: 15,
+    }, ["produtor"]);
+    expect(answer).toBe("🔎 **Entendimento validado:** rankings anuais dos 15 maiores produtor.");
+    expect(answer).not.toContain("com .");
   });
   it("embeds English when lang='en'", () => assertLangInjection(buildGlobalSystemPrompt("", "en"), "en"));
   it("embeds Spanish when lang='es'", () => assertLangInjection(buildGlobalSystemPrompt("", "es"), "es"));

@@ -363,18 +363,25 @@ const BRASIL_IMPORTS_COUNTRY_ALIASES: Record<string, string> = {
 function extractExplicitReceiptEntities(
   question: string,
 ): Array<{ dim: MarketIntentFilter["dim"]; val: string }> {
-  const patterns: Array<[MarketIntentFilter["dim"], RegExp]> = [
+  const patterns: Array<[MarketIntentFilter["dim"], RegExp, boolean?]> = [
     ["produtor", /\b(?:produtor|marca|exportador)\s+(.+?)(?=\s+(?:(?:com\s+)?(?:origem|proced[eê]ncia)\b|(?:em|entre|durante)\s+(?:os\s+)?(?:anos?\s+)?20\d{2}|nos?\s+(?:(?:anos?\s+)?20\d{2}|(?:[uú]ltimos?|recentes?)\s+anos?))\b|[?.!,;:]|$)/gi],
+    ["produtor", /(?<!\branking\s)\b(?:dos|das|de)\s+(?:produtores|marcas|exportadores)\s+(.+?)(?=\s+e\s+(?:principais?|maiores?|ranking|top)\b|\s+(?:em|nos?|entre|durante)\s+(?:os\s+)?(?:anos?\s+)?20\d{2}\b|[?.!,;:]|$)/gi, true],
     ["distribuidor", /\b(?:distribuidor(?:a)?|importador(?:a)?)\s+(?!d[oa]s?\b|de\b)(.+?)(?=\s+(?:(?:com\s+)?(?:origem|proced[eê]ncia)\b|(?:em|nos?|entre|durante)\s+(?:os\s+)?(?:anos?\s+)?20\d{2}\b)|[?.!,;:]|$)/gi],
+    ["distribuidor", /(?<!\branking\s)\b(?:dos|das|de)\s+(?:distribuidores|importadores)\s+(.+?)(?=\s+e\s+(?:principais?|maiores?|ranking|top)\b|\s+(?:em|nos?|entre|durante)\s+(?:os\s+)?(?:anos?\s+)?20\d{2}\b|[?.!,;:]|$)/gi, true],
     ["distribuidor", /\b(?:o\s+que|quais?\s+(?:vinhos?|r[oó]tulos?|produtos?))\s+(?:a|o)\s+(?:(?:importador(?:a)?|distribuidor(?:a)?)\s+)?(.+?)\s+(?:importou|importa|importava)\b/gi],
     ["rotulo", /\br[oó]tulo\s+(.+?)(?=\s+(?:em|nos?|entre|durante)\s+(?:os\s+)?(?:anos?\s+)?20\d{2}\b|[?.!,;:]|$)/gi],
   ];
   const entities: Array<{ dim: MarketIntentFilter["dim"]; val: string }> = [];
-  for (const [dim, pattern] of patterns) {
+  for (const [dim, pattern, splitAlternatives] of patterns) {
     for (const match of question.matchAll(pattern)) {
-      const val = normalizeReceiptEntity(match[1] ?? "");
-      if (val && !entities.some(entity => entity.dim === dim && entity.val === val)) {
-        entities.push({ dim, val });
+      const values = splitAlternatives
+        ? String(match[1] ?? "").split(/\s+(?:e|,)\s+/i)
+        : [match[1] ?? ""];
+      for (const value of values) {
+        const val = normalizeReceiptEntity(value);
+        if (val && !entities.some(entity => entity.dim === dim && entity.val === val)) {
+          entities.push({ dim, val });
+        }
       }
     }
   }
@@ -400,6 +407,7 @@ export interface BrasilImportsExplicitIntentConstraints {
   dimension?: string;
   dimensions?: string[];
   filters: MarketIntentFilter[];
+  or_filters?: MarketIntentFilter[];
   protected_filter_dimensions: string[];
   rank_by?: "value" | "volume";
   rank_metrics?: Array<"value" | "volume">;
@@ -458,6 +466,52 @@ export function captureBrasilImportsExplicitIntentConstraints(
       " ",
     );
   }
+  const rankingCue = /\b(?:top(?:\s*\d+)?|principais?|maiores?|ranking|evolu(?:cao|iram|iu)|ultimos?\s+anos?)\b/
+    .test(normalizedOutsideCommercialNames);
+  const explicitlyRankedDimensions: string[] = [];
+  if (rankingCue) {
+    const dimensionTokens = [...normalizedOutsideCommercialNames.matchAll(
+      /\b(rotulo(?:s)?|marca(?:s)?|produtor(?:es)?|fabricante(?:s)?|vinicola(?:s)?|bodega(?:s)?|distribuidor(?:es)?|importador(?:es)?|pais(?:es)?(?:\s+de\s+origem)?|regiao|regioes|doc(?:s)?|uva(?:s)?|tipo(?:s)?|segmento(?:s)?)\b/g,
+    )];
+    let lastAcceptedTokenEnd: number | null = null;
+    for (const match of dimensionTokens) {
+      const token = match[1];
+      const singular = new Set([
+        "rotulo", "marca", "produtor", "fabricante", "vinicola", "bodega",
+        "distribuidor", "importador", "pais", "regiao", "doc", "uva", "tipo", "segmento",
+      ]).has(token);
+      const before = normalizedOutsideCommercialNames.slice(
+        Math.max(0, (match.index ?? 0) - 48),
+        match.index ?? 0,
+      );
+      const inRankingClause = /(?:top(?:\s*\d+)?|principais?|maiores?|ranking\s+(?:de|do|da|dos|das|por)|evolucao\s+(?:de|do|da|dos|das|por)|por)\s+$/
+        .test(before);
+      const connector = lastAcceptedTokenEnd == null
+        ? ""
+        : normalizedOutsideCommercialNames.slice(lastAcceptedTokenEnd, match.index ?? 0);
+      const continuesRankedList = lastAcceptedTokenEnd != null && /^\s*(?:e|,)\s*$/.test(connector);
+      if (!inRankingClause && !continuesRankedList) continue;
+      const dimension = /^rotulo|^marca/.test(token)
+        ? "rotulo"
+        : /^produtor|^fabricante|^vinicola|^bodega/.test(token)
+          ? "produtor"
+          : /^distribuidor|^importador/.test(token)
+            ? "distribuidor"
+            : /^pais/.test(token)
+              ? "pais_origem"
+              : /^regiao/.test(token)
+                ? "regiao"
+                : /^doc/.test(token)
+                  ? "doc"
+                  : /^uva/.test(token)
+                    ? "uva"
+                    : /^tipo/.test(token)
+                      ? "tipo"
+                      : "segmento";
+      if (!explicitlyRankedDimensions.includes(dimension)) explicitlyRankedDimensions.push(dimension);
+      lastAcceptedTokenEnd = (match.index ?? 0) + match[0].length;
+    }
+  }
   const countryFilter = receiptEntities
     .filter(entity => entity.dim === "pais_origem")
     .find(entity => {
@@ -487,16 +541,48 @@ export function captureBrasilImportsExplicitIntentConstraints(
   const protectedFilters = new Map<string, MarketIntentFilter>();
 
   if (countryFilter) protectedFilters.set("pais_origem", countryFilter);
+  const explicitColor = normalizedOutsideCommercialNames.match(/\b(tintos?|brancos?|roses?)\b/)?.[1];
+  if (explicitColor) {
+    protectedFilters.set("tipo", {
+      dim: "tipo",
+      val: normalizeBrasilImportsTypeFilterValue(explicitColor),
+    });
+  }
+  const ranksNcmCategory = explicitlyRankedDimensions.includes("descricao_ncm");
+  if (/\bvinhos?\b/.test(normalizedOutsideCommercialNames) && !ranksNcmCategory) {
+    protectedFilters.set("descricao_ncm", { dim: "descricao_ncm", val: "VINHOS" });
+  }
   for (const filter of relationship?.filters ?? []) {
     protectedFilters.set(filter.dim, filter);
   }
-  for (const entity of explicitEntities) {
-    const canonical = (currentTurnIntent.filters ?? []).find(filter =>
-      filter.dim === entity.dim && receiptEntityMatches(entity.val, filter.val)
-    );
-    if (canonical) protectedFilters.set(entity.dim, canonical);
+  const explicitOrFilters: MarketIntentFilter[] = [];
+  const explicitEntityDimensions = [...new Set(explicitEntities.map(entity => entity.dim))];
+  for (const dimension of explicitEntityDimensions) {
+    const entities = explicitEntities.filter(entity => entity.dim === dimension);
+    if (entities.length > 1) {
+      for (const entity of entities) {
+        const canonical = [
+          ...(currentTurnIntent.or_filters ?? []),
+          ...(currentTurnIntent.filters ?? []),
+        ].find(filter =>
+          filter.dim === entity.dim && receiptEntityMatches(entity.val, filter.val)
+        );
+        explicitOrFilters.push(canonical ?? entity);
+      }
+      protectedFilters.delete(dimension);
+    } else {
+      const entity = entities[0];
+      const canonical = (currentTurnIntent.filters ?? []).find(filter =>
+        filter.dim === entity.dim && receiptEntityMatches(entity.val, filter.val)
+      );
+      protectedFilters.set(entity.dim, canonical ?? entity);
+    }
   }
   const protectedFilterDimensions = new Set(protectedFilters.keys());
+  if (explicitColor) protectedFilterDimensions.add("tipo");
+  if (/\bvinhos?\b/.test(normalizedOutsideCommercialNames) && !ranksNcmCategory) {
+    protectedFilterDimensions.add("descricao_ncm");
+  }
   if (
     explicitEntities.some(entity =>
       entity.dim === "produtor"
@@ -580,9 +666,16 @@ export function captureBrasilImportsExplicitIntentConstraints(
         : undefined;
 
   return {
-    dimension: asksCompositeBrandAnalysis ? "produtor" : relationship?.dimension ?? undefined,
-    dimensions: asksCompositeBrandAnalysis ? ["produtor", "distribuidor"] : relationship?.dimensions,
+    dimension: asksCompositeBrandAnalysis
+      ? "produtor"
+      : explicitlyRankedDimensions[0] ?? relationship?.dimension ?? undefined,
+    dimensions: asksCompositeBrandAnalysis
+      ? ["produtor", "distribuidor"]
+      : explicitlyRankedDimensions.length
+        ? explicitlyRankedDimensions
+        : relationship?.dimensions,
     filters: [...protectedFilters.values()],
+    or_filters: explicitOrFilters.length ? explicitOrFilters : undefined,
     protected_filter_dimensions: [...protectedFilterDimensions],
     rank_by: asksVolume && !asksValue ? "volume" : asksValue || asksAveragePrice ? "value" : undefined,
     rank_metrics: asksValue && asksVolume ? ["value", "volume"] : undefined,
@@ -692,6 +785,19 @@ export function enforceBrasilImportsExplicitIntentConstraints(
     conflicts.push("explicit_constraint_changed:dimensions");
   }
   if (constraints.dimensions) next.dimensions = constraints.dimensions;
+  if (constraints.or_filters) {
+    enforceField("or_filters", constraints.or_filters);
+  } else if (
+    candidate.or_filters?.some(filter =>
+      constraints.protected_filter_dimensions.includes(filter.dim)
+    )
+  ) {
+    conflicts.push("explicit_constraint_changed:or_filters");
+    next.or_filters = candidate.or_filters.filter(filter =>
+      !constraints.protected_filter_dimensions.includes(filter.dim)
+    );
+    if (!next.or_filters.length) next.or_filters = undefined;
+  }
   enforceField("rank_by", constraints.rank_by);
   enforceField("rank_metrics", constraints.rank_metrics);
   enforceField("metric", constraints.metric);
