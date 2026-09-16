@@ -43,6 +43,7 @@ import { getBaseCoverage, buildBaseIntro, buildCoverageNote, translateIntro, det
 import { getMarketAiAccessStatus } from "../lib/marketAiAccess.js";
 import {
   applyGlobalRegionalCountryScope,
+  attachExplicitBrasilImportsContinentFilter,
   buildIntentInterpreterPrompt,
   buildValidatedToolArgs,
   buildValidatedToolArgsForEachDimension,
@@ -59,6 +60,7 @@ import {
   inferBrasilImportsChileanProducerRankingIntent,
   inferBrasilImportsChampagneRankingIntent,
   inferBrasilImportsCompositeBrandAnalysisIntent,
+  inferBrasilImportsCompleteCountryAnalysisIntent,
   inferBrasilImportsCompanyRankingIntent,
   inferBrasilImportsPartnerProspectingIntent,
   inferBrasilImportsEntityRelationshipIntent,
@@ -657,12 +659,42 @@ function buildPeriodFilter(filtros: SessionFiltros): { anoMin?: number; anoMax?:
   return {};
 }
 
-function requestedRankingLimit(question: string | undefined, fallback: unknown): number {
+export function requestedRankingLimit(question: string | undefined, fallback: unknown): number {
   const explicit = question?.match(
     /\b(?:top\s*)?(\d{1,2})\s+(?:principais?\s+|maiores?\s+)?(?:produtores?|exportadores?|importadores?|distribuidores?|empresas?|marcas?|r[oó]tulos?|vinhos?|pa[ií]ses?|regi[oõ]es?|docs?|tipos?|uvas?)\b/i,
   )?.[1];
-  const value = explicit == null ? 15 : Number(explicit);
+  const parsedFallback = Number(fallback);
+  const value = explicit == null
+    ? Number.isInteger(parsedFallback) && parsedFallback > 0 ? parsedFallback : 15
+    : Number(explicit);
   return Math.min(Math.max(Number.isInteger(value) && value > 0 ? value : 15, 1), 50);
+}
+
+export function preserveBrasilImportsFollowUpRankingMetrics(
+  intent: ValidatedRankingIntent,
+  previous: ValidatedRankingIntent | null,
+  constraints: BrasilImportsExplicitIntentConstraints | null,
+  question: string,
+): ValidatedRankingIntent {
+  const explicitlyChangesRankingMetric = /\b(?:valor|fob|volume|c9l|cx9l)\b/i.test(question);
+  const normalized = question.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const mentionsOutputDimension = /\b(?:produtores?|marcas?|rotulos?|distribuidores?|importadores?|paises?(?:\s+de\s+origem)?|regioes?|docs?|tipos?|uvas?|segmentos?)\b/
+    .test(normalized);
+  const isShortDimensionContinuation = question.length <= 120
+    && (Boolean(constraints?.dimensions?.length) || mentionsOutputDimension);
+  if (
+    !isShortDimensionContinuation
+    || explicitlyChangesRankingMetric
+    || !previous?.rank_metrics?.length
+  ) {
+    return intent;
+  }
+  return {
+    ...intent,
+    rank_by: previous.rank_by,
+    rank_metrics: [...previous.rank_metrics],
+    metric: previous.metric,
+  };
 }
 
 function hasExplicitRankingLimit(question: string | undefined): boolean {
@@ -3813,6 +3845,19 @@ export function isBrasilImportsFilteredRpcUnavailable(error: unknown): boolean {
 
 // As bases dedicadas usam a RPC de ranking para séries: uma chamada por ano ou
 // por mês, preservando a mesma dimensão, filtros e escopo em cada ponto.
+export function formatMarketTimeSeriesEntityName(
+  entity: unknown,
+  displayDimension: string,
+): string {
+  const rawName = String(entity ?? "").trim();
+  if (rawName && !/^(?:-|null|n\/a|nao informado|não informado)$/i.test(rawName)) {
+    return rawName;
+  }
+  return displayDimension === "doc"
+    ? "SEM DOC INFORMADO"
+    : `SEM ${displayDimension.toLocaleUpperCase("pt-BR")} INFORMADO`;
+}
+
 async function queryDedicatedTimeSeries(
   tableName: string,
   toolName: string,
@@ -3841,6 +3886,7 @@ async function queryDedicatedTimeSeries(
   } as Record<string, string>)[displayDim] ?? displayDim;
   const compactConfidentialRanking = tableName === "market_brasil_imports"
     && ["produtor", "marca", "rotulo", "distribuidor", "importador"].includes(displayDim);
+  const compactTimeSeries = Boolean(args.compact) || compactConfidentialRanking;
   const requestGrowth = Boolean(args.growth)
     || /\b(?:crescimento|cresceu|crescer|caiu|tend[eê]ncia|evolu[cç][aã]o|evoluiu|aumentou|diminuiu|varia[cç][aã]o|ano\s+a\s+ano|yoy|year[-\s]?over[-\s]?year)\b/i.test(sourceQuestion ?? "");
   if (
@@ -4147,7 +4193,8 @@ async function queryDedicatedTimeSeries(
   }
   if (!focusedAggregateEntity && perPeriod.every(periodRow => periodRow.rows.length === 0)) return emptyResultMsg();
 
-  const nameOf = (r: any) => String(r.entity ?? "?");
+  const missingEntityLabel = formatMarketTimeSeriesEntityName("-", displayDim);
+  const nameOf = (r: any) => formatMarketTimeSeriesEntityName(r.entity, displayDim);
   const lines: string[] = [];
   const shareDenominator = args.rank_by === "volume"
     ? "volume total (C9L)"
@@ -4317,7 +4364,7 @@ async function queryDedicatedTimeSeries(
     ? `\n\n**Maiores mudanças de participação entre ${displayDimPlural}:**\n${shareChangeLines.join("\n")}`
     : "";
   const dimensionAnalysisBlock = !focusedAggregateEntity
-    && !compactConfidentialRanking
+    && !compactTimeSeries
     && dimensionAnalysisLines.length
     ? `\n\n**Detalhamento por ${displayDim} — share e preço:**\n${dimensionAnalysisLines.join("\n")}`
     : "";
@@ -4326,7 +4373,7 @@ async function queryDedicatedTimeSeries(
   );
   const ytdComparisonBlock = comparablePreviousYtd
     && currentPartialPeriod
-    && !compactConfidentialRanking
+    && !compactTimeSeries
     ? `\n\n**Base comparável para ${comparablePreviousYtd.ano} × ${currentPartialPeriod.ano} (mesmos meses):**\n${formatPeriod(comparablePreviousYtd)}\n\n${formatPeriod(currentPartialPeriod)}`
     : "";
   const shareDenominatorNote = !focusedAggregateEntity
@@ -4335,7 +4382,24 @@ async function queryDedicatedTimeSeries(
   const exactScopeNote = focusedAggregateEntity
     ? `\n(Recorte absoluto: ${exactScopeFilters.map(filter => `${filter.dim}="${filter.val}"`).join(", ")}.)`
     : notaFiltro;
-  return `${heading}${shareDenominatorNote}\n${lines.join("\n\n")}${ytdComparisonBlock}${growthBlock}${shareChangeBlock}${dimensionAnalysisBlock}${exactScopeNote}`;
+  const hasMissingClassification = perPeriod.some(periodRow =>
+    periodRow.rows.some(row => nameOf(row) === missingEntityLabel)
+  );
+  const qualityNotes = [
+    hasMissingClassification
+      ? `“${missingEntityLabel}” reúne registros cuja classificação não foi preenchida na fonte.`
+      : null,
+    dim === "rotulo"
+      ? "Os nomes de rótulo reproduzem o cadastro da fonte; variações de grafia não são consolidadas automaticamente."
+      : null,
+    dim === "regiao" && exactScopeFilters.some(filter => filter.dim === "pais_origem")
+      ? "Os nomes de região reproduzem o cadastro da fonte; localidades inesperadas devem ser tratadas como possível inconsistência cadastral."
+      : null,
+  ].filter((note): note is string => Boolean(note));
+  const qualityBlock = qualityNotes.length
+    ? `\n\n**Qualidade dos dados:**\n${qualityNotes.map(note => `• ${note}`).join("\n")}`
+    : "";
+  return `${heading}${shareDenominatorNote}\n${lines.join("\n\n")}${ytdComparisonBlock}${growthBlock}${shareChangeBlock}${dimensionAnalysisBlock}${qualityBlock}${exactScopeNote}`;
 }
 
 /**
@@ -9479,12 +9543,16 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         const countryMetricIntent = tableName === "market_brasil_imports"
           ? inferBrasilImportsCountryMetricIntent(question)
           : null;
+        const completeCountryAnalysisIntent = tableName === "market_brasil_imports"
+          ? inferBrasilImportsCompleteCountryAnalysisIntent(question)
+          : null;
         const multipleTemporalRankingIntent = tableName === "market_brasil_imports"
           ? inferBrasilImportsMultipleRankingIntent(question, previousIntent)
           : null;
         forceValidatedTemporalContinuation = !producerAveragePriceIntent
           && !namedBusinessAnalysisIntent
           && !countryMetricIntent
+          && !completeCountryAnalysisIntent
           && !multipleTemporalRankingIntent
           && !hasExplicitBrasilImportsEvolutionScope
           && shouldInheritValidatedScopeForTemporalQuery(
@@ -9535,7 +9603,8 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             : null;
           const deterministicBrasilImportsIntent = tableName === "market_brasil_imports"
             && !pendingProgressiveIntent
-            ? inferBrasilImportsCompositeBrandAnalysisIntent(question)
+            ? completeCountryAnalysisIntent
+              ?? inferBrasilImportsCompositeBrandAnalysisIntent(question)
               ?? inferBrasilImportsEmptyResultRetryIntent(
                 question,
                 previousIntent,
@@ -9608,6 +9677,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           }
           if (tableName === "market_brasil_imports") {
             rawIntent = attachExplicitBrasilImportsCountryFilter(rawIntent, question);
+            rawIntent = attachExplicitBrasilImportsContinentFilter(rawIntent, question);
             rawIntent = repairBrasilImportsRegionAndDocEvolutionIntent(rawIntent, question);
             explicitIntentConstraints = captureBrasilImportsExplicitIntentConstraints(
               question,
@@ -9875,7 +9945,10 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         // request one. The product default is always Top 15; explicit limits
         // such as "Top 20 produtores" remain authoritative.
         if (mergedIntent.action === "ranking") {
-          mergedIntent.top_n = requestedRankingLimit(question, mergedIntent.top_n);
+          mergedIntent.top_n = requestedRankingLimit(
+            question,
+            completeCountryAnalysisIntent ? completeCountryAnalysisIntent.top_n : 15,
+          );
         }
       }
       const validation = validateMarketQueryIntent(mergedIntent, tableName, userLang);
@@ -9913,6 +9986,14 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           && isBrasilImportsRollingYearQuestion(question)
           ? { ...validation.intent, rolling_months: getBrasilImportsRollingMonths(question) ?? 12 }
           : validation.intent;
+        if (tableName === "market_brasil_imports") {
+          validatedRankingIntent = preserveBrasilImportsFollowUpRankingMetrics(
+            validatedRankingIntent,
+            previousIntent,
+            explicitIntentConstraints,
+            question,
+          );
+        }
         if (
           tableName === "market_brasil_imports"
           && isGlobalEvolutionQuestion(question)
@@ -10424,13 +10505,11 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       const dimensionResults = await Promise.all(
         temporalDimensions.map(async dimension => {
           const canShowAbsolute = canDisplayAbsoluteMetricsForScope(dimension, exactIntent.filters);
-          const rankingMetrics: Array<"value" | "volume"> = canShowAbsolute
-            ? [requestedMetric === "volume" ? "volume" : "value"]
-            : exactIntent.rank_metrics?.length
-              ? exactIntent.rank_metrics
-              : requestedMetric === "both"
-                ? ["value", "volume"]
-                : [requestedMetric];
+          const rankingMetrics: Array<"value" | "volume"> = exactIntent.rank_metrics?.length
+            ? exactIntent.rank_metrics
+            : requestedMetric === "both"
+              ? ["value", "volume"]
+              : [requestedMetric];
           const metricResults = await Promise.all(rankingMetrics.map(async rankBy => ({
             rankBy,
             result: await queryDedicatedTimeSeries(
@@ -10445,6 +10524,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
                 growth: true,
                 rank_by: rankBy,
                 top_n: exactIntent.top_n,
+                compact: temporalDimensions.length >= 5,
               },
               period,
               filtros,

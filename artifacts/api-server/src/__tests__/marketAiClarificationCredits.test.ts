@@ -123,4 +123,16 @@ describe("market-ai clarification and credit ordering", () => {
     expect(staleGuard).toBeGreaterThan(-1);
     expect(rankingInterpreter).toBeGreaterThan(staleGuard);
   });
+
+  it("preserves ranking metrics for a short dimension continuation", () => {
+    const validation = source.indexOf("preserveBrasilImportsFollowUpRankingMetrics(");
+    const assignment = source.indexOf(
+      "validatedRankingIntent = preserveBrasilImportsFollowUpRankingMetrics(",
+      validation,
+    );
+    const confirmation = source.indexOf("requiresMarketIntentConfirmation(validatedRankingIntent", assignment);
+    expect(validation).toBeGreaterThan(-1);
+    expect(assignment).toBeGreaterThan(validation);
+    expect(confirmation).toBeGreaterThan(assignment);
+  });
 });

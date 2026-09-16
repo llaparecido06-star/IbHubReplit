@@ -54,6 +54,9 @@ import {
   formatMarketEvolutionGrowthLine,
   formatTemporalDimensionResults,
   formatAnnualRankingsUnderstanding,
+  formatMarketTimeSeriesEntityName,
+  preserveBrasilImportsFollowUpRankingMetrics,
+  requestedRankingLimit,
   emptyResultMsg,
   resolveGlobalTimeSeriesMarketScope,
   buildDedicatedTimeSeriesRpcParams,
@@ -2110,6 +2113,46 @@ describe("Mode 3 — buildGlobalSystemPrompt (63-country global aggregate)", () 
     }, ["produtor"]);
     expect(answer).toBe("🔎 **Entendimento validado:** rankings anuais dos 15 maiores produtor.");
     expect(answer).not.toContain("com .");
+  });
+  it("labels missing source classifications instead of rendering a dash", () => {
+    expect(formatMarketTimeSeriesEntityName("-", "doc")).toBe("SEM DOC INFORMADO");
+    expect(formatMarketTimeSeriesEntityName(null, "regiao")).toBe("SEM REGIAO INFORMADO");
+    expect(formatMarketTimeSeriesEntityName("CHABLIS", "doc")).toBe("CHABLIS");
+  });
+  it("keeps the server-owned compact limit unless the user states another Top N", () => {
+    expect(requestedRankingLimit("Faça uma análise completa da França", 5)).toBe(5);
+    expect(requestedRankingLimit("Faça uma análise completa Top 8 produtores da França", 5)).toBe(8);
+  });
+  it.each([
+    "E por região e DOC?",
+    "E os distribuidores?",
+    "Principais rótulos?",
+  ])("preserves both ranking metrics for a short dimension continuation: %s", question => {
+    const current = {
+      action: "ranking" as const,
+      dimension: "regiao",
+      dimensions: ["regiao"],
+      filters: [{ dim: "pais_origem", val: "FRANÇA" }],
+      rank_by: "value" as const,
+      top_n: 15,
+    };
+    const previous = {
+      ...current,
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      rank_metrics: ["value", "volume"] as Array<"value" | "volume">,
+      metric: "both" as const,
+    };
+    expect(preserveBrasilImportsFollowUpRankingMetrics(
+      current,
+      previous,
+      null,
+      question,
+    )).toMatchObject({
+      rank_by: "value",
+      rank_metrics: ["value", "volume"],
+      metric: "both",
+    });
   });
   it("embeds English when lang='en'", () => assertLangInjection(buildGlobalSystemPrompt("", "en"), "en"));
   it("embeds Spanish when lang='es'", () => assertLangInjection(buildGlobalSystemPrompt("", "es"), "es"));

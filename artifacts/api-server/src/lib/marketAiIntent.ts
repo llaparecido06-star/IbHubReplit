@@ -541,6 +541,8 @@ export function captureBrasilImportsExplicitIntentConstraints(
   const protectedFilters = new Map<string, MarketIntentFilter>();
 
   if (countryFilter) protectedFilters.set("pais_origem", countryFilter);
+  const continentFilter = extractExplicitBrasilImportsContinentFilter(question);
+  if (continentFilter) protectedFilters.set("continente", continentFilter);
   const explicitColor = normalizedOutsideCommercialNames.match(/\b(tintos?|brancos?|roses?)\b/)?.[1];
   if (explicitColor) {
     protectedFilters.set("tipo", {
@@ -688,6 +690,37 @@ export function captureBrasilImportsExplicitIntentConstraints(
     mes_fim: monthTokens.length ? monthTokens[monthTokens.length - 1] : undefined,
     rolling_months: rollingMonths,
     top_n: explicitTopN,
+  };
+}
+
+export function inferBrasilImportsCompleteCountryAnalysisIntent(
+  question: string,
+): RawMarketQueryIntent | null {
+  const normalized = question.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (!/\b(?:analise|analisar|diagnostico|panorama)\s+(?:completa?|detalhada?|geral)\b/.test(normalized)) {
+    return null;
+  }
+  const countries = extractExplicitReceiptEntities(question)
+    .filter(entity => entity.dim === "pais_origem");
+  if (countries.length !== 1) return null;
+  return {
+    action: "ranking",
+    dimension: "produtor",
+    dimensions: ["produtor", "rotulo", "regiao", "doc", "tipo", "distribuidor"],
+    filters: [countries[0]],
+    rank_by: "value",
+    rank_metrics: ["value", "volume"],
+    metric: "both",
+    ano: null,
+    ano_inicio: 2024,
+    ano_fim: 2026,
+    top_n: 5,
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    follow_up: false,
+    clear_filters: true,
+    clear_period: true,
   };
 }
 
@@ -1153,6 +1186,41 @@ export function normalizeBrasilImportsContinentFilterValue(value: string): strin
     return "ASIA";
   }
   return value.trim();
+}
+
+function extractExplicitBrasilImportsContinentFilter(
+  question: string,
+): MarketIntentFilter | null {
+  const normalized = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+  const matches = [
+    { pattern: /\b(?:america do sul|america del sur|south america|amerique du sud|america del sud)\b/, val: "AS" },
+    { pattern: /\b(?:america do norte|america del norte|north america|amerique du nord|america del nord)\b/, val: "A.N." },
+    { pattern: /\b(?:europa|europe)\b/, val: "EUROPA" },
+    { pattern: /\b(?:africa|afrique)\b/, val: "AF" },
+    { pattern: /\b(?:oceania|ocenia|oceanie)\b/, val: "OCEANIA" },
+    { pattern: /\b(?:asia|asie)\b/, val: "ASIA" },
+  ].filter(candidate => candidate.pattern.test(normalized));
+  return matches.length === 1 ? { dim: "continente", val: matches[0].val } : null;
+}
+
+export function attachExplicitBrasilImportsContinentFilter(
+  intent: RawMarketQueryIntent,
+  question: string,
+): RawMarketQueryIntent {
+  const explicit = extractExplicitBrasilImportsContinentFilter(question);
+  if (!explicit) return intent;
+  return {
+    ...intent,
+    filters: [
+      ...(intent.filters ?? []).filter(filter => filter.dim !== "continente"),
+      explicit,
+    ],
+  };
 }
 
 /** A temporal phrase with no entity, dimension or metric needs prior validated scope. */

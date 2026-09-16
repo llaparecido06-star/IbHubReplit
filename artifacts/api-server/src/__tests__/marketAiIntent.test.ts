@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   applyGlobalRegionalCountryScope,
+  attachExplicitBrasilImportsContinentFilter,
   buildIntentInterpreterPrompt,
   captureBrasilImportsExplicitIntentConstraints,
   enforceBrasilImportsExplicitIntentConstraints,
@@ -12,6 +13,7 @@ import {
   enforceExportArgentinaTypeQuestionFilter,
   inferBrasilImportsChampagneRankingIntent,
   inferBrasilImportsCompositeBrandAnalysisIntent,
+  inferBrasilImportsCompleteCountryAnalysisIntent,
   inferBrasilImportsColorFollowUpIntent,
   inferBrasilImportsEntityRelationshipIntent,
   inferBrasilImportsEmptyResultRetryIntent,
@@ -74,6 +76,7 @@ import {
   applyBrasilImportsDefaultEvolutionPeriod,
   isGlobalEvolutionQuestion,
   materializeBrasilImportsTemporalExecutionIntent,
+  preserveBrasilImportsFollowUpRankingMetrics,
 } from "../routes/marketAi.js";
 
 describe("progressive market intent collection", () => {
@@ -394,6 +397,84 @@ describe("Brasil Importação current-turn scope invariants", () => {
     );
     expect(constraints.dimensions).toEqual(["rotulo", "distribuidor"]);
     expect(constraints.filters).toContainEqual({ dim: "produtor", val: "CONTRI" });
+  });
+
+  it("materializes a bounded multi-dimension plan for a complete country analysis", () => {
+    expect(inferBrasilImportsCompleteCountryAnalysisIntent(
+      "Faça uma análise completa da França nos últimos anos",
+    )).toMatchObject({
+      action: "ranking",
+      dimension: "produtor",
+      dimensions: ["produtor", "rotulo", "regiao", "doc", "tipo", "distribuidor"],
+      filters: [{ dim: "pais_origem", val: "FRANÇA" }],
+      rank_metrics: ["value", "volume"],
+      metric: "both",
+      ano_inicio: 2024,
+      ano_fim: 2026,
+      top_n: 5,
+      clear_filters: true,
+      clear_period: true,
+    });
+  });
+
+  it.each([
+    ["E os distribuidores?", "distribuidor"],
+    ["E por região e DOC?", "regiao"],
+    ["Principais rótulos?", "rotulo"],
+  ])("preserves prior value+volume through the real current-turn pipeline: %s", (question, dimension) => {
+    const previous: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: [{ dim: "pais_origem", val: "FRANÇA" }],
+      rank_by: "value",
+      rank_metrics: ["value", "volume"],
+      metric: "both",
+      ano_inicio: 2024,
+      ano_fim: 2026,
+      top_n: 15,
+    };
+    const modelIntent: RawMarketQueryIntent = {
+      action: "ranking",
+      dimension,
+      dimensions: question.includes("DOC") ? ["regiao", "doc"] : [dimension],
+      filters: [],
+      rank_by: "value",
+      top_n: 15,
+      confidence: 0.99,
+      ambiguities: [],
+      unsupported_filters: [],
+      follow_up: true,
+      clear_filters: false,
+      clear_period: false,
+    };
+    const constraints = captureBrasilImportsExplicitIntentConstraints(
+      question,
+      modelIntent,
+      previous,
+    );
+    const merged = mergeMarketQueryIntentWithPrevious(
+      modelIntent,
+      previous,
+      question,
+      "market_brasil_imports",
+    );
+    const enforced = enforceBrasilImportsExplicitIntentConstraints(merged, constraints);
+    const validation = validateMarketQueryIntent(enforced.intent, "market_brasil_imports");
+    expect(validation.status).toBe("ready");
+    if (validation.status !== "ready") return;
+    expect(preserveBrasilImportsFollowUpRankingMetrics(
+      validation.intent,
+      previous,
+      constraints,
+      question,
+    )).toMatchObject({
+      dimensions: question.includes("DOC") ? ["regiao", "doc"] : [dimension],
+      rank_metrics: ["value", "volume"],
+      metric: "both",
+      ano_inicio: 2024,
+      ano_fim: 2026,
+    });
   });
 });
 
@@ -4711,6 +4792,38 @@ describe("intent prompt and confirmation", () => {
 });
 
 describe("immutable explicit Brasil Importação constraints", () => {
+  it.each([
+    ["Quem são os maiores produtores da América do Sul?", "AS"],
+    ["Who are the biggest producers in South America?", "AS"],
+    ["¿Quiénes son los mayores productores de América del Sur?", "AS"],
+  ])("protects the explicit continent through confirmation and execution: %s", (question, continent) => {
+    const raw = attachExplicitBrasilImportsContinentFilter(
+      ranking({
+        dimension: "produtor",
+        dimensions: ["produtor"],
+        filters: [],
+      }),
+      question,
+    );
+    const constraints = captureBrasilImportsExplicitIntentConstraints(question, raw);
+    const enforced = enforceBrasilImportsExplicitIntentConstraints(
+      ranking({
+        dimension: "produtor",
+        dimensions: ["produtor"],
+        filters: [],
+      }),
+      constraints,
+    );
+    expect(enforced.conflicts).toContain("explicit_constraint_changed:filter:continente");
+    const validation = validateMarketQueryIntent(enforced.intent, "market_brasil_imports");
+    expect(validation.status).toBe("ready");
+    if (validation.status !== "ready") return;
+    expect(validation.intent.filters).toContainEqual({ dim: "continente", val: continent });
+    expect(formatIntentConfirmation(validation.intent, "pt")).toContain("continente = AS");
+    expect(buildValidatedToolArgs(validation.intent, "market_brasil_imports"))
+      .toMatchObject({ filters: [{ dim: "continente", val: continent }] });
+  });
+
   it("restores the explicit country and importer role after history or catalogs mutate them", () => {
     const question = "Quais os principais importadores da Argentina em 2024 e 2025?";
     const currentTurn = ranking({

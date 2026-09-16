@@ -7,7 +7,7 @@ Toda restrição explícita da mensagem atual deve substituir a restrição ante
 
 **Why:** Mesclar intenção de modelo com histórico em etapas diferentes permitiu respostas corretas na aparência, mas com filtros herdados, dimensões descartadas ou período persistido diferente do executado. Nomes comerciais também podem conter palavras que parecem filtros; listas de entidades precisam manter semântica OR.
 
-**How to apply:** Extraia restrições fora dos nomes comerciais, diferencie dimensão de saída de entidade usada como filtro, represente listas como alternativas e peça confirmação gratuita se qualquer requisito explícito precisar ser restaurado. Não consulte nem cobre enquanto o plano validado divergir da mensagem atual.
+**How to apply:** Extraia restrições fora dos nomes comerciais, diferencie dimensão de saída de entidade usada como filtro, represente listas como alternativas e peça confirmação gratuita se qualquer requisito explícito precisar ser restaurado. Continentes escritos na mensagem devem ser normalizados e protegidos deterministicamente antes da confirmação; não dependa do modelo para criar esse filtro. Não consulte nem cobre enquanto o plano validado divergir da mensagem atual.
 
 Uma confirmação pendente só pode ser removida depois que a consulta paga for concluída e o débito confirmado. Um envio explícito de “Confirmar e consultar” sem plano pendente deve expirar com segurança, nunca ser interpretado como uma nova consulta.
 
