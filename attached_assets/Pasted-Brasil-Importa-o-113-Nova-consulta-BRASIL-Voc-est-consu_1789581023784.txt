@@ -1,0 +1,1200 @@
+Brasil · Importação
+⚡
+113
+Nova consulta
+🧠
+BRASIL
+
+> 🔎 Você está consultando o mercado brasileiro de vinhos importados. Fonte: Ideal.BI.
+
+Filtros e Dimensões de Pesquisa:
+
+• Período (Ano e Mês) e Categoria (NCM)
+
+• Origem: Continente, País, Região e DOC
+
+• Produto: Produtor/Marca, Rótulo, Tipo (tinto, branco ou rosé) e Uva
+
+• Inteligência Comercial: Segmentação de Preço (FOB/C9L) e Distribuidor
+
+Métricas disponíveis: FOB US$, caixas equivalentes de 9 litros (C9L), garrafas, litros, preço médio US$/C9L.
+
+📅 Atualizada até: junho de 2026 (histórico desde 2024).
+
+Modelo de Pergunta objetiva:
+
+• Quais os principais distribuidores do Chile?
+
+• Quais os principais produtores da Argentina?
+
+• Como se divide a segmentação de preços de Portugal?
+
+• Quais os principais rótulos do Alentejo?
+
+• Quais as principais marcas de Chablis?
+
+• Qual o share dos principais tipos de vinho no Brasil?
+
+• Qual o portfólio do distribuidor Casa Flora?
+
+A IA está configurada para aprofundar suas análises em até 3 perguntas de acompanhamento dentro do mesmo tema. Para pesquisar um novo assunto, inicie uma nova consulta.
+
+Quais os principais países de origem por market share?
+Quais as top 10 marcas de vinho tinto?
+Como evoluiu o preço médio US$/C9L nos últimos anos?
+👍
+👎
+Por favor, mostre o Ranking de Produtores considerando Volume e Valor no período: Últimos 3 anos. Aplicar os seguintes filtros: França de Provence
+🧠
+Confira sua pesquisa antes de consultar os dados
+
+- regiao: PROVENCE
+
+- pais_origem: FRANÇA
+
+- Período: 2024–2026
+
+- Dimensões: produtor
+
+- Métricas: participação no valor FOB (%) e participação no volume C9L (%); preço médio US$/C9L quando disponível
+
+Ainda não consultei os dados nem descontei créditos. Esse entendimento está correto?
+
+Confirmar e consultar — 1 crédito
+Alterar pesquisa
+Cancelar
+👍
+👎
+Confirmar e consultar — 1 crédito
+🧠
+🔎 Entendimento validado: evolução anual de share e preço médio, com região = PROVENCE; país de origem = FRANÇA.
+
+## produtor
+
+### Participação por valor FOB
+
+Evolução anual por marca (2024–2026):
+
+2024 (preço médio geral: US$ 39.2/cx9L):
+
+Denominador do share: faturamento total (valor FOB) no recorte e período acima.
+
+• VINS BREBAN: 17.9% share, preço médio US$ 40.2/cx9L
+
+• BOUTINOT: 13.2% share, preço médio US$ 18.7/cx9L
+
+• CHATEAU D'ESCLANS: 12.3% share, preço médio US$ 94.0/cx9L
+
+• ESTANDON: 11.2% share, preço médio US$ 30.3/cx9L
+
+• FAMILLE PERRIN: 5.3% share, preço médio US$ 102.5/cx9L
+
+• CASTEL FRERES: 4.5% share, preço médio US$ 37.3/cx9L
+
+• CHATEAU MINUTY: 3.8% share, preço médio US$ 147.4/cx9L
+
+• MARRENON VIGNOBLES: 3.5% share, preço médio US$ 32.2/cx9L
+
+• CHATEAU DE BERNE: 2.6% share, preço médio US$ 58.2/cx9L
+
+• FAMILLE RAVOIRE: 2.6% share, preço médio US$ 48.4/cx9L
+
+• LES MAITRES: 2.5% share, preço médio US$ 54.3/cx9L
+
+• ROUBINE: 1.9% share, preço médio US$ 63.1/cx9L
+
+• LES GRANDS CHAIS DE FRANCE: 1.7% share, preço médio US$ 46.0/cx9L
+
+• CHATEAU PEYRASSOL: 1.5% share, preço médio US$ 45.6/cx9L
+
+• DOMAINE DU PERE GUILLOT: 1.4% share, preço médio US$ 24.2/cx9L
+
+• CHATEAU DE POURCIEUX: 1.1% share, preço médio US$ 57.1/cx9L
+
+• DOMAINE DE SAINT SER: 0.9% share, preço médio US$ 108.1/cx9L
+
+• CAVE DE CAIRANNE: 0.8% share, preço médio US$ 30.1/cx9L
+
+• DOMAINES BUNAN: 0.8% share, preço médio US$ 52.8/cx9L
+
+• FREIXENET: 0.8% share, preço médio US$ 41.7/cx9L
+
+• ROUTAS: 0.8% share, preço médio US$ 53.6/cx9L
+
+• CHATEAU SAINT MAUR: 0.8% share, preço médio US$ 114.9/cx9L
+
+• LA ROUILLERE: 0.7% share, preço médio US$ 119.4/cx9L
+
+• CHATEAUX ELIE SUMEIRE: 0.6% share, preço médio US$ 42.1/cx9L
+
+• CHATEAU SAINT HILAIRE: 0.5% share, preço médio US$ 52.8/cx9L
+
+• LES VIGNERONS DU MONT VENTOUX: 0.5% share, preço médio US$ 42.8/cx9L
+
+• CHATEAU DE ROQUEFORT: 0.5% share, preço médio US$ 104.9/cx9L
+
+• REGINE SUMEIRE SELECTIONS: 0.5% share, preço médio US$ 38.9/cx9L
+
+• DOMAINE DU GRAND CROS: 0.4% share, preço médio US$ 24.6/cx9L
+
+• JEAN BOUCHARD: 0.4% share, preço médio US$ 55.3/cx9L
+
+• DU ROY RENE: 0.4% share, preço médio US$ 36.7/cx9L
+
+• GUILLAUME E VIRGINIE: 0.4% share, preço médio US$ 45.8/cx9L
+
+• FERRY LACOMBE: 0.3% share, preço médio US$ 101.1/cx9L
+
+• CHATEAU LAFOUX: 0.3% share, preço médio US$ 66.7/cx9L
+
+• BARTON & GUESTIER: 0.3% share, preço médio US$ 66.4/cx9L
+
+• CHATEAU VAL D'ARENC: 0.3% share, preço médio US$ 41.9/cx9L
+
+• LES VINS AMEDEE: 0.3% share, preço médio US$ 32.1/cx9L
+
+• DOMAINE FOND CROZE: 0.2% share, preço médio US$ 33.8/cx9L
+
+• CHATEAU LA COSTE: 0.2% share, preço médio US$ 32.1/cx9L
+
+• VINS MARGNAT: 0.2% share, preço médio US$ 27.4/cx9L
+
+• RAMATUELLE: 0.2% share, preço médio US$ 46.1/cx9L
+
+• DOMAINE SAINT ANDRIEU: 0.1% share, preço médio US$ 76.4/cx9L
+
+• CHATEAU ASTROS: 0.1% share, preço médio US$ 17.4/cx9L
+
+• JACQUES DUNAY: 0.1% share, preço médio US$ 33.0/cx9L
+
+• CHATEAU DE CHANTEGRIVE: 0.1% share, preço médio US$ 64.9/cx9L
+
+• CAVE LES COTEAUX DU RHONE: 0.1% share, preço médio US$ 33.4/cx9L
+
+• LONGCHAMPS: 0.1% share, preço médio US$ 25.6/cx9L
+
+• SEIGNOURET FRERES: 0.0% share, preço médio US$ 53.1/cx9L
+
+• LES MESCLANCES: 0.0% share, preço médio US$ 96.3/cx9L
+
+• CHATEAU DE L'AUMERADE: 0.0% share, preço médio US$ 69.7/cx9L
+
+2025 (preço médio geral: US$ 43.7/cx9L):
+
+Denominador do share: faturamento total (valor FOB) no recorte e período acima.
+
+• VINS BREBAN: 14.4% share, preço médio US$ 45.8/cx9L
+
+• LE GOURMANDIN: 9.1% share, preço médio US$ 18.5/cx9L
+
+• DOMAINE OTT: 6.6% share, preço médio US$ 184.1/cx9L
+
+• CHATEAU D'ESCLANS: 6.2% share, preço médio US$ 87.0/cx9L
+
+• MARRENON VIGNOBLES: 5.5% share, preço médio US$ 36.3/cx9L
+
+• CHATEAU MINUTY: 5.1% share, preço médio US$ 64.0/cx9L
+
+• ESTANDON: 4.6% share, preço médio US$ 32.9/cx9L
+
+• LES MAITRES: 3.8% share, preço médio US$ 55.7/cx9L
+
+• FAMILLE PERRIN: 3.6% share, preço médio US$ 56.3/cx9L
+
+• LES GRANDS CHAIS DE FRANCE: 2.8% share, preço médio US$ 55.6/cx9L
+
+• CHATEAU DE BERNE: 2.1% share, preço médio US$ 72.4/cx9L
+
+• VINS CHEVRON VILLETTE: 2.1% share, preço médio US$ 40.9/cx9L
+
+• VIGNERONS PROPRIETES: 2.0% share, preço médio US$ 27.5/cx9L
+
+• TROPEZ: 2.0% share, preço médio US$ 43.9/cx9L
+
+• DOMAINE LES TERRES PROMISES: 1.9% share, preço médio US$ 68.0/cx9L
+
+• CASTEL FRERES: 1.9% share, preço médio US$ 34.2/cx9L
+
+• CHATEAU PEYRASSOL: 1.8% share, preço médio US$ 64.8/cx9L
+
+• MIRABEAU: 1.7% share, preço médio US$ 51.7/cx9L
+
+• LES MESCLANCES: 1.5% share, preço médio US$ 64.6/cx9L
+
+• DOMAINE DU PERE GUILLOT: 1.5% share, preço médio US$ 18.2/cx9L
+
+• MAISON BOUEY: 1.4% share, preço médio US$ 39.1/cx9L
+
+• MAISON BROTTE: 1.3% share, preço médio US$ 33.3/cx9L
+
+• DOMAINE PIERRE LABET: 1.3% share, preço médio US$ 74.9/cx9L
+
+• ADVINI: 1.2% share, preço médio US$ 23.1/cx9L
+
+• CHATEU SIMONE: 0.9% share, preço médio US$ 343.3/cx9L
+
+• LES CHAIS DU SUD: 0.9% share, preço médio US$ 37.0/cx9L
+
+• FAMILLE RAVOIRE: 0.8% share, preço médio US$ 44.1/cx9L
+
+• ROUBINE: 0.8% share, preço médio US$ 86.2/cx9L
+
+• FERRY LACOMBE: 0.7% share, preço médio US$ 59.0/cx9L
+
+• LA ROUILLERE: 0.6% share, preço médio US$ 149.3/cx9L
+
+• DOMAINE DE SAINT SER: 0.6% share, preço médio US$ 94.0/cx9L
+
+• MAISON SAINT AIX: 0.6% share, preço médio US$ 73.7/cx9L
+
+• CHATEAU DE PIBARNON: 0.6% share, preço médio US$ 289.6/cx9L
+
+• RAMATUELLE: 0.6% share, preço médio US$ 46.3/cx9L
+
+• CIBONNE: 0.5% share, preço médio US$ 139.1/cx9L
+
+• CHATEAU SAINT MAUR: 0.5% share, preço médio US$ 99.6/cx9L
+
+• M. CHAPOUTIER: 0.5% share, preço médio US$ 58.5/cx9L
+
+• CHATEAU MONTAUD: 0.4% share, preço médio US$ 57.4/cx9L
+
+• DOMAINE DU GROS NORE: 0.4% share, preço médio US$ 213.4/cx9L
+
+• REGINE SUMEIRE SELECTIONS: 0.4% share, preço médio US$ 37.3/cx9L
+
+• DOMAINE DE TRIENNES: 0.3% share, preço médio US$ 24.4/cx9L
+
+• DOMAINES BUNAN: 0.3% share, preço médio US$ 140.1/cx9L
+
+• DOMAINE LA SUFFENE: 0.3% share, preço médio US$ 49.5/cx9L
+
+• CHATEAU DE L'AUMERADE: 0.3% share, preço médio US$ 96.4/cx9L
+
+• CHATEAU LA COSTE: 0.3% share, preço médio US$ 38.0/cx9L
+
+• LES VIGNOBLES DE LA SEOUVE: 0.3% share, preço médio US$ 96.9/cx9L
+
+• CHATEAU DE JASSON: 0.2% share, preço médio US$ 76.5/cx9L
+
+• CHATEAU VAL D'ARENC: 0.2% share, preço médio US$ 45.6/cx9L
+
+• CAVE DU LUBERON: 0.2% share, preço médio US$ 34.9/cx9L
+
+• MAISON DENUZIERE: 0.2% share, preço médio US$ 47.6/cx9L
+
+2026 (até Jun; parcial) (preço médio geral: US$ 53.0/cx9L):
+
+Denominador do share: faturamento total (valor FOB) no recorte e período acima.
+
+• VINS BREBAN: 21.5% share, preço médio US$ 46.0/cx9L
+
+• CHATEAU D'ESCLANS: 18.9% share, preço médio US$ 75.4/cx9L
+
+• CHATEAU MINUTY: 16.8% share, preço médio US$ 56.1/cx9L
+
+• FAMILLE PERRIN: 7.9% share, preço médio US$ 114.9/cx9L
+
+• ESTANDON: 4.8% share, preço médio US$ 34.2/cx9L
+
+• DOMAINE DU PERE GUILLOT: 3.9% share, preço médio US$ 21.9/cx9L
+
+• CHATEAU PEYRASSOL: 3.7% share, preço médio US$ 49.0/cx9L
+
+• ROUBINE: 2.6% share, preço médio US$ 76.3/cx9L
+
+• LA SANGLIERE: 2.5% share, preço médio US$ 44.3/cx9L
+
+• LES FLEURS DE SAISON: 2.4% share, preço médio US$ 31.4/cx9L
+
+• DOMAINE DE SAINT SER: 2.3% share, preço médio US$ 91.5/cx9L
+
+• LES GRANDS CHAIS DE FRANCE: 2.2% share, preço médio US$ 74.4/cx9L
+
+• CIBONNE: 1.9% share, preço médio US$ 179.2/cx9L
+
+• DOMAINE DE LA CROIX EXPLOITATION: 1.2% share, preço médio US$ 82.9/cx9L
+
+• CHATEAU ASTROS: 0.9% share, preço médio US$ 24.1/cx9L
+
+• CHATEAU DE POURCIEUX: 0.9% share, preço médio US$ 57.2/cx9L
+
+• WINES TREE: 0.9% share, preço médio US$ 67.2/cx9L
+
+• CHATEAU ROUBINE: 0.6% share, preço médio US$ 112.7/cx9L
+
+• REGINE SUMEIRE SELECTIONS: 0.5% share, preço médio US$ 42.1/cx9L
+
+• CHATEAU LA COSTE: 0.5% share, preço médio US$ 34.7/cx9L
+
+• VIGNOBLES VELLAS: 0.4% share, preço médio US$ 69.6/cx9L
+
+• CASTEL FRERES: 0.4% share, preço médio US$ 65.2/cx9L
+
+• LES MAITRES: 0.3% share, preço médio US$ 38.7/cx9L
+
+• LES JARDINS D EDINA: 0.3% share, preço médio US$ 90.7/cx9L
+
+• CHATEAU ANGUEIROUN: 0.3% share, preço médio US$ 42.5/cx9L
+
+• BARTON & GUESTIER: 0.2% share, preço médio US$ 74.4/cx9L
+
+• BERNARD VIGUIER DOMAINE DE MAYOL: 0.2% share, preço médio US$ 36.4/cx9L
+
+• CHATEAU MENTONE: 0.2% share, preço médio US$ 51.2/cx9L
+
+• CHATEAU SAINT HILAIRE: 0.2% share, preço médio US$ 56.9/cx9L
+
+• DOMAINE SAINT ANDRIEU: 0.2% share, preço médio US$ 79.7/cx9L
+
+• EXPERT CLUB: 0.2% share, preço médio US$ 43.7/cx9L
+
+• VINS MARGNAT: 0.1% share, preço médio US$ 18.8/cx9L
+
+• VIGNOBLES BONFILS: 0.1% share, preço médio US$ 59.0/cx9L
+
+• CHATEAU GAIROIRD: 0.1% share, preço médio US$ 56.6/cx9L
+
+• CHATEAU DE SAINT MARTIN: 0.1% share, preço médio US$ 49.5/cx9L
+
+• UNION DES VIGNERONS DES COTES RHONE: 0.0% share, preço médio US$ 169.9/cx9L
+
+Base comparável para 2025 × 2026 (mesmos meses):
+
+2025 (até Jun; parcial) (preço médio geral: US$ 55.5/cx9L):
+
+Denominador do share: faturamento total (valor FOB) no recorte e período acima.
+
+• DOMAINE OTT: 17.5% share, preço médio US$ 183.0/cx9L
+
+• VINS BREBAN: 14.1% share, preço médio US$ 53.9/cx9L
+
+• CHATEAU D'ESCLANS: 6.8% share, preço médio US$ 103.9/cx9L
+
+• CHATEAU DE BERNE: 5.8% share, preço médio US$ 72.4/cx9L
+
+• VINS CHEVRON VILLETTE: 5.6% share, preço médio US$ 40.9/cx9L
+
+• CHATEAU MINUTY: 4.6% share, preço médio US$ 63.1/cx9L
+
+• ESTANDON: 4.1% share, preço médio US$ 29.2/cx9L
+
+• MAISON BROTTE: 3.5% share, preço médio US$ 33.3/cx9L
+
+• ADVINI: 3.3% share, preço médio US$ 23.1/cx9L
+
+• LES MAITRES: 2.9% share, preço médio US$ 49.9/cx9L
+
+• TROPEZ: 2.6% share, preço médio US$ 42.9/cx9L
+
+• CHATEU SIMONE: 2.5% share, preço médio US$ 343.3/cx9L
+
+• CHATEAU PEYRASSOL: 2.3% share, preço médio US$ 70.2/cx9L
+
+• MAISON BOUEY: 2.0% share, preço médio US$ 38.7/cx9L
+
+• DOMAINE LES TERRES PROMISES: 1.9% share, preço médio US$ 58.6/cx9L
+
+• DOMAINE DU PERE GUILLOT: 1.9% share, preço médio US$ 26.0/cx9L
+
+• MARRENON VIGNOBLES: 1.9% share, preço médio US$ 29.2/cx9L
+
+• DOMAINE DE SAINT SER: 1.7% share, preço médio US$ 94.0/cx9L
+
+• CASTEL FRERES: 1.7% share, preço médio US$ 28.5/cx9L
+
+• RAMATUELLE: 1.5% share, preço médio US$ 46.3/cx9L
+
+• CIBONNE: 1.4% share, preço médio US$ 139.1/cx9L
+
+• M. CHAPOUTIER: 1.3% share, preço médio US$ 58.5/cx9L
+
+• FAMILLE RAVOIRE: 1.2% share, preço médio US$ 44.3/cx9L
+
+• DOMAINE DU GROS NORE: 1.1% share, preço médio US$ 213.4/cx9L
+
+• DOMAINE LA SUFFENE: 0.9% share, preço médio US$ 49.5/cx9L
+
+• ROUBINE: 0.7% share, preço médio US$ 68.4/cx9L
+
+• LES GRANDS CHAIS DE FRANCE: 0.7% share, preço médio US$ 64.0/cx9L
+
+• MAISON DENUZIERE: 0.6% share, preço médio US$ 47.6/cx9L
+
+• DOMAINE DES ASPRAS: 0.5% share, preço médio US$ 68.5/cx9L
+
+• CHATEAU SAINT HILAIRE: 0.4% share, preço médio US$ 69.9/cx9L
+
+• REGINE SUMEIRE SELECTIONS: 0.4% share, preço médio US$ 32.7/cx9L
+
+• CHATEAU DE JASSON: 0.3% share, preço médio US$ 63.7/cx9L
+
+• SEIGNOURET FRERES: 0.3% share, preço médio US$ 56.6/cx9L
+
+• RESERVE SAINT DOMINIQUE: 0.3% share, preço médio US$ 43.8/cx9L
+
+• CHATEAU L'ISLE: 0.3% share, preço médio US$ 142.2/cx9L
+
+• CHATEAU LA COSTE: 0.3% share, preço médio US$ 36.3/cx9L
+
+• PURE PROVENCE: 0.2% share, preço médio US$ 12.7/cx9L
+
+• VINS MARGNAT: 0.2% share, preço médio US$ 16.6/cx9L
+
+• DOMAINE DE LA CROIX EXPLOITATION: 0.2% share, preço médio US$ 28.3/cx9L
+
+• DOMAINE SAINT ANDRIEU: 0.2% share, preço médio US$ 80.4/cx9L
+
+• CHATEAU ANGUEIROUN: 0.1% share, preço médio US$ 383.4/cx9L
+
+• DOMAINE DE MAYOL: 0.1% share, preço médio US$ 378.2/cx9L
+
+• EXPERT CLUB: 0.1% share, preço médio US$ 46.3/cx9L
+
+• CHATEAU MONT REDON: 0.0% share, preço médio US$ 70.8/cx9L
+
+• TAMARY: 0.0% share, preço médio US$ 73.0/cx9L
+
+2026 (até Jun; parcial) (preço médio geral: US$ 53.0/cx9L):
+
+Denominador do share: faturamento total (valor FOB) no recorte e período acima.
+
+• VINS BREBAN: 21.5% share, preço médio US$ 46.0/cx9L
+
+• CHATEAU D'ESCLANS: 18.9% share, preço médio US$ 75.4/cx9L
+
+• CHATEAU MINUTY: 16.8% share, preço médio US$ 56.1/cx9L
+
+• FAMILLE PERRIN: 7.9% share, preço médio US$ 114.9/cx9L
+
+• ESTANDON: 4.8% share, preço médio US$ 34.2/cx9L
+
+• DOMAINE DU PERE GUILLOT: 3.9% share, preço médio US$ 21.9/cx9L
+
+• CHATEAU PEYRASSOL: 3.7% share, preço médio US$ 49.0/cx9L
+
+• ROUBINE: 2.6% share, preço médio US$ 76.3/cx9L
+
+• LA SANGLIERE: 2.5% share, preço médio US$ 44.3/cx9L
+
+• LES FLEURS DE SAISON: 2.4% share, preço médio US$ 31.4/cx9L
+
+• DOMAINE DE SAINT SER: 2.3% share, preço médio US$ 91.5/cx9L
+
+• LES GRANDS CHAIS DE FRANCE: 2.2% share, preço médio US$ 74.4/cx9L
+
+• CIBONNE: 1.9% share, preço médio US$ 179.2/cx9L
+
+• DOMAINE DE LA CROIX EXPLOITATION: 1.2% share, preço médio US$ 82.9/cx9L
+
+• CHATEAU ASTROS: 0.9% share, preço médio US$ 24.1/cx9L
+
+• CHATEAU DE POURCIEUX: 0.9% share, preço médio US$ 57.2/cx9L
+
+• WINES TREE: 0.9% share, preço médio US$ 67.2/cx9L
+
+• CHATEAU ROUBINE: 0.6% share, preço médio US$ 112.7/cx9L
+
+• REGINE SUMEIRE SELECTIONS: 0.5% share, preço médio US$ 42.1/cx9L
+
+• CHATEAU LA COSTE: 0.5% share, preço médio US$ 34.7/cx9L
+
+• VIGNOBLES VELLAS: 0.4% share, preço médio US$ 69.6/cx9L
+
+• CASTEL FRERES: 0.4% share, preço médio US$ 65.2/cx9L
+
+• LES MAITRES: 0.3% share, preço médio US$ 38.7/cx9L
+
+• LES JARDINS D EDINA: 0.3% share, preço médio US$ 90.7/cx9L
+
+• CHATEAU ANGUEIROUN: 0.3% share, preço médio US$ 42.5/cx9L
+
+• BARTON & GUESTIER: 0.2% share, preço médio US$ 74.4/cx9L
+
+• BERNARD VIGUIER DOMAINE DE MAYOL: 0.2% share, preço médio US$ 36.4/cx9L
+
+• CHATEAU MENTONE: 0.2% share, preço médio US$ 51.2/cx9L
+
+• CHATEAU SAINT HILAIRE: 0.2% share, preço médio US$ 56.9/cx9L
+
+• DOMAINE SAINT ANDRIEU: 0.2% share, preço médio US$ 79.7/cx9L
+
+• EXPERT CLUB: 0.2% share, preço médio US$ 43.7/cx9L
+
+• VINS MARGNAT: 0.1% share, preço médio US$ 18.8/cx9L
+
+• VIGNOBLES BONFILS: 0.1% share, preço médio US$ 59.0/cx9L
+
+• CHATEAU GAIROIRD: 0.1% share, preço médio US$ 56.6/cx9L
+
+• CHATEAU DE SAINT MARTIN: 0.1% share, preço médio US$ 49.5/cx9L
+
+• UNION DES VIGNERONS DES COTES RHONE: 0.0% share, preço médio US$ 169.9/cx9L
+
+Variação de market share entre os principais marca:
+
+• 2025 vs. 2024: ganhos: MARRENON VIGNOBLES +2.0 p.p., LES MESCLANCES +1.5 p.p., CHATEAU MINUTY +1.3 p.p.; perdas: ESTANDON -6.6 p.p., CHATEAU D'ESCLANS -6.1 p.p., VINS BREBAN -3.5 p.p.
+
+• 2026 vs. 2025 (jan–Jun): ganhos: CHATEAU MINUTY +12.2 p.p., CHATEAU D'ESCLANS +12.1 p.p., VINS BREBAN +7.4 p.p.; perdas: LES MAITRES -2.6 p.p., CASTEL FRERES -1.3 p.p., CHATEAU SAINT HILAIRE -0.2 p.p.
+
+Detalhamento por marca — share e preço:
+
+• 2025 vs. 2024:
+
+• VINS BREBAN: share 14.4% do valor FOB (-3.5 p.p.); preço médio +13.9%.
+
+• CHATEAU D'ESCLANS: share 6.2% do valor FOB (-6.1 p.p.); preço médio -7.4%.
+
+• MARRENON VIGNOBLES: share 5.5% do valor FOB (+2.0 p.p.); preço médio +12.7%.
+
+• CHATEAU MINUTY: share 5.1% do valor FOB (+1.3 p.p.); preço médio -56.6%.
+
+• ESTANDON: share 4.6% do valor FOB (-6.6 p.p.); preço médio +8.6%.
+
+• LES MAITRES: share 3.8% do valor FOB (+1.3 p.p.); preço médio +2.6%.
+
+• FAMILLE PERRIN: share 3.6% do valor FOB (-1.7 p.p.); preço médio -45.1%.
+
+• LES GRANDS CHAIS DE FRANCE: share 2.8% do valor FOB (+1.1 p.p.); preço médio +20.9%.
+
+• CHATEAU DE BERNE: share 2.1% do valor FOB (-0.5 p.p.); preço médio +24.4%.
+
+• CASTEL FRERES: share 1.9% do valor FOB (-2.6 p.p.); preço médio -8.3%.
+
+• CHATEAU PEYRASSOL: share 1.8% do valor FOB (+0.3 p.p.); preço médio +42.1%.
+
+• LES MESCLANCES: share 1.5% do valor FOB (+1.5 p.p.); preço médio -32.9%.
+
+• DOMAINE DU PERE GUILLOT: share 1.5% do valor FOB (+0.1 p.p.); preço médio -24.8%.
+
+• FAMILLE RAVOIRE: share 0.8% do valor FOB (-1.8 p.p.); preço médio -8.9%.
+
+• ROUBINE: share 0.8% do valor FOB (-1.1 p.p.); preço médio +36.6%.
+
+• FERRY LACOMBE: share 0.7% do valor FOB (+0.4 p.p.); preço médio -41.6%.
+
+• LA ROUILLERE: share 0.6% do valor FOB (-0.1 p.p.); preço médio +25.0%.
+
+• DOMAINE DE SAINT SER: share 0.6% do valor FOB (-0.3 p.p.); preço médio -13.0%.
+
+• RAMATUELLE: share 0.6% do valor FOB (+0.4 p.p.); preço médio +0.4%.
+
+• CHATEAU SAINT MAUR: share 0.5% do valor FOB (-0.3 p.p.); preço médio -13.3%.
+
+• REGINE SUMEIRE SELECTIONS: share 0.4% do valor FOB (-0.1 p.p.); preço médio -4.1%.
+
+• DOMAINES BUNAN: share 0.3% do valor FOB (-0.5 p.p.); preço médio +165.3%.
+
+• CHATEAU DE L'AUMERADE: share 0.3% do valor FOB (+0.3 p.p.); preço médio +38.3%.
+
+• CHATEAU LA COSTE: share 0.3% do valor FOB (+0.1 p.p.); preço médio +18.4%.
+
+• CHATEAU VAL D'ARENC: share 0.2% do valor FOB (-0.1 p.p.); preço médio +8.8%.
+
+• 2026 vs. 2025 (jan–Jun):
+
+• VINS BREBAN: share 21.5% do valor FOB (+7.4 p.p.); preço médio -14.7%.
+
+• CHATEAU D'ESCLANS: share 18.9% do valor FOB (+12.1 p.p.); preço médio -27.4%.
+
+• CHATEAU MINUTY: share 16.8% do valor FOB (+12.2 p.p.); preço médio -11.1%.
+
+• ESTANDON: share 4.8% do valor FOB (+0.7 p.p.); preço médio +17.1%.
+
+• DOMAINE DU PERE GUILLOT: share 3.9% do valor FOB (+2.0 p.p.); preço médio -15.8%.
+
+• CHATEAU PEYRASSOL: share 3.7% do valor FOB (+1.4 p.p.); preço médio -30.2%.
+
+• ROUBINE: share 2.6% do valor FOB (+1.9 p.p.); preço médio +11.5%.
+
+• DOMAINE DE SAINT SER: share 2.3% do valor FOB (+0.6 p.p.); preço médio -2.7%.
+
+• LES GRANDS CHAIS DE FRANCE: share 2.2% do valor FOB (+1.5 p.p.); preço médio +16.3%.
+
+• CIBONNE: share 1.9% do valor FOB (+0.5 p.p.); preço médio +28.8%.
+
+• DOMAINE DE LA CROIX EXPLOITATION: share 1.2% do valor FOB (+1.0 p.p.); preço médio +192.9%.
+
+• REGINE SUMEIRE SELECTIONS: share 0.5% do valor FOB (+0.1 p.p.); preço médio +28.7%.
+
+• CHATEAU LA COSTE: share 0.5% do valor FOB (+0.2 p.p.); preço médio -4.4%.
+
+• CASTEL FRERES: share 0.4% do valor FOB (-1.3 p.p.); preço médio +128.8%.
+
+• LES MAITRES: share 0.3% do valor FOB (-2.6 p.p.); preço médio -22.4%.
+
+• CHATEAU ANGUEIROUN: share 0.3% do valor FOB (+0.2 p.p.); preço médio -88.9%.
+
+• CHATEAU SAINT HILAIRE: share 0.2% do valor FOB (-0.2 p.p.); preço médio -18.6%.
+
+• DOMAINE SAINT ANDRIEU: share 0.2% do valor FOB (+0.0 p.p.); preço médio -0.9%.
+
+• EXPERT CLUB: share 0.2% do valor FOB (+0.1 p.p.); preço médio -5.6%.
+
+• VINS MARGNAT: share 0.1% do valor FOB (-0.1 p.p.); preço médio +13.3%.
+
+(⚠️ Recorte filtrado por regiao="PROVENCE", pais_origem="FRANCA" — os share% são relativos a esse recorte, não ao mercado total.)
+
+### Participação por volume C9L
+
+Evolução anual por marca (2024–2026):
+
+2024 (preço médio geral: US$ 39.2/cx9L):
+
+Denominador do share: volume total (C9L) no recorte e período acima.
+
+• BOUTINOT: 27.7% share, preço médio US$ 18.7/cx9L
+
+• VINS BREBAN: 17.5% share, preço médio US$ 40.2/cx9L
+
+• ESTANDON: 14.6% share, preço médio US$ 30.3/cx9L
+
+• CHATEAU D'ESCLANS: 5.1% share, preço médio US$ 94.0/cx9L
+
+• CASTEL FRERES: 4.7% share, preço médio US$ 37.3/cx9L
+
+• MARRENON VIGNOBLES: 4.2% share, preço médio US$ 32.2/cx9L
+
+• DOMAINE DU PERE GUILLOT: 2.3% share, preço médio US$ 24.2/cx9L
+
+• FAMILLE RAVOIRE: 2.1% share, preço médio US$ 48.4/cx9L
+
+• FAMILLE PERRIN: 2.0% share, preço médio US$ 102.5/cx9L
+
+• LES MAITRES: 1.8% share, preço médio US$ 54.3/cx9L
+
+• CHATEAU DE BERNE: 1.8% share, preço médio US$ 58.2/cx9L
+
+• LES GRANDS CHAIS DE FRANCE: 1.4% share, preço médio US$ 46.0/cx9L
+
+• CHATEAU PEYRASSOL: 1.3% share, preço médio US$ 45.6/cx9L
+
+• ROUBINE: 1.2% share, preço médio US$ 63.1/cx9L
+
+• CAVE DE CAIRANNE: 1.1% share, preço médio US$ 30.1/cx9L
+
+• CHATEAU MINUTY: 1.0% share, preço médio US$ 147.4/cx9L
+
+• CHATEAU DE POURCIEUX: 0.8% share, preço médio US$ 57.1/cx9L
+
+• FREIXENET: 0.8% share, preço médio US$ 41.7/cx9L
+
+• DOMAINES BUNAN: 0.6% share, preço médio US$ 52.8/cx9L
+
+• CHATEAUX ELIE SUMEIRE: 0.6% share, preço médio US$ 42.1/cx9L
+
+• DOMAINE DU GRAND CROS: 0.6% share, preço médio US$ 24.6/cx9L
+
+• ROUTAS: 0.6% share, preço médio US$ 53.6/cx9L
+
+• REGINE SUMEIRE SELECTIONS: 0.5% share, preço médio US$ 38.9/cx9L
+
+• LES VIGNERONS DU MONT VENTOUX: 0.5% share, preço médio US$ 42.8/cx9L
+
+• CHATEAU SAINT HILAIRE: 0.4% share, preço médio US$ 52.8/cx9L
+
+• DU ROY RENE: 0.4% share, preço médio US$ 36.7/cx9L
+
+• DOMAINE DE SAINT SER: 0.3% share, preço médio US$ 108.1/cx9L
+
+• LES VINS AMEDEE: 0.3% share, preço médio US$ 32.1/cx9L
+
+• GUILLAUME E VIRGINIE: 0.3% share, preço médio US$ 45.8/cx9L
+
+• VINS MARGNAT: 0.3% share, preço médio US$ 27.4/cx9L
+
+• DOMAINE FOND CROZE: 0.3% share, preço médio US$ 33.8/cx9L
+
+• CHATEAU LA COSTE: 0.3% share, preço médio US$ 32.1/cx9L
+
+• CHATEAU SAINT MAUR: 0.3% share, preço médio US$ 114.9/cx9L
+
+• CHATEAU ASTROS: 0.3% share, preço médio US$ 17.4/cx9L
+
+• CHATEAU VAL D'ARENC: 0.3% share, preço médio US$ 41.9/cx9L
+
+• JEAN BOUCHARD: 0.3% share, preço médio US$ 55.3/cx9L
+
+• LA ROUILLERE: 0.2% share, preço médio US$ 119.4/cx9L
+
+• CHATEAU DE ROQUEFORT: 0.2% share, preço médio US$ 104.9/cx9L
+
+• CHATEAU LAFOUX: 0.2% share, preço médio US$ 66.7/cx9L
+
+• BARTON & GUESTIER: 0.2% share, preço médio US$ 66.4/cx9L
+
+• RAMATUELLE: 0.1% share, preço médio US$ 46.1/cx9L
+
+• JACQUES DUNAY: 0.1% share, preço médio US$ 33.0/cx9L
+
+• FERRY LACOMBE: 0.1% share, preço médio US$ 101.1/cx9L
+
+• LONGCHAMPS: 0.1% share, preço médio US$ 25.6/cx9L
+
+• CAVE LES COTEAUX DU RHONE: 0.1% share, preço médio US$ 33.4/cx9L
+
+• DOMAINE SAINT ANDRIEU: 0.1% share, preço médio US$ 76.4/cx9L
+
+• CHATEAU DE CHANTEGRIVE: 0.1% share, preço médio US$ 64.9/cx9L
+
+• SEIGNOURET FRERES: 0.0% share, preço médio US$ 53.1/cx9L
+
+• CHATEAU DE L'AUMERADE: 0.0% share, preço médio US$ 69.7/cx9L
+
+• LES MESCLANCES: 0.0% share, preço médio US$ 96.3/cx9L
+
+2025 (preço médio geral: US$ 43.7/cx9L):
+
+Denominador do share: volume total (C9L) no recorte e período acima.
+
+• LE GOURMANDIN: 21.5% share, preço médio US$ 18.5/cx9L
+
+• VINS BREBAN: 13.7% share, preço médio US$ 45.8/cx9L
+
+• MARRENON VIGNOBLES: 6.6% share, preço médio US$ 36.3/cx9L
+
+• ESTANDON: 6.2% share, preço médio US$ 32.9/cx9L
+
+• DOMAINE DU PERE GUILLOT: 3.5% share, preço médio US$ 18.2/cx9L
+
+• CHATEAU MINUTY: 3.5% share, preço médio US$ 64.0/cx9L
+
+• VIGNERONS PROPRIETES: 3.2% share, preço médio US$ 27.5/cx9L
+
+• CHATEAU D'ESCLANS: 3.1% share, preço médio US$ 87.0/cx9L
+
+• LES MAITRES: 3.0% share, preço médio US$ 55.7/cx9L
+
+• FAMILLE PERRIN: 2.8% share, preço médio US$ 56.3/cx9L
+
+• CASTEL FRERES: 2.4% share, preço médio US$ 34.2/cx9L
+
+• ADVINI: 2.3% share, preço médio US$ 23.1/cx9L
+
+• LES GRANDS CHAIS DE FRANCE: 2.2% share, preço médio US$ 55.6/cx9L
+
+• VINS CHEVRON VILLETTE: 2.2% share, preço médio US$ 40.9/cx9L
+
+• TROPEZ: 2.0% share, preço médio US$ 43.9/cx9L
+
+• MAISON BROTTE: 1.7% share, preço médio US$ 33.3/cx9L
+
+• DOMAINE OTT: 1.6% share, preço médio US$ 184.1/cx9L
+
+• MAISON BOUEY: 1.6% share, preço médio US$ 39.1/cx9L
+
+• MIRABEAU: 1.5% share, preço médio US$ 51.7/cx9L
+
+• CHATEAU DE BERNE: 1.3% share, preço médio US$ 72.4/cx9L
+
+• CHATEAU PEYRASSOL: 1.2% share, preço médio US$ 64.8/cx9L
+
+• DOMAINE LES TERRES PROMISES: 1.2% share, preço médio US$ 68.0/cx9L
+
+• LES CHAIS DU SUD: 1.1% share, preço médio US$ 37.0/cx9L
+
+• LES MESCLANCES: 1.0% share, preço médio US$ 64.6/cx9L
+
+• FAMILLE RAVOIRE: 0.8% share, preço médio US$ 44.1/cx9L
+
+• DOMAINE PIERRE LABET: 0.7% share, preço médio US$ 74.9/cx9L
+
+• DOMAINE DE TRIENNES: 0.6% share, preço médio US$ 24.4/cx9L
+
+• FERRY LACOMBE: 0.5% share, preço médio US$ 59.0/cx9L
+
+• RAMATUELLE: 0.5% share, preço médio US$ 46.3/cx9L
+
+• REGINE SUMEIRE SELECTIONS: 0.4% share, preço médio US$ 37.3/cx9L
+
+• ROUBINE: 0.4% share, preço médio US$ 86.2/cx9L
+
+• M. CHAPOUTIER: 0.4% share, preço médio US$ 58.5/cx9L
+
+• MAISON SAINT AIX: 0.4% share, preço médio US$ 73.7/cx9L
+
+• PURE PROVENCE: 0.3% share, preço médio US$ 12.7/cx9L
+
+• CHATEAU MONTAUD: 0.3% share, preço médio US$ 57.4/cx9L
+
+• CHATEAU LA COSTE: 0.3% share, preço médio US$ 38.0/cx9L
+
+• DOMAINE DE SAINT SER: 0.3% share, preço médio US$ 94.0/cx9L
+
+• DOMAINE LA SUFFENE: 0.3% share, preço médio US$ 49.5/cx9L
+
+• CAVE DU LUBERON: 0.3% share, preço médio US$ 34.9/cx9L
+
+• VINS MARGNAT: 0.2% share, preço médio US$ 16.6/cx9L
+
+• CHATEAU SAINT MAUR: 0.2% share, preço médio US$ 99.6/cx9L
+
+• CHATEAU VAL D'ARENC: 0.2% share, preço médio US$ 45.6/cx9L
+
+• MAISON DENUZIERE: 0.2% share, preço médio US$ 47.6/cx9L
+
+• LA ROUILLERE: 0.2% share, preço médio US$ 149.3/cx9L
+
+• CIBONNE: 0.2% share, preço médio US$ 139.1/cx9L
+
+• CHATEAU DE JASSON: 0.1% share, preço médio US$ 76.5/cx9L
+
+• CHATEAU DE L'AUMERADE: 0.1% share, preço médio US$ 96.4/cx9L
+
+• CHATEU SIMONE: 0.1% share, preço médio US$ 343.3/cx9L
+
+• LES VIGNOBLES DE LA SEOUVE: 0.1% share, preço médio US$ 96.9/cx9L
+
+• DOMAINE DE LA CROIX EXPLOITATION: 0.1% share, preço médio US$ 28.3/cx9L
+
+2026 (até Jun; parcial) (preço médio geral: US$ 53.0/cx9L):
+
+Denominador do share: volume total (C9L) no recorte e período acima.
+
+• VINS BREBAN: 24.7% share, preço médio US$ 46.0/cx9L
+
+• CHATEAU MINUTY: 15.9% share, preço médio US$ 56.1/cx9L
+
+• CHATEAU D'ESCLANS: 13.3% share, preço médio US$ 75.4/cx9L
+
+• DOMAINE DU PERE GUILLOT: 9.5% share, preço médio US$ 21.9/cx9L
+
+• ESTANDON: 7.5% share, preço médio US$ 34.2/cx9L
+
+• LES FLEURS DE SAISON: 4.1% share, preço médio US$ 31.4/cx9L
+
+• CHATEAU PEYRASSOL: 3.9% share, preço médio US$ 49.0/cx9L
+
+• FAMILLE PERRIN: 3.6% share, preço médio US$ 114.9/cx9L
+
+• LA SANGLIERE: 2.9% share, preço médio US$ 44.3/cx9L
+
+• CHATEAU ASTROS: 2.0% share, preço médio US$ 24.1/cx9L
+
+• ROUBINE: 1.8% share, preço médio US$ 76.3/cx9L
+
+• LES GRANDS CHAIS DE FRANCE: 1.6% share, preço médio US$ 74.4/cx9L
+
+• DOMAINE DE SAINT SER: 1.4% share, preço médio US$ 91.5/cx9L
+
+• CHATEAU DE POURCIEUX: 0.8% share, preço médio US$ 57.2/cx9L
+
+• CHATEAU LA COSTE: 0.7% share, preço médio US$ 34.7/cx9L
+
+• DOMAINE DE LA CROIX EXPLOITATION: 0.7% share, preço médio US$ 82.9/cx9L
+
+• WINES TREE: 0.7% share, preço médio US$ 67.2/cx9L
+
+• REGINE SUMEIRE SELECTIONS: 0.7% share, preço médio US$ 42.1/cx9L
+
+• CIBONNE: 0.6% share, preço médio US$ 179.2/cx9L
+
+• LES MAITRES: 0.4% share, preço médio US$ 38.7/cx9L
+
+• VINS MARGNAT: 0.4% share, preço médio US$ 18.8/cx9L
+
+• CHATEAU ANGUEIROUN: 0.3% share, preço médio US$ 42.5/cx9L
+
+• BERNARD VIGUIER DOMAINE DE MAYOL: 0.3% share, preço médio US$ 36.4/cx9L
+
+• CASTEL FRERES: 0.3% share, preço médio US$ 65.2/cx9L
+
+• VIGNOBLES VELLAS: 0.3% share, preço médio US$ 69.6/cx9L
+
+• CHATEAU ROUBINE: 0.3% share, preço médio US$ 112.7/cx9L
+
+• EXPERT CLUB: 0.2% share, preço médio US$ 43.7/cx9L
+
+• CHATEAU MENTONE: 0.2% share, preço médio US$ 51.2/cx9L
+
+• BARTON & GUESTIER: 0.2% share, preço médio US$ 74.4/cx9L
+
+• LES JARDINS D EDINA: 0.2% share, preço médio US$ 90.7/cx9L
+
+• CHATEAU SAINT HILAIRE: 0.2% share, preço médio US$ 56.9/cx9L
+
+• DOMAINE SAINT ANDRIEU: 0.1% share, preço médio US$ 79.7/cx9L
+
+• VIGNOBLES BONFILS: 0.1% share, preço médio US$ 59.0/cx9L
+
+• CHATEAU GAIROIRD: 0.1% share, preço médio US$ 56.6/cx9L
+
+• CHATEAU DE SAINT MARTIN: 0.1% share, preço médio US$ 49.5/cx9L
+
+• UNION DES VIGNERONS DES COTES RHONE: 0.0% share, preço médio US$ 169.9/cx9L
+
+Base comparável para 2025 × 2026 (mesmos meses):
+
+2025 (até Jun; parcial) (preço médio geral: US$ 55.5/cx9L):
+
+Denominador do share: volume total (C9L) no recorte e período acima.
+
+• VINS BREBAN: 14.5% share, preço médio US$ 53.9/cx9L
+
+• ADVINI: 7.9% share, preço médio US$ 23.1/cx9L
+
+• ESTANDON: 7.7% share, preço médio US$ 29.2/cx9L
+
+• VINS CHEVRON VILLETTE: 7.6% share, preço médio US$ 40.9/cx9L
+
+• MAISON BROTTE: 5.8% share, preço médio US$ 33.3/cx9L
+
+• DOMAINE OTT: 5.3% share, preço médio US$ 183.0/cx9L
+
+• CHATEAU DE BERNE: 4.4% share, preço médio US$ 72.4/cx9L
+
+• CHATEAU MINUTY: 4.1% share, preço médio US$ 63.1/cx9L
+
+• DOMAINE DU PERE GUILLOT: 4.1% share, preço médio US$ 26.0/cx9L
+
+• CHATEAU D'ESCLANS: 3.6% share, preço médio US$ 103.9/cx9L
+
+• MARRENON VIGNOBLES: 3.6% share, preço médio US$ 29.2/cx9L
+
+• TROPEZ: 3.3% share, preço médio US$ 42.9/cx9L
+
+• LES MAITRES: 3.3% share, preço médio US$ 49.9/cx9L
+
+• CASTEL FRERES: 3.2% share, preço médio US$ 28.5/cx9L
+
+• MAISON BOUEY: 2.9% share, preço médio US$ 38.7/cx9L
+
+• DOMAINE LES TERRES PROMISES: 1.8% share, preço médio US$ 58.6/cx9L
+
+• RAMATUELLE: 1.8% share, preço médio US$ 46.3/cx9L
+
+• CHATEAU PEYRASSOL: 1.8% share, preço médio US$ 70.2/cx9L
+
+• FAMILLE RAVOIRE: 1.4% share, preço médio US$ 44.3/cx9L
+
+• M. CHAPOUTIER: 1.2% share, preço médio US$ 58.5/cx9L
+
+• PURE PROVENCE: 1.1% share, preço médio US$ 12.7/cx9L
+
+• DOMAINE DE SAINT SER: 1.0% share, preço médio US$ 94.0/cx9L
+
+• DOMAINE LA SUFFENE: 1.0% share, preço médio US$ 49.5/cx9L
+
+• VINS MARGNAT: 0.8% share, preço médio US$ 16.6/cx9L
+
+• REGINE SUMEIRE SELECTIONS: 0.7% share, preço médio US$ 32.7/cx9L
+
+• MAISON DENUZIERE: 0.7% share, preço médio US$ 47.6/cx9L
+
+• LES GRANDS CHAIS DE FRANCE: 0.6% share, preço médio US$ 64.0/cx9L
+
+• CIBONNE: 0.6% share, preço médio US$ 139.1/cx9L
+
+• ROUBINE: 0.5% share, preço médio US$ 68.4/cx9L
+
+• CHATEU SIMONE: 0.4% share, preço médio US$ 343.3/cx9L
+
+• DOMAINE DE LA CROIX EXPLOITATION: 0.4% share, preço médio US$ 28.3/cx9L
+
+• DOMAINE DES ASPRAS: 0.4% share, preço médio US$ 68.5/cx9L
+
+• CHATEAU LA COSTE: 0.4% share, preço médio US$ 36.3/cx9L
+
+• RESERVE SAINT DOMINIQUE: 0.4% share, preço médio US$ 43.8/cx9L
+
+• CHATEAU SAINT HILAIRE: 0.3% share, preço médio US$ 69.9/cx9L
+
+• SEIGNOURET FRERES: 0.3% share, preço médio US$ 56.6/cx9L
+
+• CHATEAU DE JASSON: 0.3% share, preço médio US$ 63.7/cx9L
+
+• DOMAINE DU GROS NORE: 0.3% share, preço médio US$ 213.4/cx9L
+
+• DOMAINE SAINT ANDRIEU: 0.1% share, preço médio US$ 80.4/cx9L
+
+• CHATEAU L'ISLE: 0.1% share, preço médio US$ 142.2/cx9L
+
+• EXPERT CLUB: 0.1% share, preço médio US$ 46.3/cx9L
+
+• CHATEAU MONT REDON: 0.0% share, preço médio US$ 70.8/cx9L
+
+• DOMAINE DE MAYOL: 0.0% share, preço médio US$ 378.2/cx9L
+
+• CHATEAU ANGUEIROUN: 0.0% share, preço médio US$ 383.4/cx9L
+
+• TAMARY: 0.0% share, preço médio US$ 73.0/cx9L
+
+2026 (até Jun; parcial) (preço médio geral: US$ 53.0/cx9L):
+
+Denominador do share: volume total (C9L) no recorte e período acima.
+
+• VINS BREBAN: 24.7% share, preço médio US$ 46.0/cx9L
+
+• CHATEAU MINUTY: 15.9% share, preço médio US$ 56.1/cx9L
+
+• CHATEAU D'ESCLANS: 13.3% share, preço médio US$ 75.4/cx9L
+
+• DOMAINE DU PERE GUILLOT: 9.5% share, preço médio US$ 21.9/cx9L
+
+• ESTANDON: 7.5% share, preço médio US$ 34.2/cx9L
+
+• LES FLEURS DE SAISON: 4.1% share, preço médio US$ 31.4/cx9L
+
+• CHATEAU PEYRASSOL: 3.9% share, preço médio US$ 49.0/cx9L
+
+• FAMILLE PERRIN: 3.6% share, preço médio US$ 114.9/cx9L
+
+• LA SANGLIERE: 2.9% share, preço médio US$ 44.3/cx9L
+
+• CHATEAU ASTROS: 2.0% share, preço médio US$ 24.1/cx9L
+
+• ROUBINE: 1.8% share, preço médio US$ 76.3/cx9L
+
+• LES GRANDS CHAIS DE FRANCE: 1.6% share, preço médio US$ 74.4/cx9L
+
+• DOMAINE DE SAINT SER: 1.4% share, preço médio US$ 91.5/cx9L
+
+• CHATEAU DE POURCIEUX: 0.8% share, preço médio US$ 57.2/cx9L
+
+• CHATEAU LA COSTE: 0.7% share, preço médio US$ 34.7/cx9L
+
+• DOMAINE DE LA CROIX EXPLOITATION: 0.7% share, preço médio US$ 82.9/cx9L
+
+• WINES TREE: 0.7% share, preço médio US$ 67.2/cx9L
+
+• REGINE SUMEIRE SELECTIONS: 0.7% share, preço médio US$ 42.1/cx9L
+
+• CIBONNE: 0.6% share, preço médio US$ 179.2/cx9L
+
+• LES MAITRES: 0.4% share, preço médio US$ 38.7/cx9L
+
+• VINS MARGNAT: 0.4% share, preço médio US$ 18.8/cx9L
+
+• CHATEAU ANGUEIROUN: 0.3% share, preço médio US$ 42.5/cx9L
+
+• BERNARD VIGUIER DOMAINE DE MAYOL: 0.3% share, preço médio US$ 36.4/cx9L
+
+• CASTEL FRERES: 0.3% share, preço médio US$ 65.2/cx9L
+
+• VIGNOBLES VELLAS: 0.3% share, preço médio US$ 69.6/cx9L
+
+• CHATEAU ROUBINE: 0.3% share, preço médio US$ 112.7/cx9L
+
+• EXPERT CLUB: 0.2% share, preço médio US$ 43.7/cx9L
+
+• CHATEAU MENTONE: 0.2% share, preço médio US$ 51.2/cx9L
+
+• BARTON & GUESTIER: 0.2% share, preço médio US$ 74.4/cx9L
+
+• LES JARDINS D EDINA: 0.2% share, preço médio US$ 90.7/cx9L
+
+• CHATEAU SAINT HILAIRE: 0.2% share, preço médio US$ 56.9/cx9L
+
+• DOMAINE SAINT ANDRIEU: 0.1% share, preço médio US$ 79.7/cx9L
+
+• VIGNOBLES BONFILS: 0.1% share, preço médio US$ 59.0/cx9L
+
+• CHATEAU GAIROIRD: 0.1% share, preço médio US$ 56.6/cx9L
+
+• CHATEAU DE SAINT MARTIN: 0.1% share, preço médio US$ 49.5/cx9L
+
+• UNION DES VIGNERONS DES COTES RHONE: 0.0% share, preço médio US$ 169.9/cx9L
+
+Variação de market share entre os principais marca:
+
+• 2025 vs. 2024: ganhos: CHATEAU MINUTY +2.5 p.p., MARRENON VIGNOBLES +2.4 p.p., DOMAINE DU PERE GUILLOT +1.2 p.p.; perdas: ESTANDON -8.4 p.p., VINS BREBAN -3.8 p.p., CASTEL FRERES -2.3 p.p.
+
+• 2026 vs. 2025 (jan–Jun): ganhos: CHATEAU MINUTY +11.8 p.p., VINS BREBAN +10.2 p.p., CHATEAU D'ESCLANS +9.7 p.p.; perdas: CASTEL FRERES -2.9 p.p., LES MAITRES -2.9 p.p., VINS MARGNAT -0.4 p.p.
+
+Detalhamento por marca — share e preço:
+
+• 2025 vs. 2024:
+
+• VINS BREBAN: share 13.7% do volume (-3.8 p.p.); preço médio +13.9%.
+
+• MARRENON VIGNOBLES: share 6.6% do volume (+2.4 p.p.); preço médio +12.7%.
+
+• ESTANDON: share 6.2% do volume (-8.4 p.p.); preço médio +8.6%.
+
+• DOMAINE DU PERE GUILLOT: share 3.5% do volume (+1.2 p.p.); preço médio -24.8%.
+
+• CHATEAU MINUTY: share 3.5% do volume (+2.5 p.p.); preço médio -56.6%.
+
+• CHATEAU D'ESCLANS: share 3.1% do volume (-2.0 p.p.); preço médio -7.4%.
+
+• LES MAITRES: share 3.0% do volume (+1.2 p.p.); preço médio +2.6%.
+
+• FAMILLE PERRIN: share 2.8% do volume (+0.8 p.p.); preço médio -45.1%.
+
+• CASTEL FRERES: share 2.4% do volume (-2.3 p.p.); preço médio -8.3%.
+
+• LES GRANDS CHAIS DE FRANCE: share 2.2% do volume (+0.8 p.p.); preço médio +20.9%.
+
+• CHATEAU DE BERNE: share 1.3% do volume (-0.5 p.p.); preço médio +24.4%.
+
+• CHATEAU PEYRASSOL: share 1.2% do volume (-0.1 p.p.); preço médio +42.1%.
+
+• LES MESCLANCES: share 1.0% do volume (+1.0 p.p.); preço médio -32.9%.
+
+• FAMILLE RAVOIRE: share 0.8% do volume (-1.3 p.p.); preço médio -8.9%.
+
+• FERRY LACOMBE: share 0.5% do volume (+0.4 p.p.); preço médio -41.6%.
+
+• RAMATUELLE: share 0.5% do volume (+0.4 p.p.); preço médio +0.4%.
+
+• REGINE SUMEIRE SELECTIONS: share 0.4% do volume (-0.1 p.p.); preço médio -4.1%.
+
+• ROUBINE: share 0.4% do volume (-0.8 p.p.); preço médio +36.6%.
+
+• CHATEAU LA COSTE: share 0.3% do volume (+0.0 p.p.); preço médio +18.4%.
+
+• DOMAINE DE SAINT SER: share 0.3% do volume (+0.0 p.p.); preço médio -13.0%.
+
+• VINS MARGNAT: share 0.2% do volume (-0.1 p.p.); preço médio -39.4%.
+
+• CHATEAU SAINT MAUR: share 0.2% do volume (-0.1 p.p.); preço médio -13.3%.
+
+• CHATEAU VAL D'ARENC: share 0.2% do volume (-0.1 p.p.); preço médio +8.8%.
+
+• LA ROUILLERE: share 0.2% do volume (+0.0 p.p.); preço médio +25.0%.
+
+• CHATEAU DE L'AUMERADE: share 0.1% do volume (+0.1 p.p.); preço médio +38.3%.
+
+• 2026 vs. 2025 (jan–Jun):
+
+• VINS BREBAN: share 24.7% do volume (+10.2 p.p.); preço médio -14.7%.
+
+• CHATEAU MINUTY: share 15.9% do volume (+11.8 p.p.); preço médio -11.1%.
+
+• CHATEAU D'ESCLANS: share 13.3% do volume (+9.7 p.p.); preço médio -27.4%.
+
+• DOMAINE DU PERE GUILLOT: share 9.5% do volume (+5.4 p.p.); preço médio -15.8%.
+
+• ESTANDON: share 7.5% do volume (-0.2 p.p.); preço médio +17.1%.
+
+• CHATEAU PEYRASSOL: share 3.9% do volume (+2.1 p.p.); preço médio -30.2%.
+
+• ROUBINE: share 1.8% do volume (+1.3 p.p.); preço médio +11.5%.
+
+• LES GRANDS CHAIS DE FRANCE: share 1.6% do volume (+1.0 p.p.); preço médio +16.3%.
+
+• DOMAINE DE SAINT SER: share 1.4% do volume (+0.4 p.p.); preço médio -2.7%.
+
+• CHATEAU LA COSTE: share 0.7% do volume (+0.3 p.p.); preço médio -4.4%.
+
+• DOMAINE DE LA CROIX EXPLOITATION: share 0.7% do volume (+0.3 p.p.); preço médio +192.9%.
+
+• REGINE SUMEIRE SELECTIONS: share 0.7% do volume (+0.0 p.p.); preço médio +28.7%.
+
+• CIBONNE: share 0.6% do volume (+0.0 p.p.); preço médio +28.8%.
+
+• LES MAITRES: share 0.4% do volume (-2.9 p.p.); preço médio -22.4%.
+
+• VINS MARGNAT: share 0.4% do volume (-0.4 p.p.); preço médio +13.3%.
+
+• CHATEAU ANGUEIROUN: share 0.3% do volume (+0.3 p.p.); preço médio -88.9%.
+
+• CASTEL FRERES: share 0.3% do volume (-2.9 p.p.); preço médio +128.8%.
+
+• EXPERT CLUB: share 0.2% do volume (+0.1 p.p.); preço médio -5.6%.
+
+• CHATEAU SAINT HILAIRE: share 0.2% do volume (-0.1 p.p.); preço médio -18.6%.
+
+• DOMAINE SAINT ANDRIEU: share 0.1% do volume (+0.0 p.p.); preço médio -0.9%.
+
+(⚠️ Recorte filtrado por regiao="PROVENCE", pais_origem="FRANCA" — os share% são relativos a esse recorte, não ao mercado total.)
