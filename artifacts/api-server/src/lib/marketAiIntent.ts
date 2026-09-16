@@ -593,6 +593,19 @@ export function captureBrasilImportsExplicitIntentConstraints(
   if (continentFilter && !countryFilter && currentTurnIntent.follow_up !== true) {
     protectedFilterDimensions.add("pais_origem");
   }
+  if (continentFilter) {
+    // Remove only actor filters whose value is literally the continent. Do not
+    // protect the whole actor dimension: a follow-up may legitimately inherit
+    // produtor=CONCHA Y TORO while adding continente=EUROPA.
+    for (const filter of currentTurnIntent.filters ?? []) {
+      if (
+        ["produtor", "distribuidor", "importador"].includes(filter.dim)
+        && exactBrasilImportsContinentFilterValue(filter.val) === continentFilter.val
+      ) {
+        protectedFilterDimensions.add(filter.dim);
+      }
+    }
+  }
   if (explicitColor) protectedFilterDimensions.add("tipo");
   if (/\bvinhos?\b/.test(normalizedOutsideCommercialNames) && !ranksNcmCategory) {
     protectedFilterDimensions.add("descricao_ncm");

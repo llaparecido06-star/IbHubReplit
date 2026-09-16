@@ -9,6 +9,12 @@ Toda restrição explícita da mensagem atual deve substituir a restrição ante
 
 **How to apply:** Extraia restrições fora dos nomes comerciais, diferencie dimensão de saída de entidade usada como filtro, represente listas como alternativas e peça confirmação gratuita se qualquer requisito explícito precisar ser restaurado. Continentes escritos na mensagem devem ser normalizados e protegidos deterministicamente antes da confirmação; não dependa do modelo para criar esse filtro. Valores categóricos enviados a RPCs devem ser conferidos contra a fonte física — nunca invente abreviações aparentemente plausíveis. Não consulte nem cobre enquanto o plano validado divergir da mensagem atual.
 
+Uma geografia não pode sobreviver como filtro de ator comercial apenas porque o modelo repetiu o mesmo texto em outra dimensão. A limpeza deve comparar o valor exato, não apagar toda a dimensão de ator.
+
+**Why:** “Europa” foi executada simultaneamente como continente e distribuidor; bloquear toda a dimensão corrigiria isso, mas apagaria produtores legítimos herdados em acompanhamentos.
+
+**How to apply:** Remova produtor, distribuidor ou importador somente quando seu valor canonicalizado for exatamente o continente explícito. Preserve atores nomeados diferentes durante revisões e follow-ups.
+
 Uma confirmação pendente só pode ser removida depois que a consulta paga for concluída e o débito confirmado. Um envio explícito de “Confirmar e consultar” sem plano pendente deve expirar com segurança, nunca ser interpretado como uma nova consulta.
 
 **Why:** Reiniciar a API depois de remover a confirmação, mas antes de responder, fazia a tentativa seguinte cair no interpretador e reutilizar um recorte antigo.

@@ -4841,6 +4841,83 @@ describe("immutable explicit Brasil Importação constraints", () => {
       });
   });
 
+  it("does not turn Europa into a distributor when ranking imported labels", () => {
+    const question = "Quais os rótulos mais importados da Europa?";
+    const interpreted = attachExplicitBrasilImportsContinentFilter(
+      ranking({
+        dimension: "rotulo",
+        dimensions: ["rotulo"],
+        filters: [{ dim: "distribuidor", val: "EUROPA" }],
+        rank_by: "value",
+      }),
+      question,
+    );
+    const constraints = captureBrasilImportsExplicitIntentConstraints(
+      question,
+      interpreted,
+    );
+    const enforced = enforceBrasilImportsExplicitIntentConstraints(
+      interpreted,
+      constraints,
+    );
+    expect(enforced.intent).toMatchObject({
+      dimension: "rotulo",
+      dimensions: ["rotulo"],
+      filters: [{ dim: "continente", val: "EUROPA" }],
+      rank_by: "volume",
+    });
+    expect(enforced.intent.filters).not.toContainEqual(
+      expect.objectContaining({ dim: "distribuidor" }),
+    );
+    expect(enforced.conflicts).toEqual(
+      expect.arrayContaining([
+        "explicit_constraint_changed:rank_by",
+        "explicit_constraint_changed:filter:distribuidor",
+      ]),
+    );
+  });
+
+  it("preserves a named producer when a follow-up adds a continent", () => {
+    const previous: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "rotulo",
+      dimensions: ["rotulo"],
+      filters: [{ dim: "produtor", val: "CONCHA Y TORO" }],
+      rank_by: "volume",
+      top_n: 15,
+    };
+    const question = "E só na Europa?";
+    const raw = attachExplicitBrasilImportsContinentFilter(
+      ranking({
+        dimension: "rotulo",
+        dimensions: ["rotulo"],
+        filters: [],
+        rank_by: "volume",
+        follow_up: true,
+      }),
+      question,
+    );
+    const constraints = captureBrasilImportsExplicitIntentConstraints(
+      question,
+      raw,
+      previous,
+    );
+    const merged = mergeMarketQueryIntentWithPrevious(
+      raw,
+      previous,
+      question,
+      "market_brasil_imports",
+    );
+    const enforced = enforceBrasilImportsExplicitIntentConstraints(
+      merged,
+      constraints,
+    );
+    expect(enforced.intent.filters).toEqual([
+      { dim: "produtor", val: "CONCHA Y TORO" },
+      { dim: "continente", val: "EUROPA" },
+    ]);
+  });
+
   it("merges a continent-only revision into the pending complete plan before clarification", () => {
     const pending: ValidatedRankingIntent = {
       action: "ranking",
