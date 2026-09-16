@@ -8,3 +8,9 @@ Toda restrição explícita da mensagem atual deve substituir a restrição ante
 **Why:** Mesclar intenção de modelo com histórico em etapas diferentes permitiu respostas corretas na aparência, mas com filtros herdados, dimensões descartadas ou período persistido diferente do executado. Nomes comerciais também podem conter palavras que parecem filtros; listas de entidades precisam manter semântica OR.
 
 **How to apply:** Extraia restrições fora dos nomes comerciais, diferencie dimensão de saída de entidade usada como filtro, represente listas como alternativas e peça confirmação gratuita se qualquer requisito explícito precisar ser restaurado. Não consulte nem cobre enquanto o plano validado divergir da mensagem atual.
+
+Uma confirmação pendente só pode ser removida depois que a consulta paga for concluída e o débito confirmado. Um envio explícito de “Confirmar e consultar” sem plano pendente deve expirar com segurança, nunca ser interpretado como uma nova consulta.
+
+**Why:** Reiniciar a API depois de remover a confirmação, mas antes de responder, fazia a tentativa seguinte cair no interpretador e reutilizar um recorte antigo.
+
+**How to apply:** Mantenha o plano confirmado persistido durante consulta, recibos e commit do crédito. Em falha intermediária, preserve-o para repetição; sem plano correspondente, rejeite o controle expirado.

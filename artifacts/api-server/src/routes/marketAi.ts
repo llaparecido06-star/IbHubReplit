@@ -7930,6 +7930,11 @@ export function getMarketIntentConfirmationAction(question: string): "confirm" |
   return null;
 }
 
+export function isExplicitMarketIntentConfirmationSubmission(question: string): boolean {
+  const normalized = toSlug(question).replace(/[^a-z0-9]+/g, " ").replace(/\s+/g, " ").trim();
+  return /^(?:confirmar e consultar|confirmar y consultar)(?: 1 credito)?$/.test(normalized);
+}
+
 export function requiresMarketIntentConfirmation(
   intent: ValidatedRankingIntent,
   question: string,
@@ -9292,6 +9297,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     let explicitIntentConstraintConflicts: string[] = [];
     let forceValidatedTemporalContinuation = false;
     let confirmedMarketIntent = false;
+    let confirmedPendingSessionId: string | null = null;
     let pendingIntentForRevision: ValidatedRankingIntent | null = null;
 
     const confirmationAction = getMarketIntentConfirmationAction(persistedQuestion);
@@ -9325,7 +9331,14 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       && /Entendimento validado|Validated understanding|Interpretaci[oó]n validada|Interpr[eé]tation valid[eé]e/i.test(
         latestAssistantBeforeConfirmation,
       );
-    if (confirmationAction && !pendingConfirmation && followsFormalIntentConfirmation) {
+    if (
+      confirmationAction
+      && !pendingConfirmation
+      && (
+        followsFormalIntentConfirmation
+        || isExplicitMarketIntentConfirmationSubmission(persistedQuestion)
+      )
+    ) {
       res.status(409).json({
         error: "Essa confirmação expirou ou já foi utilizada. Refaça a pesquisa para eu apresentar o entendimento novamente.",
       });
@@ -9339,7 +9352,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       // stages can mutate a valid confirmed plan into a clarification.
       validatedRankingIntent = pendingConfirmation.intent;
       confirmedMarketIntent = true;
-      await clearPendingMarketIntentConfirmation(session_id!, userId);
+      confirmedPendingSessionId = session_id!;
     } else if (pendingConfirmation && confirmationAction === "revise") {
       const msg = userLang === "es"
         ? "Claro. Dime qué quieres agregar, quitar o corregir. No se descontó ningún crédito."
@@ -10778,6 +10791,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           charged: creditConsumed,
           reasons: [...preQueryReceipt.reasons, ...(finalPostQueryReceipt?.reasons ?? [])],
         });
+      }
+      if (confirmedPendingSessionId) {
+        await clearPendingMarketIntentConfirmation(confirmedPendingSessionId, userId);
       }
       res.json({ answer: aiAnswer, suggestions: preparedResponse.suggestions, session_id: finalSessionId, credits_remaining, credits_total });
     } else {

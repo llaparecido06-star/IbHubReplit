@@ -101,4 +101,26 @@ describe("market-ai clarification and credit ordering", () => {
     expect(suggestions).toBeGreaterThan(executedScope);
     expect(persistence).toBeGreaterThan(suggestions);
   });
+
+  it("keeps a confirmed plan pending until the paid turn commits", () => {
+    const confirmationRestore = source.indexOf("validatedRankingIntent = pendingConfirmation.intent");
+    const pendingMarker = source.indexOf("confirmedPendingSessionId = session_id!", confirmationRestore);
+    const creditCommit = source.indexOf("const { ok: creditConsumed", pendingMarker);
+    const clearAfterCommit = source.indexOf(
+      "clearPendingMarketIntentConfirmation(confirmedPendingSessionId, userId)",
+      creditCommit,
+    );
+
+    expect(confirmationRestore).toBeGreaterThan(-1);
+    expect(pendingMarker).toBeGreaterThan(confirmationRestore);
+    expect(creditCommit).toBeGreaterThan(pendingMarker);
+    expect(clearAfterCommit).toBeGreaterThan(creditCommit);
+  });
+
+  it("rejects an expired confirmation button instead of interpreting it as a query", () => {
+    const staleGuard = source.indexOf("isExplicitMarketIntentConfirmationSubmission(persistedQuestion)");
+    const rankingInterpreter = source.indexOf("rawIntent = await interpretMarketQuery(", staleGuard);
+    expect(staleGuard).toBeGreaterThan(-1);
+    expect(rankingInterpreter).toBeGreaterThan(staleGuard);
+  });
 });
