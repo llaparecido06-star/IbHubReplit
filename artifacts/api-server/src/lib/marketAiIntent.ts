@@ -306,7 +306,7 @@ function extractExplicitReceiptEntities(
     }
   }
   const normalizedQuestion = normalizeReceiptEntity(question);
-  const brasilIsExplicitOrigin = /\b(?:origem|procedencia)\s+(?:do|de\s+)?brasil\b|\b(?:vinhos?|produtos?)\s+(?:do|de)\s+brasil\b|\bproduzid[oa]s?\s+(?:no|em)\s+brasil\b|\bbrasileir[oa]s?\b/i
+  const brasilIsExplicitOrigin = /\b(?:origem|procedencia)\s+(?:do|de\s+)?brasil\b|\b(?:vinhos?|produtos?)\s+(?:do|de)\s+brasil\b|\bproduzid[oa]s?\s+(?:no|em)\s+brasil\b|\b(?:vinhos?|produtos?|rotulos?|marcas?|produtores?)\s+brasileir[oa]s?\b/i
     .test(normalizedQuestion);
   for (const [rawAlias, canonical] of Object.entries(BRASIL_IMPORTS_COUNTRY_ALIASES)) {
     if (rawAlias === "us" || rawAlias === "br") continue;
@@ -522,6 +522,66 @@ export function captureBrasilImportsExplicitIntentConstraints(
     mes_fim: monthTokens.length ? monthTokens[monthTokens.length - 1] : undefined,
     rolling_months: rollingMonths,
     top_n: explicitTopN,
+  };
+}
+
+/**
+ * Recognizes the closed multi-scope brand analysis before generic named-business
+ * handlers can reduce it to a clarification or a single distributor lookup.
+ */
+export function inferBrasilImportsCompositeBrandAnalysisIntent(
+  question: string,
+): RawMarketQueryIntent | null {
+  const constraints = captureBrasilImportsExplicitIntentConstraints(question, {
+    action: "ranking",
+    dimension: "produtor",
+    dimensions: ["produtor", "distribuidor"],
+    filters: [],
+    rank_by: "value",
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    clarification: null,
+  });
+  const dimensions = constraints.dimensions ?? [];
+  const explicitProducerName = question.match(
+    /\bmarca\s+(.+?)(?=[.!?]|,\s*(?:compare|comparando|mostre|apresente|inclua)\b)/i,
+  )?.[1]?.trim();
+  const filters = constraints.filters.map(filter =>
+    filter.dim === "produtor" && explicitProducerName
+      ? { ...filter, val: explicitProducerName.toLocaleUpperCase("pt-BR") }
+      : filter
+  );
+  const isComposite = dimensions.includes("produtor")
+    && dimensions.includes("distribuidor")
+    && constraints.rank_metrics?.includes("value")
+    && constraints.rank_metrics?.includes("volume")
+    && constraints.rolling_months != null
+    && (constraints.comparison_years?.length ?? 0) >= 2
+    && filters.some(filter => filter.dim === "produtor")
+    && filters.some(filter => filter.dim === "pais_origem" && /ESPANHA|SPAIN/i.test(filter.val))
+    && filters.some(filter => filter.dim === "regiao" && /RIOJA/i.test(filter.val));
+  if (!isComposite) return null;
+  return {
+    action: "ranking",
+    dimension: "produtor",
+    dimensions: ["produtor", "distribuidor"],
+    filters,
+    rank_by: constraints.rank_by ?? "value",
+    rank_metrics: ["value", "volume"],
+    metric: "both",
+    ano_inicio: constraints.ano_inicio,
+    ano_fim: constraints.ano_fim,
+    comparison_years: constraints.comparison_years,
+    rolling_months: constraints.rolling_months,
+    top_n: constraints.top_n ?? 10,
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    clarification: null,
+    follow_up: false,
+    clear_filters: true,
+    clear_period: true,
   };
 }
 

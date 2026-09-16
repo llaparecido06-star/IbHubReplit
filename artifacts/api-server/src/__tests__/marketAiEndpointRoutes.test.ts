@@ -265,6 +265,39 @@ describe("Market AI support endpoints", () => {
     expect(calls).toContainEqual({ kind: "query", name: "order", args: ["created_at", { ascending: true }] });
   });
 
+  it("uses charged validation receipts for old sessions whose usage log was not linked", async () => {
+    dbQueue.push(
+      { data: { is_admin: true }, error: null },
+      {
+        data: {
+          id: "session-legacy",
+          user_id: "owner-456",
+          filtros: {
+            pais: "Brasil",
+            direcao: "importacao",
+            _marketAiValidationReceipts: [
+              { created_at: "2026-01-01T00:01:00Z", pre_ok: true, post_ok: true, charged: true, reasons: [] },
+              { created_at: "2026-01-01T00:02:00Z", pre_ok: true, post_ok: false, charged: false, reasons: [] },
+            ],
+          },
+          title: "Sessão antiga",
+          created_at: "2026-01-01T00:00:00Z",
+          updated_at: "2026-01-01T00:03:00Z",
+        },
+        error: null,
+      },
+      { data: { full_name: "Pessoa Auditada", username: "auditada" }, error: null },
+      { data: [], error: null },
+      { data: { credits_remaining: 7, credits_total: 10 }, error: null },
+      { data: [], error: null },
+    );
+
+    const response = await request.get("/market-ai/admin/sessions/session-legacy");
+
+    expect(response.status).toBe(200);
+    expect(response.body.session.credits_spent).toBe(1);
+  });
+
   it("keeps the regular session detail endpoint isolated to its owner", async () => {
     dbQueue.push({ data: null, error: null });
 

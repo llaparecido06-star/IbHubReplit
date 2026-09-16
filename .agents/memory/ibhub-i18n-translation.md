@@ -26,5 +26,16 @@ batches (preserve `{{...}}` placeholders exactly — validate token parity per s
 then rebuild by cloning the master structure and swapping leaves in the same
 traversal order, and serialize back to `const <code> = {...};\nexport default <code>;`.
 Run it as a Node script via bash (sandbox can't read the API key — see
-sandbox-hides-secret-values.md). Only the mobile app is translated; web + landing
-have NO i18n framework yet.
+sandbox-hides-secret-values.md).
+
+The web app also has an i18n layer. Any Market AI base-introduction request must
+send the active app locale explicitly. Do not let the server infer an intro's
+language from previous chat history when the client already knows the current
+locale.
+
+**Why:** A Portuguese web session once opened with a Spanish base introduction
+because the web request omitted `lang` and history detection selected Spanish.
+
+**How to apply:** Keep the intro request language aligned with the same client
+locale used for chat messages. History detection is only a fallback for clients
+that genuinely cannot supply a locale.

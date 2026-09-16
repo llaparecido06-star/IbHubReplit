@@ -11,6 +11,7 @@ import {
   enforceBrasilImportsWineCategoryAndColorIntent,
   enforceExportArgentinaTypeQuestionFilter,
   inferBrasilImportsChampagneRankingIntent,
+  inferBrasilImportsCompositeBrandAnalysisIntent,
   inferBrasilImportsColorFollowUpIntent,
   inferBrasilImportsEntityRelationshipIntent,
   inferDedicatedExportDestinationIntent,
@@ -4320,6 +4321,34 @@ describe("immutable explicit Brasil Importação constraints", () => {
       { dim: "pais_origem", val: "ESPANHA" },
       { dim: "regiao", val: "RIOJA" },
     ]));
+  });
+
+  it("routes the exact Marqués request to the composite executor before generic business analysis", () => {
+    const question = "Faça uma análise da marca Marqués de Cáceres. Compare 2026 com 2025 e, se possível, use os últimos 12 meses com dados fechados. Mostre a evolução de valor FOB, volume C9L e US$/C9L. Compare a marca com as principais marcas de origem espanhola e, separadamente, com as principais marcas da região de Rioja. Apresente rankings por valor e volume, com até 10 posições, e inclua Marqués de Cáceres mesmo que esteja fora do top 10. Mostre também os principais importadores/distribuidores brasileiros relacionados à marca.";
+    const raw = inferBrasilImportsCompositeBrandAnalysisIntent(question);
+    const validation = validateMarketQueryIntent(raw, "market_brasil_imports");
+
+    expect(raw).toMatchObject({
+      action: "ranking",
+      dimension: "produtor",
+      dimensions: ["produtor", "distribuidor"],
+      rank_metrics: ["value", "volume"],
+      comparison_years: [2025, 2026],
+      rolling_months: 12,
+      top_n: 10,
+    });
+    expect(raw?.filters).toEqual(expect.arrayContaining([
+      { dim: "produtor", val: "MARQUÉS DE CÁCERES" },
+      { dim: "pais_origem", val: "ESPANHA" },
+      { dim: "regiao", val: "RIOJA" },
+    ]));
+    expect(validation).toMatchObject({
+      status: "ready",
+      intent: {
+        dimension: "produtor",
+        dimensions: ["produtor", "distribuidor"],
+      },
+    });
   });
 
   it("does not mistake Brasil as origin when it is explicitly the destination", () => {

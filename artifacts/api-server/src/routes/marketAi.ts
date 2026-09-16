@@ -58,6 +58,7 @@ import {
   inferBrasilImportsBottleSizeRankingIntent,
   inferBrasilImportsChileanProducerRankingIntent,
   inferBrasilImportsChampagneRankingIntent,
+  inferBrasilImportsCompositeBrandAnalysisIntent,
   inferBrasilImportsCompanyRankingIntent,
   inferBrasilImportsPartnerProspectingIntent,
   inferBrasilImportsEntityRelationshipIntent,
@@ -102,6 +103,7 @@ import {
   validateBrasilImportsPreQueryReceipt,
   type RawMarketQueryIntent,
   type BrasilImportsExplicitIntentConstraints,
+  type StoredMarketValidationReceipt,
   type ValidatedRankingIntent,
   extractRequestedUsdPriceRange,
 } from "../lib/marketAiIntent.js";
@@ -2179,9 +2181,14 @@ export function selectGroundedMarketAnswer(
 ): string {
   if (toolResults === null) return modelAnswer;
 
+  const seenResults = new Set<string>();
   const normalizedResults = toolResults
     .map(result => result.trim())
-    .filter(Boolean);
+    .filter(result => {
+      if (!result || seenResults.has(result)) return false;
+      seenResults.add(result);
+      return true;
+    });
   const groundedBody = normalizedResults.length
     ? normalizedResults.join("\n\n")
     : emptyResultMsg();
@@ -7904,14 +7911,19 @@ async function saveMessages(sessionId: string, userContent: string, assistantCon
     .eq("session_id", sessionId);
   const isFirst = (count ?? 0) === 0;
 
-  await supabaseAdmin.from("market_ai_messages").insert([
+  const { error: insertError } = await supabaseAdmin.from("market_ai_messages").insert([
     { session_id: sessionId, role: "user",      content: userContent },
     { session_id: sessionId, role: "assistant", content: assistantContent },
   ]);
+  if (insertError) throw insertError;
 
   if (isFirst) {
     const title = userContent.length > 80 ? userContent.slice(0, 77) + "…" : userContent.trim();
-    await supabaseAdmin.from("market_ai_sessions").update({ title }).eq("id", sessionId);
+    const { error: titleError } = await supabaseAdmin
+      .from("market_ai_sessions")
+      .update({ title })
+      .eq("id", sessionId);
+    if (titleError) throw titleError;
   }
 }
 
@@ -8535,8 +8547,16 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       usedTools = true; // Ideal 360° always charges
 
       finalSessionId = await upsertSession(finalSessionId, userId, filtros);
-      await saveMessages(finalSessionId, question, aiAnswer);
-      const { credits_remaining, credits_total } = await consumeIaCredit(userId, finalSessionId);
+      const { ok: creditConsumed, credits_remaining, credits_total } = await consumeIaCredit(
+        userId,
+        finalSessionId,
+        question,
+        aiAnswer,
+      );
+      if (!creditConsumed) {
+        res.status(402).json({ error: "Sem créditos IA", credits_remaining: 0 });
+        return;
+      }
       res.json({ answer: aiAnswer, suggestions: extractSuggestions(aiAnswer), session_id: finalSessionId, credits_remaining, credits_total });
       return;
     }
@@ -8652,12 +8672,20 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       aiAnswer = "Não consegui gerar uma resposta para essa pergunta. Tente reformulá-la.";
     }
 
-    await saveMessages(finalSessionId, question, aiAnswer);
-
     if (usedTools && toolReturnedData) {
-      const { credits_remaining, credits_total } = await consumeIaCredit(userId, finalSessionId);
+      const { ok: creditConsumed, credits_remaining, credits_total } = await consumeIaCredit(
+        userId,
+        finalSessionId,
+        question,
+        aiAnswer,
+      );
+      if (!creditConsumed) {
+        res.status(402).json({ error: "Sem créditos IA", credits_remaining: 0 });
+        return;
+      }
         res.json({ answer: aiAnswer, suggestions: extractSuggestions(aiAnswer), session_id: finalSessionId, credits_remaining, credits_total });
       } else {
+        await saveMessages(finalSessionId, question, aiAnswer);
         res.json({ answer: aiAnswer, suggestions: extractSuggestions(aiAnswer), session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
       }
       return;
@@ -8934,8 +8962,6 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     ) {
       await saveSessionValidatedIntent(finalSessionId, userId, globalValidatedIntent);
     }
-    await saveMessages(finalSessionId, question, aiAnswer);
-
     if (shouldChargeMarketAiResponse({
       tableName: "market_global",
       answer: aiAnswer,
@@ -8943,9 +8969,19 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       toolReturnedData,
       isFreeContextCorrection: false,
     })) {
-      const { credits_remaining, credits_total } = await consumeIaCredit(userId, finalSessionId);
+      const { ok: creditConsumed, credits_remaining, credits_total } = await consumeIaCredit(
+        userId,
+        finalSessionId,
+        question,
+        aiAnswer,
+      );
+      if (!creditConsumed) {
+        res.status(402).json({ error: "Sem créditos IA", credits_remaining: 0 });
+        return;
+      }
         res.json({ answer: aiAnswer, suggestions: extractSuggestions(aiAnswer), session_id: finalSessionId, credits_remaining, credits_total });
       } else {
+        await saveMessages(finalSessionId, question, aiAnswer);
         res.json({ answer: aiAnswer, suggestions: extractSuggestions(aiAnswer), session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
       }
       return;
@@ -9164,7 +9200,8 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             ? lastAssistantMessage.content
             : null;
           const deterministicBrasilImportsIntent = tableName === "market_brasil_imports"
-            ? (knownWineGeographyIntent?.action === "clarify" ? knownWineGeographyIntent : null)
+            ? inferBrasilImportsCompositeBrandAnalysisIntent(question)
+              ?? (knownWineGeographyIntent?.action === "clarify" ? knownWineGeographyIntent : null)
               ?? (knownWineGeographyIntent?.filters?.some(filter => filter.dim === "distribuidor")
                 ? knownWineGeographyIntent
                 : null)
@@ -10214,8 +10251,6 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     ) {
       await saveSessionValidatedIntent(finalSessionId, userId, exactIntent);
     }
-    await saveMessages(finalSessionId, persistedQuestion, aiAnswer);
-
     if (shouldChargeMarketAiResponse({
       tableName,
       answer: aiAnswer,
@@ -10227,7 +10262,26 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       preQueryOk: preQueryReceipt?.ok,
       postQueryOk: finalPostQueryReceipt?.ok,
     })) {
-      const { ok: creditConsumed, credits_remaining, credits_total } = await consumeIaCredit(userId, finalSessionId);
+      const { ok: creditConsumed, credits_remaining, credits_total } = await consumeIaCredit(
+        userId,
+        finalSessionId,
+        persistedQuestion,
+        aiAnswer,
+      );
+      if (!creditConsumed) {
+        if (tableName === "market_brasil_imports" && preQueryReceipt) {
+          await appendSessionValidationReceipt(finalSessionId, userId, {
+            created_at: new Date().toISOString(),
+            question: persistedQuestion,
+            pre_ok: preQueryReceipt.ok,
+            post_ok: finalPostQueryReceipt?.ok ?? false,
+            charged: false,
+            reasons: [...preQueryReceipt.reasons, ...(finalPostQueryReceipt?.reasons ?? []), "insufficient_credit_at_commit"],
+          });
+        }
+        res.status(402).json({ error: "Sem créditos IA", credits_remaining: 0 });
+        return;
+      }
       if (tableName === "market_brasil_imports" && preQueryReceipt) {
         await appendSessionValidationReceipt(finalSessionId, userId, {
           created_at: new Date().toISOString(),
@@ -10240,6 +10294,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       }
       res.json({ answer: aiAnswer, suggestions: preparedResponse.suggestions, session_id: finalSessionId, credits_remaining, credits_total });
     } else {
+      await saveMessages(finalSessionId, persistedQuestion, aiAnswer);
       if (tableName === "market_brasil_imports" && preQueryReceipt) {
         await appendSessionValidationReceipt(finalSessionId, userId, {
           created_at: new Date().toISOString(),
@@ -10649,9 +10704,15 @@ router.get("/market-ai/admin/sessions/:id", async (req: Request, res: Response):
     const ownerProfile = ownerProfileResult.data as any;
     const currentCredits = creditsResult.data as any;
     const usageRows = usageResult.error ? null : (usageResult.data ?? []) as any[];
+    const validationReceipts = Array.isArray((session as any).filtros?._marketAiValidationReceipts)
+      ? (session as any).filtros._marketAiValidationReceipts as StoredMarketValidationReceipt[]
+      : [];
+    const receiptCredits = validationReceipts.filter(receipt => receipt.charged === true).length;
     const creditsSpent = usageRows?.length
       ? usageRows.reduce((sum, row) => sum + Math.max(0, Number(row.credits_used) || 0), 0)
-      : null;
+      : receiptCredits > 0
+        ? receiptCredits
+        : null;
     const processedMessages = (messagesResult.data ?? []).map((m: any) => ({
       ...m,
       suggestions: m.role === "assistant" ? extractSuggestions(m.content) : [],

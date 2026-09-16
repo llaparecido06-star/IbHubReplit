@@ -1,9 +1,11 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   currentIaPeriodStart,
   getSaoPauloIaPeriodKey,
   resetIaMonthlyBalance,
   shouldResetFreeIaPeriod,
+  buildMarketAiUsageLogRow,
 } from "../lib/creditUtils.js";
 
 describe("free Market AI monthly credits", () => {
@@ -25,5 +27,37 @@ describe("free Market AI monthly credits", () => {
       oneTimeCredits: 20,
       monthlyCredits: 5,
     })).toEqual({ credits_remaining: 25, credits_total: 5 });
+  });
+});
+
+describe("Market AI session credit audit", () => {
+  it("always records one credit against the exact session", () => {
+    expect(buildMarketAiUsageLogRow("user-1", "session-1")).toEqual({
+      user_id: "user-1",
+      credit_type: "market_ia",
+      credits_used: 1,
+      session_id: "session-1",
+    });
+  });
+
+  it("refuses to build an untracked Market AI debit", () => {
+    expect(() => buildMarketAiUsageLogRow("user-1", "")).toThrow(
+      "Market AI credit consumption requires a session_id",
+    );
+  });
+
+  it("keeps the debit and session usage log in one restricted database transaction", () => {
+    const migration = readFileSync(
+      new URL("../../../../supabase/migrations/v179_market_ai_atomic_session_credit_usage.sql", import.meta.url),
+      "utf8",
+    );
+    expect(migration).toContain("CREATE OR REPLACE FUNCTION public.commit_market_ai_paid_turn");
+    expect(migration).toContain("UPDATE public.ai_ia_credits");
+    expect(migration).toContain("INSERT INTO public.ai_credit_usage_log");
+    expect(migration).toContain("INSERT INTO public.market_ai_messages");
+    expect(migration).toContain("'market_ia'");
+    expect(migration).toContain("p_session_id");
+    expect(migration).toContain("REVOKE ALL ON FUNCTION public.commit_market_ai_paid_turn(UUID, UUID, TEXT, TEXT) FROM PUBLIC");
+    expect(migration).toContain("GRANT EXECUTE ON FUNCTION public.commit_market_ai_paid_turn(UUID, UUID, TEXT, TEXT) TO service_role");
   });
 });

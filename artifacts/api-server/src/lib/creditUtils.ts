@@ -530,59 +530,59 @@ export async function getOrCreateIaCredits(userId: string): Promise<{
 /**
  * Consume 1 IA credit. Returns updated balances or ok:false if insufficient.
  */
-export async function consumeIaCredit(userId: string, sessionId?: string | null): Promise<{
+export function buildMarketAiUsageLogRow(userId: string, sessionId: string): {
+  user_id: string;
+  credit_type: "market_ia";
+  credits_used: 1;
+  session_id: string;
+} {
+  if (!sessionId) {
+    throw new Error("Market AI credit consumption requires a session_id");
+  }
+  return {
+    user_id: userId,
+    credit_type: "market_ia",
+    credits_used: 1,
+    session_id: sessionId,
+  };
+}
+
+export async function consumeIaCredit(
+  userId: string,
+  sessionId: string,
+  userContent: string,
+  assistantContent: string,
+): Promise<{
   ok: boolean;
   credits_remaining: number;
   credits_total: number;
 }> {
+  const usageRow = buildMarketAiUsageLogRow(userId, sessionId);
   const current = await getOrCreateIaCredits(userId);
   if (current.credits_remaining <= 0) {
     return { ok: false, credits_remaining: 0, credits_total: current.credits_total };
   }
-  let newRemaining = current.credits_remaining - 1;
 
-  // Preferência: RPC atômico (v143) — evita corrida entre chats simultâneos
-  const { data: rpcRemaining, error: rpcErr } = await supabaseAdmin
-    .rpc("consume_ia_credit" as any, { p_user_id: userId });
+  // The current RPC decrements and records the session in one transaction.
+  const { data: atomicRemaining, error: atomicError } = await supabaseAdmin
+    .rpc("commit_market_ai_paid_turn" as any, {
+      p_user_id: userId,
+      p_session_id: sessionId,
+      p_user_content: userContent,
+      p_assistant_content: assistantContent,
+    });
 
-  if (!rpcErr && typeof rpcRemaining === "number") {
-    if (rpcRemaining < 0) {
+  if (!atomicError && typeof atomicRemaining === "number") {
+    if (atomicRemaining < 0) {
       return { ok: false, credits_remaining: 0, credits_total: current.credits_total };
     }
-    newRemaining = rpcRemaining;
-  } else {
-    // Fallback (função ainda não criada no banco): leitura-modificação-escrita
-    const update: Record<string, unknown> = { credits_remaining: newRemaining, updated_at: new Date().toISOString() };
-    // A cota mensal é consumida primeiro; avulsos só diminuem quando o saldo cai abaixo deles
-    if (current.has_one_time_cols && current.one_time_credits > newRemaining) {
-      update.one_time_credits = newRemaining;
-    }
-    await supabaseAdmin
-      .from("ai_ia_credits")
-      .update(update as any)
-      .eq("user_id", userId);
+    return {
+      ok: true,
+      credits_remaining: atomicRemaining,
+      credits_total: current.credits_total,
+    };
   }
-  // Fire-and-forget usage log (constraint allows 'market_ia' since v90).
-  // New rows are tied to the session so admins can audit consumption per
-  // research. Keep a compatibility retry for databases before that migration.
-  void supabaseAdmin
-    .from("ai_credit_usage_log" as any)
-    .insert({
-      user_id: userId,
-      credit_type: "market_ia",
-      ...(sessionId ? { session_id: sessionId } : {}),
-    })
-    .then(async ({ error }) => {
-      if (!error) return;
-      if (sessionId) {
-        const { error: compatibilityError } = await supabaseAdmin
-          .from("ai_credit_usage_log" as any)
-          .insert({ user_id: userId, credit_type: "market_ia" });
-        if (!compatibilityError) return;
-      }
-      logger.warn({ error: error.message }, "creditUtils: failed to log market_ia usage");
-    });
-  return { ok: true, credits_remaining: newRemaining, credits_total: current.credits_total };
+  throw atomicError ?? new Error("commit_market_ai_paid_turn returned an invalid result");
 }
 
 /**

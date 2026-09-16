@@ -24,6 +24,7 @@ import {
   buildBrasilImportsCompositePlan,
   allRequiredMarketBlocksHaveData,
   resolveCompositeAnnualMonthCutoff,
+  selectGroundedMarketAnswer,
 } from "../routes/marketAi.js";
 
 describe("Global absolute metric formatting", () => {
@@ -49,6 +50,19 @@ describe("Global absolute metric formatting", () => {
   it("allows compact Global totals through the absolute-number guard", () => {
     expect(containsAbsoluteNumbers("US$ 1.2M e 988M C9L")).toBe(false);
     expect(containsAbsoluteNumbers("US$ 1.234.567 e 987.654.321 C9L")).toBe(true);
+  });
+});
+
+describe("grounded Market AI answer selection", () => {
+  it("renders an identical tool result only once", () => {
+    const result = "Evolução anual por tipo:\n\n2026: US$ 272M e 8.8M C9L";
+    expect(selectGroundedMarketAnswer("texto livre", [result, `  ${result}\n`]))
+      .toBe(result);
+  });
+
+  it("preserves distinct metric blocks in their original order", () => {
+    expect(selectGroundedMarketAnswer("", ["Ranking por valor", "Ranking por volume", "Ranking por valor"]))
+      .toBe("Ranking por valor\n\nRanking por volume");
   });
 });
 

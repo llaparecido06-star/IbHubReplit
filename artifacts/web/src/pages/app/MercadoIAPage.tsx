@@ -889,7 +889,11 @@ function MercadoIAPageInner() {
     // introSeqRef evita que uma resposta atrasada de uma base anterior apareça
     // no chat de outra base (reset/reabertura do wizard durante o fetch).
     const seq = ++introSeqRef.current;
-    const qs = source === "global" ? "source=global" : `pais=${encodeURIComponent(selectedBase.key)}&direcao=${encodeURIComponent(dir)}`;
+    const appLang = localStorage.getItem("ibhub_lang") ?? "pt";
+    const baseQs = source === "global"
+      ? "source=global"
+      : `pais=${encodeURIComponent(selectedBase.key)}&direcao=${encodeURIComponent(dir)}`;
+    const qs = `${baseQs}&lang=${encodeURIComponent(appLang)}`;
     authedFetch(`${api}/market-ai/base-info?${qs}`, { cache: "no-store" })
       .then(r => r.json())
       .then((d: any) => {
