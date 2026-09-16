@@ -21,3 +21,5 @@ outro ano.
 **How to apply:** interprete essas continuações no servidor antes do modelo,
 preserve dimensões e filtros de negócio e limpe somente os campos temporais que
 a nova frase realmente substitui.
+
+Pedidos de “últimos N anos” são períodos anuais, não janelas móveis mensais. Eles precisam ser convertidos em ano inicial/final e persistidos antes de qualquer confirmação; caso contrário, o clique de confirmar perde o sinal temporal e pode executar o fluxo errado.

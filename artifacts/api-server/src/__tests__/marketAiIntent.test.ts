@@ -68,6 +68,10 @@ import {
   type RawMarketQueryIntent,
   type ValidatedRankingIntent,
 } from "../lib/marketAiIntent.js";
+import {
+  applyBrasilImportsDefaultEvolutionPeriod,
+  isGlobalEvolutionQuestion,
+} from "../routes/marketAi.js";
 
 describe("Brasil Importação label substring intent", () => {
   it("keeps Gran Reserva as a required part of every ranked label", () => {
@@ -3470,6 +3474,41 @@ describe("deterministic follow-up merging", () => {
       validation.intent,
       "market_brasil_imports",
     )).toMatchObject({ ano_inicio: 2024, ano_fim: 2026 });
+  });
+
+  it("persists Últimos 3 anos before confirming a producer share ranking", () => {
+    const question = "Por favor, mostre o Ranking de Produtores considerando Volume e Valor e Preço Médio no período: Últimos 3 anos. Aplicar os seguintes filtros: Da França de Bordeaux";
+    const periodIntent = applyBrasilImportsDefaultEvolutionPeriod({
+      action: "ranking",
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: [
+        { dim: "regiao", val: "BORDEAUX" },
+        { dim: "pais_origem", val: "FRANÇA" },
+      ],
+      rank_by: "value",
+      rank_metrics: ["value", "volume"],
+      top_n: 15,
+      confidence: 1,
+      ambiguities: [],
+      unsupported_filters: [],
+    }, question);
+
+    expect(isGlobalEvolutionQuestion(question)).toBe(true);
+    expect(periodIntent).toMatchObject({
+      ano: null,
+      ano_inicio: 2024,
+      ano_fim: 2026,
+    });
+    const validation = validateMarketQueryIntent(periodIntent, "market_brasil_imports");
+    expect(validation.status).toBe("ready");
+    if (validation.status !== "ready") return;
+    expect(validation.intent).toMatchObject({
+      dimension: "produtor",
+      rank_metrics: ["value", "volume"],
+      ano_inicio: 2024,
+      ano_fim: 2026,
+    });
   });
 
   it("round-trips a confirmed producer ranking with both metrics", () => {

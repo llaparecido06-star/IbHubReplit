@@ -6751,7 +6751,7 @@ export function buildGlobalTimeSeriesPeriod(
   return { anoIni, anoFim, mesMin, mesMax };
 }
 
-const GLOBAL_EVOLUTION_WORDS_RE = /\b(?:evolu[cç][aã]o|evoluiu|evoluir|crescimento|cresceu|crescer|caiu|tend[eê]ncia|tendencias?|din[aâ]mica|mudan[cç]a|mudou|aumentou|diminuiu|ganhou\s+mercado|perdeu\s+mercado|ao\s+longo\s+dos\s+anos|[úu]ltimos\s+anos|comparando\s+anos|vem\s+crescendo|yoy|year[-\s]?over[-\s]?year)\b/i;
+const GLOBAL_EVOLUTION_WORDS_RE = /\b(?:evolu[cç][aã]o|evoluiu|evoluir|crescimento|cresceu|crescer|caiu|tend[eê]ncia|tendencias?|din[aâ]mica|mudan[cç]a|mudou|aumentou|diminuiu|ganhou\s+mercado|perdeu\s+mercado|ao\s+longo\s+dos\s+anos|[úu]ltimos\s+(?:\d+\s+)?anos|comparando\s+anos|vem\s+crescendo|yoy|year[-\s]?over[-\s]?year)\b/i;
 
 /** Global evolution words must use the annual time-series tool, not a snapshot ranking. */
 export function isGlobalEvolutionQuestion(question: string): boolean {
@@ -6768,11 +6768,16 @@ export function applyBrasilImportsDefaultEvolutionPeriod(
   if (!isGlobalEvolutionQuestion(question) || extractEvolutionYearRangeFromQuestion(question)) {
     return intent;
   }
+  const recentYearCount = extractRequestedRecentYears(question);
+  const anoFim = 2026;
+  const anoInicio = recentYearCount
+    ? Math.max(2024, anoFim - recentYearCount + 1)
+    : 2024;
   return {
     ...intent,
     ano: null,
-    ano_inicio: 2024,
-    ano_fim: 2026,
+    ano_inicio: anoInicio,
+    ano_fim: anoFim,
   };
 }
 
