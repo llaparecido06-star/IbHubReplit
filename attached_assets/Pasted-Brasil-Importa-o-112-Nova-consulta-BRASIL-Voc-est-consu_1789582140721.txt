@@ -1,0 +1,294 @@
+Brasil · Importação
+⚡
+112
+Nova consulta
+🧠
+BRASIL
+
+> 🔎 Você está consultando o mercado brasileiro de vinhos importados. Fonte: Ideal.BI.
+
+Filtros e Dimensões de Pesquisa:
+
+• Período (Ano e Mês) e Categoria (NCM)
+
+• Origem: Continente, País, Região e DOC
+
+• Produto: Produtor/Marca, Rótulo, Tipo (tinto, branco ou rosé) e Uva
+
+• Inteligência Comercial: Segmentação de Preço (FOB/C9L) e Distribuidor
+
+Métricas disponíveis: FOB US$, caixas equivalentes de 9 litros (C9L), garrafas, litros, preço médio US$/C9L.
+
+📅 Atualizada até: junho de 2026 (histórico desde 2024).
+
+Modelo de Pergunta objetiva:
+
+• Quais os principais distribuidores do Chile?
+
+• Quais os principais produtores da Argentina?
+
+• Como se divide a segmentação de preços de Portugal?
+
+• Quais os principais rótulos do Alentejo?
+
+• Quais as principais marcas de Chablis?
+
+• Qual o share dos principais tipos de vinho no Brasil?
+
+• Qual o portfólio do distribuidor Casa Flora?
+
+A IA está configurada para aprofundar suas análises em até 3 perguntas de acompanhamento dentro do mesmo tema. Para pesquisar um novo assunto, inicie uma nova consulta.
+
+Quais os principais países de origem por market share?
+Quais as top 10 marcas de vinho tinto?
+Como evoluiu o preço médio US$/C9L nos últimos anos?
+👍
+👎
+Por favor, mostre o Ranking de Marcas considerando Valor e Volume no período: Últimos 3 anos. Aplicar os seguintes filtros: Somente da Italia de Toscana
+🧠
+Confira sua pesquisa antes de consultar os dados
+
+- regiao: TOSCANA
+
+- pais_origem: ITÁLIA
+
+- Período: 2024–2026
+
+- Dimensões: produtor
+
+- Limite: Top 15
+
+- Métricas: participação no valor FOB (%) e participação no volume C9L (%); preço médio US$/C9L quando disponível
+
+Ainda não consultei os dados nem descontei créditos. Esse entendimento está correto?
+
+Confirmar e consultar — 1 crédito
+Alterar pesquisa
+Cancelar
+👍
+👎
+Confirmar e consultar — 1 crédito
+🧠
+🔎 Entendimento validado: evolução anual de share e preço médio, com região = TOSCANA; país de origem = ITÁLIA.
+
+## produtor
+
+### Participação por valor FOB
+
+Evolução anual por produtor — Top 15 (2024–2026):
+
+Share calculado sobre o faturamento total (valor FOB) de cada ano dentro do recorte confirmado.
+
+2024 (preço médio geral: US$ 69.4/cx9L):
+
+• ANTINORI: 16.4% share, preço médio US$ 105.3/cx9L
+
+• CASTELLANI: 8.9% share, preço médio US$ 31.2/cx9L
+
+• MAZZEI: 3.3% share, preço médio US$ 52.0/cx9L
+
+• BIONDI SANTI: 3.3% share, preço médio US$ 120.8/cx9L
+
+• TENUTA DELL'ORNELLAIA: 3.0% share, preço médio US$ 322.2/cx9L
+
+• CA MARCANDA: 2.9% share, preço médio US$ 354.7/cx9L
+
+• CECCHI: 2.9% share, preço médio US$ 48.6/cx9L
+
+• IWB ITALIA: 2.3% share, preço médio US$ 52.3/cx9L
+
+• TENUTA SAN GUIDO: 2.0% share, preço médio US$ 416.6/cx9L
+
+• LA BRANCAIA: 1.8% share, preço médio US$ 85.0/cx9L
+
+• BORGO SCOPETO E CAPARZO: 1.7% share, preço médio US$ 48.4/cx9L
+
+• ANGELINI WINES: 1.4% share, preço médio US$ 178.0/cx9L
+
+• CASTELLO BANFI: 1.3% share, preço médio US$ 163.9/cx9L
+
+• CASTELLO FINOTO: 1.2% share, preço médio US$ 154.8/cx9L
+
+• UGGIANO: 1.2% share, preço médio US$ 29.3/cx9L
+
+2025 (preço médio geral: US$ 76.8/cx9L):
+
+• ANTINORI: 14.0% share, preço médio US$ 127.6/cx9L
+
+• CASTELLANI: 7.9% share, preço médio US$ 37.9/cx9L
+
+• BIONDI SANTI: 4.1% share, preço médio US$ 112.7/cx9L
+
+• TENUTE PICCINI: 3.3% share, preço médio US$ 47.0/cx9L
+
+• TENUTA SAN GUIDO: 3.0% share, preço médio US$ 505.5/cx9L
+
+• ROCCA DELLE MACIE: 2.8% share, preço médio US$ 83.3/cx9L
+
+• TENUTA DELL'ORNELLAIA: 2.4% share, preço médio US$ 272.4/cx9L
+
+• MAZZEI: 2.3% share, preço médio US$ 59.3/cx9L
+
+• CA MARCANDA: 2.2% share, preço médio US$ 366.6/cx9L
+
+• CASTELLO FINOTO: 2.0% share, preço médio US$ 171.3/cx9L
+
+• CECCHI: 1.8% share, preço médio US$ 55.3/cx9L
+
+• IWB ITALIA: 1.7% share, preço médio US$ 56.8/cx9L
+
+• LEONARDO DA VINCI: 1.6% share, preço médio US$ 112.9/cx9L
+
+• BORGO SCOPETO E CAPARZO: 1.6% share, preço médio US$ 47.8/cx9L
+
+• CASTELLO BANFI: 1.5% share, preço médio US$ 178.6/cx9L
+
+2026 (até Jun; parcial) (preço médio geral: US$ 70.6/cx9L):
+
+• ANTINORI: 10.7% share, preço médio US$ 96.5/cx9L
+
+• CASTELLANI: 7.6% share, preço médio US$ 34.8/cx9L
+
+• TENUTE PICCINI: 6.6% share, preço médio US$ 39.1/cx9L
+
+• TENUTA DELL'ORNELLAIA: 4.0% share, preço médio US$ 334.8/cx9L
+
+• BIONDI SANTI: 2.7% share, preço médio US$ 80.4/cx9L
+
+• VILLA POGGIO SALVI: 2.7% share, preço médio US$ 129.9/cx9L
+
+• MAZZEI: 2.3% share, preço médio US$ 62.3/cx9L
+
+• CASTELLO BANFI: 2.3% share, preço médio US$ 165.5/cx9L
+
+• ROCCA DELLE MACIE: 2.2% share, preço médio US$ 71.5/cx9L
+
+• TENUTA FANTI DI FANTI: 2.0% share, preço médio US$ 107.7/cx9L
+
+• CARPINETO: 1.9% share, preço médio US$ 71.2/cx9L
+
+• BORGO SCOPETO E CAPARZO: 1.7% share, preço médio US$ 48.2/cx9L
+
+• IWB ITALIA: 1.6% share, preço médio US$ 54.3/cx9L
+
+• POGGIO RUBINO: 1.6% share, preço médio US$ 214.5/cx9L
+
+• FREIXENET: 1.5% share, preço médio US$ 32.2/cx9L
+
+Maiores mudanças de participação entre produtores:
+
+• 2025 vs. 2024: ganhos: TENUTA SAN GUIDO +1.0 p.p., CASTELLO FINOTO +0.8 p.p., BIONDI SANTI +0.8 p.p.; perdas: ANTINORI -2.4 p.p., CECCHI -1.1 p.p., CASTELLANI -1.0 p.p.
+
+• 2026 vs. 2025 (jan–Jun): ganhos: TENUTE PICCINI +2.2 p.p., TENUTA DELL'ORNELLAIA +0.9 p.p.; perdas: CASTELLANI -2.5 p.p., ANTINORI -1.4 p.p., FREIXENET -0.9 p.p.
+
+(⚠️ Recorte filtrado por regiao="TOSCANA", pais_origem="ITALIA" — os share% são relativos a esse recorte, não ao mercado total.)
+
+### Participação por volume C9L
+
+Evolução anual por produtor — Top 15 (2024–2026):
+
+Share calculado sobre o volume total (C9L) de cada ano dentro do recorte confirmado.
+
+2024 (preço médio geral: US$ 69.4/cx9L):
+
+• CASTELLANI: 19.9% share, preço médio US$ 31.2/cx9L
+
+• ANTINORI: 10.8% share, preço médio US$ 105.3/cx9L
+
+• MAZZEI: 4.4% share, preço médio US$ 52.0/cx9L
+
+• CECCHI: 4.1% share, preço médio US$ 48.6/cx9L
+
+• IWB ITALIA: 3.1% share, preço médio US$ 52.3/cx9L
+
+• UGGIANO: 2.9% share, preço médio US$ 29.3/cx9L
+
+• BORGO SCOPETO E CAPARZO: 2.5% share, preço médio US$ 48.4/cx9L
+
+• COLI S.P.A.: 1.9% share, preço médio US$ 27.2/cx9L
+
+• BIONDI SANTI: 1.9% share, preço médio US$ 120.8/cx9L
+
+• BONACCHI: 1.8% share, preço médio US$ 37.3/cx9L
+
+• FANTINI GROUP: 1.8% share, preço médio US$ 44.2/cx9L
+
+• RUFFINO: 1.5% share, preço médio US$ 47.7/cx9L
+
+• LA BRANCAIA: 1.4% share, preço médio US$ 85.0/cx9L
+
+• NATALE VERGA: 1.4% share, preço médio US$ 33.6/cx9L
+
+• MARTOCCIA: 1.4% share, preço médio US$ 19.5/cx9L
+
+2025 (preço médio geral: US$ 76.8/cx9L):
+
+• CASTELLANI: 16.0% share, preço médio US$ 37.9/cx9L
+
+• ANTINORI: 8.4% share, preço médio US$ 127.6/cx9L
+
+• TENUTE PICCINI: 5.4% share, preço médio US$ 47.0/cx9L
+
+• MAZZEI: 3.0% share, preço médio US$ 59.3/cx9L
+
+• BONACCHI: 2.8% share, preço médio US$ 39.1/cx9L
+
+• FREIXENET: 2.8% share, preço médio US$ 34.6/cx9L
+
+• BIONDI SANTI: 2.8% share, preço médio US$ 112.7/cx9L
+
+• ROCCA DELLE MACIE: 2.6% share, preço médio US$ 83.3/cx9L
+
+• BORGO SCOPETO E CAPARZO: 2.6% share, preço médio US$ 47.8/cx9L
+
+• UGGIANO: 2.5% share, preço médio US$ 31.0/cx9L
+
+• CECCHI: 2.4% share, preço médio US$ 55.3/cx9L
+
+• IWB ITALIA: 2.4% share, preço médio US$ 56.8/cx9L
+
+• RUFFINO: 2.0% share, preço médio US$ 43.2/cx9L
+
+• FANTINI GROUP: 1.7% share, preço médio US$ 54.5/cx9L
+
+• CASA VINICOLA ZONIN: 1.5% share, preço médio US$ 55.1/cx9L
+
+2026 (até Jun; parcial) (preço médio geral: US$ 70.6/cx9L):
+
+• CASTELLANI: 15.4% share, preço médio US$ 34.8/cx9L
+
+• TENUTE PICCINI: 12.0% share, preço médio US$ 39.1/cx9L
+
+• ANTINORI: 7.8% share, preço médio US$ 96.5/cx9L
+
+• FREIXENET: 3.3% share, preço médio US$ 32.2/cx9L
+
+• MAZZEI: 2.7% share, preço médio US$ 62.3/cx9L
+
+• BORGO SCOPETO E CAPARZO: 2.6% share, preço médio US$ 48.2/cx9L
+
+• BIONDI SANTI: 2.4% share, preço médio US$ 80.4/cx9L
+
+• ROCCA DELLE MACIE: 2.2% share, preço médio US$ 71.5/cx9L
+
+• SENSI: 2.1% share, preço médio US$ 49.6/cx9L
+
+• IWB ITALIA: 2.1% share, preço médio US$ 54.3/cx9L
+
+• NATALE VERGA: 2.0% share, preço médio US$ 36.0/cx9L
+
+• CARPINETO: 1.8% share, preço médio US$ 71.2/cx9L
+
+• BONACCHI: 1.8% share, preço médio US$ 42.1/cx9L
+
+• CECCHI: 1.6% share, preço médio US$ 58.0/cx9L
+
+• VIGNAIOLI: 1.5% share, preço médio US$ 48.9/cx9L
+
+Maiores mudanças de participação entre produtores:
+
+• 2025 vs. 2024: ganhos: BONACCHI +1.0 p.p., BIONDI SANTI +0.9 p.p., RUFFINO +0.5 p.p.; perdas: CASTELLANI -3.9 p.p., ANTINORI -2.4 p.p., CECCHI -1.7 p.p.
+
+• 2026 vs. 2025 (jan–Jun): ganhos: TENUTE PICCINI +5.0 p.p., ANTINORI +1.3 p.p., BIONDI SANTI +0.1 p.p.; perdas: FREIXENET -1.5 p.p., CASTELLANI -0.9 p.p., BORGO SCOPETO E CAPARZO -0.7 p.p.
+
+(⚠️ Recorte filtrado por regiao="TOSCANA", pais_origem="ITALIA" — os share% são relativos a esse recorte, não ao mercado total.)

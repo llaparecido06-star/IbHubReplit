@@ -1413,7 +1413,7 @@ function normalizeDim(raw: unknown, tableName: string, kind: "ranking" | "filter
       subregioa: "doc",
     };
     dim = brasilImportsAliases[dim] ?? dim;
-    if (dim === "marca") return "produtor";
+    if (dim === "marca") return "rotulo";
     if (dim === "importador") return "distribuidor";
     if (dim === "produto") return "descricao_ncm";
     if (dim === "subregiao" || dim === "sub_regiao") return "doc";
@@ -2780,8 +2780,9 @@ export function inheritValidatedTimeSeriesScope(
 }
 
 /**
- * In Brasil Importação, "marca(s)" is the commercial producer grouping
- * (`MARCA RELATORIO`). Product labels remain a separate `rotulo` dimension.
+ * In Brasil Importação, user-facing "marca(s)" means the commercial product
+ * label (`MARCA COMPLETA`), represented by the logical `rotulo` dimension.
+ * Producer/company requests remain a separate `produtor` dimension.
  */
 export function enforceBrasilImportsBrandRankingIntent(
   raw: RawMarketQueryIntent,
@@ -2806,11 +2807,11 @@ export function enforceBrasilImportsBrandRankingIntent(
     ? raw.dimensions.map(dimension => {
       const normalizedDimension = normalizeDim(dimension, "market_brasil_imports", "ranking");
       return normalizedDimension === "produtor" || normalizedDimension === "rotulo"
-        ? "produtor"
+        ? "rotulo"
         : normalizedDimension;
     })
-    : ["produtor"];
-  return { ...raw, dimension: dimensions[0] ?? "produtor", dimensions, filters };
+    : ["rotulo"];
+  return { ...raw, dimension: dimensions[0] ?? "rotulo", dimensions, filters };
 }
 
 function isGenericBrasilImportsWineDescriptor(value: string): boolean {

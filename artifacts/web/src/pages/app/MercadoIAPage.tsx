@@ -1338,7 +1338,7 @@ function MercadoIAPageInner() {
             <div>
               <h3 style={{ fontSize: 18, color: NAVY, margin: "0 0 16px" }}>O que você deseja analisar?</h3>
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                {["Ranking de Marcas", "Ranking de Produtores", "Ranking de Importadores", "Evolução do Mercado", "Comparativo de Países de Origem", "Comparativo de Tipos de Vinho"].map(opt => (
+                {["Ranking de Marcas/Rótulos", "Ranking de Produtores", "Ranking de Importadores", "Evolução do Mercado", "Comparativo de Países de Origem", "Comparativo de Tipos de Vinho"].map(opt => (
                   <button
                     key={opt}
                     onClick={() => setBData(p => ({ ...p, dimension: opt }))}

@@ -319,15 +319,16 @@ export function normalizeMarketDirection(raw: string): string | null {
  * Normalise a logical dimension name to the physical column name used by the
  * given table's RPC.
  *
- * market_brasil_imports has two distinct brand-related dimensions:
+ * market_brasil_imports exposes user-facing brand terms as labels:
  *   "rotulo"   → MARCA COMPLETA (the wine label visible to consumers)
- *   "marca"    → MARCA RELATORIO (the commercial brand / producer grouping)
- *   "produtor" → "marca" (the same company grouping)
+ *   "marca"    → "rotulo" (same user-facing product concept)
+ *   "produtor" → "marca" (MARCA RELATORIO, the producer/company grouping)
  *
  * All other tables pass the dimension through unchanged.
  */
 export function normalizeDimForTable(dim: string, tableName: string): string {
   if (tableName === "market_brasil_imports") {
+    if (dim === "marca") return "rotulo";
     if (dim === "produtor") return "marca";
   }
   return dim;

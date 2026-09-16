@@ -132,7 +132,7 @@ describe("Brasil Imports country and distributor grounding", () => {
   ])("never drops Provence from the exact user wording: %s", question => {
     expect(inferBrasilImportsWineRegionRankingIntent(question)).toMatchObject({
       action: "ranking",
-      dimension: "marca",
+      dimension: "rotulo",
       filters: [
         { dim: "pais_origem", val: "FRANÇA" },
         { dim: "regiao", val: "PROVENCE" },
@@ -514,7 +514,7 @@ const rankingCases: RankingRegressionCase[] = [
     },
   },
   {
-    id: "ranking-produtores-marca-nao-rotulo",
+    id: "ranking-marcas-como-rotulos",
     question: "Quais as principais marcas produtoras de vinhos italianos?",
     raw: intent({
       dimension: "rotulo",
@@ -528,8 +528,8 @@ const rankingCases: RankingRegressionCase[] = [
     ],
     expected: {
       evidence: ["Marchesi", "34.1%", "US$ 28.60/C9L"],
-      contradictions: ["rótulos", "2023"],
-      dimension: "produtor",
+      contradictions: ["produtores", "2023"],
+      dimension: "rotulo",
       filters: [{ dim: "pais_origem", val: "ITALIA" }],
       rankBy: "value",
       period: {},
