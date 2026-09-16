@@ -50,6 +50,70 @@ export interface RawMarketQueryIntent {
   comparison_years?: number[];
   /** Rolling period explicitly requested in the current turn. */
   rolling_months?: number;
+  /** Essential slots still needed before this intent can be validated and confirmed. */
+  missing_fields?: Array<"analysis_type" | "dimension" | "period" | "metric" | "geography">;
+}
+
+/**
+ * Combines a persisted conversational draft with the latest structured turn.
+ * The latest turn replaces scalar choices and filters of the same dimension;
+ * unrelated filters and already collected slots remain intact.
+ */
+export function mergeProgressiveMarketIntent(
+  previous: RawMarketQueryIntent,
+  current: RawMarketQueryIntent,
+): RawMarketQueryIntent {
+  const filters = new Map<string, MarketIntentFilter>();
+  for (const filter of previous.filters ?? []) filters.set(filter.dim, filter);
+  for (const filter of current.filters ?? []) filters.set(filter.dim, filter);
+
+  const currentDimensions = current.dimensions?.filter(Boolean) ?? [];
+  const previousDimensions = previous.dimensions?.filter(Boolean) ?? [];
+  const dimensions = currentDimensions.length ? currentDimensions : previousDimensions;
+  const dimension = current.dimension || dimensions[0] || previous.dimension || null;
+
+  return {
+    ...previous,
+    ...current,
+    dimension,
+    dimensions,
+    filters: [...filters.values()],
+    or_filters: current.or_filters?.length ? current.or_filters : previous.or_filters,
+    missing_fields: current.missing_fields ?? previous.missing_fields ?? [],
+  };
+}
+
+/**
+ * Converts a broad "I want to analyze this market" request into one free,
+ * focused clarification instead of silently choosing a ranking dimension.
+ */
+export function requireProgressiveMarketIntentClarification(
+  raw: RawMarketQueryIntent,
+  question: string,
+  lang = "pt",
+): RawMarketQueryIntent {
+  if (raw.action === "clarify") return raw;
+  const normalized = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  const isBroadAnalysisRequest = /\b(?:quero|gostaria|preciso|desejo|vamos|quiero|quisiera|i want|i(?:'d| would) like)\b[\s\S]{0,40}\b(?:analis|analy[sz]|investig|pesquis|entender|explor)/i
+    .test(normalized);
+  const namesAnalysis = /\b(?:ranking|top|principais?|maiores?|lider|evolu|crescimento|compar|share|participa|pre[cç]o|volume|valor|faturamento|marcas?|rotulos?|produtores?|fabricantes?|vinicolas?|distribuidores?|importadores?|exportadores?|paises?|regioes?|doc|uvas?|tipos?|segmentos?)\b/i
+    .test(normalized);
+  if (!isBroadAnalysisRequest || namesAnalysis) return raw;
+
+  const clarification = lang === "es"
+    ? "¿Qué quieres analizar: marcas/etiquetas, productores, distribuidores, países de origen o la evolución total del mercado?"
+    : lang === "en"
+      ? "What would you like to analyze: brands/labels, producers, distributors, origin countries, or the market's overall evolution?"
+      : "O que você quer analisar: marcas/rótulos, produtores, distribuidores, países de origem ou a evolução total do mercado?";
+  return {
+    ...raw,
+    action: "clarify",
+    clarification,
+    missing_fields: ["dimension"],
+  };
 }
 
 export interface ValidatedRankingIntent {
@@ -4662,7 +4726,7 @@ export function buildIntentInterpreterPrompt(tableName: string, lang = "pt"): st
     ? '18. EXP_ARGENTINA: a coluna tipo usa somente WINE, SPARKLING e BULK. Quando a pergunta nomear exatamente um deles, inclua filters=[{dim:"tipo",val:"..."}], independentemente do idioma: vinho/vino/wine/vin → WINE; espumante/espumoso/sparkling/vin mousseux/spumante → SPARKLING; a granel/granel/bulk/en vrac/sfuso → BULK. Não adicione esse filtro quando o usuário estiver pedindo um ranking geral da própria dimensão tipo.'
     : "";
   const brasilImportsVocabularyRule = tableName === "market_brasil_imports"
-    ? '18. Brasil Importação — vocabulário obrigatório: NCM/categoria/classificação fiscal → descricao_ncm; origem/país de procedência/procedência → pais_origem; continente: AS = América do Sul, EU = Europa, AN = América do Norte, AF = África, OCEANIA = Oceania, ASIA = Ásia; tamanho da garrafa/capacidade/formato/embalagem → formato_garrafa; uma medida específica como 1,5L, 1.5 L ou 1500ml é SEMPRE filters=[{dim:"formato_garrafa",val:"1.5"}] quando o ranking é de vinhos, rótulos, produtores ou distribuidores — nunca uma dimensão extra de ranking; segmentação FOB/segmentação de preço/faixa de preço/clusterização de preço → segmento; casta/variedade/espécie → uva; cor/tonalidade → tipo; rótulo/etiqueta/SKU/marca completa → rotulo; produtor/marca/exportador/fornecedor/marca relatório → produtor; distribuidor/importador/vendedor/provável distribuidor → distribuidor; canal/tipo de cliente → distribuicao; terroir/território/localidade → regiao; DOC/sub-região/subregião/tipos de vinho → doc. FOB US$/valor/faturamento/custo usam rank_by="value"; preço médio/ticket médio/valor médio são a métrica USD/C9L, nunca uma dimensão ou filtro.'
+    ? '18. Brasil Importação — vocabulário obrigatório: NCM/categoria/classificação fiscal → descricao_ncm; origem/país de procedência/procedência → pais_origem; continente: AS = América do Sul, EU = Europa, AN = América do Norte, AF = África, OCEANIA = Oceania, ASIA = Ásia; tamanho da garrafa/capacidade/formato/embalagem → formato_garrafa; uma medida específica como 1,5L, 1.5 L ou 1500ml é SEMPRE filters=[{dim:"formato_garrafa",val:"1.5"}] quando o ranking é de vinhos, rótulos, produtores ou distribuidores — nunca uma dimensão extra de ranking; segmentação FOB/segmentação de preço/faixa de preço/clusterização de preço → segmento; casta/variedade/espécie → uva; cor/tonalidade → tipo; marca/rótulo/etiqueta/SKU/marca completa → rotulo; produtor/fabricante/vinícola/bodega/exportador/fornecedor/marca relatório → produtor; distribuidor/importador/vendedor/provável distribuidor → distribuidor; canal/tipo de cliente → distribuicao; terroir/território/localidade → regiao; DOC/sub-região/subregião/tipos de vinho → doc. FOB US$/valor/faturamento/custo usam rank_by="value"; preço médio/ticket médio/valor médio são a métrica USD/C9L, nunca uma dimensão ou filtro.'
     : "";
   const globalCountryRoleRule = tableName === "market_global"
     ? '18. Global — papéis de país são distintos: “quais países importam mais?” → dimension="pais_base"; “quais países exportam mais?” → dimension="pais_origem"; “quais países importam vinhos franceses/da França?” → dimension="pais_base", filters=[{dim:"pais_origem",val:"FRANÇA"}]. Um follow-up como “somente da França” mantém dimension="pais_base" e aplica/substitui o filtro pais_origem. O share desse ranking deve ser recalculado somente entre os países importadores que passam pelo filtro de origem, nunca reutilizado do ranking mundial sem filtro.'
@@ -4678,7 +4742,8 @@ IDIOMA DA CLARIFICAÇÃO: ${lang}
 REGRAS:
 1. action="ranking" transporta consultas à base, mas o formato deve respeitar o número pedido. Pergunta singular e concreta ("Qual o share da França?", "Qual o distribuidor do rótulo Almaviva?") pede uma resposta direta de uma entidade: top_n=1 e single_value=true. Pergunta plural ou com top/principais/líderes/ranking/maiores pede lista e single_value=false. Exemplos obrigatórios: "Quais são as regiões de Portugal?" → dimension="regiao", filters=[{dim:"pais_origem",val:"PORTUGAL"}]. "Quais são os DOC da França?" → dimension="doc", filters=[{dim:"pais_origem",val:"FRANCA"}]. "Ranking de vinhos italianos de Brunello" → dimension="rotulo", filters=[{dim:"pais_origem",val:"ITALIA"},{dim:"doc",val:"BRUNELLO"}]. Brunello, Chablis e Petit Chablis não são valores de tipo nem rótulos; são DOC distintos. A coluna física DOC pode agrupar Chablis, portanto a descrição detalhada separa as linhas de Petit Chablis. "Quais são as regiões da Europa?" → dimension="regiao", filters=[{dim:"continente",val:"EUROPA"}]. Nunca troque DOC por regiao nem regiao por DOC.
 2. action="other" para tendências, comparações temporais, busca de uma entidade, período disponível ou perguntas informativas.
-3. action="clarify" se não for possível determinar com segurança o que ranquear, se houver conflito ou ambiguidade.
+3. action="clarify" se não for possível determinar com segurança o que analisar, se houver conflito, ambiguidade ou faltar um parâmetro essencial que altere materialmente o resultado. Preserve no JSON todos os parâmetros já conhecidos, preencha missing_fields e faça em clarification UMA única pergunta curta sobre o próximo campo. Nunca invente o campo ausente. Esclarecimentos não consultam dados nem consomem crédito.
+3A. Refinamento progressivo: pedidos genéricos como "quero analisar vinhos franceses" não estão prontos. Primeiro esclareça o tipo/dimensão da análise; depois período ou métrica somente quando não houver padrão seguro. Não exija Região quando o país já define um recorte válido, não pergunte por filtros opcionais e não repita um campo presente no histórico ou no bloco PESQUISA PARCIAL. Quando todos os campos essenciais estiverem definidos, retorne action="ranking" para o servidor gerar a confirmação.
 4. Para ranking, retorne dimensions como a lista ORDENADA de todas as dimensões pedidas e mantenha dimension igual ao primeiro item dessa lista por compatibilidade. Não trunque a lista: o servidor aplica o limite de seis e pede esclarecimento quando necessário. Todas as dimensões compartilham os mesmos filtros. Nunca transforme uma dimensão solicitada em filtro. Nunca descarte um filtro. Exemplo: "quais os NCM de Chianti e detalhe as marcas e distribuidores de vinhos tintos" → dimensions=["descricao_ncm","marca","distribuidor"], filters=[{dim:"pais_origem",val:"ITÁLIA"},{dim:"doc",val:"CHIANTI"},{dim:"tipo",val:"TINTO"}].
 4A. Valores alternativos da MESMA dimensão têm semântica OR e devem ir todos em or_filters, nunca juntos em filters. Use uma única dimensão em or_filters e preserve cada nome na ordem pedida. Exemplo: “vinícolas distribuídas por World Wine/La Pastina, Cantu e Grand Cru” → dimension="produtor", filters=[], or_filters=[{dim:"distribuidor",val:"World Wine"},{dim:"distribuidor",val:"La Pastina"},{dim:"distribuidor",val:"Cantu"},{dim:"distribuidor",val:"Grand Cru"}]. A mesma regra vale em qualquer idioma e para “trabalham com”, “distribuídas por”, “work with”, “distributed by”, “trabajan con” e equivalentes.
 5. Em follow-up curto, preserve os filtros e a dimensão confirmados (ou todas as dimensões, se forem múltiplas) na conversa anterior; altere apenas o que o usuário modificar explicitamente. Uma pergunta que inicia um novo assunto ("Quais são os principais produtores do Chile?") começa um novo recorte mesmo sem dizer "nova consulta". "No geral" ou "sem filtro" limpa os filtros.

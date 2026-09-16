@@ -90,6 +90,8 @@ import {
   getMarketQueryFilterLimit,
   getSupportedIntentDimensions,
   mergeMarketQueryIntentWithPrevious,
+  mergeProgressiveMarketIntent,
+  requireProgressiveMarketIntentClarification,
   normalizeIntentDimensionForRpc,
   normalizeStructuredPeriodFilters,
   normalizeBrasilImportsFilter,
@@ -2333,12 +2335,17 @@ const MARKET_INTENT_TOOL: OpenAI.Chat.ChatCompletionTool = {
         remove_filter_dimensions: { type: "array", items: { type: "string", enum: DIM_ENUM } },
         preco_min_usd: { type: ["number", "null"] },
         preco_max_usd: { type: ["number", "null"] },
+        missing_fields: {
+          type: "array",
+          description: "Campos essenciais ainda ausentes. Em action=clarify, liste apenas o próximo ou os próximos campos realmente necessários.",
+          items: { type: "string", enum: ["analysis_type", "dimension", "period", "metric", "geography"] },
+        },
       },
       required: [
         "action", "dimension", "dimensions", "filters", "or_filters", "rank_by", "ano", "mes", "mes_fim",
         "top_n", "confidence", "ambiguities", "unsupported_filters", "clarification",
         "follow_up", "clear_filters", "clear_period", "remove_filter_dimensions",
-        "preco_min_usd", "preco_max_usd",
+        "preco_min_usd", "preco_max_usd", "missing_fields",
       ],
     },
   },
@@ -7789,6 +7796,100 @@ async function clearPendingMarketIntentConfirmation(
     .eq("user_id", userId);
 }
 
+interface PendingProgressiveMarketIntent {
+  kind: "progressive_market_intent";
+  table_name: string;
+  original_question: string;
+  partial_intent: RawMarketQueryIntent;
+  missing_fields: string[];
+  created_at: string;
+}
+
+function parsePendingProgressiveMarketIntent(
+  filtros: Record<string, unknown> | null | undefined,
+  tableName: string,
+): PendingProgressiveMarketIntent | null {
+  const value = filtros?._pendingProgressiveMarketIntent;
+  if (!value || typeof value !== "object") return null;
+  const raw = value as Record<string, unknown>;
+  if (
+    raw.kind !== "progressive_market_intent"
+    || raw.table_name !== tableName
+    || typeof raw.original_question !== "string"
+    || !raw.partial_intent
+    || typeof raw.partial_intent !== "object"
+  ) return null;
+  return {
+    kind: "progressive_market_intent",
+    table_name: tableName,
+    original_question: raw.original_question,
+    partial_intent: raw.partial_intent as RawMarketQueryIntent,
+    missing_fields: Array.isArray(raw.missing_fields)
+      ? raw.missing_fields.filter((field): field is string => typeof field === "string")
+      : [],
+    created_at: typeof raw.created_at === "string" ? raw.created_at : new Date(0).toISOString(),
+  };
+}
+
+async function loadPendingProgressiveMarketIntent(
+  sessionId: string | undefined,
+  userId: string,
+  tableName: string,
+): Promise<PendingProgressiveMarketIntent | null> {
+  if (!sessionId) return null;
+  const { data } = await supabaseAdmin
+    .from("market_ai_sessions")
+    .select("filtros")
+    .eq("id", sessionId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  return parsePendingProgressiveMarketIntent((data as any)?.filtros, tableName);
+}
+
+async function savePendingProgressiveMarketIntent(
+  sessionId: string,
+  userId: string,
+  pending: PendingProgressiveMarketIntent,
+): Promise<void> {
+  const { data } = await supabaseAdmin
+    .from("market_ai_sessions")
+    .select("filtros")
+    .eq("id", sessionId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (!data) return;
+  await supabaseAdmin
+    .from("market_ai_sessions")
+    .update({
+      filtros: {
+        ...((data as any).filtros ?? {}),
+        _pendingProgressiveMarketIntent: pending,
+      },
+    })
+    .eq("id", sessionId)
+    .eq("user_id", userId);
+}
+
+async function clearPendingProgressiveMarketIntent(
+  sessionId: string,
+  userId: string,
+): Promise<void> {
+  const { data } = await supabaseAdmin
+    .from("market_ai_sessions")
+    .select("filtros")
+    .eq("id", sessionId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (!data) return;
+  const { _pendingProgressiveMarketIntent: _pending, ...remainingFiltros } = (data as any).filtros ?? {};
+  void _pending;
+  await supabaseAdmin
+    .from("market_ai_sessions")
+    .update({ filtros: remainingFiltros })
+    .eq("id", sessionId)
+    .eq("user_id", userId);
+}
+
 export function getMarketIntentConfirmationAction(question: string): "confirm" | "revise" | "cancel" | null {
   const normalized = toSlug(question).replace(/[^a-z0-9]+/g, " ").replace(/\s+/g, " ").trim();
   if (/^(?:confirmar e consultar(?: 1 credito)?|confirmar y consultar(?: 1 credito)?|confirmar|sim consultar dados|si consultar datos|sim|si)$/.test(normalized)) return "confirm";
@@ -8163,12 +8264,14 @@ function publicSessionFiltros(filtros: Record<string, unknown> | null | undefine
     _validatedRankingIntent: _internal,
     _pendingBrasilImportsGeographyClarification: _pending,
     _pendingMarketIntentConfirmation: _pendingConfirmation,
+    _pendingProgressiveMarketIntent: _pendingProgressive,
     _marketAiValidationReceipts: _receipts,
     ...publicFiltros
   } = filtros ?? {};
   void _internal;
   void _pending;
   void _pendingConfirmation;
+  void _pendingProgressive;
   void _receipts;
   return publicFiltros;
 }
@@ -9161,6 +9264,28 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
 
     const confirmationAction = getMarketIntentConfirmationAction(persistedQuestion);
     const pendingConfirmation = await loadPendingMarketIntentConfirmation(session_id, userId, tableName);
+    let pendingProgressiveIntent = await loadPendingProgressiveMarketIntent(session_id, userId, tableName);
+    const startsFreshProgressiveIntent = /\b(?:nova consulta|nova pesquisa|come[cç](?:ar|e) do zero|reiniciar pesquisa|new query|start over)\b/i
+      .test(persistedQuestion);
+    if (pendingProgressiveIntent && startsFreshProgressiveIntent && session_id) {
+      await clearPendingProgressiveMarketIntent(session_id, userId);
+      pendingProgressiveIntent = null;
+    }
+    if (pendingProgressiveIntent && confirmationAction === "cancel" && session_id) {
+      const msg = userLang === "es"
+        ? "Investigación cancelada. No se consultaron datos ni se descontaron créditos."
+        : "Pesquisa cancelada. Nenhum dado foi consultado e nenhum crédito foi descontado.";
+      await clearPendingProgressiveMarketIntent(session_id, userId);
+      await saveMessages(session_id, persistedQuestion, msg);
+      res.json({
+        answer: msg,
+        suggestions: [],
+        session_id,
+        credits_remaining: credits.credits_remaining,
+        credits_total: credits.credits_total,
+      });
+      return;
+    }
     const latestAssistantBeforeConfirmation = [...history].reverse().find(message =>
       message.role === "assistant" && typeof message.content === "string"
     )?.content;
@@ -9286,6 +9411,19 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         const producerAveragePriceIntent = tableName === "market_brasil_imports"
           ? inferBrasilImportsProducerAveragePriceEvolutionIntent(question)
           : null;
+        const marketWideAveragePriceEvolutionIntent: RawMarketQueryIntent | null =
+          tableName === "market_brasil_imports"
+          && !producerAveragePriceIntent
+          && isBrasilImportsAveragePriceAnnualSeriesQuestion(question)
+            ? {
+              action: "other",
+              filters: [],
+              follow_up: false,
+              clear_filters: true,
+              clear_period: true,
+              missing_fields: [],
+            }
+            : null;
         const hasExplicitBrasilImportsEvolutionScope = tableName === "market_brasil_imports"
           && isBrasilImportsPublicAggregateEvolutionQuestion(question)
           && brasilImportsQuestionCatalog.matches.length > 0;
@@ -9317,7 +9455,12 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         const knownWineGeographyIntent = tableName === "market_brasil_imports"
           ? inferBrasilImportsWineRegionRankingIntent(question)
           : null;
-        if (selectedGeographyIntent) {
+        if (marketWideAveragePriceEvolutionIntent) {
+          // This question has a closed, server-owned source-row calculation
+          // below. Do not let the ranking interpreter invent a dimension/filter
+          // pair and reject the request as circular before that calculation.
+          rawIntent = marketWideAveragePriceEvolutionIntent;
+        } else if (selectedGeographyIntent) {
           rawIntent = selectedGeographyIntent;
         } else if (forceValidatedTemporalContinuation) {
           // Temporal continuations belong to the time-series path. Running the
@@ -9331,7 +9474,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             clear_period: false,
           };
         } else {
-          const relationshipIntent = tableName === "market_brasil_imports"
+          const relationshipIntent = pendingProgressiveIntent
+            ? null
+            : tableName === "market_brasil_imports"
             ? inferBrasilImportsEntityRelationshipIntent(question, previousIntent)
             : tableName.startsWith("EXP_")
               && getSupportedIntentDimensions(tableName).includes("exportador")
@@ -9344,6 +9489,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             ? lastAssistantMessage.content
             : null;
           const deterministicBrasilImportsIntent = tableName === "market_brasil_imports"
+            && !pendingProgressiveIntent
             ? inferBrasilImportsCompositeBrandAnalysisIntent(question)
               ?? inferBrasilImportsEmptyResultRetryIntent(
                 question,
@@ -9397,7 +9543,16 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
                 history,
                 tableName,
                 userLang,
-                brasilImportsQuestionCatalog.prompt_context,
+                [
+                  brasilImportsQuestionCatalog.prompt_context,
+                  pendingProgressiveIntent
+                    ? `PESQUISA PARCIAL VALIDADA (estado do servidor; preserve o que não foi alterado):\n${JSON.stringify({
+                      original_question: pendingProgressiveIntent.original_question,
+                      partial_intent: pendingProgressiveIntent.partial_intent,
+                      missing_fields: pendingProgressiveIntent.missing_fields,
+                    })}`
+                    : "",
+                ].filter(Boolean).join("\n\n"),
               );
             } catch (err) {
               logger.warn({ err, tableName }, "market-ai intent interpretation failed");
@@ -9526,10 +9681,25 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             logger.warn({ err }, "market-ai entity catalog unavailable");
           }
         }
+        if (pendingProgressiveIntent) {
+          rawIntent = mergeProgressiveMarketIntent(
+            pendingProgressiveIntent.partial_intent,
+            rawIntent,
+          );
+        }
+        rawIntent = requireProgressiveMarketIntentClarification(rawIntent, question, userLang);
         if (rawIntent.action === "clarify") {
           const clarification = rawIntent.clarification?.trim()
             || "Preciso confirmar um detalhe antes de consultar os dados.";
           finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+          await savePendingProgressiveMarketIntent(finalSessionId, userId, {
+            kind: "progressive_market_intent",
+            table_name: tableName,
+            original_question: pendingProgressiveIntent?.original_question ?? question,
+            partial_intent: rawIntent,
+            missing_fields: rawIntent.missing_fields ?? [],
+            created_at: pendingProgressiveIntent?.created_at ?? new Date().toISOString(),
+          });
           await saveMessages(finalSessionId, persistedQuestion, clarification);
           res.json({
             answer: clarification,
@@ -9666,6 +9836,19 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       const validation = validateMarketQueryIntent(mergedIntent, tableName, userLang);
       if (validation.status === "clarify") {
         finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+        await savePendingProgressiveMarketIntent(finalSessionId, userId, {
+          kind: "progressive_market_intent",
+          table_name: tableName,
+          original_question: pendingProgressiveIntent?.original_question ?? question,
+          partial_intent: {
+            ...mergedIntent,
+            action: "clarify",
+            clarification: validation.message,
+            missing_fields: mergedIntent.missing_fields ?? [],
+          },
+          missing_fields: mergedIntent.missing_fields ?? [],
+          created_at: pendingProgressiveIntent?.created_at ?? new Date().toISOString(),
+        });
         await saveMessages(finalSessionId, persistedQuestion, validation.message);
         res.json({
           answer: validation.message,
@@ -9677,6 +9860,10 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         return;
       }
       if (validation.status === "ready") {
+        if (pendingProgressiveIntent && session_id) {
+          await clearPendingProgressiveMarketIntent(session_id, userId);
+          pendingProgressiveIntent = null;
+        }
         validatedRankingIntent = tableName === "market_brasil_imports"
           && isBrasilImportsRollingYearQuestion(question)
           ? { ...validation.intent, rolling_months: getBrasilImportsRollingMonths(question) ?? 12 }

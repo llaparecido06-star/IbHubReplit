@@ -52,6 +52,7 @@ import {
   getSupportedIntentDimensions,
   inheritValidatedTimeSeriesScope,
   mergeMarketQueryIntentWithPrevious,
+  mergeProgressiveMarketIntent,
   normalizeIntentDimensionForRpc,
   normalizeStructuredPeriodFilters,
   normalizeMarketQuestionTypos,
@@ -63,6 +64,7 @@ import {
   enforceBrasilImportsBottleSizeIntent,
   inferExportArgentinaTypeQuestionFilter,
   parseStoredValidatedRankingIntent,
+  requireProgressiveMarketIntentClarification,
   shouldInheritValidatedScopeForTemporalQuery,
   validateMarketQueryIntent,
   type RawMarketQueryIntent,
@@ -72,6 +74,76 @@ import {
   applyBrasilImportsDefaultEvolutionPeriod,
   isGlobalEvolutionQuestion,
 } from "../routes/marketAi.js";
+
+describe("progressive market intent collection", () => {
+  it("preserves collected scope while the next answer supplies one missing slot", () => {
+    const merged = mergeProgressiveMarketIntent(
+      {
+        action: "clarify",
+        filters: [{ dim: "pais_origem", val: "FRANÇA" }],
+        missing_fields: ["dimension"],
+      },
+      {
+        action: "ranking",
+        dimension: "rotulo",
+        dimensions: ["rotulo"],
+        filters: [],
+        rank_by: "value",
+        missing_fields: [],
+      },
+    );
+
+    expect(merged).toMatchObject({
+      action: "ranking",
+      dimension: "rotulo",
+      dimensions: ["rotulo"],
+      filters: [{ dim: "pais_origem", val: "FRANÇA" }],
+      rank_by: "value",
+      missing_fields: [],
+    });
+  });
+
+  it("asks one free dimension question for a broad analysis request", () => {
+    const clarified = requireProgressiveMarketIntentClarification(
+      {
+        action: "ranking",
+        dimension: "rotulo",
+        dimensions: ["rotulo"],
+        filters: [{ dim: "pais_origem", val: "FRANÇA" }],
+      },
+      "Quero analisar os vinhos franceses",
+      "pt",
+    );
+
+    expect(clarified).toMatchObject({
+      action: "clarify",
+      missing_fields: ["dimension"],
+      filters: [{ dim: "pais_origem", val: "FRANÇA" }],
+    });
+    expect(clarified.clarification).toMatch(/marcas\/rótulos.*produtores.*distribuidores/i);
+  });
+
+  it("does not interrupt an explicit ranking request", () => {
+    const raw: RawMarketQueryIntent = {
+      action: "ranking",
+      dimension: "rotulo",
+      dimensions: ["rotulo"],
+      filters: [{ dim: "pais_origem", val: "FRANÇA" }],
+    };
+    expect(requireProgressiveMarketIntentClarification(
+      raw,
+      "Quero analisar o ranking das marcas francesas",
+      "pt",
+    )).toEqual(raw);
+  });
+
+  it("instructs the forced function call to return partial state and one question", () => {
+    const prompt = buildIntentInterpreterPrompt("market_brasil_imports", "pt");
+    expect(prompt).toContain("missing_fields");
+    expect(prompt).toMatch(/UMA única pergunta curta/);
+    expect(prompt).toContain("PESQUISA PARCIAL");
+  });
+});
 
 describe("Brasil Importação label substring intent", () => {
   it("keeps Gran Reserva as a required part of every ranked label", () => {

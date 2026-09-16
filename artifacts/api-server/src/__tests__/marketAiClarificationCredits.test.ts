@@ -49,4 +49,24 @@ describe("market-ai clarification and credit ordering", () => {
     expect(source.indexOf("publicSessionFiltros((session as any).filtros)", detailRoute))
       .toBeGreaterThan(detailRoute);
   });
+
+  it("routes market-wide annual average-price evolution before ranking interpretation", () => {
+    const standardIntentStart = source.indexOf("// ── Intenção validada server-side");
+    const deterministicAveragePriceBranch = source.indexOf(
+      "if (marketWideAveragePriceEvolutionIntent)",
+      standardIntentStart,
+    );
+    const rankingInterpreter = source.indexOf(
+      "rawIntent = await interpretMarketQuery(",
+      deterministicAveragePriceBranch,
+    );
+    const annualAveragePriceExecution = source.indexOf(
+      "else if (isBrasilImportsAveragePriceSeries)",
+      rankingInterpreter,
+    );
+
+    expect(deterministicAveragePriceBranch).toBeGreaterThan(standardIntentStart);
+    expect(rankingInterpreter).toBeGreaterThan(deterministicAveragePriceBranch);
+    expect(annualAveragePriceExecution).toBeGreaterThan(rankingInterpreter);
+  });
 });
