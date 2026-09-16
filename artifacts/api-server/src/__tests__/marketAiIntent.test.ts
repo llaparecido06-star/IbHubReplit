@@ -14,6 +14,7 @@ import {
   inferBrasilImportsCompositeBrandAnalysisIntent,
   inferBrasilImportsColorFollowUpIntent,
   inferBrasilImportsEntityRelationshipIntent,
+  inferBrasilImportsEmptyResultRetryIntent,
   inferDedicatedExportDestinationIntent,
   inferDedicatedTradeActorRankingIntent,
   inferBrasilImportsPortfolioIntent,
@@ -1838,6 +1839,85 @@ describe("validateMarketQueryIntent", () => {
         { dim: "descricao_ncm", val: "VINHOS" },
         { dim: "formato_garrafa", val: "1.5" },
       ],
+    });
+  });
+
+  it("preserves category, volume and YTD across labels, similar options and list expansion", () => {
+    const initial: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: [{ dim: "descricao_ncm", val: "VINHOS" }],
+      rank_by: "volume",
+      ano: 2026,
+      top_n: 15,
+    };
+
+    const labels = mergeMarketQueryIntentWithPrevious(
+      ranking({
+        dimensions: ["produtor"],
+        filters: [{ dim: "produtor", val: "VINHOS" }],
+        rank_by: "value",
+        ano: 2023,
+        mes: 10,
+        mes_fim: 10,
+      }),
+      initial,
+      "Quais são os principais rótulos neste mesmo recorte?",
+      "market_brasil_imports",
+    );
+    expect(labels).toMatchObject({
+      dimension: "rotulo",
+      dimensions: ["rotulo"],
+      filters: [{ dim: "descricao_ncm", val: "VINHOS" }],
+      rank_by: "volume",
+      ano: 2026,
+      mes: null,
+      mes_fim: null,
+      top_n: 15,
+    });
+
+    const retryRaw = inferBrasilImportsEmptyResultRetryIntent(
+      "Procure opções semelhantes que realmente existam nesta base.",
+      initial,
+      "## 1. Rótulo\nNão encontrei dados para esse ranking de rótulos.",
+    );
+    expect(retryRaw).not.toBeNull();
+    const similar = mergeMarketQueryIntentWithPrevious(
+      retryRaw!,
+      initial,
+      "Procure opções semelhantes que realmente existam nesta base.",
+      "market_brasil_imports",
+    );
+    expect(similar).toMatchObject({
+      dimension: "rotulo",
+      dimensions: ["rotulo"],
+      filters: [{ dim: "descricao_ncm", val: "VINHOS" }],
+      rank_by: "volume",
+      ano: 2026,
+      top_n: 15,
+    });
+
+    const restored = parseStoredValidatedRankingIntent(
+      validateMarketQueryIntent(similar, "market_brasil_imports").status === "ready"
+        ? (validateMarketQueryIntent(similar, "market_brasil_imports") as { status: "ready"; intent: ValidatedRankingIntent }).intent
+        : null,
+      "market_brasil_imports",
+    );
+    expect(restored).not.toBeNull();
+    const expanded = mergeMarketQueryIntentWithPrevious(
+      { action: "other", filters: [] },
+      restored,
+      "Ver mais",
+      "market_brasil_imports",
+    );
+    expect(expanded).toMatchObject({
+      dimension: "rotulo",
+      dimensions: ["rotulo"],
+      filters: [{ dim: "descricao_ncm", val: "VINHOS" }],
+      rank_by: "volume",
+      ano: 2026,
+      top_n: 20,
     });
   });
 

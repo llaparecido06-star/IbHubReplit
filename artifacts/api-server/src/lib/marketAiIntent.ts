@@ -2167,6 +2167,94 @@ function inferRankingListExpansionFollowUp(
   };
 }
 
+function buildPreservedBrasilImportsFollowUp(
+  previous: ValidatedRankingIntent,
+  dimension: string,
+  topN = previous.top_n,
+): RawMarketQueryIntent {
+  return {
+    action: "ranking",
+    dimension,
+    dimensions: [dimension],
+    filters: [],
+    remove_filter_dimensions: [dimension],
+    rank_by: previous.rank_by,
+    rank_metrics: previous.rank_metrics,
+    metric: previous.metric,
+    ano: previous.ano ?? null,
+    ano_inicio: previous.ano_inicio ?? null,
+    ano_fim: previous.ano_fim ?? null,
+    comparison_years: previous.comparison_years,
+    mes: previous.mes ?? null,
+    mes_fim: previous.mes_fim ?? null,
+    rolling_months: previous.rolling_months,
+    top_n: topN,
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    clarification: null,
+    follow_up: true,
+    clear_filters: false,
+    clear_period: false,
+  };
+}
+
+function inferBrasilImportsSameScopeDimensionFollowUp(
+  previous: ValidatedRankingIntent,
+  question: string,
+  tableName: string,
+): RawMarketQueryIntent | null {
+  if (tableName !== "market_brasil_imports") return null;
+  const normalized = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[?.!]+$/g, "")
+    .trim();
+  if (!/\b(?:neste|nesse|no)\s+mesmo\s+recorte\b|\bcom\s+os\s+mesmos\s+filtros\b/.test(normalized)) {
+    return null;
+  }
+  const token = normalized.match(
+    /\b(?:principais?|ranking\s+(?:de|dos|das))\s+(rotulos?|produtores?|marcas?|distribuidores?|importadores?|tipos?)\b/,
+  )?.[1];
+  if (!token) return null;
+  const dimension = /^rotulo/.test(token)
+    ? "rotulo"
+    : /^produtor|^marca/.test(token)
+      ? "produtor"
+      : /^distribuidor|^importador/.test(token)
+        ? "distribuidor"
+        : "tipo";
+  return buildPreservedBrasilImportsFollowUp(previous, dimension);
+}
+
+export function inferBrasilImportsEmptyResultRetryIntent(
+  question: string,
+  previous: ValidatedRankingIntent | null,
+  previousAssistantContent: string | null,
+): RawMarketQueryIntent | null {
+  if (!previous || !previousAssistantContent) return null;
+  const normalizedQuestion = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  if (!/\b(?:procure|buscar?|mostrar?)\s+opcoes\s+semelhantes\b/.test(normalizedQuestion)) return null;
+  const normalizedAssistant = previousAssistantContent
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  const dimension = /\branking\s+de\s+rotulos\b|##\s*\d+\.\s*rotulo\b/.test(normalizedAssistant)
+    ? "rotulo"
+    : /\branking\s+de\s+produtores\b|##\s*\d+\.\s*produtor\b/.test(normalizedAssistant)
+      ? "produtor"
+      : /\branking\s+de\s+(?:distribuidores|importadores)\b|##\s*\d+\.\s*distribuidor\b/.test(normalizedAssistant)
+        ? "distribuidor"
+        : /\branking\s+de\s+tipos\b|##\s*\d+\.\s*tipo\b/.test(normalizedAssistant)
+          ? "tipo"
+          : null;
+  return dimension ? buildPreservedBrasilImportsFollowUp(previous, dimension) : null;
+}
+
 /**
  * “Filtrar apenas origem França” changes the active filter set, not the
  * ranking subject. Models commonly return the filtered dimension as the
@@ -2461,6 +2549,11 @@ export function mergeMarketQueryIntentWithPrevious(
     tableName,
   );
   const listExpansionFollowUp = inferRankingListExpansionFollowUp(previous, question);
+  const sameScopeDimensionFollowUp = inferBrasilImportsSameScopeDimensionFollowUp(
+    previous,
+    question,
+    tableName,
+  );
   const metricOnlyFollowUp = inferMetricOnlyRankingFollowUp(previous, question);
   const parsedContinuation = serverParsedPeriodContinuation(raw, previous, question);
   const dimensionOnlyFollowUp = inferDimensionOnlyRankingFollowUp(raw, question, tableName);
@@ -2487,6 +2580,7 @@ export function mergeMarketQueryIntentWithPrevious(
     }
     : null;
   const effectiveRaw = explicitProducerRoleCorrection
+    ?? sameScopeDimensionFollowUp
     ?? dimensionOnlyFollowUp
     ?? listExpansionFollowUp
     ?? sparklingCategoryFollowUp

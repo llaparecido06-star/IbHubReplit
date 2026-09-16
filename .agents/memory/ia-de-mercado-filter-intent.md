@@ -15,6 +15,22 @@ Na Brasil Importação, “filtrar apenas vinho” aplica somente `descricao_ncm
 
 Pedidos como “abrir mais”, “aumentar a lista” e “lista das 15 maiores” alteram somente `top_n`; dimensão, país, demais filtros, período e métrica permanecem no recorte validado.
 
+Expressões como “principais rótulos neste mesmo recorte” são transições de
+dimensão: alteram somente a dimensão de saída e preservam categoria, métrica e
+período, descartando qualquer período ou filtro conflitante inventado pelo
+interpretador. Se uma tentativa válida não encontrar linhas e o usuário pedir
+“opções semelhantes”, recupere a dimensão da resposta vazia estruturada e
+reaplique-a sobre o último recorte bem-sucedido; depois, “Ver mais” expande esse
+mesmo ranking.
+
+**Why:** uma sequência real transformou `descricao_ncm=VINHOS` em
+`produtor=VINHOS`, trocou volume/YTD por valor/2023-10 e perdeu todo o recorte
+nos dois follow-ups seguintes.
+
+**How to apply:** trate esses comandos antes da saída livre do modelo. Intenções
+vazias continuam sem substituir o último recorte bem-sucedido, mas a resposta
+estruturada pode fornecer a dimensão da tentativa para uma repetição segura.
+
 Evolução sem período explícito usa os três anos mais recentes disponíveis na base, encerrando no último ano coberto pela fonte (não necessariamente no ano civil atual).
 
 Uma continuação curta que pede “país(es) de origem” troca a dimensão do ranking para `pais_origem`. Ela mantém o recorte por produto, tipo, produtor, região e período, mas remove um `pais_origem` herdado: agrupar por país enquanto se filtra por um único país é uma consulta circular.
