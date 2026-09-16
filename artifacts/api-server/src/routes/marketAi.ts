@@ -9243,9 +9243,13 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         const countryMetricIntent = tableName === "market_brasil_imports"
           ? inferBrasilImportsCountryMetricIntent(question)
           : null;
+        const multipleTemporalRankingIntent = tableName === "market_brasil_imports"
+          ? inferBrasilImportsMultipleRankingIntent(question, previousIntent)
+          : null;
         forceValidatedTemporalContinuation = !producerAveragePriceIntent
           && !namedBusinessAnalysisIntent
           && !countryMetricIntent
+          && !multipleTemporalRankingIntent
           && !hasExplicitBrasilImportsEvolutionScope
           && shouldInheritValidatedScopeForTemporalQuery(
           { action: "other", filters: [] },
@@ -9309,6 +9313,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
               ?? producerAveragePriceIntent
               ?? countryMetricIntent
               ?? inferBrasilImportsSingleGeographyMetricIntent(question, previousIntent)
+              ?? multipleTemporalRankingIntent
               ?? inferBrasilImportsMultipleDistributorRankingIntent(question)
               ?? inferBrasilImportsChileanProducerRankingIntent(question)
               ?? inferBrasilImportsZonaSulDistributorIntent(question)
@@ -9321,7 +9326,6 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
               ?? inferBrasilImportsKnownLabelDistributorIntent(question)
               ?? (previousIntent ? inferBrasilImportsImporterRankingIntent(question) : null)
               ?? inferBrasilImportsBottleSizeRankingIntent(question)
-              ?? inferBrasilImportsMultipleRankingIntent(question)
               ?? inferBrasilImportsNcmRankingIntent(question)
               ?? inferBrasilImportsCountryOfOriginRankingIntent(question)
               ?? knownWineGeographyIntent
@@ -9468,6 +9472,20 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           } catch (err) {
             logger.warn({ err }, "market-ai entity catalog unavailable");
           }
+        }
+        if (rawIntent.action === "clarify") {
+          const clarification = rawIntent.clarification?.trim()
+            || "Preciso confirmar um detalhe antes de consultar os dados.";
+          finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+          await saveMessages(finalSessionId, persistedQuestion, clarification);
+          res.json({
+            answer: clarification,
+            suggestions: [],
+            session_id: finalSessionId,
+            credits_remaining: credits.credits_remaining,
+            credits_total: credits.credits_total,
+          });
+          return;
         }
         rawMarketIntent = rawIntent;
 
@@ -9954,6 +9972,56 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         "",
         formatTemporalDimensionResults(dimensionResults),
         `🔎 **Entendimento validado:** evolução da presença do ${businessRole} ${businessFilter?.val} no Brasil, com comparação anual de share, ganhos e perdas por ${dimensions.join(", ")}.`,
+      );
+    } else if (
+      tableName === "market_brasil_imports"
+      && exactIntent
+      && (exactIntent.dimensions?.length ?? 1) > 1
+      && (
+        isGlobalEvolutionQuestion(question)
+        || exactIntent.ano_inicio != null
+        || exactIntent.ano_fim != null
+        || (exactIntent.comparison_years?.length ?? 0) > 1
+      )
+    ) {
+      const years = {
+        start: exactIntent.ano_inicio ?? 2024,
+        end: exactIntent.ano_fim ?? 2026,
+      };
+      receiptExecutedYears = Array.from(
+        { length: years.end - years.start + 1 },
+        (_, index) => years.start + index,
+      );
+      const dimensions = getTemporalContinuationDimensions(exactIntent);
+      const dimensionResults = await Promise.all(
+        dimensions.map(async dimension => ({
+          dimension,
+          result: await queryDedicatedTimeSeries(
+            tableName,
+            "get_time_series",
+            {
+              dimension,
+              filters: exactIntent.filters,
+              ano_inicio: years.start,
+              ano_fim: years.end,
+              metric: "share",
+              growth: true,
+              rank_by: exactIntent.rank_by,
+              top_n: exactIntent.top_n,
+            },
+            period,
+            filtros,
+            question,
+          ),
+        })),
+      );
+      usedTools = true;
+      toolReturnedData = dimensionResults.every(item => isToolDataResult(item.result));
+      absoluteMetricsAllowedByQuery = false;
+      aiAnswer = selectGroundedMarketAnswer(
+        "",
+        formatTemporalDimensionResults(dimensionResults),
+        `🔎 **Entendimento validado:** rankings anuais dos ${exactIntent.top_n} maiores ${dimensions.join(" e ")}, com ${exactIntent.filters.map(filter => `${filter.dim} = ${filter.val}`).join("; ")}.`,
       );
     } else if (
       tableName === "market_brasil_imports"

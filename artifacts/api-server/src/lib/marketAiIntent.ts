@@ -804,6 +804,13 @@ export function validateBrasilImportsPostQueryReceipt(
       reasons.push(`year_heading_missing:${year}`);
     }
   }
+  for (const dimension of intent.dimensions ?? [intent.dimension]) {
+    const hasDimensionBlock = new RegExp(`^##\\s+(?:\\d+\\.\\s*)?${dimension}\\s*$`, "mi")
+      .test(execution.answer);
+    if ((intent.dimensions?.length ?? 1) > 1 && !hasDimensionBlock) {
+      reasons.push(`dimension_block_missing:${dimension}`);
+    }
+  }
   return {
     ok: reasons.length === 0,
     stage: "post_query",
@@ -4037,7 +4044,10 @@ export function normalizeStructuredPeriodFilters(raw: RawMarketQueryIntent): Raw
  * shared product scope. It covers deterministic wording that otherwise makes a
  * single-dimension parser choose NCM and silently lose brands/distributors.
  */
-export function inferBrasilImportsMultipleRankingIntent(question: string): RawMarketQueryIntent | null {
+export function inferBrasilImportsMultipleRankingIntent(
+  question: string,
+  previous?: ValidatedRankingIntent | null,
+): RawMarketQueryIntent | null {
   const normalized = question.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const requested: Array<{ dimension: string; position: number; tieBreaker: number }> = [];
   const add = (dimension: string, pattern: RegExp, tieBreaker: number) => {
@@ -4060,14 +4070,23 @@ export function inferBrasilImportsMultipleRankingIntent(question: string): RawMa
   const subregion = normalized.match(/\b(chianti|brunello|chablis|petit chablis)\b/);
   const type = normalized.match(/\b(tintos?|brancos?|roses?)\b/);
   const canonicalType = type?.[1].replace(/s$/, "");
-  // This is intentionally a narrow safeguard for the documented Chianti
-  // wording. Other compound queries must reach the structured interpreter so
-  // it can preserve every explicit country, producer, price, and period filter.
-  if (subregion?.[1] !== "chianti" || canonicalType !== "tinto") return null;
-  filters.push({ dim: "pais_origem", val: "ITÁLIA" });
-  filters.push({ dim: "doc", val: "CHIANTI" });
-  filters.push({ dim: "tipo", val: "TINTO" });
-  const isContinuation = inferredContinuationQuestion(question);
+  const isKnownChiantiScope = subregion?.[1] === "chianti" && canonicalType === "tinto";
+  const isTemporal = /\b(?:ultimos?\s+anos?|por\s+ano|anual|20\d{2})\b/.test(normalized);
+  // Generic compound requests are deterministic only when they are temporal:
+  // each explicit dimension is executed as its own yearly series. More complex
+  // one-period requests still go through the structured interpreter.
+  if (!isKnownChiantiScope && !isTemporal) return null;
+  if (isKnownChiantiScope) {
+    filters.push({ dim: "pais_origem", val: "ITÁLIA" });
+    filters.push({ dim: "doc", val: "CHIANTI" });
+    filters.push({ dim: "tipo", val: "TINTO" });
+  }
+  const isContinuation = Boolean(previous) || inferredContinuationQuestion(question);
+  const requestedTop = Number(normalized.match(/\b(?:top\s*)?(\d{1,2})\b/)?.[1])
+    || Number(normalized.match(/\b(\d{1,2})\s+maiores?\b/)?.[1]);
+  const topN = Number.isInteger(requestedTop) && requestedTop > 0
+    ? Math.min(requestedTop, 50)
+    : 15;
 
   return {
     action: "ranking",
@@ -4076,9 +4095,11 @@ export function inferBrasilImportsMultipleRankingIntent(question: string): RawMa
     filters,
     rank_by: "value",
     ano: null,
+    ano_inicio: isTemporal ? 2024 : null,
+    ano_fim: isTemporal ? 2026 : null,
     mes: null,
     mes_fim: null,
-    top_n: 15,
+    top_n: topN,
     confidence: 1,
     ambiguities: [],
     unsupported_filters: [],

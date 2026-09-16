@@ -576,6 +576,45 @@ describe("Brasil Importação double-check receipts", () => {
       "year_heading_missing:2026",
     ]));
   });
+
+  it("requires every requested dimension block before a compound result can be charged", () => {
+    const compoundIntent: ValidatedRankingIntent = {
+      ...intent,
+      dimension: "rotulo",
+      dimensions: ["rotulo", "distribuidor"],
+      comparison_years: undefined,
+      ano_inicio: 2024,
+      ano_fim: 2026,
+    };
+    const incomplete = validateBrasilImportsPostQueryReceipt(compoundIntent, {
+      toolReturnedData: true,
+      executedYears: [2024, 2025, 2026],
+      answer: [
+        "## rotulo",
+        "**2024**:\n• A",
+        "**2025**:\n• B",
+        "**2026**:\n• C",
+      ].join("\n"),
+    });
+    expect(incomplete.ok).toBe(false);
+    expect(incomplete.reasons).toContain("dimension_block_missing:distribuidor");
+
+    const complete = validateBrasilImportsPostQueryReceipt(compoundIntent, {
+      toolReturnedData: true,
+      executedYears: [2024, 2025, 2026],
+      answer: [
+        "## rotulo",
+        "**2024**:\n• A",
+        "**2025**:\n• B",
+        "**2026**:\n• C",
+        "## distribuidor",
+        "**2024**:\n• D",
+        "**2025**:\n• E",
+        "**2026**:\n• F",
+      ].join("\n"),
+    });
+    expect(complete).toMatchObject({ ok: true, reasons: [] });
+  });
 });
 
 describe("periodic Market AI conversation audit", () => {
@@ -2233,6 +2272,42 @@ describe("validateMarketQueryIntent", () => {
     );
 
     expect(inferred?.dimensions).toEqual(["distribuidor", "descricao_ncm", "produtor"]);
+  });
+
+  it("preserves a previous geographic scope for top 20 labels and distributors over recent years", () => {
+    const previousScope: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "regiao",
+      dimensions: ["regiao"],
+      filters: [
+        { dim: "regiao", val: "BOURGOGNE" },
+        { dim: "pais_origem", val: "FRANÇA" },
+      ],
+      rank_by: "value",
+      top_n: 15,
+    };
+    const question = "Quais são 20 maiores rótulos e distribuidores? Nos últimos anos";
+    const inferred = inferBrasilImportsMultipleRankingIntent(question, previousScope);
+
+    expect(inferred).toMatchObject({
+      dimension: "rotulo",
+      dimensions: ["rotulo", "distribuidor"],
+      top_n: 20,
+      ano_inicio: 2024,
+      ano_fim: 2026,
+      follow_up: true,
+      clear_filters: false,
+    });
+
+    const merged = mergeMarketQueryIntentWithPrevious(
+      inferred!,
+      previousScope,
+      question,
+      "market_brasil_imports",
+    );
+    expect(merged.filters).toEqual(previousScope.filters);
+    expect(merged.dimensions).toEqual(["rotulo", "distribuidor"]);
+    expect(merged.top_n).toBe(20);
   });
 
   it("accepts six result dimensions and six shared filters without mixing their roles", () => {
