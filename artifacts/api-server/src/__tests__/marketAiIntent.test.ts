@@ -3942,6 +3942,9 @@ describe("intent prompt and confirmation", () => {
     expect(extractRequestedUsdPriceRange("preço acima de US$ 50"))
       .toEqual({ min: 50, max: 1_000_000 });
     expect(extractRequestedUsdPriceRange("entre R$ 53 e R$ 61")).toBeNull();
+    expect(extractRequestedUsdPriceRange(
+      "Mostre FOB, volume e US$/C9L, com rankings por valor e volume, com até 10 posições.",
+    )).toBeNull();
   });
 
   it("removes a duplicate textual price-segment filter from an exact Brasil Imports range", () => {

@@ -1466,13 +1466,20 @@ export function extractRequestedUsdPriceRange(question: string): { min: number; 
       ? { min, max }
       : null;
   }
+  const hasLocalPriceCue = (index: number, length: number, numericValue: string): boolean => {
+    if (/[.,]/.test(numericValue)) return true;
+    const localContext = question.slice(Math.max(0, index - 40), Math.min(question.length, index + length + 40));
+    return /\b(?:us\s*\$|usd\b|d[oó]lares?\b|pre[çc]o|valor\s+por\s+(?:caixa|c9l|cx9l)|custo)\b/i.test(localContext);
+  };
   const upper = question.match(/\b(?:at[eé]|no\s+m[aá]ximo|abaixo\s+de|menos\s+de)\s*(?:us\s*\$\s*|usd\s*)?([\d.,]+)/i);
   if (upper) {
+    if (!hasLocalPriceCue(upper.index ?? 0, upper[0].length, upper[1])) return null;
     const max = parse(upper[1]);
     return Number.isFinite(max) && max >= 0 && max <= 1_000_000 ? { min: 0, max } : null;
   }
   const lower = question.match(/\b(?:acima\s+de|a\s+partir\s+de|mais\s+de|m[ií]nimo\s+de|desde)\s*(?:us\s*\$\s*|usd\s*)?([\d.,]+)/i);
   if (lower) {
+    if (!hasLocalPriceCue(lower.index ?? 0, lower[0].length, lower[1])) return null;
     const min = parse(lower[1]);
     return Number.isFinite(min) && min >= 0 && min <= 1_000_000 ? { min, max: 1_000_000 } : null;
   }

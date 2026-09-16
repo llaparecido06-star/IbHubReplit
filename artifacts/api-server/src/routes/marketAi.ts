@@ -1263,7 +1263,67 @@ export function isBrasilImportsAveragePriceAnnualSeriesQuestion(question: string
   const asksAveragePrice = /\b(?:pre[cç]o\s+m[eé]dio|m[eé]dia\s+de\s+pre[cç]o|pre[cç]o\s+(?:do|da|de)\s+(?:r[oó]tulo|produtor|fornecedor|exportador)|(?:us\$|usd)\s*\/?\s*(?:c9l|cx9l))\b/i.test(question);
   const asksTimeSeries = /\b(?:evolu[cç][aã]o|evoluiu|ao\s+longo\s+dos\s+anos|[uú]ltimos?\s+anos?|por\s+ano|anual|ano\s+a\s+ano)\b/i.test(question);
   const asksMonthly = /\b(?:mensal(?:mente)?|por\s+m[eê]s|m[eê]s\s+a\s+m[eê]s|cada\s+m[eê]s)\b/i.test(question);
-  return asksAveragePrice && asksTimeSeries && !asksMonthly;
+  // The closed average-price series is only valid for a price-only question.
+  // A composite request that also names volume, rankings or business
+  // relationships must continue through the validated multi-query executor.
+  const asksCompositeAnalysis = /\bvolume\b/i.test(question)
+    || /\b(?:ranking|rankings|top\s*\d*|principais|maiores)\b/i.test(question)
+    || /\b(?:importadores?|distribuidores?)\b/i.test(question)
+    || /\b(?:compare|comparar|compara[cç][aã]o)\b[\s\S]*\b(?:marcas?|produtores?|regi[aã]o|regi[oõ]es)\b/i.test(question);
+  return asksAveragePrice && asksTimeSeries && !asksMonthly && !asksCompositeAnalysis;
+}
+
+export function getBrasilImportsUnsupportedPriceClarification(
+  question: string,
+  lang: string,
+): { answer: string; suggestions: string[] } | null {
+  const normalized = question.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const asksPrice = /\b(?:precio|preco|price)\b/.test(normalized)
+    && /\b(?:promedio|medio|average|fob)\b/.test(normalized);
+  if (!asksPrice) return null;
+
+  const asksGranReserva = /\bgran[\s-]+reserva\b/.test(normalized);
+  const mentionsBottle = /\b(?:botella|garrafa|bottle)\b/.test(normalized);
+  const hasExplicitBottleSize = /\b(?:\d+(?:[.,]\d+)?\s*l|\d{3,4}\s*ml)\b/.test(normalized);
+  const asksUnspecifiedBottlePrice = mentionsBottle && !hasExplicitBottleSize;
+  if (!asksGranReserva && !asksUnspecifiedBottlePrice) return null;
+
+  const copy = lang === "es"
+    ? {
+        answer: [
+          "Antes de consultar, necesito aclarar dos puntos para no ampliar la pregunta ni cobrar por una respuesta imprecisa.",
+          asksGranReserva
+            ? "• La base Brasil · Importación no tiene una clasificación estructurada de calidad llamada «Gran Reserva». Puedo buscar rótulos cuyo nombre contenga esas palabras, pero eso no equivale a clasificar todos los vinos Gran Reserva."
+            : null,
+          asksUnspecifiedBottlePrice
+            ? "• El precio disponible es FOB en US$/C9L. Para filtrar por formato de botella necesito una capacidad explícita, por ejemplo 750 ml."
+            : null,
+          "Mantendré los filtros de vino tinto y origen Argentina. Esta aclaración no consume crédito.",
+        ].filter(Boolean).join("\n"),
+        suggestions: [
+          "Buscar rótulos argentinos tintos cuyo nombre contenga Gran Reserva",
+          "Precio FOB promedio US$/C9L de tintos argentinos en botellas de 750 ml",
+          "Principales rótulos tintos de Argentina por valor FOB",
+        ],
+      }
+    : {
+        answer: [
+          "Antes de consultar, preciso esclarecer dois pontos para não ampliar a pergunta nem cobrar por uma resposta imprecisa.",
+          asksGranReserva
+            ? "• A base Brasil · Importação não possui uma classificação estruturada de qualidade chamada “Gran Reserva”. Posso buscar rótulos cujo nome contenha essas palavras, mas isso não equivale a classificar todos os vinhos Gran Reserva."
+            : null,
+          asksUnspecifiedBottlePrice
+            ? "• O preço disponível é FOB em US$/C9L. Para filtrar pelo formato da garrafa, preciso de uma capacidade explícita, como 750 ml."
+            : null,
+          "Vou preservar os filtros de vinho tinto e origem Argentina. Este esclarecimento não consome crédito.",
+        ].filter(Boolean).join("\n"),
+        suggestions: [
+          "Buscar rótulos argentinos tintos cujo nome contenha Gran Reserva",
+          "Preço FOB médio US$/C9L de tintos argentinos em garrafas de 750 ml",
+          "Principais rótulos tintos da Argentina por valor FOB",
+        ],
+      };
+  return copy;
 }
 
 export function resolveBrasilImportsReceiptIntent(
@@ -5058,6 +5118,15 @@ export function getGlobalUnsupportedBusinessDimensions(question: string): string
   return unsupported;
 }
 
+/** @internal exported for deterministic bare-country clarification tests. */
+export function extractBareGlobalCountry(question: string): string | null {
+  const candidate = question.trim().replace(/[?.!,;:]+$/g, "").trim();
+  if (!candidate || candidate.split(/\s+/).length > 3) return null;
+  const slug = toSlug(candidate);
+  const country = PAIS_LABELS[slug];
+  return country && slug !== "global" ? country : null;
+}
+
 function formatGlobalUnsupportedBusinessDimensions(dimensions: string[]): string {
   const requested = dimensions.join(", ");
   return `A base Global não possui dados por ${requested}. Ela permite análises por país importador (país-base), país de origem e categoria ou código HTS. Por isso, não consigo analisar marcas, empresas importadoras ou regiões como Rioja nesta base sem inventar dados. Nenhum crédito foi descontado.`;
@@ -7105,7 +7174,8 @@ export function brasilImportsQueryInconsistencyMsg(): string {
 
 export function isMarketEmptyResult(answer: string): boolean {
   return answer.includes("NÃO ENCONTRADO NA BASE")
-    || answer.includes("Não há registros disponíveis para esta dimensão");
+    || answer.includes("Não há registros disponíveis para esta dimensão")
+    || /sem dados globais para os filtros selecionados/i.test(answer);
 }
 
 export function shouldChargeMarketAiResponse(input: {
@@ -8183,6 +8253,24 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         });
         return;
       }
+      const bareCountry = extractBareGlobalCountry(question);
+      if (bareCountry) {
+        aiAnswer = `Você quer analisar **${bareCountry}** como país de origem dos produtos ou como país importador (país-base)? Também posso verificar primeiro se ${bareCountry} aparece nesses dois papéis na base Global. Este esclarecimento não consome crédito.`;
+        finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+        await saveMessages(finalSessionId, question, aiAnswer);
+        res.json({
+          answer: aiAnswer,
+          suggestions: [
+            `${bareCountry} como país de origem`,
+            `${bareCountry} como país importador`,
+            `${bareCountry} está disponível na base?`,
+          ],
+          session_id: finalSessionId,
+          credits_remaining: credits.credits_remaining,
+          credits_total: credits.credits_total,
+        });
+        return;
+      }
       const availabilityCountry = extractGlobalAvailabilityCountry(question);
       if (availabilityCountry) {
         try {
@@ -8480,6 +8568,21 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       return;
     }
     if (DEDICATED_FILTERED_RPC[tableName] && getSupportedIntentDimensions(tableName).length > 0) {
+      if (tableName === "market_brasil_imports") {
+        const unsupportedPriceClarification = getBrasilImportsUnsupportedPriceClarification(question, userLang);
+        if (unsupportedPriceClarification) {
+          finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+          await saveMessages(finalSessionId, persistedQuestion, unsupportedPriceClarification.answer);
+          res.json({
+            answer: unsupportedPriceClarification.answer,
+            suggestions: unsupportedPriceClarification.suggestions,
+            session_id: finalSessionId,
+            credits_remaining: credits.credits_remaining,
+            credits_total: credits.credits_total,
+          });
+          return;
+        }
+      }
       const previousIntent = await loadSessionValidatedIntent(session_id, userId, tableName);
       previousValidatedIntent = previousIntent;
         if (

@@ -68,6 +68,7 @@ import {
   isBrasilImportsDenominationYearSeriesQuestion,
   isBrasilImportsDenominationVolumeQuestion,
   isBrasilImportsAveragePriceAnnualSeriesQuestion,
+  getBrasilImportsUnsupportedPriceClarification,
   resolveBrasilImportsReceiptIntent,
   isBrasilImportsMarginQuestion,
   brasilImportsMarginUnavailableMsg,
@@ -493,6 +494,12 @@ describe("Brasil Importação — evolução de preço médio", () => {
     )).toBe(false);
   });
 
+  it("does not reduce a composite brand analysis to price only", () => {
+    expect(isBrasilImportsAveragePriceAnnualSeriesQuestion(
+      "Faça uma análise da marca Marqués de Cáceres. Compare 2026 com 2025 e use os últimos 12 meses com dados fechados. Mostre a evolução de valor FOB, volume C9L e US$/C9L. Compare com as principais marcas de origem espanhola e da região de Rioja. Apresente rankings por valor e volume e mostre os principais importadores/distribuidores relacionados à marca.",
+    )).toBe(false);
+  });
+
   it("creates a validation receipt for a market-wide annual average-price query", () => {
     expect(resolveBrasilImportsReceiptIntent(
       "market_brasil_imports",
@@ -543,6 +550,36 @@ describe("Brasil Importação — evolução de preço médio", () => {
     expect(calculatePriceEvolutionPercent(29.29, 30.03)).toBeCloseTo(2.5265, 4);
     expect(calculatePriceEvolutionPercent(0, 30.03)).toBeNull();
     expect(calculatePriceEvolutionPercent("indisponível", 30.03)).toBeNull();
+  });
+});
+
+describe("Brasil Importação — preço de Gran Reserva por garrafa", () => {
+  it("asks a free Spanish clarification instead of dropping Gran Reserva and bottle size", () => {
+    const result = getBrasilImportsUnsupportedPriceClarification(
+      "Quiero saber el precio promedio FOB de una botella de un tinto gran reserva de Argentina en el mercado brasilero",
+      "es",
+    );
+    expect(result?.answer).toContain("Gran Reserva");
+    expect(result?.answer).toContain("US$/C9L");
+    expect(result?.answer).toContain("750 ml");
+    expect(result?.answer).toContain("no consume crédito");
+    expect(result?.suggestions).toContain(
+      "Buscar rótulos argentinos tintos cuyo nombre contenga Gran Reserva",
+    );
+  });
+
+  it("treats equivalent Spanish wording consistently", () => {
+    expect(getBrasilImportsUnsupportedPriceClarification(
+      "Cuál es el precio FOB promedio de un vino tinto gran reserva de Argentina para el mercado brasilero?",
+      "es",
+    )).not.toBeNull();
+  });
+
+  it("allows a supported aggregate price question through", () => {
+    expect(getBrasilImportsUnsupportedPriceClarification(
+      "Cuál es el precio FOB promedio US$/C9L de vinos tintos de Argentina?",
+      "es",
+    )).toBeNull();
   });
 });
 

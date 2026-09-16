@@ -12,6 +12,7 @@ import {
   formatParetoResult,
   extractGlobalAvailabilityCountry,
   extractGlobalImporterScopeCountry,
+  extractBareGlobalCountry,
   getGlobalUnsupportedBusinessDimensions,
   inferBrasilImportsCountryMetricIntent,
   findBrasilImportsRankedEntityMatch,
@@ -96,6 +97,12 @@ describe("Global country availability questions", () => {
       "Compare FOB e volume dos países importadores de vinhos originários da Espanha em 2025 e 2026",
     )).toEqual([]);
   });
+
+  it("recognizes a bare supported country so Global can ask which role the user means", () => {
+    expect(extractBareGlobalCountry("China")).toBe("China");
+    expect(extractBareGlobalCountry("Estados Unidos?")).toBe("Estados Unidos");
+    expect(extractBareGlobalCountry("Quais países importam da China?")).toBeNull();
+  });
 });
 
 describe("Brasil Imports country metric intent", () => {
@@ -127,7 +134,18 @@ describe("Brasil Importação empty-result diagnosis", () => {
   it("recognizes standard and per-dimension empty responses", () => {
     expect(isMarketEmptyResult("ℹ️ NÃO ENCONTRADO NA BASE. Sem dados.")).toBe(true);
     expect(isMarketEmptyResult("## DOC\nℹ️ Não há registros disponíveis para esta dimensão no recorte.")).toBe(true);
+    expect(isMarketEmptyResult("Sem dados globais para os filtros selecionados.")).toBe(true);
     expect(isMarketEmptyResult("1. Barolo — 12,5%")).toBe(false);
+  });
+
+  it("does not charge the legacy Global empty-result response", () => {
+    expect(shouldChargeMarketAiResponse({
+      tableName: "market_global",
+      answer: "Sem dados globais para os filtros selecionados.",
+      usedTools: true,
+      toolReturnedData: true,
+      isFreeContextCorrection: false,
+    })).toBe(false);
   });
 
   it("reports a source-confirmed empty as technical and explicitly free", () => {
