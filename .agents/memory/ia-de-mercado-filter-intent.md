@@ -33,6 +33,8 @@ estruturada pode fornecer a dimensão da tentativa para uma repetição segura.
 
 Evolução sem período explícito usa os três anos mais recentes disponíveis na base, encerrando no último ano coberto pela fonte (não necessariamente no ano civil atual).
 
+Se uma frase temporal omitir “anos” antes de métricas — por exemplo, “análise dos últimos do volume e valor” — normalize como “últimos anos” e preserve o recorte validado. Para métricas absolutas, ancore a série na geografia pública filtrada, não na dimensão confidencial do ranking anterior. Uma resposta que contenha bloqueio ou falha de consulta nunca é cobrável, mesmo se outro bloco tiver retornado dados.
+
 Uma continuação curta que pede “país(es) de origem” troca a dimensão do ranking para `pais_origem`. Ela mantém o recorte por produto, tipo, produtor, região e período, mas remove um `pais_origem` herdado: agrupar por país enquanto se filtra por um único país é uma consulta circular.
 
 A mesma regra vale para continuações curtas que nomeiam tipos, rótulos,

@@ -338,6 +338,12 @@ describe("Brasil Importação empty-result diagnosis", () => {
       preQueryOk: true,
       postQueryOk: true,
     })).toBe(true);
+    expect(shouldChargeMarketAiResponse({
+      ...base,
+      answer: "⚠️ CONSULTA NÃO DISPONÍVEL. Não é seguro somar uma lista.\n\n1. WINE.COM.BR — 8,6%",
+      preQueryOk: true,
+      postQueryOk: true,
+    })).toBe(false);
   });
 
   it("persists only an executed and fully validated intent", () => {

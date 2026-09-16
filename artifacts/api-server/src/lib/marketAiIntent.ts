@@ -162,7 +162,15 @@ export function normalizeMarketQuestionTypos(question: string): string {
     if (candidates[1]?.distance === candidates[0].distance) return token;
     return candidates[0].candidate;
   });
-  return correctedTokens.replace(/\b(pre[cç]o)\s+mediu\b/gi, "$1 medio");
+  return correctedTokens
+    .replace(/\b(pre[cç]o)\s+mediu\b/gi, "$1 medio")
+    // A common mobile-input omission: "análise dos últimos do volume e valor"
+    // means "dos últimos anos". Complete only when analytical metrics follow,
+    // never when an entity/geography name follows.
+    .replace(
+      /\b(dos?\s+[úu]ltimos)\s+(?=(?:do|da|de|dos|das)\s+(?:volume|valor|faturamento|pre[cç]o)\b)/gi,
+      "$1 anos ",
+    );
 }
 
 export interface StoredMarketValidationReceipt {
@@ -1665,7 +1673,8 @@ export function shouldInheritValidatedScopeForTemporalQuery(
   // calls it a follow-up. It is safer to run that new scope alone than to
   // silently combine it with an unrelated prior country, producer, or price.
   if ((raw.filters ?? []).some(filter => filter.dim?.trim() && filter.val?.trim())) return false;
-  const isTemporal = /\b(?:an[aá]lise|analisar|evolu[cç][aã]o|evoluiu|evoluir|crescimento|cresceu|crescer|tend[eê]ncia|tendencias?|din[aâ]mica|mudan[cç]a|mudou|aumentou|diminuiu|compar(?:e|ando|a[cç][aã]o)|ano\s+a\s+ano|ao\s+longo\s+dos\s+anos|[úu]ltimos\s+anos|yoy|year[-\s]?over[-\s]?year)\b/i.test(question);
+  const normalizedQuestion = normalizeMarketQuestionTypos(question);
+  const isTemporal = /\b(?:an[aá]lise|analisar|evolu[cç][aã]o|evoluiu|evoluir|crescimento|cresceu|crescer|tend[eê]ncia|tendencias?|din[aâ]mica|mudan[cç]a|mudou|aumentou|diminuiu|compar(?:e|ando|a[cç][aã]o)|ano\s+a\s+ano|ao\s+longo\s+dos\s+anos|[úu]ltimos\s+anos|yoy|year[-\s]?over[-\s]?year)\b/i.test(normalizedQuestion);
   if (!isTemporal) return false;
 
   // A temporal request with its own structured filters starts a new scope.

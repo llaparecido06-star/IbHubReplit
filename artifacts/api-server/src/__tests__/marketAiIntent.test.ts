@@ -102,6 +102,29 @@ describe("Brasil Importação label substring intent", () => {
   });
 });
 
+describe("Brasil Importação incomplete temporal follow-up", () => {
+  it("repairs an omitted 'anos' and preserves the validated Rioja scope", () => {
+    const question = "Faça uma analise dos últimos do volume e valor importado, junto com preço médio";
+    const normalized = normalizeMarketQuestionTypos(question);
+    const previous: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "rotulo",
+      filters: [
+        { dim: "regiao", val: "RIOJA" },
+        { dim: "pais_origem", val: "ESPANHA" },
+      ],
+      rank_by: "value",
+      top_n: 15,
+    };
+    expect(normalized).toContain("dos últimos anos do volume");
+    expect(shouldInheritValidatedScopeForTemporalQuery(
+      { action: "other", filters: [], follow_up: true },
+      previous,
+      normalized,
+    )).toBe(true);
+  });
+});
+
 describe("Brasil Importação recent-session corrections", () => {
   it("repairs analytical typos without changing business entity names", () => {
     expect(normalizeMarketQuestionTypos(

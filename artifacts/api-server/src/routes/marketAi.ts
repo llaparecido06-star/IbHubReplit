@@ -6660,7 +6660,7 @@ const GLOBAL_EVOLUTION_WORDS_RE = /\b(?:evolu[cç][aã]o|evoluiu|evoluir|crescim
 
 /** Global evolution words must use the annual time-series tool, not a snapshot ranking. */
 export function isGlobalEvolutionQuestion(question: string): boolean {
-  const normalized = question
+  const normalized = normalizeMarketQuestionTypos(question)
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "");
   return GLOBAL_EVOLUTION_WORDS_RE.test(normalized);
@@ -7384,6 +7384,7 @@ export function shouldChargeMarketAiResponse(input: {
 }): boolean {
   if (!input.usedTools || !input.toolReturnedData || input.isFreeContextCorrection) return false;
   if (isMarketEmptyResult(input.answer)) return false;
+  if (input.answer.includes("CONSULTA NÃO DISPONÍVEL") || input.answer.includes("FALHA NA CONSULTA")) return false;
   // Validation receipts remain diagnostic and never block the answer. They do,
   // however, prevent charging when the server cannot prove that the executed
   // country/entity/period matches the user's explicit request.
@@ -9882,7 +9883,10 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         typeof previousUserQuestion === "string" ? previousUserQuestion : "",
         question,
       );
-      const temporalDimensions = getTemporalContinuationDimensions(temporalContinuationIntent);
+      const asksExactMarketMetrics = requiresExactAbsoluteMetrics({}, question);
+      const temporalDimensions = asksExactMarketMetrics && temporalTargetDimension
+        ? [temporalTargetDimension]
+        : getTemporalContinuationDimensions(temporalContinuationIntent);
       const dimensionResults = await Promise.all(
         temporalDimensions.map(async dimension => ({
           dimension,
