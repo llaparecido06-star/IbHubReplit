@@ -73,7 +73,7 @@ export default function Confirmation() {
                 </div>
                 <div>
                   <p className="text-xs text-zinc-400 font-bold uppercase tracking-wider mb-1">Data</p>
-                  <p className="font-semibold text-white">01 de Outubro de 2026</p>
+                  <p className="font-semibold text-white">16 de Outubro de 2026</p>
                 </div>
               </div>
               
@@ -103,7 +103,7 @@ export default function Confirmation() {
             
             <div className="space-y-4">
               {[
-                { n: "01", title: "Reserve na sua agenda", desc: "Marque o dia 01 de outubro para não perder este momento." },
+                { n: "01", title: "Reserve na sua agenda", desc: "Marque o dia 16 de outubro para não perder este momento." },
                 { n: "02", title: "Verifique seu e-mail", desc: "Enviamos o link da transmissão e os lembretes por lá." },
                 { n: "03", title: "Prepare-se para o futuro", desc: "A inteligência de mercado será transformada." },
               ].map((step, i) => (

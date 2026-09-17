@@ -84,27 +84,32 @@ export default function Registration() {
         backgroundSize: 'cover',
         backgroundPosition: 'center',
       }}>
-        <Container className="relative z-10 grid md:grid-cols-2 gap-12 items-center">
+        <Container className="relative z-10 grid md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-12 items-center">
           <div className="flex flex-col items-start gap-6 animate-in slide-in-from-bottom-8 duration-700 fade-in">
             <div className="inline-flex items-center gap-3 px-4 py-1.5 rounded-full border border-yellow-500/30 bg-yellow-500/10 text-yellow-500 text-[10px] md:text-xs font-bold tracking-[0.2em] uppercase backdrop-blur-sm">
-              <span>01 DE OUTUBRO</span>
+              <span>16 DE OUTUBRO DE 2026</span>
               <span className="w-1 h-1 rounded-full bg-yellow-500"></span>
               <span>EVENTO ONLINE</span>
               <span className="w-1 h-1 rounded-full bg-yellow-500"></span>
               <span>GRATUITO</span>
             </div>
             
-            <h1 className="text-5xl md:text-7xl lg:text-[5rem] font-black leading-[0.95] tracking-tight uppercase font-[Barlow\ Condensed] text-white drop-shadow-2xl">
-              O MUNDO <br className="hidden md:block"/>
-              DO VINHO. <br/>
+            <h1 className="text-5xl md:text-6xl lg:text-[4.2rem] font-bold leading-[0.95] tracking-tight uppercase font-serif text-white drop-shadow-2xl">
+              O MERCADO DE VINHOS <br className="hidden md:block"/>
+              ESTÁ ENTRANDO EM <br/>
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-yellow-500 to-yellow-200">
-                CONECTADO.
+                UM NOVO CICLO.
               </span>
             </h1>
             
             <p className="text-lg md:text-xl text-zinc-300 max-w-lg leading-relaxed">
-              O lançamento oficial do <strong className="text-white">IBHub</strong>, o ecossistema digital que vai transformar a forma como o mercado de vinhos se conecta, se informa e faz mais negócios.
+              Você está preparado para o que vem a seguir? Conheça o lançamento oficial do <strong className="text-white">IBHub</strong>.
             </p>
+
+            <div className="flex items-center gap-3 text-lg uppercase tracking-[.08em] text-yellow-400">
+              <span className="text-sm font-medium">Lançamento oficial</span>
+              <strong className="font-sans text-3xl normal-case tracking-tight text-white">IBHub</strong>
+            </div>
             
             <div className="flex flex-col items-start gap-4 mt-4 w-full sm:w-auto">
               <Button onClick={scrollToForm} className="w-full sm:w-auto px-10 py-5 text-sm">
@@ -121,25 +126,33 @@ export default function Registration() {
       </Section>
 
       {/* ================= DESAFIOS DO MERCADO ================= */}
-      <Section id="desafios" className="bg-[#f5f0e5] py-16 md:py-24 text-[#111318] border-b border-black/10">
+      <Section id="desafios" className="bg-[#060707] py-16 md:py-24 text-white border-b border-white/10" style={{
+        backgroundImage: `linear-gradient(90deg,rgba(3,4,4,.97),rgba(3,4,4,.82) 48%,rgba(3,4,4,.55)), url(${BASE}bg-hero.jpg)`,
+        backgroundSize: "cover",
+        backgroundPosition: "center",
+      }}>
         <div
           aria-hidden="true"
-          className="absolute inset-0 opacity-60"
+          className="absolute inset-0 opacity-30"
           style={{
             backgroundImage:
-              "radial-gradient(circle at 50% 15%, rgba(255,255,255,.95), transparent 35%), linear-gradient(135deg, transparent 46%, rgba(181,151,91,.12) 47%, transparent 50%), linear-gradient(45deg, transparent 46%, rgba(181,151,91,.1) 47%, transparent 50%)",
+              "radial-gradient(circle at 65% 15%, rgba(206,154,54,.18), transparent 35%)",
             backgroundSize: "auto, 280px 280px, 280px 280px",
           }}
         />
         <Container className="relative z-10">
-          <div className="text-center max-w-4xl mx-auto mb-10 md:mb-14">
-            <h2 className="font-[Barlow\ Condensed] text-4xl md:text-5xl lg:text-6xl font-black uppercase leading-[0.95] tracking-tight">
-              Quem vive o mercado de vinhos
+          <div className="max-w-3xl mb-10 md:mb-14">
+            <p className="mb-4 text-xs font-bold uppercase tracking-[.32em] text-yellow-500">Por que este evento é essencial para você?</p>
+            <h2 className="font-serif text-4xl md:text-5xl lg:text-6xl font-bold uppercase leading-[0.95] tracking-tight">
+              O mercado está em
               <br />
-              enfrenta <span className="text-[#dd7a22]">desafios</span> todos os dias.
+              <span className="text-yellow-500">transformação.</span>
             </h2>
-            <p className="mt-4 text-base md:text-xl text-zinc-700">
-              E se todos eles pudessem ser resolvidos em um único lugar?
+            <p className="mt-5 text-base md:text-lg text-zinc-300 max-w-2xl">
+              Mudanças no consumo, pressão sobre margens, custo de estoque, maior competição e novas formas de fazer negócios estão transformando o mercado de vinhos.
+            </p>
+            <p className="mt-4 text-sm md:text-base leading-relaxed text-zinc-300 max-w-2xl">
+              No dia 16 de outubro, vamos discutir os movimentos que podem definir o próximo ciclo do setor e apresentar uma nova ferramenta criada para ajudar profissionais e empresas a transformar <strong className="text-yellow-400">inteligência, conexões e oportunidades em melhores decisões.</strong>
             </p>
           </div>
 
@@ -173,17 +186,17 @@ export default function Registration() {
             ].map(({ icon: Icon, title, text }, index) => (
               <article
                 key={title}
-                className={`group text-center px-5 py-6 rounded-2xl lg:rounded-none bg-white/55 lg:bg-transparent border border-[#d9cfbb]/70 lg:border-y-0 lg:border-l-0 ${
+                className={`group text-center px-5 py-6 rounded-2xl lg:rounded-none bg-black/35 lg:bg-transparent border border-yellow-500/20 lg:border-y-0 lg:border-l-0 ${
                   index < 4 ? "lg:border-r" : ""
-                } transition-all duration-300 hover:bg-white/80 hover:-translate-y-1`}
+                } transition-all duration-300 hover:bg-white/[.06] hover:-translate-y-1`}
               >
-                <div className="w-14 h-14 mx-auto mb-5 rounded-full bg-[#ffe9a8] flex items-center justify-center shadow-sm">
-                  <Icon className="w-7 h-7 text-[#c85a18]" strokeWidth={2.25} />
+                <div className="w-14 h-14 mx-auto mb-5 rounded-full border border-yellow-500 flex items-center justify-center shadow-sm">
+                  <Icon className="w-7 h-7 text-yellow-500" strokeWidth={1.8} />
                 </div>
-                <h3 className="font-[Barlow\ Condensed] text-xl font-black uppercase mb-2">
+                <h3 className="font-[Barlow\ Condensed] text-xl font-black uppercase mb-2 text-white">
                   {title}
                 </h3>
-                <p className="text-sm leading-relaxed text-zinc-700">{text}</p>
+                <p className="text-sm leading-relaxed text-zinc-300">{text}</p>
               </article>
             ))}
           </div>
@@ -194,8 +207,8 @@ export default function Registration() {
               <h3 className="font-[Barlow\ Condensed] text-2xl md:text-4xl font-black uppercase leading-tight">
                 E se tudo isso estivesse conectado em um único lugar?
               </h3>
-              <p className="mt-2 text-sm md:text-base font-semibold text-zinc-700">
-                É isso que vamos apresentar no dia 01 de outubro.
+              <p className="mt-2 text-sm md:text-base font-semibold text-zinc-300">
+                É isso que vamos apresentar no dia 16 de outubro.
               </p>
               <Button onClick={scrollToForm} className="mt-6 px-8 md:px-10">
                 Quero conhecer o IBHub <ChevronRight className="w-5 h-5" />
@@ -213,8 +226,9 @@ export default function Registration() {
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-10">
             {/* Left Col */}
             <div className="md:w-1/3">
-              <h2 className="text-xl md:text-2xl font-bold uppercase tracking-wide leading-snug mb-6 text-zinc-100">
-                Por trás de tudo, uma inteligência que o mercado já <span className="text-yellow-500">confia.</span>
+              <p className="mb-3 text-xs uppercase tracking-[.3em] text-yellow-500">Por trás de tudo,</p>
+              <h2 className="font-serif text-3xl md:text-4xl font-bold uppercase tracking-wide leading-[1.05] mb-6 text-zinc-100">
+                 Uma inteligência que o mercado <span className="text-yellow-500">já confia.</span>
               </h2>
               
               <div className="flex items-center gap-6 mb-6">
@@ -266,17 +280,17 @@ export default function Registration() {
       </Section>
 
       {/* ================= ECOSSISTEMA ================= */}
-      <Section className="bg-[#faf9f6] text-black py-20 md:py-32 relative" style={{
-        backgroundImage: `url(${BASE}bg-ecosystem.jpg)`,
+      <Section className="bg-[#050706] text-white py-20 md:py-32 relative" style={{
+        backgroundImage: `linear-gradient(90deg,rgba(2,4,4,.94),rgba(2,4,4,.72)), url(${BASE}bg-ecosystem.jpg)`,
         backgroundSize: 'cover',
         backgroundPosition: 'center',
       }}>
         <Container className="relative z-10">
-          <h2 className="text-3xl md:text-5xl font-black text-center mb-16 font-[Barlow\ Condensed] uppercase tracking-wide">
+            <h2 className="text-3xl md:text-5xl font-bold text-center mb-16 font-serif uppercase tracking-wide">
             O IBHub <span className="text-amber-700">conecta</span> todo o ecossistema <br className="hidden md:block" />do mercado de vinhos em um só lugar.
           </h2>
           
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-8 md:gap-4 divide-x-0 md:divide-x divide-black/10">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-8 md:gap-4 divide-x-0 md:divide-x divide-yellow-500/30">
             {[
               { icon: <Users />, title: "PESSOAS", desc: "Conecte-se com profissionais e especialistas do setor." },
               { icon: <Store />, title: "EMPRESAS", desc: "Encontre fornecedores, parceiros e clientes." },
@@ -285,11 +299,11 @@ export default function Registration() {
               { icon: <Briefcase />, title: "NEGÓCIOS", desc: "Descubra e gere oportunidades reais." }
             ].map((col, i) => (
               <div key={i} className="flex flex-col items-center text-center px-4">
-                <div className="w-16 h-16 rounded-full bg-amber-100 flex items-center justify-center text-amber-700 mb-6 shadow-sm">
+                <div className="w-16 h-16 rounded-full border border-yellow-500 flex items-center justify-center text-yellow-500 mb-6 shadow-[0_0_20px_rgba(234,179,8,.12)]">
                   {React.cloneElement(col.icon as any, { className: "w-8 h-8" })}
                 </div>
                 <h3 className="font-black text-lg mb-2">{col.title}</h3>
-                <p className="text-sm text-zinc-600 leading-relaxed">{col.desc}</p>
+                <p className="text-sm text-zinc-300 leading-relaxed">{col.desc}</p>
               </div>
             ))}
           </div>
@@ -297,13 +311,18 @@ export default function Registration() {
       </Section>
 
       {/* ================= IA DE MERCADO ================= */}
-      <Section className="bg-[#040608] py-20 md:py-32 relative overflow-hidden border-b border-white/5">
+      <Section className="bg-[#040608] py-20 md:py-32 relative overflow-hidden border-b border-white/5" style={{
+        backgroundImage: `linear-gradient(90deg,rgba(3,5,6,.97),rgba(3,5,6,.88) 47%,rgba(3,5,6,.62)), url(${BASE}bg-ecosystem.jpg)`,
+        backgroundSize: "cover",
+        backgroundPosition: "center",
+      }}>
         <div className="absolute top-0 right-0 w-1/2 h-full bg-gradient-to-l from-yellow-500/10 to-transparent blur-3xl opacity-50 pointer-events-none"></div>
         <Container>
           <div className="grid md:grid-cols-2 gap-16 items-center">
             {/* Left Content */}
             <div className="order-2 md:order-1 relative z-10">
-              <h2 className="text-4xl md:text-5xl font-black font-[Barlow\ Condensed] uppercase tracking-wide leading-[1.1] mb-6">
+              <p className="mb-4 text-xs font-bold uppercase tracking-[.32em] text-yellow-500">IA de mercado</p>
+              <h2 className="text-4xl md:text-5xl font-bold font-serif uppercase tracking-wide leading-[1.02] mb-6">
                 A INTELIGÊNCIA DA IDEAL.BI.<br/>
                 <span className="text-yellow-500">AGORA, É SÓ PERGUNTAR.</span>
               </h2>
@@ -420,24 +439,28 @@ export default function Registration() {
       </Section>
 
       {/* ================= O QUE VOCÊ VAI DESCOBRIR ================= */}
-      <Section className="bg-[#f0ece1] text-black py-20 md:py-32">
+      <Section className="bg-[#070806] text-white py-20 md:py-32" style={{
+        backgroundImage: `linear-gradient(rgba(4,5,4,.84),rgba(4,5,4,.96)), url(${BASE}bg-footer.jpg)`,
+        backgroundSize: "cover",
+        backgroundPosition: "center",
+      }}>
         <Container>
           <div className="text-center mb-16">
             <h2 className="text-4xl md:text-5xl font-black font-[Barlow\ Condensed] uppercase tracking-wide mb-4">
-              O que você vai <span className="text-amber-600 underline decoration-amber-600/30 underline-offset-4">descobrir</span> no lançamento
+              O que você vai <span className="text-yellow-500">conquistar</span> com o IBHub
             </h2>
-            <p className="text-lg text-zinc-700 max-w-2xl mx-auto">
-              Um evento pensado para mostrar, na prática, como o IBHub vai conectar e impulsionar o mercado de vinhos.
+            <p className="text-lg text-zinc-300 max-w-2xl mx-auto">
+              Uma nova perspectiva para tomar melhores decisões, identificar oportunidades reais e se posicionar à frente.
             </p>
           </div>
           
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6">
             {[
-              { num: "01", title: "O NOVO IBHUB", desc: "Conheça a plataforma e suas experiências da plataforma.", img: "card-1.jpg" },
-              { num: "02", title: "CONEXÕES", desc: "Pessoas e empresas em um único ambiente.", img: "card-2.jpg" },
-              { num: "03", title: "IA DE MERCADO", desc: "Veja a inteligência de dados sendo aplicada ao vinho.", img: "card-3.jpg" },
-              { num: "04", title: "MERCADO GLOBAL", desc: "Descubra novas formas de acessar informações e oportunidades.", img: "card-4.jpg" },
-              { num: "05", title: "ANÚNCIO ESPECIAL", desc: "Uma novidade que vai mover o início dessa nova fase.", img: "card-5.jpg" },
+              { num: "01", title: "VISÃO GLOBAL E LOCAL", desc: "Acompanhe movimentos do mercado mundial e entenda os impactos no Brasil.", img: "card-1.jpg" },
+              { num: "02", title: "DECISÕES MAIS SEGURAS", desc: "Baseie suas estratégias em dados confiáveis e análises inteligentes.", img: "card-2.jpg" },
+              { num: "03", title: "IDENTIFICAÇÃO DE OPORTUNIDADES", desc: "Descubra mercados, produtos e regiões com maior potencial de crescimento.", img: "card-3.jpg" },
+              { num: "04", title: "VANTAGEM COMPETITIVA", desc: "Antecipe tendências e se posicione à frente da concorrência.", img: "card-4.jpg" },
+              { num: "05", title: "CONEXÕES ESTRATÉGICAS", desc: "Aproxime-se de profissionais, empresas e mercados certos.", img: "card-5.jpg" },
             ].map((card, i) => (
               <div key={i} className="bg-black text-white rounded-2xl overflow-hidden shadow-2xl flex flex-col group hover:-translate-y-2 transition-transform duration-300">
                 <div className="h-40 overflow-hidden relative">
@@ -463,25 +486,28 @@ export default function Registration() {
       }}>
         <div className="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-yellow-500 to-transparent opacity-50"></div>
         <Container className="relative z-10">
-          <h2 className="text-2xl md:text-4xl text-center font-medium mb-16 text-zinc-200">
+          <p className="mb-4 text-center text-xs font-bold uppercase tracking-[.32em] text-yellow-500">Para quem é este lançamento</p>
+          <h2 className="font-serif text-3xl md:text-5xl text-center font-bold mb-5 text-zinc-100 leading-tight">
             Se você faz parte do mercado de vinhos,<br/>
-            <span className="text-yellow-500 font-bold">este lançamento é para você.</span>
+            <span className="text-yellow-500">este lançamento é para você.</span>
           </h2>
+          <p className="mx-auto mb-14 max-w-3xl text-center text-sm text-zinc-400">O IBHub foi criado para conectar toda a cadeia do vinho e oferecer inteligência de mercado para cada perfil, do produtor ao consumidor final.</p>
           
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-8 text-center">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 text-center">
             {[
-              { icon: <Grape />, label: "Produtores e Vinícolas" },
-              { icon: <Truck />, label: "Importadores e Distribuidores" },
-              { icon: <Store />, label: "Atacadistas e Varejistas" },
-              { icon: <UserCheck />, label: "Profissionais e Consultores" },
-              { icon: <Landmark />, label: "Investidores e Empreendedores" },
-              { icon: <Wine />, label: "Entusiastas e Apreciadores" },
+              { icon: <Grape />, label: "Produtores e Vinícolas", desc: "Entenda o mercado, encontre novos clientes e amplie sua presença global." },
+              { icon: <Truck />, label: "Importadores e Distribuidores", desc: "Identifique oportunidades, acompanhe tendências e tome decisões mais assertivas." },
+              { icon: <Store />, label: "Atacadistas e Varejistas", desc: "Conheça a demanda, compare mercados e encontre os melhores fornecedores." },
+              { icon: <UserCheck />, label: "Profissionais e Consultores", desc: "Acesse dados confiáveis para embasar análises e gerar valor aos seus clientes." },
+              { icon: <Landmark />, label: "Investidores e Empreendedores", desc: "Avalie o potencial do mercado e identifique novos negócios com dados reais." },
+              { icon: <Wine />, label: "Entusiastas e Apreciadores", desc: "Acompanhe o mercado, descubra regiões, rótulos e tendências do vinho." },
             ].map((item, i) => (
-              <div key={i} className="flex flex-col items-center group cursor-default">
-                <div className="w-20 h-20 rounded-full border-2 border-yellow-500/40 flex items-center justify-center mb-4 text-yellow-500 group-hover:bg-yellow-500 group-hover:text-black transition-all duration-300 shadow-[0_0_15px_rgba(234,179,8,0.1)]">
+              <div key={i} className="flex min-h-64 flex-col items-center rounded-xl border border-yellow-500/30 bg-black/45 px-4 py-7 group cursor-default">
+                <div className="w-16 h-16 rounded-full border border-yellow-500/60 flex items-center justify-center mb-5 text-yellow-500 group-hover:bg-yellow-500 group-hover:text-black transition-all duration-300 shadow-[0_0_15px_rgba(234,179,8,0.1)]">
                   {React.cloneElement(item.icon as any, { className: "w-8 h-8" })}
                 </div>
                 <span className="text-sm font-semibold text-zinc-300 px-2 leading-tight">{item.label}</span>
+                <p className="mt-3 text-xs leading-relaxed text-zinc-500">{item.desc}</p>
               </div>
             ))}
           </div>
@@ -559,7 +585,7 @@ export default function Registration() {
                  <div className="flex items-center gap-3">
                    <Calendar className="h-6 w-6 text-yellow-500" />
                    <div>
-                     <div className="font-[Barlow\ Condensed] text-2xl font-black uppercase text-white">01 de outubro de 2026</div>
+                    <div className="font-[Barlow\ Condensed] text-2xl font-black uppercase text-white">16 de outubro de 2026</div>
                      <div className="text-xs text-zinc-400">Online e gratuito · acesso enviado por e-mail</div>
                    </div>
                  </div>

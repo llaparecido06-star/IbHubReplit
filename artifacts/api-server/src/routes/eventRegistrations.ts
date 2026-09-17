@@ -103,7 +103,7 @@ function buildConfirmationEmail(rawName: string): string {
       <table style="width:100%;border-collapse:collapse;">
         <tr>
           <td style="color:#5a6270;font-size:13px;padding:4px 0;">Data</td>
-          <td style="color:#ffffff;font-size:14px;font-weight:600;padding:4px 0;text-align:right;">01 de outubro de 2026</td>
+          <td style="color:#ffffff;font-size:14px;font-weight:600;padding:4px 0;text-align:right;">16 de outubro de 2026</td>
         </tr>
         <tr>
           <td style="color:#5a6270;font-size:13px;padding:4px 0;">Formato</td>
