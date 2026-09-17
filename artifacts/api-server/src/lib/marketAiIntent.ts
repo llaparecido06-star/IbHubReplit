@@ -62,10 +62,53 @@ export interface RawMarketQueryIntent {
 export function mergeProgressiveMarketIntent(
   previous: RawMarketQueryIntent,
   current: RawMarketQueryIntent,
+  tableName = "market_brasil_imports",
 ): RawMarketQueryIntent {
+  const canonicalize = (filter: MarketIntentFilter): MarketIntentFilter => {
+    const dim = normalizeDim(filter.dim, tableName, "filter");
+    const normalized = normalizeMarketFilterForTable(tableName, dim, filter.val);
+    return {
+      dim: normalized.dim,
+      val: normalized.val,
+      ...(filter.op === "contains" ? { op: "contains" as const } : {}),
+    };
+  };
   const filters = new Map<string, MarketIntentFilter>();
-  for (const filter of previous.filters ?? []) filters.set(filter.dim, filter);
-  for (const filter of current.filters ?? []) filters.set(filter.dim, filter);
+  for (const filter of previous.filters ?? []) {
+    const normalized = canonicalize(filter);
+    filters.set(normalized.dim, normalized);
+  }
+  const currentFilterDimensions = new Set(
+    (current.filters ?? []).map(filter => normalizeDim(filter.dim, tableName, "filter")),
+  );
+  const removedFilterDimensions = new Set(
+    (current.remove_filter_dimensions ?? []).map(dim => normalizeDim(dim, tableName, "filter")),
+  );
+  for (const filter of current.filters ?? []) {
+    const normalized = canonicalize(filter);
+    filters.set(normalized.dim, normalized);
+  }
+  for (const dimension of removedFilterDimensions) filters.delete(dimension);
+
+  const canonicalOrFilters = (filtersToNormalize: MarketIntentFilter[] | undefined) =>
+    (filtersToNormalize ?? []).map(canonicalize);
+  const currentOrFilters = canonicalOrFilters(current.or_filters);
+  const previousOrFilters = canonicalOrFilters(previous.or_filters).filter(filter =>
+    !currentFilterDimensions.has(filter.dim) && !removedFilterDimensions.has(filter.dim),
+  );
+  const orFilters = currentOrFilters.length
+    ? currentOrFilters
+    : previousOrFilters;
+
+  // A new analytical mode owns its metric contract. Do not silently carry a
+  // ranking metric into a total/share/price/evolution clarification.
+  const taxonomyChanged = current.action != null
+    && previous.action != null
+    && current.action !== previous.action;
+  const currentOwnsTaxonomy = taxonomyChanged
+    || current.metric != null
+    || current.rank_by != null
+    || current.rank_metrics != null;
 
   const currentDimensions = current.dimensions?.filter(Boolean) ?? [];
   const previousDimensions = previous.dimensions?.filter(Boolean) ?? [];
@@ -78,7 +121,10 @@ export function mergeProgressiveMarketIntent(
     dimension,
     dimensions,
     filters: [...filters.values()],
-    or_filters: current.or_filters?.length ? current.or_filters : previous.or_filters,
+    or_filters: orFilters.length ? orFilters : undefined,
+    rank_by: currentOwnsTaxonomy ? current.rank_by : current.rank_by ?? previous.rank_by,
+    rank_metrics: currentOwnsTaxonomy ? current.rank_metrics : current.rank_metrics ?? previous.rank_metrics,
+    metric: currentOwnsTaxonomy ? current.metric : current.metric ?? previous.metric,
     missing_fields: current.missing_fields ?? previous.missing_fields ?? [],
   };
 }
@@ -1773,9 +1819,6 @@ function normalizeDim(raw: unknown, tableName: string, kind: "ranking" | "filter
   } else {
     const supported = new Set(BASE_PROFILE[tableName]?.queryDimensions ?? []);
     if (dim === "rotulo" && supported.has("marca")) return "marca";
-    if (dim === "produtor" && tableName.startsWith("EXP_") && supported.has("exportador")) return "exportador";
-    if (dim === "produtor" && tableName.startsWith("IMP_") && supported.has("fornecedor")) return "fornecedor";
-    if (dim === "distribuidor" && tableName.startsWith("IMP_") && supported.has("importador")) return "importador";
   }
 
   // `kind` documents why brand handling differs on Brasil imports. Keep it in
@@ -2201,17 +2244,6 @@ function inferDimensionOnlyRankingFollowUp(
     follow_up: true,
     clear_filters: false,
   };
-}
-
-function normalizeBrasilImportsLegacyBusinessFilter(filter: MarketIntentFilter): MarketIntentFilter {
-  const normalizedValue = filter.val.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  if (
-    /^(?:marca|produtor|rotulo)$/.test(filter.dim)
-    && /\bcantu\b/.test(normalizedValue)
-  ) {
-    return { dim: "distribuidor", val: "CANTU IMPORTADORA" };
-  }
-  return { ...filter };
 }
 
 function serverParsedPeriodContinuation(
@@ -3008,7 +3040,13 @@ export function mergeMarketQueryIntentWithPrevious(
 
   if (!clearFilters) {
     for (const rawFilter of previous.filters) {
-      const filter = normalizeBrasilImportsLegacyBusinessFilter(rawFilter);
+      const dim = normalizeDim(rawFilter.dim, tableName, "filter");
+      const normalized = normalizeMarketFilterForTable(tableName, dim, rawFilter.val);
+      const filter = {
+        dim: normalized.dim,
+        val: normalized.val,
+        ...(rawFilter.op === "contains" ? { op: "contains" as const } : {}),
+      };
       if (!removed.has(filter.dim)) merged.set(filter.dim, filter);
     }
   }
@@ -3028,14 +3066,25 @@ export function mergeMarketQueryIntentWithPrevious(
       .map(filter => normalizeDim(filter.dim, tableName, "filter"))
       .filter(Boolean),
   );
+  const normalizeOrFilter = (filter: MarketIntentFilter): MarketIntentFilter => {
+    const dim = normalizeDim(filter.dim, tableName, "filter");
+    const normalized = normalizeMarketFilterForTable(tableName, dim, filter.val);
+    return {
+      dim: normalized.dim,
+      val: normalized.val,
+      ...(filter.op === "contains" ? { op: "contains" as const } : {}),
+    };
+  };
   const nextOrFilters = effectiveRaw.or_filters?.length
-    ? effectiveRaw.or_filters
+    ? effectiveRaw.or_filters.map(normalizeOrFilter)
     : clearFilters
       ? undefined
-      : previous.or_filters?.filter(filter =>
-        !removed.has(normalizeDim(filter.dim, tableName, "filter"))
-        && !incomingFilterDimensions.has(normalizeDim(filter.dim, tableName, "filter")),
-      );
+      : previous.or_filters
+        ?.map(normalizeOrFilter)
+        .filter(filter =>
+          !removed.has(filter.dim)
+          && !incomingFilterDimensions.has(filter.dim),
+        );
 
   const nextDimensions = effectiveRaw.dimensions?.length
     ? effectiveRaw.dimensions
@@ -4188,6 +4237,55 @@ export function inferDedicatedTradeActorRankingIntent(
     clear_filters: false,
     clear_period: false,
     remove_filter_dimensions: ["exportador", "importador", "distribuidor"],
+  };
+}
+
+/**
+ * Keeps the primary commercial role of dedicated import datasets deterministic.
+ * Import tables expose `importador` as their actor column.  In particular,
+ * "produtores", "fornecedores" and "distribuidores" must not be rewritten to
+ * an importer ranking merely because the table happens to be an IMP_* table.
+ */
+export function inferDedicatedImportActorRankingIntent(
+  question: string,
+  tableName: string,
+  previous: ValidatedRankingIntent | null = null,
+): RawMarketQueryIntent | null {
+  if (!tableName.startsWith("IMP_") || !getSupportedIntentDimensions(tableName).includes("importador")) {
+    return null;
+  }
+  const normalized = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  const explicitlyAsksImporters = /\b(?:importador(?:es|as)?|importadora?s?|comprador(?:es|as)?|buyers?|importers?)\b/
+    .test(normalized);
+  if (!explicitlyAsksImporters) return null;
+  const asksRanking = /\b(?:qual(?:is)?|quem|principais?|maiores?|ranking|top|liste|listar|mostrar|mostre|por)\b/
+    .test(normalized);
+  if (!asksRanking) return null;
+
+  const explicitYear = question.match(/\b(?:em|no|na|in|en|nel|nella)\s+(20\d{2})\b/i)?.[1];
+  return {
+    action: "ranking",
+    dimension: "importador",
+    dimensions: ["importador"],
+    filters: [],
+    rank_by: /\b(?:volume|c9l|cx9l|caixas?|cases?)\b/.test(normalized)
+      ? "volume"
+      : previous?.rank_by ?? "value",
+    ano: explicitYear ? Number(explicitYear) : (previous?.ano ?? null),
+    mes: explicitYear ? null : (previous?.mes ?? null),
+    mes_fim: explicitYear ? null : (previous?.mes_fim ?? null),
+    top_n: previous?.top_n ?? 15,
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    clarification: null,
+    follow_up: Boolean(previous),
+    clear_filters: true,
+    clear_period: false,
+    remove_filter_dimensions: ["importador", "fornecedor", "produtor", "exportador", "distribuidor"],
   };
 }
 

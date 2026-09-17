@@ -18,6 +18,7 @@ import {
   inferBrasilImportsEntityRelationshipIntent,
   inferBrasilImportsEmptyResultRetryIntent,
   inferDedicatedExportDestinationIntent,
+  inferDedicatedImportActorRankingIntent,
   inferDedicatedTradeActorRankingIntent,
   inferBrasilImportsPortfolioIntent,
   inferBrasilImportsZonaSulDistributorIntent,
@@ -147,6 +148,94 @@ describe("progressive market intent collection", () => {
     expect(prompt).toContain("missing_fields");
     expect(prompt).toMatch(/UMA única pergunta curta/);
     expect(prompt).toContain("PESQUISA PARCIAL");
+  });
+
+  it("canonicalizes aliases, preserves distinct roles and replaces stale OR filters", () => {
+    const merged = mergeProgressiveMarketIntent(
+      {
+        action: "ranking",
+        filters: [
+          { dim: "marca", val: "Cantu" },
+          { dim: "pais", val: "França" },
+        ],
+        or_filters: [
+          { dim: "produtor", val: "Cantu" },
+          { dim: "produtor", val: "Catena" },
+        ],
+      },
+      {
+        action: "ranking",
+        filters: [{ dim: "produtor", val: "Contri" }],
+        or_filters: [{ dim: "produtor", val: "Contri" }],
+      },
+      "market_brasil_imports",
+    );
+
+    expect(merged.filters).toEqual(expect.arrayContaining([
+      { dim: "produtor", val: "Contri" },
+      { dim: "pais_origem", val: "França" },
+      { dim: "rotulo", val: "Cantu" },
+    ]));
+    expect(merged.or_filters).toEqual([{ dim: "produtor", val: "Contri" }]);
+  });
+
+  it("clears incompatible inherited taxonomy while preserving scope and period", () => {
+    const merged = mergeProgressiveMarketIntent(
+      {
+        action: "ranking",
+        filters: [{ dim: "pais_origem", val: "FRANÇA" }],
+        rank_by: "value",
+        rank_metrics: ["value", "volume"],
+        metric: "both",
+        ano: 2025,
+      },
+      {
+        action: "other",
+        filters: [],
+        metric: "volume",
+      },
+      "market_brasil_imports",
+    );
+
+    expect(merged).toMatchObject({
+      action: "other",
+      metric: "volume",
+      filters: [{ dim: "pais_origem", val: "FRANÇA" }],
+      ano: 2025,
+    });
+    expect(merged.rank_by).toBeUndefined();
+    expect(merged.rank_metrics).toBeUndefined();
+  });
+});
+
+describe("dedicated import actor semantics", () => {
+  it("maps importer vocabulary only to importador and clears conflicting roles", () => {
+    const intent = inferDedicatedImportActorRankingIntent(
+      "Quais os principais importadores por volume em 2025?",
+      "IMP_COLOMBIA",
+    );
+    expect(intent).toMatchObject({
+      action: "ranking",
+      dimension: "importador",
+      dimensions: ["importador"],
+      rank_by: "volume",
+      ano: 2025,
+      clear_filters: true,
+    });
+    expect(intent?.remove_filter_dimensions).toEqual(expect.arrayContaining([
+      "importador", "fornecedor", "produtor", "exportador", "distribuidor",
+    ]));
+  });
+
+  it("does not collapse an explicit producer or distributor request into importer", () => {
+    expect(inferDedicatedImportActorRankingIntent(
+      "Quais os principais produtores?",
+      "IMP_COLOMBIA",
+    )).toBeNull();
+    expect(inferDedicatedImportActorRankingIntent(
+      "Quais os principais distribuidores?",
+      "IMP_COLOMBIA",
+    )).toBeNull();
   });
 });
 
@@ -3017,7 +3106,7 @@ describe("validateMarketQueryIntent", () => {
       dimension: "marca",
       filters: [
         { dim: "pais_origem", val: "FRANÇA" },
-        { dim: "subregiao", val: "CHABLIS" },
+        { dim: "doc", val: "CHABLIS" },
         { dim: "tipo", val: "BRANCO" },
       ],
       rank_by: "value",
@@ -3033,7 +3122,7 @@ describe("validateMarketQueryIntent", () => {
       dimension: "marca",
       filters: [
         { dim: "pais_origem", val: "FRANÇA" },
-        { dim: "subregiao", val: "CHABLIS" },
+        { dim: "doc", val: "CHABLIS" },
         { dim: "tipo", val: "TINTO" },
       ],
     });
@@ -3531,7 +3620,7 @@ describe("validateMarketQueryIntent", () => {
     expect(normalizeMarketProductSelection(undefined)).toEqual([]);
   });
 
-  it("repairs a legacy Cantu entity filter before applying a color follow-up", () => {
+  it("preserves a Cantu label filter instead of rewriting its commercial role", () => {
     const prior: ValidatedRankingIntent = {
       action: "ranking",
       dimension: "rotulo",
@@ -3549,7 +3638,7 @@ describe("validateMarketQueryIntent", () => {
       "market_brasil_imports",
     );
     expect(merged.filters).toEqual([
-      { dim: "distribuidor", val: "CANTU IMPORTADORA" },
+      { dim: "rotulo", val: "CANTU" },
       { dim: "pais_origem", val: "CHILE" },
       { dim: "tipo", val: "BRANCO" },
     ]);
@@ -3837,7 +3926,7 @@ describe("deterministic follow-up merging", () => {
       filters: [
         { dim: "pais_origem", val: "FRANCA" },
         { dim: "doc", val: "PETIT CHABLIS" },
-        { dim: "ncm", val: "VINHOS" },
+        { dim: "descricao_ncm", val: "VINHOS" },
       ],
       rank_by: "value",
       ano: 2025,
@@ -3869,7 +3958,7 @@ describe("deterministic follow-up merging", () => {
       filters: [
         { dim: "pais_origem", val: "FRANCA" },
         { dim: "doc", val: "PETIT CHABLIS" },
-        { dim: "ncm", val: "VINHOS" },
+        { dim: "descricao_ncm", val: "VINHOS" },
       ],
     });
     expect(validateMarketQueryIntent(merged, "market_brasil_imports"))

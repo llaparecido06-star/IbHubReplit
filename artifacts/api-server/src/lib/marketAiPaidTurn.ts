@@ -85,7 +85,7 @@ export interface MarketAiPaidTurnReceipt {
 export function isNonChargeableMarketAiAnswer(answer: string): boolean {
   const normalized = answer.trim();
   if (!normalized) return true;
-  return /NÃO ENCONTRADO NA BASE|Não há registros disponíveis para esta dimensão|sem dados globais para os filtros selecionados|CONSULTA NÃO DISPONÍVEL|FALHA NA CONSULTA|INCONSISTÊNCIA TÉCNICA|Não consegui gerar uma resposta|Não consigo divulgar volumes ou valores absolutos/i
+  return /NÃO ENCONTRADO NA BASE|Não há registros disponíveis para esta dimensão|sem dados globais para os filtros selecionados|CONSULTA NÃO DISPONÍVEL|FALHA NA CONSULTA|INCONSISTÊNCIA TÉCNICA|Não consegui gerar uma resposta|Não consegui validar essa resposta|Não consigo divulgar volumes ou valores absolutos/i
     .test(normalized);
 }
 

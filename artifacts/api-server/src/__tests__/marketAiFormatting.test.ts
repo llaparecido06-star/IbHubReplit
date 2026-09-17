@@ -29,9 +29,135 @@ import {
   allRequiredMarketBlocksHaveData,
   resolveCompositeAnnualMonthCutoff,
   selectGroundedMarketAnswer,
+  sanitizeMarketAiUserAnswer,
+  normalizeMarketRankByForRpc,
+  mergeValidatedTimeSeriesScope,
+  validateExecutedMarketBlocks,
+  classifyMarketAnalysisType,
   buildRetailResultTitle,
   enforceRetailSkuVolumeOrder,
 } from "../routes/marketAi.js";
+
+describe("Market AI Stage 2 semantic output guards", () => {
+  it.each([
+    '{"tool_calls":[{"function":{"name":"get_market_data"}}]}',
+    "```sql\nselect * from market_ai_paid_turns;\n```",
+    "TypeError: failed\n    at handler (/app/src/routes/marketAi.ts:10:2)",
+    "PGRST203: ambiguous RPC call",
+    "<|tool|> internal result",
+  ])("replaces technical output with a safe user response", unsafe => {
+    const result = sanitizeMarketAiUserAnswer(unsafe);
+    expect(result).toContain("Não consegui validar essa resposta");
+    expect(result).not.toContain(unsafe);
+  });
+
+  it("preserves a normal grounded market answer", () => {
+    expect(sanitizeMarketAiUserAnswer("1. França — 18,2% do valor FOB"))
+      .toBe("1. França — 18,2% do valor FOB");
+  });
+
+  it("keeps value and volume rankings distinct at the RPC boundary", () => {
+    expect(normalizeMarketRankByForRpc("volume", "market_brasil_imports")).toBe("volume");
+    expect(normalizeMarketRankByForRpc("value", "market_brasil_imports")).toBe("fob");
+    expect(normalizeMarketRankByForRpc("volume", "EXP_CHILE")).toBe("volume");
+    expect(normalizeMarketRankByForRpc(undefined, "EXP_CHILE")).toBe("value");
+  });
+
+  it("preserves the complete metric contract in a temporal follow-up", () => {
+    const merged = mergeValidatedTimeSeriesScope(
+      { dimension: "pais_origem", growth: true },
+      {
+        action: "ranking",
+        dimension: "pais_origem",
+        dimensions: ["pais_origem"],
+        filters: [{ dim: "tipo", val: "TINTO" }],
+        rank_by: "volume",
+        rank_metrics: ["value", "volume"],
+        metric: "both",
+        ano_inicio: 2023,
+        ano_fim: 2025,
+        top_n: 10,
+      },
+      "market_brasil_imports",
+    );
+    expect(merged).toMatchObject({
+      metric: "both",
+      rank_by: "volume",
+      rank_metrics: ["value", "volume"],
+      growth: true,
+    });
+  });
+
+  it("requires exact, ordered, unique completion of every metric/dimension block", () => {
+    const required = [
+      "1:produtor:value",
+      "2:produtor:volume",
+      "3:distribuidor:value",
+      "4:distribuidor:volume",
+    ];
+    expect(validateExecutedMarketBlocks(required, required, [
+      "Produtores por valor",
+      "Produtores por volume",
+      "Distribuidores por valor",
+      "Distribuidores por volume",
+    ])).toBe(true);
+    expect(validateExecutedMarketBlocks(required, required.slice(0, 3), [
+      "Produtores por valor",
+      "Produtores por volume",
+      "Distribuidores por valor",
+    ])).toBe(false);
+    expect(validateExecutedMarketBlocks(required, [
+      "1:produtor:value",
+      "2:produtor:value",
+      "3:distribuidor:value",
+      "4:distribuidor:volume",
+    ], [
+      "Produtores por valor",
+      "Produtores por valor repetido",
+      "Distribuidores por valor",
+      "Distribuidores por volume",
+    ])).toBe(false);
+  });
+
+  it("keeps total, ranking, share, average price and evolution as separate analyses", () => {
+    const base = { ano_inicio: undefined, ano_fim: undefined };
+    expect(classifyMarketAnalysisType("ranking por valor", base)).toBe("ranking");
+    expect(classifyMarketAnalysisType("qual é o preço médio?", base)).toBe("average_price");
+    expect(classifyMarketAnalysisType("evolução do preço médio", base)).toBe("evolution");
+    expect(classifyMarketAnalysisType("qual a participação?", {
+      ...base,
+      single_value: true,
+      direct_answer: "share",
+    })).toBe("share");
+    expect(classifyMarketAnalysisType("qual o total?", {
+      ...base,
+      single_value: true,
+      metric: "both",
+    })).toBe("total");
+  });
+
+  it.each([
+    ["dimension", { dimension: "distribuidor", dimensions: ["distribuidor"] }],
+    ["metric", { rank_by: "volume" }],
+    ["period", { ano: 2024 }],
+    ["filter", { filters: [{ dim: "pais_origem", val: "ITÁLIA" }] }],
+    ["top N", { top_n: 25 }],
+  ])("requires reconfirmation after a material %s change", (_label, change) => {
+    const previous = {
+      action: "ranking" as const,
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: [{ dim: "pais_origem", val: "FRANÇA" }],
+      rank_by: "value" as const,
+      ano: 2025,
+      top_n: 10,
+    };
+    expect(requiresMarketIntentConfirmation({
+      ...previous,
+      ...change,
+    } as Parameters<typeof requiresMarketIntentConfirmation>[0], "continue", previous)).toBe(true);
+  });
+});
 
 describe("Global absolute metric formatting", () => {
   it("rounds authorized values to compact K/M/B units", () => {

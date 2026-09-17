@@ -91,7 +91,7 @@ describe("market-ai clarification and credit ordering", () => {
 
   it("persists and suggests from the same scope used for execution", () => {
     const executedScope = source.indexOf(
-      "const executedScopeIntent = exactIntent ?? temporalExecutionIntent",
+      "const executedScopeIntent = executedPaidTurnIntent ?? exactIntent ?? temporalExecutionIntent",
     );
     const suggestions = source.indexOf(
       "prepareMarketAnswerSuggestions(aiAnswer, tableName, executedScopeIntent)",

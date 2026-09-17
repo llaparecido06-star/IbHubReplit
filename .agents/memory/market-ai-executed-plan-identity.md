@@ -38,3 +38,9 @@ Uma consulta só pode ser paga quando o plano imutável identifica os blocos obr
 **Why:** Um hash apenas de pergunta, filtros e intenção ainda permitia executar ferramentas ou argumentos diferentes sob a mesma identidade; contar apenas os resultados retornados também cobrava respostas parciais.
 
 **How to apply:** Compare o manifesto planejado com os blocos executados antes do débito e novamente dentro da transação. Ramos sem manifesto exato próprio, inclusive análises especializadas, permanecem gratuitos até materializarem sua execução antecipadamente.
+
+O manifesto de análises temporais e compostas deve ser criado a partir dos argumentos finais de cada folha — dimensão, métrica, período e modo — e esses mesmos objetos devem ser despachados sem alteração.
+
+**Why:** Reconstruir evidência pela quantidade de resultados ou sobrescrever argumentos depois de gerar o manifesto permite que uma matriz pareça completa sem ter executado cada combinação solicitada.
+
+**How to apply:** Materialize a matriz dimensão × métrica × período uma vez, registre um ID único por folha e compare plano, despacho, resultado e recibo em ordem exata. Mudanças materiais em filtros, papéis, período, métrica, dimensão ou Top N sempre exigem nova confirmação.

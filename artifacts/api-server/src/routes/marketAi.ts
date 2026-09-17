@@ -74,6 +74,7 @@ import {
   inferBrasilImportsEmptyResultRetryIntent,
   inferDedicatedExportDestinationIntent,
   inferDedicatedTradeActorRankingIntent,
+  inferDedicatedImportActorRankingIntent,
   inferBrasilImportsImporterRankingIntent,
   inferBrasilImportsKnownLabelDistributorIntent,
   inferBrasilImportsLabelContainsRankingIntent,
@@ -2281,6 +2282,31 @@ export function selectGroundedMarketAnswer(
   return scope ? `${scope}\n\n${groundedBody}` : groundedBody;
 }
 
+export function sanitizeMarketAiUserAnswer(answer: string): string {
+  const text = answer.trim();
+  if (!text) return text;
+  const codeFenceCount = text.match(/```/g)?.length ?? 0;
+  const exposesStructuredInternals =
+    /^\s*[\[{][\s\S]*[\]}]\s*$/.test(text)
+    || /```/.test(text);
+  const exposesTechnicalInternals =
+    /\b(?:SQLSTATE|PGRST\d+|PostgREST|TypeError|ReferenceError|SyntaxError|supabaseAdmin|commit_market_ai_[a-z0-9_]+|market_ai_[a-z0-9_]+)\b/i.test(text)
+    || /\bat\s+\S+\s+\([^)\n]+:\d+:\d+\)/.test(text)
+    || /<\|(?:assistant|tool|system)\|>/i.test(text);
+  if (codeFenceCount % 2 !== 0 || exposesStructuredInternals || exposesTechnicalInternals) {
+    return UNGROUNDED_MARKET_ANSWER_BLOCKED;
+  }
+  return text;
+}
+
+export function normalizeMarketRankByForRpc(
+  rankBy: unknown,
+  tableName: string,
+): "fob" | "value" | "volume" {
+  if (String(rankBy ?? "").toLowerCase() === "volume") return "volume";
+  return tableName === "market_brasil_imports" ? "fob" : "value";
+}
+
 /**
  * Multi-dimension temporal queries may have data for one dimension and none for
  * another. Label each series and avoid turning one empty dimension into the
@@ -3381,7 +3407,7 @@ async function dispatchTool(
             p_mes_min:   toolArgs.mes ?? null,
             p_mes_max:   toolArgs.mes_fim ?? toolArgs.mes ?? null,
             p_top_n:     toolArgs.top_n,
-            p_rank_by:   "fob",
+            p_rank_by:   normalizeMarketRankByForRpc(toolArgs.rank_by, tableName),
           });
           if (filtros.produtos?.length) params.p_produtos = filtros.produtos;
           if (toolArgs.pais_origem) { params.p_filter1_dim = "pais_origem"; params.p_filter1_val = toolArgs.pais_origem; }
@@ -3393,7 +3419,7 @@ async function dispatchTool(
             p_mes:       toolArgs.mes ?? null,
             p_mes_fim:   toolArgs.mes_fim ?? null,
             p_top_n:     toolArgs.top_n,
-            p_rank_by:   "value",
+            p_rank_by:   normalizeMarketRankByForRpc(toolArgs.rank_by, tableName),
           };
           if (toolArgs.pais_origem) { params.p_filter_dim_1 = "pais_origem"; params.p_filter_val_1 = toolArgs.pais_origem; }
         }
@@ -3680,6 +3706,9 @@ export function mergeValidatedTimeSeriesScope(
       val: filter.val,
     })),
     rank_by: intent.rank_by,
+    metric: args.metric ?? intent.metric ?? (intent.rank_by === "volume" ? "volume" : "value"),
+    rank_metrics: intent.rank_metrics,
+    growth: args.growth ?? Boolean(intent.ano_inicio != null || intent.ano_fim != null),
     top_n: args.top_n ?? intent.top_n,
     preco_min_usd: intent.preco_min_usd,
     preco_max_usd: intent.preco_max_usd,
@@ -7748,6 +7777,48 @@ export function allRequiredMarketBlocksHaveData(results: string[]): boolean {
   });
 }
 
+export function validateExecutedMarketBlocks(
+  requiredBlocks: string[],
+  executedBlocks: string[],
+  results: string[],
+): boolean {
+  if (
+    requiredBlocks.length === 0
+    || requiredBlocks.length !== executedBlocks.length
+    || requiredBlocks.length !== results.length
+    || new Set(requiredBlocks).size !== requiredBlocks.length
+    || new Set(executedBlocks).size !== executedBlocks.length
+  ) {
+    return false;
+  }
+  return requiredBlocks.every((block, index) => executedBlocks[index] === block)
+    && allRequiredMarketBlocksHaveData(results);
+}
+
+export type MarketAnalysisType = "total" | "ranking" | "share" | "average_price" | "evolution";
+
+export function classifyMarketAnalysisType(
+  question: string,
+  intent: Pick<ValidatedRankingIntent, "single_value" | "direct_answer" | "metric" | "ano_inicio" | "ano_fim">,
+): MarketAnalysisType {
+  const normalized = question.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (/\bpreco\s+medio\b/.test(normalized)) {
+    return /\b(?:evolu\w*|serie|histor\w*|crescimento|ano\s+a\s+ano)\b/.test(normalized)
+      ? "evolution"
+      : "average_price";
+  }
+  if (
+    intent.ano_inicio != null
+    || intent.ano_fim != null
+    || /\b(?:evolu\w*|crescimento|variacao|tendencia|ano\s+a\s+ano|yoy)\b/.test(normalized)
+  ) {
+    return "evolution";
+  }
+  if (intent.single_value && intent.direct_answer === "share") return "share";
+  if (intent.single_value && intent.metric) return "total";
+  return "ranking";
+}
+
 // ── Dimension → Column mapping ────────────────────────────────────────────────
 
 function mapDimToColumn(dim: string, tableName: string): string | null {
@@ -7860,7 +7931,7 @@ function parsePendingMarketIntentConfirmation(
     question: raw.question,
     filtros,
     intent,
-    execution: buildValidatedIntentExecutionManifest(intent, tableName),
+    execution: buildValidatedIntentExecutionManifest(intent, tableName, raw.question),
   });
   if (expectedPlan.plan_hash !== raw.plan_hash) return null;
   return {
@@ -8044,13 +8115,42 @@ export function isExplicitMarketIntentConfirmationSubmission(question: string): 
 export function requiresMarketIntentConfirmation(
   intent: ValidatedRankingIntent,
   question: string,
+  previous: ValidatedRankingIntent | null = null,
 ): boolean {
   const normalized = toSlug(question);
   const dimensions = intent.dimensions ?? [intent.dimension];
   const rankMetrics = intent.rank_metrics ?? [intent.rank_by];
   const asksComparison = /\b(?:compar|versus|vs)\w*/.test(normalized);
   const asksMultipleOutputs = /\b(?:separadamente|tambem|evolucao|analise|principais importadores|principais distribuidores)\b/.test(normalized);
-  return dimensions.length > 1
+  const materialSnapshot = (value: ValidatedRankingIntent) => JSON.stringify({
+    dimensions: [...(value.dimensions ?? [value.dimension])],
+    filters: value.filters
+      .map(filter => ({ dim: filter.dim, val: filter.val, op: filter.op ?? null }))
+      .sort((a, b) => `${a.dim}:${a.val}`.localeCompare(`${b.dim}:${b.val}`)),
+    or_filters: (value.or_filters ?? [])
+      .map(filter => ({ dim: filter.dim, val: filter.val, op: filter.op ?? null }))
+      .sort((a, b) => `${a.dim}:${a.val}`.localeCompare(`${b.dim}:${b.val}`)),
+    rank_by: value.rank_by,
+    rank_metrics: value.rank_metrics ?? [],
+    metric: value.metric ?? null,
+    direct_answer: value.direct_answer ?? null,
+    single_value: Boolean(value.single_value),
+    ano: value.ano ?? null,
+    ano_inicio: value.ano_inicio ?? null,
+    ano_fim: value.ano_fim ?? null,
+    mes: value.mes ?? null,
+    mes_fim: value.mes_fim ?? null,
+    rolling_months: value.rolling_months ?? null,
+    comparison_years: value.comparison_years ?? [],
+    top_n: value.top_n,
+    preco_min_usd: value.preco_min_usd ?? null,
+    preco_max_usd: value.preco_max_usd ?? null,
+    country_scope: value.country_scope ?? [],
+  });
+  const changesValidatedPlan = Boolean(previous)
+    && materialSnapshot(intent) !== materialSnapshot(previous!);
+  return changesValidatedPlan
+    || dimensions.length > 1
     || rankMetrics.length > 1
     || Boolean(intent.rolling_months)
     || (asksComparison && (intent.ano_inicio != null || intent.ano_fim != null))
@@ -8423,17 +8523,119 @@ function createMarketAiPaidTurnArtifacts(input: {
 function buildValidatedIntentExecutionManifest(
   intent: ValidatedRankingIntent,
   tableName: string,
+  question: string,
 ): {
+  analysis_type: MarketAnalysisType;
   required_blocks: string[];
   tool_args: Array<Record<string, unknown>>;
 } {
-  const toolArgs = buildValidatedToolArgsForEachDimension(intent, tableName)
+  const baseToolArgs = buildValidatedToolArgsForEachDimension(intent, tableName)
     .map(args => ({ ...args }));
+  const toolArgs: Array<Record<string, unknown>> = intent.comparison_years?.length
+    ? intent.comparison_years.flatMap(year =>
+      baseToolArgs.map(args => ({
+        ...args,
+        ano: year,
+        ano_inicio: undefined,
+        ano_fim: undefined,
+      }))
+    )
+    : baseToolArgs;
   return {
+    analysis_type: classifyMarketAnalysisType(question, intent),
     required_blocks: toolArgs.map((args, index) =>
-      `${index + 1}:${String(args.dimension ?? intent.dimension)}`,
+      `${index + 1}:${String(args.dimension ?? intent.dimension)}:${String(args.rank_by ?? intent.rank_by)}:${String(args.ano ?? "all")}`,
     ),
     tool_args: toolArgs,
+  };
+}
+
+async function executeValidatedTemporalMatrix(input: {
+  intent: ValidatedRankingIntent;
+  tableName: string;
+  filtros: SessionFiltros;
+  question: string;
+  period: ReturnType<typeof buildPeriodFilter>;
+  dimensions: string[];
+  yearStart: number;
+  yearEnd: number;
+  metricMode: "share" | "value" | "volume" | "both";
+  metricModeByDimension?: Record<string, "share" | "value" | "volume" | "both">;
+  compact?: boolean;
+}): Promise<{
+  effectiveIntent: ValidatedRankingIntent;
+  manifest: ReturnType<typeof buildValidatedIntentExecutionManifest>;
+  results: string[];
+  dimensionResults: Array<{ dimension: string; result: string }>;
+}> {
+  const rankMetrics = input.metricMode === "both"
+    ? ["value", "volume"] as const
+    : input.intent.rank_metrics?.length
+    ? input.intent.rank_metrics
+    : [input.intent.rank_by];
+  const effectiveIntent: ValidatedRankingIntent = {
+    ...input.intent,
+    dimension: input.dimensions[0] ?? input.intent.dimension,
+    dimensions: input.dimensions,
+    rank_metrics: [...rankMetrics],
+    ano: undefined,
+    ano_inicio: input.yearStart,
+    ano_fim: input.yearEnd,
+    comparison_years: undefined,
+  };
+  const baseManifest = buildValidatedIntentExecutionManifest(
+    effectiveIntent,
+    input.tableName,
+    input.question,
+  );
+  const finalizedToolArgs = baseManifest.tool_args.map(args => {
+    const dimension = String(args.dimension ?? effectiveIntent.dimension);
+    const rankBy = args.rank_by === "volume" ? "volume" : "value";
+    const dimensionMetricMode = input.metricModeByDimension?.[dimension] ?? input.metricMode;
+    return {
+      ...args,
+      dimension,
+      ano: undefined,
+      ano_inicio: input.yearStart,
+      ano_fim: input.yearEnd,
+      metric: dimensionMetricMode === "share" ? "share" : rankBy,
+      growth: true,
+      rank_by: rankBy,
+      ...(input.compact ? { compact: true } : {}),
+    };
+  });
+  const manifest = {
+    analysis_type: "evolution" as const,
+    required_blocks: finalizedToolArgs.map((args, index) =>
+      `${index + 1}:${String(args.dimension)}:${String(args.rank_by)}:${String(args.metric)}:${input.yearStart}-${input.yearEnd}`,
+    ),
+    tool_args: finalizedToolArgs,
+  };
+  const leaves = await Promise.all(manifest.tool_args.map(async args => {
+    const dimension = String(args.dimension);
+    const rankBy = args.rank_by === "volume" ? "volume" : "value";
+    const result = await queryDedicatedTimeSeries(
+      input.tableName,
+      "get_time_series",
+      args,
+      input.period,
+      input.filtros,
+      input.question,
+    );
+    return { dimension, rankBy, result };
+  }));
+  const dimensionResults = input.dimensions.map(dimension => ({
+    dimension,
+    result: leaves
+      .filter(leaf => leaf.dimension === dimension)
+      .map(leaf => `### ${leaf.rankBy === "volume" ? "Volume C9L" : "Valor FOB"}\n${leaf.result}`)
+      .join("\n\n"),
+  }));
+  return {
+    effectiveIntent,
+    manifest,
+    results: leaves.map(leaf => leaf.result),
+    dimensionResults,
   };
 }
 
@@ -8855,6 +9057,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     let usedTools       = false;
     let toolReturnedData = false; // true only when ≥1 tool returned real data (not failures/empty)
     const groundedToolResults: string[] = [];
+    const executedMarketBlocks: string[] = [];
+    let executedPaidTurnIntent: ValidatedRankingIntent | null = null;
+    let executedPaidTurnManifest: ReturnType<typeof buildValidatedIntentExecutionManifest> | null = null;
     let finalSessionId  = session_id ?? null;
 
     const retailRegionClarification = filtros.direcao === "retail"
@@ -8964,6 +9169,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       aiAnswer  = completion.choices[0].message.content ?? "";
       usedTools = true;
       toolReturnedData = Boolean(context && aiAnswer.trim());
+      aiAnswer = sanitizeMarketAiUserAnswer(aiAnswer);
 
       finalSessionId = await upsertSession(finalSessionId, userId, filtros);
       const idealTurn = createMarketAiPaidTurnArtifacts({
@@ -9127,6 +9333,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     if (!aiAnswer) {
       aiAnswer = "Não consegui gerar uma resposta para essa pergunta. Tente reformulá-la.";
     }
+    aiAnswer = sanitizeMarketAiUserAnswer(aiAnswer);
 
     const retailTurn = createMarketAiPaidTurnArtifacts({
       tableName: resolveTable(filtros.pais ?? "", filtros.direcao) ?? "market_brasil_retail",
@@ -9142,9 +9349,15 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         && filtros.direcao
         && retailRequiredBlocks.length > 0
       ),
-      postQueryOk: retailRequiredBlocks.length === groundedToolResults.length
-        && allRequiredMarketBlocksHaveData(groundedToolResults),
+      postQueryOk: validateExecutedMarketBlocks(
+        retailRequiredBlocks,
+        groundedToolResults.map(
+          (_result, index) => retailRequiredBlocks[index] ?? `${index + 1}:unexpected`,
+        ),
+        groundedToolResults,
+      ),
       execution: {
+        analysis_type: /\bpre[cç]o\s+m[eé]dio\b/i.test(question) ? "average_price" : "ranking",
         required_blocks: retailRequiredBlocks,
         tool_args: retailToolArgs,
       },
@@ -9302,7 +9515,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           "market_global",
         );
         const requiredBlocks = exactToolArgs.map((args, index) =>
-          `${index + 1}:${String(args.dimension ?? globalValidatedIntent!.dimension)}`,
+          `${index + 1}:${String(args.dimension ?? globalValidatedIntent!.dimension)}:${String(args.rank_by ?? globalValidatedIntent!.rank_by)}`,
         );
         const resultBlocks = await Promise.all(exactToolArgs.map(async (exactArgs, index) => {
           const dimension = String(exactArgs.dimension);
@@ -9447,6 +9660,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     if (!aiAnswer) {
       aiAnswer = "Não consegui gerar uma resposta para essa pergunta. Tente reformulá-la.";
     }
+    aiAnswer = sanitizeMarketAiUserAnswer(aiAnswer);
 
     const globalTurn = createMarketAiPaidTurnArtifacts({
       tableName: "market_global",
@@ -9463,9 +9677,11 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         && globalValidatedIntent
         && globalExecutionManifest.required_blocks.length > 0
       ),
-      postQueryOk: globalExecutionManifest.required_blocks.length
-        === globalExecutedBlocks.length
-        && allRequiredMarketBlocksHaveData(groundedToolResults),
+      postQueryOk: validateExecutedMarketBlocks(
+        globalExecutionManifest.required_blocks,
+        globalExecutedBlocks,
+        groundedToolResults,
+      ),
       execution: globalExecutionManifest,
       executedBlocks: globalExecutedBlocks,
     });
@@ -9617,7 +9833,6 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       // A free-form reply replaces the pending plan and is interpreted as the
       // user's correction, inheriting the last unexecuted validated plan.
       pendingIntentForRevision = pendingConfirmation.intent;
-      await clearPendingMarketIntentConfirmation(session_id!, userId);
     }
 
     if (tableName === "market_brasil_imports" && isBrasilImportsMarginQuestion(question)) {
@@ -9765,6 +9980,8 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
               && getSupportedIntentDimensions(tableName).includes("pais_destino")
               ? inferDedicatedTradeActorRankingIntent(question, tableName, previousIntent)
                 ?? inferDedicatedExportDestinationIntent(question, previousIntent)
+              : tableName.startsWith("IMP_")
+                ? inferDedicatedImportActorRankingIntent(question, tableName, previousIntent)
               : null;
           const lastAssistantMessage = [...history].reverse().find(message => message.role === "assistant");
           const previousAssistantContent = typeof lastAssistantMessage?.content === "string"
@@ -10202,7 +10419,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         if (
           !confirmedMarketIntent
           && (
-            requiresMarketIntentConfirmation(validatedRankingIntent, question)
+            requiresMarketIntentConfirmation(validatedRankingIntent, question, previousIntent)
             // A free-form reply after “Alterar pesquisa” is an edit, never
             // authorization to execute the previous paid plan.
             || requiresRevisedMarketIntentConfirmation(pendingIntentForRevision)
@@ -10217,7 +10434,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             question,
             filtros,
             intent: validatedRankingIntent,
-            execution: buildValidatedIntentExecutionManifest(validatedRankingIntent, tableName),
+            execution: buildValidatedIntentExecutionManifest(validatedRankingIntent, tableName, question),
           });
           await savePendingMarketIntentConfirmation(finalSessionId, userId, {
             kind: "market_intent_confirmation",
@@ -10549,30 +10766,24 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         (_, index) => requestedYears[0] + index,
       );
       const dimensions = getTemporalContinuationDimensions(exactIntent);
-      const dimensionResults = await Promise.all(
-        dimensions.map(async dimension => ({
-          dimension,
-          result: await queryDedicatedTimeSeries(
-            tableName,
-            "get_time_series",
-            {
-              dimension,
-              filters: exactIntent.filters,
-              ano_inicio: requestedYears[0],
-              ano_fim: requestedYears[requestedYears.length - 1],
-              metric: "both",
-              growth: true,
-              rank_by: "value",
-              top_n: exactIntent.top_n,
-            },
-            period,
-            filtros,
-            question,
-          ),
-        })),
-      );
+      const temporalMatrix = await executeValidatedTemporalMatrix({
+        intent: exactIntent,
+        tableName,
+        filtros,
+        question,
+        period,
+        dimensions,
+        yearStart: requestedYears[0],
+        yearEnd: requestedYears[requestedYears.length - 1],
+        metricMode: "both",
+      });
+      const dimensionResults = temporalMatrix.dimensionResults;
       usedTools = true;
-      toolReturnedData = dimensionResults.some(item => isToolDataResult(item.result));
+      toolReturnedData = temporalMatrix.results.every(isToolDataResult);
+      groundedToolResults.push(...temporalMatrix.results);
+      executedMarketBlocks.push(...temporalMatrix.manifest.required_blocks);
+      executedPaidTurnIntent = temporalMatrix.effectiveIntent;
+      executedPaidTurnManifest = temporalMatrix.manifest;
       absoluteMetricsAllowedByQuery = false;
       const businessFilter = exactIntent.filters.find(
         filter => filter.dim === "produtor" || filter.dim === "distribuidor",
@@ -10603,30 +10814,24 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         (_, index) => years.start + index,
       );
       const dimensions = getTemporalContinuationDimensions(exactIntent);
-      const dimensionResults = await Promise.all(
-        dimensions.map(async dimension => ({
-          dimension,
-          result: await queryDedicatedTimeSeries(
-            tableName,
-            "get_time_series",
-            {
-              dimension,
-              filters: exactIntent.filters,
-              ano_inicio: years.start,
-              ano_fim: years.end,
-              metric: "share",
-              growth: true,
-              rank_by: exactIntent.rank_by,
-              top_n: exactIntent.top_n,
-            },
-            period,
-            filtros,
-            question,
-          ),
-        })),
-      );
+      const temporalMatrix = await executeValidatedTemporalMatrix({
+        intent: exactIntent,
+        tableName,
+        filtros,
+        question,
+        period,
+        dimensions,
+        yearStart: years.start,
+        yearEnd: years.end,
+        metricMode: "share",
+      });
+      const dimensionResults = temporalMatrix.dimensionResults;
       usedTools = true;
-      toolReturnedData = dimensionResults.every(item => isToolDataResult(item.result));
+      toolReturnedData = temporalMatrix.results.every(isToolDataResult);
+      groundedToolResults.push(...temporalMatrix.results);
+      executedMarketBlocks.push(...temporalMatrix.manifest.required_blocks);
+      executedPaidTurnIntent = temporalMatrix.effectiveIntent;
+      executedPaidTurnManifest = temporalMatrix.manifest;
       absoluteMetricsAllowedByQuery = false;
       aiAnswer = selectGroundedMarketAnswer(
         "",
@@ -10645,21 +10850,24 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       const temporalDimensions = asksExactMarketMetrics && temporalTargetDimension
         ? [temporalTargetDimension]
         : getTemporalContinuationDimensions(temporalContinuationIntent);
-      const dimensionResults = await Promise.all(
-        temporalDimensions.map(async dimension => ({
-          dimension,
-          result: await queryDedicatedTimeSeries(
-            tableName,
-            "get_time_series",
-            { ...continuationArgs, dimension },
-            period,
-            filtros,
-            question,
-          ),
-        })),
-      );
+      const temporalMatrix = await executeValidatedTemporalMatrix({
+        intent: temporalExecutionIntent ?? temporalContinuationIntent,
+        tableName,
+        filtros,
+        question,
+        period,
+        dimensions: temporalDimensions,
+        yearStart: Number(continuationArgs.ano_inicio ?? 2024),
+        yearEnd: Number(continuationArgs.ano_fim ?? 2026),
+        metricMode: asksExactMarketMetrics ? "both" : "share",
+      });
+      const dimensionResults = temporalMatrix.dimensionResults;
       usedTools = true;
-      toolReturnedData = dimensionResults.some(item => isToolDataResult(item.result));
+      toolReturnedData = temporalMatrix.results.every(isToolDataResult);
+      groundedToolResults.push(...temporalMatrix.results);
+      executedMarketBlocks.push(...temporalMatrix.manifest.required_blocks);
+      executedPaidTurnIntent = temporalMatrix.effectiveIntent;
+      executedPaidTurnManifest = temporalMatrix.manifest;
       absoluteMetricsAllowedByQuery = temporalDimensions.some(
         dimension => canDisplayAbsoluteMetricsForScope(
           dimension,
@@ -10709,46 +10917,31 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       }
       const requestedMetric = inferPublicAggregateEvolutionMetric(question);
       const temporalDimensions = getTemporalContinuationDimensions(exactIntent);
-      const dimensionResults = await Promise.all(
-        temporalDimensions.map(async dimension => {
-          const canShowAbsolute = canDisplayAbsoluteMetricsForScope(dimension, exactIntent.filters);
-          const rankingMetrics: Array<"value" | "volume"> = exactIntent.rank_metrics?.length
-            ? exactIntent.rank_metrics
-            : requestedMetric === "both"
-              ? ["value", "volume"]
-              : [requestedMetric];
-          const metricResults = await Promise.all(rankingMetrics.map(async rankBy => ({
-            rankBy,
-            result: await queryDedicatedTimeSeries(
-              tableName,
-              "get_time_series",
-              {
-                dimension,
-                filters: exactIntent.filters,
-                ano_inicio: requestedYears.ano_inicio,
-                ano_fim: requestedYears.ano_fim,
-                metric: canShowAbsolute ? requestedMetric : "share",
-                growth: true,
-                rank_by: rankBy,
-                top_n: exactIntent.top_n,
-                compact: temporalDimensions.length >= 5,
-              },
-              period,
-              filtros,
-              question,
-            ),
-          })));
-          return {
-            dimension,
-            result: metricResults.map(({ rankBy, result }) =>
-              `### Participação por ${rankBy === "volume" ? "volume C9L" : "valor FOB"}\n${result}`
-            ).join("\n\n"),
-            complete: metricResults.every(item => isToolDataResult(item.result)),
-          };
-        }),
-      );
+      const temporalMatrix = await executeValidatedTemporalMatrix({
+        intent: exactIntent,
+        tableName,
+        filtros,
+        question,
+        period,
+        dimensions: temporalDimensions,
+        yearStart: requestedYears.ano_inicio ?? 2024,
+        yearEnd: requestedYears.ano_fim ?? 2026,
+        metricMode: requestedMetric,
+        metricModeByDimension: Object.fromEntries(temporalDimensions.map(dimension => [
+          dimension,
+          canDisplayAbsoluteMetricsForScope(dimension, exactIntent.filters)
+            ? requestedMetric
+            : "share",
+        ])),
+        compact: temporalDimensions.length >= 5,
+      });
+      const dimensionResults = temporalMatrix.dimensionResults;
       usedTools = true;
-      toolReturnedData = dimensionResults.every(item => item.complete);
+      toolReturnedData = temporalMatrix.results.every(isToolDataResult);
+      groundedToolResults.push(...temporalMatrix.results);
+      executedMarketBlocks.push(...temporalMatrix.manifest.required_blocks);
+      executedPaidTurnIntent = temporalMatrix.effectiveIntent;
+      executedPaidTurnManifest = temporalMatrix.manifest;
       absoluteMetricsAllowedByQuery = temporalDimensions.some(
         dimension => canDisplayAbsoluteMetricsForScope(dimension, exactIntent.filters),
       );
@@ -10789,8 +10982,8 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       let toolResult: string;
       if (exactIntent.comparison_years?.length) {
         receiptExecutedYears = [...exactIntent.comparison_years];
-        const yearBlocks = await Promise.all(exactIntent.comparison_years.map(async year => {
-          const dimensionBlocks = await Promise.all(exactToolArgs.map(async exactArgs => {
+        const yearDimensionResults = await Promise.all(
+          exactIntent.comparison_years.flatMap(year => exactToolArgs.map(async exactArgs => {
             const dimension = String(exactArgs.dimension);
             const result = await dispatchTool(
               "get_filtered_data",
@@ -10804,11 +10997,17 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
               filtros,
               question,
             );
-            return `### ${dimension}\n${result}`;
-          }));
-          return `## ${year}\n${dimensionBlocks.join("\n\n")}`;
-        }));
-        toolResult = yearBlocks.join("\n\n");
+            return { year, dimension, result };
+          })),
+        );
+        exactResultBlocks = yearDimensionResults.map(
+          item => `## ${item.year} — ${item.dimension}\n${item.result}`,
+        );
+        toolResult = exactResultBlocks.join("\n\n");
+        groundedToolResults.push(...yearDimensionResults.map(item => item.result));
+        executedMarketBlocks.push(
+          ...buildValidatedIntentExecutionManifest(exactIntent, tableName, question).required_blocks,
+        );
       } else if (directShare) {
         toolResult = await queryExactSinglePublicShare(tableName, exactIntent, filtros);
       } else if (singlePublicAggregate) {
@@ -10841,13 +11040,24 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           return `## ${index + 1}. ${dimension}${metricLabel ? ` — ${metricLabel}` : ""}\n${scopeLabel}${result}`;
         }));
         toolResult = exactResultBlocks.join("\n\n");
+        executedMarketBlocks.push(
+          ...buildValidatedIntentExecutionManifest(exactIntent, tableName, question).required_blocks,
+        );
       }
       usedTools = true;
       toolReturnedData = denominationYearSeries || singlePublicAggregate
         ? isToolDataResult(toolResult)
         : toolResult.split(/\n\n(?=## )/).some(block => isToolDataResult(block.replace(/^##[^\n]*\n/, "")));
-      if (exactResultBlocks.length > 0) {
+      if (exactResultBlocks.length > 0 && !exactIntent.comparison_years?.length) {
         groundedToolResults.push(...exactResultBlocks);
+      } else if (exactResultBlocks.length === 0 && isToolDataResult(toolResult)) {
+        groundedToolResults.push(toolResult);
+        const firstBlock = buildValidatedIntentExecutionManifest(
+          exactIntent,
+          tableName,
+          question,
+        ).required_blocks[0];
+        if (firstBlock) executedMarketBlocks.push(firstBlock);
       }
 
       const exactScope = singlePublicAggregate
@@ -11026,7 +11236,8 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       }
     }
 
-    const executedScopeIntent = exactIntent ?? temporalExecutionIntent;
+    aiAnswer = sanitizeMarketAiUserAnswer(aiAnswer);
+    const executedScopeIntent = executedPaidTurnIntent ?? exactIntent ?? temporalExecutionIntent;
     const preparedResponse = prepareMarketAnswerSuggestions(aiAnswer, tableName, executedScopeIntent);
     aiAnswer = preparedResponse.answer;
     const isFreeContextCorrection =
@@ -11034,13 +11245,11 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       && isBrasilImportsFreeContextCorrection(question);
     const paidTurnQuestion = confirmedMarketIntent ? question : persistedQuestion;
     const paidTurnIntent = executedScopeIntent ?? receiptIntent;
-    const standardExecutionManifest = paidTurnIntent
-      ? buildValidatedIntentExecutionManifest(paidTurnIntent, tableName)
-      : { required_blocks: [], tool_args: [] };
-    const standardExecutedBlocks = groundedToolResults.map(
-      (_result, index) =>
-        standardExecutionManifest.required_blocks[index] ?? `${index + 1}:unexpected`,
-    );
+    const standardExecutionManifest = executedPaidTurnManifest
+      ?? (paidTurnIntent
+        ? buildValidatedIntentExecutionManifest(paidTurnIntent, tableName, paidTurnQuestion)
+        : { analysis_type: "ranking" as const, required_blocks: [], tool_args: [] });
+    const standardExecutedBlocks = executedMarketBlocks;
     const standardTurn = createMarketAiPaidTurnArtifacts({
       tableName,
       mode: "standard",
@@ -11057,11 +11266,17 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       postQueryOk: tableName === "market_brasil_imports"
         ? Boolean(
           finalPostQueryReceipt?.ok
-          && standardExecutionManifest.required_blocks.length === groundedToolResults.length
-          && allRequiredMarketBlocksHaveData(groundedToolResults)
+          && validateExecutedMarketBlocks(
+            standardExecutionManifest.required_blocks,
+            standardExecutedBlocks,
+            groundedToolResults,
+          )
         )
-        : standardExecutionManifest.required_blocks.length === groundedToolResults.length
-          && allRequiredMarketBlocksHaveData(groundedToolResults),
+        : validateExecutedMarketBlocks(
+          standardExecutionManifest.required_blocks,
+          standardExecutedBlocks,
+          groundedToolResults,
+        ),
       extraReasons: [
         ...(preQueryReceipt?.reasons ?? []),
         ...(finalPostQueryReceipt?.reasons ?? []),
