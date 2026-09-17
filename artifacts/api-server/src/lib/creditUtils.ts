@@ -6,6 +6,10 @@
  */
 
 import { createSupabaseClient as createClient } from "./supabase.js";
+import type {
+  MarketAiExecutionPlan,
+  MarketAiPaidTurnReceipt,
+} from "./marketAiPaidTurn.js";
 import { sendPushToUser } from "./pushUtils.js";
 import { logger } from "./logger.js";
 
@@ -552,24 +556,39 @@ export async function consumeIaCredit(
   sessionId: string,
   userContent: string,
   assistantContent: string,
+  executionPlan: MarketAiExecutionPlan,
+  receipt: MarketAiPaidTurnReceipt,
 ): Promise<{
   ok: boolean;
   credits_remaining: number;
   credits_total: number;
 }> {
   const usageRow = buildMarketAiUsageLogRow(userId, sessionId);
+  if (
+    !receipt.pre_ok
+    || !receipt.post_ok
+    || !receipt.charged
+    || receipt.plan_hash !== executionPlan.plan_hash
+    || receipt.table_name !== executionPlan.table_name
+    || receipt.question !== userContent
+  ) {
+    throw new Error("Market AI credit consumption requires an approved matching receipt");
+  }
   const current = await getOrCreateIaCredits(userId);
   if (current.credits_remaining <= 0) {
     return { ok: false, credits_remaining: 0, credits_total: current.credits_total };
   }
 
-  // The current RPC decrements and records the session in one transaction.
+  // The validated RPC decrements, records usage/messages, appends the approved
+  // receipt and persists the immutable execution plan in one transaction.
   const { data: atomicRemaining, error: atomicError } = await supabaseAdmin
-    .rpc("commit_market_ai_paid_turn" as any, {
+    .rpc("commit_market_ai_paid_turn_v2" as any, {
       p_user_id: userId,
       p_session_id: sessionId,
       p_user_content: userContent,
       p_assistant_content: assistantContent,
+      p_execution_plan: executionPlan,
+      p_receipt: receipt,
     });
 
   if (!atomicError && typeof atomicRemaining === "number") {
@@ -582,7 +601,7 @@ export async function consumeIaCredit(
       credits_total: current.credits_total,
     };
   }
-  throw atomicError ?? new Error("commit_market_ai_paid_turn returned an invalid result");
+  throw atomicError ?? new Error("commit_market_ai_paid_turn_v2 returned an invalid result");
 }
 
 /**

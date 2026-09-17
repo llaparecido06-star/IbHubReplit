@@ -2,6 +2,10 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const source = readFileSync(new URL("../routes/marketAi.ts", import.meta.url), "utf8");
+const atomicCommitMigration = readFileSync(
+  new URL("../../../../supabase/migrations/v181_market_ai_atomic_validated_paid_turn.sql", import.meta.url),
+  "utf8",
+);
 
 describe("market-ai clarification and credit ordering", () => {
   it("returns a standard-mode clarification before the paid-query credit gate", () => {
@@ -93,28 +97,26 @@ describe("market-ai clarification and credit ordering", () => {
       "prepareMarketAnswerSuggestions(aiAnswer, tableName, executedScopeIntent)",
       executedScope,
     );
-    const persistence = source.indexOf(
-      "saveSessionValidatedIntent(finalSessionId, userId, executedScopeIntent)",
+    const paidPlan = source.indexOf(
+      "intent: paidTurnIntent",
       suggestions,
     );
     expect(executedScope).toBeGreaterThan(-1);
     expect(suggestions).toBeGreaterThan(executedScope);
-    expect(persistence).toBeGreaterThan(suggestions);
+    expect(paidPlan).toBeGreaterThan(suggestions);
+    expect(atomicCommitMigration).toContain("'{_validatedRankingIntent}'");
+    expect(atomicCommitMigration).toContain("p_execution_plan -> 'intent'");
   });
 
   it("keeps a confirmed plan pending until the paid turn commits", () => {
     const confirmationRestore = source.indexOf("validatedRankingIntent = pendingConfirmation.intent");
-    const pendingMarker = source.indexOf("confirmedPendingSessionId = session_id!", confirmationRestore);
-    const creditCommit = source.indexOf("const { ok: creditConsumed", pendingMarker);
-    const clearAfterCommit = source.indexOf(
-      "clearPendingMarketIntentConfirmation(confirmedPendingSessionId, userId)",
-      creditCommit,
-    );
+    const creditCommit = source.indexOf("const { ok: creditConsumed", confirmationRestore);
 
     expect(confirmationRestore).toBeGreaterThan(-1);
-    expect(pendingMarker).toBeGreaterThan(confirmationRestore);
-    expect(creditCommit).toBeGreaterThan(pendingMarker);
-    expect(clearAfterCommit).toBeGreaterThan(creditCommit);
+    expect(creditCommit).toBeGreaterThan(confirmationRestore);
+    expect(atomicCommitMigration).toContain("v_pending := v_filtros -> '_pendingMarketIntentConfirmation'");
+    expect(atomicCommitMigration).toContain("Confirmed Market AI plan no longer matches the executed plan");
+    expect(atomicCommitMigration).toContain("v_filtros := v_filtros - '_pendingMarketIntentConfirmation'");
   });
 
   it("rejects an expired confirmation button instead of interpreting it as a query", () => {

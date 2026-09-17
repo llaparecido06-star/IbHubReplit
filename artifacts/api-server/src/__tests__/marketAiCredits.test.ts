@@ -46,21 +46,33 @@ describe("Market AI session credit audit", () => {
     );
   });
 
-  it("debits the shared wallet and writes the session log in one restricted transaction", () => {
+  it("requires an approved receipt and atomically writes the full paid turn", () => {
     const migration = readFileSync(
-      new URL("../../../../supabase/migrations/v180_unified_ai_credit_wallet.sql", import.meta.url),
+      new URL("../../../../supabase/migrations/v181_market_ai_atomic_validated_paid_turn.sql", import.meta.url),
       "utf8",
     );
-    expect(migration).toContain("CREATE OR REPLACE FUNCTION public.commit_market_ai_paid_turn");
+    expect(migration).toContain("CREATE OR REPLACE FUNCTION public.commit_market_ai_paid_turn_v2");
+    expect(migration).toContain("CREATE TABLE IF NOT EXISTS public.market_ai_paid_turns");
+    expect(migration).toContain("turn_id UUID PRIMARY KEY");
     expect(migration).toContain("UPDATE public.ai_search_credits");
     expect(migration).toContain("INSERT INTO public.ai_credit_usage_log");
     expect(migration).toContain("INSERT INTO public.market_ai_messages");
+    expect(migration).toContain("_marketAiValidationReceipts");
+    expect(migration).toContain("_marketAiExecutionPlans");
+    expect(migration).toContain("p_receipt ->> 'plan_hash'");
+    expect(migration).toContain("p_receipt ->> 'turn_id'");
+    expect(migration).toContain("p_execution_plan ->> 'plan_hash'");
+    expect(migration).toContain("extensions.digest(");
+    expect(migration).toContain("canonical_payload");
+    expect(migration).toContain("(p_receipt ->> 'pre_ok')::BOOLEAN");
+    expect(migration).toContain("(p_receipt ->> 'post_ok')::BOOLEAN");
+    expect(migration).toContain("INSERT INTO public.market_ai_paid_turns");
     expect(migration).toContain("'market_ia'");
     expect(migration).toContain("p_session_id");
-    expect(migration).toContain("SET ai_search_credits = 40");
-    expect(migration).toContain("unified_wallet_migrated_at");
-    expect(migration).toContain("CREATE OR REPLACE FUNCTION public.consume_ai_search_credit");
-    expect(migration).toContain("REVOKE ALL ON FUNCTION public.commit_market_ai_paid_turn(UUID, UUID, TEXT, TEXT) FROM PUBLIC");
-    expect(migration).toContain("GRANT EXECUTE ON FUNCTION public.commit_market_ai_paid_turn(UUID, UUID, TEXT, TEXT) TO service_role");
+    expect(migration).toContain("REVOKE ALL ON FUNCTION public.commit_market_ai_paid_turn_v2(");
+    expect(migration).toContain("REVOKE ALL ON FUNCTION public.commit_market_ai_paid_turn(");
+    expect(migration).toContain("FROM service_role");
+    expect(migration).toContain("GRANT EXECUTE ON FUNCTION public.commit_market_ai_paid_turn_v2(");
+    expect(migration).toContain("TO service_role");
   });
 });

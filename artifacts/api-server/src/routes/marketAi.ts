@@ -14,12 +14,19 @@
  */
 
 import { Router, type IRouter, type Request, type Response } from "express";
+import { randomUUID } from "node:crypto";
 import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import OpenAI from "openai";
 import { PROVIDER_TIMEOUTS_MS } from "../lib/providerTimeouts.js";
 import { createMarketAiEmbeddings } from "../lib/marketAiEmbeddings.js";
 import { requireAdminPermission, resolveUserIdOptional as resolveUserId } from "../lib/planCheck.js";
 import { applyPlanChangeToAllCredits, getOrCreateIaCredits, consumeIaCredit } from "../lib/creditUtils.js";
+import {
+  buildMarketAiPaidTurnReceipt,
+  createMarketAiExecutionPlan,
+  type MarketAiExecutionPlan,
+  type MarketAiPaidTurnReceipt,
+} from "../lib/marketAiPaidTurn.js";
 import { getMarketAiAuditSnapshot, marketAiConversationAuditJob } from "../jobs/marketAiConversationAudit.js";
 import {
   TABLE_MAP,
@@ -7733,9 +7740,12 @@ export function isToolDataResult(result: string): boolean {
 }
 
 export function allRequiredMarketBlocksHaveData(results: string[]): boolean {
-  return results.length > 0 && results.every(result =>
-    isToolDataResult(result) && !/^Não encontrei/i.test(result.trim()),
-  );
+  return results.length > 0 && results.every(result => {
+    const body = result.replace(/^##[^\n]*\n/, "").trim();
+    return isToolDataResult(body)
+      && !/^Não encontrei/i.test(body)
+      && !/⚠️ (?:FALHA NA CONSULTA|FILTRO NÃO SUPORTADO|CONSULTA NÃO DISPONÍVEL)|ℹ️ NÃO ENCONTRADO NA BASE/i.test(body);
+  });
 }
 
 // ── Dimension → Column mapping ────────────────────────────────────────────────
@@ -7819,6 +7829,9 @@ interface PendingMarketIntentConfirmation {
   question: string;
   table_name: string;
   intent: ValidatedRankingIntent;
+  plan_version: number;
+  plan_hash: string;
+  turn_id: string;
   created_at: string;
 }
 
@@ -7833,12 +7846,31 @@ function parsePendingMarketIntentConfirmation(
     return null;
   }
   const intent = parseStoredValidatedRankingIntent(raw.intent, tableName);
-  if (!intent) return null;
+  if (
+    !intent
+    || raw.plan_version !== 1
+    || typeof raw.plan_hash !== "string"
+    || !/^[a-f0-9]{64}$/.test(raw.plan_hash)
+    || typeof raw.turn_id !== "string"
+    || !/^[0-9a-f-]{36}$/.test(raw.turn_id)
+  ) return null;
+  const expectedPlan = createMarketAiExecutionPlan({
+    tableName,
+    mode: "standard",
+    question: raw.question,
+    filtros,
+    intent,
+    execution: buildValidatedIntentExecutionManifest(intent, tableName),
+  });
+  if (expectedPlan.plan_hash !== raw.plan_hash) return null;
   return {
     kind: "market_intent_confirmation",
     question: raw.question,
     table_name: tableName,
     intent,
+    plan_version: 1,
+    plan_hash: raw.plan_hash,
+    turn_id: raw.turn_id,
     created_at: typeof raw.created_at === "string" ? raw.created_at : new Date(0).toISOString(),
   };
 }
@@ -8312,41 +8344,10 @@ async function loadSessionValidatedIntent(
   return parseStoredValidatedRankingIntent((data as any)?.filtros?._validatedRankingIntent, tableName);
 }
 
-async function saveSessionValidatedIntent(
-  sessionId: string,
-  userId: string,
-  intent: ValidatedRankingIntent,
-): Promise<void> {
-  const { data } = await supabaseAdmin
-    .from("market_ai_sessions")
-    .select("filtros")
-    .eq("id", sessionId)
-    .eq("user_id", userId)
-    .maybeSingle();
-  if (!data) return;
-  await supabaseAdmin
-    .from("market_ai_sessions")
-    .update({
-      filtros: {
-        ...((data as any).filtros ?? {}),
-        _validatedRankingIntent: intent,
-      },
-    })
-    .eq("id", sessionId)
-    .eq("user_id", userId);
-}
-
 async function appendSessionValidationReceipt(
   sessionId: string,
   userId: string,
-  receipt: {
-    created_at: string;
-    question: string;
-    pre_ok: boolean;
-    post_ok: boolean;
-    charged: boolean;
-    reasons: string[];
-  },
+  receipt: MarketAiPaidTurnReceipt,
 ): Promise<void> {
   const { data: appended, error: appendError } = await supabaseAdmin.rpc(
     "append_market_ai_validation_receipt" as any,
@@ -8377,6 +8378,65 @@ async function appendSessionValidationReceipt(
     .eq("user_id", userId);
 }
 
+function createMarketAiPaidTurnArtifacts(input: {
+  tableName: string;
+  mode: string;
+  question: string;
+  filtros: SessionFiltros;
+  intent?: ValidatedRankingIntent | null;
+  execution?: unknown;
+  answer: string;
+  usedTools: boolean;
+  toolReturnedData: boolean;
+  preQueryOk?: boolean;
+  postQueryOk?: boolean;
+  extraReasons?: string[];
+  turnId?: string;
+  confirmationPlanHash?: string | null;
+  executedBlocks?: string[];
+}): { plan: MarketAiExecutionPlan; receipt: MarketAiPaidTurnReceipt } {
+  const plan = createMarketAiExecutionPlan({
+    tableName: input.tableName,
+    mode: input.mode,
+    question: input.question,
+    filtros: input.filtros,
+    intent: input.intent,
+    execution: input.execution,
+  });
+  return {
+    plan,
+    receipt: buildMarketAiPaidTurnReceipt({
+      plan,
+      answer: input.answer,
+      usedTools: input.usedTools,
+      toolReturnedData: input.toolReturnedData,
+      preQueryOk: input.preQueryOk === true,
+      postQueryOk: input.postQueryOk === true,
+      extraReasons: input.extraReasons,
+      turnId: input.turnId,
+      confirmationPlanHash: input.confirmationPlanHash,
+      executedBlocks: input.executedBlocks ?? [],
+    }),
+  };
+}
+
+function buildValidatedIntentExecutionManifest(
+  intent: ValidatedRankingIntent,
+  tableName: string,
+): {
+  required_blocks: string[];
+  tool_args: Array<Record<string, unknown>>;
+} {
+  const toolArgs = buildValidatedToolArgsForEachDimension(intent, tableName)
+    .map(args => ({ ...args }));
+  return {
+    required_blocks: toolArgs.map((args, index) =>
+      `${index + 1}:${String(args.dimension ?? intent.dimension)}`,
+    ),
+    tool_args: toolArgs,
+  };
+}
+
 function publicSessionFiltros(filtros: Record<string, unknown> | null | undefined): Record<string, unknown> {
   const {
     _validatedRankingIntent: _internal,
@@ -8384,6 +8444,8 @@ function publicSessionFiltros(filtros: Record<string, unknown> | null | undefine
     _pendingMarketIntentConfirmation: _pendingConfirmation,
     _pendingProgressiveMarketIntent: _pendingProgressive,
     _marketAiValidationReceipts: _receipts,
+    _marketAiExecutionPlans: _executionPlans,
+    _lastMarketAiExecutionPlan: _lastExecutionPlan,
     ...publicFiltros
   } = filtros ?? {};
   void _internal;
@@ -8391,6 +8453,8 @@ function publicSessionFiltros(filtros: Record<string, unknown> | null | undefine
   void _pendingConfirmation;
   void _pendingProgressive;
   void _receipts;
+  void _executionPlans;
+  void _lastExecutionPlan;
   return publicFiltros;
 }
 
@@ -8898,20 +8962,45 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           max_tokens:  1400,
         });
       aiAnswer  = completion.choices[0].message.content ?? "";
-      usedTools = true; // Ideal 360° always charges
+      usedTools = true;
+      toolReturnedData = Boolean(context && aiAnswer.trim());
 
       finalSessionId = await upsertSession(finalSessionId, userId, filtros);
-      const { ok: creditConsumed, credits_remaining, credits_total } = await consumeIaCredit(
-        userId,
-        finalSessionId,
+      const idealTurn = createMarketAiPaidTurnArtifacts({
+        tableName: resolveTable(filtros.pais ?? "", filtros.direcao) ?? "market_ideal360",
+        mode: "ideal360",
         question,
-        aiAnswer,
-      );
-      if (!creditConsumed) {
-        res.status(402).json({ error: "Sem créditos IA", credits_remaining: 0 });
-        return;
+        filtros,
+        answer: aiAnswer,
+        usedTools,
+        toolReturnedData,
+        preQueryOk: Boolean(context),
+        postQueryOk: Boolean(context && aiAnswer.trim()),
+        execution: {
+          required_blocks: ["knowledge_answer"],
+          tool_args: [{ tool: "knowledge_context", match_count: 20 }],
+        },
+        executedBlocks: context && aiAnswer.trim() ? ["knowledge_answer"] : [],
+      });
+      if (idealTurn.receipt.charged) {
+        const { ok: creditConsumed, credits_remaining, credits_total } = await consumeIaCredit(
+          userId,
+          finalSessionId,
+          question,
+          aiAnswer,
+          idealTurn.plan,
+          idealTurn.receipt,
+        );
+        if (!creditConsumed) {
+          res.status(402).json({ error: "Sem créditos IA", credits_remaining: 0 });
+          return;
+        }
+        res.json({ answer: aiAnswer, suggestions: extractSuggestions(aiAnswer), session_id: finalSessionId, credits_remaining, credits_total });
+      } else {
+        await saveMessages(finalSessionId, question, aiAnswer);
+        await appendSessionValidationReceipt(finalSessionId, userId, idealTurn.receipt);
+        res.json({ answer: aiAnswer, suggestions: extractSuggestions(aiAnswer), session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
       }
-      res.json({ answer: aiAnswer, suggestions: extractSuggestions(aiAnswer), session_id: finalSessionId, credits_remaining, credits_total });
       return;
     }
 
@@ -8931,16 +9020,25 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
 
       let round = 0;
       const MAX_ROUNDS = 4;
+      let retailRequiredBlocks: string[] = [];
+      let retailToolArgs: Array<Record<string, unknown>> = [];
 
       if (marginQuestion) {
         aiAnswer = retailMarginUnavailableMsg();
       } else if (structuredFollowUp) {
+        retailRequiredBlocks = ["structured_follow_up"];
+        retailToolArgs = [{ tool: "query_retail_stats", ...structuredFollowUp }];
         const directResult = await queryRetailStats(structuredFollowUp);
         usedTools = true;
         toolReturnedData = isToolDataResult(directResult);
         groundedToolResults.push(directResult);
         aiAnswer = selectGroundedMarketAnswer("", [directResult]);
       } else if (namedProductQueries.length >= 2) {
+        retailRequiredBlocks = namedProductQueries.map((product, index) => `${index + 1}:${product.label}`);
+        retailToolArgs = namedProductQueries.map(product => ({
+          tool: product.marca ? "query_retail_brand_price_stats" : "query_retail_product_price_stats",
+          ...product,
+        }));
         const directResults = await Promise.all(namedProductQueries.map(async product => {
           const result = product.marca
             ? await queryRetailBrandPriceStats({
@@ -8958,12 +9056,16 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           return `## ${product.label}\n${result}`;
         }));
         usedTools = true;
-        toolReturnedData = directResults.some(result =>
-          isToolDataResult(result.replace(/^##[^\n]*\n/, ""))
-        );
+        toolReturnedData = allRequiredMarketBlocksHaveData(directResults);
         groundedToolResults.push(...directResults);
         aiAnswer = selectGroundedMarketAnswer("", directResults);
       } else if (namedBrandQuery) {
+        retailRequiredBlocks = ["named_brand"];
+        retailToolArgs = [{
+          tool: "query_retail_brand_price_stats",
+          marca: namedBrandQuery,
+          top_n: 15,
+        }];
         const directResult = await queryRetailBrandPriceStats({
           marca: namedBrandQuery,
           top_n: 15,
@@ -9026,12 +9128,38 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       aiAnswer = "Não consegui gerar uma resposta para essa pergunta. Tente reformulá-la.";
     }
 
-    if (usedTools && toolReturnedData) {
+    const retailTurn = createMarketAiPaidTurnArtifacts({
+      tableName: resolveTable(filtros.pais ?? "", filtros.direcao) ?? "market_brasil_retail",
+      mode: "retail",
+      question,
+      filtros,
+      answer: aiAnswer,
+      usedTools,
+      toolReturnedData,
+      preQueryOk: Boolean(
+        question.trim()
+        && filtros.pais
+        && filtros.direcao
+        && retailRequiredBlocks.length > 0
+      ),
+      postQueryOk: retailRequiredBlocks.length === groundedToolResults.length
+        && allRequiredMarketBlocksHaveData(groundedToolResults),
+      execution: {
+        required_blocks: retailRequiredBlocks,
+        tool_args: retailToolArgs,
+      },
+      executedBlocks: groundedToolResults.map(
+        (_result, index) => retailRequiredBlocks[index] ?? `${index + 1}:unexpected`,
+      ),
+    });
+    if (retailTurn.receipt.charged) {
       const { ok: creditConsumed, credits_remaining, credits_total } = await consumeIaCredit(
         userId,
         finalSessionId,
         question,
         aiAnswer,
+        retailTurn.plan,
+        retailTurn.receipt,
       );
       if (!creditConsumed) {
         res.status(402).json({ error: "Sem créditos IA", credits_remaining: 0 });
@@ -9040,6 +9168,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         res.json({ answer: aiAnswer, suggestions: extractSuggestions(aiAnswer), session_id: finalSessionId, credits_remaining, credits_total });
       } else {
         await saveMessages(finalSessionId, question, aiAnswer);
+        await appendSessionValidationReceipt(finalSessionId, userId, retailTurn.receipt);
         res.json({ answer: aiAnswer, suggestions: extractSuggestions(aiAnswer), session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
       }
       return;
@@ -9050,6 +9179,11 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     // ════════════════════════════════════════════════════════════════════════
     if (filtros.source === "global") {
       const globalStartedAt = Date.now();
+      let globalExecutionManifest: {
+        required_blocks: string[];
+        tool_args: Array<Record<string, unknown>>;
+      } = { required_blocks: [], tool_args: [] };
+      let globalExecutedBlocks: string[] = [];
       const unsupportedBusinessDimensions = getGlobalUnsupportedBusinessDimensions(question);
       if (unsupportedBusinessDimensions.length > 0) {
         aiAnswer = formatGlobalUnsupportedBusinessDimensions(unsupportedBusinessDimensions);
@@ -9167,7 +9301,10 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           globalValidatedIntent,
           "market_global",
         );
-        const toolResult = (await Promise.all(exactToolArgs.map(async (exactArgs, index) => {
+        const requiredBlocks = exactToolArgs.map((args, index) =>
+          `${index + 1}:${String(args.dimension ?? globalValidatedIntent!.dimension)}`,
+        );
+        const resultBlocks = await Promise.all(exactToolArgs.map(async (exactArgs, index) => {
           const dimension = String(exactArgs.dimension);
           const result = await dispatchTool(
             "get_global_rankings",
@@ -9177,11 +9314,18 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             question,
           );
           return `## ${index + 1}. ${dimension}\n${result}`;
-        }))).join("\n\n");
+        }));
+        const toolResult = resultBlocks.join("\n\n");
         usedTools = true;
-        toolReturnedData = toolResult
-          .split(/\n\n(?=## )/)
-          .some(block => isToolDataResult(block.replace(/^##[^\n]*\n/, "")));
+        toolReturnedData = allRequiredMarketBlocksHaveData(resultBlocks);
+        groundedToolResults.push(...resultBlocks);
+        globalExecutionManifest = {
+          required_blocks: requiredBlocks,
+          tool_args: exactToolArgs.map(args => ({ ...args })),
+        };
+        globalExecutedBlocks = resultBlocks.map(
+          (_block, index) => requiredBlocks[index] ?? `${index + 1}:unexpected`,
+        );
         absoluteMetricsAllowedByQuery = exactToolArgs.some(exactArgs =>
           canDisplayAbsoluteMetricsForScope(
             String(exactArgs.dimension ?? ""),
@@ -9304,30 +9448,35 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       aiAnswer = "Não consegui gerar uma resposta para essa pergunta. Tente reformulá-la.";
     }
 
-    if (
-      globalValidatedIntent
-      && shouldPersistMarketAiIntent({
-        tableName: "market_global",
-        answer: aiAnswer,
-        usedTools,
-        toolReturnedData,
-        positionLookupHandled: false,
-      })
-    ) {
-      await saveSessionValidatedIntent(finalSessionId, userId, globalValidatedIntent);
-    }
-    if (shouldChargeMarketAiResponse({
+    const globalTurn = createMarketAiPaidTurnArtifacts({
       tableName: "market_global",
+      mode: "global",
+      question,
+      filtros,
+      intent: globalValidatedIntent,
       answer: aiAnswer,
       usedTools,
       toolReturnedData,
-      isFreeContextCorrection: false,
-    })) {
+      preQueryOk: Boolean(
+        question.trim()
+        && filtros.source === "global"
+        && globalValidatedIntent
+        && globalExecutionManifest.required_blocks.length > 0
+      ),
+      postQueryOk: globalExecutionManifest.required_blocks.length
+        === globalExecutedBlocks.length
+        && allRequiredMarketBlocksHaveData(groundedToolResults),
+      execution: globalExecutionManifest,
+      executedBlocks: globalExecutedBlocks,
+    });
+    if (globalTurn.receipt.charged) {
       const { ok: creditConsumed, credits_remaining, credits_total } = await consumeIaCredit(
         userId,
         finalSessionId,
         question,
         aiAnswer,
+        globalTurn.plan,
+        globalTurn.receipt,
       );
       if (!creditConsumed) {
         res.status(402).json({ error: "Sem créditos IA", credits_remaining: 0 });
@@ -9336,6 +9485,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         res.json({ answer: aiAnswer, suggestions: extractSuggestions(aiAnswer), session_id: finalSessionId, credits_remaining, credits_total });
       } else {
         await saveMessages(finalSessionId, question, aiAnswer);
+        await appendSessionValidationReceipt(finalSessionId, userId, globalTurn.receipt);
         res.json({ answer: aiAnswer, suggestions: extractSuggestions(aiAnswer), session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
       }
       return;
@@ -9378,7 +9528,8 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     let explicitIntentConstraintConflicts: string[] = [];
     let forceValidatedTemporalContinuation = false;
     let confirmedMarketIntent = false;
-    let confirmedPendingSessionId: string | null = null;
+    let confirmedPlanHash: string | null = null;
+    let confirmedTurnId: string | null = null;
     let pendingIntentForRevision: ValidatedRankingIntent | null = null;
 
     const confirmationAction = getMarketIntentConfirmationAction(persistedQuestion);
@@ -9433,7 +9584,8 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       // stages can mutate a valid confirmed plan into a clarification.
       validatedRankingIntent = pendingConfirmation.intent;
       confirmedMarketIntent = true;
-      confirmedPendingSessionId = session_id!;
+      confirmedPlanHash = pendingConfirmation.plan_hash;
+      confirmedTurnId = pendingConfirmation.turn_id;
     } else if (pendingConfirmation && confirmationAction === "revise") {
       const msg = userLang === "es"
         ? "Claro. Dime qué quieres agregar, quitar o corregir. No se descontó ningún crédito."
@@ -10059,11 +10211,22 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         ) {
           const confirmation = formatMarketIntentConfirmation(validatedRankingIntent, userLang);
           finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+          const pendingPlan = createMarketAiExecutionPlan({
+            tableName,
+            mode: "standard",
+            question,
+            filtros,
+            intent: validatedRankingIntent,
+            execution: buildValidatedIntentExecutionManifest(validatedRankingIntent, tableName),
+          });
           await savePendingMarketIntentConfirmation(finalSessionId, userId, {
             kind: "market_intent_confirmation",
             question,
             table_name: tableName,
             intent: validatedRankingIntent,
+            plan_version: pendingPlan.version,
+            plan_hash: pendingPlan.plan_hash,
+            turn_id: randomUUID(),
             created_at: new Date().toISOString(),
           });
           await saveMessages(finalSessionId, persistedQuestion, confirmation.answer);
@@ -10607,6 +10770,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     } else if (exactIntent) {
       const exactDimensions = exactIntent.dimensions?.length ? exactIntent.dimensions : [exactIntent.dimension];
       const exactToolArgs = buildValidatedToolArgsForEachDimension(exactIntent, tableName);
+      let exactResultBlocks: string[] = [];
       const denominationYearSeries = tableName === "market_brasil_imports"
         && exactDimensions.length === 1
         && (
@@ -10665,7 +10829,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           exactIntent,
         );
       } else {
-        toolResult = (await Promise.all(exactToolArgs.map(async (exactArgs, index) => {
+        exactResultBlocks = await Promise.all(exactToolArgs.map(async (exactArgs, index) => {
           const dimension = String(exactArgs.dimension);
           const result = await dispatchTool("get_filtered_data", exactArgs, tableName, filtros, question);
           const scopeLabel = tableName === "market_brasil_imports"
@@ -10675,12 +10839,16 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             ? exactArgs.rank_by === "volume" ? "por volume" : "por valor"
             : "";
           return `## ${index + 1}. ${dimension}${metricLabel ? ` — ${metricLabel}` : ""}\n${scopeLabel}${result}`;
-        }))).join("\n\n");
+        }));
+        toolResult = exactResultBlocks.join("\n\n");
       }
       usedTools = true;
       toolReturnedData = denominationYearSeries || singlePublicAggregate
         ? isToolDataResult(toolResult)
         : toolResult.split(/\n\n(?=## )/).some(block => isToolDataResult(block.replace(/^##[^\n]*\n/, "")));
+      if (exactResultBlocks.length > 0) {
+        groundedToolResults.push(...exactResultBlocks);
+      }
 
       const exactScope = singlePublicAggregate
         ? `🔎 **Entendimento validado:** total ${exactIntent.metric === "both" ? "de valor FOB e volume" : exactIntent.metric === "volume" ? "de volume" : "de valor FOB"}, com ${exactIntent.filters.map(filter => `${filter.dim === "pais_origem" ? "país de origem" : filter.dim === "regiao" ? "região" : filter.dim} = ${filter.val}`).join("; ")}${exactIntent.ano ? `; período = ${exactIntent.ano}` : ""}.`
@@ -10861,76 +11029,76 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     const executedScopeIntent = exactIntent ?? temporalExecutionIntent;
     const preparedResponse = prepareMarketAnswerSuggestions(aiAnswer, tableName, executedScopeIntent);
     aiAnswer = preparedResponse.answer;
-    if (
-      executedScopeIntent
-      && shouldPersistMarketAiIntent({
-        tableName,
-        answer: aiAnswer,
-        usedTools,
-        toolReturnedData,
-        positionLookupHandled,
-        preQueryOk: preQueryReceipt?.ok,
-        postQueryOk: finalPostQueryReceipt?.ok,
-      })
-    ) {
-      await saveSessionValidatedIntent(finalSessionId, userId, executedScopeIntent);
-    }
-    if (shouldChargeMarketAiResponse({
+    const isFreeContextCorrection =
+      tableName === "market_brasil_imports"
+      && isBrasilImportsFreeContextCorrection(question);
+    const paidTurnQuestion = confirmedMarketIntent ? question : persistedQuestion;
+    const paidTurnIntent = executedScopeIntent ?? receiptIntent;
+    const standardExecutionManifest = paidTurnIntent
+      ? buildValidatedIntentExecutionManifest(paidTurnIntent, tableName)
+      : { required_blocks: [], tool_args: [] };
+    const standardExecutedBlocks = groundedToolResults.map(
+      (_result, index) =>
+        standardExecutionManifest.required_blocks[index] ?? `${index + 1}:unexpected`,
+    );
+    const standardTurn = createMarketAiPaidTurnArtifacts({
       tableName,
+      mode: "standard",
+      question: paidTurnQuestion,
+      filtros,
+      intent: paidTurnIntent,
+      execution: standardExecutionManifest,
       answer: aiAnswer,
       usedTools,
       toolReturnedData,
-      isFreeContextCorrection:
-        tableName === "market_brasil_imports"
-        && isBrasilImportsFreeContextCorrection(question),
-      preQueryOk: preQueryReceipt?.ok,
-      postQueryOk: finalPostQueryReceipt?.ok,
-    })) {
+      preQueryOk: tableName === "market_brasil_imports"
+        ? Boolean(paidTurnIntent && preQueryReceipt?.ok)
+        : Boolean(paidTurnIntent && standardExecutionManifest.required_blocks.length > 0),
+      postQueryOk: tableName === "market_brasil_imports"
+        ? Boolean(
+          finalPostQueryReceipt?.ok
+          && standardExecutionManifest.required_blocks.length === groundedToolResults.length
+          && allRequiredMarketBlocksHaveData(groundedToolResults)
+        )
+        : standardExecutionManifest.required_blocks.length === groundedToolResults.length
+          && allRequiredMarketBlocksHaveData(groundedToolResults),
+      extraReasons: [
+        ...(preQueryReceipt?.reasons ?? []),
+        ...(finalPostQueryReceipt?.reasons ?? []),
+        ...(positionLookupHandled ? ["position_lookup_free"] : []),
+        ...(isFreeContextCorrection ? ["free_context_correction"] : []),
+      ],
+      turnId: confirmedTurnId ?? undefined,
+      confirmationPlanHash: confirmedPlanHash,
+      executedBlocks: standardExecutedBlocks,
+    });
+    if (positionLookupHandled || isFreeContextCorrection) {
+      standardTurn.receipt.charged = false;
+      standardTurn.receipt.post_ok = false;
+    }
+    if (standardTurn.receipt.charged) {
       const { ok: creditConsumed, credits_remaining, credits_total } = await consumeIaCredit(
         userId,
         finalSessionId,
-        persistedQuestion,
+        paidTurnQuestion,
         aiAnswer,
+        standardTurn.plan,
+        standardTurn.receipt,
       );
       if (!creditConsumed) {
-        if (tableName === "market_brasil_imports" && preQueryReceipt) {
-          await appendSessionValidationReceipt(finalSessionId, userId, {
-            created_at: new Date().toISOString(),
-            question: persistedQuestion,
-            pre_ok: preQueryReceipt.ok,
-            post_ok: finalPostQueryReceipt?.ok ?? false,
-            charged: false,
-            reasons: [...preQueryReceipt.reasons, ...(finalPostQueryReceipt?.reasons ?? []), "insufficient_credit_at_commit"],
-          });
-        }
+        standardTurn.receipt.charged = false;
+        standardTurn.receipt.post_ok = false;
+        standardTurn.receipt.reasons.push("insufficient_credit_at_commit");
+        await appendSessionValidationReceipt(finalSessionId, userId, standardTurn.receipt);
         res.status(402).json({ error: "Sem créditos IA", credits_remaining: 0 });
         return;
       }
-      if (tableName === "market_brasil_imports" && preQueryReceipt) {
-        await appendSessionValidationReceipt(finalSessionId, userId, {
-          created_at: new Date().toISOString(),
-          question: persistedQuestion,
-          pre_ok: preQueryReceipt.ok,
-          post_ok: finalPostQueryReceipt?.ok ?? false,
-          charged: creditConsumed,
-          reasons: [...preQueryReceipt.reasons, ...(finalPostQueryReceipt?.reasons ?? [])],
-        });
-      }
-      if (confirmedPendingSessionId) {
-        await clearPendingMarketIntentConfirmation(confirmedPendingSessionId, userId);
-      }
       res.json({ answer: aiAnswer, suggestions: preparedResponse.suggestions, session_id: finalSessionId, credits_remaining, credits_total });
     } else {
-      await saveMessages(finalSessionId, persistedQuestion, aiAnswer);
-      if (tableName === "market_brasil_imports" && preQueryReceipt) {
-        await appendSessionValidationReceipt(finalSessionId, userId, {
-          created_at: new Date().toISOString(),
-          question: persistedQuestion,
-          pre_ok: preQueryReceipt.ok,
-          post_ok: finalPostQueryReceipt?.ok ?? !usedTools,
-          charged: false,
-          reasons: [...preQueryReceipt.reasons, ...(finalPostQueryReceipt?.reasons ?? [])],
-        });
+      await saveMessages(finalSessionId, paidTurnQuestion, aiAnswer);
+      await appendSessionValidationReceipt(finalSessionId, userId, standardTurn.receipt);
+      if (confirmedMarketIntent) {
+        await clearPendingMarketIntentConfirmation(finalSessionId, userId);
       }
       // Free response or tool-only-failures — no credit charge, but still send suggestions
       res.json({ answer: aiAnswer, suggestions: preparedResponse.suggestions, session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });

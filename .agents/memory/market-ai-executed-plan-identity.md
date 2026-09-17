@@ -32,3 +32,9 @@ Categoria e geografia com o mesmo nome continuam sendo dimensões distintas. “
 **Why:** O catálogo tratou a palavra Champagne simultaneamente como categoria e região, estreitando silenciosamente o recorte confirmado.
 
 **How to apply:** Proteja a categoria NCM diretamente. Remova somente uma região CHAMPAGNE recém-inventada; preserve regiões explicitamente pedidas e qualquer região já validada no plano anterior.
+
+Uma consulta só pode ser paga quando o plano imutável identifica os blocos obrigatórios e os argumentos normalizados da ferramenta, e o recibo comprova exatamente esses mesmos blocos.
+
+**Why:** Um hash apenas de pergunta, filtros e intenção ainda permitia executar ferramentas ou argumentos diferentes sob a mesma identidade; contar apenas os resultados retornados também cobrava respostas parciais.
+
+**How to apply:** Compare o manifesto planejado com os blocos executados antes do débito e novamente dentro da transação. Ramos sem manifesto exato próprio, inclusive análises especializadas, permanecem gratuitos até materializarem sua execução antecipadamente.
