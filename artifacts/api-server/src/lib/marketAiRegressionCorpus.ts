@@ -1,0 +1,409 @@
+import { readFile } from "node:fs/promises";
+import { createHash, verify as verifySignature, createPublicKey } from "node:crypto";
+
+export const MARKET_AI_REGRESSION_CORPUS_VERSION = 1 as const;
+export const MARKET_AI_HISTORICAL_INTERACTION_COUNT = 759 as const;
+
+export type MarketAiPeriodValue = string | number | number[] | null;
+
+export interface MarketAiExpectedPlan {
+  table_name: string;
+  mode: string;
+  dimensions: string[];
+  filters: Array<{ dim: string; val: string }>;
+  metrics: string[];
+  period: Record<string, MarketAiPeriodValue>;
+  required_blocks: string[];
+}
+
+export interface MarketAiRegressionCase {
+  id: string;
+  question: string;
+  sanitization: { sanitized: true; removed_fields: string[] };
+  expected: {
+    plan: MarketAiExpectedPlan;
+    confirmation_required: boolean;
+    charge: { charged: boolean; credit_delta: number; exactly_once: boolean };
+    answer: { usable: boolean; min_length?: number };
+  };
+}
+
+export interface MarketAiRegressionCorpus {
+  version: typeof MARKET_AI_REGRESSION_CORPUS_VERSION;
+  expected_count: number;
+  provenance: {
+    source_type: "historical_export";
+    sanitized: true;
+    schema_revision: string;
+    no_person_user_ids: true;
+  };
+  cases: MarketAiRegressionCase[];
+}
+
+export interface MarketAiReviewManifest {
+  schema_revision: string;
+  corpus_sha256: string;
+  review_method: "independent_gold_review";
+  reviewed_at: string;
+  reviewer_key_id: string;
+  signature: string;
+  cases: Array<{ id: string; expectation_sha256: string }>;
+}
+
+export interface MarketAiRegressionExecution {
+  plan: Partial<MarketAiExpectedPlan> & { plan_hash?: string };
+  confirmation_required?: boolean;
+  charged: boolean;
+  credit_delta: number;
+  charge_count?: number;
+  answer: string;
+}
+
+const FORBIDDEN_KEYS = /^(?:raw[_-]?(?:message|content)|user|session|conversation|message|auth|access|refresh|api|customer|person|full|address|street|cep|zip|postal|phone|mobile)[_-]?(?:id|token|key|secret|email|name|number)?$/i;
+const SENSITIVE_STRING = /(?:[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:\+?\d(?:[\s().-]\d){7,})\b|\b(?:\d{1,3}\.){3}\d{1,3}\b|\b[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\b|\beyJ[a-zA-Z0-9_-]{10,}\.[a-zA-Z0-9_-]{10,}\.[a-zA-Z0-9_-]{10,}\b|\b(?:sk|rk|pk)[-_][a-zA-Z0-9_-]{12,}\b|\b(?:cpf|cnpj)\s*[:#-]?\s*\d[\d./ -]{8,}\d|\b\d{3}\.\d{3}\.\d{3}-\d{2}\b|\b\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}\b|(?:customer|person|full)\s+(?:name|nome)|(?:nome\s+(?:completo|da\s+pessoa))|\b(?:meu\s+nome\s+[ée]|cliente|usu[aá]rio|consumidor|pessoa)\s*[:=-]?\s*[A-ZÁÀÂÃÉÈÊÍÏÓÔÕÖÚÇ][\p{L}'-]+(?:\s+[A-ZÁÀÂÃÉÈÊÍÏÓÔÕÖÚÇ][\p{L}'-]+)+|\b(?:rua|avenida|av\.?|alameda|travessa|estrada|rodovia|praça)\s+[\p{L}0-9][\p{L}0-9 .'-]{2,}\s*,?\s*\d+\b|\bCEP\s*[:=-]?\s*\d{5}-?\d{3}\b)/iu;
+const DIMENSION_RE = /^[a-z][a-z0-9_]{1,63}$/;
+const ROOT_KEYS = new Set(["version", "expected_count", "provenance", "cases"]);
+const CASE_KEYS = new Set(["id", "question", "sanitization", "expected"]);
+const EXPECTED_KEYS = new Set(["plan", "confirmation_required", "charge", "answer"]);
+const PLAN_KEYS = new Set(["table_name", "mode", "dimensions", "filters", "metrics", "period", "required_blocks"]);
+const PROVENANCE_KEYS = new Set(["source_type", "sanitized", "schema_revision", "no_person_user_ids"]);
+const MANIFEST_KEYS = new Set(["schema_revision", "corpus_sha256", "review_method", "reviewed_at", "reviewer_key_id", "signature", "cases"]);
+const PERIOD_KEYS = new Set(["ano", "ano_inicio", "ano_fim", "mes", "mes_fim", "rolling_months", "comparison_years"]);
+const EAN_TOKEN = /\b(?:\d{8}|\d{12,14})\b/g;
+
+function fail(path: string, message: string): never {
+  throw new Error(`Invalid Market AI regression corpus at ${path}: ${message}`);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function assertKeys(value: Record<string, unknown>, allowed: Set<string>, path: string): void {
+  for (const key of Object.keys(value)) if (!allowed.has(key)) fail(`${path}.${key}`, "unknown field is not allowed");
+}
+
+function canonical(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+  if (isRecord(value)) return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${canonical(value[key])}`).join(",")}}`;
+  return JSON.stringify(value);
+}
+
+function sha256(value: unknown): string {
+  return createHash("sha256").update(canonical(value)).digest("hex");
+}
+
+function validEan(value: string): boolean {
+  if (![8, 12, 13, 14].includes(value.length)) return false;
+  const digits = [...value].map(Number);
+  const check = digits.pop()!;
+  const sum = digits.reduce((total, digit, index) =>
+    total + digit * ((digits.length - index) % 2 === 1 ? 3 : 1), 0);
+  return (10 - (sum % 10)) % 10 === check;
+}
+
+export function canonicalReviewPayload(manifest: MarketAiReviewManifest): string {
+  const { signature: _signature, ...payload } = manifest;
+  return canonical(payload);
+}
+
+export function corpusSha256(corpus: MarketAiRegressionCorpus): string {
+  return sha256(corpus);
+}
+
+export function expectationSha256(expected: MarketAiRegressionCase["expected"]): string {
+  return sha256(normalizedExpectation(expected));
+}
+
+function normalizedExpectation(expected: MarketAiRegressionCase["expected"]): unknown {
+  return {
+    ...expected,
+    plan: {
+      ...expected.plan,
+      dimensions: [...expected.plan.dimensions].sort(),
+      metrics: [...expected.plan.metrics].sort(),
+      filters: [...expected.plan.filters].sort((a, b) => `${a.dim}\u0000${a.val}`.localeCompare(`${b.dim}\u0000${b.val}`)),
+    },
+  };
+}
+
+function scanForbiddenKeys(value: unknown, path: string): void {
+  if (typeof value === "string" && SENSITIVE_STRING.test(value)) {
+    fail(path, "sensitive identifier/token pattern is not allowed");
+  }
+  if (typeof value === "string") {
+    for (const token of value.match(EAN_TOKEN) ?? []) {
+      if (!validEan(token)) fail(path, "invalid raw numeric identifier is not allowed");
+    }
+  }
+  if (Array.isArray(value)) {
+    value.forEach((item, index) => scanForbiddenKeys(item, `${path}[${index}]`));
+    return;
+  }
+  if (!isRecord(value)) return;
+  for (const [key, child] of Object.entries(value)) {
+    if (FORBIDDEN_KEYS.test(key)) fail(`${path}.${key}`, "raw identity/auth fields are not allowed");
+    scanForbiddenKeys(child, `${path}.${key}`);
+  }
+}
+
+function stringArray(value: unknown, path: string): string[] {
+  if (!Array.isArray(value) || value.length === 0 || value.some(item => typeof item !== "string" || !item.trim())) {
+    fail(path, "expected a non-empty string array");
+  }
+  return value as string[];
+}
+
+function validateCase(raw: unknown, index: number): MarketAiRegressionCase {
+  const path = `cases[${index}]`;
+  if (!isRecord(raw)) fail(path, "expected an object");
+  assertKeys(raw, CASE_KEYS, path);
+  if (typeof raw.id !== "string" || !/^[a-z0-9][a-z0-9._-]{2,127}$/i.test(raw.id)) fail(`${path}.id`, "stable case ID is required");
+  if (typeof raw.question !== "string" || raw.question.trim().length < 3) fail(`${path}.question`, "sanitized question is required");
+  if (!isRecord(raw.sanitization) || raw.sanitization.sanitized !== true || !Array.isArray(raw.sanitization.removed_fields)) {
+    fail(`${path}.sanitization`, "case sanitization metadata is required");
+  }
+  assertKeys(raw.sanitization, new Set(["sanitized", "removed_fields"]), `${path}.sanitization`);
+  if (raw.sanitization.removed_fields.some(item => typeof item !== "string" || !item.trim())) {
+    fail(`${path}.sanitization.removed_fields`, "string values required");
+  }
+  if (!isRecord(raw.expected)) fail(`${path}.expected`, "expected contract is required");
+  const expected = raw.expected;
+  assertKeys(expected, EXPECTED_KEYS, `${path}.expected`);
+  if (!isRecord(expected.plan)) fail(`${path}.expected.plan`, "immutable plan expectation is required");
+  const plan = expected.plan;
+  assertKeys(plan, PLAN_KEYS, `${path}.expected.plan`);
+  if (typeof plan.table_name !== "string" || !plan.table_name.trim()) fail(`${path}.expected.plan.table_name`, "required");
+  if (typeof plan.mode !== "string" || !plan.mode.trim()) fail(`${path}.expected.plan.mode`, "required");
+  const dimensions = stringArray(plan.dimensions, `${path}.expected.plan.dimensions`);
+  if (dimensions.some(dim => !DIMENSION_RE.test(dim))) fail(`${path}.expected.plan.dimensions`, "invalid dimension");
+  if (!Array.isArray(plan.filters) || plan.filters.some(filter =>
+    !isRecord(filter) || typeof filter.dim !== "string" || !DIMENSION_RE.test(filter.dim)
+    || typeof filter.val !== "string" || !filter.val.trim(),
+  )) fail(`${path}.expected.plan.filters`, "expected dim/val filter objects");
+  for (const [filterIndex, filter] of (plan.filters as unknown[]).entries()) {
+    if (isRecord(filter)) assertKeys(filter, new Set(["dim", "val"]), `${path}.expected.plan.filters[${filterIndex}]`);
+  }
+  const metrics = stringArray(plan.metrics, `${path}.expected.plan.metrics`);
+  if (!isRecord(plan.period)) fail(`${path}.expected.plan.period`, "expected period object");
+  assertKeys(plan.period, PERIOD_KEYS, `${path}.expected.plan.period`);
+  for (const [key, value] of Object.entries(plan.period)) {
+    if (key === "comparison_years") {
+      if (!Array.isArray(value) || value.length < 2
+        || value.some(year => !Number.isInteger(year))) {
+        fail(`${path}.expected.plan.period.${key}`, "integer year array required");
+      }
+    } else if (!(value === null || typeof value === "string"
+      || (typeof value === "number" && Number.isFinite(value)))) {
+      fail(`${path}.expected.plan.period.${key}`, "string, finite number or null required");
+    }
+  }
+  const requiredBlocks = stringArray(plan.required_blocks, `${path}.expected.plan.required_blocks`);
+  if (typeof expected.confirmation_required !== "boolean") fail(`${path}.expected.confirmation_required`, "boolean required");
+  if (!isRecord(expected.charge)) fail(`${path}.expected.charge`, "required");
+  assertKeys(expected.charge, new Set(["charged", "credit_delta", "exactly_once"]), `${path}.expected.charge`);
+  if (!isRecord(expected.charge) || typeof expected.charge.charged !== "boolean"
+    || typeof expected.charge.credit_delta !== "number" || !Number.isInteger(expected.charge.credit_delta)
+    || typeof expected.charge.exactly_once !== "boolean") {
+    fail(`${path}.expected.charge`, "charged, integer credit_delta and exactly_once are required");
+  }
+  if (!isRecord(expected.answer)) fail(`${path}.expected.answer`, "required");
+  assertKeys(expected.answer, new Set(["usable", "min_length"]), `${path}.expected.answer`);
+  if (typeof expected.answer.usable !== "boolean"
+    || (expected.answer.min_length != null && (!Number.isInteger(expected.answer.min_length)
+      || Number(expected.answer.min_length) < 0))) {
+    fail(`${path}.expected.answer`, "usable and optional non-negative min_length are required");
+  }
+  if (expected.charge.exactly_once !== expected.charge.charged
+    || expected.charge.charged !== (expected.charge.credit_delta === -1)
+    || (!expected.charge.charged && (expected.charge.credit_delta !== 0 || expected.charge.exactly_once))) {
+    fail(`${path}.expected.charge`, "contradictory charge invariants");
+  }
+  return {
+    id: raw.id,
+    question: raw.question.trim(),
+    sanitization: { sanitized: true, removed_fields: raw.sanitization.removed_fields as string[] },
+    expected: {
+      plan: {
+        table_name: plan.table_name,
+        mode: plan.mode,
+        dimensions,
+        filters: plan.filters as Array<{ dim: string; val: string }>,
+        metrics,
+        period: plan.period as Record<string, MarketAiPeriodValue>,
+        required_blocks: requiredBlocks,
+      },
+      confirmation_required: expected.confirmation_required,
+      charge: expected.charge as MarketAiRegressionCase["expected"]["charge"],
+      answer: expected.answer as MarketAiRegressionCase["expected"]["answer"],
+    },
+  };
+}
+
+export function validateMarketAiRegressionCorpus(raw: unknown): MarketAiRegressionCorpus {
+  scanForbiddenKeys(raw, "$");
+  if (!isRecord(raw)) fail("$", "expected a corpus object");
+  assertKeys(raw, ROOT_KEYS, "$");
+  if (raw.version !== MARKET_AI_REGRESSION_CORPUS_VERSION) fail("$.version", `expected ${MARKET_AI_REGRESSION_CORPUS_VERSION}`);
+  if (!isRecord(raw.provenance)
+    || raw.provenance.source_type !== "historical_export"
+    || raw.provenance.sanitized !== true
+    || raw.provenance.no_person_user_ids !== true
+    || typeof raw.provenance.schema_revision !== "string"
+    || !raw.provenance.schema_revision.trim()) {
+    fail("$.provenance", "historical sanitized provenance is required");
+  }
+  assertKeys(raw.provenance, PROVENANCE_KEYS, "$.provenance");
+  if (!Number.isInteger(raw.expected_count) || Number(raw.expected_count) < 1) fail("$.expected_count", "positive integer required");
+  if (!Array.isArray(raw.cases)) fail("$.cases", "array required");
+  if (raw.cases.length !== raw.expected_count) fail("$.cases", `count mismatch: expected ${raw.expected_count}, received ${raw.cases.length}`);
+  const ids = new Set<string>();
+  const cases = raw.cases.map((item, index) => {
+    const parsed = validateCase(item, index);
+    if (ids.has(parsed.id)) fail(`cases[${index}].id`, `duplicate case ID ${parsed.id}`);
+    ids.add(parsed.id);
+    return parsed;
+  });
+  return {
+    version: MARKET_AI_REGRESSION_CORPUS_VERSION,
+    expected_count: raw.expected_count,
+    provenance: raw.provenance as MarketAiRegressionCorpus["provenance"],
+    cases,
+  };
+}
+
+export function validateMarketAiHistoricalRegressionCorpus(
+  raw: unknown,
+  manifest: MarketAiReviewManifest,
+  trustedPublicKeys: Map<string, string> | Record<string, string>,
+): MarketAiRegressionCorpus {
+  const corpus = validateMarketAiRegressionCorpus(raw);
+  if (corpus.expected_count !== MARKET_AI_HISTORICAL_INTERACTION_COUNT) {
+    fail("$.expected_count", `historical corpus must contain exactly ${MARKET_AI_HISTORICAL_INTERACTION_COUNT} cases`);
+  }
+  validateMarketAiReviewManifest(manifest, corpus, trustedPublicKeys);
+  return corpus;
+}
+
+export function validateMarketAiReviewManifest(
+  manifest: unknown,
+  corpus: MarketAiRegressionCorpus,
+  trustedPublicKeys: Map<string, string> | Record<string, string> = {},
+): asserts manifest is MarketAiReviewManifest {
+  if (!isRecord(manifest)) fail("$.review_manifest", "detached review manifest is required");
+  assertKeys(manifest, MANIFEST_KEYS, "$.review_manifest");
+  if (manifest.review_method !== "independent_gold_review"
+    || typeof manifest.schema_revision !== "string"
+    || typeof manifest.reviewed_at !== "string"
+    || typeof manifest.reviewer_key_id !== "string"
+    || typeof manifest.signature !== "string"
+    || typeof manifest.corpus_sha256 !== "string"
+    || !/^[a-f0-9]{64}$/.test(manifest.corpus_sha256)
+    || !Array.isArray(manifest.cases)) fail("$.review_manifest", "malformed detached review manifest");
+  if (manifest.schema_revision !== corpus.provenance.schema_revision) fail("$.review_manifest.schema_revision", "schema revision mismatch");
+  const corpusDigest = sha256(corpus);
+  if (manifest.corpus_sha256 !== corpusDigest) fail("$.review_manifest.corpus_sha256", "corpus digest mismatch");
+  if (manifest.cases.length !== corpus.cases.length) fail("$.review_manifest.cases", "case digest count mismatch");
+  const trusted = trustedPublicKeys instanceof Map ? trustedPublicKeys.get(manifest.reviewer_key_id) : trustedPublicKeys[manifest.reviewer_key_id];
+  if (!trusted) fail("$.review_manifest.reviewer_key_id", "untrusted reviewer key");
+  let publicKey: ReturnType<typeof createPublicKey>;
+  try { publicKey = createPublicKey(trusted); } catch { fail("$.review_manifest.reviewer_key_id", "invalid reviewer public key"); }
+  if (!verifySignature(null, Buffer.from(canonicalReviewPayload(manifest as unknown as MarketAiReviewManifest)), publicKey, Buffer.from(manifest.signature, "base64"))) {
+    fail("$.review_manifest.signature", "invalid Ed25519 signature");
+  }
+  const expected = new Map(corpus.cases.map(item => [item.id, expectationSha256(item.expected)]));
+  const seen = new Set<string>();
+  for (const [index, item] of manifest.cases.entries()) {
+    if (!isRecord(item)) fail(`$.review_manifest.cases[${index}]`, "case digest must be an object");
+    assertKeys(item, new Set(["id", "expectation_sha256"]), `$.review_manifest.cases[${index}]`);
+    if (typeof item.id !== "string" || typeof item.expectation_sha256 !== "string"
+      || !/^[a-f0-9]{64}$/.test(item.expectation_sha256)
+      || seen.has(item.id) || expected.get(item.id) !== item.expectation_sha256) {
+      fail(`$.review_manifest.cases[${index}]`, "case expectation digest mismatch");
+    }
+    seen.add(item.id);
+  }
+}
+
+function sameUnordered(actual: string[] = [], expected: string[]): boolean {
+  return actual.length === expected.length
+    && [...actual].sort().every((value, index) => value === [...expected].sort()[index]);
+}
+
+function sameFilters(actual: Array<{ dim: string; val: string }> = [], expected: Array<{ dim: string; val: string }>): boolean {
+  const normalize = (filters: Array<{ dim: string; val: string }>) =>
+    filters.map(filter => `${filter.dim}\u0000${filter.val}`).sort();
+  return JSON.stringify(normalize(actual)) === JSON.stringify(normalize(expected));
+}
+
+function samePeriod(actual: Record<string, unknown> = {}, expected: Record<string, MarketAiPeriodValue>): boolean {
+  const actualKeys = Object.keys(actual).sort();
+  const expectedKeys = Object.keys(expected).sort();
+  return JSON.stringify(actualKeys) === JSON.stringify(expectedKeys)
+    && expectedKeys.every(key => canonical(actual[key]) === canonical(expected[key]));
+}
+
+export function validateMarketAiRegressionExecution(
+  regressionCase: MarketAiRegressionCase,
+  execution: MarketAiRegressionExecution,
+): string[] {
+  const errors: string[] = [];
+  const expected = regressionCase.expected;
+  const plan = execution.plan;
+  if (plan.table_name !== expected.plan.table_name || plan.mode !== expected.plan.mode) errors.push("plan identity mismatch");
+  if (!sameUnordered(plan.dimensions, expected.plan.dimensions)) errors.push("dimensions mismatch");
+  if (!sameUnordered(plan.metrics, expected.plan.metrics)) errors.push("metrics mismatch");
+  if (JSON.stringify(plan.required_blocks ?? []) !== JSON.stringify(expected.plan.required_blocks)) errors.push("blocks mismatch");
+  if (!sameFilters(plan.filters, expected.plan.filters)) errors.push("filters mismatch");
+  if (!samePeriod(plan.period, expected.plan.period)) errors.push("period mismatch");
+  if (execution.confirmation_required !== expected.confirmation_required) errors.push("confirmation requirement mismatch");
+  if (execution.charged !== expected.charge.charged) errors.push("charge expectation mismatch");
+  if (execution.credit_delta !== expected.charge.credit_delta) errors.push("credit delta mismatch");
+  if (execution.charged !== (execution.credit_delta === -1)) errors.push("execution charge invariant mismatch");
+  if (execution.charged && execution.charge_count !== 1) errors.push("expected exactly one charge");
+  if (!execution.charged && execution.charge_count !== 0) errors.push("uncharged execution must have zero charges");
+  const answer = execution.answer.trim();
+  const unusableAnswer = /(?:não\s+(?:encontrei|foi possível|consegui)|nao\s+(?:encontrei|foi possivel|consegui)|sem dados|erro|error|falha na consulta|nenhum dado|stack trace|undefined|null)/i.test(answer)
+    || /^```[\s\S]*```$/.test(answer)
+    || /^\s*(?:\{[\s\S]*\}|\[[\s\S]*\])\s*$/.test(answer);
+  if (expected.answer.usable
+    && (answer.length < (expected.answer.min_length ?? 1) || unusableAnswer)) {
+    errors.push("answer is not usable");
+  } else if (!expected.answer.usable && answer.length >= (expected.answer.min_length ?? 1) && !unusableAnswer) {
+    errors.push("answer expected to be unusable");
+  }
+  return errors;
+}
+
+export async function loadMarketAiRegressionCorpus(
+  path: string,
+  options: {
+    historical?: boolean;
+    provenance?: MarketAiRegressionCorpus["provenance"];
+    reviewManifest?: MarketAiReviewManifest;
+    trustedPublicKeys?: Map<string, string> | Record<string, string>;
+  } = {},
+): Promise<MarketAiRegressionCorpus> {
+  const text = await readFile(path, "utf8");
+  const raw = path.toLowerCase().endsWith(".jsonl")
+    ? {
+      version: MARKET_AI_REGRESSION_CORPUS_VERSION,
+      expected_count: text.split(/\r?\n/).filter(Boolean).length,
+      provenance: options.provenance,
+      cases: text.split(/\r?\n/).filter(Boolean).map((line, index) => {
+        try { return JSON.parse(line); } catch { fail(`line ${index + 1}`, "invalid JSON"); }
+      }),
+    }
+    : JSON.parse(text);
+  return options.historical === false
+    ? validateMarketAiRegressionCorpus(raw)
+    : validateMarketAiHistoricalRegressionCorpus(
+      raw,
+      options.reviewManifest as MarketAiReviewManifest,
+      options.trustedPublicKeys ?? {},
+    );
+}
+
+export async function loadMarketAiReviewManifest(path: string): Promise<MarketAiReviewManifest> {
+  return JSON.parse(await readFile(path, "utf8")) as MarketAiReviewManifest;
+}

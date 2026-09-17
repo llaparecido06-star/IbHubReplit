@@ -80,6 +80,7 @@ export interface MarketAiPaidTurnReceipt {
     executed_blocks: string[];
   };
   confirmation_plan_hash?: string;
+  confirmation_required?: boolean;
 }
 
 export function isNonChargeableMarketAiAnswer(answer: string): boolean {
@@ -99,6 +100,7 @@ export function buildMarketAiPaidTurnReceipt(input: {
   extraReasons?: string[];
   turnId?: string;
   confirmationPlanHash?: string | null;
+  confirmationRequired?: boolean;
   executedBlocks: string[];
 }): MarketAiPaidTurnReceipt {
   const reasons = new Set(input.extraReasons ?? []);
@@ -136,5 +138,6 @@ export function buildMarketAiPaidTurnReceipt(input: {
     ...(input.confirmationPlanHash
       ? { confirmation_plan_hash: input.confirmationPlanHash }
       : {}),
+    ...(input.confirmationRequired ? { confirmation_required: true } : {}),
   };
 }

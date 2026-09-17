@@ -568,6 +568,69 @@ describe("Brasil Importação current-turn scope invariants", () => {
   });
 });
 
+describe("market conversation audit stage 3 signals", () => {
+  const baseIntent: ValidatedRankingIntent = {
+    action: "ranking",
+    dimension: "rotulo",
+    dimensions: ["rotulo"],
+    filters: [],
+    rank_by: "value",
+    top_n: 10,
+  };
+
+  it("flags an explicit origin that is absent from the validated scope", () => {
+    const findings = auditMarketAiConversation({
+      intent: {
+        ...baseIntent,
+        filters: [{ dim: "pais_origem", val: "CHILE" }],
+      },
+      messages: [
+        { role: "user", content: "Quais os principais produtores da França?" },
+        { role: "assistant", content: "## Produtores\n1. Exemplo — 10%" },
+      ],
+    });
+    expect(findings.some(item => item.code === "geographic_mismatch")).toBe(true);
+  });
+
+  it("flags unsupported dimensions instead of treating them as generic rankings", () => {
+    const findings = auditMarketAiConversation({
+      intent: { ...baseIntent, unsupported_dimensions: ["casta"] },
+      messages: [
+        { role: "user", content: "Quais são os principais rankings?" },
+        { role: "assistant", content: "Não foi possível consultar essa dimensão." },
+      ],
+    });
+    expect(findings.some(item => item.code === "unsupported_dimension")).toBe(true);
+  });
+
+  it("flags a requested metric missing from a structured answer", () => {
+    const findings = auditMarketAiConversation({
+      intent: { ...baseIntent, rank_metrics: ["value", "volume"] },
+      messages: [
+        { role: "user", content: "Compare por valor e volume." },
+        { role: "assistant", content: "## Ranking\n1. Exemplo — volume: 10 C9L" },
+      ],
+    });
+    expect(findings.some(item => item.code === "metric_mismatch")).toBe(true);
+  });
+
+  it("flags incomplete multi-dimensional and multi-year result blocks", () => {
+    const findings = auditMarketAiConversation({
+      intent: {
+        ...baseIntent,
+        dimensions: ["rotulo", "distribuidor"],
+        comparison_years: [2024, 2025],
+      },
+      messages: [
+        { role: "user", content: "Compare rótulos e distribuidores em 2024 e 2025." },
+        { role: "assistant", content: "## Rótulos — 2024\n1. Exemplo — 10%" },
+      ],
+    });
+    expect(findings.some(item => item.code === "missing_required_blocks")).toBe(true);
+    expect(findings.some(item => item.code === "incomplete_years_or_dimensions")).toBe(true);
+  });
+});
+
 describe("Brasil Importação direct public category totals", () => {
   it("keeps Espumantes as a filter instead of ranking every NCM", () => {
     const intent = inferBrasilImportsNcmRankingIntent(

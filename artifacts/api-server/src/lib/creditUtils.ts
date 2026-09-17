@@ -569,6 +569,10 @@ export async function consumeIaCredit(
     || !receipt.post_ok
     || !receipt.charged
     || receipt.plan_hash !== executionPlan.plan_hash
+    || (receipt.confirmation_plan_hash != null
+      && receipt.confirmation_plan_hash !== executionPlan.plan_hash)
+    || (receipt.confirmation_required === true
+      && receipt.confirmation_plan_hash !== executionPlan.plan_hash)
     || receipt.table_name !== executionPlan.table_name
     || receipt.question !== userContent
   ) {
@@ -582,7 +586,7 @@ export async function consumeIaCredit(
   // The validated RPC decrements, records usage/messages, appends the approved
   // receipt and persists the immutable execution plan in one transaction.
   const { data: atomicRemaining, error: atomicError } = await supabaseAdmin
-    .rpc("commit_market_ai_paid_turn_v2" as any, {
+    .rpc("commit_market_ai_paid_turn_v3" as any, {
       p_user_id: userId,
       p_session_id: sessionId,
       p_user_content: userContent,
@@ -601,7 +605,7 @@ export async function consumeIaCredit(
       credits_total: current.credits_total,
     };
   }
-  throw atomicError ?? new Error("commit_market_ai_paid_turn_v2 returned an invalid result");
+  throw atomicError ?? new Error("commit_market_ai_paid_turn_v3 returned an invalid result");
 }
 
 /**

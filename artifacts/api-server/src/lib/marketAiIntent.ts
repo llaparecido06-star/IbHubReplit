@@ -300,7 +300,12 @@ export type MarketConversationAuditCode =
   | "error_mixed_with_data"
   | "duplicate_blocks"
   | "repeated_corrections"
-  | "charge_without_approved_receipt";
+  | "charge_without_approved_receipt"
+  | "geographic_mismatch"
+  | "unsupported_dimension"
+  | "metric_mismatch"
+  | "missing_required_blocks"
+  | "incomplete_years_or_dimensions";
 
 export interface MarketConversationAuditCase {
   code: MarketConversationAuditCode;
@@ -352,6 +357,82 @@ export function auditMarketAiConversation(input: {
     if (duplicates.length > 0) {
       cases.push({ code: "duplicate_blocks", severity: "warning", message_index: exchange.messageIndex, detail: `Blocos repetidos: ${[...new Set(duplicates)].join(", ")}.` });
     }
+
+    // These checks intentionally use only explicit wording.  A country in a
+    // company name (for example, "Wines of Argentina") is not geography.
+    if (input.intent) {
+      const mentionedCountries = extractExplicitGeographicCountries(exchange.question);
+      const scopedCountries = input.intent.filters
+        .filter(filter => filter.dim === "pais_origem" || filter.dim === "continente")
+        .map(filter => normalizeReceiptEntity(filter.val));
+      const missingCountries = mentionedCountries.filter(country => !scopedCountries.includes(country));
+      if (missingCountries.length > 0) {
+        cases.push({
+          code: "geographic_mismatch",
+          severity: "critical",
+          message_index: exchange.messageIndex,
+          detail: `Geografia explícita (${missingCountries.join(", ")}) não está no escopo validado.`,
+        });
+      }
+      if (input.intent.unsupported_dimensions?.length) {
+        cases.push({
+          code: "unsupported_dimension",
+          severity: "critical",
+          message_index: exchange.messageIndex,
+          detail: `Dimensão não suportada: ${input.intent.unsupported_dimensions.join(", ")}.`,
+        });
+      }
+
+      const requestedMetrics = explicitMetricSignals(exchange.question);
+      const answerMetrics = explicitMetricSignals(exchange.answer);
+      const missingMetric = requestedMetrics.find(metric => !answerMetrics.includes(metric));
+      if (missingMetric && /\b(?:ranking|top|principais?|maiores?|resultado|share|participa)/i.test(exchange.answer)) {
+        cases.push({
+          code: "metric_mismatch",
+          severity: "critical",
+          message_index: exchange.messageIndex,
+          detail: `Métrica ${missingMetric} foi solicitada, mas não foi identificada na resposta.`,
+        });
+      }
+
+      const expectedDimensions = [...new Set(input.intent.dimensions?.filter(Boolean) ?? [input.intent.dimension])];
+      const expectedMetrics = input.intent.rank_metrics?.length
+        ? [...new Set(input.intent.rank_metrics)]
+        : [input.intent.rank_by];
+      const expectedYears = input.intent.comparison_years?.length
+        ? input.intent.comparison_years
+        : input.intent.ano_inicio != null && input.intent.ano_fim != null
+          ? (() => {
+            const startYear = input.intent!.ano_inicio!;
+            const endYear = input.intent!.ano_fim!;
+            return Array.from({ length: Math.min(6, endYear - startYear + 1) }, (_, index) => startYear + index);
+          })()
+          : [];
+      // Do not infer missing blocks from prose-only answers.  Headings (or
+      // explicit metric/year labels) are evidence that the answer attempted a
+      // structured result and can therefore be audited safely.
+      const structuredAnswer = headings.length > 0 || /\b(?:valor|volume|US\$|C9L|20\d{2})\b/i.test(exchange.answer);
+      const expectedBlockCount = expectedDimensions.length * expectedMetrics.length * Math.max(1, expectedYears.length);
+      if (structuredAnswer && expectedBlockCount > 1 && headings.length > 0 && headings.length < expectedBlockCount) {
+        cases.push({
+          code: "missing_required_blocks",
+          severity: "warning",
+          message_index: exchange.messageIndex,
+          detail: `Esperados até ${expectedBlockCount} blocos (dimensões/métricas/períodos), encontrados ${headings.length}.`,
+        });
+      }
+      if (expectedYears.length > 1) {
+        const presentYears = expectedYears.filter(year => new RegExp(`\\b${year}\\b`).test(exchange.answer));
+        if (presentYears.length > 0 && presentYears.length < expectedYears.length) {
+          cases.push({
+            code: "incomplete_years_or_dimensions",
+            severity: "warning",
+            message_index: exchange.messageIndex,
+            detail: `A resposta contém ${presentYears.length} de ${expectedYears.length} anos esperados.`,
+          });
+        }
+      }
+    }
   }
   const correctionCount = input.messages.filter(message =>
     message.role === "user" && isBrasilImportsFreeContextCorrection(message.content)
@@ -374,6 +455,32 @@ export function auditMarketAiConversation(input: {
     });
   }
   return cases;
+}
+
+function extractExplicitGeographicCountries(question: string): string[] {
+  const normalized = normalizeReceiptEntity(question);
+  const countries = new Set<string>();
+  for (const [rawAlias, canonical] of Object.entries(BRASIL_IMPORTS_COUNTRY_ALIASES)) {
+    if (canonical === "BRASIL") continue;
+    const alias = normalizeReceiptEntity(rawAlias).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    // Geographic prepositions and origin vocabulary keep names embedded in
+    // commercial entities out of the audit signal.
+    const geographic = new RegExp(
+      `(?:\\b(?:ORIGEM|PROCEDENCIA|PAIS|PAIS DE ORIGEM)\\b[\\s:]+(?:DA?S?|DO|DE)?\\s*|\\b(?:DA|DO|DE|FROM|IN|EM|NA|NO)\\s+)${alias}(?:\\b|$)`,
+      "i",
+    );
+    if (geographic.test(normalized)) countries.add(canonical);
+  }
+  return [...countries].map(normalizeReceiptEntity);
+}
+
+function explicitMetricSignals(text: string): Array<"value" | "volume" | "price"> {
+  const normalized = normalizedIntentToken(text);
+  const metrics: Array<"value" | "volume" | "price"> = [];
+  if (/\b(?:valor|faturamento|FOB|CIF|revenue|value)\b/i.test(normalized)) metrics.push("value");
+  if (/\b(?:volume|c9l|cx9l|litros?|garrafas?)\b/i.test(normalized)) metrics.push("volume");
+  if (/\b(?:preco|pre[cç]o|ticket)\s*(?:medio|m[eé]dio|average)?|\bus\$/i.test(normalized)) metrics.push("price");
+  return metrics;
 }
 
 function normalizeReceiptEntity(value: string): string {

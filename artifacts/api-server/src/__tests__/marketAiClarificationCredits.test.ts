@@ -138,6 +138,27 @@ describe("market-ai clarification and credit ordering", () => {
     expect(confirmation).toBeGreaterThan(assignment);
   });
 
+  it("materializes temporal plans through the before-dispatch callback", () => {
+    expect(source).toContain("beforeDispatch?: (effectiveIntent: ValidatedRankingIntent");
+    expect(source).toContain("input.beforeDispatch?.(finalPlan.effectiveIntent, finalPlan.manifest)");
+    expect(source).toContain("materializeTemporalPlanBeforeDispatch");
+    expect(source).toContain("confirmedPlanHash !== standardPreDispatchPlan.plan_hash");
+  });
+
+  it("hashes exact Retail calls and records one block per invocation", () => {
+    expect(source).toContain('group_by: "marca"');
+    expect(source).toContain("retailToolArgs.map(async (call, index)");
+    expect(source).toContain("required_blocks: retailToolArgs.map((args, index)");
+    expect(source).toContain("const immutableArgs = { ...call }");
+  });
+
+  it("fails closed for Ideal360 numeric and unproven citations", () => {
+    expect(source).toContain("answerWithoutCitations");
+    expect(source).toContain("const quantitativeClaim = /\\d|");
+    expect(source).toContain("idealSourceMap.get(match[1].trim())");
+    expect(source).toContain("Não foi possível validar documentalmente esta resposta");
+  });
+
   it("merges a pending field revision before progressive clarification", () => {
     const revisionMerge = source.indexOf("if (pendingIntentForRevision) {");
     const progressiveMerge = source.indexOf("else if (pendingProgressiveIntent)", revisionMerge);

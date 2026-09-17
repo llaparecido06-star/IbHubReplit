@@ -44,3 +44,9 @@ O manifesto de análises temporais e compostas deve ser criado a partir dos argu
 **Why:** Reconstruir evidência pela quantidade de resultados ou sobrescrever argumentos depois de gerar o manifesto permite que uma matriz pareça completa sem ter executado cada combinação solicitada.
 
 **How to apply:** Materialize a matriz dimensão × métrica × período uma vez, registre um ID único por folha e compare plano, despacho, resultado e recibo em ordem exata. Mudanças materiais em filtros, papéis, período, métrica, dimensão ou Top N sempre exigem nova confirmação.
+
+Chamadas dinâmicas e modos especializados também precisam finalizar toda normalização e restrição do servidor antes de calcular o hash; o dispatcher não pode alterar argumentos já planejados.
+
+**Why:** Normalizar geografia, faixa de preço ou ordenação depois do hash cria um plano válido na aparência, mas diferente da consulta realmente executada.
+
+**How to apply:** Use uma função pura de materialização para confirmação, plano e despacho. Execute clones imutáveis dos argumentos armazenados; qualquer transformação posterior torna o turno não cobrável.

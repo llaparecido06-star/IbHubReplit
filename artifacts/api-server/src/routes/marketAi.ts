@@ -14,7 +14,7 @@
  */
 
 import { Router, type IRouter, type Request, type Response } from "express";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import OpenAI from "openai";
 import { PROVIDER_TIMEOUTS_MS } from "../lib/providerTimeouts.js";
@@ -2221,6 +2221,11 @@ export function buildSystemPrompt360(lang = "pt"): string {
 IDIOMA: ${getLangInstruction(lang)}
 
 Responda às perguntas usando EXCLUSIVAMENTE as informações dos documentos fornecidos no contexto.
+O Ideal 360° é somente documental: não apresente métricas de mercado como verificadas,
+não calcule market share, volumes, preços ou crescimento a partir de texto e não invente
+indicadores ausentes. Em cada afirmação factual, cite a Fonte correspondente (e o
+localizador disponível); se a fonte não tiver ID/versão, declare que a proveniência
+detalhada não está disponível.
 Se a informação não estiver nos documentos, diga claramente que não encontrou nos materiais disponíveis.
 Nunca transforme indicadores agregados de país ou categoria em recomendação de uma empresa específica.
 Só recomende ou classifique importadores, distribuidores, produtores ou parceiros quando os documentos trouxerem explicitamente os nomes e evidências para TODOS os critérios pedidos.
@@ -2252,7 +2257,16 @@ export function ideal360PartnerRecommendationUnavailableMsg(): string {
 
 /** @internal exported to guarantee the retrieved Ideal 360 documents reach the model. */
 export function buildIdeal360SystemMessage(context: string, lang = "pt"): string {
-  return `${buildSystemPrompt360(lang)}\n\nCONTEXTO DOS DOCUMENTOS:\n${context}`;
+  return `${buildSystemPrompt360(lang)}
+
+REGRAS DE EVIDÊNCIA OBRIGATÓRIAS:
+- Responda somente com fatos que estejam explicitamente sustentados pelo contexto.
+- Toda afirmação factual deve citar uma fonte no formato [Fonte ID=...; hash=...] exatamente como aparece no contexto.
+- Não invente nomes, IDs, datas, números, recomendações ou proveniência. Se não houver suporte prático, diga que não é possível concluir.
+- Alegações quantitativas de mercado sem suporte explícito devem ser recusadas.
+
+CONTEXTO DOS DOCUMENTOS:
+${context}`;
 }
 
 /**
@@ -3335,16 +3349,69 @@ const globalTools: OpenAI.Chat.ChatCompletionTool[] = [
 
 // ── Tool dispatch ─────────────────────────────────────────────────────────────
 
+/** Pure Retail call finalizer used for both planning and execution. */
+export function finalizeRetailToolCall(
+  toolName: string,
+  toolArgs: Record<string, unknown>,
+  sourceQuestion?: string,
+): { name: string; args: Record<string, unknown> } {
+  const args = structuredClone(toolArgs);
+  applyRetailQuestionConstraints(args, sourceQuestion);
+  if (toolName === "search_retail_products") {
+    enforceRetailSkuVolumeOrder(args, sourceQuestion);
+  }
+  applyTradePriceRangeConstraints(args, "market_brasil_retail", sourceQuestion);
+  if (typeof args.pais_origem === "string") {
+    args.pais_origem = normalizeGeoValue(args.pais_origem, "market_brasil_retail");
+  }
+  if (Array.isArray(args.filters)) {
+    args.filters = (args.filters as Array<{ dim?: string; val?: string }>).map(filter =>
+      filter && typeof filter.val === "string" && GEO_DIM_RE.test(filter.dim ?? "")
+        ? { ...filter, val: normalizeGeoValue(filter.val, "market_brasil_retail") }
+        : filter
+    );
+  }
+  if (typeof args.filter_val === "string" && GEO_DIM_RE.test(String(args.filter_dim ?? ""))) {
+    args.filter_val = normalizeGeoValue(args.filter_val, "market_brasil_retail");
+  }
+  return { name: toolName, args };
+}
+
 async function dispatchTool(
   toolName: string,
   toolArgs: Record<string, unknown>,
   tableName: string,
   filtros: SessionFiltros,
   sourceQuestion?: string,
+  finalizedRetailArgs = false,
 ): Promise<string> {
   try {
+    // Final server-side guard: model/tool payloads can bypass the validated
+    // intent path (notably follow-ups and legacy tool calls). Never let an
+    // unsupported dimension degrade into a broader ranking.
+    const rpcDimensions = new Set(FILTERED_RPC_DIMENSIONS[tableName] ?? []);
+    // Argentina's SQL compatibility map contains a legacy `marca` key, but
+    // its public base profile explicitly does not support brands/labels.
+    const publicDimensions = tableName === "EXP_ARGENTINA"
+      ? new Set(getSupportedIntentDimensions(tableName))
+      : rpcDimensions;
+    if (rpcDimensions.size > 0 && (toolName === "get_market_data" || toolName === "get_filtered_data")) {
+      const requested = normalizeIntentDimensionForRpc(
+        String(toolArgs.dimension ?? "rotulo"),
+        tableName,
+      );
+      const dimensions = [
+        requested,
+        ...(Array.isArray(toolArgs.filters)
+          ? (toolArgs.filters as Array<{ dim?: unknown }>).map(filter =>
+            normalizeIntentDimensionForRpc(String(filter?.dim ?? ""), tableName))
+          : []),
+      ].filter(Boolean);
+      const unsupported = [...new Set(dimensions.filter(dimension => !publicDimensions.has(dimension)))];
+      if (unsupported.length) return unsupportedToolFilterMsg(unsupported);
+    }
     const period = buildPeriodFilter(filtros);
-    if (tableName === "market_brasil_retail") {
+    if (tableName === "market_brasil_retail" && !finalizedRetailArgs) {
       applyRetailQuestionConstraints(toolArgs, sourceQuestion);
       if (toolName === "search_retail_products") {
         enforceRetailSkuVolumeOrder(toolArgs, sourceQuestion);
@@ -3353,18 +3420,20 @@ async function dispatchTool(
     if (tableName === "market_global" && toolName === "get_global_rankings") {
       applyGlobalRankingDimensionConstraint(toolArgs, sourceQuestion);
     }
-    applyTradePriceRangeConstraints(toolArgs, tableName, sourceQuestion);
+    if (!finalizedRetailArgs) {
+      applyTradePriceRangeConstraints(toolArgs, tableName, sourceQuestion);
 
-    // Normaliza variações linguísticas de países ("brazil"/"br"/"eua"…) para o
-    // nome usado nas bases antes de qualquer filtro geográfico.
-    if (typeof toolArgs.pais_origem === "string") toolArgs.pais_origem = normalizeGeoValue(toolArgs.pais_origem, tableName);
-    if (Array.isArray(toolArgs.filters)) {
-      toolArgs.filters = (toolArgs.filters as Array<{ dim?: string; val?: string }>).map(f =>
-        f && typeof f.val === "string" && GEO_DIM_RE.test(f.dim ?? "") ? { ...f, val: normalizeGeoValue(f.val, tableName) } : f
-      );
-    }
-    if (typeof toolArgs.filter_val === "string" && GEO_DIM_RE.test(String(toolArgs.filter_dim ?? ""))) {
-      toolArgs.filter_val = normalizeGeoValue(toolArgs.filter_val, tableName);
+      // Normaliza variações linguísticas de países ("brazil"/"br"/"eua"…) para o
+      // nome usado nas bases antes de qualquer filtro geográfico.
+      if (typeof toolArgs.pais_origem === "string") toolArgs.pais_origem = normalizeGeoValue(toolArgs.pais_origem, tableName);
+      if (Array.isArray(toolArgs.filters)) {
+        toolArgs.filters = (toolArgs.filters as Array<{ dim?: string; val?: string }>).map(f =>
+          f && typeof f.val === "string" && GEO_DIM_RE.test(f.dim ?? "") ? { ...f, val: normalizeGeoValue(f.val, tableName) } : f
+        );
+      }
+      if (typeof toolArgs.filter_val === "string" && GEO_DIM_RE.test(String(toolArgs.filter_dim ?? ""))) {
+        toolArgs.filter_val = normalizeGeoValue(toolArgs.filter_val, tableName);
+      }
     }
 
     if (toolName === "get_last_period") {
@@ -3898,6 +3967,19 @@ async function queryDedicatedTimeSeries(
   // Keep the logical dimension for user-facing labels so a producer ranking is
   // never described as a brand ranking merely because both share a physical column.
   const logicalDim = String(args.dimension ?? args.dim ?? "tipo");
+  const supportedDimensions = tableName === "EXP_ARGENTINA"
+    ? new Set(getSupportedIntentDimensions(tableName))
+    : new Set(FILTERED_RPC_DIMENSIONS[tableName] ?? []);
+  const requestedRpcDim = normalizeIntentDimensionForRpc(logicalDim, tableName);
+  if (supportedDimensions.size > 0 && !supportedDimensions.has(requestedRpcDim)) {
+    return unsupportedToolFilterMsg([requestedRpcDim]);
+  }
+  if (Array.isArray(args.filters)) {
+    const unsupported: string[] = args.filters
+      .map((filter: any) => normalizeIntentDimensionForRpc(String(filter?.dim ?? ""), tableName))
+      .filter((dimension: string) => dimension && !supportedDimensions.has(dimension));
+    if (unsupported.length) return unsupportedToolFilterMsg([...new Set(unsupported)]);
+  }
   const dim = normalizeDimForTable(logicalDim, tableName);
   const displayDim = tableName === "market_brasil_imports" && logicalDim === "produtor"
     ? "produtor"
@@ -6202,6 +6284,16 @@ export function buildRetailResultTitle(args: any, kind: "products" | "ranking" =
 
 async function queryRetailProducts(args: any): Promise<string> {
   const limit = Math.min(args.limit ?? 20, 50);
+  // An EAN is an identifier, not free text. Never turn a malformed or
+  // truncated code into a substring search: that can silently return a
+  // different SKU and make the evidence look exact when it is not.
+  if (args.codigo_barra != null) {
+    const ean = String(args.codigo_barra).replace(/\D/g, "");
+    if (!/^\d{8,13}$/.test(ean)) {
+      return toolFailureMsg("EAN/código de barras inválido ou truncado; informe de 8 a 13 dígitos.");
+    }
+    args.codigo_barra = ean;
+  }
   // A product/SKU detail can match several EANs. Faturamento is the default
   // ranking signal; volume is used only when the user explicitly requests it.
   // Absolute revenue and bottle counts remain internal.
@@ -6277,6 +6369,18 @@ async function queryRetailProducts(args: any): Promise<string> {
 
   rows = rows.filter((row: any) => isRetailUsablePriceRecord(row));
   if (rows.length === 0) return emptyResultMsg();
+
+  if (args.codigo_barra) {
+    const requestedEan = String(args.codigo_barra);
+    const matchingEans = new Set(rows.map(row => String(row["CODIGO BARRA"] ?? "").replace(/\D/g, "")));
+    if (!matchingEans.has(requestedEan)) {
+      return toolFailureMsg("O EAN informado não foi encontrado exatamente na base.");
+    }
+    if (matchingEans.size > 1) {
+      return toolFailureMsg("O EAN informado corresponde a mais de um SKU; a evidência é ambígua.");
+    }
+    rows = rows.filter(row => String(row["CODIGO BARRA"] ?? "").replace(/\D/g, "") === requestedEan);
+  }
 
   // ── Filtro de preço (JS-side — colunas são texto no BD) ──────────────────
   if (args.preco_min != null || args.preco_max != null) {
@@ -6525,8 +6629,13 @@ async function queryRetailStats(args: any): Promise<string> {
   }
   if (groups.size === 0) return emptyResultMsg();
 
-  const grandRevenue   = [...groups.values()].reduce((s, g) => s + g.revenue, 0)   || 1;
-  const grandGarrafas  = [...groups.values()].reduce((s, g) => s + g.garrafas, 0)  || 1;
+  const grandRevenue   = [...groups.values()].reduce((s, g) => s + g.revenue, 0);
+  const grandGarrafas  = [...groups.values()].reduce((s, g) => s + g.garrafas, 0);
+  // A denominator fallback would manufacture a 0%-or-100% share and violate
+  // the distinction between revenue and volume. Fail closed instead.
+  if (!Number.isFinite(grandRevenue) || grandRevenue <= 0 || !Number.isFinite(grandGarrafas) || grandGarrafas <= 0) {
+    return toolFailureMsg("Não foi possível calcular os shares: o recorte não possui denominador válido de receita e volume.");
+  }
 
   const rankedGroups = [...groups.entries()]
     .map(([name, g]) => ({
@@ -6562,9 +6671,10 @@ export function buildGlobalRankingRpcParams(
   params: Record<string, unknown>;
 } {
   const requested = normalizeIntentDimensionForRpc(String(args.dimension ?? "pais_origem"), "market_global");
-  const dimension = ["pais_base", "pais_origem", "categoria_hts", "codigo_hts"].includes(requested)
-    ? requested
-    : "pais_origem";
+  // Keep an invalid dimension visible to the caller. Silently changing it to
+  // pais_origem turns unsupported requests (for example, "marca") into a
+  // valid-looking but semantically unrelated ranking.
+  const dimension = requested;
   const topN = Math.min(Math.max(Number(args.top_n) || 15, 1), 50);
   const period = buildPeriodFilter(filtros);
   const filters = (Array.isArray(args.filters) ? args.filters : [])
@@ -6572,9 +6682,7 @@ export function buildGlobalRankingRpcParams(
       dim: normalizeIntentDimensionForRpc(String(filter?.dim ?? ""), "market_global"),
       val: String(filter?.val ?? "").trim(),
     }))
-    .filter((filter: { dim: string; val: string }) =>
-      ["pais_base", "pais_origem", "categoria_hts", "codigo_hts"].includes(filter.dim) && Boolean(filter.val),
-    )
+    .filter((filter: { dim: string; val: string }) => Boolean(filter.val))
     .slice(0, 6);
 
   // Legacy tool arguments may still provide pais_base outside `filters`.
@@ -6825,6 +6933,12 @@ async function queryGlobalDirectRanking(args: any, filtros: SessionFiltros): Pro
 
 async function queryGlobalRankings(args: any, filtros: SessionFiltros): Promise<string> {
   const { dimension, topN, filters, params } = buildGlobalRankingRpcParams(args, filtros);
+  const supported = new Set(FILTERED_RPC_DIMENSIONS.market_global ?? []);
+  const unsupported = [
+    ...(!supported.has(dimension) ? [dimension] : []),
+    ...filters.filter(filter => !supported.has(filter.dim)).map(filter => filter.dim),
+  ];
+  if (unsupported.length) return unsupportedToolFilterMsg([...new Set(unsupported)]);
   if (Array.isArray(args.country_scope) && args.country_scope.length > 0) {
     return queryGlobalDirectRanking({ ...args, dimension, top_n: topN, filters }, filtros);
   }
@@ -7037,9 +7151,9 @@ async function queryScopedGlobalTimeSeries(
   sourceQuestion?: string,
 ): Promise<string> {
   const requestedDim = normalizeIntentDimensionForRpc(String(args.dimension ?? "pais_origem"), "market_global");
-  const dimension = ["pais_base", "pais_origem", "categoria_hts", "codigo_hts"].includes(requestedDim)
-    ? requestedDim
-    : "pais_origem";
+  const supported = new Set(FILTERED_RPC_DIMENSIONS.market_global ?? []);
+  if (!supported.has(requestedDim)) return unsupportedToolFilterMsg([requestedDim]);
+  const dimension = requestedDim;
   const entities: string[] = Array.isArray(args.entities)
     ? args.entities.map((entity: unknown) => String(entity).toLowerCase())
     : [];
@@ -7054,6 +7168,7 @@ async function queryScopedGlobalTimeSeries(
     const dim = normalizeIntentDimensionForRpc(String(filter.dim ?? ""), "market_global");
     const val = String(filter.val ?? "").trim();
     if (!dim || !val) continue;
+    if (!supported.has(dim)) return unsupportedToolFilterMsg([dim]);
     const normalizedVal = /pais/.test(dim) ? normalizeGeoValue(val, "market_global") : val;
     exactFiltersByDimension.set(dim, { dim, val: normalizedVal });
     if (dim === dimension) {
@@ -7904,6 +8019,7 @@ interface PendingMarketIntentConfirmation {
   plan_hash: string;
   turn_id: string;
   created_at: string;
+  execution?: ReturnType<typeof buildValidatedIntentExecutionManifest>;
 }
 
 function parsePendingMarketIntentConfirmation(
@@ -7931,7 +8047,9 @@ function parsePendingMarketIntentConfirmation(
     question: raw.question,
     filtros,
     intent,
-    execution: buildValidatedIntentExecutionManifest(intent, tableName, raw.question),
+    execution: raw.execution && typeof raw.execution === "object"
+      ? raw.execution
+      : buildValidatedIntentExecutionManifest(intent, tableName, raw.question),
   });
   if (expectedPlan.plan_hash !== raw.plan_hash) return null;
   return {
@@ -7943,6 +8061,9 @@ function parsePendingMarketIntentConfirmation(
     plan_hash: raw.plan_hash,
     turn_id: raw.turn_id,
     created_at: typeof raw.created_at === "string" ? raw.created_at : new Date(0).toISOString(),
+    execution: raw.execution && typeof raw.execution === "object"
+      ? raw.execution as ReturnType<typeof buildValidatedIntentExecutionManifest>
+      : undefined,
   };
 }
 
@@ -8493,9 +8614,11 @@ function createMarketAiPaidTurnArtifacts(input: {
   extraReasons?: string[];
   turnId?: string;
   confirmationPlanHash?: string | null;
+  confirmationRequired?: boolean;
   executedBlocks?: string[];
+  plan?: MarketAiExecutionPlan;
 }): { plan: MarketAiExecutionPlan; receipt: MarketAiPaidTurnReceipt } {
-  const plan = createMarketAiExecutionPlan({
+  const plan = input.plan ?? createMarketAiExecutionPlan({
     tableName: input.tableName,
     mode: input.mode,
     question: input.question,
@@ -8515,6 +8638,7 @@ function createMarketAiPaidTurnArtifacts(input: {
       extraReasons: input.extraReasons,
       turnId: input.turnId,
       confirmationPlanHash: input.confirmationPlanHash,
+      confirmationRequired: input.confirmationRequired,
       executedBlocks: input.executedBlocks ?? [],
     }),
   };
@@ -8550,6 +8674,52 @@ function buildValidatedIntentExecutionManifest(
   };
 }
 
+export function materializeValidatedTemporalPlan(input: {
+  intent: ValidatedRankingIntent;
+  question: string;
+  dimensions: string[];
+  yearStart: number;
+  yearEnd: number;
+  metricMode: "share" | "value" | "volume" | "both";
+  metricModeByDimension?: Record<string, "share" | "value" | "volume" | "both">;
+  compact?: boolean;
+}): {
+  effectiveIntent: ValidatedRankingIntent;
+  manifest: { analysis_type: "evolution"; required_blocks: string[]; tool_args: Array<Record<string, unknown>> };
+} {
+  const metrics = input.metricMode === "both"
+    ? ["value", "volume"] as const
+    : input.intent.rank_metrics?.length ? input.intent.rank_metrics : [input.intent.rank_by];
+  const effectiveIntent = {
+    ...input.intent,
+    dimension: input.dimensions[0] ?? input.intent.dimension,
+    dimensions: input.dimensions,
+    rank_metrics: [...metrics],
+    ano: undefined,
+    ano_inicio: input.yearStart,
+    ano_fim: input.yearEnd,
+    comparison_years: undefined,
+  };
+  const base = buildValidatedIntentExecutionManifest(effectiveIntent, "market_brasil_imports", input.question);
+  const tool_args = base.tool_args.map(args => {
+    const dimension = String(args.dimension ?? effectiveIntent.dimension);
+    const rank_by = args.rank_by === "volume" ? "volume" : "value";
+    const mode = input.metricModeByDimension?.[dimension] ?? input.metricMode;
+    return { ...args, dimension, ano: undefined, ano_inicio: input.yearStart, ano_fim: input.yearEnd,
+      metric: mode === "share" ? "share" : rank_by, growth: true, rank_by,
+      ...(input.compact ? { compact: true } : {}) };
+  });
+  return {
+    effectiveIntent,
+    manifest: {
+      analysis_type: "evolution",
+      required_blocks: tool_args.map((args, index) =>
+        `${index + 1}:${String(args.dimension)}:${String(args.rank_by)}:${String(args.metric)}:${input.yearStart}-${input.yearEnd}`),
+      tool_args,
+    },
+  };
+}
+
 async function executeValidatedTemporalMatrix(input: {
   intent: ValidatedRankingIntent;
   tableName: string;
@@ -8562,6 +8732,9 @@ async function executeValidatedTemporalMatrix(input: {
   metricMode: "share" | "value" | "volume" | "both";
   metricModeByDimension?: Record<string, "share" | "value" | "volume" | "both">;
   compact?: boolean;
+  materialized?: ReturnType<typeof materializeValidatedTemporalPlan>;
+  confirmedExecutionManifest?: ReturnType<typeof buildValidatedIntentExecutionManifest> | null;
+  beforeDispatch?: (effectiveIntent: ValidatedRankingIntent, manifest: ReturnType<typeof buildValidatedIntentExecutionManifest>) => void;
 }): Promise<{
   effectiveIntent: ValidatedRankingIntent;
   manifest: ReturnType<typeof buildValidatedIntentExecutionManifest>;
@@ -8611,7 +8784,11 @@ async function executeValidatedTemporalMatrix(input: {
     ),
     tool_args: finalizedToolArgs,
   };
-  const leaves = await Promise.all(manifest.tool_args.map(async args => {
+  const finalPlan = input.confirmedExecutionManifest
+    ? { effectiveIntent, manifest: input.confirmedExecutionManifest }
+    : input.materialized ?? { effectiveIntent, manifest };
+  input.beforeDispatch?.(finalPlan.effectiveIntent, finalPlan.manifest);
+  const leaves = await Promise.all(finalPlan.manifest.tool_args.map(async args => {
     const dimension = String(args.dimension);
     const rankBy = args.rank_by === "volume" ? "volume" : "value";
     const result = await queryDedicatedTimeSeries(
@@ -8632,8 +8809,8 @@ async function executeValidatedTemporalMatrix(input: {
       .join("\n\n"),
   }));
   return {
-    effectiveIntent,
-    manifest,
+    effectiveIntent: finalPlan.effectiveIntent,
+    manifest: finalPlan.manifest,
     results: leaves.map(leaf => leaf.result),
     dimensionResults,
   };
@@ -9125,8 +9302,38 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         return;
       }
 
+      // Materialize the immutable paid-turn plan before embedding/search/model
+      // dispatch.  The source records are deliberately not part of the plan:
+      // they are server-side evidence produced by the dispatch itself.
+      const idealTableName = resolveTable(filtros.pais ?? "", filtros.direcao) ?? "market_ideal360";
+      const idealExecutionPlan = createMarketAiExecutionPlan({
+        tableName: idealTableName,
+        mode: "ideal360",
+        question,
+        filtros,
+        execution: {
+          required_blocks: ["knowledge_answer"],
+          tool_args: [{ tool: "knowledge_context", match_count: 20 }],
+        },
+      });
       // Semantic search on knowledge chunks
       let context = "";
+      let idealEvidenceCount = 0;
+      const idealSourceMap = new Map<string, string>();
+      const includeIdealSources = (entries: Array<{ id: string; hash: string; text: string }>): string => {
+        const included: string[] = [];
+        let bytes = 0;
+        for (const entry of entries) {
+          const separator = included.length ? "\n\n---\n\n" : "";
+          const next = `${separator}${entry.text}`;
+          if (bytes + next.length > 350000) break;
+          included.push(entry.text);
+          bytes += next.length;
+          idealSourceMap.set(entry.id, entry.hash);
+        }
+        idealEvidenceCount = included.length;
+        return included.join("\n\n---\n\n");
+      };
       try {
         const embedding = (await createMarketAiEmbeddings(question))[0];
         const { data: chunks } = await supabaseAdmin.rpc("search_knowledge_chunks_semantic", {
@@ -9134,20 +9341,54 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           match_count:     20,
         });
         if (chunks?.length) {
-          context = (chunks as any[]).map((c: any) => c.content).join("\n\n---\n\n").slice(0, 350000);
+          context = includeIdealSources((chunks as any[]).filter((c: any) => {
+            const content = typeof c.content === "string" ? c.content.trim() : "";
+            const id = c.document_id ?? c.doc_id ?? c.id;
+            const source = c.title ?? c.document_title ?? c.doc_title ?? c.source_name;
+            return Boolean(content && id && source);
+          }).map((c: any, index: number) => {
+            const content = String(c.content).trim();
+            const source = String(c.title ?? c.document_title ?? c.doc_title ?? c.source_name).trim();
+            const id = String(c.document_id ?? c.doc_id ?? c.id).trim();
+            const version = c.version ?? c.document_version ?? null;
+            // Never trust a client/index supplied hash: this is calculated from
+            // the exact content sent to the model.
+            const hash = createHash("sha256").update(content, "utf8").digest("hex");
+            const page = c.page ?? c.page_number ?? c.pagina;
+            const locator = page != null ? `; página ${page}` : "";
+            return {
+              id,
+              hash,
+              text: `[Fonte ID=${id}; hash=${hash}${version ? `; versão=${version}` : ""}${locator}]\n${content}`,
+            };
+          }));
         }
       } catch {
-        // The full-document fallback below also covers an empty semantic result.
+        // A failed semantic lookup is non-chargeable; do not substitute
+        // unverifiable placeholder provenance.
       }
       if (!context) {
-        // Fallback: load full docs
-        const { data: docs } = await supabaseAdmin.from("knowledge_docs" as any).select("title, content").limit(10);
+        // Fallback: load full docs, retaining only records with authentic
+        // identifiers, names and content.  Hashes are calculated server-side.
+        const { data: docs } = await supabaseAdmin
+          .from("knowledge_docs" as any)
+          .select("id, name, content_text, source_document_id")
+          .limit(10);
         if (docs?.length) {
-          context = (docs as any[]).map((d: any) => `## ${d.title}\n${d.content}`).join("\n\n").slice(0, 350000);
+          context = includeIdealSources((docs as any[]).filter((d: any) => {
+            const id = d.source_document_id ?? d.id;
+            return Boolean(id && d.name && typeof d.content_text === "string" && d.content_text.trim());
+          }).map((d: any, index: number) => {
+            const id = String(d.source_document_id ?? d.id).trim();
+            const name = String(d.name).trim();
+            const content = String(d.content_text).trim();
+            const hash = createHash("sha256").update(content, "utf8").digest("hex");
+            return { id, hash, text: `[Fonte ID=${id}; hash=${hash}]\n${content}` };
+          }));
         }
       }
 
-      if (!context) {
+      if (!context || idealEvidenceCount === 0) {
       const msg = `Não encontrei dados para ${filtros.produtos?.join(", ") ?? "os produtos selecionados"} em ${filtros.pais} (${filtros.direcao}) no período escolhido. Tente um período maior ou um produto diferente.`;
         finalSessionId = await upsertSession(finalSessionId, userId, filtros);
         await saveMessages(finalSessionId, question, msg);
@@ -9168,7 +9409,30 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         });
       aiAnswer  = completion.choices[0].message.content ?? "";
       usedTools = true;
-      toolReturnedData = Boolean(context && aiAnswer.trim());
+      const idealCitations = [...aiAnswer.matchAll(/\[Fonte\s+ID=([^;\]]+);\s*hash=([a-f0-9]{64})\]/gi)];
+      const hasKnownIdealCitation = idealCitations.length > 0
+        && idealCitations.every(match =>
+          idealSourceMap.get(match[1].trim()) === match[2].toLowerCase(),
+        );
+      const answerWithoutCitations = aiAnswer.replace(
+        /\[Fonte\s+ID=[^;\]]+;\s*hash=[a-f0-9]{64}\]/gi,
+        " ",
+      );
+      const quantitativeClaim = /\d|(?:US\$|R\$|USD|FOB|CIF|cresceu|cresceram|caiu|caíram|dobrou|dobraram|metade|preço\s+médio|proporção|razão|percentual|percentagem|crescimento|queda|aumento|diminuiu|aumentou)/i
+        .test(answerWithoutCitations);
+      const factualLines = aiAnswer.split(/\r?\n/)
+        .map(line => line.trim())
+        .filter(line => line && !/^[-*#\s]*$/.test(line));
+      const allFactualLinesCited = factualLines.length > 0
+        && factualLines.every(line => /\[Fonte\s+ID=[^;\]]+;\s*hash=[a-f0-9]{64}\]/i.test(line));
+      const idealEvidenceValid = hasKnownIdealCitation && allFactualLinesCited
+        && !quantitativeClaim;
+      if (!idealEvidenceValid) {
+        aiAnswer = "Não foi possível validar documentalmente esta resposta. Nenhum crédito foi descontado.";
+      }
+      // A prose answer is chargeable only when it carries an explicit
+      // citation to one of the authenticated server-side source records.
+      toolReturnedData = Boolean(context && idealEvidenceValid);
       aiAnswer = sanitizeMarketAiUserAnswer(aiAnswer);
 
       finalSessionId = await upsertSession(finalSessionId, userId, filtros);
@@ -9181,12 +9445,10 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         usedTools,
         toolReturnedData,
         preQueryOk: Boolean(context),
-        postQueryOk: Boolean(context && aiAnswer.trim()),
-        execution: {
-          required_blocks: ["knowledge_answer"],
-          tool_args: [{ tool: "knowledge_context", match_count: 20 }],
-        },
-        executedBlocks: context && aiAnswer.trim() ? ["knowledge_answer"] : [],
+        postQueryOk: Boolean(context && idealEvidenceValid),
+        execution: idealExecutionPlan.execution,
+        executedBlocks: context && idealEvidenceValid ? ["knowledge_answer"] : [],
+        plan: idealExecutionPlan,
       });
       if (idealTurn.receipt.charged) {
         const { ok: creditConsumed, credits_remaining, credits_total } = await consumeIaCredit(
@@ -9228,37 +9490,56 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       const MAX_ROUNDS = 4;
       let retailRequiredBlocks: string[] = [];
       let retailToolArgs: Array<Record<string, unknown>> = [];
+      let retailPlan: MarketAiExecutionPlan | null = null;
+      let retailDynamicPlanInvalid = false;
 
       if (marginQuestion) {
         aiAnswer = retailMarginUnavailableMsg();
       } else if (structuredFollowUp) {
-        retailRequiredBlocks = ["structured_follow_up"];
+        retailRequiredBlocks = ["retail_dispatch"];
         retailToolArgs = [{ tool: "query_retail_stats", ...structuredFollowUp }];
+        retailPlan = createMarketAiExecutionPlan({
+          tableName: "market_brasil_retail", mode: "retail", question, filtros,
+          execution: { analysis_type: "ranking", required_blocks: ["1:query_retail_stats"], tool_args: retailToolArgs },
+        });
         const directResult = await queryRetailStats(structuredFollowUp);
         usedTools = true;
         toolReturnedData = isToolDataResult(directResult);
         groundedToolResults.push(directResult);
         aiAnswer = selectGroundedMarketAnswer("", [directResult]);
       } else if (namedProductQueries.length >= 2) {
-        retailRequiredBlocks = namedProductQueries.map((product, index) => `${index + 1}:${product.label}`);
-        retailToolArgs = namedProductQueries.map(product => ({
-          tool: product.marca ? "query_retail_brand_price_stats" : "query_retail_product_price_stats",
-          ...product,
-        }));
-        const directResults = await Promise.all(namedProductQueries.map(async product => {
-          const result = product.marca
-            ? await queryRetailBrandPriceStats({
-              group_by: "marca",
-              marca: product.marca,
-              tipo: product.tipo,
-              tam_garrafa: product.tam_garrafa,
-            })
-            : await queryRetailProductPriceStats({
-              group_by: "marca",
-              descricao: product.descricao,
-              tipo: product.tipo,
-              tam_garrafa: product.tam_garrafa,
-            });
+        retailRequiredBlocks = ["retail_dispatch"];
+        retailToolArgs = namedProductQueries.map(product => product.marca
+          ? {
+            tool: "query_retail_brand_price_stats",
+            group_by: "marca",
+            marca: product.marca,
+            tipo: product.tipo,
+            tam_garrafa: product.tam_garrafa,
+          }
+          : {
+            tool: "query_retail_product_price_stats",
+            group_by: "marca",
+            descricao: product.descricao,
+            tipo: product.tipo,
+            tam_garrafa: product.tam_garrafa,
+          });
+        retailPlan = createMarketAiExecutionPlan({
+          tableName: "market_brasil_retail", mode: "retail", question, filtros,
+          execution: {
+            analysis_type: "ranking",
+            required_blocks: retailToolArgs.map((args, index) => `${index + 1}:${String(args.tool)}:${String((args as any).label ?? namedProductQueries[index].label)}`),
+            tool_args: retailToolArgs,
+          },
+        });
+        const directResults = await Promise.all(retailToolArgs.map(async (call, index) => {
+          const immutableArgs = { ...call };
+          const tool = String(immutableArgs.tool);
+          delete immutableArgs.tool;
+          const result = tool === "query_retail_brand_price_stats"
+            ? await queryRetailBrandPriceStats(immutableArgs)
+            : await queryRetailProductPriceStats(immutableArgs);
+          const product = namedProductQueries[index];
           return `## ${product.label}\n${result}`;
         }));
         usedTools = true;
@@ -9266,13 +9547,19 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         groundedToolResults.push(...directResults);
         aiAnswer = selectGroundedMarketAnswer("", directResults);
       } else if (namedBrandQuery) {
-        retailRequiredBlocks = ["named_brand"];
+        retailRequiredBlocks = ["retail_dispatch"];
         retailToolArgs = [{
           tool: "query_retail_brand_price_stats",
+          group_by: "marca",
           marca: namedBrandQuery,
           top_n: 15,
         }];
+        retailPlan = createMarketAiExecutionPlan({
+          tableName: "market_brasil_retail", mode: "retail", question, filtros,
+          execution: { analysis_type: "ranking", required_blocks: ["1:query_retail_brand_price_stats"], tool_args: retailToolArgs },
+        });
         const directResult = await queryRetailBrandPriceStats({
+          group_by: "marca",
           marca: namedBrandQuery,
           top_n: 15,
         });
@@ -9299,14 +9586,51 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           break;
         }
 
+         const proposedCalls = choice.message.tool_calls.map((tc, index) => {
+           const fn = (tc as any).function;
+           const finalized = finalizeRetailToolCall(
+             String(fn.name),
+             JSON.parse(fn.arguments || "{}") as Record<string, unknown>,
+             question,
+           );
+           return {
+             id: String(tc.id),
+             name: finalized.name,
+             args: finalized.args,
+             block: `${index + 1}:${finalized.name}`,
+           };
+         });
+         if (!retailPlan) {
+           retailPlan = createMarketAiExecutionPlan({
+             tableName: "market_brasil_retail",
+             mode: "retail",
+             question,
+             filtros,
+             execution: {
+               analysis_type: "ranking",
+               required_blocks: proposedCalls.map(call => call.block),
+               tool_args: proposedCalls.map(call => ({ tool: call.name, ...call.args })),
+             },
+           });
+         } else {
+           // A second model proposal would require a new immutable plan after
+           // the first dispatch. It remains executable for a free response,
+           // but can never become chargeable.
+           retailDynamicPlanInvalid = true;
+         }
         usedTools = true;
         const toolResults = await Promise.all(
-          choice.message.tool_calls.map(async tc => {
-            const fn = (tc as any).function;
-            const toolArgs = JSON.parse(fn.arguments || "{}");
-            const result = await dispatchTool(fn.name, toolArgs, "market_brasil_retail", filtros, question);
+           proposedCalls.map(async call => {
+             const result = await dispatchTool(
+               call.name,
+               structuredClone(call.args),
+               "market_brasil_retail",
+               filtros,
+               question,
+               true,
+             );
             if (isToolDataResult(result)) toolReturnedData = true;
-            return { role: "tool" as const, tool_call_id: tc.id, content: result };
+             return { role: "tool" as const, tool_call_id: call.id, content: result };
           })
         );
         groundedToolResults.push(...toolResults.map(result => result.content));
@@ -9334,6 +9658,14 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       aiAnswer = "Não consegui gerar uma resposta para essa pergunta. Tente reformulá-la.";
     }
     aiAnswer = sanitizeMarketAiUserAnswer(aiAnswer);
+    if (retailPlan) {
+      retailRequiredBlocks = Array.isArray((retailPlan.execution as any).required_blocks)
+        ? [...(retailPlan.execution as any).required_blocks]
+        : [];
+      retailToolArgs = Array.isArray((retailPlan.execution as any).tool_args)
+        ? [...(retailPlan.execution as any).tool_args]
+        : retailToolArgs;
+    }
 
     const retailTurn = createMarketAiPaidTurnArtifacts({
       tableName: resolveTable(filtros.pais ?? "", filtros.direcao) ?? "market_brasil_retail",
@@ -9349,21 +9681,21 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         && filtros.direcao
         && retailRequiredBlocks.length > 0
       ),
-      postQueryOk: validateExecutedMarketBlocks(
+       postQueryOk: !retailDynamicPlanInvalid && validateExecutedMarketBlocks(
         retailRequiredBlocks,
         groundedToolResults.map(
           (_result, index) => retailRequiredBlocks[index] ?? `${index + 1}:unexpected`,
         ),
         groundedToolResults,
       ),
-      execution: {
-        analysis_type: /\bpre[cç]o\s+m[eé]dio\b/i.test(question) ? "average_price" : "ranking",
-        required_blocks: retailRequiredBlocks,
-        tool_args: retailToolArgs,
-      },
-      executedBlocks: groundedToolResults.map(
-        (_result, index) => retailRequiredBlocks[index] ?? `${index + 1}:unexpected`,
-      ),
+       execution: retailPlan?.execution ?? { required_blocks: [], tool_args: [] },
+       executedBlocks: retailPlan && !retailDynamicPlanInvalid
+         ? (retailPlan.execution as any).required_blocks
+         : [],
+       plan: retailPlan ?? createMarketAiExecutionPlan({
+         tableName: "market_brasil_retail", mode: "retail", question, filtros,
+         execution: { required_blocks: [], tool_args: [] },
+       }),
     });
     if (retailTurn.receipt.charged) {
       const { ok: creditConsumed, credits_remaining, credits_total } = await consumeIaCredit(
@@ -9397,6 +9729,11 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         tool_args: Array<Record<string, unknown>>;
       } = { required_blocks: [], tool_args: [] };
       let globalExecutedBlocks: string[] = [];
+      // A plan exists before any Global coverage/pareto/tool dispatch.  It is
+      // replaced with the exact validated manifest below before that manifest
+      // is executed.
+      let globalPlan: MarketAiExecutionPlan | null = null;
+      let globalDynamicPlanInvalid = false;
       const unsupportedBusinessDimensions = getGlobalUnsupportedBusinessDimensions(question);
       if (unsupportedBusinessDimensions.length > 0) {
         aiAnswer = formatGlobalUnsupportedBusinessDimensions(unsupportedBusinessDimensions);
@@ -9517,6 +9854,17 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         const requiredBlocks = exactToolArgs.map((args, index) =>
           `${index + 1}:${String(args.dimension ?? globalValidatedIntent!.dimension)}:${String(args.rank_by ?? globalValidatedIntent!.rank_by)}`,
         );
+        globalPlan = createMarketAiExecutionPlan({
+          tableName: "market_global",
+          mode: "global",
+          question,
+          filtros,
+          intent: globalValidatedIntent,
+          execution: {
+            required_blocks: requiredBlocks,
+            tool_args: exactToolArgs.map(args => ({ ...args })),
+          },
+        });
         const resultBlocks = await Promise.all(exactToolArgs.map(async (exactArgs, index) => {
           const dimension = String(exactArgs.dimension);
           const result = await dispatchTool(
@@ -9592,11 +9940,34 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             break;
           }
 
+          const proposedCalls = choice.message.tool_calls.map((tc, index) => {
+            const fn = (tc as any).function;
+            return {
+              id: String(tc.id),
+              name: String(fn.name),
+              args: JSON.parse(fn.arguments || "{}") as Record<string, unknown>,
+              block: `${index + 1}:${String(fn.name)}`,
+            };
+          });
+          if (!globalPlan) {
+            globalPlan = createMarketAiExecutionPlan({
+              tableName: "market_global",
+              mode: "global",
+              question,
+              filtros,
+              execution: {
+                required_blocks: proposedCalls.map(call => call.block),
+                tool_args: proposedCalls.map(call => ({ tool: call.name, ...call.args })),
+              },
+            });
+          } else {
+            globalDynamicPlanInvalid = true;
+          }
           usedTools = true;
           const toolResults = await Promise.all(
-            choice.message.tool_calls.map(async tc => {
-              const fn = (tc as any).function;
-              const toolArgs = JSON.parse(fn.arguments || "{}");
+            proposedCalls.map(async call => {
+              const fn = { name: call.name };
+              const toolArgs = call.args;
               const scopedToolArgs = globalTemporalContinuationIntent
                 && ["get_time_series", "get_yoy_comparison", "get_trending", "get_global_time_series"].includes(fn.name)
                 ? mergeValidatedTimeSeriesScope(toolArgs, globalTemporalContinuationIntent, "market_global")
@@ -9609,7 +9980,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
               }
               const result = await dispatchTool(fn.name, scopedToolArgs, "market_global", filtros, question);
               if (isToolDataResult(result)) toolReturnedData = true;
-              return { role: "tool" as const, tool_call_id: tc.id, content: result };
+              return { role: "tool" as const, tool_call_id: call.id, content: result };
             })
           );
           groundedToolResults.push(...toolResults.map(result => result.content));
@@ -9682,8 +10053,14 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         globalExecutedBlocks,
         groundedToolResults,
       ),
-      execution: globalExecutionManifest,
-      executedBlocks: globalExecutedBlocks,
+       execution: globalPlan?.execution ?? { required_blocks: [], tool_args: [] },
+       executedBlocks: globalPlan && !globalDynamicPlanInvalid
+         ? (globalPlan.execution as any).required_blocks
+         : [],
+       plan: globalPlan ?? createMarketAiExecutionPlan({
+         tableName: "market_global", mode: "global", question, filtros,
+         execution: { required_blocks: [], tool_args: [] },
+       }),
     });
     if (globalTurn.receipt.charged) {
       const { ok: creditConsumed, credits_remaining, credits_total } = await consumeIaCredit(
@@ -9746,6 +10123,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     let confirmedMarketIntent = false;
     let confirmedPlanHash: string | null = null;
     let confirmedTurnId: string | null = null;
+    let confirmedExecutionManifest: ReturnType<typeof buildValidatedIntentExecutionManifest> | null = null;
     let pendingIntentForRevision: ValidatedRankingIntent | null = null;
 
     const confirmationAction = getMarketIntentConfirmationAction(persistedQuestion);
@@ -9802,6 +10180,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       confirmedMarketIntent = true;
       confirmedPlanHash = pendingConfirmation.plan_hash;
       confirmedTurnId = pendingConfirmation.turn_id;
+      confirmedExecutionManifest = pendingConfirmation.execution ?? null;
     } else if (pendingConfirmation && confirmationAction === "revise") {
       const msg = userLang === "es"
         ? "Claro. Dime qué quieres agregar, quitar o corregir. No se descontó ningún crédito."
@@ -10428,23 +10807,40 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         ) {
           const confirmation = formatMarketIntentConfirmation(validatedRankingIntent, userLang);
           finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+          const pendingTemporalYears = isGlobalEvolutionQuestion(question)
+            ? resolveBrasilImportsEvolutionYearArgs(question, validatedRankingIntent)
+            : null;
+          const pendingTemporalPlan = pendingTemporalYears
+            && pendingTemporalYears.ano_inicio != null
+            && pendingTemporalYears.ano_fim != null
+            ? materializeValidatedTemporalPlan({
+              intent: validatedRankingIntent,
+              question,
+              dimensions: getTemporalContinuationDimensions(validatedRankingIntent),
+              yearStart: pendingTemporalYears.ano_inicio,
+              yearEnd: pendingTemporalYears.ano_fim,
+              metricMode: inferPublicAggregateEvolutionMetric(question),
+            })
+            : null;
           const pendingPlan = createMarketAiExecutionPlan({
             tableName,
             mode: "standard",
             question,
             filtros,
-            intent: validatedRankingIntent,
-            execution: buildValidatedIntentExecutionManifest(validatedRankingIntent, tableName, question),
+            intent: pendingTemporalPlan?.effectiveIntent ?? validatedRankingIntent,
+            execution: pendingTemporalPlan?.manifest
+              ?? buildValidatedIntentExecutionManifest(validatedRankingIntent, tableName, question),
           });
           await savePendingMarketIntentConfirmation(finalSessionId, userId, {
             kind: "market_intent_confirmation",
             question,
             table_name: tableName,
-            intent: validatedRankingIntent,
+            intent: pendingTemporalPlan?.effectiveIntent ?? validatedRankingIntent,
             plan_version: pendingPlan.version,
             plan_hash: pendingPlan.plan_hash,
             turn_id: randomUUID(),
             created_at: new Date().toISOString(),
+            ...(pendingTemporalPlan ? { execution: pendingTemporalPlan.manifest } : {}),
           });
           await saveMessages(finalSessionId, persistedQuestion, confirmation.answer);
           res.json({
@@ -10467,6 +10863,19 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       return;
     }
 
+    // Materialize a plan before the first source-table probe below. It is
+    // refined to the validated execution manifest before any paid tool call.
+    let standardPreDispatchPlan = createMarketAiExecutionPlan({
+      tableName,
+      mode: "standard",
+      question: confirmedMarketIntent ? question : persistedQuestion,
+      filtros,
+      intent: validatedRankingIntent,
+      execution: confirmedExecutionManifest ?? {
+        required_blocks: [],
+        tool_args: [],
+      },
+    });
     // Guarda 2: empty state check
     // Usa a MESMA semântica das RPCs (ILIKE parcial, case-insensitive) para não
     // declarar "não encontrei" quando a diferença é só maiúscula/acentuação/formato.
@@ -10548,6 +10957,21 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       )
       ? previousValidatedIntent
       : null;
+    const plannedIntent = exactIntent ?? temporalContinuationIntent;
+    if (plannedIntent) {
+      standardPreDispatchPlan = createMarketAiExecutionPlan({
+        tableName,
+        mode: "standard",
+        question: confirmedMarketIntent ? question : persistedQuestion,
+        filtros,
+        intent: plannedIntent,
+        execution: buildValidatedIntentExecutionManifest(
+          plannedIntent,
+          tableName,
+          confirmedMarketIntent ? question : persistedQuestion,
+        ),
+      });
+    }
     const temporalTargetDimension = temporalContinuationIntent
       ? ["doc", "regiao", "pais_origem", "descricao_ncm", "tipo", "uva", "segmento", "formato_garrafa"]
         .find(dimension => temporalContinuationIntent.filters.some(filter => filter.dim === dimension))
@@ -10567,6 +10991,21 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         typeof priorScopeQuestion === "string" ? priorScopeQuestion : "",
       )
       : temporalContinuationIntent;
+    const finalPlannedIntent = exactIntent ?? temporalExecutionIntent;
+    if (finalPlannedIntent) {
+      standardPreDispatchPlan = createMarketAiExecutionPlan({
+        tableName,
+        mode: "standard",
+        question: confirmedMarketIntent ? question : persistedQuestion,
+        filtros,
+        intent: finalPlannedIntent,
+        execution: buildValidatedIntentExecutionManifest(
+          finalPlannedIntent,
+          tableName,
+          confirmedMarketIntent ? question : persistedQuestion,
+        ),
+      });
+    }
     let absoluteMetricsAllowedByQuery = Boolean(
       (exactIntent?.dimensions ?? (exactIntent ? [exactIntent.dimension] : []))
         .some(canDisplayAbsoluteMetricsForDimension),
@@ -10660,6 +11099,26 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       && isBrasilImportsAveragePriceAnnualSeriesQuestion(question);
     const isBrasilImportsNamedBusinessDetailEvolution =
       isBrasilImportsNamedBusinessDetailEvolutionIntent(tableName, exactIntent, question);
+    const materializeTemporalPlanBeforeDispatch = (
+      effectiveIntent: ValidatedRankingIntent,
+      manifest: ReturnType<typeof buildValidatedIntentExecutionManifest>,
+    ): void => {
+      standardPreDispatchPlan = createMarketAiExecutionPlan({
+        tableName,
+        mode: "standard",
+        question: confirmedMarketIntent ? question : persistedQuestion,
+        filtros,
+        intent: effectiveIntent,
+        execution: confirmedExecutionManifest ?? manifest,
+      });
+      if (confirmedMarketIntent && confirmedPlanHash !== standardPreDispatchPlan.plan_hash) {
+        res.status(409).json({
+          error: "A pesquisa confirmada divergiu do plano aprovado. Nenhum dado foi consultado.",
+          code: "MARKET_AI_CONFIRMATION_PLAN_MISMATCH",
+        });
+        throw new Error("confirmed temporal execution plan mismatch");
+      }
+    };
     if (positionLookupHandled) {
       // The deterministic position lookup above already produced the answer.
     } else if (isBrasilImportsAveragePriceSeries) {
@@ -10776,6 +11235,13 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         yearStart: requestedYears[0],
         yearEnd: requestedYears[requestedYears.length - 1],
         metricMode: "both",
+        materialized: materializeValidatedTemporalPlan({
+          intent: exactIntent, question, dimensions,
+          yearStart: requestedYears[0], yearEnd: requestedYears[requestedYears.length - 1],
+          metricMode: "both",
+        }),
+        confirmedExecutionManifest,
+        beforeDispatch: materializeTemporalPlanBeforeDispatch,
       });
       const dimensionResults = temporalMatrix.dimensionResults;
       usedTools = true;
@@ -10824,6 +11290,12 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         yearStart: years.start,
         yearEnd: years.end,
         metricMode: "share",
+        materialized: materializeValidatedTemporalPlan({
+          intent: exactIntent, question, dimensions,
+          yearStart: years.start, yearEnd: years.end, metricMode: "share",
+        }),
+        confirmedExecutionManifest,
+        beforeDispatch: materializeTemporalPlanBeforeDispatch,
       });
       const dimensionResults = temporalMatrix.dimensionResults;
       usedTools = true;
@@ -10860,6 +11332,15 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         yearStart: Number(continuationArgs.ano_inicio ?? 2024),
         yearEnd: Number(continuationArgs.ano_fim ?? 2026),
         metricMode: asksExactMarketMetrics ? "both" : "share",
+        materialized: materializeValidatedTemporalPlan({
+          intent: temporalExecutionIntent ?? temporalContinuationIntent,
+          question, dimensions: temporalDimensions,
+          yearStart: Number(continuationArgs.ano_inicio ?? 2024),
+          yearEnd: Number(continuationArgs.ano_fim ?? 2026),
+          metricMode: asksExactMarketMetrics ? "both" : "share",
+        }),
+        confirmedExecutionManifest,
+        beforeDispatch: materializeTemporalPlanBeforeDispatch,
       });
       const dimensionResults = temporalMatrix.dimensionResults;
       usedTools = true;
@@ -10934,6 +11415,20 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             : "share",
         ])),
         compact: temporalDimensions.length >= 5,
+        materialized: materializeValidatedTemporalPlan({
+          intent: exactIntent, question, dimensions: temporalDimensions,
+          yearStart: requestedYears.ano_inicio ?? 2024,
+          yearEnd: requestedYears.ano_fim ?? 2026,
+          metricMode: requestedMetric,
+          metricModeByDimension: Object.fromEntries(temporalDimensions.map(dimension => [
+            dimension,
+            canDisplayAbsoluteMetricsForScope(dimension, exactIntent.filters)
+              ? requestedMetric : "share",
+          ])),
+          compact: temporalDimensions.length >= 5,
+        }),
+        confirmedExecutionManifest,
+        beforeDispatch: materializeTemporalPlanBeforeDispatch,
       });
       const dimensionResults = temporalMatrix.dimensionResults;
       usedTools = true;
@@ -11256,7 +11751,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       question: paidTurnQuestion,
       filtros,
       intent: paidTurnIntent,
-      execution: standardExecutionManifest,
+       execution: standardPreDispatchPlan.execution,
       answer: aiAnswer,
       usedTools,
       toolReturnedData,
@@ -11285,7 +11780,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       ],
       turnId: confirmedTurnId ?? undefined,
       confirmationPlanHash: confirmedPlanHash,
+       confirmationRequired: confirmedMarketIntent || Boolean(pendingIntentForRevision),
       executedBlocks: standardExecutedBlocks,
+       plan: standardPreDispatchPlan,
     });
     if (positionLookupHandled || isFreeContextCorrection) {
       standardTurn.receipt.charged = false;
@@ -11321,6 +11818,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
 
   } catch (err) {
     logger.error({ err }, "market-ai/chat error");
+    if (res.headersSent) return;
     res.status(500).json({ error: "Erro interno no chat IA" });
   }
 });
