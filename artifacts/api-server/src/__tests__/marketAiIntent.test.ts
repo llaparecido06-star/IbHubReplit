@@ -479,6 +479,77 @@ describe("Brasil Importação current-turn scope invariants", () => {
   });
 });
 
+describe("Brasil Importação direct public category totals", () => {
+  it("keeps Espumantes as a filter instead of ranking every NCM", () => {
+    const intent = inferBrasilImportsNcmRankingIntent(
+      "Evolução do Mercado para a categoria Espumantes considerando Volume C9L e Valor FOB nos últimos 3 anos",
+    );
+    expect(intent).toMatchObject({
+      dimension: "descricao_ncm",
+      filters: [{ dim: "descricao_ncm", val: "ESPUMANTES" }],
+      metric: "both",
+      single_value: true,
+      ano_inicio: 2024,
+      ano_fim: 2026,
+    });
+  });
+
+  it("builds a direct aggregate for a category value/volume question", () => {
+    const intent = inferBrasilImportsSingleGeographyMetricIntent(
+      "Qual foi o valor FOB e o volume de Espumantes em 2025?",
+    );
+    expect(intent).toMatchObject({
+      single_value: true,
+      metric: "both",
+      filters: [{ dim: "descricao_ncm", val: "ESPUMANTES" }],
+      ano: 2025,
+    });
+  });
+
+  it("uses the physical plural NCM value without a year", () => {
+    expect(inferBrasilImportsSingleGeographyMetricIntent(
+      "Qual foi o valor e o volume de espumantes?",
+    )).toMatchObject({
+      single_value: true,
+      metric: "both",
+      filters: [{ dim: "descricao_ncm", val: "ESPUMANTES" }],
+      follow_up: false,
+      clear_filters: true,
+    });
+  });
+
+  it("inherits the validated Espumantes filter on a metric-only follow-up", () => {
+    expect(inferBrasilImportsSingleGeographyMetricIntent(
+      "Qual foi o valor e o volume importado?",
+      {
+        action: "ranking",
+        dimension: "descricao_ncm",
+        filters: [{ dim: "descricao_ncm", val: "ESPUMANTES" }],
+        rank_by: "value",
+        top_n: 15,
+      },
+    )).toMatchObject({
+      single_value: true,
+      metric: "both",
+      filters: [{ dim: "descricao_ncm", val: "ESPUMANTES" }],
+      follow_up: true,
+      clear_filters: false,
+      clear_period: false,
+    });
+  });
+
+  it("preserves Italy and requests both annual metrics for generic growth", () => {
+    expect(inferBrasilImportsSingleGeographyMetricIntent(
+      "crescimento dos ultimos anos da Italia",
+    )).toMatchObject({
+      dimension: "pais_origem",
+      filters: [{ dim: "pais_origem", val: "ITALIA" }],
+      single_value: true,
+      metric: "both",
+    });
+  });
+});
+
 describe("Brasil Importação label substring intent", () => {
   it("keeps Gran Reserva as a required part of every ranked label", () => {
     const raw = inferBrasilImportsLabelContainsRankingIntent(

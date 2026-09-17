@@ -22,12 +22,15 @@ import {
   getBrasilImportsRollingMonths,
   inferBrasilImportsPositionEntity,
   getMarketIntentConfirmationAction,
+  requiresRevisedMarketIntentConfirmation,
   requiresMarketIntentConfirmation,
   isBrasilImportsCompositeBrandRequest,
   buildBrasilImportsCompositePlan,
   allRequiredMarketBlocksHaveData,
   resolveCompositeAnnualMonthCutoff,
   selectGroundedMarketAnswer,
+  buildRetailResultTitle,
+  enforceRetailSkuVolumeOrder,
 } from "../routes/marketAi.js";
 
 describe("Global absolute metric formatting", () => {
@@ -182,6 +185,55 @@ describe("Market AI conversational confirmation", () => {
       ano_inicio: 2025,
       ano_fim: 2026,
     }, "Compare a marca, os rankings da Espanha e de Rioja e os distribuidores")).toBe(true);
+  });
+
+  it("requires a new confirmation after Alterar pesquisa edits", () => {
+    expect(requiresRevisedMarketIntentConfirmation({
+      action: "ranking",
+      dimension: "produtor",
+      filters: [{ dim: "descricao_ncm", val: "ESPUMANTES" }],
+      rank_by: "value",
+      top_n: 15,
+    })).toBe(true);
+    expect(requiresRevisedMarketIntentConfirmation(null)).toBe(false);
+  });
+});
+
+describe("Retail contextual result titles", () => {
+  it.each([
+    ["Todos", {}, "todos"],
+    ["Importados", { nac_imp: "Importado" }, "importados"],
+    ["Nacionais", { nac_imp: "Nacional" }, "nacionais"],
+  ])("labels the independent %s scope", (_label, args, scope) => {
+    const title = buildRetailResultTitle({
+      ...args,
+      group_by: "marca",
+      preco_min: 20,
+      preco_max: 30,
+      categoria: "VINHO",
+      rank_by: "value",
+    });
+    expect(title).toContain("R$ 20,00–R$ 30,00");
+    expect(title).toContain(scope);
+    expect(title).toContain("categoria: VINHO");
+    expect(title).toContain("marcas");
+    expect(title).toContain("valor");
+  });
+
+  it("uses a natural open-ended title for até R$ 50", () => {
+    const title = buildRetailResultTitle({
+      group_by: "marca",
+      preco_max: 50,
+      rank_by: "value",
+    });
+    expect(title).toContain("até R$ 50,00");
+    expect(title).not.toContain("R$ 0,00");
+  });
+
+  it("keeps generic vinhos mais vendidos on value ordering", () => {
+    const args: Record<string, unknown> = {};
+    enforceRetailSkuVolumeOrder(args, "Quais são os vinhos mais vendidos?");
+    expect(args.order_by).toBe("value_desc");
   });
 });
 

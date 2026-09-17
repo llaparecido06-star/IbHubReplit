@@ -439,7 +439,7 @@ export function requiresExactAbsoluteMetrics(args: { metric?: unknown; growth?: 
 /** Public regional evolution questions are executable exact-total series, not confidential entity lookups. */
 export function isBrasilImportsPublicAggregateEvolutionQuestion(question: string): boolean {
   const normalized = question.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  return (/\b(?:regiao|doc)\b/.test(normalized)
+  return (/\b(?:regiao|doc|italia|franca|portugal|espanha|alemanha|espumantes?|champanhas?|categoria\s+ncm)\b/.test(normalized)
       || /\b(?:evolucao|crescimento|variacao|tendencia)\s+(?:do|de)\s+mercado\b/.test(normalized))
     && /\b(?:evolucao|evoluiu|crescimento|cresceu|crescer|tendencia|variacao|ano\s+a\s+ano)\b/.test(normalized);
 }
@@ -946,8 +946,9 @@ export function inferBrasilImportsCountryMetricIntent(
 ): RawMarketQueryIntent | null {
   const normalized = stripAccents(question).toLowerCase();
   const asksEvolution = /\b(?:evolu[cç][aã]o|evoluiu|crescimento|cresceu|varia[cç][aã]o|tend[eê]ncia|entre\s+20\d{2}|20\d{2}\s*[x×-]\s*20\d{2})\b/i.test(question);
+  const asksDirectMetric = /\b(?:qual(?: foi| é)?|quanto)\b[\s\S]{0,80}\b(?:valor|fob|volume|c9l|quantidade)\b/i.test(question);
   const asksAveragePrice = /\b(?:pre[cç]o\s+m[eé]dio|m[eé]dia\s+de\s+pre[cç]o|usd\s*\/?\s*c9l|us\$\s*\/?\s*c9l)\b/i.test(question);
-  if (!asksEvolution && !asksAveragePrice) return null;
+  if (!asksEvolution && !asksAveragePrice && !asksDirectMetric) return null;
 
   const withCountry = attachExplicitBrasilImportsCountryFilter({
     action: "ranking",
@@ -972,10 +973,13 @@ export function inferBrasilImportsCountryMetricIntent(
     ano_inicio: years.length > 1 ? years[0] : asksEvolution ? 2024 : undefined,
     ano_fim: years.length > 1 ? years[years.length - 1] : asksEvolution ? 2026 : undefined,
     comparison_years: years.length > 1 ? years : undefined,
-    rank_metrics: asksValue && asksVolume ? ["value", "volume"] : undefined,
-    single_value: asksAveragePrice && !asksEvolution,
+    rank_metrics: asksValue && asksVolume || (asksEvolution && !asksValue && !asksVolume)
+      ? ["value", "volume"] : undefined,
+    // Country evolution remains one public aggregate across several periods.
+    // This also prevents the country filter from being rejected as circular.
+    single_value: asksAveragePrice || asksDirectMetric || asksEvolution,
     metric: asksEvolution
-      ? asksValue && asksVolume
+      ? asksValue && asksVolume || (!asksValue && !asksVolume)
         ? "both"
         : asksVolume
           ? "volume"
@@ -3072,7 +3076,7 @@ export function enforceRetailSkuVolumeOrder(
     toolArgs.descricao || toolArgs.codigo_barra || toolArgs.marca
     || toolArgs.order_by === "value_desc" || toolArgs.order_by === "volume_desc"
   )
-    || /\b(?:sku|ean|r[oó]tulos?|produtos?|c[oó]digo\s+de\s+barras|detalh(?:ar|e|amento))\b/i.test(question ?? "");
+    || /\b(?:sku|ean|r[oó]tulos?|produtos?|vinhos?|c[oó]digo\s+de\s+barras|detalh(?:ar|e|amento))\b/i.test(question ?? "");
   const wantsMostExpensive = /\b(?:mais\s+caros?|ordene?\s+(?:por\s+)?pre[cç]o\s+(?:decrescente|maior))\b/i.test(question ?? "");
   const wantsCheapest = /\b(?:mais\s+baratos?|ordene?\s+(?:por\s+)?pre[cç]o\s+(?:crescente|menor))\b/i.test(question ?? "");
   const wantsVolume = /\b(?:volume|garrafas?|unidades?|quantidade)\b/i.test(question ?? "");
@@ -6135,6 +6139,31 @@ export function aggregateRetailRowsByEan(
   });
 }
 
+export function buildRetailResultTitle(args: any, kind: "products" | "ranking" = "ranking"): string {
+  const range = args.preco_min != null || args.preco_max != null
+    ? args.preco_min != null && args.preco_max != null
+      ? ` · R$ ${Number(args.preco_min).toFixed(2).replace(".", ",")}–R$ ${Number(args.preco_max).toFixed(2).replace(".", ",")}`
+      : args.preco_max != null
+        ? ` · até R$ ${Number(args.preco_max).toFixed(2).replace(".", ",")}`
+        : ` · a partir de R$ ${Number(args.preco_min).toFixed(2).replace(".", ",")}`
+    : "";
+  const origin = args.nac_imp === "Importado" ? " · importados"
+    : args.nac_imp === "Nacional" ? " · nacionais" : " · todos";
+  const category = args.categoria ? ` · categoria: ${String(args.categoria).toUpperCase()}` : "";
+  const dimension: Record<string, string> = {
+    marca: "marcas", fabricante: "fabricantes", categoria: "categorias",
+    tipo: "tipos", pais_origem: "países de origem", nac_imp: "origem",
+    segmento: "segmentos", tam_garrafa: "tamanhos de garrafa", fino_mesa: "classificações",
+  };
+  const subject = kind === "products"
+    ? "Produtos/rótulos de vinhos"
+    : `Ranking retail por ${dimension[args.group_by] ?? args.group_by ?? "marcas"}`;
+  const metric = args.order_by === "volume_desc" || args.rank_by === "volume" ? "volume"
+    : args.order_by === "preco_asc" ? "preço crescente"
+      : args.order_by === "preco_desc" ? "preço decrescente" : "valor";
+  return `**${subject}${range}${origin}${category} — ordenados por ${metric}**`;
+}
+
 async function queryRetailProducts(args: any): Promise<string> {
   const limit = Math.min(args.limit ?? 20, 50);
   // A product/SKU detail can match several EANs. Faturamento is the default
@@ -6252,7 +6281,7 @@ async function queryRetailProducts(args: any): Promise<string> {
     : orderBy === "volume_desc" ? " (maior volume primeiro)"
     : orderBy === "preco_asc" ? " (mais baratos primeiro)"
       : orderBy === "preco_desc" ? " (mais caros primeiro)" : "";
-  return `**Produtos encontrados (${rows.length})${orderNote}:**\n${lines.join("\n")}`;
+  return `${buildRetailResultTitle(args, "products")} (${rows.length})${orderNote}:\n${lines.join("\n")}`;
 }
 
 async function queryRetailBrandPriceStats(args: any): Promise<string> {
@@ -6478,11 +6507,10 @@ async function queryRetailStats(args: any): Promise<string> {
     .slice(0, args.top_n ?? 15);
   if (sorted2.length === 0) return emptyResultMsg();
 
-  const orderLabel2 = args.rank_by === "volume" ? "volume" : "valor";
   const rows2 = sorted2.map((r, i) =>
     `${i + 1}. ${formatEntity(r.name)} — preço médio R$ ${r.precoMedio.toFixed(2)} | ${r.shareReceita.toFixed(1)}% valor | ${r.shareVolume.toFixed(1)}% vol`
   );
-  return `**Ranking retail por ${groupBy} (ordenado por ${orderLabel2}):**\n` +
+  return `${buildRetailResultTitle({ ...args, group_by: groupBy, rank_by: args.rank_by }, "ranking")}:\n` +
     `**Denominadores: faturamento dos registros elegíveis do recorte para % valor; garrafas dos registros elegíveis do recorte para % vol. Registros sem preço/volume válido e entidades genéricas não entram na base.**\n` +
     rows2.join("\n");
 }
@@ -7995,6 +8023,13 @@ export function requiresMarketIntentConfirmation(
     || Boolean(intent.rolling_months)
     || (asksComparison && (intent.ano_inicio != null || intent.ano_fim != null))
     || (intent.filters.length >= 2 && asksMultipleOutputs);
+}
+
+/** Any plan changed after the user entered revision mode must be re-approved. */
+export function requiresRevisedMarketIntentConfirmation(
+  pendingIntent: ValidatedRankingIntent | null | undefined,
+): boolean {
+  return Boolean(pendingIntent);
 }
 
 export interface BrasilImportsCompositePlan {
@@ -10016,6 +10051,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           !confirmedMarketIntent
           && (
             requiresMarketIntentConfirmation(validatedRankingIntent, question)
+            // A free-form reply after “Alterar pesquisa” is an edit, never
+            // authorization to execute the previous paid plan.
+            || requiresRevisedMarketIntentConfirmation(pendingIntentForRevision)
             || explicitIntentConstraintConflicts.length > 0
           )
         ) {
@@ -11278,7 +11316,7 @@ router.get("/market-ai/admin/sessions/:id", async (req: Request, res: Response):
         .eq("session_id", req.params.id)
         .order("created_at", { ascending: true }),
       supabaseAdmin
-        .from("ai_search_credits")
+        .from("ai_ia_credits")
         .select("credits_remaining, credits_total")
         .eq("user_id", (session as any).user_id)
         .maybeSingle(),
