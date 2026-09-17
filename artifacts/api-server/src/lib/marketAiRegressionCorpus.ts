@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { createHash, verify as verifySignature, createPublicKey } from "node:crypto";
+import type { RawMarketQueryIntent } from "./marketAiIntent.js";
 
 export const MARKET_AI_REGRESSION_CORPUS_VERSION = 1 as const;
 export const MARKET_AI_HISTORICAL_INTERACTION_COUNT = 759 as const;
@@ -19,18 +20,28 @@ export interface MarketAiExpectedPlan {
 export interface MarketAiRegressionCase {
   id: string;
   question: string;
+  context?: Array<{ role: "user" | "assistant"; text: string }>;
+  base_selectors?: Record<string, unknown>;
   sanitization: { sanitized: true; removed_fields: string[] };
+  raw_interpreter_output?: RawMarketQueryIntent | null;
   expected: {
-    plan: MarketAiExpectedPlan;
-    confirmation_required: boolean;
-    charge: { charged: boolean; credit_delta: number; exactly_once: boolean };
-    answer: { usable: boolean; min_length?: number };
+    status?: "reviewed" | "clarification" | "control" | "no_valid_query" | "unreviewed";
+    plan: MarketAiExpectedPlan | null;
+    confirmation_required: boolean | null;
+    charge: { charged: boolean; credit_delta: number; exactly_once: boolean } | null;
+    answer: { usable: boolean; min_length?: number } | null;
   };
 }
 
 export interface MarketAiRegressionCorpus {
   version: typeof MARKET_AI_REGRESSION_CORPUS_VERSION;
   expected_count: number;
+  source?: {
+    selected_count: number;
+    source_role: "user";
+    newest_created_at: string;
+    oldest_created_at: string;
+  };
   provenance: {
     source_type: "historical_export";
     sanitized: true;
@@ -43,11 +54,11 @@ export interface MarketAiRegressionCorpus {
 export interface MarketAiReviewManifest {
   schema_revision: string;
   corpus_sha256: string;
-  review_method: "independent_gold_review";
+  review_method: "independent_gold_review" | "independent_adjudication";
   reviewed_at: string;
   reviewer_key_id: string;
   signature: string;
-  cases: Array<{ id: string; expectation_sha256: string }>;
+  cases: Array<{ id: string; expectation_sha256: string; raw_interpreter_output_sha256?: string }>;
 }
 
 export interface MarketAiRegressionExecution {
@@ -60,14 +71,22 @@ export interface MarketAiRegressionExecution {
 }
 
 const FORBIDDEN_KEYS = /^(?:raw[_-]?(?:message|content)|user|session|conversation|message|auth|access|refresh|api|customer|person|full|address|street|cep|zip|postal|phone|mobile)[_-]?(?:id|token|key|secret|email|name|number)?$/i;
-const SENSITIVE_STRING = /(?:[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:\+?\d(?:[\s().-]\d){7,})\b|\b(?:\d{1,3}\.){3}\d{1,3}\b|\b[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\b|\beyJ[a-zA-Z0-9_-]{10,}\.[a-zA-Z0-9_-]{10,}\.[a-zA-Z0-9_-]{10,}\b|\b(?:sk|rk|pk)[-_][a-zA-Z0-9_-]{12,}\b|\b(?:cpf|cnpj)\s*[:#-]?\s*\d[\d./ -]{8,}\d|\b\d{3}\.\d{3}\.\d{3}-\d{2}\b|\b\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}\b|(?:customer|person|full)\s+(?:name|nome)|(?:nome\s+(?:completo|da\s+pessoa))|\b(?:meu\s+nome\s+[ée]|cliente|usu[aá]rio|consumidor|pessoa)\s*[:=-]?\s*[A-ZÁÀÂÃÉÈÊÍÏÓÔÕÖÚÇ][\p{L}'-]+(?:\s+[A-ZÁÀÂÃÉÈÊÍÏÓÔÕÖÚÇ][\p{L}'-]+)+|\b(?:rua|avenida|av\.?|alameda|travessa|estrada|rodovia|praça)\s+[\p{L}0-9][\p{L}0-9 .'-]{2,}\s*,?\s*\d+\b|\bCEP\s*[:=-]?\s*\d{5}-?\d{3}\b)/iu;
+const SENSITIVE_STRING = /(?:[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:\+?\d(?:[\s().-]\d){7,})\b|\b(?:\d{1,3}\.){3}\d{1,3}\b|\b[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\b|\beyJ[a-zA-Z0-9_-]{10,}\.[a-zA-Z0-9_-]{10,}\.[a-zA-Z0-9_-]{10,}\b|\b(?:sk|rk|pk)[-_][a-zA-Z0-9_-]{12,}\b|\b(?:cpf|cnpj)\s*[:#-]?\s*\d[\d./ -]{8,}\d|\b\d{3}\.\d{3}\.\d{3}-\d{2}\b|\b\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}\b|(?:customer|person|full)\s+(?:name|nome)|(?:nome\s+(?:completo|da\s+pessoa))|\b(?:user|session|message|conversation)[_-]?id\s*[:=]|\b(?:meu\s+nome\s+[ée]|cliente|usu[aá]rio|consumidor|pessoa)\s*[:=-]?\s*[A-ZÁÀÂÃÉÈÊÍÏÓÔÕÖÚÇ][\p{L}'-]+(?:\s+[A-ZÁÀÂÃÉÈÊÍÏÓÔÕÖÚÇ][\p{L}'-]+)+|\b(?:rua|avenida|av\.?|alameda|travessa|estrada|rodovia|praça)\s+[\p{L}0-9][\p{L}0-9 .'-]{2,}\s*,?\s*\d+\b|\bCEP\s*[:=-]?\s*\d{5}-?\d{3}\b)/iu;
 const DIMENSION_RE = /^[a-z][a-z0-9_]{1,63}$/;
-const ROOT_KEYS = new Set(["version", "expected_count", "provenance", "cases"]);
-const CASE_KEYS = new Set(["id", "question", "sanitization", "expected"]);
-const EXPECTED_KEYS = new Set(["plan", "confirmation_required", "charge", "answer"]);
+const ROOT_KEYS = new Set(["version", "expected_count", "source", "provenance", "cases"]);
+const CASE_KEYS = new Set(["id", "question", "context", "base_selectors", "sanitization", "raw_interpreter_output", "expected"]);
+const EXPECTED_KEYS = new Set(["status", "plan", "confirmation_required", "charge", "answer"]);
 const PLAN_KEYS = new Set(["table_name", "mode", "dimensions", "filters", "metrics", "period", "required_blocks"]);
 const PROVENANCE_KEYS = new Set(["source_type", "sanitized", "schema_revision", "no_person_user_ids"]);
 const MANIFEST_KEYS = new Set(["schema_revision", "corpus_sha256", "review_method", "reviewed_at", "reviewer_key_id", "signature", "cases"]);
+const RAW_INTENT_KEYS = new Set([
+  "action", "dimension", "dimensions", "filters", "or_filters", "rank_by", "rank_metrics",
+  "ano", "ano_inicio", "ano_fim", "mes", "mes_fim", "top_n", "confidence", "ambiguities",
+  "unsupported_filters", "clarification", "follow_up", "clear_filters", "clear_period",
+  "remove_filter_dimensions", "preco_min_usd", "preco_max_usd", "single_value", "metric",
+  "direct_answer", "country_scope", "country_scope_label", "comparison_years", "rolling_months",
+  "missing_fields",
+]);
 const PERIOD_KEYS = new Set(["ano", "ano_inicio", "ano_fim", "mes", "mes_fim", "rolling_months", "comparison_years"]);
 const EAN_TOKEN = /\b(?:\d{8}|\d{12,14})\b/g;
 
@@ -115,7 +134,12 @@ export function expectationSha256(expected: MarketAiRegressionCase["expected"]):
   return sha256(normalizedExpectation(expected));
 }
 
+export function rawInterpreterOutputSha256(raw: unknown): string {
+  return sha256(raw ?? null);
+}
+
 function normalizedExpectation(expected: MarketAiRegressionCase["expected"]): unknown {
+  if (expected.plan === null) return expected;
   return {
     ...expected,
     plan: {
@@ -131,7 +155,7 @@ function scanForbiddenKeys(value: unknown, path: string): void {
   if (typeof value === "string" && SENSITIVE_STRING.test(value)) {
     fail(path, "sensitive identifier/token pattern is not allowed");
   }
-  if (typeof value === "string") {
+  if (typeof value === "string" && !path.endsWith(".id")) {
     for (const token of value.match(EAN_TOKEN) ?? []) {
       if (!validEan(token)) fail(path, "invalid raw numeric identifier is not allowed");
     }
@@ -147,9 +171,10 @@ function scanForbiddenKeys(value: unknown, path: string): void {
   }
 }
 
-function stringArray(value: unknown, path: string): string[] {
-  if (!Array.isArray(value) || value.length === 0 || value.some(item => typeof item !== "string" || !item.trim())) {
-    fail(path, "expected a non-empty string array");
+function stringArray(value: unknown, path: string, allowEmpty = false): string[] {
+  if (!Array.isArray(value) || (!allowEmpty && value.length === 0)
+    || value.some(item => typeof item !== "string" || !item.trim())) {
+    fail(path, allowEmpty ? "expected a string array" : "expected a non-empty string array");
   }
   return value as string[];
 }
@@ -160,6 +185,47 @@ function validateCase(raw: unknown, index: number): MarketAiRegressionCase {
   assertKeys(raw, CASE_KEYS, path);
   if (typeof raw.id !== "string" || !/^[a-z0-9][a-z0-9._-]{2,127}$/i.test(raw.id)) fail(`${path}.id`, "stable case ID is required");
   if (typeof raw.question !== "string" || raw.question.trim().length < 3) fail(`${path}.question`, "sanitized question is required");
+  if (raw.context != null) {
+    if (!Array.isArray(raw.context) || raw.context.length > 4) fail(`${path}.context`, "up to four sanitized context turns are required");
+    for (const [contextIndex, turn] of raw.context.entries()) {
+      if (!isRecord(turn) || (turn.role !== "user" && turn.role !== "assistant") || typeof turn.text !== "string" || !turn.text.trim()) {
+        fail(`${path}.context[${contextIndex}]`, "role and sanitized text are required");
+      }
+      assertKeys(turn, new Set(["role", "text"]), `${path}.context[${contextIndex}]`);
+    }
+  }
+  if (raw.base_selectors != null && !isRecord(raw.base_selectors)) fail(`${path}.base_selectors`, "sanitized selector object required");
+  if (raw.raw_interpreter_output != null && !isRecord(raw.raw_interpreter_output)) {
+    fail(`${path}.raw_interpreter_output`, "raw interpreter output must be an object or null");
+  }
+  if (isRecord(raw.raw_interpreter_output)) {
+    assertKeys(raw.raw_interpreter_output, RAW_INTENT_KEYS, `${path}.raw_interpreter_output`);
+    const intent = raw.raw_interpreter_output;
+    if (intent.action != null && !["ranking", "other", "clarify"].includes(String(intent.action))) fail(`${path}.raw_interpreter_output.action`, "invalid action");
+    for (const key of ["dimension", "clarification", "country_scope_label"]) {
+      if (intent[key] != null && typeof intent[key] !== "string") fail(`${path}.raw_interpreter_output.${key}`, "string required");
+    }
+    for (const key of ["dimensions", "ambiguities", "unsupported_filters", "remove_filter_dimensions", "missing_fields"]) {
+      if (intent[key] != null && (!Array.isArray(intent[key]) || (intent[key] as unknown[]).some(item => typeof item !== "string"))) {
+        fail(`${path}.raw_interpreter_output.${key}`, "string array required");
+      }
+    }
+    for (const key of ["filters", "or_filters"]) {
+      if (intent[key] != null && (!Array.isArray(intent[key]) || (intent[key] as unknown[]).some(item =>
+        !isRecord(item) || typeof item.dim !== "string" || typeof item.val !== "string"
+        || (item.op != null && item.op !== "contains")))) {
+        fail(`${path}.raw_interpreter_output.${key}`, "filter objects required");
+      }
+    }
+    if (intent.comparison_years != null && (!Array.isArray(intent.comparison_years)
+      || (intent.comparison_years as unknown[]).some(year => !Number.isInteger(year)))) {
+      fail(`${path}.raw_interpreter_output.comparison_years`, "integer array required");
+    }
+    if (intent.country_scope != null && (!Array.isArray(intent.country_scope)
+      || (intent.country_scope as unknown[]).some(country => typeof country !== "string"))) {
+      fail(`${path}.raw_interpreter_output.country_scope`, "string array required");
+    }
+  }
   if (!isRecord(raw.sanitization) || raw.sanitization.sanitized !== true || !Array.isArray(raw.sanitization.removed_fields)) {
     fail(`${path}.sanitization`, "case sanitization metadata is required");
   }
@@ -170,12 +236,37 @@ function validateCase(raw: unknown, index: number): MarketAiRegressionCase {
   if (!isRecord(raw.expected)) fail(`${path}.expected`, "expected contract is required");
   const expected = raw.expected;
   assertKeys(expected, EXPECTED_KEYS, `${path}.expected`);
+  if (expected.status != null && !["reviewed", "clarification", "control", "no_valid_query", "unreviewed"].includes(String(expected.status))) {
+    fail(`${path}.expected.status`, "invalid expectation status");
+  }
+  if (expected.plan === null) {
+    if (expected.confirmation_required !== null || expected.charge !== null || expected.answer !== null) {
+      fail(`${path}.expected`, "null plans require null confirmation, charge and answer expectations");
+    }
+    return {
+      id: raw.id,
+      question: raw.question.trim(),
+      ...(raw.context ? { context: raw.context as MarketAiRegressionCase["context"] } : {}),
+      ...(raw.base_selectors ? { base_selectors: raw.base_selectors as Record<string, unknown> } : {}),
+      sanitization: { sanitized: true, removed_fields: raw.sanitization.removed_fields as string[] },
+      ...(raw.raw_interpreter_output !== undefined
+        ? { raw_interpreter_output: raw.raw_interpreter_output as RawMarketQueryIntent | null }
+        : {}),
+      expected: {
+        status: (expected.status as MarketAiRegressionCase["expected"]["status"]) ?? "unreviewed",
+        plan: null,
+        confirmation_required: null,
+        charge: null,
+        answer: null,
+      },
+    };
+  }
   if (!isRecord(expected.plan)) fail(`${path}.expected.plan`, "immutable plan expectation is required");
   const plan = expected.plan;
   assertKeys(plan, PLAN_KEYS, `${path}.expected.plan`);
   if (typeof plan.table_name !== "string" || !plan.table_name.trim()) fail(`${path}.expected.plan.table_name`, "required");
   if (typeof plan.mode !== "string" || !plan.mode.trim()) fail(`${path}.expected.plan.mode`, "required");
-  const dimensions = stringArray(plan.dimensions, `${path}.expected.plan.dimensions`);
+  const dimensions = stringArray(plan.dimensions, `${path}.expected.plan.dimensions`, true);
   if (dimensions.some(dim => !DIMENSION_RE.test(dim))) fail(`${path}.expected.plan.dimensions`, "invalid dimension");
   if (!Array.isArray(plan.filters) || plan.filters.some(filter =>
     !isRecord(filter) || typeof filter.dim !== "string" || !DIMENSION_RE.test(filter.dim)
@@ -199,6 +290,10 @@ function validateCase(raw: unknown, index: number): MarketAiRegressionCase {
     }
   }
   const requiredBlocks = stringArray(plan.required_blocks, `${path}.expected.plan.required_blocks`);
+  if (dimensions.length === 0
+    && requiredBlocks.some(block => !["totals", "timeseries", "comparison"].includes(block))) {
+    fail(`${path}.expected.plan.dimensions`, "ranking and entity detail plans require a dimension");
+  }
   if (typeof expected.confirmation_required !== "boolean") fail(`${path}.expected.confirmation_required`, "boolean required");
   if (!isRecord(expected.charge)) fail(`${path}.expected.charge`, "required");
   assertKeys(expected.charge, new Set(["charged", "credit_delta", "exactly_once"]), `${path}.expected.charge`);
@@ -222,8 +317,14 @@ function validateCase(raw: unknown, index: number): MarketAiRegressionCase {
   return {
     id: raw.id,
     question: raw.question.trim(),
+    ...(raw.context ? { context: raw.context as MarketAiRegressionCase["context"] } : {}),
+    ...(raw.base_selectors ? { base_selectors: raw.base_selectors as Record<string, unknown> } : {}),
     sanitization: { sanitized: true, removed_fields: raw.sanitization.removed_fields as string[] },
+    ...(raw.raw_interpreter_output !== undefined
+      ? { raw_interpreter_output: raw.raw_interpreter_output as RawMarketQueryIntent }
+      : {}),
     expected: {
+      status: "reviewed",
       plan: {
         table_name: plan.table_name,
         mode: plan.mode,
@@ -244,6 +345,16 @@ export function validateMarketAiRegressionCorpus(raw: unknown): MarketAiRegressi
   scanForbiddenKeys(raw, "$");
   if (!isRecord(raw)) fail("$", "expected a corpus object");
   assertKeys(raw, ROOT_KEYS, "$");
+  if (raw.source != null) {
+    if (!isRecord(raw.source)) fail("$.source", "source metadata object required");
+    assertKeys(raw.source, new Set(["selected_count", "source_role", "newest_created_at", "oldest_created_at"]), "$.source");
+    if (typeof raw.source.selected_count !== "number" || !Number.isInteger(raw.source.selected_count) || raw.source.selected_count < 0
+      || raw.source.source_role !== "user"
+      || typeof raw.source.newest_created_at !== "string"
+      || typeof raw.source.oldest_created_at !== "string") {
+      fail("$.source", "selected count, user role and timestamps are required");
+    }
+  }
   if (raw.version !== MARKET_AI_REGRESSION_CORPUS_VERSION) fail("$.version", `expected ${MARKET_AI_REGRESSION_CORPUS_VERSION}`);
   if (!isRecord(raw.provenance)
     || raw.provenance.source_type !== "historical_export"
@@ -264,12 +375,14 @@ export function validateMarketAiRegressionCorpus(raw: unknown): MarketAiRegressi
     ids.add(parsed.id);
     return parsed;
   });
-  return {
+  const normalized = {
     version: MARKET_AI_REGRESSION_CORPUS_VERSION,
     expected_count: raw.expected_count,
     provenance: raw.provenance as MarketAiRegressionCorpus["provenance"],
     cases,
   };
+  if (raw.source !== undefined) (normalized as MarketAiRegressionCorpus).source = raw.source as MarketAiRegressionCorpus["source"];
+  return normalized as MarketAiRegressionCorpus;
 }
 
 export function validateMarketAiHistoricalRegressionCorpus(
@@ -293,6 +406,7 @@ export function validateMarketAiReviewManifest(
   if (!isRecord(manifest)) fail("$.review_manifest", "detached review manifest is required");
   assertKeys(manifest, MANIFEST_KEYS, "$.review_manifest");
   if (manifest.review_method !== "independent_gold_review"
+    && manifest.review_method !== "independent_adjudication"
     || typeof manifest.schema_revision !== "string"
     || typeof manifest.reviewed_at !== "string"
     || typeof manifest.reviewer_key_id !== "string"
@@ -315,10 +429,13 @@ export function validateMarketAiReviewManifest(
   const seen = new Set<string>();
   for (const [index, item] of manifest.cases.entries()) {
     if (!isRecord(item)) fail(`$.review_manifest.cases[${index}]`, "case digest must be an object");
-    assertKeys(item, new Set(["id", "expectation_sha256"]), `$.review_manifest.cases[${index}]`);
+     assertKeys(item, new Set(["id", "expectation_sha256", "raw_interpreter_output_sha256"]), `$.review_manifest.cases[${index}]`);
     if (typeof item.id !== "string" || typeof item.expectation_sha256 !== "string"
       || !/^[a-f0-9]{64}$/.test(item.expectation_sha256)
-      || seen.has(item.id) || expected.get(item.id) !== item.expectation_sha256) {
+       || seen.has(item.id) || expected.get(item.id) !== item.expectation_sha256
+       || (item.raw_interpreter_output_sha256 != null
+         && (typeof item.raw_interpreter_output_sha256 !== "string" || !/^[a-f0-9]{64}$/.test(item.raw_interpreter_output_sha256)
+           || item.raw_interpreter_output_sha256 !== rawInterpreterOutputSha256(corpus.cases.find(item2 => item2.id === item.id)?.raw_interpreter_output)))) {
       fail(`$.review_manifest.cases[${index}]`, "case expectation digest mismatch");
     }
     seen.add(item.id);
@@ -349,6 +466,13 @@ export function validateMarketAiRegressionExecution(
 ): string[] {
   const errors: string[] = [];
   const expected = regressionCase.expected;
+  if (expected.plan === null || expected.confirmation_required === null || expected.charge === null || expected.answer === null) {
+    if (execution.confirmation_required === true || execution.charged === true || (execution.credit_delta ?? 0) !== 0
+      || (execution.charge_count ?? 0) !== 0 || Object.keys(execution.plan ?? {}).length > 0) {
+      errors.push("null plan must not execute or charge");
+    }
+    return errors;
+  }
   const plan = execution.plan;
   if (plan.table_name !== expected.plan.table_name || plan.mode !== expected.plan.mode) errors.push("plan identity mismatch");
   if (!sameUnordered(plan.dimensions, expected.plan.dimensions)) errors.push("dimensions mismatch");

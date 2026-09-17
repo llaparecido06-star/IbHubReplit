@@ -63,14 +63,15 @@ describe("Market AI Stage 4 regression corpus", () => {
     const cases = Array.from({ length: 759 }, (_, index) => validCase(`signed-${String(index + 1).padStart(3, "0")}`));
     const signedCorpus = corpus(cases);
     const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+    const normalizedCases = validateMarketAiRegressionCorpus(signedCorpus).cases;
     const manifest = {
       schema_revision: "stage4-v1",
-      corpus_sha256: corpusSha256(signedCorpus as any),
+      corpus_sha256: corpusSha256(validateMarketAiRegressionCorpus(signedCorpus) as any),
       review_method: "independent_gold_review" as const,
       reviewed_at: "2026-01-01T00:00:00Z",
       reviewer_key_id: "test-reviewer",
       signature: "",
-      cases: cases.map(item => ({ id: item.id, expectation_sha256: expectationSha256(item.expected) })),
+      cases: normalizedCases.map(item => ({ id: item.id, expectation_sha256: expectationSha256(item.expected) })),
     };
     manifest.signature = sign(null, Buffer.from(canonicalReviewPayload(manifest)), privateKey).toString("base64");
     expect(validateMarketAiHistoricalRegressionCorpus(signedCorpus, manifest, {
@@ -87,14 +88,15 @@ describe("Market AI Stage 4 regression corpus", () => {
     const cases = Array.from({ length: 759 }, (_, index) => validCase(`cli-${String(index + 1).padStart(3, "0")}`));
     const signedCorpus = corpus(cases);
     const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+    const normalizedCases = validateMarketAiRegressionCorpus(signedCorpus).cases;
     const manifest = {
       schema_revision: "stage4-v1",
-      corpus_sha256: corpusSha256(signedCorpus as any),
+      corpus_sha256: corpusSha256(validateMarketAiRegressionCorpus(signedCorpus) as any),
       review_method: "independent_gold_review" as const,
       reviewed_at: "2026-01-01T00:00:00Z",
       reviewer_key_id: "cli-reviewer",
       signature: "",
-      cases: cases.map(item => ({ id: item.id, expectation_sha256: expectationSha256(item.expected) })),
+      cases: normalizedCases.map(item => ({ id: item.id, expectation_sha256: expectationSha256(item.expected) })),
     };
     manifest.signature = sign(null, Buffer.from(canonicalReviewPayload(manifest)), privateKey).toString("base64");
     const directory = await mkdtemp(join(tmpdir(), "market-ai-corpus-"));
@@ -214,10 +216,43 @@ describe("Market AI Stage 4 regression corpus", () => {
     })).toEqual([]);
   });
 
+  it("accepts an explicitly null plan for an unreviewed control/clarification case", () => {
+    const input = {
+      ...corpus(),
+      cases: [{
+        id: "clarification-001",
+        question: "Qual período você quer consultar?",
+        context: [
+          { role: "user" as const, text: "Quero comparar importações" },
+          { role: "assistant" as const, text: "Qual período você quer consultar?" },
+        ],
+        base_selectors: { pais: "Brasil", direcao: "importacao", produtos: ["VINHOS"] },
+        sanitization: { sanitized: true as const, removed_fields: [] },
+        expected: {
+          status: "clarification" as const,
+          plan: null,
+          confirmation_required: null,
+          charge: null,
+          answer: null,
+        },
+      }],
+    };
+    expect(validateMarketAiRegressionCorpus(input).cases[0].expected.plan).toBeNull();
+    expect(validateMarketAiRegressionExecution(validateMarketAiRegressionCorpus(input).cases[0], {} as any))
+      .toEqual([]);
+  });
+
+  it("rejects context identity and raw database identifiers", () => {
+    expect(() => validateMarketAiRegressionCorpus({
+      ...corpus(),
+      cases: [{ ...validCase(), context: [{ role: "user", text: "session_id=abc" }] }],
+    })).toThrow("sensitive identifier/token");
+  });
+
   it.each([
     ["duplicate IDs", corpus([validCase(), validCase()]), "duplicate case ID"],
     ["count mismatch", { ...corpus(), expected_count: 759 }, "count mismatch"],
-    ["malformed plan", { ...corpus(), cases: [{ ...validCase(), expected: { ...validCase().expected, plan: { ...validCase().expected.plan, dimensions: [] } } }] }, "non-empty string array"],
+    ["malformed plan", { ...corpus(), cases: [{ ...validCase(), expected: { ...validCase().expected, plan: { ...validCase().expected.plan, dimensions: [] } } }] }, "ranking and entity detail plans require a dimension"],
     ["forbidden identity", { ...corpus(), cases: [{ ...validCase(), session_id: "must-not-ship" }] }, "raw identity/auth"],
   ])("rejects %s clearly", (_label, input, message) => {
     expect(() => validateMarketAiRegressionCorpus(input)).toThrow(message);
@@ -232,6 +267,68 @@ describe("Market AI Stage 4 regression corpus", () => {
     });
     expect(loaded.expected_count).toBe(1);
     expect(loaded.cases[0].id).toBe("case-001");
+  });
+
+  it("runs the reviewer dry-run pipeline without making model calls", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "market-ai-review-dry-"));
+    const input = join(directory, "unreviewed.json");
+    const outputDir = join(directory, "out");
+    const checkpoint = join(directory, "checkpoint.json");
+    const cases = Array.from({ length: 759 }, (_, index) => ({
+      id: `dry-${String(index + 1).padStart(3, "0")}`,
+      question: "texto de controle sanitizado",
+      sanitization: { sanitized: true, removed_fields: [] },
+      expected: { status: "unreviewed", plan: null, confirmation_required: null, charge: null, answer: null },
+    }));
+    await writeFile(input, JSON.stringify({
+      version: 1, expected_count: 759, source: {
+        selected_count: 759, source_role: "user",
+        newest_created_at: "2026-09-17T00:00:00Z", oldest_created_at: "2026-09-02T00:00:00Z",
+      }, provenance: corpus().provenance, cases,
+    }));
+    const script = join(process.cwd(), "scripts/review-market-ai-regression-corpus.mjs");
+    await execFileAsync("node", [
+      "--experimental-strip-types", script, "--input", input, "--output-dir", outputDir,
+      "--checkpoint", checkpoint, "--dry-run", "--quiet",
+    ]);
+    const reviewed = JSON.parse(await readFile(join(outputDir, "market-ai-regression-corpus.reviewed.json"), "utf8"));
+    expect(reviewed.expected_count).toBe(759);
+    expect(reviewed.cases.every((item: any) => item.expected.status === "no_valid_query")).toBe(true);
+    expect(await readFile(join(outputDir, "market-ai-regression-reviewer.pub"), "utf8")).toContain("PUBLIC KEY");
+    const checkpointData = JSON.parse(await readFile(checkpoint, "utf8"));
+    expect(Object.keys(checkpointData.raw)).toHaveLength(759);
+  });
+
+  it("imports signed JSON while preserving source metadata and its digest", async () => {
+    const cases = Array.from({ length: 759 }, (_, index) => validCase(`source-${String(index + 1).padStart(3, "0")}`));
+    const signedCorpus = { ...corpus(cases), source: {
+      selected_count: 759, source_role: "user" as const,
+      newest_created_at: "2026-09-17T18:31:10.719066Z", oldest_created_at: "2026-09-02T16:08:00.535033Z",
+    } };
+    const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+    const normalizedCases = validateMarketAiRegressionCorpus(signedCorpus).cases;
+    const manifest = {
+      schema_revision: "stage4-v1", corpus_sha256: corpusSha256(validateMarketAiRegressionCorpus(signedCorpus) as any),
+      review_method: "independent_gold_review" as const, reviewed_at: "2026-01-01T00:00:00Z",
+      reviewer_key_id: "source-reviewer", signature: "",
+      cases: normalizedCases.map(item => ({ id: item.id, expectation_sha256: expectationSha256(item.expected) })),
+    };
+    manifest.signature = sign(null, Buffer.from(canonicalReviewPayload(manifest)), privateKey).toString("base64");
+    const directory = await mkdtemp(join(tmpdir(), "market-ai-source-"));
+    const input = join(directory, "corpus.json");
+    const output = join(directory, "normalized.json");
+    const manifestPath = join(directory, "manifest.json");
+    const publicKeyPath = join(directory, "reviewer.pub");
+    await writeFile(input, JSON.stringify(signedCorpus));
+    await writeFile(manifestPath, JSON.stringify(manifest));
+    await writeFile(publicKeyPath, publicKey.export({ type: "spki", format: "pem" }));
+    await execFileAsync("node", [
+      "--experimental-strip-types", join(process.cwd(), "scripts/import-market-ai-regression-corpus.mjs"),
+      input, output, "--review-manifest", manifestPath, "--review-public-key-file", publicKeyPath,
+    ]);
+    const normalized = JSON.parse(await readFile(output, "utf8"));
+    expect(normalized.source).toEqual(signedCorpus.source);
+    expect(corpusSha256(normalized)).toBe(manifest.corpus_sha256);
   });
 
   it("reports structural execution regressions without comparing prose", () => {

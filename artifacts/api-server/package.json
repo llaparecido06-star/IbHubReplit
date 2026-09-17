@@ -9,6 +9,9 @@
     "start": "node --enable-source-maps ./dist/index.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
+    "market-ai:extract-759": "node --experimental-strip-types ./scripts/extract-market-ai-759.mjs",
+    "market-ai:review-corpus": "node --experimental-strip-types ./scripts/review-market-ai-regression-corpus.mjs",
+    "market-ai:adjudicate-corpus": "node --experimental-strip-types ./scripts/adjudicate-market-ai-regression-corpus.mjs",
     "market-ai:import-corpus": "node --experimental-strip-types ./scripts/import-market-ai-regression-corpus.mjs",
     "test:market-migrations": "bash ./scripts/verify-market-ai-migrations.sh"
   },

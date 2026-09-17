@@ -25,12 +25,13 @@ if (!input) {
 }
 const text = await readFile(input, "utf8");
 let cases;
+let parsedJson;
 try {
   cases = extname(input).toLowerCase() === ".jsonl"
     ? text.split(/\r?\n/).filter(Boolean).map((line, index) => {
       try { return JSON.parse(line); } catch { throw new Error(`line ${index + 1}: invalid JSON`); }
     })
-    : JSON.parse(text).cases;
+    : (parsedJson = JSON.parse(text)).cases;
 } catch (error) {
   console.error(`Cannot read sanitized Market AI corpus: ${error instanceof Error ? error.message : error}`);
   process.exit(1);
@@ -39,7 +40,7 @@ if (!Array.isArray(cases)) {
   console.error("Corpus must contain a cases array or JSONL records");
   process.exit(1);
 }
-const source = extname(input).toLowerCase() === ".jsonl" ? explicitJsonlProvenance : JSON.parse(text).provenance;
+const provenance = extname(input).toLowerCase() === ".jsonl" ? explicitJsonlProvenance : parsedJson.provenance;
 if (!manifestPath) throw new Error("A detached --review-manifest is required; the importer never generates or blesses review manifests");
 if (!keyPath) throw new Error("A detached --review-public-key-file is required; private keys are never accepted");
 const reviewManifest = JSON.parse(await readFile(manifestPath, "utf8"));
@@ -47,7 +48,8 @@ const publicKey = await readFile(keyPath, "utf8");
 const corpus = validateMarketAiHistoricalRegressionCorpus({
   version: 1,
   expected_count: cases.length,
-  provenance: source,
+  ...(parsedJson?.source ? { source: parsedJson.source } : {}),
+  provenance,
   cases,
 }, reviewManifest, new Map([[reviewManifest.reviewer_key_id, publicKey]]));
 await writeFile(output, `${JSON.stringify(corpus, null, 2)}\n`, "utf8");
