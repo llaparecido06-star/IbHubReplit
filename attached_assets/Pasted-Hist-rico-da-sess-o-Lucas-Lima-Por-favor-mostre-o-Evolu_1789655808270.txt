@@ -1,0 +1,557 @@
+Histórico da sessão
+Lucas Lima · Por favor, mostre o Evolução do Mercado para a categoria Espumantes considera…
+✕
+Usuário
+Lucas Lima
+E-mail
+lucasla925@gmail.com
+Plano ativo
+Executivo
+Créditos gastos
+2
+Créditos restantes
+82 de 150
+Base
+Brasil
+Direção
+Importação
+Atualizada
+17/09/2026, 09:53
+Lucas Lima · 17/09/2026, 09:48
+Por favor, mostre o Evolução do Mercado para a categoria Espumantes considerando Volume C9L e Valor FOB no período: Últimos 3 anos.
+IA de Mercado · 17/09/2026, 09:48
+Confira sua pesquisa antes de consultar os dados
+
+- Período: 2024–2026
+
+- Dimensões: descricao_ncm
+
+- Limite: Top 15
+
+- Métricas: valor FOB e volume C9L; preço médio US$/C9L quando disponível
+
+Ainda não consultei os dados nem descontei créditos. Esse entendimento está correto?
+
+Lucas Lima · 17/09/2026, 09:48
+Confirmar e consultar — 1 crédito
+IA de Mercado · 17/09/2026, 09:48
+🔎 Entendimento validado: evolução anual de valor FOB e volume C9L, com .
+
+## descricao_ncm
+
+### Participação por valor FOB
+
+Evolução anual por descricao_ncm — Top 15 (2024–2026):
+
+Share calculado sobre o faturamento total (valor FOB) de cada ano dentro do recorte confirmado.
+
+2024 (preço médio geral: US$ 29.3/C9L):
+
+• Valor FOB: US$ 518M
+
+• Volume: 18M C9L
+
+• VINHOS: 92.1% share, preço médio US$ 28.5/C9L
+
+• ESPUMANTES: 4.0% share, preço médio US$ 29.2/C9L
+
+• CHAMPANHA: 3.4% share, preço médio US$ 312.3/C9L
+
+• VINHOS > 2 LITROS: 0.5% share, preço médio US$ 15.3/C9L
+
+2025 (preço médio geral: US$ 30.0/C9L):
+
+• Valor FOB: US$ 551M
+
+• Volume: 18M C9L
+
+• VINHOS: 92.6% share, preço médio US$ 29.3/C9L
+
+• ESPUMANTES: 3.9% share, preço médio US$ 30.6/C9L
+
+• CHAMPANHA: 3.0% share, preço médio US$ 304.0/C9L
+
+• VINHOS > 2 LITROS: 0.5% share, preço médio US$ 15.7/C9L
+
+2026 (até Jun; parcial) (preço médio geral: US$ 30.8/C9L):
+
+• Valor FOB: US$ 272M
+
+• Volume: 8.8M C9L
+
+• VINHOS: 93.7% share, preço médio US$ 29.9/C9L
+
+• CHAMPANHA: 3.4% share, preço médio US$ 300.8/C9L
+
+• ESPUMANTES: 2.5% share, preço médio US$ 32.1/C9L
+
+• VINHOS > 2 LITROS: 0.4% share, preço médio US$ 13.8/C9L
+
+Base comparável para 2025 × 2026 (mesmos meses):
+
+2025 (até Jun; parcial) (preço médio geral: US$ 29.5/C9L):
+
+• Valor FOB: US$ 239M
+
+• Volume: 8.1M C9L
+
+• VINHOS: 92.7% share, preço médio US$ 28.6/C9L
+
+• CHAMPANHA: 3.9% share, preço médio US$ 312.6/C9L
+
+• ESPUMANTES: 2.9% share, preço médio US$ 29.4/C9L
+
+• VINHOS > 2 LITROS: 0.5% share, preço médio US$ 13.0/C9L
+
+2026 (até Jun; parcial) (preço médio geral: US$ 30.8/C9L):
+
+• Valor FOB: US$ 272M
+
+• Volume: 8.8M C9L
+
+• VINHOS: 93.7% share, preço médio US$ 29.9/C9L
+
+• CHAMPANHA: 3.4% share, preço médio US$ 300.8/C9L
+
+• ESPUMANTES: 2.5% share, preço médio US$ 32.1/C9L
+
+• VINHOS > 2 LITROS: 0.4% share, preço médio US$ 13.8/C9L
+
+Variação anual do mercado:
+
+• 2025 vs. 2024: valor FOB +6.3%; volume C9L +3.7%
+
+• 2026 vs. 2025 (jan–Jun): valor FOB +13.9%; volume C9L +9.0%
+
+Maiores mudanças de participação entre descricao_ncm:
+
+• 2025 vs. 2024: ganhos: VINHOS +0.5 p.p.; perdas: CHAMPANHA -0.4 p.p., ESPUMANTES -0.1 p.p.
+
+• 2026 vs. 2025 (jan–Jun): ganhos: VINHOS +1.0 p.p.; perdas: CHAMPANHA -0.5 p.p., ESPUMANTES -0.4 p.p., VINHOS > 2 LITROS -0.1 p.p.
+
+Detalhamento por descricao_ncm — share e preço:
+
+• 2025 vs. 2024:
+
+• VINHOS: share 92.6% do valor FOB (+0.5 p.p.); volume +3.8%; preço médio +2.8%.
+
+• ESPUMANTES: share 3.9% do valor FOB (-0.1 p.p.); volume +1.0%; preço médio +4.8%.
+
+• CHAMPANHA: share 3.0% do valor FOB (-0.4 p.p.); volume -3.7%; preço médio -2.7%.
+
+• VINHOS > 2 LITROS: share 0.5% do valor FOB (+0.0 p.p.); volume +3.0%; preço médio +2.6%.
+
+• 2026 vs. 2025 (jan–Jun):
+
+• VINHOS: share 93.7% do valor FOB (+1.0 p.p.); volume +10.0%; preço médio +4.5%.
+
+• CHAMPANHA: share 3.4% do valor FOB (-0.5 p.p.); volume +5.0%; preço médio -3.8%.
+
+• ESPUMANTES: share 2.5% do valor FOB (-0.4 p.p.); volume -8.9%; preço médio +9.2%.
+
+• VINHOS > 2 LITROS: share 0.4% do valor FOB (-0.1 p.p.); volume -25.4%; preço médio +6.2%.
+
+### Participação por volume C9L
+
+Evolução anual por descricao_ncm — Top 15 (2024–2026):
+
+Share calculado sobre o volume total (C9L) de cada ano dentro do recorte confirmado.
+
+2024 (preço médio geral: US$ 29.3/C9L):
+
+• Valor FOB: US$ 518M
+
+• Volume: 18M C9L
+
+• VINHOS: 94.8% share, preço médio US$ 28.5/C9L
+
+• ESPUMANTES: 4.0% share, preço médio US$ 29.2/C9L
+
+• VINHOS > 2 LITROS: 0.9% share, preço médio US$ 15.3/C9L
+
+• CHAMPANHA: 0.3% share, preço médio US$ 312.3/C9L
+
+2025 (preço médio geral: US$ 30.0/C9L):
+
+• Valor FOB: US$ 551M
+
+• Volume: 18M C9L
+
+• VINHOS: 94.9% share, preço médio US$ 29.3/C9L
+
+• ESPUMANTES: 3.9% share, preço médio US$ 30.6/C9L
+
+• VINHOS > 2 LITROS: 0.9% share, preço médio US$ 15.7/C9L
+
+• CHAMPANHA: 0.3% share, preço médio US$ 304.0/C9L
+
+2026 (até Jun; parcial) (preço médio geral: US$ 30.8/C9L):
+
+• Valor FOB: US$ 272M
+
+• Volume: 8.8M C9L
+
+• VINHOS: 96.4% share, preço médio US$ 29.9/C9L
+
+• ESPUMANTES: 2.4% share, preço médio US$ 32.1/C9L
+
+• VINHOS > 2 LITROS: 0.8% share, preço médio US$ 13.8/C9L
+
+• CHAMPANHA: 0.4% share, preço médio US$ 300.8/C9L
+
+Base comparável para 2025 × 2026 (mesmos meses):
+
+2025 (até Jun; parcial) (preço médio geral: US$ 29.5/C9L):
+
+• Valor FOB: US$ 239M
+
+• Volume: 8.1M C9L
+
+• VINHOS: 95.6% share, preço médio US$ 28.6/C9L
+
+• ESPUMANTES: 2.9% share, preço médio US$ 29.4/C9L
+
+• VINHOS > 2 LITROS: 1.2% share, preço médio US$ 13.0/C9L
+
+• CHAMPANHA: 0.4% share, preço médio US$ 312.6/C9L
+
+2026 (até Jun; parcial) (preço médio geral: US$ 30.8/C9L):
+
+• Valor FOB: US$ 272M
+
+• Volume: 8.8M C9L
+
+• VINHOS: 96.4% share, preço médio US$ 29.9/C9L
+
+• ESPUMANTES: 2.4% share, preço médio US$ 32.1/C9L
+
+• VINHOS > 2 LITROS: 0.8% share, preço médio US$ 13.8/C9L
+
+• CHAMPANHA: 0.4% share, preço médio US$ 300.8/C9L
+
+Variação anual do mercado:
+
+• 2025 vs. 2024: valor FOB +6.3%; volume C9L +3.7%
+
+• 2026 vs. 2025 (jan–Jun): valor FOB +13.9%; volume C9L +9.0%
+
+Maiores mudanças de participação entre descricao_ncm:
+
+• 2025 vs. 2024: ganhos: VINHOS +0.1 p.p.; perdas: ESPUMANTES -0.1 p.p.
+
+• 2026 vs. 2025 (jan–Jun): ganhos: VINHOS +0.8 p.p.; perdas: ESPUMANTES -0.5 p.p., VINHOS > 2 LITROS -0.4 p.p.
+
+Detalhamento por descricao_ncm — share e preço:
+
+• 2025 vs. 2024:
+
+• VINHOS: share 94.9% do volume (+0.1 p.p.); volume +3.8%; preço médio +2.8%.
+
+• ESPUMANTES: share 3.9% do volume (-0.1 p.p.); volume +1.0%; preço médio +4.8%.
+
+• VINHOS > 2 LITROS: share 0.9% do volume (+0.0 p.p.); volume +3.0%; preço médio +2.6%.
+
+• CHAMPANHA: share 0.3% do volume (+0.0 p.p.); volume -3.7%; preço médio -2.7%.
+
+• 2026 vs. 2025 (jan–Jun):
+
+• VINHOS: share 96.4% do volume (+0.8 p.p.); volume +10.0%; preço médio +4.5%.
+
+• ESPUMANTES: share 2.4% do volume (-0.5 p.p.); volume -8.9%; preço médio +9.2%.
+
+• VINHOS > 2 LITROS: share 0.8% do volume (-0.4 p.p.); volume -25.4%; preço médio +6.2%.
+
+• CHAMPANHA: share 0.4% do volume (+0.0 p.p.); volume +5.0%; preço médio -3.8%.
+
+Lucas Lima · 17/09/2026, 09:51
+Quais são os principais produtores neste mesmo recorte?
+IA de Mercado · 17/09/2026, 09:51
+Confira sua pesquisa antes de consultar os dados
+
+- Período: 2024–2026
+
+- Dimensões: produtor
+
+- Limite: Top 15
+
+- Métricas: participação no valor FOB (%) e participação no volume C9L (%); preço médio US$/C9L quando disponível
+
+Ainda não consultei os dados nem descontei créditos. Esse entendimento está correto?
+
+Lucas Lima · 17/09/2026, 09:52
+Alterar pesquisa
+IA de Mercado · 17/09/2026, 09:52
+Claro. Diga o que deseja adicionar, remover ou corrigir. Nenhum crédito foi descontado.
+
+Lucas Lima · 17/09/2026, 09:52
+NCM Espumante
+IA de Mercado · 17/09/2026, 09:52
+Essa busca mistura o nome procurado com o tipo de informação solicitado. Posso procurar outra informação sobre esse nome?
+
+Lucas Lima · 17/09/2026, 09:52
+Sim
+IA de Mercado · 17/09/2026, 09:52
+Qual tipo de análise você gostaria de realizar sobre o NCM Espumante?
+
+Lucas Lima · 17/09/2026, 09:52
+- Período: 2024–2026
+
+- Dimensões: produtor
+
+- Limite: Top 15
+
+- Métricas: participação no valor FOB (%) e participação no volume C9L (%); preço médio US$/C9L quando disponível
+IA de Mercado · 17/09/2026, 09:52
+Confira sua pesquisa antes de consultar os dados
+
+- produtor: - LIMITE
+
+- Período: 2024–2026
+
+- Dimensões: descricao_ncm
+
+- Limite: Top 15
+
+- Métricas: valor FOB e volume C9L; preço médio US$/C9L quando disponível
+
+Ainda não consultei os dados nem descontei créditos. Esse entendimento está correto?
+
+Lucas Lima · 17/09/2026, 09:52
+Alterar pesquisa
+IA de Mercado · 17/09/2026, 09:52
+Claro. Diga o que deseja adicionar, remover ou corrigir. Nenhum crédito foi descontado.
+
+Lucas Lima · 17/09/2026, 09:53
+Desconsiderar produtor
+IA de Mercado · 17/09/2026, 09:53
+🔎 Entendimento validado: evolução anual de share e preço médio, com descricao_ncm = ESPUMANTE.
+
+## rotulo
+
+### Participação por valor FOB
+
+Evolução anual por rotulo — Top 15 (2024–2026):
+
+Share calculado sobre o faturamento total (valor FOB) de cada ano dentro do recorte confirmado.
+
+2024 (preço médio geral: US$ 29.2/C9L):
+
+• CORDON NEGRO: 6.5% share, preço médio US$ 28.9/C9L
+
+• CARTA NEVADA: 5.4% share, preço médio US$ 27.5/C9L
+
+• MUMM: 4.2% share, preço médio US$ 37.8/C9L
+
+• OMNIUM: 3.0% share, preço médio US$ 23.0/C9L
+
+• U UNDURRAGA: 2.7% share, preço médio US$ 26.0/C9L
+
+• CASTELFINO: 2.2% share, preço médio US$ 29.7/C9L
+
+• PREMIUM ROSE: 2.1% share, preço médio US$ 28.8/C9L
+
+• LA ROCHE: 1.8% share, preço médio US$ 21.3/C9L
+
+• PATA NEGRA: 1.7% share, preço médio US$ 29.2/C9L
+
+• CODORNIU CLASICO: 1.7% share, preço médio US$ 25.3/C9L
+
+• FREIXENET FRENCH ROYAL: 1.7% share, preço médio US$ 28.4/C9L
+
+• NOVECENTO: 1.4% share, preço médio US$ 26.5/C9L
+
+• SANTA CAROLINA ESPUMANTES: 1.4% share, preço médio US$ 20.8/C9L
+
+• FREIXENET GRAN SELECCION: 1.4% share, preço médio US$ 29.1/C9L
+
+• CINZANO: 1.4% share, preço médio US$ 40.3/C9L
+
+2025 (preço médio geral: US$ 30.6/C9L):
+
+• CORDON NEGRO: 11.8% share, preço médio US$ 34.5/C9L
+
+• CARTA NEVADA: 11.0% share, preço médio US$ 32.2/C9L
+
+• MIA MOSCATO: 5.0% share, preço médio US$ 28.1/C9L
+
+• MUMM: 3.3% share, preço médio US$ 38.0/C9L
+
+• PREMIUM: 2.9% share, preço médio US$ 33.0/C9L
+
+• OMNIUM: 2.8% share, preço médio US$ 22.1/C9L
+
+• MUMM CUVEE RESERVA: 2.7% share, preço médio US$ 41.5/C9L
+
+• U UNDURRAGA: 2.5% share, preço médio US$ 26.0/C9L
+
+• CODORNIU CLASICO: 2.0% share, preço médio US$ 30.8/C9L
+
+• CORDERO CON PIEL DE LOBO: 1.7% share, preço médio US$ 41.1/C9L
+
+• LA ROCHE: 1.7% share, preço médio US$ 22.3/C9L
+
+• 075 CARATI: 1.1% share, preço médio US$ 36.7/C9L
+
+• ALUD: 0.9% share, preço médio US$ 13.4/C9L
+
+• CASTELFINO: 0.8% share, preço médio US$ 32.7/C9L
+
+• VEUVE DEVIENNE: 0.8% share, preço médio US$ 30.5/C9L
+
+2026 (até Jun; parcial) (preço médio geral: US$ 32.1/C9L):
+
+• FREIXENET SWEET: 6.8% share, preço médio US$ 28.9/C9L
+
+• OMNIUM: 2.9% share, preço médio US$ 20.1/C9L
+
+• FREIXENET PROSECCO: 2.5% share, preço médio US$ 38.8/C9L
+
+• MUMM CUVEE RESERVA: 2.5% share, preço médio US$ 40.8/C9L
+
+• DECORDI: 2.3% share, preço médio US$ 20.2/C9L
+
+• FREIXENET CORDON NEGRO: 2.3% share, preço médio US$ 35.7/C9L
+
+• FREIXENET CARTA NEVADA PREMIUM: 2.2% share, preço médio US$ 34.6/C9L
+
+• MUMM: 2.1% share, preço médio US$ 40.5/C9L
+
+• U UNDURRAGA: 1.8% share, preço médio US$ 26.5/C9L
+
+• FONTANAFREDDA: 1.5% share, preço médio US$ 62.0/C9L
+
+• FREIXENET: 1.5% share, preço médio US$ 44.5/C9L
+
+• BONAVAL: 1.5% share, preço médio US$ 24.9/C9L
+
+• MICHEL PARTIER: 1.4% share, preço médio US$ 32.6/C9L
+
+• ANNA DE CODORNIU BLANC DE BLANCS: 1.4% share, preço médio US$ 47.9/C9L
+
+• LA ROCHE: 1.4% share, preço médio US$ 23.2/C9L
+
+Maiores mudanças de participação entre rótulos:
+
+• 2025 vs. 2024: ganhos: CARTA NEVADA +5.6 p.p., CORDON NEGRO +5.3 p.p., CODORNIU CLASICO +0.3 p.p.; perdas: CASTELFINO -1.4 p.p., MUMM -0.9 p.p., OMNIUM -0.2 p.p.
+
+• 2026 vs. 2025 (jan–Jun): ganhos: FREIXENET PROSECCO +1.2 p.p.; perdas: MUMM -4.3 p.p., U UNDURRAGA -0.9 p.p., OMNIUM -0.7 p.p.
+
+Qualidade dos dados:
+
+• Os nomes de rótulo reproduzem o cadastro da fonte; variações de grafia não são consolidadas automaticamente.
+
+(⚠️ Recorte filtrado por descricao_ncm="ESPUMANTE" — os share% são relativos a esse recorte, não ao mercado total.)
+
+### Participação por volume C9L
+
+Evolução anual por rotulo — Top 15 (2024–2026):
+
+Share calculado sobre o volume total (C9L) de cada ano dentro do recorte confirmado.
+
+2024 (preço médio geral: US$ 29.2/C9L):
+
+• CORDON NEGRO: 6.5% share, preço médio US$ 28.9/C9L
+
+• CARTA NEVADA: 5.7% share, preço médio US$ 27.5/C9L
+
+• OMNIUM: 3.8% share, preço médio US$ 23.0/C9L
+
+• MUMM: 3.2% share, preço médio US$ 37.8/C9L
+
+• U UNDURRAGA: 3.1% share, preço médio US$ 26.0/C9L
+
+• LA ROCHE: 2.5% share, preço médio US$ 21.3/C9L
+
+• CASTELFINO: 2.2% share, preço médio US$ 29.7/C9L
+
+• PREMIUM ROSE: 2.1% share, preço médio US$ 28.8/C9L
+
+• SANTA CAROLINA ESPUMANTES: 2.0% share, preço médio US$ 20.8/C9L
+
+• CODORNIU CLASICO: 1.9% share, preço médio US$ 25.3/C9L
+
+• FREIXENET FRENCH ROYAL: 1.7% share, preço médio US$ 28.4/C9L
+
+• PATA NEGRA: 1.7% share, preço médio US$ 29.2/C9L
+
+• ALUD: 1.6% share, preço médio US$ 12.9/C9L
+
+• NOVECENTO: 1.6% share, preço médio US$ 26.5/C9L
+
+• DON APARO: 1.5% share, preço médio US$ 22.4/C9L
+
+2025 (preço médio geral: US$ 30.6/C9L):
+
+• CARTA NEVADA: 10.4% share, preço médio US$ 32.2/C9L
+
+• CORDON NEGRO: 10.4% share, preço médio US$ 34.5/C9L
+
+• MIA MOSCATO: 5.4% share, preço médio US$ 28.1/C9L
+
+• OMNIUM: 3.8% share, preço médio US$ 22.1/C9L
+
+• U UNDURRAGA: 2.9% share, preço médio US$ 26.0/C9L
+
+• PREMIUM: 2.7% share, preço médio US$ 33.0/C9L
+
+• MUMM: 2.6% share, preço médio US$ 38.0/C9L
+
+• LA ROCHE: 2.3% share, preço médio US$ 22.3/C9L
+
+• ALUD: 2.0% share, preço médio US$ 13.4/C9L
+
+• MUMM CUVEE RESERVA: 2.0% share, preço médio US$ 41.5/C9L
+
+• CODORNIU CLASICO: 2.0% share, preço médio US$ 30.8/C9L
+
+• CORDERO CON PIEL DE LOBO: 1.3% share, preço médio US$ 41.1/C9L
+
+• FARFALLA: 1.2% share, preço médio US$ 13.9/C9L
+
+• TANGGIER RESERVA: 1.1% share, preço médio US$ 18.3/C9L
+
+• CINZANO TO SPRITZ: 1.1% share, preço médio US$ 17.9/C9L
+
+2026 (até Jun; parcial) (preço médio geral: US$ 32.1/C9L):
+
+• FREIXENET SWEET: 7.5% share, preço médio US$ 28.9/C9L
+
+• OMNIUM: 4.6% share, preço médio US$ 20.1/C9L
+
+• DECORDI: 3.7% share, preço médio US$ 20.2/C9L
+
+• ALUD: 3.1% share, preço médio US$ 14.0/C9L
+
+• U UNDURRAGA: 2.1% share, preço médio US$ 26.5/C9L
+
+• FREIXENET CARTA NEVADA PREMIUM: 2.1% share, preço médio US$ 34.6/C9L
+
+• FREIXENET PROSECCO: 2.1% share, preço médio US$ 38.8/C9L
+
+• FREIXENET CORDON NEGRO: 2.0% share, preço médio US$ 35.7/C9L
+
+• FEDERICO DE ALVEAR: 2.0% share, preço médio US$ 20.8/C9L
+
+• LA ROCHE: 1.9% share, preço médio US$ 23.2/C9L
+
+• MUMM CUVEE RESERVA: 1.9% share, preço médio US$ 40.8/C9L
+
+• BONAVAL: 1.9% share, preço médio US$ 24.9/C9L
+
+• FARFALLA: 1.8% share, preço médio US$ 14.2/C9L
+
+• MUMM: 1.7% share, preço médio US$ 40.5/C9L
+
+• MICHEL PARTIER: 1.4% share, preço médio US$ 32.6/C9L
+
+Maiores mudanças de participação entre rótulos:
+
+• 2025 vs. 2024: ganhos: CARTA NEVADA +4.7 p.p., CORDON NEGRO +3.9 p.p., ALUD +0.4 p.p.; perdas: MUMM -0.6 p.p., U UNDURRAGA -0.2 p.p., LA ROCHE -0.2 p.p.
+
+• 2026 vs. 2025 (jan–Jun): ganhos: ALUD +0.3 p.p., OMNIUM +0.1 p.p.; perdas: MUMM -3.3 p.p., U UNDURRAGA -1.0 p.p., LA ROCHE -0.7 p.p.
+
+Qualidade dos dados:
+
+• Os nomes de rótulo reproduzem o cadastro da fonte; variações de grafia não são consolidadas automaticamente.
+
+(⚠️ Recorte filtrado por descricao_ncm="ESPUMANTE" — os share% são relativos a esse recorte, não ao mercado total.)

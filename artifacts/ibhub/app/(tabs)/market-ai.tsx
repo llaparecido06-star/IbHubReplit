@@ -197,6 +197,221 @@ type MarketBaseOption = {
   icon: string;
 };
 
+type BuilderOption = {
+  label: string;
+  description: string;
+};
+
+type BuilderConfig = {
+  title: string;
+  description: string;
+  categories: BuilderOption[];
+  analyses: BuilderOption[];
+  periods: BuilderOption[];
+  metrics: BuilderOption[];
+  filterPlaceholder: string;
+  limitations?: string;
+};
+
+const builderOption = (label: string, description: string): BuilderOption => ({ label, description });
+
+const TRADE_PERIODS: BuilderOption[] = [
+  builderOption("Últimos 12 meses", "Janela móvel até o último mês disponível."),
+  builderOption("Ano atual (YTD)", "Do início do ano até o último mês disponível."),
+  builderOption("Ano anterior fechado", "Os 12 meses do último ano encerrado."),
+  builderOption("Últimos 3 anos", "Evolução anual dos três anos mais recentes."),
+];
+
+const TRADE_METRICS: BuilderOption[] = [
+  builderOption("Volume C9L", "Participação por caixas equivalentes de 9 litros."),
+  builderOption("Valor FOB", "Participação pelo valor aduaneiro FOB em dólares."),
+  builderOption("Preço médio US$/C9L", "Valor médio por caixa equivalente de 9 litros."),
+];
+
+const IMPORT_CATEGORIES: BuilderOption[] = [
+  builderOption("Total do mercado", "Todas as categorias disponíveis."),
+  builderOption("Vinhos", "Produtos classificados na categoria VINHOS."),
+  builderOption("Espumantes", "Produtos classificados como espumantes."),
+  builderOption("Champagne", "Categoria CHAMPANHA; não aplica região automaticamente."),
+];
+
+function getBuilderConfig(pais: string, direcao: string): BuilderConfig {
+  if (pais === "Brasil" && direcao === "importacao") {
+    return {
+      title: "Brasil / Importação",
+      description: "Origem, produtor, provável distribuidor, rótulo, uva, tipo, região, DOC e faixa de preço.",
+      categories: IMPORT_CATEGORIES,
+      analyses: [
+        builderOption("Ranking de Marcas/Rótulos", "Compara os rótulos líderes por valor ou volume."),
+        builderOption("Ranking de Produtores", "Compara produtores presentes nas importações."),
+        builderOption("Ranking de Importadores", "Compara prováveis distribuidores/importadores."),
+        builderOption("Comparativo de Países de Origem", "Compara origens e market share."),
+        builderOption("Comparativo de Tipos de Vinho", "Compara tipos, uvas, regiões ou DOCs."),
+        builderOption("Segmentação de Preço", "Distribui o mercado por faixa FOB/C9L."),
+        builderOption("Evolução do Mercado", "Acompanha valor, volume e preço médio."),
+      ],
+      periods: TRADE_PERIODS,
+      metrics: TRADE_METRICS,
+      filterPlaceholder: "Ex.: origem Chile, vinho tinto, uva Malbec, região Rioja...",
+    };
+  }
+
+  if (pais === "Brasil" && direcao === "exportacao") {
+    return {
+      title: "Brasil / Exportação",
+      description: "Exportações brasileiras por destino, tipo, estado, porto e faixa de preço.",
+      categories: [
+        builderOption("Total exportado", "Todos os tipos disponíveis."),
+        builderOption("Vinhos", "Tipos classificados como vinho."),
+        builderOption("Espumantes", "Tipos classificados como espumante."),
+      ],
+      analyses: [
+        builderOption("Ranking de Países de Destino", "Compara os mercados de destino."),
+        builderOption("Comparativo de Tipos", "Compara os tipos exportados."),
+        builderOption("Ranking de Estados de Origem", "Compara os estados brasileiros."),
+        builderOption("Segmentação de Preço", "Distribui por faixa de preço."),
+        builderOption("Evolução das Exportações", "Acompanha o desempenho no tempo."),
+      ],
+      periods: TRADE_PERIODS,
+      metrics: TRADE_METRICS,
+      filterPlaceholder: "Ex.: destino Paraguai, estado Rio Grande do Sul, espumantes...",
+      limitations: "Sem nomes de exportadores, importadores, marcas ou rótulos.",
+    };
+  }
+
+  if (pais === "Brasil" && direcao === "retail") {
+    return {
+      title: "Brasil / Preço Retail",
+      description: "Preços e presença no varejo por marca, fabricante, produto, origem, tamanho e segmento.",
+      categories: [
+        builderOption("Total do varejo", "Todos os produtos disponíveis."),
+        builderOption("Vinhos", "Vinhos de mesa e vinhos finos."),
+        builderOption("Espumantes", "Espumantes presentes no varejo."),
+        builderOption("Importados", "Produtos classificados como importados."),
+        builderOption("Nacionais", "Produtos classificados como nacionais."),
+      ],
+      analyses: [
+        builderOption("Ranking de Marcas", "Compara relevância e preço médio das marcas."),
+        builderOption("Ranking de Fabricantes", "Compara fabricantes presentes no varejo."),
+        builderOption("Ranking de Rótulos/SKUs", "Compara produtos e códigos EAN."),
+        builderOption("Comparativo de Países de Origem", "Compara preço e presença por origem."),
+        builderOption("Segmentação de Preço", "Distribui os produtos por faixa retail."),
+        builderOption("Comparativo de Tipos", "Compara categorias, tipos e tamanhos."),
+      ],
+      periods: [
+        builderOption("Período disponível", "Usa a cobertura disponível da categoria."),
+        builderOption("Últimos 12 meses", "Disponível para espumantes."),
+        builderOption("Últimos 24 meses", "Disponível para as demais categorias."),
+      ],
+      metrics: [
+        builderOption("Preço médio retail R$", "Preço médio de aquisição no varejo em reais."),
+        builderOption("Participação em valor", "Market share percentual em valor."),
+        builderOption("Participação em volume", "Market share percentual em garrafas."),
+      ],
+      filterPlaceholder: "Ex.: marca Casillero del Diablo, origem Argentina, garrafa 750 ml...",
+      limitations: "Sem FOB ou C9L. Valores absolutos de faturamento e garrafas não são exibidos.",
+    };
+  }
+
+  if (pais === "Brasil" && direcao === "ideal360") {
+    return {
+      title: "Brasil / IdealBI 360°",
+      description: "Pesquisa qualitativa em relatórios proprietários sobre mercado, shopper e tendências.",
+      categories: [
+        builderOption("Mercado brasileiro", "Visão geral do mercado de vinhos."),
+        builderOption("Categorias de produto", "Categorias analisadas nos relatórios."),
+        builderOption("Perfil do shopper", "Comportamento e perfil do consumidor."),
+        builderOption("Tendências e oportunidades", "Mudanças e oportunidades identificadas."),
+      ],
+      analyses: [
+        builderOption("Resumo do Mercado", "Sintetiza dados e conclusões disponíveis."),
+        builderOption("Principais Destaques", "Lista os achados mais relevantes."),
+        builderOption("Perfil do Shopper", "Detalha hábitos e comportamentos."),
+        builderOption("Tendências", "Identifica movimentos e oportunidades."),
+        builderOption("Comparativo entre Relatórios", "Compara evidências entre períodos."),
+      ],
+      periods: [
+        builderOption("Relatório mais recente", "Prioriza o documento mais novo."),
+        builderOption("Todos os relatórios", "Pesquisa todos os documentos indexados."),
+        builderOption("Ano específico", "Informe o ano no filtro adicional."),
+      ],
+      metrics: [
+        builderOption("Indicadores citados", "Inclui indicadores encontrados nos documentos."),
+        builderOption("Evidências e conclusões", "Inclui evidências e conclusões documentadas."),
+      ],
+      filterPlaceholder: "Ex.: shopper de vinhos brancos, relatório de 2025, espumantes...",
+      limitations: "Base documental: depende do conteúdo dos relatórios, não de colunas estruturadas.",
+    };
+  }
+
+  if (pais === "Global") {
+    const directionLabel = direcao === "exportacao" ? "Exportação" : "Importação";
+    return {
+      title: `Global / ${directionLabel}`,
+      description: "Comércio de vinhos em 63 países, com país-base, parceiros e categorias HTS.",
+      categories: [
+        builderOption("Total do mercado", "Todas as categorias HTS disponíveis."),
+        builderOption("Vinhos", "Categorias HTS de vinhos tranquilos."),
+        builderOption("Espumantes", "Categorias HTS de espumantes."),
+        builderOption("Categoria HTS específica", "Informe código ou descrição no filtro."),
+      ],
+      analyses: [
+        builderOption("Ranking de Países-base", `Compara países que mais ${direcao === "exportacao" ? "exportam" : "importam"}.`),
+        builderOption(`Ranking de Países de ${direcao === "exportacao" ? "Destino" : "Origem"}`, "Compara os parceiros comerciais."),
+        builderOption("Comparativo de Categorias HTS", "Compara categorias ou códigos aduaneiros."),
+        builderOption("Evolução do Mercado Global", "Acompanha valor, volume e preço médio."),
+      ],
+      periods: TRADE_PERIODS,
+      metrics: TRADE_METRICS,
+      filterPlaceholder: "Ex.: país-base Canadá, origem França, código HTS...",
+      limitations: "Sem marca, uva, região, produtor ou importador.",
+    };
+  }
+
+  const isExport = direcao === "exportacao";
+  const hasBrand = pais === "Chile" || pais === "Equador" || pais === "Peru";
+  const hasGrape = pais === "Chile";
+  const isMexico = pais === "México";
+  return {
+    title: `${pais} / ${isExport ? "Exportação" : "Importação"}`,
+    description: isExport
+      ? `Exportações de ${pais} com destino, tipo e faixa de preço.`
+      : `Importações de ${pais} com importador, fornecedor, origem, tipo e faixa de preço.`,
+    categories: [
+      builderOption("Total do mercado", "Todos os tipos disponíveis."),
+      builderOption("Vinhos", "Produtos classificados como vinho."),
+      builderOption("Espumantes", "Produtos classificados como espumante, quando disponíveis."),
+    ],
+    analyses: [
+      ...(isExport
+        ? [
+            builderOption("Ranking de Exportadores", "Compara as empresas exportadoras."),
+            builderOption("Ranking de Países de Destino", "Compara os mercados de destino."),
+          ]
+        : [
+            builderOption("Ranking de Importadores", "Compara as empresas importadoras."),
+            builderOption("Ranking de Fornecedores", "Compara os fornecedores internacionais."),
+            builderOption("Comparativo de Países de Origem", "Compara as origens importadas."),
+          ]),
+      ...(hasBrand ? [builderOption("Ranking de Marcas", "Compara as marcas identificadas.")] : []),
+      ...(hasGrape ? [builderOption("Comparativo de Uvas", "Compara as variedades identificadas.")] : []),
+      builderOption("Comparativo de Tipos", "Compara os tipos disponíveis."),
+      builderOption("Segmentação de Preço", "Distribui por faixa de preço."),
+      builderOption("Evolução do Mercado", "Acompanha valor, volume e preço médio."),
+    ],
+    periods: TRADE_PERIODS,
+    metrics: [
+      builderOption("Volume C9L", "Participação por caixas equivalentes de 9 litros."),
+      builderOption(isMexico ? "Valor CIF" : "Valor FOB", `Valor aduaneiro ${isMexico ? "CIF" : "FOB"} em dólares.`),
+      builderOption("Preço médio US$/C9L", `${isMexico ? "CIF" : "FOB"} dividido por C9L.`),
+    ],
+    filterPlaceholder: isExport
+      ? "Ex.: destino Estados Unidos, tipo tinto, exportador específico..."
+      : "Ex.: origem Chile, importador, fornecedor ou tipo de vinho...",
+    limitations: !hasBrand ? "Sem ranking confiável de marcas ou rótulos nesta base." : undefined,
+  };
+}
+
 function getMarketBaseOption(pais: string, direcao: string): MarketBaseOption {
   if (pais === "Brasil") {
     const brasilOptions: Record<string, MarketBaseOption> = {
@@ -266,6 +481,7 @@ function MarketAIScreenInner() {
   const [builderPeriod, setBuilderPeriod] = useState("");
   const [builderMetrics, setBuilderMetrics] = useState<string[]>([]);
   const [builderFilters, setBuilderFilters] = useState("");
+  const builderConfig = getBuilderConfig(filtros.pais, filtros.direcao);
 
   const closeBuilder = useCallback(() => {
     setBuilderStep(null);
@@ -279,7 +495,7 @@ function MarketAIScreenInner() {
   const compileResearchQuestion = useCallback(() => {
     const parts = [];
     if (builderDim) parts.push(`uma análise de ${builderDim.toLowerCase()}`);
-    if (builderCategory && builderCategory !== "Total do mercado") {
+    if (builderCategory && !builderCategory.startsWith("Total")) {
       parts.push(`para a categoria ${builderCategory.toLowerCase()}`);
     }
     if (builderPeriod) parts.push(`no período de ${builderPeriod.toLowerCase()}`);
@@ -779,6 +995,14 @@ function MarketAIScreenInner() {
 
           {/* Accumulated summary */}
           <View style={styles.builderSummaryBox}>
+            <Text style={styles.builderBaseTitle}>{builderConfig.title}</Text>
+            <Text style={styles.builderBaseDescription}>{builderConfig.description}</Text>
+            {builderConfig.limitations ? (
+              <View style={styles.builderLimitationBox}>
+                <Feather name="info" size={15} color={colors.gold} />
+                <Text style={styles.builderLimitationText}>{builderConfig.limitations}</Text>
+              </View>
+            ) : null}
             <Text style={styles.builderSummaryTitle}>Resumo da pesquisa:</Text>
             <Text style={styles.builderSummaryText}>{compileResearchQuestion() || "Nenhuma opção selecionada."}</Text>
           </View>
@@ -788,14 +1012,19 @@ function MarketAIScreenInner() {
             {builderStep === 0 && (
               <View style={{ gap: 8 }}>
                 <Text style={styles.stepHint}>Qual categoria você deseja analisar?</Text>
-                {["Total do mercado", "Vinhos", "Espumantes", "Champagne"].map(opt => (
+                {builderConfig.categories.map(opt => (
                   <TouchableOpacity
-                    key={opt}
-                    style={[styles.chip, { backgroundColor: builderCategory === opt ? `${colors.gold}18` : colors.card, borderColor: builderCategory === opt ? colors.gold : colors.border }]}
-                    onPress={() => { setBuilderCategory(opt); setBuilderStep(1); }}
+                    key={opt.label}
+                    style={[styles.chip, { backgroundColor: builderCategory === opt.label ? `${colors.gold}18` : colors.card, borderColor: builderCategory === opt.label ? colors.gold : colors.border }]}
+                    onPress={() => { setBuilderCategory(opt.label); setBuilderStep(1); }}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: builderCategory === opt.label }}
                   >
-                    <Text style={[styles.chipText, { color: builderCategory === opt ? colors.gold : colors.foreground }]}>{opt}</Text>
-                    {builderCategory === opt && <Feather name="check" size={14} color={colors.gold} />}
+                    <View style={styles.builderOptionCopy}>
+                      <Text style={[styles.chipText, { color: builderCategory === opt.label ? colors.gold : colors.foreground }]}>{opt.label}</Text>
+                      <Text style={styles.builderOptionDescription}>{opt.description}</Text>
+                    </View>
+                    {builderCategory === opt.label && <Feather name="check" size={14} color={colors.gold} />}
                   </TouchableOpacity>
                 ))}
               </View>
@@ -805,14 +1034,19 @@ function MarketAIScreenInner() {
             {builderStep === 1 && (
               <View style={{ gap: 8 }}>
                 <Text style={styles.stepHint}>O que você quer analisar?</Text>
-                {["Principais origens", "Principais marcas ou produtores", "Principais importadores ou distribuidores", "Principais rótulos", "Evolução do mercado", "Segmentação de preço FOB"].map(opt => (
+                {builderConfig.analyses.map(opt => (
                   <TouchableOpacity
-                    key={opt}
-                    style={[styles.chip, { backgroundColor: builderDim === opt ? `${colors.gold}18` : colors.card, borderColor: builderDim === opt ? colors.gold : colors.border }]}
-                    onPress={() => { setBuilderDim(opt); setBuilderStep(2); }}
+                    key={opt.label}
+                    style={[styles.chip, { backgroundColor: builderDim === opt.label ? `${colors.gold}18` : colors.card, borderColor: builderDim === opt.label ? colors.gold : colors.border }]}
+                    onPress={() => { setBuilderDim(opt.label); setBuilderStep(2); }}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: builderDim === opt.label }}
                   >
-                    <Text style={[styles.chipText, { color: builderDim === opt ? colors.gold : colors.foreground }]}>{opt}</Text>
-                    {builderDim === opt && <Feather name="check" size={14} color={colors.gold} />}
+                    <View style={styles.builderOptionCopy}>
+                      <Text style={[styles.chipText, { color: builderDim === opt.label ? colors.gold : colors.foreground }]}>{opt.label}</Text>
+                      <Text style={styles.builderOptionDescription}>{opt.description}</Text>
+                    </View>
+                    {builderDim === opt.label && <Feather name="check" size={14} color={colors.gold} />}
                   </TouchableOpacity>
                 ))}
               </View>
@@ -822,14 +1056,19 @@ function MarketAIScreenInner() {
             {builderStep === 2 && (
               <View style={{ gap: 8 }}>
                 <Text style={styles.stepHint}>Qual período de tempo?</Text>
-                {["Último mês", "Últimos 3 meses", "Últimos 6 meses", "Últimos 12 meses fechados", "Ano atual (YTD)", "Último ano completo"].map(opt => (
+                {builderConfig.periods.map(opt => (
                   <TouchableOpacity
-                    key={opt}
-                    style={[styles.chip, { backgroundColor: builderPeriod === opt ? `${colors.gold}18` : colors.card, borderColor: builderPeriod === opt ? colors.gold : colors.border }]}
-                    onPress={() => { setBuilderPeriod(opt); setBuilderStep(3); }}
+                    key={opt.label}
+                    style={[styles.chip, { backgroundColor: builderPeriod === opt.label ? `${colors.gold}18` : colors.card, borderColor: builderPeriod === opt.label ? colors.gold : colors.border }]}
+                    onPress={() => { setBuilderPeriod(opt.label); setBuilderStep(3); }}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: builderPeriod === opt.label }}
                   >
-                    <Text style={[styles.chipText, { color: builderPeriod === opt ? colors.gold : colors.foreground }]}>{opt}</Text>
-                    {builderPeriod === opt && <Feather name="check" size={14} color={colors.gold} />}
+                    <View style={styles.builderOptionCopy}>
+                      <Text style={[styles.chipText, { color: builderPeriod === opt.label ? colors.gold : colors.foreground }]}>{opt.label}</Text>
+                      <Text style={styles.builderOptionDescription}>{opt.description}</Text>
+                    </View>
+                    {builderPeriod === opt.label && <Feather name="check" size={14} color={colors.gold} />}
                   </TouchableOpacity>
                 ))}
               </View>
@@ -839,17 +1078,22 @@ function MarketAIScreenInner() {
             {builderStep === 3 && (
               <View style={{ gap: 8 }}>
                 <Text style={styles.stepHint}>Selecione uma ou mais métricas:</Text>
-                {["Volume C9L", "Valor FOB", "Preço médio US$/C9L"].map(opt => {
-                  const active = builderMetrics.includes(opt);
+                {builderConfig.metrics.map(opt => {
+                  const active = builderMetrics.includes(opt.label);
                   return (
                     <TouchableOpacity
-                      key={opt}
+                      key={opt.label}
                       style={[styles.chip, { backgroundColor: active ? `${colors.gold}18` : colors.card, borderColor: active ? colors.gold : colors.border }]}
                       onPress={() => {
-                        setBuilderMetrics(prev => active ? prev.filter(m => m !== opt) : [...prev, opt]);
+                        setBuilderMetrics(prev => active ? prev.filter(m => m !== opt.label) : [...prev, opt.label]);
                       }}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
                     >
-                      <Text style={[styles.chipText, { color: active ? colors.gold : colors.foreground }]}>{opt}</Text>
+                      <View style={styles.builderOptionCopy}>
+                        <Text style={[styles.chipText, { color: active ? colors.gold : colors.foreground }]}>{opt.label}</Text>
+                        <Text style={styles.builderOptionDescription}>{opt.description}</Text>
+                      </View>
                       {active && <Feather name="check" size={14} color={colors.gold} />}
                     </TouchableOpacity>
                   );
@@ -873,7 +1117,7 @@ function MarketAIScreenInner() {
                   style={[styles.input, { minHeight: 80, maxHeight: 160 }]}
                   value={builderFilters}
                   onChangeText={setBuilderFilters}
-                  placeholder="Ex: Apenas vinhos tintos, focar em NCM X, garrafas de 750ml..."
+                  placeholder={builderConfig.filterPlaceholder}
                   placeholderTextColor={colors.mutedForeground}
                   multiline
                 />
@@ -1183,8 +1427,14 @@ const styles = StyleSheet.create({
   builderStartBtn: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: SOFT_GOLD, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, borderWidth: 1, borderColor: `${GOLD}40` },
   builderStartBtnText: { fontSize: 13, fontWeight: "700", color: GOLD },
   builderSummaryBox: { marginHorizontal: 16, marginBottom: 12, padding: 14, backgroundColor: SURFACE, borderRadius: 12, borderWidth: 1, borderColor: BORDER },
+  builderBaseTitle: { fontSize: 15, fontWeight: "800", color: NAVY, marginBottom: 3 },
+  builderBaseDescription: { fontSize: 12, color: MUTED, lineHeight: 17, marginBottom: 10 },
+  builderLimitationBox: { flexDirection: "row", alignItems: "flex-start", gap: 7, backgroundColor: SOFT_GOLD, borderWidth: 1, borderColor: `${GOLD}55`, borderRadius: 9, paddingHorizontal: 10, paddingVertical: 8, marginBottom: 10 },
+  builderLimitationText: { flex: 1, fontSize: 11, color: NAVY, lineHeight: 16 },
   builderSummaryTitle: { fontSize: 12, fontWeight: "800", color: NAVY, marginBottom: 4 },
   builderSummaryText: { fontSize: 14, color: TEXT, lineHeight: 20 },
+  builderOptionCopy: { flex: 1, paddingRight: 8 },
+  builderOptionDescription: { fontSize: 12, color: MUTED, lineHeight: 17, marginTop: 3 },
   builderNextBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: GOLD, paddingVertical: 14, borderRadius: 12, marginTop: 8 },
   builderNextBtnText: { fontSize: 15, fontWeight: "800", color: NAVY },
   builderConfirmBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: GOLD, paddingVertical: 14, borderRadius: 12, marginTop: 8 },
