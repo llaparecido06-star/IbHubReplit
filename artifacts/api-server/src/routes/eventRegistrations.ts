@@ -76,62 +76,117 @@ router.post("/event-registrations", async (req, res) => {
 
 function buildConfirmationEmail(rawName: string): string {
   const name = escapeHtml(rawName);
+  const eventUrl = "https://www.ibhub.com.br/ofuturodomercado";
+  const heroUrl = `${eventUrl}/confirmation-email-hero.png`;
+  const calendarUrl = "https://calendar.google.com/calendar/render?action=TEMPLATE&text=Lan%C3%A7amento%20oficial%20do%20IBHub&dates=20261016%2F20261017&details=O%20futuro%20do%20mercado%20de%20vinhos.%20Evento%20online%20e%20gratuito.&location=Online";
   return `
 <!DOCTYPE html>
-<html>
-<head><meta charset="utf-8"></head>
-<body style="margin:0;padding:0;background:#0c0d0f;font-family:'Inter',Arial,sans-serif;">
-  <div style="max-width:600px;margin:0 auto;padding:40px 32px;">
-    <div style="text-align:center;margin-bottom:32px;">
-      <h1 style="color:#c9a84c;font-size:24px;font-weight:800;margin:0 0 8px;text-transform:uppercase;letter-spacing:0.04em;">
-        Inscrição Confirmada!
-      </h1>
-      <div style="width:60px;height:3px;background:#c9a84c;margin:0 auto 24px;border-radius:2px;"></div>
-    </div>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Inscrição confirmada — IBHub</title>
+</head>
+<body style="margin:0;padding:0;background:#080a0b;font-family:Arial,'Helvetica Neue',sans-serif;color:#ffffff;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">Sua inscrição para o lançamento oficial do IBHub foi confirmada.</div>
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;background:#080a0b;">
+    <tr>
+      <td align="center" style="padding:14px 12px 36px;">
+        <table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:600px;border-collapse:collapse;">
+          <tr>
+            <td style="padding:0 8px 12px;color:#9b9b9b;font-size:11px;line-height:16px;">
+              Sua inscrição foi confirmada!
+            </td>
+            <td align="right" style="padding:0 8px 12px;color:#9b9b9b;font-size:11px;line-height:16px;">
+              Caso não visualize este e-mail, <a href="${eventUrl}/confirmacao" style="color:#d7d7d7;text-decoration:underline;">clique aqui</a>.
+            </td>
+          </tr>
+          <tr>
+            <td colspan="2" style="padding:0;">
+              <img src="${heroUrl}" width="600" alt="Sua vaga está garantida — O futuro do mercado de vinhos" style="display:block;width:100%;max-width:600px;height:auto;border:0;">
+            </td>
+          </tr>
+          <tr>
+            <td colspan="2" style="padding:28px 38px 0;">
+              <p style="margin:0 0 18px;color:#ffffff;font-size:17px;line-height:26px;">
+                Olá, <strong>${name}</strong>,
+              </p>
+              <p style="margin:0 0 14px;color:#f2f2f2;font-size:16px;line-height:24px;">
+                Sua inscrição para o lançamento oficial do <strong>IBHub</strong> foi confirmada com sucesso!
+              </p>
+              <p style="margin:0 0 22px;color:#d5d5d5;font-size:16px;line-height:24px;">
+                No dia <strong style="color:#ffffff;">16 de outubro</strong>, você vai conhecer um novo ecossistema criado para conectar pessoas, empresas, dados, inteligência e oportunidades do mercado de vinhos.
+              </p>
 
-    <p style="color:#ffffff;font-size:16px;line-height:1.6;margin:0 0 16px;">
-      Olá <strong>${name}</strong>,
-    </p>
-    <p style="color:#9aa0a8;font-size:15px;line-height:1.7;margin:0 0 16px;">
-      Sua inscrição para o <strong style="color:#ffffff;">lançamento oficial do IBHub</strong> foi realizada com sucesso!
-    </p>
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;border:1px solid #55472d;border-radius:10px;background:#101113;">
+                <tr>
+                  <td width="33.33%" align="center" style="padding:22px 8px;border-right:1px solid #40392b;">
+                    <div style="color:#D1A859;font-size:25px;line-height:28px;">▣</div>
+                    <div style="margin-top:9px;color:#ffffff;font-size:12px;font-weight:700;line-height:17px;">16 DE OUTUBRO<br>DE 2026</div>
+                  </td>
+                  <td width="33.33%" align="center" style="padding:22px 8px;border-right:1px solid #40392b;">
+                    <div style="color:#D1A859;font-size:28px;line-height:28px;">▭</div>
+                    <div style="margin-top:9px;color:#ffffff;font-size:12px;font-weight:700;line-height:17px;">100% ONLINE</div>
+                  </td>
+                  <td width="33.33%" align="center" style="padding:22px 8px;">
+                    <div style="color:#D1A859;font-size:27px;line-height:28px;">◎</div>
+                    <div style="margin-top:9px;color:#ffffff;font-size:12px;font-weight:700;line-height:17px;">GRATUITO</div>
+                  </td>
+                </tr>
+              </table>
 
-    <div style="background:#111318;border:1px solid #2a2f3a;border-radius:8px;padding:24px;margin:24px 0;">
-      <p style="color:#c9a84c;font-size:13px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;margin:0 0 16px;">
-        Detalhes do Evento
-      </p>
-      <table style="width:100%;border-collapse:collapse;">
-        <tr>
-          <td style="color:#5a6270;font-size:13px;padding:4px 0;">Data</td>
-          <td style="color:#ffffff;font-size:14px;font-weight:600;padding:4px 0;text-align:right;">16 de outubro de 2026</td>
-        </tr>
-        <tr>
-          <td style="color:#5a6270;font-size:13px;padding:4px 0;">Formato</td>
-          <td style="color:#ffffff;font-size:14px;font-weight:600;padding:4px 0;text-align:right;">100% online</td>
-        </tr>
-        <tr>
-          <td style="color:#5a6270;font-size:13px;padding:4px 0;">Inscrição</td>
-          <td style="color:#ffffff;font-size:14px;font-weight:600;padding:4px 0;text-align:right;">Gratuita</td>
-        </tr>
-      </table>
-    </div>
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin:16px 0 18px;">
+                <tr>
+                  <td align="center">
+                    <a href="${calendarUrl}" target="_blank" style="display:block;border-radius:9px;background:#D1A859;color:#111111;font-size:16px;font-weight:800;line-height:20px;padding:17px 18px;text-align:center;text-decoration:none;">
+                      ＋&nbsp;&nbsp; ADICIONAR À MINHA AGENDA &nbsp;›
+                    </a>
+                  </td>
+                </tr>
+              </table>
 
-    <p style="color:#9aa0a8;font-size:14px;line-height:1.7;margin:0 0 8px;">
-      Os detalhes de acesso ao evento serão enviados para este e-mail.
-    </p>
-    <p style="color:#9aa0a8;font-size:14px;line-height:1.7;margin:0 0 24px;">
-      Fique atento à sua caixa de entrada e, se necessário, verifique também a pasta de spam.
-    </p>
+              <p style="margin:0;color:#b8b8b8;font-size:13px;line-height:20px;">
+                Os detalhes de acesso ao evento serão enviados para este e-mail.<br>
+                Fique atento à sua caixa de entrada e, se necessário, verifique também a pasta de spam.
+              </p>
 
-    <div style="border-top:1px solid #2a2f3a;padding-top:24px;text-align:center;">
-      <p style="color:#5a6270;font-size:12px;margin:0;">
-        ibhub | IDEAL.BI — Inteligência Estratégica para o Mercado de Vinhos
-      </p>
-      <p style="color:#5a6270;font-size:12px;margin:4px 0 0;">
-        contato@ibhub.com.br
-      </p>
-    </div>
-  </div>
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin:24px 0 0;border-top:1px solid #2c2d2f;">
+                <tr>
+                  <td width="60" style="padding:20px 0 0;">
+                    <div style="width:48px;height:48px;border-radius:8px;background:#151617;color:#D1A859;font-size:25px;line-height:48px;text-align:center;">✉</div>
+                  </td>
+                  <td style="padding:20px 0 0 12px;color:#d0d0d0;font-size:13px;line-height:19px;">
+                    Para garantir que nossas mensagens cheguem até você,<br>
+                    adicione <a href="mailto:contato@ibhub.com.br" style="color:#ffffff;font-weight:700;text-decoration:none;">contato@ibhub.com.br</a> aos seus contatos.
+                  </td>
+                </tr>
+              </table>
+
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin:22px 0 0;">
+                <tr>
+                  <td style="width:20%;border-top:1px solid #8c7139;"></td>
+                  <td align="center" style="padding:0 12px;color:#D1A859;font-size:11px;line-height:16px;letter-spacing:2px;white-space:nowrap;">DADOS REAIS. PESSOAS REAIS. OPORTUNIDADES REAIS.</td>
+                  <td style="width:20%;border-top:1px solid #8c7139;"></td>
+                </tr>
+              </table>
+
+              <p style="margin:22px 0 0;text-align:center;color:#f0f0f0;font-size:16px;line-height:22px;">
+                Nos vemos no lançamento do <strong style="color:#D1A859;">IBHub.</strong>
+              </p>
+              <p style="margin:24px 0 3px;color:#ffffff;font-size:13px;font-weight:700;">Equipe IBHub</p>
+              <p style="margin:0;color:#a7a7a7;font-size:12px;line-height:18px;">Juntos por um mercado de vinhos mais inteligente e conectado.</p>
+
+              <div style="height:1px;background:#2c2d2f;margin:24px 0 18px;"></div>
+              <p style="margin:0;text-align:center;color:#7f7f7f;font-size:11px;line-height:18px;">
+                © 2026 IBHub. Todos os direitos reservados.<br>
+                <a href="https://www.ibhub.com.br/politica-de-privacidade" style="color:#8f8f8f;text-decoration:underline;">Política de Privacidade</a>
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
 </body>
 </html>`;
 }
