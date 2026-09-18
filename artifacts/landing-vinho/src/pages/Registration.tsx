@@ -281,7 +281,7 @@ export default function Registration() {
         </Container>
       </Section>
       {/* ================= IDEAL.BI X IBHUB BANNER ================= */}
-      <Section id="inteligencia-idealbi" className="bg-[#05070a] bg-cover bg-center bg-no-repeat pt-5 pb-6 md:pt-7 md:pb-8 relative flex items-center min-h-[600px] xl:min-h-[520px] xl:bg-[length:100%_auto] xl:bg-top border-y border-white/5" style={{
+      <Section id="inteligencia-idealbi" className="bg-[#05070a] bg-cover bg-center bg-no-repeat pt-2 pb-[11px] md:pt-3 md:pb-[14px] relative flex items-center min-h-[600px] xl:min-h-[520px] xl:bg-[length:100%_auto] xl:bg-top border-y border-white/5" style={{
         backgroundImage: `url(${BASE}bg-idealbi-ibhub-globe.png)`,
       }}>
         <div 
