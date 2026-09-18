@@ -102,7 +102,7 @@ export default function Registration() {
               </span>
             </h1>
             
-            <p className="text-lg md:text-xl text-zinc-300 max-w-lg leading-relaxed uppercase">
+            <p className="text-xl md:text-2xl text-zinc-300 max-w-lg leading-[1.45] tracking-[0.08em] uppercase">
               Você está preparado<br />
               para o que vem a seguir?
             </p>
