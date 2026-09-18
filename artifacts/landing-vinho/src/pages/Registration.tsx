@@ -329,7 +329,7 @@ export default function Registration() {
               <button
                 type="button"
                 onClick={scrollToForm}
-                className="mt-3 min-[900px]:hidden rounded-full border border-[#FFD86A]/80 bg-gradient-to-r from-[#C99735] via-[#FFD86A] to-[#C99735] px-5 py-3 text-center text-[11px] font-black uppercase tracking-[0.08em] leading-snug text-[#171006] shadow-[0_8px_24px_rgba(255,216,106,0.28)] transition-transform active:scale-[0.98]"
+                className="mt-3 min-[900px]:hidden rounded-full border border-[#FFD86A]/80 bg-gradient-to-r from-[#C99735] via-[#FFD86A] to-[#C99735] px-5 py-3 text-center text-sm font-black uppercase tracking-[0.06em] leading-snug text-[#171006] shadow-[0_8px_24px_rgba(255,216,106,0.28)] transition-transform active:scale-[0.98]"
               >
                 Dados reais. Pessoas reais. Oportunidades reais.
               </button>
