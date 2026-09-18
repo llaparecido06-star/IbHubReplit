@@ -1,144 +1,195 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { useLocation } from "wouter";
-import { CheckCircle2, Calendar, Globe, Mail, Bell, ArrowRight } from "lucide-react";
+import { Check, CalendarDays, Monitor, Users, Mail, TrendingUp, ArrowRight } from "lucide-react";
 
 const BASE = import.meta.env.BASE_URL;
-
-const Container = ({ children, className = "" }: any) => (
-  <div className={`max-w-4xl mx-auto px-6 md:px-12 ${className}`}>
-    {children}
-  </div>
-);
 
 export default function Confirmation() {
   const [, setLocation] = useLocation();
 
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
+
   return (
-    <div className="min-h-screen flex flex-col text-white font-sans bg-[#05070a] selection:bg-yellow-500/30">
+    <div className="min-h-screen flex flex-col text-white font-sans relative selection:bg-[#D1A859]/30 bg-black">
+      
+      {/* ── BACKGROUND ── */}
+      <div 
+        className="fixed inset-0 z-0 bg-cover bg-center bg-no-repeat opacity-70 md:opacity-75" 
+        style={{ backgroundImage: `url(${BASE}bg-hero-market-sunset.png)` }}
+      ></div>
+      
+      {/* ── GRADIENTS ── */}
+      <div className="fixed inset-0 z-0 bg-gradient-to-b from-black/35 via-black/72 to-[#050505]"></div>
       
       {/* ── HEADER ── */}
-      <header className="py-5 px-6 md:px-12 border-b border-white/5 bg-[#0a0d14]/80 backdrop-blur-md sticky top-0 z-50 flex items-center justify-between">
-        <div className="flex items-center gap-6">
-          <img src={`${BASE}idealbi-logo2-transparent.png`} alt="IDEAL.BI" className="h-6 md:h-8 opacity-90" />
-          
-          <div className="w-px h-6 bg-gradient-to-b from-transparent via-yellow-500/50 to-transparent"></div>
-          
-          <img src={`${BASE}ibhub-logo-white-transparent.png`} alt="IBHub" className="h-5 md:h-6 opacity-90" />
+      <header className="py-6 px-6 md:px-12 relative z-50 flex items-center justify-between">
+        <div className="flex items-center gap-5">
+          <img 
+            src={`${BASE}idealbi-logo2-transparent.png`} 
+            alt="IDEAL.BI" 
+            className="h-3.5 md:h-4 opacity-90 brightness-0 invert" 
+          />
+          <div className="w-px h-4 bg-white/20"></div>
+          <img 
+            src={`${BASE}ibhub-logo-white-transparent.png`} 
+            alt="IBHub" 
+            className="h-4 md:h-5 opacity-90" 
+          />
+        </div>
+        
+        <div className="hidden md:flex flex-col text-right">
+          <span className="text-[9px] text-zinc-400 tracking-[0.15em] uppercase leading-relaxed">Mercado de vinhos.</span>
+          <span className="text-[9px] text-zinc-400 tracking-[0.15em] uppercase leading-relaxed">Dados reais.</span>
+          <span className="text-[9px] text-zinc-400 tracking-[0.15em] uppercase leading-relaxed">Mais oportunidades.</span>
         </div>
       </header>
 
       {/* ── HERO ── */}
-      <section className="flex-1 flex flex-col items-center pt-16 pb-24 md:py-24 relative overflow-hidden" style={{
-        backgroundImage: `radial-gradient(ellipse at top, rgba(234,179,8,0.08) 0%, transparent 70%)`
-      }}>
-        {/* Subtle grid pattern background */}
-        <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAiIGhlaWdodD0iMjAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHBhdGggZD0iTTE5IDE5SDBWMGgxOXYxOXoiIGZpbGw9Im5vbmUiIHN0cm9rZT0icmdiYSgyNTUsMjU1LDI1NSwwLjAyKSIgc3Ryb2tlLXdpZHRoPSIxIi8+PC9zdmc+')] [mask-image:linear-gradient(to_bottom,white,transparent)] opacity-40 z-0"></div>
+      <section className="flex-1 flex flex-col items-center pt-8 md:pt-16 pb-24 relative z-10 w-full px-6">
+        
+        <div className="w-16 h-16 rounded-full border border-[#D1A859] flex items-center justify-center mb-8">
+          <Check className="w-7 h-7 text-[#D1A859]" strokeWidth={1.5} />
+        </div>
 
-        <Container className="relative z-10 w-full text-center flex flex-col items-center">
-          
-          <div className="w-20 h-20 md:w-24 md:h-24 rounded-full bg-gradient-to-br from-yellow-500 to-yellow-300 shadow-[0_0_0_8px_rgba(234,179,8,0.1),0_0_0_16px_rgba(234,179,8,0.05)] flex items-center justify-center mb-10 text-black">
-            <CheckCircle2 className="w-10 h-10 md:w-12 md:h-12" />
-          </div>
-
-          <div className="text-[10px] md:text-xs text-yellow-500 font-bold tracking-[0.2em] uppercase mb-4 px-4 py-1.5 rounded-full border border-yellow-500/20 bg-yellow-500/10 backdrop-blur-sm">
+        <div className="flex items-center gap-4 mb-6">
+          <div className="h-px bg-[#D1A859]/40 w-12 md:w-24"></div>
+          <span className="text-[#D1A859] text-[10px] md:text-[11px] font-semibold tracking-[0.25em] uppercase text-center">
             O futuro do mercado de vinhos
+          </span>
+          <div className="h-px bg-[#D1A859]/40 w-12 md:w-24"></div>
+        </div>
+
+        <h1 className="text-4xl md:text-6xl lg:text-[72px] font-['Playfair_Display',serif] text-white text-center leading-[1.1] mb-6 tracking-wide drop-shadow-2xl">
+          SUA VAGA ESTÁ<br />
+          <span className="text-[#D1A859]">GARANTIDA.</span>
+        </h1>
+
+        <p className="text-lg md:text-xl text-zinc-300 font-medium text-center mb-12 max-w-xl text-balance">
+          Você agora faz parte do lançamento oficial do <strong className="text-white">IBHub</strong>.
+        </p>
+
+        {/* ── EVENT DETAILS STRIP ── */}
+        <div className="flex flex-col md:flex-row items-center justify-center gap-5 md:gap-16 pb-12 border-b border-white/10 w-full max-w-4xl">
+          <div className="flex items-center gap-3">
+            <CalendarDays className="w-5 h-5 text-[#D1A859]" strokeWidth={1.5} />
+            <span className="text-xs md:text-sm font-semibold tracking-[0.1em] uppercase">16 de Outubro de 2026</span>
           </div>
-
-          <h1 className="text-5xl md:text-7xl font-black font-[Barlow\ Condensed] uppercase tracking-wide leading-none mb-6">
-            INSCRIÇÃO <br className="md:hidden" /><span className="text-transparent bg-clip-text bg-gradient-to-r from-yellow-500 to-yellow-200">CONFIRMADA!</span>
-          </h1>
-
-          <p className="text-xl md:text-2xl text-white font-medium mb-10">
-            Você já está dentro.
-          </p>
-
-          <div className="inline-flex items-center gap-3 bg-green-500/10 border border-green-500/20 rounded-full px-5 py-3 text-sm text-green-400 mb-16 shadow-[0_0_20px_rgba(34,197,94,0.1)]">
-            <Mail className="w-4 h-4 shrink-0" />
-            <span>Sua confirmação foi enviada ao seu e-mail. <span className="text-green-400/60 hidden md:inline">Os dados de acesso serão enviados por lá.</span></span>
+          <div className="hidden md:block w-px h-6 bg-white/10"></div>
+          <div className="flex items-center gap-3">
+            <Monitor className="w-5 h-5 text-[#D1A859]" strokeWidth={1.5} />
+            <span className="text-xs md:text-sm font-semibold tracking-[0.1em] uppercase">Online</span>
           </div>
-
-          {/* ── EVENT DETAILS CARD ── */}
-          <div className="w-full max-w-2xl bg-white/5 border border-white/10 rounded-2xl p-6 md:p-8 backdrop-blur-md mb-12 shadow-2xl relative overflow-hidden text-left">
-            <div className="absolute top-0 left-10 right-10 h-px bg-gradient-to-r from-transparent via-yellow-500/50 to-transparent"></div>
-            
-            <h2 className="text-2xl font-black font-[Barlow\ Condensed] uppercase tracking-wide mb-6 flex items-center gap-3">
-              <span className="w-2 h-6 bg-yellow-500 rounded-sm"></span>
-              Detalhes do Lançamento
-            </h2>
-            
-            <div className="grid sm:grid-cols-2 gap-6">
-              <div className="flex items-start gap-4 p-4 rounded-xl bg-black/40 border border-white/5">
-                <div className="w-10 h-10 rounded-lg bg-yellow-500/10 border border-yellow-500/20 flex items-center justify-center shrink-0">
-                  <Calendar className="w-5 h-5 text-yellow-500" />
-                </div>
-                <div>
-                  <p className="text-xs text-zinc-400 font-bold uppercase tracking-wider mb-1">Data</p>
-                  <p className="font-semibold text-white">16 de Outubro de 2026</p>
-                </div>
-              </div>
-              
-              <div className="flex items-start gap-4 p-4 rounded-xl bg-black/40 border border-white/5">
-                <div className="w-10 h-10 rounded-lg bg-yellow-500/10 border border-yellow-500/20 flex items-center justify-center shrink-0">
-                  <Globe className="w-5 h-5 text-yellow-500" />
-                </div>
-                <div>
-                  <p className="text-xs text-zinc-400 font-bold uppercase tracking-wider mb-1">Formato</p>
-                  <p className="font-semibold text-white">100% Online & Gratuito</p>
-                </div>
-              </div>
-            </div>
-            
-            <div className="mt-6 pt-6 border-t border-white/10">
-              <p className="text-sm text-zinc-300 leading-relaxed">
-                Prepare-se para conhecer o <strong className="text-white">IBHub</strong>, o ecossistema que conectará produtores, importadores, atacadistas e todo o mercado com a inteligência de dados da IDEAL.BI. 
-              </p>
-            </div>
+          <div className="hidden md:block w-px h-6 bg-white/10"></div>
+          <div className="flex items-center gap-3">
+            <Users className="w-5 h-5 text-[#D1A859]" strokeWidth={1.5} />
+            <span className="text-xs md:text-sm font-semibold tracking-[0.1em] uppercase">Gratuito</span>
           </div>
+        </div>
+
+        {/* ── CONFIRMATION BOX ── */}
+        <div className="mt-12 w-full max-w-3xl bg-[#091509]/70 border border-green-500/30 rounded-xl p-6 md:p-8 flex flex-col md:flex-row items-center md:items-start gap-6 backdrop-blur-md shadow-2xl hover:bg-[#091509]/85 transition-colors">
+          <div className="w-12 h-12 rounded-full bg-green-900/30 border border-green-500/40 flex items-center justify-center shrink-0">
+            <Check className="w-6 h-6 text-[#4ade80]" strokeWidth={2} />
+          </div>
+          <div className="text-center md:text-left flex-1">
+            <h3 className="text-[#4ade80] text-lg font-bold mb-2">Inscrição confirmada!</h3>
+            <p className="text-green-100/80 text-sm md:text-base leading-relaxed">
+              Sua confirmação foi enviada ao seu e-mail. Os dados de acesso serão enviados por lá.
+            </p>
+          </div>
+        </div>
+
+        {/* ── AGORA FAÇA O SEGUINTE ── */}
+        <div className="mt-20 mb-12 w-full flex items-center justify-center gap-6">
+          <div className="h-px bg-[#D1A859]/30 w-16 md:w-32"></div>
+          <span className="text-[#D1A859] text-[10px] md:text-xs font-bold tracking-[0.2em] uppercase text-center">
+            Agora faça o seguinte:
+          </span>
+          <div className="h-px bg-[#D1A859]/30 w-16 md:w-32"></div>
+        </div>
+
+        {/* ── NEXT STEPS GRID ── */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 w-full max-w-5xl">
           
-          {/* ── PRÓXIMOS PASSOS ── */}
-          <div className="w-full max-w-2xl text-left">
-            <h3 className="text-lg font-bold mb-6 flex items-center gap-3">
-              <Bell className="w-5 h-5 text-yellow-500" /> Agora faça o seguinte:
-            </h3>
-            
-            <div className="space-y-4">
-              {[
-                { n: "01", title: "Reserve na sua agenda", desc: "Marque o dia 16 de outubro para não perder este momento." },
-                { n: "02", title: "Verifique seu e-mail", desc: "Enviamos o link da transmissão e os lembretes por lá." },
-                { n: "03", title: "Prepare-se para o futuro", desc: "A inteligência de mercado será transformada." },
-              ].map((step, i) => (
-                <div key={i} className="flex items-start gap-5 p-5 rounded-xl border border-white/5 bg-white/[0.02] hover:bg-white/[0.04] transition-colors">
-                  <div className="text-3xl font-black font-[Barlow\ Condensed] text-yellow-500/30 leading-none pt-1">{step.n}</div>
-                  <div>
-                    <h4 className="font-bold text-white mb-1">{step.title}</h4>
-                    <p className="text-sm text-zinc-400">{step.desc}</p>
-                  </div>
-                </div>
-              ))}
+          <div className="border border-[#D1A859]/30 rounded-xl p-8 md:p-10 flex flex-col items-center text-center bg-black/40 hover:bg-[#D1A859]/5 hover:border-[#D1A859]/60 transition-all duration-300 group relative overflow-hidden backdrop-blur-md shadow-xl">
+            <div className="absolute top-4 left-4 w-8 h-8 rounded-full border border-[#D1A859]/50 flex items-center justify-center text-[#D1A859] text-xs font-bold font-sans">
+              01
             </div>
+            <div className="w-16 h-16 rounded-full border border-[#D1A859]/50 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-500 mt-2 bg-black/50">
+              <CalendarDays className="w-6 h-6 text-[#D1A859]" strokeWidth={1.5} />
+            </div>
+            <h4 className="text-white text-sm font-bold uppercase tracking-wider mb-4">Reserve a Data</h4>
+            <p className="text-zinc-400 text-sm leading-relaxed">
+              Marque o dia 16 de outubro de 2026 na sua agenda para não perder este momento.
+            </p>
           </div>
-          
-          <div className="mt-16">
-            <button 
-              onClick={() => setLocation("/")}
-              className="text-sm text-zinc-500 hover:text-white flex items-center gap-2 transition-colors uppercase tracking-wider font-bold"
-            >
-              Voltar ao início <ArrowRight className="w-4 h-4" />
-            </button>
+
+          <div className="border border-[#D1A859]/30 rounded-xl p-8 md:p-10 flex flex-col items-center text-center bg-black/40 hover:bg-[#D1A859]/5 hover:border-[#D1A859]/60 transition-all duration-300 group relative overflow-hidden backdrop-blur-md shadow-xl">
+            <div className="absolute top-4 left-4 w-8 h-8 rounded-full border border-[#D1A859]/50 flex items-center justify-center text-[#D1A859] text-xs font-bold font-sans">
+              02
+            </div>
+            <div className="w-16 h-16 rounded-full border border-[#D1A859]/50 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-500 mt-2 bg-black/50">
+              <Mail className="w-6 h-6 text-[#D1A859]" strokeWidth={1.5} />
+            </div>
+            <h4 className="text-white text-sm font-bold uppercase tracking-wider mb-4">Fique de olho no seu e-mail</h4>
+            <p className="text-zinc-400 text-sm leading-relaxed">
+              Enviaremos o link de acesso ao evento e todas as informações importantes por lá.
+            </p>
           </div>
-          
-        </Container>
+
+          <div className="border border-[#D1A859]/30 rounded-xl p-8 md:p-10 flex flex-col items-center text-center bg-black/40 hover:bg-[#D1A859]/5 hover:border-[#D1A859]/60 transition-all duration-300 group relative overflow-hidden backdrop-blur-md shadow-xl">
+            <div className="absolute top-4 left-4 w-8 h-8 rounded-full border border-[#D1A859]/50 flex items-center justify-center text-[#D1A859] text-xs font-bold font-sans">
+              03
+            </div>
+            <div className="w-16 h-16 rounded-full border border-[#D1A859]/50 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-500 mt-2 bg-black/50">
+              <TrendingUp className="w-6 h-6 text-[#D1A859]" strokeWidth={1.5} />
+            </div>
+            <h4 className="text-white text-sm font-bold uppercase tracking-wider mb-4">Prepare-se para um novo ciclo</h4>
+            <p className="text-zinc-400 text-sm leading-relaxed">
+              Dados, inteligência, conexões e oportunidades reunidos em um novo ecossistema para o mercado de vinhos.
+            </p>
+          </div>
+
+        </div>
+
+        {/* ── FOOTER TAGLINE ── */}
+        <div className="mt-24 flex items-center justify-center gap-4 w-full">
+          <div className="h-px bg-[#D1A859]/30 w-10 md:w-32"></div>
+          <span className="text-[#D1A859] text-[9px] md:text-xs font-semibold tracking-[0.2em] uppercase text-center">
+            Dados reais. Pessoas reais. Oportunidades reais.
+          </span>
+          <div className="h-px bg-[#D1A859]/30 w-10 md:w-32"></div>
+        </div>
+        
+        <div className="mt-8 mb-4 text-center text-white/80 text-sm md:text-base tracking-wide flex items-center justify-center">
+          Nos vemos no lançamento do <img src={`${BASE}ibhub-logo-white-transparent.png`} alt="ibhub" className="h-4 md:h-5 inline-block ml-2 opacity-90" />
+        </div>
+
       </section>
       
-      {/* ── FOOTER ── */}
-      <footer className="py-8 text-center border-t border-white/5 bg-[#030508] relative z-10">
-        <p className="text-xs text-zinc-600 mb-2">
-          Dúvidas? Fale com a gente:{" "}
-          <a href="mailto:contato@ibhub.com.br" className="text-yellow-500/80 hover:text-yellow-500 transition-colors font-semibold">
-            contato@ibhub.com.br
-          </a>
-        </p>
-        <p className="text-[10px] text-zinc-700">© 2026 IBHub. Todos os direitos reservados.</p>
+      {/* ── REAL FOOTER ── */}
+      <footer className="w-full border-t border-white/5 py-8 px-6 md:px-12 flex flex-col-reverse md:flex-row items-center justify-between gap-8 relative z-10 bg-black/80 backdrop-blur-xl">
+        <div className="text-center md:text-left">
+          <p className="text-xs text-zinc-400 mb-2">
+            Dúvidas? Fale com a gente: <a href="mailto:contato@ibhub.com.br" className="text-[#D1A859] hover:text-white transition-colors">contato@ibhub.com.br</a>
+          </p>
+          <p className="text-[10px] text-zinc-600">© 2026 IBHub. Todos os direitos reservados.</p>
+        </div>
+        
+        <div className="flex flex-col items-center md:items-end gap-6">
+          <button 
+            onClick={() => setLocation("/")}
+            className="text-[10px] md:text-xs text-zinc-400 hover:text-white flex items-center gap-2 transition-colors uppercase tracking-[0.15em] font-bold border border-white/10 px-4 py-2.5 rounded-full hover:bg-white/5"
+          >
+            Voltar ao início <ArrowRight className="w-3 h-3" />
+          </button>
+          
+          <div className="w-12 h-12 rounded-full border border-white/10 flex items-center justify-center text-white/20 font-['Playfair_Display',serif] text-lg select-none">
+            IB
+          </div>
+        </div>
       </footer>
     </div>
   );
