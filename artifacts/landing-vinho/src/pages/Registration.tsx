@@ -650,8 +650,8 @@ export default function Registration() {
             </div>
             
             <div className="text-center flex-1">
-              <p className="mb-2 text-2xl font-black text-white md:text-3xl">"Do dado à decisão."</p>
-              <p className="mx-auto max-w-xl text-base leading-relaxed text-zinc-200 md:text-lg">Agora levamos essa inteligência para um ecossistema completo de conexões e oportunidades.</p>
+              <p className="mb-2 whitespace-nowrap text-xl font-black text-white md:text-2xl">"Do dado à decisão."</p>
+              <p className="mx-auto max-w-2xl text-sm leading-relaxed text-zinc-200 md:text-base">Agora levamos essa inteligência para um ecossistema completo de conexões e oportunidades.</p>
             </div>
             
             <div className="flex flex-col items-center border-t lg:border-t-0 lg:border-l border-white/15 pt-8 lg:pt-0 lg:pl-16 w-full lg:w-auto">
