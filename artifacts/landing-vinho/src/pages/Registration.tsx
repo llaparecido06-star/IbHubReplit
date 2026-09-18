@@ -341,21 +341,27 @@ export default function Registration() {
             {/* Right Col Grid */}
             <div className="min-[900px]:w-[64%] min-[900px]:self-center grid grid-cols-1 sm:grid-cols-4 gap-3 mt-4 min-[900px]:mt-0 w-full">
               <div className="min-[900px]:min-h-[210px] bg-[linear-gradient(145deg,rgba(10,10,8,0.98),rgba(3,4,6,0.96))] min-[900px]:bg-[linear-gradient(145deg,rgba(25,21,13,0.92),rgba(5,7,10,0.9))] backdrop-blur-md border border-[#D1A859]/45 rounded-2xl p-5 lg:p-6 shadow-[0_12px_36px_rgba(209,168,89,0.14)] transition-all duration-500 hover:-translate-y-1 hover:border-[#E8C56F]/75 hover:shadow-[0_14px_44px_rgba(209,168,89,0.28)] group">
-                <Globe className="w-8 h-8 text-[#E2B85F] mb-3 min-[900px]:mb-5 drop-shadow-[0_0_10px_rgba(226,184,95,0.35)] group-hover:scale-110 transition-transform duration-500" strokeWidth={1.7} />
-                <div className="font-sans font-black text-[17px] xl:text-2xl mb-2 text-white tracking-tight whitespace-nowrap">63 PAÍSES</div>
-                <div className="text-base min-[900px]:text-xs text-zinc-100 min-[900px]:text-zinc-300 leading-relaxed tracking-[0.035em] min-[900px]:tracking-normal font-medium">que representam 93% da importação global de vinhos</div>
+                <div className="mb-3 flex items-center justify-center gap-3 min-[900px]:mb-0 min-[900px]:block">
+                  <Globe className="w-8 h-8 text-[#E2B85F] min-[900px]:mb-5 drop-shadow-[0_0_10px_rgba(226,184,95,0.35)] group-hover:scale-110 transition-transform duration-500" strokeWidth={1.7} />
+                  <div className="font-sans font-black text-[17px] xl:text-2xl text-white tracking-tight whitespace-nowrap min-[900px]:mb-2">63 PAÍSES</div>
+                </div>
+                <div className="text-center min-[900px]:text-left text-base min-[900px]:text-xs text-zinc-100 min-[900px]:text-zinc-300 leading-relaxed tracking-[0.035em] min-[900px]:tracking-normal font-medium">que representam 93% da importação global de vinhos</div>
               </div>
               
               <div className="min-[900px]:min-h-[210px] bg-[linear-gradient(145deg,rgba(10,10,8,0.98),rgba(3,4,6,0.96))] min-[900px]:bg-[linear-gradient(145deg,rgba(25,21,13,0.92),rgba(5,7,10,0.9))] backdrop-blur-md border border-[#D1A859]/45 rounded-2xl p-5 lg:p-6 shadow-[0_12px_36px_rgba(209,168,89,0.14)] transition-all duration-500 hover:-translate-y-1 hover:border-[#E8C56F]/75 hover:shadow-[0_14px_44px_rgba(209,168,89,0.28)] group">
-                <BarChart3 className="w-8 h-8 text-[#E2B85F] mb-3 min-[900px]:mb-5 drop-shadow-[0_0_10px_rgba(226,184,95,0.35)] group-hover:scale-110 transition-transform duration-500" strokeWidth={1.7} />
-                <div className="font-sans font-black text-[17px] xl:text-2xl mb-2 text-white tracking-tight whitespace-nowrap">+10 ANOS</div>
-                <div className="text-base min-[900px]:text-xs text-zinc-100 min-[900px]:text-zinc-300 leading-relaxed tracking-[0.035em] min-[900px]:tracking-normal font-medium">de construção de inteligência e dados de mercado</div>
+                <div className="mb-3 flex items-center justify-center gap-3 min-[900px]:mb-0 min-[900px]:block">
+                  <BarChart3 className="w-8 h-8 text-[#E2B85F] min-[900px]:mb-5 drop-shadow-[0_0_10px_rgba(226,184,95,0.35)] group-hover:scale-110 transition-transform duration-500" strokeWidth={1.7} />
+                  <div className="font-sans font-black text-[17px] xl:text-2xl text-white tracking-tight whitespace-nowrap min-[900px]:mb-2">+10 ANOS</div>
+                </div>
+                <div className="text-center min-[900px]:text-left text-base min-[900px]:text-xs text-zinc-100 min-[900px]:text-zinc-300 leading-relaxed tracking-[0.035em] min-[900px]:tracking-normal font-medium">de construção de inteligência e dados de mercado</div>
               </div>
               
               <div className="min-[900px]:min-h-[210px] bg-[linear-gradient(145deg,rgba(10,10,8,0.98),rgba(3,4,6,0.96))] min-[900px]:bg-[linear-gradient(145deg,rgba(25,21,13,0.92),rgba(5,7,10,0.9))] backdrop-blur-md border border-[#D1A859]/45 rounded-2xl p-5 lg:p-6 shadow-[0_12px_36px_rgba(209,168,89,0.14)] transition-all duration-500 hover:-translate-y-1 hover:border-[#E8C56F]/75 hover:shadow-[0_14px_44px_rgba(209,168,89,0.28)] group">
-                <Database className="w-8 h-8 text-[#E2B85F] mb-3 min-[900px]:mb-5 drop-shadow-[0_0_10px_rgba(226,184,95,0.35)] group-hover:scale-110 transition-transform duration-500" strokeWidth={1.7} />
-                <div className="font-sans font-black text-2xl mb-2 text-white tracking-tight">MILHÕES</div>
-                <div className="text-base min-[900px]:text-xs text-zinc-100 min-[900px]:text-zinc-300 leading-relaxed tracking-[0.035em] min-[900px]:tracking-normal font-medium">de registros e transações monitorados continuamente</div>
+                <div className="mb-3 flex items-center justify-center gap-3 min-[900px]:mb-0 min-[900px]:block">
+                  <Database className="w-8 h-8 text-[#E2B85F] min-[900px]:mb-5 drop-shadow-[0_0_10px_rgba(226,184,95,0.35)] group-hover:scale-110 transition-transform duration-500" strokeWidth={1.7} />
+                  <div className="font-sans font-black text-2xl text-white tracking-tight min-[900px]:mb-2">MILHÕES</div>
+                </div>
+                <div className="text-center min-[900px]:text-left text-base min-[900px]:text-xs text-zinc-100 min-[900px]:text-zinc-300 leading-relaxed tracking-[0.035em] min-[900px]:tracking-normal font-medium">de registros e transações monitorados continuamente</div>
               </div>
 
               <div className="min-[900px]:min-h-[210px] bg-[linear-gradient(145deg,rgba(10,10,8,0.98),rgba(3,4,6,0.96))] min-[900px]:bg-[linear-gradient(145deg,rgba(25,21,13,0.92),rgba(5,7,10,0.9))] backdrop-blur-md border border-[#D1A859]/45 rounded-2xl p-5 lg:p-6 flex flex-col justify-center shadow-[0_12px_36px_rgba(209,168,89,0.14)] transition-all duration-500 hover:-translate-y-1 hover:border-[#E8C56F]/75 hover:shadow-[0_14px_44px_rgba(209,168,89,0.28)] group">
