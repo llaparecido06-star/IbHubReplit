@@ -445,7 +445,14 @@ export default function Registration() {
           className="absolute inset-0 h-full w-full object-cover object-center xl:h-auto xl:object-contain"
         />
         <div
-          className="absolute inset-0"
+          className="absolute inset-0 md:hidden"
+          style={{
+            backgroundImage: "linear-gradient(to bottom,rgba(3,5,6,.78),rgba(3,5,6,.62) 55%,rgba(3,5,6,.48))",
+          }}
+          aria-hidden="true"
+        />
+        <div
+          className="absolute inset-0 hidden md:block"
           style={{
             backgroundImage: "linear-gradient(90deg,rgba(3,5,6,.97),rgba(3,5,6,.88) 47%,rgba(3,5,6,.5))",
           }}
@@ -487,7 +494,7 @@ export default function Registration() {
         </Container>
 
         {/* Questions Callout */}
-        <div className="relative z-10 mt-8 border-t border-[#D1A859]/25 bg-black/80 backdrop-blur-[1px]">
+        <div className="relative z-10 mt-8 border-t border-[#D1A859]/25 bg-black/35 md:bg-black/80 backdrop-blur-[1px]">
           <Container className="py-6 md:py-7">
             <h3 className="mb-4 text-center text-base font-bold text-[#FFD04F] md:text-left md:text-lg">Perguntas que você poderá fazer no lançamento:</h3>
             <div className="grid gap-3 md:grid-cols-3">
