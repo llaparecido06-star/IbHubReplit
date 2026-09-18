@@ -296,28 +296,37 @@ export default function Registration() {
       </Section>
       {/* ================= IDEAL.BI X IBHUB BANNER ================= */}
       <Section overflowVisible id="inteligencia-idealbi" className="bg-[#05070a] pt-2 pb-[11px] md:pt-3 md:pb-[14px] relative flex items-center min-h-[600px] xl:min-h-[520px]">
-        <TransitionBackground
-          backgroundImage={`url(${BASE}bg-idealbi-ibhub-globe.png)`}
-          className="bg-no-repeat xl:bg-[length:100%_auto] xl:bg-top"
-        />
-        <div 
-          className="absolute inset-0 hidden xl:block" 
+        <div
+          className="pointer-events-none absolute inset-x-0 -top-[40px] bottom-0"
           style={{
-            backgroundImage: "linear-gradient(to right, rgba(5,7,10,1) 0%, rgba(5,7,10,0.95) 30%, rgba(5,7,10,0.6) 60%, rgba(5,7,10,0) 100%)"
-          }} 
-        />
-        <div 
-          className="absolute inset-0 hidden md:block xl:hidden" 
-          style={{
-            backgroundImage: "linear-gradient(to bottom, rgba(5,7,10,0.98) 0%, rgba(5,7,10,0.85) 40%, rgba(5,7,10,0.7) 70%, rgba(5,7,10,0.95) 100%)"
-          }} 
-        />
-        <div 
-          className="absolute inset-0 md:hidden" 
-          style={{
-            backgroundImage: "linear-gradient(to bottom, rgba(5,7,10,0.98) 0%, rgba(5,7,10,0.9) 40%, rgba(5,7,10,0.7) 70%, rgba(5,7,10,0.95) 100%)"
-          }} 
-        />
+            WebkitMaskImage: "linear-gradient(to bottom, transparent 0, black 40px)",
+            maskImage: "linear-gradient(to bottom, transparent 0, black 40px)",
+          }}
+          aria-hidden="true"
+        >
+          <div
+            className="absolute inset-0 bg-cover bg-center bg-no-repeat xl:bg-[length:100%_auto] xl:bg-top"
+            style={{ backgroundImage: `url(${BASE}bg-idealbi-ibhub-globe.png)` }}
+          />
+          <div 
+            className="absolute inset-0 hidden xl:block" 
+            style={{
+              backgroundImage: "linear-gradient(to right, rgba(5,7,10,1) 0%, rgba(5,7,10,0.95) 30%, rgba(5,7,10,0.6) 60%, rgba(5,7,10,0) 100%)"
+            }} 
+          />
+          <div 
+            className="absolute inset-0 hidden md:block xl:hidden" 
+            style={{
+              backgroundImage: "linear-gradient(to bottom, rgba(5,7,10,0.98) 0%, rgba(5,7,10,0.85) 40%, rgba(5,7,10,0.7) 70%, rgba(5,7,10,0.95) 100%)"
+            }} 
+          />
+          <div 
+            className="absolute inset-0 md:hidden" 
+            style={{
+              backgroundImage: "linear-gradient(to bottom, rgba(5,7,10,0.98) 0%, rgba(5,7,10,0.9) 40%, rgba(5,7,10,0.7) 70%, rgba(5,7,10,0.95) 100%)"
+            }} 
+          />
+        </div>
         
         <Container className="relative z-10 w-full">
           <div className="flex flex-col min-[900px]:flex-row items-start justify-between gap-5 min-[900px]:gap-6">
