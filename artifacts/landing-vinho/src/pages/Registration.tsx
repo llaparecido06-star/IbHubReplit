@@ -322,7 +322,7 @@ export default function Registration() {
               </div>
               
               <div className="max-w-lg rounded-xl border border-[#D1A859]/40 bg-[#05070A]/80 p-5 text-center shadow-[0_10px_35px_rgba(209,168,89,0.14)] backdrop-blur-sm min-[900px]:rounded-none min-[900px]:border-y-0 min-[900px]:border-r-0 min-[900px]:border-l-2 min-[900px]:bg-transparent min-[900px]:p-0 min-[900px]:pl-5 min-[900px]:text-left min-[900px]:shadow-none min-[900px]:backdrop-blur-none">
-                <p className="text-base text-zinc-200 leading-[1.7] drop-shadow-md">
+                <p className="text-[17px] min-[900px]:text-base font-semibold min-[900px]:font-normal text-white min-[900px]:text-zinc-300 leading-[1.65]">
                   A experiência e a inteligência de mercado da IDEAL.BI agora se conecta a um novo ecossistema criado para aproximar pessoas, empresas, dados e oportunidades.
                 </p>
               </div>
