@@ -4645,6 +4645,80 @@ describe("deterministic follow-up merging", () => {
     )).toBe(false);
   });
 
+  it.each([
+    "Qual o tamanho do mercado brasileiro em 2025?",
+    "Qual foi o volume e o valor da importação do Brasil em 2025?",
+    "Qual foi o crescimento das importações do Brasil em 2024 x 2025?",
+  ])("does not inject a prior entity into a market-wide time-series tool: %s", question => {
+    const args = { metric: "both", ano_inicio: 2024, ano_fim: 2025 };
+    expect(inheritValidatedTimeSeriesScope(
+      "get_time_series",
+      args,
+      {
+        action: "ranking",
+        dimension: "distribuidor",
+        dimensions: ["distribuidor"],
+        filters: [{ dim: "distribuidor", val: "EXEMPLO" }],
+        rank_by: "value",
+        top_n: 15,
+      },
+      question,
+      "market_brasil_imports",
+    )).toEqual(args);
+  });
+
+  it("removes an active OR-filter dimension and preserves unrelated filters", () => {
+    const pending: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: [{ dim: "tipo", val: "TINTO" }],
+      or_filters: [
+        { dim: "pais_origem", val: "FRANÇA" },
+        { dim: "pais_origem", val: "ITÁLIA" },
+      ],
+      rank_by: "value",
+      top_n: 15,
+    };
+    const merged = mergeMarketQueryIntentWithPrevious(
+      { action: "clarify", filters: [], clarification: "Qual origem?", confidence: 0.4 },
+      pending,
+      "Remover país de origem",
+      "market_brasil_imports",
+    );
+
+    expect(merged.filters).toEqual([{ dim: "tipo", val: "TINTO" }]);
+    expect(merged.or_filters).toBeUndefined();
+  });
+
+  it.each([
+    "Sem produtor definido",
+    "Mostrar ranking sem dados estimados de origem",
+    "Remover categoria premium",
+    "Remover país de origem inexistente",
+  ])("does not reinterpret ambiguous or ineffective text as a filter removal: %s", question => {
+    const pending: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: [{ dim: "tipo", val: "TINTO" }],
+      rank_by: "value",
+      top_n: 15,
+    };
+    const raw: RawMarketQueryIntent = {
+      action: "clarify",
+      filters: [],
+      clarification: "Preciso confirmar.",
+      confidence: 0.4,
+    };
+    expect(mergeMarketQueryIntentWithPrevious(
+      raw,
+      pending,
+      question,
+      "market_brasil_imports",
+    )).toMatchObject({ action: "clarify" });
+  });
+
   it("replaces a prior exact price range only when the user explicitly asks for another", () => {
     const merged = mergeMarketQueryIntentWithPrevious(ranking({
       dimension: null,
@@ -4788,6 +4862,103 @@ describe("deterministic follow-up merging", () => {
         ano: 2025,
       },
     });
+  });
+
+  it("removes an origin filter from a pending plan without asking for a replacement", () => {
+    const pending: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "produtor",
+      dimensions: ["produtor"],
+      filters: [{ dim: "pais_origem", val: "ESTADOS UNIDOS" }],
+      rank_by: "value",
+      rank_metrics: ["value", "volume"],
+      ano_inicio: 2024,
+      ano_fim: 2026,
+      top_n: 15,
+    };
+    const merged = mergeMarketQueryIntentWithPrevious(
+      {
+        action: "clarify",
+        filters: [],
+        clarification: "Qual o novo país de origem?",
+        confidence: 0.4,
+      },
+      pending,
+      "Remover: pais_origem: ESTADOS UNIDOS",
+      "market_brasil_imports",
+    );
+    const validated = validateMarketQueryIntent(merged, "market_brasil_imports");
+
+    expect(validated).toMatchObject({
+      status: "ready",
+      intent: {
+        dimension: "produtor",
+        dimensions: ["produtor"],
+        filters: [],
+        rank_metrics: ["value", "volume"],
+        ano_inicio: 2024,
+        ano_fim: 2026,
+      },
+    });
+  });
+
+  it("removes a producer filter while preserving the remaining confirmed scope", () => {
+    const pending: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "rotulo",
+      dimensions: ["rotulo"],
+      filters: [
+        { dim: "descricao_ncm", val: "ESPUMANTES" },
+        { dim: "produtor", val: "EXEMPLO" },
+      ],
+      rank_by: "value",
+      rank_metrics: ["value", "volume"],
+      ano_inicio: 2024,
+      ano_fim: 2026,
+      top_n: 15,
+    };
+    const merged = mergeMarketQueryIntentWithPrevious(
+      {
+        action: "clarify",
+        filters: [],
+        clarification: "Qual produtor?",
+        confidence: 0.5,
+      },
+      pending,
+      "Desconsiderar produtor",
+      "market_brasil_imports",
+    );
+    const validated = validateMarketQueryIntent(merged, "market_brasil_imports");
+
+    expect(validated).toMatchObject({
+      status: "ready",
+      intent: {
+        dimension: "rotulo",
+        filters: [{ dim: "descricao_ncm", val: "ESPUMANTES" }],
+        rank_metrics: ["value", "volume"],
+        ano_inicio: 2024,
+        ano_fim: 2026,
+      },
+    });
+  });
+
+  it.each([
+    "Qual o tamanho do mercado brasileiro em 2025?",
+    "Qual foi o volume e o valor da importação do Brasil em 2025?",
+    "Qual foi o crescimento das importações do Brasil em 2024 x 2025?",
+  ])("does not inherit a prior entity scope for a market-wide aggregate: %s", question => {
+    expect(shouldInheritValidatedScopeForTemporalQuery(
+      { action: "other", filters: [], follow_up: true },
+      {
+        action: "ranking",
+        dimension: "distribuidor",
+        dimensions: ["distribuidor"],
+        filters: [{ dim: "distribuidor", val: "EXEMPLO" }],
+        rank_by: "value",
+        top_n: 15,
+      },
+      question,
+    )).toBe(false);
   });
 
   it("changes only the period even when the model repeats unrelated dimensions and filters", () => {

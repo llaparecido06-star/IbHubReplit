@@ -2145,7 +2145,12 @@ function inferredClearFilters(question: string): boolean {
 }
 
 function inferredExplicitNewScope(question: string): boolean {
-  return /\b(?:nova\s+consulta|come(?:çar|ce)\s+do\s+zero|ignore\s+(?:os\s+)?filtros?\s+anteriores?|new\s+query|start\s+over|forget\s+(?:the\s+)?previous\s+filters?|nueva\s+consulta|empezar\s+de\s+cero|ignora\s+los\s+filtros\s+anteriores|nouvelle\s+requ[êe]te|repartir\s+de\s+z[ée]ro|nuova\s+ricerca|ricominciare\s+da\s+zero)\b/i.test(question);
+  const explicitReset = /\b(?:nova\s+consulta|come(?:çar|ce)\s+do\s+zero|ignore\s+(?:os\s+)?filtros?\s+anteriores?|new\s+query|start\s+over|forget\s+(?:the\s+)?previous\s+filters?|nueva\s+consulta|empezar\s+de\s+cero|ignora\s+los\s+filtros\s+anteriores|nouvelle\s+requ[êe]te|repartir\s+de\s+z[ée]ro|nuova\s+ricerca|ricominciare\s+da\s+zero)\b/i.test(question);
+  if (explicitReset) return true;
+  const normalized = question.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const asksMarketWideAggregate = /\b(?:tamanho|total|valor|volume|crescimento|evolucao)\b/.test(normalized)
+    && /\b(?:mercado\s+brasileiro|importa(?:cao|coes)\s+do\s+brasil|importado\s+(?:pelo|no)\s+brasil)\b/.test(normalized);
+  return asksMarketWideAggregate;
 }
 
 function inferredContinuationQuestion(question: string): boolean {
@@ -2843,6 +2848,76 @@ function inferFilterOnlyRankingFollowUp(
 }
 
 /**
+ * A revision such as “Remover pais_origem” or “Desconsiderar produtor” is a
+ * complete edit. It must not become a clarification asking for a replacement
+ * value: the named filter is removed and the rest of the pending plan remains
+ * unchanged.
+ */
+function inferExplicitFilterRemovalFollowUp(
+  previous: ValidatedRankingIntent,
+  question: string,
+  tableName: string,
+): RawMarketQueryIntent | null {
+  const normalized = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[_-]+/g, " ")
+    .replace(/[^\p{L}\p{N}\s]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!/^(?:remover|remova|retirar|retire|desconsiderar|desconsidere|excluir|exclua)\b/.test(normalized)) {
+    return null;
+  }
+  const aliases: Array<[RegExp, string]> = [
+    [/\b(?:pais de origem|pais origem|origem)\b/, "pais_origem"],
+    [/\b(?:distribuidor|distribuidores|importador|importadores)\b/, "distribuidor"],
+    [/\b(?:produtor|produtores|marca|marcas)\b/, "produtor"],
+    [/\b(?:rotulo|rotulos)\b/, "rotulo"],
+    [/\b(?:tipo|tipos|cor|cores)\b/, "tipo"],
+    [/\b(?:categoria|categorias|descricao ncm|ncm)\b/, "descricao_ncm"],
+    [/\b(?:regiao|regioes)\b/, "regiao"],
+    [/\b(?:doc|docs)\b/, "doc"],
+    [/\b(?:uva|uvas)\b/, "uva"],
+    [/\b(?:continente|continentes)\b/, "continente"],
+  ];
+  const activeDimensions = new Set([
+    ...previous.filters.map(filter => normalizeDim(filter.dim, tableName, "filter")),
+    ...(previous.or_filters ?? []).map(filter => normalizeDim(filter.dim, tableName, "filter")),
+  ]);
+  const removed = aliases
+    .filter(([pattern]) => pattern.test(normalized))
+    .map(([, dimension]) => normalizeDim(dimension, tableName, "filter"));
+  const activeRemoved = removed.filter(dimension => activeDimensions.has(dimension));
+  if (!activeRemoved.length) return null;
+  return {
+    action: "ranking",
+    dimension: previous.dimension,
+    dimensions: previousDimensions(previous),
+    filters: [],
+    or_filters: [],
+    rank_by: previous.rank_by,
+    rank_metrics: previous.rank_metrics,
+    ano: previous.ano ?? null,
+    ano_inicio: previous.ano_inicio ?? null,
+    ano_fim: previous.ano_fim ?? null,
+    mes: previous.mes ?? null,
+    mes_fim: previous.mes_fim ?? null,
+    rolling_months: previous.rolling_months,
+    comparison_years: previous.comparison_years ?? [],
+    top_n: previous.top_n,
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    clarification: null,
+    follow_up: true,
+    clear_filters: false,
+    clear_period: false,
+    remove_filter_dimensions: [...new Set(activeRemoved)],
+  };
+}
+
+/**
  * An explicit switch to sparkling wines replaces the previous NCM category.
  * Models sometimes return both VINHOS and ESPUMANTES, or encode ROSE in the
  * sparkling-style column. Keep the previous ranking dimensions and repair the
@@ -3080,6 +3155,7 @@ export function mergeMarketQueryIntentWithPrevious(
   const explicitProducerRoleCorrection = tableName === "market_brasil_imports"
     ? inferBrasilImportsExplicitProducerRoleCorrection(previous, question)
     : null;
+  const explicitFilterRemoval = inferExplicitFilterRemovalFollowUp(previous, question, tableName);
   const filterOnlyFollowUp = inferFilterOnlyRankingFollowUp(raw, previous, question, tableName);
   const sparklingCategoryFollowUp = inferBrasilImportsSparklingCategoryFollowUp(
     raw,
@@ -3119,6 +3195,7 @@ export function mergeMarketQueryIntentWithPrevious(
     }
     : null;
   const effectiveRaw = explicitProducerRoleCorrection
+    ?? explicitFilterRemoval
     ?? sameScopeDimensionFollowUp
     ?? dimensionOnlyFollowUp
     ?? listExpansionFollowUp
@@ -3254,7 +3331,9 @@ export function inheritValidatedTimeSeriesScope(
   if (
     !previous
     || !["get_time_series", "get_yoy_comparison", "get_trending"].includes(toolName)
-    || /\b(?:nova\s+consulta|sem\s+filtros?|mercado\s+(?:completo|geral)|todos\s+os\s+produtos)\b/i.test(question)
+    || inferredExplicitNewScope(question)
+    || inferredClearFilters(question)
+    || /\b(?:mercado\s+(?:completo|geral)|todos\s+os\s+produtos)\b/i.test(question)
   ) {
     return args;
   }
