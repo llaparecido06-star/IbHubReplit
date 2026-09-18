@@ -27,7 +27,7 @@ const Button = ({
 }: React.ButtonHTMLAttributes<HTMLButtonElement>) => (
   <button
     {...props}
-    className={`inline-flex items-center justify-center gap-2 bg-gradient-to-r from-yellow-500 to-yellow-400 hover:from-yellow-400 hover:to-yellow-300 text-black font-black uppercase tracking-widest text-sm py-4 px-8 rounded-lg shadow-[0_4px_24px_rgba(234,179,8,0.3)] transition-all duration-300 transform hover:scale-[1.02] active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed ${className}`}
+    className={`inline-flex items-center justify-center gap-2 bg-gradient-to-r from-[#D1A859] to-[#F1D574] hover:from-[#E0BE74] hover:to-[#F6E19A] text-black font-black uppercase tracking-widest text-sm py-4 px-8 rounded-2xl shadow-[0_4px_24px_rgba(209,168,89,0.32)] transition-all duration-300 transform hover:scale-[1.02] active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed ${className}`}
   >
     {children}
   </button>
@@ -86,18 +86,18 @@ export default function Registration() {
       }}>
         <Container className="relative z-10 grid md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-12 items-center">
           <div className="flex flex-col items-start gap-6 animate-in slide-in-from-bottom-8 duration-700 fade-in">
-            <div className="inline-flex items-center gap-3 px-4 py-1.5 rounded-full border border-yellow-500/30 bg-yellow-500/10 text-yellow-500 text-[10px] md:text-xs font-bold tracking-[0.2em] uppercase backdrop-blur-sm">
+            <div className="inline-flex items-center gap-3 px-4 py-1.5 rounded-full border border-[#D1A859]/30 bg-[#D1A859]/10 text-[#D1A859] text-[10px] md:text-xs font-bold tracking-[0.2em] uppercase backdrop-blur-sm">
               <span>16 DE OUTUBRO DE 2026</span>
-              <span className="w-1 h-1 rounded-full bg-yellow-500"></span>
+              <span className="w-1 h-1 rounded-full bg-[#D1A859]"></span>
               <span>EVENTO ONLINE</span>
-              <span className="w-1 h-1 rounded-full bg-yellow-500"></span>
+              <span className="w-1 h-1 rounded-full bg-[#D1A859]"></span>
               <span>GRATUITO</span>
             </div>
             
             <h1 className="text-5xl md:text-5xl lg:text-[3.5rem] font-bold leading-[0.98] tracking-tight uppercase font-serif text-white drop-shadow-2xl">
               <span className="block md:whitespace-nowrap">O MERCADO DE VINHOS</span>
               <span className="block md:whitespace-nowrap">ESTÁ ENTRANDO EM</span>
-              <span className="block md:whitespace-nowrap text-transparent bg-clip-text bg-gradient-to-r from-yellow-500 to-yellow-200">
+              <span className="block md:whitespace-nowrap text-transparent bg-clip-text bg-gradient-to-r from-[#D1A859] to-[#F1D574]">
                 UM NOVO CICLO
               </span>
             </h1>
@@ -108,16 +108,16 @@ export default function Registration() {
             </p>
 
             <div className="flex flex-col items-start gap-4">
-              <div className="h-px w-20 bg-yellow-500" aria-hidden="true" />
+              <div className="h-px w-20 bg-[#D1A859]" aria-hidden="true" />
               <div className="flex items-center gap-4">
-                <span className="text-base md:text-lg font-normal uppercase tracking-[.06em] text-yellow-400">
+                <span className="text-base md:text-lg font-normal uppercase tracking-[.06em] text-[#D1A859]">
                   Lançamento oficial
                 </span>
                 <div>
                   <img
                     src={`${BASE}ibhub-logo-white.png`}
                     alt="IBHub"
-                    className="h-6 w-auto"
+                    className="h-9 md:h-10 w-auto"
                   />
                 </div>
               </div>
@@ -128,9 +128,9 @@ export default function Registration() {
                 GARANTIR MINHA VAGA GRATUITA <ChevronRight className="w-5 h-5" />
               </Button>
               <div className="flex items-center gap-4 text-xs md:text-sm text-zinc-400 font-medium">
-                <span className="flex items-center gap-2"><Calendar className="w-4 h-4 text-yellow-500" /> Vagas limitadas</span>
+                <span className="flex items-center gap-2"><Calendar className="w-4 h-4 text-[#D1A859]" /> Vagas limitadas</span>
                 <span className="w-px h-4 bg-zinc-700"></span>
-                <span className="flex items-center gap-2"><Globe className="w-4 h-4 text-yellow-500" /> Participação 100% online</span>
+                <span className="flex items-center gap-2"><Globe className="w-4 h-4 text-[#D1A859]" /> Participação 100% online</span>
               </div>
             </div>
           </div>
