@@ -553,7 +553,7 @@ export default function Registration() {
       {/* ================= O QUE VOCÊ VAI DESCOBRIR ================= */}
       <Section overflowVisible className="bg-[#070806] text-white py-6 md:py-10">
         <TransitionBackground backgroundImage={`linear-gradient(rgba(4,5,4,.78),rgba(4,5,4,.92)), url(${BASE}bg-section-6-vineyard.png)`} />
-        <Container>
+        <Container className="relative z-10">
           <div className="mb-8 text-center">
             <div className="mb-3 flex items-center justify-center gap-4">
               <span className="h-px w-12 bg-[#D1A859]" aria-hidden="true" />
