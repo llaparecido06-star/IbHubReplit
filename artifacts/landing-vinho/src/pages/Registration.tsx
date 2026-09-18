@@ -264,9 +264,6 @@ export default function Registration() {
                 E se tudo isso estivesse conectado em{" "}
                 <span className="text-[#D1A859]">um único lugar?</span>
               </h3>
-              <p className="mt-1 text-sm md:text-base font-semibold text-zinc-300">
-                É isso que vamos apresentar no dia 16 de outubro.
-              </p>
               <Button onClick={scrollToForm} className="mt-4 px-8 md:px-10">
                 Quero conhecer o IBHub <ChevronRight className="w-5 h-5" />
               </Button>
