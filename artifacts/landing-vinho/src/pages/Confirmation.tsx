@@ -30,7 +30,7 @@ export default function Confirmation() {
           <img 
             src={`${BASE}idealbi-logo2-transparent.png`} 
             alt="IDEAL.BI" 
-            className="h-auto w-28 opacity-90 brightness-0 invert md:w-32" 
+            className="h-7 opacity-90 brightness-0 invert md:h-8"
           />
           <div className="w-px h-4 bg-white/20"></div>
           <img 
