@@ -439,7 +439,7 @@ export default function Registration() {
       {/* ================= IA DE MERCADO ================= */}
       <Section id="ia-de-mercado" className="bg-[#040608] pt-6 pb-0 md:pt-10 relative overflow-hidden border-b border-white/5">
         <img
-          src={`${BASE}bg-market-ai-laptop-vineyard.png`}
+          src={`${BASE}bg-section-5-market-ai-new.png`}
           alt=""
           aria-hidden="true"
           className="absolute inset-0 h-full w-full object-cover object-center xl:h-auto xl:object-contain"
