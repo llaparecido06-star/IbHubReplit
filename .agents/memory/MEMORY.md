@@ -88,4 +88,4 @@
 - [Versionamento de RPCs pagas](market-ai-rpc-contract-rollout.md) — preserve o retorno publicado; adicione uma nova versão estruturada e faça rollout DB-first com fallback só para função ausente.
 - [Substituição de apresentações](presentation-replacement-access.md) — preserve liberações graduais pela posição do slide e troque o manifesto em uma única transação.
 - [Landing de vinho — seções aprovadas](landing-vinho-approved-sections.md) — seções 1 a 6 estão fechadas; só reabra se o usuário pedir explicitamente.
-- [Destaque dourado da seção 6](landing-vinho-section-6-gold.md) — “CONQUISTAR” deve permanecer dourado em todos os layouts e ajustes da seção 6.
+- [Dourado institucional da landing](landing-vinho-institutional-gold.md) — use #D1A859 nos destaques; nunca substitua pelo amarelo padrão saturado.

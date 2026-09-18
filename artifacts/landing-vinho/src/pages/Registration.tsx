@@ -585,16 +585,20 @@ export default function Registration() {
           className="absolute inset-0 h-full w-full object-cover object-center xl:h-auto xl:object-contain"
         />
         <div className="absolute inset-0 bg-gradient-to-b from-[#05070a]/80 to-[#05070a]/95" aria-hidden="true" />
-        <div className="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-yellow-500 to-transparent opacity-50"></div>
+        <div className="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#D1A859] to-transparent opacity-50"></div>
         <Container className="relative z-10">
-          <p className="mb-4 text-center text-xs font-bold uppercase tracking-[.32em] text-yellow-500">Para quem é este lançamento</p>
-          <h2 className="font-serif text-3xl md:text-5xl text-center font-bold mb-5 text-zinc-100 leading-tight">
+          <div className="mb-3 flex items-center justify-center gap-4">
+            <span className="h-px w-12 bg-[#D1A859]" aria-hidden="true" />
+            <p className="text-center text-[0.68rem] font-bold uppercase tracking-[.34em] text-[#D1A859] md:text-xs">Para quem é este lançamento</p>
+            <span className="h-px w-12 bg-[#D1A859]" aria-hidden="true" />
+          </div>
+          <h2 className="mb-3 text-center font-serif text-3xl font-bold leading-[1.05] text-zinc-100 md:text-[2.65rem]">
             Se você faz parte do mercado de vinhos,<br/>
-            <span className="text-yellow-500">este lançamento é para você.</span>
+            <span className="text-[#D1A859]">este lançamento é para você.</span>
           </h2>
-          <p className="mx-auto mb-14 max-w-3xl text-center text-sm text-zinc-400">O IBHub foi criado para conectar toda a cadeia do vinho e oferecer inteligência de mercado para cada perfil, do produtor ao consumidor final.</p>
+          <p className="mx-auto mb-7 max-w-3xl text-center text-sm leading-relaxed text-zinc-300 md:text-base">O IBHub foi criado para conectar toda a cadeia do vinho e oferecer inteligência de mercado para cada perfil, do produtor ao consumidor final.</p>
           
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 text-center">
+          <div className="grid grid-cols-1 gap-3 text-center sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6">
             {[
               { icon: <Grape />, label: "Produtores e Vinícolas", desc: "Entenda o mercado, encontre novos clientes e amplie sua presença global." },
               { icon: <Truck />, label: "Importadores e Distribuidores", desc: "Identifique oportunidades, acompanhe tendências e tome decisões mais assertivas." },
@@ -603,14 +607,20 @@ export default function Registration() {
               { icon: <Landmark />, label: "Investidores e Empreendedores", desc: "Avalie o potencial do mercado e identifique novos negócios com dados reais." },
               { icon: <Wine />, label: "Entusiastas e Apreciadores", desc: "Acompanhe o mercado, descubra regiões, rótulos e tendências do vinho." },
             ].map((item, i) => (
-              <div key={i} className="flex min-h-64 flex-col items-center rounded-xl border border-yellow-500/30 bg-black/45 px-4 py-7 group cursor-default">
-                <div className="w-16 h-16 rounded-full border border-yellow-500/60 flex items-center justify-center mb-5 text-yellow-500 group-hover:bg-yellow-500 group-hover:text-black transition-all duration-300 shadow-[0_0_15px_rgba(234,179,8,0.1)]">
-                  {React.cloneElement(item.icon as any, { className: "w-8 h-8" })}
+              <div key={i} className="group flex flex-col items-center rounded-lg border border-[#D1A859]/55 bg-black/65 px-4 py-5 shadow-[0_10px_24px_rgba(0,0,0,.28)] transition-all duration-300 hover:-translate-y-1 hover:border-[#D1A859]/85">
+                <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-[#D1A859]/75 text-[#D1A859] shadow-[0_0_15px_rgba(209,168,89,.12)] transition-all duration-300 group-hover:bg-[#D1A859] group-hover:text-black">
+                  {React.cloneElement(item.icon as any, { className: "w-6 h-6" })}
                 </div>
-                <span className="text-sm font-semibold text-zinc-300 px-2 leading-tight">{item.label}</span>
-                <p className="mt-3 text-xs leading-relaxed text-zinc-500">{item.desc}</p>
+                <span className="px-1 text-sm font-bold uppercase leading-tight text-white">{item.label}</span>
+                <p className="mt-3 text-xs leading-relaxed text-zinc-300">{item.desc}</p>
               </div>
             ))}
+          </div>
+
+          <div className="mt-6 flex items-center justify-center gap-4 text-center">
+            <span className="h-px w-12 bg-gradient-to-r from-transparent to-[#D1A859] md:w-16" aria-hidden="true" />
+            <p className="max-w-xs text-[0.68rem] font-bold uppercase leading-relaxed tracking-[.3em] text-[#D1A859] md:max-w-none md:text-xs">Dados reais. Pessoas reais. Um mercado mais forte.</p>
+            <span className="h-px w-12 bg-gradient-to-l from-transparent to-[#D1A859] md:w-16" aria-hidden="true" />
           </div>
         </Container>
       </Section>
