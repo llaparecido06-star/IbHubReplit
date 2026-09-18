@@ -281,7 +281,7 @@ export default function Registration() {
         </Container>
       </Section>
       {/* ================= IDEAL.BI X IBHUB BANNER ================= */}
-      <Section id="inteligencia-idealbi" className="bg-[#05070a] bg-cover bg-center bg-no-repeat pt-5 pb-20 md:pt-7 md:pb-28 relative flex items-center min-h-[600px] xl:min-h-[520px] xl:bg-[length:100%_auto] xl:bg-top border-y border-white/5" style={{
+      <Section id="inteligencia-idealbi" className="bg-[#05070a] bg-cover bg-center bg-no-repeat pt-5 pb-6 md:pt-7 md:pb-8 relative flex items-center min-h-[600px] xl:min-h-[520px] xl:bg-[length:100%_auto] xl:bg-top border-y border-white/5" style={{
         backgroundImage: `url(${BASE}bg-idealbi-ibhub-globe.png)`,
       }}>
         <div 
@@ -335,13 +335,13 @@ export default function Registration() {
             <div className="min-[900px]:w-[64%] min-[900px]:self-center grid grid-cols-1 sm:grid-cols-4 gap-3 mt-4 min-[900px]:mt-0 w-full">
               <div className="min-h-[210px] bg-[linear-gradient(145deg,rgba(25,21,13,0.92),rgba(5,7,10,0.9))] backdrop-blur-md border border-[#D1A859]/45 rounded-2xl p-5 lg:p-6 shadow-[0_12px_36px_rgba(209,168,89,0.14)] transition-all duration-500 hover:-translate-y-1 hover:border-[#E8C56F]/75 hover:shadow-[0_14px_44px_rgba(209,168,89,0.28)] group">
                 <Globe className="w-8 h-8 text-[#E2B85F] mb-5 drop-shadow-[0_0_10px_rgba(226,184,95,0.35)] group-hover:scale-110 transition-transform duration-500" strokeWidth={1.7} />
-                <div className="font-sans font-black text-2xl mb-2 text-white tracking-tight">63 PAÍSES</div>
+                <div className="font-sans font-black text-[17px] xl:text-2xl mb-2 text-white tracking-tight whitespace-nowrap">63 PAÍSES</div>
                 <div className="text-xs text-zinc-300 leading-relaxed font-medium">que representam 93% da importação global de vinhos</div>
               </div>
               
               <div className="min-h-[210px] bg-[linear-gradient(145deg,rgba(25,21,13,0.92),rgba(5,7,10,0.9))] backdrop-blur-md border border-[#D1A859]/45 rounded-2xl p-5 lg:p-6 shadow-[0_12px_36px_rgba(209,168,89,0.14)] transition-all duration-500 hover:-translate-y-1 hover:border-[#E8C56F]/75 hover:shadow-[0_14px_44px_rgba(209,168,89,0.28)] group">
                 <BarChart3 className="w-8 h-8 text-[#E2B85F] mb-5 drop-shadow-[0_0_10px_rgba(226,184,95,0.35)] group-hover:scale-110 transition-transform duration-500" strokeWidth={1.7} />
-                <div className="font-sans font-black text-2xl mb-2 text-white tracking-tight">+10 ANOS</div>
+                <div className="font-sans font-black text-[17px] xl:text-2xl mb-2 text-white tracking-tight whitespace-nowrap">+10 ANOS</div>
                 <div className="text-xs text-zinc-300 leading-relaxed font-medium">de construção de inteligência e dados de mercado</div>
               </div>
               
