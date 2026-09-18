@@ -258,7 +258,7 @@ export default function Registration() {
           <div className="mt-12 md:mt-16 flex items-center gap-5">
             <span className="hidden md:block h-px flex-1 bg-gradient-to-r from-transparent to-[#D1A859]" />
             <div className="text-center max-w-3xl">
-              <h3 className="font-[Barlow\ Condensed] text-2xl md:text-4xl font-black uppercase leading-tight">
+              <h3 className="font-serif text-2xl md:text-4xl font-bold uppercase leading-tight">
                 E se tudo isso estivesse conectado em um único lugar?
               </h3>
               <p className="mt-2 text-sm md:text-base font-semibold text-zinc-300">
