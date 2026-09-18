@@ -9,15 +9,15 @@ import {
 const BASE = import.meta.env.BASE_URL;
 
 const Section = ({ children, className = "", style = {}, id = "" }: any) => (
-  <section id={id} className={`w-full relative overflow-hidden ${className}`} style={style}>
+  <section
+    id={id}
+    className={`w-full relative overflow-hidden ${className}`}
+    style={{ ...style, borderColor: "transparent" }}
+  >
     {children}
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute inset-x-[-4%] top-[-0.5rem] z-20 h-16 bg-gradient-to-b from-[#050607]/95 via-[#050607]/55 to-transparent backdrop-blur-[8px]"
-    />
-    <div
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-x-[-4%] bottom-[-0.5rem] z-20 h-16 bg-gradient-to-b from-transparent via-[#050607]/55 to-[#050607]/95 backdrop-blur-[8px]"
+      className="pointer-events-none absolute inset-x-[-5%] bottom-[-1rem] z-20 h-20 bg-gradient-to-b from-transparent via-[#050607]/60 to-[#050607] blur-[10px]"
     />
   </section>
 );
