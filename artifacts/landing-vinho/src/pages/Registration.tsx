@@ -197,7 +197,7 @@ export default function Registration() {
           src={`${BASE}ibhub-logo-white.png`}
           alt=""
           aria-hidden="true"
-          className="absolute left-[67%] top-[38%] z-[2] hidden h-8 w-auto md:block lg:h-10"
+          className="absolute left-[62.5%] top-[46%] z-[2] hidden h-7 w-auto md:block lg:h-8"
         />
         <Container className="relative z-10">
           <div className="max-w-3xl mb-4 md:mb-5">
