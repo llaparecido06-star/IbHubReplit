@@ -304,7 +304,7 @@ export default function Registration() {
         />
         
         <Container className="relative z-10 w-full">
-          <div className="flex flex-col min-[900px]:flex-row items-start justify-between gap-12 min-[900px]:gap-6">
+          <div className="flex flex-col min-[900px]:flex-row items-start justify-between gap-5 min-[900px]:gap-6">
             
             {/* Left Col */}
             <div className="min-[900px]:w-[36%] flex flex-col items-center text-center min-[900px]:items-start min-[900px]:text-left">
@@ -326,7 +326,14 @@ export default function Registration() {
                   A experiência e a inteligência de mercado da IDEAL.BI agora se conecta a um novo ecossistema criado para aproximar pessoas, empresas, dados e oportunidades.
                 </p>
               </div>
-              <p className="mt-6 text-center min-[900px]:text-left text-xs md:text-sm font-bold uppercase tracking-[0.1em] leading-relaxed text-[#FFD86A] drop-shadow-[0_0_12px_rgba(255,216,106,0.65)] md:whitespace-nowrap">
+              <button
+                type="button"
+                onClick={scrollToForm}
+                className="mt-3 min-[900px]:hidden rounded-full border border-[#FFD86A]/80 bg-gradient-to-r from-[#C99735] via-[#FFD86A] to-[#C99735] px-5 py-3 text-center text-[11px] font-black uppercase tracking-[0.08em] leading-snug text-[#171006] shadow-[0_8px_24px_rgba(255,216,106,0.28)] transition-transform active:scale-[0.98]"
+              >
+                Dados reais. Pessoas reais. Oportunidades reais.
+              </button>
+              <p className="mt-6 hidden min-[900px]:block text-left text-sm font-bold uppercase tracking-[0.1em] leading-relaxed text-[#FFD86A] drop-shadow-[0_0_12px_rgba(255,216,106,0.65)] whitespace-nowrap">
                 Dados reais. Pessoas reais. Oportunidades reais.
               </p>
             </div>
