@@ -186,11 +186,11 @@ export default function Registration() {
               <br />
               <span className="text-[#D1A859]">transformação.</span>
             </h2>
-            <p className="mt-5 text-base md:text-lg text-zinc-300 max-w-2xl">
+            <p className="mt-5 text-base md:text-lg leading-relaxed text-zinc-300 max-w-2xl">
               Mudanças no consumo, pressão sobre margens, custo de estoque, maior competição e novas formas de fazer negócios estão transformando o mercado de vinhos.
             </p>
-            <p className="mt-4 text-sm md:text-base leading-relaxed text-zinc-300 max-w-2xl">
-              No dia 16 de outubro, vamos discutir os movimentos que podem definir o próximo ciclo do setor e apresentar uma nova ferramenta criada para ajudar profissionais e empresas a transformar <strong className="text-[#F1D574]">inteligência, conexões e oportunidades em melhores decisões.</strong>
+            <p className="mt-4 text-base md:text-lg leading-relaxed text-zinc-300 max-w-2xl">
+              <strong className="font-bold text-white">No dia 16 de outubro</strong>, vamos discutir os movimentos que podem definir o próximo ciclo do setor e apresentar uma nova ferramenta criada para ajudar profissionais e empresas a transformar <strong className="text-[#F1D574]">inteligência, conexões e oportunidades em melhores decisões.</strong>
             </p>
           </div>
 
