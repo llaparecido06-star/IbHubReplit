@@ -17,6 +17,10 @@ const Section = ({ children, className = "", style = {}, id = "" }: any) => (
     {children}
     <div
       aria-hidden="true"
+      className="pointer-events-none absolute inset-x-[-5%] top-[-1rem] z-20 h-20 bg-gradient-to-b from-[#050607] via-[#050607]/60 to-transparent blur-[10px]"
+    />
+    <div
+      aria-hidden="true"
       className="pointer-events-none absolute inset-x-[-5%] bottom-[-1rem] z-20 h-20 bg-gradient-to-b from-transparent via-[#050607]/60 to-[#050607] blur-[10px]"
     />
   </section>
