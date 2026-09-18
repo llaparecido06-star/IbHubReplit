@@ -316,13 +316,13 @@ export default function Registration() {
               </h2>
               
               <div className="flex items-center justify-center min-[900px]:justify-start gap-6 mb-4">
-                <img src={`${BASE}idealbi-logo2-transparent.png`} alt="IDEAL.BI" className="h-16 md:h-20 opacity-100 drop-shadow-lg" />
+                <img src={`${BASE}idealbi-logo2-transparent.png`} alt="IDEAL.BI" className="h-20 opacity-100 drop-shadow-lg" />
                 <span className="text-zinc-500 font-light text-xl">✕</span>
-                <img src={`${BASE}ibhub-logo-white-transparent.png`} alt="IBHub" className="h-6 md:h-8 opacity-100 drop-shadow-lg" />
+                <img src={`${BASE}ibhub-logo-white-transparent.png`} alt="IBHub" className="h-8 opacity-100 drop-shadow-lg" />
               </div>
               
-              <div className="max-w-lg border-t border-[#D1A859]/40 pt-4 text-center min-[900px]:border-t-0 min-[900px]:border-l-2 min-[900px]:pt-0 min-[900px]:pl-5 min-[900px]:text-left">
-                <p className="text-sm md:text-base text-zinc-300 leading-[1.7] drop-shadow-md">
+              <div className="max-w-lg rounded-xl border border-[#D1A859]/40 bg-[#05070A]/80 p-5 text-center shadow-[0_10px_35px_rgba(209,168,89,0.14)] backdrop-blur-sm min-[900px]:rounded-none min-[900px]:border-y-0 min-[900px]:border-r-0 min-[900px]:border-l-2 min-[900px]:bg-transparent min-[900px]:p-0 min-[900px]:pl-5 min-[900px]:text-left min-[900px]:shadow-none min-[900px]:backdrop-blur-none">
+                <p className="text-base text-zinc-200 leading-[1.7] drop-shadow-md">
                   A experiência e a inteligência de mercado da IDEAL.BI agora se conecta a um novo ecossistema criado para aproximar pessoas, empresas, dados e oportunidades.
                 </p>
               </div>
