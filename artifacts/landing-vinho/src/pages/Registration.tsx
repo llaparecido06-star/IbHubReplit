@@ -457,9 +457,10 @@ export default function Registration() {
             <div className="relative z-10 text-center md:text-left">
               <p className="mb-4 text-sm md:text-base font-bold uppercase tracking-[.32em] text-[#D1A859]">IA de mercado</p>
               <div className="mx-auto mb-7 h-px w-20 bg-[#D1A859] md:mx-0" aria-hidden="true" />
-              <h2 className="mb-4 font-serif text-[2.4rem] font-bold uppercase leading-[0.98] tracking-wide text-white md:text-[3.2rem]">
-                A INTELIGÊNCIA DA IDEAL.BI.<br/>
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#D1A859] to-[#FFD86A]">AGORA, É SÓ PERGUNTAR.</span>
+              <h2 className="mb-4 font-serif text-[2rem] font-bold uppercase leading-[0.98] tracking-wide text-white md:text-[2.75rem]">
+                <span className="block whitespace-nowrap">A INTELIGÊNCIA</span>
+                <span className="block">DA IDEAL.BI.</span>
+                <span className="block text-transparent bg-clip-text bg-gradient-to-r from-[#D1A859] to-[#FFD86A]">AGORA, É SÓ PERGUNTAR.</span>
               </h2>
               <p className="mx-auto mb-5 max-w-md text-base leading-relaxed text-zinc-200 md:mx-0 md:text-lg">
                 Conheça a IA de Mercado do IBHub, conectada aos dados e à inteligência de mercado da Ideal.BI.
