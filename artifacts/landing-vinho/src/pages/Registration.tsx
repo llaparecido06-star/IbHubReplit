@@ -496,7 +496,7 @@ export default function Registration() {
                 { icon: <TrendingUp className="w-6 h-6 text-yellow-500" />, q: "Qual a evolução das importações da China 2024 x 2025?" },
                 { icon: <BarChart3 className="w-6 h-6 text-yellow-500" />, q: "Qual a posição do Brasil em volume e valor no ranking global?" }
               ].map((item, i) => (
-                <div key={i} className="group flex cursor-pointer items-center gap-4 rounded-lg border border-white/15 bg-[#071015]/80 p-4 transition-colors hover:bg-white/10">
+                <div key={i} className="group flex cursor-pointer items-center gap-4 rounded-lg border border-[#D1A859]/35 bg-[linear-gradient(145deg,rgba(18,14,8,0.96),rgba(3,4,5,0.98))] p-4 shadow-[0_8px_24px_rgba(0,0,0,0.3)] transition-all duration-300 hover:border-[#FFD04F]/65 hover:bg-[linear-gradient(145deg,rgba(34,25,11,0.96),rgba(5,6,7,0.98))] hover:shadow-[0_10px_30px_rgba(209,168,89,0.14)]">
                   <div className="mt-1">{item.icon}</div>
                   <p className="text-sm font-medium leading-snug text-zinc-100 transition-colors group-hover:text-white">{item.q}</p>
                   <ChevronRight className="w-4 h-4 text-zinc-500 ml-auto mt-1 shrink-0" />
