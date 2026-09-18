@@ -437,7 +437,7 @@ export default function Registration() {
         </Container>
       </Section>
       {/* ================= IA DE MERCADO ================= */}
-      <Section className="bg-[#040608] py-20 md:py-32 relative overflow-hidden border-b border-white/5" style={{
+      <Section className="bg-[#040608] py-9 md:py-14 relative overflow-hidden border-b border-white/5" style={{
         backgroundImage: `linear-gradient(90deg,rgba(3,5,6,.97),rgba(3,5,6,.88) 47%,rgba(3,5,6,.5)), url(${BASE}bg-market-ai-laptop-vineyard.png)`,
         backgroundSize: "cover",
         backgroundPosition: "center",
