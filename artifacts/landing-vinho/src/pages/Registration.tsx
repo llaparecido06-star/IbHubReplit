@@ -202,7 +202,7 @@ export default function Registration() {
               <br />
               <span className="text-[#D1A859]">transformação.</span>
             </h2>
-            <div className="mt-3 max-w-2xl rounded-2xl bg-gradient-to-b from-black/70 via-black/55 to-black/75 px-4 py-4 md:rounded-none md:bg-none md:p-0">
+            <div className="mt-3 max-w-2xl rounded-2xl border border-[#D1A859]/20 bg-gradient-to-b from-black/70 via-black/55 to-black/75 px-4 py-4 md:rounded-none md:border-0 md:bg-none md:p-0">
               <p className="text-base leading-[1.8] md:text-lg md:leading-relaxed text-zinc-300">
                 Mudanças no consumo, pressão sobre margens, custo de estoque, maior competição e novas formas de fazer negócios estão transformando o mercado de vinhos.
               </p>
