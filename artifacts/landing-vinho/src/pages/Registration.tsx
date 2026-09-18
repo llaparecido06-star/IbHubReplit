@@ -361,11 +361,11 @@ export default function Registration() {
               <div className="min-[900px]:min-h-[210px] bg-[linear-gradient(145deg,rgba(10,10,8,0.98),rgba(3,4,6,0.96))] min-[900px]:bg-[linear-gradient(145deg,rgba(25,21,13,0.92),rgba(5,7,10,0.9))] backdrop-blur-md border border-[#D1A859]/45 rounded-2xl p-5 lg:p-6 flex flex-col justify-center shadow-[0_12px_36px_rgba(209,168,89,0.14)] transition-all duration-500 hover:-translate-y-1 hover:border-[#E8C56F]/75 hover:shadow-[0_14px_44px_rgba(209,168,89,0.28)] group">
                 <ul className="space-y-4">
                   {['Mais dados', 'Mais conexões', 'Mais oportunidades', 'Uma nova experiência'].map((item, i) => (
-                    <li key={i} className="flex items-center gap-3 text-sm min-[900px]:text-[13px] font-semibold text-white min-[900px]:text-zinc-200 group-hover:text-white transition-colors duration-300">
-                      <CheckCircle2 className="w-4 h-4 text-[#D1A859] shrink-0" strokeWidth={2.5} />
+                    <li key={i} className="flex items-center gap-3 rounded-lg bg-[#D1A859]/[0.07] px-3 py-2 text-base min-[900px]:rounded-none min-[900px]:bg-transparent min-[900px]:px-0 min-[900px]:py-0 min-[900px]:text-[13px] font-bold text-white min-[900px]:text-zinc-200 group-hover:text-white transition-colors duration-300">
+                      <CheckCircle2 className="w-5 h-5 min-[900px]:w-4 min-[900px]:h-4 text-[#F6C85F] shrink-0 drop-shadow-[0_0_8px_rgba(246,200,95,0.45)]" strokeWidth={2.5} />
                       <span>
                         {item.slice(0, item.lastIndexOf(' ') + 1)}
-                        <span className="text-[#F1D574] drop-shadow-[0_0_8px_rgba(241,213,116,0.45)]">
+                        <span className="text-[#FFC94A] drop-shadow-[0_0_10px_rgba(255,201,74,0.6)]">
                           {item.slice(item.lastIndexOf(' ') + 1)}
                         </span>
                       </span>
