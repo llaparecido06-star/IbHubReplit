@@ -105,3 +105,17 @@ mtime_ms = 1789413063591
 storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:d8bcdebb-60bd-4856-affe-92aeed4161f0/960819ec-ef7d-471e-a573-79f1d635db69/0cc31376-68c8-4c53-ba2e-9c37f6b3a043"
 storage_version_token = "1789413279723255"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "faZESfn6d3X-Sa4MfaShn"
+uri = "file://reports/market-ai-audit-2026-09-18-24h.md"
+type = "text"
+title = "Auditoria da IA de Mercado — últimas 24 horas"
+description = "Relatório sanitizado da reprodução de 48 perguntas em 10 sessões, com análise semântica, confirmações, créditos e identidade dos turnos pagos."
+logical_id = "7dea78ab-00be-4e06-a37f-df07c9e2583c"
+content_hash = "sha256:ab5daa907d6f345b3ddd61142ed41fa421245b1c89088e85e00134832d70ebd8"
+size = 4673
+mtime_ms = 1789736883324
+storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:d8bcdebb-60bd-4856-affe-92aeed4161f0/7dea78ab-00be-4e06-a37f-df07c9e2583c/083d8686-ab36-4182-88ab-79c161fab0c6"
+storage_version_token = "1789736905333035"
+content_type = "text/markdown"

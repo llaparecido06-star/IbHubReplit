@@ -673,27 +673,53 @@ function ApresentacoesView({ colors, bottomPad, session, isAdmin }: { colors: an
   const [viewerVisible, setViewerVisible]   = useState(false);
   const [brokenCovers, setBrokenCovers] = useState<Set<string>>(new Set());
 
-  useEffect(() => {
-    if (!hasAccess) { setLoading(false); return; }
-    API.fetchMarketPresentations().then(async data => {
-      setItems(data);
-      setLoading(false);
-      if (session?.access_token && data.length > 0) {
-        const counts: Record<string, { total: number; unlocked: number }> = {};
-        await Promise.all(
-          data.map(async p => {
-            try {
-              const result = await API.fetchPresentationSlides(p.id, session.access_token);
-              counts[p.id] = { total: result.total, unlocked: result.unlocked };
-            } catch {
-              counts[p.id] = { total: 0, unlocked: 0 };
-            }
-          })
-        );
-        setSlideCounts(counts);
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      const token = session?.access_token;
+
+      if (!hasAccess) {
+        setLoading(false);
+        return () => { active = false; };
       }
-    });
-  }, [hasAccess, session]);
+
+      setLoading(true);
+      void API.fetchMarketPresentations()
+        .then(async data => {
+          if (!active) return;
+          setItems(data);
+          // Cover URLs are short-lived signed URLs. Clear prior failures after
+          // every focused refresh so a newly signed URL can render.
+          setBrokenCovers(new Set());
+
+          const counts: Record<string, { total: number; unlocked: number }> = {};
+          if (token && data.length > 0) {
+            await Promise.all(
+              data.map(async p => {
+                try {
+                  const result = await API.fetchPresentationSlides(p.id, token);
+                  counts[p.id] = { total: result.total, unlocked: result.unlocked };
+                } catch {
+                  counts[p.id] = { total: 0, unlocked: 0 };
+                }
+              }),
+            );
+          }
+          if (active) setSlideCounts(counts);
+        })
+        .catch(() => {
+          if (active) {
+            setItems([]);
+            setSlideCounts({});
+          }
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+
+      return () => { active = false; };
+    }, [hasAccess, session?.access_token]),
+  );
 
   const openPresentation = (p: API.MarketPresentation) => {
     setViewerPresentation(p);
