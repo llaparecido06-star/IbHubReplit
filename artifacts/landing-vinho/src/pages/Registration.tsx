@@ -678,10 +678,10 @@ export default function Registration() {
                 <span className="h-px w-10 bg-[#D1A859]" aria-hidden="true" />
                 <p className="text-xs font-bold uppercase tracking-[.3em] text-[#D1A859] md:text-sm">Faça parte do início</p>
               </div>
-              <h2 className="mb-2 font-serif text-[2.65rem] font-black uppercase leading-[.92] text-white drop-shadow-lg md:text-[4rem]">
-                Garanta sua vaga<br />
-                no lançamento<br />
-                oficial do <span className="text-[#D1A859]">IBHub</span>
+              <h2 className="mb-2 font-serif text-[clamp(1.75rem,8vw,4rem)] font-black uppercase leading-[.92] text-white drop-shadow-lg">
+                <span className="block whitespace-nowrap">Garanta sua vaga</span>
+                <span className="block whitespace-nowrap">no lançamento</span>
+                <span className="block whitespace-nowrap">oficial do <span className="text-[#D1A859]">IBHub</span></span>
               </h2>
               <p className="mb-5 font-serif text-xl text-zinc-100 drop-shadow-md md:text-2xl">
                 e acompanhe a nova fase do mercado de vinhos.
