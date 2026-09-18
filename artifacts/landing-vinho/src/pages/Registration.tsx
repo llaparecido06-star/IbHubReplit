@@ -100,7 +100,7 @@ export default function Registration() {
           aria-hidden="true"
         />
         <Container className="relative z-10 grid md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-12 items-center">
-          <div className="flex flex-col items-start gap-6 animate-in slide-in-from-bottom-8 duration-700 fade-in">
+          <div className="flex flex-col items-center text-center md:items-start md:text-left gap-6 animate-in slide-in-from-bottom-8 duration-700 fade-in">
             <div className="inline-flex items-center gap-2 md:gap-4 px-4 md:px-5 py-1.5 md:py-2 rounded-full border border-[#F1D574]/60 bg-[#D1A859]/20 text-[#F1D574] text-[10px] md:text-base font-bold tracking-[0.2em] uppercase backdrop-blur-sm shadow-[0_0_22px_rgba(209,168,89,0.2)]">
               <span>16 DE OUTUBRO DE 2026</span>
               <span className="w-1.5 h-1.5 rounded-full bg-[#F1D574] shadow-[0_0_8px_rgba(241,213,116,0.75)]"></span>
@@ -126,14 +126,14 @@ export default function Registration() {
               </span>
             </h1>
             
-            <p className="text-xl md:text-2xl text-zinc-300 max-w-lg leading-[1.45] tracking-[0.08em] uppercase">
+            <p className="text-center md:text-left text-xl md:text-2xl text-zinc-300 max-w-lg leading-[1.45] tracking-[0.08em] uppercase">
               Você está preparado<br />
               para o que vem a seguir?
             </p>
 
-            <div className="flex flex-col items-start gap-4">
-              <div className="h-px w-20 bg-[#D1A859]" aria-hidden="true" />
-              <div className="flex items-center gap-4">
+            <div className="flex flex-col items-center md:items-start gap-4">
+              <div className="mx-auto md:mx-0 h-px w-20 bg-[#D1A859]" aria-hidden="true" />
+              <div className="flex items-center justify-center md:justify-start gap-4">
                 <span className="text-base md:text-lg font-normal uppercase tracking-[.06em] text-[#D1A859]">
                   Lançamento oficial
                 </span>
@@ -147,11 +147,11 @@ export default function Registration() {
               </div>
             </div>
             
-            <div className="flex flex-col items-start gap-4 mt-4 w-full sm:w-auto">
+            <div className="flex flex-col items-center md:items-start gap-4 mt-4 w-full sm:w-auto">
               <Button onClick={scrollToForm} className="w-full sm:w-auto px-10 py-5 text-sm">
                 GARANTIR MINHA VAGA GRATUITA <ChevronRight className="w-5 h-5" />
               </Button>
-              <div className="flex flex-col items-start gap-2 text-sm text-zinc-300 font-medium md:flex-row md:items-center md:gap-4 md:text-sm md:text-zinc-400">
+              <div className="flex flex-col items-center gap-2 text-center text-sm text-zinc-300 font-medium md:flex-row md:items-center md:gap-4 md:text-left md:text-sm md:text-zinc-400">
                 <span className="flex items-center gap-2"><Calendar className="w-5 h-5 md:w-4 md:h-4 text-[#D1A859]" /> Vagas limitadas</span>
                 <span className="hidden md:block w-px h-4 bg-zinc-700"></span>
                 <span className="flex items-center gap-2"><Globe className="w-5 h-5 md:w-4 md:h-4 text-[#D1A859]" /> Participação 100% online</span>
