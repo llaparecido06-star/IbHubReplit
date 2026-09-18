@@ -207,11 +207,11 @@ export default function Registration() {
         />
         <img
           src={`${BASE}ibhub-logo-white.png`}
-          alt=""
+          alt=""  
           aria-hidden="true"
-          className="absolute left-[64.9%] top-[38%] z-20 hidden h-7 w-auto md:block lg:h-8"
+          className="absolute left-[65.4%] top-[35.3%] z-20 hidden h-7 w-auto md:block lg:h-8"
           style={{
-            transform: "perspective(180px) rotateY(-12deg) rotateZ(-0deg) skewY(-1deg)",
+            transform: "perspective(200px) rotateY(-3deg) rotateZ(-1deg) skewY(-1deg)",
             transformOrigin: "left center",
           }}
         />
