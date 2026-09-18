@@ -77,7 +77,9 @@ router.post("/event-registrations", async (req, res) => {
 export function buildConfirmationEmail(rawName: string): string {
   const name = escapeHtml(rawName);
   const eventUrl = "https://www.ibhub.com.br/ofuturodomercado";
-  const heroUrl = `${eventUrl}/confirmation-email-hero.png`;
+  // Keep a versioned filename: email clients such as Gmail cache remote images
+  // aggressively and may continue serving an older asset at the same URL.
+  const heroUrl = `${eventUrl}/confirmation-email-hero-v2.png`;
   const ibhubLogoUrl = `${eventUrl}/ibhub-logo-white-transparent.png`;
   const calendarUrl = "https://calendar.google.com/calendar/render?action=TEMPLATE&text=Lan%C3%A7amento%20oficial%20do%20IBHub&dates=20261016%2F20261017&details=O%20futuro%20do%20mercado%20de%20vinhos.%20Evento%20online%20e%20gratuito.&location=Online";
   return `
