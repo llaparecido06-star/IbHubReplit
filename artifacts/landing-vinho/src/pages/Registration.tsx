@@ -107,9 +107,20 @@ export default function Registration() {
               para o que vem a seguir?
             </p>
 
-            <div className="flex items-center gap-3 text-lg uppercase tracking-[.08em] text-yellow-400">
-              <span className="text-sm font-medium">Lançamento oficial</span>
-              <strong className="font-sans text-3xl normal-case tracking-tight text-white">IBHub</strong>
+            <div className="flex flex-col items-start gap-4">
+              <div className="h-px w-20 bg-yellow-500" aria-hidden="true" />
+              <div className="flex items-center gap-4">
+                <span className="text-sm font-medium uppercase tracking-[.08em] text-yellow-400">
+                  Lançamento oficial
+                </span>
+                <div className="rounded-md bg-white px-3 py-2 shadow-lg shadow-black/20">
+                  <img
+                    src={`${BASE}Logo_ibhub_1775565762078.png`}
+                    alt="IBHub"
+                    className="h-6 w-auto"
+                  />
+                </div>
+              </div>
             </div>
             
             <div className="flex flex-col items-start gap-4 mt-4 w-full sm:w-auto">
