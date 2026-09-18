@@ -79,7 +79,7 @@ export default function Registration() {
     <div className="min-h-screen text-white font-sans bg-[#05070a] selection:bg-yellow-500/30">
       
       {/* ================= HERO ================= */}
-      <Section className="min-h-[82dvh] flex flex-col justify-start pt-6 pb-10 md:pt-8 md:pb-12 border-b border-white/5" style={{
+      <Section className="flex flex-col justify-start pt-6 pb-5 md:min-h-[82dvh] md:pt-8 md:pb-12 border-b border-white/5" style={{
         backgroundImage: `url(${BASE}bg-hero-market-sunset.png)`,
         backgroundSize: 'cover',
         backgroundPosition: 'center',
@@ -110,7 +110,7 @@ export default function Registration() {
               <span>GRATUITO</span>
             </div>
             
-            <h1 className="md:hidden text-[2.4rem] font-bold leading-[1.2] tracking-tight uppercase font-serif text-white drop-shadow-2xl">
+            <h1 className="mt-3 md:hidden text-[2.4rem] font-bold leading-[1.2] tracking-tight uppercase font-serif text-white drop-shadow-2xl">
               <span className="block whitespace-nowrap">O MERCADO DE</span>
               <span className="block whitespace-nowrap">VINHOS ESTÁ</span>
               <span className="block whitespace-nowrap">ENTRANDO EM</span>
@@ -152,10 +152,10 @@ export default function Registration() {
               <Button onClick={scrollToForm} className="w-full sm:w-auto px-10 py-5 text-sm">
                 GARANTIR MINHA VAGA GRATUITA <ChevronRight className="w-5 h-5" />
               </Button>
-              <div className="flex items-center gap-4 text-xs md:text-sm text-zinc-400 font-medium">
-                <span className="flex items-center gap-2"><Calendar className="w-4 h-4 text-[#D1A859]" /> Vagas limitadas</span>
-                <span className="w-px h-4 bg-zinc-700"></span>
-                <span className="flex items-center gap-2"><Globe className="w-4 h-4 text-[#D1A859]" /> Participação 100% online</span>
+              <div className="flex flex-col items-start gap-2 text-sm text-zinc-300 font-medium md:flex-row md:items-center md:gap-4 md:text-sm md:text-zinc-400">
+                <span className="flex items-center gap-2"><Calendar className="w-5 h-5 md:w-4 md:h-4 text-[#D1A859]" /> Vagas limitadas</span>
+                <span className="hidden md:block w-px h-4 bg-zinc-700"></span>
+                <span className="flex items-center gap-2"><Globe className="w-5 h-5 md:w-4 md:h-4 text-[#D1A859]" /> Participação 100% online</span>
               </div>
             </div>
           </div>
