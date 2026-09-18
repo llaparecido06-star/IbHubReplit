@@ -193,6 +193,12 @@ export default function Registration() {
             backgroundSize: "auto, 280px 280px, 280px 280px",
           }}
         />
+        <img
+          src={`${BASE}ibhub-logo-white.png`}
+          alt=""
+          aria-hidden="true"
+          className="absolute left-[62%] top-[26%] z-[2] hidden h-10 w-auto md:block lg:h-12"
+        />
         <Container className="relative z-10">
           <div className="max-w-3xl mb-4 md:mb-5">
             <p className="mb-4 text-center md:text-left text-sm md:text-base font-bold uppercase tracking-[.24em] text-[#D1A859]">Por que este evento é essencial para você?</p>
