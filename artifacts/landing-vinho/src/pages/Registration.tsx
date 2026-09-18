@@ -520,8 +520,8 @@ export default function Registration() {
         </div>
       </Section>
       {/* ================= O QUE VOCÊ VAI DESCOBRIR ================= */}
-      <Section className="bg-[#070806] text-white py-20 md:py-32" style={{
-        backgroundImage: `linear-gradient(rgba(4,5,4,.84),rgba(4,5,4,.96)), url(${BASE}bg-footer.jpg)`,
+      <Section className="bg-[#070806] text-white py-6 md:py-10" style={{
+        backgroundImage: `linear-gradient(rgba(4,5,4,.78),rgba(4,5,4,.92)), url(${BASE}bg-section-6-vineyard.png)`,
         backgroundSize: "cover",
         backgroundPosition: "center",
       }}>
