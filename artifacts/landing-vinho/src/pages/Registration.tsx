@@ -723,8 +723,12 @@ export default function Registration() {
             
             {/* Right Form */}
             <div className="relative -mx-3 rounded-2xl border border-[#D1A859]/65 bg-black/95 p-6 shadow-2xl backdrop-blur-xl sm:mx-0 sm:p-8">
-              <h3 className="mb-2 font-serif text-2xl font-black uppercase text-white md:text-3xl">Inscreva-se <span className="text-[#D1A859]">gratuitamente</span></h3>
-              <p className="mb-5 text-xs text-zinc-400">Preencha seus dados e garanta sua participação no lançamento do IBHub.</p>
+              <h3 className="mb-3 text-center font-serif text-[2rem] font-black uppercase leading-[1.05] text-white md:text-[2.5rem]">
+                Inscreva-se <span className="text-[#D1A859]">gratuitamente</span>
+              </h3>
+              <p className="mx-auto mb-6 max-w-lg text-center text-sm leading-relaxed text-zinc-300">
+                Preencha seus dados e garanta sua participação no lançamento do IBHub.
+              </p>
               
               <form onSubmit={submit} className="space-y-4">
                 <div className="space-y-4">
