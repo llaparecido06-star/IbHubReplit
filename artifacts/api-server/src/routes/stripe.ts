@@ -7,6 +7,7 @@ import { applyPlanChangeToAllCredits } from "../lib/creditUtils.js";
 import { getCreditPurchaseEligibility } from "../lib/planCheck.js";
 import { getStripeCheckoutMode } from "../lib/stripeCheckoutMode.js";
 import { validateBody } from "../middlewares/validate.js";
+import { enqueueSubscriptionActivatedEmail } from "../lib/subscriptionEmail.js";
 
 const router: IRouter = Router();
 
@@ -612,8 +613,8 @@ router.post("/stripe/create-annual-checkout-session", async (req: Request, res: 
         line_items: [{ price: priceId, quantity: 1 }],
         success_url: resolvedSuccess,
         cancel_url:  resolvedCancel,
-        metadata: { supabase_user_id: userId, plan: planId },
-        subscription_data: { metadata: { supabase_user_id: userId, plan: planId } },
+        metadata: { supabase_user_id: userId, plan: planId, annual_mode: "recurring" },
+        subscription_data: { metadata: { supabase_user_id: userId, plan: planId, annual_mode: "recurring" } },
         allow_promotion_codes: true,
         locale: "pt-BR",
         billing_address_collection: "required",
@@ -887,6 +888,13 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
               plan,
             });
             await applyPlanChangeToAllCredits(userId);
+            await enqueueSubscriptionActivatedEmail({
+              userId,
+              planId: plan,
+              billingCycle: "anual",
+              provider: "stripe",
+              activationKey: `stripe-annual:${sess.id}:${plan}`,
+            });
             req.log.info({ userId, plan }, "all credit pools synchronized after annual payment");
           }
           break;
@@ -921,6 +929,13 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
           // Adjust AI credits immediately so the user doesn't wait for next month's reset
             if (plan) {
               await applyPlanChangeToAllCredits(userId);
+              await enqueueSubscriptionActivatedEmail({
+                userId,
+                planId: plan,
+                billingCycle: sess.metadata?.annual_mode === "recurring" ? "anual" : "mensal",
+                provider: "stripe",
+                activationKey: `stripe:${sub.id}:${plan}`,
+              });
               req.log.info({ userId, plan }, "all credit pools synchronized after subscription checkout");
             }
         }

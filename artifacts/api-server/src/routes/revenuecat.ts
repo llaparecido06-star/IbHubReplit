@@ -3,6 +3,7 @@ import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import { getCreditPurchaseEligibility, resolveUserId } from "../lib/planCheck";
 import { addOneTimeIaCredits, applyPlanChangeToAllCredits } from "../lib/creditUtils.js";
 import { providerTimeoutSignal } from "../lib/providerTimeouts.js";
+import { enqueueSubscriptionActivatedEmail } from "../lib/subscriptionEmail.js";
 
 const router = Router();
 
@@ -102,6 +103,9 @@ router.post("/sync", async (req, res) => {
       stripe_subscription_id?: string | null;
       stripe_subscription_status?: string | null;
     } | null;
+    const previousPlan = profile?.plan ?? "gratuito";
+    const hadActiveRevenueCatPlan = isRevenueCatSubscriptionMarker(profile?.stripe_subscription_id)
+      && (profile?.stripe_subscription_status === "active" || profile?.stripe_subscription_status === "trialing");
     const hasStripeSubscription = !isRevenueCatSubscriptionMarker(profile?.stripe_subscription_id)
       && (profile?.stripe_subscription_status === "active" || profile?.stripe_subscription_status === "trialing");
 
@@ -137,6 +141,24 @@ router.post("/sync", async (req, res) => {
        // Keep both monthly AI pools synchronized with the verified Apple plan.
        await applyPlanChangeToAllCredits(userId);
        req.log?.info({ userId, plan: bestPlan }, "all credit pools synchronized after RevenueCat sync");
+     }
+
+     if (
+       bestPlan !== "gratuito"
+       && !hasStripeSubscription
+       && (!hadActiveRevenueCatPlan || previousPlan !== bestPlan)
+     ) {
+       try {
+         await enqueueSubscriptionActivatedEmail({
+           userId,
+           planId: bestPlan,
+           billingCycle: "mensal",
+           provider: "apple",
+           activationKey: `revenuecat:${userId}:${bestPlan}`,
+         });
+       } catch (emailError) {
+         req.log?.error({ err: emailError, userId, plan: bestPlan }, "Failed to enqueue RevenueCat activation email");
+       }
      }
 
      const effectivePlan = hasStripeSubscription ? profile?.plan ?? "gratuito" : bestPlan;

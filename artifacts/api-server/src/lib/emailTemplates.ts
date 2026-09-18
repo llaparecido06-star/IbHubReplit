@@ -93,6 +93,146 @@ export function buildWelcomeEmailHtml(opts: { name: string }): string {
   });
 }
 
+const SUBSCRIPTION_FEATURE_LABELS: Record<string, string> = {
+  "mercado:idealbi": "Inteligência de mercado completa da Ideal.BI",
+  "mercado:feed": "Feed exclusivo com análises e conteúdos da Ideal.BI",
+  "mercado:feed_exclusivo": "Feed exclusivo com análises e conteúdos da Ideal.BI",
+  "mercado:busca": "Buscas em bases de importadores, exportadores e produtores",
+  "mercado:apresentacoes": "Apresentações, estudos, gráficos e indicadores do setor",
+};
+
+function subscriptionBenefits(features: string[]): string[] {
+  const labels = features.map((feature) => {
+    const known = SUBSCRIPTION_FEATURE_LABELS[feature];
+    if (known) return known;
+    if (feature.startsWith("mercado:")) return "Acesso aos estudos e dados de mercado liberados no seu plano";
+    return feature
+      .replace(/[_:-]+/g, " ")
+      .replace(/\b\w/g, (letter) => letter.toUpperCase());
+  });
+  return [...new Set(labels)].slice(0, 8);
+}
+
+export function buildSubscriptionActivatedHtml(opts: {
+  name: string;
+  planName: string;
+  subtitle: string | null;
+  description: string | null;
+  features: string[];
+  aiSearchCredits: number | null;
+  revealCredits: number | null;
+  billingCycle: "mensal" | "anual";
+  provider: "stripe" | "apple";
+}): string {
+  const name = escapeHtml(opts.name);
+  const planName = escapeHtml(opts.planName);
+  const subtitle = opts.subtitle ? escapeHtml(opts.subtitle) : null;
+  const description = opts.description ? escapeHtml(opts.description) : null;
+  const benefits = subscriptionBenefits(opts.features);
+  const accountUrl = "https://www.ibhub.com.br/minha-conta";
+  const appUrl = "https://www.ibhub.com.br/app";
+  const providerLabel = opts.provider === "apple" ? "Apple App Store" : "Stripe";
+  const benefitsHtml = benefits.length > 0
+    ? benefits.map((benefit) => `
+      <tr>
+        <td valign="top" style="width:26px;padding:0 0 13px;color:#D1A859;font-size:18px;line-height:22px;">✓</td>
+        <td style="padding:0 0 13px;color:#e5e5e5;font-size:14px;line-height:21px;">${escapeHtml(benefit)}</td>
+      </tr>`).join("")
+    : `
+      <tr>
+        <td valign="top" style="width:26px;padding:0 0 13px;color:#D1A859;font-size:18px;line-height:22px;">✓</td>
+        <td style="padding:0 0 13px;color:#e5e5e5;font-size:14px;line-height:21px;">Acesso aos recursos e conteúdos liberados para o seu plano</td>
+      </tr>`;
+
+  return `
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Assinatura confirmada — IBHub</title>
+</head>
+<body style="margin:0;padding:0;background:#080a0b;font-family:Arial,'Helvetica Neue',sans-serif;color:#ffffff;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">Seu plano ${planName} está ativo. Conheça seus acessos e benefícios.</div>
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;background:#080a0b;">
+    <tr>
+      <td align="center" style="padding:30px 14px;">
+        <table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:600px;border-collapse:collapse;background:#0f1113;border:1px solid #292a2c;">
+          <tr>
+            <td align="center" style="padding:36px 30px 28px;background:#0a0c0d;border-bottom:1px solid #292a2c;">
+              <div style="color:#D1A859;font-size:12px;font-weight:700;letter-spacing:3px;line-height:18px;text-transform:uppercase;">IBHub · Rede do Vinho</div>
+              <div style="margin:22px auto 18px;width:62px;height:62px;border:1px solid #D1A859;border-radius:50%;color:#D1A859;font-size:31px;line-height:62px;">✓</div>
+              <h1 style="margin:0;color:#ffffff;font-size:29px;line-height:36px;text-transform:uppercase;">Assinatura confirmada</h1>
+              <p style="margin:9px 0 0;color:#b8b8b8;font-size:14px;line-height:21px;">Seu acesso já está ativo.</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:30px 38px 36px;">
+              <p style="margin:0 0 16px;color:#ffffff;font-size:17px;line-height:25px;">Olá, <strong>${name}</strong>,</p>
+              <p style="margin:0 0 22px;color:#d2d2d2;font-size:15px;line-height:24px;">
+                Bem-vindo ao <strong style="color:#ffffff;">Plano ${planName}</strong>. Sua assinatura foi processada e os recursos do plano já estão disponíveis na sua conta.
+              </p>
+
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin:0 0 24px;background:#17191b;border:1px solid #55472d;border-radius:9px;">
+                <tr>
+                  <td style="padding:20px 22px;">
+                    <div style="color:#D1A859;font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;">Seu plano</div>
+                    <div style="margin-top:7px;color:#ffffff;font-size:23px;font-weight:800;line-height:28px;">${planName}</div>
+                    ${subtitle ? `<div style="margin-top:6px;color:#c5c5c5;font-size:13px;line-height:19px;">${subtitle}</div>` : ""}
+                    ${description ? `<div style="margin-top:8px;color:#9f9f9f;font-size:13px;line-height:20px;">${description}</div>` : ""}
+                    <div style="margin-top:14px;color:#8f8f8f;font-size:11px;line-height:17px;">Ciclo ${opts.billingCycle} · Pagamento processado por ${providerLabel}</div>
+                  </td>
+                </tr>
+              </table>
+
+              <div style="margin:0 0 17px;color:#D1A859;font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase;">O que está incluído</div>
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;">
+                ${benefitsHtml}
+              </table>
+
+              ${(opts.aiSearchCredits !== null || opts.revealCredits !== null) ? `
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin:10px 0 24px;background:#111315;border-top:1px solid #303235;border-bottom:1px solid #303235;">
+                <tr>
+                  ${opts.aiSearchCredits !== null ? `
+                  <td width="50%" align="center" style="padding:18px 10px;border-right:1px solid #303235;">
+                    <div style="color:#D1A859;font-size:23px;font-weight:800;line-height:28px;">${opts.aiSearchCredits}</div>
+                    <div style="margin-top:4px;color:#a8a8a8;font-size:11px;line-height:16px;text-transform:uppercase;">Créditos de busca e IA</div>
+                  </td>` : ""}
+                  ${opts.revealCredits !== null ? `
+                  <td width="50%" align="center" style="padding:18px 10px;">
+                    <div style="color:#D1A859;font-size:23px;font-weight:800;line-height:28px;">${opts.revealCredits}</div>
+                    <div style="margin-top:4px;color:#a8a8a8;font-size:11px;line-height:16px;text-transform:uppercase;">Créditos de acesso especial</div>
+                  </td>` : ""}
+                </tr>
+              </table>` : ""}
+
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin:4px 0 22px;">
+                <tr>
+                  <td align="center">
+                    <a href="${appUrl}" style="display:block;border-radius:8px;background:#D1A859;color:#101112;font-size:15px;font-weight:800;line-height:20px;padding:16px;text-align:center;text-decoration:none;">ACESSAR MEUS BENEFÍCIOS</a>
+                  </td>
+                </tr>
+              </table>
+
+              <p style="margin:0 0 8px;color:#b8b8b8;font-size:13px;line-height:20px;">
+                Você pode consultar seu plano, acompanhar a renovação e gerenciar a assinatura em <a href="${accountUrl}" style="color:#D1A859;text-decoration:underline;">Minha conta</a>.
+              </p>
+              <p style="margin:0;color:#8f8f8f;font-size:12px;line-height:19px;">
+                Em caso de dúvidas sobre acesso ou cobrança, fale com <a href="mailto:contato@ibhub.com.br" style="color:#d5d5d5;text-decoration:underline;">contato@ibhub.com.br</a>.
+              </p>
+
+              <div style="height:1px;background:#2c2d2f;margin:26px 0 18px;"></div>
+              <p style="margin:0;text-align:center;color:#777777;font-size:11px;line-height:18px;">© 2026 IBHub. Todos os direitos reservados.</p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
+
 export interface DigestStats {
   newConnections: number;
   likesReceived: number;

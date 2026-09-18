@@ -29,7 +29,7 @@ export const transactionalEmailPayloadSchema = z.union([
     registrationId: z.string().min(1).max(200),
     contact: z.object({ email: z.string().email().max(320), fullName: z.string().max(200) }),
   }),
-  baseSchema.extend({ kind: z.enum(["welcome", "weeklyDigest"]) }),
+  baseSchema.extend({ kind: z.enum(["welcome", "weeklyDigest", "subscriptionActivated"]) }),
 ]);
 export type TransactionalEmailPayload = z.infer<typeof transactionalEmailPayloadSchema>;
 
