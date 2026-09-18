@@ -437,7 +437,7 @@ export default function Registration() {
         </Container>
       </Section>
       {/* ================= IA DE MERCADO ================= */}
-      <Section id="ia-de-mercado" className="bg-[#040608] pt-9 pb-0 md:pt-14 relative overflow-hidden border-b border-white/5">
+      <Section id="ia-de-mercado" className="bg-[#040608] pt-6 pb-0 md:pt-10 relative overflow-hidden border-b border-white/5">
         <img
           src={`${BASE}bg-market-ai-laptop-vineyard.png`}
           alt=""
