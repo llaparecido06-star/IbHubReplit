@@ -167,11 +167,11 @@ export default function Registration() {
       {/* ================= DESAFIOS DO MERCADO ================= */}
       <Section overflowVisible id="desafios" className="bg-[#060707] pt-6 pb-10 md:pt-5 md:pb-14 text-white border-b border-white/10">
         <div
-          className="pointer-events-none absolute inset-x-0 -top-36 bottom-0 bg-cover bg-center"
+          className="pointer-events-none absolute inset-x-0 -top-[69px] bottom-0 bg-cover bg-center"
           style={{
             backgroundImage: `url(${BASE}bg-desafios-market-office.png)`,
-            WebkitMaskImage: "linear-gradient(to bottom, transparent 0, black 144px)",
-            maskImage: "linear-gradient(to bottom, transparent 0, black 144px)",
+            WebkitMaskImage: "linear-gradient(to bottom, transparent 0, black 69px)",
+            maskImage: "linear-gradient(to bottom, transparent 0, black 69px)",
           }}
           aria-hidden="true"
         />
