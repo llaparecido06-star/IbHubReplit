@@ -194,7 +194,7 @@ export default function Registration() {
           }}
         />
         <Container className="relative z-10">
-          <div className="-mx-3 max-w-3xl rounded-2xl bg-gradient-to-b from-black/60 via-black/50 to-black/70 px-3 py-3 backdrop-blur-[1px] mb-4 md:mx-0 md:mb-5 md:rounded-none md:bg-none md:p-0 md:backdrop-blur-none">
+          <div className="max-w-3xl mb-4 md:mb-5">
             <p className="mb-4 text-sm md:text-base font-bold uppercase tracking-[.24em] text-[#D1A859]">Por que este evento é essencial para você?</p>
             <div className="mb-7 h-px w-20 bg-[#D1A859]" aria-hidden="true" />
             <h2 className="font-serif text-[2rem] md:text-5xl lg:text-6xl font-bold uppercase leading-[0.95] tracking-tight">
@@ -202,12 +202,14 @@ export default function Registration() {
               <br />
               <span className="text-[#D1A859]">transformação.</span>
             </h2>
-            <p className="mt-3 text-base leading-[1.8] md:text-lg md:leading-relaxed text-zinc-300 max-w-2xl">
-              Mudanças no consumo, pressão sobre margens, custo de estoque, maior competição e novas formas de fazer negócios estão transformando o mercado de vinhos.
-            </p>
-            <p className="mt-2 text-base leading-[1.8] md:text-lg md:leading-relaxed text-zinc-300 max-w-2xl">
-              <strong className="font-bold text-white">No dia 16 de outubro</strong>, vamos discutir os movimentos que podem definir o próximo ciclo do setor e apresentar uma nova ferramenta criada para ajudar profissionais e empresas a transformar <strong className="text-[#F1D574]">inteligência, conexões e oportunidades em melhores decisões.</strong>
-            </p>
+            <div className="mt-3 max-w-2xl rounded-2xl bg-gradient-to-b from-black/70 via-black/55 to-black/75 px-4 py-4 md:rounded-none md:bg-none md:p-0">
+              <p className="text-base leading-[1.8] md:text-lg md:leading-relaxed text-zinc-300">
+                Mudanças no consumo, pressão sobre margens, custo de estoque, maior competição e novas formas de fazer negócios estão transformando o mercado de vinhos.
+              </p>
+              <p className="mt-2 text-base leading-[1.8] md:text-lg md:leading-relaxed text-zinc-300">
+                <strong className="font-bold text-white">No dia 16 de outubro</strong>, vamos discutir os movimentos que podem definir o próximo ciclo do setor e apresentar uma nova ferramenta criada para ajudar profissionais e empresas a transformar <strong className="text-[#F1D574]">inteligência, conexões e oportunidades em melhores decisões.</strong>
+              </p>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 lg:gap-0 lg:rounded-2xl lg:bg-gradient-to-r lg:from-black/75 lg:via-black/45 lg:to-black/70 lg:backdrop-blur-[2px] lg:ring-1 lg:ring-white/5">
