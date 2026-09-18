@@ -564,10 +564,15 @@ export default function Registration() {
             ))}
           </div>
 
-          <div className="mt-7 flex items-center justify-center gap-4 text-center">
-            <span className="h-px w-16 bg-gradient-to-r from-transparent to-[#D1A859]" aria-hidden="true" />
-            <p className="text-[0.6rem] font-bold uppercase tracking-[.34em] text-[#D1A859] md:text-[0.68rem]">Mais informação. Mais estratégia. Mais resultados.</p>
-            <span className="h-px w-16 bg-gradient-to-l from-transparent to-[#D1A859]" aria-hidden="true" />
+          <div className="mt-7 text-center">
+            <div className="flex items-center justify-center gap-4">
+              <span className="h-px w-12 bg-gradient-to-r from-transparent to-[#D1A859] md:w-16" aria-hidden="true" />
+              <p className="max-w-xs text-[0.78rem] font-bold uppercase leading-relaxed tracking-[.28em] text-[#D1A859] md:max-w-none md:text-xs md:tracking-[.34em]">Mais informação. Mais estratégia. Mais resultados.</p>
+              <span className="h-px w-12 bg-gradient-to-l from-transparent to-[#D1A859] md:w-16" aria-hidden="true" />
+            </div>
+            <Button onClick={scrollToForm} className="mt-5 px-7 py-3">
+              GARANTIR MINHA VAGA <ChevronRight className="h-5 w-5" />
+            </Button>
           </div>
         </Container>
       </Section>
