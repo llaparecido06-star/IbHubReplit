@@ -1,6 +1,7 @@
 import React, { useEffect } from "react";
 import { useLocation } from "wouter";
 import { Check, CalendarDays, Monitor, Users, Mail, TrendingUp, ArrowRight } from "lucide-react";
+import confirmationBackground from "@assets/ChatGPT_Image_18_de_set._de_2026,_14_43_01_1789753437871.png";
 
 const BASE = import.meta.env.BASE_URL;
 
@@ -16,8 +17,8 @@ export default function Confirmation() {
       
       {/* ── BACKGROUND ── */}
       <div 
-        className="fixed inset-0 z-0 bg-cover bg-center bg-no-repeat opacity-70 md:opacity-75" 
-        style={{ backgroundImage: `url(${BASE}bg-hero-market-sunset.png)` }}
+        className="fixed inset-0 z-0 bg-black bg-[length:auto_100vh] bg-top bg-no-repeat opacity-80 md:bg-[length:100%_auto] md:opacity-90" 
+        style={{ backgroundImage: `url(${confirmationBackground})` }}
       ></div>
       
       {/* ── GRADIENTS ── */}
