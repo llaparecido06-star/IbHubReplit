@@ -79,7 +79,7 @@ export default function Registration() {
     <div className="min-h-screen text-white font-sans bg-[#05070a] selection:bg-yellow-500/30">
       
       {/* ================= HERO ================= */}
-      <Section className="min-h-[100dvh] flex flex-col justify-start pt-12 pb-20 md:pt-16 md:pb-24 border-b border-white/5" style={{
+      <Section className="min-h-[100dvh] flex flex-col justify-start pt-6 pb-20 md:pt-8 md:pb-24 border-b border-white/5" style={{
         backgroundImage: `linear-gradient(to right, rgba(5,7,10,1) 0%, rgba(5,7,10,0.9) 40%, rgba(5,7,10,0.4) 100%), url(${BASE}bg-hero.jpg)`,
         backgroundSize: 'cover',
         backgroundPosition: 'center',
