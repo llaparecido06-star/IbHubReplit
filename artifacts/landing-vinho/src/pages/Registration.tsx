@@ -619,7 +619,7 @@ export default function Registration() {
 
           <div className="mt-6 flex items-center justify-center gap-4 text-center">
             <span className="h-px w-12 bg-gradient-to-r from-transparent to-[#D1A859] md:w-16" aria-hidden="true" />
-            <p className="max-w-xs text-[0.68rem] font-bold uppercase leading-relaxed tracking-[.3em] text-[#D1A859] md:max-w-none md:text-xs">Dados reais. Pessoas reais. Um mercado mais forte.</p>
+            <p className="max-w-xs text-[0.84rem] font-bold uppercase leading-relaxed tracking-[.26em] text-[#D1A859] md:max-w-none md:text-xs md:tracking-[.3em]">Dados reais. Pessoas reais. Um mercado mais forte.</p>
             <span className="h-px w-12 bg-gradient-to-l from-transparent to-[#D1A859] md:w-16" aria-hidden="true" />
           </div>
         </Container>
