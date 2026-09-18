@@ -526,37 +526,48 @@ export default function Registration() {
         backgroundPosition: "center",
       }}>
         <Container>
-          <div className="text-center mb-16">
-            <h2 className="text-4xl md:text-5xl font-black font-[Barlow\ Condensed] uppercase tracking-wide mb-4">
+          <div className="mb-8 text-center">
+            <div className="mb-3 flex items-center justify-center gap-4">
+              <span className="h-px w-12 bg-[#D1A859]" aria-hidden="true" />
+              <p className="text-[0.65rem] font-bold uppercase tracking-[.35em] text-[#D1A859] md:text-xs">No novo ciclo do mercado</p>
+              <span className="h-px w-12 bg-[#D1A859]" aria-hidden="true" />
+            </div>
+            <h2 className="mb-2 font-serif text-[2rem] font-bold uppercase leading-none tracking-wide text-white md:text-[3.1rem]">
               O que você vai <span className="text-yellow-500">conquistar</span> com o IBHub
             </h2>
-            <p className="text-lg text-zinc-300 max-w-2xl mx-auto">
-              Uma nova perspectiva para tomar melhores decisões, identificar oportunidades reais e se posicionar à frente.
+            <p className="mx-auto max-w-2xl text-sm leading-relaxed text-zinc-300 md:text-base">
+              Uma nova perspectiva para tomar melhores decisões, identificar oportunidades reais e se posicionar à frente no mercado de vinhos.
             </p>
           </div>
           
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
             {[
               { num: "01", title: "VISÃO GLOBAL E LOCAL", desc: "Acompanhe movimentos do mercado mundial e entenda os impactos no Brasil.", img: "card-1.jpg" },
               { num: "02", title: "DECISÕES MAIS SEGURAS", desc: "Baseie suas estratégias em dados confiáveis e análises inteligentes.", img: "card-2.jpg" },
               { num: "03", title: "IDENTIFICAÇÃO DE OPORTUNIDADES", desc: "Descubra mercados, produtos e regiões com maior potencial de crescimento.", img: "card-3.jpg" },
               { num: "04", title: "VANTAGEM COMPETITIVA", desc: "Antecipe tendências e se posicione à frente da concorrência.", img: "card-4.jpg" },
-              { num: "05", title: "CONEXÕES ESTRATÉGICAS", desc: "Aproxime-se de profissionais, empresas e mercados certos.", img: "card-5.jpg" },
+              { num: "05", title: "CONEXÕES ESTRATÉGICAS", desc: "Aproxime-se de profissionais, empresas e mercados certos para gerar mais negócios.", img: "card-5.jpg" },
             ].map((card, i) => (
-              <div key={i} className="bg-black text-white rounded-2xl overflow-hidden shadow-2xl flex flex-col group hover:-translate-y-2 transition-transform duration-300">
-                <div className="h-40 overflow-hidden relative">
-                  <div className="absolute inset-0 bg-black/20 group-hover:bg-transparent transition-colors z-10"></div>
-                  <img src={`${BASE}${card.img}`} alt={card.title} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
+              <div key={i} className="group flex flex-col overflow-hidden rounded-lg border border-[#D1A859]/55 bg-black/85 text-white shadow-[0_12px_30px_rgba(0,0,0,.34)] transition-all duration-300 hover:-translate-y-1 hover:border-[#FFD04F]/80">
+                <div className="relative h-32 overflow-hidden">
+                  <div className="absolute inset-0 z-10 bg-black/15 transition-colors group-hover:bg-transparent"></div>
+                  <img src={`${BASE}${card.img}`} alt={card.title} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
                 </div>
-                <div className="p-6 flex-1 flex flex-col">
-                  <div className="flex items-center gap-3 mb-3">
-                    <span className="text-yellow-500 font-black text-3xl font-[Barlow\ Condensed] leading-none">{card.num}</span>
-                    <h3 className="font-bold text-sm uppercase tracking-wider">{card.title}</h3>
+                <div className="flex flex-1 flex-col p-4">
+                  <div className="mb-3 flex items-center gap-3">
+                    <span className="border-b border-[#D1A859] pb-1 font-[Barlow\ Condensed] text-3xl font-black leading-none text-yellow-500">{card.num}</span>
+                    <h3 className="text-sm font-bold uppercase leading-tight tracking-wide">{card.title}</h3>
                   </div>
-                  <p className="text-sm text-zinc-400 leading-relaxed">{card.desc}</p>
+                  <p className="text-sm leading-relaxed text-zinc-300">{card.desc}</p>
                 </div>
               </div>
             ))}
+          </div>
+
+          <div className="mt-7 flex items-center justify-center gap-4 text-center">
+            <span className="h-px w-16 bg-gradient-to-r from-transparent to-[#D1A859]" aria-hidden="true" />
+            <p className="text-[0.6rem] font-bold uppercase tracking-[.34em] text-[#D1A859] md:text-[0.68rem]">Mais informação. Mais estratégia. Mais resultados.</p>
+            <span className="h-px w-16 bg-gradient-to-l from-transparent to-[#D1A859]" aria-hidden="true" />
           </div>
         </Container>
       </Section>
