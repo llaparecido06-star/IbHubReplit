@@ -385,7 +385,7 @@ export default function Registration() {
         </Container>
       </Section>
       {/* ================= ECOSSISTEMA ================= */}
-      <Section className="bg-[#050706] text-white py-14 md:py-20 relative overflow-hidden" style={{
+      <Section className="bg-[#050706] text-white pt-6 pb-6 md:pt-8 md:pb-9 relative overflow-hidden" style={{
         backgroundImage: `linear-gradient(90deg,rgba(2,4,4,.96) 0%,rgba(2,4,4,.82) 42%,rgba(2,4,4,.42) 100%), linear-gradient(0deg,rgba(2,4,4,.86),rgba(2,4,4,.08) 58%), url(${BASE}bg-ecosystem-global-vineyard.png)`,
         backgroundSize: 'cover',
         backgroundPosition: 'center',
