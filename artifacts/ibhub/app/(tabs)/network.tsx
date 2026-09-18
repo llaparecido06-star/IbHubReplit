@@ -672,6 +672,7 @@ function ApresentacoesView({ colors, bottomPad, session, isAdmin }: { colors: an
   const [viewerPresentation, setViewerPresentation] = useState<API.MarketPresentation | null>(null);
   const [viewerVisible, setViewerVisible]   = useState(false);
   const [brokenCovers, setBrokenCovers] = useState<Set<string>>(new Set());
+  const [loadedCovers, setLoadedCovers] = useState<Set<string>>(new Set());
 
   useFocusEffect(
     useCallback(() => {
@@ -691,6 +692,7 @@ function ApresentacoesView({ colors, bottomPad, session, isAdmin }: { colors: an
           // Cover URLs are short-lived signed URLs. Clear prior failures after
           // every focused refresh so a newly signed URL can render.
           setBrokenCovers(new Set());
+          setLoadedCovers(new Set());
 
           const counts: Record<string, { total: number; unlocked: number }> = {};
           if (token && data.length > 0) {
@@ -804,7 +806,23 @@ function ApresentacoesView({ colors, bottomPad, session, isAdmin }: { colors: an
               activeOpacity={0.82}
             >
               {p.cover_url && !brokenCovers.has(p.id) ? (
-                <Image source={{ uri: p.cover_url }} style={styles.presentCover} resizeMode="cover" onError={() => setBrokenCovers((old) => new Set(old).add(p.id))} />
+                <View style={styles.presentCoverFrame}>
+                  {!loadedCovers.has(p.id) && (
+                    <View style={[styles.presentCoverPlaceholder, StyleSheet.absoluteFill, { backgroundColor: colors.gold + "12" }]}>
+                      <ActivityIndicator size="small" color={colors.gold} />
+                    </View>
+                  )}
+                  <Image
+                    key={p.cover_url}
+                    source={{ uri: p.cover_url }}
+                    style={[styles.presentCover, { opacity: loadedCovers.has(p.id) ? 1 : 0 }]}
+                    contentFit="cover"
+                    cachePolicy="none"
+                    recyclingKey={p.cover_url}
+                    onLoad={() => setLoadedCovers((old) => new Set(old).add(p.id))}
+                    onError={() => setBrokenCovers((old) => new Set(old).add(p.id))}
+                  />
+                </View>
               ) : (
                 <View style={[styles.presentCoverPlaceholder, { backgroundColor: colors.gold + "12" }]}>
                   <Feather name="monitor" size={32} color={colors.gold} />
@@ -3983,8 +4001,9 @@ const styles = StyleSheet.create({
   apresentacoesSub:   { fontSize: 14, textAlign: "center", lineHeight: 20 },
 
   presentCard:           { borderRadius: 14, borderWidth: 1, overflow: "hidden" },
+  presentCoverFrame:     { width: "100%", height: 160, position: "relative", overflow: "hidden" },
   presentCover:          { width: "100%", height: 160 },
-  presentCoverPlaceholder:{ width: "100%", height: 120, alignItems: "center", justifyContent: "center" },
+  presentCoverPlaceholder:{ width: "100%", height: 160, alignItems: "center", justifyContent: "center" },
   presentBody:           { padding: 14, rowGap: 6 },
   presentTitle:          { fontSize: 16, fontWeight: "700" },
   presentDesc:           { fontSize: 13, lineHeight: 19 },

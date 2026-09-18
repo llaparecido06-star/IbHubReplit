@@ -1241,12 +1241,15 @@ export async function fetchMarketPresentations(): Promise<MarketPresentation[]> 
 
 export async function fetchAllMarketPresentations(): Promise<MarketPresentation[]> {
   try {
-    const { data, error } = await supabase
-      .from("market_presentations")
-      .select("*")
-      .order("created_at", { ascending: false });
-    if (error || !data) return [];
-    return data as MarketPresentation[];
+    const session = await getCachedSession();
+    const apiBase = (import.meta.env.VITE_API_URL as string | undefined)
+      ?? `${window.location.origin.replace(/:\d+$/, "")}/api`;
+    const response = await fetch(`${apiBase}/admin/presentations`, {
+      headers: { Authorization: `Bearer ${session?.access_token ?? ""}` },
+    });
+    if (!response.ok) throw new Error(`Admin presentation request failed (${response.status})`);
+    const body = await response.json() as { presentations?: MarketPresentation[] };
+    return body.presentations ?? [];
   } catch (e) {
     console.warn("fetchAllMarketPresentations:", e);
     return [];
