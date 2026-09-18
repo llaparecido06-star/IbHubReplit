@@ -118,7 +118,7 @@ export default function Registration() {
         />
         <Container className="relative z-10 grid md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-12 items-center">
           <div className="flex flex-col items-center text-center md:items-start md:text-left gap-6 animate-in slide-in-from-bottom-8 duration-700 fade-in">
-            <div className="inline-flex items-center gap-2 md:gap-4 px-4 md:px-5 py-1.5 md:py-2 rounded-full border border-[#F1D574]/60 bg-[#D1A859]/20 text-[#F1D574] text-[10px] md:text-base font-bold tracking-[0.2em] uppercase backdrop-blur-sm shadow-[0_0_22px_rgba(209,168,89,0.2)]">
+            <div className="inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-full border border-[#F1D574]/60 bg-[#D1A859]/20 px-3 py-1.5 text-[9px] font-bold uppercase tracking-[0.16em] text-[#F1D574] shadow-[0_0_22px_rgba(209,168,89,0.2)] backdrop-blur-sm min-[380px]:text-[10px] md:flex-nowrap md:gap-4 md:px-5 md:py-2 md:text-base md:tracking-[0.2em]">
               <span>16 DE OUTUBRO DE 2026</span>
               <span className="w-1.5 h-1.5 rounded-full bg-[#F1D574] shadow-[0_0_8px_rgba(241,213,116,0.75)]"></span>
               <span>EVENTO ONLINE</span>
@@ -442,6 +442,8 @@ export default function Registration() {
                 key={i}
                 className={`group text-center px-4 py-4 rounded-2xl lg:rounded-none bg-black/35 lg:bg-transparent border border-[#D1A859]/20 lg:border-y-0 lg:border-l-0 ${
                   i < 4 ? "lg:border-r" : ""
+                } ${
+                  i === 4 ? "sm:col-span-2 lg:col-span-1" : ""
                 } transition-all duration-300 hover:bg-white/[.06] hover:-translate-y-1`}
               >
                 <div className="w-12 h-12 mx-auto mb-3 rounded-full border border-[#D1A859] flex items-center justify-center shadow-sm">
@@ -576,7 +578,7 @@ export default function Registration() {
               { num: "04", title: "VANTAGEM COMPETITIVA", desc: "Antecipe tendências e se posicione à frente da concorrência.", img: "section6-card-4.png" },
               { num: "05", title: "CONEXÕES ESTRATÉGICAS", desc: "Aproxime-se de profissionais, empresas e mercados certos para gerar mais negócios.", img: "section6-card-5.png" },
             ].map((card, i) => (
-              <div key={i} className="group flex flex-col overflow-hidden rounded-lg border border-[#D1A859]/55 bg-black/85 text-white shadow-[0_12px_30px_rgba(0,0,0,.34)] transition-all duration-300 hover:-translate-y-1 hover:border-[#FFD04F]/80">
+              <div key={i} className={`group flex flex-col overflow-hidden rounded-lg border border-[#D1A859]/55 bg-black/85 text-white shadow-[0_12px_30px_rgba(0,0,0,.34)] transition-all duration-300 hover:-translate-y-1 hover:border-[#FFD04F]/80 ${i === 4 ? "sm:col-span-2 lg:col-span-1" : ""}`}>
                 <div className="relative h-32 overflow-hidden">
                   <div className="absolute inset-0 z-10 bg-black/15 transition-colors group-hover:bg-transparent"></div>
                   <img src={`${BASE}${card.img}`} alt={card.title} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
@@ -584,7 +586,7 @@ export default function Registration() {
                 <div className="flex flex-1 flex-col p-4">
                   <div className="mb-3 flex items-center gap-3">
                     <span className="border-b border-[#D1A859] pb-1 font-[Barlow\ Condensed] text-3xl font-black leading-none text-[#D1A859]">{card.num}</span>
-                    <h3 className={`font-bold uppercase leading-tight tracking-wide ${i === 2 ? "text-xs" : "text-base lg:text-sm"}`}>
+                    <h3 className={`font-bold uppercase leading-tight ${i === 2 ? "text-base tracking-wide lg:text-[13px] lg:tracking-normal" : "text-base tracking-wide lg:text-sm"}`}>
                       {i === 2 ? (
                         <>
                           <span className="whitespace-nowrap">Identificação de</span><br />
@@ -772,8 +774,9 @@ export default function Registration() {
               <form onSubmit={submit} className="space-y-4">
                 <div className="space-y-4">
                   <div>
-                    <label className="mb-1.5 ml-1 block text-xs font-semibold text-zinc-300">Nome completo <span className="text-red-500">*</span></label>
+                    <label htmlFor="registration-name" className="mb-1.5 ml-1 block text-xs font-semibold text-zinc-300">Nome completo <span className="text-red-500">*</span></label>
                     <input
+                      id="registration-name"
                       name="name"
                       type="text"
                       required
@@ -786,8 +789,9 @@ export default function Registration() {
                   
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <div>
-                      <label className="mb-1.5 ml-1 block text-xs font-semibold text-zinc-300">E-mail <span className="text-red-500">*</span></label>
+                      <label htmlFor="registration-email" className="mb-1.5 ml-1 block text-xs font-semibold text-zinc-300">E-mail <span className="text-red-500">*</span></label>
                       <input
+                        id="registration-email"
                         name="email"
                         type="email"
                         required
@@ -798,8 +802,9 @@ export default function Registration() {
                       />
                     </div>
                     <div>
-                      <label className="mb-1.5 ml-1 block text-xs font-semibold text-zinc-300">WhatsApp <span className="text-red-500">*</span></label>
+                      <label htmlFor="registration-whatsapp" className="mb-1.5 ml-1 block text-xs font-semibold text-zinc-300">WhatsApp <span className="text-red-500">*</span></label>
                       <input
+                        id="registration-whatsapp"
                         name="whatsapp"
                         type="tel"
                         required
@@ -813,8 +818,9 @@ export default function Registration() {
                   </div>
                   
                   <div>
-                    <label className="mb-1.5 ml-1 block text-xs font-semibold text-zinc-300">Empresa</label>
+                    <label htmlFor="registration-company" className="mb-1.5 ml-1 block text-xs font-semibold text-zinc-300">Empresa</label>
                     <input
+                      id="registration-company"
                       name="company"
                       type="text"
                       placeholder="Nome da empresa (opcional)"
@@ -889,15 +895,16 @@ export default function Registration() {
             </div>
             
             <div className="flex items-center gap-4">
-              <div className="w-10 h-10 rounded-full border border-white/10 flex items-center justify-center text-zinc-400 hover:bg-white/5 hover:text-white transition-colors cursor-pointer text-xs font-bold font-serif">
-                in
-              </div>
-              <div className="w-10 h-10 rounded-full border border-white/10 flex items-center justify-center text-zinc-400 hover:bg-white/5 hover:text-white transition-colors cursor-pointer text-xs font-bold font-serif">
+              <a
+                href="https://www.instagram.com/ibhub.oficial"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Instagram oficial do IBHub"
+                data-testid="link-instagram"
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 font-serif text-xs font-bold text-zinc-400 transition-colors hover:bg-white/5 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D1A859]"
+              >
                 ig
-              </div>
-              <div className="w-10 h-10 rounded-full border border-white/10 flex items-center justify-center text-zinc-400 hover:bg-white/5 hover:text-white transition-colors cursor-pointer text-xs font-bold font-serif">
-                yt
-              </div>
+              </a>
               <div className="px-4 py-2 rounded-full border border-white/10 text-xs font-medium text-zinc-400 flex items-center gap-2 ml-4">
                 <Globe className="w-3 h-3 text-yellow-500" /> Evento 100% online
               </div>
