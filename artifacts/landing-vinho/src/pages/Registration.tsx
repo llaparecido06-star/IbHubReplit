@@ -80,10 +80,26 @@ export default function Registration() {
       
       {/* ================= HERO ================= */}
       <Section className="min-h-[82dvh] flex flex-col justify-start pt-6 pb-10 md:pt-8 md:pb-12 border-b border-white/5" style={{
-        backgroundImage: `linear-gradient(to right, rgba(5,7,10,1) 0%, rgba(5,7,10,0.9) 34%, rgba(5,7,10,0.58) 48%, rgba(5,7,10,0) 62%), url(${BASE}bg-hero-market-sunset.png)`,
+        backgroundImage: `url(${BASE}bg-hero-market-sunset.png)`,
         backgroundSize: 'cover',
         backgroundPosition: 'center',
       }}>
+        <div
+          className="absolute inset-0 md:hidden"
+          style={{
+            backgroundImage:
+              "linear-gradient(to bottom, rgba(5,7,10,0.48) 0%, rgba(5,7,10,0.72) 52%, rgba(5,7,10,0.9) 100%), linear-gradient(to right, rgba(5,7,10,0.72), rgba(5,7,10,0.42))",
+          }}
+          aria-hidden="true"
+        />
+        <div
+          className="absolute inset-0 hidden md:block"
+          style={{
+            backgroundImage:
+              "linear-gradient(to right, rgba(5,7,10,1) 0%, rgba(5,7,10,0.9) 34%, rgba(5,7,10,0.58) 48%, rgba(5,7,10,0) 62%)",
+          }}
+          aria-hidden="true"
+        />
         <Container className="relative z-10 grid md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-12 items-center">
           <div className="flex flex-col items-start gap-6 animate-in slide-in-from-bottom-8 duration-700 fade-in">
             <div className="inline-flex items-center gap-2 md:gap-4 px-4 md:px-5 py-1.5 md:py-2 rounded-full border border-[#F1D574]/60 bg-[#D1A859]/20 text-[#F1D574] text-[10px] md:text-base font-bold tracking-[0.2em] uppercase backdrop-blur-sm shadow-[0_0_22px_rgba(209,168,89,0.2)]">
