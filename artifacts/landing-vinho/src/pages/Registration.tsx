@@ -210,7 +210,7 @@ export default function Registration() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 lg:gap-0">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 lg:gap-0 lg:rounded-2xl lg:bg-gradient-to-r lg:from-black/75 lg:via-black/45 lg:to-black/70 lg:backdrop-blur-[2px] lg:ring-1 lg:ring-white/5">
             {[
               {
                 icon: Users,
