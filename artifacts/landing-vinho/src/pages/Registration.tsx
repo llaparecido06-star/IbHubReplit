@@ -353,11 +353,12 @@ export default function Registration() {
                   {['Mais dados', 'Mais conexões', 'Mais oportunidades', 'Uma nova experiência'].map((item, i) => (
                     <li key={i} className="flex items-center gap-3 text-[13px] font-semibold text-zinc-200 group-hover:text-white transition-colors duration-300">
                       <CheckCircle2 className="w-4 h-4 text-[#D1A859] shrink-0" strokeWidth={2.5} />
-                      {i === 3 ? (
-                        <span>
-                          Uma nova <span className="text-[#F1D574] drop-shadow-[0_0_8px_rgba(241,213,116,0.45)]">experiência</span>
+                      <span>
+                        {item.slice(0, item.lastIndexOf(' ') + 1)}
+                        <span className="text-[#F1D574] drop-shadow-[0_0_8px_rgba(241,213,116,0.45)]">
+                          {item.slice(item.lastIndexOf(' ') + 1)}
                         </span>
-                      ) : item}
+                      </span>
                     </li>
                   ))}
                 </ul>
