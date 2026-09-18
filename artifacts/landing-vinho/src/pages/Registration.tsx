@@ -9,21 +9,18 @@ import {
 const BASE = import.meta.env.BASE_URL;
 
 const Section = ({ children, className = "", style = {}, id = "" }: any) => (
-  <section
-    id={id}
-    className={`w-full relative overflow-hidden ${className}`}
-    style={{ ...style, borderColor: "transparent" }}
-  >
-    {children}
-    <div
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-x-[-5%] top-[-1rem] z-20 h-20 bg-gradient-to-b from-[#050607] via-[#050607]/60 to-transparent blur-[10px]"
-    />
-    <div
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-x-[-5%] bottom-[-1rem] z-20 h-20 bg-gradient-to-b from-transparent via-[#050607]/60 to-[#050607] blur-[10px]"
-    />
-  </section>
+  <>
+    <section
+      id={id}
+      className={`-mt-px w-full relative overflow-hidden ${className}`}
+      style={{ ...style, borderColor: "transparent" }}
+    >
+      {children}
+    </section>
+    <div className="pointer-events-none relative z-[30] h-0 overflow-visible" aria-hidden="true">
+      <div className="absolute inset-x-[-4%] -top-16 h-32 bg-gradient-to-b from-transparent via-[#050607]/95 to-transparent blur-[6px] md:-top-20 md:h-40" />
+    </div>
+  </>
 );
 
 const Container = ({ children, className = "" }: any) => (
@@ -172,9 +169,6 @@ export default function Registration() {
           </div>
         </Container>
       </Section>
-      <div className="pointer-events-none relative z-[30] h-0 overflow-visible" aria-hidden="true">
-        <div className="absolute inset-x-[-4%] -top-10 h-20 bg-[#050607]/90 blur-[18px]" />
-      </div>
       {/* ================= DESAFIOS DO MERCADO ================= */}
       <Section id="desafios" className="bg-[#060707] pt-6 pb-10 md:pt-5 md:pb-14 text-white border-b border-white/10" style={{
         backgroundImage: `url(${BASE}bg-desafios-market-office.png)`,
