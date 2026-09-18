@@ -163,7 +163,7 @@ export default function Registration() {
       </Section>
 
       {/* ================= DESAFIOS DO MERCADO ================= */}
-      <Section id="desafios" className="bg-[#060707] pt-3 pb-10 md:pt-5 md:pb-14 text-white border-b border-white/10" style={{
+      <Section id="desafios" className="bg-[#060707] pt-6 pb-10 md:pt-5 md:pb-14 text-white border-b border-white/10" style={{
         backgroundImage: `url(${BASE}bg-desafios-market-office.png)`,
         backgroundSize: "cover",
         backgroundPosition: "center",
@@ -194,18 +194,18 @@ export default function Registration() {
           }}
         />
         <Container className="relative z-10">
-          <div className="max-w-3xl mb-4 md:mb-5">
+          <div className="-mx-3 max-w-3xl rounded-2xl bg-gradient-to-b from-black/60 via-black/50 to-black/70 px-3 py-3 backdrop-blur-[1px] mb-4 md:mx-0 md:mb-5 md:rounded-none md:bg-none md:p-0 md:backdrop-blur-none">
             <p className="mb-4 text-sm md:text-base font-bold uppercase tracking-[.24em] text-[#D1A859]">Por que este evento é essencial para você?</p>
             <div className="mb-7 h-px w-20 bg-[#D1A859]" aria-hidden="true" />
-            <h2 className="font-serif text-4xl md:text-5xl lg:text-6xl font-bold uppercase leading-[0.95] tracking-tight">
+            <h2 className="font-serif text-[2rem] md:text-5xl lg:text-6xl font-bold uppercase leading-[0.95] tracking-tight">
               O mercado está em
               <br />
               <span className="text-[#D1A859]">transformação.</span>
             </h2>
-            <p className="mt-3 text-base md:text-lg leading-relaxed text-zinc-300 max-w-2xl">
+            <p className="mt-3 text-base leading-[1.8] md:text-lg md:leading-relaxed text-zinc-300 max-w-2xl">
               Mudanças no consumo, pressão sobre margens, custo de estoque, maior competição e novas formas de fazer negócios estão transformando o mercado de vinhos.
             </p>
-            <p className="mt-2 text-base md:text-lg leading-relaxed text-zinc-300 max-w-2xl">
+            <p className="mt-2 text-base leading-[1.8] md:text-lg md:leading-relaxed text-zinc-300 max-w-2xl">
               <strong className="font-bold text-white">No dia 16 de outubro</strong>, vamos discutir os movimentos que podem definir o próximo ciclo do setor e apresentar uma nova ferramenta criada para ajudar profissionais e empresas a transformar <strong className="text-[#F1D574]">inteligência, conexões e oportunidades em melhores decisões.</strong>
             </p>
           </div>
