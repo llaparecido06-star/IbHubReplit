@@ -487,7 +487,7 @@ export default function Registration() {
         </Container>
 
         {/* Questions Callout */}
-        <div className="relative z-10 mt-8 border-t border-white/15 bg-[#020405]">
+        <div className="relative z-10 mt-8 border-t border-[#D1A859]/25 bg-black/80 backdrop-blur-[1px]">
           <Container className="py-6 md:py-7">
             <h3 className="mb-4 text-center text-base font-bold text-[#FFD04F] md:text-left md:text-lg">Perguntas que você poderá fazer no lançamento:</h3>
             <div className="grid gap-3 md:grid-cols-3">
