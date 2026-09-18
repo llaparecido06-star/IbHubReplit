@@ -113,7 +113,7 @@ export default function Registration() {
                 <span className="text-base md:text-lg font-normal uppercase tracking-[.06em] text-yellow-400">
                   Lançamento oficial
                 </span>
-                <div className="rounded-md bg-[#071525] px-3 py-2 shadow-lg shadow-black/20">
+                <div>
                   <img
                     src={`${BASE}ibhub-logo-white.png`}
                     alt="IBHub"
