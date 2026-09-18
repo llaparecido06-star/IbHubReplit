@@ -326,6 +326,9 @@ export default function Registration() {
                   A experiência e a inteligência de mercado da IDEAL.BI agora se conecta a um novo ecossistema criado para aproximar pessoas, empresas, dados e oportunidades.
                 </p>
               </div>
+              <p className="mt-6 text-sm md:text-base font-bold uppercase tracking-[0.16em] leading-relaxed text-[#FFD86A] drop-shadow-[0_0_12px_rgba(255,216,106,0.65)]">
+                Dados reais. Pessoas reais. Oportunidades reais.
+              </p>
             </div>
             
             {/* Right Col Grid */}
