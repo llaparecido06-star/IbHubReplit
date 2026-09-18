@@ -392,13 +392,15 @@ export default function Registration() {
       }}>
         <Container className="relative z-10">
           <div className="mb-8 text-center md:text-left">
-            <p className="mb-4 text-[11px] font-bold uppercase tracking-[0.32em] text-[#D1A859] md:text-sm">
+            <p className="mb-4 text-sm font-bold uppercase tracking-[0.32em] text-[#D1A859] md:text-base">
               Ecossistema iBHub
             </p>
             <div className="mx-auto mb-7 h-px w-20 bg-[#D1A859] md:mx-0" aria-hidden="true" />
-            <h2 className="max-w-5xl font-serif text-[2rem] font-bold uppercase leading-[1.02] tracking-wide text-white drop-shadow-2xl md:text-[2.75rem] lg:text-[3.25rem]">
-              O iBHub <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#D1A859] to-[#F1D574]">conecta</span> todo o ecossistema<br className="hidden md:block" />
-              {' '}do mercado de vinhos em um só lugar.
+            <h2 className="max-w-none font-serif text-[2rem] font-bold uppercase leading-[1.02] tracking-wide text-white drop-shadow-2xl md:text-[2.25rem] lg:text-[2.75rem]">
+              <span className="md:block md:whitespace-nowrap">
+                O iBHub <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#D1A859] to-[#F1D574]">conecta</span> todo o ecossistema
+              </span>
+              <span className="md:block md:whitespace-nowrap">do mercado de vinhos em um só lugar.</span>
           </h2>
             <p className="mt-2 max-w-3xl text-base leading-relaxed text-zinc-200 md:text-lg">
               Pessoas, empresas, conteúdo, inteligência e negócios trabalhando juntos<br className="hidden md:block" />
@@ -406,7 +408,7 @@ export default function Registration() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-5 md:gap-0 md:divide-x md:divide-[#D1A859]/55">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 lg:gap-0 lg:rounded-2xl lg:bg-gradient-to-r lg:from-black/75 lg:via-black/45 lg:to-black/70 lg:backdrop-blur-[2px] lg:ring-1 lg:ring-white/5">
             {[
               { icon: <Users />, title: "PESSOAS", desc: "Conecte-se com profissionais e especialistas do setor." },
               { icon: <Store />, title: "EMPRESAS", desc: "Encontre fornecedores, parceiros e clientes." },
@@ -414,18 +416,23 @@ export default function Registration() {
               { icon: <Database />, title: "INTELIGÊNCIA", desc: "Use dados e IA para decisões mais seguras." },
               { icon: <Briefcase />, title: "NEGÓCIOS", desc: "Descubra e gere oportunidades reais." }
             ].map((col, i) => (
-              <div key={i} className="flex flex-col items-center rounded-xl border border-[#D1A859]/25 bg-black/45 px-5 py-5 text-center backdrop-blur-sm md:rounded-none md:border-0 md:bg-transparent md:px-5 md:py-1 md:backdrop-blur-none">
-                <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full border border-[#E3B95E] text-[#F1C869] shadow-[0_0_18px_rgba(227,185,94,.24)]">
-                  {React.cloneElement(col.icon as any, { className: "w-6 h-6" })}
+              <article
+                key={i}
+                className={`group text-center px-4 py-4 rounded-2xl lg:rounded-none bg-black/35 lg:bg-transparent border border-[#D1A859]/20 lg:border-y-0 lg:border-l-0 ${
+                  i < 4 ? "lg:border-r" : ""
+                } transition-all duration-300 hover:bg-white/[.06] hover:-translate-y-1`}
+              >
+                <div className="w-12 h-12 mx-auto mb-3 rounded-full border border-[#D1A859] flex items-center justify-center shadow-sm">
+                  {React.cloneElement(col.icon as any, { className: "w-6 h-6 text-[#D1A859]", strokeWidth: 1.8 })}
                 </div>
-                <h3 className="mb-1 font-black text-base tracking-wide text-white">{col.title}</h3>
-                <p className="text-sm leading-relaxed text-zinc-200">{col.desc}</p>
-              </div>
+                <h3 className="font-[Barlow\ Condensed] text-xl font-black uppercase mb-1 text-white">{col.title}</h3>
+                <p className="text-sm leading-snug text-zinc-300">{col.desc}</p>
+              </article>
             ))}
           </div>
 
-          <p className="mt-8 text-center text-[10px] font-bold uppercase tracking-[0.3em] text-[#D1A859] md:text-xs">
-            Mais conexões. <span className="mx-1 text-[#F1D574]">•</span> Mais conhecimento. <span className="mx-1 text-[#F1D574]">•</span> Mais negócios.
+          <p className="mt-8 text-center text-xs md:text-sm font-bold uppercase tracking-[0.1em] leading-relaxed text-[#FFD86A] drop-shadow-[0_0_12px_rgba(255,216,106,0.65)] md:whitespace-nowrap">
+            Mais conexões. Mais conhecimento. Mais negócios.
           </p>
         </Container>
       </Section>
