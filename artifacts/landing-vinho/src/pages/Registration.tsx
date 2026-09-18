@@ -669,56 +669,67 @@ export default function Registration() {
         </Container>
       </Section>
       {/* ================= FOOTER CTA FORM ================= */}
-      <Section id="inscricao" className="relative z-10 flex min-h-[600px] items-center pb-10">
-        <Container className="relative z-10 pt-20">
-          <div className="grid lg:grid-cols-2 gap-16 items-center">
-            
+      <Section id="inscricao" className="relative z-10">
+        <Container className="relative z-10 py-10 md:py-14">
+          <div className="grid items-center gap-10 lg:grid-cols-[1fr_.92fr] lg:gap-12">
             {/* Left Copy */}
             <div className="text-left">
-              <p className="text-yellow-500 font-bold tracking-widest text-sm uppercase mb-4">Faça parte do início</p>
-              <h2 className="text-4xl md:text-5xl font-black font-[Barlow\ Condensed] uppercase tracking-wide leading-tight mb-6 drop-shadow-lg">
-                Garanta sua vaga no lançamento oficial do <span className="text-yellow-500">IBHub</span>
+              <div className="mb-4 flex items-center gap-4">
+                <span className="h-px w-10 bg-[#D1A859]" aria-hidden="true" />
+                <p className="text-xs font-bold uppercase tracking-[.3em] text-[#D1A859] md:text-sm">Faça parte do início</p>
+              </div>
+              <h2 className="mb-2 font-serif text-[2.65rem] font-black uppercase leading-[.92] text-white drop-shadow-lg md:text-[4rem]">
+                Garanta sua vaga<br />
+                no lançamento<br />
+                oficial do <span className="text-[#D1A859]">IBHub</span>
               </h2>
-              <p className="text-xl text-zinc-300 mb-10 drop-shadow-md">
+              <p className="mb-5 font-serif text-xl text-zinc-100 drop-shadow-md md:text-2xl">
                 e acompanhe a nova fase do mercado de vinhos.
               </p>
               
-              <ul className="space-y-4 mb-12 drop-shadow-md">
+              <ul className="mb-5 space-y-3 drop-shadow-md">
                 {[
-                  "Participação gratuita e online",
-                  "Conteúdo exclusivo",
-                  "Certificado de participação"
+                  { icon: <Globe />, title: "Participação gratuita e online", desc: "Acesso de qualquer lugar do mundo" },
+                  { icon: <FileText />, title: "Conteúdo exclusivo", desc: "Novas informações, dados e funcionalidades" },
+                  { icon: <Eye />, title: "Certificado de participação", desc: "Comprovação da sua presença" },
                 ].map((item, i) => (
-                  <li key={i} className="flex items-center gap-3 text-lg font-medium">
-                    <CheckCircle2 className="w-6 h-6 text-yellow-500 shrink-0" />
-                    {item}
+                  <li key={i} className="flex items-center gap-4">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#D1A859] text-[#D1A859]">
+                      {React.cloneElement(item.icon as any, { className: "h-5 w-5" })}
+                    </span>
+                    <span>
+                      <strong className="block text-base font-semibold text-white">{item.title}</strong>
+                      <span className="block text-xs text-zinc-300">{item.desc}</span>
+                    </span>
                   </li>
                 ))}
               </ul>
               
-               <div className="inline-flex flex-col items-start gap-2 rounded-xl border border-yellow-500/20 bg-black/60 px-5 py-4 backdrop-blur-md shadow-[0_4px_20px_rgba(0,0,0,0.5)]">
-                 <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-yellow-500">O grande dia está chegando</p>
-                 <div className="flex items-center gap-3">
-                   <Calendar className="h-6 w-6 text-yellow-500" />
-                   <div>
-                    <div className="font-[Barlow\ Condensed] text-2xl font-black uppercase text-white">16 de outubro de 2026</div>
-                     <div className="text-xs text-zinc-400">Online e gratuito · acesso enviado por e-mail</div>
-                   </div>
-                 </div>
+              <div className="grid overflow-hidden rounded-xl border border-[#D1A859]/65 bg-black/70 shadow-[0_4px_24px_rgba(0,0,0,.45)] backdrop-blur-md sm:grid-cols-[1fr_auto_.55fr]">
+                <div className="flex items-center gap-4 px-5 py-4">
+                  <Calendar className="h-8 w-8 shrink-0 text-[#D1A859]" />
+                  <div>
+                    <p className="text-[0.65rem] font-bold uppercase tracking-[.2em] text-[#D1A859]">O grande dia está chegando</p>
+                    <p className="text-xl font-black uppercase text-white">16 de outubro de 2026</p>
+                    <p className="text-xs text-zinc-300">Online e gratuito · acesso enviado por e-mail</p>
+                  </div>
+                </div>
+                <span className="hidden w-px bg-[#D1A859]/35 sm:block" aria-hidden="true" />
+                <div className="flex items-center px-5 py-4 text-sm font-medium uppercase leading-snug text-zinc-100">
+                  Um novo ciclo para o mercado de vinhos.
+                </div>
               </div>
             </div>
             
             {/* Right Form */}
-            <div className="bg-[#0b0f16]/95 backdrop-blur-xl border border-white/10 rounded-2xl p-6 sm:p-10 shadow-2xl relative">
-              {/* Form subtle glow */}
-              <div className="absolute -top-px left-10 right-10 h-px bg-gradient-to-r from-transparent via-yellow-500/50 to-transparent"></div>
+            <div className="relative rounded-2xl border border-[#D1A859]/65 bg-[#090c10]/95 p-6 shadow-2xl backdrop-blur-xl sm:p-8">
+              <h3 className="mb-2 font-serif text-2xl font-black uppercase text-white md:text-3xl">Inscreva-se <span className="text-[#D1A859]">gratuitamente</span></h3>
+              <p className="mb-5 text-xs text-zinc-400">Preencha seus dados e garanta sua participação no lançamento do IBHub.</p>
               
-              <h3 className="text-2xl font-black text-center mb-8 uppercase tracking-wide font-[Barlow\ Condensed]">Inscreva-se Gratuitamente</h3>
-              
-              <form onSubmit={submit} className="space-y-5">
-                <div className="space-y-5">
+              <form onSubmit={submit} className="space-y-4">
+                <div className="space-y-4">
                   <div>
-                    <label className="block text-xs font-semibold text-zinc-400 mb-1.5 ml-1">Nome completo <span className="text-red-500">*</span></label>
+                    <label className="mb-1.5 ml-1 block text-xs font-semibold text-zinc-300">Nome completo <span className="text-red-500">*</span></label>
                     <input
                       name="name"
                       type="text"
@@ -726,13 +737,13 @@ export default function Registration() {
                       autoComplete="name"
                       placeholder="Seu nome completo"
                       data-testid="input-name"
-                      className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-3 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 transition-all"
+                      className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-3 text-sm text-white placeholder-zinc-600 transition-all focus:border-[#D1A859] focus:outline-none focus:ring-1 focus:ring-[#D1A859]"
                     />
                   </div>
                   
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <div>
-                      <label className="block text-xs font-semibold text-zinc-400 mb-1.5 ml-1">E-mail <span className="text-red-500">*</span></label>
+                      <label className="mb-1.5 ml-1 block text-xs font-semibold text-zinc-300">E-mail <span className="text-red-500">*</span></label>
                       <input
                         name="email"
                         type="email"
@@ -740,11 +751,11 @@ export default function Registration() {
                          autoComplete="email"
                         placeholder="seu@email.com"
                         data-testid="input-email"
-                        className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-3 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 transition-all"
+                        className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-3 text-sm text-white placeholder-zinc-600 transition-all focus:border-[#D1A859] focus:outline-none focus:ring-1 focus:ring-[#D1A859]"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-zinc-400 mb-1.5 ml-1">WhatsApp <span className="text-red-500">*</span></label>
+                      <label className="mb-1.5 ml-1 block text-xs font-semibold text-zinc-300">WhatsApp <span className="text-red-500">*</span></label>
                       <input
                         name="whatsapp"
                         type="tel"
@@ -753,26 +764,26 @@ export default function Registration() {
                          inputMode="tel"
                         placeholder="(11) 99999-9999"
                         data-testid="input-whatsapp"
-                        className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-3 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 transition-all"
+                        className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-3 text-sm text-white placeholder-zinc-600 transition-all focus:border-[#D1A859] focus:outline-none focus:ring-1 focus:ring-[#D1A859]"
                       />
                     </div>
                   </div>
                   
                   <div>
-                    <label className="block text-xs font-semibold text-zinc-400 mb-1.5 ml-1">Empresa</label>
+                    <label className="mb-1.5 ml-1 block text-xs font-semibold text-zinc-300">Empresa</label>
                     <input
                       name="company"
                       type="text"
                       placeholder="Nome da empresa (opcional)"
                       autoComplete="organization"
                       data-testid="input-company"
-                      className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-3 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 transition-all"
+                      className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-3 text-sm text-white placeholder-zinc-600 transition-all focus:border-[#D1A859] focus:outline-none focus:ring-1 focus:ring-[#D1A859]"
                     />
                   </div>
                 </div>
 
-                <div className="pt-4">
-                  <Button type="submit" disabled={loading} className="w-full py-5 text-sm md:text-base" data-testid="button-submit">
+                <div className="pt-1">
+                  <Button type="submit" disabled={loading} className="w-full rounded-lg py-4 text-sm md:text-base" data-testid="button-submit">
                     {loading ? "Processando..." : (
                       <>
                         <Lock className="w-4 h-4 mr-1" /> GARANTIR MINHA VAGA <ChevronRight className="w-5 h-5 ml-1" />
@@ -787,14 +798,38 @@ export default function Registration() {
                   </p>
                 )}
                 
-                <p className="text-xs text-zinc-500 text-center mt-6">
+                <p className="mt-4 text-center text-xs text-zinc-500">
                   Vagas limitadas. Não fique de fora.
                 </p>
+                <div className="flex items-center justify-center gap-3 pt-1">
+                  <span className="h-px w-10 bg-gradient-to-r from-transparent to-[#D1A859]" aria-hidden="true" />
+                  <p className="text-center text-[0.62rem] font-bold uppercase tracking-[.22em] text-[#D1A859]">Pessoas reais. Dados reais. Oportunidades reais.</p>
+                  <span className="h-px w-10 bg-gradient-to-l from-transparent to-[#D1A859]" aria-hidden="true" />
+                </div>
               </form>
             </div>
-            
           </div>
         </Container>
+
+        <div className="border-y border-white/10 bg-black/55 backdrop-blur-sm">
+          <Container className="grid divide-y divide-white/10 md:grid-cols-3 md:divide-x md:divide-y-0">
+            {[
+              { icon: <BarChart3 />, title: "Mais dados", desc: "Mais inteligência" },
+              { icon: <Users />, title: "Mais conexões", desc: "Mais negócios" },
+              { icon: <Globe />, title: "Um mercado mais forte", desc: "Para todos" },
+            ].map((item, i) => (
+              <div key={i} className="flex items-center justify-center gap-3 px-5 py-4">
+                <span className="flex h-9 w-9 items-center justify-center rounded-full border border-[#D1A859] text-[#D1A859]">
+                  {React.cloneElement(item.icon as any, { className: "h-5 w-5" })}
+                </span>
+                <p className="text-xs uppercase leading-relaxed text-zinc-300">
+                  <strong className="block font-semibold text-white">{item.title}</strong>
+                  {item.desc}
+                </p>
+              </div>
+            ))}
+          </Container>
+        </div>
       </Section>
       </div>
       {/* ================= TRUE FOOTER ================= */}
