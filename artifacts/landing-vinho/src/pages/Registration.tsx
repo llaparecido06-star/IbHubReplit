@@ -437,11 +437,20 @@ export default function Registration() {
         </Container>
       </Section>
       {/* ================= IA DE MERCADO ================= */}
-      <Section id="ia-de-mercado" className="bg-[#040608] py-9 md:py-14 relative overflow-hidden border-b border-white/5" style={{
-        backgroundImage: `linear-gradient(90deg,rgba(3,5,6,.97),rgba(3,5,6,.88) 47%,rgba(3,5,6,.5)), url(${BASE}bg-market-ai-laptop-vineyard.png)`,
-        backgroundSize: "cover",
-        backgroundPosition: "center",
-      }}>
+      <Section id="ia-de-mercado" className="bg-[#040608] pt-9 pb-0 md:pt-14 relative overflow-hidden border-b border-white/5">
+        <img
+          src={`${BASE}bg-market-ai-laptop-vineyard.png`}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 h-full w-full object-cover object-center xl:h-auto xl:object-contain"
+        />
+        <div
+          className="absolute inset-0"
+          style={{
+            backgroundImage: "linear-gradient(90deg,rgba(3,5,6,.97),rgba(3,5,6,.88) 47%,rgba(3,5,6,.5))",
+          }}
+          aria-hidden="true"
+        />
         <Container className="relative z-10">
           <div className="grid md:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)] items-center">
             {/* Left Content */}
@@ -474,9 +483,11 @@ export default function Registration() {
               <Button onClick={scrollToForm} className="px-8 py-4">VER A IA EM AÇÃO <ChevronRight className="w-5 h-5" /></Button>
             </div>
           </div>
-          
-          {/* Questions Callout */}
-          <div className="mt-8 border-t border-white/15 pt-6">
+        </Container>
+
+        {/* Questions Callout */}
+        <div className="relative z-10 mt-8 border-t border-white/15 bg-[#020405]">
+          <Container className="py-6 md:py-7">
             <h3 className="mb-4 text-center text-base font-bold text-[#FFD04F] md:text-left md:text-lg">Perguntas que você poderá fazer no lançamento:</h3>
             <div className="grid gap-3 md:grid-cols-3">
               {[
@@ -491,8 +502,8 @@ export default function Registration() {
                 </div>
               ))}
             </div>
-          </div>
-        </Container>
+          </Container>
+        </div>
       </Section>
       {/* ================= O QUE VOCÊ VAI DESCOBRIR ================= */}
       <Section className="bg-[#070806] text-white py-20 md:py-32" style={{
