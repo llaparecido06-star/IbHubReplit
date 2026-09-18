@@ -102,8 +102,9 @@ export default function Registration() {
               </span>
             </h1>
             
-            <p className="text-lg md:text-xl text-zinc-300 max-w-lg leading-relaxed">
-              Você está preparado para o que vem a seguir? Conheça o lançamento oficial do <strong className="text-white">IBHub</strong>.
+            <p className="text-lg md:text-xl text-zinc-300 max-w-lg leading-relaxed uppercase">
+              Você está preparado<br />
+              para o que vem a seguir?
             </p>
 
             <div className="flex items-center gap-3 text-lg uppercase tracking-[.08em] text-yellow-400">
