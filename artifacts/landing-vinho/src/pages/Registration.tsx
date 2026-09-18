@@ -447,14 +447,14 @@ export default function Registration() {
         <div
           className="absolute inset-0 md:hidden"
           style={{
-            backgroundImage: "linear-gradient(to bottom,rgba(3,5,6,.78),rgba(3,5,6,.62) 55%,rgba(3,5,6,.48))",
+            backgroundImage: "linear-gradient(to bottom,rgba(3,5,6,.68),rgba(3,5,6,.52) 55%,rgba(3,5,6,.38))",
           }}
           aria-hidden="true"
         />
         <div
           className="absolute inset-0 hidden md:block"
           style={{
-            backgroundImage: "linear-gradient(90deg,rgba(3,5,6,.97),rgba(3,5,6,.88) 47%,rgba(3,5,6,.5))",
+            backgroundImage: "linear-gradient(90deg,rgba(3,5,6,.94),rgba(3,5,6,.78) 47%,rgba(3,5,6,.28))",
           }}
           aria-hidden="true"
         />
