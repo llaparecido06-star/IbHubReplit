@@ -332,7 +332,7 @@ export default function Registration() {
             </div>
             
             {/* Right Col Grid */}
-            <div className="min-[900px]:w-[62%] grid grid-cols-1 sm:grid-cols-4 gap-3 mt-4 min-[900px]:mt-0 w-full">
+            <div className="min-[900px]:w-[62%] min-[900px]:self-center grid grid-cols-1 sm:grid-cols-4 gap-3 mt-4 min-[900px]:mt-0 w-full">
               <div className="bg-[#05070A]/70 backdrop-blur-md border border-[#D1A859]/20 rounded-2xl p-4 lg:p-5 transition-all duration-500 hover:-translate-y-1 hover:bg-[#05070A]/90 hover:border-[#D1A859]/50 hover:shadow-[0_10px_40px_rgba(209,168,89,0.15)] group">
                 <Globe className="w-8 h-8 text-[#D1A859] mb-5 opacity-90 group-hover:scale-110 transition-transform duration-500" strokeWidth={1.5} />
                 <div className="font-sans font-black text-2xl mb-2 text-white tracking-tight">63 PAÍSES</div>
