@@ -77,7 +77,6 @@ export default function Registration() {
 
   return (
     <div className="min-h-screen text-white font-sans bg-[#05070a] selection:bg-yellow-500/30">
-      
       {/* ================= HERO ================= */}
       <Section className="flex flex-col justify-start pt-6 pb-5 md:min-h-[82dvh] md:pt-8 md:pb-12 border-b border-white/5" style={{
         backgroundImage: `url(${BASE}bg-hero-market-sunset.png)`,
@@ -161,7 +160,6 @@ export default function Registration() {
           </div>
         </Container>
       </Section>
-
       {/* ================= DESAFIOS DO MERCADO ================= */}
       <Section id="desafios" className="bg-[#060707] pt-6 pb-10 md:pt-5 md:pb-14 text-white border-b border-white/10" style={{
         backgroundImage: `url(${BASE}bg-desafios-market-office.png)`,
@@ -282,7 +280,6 @@ export default function Registration() {
           </div>
         </Container>
       </Section>
-
       {/* ================= IDEAL.BI X IBHUB BANNER ================= */}
       <Section id="inteligencia-idealbi" className="bg-[#05070a] bg-cover bg-center bg-no-repeat pt-5 pb-20 md:pt-7 md:pb-28 relative flex items-center min-h-[600px] xl:min-h-[520px] xl:bg-[length:100%_auto] xl:bg-top border-y border-white/5" style={{
         backgroundImage: `url(${BASE}bg-idealbi-ibhub-globe.png)`,
@@ -313,7 +310,7 @@ export default function Registration() {
             <div className="min-[900px]:w-[38%] flex flex-col items-start">
               <p className="mb-4 text-sm md:text-base font-bold uppercase tracking-[0.3em] text-[#D1A859]">Por trás de tudo,</p>
               <div className="mb-7 h-px w-20 bg-[#D1A859]" aria-hidden="true" />
-              <h2 className="font-serif text-[2rem] md:text-[2.35rem] lg:text-[2.5rem] font-bold uppercase tracking-wide leading-[1.05] mb-8 text-zinc-100 drop-shadow-2xl">
+              <h2 className="font-serif md:text-[2.35rem] lg:text-[2.5rem] font-bold uppercase tracking-wide mb-8 text-zinc-100 drop-shadow-2xl text-[35px]">
                  Uma inteligência<br className="hidden md:block" /> que o mercado<br />
                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#D1A859] to-[#F1D574]">já confia.</span>
               </h2>
@@ -366,7 +363,6 @@ export default function Registration() {
           </div>
         </Container>
       </Section>
-
       {/* ================= ECOSSISTEMA ================= */}
       <Section className="bg-[#050706] text-white py-20 md:py-32 relative" style={{
         backgroundImage: `linear-gradient(90deg,rgba(2,4,4,.94),rgba(2,4,4,.72)), url(${BASE}bg-ecosystem.jpg)`,
@@ -397,7 +393,6 @@ export default function Registration() {
           </div>
         </Container>
       </Section>
-
       {/* ================= IA DE MERCADO ================= */}
       <Section className="bg-[#040608] py-20 md:py-32 relative overflow-hidden border-b border-white/5" style={{
         backgroundImage: `linear-gradient(90deg,rgba(3,5,6,.97),rgba(3,5,6,.88) 47%,rgba(3,5,6,.62)), url(${BASE}bg-ecosystem.jpg)`,
@@ -525,7 +520,6 @@ export default function Registration() {
           </div>
         </Container>
       </Section>
-
       {/* ================= O QUE VOCÊ VAI DESCOBRIR ================= */}
       <Section className="bg-[#070806] text-white py-20 md:py-32" style={{
         backgroundImage: `linear-gradient(rgba(4,5,4,.84),rgba(4,5,4,.96)), url(${BASE}bg-footer.jpg)`,
@@ -567,7 +561,6 @@ export default function Registration() {
           </div>
         </Container>
       </Section>
-
       {/* ================= PÚBLICOS ================= */}
       <Section className="bg-[#05070a] py-20 md:py-24 border-b border-white/5 relative overflow-hidden" style={{
         backgroundImage: `radial-gradient(ellipse at bottom, rgba(234,179,8,0.15) 0%, transparent 60%)`
@@ -601,7 +594,6 @@ export default function Registration() {
           </div>
         </Container>
       </Section>
-
       {/* ================= PARCEIROS ================= */}
       <Section className="bg-[#faf9f6] border-b border-black/5 py-12 md:py-8">
         <Container>
@@ -632,7 +624,6 @@ export default function Registration() {
           </div>
         </Container>
       </Section>
-
       {/* ================= FOOTER CTA FORM ================= */}
       <Section id="inscricao" className="relative pb-10 min-h-[600px] flex items-center" style={{
         backgroundImage: `linear-gradient(to bottom, rgba(5,7,10,0.8), rgba(5,7,10,1)), url(${BASE}bg-footer.jpg)`,
@@ -768,7 +759,6 @@ export default function Registration() {
           </div>
         </Container>
       </Section>
-
       {/* ================= TRUE FOOTER ================= */}
       <footer className="bg-black border-t border-white/5 py-8">
         <Container>
