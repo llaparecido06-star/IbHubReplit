@@ -542,11 +542,11 @@ export default function Registration() {
           
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
             {[
-              { num: "01", title: "VISÃO GLOBAL E LOCAL", desc: "Acompanhe movimentos do mercado mundial e entenda os impactos no Brasil.", img: "card-1.jpg" },
-              { num: "02", title: "DECISÕES MAIS SEGURAS", desc: "Baseie suas estratégias em dados confiáveis e análises inteligentes.", img: "card-2.jpg" },
-              { num: "03", title: "IDENTIFICAÇÃO DE OPORTUNIDADES", desc: "Descubra mercados, produtos e regiões com maior potencial de crescimento.", img: "card-3.jpg" },
-              { num: "04", title: "VANTAGEM COMPETITIVA", desc: "Antecipe tendências e se posicione à frente da concorrência.", img: "card-4.jpg" },
-              { num: "05", title: "CONEXÕES ESTRATÉGICAS", desc: "Aproxime-se de profissionais, empresas e mercados certos para gerar mais negócios.", img: "card-5.jpg" },
+              { num: "01", title: "VISÃO GLOBAL E LOCAL", desc: "Acompanhe movimentos do mercado mundial e entenda os impactos no Brasil.", img: "section6-card-1.png" },
+              { num: "02", title: "DECISÕES MAIS SEGURAS", desc: "Baseie suas estratégias em dados confiáveis e análises inteligentes.", img: "section6-card-2.png" },
+              { num: "03", title: "IDENTIFICAÇÃO DE OPORTUNIDADES", desc: "Descubra mercados, produtos e regiões com maior potencial de crescimento.", img: "section6-card-3.png" },
+              { num: "04", title: "VANTAGEM COMPETITIVA", desc: "Antecipe tendências e se posicione à frente da concorrência.", img: "section6-card-4.png" },
+              { num: "05", title: "CONEXÕES ESTRATÉGICAS", desc: "Aproxime-se de profissionais, empresas e mercados certos para gerar mais negócios.", img: "section6-card-5.png" },
             ].map((card, i) => (
               <div key={i} className="group flex flex-col overflow-hidden rounded-lg border border-[#D1A859]/55 bg-black/85 text-white shadow-[0_12px_30px_rgba(0,0,0,.34)] transition-all duration-300 hover:-translate-y-1 hover:border-[#FFD04F]/80">
                 <div className="relative h-32 overflow-hidden">
