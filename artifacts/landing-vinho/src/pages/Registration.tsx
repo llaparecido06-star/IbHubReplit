@@ -164,10 +164,26 @@ export default function Registration() {
 
       {/* ================= DESAFIOS DO MERCADO ================= */}
       <Section id="desafios" className="bg-[#060707] pt-6 pb-16 md:pt-10 md:pb-24 text-white border-b border-white/10" style={{
-        backgroundImage: `linear-gradient(90deg,rgba(3,4,4,.97),rgba(3,4,4,.82) 48%,rgba(3,4,4,.55)), url(${BASE}bg-hero.jpg)`,
+        backgroundImage: `url(${BASE}bg-desafios-market-office.png)`,
         backgroundSize: "cover",
         backgroundPosition: "center",
       }}>
+        <div
+          className="absolute inset-0 md:hidden"
+          style={{
+            backgroundImage:
+              "linear-gradient(to bottom, rgba(5,7,10,0.68) 0%, rgba(5,7,10,0.82) 55%, rgba(5,7,10,0.9) 100%)",
+          }}
+          aria-hidden="true"
+        />
+        <div
+          className="absolute inset-0 hidden md:block"
+          style={{
+            backgroundImage:
+              "linear-gradient(to right, rgba(5,7,10,0.98) 0%, rgba(5,7,10,0.88) 38%, rgba(5,7,10,0.58) 58%, rgba(5,7,10,0.3) 100%)",
+          }}
+          aria-hidden="true"
+        />
         <div
           aria-hidden="true"
           className="absolute inset-0 opacity-30"
