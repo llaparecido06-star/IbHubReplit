@@ -176,10 +176,6 @@ export default function Registration() {
           aria-hidden="true"
         />
         <div
-          className="pointer-events-none absolute inset-x-0 -top-[69px] z-[1] h-[69px] bg-black/10 backdrop-blur-[4px] backdrop-brightness-[0.82] backdrop-saturate-[0.85]"
-          aria-hidden="true"
-        />
-        <div
           className="absolute inset-0 md:hidden"
           style={{
             backgroundImage:
