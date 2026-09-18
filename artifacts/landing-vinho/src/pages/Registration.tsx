@@ -110,7 +110,7 @@ export default function Registration() {
               <span>GRATUITO</span>
             </div>
             
-            <h1 className="text-5xl md:text-5xl lg:text-[3.5rem] font-bold leading-[0.98] tracking-tight uppercase font-serif text-white drop-shadow-2xl">
+            <h1 className="text-[2.4rem] md:text-5xl lg:text-[3.5rem] font-bold leading-[0.98] tracking-tight uppercase font-serif text-white drop-shadow-2xl">
               <span className="block md:whitespace-nowrap">O MERCADO DE VINHOS</span>
               <span className="block md:whitespace-nowrap">ESTÁ ENTRANDO EM</span>
               <span className="block md:whitespace-nowrap text-transparent bg-clip-text bg-gradient-to-r from-[#D1A859] to-[#F1D574]">
