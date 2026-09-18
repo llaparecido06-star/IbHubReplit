@@ -89,3 +89,4 @@
 - [Substituição de apresentações](presentation-replacement-access.md) — preserve liberações graduais pela posição do slide e troque o manifesto em uma única transação.
 - [Landing de vinho — seções aprovadas](landing-vinho-approved-sections.md) — seções 1 a 7 estão fechadas; só reabra se o usuário pedir explicitamente.
 - [Dourado institucional da landing](landing-vinho-institutional-gold.md) — use #D1A859 nos destaques; nunca substitua pelo amarelo padrão saturado.
+- [Transições da landing de vinho](landing-vinho-section-transitions.md) — não use blur/faixa global entre fundos; panoramas separados exigem transições compostas por encontro.

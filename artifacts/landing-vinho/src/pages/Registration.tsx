@@ -8,21 +8,10 @@ import {
 
 const BASE = import.meta.env.BASE_URL;
 
-const Section = ({ children, className = "", style = {}, id = "", transition = true }: any) => (
-  <>
-    <section
-      id={id}
-      className={`-mt-px w-full relative overflow-hidden ${className}`}
-      style={{ ...style, borderColor: "transparent" }}
-    >
-      {children}
-    </section>
-    {transition && (
-      <div className="pointer-events-none relative z-[30] h-0 overflow-visible" aria-hidden="true">
-        <div className="absolute inset-x-[-4%] -top-16 h-32 bg-gradient-to-b from-transparent via-[#050607]/95 to-transparent blur-[6px] md:-top-20 md:h-40" />
-      </div>
-    )}
-  </>
+const Section = ({ children, className = "", style = {}, id = "" }: any) => (
+  <section id={id} className={`w-full relative overflow-hidden ${className}`} style={style}>
+    {children}
+  </section>
 );
 
 const Container = ({ children, className = "" }: any) => (
@@ -89,7 +78,7 @@ export default function Registration() {
   return (
     <div className="min-h-screen text-white font-sans bg-[#05070a] selection:bg-yellow-500/30">
       {/* ================= HERO ================= */}
-      <Section transition={false} className="flex flex-col justify-start pt-6 pb-5 md:min-h-[82dvh] md:pt-8 md:pb-12 border-b border-white/5" style={{
+      <Section className="flex flex-col justify-start pt-6 pb-5 md:min-h-[82dvh] md:pt-8 md:pb-12 border-b border-white/5" style={{
         backgroundImage: `url(${BASE}bg-hero-market-sunset.png)`,
         backgroundSize: 'cover',
         backgroundPosition: 'center',
@@ -172,12 +161,10 @@ export default function Registration() {
         </Container>
       </Section>
       {/* ================= DESAFIOS DO MERCADO ================= */}
-      <Section id="desafios" className="-mt-32 bg-[#060707] pt-[9.5rem] pb-10 md:pt-[9.25rem] md:pb-14 text-white border-b border-white/10" style={{
+      <Section id="desafios" className="bg-[#060707] pt-6 pb-10 md:pt-5 md:pb-14 text-white border-b border-white/10" style={{
         backgroundImage: `url(${BASE}bg-desafios-market-office.png)`,
         backgroundSize: "cover",
         backgroundPosition: "center",
-        WebkitMaskImage: "linear-gradient(to bottom, transparent 0, black 128px)",
-        maskImage: "linear-gradient(to bottom, transparent 0, black 128px)",
       }}>
         <div
           className="absolute inset-0 md:hidden"
