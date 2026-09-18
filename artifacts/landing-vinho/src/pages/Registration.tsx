@@ -578,7 +578,9 @@ export default function Registration() {
       </Section>
       {/* ================= PÚBLICOS ================= */}
       <Section className="bg-[#05070a] py-20 md:py-24 border-b border-white/5 relative overflow-hidden" style={{
-        backgroundImage: `radial-gradient(ellipse at bottom, rgba(234,179,8,0.15) 0%, transparent 60%)`
+        backgroundImage: `linear-gradient(rgba(5,7,10,.8),rgba(5,7,10,.94)), url(${BASE}bg-section-7-audience.png)`,
+        backgroundSize: "cover",
+        backgroundPosition: "center",
       }}>
         <div className="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-yellow-500 to-transparent opacity-50"></div>
         <Container className="relative z-10">
