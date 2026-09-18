@@ -529,13 +529,13 @@ export default function Registration() {
           <div className="mb-8 text-center">
             <div className="mb-3 flex items-center justify-center gap-4">
               <span className="h-px w-12 bg-[#D1A859]" aria-hidden="true" />
-              <p className="text-[0.65rem] font-bold uppercase tracking-[.35em] text-[#D1A859] md:text-xs">No novo ciclo do mercado</p>
+              <p className="text-[0.78rem] font-bold uppercase leading-relaxed tracking-[.3em] text-[#D1A859] md:text-xs md:tracking-[.35em]">No novo ciclo do mercado</p>
               <span className="h-px w-12 bg-[#D1A859]" aria-hidden="true" />
             </div>
             <h2 className="mb-2 font-serif text-[2rem] font-bold uppercase leading-none tracking-wide text-white md:text-[3.1rem]">
               O que você vai <span className="text-[#D1A859]">conquistar</span> com o IBHub
             </h2>
-            <p className="mx-auto max-w-2xl text-sm leading-relaxed text-zinc-300 md:text-base">
+            <p className="mx-auto max-w-2xl text-base leading-relaxed text-zinc-200">
               Uma nova perspectiva para tomar melhores decisões, identificar oportunidades reais e se posicionar à frente no mercado de vinhos.
             </p>
           </div>
