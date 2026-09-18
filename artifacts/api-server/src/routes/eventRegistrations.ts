@@ -78,6 +78,7 @@ function buildConfirmationEmail(rawName: string): string {
   const name = escapeHtml(rawName);
   const eventUrl = "https://www.ibhub.com.br/ofuturodomercado";
   const heroUrl = `${eventUrl}/confirmation-email-hero.png`;
+  const ibhubLogoUrl = `${eventUrl}/ibhub-logo-white-transparent.png`;
   const calendarUrl = "https://calendar.google.com/calendar/render?action=TEMPLATE&text=Lan%C3%A7amento%20oficial%20do%20IBHub&dates=20261016%2F20261017&details=O%20futuro%20do%20mercado%20de%20vinhos.%20Evento%20online%20e%20gratuito.&location=Online";
   return `
 <!DOCTYPE html>
@@ -170,8 +171,9 @@ function buildConfirmationEmail(rawName: string): string {
                 </tr>
               </table>
 
-              <p style="margin:22px 0 0;text-align:center;color:#f0f0f0;font-size:16px;line-height:22px;">
-                Nos vemos no lançamento do <strong style="color:#D1A859;">IBHub.</strong>
+              <p style="margin:22px 0 0;text-align:center;color:#f0f0f0;font-size:16px;line-height:32px;">
+                Nos vemos no lançamento do
+                <img src="${ibhubLogoUrl}" width="64" height="32" alt="IBHub" style="display:inline-block;width:64px;height:32px;margin:0 0 -10px 5px;border:0;vertical-align:middle;">.
               </p>
               <p style="margin:24px 0 3px;color:#ffffff;font-size:13px;font-weight:700;">Equipe IBHub</p>
               <p style="margin:0;color:#a7a7a7;font-size:12px;line-height:18px;">Juntos por um mercado de vinhos mais inteligente e conectado.</p>
