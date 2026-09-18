@@ -635,7 +635,7 @@ export default function Registration() {
         <div className="absolute inset-0 bg-gradient-to-b from-black/68 via-black/82 to-black/95" aria-hidden="true" />
       {/* ================= PARCEIROS ================= */}
       <Section
-        className="relative z-10 border-b border-white/10 py-12 text-white md:py-8"
+        className="relative z-10 border-b border-white/10 py-22 text-white md:py-18"
         style={{
           backgroundImage: "linear-gradient(90deg,rgba(0,0,0,.92),rgba(0,0,0,.72) 50%,rgba(0,0,0,.86))",
         }}
@@ -643,26 +643,26 @@ export default function Registration() {
         <Container>
           <div className="flex flex-col lg:flex-row items-center justify-between gap-8 lg:gap-16">
             <div className="flex flex-col sm:flex-row items-center gap-6 border-b lg:border-b-0 lg:border-r border-white/15 pb-8 lg:pb-0 lg:pr-16 w-full lg:w-auto justify-center text-center sm:text-left">
-              <img src={`${BASE}idealbi-logo2-transparent.png`} alt="IDEAL.BI" className="h-10 opacity-90" />
-              <p className="text-xs font-semibold text-zinc-300 leading-snug sm:border-l border-white/20 sm:pl-4 sm:py-1 max-w-[200px]">
+              <img src={`${BASE}idealbi-logo2-transparent.png`} alt="IDEAL.BI" className="h-14 opacity-95 md:h-16" />
+              <p className="max-w-[240px] text-sm font-semibold leading-relaxed text-zinc-200 sm:border-l sm:border-white/20 sm:py-1 sm:pl-5 md:text-base">
                 Referência em inteligência de mercado para o setor
               </p>
             </div>
             
             <div className="text-center flex-1">
-              <p className="font-black text-xl mb-1 text-white">"Do dado à decisão."</p>
-              <p className="text-sm text-zinc-300">Agora levamos essa inteligência para um ecossistema completo de conexões e oportunidades.</p>
+              <p className="mb-2 text-2xl font-black text-white md:text-3xl">"Do dado à decisão."</p>
+              <p className="mx-auto max-w-xl text-base leading-relaxed text-zinc-200 md:text-lg">Agora levamos essa inteligência para um ecossistema completo de conexões e oportunidades.</p>
             </div>
             
             <div className="flex flex-col items-center border-t lg:border-t-0 lg:border-l border-white/15 pt-8 lg:pt-0 lg:pl-16 w-full lg:w-auto">
-              <p className="text-xs font-bold text-[#D1A859] uppercase tracking-wider mb-4">Apoiadores e parceiros</p>
-              <div className="flex items-center gap-8 text-[#D1A859] opacity-90">
-                <span className="font-black text-xl tracking-tighter">KDS</span>
+              <p className="mb-5 text-sm font-bold uppercase tracking-wider text-[#D1A859] md:text-base">Apoiadores e parceiros</p>
+              <div className="flex items-center gap-9 text-[#D1A859] opacity-95">
+                <span className="text-2xl font-black tracking-tighter md:text-3xl">KDS</span>
                 <div className="flex flex-col items-center leading-none">
-                  <Wine className="mb-1 h-6 w-6" />
-                  <span className="text-[10px] font-bold">ProWine</span>
+                  <Wine className="mb-1 h-8 w-8 md:h-9 md:w-9" />
+                  <span className="text-xs font-bold md:text-sm">ProWine</span>
                 </div>
-                <div className="w-12 h-12 rounded-full border-2 border-[#D1A859] flex items-center justify-center font-bold text-[10px]">ABS</div>
+                <div className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-[#D1A859] text-xs font-bold md:h-16 md:w-16 md:text-sm">ABS</div>
               </div>
             </div>
           </div>
