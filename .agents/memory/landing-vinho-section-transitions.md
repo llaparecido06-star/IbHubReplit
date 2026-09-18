@@ -7,4 +7,4 @@ Não use faixas pretas, blur global, `backdrop-blur` ou máscara aplicada à se�
 
 **Why:** múltiplas tentativas de transição genérica entre os fundos das seções 1 e 2 produziram linha rígida, faixa preta ou conteúdo borrado.
 
-**How to apply:** preserve a separação limpa até existir uma transição criada especificamente para o par de imagens. Para um efeito realmente contínuo, componha os dois fundos em uma imagem de transição própria ou prepare recortes sobrepostos compatíveis.
+**How to apply:** trate cada encontro separadamente. Estenda somente a camada de fundo da próxima seção sobre a anterior e aplique a máscara nessa camada, nunca na seção inteira nem no conteúdo. Preserve os textos fora da máscara.

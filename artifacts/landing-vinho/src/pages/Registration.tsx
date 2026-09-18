@@ -8,8 +8,12 @@ import {
 
 const BASE = import.meta.env.BASE_URL;
 
-const Section = ({ children, className = "", style = {}, id = "" }: any) => (
-  <section id={id} className={`w-full relative overflow-hidden ${className}`} style={style}>
+const Section = ({ children, className = "", style = {}, id = "", overflowVisible = false }: any) => (
+  <section
+    id={id}
+    className={`w-full relative ${overflowVisible ? "overflow-visible" : "overflow-hidden"} ${className}`}
+    style={style}
+  >
     {children}
   </section>
 );
@@ -161,11 +165,16 @@ export default function Registration() {
         </Container>
       </Section>
       {/* ================= DESAFIOS DO MERCADO ================= */}
-      <Section id="desafios" className="bg-[#060707] pt-6 pb-10 md:pt-5 md:pb-14 text-white border-b border-white/10" style={{
-        backgroundImage: `url(${BASE}bg-desafios-market-office.png)`,
-        backgroundSize: "cover",
-        backgroundPosition: "center",
-      }}>
+      <Section overflowVisible id="desafios" className="bg-[#060707] pt-6 pb-10 md:pt-5 md:pb-14 text-white border-b border-white/10">
+        <div
+          className="pointer-events-none absolute inset-x-0 -top-36 bottom-0 bg-cover bg-center"
+          style={{
+            backgroundImage: `url(${BASE}bg-desafios-market-office.png)`,
+            WebkitMaskImage: "linear-gradient(to bottom, transparent 0, black 144px)",
+            maskImage: "linear-gradient(to bottom, transparent 0, black 144px)",
+          }}
+          aria-hidden="true"
+        />
         <div
           className="absolute inset-0 md:hidden"
           style={{
