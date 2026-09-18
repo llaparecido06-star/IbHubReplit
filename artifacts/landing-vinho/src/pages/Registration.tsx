@@ -556,9 +556,9 @@ export default function Registration() {
                 <div className="flex flex-1 flex-col p-4">
                   <div className="mb-3 flex items-center gap-3">
                     <span className="border-b border-[#D1A859] pb-1 font-[Barlow\ Condensed] text-3xl font-black leading-none text-[#D1A859]">{card.num}</span>
-                    <h3 className="text-sm font-bold uppercase leading-tight tracking-wide">{card.title}</h3>
+                    <h3 className="text-base font-bold uppercase leading-tight tracking-wide lg:text-sm">{card.title}</h3>
                   </div>
-                  <p className="text-sm leading-relaxed text-zinc-300">{card.desc}</p>
+                  <p className="text-[0.95rem] leading-relaxed text-zinc-200 lg:text-sm">{card.desc}</p>
                 </div>
               </div>
             ))}
