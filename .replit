@@ -47,7 +47,7 @@ timeoutMs = 20000
 
 [nix]
 channel = "stable-25_05"
-packages = ["eas-cli", "postgresql_17", "postgresql17Packages.pgvector", "libreoffice"]
+packages = ["postgresql_17", "postgresql17Packages.pgvector", "libreoffice"]
 
 [userenv]
 

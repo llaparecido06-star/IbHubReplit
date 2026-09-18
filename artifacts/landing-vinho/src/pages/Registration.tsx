@@ -199,7 +199,7 @@ export default function Registration() {
           aria-hidden="true"
           className="absolute left-[64.9%] top-[38%] z-20 hidden h-7 w-auto md:block lg:h-8"
           style={{
-            transform: "perspective(500px) rotateY(-12deg) skewY(-3deg)",
+            transform: "perspective(180px) rotateY(-12deg) rotateZ(-0deg) skewY(-1deg)",
             transformOrigin: "left center",
           }}
         />
