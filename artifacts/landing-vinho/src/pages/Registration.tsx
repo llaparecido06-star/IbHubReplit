@@ -671,14 +671,14 @@ export default function Registration() {
       {/* ================= FOOTER CTA FORM ================= */}
       <Section id="inscricao" className="relative z-10">
         <Container className="relative z-10 py-10 md:py-14">
-          <div className="grid items-center gap-10 lg:grid-cols-[1fr_.92fr] lg:gap-12">
+          <div className="grid items-center gap-10 lg:grid-cols-[.85fr_1.15fr] lg:gap-10">
             {/* Left Copy */}
             <div className="text-left">
               <div className="mb-4 flex items-center gap-4">
                 <span className="h-px w-10 bg-[#D1A859]" aria-hidden="true" />
                 <p className="text-xs font-bold uppercase tracking-[.3em] text-[#D1A859] md:text-sm">Faça parte do início</p>
               </div>
-              <h2 className="mb-2 font-serif text-[clamp(1.75rem,8vw,4rem)] font-black uppercase leading-[.92] text-white drop-shadow-lg">
+              <h2 className="mb-2 font-serif text-[clamp(1.6rem,6.5vw,3.25rem)] font-black uppercase leading-[.94] text-white drop-shadow-lg">
                 <span className="block whitespace-nowrap">Garanta sua vaga</span>
                 <span className="block whitespace-nowrap">no lançamento</span>
                 <span className="block whitespace-nowrap">oficial do <span className="text-[#D1A859]">IBHub</span></span>
@@ -722,7 +722,7 @@ export default function Registration() {
             </div>
             
             {/* Right Form */}
-            <div className="relative rounded-2xl border border-[#D1A859]/65 bg-[#090c10]/95 p-6 shadow-2xl backdrop-blur-xl sm:p-8">
+            <div className="relative -mx-3 rounded-2xl border border-[#D1A859]/65 bg-black/95 p-6 shadow-2xl backdrop-blur-xl sm:mx-0 sm:p-8">
               <h3 className="mb-2 font-serif text-2xl font-black uppercase text-white md:text-3xl">Inscreva-se <span className="text-[#D1A859]">gratuitamente</span></h3>
               <p className="mb-5 text-xs text-zinc-400">Preencha seus dados e garanta sua participação no lançamento do IBHub.</p>
               
