@@ -634,7 +634,12 @@ export default function Registration() {
       >
         <div className="absolute inset-0 bg-gradient-to-b from-black/68 via-black/82 to-black/95" aria-hidden="true" />
       {/* ================= PARCEIROS ================= */}
-      <Section className="relative z-10 border-b border-white/10 py-12 text-white md:py-8">
+      <Section
+        className="relative z-10 border-b border-white/10 py-12 text-white md:py-8"
+        style={{
+          backgroundImage: "linear-gradient(90deg,rgba(0,0,0,.92),rgba(0,0,0,.72) 50%,rgba(0,0,0,.86))",
+        }}
+      >
         <Container>
           <div className="flex flex-col lg:flex-row items-center justify-between gap-8 lg:gap-16">
             <div className="flex flex-col sm:flex-row items-center gap-6 border-b lg:border-b-0 lg:border-r border-white/15 pb-8 lg:pb-0 lg:pr-16 w-full lg:w-auto justify-center text-center sm:text-left">
