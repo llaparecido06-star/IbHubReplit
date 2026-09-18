@@ -95,7 +95,7 @@ export default function Registration() {
   return (
     <div className="min-h-screen text-white font-sans bg-[#05070a] selection:bg-yellow-500/30">
       {/* ================= HERO ================= */}
-      <Section className="flex flex-col justify-start pt-6 pb-5 md:min-h-[82dvh] md:pt-8 md:pb-12 border-b border-white/5" style={{
+      <Section className="flex flex-col justify-start pt-6 pb-5 md:min-h-[82dvh] md:pt-8 md:pb-12" style={{
         backgroundImage: `url(${BASE}bg-hero-market-sunset.png)`,
         backgroundSize: 'cover',
         backgroundPosition: 'center',
@@ -179,32 +179,41 @@ export default function Registration() {
       </Section>
       {/* ================= DESAFIOS DO MERCADO ================= */}
       <Section overflowVisible id="desafios" className="bg-[#060707] pt-6 pb-10 md:pt-5 md:pb-14 text-white border-b border-white/10">
-        <TransitionBackground backgroundImage={`url(${BASE}bg-desafios-market-office.png)`} />
         <div
-          className="absolute inset-0 md:hidden"
+          className="pointer-events-none absolute inset-x-0 -top-[40px] bottom-0"
           style={{
-            backgroundImage:
-              "linear-gradient(to bottom, rgba(5,7,10,0.68) 0%, rgba(5,7,10,0.82) 55%, rgba(5,7,10,0.9) 100%)",
+            WebkitMaskImage: "linear-gradient(to bottom, transparent 0, black 40px)",
+            maskImage: "linear-gradient(to bottom, transparent 0, black 40px)",
           }}
           aria-hidden="true"
-        />
-        <div
-          className="absolute inset-0 hidden md:block"
-          style={{
-            backgroundImage:
-              "linear-gradient(to right, rgba(5,7,10,1) 0%, rgba(5,7,10,0.9) 34%, rgba(5,7,10,0.58) 48%, rgba(5,7,10,0) 62%)",
-          }}
-          aria-hidden="true"
-        />
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 opacity-30"
-          style={{
-            backgroundImage:
-              "radial-gradient(circle at 65% 15%, rgba(209,168,89,.18), transparent 35%)",
-            backgroundSize: "auto, 280px 280px, 280px 280px",
-          }}
-        />
+        >
+          <div
+            className="absolute inset-0 bg-cover bg-center"
+            style={{ backgroundImage: `url(${BASE}bg-desafios-market-office.png)` }}
+          />
+          <div
+            className="absolute inset-0 md:hidden"
+            style={{
+              backgroundImage:
+                "linear-gradient(to bottom, rgba(5,7,10,0.68) 0%, rgba(5,7,10,0.82) 55%, rgba(5,7,10,0.9) 100%)",
+            }}
+          />
+          <div
+            className="absolute inset-0 hidden md:block"
+            style={{
+              backgroundImage:
+                "linear-gradient(to right, rgba(5,7,10,1) 0%, rgba(5,7,10,0.9) 34%, rgba(5,7,10,0.58) 48%, rgba(5,7,10,0) 62%)",
+            }}
+          />
+          <div
+            className="absolute inset-0 opacity-30"
+            style={{
+              backgroundImage:
+                "radial-gradient(circle at 65% 15%, rgba(209,168,89,.18), transparent 35%)",
+              backgroundSize: "auto, 280px 280px, 280px 280px",
+            }}
+          />
+        </div>
         <img
           src={`${BASE}ibhub-logo-white.png`}
           alt=""  
@@ -867,7 +876,7 @@ export default function Registration() {
               { icon: <Users />, title: "Mais conexões", desc: "Mais negócios" },
               { icon: <Globe />, title: "Um mercado mais forte", desc: "Para todos" },
             ].map((item, i) => (
-              <div key={i} className="flex items-center justify-center gap-3 px-5 py-4">
+              <div key={i} className="mx-auto flex w-full max-w-[220px] items-center justify-start gap-3 px-5 py-4 md:max-w-none md:justify-center">
                 <span className="flex h-9 w-9 items-center justify-center rounded-full border border-[#D1A859] text-[#D1A859]">
                   {React.cloneElement(item.icon as any, { className: "h-5 w-5" })}
                 </span>
