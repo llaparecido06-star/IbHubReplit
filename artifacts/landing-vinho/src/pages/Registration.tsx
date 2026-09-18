@@ -86,11 +86,11 @@ export default function Registration() {
       }}>
         <Container className="relative z-10 grid md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-12 items-center">
           <div className="flex flex-col items-start gap-6 animate-in slide-in-from-bottom-8 duration-700 fade-in">
-            <div className="inline-flex items-center gap-2 md:gap-4 px-4 md:px-5 py-1.5 md:py-2 rounded-full border border-[#D1A859]/30 bg-[#D1A859]/10 text-[#D1A859] text-[10px] md:text-base font-bold tracking-[0.2em] uppercase backdrop-blur-sm">
+            <div className="inline-flex items-center gap-2 md:gap-4 px-4 md:px-5 py-1.5 md:py-2 rounded-full border border-[#F1D574]/60 bg-[#D1A859]/20 text-[#F1D574] text-[10px] md:text-base font-bold tracking-[0.2em] uppercase backdrop-blur-sm shadow-[0_0_22px_rgba(209,168,89,0.2)]">
               <span>16 DE OUTUBRO DE 2026</span>
-              <span className="w-1.5 h-1.5 rounded-full bg-[#D1A859]"></span>
+              <span className="w-1.5 h-1.5 rounded-full bg-[#F1D574] shadow-[0_0_8px_rgba(241,213,116,0.75)]"></span>
               <span>EVENTO ONLINE</span>
-              <span className="w-1.5 h-1.5 rounded-full bg-[#D1A859]"></span>
+              <span className="w-1.5 h-1.5 rounded-full bg-[#F1D574] shadow-[0_0_8px_rgba(241,213,116,0.75)]"></span>
               <span>GRATUITO</span>
             </div>
             
