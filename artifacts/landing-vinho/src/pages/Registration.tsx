@@ -577,11 +577,14 @@ export default function Registration() {
         </Container>
       </Section>
       {/* ================= PÚBLICOS ================= */}
-      <Section className="bg-[#05070a] py-20 md:py-24 border-b border-white/5 relative overflow-hidden" style={{
-        backgroundImage: `linear-gradient(rgba(5,7,10,.8),rgba(5,7,10,.94)), url(${BASE}bg-section-7-audience.png)`,
-        backgroundSize: "cover",
-        backgroundPosition: "center",
-      }}>
+      <Section className="bg-[#05070a] py-8 md:py-10 border-b border-white/5 relative overflow-hidden">
+        <img
+          src={`${BASE}bg-section-7-audience.png`}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 h-full w-full object-cover object-center xl:h-auto xl:object-contain"
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#05070a]/80 to-[#05070a]/95" aria-hidden="true" />
         <div className="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-yellow-500 to-transparent opacity-50"></div>
         <Container className="relative z-10">
           <p className="mb-4 text-center text-xs font-bold uppercase tracking-[.32em] text-yellow-500">Para quem é este lançamento</p>
