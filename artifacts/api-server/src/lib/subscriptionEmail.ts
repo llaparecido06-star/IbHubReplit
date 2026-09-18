@@ -1,6 +1,10 @@
 import { createSupabaseClient } from "./supabase.js";
 import { config } from "./config.js";
-import { buildSubscriptionActivatedHtml } from "./emailTemplates.js";
+import {
+  buildSubscriptionActivatedHtml,
+  buildSubscriptionCancelledHtml,
+  buildSubscriptionPaymentFailedHtml,
+} from "./emailTemplates.js";
 import { enqueueTransactionalEmail } from "./emailQueue.js";
 
 type BillingCycle = "mensal" | "anual";
@@ -88,4 +92,69 @@ export async function enqueueSubscriptionActivatedEmail(opts: {
     },
     contactProfileId: opts.userId,
   }, `subscriptionActivated:${opts.activationKey}`);
+}
+
+async function loadBillingEmailRecipient(userId: string, planId: string) {
+  const supabase = admin();
+  const [{ data: profile, error: profileError }, { data: plan, error: planError }, authResult] = await Promise.all([
+    supabase.from("profiles").select("full_name,username,created_at").eq("id", userId).maybeSingle(),
+    supabase.from("plans").select("name").eq("id", planId).maybeSingle(),
+    supabase.auth.admin.getUserById(userId),
+  ]);
+  if (profileError) throw new Error(`Failed to load subscriber profile for billing email: ${profileError.message}`);
+  if (planError) throw new Error(`Failed to load plan for billing email: ${planError.message}`);
+  if (authResult.error) throw new Error(`Failed to load subscriber email: ${authResult.error.message}`);
+
+  const email = authResult.data.user?.email;
+  if (!email) throw new Error("Subscriber has no email address");
+  const profileRow = profile as ProfileEmailRow | null;
+  const planRow = plan as { name?: string | null } | null;
+  return {
+    email,
+    name: profileRow?.full_name?.trim() || profileRow?.username?.trim() || email.split("@")[0] || "membro da IBHub",
+    planName: planRow?.name?.trim() || planId,
+    profile: profileRow,
+  };
+}
+
+export async function enqueueSubscriptionPaymentFailedEmail(opts: {
+  userId: string;
+  planId: string;
+  paymentUrl: string | null;
+  failureKey: string;
+}): Promise<void> {
+  const recipient = await loadBillingEmailRecipient(opts.userId, opts.planId);
+  await enqueueTransactionalEmail({
+    kind: "subscriptionPaymentFailed",
+    email: recipient.email,
+    name: recipient.name,
+    subject: "Ação necessária — problema com o pagamento da sua assinatura",
+    html: buildSubscriptionPaymentFailedHtml({
+      name: recipient.name,
+      planName: recipient.planName,
+      paymentUrl: opts.paymentUrl,
+    }),
+  }, `subscriptionPaymentFailed:${opts.failureKey}`);
+}
+
+export async function enqueueSubscriptionCancelledEmail(opts: {
+  userId: string;
+  planId: string;
+  accessUntil: string | null;
+  provider: "stripe" | "apple";
+  cancellationKey: string;
+}): Promise<void> {
+  const recipient = await loadBillingEmailRecipient(opts.userId, opts.planId);
+  await enqueueTransactionalEmail({
+    kind: "subscriptionCancelled",
+    email: recipient.email,
+    name: recipient.name,
+    subject: `Cancelamento confirmado — Plano ${recipient.planName}`,
+    html: buildSubscriptionCancelledHtml({
+      name: recipient.name,
+      planName: recipient.planName,
+      accessUntil: opts.accessUntil,
+      provider: opts.provider,
+    }),
+  }, `subscriptionCancelled:${opts.cancellationKey}`);
 }

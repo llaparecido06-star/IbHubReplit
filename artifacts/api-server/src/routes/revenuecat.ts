@@ -3,7 +3,10 @@ import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import { getCreditPurchaseEligibility, resolveUserId } from "../lib/planCheck";
 import { addOneTimeIaCredits, applyPlanChangeToAllCredits } from "../lib/creditUtils.js";
 import { providerTimeoutSignal } from "../lib/providerTimeouts.js";
-import { enqueueSubscriptionActivatedEmail } from "../lib/subscriptionEmail.js";
+import {
+  enqueueSubscriptionActivatedEmail,
+  enqueueSubscriptionCancelledEmail,
+} from "../lib/subscriptionEmail.js";
 
 const router = Router();
 
@@ -158,6 +161,26 @@ router.post("/sync", async (req, res) => {
          });
        } catch (emailError) {
          req.log?.error({ err: emailError, userId, plan: bestPlan }, "Failed to enqueue RevenueCat activation email");
+       }
+     }
+
+     if (
+       bestPlan === "gratuito"
+       && hadActiveRevenueCatPlan
+       && previousPlan !== "gratuito"
+     ) {
+       const expiredEntitlement = data.subscriber.entitlements[previousPlan];
+       const accessUntil = expiredEntitlement?.expires_date ?? null;
+       try {
+         await enqueueSubscriptionCancelledEmail({
+           userId,
+           planId: previousPlan,
+           accessUntil,
+           provider: "apple",
+           cancellationKey: `revenuecat:${userId}:${previousPlan}:${accessUntil ?? "ended"}`,
+         });
+       } catch (emailError) {
+         req.log?.error({ err: emailError, userId, plan: previousPlan }, "Failed to enqueue RevenueCat cancellation email");
        }
      }
 

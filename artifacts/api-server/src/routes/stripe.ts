@@ -7,7 +7,11 @@ import { applyPlanChangeToAllCredits } from "../lib/creditUtils.js";
 import { getCreditPurchaseEligibility } from "../lib/planCheck.js";
 import { getStripeCheckoutMode } from "../lib/stripeCheckoutMode.js";
 import { validateBody } from "../middlewares/validate.js";
-import { enqueueSubscriptionActivatedEmail } from "../lib/subscriptionEmail.js";
+import {
+  enqueueSubscriptionActivatedEmail,
+  enqueueSubscriptionCancelledEmail,
+  enqueueSubscriptionPaymentFailedEmail,
+} from "../lib/subscriptionEmail.js";
 
 const router: IRouter = Router();
 
@@ -53,20 +57,23 @@ function hasSubscriptionEntitlement(status: Stripe.Subscription.Status): boolean
 async function getProfileSubscriptionState(userId: string): Promise<{
   subscriptionId: string | null;
   status: string | null;
+  plan: string | null;
 }> {
   const { data, error } = await supabaseAdmin
     .from("profiles")
-    .select("stripe_subscription_id, stripe_subscription_status")
+    .select("stripe_subscription_id, stripe_subscription_status, plan")
     .eq("id", userId)
     .maybeSingle();
   if (error) throw new Error(`Failed to load current subscription state: ${error.message}`);
   const row = data as {
     stripe_subscription_id?: string | null;
     stripe_subscription_status?: string | null;
+    plan?: string | null;
   } | null;
   return {
     subscriptionId: row?.stripe_subscription_id ?? null,
     status: row?.stripe_subscription_status ?? null,
+    plan: row?.plan ?? null,
   };
 }
 
@@ -1016,6 +1023,18 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
               "all credit pools synchronized after subscription update",
             );
           }
+          if (sub.cancel_at_period_end) {
+            const cancelledPlan = plan ?? current.plan;
+            if (cancelledPlan && cancelledPlan !== "gratuito") {
+              await enqueueSubscriptionCancelledEmail({
+                userId,
+                planId: cancelledPlan,
+                accessUntil: periodEnd,
+                provider: "stripe",
+                cancellationKey: `stripe:${sub.id}:${periodEnd ?? "scheduled"}`,
+              });
+            }
+          }
         }
         break;
       }
@@ -1045,6 +1064,16 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
           });
           // Revert credits to the free plan allocation
            await applyPlanChangeToAllCredits(userId);
+           const cancelledPlan = normalizePlanId(sub.metadata?.plan) ?? current.plan;
+           if (cancelledPlan && cancelledPlan !== "gratuito") {
+             await enqueueSubscriptionCancelledEmail({
+               userId,
+               planId: cancelledPlan,
+               accessUntil: periodEnd,
+               provider: "stripe",
+               cancellationKey: `stripe:${sub.id}:${periodEnd ?? "ended"}`,
+             });
+           }
            req.log.info({ userId }, "all credit pools synchronized after subscription cancellation");
         }
         break;
@@ -1073,6 +1102,17 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
             break;
           }
           await updateProfileOrThrow(userId, { stripe_subscription_status: "past_due" });
+          if (current.plan && current.plan !== "gratuito") {
+            const paymentUrl = typeof (inv as any).hosted_invoice_url === "string"
+              ? (inv as any).hosted_invoice_url
+              : null;
+            await enqueueSubscriptionPaymentFailedEmail({
+              userId,
+              planId: current.plan,
+              paymentUrl,
+              failureKey: `stripe:${inv.id}`,
+            });
+          }
         } else if (custId) {
           throw new Error(`Could not resolve profile for failed invoice customer ${custId}`);
         }

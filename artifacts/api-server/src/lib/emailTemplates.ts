@@ -233,6 +233,119 @@ export function buildSubscriptionActivatedHtml(opts: {
 </html>`;
 }
 
+function buildSubscriptionStatusHtml(opts: {
+  preheader: string;
+  eyebrow: string;
+  title: string;
+  name: string;
+  introHtml: string;
+  detailHtml: string;
+  buttonLabel: string;
+  buttonUrl: string;
+  footerHtml: string;
+  tone: "warning" | "neutral";
+}): string {
+  const accent = opts.tone === "warning" ? "#e0a84f" : "#D1A859";
+  return `
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>${escapeHtml(opts.title)} — IBHub</title>
+</head>
+<body style="margin:0;padding:0;background:#080a0b;font-family:Arial,'Helvetica Neue',sans-serif;color:#ffffff;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">${escapeHtml(opts.preheader)}</div>
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;background:#080a0b;">
+    <tr>
+      <td align="center" style="padding:30px 14px;">
+        <table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:600px;border-collapse:collapse;background:#0f1113;border:1px solid #292a2c;">
+          <tr>
+            <td align="center" style="padding:34px 30px 28px;background:#0a0c0d;border-bottom:1px solid #292a2c;">
+              <div style="color:${accent};font-size:12px;font-weight:700;letter-spacing:3px;line-height:18px;text-transform:uppercase;">${escapeHtml(opts.eyebrow)}</div>
+              <h1 style="margin:16px 0 0;color:#ffffff;font-size:27px;line-height:34px;">${escapeHtml(opts.title)}</h1>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:30px 38px 36px;">
+              <p style="margin:0 0 16px;color:#ffffff;font-size:17px;line-height:25px;">Olá, <strong>${escapeHtml(opts.name)}</strong>,</p>
+              <div style="color:#d2d2d2;font-size:15px;line-height:24px;">${opts.introHtml}</div>
+              <div style="margin:22px 0;padding:20px 22px;background:#17191b;border:1px solid #55472d;border-radius:9px;color:#e5e5e5;font-size:14px;line-height:22px;">${opts.detailHtml}</div>
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin:0 0 22px;">
+                <tr>
+                  <td align="center">
+                    <a href="${escapeHtml(opts.buttonUrl)}" style="display:block;border-radius:8px;background:${accent};color:#101112;font-size:15px;font-weight:800;line-height:20px;padding:16px;text-align:center;text-decoration:none;">${escapeHtml(opts.buttonLabel)}</a>
+                  </td>
+                </tr>
+              </table>
+              <div style="color:#a5a5a5;font-size:13px;line-height:20px;">${opts.footerHtml}</div>
+              <div style="height:1px;background:#2c2d2f;margin:26px 0 18px;"></div>
+              <p style="margin:0;text-align:center;color:#777777;font-size:11px;line-height:18px;">© 2026 IBHub. Todos os direitos reservados.</p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
+
+export function buildSubscriptionPaymentFailedHtml(opts: {
+  name: string;
+  planName: string;
+  paymentUrl: string | null;
+}): string {
+  const accountUrl = "https://www.ibhub.com.br/minha-conta";
+  const actionUrl = opts.paymentUrl?.startsWith("https://") ? opts.paymentUrl : accountUrl;
+  const planName = escapeHtml(opts.planName);
+  return buildSubscriptionStatusHtml({
+    preheader: `Não foi possível processar a cobrança do Plano ${opts.planName}.`,
+    eyebrow: "Ação necessária",
+    title: "Problema com o pagamento",
+    name: opts.name,
+    introHtml: `<p style="margin:0;">Não foi possível processar a cobrança da sua assinatura do <strong style="color:#ffffff;">Plano ${planName}</strong>.</p>`,
+    detailHtml: `<strong style="color:#e0a84f;">O que fazer agora</strong><br>Revise a forma de pagamento e regularize a cobrança para evitar a interrupção dos recursos pagos, conteúdos e créditos do seu plano.`,
+    buttonLabel: "REGULARIZAR PAGAMENTO",
+    buttonUrl: actionUrl,
+    footerHtml: `Se você já atualizou o pagamento, aguarde alguns minutos. Em caso de dúvidas, fale com <a href="mailto:contato@ibhub.com.br" style="color:#d5d5d5;text-decoration:underline;">contato@ibhub.com.br</a>.`,
+    tone: "warning",
+  });
+}
+
+export function buildSubscriptionCancelledHtml(opts: {
+  name: string;
+  planName: string;
+  accessUntil: string | null;
+  provider: "stripe" | "apple";
+}): string {
+  const accountUrl = "https://www.ibhub.com.br/minha-conta";
+  const planName = escapeHtml(opts.planName);
+  const parsedDate = opts.accessUntil ? new Date(opts.accessUntil) : null;
+  const validDate = parsedDate && Number.isFinite(parsedDate.getTime()) ? parsedDate : null;
+  const futureAccess = validDate ? validDate.getTime() > Date.now() : false;
+  const formattedDate = validDate
+    ? new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "long", year: "numeric", timeZone: "America/Sao_Paulo" }).format(validDate)
+    : null;
+  const accessMessage = futureAccess && formattedDate
+    ? `Seus recursos pagos permanecem disponíveis até <strong style="color:#ffffff;">${escapeHtml(formattedDate)}</strong>. Depois dessa data, sua conta continuará no plano gratuito.`
+    : "Os recursos pagos foram encerrados e sua conta continua disponível no plano gratuito.";
+  const providerLabel = opts.provider === "apple" ? "Apple App Store" : "Stripe";
+
+  return buildSubscriptionStatusHtml({
+    preheader: `O encerramento do Plano ${opts.planName} foi registrado.`,
+    eyebrow: "Atualização da assinatura",
+    title: "Cancelamento confirmado",
+    name: opts.name,
+    introHtml: `<p style="margin:0;">Registramos o cancelamento da sua assinatura do <strong style="color:#ffffff;">Plano ${planName}</strong>.</p>`,
+    detailHtml: `${accessMessage}<br><span style="color:#8f8f8f;font-size:12px;">Assinatura gerenciada por ${providerLabel}.</span>`,
+    buttonLabel: "VER MINHA CONTA",
+    buttonUrl: accountUrl,
+    footerHtml: `Você pode voltar a assinar quando quiser. Se não reconhece este cancelamento, fale com <a href="mailto:contato@ibhub.com.br" style="color:#d5d5d5;text-decoration:underline;">contato@ibhub.com.br</a>.`,
+    tone: "neutral",
+  });
+}
+
 export interface DigestStats {
   newConnections: number;
   likesReceived: number;
