@@ -313,7 +313,7 @@ export default function Registration() {
             <div className="min-[900px]:w-[38%] flex flex-col items-start">
               <p className="mb-4 text-sm md:text-base font-bold uppercase tracking-[0.3em] text-[#D1A859]">Por trás de tudo,</p>
               <div className="mb-7 h-px w-20 bg-[#D1A859]" aria-hidden="true" />
-              <h2 className="font-serif text-[2.2rem] md:text-[3rem] font-bold uppercase tracking-wide leading-[1.05] mb-8 text-zinc-100 drop-shadow-2xl">
+              <h2 className="font-serif text-[2rem] md:text-[2.35rem] lg:text-[2.5rem] font-bold uppercase tracking-wide leading-[1.05] mb-8 text-zinc-100 drop-shadow-2xl">
                  Uma inteligência<br className="hidden md:block" /> que o mercado<br />
                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#D1A859] to-[#F1D574]">já confia.</span>
               </h2>
