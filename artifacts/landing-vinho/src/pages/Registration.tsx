@@ -3,7 +3,7 @@ import { useLocation } from "wouter";
 import {
   Calendar, MapPin, CheckCircle2, ChevronRight, Globe, Lock, TrendingUp, 
   Users, Briefcase, BarChart3, Grape, Truck, Store, UserCheck, Landmark, Wine, 
-  Send, Database, FileText, Eye
+  Database, FileText, Eye
 } from "lucide-react";
 
 const BASE = import.meta.env.BASE_URL;
@@ -437,125 +437,56 @@ export default function Registration() {
         </Container>
       </Section>
       {/* ================= IA DE MERCADO ================= */}
-      <Section className="bg-[#040608] py-9 md:py-14 relative overflow-hidden border-b border-white/5" style={{
+      <Section id="ia-de-mercado" className="bg-[#040608] py-9 md:py-14 relative overflow-hidden border-b border-white/5" style={{
         backgroundImage: `linear-gradient(90deg,rgba(3,5,6,.97),rgba(3,5,6,.88) 47%,rgba(3,5,6,.5)), url(${BASE}bg-market-ai-laptop-vineyard.png)`,
         backgroundSize: "cover",
         backgroundPosition: "center",
       }}>
-        <div className="absolute top-0 right-0 w-1/2 h-full bg-gradient-to-l from-yellow-500/10 to-transparent blur-3xl opacity-50 pointer-events-none"></div>
-        <Container>
-          <div className="grid md:grid-cols-2 gap-16 items-center">
+        <Container className="relative z-10">
+          <div className="grid md:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)] items-center">
             {/* Left Content */}
-            <div className="order-2 md:order-1 relative z-10">
-              <p className="mb-4 text-xs font-bold uppercase tracking-[.32em] text-yellow-500">IA de mercado</p>
-              <h2 className="text-4xl md:text-5xl font-bold font-serif uppercase tracking-wide leading-[1.02] mb-6">
+            <div className="relative z-10 text-center md:text-left">
+              <p className="mb-4 text-sm md:text-base font-bold uppercase tracking-[.32em] text-[#D1A859]">IA de mercado</p>
+              <div className="mx-auto mb-7 h-px w-20 bg-[#D1A859] md:mx-0" aria-hidden="true" />
+              <h2 className="mb-4 font-serif text-[2.4rem] font-bold uppercase leading-[0.98] tracking-wide text-white md:text-[3.2rem]">
                 A INTELIGÊNCIA DA IDEAL.BI.<br/>
-                <span className="text-yellow-500">AGORA, É SÓ PERGUNTAR.</span>
+                <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#D1A859] to-[#FFD86A]">AGORA, É SÓ PERGUNTAR.</span>
               </h2>
-              <p className="text-lg text-zinc-300 mb-8 max-w-md">
+              <p className="mx-auto mb-5 max-w-md text-base leading-relaxed text-zinc-200 md:mx-0 md:text-lg">
                 Conheça a IA de Mercado do IBHub, conectada aos dados e à inteligência de mercado da Ideal.BI.
               </p>
               
-              <ul className="space-y-4 mb-10">
+              <ul className="mb-6 space-y-3">
                 {[
-                  "Dados globais e do varejo brasileiro",
-                  "Respostas objetivas e confiáveis",
-                  "Informação que vira vantagem para você"
-                ].map((item, i) => (
-                  <li key={i} className="flex items-center gap-3 text-zinc-200 font-medium">
-                    <div className="w-6 h-6 rounded-full bg-yellow-500 flex items-center justify-center shrink-0">
-                      <CheckCircle2 className="w-4 h-4 text-black" />
+                  { icon: Globe, text: "Dados globais e do varejo brasileiro" },
+                  { icon: BarChart3, text: "Respostas objetivas e confiáveis" },
+                  { icon: FileText, text: "Informação que vira vantagem para você" }
+                ].map(({ icon: Icon, text }) => (
+                  <li key={text} className="flex items-center justify-center gap-3 text-base font-medium text-zinc-100 md:justify-start">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#FFD04F] text-[#FFD04F] shadow-[0_0_12px_rgba(255,208,79,.18)]">
+                      <Icon className="h-5 w-5" strokeWidth={1.8} />
                     </div>
-                    {item}
+                    {text}
                   </li>
                 ))}
               </ul>
               
-              <Button onClick={scrollToForm}>VER A IA EM AÇÃO <ChevronRight className="w-5 h-5" /></Button>
-            </div>
-            
-            {/* Right Chat UI Mockup */}
-            <div className="order-1 md:order-2 relative perspective-1000 z-10">
-              <div className="transform rotate-y-[-5deg] rotate-x-[2deg] shadow-2xl rounded-2xl overflow-hidden border border-white/10 bg-[#0a0d14]">
-                {/* Chat Header */}
-                <div className="flex items-center justify-between px-5 py-4 border-b border-white/10 bg-white/5">
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-yellow-500/20 border border-yellow-500/40 flex items-center justify-center font-bold text-yellow-500 text-xs">IB</div>
-                    <span className="font-semibold text-sm">IA de Mercado</span>
-                  </div>
-                  <div className="flex items-center gap-2 text-xs text-zinc-400">
-                    <span className="w-2 h-2 rounded-full bg-green-500"></span> Online
-                  </div>
-                </div>
-                
-                {/* Chat Body */}
-                <div className="p-5 space-y-6 bg-gradient-to-b from-[#0a0d14] to-[#121826]">
-                  {/* User message */}
-                  <div className="flex justify-end">
-                    <div className="bg-white/10 border border-white/5 rounded-2xl rounded-tr-none px-4 py-3 text-sm max-w-[85%]">
-                      Quais os principais países importadores do mundo?
-                    </div>
-                  </div>
-                  
-                  {/* AI message */}
-                  <div className="flex justify-start">
-                    <div className="bg-gradient-to-br from-white/5 to-transparent border border-white/10 rounded-2xl rounded-tl-none px-5 py-4 text-sm max-w-[90%] shadow-lg">
-                      <p className="mb-4 text-zinc-200">Os principais países importadores de vinhos em 2024 foram:</p>
-                      <div className="space-y-3 mb-4">
-                        {[
-                          { n: "1", f: "US", t: "Estados Unidos" },
-                          { n: "2", f: "DE", t: "Alemanha" },
-                          { n: "3", f: "GB", t: "Reino Unido" },
-                          { n: "4", f: "CN", t: "China" },
-                          { n: "5", f: "CA", t: "Canadá" }
-                        ].map((r) => (
-                          <div key={r.n} className="flex items-center gap-3">
-                            <span className="text-yellow-500 font-bold w-4">{r.n}</span>
-                            <span className="inline-flex min-w-7 justify-center rounded border border-white/10 bg-white/5 px-1 py-0.5 text-[10px] font-bold text-zinc-400">{r.f}</span>
-                            <span className="font-medium">{r.t}</span>
-                          </div>
-                        ))}
-                      </div>
-                      
-                      {/* Faux Chart */}
-                      <div className="flex items-end gap-1.5 h-16 mt-6 opacity-80">
-                        {[40, 55, 30, 45, 70, 60, 85, 100, 90, 75, 50, 65].map((h, i) => (
-                          <div key={i} className="flex-1 bg-gradient-to-t from-yellow-500 to-yellow-300 rounded-t-sm" style={{ height: `${h}%` }}></div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                
-                {/* Chat Input */}
-                <div className="p-4 border-t border-white/10 bg-[#0a0d14]">
-                  <div className="flex items-center bg-white/5 border border-white/10 rounded-full px-4 py-2">
-                    <span className="text-zinc-500 text-sm flex-1">Faça sua pergunta sobre o mercado...</span>
-                    <div className="w-8 h-8 rounded-full bg-yellow-500 flex items-center justify-center text-black">
-                      <Send className="w-4 h-4 ml-[-2px]" />
-                    </div>
-                  </div>
-                </div>
-              </div>
-              
-              {/* Decorative glows */}
-              <div className="absolute -top-10 -right-10 w-32 h-32 bg-yellow-500/20 blur-[50px] rounded-full z-0 pointer-events-none"></div>
-              <div className="absolute -bottom-10 -left-10 w-40 h-40 bg-blue-500/20 blur-[60px] rounded-full z-0 pointer-events-none"></div>
+              <Button onClick={scrollToForm} className="px-8 py-4">VER A IA EM AÇÃO <ChevronRight className="w-5 h-5" /></Button>
             </div>
           </div>
           
           {/* Questions Callout */}
-          <div className="mt-20 border-t border-white/10 pt-16">
-            <h3 className="text-yellow-500 text-xl font-bold mb-8 text-center md:text-left">Perguntas que você poderá fazer no lançamento:</h3>
-            <div className="grid md:grid-cols-3 gap-6">
+          <div className="mt-8 border-t border-white/15 pt-6">
+            <h3 className="mb-4 text-center text-base font-bold text-[#FFD04F] md:text-left md:text-lg">Perguntas que você poderá fazer no lançamento:</h3>
+            <div className="grid gap-3 md:grid-cols-3">
               {[
                 { icon: <Database className="w-6 h-6 text-yellow-500" />, q: "Quais os principais países importadores do mundo?" },
                 { icon: <TrendingUp className="w-6 h-6 text-yellow-500" />, q: "Qual a evolução das importações da China 2024 x 2025?" },
                 { icon: <BarChart3 className="w-6 h-6 text-yellow-500" />, q: "Qual a posição do Brasil em volume e valor no ranking global?" }
               ].map((item, i) => (
-                <div key={i} className="bg-white/5 border border-white/10 rounded-xl p-5 flex items-start gap-4 hover:bg-white/10 transition-colors cursor-pointer group">
+                <div key={i} className="group flex cursor-pointer items-center gap-4 rounded-lg border border-white/15 bg-[#071015]/80 p-4 transition-colors hover:bg-white/10">
                   <div className="mt-1">{item.icon}</div>
-                  <p className="text-sm font-medium text-zinc-200 group-hover:text-white transition-colors leading-relaxed">{item.q}</p>
+                  <p className="text-sm font-medium leading-snug text-zinc-100 transition-colors group-hover:text-white">{item.q}</p>
                   <ChevronRight className="w-4 h-4 text-zinc-500 ml-auto mt-1 shrink-0" />
                 </div>
               ))}
