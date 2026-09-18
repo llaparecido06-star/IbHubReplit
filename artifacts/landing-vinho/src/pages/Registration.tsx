@@ -117,7 +117,7 @@ export default function Registration() {
                   <img
                     src={`${BASE}ibhub-logo-white.png`}
                     alt="IBHub"
-                    className="h-9 md:h-10 w-auto"
+                    className="h-12 md:h-14 w-auto"
                   />
                 </div>
               </div>
