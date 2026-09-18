@@ -195,9 +195,9 @@ export default function Registration() {
         />
         <Container className="relative z-10">
           <div className="max-w-3xl mb-4 md:mb-5">
-            <p className="mb-4 text-sm md:text-base font-bold uppercase tracking-[.24em] text-[#D1A859]">Por que este evento é essencial para você?</p>
-            <div className="mb-7 h-px w-20 bg-[#D1A859]" aria-hidden="true" />
-            <h2 className="font-serif text-[2rem] md:text-5xl lg:text-6xl font-bold uppercase leading-[0.95] tracking-tight">
+            <p className="mb-4 text-center md:text-left text-sm md:text-base font-bold uppercase tracking-[.24em] text-[#D1A859]">Por que este evento é essencial para você?</p>
+            <div className="mx-auto mb-7 h-px w-20 bg-[#D1A859] md:mx-0" aria-hidden="true" />
+            <h2 className="text-center md:text-left font-serif text-[2rem] md:text-5xl lg:text-6xl font-bold uppercase leading-[0.95] tracking-tight">
               O mercado está em
               <br />
               <span className="text-[#D1A859]">transformação.</span>
