@@ -172,6 +172,9 @@ export default function Registration() {
           </div>
         </Container>
       </Section>
+      <div className="pointer-events-none relative z-[30] h-0 overflow-visible" aria-hidden="true">
+        <div className="absolute inset-x-[-4%] -top-10 h-20 bg-[#050607]/90 blur-[18px]" />
+      </div>
       {/* ================= DESAFIOS DO MERCADO ================= */}
       <Section id="desafios" className="bg-[#060707] pt-6 pb-10 md:pt-5 md:pb-14 text-white border-b border-white/10" style={{
         backgroundImage: `url(${BASE}bg-desafios-market-office.png)`,
