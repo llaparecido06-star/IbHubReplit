@@ -606,17 +606,22 @@ export default function Registration() {
       </Section>
       {/* ================= PÚBLICOS ================= */}
       <Section overflowVisible className="bg-[#05070a] py-8 md:py-10 relative">
-        <img
-          src={`${BASE}bg-section-7-audience.png`}
-          alt=""
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 -top-[40px] bottom-0 h-[calc(100%+40px)] w-full object-cover object-center xl:object-contain"
+        <div
+          className="pointer-events-none absolute inset-x-0 -top-[40px] bottom-0"
           style={{
             WebkitMaskImage: "linear-gradient(to bottom, transparent 0, black 40px)",
             maskImage: "linear-gradient(to bottom, transparent 0, black 40px)",
           }}
-        />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#05070a]/80 to-[#05070a]/95" aria-hidden="true" />
+          aria-hidden="true"
+        >
+          <img
+            src={`${BASE}bg-section-7-audience.png`}
+            alt=""
+            aria-hidden="true"
+            className="absolute inset-0 h-full w-full object-cover object-center xl:object-contain"
+          />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#05070a]/80 to-[#05070a]/95" aria-hidden="true" />
+        </div>
         <Container className="relative z-10">
           <div className="mb-3 flex items-center justify-center gap-4">
             <span className="h-px w-12 bg-[#D1A859]" aria-hidden="true" />
