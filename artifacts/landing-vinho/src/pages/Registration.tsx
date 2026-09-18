@@ -173,23 +173,23 @@ export default function Registration() {
           className="absolute inset-0 opacity-30"
           style={{
             backgroundImage:
-              "radial-gradient(circle at 65% 15%, rgba(206,154,54,.18), transparent 35%)",
+              "radial-gradient(circle at 65% 15%, rgba(209,168,89,.18), transparent 35%)",
             backgroundSize: "auto, 280px 280px, 280px 280px",
           }}
         />
         <Container className="relative z-10">
           <div className="max-w-3xl mb-10 md:mb-14">
-            <p className="mb-4 text-xs font-bold uppercase tracking-[.32em] text-yellow-500">Por que este evento é essencial para você?</p>
+            <p className="mb-4 text-xs font-bold uppercase tracking-[.32em] text-[#D1A859]">Por que este evento é essencial para você?</p>
             <h2 className="font-serif text-4xl md:text-5xl lg:text-6xl font-bold uppercase leading-[0.95] tracking-tight">
               O mercado está em
               <br />
-              <span className="text-yellow-500">transformação.</span>
+              <span className="text-[#D1A859]">transformação.</span>
             </h2>
             <p className="mt-5 text-base md:text-lg text-zinc-300 max-w-2xl">
               Mudanças no consumo, pressão sobre margens, custo de estoque, maior competição e novas formas de fazer negócios estão transformando o mercado de vinhos.
             </p>
             <p className="mt-4 text-sm md:text-base leading-relaxed text-zinc-300 max-w-2xl">
-              No dia 16 de outubro, vamos discutir os movimentos que podem definir o próximo ciclo do setor e apresentar uma nova ferramenta criada para ajudar profissionais e empresas a transformar <strong className="text-yellow-400">inteligência, conexões e oportunidades em melhores decisões.</strong>
+              No dia 16 de outubro, vamos discutir os movimentos que podem definir o próximo ciclo do setor e apresentar uma nova ferramenta criada para ajudar profissionais e empresas a transformar <strong className="text-[#F1D574]">inteligência, conexões e oportunidades em melhores decisões.</strong>
             </p>
           </div>
 
@@ -223,12 +223,12 @@ export default function Registration() {
             ].map(({ icon: Icon, title, text }, index) => (
               <article
                 key={title}
-                className={`group text-center px-5 py-6 rounded-2xl lg:rounded-none bg-black/35 lg:bg-transparent border border-yellow-500/20 lg:border-y-0 lg:border-l-0 ${
+                className={`group text-center px-5 py-6 rounded-2xl lg:rounded-none bg-black/35 lg:bg-transparent border border-[#D1A859]/20 lg:border-y-0 lg:border-l-0 ${
                   index < 4 ? "lg:border-r" : ""
                 } transition-all duration-300 hover:bg-white/[.06] hover:-translate-y-1`}
               >
-                <div className="w-14 h-14 mx-auto mb-5 rounded-full border border-yellow-500 flex items-center justify-center shadow-sm">
-                  <Icon className="w-7 h-7 text-yellow-500" strokeWidth={1.8} />
+                <div className="w-14 h-14 mx-auto mb-5 rounded-full border border-[#D1A859] flex items-center justify-center shadow-sm">
+                  <Icon className="w-7 h-7 text-[#D1A859]" strokeWidth={1.8} />
                 </div>
                 <h3 className="font-[Barlow\ Condensed] text-xl font-black uppercase mb-2 text-white">
                   {title}
@@ -239,7 +239,7 @@ export default function Registration() {
           </div>
 
           <div className="mt-12 md:mt-16 flex items-center gap-5">
-            <span className="hidden md:block h-px flex-1 bg-gradient-to-r from-transparent to-[#c9a75d]" />
+            <span className="hidden md:block h-px flex-1 bg-gradient-to-r from-transparent to-[#D1A859]" />
             <div className="text-center max-w-3xl">
               <h3 className="font-[Barlow\ Condensed] text-2xl md:text-4xl font-black uppercase leading-tight">
                 E se tudo isso estivesse conectado em um único lugar?
@@ -251,7 +251,7 @@ export default function Registration() {
                 Quero conhecer o IBHub <ChevronRight className="w-5 h-5" />
               </Button>
             </div>
-            <span className="hidden md:block h-px flex-1 bg-gradient-to-l from-transparent to-[#c9a75d]" />
+            <span className="hidden md:block h-px flex-1 bg-gradient-to-l from-transparent to-[#D1A859]" />
           </div>
         </Container>
       </Section>
