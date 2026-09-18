@@ -48,7 +48,7 @@ export default function Confirmation() {
       </header>
 
       {/* ── HERO ── */}
-      <section className="flex-1 flex flex-col items-center pt-8 md:pt-16 pb-24 relative z-10 w-full px-6">
+      <section className="relative z-10 flex w-full flex-col items-center px-6 pb-12 pt-6 md:pb-16 md:pt-12">
         
         <div className="w-16 h-16 rounded-full border border-[#D1A859] flex items-center justify-center mb-8">
           <Check className="w-7 h-7 text-[#D1A859]" strokeWidth={1.5} />
@@ -67,12 +67,18 @@ export default function Confirmation() {
           <span className="text-[#D1A859]">GARANTIDA.</span>
         </h1>
 
-        <p className="text-lg md:text-xl text-zinc-300 font-medium text-center mb-12 max-w-xl text-balance">
-          Você agora faz parte do lançamento oficial do <strong className="text-white">IBHub</strong>.
+        <p className="mb-9 flex max-w-xl flex-wrap items-center justify-center gap-x-2 text-center text-lg font-medium text-zinc-300 md:mb-10 md:text-xl">
+          <span>Você agora faz parte do lançamento oficial do</span>
+          <img
+            src={`${BASE}ibhub-logo-white-transparent.png`}
+            alt="IBHub"
+            className="h-5 w-auto opacity-95 md:h-6"
+          />
+          <span aria-hidden="true">.</span>
         </p>
 
         {/* ── EVENT DETAILS STRIP ── */}
-        <div className="flex flex-col md:flex-row items-center justify-center gap-5 md:gap-16 pb-12 border-b border-white/10 w-full max-w-4xl">
+        <div className="flex w-full max-w-4xl flex-col items-center justify-center gap-5 border-b border-white/10 pb-9 md:flex-row md:gap-16 md:pb-10">
           <div className="flex items-center gap-3">
             <CalendarDays className="w-5 h-5 text-[#D1A859]" strokeWidth={1.5} />
             <span className="text-xs md:text-sm font-semibold tracking-[0.1em] uppercase">16 de Outubro de 2026</span>
@@ -90,7 +96,7 @@ export default function Confirmation() {
         </div>
 
         {/* ── CONFIRMATION BOX ── */}
-        <div className="mt-12 w-full max-w-3xl bg-[#091509]/70 border border-green-500/30 rounded-xl p-6 md:p-8 flex flex-col md:flex-row items-center md:items-start gap-6 backdrop-blur-md shadow-2xl hover:bg-[#091509]/85 transition-colors">
+        <div className="mt-9 flex w-full max-w-3xl flex-col items-center gap-5 rounded-xl border border-green-500/30 bg-[#091509]/70 p-6 shadow-2xl backdrop-blur-md transition-colors hover:bg-[#091509]/85 md:mt-10 md:flex-row md:items-start md:gap-6 md:p-8">
           <div className="w-12 h-12 rounded-full bg-green-900/30 border border-green-500/40 flex items-center justify-center shrink-0">
             <Check className="w-6 h-6 text-[#4ade80]" strokeWidth={2} />
           </div>
@@ -103,7 +109,7 @@ export default function Confirmation() {
         </div>
 
         {/* ── AGORA FAÇA O SEGUINTE ── */}
-        <div className="mt-20 mb-12 w-full flex items-center justify-center gap-6">
+        <div className="mb-8 mt-12 flex w-full items-center justify-center gap-6 md:mb-10 md:mt-14">
           <div className="h-px bg-[#D1A859]/30 w-16 md:w-32"></div>
           <span className="text-[#D1A859] text-[10px] md:text-xs font-bold tracking-[0.2em] uppercase text-center">
             Agora faça o seguinte:
@@ -114,40 +120,40 @@ export default function Confirmation() {
         {/* ── NEXT STEPS GRID ── */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 w-full max-w-5xl">
           
-          <div className="border border-[#D1A859]/30 rounded-xl p-8 md:p-10 flex flex-col items-center text-center bg-black/40 hover:bg-[#D1A859]/5 hover:border-[#D1A859]/60 transition-all duration-300 group relative overflow-hidden backdrop-blur-md shadow-xl">
+          <div className="group relative flex flex-col items-center overflow-hidden rounded-xl border border-[#D1A859]/30 bg-black/40 p-6 text-center shadow-xl backdrop-blur-md transition-all duration-300 hover:border-[#D1A859]/60 hover:bg-[#D1A859]/5 md:p-8">
             <div className="absolute top-4 left-4 w-8 h-8 rounded-full border border-[#D1A859]/50 flex items-center justify-center text-[#D1A859] text-xs font-bold font-sans">
               01
             </div>
-            <div className="w-16 h-16 rounded-full border border-[#D1A859]/50 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-500 mt-2 bg-black/50">
+            <div className="mb-4 mt-2 flex h-16 w-16 items-center justify-center rounded-full border border-[#D1A859]/50 bg-black/50 transition-transform duration-500 group-hover:scale-110">
               <CalendarDays className="w-6 h-6 text-[#D1A859]" strokeWidth={1.5} />
             </div>
-            <h4 className="text-white text-sm font-bold uppercase tracking-wider mb-4">Reserve a Data</h4>
+            <h4 className="mb-3 text-sm font-bold uppercase tracking-wider text-white">Reserve a Data</h4>
             <p className="text-zinc-400 text-sm leading-relaxed">
               Marque o dia 16 de outubro de 2026 na sua agenda para não perder este momento.
             </p>
           </div>
 
-          <div className="border border-[#D1A859]/30 rounded-xl p-8 md:p-10 flex flex-col items-center text-center bg-black/40 hover:bg-[#D1A859]/5 hover:border-[#D1A859]/60 transition-all duration-300 group relative overflow-hidden backdrop-blur-md shadow-xl">
+          <div className="group relative flex flex-col items-center overflow-hidden rounded-xl border border-[#D1A859]/30 bg-black/40 p-6 text-center shadow-xl backdrop-blur-md transition-all duration-300 hover:border-[#D1A859]/60 hover:bg-[#D1A859]/5 md:p-8">
             <div className="absolute top-4 left-4 w-8 h-8 rounded-full border border-[#D1A859]/50 flex items-center justify-center text-[#D1A859] text-xs font-bold font-sans">
               02
             </div>
-            <div className="w-16 h-16 rounded-full border border-[#D1A859]/50 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-500 mt-2 bg-black/50">
+            <div className="mb-4 mt-2 flex h-16 w-16 items-center justify-center rounded-full border border-[#D1A859]/50 bg-black/50 transition-transform duration-500 group-hover:scale-110">
               <Mail className="w-6 h-6 text-[#D1A859]" strokeWidth={1.5} />
             </div>
-            <h4 className="text-white text-sm font-bold uppercase tracking-wider mb-4">Fique de olho no seu e-mail</h4>
+            <h4 className="mb-3 text-sm font-bold uppercase tracking-wider text-white">Fique de olho no seu e-mail</h4>
             <p className="text-zinc-400 text-sm leading-relaxed">
               Enviaremos o link de acesso ao evento e todas as informações importantes por lá.
             </p>
           </div>
 
-          <div className="border border-[#D1A859]/30 rounded-xl p-8 md:p-10 flex flex-col items-center text-center bg-black/40 hover:bg-[#D1A859]/5 hover:border-[#D1A859]/60 transition-all duration-300 group relative overflow-hidden backdrop-blur-md shadow-xl">
+          <div className="group relative flex flex-col items-center overflow-hidden rounded-xl border border-[#D1A859]/30 bg-black/40 p-6 text-center shadow-xl backdrop-blur-md transition-all duration-300 hover:border-[#D1A859]/60 hover:bg-[#D1A859]/5 md:p-8">
             <div className="absolute top-4 left-4 w-8 h-8 rounded-full border border-[#D1A859]/50 flex items-center justify-center text-[#D1A859] text-xs font-bold font-sans">
               03
             </div>
-            <div className="w-16 h-16 rounded-full border border-[#D1A859]/50 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-500 mt-2 bg-black/50">
+            <div className="mb-4 mt-2 flex h-16 w-16 items-center justify-center rounded-full border border-[#D1A859]/50 bg-black/50 transition-transform duration-500 group-hover:scale-110">
               <TrendingUp className="w-6 h-6 text-[#D1A859]" strokeWidth={1.5} />
             </div>
-            <h4 className="text-white text-sm font-bold uppercase tracking-wider mb-4">Prepare-se para um novo ciclo</h4>
+            <h4 className="mb-3 text-sm font-bold uppercase tracking-wider text-white">Prepare-se para um novo ciclo</h4>
             <p className="text-zinc-400 text-sm leading-relaxed">
               Dados, inteligência, conexões e oportunidades reunidos em um novo ecossistema para o mercado de vinhos.
             </p>
@@ -156,7 +162,7 @@ export default function Confirmation() {
         </div>
 
         {/* ── FOOTER TAGLINE ── */}
-        <div className="mt-24 flex items-center justify-center gap-4 w-full">
+        <div className="mt-14 flex w-full items-center justify-center gap-4 md:mt-16">
           <div className="h-px bg-[#D1A859]/30 w-10 md:w-32"></div>
           <span className="text-[#D1A859] text-[9px] md:text-xs font-semibold tracking-[0.2em] uppercase text-center">
             Dados reais. Pessoas reais. Oportunidades reais.
@@ -164,14 +170,14 @@ export default function Confirmation() {
           <div className="h-px bg-[#D1A859]/30 w-10 md:w-32"></div>
         </div>
         
-        <div className="mt-8 mb-4 text-center text-white/80 text-sm md:text-base tracking-wide flex items-center justify-center">
+        <div className="mb-0 mt-5 flex items-center justify-center text-center text-sm tracking-wide text-white/80 md:mt-6 md:text-base">
           Nos vemos no lançamento do <img src={`${BASE}ibhub-logo-white-transparent.png`} alt="ibhub" className="h-4 md:h-5 inline-block ml-2 opacity-90" />
         </div>
 
       </section>
       
       {/* ── REAL FOOTER ── */}
-      <footer className="w-full border-t border-white/5 py-8 px-6 md:px-12 flex flex-col-reverse md:flex-row items-center justify-between gap-8 relative z-10 bg-black/80 backdrop-blur-xl">
+      <footer className="relative z-10 flex w-full flex-col-reverse items-center justify-between gap-5 border-t border-white/5 bg-black/80 px-6 py-6 backdrop-blur-xl md:flex-row md:px-12">
         <div className="text-center md:text-left">
           <p className="text-xs text-zinc-400 mb-2">
             Dúvidas? Fale com a gente: <a href="mailto:contato@ibhub.com.br" className="text-[#D1A859] hover:text-white transition-colors">contato@ibhub.com.br</a>
@@ -179,7 +185,7 @@ export default function Confirmation() {
           <p className="text-[10px] text-zinc-600">© 2026 IBHub. Todos os direitos reservados.</p>
         </div>
         
-        <div className="flex flex-col items-center md:items-end gap-6">
+        <div className="flex flex-col items-center gap-4 md:items-end">
           <button 
             onClick={() => setLocation("/")}
             className="text-[10px] md:text-xs text-zinc-400 hover:text-white flex items-center gap-2 transition-colors uppercase tracking-[0.15em] font-bold border border-white/10 px-4 py-2.5 rounded-full hover:bg-white/5"
