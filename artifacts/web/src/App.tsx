@@ -60,7 +60,6 @@ import AdminMomentos from "@/pages/admin/AdminMomentos";
 import AdminEventos from "@/pages/admin/AdminEventos";
 import AdminMarketplace from "@/pages/admin/AdminMarketplace";
 import AdminSlidesMercado from "@/pages/admin/AdminSlidesMercado";
-import AdminPresentationSlides from "@/pages/admin/AdminPresentationSlides";
 import AdminCRM from "@/pages/admin/AdminCRM";
 import AdminIndicacoes from "@/pages/admin/AdminIndicacoes";
 import AdminFinanceiro from "@/pages/admin/AdminFinanceiro";
@@ -211,7 +210,8 @@ const ADMIN_SUB_ROUTES: Record<string, React.ComponentType> = {
   "/admin/eventos":               AdminEventos,
   "/admin/marketplace":           AdminMarketplace,
   "/admin/slides-mercado":        AdminSlidesMercado,
-  "/admin/presentation-slides":   AdminPresentationSlides,
+  // Legacy URL intentionally lands on the consolidated presentation workflow.
+  "/admin/presentation-slides":   AdminSlidesMercado,
   "/admin/publicacoes":           AdminPublicacoes,
   "/admin/moderacao":             AdminModeracao,
   "/admin/crm":                   AdminCRM,

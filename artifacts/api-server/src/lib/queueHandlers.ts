@@ -10,6 +10,7 @@ import { EMAIL_JOB_TYPES, handleTransactionalEmail } from "./emailQueue.js";
 import { cleanupDistributedRateLimits } from "./distributedRateLimit.js";
 import { pageViewRetentionJob } from "../jobs/pageViewRetention.js";
 import { logger } from "./logger.js";
+import { presentationStorageCleanupJob } from "../jobs/presentationStorageCleanup.js";
 
 export const ARTIFACT_JOB_TYPES = {
   dailyUnlock: "dailyUnlockJob",
@@ -24,6 +25,7 @@ export const ARTIFACT_JOB_TYPES = {
   transactionalEmail: EMAIL_JOB_TYPES.transactional,
   rateLimitCleanup: "rateLimitCleanupJob",
   pageViewRetention: "pageViewRetentionJob",
+  presentationStorageCleanup: "presentationStorageCleanupJob",
 } as const;
 
 /** The queue payload is deliberately small; the jobs remain the source of truth. */
@@ -62,6 +64,7 @@ export const artifactHandlers: Record<string, ArtifactHandler> = {
     const deleted = await pageViewRetentionJob();
     logger.info({ deleted, retentionMonths: 13 }, "page-view retention cleanup completed");
   },
+  [ARTIFACT_JOB_TYPES.presentationStorageCleanup]: presentationStorageCleanupJob,
 };
 
 // Named export kept explicit for callers that want to pass the registry

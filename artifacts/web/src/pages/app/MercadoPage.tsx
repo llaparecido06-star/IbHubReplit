@@ -171,9 +171,17 @@ function ApresentacoesPanel({ isAdmin }: { isAdmin: boolean }) {
   const [viewingPresentation, setViewingPresentation] = useState<MarketPresentation | null>(null);
   const [viewSlides, setViewSlides] = useState<PresentationSlide[]>([]);
   const [viewLoading, setViewLoading] = useState(false);
+  const [viewError, setViewError] = useState<string | null>(null);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const [imageRetry, setImageRetry] = useState(0);
+  const [imageError, setImageError] = useState(false);
+  const fullscreenRef = useRef<HTMLDivElement>(null);
 
   const unlockedSlides = viewSlides.filter(s => !s.locked);
+  const isLegacyUrl = (value: string | null | undefined): value is string => {
+    try { const url = new URL(value ?? ""); return url.protocol === "http:" || url.protocol === "https:"; } catch { return false; }
+  };
 
   useEffect(() => {
     if (lightboxIndex === null) return;
@@ -185,6 +193,16 @@ function ApresentacoesPanel({ isAdmin }: { isAdmin: boolean }) {
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, [lightboxIndex, unlockedSlides.length]);
+
+  useEffect(() => {
+    if (lightboxIndex !== null) { setZoom(1); setImageError(false); }
+  }, [lightboxIndex]);
+
+  const toggleFullscreen = async () => {
+    if (!fullscreenRef.current) return;
+    if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+    else await fullscreenRef.current.requestFullscreen?.().catch(() => {});
+  };
 
   const reload = () => {
     const fetch = isAdmin ? fetchAllMarketPresentations : fetchMarketPresentations;
@@ -300,7 +318,10 @@ function ApresentacoesPanel({ isAdmin }: { isAdmin: boolean }) {
         {presentations.map(p => (
           <div key={p.id} style={{ backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14, overflow: "hidden", opacity: !p.published ? 0.65 : 1 }}>
             {p.cover_url ? (
-              <img src={p.cover_url} alt={p.title} style={{ width: "100%", height: 140, objectFit: "cover" }} />
+              <div style={{ width: "100%", height: 140, background: `${GOLD}15`, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+                <span aria-hidden="true" style={{ position: "absolute", fontSize: 40 }}>📊</span>
+                <img src={p.cover_url} alt={p.title} onError={e => { e.currentTarget.style.opacity = "0"; }} style={{ position: "relative", width: "100%", height: "100%", objectFit: "cover" }} />
+              </div>
             ) : (
               <div style={{ width: "100%", height: 140, backgroundColor: `${GOLD}15`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 40 }}>📊</div>
             )}
@@ -312,6 +333,7 @@ function ApresentacoesPanel({ isAdmin }: { isAdmin: boolean }) {
                 )}
               </div>
               {p.description && <p style={{ fontSize: 12, color: MUTED, margin: "0 0 12px", lineHeight: 1.5 }}>{p.description.slice(0, 80)}{p.description.length > 80 ? "…" : ""}</p>}
+              {(p.slide_count !== undefined || (p.unlocked_slide_count ?? 0) > 0) && <div style={{ fontSize: 11, color: MUTED, marginBottom: 10 }}>{p.unlocked_slide_count ?? 0} de {p.slide_count ?? p.unlocked_slide_count ?? 0} slides desbloqueados</div>}
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <span style={{ fontSize: 11, color: MUTED }}>{fmtDate(p.created_at, {}, lang)}</span>
                 <div style={{ display: "flex", gap: 6 }}>
@@ -348,9 +370,14 @@ function ApresentacoesPanel({ isAdmin }: { isAdmin: boolean }) {
                             }
                             setViewingPresentation(p);
                             setViewSlides([]);
+                            setViewError(null);
                             setViewLoading(true);
                             const data = await fetchPresentationSlides(p.id);
-                            setViewSlides(data?.slides ?? []);
+                            if (!data) setViewError("Não foi possível carregar os slides.");
+                            else if ((data.slides ?? []).length === 0 && isLegacyUrl(p.content_url)) {
+                              window.open(p.content_url, "_blank", "noopener,noreferrer");
+                              setViewingPresentation(null);
+                            } else setViewSlides(data.slides ?? []);
                             setViewLoading(false);
                           } finally {
                             setAccessingId(null);
@@ -388,6 +415,19 @@ function ApresentacoesPanel({ isAdmin }: { isAdmin: boolean }) {
               {viewLoading ? (
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: 200 }}>
                   <div style={{ width: 32, height: 32, borderRadius: "50%", border: "3px solid #c9a84c", borderTopColor: "transparent", animation: "spin 0.8s linear infinite" }} />
+                </div>
+              ) : viewError ? (
+                <div role="alert" style={{ textAlign: "center", padding: "40px 0", color: MUTED }}>
+                  <div style={{ fontSize: 32, marginBottom: 10 }}>⚠️</div>
+                  <p style={{ fontSize: 14 }}>{viewError}</p>
+                  <button onClick={async () => {
+                    if (!viewingPresentation) return;
+                    setViewError(null); setViewLoading(true);
+                    const retry = await fetchPresentationSlides(viewingPresentation.id);
+                    if (!retry) setViewError("Não foi possível carregar os slides. Tente novamente.");
+                    else setViewSlides(retry.slides ?? []);
+                    setViewLoading(false);
+                  }} style={{ border: `1px solid ${GOLD}`, color: NAVY, background: WHITE, borderRadius: 8, padding: "8px 16px", cursor: "pointer", fontWeight: 700 }}>Tentar novamente</button>
                 </div>
               ) : viewSlides.length === 0 ? (
                 <div style={{ textAlign: "center", padding: "40px 0", color: MUTED }}>
@@ -437,6 +477,7 @@ function ApresentacoesPanel({ isAdmin }: { isAdmin: boolean }) {
       {/* ── Lightbox fullscreen viewer ── */}
       {lightboxIndex !== null && unlockedSlides[lightboxIndex] && (
         <div
+          ref={fullscreenRef}
           onClick={() => setLightboxIndex(null)}
           style={{
             position: "fixed", inset: 0, zIndex: 3000,
@@ -460,6 +501,11 @@ function ApresentacoesPanel({ isAdmin }: { isAdmin: boolean }) {
                 Slide {unlockedSlides[lightboxIndex].sequence_order} · {lightboxIndex + 1} de {unlockedSlides.length}
               </div>
             </div>
+            <div style={{ display: "flex", gap: 6 }}>
+            <button onClick={e => { e.stopPropagation(); setZoom(z => Math.max(0.5, z - 0.25)); }} style={{ background: "rgba(255,255,255,0.12)", border: "none", color: WHITE, borderRadius: 6, padding: "7px 10px", cursor: "pointer" }}>−</button>
+            <button onClick={e => { e.stopPropagation(); setZoom(1); }} style={{ background: "rgba(255,255,255,0.12)", border: "none", color: WHITE, borderRadius: 6, padding: "7px 10px", cursor: "pointer" }}>100%</button>
+            <button onClick={e => { e.stopPropagation(); setZoom(z => Math.min(3, z + 0.25)); }} style={{ background: "rgba(255,255,255,0.12)", border: "none", color: WHITE, borderRadius: 6, padding: "7px 10px", cursor: "pointer" }}>+</button>
+            <button onClick={e => { e.stopPropagation(); void toggleFullscreen(); }} style={{ background: "rgba(255,255,255,0.12)", border: "none", color: WHITE, borderRadius: 6, padding: "7px 10px", cursor: "pointer" }}>⛶</button>
             <button
               onClick={() => setLightboxIndex(null)}
               style={{
@@ -471,10 +517,17 @@ function ApresentacoesPanel({ isAdmin }: { isAdmin: boolean }) {
               onMouseEnter={e => (e.currentTarget.style.background = "rgba(255,255,255,0.22)")}
               onMouseLeave={e => (e.currentTarget.style.background = "rgba(255,255,255,0.12)")}
             >×</button>
+            </div>
           </div>
 
           {/* Main image */}
-          <img
+          {imageError ? (
+            <div style={{ color: WHITE, textAlign: "center", padding: 60 }}>
+              <div style={{ fontSize: 30 }}>⚠️</div><p>Não foi possível carregar este slide.</p>
+              <button onClick={e => { e.stopPropagation(); setImageError(false); setImageRetry(n => n + 1); }} style={{ padding: "8px 14px", borderRadius: 7, border: "none", cursor: "pointer" }}>Tentar novamente</button>
+            </div>
+          ) : <img
+            key={imageRetry}
             src={unlockedSlides[lightboxIndex].url!}
             alt={`Slide ${unlockedSlides[lightboxIndex].sequence_order}`}
             onClick={e => e.stopPropagation()}
@@ -482,9 +535,11 @@ function ApresentacoesPanel({ isAdmin }: { isAdmin: boolean }) {
               maxWidth: "92vw", maxHeight: "82vh",
               objectFit: "contain", borderRadius: 8,
               boxShadow: "0 8px 60px rgba(0,0,0,0.5)",
-              userSelect: "none",
+               userSelect: "none", transform: `scale(${zoom})`, transition: "transform 0.15s",
             }}
+            onError={() => setImageError(true)}
           />
+          }
 
           {/* Prev button */}
           {lightboxIndex > 0 && (

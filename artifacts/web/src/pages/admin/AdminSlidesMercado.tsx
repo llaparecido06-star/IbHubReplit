@@ -4,6 +4,21 @@ import { AdminShell } from "@/components/layout/AdminShell";
 import { supabase } from "@/lib/supabase";
 import i18n from "@/i18n";
 import { fmtNumber } from "@/lib/formatLocale";
+import {
+  AdminPresentationSlide,
+  AdminPresentation,
+  fetchAdminPresentations,
+  fetchAdminPresentationSlides,
+  uploadAdminPresentationSlide,
+  deleteAdminPresentationSlide,
+  reorderAdminPresentationSlides,
+  saveAdminPresentation,
+  deleteAdminPresentation,
+  publishAdminPresentation,
+  uploadAdminPresentationCover,
+  removeAdminPresentationCover,
+  uploadAdminPresentationDocument,
+} from "@/services/api";
 
 const lang = i18n.language;
 
@@ -21,6 +36,22 @@ const PERIODS: { key: Period; label: string }[] = [
   { key: "ano", label: "Ano" },
 ];
 
+export function buildPresentationPayload(values: {
+  title: string;
+  description: string;
+  contentUrl: string;
+  sourceType?: string | null;
+}): { title: string; description: string | null; content_url?: string } {
+  const payload: { title: string; description: string | null; content_url?: string } = {
+    title: values.title.trim(),
+    description: values.description.trim() || null,
+  };
+  // Uploaded presentations must retain their processed document. A URL on
+  // this PATCH would be rejected by the API and could accidentally replace it.
+  if (values.sourceType !== "upload" && values.contentUrl.trim()) payload.content_url = values.contentUrl.trim();
+  return payload;
+}
+
 // ── Types matching actual Supabase schema ─────────────────────────────────────
 
 interface MarketPresentation {
@@ -30,6 +61,7 @@ interface MarketPresentation {
   cover_url: string | null;
   content_url: string;
   published: boolean;
+  source_type?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -160,7 +192,7 @@ export default function AdminSlidesMercado() {
   const [period, setPeriod] = useState<Period>("mes");
 
   // ── Apresentações ─────────────────────────────────────────────────────────
-  const [presentations, setPresentations] = useState<MarketPresentation[]>([]);
+  const [presentations, setPresentations] = useState<AdminPresentation[]>([]);
   const [loadingPres, setLoadingPres] = useState(true);
   const [presModal, setPresModal] = useState(false);
   const [presEdit, setPresEdit] = useState<MarketPresentation | null>(null);
@@ -171,15 +203,113 @@ export default function AdminSlidesMercado() {
   const [presPublished, setPresPublished] = useState(true);
   const [presSaving, setPresSaving] = useState(false);
   const [deletingPresId, setDeletingPresId] = useState<string | null>(null);
+  const [selectedPresentationId, setSelectedPresentationId] = useState<string | null>(null);
+  const [presentationSlides, setPresentationSlides] = useState<AdminPresentationSlide[]>([]);
+  const [slidesLoading, setSlidesLoading] = useState(false);
+  const [slideUploading, setSlideUploading] = useState(false);
+  const [slideError, setSlideError] = useState<string | null>(null);
+  const [coverUploading, setCoverUploading] = useState(false);
+  const [documentUploading, setDocumentUploading] = useState(false);
+  const [assetError, setAssetError] = useState<string | null>(null);
 
   const loadPresentations = useCallback(async () => {
     setLoadingPres(true);
-    const data = await adminMarketFetch("/presentations");
-    setPresentations((data ?? []) as MarketPresentation[]);
+    try {
+      const data = await fetchAdminPresentations();
+      setPresentations(data);
+    } catch (error) {
+      setPresentations([]);
+      alert(error instanceof Error ? error.message : "Erro ao carregar apresentações.");
+    }
     setLoadingPres(false);
   }, []);
 
   useEffect(() => { if (tab === "Apresentações") void loadPresentations(); }, [tab, loadPresentations]);
+
+  const loadPresentationSlides = useCallback(async (id: string) => {
+    setSlidesLoading(true);
+    setSlideError(null);
+    try {
+      setPresentationSlides(await fetchAdminPresentationSlides(id));
+    } catch (error) {
+      setPresentationSlides([]);
+      setSlideError(error instanceof Error ? error.message : "Erro ao carregar slides.");
+    } finally {
+      setSlidesLoading(false);
+    }
+  }, []);
+
+  const selectPresentation = (id: string) => {
+    setSelectedPresentationId(id);
+    void loadPresentationSlides(id);
+  };
+
+  const handleAdminDocumentUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!selectedPresentationId || !file) return;
+    setDocumentUploading(true);
+    setAssetError(null);
+    try {
+      const updated = await uploadAdminPresentationDocument(selectedPresentationId, file);
+      setPresentations(previous => previous.map(item => item.id === updated.id ? { ...item, ...updated } : item));
+      await loadPresentationSlides(selectedPresentationId);
+    } catch (error) {
+      setAssetError(error instanceof Error ? error.message : "Erro ao enviar documento.");
+    } finally {
+      setDocumentUploading(false);
+      event.target.value = "";
+    }
+  };
+
+  const handleCoverUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!selectedPresentationId || !file) return;
+    setCoverUploading(true); setAssetError(null);
+    try {
+      const updated = await uploadAdminPresentationCover(selectedPresentationId, file);
+      setPresentations(previous => previous.map(item => item.id === updated.id ? { ...item, ...updated } : item));
+    } catch (error) {
+      setAssetError(error instanceof Error ? error.message : "Erro ao enviar capa.");
+    } finally {
+      setCoverUploading(false); event.target.value = "";
+    }
+  };
+
+  const handleRemoveCover = async () => {
+    if (!selectedPresentationId) return;
+    setAssetError(null);
+    try {
+      await removeAdminPresentationCover(selectedPresentationId);
+      setPresentations(previous => previous.map(item => item.id === selectedPresentationId ? { ...item, cover_url: null } : item));
+    } catch (error) {
+      setAssetError(error instanceof Error ? error.message : "Erro ao remover capa.");
+    }
+  };
+
+  const movePresentationSlide = async (index: number, direction: -1 | 1) => {
+    if (!selectedPresentationId) return;
+    const target = index + direction;
+    if (target < 0 || target >= presentationSlides.length) return;
+    const next = [...presentationSlides];
+    [next[index], next[target]] = [next[target], next[index]];
+    setPresentationSlides(next);
+    try {
+      await reorderAdminPresentationSlides(selectedPresentationId, next.map(slide => slide.id));
+    } catch (error) {
+      setSlideError(error instanceof Error ? error.message : "Erro ao reordenar slides.");
+      void loadPresentationSlides(selectedPresentationId);
+    }
+  };
+
+  const removePresentationSlide = async (slide: AdminPresentationSlide) => {
+    if (!selectedPresentationId || !confirm("Remover este slide? Esta ação é irreversível.")) return;
+    try {
+      await deleteAdminPresentationSlide(selectedPresentationId, slide.id);
+      setPresentationSlides(previous => previous.filter(item => item.id !== slide.id));
+    } catch (error) {
+      setSlideError(error instanceof Error ? error.message : "Erro ao remover slide.");
+    }
+  };
 
   const openNewPres = () => {
     setPresEdit(null);
@@ -195,36 +325,53 @@ export default function AdminSlidesMercado() {
 
   const handleSavePres = async () => {
     if (!presTitle.trim()) { alert("Título é obrigatório"); return; }
-    if (!presContent.trim()) { alert("Link do conteúdo é obrigatório"); return; }
     setPresSaving(true);
-    const payload: Partial<MarketPresentation> & { updated_at: string } = {
-      title: presTitle.trim(),
-      description: presDesc.trim() || null,
-      cover_url: presCover.trim() || null,
-      content_url: presContent.trim(),
-      published: presPublished,
-      updated_at: new Date().toISOString(),
-    };
-    if (presEdit) {
-      await adminMarketFetch(`/presentations/${presEdit.id}`, "PATCH", payload);
-    } else {
-      await adminMarketFetch("/presentations", "POST", payload);
+    try {
+      const payload = buildPresentationPayload({
+        title: presTitle,
+        description: presDesc,
+        contentUrl: presContent,
+        sourceType: presEdit?.source_type,
+      });
+      const saved = await saveAdminPresentation(payload, presEdit?.id);
+      // Creation is always a draft server-side. Publish only after the
+      // metadata mutation has succeeded and only for legacy-ready content.
+      if (presPublished && !saved.published) await publishAdminPresentation(saved.id, true);
+      setPresModal(false);
+      void loadPresentations();
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Não foi possível salvar a apresentação.");
+    } finally {
+      setPresSaving(false);
     }
-    setPresSaving(false);
-    setPresModal(false);
-    void loadPresentations();
   };
 
   const handleDeletePres = async (p: MarketPresentation) => {
     if (!confirm(`Excluir "${p.title}"?`)) return;
     setDeletingPresId(p.id);
-    await adminMarketFetch(`/presentations/${p.id}`, "DELETE");
+    await deleteAdminPresentation(p.id);
     setPresentations(prev => prev.filter(x => x.id !== p.id));
     setDeletingPresId(null);
   };
 
   const handleTogglePublished = async (p: MarketPresentation) => {
-    await adminMarketFetch(`/presentations/${p.id}/published`, "PUT", { published: !p.published });
+    if (!p.published) {
+      if (!p.title.trim()) {
+        alert("Antes de publicar, informe o título.");
+        return;
+      }
+      try {
+        // The server is authoritative for readiness and returns a useful
+        // conflict when processing is incomplete.
+        await publishAdminPresentation(p.id, true);
+      } catch (error) {
+        alert(error instanceof Error ? error.message : "Não foi possível validar a apresentação.");
+        return;
+      }
+      void loadPresentations();
+      return;
+    }
+    await publishAdminPresentation(p.id, !p.published);
     void loadPresentations();
   };
 
@@ -746,10 +893,17 @@ export default function AdminSlidesMercado() {
                       </span>
                     </div>
                     {p.description && <p style={{ fontSize: 12, color: "#6b7280", marginBottom: 8, lineHeight: 1.5 }}>{p.description}</p>}
-                    <a href={p.content_url} target="_blank" rel="noopener noreferrer" style={{ fontSize: 11, color: GOLD, wordBreak: "break-all", display: "block", marginBottom: 12 }}>
-                      🔗 {p.content_url}
-                    </a>
+                    <div style={{ fontSize: 11, color: "#8a93a2", marginBottom: 12 }}>
+                      {p.processing_status ? `Status: ${p.processing_status}` : "Rascunho"} · {p.slide_count ?? "—"} slides
+                      {p.updated_at ? ` · Atualizado ${new Date(p.updated_at).toLocaleDateString()}` : ""}
+                    </div>
+                    {p.content_url && <a href={p.content_url} target="_blank" rel="noopener noreferrer" style={{ fontSize: 11, color: GOLD, wordBreak: "break-all", display: "block", marginBottom: 12 }}>
+                      🔗 URL legada
+                    </a>}
                     <div style={{ display: "flex", gap: 8 }}>
+                      <button onClick={() => selectPresentation(p.id)} style={{ flex: 1, padding: "7px", backgroundColor: `${NAVY}08`, color: NAVY, border: `1px solid ${NAVY}20`, borderRadius: 7, cursor: "pointer", fontSize: 12, fontWeight: 700 }}>
+                        {selectedPresentationId === p.id ? "Slides selecionados" : "Gerenciar slides"}
+                      </button>
                       <button onClick={() => handleTogglePublished(p)} style={{ flex: 1, padding: "7px", backgroundColor: p.published ? "#fef2f2" : "#f0fdf4", color: p.published ? "#dc2626" : "#16a34a", border: `1px solid ${p.published ? "#fca5a5" : "#86efac"}`, borderRadius: 7, cursor: "pointer", fontSize: 12, fontWeight: 700 }}>
                         {p.published ? "Despublicar" : "Publicar"}
                       </button>
@@ -760,6 +914,54 @@ export default function AdminSlidesMercado() {
                     </div>
                   </div>
                 ))}
+              </div>
+            )}
+            {selectedPresentationId && (
+              <div style={{ marginTop: 18, background: "#fff", border: "1px solid #e8eaed", borderRadius: 14, padding: 18 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 14 }}>
+                  <div>
+                    <div style={{ fontSize: 15, fontWeight: 800, color: NAVY }}>
+                      Slides · {presentations.find(item => item.id === selectedPresentationId)?.title ?? "Apresentação"}
+                    </div>
+                    <div style={{ fontSize: 12, color: "#8a93a2", marginTop: 3 }}>
+                      {presentationSlides.length} slide{presentationSlides.length === 1 ? "" : "s"} · arraste a ordem pelos controles
+                    </div>
+                  </div>
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <label style={{ ...btnSecondary, cursor: documentUploading ? "wait" : "pointer", opacity: documentUploading ? 0.65 : 1 }}>
+                      {documentUploading ? "Processando…" : "＋ Documento (PDF/PPT)"}
+                      <input type="file" accept=".pdf,.ppt,.pptx,application/pdf" onChange={handleAdminDocumentUpload} disabled={documentUploading} style={{ display: "none" }} />
+                    </label>
+                    <label style={{ ...btnPrimary, cursor: coverUploading ? "wait" : "pointer", opacity: coverUploading ? 0.65 : 1 }}>
+                      {coverUploading ? "Enviando…" : "＋ Capa"}
+                      <input type="file" accept="image/*" onChange={handleCoverUpload} disabled={coverUploading} style={{ display: "none" }} />
+                    </label>
+                  </div>
+                </div>
+                {assetError && <div role="alert" style={{ padding: "9px 12px", marginBottom: 12, color: "#b91c1c", background: "#fef2f2", borderRadius: 8, fontSize: 12 }}>{assetError}</div>}
+                {presentations.find(item => item.id === selectedPresentationId)?.cover_url && (
+                  <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
+                    <img src={presentations.find(item => item.id === selectedPresentationId)?.cover_url ?? ""} alt="Capa" style={{ width: 90, height: 52, objectFit: "cover", borderRadius: 6 }} />
+                    <span style={{ fontSize: 12, color: "#6b7280", flex: 1 }}>Capa atual</span>
+                    <button onClick={() => void handleRemoveCover()} style={{ ...btnDanger, padding: "5px 9px" }}>Remover capa</button>
+                  </div>
+                )}
+                {slidesLoading ? <div style={{ padding: 28, textAlign: "center", color: "#8a93a2" }}>⏳ Carregando slides…</div> :
+                  presentationSlides.length === 0 ? <div style={{ padding: 28, textAlign: "center", color: "#8a93a2", background: "#fafbfc", borderRadius: 9 }}>Nenhum slide enviado. Adicione a primeira imagem.</div> :
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(170px, 1fr))", gap: 12 }}>
+                    {presentationSlides.map((slide, index) => (
+                      <div key={slide.id} style={{ border: "1px solid #e8eaed", borderRadius: 9, overflow: "hidden", background: "#fafbfc" }}>
+                        {slide.url ? <img src={slide.url} alt={`Slide ${index + 1}`} style={{ width: "100%", aspectRatio: "16/9", objectFit: "cover", display: "block" }} /> :
+                          <div style={{ aspectRatio: "16/9", display: "grid", placeItems: "center", color: "#8a93a2", fontSize: 12 }}>Prévia indisponível</div>}
+                        <div style={{ padding: "8px 9px", display: "flex", alignItems: "center", gap: 5 }}>
+                          <span style={{ fontSize: 11, fontWeight: 800, color: NAVY, marginRight: "auto" }}>#{index + 1}</span>
+                          <button aria-label="Mover slide para cima" disabled={index === 0} onClick={() => void movePresentationSlide(index, -1)} style={{ border: "1px solid #e8eaed", background: "#fff", borderRadius: 5, cursor: index === 0 ? "default" : "pointer" }}>↑</button>
+                          <button aria-label="Mover slide para baixo" disabled={index === presentationSlides.length - 1} onClick={() => void movePresentationSlide(index, 1)} style={{ border: "1px solid #e8eaed", background: "#fff", borderRadius: 5, cursor: index === presentationSlides.length - 1 ? "default" : "pointer" }}>↓</button>
+                          <button aria-label="Excluir slide" onClick={() => void removePresentationSlide(slide)} style={{ border: "none", background: "#fef2f2", color: "#dc2626", borderRadius: 5, cursor: "pointer" }}>×</button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>}
               </div>
             )}
           </div>
@@ -1100,8 +1302,7 @@ export default function AdminSlidesMercado() {
             </div>
             {inp("Título *", presTitle, setPresTitle, { placeholder: "Ex: Relatório de Vinhos 2025" })}
             {inp("Descrição", presDesc, setPresDesc, { placeholder: "Breve descrição", multiline: true })}
-            {inp("URL do conteúdo *", presContent, setPresContent, { placeholder: "https://..." })}
-            {inp("URL da capa (imagem)", presCover, setPresCover, { placeholder: "https://... (opcional)" })}
+            {inp("URL legada do conteúdo (opcional)", presContent, setPresContent, { placeholder: "https://..." })}
             <div style={{ marginBottom: 20 }}>
               <label style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
                 <input type="checkbox" checked={presPublished} onChange={e => setPresPublished(e.target.checked)} style={{ accentColor: GOLD, width: 16, height: 16 }} />

@@ -24,6 +24,7 @@ import { Image } from "expo-image";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { FeedVideo } from "@/components/feed/FeedVideo";
 import * as ImagePicker from "expo-image-picker";
+import * as WebBrowser from "expo-web-browser";
 import { useRouter, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AntDesign, Feather, MaterialCommunityIcons } from "@/components/ui/Icon";
@@ -50,6 +51,7 @@ import { compressPostImage } from "@/utils/compressImage";
 import { usePaginatedQuery } from "@/hooks/usePaginatedQuery";
 import { useMarketFeedBadge } from "@/context/MarketFeedBadgeContext";
 import { useImageViewer } from "@/components/ui/ImageViewer";
+import ImageViewing from "react-native-image-viewing";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -483,11 +485,14 @@ function SlideViewerModal({
   const [total, setTotal]     = useState(0);
   const [unlocked, setUnlocked] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [currentIdx, setCurrentIdx] = useState(0);
+  const [zoomUrl, setZoomUrl] = useState<string | null>(null);
 
   useEffect(() => {
     if (!visible || !presentation || !session?.access_token) return;
     setLoading(true);
+    setLoadError(null);
     setCurrentIdx(0);
     const token = session.access_token;
     API.triggerPresentationAccess(presentation.id, token).then(() =>
@@ -497,8 +502,26 @@ function SlideViewerModal({
       setTotal(result.total);
       setUnlocked(result.unlocked);
       setLoading(false);
+    }).catch((error: unknown) => {
+      setLoading(false);
+      setLoadError(error instanceof API.PresentationApiError ? error.message : "Não foi possível carregar os slides.");
     });
   }, [visible, presentation, session]);
+
+  const retry = () => {
+    if (!presentation || !session?.access_token) return;
+    setLoading(true);
+    setLoadError(null);
+    API.fetchPresentationSlides(presentation.id, session.access_token).then(result => {
+      setSlides(result.slides);
+      setTotal(result.total);
+      setUnlocked(result.unlocked);
+      setLoading(false);
+    }).catch((error: unknown) => {
+      setLoading(false);
+      setLoadError(error instanceof API.PresentationApiError ? error.message : "Não foi possível carregar os slides.");
+    });
+  };
 
   const renderSlide = ({ item, index }: { item: API.PresentationSlide; index: number }) => {
     if (item.locked || !item.url) {
@@ -527,11 +550,12 @@ function SlideViewerModal({
           source={{ uri: item.url }}
           style={[sliderStyles.slideImage, { width: screenW }]}
           resizeMode="contain"
+          onError={() => setLoadError("Não foi possível carregar este slide.")}
         />
         <TouchableOpacity
           style={sliderStyles.slideOverlay}
           activeOpacity={1}
-          onPress={() => {}}
+          onPress={() => setZoomUrl(item.url)}
           onLongPress={() => {}}
           delayLongPress={50}
         />
@@ -568,6 +592,15 @@ function SlideViewerModal({
             <ActivityIndicator size="large" color="#c9a84c" />
             <Text style={{ color: "#fff", marginTop: 12, fontSize: 13 }}>{t("mercado_screen.slides_loading")}</Text>
           </View>
+        ) : loadError ? (
+          <View style={sliderStyles.loadingBox}>
+            <Feather name="alert-circle" size={42} color="#f87171" />
+            <Text style={{ color: "#fff", marginTop: 12, fontSize: 14, textAlign: "center" }}>{loadError}</Text>
+            <TouchableOpacity style={sliderStyles.retryButton} onPress={retry}>
+              <Feather name="refresh-cw" size={15} color="#111827" />
+              <Text style={sliderStyles.retryText}>Tentar novamente</Text>
+            </TouchableOpacity>
+          </View>
         ) : slides.length === 0 ? (
           <View style={sliderStyles.loadingBox}>
             <Feather name="image" size={48} color="#4b5563" />
@@ -592,6 +625,14 @@ function SlideViewerModal({
           />
         )}
       </View>
+      <ImageViewing
+        images={zoomUrl ? [{ uri: zoomUrl }] : []}
+        imageIndex={0}
+        visible={!!zoomUrl}
+        onRequestClose={() => setZoomUrl(null)}
+        doubleTapToZoomEnabled
+        swipeToCloseEnabled
+      />
     </Modal>
   );
 }
@@ -604,6 +645,8 @@ const sliderStyles = StyleSheet.create({
   slideCounter:    { fontSize: 11, color: "#9ca3af", marginTop: 2 },
   pageIndicator:   { fontSize: 13, color: "#9ca3af", fontWeight: "600" },
   loadingBox:      { flex: 1, alignItems: "center", justifyContent: "center", gap: 8 },
+  retryButton:     { marginTop: 18, flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "#c9a84c", paddingHorizontal: 16, paddingVertical: 10, borderRadius: 9 },
+  retryText:       { color: "#111827", fontSize: 13, fontWeight: "700" },
   slide:           { flex: 1, alignItems: "center", justifyContent: "center", position: "relative" },
   slideImage:      { flex: 1 },
   slideOverlay:    { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "transparent" },
@@ -628,6 +671,7 @@ function ApresentacoesView({ colors, bottomPad, session, isAdmin }: { colors: an
   const [slideCounts, setSlideCounts]       = useState<Record<string, { total: number; unlocked: number }>>({});
   const [viewerPresentation, setViewerPresentation] = useState<API.MarketPresentation | null>(null);
   const [viewerVisible, setViewerVisible]   = useState(false);
+  const [brokenCovers, setBrokenCovers] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     if (!hasAccess) { setLoading(false); return; }
@@ -638,8 +682,12 @@ function ApresentacoesView({ colors, bottomPad, session, isAdmin }: { colors: an
         const counts: Record<string, { total: number; unlocked: number }> = {};
         await Promise.all(
           data.map(async p => {
-            const result = await API.fetchPresentationSlides(p.id, session.access_token);
-            counts[p.id] = { total: result.total, unlocked: result.unlocked };
+            try {
+              const result = await API.fetchPresentationSlides(p.id, session.access_token);
+              counts[p.id] = { total: result.total, unlocked: result.unlocked };
+            } catch {
+              counts[p.id] = { total: 0, unlocked: 0 };
+            }
           })
         );
         setSlideCounts(counts);
@@ -718,12 +766,19 @@ function ApresentacoesView({ colors, bottomPad, session, isAdmin }: { colors: an
             <TouchableOpacity
               key={p.id}
               style={[styles.presentCard, { backgroundColor: "#fff", borderColor: colors.border }]}
-              onPress={() => openPresentation(p)}
+              onPress={() => {
+                const count = slideCounts[p.id];
+                if (count && count.total === 0 && p.content_url) {
+                  WebBrowser.openBrowserAsync(p.content_url);
+                } else {
+                  openPresentation(p);
+                }
+              }}
               onLongPress={() => {}}
               activeOpacity={0.82}
             >
-              {p.cover_url ? (
-                <Image source={{ uri: p.cover_url }} style={styles.presentCover} resizeMode="cover" />
+              {p.cover_url && !brokenCovers.has(p.id) ? (
+                <Image source={{ uri: p.cover_url }} style={styles.presentCover} resizeMode="cover" onError={() => setBrokenCovers((old) => new Set(old).add(p.id))} />
               ) : (
                 <View style={[styles.presentCoverPlaceholder, { backgroundColor: colors.gold + "12" }]}>
                   <Feather name="monitor" size={32} color={colors.gold} />

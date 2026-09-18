@@ -15,6 +15,8 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@/components/ui/Icon";
+import * as DocumentPicker from "expo-document-picker";
+import * as ImagePicker from "expo-image-picker";
 import AdminDrawer from "@/components/AdminDrawer";
 import { useColors } from "@/hooks/useColors";
 import {
@@ -23,6 +25,13 @@ import {
   fetchAllMarketPresentations,
   upsertMarketPresentation,
   deleteMarketPresentation,
+  uploadPresentationAsset,
+  removePresentationCover,
+  publishMarketPresentation,
+  fetchAdminPresentationSlidePreviews,
+  reorderAdminPresentationSlides,
+  deleteAdminPresentationSlide,
+  type AdminPresentationSlide,
   fetchMarketPermissions,
   createMarketPermission,
   updateMarketPermission,
@@ -90,9 +99,20 @@ interface PresentationForm {
   cover_url: string;
   content_url: string;
   published: boolean;
+  source_type: "legacy" | "upload";
 }
+interface LocalAsset { uri: string; name?: string; mimeType?: string }
 
-const BLANK_FORM: PresentationForm = { title: "", description: "", cover_url: "", content_url: "", published: true };
+const BLANK_FORM: PresentationForm = { title: "", description: "", cover_url: "", content_url: "", published: true, source_type: "legacy" };
+
+export function buildPresentationPayload(form: PresentationForm): Parameters<typeof upsertMarketPresentation>[0] {
+  const payload: Parameters<typeof upsertMarketPresentation>[0] = {
+    id: form.id, title: form.title.trim(), description: form.description.trim() || null, published: false,
+  };
+  if (form.source_type === "legacy" && form.content_url.trim()) payload.content_url = form.content_url.trim();
+  if (form.cover_url && !form.cover_url.startsWith("file://")) payload.cover_url = form.cover_url;
+  return payload;
+}
 
 // ─── KPI Section ─────────────────────────────────────────────────────────────
 
@@ -376,6 +396,12 @@ export default function AdminSlidesMercadoScreen() {
   const [presModalOpen,   setPresModalOpen]   = useState(false);
   const [presForm,        setPresForm]        = useState<PresentationForm>(BLANK_FORM);
   const [presFormSaving,  setPresFormSaving]  = useState(false);
+  const [presCoverAsset, setPresCoverAsset] = useState<LocalAsset | null>(null);
+  const [presDocumentAsset, setPresDocumentAsset] = useState<LocalAsset | null>(null);
+  const [selectedSlidesPresentation, setSelectedSlidesPresentation] = useState<string | null>(null);
+  const [adminSlides, setAdminSlides] = useState<(AdminPresentationSlide & { url: string | null; locked: boolean })[]>([]);
+  const [slidesLoading, setSlidesLoading] = useState(false);
+  const [brokenCovers, setBrokenCovers] = useState<Set<string>>(new Set());
 
   const loadPresentations = useCallback(async () => {
     setPresLoading(true);
@@ -388,6 +414,7 @@ export default function AdminSlidesMercadoScreen() {
 
   const openNewPresForm = () => {
     setPresForm(BLANK_FORM);
+    setPresCoverAsset(null); setPresDocumentAsset(null);
     setPresModalOpen(true);
   };
 
@@ -396,31 +423,75 @@ export default function AdminSlidesMercadoScreen() {
       id: p.id,
       title: p.title,
       description: p.description ?? "",
-      cover_url: p.cover_url ?? "",
+      // A signed URL for an uploaded cover is ephemeral and must never be
+      // persisted back as the canonical cover reference.
+      cover_url: p.cover_path ? "" : (p.cover_url ?? ""),
       content_url: p.content_url,
       published: p.published,
+      source_type: p.source_type === "upload" ? "upload" : "legacy",
     });
+    setPresCoverAsset(null); setPresDocumentAsset(null);
     setPresModalOpen(true);
   };
 
   const savePresForm = async () => {
     if (!presForm.title.trim()) { Alert.alert("Erro", "O título é obrigatório."); return; }
-    if (!presForm.content_url.trim()) { Alert.alert("Erro", "O link do conteúdo é obrigatório."); return; }
     setPresFormSaving(true);
-    const result = await upsertMarketPresentation({
-      id: presForm.id,
-      title: presForm.title.trim(),
-      description: presForm.description.trim() || null,
-      cover_url: presForm.cover_url.trim() || null,
-      content_url: presForm.content_url.trim(),
-      published: presForm.published,
-    });
+    const payload = buildPresentationPayload(presForm);
+    let result: MarketPresentation | null = null;
+    try {
+      result = await upsertMarketPresentation(payload);
+    } catch (error) {
+      setPresFormSaving(false);
+      Alert.alert("Erro", error instanceof Error ? error.message : "Não foi possível salvar.");
+      return;
+    }
+    if (result && presCoverAsset) {
+      const uploaded = await uploadPresentationAsset(result.id, "cover", presCoverAsset);
+      if (!uploaded) { Alert.alert("Erro", "Não foi possível enviar a capa."); setPresFormSaving(false); return; }
+      result = uploaded;
+    }
+    if (result && presDocumentAsset) {
+      const uploaded = await uploadPresentationAsset(result.id, "document", presDocumentAsset);
+      if (!uploaded) { Alert.alert("Erro", "Não foi possível enviar o documento."); setPresFormSaving(false); return; }
+      result = uploaded;
+    }
+    if (result && presForm.published) {
+      const published = await publishMarketPresentation(result.id, true);
+      if (!published.presentation) { Alert.alert("Publicação bloqueada", published.error ?? "O documento ainda não está pronto."); setPresFormSaving(false); return; }
+      result = published.presentation;
+    }
     setPresFormSaving(false);
     if (result) {
       setPresModalOpen(false);
       loadPresentations();
     } else {
       Alert.alert("Erro", "Não foi possível salvar a apresentação.");
+    }
+  };
+
+  const pickPresentationDocument = async () => {
+    const result = await DocumentPicker.getDocumentAsync({
+      type: ["application/pdf", "application/vnd.ms-powerpoint", "application/vnd.openxmlformats-officedocument.presentationml.presentation"],
+      copyToCacheDirectory: true,
+    });
+    if (!result.canceled && result.assets[0]) {
+      const asset = result.assets[0];
+      setPresForm((f) => ({ ...f, content_url: asset.uri, source_type: "upload" }));
+      setPresDocumentAsset({ uri: asset.uri, name: asset.name, mimeType: asset.mimeType });
+    }
+  };
+
+  const pickPresentationCover = async () => {
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      allowsEditing: true,
+      aspect: [16, 9],
+      quality: 0.9,
+    });
+    if (!result.canceled && result.assets[0]) {
+      setPresForm((f) => ({ ...f, cover_url: result.assets[0].uri }));
+      setPresCoverAsset({ uri: result.assets[0].uri, name: result.assets[0].fileName ?? "cover.jpg", mimeType: result.assets[0].mimeType });
     }
   };
 
@@ -435,6 +506,30 @@ export default function AdminSlidesMercadoScreen() {
         },
       },
     ]);
+  };
+
+  const selectSlidesPresentation = async (id: string) => {
+    setSelectedSlidesPresentation(id);
+    setSlidesLoading(true);
+    try {
+      setAdminSlides(await fetchAdminPresentationSlidePreviews(id));
+    } catch (error) {
+      setAdminSlides([]);
+      Alert.alert("Erro", error instanceof Error ? error.message : "Não foi possível carregar os slides.");
+    } finally {
+      setSlidesLoading(false);
+    }
+  };
+  const moveAdminSlide = async (index: number, delta: -1 | 1) => {
+    const next = index + delta;
+    if (next < 0 || next >= adminSlides.length || !selectedSlidesPresentation) return;
+    const reordered = [...adminSlides];
+    [reordered[index], reordered[next]] = [reordered[next], reordered[index]];
+    setAdminSlides(reordered);
+    if (!(await reorderAdminPresentationSlides(selectedSlidesPresentation, reordered.map((slide) => slide.id)))) {
+      Alert.alert("Erro", "Não foi possível reordenar os slides.");
+      selectSlidesPresentation(selectedSlidesPresentation);
+    }
   };
 
   // ── Market data state ────────────────────────────────────────────────────
@@ -806,8 +901,8 @@ export default function AdminSlidesMercadoScreen() {
             ) : (
               presentations.map((p) => (
                 <View key={p.id} style={[s.presCard, { backgroundColor: "#fff", borderColor: colors.border }]}>
-                  {p.cover_url ? (
-                    <Image source={{ uri: p.cover_url }} style={s.presCover} resizeMode="cover" />
+                  {p.cover_url && !brokenCovers.has(p.id) ? (
+                    <Image source={{ uri: p.cover_url }} style={s.presCover} resizeMode="cover" onError={() => setBrokenCovers((old) => new Set(old).add(p.id))} />
                   ) : (
                     <View style={[s.presCoverPlaceholder, { backgroundColor: colors.gold + "15" }]}>
                       <Feather name="image" size={28} color={colors.gold} />
@@ -826,9 +921,27 @@ export default function AdminSlidesMercadoScreen() {
                       {p.description ? (
                         <Text style={[s.presDesc, { color: colors.mutedForeground }]} numberOfLines={2}>{p.description}</Text>
                       ) : null}
-                      <Text style={[s.presUrl, { color: colors.mutedForeground }]} numberOfLines={1}>{p.content_url}</Text>
+                      <Text style={[s.presUrl, { color: colors.mutedForeground }]} numberOfLines={1}>
+                        {p.processing_status === "processing" ? "Processando documento…" :
+                          p.processing_status === "error" ? `Erro: ${p.processing_error ?? "falha no processamento"}` :
+                          p.content_url ? "Documento processado" : "Rascunho · documento não enviado"}
+                      </Text>
+                      <Text style={[s.presUrl, { color: colors.mutedForeground }]}>
+                        Atualizado {p.updated_at ? new Date(p.updated_at).toLocaleDateString("pt-BR") : "—"}
+                        {p.document_type ? ` · ${p.document_type.toUpperCase()}` : ""}
+                      </Text>
                     </View>
                     <View style={s.presActions}>
+                      <TouchableOpacity style={[s.presActionBtn, { backgroundColor: colors.gold + "18" }]} onPress={() => selectSlidesPresentation(p.id)}>
+                        <Feather name="image" size={14} color={colors.gold} />
+                      </TouchableOpacity>
+                      <TouchableOpacity style={[s.presActionBtn, { backgroundColor: p.published ? "#fef2f2" : "#dcfce7" }]} onPress={async () => {
+                        const result = await publishMarketPresentation(p.id, !p.published);
+                        if (result.presentation) loadPresentations();
+                        else Alert.alert("Publicação bloqueada", result.error ?? "Não foi possível alterar o status.");
+                      }}>
+                        <Feather name={p.published ? "eye-off" : "eye"} size={14} color={p.published ? "#dc2626" : "#16a34a"} />
+                      </TouchableOpacity>
                       <TouchableOpacity style={[s.presActionBtn, { backgroundColor: "#f3f4f6" }]} onPress={() => openEditPresForm(p)}>
                         <Feather name="edit-2" size={14} color={colors.navy} />
                       </TouchableOpacity>
@@ -839,6 +952,25 @@ export default function AdminSlidesMercadoScreen() {
                   </View>
                 </View>
               ))
+            )}
+            {selectedSlidesPresentation && (
+              <View style={[s.presCard, { backgroundColor: "#fff", borderColor: colors.border, flexDirection: "column", alignItems: "stretch" }]}>
+                <View style={s.slidesRow}>
+                  <Text style={[s.presTitle, { color: colors.navy }]}>Slides ({adminSlides.length})</Text>
+                  <TouchableOpacity onPress={() => setSelectedSlidesPresentation(null)}><Feather name="x" size={18} color={colors.mutedForeground} /></TouchableOpacity>
+                </View>
+                {slidesLoading ? <ActivityIndicator color={colors.gold} /> : adminSlides.length === 0 ? (
+                  <Text style={[s.emptyHint, { color: colors.mutedForeground }]}>Nenhum slide processado.</Text>
+                ) : adminSlides.map((slide, index) => (
+                  <View key={slide.id} style={[s.slideAdminRow, { borderColor: colors.border }]}>
+                    {slide.url ? <Image source={{ uri: slide.url }} style={s.slideThumb} resizeMode="cover" /> : <View style={s.slideThumbFallback}><Feather name="lock" size={16} color={colors.mutedForeground} /></View>}
+                    <Text style={[s.slideAdminNumber, { color: colors.navy }]}>{index + 1}</Text>
+                    <TouchableOpacity disabled={index === 0} onPress={() => moveAdminSlide(index, -1)}><Feather name="chevron-up" size={18} color={index === 0 ? "#d1d5db" : colors.navy} /></TouchableOpacity>
+                    <TouchableOpacity disabled={index === adminSlides.length - 1} onPress={() => moveAdminSlide(index, 1)}><Feather name="chevron-down" size={18} color={index === adminSlides.length - 1 ? "#d1d5db" : colors.navy} /></TouchableOpacity>
+                    <TouchableOpacity onPress={async () => { if (selectedSlidesPresentation && await deleteAdminPresentationSlide(selectedSlidesPresentation, slide.id)) setAdminSlides((items) => items.filter((item) => item.id !== slide.id)); else Alert.alert("Erro", "Não foi possível remover o slide."); }}><Feather name="trash-2" size={17} color="#dc2626" /></TouchableOpacity>
+                  </View>
+                ))}
+              </View>
             )}
           </>
         )}
@@ -1343,17 +1475,37 @@ export default function AdminSlidesMercadoScreen() {
                 autoCapitalize="none"
                 keyboardType="url"
               />
+              <View style={m.pickerRow}>
+                <TouchableOpacity style={[m.secondaryBtn, { borderColor: colors.border }]} onPress={pickPresentationCover}>
+                  <Feather name="image" size={14} color={colors.navy} />
+                  <Text style={[m.secondaryBtnText, { color: colors.navy }]}>Escolher capa</Text>
+                </TouchableOpacity>
+                {!!presForm.cover_url && (
+                  <TouchableOpacity onPress={async () => {
+                    if (presForm.id) await removePresentationCover(presForm.id);
+                    setPresForm((f) => ({ ...f, cover_url: "" }));
+                    setPresCoverAsset(null);
+                  }}>
+                    <Text style={{ color: "#dc2626", fontSize: 12 }}>Remover</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+              {!!presForm.cover_url && <Image source={{ uri: presForm.cover_url }} style={m.coverPreview} resizeMode="cover" />}
             </View>
             <View style={m.field}>
               <Text style={[m.label, { color: colors.foreground }]}>Link do Conteúdo *</Text>
               <TextInput
                 style={[m.input, { borderColor: colors.border }]}
                 value={presForm.content_url}
-                onChangeText={(v) => setPresForm(f => ({ ...f, content_url: v }))}
+                onChangeText={(v) => setPresForm(f => ({ ...f, content_url: v, source_type: "legacy" }))}
                 placeholder="https://docs.google.com/presentation/…"
                 autoCapitalize="none"
                 keyboardType="url"
               />
+              <TouchableOpacity style={[m.secondaryBtn, { borderColor: colors.border, alignSelf: "flex-start", marginTop: 8 }]} onPress={pickPresentationDocument}>
+                <Feather name="paperclip" size={14} color={colors.navy} />
+                <Text style={[m.secondaryBtnText, { color: colors.navy }]}>Selecionar PDF, PPT ou PPTX</Text>
+              </TouchableOpacity>
             </View>
             <View style={m.switchRow}>
               <Text style={[m.label, { color: colors.foreground }]}>Publicado</Text>
@@ -1624,6 +1776,10 @@ const s = StyleSheet.create({
   periodBtnText:  { fontSize: 14 },
   saveBtn:        { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 16, borderRadius: 12, marginTop: 8 },
   saveBtnText:    { color: "#fff", fontSize: 16, fontWeight: "700" },
+  slideAdminRow: { flexDirection: "row", alignItems: "center", gap: 10, borderBottomWidth: 1, paddingVertical: 8 },
+  slideThumb: { width: 64, height: 40, borderRadius: 5, backgroundColor: "#f3f4f6" },
+  slideThumbFallback: { width: 64, height: 40, borderRadius: 5, backgroundColor: "#f3f4f6", alignItems: "center", justifyContent: "center" },
+  slideAdminNumber: { flex: 1, fontWeight: "700", fontSize: 13 },
 });
 
 const sec = StyleSheet.create({
@@ -1660,6 +1816,10 @@ const m = StyleSheet.create({
   label:      { fontSize: 12, fontWeight: "600" },
   input:      { borderWidth: 1, borderRadius: 8, paddingHorizontal: 11, paddingVertical: 10, fontSize: 13 },
   textarea:   { height: 72, textAlignVertical: "top" },
+  pickerRow:  { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 7 },
+  secondaryBtn: { flexDirection: "row", alignItems: "center", gap: 7, borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8 },
+  secondaryBtnText: { fontSize: 12, fontWeight: "600" },
+  coverPreview: { width: "100%", height: 92, borderRadius: 8, marginTop: 5, backgroundColor: "#f3f4f6" },
   row:        { flexDirection: "row", gap: 8, alignItems: "flex-end" },
   switchRow:  { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   switchField:{ gap: 5, alignItems: "center" },
@@ -1667,4 +1827,8 @@ const m = StyleSheet.create({
   saveBtnText:{ color: "#fff", fontSize: 15, fontWeight: "700" },
   cancelBtn:  { paddingVertical: 10, alignItems: "center" },
   cancelText: { fontSize: 14 },
+  slideAdminRow: { flexDirection: "row", alignItems: "center", gap: 10, borderBottomWidth: 1, paddingVertical: 8 },
+  slideThumb: { width: 64, height: 40, borderRadius: 5, backgroundColor: "#f3f4f6" },
+  slideThumbFallback: { width: 64, height: 40, borderRadius: 5, backgroundColor: "#f3f4f6", alignItems: "center", justifyContent: "center" },
+  slideAdminNumber: { flex: 1, fontWeight: "700", fontSize: 13 },
 });

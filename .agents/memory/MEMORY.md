@@ -85,3 +85,4 @@
 - [Análises compostas da IA de Mercado](market-ai-composite-analysis.md) — cada bloco usa escopo próprio; cobrança exige completude estrutural de período, métrica e entidade.
 - [Commit atômico de pesquisa paga](market-ai-atomic-paid-turn.md) — débito, log de uso e mensagens da IA de Mercado devem confirmar ou falhar juntos.
 - [Identidade do plano executado](market-ai-executed-plan-identity.md) — restrições explícitas, execução, recibos, sugestões e persistência devem compartilhar um único plano materializado.
+- [Substituição de apresentações](presentation-replacement-access.md) — preserve liberações graduais pela posição do slide e troque o manifesto em uma única transação.

@@ -1212,17 +1212,27 @@ export interface MarketPresentation {
   published: boolean;
   created_at: string;
   updated_at: string;
+  source_type?: "upload" | "legacy" | string | null;
+  slide_count?: number;
+  unlocked_slide_count?: number;
 }
 
 export async function fetchMarketPresentations(): Promise<MarketPresentation[]> {
   try {
-    const { data, error } = await supabase
-      .from("market_presentations")
-      .select("*")
-      .eq("published", true)
-      .order("created_at", { ascending: false });
-    if (error || !data) return [];
-    return data as MarketPresentation[];
+    const session = await getCachedSession();
+    const apiBase = (import.meta.env.VITE_API_URL as string | undefined)
+      ?? `${window.location.origin.replace(/:\d+$/, "")}/api`;
+    const response = await fetch(`${apiBase}/presentations`, {
+      headers: { Authorization: `Bearer ${session?.access_token ?? ""}` },
+    });
+    if (!response.ok) throw new Error(`Presentation request failed (${response.status})`);
+    const body = await response.json() as { presentations?: (MarketPresentation & { unlocked_count?: number })[] };
+    // Older API deployments called this unlocked_count; expose only the
+    // canonical web contract to consumers.
+    return (body.presentations ?? []).map(({ unlocked_count, ...presentation }) => ({
+      ...presentation,
+      unlocked_slide_count: presentation.unlocked_slide_count ?? unlocked_count ?? 0,
+    }));
   } catch (e) {
     console.warn("fetchMarketPresentations:", e);
     return [];
@@ -1276,6 +1286,111 @@ export interface PresentationSlide {
   sequence_order: number;
   url: string | null;
   locked: boolean;
+}
+
+/** Server-owned presentation administration contract.  Unlike the legacy
+ * market helpers below, these calls never expose Supabase tables to admins. */
+export interface AdminPresentation extends MarketPresentation {
+  slide_count?: number;
+  processing_status?: "draft" | "processing" | "ready" | "error" | string;
+  processing_error?: string | null;
+  document_path?: string | null;
+  document_type?: string | null;
+  processed_at?: string | null;
+}
+
+export interface AdminPresentationSlide {
+  id: string;
+  presentation_id: string;
+  sequence_order: number;
+  storage_path?: string;
+  url: string | null;
+  created_at?: string;
+}
+
+async function adminPresentationRequest(path: string, init: RequestInit = {}): Promise<Response> {
+  const session = await getCachedSession();
+  const apiBase = (import.meta.env.VITE_API_URL as string | undefined)
+    ?? `${window.location.origin.replace(/:\d+$/, "")}/api`;
+  const headers = new Headers(init.headers);
+  headers.set("Authorization", `Bearer ${session?.access_token ?? ""}`);
+  if (init.body && !(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
+  return fetch(`${apiBase}/admin/presentations${path}`, { ...init, headers });
+}
+
+async function adminPresentationJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await adminPresentationRequest(path, init);
+  if (!response.ok) throw new Error(await response.text() || `Presentation request failed (${response.status})`);
+  return response.status === 204 ? (undefined as T) : response.json() as Promise<T>;
+}
+
+export async function fetchAdminPresentations(): Promise<AdminPresentation[]> {
+  const data = await adminPresentationJson<{ presentations?: AdminPresentation[] } | AdminPresentation[]>("/");
+  return Array.isArray(data) ? data : (data.presentations ?? []);
+}
+
+export async function saveAdminPresentation(
+  payload: Partial<Pick<AdminPresentation, "title" | "description" | "cover_url" | "content_url" | "published">>,
+  id?: string,
+): Promise<AdminPresentation> {
+  const result = await adminPresentationJson<{ presentation: AdminPresentation }>(id ? `/${id}` : "/", {
+    method: id ? "PATCH" : "POST",
+    body: JSON.stringify(payload),
+  });
+  return result.presentation;
+}
+
+export async function deleteAdminPresentation(id: string): Promise<void> {
+  await adminPresentationJson<void>(`/${id}`, { method: "DELETE" });
+}
+
+export async function publishAdminPresentation(id: string, published: boolean): Promise<AdminPresentation> {
+  const result = await adminPresentationJson<{ presentation: AdminPresentation }>(`/${id}/publish`, {
+    method: "PUT",
+    body: JSON.stringify({ published }),
+  });
+  return result.presentation;
+}
+
+export async function fetchAdminPresentationSlides(id: string): Promise<AdminPresentationSlide[]> {
+  const data = await adminPresentationJson<{ slides?: AdminPresentationSlide[] } | AdminPresentationSlide[]>(`/${id}/slides`);
+  return Array.isArray(data) ? data : (data.slides ?? []);
+}
+
+export async function uploadAdminPresentationSlide(id: string, file: File): Promise<AdminPresentationSlide> {
+  const body = new FormData();
+  body.append("file", file);
+  return adminPresentationJson<AdminPresentationSlide>(`/${id}/slides`, { method: "POST", body });
+}
+
+export async function deleteAdminPresentationSlide(presentationId: string, slideId: string): Promise<void> {
+  await adminPresentationJson<void>(`/${presentationId}/slides/${slideId}`, { method: "DELETE" });
+}
+
+export async function reorderAdminPresentationSlides(presentationId: string, slideIds: string[]): Promise<AdminPresentationSlide[]> {
+  await adminPresentationJson<{ success: boolean }>(`/${presentationId}/slides/reorder`, {
+    method: "PUT",
+    body: JSON.stringify({ slide_ids: slideIds }),
+  });
+  return [];
+}
+
+export async function uploadAdminPresentationCover(id: string, file: File): Promise<AdminPresentation> {
+  const body = new FormData();
+  body.append("cover", file);
+  const result = await adminPresentationJson<{ presentation: AdminPresentation }>(`/${id}/cover`, { method: "POST", body });
+  return result.presentation;
+}
+
+export async function removeAdminPresentationCover(id: string): Promise<void> {
+  await adminPresentationJson<void>(`/${id}/cover`, { method: "DELETE" });
+}
+
+export async function uploadAdminPresentationDocument(id: string, file: File): Promise<AdminPresentation> {
+  const body = new FormData();
+  body.append("document", file);
+  const result = await adminPresentationJson<{ presentation: AdminPresentation; slide_count?: number }>(`/${id}/document`, { method: "POST", body });
+  return { ...result.presentation, slide_count: result.slide_count };
 }
 
 export async function fetchPresentationSlides(presentationId: string): Promise<{ slides: PresentationSlide[]; total: number } | null> {

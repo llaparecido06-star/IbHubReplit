@@ -8,21 +8,38 @@ export interface MarketPresentation {
   title: string;
   description: string | null;
   cover_url: string | null;
+  cover_path?: string | null;
   content_url: string;
   published: boolean;
   created_at: string;
   updated_at: string;
+  processing_status?: "draft" | "processing" | "ready" | "error" | string;
+  processing_error?: string | null;
+  processed_at?: string | null;
+  document_path?: string | null;
+  document_type?: string | null;
+  source_type?: "upload" | "legacy" | string | null;
+}
+
+export class PresentationApiError extends Error {
+  readonly status: number;
+  readonly code: "http" | "network";
+  constructor(message: string, status = 0, code: "http" | "network" = "http") {
+    super(message);
+    this.name = "PresentationApiError";
+    this.status = status;
+    this.code = code;
+  }
 }
 
 export async function fetchMarketPresentations(): Promise<MarketPresentation[]> {
   try {
-    const { data, error } = await supabase
-      .from("market_presentations")
-      .select("*")
-      .eq("published", true)
-      .order("created_at", { ascending: false });
-    if (error || !data) return [];
-    return data as MarketPresentation[];
+    const token = await adminToken();
+    if (!token) return [];
+    const res = await guardedFetch(`${API_URL}/presentations`, { headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) return [];
+    const body = await res.json() as { presentations?: MarketPresentation[] };
+    return body.presentations ?? [];
   } catch (e) {
     console.error("fetchMarketPresentations:", e);
     return [];
@@ -31,12 +48,13 @@ export async function fetchMarketPresentations(): Promise<MarketPresentation[]> 
 
 export async function fetchAllMarketPresentations(): Promise<MarketPresentation[]> {
   try {
-    const { data, error } = await supabase
-      .from("market_presentations")
-      .select("*")
-      .order("created_at", { ascending: false });
-    if (error || !data) return [];
-    return data as MarketPresentation[];
+    const { data: sessionData } = await getSessionSafe();
+    const token = sessionData?.session?.access_token;
+    if (!token) return [];
+    const res = await guardedFetch(`${API_URL}/admin/presentations`, { headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) throw new PresentationApiError(`Falha ao carregar apresentações (${res.status})`, res.status);
+    const body = await res.json() as { presentations?: MarketPresentation[] };
+    return body.presentations ?? [];
   } catch (e) {
     console.error("fetchAllMarketPresentations:", e);
     return [];
@@ -44,27 +62,38 @@ export async function fetchAllMarketPresentations(): Promise<MarketPresentation[
 }
 
 export async function upsertMarketPresentation(
-  payload: Omit<MarketPresentation, "id" | "created_at" | "updated_at"> & { id?: string },
+  payload: Partial<Omit<MarketPresentation, "id" | "created_at" | "updated_at">> & Pick<MarketPresentation, "title"> & { id?: string },
 ): Promise<MarketPresentation | null> {
   try {
-    const { data, error } = await supabase
-      .from("market_presentations")
-      .upsert({ ...payload, updated_at: new Date().toISOString() }, { onConflict: "id" })
-      .select()
-      .single();
-    if (error) { console.error("upsertMarketPresentation:", error); return null; }
-    return data as MarketPresentation;
+    const { data: sessionData } = await getSessionSafe();
+    const token = sessionData?.session?.access_token;
+    if (!token) throw new PresentationApiError("Sessão expirada.", 401);
+    const { id, ...body } = payload;
+    const res = await guardedFetch(`${API_URL}/admin/presentations${id ? `/${encodeURIComponent(id)}` : ""}`, {
+      method: id ? "PATCH" : "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      let message = `Falha ao salvar apresentação (${res.status})`;
+      try { message = ((await res.json()) as { error?: string }).error ?? message; } catch {}
+      throw new PresentationApiError(message, res.status);
+    }
+    const response = await res.json() as { presentation?: MarketPresentation };
+    if (!response.presentation) throw new PresentationApiError("Resposta inválida do servidor.");
+    return response.presentation;
   } catch (e) {
-    console.error("upsertMarketPresentation:", e);
-    return null;
+    if (e instanceof PresentationApiError) throw e;
+    throw new PresentationApiError("Não foi possível conectar ao servidor.", 0, "network");
   }
 }
 
 export async function deleteMarketPresentation(id: string): Promise<boolean> {
   try {
-    const { error } = await supabase.from("market_presentations").delete().eq("id", id);
-    if (error) { console.error("deleteMarketPresentation:", error); return false; }
-    return true;
+    const { data: sessionData } = await getSessionSafe();
+    const token = sessionData?.session?.access_token;
+    if (!token) return false;
+    const res = await guardedFetch(`${API_URL}/admin/presentations/${encodeURIComponent(id)}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
+    return res.ok;
   } catch (e) {
     console.error("deleteMarketPresentation:", e);
     return false;
@@ -86,6 +115,129 @@ export interface PresentationSlidesResult {
   unlocked: number;
 }
 
+export interface AdminPresentationSlide {
+  id: string;
+  presentation_id: string;
+  storage_path: string;
+  sequence_order: number;
+  created_at: string;
+  url?: string | null;
+}
+
+async function adminToken(): Promise<string | null> {
+  const { data } = await getSessionSafe();
+  return data?.session?.access_token ?? null;
+}
+
+export async function uploadPresentationAsset(
+  presentationId: string,
+  field: "cover" | "document",
+  asset: { uri: string; name?: string; mimeType?: string },
+): Promise<MarketPresentation | null> {
+  try {
+    const token = await adminToken();
+    if (!token) return null;
+    const form = new FormData();
+    form.append(field, { uri: asset.uri, name: asset.name ?? `${field}.bin`, type: asset.mimeType ?? "application/octet-stream" } as any);
+    const res = await guardedFetch(`${API_URL}/admin/presentations/${encodeURIComponent(presentationId)}/${field}`, {
+      method: "POST", headers: { Authorization: `Bearer ${token}` }, body: form,
+    }, UPLOAD_FETCH_TIMEOUT_MS * 10);
+    if (!res.ok) return null;
+    return (await res.json() as { presentation?: MarketPresentation }).presentation ?? null;
+  } catch { return null; }
+}
+
+export async function removePresentationCover(presentationId: string): Promise<boolean> {
+  const token = await adminToken();
+  if (!token) return false;
+  const res = await guardedFetch(`${API_URL}/admin/presentations/${encodeURIComponent(presentationId)}/cover`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
+  return res.ok;
+}
+
+export async function publishMarketPresentation(presentationId: string, published: boolean): Promise<{ presentation?: MarketPresentation; error?: string }> {
+  const token = await adminToken();
+  if (!token) return { error: "Sessão expirada." };
+  const res = await guardedFetch(`${API_URL}/admin/presentations/${encodeURIComponent(presentationId)}/publish`, {
+    method: "PUT", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ published }),
+  });
+  const body = await res.json().catch(() => ({})) as { presentation?: MarketPresentation; error?: string };
+  return res.ok ? body : { error: body.error ?? "Não foi possível publicar." };
+}
+
+export async function reorderAdminPresentationSlides(presentationId: string, slideIds: string[]): Promise<boolean> {
+  const token = await adminToken();
+  if (!token || !slideIds.length) return false;
+  const res = await guardedFetch(`${API_URL}/admin/presentations/${encodeURIComponent(presentationId)}/slides/reorder`, {
+    method: "PUT", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ slide_ids: slideIds }),
+  });
+  return res.ok;
+}
+
+/** Admin-only slide operations. Storage and metadata stay behind the authenticated API. */
+export async function fetchAdminPresentationSlides(presentationId: string): Promise<AdminPresentationSlide[]> {
+  try {
+    const token = await adminToken();
+    if (!token) throw new PresentationApiError("Sessão expirada.", 401);
+    const res = await guardedFetch(`${API_URL}/admin/presentations/${encodeURIComponent(presentationId)}/slides`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) throw new PresentationApiError(`Falha ao carregar slides (${res.status})`, res.status);
+    const body = await res.json() as { slides?: AdminPresentationSlide[] };
+    return body.slides ?? [];
+  } catch (error) {
+    if (error instanceof PresentationApiError) throw error;
+    throw new PresentationApiError("Não foi possível conectar ao servidor.", 0, "network");
+  }
+}
+
+export async function fetchAdminPresentationSlidePreviews(presentationId: string): Promise<(AdminPresentationSlide & { url: string | null; locked: boolean })[]> {
+  const rows = await fetchAdminPresentationSlides(presentationId);
+  return rows.map((row) => {
+    return { ...row, url: (row as AdminPresentationSlide & { url?: string | null }).url ?? null, locked: false };
+  });
+}
+
+export async function uploadAdminPresentationSlide(
+  presentationId: string,
+  filename: string,
+  sequenceOrder: number,
+  bytes: Uint8Array,
+  contentType: string,
+): Promise<AdminPresentationSlide | null> {
+  try {
+    const { data: sessionData } = await getSessionSafe();
+    const token = sessionData?.session?.access_token;
+    if (!token) return null;
+    const signed = await guardedFetch(`${API_URL}/admin/presentations/${encodeURIComponent(presentationId)}/slides/signed-upload`, {
+      method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ filename, sequence_order: sequenceOrder }),
+    });
+    if (!signed.ok) return null;
+    const upload = await signed.json() as { signedUrl: string; path: string };
+    const put = await fetch(upload.signedUrl, { method: "PUT", headers: { "Content-Type": contentType }, body: bytes as BodyInit });
+    if (!put.ok) return null;
+    const registered = await guardedFetch(`${API_URL}/admin/presentations/${encodeURIComponent(presentationId)}/slides`, {
+      method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ slides: [{ storage_path: upload.path, sequence_order: sequenceOrder }] }),
+    });
+    if (!registered.ok) return null;
+    const body = await registered.json() as { slides?: AdminPresentationSlide[] };
+    return body.slides?.[0] ?? null;
+  } catch { return null; }
+}
+
+export async function deleteAdminPresentationSlide(presentationId: string, slideId: string): Promise<boolean> {
+  try {
+    const { data: sessionData } = await getSessionSafe();
+    const token = sessionData?.session?.access_token;
+    if (!token) return false;
+    const res = await guardedFetch(`${API_URL}/admin/presentations/${encodeURIComponent(presentationId)}/slides/${encodeURIComponent(slideId)}`, {
+      method: "DELETE", headers: { Authorization: `Bearer ${token}` },
+    });
+    return res.ok;
+  } catch { return false; }
+}
+
 export async function fetchPresentationSlides(
   presentationId: string,
   token: string,
@@ -94,7 +246,11 @@ export async function fetchPresentationSlides(
     const res = await guardedFetch(`${API_URL}/presentations/${presentationId}/slides`, {
       headers: { Authorization: `Bearer ${token}` },
     });
-    if (!res.ok) return { slides: [], total: 0, unlocked: 0 };
+    if (!res.ok) {
+      let message = `Falha ao carregar slides (${res.status})`;
+      try { message = ((await res.json()) as { error?: string }).error ?? message; } catch {}
+      throw new PresentationApiError(message, res.status);
+    }
     const json = await res.json();
     return {
       slides: json.slides ?? [],
@@ -102,8 +258,8 @@ export async function fetchPresentationSlides(
       unlocked: json.unlocked ?? 0,
     };
   } catch (e) {
-    console.error("fetchPresentationSlides:", e);
-    return { slides: [], total: 0, unlocked: 0 };
+    if (e instanceof PresentationApiError) throw e;
+    throw new PresentationApiError("Não foi possível conectar ao servidor.", 0, "network");
   }
 }
 
@@ -112,12 +268,18 @@ export async function triggerPresentationAccess(
   token: string,
 ): Promise<void> {
   try {
-    await guardedFetch(`${API_URL}/presentations/${presentationId}/access`, {
+    const res = await guardedFetch(`${API_URL}/presentations/${presentationId}/access`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}` },
     });
+    if (!res.ok) {
+      let message = `Falha ao liberar apresentação (${res.status})`;
+      try { message = ((await res.json()) as { error?: string }).error ?? message; } catch {}
+      throw new PresentationApiError(message, res.status);
+    }
   } catch (e) {
-    console.error("triggerPresentationAccess:", e);
+    if (e instanceof PresentationApiError) throw e;
+    throw new PresentationApiError("Não foi possível conectar ao servidor.", 0, "network");
   }
 }
 
