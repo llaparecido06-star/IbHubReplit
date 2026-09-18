@@ -385,17 +385,28 @@ export default function Registration() {
         </Container>
       </Section>
       {/* ================= ECOSSISTEMA ================= */}
-      <Section className="bg-[#050706] text-white py-20 md:py-32 relative" style={{
-        backgroundImage: `linear-gradient(90deg,rgba(2,4,4,.94),rgba(2,4,4,.72)), url(${BASE}bg-ecosystem.jpg)`,
+      <Section className="bg-[#050706] text-white py-14 md:py-20 relative overflow-hidden" style={{
+        backgroundImage: `linear-gradient(90deg,rgba(2,4,4,.96) 0%,rgba(2,4,4,.82) 42%,rgba(2,4,4,.42) 100%), linear-gradient(0deg,rgba(2,4,4,.86),rgba(2,4,4,.08) 58%), url(${BASE}bg-ecosystem-global-vineyard.png)`,
         backgroundSize: 'cover',
         backgroundPosition: 'center',
       }}>
         <Container className="relative z-10">
-            <h2 className="text-3xl md:text-5xl font-bold text-center mb-16 font-serif uppercase tracking-wide">
-            O IBHub <span className="text-amber-700">conecta</span> todo o ecossistema <br className="hidden md:block" />do mercado de vinhos em um só lugar.
+          <div className="mb-8 text-center md:text-left">
+            <div className="mb-4 flex items-center justify-center gap-3 text-[11px] font-bold uppercase tracking-[0.32em] text-[#D1A859] md:justify-start md:text-sm">
+              <span className="h-px w-9 bg-[#D1A859]" aria-hidden="true" />
+              Ecossistema iBHub
+            </div>
+            <h2 className="max-w-5xl font-serif text-[2rem] font-bold uppercase leading-[1.02] tracking-wide text-white drop-shadow-2xl md:text-[2.75rem] lg:text-[3.25rem]">
+              O iBHub <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#D1A859] to-[#F1D574]">conecta</span> todo o ecossistema<br className="hidden md:block" />
+              {' '}do mercado de vinhos em um só lugar.
           </h2>
-          
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-8 md:gap-4 divide-x-0 md:divide-x divide-yellow-500/30">
+            <p className="mt-2 max-w-3xl text-base leading-relaxed text-zinc-200 md:text-lg">
+              Pessoas, empresas, conteúdo, inteligência e negócios trabalhando juntos<br className="hidden md:block" />
+              {' '}para um mercado de vinhos mais conectado, eficiente e cheio de oportunidades.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-5 md:gap-0 md:divide-x md:divide-[#D1A859]/55">
             {[
               { icon: <Users />, title: "PESSOAS", desc: "Conecte-se com profissionais e especialistas do setor." },
               { icon: <Store />, title: "EMPRESAS", desc: "Encontre fornecedores, parceiros e clientes." },
@@ -403,15 +414,19 @@ export default function Registration() {
               { icon: <Database />, title: "INTELIGÊNCIA", desc: "Use dados e IA para decisões mais seguras." },
               { icon: <Briefcase />, title: "NEGÓCIOS", desc: "Descubra e gere oportunidades reais." }
             ].map((col, i) => (
-              <div key={i} className="flex flex-col items-center text-center px-4">
-                <div className="w-16 h-16 rounded-full border border-yellow-500 flex items-center justify-center text-yellow-500 mb-6 shadow-[0_0_20px_rgba(234,179,8,.12)]">
-                  {React.cloneElement(col.icon as any, { className: "w-8 h-8" })}
+              <div key={i} className="flex flex-col items-center rounded-xl border border-[#D1A859]/25 bg-black/45 px-5 py-5 text-center backdrop-blur-sm md:rounded-none md:border-0 md:bg-transparent md:px-5 md:py-1 md:backdrop-blur-none">
+                <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full border border-[#E3B95E] text-[#F1C869] shadow-[0_0_18px_rgba(227,185,94,.24)]">
+                  {React.cloneElement(col.icon as any, { className: "w-6 h-6" })}
                 </div>
-                <h3 className="font-black text-lg mb-2">{col.title}</h3>
-                <p className="text-sm text-zinc-300 leading-relaxed">{col.desc}</p>
+                <h3 className="mb-1 font-black text-base tracking-wide text-white">{col.title}</h3>
+                <p className="text-sm leading-relaxed text-zinc-200">{col.desc}</p>
               </div>
             ))}
           </div>
+
+          <p className="mt-8 text-center text-[10px] font-bold uppercase tracking-[0.3em] text-[#D1A859] md:text-xs">
+            Mais conexões. <span className="mx-1 text-[#F1D574]">•</span> Mais conhecimento. <span className="mx-1 text-[#F1D574]">•</span> Mais negócios.
+          </p>
         </Container>
       </Section>
       {/* ================= IA DE MERCADO ================= */}
