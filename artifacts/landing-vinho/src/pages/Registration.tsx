@@ -460,30 +460,35 @@ export default function Registration() {
       </Section>
       {/* ================= IA DE MERCADO ================= */}
       <Section overflowVisible id="ia-de-mercado" className="bg-[#040608] pt-6 pb-0 md:pt-10 relative">
-        <img
-          src={`${BASE}bg-section-5-market-ai-new.png`}
-          alt=""
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 -top-[40px] bottom-0 h-[calc(100%+40px)] w-full object-cover object-center xl:object-contain"
+        <div
+          className="pointer-events-none absolute inset-x-0 -top-[40px] bottom-0"
           style={{
             WebkitMaskImage: "linear-gradient(to bottom, transparent 0, black 40px)",
             maskImage: "linear-gradient(to bottom, transparent 0, black 40px)",
           }}
-        />
-        <div
-          className="absolute inset-0 md:hidden"
-          style={{
-            backgroundImage: "linear-gradient(to bottom,rgba(3,5,6,.68),rgba(3,5,6,.52) 55%,rgba(3,5,6,.38))",
-          }}
           aria-hidden="true"
-        />
-        <div
-          className="absolute inset-0 hidden md:block"
-          style={{
-            backgroundImage: "linear-gradient(90deg,rgba(3,5,6,.94),rgba(3,5,6,.78) 47%,rgba(3,5,6,.28))",
-          }}
-          aria-hidden="true"
-        />
+        >
+          <img
+            src={`${BASE}bg-section-5-market-ai-new.png`}
+            alt=""
+            aria-hidden="true"
+            className="absolute inset-0 h-full w-full object-cover object-center xl:object-contain"
+          />
+          <div
+            className="absolute inset-0 md:hidden"
+            style={{
+              backgroundImage: "linear-gradient(to bottom,rgba(3,5,6,.68),rgba(3,5,6,.52) 55%,rgba(3,5,6,.38))",
+            }}
+            aria-hidden="true"
+          />
+          <div
+            className="absolute inset-0 hidden md:block"
+            style={{
+              backgroundImage: "linear-gradient(90deg,rgba(3,5,6,.94),rgba(3,5,6,.78) 47%,rgba(3,5,6,.28))",
+            }}
+            aria-hidden="true"
+          />
+        </div>
         <Container className="relative z-10">
           <div className="grid md:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)] items-center">
             {/* Left Content */}
