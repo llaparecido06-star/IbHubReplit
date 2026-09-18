@@ -589,14 +589,14 @@ export default function Registration() {
         <Container className="relative z-10">
           <div className="mb-3 flex items-center justify-center gap-4">
             <span className="h-px w-12 bg-[#D1A859]" aria-hidden="true" />
-            <p className="text-center text-[0.68rem] font-bold uppercase tracking-[.34em] text-[#D1A859] md:text-xs">Para quem é este lançamento</p>
+            <p className="text-center text-[0.78rem] font-bold uppercase leading-relaxed tracking-[.3em] text-[#D1A859] md:text-xs md:tracking-[.34em]">Para quem é este lançamento</p>
             <span className="h-px w-12 bg-[#D1A859]" aria-hidden="true" />
           </div>
-          <h2 className="mb-3 text-center font-serif text-3xl font-bold leading-[1.05] text-zinc-100 md:text-[2.65rem]">
+          <h2 className="mb-3 text-center font-serif text-[2.15rem] font-bold leading-[1.05] text-zinc-100 md:text-[2.65rem]">
             Se você faz parte do mercado de vinhos,<br/>
             <span className="text-[#D1A859]">este lançamento é para você.</span>
           </h2>
-          <p className="mx-auto mb-7 max-w-3xl text-center text-sm leading-relaxed text-zinc-300 md:text-base">O IBHub foi criado para conectar toda a cadeia do vinho e oferecer inteligência de mercado para cada perfil, do produtor ao consumidor final.</p>
+          <p className="mx-auto mb-7 max-w-3xl text-center text-base leading-relaxed text-zinc-200">O IBHub foi criado para conectar toda a cadeia do vinho e oferecer inteligência de mercado para cada perfil, do produtor ao consumidor final.</p>
           
           <div className="grid grid-cols-1 gap-3 text-center sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6">
             {[
@@ -611,8 +611,8 @@ export default function Registration() {
                 <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-[#D1A859]/75 text-[#D1A859] shadow-[0_0_15px_rgba(209,168,89,.12)] transition-all duration-300 group-hover:bg-[#D1A859] group-hover:text-black">
                   {React.cloneElement(item.icon as any, { className: "w-6 h-6" })}
                 </div>
-                <span className="px-1 text-sm font-bold uppercase leading-tight text-white">{item.label}</span>
-                <p className="mt-3 text-xs leading-relaxed text-zinc-300">{item.desc}</p>
+                <span className="px-1 text-base font-bold uppercase leading-tight text-white lg:text-sm">{item.label}</span>
+                <p className="mt-3 text-[0.95rem] leading-relaxed text-zinc-200 lg:text-xs">{item.desc}</p>
               </div>
             ))}
           </div>
