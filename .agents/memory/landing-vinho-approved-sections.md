@@ -3,8 +3,8 @@ name: Landing de vinho — seções aprovadas
 description: Registra quais seções da landing foram aprovadas e não podem mais receber ajustes visuais.
 ---
 
-As seções 1, 2 e 3 da landing do evento de vinho estão aprovadas e fechadas. Novos ajustes visuais devem começar na seção 4 ou em seções posteriores, salvo se o usuário pedir explicitamente para reabrir uma seção aprovada.
+As seções 1, 2, 3 e 4 da landing do evento de vinho estão aprovadas e fechadas. Novos ajustes visuais devem começar na seção 5 ou em seções posteriores, salvo se o usuário pedir explicitamente para reabrir uma seção aprovada.
 
-**Why:** o usuário confirmou as três primeiras seções como concluídas antes de iniciar o trabalho na seção 4.
+**Why:** o usuário confirmou as quatro primeiras seções como concluídas antes de iniciar o trabalho na seção 5.
 
-**How to apply:** ao editar a landing, limite diffs ao comentário da seção em andamento. Revise o diff antes de concluir para garantir que nenhum formatter ou refactor atingiu as seções 1, 2 e 3.
+**How to apply:** ao editar a landing, limite diffs ao comentário da seção em andamento. Revise o diff antes de concluir para garantir que nenhum formatter ou refactor atingiu as seções 1, 2, 3 e 4.
