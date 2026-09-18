@@ -259,7 +259,8 @@ export default function Registration() {
             <span className="hidden md:block h-px flex-1 bg-gradient-to-r from-transparent to-[#D1A859]" />
             <div className="text-center max-w-3xl">
               <h3 className="font-serif text-2xl md:text-4xl font-bold uppercase leading-tight">
-                E se tudo isso estivesse conectado em um único lugar?
+                E se tudo isso estivesse conectado em{" "}
+                <span className="text-[#D1A859]">um único lugar?</span>
               </h3>
               <p className="mt-2 text-sm md:text-base font-semibold text-zinc-300">
                 É isso que vamos apresentar no dia 16 de outubro.
