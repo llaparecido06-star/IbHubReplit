@@ -307,26 +307,26 @@ export default function Registration() {
           <div className="flex flex-col min-[900px]:flex-row items-start justify-between gap-12 min-[900px]:gap-6">
             
             {/* Left Col */}
-            <div className="min-[900px]:w-[36%] flex flex-col items-start">
+            <div className="min-[900px]:w-[36%] flex flex-col items-center text-center min-[900px]:items-start min-[900px]:text-left">
               <p className="mb-4 text-sm md:text-base font-bold uppercase tracking-[0.3em] text-[#D1A859]">Por trás de tudo,</p>
-              <div className="mb-7 h-px w-20 bg-[#D1A859]" aria-hidden="true" />
-              <h2 className="font-serif md:text-[2.35rem] lg:text-[2.5rem] font-bold uppercase tracking-wide mb-0 text-zinc-100 drop-shadow-2xl text-[35px]">
-                 <span className="md:whitespace-nowrap">Uma inteligência</span><br className="hidden md:block" /> que o mercado<br />
+              <div className="mx-auto min-[900px]:mx-0 mb-7 h-px w-20 bg-[#D1A859]" aria-hidden="true" />
+              <h2 className="font-serif text-[28px] sm:text-[2rem] md:text-[2.35rem] lg:text-[2.5rem] font-bold uppercase tracking-wide leading-[1.02] mb-0 text-zinc-100 drop-shadow-2xl">
+                 <span className="md:whitespace-nowrap">Uma inteligência</span><br /> que o mercado<br />
                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#D1A859] to-[#F1D574]">já confia.</span>
               </h2>
               
-              <div className="flex items-center gap-6 mb-4">
+              <div className="flex items-center justify-center min-[900px]:justify-start gap-6 mb-4">
                 <img src={`${BASE}idealbi-logo2-transparent.png`} alt="IDEAL.BI" className="h-16 md:h-20 opacity-100 drop-shadow-lg" />
                 <span className="text-zinc-500 font-light text-xl">✕</span>
                 <img src={`${BASE}ibhub-logo-white-transparent.png`} alt="IBHub" className="h-6 md:h-8 opacity-100 drop-shadow-lg" />
               </div>
               
-              <div className="pl-5 border-l-2 border-[#D1A859]/40 max-w-lg">
+              <div className="max-w-lg border-t border-[#D1A859]/40 pt-4 text-center min-[900px]:border-t-0 min-[900px]:border-l-2 min-[900px]:pt-0 min-[900px]:pl-5 min-[900px]:text-left">
                 <p className="text-sm md:text-base text-zinc-300 leading-[1.7] drop-shadow-md">
                   A experiência e a inteligência de mercado da IDEAL.BI agora se conecta a um novo ecossistema criado para aproximar pessoas, empresas, dados e oportunidades.
                 </p>
               </div>
-              <p className="mt-6 text-xs md:text-sm font-bold uppercase tracking-[0.1em] leading-relaxed text-[#FFD86A] drop-shadow-[0_0_12px_rgba(255,216,106,0.65)] md:whitespace-nowrap">
+              <p className="mt-6 text-center min-[900px]:text-left text-xs md:text-sm font-bold uppercase tracking-[0.1em] leading-relaxed text-[#FFD86A] drop-shadow-[0_0_12px_rgba(255,216,106,0.65)] md:whitespace-nowrap">
                 Dados reais. Pessoas reais. Oportunidades reais.
               </p>
             </div>
