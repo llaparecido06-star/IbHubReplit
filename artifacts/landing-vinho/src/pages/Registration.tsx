@@ -307,7 +307,7 @@ export default function Registration() {
           <div className="flex flex-col min-[900px]:flex-row items-start justify-between gap-12 min-[900px]:gap-6">
             
             {/* Left Col */}
-            <div className="min-[900px]:w-[38%] flex flex-col items-start">
+            <div className="min-[900px]:w-[36%] flex flex-col items-start">
               <p className="mb-4 text-sm md:text-base font-bold uppercase tracking-[0.3em] text-[#D1A859]">Por trás de tudo,</p>
               <div className="mb-7 h-px w-20 bg-[#D1A859]" aria-hidden="true" />
               <h2 className="font-serif md:text-[2.35rem] lg:text-[2.5rem] font-bold uppercase tracking-wide mb-4 text-zinc-100 drop-shadow-2xl text-[35px]">
@@ -329,26 +329,26 @@ export default function Registration() {
             </div>
             
             {/* Right Col Grid */}
-            <div className="min-[900px]:w-[62%] min-[900px]:self-center grid grid-cols-1 sm:grid-cols-4 gap-3 mt-4 min-[900px]:mt-0 w-full">
-              <div className="bg-[#05070A]/70 backdrop-blur-md border border-[#D1A859]/20 rounded-2xl p-4 lg:p-5 transition-all duration-500 hover:-translate-y-1 hover:bg-[#05070A]/90 hover:border-[#D1A859]/50 hover:shadow-[0_10px_40px_rgba(209,168,89,0.15)] group">
-                <Globe className="w-8 h-8 text-[#D1A859] mb-5 opacity-90 group-hover:scale-110 transition-transform duration-500" strokeWidth={1.5} />
+            <div className="min-[900px]:w-[64%] min-[900px]:self-center grid grid-cols-1 sm:grid-cols-4 gap-3 mt-4 min-[900px]:mt-0 w-full">
+              <div className="min-h-[210px] bg-[linear-gradient(145deg,rgba(25,21,13,0.92),rgba(5,7,10,0.9))] backdrop-blur-md border border-[#D1A859]/45 rounded-2xl p-5 lg:p-6 shadow-[0_12px_36px_rgba(209,168,89,0.14)] transition-all duration-500 hover:-translate-y-1 hover:border-[#E8C56F]/75 hover:shadow-[0_14px_44px_rgba(209,168,89,0.28)] group">
+                <Globe className="w-8 h-8 text-[#E2B85F] mb-5 drop-shadow-[0_0_10px_rgba(226,184,95,0.35)] group-hover:scale-110 transition-transform duration-500" strokeWidth={1.7} />
                 <div className="font-sans font-black text-2xl mb-2 text-white tracking-tight">63 PAÍSES</div>
-                <div className="text-xs text-zinc-400 leading-relaxed font-medium">que representam 93% da importação global de vinhos</div>
+                <div className="text-xs text-zinc-300 leading-relaxed font-medium">que representam 93% da importação global de vinhos</div>
               </div>
               
-              <div className="bg-[#05070A]/70 backdrop-blur-md border border-[#D1A859]/20 rounded-2xl p-4 lg:p-5 transition-all duration-500 hover:-translate-y-1 hover:bg-[#05070A]/90 hover:border-[#D1A859]/50 hover:shadow-[0_10px_40px_rgba(209,168,89,0.15)] group">
-                <BarChart3 className="w-8 h-8 text-[#D1A859] mb-5 opacity-90 group-hover:scale-110 transition-transform duration-500" strokeWidth={1.5} />
+              <div className="min-h-[210px] bg-[linear-gradient(145deg,rgba(25,21,13,0.92),rgba(5,7,10,0.9))] backdrop-blur-md border border-[#D1A859]/45 rounded-2xl p-5 lg:p-6 shadow-[0_12px_36px_rgba(209,168,89,0.14)] transition-all duration-500 hover:-translate-y-1 hover:border-[#E8C56F]/75 hover:shadow-[0_14px_44px_rgba(209,168,89,0.28)] group">
+                <BarChart3 className="w-8 h-8 text-[#E2B85F] mb-5 drop-shadow-[0_0_10px_rgba(226,184,95,0.35)] group-hover:scale-110 transition-transform duration-500" strokeWidth={1.7} />
                 <div className="font-sans font-black text-2xl mb-2 text-white tracking-tight">+10 ANOS</div>
-                <div className="text-xs text-zinc-400 leading-relaxed font-medium">de construção de inteligência e dados de mercado</div>
+                <div className="text-xs text-zinc-300 leading-relaxed font-medium">de construção de inteligência e dados de mercado</div>
               </div>
               
-              <div className="bg-[#05070A]/70 backdrop-blur-md border border-[#D1A859]/20 rounded-2xl p-4 lg:p-5 transition-all duration-500 hover:-translate-y-1 hover:bg-[#05070A]/90 hover:border-[#D1A859]/50 hover:shadow-[0_10px_40px_rgba(209,168,89,0.15)] group">
-                <Database className="w-8 h-8 text-[#D1A859] mb-5 opacity-90 group-hover:scale-110 transition-transform duration-500" strokeWidth={1.5} />
+              <div className="min-h-[210px] bg-[linear-gradient(145deg,rgba(25,21,13,0.92),rgba(5,7,10,0.9))] backdrop-blur-md border border-[#D1A859]/45 rounded-2xl p-5 lg:p-6 shadow-[0_12px_36px_rgba(209,168,89,0.14)] transition-all duration-500 hover:-translate-y-1 hover:border-[#E8C56F]/75 hover:shadow-[0_14px_44px_rgba(209,168,89,0.28)] group">
+                <Database className="w-8 h-8 text-[#E2B85F] mb-5 drop-shadow-[0_0_10px_rgba(226,184,95,0.35)] group-hover:scale-110 transition-transform duration-500" strokeWidth={1.7} />
                 <div className="font-sans font-black text-2xl mb-2 text-white tracking-tight">MILHÕES</div>
-                <div className="text-xs text-zinc-400 leading-relaxed font-medium">de registros e transações monitorados continuamente</div>
+                <div className="text-xs text-zinc-300 leading-relaxed font-medium">de registros e transações monitorados continuamente</div>
               </div>
 
-              <div className="bg-[#05070A]/70 backdrop-blur-md border border-[#D1A859]/20 rounded-2xl p-4 lg:p-5 flex flex-col justify-center transition-all duration-500 hover:-translate-y-1 hover:bg-[#05070A]/90 hover:border-[#D1A859]/50 hover:shadow-[0_10px_40px_rgba(209,168,89,0.15)] group">
+              <div className="min-h-[210px] bg-[linear-gradient(145deg,rgba(25,21,13,0.92),rgba(5,7,10,0.9))] backdrop-blur-md border border-[#D1A859]/45 rounded-2xl p-5 lg:p-6 flex flex-col justify-center shadow-[0_12px_36px_rgba(209,168,89,0.14)] transition-all duration-500 hover:-translate-y-1 hover:border-[#E8C56F]/75 hover:shadow-[0_14px_44px_rgba(209,168,89,0.28)] group">
                 <ul className="space-y-4">
                   {['Mais dados', 'Mais conexões', 'Mais oportunidades', 'Uma nova experiência'].map((item, i) => (
                     <li key={i} className="flex items-center gap-3 text-[13px] font-semibold text-zinc-200 group-hover:text-white transition-colors duration-300">
