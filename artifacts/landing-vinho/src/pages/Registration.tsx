@@ -624,45 +624,47 @@ export default function Registration() {
           </div>
         </Container>
       </Section>
+      <div
+        className="relative bg-[#040608]"
+        style={{
+          backgroundImage: `url(${BASE}bg-sections-8-9-vineyard.png)`,
+          backgroundSize: "cover",
+          backgroundPosition: "center",
+        }}
+      >
+        <div className="absolute inset-0 bg-gradient-to-b from-black/68 via-black/82 to-black/95" aria-hidden="true" />
       {/* ================= PARCEIROS ================= */}
-      <Section className="bg-[#faf9f6] border-b border-black/5 py-12 md:py-8">
+      <Section className="relative z-10 border-b border-white/10 py-12 text-white md:py-8">
         <Container>
           <div className="flex flex-col lg:flex-row items-center justify-between gap-8 lg:gap-16">
-            <div className="flex flex-col sm:flex-row items-center gap-6 border-b lg:border-b-0 lg:border-r border-black/10 pb-8 lg:pb-0 lg:pr-16 w-full lg:w-auto justify-center text-center sm:text-left">
-              <img src={`${BASE}idealbi-logo2-transparent.png`} alt="IDEAL.BI" className="h-10 opacity-90 invert" />
-              <p className="text-xs font-semibold text-zinc-600 leading-snug sm:border-l border-black/20 sm:pl-4 sm:py-1 max-w-[200px]">
+            <div className="flex flex-col sm:flex-row items-center gap-6 border-b lg:border-b-0 lg:border-r border-white/15 pb-8 lg:pb-0 lg:pr-16 w-full lg:w-auto justify-center text-center sm:text-left">
+              <img src={`${BASE}idealbi-logo2-transparent.png`} alt="IDEAL.BI" className="h-10 opacity-90" />
+              <p className="text-xs font-semibold text-zinc-300 leading-snug sm:border-l border-white/20 sm:pl-4 sm:py-1 max-w-[200px]">
                 Referência em inteligência de mercado para o setor
               </p>
             </div>
             
             <div className="text-center flex-1">
-              <p className="font-black text-xl mb-1 text-black">"Do dado à decisão."</p>
-              <p className="text-sm text-zinc-600">Agora levamos essa inteligência para um ecossistema completo de conexões e oportunidades.</p>
+              <p className="font-black text-xl mb-1 text-white">"Do dado à decisão."</p>
+              <p className="text-sm text-zinc-300">Agora levamos essa inteligência para um ecossistema completo de conexões e oportunidades.</p>
             </div>
             
-            <div className="flex flex-col items-center border-t lg:border-t-0 lg:border-l border-black/10 pt-8 lg:pt-0 lg:pl-16 w-full lg:w-auto">
-              <p className="text-xs font-bold text-zinc-500 uppercase tracking-wider mb-4">Apoiadores e parceiros</p>
-              <div className="flex items-center gap-8 opacity-80 grayscale hover:grayscale-0 transition-all">
-                <span className="font-black text-xl tracking-tighter text-blue-900">KDS</span>
+            <div className="flex flex-col items-center border-t lg:border-t-0 lg:border-l border-white/15 pt-8 lg:pt-0 lg:pl-16 w-full lg:w-auto">
+              <p className="text-xs font-bold text-[#D1A859] uppercase tracking-wider mb-4">Apoiadores e parceiros</p>
+              <div className="flex items-center gap-8 text-[#D1A859] opacity-90">
+                <span className="font-black text-xl tracking-tighter">KDS</span>
                 <div className="flex flex-col items-center leading-none">
-                  <Wine className="mb-1 h-6 w-6 text-blue-800" />
-                  <span className="text-[10px] font-bold text-blue-800">ProWine</span>
+                  <Wine className="mb-1 h-6 w-6" />
+                  <span className="text-[10px] font-bold">ProWine</span>
                 </div>
-                <div className="w-12 h-12 rounded-full border-2 border-red-900 flex items-center justify-center text-red-900 font-bold text-[10px]">ABS</div>
+                <div className="w-12 h-12 rounded-full border-2 border-[#D1A859] flex items-center justify-center font-bold text-[10px]">ABS</div>
               </div>
             </div>
           </div>
         </Container>
       </Section>
       {/* ================= FOOTER CTA FORM ================= */}
-      <Section id="inscricao" className="relative pb-10 min-h-[600px] flex items-center" style={{
-        backgroundImage: `linear-gradient(to bottom, rgba(5,7,10,0.8), rgba(5,7,10,1)), url(${BASE}bg-footer.jpg)`,
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-      }}>
-        {/* The top gradient fade */}
-        <div className="absolute top-0 left-0 right-0 h-32 bg-gradient-to-b from-[#faf9f6] to-transparent"></div>
-        
+      <Section id="inscricao" className="relative z-10 flex min-h-[600px] items-center pb-10">
         <Container className="relative z-10 pt-20">
           <div className="grid lg:grid-cols-2 gap-16 items-center">
             
@@ -789,6 +791,7 @@ export default function Registration() {
           </div>
         </Container>
       </Section>
+      </div>
       {/* ================= TRUE FOOTER ================= */}
       <footer className="bg-black border-t border-white/5 py-8">
         <Container>
