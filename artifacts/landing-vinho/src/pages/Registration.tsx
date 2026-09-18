@@ -284,61 +284,86 @@ export default function Registration() {
       </Section>
 
       {/* ================= IDEAL.BI X IBHUB BANNER ================= */}
-      <Section className="bg-[#0a0d14] border-b border-white/5 py-16 md:py-20 relative">
-        <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-yellow-500/50 to-transparent"></div>
-        <Container>
-          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-10">
+      <Section id="inteligencia-idealbi" className="pt-5 pb-20 md:pt-7 md:pb-28 relative flex items-center min-h-[600px] border-y border-white/5" style={{
+        backgroundImage: `url(${BASE}bg-idealbi-ibhub-globe.png)`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center right',
+      }}>
+        <div 
+          className="absolute inset-0 hidden xl:block" 
+          style={{
+            backgroundImage: "linear-gradient(to right, rgba(5,7,10,1) 0%, rgba(5,7,10,0.95) 30%, rgba(5,7,10,0.6) 60%, rgba(5,7,10,0) 100%)"
+          }} 
+        />
+        <div 
+          className="absolute inset-0 hidden md:block xl:hidden" 
+          style={{
+            backgroundImage: "linear-gradient(to bottom, rgba(5,7,10,0.98) 0%, rgba(5,7,10,0.85) 40%, rgba(5,7,10,0.7) 70%, rgba(5,7,10,0.95) 100%)"
+          }} 
+        />
+        <div 
+          className="absolute inset-0 md:hidden" 
+          style={{
+            backgroundImage: "linear-gradient(to bottom, rgba(5,7,10,0.98) 0%, rgba(5,7,10,0.9) 40%, rgba(5,7,10,0.7) 70%, rgba(5,7,10,0.95) 100%)"
+          }} 
+        />
+        
+        <Container className="relative z-10 w-full">
+          <div className="flex flex-col xl:flex-row items-start justify-between gap-12 xl:gap-8">
+            
             {/* Left Col */}
-            <div className="md:w-1/3">
-              <p className="mb-3 text-xs uppercase tracking-[.3em] text-yellow-500">Por trás de tudo,</p>
-              <h2 className="font-serif text-3xl md:text-4xl font-bold uppercase tracking-wide leading-[1.05] mb-6 text-zinc-100">
-                 Uma inteligência que o mercado <span className="text-yellow-500">já confia.</span>
+            <div className="xl:w-[45%] flex flex-col items-start">
+              <p className="mb-4 text-[11px] md:text-xs font-bold uppercase tracking-[0.3em] text-[#D1A859]">Por trás de tudo,</p>
+              <h2 className="font-serif text-[2.2rem] md:text-[3rem] font-bold uppercase tracking-wide leading-[1.05] mb-8 text-zinc-100 drop-shadow-2xl">
+                 Uma inteligência<br className="hidden md:block" /> que o mercado<br />
+                 <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#D1A859] to-[#F1D574]">já confia.</span>
               </h2>
               
-              <div className="flex items-center gap-6 mb-6">
-                <img src={`${BASE}idealbi-logo2-transparent.png`} alt="IDEAL.BI" className="h-10 opacity-90" />
-                
-                <span className="text-zinc-600 font-light text-2xl">✕</span>
-                
-                <img src={`${BASE}ibhub-logo-white-transparent.png`} alt="IBHub" className="h-8 opacity-90" />
+              <div className="flex items-center gap-6 mb-8">
+                <img src={`${BASE}idealbi-logo2-transparent.png`} alt="IDEAL.BI" className="h-8 md:h-10 opacity-100 drop-shadow-lg" />
+                <span className="text-zinc-500 font-light text-xl">✕</span>
+                <img src={`${BASE}ibhub-logo-white-transparent.png`} alt="IBHub" className="h-6 md:h-8 opacity-100 drop-shadow-lg" />
               </div>
               
-              <p className="text-sm text-zinc-400 leading-relaxed border-l-2 border-yellow-500/30 pl-4">
-                A experiência e a inteligência de mercado da IDEAL.BI agora se conecta a um novo ecossistema criado para aproximar pessoas, empresas, dados e oportunidades.
-              </p>
+              <div className="pl-5 border-l-2 border-[#D1A859]/40 max-w-lg">
+                <p className="text-sm md:text-base text-zinc-300 leading-[1.7] drop-shadow-md">
+                  A experiência e a inteligência de mercado da IDEAL.BI agora se conecta a um novo ecossistema criado para aproximar pessoas, empresas, dados e oportunidades.
+                </p>
+              </div>
             </div>
             
             {/* Right Col Grid */}
-            <div className="md:w-2/3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="bg-white/5 border border-white/10 rounded-xl p-5 hover:border-yellow-500/30 transition-colors">
-                <Globe className="w-8 h-8 text-yellow-500 mb-4" />
-                <div className="font-black text-2xl mb-1">63 PAÍSES</div>
-                <div className="text-xs text-zinc-400 leading-relaxed">que representam 93% da importação global de vinhos</div>
+            <div className="xl:w-[55%] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-4 xl:mt-0 w-full">
+              <div className="bg-[#05070A]/70 backdrop-blur-md border border-[#D1A859]/20 rounded-2xl p-6 transition-all duration-500 hover:-translate-y-1 hover:bg-[#05070A]/90 hover:border-[#D1A859]/50 hover:shadow-[0_10px_40px_rgba(209,168,89,0.15)] group">
+                <Globe className="w-8 h-8 text-[#D1A859] mb-5 opacity-90 group-hover:scale-110 transition-transform duration-500" strokeWidth={1.5} />
+                <div className="font-sans font-black text-2xl mb-2 text-white tracking-tight">63 PAÍSES</div>
+                <div className="text-xs text-zinc-400 leading-relaxed font-medium">que representam 93% da importação global de vinhos</div>
               </div>
               
-              <div className="bg-white/5 border border-white/10 rounded-xl p-5 hover:border-yellow-500/30 transition-colors">
-                <BarChart3 className="w-8 h-8 text-yellow-500 mb-4" />
-                <div className="font-black text-2xl mb-1">+10 ANOS</div>
-                <div className="text-xs text-zinc-400 leading-relaxed">de construção de inteligência e dados de mercado</div>
+              <div className="bg-[#05070A]/70 backdrop-blur-md border border-[#D1A859]/20 rounded-2xl p-6 transition-all duration-500 hover:-translate-y-1 hover:bg-[#05070A]/90 hover:border-[#D1A859]/50 hover:shadow-[0_10px_40px_rgba(209,168,89,0.15)] group">
+                <BarChart3 className="w-8 h-8 text-[#D1A859] mb-5 opacity-90 group-hover:scale-110 transition-transform duration-500" strokeWidth={1.5} />
+                <div className="font-sans font-black text-2xl mb-2 text-white tracking-tight">+10 ANOS</div>
+                <div className="text-xs text-zinc-400 leading-relaxed font-medium">de construção de inteligência e dados de mercado</div>
               </div>
               
-              <div className="bg-white/5 border border-white/10 rounded-xl p-5 hover:border-yellow-500/30 transition-colors">
-                <Database className="w-8 h-8 text-yellow-500 mb-4" />
-                <div className="font-black text-2xl mb-1">MILHÕES</div>
-                <div className="text-xs text-zinc-400 leading-relaxed">de registros e transações monitorados continuamente</div>
+              <div className="bg-[#05070A]/70 backdrop-blur-md border border-[#D1A859]/20 rounded-2xl p-6 transition-all duration-500 hover:-translate-y-1 hover:bg-[#05070A]/90 hover:border-[#D1A859]/50 hover:shadow-[0_10px_40px_rgba(209,168,89,0.15)] group">
+                <Database className="w-8 h-8 text-[#D1A859] mb-5 opacity-90 group-hover:scale-110 transition-transform duration-500" strokeWidth={1.5} />
+                <div className="font-sans font-black text-2xl mb-2 text-white tracking-tight">MILHÕES</div>
+                <div className="text-xs text-zinc-400 leading-relaxed font-medium">de registros e transações monitorados continuamente</div>
               </div>
 
-              <div className="bg-yellow-500/5 border border-yellow-500/20 rounded-xl p-5 flex flex-col justify-center">
-                <ul className="space-y-3">
+              <div className="bg-[#05070A]/70 backdrop-blur-md border border-[#D1A859]/20 rounded-2xl p-6 flex flex-col justify-center transition-all duration-500 hover:-translate-y-1 hover:bg-[#05070A]/90 hover:border-[#D1A859]/50 hover:shadow-[0_10px_40px_rgba(209,168,89,0.15)] group">
+                <ul className="space-y-4">
                   {['Mais dados', 'Mais conexões', 'Mais oportunidades', 'Uma nova experiência'].map((item, i) => (
-                    <li key={i} className="flex items-center gap-2 text-sm font-semibold text-zinc-200">
-                      <CheckCircle2 className="w-4 h-4 text-yellow-500 shrink-0" />
+                    <li key={i} className="flex items-center gap-3 text-[13px] font-semibold text-zinc-200 group-hover:text-white transition-colors duration-300">
+                      <CheckCircle2 className="w-4 h-4 text-[#D1A859] shrink-0" strokeWidth={2.5} />
                       {item}
                     </li>
                   ))}
                 </ul>
               </div>
             </div>
+            
           </div>
         </Container>
       </Section>
