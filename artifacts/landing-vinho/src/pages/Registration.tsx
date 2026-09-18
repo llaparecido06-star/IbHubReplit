@@ -179,7 +179,7 @@ export default function Registration() {
         />
         <Container className="relative z-10">
           <div className="max-w-3xl mb-10 md:mb-14">
-            <p className="mb-4 text-xs font-bold uppercase tracking-[.32em] text-[#D1A859]">Por que este evento é essencial para você?</p>
+            <p className="mb-4 text-sm md:text-base font-bold uppercase tracking-[.24em] text-[#D1A859]">Por que este evento é essencial para você?</p>
             <div className="mb-7 h-px w-20 bg-[#D1A859]" aria-hidden="true" />
             <h2 className="font-serif text-4xl md:text-5xl lg:text-6xl font-bold uppercase leading-[0.95] tracking-tight">
               O mercado está em
