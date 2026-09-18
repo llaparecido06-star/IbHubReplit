@@ -20,7 +20,12 @@ import OpenAI from "openai";
 import { PROVIDER_TIMEOUTS_MS } from "../lib/providerTimeouts.js";
 import { createMarketAiEmbeddings } from "../lib/marketAiEmbeddings.js";
 import { requireAdminPermission, resolveUserIdOptional as resolveUserId } from "../lib/planCheck.js";
-import { applyPlanChangeToAllCredits, getOrCreateIaCredits, consumeIaCredit } from "../lib/creditUtils.js";
+import {
+  applyPlanChangeToAllCredits,
+  getOrCreateIaCredits,
+  consumeIaCredit,
+  findCommittedMarketAiTurn,
+} from "../lib/creditUtils.js";
 import {
   buildMarketAiPaidTurnReceipt,
   createMarketAiExecutionPlan,
@@ -95,6 +100,7 @@ import {
   resumeBrasilImportsNamedBusinessConfirmation,
   repairBrasilImportsRegionAndDocEvolutionIntent,
   inferBrasilImportsSingleGeographyMetricIntent,
+  inferMarketAiAggregateMetricIntent,
   inferBrasilImportsNcmRankingIntent,
   inferBrasilImportsCountryOfOriginRankingIntent,
   formatIntentConfirmation,
@@ -5723,6 +5729,7 @@ export function buildExactTradeTotalsRpcParams(
     p_ano_fim: args.ano_fim ?? (args.ano ?? period.anoMax ?? null),
     p_mes_min: args.mes ?? period.mesMin ?? null,
     p_mes_max: args.mes_fim ?? args.mes ?? period.mesMax ?? null,
+    ...(args.rolling_months != null ? { p_rolling_months: args.rolling_months } : {}),
     p_filters: filters,
     // Only Brasil Importação has a session-level product selector in its
     // ranking RPC. Keep the aggregate scope identical to the ranking scope.
@@ -5733,42 +5740,63 @@ export function buildExactTradeTotalsRpcParams(
   };
 }
 
-async function queryExactSinglePublicAggregate(
+async function queryExactSinglePublicAggregateTotals(
   tableName: string,
   intent: ValidatedRankingIntent,
   filtros: SessionFiltros,
-): Promise<string> {
-  if (!canDisplayAbsoluteMetricsForScope(intent.dimension, intent.filters)) {
-    return confidentialAbsoluteMetricsMsg();
+): Promise<{ row?: { total_fob?: unknown; total_cx9l?: unknown }; error?: string }> {
+  const publicAggregateScope = tableName === "EXP_ARGENTINA"
+    ? intent.dimension === "tipo"
+      && intent.filters.every(filter => canDisplayAbsoluteMetricsForDimension(filter.dim))
+    : canDisplayAbsoluteMetricsForScope(intent.dimension, intent.filters);
+  if (!publicAggregateScope) {
+    return { error: confidentialAbsoluteMetricsMsg() };
   }
-
+  const coverage = tableName === "EXP_ARGENTINA"
+    ? await getBaseCoverage(tableName).catch(() => null)
+    : null;
+  const latestYear = coverage?.anoMax ?? new Date().getFullYear();
+  const latestMonth = coverage?.ultimoMes ?? 12;
+  const exactArgs = {
+    ...buildExactAggregatePeriodArgs(intent, {
+    anoMax: latestYear,
+    ultimoMes: latestMonth,
+    }),
+    preco_min_usd: intent.preco_min_usd,
+    preco_max_usd: intent.preco_max_usd,
+  };
   const { data, error } = await supabaseAdmin.rpc(
     "market_ai_exact_trade_totals",
     buildExactTradeTotalsRpcParams(
       tableName,
-      {
-        ano: intent.ano,
-        mes: intent.mes,
-        mes_fim: intent.mes_fim,
-        preco_min_usd: intent.preco_min_usd,
-        preco_max_usd: intent.preco_max_usd,
-      },
+      exactArgs,
       filtros,
       intent.filters,
     ),
   );
-  if (error) return exactTotalsUnavailableMsg(error);
-
+  if (error) return { error: exactTotalsUnavailableMsg(error) };
   const row = ((data as any[] | null) ?? [])[0] as
     | { total_fob?: unknown; total_cx9l?: unknown }
     | undefined;
   const fob = Number(row?.total_fob);
   const volume = Number(row?.total_cx9l);
   if (!Number.isFinite(fob) || !Number.isFinite(volume)) {
-    return exactTotalsUnavailableMsg("A agregação não retornou os totais esperados.");
+    return { error: exactTotalsUnavailableMsg("A agregação não retornou os totais esperados.") };
   }
-  if (fob === 0 && volume === 0) return emptyResultMsg();
+  return { row };
+}
 
+async function queryExactSinglePublicAggregate(
+  tableName: string,
+  intent: ValidatedRankingIntent,
+  filtros: SessionFiltros,
+): Promise<string> {
+  const result = await queryExactSinglePublicAggregateTotals(tableName, intent, filtros);
+  if (result.error) return result.error;
+  const row = result.row ?? {};
+  const fob = Number(row.total_fob);
+  const volume = Number(row.total_cx9l);
+  if (fob === 0 && volume === 0) return emptyResultMsg();
   const metric = intent.metric ?? (intent.rank_by === "volume" ? "volume" : "value");
   const lines = [
     metric === "value" || metric === "both"
@@ -5785,6 +5813,29 @@ async function queryExactSinglePublicAggregate(
       : null,
   ].filter((line): line is string => Boolean(line));
   return lines.join("\n");
+}
+
+export function buildExactAggregatePeriodArgs(
+  intent: Pick<ValidatedRankingIntent, "ano" | "ano_fim" | "mes" | "mes_fim" | "rolling_months" | "ytd">,
+  coverage: { anoMax?: number | null; ultimoMes?: number | null },
+): Record<string, unknown> {
+  const latestYear = coverage.anoMax ?? new Date().getFullYear();
+  const latestMonth = coverage.ultimoMes ?? 12;
+  const rollingMonths = intent.rolling_months;
+  const rollingStart = rollingMonths
+    ? (() => {
+      const end = latestYear * 12 + latestMonth;
+      const start = end - rollingMonths + 1;
+      return { year: Math.floor((start - 1) / 12), month: ((start - 1) % 12) + 1 };
+    })()
+    : null;
+  return {
+    ano: intent.ano ?? (rollingStart ? rollingStart.year : intent.ytd ? latestYear : undefined),
+    ano_fim: intent.ano_fim ?? (rollingStart ? latestYear : intent.ytd ? latestYear : undefined),
+    mes: intent.mes ?? (rollingStart ? rollingStart.month : intent.ytd ? 1 : undefined),
+    mes_fim: intent.mes_fim ?? (rollingStart ? latestMonth : intent.ytd ? latestMonth : undefined),
+    rolling_months: rollingMonths,
+  };
 }
 
 async function queryExactSinglePublicShare(
@@ -9173,11 +9224,13 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     const userId = await resolveUserId(req);
     if (!userId) { res.status(401).json({ error: "Não autorizado" }); return; }
 
-    const { session_id, question: submittedQuestion, lang, geography_choice } = req.body as {
+    const { session_id, question: submittedQuestion, lang, geography_choice, turn_id, plan_hash } = req.body as {
       session_id?: string;
       question:    string;
       lang?:       string;
       geography_choice?: "regiao" | "doc";
+      turn_id?: string;
+      plan_hash?: string;
     };
     let question = String(submittedQuestion ?? "").trim();
     let persistedQuestion = question;
@@ -10101,6 +10154,28 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       res.json({ answer: msg, suggestions: [], session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
       return;
     }
+    if (tableName === "EXP_ARGENTINA") {
+      const earlyAggregateIntent = inferMarketAiAggregateMetricIntent(question, tableName);
+      if (
+        earlyAggregateIntent?.single_value
+        && !canDisplayAbsoluteMetricsForScope(
+          earlyAggregateIntent.dimension ?? "",
+          earlyAggregateIntent.filters ?? [],
+        )
+      ) {
+        const msg = confidentialAbsoluteMetricsMsg();
+        finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+        await saveMessages(finalSessionId, persistedQuestion, msg);
+        res.json({
+          answer: msg,
+          suggestions: [],
+          session_id: finalSessionId,
+          credits_remaining: credits.credits_remaining,
+          credits_total: credits.credits_total,
+        });
+        return;
+      }
+    }
     if (extractRequestedUsdPriceRange(question) && !getTradePriceInfo(tableName)) {
       const msg = `Não encontrei dados para ${filtros.produtos?.join(", ") ?? "os produtos selecionados"} em ${filtros.pais} (${filtros.direcao}) no período escolhido. Tente um período maior ou um produto diferente.`;
       finalSessionId = await upsertSession(finalSessionId, userId, filtros);
@@ -10128,6 +10203,39 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
 
     const confirmationAction = getMarketIntentConfirmationAction(persistedQuestion);
     const pendingConfirmation = await loadPendingMarketIntentConfirmation(session_id, userId, tableName);
+    const headerTurnId = req.header("x-market-ai-turn-id");
+    const headerPlanHash = req.header("x-market-ai-plan-hash");
+    const requestedTurnId = typeof turn_id === "string" && /^[0-9a-f-]{36}$/i.test(turn_id)
+      ? turn_id
+      : typeof headerTurnId === "string" && /^[0-9a-f-]{36}$/i.test(headerTurnId)
+        ? headerTurnId
+      : null;
+    const requestedPlanHash = typeof plan_hash === "string" && /^[a-f0-9]{64}$/i.test(plan_hash)
+      ? plan_hash
+      : typeof headerPlanHash === "string" && /^[a-f0-9]{64}$/i.test(headerPlanHash)
+        ? headerPlanHash
+      : pendingConfirmation?.plan_hash ?? null;
+    if (session_id && requestedTurnId && requestedPlanHash) {
+      const committed = await findCommittedMarketAiTurn({
+        userId,
+        sessionId: session_id,
+        turnId: requestedTurnId,
+        planHash: requestedPlanHash,
+      });
+      if (committed) {
+        res.json({
+          answer: committed.answer,
+          suggestions: extractSuggestions(committed.answer, tableName),
+          session_id,
+          credits_remaining: committed.credits_remaining,
+          credits_total: committed.credits_total,
+          replayed: true,
+          turn_id: committed.turn_id,
+          plan_hash: committed.plan_hash,
+        });
+        return;
+      }
+    }
     let pendingProgressiveIntent = await loadPendingProgressiveMarketIntent(session_id, userId, tableName);
     const startsFreshProgressiveIntent = /\b(?:nova consulta|nova pesquisa|come[cç](?:ar|e) do zero|reiniciar pesquisa|new query|start over)\b/i
       .test(persistedQuestion);
@@ -10212,6 +10320,31 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       // A free-form reply replaces the pending plan and is interpreted as the
       // user's correction, inheriting the last unexecuted validated plan.
       pendingIntentForRevision = pendingConfirmation.intent;
+    }
+
+    // A confirmation can be delivered twice while the first request is still
+    // finishing. Look up the durable turn before any model, source or tool
+    // call; the database identity is stronger than the in-memory pending flag.
+    if (confirmedMarketIntent && session_id && confirmedTurnId && confirmedPlanHash) {
+      const committed = await findCommittedMarketAiTurn({
+        userId,
+        sessionId: session_id,
+        turnId: confirmedTurnId,
+        planHash: confirmedPlanHash,
+      });
+      if (committed) {
+        res.json({
+          answer: committed.answer,
+          suggestions: extractSuggestions(committed.answer, tableName),
+          session_id,
+          credits_remaining: committed.credits_remaining,
+          credits_total: committed.credits_total,
+          replayed: true,
+          turn_id: committed.turn_id,
+          plan_hash: committed.plan_hash,
+        });
+        return;
+      }
     }
 
     if (tableName === "market_brasil_imports" && isBrasilImportsMarginQuestion(question)) {
@@ -10299,6 +10432,34 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         const hasExplicitBrasilImportsEvolutionScope = tableName === "market_brasil_imports"
           && isBrasilImportsPublicAggregateEvolutionQuestion(question)
           && brasilImportsQuestionCatalog.matches.length > 0;
+        const aggregateMetricIntent = inferMarketAiAggregateMetricIntent(
+          question,
+          tableName,
+          previousIntent,
+        );
+        // Confidential actor/company constraints must short-circuit before
+        // catalog discovery or any ranking/data RPC. Keep this as a server
+        // decision attached to the inferred aggregate intent; downstream
+        // interpretation must not be allowed to reinterpret it as a ranking.
+        const confidentialAggregateIntent = tableName === "EXP_ARGENTINA"
+          && Boolean(aggregateMetricIntent)
+          && !canDisplayAbsoluteMetricsForScope(
+            aggregateMetricIntent!.dimension,
+            aggregateMetricIntent!.filters,
+          );
+        if (confidentialAggregateIntent) {
+          const msg = confidentialAbsoluteMetricsMsg();
+          finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+          await saveMessages(finalSessionId, persistedQuestion, msg);
+          res.json({
+            answer: msg,
+            suggestions: [],
+            session_id: finalSessionId,
+            credits_remaining: credits.credits_remaining,
+            credits_total: credits.credits_total,
+          });
+          return;
+        }
         const namedBusinessAnalysisIntent = tableName === "market_brasil_imports"
           ? inferBrasilImportsNamedImporterActivityIntent(question)
             ?? inferBrasilImportsNamedBusinessAnalysisIntent(question)
@@ -10317,6 +10478,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           && !countryMetricIntent
           && !completeCountryAnalysisIntent
           && !multipleTemporalRankingIntent
+          && !aggregateMetricIntent
           && !hasExplicitBrasilImportsEvolutionScope
           && shouldInheritValidatedScopeForTemporalQuery(
           { action: "other", filters: [] },
@@ -10331,7 +10493,11 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         const knownWineGeographyIntent = tableName === "market_brasil_imports"
           ? inferBrasilImportsWineRegionRankingIntent(question)
           : null;
-        if (marketWideAveragePriceEvolutionIntent) {
+        if (aggregateMetricIntent) {
+          // Exact totals own this turn. In particular, never let the model
+          // turn "valor e volume de espumantes" into a ranking of NCMs.
+          rawIntent = aggregateMetricIntent;
+        } else if (marketWideAveragePriceEvolutionIntent) {
           // This question has a closed, server-owned source-row calculation
           // below. Do not let the ranking interpreter invent a dimension/filter
           // pair and reject the request as circular before that calculation.
@@ -10369,6 +10535,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           const deterministicBrasilImportsIntent = tableName === "market_brasil_imports"
             && !pendingProgressiveIntent
             ? completeCountryAnalysisIntent
+              ?? aggregateMetricIntent
               ?? inferBrasilImportsCompositeBrandAnalysisIntent(question)
               ?? inferBrasilImportsEmptyResultRetryIntent(
                 question,
@@ -10831,6 +10998,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             execution: pendingTemporalPlan?.manifest
               ?? buildValidatedIntentExecutionManifest(validatedRankingIntent, tableName, question),
           });
+          const pendingTurnId = randomUUID();
           await savePendingMarketIntentConfirmation(finalSessionId, userId, {
             kind: "market_intent_confirmation",
             question,
@@ -10838,7 +11006,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             intent: pendingTemporalPlan?.effectiveIntent ?? validatedRankingIntent,
             plan_version: pendingPlan.version,
             plan_hash: pendingPlan.plan_hash,
-            turn_id: randomUUID(),
+            turn_id: pendingTurnId,
             created_at: new Date().toISOString(),
             ...(pendingTemporalPlan ? { execution: pendingTemporalPlan.manifest } : {}),
           });
@@ -10850,6 +11018,8 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             credits_remaining: credits.credits_remaining,
             credits_total: credits.credits_total,
             pending_confirmation: true,
+            turn_id: pendingTurnId,
+            plan_hash: pendingPlan.plan_hash,
           });
           return;
         }
@@ -11093,6 +11263,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       && Boolean(exactIntent)
       && (
         isBrasilImportsPublicAggregateEvolutionQuestion(question)
+        || Boolean(inferMarketAiAggregateMetricIntent(question, tableName, previousValidatedIntent)?.comparison_years?.length)
         || isConfidentialBusinessRankingEvolution
       );
     const isBrasilImportsAveragePriceSeries = tableName === "market_brasil_imports"
@@ -11477,29 +11648,61 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       let toolResult: string;
       if (exactIntent.comparison_years?.length) {
         receiptExecutedYears = [...exactIntent.comparison_years];
-        const yearDimensionResults = await Promise.all(
-          exactIntent.comparison_years.flatMap(year => exactToolArgs.map(async exactArgs => {
-            const dimension = String(exactArgs.dimension);
-            const result = await dispatchTool(
-              "get_filtered_data",
-              {
-                ...exactArgs,
-                ano: year,
-                ano_inicio: undefined,
-                ano_fim: undefined,
-              },
-              tableName,
-              filtros,
-              question,
-            );
-            return { year, dimension, result };
-          })),
-        );
-        exactResultBlocks = yearDimensionResults.map(
-          item => `## ${item.year} — ${item.dimension}\n${item.result}`,
-        );
-        toolResult = exactResultBlocks.join("\n\n");
-        groundedToolResults.push(...yearDimensionResults.map(item => item.result));
+        if (singlePublicAggregate) {
+          const exactYearResults = await Promise.all(exactIntent.comparison_years.map(async year => {
+            const yearIntent = {
+              ...exactIntent,
+              ano: year,
+              ano_inicio: undefined,
+              ano_fim: undefined,
+              comparison_years: undefined,
+              rolling_months: undefined,
+              ytd: undefined,
+            } as ValidatedRankingIntent;
+            const result = await queryExactSinglePublicAggregateTotals(tableName, yearIntent, filtros);
+            return { year, result };
+          }));
+          const previous = exactYearResults[0]?.result.row;
+          const current = exactYearResults[exactYearResults.length - 1]?.result.row;
+          const growth = previous && current
+            ? formatMarketEvolutionGrowthLine(
+              previous,
+              current,
+              `${exactYearResults[0].year} → ${exactYearResults[exactYearResults.length - 1].year}`,
+            )
+            : null;
+          exactResultBlocks = exactYearResults.map(({ year, result }) => {
+            if (result.error) return `## ${year}\n${result.error}`;
+            const fob = Number(result.row?.total_fob);
+            const volume = Number(result.row?.total_cx9l);
+            const lines = [
+              `## ${year}`,
+              exactIntent.metric === "volume" ? null : `• Valor FOB total: US$ ${formatCompactAbsolute(fob)}`,
+              exactIntent.metric === "value" ? null : `• Volume total: ${formatCompactAbsolute(volume)} C9L`,
+            ].filter((line): line is string => Boolean(line));
+            return lines.join("\n");
+          });
+          if (growth) exactResultBlocks.push(growth);
+          toolResult = exactResultBlocks.join("\n\n");
+          groundedToolResults.push(...exactResultBlocks);
+        } else {
+          const yearDimensionResults = await Promise.all(
+            exactIntent.comparison_years.flatMap(year => exactToolArgs.map(async exactArgs => {
+              const dimension = String(exactArgs.dimension);
+              const result = await dispatchTool(
+                "get_filtered_data",
+                { ...exactArgs, ano: year, ano_inicio: undefined, ano_fim: undefined },
+                tableName, filtros, question,
+              );
+              return { year, dimension, result };
+            })),
+          );
+          exactResultBlocks = yearDimensionResults.map(
+            item => `## ${item.year} — ${item.dimension}\n${item.result}`,
+          );
+          toolResult = exactResultBlocks.join("\n\n");
+          groundedToolResults.push(...yearDimensionResults.map(item => item.result));
+        }
         executedMarketBlocks.push(
           ...buildValidatedIntentExecutionManifest(exactIntent, tableName, question).required_blocks,
         );
@@ -11789,7 +11992,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       standardTurn.receipt.post_ok = false;
     }
     if (standardTurn.receipt.charged) {
-      const { ok: creditConsumed, credits_remaining, credits_total } = await consumeIaCredit(
+      const { ok: creditConsumed, credits_remaining, credits_total, replayed_answer } = await consumeIaCredit(
         userId,
         finalSessionId,
         paidTurnQuestion,
@@ -11805,7 +12008,29 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         res.status(402).json({ error: "Sem créditos IA", credits_remaining: 0 });
         return;
       }
-      res.json({ answer: aiAnswer, suggestions: preparedResponse.suggestions, session_id: finalSessionId, credits_remaining, credits_total });
+      if (replayed_answer != null) {
+        res.json({
+          answer: replayed_answer,
+          suggestions: extractSuggestions(replayed_answer, tableName),
+          session_id: finalSessionId,
+          credits_remaining,
+          credits_total,
+          replayed: true,
+          turn_id: standardTurn.receipt.turn_id,
+          plan_hash: standardTurn.plan.plan_hash,
+        });
+        return;
+      }
+      res.json({
+        answer: aiAnswer,
+        suggestions: preparedResponse.suggestions,
+        session_id: finalSessionId,
+        credits_remaining,
+        credits_total,
+        turn_id: standardTurn.receipt.turn_id,
+        plan_hash: standardTurn.plan.plan_hash,
+        replayed: false,
+      });
     } else {
       await saveMessages(finalSessionId, paidTurnQuestion, aiAnswer);
       await appendSessionValidationReceipt(finalSessionId, userId, standardTurn.receipt);
@@ -12203,11 +12428,17 @@ router.get("/market-ai/admin/sessions/:id", async (req: Request, res: Response):
         .maybeSingle(),
       supabaseAdmin
         .from("ai_credit_usage_log")
-        .select("credits_used")
+        .select("credits_used, paid_turn_id")
         .eq("session_id", req.params.id)
         .eq("credit_type", "market_ia"),
     ]);
     if (messagesResult.error) throw messagesResult.error;
+    const paidTurnsResult = await supabaseAdmin
+      .from("market_ai_paid_turns")
+      .select("turn_id, user_id, session_id, plan_hash, execution_plan, receipt, answer_content, created_at")
+      .eq("session_id", req.params.id)
+      .order("created_at", { ascending: true });
+    if (paidTurnsResult.error) throw paidTurnsResult.error;
 
     const ownerProfile = ownerProfileResult.data as any;
     const currentCredits = creditsResult.data as any;
@@ -12238,6 +12469,11 @@ router.get("/market-ai/admin/sessions/:id", async (req: Request, res: Response):
         ? receipt.reasons.filter((reason: unknown): reason is string => typeof reason === "string")
         : [],
     }));
+    const paidTurns = ((paidTurnsResult.data ?? []) as any[]).map(turn => ({
+        ...turn,
+        usage_linked: usageRows?.some(row => row.paid_turn_id === turn.turn_id) === true,
+      }));
+    const unlinkedUsage = (usageRows ?? []).filter(row => !row.paid_turn_id);
 
     res.json({
       session: {
@@ -12251,6 +12487,11 @@ router.get("/market-ai/admin/sessions/:id", async (req: Request, res: Response):
         credits_total: currentCredits?.credits_total ?? null,
       },
       messages: processedMessages,
+      paid_turns: paidTurns,
+      credit_usage: {
+        linked: (usageRows ?? []).filter(row => Boolean(row.paid_turn_id)),
+        unlinked_legacy: unlinkedUsage,
+      },
       pending_geography_clarification: (() => {
         const pending = parsePendingBrasilImportsGeographyClarification((session as any).filtros);
         return pending

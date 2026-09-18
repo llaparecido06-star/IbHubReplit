@@ -551,6 +551,58 @@ export function buildMarketAiUsageLogRow(userId: string, sessionId: string): {
   };
 }
 
+export interface MarketAiCommittedTurn {
+  turn_id: string;
+  user_id: string;
+  session_id: string;
+  plan_hash: string;
+  answer: string;
+  credits_remaining: number;
+  credits_total: number;
+  execution_plan: MarketAiExecutionPlan;
+  receipt: MarketAiPaidTurnReceipt;
+  created_at: string;
+}
+
+/**
+ * Looks up an already committed paid turn without touching any data source.
+ * The database function validates all four ownership/identity dimensions; a
+ * missing row is intentionally represented as null so older deployments can
+ * continue through the compatibility path until v184 is applied.
+ */
+export async function findCommittedMarketAiTurn(input: {
+  userId: string;
+  sessionId: string;
+  turnId: string;
+  planHash: string;
+}): Promise<MarketAiCommittedTurn | null> {
+  const { data, error } = await supabaseAdmin.rpc("find_market_ai_paid_turn_v1" as any, {
+    p_user_id: input.userId,
+    p_session_id: input.sessionId,
+    p_turn_id: input.turnId,
+    p_plan_hash: input.planHash,
+  });
+  if (error) {
+    if (/does not exist|could not find the function|42883/i.test(error.message ?? "")) return null;
+    throw new Error(`Failed to look up committed Market AI turn: ${error.message}`);
+  }
+  if (!data || typeof data !== "object") return null;
+  const row = data as Record<string, unknown>;
+  if (typeof row.answer_content !== "string") return null;
+  return {
+    turn_id: String(row.turn_id),
+    user_id: String(row.user_id),
+    session_id: String(row.session_id),
+    plan_hash: String(row.plan_hash),
+    answer: row.answer_content,
+    credits_remaining: Number(row.credits_remaining ?? 0),
+    credits_total: Number(row.credits_total ?? 0),
+    execution_plan: row.execution_plan as MarketAiExecutionPlan,
+    receipt: row.receipt as MarketAiPaidTurnReceipt,
+    created_at: String(row.created_at ?? ""),
+  };
+}
+
 export async function consumeIaCredit(
   userId: string,
   sessionId: string,
@@ -562,6 +614,7 @@ export async function consumeIaCredit(
   ok: boolean;
   credits_remaining: number;
   credits_total: number;
+  replayed_answer?: string;
 }> {
   const usageRow = buildMarketAiUsageLogRow(userId, sessionId);
   if (
@@ -579,30 +632,41 @@ export async function consumeIaCredit(
     throw new Error("Market AI credit consumption requires an approved matching receipt");
   }
   const current = await getOrCreateIaCredits(userId);
-  if (current.credits_remaining <= 0) {
-    return { ok: false, credits_remaining: 0, credits_total: current.credits_total };
-  }
 
   // The validated RPC decrements, records usage/messages, appends the approved
   // receipt and persists the immutable execution plan in one transaction.
-  const { data: atomicRemaining, error: atomicError } = await supabaseAdmin
-    .rpc("commit_market_ai_paid_turn_v3" as any, {
+  const rpcArgs = {
       p_user_id: userId,
       p_session_id: sessionId,
       p_user_content: userContent,
       p_assistant_content: assistantContent,
       p_execution_plan: executionPlan,
       p_receipt: receipt,
-    });
+  };
+  let { data: atomicRemaining, error: atomicError } = await supabaseAdmin
+    .rpc("commit_market_ai_paid_turn_v4" as any, rpcArgs);
+  if (atomicError && /does not exist|could not find the function|42883/i.test(atomicError.message ?? "")) {
+    ({ data: atomicRemaining, error: atomicError } = await supabaseAdmin
+      .rpc("commit_market_ai_paid_turn_v3" as any, rpcArgs));
+  }
 
-  if (!atomicError && typeof atomicRemaining === "number") {
-    if (atomicRemaining < 0) {
+  if (!atomicError && (typeof atomicRemaining === "number" || (atomicRemaining && typeof atomicRemaining === "object"))) {
+    const atomic = atomicRemaining as number | Record<string, unknown>;
+    const remaining = typeof atomic === "number"
+      ? atomic
+      : Number(atomic.credits_remaining ?? -1);
+    if (remaining < 0) {
       return { ok: false, credits_remaining: 0, credits_total: current.credits_total };
     }
     return {
       ok: true,
-      credits_remaining: atomicRemaining,
+      credits_remaining: remaining,
       credits_total: current.credits_total,
+      ...(typeof atomic !== "number"
+        && atomic.replayed === true
+        && typeof atomic.answer_content === "string"
+        ? { replayed_answer: atomic.answer_content }
+        : {}),
     };
   }
   throw atomicError ?? new Error("commit_market_ai_paid_turn_v3 returned an invalid result");

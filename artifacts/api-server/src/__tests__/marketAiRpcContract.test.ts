@@ -12,6 +12,9 @@ import {
   buildBrasilImportsFilteredRpcParams,
   buildDedicatedTimeSeriesRpcParams,
   buildExactTradeTotalsRpcParams,
+  buildExactAggregatePeriodArgs,
+  canDisplayAbsoluteMetricsForScope,
+  formatMarketEvolutionGrowthLine,
 } from "../routes/marketAi.js";
 
 const dedicatedSql = readFileSync(
@@ -32,7 +35,7 @@ const globalNormalizationSql = readFileSync(
 );
 const globalSql = `${globalBaseSql}\n${globalNormalizationSql}`;
 const exactTotalsSql = readFileSync(
-  new URL("../../../../supabase/migrations/v164_market_ai_exact_totals.sql", import.meta.url),
+  new URL("../../../../supabase/migrations/v186_market_ai_exact_totals_rolling.sql", import.meta.url),
   "utf8",
 );
 const geoCatalogSql = readFileSync(
@@ -201,6 +204,19 @@ describe("filtered RPC executable-dimension contract", () => {
     expect(exactTotalsSql).toContain("EXP_CHILE");
     expect(exactTotalsSql).toContain("IMP_MEXICO");
     expect(exactTotalsSql).not.toContain("avg_price_c9l");
+    expect(exactTotalsSql).toContain("p_rolling_months int DEFAULT NULL");
+    expect(exactTotalsSql).toMatch(/EXP_ARGENTINA[\s\S]*'_mkt_mes'[\s\S]*'Data'/);
+  });
+
+  it("keeps v164 historical and deploys rolling support only in v186", () => {
+    const historical = readFileSync(
+      new URL("../../../../supabase/migrations/v164_market_ai_exact_totals.sql", import.meta.url),
+      "utf8",
+    );
+    expect(historical).not.toContain("p_rolling_months");
+    expect(exactTotalsSql).toContain("p_rolling_months int DEFAULT NULL");
+    expect(exactTotalsSql).toContain("REVOKE ALL ON FUNCTION %s FROM anon");
+    expect(exactTotalsSql).toContain("REVOKE ALL ON FUNCTION %s FROM authenticated");
   });
 
   it("sends an exact-total RPC the same closed scope as a ranking period", () => {
@@ -229,6 +245,38 @@ describe("filtered RPC executable-dimension contract", () => {
       p_preco_max_usd: 70,
       p_direcao: null,
     });
+  });
+
+  it("materializes Argentina YTD and rolling periods against source coverage", () => {
+    expect(buildExactAggregatePeriodArgs(
+      { ytd: true },
+      { anoMax: 2025, ultimoMes: 6 },
+    )).toMatchObject({
+      ano: 2025,
+      ano_fim: 2025,
+      mes: 1,
+      mes_fim: 6,
+    });
+    expect(buildExactAggregatePeriodArgs(
+      { rolling_months: 12 },
+      { anoMax: 2025, ultimoMes: 6 },
+    )).toMatchObject({
+      ano: 2024,
+      ano_fim: 2025,
+      mes: 7,
+      mes_fim: 6,
+      rolling_months: 12,
+    });
+  });
+
+  it("blocks confidential Argentina actors before the exact-total RPC", () => {
+    expect(canDisplayAbsoluteMetricsForScope("tipo", [{ dim: "exportador" }])).toBe(false);
+    expect(canDisplayAbsoluteMetricsForScope("tipo", [{ dim: "marca" }])).toBe(false);
+    expect(formatMarketEvolutionGrowthLine(
+      { total_fob: 100, total_cx9l: 10 },
+      { total_fob: 120, total_cx9l: 8 },
+      "2024 → 2025",
+    )).toContain("valor FOB +20.0%");
   });
 
   it("preserves Global direction, category, price, and period in exact totals", () => {

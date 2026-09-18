@@ -50,6 +50,8 @@ export interface RawMarketQueryIntent {
   comparison_years?: number[];
   /** Rolling period explicitly requested in the current turn. */
   rolling_months?: number;
+  /** Server-owned year-to-date period anchored to source coverage. */
+  ytd?: boolean;
   /** Essential slots still needed before this intent can be validated and confirmed. */
   missing_fields?: Array<"analysis_type" | "dimension" | "period" | "metric" | "geography">;
 }
@@ -190,6 +192,7 @@ export interface ValidatedRankingIntent {
   comparison_years?: number[];
   /** Rolling period anchored to the latest available source month. */
   rolling_months?: number;
+  ytd?: boolean;
   /** Server-owned Global importer-country union used for regional scopes. */
   country_scope?: string[];
   /** User-facing label for the server-owned regional scope. */
@@ -4052,6 +4055,94 @@ export function inferBrasilImportsSingleGeographyMetricIntent(
   };
 }
 
+/**
+ * A request for a market total is not a request to rank the dimension that
+ * happens to carry the filter.  Keep a public dimension on the validated
+ * intent (the validator is intentionally ranking-shaped), but mark it as a
+ * single aggregate so the executor uses market_ai_exact_trade_totals.
+ */
+export function inferMarketAiAggregateMetricIntent(
+  question: string,
+  tableName: string,
+  previous: ValidatedRankingIntent | null = null,
+): RawMarketQueryIntent | null {
+  const normalized = question.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const years = [...new Set([...normalized.matchAll(/\b(20\d{2})\b/g)].map(match => Number(match[1])))].sort();
+  const asksValue = /\b(?:valor|fob|faturamento|tamanho)\b/.test(normalized);
+  const asksVolume = /\b(?:volume|quantidade|c9l|cx9l|tamanho)\b/.test(normalized);
+  const asksGrowth = /\b(?:crescimento|cresceu|crescer|evolu[cç][aã]o|varia[cç][aã]o|tend[eê]ncia|yoy)\b/.test(normalized);
+  const isRanking = /\b(?:ranking|top|principais?|maiores?|lideres?|por\s+(?:pais|produtor|marca|rotulo|distribuidor))\b/.test(normalized);
+  const asksArgentinaTemporal = tableName === "EXP_ARGENTINA"
+    && /\b(?:ytd|ano\s+ate\s+agora|ultimos?\s+12\s+meses)\b/.test(normalized);
+  if (isRanking || (!asksValue && !asksVolume && !asksGrowth && !asksArgentinaTemporal)) return null;
+
+  const filters: MarketIntentFilter[] = [];
+  const category = normalized.match(/\b(?:categoria|ncm)?\s*(?:de|do|da|dos|das)?\s*(espumantes?|champanhas?|vinhos?)\b/);
+  if (tableName === "market_brasil_imports" && category?.[1]) {
+    filters.push({
+      dim: "descricao_ncm",
+      val: /espum/.test(category[1]) ? "ESPUMANTES" : /champ/.test(category[1]) ? "CHAMPANHA" : "VINHOS",
+    });
+  }
+
+  const explicitYear = years.length === 1 ? years[0] : undefined;
+  const comparisonYears = years.length > 1 ? years : undefined;
+  const asksBrazilMarket = tableName === "market_brasil_imports"
+    && /\b(?:mercado\s+brasileiro|importa[cç][aã]o\s+do\s+brasil|importa[cç][aã]o\s+brasileira|tamanho\s+do\s+mercado)\b/.test(normalized);
+  const explicitActor = tableName === "EXP_ARGENTINA"
+    ? normalized.match(/\b(?:da|do|de)\s+([a-z][\p{L}\s&.'’-]{2,80}?)(?=\s+(?:ytd|nos?\s+ultimos?|ultimos?)\b|[?.!,;]|$)/iu)?.[1]?.trim()
+    : null;
+  if (explicitActor && !/^(?:argentina|brasil|mercado|importação|exportação)$/i.test(explicitActor)) {
+    filters.push({ dim: "exportador", val: explicitActor.toLocaleUpperCase("pt-BR") });
+  }
+
+  const isDirectAggregate = tableName === "market_brasil_imports"
+    && (
+      asksBrazilMarket
+      || filters.length > 0
+      || category != null
+      || (asksValue && asksVolume)
+      || (asksGrowth && years.length > 1)
+    );
+  if (!isDirectAggregate && !asksArgentinaTemporal) return null;
+
+  const metric: "value" | "volume" | "both" =
+    asksValue && asksVolume || asksGrowth || asksBrazilMarket ? "both"
+      : asksVolume ? "volume" : "value";
+  // `tipo` is a public whole-market scope in dedicated export bases.  The
+  // actor remains a filter when explicitly named; it must never become the
+  // ranked dimension of an aggregate request.
+  const dimension = tableName === "EXP_ARGENTINA" ? "tipo" : "descricao_ncm";
+  const rollingMonths = asksArgentinaTemporal && /\b(?:últimos?|ultimos?)\s+12\s+meses\b/.test(normalized)
+    ? 12
+    : undefined;
+  const ytd = asksArgentinaTemporal && /\bytd\b|\bano\s+ate\s+agora\b/.test(normalized);
+  return {
+    action: "ranking",
+    dimension,
+    dimensions: [dimension],
+    filters,
+    rank_by: metric === "volume" ? "volume" : "value",
+    rank_metrics: metric === "both" ? ["value", "volume"] : [metric],
+    metric,
+    single_value: true,
+    top_n: 1,
+    ano: explicitYear,
+    ano_inicio: comparisonYears?.[0],
+    ano_fim: comparisonYears?.at(-1),
+    comparison_years: comparisonYears,
+    rolling_months: rollingMonths,
+    ytd,
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    clarification: null,
+    follow_up: Boolean(previous && !asksBrazilMarket && !comparisonYears && !explicitYear),
+    clear_filters: !previous || asksBrazilMarket || filters.length > 0,
+    clear_period: Boolean(explicitYear || comparisonYears || rollingMonths),
+  };
+}
+
 type BrasilImportsRelationshipDimension = "pais_origem" | "distribuidor" | "produtor" | "rotulo";
 
 function extractBrasilImportsRelationshipSubject(
@@ -5120,6 +5211,7 @@ export function validateMarketQueryIntent(
         ?.filter(year => Number.isInteger(year) && year >= 2000 && year <= 2100)
         .slice(0, 6),
       rolling_months: validInt(raw.rolling_months, 1, 120),
+      ytd: raw.ytd === true,
       country_scope: tableName === "market_global"
         && Array.isArray(raw.country_scope)
         && raw.country_scope.length > 0
@@ -5158,6 +5250,7 @@ export function buildValidatedToolArgs(intent: ValidatedRankingIntent, tableName
     preco_max_usd: intent.preco_max_usd,
     metric: intent.metric,
     rolling_months: intent.rolling_months,
+    ytd: intent.ytd,
     country_scope: intent.country_scope ? [...intent.country_scope] : undefined,
     country_scope_label: intent.country_scope_label,
   };

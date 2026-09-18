@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   credits: 3,
   calls: [] as Array<{ kind: string; name: string; args?: unknown }>,
   completions: 0,
+  committed: null as { turn_id: string; plan_hash: string; answer_content: string } | null,
 }));
 
 vi.mock("../lib/planCheck.js", () => ({
@@ -60,10 +61,67 @@ vi.mock("../lib/supabase.js", () => ({
     },
     rpc: async (name: string, args: unknown) => {
       state.calls.push({ kind: "rpc", name, args });
+      if (name === "commit_market_ai_paid_turn_v4") {
+        const payload = args as any;
+        const receipt = payload?.p_receipt ?? {};
+        if (state.committed && receipt.turn_id === state.committed.turn_id) {
+          if (receipt.plan_hash !== state.committed.plan_hash) {
+            return { data: null, error: { message: "turn_id was already used for another paid turn" } };
+          }
+          return {
+            data: {
+              replayed: true,
+              answer_content: state.committed.answer_content,
+              credits_remaining: state.credits,
+              credits_total: 3,
+              turn_id: state.committed.turn_id,
+              plan_hash: state.committed.plan_hash,
+            },
+            error: null,
+          };
+        }
+        state.credits -= 1;
+        delete state.filtros._pendingMarketIntentConfirmation;
+        state.committed = {
+          turn_id: receipt.turn_id,
+          plan_hash: receipt.plan_hash,
+          answer_content: payload.p_assistant_content,
+        };
+        return {
+          data: {
+            replayed: false,
+            answer_content: payload.p_assistant_content,
+            credits_remaining: state.credits,
+            credits_total: 3,
+            turn_id: receipt.turn_id,
+            plan_hash: receipt.plan_hash,
+          },
+          error: null,
+        };
+      }
       if (name === "commit_market_ai_paid_turn_v3") {
         state.credits -= 1;
         delete state.filtros._pendingMarketIntentConfirmation;
         return { data: state.credits, error: null };
+      }
+      if (name === "find_market_ai_paid_turn_v1") {
+        const payload = args as any;
+        if (!state.committed) return { data: null, error: null };
+        if (payload?.p_turn_id !== state.committed.turn_id || payload?.p_plan_hash !== state.committed.plan_hash) {
+          return { data: null, error: { message: "turn_id was already used for another paid turn" } };
+        }
+        return {
+          data: {
+            turn_id: state.committed.turn_id,
+            user_id: state.userId,
+            session_id: state.sessionId,
+            plan_hash: state.committed.plan_hash,
+            answer_content: state.committed.answer_content,
+            credits_remaining: state.credits,
+            credits_total: 3,
+          },
+          error: null,
+        };
       }
       if (name === "sync_paid_plan_ai_credits") {
         return { data: { credits_remaining: state.credits, credits_total: 3 }, error: null };
@@ -120,10 +178,10 @@ const surfaceSnapshot = () => ({
   ).length,
   dataRpcs: state.calls.filter(call =>
     call.kind === "rpc"
-      && !/^(?:sync_paid_plan_ai_credits|commit_market_ai_paid_turn_v3|market_ai_.*catalog)/.test(call.name),
+       && !/^(?:sync_paid_plan_ai_credits|commit_market_ai_paid_turn_v3|find_market_ai_paid_turn_v1|market_ai_.*catalog)/.test(call.name),
   ).length,
   commits: state.calls.filter(call =>
-    call.kind === "rpc" && call.name === "commit_market_ai_paid_turn_v3",
+    call.kind === "rpc" && /^commit_market_ai_paid_turn_v[34]$/.test(call.name),
   ).length,
   credits: state.credits,
 });
@@ -146,6 +204,7 @@ beforeEach(() => {
   state.credits = 3;
   state.calls.length = 0;
   state.completions = 0;
+  state.committed = null;
 });
 
 describe("Stage 4 HTTP Market AI contract", () => {
@@ -215,7 +274,7 @@ describe("Stage 4 HTTP Market AI contract", () => {
     ).length).toBeGreaterThan(0);
     expect(state.credits).toBe(2);
     const commits = state.calls.filter(call =>
-      call.kind === "rpc" && call.name === "commit_market_ai_paid_turn_v3",
+      call.kind === "rpc" && /^commit_market_ai_paid_turn_v[34]$/.test(call.name),
     );
     expect(commits).toHaveLength(1);
     expect((commits[0].args as any).p_receipt.confirmation_plan_hash).toBe(
@@ -235,15 +294,47 @@ describe("Stage 4 HTTP Market AI contract", () => {
       question: "Confirmar e consultar",
       lang: "pt",
       filtros: state.filtros,
+      turn_id: executed.body.turn_id,
+      plan_hash: executed.body.plan_hash,
     });
-    expect(replay.status).toBeGreaterThanOrEqual(400);
+    expect(replay.status).toBe(200);
+    expect(replay.body.replayed).toBe(true);
+    expect(replay.body.answer).toBe(executed.body.answer);
     expect(state.credits).toBe(2);
     expect(state.calls.filter(call =>
-      call.kind === "rpc" && call.name === "commit_market_ai_paid_turn_v3",
+      call.kind === "rpc" && /^commit_market_ai_paid_turn_v[34]$/.test(call.name),
     )).toHaveLength(1);
     expect(state.calls.filter(call =>
       call.kind === "rpc" && call.name === "market_brasil_imports_filtered",
     )).toHaveLength(toolCallsAfterExecution);
     expect(state.calls.length).toBeGreaterThanOrEqual(callsAfterExecution);
+  });
+
+  it("blocks named Argentina exporter totals before any data RPC", async () => {
+    state.filtros = {
+      pais: "Argentina",
+      direcao: "exportacao",
+      produtos: ["VINHOS"],
+    };
+
+    const response = await request.post("/market-ai/chat").send({
+      session_id: state.sessionId,
+      question: "Qual foi o valor e o volume da Bodega Norton nos últimos 12 meses?",
+      lang: "pt",
+      filtros: state.filtros,
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body.answer).toMatch(/Totais absolutos, valores e volumes.*confidenciais/i);
+    expect(state.completions).toBe(0);
+    expect(state.credits).toBe(3);
+    expect(state.calls.filter(call =>
+      call.kind === "rpc"
+      && [
+        "market_ai_exact_trade_totals",
+        "market_ai_filtered_exp_argentina",
+        "market_ai_aggregates_exp_argentina",
+      ].includes(call.name),
+    )).toHaveLength(0);
   });
 });

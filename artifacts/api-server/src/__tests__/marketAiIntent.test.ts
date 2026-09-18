@@ -31,6 +31,7 @@ import {
   resumeBrasilImportsImportExportClarification,
   resumeBrasilImportsNamedBusinessConfirmation,
   inferBrasilImportsSingleGeographyMetricIntent,
+  inferMarketAiAggregateMetricIntent,
   normalizeMarketProductSelection,
   inferBrasilImportsKnownLabelDistributorIntent,
   inferBrasilImportsLabelContainsRankingIntent,
@@ -205,6 +206,63 @@ describe("progressive market intent collection", () => {
     });
     expect(merged.rank_by).toBeUndefined();
     expect(merged.rank_metrics).toBeUndefined();
+  });
+});
+
+describe("aggregate metric intent routing", () => {
+  it.each([
+    ["Qual foi o valor e o volume de espumantes?", "ESPUMANTES"],
+    ["Qual foi o volume e o valor da importação do Brasil em 2025?", undefined],
+    ["qual o tamanho do mercado brasileiro em 2025?", undefined],
+  ] as const)("creates a single exact-total plan: %s", (question, category) => {
+    const intent = inferMarketAiAggregateMetricIntent(question, "market_brasil_imports");
+    expect(intent).toMatchObject({
+      action: "ranking",
+      dimension: "descricao_ncm",
+      single_value: true,
+      metric: "both",
+      top_n: 1,
+    });
+    expect(intent?.filters ?? []).toEqual(
+      category ? [{ dim: "descricao_ncm", val: category }] : [],
+    );
+    expect(intent?.ano).toBe(question.includes("2025") ? 2025 : undefined);
+  });
+
+  it("owns explicit comparison years for market-wide growth", () => {
+    expect(inferMarketAiAggregateMetricIntent(
+      "qual o crescimento 2025 x 2024?",
+      "market_brasil_imports",
+    )).toMatchObject({
+      dimension: "descricao_ncm",
+      filters: [],
+      single_value: true,
+      metric: "both",
+      ano_inicio: 2024,
+      ano_fim: 2025,
+      comparison_years: [2024, 2025],
+      clear_filters: true,
+    });
+  });
+
+  it("keeps Argentina temporal requests aggregate-only", () => {
+    expect(inferMarketAiAggregateMetricIntent(
+      "Qual foi a exportação da Argentina YTD?",
+      "EXP_ARGENTINA",
+    )).toMatchObject({
+      dimension: "tipo",
+      filters: [],
+      single_value: true,
+    });
+    expect(inferMarketAiAggregateMetricIntent(
+      "Qual foi a exportação da Bodega X nos últimos 12 meses?",
+      "EXP_ARGENTINA",
+    )).toMatchObject({
+      dimension: "tipo",
+      filters: [{ dim: "exportador", val: "BODEGA X" }],
+      single_value: true,
+      rolling_months: 12,
+    });
   });
 });
 
