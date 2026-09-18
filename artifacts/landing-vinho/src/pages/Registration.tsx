@@ -533,7 +533,7 @@ export default function Registration() {
               <span className="h-px w-12 bg-[#D1A859]" aria-hidden="true" />
             </div>
             <h2 className="mb-2 font-serif text-[2rem] font-bold uppercase leading-none tracking-wide text-white md:text-[3.1rem]">
-              O que você vai <span className="text-yellow-500">conquistar</span> com o IBHub
+              O que você vai <span className="text-[#D1A859]">conquistar</span> com o IBHub
             </h2>
             <p className="mx-auto max-w-2xl text-sm leading-relaxed text-zinc-300 md:text-base">
               Uma nova perspectiva para tomar melhores decisões, identificar oportunidades reais e se posicionar à frente no mercado de vinhos.
