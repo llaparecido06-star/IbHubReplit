@@ -74,7 +74,7 @@ router.post("/event-registrations", async (req, res) => {
   }
 });
 
-function buildConfirmationEmail(rawName: string): string {
+export function buildConfirmationEmail(rawName: string): string {
   const name = escapeHtml(rawName);
   const eventUrl = "https://www.ibhub.com.br/ofuturodomercado";
   const heroUrl = `${eventUrl}/confirmation-email-hero.png`;
