@@ -56,7 +56,7 @@ export default function Confirmation() {
 
         <div className="flex items-center gap-4 mb-6">
           <div className="h-px bg-[#D1A859]/40 w-12 md:w-24"></div>
-          <span className="text-[#D1A859] text-[10px] md:text-[11px] font-semibold tracking-[0.25em] uppercase text-center">
+          <span className="text-center text-xs font-semibold uppercase tracking-[0.2em] text-[#D1A859] md:text-[11px] md:tracking-[0.25em]">
             O futuro do mercado de vinhos
           </span>
           <div className="h-px bg-[#D1A859]/40 w-12 md:w-24"></div>
@@ -72,7 +72,7 @@ export default function Confirmation() {
           <img
             src={`${BASE}ibhub-logo-white-transparent.png`}
             alt="IBHub"
-            className="h-5 w-auto opacity-95 md:h-6"
+            className="h-8 w-auto opacity-100 md:h-6 md:opacity-95"
           />
           <span aria-hidden="true">.</span>
         </p>
@@ -81,17 +81,17 @@ export default function Confirmation() {
         <div className="flex w-full max-w-4xl flex-col items-center justify-center gap-5 border-b border-white/10 pb-9 md:flex-row md:gap-16 md:pb-10">
           <div className="flex items-center gap-3">
             <CalendarDays className="w-5 h-5 text-[#D1A859]" strokeWidth={1.5} />
-            <span className="text-xs md:text-sm font-semibold tracking-[0.1em] uppercase">16 de Outubro de 2026</span>
+            <span className="text-sm font-semibold uppercase tracking-[0.08em] md:tracking-[0.1em]">16 de Outubro de 2026</span>
           </div>
           <div className="hidden md:block w-px h-6 bg-white/10"></div>
           <div className="flex items-center gap-3">
             <Monitor className="w-5 h-5 text-[#D1A859]" strokeWidth={1.5} />
-            <span className="text-xs md:text-sm font-semibold tracking-[0.1em] uppercase">Online</span>
+            <span className="text-sm font-semibold uppercase tracking-[0.1em]">Online</span>
           </div>
           <div className="hidden md:block w-px h-6 bg-white/10"></div>
           <div className="flex items-center gap-3">
             <Users className="w-5 h-5 text-[#D1A859]" strokeWidth={1.5} />
-            <span className="text-xs md:text-sm font-semibold tracking-[0.1em] uppercase">Gratuito</span>
+            <span className="text-sm font-semibold uppercase tracking-[0.1em]">Gratuito</span>
           </div>
         </div>
 
@@ -102,7 +102,7 @@ export default function Confirmation() {
           </div>
           <div className="text-center md:text-left flex-1">
             <h3 className="text-[#4ade80] text-lg font-bold mb-2">Inscrição confirmada!</h3>
-            <p className="text-green-100/80 text-sm md:text-base leading-relaxed">
+            <p className="text-base leading-relaxed text-green-100/80">
               Sua confirmação foi enviada ao seu e-mail. Os dados de acesso serão enviados por lá.
             </p>
           </div>
@@ -111,7 +111,7 @@ export default function Confirmation() {
         {/* ── AGORA FAÇA O SEGUINTE ── */}
         <div className="mb-8 mt-12 flex w-full items-center justify-center gap-6 md:mb-10 md:mt-14">
           <div className="h-px bg-[#D1A859]/30 w-16 md:w-32"></div>
-          <span className="text-[#D1A859] text-[10px] md:text-xs font-bold tracking-[0.2em] uppercase text-center">
+          <span className="text-center text-xs font-bold uppercase tracking-[0.18em] text-[#D1A859] md:tracking-[0.2em]">
             Agora faça o seguinte:
           </span>
           <div className="h-px bg-[#D1A859]/30 w-16 md:w-32"></div>
@@ -127,8 +127,8 @@ export default function Confirmation() {
             <div className="mb-4 mt-2 flex h-16 w-16 items-center justify-center rounded-full border border-[#D1A859]/50 bg-black/50 transition-transform duration-500 group-hover:scale-110">
               <CalendarDays className="w-6 h-6 text-[#D1A859]" strokeWidth={1.5} />
             </div>
-            <h4 className="mb-3 text-sm font-bold uppercase tracking-wider text-white">Reserve a Data</h4>
-            <p className="text-zinc-400 text-sm leading-relaxed">
+            <h4 className="mb-3 text-base font-bold uppercase tracking-wide text-white md:text-sm md:tracking-wider">Reserve a Data</h4>
+            <p className="text-base leading-relaxed text-zinc-300 md:text-sm md:text-zinc-400">
               Marque o dia 16 de outubro de 2026 na sua agenda para não perder este momento.
             </p>
           </div>
@@ -140,8 +140,8 @@ export default function Confirmation() {
             <div className="mb-4 mt-2 flex h-16 w-16 items-center justify-center rounded-full border border-[#D1A859]/50 bg-black/50 transition-transform duration-500 group-hover:scale-110">
               <Mail className="w-6 h-6 text-[#D1A859]" strokeWidth={1.5} />
             </div>
-            <h4 className="mb-3 text-sm font-bold uppercase tracking-wider text-white">Fique de olho no seu e-mail</h4>
-            <p className="text-zinc-400 text-sm leading-relaxed">
+            <h4 className="mb-3 text-base font-bold uppercase tracking-wide text-white md:text-sm md:tracking-wider">Fique de olho no seu e-mail</h4>
+            <p className="text-base leading-relaxed text-zinc-300 md:text-sm md:text-zinc-400">
               Enviaremos o link de acesso ao evento e todas as informações importantes por lá.
             </p>
           </div>
@@ -153,8 +153,8 @@ export default function Confirmation() {
             <div className="mb-4 mt-2 flex h-16 w-16 items-center justify-center rounded-full border border-[#D1A859]/50 bg-black/50 transition-transform duration-500 group-hover:scale-110">
               <TrendingUp className="w-6 h-6 text-[#D1A859]" strokeWidth={1.5} />
             </div>
-            <h4 className="mb-3 text-sm font-bold uppercase tracking-wider text-white">Prepare-se para um novo ciclo</h4>
-            <p className="text-zinc-400 text-sm leading-relaxed">
+            <h4 className="mb-3 text-base font-bold uppercase tracking-wide text-white md:text-sm md:tracking-wider">Prepare-se para um novo ciclo</h4>
+            <p className="text-base leading-relaxed text-zinc-300 md:text-sm md:text-zinc-400">
               Dados, inteligência, conexões e oportunidades reunidos em um novo ecossistema para o mercado de vinhos.
             </p>
           </div>
@@ -164,7 +164,7 @@ export default function Confirmation() {
         {/* ── FOOTER TAGLINE ── */}
         <div className="mt-14 flex w-full items-center justify-center gap-4 md:mt-16">
           <div className="h-px bg-[#D1A859]/30 w-10 md:w-32"></div>
-          <span className="text-[#D1A859] text-[9px] md:text-xs font-semibold tracking-[0.2em] uppercase text-center">
+          <span className="text-center text-xs font-semibold uppercase tracking-[0.16em] text-[#D1A859] md:tracking-[0.2em]">
             Dados reais. Pessoas reais. Oportunidades reais.
           </span>
           <div className="h-px bg-[#D1A859]/30 w-10 md:w-32"></div>
@@ -179,16 +179,16 @@ export default function Confirmation() {
       {/* ── REAL FOOTER ── */}
       <footer className="relative z-10 flex w-full flex-col-reverse items-center justify-between gap-5 border-t border-white/5 bg-black/80 px-6 py-6 backdrop-blur-xl md:flex-row md:px-12">
         <div className="text-center md:text-left">
-          <p className="text-xs text-zinc-400 mb-2">
+          <p className="mb-2 text-sm text-zinc-300 md:text-xs md:text-zinc-400">
             Dúvidas? Fale com a gente: <a href="mailto:contato@ibhub.com.br" className="text-[#D1A859] hover:text-white transition-colors">contato@ibhub.com.br</a>
           </p>
-          <p className="text-[10px] text-zinc-600">© 2026 IBHub. Todos os direitos reservados.</p>
+          <p className="text-xs text-zinc-500 md:text-[10px] md:text-zinc-600">© 2026 IBHub. Todos os direitos reservados.</p>
         </div>
         
         <div className="flex flex-col items-center gap-4 md:items-end">
           <button 
             onClick={() => setLocation("/")}
-            className="text-[10px] md:text-xs text-zinc-400 hover:text-white flex items-center gap-2 transition-colors uppercase tracking-[0.15em] font-bold border border-white/10 px-4 py-2.5 rounded-full hover:bg-white/5"
+            className="flex items-center gap-2 rounded-full border border-white/10 px-4 py-2.5 text-xs font-bold uppercase tracking-[0.12em] text-zinc-300 transition-colors hover:bg-white/5 hover:text-white md:tracking-[0.15em] md:text-zinc-400"
           >
             Voltar ao início <ArrowRight className="w-3 h-3" />
           </button>
