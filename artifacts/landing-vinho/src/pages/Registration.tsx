@@ -180,7 +180,7 @@ export default function Registration() {
           className="absolute inset-0 hidden md:block"
           style={{
             backgroundImage:
-              "linear-gradient(to right, rgba(5,7,10,0.98) 0%, rgba(5,7,10,0.88) 38%, rgba(5,7,10,0.58) 58%, rgba(5,7,10,0.3) 100%)",
+              "linear-gradient(to right, rgba(5,7,10,1) 0%, rgba(5,7,10,0.9) 34%, rgba(5,7,10,0.58) 48%, rgba(5,7,10,0) 62%)",
           }}
           aria-hidden="true"
         />
