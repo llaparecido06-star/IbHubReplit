@@ -11,6 +11,10 @@ const BASE = import.meta.env.BASE_URL;
 const Section = ({ children, className = "", style = {}, id = "" }: any) => (
   <section id={id} className={`w-full relative overflow-hidden ${className}`} style={style}>
     {children}
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-x-[-3%] bottom-[-0.35rem] z-20 h-8 bg-gradient-to-b from-transparent via-[#050607]/35 to-[#050607]/85 blur-[5px]"
+    />
   </section>
 );
 
