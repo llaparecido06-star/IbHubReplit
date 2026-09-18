@@ -80,7 +80,7 @@ export default function Registration() {
       
       {/* ================= HERO ================= */}
       <Section className="min-h-[82dvh] flex flex-col justify-start pt-6 pb-10 md:pt-8 md:pb-12 border-b border-white/5" style={{
-        backgroundImage: `linear-gradient(to right, rgba(5,7,10,1) 0%, rgba(5,7,10,0.88) 40%, rgba(5,7,10,0.28) 100%), url(${BASE}bg-hero-market-sunset.png)`,
+        backgroundImage: `linear-gradient(to right, rgba(5,7,10,1) 0%, rgba(5,7,10,0.9) 34%, rgba(5,7,10,0.58) 48%, rgba(5,7,10,0) 62%), url(${BASE}bg-hero-market-sunset.png)`,
         backgroundSize: 'cover',
         backgroundPosition: 'center',
       }}>
