@@ -163,7 +163,7 @@ export default function Registration() {
       </Section>
 
       {/* ================= DESAFIOS DO MERCADO ================= */}
-      <Section id="desafios" className="bg-[#060707] py-16 md:py-24 text-white border-b border-white/10" style={{
+      <Section id="desafios" className="bg-[#060707] pt-6 pb-16 md:pt-10 md:pb-24 text-white border-b border-white/10" style={{
         backgroundImage: `linear-gradient(90deg,rgba(3,4,4,.97),rgba(3,4,4,.82) 48%,rgba(3,4,4,.55)), url(${BASE}bg-hero.jpg)`,
         backgroundSize: "cover",
         backgroundPosition: "center",
