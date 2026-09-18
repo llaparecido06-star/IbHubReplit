@@ -454,7 +454,7 @@ export default function Registration() {
         <Container className="relative z-10">
           <div className="grid md:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)] items-center">
             {/* Left Content */}
-            <div className="relative z-10 text-center md:text-left">
+            <div className="relative z-10 rounded-2xl border border-[#D1A859]/20 bg-gradient-to-b from-black/90 via-black/75 to-black/90 p-5 text-center shadow-[0_16px_45px_rgba(0,0,0,0.45)] backdrop-blur-[2px] md:rounded-none md:border-0 md:bg-none md:p-0 md:text-left md:shadow-none md:backdrop-blur-none">
               <p className="mb-4 text-sm md:text-base font-bold uppercase tracking-[.32em] text-[#D1A859]">IA de mercado</p>
               <div className="mx-auto mb-7 h-px w-20 bg-[#D1A859] md:mx-0" aria-hidden="true" />
               <h2 className="mb-4 font-serif text-[2rem] font-bold uppercase leading-[0.98] tracking-wide text-white md:text-[2.75rem]">
@@ -466,13 +466,13 @@ export default function Registration() {
                 Conheça a IA de Mercado do IBHub, conectada aos dados e à inteligência de mercado da Ideal.BI.
               </p>
               
-              <ul className="mb-6 space-y-3">
+              <ul className="mx-auto mb-6 w-full max-w-sm space-y-3 md:mx-0">
                 {[
                   { icon: Globe, text: "Dados globais e do varejo brasileiro" },
                   { icon: BarChart3, text: "Respostas objetivas e confiáveis" },
                   { icon: FileText, text: "Informação que vira vantagem para você" }
                 ].map(({ icon: Icon, text }) => (
-                  <li key={text} className="flex items-center justify-center gap-3 text-base font-medium text-zinc-100 md:justify-start">
+                  <li key={text} className="flex items-center justify-start gap-3 text-left text-base font-medium text-zinc-100">
                     <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#FFD04F] text-[#FFD04F] shadow-[0_0_12px_rgba(255,208,79,.18)]">
                       <Icon className="h-5 w-5" strokeWidth={1.8} />
                     </div>
