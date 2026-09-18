@@ -311,14 +311,15 @@ export default function Registration() {
             
             {/* Left Col */}
             <div className="xl:w-[45%] flex flex-col items-start">
-              <p className="mb-4 text-[11px] md:text-xs font-bold uppercase tracking-[0.3em] text-[#D1A859]">Por trás de tudo,</p>
+              <p className="mb-4 text-sm md:text-base font-bold uppercase tracking-[0.3em] text-[#D1A859]">Por trás de tudo,</p>
+              <div className="mb-7 h-px w-20 bg-[#D1A859]" aria-hidden="true" />
               <h2 className="font-serif text-[2.2rem] md:text-[3rem] font-bold uppercase tracking-wide leading-[1.05] mb-8 text-zinc-100 drop-shadow-2xl">
                  Uma inteligência<br className="hidden md:block" /> que o mercado<br />
                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#D1A859] to-[#F1D574]">já confia.</span>
               </h2>
               
               <div className="flex items-center gap-6 mb-8">
-                <img src={`${BASE}idealbi-logo2-transparent.png`} alt="IDEAL.BI" className="h-8 md:h-10 opacity-100 drop-shadow-lg" />
+                <img src={`${BASE}idealbi-logo2-transparent.png`} alt="IDEAL.BI" className="h-12 md:h-114 opacity-100 drop-shadow-lg" />
                 <span className="text-zinc-500 font-light text-xl">✕</span>
                 <img src={`${BASE}ibhub-logo-white-transparent.png`} alt="IBHub" className="h-6 md:h-8 opacity-100 drop-shadow-lg" />
               </div>
