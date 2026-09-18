@@ -392,10 +392,10 @@ export default function Registration() {
       }}>
         <Container className="relative z-10">
           <div className="mb-8 text-center md:text-left">
-            <div className="mb-4 flex items-center justify-center gap-3 text-[11px] font-bold uppercase tracking-[0.32em] text-[#D1A859] md:justify-start md:text-sm">
-              <span className="h-px w-9 bg-[#D1A859]" aria-hidden="true" />
+            <p className="mb-4 text-[11px] font-bold uppercase tracking-[0.32em] text-[#D1A859] md:text-sm">
               Ecossistema iBHub
-            </div>
+            </p>
+            <div className="mx-auto mb-7 h-px w-20 bg-[#D1A859] md:mx-0" aria-hidden="true" />
             <h2 className="max-w-5xl font-serif text-[2rem] font-bold uppercase leading-[1.02] tracking-wide text-white drop-shadow-2xl md:text-[2.75rem] lg:text-[3.25rem]">
               O iBHub <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#D1A859] to-[#F1D574]">conecta</span> todo o ecossistema<br className="hidden md:block" />
               {' '}do mercado de vinhos em um só lugar.
