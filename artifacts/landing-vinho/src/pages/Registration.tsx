@@ -13,7 +13,11 @@ const Section = ({ children, className = "", style = {}, id = "" }: any) => (
     {children}
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute inset-x-[-3%] bottom-[-0.35rem] z-20 h-8 bg-gradient-to-b from-transparent via-[#050607]/35 to-[#050607]/85 blur-[5px]"
+      className="pointer-events-none absolute inset-x-[-4%] top-[-0.5rem] z-20 h-16 bg-gradient-to-b from-[#050607]/95 via-[#050607]/55 to-transparent backdrop-blur-[8px]"
+    />
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-x-[-4%] bottom-[-0.5rem] z-20 h-16 bg-gradient-to-b from-transparent via-[#050607]/55 to-[#050607]/95 backdrop-blur-[8px]"
     />
   </section>
 );
