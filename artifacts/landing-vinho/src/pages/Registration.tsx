@@ -18,6 +18,19 @@ const Section = ({ children, className = "", style = {}, id = "", overflowVisibl
   </section>
 );
 
+const TransitionBackground = ({ backgroundImage, className = "", style = {} }: any) => (
+  <div
+    className={`pointer-events-none absolute inset-x-0 -top-[40px] bottom-0 bg-cover bg-center ${className}`}
+    style={{
+      backgroundImage,
+      WebkitMaskImage: "linear-gradient(to bottom, transparent 0, black 40px)",
+      maskImage: "linear-gradient(to bottom, transparent 0, black 40px)",
+      ...style,
+    }}
+    aria-hidden="true"
+  />
+);
+
 const Container = ({ children, className = "" }: any) => (
   <div className={`max-w-7xl mx-auto px-6 md:px-12 ${className}`}>
     {children}
@@ -166,15 +179,7 @@ export default function Registration() {
       </Section>
       {/* ================= DESAFIOS DO MERCADO ================= */}
       <Section overflowVisible id="desafios" className="bg-[#060707] pt-6 pb-10 md:pt-5 md:pb-14 text-white border-b border-white/10">
-        <div
-          className="pointer-events-none absolute inset-x-0 -top-[40px] bottom-0 bg-cover bg-center"
-          style={{
-            backgroundImage: `url(${BASE}bg-desafios-market-office.png)`,
-            WebkitMaskImage: "linear-gradient(to bottom, transparent 0, black 40px)",
-            maskImage: "linear-gradient(to bottom, transparent 0, black 40px)",
-          }}
-          aria-hidden="true"
-        />
+        <TransitionBackground backgroundImage={`url(${BASE}bg-desafios-market-office.png)`} />
         <div
           className="absolute inset-0 md:hidden"
           style={{
@@ -290,9 +295,11 @@ export default function Registration() {
         </Container>
       </Section>
       {/* ================= IDEAL.BI X IBHUB BANNER ================= */}
-      <Section id="inteligencia-idealbi" className="bg-[#05070a] bg-cover bg-center bg-no-repeat pt-2 pb-[11px] md:pt-3 md:pb-[14px] relative flex items-center min-h-[600px] xl:min-h-[520px] xl:bg-[length:100%_auto] xl:bg-top border-y border-white/5" style={{
-        backgroundImage: `url(${BASE}bg-idealbi-ibhub-globe.png)`,
-      }}>
+      <Section overflowVisible id="inteligencia-idealbi" className="bg-[#05070a] pt-2 pb-[11px] md:pt-3 md:pb-[14px] relative flex items-center min-h-[600px] xl:min-h-[520px]">
+        <TransitionBackground
+          backgroundImage={`url(${BASE}bg-idealbi-ibhub-globe.png)`}
+          className="bg-no-repeat xl:bg-[length:100%_auto] xl:bg-top"
+        />
         <div 
           className="absolute inset-0 hidden xl:block" 
           style={{
@@ -394,11 +401,8 @@ export default function Registration() {
         </Container>
       </Section>
       {/* ================= ECOSSISTEMA ================= */}
-      <Section className="bg-[#050706] text-white pt-6 pb-6 md:pt-8 md:pb-9 relative overflow-hidden" style={{
-        backgroundImage: `linear-gradient(90deg,rgba(2,4,4,.96) 0%,rgba(2,4,4,.82) 42%,rgba(2,4,4,.42) 100%), linear-gradient(0deg,rgba(2,4,4,.86),rgba(2,4,4,.08) 58%), url(${BASE}bg-ecosystem-global-vineyard.png)`,
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-      }}>
+      <Section overflowVisible className="bg-[#050706] text-white pt-6 pb-6 md:pt-8 md:pb-9 relative">
+        <TransitionBackground backgroundImage={`linear-gradient(90deg,rgba(2,4,4,.96) 0%,rgba(2,4,4,.82) 42%,rgba(2,4,4,.42) 100%), linear-gradient(0deg,rgba(2,4,4,.86),rgba(2,4,4,.08) 58%), url(${BASE}bg-ecosystem-global-vineyard.png)`} />
         <Container className="relative z-10">
           <div className="mb-8 text-center md:text-left">
             <p className="mb-4 text-sm font-bold uppercase tracking-[0.32em] text-[#D1A859] md:text-base">
@@ -446,12 +450,16 @@ export default function Registration() {
         </Container>
       </Section>
       {/* ================= IA DE MERCADO ================= */}
-      <Section id="ia-de-mercado" className="bg-[#040608] pt-6 pb-0 md:pt-10 relative overflow-hidden border-b border-white/5">
+      <Section overflowVisible id="ia-de-mercado" className="bg-[#040608] pt-6 pb-0 md:pt-10 relative">
         <img
           src={`${BASE}bg-section-5-market-ai-new.png`}
           alt=""
           aria-hidden="true"
-          className="absolute inset-0 h-full w-full object-cover object-center xl:h-auto xl:object-contain"
+          className="pointer-events-none absolute inset-x-0 -top-[40px] bottom-0 h-[calc(100%+40px)] w-full object-cover object-center xl:object-contain"
+          style={{
+            WebkitMaskImage: "linear-gradient(to bottom, transparent 0, black 40px)",
+            maskImage: "linear-gradient(to bottom, transparent 0, black 40px)",
+          }}
         />
         <div
           className="absolute inset-0 md:hidden"
@@ -529,11 +537,8 @@ export default function Registration() {
         </div>
       </Section>
       {/* ================= O QUE VOCÊ VAI DESCOBRIR ================= */}
-      <Section className="bg-[#070806] text-white py-6 md:py-10" style={{
-        backgroundImage: `linear-gradient(rgba(4,5,4,.78),rgba(4,5,4,.92)), url(${BASE}bg-section-6-vineyard.png)`,
-        backgroundSize: "cover",
-        backgroundPosition: "center",
-      }}>
+      <Section overflowVisible className="bg-[#070806] text-white py-6 md:py-10">
+        <TransitionBackground backgroundImage={`linear-gradient(rgba(4,5,4,.78),rgba(4,5,4,.92)), url(${BASE}bg-section-6-vineyard.png)`} />
         <Container>
           <div className="mb-8 text-center">
             <div className="mb-3 flex items-center justify-center gap-4">
@@ -586,15 +591,18 @@ export default function Registration() {
         </Container>
       </Section>
       {/* ================= PÚBLICOS ================= */}
-      <Section className="bg-[#05070a] py-8 md:py-10 border-b border-white/5 relative overflow-hidden">
+      <Section overflowVisible className="bg-[#05070a] py-8 md:py-10 relative">
         <img
           src={`${BASE}bg-section-7-audience.png`}
           alt=""
           aria-hidden="true"
-          className="absolute inset-0 h-full w-full object-cover object-center xl:h-auto xl:object-contain"
+          className="pointer-events-none absolute inset-x-0 -top-[40px] bottom-0 h-[calc(100%+40px)] w-full object-cover object-center xl:object-contain"
+          style={{
+            WebkitMaskImage: "linear-gradient(to bottom, transparent 0, black 40px)",
+            maskImage: "linear-gradient(to bottom, transparent 0, black 40px)",
+          }}
         />
         <div className="absolute inset-0 bg-gradient-to-b from-[#05070a]/80 to-[#05070a]/95" aria-hidden="true" />
-        <div className="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#D1A859] to-transparent opacity-50"></div>
         <Container className="relative z-10">
           <div className="mb-3 flex items-center justify-center gap-4">
             <span className="h-px w-12 bg-[#D1A859]" aria-hidden="true" />
@@ -635,16 +643,12 @@ export default function Registration() {
       </Section>
       <div
         className="relative bg-[#040608]"
-        style={{
-          backgroundImage: `url(${BASE}bg-sections-8-9-vineyard.png)`,
-          backgroundSize: "cover",
-          backgroundPosition: "center",
-        }}
       >
+        <TransitionBackground backgroundImage={`url(${BASE}bg-sections-8-9-vineyard.png)`} />
         <div className="absolute inset-0 bg-gradient-to-b from-black/68 via-black/82 to-black/95" aria-hidden="true" />
       {/* ================= PARCEIROS ================= */}
       <Section
-        className="relative z-10 border-b border-white/10 py-11 text-white md:py-9"
+        className="relative z-10 py-11 text-white md:py-9"
         style={{
           backgroundImage: "linear-gradient(90deg,rgba(0,0,0,.92),rgba(0,0,0,.72) 50%,rgba(0,0,0,.86))",
         }}
