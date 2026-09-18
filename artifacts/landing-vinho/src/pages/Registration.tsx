@@ -258,7 +258,7 @@ export default function Registration() {
           <div className="mt-7 md:mt-8 flex items-center gap-5">
             <span className="hidden md:block h-px flex-1 bg-gradient-to-r from-transparent to-[#D1A859]" />
             <div className="text-center max-w-3xl">
-              <h3 className="font-serif text-2xl md:text-4xl font-bold uppercase leading-tight">
+              <h3 className="rounded-xl bg-gradient-to-r from-transparent via-black/80 to-transparent px-5 py-3 font-serif text-2xl md:text-4xl font-bold uppercase leading-tight backdrop-blur-[1px]">
                 E se tudo isso estivesse conectado em{" "}
                 <span className="text-[#D1A859]">um único lugar?</span>
               </h3>
