@@ -1284,6 +1284,7 @@ export interface EventRegistration {
   created_at: string;
   brevo_synced_at: string | null;
   confirmation_email_sent_at: string | null;
+  referral_link_id: string | null;
 }
 
 export interface EventRegistrationsSummary {
@@ -1323,6 +1324,66 @@ export async function syncEventRegistrationsToBrevo(eventSlug: string): Promise<
   } catch (e: any) {
     return { success: false, total: 0, synced: 0, failed: 0, error: e?.message ?? "Falha de rede" };
   }
+}
+
+export interface EventReferral {
+  id: string;
+  event_slug: string;
+  code: string;
+  display_name: string;
+  role: "representative" | "ambassador";
+  owner_user_id: string | null;
+  active: boolean;
+  created_at: string;
+  updated_at: string;
+  owner: { id: string; full_name: string | null; username: string | null } | null;
+  visits: number;
+  registrations: number;
+  conversionRate: number;
+  url: string;
+}
+
+export interface EventReferralsResponse {
+  referrals: EventReferral[];
+  summary: { links: number; activeLinks: number; visits: number; registrations: number };
+}
+
+export async function fetchEventReferrals(eventSlug: string): Promise<EventReferralsResponse> {
+  const res = await adminFetch(`/admin/event-referrals?eventSlug=${encodeURIComponent(eventSlug)}`);
+  return parseAdminResponse<EventReferralsResponse>(res, "Erro ao carregar links rastreáveis");
+}
+
+export async function createEventReferral(input: {
+  eventSlug: string;
+  code: string;
+  displayName: string;
+  role: "representative" | "ambassador";
+  ownerUserId?: string | null;
+}): Promise<EventReferral> {
+  const res = await adminFetch("/admin/event-referrals", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+  const parsed = await parseAdminResponse<{ referral: EventReferral }>(res, "Erro ao criar link rastreável");
+  return parsed.referral;
+}
+
+export async function updateEventReferral(
+  id: string,
+  input: Partial<{
+    code: string;
+    displayName: string;
+    role: "representative" | "ambassador";
+    ownerUserId: string | null;
+    active: boolean;
+  }>,
+): Promise<EventReferral> {
+  const res = await adminFetch(`/admin/event-referrals/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
+  const parsed = await parseAdminResponse<{ referral: EventReferral }>(res, "Erro ao atualizar link rastreável");
+  return parsed.referral;
 }
 
 // ─── Finance ──────────────────────────────────────────────────────────────────

@@ -35,6 +35,20 @@ const FeatureFlagsBody     = z.object({ key: z.enum(["enquetes", "stories", "man
 const PinPostBody          = z.object({ is_pinned: z.boolean() });
 const CvSignedUrlBody      = z.object({ path: z.string().min(1).refine((p) => p.startsWith("cvs/"), "Path deve começar com cvs/"), application_id: z.string().uuid().optional() });
 const InviteRoleBody       = z.object({ role: z.enum(["editor", "moderador", "visualizador"]) });
+const EventReferralCreateBody = z.object({
+  eventSlug: z.string().min(1).max(100).default("ibhub-lancamento-outubro-2026"),
+  code: z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9-]{2,63}$/),
+  displayName: z.string().trim().min(2).max(200),
+  role: z.enum(["representative", "ambassador"]),
+  ownerUserId: z.string().uuid().nullable().optional(),
+});
+const EventReferralUpdateBody = z.object({
+  code: z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9-]{2,63}$/).optional(),
+  displayName: z.string().trim().min(2).max(200).optional(),
+  role: z.enum(["representative", "ambassador"]).optional(),
+  ownerUserId: z.string().uuid().nullable().optional(),
+  active: z.boolean().optional(),
+});
 
 // ─── Helper ───────────────────────────────────────────────────────────────────
 function parseBody<T>(schema: z.ZodType<T>, body: unknown, res: Response): T | null {
@@ -88,6 +102,7 @@ const supabaseAnon = createClient(supabaseUrl, supabaseAnonKey);
 function adminPermissionForPath(path: string): string | null {
   if (path.includes("/settings")) return "admin.settings";
   if (path.includes("event-registrations")) return "admin.event_registrations";
+  if (path.includes("event-referrals")) return "admin.event_registrations";
   if (path.includes("market-ai")) return "admin.market_ai";
   if (path.includes("presentation")) return "admin.presentation_slides";
   if (path.includes("broadcast") || path.includes("notification") || path.includes("push")) return "admin.communication";
@@ -413,7 +428,7 @@ router.get("/admin/event-registrations", async (req: Request, res: Response) => 
 
   let query = supabaseAdmin
     .from("event_registrations")
-    .select("id,event_slug,name,email,whatsapp,company,created_at,brevo_synced_at,confirmation_email_sent_at", { count: "exact" })
+    .select("id,event_slug,name,email,whatsapp,company,created_at,brevo_synced_at,confirmation_email_sent_at,referral_link_id", { count: "exact" })
     .eq("event_slug", eventSlug)
     .order("created_at", { ascending: false })
     .limit(5000);
@@ -465,6 +480,129 @@ router.get("/admin/event-registrations", async (req: Request, res: Response) => 
       confirmationsSent: confirmationCount ?? 0,
     },
   });
+});
+
+router.get("/admin/event-referrals", async (req: Request, res: Response) => {
+  const adminId = await requireAdmin(req, res);
+  if (!adminId) return;
+  const eventSlug = String(req.query.eventSlug ?? CURRENT_EVENT_SLUG).trim();
+
+  const { data: links, error } = await supabaseAdmin
+    .from("event_referral_links")
+    .select("id,event_slug,code,display_name,role,owner_user_id,active,created_at,updated_at")
+    .eq("event_slug", eventSlug)
+    .order("created_at", { ascending: false });
+  if (error) {
+    res.status(500).json({ error: error.message });
+    return;
+  }
+
+  const linkIds = (links ?? []).map((link) => link.id);
+  const ownerIds = [...new Set((links ?? []).map((link) => link.owner_user_id).filter(Boolean))] as string[];
+  const [
+    { data: visits, error: visitsError },
+    { data: registrations, error: registrationsError },
+    { data: owners, error: ownersError },
+  ] = await Promise.all([
+    linkIds.length
+      ? supabaseAdmin.from("event_referral_visits").select("referral_link_id").in("referral_link_id", linkIds).limit(100000)
+      : Promise.resolve({ data: [], error: null }),
+    linkIds.length
+      ? supabaseAdmin.from("event_registrations").select("referral_link_id").in("referral_link_id", linkIds).limit(100000)
+      : Promise.resolve({ data: [], error: null }),
+    ownerIds.length
+      ? supabaseAdmin.from("profiles").select("id,full_name,username").in("id", ownerIds)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+  const relatedError = visitsError ?? registrationsError ?? ownersError;
+  if (relatedError) {
+    res.status(500).json({ error: relatedError.message });
+    return;
+  }
+
+  const visitCounts = new Map<string, number>();
+  const registrationCounts = new Map<string, number>();
+  for (const row of visits ?? []) visitCounts.set(row.referral_link_id, (visitCounts.get(row.referral_link_id) ?? 0) + 1);
+  for (const row of registrations ?? []) registrationCounts.set(row.referral_link_id, (registrationCounts.get(row.referral_link_id) ?? 0) + 1);
+  const ownerMap = new Map((owners ?? []).map((owner) => [owner.id, owner]));
+
+  const referrals = (links ?? []).map((link) => {
+    const visitCount = visitCounts.get(link.id) ?? 0;
+    const registrationCount = registrationCounts.get(link.id) ?? 0;
+    return {
+      ...link,
+      owner: link.owner_user_id ? ownerMap.get(link.owner_user_id) ?? null : null,
+      visits: visitCount,
+      registrations: registrationCount,
+      conversionRate: visitCount > 0 ? Math.round((registrationCount / visitCount) * 1000) / 10 : 0,
+      url: `https://www.ibhub.com.br/ofuturodomercado/?ref=${encodeURIComponent(link.code)}`,
+    };
+  });
+  res.json({
+    referrals,
+    summary: {
+      links: referrals.length,
+      activeLinks: referrals.filter((item) => item.active).length,
+      visits: referrals.reduce((sum, item) => sum + item.visits, 0),
+      registrations: referrals.reduce((sum, item) => sum + item.registrations, 0),
+    },
+  });
+});
+
+router.post("/admin/event-referrals", async (req: Request, res: Response) => {
+  const adminId = await requireAdmin(req, res);
+  if (!adminId) return;
+  const body = parseBody(EventReferralCreateBody, req.body, res);
+  if (!body) return;
+
+  const { data, error } = await supabaseAdmin.from("event_referral_links").insert({
+    event_slug: body.eventSlug,
+    code: body.code,
+    display_name: body.displayName,
+    role: body.role,
+    owner_user_id: body.ownerUserId ?? null,
+  }).select("*").single();
+  if (error) {
+    res.status(error.code === "23505" ? 409 : 500).json({
+      error: error.code === "23505" ? "Este código já está em uso neste evento." : error.message,
+    });
+    return;
+  }
+  res.status(201).json({ referral: data });
+});
+
+router.patch("/admin/event-referrals/:id", async (req: Request, res: Response) => {
+  const adminId = await requireAdmin(req, res);
+  if (!adminId) return;
+  const id = UuidParam.safeParse(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id);
+  if (!id.success) {
+    res.status(400).json({ error: "ID inválido" });
+    return;
+  }
+  const body = parseBody(EventReferralUpdateBody, req.body, res);
+  if (!body) return;
+  const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  if (body.code !== undefined) update.code = body.code;
+  if (body.displayName !== undefined) update.display_name = body.displayName;
+  if (body.role !== undefined) update.role = body.role;
+  if (body.ownerUserId !== undefined) update.owner_user_id = body.ownerUserId;
+  if (body.active !== undefined) update.active = body.active;
+
+  const { data, error } = await supabaseAdmin
+    .from("event_referral_links")
+    .update(update)
+    .eq("id", id.data)
+    .select("*")
+    .maybeSingle();
+  if (error) {
+    res.status(error.code === "23505" ? 409 : 500).json({ error: error.message });
+    return;
+  }
+  if (!data) {
+    res.status(404).json({ error: "Link não encontrado" });
+    return;
+  }
+  res.json({ referral: data });
 });
 
 router.post("/admin/event-registrations/sync-brevo", async (req: Request, res: Response) => {

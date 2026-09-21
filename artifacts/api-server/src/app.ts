@@ -140,6 +140,7 @@ app.use("/api/revenuecat", revenuecatRouter);
 //   • /email/unsubscribe — signed unsubscribe link
 //   • /crash           — explicitly unauthenticated crash reporter
 //   • POST /event-registrations — public event signup from the landing page
+//   • POST /event-referrals/visit — privacy-safe referral attribution
 //   • GET /wines/*     — public wine catalogue (read-only, no PII)
 //
 // /uploads and /revenuecat already have their own requireBearerToken calls
@@ -152,6 +153,7 @@ const UNAUTHED_EXACT_PATHS = new Set([
   "/email/unsubscribe",
   "/crash",
   "/event-registrations",
+  "/event-referrals/visit",
   // IA de Mercado — metadados públicos (sem PII): opções de filtro e perfil
   // das bases (o chat em si continua exigindo token + gate de admin).
   "/market-ai/filters",

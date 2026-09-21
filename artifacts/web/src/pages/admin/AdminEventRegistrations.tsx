@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { AdminShell } from "@/components/layout/AdminShell";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { EventReferralsTab } from "./EventReferralsTab";
 import {
   Users, CheckCircle2, Clock, Mail, Search, RefreshCw, 
   Download, CloudCog, AlertCircle, Building2, User, FileText, Smartphone
@@ -48,6 +50,7 @@ function StatCard({ title, value, icon, color = 'navy' }: { title: string, value
 }
 
 export default function AdminEventRegistrations() {
+  const [activeTab, setActiveTab] = useState("registrations");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [syncing, setSyncing] = useState(false);
@@ -158,6 +161,8 @@ export default function AdminEventRegistrations() {
           </div>
           
           <div className="flex flex-wrap items-center gap-3">
+            {activeTab === 'registrations' && (
+              <>
             <button 
               onClick={() => loadData(true)}
               disabled={loading || refreshing}
@@ -187,11 +192,20 @@ export default function AdminEventRegistrations() {
               <CloudCog className={`w-4 h-4 ${syncing ? 'animate-pulse' : ''}`} />
               {syncing ? "Sincronizando..." : "Sincronizar com Brevo"}
             </button>
+            </>
+            )}
           </div>
         </header>
 
-        {/* KPIs */}
-        <div className="p-4 md:p-8 space-y-6">
+        {/* Content */}
+        <div className="p-4 md:p-8">
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-6">
+            <TabsList className="grid w-full grid-cols-2 max-w-[400px] mb-6">
+              <TabsTrigger value="registrations">Inscrições</TabsTrigger>
+              <TabsTrigger value="referrals">Links de Indicação</TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="registrations" className="space-y-6">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <StatCard 
               title="Total Inscritos" 
@@ -407,7 +421,14 @@ export default function AdminEventRegistrations() {
               )}
             </div>
           )}
-        </div>
+
+            </TabsContent>
+
+            <TabsContent value="referrals" className="space-y-6">
+              <EventReferralsTab eventSlug={EVENT_SLUG} />
+            </TabsContent>
+          </Tabs>
+</div>
       </div>
     </AdminShell>
   );

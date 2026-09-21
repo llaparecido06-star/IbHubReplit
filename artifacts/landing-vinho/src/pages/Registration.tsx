@@ -7,6 +7,26 @@ import {
 } from "lucide-react";
 
 const BASE = import.meta.env.BASE_URL;
+const REFERRAL_STORAGE_KEY = "ibhub_event_referral";
+const REFERRAL_SESSION_KEY = "ibhub_event_referral_session";
+
+function getReferralCode(): string | null {
+  const fromUrl = new URLSearchParams(window.location.search).get("ref")?.trim().toLowerCase() ?? "";
+  if (/^[a-z0-9][a-z0-9-]{2,63}$/.test(fromUrl)) {
+    localStorage.setItem(REFERRAL_STORAGE_KEY, fromUrl);
+    return fromUrl;
+  }
+  const stored = localStorage.getItem(REFERRAL_STORAGE_KEY) ?? "";
+  return /^[a-z0-9][a-z0-9-]{2,63}$/.test(stored) ? stored : null;
+}
+
+function getReferralSessionId(): string {
+  const existing = sessionStorage.getItem(REFERRAL_SESSION_KEY);
+  if (existing) return existing;
+  const created = crypto.randomUUID();
+  sessionStorage.setItem(REFERRAL_SESSION_KEY, created);
+  return created;
+}
 
 const Section = ({ children, className = "", style = {}, id = "", overflowVisible = false }: any) => (
   <section
@@ -54,6 +74,19 @@ export default function Registration() {
   const [, setLocation] = useLocation();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [referralCode] = useState(() => getReferralCode());
+
+  useEffect(() => {
+    if (!referralCode) return;
+    fetch("/api/event-referrals/visit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: referralCode, sessionId: getReferralSessionId() }),
+      keepalive: true,
+    }).catch(() => {
+      // Attribution is best-effort and must never block the landing page.
+    });
+  }, [referralCode]);
   
   const scrollToForm = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -75,6 +108,7 @@ export default function Registration() {
           email: formData.get("email"),
           whatsapp: formData.get("whatsapp"),
           company: formData.get("company"),
+          referralCode,
         }),
       });
       const data = await res.json();

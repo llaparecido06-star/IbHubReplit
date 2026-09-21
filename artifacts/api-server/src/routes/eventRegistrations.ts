@@ -18,6 +18,47 @@ const registrationSchema = z.object({
   email: z.string().email().max(320).transform((s) => s.toLowerCase().trim()),
   whatsapp: z.string().min(8).max(30).transform((s) => s.trim()),
   company: z.string().max(200).transform((s) => s.trim()).optional().nullable(),
+  referralCode: z.string().regex(/^[a-z0-9][a-z0-9-]{2,63}$/).optional().nullable(),
+});
+
+const referralVisitSchema = z.object({
+  code: z.string().regex(/^[a-z0-9][a-z0-9-]{2,63}$/),
+  sessionId: z.string().min(16).max(100),
+});
+
+router.post("/event-referrals/visit", async (req, res) => {
+  const parsed = referralVisitSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "INVALID_REFERRAL_VISIT" });
+    return;
+  }
+
+  try {
+    const { data: link, error: linkError } = await supabase
+      .from("event_referral_links")
+      .select("id")
+      .eq("event_slug", EVENT_SLUG)
+      .ilike("code", parsed.data.code)
+      .eq("active", true)
+      .maybeSingle();
+    if (linkError) throw linkError;
+    if (!link) {
+      res.status(202).json({ accepted: true, valid: false });
+      return;
+    }
+
+    const { error } = await supabase
+      .from("event_referral_visits")
+      .upsert(
+        { referral_link_id: link.id, session_id: parsed.data.sessionId },
+        { onConflict: "referral_link_id,session_id", ignoreDuplicates: true },
+      );
+    if (error) throw error;
+    res.status(202).json({ accepted: true, valid: true });
+  } catch (err) {
+    req.log.warn({ err }, "event referral visit could not be recorded");
+    res.status(202).json({ accepted: false });
+  }
 });
 
 router.post("/event-registrations", async (req, res) => {
@@ -32,9 +73,9 @@ router.post("/event-registrations", async (req, res) => {
       return;
     }
 
-    const { name, email, whatsapp, company } = parsed.data;
+    const { name, email, whatsapp, company, referralCode } = parsed.data;
 
-    const { data, error: dbError } = await supabase.rpc("create_event_registration_with_email", {
+    const { data, error: dbError } = await supabase.rpc("create_event_registration_with_email_v2", {
       p_name: name,
       p_email: email,
       p_whatsapp: whatsapp,
@@ -49,6 +90,7 @@ router.post("/event-registrations", async (req, res) => {
         html: buildConfirmationEmail(name),
         contact: { email, fullName: name },
       },
+      p_referral_code: referralCode || null,
     });
 
     if (dbError) {
