@@ -234,6 +234,9 @@ router.post("/messages/send", validateBody(SendMessageSchema), async (req: Reque
               body: preview,
               data: {
                 type: "direct_message",
+                attachmentKind: message_type,
+                preserveBody: message_type === "text",
+                senderName,
                 conversationId: conversation_id,
                 deepLink: `/mensagens/${conversation_id}`,
               },
@@ -244,6 +247,12 @@ router.post("/messages/send", validateBody(SendMessageSchema), async (req: Reque
               body: preview,
               url: `/app/mensagens/${conversation_id}`,
               tag: `dm-${conversation_id}`,
+              notificationType: "direct_message",
+              localizationData: {
+                attachmentKind: message_type,
+                preserveBody: message_type === "text",
+                senderName,
+              },
             }, `message:${conversation_id}:${data.id}:web:${userId}`),
           ]),
         );
@@ -324,6 +333,10 @@ router.post("/messages/send", validateBody(SendMessageSchema), async (req: Reque
               body: preview,
               data: {
                 type: "group_message",
+                attachmentKind: message_type,
+                preserveBody: message_type === "text",
+                senderName,
+                groupName,
                 conversationId: conversation_id,
                 deepLink: `/group-chat/${conversation_id}`,
               },
@@ -334,6 +347,13 @@ router.post("/messages/send", validateBody(SendMessageSchema), async (req: Reque
               body: preview,
               url: `/app/grupo-chat/${conversation_id}`,
               tag: `group-${conversation_id}`,
+              notificationType: "group_message",
+              localizationData: {
+                attachmentKind: message_type,
+                preserveBody: message_type === "text",
+                senderName,
+                groupName,
+              },
             }, `message:${conversation_id}:${data.id}:web:${userId}`),
           ]),
         );

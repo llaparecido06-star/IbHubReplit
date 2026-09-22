@@ -2,6 +2,7 @@ import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import { config } from "../lib/config.js";
 import { logger } from "../lib/logger.js";
 import { buildWelcomeEmailHtml } from "../lib/emailTemplates.js";
+import { localizeEmailSubject } from "../lib/emailLocalization.js";
 
 function getSupabaseAdmin() {
   return createClient(config.EXPO_PUBLIC_SUPABASE_URL, config.SUPABASE_SERVICE_ROLE_KEY, {
@@ -16,6 +17,7 @@ interface WelcomePendingRow {
   username: string | null;
   plan: string | null;
   created_at: string | null;
+  lang?: string | null;
 }
 
 /**
@@ -56,8 +58,8 @@ export async function welcomeEmailSweepJob(): Promise<void> {
         kind: "welcome",
         email: row.email,
         name: row.full_name ?? row.username ?? "membro da ibhub",
-        subject: "Bem-vindo(a) à ibhub!",
-        html: buildWelcomeEmailHtml({ name: row.full_name ?? row.username ?? "membro da ibhub" }),
+         subject: localizeEmailSubject("welcome", row.lang),
+         html: buildWelcomeEmailHtml({ name: row.full_name ?? row.username ?? "membro da ibhub", lang: row.lang }),
         contact: {
           email: row.email,
           fullName: row.full_name,

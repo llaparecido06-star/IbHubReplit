@@ -1,5 +1,11 @@
 import { supabase, getCachedSession } from "@/lib/supabase";
 import { extractWineName } from "@/utils/winePost";
+import i18n from "@/i18n";
+
+/** Headers shared by authenticated non-admin API requests. */
+function localeHeaders(): Record<string, string> {
+  return { "Accept-Language": i18n.language || "pt" };
+}
 
 // ─── Feed / Posts ──────────────────────────────────────────────────────────────
 
@@ -127,7 +133,7 @@ export async function fetchFeedPosts(currentUserId: string, offset = 0): Promise
       ?? `${window.location.origin.replace(/:\d+$/, "")}/api`;
 
     const res = await fetch(`${apiBase}/feed/posts?limit=30&offset=${offset}`, {
-      headers: { Authorization: `Bearer ${session.access_token}` },
+      headers: { ...localeHeaders(), Authorization: `Bearer ${session.access_token}` },
     });
     if (!res.ok) return [];
 
@@ -403,7 +409,7 @@ export async function voteOnFeedPoll(postId: string, _userId: string, optionInde
       ?? `${window.location.origin.replace(/:\d+$/, "")}/api`;
     const res = await fetch(`${apiBase}/posts/${postId}/poll/vote`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
+      headers: { ...localeHeaders(), Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
       body: JSON.stringify({ optionIndex }),
     });
     if (!res.ok) return null;
@@ -423,7 +429,7 @@ export async function closeFeedPoll(postId: string): Promise<Poll | null> {
       ?? `${window.location.origin.replace(/:\d+$/, "")}/api`;
     const res = await fetch(`${apiBase}/posts/${postId}/poll/close`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${session.access_token}` },
+      headers: { ...localeHeaders(), Authorization: `Bearer ${session.access_token}` },
     });
     if (!res.ok) return null;
     const { poll: updatedPoll } = await res.json() as { poll: Poll };

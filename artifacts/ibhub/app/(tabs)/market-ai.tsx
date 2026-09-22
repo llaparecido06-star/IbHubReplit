@@ -213,7 +213,17 @@ type BuilderConfig = {
   limitations?: string;
 };
 
-const builderOption = (label: string, description: string): BuilderOption => ({ label, description });
+/**
+ * Builder metadata is intentionally kept separate from request values.  The
+ * metadata strings are translated at render/config-build time; labels remain
+ * display-only and are never sent to the API.
+ */
+const builderTextKey = (value: string) =>
+  `market_ai.builder.${value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "")}`;
+const builderOption = (label: string, description: string): BuilderOption => ({
+  label: i18n.t(builderTextKey(label), { defaultValue: label }),
+  description: i18n.t(builderTextKey(`${label}_desc`), { defaultValue: description }),
+});
 
 const TRADE_PERIODS: BuilderOption[] = [
   builderOption("Últimos 12 meses", "Janela móvel até o último mês disponível."),
@@ -235,7 +245,7 @@ const IMPORT_CATEGORIES: BuilderOption[] = [
   builderOption("Champagne", "Categoria CHAMPANHA; não aplica região automaticamente."),
 ];
 
-function getBuilderConfig(pais: string, direcao: string): BuilderConfig {
+function getRawBuilderConfig(pais: string, direcao: string): BuilderConfig {
   if (pais === "Brasil" && direcao === "importacao") {
     return {
       title: "Brasil / Importação",
@@ -409,6 +419,19 @@ function getBuilderConfig(pais: string, direcao: string): BuilderConfig {
       ? "Ex.: destino Estados Unidos, tipo tinto, exportador específico..."
       : "Ex.: origem Chile, importador, fornecedor ou tipo de vinho...",
     limitations: !hasBrand ? "Sem ranking confiável de marcas ou rótulos nesta base." : undefined,
+  };
+}
+
+function getBuilderConfig(pais: string, direcao: string): BuilderConfig {
+  const config = getRawBuilderConfig(pais, direcao);
+  return {
+    ...config,
+    title: i18n.t(builderTextKey(config.title), { defaultValue: config.title }),
+    description: i18n.t(builderTextKey(`${config.title}_description`), { defaultValue: config.description }),
+    filterPlaceholder: i18n.t(builderTextKey(`${config.title}_filter`), { defaultValue: config.filterPlaceholder }),
+    limitations: config.limitations
+      ? i18n.t(builderTextKey(`${config.title}_limitations`), { defaultValue: config.limitations })
+      : undefined,
   };
 }
 
@@ -684,7 +707,7 @@ function MarketAIScreenInner() {
       setMessages(prev => [...prev, aiMsg]);
     } catch {
       if (generation !== chatGenerationRef.current) return;
-      setMessages(prev => [...prev, { id: Date.now().toString(), role: "assistant", content: "⚠️ Erro ao conectar com a IA. Tente novamente.", suggestions: [] }]);
+      setMessages(prev => [...prev, { id: Date.now().toString(), role: "assistant", content: `⚠️ ${i18n.t("market_ai.connection_error")}`, suggestions: [] }]);
     } finally {
       if (generation === chatGenerationRef.current) setSending(false);
     }
@@ -738,7 +761,7 @@ function MarketAIScreenInner() {
       if (seq !== introSeqRef.current || (requestKey && requestKey !== activeIntroKeyRef.current)) return;
       const message = error instanceof Error
         ? error.message
-        : "Não foi possível carregar a apresentação desta base.";
+        : i18n.t("market_ai.intro_error");
       console.warn("[MarketAI] Falha ao carregar intro da base", {
         pais: introFilters.pais,
         direcao: introFilters.direcao,
@@ -1003,8 +1026,8 @@ function MarketAIScreenInner() {
                 <Text style={styles.builderLimitationText}>{builderConfig.limitations}</Text>
               </View>
             ) : null}
-            <Text style={styles.builderSummaryTitle}>Resumo da pesquisa:</Text>
-            <Text style={styles.builderSummaryText}>{compileResearchQuestion() || "Nenhuma opção selecionada."}</Text>
+            <Text style={styles.builderSummaryTitle}>{t("market_ai.builder_summary")}</Text>
+            <Text style={styles.builderSummaryText}>{compileResearchQuestion() || t("market_ai.no_selection")}</Text>
           </View>
 
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
@@ -1142,7 +1165,7 @@ function MarketAIScreenInner() {
                 else closeBuilder();
              }}>
                <Feather name={builderStep === 0 ? "x" : "arrow-left"} size={18} color={colors.mutedForeground} />
-               <Text style={styles.backStepText}>{builderStep === 0 ? "Cancelar" : "Voltar"}</Text>
+               <Text style={styles.backStepText}>{builderStep === 0 ? t("common.cancel") : t("common.back")}</Text>
              </TouchableOpacity>
           </View>
         </View>
@@ -1181,15 +1204,15 @@ function MarketAIScreenInner() {
                 </View>
                 <Text style={styles.emptyChatTitle}>
                   {introStatus === "loading"
-                    ? "Preparando esta base"
-                    : introStatus === "error" ? "A apresentação não carregou" : "IA de Mercado pronta"}
+                    ? t("market_ai.intro_loading")
+                    : introStatus === "error" ? t("market_ai.intro_failed") : t("market_ai.ready")}
                 </Text>
                 <Text style={styles.emptyChatSub}>
                   {introStatus === "loading"
-                    ? `Carregando dimensões, métricas e exemplos de ${filtros.pais}.`
+                    ? t("market_ai.intro_loading_sub", { country: filtros.pais })
                     : introStatus === "error"
-                      ? "Você ainda pode escrever e enviar sua pergunta normalmente."
-                      : "Pergunte sobre market share, preços médios, rankings ou tendências do mercado de vinhos."}
+                      ? t("market_ai.intro_failed_sub")
+                      : t("market_ai.intro_ready_sub")}
                 </Text>
                 {introStatus === "error" && (
                   <TouchableOpacity
@@ -1198,7 +1221,7 @@ function MarketAIScreenInner() {
                     onPress={() => void loadBaseIntro(filtros)}
                     accessibilityRole="button"
                   >
-                    <Text style={styles.filtersRetryText}>Tentar novamente</Text>
+                    <Text style={styles.filtersRetryText}>{t("common.retry")}</Text>
                   </TouchableOpacity>
                 )}
               </View>

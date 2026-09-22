@@ -17,6 +17,11 @@ import { itAdmin } from "./locales/it_admin";
 import { frAdmin } from "./locales/fr_admin";
 
 const savedLang = (typeof localStorage !== "undefined" ? localStorage.getItem("ibhub_lang") : null) ?? "pt";
+export const SUPPORTED_LOCALES = ["pt", "en", "es", "fr", "it"] as const;
+export function normalizeLocale(value: unknown): (typeof SUPPORTED_LOCALES)[number] {
+  const code = String(value ?? "").toLowerCase().trim().split("-")[0];
+  return (SUPPORTED_LOCALES as readonly string[]).includes(code) ? code as typeof SUPPORTED_LOCALES[number] : "pt";
+}
 
 i18n
   .use(initReactI18next)
@@ -28,7 +33,7 @@ i18n
       it: { translation: { ...it, ...itPages, ...itAdmin } },
       fr: { translation: { ...fr, ...frPages, ...frAdmin } },
     },
-    lng: savedLang,
+    lng: normalizeLocale(savedLang),
     fallbackLng: "pt",
     interpolation: { escapeValue: false },
   });

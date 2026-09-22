@@ -158,7 +158,7 @@ function BarChart({ data }: { data: MarketOverview["chart_bar"] }) {
 const BLANK_PRES = { title: "", description: "", cover_url: "", content_url: "", published: true };
 
 function ApresentacoesPanel({ isAdmin }: { isAdmin: boolean }) {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const [presentations, setPresentations] = useState<MarketPresentation[]>([]);
   const [loading, setLoading] = useState(true);
@@ -237,7 +237,7 @@ function ApresentacoesPanel({ isAdmin }: { isAdmin: boolean }) {
     setPresentations(prev => prev.filter(x => x.id !== p.id));
   };
 
-  if (loading) return <div style={{ textAlign: "center", padding: 60, color: MUTED }}>⏳ Carregando apresentações…</div>;
+  if (loading) return <div style={{ textAlign: "center", padding: 60, color: MUTED }}>⏳ {t("market_presentations_loading")}</div>;
 
   return (
     <div>
@@ -308,8 +308,8 @@ function ApresentacoesPanel({ isAdmin }: { isAdmin: boolean }) {
       {presentations.length === 0 && (
         <div style={{ textAlign: "center", padding: 60 }}>
           <div style={{ fontSize: 40, marginBottom: 12 }}>📋</div>
-          <h3 style={{ fontSize: 16, fontWeight: 800, color: NAVY, marginBottom: 8 }}>Nenhuma apresentação disponível</h3>
-          <p style={{ fontSize: 14, color: MUTED }}>As apresentações publicadas aparecerão aqui</p>
+           <h3 style={{ fontSize: 16, fontWeight: 800, color: NAVY, marginBottom: 8 }}>{t("market_presentations_empty")}</h3>
+           <p style={{ fontSize: 14, color: MUTED }}>{t("market_presentations_empty_desc")}</p>
         </div>
       )}
 
@@ -420,14 +420,14 @@ function ApresentacoesPanel({ isAdmin }: { isAdmin: boolean }) {
                 <div role="alert" style={{ textAlign: "center", padding: "40px 0", color: MUTED }}>
                   <div style={{ fontSize: 32, marginBottom: 10 }}>⚠️</div>
                   <p style={{ fontSize: 14 }}>{viewError}</p>
-                  <button onClick={async () => {
+              <button onClick={async () => {
                     if (!viewingPresentation) return;
                     setViewError(null); setViewLoading(true);
                     const retry = await fetchPresentationSlides(viewingPresentation.id);
                     if (!retry) setViewError("Não foi possível carregar os slides. Tente novamente.");
                     else setViewSlides(retry.slides ?? []);
                     setViewLoading(false);
-                  }} style={{ border: `1px solid ${GOLD}`, color: NAVY, background: WHITE, borderRadius: 8, padding: "8px 16px", cursor: "pointer", fontWeight: 700 }}>Tentar novamente</button>
+                   }} style={{ border: `1px solid ${GOLD}`, color: NAVY, background: WHITE, borderRadius: 8, padding: "8px 16px", cursor: "pointer", fontWeight: 700 }}>{t("retry")}</button>
                 </div>
               ) : viewSlides.length === 0 ? (
                 <div style={{ textAlign: "center", padding: "40px 0", color: MUTED }}>
@@ -736,7 +736,7 @@ function useCredits(userId: string) {
   const refresh = async () => {
     try {
       const session = await getCachedSession();
-      const headers: HeadersInit = session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {};
+      const headers: HeadersInit = { "Accept-Language": i18nSingleton.language || "pt", ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}) };
       const res = await fetch(`${apiBase}/wine-imports/credits`, { headers });
       if (!res.ok) return;
       const json = await res.json() as { credits_remaining: number; credits_total: number };
@@ -1495,7 +1495,7 @@ function MarcaCompletaSearch({ userId, credits, creditsTotal, setCredits, setCre
 
   const getAuthHeader = async (): Promise<HeadersInit> => {
     const session = await getCachedSession();
-    return session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {};
+    return { "Accept-Language": i18nSingleton.language || "pt", ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}) };
   };
 
   useEffect(() => {
@@ -3925,8 +3925,8 @@ export default function MercadoPage() {
         <div style={{ backgroundColor: "#f2f3f5", minHeight: "100vh" }}>
           {/* Sticky header */}
           <div style={{ backgroundColor: WHITE, borderBottom: `1px solid ${BORDER}`, padding: "14px 16px 12px", position: "sticky", top: 56, zIndex: 100 }}>
-            <h1 style={{ fontSize: 20, fontWeight: 900, color: NAVY, margin: 0 }}>Mercado</h1>
-            <p style={{ fontSize: 12, color: MUTED, margin: "2px 0 0" }}>Dados e indicadores do setor vitivinícola</p>
+            <h1 style={{ fontSize: 20, fontWeight: 900, color: NAVY, margin: 0 }}>{t("mercado_title")}</h1>
+            <p style={{ fontSize: 12, color: MUTED, margin: "2px 0 0" }}>{t("mercado_subtitle")}</p>
           </div>
 
           {/* Sticky tabs row */}
@@ -3986,8 +3986,8 @@ export default function MercadoPage() {
           {/* Header */}
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 24 }}>
             <div>
-              <h1 style={{ fontSize: 24, fontWeight: 900, color: NAVY, margin: 0 }}>Mercado</h1>
-              <p style={{ fontSize: 14, color: "#8a93a2", margin: "4px 0 0" }}>Dados e indicadores do setor vitivinícola brasileiro</p>
+              <h1 style={{ fontSize: 24, fontWeight: 900, color: NAVY, margin: 0 }}>{t("mercado_title")}</h1>
+              <p style={{ fontSize: 14, color: "#8a93a2", margin: "4px 0 0" }}>{t("mercado_subtitle_br")}</p>
             </div>
             {mainTab === "visao" && (
               <div style={{ display: "flex", gap: 6 }}>

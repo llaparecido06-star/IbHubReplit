@@ -370,7 +370,7 @@ export default function FeedScreen() {
       }
       setHasMoreFeed(more.length >= FEED_PAGE_SIZE);
     } catch {
-      Alert.alert("Erro de Conexão", "Verifique sua conexão e tente novamente.");
+      Alert.alert(t("feed.connection_error_title"), t("feed.connection_error"));
     } finally {
       setLoadingMore(false);
       isLoadingMoreRef.current = false;
@@ -467,7 +467,7 @@ export default function FeedScreen() {
           return;
         }
       } catch {
-        Alert.alert("Erro de Conexão", "Verifique sua conexão e tente novamente.");
+        Alert.alert(t("feed.connection_error_title"), t("feed.connection_error"));
       }
     }
     // The fetch returned [] (or threw). A global chronological feed is never
@@ -706,7 +706,7 @@ export default function FeedScreen() {
     if (Platform.OS !== "web") {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== "granted") {
-        Alert.alert("Permissão necessária", "Precisamos de acesso à galeria para selecionar uma foto.");
+        Alert.alert(t("feed.permission_title"), t("feed.gallery_photo_permission"));
         return;
       }
     }
@@ -729,7 +729,7 @@ export default function FeedScreen() {
     if (Platform.OS !== "web") {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== "granted") {
-        Alert.alert("Permissão necessária", "Precisamos de acesso à galeria para selecionar um vídeo.");
+        Alert.alert(t("feed.permission_title"), t("feed.gallery_video_permission"));
         return;
       }
     }
@@ -743,15 +743,15 @@ export default function FeedScreen() {
       const asset = result.assets[0];
       const durationSec = (asset.duration ?? 0) / 1000;
       if (durationSec > VIDEO_MAX_DURATION_SEC) {
-        Alert.alert("Vídeo muito longo", `O vídeo deve ter no máximo ${VIDEO_DURATION_LABEL} de duração.`);
+        Alert.alert(t("feed.video_too_long"), t("feed.video_duration_limit", { duration: VIDEO_DURATION_LABEL }));
         return;
       }
       if (asset.fileSize && asset.fileSize > VIDEO_MAX_BYTES) {
-        Alert.alert("Arquivo muito grande", `O vídeo deve ter no máximo ${VIDEO_SIZE_LABEL}.`);
+        Alert.alert(t("feed.file_too_large"), t("feed.video_size_limit", { size: VIDEO_SIZE_LABEL }));
         return;
       }
       if (asset.mimeType && !asset.mimeType.startsWith("video/")) {
-        Alert.alert("Formato inválido", "Por favor selecione um arquivo de vídeo válido.");
+      Alert.alert(t("feed.invalid_format"), t("feed.invalid_video"));
         return;
       }
       setPostVideoUri(asset.uri);
@@ -783,7 +783,7 @@ export default function FeedScreen() {
     if (result.canceled || !result.assets || result.assets.length === 0) return;
     const asset = result.assets[0];
     if (asset.size && asset.size > PDF_MAX_BYTES) {
-      Alert.alert("Arquivo muito grande", "O PDF deve ter no máximo 50 MB.");
+      Alert.alert(t("feed.file_too_large"), t("feed.pdf_size_limit"));
       return;
     }
     setPostPdfUri(asset.uri);
@@ -797,7 +797,7 @@ export default function FeedScreen() {
     resetPostState();
     if (Platform.OS !== "web") {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (status !== "granted") { Alert.alert("Permissão necessária", "Precisamos de acesso à galeria para selecionar uma foto."); return; }
+      if (status !== "granted") { Alert.alert(t("feed.permission_title"), t("feed.gallery_photo_permission")); return; }
     }
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, allowsMultipleSelection: true, quality: 0.85, selectionLimit: 5 });
     if (!result.canceled && result.assets.length > 0) {
@@ -812,14 +812,14 @@ export default function FeedScreen() {
     resetPostState();
     if (Platform.OS !== "web") {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (status !== "granted") { Alert.alert("Permissão necessária", "Precisamos de acesso à galeria para selecionar um vídeo."); return; }
+      if (status !== "granted") { Alert.alert(t("feed.permission_title"), t("feed.gallery_video_permission")); return; }
     }
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Videos, allowsEditing: true, quality: 1, videoMaxDuration: VIDEO_MAX_DURATION_SEC });
     if (!result.canceled && result.assets.length > 0) {
       const asset = result.assets[0];
       const durationSec = (asset.duration ?? 0) / 1000;
-      if (durationSec > VIDEO_MAX_DURATION_SEC) { Alert.alert("Vídeo muito longo", `O vídeo deve ter no máximo ${VIDEO_DURATION_LABEL}.`); return; }
-      if (asset.fileSize && asset.fileSize > VIDEO_MAX_BYTES) { Alert.alert("Arquivo muito grande", `O vídeo deve ter no máximo ${VIDEO_SIZE_LABEL}.`); return; }
+      if (durationSec > VIDEO_MAX_DURATION_SEC) { Alert.alert(t("feed.video_too_long"), t("feed.video_duration_limit", { duration: VIDEO_DURATION_LABEL })); return; }
+      if (asset.fileSize && asset.fileSize > VIDEO_MAX_BYTES) { Alert.alert(t("feed.file_too_large"), t("feed.video_size_limit", { size: VIDEO_SIZE_LABEL })); return; }
       setPostVideoUri(asset.uri);
       setPostMode("video");
       setShowCreatePost(true);
@@ -912,11 +912,11 @@ export default function FeedScreen() {
         API.sendMentionNotifications(content.trim(), user.id, profile?.full_name ?? "Você", saved.id);
       } else {
         setPosts(prev => prev.filter(p => p.id !== tempPost.id));
-        Alert.alert("Erro ao publicar", "Não foi possível criar o post. Verifique sua conexão e tente novamente.");
+        Alert.alert(t("feed.publish_error_title"), t("feed.publish_error"));
       }
     } catch {
       setPosts(prev => prev.filter(p => p.id !== tempPost.id));
-      Alert.alert("Erro ao publicar", "Verifique sua conexão e tente novamente.");
+      Alert.alert(t("feed.publish_error_title"), t("feed.connection_error"));
     } finally {
       resetPostState();
       isPostingRef.current = false;
@@ -928,7 +928,7 @@ export default function FeedScreen() {
     if (Platform.OS !== "web") {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== "granted") {
-        Alert.alert("Permissão necessária", "Precisamos de acesso à galeria para selecionar uma foto.");
+        Alert.alert(t("feed.permission_title"), t("feed.gallery_photo_permission"));
         return;
       }
     }
@@ -1029,11 +1029,11 @@ export default function FeedScreen() {
         }).catch(() => { /* silently ignore — post already created */ });
       } else {
         setPosts(prev => prev.filter(p => p.id !== tempPost.id));
-        Alert.alert("Erro ao publicar", "Não foi possível criar o post. Verifique sua conexão e tente novamente.");
+        Alert.alert(t("feed.publish_error_title"), t("feed.publish_error"));
       }
     } catch {
       setPosts(prev => prev.filter(p => p.id !== tempPost.id));
-      Alert.alert("Erro ao publicar", "Verifique sua conexão e tente novamente.");
+      Alert.alert(t("feed.publish_error_title"), t("feed.connection_error"));
     } finally {
       setWineName(""); setWineSafra(""); setWineEan(""); setWineGrape(""); setWineRegion("");
       setWineProducer(""); setWineCountry(""); setWineStars(4); setWineScore(85);
@@ -1270,13 +1270,13 @@ export default function FeedScreen() {
                   setPosts(prev => prev.map(p => p.id === id
                     ? { ...p, is_liked: wasLiked, likes_count: prevCount }
                     : p));
-                  Alert.alert("Erro", "Não foi possível curtir. Tente novamente.");
+                  Alert.alert(t("common.error"), t("feed.like_error"));
                 }
               } catch (e: unknown) {
                 setPosts(prev => prev.map(p => p.id === id
                   ? { ...p, is_liked: wasLiked, likes_count: prevCount }
                   : p));
-                Alert.alert("Erro de Conexão", friendlyErrorMessage(e));
+                Alert.alert(t("feed.connection_error_title"), friendlyErrorMessage(e));
               } finally {
                 setLikingPostIds(prev => { const s = new Set(prev); s.delete(id); return s; });
               }
@@ -1308,13 +1308,13 @@ export default function FeedScreen() {
                   setPosts(prev => prev.map(p =>
                     p.id !== id ? p : { ...p, is_liked: prevIsLiked, reaction_type: prevReaction, likes_count: prevCount }
                   ));
-                  Alert.alert("Erro", "Não foi possível reagir. Tente novamente.");
+                  Alert.alert(t("common.error"), t("feed.react_error"));
                 }
               } catch (e: unknown) {
                 setPosts(prev => prev.map(p =>
                   p.id !== id ? p : { ...p, is_liked: prevIsLiked, reaction_type: prevReaction, likes_count: prevCount }
                 ));
-                Alert.alert("Erro de Conexão", friendlyErrorMessage(e));
+                Alert.alert(t("feed.connection_error_title"), friendlyErrorMessage(e));
               } finally {
                 setLikingPostIds(prev => { const s = new Set(prev); s.delete(id); return s; });
               }
@@ -1497,7 +1497,7 @@ export default function FeedScreen() {
                 <Feather name="x" size={20} color={colors.mutedForeground} />
               </TouchableOpacity>
               <Text style={[styles.postModalTitle, { color: colors.navy }]}>
-                {postMode === "poll" ? t("feed.post_modal_poll") : postMode === "video" ? t("feed.post_modal_video") : postMode === "pdf" ? "Publicar PDF" : t("feed.post_modal_photo")}
+                {postMode === "poll" ? t("feed.post_modal_poll") : postMode === "video" ? t("feed.post_modal_video") : postMode === "pdf" ? t("feed.post_modal_pdf") : t("feed.post_modal_photo")}
               </Text>
               <TouchableOpacity
                 style={[styles.publishBtn, { backgroundColor: isPublishing ? colors.gold + "88" : (postMode === "poll" ? (pollQuestion.trim() ? colors.gold : colors.gold + "55") : colors.gold), flexDirection: "row", alignItems: "center", gap: 6 }]}

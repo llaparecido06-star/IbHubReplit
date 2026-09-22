@@ -1427,9 +1427,17 @@ export function AppShell({ children, onPostCreated }: { children: React.ReactNod
                         onClick={async () => {
                           await i18n.changeLanguage(lang.code);
                           localStorage.setItem("ibhub_lang", lang.code);
-                          if (userId) {
-                            const { error } = await supabase.from("profiles").update({ lang: lang.code }).eq("id", userId);
-                            if (error) console.warn("Failed to persist notification language preference", error);
+                          if (userId || profile?.user_id) {
+                            let result: any = userId
+                              ? await supabase.from("profiles").update({ lang: lang.code }).eq("id", userId).select("id")
+                              : { data: [], error: null };
+                            if (!result.error && !(result.data?.length)) {
+                              result = await supabase.from("profiles").update({ lang: lang.code })
+                                .eq("user_id", profile?.user_id).select("id");
+                            }
+                            if (result.error || !result.data?.length) {
+                              console.warn("Failed to persist language preference", result.error);
+                            }
                           }
                         }}
                         style={{

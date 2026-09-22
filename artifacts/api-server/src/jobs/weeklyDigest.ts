@@ -4,6 +4,7 @@ import { logger } from "../lib/logger.js";
 import { buildWeeklyDigestHtml, type DigestOpportunity, type DigestPost } from "../lib/emailTemplates.js";
 import { buildUnsubscribeUrl } from "../lib/emailUnsubscribe.js";
 import { enqueueTransactionalEmail } from "../lib/emailQueue.js";
+import { localizeEmailSubject } from "../lib/emailLocalization.js";
 
 function getSupabaseAdmin() {
   return createClient(config.EXPO_PUBLIC_SUPABASE_URL, config.SUPABASE_SERVICE_ROLE_KEY, {
@@ -19,6 +20,7 @@ interface DigestRecipientRow {
   plan: string | null;
   created_at: string | null;
   brevo_contact_synced_at: string | null;
+  lang?: string | null;
 }
 
 const SEND_CHUNK = 10;
@@ -93,12 +95,8 @@ export async function weeklyDigestJob(scheduleWindow?: string): Promise<void> {
   }));
   const events: DigestOpportunity[] = (eventsRes.data ?? []).map((e) => ({
     title: e.title ?? "Evento",
-    detail: [
-      e.start_date ? new Date(e.start_date).toLocaleDateString("pt-BR", { day: "2-digit", month: "long" }) : null,
-      e.location,
-    ]
-      .filter(Boolean)
-      .join(" · ") || "Detalhes na plataforma",
+    detail: e.location || "Detalhes na plataforma",
+    date: e.start_date,
   }));
 
   // ── Per-user aggregates (bulk-fetched, no N+1) ──
@@ -165,13 +163,14 @@ export async function weeklyDigestJob(scheduleWindow?: string): Promise<void> {
           jobs,
           events,
           unsubscribeUrl: buildUnsubscribeUrl(row.id),
+           lang: row.lang,
         });
 
         await enqueueTransactionalEmail({
           kind: "weeklyDigest",
           email: row.email,
           name: row.full_name ?? row.email,
-          subject: "Seu resumo semanal na ibhub",
+           subject: localizeEmailSubject("digest", row.lang),
           html,
           ...(!row.brevo_contact_synced_at ? {
             contact: {

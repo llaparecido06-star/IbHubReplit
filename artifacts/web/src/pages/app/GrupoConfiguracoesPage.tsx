@@ -271,7 +271,7 @@ export default function GrupoConfiguracoesPage() {
 
   async function handleRemoveMember(targetUserId: string) {
     if (!groupId || removingId) return;
-    if (!confirm("Remover este membro do grupo?")) return;
+    if (!confirm(t("group_remove_member_confirm"))) return;
     setRemovingId(targetUserId);
     await Promise.all([
       supabase.from("group_members").delete().eq("group_id", groupId).eq("user_id", targetUserId),
@@ -336,7 +336,7 @@ export default function GrupoConfiguracoesPage() {
 
   async function handleDeleteGroup() {
     if (!groupId) return;
-    if (!confirm("Tem certeza que deseja excluir este grupo? Todos os membros e mensagens serão removidos permanentemente.")) return;
+    if (!confirm(t("group_delete_confirm"))) return;
     // Delete conversations first — its CASCADE removes conversation_participants
     // and messages. group_members is handled by the CASCADE on groups.
     // Both operations are independent so we can run them in parallel.
@@ -349,13 +349,13 @@ export default function GrupoConfiguracoesPage() {
 
   async function handleLeaveGroup() {
     if (!groupId || !userId || leavingGroup) return;
-    if (!confirm("Tem certeza que deseja sair deste grupo?")) return;
+    if (!confirm(t("group_leave_confirm"))) return;
     setLeavingGroup(true);
     const ok = await leaveGroup(groupId, userId, activeCompany?.id ?? null);
     if (ok) {
       setLocation("/app/mensagens");
     } else {
-      alert("Não foi possível sair do grupo. Tente novamente.");
+      alert(t("group_leave_error"));
       setLeavingGroup(false);
     }
   }
@@ -378,7 +378,7 @@ export default function GrupoConfiguracoesPage() {
 
   async function handleClearConversation() {
     if (!groupId || !userId) return;
-    if (!confirm("Limpar sua visualização desta conversa? As mensagens serão ocultadas para você (outros membros continuam vendo).")) return;
+    if (!confirm(t("group_clear_confirm"))) return;
     const clearedAt = new Date().toISOString();
     await supabase
       .from("group_message_clears")
@@ -430,7 +430,7 @@ export default function GrupoConfiguracoesPage() {
   }
 
   if (loading) {
-    return <AppShell><div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: 300, color: MUTED }}>Carregando...</div></AppShell>;
+    return <AppShell><div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: 300, color: MUTED }}>{t("group_settings_loading")}</div></AppShell>;
   }
   if (!myRole) return null;
 
@@ -533,7 +533,7 @@ export default function GrupoConfiguracoesPage() {
           {access !== "restrito" && (
             <div style={{ backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 16, padding: 20, marginBottom: 16 }}>
               <div style={{ fontSize: 15, fontWeight: 700, color: NAVY, marginBottom: 8 }}>Link de Convite</div>
-              <p style={{ fontSize: 13, color: MUTED, margin: "0 0 14px" }}>Compartilhe este link para convidar pessoas para o grupo.</p>
+               <p style={{ fontSize: 13, color: MUTED, margin: "0 0 14px" }}>{t("group_share_invite_desc")}</p>
               <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
                 <input value={inviteLink} readOnly
                   style={{ flex: 1, padding: "10px 14px", border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 13, outline: "none", backgroundColor: BG, color: NAVY }} />
@@ -552,7 +552,7 @@ export default function GrupoConfiguracoesPage() {
 
           {/* Leave group */}
           <div style={{ backgroundColor: WHITE, border: "1px solid #fecaca", borderRadius: 16, padding: 20 }}>
-            <div style={{ fontSize: 15, fontWeight: 700, color: "#dc2626", marginBottom: 8 }}>Sair do grupo</div>
+             <div style={{ fontSize: 15, fontWeight: 700, color: "#dc2626", marginBottom: 8 }}>{t("group_leave_title")}</div>
             <p style={{ fontSize: 13, color: MUTED, margin: "0 0 14px", lineHeight: 1.6 }}>Você perderá o acesso às mensagens e precisará ser convidado novamente para entrar.</p>
             <button
               onClick={handleLeaveGroup}
@@ -824,7 +824,7 @@ export default function GrupoConfiguracoesPage() {
             {pending.length === 0 ? (
               <div style={{ textAlign: "center", padding: "32px 0", color: MUTED }}>
                 <div style={{ fontSize: 36, marginBottom: 10 }}>✅</div>
-                <div style={{ fontWeight: 600 }}>Nenhuma solicitação pendente</div>
+                <div style={{ fontWeight: 600 }}>{t("group_no_pending")}</div>
               </div>
             ) : (
               <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>

@@ -438,6 +438,7 @@ function RootLayout() {
   // on rare asset-registration failures in the native runtime), force the app
   // to proceed after 3s so the splash screen never stays up indefinitely.
   const [fontTimeout, setFontTimeout] = useState(false);
+  const [localeReady, setLocaleReady] = useState(false);
   useEffect(() => {
     const id = setTimeout(() => setFontTimeout(true), 3_000);
     return () => clearTimeout(id);
@@ -445,7 +446,7 @@ function RootLayout() {
 
   useEffect(() => {
     // Restore persisted language before first render
-    initLocale();
+    initLocale().finally(() => setLocaleReady(true));
   }, []);
 
   useEffect(() => {
@@ -466,26 +467,26 @@ function RootLayout() {
   const fontsReady = fontsLoaded || !!fontError || fontTimeout;
 
   useEffect(() => {
-    if (fontsReady) {
+    if (fontsReady && localeReady) {
       // Wrap in catch: on iOS (New Architecture + source build) hideAsync() can
       // reject if the native ExpoSplashScreen module isn't fully ready yet.
       SplashScreen.hideAsync().catch(() => {
         try { SplashScreen.hide(); } catch { /* ignore — best-effort */ }
       });
     }
-  }, [fontsReady]);
+  }, [fontsReady, localeReady]);
 
   // Show spinner + progress bar while fonts are loading (before AuthContext mounts).
-  if (!fontsReady) return (
+  if (!fontsReady || !localeReady) return (
     <View style={{ flex: 1, backgroundColor: "#ffffff", alignItems: "center", justifyContent: "center" }}>
       <ActivityIndicator color="#c9a84c" size="large" />
       <View style={{ width: 220, marginTop: 28 }}>
         <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 6 }}>
-          <Text style={{ color: "#0d1b2a", fontSize: 11 }}>Carregando fontes…</Text>
-          <Text style={{ color: "#0d1b2a", fontSize: 11, fontWeight: "600" }}>5%</Text>
+           <Text style={{ color: "#0d1b2a", fontSize: 11 }}>{!fontsReady ? "Carregando fontes…" : "Carregando idioma…"}</Text>
+           <Text style={{ color: "#0d1b2a", fontSize: 11, fontWeight: "600" }}>{!fontsReady ? "5%" : "10%"}</Text>
         </View>
         <View style={{ height: 4, backgroundColor: "#e5e7eb", borderRadius: 2 }}>
-          <View style={{ width: 11, height: 4, backgroundColor: "#c9a84c", borderRadius: 2 }} />
+           <View style={{ width: !fontsReady ? 11 : 22, height: 4, backgroundColor: "#c9a84c", borderRadius: 2 }} />
         </View>
       </View>
     </View>

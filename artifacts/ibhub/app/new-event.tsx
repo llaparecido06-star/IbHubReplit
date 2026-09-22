@@ -88,7 +88,7 @@ export default function NewEventScreen() {
     if (Platform.OS !== "web") {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== "granted") {
-        Alert.alert("Permissão necessária", "Autorize o acesso à galeria para selecionar uma imagem.");
+        Alert.alert(t("event.permission_title"), t("event.gallery_permission"));
         return;
       }
     }
@@ -124,7 +124,7 @@ export default function NewEventScreen() {
 
     if (visibility === "restrito" && restrictedPositions.length === 0) {
       setCreating(false);
-      Alert.alert("Atenção", "Selecione ao menos um cargo permitido para eventos restritos, ou escolha outra visibilidade.");
+      Alert.alert(t("common.attention"), t("event.restricted_error"));
       return;
     }
 
@@ -380,13 +380,13 @@ export default function NewEventScreen() {
 
           {localType === "online" && (
             <View style={styles.field}>
-              <Text style={[styles.label, { color: colors.navy }]}>Link do evento (Zoom, Meet...)</Text>
+              <Text style={[styles.label, { color: colors.navy }]}>{t("event.fields.online_link_label")}</Text>
               <Text style={[{ fontSize: 12, color: colors.mutedForeground, marginTop: -4 }]}>
-                Visível apenas para participantes confirmados
+                {t("event.fields.online_link_desc")}
               </Text>
               <TextInput
                 style={[styles.input, { backgroundColor: "#fff", borderColor: colors.border, color: colors.foreground }]}
-                placeholder="https://meet.google.com/..."
+                placeholder={t("event.fields.online_link_placeholder")}
                 placeholderTextColor={colors.mutedForeground}
                 value={onlineLink}
                 onChangeText={setOnlineLink}
@@ -403,9 +403,9 @@ export default function NewEventScreen() {
             <Text style={[styles.label, { color: colors.navy }]}>{t("event.fields.entry_type")}</Text>
             <View style={{ gap: 10 }}>
               {([
-                { key: "gratuito",        label: "Gratuito",            desc: "Sem custo para participar",          disabled: false },
-                { key: "pago-externo",    label: "Pago - Link Externo", desc: "Redireciona para plataforma de venda", disabled: false },
-                { key: "pago-integrado",  label: "Pago - Integrado",    desc: "Venda direta (em breve)",             disabled: true },
+                { key: "gratuito",        label: t("event.fields.entry_free"),        desc: t("event.fields.entry_free_desc"),        disabled: false },
+                { key: "pago-externo",    label: t("event.fields.entry_external"),    desc: t("event.fields.entry_external_desc"),    disabled: false },
+                { key: "pago-integrado",  label: t("event.fields.entry_integrated"),  desc: t("event.fields.entry_integrated_desc"),  disabled: true },
               ] as { key: EntryType; label: string; desc: string; disabled: boolean }[]).map((opt) => (
                 <TouchableOpacity
                   key={opt.key}
@@ -463,9 +463,9 @@ export default function NewEventScreen() {
             <Text style={[styles.label, { color: colors.navy }]}>{t("event.fields.visibility")}</Text>
             <View style={{ gap: 10 }}>
               {([
-                { key: "publico",   label: "Público",            desc: "Visível para toda a rede e indexável na busca",      dot: "#22c55e", icon: "eye" },
-                { key: "restrito",  label: "Restrito por Cargo",  desc: "Visível apenas para profissionais selecionados",     dot: "#f59e0b", icon: "users" },
-                { key: "privado",   label: "Privado/Secreto",     desc: "Apenas via link direto ou convite",                  dot: "#ef4444", icon: "lock" },
+                { key: "publico",   label: t("event.fields.visibility_public"),    desc: t("event.fields.visibility_public_desc"),    dot: "#22c55e", icon: "eye" },
+                { key: "restrito",  label: t("event.fields.visibility_restricted"), desc: t("event.fields.visibility_restricted_desc"), dot: "#f59e0b", icon: "users" },
+                { key: "privado",   label: t("event.fields.visibility_private"),   desc: t("event.fields.visibility_private_desc"),   dot: "#ef4444", icon: "lock" },
               ] as { key: Visibility; label: string; desc: string; dot: string; icon: any }[]).map((opt) => (
                 <TouchableOpacity
                   key={opt.key}
@@ -492,9 +492,9 @@ export default function NewEventScreen() {
 
           {visibility === "restrito" && (
             <View style={styles.field}>
-              <Text style={[styles.label, { color: colors.navy }]}>Cargos permitidos</Text>
+              <Text style={[styles.label, { color: colors.navy }]}>{t("event.fields.allowed_positions")}</Text>
               <Text style={[{ fontSize: 12, color: colors.mutedForeground, marginTop: -4 }]}>
-                Selecione um ou mais cargos que poderão ver este evento
+                {t("event.fields.allowed_positions_desc")}
               </Text>
               <View style={styles.areasGrid}>
                 {AREAS.map((area) => {
@@ -520,7 +520,7 @@ export default function NewEventScreen() {
               </View>
               {restrictedPositions.length === 0 && (
                 <Text style={[{ fontSize: 12, color: "#f59e0b", marginTop: 4 }]}>
-                  Selecione ao menos um cargo ou mude para Público/Privado
+                  {t("event.fields.allowed_positions_error")}
                 </Text>
               )}
             </View>

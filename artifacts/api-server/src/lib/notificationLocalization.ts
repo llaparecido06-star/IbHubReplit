@@ -8,6 +8,14 @@ type PushContent = {
   data?: Record<string, unknown>;
 };
 
+const ATTACHMENT_LABELS: Record<SupportedLang, Record<string, string>> = {
+  pt: { image: "📷 Foto", video: "🎥 Vídeo", audio: "🎤 Áudio", default: "Nova mensagem" },
+  en: { image: "📷 Photo", video: "🎥 Video", audio: "🎤 Audio", default: "New message" },
+  es: { image: "📷 Foto", video: "🎥 Video", audio: "🎤 Audio", default: "Nuevo mensaje" },
+  fr: { image: "📷 Photo", video: "🎥 Vidéo", audio: "🎤 Audio", default: "Nouveau message" },
+  it: { image: "📷 Foto", video: "🎥 Video", audio: "🎤 Audio", default: "Nuovo messaggio" },
+};
+
 const supabaseAdmin = createClient(
   process.env.EXPO_PUBLIC_SUPABASE_URL!,
   process.env.SUPABASE_SERVICE_ROLE_KEY!,
@@ -134,6 +142,7 @@ function normalizeLang(value: unknown): SupportedLang {
 
 function inferType(title: string, data?: Record<string, unknown>): string | null {
   const explicit = String(data?.notificationType ?? data?.type ?? "").toLowerCase();
+  if (explicit === "direct_message" || explicit === "group_message") return explicit;
   if (explicit && COPY.pt[explicit]) return explicit;
   const text = title.toLowerCase();
   if (text.includes("conexão aceita")) return "connection_accepted";
@@ -163,6 +172,22 @@ export function localizePushContent(content: PushContent, langValue: unknown): P
   const lang = normalizeLang(langValue);
   if (lang === "pt") return content;
   const type = inferType(content.title, content.data);
+  if (type === "direct_message" || type === "group_message") {
+    const preserveBody = content.data?.preserveBody === true;
+    const attachmentKind = String(content.data?.attachmentKind ?? "default");
+    const body = preserveBody
+      ? content.body
+      : ATTACHMENT_LABELS[lang][attachmentKind] ?? ATTACHMENT_LABELS[lang].default;
+    const senderName = String(content.data?.senderName ?? "").trim();
+    const groupName = String(content.data?.groupName ?? "").trim();
+    const title = type === "group_message" && senderName && groupName
+      ? lang === "en" ? `${senderName} in ${groupName}`
+      : lang === "es" ? `${senderName} en ${groupName}`
+      : lang === "fr" ? `${senderName} dans ${groupName}`
+      : `${senderName} in ${groupName}`
+      : content.title;
+    return { ...content, title, body };
+  }
   if (!type) return content;
   const translated = COPY[lang][type];
   return translated ? { ...content, title: translated[0], body: translated[1] } : content;

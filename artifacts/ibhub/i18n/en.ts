@@ -87,6 +87,9 @@ const en = {
     }
   },
   event: {
+    permission_title: "Permission required",
+    gallery_permission: "Allow gallery access to select an image.",
+    restricted_error: "Select at least one allowed role for restricted events, or choose another visibility.",
     screen_title: "New Event",
     step: "Stage",
     of: "of",
@@ -114,6 +117,17 @@ const en = {
       capacity: "Maximum capacity",
       capacity_placeholder: "Leave empty for unlimited",
       visibility: "Who can see this event?"
+       , online_link_label: "Event link (Zoom, Meet...)"
+       , online_link_desc: "Visible only to confirmed participants"
+       , online_link_placeholder: "https://meet.google.com/..."
+       , entry_free: "Free", entry_free_desc: "No cost to participate"
+       , entry_external: "Paid - External Link", entry_external_desc: "Redirects to a sales platform"
+       , entry_integrated: "Paid - Integrated", entry_integrated_desc: "Direct sales (coming soon)"
+       , visibility_public: "Public", visibility_public_desc: "Visible to the entire network and searchable"
+       , visibility_restricted: "Restricted by Role", visibility_restricted_desc: "Visible only to selected professionals"
+       , visibility_private: "Private/Secret", visibility_private_desc: "Only via direct link or invitation"
+       , allowed_positions: "Allowed roles", allowed_positions_desc: "Select one or more roles that can see this event"
+       , allowed_positions_error: "Select at least one role or switch to Public/Private"
     },
     errors: {
       not_logged: "You need to be logged in.",
@@ -130,6 +144,13 @@ const en = {
       create_company: "Create business page",
       back: "Back"
     }
+  },
+  market_public: {
+    back: "Back", title: "Market AI", hero_title: "Intelligence for the wine market", hero_text: "Find answers about imports, exports, retail, and trends with specialized data.",
+    how_title: "How it works", step1_title: "Choose a database", step1_text: "Select the market you want to analyze.", step2_title: "Ask your question", step2_text: "AI interprets the data for you.", step3_title: "Make better decisions", step3_text: "Receive clear, practical analysis.",
+    bases_title: "Explore available databases", bases_subtitle: "See what you can research.", explore_accessibility: "{{name}}. Sign in to explore",
+    base_brazil: "Imports, exports, retail, and the Brazilian market.", base_global: "International wine trade across 63 countries.", base_argentina: "Argentine wine exports.", base_chile: "Chilean wine exports.", base_colombia: "Wine imports in Colombia.", base_mexico: "Wine imports in Mexico.",
+    cta_title: "Ready to research the market?", cta_text: "Sign in or create an account to start using Market AI.", create_account: "Create a free account", have_account: "I already have an account", footnote: "An account is required to protect your history and manage your AI credits.",
   },
   common: {
     date_placeholder: "dd/mm/yyyy",
@@ -359,6 +380,12 @@ const en = {
     }
   },
   feed: {
+    connection_error_title: "Connection error", connection_error: "Check your connection and try again.",
+    permission_title: "Permission required", gallery_photo_permission: "Gallery access is required to select a photo.", gallery_video_permission: "Gallery access is required to select a video.",
+    video_too_long: "Video too long", video_duration_limit: "Videos can be up to {{duration}} long.",
+    file_too_large: "File too large", video_size_limit: "Videos can be up to {{size}}.", pdf_size_limit: "PDFs can be up to 50 MB.",
+    publish_error_title: "Publishing error", publish_error: "Could not create the post. Check your connection and try again.",
+    like_error: "Could not like this post. Please try again.", react_error: "Could not react. Please try again.", post_modal_pdf: "Post PDF", invalid_format: "Invalid format", invalid_video: "Please select a valid video file.",
     new_posts: "{{count}} new post",
     new_posts_plural: "{{count}} new posts",
     see_new: "View",
@@ -418,8 +445,6 @@ const en = {
     permission_camera: "We need access to the camera.",
     permission_gallery: "We need access to your gallery.",
     permission_microphone: "We need access to the microphone.",
-    video_too_long: "The video must be a maximum of {{max}} seconds.",
-    file_too_large: "File too large. Maximum: {{max}}.",
     upload_error: "Error sending file.",
     location_permission: "We need permission to access your location.",
     greeting: "Hello, {{name}}",
@@ -481,6 +506,7 @@ const en = {
     company_page_label: "Business Page"
   },
   profile: {
+    product_name_required: "Enter the product name.",
     edit: "Edit Profile",
     share: "Share",
     qr_code: "QR Code",
@@ -2048,6 +2074,7 @@ const en = {
     score_100: "100 — Perfect"
   },
   post_screen: {
+    report_sent: "Report sent", report_sent_msg: "Thank you for your feedback. Our team will review it.", report_error: "Could not send the report. Please try again.", report_send: "Send report", report_placeholder: "Select the reason for the report:",
     header_title: "Post",
     company_badge: "Company",
     user_fallback: "User",
@@ -2179,6 +2206,7 @@ const en = {
     remove_cert: "Remove {{cert}}"
   },
   chat_screen: {
+    search_messages: "Search messages...", search_conversations: "Search conversations...", no_conversations: "No conversations found",
     permission_title: "Permission required",
     permission_cancel: "Cancel",
     permission_open_settings: "Open Settings",
@@ -2406,6 +2434,9 @@ const en = {
     slide_to_cancel: "↑ Swipe to cancel  •  release to send"
   },
   group_settings_screen: {
+    error_update_access: "Could not update access type.",
+    access_restricted: "Restricted",
+    access_restricted_desc: "Does not appear in search · admin invitation only",
     header_title: "Settings",
     tab_members: "Members",
     tab_pending: "Pending",
@@ -3235,6 +3266,16 @@ const en = {
     sign_out: "Sign out",
   },
   market_ai: {
+    connection_error: "Could not connect to AI. Please try again.",
+    intro_error: "Could not load this database's introduction.",
+    builder_summary: "Research summary:",
+    no_selection: "No option selected.",
+    intro_loading: "Preparing this database",
+    intro_failed: "Introduction failed to load",
+    ready: "Market AI ready",
+    intro_loading_sub: "Loading dimensions, metrics, and examples from {{country}}.",
+    intro_failed_sub: "You can still write and send your question normally.",
+    intro_ready_sub: "Ask about market share, average prices, rankings, or wine market trends.",
     title: "Market AI",
     coming_soon: "COMING SOON",
     subtitle: "Wine market data intelligence.\nWe are preparing the launch.",

@@ -462,9 +462,9 @@ export default function PostDetailScreen() {
     setShowReportModal(false);
     setSelectedReason(null);
     if (ok) {
-      Alert.alert("Denúncia enviada", "Obrigado pelo seu feedback. Nossa equipe irá analisar.");
+      Alert.alert(t("post_screen.report_sent"), t("post_screen.report_sent_msg"));
     } else {
-      Alert.alert("Erro", "Não foi possível enviar a denúncia. Tente novamente.");
+      Alert.alert(t("common.error"), t("post_screen.report_error"));
     }
   };
 
@@ -849,7 +849,7 @@ export default function PostDetailScreen() {
               disabled={!selectedReason || reportSending}
             >
               <Text style={[reportStyles.submitText, { color: selectedReason ? "#fff" : "#9ca3af" }]}>
-                {reportSending ? "Enviando…" : "Enviar denúncia"}
+                {reportSending ? t("common.sending") : t("post_screen.report_send")}
               </Text>
             </TouchableOpacity>
           </Pressable>

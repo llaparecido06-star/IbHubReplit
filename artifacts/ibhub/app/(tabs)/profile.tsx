@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import i18n from "@/i18n";
 import { useRouter, useFocusEffect } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
 import {
@@ -233,13 +234,13 @@ function EmpresaTabPage({ companyId, topPad, bottomPad }: { companyId: string; t
 
   const pickImage = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (status !== "granted") { Alert.alert("Permissão necessária", "Precisamos de acesso à sua galeria."); return; }
+    if (status !== "granted") { Alert.alert(t("common.permission_required"), t("feed.permission_gallery")); return; }
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: "images", allowsEditing: true, aspect: [1, 1], quality: 0.8 });
     if (!result.canceled && result.assets[0]) { setPImg(result.assets[0].uri); setPImgChanged(true); }
   };
 
   const handleSaveProduct = async () => {
-    if (!pName.trim()) { Alert.alert("Atenção", "Informe o nome do produto."); return; }
+    if (!pName.trim()) { Alert.alert(t("common.attention"), t("profile.product_name_required")); return; }
     setSavingProduct(true);
     try {
       let imageUrl: string | null | undefined = undefined;
@@ -278,7 +279,7 @@ function EmpresaTabPage({ companyId, topPad, bottomPad }: { companyId: string; t
     setPosts(prev => prev.map(p => p.id === post.id ? { ...p, is_liked: !wasLiked, likes_count: wasLiked ? p.likes_count - 1 : p.likes_count + 1 } : p));
     try {
       const ok = await toggleLike(post.id, user.id, wasLiked, activeCompany?.id);
-      if (!ok) { setPosts(prev => prev.map(p => p.id === post.id ? { ...p, is_liked: wasLiked, likes_count: prevCount } : p)); Alert.alert("Erro", "Não foi possível curtir."); }
+      if (!ok) { setPosts(prev => prev.map(p => p.id === post.id ? { ...p, is_liked: wasLiked, likes_count: prevCount } : p)); Alert.alert(t("common.error"), t("feed.like_error")); }
     } catch (e: unknown) { setPosts(prev => prev.map(p => p.id === post.id ? { ...p, is_liked: wasLiked, likes_count: prevCount } : p)); }
   };
 
@@ -1368,7 +1369,7 @@ export default function ProfileScreen() {
                     <View style={{ flex: 1 }}>
                       <Text style={[styles.postName, { color: colors.navy }]}>{authorName}</Text>
                       <Text style={[styles.postDate, { color: colors.mutedForeground }]}>
-                        {new Date(post.created_at).toLocaleDateString("pt-BR")}
+                        {new Date(post.created_at).toLocaleDateString(i18n.resolvedLanguage ?? i18n.language)}
                       </Text>
                     </View>
                     <Feather name="bookmark" size={16} color={colors.gold} />

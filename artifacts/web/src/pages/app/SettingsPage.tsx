@@ -5,7 +5,7 @@ import { useAuth } from "@/context/AuthContext";
 import { usePermissions } from "@/context/PermissionsContext";
 import { fetchWebCompanyPages, type WebCompanyPage } from "@/services/api";
 import { useTranslation } from "react-i18next";
-import i18n from "@/i18n";
+import i18n, { normalizeLocale } from "@/i18n";
 import { supabase } from "@/lib/supabase";
 
 const GOLD   = "#c9a84c";
@@ -68,9 +68,10 @@ export default function SettingsPage() {
   const canCreateEmpresa = hasFeature("Criar Página Empresa");
 
   const [myPages, setMyPages] = useState<WebCompanyPage[]>([]);
-  const [currentLang, setCurrentLang] = useState(localStorage.getItem("ibhub_lang") ?? "pt");
+  const [currentLang, setCurrentLang] = useState(normalizeLocale(localStorage.getItem("ibhub_lang")));
   const [langOpen, setLangOpen] = useState(false);
   const [savingLang, setSavingLang] = useState(false);
+  const [langError, setLangError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!profile?.id || !canCreateEmpresa) return;
@@ -92,16 +93,24 @@ export default function SettingsPage() {
   };
 
   const handleLangChange = async (code: string) => {
-    setCurrentLang(code);
+    const locale = normalizeLocale(code);
+    setCurrentLang(locale);
     setLangOpen(false);
-    localStorage.setItem("ibhub_lang", code);
+    setLangError(null);
+    localStorage.setItem("ibhub_lang", locale);
     setSavingLang(true);
-    await i18n.changeLanguage(code);
-    if (profile?.id) {
+    await i18n.changeLanguage(locale);
+    if (profile?.id || profile?.user_id) {
       try {
-        await supabase.from("profiles").upsert({ id: profile.id, lang: code }, { onConflict: "id" });
-      } catch {
-        // ignore persistence errors; lang is saved in localStorage
+        let result: any = profile?.id
+          ? await supabase.from("profiles").update({ lang: locale }).eq("id", profile.id).select("id")
+          : { data: [], error: null };
+        if (!result.error && !(result.data?.length)) {
+          result = await supabase.from("profiles").update({ lang: locale }).eq("user_id", profile?.user_id).select("id");
+        }
+        if (result.error || !result.data?.length) throw result.error ?? new Error("Perfil não encontrado");
+      } catch (error) {
+        setLangError("Não foi possível salvar o idioma. Tente novamente.");
       }
     }
     setSavingLang(false);
@@ -235,7 +244,7 @@ export default function SettingsPage() {
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 15, fontWeight: 600, color: NAVY }}>{t("language")}</div>
               <div style={{ fontSize: 12, color: MUTED, marginTop: 1 }}>
-                {savingLang ? "…" : t(currentLangData.labelKey)}
+                {savingLang ? "…" : langError ?? t(currentLangData.labelKey)}
               </div>
             </div>
             <span style={{ color: MUTED, fontSize: 14 }}>{langOpen ? "▲" : "▼"}</span>

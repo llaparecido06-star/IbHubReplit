@@ -15,7 +15,7 @@ import { useTranslation } from "react-i18next";
 import { Feather } from "@/components/ui/Icon";
 import { useAuth, supabase } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
-import { changeLocale, LOCALE_STORAGE_KEY } from "@/i18n";
+import { changeLocale, LOCALE_STORAGE_KEY, normalizeLocale } from "@/i18n";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const LANGUAGES = [
@@ -38,7 +38,7 @@ export default function SettingsScreen() {
   const colors  = useColors();
   const router  = useRouter();
   const { t, i18n } = useTranslation();
-  const { profile, signOut } = useAuth();
+  const { profile, signOut, refreshProfile } = useAuth();
   const insets  = useSafeAreaInsets();
 
   const [langOpen, setLangOpen]         = useState(false);
@@ -47,7 +47,7 @@ export default function SettingsScreen() {
   // Sync selectedLang with persisted value on mount
   useEffect(() => {
     AsyncStorage.getItem(LOCALE_STORAGE_KEY).then((saved) => {
-      if (saved) setSelectedLang(saved);
+      if (saved) setSelectedLang(normalizeLocale(saved));
     }).catch(() => {});
   }, []);
 
@@ -64,13 +64,27 @@ export default function SettingsScreen() {
   };
 
   const handleSelectLang = async (code: string) => {
-    setSelectedLang(code);
+    const locale = normalizeLocale(code);
+    setSelectedLang(locale);
     setLangOpen(false);
-    await changeLocale(code);
-    // Persist to DB so the AI and other sessions use the correct language
-    if (profile?.id) {
-      const canonicalCode = code === "pt-BR" ? "pt" : code;
-      await supabase.from("profiles").upsert({ id: profile.id, lang: canonicalCode }, { onConflict: "id" });
+    try {
+      await changeLocale(locale);
+      // Existing installations can identify a profile by either column. Update
+      // the existing row first; never upsert a second row accidentally.
+      if (profile?.id || profile?.user_id) {
+        const canonicalCode = locale === "pt-BR" ? "pt" : locale;
+        let result: any = profile?.id
+          ? await supabase.from("profiles").update({ lang: canonicalCode }).eq("id", profile.id).select("id")
+          : { data: [], error: null };
+        if (!result.error && !(result.data?.length)) {
+          result = await supabase.from("profiles").update({ lang: canonicalCode }).eq("user_id", profile?.user_id).select("id");
+        }
+        if (result.error || !result.data?.length) throw result.error ?? new Error("Perfil não encontrado");
+        await refreshProfile();
+      }
+    } catch (error) {
+      Alert.alert(t("settings.language"), "Não foi possível salvar o idioma. Tente novamente.");
+      setSelectedLang(normalizeLocale(i18n.language));
     }
   };
 

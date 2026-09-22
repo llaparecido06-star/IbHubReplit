@@ -222,6 +222,7 @@ function ProductCard({
   onEdit: () => void;
   onDelete: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div
       onClick={onOpen}
@@ -264,7 +265,7 @@ function ProductCard({
             <span />
           )}
           {!isManager && (
-            <span style={{ fontSize: 12, fontWeight: 700, color: GOLD }}>Ver detalhes →</span>
+            <span style={{ fontSize: 12, fontWeight: 700, color: GOLD }}>{t("company_view_details")} →</span>
           )}
         </div>
         {isManager && (
@@ -289,7 +290,7 @@ function ProductCard({
 }
 
 function ProductModal({ product, onClose }: { product: CompanyProduct; onClose: () => void }) {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   return (
     <div onClick={onClose} style={{ position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.5)", zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
       <div onClick={e => e.stopPropagation()} style={{ backgroundColor: WHITE, borderRadius: 20, width: "100%", maxWidth: 520, maxHeight: "88vh", overflowY: "auto", boxShadow: "0 20px 60px rgba(0,0,0,0.18)" }}>
@@ -313,7 +314,7 @@ function ProductModal({ product, onClose }: { product: CompanyProduct; onClose: 
           {product.description ? (
             <p style={{ fontSize: 14, color: NAVY, lineHeight: 1.7, margin: "0 0 12px", whiteSpace: "pre-wrap" }}>{product.description}</p>
           ) : (
-            <p style={{ fontSize: 14, color: MUTED, fontStyle: "italic", margin: "0 0 12px" }}>Sem descrição.</p>
+            <p style={{ fontSize: 14, color: MUTED, fontStyle: "italic", margin: "0 0 12px" }}>{t("company_no_description")}</p>
           )}
           <div style={{ fontSize: 12, color: MUTED, marginTop: 16 }}>Adicionado em {formatDate(product.created_at, i18n.language)}</div>
         </div>
@@ -333,6 +334,7 @@ function ProductForm({
   onClose: () => void;
   onSaved: (product: CompanyProduct) => void;
 }) {
+  const { t } = useTranslation();
   const [name, setName]               = useState(initial?.name ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
   const [price, setPrice]             = useState(initial?.price ?? "");
@@ -354,9 +356,9 @@ function ProductForm({
 
   function pickFile(file: File) {
     setError(null);
-    if (!file.type.startsWith("image/")) { setError("Selecione um arquivo de imagem (jpg, png, webp)."); return; }
+    if (!file.type.startsWith("image/")) { setError(t("company_image_type_error")); return; }
     const maxBytes = 5 * 1024 * 1024;
-    if (file.size > maxBytes) { setError("Imagem muito grande. Limite: 5 MB."); return; }
+    if (file.size > maxBytes) { setError(t("company_image_size_error")); return; }
     setPendingFile(file);
     if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
     const url = URL.createObjectURL(file);
@@ -366,7 +368,7 @@ function ProductForm({
 
   async function handleSave() {
     setError(null);
-    if (!name.trim()) { setError("Dê um nome ao item."); return; }
+    if (!name.trim()) { setError(t("company_product_name_error")); return; }
     setSaving(true);
     try {
       let saved: CompanyProduct | null = null;
@@ -377,7 +379,7 @@ function ProductForm({
           price: price.trim() || null,
           category,
         });
-        if (!ok) { setError("Não foi possível salvar."); setSaving(false); return; }
+        if (!ok) { setError(t("company_product_save_error")); setSaving(false); return; }
         saved = { ...initial, name: name.trim(), description: description.trim() || null, price: price.trim() || null, category, image_url: imageUrl };
       } else {
         saved = await createCompanyProduct({
@@ -388,7 +390,7 @@ function ProductForm({
           category,
           image_url: null,
         });
-        if (!saved) { setError("Não foi possível criar o item."); setSaving(false); return; }
+        if (!saved) { setError(t("company_product_create_error")); setSaving(false); return; }
       }
 
       if (pendingFile && saved) {
@@ -403,7 +405,7 @@ function ProductForm({
       onClose();
     } catch (e) {
       console.warn("ProductForm save:", e);
-      setError("Erro inesperado ao salvar.");
+      setError(t("company_product_unexpected_error"));
     } finally {
       setSaving(false);
     }
@@ -916,8 +918,8 @@ export default function EmpresaPage() {
           posts.length === 0 ? (
             <div style={{ backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14, padding: "48px 24px", textAlign: "center" }}>
               <div style={{ fontSize: 40, marginBottom: 12 }}>📝</div>
-              <h3 style={{ fontSize: 16, fontWeight: 800, color: NAVY, margin: "0 0 8px" }}>Nenhuma publicação ainda</h3>
-              <p style={{ fontSize: 14, color: MUTED }}>Esta empresa ainda não publicou nada.</p>
+              <h3 style={{ fontSize: 16, fontWeight: 800, color: NAVY, margin: "0 0 8px" }}>{t("company_no_posts")}</h3>
+                <p style={{ fontSize: 14, color: MUTED }}>{t("company_no_posts_desc")}</p>
             </div>
           ) : (
             posts.map(post => <MiniPostCard key={post.id} post={post} currentUserId={user?.id ?? null} onImageClick={(images, index) => setLightbox({ images, index })} />)
@@ -936,7 +938,7 @@ export default function EmpresaPage() {
               <div style={{ backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 14, padding: "48px 24px", textAlign: "center" }}>
                 <div style={{ fontSize: 40, marginBottom: 12 }}>💼</div>
                 <h3 style={{ fontSize: 16, fontWeight: 800, color: NAVY, margin: "0 0 8px" }}>Nenhuma vaga publicada</h3>
-                <p style={{ fontSize: 14, color: MUTED }}>Esta empresa ainda não tem vagas abertas.</p>
+                <p style={{ fontSize: 14, color: MUTED }}>{t("company_no_jobs")}</p>
               </div>
             ) : (
               opportunities.map(op => (
@@ -953,7 +955,7 @@ export default function EmpresaPage() {
             {company.bio ? (
               <p style={{ fontSize: 14, color: NAVY, lineHeight: 1.7, margin: "0 0 16px", whiteSpace: "pre-wrap" }}>{company.bio}</p>
             ) : (
-              <p style={{ fontSize: 14, color: MUTED, marginBottom: 16 }}>Nenhuma descrição adicionada.</p>
+              <p style={{ fontSize: 14, color: MUTED, marginBottom: 16 }}>{t("company_no_description")}</p>
             )}
             <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 12 }}>
               {company.industry && (

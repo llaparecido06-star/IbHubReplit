@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import i18n from "@/i18n";
 import {
   ActivityIndicator,
   Alert,
@@ -589,7 +590,7 @@ export default function WineCellarScreen() {
             <Text style={[styles.valueBannerText, { color: colors.navy }]}>
               {t("wine_cellar_screen.value_banner")}{" "}
               <Text style={{ fontWeight: "800", color: colors.gold }}>
-                R$ {cellarValue.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                R$ {cellarValue.toLocaleString(i18n.resolvedLanguage ?? i18n.language, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </Text>
             </Text>
           </View>
@@ -692,7 +693,7 @@ export default function WineCellarScreen() {
                 <View style={styles.wineMeta}>
                   {wine.region && <Text style={[styles.wineMetaText, { color: colors.mutedForeground }]}>{wine.region}</Text>}
                   <Text style={[styles.wineMetaText, { color: colors.mutedForeground }]}>{wine.qty}x</Text>
-                  {wine.price != null && <Text style={[styles.wineMetaText, { color: colors.gold }]}>R$ {Number(wine.price).toFixed(2)}</Text>}
+                  {wine.price != null && <Text style={[styles.wineMetaText, { color: colors.gold }]}>R$ {Number(wine.price).toLocaleString(i18n.resolvedLanguage ?? i18n.language, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text>}
                   {wine.is_private && <Feather name="eye-off" size={12} color={colors.mutedForeground} />}
                   {wine.ean && (
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>

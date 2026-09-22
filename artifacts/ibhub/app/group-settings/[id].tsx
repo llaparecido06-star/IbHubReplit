@@ -272,7 +272,7 @@ export default function GroupSettingsScreen() {
     const { error } = await supabase.from("groups").update({ access: editAccess }).eq("id", id);
     setSavingAccess(false);
     if (error) {
-      Alert.alert(t("group_settings_screen.error_title"), "Não foi possível atualizar o tipo de acesso.");
+      Alert.alert(t("group_settings_screen.error_title"), t("group_settings_screen.error_update_access"));
     } else {
       setGroup(prev => ({ ...prev, access: editAccess }));
     }
@@ -376,7 +376,7 @@ export default function GroupSettingsScreen() {
               {[
                 { value: "aberto" as const, label: "Aberto", desc: "Aparece na busca · qualquer pessoa pode entrar", icon: "globe" as const },
                 { value: "fechado" as const, label: "Fechado", desc: "Aparece na busca · entrada requer aprovação do admin", icon: "lock" as const },
-                { value: "restrito" as const, label: "Restrito", desc: "Não aparece na busca · somente por convite do admin", icon: "shield" as const },
+                { value: "restrito" as const, label: t("group_settings_screen.access_restricted"), desc: t("group_settings_screen.access_restricted_desc"), icon: "shield" as const },
               ].map((opt) => {
                 const isSelected = editAccess === opt.value;
                 return (

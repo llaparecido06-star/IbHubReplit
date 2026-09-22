@@ -3,6 +3,7 @@ import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import { logger } from "../lib/logger.js";
 import { getBrevoClient, BREVO_SENDER } from "../lib/brevo.js";
 import { buildPasswordResetHtml } from "../lib/emailTemplates.js";
+import { localizeEmailSubject } from "../lib/emailLocalization.js";
 
 const router: IRouter = Router();
 
@@ -90,6 +91,12 @@ router.post("/auth/reset-password", async (req: Request, res: Response): Promise
     }
 
     const resetUrl = data.properties.action_link;
+    // Language is read only after a valid recovery link exists; failures retain
+    // the same generic response and timing/behavior as the anti-enumeration path.
+    const recoveryUserId = data.user?.id;
+    const { data: recoveryProfile } = recoveryUserId
+      ? await supabaseAdmin.from("profiles").select("lang").eq("id", recoveryUserId).maybeSingle()
+      : { data: null };
 
     const brevo = getBrevoClient();
     if (!brevo) {
@@ -106,8 +113,8 @@ router.post("/auth/reset-password", async (req: Request, res: Response): Promise
     await brevo.transactionalEmails.sendTransacEmail({
       sender: BREVO_SENDER,
       to: [{ email: email.trim().toLowerCase() }],
-      subject: "Redefinição de senha — ibhub",
-      htmlContent: buildPasswordResetHtml({ resetUrl }),
+       subject: localizeEmailSubject("reset", recoveryProfile?.lang),
+       htmlContent: buildPasswordResetHtml({ resetUrl, lang: recoveryProfile?.lang }),
     });
 
     logger.info({ email }, "auth/reset-password: recovery email sent via Brevo");

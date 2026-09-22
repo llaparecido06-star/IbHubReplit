@@ -1,4 +1,5 @@
 import { getCachedSession } from "@/lib/supabase";
+import i18n from "@/i18n";
 
 const apiBase = (import.meta.env.VITE_API_URL as string | undefined) ?? `${window.location.origin}/api`;
 
@@ -65,6 +66,7 @@ async function authHeaders(json = false): Promise<Record<string, string>> {
   const session = await getCachedSession();
   const token = session?.access_token;
   return {
+    "Accept-Language": i18n.language || "pt",
     ...(json ? { "Content-Type": "application/json" } : {}),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
   };

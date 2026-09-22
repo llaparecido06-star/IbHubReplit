@@ -137,6 +137,9 @@ const es = {
     },
   },
   event: {
+    permission_title: "Permiso necesario",
+    gallery_permission: "Autoriza el acceso a la galería para seleccionar una imagen.",
+    restricted_error: "Selecciona al menos un cargo permitido para eventos restringidos o elige otra visibilidad.",
     screen_title: "Nuevo Evento",
     step: "Paso",
     of: "de",
@@ -164,6 +167,17 @@ const es = {
       capacity: "Capacidad máxima",
       capacity_placeholder: "Dejar vacío para ilimitado",
       visibility: "¿Quién puede ver este evento?",
+      online_link_label: "Enlace del evento (Zoom, Meet...)",
+      online_link_desc: "Visible solo para participantes confirmados",
+      online_link_placeholder: "https://meet.google.com/...",
+      entry_free: "Gratuito", entry_free_desc: "Sin costo para participar",
+      entry_external: "Pago - Enlace externo", entry_external_desc: "Redirige a una plataforma de venta",
+      entry_integrated: "Pago - Integrado", entry_integrated_desc: "Venta directa (próximamente)",
+      visibility_public: "Público", visibility_public_desc: "Visible para toda la red y localizable en búsquedas",
+      visibility_restricted: "Restringido por cargo", visibility_restricted_desc: "Visible solo para profesionales seleccionados",
+      visibility_private: "Privado/Secreto", visibility_private_desc: "Solo mediante enlace directo o invitación",
+      allowed_positions: "Cargos permitidos", allowed_positions_desc: "Selecciona uno o más cargos que podrán ver este evento",
+      allowed_positions_error: "Selecciona al menos un cargo o cambia a Público/Privado",
     },
     errors: {
       not_logged: "Debes estar conectado.",
@@ -180,6 +194,13 @@ const es = {
       create_company: "Crear página de empresa",
       back: "Volver",
     },
+  },
+  market_public: {
+    back: "Volver", title: "IA de Mercado", hero_title: "Inteligencia para el mercado del vino", hero_text: "Encuentra respuestas sobre importación, exportación, retail y tendencias con datos especializados.",
+    how_title: "Cómo funciona", step1_title: "Elige una base", step1_text: "Selecciona el mercado que quieres analizar.", step2_title: "Haz tu pregunta", step2_text: "La IA interpreta los datos por ti.", step3_title: "Toma mejores decisiones", step3_text: "Recibe un análisis claro y práctico.",
+    bases_title: "Explora las bases disponibles", bases_subtitle: "Mira lo que podrás consultar.", explore_accessibility: "{{name}}. Inicia sesión para explorar",
+    base_brazil: "Importación, exportación, retail y mercado brasileño.", base_global: "Comercio internacional de vinos en 63 países.", base_argentina: "Exportaciones argentinas de vino.", base_chile: "Exportaciones chilenas de vino.", base_colombia: "Importaciones de vino en Colombia.", base_mexico: "Importaciones de vino en México.",
+    cta_title: "¿Listo para consultar el mercado?", cta_text: "Entra o crea tu cuenta para empezar a usar la IA de Mercado.", create_account: "Crear cuenta gratis", have_account: "Ya tengo una cuenta", footnote: "Es necesario registrarse para proteger tu historial y controlar tus créditos de IA.",
   },
   common: {
     date_placeholder: "dd/mm/aaaa",
@@ -409,6 +430,12 @@ const es = {
     },
   },
   feed: {
+    connection_error_title: "Error de conexión", connection_error: "Comprueba tu conexión e inténtalo de nuevo.",
+    permission_title: "Permiso necesario", gallery_photo_permission: "Necesitamos acceso a la galería para seleccionar una foto.", gallery_video_permission: "Necesitamos acceso a la galería para seleccionar un vídeo.",
+    video_too_long: "Vídeo demasiado largo", video_duration_limit: "El vídeo puede durar como máximo {{duration}}.",
+    file_too_large: "Archivo demasiado grande", video_size_limit: "El vídeo puede tener como máximo {{size}}.", pdf_size_limit: "El PDF puede tener como máximo 50 MB.",
+    publish_error_title: "Error al publicar", publish_error: "No se pudo crear la publicación. Comprueba tu conexión e inténtalo de nuevo.",
+    like_error: "No se pudo indicar que te gusta. Inténtalo de nuevo.", react_error: "No se pudo reaccionar. Inténtalo de nuevo.", post_modal_pdf: "Publicar PDF", invalid_format: "Formato no válido", invalid_video: "Selecciona un archivo de vídeo válido.",
     new_posts: "{{count}} nueva publicación",
     new_posts_plural: "{{count}} nuevas publicaciones",
     see_new: "Ver",
@@ -468,8 +495,6 @@ const es = {
     permission_camera: "Necesitamos acceso a la cámara.",
     permission_gallery: "Necesitamos acceso a tu galería.",
     permission_microphone: "Necesitamos acceso al micrófono.",
-    video_too_long: "El video debe durar máximo {{max}} segundos.",
-    file_too_large: "Archivo muy grande. Máximo: {{max}}.",
     upload_error: "Error al subir archivo.",
     location_permission: "Necesitamos permiso para acceder a tu ubicación.",
     greeting: "Hola, {{name}}",
@@ -531,6 +556,7 @@ const es = {
     company_page_label: "Página empresarial",
   },
   profile: {
+    product_name_required: "Introduce el nombre del producto.",
     edit: "Editar Perfil",
     share: "Compartir",
     qr_code: "Código QR",
@@ -2101,6 +2127,7 @@ const es = {
   },
 
   post_screen: {
+    report_sent: "Denuncia enviada", report_sent_msg: "Gracias por tus comentarios. Nuestro equipo lo revisará.", report_error: "No se pudo enviar la denuncia. Inténtalo de nuevo.", report_send: "Enviar denuncia", report_placeholder: "Selecciona el motivo de la denuncia:",
     header_title: "Publicación",
     company_badge: "Empresa",
     user_fallback: "Usuario",
@@ -2225,6 +2252,7 @@ const es = {
   },
 
   chat_screen: {
+    search_messages: "Buscar mensajes...", search_conversations: "Buscar conversación...", no_conversations: "No se encontraron conversaciones",
     permission_title: "Permiso necesario",
     permission_cancel: "Cancelar",
     permission_open_settings: "Abrir Ajustes",
@@ -2489,6 +2517,9 @@ const es = {
   },
 
   group_settings_screen: {
+    error_update_access: "No se pudo actualizar el tipo de acceso.",
+    access_restricted: "Restringido",
+    access_restricted_desc: "No aparece en la búsqueda · solo por invitación del administrador",
     header_title: "Configuración",
     tab_members: "Miembros",
     tab_pending: "Pendientes",
@@ -3278,6 +3309,16 @@ const es = {
     sign_out: "Salir",
   },
   market_ai: {
+    connection_error: "No se pudo conectar con la IA. Inténtalo de nuevo.",
+    intro_error: "No se pudo cargar la presentación de esta base.",
+    builder_summary: "Resumen de la investigación:",
+    no_selection: "Ninguna opción seleccionada.",
+    intro_loading: "Preparando esta base",
+    intro_failed: "No se cargó la presentación",
+    ready: "IA de Mercado lista",
+    intro_loading_sub: "Cargando dimensiones, métricas y ejemplos de {{country}}.",
+    intro_failed_sub: "Aún puedes escribir y enviar tu pregunta normalmente.",
+    intro_ready_sub: "Pregunta sobre cuota de mercado, precios medios, rankings o tendencias del vino.",
     title: "IA de Mercado",
     coming_soon: "PRÓXIMAMENTE",
     subtitle: "Inteligencia de datos del mercado vitivinícola.\nEstamos preparando el lanzamiento.",

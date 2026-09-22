@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import i18n from "@/i18n";
 import {
   ActivityIndicator,
   AppState,
@@ -446,7 +447,7 @@ function KPICard({ kpi, colors }: { kpi: API.MarketKPI; colors: any }) {
               <View style={styles.kpiModalMeta}>
                 <Feather name="clock" size={12} color={colors.mutedForeground} />
                 <Text style={[styles.kpiModalMetaText, { color: colors.mutedForeground }]}>
-                  {t("mercado_screen.kpi_updated", { date: new Date(modal.kpi.updatedAt).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" }) })}
+                  {t("mercado_screen.kpi_updated", { date: new Date(modal.kpi.updatedAt).toLocaleDateString(i18n.resolvedLanguage ?? i18n.language, { day: "2-digit", month: "short", year: "numeric" }) })}
                 </Text>
               </View>
             ) : null}
@@ -2320,7 +2321,7 @@ function MarketCommentItem({
   const authorPos   = comment.author?.position;
   const authorComp  = comment.author?.company;
   const subtitle    = [authorPos, authorComp].filter(Boolean).join(" · ");
-  const timeStr     = new Date(comment.created_at).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+  const timeStr     = new Date(comment.created_at).toLocaleDateString(i18n.resolvedLanguage ?? i18n.language, { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
   const [liked,      setLiked]      = useState(comment.is_liked ?? false);
   const [likeCount,  setLikeCount]  = useState(comment.likes_count ?? 0);
   const [liking,     setLiking]     = useState(false);
@@ -2775,7 +2776,7 @@ function MarketPostCardMobile({ post: initialPost, userId, onLikeToggle, colors,
   const [showLikers,     setShowLikers]     = useState(false);
   const [liking,         setLiking]         = useState(false);
   const [showReactions,  setShowReactions]  = useState(false);
-  const dateStr = new Date(post.created_at).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" });
+  const dateStr = new Date(post.created_at).toLocaleDateString(i18n.resolvedLanguage ?? i18n.language, { day: "2-digit", month: "short", year: "numeric" });
 
   useEffect(() => { setPost(initialPost); }, [initialPost]);
 
@@ -3884,7 +3885,7 @@ export default function MercadoScreen() {
               {/* Última atualização */}
               {data.updated_at ? (
                 <Text style={[styles.updatedAt, { color: colors.mutedForeground }]}>
-                  {t("mercado_screen.updated_at", { date: new Date(data.updated_at).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" }) })}
+                  {t("mercado_screen.updated_at", { date: new Date(data.updated_at).toLocaleDateString(i18n.resolvedLanguage ?? i18n.language, { day: "2-digit", month: "short", year: "numeric" }) })}
                 </Text>
               ) : null}
             </>

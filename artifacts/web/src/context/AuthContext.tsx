@@ -38,6 +38,7 @@ interface Profile {
   courtesy_until: string | null;
   annual_plan: string | null;
   annual_plan_expires_at: string | null;
+  lang?: string | null;
 }
 
 interface AuthContextType {
@@ -105,7 +106,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           Array.isArray(d.areas) ? d.areas as string[] : [];
         setProfile({ ...d, headline, areas_of_expertise } as Profile);
         // Persist lang to localStorage and apply to i18n so all UI reflects user's language
-        const profileLang = (d.lang as string | undefined) ?? "pt";
+        const profileLang = normalizeWebLocale(d.lang);
         localStorage.setItem("ibhub_lang", profileLang);
         i18next.changeLanguage(profileLang).catch(() => {});
       }
@@ -387,6 +388,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       {children}
     </AuthContext.Provider>
   );
+}
+
+function normalizeWebLocale(value: unknown): "pt" | "en" | "es" | "fr" | "it" {
+  const code = String(value ?? "").toLowerCase().trim().split("-")[0];
+  return ["pt", "en", "es", "fr", "it"].includes(code) ? code as any : "pt";
 }
 
 export function useAuth() {

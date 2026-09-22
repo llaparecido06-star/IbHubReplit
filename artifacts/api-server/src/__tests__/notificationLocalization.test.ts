@@ -33,4 +33,18 @@ describe("notification localization", () => {
     };
     expect(localizePushContent(content, "en")).toEqual(content);
   });
+
+  it("localizes generated attachment previews without translating authored messages", () => {
+    expect(localizePushContent({
+      title: "Ana",
+      body: "📷 Foto",
+      data: { type: "direct_message", attachmentKind: "image", preserveBody: false },
+    }, "en")).toMatchObject({ title: "Ana", body: "📷 Photo" });
+
+    expect(localizePushContent({
+      title: "Ana",
+      body: "Texto escrito pela pessoa",
+      data: { type: "direct_message", attachmentKind: "text", preserveBody: true },
+    }, "es")).toMatchObject({ title: "Ana", body: "Texto escrito pela pessoa" });
+  });
 });

@@ -80,6 +80,7 @@ export default function SocialCompletePage() {
       username: username.trim().toLowerCase(),
       position: position.trim() || null,
       areas_of_expertise: areas,
+      lang: localStorage.getItem("ibhub_lang") ?? "pt",
       areas,
       plan: "comunidade_ideal_bi",
       created_at: new Date().toISOString(),

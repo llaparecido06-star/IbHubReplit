@@ -73,8 +73,8 @@ export function ArticleView({ article, isAuthor }: { article: ArticleDetail | Ar
           <span style={{ width: 44, height: 44, borderRadius: "50%", background: a.is_company ? GOLD : NAVY, color: WHITE, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, fontWeight: 700 }}>{(a.name?.[0] ?? "?").toUpperCase()}</span>
         )}
         <div>
-          <div style={{ fontSize: 15, fontWeight: 700, color: NAVY }}>{a.name ?? "Autor"}</div>
-          <div style={{ fontSize: 12, color: MUTED }}>{a.is_company ? "Empresa" : "Autor"}</div>
+          <div style={{ fontSize: 15, fontWeight: 700, color: NAVY }}>{a.name ?? t("article_author")}</div>
+          <div style={{ fontSize: 12, color: MUTED }}>{a.is_company ? t("company_label") : t("article_author")}</div>
         </div>
       </div>
       <div className="article-body" dangerouslySetInnerHTML={{ __html: sanitizeHtml(article.content) }} />
@@ -84,6 +84,7 @@ export function ArticleView({ article, isAuthor }: { article: ArticleDetail | Ar
 
 /** Minimal public header shown to visitors who aren't logged in. */
 function PublicArticleShell({ children }: { children: React.ReactNode }) {
+  const { t } = useTranslation();
   const [, setLocation] = useLocation();
   return (
     <div style={{ minHeight: "100vh", background: BG }}>
@@ -93,10 +94,10 @@ function PublicArticleShell({ children }: { children: React.ReactNode }) {
         </div>
         <div style={{ display: "flex", gap: 10 }}>
           <button onClick={() => setLocation("/login")} style={{ padding: "7px 16px", borderRadius: 8, border: `1px solid ${GOLD}40`, background: "transparent", color: GOLD, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>
-            Entrar
+             {t("sign_in")}
           </button>
           <button onClick={() => setLocation("/cadastro")} style={{ padding: "7px 16px", borderRadius: 8, border: "none", background: GOLD, color: WHITE, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>
-            Criar conta grátis
+             {t("create_free_account")}
           </button>
         </div>
       </div>
@@ -109,6 +110,7 @@ function PublicArticleShell({ children }: { children: React.ReactNode }) {
 
 /** Inline gate card shown below the faded content preview. */
 function ContentGate() {
+  const { t } = useTranslation();
   const [, setLocation] = useLocation();
   return (
     <div style={{
@@ -117,7 +119,7 @@ function ContentGate() {
       boxShadow: "0 4px 24px rgba(13,27,42,0.08)",
     }}>
       <div style={{ width: 52, height: 52, borderRadius: "50%", background: `${GOLD}18`, display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 14px", fontSize: 24 }}>📰</div>
-      <div style={{ fontSize: 21, fontWeight: 900, color: NAVY, marginBottom: 8 }}>Continue lendo gratuitamente</div>
+      <div style={{ fontSize: 21, fontWeight: 900, color: NAVY, marginBottom: 8 }}>{t("article_continue_free")}</div>
       <div style={{ fontSize: 14, color: MUTED, marginBottom: 26, lineHeight: 1.6, maxWidth: 380, margin: "0 auto 26px" }}>
         Cadastre-se para ler artigos completos, acompanhar especialistas e ficar por dentro do mercado de vinhos.
       </div>
@@ -126,13 +128,13 @@ function ContentGate() {
           onClick={() => setLocation("/cadastro")}
           style={{ padding: "12px 28px", borderRadius: 10, border: "none", background: GOLD, color: WHITE, fontSize: 15, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}
         >
-          Criar conta grátis
+           {t("create_free_account")}
         </button>
         <button
           onClick={() => setLocation("/login")}
           style={{ padding: "12px 24px", borderRadius: 10, border: `1px solid ${BORDER}`, background: WHITE, color: NAVY, fontSize: 15, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}
         >
-          Já tenho conta
+           {t("article_have_account")}
         </button>
       </div>
     </div>
@@ -142,6 +144,7 @@ function ContentGate() {
 /** Article header rendered for public (non-authenticated) visitors. */
 function PublicArticleHeader({ article }: { article: ArticleDetail }) {
   const [, setLocation] = useLocation();
+  const { t } = useTranslation();
   const a = article.author;
   const authorHref = a.is_company ? `/app/empresa/${a.company_page_id ?? a.id}` : `/app/usuario/${a.id}`;
   return (
@@ -170,8 +173,8 @@ function PublicArticleHeader({ article }: { article: ArticleDetail }) {
             </span>
           )}
           <div>
-            <div style={{ fontSize: 14, fontWeight: 700, color: NAVY }}>{a.name ?? "Autor"}</div>
-            <div style={{ fontSize: 12, color: MUTED }}>{a.is_company ? "Empresa" : "Autor"}</div>
+            <div style={{ fontSize: 14, fontWeight: 700, color: NAVY }}>{a.name ?? t("article_author")}</div>
+            <div style={{ fontSize: 12, color: MUTED }}>{a.is_company ? t("company_label") : t("article_author")}</div>
           </div>
         </div>
         <h1 style={{ fontSize: 30, fontWeight: 900, color: NAVY, margin: "0 0 10px", lineHeight: 1.2 }}>{article.title}</h1>
@@ -210,8 +213,8 @@ function ShareMenu({ title, slug }: { title: string; slug: string }) {
       <button onClick={() => setOpen((o) => !o)} style={{ padding: "8px 16px", borderRadius: 10, border: `1px solid ${BORDER}`, background: WHITE, color: NAVY, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>↗ {t("article_share_btn")}</button>
       {open && (
         <div style={{ position: "absolute", right: 0, top: "110%", background: WHITE, border: `1px solid ${BORDER}`, borderRadius: 12, boxShadow: "0 8px 24px rgba(0,0,0,0.12)", overflow: "hidden", zIndex: 20, minWidth: 210 }}>
-          <button onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(`${title} ${url}`)}`, "_blank")} style={{ width: "100%", textAlign: "left", padding: "11px 16px", background: "none", border: "none", cursor: "pointer", fontSize: 13, fontWeight: 600, color: NAVY, fontFamily: "inherit" }}>💬 {t("article_share_btn")} no WhatsApp</button>
-          <button onClick={copyLink} style={{ width: "100%", textAlign: "left", padding: "11px 16px", background: "none", border: "none", borderTop: `1px solid ${BORDER}`, cursor: "pointer", fontSize: 13, fontWeight: 600, color: NAVY, fontFamily: "inherit" }}>{copied ? "✓ Link copiado!" : "🔗 Copiar link"}</button>
+          <button onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(`${title} ${url}`)}`, "_blank")} style={{ width: "100%", textAlign: "left", padding: "11px 16px", background: "none", border: "none", cursor: "pointer", fontSize: 13, fontWeight: 600, color: NAVY, fontFamily: "inherit" }}>💬 {t("article_share_whatsapp")}</button>
+          <button onClick={copyLink} style={{ width: "100%", textAlign: "left", padding: "11px 16px", background: "none", border: "none", borderTop: `1px solid ${BORDER}`, cursor: "pointer", fontSize: 13, fontWeight: 600, color: NAVY, fontFamily: "inherit" }}>{copied ? t("article_link_copied") : t("article_copy_link")}</button>
         </div>
       )}
     </div>
@@ -340,7 +343,7 @@ export default function ArticleDetailPage() {
   return (
     <AppShell>
       <div style={{ maxWidth: 760, margin: "0 auto", padding: "24px 16px 60px" }}>
-        <button onClick={() => setLocation("/app/artigos")} style={{ background: "none", border: "none", color: MUTED, fontSize: 13, fontWeight: 600, cursor: "pointer", padding: 0, marginBottom: 18 }}>← Voltar aos artigos</button>
+          <button onClick={() => setLocation("/app/artigos")} style={{ background: "none", border: "none", color: MUTED, fontSize: 13, fontWeight: 600, cursor: "pointer", padding: 0, marginBottom: 18 }}>{t("article_back_to_articles")}</button>
 
         {loading ? (
           <div style={{ textAlign: "center", padding: 60, color: MUTED }}>⏳ Carregando…</div>
@@ -353,7 +356,7 @@ export default function ArticleDetailPage() {
           <>
             <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 12 }}>
               {isAuthor && (
-                <button onClick={() => setLocation(`/app/artigos/${article.slug}/editar`)} style={{ padding: "8px 16px", borderRadius: 10, border: `1px solid ${BORDER}`, background: WHITE, color: NAVY, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", marginRight: 8 }}>✏️ Editar</button>
+                <button onClick={() => setLocation(`/app/artigos/${article.slug}/editar`)} style={{ padding: "8px 16px", borderRadius: 10, border: `1px solid ${BORDER}`, background: WHITE, color: NAVY, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", marginRight: 8 }}>✏️ {t("edit")}</button>
               )}
               <ShareMenu title={translation?.title ?? article.title} slug={article.slug} />
             </div>
@@ -389,7 +392,7 @@ export default function ArticleDetailPage() {
 
             {more.length > 0 && (
               <div style={{ marginTop: 48 }}>
-                <h3 style={{ fontSize: 18, fontWeight: 800, color: NAVY, margin: "0 0 16px" }}>Mais deste autor</h3>
+                <h3 style={{ fontSize: 18, fontWeight: 800, color: NAVY, margin: "0 0 16px" }}>{t("article_more_from_author")}</h3>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: 14 }}>
                   {more.map((m) => <MiniCard key={m.id} article={m} />)}
                 </div>

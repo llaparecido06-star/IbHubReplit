@@ -1,3 +1,5 @@
+import { formatEmailDate, localizeEmailHtml, normalizeEmailLocale } from "./emailLocalization.js";
+
 export function escapeHtml(str: string): string {
   return str
     .replace(/&/g, "&amp;")
@@ -37,8 +39,8 @@ function wrapEmailLayout(opts: { title: string; bodyHtml: string; footerHtml?: s
 </html>`;
 }
 
-export function buildPasswordResetHtml(opts: { resetUrl: string }): string {
-  return wrapEmailLayout({
+export function buildPasswordResetHtml(opts: { resetUrl: string; lang?: unknown }): string {
+  return localizeEmailHtml(wrapEmailLayout({
     title: "Redefinição de senha",
     bodyHtml: `
       <p style="color:#ffffff;font-size:16px;line-height:1.6;margin:0 0 16px;">
@@ -57,13 +59,13 @@ export function buildPasswordResetHtml(opts: { resetUrl: string }): string {
         Se você não solicitou a redefinição de senha, ignore este e-mail — sua senha permanece a mesma.
       </p>
     `,
-  });
+  }), opts.lang);
 }
 
-export function buildWelcomeEmailHtml(opts: { name: string }): string {
+export function buildWelcomeEmailHtml(opts: { name: string; lang?: unknown }): string {
   const name = escapeHtml(opts.name);
   const appUrl = "https://www.ibhub.com.br";
-  return wrapEmailLayout({
+  return localizeEmailHtml(wrapEmailLayout({
     title: "Bem-vindo(a) à ibhub!",
     bodyHtml: `
       <p style="color:#ffffff;font-size:16px;line-height:1.6;margin:0 0 16px;">
@@ -90,7 +92,7 @@ export function buildWelcomeEmailHtml(opts: { name: string }): string {
         </a>
       </div>
     `,
-  });
+  }), opts.lang);
 }
 
 const SUBSCRIPTION_FEATURE_LABELS: Record<string, string> = {
@@ -101,11 +103,18 @@ const SUBSCRIPTION_FEATURE_LABELS: Record<string, string> = {
   "mercado:apresentacoes": "Apresentações, estudos, gráficos e indicadores do setor",
 };
 
-function subscriptionBenefits(features: string[]): string[] {
+function subscriptionBenefits(features: string[], lang?: unknown): string[] {
+  const locale = normalizeEmailLocale(lang);
+  const translated: Record<string, Record<string, string>> = {
+    en: { "Inteligência de mercado completa da Ideal.BI": "Complete Ideal.BI market intelligence", "Feed exclusivo com análises e conteúdos da Ideal.BI": "Exclusive feed with Ideal.BI analysis and content", "Buscas em bases de importadores, exportadores e produtores": "Search importer, exporter and producer databases", "Apresentações, estudos, gráficos e indicadores do setor": "Industry presentations, studies, charts and indicators" },
+    es: { "Inteligência de mercado completa da Ideal.BI": "Inteligencia de mercado completa de Ideal.BI", "Feed exclusivo com análises e conteúdos da Ideal.BI": "Feed exclusivo con análisis y contenidos de Ideal.BI", "Buscas em bases de importadores, exportadores e produtores": "Búsquedas en bases de importadores, exportadores y productores", "Apresentações, estudos, gráficos e indicadores do setor": "Presentaciones, estudios, gráficos e indicadores del sector" },
+    fr: { "Inteligência de mercado completa da Ideal.BI": "Intelligence de marché complète d'Ideal.BI", "Feed exclusivo com análises e conteúdos da Ideal.BI": "Flux exclusif avec analyses et contenus d'Ideal.BI", "Buscas em bases de importadores, exportadores e produtores": "Recherche dans les bases d'importateurs, exportateurs et producteurs", "Apresentações, estudos, gráficos e indicadores do setor": "Présentations, études, graphiques et indicateurs du secteur" },
+    it: { "Inteligência de mercado completa da Ideal.BI": "Intelligence di mercato completa di Ideal.BI", "Feed exclusivo com análises e conteúdos da Ideal.BI": "Feed esclusivo con analisi e contenuti di Ideal.BI", "Buscas em bases de importadores, exportadores e produtores": "Ricerca nei database di importatori, esportatori e produttori", "Apresentações, estudos, gráficos e indicadores do setor": "Presentazioni, studi, grafici e indicatori del settore" },
+  };
   const labels = features.map((feature) => {
     const known = SUBSCRIPTION_FEATURE_LABELS[feature];
-    if (known) return known;
-    if (feature.startsWith("mercado:")) return "Acesso aos estudos e dados de mercado liberados no seu plano";
+    if (known) return translated[locale]?.[known] ?? known;
+    if (feature.startsWith("mercado:")) return locale === "en" ? "Access the market studies and data included in your plan" : locale === "es" ? "Acceso a los estudios y datos de mercado incluidos en tu plan" : locale === "fr" ? "Accès aux études et données de marché incluses dans votre forfait" : locale === "it" ? "Accesso agli studi e ai dati di mercato inclusi nel piano" : "Acesso aos estudos e dados de mercado liberados no seu plano";
     return feature
       .replace(/[_:-]+/g, " ")
       .replace(/\b\w/g, (letter) => letter.toUpperCase());
@@ -123,15 +132,22 @@ export function buildSubscriptionActivatedHtml(opts: {
   revealCredits: number | null;
   billingCycle: "mensal" | "anual";
   provider: "stripe" | "apple";
+  lang?: unknown;
 }): string {
   const name = escapeHtml(opts.name);
   const planName = escapeHtml(opts.planName);
   const subtitle = opts.subtitle ? escapeHtml(opts.subtitle) : null;
   const description = opts.description ? escapeHtml(opts.description) : null;
-  const benefits = subscriptionBenefits(opts.features);
+  const benefits = subscriptionBenefits(opts.features, opts.lang);
   const accountUrl = "https://www.ibhub.com.br/minha-conta";
   const appUrl = "https://www.ibhub.com.br/app";
+  const locale = normalizeEmailLocale(opts.lang);
   const providerLabel = opts.provider === "apple" ? "Apple App Store" : "Stripe";
+  const fallbackBenefit = locale === "en" ? "Access to the features and content included in your plan"
+    : locale === "es" ? "Acceso a los recursos y contenidos incluidos en tu plan"
+      : locale === "fr" ? "Accès aux fonctionnalités et contenus inclus dans votre forfait"
+        : locale === "it" ? "Accesso alle funzionalità e ai contenuti inclusi nel piano"
+          : "Acesso aos recursos e conteúdos liberados para o seu plano";
   const benefitsHtml = benefits.length > 0
     ? benefits.map((benefit) => `
       <tr>
@@ -141,10 +157,10 @@ export function buildSubscriptionActivatedHtml(opts: {
     : `
       <tr>
         <td valign="top" style="width:26px;padding:0 0 13px;color:#D1A859;font-size:18px;line-height:22px;">✓</td>
-        <td style="padding:0 0 13px;color:#e5e5e5;font-size:14px;line-height:21px;">Acesso aos recursos e conteúdos liberados para o seu plano</td>
+         <td style="padding:0 0 13px;color:#e5e5e5;font-size:14px;line-height:21px;">${fallbackBenefit}</td>
       </tr>`;
 
-  return `
+  return localizeEmailHtml(`
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -230,7 +246,7 @@ export function buildSubscriptionActivatedHtml(opts: {
     </tr>
   </table>
 </body>
-</html>`;
+</html>`, opts.lang);
 }
 
 function buildSubscriptionStatusHtml(opts: {
@@ -244,9 +260,10 @@ function buildSubscriptionStatusHtml(opts: {
   buttonUrl: string;
   footerHtml: string;
   tone: "warning" | "neutral";
+  lang?: unknown;
 }): string {
   const accent = opts.tone === "warning" ? "#e0a84f" : "#D1A859";
-  return `
+  return localizeEmailHtml(`
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -288,13 +305,14 @@ function buildSubscriptionStatusHtml(opts: {
     </tr>
   </table>
 </body>
-</html>`;
+</html>`, opts.lang);
 }
 
 export function buildSubscriptionPaymentFailedHtml(opts: {
   name: string;
   planName: string;
   paymentUrl: string | null;
+  lang?: unknown;
 }): string {
   const accountUrl = "https://www.ibhub.com.br/minha-conta";
   const actionUrl = opts.paymentUrl?.startsWith("https://") ? opts.paymentUrl : accountUrl;
@@ -310,6 +328,7 @@ export function buildSubscriptionPaymentFailedHtml(opts: {
     buttonUrl: actionUrl,
     footerHtml: `Se você já atualizou o pagamento, aguarde alguns minutos. Em caso de dúvidas, fale com <a href="mailto:contato@ibhub.com.br" style="color:#d5d5d5;text-decoration:underline;">contato@ibhub.com.br</a>.`,
     tone: "warning",
+    lang: opts.lang,
   });
 }
 
@@ -318,15 +337,15 @@ export function buildSubscriptionCancelledHtml(opts: {
   planName: string;
   accessUntil: string | null;
   provider: "stripe" | "apple";
+  lang?: unknown;
 }): string {
   const accountUrl = "https://www.ibhub.com.br/minha-conta";
   const planName = escapeHtml(opts.planName);
   const parsedDate = opts.accessUntil ? new Date(opts.accessUntil) : null;
   const validDate = parsedDate && Number.isFinite(parsedDate.getTime()) ? parsedDate : null;
   const futureAccess = validDate ? validDate.getTime() > Date.now() : false;
-  const formattedDate = validDate
-    ? new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "long", year: "numeric", timeZone: "America/Sao_Paulo" }).format(validDate)
-    : null;
+  const locale = normalizeEmailLocale(opts.lang);
+  const formattedDate = validDate ? formatEmailDate(validDate, locale) : null;
   const accessMessage = futureAccess && formattedDate
     ? `Seus recursos pagos permanecem disponíveis até <strong style="color:#ffffff;">${escapeHtml(formattedDate)}</strong>. Depois dessa data, sua conta continuará no plano gratuito.`
     : "Os recursos pagos foram encerrados e sua conta continua disponível no plano gratuito.";
@@ -343,6 +362,7 @@ export function buildSubscriptionCancelledHtml(opts: {
     buttonUrl: accountUrl,
     footerHtml: `Você pode voltar a assinar quando quiser. Se não reconhece este cancelamento, fale com <a href="mailto:contato@ibhub.com.br" style="color:#d5d5d5;text-decoration:underline;">contato@ibhub.com.br</a>.`,
     tone: "neutral",
+    lang: opts.lang,
   });
 }
 
@@ -355,6 +375,7 @@ export interface DigestStats {
 export interface DigestOpportunity {
   title: string;
   detail: string;
+  date?: string | null;
 }
 
 export interface DigestPost {
@@ -371,6 +392,7 @@ export function buildWeeklyDigestHtml(opts: {
   jobs: DigestOpportunity[];
   events: DigestOpportunity[];
   unsubscribeUrl: string;
+  lang?: unknown;
 }): string {
   const name = escapeHtml(opts.name);
   const appUrl = "https://www.ibhub.com.br";
@@ -411,10 +433,14 @@ export function buildWeeklyDigestHtml(opts: {
     : `<p style="color:#5a6270;font-size:13px;margin:0;">Nenhuma vaga nova esta semana.</p>`;
 
   const eventsHtml = opts.events.length
-    ? opts.events.map((e) => `<p style="color:#ffffff;font-size:14px;line-height:1.8;margin:0;">• <strong>${escapeHtml(e.title)}</strong> — ${escapeHtml(e.detail)}</p>`).join("")
+    ? opts.events.map((e) => {
+      const date = e.date ? formatEmailDate(e.date, normalizeEmailLocale(opts.lang)) : null;
+      const detail = [date, e.detail].filter(Boolean).join(" · ");
+      return `<p style="color:#ffffff;font-size:14px;line-height:1.8;margin:0;">• <strong>${escapeHtml(e.title)}</strong> — ${escapeHtml(detail)}</p>`;
+    }).join("")
     : `<p style="color:#5a6270;font-size:13px;margin:0;">Nenhum evento próximo esta semana.</p>`;
 
-  return wrapEmailLayout({
+  return localizeEmailHtml(wrapEmailLayout({
     title: "Seu resumo semanal",
     bodyHtml: `
       <p style="color:#ffffff;font-size:16px;line-height:1.6;margin:0 0 16px;">
@@ -465,5 +491,5 @@ export function buildWeeklyDigestHtml(opts: {
         <a href="${opts.unsubscribeUrl}" style="color:#9aa0a8;">Cancelar resumo semanal</a>
       </p>
     `,
-  });
+  }), opts.lang);
 }

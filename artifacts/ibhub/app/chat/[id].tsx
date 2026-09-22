@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useTranslation } from "react-i18next";
+import i18n from "@/i18n";
 import { VideoView, useVideoPlayer } from "expo-video";
 import * as DocumentPicker from "expo-document-picker";
 import * as Haptics from "expo-haptics";
@@ -70,7 +71,7 @@ function permissionAlert(message: string, t: (k: string) => string) {
 }
 
 function formatTime(dateStr: string): string {
-  return new Date(dateStr).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  return new Date(dateStr).toLocaleTimeString(i18n.resolvedLanguage ?? i18n.language, { hour: "2-digit", minute: "2-digit" });
 }
 
 function formatDateSep(dateStr: string, t: (k: string) => string): string {
@@ -80,7 +81,7 @@ function formatDateSep(dateStr: string, t: (k: string) => string): string {
   yesterday.setDate(yesterday.getDate() - 1);
   if (d.toDateString() === today.toDateString()) return t("chat_screen.today");
   if (d.toDateString() === yesterday.toDateString()) return t("chat_screen.yesterday");
-  return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "long" });
+  return d.toLocaleDateString(i18n.resolvedLanguage ?? i18n.language, { day: "2-digit", month: "long" });
 }
 
 function isSameDay(a: string, b: string): boolean {
@@ -776,7 +777,7 @@ export default function ChatScreen() {
       if (ok) {
         setMessages(prev => prev.map(m => m.id === target.id ? { ...m, deleted_at: new Date().toISOString() } : m));
       } else {
-        Alert.alert("Erro", "Não foi possível apagar a mensagem. Tente novamente.");
+        Alert.alert(t("chat_screen.error_title"), t("chat_screen.error_delete_conv"));
       }
     } else {
       // Recipient "delete for me": persist hidden message IDs to AsyncStorage so
@@ -1158,7 +1159,7 @@ export default function ChatScreen() {
           <TextInput
             autoFocus
             style={[st.searchInput, { color: colors.foreground }]}
-            placeholder="Buscar mensagens..."
+            placeholder={t("chat_screen.search_messages")}
             placeholderTextColor={colors.mutedForeground}
             value={searchQuery}
             onChangeText={q => setSearchQuery(q)}
@@ -1364,11 +1365,11 @@ export default function ChatScreen() {
                     ? "Como deseja apagar esta mensagem?"
                     : "Apagar esta mensagem para você?",
                   isOwn ? [
-                    { text: "Cancelar", style: "cancel" },
+                    { text: t("common.cancel"), style: "cancel" },
                     { text: "Apagar para mim", onPress: () => handleDeleteMessage(target, false) },
                     { text: "Apagar para todos", style: "destructive", onPress: () => handleDeleteMessage(target, true) },
                   ] : [
-                    { text: "Cancelar", style: "cancel" },
+                    { text: t("common.cancel"), style: "cancel" },
                     { text: "Apagar para mim", style: "destructive", onPress: () => handleDeleteMessage(target, false) },
                   ],
                 );
@@ -1391,7 +1392,7 @@ export default function ChatScreen() {
               <Feather name="search" size={15} color={colors.mutedForeground} />
               <TextInput
                 style={[st.forwardSearchInput, { color: colors.foreground }]}
-                placeholder="Buscar conversa..."
+                placeholder={t("chat_screen.search_conversations")}
                 placeholderTextColor={colors.mutedForeground}
                 value={forwardSearch}
                 onChangeText={setForwardSearch}
@@ -1426,7 +1427,7 @@ export default function ChatScreen() {
               }}
               ListEmptyComponent={
                 <Text style={{ color: colors.mutedForeground, textAlign: "center", marginTop: 24, fontSize: 14 }}>
-                  {forwardConvos.length === 0 ? "Carregando..." : "Nenhuma conversa encontrada"}
+                  {forwardConvos.length === 0 ? t("chat_screen.loading") : t("chat_screen.no_conversations")}
                 </Text>
               }
             />
@@ -1594,8 +1595,8 @@ export default function ChatScreen() {
                 <Feather name="clock" size={14} color={existingFollowUp <= new Date() ? "#ef4444" : colors.gold} />
                 <Text style={{ fontSize: 13, color: colors.navy, flex: 1 }}>
                   {existingFollowUp <= new Date()
-                    ? t("chat_screen.followup_expired", { date: existingFollowUp.toLocaleDateString("pt-BR") })
-                    : t("chat_screen.followup_set", { date: existingFollowUp.toLocaleDateString("pt-BR") })}
+                    ? t("chat_screen.followup_expired", { date: existingFollowUp.toLocaleDateString(i18n.resolvedLanguage ?? i18n.language) })
+                    : t("chat_screen.followup_set", { date: existingFollowUp.toLocaleDateString(i18n.resolvedLanguage ?? i18n.language) })}
                 </Text>
                 <TouchableOpacity onPress={cancelFollowUp}>
                   <Feather name="x" size={16} color="#ef4444" />

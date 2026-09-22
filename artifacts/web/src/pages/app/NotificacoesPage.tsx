@@ -23,14 +23,14 @@ const BG     = "#f5f5f0";
 const BORDER = "#e8e8e3";
 const MUTED  = "#7a8494";
 
-function timeAgo(iso: string): string {
+function timeAgo(iso: string, t: (key: string, options?: any) => string): string {
   const diff = Date.now() - new Date(iso).getTime();
   const mins = Math.floor(diff / 60000);
-  if (mins < 1) return "agora";
-  if (mins < 60) return `${mins}m`;
+  if (mins < 1) return t("notifs_time_now", { defaultValue: "agora" });
+  if (mins < 60) return t("notifs_time_minutes", { count: mins, defaultValue: `${mins}m` });
   const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h`;
-  return `${Math.floor(hrs / 24)}d`;
+  if (hrs < 24) return t("notifs_time_hours", { count: hrs, defaultValue: `${hrs}h` });
+  return t("notifs_time_days", { count: Math.floor(hrs / 24), defaultValue: `${Math.floor(hrs / 24)}d` });
 }
 
 const TYPE_META_ICONS: Record<string, { Icon: React.ElementType; color: string }> = {
@@ -102,7 +102,11 @@ function NotifRow({ notif, onRead, onAccept, onReject }: {
           ? t("notifs_comment_wine_company", { wine, defaultValue: `comentou a avaliação do ${wine}` })
           : t("notifs_comment_wine", { wine, defaultValue: `comentou sua avaliação do ${wine}` });
     }
-    return notif.message ?? typeLabel;
+    // Known notification types are generated markers, so render their
+    // translated label rather than a legacy Portuguese server string.
+    if (typeLabels[notif.type]) return typeLabel;
+    // Unknown notification types may contain user-authored/stored text.
+    return notif.message?.trim() || typeLabel;
   }
 
   const handleClick = () => {
@@ -145,7 +149,7 @@ function NotifRow({ notif, onRead, onAccept, onReject }: {
           <strong>{actorName}</strong>{" "}
           {buildMessage()}
         </p>
-        <p style={{ margin: "5px 0 0", fontSize: 12, color: MUTED }}>{timeAgo(notif.created_at)}</p>
+        <p style={{ margin: "5px 0 0", fontSize: 12, color: MUTED }}>{timeAgo(notif.created_at, t)}</p>
 
         {/* Connection actions */}
         {isPending && (

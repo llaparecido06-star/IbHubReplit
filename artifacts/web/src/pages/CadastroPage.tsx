@@ -207,11 +207,11 @@ export default function CadastroPage() {
   };
   const validatePlanSelection = (): string | null => {
     if (selectedPlan !== "empresarial") return null;
-    if (!company.trim()) return "Informe o nome da empresa para solicitar o plano EMPRESARIAL.";
-    if (!cnpj.trim()) return "Informe o CNPJ da empresa.";
-    if (!enterprisePhone.trim()) return "Informe um telefone ou WhatsApp para contato.";
-    if (!Number.isInteger(Number(enterpriseSeats)) || Number(enterpriseSeats) < 1) return "Informe a quantidade de usuários.";
-    if (!enterpriseMessage.trim()) return "Conte brevemente qual é o objetivo de uso.";
+    if (!company.trim()) return t("cad_validate_company");
+    if (!cnpj.trim()) return t("cad_validate_cnpj");
+    if (!enterprisePhone.trim()) return t("cad_validate_phone");
+    if (!Number.isInteger(Number(enterpriseSeats)) || Number(enterpriseSeats) < 1) return t("cad_validate_seats");
+    if (!enterpriseMessage.trim()) return t("cad_validate_enterprise_message");
     return null;
   };
 
@@ -316,7 +316,7 @@ export default function CadastroPage() {
              });
            } catch (leadError) {
              setLoading(false);
-             setError(leadError instanceof Error ? leadError.message : "Sua conta foi criada, mas não foi possível registrar o interesse comercial.");
+              setError(leadError instanceof Error ? leadError.message : t("cad_enterprise_interest_error"));
              return;
            }
          }
@@ -422,7 +422,7 @@ export default function CadastroPage() {
             <div style={{ backgroundColor: "#ffffff", borderRadius: 16, padding: 32, boxShadow: "0 4px 24px rgba(13,27,42,0.08)", textAlign: "center" }}>
               <div style={{ fontSize: 36, marginBottom: 12 }}>🌐</div>
               <h2 style={{ fontSize: 22, fontWeight: 800, color: "#0d1b2a", marginBottom: 6 }}>{t("cad_choose_lang")}</h2>
-              <p style={{ fontSize: 14, color: "#8a93a2", marginBottom: 28 }}>Choose your language</p>
+              <p style={{ fontSize: 14, color: "#8a93a2", marginBottom: 28 }}>{t("cad_choose_lang_subtitle")}</p>
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 28 }}>
                 {LANGS.map((l) => {
@@ -699,7 +699,7 @@ export default function CadastroPage() {
               <p style={{ fontSize: 14, color: "#8a93a2", marginBottom: 24 }}>{t("cad_step3_subtitle")}</p>
 
               <div style={{ display: "grid", gap: 12, marginBottom: 20 }}>
-                {plansLoading ? <p style={{ color: "#6b7280", textAlign: "center" }}>Carregando planos...</p> : (
+                {plansLoading ? <p style={{ color: "#6b7280", textAlign: "center" }}>{t("cad_loading_plans")}</p> : (
                   <>
                     {[freePlan, ...paidPlans].filter(Boolean).map((plan) => {
                       const isSelected = selectedPlan === plan!.id;
@@ -712,15 +712,15 @@ export default function CadastroPage() {
                         <div style={{ display: "flex", alignItems: "center", gap: 8, width: "fit-content", marginTop: 10, padding: "7px 10px", borderRadius: 9, background: "rgba(201,168,76,0.12)", border: "1px solid rgba(201,168,76,0.4)" }}>
                           <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 21, height: 21, borderRadius: 6, background: "#c9a84c", color: "#0d1b2a", fontSize: 9, fontWeight: 900 }}>IA</span>
                           <strong style={{ color: "#a47e25", fontSize: 18 }}>{plan!.ai_search_credits ?? 0}</strong>
-                          <span style={{ color: "#6b7280", fontSize: 12, fontWeight: 700 }}>créditos de IA / mês</span>
+                          <span style={{ color: "#6b7280", fontSize: 12, fontWeight: 700 }}>{t("cad_ai_credits_month")}</span>
                         </div>
                         <p style={{ margin: "7px 0 0", color: "#6b7280", fontSize: 13 }}>{plan!.subtitle || plan!.description}</p>
                       </button>;
                     })}
                     <button type="button" onClick={() => setSelectedPlan("empresarial")}
                       style={{ textAlign: "left", border: `2px solid ${selectedPlan === "empresarial" ? "#c9a84c" : "#0d1b2a"}`, borderRadius: 14, padding: "16px", background: selectedPlan === "empresarial" ? "rgba(201,168,76,0.08)" : "#0d1b2a", cursor: "pointer" }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}><strong style={{ color: "#fff", fontSize: 16 }}>EMPRESARIAL</strong><strong style={{ color: "#e8c87a" }}>Fale com vendas</strong></div>
-                      <p style={{ margin: "7px 0 0", color: "#d7e0ea", fontSize: 13 }}>Planos sob medida, múltiplos usuários e atendimento comercial.</p>
+                      <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}><strong style={{ color: "#fff", fontSize: 16 }}>{t("cad_business_plan")}</strong><strong style={{ color: "#e8c87a" }}>{t("cad_contact_sales")}</strong></div>
+                      <p style={{ margin: "7px 0 0", color: "#d7e0ea", fontSize: 13 }}>{t("cad_business_desc")}</p>
                     </button>
                   </>
                 )}
@@ -728,15 +728,15 @@ export default function CadastroPage() {
 
               {selectedPlan === "empresarial" && (
                 <div style={{ display: "grid", gap: 14, marginBottom: 20, padding: 16, background: "#f8f6ef", borderRadius: 12 }}>
-                  <strong style={{ color: "#0d1b2a" }}>Conte-nos sobre sua empresa</strong>
+                  <strong style={{ color: "#0d1b2a" }}>{t("cad_business_about")}</strong>
                   <input value={cnpj} onChange={(e) => setCnpj(e.target.value)} placeholder="CNPJ" style={inputStyle} />
                   <input value={enterprisePhone} onChange={(e) => setEnterprisePhone(e.target.value)} placeholder="Telefone ou WhatsApp" style={inputStyle} />
                   <select value={preferredContact} onChange={(e) => setPreferredContact(e.target.value as PreferredEnterpriseContact)} style={inputStyle}>
-                    <option value="whatsapp">Preferência: WhatsApp</option><option value="phone">Preferência: telefone</option><option value="email">Preferência: e-mail</option>
+                    <option value="whatsapp">{t("cad_preference_whatsapp")}</option><option value="phone">{t("cad_preference_phone")}</option><option value="email">{t("cad_preference_email")}</option>
                   </select>
                   <input value={enterpriseSeats} onChange={(e) => setEnterpriseSeats(e.target.value.replace(/\D/g, ""))} inputMode="numeric" placeholder="Quantidade de usuários" style={inputStyle} />
                   <textarea value={enterpriseMessage} onChange={(e) => setEnterpriseMessage(e.target.value)} placeholder="Qual é o objetivo de uso?" style={{ ...inputStyle, minHeight: 88, resize: "vertical" }} />
-                  <p style={{ margin: 0, color: "#6b7280", fontSize: 12 }}>O envio não ativa uma assinatura. Nossa equipe entrará em contato.</p>
+                  <p style={{ margin: 0, color: "#6b7280", fontSize: 12 }}>{t("cad_business_note")}</p>
                 </div>
               )}
 

@@ -67,15 +67,15 @@ const ShareIcon = () => (
   </svg>
 );
 
-function timeAgo(iso: string): string {
+function timeAgo(iso: string, t: (key: string, options?: any) => string): string {
   const diff = Date.now() - new Date(iso).getTime();
   const m = Math.floor(diff / 60000);
-  if (m < 1)  return "agora";
-  if (m < 60) return `${m}m`;
+  if (m < 1)  return t("profile_time_now");
+  if (m < 60)  return t("profile_time_minutes", { count: m });
   const h = Math.floor(m / 60);
-  if (h < 24) return `${h}h`;
+  if (h < 24) return t("profile_time_hours", { count: h });
   const d = Math.floor(h / 24);
-  if (d < 30) return `${d}d`;
+  if (d < 30) return t("profile_time_days", { count: d });
   return new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" });
 }
 
@@ -463,7 +463,7 @@ function MiniPostCard({ post, onDelete, onEdit, onPollUpdate, onLike, onBookmark
           {authorHeadline && (
             <div style={{ fontSize: 13, color: MUTED, marginTop: 1 }} title={authorHeadline}>{authorHeadline}</div>
           )}
-          <div style={{ fontSize: 12, color: "#b0b7c3", marginTop: 2 }}>{timeAgo(post.created_at)}</div>
+          <div style={{ fontSize: 12, color: "#b0b7c3", marginTop: 2 }}>{timeAgo(post.created_at, t)}</div>
         </div>
         <div style={{ position: "relative", flexShrink: 0 }}>
           <button onClick={() => setShowMenu(v => !v)} style={{ background: "none", border: "none", cursor: "pointer", color: MUTED, fontSize: 20, lineHeight: 1, padding: "2px 6px", borderRadius: 6 }} title="Opções">⋮</button>

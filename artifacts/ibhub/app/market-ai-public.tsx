@@ -10,17 +10,19 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@/components/ui/Icon";
 import { useColors } from "@/hooks/useColors";
+import { useTranslation } from "react-i18next";
 
 const BASES = [
-  { name: "Brasil", icon: "🇧🇷", description: "Importação, exportação, varejo e mercado brasileiro." },
-  { name: "Global", icon: "🌍", description: "Comércio internacional de vinhos em 63 países." },
-  { name: "Argentina", icon: "🇦🇷", description: "Exportações argentinas de vinho." },
-  { name: "Chile", icon: "🇨🇱", description: "Exportações chilenas de vinho." },
-  { name: "Colômbia", icon: "🇨🇴", description: "Importações de vinho na Colômbia." },
-  { name: "México", icon: "🇲🇽", description: "Importações de vinho no México." },
+  { name: "Brasil", icon: "🇧🇷", descriptionKey: "brazil" },
+  { name: "Global", icon: "🌍", descriptionKey: "global" },
+  { name: "Argentina", icon: "🇦🇷", descriptionKey: "argentina" },
+  { name: "Chile", icon: "🇨🇱", descriptionKey: "chile" },
+  { name: "Colômbia", icon: "🇨🇴", descriptionKey: "colombia" },
+  { name: "México", icon: "🇲🇽", descriptionKey: "mexico" },
 ];
 
 export default function MarketAIPublicScreen() {
+  const { t } = useTranslation();
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -39,13 +41,13 @@ export default function MarketAIPublicScreen() {
           onPress={() => router.back()}
           style={styles.backButton}
           accessibilityRole="button"
-          accessibilityLabel="Voltar"
+            accessibilityLabel={t("market_public.back")}
         >
           <Feather name="arrow-left" size={21} color={colors.gold} />
         </TouchableOpacity>
         <View style={styles.headerBrand}>
           <Feather name="cpu" size={19} color={colors.gold} />
-          <Text style={[styles.headerTitle, { color: colors.foreground }]}>IA de Mercado</Text>
+          <Text style={[styles.headerTitle, { color: colors.foreground }]}>{t("market_public.title")}</Text>
         </View>
         <View style={{ width: 40 }} />
       </View>
@@ -59,19 +61,19 @@ export default function MarketAIPublicScreen() {
             <Feather name="cpu" size={31} color={colors.gold} />
           </View>
           <Text style={[styles.eyebrow, { color: colors.gold }]}>IDEAL.BI × IBHUB</Text>
-          <Text style={styles.heroTitle}>Inteligência para o mercado de vinhos</Text>
+          <Text style={styles.heroTitle}>{t("market_public.hero_title")}</Text>
           <Text style={styles.heroText}>
-            Encontre respostas sobre importação, exportação, varejo e tendências com dados especializados.
+            {t("market_public.hero_text")}
           </Text>
         </View>
 
         <View style={styles.intro}>
-          <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Como funciona</Text>
+          <Text style={[styles.sectionTitle, { color: colors.foreground }]}>{t("market_public.how_title")}</Text>
           <View style={styles.steps}>
             {[
-              ["1", "Escolha uma base", "Selecione o mercado que deseja analisar."],
-              ["2", "Faça sua pergunta", "A IA interpreta os dados para você."],
-              ["3", "Tome decisões melhores", "Receba uma análise clara e prática."],
+              ["1", t("market_public.step1_title"), t("market_public.step1_text")],
+              ["2", t("market_public.step2_title"), t("market_public.step2_text")],
+              ["3", t("market_public.step3_title"), t("market_public.step3_text")],
             ].map(([number, title, text]) => (
               <View key={number} style={styles.step}>
                 <View style={[styles.stepNumber, { backgroundColor: `${colors.gold}20` }]}>
@@ -87,8 +89,8 @@ export default function MarketAIPublicScreen() {
         </View>
 
         <View style={styles.basesHeader}>
-          <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Explore as bases disponíveis</Text>
-          <Text style={[styles.sectionSubtitle, { color: colors.mutedForeground }]}>Veja o que você poderá consultar.</Text>
+          <Text style={[styles.sectionTitle, { color: colors.foreground }]}>{t("market_public.bases_title")}</Text>
+          <Text style={[styles.sectionSubtitle, { color: colors.mutedForeground }]}>{t("market_public.bases_subtitle")}</Text>
         </View>
         <View style={styles.bases}>
           {BASES.map(base => (
@@ -98,38 +100,38 @@ export default function MarketAIPublicScreen() {
               onPress={() => openAuth("login")}
               activeOpacity={0.8}
               accessibilityRole="button"
-              accessibilityLabel={`${base.name}. Entrar para explorar`}
+              accessibilityLabel={t("market_public.explore_accessibility", { name: base.name })}
             >
               <View style={styles.baseTop}>
                 <Text style={styles.baseIcon}>{base.icon}</Text>
                 <Feather name="lock" size={14} color={colors.gold} />
               </View>
               <Text style={[styles.baseName, { color: colors.foreground }]}>{base.name}</Text>
-              <Text style={[styles.baseDescription, { color: colors.mutedForeground }]}>{base.description}</Text>
+              <Text style={[styles.baseDescription, { color: colors.mutedForeground }]}>{t(`market_public.base_${base.descriptionKey}`)}</Text>
             </TouchableOpacity>
           ))}
         </View>
 
         <View style={[styles.cta, { backgroundColor: colors.card, borderColor: `${colors.gold}55` }]}>
-          <Text style={[styles.ctaTitle, { color: colors.foreground }]}>Pronto para consultar o mercado?</Text>
+          <Text style={[styles.ctaTitle, { color: colors.foreground }]}>{t("market_public.cta_title")}</Text>
           <Text style={[styles.ctaText, { color: colors.mutedForeground }]}>
-            Entre ou crie sua conta para começar a usar a IA de Mercado.
+            {t("market_public.cta_text")}
           </Text>
           <TouchableOpacity
             style={[styles.primaryButton, { backgroundColor: colors.gold }]}
             onPress={() => openAuth("register")}
             activeOpacity={0.85}
           >
-            <Text style={[styles.primaryButtonText, { color: colors.navy }]}>Criar conta grátis</Text>
+            <Text style={[styles.primaryButtonText, { color: colors.navy }]}>{t("market_public.create_account")}</Text>
             <Feather name="arrow-right" size={17} color={colors.navy} />
           </TouchableOpacity>
           <TouchableOpacity onPress={() => openAuth("login")} style={styles.loginButton} activeOpacity={0.8}>
-            <Text style={[styles.loginButtonText, { color: colors.foreground }]}>Já tenho uma conta</Text>
+            <Text style={[styles.loginButtonText, { color: colors.foreground }]}>{t("market_public.have_account")}</Text>
           </TouchableOpacity>
         </View>
 
         <Text style={[styles.footnote, { color: colors.mutedForeground }]}>
-          O cadastro é necessário para proteger seu histórico e controlar seus créditos de IA.
+          {t("market_public.footnote")}
         </Text>
       </ScrollView>
     </View>

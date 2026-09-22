@@ -13,7 +13,7 @@ export default function AuthCallbackPage() {
     let unsubscribe: (() => void) | null = null;
 
     const timeout = setTimeout(() => {
-      if (!cancelled) setError("Autenticação demorou demais. Tente novamente.");
+      if (!cancelled) setError(t("auth_cb_timeout"));
     }, 12000);
 
     const searchParams = new URLSearchParams(
@@ -85,8 +85,8 @@ export default function AuthCallbackPage() {
           });
           unsubscribe = () => subscription.unsubscribe();
         }
-      } catch (e: unknown) {
-        if (!cancelled) setError((e as Error).message ?? t("auth_cb_error"));
+      } catch {
+        if (!cancelled) setError(t("auth_cb_error"));
       }
     }
 
@@ -97,7 +97,7 @@ export default function AuthCallbackPage() {
       clearTimeout(timeout);
       unsubscribe?.();
     };
-  }, [setLocation]);
+  }, [setLocation, t]);
 
   if (error) {
     return (
@@ -115,7 +115,7 @@ export default function AuthCallbackPage() {
               backgroundColor: "#c9a84c", color: "#0d1b2a", fontWeight: 800,
               fontSize: 14, padding: "10px 24px", borderRadius: 8, border: "none", cursor: "pointer",
             }}
-          >Voltar ao login</button>
+          >{t("back_to_login_short")}</button>
         </div>
       </div>
     );

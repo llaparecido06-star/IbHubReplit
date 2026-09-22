@@ -2,6 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Haptics from "expo-haptics";
 import * as ExpoLinking from "expo-linking";
 import { useTranslation } from "react-i18next";
+import i18n from "@/i18n";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -49,7 +50,7 @@ function formatDateSep(dateStr: string): string {
   yesterday.setDate(yesterday.getDate() - 1);
   if (d.toDateString() === today.toDateString()) return "Hoje";
   if (d.toDateString() === yesterday.toDateString()) return "Ontem";
-  return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "long" });
+  return d.toLocaleDateString(i18n.resolvedLanguage ?? i18n.language, { day: "2-digit", month: "long" });
 }
 
 const MAX_FILE_SIZE_LABEL = formatFileSize(MAX_CHAT_FILE_SIZE);
@@ -834,7 +835,7 @@ export default function GroupChatScreen() {
           {item.content || t("group_chat_screen.file_label")}
         </Text>
         <Text style={[styles.bubbleTime, { color: isMe ? "#ffffff88" : colors.mutedForeground }]}>
-          {new Date(item.created_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
+          {new Date(item.created_at).toLocaleTimeString(i18n.resolvedLanguage ?? i18n.language, { hour: "2-digit", minute: "2-digit" })}
         </Text>
       </View>
       <Feather name="download" size={16} color={isMe ? "#ffffff88" : colors.mutedForeground} />
@@ -843,7 +844,7 @@ export default function GroupChatScreen() {
 
   const renderMessage = ({ item, index }: { item: AppMessage; index: number }) => {
     const isMe          = item.sender_id === user?.id;
-    const time          = new Date(item.created_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+    const time          = new Date(item.created_at).toLocaleTimeString(i18n.resolvedLanguage ?? i18n.language, { hour: "2-digit", minute: "2-digit" });
     const sender        = profiles.get(item.sender_id);
     const fromCompanyId = (item as any).from_company_page_id ?? null;
     const companyProfile = fromCompanyId ? companyProfiles.get(fromCompanyId) : null;

@@ -6,6 +6,7 @@ import {
   buildSubscriptionPaymentFailedHtml,
 } from "./emailTemplates.js";
 import { enqueueTransactionalEmail } from "./emailQueue.js";
+import { localizeEmailSubject } from "./emailLocalization.js";
 
 type BillingCycle = "mensal" | "anual";
 
@@ -23,6 +24,7 @@ type ProfileEmailRow = {
   full_name: string | null;
   username: string | null;
   created_at: string | null;
+  lang?: string | null;
 };
 
 const admin = () => createSupabaseClient(
@@ -42,7 +44,7 @@ export async function enqueueSubscriptionActivatedEmail(opts: {
   const supabase = admin();
   const [{ data: profile, error: profileError }, { data: plan, error: planError }, authResult] = await Promise.all([
     supabase.from("profiles")
-      .select("full_name,username,created_at")
+       .select("full_name,username,created_at,lang")
       .eq("id", opts.userId)
       .maybeSingle(),
     supabase.from("plans")
@@ -71,7 +73,7 @@ export async function enqueueSubscriptionActivatedEmail(opts: {
     kind: "subscriptionActivated",
     email,
     name: recipientName,
-    subject: `Assinatura confirmada — Plano ${planName}`,
+     subject: localizeEmailSubject("activated", profileRow?.lang, planName),
     html: buildSubscriptionActivatedHtml({
       name: recipientName,
       planName,
@@ -82,6 +84,7 @@ export async function enqueueSubscriptionActivatedEmail(opts: {
       revealCredits: planRow?.reveal_credits ?? null,
       billingCycle: opts.billingCycle,
       provider: opts.provider,
+       lang: profileRow?.lang,
     }),
     contact: {
       email,
@@ -96,8 +99,8 @@ export async function enqueueSubscriptionActivatedEmail(opts: {
 
 async function loadBillingEmailRecipient(userId: string, planId: string) {
   const supabase = admin();
-  const [{ data: profile, error: profileError }, { data: plan, error: planError }, authResult] = await Promise.all([
-    supabase.from("profiles").select("full_name,username,created_at").eq("id", userId).maybeSingle(),
+   const [{ data: profile, error: profileError }, { data: plan, error: planError }, authResult] = await Promise.all([
+    supabase.from("profiles").select("full_name,username,created_at,lang").eq("id", userId).maybeSingle(),
     supabase.from("plans").select("name").eq("id", planId).maybeSingle(),
     supabase.auth.admin.getUserById(userId),
   ]);
@@ -128,11 +131,12 @@ export async function enqueueSubscriptionPaymentFailedEmail(opts: {
     kind: "subscriptionPaymentFailed",
     email: recipient.email,
     name: recipient.name,
-    subject: "Ação necessária — problema com o pagamento da sua assinatura",
+     subject: localizeEmailSubject("paymentFailed", recipient.profile?.lang, recipient.planName),
     html: buildSubscriptionPaymentFailedHtml({
       name: recipient.name,
       planName: recipient.planName,
       paymentUrl: opts.paymentUrl,
+       lang: recipient.profile?.lang,
     }),
   }, `subscriptionPaymentFailed:${opts.failureKey}`);
 }
@@ -149,12 +153,13 @@ export async function enqueueSubscriptionCancelledEmail(opts: {
     kind: "subscriptionCancelled",
     email: recipient.email,
     name: recipient.name,
-    subject: `Cancelamento confirmado — Plano ${recipient.planName}`,
+     subject: localizeEmailSubject("cancelled", recipient.profile?.lang, recipient.planName),
     html: buildSubscriptionCancelledHtml({
       name: recipient.name,
       planName: recipient.planName,
       accessUntil: opts.accessUntil,
       provider: opts.provider,
+       lang: recipient.profile?.lang,
     }),
   }, `subscriptionCancelled:${opts.cancellationKey}`);
 }

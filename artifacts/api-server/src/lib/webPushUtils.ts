@@ -7,9 +7,23 @@ import { enqueueArtifact, PermanentJobError, type ArtifactJob } from "./artifact
 import { localizePushForUser } from "./notificationLocalization.js";
 
 const supabaseAdmin = createClient(process.env.EXPO_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { autoRefreshToken: false, persistSession: false } });
-export interface WebPushPayload { title: string; body: string; url?: string; tag?: string }
+export interface WebPushPayload {
+  title: string;
+  body: string;
+  url?: string;
+  tag?: string;
+  notificationType?: string;
+  localizationData?: Record<string, unknown>;
+}
 interface WebSubRow { endpoint: string; keys_p256dh: string; keys_auth: string }
-const payloadSchema = z.object({ userId: z.string().min(1), payload: z.object({ title: z.string(), body: z.string(), url: z.string().optional(), tag: z.string().optional() }) });
+const payloadSchema = z.object({ userId: z.string().min(1), payload: z.object({
+  title: z.string(),
+  body: z.string(),
+  url: z.string().optional(),
+  tag: z.string().optional(),
+  notificationType: z.string().optional(),
+  localizationData: z.record(z.string(), z.unknown()).optional(),
+}) });
 let vapidConfigured = false;
 function ensureVapidConfigured(): boolean {
   if (vapidConfigured) return true;
@@ -21,7 +35,11 @@ function ensureVapidConfigured(): boolean {
 /** Provider-only delivery. Called by the artifact queue handler. */
 export async function directDeliverWebPushToUser(userId: string, payload: WebPushPayload): Promise<void> {
   if (!ensureVapidConfigured()) return;
-  const localized = await localizePushForUser(userId, { title: payload.title, body: payload.body });
+  const localized = await localizePushForUser(userId, {
+    title: payload.title,
+    body: payload.body,
+    data: { type: payload.notificationType, ...payload.localizationData },
+  });
   const localizedPayload = { ...payload, title: localized.title, body: localized.body };
   const { data: rows, error } = await supabaseAdmin.from("web_push_subscriptions").select("endpoint, keys_p256dh, keys_auth").eq("user_id", userId) as { data: WebSubRow[] | null; error: unknown };
   if (error) throw error;
