@@ -974,8 +974,8 @@ describe("Mode 1 — buildSystemPrompt360 (Ideal 360°)", () => {
     const prompt = buildIdeal360SystemMessage("Documento de teste: uvas e regiões.", "pt");
     expect(prompt).toContain("CONTEXTO DOS DOCUMENTOS:");
     expect(prompt).toContain("Documento de teste: uvas e regiões.");
-    expect(prompt).toContain("[Fonte REF=S1]");
-    expect(prompt).toContain("servidor transforma");
+    expect(prompt).toContain("REGRAS PARA A RESPOSTA:");
+    expect(prompt).not.toContain("[Fonte REF=S1]");
   });
 
   it("does not turn country-level context into importer recommendations", () => {

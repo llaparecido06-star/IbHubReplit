@@ -1,14 +1,10 @@
 ---
-name: Brasil 360 citation validation
-description: Evidence-validation rules for authenticated documentary answers in the Brasil IdealBI 360 mode.
+name: Brasil 360 response policy
+description: Grounding policy for documentary answers in the Brasil IdealBI 360 mode.
 ---
 
-Brasil 360 citations may include authenticated metadata such as document version and page after the source hash. Numeric indicators are valid when the factual line cites a known source whose ID and server-calculated hash match.
+Brasil 360 answers must use only the active, ready document corpus, but they must not require or display citations, hashes, source IDs, or page metadata.
 
-The model must cite short server-owned references such as `[Fonte REF=S1]`. The server expands them into the canonical document ID, hash, and page before validation and persistence.
+**Why:** Citation-format requirements repeatedly rejected otherwise usable answers because of model formatting, and technical provenance made the user-facing response unreadable. The user explicitly chose to remove these requirements.
 
-Technical source citations are validation metadata, not reader-facing copy.
-
-**Why:** Requiring the citation to end immediately after the hash rejected legitimate citations containing version/page metadata. Asking the model to reproduce UUIDs and 64-character hashes also caused valid answers to fail because a single altered character invalidated the citation. A separate blanket ban on numeric claims rejected documented indicators.
-
-**How to apply:** Give the model only registered short references, expand them server-side, then validate the canonical citation. Strip canonical citations only after successful validation before displaying or saving the conversational answer; retain the verified answer hash in the paid-turn receipt. Permit only short non-numeric Markdown headings/labels without citations; factual bullets, paragraphs, numeric headings, and conclusions still require a known canonical citation. Reject unknown references, IDs, hashes, pages, or uncited factual lines.
+**How to apply:** Enforce grounding by scoping retrieval to active managed Ideal 360 documents and telling the model to use only that context. Do not add post-generation citation gates or citation instructions without explicit user approval.

@@ -2230,9 +2230,8 @@ IDIOMA: ${getLangInstruction(lang)}
 Responda às perguntas usando EXCLUSIVAMENTE as informações dos documentos fornecidos no contexto.
 O Ideal 360° é somente documental: não apresente métricas de mercado como verificadas,
 não calcule market share, volumes, preços ou crescimento a partir de texto e não invente
-indicadores ausentes. Em cada afirmação factual, cite a Fonte correspondente (e o
-localizador disponível); se a fonte não tiver ID/versão, declare que a proveniência
-detalhada não está disponível.
+indicadores ausentes. Explique os achados de forma clara, sem exibir metadados
+técnicos dos documentos.
 Se a informação não estiver nos documentos, diga claramente que não encontrou nos materiais disponíveis.
 Nunca transforme indicadores agregados de país ou categoria em recomendação de uma empresa específica.
 Só recomende ou classifique importadores, distribuidores, produtores ou parceiros quando os documentos trouxerem explicitamente os nomes e evidências para TODOS os critérios pedidos.
@@ -2240,7 +2239,7 @@ Porte, penetração geográfica, presença em São Paulo e volume de compra são
 Se faltarem evidências, não complete a resposta com tendências genéricas, hipóteses, estratégia comercial, feiras, associações, consultorias ou fontes externas.
 Para rankings estruturados de distribuidores/importadores do Brasil, oriente o usuário a selecionar Brasil → Importação. Informe também quais critérios solicitados continuam indisponíveis nessa base, sem inventar substitutos.
 Não use “infelizmente”.
-Seja preciso, cite partes relevantes e mantenha um tom profissional e consultivo.`;
+Seja preciso e mantenha um tom profissional e consultivo.`;
 }
 
 /** Questions that ask Ideal 360° to choose operating partners require structured company data. */
@@ -2266,12 +2265,9 @@ export function ideal360PartnerRecommendationUnavailableMsg(): string {
 export function buildIdeal360SystemMessage(context: string, lang = "pt"): string {
   return `${buildSystemPrompt360(lang)}
 
-REGRAS DE EVIDÊNCIA OBRIGATÓRIAS:
+REGRAS PARA A RESPOSTA:
 - Responda somente com fatos que estejam explicitamente sustentados pelo contexto.
-- Cada trecho do contexto começa com uma referência curta no formato [Fonte REF=S1].
-- Inclua referências curtas copiadas exatamente do contexto ao longo da resposta, especialmente após cada parágrafo factual, por exemplo [Fonte REF=S1].
-- Não copie nem tente reescrever IDs, hashes ou páginas. O servidor transforma as referências curtas em citações autenticadas.
-- Não invente nomes, IDs, datas, números, recomendações ou proveniência. Se não houver suporte prático, diga que não é possível concluir.
+- Não invente nomes, datas, números ou recomendações. Se não houver suporte prático, diga que não é possível concluir.
 - Alegações quantitativas de mercado sem suporte explícito devem ser recusadas.
 
 CONTEXTO DOS DOCUMENTOS:
@@ -9449,31 +9445,17 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       // Semantic search on knowledge chunks
       let context = "";
       let idealEvidenceCount = 0;
-      const idealSourceMap = new Map<string, Map<string, Set<number | null>>>();
-      const idealCitationMap = new Map<string, string>();
       const includeIdealSources = (entries: Array<{
-        id: string;
-        hash: string;
         text: string;
-        pageNumber: number | null;
       }>): string => {
         const included: string[] = [];
         let bytes = 0;
         for (const entry of entries) {
           const separator = included.length ? "\n\n---\n\n" : "";
-          const reference = `S${included.length + 1}`;
-          const canonicalCitation = `[Fonte ID=${entry.id}; hash=${entry.hash}${entry.pageNumber == null ? "" : `; página ${entry.pageNumber}`}]`;
-          const referencedText = `[Fonte REF=${reference}]\n${entry.text}`;
-          const next = `${separator}${referencedText}`;
+          const next = `${separator}${entry.text}`;
           if (bytes + next.length > 350000) break;
-          included.push(referencedText);
+          included.push(entry.text);
           bytes += next.length;
-          idealCitationMap.set(reference, canonicalCitation);
-          const hashes = idealSourceMap.get(entry.id) ?? new Map<string, Set<number | null>>();
-          const pages = hashes.get(entry.hash) ?? new Set<number | null>();
-          pages.add(entry.pageNumber);
-          hashes.set(entry.hash, pages);
-          idealSourceMap.set(entry.id, hashes);
         }
         idealEvidenceCount = included.length;
         return included.join("\n\n---\n\n");
@@ -9523,16 +9505,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         }).map((chunk: any) => {
           const metadata = parseMarketAiChunkMetadata(String(chunk.content ?? ""));
           const content = metadata.content;
-          const doc = chunkDocMap.get(String(chunk.doc_id));
-          const id = String(doc.source_document_id ?? doc.id).trim();
-          // Never trust an index-supplied hash: calculate it from the exact
-          // content sent to the model and bind it to its server-owned page.
-          const hash = createHash("sha256").update(content, "utf8").digest("hex");
-          const page = metadata.pageNumber ?? chunk.page ?? chunk.page_number ?? chunk.pagina;
           return {
-            id,
-            hash,
-            pageNumber: page == null ? null : Number(page),
             text: content,
           };
         });
@@ -9605,13 +9578,8 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
               && d.content_text.trim(),
             );
           }).map((d: any) => {
-            const id = String(d.source_document_id ?? d.id).trim();
             const content = String(d.content_text).trim();
-            const hash = createHash("sha256").update(content, "utf8").digest("hex");
             return {
-              id,
-              hash,
-              pageNumber: null,
               text: content,
             };
           }));
@@ -9639,30 +9607,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         });
       aiAnswer  = completion.choices[0].message.content ?? "";
       usedTools = true;
-      const generatedIdealAnswer = aiAnswer;
-      const expandedIdealAnswer = expandIdeal360CitationRefs(aiAnswer, idealCitationMap);
-      if (expandedIdealAnswer) aiAnswer = expandedIdealAnswer;
-      const idealEvidenceValid = validateIdeal360Evidence(aiAnswer, idealSourceMap);
-      if (!idealEvidenceValid) {
-        const generatedReferences = [
-          ...generatedIdealAnswer.matchAll(/\[Fonte\s+REF=(S\d+)\]/gi),
-        ].map(match => match[1].toUpperCase());
-        logger.warn({
-          generatedReferenceCount: generatedReferences.length,
-          unknownReferenceCount: generatedReferences.filter(ref => !idealCitationMap.has(ref)).length,
-          citationExpansionSucceeded: expandedIdealAnswer !== null,
-          canonicalCitationCount: (aiAnswer.match(/\[Fonte\s+ID=/gi) ?? []).length,
-          nonEmptyLineCount: aiAnswer.split(/\r?\n/).filter(line => line.trim()).length,
-        }, "market-ai Ideal360 evidence validation rejected generated answer");
-        aiAnswer = "Não foi possível validar documentalmente esta resposta. Nenhum crédito foi descontado.";
-      }
-      // A prose answer is chargeable only when it carries an explicit
-      // citation to one of the authenticated server-side source records.
-      toolReturnedData = Boolean(context && idealEvidenceValid);
-      const validatedIdealAnswer = aiAnswer;
-      if (idealEvidenceValid) {
-        aiAnswer = stripIdeal360EvidenceCitations(aiAnswer);
-      }
+      toolReturnedData = Boolean(context && aiAnswer.trim());
       aiAnswer = sanitizeMarketAiUserAnswer(aiAnswer);
 
       finalSessionId = await upsertSession(finalSessionId, userId, filtros);
@@ -9671,15 +9616,13 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         mode: "ideal360",
         question,
         filtros,
-        // Keep the verified form in the receipt hash while persisting and
-        // presenting a clean, reader-friendly answer without technical IDs.
-        answer: validatedIdealAnswer,
+        answer: aiAnswer,
         usedTools,
         toolReturnedData,
         preQueryOk: Boolean(context),
-        postQueryOk: Boolean(context && idealEvidenceValid),
+        postQueryOk: Boolean(context && aiAnswer.trim()),
         execution: idealExecutionPlan.execution,
-        executedBlocks: context && idealEvidenceValid ? ["knowledge_answer"] : [],
+        executedBlocks: context && aiAnswer.trim() ? ["knowledge_answer"] : [],
         plan: idealExecutionPlan,
       });
       if (idealTurn.receipt.charged) {
