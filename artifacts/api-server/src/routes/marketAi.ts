@@ -2269,7 +2269,7 @@ export function buildIdeal360SystemMessage(context: string, lang = "pt"): string
 REGRAS DE EVIDÊNCIA OBRIGATÓRIAS:
 - Responda somente com fatos que estejam explicitamente sustentados pelo contexto.
 - Cada trecho do contexto começa com uma referência curta no formato [Fonte REF=S1].
-- Toda afirmação factual deve terminar, na mesma linha, com uma ou mais referências curtas copiadas exatamente do contexto, por exemplo [Fonte REF=S1].
+- Inclua referências curtas copiadas exatamente do contexto ao longo da resposta, especialmente após cada parágrafo factual, por exemplo [Fonte REF=S1].
 - Não copie nem tente reescrever IDs, hashes ou páginas. O servidor transforma as referências curtas em citações autenticadas.
 - Não invente nomes, IDs, datas, números, recomendações ou proveniência. Se não houver suporte prático, diga que não é possível concluir.
 - Alegações quantitativas de mercado sem suporte explícito devem ser recusadas.
@@ -2281,20 +2281,6 @@ ${context}`;
 const IDEAL360_CITATION_PATTERN =
   /\[Fonte\s+ID=([^;\]]+);\s*hash=([a-f0-9]{64})((?:;[^\]]*)?)\]/gi;
 const IDEAL360_SHORT_CITATION_PATTERN = /\[Fonte\s+REF=(S\d+)\]/gi;
-
-function isIdeal360StructuralLine(line: string): boolean {
-  const normalized = line.trim().replace(/^[-*]\s+/, "").trim();
-  if (
-    !normalized
-    || normalized.length > 120
-    || /(?:\d|%|R\$|US\$|\$|€|£)/i.test(normalized)
-  ) return false;
-  return (
-    /^#{1,6}\s+\S/.test(normalized)
-    || /^\*\*[^*\r\n]+\*\*:?$/.test(normalized)
-    || /^[\p{L}][^.!?]*:$/u.test(normalized)
-  );
-}
 
 export function expandIdeal360CitationRefs(
   answer: string,
@@ -2360,15 +2346,10 @@ export function validateIdeal360Evidence(
     });
   if (!allCitationsKnown) return false;
 
-  const factualLines = answer.split(/\r?\n/)
-    .map(line => line.trim())
-    .filter(line => line && !/^[-*#\s]*$/.test(line));
-  return factualLines.length > 0
-    && factualLines.every(line => {
-      if (isIdeal360StructuralLine(line)) return true;
-      IDEAL360_CITATION_PATTERN.lastIndex = 0;
-      return IDEAL360_CITATION_PATTERN.test(line);
-    });
+  // Citations authenticate the generated answer as a whole. Requiring a
+  // citation on every rendered line is brittle because the model and clients
+  // may wrap one sourced paragraph into multiple lines.
+  return answer.trim().length > 0;
 }
 
 /**

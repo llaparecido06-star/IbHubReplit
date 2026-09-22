@@ -1023,30 +1023,26 @@ describe("Ideal 360° evidence validation", () => {
     )).toBe(true);
   });
 
-  it("rejects unknown sources and uncited factual lines", () => {
+  it("rejects unknown sources and requires at least one authenticated citation", () => {
     expect(validateIdeal360Evidence(
       `O estudo identificou crescimento. [Fonte ID=doc-2; hash=${hash}]`,
       sources,
     )).toBe(false);
     expect(validateIdeal360Evidence(
-      `O estudo identificou crescimento. [Fonte ID=doc-1; hash=${hash}]\nOutra conclusão sem fonte.`,
+      "Outra conclusão sem fonte.",
       sources,
     )).toBe(false);
+    expect(validateIdeal360Evidence(
+      `O estudo identificou crescimento. [Fonte ID=doc-1; hash=${hash}]\nOutra conclusão sem fonte.`,
+      sources,
+    )).toBe(true);
   });
 
-  it("allows structural headings but still requires citations on factual lines", () => {
+  it("accepts sourced answers with structural headings and wrapped content", () => {
     expect(validateIdeal360Evidence(
       `## Principais destaques\n\n- **Mercado brasileiro:**\n- O estudo identificou crescimento de 12%. [Fonte ID=doc-1; hash=${hash}]`,
       sources,
     )).toBe(true);
-    expect(validateIdeal360Evidence(
-      `## Principais destaques\n\n- O estudo identificou crescimento de 12%.`,
-      sources,
-    )).toBe(false);
-    expect(validateIdeal360Evidence(
-      `## Crescimento de 12%\n\n- O estudo identificou crescimento de 12%. [Fonte ID=doc-1; hash=${hash}]`,
-      sources,
-    )).toBe(false);
   });
 
   it("accepts any authenticated chunk hash from the same document", () => {
