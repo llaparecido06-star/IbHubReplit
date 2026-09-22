@@ -2269,9 +2269,60 @@ REGRAS PARA A RESPOSTA:
 - Responda somente com fatos que estejam explicitamente sustentados pelo contexto.
 - Não invente nomes, datas, números ou recomendações. Se não houver suporte prático, diga que não é possível concluir.
 - Alegações quantitativas de mercado sem suporte explícito devem ser recusadas.
+- Ao interpretar distribuições percentuais de perfil, use somente séries completas que totalizem aproximadamente 100%. Ignore leituras visuais incompletas ou conflitantes.
+- Quando a pergunta pedir os principais destaques do relatório, sintetize as diferentes seções disponíveis no contexto em vez de concentrar a resposta em uma única página.
 
 CONTEXTO DOS DOCUMENTOS:
 ${context}`;
+}
+
+export function isIdeal360ReportOverviewQuestion(question: string): boolean {
+  const normalized = stripAccents(question).toLowerCase();
+  return (
+    /\b(?:principais?\s+)?destaques?\b/.test(normalized)
+    && /\b(?:relatorio|material|documento|estudo)\b/.test(normalized)
+  ) || /\b(?:resumo|visao geral|sintese)\s+(?:do|da|desse|deste)\s+(?:relatorio|material|documento|estudo)\b/.test(normalized);
+}
+
+function extractIdeal360PercentageValues(section: string): number[] {
+  return [...section.matchAll(/:\s*(\d+(?:[.,]\d+)?)\s*%/g)]
+    .map(match => Number(match[1].replace(",", ".")))
+    .filter(Number.isFinite);
+}
+
+function percentageSeriesAreComplete(values: number[], seriesCount: number): boolean {
+  if (values.length === 0 || values.length % seriesCount !== 0) return false;
+  const itemsPerSeries = values.length / seriesCount;
+  return Array.from({ length: seriesCount }, (_, index) => {
+    const total = values
+      .slice(index * itemsPerSeries, (index + 1) * itemsPerSeries)
+      .reduce((sum, value) => sum + value, 0);
+    return total >= 95 && total <= 105;
+  }).every(Boolean);
+}
+
+export function isReliableIdeal360ShopperProfileChunk(content: string): boolean {
+  const normalized = stripAccents(content).toLowerCase();
+  if (
+    !normalized.includes("perfil do shopper de espumantes")
+    || !normalized.includes("faixa etaria")
+    || !normalized.includes("classe social")
+    || !normalized.includes("genero")
+  ) return true;
+
+  const ageStart = normalized.indexOf("faixa etaria");
+  const classStart = normalized.indexOf("classe social", ageStart);
+  const genderStart = normalized.indexOf("genero", classStart);
+  if (ageStart < 0 || classStart < 0 || genderStart < 0) return false;
+
+  const ageValues = extractIdeal360PercentageValues(normalized.slice(ageStart, classStart));
+  const classValues = extractIdeal360PercentageValues(normalized.slice(classStart, genderStart));
+  const genderValues = extractIdeal360PercentageValues(normalized.slice(genderStart));
+  return (
+    percentageSeriesAreComplete(ageValues, 2)
+    && percentageSeriesAreComplete(classValues, 2)
+    && percentageSeriesAreComplete(genderValues, 2)
+  );
 }
 
 const IDEAL360_CITATION_PATTERN =
@@ -9498,6 +9549,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           return Boolean(
             !activeSourceDocumentsError
             && metadata.content
+            && isReliableIdeal360ShopperProfileChunk(metadata.content)
             && doc?.name
             && doc.source_document_id
             && activeSourceDocumentIds.has(String(doc.source_document_id)),
@@ -9510,18 +9562,31 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           };
         });
       };
-      try {
-        const embedding = (await createMarketAiEmbeddings(question))[0];
-        const { data: chunks } = await supabaseAdmin.rpc("search_knowledge_chunks_semantic", {
-          query_embedding: embedding,
-          match_count:     20,
-        });
-        if (chunks?.length) {
-          context = includeIdealSources(await buildIdealChunkEntries(chunks as any[]));
+      if (isIdeal360ReportOverviewQuestion(question)) {
+        const { data: overviewChunks, error: overviewChunksError } = await supabaseAdmin
+          .from("knowledge_chunks" as any)
+          .select("id, doc_id, content, chunk_index, created_at")
+          .order("chunk_index", { ascending: true })
+          .limit(200);
+        if (overviewChunksError) {
+          logger.warn({ overviewChunksError }, "market-ai Ideal360 overview lookup failed");
+        } else if (overviewChunks?.length) {
+          context = includeIdealSources(await buildIdealChunkEntries(overviewChunks as any[]));
         }
-      } catch {
-        // A failed semantic lookup is non-chargeable; do not substitute
-        // unverifiable placeholder provenance.
+      } else {
+        try {
+          const embedding = (await createMarketAiEmbeddings(question))[0];
+          const { data: chunks } = await supabaseAdmin.rpc("search_knowledge_chunks_semantic", {
+            query_embedding: embedding,
+            match_count:     20,
+          });
+          if (chunks?.length) {
+            context = includeIdealSources(await buildIdealChunkEntries(chunks as any[]));
+          }
+        } catch {
+          // A failed semantic lookup is non-chargeable; do not substitute
+          // unverifiable placeholder provenance.
+        }
       }
       if (!context) {
         // Preserve page/type provenance even when semantic RPC is unavailable.

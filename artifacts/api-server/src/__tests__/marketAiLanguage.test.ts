@@ -23,6 +23,8 @@ import {
   resolveUserLang,
   buildSystemPrompt360,
   buildIdeal360SystemMessage,
+  isIdeal360ReportOverviewQuestion,
+  isReliableIdeal360ShopperProfileChunk,
   expandIdeal360CitationRefs,
   stripIdeal360EvidenceCitations,
   validateIdeal360Evidence,
@@ -976,6 +978,42 @@ describe("Mode 1 — buildSystemPrompt360 (Ideal 360°)", () => {
     expect(prompt).toContain("Documento de teste: uvas e regiões.");
     expect(prompt).toContain("REGRAS PARA A RESPOSTA:");
     expect(prompt).not.toContain("[Fonte REF=S1]");
+  });
+
+  it("recognizes broad report-summary questions", () => {
+    expect(isIdeal360ReportOverviewQuestion(
+      "Quais foram os principais destaques do relatório mais recente?",
+    )).toBe(true);
+    expect(isIdeal360ReportOverviewQuestion("Qual perfil de shopper?")).toBe(false);
+  });
+
+  it("rejects incomplete shopper distributions and keeps coherent ones", () => {
+    const incomplete = `
+      PERFIL DO SHOPPER DE ESPUMANTES
+      Faixa Etária
+      2025: A: 1% B: 4% C: 5%
+      2026: A: 1% B: 5% C: 7%
+      Classe Social
+      2025: A: 5% B1: 5% B2: 41%
+      2026: A: 5% B1: 28% B2: 41%
+      Gênero
+      2025: Homens: 39% Mulheres: 61%
+      2026: Homens: 38% Mulheres: 62%
+    `;
+    const coherent = `
+      PERFIL DO SHOPPER DE ESPUMANTES
+      Faixa Etária
+      2025: A: 20% B: 30% C: 50%
+      2026: A: 25% B: 25% C: 50%
+      Classe Social
+      2025: A: 12% B1: 34% B2: 41% C1: 12% C2: 1% D-E: 1%
+      2026: A: 9% B1: 37% B2: 41% C1: 12% C2: 1% D-E: 1%
+      Gênero
+      2025: Homens: 42% Mulheres: 58%
+      2026: Homens: 47% Mulheres: 53%
+    `;
+    expect(isReliableIdeal360ShopperProfileChunk(incomplete)).toBe(false);
+    expect(isReliableIdeal360ShopperProfileChunk(coherent)).toBe(true);
   });
 
   it("does not turn country-level context into importer recommendations", () => {
