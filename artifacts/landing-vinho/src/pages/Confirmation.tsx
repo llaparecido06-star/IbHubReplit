@@ -2,10 +2,12 @@ import React, { useEffect } from "react";
 import { useLocation } from "wouter";
 import { Check, CalendarDays, Monitor, Users, Mail, TrendingUp, ArrowRight } from "lucide-react";
 import confirmationBackground from "@assets/ChatGPT_Image_18_de_set._de_2026,_14_43_01_1789753437871.png";
+import { LanguageSelector, useI18n, localePath } from "../i18n";
 
 const BASE = import.meta.env.BASE_URL;
 
 export default function Confirmation() {
+   const { t, locale } = useI18n();
   const [, setLocation] = useLocation();
 
   useEffect(() => {
@@ -40,10 +42,13 @@ export default function Confirmation() {
           />
         </div>
         
+        <div className="flex items-center gap-4">
         <div className="hidden md:flex flex-col text-right">
-          <span className="text-[9px] text-zinc-400 tracking-[0.15em] uppercase leading-relaxed">Mercado de vinhos.</span>
-          <span className="text-[9px] text-zinc-400 tracking-[0.15em] uppercase leading-relaxed">Dados reais.</span>
-          <span className="text-[9px] text-zinc-400 tracking-[0.15em] uppercase leading-relaxed">Mais oportunidades.</span>
+          <span className="text-[9px] text-zinc-400 tracking-[0.15em] uppercase leading-relaxed">{t("Mercado de vinhos.")}</span>
+          <span className="text-[9px] text-zinc-400 tracking-[0.15em] uppercase leading-relaxed">{t("Dados reais.")}</span>
+          <span className="text-[9px] text-zinc-400 tracking-[0.15em] uppercase leading-relaxed">{t("Mais oportunidades.")}</span>
+        </div>
+        <LanguageSelector />
         </div>
       </header>
 
@@ -57,18 +62,18 @@ export default function Confirmation() {
         <div className="flex items-center gap-4 mb-6">
           <div className="h-px bg-[#D1A859]/40 w-12 md:w-24"></div>
           <span className="text-center text-xs font-semibold uppercase tracking-[0.2em] text-[#D1A859] md:text-[11px] md:tracking-[0.25em]">
-            O futuro do mercado de vinhos
+             {t("O futuro do mercado de vinhos")}
           </span>
           <div className="h-px bg-[#D1A859]/40 w-12 md:w-24"></div>
         </div>
 
         <h1 className="text-4xl md:text-6xl lg:text-[72px] font-['Playfair_Display',serif] text-white text-center leading-[1.1] mb-6 tracking-wide drop-shadow-2xl">
-          SUA VAGA ESTÁ<br />
-          <span className="text-[#D1A859]">GARANTIDA.</span>
+           {t("SUA VAGA ESTÁ")}<br />
+           <span className="text-[#D1A859]">{t("GARANTIDA.")}</span>
         </h1>
 
         <p className="mb-9 flex max-w-xl flex-wrap items-center justify-center gap-x-2 text-center text-lg font-medium text-zinc-300 md:mb-10 md:text-xl">
-          <span>Você agora faz parte do lançamento oficial do</span>
+           <span>{t("Você agora faz parte do lançamento oficial do")}</span>
           <img
             src={`${BASE}ibhub-logo-white-transparent.png`}
             alt="IBHub"
@@ -81,17 +86,17 @@ export default function Confirmation() {
         <div className="flex w-full max-w-4xl flex-col items-center justify-center gap-5 border-b border-white/10 pb-9 md:flex-row md:gap-16 md:pb-10">
           <div className="flex items-center gap-3">
             <CalendarDays className="w-5 h-5 text-[#D1A859]" strokeWidth={1.5} />
-            <span className="text-sm font-semibold uppercase tracking-[0.08em] md:tracking-[0.1em]">16 de Outubro de 2026</span>
+             <span className="text-sm font-semibold uppercase tracking-[0.08em] md:tracking-[0.1em]">{t("16 de Outubro de 2026")}</span>
           </div>
           <div className="hidden md:block w-px h-6 bg-white/10"></div>
           <div className="flex items-center gap-3">
             <Monitor className="w-5 h-5 text-[#D1A859]" strokeWidth={1.5} />
-            <span className="text-sm font-semibold uppercase tracking-[0.1em]">Online</span>
+             <span className="text-sm font-semibold uppercase tracking-[0.1em]">{t("Online")}</span>
           </div>
           <div className="hidden md:block w-px h-6 bg-white/10"></div>
           <div className="flex items-center gap-3">
             <Users className="w-5 h-5 text-[#D1A859]" strokeWidth={1.5} />
-            <span className="text-sm font-semibold uppercase tracking-[0.1em]">Gratuito</span>
+             <span className="text-sm font-semibold uppercase tracking-[0.1em]">{t("Gratuito")}</span>
           </div>
         </div>
 
@@ -101,9 +106,9 @@ export default function Confirmation() {
             <Check className="w-6 h-6 text-[#4ade80]" strokeWidth={2} />
           </div>
           <div className="text-center md:text-left flex-1">
-            <h3 className="text-[#4ade80] text-lg font-bold mb-2">Inscrição confirmada!</h3>
+             <h3 className="text-[#4ade80] text-lg font-bold mb-2">{t("Inscrição confirmada!")}</h3>
             <p className="text-base leading-relaxed text-green-100/80">
-              Sua confirmação foi enviada ao seu e-mail. Os dados de acesso serão enviados por lá.
+               {t("Sua confirmação foi enviada ao seu e-mail. Os dados de acesso serão enviados por lá.")}
             </p>
           </div>
         </div>
@@ -112,7 +117,7 @@ export default function Confirmation() {
         <div className="mb-8 mt-12 flex w-full items-center justify-center gap-6 md:mb-10 md:mt-14">
           <div className="h-px bg-[#D1A859]/30 w-16 md:w-32"></div>
           <span className="text-center text-xs font-bold uppercase tracking-[0.18em] text-[#D1A859] md:tracking-[0.2em]">
-            Agora faça o seguinte:
+             {t("Agora faça o seguinte:")}
           </span>
           <div className="h-px bg-[#D1A859]/30 w-16 md:w-32"></div>
         </div>
@@ -127,9 +132,9 @@ export default function Confirmation() {
             <div className="mb-4 mt-2 flex h-16 w-16 items-center justify-center rounded-full border border-[#D1A859]/50 bg-black/50 transition-transform duration-500 group-hover:scale-110">
               <CalendarDays className="w-6 h-6 text-[#D1A859]" strokeWidth={1.5} />
             </div>
-            <h4 className="mb-3 text-base font-bold uppercase tracking-wide text-white md:text-sm md:tracking-wider">Reserve a Data</h4>
+             <h4 className="mb-3 text-base font-bold uppercase tracking-wide text-white md:text-sm md:tracking-wider">{t("Reserve a Data")}</h4>
             <p className="text-base leading-relaxed text-zinc-300 md:text-sm md:text-zinc-400">
-              Marque o dia 16 de outubro de 2026 na sua agenda para não perder este momento.
+               {t("Marque o dia 16 de outubro de 2026 na sua agenda para não perder este momento.")}
             </p>
           </div>
 
@@ -140,9 +145,9 @@ export default function Confirmation() {
             <div className="mb-4 mt-2 flex h-16 w-16 items-center justify-center rounded-full border border-[#D1A859]/50 bg-black/50 transition-transform duration-500 group-hover:scale-110">
               <Mail className="w-6 h-6 text-[#D1A859]" strokeWidth={1.5} />
             </div>
-            <h4 className="mb-3 text-base font-bold uppercase tracking-wide text-white md:text-sm md:tracking-wider">Fique de olho no seu e-mail</h4>
+             <h4 className="mb-3 text-base font-bold uppercase tracking-wide text-white md:text-sm md:tracking-wider">{t("Fique de olho no seu e-mail")}</h4>
             <p className="text-base leading-relaxed text-zinc-300 md:text-sm md:text-zinc-400">
-              Enviaremos o link de acesso ao evento e todas as informações importantes por lá.
+               {t("Enviaremos o link de acesso ao evento e todas as informações importantes por lá.")}
             </p>
           </div>
 
@@ -153,9 +158,9 @@ export default function Confirmation() {
             <div className="mb-4 mt-2 flex h-16 w-16 items-center justify-center rounded-full border border-[#D1A859]/50 bg-black/50 transition-transform duration-500 group-hover:scale-110">
               <TrendingUp className="w-6 h-6 text-[#D1A859]" strokeWidth={1.5} />
             </div>
-            <h4 className="mb-3 text-base font-bold uppercase tracking-wide text-white md:text-sm md:tracking-wider">Prepare-se para um novo ciclo</h4>
+             <h4 className="mb-3 text-base font-bold uppercase tracking-wide text-white md:text-sm md:tracking-wider">{t("Prepare-se para um novo ciclo")}</h4>
             <p className="text-base leading-relaxed text-zinc-300 md:text-sm md:text-zinc-400">
-              Dados, inteligência, conexões e oportunidades reunidos em um novo ecossistema para o mercado de vinhos.
+               {t("Dados, inteligência, conexões e oportunidades reunidos em um novo ecossistema para o mercado de vinhos.")}
             </p>
           </div>
 
@@ -165,13 +170,13 @@ export default function Confirmation() {
         <div className="mt-14 flex w-full items-center justify-center gap-4 md:mt-16">
           <div className="h-px bg-[#D1A859]/30 w-10 md:w-32"></div>
           <span className="text-center text-xs font-semibold uppercase tracking-[0.16em] text-[#D1A859] md:tracking-[0.2em]">
-            Dados reais. Pessoas reais. Oportunidades reais.
+             {t("Dados reais. Pessoas reais. Oportunidades reais.")}
           </span>
           <div className="h-px bg-[#D1A859]/30 w-10 md:w-32"></div>
         </div>
         
         <div className="mb-0 mt-5 flex items-center justify-center text-center text-sm tracking-wide text-white/80 md:mt-6 md:text-base">
-          Nos vemos no lançamento do <img src={`${BASE}ibhub-logo-white-transparent.png`} alt="ibhub" className="h-4 md:h-5 inline-block ml-2 opacity-90" />
+           {t("Nos vemos no lançamento do")} <img src={`${BASE}ibhub-logo-white-transparent.png`} alt="ibhub" className="h-4 md:h-5 inline-block ml-2 opacity-90" />
         </div>
 
       </section>
@@ -180,17 +185,17 @@ export default function Confirmation() {
       <footer className="relative z-10 flex w-full flex-col-reverse items-center justify-between gap-5 border-t border-white/5 bg-black/80 px-6 py-6 backdrop-blur-xl md:flex-row md:px-12">
         <div className="text-center md:text-left">
           <p className="mb-2 text-sm text-zinc-300 md:text-xs md:text-zinc-400">
-            Dúvidas? Fale com a gente: <a href="mailto:contato@ibhub.com.br" className="text-[#D1A859] hover:text-white transition-colors">contato@ibhub.com.br</a>
+             {t("Dúvidas? Fale com a gente:")} <a href="mailto:contato@ibhub.com.br" className="text-[#D1A859] hover:text-white transition-colors">contato@ibhub.com.br</a>
           </p>
-          <p className="text-xs text-zinc-500 md:text-[10px] md:text-zinc-600">© 2026 IBHub. Todos os direitos reservados.</p>
+          <p className="text-xs text-zinc-500 md:text-[10px] md:text-zinc-600">{t("© 2026 IBHub. Todos os direitos reservados.")}</p>
         </div>
         
         <div className="flex flex-col items-center gap-4 md:items-end">
           <button 
-            onClick={() => setLocation("/")}
+            onClick={() => setLocation(localePath(locale))}
             className="flex items-center gap-2 rounded-full border border-white/10 px-4 py-2.5 text-xs font-bold uppercase tracking-[0.12em] text-zinc-300 transition-colors hover:bg-white/5 hover:text-white md:tracking-[0.15em] md:text-zinc-400"
           >
-            Voltar ao início <ArrowRight className="w-3 h-3" />
+             {t("Voltar ao início")} <ArrowRight className="w-3 h-3" />
           </button>
           
           <div className="w-12 h-12 rounded-full border border-white/10 flex items-center justify-center text-white/20 font-['Playfair_Display',serif] text-lg select-none">
