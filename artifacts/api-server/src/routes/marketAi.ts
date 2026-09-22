@@ -9497,12 +9497,11 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           // content sent to the model and bind it to its server-owned page.
           const hash = createHash("sha256").update(content, "utf8").digest("hex");
           const page = metadata.pageNumber ?? chunk.page ?? chunk.page_number ?? chunk.pagina;
-          const locator = page != null ? `; página ${page}` : "";
           return {
             id,
             hash,
             pageNumber: page == null ? null : Number(page),
-            text: `[Fonte ID=${id}; hash=${hash}${locator}]\n${content}`,
+            text: content,
           };
         });
       };
@@ -9570,16 +9569,15 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
               && typeof d.content_text === "string"
               && d.content_text.trim(),
             );
-          }).map((d: any, index: number) => {
+          }).map((d: any) => {
             const id = String(d.source_document_id ?? d.id).trim();
-            const name = String(d.name).trim();
             const content = String(d.content_text).trim();
             const hash = createHash("sha256").update(content, "utf8").digest("hex");
             return {
               id,
               hash,
               pageNumber: null,
-              text: `[Fonte ID=${id}; hash=${hash}]\n${content}`,
+              text: content,
             };
           }));
         }
@@ -9606,10 +9604,21 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         });
       aiAnswer  = completion.choices[0].message.content ?? "";
       usedTools = true;
+      const generatedIdealAnswer = aiAnswer;
       const expandedIdealAnswer = expandIdeal360CitationRefs(aiAnswer, idealCitationMap);
       if (expandedIdealAnswer) aiAnswer = expandedIdealAnswer;
       const idealEvidenceValid = validateIdeal360Evidence(aiAnswer, idealSourceMap);
       if (!idealEvidenceValid) {
+        const generatedReferences = [
+          ...generatedIdealAnswer.matchAll(/\[Fonte\s+REF=(S\d+)\]/gi),
+        ].map(match => match[1].toUpperCase());
+        logger.warn({
+          generatedReferenceCount: generatedReferences.length,
+          unknownReferenceCount: generatedReferences.filter(ref => !idealCitationMap.has(ref)).length,
+          citationExpansionSucceeded: expandedIdealAnswer !== null,
+          canonicalCitationCount: (aiAnswer.match(/\[Fonte\s+ID=/gi) ?? []).length,
+          nonEmptyLineCount: aiAnswer.split(/\r?\n/).filter(line => line.trim()).length,
+        }, "market-ai Ideal360 evidence validation rejected generated answer");
         aiAnswer = "Não foi possível validar documentalmente esta resposta. Nenhum crédito foi descontado.";
       }
       // A prose answer is chargeable only when it carries an explicit
