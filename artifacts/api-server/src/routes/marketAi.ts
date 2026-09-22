@@ -2282,6 +2282,20 @@ const IDEAL360_CITATION_PATTERN =
   /\[Fonte\s+ID=([^;\]]+);\s*hash=([a-f0-9]{64})((?:;[^\]]*)?)\]/gi;
 const IDEAL360_SHORT_CITATION_PATTERN = /\[Fonte\s+REF=(S\d+)\]/gi;
 
+function isIdeal360StructuralLine(line: string): boolean {
+  const normalized = line.trim().replace(/^[-*]\s+/, "").trim();
+  if (
+    !normalized
+    || normalized.length > 120
+    || /(?:\d|%|R\$|US\$|\$|€|£)/i.test(normalized)
+  ) return false;
+  return (
+    /^#{1,6}\s+\S/.test(normalized)
+    || /^\*\*[^*\r\n]+\*\*:?$/.test(normalized)
+    || /^[\p{L}][^.!?]*:$/u.test(normalized)
+  );
+}
+
 export function expandIdeal360CitationRefs(
   answer: string,
   citationMap: ReadonlyMap<string, string>,
@@ -2342,6 +2356,7 @@ export function validateIdeal360Evidence(
     .filter(line => line && !/^[-*#\s]*$/.test(line));
   return factualLines.length > 0
     && factualLines.every(line => {
+      if (isIdeal360StructuralLine(line)) return true;
       IDEAL360_CITATION_PATTERN.lastIndex = 0;
       return IDEAL360_CITATION_PATTERN.test(line);
     });

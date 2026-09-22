@@ -9,4 +9,4 @@ The model must cite short server-owned references such as `[Fonte REF=S1]`. The 
 
 **Why:** Requiring the citation to end immediately after the hash rejected legitimate citations containing version/page metadata. Asking the model to reproduce UUIDs and 64-character hashes also caused valid answers to fail because a single altered character invalidated the citation. A separate blanket ban on numeric claims rejected documented indicators.
 
-**How to apply:** Give the model only registered short references, expand them server-side, then validate the canonical citation. Accept optional authenticated metadata after a verified hash, require every factual line to carry a known citation, and reject unknown references, IDs, hashes, pages, or uncited factual lines.
+**How to apply:** Give the model only registered short references, expand them server-side, then validate the canonical citation. Permit only short non-numeric Markdown headings/labels without citations; factual bullets, paragraphs, numeric headings, and conclusions still require a known canonical citation. Reject unknown references, IDs, hashes, pages, or uncited factual lines.

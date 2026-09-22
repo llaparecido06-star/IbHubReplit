@@ -1026,6 +1026,21 @@ describe("Ideal 360° evidence validation", () => {
     )).toBe(false);
   });
 
+  it("allows structural headings but still requires citations on factual lines", () => {
+    expect(validateIdeal360Evidence(
+      `## Principais destaques\n\n- **Mercado brasileiro:**\n- O estudo identificou crescimento de 12%. [Fonte ID=doc-1; hash=${hash}]`,
+      sources,
+    )).toBe(true);
+    expect(validateIdeal360Evidence(
+      `## Principais destaques\n\n- O estudo identificou crescimento de 12%.`,
+      sources,
+    )).toBe(false);
+    expect(validateIdeal360Evidence(
+      `## Crescimento de 12%\n\n- O estudo identificou crescimento de 12%. [Fonte ID=doc-1; hash=${hash}]`,
+      sources,
+    )).toBe(false);
+  });
+
   it("accepts any authenticated chunk hash from the same document", () => {
     const secondHash = "b".repeat(64);
     const multiChunkSources = new Map<
