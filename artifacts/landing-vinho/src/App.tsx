@@ -5,21 +5,31 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
 import Registration from "@/pages/Registration";
 import Confirmation from "@/pages/Confirmation";
-import { I18nProvider, detectLocale, localePath } from "./i18n";
+import { I18nProvider, detectLocale, localeRoute } from "./i18n";
 import { useEffect } from "react";
 
 const queryClient = new QueryClient();
 
 function Redirect({ target }: { target: string }) {
   const [, setLocation] = useLocation();
-  useEffect(() => { setLocation(target, { replace: true }); }, [setLocation, target]);
+  useEffect(() => {
+    setLocation(`${target}${window.location.search}`, { replace: true });
+  }, [setLocation, target]);
   return null;
 }
 function Router() {
+  useLocation();
+  const pathname = window.location.pathname.replace(/\/+$/, "");
+  const basePath = import.meta.env.BASE_URL.replace(/\/+$/, "");
+  if (pathname === basePath) {
+    return <Redirect target={localeRoute(detectLocale())} />;
+  }
+  if (pathname === `${basePath}/confirmacao`) {
+    return <Redirect target={localeRoute(detectLocale(), true)} />;
+  }
+
   return (
     <Switch>
-      <Route path="/" component={() => <Redirect target={localePath(detectLocale())} />} />
-      <Route path="/confirmacao" component={() => <Redirect target={localePath(detectLocale(), true)} />} />
       <Route path="/pt" component={Registration} />
       <Route path="/en" component={Registration} />
       <Route path="/es" component={Registration} />

@@ -8,9 +8,12 @@ const STORAGE_KEY = "ibhub_landing_locale";
 const locales: Locale[] = SEO_LOCALES;
 const pathToLocale: Record<string, Locale> = { pt: "pt-BR", en: "en", es: "es", it: "it", fr: "fr" };
 
+export function localeRoute(locale: Locale, confirmation = false) {
+  return `/${SEO_PATHS[locale]}${confirmation ? "/confirmacao" : ""}`;
+}
 export function localePath(locale: Locale, confirmation = false) {
   const base = import.meta.env.BASE_URL.replace(/\/$/, "");
-  return `${base}/${SEO_PATHS[locale]}${confirmation ? "/confirmacao" : ""}`;
+  return `${base}${localeRoute(locale, confirmation)}`;
 }
 export function detectLocale(): Locale {
   const urlLocale = pathToLocale[window.location.pathname.replace(import.meta.env.BASE_URL, "").split("/")[0]];
@@ -73,7 +76,8 @@ export function LanguageSelector() {
   const { locale, setLocale } = useI18n();
   const labels: [Locale, string][] = [["pt-BR", "PT"], ["en", "EN"], ["es", "ES"], ["it", "IT"], ["fr", "FR"]];
   const confirmation = window.location.pathname.endsWith("/confirmacao");
+  const search = confirmation ? "" : window.location.search;
   return <nav aria-label="Language selector" className="flex items-center gap-1 rounded-full border border-white/15 bg-black/40 p-1 backdrop-blur-sm">
-    {labels.map(([value, label]) => <a key={value} href={localePath(value, confirmation)} aria-label={`Language: ${label}`} aria-current={locale === value ? "true" : undefined} onClick={() => setLocale(value)} className={`rounded-full px-2 py-1 text-[10px] font-bold tracking-wider transition-colors ${locale === value ? "bg-[#D1A859] text-black" : "text-zinc-300 hover:bg-white/10"}`}>{label}</a>)}
+    {labels.map(([value, label]) => <a key={value} href={`${localePath(value, confirmation)}${search}`} aria-label={`Language: ${label}`} aria-current={locale === value ? "true" : undefined} onClick={() => setLocale(value)} className={`rounded-full px-2 py-1 text-[10px] font-bold tracking-wider transition-colors ${locale === value ? "bg-[#D1A859] text-black" : "text-zinc-300 hover:bg-white/10"}`}>{label}</a>)}
   </nav>;
 }

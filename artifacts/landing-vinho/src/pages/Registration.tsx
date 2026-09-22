@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useLocation } from "wouter";
-import { localePath, useI18n } from "../i18n";
+import { localeRoute, useI18n } from "../i18n";
 import {
   Calendar, MapPin, CheckCircle2, ChevronRight, Globe, Lock, TrendingUp, 
   Users, Briefcase, BarChart3, Grape, Truck, Store, UserCheck, Landmark, Wine, 
@@ -122,7 +122,7 @@ export default function Registration() {
         setLoading(false);
         return;
       }
-      setLocation(localePath(locale, true));
+      setLocation(localeRoute(locale, true));
     } catch {
       setError(t("Erro de conexão. Tente novamente."));
       setLoading(false);

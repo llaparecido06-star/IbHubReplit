@@ -2,7 +2,7 @@ import React, { useEffect } from "react";
 import { useLocation } from "wouter";
 import { Check, CalendarDays, Monitor, Users, Mail, TrendingUp, ArrowRight } from "lucide-react";
 import confirmationBackground from "@assets/ChatGPT_Image_18_de_set._de_2026,_14_43_01_1789753437871.png";
-import { LanguageSelector, useI18n, localePath } from "../i18n";
+import { LanguageSelector, useI18n, localeRoute } from "../i18n";
 
 const BASE = import.meta.env.BASE_URL;
 
@@ -192,7 +192,7 @@ export default function Confirmation() {
         
         <div className="flex flex-col items-center gap-4 md:items-end">
           <button 
-            onClick={() => setLocation(localePath(locale))}
+            onClick={() => setLocation(localeRoute(locale))}
             className="flex items-center gap-2 rounded-full border border-white/10 px-4 py-2.5 text-xs font-bold uppercase tracking-[0.12em] text-zinc-300 transition-colors hover:bg-white/5 hover:text-white md:tracking-[0.15em] md:text-zinc-400"
           >
              {t("Voltar ao início")} <ArrowRight className="w-3 h-3" />
