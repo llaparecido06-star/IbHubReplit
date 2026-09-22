@@ -2317,6 +2317,15 @@ export function expandIdeal360CitationRefs(
   return expanded;
 }
 
+export function stripIdeal360EvidenceCitations(answer: string): string {
+  IDEAL360_CITATION_PATTERN.lastIndex = 0;
+  return answer
+    .replace(IDEAL360_CITATION_PATTERN, "")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
+}
+
 /**
  * Accepts authenticated Ideal 360 citations with optional source metadata
  * (version/page) after the hash. Quantitative claims are allowed only under
@@ -9496,13 +9505,40 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             .select("id, name, source_document_id")
             .in("id", chunkDocIds)
           : { data: [] };
+        const sourceDocumentIds = [...new Set(
+          ((chunkDocs ?? []) as any[])
+            .map(doc => doc.source_document_id)
+            .filter(Boolean),
+        )];
+        const { data: activeSourceDocuments, error: activeSourceDocumentsError } = sourceDocumentIds.length > 0
+          ? await supabaseAdmin
+            .from("market_ai_knowledge_documents" as any)
+            .select("id")
+            .in("id", sourceDocumentIds)
+            .eq("status", "ready")
+          : { data: [], error: null };
+        if (activeSourceDocumentsError) {
+          logger.warn(
+            { activeSourceDocumentsError },
+            "market-ai Ideal360 source-document lookup failed",
+          );
+        }
+        const activeSourceDocumentIds = new Set(
+          ((activeSourceDocuments ?? []) as any[]).map(doc => String(doc.id)),
+        );
         const chunkDocMap = new Map(
           ((chunkDocs ?? []) as any[]).map(doc => [String(doc.id), doc]),
         );
         return chunks.filter((chunk: any) => {
           const metadata = parseMarketAiChunkMetadata(String(chunk.content ?? ""));
           const doc = chunkDocMap.get(String(chunk.doc_id));
-          return Boolean(metadata.content && doc?.name && (doc.source_document_id ?? doc.id));
+          return Boolean(
+            !activeSourceDocumentsError
+            && metadata.content
+            && doc?.name
+            && doc.source_document_id
+            && activeSourceDocumentIds.has(String(doc.source_document_id)),
+          );
         }).map((chunk: any) => {
           const metadata = parseMarketAiChunkMetadata(String(chunk.content ?? ""));
           const content = metadata.content;
@@ -9561,24 +9597,27 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           const { data: managedDocs, error: managedDocsError } = managedSourceIds.length > 0
             ? await supabaseAdmin
               .from("market_ai_knowledge_documents" as any)
-              .select("id, mime_type")
+              .select("id, mime_type, status")
               .in("id", managedSourceIds)
             : { data: [], error: null };
           if (managedDocsError) {
             logger.warn({ managedDocsError }, "market-ai Ideal360 document type lookup failed");
           }
-          const managedMimeById = new Map(
-            ((managedDocs ?? []) as any[]).map(doc => [String(doc.id), String(doc.mime_type)]),
+          const managedDocumentById = new Map(
+            ((managedDocs ?? []) as any[]).map(doc => [String(doc.id), doc]),
           );
           context = includeIdealSources((docs as any[]).filter((d: any) => {
             const id = d.source_document_id ?? d.id;
-            const isManagedPdf = d.source_document_id
-              && (
-                managedDocsError
-                || managedMimeById.get(String(d.source_document_id)) === "application/pdf"
-              );
+            const managedDocument = d.source_document_id
+              ? managedDocumentById.get(String(d.source_document_id))
+              : null;
+            const isReadyManagedDocument = Boolean(
+              d.source_document_id
+              && !managedDocsError
+              && managedDocument?.status === "ready",
+            );
             return Boolean(
-              !isManagedPdf
+              isReadyManagedDocument
               && id
               && d.name
               && typeof d.content_text === "string"
@@ -9639,6 +9678,10 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       // A prose answer is chargeable only when it carries an explicit
       // citation to one of the authenticated server-side source records.
       toolReturnedData = Boolean(context && idealEvidenceValid);
+      const validatedIdealAnswer = aiAnswer;
+      if (idealEvidenceValid) {
+        aiAnswer = stripIdeal360EvidenceCitations(aiAnswer);
+      }
       aiAnswer = sanitizeMarketAiUserAnswer(aiAnswer);
 
       finalSessionId = await upsertSession(finalSessionId, userId, filtros);
@@ -9647,7 +9690,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         mode: "ideal360",
         question,
         filtros,
-        answer: aiAnswer,
+        // Keep the verified form in the receipt hash while persisting and
+        // presenting a clean, reader-friendly answer without technical IDs.
+        answer: validatedIdealAnswer,
         usedTools,
         toolReturnedData,
         preQueryOk: Boolean(context),

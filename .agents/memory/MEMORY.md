@@ -18,6 +18,7 @@
 - [Web post publish RLS](web-post-publish-rls.md) — feed READS via API server (service-role) but post CREATE is a direct insert; write posts.user_id = auth session id (like mobile), not profile.id, or RLS auth.uid()=user_id silently fails.
 - [AI credit pools (Mercado)](ai-credit-pools-mobile.md) — two separate pools (common vs special/reveal); track/display separately; exportador "Ver" spends COMMON, reveals spend SPECIAL.
 - [IA de Mercado — Mapa de Bases de Dados](ia-de-mercado-database-map.md) — tabelas Supabase, colunas físicas, RPCs e como adicionar novas bases; fonte de verdade para desenvolvimento do módulo.
+- [Escopo documental do Ideal 360](ideal360-document-scope.md) — respostas usam apenas materiais ativos vinculados à base 360°, nunca documentos legados soltos.
 - [IA de Mercado — Schema Detalhado](ia-de-mercado-schema-detail.md) — nomes exatos de coluna (case-sensitive), casts SQL, armadilhas por tabela, market_global não implementado.
 - [IA de Mercado — intenção filtrada](ia-de-mercado-filter-intent.md) — rankings herdam o último recorte validado no servidor; só pedido explícito reinicia filtros; esclarecimentos são gratuitos.
 - [IA de Mercado — sugestões executáveis](market-ai-executable-suggestions.md) — sugestões devem obedecer às dimensões da base e ao recorte atual; perguntas enológicas genéricas não viram botões.

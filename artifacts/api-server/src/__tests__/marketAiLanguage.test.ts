@@ -24,6 +24,7 @@ import {
   buildSystemPrompt360,
   buildIdeal360SystemMessage,
   expandIdeal360CitationRefs,
+  stripIdeal360EvidenceCitations,
   validateIdeal360Evidence,
   isIdeal360PartnerRecommendationQuestion,
   ideal360PartnerRecommendationUnavailableMsg,
@@ -1006,6 +1007,13 @@ describe("Ideal 360° evidence validation", () => {
       "O relatório mostra crescimento. [Fonte REF=S999]",
       new Map([["S1", citation]]),
     )).toBeNull();
+  });
+
+  it("removes technical evidence citations after validation for display", () => {
+    const citation = `[Fonte ID=doc-1; hash=${hash}; página 8]`;
+    expect(stripIdeal360EvidenceCitations(
+      `O relatório mostra crescimento de 12%. ${citation}\n\nA projeção é positiva. ${citation}`,
+    )).toBe("O relatório mostra crescimento de 12%.\n\nA projeção é positiva.");
   });
 
   it("accepts authenticated citations carrying version/page metadata", () => {
