@@ -5,6 +5,8 @@ description: Evidence-validation rules for authenticated documentary answers in 
 
 Brasil 360 citations may include authenticated metadata such as document version and page after the source hash. Numeric indicators are valid when the factual line cites a known source whose ID and server-calculated hash match.
 
-**Why:** Requiring the citation to end immediately after the hash rejected legitimate citations containing version/page metadata. A separate blanket ban on numeric claims also rejected documented indicators, causing nearly every useful answer to collapse into the generic validation-failure message.
+The model must cite short server-owned references such as `[Fonte REF=S1]`. The server expands them into the canonical document ID, hash, and page before validation and persistence.
 
-**How to apply:** Accept optional metadata after a verified hash, require every factual line to carry a known citation, and continue rejecting unknown IDs/hashes or uncited factual lines. Do not reintroduce a blanket numeric-content rejection.
+**Why:** Requiring the citation to end immediately after the hash rejected legitimate citations containing version/page metadata. Asking the model to reproduce UUIDs and 64-character hashes also caused valid answers to fail because a single altered character invalidated the citation. A separate blanket ban on numeric claims rejected documented indicators.
+
+**How to apply:** Give the model only registered short references, expand them server-side, then validate the canonical citation. Accept optional authenticated metadata after a verified hash, require every factual line to carry a known citation, and reject unknown references, IDs, hashes, pages, or uncited factual lines.

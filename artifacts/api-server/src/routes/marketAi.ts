@@ -2268,7 +2268,9 @@ export function buildIdeal360SystemMessage(context: string, lang = "pt"): string
 
 REGRAS DE EVIDÊNCIA OBRIGATÓRIAS:
 - Responda somente com fatos que estejam explicitamente sustentados pelo contexto.
-- Toda afirmação factual deve copiar o cabeçalho completo da fonte exatamente como aparece no contexto: [Fonte ID=...; hash=...; página N] quando houver página, sem remover nem alterar o localizador.
+- Cada trecho do contexto começa com uma referência curta no formato [Fonte REF=S1].
+- Toda afirmação factual deve terminar, na mesma linha, com uma ou mais referências curtas copiadas exatamente do contexto, por exemplo [Fonte REF=S1].
+- Não copie nem tente reescrever IDs, hashes ou páginas. O servidor transforma as referências curtas em citações autenticadas.
 - Não invente nomes, IDs, datas, números, recomendações ou proveniência. Se não houver suporte prático, diga que não é possível concluir.
 - Alegações quantitativas de mercado sem suporte explícito devem ser recusadas.
 
@@ -2278,6 +2280,28 @@ ${context}`;
 
 const IDEAL360_CITATION_PATTERN =
   /\[Fonte\s+ID=([^;\]]+);\s*hash=([a-f0-9]{64})((?:;[^\]]*)?)\]/gi;
+const IDEAL360_SHORT_CITATION_PATTERN = /\[Fonte\s+REF=(S\d+)\]/gi;
+
+export function expandIdeal360CitationRefs(
+  answer: string,
+  citationMap: ReadonlyMap<string, string>,
+): string | null {
+  let unknownReference = false;
+  const expanded = answer.replace(
+    IDEAL360_SHORT_CITATION_PATTERN,
+    (_match, reference: string) => {
+      const citation = citationMap.get(reference.toUpperCase());
+      if (!citation) {
+        unknownReference = true;
+        return _match;
+      }
+      return citation;
+    },
+  );
+  IDEAL360_SHORT_CITATION_PATTERN.lastIndex = 0;
+  if (unknownReference || IDEAL360_SHORT_CITATION_PATTERN.test(expanded)) return null;
+  return expanded;
+}
 
 /**
  * Accepts authenticated Ideal 360 citations with optional source metadata
@@ -9421,6 +9445,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       let context = "";
       let idealEvidenceCount = 0;
       const idealSourceMap = new Map<string, Map<string, Set<number | null>>>();
+      const idealCitationMap = new Map<string, string>();
       const includeIdealSources = (entries: Array<{
         id: string;
         hash: string;
@@ -9431,10 +9456,14 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         let bytes = 0;
         for (const entry of entries) {
           const separator = included.length ? "\n\n---\n\n" : "";
-          const next = `${separator}${entry.text}`;
+          const reference = `S${included.length + 1}`;
+          const canonicalCitation = `[Fonte ID=${entry.id}; hash=${entry.hash}${entry.pageNumber == null ? "" : `; página ${entry.pageNumber}`}]`;
+          const referencedText = `[Fonte REF=${reference}]\n${entry.text}`;
+          const next = `${separator}${referencedText}`;
           if (bytes + next.length > 350000) break;
-          included.push(entry.text);
+          included.push(referencedText);
           bytes += next.length;
+          idealCitationMap.set(reference, canonicalCitation);
           const hashes = idealSourceMap.get(entry.id) ?? new Map<string, Set<number | null>>();
           const pages = hashes.get(entry.hash) ?? new Set<number | null>();
           pages.add(entry.pageNumber);
@@ -9577,6 +9606,8 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         });
       aiAnswer  = completion.choices[0].message.content ?? "";
       usedTools = true;
+      const expandedIdealAnswer = expandIdeal360CitationRefs(aiAnswer, idealCitationMap);
+      if (expandedIdealAnswer) aiAnswer = expandedIdealAnswer;
       const idealEvidenceValid = validateIdeal360Evidence(aiAnswer, idealSourceMap);
       if (!idealEvidenceValid) {
         aiAnswer = "Não foi possível validar documentalmente esta resposta. Nenhum crédito foi descontado.";

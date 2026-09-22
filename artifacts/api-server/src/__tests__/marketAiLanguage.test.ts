@@ -23,6 +23,7 @@ import {
   resolveUserLang,
   buildSystemPrompt360,
   buildIdeal360SystemMessage,
+  expandIdeal360CitationRefs,
   validateIdeal360Evidence,
   isIdeal360PartnerRecommendationQuestion,
   ideal360PartnerRecommendationUnavailableMsg,
@@ -972,8 +973,8 @@ describe("Mode 1 — buildSystemPrompt360 (Ideal 360°)", () => {
     const prompt = buildIdeal360SystemMessage("Documento de teste: uvas e regiões.", "pt");
     expect(prompt).toContain("CONTEXTO DOS DOCUMENTOS:");
     expect(prompt).toContain("Documento de teste: uvas e regiões.");
-    expect(prompt).toContain("cabeçalho completo");
-    expect(prompt).toContain("página N");
+    expect(prompt).toContain("[Fonte REF=S1]");
+    expect(prompt).toContain("servidor transforma");
   });
 
   it("does not turn country-level context into importer recommendations", () => {
@@ -994,6 +995,18 @@ describe("Mode 1 — buildSystemPrompt360 (Ideal 360°)", () => {
 describe("Ideal 360° evidence validation", () => {
   const hash = "a".repeat(64);
   const sources = new Map([["doc-1", hash]]);
+
+  it("expands short server-owned references into authenticated citations", () => {
+    const citation = `[Fonte ID=doc-1; hash=${hash}; página 8]`;
+    expect(expandIdeal360CitationRefs(
+      "O relatório mostra crescimento. [Fonte REF=S1]",
+      new Map([["S1", citation]]),
+    )).toBe(`O relatório mostra crescimento. ${citation}`);
+    expect(expandIdeal360CitationRefs(
+      "O relatório mostra crescimento. [Fonte REF=S999]",
+      new Map([["S1", citation]]),
+    )).toBeNull();
+  });
 
   it("accepts authenticated citations carrying version/page metadata", () => {
     expect(validateIdeal360Evidence(
