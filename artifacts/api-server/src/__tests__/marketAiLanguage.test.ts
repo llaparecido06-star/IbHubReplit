@@ -23,6 +23,7 @@ import {
   resolveUserLang,
   buildSystemPrompt360,
   buildIdeal360SystemMessage,
+  validateIdeal360Evidence,
   isIdeal360PartnerRecommendationQuestion,
   ideal360PartnerRecommendationUnavailableMsg,
   selectGroundedMarketAnswer,
@@ -985,6 +986,29 @@ describe("Mode 1 — buildSystemPrompt360 (Ideal 360°)", () => {
     const prompt = buildSystemPrompt360("pt");
     expect(prompt).toContain("Nunca transforme indicadores agregados de país ou categoria em recomendação");
     expect(prompt).toContain("não complete a resposta com tendências genéricas");
+  });
+});
+
+describe("Ideal 360° evidence validation", () => {
+  const hash = "a".repeat(64);
+  const sources = new Map([["doc-1", hash]]);
+
+  it("accepts authenticated citations carrying version/page metadata", () => {
+    expect(validateIdeal360Evidence(
+      `O estudo identificou crescimento de 12%. [Fonte ID=doc-1; hash=${hash}; versão=3; página 8]`,
+      sources,
+    )).toBe(true);
+  });
+
+  it("rejects unknown sources and uncited factual lines", () => {
+    expect(validateIdeal360Evidence(
+      `O estudo identificou crescimento. [Fonte ID=doc-2; hash=${hash}]`,
+      sources,
+    )).toBe(false);
+    expect(validateIdeal360Evidence(
+      `O estudo identificou crescimento. [Fonte ID=doc-1; hash=${hash}]\nOutra conclusão sem fonte.`,
+      sources,
+    )).toBe(false);
   });
 });
 

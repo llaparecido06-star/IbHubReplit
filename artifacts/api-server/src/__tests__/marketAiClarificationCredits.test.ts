@@ -152,10 +152,10 @@ describe("market-ai clarification and credit ordering", () => {
     expect(source).toContain("const immutableArgs = { ...call }");
   });
 
-  it("fails closed for Ideal360 numeric and unproven citations", () => {
-    expect(source).toContain("answerWithoutCitations");
-    expect(source).toContain("const quantitativeClaim = /\\d|");
-    expect(source).toContain("idealSourceMap.get(match[1].trim())");
+  it("fails closed for unproven Ideal360 citations without blocking sourced numbers", () => {
+    expect(source).toContain("validateIdeal360Evidence(aiAnswer, idealSourceMap)");
+    expect(source).toContain("sourceMap.get(match[1].trim())");
+    expect(source).toContain("(?:;[^\\]]*)?");
     expect(source).toContain("Não foi possível validar documentalmente esta resposta");
   });
 

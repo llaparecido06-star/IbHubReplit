@@ -2275,6 +2275,33 @@ CONTEXTO DOS DOCUMENTOS:
 ${context}`;
 }
 
+const IDEAL360_CITATION_PATTERN =
+  /\[Fonte\s+ID=([^;\]]+);\s*hash=([a-f0-9]{64})(?:;[^\]]*)?\]/gi;
+
+/**
+ * Accepts authenticated Ideal 360 citations with optional source metadata
+ * (version/page) after the hash. Quantitative claims are allowed only under
+ * the same line-by-line provenance rule as every other factual statement.
+ */
+export function validateIdeal360Evidence(
+  answer: string,
+  sourceMap: ReadonlyMap<string, string>,
+): boolean {
+  const citations = [...answer.matchAll(IDEAL360_CITATION_PATTERN)];
+  const allCitationsKnown = citations.length > 0
+    && citations.every(match => sourceMap.get(match[1].trim()) === match[2].toLowerCase());
+  if (!allCitationsKnown) return false;
+
+  const factualLines = answer.split(/\r?\n/)
+    .map(line => line.trim())
+    .filter(line => line && !/^[-*#\s]*$/.test(line));
+  return factualLines.length > 0
+    && factualLines.every(line => {
+      IDEAL360_CITATION_PATTERN.lastIndex = 0;
+      return IDEAL360_CITATION_PATTERN.test(line);
+    });
+}
+
 /**
  * Once a database tool was used, only server-formatted tool output may reach
  * the user. Model prose is intentionally discarded because instructions alone
@@ -9462,24 +9489,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         });
       aiAnswer  = completion.choices[0].message.content ?? "";
       usedTools = true;
-      const idealCitations = [...aiAnswer.matchAll(/\[Fonte\s+ID=([^;\]]+);\s*hash=([a-f0-9]{64})\]/gi)];
-      const hasKnownIdealCitation = idealCitations.length > 0
-        && idealCitations.every(match =>
-          idealSourceMap.get(match[1].trim()) === match[2].toLowerCase(),
-        );
-      const answerWithoutCitations = aiAnswer.replace(
-        /\[Fonte\s+ID=[^;\]]+;\s*hash=[a-f0-9]{64}\]/gi,
-        " ",
-      );
-      const quantitativeClaim = /\d|(?:US\$|R\$|USD|FOB|CIF|cresceu|cresceram|caiu|caíram|dobrou|dobraram|metade|preço\s+médio|proporção|razão|percentual|percentagem|crescimento|queda|aumento|diminuiu|aumentou)/i
-        .test(answerWithoutCitations);
-      const factualLines = aiAnswer.split(/\r?\n/)
-        .map(line => line.trim())
-        .filter(line => line && !/^[-*#\s]*$/.test(line));
-      const allFactualLinesCited = factualLines.length > 0
-        && factualLines.every(line => /\[Fonte\s+ID=[^;\]]+;\s*hash=[a-f0-9]{64}\]/i.test(line));
-      const idealEvidenceValid = hasKnownIdealCitation && allFactualLinesCited
-        && !quantitativeClaim;
+      const idealEvidenceValid = validateIdeal360Evidence(aiAnswer, idealSourceMap);
       if (!idealEvidenceValid) {
         aiAnswer = "Não foi possível validar documentalmente esta resposta. Nenhum crédito foi descontado.";
       }
