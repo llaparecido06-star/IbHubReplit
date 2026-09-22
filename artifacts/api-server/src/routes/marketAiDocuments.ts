@@ -13,14 +13,24 @@ import {
 } from "../lib/marketAiObjectStorage.js";
 import {
   chunkMarketAiDocumentText,
+  chunkMarketAiPdfPages,
+  combineMarketAiDocumentChunks,
   MARKET_AI_DOCUMENT_MAX_FILE_SIZE,
   validateMarketAiDocumentContent,
   validateMarketAiDocumentMetadata,
 } from "../lib/marketAiDocumentUtils.js";
 import { createMarketAiEmbeddings } from "../lib/marketAiEmbeddings.js";
+import { renderMarketAiPdfPages } from "../lib/marketAiPdfRenderer.js";
+import {
+  addMarketAiPageMarker,
+  analyzeMarketAiVisualPage,
+  MARKET_AI_VISUAL_RENDER_WIDTH,
+  selectMarketAiVisualPages,
+} from "../lib/marketAiVisualExtraction.js";
 
 const router: IRouter = Router();
 const MAX_TEXT_LENGTH = 600_000;
+const MAX_PDF_TEXT_CHUNK_CHARACTERS = 520_000;
 
 const supabaseAdmin = createClient(
   process.env.EXPO_PUBLIC_SUPABASE_URL!,
@@ -54,18 +64,99 @@ function titleFromFileName(name: string): string {
   return name.replace(/\.[^.]+$/, "").replace(/\s+/g, " ").trim().slice(0, 220) || "Documento Ideal 360°";
 }
 
-async function extractText(buffer: Buffer, mimeType: string): Promise<string> {
+interface ExtractedMarketAiDocument {
+  text: string;
+  chunks: string[];
+  visualPageCount: number;
+}
+
+async function extractDocumentContent(
+  buffer: Buffer,
+  mimeType: string,
+  documentId: string,
+): Promise<ExtractedMarketAiDocument> {
   if (mimeType === "application/pdf") {
     const parser = new PDFParse({ data: buffer });
     try {
-      const result = await parser.getText();
-      return result.text;
+      const result = await parser.getText({ pageJoiner: "" });
+      // Reserve part of the global corpus budget for chart/table transcriptions
+      // so a text-heavy report cannot crowd every visual chunk out.
+      const textChunks = chunkMarketAiPdfPages(
+        result.pages,
+        addMarketAiPageMarker,
+        MAX_PDF_TEXT_CHUNK_CHARACTERS,
+      );
+      const selectedPages = selectMarketAiVisualPages(result.pages);
+      const pageText = new Map(result.pages.map(page => [page.num, page.text]));
+      const visualChunks: string[] = [];
+      const visualDeadlineAt = Date.now() + 60_000;
+
+      if (selectedPages.length > 0) {
+        try {
+          const screenshots = await renderMarketAiPdfPages(
+            buffer,
+            selectedPages,
+            MARKET_AI_VISUAL_RENDER_WIDTH,
+            Math.min(20_000, Math.max(0, visualDeadlineAt - Date.now())),
+          );
+          const pending = [...screenshots];
+          const workers = Array.from({ length: Math.min(3, pending.length) }, async () => {
+            while (pending.length > 0) {
+              const screenshot = pending.shift();
+              if (!screenshot) return;
+              if (Date.now() >= visualDeadlineAt) return;
+              try {
+                const visualText = await analyzeMarketAiVisualPage({
+                  pageNumber: screenshot.pageNumber,
+                  dataUrl: screenshot.dataUrl,
+                  byteLength: screenshot.byteLength,
+                  extractedText: pageText.get(screenshot.pageNumber) ?? "",
+                }, visualDeadlineAt);
+                if (visualText) {
+                  visualChunks.push(addMarketAiPageMarker(
+                    visualText,
+                    screenshot.pageNumber,
+                    "visual",
+                  ));
+                }
+              } catch (error) {
+                logger.warn(
+                  { error, documentId, pageNumber: screenshot.pageNumber },
+                  "market-ai visual page analysis skipped",
+                );
+              }
+            }
+          });
+          await Promise.all(workers);
+        } catch (error) {
+          logger.warn({ error, documentId }, "market-ai PDF visual rendering skipped");
+        }
+      }
+
+      visualChunks.sort((a, b) => {
+        const pageA = Number(a.match(/IDEAL360_PAGE:(\d+)/)?.[1] ?? 0);
+        const pageB = Number(b.match(/IDEAL360_PAGE:(\d+)/)?.[1] ?? 0);
+        return pageA - pageB;
+      });
+      const visualText = visualChunks
+        .map(chunk => chunk.replace(/^\[\[IDEAL360_PAGE:(\d+);TYPE:visual\]\]\s*/, "\n\n[Página $1 — conteúdo visual]\n"))
+        .join("");
+      return {
+        text: `${result.text.trim()}${visualText}`.trim(),
+        chunks: combineMarketAiDocumentChunks(textChunks, visualChunks),
+        visualPageCount: visualChunks.length,
+      };
     } finally {
       await parser.destroy();
     }
   }
   const result = await mammoth.extractRawText({ buffer });
-  return result.value;
+  const text = result.value.trim();
+  return {
+    text,
+    chunks: chunkMarketAiDocumentText(text),
+    visualPageCount: 0,
+  };
 }
 
 async function ensureAdmin(req: Request, res: Response): Promise<string | null> {
@@ -151,9 +242,12 @@ async function indexDocument(document: ManagedDocument): Promise<number> {
   const contentError = validateMarketAiDocumentContent(document.mime_type, actualType?.mime);
   if (contentError) throw new Error(contentError);
 
-  const text = (await extractText(buffer, document.mime_type)).trim();
-  const chunks = chunkMarketAiDocumentText(text);
-  if (!text || chunks.length === 0) throw new Error("Não foi possível encontrar texto suficiente no arquivo.");
+  const extracted = await extractDocumentContent(buffer, document.mime_type, document.id);
+  const text = extracted.text.trim();
+  const chunks = extracted.chunks;
+  if (!text || chunks.length === 0) {
+    throw new Error("Não foi possível encontrar texto, tabelas ou gráficos suficientes no arquivo.");
+  }
 
   const vectors: number[][] = [];
   for (let start = 0; start < chunks.length; start += 50) {
@@ -180,24 +274,40 @@ async function indexDocument(document: ManagedDocument): Promise<number> {
       doc_id: knowledgeDoc.id,
       content,
       embedding: vectors[index],
+      chunk_index: index,
     })));
   if (chunksError) {
     await supabaseAdmin.from("knowledge_docs" as any).delete().eq("id", knowledgeDoc.id);
     throw new Error(chunksError.message);
   }
 
+  logger.info({
+    documentId: document.id,
+    chunkCount: chunks.length,
+    visualPageCount: extracted.visualPageCount,
+  }, "market-ai document indexed");
+
   try {
     // This removes the earlier version after the replacement is completely
     // present, avoiding an empty knowledge base on an extraction failure.
-    const { data: priorDocs } = await supabaseAdmin
+    const { data: priorDocs, error: priorDocsError } = await supabaseAdmin
       .from("knowledge_docs" as any)
       .select("id")
       .eq("source_document_id", document.id)
       .neq("id", knowledgeDoc.id);
+    if (priorDocsError) throw priorDocsError;
     const ids = ((priorDocs ?? []) as Array<{ id: string }>).map((doc) => doc.id);
     if (ids.length > 0) {
-      await supabaseAdmin.from("knowledge_chunks" as any).delete().in("doc_id", ids);
-      await supabaseAdmin.from("knowledge_docs" as any).delete().in("id", ids);
+      const { error: oldChunksError } = await supabaseAdmin
+        .from("knowledge_chunks" as any)
+        .delete()
+        .in("doc_id", ids);
+      if (oldChunksError) throw oldChunksError;
+      const { error: oldDocsError } = await supabaseAdmin
+        .from("knowledge_docs" as any)
+        .delete()
+        .in("id", ids);
+      if (oldDocsError) throw oldDocsError;
     }
   } catch (cleanupError) {
     logger.warn({ cleanupError, documentId: document.id }, "market-ai document previous version cleanup failed");

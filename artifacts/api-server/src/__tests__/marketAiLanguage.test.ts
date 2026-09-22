@@ -972,6 +972,8 @@ describe("Mode 1 — buildSystemPrompt360 (Ideal 360°)", () => {
     const prompt = buildIdeal360SystemMessage("Documento de teste: uvas e regiões.", "pt");
     expect(prompt).toContain("CONTEXTO DOS DOCUMENTOS:");
     expect(prompt).toContain("Documento de teste: uvas e regiões.");
+    expect(prompt).toContain("cabeçalho completo");
+    expect(prompt).toContain("página N");
   });
 
   it("does not turn country-level context into importer recommendations", () => {
@@ -1008,6 +1010,32 @@ describe("Ideal 360° evidence validation", () => {
     expect(validateIdeal360Evidence(
       `O estudo identificou crescimento. [Fonte ID=doc-1; hash=${hash}]\nOutra conclusão sem fonte.`,
       sources,
+    )).toBe(false);
+  });
+
+  it("accepts any authenticated chunk hash from the same document", () => {
+    const secondHash = "b".repeat(64);
+    const multiChunkSources = new Map<
+      string,
+      ReadonlyMap<string, ReadonlySet<number | null>>
+    >([
+      ["doc-1", new Map([[hash, new Set([4])], [secondHash, new Set([8, 9])]])],
+    ]);
+    expect(validateIdeal360Evidence(
+      `A tabela registra 42%. [Fonte ID=doc-1; hash=${secondHash}; página 9]`,
+      multiChunkSources,
+    )).toBe(true);
+    expect(validateIdeal360Evidence(
+      `A tabela registra 42%. [Fonte ID=doc-1; hash=${secondHash}; página 999]`,
+      multiChunkSources,
+    )).toBe(false);
+    expect(validateIdeal360Evidence(
+      `A tabela registra 42%. [Fonte ID=doc-1; hash=${secondHash}]`,
+      multiChunkSources,
+    )).toBe(false);
+    expect(validateIdeal360Evidence(
+      `A tabela registra 42%. [Fonte ID=doc-1; hash=${secondHash}; página 9; página 999]`,
+      multiChunkSources,
     )).toBe(false);
   });
 });

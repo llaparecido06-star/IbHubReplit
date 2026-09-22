@@ -58,3 +58,58 @@ export function chunkMarketAiDocumentText(
   }
   return chunks;
 }
+
+export function chunkMarketAiPdfPages(
+  pages: Array<{ num: number; text: string }>,
+  addMarker: (content: string, pageNumber: number, type: "text") => string,
+  maxTextLength = 600_000,
+): string[] {
+  const chunks: string[] = [];
+  let indexedCharacters = 0;
+  for (const page of pages) {
+    if (indexedCharacters >= maxTextLength) break;
+    const remaining = maxTextLength - indexedCharacters;
+    const pageChunks = chunkMarketAiDocumentText(page.text, 2_800, 350, remaining);
+    for (const content of pageChunks) {
+      if (indexedCharacters + content.length > maxTextLength) break;
+      chunks.push(addMarker(content, page.num, "text"));
+      indexedCharacters += content.length;
+    }
+  }
+  return chunks;
+}
+
+export function limitMarketAiDocumentChunks(
+  chunks: string[],
+  maxChunks = 240,
+  maxCharacters = 600_000,
+): string[] {
+  const limited: string[] = [];
+  let characters = 0;
+  for (const chunk of chunks) {
+    if (limited.length >= maxChunks || characters + chunk.length > maxCharacters) break;
+    limited.push(chunk);
+    characters += chunk.length;
+  }
+  return limited;
+}
+
+export function combineMarketAiDocumentChunks(
+  textChunks: string[],
+  visualChunks: string[],
+  maxChunks = 240,
+  maxCharacters = 600_000,
+): string[] {
+  const boundedVisual = limitMarketAiDocumentChunks(
+    visualChunks,
+    Math.min(12, maxChunks),
+    maxCharacters,
+  );
+  const visualCharacters = boundedVisual.reduce((sum, chunk) => sum + chunk.length, 0);
+  const boundedText = limitMarketAiDocumentChunks(
+    textChunks,
+    Math.max(0, maxChunks - boundedVisual.length),
+    Math.max(0, maxCharacters - visualCharacters),
+  );
+  return [...boundedText, ...boundedVisual];
+}

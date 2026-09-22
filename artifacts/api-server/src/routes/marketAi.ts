@@ -19,6 +19,7 @@ import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import OpenAI from "openai";
 import { PROVIDER_TIMEOUTS_MS } from "../lib/providerTimeouts.js";
 import { createMarketAiEmbeddings } from "../lib/marketAiEmbeddings.js";
+import { parseMarketAiChunkMetadata } from "../lib/marketAiVisualExtraction.js";
 import { requireAdminPermission, resolveUserIdOptional as resolveUserId } from "../lib/planCheck.js";
 import {
   applyPlanChangeToAllCredits,
@@ -2267,7 +2268,7 @@ export function buildIdeal360SystemMessage(context: string, lang = "pt"): string
 
 REGRAS DE EVIDÊNCIA OBRIGATÓRIAS:
 - Responda somente com fatos que estejam explicitamente sustentados pelo contexto.
-- Toda afirmação factual deve citar uma fonte no formato [Fonte ID=...; hash=...] exatamente como aparece no contexto.
+- Toda afirmação factual deve copiar o cabeçalho completo da fonte exatamente como aparece no contexto: [Fonte ID=...; hash=...; página N] quando houver página, sem remover nem alterar o localizador.
 - Não invente nomes, IDs, datas, números, recomendações ou proveniência. Se não houver suporte prático, diga que não é possível concluir.
 - Alegações quantitativas de mercado sem suporte explícito devem ser recusadas.
 
@@ -2276,7 +2277,7 @@ ${context}`;
 }
 
 const IDEAL360_CITATION_PATTERN =
-  /\[Fonte\s+ID=([^;\]]+);\s*hash=([a-f0-9]{64})(?:;[^\]]*)?\]/gi;
+  /\[Fonte\s+ID=([^;\]]+);\s*hash=([a-f0-9]{64})((?:;[^\]]*)?)\]/gi;
 
 /**
  * Accepts authenticated Ideal 360 citations with optional source metadata
@@ -2285,11 +2286,31 @@ const IDEAL360_CITATION_PATTERN =
  */
 export function validateIdeal360Evidence(
   answer: string,
-  sourceMap: ReadonlyMap<string, string>,
+  sourceMap: ReadonlyMap<
+    string,
+    string | ReadonlySet<string> | ReadonlyMap<string, number | null | ReadonlySet<number | null>>
+  >,
 ): boolean {
+  IDEAL360_CITATION_PATTERN.lastIndex = 0;
   const citations = [...answer.matchAll(IDEAL360_CITATION_PATTERN)];
   const allCitationsKnown = citations.length > 0
-    && citations.every(match => sourceMap.get(match[1].trim()) === match[2].toLowerCase());
+    && citations.every(match => {
+      const knownHashes = sourceMap.get(match[1].trim());
+      const citedHash = match[2].toLowerCase();
+      if (typeof knownHashes === "string") return knownHashes === citedHash;
+      if (knownHashes instanceof Map) {
+        if (!knownHashes.has(citedHash)) return false;
+        const expectedPages = knownHashes.get(citedHash);
+        const expectedPageSet = expectedPages instanceof Set
+          ? expectedPages
+          : new Set([expectedPages ?? null]);
+        const citedPages = [...match[3].matchAll(/;\s*página\s+(\d+)/gi)]
+          .map(pageMatch => Number(pageMatch[1]));
+        if (expectedPageSet.has(null)) return citedPages.length === 0;
+        return citedPages.length === 1 && expectedPageSet.has(citedPages[0]);
+      }
+      return knownHashes?.has(citedHash) === true;
+    });
   if (!allCitationsKnown) return false;
 
   const factualLines = answer.split(/\r?\n/)
@@ -9399,8 +9420,13 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       // Semantic search on knowledge chunks
       let context = "";
       let idealEvidenceCount = 0;
-      const idealSourceMap = new Map<string, string>();
-      const includeIdealSources = (entries: Array<{ id: string; hash: string; text: string }>): string => {
+      const idealSourceMap = new Map<string, Map<string, Set<number | null>>>();
+      const includeIdealSources = (entries: Array<{
+        id: string;
+        hash: string;
+        text: string;
+        pageNumber: number | null;
+      }>): string => {
         const included: string[] = [];
         let bytes = 0;
         for (const entry of entries) {
@@ -9409,10 +9435,47 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           if (bytes + next.length > 350000) break;
           included.push(entry.text);
           bytes += next.length;
-          idealSourceMap.set(entry.id, entry.hash);
+          const hashes = idealSourceMap.get(entry.id) ?? new Map<string, Set<number | null>>();
+          const pages = hashes.get(entry.hash) ?? new Set<number | null>();
+          pages.add(entry.pageNumber);
+          hashes.set(entry.hash, pages);
+          idealSourceMap.set(entry.id, hashes);
         }
         idealEvidenceCount = included.length;
         return included.join("\n\n---\n\n");
+      };
+      const buildIdealChunkEntries = async (chunks: any[]) => {
+        const chunkDocIds = [...new Set(chunks.map(chunk => chunk.doc_id).filter(Boolean))];
+        const { data: chunkDocs } = chunkDocIds.length > 0
+          ? await supabaseAdmin
+            .from("knowledge_docs" as any)
+            .select("id, name, source_document_id")
+            .in("id", chunkDocIds)
+          : { data: [] };
+        const chunkDocMap = new Map(
+          ((chunkDocs ?? []) as any[]).map(doc => [String(doc.id), doc]),
+        );
+        return chunks.filter((chunk: any) => {
+          const metadata = parseMarketAiChunkMetadata(String(chunk.content ?? ""));
+          const doc = chunkDocMap.get(String(chunk.doc_id));
+          return Boolean(metadata.content && doc?.name && (doc.source_document_id ?? doc.id));
+        }).map((chunk: any) => {
+          const metadata = parseMarketAiChunkMetadata(String(chunk.content ?? ""));
+          const content = metadata.content;
+          const doc = chunkDocMap.get(String(chunk.doc_id));
+          const id = String(doc.source_document_id ?? doc.id).trim();
+          // Never trust an index-supplied hash: calculate it from the exact
+          // content sent to the model and bind it to its server-owned page.
+          const hash = createHash("sha256").update(content, "utf8").digest("hex");
+          const page = metadata.pageNumber ?? chunk.page ?? chunk.page_number ?? chunk.pagina;
+          const locator = page != null ? `; página ${page}` : "";
+          return {
+            id,
+            hash,
+            pageNumber: page == null ? null : Number(page),
+            text: `[Fonte ID=${id}; hash=${hash}${locator}]\n${content}`,
+          };
+        });
       };
       try {
         const embedding = (await createMarketAiEmbeddings(question))[0];
@@ -9421,31 +9484,25 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           match_count:     20,
         });
         if (chunks?.length) {
-          context = includeIdealSources((chunks as any[]).filter((c: any) => {
-            const content = typeof c.content === "string" ? c.content.trim() : "";
-            const id = c.document_id ?? c.doc_id ?? c.id;
-            const source = c.title ?? c.document_title ?? c.doc_title ?? c.source_name;
-            return Boolean(content && id && source);
-          }).map((c: any, index: number) => {
-            const content = String(c.content).trim();
-            const source = String(c.title ?? c.document_title ?? c.doc_title ?? c.source_name).trim();
-            const id = String(c.document_id ?? c.doc_id ?? c.id).trim();
-            const version = c.version ?? c.document_version ?? null;
-            // Never trust a client/index supplied hash: this is calculated from
-            // the exact content sent to the model.
-            const hash = createHash("sha256").update(content, "utf8").digest("hex");
-            const page = c.page ?? c.page_number ?? c.pagina;
-            const locator = page != null ? `; página ${page}` : "";
-            return {
-              id,
-              hash,
-              text: `[Fonte ID=${id}; hash=${hash}${version ? `; versão=${version}` : ""}${locator}]\n${content}`,
-            };
-          }));
+          context = includeIdealSources(await buildIdealChunkEntries(chunks as any[]));
         }
       } catch {
         // A failed semantic lookup is non-chargeable; do not substitute
         // unverifiable placeholder provenance.
+      }
+      if (!context) {
+        // Preserve page/type provenance even when semantic RPC is unavailable.
+        const { data: fallbackChunks, error: fallbackChunksError } = await supabaseAdmin
+          .from("knowledge_chunks" as any)
+          .select("id, doc_id, content, chunk_index, created_at")
+          .order("created_at", { ascending: false })
+          .order("chunk_index", { ascending: true })
+          .limit(20);
+        if (fallbackChunksError) {
+          logger.warn({ fallbackChunksError }, "market-ai Ideal360 chunk fallback failed");
+        } else if (fallbackChunks?.length) {
+          context = includeIdealSources(await buildIdealChunkEntries(fallbackChunks as any[]));
+        }
       }
       if (!context) {
         // Fallback: load full docs, retaining only records with authentic
@@ -9455,15 +9512,46 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           .select("id, name, content_text, source_document_id")
           .limit(10);
         if (docs?.length) {
+          const managedSourceIds = (docs as any[])
+            .map(doc => doc.source_document_id)
+            .filter(Boolean);
+          const { data: managedDocs, error: managedDocsError } = managedSourceIds.length > 0
+            ? await supabaseAdmin
+              .from("market_ai_knowledge_documents" as any)
+              .select("id, mime_type")
+              .in("id", managedSourceIds)
+            : { data: [], error: null };
+          if (managedDocsError) {
+            logger.warn({ managedDocsError }, "market-ai Ideal360 document type lookup failed");
+          }
+          const managedMimeById = new Map(
+            ((managedDocs ?? []) as any[]).map(doc => [String(doc.id), String(doc.mime_type)]),
+          );
           context = includeIdealSources((docs as any[]).filter((d: any) => {
             const id = d.source_document_id ?? d.id;
-            return Boolean(id && d.name && typeof d.content_text === "string" && d.content_text.trim());
+            const isManagedPdf = d.source_document_id
+              && (
+                managedDocsError
+                || managedMimeById.get(String(d.source_document_id)) === "application/pdf"
+              );
+            return Boolean(
+              !isManagedPdf
+              && id
+              && d.name
+              && typeof d.content_text === "string"
+              && d.content_text.trim(),
+            );
           }).map((d: any, index: number) => {
             const id = String(d.source_document_id ?? d.id).trim();
             const name = String(d.name).trim();
             const content = String(d.content_text).trim();
             const hash = createHash("sha256").update(content, "utf8").digest("hex");
-            return { id, hash, text: `[Fonte ID=${id}; hash=${hash}]\n${content}` };
+            return {
+              id,
+              hash,
+              pageNumber: null,
+              text: `[Fonte ID=${id}; hash=${hash}]\n${content}`,
+            };
           }));
         }
       }
