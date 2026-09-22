@@ -60,6 +60,7 @@
 - [Rótulos de métrica nos rankings IA](market-ai-ranking-metric-labels.md) — todo share deve explicitar FOB/faturamento ou C9L/volume; follow-up de métrica preserva o recorte validado.
 - [Ciclo de vida de conexões](connection-lifecycle-monotonicity.md) — solicitações repetidas nunca podem rebaixar uma conexão já aceita para pendente.
 - [Paridade de políticas multilíngues](multilingual-policy-parity.md) — valide equivalência semântica entre idiomas e plataformas; adicionar chaves não corrige traduções antigas ou resumidas.
+- [Idioma das notificações](notification-recipient-language.md) — push e central interna sempre usam o idioma persistido do destinatário; conteúdo escrito por usuários não é traduzido.
 - [Respostas ancoradas da IA de Mercado](market-ai-grounded-responses.md) — após consultar dados, só o texto formatado pelo servidor pode chegar ao usuário; síntese livre não é confiável.
 - [Padrão de análise temporal](market-ai-grounded-responses.md) — evoluções filtradas mantêm períodos, share, preço médio, ganhos/perdas e detalhamento, sem absolutos em dimensões confidenciais.
 - [Expo web preview 404](expo-web-preview-404.md) — o preview web do ibhub pode ficar em branco por 404 do bundle Metro; isso bloqueia testes de interface web/mobile-web.

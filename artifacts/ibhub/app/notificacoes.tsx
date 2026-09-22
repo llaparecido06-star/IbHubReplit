@@ -41,7 +41,7 @@ function buildNotifMessage(
         ? t("notifications_screen.wine_comment_company", { wine })
         : t("notifications_screen.wine_comment", { wine });
   }
-  return notif.message ?? fallbackLabel;
+  return fallbackLabel;
 }
 
 function NotifRow({

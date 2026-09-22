@@ -794,7 +794,7 @@ export function AppShell({ children, onPostCreated }: { children: React.ReactNod
       if (notif.type === "comment")
         return isCompany ? t("notif_commented_wine_rating_company", { wine }) : t("notif_commented_wine_rating", { wine });
     }
-    return notif.message ?? fallbackLabel;
+    return fallbackLabel;
   };
 
   const [location, setLocation] = useLocation();
@@ -1424,9 +1424,13 @@ export function AppShell({ children, onPostCreated }: { children: React.ReactNod
                     return (
                       <button
                         key={lang.code}
-                        onClick={() => {
-                          i18n.changeLanguage(lang.code);
+                        onClick={async () => {
+                          await i18n.changeLanguage(lang.code);
                           localStorage.setItem("ibhub_lang", lang.code);
+                          if (userId) {
+                            const { error } = await supabase.from("profiles").update({ lang: lang.code }).eq("id", userId);
+                            if (error) console.warn("Failed to persist notification language preference", error);
+                          }
                         }}
                         style={{
                           display: "flex", alignItems: "center", gap: 3,

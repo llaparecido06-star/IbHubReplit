@@ -4,6 +4,7 @@ import webpush from "web-push";
 import { createSupabaseClient as createClient } from "./supabase.js";
 import { logger } from "./logger.js";
 import { enqueueArtifact, PermanentJobError, type ArtifactJob } from "./artifactQueue.js";
+import { localizePushForUser } from "./notificationLocalization.js";
 
 const supabaseAdmin = createClient(process.env.EXPO_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { autoRefreshToken: false, persistSession: false } });
 export interface WebPushPayload { title: string; body: string; url?: string; tag?: string }
@@ -20,12 +21,14 @@ function ensureVapidConfigured(): boolean {
 /** Provider-only delivery. Called by the artifact queue handler. */
 export async function directDeliverWebPushToUser(userId: string, payload: WebPushPayload): Promise<void> {
   if (!ensureVapidConfigured()) return;
+  const localized = await localizePushForUser(userId, { title: payload.title, body: payload.body });
+  const localizedPayload = { ...payload, title: localized.title, body: localized.body };
   const { data: rows, error } = await supabaseAdmin.from("web_push_subscriptions").select("endpoint, keys_p256dh, keys_auth").eq("user_id", userId) as { data: WebSubRow[] | null; error: unknown };
   if (error) throw error;
   const dead: string[] = [];
   const transientErrors: unknown[] = [];
   await Promise.all((rows ?? []).map(async row => {
-    try { await webpush.sendNotification({ endpoint: row.endpoint, keys: { p256dh: row.keys_p256dh, auth: row.keys_auth } }, JSON.stringify(payload)); }
+    try { await webpush.sendNotification({ endpoint: row.endpoint, keys: { p256dh: row.keys_p256dh, auth: row.keys_auth } }, JSON.stringify(localizedPayload)); }
     catch (err) {
       const status = (err as { statusCode?: number }).statusCode;
       if (status === 404 || status === 410) dead.push(row.endpoint);

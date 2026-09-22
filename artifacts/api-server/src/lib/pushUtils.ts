@@ -4,6 +4,7 @@ import { createSupabaseClient as createClient } from "./supabase.js";
 import { logger } from "./logger.js";
 import { providerTimeoutSignal } from "./providerTimeouts.js";
 import { enqueueArtifact, PermanentJobError, type ArtifactJob } from "./artifactQueue.js";
+import { localizePushForUser } from "./notificationLocalization.js";
 
 const supabaseAdmin = createClient(process.env.EXPO_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { autoRefreshToken: false, persistSession: false } });
 export interface ExpoPushMessage { to: string; title?: string; body?: string; data?: Record<string, unknown>; sound?: "default" | null; badge?: number; }
@@ -76,9 +77,10 @@ export async function directPollExpoReceipts(receiptIds: string[], context: stri
 }
 
 export async function directDeliverPushToUser(userId: string, title: string, body: string, data?: Record<string, unknown>): Promise<void> {
+  const localized = await localizePushForUser(userId, { title, body, data });
   const { data: rows, error } = await supabaseAdmin.from("push_tokens").select("token").eq("user_id", userId);
   if (error) throw error;
-  const messages = ((rows ?? []) as { token: string }[]).map(r => r.token).filter(t => t.startsWith("ExponentPushToken[")).map(to => ({ to, title, body, data: data ?? {}, sound: "default" as const }));
+  const messages = ((rows ?? []) as { token: string }[]).map(r => r.token).filter(t => t.startsWith("ExponentPushToken[")).map(to => ({ to, title: localized.title, body: localized.body, data: data ?? {}, sound: "default" as const }));
   if (!messages.length) return;
   const result = await directDeliverExpoMessages(messages);
   await purgeDeadTokens(result.dead);

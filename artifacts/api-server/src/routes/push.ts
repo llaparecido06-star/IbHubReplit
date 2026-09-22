@@ -7,6 +7,7 @@ import { sendPushToUser } from "../lib/pushUtils.js";
 import { sendWebPushToUser } from "../lib/webPushUtils.js";
 import { providerTimeoutSignal } from "../lib/providerTimeouts.js";
 import { SupabaseRateLimitStore } from "../lib/distributedRateLimit.js";
+import { localizeExpoMessagesByToken } from "../lib/notificationLocalization.js";
 
 const router = Router();
 
@@ -38,6 +39,7 @@ interface ExpoTicket {
  * `DeviceNotRegistered` tokens from the database automatically.
  */
 async function sendExpoPushNotifications(messages: ExpoPushMessage[]): Promise<void> {
+  messages = await localizeExpoMessagesByToken(messages);
   const chunks: ExpoPushMessage[][] = [];
   for (let i = 0; i < messages.length; i += 100) {
     chunks.push(messages.slice(i, i + 100));
