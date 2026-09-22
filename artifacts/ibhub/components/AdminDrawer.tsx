@@ -3,6 +3,7 @@ import {
   Alert,
   Animated,
   Image,
+  Linking,
   Platform,
   ScrollView,
   StyleSheet,
@@ -16,6 +17,8 @@ import { useRouter } from "expo-router";
 import { Feather } from "@/components/ui/Icon";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/context/AuthContext";
+import { useAdminAccess } from "@/context/AdminAccessContext";
+import { API_URL } from "@/constants/backendConfig";
 
 const DRAWER_W = 260;
 const NAVY     = "#0d1b2a";
@@ -29,56 +32,78 @@ interface Props {
   activeRoute: string;
 }
 
+interface AdminItem {
+  icon: string;
+  labelKey: string;
+  fallback: string;
+  permission: string;
+  route?: string;
+  webPath?: string;
+  external?: boolean;
+  globalOnly?: boolean;
+}
+
 export default function AdminDrawer({ visible, onClose, activeRoute }: Props) {
   const router = useRouter();
-  const { signOut } = useAuth();
+  const { profile, signOut } = useAuth();
+  const { hasPermission, is_super_admin } = useAdminAccess();
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
   const slideX = useRef(new Animated.Value(-DRAWER_W)).current;
 
-  const SECTIONS = [
+  const SECTIONS: Array<{ titleKey: string; items: AdminItem[] }> = [
     {
       titleKey: "admin_drawer.section_overview",
       items: [
-        { icon: "grid"         as const, labelKey: "admin_drawer.item_dashboard",      route: "/admin" },
-        { icon: "activity"     as const, labelKey: "admin_drawer.item_logs",           route: "/admin/logs" },
+        { icon: "grid"         as const, labelKey: "admin_drawer.item_dashboard",      fallback: "Painel", route: "/admin", permission: "admin.dashboard" },
+        { icon: "activity"     as const, labelKey: "admin_drawer.item_logs",           fallback: "Logs de atividade", route: "/admin/logs", permission: "admin.logs" },
       ],
     },
     {
       titleKey: "admin_drawer.section_content",
       items: [
-        { icon: "film"         as const, labelKey: "admin_drawer.item_moments",        route: "/admin/momentos" },
-        { icon: "calendar"     as const, labelKey: "admin_drawer.item_events",         route: "/admin/eventos" },
-        { icon: "shopping-bag" as const, labelKey: "admin_drawer.item_marketplace",    route: "/admin/marketplace" },
-        { icon: "bar-chart-2"  as const, labelKey: "admin_drawer.item_market",         route: "/admin/slides-mercado" },
-        { icon: "layers"       as const, labelKey: "admin_drawer.item_slides",         route: "/admin/presentation-slides" },
-        { icon: "shield"       as const, labelKey: "admin_drawer.item_moderation",     route: "/admin/moderacao" },
-        { icon: "award"        as const, labelKey: "admin_drawer.item_wine_reviews",   route: "/admin/wine-import" },
+        { icon: "film"         as const, labelKey: "admin_drawer.item_moments",        fallback: "Momentos", route: "/admin/momentos", permission: "admin.momentos" },
+        { icon: "calendar"     as const, labelKey: "admin_drawer.item_events",         fallback: "Eventos", route: "/admin/eventos", permission: "admin.eventos" },
+        { icon: "shopping-bag" as const, labelKey: "admin_drawer.item_marketplace",    fallback: "Marketplace", route: "/admin/marketplace", permission: "admin.marketplace" },
+        { icon: "bar-chart-2"  as const, labelKey: "admin_drawer.item_market",         fallback: "Mercado", route: "/admin/slides-mercado", permission: "admin.market" },
+        { icon: "layers"       as const, labelKey: "admin_drawer.item_slides",         fallback: "Slides", route: "/admin/presentation-slides", permission: "admin.presentation_slides" },
+        { icon: "shield"       as const, labelKey: "admin_drawer.item_moderation",     fallback: "Moderação", route: "/admin/moderacao", permission: "admin.moderation" },
+        { icon: "award"        as const, labelKey: "admin_drawer.item_wine_reviews",   fallback: "Avaliações de vinhos", route: "/admin/wine-import", permission: "admin.wine_import" },
+        { icon: "radio"        as const, labelKey: "admin_drawer.item_companies_feed", fallback: "Feed de empresas", webPath: "/admin/empresas-feed", permission: "admin.companies_feed", external: true },
+        { icon: "file-text"    as const, labelKey: "admin_drawer.item_articles",       fallback: "Artigos", webPath: "/admin/artigos", permission: "admin.articles", external: true },
+        { icon: "bookmark"     as const, labelKey: "admin_drawer.item_publications",   fallback: "Publicações", webPath: "/admin/publicacoes", permission: "admin.publications", external: true },
+        { icon: "send"         as const, labelKey: "admin_drawer.item_campaigns",      fallback: "Campanhas", webPath: "/admin/campanhas", permission: "admin.campaigns", external: true },
+        { icon: "trending-up"  as const, labelKey: "admin_drawer.item_analytics",     fallback: "Analytics de páginas", webPath: "/admin/analytics-pages", permission: "admin.campaigns", external: true },
       ],
     },
     {
       titleKey: "admin_drawer.section_users",
       items: [
-        { icon: "users"        as const, labelKey: "admin_drawer.item_crm",            route: "/admin/crm" },
-        { icon: "credit-card"  as const, labelKey: "admin_drawer.item_finance",        route: "/admin/financeiro" },
-        { icon: "package"      as const, labelKey: "admin_drawer.item_plan_builder",   route: "/admin/plan-builder" },
+        { icon: "users"        as const, labelKey: "admin_drawer.item_crm",            fallback: "CRM de usuários", route: "/admin/crm", permission: "admin.crm_users" },
+        { icon: "credit-card"  as const, labelKey: "admin_drawer.item_finance",        fallback: "Financeiro", route: "/admin/financeiro", permission: "finance.read" },
+        { icon: "package"      as const, labelKey: "admin_drawer.item_plan_builder",   fallback: "Planos", route: "/admin/plan-builder", permission: "admin.plan_builder" },
+        { icon: "calendar"     as const, labelKey: "admin_drawer.item_event_registrations", fallback: "Inscrições de eventos", webPath: "/admin/inscricoes-evento", permission: "admin.event_registrations", external: true },
+        { icon: "briefcase"    as const, labelKey: "admin_drawer.item_company_crm",   fallback: "CRM de empresas", webPath: "/admin/empresas-crm", permission: "admin.crm_companies", external: true },
+        { icon: "award"        as const, labelKey: "admin_drawer.item_badges",        fallback: "Badges", webPath: "/admin/badges", permission: "admin.badges", external: true },
+        { icon: "link"         as const, labelKey: "admin_drawer.item_referrals",     fallback: "Indicações", webPath: "/admin/indicacoes", permission: "admin.referrals", external: true },
+        { icon: "users"        as const, labelKey: "admin_drawer.item_enterprise_leads", fallback: "Interesses EMPRESARIAL", webPath: "/admin/interesses-empresarial", permission: "admin.enterprise_leads", external: true },
       ],
     },
     {
       titleKey: "admin_drawer.section_ai",
       items: [
-        { icon: "cpu"          as const, labelKey: "admin_drawer.item_market_ai",      route: "/admin/market-ai" },
-        { icon: "zap"          as const, labelKey: "admin_drawer.item_ai_credits",     route: "/admin/ai-credits" },
-        { icon: "shield"       as const, labelKey: "admin_drawer.item_ai_audit",       route: "/admin/ai-audit" },
-        { icon: "message-square" as const, labelKey: "admin_drawer.item_ai_feedback",  route: "/admin/ai-feedback" },
+        { icon: "cpu"          as const, labelKey: "admin_drawer.item_market_ai",      fallback: "IA de Mercado", route: "/admin/market-ai", permission: "admin.market_ai" },
+        { icon: "zap"          as const, labelKey: "admin_drawer.item_ai_credits",     fallback: "Créditos de IA", route: "/admin/ai-credits", permission: "admin.market_ai_credits" },
+        { icon: "shield"       as const, labelKey: "admin_drawer.item_ai_audit",       fallback: "Auditoria da IA", route: "/admin/ai-audit", permission: "admin.market_ai_audit" },
+        { icon: "message-square" as const, labelKey: "admin_drawer.item_ai_feedback",  fallback: "Feedback da IA", route: "/admin/ai-feedback", permission: "admin.market_ai_feedback" },
       ],
     },
     {
       titleKey: "admin_drawer.section_system",
       items: [
-        { icon: "send"         as const, labelKey: "admin_drawer.item_communications", route: "/admin/comunicacao" },
-        { icon: "user-check"   as const, labelKey: "admin_drawer.item_admins",         route: "/admin/admins" },
-        { icon: "settings"     as const, labelKey: "admin_drawer.item_settings",       route: "/admin/configuracoes" },
+        { icon: "send"         as const, labelKey: "admin_drawer.item_communications", fallback: "Comunicação", route: "/admin/comunicacao", permission: "admin.communication" },
+        { icon: "user-check"   as const, labelKey: "admin_drawer.item_admins",         fallback: "Administradores", route: "/admin/admins", permission: "admin.admins", globalOnly: true },
+        { icon: "settings"     as const, labelKey: "admin_drawer.item_settings",       fallback: "Configurações", route: "/admin/configuracoes", permission: "admin.settings" },
       ],
     },
   ];
@@ -94,13 +119,28 @@ export default function AdminDrawer({ visible, onClose, activeRoute }: Props) {
 
   if (!visible) return null;
 
-  const go = (route: string | null) => {
-    if (!route) {
-      Alert.alert(t("admin_drawer.coming_soon_title"), t("admin_drawer.coming_soon_msg"));
-      return;
-    }
+  const isGlobalAdmin = Boolean(profile?.is_admin || is_super_admin);
+  const webBase = API_URL.replace(/\/api\/?$/, "").replace(/\/+$/, "");
+  const visibleSections = isGlobalAdmin
+    ? SECTIONS
+    : SECTIONS.map((section) => ({
+        ...section,
+        items: section.items.filter((item) => !item.globalOnly && hasPermission(item.permission)),
+      })).filter((section) => section.items.length > 0);
+
+  const go = (item: AdminItem) => {
     onClose();
-    setTimeout(() => router.push(route as any), 60);
+    setTimeout(() => {
+      if (item.external && item.webPath) {
+        Linking.openURL(`${webBase}${item.webPath}`).catch(() => {
+          Alert.alert(t("admin_drawer.coming_soon_title"), t("admin_drawer.coming_soon_msg"));
+        });
+      } else if (item.route) {
+        router.push(item.route as any);
+      } else {
+        Alert.alert(t("admin_drawer.coming_soon_title"), t("admin_drawer.coming_soon_msg"));
+      }
+    }, 60);
   };
 
   const topPad    = Platform.OS === "web" ? 0 : insets.top;
@@ -141,22 +181,23 @@ export default function AdminDrawer({ visible, onClose, activeRoute }: Props) {
 
         {/* Scrollable menu */}
         <ScrollView showsVerticalScrollIndicator={false} style={{ flex: 1 }}>
-          {SECTIONS.map((sec) => (
+          {visibleSections.map((sec) => (
             <View key={sec.titleKey} style={styles.secWrap}>
               <Text style={styles.secTitle}>{t(sec.titleKey)}</Text>
               {sec.items.map((item) => {
-                const isActive = activeRoute === item.route;
+                const isActive = Boolean(item.route && activeRoute === item.route);
                 return (
                   <TouchableOpacity
                     key={item.labelKey}
                     style={[styles.menuItem, isActive && styles.menuItemActive]}
-                    onPress={() => go(item.route)}
+                    onPress={() => go(item)}
                     activeOpacity={0.7}
                   >
                     <Feather name={item.icon} size={16} color={isActive ? GOLD : MUTED} />
                     <Text style={[styles.menuLabel, isActive && styles.menuLabelActive]}>
-                      {t(item.labelKey)}
+                      {t(item.labelKey, item.fallback)}
                     </Text>
+                    {item.external && <Feather name="external-link" size={13} color={MUTED} />}
                   </TouchableOpacity>
                 );
               })}

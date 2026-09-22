@@ -16,6 +16,7 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { AuthProvider, useAuth, supabase } from "@/context/AuthContext";
+import { AdminAccessProvider } from "@/context/AdminAccessContext";
 import { PermissionsProvider } from "@/context/PermissionsContext";
 import { FeatureFlagsProvider, useFeatureFlags } from "@/context/FeatureFlagsContext";
 import { UnreadProvider, useUnread } from "@/context/UnreadContext";
@@ -511,18 +512,20 @@ function RootLayout() {
           <GestureHandlerRootView style={{ flex: 1 }}>
             <KeyboardProvider>
               <AuthProvider>
-                <FeatureFlagsProvider>
-                  <PermissionsProvider>
-                    <SubscriptionProvider>
-                      <UnreadProvider>
-                        <MarketFeedBadgeProvider>
-                          <RevenueCatUserSyncer />
-                          <RootLayoutNav />
-                        </MarketFeedBadgeProvider>
-                      </UnreadProvider>
-                    </SubscriptionProvider>
-                  </PermissionsProvider>
-                </FeatureFlagsProvider>
+                <AdminAccessProvider>
+                  <FeatureFlagsProvider>
+                    <PermissionsProvider>
+                      <SubscriptionProvider>
+                        <UnreadProvider>
+                          <MarketFeedBadgeProvider>
+                            <RevenueCatUserSyncer />
+                            <RootLayoutNav />
+                          </MarketFeedBadgeProvider>
+                        </UnreadProvider>
+                      </SubscriptionProvider>
+                    </PermissionsProvider>
+                  </FeatureFlagsProvider>
+                </AdminAccessProvider>
               </AuthProvider>
             </KeyboardProvider>
           </GestureHandlerRootView>

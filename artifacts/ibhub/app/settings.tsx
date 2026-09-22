@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { Feather } from "@/components/ui/Icon";
 import { useAuth, supabase } from "@/context/AuthContext";
+import { useAdminAccess } from "@/context/AdminAccessContext";
 import { useColors } from "@/hooks/useColors";
 import { changeLocale, LOCALE_STORAGE_KEY, normalizeLocale } from "@/i18n";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -39,6 +40,7 @@ export default function SettingsScreen() {
   const router  = useRouter();
   const { t, i18n } = useTranslation();
   const { profile, signOut, refreshProfile } = useAuth();
+  const { hasAnyAdminAccess } = useAdminAccess();
   const insets  = useSafeAreaInsets();
 
   const [langOpen, setLangOpen]         = useState(false);
@@ -245,7 +247,7 @@ export default function SettingsScreen() {
         ))}
 
         {/* Painel Administrativo — visível apenas para admins */}
-        {profile?.is_admin && (
+        {(profile?.is_admin || hasAnyAdminAccess) && (
           <View style={[styles.menuCard, { backgroundColor: "#fff", borderColor: colors.border }]}>
             <TouchableOpacity style={styles.menuRow} onPress={() => router.push("/admin" as any)}>
               <View style={[styles.iconWrap, { backgroundColor: "#c9a84c18" }]}>
