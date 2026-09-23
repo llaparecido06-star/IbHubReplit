@@ -21,6 +21,7 @@ export function WalletSelector({ options, selectedWalletId, onSelect, loading, d
   }
 
   const spendableWallets = options?.wallets.filter(w => w.can_spend) || [];
+  const selectedWalletIsAvailable = spendableWallets.some(wallet => wallet.company_id === selectedWalletId);
 
   if (spendableWallets.length === 0) {
     return null;
@@ -54,6 +55,11 @@ export function WalletSelector({ options, selectedWalletId, onSelect, loading, d
         <option value="personal">
           Pessoal ({options?.personal?.credits_remaining ?? 0} créditos)
         </option>
+        {selectedWalletId && !selectedWalletIsAvailable && (
+          <option value={selectedWalletId} disabled>
+            Carteira empresarial selecionada — acesso não validado
+          </option>
+        )}
         {spendableWallets.map(w => (
           <option key={w.company_id} value={w.company_id}>
             {w.company_name} ({w.credits_remaining} créditos)

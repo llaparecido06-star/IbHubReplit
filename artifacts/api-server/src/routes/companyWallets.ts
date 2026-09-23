@@ -7,6 +7,13 @@ const db = createClient(process.env.EXPO_PUBLIC_SUPABASE_URL!, process.env.SUPAB
   auth: { autoRefreshToken: false, persistSession: false },
 });
 
+export class CompanyWalletUnavailableError extends Error {
+  constructor() {
+    super("Não foi possível validar a carteira empresarial. Tente novamente ou escolha a carteira pessoal.");
+    this.name = "CompanyWalletUnavailableError";
+  }
+}
+
 /** Resolve the wallet owner at request time. Never trust a client supplied owner id. */
 export async function resolveCompanyWalletOwner(req: Request, actorId: string): Promise<string> {
   const companyId = req.header("X-Company-Wallet-Id")?.trim();
@@ -15,8 +22,7 @@ export async function resolveCompanyWalletOwner(req: Request, actorId: string): 
     p_actor_id: actorId,
     p_company_id: companyId,
   });
-  if (error) throw new Error(`Company wallet is unavailable: ${error.message}`);
-  if (!data || typeof data !== "string") throw new Error("Company wallet is not enabled for this member");
+  if (error || !data || typeof data !== "string") throw new CompanyWalletUnavailableError();
   return data;
 }
 

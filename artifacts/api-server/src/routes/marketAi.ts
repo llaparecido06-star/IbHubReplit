@@ -54,7 +54,7 @@ import {
 } from "../lib/marketAiRouter.js";
 import { getBaseCoverage, buildBaseIntro, buildCoverageNote, translateIntro, detectLangFromText, BASE_PROFILE } from "../lib/marketAiBaseInfo.js";
 import { getMarketAiAccessStatus } from "../lib/marketAiAccess.js";
-import { resolveCompanyWalletOwner } from "./companyWallets.js";
+import { CompanyWalletUnavailableError, resolveCompanyWalletOwner } from "./companyWallets.js";
 import {
   applyGlobalRegionalCountryScope,
   attachExplicitBrasilImportsContinentFilter,
@@ -9193,6 +9193,10 @@ router.get("/market-ai/credits", async (req: Request, res: Response): Promise<vo
     });
   } catch (err) {
     logger.error({ err }, "market-ai/credits error");
+    if (err instanceof CompanyWalletUnavailableError) {
+      res.status(409).json({ code: "COMPANY_WALLET_UNAVAILABLE", error: err.message });
+      return;
+    }
     res.status(500).json({ error: "Erro ao buscar créditos" });
   }
 });
@@ -12240,6 +12244,19 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
   } catch (err) {
     logger.error({ err }, "market-ai/chat error");
     if (res.headersSent) return;
+    // The wallet can be revoked after the initial check but before the paid
+    // turn commits. That transaction rejects the debit; report the same
+    // recoverable state rather than an unrelated internal-server error.
+    const walletAuthorizationFailed = req.header("X-Company-Wallet-Id") &&
+      /^(Company wallet is not enabled|Company wallet owner is not eligible|User is not an active company member)$/
+        .test(String((err as { message?: string } | null)?.message ?? ""));
+    if (err instanceof CompanyWalletUnavailableError || walletAuthorizationFailed) {
+      res.status(409).json({
+        code: "COMPANY_WALLET_UNAVAILABLE",
+        error: "Não foi possível validar a carteira empresarial. Tente novamente ou escolha a carteira pessoal.",
+      });
+      return;
+    }
     res.status(500).json({ error: "Erro interno no chat IA" });
   }
 });

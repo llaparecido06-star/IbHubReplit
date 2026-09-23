@@ -541,10 +541,18 @@ function MarketAIScreenInner() {
   const [question, setQuestion]     = useState("");
   const [sending, setSending]       = useState(false);
   const [sessionId, setSessionId]   = useState<string | null>(params.session_id ?? null);
-  const { options, selectedWalletId, selectWallet, creditsRemaining, creditsTotal, refresh: refreshWallet, error, isBlocked, loading: walletLoading } = useCompanyWallet();
+  const { options, selectedWalletId, selectWallet, creditsRemaining, creditsTotal, creditsKnown, refresh: refreshWallet, retrySelection, selectionPendingRef, error, isBlocked, loading: walletLoading } = useCompanyWallet();
+  const retryWallet = useCallback(async () => {
+    if (selectionPendingRef.current) {
+      await retrySelection();
+      return;
+    }
+    await refreshWallet();
+  }, [selectionPendingRef, retrySelection, refreshWallet]);
   const credits = { remaining: creditsRemaining, total: creditsTotal };
+  const noCredits = creditsKnown && creditsRemaining <= 0;
   const [lowCredits, setLowCredits] = useState(false);
-  useEffect(() => { setLowCredits(creditsRemaining <= 2); }, [creditsRemaining]);
+  useEffect(() => { setLowCredits(creditsKnown && creditsRemaining <= 2); }, [creditsKnown, creditsRemaining]);
   const [feedbackSent, setFeedbackSent] = useState<Set<string>>(new Set());
   const [introStatus, setIntroStatus] = useState<IntroStatus>("idle");
   const [introError, setIntroError] = useState<string | null>(null);
@@ -601,7 +609,7 @@ function MarketAIScreenInner() {
         const res  = await guardedFetch(`${API_URL}/market-ai/sessions/${params.session_id}`, {
           headers: {
             Authorization: `Bearer ${session.access_token}`,
-            ...(selectedWalletId ? { "X-Company-Wallet-Id": selectedWalletId } : {}),
+            ...(selectedWalletId && !isBlocked ? { "X-Company-Wallet-Id": selectedWalletId } : {}),
           },
         });
         const data = await res.json() as {
@@ -638,7 +646,7 @@ function MarketAIScreenInner() {
 
   // ── Send message ─────────────────────────────────────────────────────────────
   const sendMessage = useCallback(async (q: string) => {
-    if (!q.trim() || sending || !session?.access_token || isBlocked || walletLoading) return;
+    if (!q.trim() || sending || !session?.access_token || isBlocked || selectionPendingRef.current || walletLoading || noCredits) return;
     const generation = chatGenerationRef.current;
     setSending(true);
     const userMsg: ChatMessage = { id: Date.now().toString(), role: "user", content: q, suggestions: [] };
@@ -651,7 +659,7 @@ function MarketAIScreenInner() {
         headers: {
           "Content-Type":  "application/json",
           Authorization:   `Bearer ${session.access_token}`,
-          ...(selectedWalletId ? { "X-Company-Wallet-Id": selectedWalletId } : {}),
+          ...(selectedWalletId && !isBlocked ? { "X-Company-Wallet-Id": selectedWalletId } : {}),
         },
         body: JSON.stringify({ session_id: sessionId, question: q, filtros, lang: i18n.language === "pt-BR" ? "pt" : (i18n.language || "pt") }),
       }, 120_000); // respostas da IA podem levar bem mais que os 15s padrão
@@ -661,13 +669,25 @@ function MarketAIScreenInner() {
         session_id:        string;
         credits_remaining: number;
         credits_total:     number;
+        code?:             string;
         error?:            string;
       };
       if (generation !== chatGenerationRef.current) return;
 
+      if (res.status === 409 && selectedWalletId && data.code === "COMPANY_WALLET_UNAVAILABLE") {
+        await refreshWallet();
+        setMessages(prev => [...prev, {
+          id: Date.now().toString() + "_wallet",
+          role: "assistant",
+          content: `⚠️ ${data.error ?? "A carteira da empresa não está mais disponível. Tente novamente ou escolha outra carteira."}`,
+          suggestions: [],
+        }]);
+        return;
+      }
+
       if (res.status === 402) {
         setLowCredits(true);
-        refreshWallet();
+        await refreshWallet();
         setMessages(prev => [...prev, {
           id:          Date.now().toString() + "_ai",
           role:        "assistant",
@@ -677,13 +697,14 @@ function MarketAIScreenInner() {
         return;
       }
 
-      if (data.error) {
-        setMessages(prev => [...prev, { id: Date.now().toString(), role: "assistant", content: `⚠️ ${data.error}`, suggestions: [] }]);
+      if (!res.ok || data.error) {
+        const message = data.error ?? `Não foi possível concluir a solicitação (HTTP ${res.status}).`;
+        setMessages(prev => [...prev, { id: Date.now().toString(), role: "assistant", content: `⚠️ ${message}`, suggestions: [] }]);
         return;
       }
 
       setSessionId(data.session_id);
-      refreshWallet();
+      await refreshWallet();
 
       const aiMsg: ChatMessage = {
         id:          Date.now().toString() + "_ai",
@@ -698,7 +719,7 @@ function MarketAIScreenInner() {
     } finally {
       if (generation === chatGenerationRef.current) setSending(false);
     }
-  }, [sending, session, sessionId, filtros]);
+  }, [sending, session, sessionId, filtros, isBlocked, selectionPendingRef, walletLoading, noCredits, selectedWalletId, refreshWallet]);
 
   // ── Wizard helpers ───────────────────────────────────────────────────────────
   const selectedPais = paises.find(p => p.label === filtros.pais);
@@ -719,7 +740,7 @@ function MarketAIScreenInner() {
       const res = await guardedFetch(`${API_URL}/market-ai/base-info?${request.query}`, {
         headers: {
           ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
-          ...(selectedWalletId ? { "X-Company-Wallet-Id": selectedWalletId } : {}),
+          ...(selectedWalletId && !isBlocked ? { "X-Company-Wallet-Id": selectedWalletId } : {}),
         },
       });
       const rawData = await res.json() as Record<string, unknown>;
@@ -759,7 +780,7 @@ function MarketAIScreenInner() {
       setIntroError(message);
       setIntroStatus("error");
     }
-  }, [filtros, session?.access_token, i18n.language]);
+  }, [filtros, session?.access_token, i18n.language, selectedWalletId, isBlocked]);
 
   const openChatWithFilters = useCallback((nextFilters: Filtros) => {
     chatGenerationRef.current++;
@@ -959,10 +980,18 @@ function MarketAIScreenInner() {
           </View>
         </View>
         <View style={styles.chatActions}>
-          <CompanyWalletSelector options={options} selectedWalletId={selectedWalletId} onSelect={selectWallet} disabled={sending || introStatus === "loading"} error={error} />
+          <CompanyWalletSelector
+            options={options}
+            selectedWalletId={selectedWalletId}
+            onSelect={selectWallet}
+            onRetry={retryWallet}
+            isBlocked={isBlocked}
+            disabled={sending || introStatus === "loading"}
+            error={error}
+          />
           <View style={styles.creditsBadge}>
             <Feather name="zap" size={15} color={colors.gold} />
-             <Text style={styles.creditsText} numberOfLines={1}>{credits?.remaining ?? "–"}</Text>
+             <Text style={styles.creditsText} numberOfLines={1}>{creditsKnown ? credits.remaining : "–"}</Text>
              <Text style={styles.creditsLabel} numberOfLines={1}>créditos</Text>
           </View>
           <TouchableOpacity
@@ -1339,13 +1368,13 @@ function MarketAIScreenInner() {
               placeholderTextColor={colors.mutedForeground}
               multiline
               maxLength={500}
-              editable={!sending && !isBlocked && !walletLoading && (credits?.remaining ?? 1) > 0}
+              editable={!sending && !isBlocked && !walletLoading && !noCredits}
               onSubmitEditing={() => sendMessage(question)}
             />
             <TouchableOpacity
-              style={[styles.sendBtn, { opacity: (!question.trim() || sending || isBlocked || walletLoading || (credits?.remaining ?? 1) <= 0) ? 0.4 : 1 }]}
+              style={[styles.sendBtn, { opacity: (!question.trim() || sending || isBlocked || walletLoading || noCredits) ? 0.4 : 1 }]}
               onPress={() => sendMessage(question)}
-              disabled={!question.trim() || sending || isBlocked || walletLoading || (credits?.remaining ?? 1) <= 0}
+              disabled={!question.trim() || sending || isBlocked || walletLoading || noCredits}
             >
               {sending
                 ? <ActivityIndicator size="small" color={colors.navy} />
@@ -1394,7 +1423,7 @@ const styles = StyleSheet.create({
   // Chat
   chatHeader:       { paddingHorizontal: 16, paddingVertical: 10, backgroundColor: WHITE, borderBottomWidth: 1, borderBottomColor: BORDER },
   chatHeaderTop:    { flexDirection: "row", alignItems: "center" },
-  chatActions:      { flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 7, marginTop: 8 },
+  chatActions:      { flexDirection: "row", alignItems: "flex-start", justifyContent: "flex-end", flexWrap: "wrap", gap: 7, marginTop: 8 },
   chatBackButton:   { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
   chatTitle:        { fontSize: 15, fontWeight: "800", color: NAVY },
   chatSubtitle:     { fontSize: 11, color: MUTED, marginTop: 1 },

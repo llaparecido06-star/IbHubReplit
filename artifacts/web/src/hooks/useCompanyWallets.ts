@@ -26,7 +26,7 @@ export function useCompanyWallets(userId: string | undefined | null) {
   const [options, setOptions] = useState<CompanyWalletsOptions | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [hasFetched, setHasFetched] = useState(false);
+  const [optionsUserId, setOptionsUserId] = useState<string | null>(null);
 
   const storageKey = userId ? `ibhub_selected_wallet_id_${userId}` : null;
 
@@ -43,6 +43,10 @@ export function useCompanyWallets(userId: string | undefined | null) {
     } else {
       setRawSelectedId(null);
     }
+    setOptions(null);
+    setOptionsUserId(null);
+    setError(null);
+    setLoading(true);
   }, [storageKey]);
 
   const setSelectedWalletId = useCallback((id: string | null) => {
@@ -58,14 +62,20 @@ export function useCompanyWallets(userId: string | undefined | null) {
 
   const fetchOptions = useCallback(async () => {
     if (!userId) {
+      setOptions(null);
+      setOptionsUserId(null);
+      setError(null);
       setLoading(false);
       return;
     }
 
+    setLoading(true);
     try {
       const session = await getCachedSession();
       if (!session?.access_token) {
+        setError("Sua sessão expirou. Entre novamente para validar a carteira.");
         setLoading(false);
+        setOptionsUserId(null);
         return;
       }
 
@@ -77,31 +87,24 @@ export function useCompanyWallets(userId: string | undefined | null) {
       });
 
       if (!res.ok) {
-        throw new Error(`Failed to fetch wallets: ${res.status}`);
+        throw new Error(`Não foi possível validar as carteiras (HTTP ${res.status}).`);
       }
 
       const data: CompanyWalletsOptions = await res.json();
       setOptions(data);
+      setOptionsUserId(userId);
       setError(null);
 
-      // Validate rawSelectedId
-      setRawSelectedId(prev => {
-        if (!prev) return null;
-        const isValid = data.wallets.find(w => w.company_id === prev && w.can_spend);
-        if (!isValid) {
-          if (storageKey) localStorage.removeItem(storageKey);
-          return null;
-        }
-        return prev;
-      });
-    } catch (err: any) {
-      setError(err.message || "Error fetching wallets");
-      // Keep options as null or previous state
+      // Keep the saved company selection even when it is no longer spendable.
+      // The caller must explicitly choose personal (or another wallet); silently
+      // clearing it could debit the wrong person's personal balance.
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não foi possível carregar as carteiras.");
+      setOptionsUserId(null);
     } finally {
       setLoading(false);
-      setHasFetched(true);
     }
-  }, [userId, storageKey]);
+  }, [userId]);
 
   useEffect(() => {
     fetchOptions();
@@ -114,30 +117,27 @@ export function useCompanyWallets(userId: string | undefined | null) {
     return () => window.removeEventListener("focus", onFocus);
   }, [fetchOptions]);
 
-  // If we have a rawSelectedId, we must ensure it is either validated, or we are in a blocked state.
-  // We are blocked if:
-  // 1. We have a rawSelectedId but options haven't loaded yet (loading && !hasFetched).
-  // 2. We have a rawSelectedId but there was an error fetching options, so we can't validate.
-  const isBlocked = !!rawSelectedId && (!options || error !== null);
-
-  // If we are blocked, we should still return the rawSelectedId so that IF requests slip through,
-  // they carry the header and fail on the server, rather than debiting personal credits.
+  const currentOptions = optionsUserId === userId ? options : null;
   const activeWallet = useMemo(() => {
-    if (!options || !rawSelectedId) return null;
-    return options.wallets.find(w => w.company_id === rawSelectedId && w.can_spend) || null;
-  }, [options, rawSelectedId]);
+    if (!currentOptions || !rawSelectedId) return null;
+    return currentOptions.wallets.find(w => w.company_id === rawSelectedId && w.can_spend) || null;
+  }, [currentOptions, rawSelectedId]);
 
-  const validatedSelectedWalletId = isBlocked ? rawSelectedId : (activeWallet ? activeWallet.company_id : null);
+  // A persisted company selection remains selected (and therefore blocks debit)
+  // until it is revalidated or the user explicitly switches to personal.
+  const isBlocked = !!rawSelectedId && (
+    !currentOptions || loading || error !== null || !activeWallet
+  );
 
   return {
-    options,
+    options: currentOptions,
     loading,
     error,
     isBlocked,
-    selectedWalletId: validatedSelectedWalletId,
+    selectedWalletId: rawSelectedId,
     setSelectedWalletId,
     activeWallet,
     refreshWallets: fetchOptions,
-    personal: options?.personal || null
+    personal: currentOptions?.personal || null
   };
 }

@@ -18,6 +18,32 @@ const BORDER = "#e5e2d9";
 const MUTED  = "#8a8a7a";
 const TEXT   = "#1a1a14";
 
+function CompanyWalletBlockedNotice({
+  message,
+  retrying,
+  onRetry,
+  onUsePersonal,
+}: {
+  message: string;
+  retrying: boolean;
+  onRetry: () => void;
+  onUsePersonal: () => void;
+}) {
+  return (
+    <div role="alert" data-testid="status-company-wallet-blocked" style={{ backgroundColor: "#fef2f2", color: "#991b1b", padding: "12px 14px", borderRadius: 10, border: "1px solid #fca5a5", marginBottom: 10 }}>
+      <div style={{ fontSize: 13, lineHeight: 1.5, marginBottom: 10 }}>⚠️ {message}</div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+        <button type="button" data-testid="button-retry-company-wallet" onClick={onRetry} disabled={retrying} style={{ padding: "7px 12px", borderRadius: 7, border: "1px solid #b91c1c", backgroundColor: WHITE, color: "#991b1b", fontWeight: 700, fontSize: 12, cursor: retrying ? "default" : "pointer", opacity: retrying ? 0.65 : 1 }}>
+          {retrying ? "Validando…" : "Tentar novamente"}
+        </button>
+        <button type="button" data-testid="button-use-personal-wallet" onClick={onUsePersonal} style={{ padding: "7px 12px", borderRadius: 7, border: "1px solid #b91c1c", backgroundColor: "#991b1b", color: WHITE, fontWeight: 700, fontSize: 12, cursor: "pointer" }}>
+          Usar minha carteira pessoal
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function useWindowWidth() {
   const [w, setW] = useState(window.innerWidth);
   useEffect(() => {
@@ -900,11 +926,28 @@ function MercadoIAPageInner() {
     if (sess?.access_token) {
       headers.set("Authorization", `Bearer ${sess.access_token}`);
     }
-    if (selectedWalletId) {
-      headers.set("X-Company-Wallet-Id", selectedWalletId);
-    }
     return fetch(url, { ...opts, headers });
-  }, [selectedWalletId]);
+  }, []);
+
+  const refreshCredits = useCallback(async () => {
+    if (walletsLoading) return;
+    if (isBlocked) {
+      setCredits(null);
+      return;
+    }
+    try {
+      const sess = await getCachedSession();
+      const headers: Record<string, string> = {};
+      if (sess?.access_token) headers.Authorization = `Bearer ${sess.access_token}`;
+      if (selectedWalletId) headers["X-Company-Wallet-Id"] = selectedWalletId;
+      const res = await fetch(`${api}/market-ai/credits`, { headers });
+      if (!res.ok) throw new Error("Não foi possível atualizar os créditos.");
+      const data = await res.json() as { credits_remaining: number; credits_total: number };
+      setCredits({ remaining: data.credits_remaining, total: data.credits_total });
+    } catch {
+      // Preserve the last successful balance when a background refresh fails.
+    }
+  }, [api, isBlocked, selectedWalletId, walletsLoading]);
 
   useEffect(() => {
     authedFetch(`${api}/market-ai/filters`)
@@ -991,12 +1034,7 @@ function MercadoIAPageInner() {
     setAuditLoading(false);
   }, []);
 
-  useEffect(() => {
-    authedFetch(`${api}/market-ai/credits`)
-      .then(r => r.json())
-      .then((d: any) => setCredits({ remaining: d.credits_remaining, total: d.credits_total }))
-      .catch(() => {});
-  }, [api, authedFetch]);
+  useEffect(() => { void refreshCredits(); }, [refreshCredits]);
 
   const loadSessions = useCallback(() => {
     authedFetch(`${api}/market-ai/sessions`)
@@ -1058,6 +1096,11 @@ function MercadoIAPageInner() {
         setShowShop(true);
         return;
       }
+      if (res.status === 409 && data.code === "COMPANY_WALLET_UNAVAILABLE" && selectedWalletId) {
+        await refreshWallets();
+        setMessages(p => [...p, { id: Date.now().toString() + "_ai", role: "assistant", content: `⚠️ ${data.error}`, suggestions: [] }]);
+        return;
+      }
       if (!res.ok && res.status === 401) {
         // Token expirado — bust cache e tenta refreshar
         bustSessionCache();
@@ -1067,6 +1110,7 @@ function MercadoIAPageInner() {
       if (data.error) { setMessages(p => [...p, { id: Date.now().toString(), role: "assistant", content: `⚠️ ${data.error}`, suggestions: [] }]); return; }
       setSessionId(data.session_id);
       setCredits({ remaining: data.credits_remaining, total: data.credits_total });
+      await refreshWallets();
       setMessages(p => [...p, {
         id: Date.now().toString() + "_ai",
         role: "assistant",
@@ -1078,7 +1122,7 @@ function MercadoIAPageInner() {
     } catch {
       setMessages(p => [...p, { id: Date.now().toString(), role: "assistant", content: "⚠️ Erro de conexão. Tente novamente.", suggestions: [] }]);
     } finally { setSending(false); }
-  }, [sending, filtros, sessionId, api, loadSessions]);
+  }, [sending, filtros, sessionId, api, loadSessions, refreshWallets, selectedWalletId, isBlocked, t]);
 
   const loadSession = useCallback(async (s: Session) => {
     try {
@@ -1432,13 +1476,6 @@ function MercadoIAPageInner() {
           loading={walletsLoading}
           disabled={sending || auditLoading}
         />
-
-        {isBlocked && (
-          <div style={{ backgroundColor: "#fef2f2", color: "#b91c1c", padding: "10px 14px", borderRadius: 8, fontSize: 13, display: "flex", alignItems: "center", gap: 8, border: "1px solid #fca5a5", marginBottom: 8 }}>
-            <span>⚠️</span>
-            <span>{walletError ? `Erro na carteira: ${walletError}` : "Validando carteira corporativa..."}</span>
-          </div>
-        )}
 
         {/* Nova consulta */}
         <button onClick={resetWizard} style={{ width: "100%", padding: "9px 0", backgroundColor: NAVY, color: WHITE, fontWeight: 700, fontSize: 13, border: "none", borderRadius: 8, cursor: "pointer", marginBottom: 6 }}>
@@ -1851,7 +1888,18 @@ function MercadoIAPageInner() {
 
       {/* Input */}
       <div style={{ padding: isMobile ? "10px 14px 12px" : "12px 20px", borderTop: isMobile ? "none" : `1px solid ${BORDER}`, flexShrink: 0 }}>
-        {credits?.remaining === 0 ? (
+        {isBlocked ? (
+          <CompanyWalletBlockedNotice
+            message={walletError
+              ? `Não foi possível validar a carteira empresarial. O envio está bloqueado. (${walletError})`
+              : walletsLoading
+                ? "Validando a carteira empresarial selecionada. O envio fica bloqueado até a confirmação."
+                : "A carteira empresarial selecionada não está mais disponível. O envio está bloqueado até você escolher outra opção."}
+            retrying={walletsLoading}
+            onRetry={() => { void refreshWallets(); }}
+            onUsePersonal={() => setSelectedWalletId(null)}
+          />
+        ) : credits?.remaining === 0 ? (
           <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 16px", backgroundColor: "#fffbeb", border: `1px solid ${GOLD}50`, borderRadius: 10 }}>
             <span style={{ fontSize: 20 }}>⚡</span>
             <div style={{ flex: 1 }}>
@@ -1940,12 +1988,6 @@ function MercadoIAPageInner() {
             loading={walletsLoading}
             disabled={sending || auditLoading}
           />
-          {isBlocked && (
-            <div style={{ backgroundColor: "#fef2f2", color: "#b91c1c", padding: "10px 14px", borderRadius: 8, fontSize: 13, display: "flex", alignItems: "center", gap: 8, border: "1px solid #fca5a5", marginTop: 8 }}>
-              <span>⚠️</span>
-              <span>{walletError ? `Erro na carteira: ${walletError}` : "Validando carteira..."}</span>
-            </div>
-          )}
         </div>
         <button onClick={resetWizard} style={{ margin: "10px 14px", padding: "9px 0", backgroundColor: NAVY, color: WHITE, fontWeight: 700, fontSize: 12, border: "none", borderRadius: 8, cursor: "pointer" }}>
           + Nova consulta

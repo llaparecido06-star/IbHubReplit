@@ -92,12 +92,50 @@ export default function ManageBusinessPageScreen() {
   const [addingMember, setAddingMember]   = useState(false);
   const [walletEnabled, setWalletEnabled] = useState(false);
   const [walletRemaining, setWalletRemaining] = useState(0);
-  const [walletLoading, setWalletLoading] = useState(false);
+  const [walletLoading, setWalletLoading] = useState(true);
+  const [walletSettingsState, setWalletSettingsState] = useState<"loading" | "ready" | "error">("loading");
+  const [walletSettingsError, setWalletSettingsError] = useState<string | null>(null);
   const [transferring, setTransferring]   = useState(false);
   const searchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const topPad    = Platform.OS === "web" ? 0 : insets.top;
   const bottomPad = Platform.OS === "web" ? 20 : 20 + insets.bottom;
+
+  const loadWalletSettings = useCallback(async () => {
+    if (!pageId || !currentUser?.id) {
+      setWalletSettingsState("error");
+      setWalletSettingsError("Não foi possível confirmar o estado do compartilhamento.");
+      setWalletLoading(false);
+      return;
+    }
+
+    setWalletLoading(true);
+    setWalletSettingsState("loading");
+    setWalletSettingsError(null);
+    try {
+      const token = (await getSessionSafe()).data.session?.access_token;
+      if (!token) throw new Error("Sessão indisponível");
+      const wRes = await guardedFetch(`${API_URL}/company-wallets/options`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!wRes.ok) throw new Error("Não foi possível carregar o estado do compartilhamento.");
+      const wData = await wRes.json() as {
+        wallets?: Array<{ company_id: string; credits_remaining: number; enabled: boolean; is_owner: boolean }>;
+      };
+      if (!Array.isArray(wData.wallets)) throw new Error("Resposta inválida ao carregar a carteira.");
+      const wallet = wData.wallets.find(item => item.company_id === pageId && item.is_owner);
+      if (!wallet) throw new Error("Não foi possível confirmar o estado da carteira desta empresa.");
+
+      setWalletEnabled(wallet.enabled);
+      setWalletRemaining(wallet.credits_remaining);
+      setWalletSettingsState("ready");
+    } catch (error) {
+      setWalletSettingsState("error");
+      setWalletSettingsError(error instanceof Error ? error.message : "Não foi possível carregar o compartilhamento.");
+    } finally {
+      setWalletLoading(false);
+    }
+  }, [pageId, currentUser?.id]);
 
   // ── Load company page ──────────────────────────────────────────────────────
   const loadPage = useCallback(async () => {
@@ -108,22 +146,7 @@ export default function ManageBusinessPageScreen() {
       currentUser?.id ? API.checkUserCompanyRole(pageId, currentUser.id) : Promise.resolve({ isOwner: false, role: null }),
     ]);
 
-    if (currentUser?.id) {
-      try {
-        const token = (await getSessionSafe()).data.session?.access_token;
-        if (token) {
-          const wRes = await guardedFetch(`${API_URL}/company-wallets/options`, { headers: { Authorization: `Bearer ${token}` } });
-          if (wRes.ok) {
-            const wData = await wRes.json();
-            const w = wData.wallets.find((x: any) => x.company_id === pageId);
-            if (w) {
-              setWalletEnabled(w.enabled);
-              setWalletRemaining(w.credits_remaining);
-            }
-          }
-        }
-      } catch (e) {}
-    }
+    await loadWalletSettings();
     if (data) {
       setPage(data);
       setCompanyName(data.name);
@@ -136,7 +159,7 @@ export default function ManageBusinessPageScreen() {
     setIsOwner(roleInfo.isOwner);
     setUserRole(roleInfo.role);
     setLoading(false);
-  }, [pageId, currentUser?.id]);
+  }, [pageId, currentUser?.id, loadWalletSettings]);
 
   useEffect(() => { loadPage(); }, [loadPage]);
 
@@ -674,24 +697,37 @@ export default function ManageBusinessPageScreen() {
                         width: 48,
                         height: 26,
                         borderRadius: 13,
-                        backgroundColor: walletEnabled ? colors.gold : colors.border,
+                        backgroundColor: walletSettingsState === "ready" && walletEnabled ? colors.gold : colors.border,
                         justifyContent: "center",
-                        alignItems: walletEnabled ? "flex-end" : "flex-start",
+                        alignItems: walletSettingsState === "ready" && walletEnabled ? "flex-end" : "flex-start",
                         padding: 2,
+                        opacity: walletSettingsState === "ready" ? 1 : 0.5,
                       }}
+                      disabled={walletSettingsState !== "ready"}
+                      accessibilityRole="switch"
+                      accessibilityState={{ checked: walletEnabled, disabled: walletSettingsState !== "ready" }}
+                      testID="company-wallet-sharing-switch"
                       onPress={async () => {
+                        if (walletSettingsState !== "ready") return;
                         try {
                           setWalletLoading(true);
+                          const nextEnabled = !walletEnabled;
                           const token = (await getSessionSafe()).data.session?.access_token;
+                          if (!token) throw new Error("Sessão indisponível");
                           const res = await guardedFetch(`${API_URL}/company-wallets/${pageId}/sharing`, {
                             method: 'PUT',
                             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-                            body: JSON.stringify({ enabled: !walletEnabled })
+                            body: JSON.stringify({ enabled: nextEnabled })
                           });
                           if (!res.ok) throw new Error();
-                          setWalletEnabled(!walletEnabled);
+                          const result = await res.json() as { enabled?: boolean };
+                          if (typeof result.enabled !== "boolean") throw new Error();
+                          setWalletEnabled(result.enabled);
+                          setWalletSettingsState("ready");
+                          setWalletSettingsError(null);
                         } catch {
-                          Alert.alert(t("common.error"), "Não foi possível alterar a configuração de compartilhamento.");
+                          setWalletSettingsState("error");
+                          setWalletSettingsError("Não foi possível confirmar a configuração. Atualize antes de alterar novamente.");
                         } finally {
                           setWalletLoading(false);
                         }
@@ -701,10 +737,25 @@ export default function ManageBusinessPageScreen() {
                     </TouchableOpacity>
                   )}
                 </View>
+                {walletSettingsState === "error" && (
+                  <View style={{ flexDirection: "row", alignItems: "center", marginTop: 10, gap: 8 }}>
+                    <Feather name="alert-circle" size={14} color={colors.destructive} />
+                    <Text style={{ flex: 1, fontSize: 12, lineHeight: 17, color: colors.destructive }}>
+                      {walletSettingsError ?? "Não foi possível confirmar o estado do compartilhamento."}
+                    </Text>
+                    <TouchableOpacity
+                      onPress={() => { void loadWalletSettings(); }}
+                      accessibilityRole="button"
+                      testID="company-wallet-sharing-retry"
+                    >
+                      <Text style={{ fontSize: 12, fontWeight: "700", color: colors.navy }}>Tentar novamente</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
                 <View style={{ flexDirection: "row", alignItems: "center", marginTop: 12, gap: 6 }}>
-                  <Feather name="zap" size={14} color={walletRemaining > 0 ? colors.gold : "#ef4444"} />
-                  <Text style={{ fontSize: 13, fontWeight: "600", color: walletRemaining > 0 ? colors.navy : "#ef4444" }}>
-                    Saldo da empresa: {walletRemaining} créditos
+                  <Feather name="zap" size={14} color={walletSettingsState === "ready" && walletRemaining > 0 ? colors.gold : colors.mutedForeground} />
+                  <Text style={{ fontSize: 13, fontWeight: "600", color: walletSettingsState === "ready" && walletRemaining > 0 ? colors.navy : colors.mutedForeground }}>
+                    Saldo da empresa: {walletSettingsState === "ready" ? walletRemaining : "—"} créditos
                   </Text>
                 </View>
               </View>

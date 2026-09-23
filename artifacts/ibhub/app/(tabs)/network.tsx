@@ -51,8 +51,6 @@ import { API_URL } from "@/services/api";
 import { guardedFetch } from "@/services/api/_shared";
 import { compressPostImage } from "@/utils/compressImage";
 import { usePaginatedQuery } from "@/hooks/usePaginatedQuery";
-import { useCompanyWallet } from "@/hooks/useCompanyWallet";
-import { CompanyWalletSelector } from "@/components/CompanyWalletSelector";
 import { useMarketFeedBadge } from "@/context/MarketFeedBadgeContext";
 import { useImageViewer } from "@/components/ui/ImageViewer";
 import ImageViewing from "react-native-image-viewing";
@@ -873,14 +871,13 @@ function ApresentacoesView({ colors, bottomPad, session, isAdmin }: { colors: an
 // ─── Ideal.BI Busca com IA ────────────────────────────────────────────────────
 
 // ── BiMobileExportadorSearch ───────────────────────────────────────────────────
-function BiMobileExportadorSearch({ colors, onCreditsUpdate, onSpecialCreditsUpdate, specialCredits, selectedWalletId, isBlocked }: { colors: ReturnType<typeof useColors>; onCreditsUpdate?: (remaining: number) => void; onSpecialCreditsUpdate?: (remaining: number) => void; specialCredits?: number | null; selectedWalletId: string | null; isBlocked?: boolean }) {
+function BiMobileExportadorSearch({ colors, onCreditsUpdate, onSpecialCreditsUpdate, specialCredits, isBlocked }: { colors: ReturnType<typeof useColors>; onCreditsUpdate?: (remaining: number) => void; onSpecialCreditsUpdate?: (remaining: number) => void; specialCredits?: number | null; isBlocked?: boolean }) {
   const { t } = useTranslation();
   const router = useRouter();
   const { session } = useAuth();
   const authH = (): HeadersInit => {
     const h: Record<string, string> = {};
     if (session?.access_token) h.Authorization = `Bearer ${session.access_token}`;
-    if (selectedWalletId) h['X-Company-Wallet-Id'] = selectedWalletId;
     return h;
   };
 
@@ -1163,13 +1160,12 @@ function BiMobileExportadorSearch({ colors, onCreditsUpdate, onSpecialCreditsUpd
 }
 
 // ── BiMobileImportadoresSearch ─────────────────────────────────────────────────
-function BiMobileImportadoresSearch({ colors, onCreditsUpdate, selectedWalletId, isBlocked }: { colors: ReturnType<typeof useColors>; onCreditsUpdate?: (remaining: number) => void; selectedWalletId: string | null; isBlocked?: boolean }) {
+function BiMobileImportadoresSearch({ colors, onCreditsUpdate, isBlocked }: { colors: ReturnType<typeof useColors>; onCreditsUpdate?: (remaining: number) => void; isBlocked?: boolean }) {
   const { t } = useTranslation();
   const { session } = useAuth();
   const authH = (): HeadersInit => {
     const h: Record<string, string> = {};
     if (session?.access_token) h.Authorization = `Bearer ${session.access_token}`;
-    if (selectedWalletId) h['X-Company-Wallet-Id'] = selectedWalletId;
     return h;
   };
 
@@ -1390,13 +1386,12 @@ function BiMobileImportadoresSearch({ colors, onCreditsUpdate, selectedWalletId,
 }
 
 // ── BiMobileProdutoresSearch ───────────────────────────────────────────────────
-function BiMobileProdutoresSearch({ colors, onCreditsUpdate, selectedWalletId, isBlocked }: { colors: ReturnType<typeof useColors>; onCreditsUpdate?: (remaining: number) => void; selectedWalletId: string | null; isBlocked?: boolean }) {
+function BiMobileProdutoresSearch({ colors, onCreditsUpdate, isBlocked }: { colors: ReturnType<typeof useColors>; onCreditsUpdate?: (remaining: number) => void; isBlocked?: boolean }) {
   const { t } = useTranslation();
   const { session } = useAuth();
   const authH = (): HeadersInit => {
     const h: Record<string, string> = {};
     if (session?.access_token) h.Authorization = `Bearer ${session.access_token}`;
-    if (selectedWalletId) h['X-Company-Wallet-Id'] = selectedWalletId;
     return h;
   };
 
@@ -1570,8 +1565,7 @@ function BiMobileProdutoresSearch({ colors, onCreditsUpdate, selectedWalletId, i
 }
 
 // ── IdealBISearchView (main) ───────────────────────────────────────────────────
-function IdealBISearchView({ colors, bottomPad, credits, creditsTotal, creditsLoading, setCredits, setCreditsTotal, specialCredits, setSpecialCredits, selectedWalletId, isBlocked }: {
-  selectedWalletId: string | null;
+function IdealBISearchView({ colors, bottomPad, credits, creditsTotal, creditsLoading, setCredits, setCreditsTotal, specialCredits, setSpecialCredits, isBlocked }: {
   isBlocked?: boolean;
   colors: ReturnType<typeof useColors>; bottomPad: number;
   credits: number | null; creditsTotal: number; creditsLoading: boolean;
@@ -1581,7 +1575,6 @@ function IdealBISearchView({ colors, bottomPad, credits, creditsTotal, creditsLo
   const { t } = useTranslation();
   const router = useRouter();
   const { session } = useAuth();
-
   const [searchMode, setSearchMode]     = useState<BiSearchMode>("exportador");
 
   const [query, setQuery]               = useState("");
@@ -1600,7 +1593,6 @@ function IdealBISearchView({ colors, bottomPad, credits, creditsTotal, creditsLo
   const authHeader = (): HeadersInit => {
     const h: Record<string, string> = {};
     if (session?.access_token) h.Authorization = `Bearer ${session.access_token}`;
-    if (selectedWalletId) h['X-Company-Wallet-Id'] = selectedWalletId;
     return h;
   };
 
@@ -1734,10 +1726,10 @@ function IdealBISearchView({ colors, bottomPad, credits, creditsTotal, creditsLo
         })}
       </View>
 
-      {searchMode === "exportador"   && <BiMobileExportadorSearch   colors={colors} onCreditsUpdate={setCredits} onSpecialCreditsUpdate={setSpecialCredits} specialCredits={specialCredits} selectedWalletId={selectedWalletId} isBlocked={isBlocked} />}
-      {searchMode === "importadores" && <BiMobileImportadoresSearch colors={colors} onCreditsUpdate={setCredits} selectedWalletId={selectedWalletId} isBlocked={isBlocked} />}
-      {searchMode === "produtores"   && <BiMobileProdutoresSearch   colors={colors} onCreditsUpdate={setCredits} selectedWalletId={selectedWalletId} isBlocked={isBlocked} />}
-      {searchMode === "precos"       && <BiMobilePrecosRotuloSearch colors={colors} onSpecialCreditsUpdate={setSpecialCredits} specialCredits={specialCredits} selectedWalletId={selectedWalletId} isBlocked={isBlocked} />}
+      {searchMode === "exportador"   && <BiMobileExportadorSearch   colors={colors} onCreditsUpdate={setCredits} onSpecialCreditsUpdate={setSpecialCredits} specialCredits={specialCredits} isBlocked={isBlocked} />}
+      {searchMode === "importadores" && <BiMobileImportadoresSearch colors={colors} onCreditsUpdate={setCredits} isBlocked={isBlocked} />}
+      {searchMode === "produtores"   && <BiMobileProdutoresSearch   colors={colors} onCreditsUpdate={setCredits} isBlocked={isBlocked} />}
+      {searchMode === "precos"       && <BiMobilePrecosRotuloSearch colors={colors} onSpecialCreditsUpdate={setSpecialCredits} specialCredits={specialCredits} isBlocked={isBlocked} />}
 
       {searchMode === "marca" && (<>
 
@@ -2022,12 +2014,11 @@ interface WinePriceRevealedData {
   fonte: string | null;
 }
 
-function BiMobilePrecosRotuloSearch({ colors, onSpecialCreditsUpdate, specialCredits, selectedWalletId, isBlocked }: { colors: ReturnType<typeof useColors>; onSpecialCreditsUpdate?: (remaining: number) => void; specialCredits?: number | null; selectedWalletId: string | null; isBlocked?: boolean }) {
+function BiMobilePrecosRotuloSearch({ colors, onSpecialCreditsUpdate, specialCredits, isBlocked }: { colors: ReturnType<typeof useColors>; onSpecialCreditsUpdate?: (remaining: number) => void; specialCredits?: number | null; isBlocked?: boolean }) {
   const { session } = useAuth();
   const authH = (): HeadersInit => {
     const h: Record<string, string> = {};
     if (session?.access_token) h.Authorization = `Bearer ${session.access_token}`;
-    if (selectedWalletId) h['X-Company-Wallet-Id'] = selectedWalletId;
     return h;
   };
 
@@ -3473,12 +3464,13 @@ function InteligenciaView({ colors, bottomPad, session, isAdmin }: {
   const { hasFeature: permHasFeature } = usePermissions();
   const [subTab, setSubTab] = useState<"busca" | "apresentacoes">("busca");
 
-  /* ── Shared credits state for the Busca (IA) sub-tab ── */
-  const { options, selectedWalletId, selectWallet, creditsRemaining, creditsTotal, loading: walletLoading, refresh: refreshWallet, error, isBlocked } = useCompanyWallet();
-  const credits = creditsRemaining;
+  /* ── Personal BI credits: company sharing is only for IA de Mercado ── */
+  const [credits, setCredits] = useState<number | null>(null);
+  const [creditsTotal, setCreditsTotal] = useState(0);
   const [specialCredits, setSpecialCredits]           = useState<number | null>(null);
   const [specialCreditsTotal, setSpecialCreditsTotal] = useState(0);
   const [creditsLoading, setCreditsLoading] = useState(true);
+  const [creditsError, setCreditsError] = useState<string | null>(null);
   const [isSearchingGlobal, setIsSearchingGlobal] = useState(false);
 
   useEffect(() => {
@@ -3486,25 +3478,47 @@ function InteligenciaView({ colors, bottomPad, session, isAdmin }: {
     return () => sub.remove();
   }, []);
 
-  const fetchSpecialCredits = useCallback(async () => {
-    if (!session?.access_token) return;
+  const fetchBiCredits = useCallback(async () => {
+    if (!session?.access_token) {
+      setCreditsLoading(false);
+      setCreditsError("Faça login para carregar seus créditos do Ideal.BI.");
+      return;
+    }
     const headers = { Authorization: `Bearer ${session.access_token}` };
+    setCreditsLoading(true);
+    setCreditsError(null);
     try {
-      const specialRes = await guardedFetch(`${API_URL}/wine-imports/bi/reveal-credits`, { headers });
-      if (specialRes.ok) {
-        const json = await specialRes.json() as { credits_remaining: number; credits_total: number };
-        setSpecialCredits(json.credits_remaining);
-        setSpecialCreditsTotal(json.credits_total);
+      const [commonRes, specialRes] = await Promise.all([
+        guardedFetch(`${API_URL}/wine-imports/credits`, { headers }),
+        guardedFetch(`${API_URL}/wine-imports/bi/reveal-credits`, { headers }),
+      ]);
+      const errors: string[] = [];
+      if (commonRes.ok) {
+        const common = await commonRes.json() as { credits_remaining: number; credits_total: number };
+        setCredits(common.credits_remaining);
+        setCreditsTotal(common.credits_total);
+      } else {
+        errors.push("Não foi possível carregar seus créditos de busca.");
       }
-    } catch {} finally {
+      if (specialRes.ok) {
+        const special = await specialRes.json() as { credits_remaining: number; credits_total: number };
+        setSpecialCredits(special.credits_remaining);
+        setSpecialCreditsTotal(special.credits_total);
+      } else {
+        errors.push("Não foi possível carregar seus créditos de revelação.");
+      }
+      setCreditsError(errors.length > 0 ? errors.join(" ") : null);
+    } catch {
+      setCreditsError("Não foi possível atualizar os créditos do Ideal.BI.");
+    } finally {
       setCreditsLoading(false);
     }
   }, [session?.access_token]);
 
-  useEffect(() => { void fetchSpecialCredits(); }, [fetchSpecialCredits]);
+  useEffect(() => { void fetchBiCredits(); }, [fetchBiCredits]);
 
   const hasPersonalAccess = permHasFeature("mercado:busca") || permHasFeature("mercado:idealbi") || isAdmin;
-  const hasSearchAccess = hasPersonalAccess || !!selectedWalletId;
+  const hasSearchAccess = hasPersonalAccess;
 
   return (
     <View style={{ flex: 1 }}>
@@ -3585,16 +3599,19 @@ function InteligenciaView({ colors, bottomPad, session, isAdmin }: {
                 </View>
               );
             })()}
+            {creditsError && (
+              <Text style={{ paddingHorizontal: 16, paddingTop: 6, fontSize: 12, color: colors.destructive }}>
+                {creditsError}
+              </Text>
+            )}
             <IdealBISearchView
-              selectedWalletId={selectedWalletId}
-              isBlocked={isBlocked}
               colors={colors}
               bottomPad={bottomPad}
               credits={credits}
               creditsTotal={creditsTotal}
               creditsLoading={creditsLoading}
-              setCredits={() => refreshWallet()}
-              setCreditsTotal={() => {}}
+              setCredits={setCredits}
+              setCreditsTotal={setCreditsTotal}
               specialCredits={specialCredits}
               setSpecialCredits={setSpecialCredits}
             />

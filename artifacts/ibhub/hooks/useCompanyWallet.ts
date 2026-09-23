@@ -30,63 +30,129 @@ export function useCompanyWallet() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedWalletId, setSelectedWalletId] = useState<string | null>(null); // null means personal
+  const [selectionReady, setSelectionReady] = useState(false);
+  const [hasExplicitChoice, setHasExplicitChoice] = useState(false);
+  const [selectionPending, setSelectionPending] = useState(false);
+  const [selectionLoadedForUser, setSelectionLoadedForUser] = useState<string | null>(null);
+  const [optionsLoadedForUser, setOptionsLoadedForUser] = useState<string | null>(null);
   
   const loadingRef = useRef(false);
+  const loadingUserIdRef = useRef<string | null>(null);
+  const refreshAfterCurrentRequestRef = useRef(false);
+  const selectionLoadedForUserRef = useRef<string | null>(null);
+  const loadOptionsRef = useRef<() => Promise<void>>(async () => {});
+  const selectionPendingRef = useRef(false);
+  const pendingWalletIdRef = useRef<string | null>(null);
+  const pendingChoicePersistedRef = useRef(false);
+  const selectionPersistenceFailedRef = useRef(false);
+  const selectionRequestIdRef = useRef(0);
+  const selectionWriteQueueRef = useRef<Promise<void>>(Promise.resolve());
 
   const getStorageKey = useCallback(() => {
     return user?.id ? `@ibhub/selected_wallet_id_${user.id}` : null;
   }, [user?.id]);
 
+  const persistChoice = useCallback((key: string, walletId: string | null) => {
+    const write = selectionWriteQueueRef.current
+      .catch(() => {})
+      .then(() => AsyncStorage.setItem(key, walletId ?? 'personal'));
+    selectionWriteQueueRef.current = write;
+    return write;
+  }, []);
+
+  const finishPendingSelection = useCallback(() => {
+    selectionPendingRef.current = false;
+    pendingWalletIdRef.current = null;
+    pendingChoicePersistedRef.current = false;
+    selectionPersistenceFailedRef.current = false;
+    setSelectionPending(false);
+  }, []);
+
   const loadOptions = useCallback(async () => {
     if (!session?.access_token || !user?.id) {
       setOptions(null);
       setSelectedWalletId(null);
+      setSelectionReady(false);
+      setHasExplicitChoice(false);
+      selectionPendingRef.current = false;
+      pendingWalletIdRef.current = null;
+      pendingChoicePersistedRef.current = false;
+      selectionPersistenceFailedRef.current = false;
+      setSelectionPending(false);
+      setSelectionLoadedForUser(null);
+      setOptionsLoadedForUser(null);
+      selectionLoadedForUserRef.current = null;
       setLoading(false);
       return;
     }
     
-    if (loadingRef.current) return;
+    if (loadingRef.current) {
+      // A selection saved while an older options request is in flight needs a
+      // fresh validation; that older response may predate the new choice.
+      if (loadingUserIdRef.current !== user.id ||
+          (selectionPendingRef.current && pendingChoicePersistedRef.current)) {
+        refreshAfterCurrentRequestRef.current = true;
+      }
+      return;
+    }
     loadingRef.current = true;
+    loadingUserIdRef.current = user.id;
     
     try {
       setLoading(true);
-      setError(null);
+      if (!selectionPersistenceFailedRef.current) setError(null);
+
+      const key = getStorageKey();
+      if (selectionLoadedForUserRef.current !== user.id) {
+        selectionPendingRef.current = false;
+        pendingWalletIdRef.current = null;
+        pendingChoicePersistedRef.current = false;
+        selectionPersistenceFailedRef.current = false;
+        setSelectionPending(false);
+        setSelectionReady(false);
+        const saved = key ? await AsyncStorage.getItem(key) : null;
+        setSelectedWalletId(saved && saved !== 'personal' ? saved : null);
+        setHasExplicitChoice(saved !== null);
+        selectionLoadedForUserRef.current = user.id;
+        setSelectionLoadedForUser(user.id);
+        setSelectionReady(true);
+      }
+
       const res = await guardedFetch(`${API_URL}/company-wallets/options`, {
         headers: { Authorization: `Bearer ${session.access_token}` },
       });
       if (!res.ok) throw new Error('Falha ao carregar opções de carteira');
       const data = await res.json() as WalletOptionsResponse;
+      if (!Array.isArray(data.wallets) || !data.personal) {
+        throw new Error('Resposta inválida ao carregar opções de carteira');
+      }
       setOptions(data);
-
-      const key = getStorageKey();
-      const saved = key ? await AsyncStorage.getItem(key) : null;
-      
-      if (saved && saved !== 'personal') {
-        const walletExistsAndCanSpend = data.wallets.find(w => w.company_id === saved && w.can_spend);
-        if (walletExistsAndCanSpend) {
-          setSelectedWalletId(saved);
-        } else {
-          setSelectedWalletId(null);
-          if (key) await AsyncStorage.removeItem(key);
+      setOptionsLoadedForUser(user.id);
+      if (selectionPendingRef.current && pendingChoicePersistedRef.current) {
+        const pendingWalletId = pendingWalletIdRef.current;
+        const walletIsSpendable = !!pendingWalletId &&
+          data.wallets.some(wallet => wallet.company_id === pendingWalletId && wallet.can_spend);
+        if (walletIsSpendable) {
+          finishPendingSelection();
+        } else if (pendingWalletId) {
+          setError('A carteira empresarial escolhida não está disponível para uso.');
         }
-      } else {
-        setSelectedWalletId(null);
       }
     } catch (e: any) {
-      setError(e.message);
-      // On options failure explicitly block company spending and show error (never silently revert)
-      const key = getStorageKey();
-      const saved = key ? await AsyncStorage.getItem(key) : null;
-      if (saved && saved !== 'personal') {
-        setSelectedWalletId(saved);
-      } else {
-        setSelectedWalletId(null);
+      if (!selectionPersistenceFailedRef.current) {
+        setError(e?.message || 'Falha ao verificar as carteiras. Tente novamente.');
       }
     } finally {
       loadingRef.current = false;
+      loadingUserIdRef.current = null;
       setLoading(false);
+      if (refreshAfterCurrentRequestRef.current) {
+        refreshAfterCurrentRequestRef.current = false;
+        void loadOptionsRef.current();
+      }
     }
-  }, [session?.access_token, user?.id, getStorageKey]);
+  }, [session?.access_token, user?.id, getStorageKey, finishPendingSelection]);
+  loadOptionsRef.current = loadOptions;
 
   useEffect(() => {
     loadOptions();
@@ -106,33 +172,111 @@ export function useCompanyWallet() {
   );
 
   const selectWallet = useCallback(async (walletId: string | null) => {
+    const requestId = ++selectionRequestIdRef.current;
+    pendingWalletIdRef.current = walletId;
+    pendingChoicePersistedRef.current = false;
+    selectionPersistenceFailedRef.current = false;
+    selectionPendingRef.current = true;
+    setSelectionPending(true);
     setSelectedWalletId(walletId);
+    setHasExplicitChoice(true);
+    setError(null);
+
     const key = getStorageKey();
-    if (key) {
-      if (walletId) {
-        await AsyncStorage.setItem(key, walletId);
-      } else {
-        await AsyncStorage.removeItem(key);
-      }
+    if (!key) {
+      selectionPersistenceFailedRef.current = true;
+      setError('Não foi possível salvar a carteira escolhida. Verifique sua sessão e tente novamente.');
+      return;
     }
-  }, [getStorageKey]);
+
+    try {
+      // Persist an explicit personal choice too; absence means no choice was made.
+      await persistChoice(key, walletId);
+    } catch {
+      if (requestId === selectionRequestIdRef.current) {
+        selectionPersistenceFailedRef.current = true;
+        setError('Não foi possível salvar a carteira escolhida. Verifique a conexão e tente novamente.');
+      }
+      return;
+    }
+    if (requestId !== selectionRequestIdRef.current) return;
+    pendingChoicePersistedRef.current = true;
+    setSelectionReady(true);
+    if (user?.id) {
+      selectionLoadedForUserRef.current = user.id;
+      setSelectionLoadedForUser(user.id);
+    }
+    if (walletId === null) {
+      finishPendingSelection();
+      return;
+    }
+    void loadOptions();
+  }, [getStorageKey, user?.id, persistChoice, finishPendingSelection, loadOptions]);
+
+  const retrySelection = useCallback(async () => {
+    if (!selectionPendingRef.current) {
+      await loadOptions();
+      return;
+    }
+    const requestId = selectionRequestIdRef.current;
+    const walletId = pendingWalletIdRef.current;
+    const key = getStorageKey();
+    if (!key) {
+      setError('Não foi possível salvar a carteira escolhida. Verifique sua sessão e tente novamente.');
+      return;
+    }
+    try {
+      await persistChoice(key, walletId);
+    } catch {
+      if (requestId === selectionRequestIdRef.current) {
+        selectionPersistenceFailedRef.current = true;
+        setError('Não foi possível salvar a carteira escolhida. Verifique a conexão e tente novamente.');
+      }
+      return;
+    }
+    if (requestId !== selectionRequestIdRef.current) return;
+    selectionPersistenceFailedRef.current = false;
+    pendingChoicePersistedRef.current = true;
+    setSelectionReady(true);
+    if (user?.id) {
+      selectionLoadedForUserRef.current = user.id;
+      setSelectionLoadedForUser(user.id);
+    }
+    setError(null);
+    if (walletId === null) {
+      finishPendingSelection();
+      return;
+    }
+    await loadOptions();
+  }, [getStorageKey, user?.id, persistChoice, loadOptions, finishPendingSelection]);
 
   const activeWallet = selectedWalletId && options ? options.wallets.find(w => w.company_id === selectedWalletId) : null;
-  const isCompanyBlocked = !!selectedWalletId && (!options || !activeWallet);
+  const selectionBelongsToCurrentUser = !!user?.id && selectionLoadedForUser === user.id;
+  const optionsAreCurrent = !!user?.id && optionsLoadedForUser === user.id;
+  const isCompanyBlocked = !selectionReady ||
+    !selectionBelongsToCurrentUser ||
+    loading ||
+    selectionPending ||
+    (!selectedWalletId && !!error && !hasExplicitChoice) ||
+    (!!selectedWalletId && (!optionsAreCurrent || !!error || !activeWallet || !activeWallet.can_spend));
   
-  const creditsRemaining = isCompanyBlocked ? 0 : (activeWallet ? activeWallet.credits_remaining : (options?.personal.credits_remaining ?? 0));
-  const creditsTotal = isCompanyBlocked ? 0 : (activeWallet ? activeWallet.credits_total : (options?.personal.credits_total ?? 0));
-
-  const validSelectedWalletId = (selectedWalletId && options && activeWallet) ? selectedWalletId : null;
+  const creditsRemaining = isCompanyBlocked ? 0 : (activeWallet ? activeWallet.credits_remaining : (optionsAreCurrent ? options?.personal.credits_remaining ?? 0 : 0));
+  const creditsTotal = isCompanyBlocked ? 0 : (activeWallet ? activeWallet.credits_total : (optionsAreCurrent ? options?.personal.credits_total ?? 0 : 0));
+  const creditsKnown = optionsAreCurrent && !error && !isCompanyBlocked;
 
   return {
     options,
     loading,
     error,
-    selectedWalletId: validSelectedWalletId,
+    selectedWalletId,
     rawSelectedWalletId: selectedWalletId,
     isBlocked: isCompanyBlocked,
+    hasExplicitChoice,
+    selectionPending,
+    selectionPendingRef,
+    creditsKnown,
     selectWallet,
+    retrySelection,
     activeWallet,
     creditsRemaining,
     creditsTotal,

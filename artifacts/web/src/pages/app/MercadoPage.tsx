@@ -26,8 +26,6 @@ import { formatRelativeDate as timeAgo } from "@/utils/dateUtils";
 import { usePlans } from "@/hooks/usePlans";
 import { CreditShopModal } from "@/components/CreditShopModal";
 import ImageLightbox from "@/components/ImageLightbox";
-import { useCompanyWallets } from "@/hooks/useCompanyWallets";
-import { WalletSelector } from "@/components/WalletSelector";
 
 const GOLD   = "#c9a84c";
 const NAVY   = "#0d1b2a";
@@ -729,7 +727,7 @@ function BiSearchBar({ value, onChange, placeholder }: { value: string; onChange
 }
 
 /* ─── Shared Credits Hook ────────────────────────────────────────── */
-function useCredits(userId: string, selectedWalletId: string | null = null) {
+function useCredits(userId: string) {
   const [credits, setCredits] = useState<number | null>(null);
   const [creditsTotal, setCreditsTotal] = useState(3);
   const [creditsLoading, setCreditsLoading] = useState(true);
@@ -739,9 +737,6 @@ function useCredits(userId: string, selectedWalletId: string | null = null) {
     try {
       const session = await getCachedSession();
       const headers: Record<string, string> = { "Accept-Language": i18nSingleton.language || "pt", ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}) };
-      if (selectedWalletId) {
-        headers["X-Company-Wallet-Id"] = selectedWalletId;
-      }
       const res = await fetch(`${apiBase}/wine-imports/credits`, { headers });
       if (!res.ok) return;
       const json = await res.json() as { credits_remaining: number; credits_total: number };
@@ -750,7 +745,7 @@ function useCredits(userId: string, selectedWalletId: string | null = null) {
     } catch {} finally { setCreditsLoading(false); }
   };
 
-  useEffect(() => { void refresh(); }, [userId, selectedWalletId]);
+  useEffect(() => { void refresh(); }, [userId]);
   return { credits, creditsTotal, creditsLoading, setCredits, setCreditsTotal };
 }
 
@@ -839,13 +834,11 @@ function RevealCreditsBar({ revealCredits, revealCreditsTotal, loading, onBuyCre
 /* ─── Importadores Search ────────────────────────────────────────── */
 const SEARCH_PAGE_SIZE = 5;
 
-function ImportadoresSearch({ userId, credits, creditsTotal, creditsLoading, setCredits, setCreditsTotal, selectedWalletId, setSearchPending, isBlocked }: {
+function ImportadoresSearch({ userId, credits, creditsTotal, creditsLoading, setCredits, setCreditsTotal, setSearchPending }: {
   userId: string;
   credits: number | null; creditsTotal: number; creditsLoading: boolean;
   setCredits: (n: number) => void; setCreditsTotal: (n: number) => void;
-  selectedWalletId: string | null;
   setSearchPending: (pending: boolean) => void;
-  isBlocked: boolean;
 }) {
   const [q, setQ] = useState("");
   const [submittedQ, setSubmittedQ] = useState<string | null>(null);
@@ -875,7 +868,6 @@ function ImportadoresSearch({ userId, credits, creditsTotal, creditsLoading, set
       try {
         const session = await getCachedSession();
         const headers: Record<string, string> = session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {};
-        if (selectedWalletId) headers["X-Company-Wallet-Id"] = selectedWalletId;
         const res = await fetch(`${apiBase}/wine-imports/bi-suggestions/importadores?q=${encodeURIComponent(val)}`, { headers });
         if (!res.ok) return;
         const json = await res.json() as { suggestions: string[] };
@@ -896,14 +888,12 @@ function ImportadoresSearch({ userId, credits, creditsTotal, creditsLoading, set
   }, []);
 
   const doSearch = async (searchQ: string, fromOffset = 0, append = false) => {
-    if (isBlocked) return;
     if (append) setLoadingMore(true); else { setLoading(true); setSearchPending(true); }
     setError(null);
     try {
       const session = await getCachedSession();
       const token = session?.access_token;
       const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
-      if (selectedWalletId) headers["X-Company-Wallet-Id"] = selectedWalletId;
       const params = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(fromOffset), ...(searchQ ? { q: searchQ } : {}) });
       const res = await fetch(`${apiBase}/wine-imports/bi-search/importadores?${params}`, { headers });
       if (res.status === 401 || res.status === 403) { setError("paywall"); return; }
@@ -986,16 +976,16 @@ function ImportadoresSearch({ userId, credits, creditsTotal, creditsLoading, set
                 if (e.key === "Escape") setShowSuggestions(false);
                 if (e.key === "ArrowDown" && showSuggestions) { document.getElementById("imp-suggest-0")?.focus(); e.preventDefault(); }
               }}
-              disabled={creditsLoading || isBlocked}
-              placeholder={isBlocked ? "Selecione uma carteira válida" : creditsLoading ? "Carregando…" : "Nome do importador, país ou segmento…"}
+              disabled={creditsLoading}
+              placeholder={creditsLoading ? "Carregando…" : "Nome do importador, país ou segmento…"}
               style={{ flex: 1, padding: "10px 0", border: "none", outline: "none", fontSize: 14, fontFamily: "inherit", backgroundColor: "transparent", color: NAVY }}
             />
             {q && <button onClick={() => { setQ(""); setSearched(false); setItems([]); setSuggestions([]); setShowSuggestions(false); setSuggestion(null); }} style={{ background: "none", border: "none", cursor: "pointer", color: MUTED, fontSize: 20, padding: "0 8px" }}>×</button>}
           </div>
           <button
             onClick={() => handleSubmit()}
-            disabled={!q.trim() || isBlocked}
-            style={{ padding: "0 18px", borderRadius: 12, border: "none", backgroundColor: !q.trim() || isBlocked ? BORDER : NAVY, color: WHITE, fontWeight: 700, fontSize: 13, cursor: !q.trim() || isBlocked ? "not-allowed" : "pointer", fontFamily: "inherit", flexShrink: 0 }}
+            disabled={!q.trim()}
+            style={{ padding: "0 18px", borderRadius: 12, border: "none", backgroundColor: !q.trim() ? BORDER : NAVY, color: WHITE, fontWeight: 700, fontSize: 13, cursor: !q.trim() ? "not-allowed" : "pointer", fontFamily: "inherit", flexShrink: 0 }}
           >
             {loading ? "…" : "Buscar"}
           </button>
@@ -1110,16 +1100,14 @@ function ImportadoresSearch({ userId, credits, creditsTotal, creditsLoading, set
 
 
 /* ─── Exportador list (sub-component) ───────────────────────────── */
-function ExportadorList({ userId, hasAccess, credits, creditsTotal, setCredits, setCreditsTotal, revealCredits, setRevealCredits, setRevealCreditsTotal, selectedWalletId, setSearchPending, isBlocked }: {
+function ExportadorList({ userId, hasAccess, credits, creditsTotal, setCredits, setCreditsTotal, revealCredits, setRevealCredits, setRevealCreditsTotal, setSearchPending }: {
   userId: string; hasAccess: boolean;
   credits: number | null; creditsTotal: number;
   setCredits: (n: number) => void; setCreditsTotal: (n: number) => void;
   revealCredits: number | null;
   setRevealCredits: (n: number) => void;
   setRevealCreditsTotal: (n: number) => void;
-  selectedWalletId: string | null;
   setSearchPending: (pending: boolean) => void;
-  isBlocked: boolean;
 }) {
   const [q, setQ] = useState("");
   const [submittedQ, setSubmittedQ] = useState<string | null>(null);
@@ -1155,7 +1143,6 @@ function ExportadorList({ userId, hasAccess, credits, creditsTotal, setCredits, 
       try {
         const session = await getCachedSession();
         const headers: Record<string, string> = session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {};
-        if (selectedWalletId) headers["X-Company-Wallet-Id"] = selectedWalletId;
         const res = await fetch(`${apiBase}/wine-imports/bi-suggestions/exportadores?q=${encodeURIComponent(val)}`, { headers });
         if (!res.ok) return;
         const json = await res.json() as { suggestions: string[] };
@@ -1177,14 +1164,12 @@ function ExportadorList({ userId, hasAccess, credits, creditsTotal, setCredits, 
 
 
   const doSearch = async (searchQ: string, fromOffset = 0, append = false) => {
-    if (isBlocked) return;
     if (append) setLoadingMore(true); else { setLoading(true); setSearchPending(true); }
     setError(null);
     try {
       const session = await getCachedSession();
       const token = session?.access_token;
       const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
-      if (selectedWalletId) headers["X-Company-Wallet-Id"] = selectedWalletId;
       const params = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(fromOffset), ...(searchQ ? { q: searchQ } : {}) });
       const res = await fetch(`${apiBase}/wine-imports/bi-search/exportadores?${params}`, { headers });
       if (res.status === 401 || res.status === 403) { setError("paywall"); return; }
@@ -1233,13 +1218,12 @@ function ExportadorList({ userId, hasAccess, credits, creditsTotal, setCredits, 
   };
 
   const loadImportadores = async (exportadorName: string, exportadorId: string) => {
-    if (importadoresMap[exportadorId] || isBlocked) return;
+    if (importadoresMap[exportadorId]) return;
     setImportadoresLoading(prev => new Set(prev).add(exportadorId));
     setSearchPending(true);
     try {
       const session = await getCachedSession();
       const headers: Record<string, string> = session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {};
-      if (selectedWalletId) headers["X-Company-Wallet-Id"] = selectedWalletId;
       const res = await fetch(`${apiBase}/wine-imports/exportador-importadores?nome=${encodeURIComponent(exportadorName)}`, { headers });
       if (res.status === 402) {
         const json = await res.json() as { credits_remaining: number; credits_total: number };
@@ -1300,16 +1284,15 @@ function ExportadorList({ userId, hasAccess, credits, creditsTotal, setCredits, 
                 if (e.key === "Escape") setShowSuggestions(false);
                 if (e.key === "ArrowDown" && showSuggestions) { document.getElementById("exp-suggest-0")?.focus(); e.preventDefault(); }
               }}
-              disabled={isBlocked}
-              placeholder={isBlocked ? "Selecione uma carteira válida" : "Nome do exportador ou país de origem…"}
+              placeholder="Nome do exportador ou país de origem…"
               style={{ flex: 1, padding: "10px 0", border: "none", outline: "none", fontSize: 14, fontFamily: "inherit", backgroundColor: "transparent", color: NAVY }}
             />
             {q && <button onClick={() => { setQ(""); setSearched(false); setItems([]); setSuggestions([]); setShowSuggestions(false); setSuggestion(null); }} style={{ background: "none", border: "none", cursor: "pointer", color: MUTED, fontSize: 20, padding: "0 8px" }}>×</button>}
           </div>
           <button
             onClick={() => handleSubmit()}
-            disabled={!q.trim() || isBlocked}
-            style={{ padding: "0 18px", borderRadius: 12, border: "none", backgroundColor: !q.trim() || isBlocked ? BORDER : NAVY, color: WHITE, fontWeight: 700, fontSize: 13, cursor: !q.trim() || isBlocked ? "not-allowed" : "pointer", fontFamily: "inherit", flexShrink: 0 }}
+            disabled={!q.trim()}
+            style={{ padding: "0 18px", borderRadius: 12, border: "none", backgroundColor: !q.trim() ? BORDER : NAVY, color: WHITE, fontWeight: 700, fontSize: 13, cursor: !q.trim() ? "not-allowed" : "pointer", fontFamily: "inherit", flexShrink: 0 }}
           >{loading ? "…" : "Buscar"}</button>
         </div>
         {showSuggestions && suggestions.length > 0 && (
@@ -1496,15 +1479,13 @@ function ExportadorList({ userId, hasAccess, credits, creditsTotal, setCredits, 
 }
 
 /* ─── Marca Completa Search (sub-component) ──────────────────────── */
-function MarcaCompletaSearch({ userId, credits, creditsTotal, setCredits, setCreditsTotal, selectedWalletId, setSearchPending, isBlocked }: {
+function MarcaCompletaSearch({ userId, credits, creditsTotal, setCredits, setCreditsTotal, setSearchPending }: {
   userId: string;
   credits: number | null;
   creditsTotal: number;
   setCredits: (n: number) => void;
   setCreditsTotal: (n: number) => void;
-  selectedWalletId: string | null;
   setSearchPending: (pending: boolean) => void;
-  isBlocked: boolean;
 }) {
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
@@ -1523,7 +1504,6 @@ function MarcaCompletaSearch({ userId, credits, creditsTotal, setCredits, setCre
   const getAuthHeader = async (): Promise<Record<string, string>> => {
     const session = await getCachedSession();
     const headers: Record<string, string> = { "Accept-Language": i18nSingleton.language || "pt", ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}) };
-    if (selectedWalletId) headers["X-Company-Wallet-Id"] = selectedWalletId;
     return headers;
   };
 
@@ -1568,7 +1548,6 @@ function MarcaCompletaSearch({ userId, credits, creditsTotal, setCredits, setCre
   };
 
   const handleSearch = async (overrideQ?: string, isDirect = false) => {
-    if (isBlocked) return;
     const q = (overrideQ ?? query).trim();
     if (!q || searching || exhausted) return;
     setSuggestion(null);
@@ -1633,14 +1612,14 @@ function MarcaCompletaSearch({ userId, credits, creditsTotal, setCredits, setCre
               if (e.key === "ArrowDown" && showSuggestions) { document.getElementById("marca-suggest-0")?.focus(); }
             }}
             onFocus={() => { if (suggestions.length > 0) setShowSuggestions(true); }}
-            placeholder={isBlocked ? "Selecione uma carteira válida" : exhausted ? "Limite de consultas esgotado" : "Digite o nome de um rótulo de vinho…"}
-            disabled={exhausted || isBlocked}
+            placeholder={exhausted ? "Limite de consultas esgotado" : "Digite o nome de um rótulo de vinho…"}
+            disabled={exhausted}
             style={{ flex: 1, padding: "10px 0", border: "none", outline: "none", fontSize: 14, fontFamily: "inherit", backgroundColor: "transparent", color: NAVY }}
           />
           <button
-            disabled={exhausted || searching || !query.trim() || isBlocked}
+            disabled={exhausted || searching || !query.trim()}
             onClick={() => handleSearch()}
-            style={{ padding: "8px 16px", borderRadius: 8, backgroundColor: GOLD, color: NAVY, border: "none", fontWeight: 700, fontSize: 14, cursor: (exhausted || searching || !query.trim() || isBlocked) ? "not-allowed" : "pointer", opacity: (exhausted || searching || !query.trim() || isBlocked) ? 0.6 : 1, fontFamily: "inherit", flexShrink: 0, marginLeft: 8 }}
+            style={{ padding: "8px 16px", borderRadius: 8, backgroundColor: GOLD, color: NAVY, border: "none", fontWeight: 700, fontSize: 14, cursor: (exhausted || searching || !query.trim()) ? "not-allowed" : "pointer", opacity: (exhausted || searching || !query.trim()) ? 0.6 : 1, fontFamily: "inherit", flexShrink: 0, marginLeft: 8 }}
           >
             Buscar
           </button>
@@ -1793,13 +1772,11 @@ function MarcaCompletaSearch({ userId, credits, creditsTotal, setCredits, setCre
 }
 
 /* ─── Produtores Nacionais Search ─────────────────────────────────── */
-function ProdutoresSearch({ userId, credits, creditsTotal, creditsLoading, setCredits, setCreditsTotal, selectedWalletId, setSearchPending, isBlocked }: {
+function ProdutoresSearch({ userId, credits, creditsTotal, creditsLoading, setCredits, setCreditsTotal, setSearchPending }: {
   userId: string;
   credits: number | null; creditsTotal: number; creditsLoading: boolean;
   setCredits: (n: number) => void; setCreditsTotal: (n: number) => void;
-  selectedWalletId: string | null;
   setSearchPending: (pending: boolean) => void;
-  isBlocked: boolean;
 }) {
   const [q, setQ] = useState("");
   const [submittedQ, setSubmittedQ] = useState<string | null>(null);
@@ -1826,7 +1803,6 @@ function ProdutoresSearch({ userId, credits, creditsTotal, creditsLoading, setCr
       try {
         const session = await getCachedSession();
         const headers: Record<string, string> = session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {};
-        if (selectedWalletId) headers["X-Company-Wallet-Id"] = selectedWalletId;
         const res = await fetch(`${apiBase}/wine-imports/bi-suggestions/produtores?q=${encodeURIComponent(val)}`, { headers });
         if (!res.ok) return;
         const json = await res.json() as { suggestions: string[] };
@@ -1847,14 +1823,12 @@ function ProdutoresSearch({ userId, credits, creditsTotal, creditsLoading, setCr
   }, []);
 
   const doSearch = async (searchQ: string, fromOffset = 0, append = false) => {
-    if (isBlocked) return;
     if (append) setLoadingMore(true); else { setLoading(true); setSearchPending(true); }
     setError(null);
     try {
       const session = await getCachedSession();
       const token = session?.access_token;
       const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
-      if (selectedWalletId) headers["X-Company-Wallet-Id"] = selectedWalletId;
       const params = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(fromOffset), ...(searchQ ? { q: searchQ } : {}) });
       const res = await fetch(`${apiBase}/wine-imports/bi-search/produtores?${params}`, { headers });
       if (res.status === 401 || res.status === 403) { setError("paywall"); return; }
@@ -1909,16 +1883,16 @@ function ProdutoresSearch({ userId, credits, creditsTotal, creditsLoading, setCr
                 if (e.key === "Escape") setShowSuggestions(false);
                 if (e.key === "ArrowDown" && showSuggestions) { document.getElementById("prod-suggest-0")?.focus(); e.preventDefault(); }
               }}
-              placeholder={isBlocked ? "Selecione uma carteira válida" : creditsLoading ? "Carregando…" : exhausted ? "Consultas esgotadas" : "Nome do produtor, região, município ou estado…"}
-              disabled={creditsLoading || exhausted || isBlocked}
+              placeholder={creditsLoading ? "Carregando…" : exhausted ? "Consultas esgotadas" : "Nome do produtor, região, município ou estado…"}
+              disabled={creditsLoading || exhausted}
               style={{ flex: 1, padding: "10px 0", border: "none", outline: "none", fontSize: 14, fontFamily: "inherit", backgroundColor: "transparent", color: NAVY }}
             />
             {q && <button onClick={() => { setQ(""); setSearched(false); setItems([]); setSuggestions([]); setShowSuggestions(false); setSuggestion(null); }} style={{ background: "none", border: "none", cursor: "pointer", color: MUTED, fontSize: 20, padding: "0 8px" }}>×</button>}
           </div>
           <button
             onClick={() => handleSubmit()}
-            disabled={creditsLoading || exhausted || !q.trim() || isBlocked}
-            style={{ padding: "0 18px", borderRadius: 12, border: "none", backgroundColor: creditsLoading || exhausted || !q.trim() || isBlocked ? BORDER : NAVY, color: WHITE, fontWeight: 700, fontSize: 13, cursor: creditsLoading || exhausted || !q.trim() || isBlocked ? "not-allowed" : "pointer", fontFamily: "inherit", flexShrink: 0 }}
+            disabled={creditsLoading || exhausted || !q.trim()}
+            style={{ padding: "0 18px", borderRadius: 12, border: "none", backgroundColor: creditsLoading || exhausted || !q.trim() ? BORDER : NAVY, color: WHITE, fontWeight: 700, fontSize: 13, cursor: creditsLoading || exhausted || !q.trim() ? "not-allowed" : "pointer", fontFamily: "inherit", flexShrink: 0 }}
           >{loading ? "…" : "Buscar"}</button>
         </div>
         {showSuggestions && suggestions.length > 0 && !exhausted && (
@@ -3069,11 +3043,10 @@ function IdealBIFeed({ userId, isAdmin, mode }: { userId: string; isAdmin: boole
   const [subTab, setSubTab] = useState<"feed" | "search">(mode ?? "feed");
   const [searchMode, setSearchMode] = useState<SearchMode>("exportador");
   const [showCreditShop, setShowCreditShop] = useState(false);
-  const { selectedWalletId, refreshWallets, options, setSelectedWalletId, loading: walletsLoading, isBlocked, error: walletError } = useCompanyWallets(userId);
-  const { credits, creditsTotal, creditsLoading, setCredits, setCreditsTotal } = useCredits(userId, selectedWalletId);
+  const { credits, creditsTotal, creditsLoading, setCredits, setCreditsTotal } = useCredits(userId);
   const { revealCredits, revealCreditsTotal, revealCreditsLoading, setRevealCredits, setRevealCreditsTotal } = useRevealCredits(userId);
 
-  const hasSearchAccess = hasFeature("mercado:busca") || hasFeature("mercado:idealbi") || isAdmin || (!!options?.wallets.find(w => w.company_id === selectedWalletId && w.can_spend));
+  const hasSearchAccess = hasFeature("mercado:busca") || hasFeature("mercado:idealbi") || isAdmin;
 
   const currentPlanId = profile?.plan ?? "gratuito";
   const currentPlanIdx = paidPlans.findIndex(p => p.id === currentPlanId);
@@ -3363,19 +3336,6 @@ function IdealBIFeed({ userId, isAdmin, mode }: { userId: string; isAdmin: boole
             {(searchMode === "marca" || searchMode === "importadores" || searchMode === "produtores" || searchMode === "exportador") && (
               <>
                 <CreditsBar credits={credits} creditsTotal={creditsTotal} loading={creditsLoading} />
-                <WalletSelector
-                  options={options}
-                  selectedWalletId={selectedWalletId}
-                  onSelect={setSelectedWalletId}
-                  loading={walletsLoading}
-                  disabled={creditsLoading || searchPending}
-                />
-                {isBlocked && (
-                  <div style={{ backgroundColor: "#fef2f2", color: "#b91c1c", padding: "10px 14px", borderRadius: 8, fontSize: 13, display: "flex", alignItems: "center", gap: 8, border: "1px solid #fca5a5" }}>
-                    <span>⚠️</span>
-                    <span>{walletError ? `Erro na carteira: ${walletError}` : "Validando carteira corporativa..."}</span>
-                  </div>
-                )}
               </>
             )}
             {(searchMode === "exportador" || searchMode === "precos") && (
@@ -3412,10 +3372,10 @@ function IdealBIFeed({ userId, isAdmin, mode }: { userId: string; isAdmin: boole
               })}
             </div>
 
-            {searchMode === "exportador"   && <ExportadorList userId={userId} hasAccess={hasSearchAccess} credits={credits} creditsTotal={creditsTotal} setCredits={setCredits} setCreditsTotal={setCreditsTotal} revealCredits={revealCredits} setRevealCredits={setRevealCredits} setRevealCreditsTotal={setRevealCreditsTotal} selectedWalletId={selectedWalletId} setSearchPending={setSearchPending} isBlocked={isBlocked} />}
-            {searchMode === "marca"        && <MarcaCompletaSearch userId={userId} credits={credits} creditsTotal={creditsTotal} setCredits={setCredits} setCreditsTotal={setCreditsTotal} selectedWalletId={selectedWalletId} setSearchPending={setSearchPending} isBlocked={isBlocked} />}
-            {searchMode === "importadores" && <ImportadoresSearch userId={userId} credits={credits} creditsTotal={creditsTotal} creditsLoading={creditsLoading} setCredits={setCredits} setCreditsTotal={setCreditsTotal} selectedWalletId={selectedWalletId} setSearchPending={setSearchPending} isBlocked={isBlocked} />}
-            {searchMode === "produtores"   && <ProdutoresSearch userId={userId} credits={credits} creditsTotal={creditsTotal} creditsLoading={creditsLoading} setCredits={setCredits} setCreditsTotal={setCreditsTotal} selectedWalletId={selectedWalletId} setSearchPending={setSearchPending} isBlocked={isBlocked} />}
+            {searchMode === "exportador"   && <ExportadorList userId={userId} hasAccess={hasSearchAccess} credits={credits} creditsTotal={creditsTotal} setCredits={setCredits} setCreditsTotal={setCreditsTotal} revealCredits={revealCredits} setRevealCredits={setRevealCredits} setRevealCreditsTotal={setRevealCreditsTotal} setSearchPending={setSearchPending} />}
+            {searchMode === "marca"        && <MarcaCompletaSearch userId={userId} credits={credits} creditsTotal={creditsTotal} setCredits={setCredits} setCreditsTotal={setCreditsTotal} setSearchPending={setSearchPending} />}
+            {searchMode === "importadores" && <ImportadoresSearch userId={userId} credits={credits} creditsTotal={creditsTotal} creditsLoading={creditsLoading} setCredits={setCredits} setCreditsTotal={setCreditsTotal} setSearchPending={setSearchPending} />}
+            {searchMode === "produtores"   && <ProdutoresSearch userId={userId} credits={credits} creditsTotal={creditsTotal} creditsLoading={creditsLoading} setCredits={setCredits} setCreditsTotal={setCreditsTotal} setSearchPending={setSearchPending} />}
             {searchMode === "precos"       && <PrecosRotuloSearch hasAccess={hasSearchAccess} revealCredits={revealCredits} setRevealCredits={setRevealCredits} setRevealCreditsTotal={setRevealCreditsTotal} />}
           </div>
         )
