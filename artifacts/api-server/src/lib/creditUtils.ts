@@ -610,6 +610,7 @@ export async function consumeIaCredit(
   assistantContent: string,
   executionPlan: MarketAiExecutionPlan,
   receipt: MarketAiPaidTurnReceipt,
+  companyId?: string,
 ): Promise<{
   ok: boolean;
   credits_remaining: number;
@@ -636,7 +637,8 @@ export async function consumeIaCredit(
   // The validated RPC decrements, records usage/messages, appends the approved
   // receipt and persists the immutable execution plan in one transaction.
   const rpcArgs = {
-      p_user_id: userId,
+      p_actor_id: userId,
+      p_company_id: companyId ?? null,
       p_session_id: sessionId,
       p_user_content: userContent,
       p_assistant_content: assistantContent,
@@ -644,14 +646,19 @@ export async function consumeIaCredit(
       p_receipt: receipt,
   };
   let { data: atomicRemaining, error: atomicError } = await supabaseAdmin
-    .rpc("commit_market_ai_paid_turn_v4" as any, rpcArgs);
-  if (atomicError && /does not exist|could not find the function|42883/i.test(atomicError.message ?? "")) {
-    ({ data: atomicRemaining, error: atomicError } = await supabaseAdmin
-      .rpc("commit_market_ai_paid_turn_v3" as any, rpcArgs));
-  }
+    .rpc("commit_market_ai_paid_turn_v5" as any, rpcArgs);
+  // v5 is required for both personal and company turns. Falling back to v4/v3
+  // would either lose actor attribution or debit the wrong wallet.
 
   if (!atomicError && (typeof atomicRemaining === "number" || (atomicRemaining && typeof atomicRemaining === "object"))) {
     const atomic = atomicRemaining as number | Record<string, unknown>;
+    if (typeof atomic !== "number" && atomic.charged === false) {
+      return {
+        ok: false,
+        credits_remaining: Number(atomic.credits_remaining ?? 0),
+        credits_total: Number(atomic.credits_total ?? current.credits_total),
+      };
+    }
     const remaining = typeof atomic === "number"
       ? atomic
       : Number(atomic.credits_remaining ?? -1);
@@ -661,7 +668,9 @@ export async function consumeIaCredit(
     return {
       ok: true,
       credits_remaining: remaining,
-      credits_total: current.credits_total,
+      credits_total: typeof atomic === "number"
+        ? current.credits_total
+        : Number(atomic.credits_total ?? current.credits_total),
       ...(typeof atomic !== "number"
         && atomic.replayed === true
         && typeof atomic.answer_content === "string"

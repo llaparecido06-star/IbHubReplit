@@ -1,0 +1,65 @@
+import React from "react";
+import type { CompanyWalletsOptions } from "@/hooks/useCompanyWallets";
+
+const GOLD   = "#c9a84c";
+const NAVY   = "#0d1b2a";
+const BORDER = "#e8e8e3";
+const MUTED  = "#7a8494";
+const WHITE  = "#ffffff";
+
+export interface WalletSelectorProps {
+  options: CompanyWalletsOptions | null;
+  selectedWalletId: string | null;
+  onSelect: (id: string | null) => void;
+  loading?: boolean;
+  disabled?: boolean;
+}
+
+export function WalletSelector({ options, selectedWalletId, onSelect, loading, disabled }: WalletSelectorProps) {
+  if (loading) {
+    return <div style={{ fontSize: 13, color: MUTED }}>Carregando carteiras...</div>;
+  }
+
+  const spendableWallets = options?.wallets.filter(w => w.can_spend) || [];
+
+  if (spendableWallets.length === 0) {
+    return null;
+  }
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 16 }}>
+      <label style={{ fontSize: 13, fontWeight: 700, color: NAVY }}>
+        Usar créditos de:
+      </label>
+      <select
+        value={selectedWalletId || "personal"}
+        onChange={(e) => {
+          const val = e.target.value;
+          onSelect(val === "personal" ? null : val);
+        }}
+        disabled={disabled}
+        style={{
+          padding: "8px 12px",
+          borderRadius: 8,
+          border: `1.5px solid ${BORDER}`,
+          fontSize: 13,
+          fontFamily: "inherit",
+          backgroundColor: WHITE,
+          color: NAVY,
+          outline: "none",
+          cursor: disabled ? "default" : "pointer",
+          opacity: disabled ? 0.6 : 1,
+        }}
+      >
+        <option value="personal">
+          Pessoal ({options?.personal?.credits_remaining ?? 0} créditos)
+        </option>
+        {spendableWallets.map(w => (
+          <option key={w.company_id} value={w.company_id}>
+            {w.company_name} ({w.credits_remaining} créditos)
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}

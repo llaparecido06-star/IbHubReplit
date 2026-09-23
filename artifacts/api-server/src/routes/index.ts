@@ -30,6 +30,7 @@ import adminAccessRouter from "./adminAccess";
 import legacyAdminRouter from "./legacyAdmin";
 import adminLegacyPagesRouter from "./adminLegacyPages";
 import planBuilderRouter from "./planBuilder";
+import companyWalletsRouter from "./companyWallets";
 
 const router: IRouter = Router();
 
@@ -64,5 +65,6 @@ router.use(adminAccessRouter);
 router.use(legacyAdminRouter);
 router.use(adminLegacyPagesRouter);
 router.use(planBuilderRouter);
+router.use(companyWalletsRouter);
 
 export default router;

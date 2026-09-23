@@ -1,0 +1,55 @@
+import { Router, type Request, type Response } from "express";
+import { createSupabaseClient as createClient } from "../lib/supabase.js";
+import { resolveUserIdOptional } from "../lib/planCheck.js";
+
+const router = Router();
+const db = createClient(process.env.EXPO_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+  auth: { autoRefreshToken: false, persistSession: false },
+});
+
+/** Resolve the wallet owner at request time. Never trust a client supplied owner id. */
+export async function resolveCompanyWalletOwner(req: Request, actorId: string): Promise<string> {
+  const companyId = req.header("X-Company-Wallet-Id")?.trim();
+  if (!companyId) return actorId;
+  const { data, error } = await db.rpc("resolve_company_ai_wallet" as any, {
+    p_actor_id: actorId,
+    p_company_id: companyId,
+  });
+  if (error) throw new Error(`Company wallet is unavailable: ${error.message}`);
+  if (!data || typeof data !== "string") throw new Error("Company wallet is not enabled for this member");
+  return data;
+}
+
+router.get("/company-wallets/options", async (req: Request, res: Response) => {
+  const userId = await resolveUserIdOptional(req);
+  if (!userId) { res.status(401).json({ error: "Unauthorized" }); return; }
+  const { data: personal, error: personalError } = await db
+    .from("ai_search_credits").select("credits_remaining,credits_total").eq("user_id", userId).maybeSingle();
+  if (personalError) { res.status(500).json({ error: `Unable to load wallet: ${personalError.message}` }); return; }
+  const { data: wallets, error } = await db.rpc("list_company_ai_wallets" as any, { p_actor_id: userId });
+  if (error) { res.status(500).json({ error: `Unable to load company wallets: ${error.message}` }); return; }
+  res.json({
+    wallets: (wallets ?? []).map((w: any) => ({
+      company_id: w.company_id, company_name: w.company_name, owner_id: w.owner_id,
+      credits_remaining: Number(w.credits_remaining ?? 0), credits_total: Number(w.credits_total ?? 0),
+      enabled: Boolean(w.enabled), is_owner: Boolean(w.is_owner), can_spend: Boolean(w.can_spend),
+    })),
+    personal: { credits_remaining: Number(personal?.credits_remaining ?? 0), credits_total: Number(personal?.credits_total ?? 0) },
+  });
+});
+
+router.put("/company-wallets/:companyId/sharing", async (req: Request, res: Response) => {
+  const userId = await resolveUserIdOptional(req);
+  if (!userId) { res.status(401).json({ error: "Unauthorized" }); return; }
+  if (typeof req.body?.enabled !== "boolean") { res.status(400).json({ error: "enabled must be boolean" }); return; }
+  const { data, error } = await db.rpc("set_company_ai_wallet_sharing" as any, {
+    p_actor_id: userId, p_company_id: req.params.companyId, p_enabled: req.body.enabled,
+  });
+  if (error) {
+    const status = /owner|subscription|already sharing|not found/i.test(error.message) ? 403 : 500;
+    res.status(status).json({ error: error.message }); return;
+  }
+  res.json({ company_id: req.params.companyId, enabled: Boolean(data) });
+});
+
+export default router;

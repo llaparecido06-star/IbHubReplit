@@ -5,6 +5,7 @@ import { useAuth } from "@/context/AuthContext";
 import { usePermissions } from "@/context/PermissionsContext";
 import { PaywallPage } from "@/components/PaywallPage";
 import { AppShell } from "@/components/layout/AppShell";
+import { CompanyWalletTab } from "@/components/CompanyWalletTab";
 import {
   fetchWebCompanyPageById,
   updateCompanyPage,
@@ -469,7 +470,7 @@ export default function GerenciarEmpresaPage() {
   const [error, setError]       = useState("");
   const [isOwner, setIsOwner]   = useState(false);
   const [userRole, setUserRole] = useState<string | null>(null);
-  const [tab, setTab]           = useState<"info" | "membros">("info");
+  const [tab, setTab]           = useState<"info" | "membros" | "creditos">("info");
 
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [avatarFile, setAvatarFile]       = useState<File | null>(null);
@@ -659,6 +660,7 @@ export default function GerenciarEmpresaPage() {
           {([
             { key: "info",    label: "📝 Informações",       show: true },
             { key: "membros", label: "👥 Membros e Funções",  show: isOwner },
+            { key: "creditos", label: "Créditos IA", show: isOwner },
           ] as const).filter(t => t.show).map(t => (
             <button
               key={t.key}
@@ -684,6 +686,8 @@ export default function GerenciarEmpresaPage() {
           </div>
         ) : tab === "membros" ? (
           <MembrosTab companyId={companyId!} ownerId={company.owner_id} currentUserId={user?.id ?? ""} />
+        ) : tab === "creditos" ? (
+          <CompanyWalletTab companyId={companyId!} />
         ) : (
           <div style={{ backgroundColor: WHITE, borderRadius: 14, border: `1px solid ${BORDER}`, padding: 28 }}>
             <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>

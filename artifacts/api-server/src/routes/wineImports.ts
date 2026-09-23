@@ -6,6 +6,7 @@ import { logger } from "../lib/logger.js";
 import { applyPlanChangeToAllCredits } from "../lib/creditUtils.js";
 import OpenAI from "openai";
 import { PROVIDER_TIMEOUTS_MS } from "../lib/providerTimeouts.js";
+import { resolveCompanyWalletOwner } from "./companyWallets.js";
 
 // Lazy singleton — prioriza OPENAI_API_KEY direto; cai para integração Replit se ausente
 let _openai: OpenAI | null = null;
@@ -212,15 +213,19 @@ async function logCreditUsage(userId: string, creditType: "ai_search" | "bi_reve
   }
 }
 
-async function consumeCredit(userId: string): Promise<{ credits_remaining: number; credits_total: number } | null> {
-  const { data, error } = await supabaseAdmin.rpc("consume_ai_search_credit" as any, {
-    p_user_id: userId,
-  });
+async function consumeCredit(userId: string, companyId?: string): Promise<{ credits_remaining: number; credits_total: number } | null> {
+  const { data, error } = companyId
+    ? await supabaseAdmin.rpc("consume_company_ai_search_credit" as any, { p_actor_id: userId, p_company_id: companyId })
+    : await supabaseAdmin.rpc("consume_ai_search_credit" as any, { p_user_id: userId });
   if (error) throw new Error(`Failed to consume search credit: ${error.message}`);
   if (!data) return null;
   const result = data as { credits_remaining: number; credits_total: number };
-  void logCreditUsage(userId, "ai_search");
+  if (!companyId) void logCreditUsage(userId, "ai_search");
   return result;
+}
+
+async function getSelectedWalletCredits(req: Request, userId: string) {
+  return getOrCreateCredits(await resolveCompanyWalletOwner(req, userId));
 }
 
 router.get("/wine-imports/bi-search/importadores", async (req: Request, res: Response) => {
@@ -231,7 +236,8 @@ router.get("/wine-imports/bi-search/importadores", async (req: Request, res: Res
   const limit = Math.min(parseInt(req.query.limit as string) || 20, 100);
   const offset = Math.max(parseInt(req.query.offset as string) || 0, 0);
 
-  const credits = await getOrCreateCredits(userId);
+  const walletOwner = await resolveCompanyWalletOwner(req, userId);
+  const credits = await getOrCreateCredits(walletOwner);
 
   type RawRow = { id: string; name: string; pais: string; segmentos: string; exportador: string | null };
   type GroupedItem = { id: string; name: string; segmentos: string; exportadores: { exportador: string; pais: string }[] };
@@ -276,7 +282,7 @@ router.get("/wine-imports/bi-search/exportadores", async (req: Request, res: Res
   const limit = Math.min(parseInt(req.query.limit as string) || 20, 100);
   const offset = Math.max(parseInt(req.query.offset as string) || 0, 0);
 
-  const credits = await getOrCreateCredits(userId);
+  const credits = await getSelectedWalletCredits(req, userId);
 
   // Fetch all matching rows (financial data NOT sent — requires reveal credit)
   // One exportador may have many rows (one per distribuidor), so we dedup by name
@@ -317,7 +323,7 @@ router.post("/wine-imports/bi/importadores/reveal", async (req: Request, res: Re
   const { importador_name } = req.body as { importador_name?: string };
   if (!importador_name?.trim()) return res.status(400).json({ error: "importador_name is required" });
 
-  const credits = await getOrCreateCredits(userId);
+  const credits = await getSelectedWalletCredits(req, userId);
   if (credits.credits_remaining <= 0) {
     return res.status(402).json({ error: "Sem créditos", credits_remaining: 0, credits_total: credits.credits_total });
   }
@@ -335,7 +341,7 @@ router.post("/wine-imports/bi/importadores/reveal", async (req: Request, res: Re
     .filter(r => r.exportador)
     .map(r => ({ exportador: r.exportador!, pais: r.pais ?? "" }));
 
-  const consumed = await consumeCredit(userId);
+  const consumed = await consumeCredit(userId, req.header("X-Company-Wallet-Id") ?? undefined);
   if (!consumed) {
     return res.status(402).json({ error: "Sem créditos", credits_remaining: 0, credits_total: credits.credits_total });
   }
@@ -355,13 +361,13 @@ router.get("/wine-imports/bi-search/produtores", async (req: Request, res: Respo
   const limit = Math.min(parseInt(req.query.limit as string) || 20, 100);
   const offset = Math.max(parseInt(req.query.offset as string) || 0, 0);
 
-  let credits = await getOrCreateCredits(userId);
+  let credits = await getSelectedWalletCredits(req, userId);
 
   if (offset === 0) {
     if (credits.credits_remaining <= 0) {
       return res.status(402).json({ error: "Sem créditos", credits_remaining: 0, credits_total: credits.credits_total });
     }
-    const consumed = await consumeCredit(userId);
+    const consumed = await consumeCredit(userId, req.header("X-Company-Wallet-Id") ?? undefined);
     if (!consumed) {
       return res.status(402).json({ error: "Sem créditos", credits_remaining: 0, credits_total: credits.credits_total });
     }
@@ -491,9 +497,9 @@ router.get("/wine-imports/exportador-importadores", async (req: Request, res: Re
     return res.json({ importadores: [], credits_remaining: null, credits_total: null });
   }
 
-  const deducted = await consumeCredit(userId);
+    const deducted = await consumeCredit(userId, req.header("X-Company-Wallet-Id") ?? undefined);
   if (!deducted) {
-    const current = await getOrCreateCredits(userId);
+    const current = await getSelectedWalletCredits(req, userId);
     return res.status(402).json({ error: "Sem créditos", credits_remaining: 0, credits_total: current.credits_total });
   }
 
@@ -550,7 +556,8 @@ router.get("/wine-imports/credits", async (req: Request, res: Response) => {
   const userId = await resolveUserId(req, res);
   if (!userId) return;
 
-  const credits = await getOrCreateCredits(userId);
+  const walletOwner = await resolveCompanyWalletOwner(req, userId);
+  const credits = await getOrCreateCredits(walletOwner);
   return res.json(credits);
 });
 
@@ -558,7 +565,8 @@ router.get("/wine-imports/search", async (req: Request, res: Response) => {
   const userId = await resolveUserId(req, res);
   if (!userId) return;
 
-  const credits = await getOrCreateCredits(userId);
+  const walletOwner = await resolveCompanyWalletOwner(req, userId);
+  const credits = await getOrCreateCredits(walletOwner);
   if (credits.credits_remaining <= 0) {
     return res.status(402).json({
       error: "Sem créditos",
@@ -689,7 +697,7 @@ router.get("/wine-imports/search", async (req: Request, res: Response) => {
   }
 
   if (rows.length > 0) {
-    const consumed = await consumeCredit(userId);
+    const consumed = await consumeCredit(userId, req.header("X-Company-Wallet-Id") ?? undefined);
     if (!consumed) {
       return res.status(402).json({ error: "Sem créditos de IA disponíveis", credits_remaining: 0 });
     }

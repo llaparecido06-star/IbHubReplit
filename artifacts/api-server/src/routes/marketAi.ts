@@ -54,6 +54,7 @@ import {
 } from "../lib/marketAiRouter.js";
 import { getBaseCoverage, buildBaseIntro, buildCoverageNote, translateIntro, detectLangFromText, BASE_PROFILE } from "../lib/marketAiBaseInfo.js";
 import { getMarketAiAccessStatus } from "../lib/marketAiAccess.js";
+import { resolveCompanyWalletOwner } from "./companyWallets.js";
 import {
   applyGlobalRegionalCountryScope,
   attachExplicitBrasilImportsContinentFilter,
@@ -9182,7 +9183,8 @@ router.get("/market-ai/credits", async (req: Request, res: Response): Promise<vo
 
     // Idempotent self-heal: if a subscription webhook previously updated the
     // plan but one credit pool failed, opening the IA restores the plan quota.
-    const credits = await applyPlanChangeToAllCredits(userId);
+    const walletOwner = await resolveCompanyWalletOwner(req, userId);
+    const credits = await applyPlanChangeToAllCredits(walletOwner);
     res.json({
       credits_remaining: credits.ia_remaining,
       credits_total: credits.ia_total,
@@ -9357,6 +9359,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       plan_hash?: string;
     };
     let question = String(submittedQuestion ?? "").trim();
+    // The actor owns the session; a selected company only changes the
+    // canonical wallet used for quota checks and the atomic debit.
+    const walletOwnerId = await resolveCompanyWalletOwner(req, userId);
     let persistedQuestion = question;
     let selectedGeographyIntent: RawMarketQueryIntent | null = null;
     const filtros = {
@@ -9397,7 +9402,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     // O bloqueio de consultas pagas continua acontecendo somente abaixo, para
     // que esclarecimentos gratuitos mantenham o comportamento atual.
     const [credits, history, userLang] = await Promise.all([
-      getOrCreateIaCredits(userId),
+      getOrCreateIaCredits(walletOwnerId),
       session_id ? loadHistory(session_id, userId) : Promise.resolve([]),
       // Priority: 1) explicit lang from client  2) profile lang from DB.
       resolveUserLang(
@@ -9698,6 +9703,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           aiAnswer,
           idealTurn.plan,
           idealTurn.receipt,
+          req.header("X-Company-Wallet-Id") ?? undefined,
         );
         if (!creditConsumed) {
           res.status(402).json({ error: "Sem créditos IA", credits_remaining: 0 });
@@ -9945,6 +9951,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         aiAnswer,
         retailTurn.plan,
         retailTurn.receipt,
+        req.header("X-Company-Wallet-Id") ?? undefined,
       );
       if (!creditConsumed) {
         res.status(402).json({ error: "Sem créditos IA", credits_remaining: 0 });
@@ -10310,6 +10317,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         aiAnswer,
         globalTurn.plan,
         globalTurn.receipt,
+        req.header("X-Company-Wallet-Id") ?? undefined,
       );
       if (!creditConsumed) {
         res.status(402).json({ error: "Sem créditos IA", credits_remaining: 0 });
@@ -12186,6 +12194,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         aiAnswer,
         standardTurn.plan,
         standardTurn.receipt,
+        req.header("X-Company-Wallet-Id") ?? undefined,
       );
       if (!creditConsumed) {
         standardTurn.receipt.charged = false;

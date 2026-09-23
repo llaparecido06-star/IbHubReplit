@@ -20,6 +20,7 @@ import {
   View,
   type ViewToken,
   useWindowDimensions,
+  DeviceEventEmitter
 } from "react-native";
 import { Image } from "expo-image";
 import { useVideoPlayer, VideoView } from "expo-video";
@@ -50,6 +51,8 @@ import { API_URL } from "@/services/api";
 import { guardedFetch } from "@/services/api/_shared";
 import { compressPostImage } from "@/utils/compressImage";
 import { usePaginatedQuery } from "@/hooks/usePaginatedQuery";
+import { useCompanyWallet } from "@/hooks/useCompanyWallet";
+import { CompanyWalletSelector } from "@/components/CompanyWalletSelector";
 import { useMarketFeedBadge } from "@/context/MarketFeedBadgeContext";
 import { useImageViewer } from "@/components/ui/ImageViewer";
 import ImageViewing from "react-native-image-viewing";
@@ -870,11 +873,16 @@ function ApresentacoesView({ colors, bottomPad, session, isAdmin }: { colors: an
 // ─── Ideal.BI Busca com IA ────────────────────────────────────────────────────
 
 // ── BiMobileExportadorSearch ───────────────────────────────────────────────────
-function BiMobileExportadorSearch({ colors, onCreditsUpdate, onSpecialCreditsUpdate, specialCredits }: { colors: ReturnType<typeof useColors>; onCreditsUpdate?: (remaining: number) => void; onSpecialCreditsUpdate?: (remaining: number) => void; specialCredits?: number | null }) {
+function BiMobileExportadorSearch({ colors, onCreditsUpdate, onSpecialCreditsUpdate, specialCredits, selectedWalletId, isBlocked }: { colors: ReturnType<typeof useColors>; onCreditsUpdate?: (remaining: number) => void; onSpecialCreditsUpdate?: (remaining: number) => void; specialCredits?: number | null; selectedWalletId: string | null; isBlocked?: boolean }) {
   const { t } = useTranslation();
   const router = useRouter();
   const { session } = useAuth();
-  const authH = (): HeadersInit => session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {};
+  const authH = (): HeadersInit => {
+    const h: Record<string, string> = {};
+    if (session?.access_token) h.Authorization = `Bearer ${session.access_token}`;
+    if (selectedWalletId) h['X-Company-Wallet-Id'] = selectedWalletId;
+    return h;
+  };
 
   const [q, setQ]                   = useState("");
   const [suggestions, setSuggestions] = useState<string[]>([]);
@@ -925,6 +933,7 @@ function BiMobileExportadorSearch({ colors, onCreditsUpdate, onSpecialCreditsUpd
   };
 
   const doSearch = async (sq: string) => {
+    if (isBlocked) return;
     if (!sq.trim() || searchingRef.current) return;
     searchingRef.current = true;
     setSuggestion(null);
@@ -966,7 +975,7 @@ function BiMobileExportadorSearch({ colors, onCreditsUpdate, onSpecialCreditsUpd
     try {
       const res = await guardedFetch(`${API_URL}/wine-imports/bi/exportadores/reveal`, {
         method: "POST",
-        headers: { ...(authH() as Record<string, string>), "Content-Type": "application/json" },
+        headers: { ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}), "Content-Type": "application/json" },
         body: JSON.stringify({ name }),
       });
       if (res.status === 402) { onSpecialCreditsUpdate?.(0); }
@@ -988,13 +997,14 @@ function BiMobileExportadorSearch({ colors, onCreditsUpdate, onSpecialCreditsUpd
             placeholder={t("mercado_screen.bi_exp_placeholder")}
             placeholderTextColor={colors.mutedForeground}
             style={{ flex: 1, fontSize: 14, color: colors.foreground, paddingVertical: 12 }}
+            editable={!searching && !isBlocked}
             onSubmitEditing={() => doSearch(q)} returnKeyType="search" />
           {!!q && <TouchableOpacity onPress={() => { setQ(""); setItems([]); setSearched(false); setSuggestions([]); setSuggestion(null); }} style={{ padding: 8 }}>
             <Feather name="x" size={16} color={colors.mutedForeground} />
           </TouchableOpacity>}
         </View>
-        <TouchableOpacity onPress={() => doSearch(q)} disabled={!q.trim() || searching}
-          style={{ paddingHorizontal: 16, borderRadius: 14, justifyContent: "center", backgroundColor: !q.trim() || searching ? colors.border : colors.navy }}>
+        <TouchableOpacity onPress={() => doSearch(q)} disabled={!q.trim() || searching || isBlocked}
+          style={{ paddingHorizontal: 16, borderRadius: 14, justifyContent: "center", backgroundColor: !q.trim() || searching || isBlocked ? colors.border : colors.navy }}>
           {searching ? <ActivityIndicator size="small" color="#fff" /> : <Text style={{ color: "#fff", fontWeight: "800", fontSize: 13 }}>{t("mercado_screen.bi_search_btn")}</Text>}
         </TouchableOpacity>
       </View>
@@ -1153,10 +1163,15 @@ function BiMobileExportadorSearch({ colors, onCreditsUpdate, onSpecialCreditsUpd
 }
 
 // ── BiMobileImportadoresSearch ─────────────────────────────────────────────────
-function BiMobileImportadoresSearch({ colors, onCreditsUpdate }: { colors: ReturnType<typeof useColors>; onCreditsUpdate?: (remaining: number) => void }) {
+function BiMobileImportadoresSearch({ colors, onCreditsUpdate, selectedWalletId, isBlocked }: { colors: ReturnType<typeof useColors>; onCreditsUpdate?: (remaining: number) => void; selectedWalletId: string | null; isBlocked?: boolean }) {
   const { t } = useTranslation();
   const { session } = useAuth();
-  const authH = (): HeadersInit => session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {};
+  const authH = (): HeadersInit => {
+    const h: Record<string, string> = {};
+    if (session?.access_token) h.Authorization = `Bearer ${session.access_token}`;
+    if (selectedWalletId) h['X-Company-Wallet-Id'] = selectedWalletId;
+    return h;
+  };
 
   const [q, setQ]                   = useState("");
   const [suggestions, setSuggestions] = useState<string[]>([]);
@@ -1202,6 +1217,7 @@ function BiMobileImportadoresSearch({ colors, onCreditsUpdate }: { colors: Retur
   };
 
   const doSearch = async (sq: string) => {
+    if (isBlocked) return;
     if (!sq.trim() || searchingRef.current) return;
     searchingRef.current = true;
     setSuggestion(null);
@@ -1226,7 +1242,7 @@ function BiMobileImportadoresSearch({ colors, onCreditsUpdate }: { colors: Retur
     try {
       const res = await guardedFetch(`${API_URL}/wine-imports/bi/importadores/reveal`, {
         method: "POST",
-        headers: { ...(authH() as Record<string, string>), "Content-Type": "application/json" },
+        headers: { ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}), "Content-Type": "application/json" },
         body: JSON.stringify({ importador_name: importadorName }),
       });
       if (res.status === 402) { setCredits(0); }
@@ -1248,13 +1264,13 @@ function BiMobileImportadoresSearch({ colors, onCreditsUpdate }: { colors: Retur
             placeholder={exhausted ? t("mercado_screen.bi_credits_exhausted") : t("mercado_screen.bi_imp_placeholder")}
             placeholderTextColor={colors.mutedForeground}
             style={{ flex: 1, fontSize: 14, color: colors.foreground, paddingVertical: 12 }}
-            editable={!exhausted} onSubmitEditing={() => doSearch(q)} returnKeyType="search" />
+            editable={!exhausted && !searching && !isBlocked} onSubmitEditing={() => doSearch(q)} returnKeyType="search" />
           {!!q && <TouchableOpacity onPress={() => { setQ(""); setItems([]); setSearched(false); setSuggestions([]); setSuggestion(null); }} style={{ padding: 8 }}>
             <Feather name="x" size={16} color={colors.mutedForeground} />
           </TouchableOpacity>}
         </View>
-        <TouchableOpacity onPress={() => doSearch(q)} disabled={!q.trim() || searching || exhausted}
-          style={{ paddingHorizontal: 16, borderRadius: 14, justifyContent: "center", backgroundColor: !q.trim() || searching || exhausted ? colors.border : colors.navy }}>
+        <TouchableOpacity onPress={() => doSearch(q)} disabled={!q.trim() || searching || exhausted || isBlocked}
+          style={{ paddingHorizontal: 16, borderRadius: 14, justifyContent: "center", backgroundColor: !q.trim() || searching || exhausted || isBlocked ? colors.border : colors.navy }}>
           {searching ? <ActivityIndicator size="small" color="#fff" /> : <Text style={{ color: "#fff", fontWeight: "800", fontSize: 13 }}>{t("mercado_screen.bi_search_btn")}</Text>}
         </TouchableOpacity>
       </View>
@@ -1374,10 +1390,15 @@ function BiMobileImportadoresSearch({ colors, onCreditsUpdate }: { colors: Retur
 }
 
 // ── BiMobileProdutoresSearch ───────────────────────────────────────────────────
-function BiMobileProdutoresSearch({ colors, onCreditsUpdate }: { colors: ReturnType<typeof useColors>; onCreditsUpdate?: (remaining: number) => void }) {
+function BiMobileProdutoresSearch({ colors, onCreditsUpdate, selectedWalletId, isBlocked }: { colors: ReturnType<typeof useColors>; onCreditsUpdate?: (remaining: number) => void; selectedWalletId: string | null; isBlocked?: boolean }) {
   const { t } = useTranslation();
   const { session } = useAuth();
-  const authH = (): HeadersInit => session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {};
+  const authH = (): HeadersInit => {
+    const h: Record<string, string> = {};
+    if (session?.access_token) h.Authorization = `Bearer ${session.access_token}`;
+    if (selectedWalletId) h['X-Company-Wallet-Id'] = selectedWalletId;
+    return h;
+  };
 
   const [q, setQ]                   = useState("");
   const [suggestions, setSuggestions] = useState<string[]>([]);
@@ -1421,6 +1442,7 @@ function BiMobileProdutoresSearch({ colors, onCreditsUpdate }: { colors: ReturnT
   };
 
   const doSearch = async (sq: string) => {
+    if (isBlocked) return;
     if (!sq.trim() || searchingRef.current) return;
     searchingRef.current = true;
     setSuggestion(null);
@@ -1449,13 +1471,13 @@ function BiMobileProdutoresSearch({ colors, onCreditsUpdate }: { colors: ReturnT
             placeholder={exhausted ? t("mercado_screen.bi_credits_exhausted") : t("mercado_screen.bi_prod_placeholder")}
             placeholderTextColor={colors.mutedForeground}
             style={{ flex: 1, fontSize: 14, color: colors.foreground, paddingVertical: 12 }}
-            editable={!exhausted} onSubmitEditing={() => doSearch(q)} returnKeyType="search" />
+            editable={!exhausted && !searching && !isBlocked} onSubmitEditing={() => doSearch(q)} returnKeyType="search" />
           {!!q && <TouchableOpacity onPress={() => { setQ(""); setItems([]); setSearched(false); setSuggestions([]); setSuggestion(null); }} style={{ padding: 8 }}>
             <Feather name="x" size={16} color={colors.mutedForeground} />
           </TouchableOpacity>}
         </View>
-        <TouchableOpacity onPress={() => doSearch(q)} disabled={!q.trim() || searching || exhausted}
-          style={{ paddingHorizontal: 16, borderRadius: 14, justifyContent: "center", backgroundColor: !q.trim() || searching || exhausted ? colors.border : colors.navy }}>
+        <TouchableOpacity onPress={() => doSearch(q)} disabled={!q.trim() || searching || exhausted || isBlocked}
+          style={{ paddingHorizontal: 16, borderRadius: 14, justifyContent: "center", backgroundColor: !q.trim() || searching || exhausted || isBlocked ? colors.border : colors.navy }}>
           {searching ? <ActivityIndicator size="small" color="#fff" /> : <Text style={{ color: "#fff", fontWeight: "800", fontSize: 13 }}>{t("mercado_screen.bi_search_btn")}</Text>}
         </TouchableOpacity>
       </View>
@@ -1548,7 +1570,9 @@ function BiMobileProdutoresSearch({ colors, onCreditsUpdate }: { colors: ReturnT
 }
 
 // ── IdealBISearchView (main) ───────────────────────────────────────────────────
-function IdealBISearchView({ colors, bottomPad, credits, creditsTotal, creditsLoading, setCredits, setCreditsTotal, specialCredits, setSpecialCredits }: {
+function IdealBISearchView({ colors, bottomPad, credits, creditsTotal, creditsLoading, setCredits, setCreditsTotal, specialCredits, setSpecialCredits, selectedWalletId, isBlocked }: {
+  selectedWalletId: string | null;
+  isBlocked?: boolean;
   colors: ReturnType<typeof useColors>; bottomPad: number;
   credits: number | null; creditsTotal: number; creditsLoading: boolean;
   setCredits: (n: number) => void; setCreditsTotal: (n: number) => void;
@@ -1573,10 +1597,12 @@ function IdealBISearchView({ colors, bottomPad, credits, creditsTotal, creditsLo
 
   const exhausted = credits === 0;
 
-  const authHeader = (): HeadersInit =>
-    session?.access_token
-      ? { Authorization: `Bearer ${session.access_token}` }
-      : {};
+  const authHeader = (): HeadersInit => {
+    const h: Record<string, string> = {};
+    if (session?.access_token) h.Authorization = `Bearer ${session.access_token}`;
+    if (selectedWalletId) h['X-Company-Wallet-Id'] = selectedWalletId;
+    return h;
+  };
 
   /* Fetch label autocomplete suggestions from DB as user types */
   useEffect(() => {
@@ -1611,6 +1637,7 @@ function IdealBISearchView({ colors, bottomPad, credits, creditsTotal, creditsLo
   };
 
   const handleSearch = async (overrideQ?: string, opts?: { direct?: boolean }) => {
+    if (isBlocked) return;
     const q = (overrideQ ?? query).trim();
     if (!q || searching || exhausted) return;
     setSuggestion(null);
@@ -1707,10 +1734,10 @@ function IdealBISearchView({ colors, bottomPad, credits, creditsTotal, creditsLo
         })}
       </View>
 
-      {searchMode === "exportador"   && <BiMobileExportadorSearch   colors={colors} onCreditsUpdate={setCredits} onSpecialCreditsUpdate={setSpecialCredits} specialCredits={specialCredits} />}
-      {searchMode === "importadores" && <BiMobileImportadoresSearch colors={colors} onCreditsUpdate={setCredits} />}
-      {searchMode === "produtores"   && <BiMobileProdutoresSearch   colors={colors} onCreditsUpdate={setCredits} />}
-      {searchMode === "precos"       && <BiMobilePrecosRotuloSearch colors={colors} onSpecialCreditsUpdate={setSpecialCredits} specialCredits={specialCredits} />}
+      {searchMode === "exportador"   && <BiMobileExportadorSearch   colors={colors} onCreditsUpdate={setCredits} onSpecialCreditsUpdate={setSpecialCredits} specialCredits={specialCredits} selectedWalletId={selectedWalletId} isBlocked={isBlocked} />}
+      {searchMode === "importadores" && <BiMobileImportadoresSearch colors={colors} onCreditsUpdate={setCredits} selectedWalletId={selectedWalletId} isBlocked={isBlocked} />}
+      {searchMode === "produtores"   && <BiMobileProdutoresSearch   colors={colors} onCreditsUpdate={setCredits} selectedWalletId={selectedWalletId} isBlocked={isBlocked} />}
+      {searchMode === "precos"       && <BiMobilePrecosRotuloSearch colors={colors} onSpecialCreditsUpdate={setSpecialCredits} specialCredits={specialCredits} selectedWalletId={selectedWalletId} isBlocked={isBlocked} />}
 
       {searchMode === "marca" && (<>
 
@@ -1756,13 +1783,13 @@ function IdealBISearchView({ colors, bottomPad, credits, creditsTotal, creditsLo
             placeholder={exhausted ? t("mercado_screen.bi_marca_placeholder_exhausted") : t("mercado_screen.bi_marca_placeholder_active")}
             placeholderTextColor={colors.mutedForeground}
             style={{ flex: 1, fontSize: 14, color: colors.foreground, paddingVertical: 13 }}
-            editable={!exhausted && !searching}
+            editable={!exhausted && !searching && !isBlocked}
             onSubmitEditing={() => handleSearch()}
             returnKeyType="search"
           />
           <TouchableOpacity
             onPress={() => handleSearch()}
-            disabled={!query.trim() || searching || exhausted}
+            disabled={!query.trim() || searching || isBlocked || exhausted}
             style={{
               flexDirection: "row", alignItems: "center", gap: 5,
               paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10,
@@ -1995,9 +2022,14 @@ interface WinePriceRevealedData {
   fonte: string | null;
 }
 
-function BiMobilePrecosRotuloSearch({ colors, onSpecialCreditsUpdate, specialCredits }: { colors: ReturnType<typeof useColors>; onSpecialCreditsUpdate?: (remaining: number) => void; specialCredits?: number | null }) {
+function BiMobilePrecosRotuloSearch({ colors, onSpecialCreditsUpdate, specialCredits, selectedWalletId, isBlocked }: { colors: ReturnType<typeof useColors>; onSpecialCreditsUpdate?: (remaining: number) => void; specialCredits?: number | null; selectedWalletId: string | null; isBlocked?: boolean }) {
   const { session } = useAuth();
-  const authH = (): HeadersInit => session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {};
+  const authH = (): HeadersInit => {
+    const h: Record<string, string> = {};
+    if (session?.access_token) h.Authorization = `Bearer ${session.access_token}`;
+    if (selectedWalletId) h['X-Company-Wallet-Id'] = selectedWalletId;
+    return h;
+  };
 
   const [query, setQuery]                           = React.useState("");
   const [searching, setSearching]                   = React.useState(false);
@@ -2038,6 +2070,7 @@ function BiMobilePrecosRotuloSearch({ colors, onSpecialCreditsUpdate, specialCre
   }, [query]);
 
   const handleSearch = async (overrideQ?: string) => {
+    if (isBlocked) return;
     const q = (overrideQ ?? query).trim();
     if (!q || searching) return;
     lastSubmittedRef.current = q;
@@ -2071,7 +2104,7 @@ function BiMobilePrecosRotuloSearch({ colors, onSpecialCreditsUpdate, specialCre
     try {
       const res = await guardedFetch(`${API_URL}/wine-imports/bi/retail-prices/reveal`, {
         method: "POST",
-        headers: { ...(authH() as Record<string, string>), "Content-Type": "application/json" },
+        headers: { ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}), "Content-Type": "application/json" },
         body: JSON.stringify({ id }),
       });
       if (res.status === 402) {
@@ -2109,8 +2142,8 @@ function BiMobilePrecosRotuloSearch({ colors, onSpecialCreditsUpdate, specialCre
         </View>
         <TouchableOpacity
           onPress={() => void handleSearch()}
-          disabled={searching || !query.trim()}
-          style={{ paddingHorizontal: 16, borderRadius: 14, justifyContent: "center", backgroundColor: !query.trim() || searching ? colors.border : colors.navy }}
+          disabled={searching || isBlocked || !query.trim()}
+          style={{ paddingHorizontal: 16, borderRadius: 14, justifyContent: "center", backgroundColor: !query.trim() || searching || isBlocked ? colors.border : colors.navy }}
         >
           {searching
             ? <ActivityIndicator size="small" color="#fff" />
@@ -3441,25 +3474,23 @@ function InteligenciaView({ colors, bottomPad, session, isAdmin }: {
   const [subTab, setSubTab] = useState<"busca" | "apresentacoes">("busca");
 
   /* ── Shared credits state for the Busca (IA) sub-tab ── */
-  const [credits, setCredits]           = useState<number | null>(null);
-  const [creditsTotal, setCreditsTotal] = useState(3);
+  const { options, selectedWalletId, selectWallet, creditsRemaining, creditsTotal, loading: walletLoading, refresh: refreshWallet, error, isBlocked } = useCompanyWallet();
+  const credits = creditsRemaining;
   const [specialCredits, setSpecialCredits]           = useState<number | null>(null);
   const [specialCreditsTotal, setSpecialCreditsTotal] = useState(0);
   const [creditsLoading, setCreditsLoading] = useState(true);
+  const [isSearchingGlobal, setIsSearchingGlobal] = useState(false);
 
-  const fetchCredits = useCallback(async () => {
+  useEffect(() => {
+    const sub = DeviceEventEmitter.addListener('bi_search_status', (status: boolean) => setIsSearchingGlobal(status));
+    return () => sub.remove();
+  }, []);
+
+  const fetchSpecialCredits = useCallback(async () => {
     if (!session?.access_token) return;
     const headers = { Authorization: `Bearer ${session.access_token}` };
     try {
-      const [commonRes, specialRes] = await Promise.all([
-        guardedFetch(`${API_URL}/wine-imports/credits`, { headers }),
-        guardedFetch(`${API_URL}/wine-imports/bi/reveal-credits`, { headers }),
-      ]);
-      if (commonRes.ok) {
-        const json = await commonRes.json() as { credits_remaining: number; credits_total: number };
-        setCredits(json.credits_remaining);
-        setCreditsTotal(json.credits_total);
-      }
+      const specialRes = await guardedFetch(`${API_URL}/wine-imports/bi/reveal-credits`, { headers });
       if (specialRes.ok) {
         const json = await specialRes.json() as { credits_remaining: number; credits_total: number };
         setSpecialCredits(json.credits_remaining);
@@ -3470,9 +3501,10 @@ function InteligenciaView({ colors, bottomPad, session, isAdmin }: {
     }
   }, [session?.access_token]);
 
-  useEffect(() => { void fetchCredits(); }, [fetchCredits]);
+  useEffect(() => { void fetchSpecialCredits(); }, [fetchSpecialCredits]);
 
-  const hasSearchAccess = permHasFeature("mercado:busca") || permHasFeature("mercado:idealbi") || isAdmin;
+  const hasPersonalAccess = permHasFeature("mercado:busca") || permHasFeature("mercado:idealbi") || isAdmin;
+  const hasSearchAccess = hasPersonalAccess || !!selectedWalletId;
 
   return (
     <View style={{ flex: 1 }}>
@@ -3554,13 +3586,15 @@ function InteligenciaView({ colors, bottomPad, session, isAdmin }: {
               );
             })()}
             <IdealBISearchView
+              selectedWalletId={selectedWalletId}
+              isBlocked={isBlocked}
               colors={colors}
               bottomPad={bottomPad}
               credits={credits}
               creditsTotal={creditsTotal}
               creditsLoading={creditsLoading}
-              setCredits={setCredits}
-              setCreditsTotal={setCreditsTotal}
+              setCredits={() => refreshWallet()}
+              setCreditsTotal={() => {}}
               specialCredits={specialCredits}
               setSpecialCredits={setSpecialCredits}
             />

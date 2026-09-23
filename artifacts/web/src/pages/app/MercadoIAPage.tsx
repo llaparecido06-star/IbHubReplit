@@ -6,6 +6,8 @@ import { getCachedSession, bustSessionCache } from "@/lib/supabase";
 import { CreditShopModal } from "@/components/CreditShopModal";
 import { useAuth } from "@/context/AuthContext";
 import { useLocation } from "wouter";
+import { WalletSelector } from "@/components/WalletSelector";
+import { useCompanyWallets } from "@/hooks/useCompanyWallets";
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 const GOLD   = "#c9a84c";
@@ -889,10 +891,20 @@ function MercadoIAPageInner() {
   });
   const builderConfig = getBuilderConfig(filtros?.pais ?? "", filtros?.direcao ?? "");
 
+  const { user } = useAuth();
+  const { selectedWalletId, refreshWallets, options, setSelectedWalletId, loading: walletsLoading, isBlocked, error: walletError } = useCompanyWallets(user?.id);
+
   const authedFetch = useCallback(async (url: string, opts?: RequestInit) => {
     const sess = await getCachedSession();
-    return fetch(url, { ...opts, headers: { ...opts?.headers, Authorization: `Bearer ${sess?.access_token ?? ""}` } });
-  }, []);
+    const headers = new Headers(opts?.headers);
+    if (sess?.access_token) {
+      headers.set("Authorization", `Bearer ${sess.access_token}`);
+    }
+    if (selectedWalletId) {
+      headers.set("X-Company-Wallet-Id", selectedWalletId);
+    }
+    return fetch(url, { ...opts, headers });
+  }, [selectedWalletId]);
 
   useEffect(() => {
     authedFetch(`${api}/market-ai/filters`)
@@ -1011,7 +1023,7 @@ function MercadoIAPageInner() {
   }, [feedbackSent, sessionId, api, authedFetch]);
 
   const sendMessage = useCallback(async (q: string, geographyChoice?: "regiao" | "doc") => {
-    if (!q.trim() || sending || !filtros) return;
+    if (!q.trim() || sending || !filtros || isBlocked) return;
     setSending(true);
     const userMsg: ChatMessage = { id: Date.now().toString(), role: "user", content: q, suggestions: [] };
     setMessages(p => [...p, userMsg]);
@@ -1020,9 +1032,17 @@ function MercadoIAPageInner() {
       const sess = await getCachedSession();
       // Timeout de 120s — sem isso, uma conexão pendurada (ex.: servidor
       // reiniciando) deixa o chat travado no "pensando" para sempre.
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${sess?.access_token}`,
+      };
+      if (selectedWalletId) {
+        headers["X-Company-Wallet-Id"] = selectedWalletId;
+      }
+
       const res  = await fetch(`${api}/market-ai/chat`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${sess?.access_token}` },
+        headers,
         body: JSON.stringify({
           session_id: sessionId,
           question: q,
@@ -1402,6 +1422,21 @@ function MercadoIAPageInner() {
           <div style={{ display: "flex", alignItems: "center", gap: 4, padding: "5px 8px", backgroundColor: `${GOLD}10`, borderRadius: 7, border: `1px solid ${GOLD}28`, marginBottom: 8 }}>
             <span style={{ fontSize: 11 }}>⚡</span>
             <span style={{ fontSize: 11, fontWeight: 700, color: GOLD }}>{credits.remaining} / {credits.total} créditos IA</span>
+          </div>
+        )}
+
+        <WalletSelector
+          options={options}
+          selectedWalletId={selectedWalletId}
+          onSelect={setSelectedWalletId}
+          loading={walletsLoading}
+          disabled={sending || auditLoading}
+        />
+
+        {isBlocked && (
+          <div style={{ backgroundColor: "#fef2f2", color: "#b91c1c", padding: "10px 14px", borderRadius: 8, fontSize: 13, display: "flex", alignItems: "center", gap: 8, border: "1px solid #fca5a5", marginBottom: 8 }}>
+            <span>⚠️</span>
+            <span>{walletError ? `Erro na carteira: ${walletError}` : "Validando carteira corporativa..."}</span>
           </div>
         )}
 
@@ -1858,7 +1893,8 @@ function MercadoIAPageInner() {
               <textarea
                 value={question}
                 onChange={e => setQuestion(e.target.value)}
-                placeholder="Pergunte sobre market share, preços médios, rankings…"
+                placeholder={isBlocked ? "Selecione uma carteira válida" : "Pergunte sobre market share, preços médios, rankings…"}
+                disabled={isBlocked}
                 rows={2}
                 onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(question); } }}
                 style={{ flex: 1, resize: "none", border: isMobile ? "none" : `1.5px solid ${BORDER}`, borderRadius: isMobile ? 18 : 10, padding: "10px 12px", fontSize: 14, fontFamily: "inherit", lineHeight: 1.5, outline: "none", backgroundColor: BG, transition: "border-color 0.15s" }}
@@ -1867,8 +1903,8 @@ function MercadoIAPageInner() {
               />
               <button
                 onClick={() => sendMessage(question)}
-                disabled={!question.trim() || sending}
-                style={{ padding: isMobile ? "10px 14px" : "10px 20px", backgroundColor: (!question.trim() || sending) ? "#d4ccb5" : GOLD, color: (!question.trim() || sending) ? "#a09880" : WHITE, fontWeight: 700, fontSize: 14, border: "none", borderRadius: isMobile ? 20 : 10, cursor: (!question.trim() || sending) ? "not-allowed" : "pointer", height: 48, flexShrink: 0 }}
+                disabled={!question.trim() || sending || isBlocked}
+                style={{ padding: isMobile ? "10px 14px" : "10px 20px", backgroundColor: (!question.trim() || sending || isBlocked) ? "#d4ccb5" : GOLD, color: (!question.trim() || sending || isBlocked) ? "#a09880" : WHITE, fontWeight: 700, fontSize: 14, border: "none", borderRadius: isMobile ? 20 : 10, cursor: (!question.trim() || sending || isBlocked) ? "not-allowed" : "pointer", height: 48, flexShrink: 0 }}
               >
                 {sending ? "…" : "Enviar"}
               </button>
@@ -1896,6 +1932,21 @@ function MercadoIAPageInner() {
             <button onClick={() => { setShowShop(true); setShowHistory(false); }} style={{ fontSize: 11, fontWeight: 700, color: GOLD, background: "none", border: "none", cursor: "pointer" }}>Comprar</button>
           </div>
         )}
+        <div style={{ padding: "10px 14px 0" }}>
+          <WalletSelector
+            options={options}
+            selectedWalletId={selectedWalletId}
+            onSelect={setSelectedWalletId}
+            loading={walletsLoading}
+            disabled={sending || auditLoading}
+          />
+          {isBlocked && (
+            <div style={{ backgroundColor: "#fef2f2", color: "#b91c1c", padding: "10px 14px", borderRadius: 8, fontSize: 13, display: "flex", alignItems: "center", gap: 8, border: "1px solid #fca5a5", marginTop: 8 }}>
+              <span>⚠️</span>
+              <span>{walletError ? `Erro na carteira: ${walletError}` : "Validando carteira..."}</span>
+            </div>
+          )}
+        </div>
         <button onClick={resetWizard} style={{ margin: "10px 14px", padding: "9px 0", backgroundColor: NAVY, color: WHITE, fontWeight: 700, fontSize: 12, border: "none", borderRadius: 8, cursor: "pointer" }}>
           + Nova consulta
         </button>

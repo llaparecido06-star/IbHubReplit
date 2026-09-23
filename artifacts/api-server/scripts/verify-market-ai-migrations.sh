@@ -64,6 +64,16 @@ CREATE TABLE ai_credit_usage_log (
 );
 CREATE OR REPLACE FUNCTION sync_paid_plan_ai_credits(p_user_id uuid)
 RETURNS void LANGUAGE sql AS $$ SELECT 1 $$;
+CREATE SCHEMA auth;
+CREATE TABLE auth.users (id uuid PRIMARY KEY);
+CREATE TABLE profiles (id uuid PRIMARY KEY REFERENCES auth.users(id), plan text, billing_day int);
+CREATE TABLE plans (id text PRIMARY KEY, ai_search_credits int);
+CREATE TABLE company_pages (id uuid PRIMARY KEY, owner_id uuid NOT NULL, name text);
+CREATE TABLE company_page_admins (company_id uuid, user_id uuid);
+CREATE TABLE company_ai_wallet_shares (
+  company_id uuid PRIMARY KEY, owner_id uuid NOT NULL, enabled boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now()
+);
 CREATE OR REPLACE FUNCTION public.commit_market_ai_paid_turn(
   uuid, uuid, text, text
 ) RETURNS int LANGUAGE sql AS $$ SELECT -1 $$;
@@ -85,9 +95,65 @@ for migration in \
   v181_market_ai_atomic_validated_paid_turn.sql \
   v182_market_ai_confirmation_plan_binding.sql \
   v184_market_ai_paid_turn_replay_audit.sql \
-  v185_market_ai_paid_turn_v4.sql; do
+  v185_market_ai_paid_turn_v4.sql \
+  v187_company_ai_wallet.sql; do
   "${PSQL[@]}" -f "$ROOT_DIR/supabase/migrations/$migration" >/dev/null
 done
+
+# Company-wallet contract smoke test: all data is disposable and local.
+"${PSQL[@]}" <<'SQL' >/dev/null
+INSERT INTO auth.users VALUES
+ ('10000000-0000-0000-0000-000000000001'),
+ ('10000000-0000-0000-0000-000000000002'),
+ ('10000000-0000-0000-0000-000000000003');
+INSERT INTO profiles(id,plan) VALUES
+ ('10000000-0000-0000-0000-000000000001','professional'),
+ ('10000000-0000-0000-0000-000000000002','free'),
+ ('10000000-0000-0000-0000-000000000003','professional');
+INSERT INTO company_pages VALUES
+ ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Acme');
+INSERT INTO company_page_admins VALUES
+ ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002');
+INSERT INTO ai_search_credits(user_id,credits_remaining,credits_total)
+ VALUES ('10000000-0000-0000-0000-000000000001',0,5);
+DO $$
+DECLARE r jsonb; owner uuid := '10000000-0000-0000-0000-000000000001';
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM list_company_ai_wallets(owner) WHERE company_id='20000000-0000-0000-0000-000000000001' AND NOT enabled) THEN
+    RAISE EXCEPTION 'pre-enable owner option missing'; END IF;
+  PERFORM set_company_ai_wallet_sharing(owner,'20000000-0000-0000-0000-000000000001',true);
+  IF NOT EXISTS (SELECT 1 FROM list_company_ai_wallets('10000000-0000-0000-0000-000000000002') WHERE can_spend) THEN
+    RAISE EXCEPTION 'active member was not authorized'; END IF;
+  IF consume_company_ai_search_credit('10000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000001') IS NOT NULL THEN
+    RAISE EXCEPTION 'zero balance unexpectedly debited'; END IF;
+  INSERT INTO market_ai_sessions(id,user_id) VALUES
+    ('30000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002');
+  r := jsonb_build_object(
+    'execution',jsonb_build_object('required_blocks',jsonb_build_array('totals')),
+    'question','wallet zero','table_name','market_global','version',1);
+  r := jsonb_build_object('canonical_payload',r::text,'execution',r->'execution',
+    'question',r->>'question','table_name',r->>'table_name','version',1,
+    'plan_hash',encode(extensions.digest(convert_to(r::text,'UTF8'),'sha256'),'hex'));
+  -- Build a matching approved receipt and verify v5 reports no charge.
+  IF (commit_market_ai_paid_turn_v5(
+    '10000000-0000-0000-0000-000000000002',
+    '20000000-0000-0000-0000-000000000001',
+    '30000000-0000-0000-0000-000000000001','wallet zero','answer',r,
+    jsonb_build_object('turn_id','40000000-0000-4000-8000-000000000001',
+      'pre_ok',true,'post_ok',true,'charged',true,'plan_version',1,
+      'plan_hash',r->>'plan_hash','table_name','market_global','question','wallet zero',
+      'answer_hash',encode(extensions.digest(convert_to('answer','UTF8'),'sha256'),'hex'),
+      'evidence',jsonb_build_object('used_tools',true,'tool_returned_data',true,'executed_blocks',jsonb_build_array('totals'))))
+      ->>'charged') IS DISTINCT FROM 'false' THEN RAISE EXCEPTION 'v5 zero balance was not charged:false'; END IF;
+  UPDATE ai_search_credits SET credits_remaining=1 WHERE user_id=owner;
+  IF (consume_company_ai_search_credit('10000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000001')->>'credits_remaining') <> '0' THEN
+    RAISE EXCEPTION 'owner wallet was not debited'; END IF;
+  UPDATE company_pages SET owner_id='10000000-0000-0000-0000-000000000003' WHERE id='20000000-0000-0000-0000-000000000001';
+  PERFORM set_company_ai_wallet_sharing('10000000-0000-0000-0000-000000000003','20000000-0000-0000-0000-000000000001',true);
+  IF EXISTS (SELECT 1 FROM company_ai_wallet_shares WHERE company_id='20000000-0000-0000-0000-000000000001' AND owner_id=owner AND enabled) THEN
+    RAISE EXCEPTION 'stale owner share remained enabled'; END IF;
+END $$;
+SQL
 
 "${PSQL[@]}" <<'SQL' >/dev/null
 INSERT INTO market_ai_sessions (id, user_id) VALUES

@@ -24,3 +24,9 @@ Stripe customers may have multiple subscriptions after a failed checkout followe
 **Why:** Delayed `incomplete_expired`, deletion, and failed-invoice events from an abandoned checkout can arrive after a different subscription is already active and paid.
 
 **How to apply:** Compare the event's subscription ID with the profile's current subscription ID. Ignore inactive/deletion/payment-failure events for non-current subscriptions; write the configured Plan Builder ID to the profile. In this project, `professional` is real and must not be rewritten to nonexistent `profissional`.
+
+Company sharing is permission to spend the contracting owner's remaining canonical wallet, not a transfer or copy of credits to the company or its members. A member must choose the company wallet explicitly; missing or unvalidated selections must not silently spend personal credits.
+
+**Why:** Copying a balance restores already-spent credits, while silently falling back after an authorization or options failure can charge the wrong person.
+
+**How to apply:** Validate current company ownership, active subscription and membership at debit time in a transactional RPC; keep the actor/session distinct from the wallet owner. Block spending while a previously selected wallet cannot be validated.

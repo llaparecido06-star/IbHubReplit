@@ -23,6 +23,7 @@ import { usePermissions } from "@/context/PermissionsContext";
 import { useColors } from "@/hooks/useColors";
 import { PaywallScreen } from "@/components/ui/PaywallScreen";
 import * as API from "@/services/api";
+import { API_URL, guardedFetch, getSessionSafe } from "@/services/api/_shared";
 
 type Tab     = "preview" | "editar" | "equipe";
 type RoleKey = "editor" | "moderador" | "visualizador";
@@ -89,6 +90,9 @@ export default function ManageBusinessPageScreen() {
     { id: string; full_name: string; username: string; avatar_url: string | null; headline: string | null }[]
   >([]);
   const [addingMember, setAddingMember]   = useState(false);
+  const [walletEnabled, setWalletEnabled] = useState(false);
+  const [walletRemaining, setWalletRemaining] = useState(0);
+  const [walletLoading, setWalletLoading] = useState(false);
   const [transferring, setTransferring]   = useState(false);
   const searchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -103,6 +107,23 @@ export default function ManageBusinessPageScreen() {
       API.fetchCompanyPageById(pageId),
       currentUser?.id ? API.checkUserCompanyRole(pageId, currentUser.id) : Promise.resolve({ isOwner: false, role: null }),
     ]);
+
+    if (currentUser?.id) {
+      try {
+        const token = (await getSessionSafe()).data.session?.access_token;
+        if (token) {
+          const wRes = await guardedFetch(`${API_URL}/company-wallets/options`, { headers: { Authorization: `Bearer ${token}` } });
+          if (wRes.ok) {
+            const wData = await wRes.json();
+            const w = wData.wallets.find((x: any) => x.company_id === pageId);
+            if (w) {
+              setWalletEnabled(w.enabled);
+              setWalletRemaining(w.credits_remaining);
+            }
+          }
+        }
+      } catch (e) {}
+    }
     if (data) {
       setPage(data);
       setCompanyName(data.name);
@@ -633,6 +654,61 @@ export default function ManageBusinessPageScreen() {
                 </Text>
               </View>
             </View>
+
+
+            {/* Wallet Sharing Toggle (Owner Only) */}
+            {isOwner && (
+              <View style={[styles.field, { backgroundColor: colors.gold + "12", padding: 16, borderRadius: 12, borderWidth: 1, borderColor: colors.gold + "40" }]}>
+                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                  <View style={{ flex: 1, paddingRight: 16 }}>
+                    <Text style={{ fontSize: 16, fontWeight: "700", color: colors.navy }}>Compartilhar Créditos de IA</Text>
+                    <Text style={{ fontSize: 13, color: colors.mutedForeground, marginTop: 4 }}>
+                      Permita que membros da equipe usem os créditos de IA desta empresa. O saldo será descontado do seu plano.
+                    </Text>
+                  </View>
+                  {walletLoading ? (
+                    <ActivityIndicator color={colors.gold} size="small" />
+                  ) : (
+                    <TouchableOpacity
+                      style={{
+                        width: 48,
+                        height: 26,
+                        borderRadius: 13,
+                        backgroundColor: walletEnabled ? colors.gold : colors.border,
+                        justifyContent: "center",
+                        alignItems: walletEnabled ? "flex-end" : "flex-start",
+                        padding: 2,
+                      }}
+                      onPress={async () => {
+                        try {
+                          setWalletLoading(true);
+                          const token = (await getSessionSafe()).data.session?.access_token;
+                          const res = await guardedFetch(`${API_URL}/company-wallets/${pageId}/sharing`, {
+                            method: 'PUT',
+                            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                            body: JSON.stringify({ enabled: !walletEnabled })
+                          });
+                          if (!res.ok) throw new Error();
+                          setWalletEnabled(!walletEnabled);
+                        } catch {
+                          Alert.alert(t("common.error"), "Não foi possível alterar a configuração de compartilhamento.");
+                        } finally {
+                          setWalletLoading(false);
+                        }
+                      }}
+                    >
+                      <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: "#fff" }} />
+                    </TouchableOpacity>
+                  )}
+                </View>
+                <View style={{ flexDirection: "row", alignItems: "center", marginTop: 12, gap: 6 }}>
+                  <Feather name="zap" size={14} color={walletRemaining > 0 ? colors.gold : "#ef4444"} />
+                  <Text style={{ fontSize: 13, fontWeight: "600", color: walletRemaining > 0 ? colors.navy : "#ef4444" }}>
+                    Saldo da empresa: {walletRemaining} créditos
+                  </Text>
+                </View>
+              </View>
+            )}
 
             {/* Search bar */}
             <View style={styles.field}>
