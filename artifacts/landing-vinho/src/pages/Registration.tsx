@@ -158,7 +158,7 @@ export default function Registration() {
           <div className="flex flex-col items-center text-center md:items-start md:text-left gap-6 animate-in slide-in-from-bottom-8 duration-700 fade-in">
             <div className="self-center md:hidden"><LanguageSelector /></div>
             <div className="inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-full border border-[#F1D574]/60 bg-[#D1A859]/20 px-3 py-1.5 text-[9px] font-bold uppercase tracking-[0.16em] text-[#F1D574] shadow-[0_0_22px_rgba(209,168,89,0.2)] backdrop-blur-sm min-[380px]:text-[10px] md:flex-nowrap md:gap-4 md:px-5 md:py-2 md:text-base md:tracking-[0.2em]">
-               <span>{t("16 DE OUTUBRO DE 2026")} · {t("15h")}</span>
+               <span>{t("16 DE OUTUBRO DE 2026")} {t("ÀS")} <span className="normal-case">{t("15h")}</span></span>
               <span className="w-1.5 h-1.5 rounded-full bg-[#F1D574] shadow-[0_0_8px_rgba(241,213,116,0.75)]"></span>
                <span>{t("EVENTO ONLINE")}</span>
               <span className="w-1.5 h-1.5 rounded-full bg-[#F1D574] shadow-[0_0_8px_rgba(241,213,116,0.75)]"></span>
