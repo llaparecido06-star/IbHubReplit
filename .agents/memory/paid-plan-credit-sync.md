@@ -30,3 +30,9 @@ Company sharing is permission to spend the contracting owner's remaining canonic
 **Why:** Copying a balance restores already-spent credits, while silently falling back after an authorization or options failure can charge the wrong person.
 
 **How to apply:** Validate current company ownership, active subscription and membership at debit time in a transactional RPC; keep the actor/session distinct from the wallet owner. Block spending while a previously selected wallet cannot be validated.
+
+The requested company-sharing flow is for IA de Mercado credits. Importer lists remain free, and reveal actions retain their existing personal-credit rules; do not change BI/reveal billing as a side effect of improving company sharing.
+
+**Why:** The owner clarified this distinction after a review mistakenly treated free BI lists and reveal billing as part of the company-wallet charging issue.
+
+**How to apply:** Scope changes to company-wallet selection and debits in IA de Mercado; confirm any proposed extension to other search surfaces before changing their billing or wallet routing.
