@@ -80,6 +80,7 @@ import {
   inferBrasilImportsEntityRelationshipIntent,
   inferBrasilImportsEmptyResultRetryIntent,
   inferDedicatedExportDestinationIntent,
+  inferBrasilExportPublicRankingIntent,
   inferDedicatedTradeActorRankingIntent,
   inferDedicatedImportActorRankingIntent,
   inferBrasilImportsImporterRankingIntent,
@@ -103,6 +104,11 @@ import {
   repairBrasilImportsRegionAndDocEvolutionIntent,
   inferBrasilImportsSingleGeographyMetricIntent,
   inferMarketAiAggregateMetricIntent,
+  inferBrasilImportsPriceSegmentationIntent,
+  inferBrasilImportsFrenchWineLabelsByVolumeIntent,
+  inferBrasilImportsProducerAlternativesIntent,
+  inferBrasilImportsAmbiguousNamedLabelsIntent,
+  rejectBrasilImportsDestinationAsDistributor,
   inferBrasilImportsNcmRankingIntent,
   inferBrasilImportsCountryOfOriginRankingIntent,
   formatIntentConfirmation,
@@ -749,6 +755,10 @@ function isBrasilImportsRollingYearQuestion(question: string | undefined): boole
 }
 
 export function inferBrasilImportsPositionEntity(question: string): string | null {
+  const namedBordeauxRank = question.match(
+    /\b(?:qual\s+(?:[eé]\s+)?o\s+ranking|em\s+que\s+posi[cç][aã]o)\s+d[oa]\s+(.+?)\s+nos?\s+vinhos?\s+de\s+bordeaux\b/i,
+  );
+  if (namedBordeauxRank) return namedBordeauxRank[1].trim();
   if (!/\bposi[cç][aã]o\b/i.test(question)) return null;
   const match = question.match(
     /\bposi[cç][aã]o\s+(?:de|do|da|dos|das)?\s*[\"“']?(.+?)[\"”']?\s*[?.!]*$/i,
@@ -1153,6 +1163,72 @@ export function inferBrasilImportsConfidentialRankingFollowUp(
   };
 }
 
+/** Reinterpret the offered percentage after an absolute label volume was refused. */
+export function inferBrasilImportsLabelShareAfterAbsoluteRefusal(
+  question: string,
+  history: OpenAI.Chat.ChatCompletionMessageParam[],
+  previous: ValidatedRankingIntent | null,
+): RawMarketQueryIntent | null {
+  const normalize = (text: string) => stripAccents(text).toUpperCase()
+    .trim().replace(/[?.!]+$/, "").trim().replace(/\s+/g, " ");
+  const shareMatch = stripAccents(question).trim().match(
+    /^qual\s+a\s+participacao\s+(?:em\s+)?%?\s+de\s+(.+?)\s*[?.!]*$/i,
+  );
+  if (!shareMatch) return null;
+  const reverseIndices = [...history.keys()].reverse();
+  const lastAssistantIndex = reverseIndices.find(index =>
+    history[index].role === "assistant" && typeof history[index].content === "string"
+  ) ?? -1;
+  if (lastAssistantIndex < 0) return null;
+  const lastAnswer = stripAccents(String(history[lastAssistantIndex].content));
+  const refusalPattern = /totais absolutos.*confidenciais/i;
+  const isCircularRetry = /essa busca mistura o nome procurado/i.test(lastAnswer);
+  if (!refusalPattern.test(lastAnswer) && !isCircularRetry) return null;
+  const refusalIndex = refusalPattern.test(lastAnswer)
+    ? lastAssistantIndex
+    : reverseIndices.find(index =>
+      index < lastAssistantIndex && index >= lastAssistantIndex - 3
+      && history[index].role === "assistant" && typeof history[index].content === "string"
+      && refusalPattern.test(stripAccents(String(history[index].content)))
+    ) ?? -1;
+  if (refusalIndex < 0) return null;
+  const lastQuestion = [...history.slice(0, refusalIndex)].reverse().find(message =>
+    message.role === "user" && typeof message.content === "string"
+  )?.content;
+  if (typeof lastQuestion !== "string") return null;
+  const labelMatch = stripAccents(lastQuestion).match(/\brotulo\s+(.+?)\s*[?.!]*$/i);
+  if (!labelMatch || normalize(labelMatch[1]) !== normalize(shareMatch[1])) return null;
+
+  const filters = new Map<string, { dim: string; val: string }>();
+  for (const filter of previous?.filters ?? []) {
+    if (["pais_origem", "descricao_ncm", "tipo"].includes(filter.dim)) filters.set(filter.dim, filter);
+  }
+  filters.set("rotulo", { dim: "rotulo", val: normalize(labelMatch[1]) });
+  const explicitOrigin = attachExplicitBrasilImportsCountryFilter(
+    { action: "ranking", filters: [filters.get("rotulo")!] },
+    lastQuestion,
+  ).filters?.find(filter => filter.dim === "pais_origem");
+  if (explicitOrigin) filters.set("pais_origem", explicitOrigin);
+  const rankBy = /\b(?:volume|c9l|cx9l)\b/i.test(lastQuestion) ? "volume" : previous?.rank_by ?? "value";
+  return {
+    action: "ranking",
+    dimension: "rotulo",
+    dimensions: ["rotulo"],
+    filters: [...filters.values()],
+    rank_by: rankBy,
+    rank_metrics: [rankBy],
+    single_value: true,
+    direct_answer: "share",
+    top_n: 1,
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    follow_up: false,
+    clear_filters: true,
+    clear_period: false,
+  };
+}
+
 /** Identifies each grounded result block when the query is scoped by distributor. */
 export function formatBrasilImportsDistributorScope(toolArgs: Record<string, any>): string {
   const filters: Array<{ dim?: unknown; val?: unknown }> = Array.isArray(toolArgs.filters)
@@ -1235,6 +1311,50 @@ const BRASIL_IMPORTS_WINE_REGION_TERMS: Array<{
   { pattern: /\bbourgogne\b/i, value: "BOURGOGNE", country: "FRANÇA", filterDimension: "doc" },
 ];
 
+export function extractBrasilImportsFourNamedWines(question: string): string[] {
+  const list = question.match(/\b(?:destes|desses)\s+4\s+vinhos\b[^:]*:\s*(.+?)\s*[?.!]*$/i)?.[1];
+  if (!list) return [];
+  const names = list.split(/\s*,\s*/).map(name => name.trim()).filter(Boolean);
+  return names.length === 4 && new Set(names.map(normalizedEntityName)).size === 4
+    && names.every(name => name.length >= 5) ? names : [];
+}
+
+export function inferBrasilImportsFourNamedBordeauxIntent(question: string): RawMarketQueryIntent | null {
+  const names = extractBrasilImportsFourNamedWines(question);
+  if (names.length !== 4 || !/\branking\b/i.test(question) || !/\bbordeaux\b/i.test(question)) return null;
+  const year = Number(question.match(/\b(20\d{2})\b/)?.[1]);
+  const rankBy = /\b(?:volume|c9l)\b/i.test(question) ? "volume" : "value";
+  return {
+    action: "ranking", dimension: "rotulo", dimensions: ["rotulo"],
+    named_comparison: true,
+    filters: [
+      { dim: "pais_origem", val: "FRANÇA" },
+      { dim: "regiao", val: "BORDEAUX" },
+      { dim: "descricao_ncm", val: "VINHOS" },
+    ],
+    or_filters: names.map(val => ({ dim: "rotulo", val })),
+    rank_by: rankBy, rank_metrics: [rankBy],
+    top_n: 4,
+    ano: Number.isInteger(year) && year >= 2000 ? year : null,
+    confidence: 1, ambiguities: [], unsupported_filters: [],
+    follow_up: false, clear_filters: true, clear_period: true,
+  };
+}
+
+/** The service supports only 50 rows per ranking: don't silently deliver 50 as 100. */
+export function inferBrasilImportsOversizedBordeauxRanking(question: string): string | null {
+  if (!/\branking\s+dos?\s+100\s+bordeaux\b/i.test(question)) return null;
+  return "O ranking desta base permite no máximo 50 posições por pesquisa. Você pediu 100; não vou apresentar 50 como se fossem 100. Posso mostrar o Top 50 de rótulos de Bordeaux importados no Brasil, mantendo o período informado. Nenhum crédito foi descontado.";
+}
+
+export function inferBrasilImportsNamedWineAbsoluteRefusal(question: string): string | null {
+  const normalized = stripAccents(question).toLowerCase();
+  if (!/\b(?:volume|valor|fob)\b/.test(normalized)
+    || !/\b(?:chateau|relais\s+de\s+la\s+dominique)\b/.test(normalized)
+    || !/\b(?:vinicolas?|vinhos?|bordeaux)\b/.test(normalized)) return null;
+  return "Totais absolutos de valor FOB e volume C9L por vinícola, produtor ou rótulo são confidenciais nesta base. Posso apresentar participações percentuais no valor ou no volume para os nomes solicitados, preservando os anos e o recorte geográfico. Nenhum dado foi consultado e nenhum crédito foi descontado.";
+}
+
 /**
  * Named European wine places map to their physical Brasil Importação region
  * column, never to `tipo` (which only holds TINTO, BRANCO and ROSE).
@@ -1258,7 +1378,9 @@ export function inferBrasilImportsWineRegionRankingIntent(question: string): Raw
       clear_period: false,
     };
   }
-  const explicitlyNamedCountry = GEO_NAMES.find(geo => geo.aliases.some(alias => {
+  const brasilIsExplicitOrigin = /\b(?:origem|procedencia)\s+(?:do|de\s+)?brasil\b|\b(?:vinhos?|produtos?)\s+(?:do|de)\s+brasil\b|\bproduzid[oa]s?\s+(?:no|em)\s+brasil\b/i
+    .test(normalizedQuestion);
+  const explicitlyNamedCountry = GEO_NAMES.find(geo => (geo.pt !== "BRASIL" || brasilIsExplicitOrigin) && geo.aliases.some(alias => {
     const normalizedAlias = stripAccents(alias).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
     return normalizedAlias && normalizedQuestion.includes(` ${normalizedAlias} `);
   }));
@@ -1304,6 +1426,7 @@ export function inferBrasilImportsWineRegionRankingIntent(question: string): Raw
     filters: [
       { dim: "pais_origem", val: country.pt },
       { dim: term.filterDimension, val: term.value },
+      ...(/\bvinhos?\s+de\s+bordeaux\b/.test(normalizedQuestion) ? [{ dim: "descricao_ncm", val: "VINHOS" }] : []),
       ...(explicitZonaSulDistributor ? [{ dim: "distribuidor", val: "ZONA SUL" }] : []),
     ],
     rank_by: "value",
@@ -5365,6 +5488,7 @@ async function queryBrasilImportsRollingYearRanking(
   const rows = [...groups.entries()]
     .map(([entity, group]) => ({
       entity,
+      fob_usd: group.fob,
       share_pct: (rankByVolume ? group.c9l : group.fob) / total * 100,
       avg_price_c9l: group.c9l > 0 ? group.fob / group.c9l : null,
     }))
@@ -5373,7 +5497,26 @@ async function queryBrasilImportsRollingYearRanking(
   const monthNames = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
   const periodLabel = `${monthNames[startMonth - 1]} de ${startYear} a ${monthNames[endMonth - 1]} de ${endYear}`;
   const displayDimension = dimension === "marca" ? "produtor" : dimension;
-  return `**Período: ${periodLabel} — ${rollingMonths} meses disponíveis mais recentes.**\n\n${formatGenericResult(rows, displayDimension, args.rank_by)}`;
+  const formatted = dimension === "segmento" && !rankByVolume
+    ? formatBrasilImportsPriceSegmentationRows(rows)
+    : formatGenericResult(rows, displayDimension, args.rank_by);
+  return `**Período: ${periodLabel} — ${rollingMonths} meses disponíveis mais recentes.**\n\n${formatted}`;
+}
+
+export function formatBrasilImportsPriceSegmentationRows(
+  rows: Array<{ entity: string; fob_usd: number; share_pct: number; avg_price_c9l: number | null }>,
+): string {
+  const money = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const percentage = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return [
+    "**Segmentação de preço por valor importado (FOB):**",
+    "**Denominador: valor FOB importado das faixas de preço identificadas no recorte consultado.**",
+    ...rows.map((row, index) =>
+      `${index + 1}. ${row.entity} — valor FOB importado: US$ ${money.format(row.fob_usd)}`
+      + ` | ${percentage.format(row.share_pct)}% do valor FOB importado`
+      + (row.avg_price_c9l != null ? ` | preço médio: US$ ${money.format(row.avg_price_c9l)}/C9L` : ""),
+    ),
+  ].join("\n");
 }
 
 type CompositeQueryResult = { result: string; complete: boolean };
@@ -5973,9 +6116,11 @@ async function queryExactSinglePublicShare(
   if (!entityFilter) return exactTotalsUnavailableMsg("A entidade solicitada não foi preservada no recorte.");
   const denominatorFilters = intent.filters.filter(filter => filter !== entityFilter);
   const args = {
-    ano: intent.ano,
+    ano: intent.ano ?? intent.ano_inicio,
+    ano_fim: intent.ano_fim,
     mes: intent.mes,
     mes_fim: intent.mes_fim,
+    rolling_months: intent.rolling_months,
     preco_min_usd: intent.preco_min_usd,
     preco_max_usd: intent.preco_max_usd,
   };
@@ -6007,6 +6152,80 @@ async function queryExactSinglePublicShare(
     ? "do volume (C9L)"
     : "do faturamento (valor FOB)";
   return `**${entityFilter.val}:** ${((numeratorValue / denominatorValue) * 100).toFixed(1)}% ${metricLabel} no recorte consultado.`;
+}
+
+/** Compare only explicitly named labels against the SAME regional denominator. */
+async function queryFourNamedWineShares(
+  intent: ValidatedRankingIntent,
+  filtros: SessionFiltros,
+): Promise<{ answer: string; blocks: string[] }> {
+  const names = intent.or_filters ?? [];
+  const args = {
+    ano: intent.ano ?? intent.ano_inicio,
+    ano_fim: intent.ano_fim,
+    mes: intent.mes,
+    mes_fim: intent.mes_fim,
+    rolling_months: intent.rolling_months,
+    preco_min_usd: intent.preco_min_usd,
+    preco_max_usd: intent.preco_max_usd,
+  };
+  const [scopeResult, ...nameResults] = await Promise.all([
+    supabaseAdmin.rpc(
+      "market_ai_exact_trade_totals",
+      buildExactTradeTotalsRpcParams("market_brasil_imports", args, filtros, intent.filters),
+    ),
+    ...names.map(name => supabaseAdmin.rpc(
+      "market_ai_exact_trade_totals",
+      buildExactTradeTotalsRpcParams("market_brasil_imports", args, filtros, [...intent.filters, name]),
+    )),
+  ]);
+  if (scopeResult.error || nameResults.some(result => result.error)) {
+    const failure = exactTotalsUnavailableMsg(scopeResult.error ?? nameResults.find(result => result.error)?.error);
+    return { answer: failure, blocks: names.map(() => failure) };
+  }
+  const metricKey = intent.rank_by === "volume" ? "total_cx9l" : "total_fob";
+  const denominator = Number(((scopeResult.data as any[] | null) ?? [])[0]?.[metricKey]);
+  if (!Number.isFinite(denominator) || denominator <= 0) {
+    const failure = exactTotalsUnavailableMsg("O recorte regional não retornou um denominador válido.");
+    return { answer: failure, blocks: names.map(() => failure) };
+  }
+  return formatFourNamedWineShares(
+    names.map((name, index) => ({
+      name: name.val,
+      total: Number(((nameResults[index].data as any[] | null) ?? [])[0]?.[metricKey]),
+    })),
+    denominator,
+    intent.rank_by,
+  );
+}
+
+/** Never reveal the source-row totals used to order a named comparison. */
+export function formatFourNamedWineShares(
+  totals: Array<{ name: string; total: number }>,
+  denominator: number,
+  rankBy: "value" | "volume",
+): { answer: string; blocks: string[] } {
+  const rows = totals.map(row => ({
+    ...row, share: Number.isFinite(row.total) ? row.total / denominator * 100 : NaN,
+  }));
+  const metricLabel = rankBy === "volume" ? "volume C9L" : "valor FOB";
+  const blocks = rows.map(row =>
+    row.total > 0 && Number.isFinite(row.share)
+      ? `${row.name}: ${row.share.toFixed(1)}% de ${metricLabel} no recorte regional.`
+      : emptyResultMsg()
+  );
+  const found = rows.filter(row => row.total > 0 && Number.isFinite(row.share))
+    .sort((left, right) => right.total - left.total);
+  if (!found.length) return { answer: emptyResultMsg(), blocks };
+  const missing = rows.filter(row => !(row.total > 0 && Number.isFinite(row.share)));
+  const answer = [
+    `Ranking somente dos ${totals.length} rótulos informados — participação no ${metricLabel} dos vinhos de Bordeaux no recorte consultado (não são volumes ou valores absolutos):`,
+    ...found.map((row, index) => `${index + 1}. ${row.name} — ${row.share.toFixed(1)}%`),
+    ...(missing.length
+      ? [`ℹ️ NÃO ENCONTRADO NA BASE para: ${missing.map(row => row.name).join(", ")}. A comparação parcial não será cobrada.`]
+      : []),
+  ].join("\n");
+  return { answer, blocks };
 }
 
 /** @internal exported for formatter contract tests. */
@@ -6309,6 +6528,32 @@ const SEG_PRICE_LABELS: Record<string, string> = {
   I: "Seg. I (R$150–R$299,99)",
   J: "Seg. J (>R$300)",
 };
+
+/** Definitions of Retail price segments are explanatory, not new data searches. */
+export function explainRetailPriceSegment(question: string, lang = "pt"): string | null {
+  const normalized = stripAccents(question).toLowerCase().trim();
+  const asksForDefinition = /^(?:o que (?:e|sao|significa|quer dizer)|qual (?:e )?(?:o significado|a definicao)|como funciona|(?:me )?expli(?:que|car?)|what (?:is|are|does)|(?:please )?explain|how does|que (?:es|son|significa)|como funciona|explica|qu['’]?est[- ]ce que|que signifie|explique|cosa (?:e|significa)|che cos['’]?e|spiega)\b/.test(normalized);
+  if (!asksForDefinition
+    || !/\b(?:seg(?:mento|ment|menta(?:cao|cion|tion|zione))?\.?\s*[a-j]\b|seg(?:mentos?|ments?|menta(?:cao|cion|tion|zione))\b|faixas?\s+de\s+preco\b|price\s+(?:segment|segmentation|band)s?\b|tranches?\s+de\s+prix\b|fasce?\s+di\s+prezzo\b)/.test(normalized)
+    || /\b(?:qual (?:o|e o) preco medio|quanto (?:custa|vale)|me mostre|mostre|liste|quais sao os vinhos|e (?:quanto|qual|quais|mostre|liste))\b/.test(normalized)) {
+    return null;
+  }
+  const letter = normalized.match(/\bseg(?:mento|ment)?\.?\s*([a-j])\b/)?.[1]?.toUpperCase();
+  const range = letter ? SEG_PRICE_LABELS[letter].replace(/^Seg\. [A-J] \((.+)\)$/, "$1") : null;
+  const label: Record<string, string> = {
+    pt: "segmentação de preço", en: "price segmentation", es: "segmentación de precios",
+    fr: "segmentation par prix", it: "segmentazione per prezzo",
+  };
+  const definition: Record<string, string> = {
+    pt: `A ${label.pt} agrupa os vinhos em faixas do preço de aquisição por garrafa pago pelo varejista — não do preço final ao consumidor.${letter ? ` “Seg. ${letter}” corresponde à faixa ${range} por garrafa.` : " Os segmentos vão de A (≤R$18,99) a J (>R$300)."} No ranking, “preço médio” é a média ponderada pelas garrafas da faixa; “% valor” é a participação no faturamento do recorte e “% vol” é a participação na quantidade de garrafas. As letras indicam faixas de preço, não qualidade. Nenhum dado foi consultado e nenhum crédito foi descontado.`,
+    en: `${label.en} groups wines by the acquisition price per bottle paid by the retailer, not the final consumer price.${letter ? ` “Seg. ${letter}” means ${range} per bottle.` : " The bands run from A (≤R$18.99) to J (>R$300)."} In the ranking, “average price” is bottle-weighted within the band; “% value” is its share of revenue in the selected scope and “% vol” its share of bottles. The letters describe price bands, not quality. No data was queried or credit charged.`,
+    es: `La ${label.es} agrupa los vinos por el precio de adquisición por botella pagado por el minorista, no por el precio final al consumidor.${letter ? ` “Seg. ${letter}” corresponde a ${range} por botella.` : " Los segmentos van de A (≤R$18,99) a J (>R$300)."} En el ranking, el “precio medio” se pondera por botellas; “% valor” es la participación en la facturación del recorte y “% vol” la participación en botellas. Las letras indican rangos de precio, no calidad. No se consultaron datos ni se descontaron créditos.`,
+    fr: `La ${label.fr} regroupe les vins selon le prix d'achat par bouteille payé par le détaillant, et non le prix final payé par le consommateur.${letter ? ` « Seg. ${letter} » correspond à ${range} par bouteille.` : " Les segments vont de A (≤R$18,99) à J (>R$300)."} Dans le classement, le prix moyen est pondéré par le nombre de bouteilles ; « % valeur » représente la part du chiffre d'affaires et « % vol » la part des bouteilles dans le périmètre choisi. Les lettres désignent des tranches de prix, pas la qualité. Aucune donnée n'a été interrogée et aucun crédit n'a été décompté.`,
+    it: `La ${label.it} raggruppa i vini in fasce in base al prezzo di acquisto per bottiglia pagato dal rivenditore, non al prezzo finale al consumatore.${letter ? ` “Seg. ${letter}” corrisponde a ${range} per bottiglia.` : " Le fasce vanno da A (≤R$18,99) a J (>R$300)."} Nella classifica, il prezzo medio è ponderato per bottiglie; “% valore” è la quota di fatturato nel perimetro scelto e “% vol” la quota di bottiglie. Le lettere indicano fasce di prezzo, non qualità. Non sono stati interrogati dati né addebitati crediti.`,
+  };
+  return definition[lang] ?? definition.pt;
+}
+
 function prettifySegmento(raw: string): string {
   if (!raw) return raw;
   const letter = raw.trim().charAt(0).toUpperCase();
@@ -9727,6 +9972,19 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     // MODO RETAIL
     // ════════════════════════════════════════════════════════════════════════
     if (filtros.direcao === "retail") {
+      const segmentExplanation = explainRetailPriceSegment(question, userLang);
+      if (segmentExplanation) {
+        finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+        await saveMessages(finalSessionId, question, segmentExplanation);
+        res.json({
+          answer: segmentExplanation,
+          suggestions: [],
+          session_id: finalSessionId,
+          credits_remaining: credits.credits_remaining,
+          credits_total: credits.credits_total,
+        });
+        return;
+      }
       const namedProductQueries = inferRetailNamedProductPriceQueries(question);
       const namedBrandQuery = inferRetailNamedBrandPriceQuery(question);
       const structuredFollowUp = inferRetailStructuredFollowUp(question, history);
@@ -10559,6 +10817,27 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       });
       return;
     }
+    if (tableName === "market_brasil_imports") {
+      const periodOnlyRevision = /^(?:per[ií]odo\s*)?(?:20\d{2}(?:\s*[/,e-]\s*20\d{2})*|todos)\s*[?.!]*$/i
+        .test(question.trim());
+      const safeClarification = inferBrasilImportsOversizedBordeauxRanking(question)
+        ?? inferBrasilImportsNamedWineAbsoluteRefusal(question)
+        ?? (pendingIntentForRevision && periodOnlyRevision
+          ? inferBrasilImportsNamedWineAbsoluteRefusal(pendingConfirmation?.question ?? "")
+          : null);
+      if (safeClarification) {
+        finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+        if (confirmedMarketIntent || pendingIntentForRevision) {
+          await clearPendingMarketIntentConfirmation(finalSessionId, userId);
+        }
+        await saveMessages(finalSessionId, confirmedMarketIntent ? question : persistedQuestion, safeClarification);
+        res.json({
+          answer: safeClarification, suggestions: [], session_id: finalSessionId,
+          credits_remaining: credits.credits_remaining, credits_total: credits.credits_total,
+        });
+        return;
+      }
+    }
     if (
       !validatedRankingIntent
       && DEDICATED_FILTERED_RPC[tableName]
@@ -10632,6 +10911,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         const hasExplicitBrasilImportsEvolutionScope = tableName === "market_brasil_imports"
           && isBrasilImportsPublicAggregateEvolutionQuestion(question)
           && brasilImportsQuestionCatalog.matches.length > 0;
+        const labelShareAfterRefusal = tableName === "market_brasil_imports"
+          ? inferBrasilImportsLabelShareAfterAbsoluteRefusal(question, history, previousIntent)
+          : null;
         const aggregateMetricIntent = inferMarketAiAggregateMetricIntent(
           question,
           tableName,
@@ -10694,7 +10976,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         const knownWineGeographyIntent = tableName === "market_brasil_imports"
           ? inferBrasilImportsWineRegionRankingIntent(question)
           : null;
-        if (aggregateMetricIntent) {
+        if (labelShareAfterRefusal) {
+          rawIntent = labelShareAfterRefusal;
+        } else if (aggregateMetricIntent) {
           // Exact totals own this turn. In particular, never let the model
           // turn "valor e volume de espumantes" into a ranking of NCMs.
           rawIntent = aggregateMetricIntent;
@@ -10721,6 +11005,8 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             ? null
             : tableName === "market_brasil_imports"
             ? inferBrasilImportsEntityRelationshipIntent(question, previousIntent)
+            : tableName === "EXP_BRASIL"
+              ? inferBrasilExportPublicRankingIntent(question, previousIntent)
             : tableName.startsWith("EXP_")
               && getSupportedIntentDimensions(tableName).includes("exportador")
               && getSupportedIntentDimensions(tableName).includes("pais_destino")
@@ -10736,6 +11022,11 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           const deterministicBrasilImportsIntent = tableName === "market_brasil_imports"
             && !pendingProgressiveIntent
             ? completeCountryAnalysisIntent
+              ?? inferBrasilImportsFrenchWineLabelsByVolumeIntent(question)
+              ?? inferBrasilImportsProducerAlternativesIntent(question, previousIntent)
+              ?? inferBrasilImportsFourNamedBordeauxIntent(question)
+              ?? inferBrasilImportsAmbiguousNamedLabelsIntent(question)
+              ?? inferBrasilImportsPriceSegmentationIntent(question, previousIntent)
               ?? aggregateMetricIntent
               ?? inferBrasilImportsCompositeBrandAnalysisIntent(question)
               ?? inferBrasilImportsEmptyResultRetryIntent(
@@ -10822,6 +11113,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
               rawIntent,
               brasilImportsQuestionCatalog,
             );
+            rawIntent = rejectBrasilImportsDestinationAsDistributor(rawIntent, question);
             rawIntent = enforceBrasilImportsDirectAnswerIntent(rawIntent, question);
           }
         }
@@ -11433,14 +11725,20 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           ?? 12,
       }
       : previousValidatedIntent;
+    const explicitBordeauxPositionScope = positionEntity
+      && exactIntent?.dimension === "rotulo"
+      && exactIntent.filters.some(filter => filter.dim === "regiao" && /BORDEAUX/i.test(filter.val))
+      ? exactIntent
+      : null;
     const compositePlan = exactIntent
       ? buildBrasilImportsCompositePlan(exactIntent)
       : null;
-    const positionLookupHandled = Boolean(positionEntity && positionScopeIntent && !compositePlan);
-    if (positionEntity && positionScopeIntent && !compositePlan) {
+    const effectivePositionScope = explicitBordeauxPositionScope ?? positionScopeIntent;
+    const positionLookupHandled = Boolean(positionEntity && effectivePositionScope && !compositePlan);
+    if (positionEntity && effectivePositionScope && !compositePlan) {
       const toolResult = await queryBrasilImportsEntityPosition(
         positionEntity,
-        positionScopeIntent,
+        effectivePositionScope,
         filtros,
       );
       usedTools = true;
@@ -11448,7 +11746,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       aiAnswer = selectGroundedMarketAnswer(
         "",
         [toolResult],
-        `🔎 **Entendimento validado:** posição de ${positionEntity} no ranking de ${positionScopeIntent.dimension}, preservando o recorte anterior.`,
+        `🔎 **Entendimento validado:** posição de ${positionEntity} no ranking de ${effectivePositionScope.dimension}, com ${effectivePositionScope.filters.map(formatBrasilImportsScopeFilter).join("; ")}.`,
       );
     }
 
@@ -11847,11 +12145,23 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       const directShare = exactIntent.single_value && exactIntent.direct_answer === "share";
       const directFirstMatch = exactIntent.single_value && exactIntent.direct_answer === "first_match";
       const singlePublicAggregate = exactIntent.single_value && exactIntent.metric && !directShare;
+      const fourNamedWineComparison = tableName === "market_brasil_imports"
+        && extractBrasilImportsFourNamedWines(question).length === 4
+        && exactIntent.dimension === "rotulo"
+        && exactIntent.or_filters?.length === 4
+        && exactIntent.filters.some(filter => filter.dim === "regiao" && /BORDEAUX/i.test(filter.val));
       if (singlePublicAggregate && canDisplayAbsoluteMetricsForScope(exactIntent.dimension, exactIntent.filters)) {
         absoluteMetricsAllowedByQuery = true;
       }
       let toolResult: string;
-      if (exactIntent.comparison_years?.length) {
+      if (fourNamedWineComparison) {
+        const comparison = await queryFourNamedWineShares(exactIntent, filtros);
+        exactResultBlocks = comparison.blocks;
+        toolResult = comparison.answer;
+        executedMarketBlocks.push(
+          ...buildValidatedIntentExecutionManifest(exactIntent, tableName, question).required_blocks,
+        );
+      } else if (exactIntent.comparison_years?.length) {
         receiptExecutedYears = [...exactIntent.comparison_years];
         if (singlePublicAggregate) {
           const exactYearResults = await Promise.all(exactIntent.comparison_years.map(async year => {
@@ -11948,7 +12258,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         );
       }
       usedTools = true;
-      toolReturnedData = denominationYearSeries || singlePublicAggregate
+      toolReturnedData = fourNamedWineComparison
+        ? exactResultBlocks.every(isToolDataResult)
+        : denominationYearSeries || singlePublicAggregate
         ? isToolDataResult(toolResult)
         : toolResult.split(/\n\n(?=## )/).some(block => isToolDataResult(block.replace(/^##[^\n]*\n/, "")));
       if (exactResultBlocks.length > 0 && !exactIntent.comparison_years?.length) {

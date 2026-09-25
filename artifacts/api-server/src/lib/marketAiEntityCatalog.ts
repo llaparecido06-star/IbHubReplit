@@ -156,7 +156,7 @@ function questionAllowsCommercialDimension(
 ): boolean {
   if (dimension === "pais_origem") return true;
   if (dimension === "distribuidor") {
-    return /\b(?:distribuidor|importador|supermercado|varejista|trazido|importado)\b/.test(question);
+    return /\b(?:distribuidor|importador|supermercado|varejista)\b/.test(question);
   }
   if (dimension === "produtor") {
     return /\b(?:produtor|exportador|vinicola|bodega|fabricante|marca)\b/.test(question);
@@ -239,6 +239,15 @@ export function applyConfirmedBrasilImportsQuestionMatches(
   if (!resolution.matches.length) return intent;
   let filters = [...(intent.filters ?? [])];
   for (const match of resolution.matches) {
+    // An explicitly alternative actor list must remain OR. A single catalog
+    // match must not be injected as an AND filter on that same dimension.
+    if (intent.or_filters?.some(filter => DIMENSION_ALIASES[filter.dim] === match.dimension)) continue;
+    // A winery named in an OR producer request can also appear in the label
+    // catalog. It is the filter scope, not a requested label to filter by.
+    if (match.dimension === intent.dimension
+      && intent.or_filters?.some(filter =>
+        ["produtor", "marca"].includes(DIMENSION_ALIASES[filter.dim] ?? filter.dim)
+      )) continue;
     // A validated substring predicate describes a family of labels rather than
     // one catalog entity. Never collapse it into an exact label or drop its
     // operator while canonicalizing the remaining filters.

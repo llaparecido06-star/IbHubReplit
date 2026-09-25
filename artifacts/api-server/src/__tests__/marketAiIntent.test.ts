@@ -18,6 +18,7 @@ import {
   inferBrasilImportsEntityRelationshipIntent,
   inferBrasilImportsEmptyResultRetryIntent,
   inferDedicatedExportDestinationIntent,
+  inferBrasilExportPublicRankingIntent,
   inferDedicatedImportActorRankingIntent,
   inferDedicatedTradeActorRankingIntent,
   inferBrasilImportsPortfolioIntent,
@@ -32,6 +33,11 @@ import {
   resumeBrasilImportsNamedBusinessConfirmation,
   inferBrasilImportsSingleGeographyMetricIntent,
   inferMarketAiAggregateMetricIntent,
+  inferBrasilImportsPriceSegmentationIntent,
+  inferBrasilImportsFrenchWineLabelsByVolumeIntent,
+  inferBrasilImportsProducerAlternativesIntent,
+  inferBrasilImportsAmbiguousNamedLabelsIntent,
+  rejectBrasilImportsDestinationAsDistributor,
   normalizeMarketProductSelection,
   inferBrasilImportsKnownLabelDistributorIntent,
   inferBrasilImportsLabelContainsRankingIntent,
@@ -79,6 +85,15 @@ import {
 import {
   applyBrasilImportsDefaultEvolutionPeriod,
   formatMarketIntentConfirmation,
+  inferBrasilImportsLabelShareAfterAbsoluteRefusal,
+  inferBrasilImportsWineRegionRankingIntent,
+  inferBrasilImportsFourNamedBordeauxIntent,
+  inferBrasilImportsNamedWineAbsoluteRefusal,
+  inferBrasilImportsOversizedBordeauxRanking,
+  inferBrasilImportsPositionEntity,
+  extractBrasilImportsFourNamedWines,
+  formatFourNamedWineShares,
+  allRequiredMarketBlocksHaveData,
   isGlobalEvolutionQuestion,
   materializeBrasilImportsTemporalExecutionIntent,
   preserveBrasilImportsFollowUpRankingMetrics,
@@ -294,6 +309,300 @@ describe("progressive market intent collection", () => {
 });
 
 describe("aggregate metric intent routing", () => {
+  it("does not treat named wineries' confidential totals as whole-market totals", () => {
+    const question = "Qual é o volume e o valor de importações ao Brasil destes 4 vinícolas francesas desde 2024 : Château La Dominique, Chateau Clement Pichon, Chateau Fayat, Relais de la Dominique";
+    expect(inferBrasilImportsNamedWineAbsoluteRefusal(question)).toContain("confidenciais");
+    expect(inferBrasilImportsNamedWineAbsoluteRefusal(
+      "qual é o volume e valor do Château La Dominique (bordeaux) importado no brasil em 2025?",
+    )).toContain("confidenciais");
+    expect(inferBrasilImportsNamedWineAbsoluteRefusal("Qual o valor FOB total dos vinhos franceses?")).toBeNull();
+  });
+
+  it("restricts the Bordeaux comparison to all four requested names, not a general Top 4", () => {
+    const question = "qual é o ranking destes 4 vinhos nos bordeaux : Château La Dominique, Chateau Clement Pichon, Chateau Fayat, Relais de la Dominique";
+    const names = extractBrasilImportsFourNamedWines(question);
+    expect(names).toHaveLength(4);
+    const raw = inferBrasilImportsFourNamedBordeauxIntent(question);
+    expect(raw).toMatchObject({
+      dimension: "rotulo", top_n: 4, rank_by: "value", clear_filters: true,
+      filters: [{ dim: "pais_origem", val: "FRANÇA" }, { dim: "regiao", val: "BORDEAUX" },
+        { dim: "descricao_ncm", val: "VINHOS" }],
+      or_filters: names.map(val => ({ dim: "rotulo", val })),
+    });
+    const validation = validateMarketQueryIntent(raw, "market_brasil_imports");
+    expect(validation.status).toBe("ready");
+    if (validation.status === "ready") {
+      expect(buildValidatedToolArgsForEachDimension(validation.intent, "market_brasil_imports")).toHaveLength(4);
+    }
+    const previous: ValidatedRankingIntent = {
+      action: "ranking", dimension: "descricao_ncm", rank_by: "value", ano: 2025, top_n: 15,
+      filters: [{ dim: "distribuidor", val: "NO BRASIL" }],
+    };
+    const merged = mergeMarketQueryIntentWithPrevious(raw!, previous, question, "market_brasil_imports");
+    const constraints = captureBrasilImportsExplicitIntentConstraints(question, raw!, previous);
+    const enforced = enforceBrasilImportsExplicitIntentConstraints(merged, constraints);
+    expect(validateMarketQueryIntent(enforced.intent, "market_brasil_imports")).toMatchObject({
+      status: "ready",
+      intent: { dimension: "rotulo", top_n: 4, or_filters: names.map(val => ({ dim: "rotulo", val })) },
+    });
+    expect(enforced.intent.filters?.some(filter => filter.dim === "distribuidor")).toBe(false);
+    expect(inferBrasilImportsFourNamedBordeauxIntent(
+      "qual é o ranking dos vinhos de bordeaux?",
+    )).toBeNull();
+  });
+
+  it("orders only the requested labels by a common public share and never exposes totals", () => {
+    const compared = formatFourNamedWineShares([
+      { name: "A", total: 100 },
+      { name: "B", total: 200 },
+      { name: "C", total: 50 },
+      { name: "D", total: 75 },
+    ], 1000, "value");
+    expect(compared.answer).toContain("1. B — 20.0%");
+    expect(compared.answer).toContain("2. A — 10.0%");
+    expect(compared.answer).toContain("3. D — 7.5%");
+    expect(compared.answer).toContain("4. C — 5.0%");
+    expect(compared.answer).not.toContain("1000");
+    expect(allRequiredMarketBlocksHaveData(compared.blocks)).toBe(true);
+
+    const partial = formatFourNamedWineShares([
+      { name: "A", total: 100 },
+      { name: "B", total: 0 },
+      { name: "C", total: NaN },
+      { name: "D", total: 50 },
+    ], 1000, "volume");
+    expect(partial.answer).toContain("NÃO ENCONTRADO NA BASE para: B, C");
+    expect(partial.answer).toContain("não será cobrada");
+    expect(allRequiredMarketBlocksHaveData(partial.blocks)).toBe(false);
+  });
+
+  it("treats Brasil as the destination of Bordeaux imports, not a conflicting origin", () => {
+    for (const question of [
+      "qual e o ranking do Château La Dominique nos vinhos de bordeaux importando no brasil?",
+      "qual é o ranking do Château La Dominique nos vinhos de bordeaux importado no brasil em 2025?",
+      "ranking dos 100 bordeaux mais importado ao brasil em 2025",
+    ]) {
+      const raw = inferBrasilImportsWineRegionRankingIntent(question);
+      expect(raw?.action).toBe("ranking");
+      expect(raw?.filters).toContainEqual({ dim: "pais_origem", val: "FRANÇA" });
+      expect(raw?.filters).toContainEqual({ dim: "regiao", val: "BORDEAUX" });
+    }
+    expect(inferBrasilImportsPositionEntity(
+      "qual é o ranking do Château La Dominique nos vinhos de bordeaux importado no brasil em 2025?",
+    )).toBe("Château La Dominique");
+    const positionQuestion = "qual é o ranking do Château La Dominique nos vinhos de bordeaux importado no brasil em 2025?";
+    const positionRaw = inferBrasilImportsWineRegionRankingIntent(positionQuestion)!;
+    const positionConstraints = captureBrasilImportsExplicitIntentConstraints(positionQuestion, positionRaw);
+    const positionValidated = validateMarketQueryIntent(
+      enforceBrasilImportsExplicitIntentConstraints(positionRaw, positionConstraints).intent,
+      "market_brasil_imports",
+    );
+    expect(positionValidated).toMatchObject({
+      status: "ready",
+      intent: { ano: 2025, dimension: "rotulo",
+        filters: [{ dim: "pais_origem", val: "FRANÇA" },
+          { dim: "regiao", val: "BORDEAUX" }, { dim: "descricao_ncm", val: "VINHOS" }] },
+    });
+    expect(inferBrasilImportsWineRegionRankingIntent(
+      "produtores de Bordeaux de origem italiana",
+    )?.action).toBe("clarify");
+    expect(inferBrasilImportsOversizedBordeauxRanking(
+      "ranking dos 100 bordeaux mais importado ao brasil em 2025",
+    )).toContain("Top 50");
+  });
+
+  it("understands a pending plan's 2024 / 2025 / 2026 edit as all three years", () => {
+    const previous: ValidatedRankingIntent = {
+      action: "ranking", dimension: "rotulo", filters: [{ dim: "pais_origem", val: "FRANÇA" }],
+      rank_by: "value", ano: 2024, top_n: 15,
+    };
+    const merged = mergeMarketQueryIntentWithPrevious(
+      { action: "ranking", dimension: "rotulo", filters: [], confidence: 1, ambiguities: [], unsupported_filters: [] },
+      previous, "periodo 2024 / 2025 / 2026", "market_brasil_imports",
+    );
+    expect(merged).toMatchObject({
+      ano: null, ano_inicio: 2024, ano_fim: 2026, comparison_years: [2024, 2025, 2026],
+      filters: [{ dim: "pais_origem", val: "FRANÇA" }],
+    });
+  });
+
+  it("keeps French wine labels with their volume as a label ranking, not a volume total", () => {
+    const question = "Quais os rotulos de vinhos franceses e volumes respectivos?";
+    expect(inferMarketAiAggregateMetricIntent(question, "market_brasil_imports")).toBeNull();
+    const raw = inferBrasilImportsFrenchWineLabelsByVolumeIntent(question);
+    expect(raw).toMatchObject({
+      dimension: "rotulo", rank_by: "volume",
+      filters: [{ dim: "pais_origem", val: "FRANCA" }, { dim: "descricao_ncm", val: "VINHOS" }],
+    });
+    expect(raw?.single_value).not.toBe(true);
+    expect(validateMarketQueryIntent(raw, "market_brasil_imports")).toMatchObject({
+      status: "ready", intent: { dimension: "rotulo", rank_by: "volume" },
+    });
+  });
+
+  it("keeps alternative producers separate and preserves the French wine scope", () => {
+    const question = "QUAIS OS ROTULOS E VOLUME de vinhos de produtor CHATEAU LA DOMINIQUE ou GRUPO FAYAT";
+    expect(inferMarketAiAggregateMetricIntent(question, "market_brasil_imports")).toBeNull();
+    const previous: ValidatedRankingIntent = {
+      action: "ranking", dimension: "rotulo",
+      filters: [
+        { dim: "pais_origem", val: "FRANCA" },
+        { dim: "descricao_ncm", val: "VINHOS" },
+        { dim: "distribuidor", val: "NO BRASIL" },
+      ],
+      rank_by: "volume", top_n: 15,
+    };
+    const raw = inferBrasilImportsProducerAlternativesIntent(question, previous);
+    expect(raw?.or_filters).toEqual([
+      { dim: "produtor", val: "CHATEAU LA DOMINIQUE" },
+      { dim: "produtor", val: "GRUPO FAYAT" },
+    ]);
+    const merged = mergeMarketQueryIntentWithPrevious(raw!, previous, question, "market_brasil_imports");
+    const constraints = captureBrasilImportsExplicitIntentConstraints(question, raw!, previous);
+    const enforced = enforceBrasilImportsExplicitIntentConstraints(merged, constraints);
+    const validation = validateMarketQueryIntent(enforced.intent, "market_brasil_imports");
+    expect(validation.status).toBe("ready");
+    if (validation.status !== "ready") return;
+    expect(validation.intent.filters).toEqual([
+      { dim: "pais_origem", val: "FRANCA" },
+      { dim: "descricao_ncm", val: "VINHOS" },
+    ]);
+    expect(validation.intent.or_filters).toEqual(raw?.or_filters);
+    expect(buildValidatedToolArgsForEachDimension(validation.intent, "market_brasil_imports"))
+      .toMatchObject([
+        { dimension: "rotulo", rank_by: "volume",
+          filters: [{ dim: "pais_origem", val: "FRANCA" }, { dim: "descricao_ncm", val: "VINHOS" },
+            { dim: "produtor", val: "CHATEAU LA DOMINIQUE" }] },
+        { dimension: "rotulo", rank_by: "volume",
+          filters: [{ dim: "pais_origem", val: "FRANCA" }, { dim: "descricao_ncm", val: "VINHOS" },
+            { dim: "produtor", val: "GRUPO FAYAT" }] },
+      ]);
+  });
+
+  it("clarifies an unnamed château's role instead of inventing distributor NO BRASIL", () => {
+    expect(inferBrasilImportsAmbiguousNamedLabelsIntent(
+      "Quais os rotulos do CHateau La Dominique (groupe Fayat) importados no Brasil?",
+    )).toMatchObject({ action: "clarify" });
+    expect(rejectBrasilImportsDestinationAsDistributor({
+      action: "ranking", dimension: "rotulo",
+      filters: [{ dim: "distribuidor", val: "NO BRASIL" }],
+    }, "Quais os rótulos do Château La Dominique importados no Brasil?"))
+      .toMatchObject({ action: "clarify" });
+    expect(rejectBrasilImportsDestinationAsDistributor({
+      action: "ranking", dimension: "rotulo",
+      filters: [{ dim: "distribuidor", val: "CASA FLORA" }],
+    }, "Quais os rótulos da Casa Flora importados no Brasil?"))
+      .toMatchObject({ action: "ranking" });
+  });
+
+  it("turns a refused confidential label volume into a same-scope percentage share", () => {
+    const previous: ValidatedRankingIntent = {
+      action: "ranking", dimension: "produtor", rank_by: "volume", top_n: 15,
+      filters: [{ dim: "pais_origem", val: "FRANCA" }, { dim: "descricao_ncm", val: "VINHOS" }],
+    };
+    const question = "Qual a participação em % de Château La dominique";
+    const history = [
+      { role: "user" as const, content: "Qual o volume importador da França do rotulo Château La DOminique" },
+      { role: "assistant" as const, content: "Totais absolutos, valores e volumes por empresas, marcas, rótulos, produtores ou distribuidores são confidenciais nesta base. Posso mostrar participação percentual." },
+    ];
+    const raw = inferBrasilImportsLabelShareAfterAbsoluteRefusal(question, history, previous);
+    expect(raw).toMatchObject({
+      action: "ranking", dimension: "rotulo", rank_by: "volume",
+      single_value: true, direct_answer: "share",
+      filters: [
+        { dim: "pais_origem", val: "FRANÇA" },
+        { dim: "descricao_ncm", val: "VINHOS" },
+        { dim: "rotulo", val: "CHATEAU LA DOMINIQUE" },
+      ],
+    });
+    const merged = mergeMarketQueryIntentWithPrevious(raw!, previous, question, "market_brasil_imports");
+    expect(validateMarketQueryIntent(merged, "market_brasil_imports")).toMatchObject({
+      status: "ready",
+      intent: { dimension: "rotulo", rank_by: "volume", single_value: true, direct_answer: "share" },
+    });
+    expect(inferBrasilImportsLabelShareAfterAbsoluteRefusal(
+      "Qual a participação em % de outro rótulo", history, previous,
+    )).toBeNull();
+    expect(inferBrasilImportsLabelShareAfterAbsoluteRefusal(question, history, {
+      ...previous,
+      filters: [{ dim: "pais_origem", val: "ITALIA" }, { dim: "descricao_ncm", val: "VINHOS" }],
+    })?.filters).toContainEqual({ dim: "pais_origem", val: "FRANÇA" });
+    expect(inferBrasilImportsLabelShareAfterAbsoluteRefusal(question, [
+      ...history,
+      { role: "user", content: question },
+      { role: "assistant", content: "Essa busca mistura o nome procurado com o tipo de informação solicitado." },
+    ], previous)).toMatchObject({
+      dimension: "rotulo", rank_by: "volume", direct_answer: "share",
+    });
+  });
+
+  const priceSegmentationQuestion =
+    "Por favor, mostre o Segmentação de Preço para a categoria Vinhos considerando Preço médio US$/C9L no período: Últimos 12 meses.";
+
+  it("keeps a 12-month VINHOS price segmentation ranked by imported FOB value", () => {
+    expect(inferMarketAiAggregateMetricIntent(priceSegmentationQuestion, "market_brasil_imports")).toBeNull();
+    const raw = inferBrasilImportsPriceSegmentationIntent(priceSegmentationQuestion);
+    expect(raw).toMatchObject({
+      action: "ranking",
+      dimension: "segmento",
+      dimensions: ["segmento"],
+      filters: [{ dim: "descricao_ncm", val: "VINHOS" }],
+      rank_by: "value",
+      rank_metrics: ["value"],
+      rolling_months: 12,
+      clear_filters: true,
+    });
+    expect(raw?.single_value).not.toBe(true);
+    const merged = mergeMarketQueryIntentWithPrevious(raw!, null, priceSegmentationQuestion, "market_brasil_imports");
+    const constraints = captureBrasilImportsExplicitIntentConstraints(priceSegmentationQuestion, raw!);
+    const enforced = enforceBrasilImportsExplicitIntentConstraints(merged, constraints);
+    const validation = validateMarketQueryIntent(enforced.intent, "market_brasil_imports");
+    expect(validation.status).toBe("ready");
+    if (validation.status !== "ready") return;
+    expect(validation.intent).toMatchObject({
+      dimension: "segmento",
+      filters: [{ dim: "descricao_ncm", val: "VINHOS" }],
+      rank_by: "value",
+      rolling_months: 12,
+    });
+    expect(validation.intent.single_value).not.toBe(true);
+    expect(buildValidatedToolArgsForEachDimension(validation.intent, "market_brasil_imports")).toMatchObject([
+      { dimension: "segmento", rank_by: "value", rolling_months: 12,
+        filters: [{ dim: "descricao_ncm", val: "VINHOS" }] },
+    ]);
+    const confirmation = formatMarketIntentConfirmation(validation.intent, "pt-BR").answer;
+    expect(confirmation).toContain("- Dimensões: segmento");
+    expect(confirmation).toContain("- Métricas: valor FOB; preço médio US$/C9L");
+    expect(confirmation).toContain("12 meses mais recentes");
+    expect(confirmation).not.toContain("volume C9L");
+  });
+
+  it("does not carry an earlier mistaken volume total into a repeated segmentation question", () => {
+    const previous: ValidatedRankingIntent = {
+      action: "ranking", dimension: "descricao_ncm",
+      filters: [{ dim: "descricao_ncm", val: "VINHOS" }],
+      rank_by: "volume", rank_metrics: ["volume"], metric: "volume",
+      single_value: true, rolling_months: 12, top_n: 1,
+    };
+    const raw = inferBrasilImportsPriceSegmentationIntent(priceSegmentationQuestion, previous);
+    const merged = mergeMarketQueryIntentWithPrevious(raw!, previous, priceSegmentationQuestion, "market_brasil_imports");
+    const validation = validateMarketQueryIntent(merged, "market_brasil_imports");
+    expect(validation).toMatchObject({
+      status: "ready",
+      intent: {
+        dimension: "segmento", rank_by: "value", rank_metrics: ["value"],
+        filters: [{ dim: "descricao_ncm", val: "VINHOS" }], rolling_months: 12,
+      },
+    });
+    if (validation.status === "ready") {
+      expect(validation.intent.single_value).not.toBe(true);
+      expect(validation.intent.metric).not.toBe("volume");
+    }
+    expect(inferBrasilImportsPriceSegmentationIntent(
+      "Segmentação de preço dos vinhos do Chile nos últimos 12 meses",
+    )).toBeNull();
+  });
+
   it.each([
     ["Qual foi o valor e o volume de espumantes?", "ESPUMANTES"],
     ["Qual foi o volume e o valor da importação do Brasil em 2025?", undefined],
@@ -3858,6 +4167,44 @@ describe("validateMarketQueryIntent", () => {
       dimension: "rotulo",
       filters: [{ dim: "tipo", val: "TINTO" }],
     });
+  });
+
+  it.each([
+    ["Quais os principais destinos?", "pais_destino", "value", null],
+    ["Quais os principais destinos das exportações brasileiras?", "pais_destino", "value", null],
+    ["Ranking de países de destino em 2025", "pais_destino", "value", 2025],
+    ["Top 10 tipos de vinho por volume", "tipo", "volume", null],
+    ["Quais os principais estados de origem?", "estado", "value", null],
+    ["Quais os principais segmentos de preço?", "segmento", "value", null],
+  ] as const)("routes a simple Brasil Exportação question to data: %s", (question, dimension, metric, year) => {
+    const raw = inferBrasilExportPublicRankingIntent(question);
+    expect(raw).toMatchObject({
+      action: "ranking", dimension, rank_by: metric, ano: year,
+      filters: [], confidence: 1,
+    });
+    const validated = validateMarketQueryIntent(raw, "EXP_BRASIL");
+    expect(validated.status).toBe("ready");
+    if (validated.status === "ready") {
+      expect(validated.intent.dimension).toBe(dimension);
+      expect(validated.intent.ano ?? null).toBe(year);
+      expect(buildValidatedToolArgs(validated.intent, "EXP_BRASIL").dimension).toBe(dimension);
+    }
+  });
+
+  it("preserves a validated scope on a short Brasil Exportação follow-up", () => {
+    const previous: ValidatedRankingIntent = {
+      action: "ranking", dimension: "tipo",
+      filters: [{ dim: "tipo", val: "ESPUMANTES" }],
+      rank_by: "value", ano: 2025, top_n: 15,
+    };
+    const question = "E os principais destinos?";
+    const inferred = inferBrasilExportPublicRankingIntent(question, previous);
+    const merged = mergeMarketQueryIntentWithPrevious(inferred!, previous, question, "EXP_BRASIL");
+    expect(validateMarketQueryIntent(merged, "EXP_BRASIL")).toMatchObject({
+      status: "ready",
+      intent: { dimension: "pais_destino", filters: [{ dim: "tipo", val: "ESPUMANTES" }], ano: 2025 },
+    });
+    expect(inferBrasilExportPublicRankingIntent("Quais os destinos de espumantes?")).toBeNull();
   });
 
   it("keeps all filters for a dedicated export table", () => {

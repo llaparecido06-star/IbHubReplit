@@ -86,8 +86,38 @@ export interface MarketAiPaidTurnReceipt {
 export function isNonChargeableMarketAiAnswer(answer: string): boolean {
   const normalized = answer.trim();
   if (!normalized) return true;
-  return /NÃO ENCONTRADO NA BASE|Não há registros disponíveis para esta dimensão|sem dados globais para os filtros selecionados|CONSULTA NÃO DISPONÍVEL|FALHA NA CONSULTA|INCONSISTÊNCIA TÉCNICA|Não consegui gerar uma resposta|Não consegui validar essa resposta|Não consigo divulgar volumes ou valores absolutos/i
-    .test(normalized);
+  if (/NÃO ENCONTRADO NA BASE|Não há registros disponíveis para esta dimensão|sem dados globais para os filtros selecionados|CONSULTA NÃO DISPONÍVEL|FALHA NA CONSULTA|INCONSISTÊNCIA TÉCNICA|Não consegui gerar uma resposta|Não consegui validar essa resposta|Não consigo divulgar volumes ou valores absolutos/i
+    .test(normalized)) return true;
+
+  // Retrieved documents can be relevant to the topic without containing the
+  // requested fact. A standalone "not found in the documents" answer is not
+  // a successful paid answer, even when the retrieval returned other chunks.
+  // Keep this narrow: a partial answer with actual findings is still billable.
+  const plain = normalized.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (/\b(?:mas|porem|contudo|entretanto|no entanto|however|but)\b/.test(plain)) return false;
+  return /^(?:desculpe[,!.]?\s*)?(?:(?:nao\s+(?:encontrei|localizei|ha|existem)\s+(?:informacoes?|dados|registros?)\b)|(?:i\s+(?:couldn't|could not|didn't|did not)\s+find\s+(?:information|data|records)\b)|(?:there\s+(?:is|are)\s+no\s+(?:information|data|records)\b))[^.!?\n]*[.!?]?\s*$/i
+    .test(plain);
+}
+
+/**
+ * Retrieval is not a finding: a document answer consisting only of
+ * "not found" plus another absence statement or an offer to help is free.
+ * Every clause must qualify, so partial answers with actual findings remain paid.
+ */
+export function isIdeal360AbsenceOnlyAnswer(answer: string): boolean {
+  const plain = answer.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  if (!plain) return true;
+  const clauses = plain.split(/[.!?\n]+\s*|\s*[,;]?\s+\b(?:mas|porem|contudo|entretanto|however|but)\b\s+/)
+    .map(clause => clause.trim().replace(/^[,;:\s]+|[,;:\s]+$/g, ""))
+    .filter(Boolean);
+  let foundAbsence = false;
+  for (const clause of clauses) {
+    const absence = /\b(?:nao\s+(?:encontrei|localizei|achei|ha|existem|constam|fornece|fornecem|contem|inclui|incluem|apresenta|apresentam)\b|sem\s+(?:informacoes?|dados|registros?|lista|identificacao)\b|(?:nenhum|nenhuma)\s+(?:informacao|dado|registro|lista)\b|(?:could(?:n'?t| not)|did(?:n'?t| not))\s+find\b|there\s+(?:is|are)\s+no\s+(?:information|data|records)\b)/.test(clause);
+    const offer = /^(?:se\s+.*\b(?:posso|podemos|pode|avise|informe)\b|para\s+(?:obter|consultar|saber)\b.*\b(?:avise|informe|pergunte|posso|podemos)\b|(?:posso|podemos)\s+(?:ajudar|consultar|buscar)\b|if\s+.*\b(?:can|could)\s+help\b)/.test(clause);
+    if (!absence && !offer) return false;
+    if (absence) foundAbsence = true;
+  }
+  return foundAbsence;
 }
 
 export function buildMarketAiPaidTurnReceipt(input: {
@@ -105,7 +135,8 @@ export function buildMarketAiPaidTurnReceipt(input: {
 }): MarketAiPaidTurnReceipt {
   const reasons = new Set(input.extraReasons ?? []);
   const preOk = input.preQueryOk;
-  const usableAnswer = !isNonChargeableMarketAiAnswer(input.answer);
+  const usableAnswer = !isNonChargeableMarketAiAnswer(input.answer)
+    && !(input.plan.mode === "ideal360" && isIdeal360AbsenceOnlyAnswer(input.answer));
   const postOk = input.postQueryOk
     && input.usedTools
     && input.toolReturnedData

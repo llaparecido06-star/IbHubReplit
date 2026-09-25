@@ -62,6 +62,8 @@
 - [Totais absolutos da IA de Mercado](market-ai-absolute-totals.md) — valores e volumes devem ser somas diretas da fonte, nunca reconstruções por médias ou shares.
 - [Renovação mensal de créditos IA](market-ai-free-credit-renewal.md) — rollover gratuito precisa ser condicional e atômico antes do consumo para não restaurar crédito gasto em chats simultâneos.
 - [Rótulos de métrica nos rankings IA](market-ai-ranking-metric-labels.md) — todo share deve explicitar FOB/faturamento ou C9L/volume; follow-up de métrica preserva o recorte validado.
+- [Preço médio não é volume](market-ai-price-unit-not-volume.md) — US$/C9L usa C9L como denominador; segmentação de preço deve ranquear faixas por valor FOB, não virar total de volume.
+- [Rótulos, produtores e destino no Brasil](market-ai-named-label-followups.md) — “no Brasil” é destino, não distribuidor; produtores ligados por “ou” são alternativas; participação pode seguir recusa de volume absoluto.
 - [Ciclo de vida de conexões](connection-lifecycle-monotonicity.md) — solicitações repetidas nunca podem rebaixar uma conexão já aceita para pendente.
 - [Paridade de políticas multilíngues](multilingual-policy-parity.md) — valide equivalência semântica entre idiomas e plataformas; adicionar chaves não corrige traduções antigas ou resumidas.
 - [Idioma das notificações](notification-recipient-language.md) — push e central interna sempre usam o idioma persistido do destinatário; conteúdo escrito por usuários não é traduzido.
@@ -90,6 +92,7 @@
 - [Confirmação adaptativa da IA de Mercado](market-ai-adaptive-confirmation.md) — consultas complexas congelam intenção validada e pedem confirmação gratuita antes de consultar ou cobrar.
 - [Análises compostas da IA de Mercado](market-ai-composite-analysis.md) — cada bloco usa escopo próprio; cobrança exige completude estrutural de período, métrica e entidade.
 - [Commit atômico de pesquisa paga](market-ai-atomic-paid-turn.md) — débito, log de uso e mensagens da IA de Mercado devem confirmar ou falhar juntos.
+- [Cobrança de resposta documental sem dados](market-ai-document-no-data-billing.md) — recuperação de trechos relacionados não prova que o dado pedido existe; resposta só de ausência é gratuita.
 - [Identidade do plano executado](market-ai-executed-plan-identity.md) — restrições explícitas, execução, recibos, sugestões e persistência devem compartilhar um único plano materializado.
 - [Versionamento de RPCs pagas](market-ai-rpc-contract-rollout.md) — preserve o retorno publicado; adicione uma nova versão estruturada e faça rollout DB-first com fallback só para função ausente.
 - [Substituição de apresentações](presentation-replacement-access.md) — preserve liberações graduais pela posição do slide e troque o manifesto em uma única transação.

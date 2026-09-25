@@ -3,6 +3,7 @@ import {
   buildMarketAiPaidTurnReceipt,
   createMarketAiExecutionPlan,
   isNonChargeableMarketAiAnswer,
+  isIdeal360AbsenceOnlyAnswer,
 } from "../lib/marketAiPaidTurn.js";
 
 describe("Market AI validated paid turns", () => {
@@ -129,5 +130,81 @@ describe("Market AI validated paid turns", () => {
     expect(isNonChargeableMarketAiAnswer("ℹ️ NÃO ENCONTRADO NA BASE.")).toBe(true);
     expect(isNonChargeableMarketAiAnswer("Não consegui gerar uma resposta para essa pergunta.")).toBe(true);
     expect(isNonChargeableMarketAiAnswer("1. FRANÇA — 18,2%")).toBe(false);
+  });
+
+  const idealPlan = createMarketAiExecutionPlan({
+    tableName: "_ideal360",
+    mode: "ideal360",
+    question: "Qual o volume de produção e faturamento da vinícola Salton?",
+    filtros: { pais: "Brasil", direcao: "ideal360" },
+    execution: { required_blocks: ["knowledge_answer"], tool_args: [{ tool: "knowledge_context", match_count: 20 }] },
+  });
+
+  it.each([
+    "Não encontrei informações sobre o volume de produção e faturamento da vinícola Salton nos documentos disponíveis.",
+    "Não há dados sobre o faturamento dessa vinícola nos materiais disponíveis.",
+    "Não localizei registros de produção da empresa nos documentos.",
+    "I couldn't find information about the winery's production in the available documents.",
+  ])("does not charge an Ideal 360° answer that only says information is absent: %s", answer => {
+    const receipt = buildMarketAiPaidTurnReceipt({
+      plan: idealPlan,
+      answer,
+      usedTools: true,
+      toolReturnedData: true,
+      preQueryOk: true,
+      postQueryOk: true,
+      executedBlocks: ["knowledge_answer"],
+    });
+    expect(receipt).toMatchObject({
+      charged: false,
+      post_ok: false,
+      reasons: ["non_chargeable_answer"],
+    });
+  });
+
+  it.each([
+    "No contexto apresentado, não encontrei informações específicas sobre os principais produtores brasileiros de vinhos. A base de dados disponível não fornece uma lista ou identificação dos produtores. Se você precisar de detalhes sobre distribuidoras ou importadores, posso ajudar com essa informação.",
+    "Não encontrei informações sobre os principais fabricantes brasileiros de vinhos nos documentos disponíveis. Eles não fornecem uma lista ou identificação específica dos fabricantes. Para obter dados sobre importadores ou distribuidores, por favor, avise-me.",
+    "Não encontrei uma lista de produtores, mas posso ajudar a buscar importadores.",
+  ])("does not charge a multi-sentence Ideal 360° absence answer: %s", answer => {
+    expect(isIdeal360AbsenceOnlyAnswer(answer)).toBe(true);
+    const receipt = buildMarketAiPaidTurnReceipt({
+      plan: idealPlan, answer, usedTools: true, toolReturnedData: true,
+      preQueryOk: true, postQueryOk: true, executedBlocks: ["knowledge_answer"],
+    });
+    expect(receipt).toMatchObject({
+      charged: false, post_ok: false, reasons: ["non_chargeable_answer"],
+    });
+  });
+
+  it("still charges findings even when a document answer begins with an absence", () => {
+    for (const answer of [
+      "Não encontrei a lista completa de produtores. O relatório identifica três produtores brasileiros e seus perfis.",
+      "Não encontrei o volume, mas o documento informa o faturamento de R$ 250 milhões.",
+    ]) {
+      expect(isIdeal360AbsenceOnlyAnswer(answer)).toBe(false);
+      expect(buildMarketAiPaidTurnReceipt({
+        plan: idealPlan, answer, usedTools: true, toolReturnedData: true,
+        preQueryOk: true, postQueryOk: true, executedBlocks: ["knowledge_answer"],
+      }).charged).toBe(true);
+    }
+  });
+
+  it("still charges an Ideal 360° answer with findings, including a partial answer", () => {
+    for (const answer of [
+      "Os documentos indicam faturamento de R$ 9,8 bilhões no mercado brasileiro.",
+      "Não encontrei o volume de produção da vinícola, mas o documento informa faturamento de R$ 250 milhões.",
+    ]) {
+      const receipt = buildMarketAiPaidTurnReceipt({
+        plan: idealPlan,
+        answer,
+        usedTools: true,
+        toolReturnedData: true,
+        preQueryOk: true,
+        postQueryOk: true,
+        executedBlocks: ["knowledge_answer"],
+      });
+      expect(receipt.charged).toBe(true);
+    }
   });
 });

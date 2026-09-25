@@ -32,6 +32,7 @@ import {
   ideal360PartnerRecommendationUnavailableMsg,
   selectGroundedMarketAnswer,
   buildSystemPromptRetail,
+  explainRetailPriceSegment,
   buildGlobalSystemPrompt,
   buildDedicatedCountrySystemPrompt,
   removeImplicitDedicatedImportMarketOrigin,
@@ -1169,6 +1170,34 @@ describe("Brasil Exportação — foreign-origin mismatch", () => {
 // ── Mode 2: buildSystemPromptRetail (direcao="retail") ───────────────────────
 
 describe("Mode 2 — buildSystemPromptRetail (Brasil Retail)", () => {
+  it("explains Seg. C from the conversation without repeating the ranking", () => {
+    const answer = explainRetailPriceSegment("o que é seg c?", "pt");
+    expect(answer).toContain("R$25–R$34,99");
+    expect(answer).toContain("aquisição por garrafa");
+    expect(answer).toContain("não do preço final ao consumidor");
+    expect(answer).toContain("média ponderada");
+    expect(answer).toContain("quantidade de garrafas");
+    expect(answer).toContain("nenhum crédito foi descontado");
+    expect(answer).not.toContain("Ranking retail por segmentos");
+    expect(answer).not.toContain("38.8%");
+  });
+
+  it("explains segmentation generally and respects the chosen language", () => {
+    const generic = explainRetailPriceSegment("o que é segmentação de preço?", "pt");
+    expect(generic).toContain("A (≤R$18,99) a J (>R$300)");
+    expect(generic).toContain("não qualidade");
+    expect(explainRetailPriceSegment("what is price segmentation?", "en")).toContain("not quality");
+    expect(explainRetailPriceSegment("qué es el segmento C?", "es")).toContain("R$25–R$34,99");
+    expect(explainRetailPriceSegment("qu'est-ce que le segment C?", "fr")).toContain("aucun crédit");
+    expect(explainRetailPriceSegment("che cos'è il segmento C?", "it")).toContain("R$25–R$34,99");
+  });
+
+  it("does not divert a request for new segment price data into an explanation", () => {
+    expect(explainRetailPriceSegment("qual o preço médio do seg c?", "pt")).toBeNull();
+    expect(explainRetailPriceSegment("me mostre o ranking por segmento de preço", "pt")).toBeNull();
+    expect(explainRetailPriceSegment("o que é preço médio?", "pt")).toBeNull();
+  });
+
   it("embeds pt-BR instruction by default", () => {
     const prompt = buildSystemPromptRetail();
     expect(prompt).toContain(PT_MARKER);

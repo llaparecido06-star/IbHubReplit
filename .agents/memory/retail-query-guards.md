@@ -44,3 +44,9 @@ Normalizing `ITALIA` to `ITÁLIA`, or dropping “italianos” from the tool cal
 silently turns a valid country ranking into an empty or overly broad result.
 
 **How to apply:** Preserve explicit Retail constraints from the user's wording at server-side dispatch, including adjectival country names; normalize countries to the Retail source spelling; pass numeric bounds to the aggregate RPC; and apply the same exclusions/range logic in any fallback query. For a named brand's price, filter Retail products by brand and calculate the bottle-weighted average directly. Para rótulos/EANs, consolide repetições antes de ordenar; aceite “vinhos mais vendidos” como ranking por faturamento, use volume somente sob pedido explícito e nunca exponha valores absolutos.
+
+Perguntas sobre **o significado** de uma faixa ou letra de segmentação Retail são pedidos de definição, não de novos dados. Explique a faixa por garrafa, que o preço é aquisição pelo varejista (não preço final ao consumidor) e o sentido de preço médio, % valor e % vol sem repetir um ranking nem descontar crédito.
+
+**Why:** Uma pergunta “o que é Seg. C?” disparou outro ranking, com percentuais diferentes do recorte anterior. Reconsultar dados não define o termo e induz o usuário a crer que a letra representa outra métrica ou qualidade.
+
+**How to apply:** Separe perguntas conceituais de pedidos de novos preços ou participações antes de escolher ferramentas e cobrar. Responda no idioma do usuário, sem inventar valores para o recorte anterior.

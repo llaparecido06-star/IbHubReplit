@@ -1,0 +1,221 @@
+Histórico da sessão
+Tatiana Angelini - VInhos da França 🍷🇫🇷 · Quais os rotulos de vinhos franceses e volumes respectivos?
+✕
+Usuário
+Tatiana Angelini - VInhos da França 🍷🇫🇷
+E-mail
+tatiana.angelini@businessfrance.fr
+Plano ativo
+Gratuito
+Créditos gastos
+2
+Créditos restantes
+3 de 5
+Base
+Brasil
+Direção
+Importação
+Atualizada
+23/09/2026, 18:21
+Tatiana Angelini - VInhos da França 🍷🇫🇷 · 23/09/2026, 18:09
+Quais os rotulos de vinhos franceses e volumes respectivos?
+IA de Mercado · 23/09/2026, 18:09
+🔎 Entendimento validado: total de volume, com descricao_ncm = VINHOS.
+
+• Volume importado: 43M C9L
+
+• Preço médio ponderado: US$ 28,96/C9L
+
+Tatiana Angelini - VInhos da França 🍷🇫🇷 · 23/09/2026, 18:09
+Quais são os principais rótulos neste mesmo recorte?
+IA de Mercado · 23/09/2026, 18:09
+🔎 Entendimento validado: ranking de rótulos, com país de origem = FRANCA; categoria = VINHOS.
+
+## 1. rotulo
+
+rotulo — participação do volume (C9L):
+
+Denominador: total do volume (C9L) no recorte consultado.
+
+1. PISCINE — 5.2% do volume (C9L) | US$ 34.70/C9L
+
+2. CLAUDE VAL — 3.2% do volume (C9L) | US$ 29.40/C9L
+
+3. PREMIER RENDEZ VOUS — 2.1% do volume (C9L) | US$ 31.00/C9L
+
+4. ZE MAUDIT FRANCAIS — 1.6% do volume (C9L) | US$ 17.80/C9L
+
+5. TONELETCE — 1.6% do volume (C9L) | US$ 11.50/C9L
+
+6. LE GOURMANDIN — 1.5% do volume (C9L) | US$ 18.50/C9L
+
+7. MAISON LOUIS LATOUR — 0.9% do volume (C9L) | US$ 118.20/C9L
+
+8. EXCELLENCE — 0.9% do volume (C9L) | US$ 27.30/C9L
+
+9. DUFOULEUR PERE ET FILS — 0.9% do volume (C9L) | US$ 44.40/C9L
+
+10. JP CHENET — 0.8% do volume (C9L) | US$ 30.70/C9L
+
+11. CAZAUVIEILH — 0.8% do volume (C9L) | US$ 27.20/C9L
+
+12. SAISON DE LA VIGNE — 0.8% do volume (C9L) | US$ 18.70/C9L
+
+13. ORDINAL — 0.8% do volume (C9L) | US$ 18.70/C9L
+
+14. LES VIEILLES PIERRES — 0.7% do volume (C9L) | US$ 18.40/C9L
+
+15. LA CROIX DU CHENE — 0.7% do volume (C9L) | US$ 18.40/C9L
+
+Há mais rótulos disponíveis neste recorte. Se quiser, peça para ver mais.
+
+Tatiana Angelini - VInhos da França 🍷🇫🇷 · 23/09/2026, 18:09
+Quais são os principais produtores neste mesmo recorte?
+IA de Mercado · 23/09/2026, 18:09
+Confira sua pesquisa antes de consultar os dados
+
+- pais_origem: FRANCA
+
+- descricao_ncm: VINHOS
+
+- Período: período selecionado
+
+- Dimensões: produtor
+
+- Limite: Top 15
+
+- Métricas: participação no volume C9L (%); preço médio US$/C9L quando disponível
+
+Ainda não consultei os dados nem descontei créditos. Esse entendimento está correto?
+
+Tatiana Angelini - VInhos da França 🍷🇫🇷 · 23/09/2026, 18:10
+Quais são os principais produtores neste mesmo recorte?
+IA de Mercado · 23/09/2026, 18:10
+🔎 Entendimento validado: ranking de produtores, com país de origem = FRANCA; categoria = VINHOS.
+
+## 1. produtor
+
+produtor — participação do volume (C9L):
+
+Denominador: total do volume (C9L) no recorte consultado.
+
+1. DOMAINE DU PERE GUILLOT — 8.7% do volume (C9L) | US$ 22.30/C9L
+
+2. LES GRANDS CHAIS DE FRANCE — 6.7% do volume (C9L) | US$ 38.10/C9L
+
+3. VINOVALIE — 5.6% do volume (C9L) | US$ 34.90/C9L
+
+4. LGI WINES — 4.9% do volume (C9L) | US$ 31.90/C9L
+
+5. LES DOMAINES PAUL MAS — 3.9% do volume (C9L) | US$ 31.50/C9L
+
+6. CASTEL FRERES — 3.2% do volume (C9L) | US$ 33.80/C9L
+
+7. SEIGNOURET FRERES — 2.5% do volume (C9L) | US$ 27.20/C9L
+
+8. VIGNERONS PROPRIETES — 2.0% do volume (C9L) | US$ 19.80/C9L
+
+9. BOUTINOT — 1.6% do volume (C9L) | US$ 19.00/C9L
+
+10. CORDIER — 1.5% do volume (C9L) | US$ 19.40/C9L
+
+11. LE GOURMANDIN — 1.5% do volume (C9L) | US$ 18.50/C9L
+
+12. VINS BREBAN — 1.2% do volume (C9L) | US$ 43.60/C9L
+
+13. MAISON GINESTET — 1.2% do volume (C9L) | US$ 34.30/C9L
+
+14. MAISON JOHANES BOUBBE — 1.2% do volume (C9L) | US$ 31.20/C9L
+
+15. VIGNOBLES & COMPAGNIE — 1.1% do volume (C9L) | US$ 26.80/C9L
+
+Tatiana Angelini - VInhos da França 🍷🇫🇷 · 23/09/2026, 18:11
+Quais os rotulos do CHateau La Dominique (groupe Fayat) importados no Brasil?
+IA de Mercado · 23/09/2026, 18:11
+Confira sua pesquisa antes de consultar os dados
+
+- pais_origem: FRANCA
+
+- descricao_ncm: VINHOS
+
+- distribuidor: NO BRASIL
+
+- Período: período selecionado
+
+- Dimensões: rotulo
+
+- Limite: Top 15
+
+- Métricas: participação no volume C9L (%); preço médio US$/C9L quando disponível
+
+Ainda não consultei os dados nem descontei créditos. Esse entendimento está correto?
+
+Tatiana Angelini - VInhos da França 🍷🇫🇷 · 23/09/2026, 18:11
+Quais os rotulos do CHateau La Dominique (groupe Fayat) importador no Brasil?
+IA de Mercado · 23/09/2026, 18:11
+🔎 Entendimento validado: ranking de rótulos, com país de origem = FRANCA; categoria = VINHOS; distribuidores = NO BRASIL.
+
+## 1. rotulo
+
+Distribuidor consultado: NO BRASIL
+
+ℹ️ NÃO ENCONTRADO NA BASE. Não há registros para o recorte solicitado; nenhum número ou nome foi estimado e nenhum crédito será descontado por esta tentativa. Você quer que eu procure opções semelhantes que realmente existam nesta base ou prefere reformular a pergunta?
+
+Tatiana Angelini - VInhos da França 🍷🇫🇷 · 23/09/2026, 18:13
+QUAIS OS ROTULOS E VOLUME de vinhos de produtor CHATEAU LA DOMINIQUE ou GRUPO FAYAT
+IA de Mercado · 23/09/2026, 18:13
+Confira sua pesquisa antes de consultar os dados
+
+- pais_origem: FRANCA
+
+- descricao_ncm: VINHOS
+
+- produtor: produtor CHATEAU LA DOMINIQUE ou GRUPO FAYAT
+
+- Período: período selecionado
+
+- Dimensões: rotulo
+
+- Limite: Top 15
+
+- Métricas: participação no volume C9L (%); preço médio US$/C9L quando disponível
+
+Ainda não consultei os dados nem descontei créditos. Esse entendimento está correto?
+
+Tatiana Angelini - VInhos da França 🍷🇫🇷 · 23/09/2026, 18:13
+QUAIS OS ROTULOS E VOLUME de vinhos de produtor CHATEAU LA DOMINIQUE ou GRUPO FAYAT
+IA de Mercado · 23/09/2026, 18:13
+🔎 Entendimento validado: ranking de rótulos, com país de origem = FRANCA; categoria = VINHOS; produtores = produtor CHATEAU LA DOMINIQUE ou GRUPO FAYAT.
+
+## 1. rotulo
+
+ℹ️ NÃO ENCONTRADO NA BASE. Não há registros para o recorte solicitado; nenhum número ou nome foi estimado e nenhum crédito será descontado por esta tentativa. Você quer que eu procure opções semelhantes que realmente existam nesta base ou prefere reformular a pergunta?
+
+Tatiana Angelini - VInhos da França 🍷🇫🇷 · 23/09/2026, 18:19
+Qual o volume importado da França do rotulo Château La DOminique
+IA de Mercado · 23/09/2026, 18:19
+Confira sua pesquisa antes de consultar os dados
+
+- pais_origem: FRANÇA
+
+- rotulo: CHATEAU LA DOMINIQUE
+
+- Período: período selecionado
+
+- Dimensões: pais_origem
+
+- Métricas: volume C9L; preço médio US$/C9L quando disponível
+
+Ainda não consultei os dados nem descontei créditos. Esse entendimento está correto?
+
+Tatiana Angelini - VInhos da França 🍷🇫🇷 · 23/09/2026, 18:20
+Qual o volume importador da França do rotulo Château La DOminique
+IA de Mercado · 23/09/2026, 18:20
+🔎 Entendimento validado: total de volume, com país de origem = FRANÇA; rotulo = CHATEAU LA DOMINIQUE.
+
+⚠️ CONSULTA NÃO DISPONÍVEL. Totais absolutos, valores e volumes por empresas, marcas, rótulos, produtores ou distribuidores são confidenciais nesta base. Posso mostrar participação percentual ou uma dimensão de mercado permitida.
+
+Tatiana Angelini - VInhos da França 🍷🇫🇷 · 23/09/2026, 18:21
+Qual a participação em % de Château La dominique
+IA de Mercado · 23/09/2026, 18:21
+Essa busca mistura o nome procurado com o tipo de informação solicitado. Posso procurar outra informação sobre esse nome?

@@ -7,6 +7,7 @@ import {
   containsAbsoluteNumbers,
   formatCompactAbsolute,
   formatGenericResult,
+  formatBrasilImportsPriceSegmentationRows,
   formatDirectFirstMatchResult,
   formatFocusedAggregatePeriod,
   formatBrasilImportsScopeFilter,
@@ -39,6 +40,17 @@ import {
 } from "../routes/marketAi.js";
 
 describe("Market AI Stage 2 semantic output guards", () => {
+  it("shows price segments by imported FOB value, with weighted price as supporting data", () => {
+    const result = formatBrasilImportsPriceSegmentationRows([
+      { entity: "SEG A", fob_usd: 1234567.89, share_pct: 62.5, avg_price_c9l: 29.79 },
+      { entity: "SEG B", fob_usd: 740740.73, share_pct: 37.5, avg_price_c9l: null },
+    ]);
+    expect(result).toContain("Segmentação de preço por valor importado (FOB)");
+    expect(result).toContain("SEG A — valor FOB importado: US$ 1.234.567,89 | 62,5% do valor FOB importado | preço médio: US$ 29,79/C9L");
+    expect(result).toContain("SEG B — valor FOB importado: US$ 740.740,73 | 37,5% do valor FOB importado");
+    expect(result).not.toContain("volume importado");
+  });
+
   it.each([
     '{"tool_calls":[{"function":{"name":"get_market_data"}}]}',
     "```sql\nselect * from market_ai_paid_turns;\n```",

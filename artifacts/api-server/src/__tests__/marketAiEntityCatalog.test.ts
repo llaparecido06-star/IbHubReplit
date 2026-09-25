@@ -101,6 +101,24 @@ describe("Brasil Importação entity catalog", () => {
     });
   });
 
+  it("does not turn a single catalog producer into an AND restriction on two explicit alternatives", () => {
+    const resolution = resolveBrasilImportsQuestionAgainstCatalog(
+      "Quais os rótulos do produtor CONCHA Y TORO ou GRUPO FAYAT?",
+      [...terms, { dimension: "rotulo", display_value: "CONCHA Y TORO", normalized_value: "concha y toro" }],
+    );
+    const intent = applyConfirmedBrasilImportsQuestionMatches({
+      action: "ranking",
+      dimension: "rotulo",
+      filters: [{ dim: "pais_origem", val: "CHILE" }],
+      or_filters: [
+        { dim: "produtor", val: "CONCHA Y TORO" },
+        { dim: "produtor", val: "GRUPO FAYAT" },
+      ],
+    }, resolution);
+    expect(intent.filters).toEqual([{ dim: "pais_origem", val: "CHILE" }]);
+    expect(intent.or_filters).toHaveLength(2);
+  });
+
   it("finds confirmed aliases in the question before model interpretation", () => {
     const resolution = resolveBrasilImportsQuestionAgainstCatalog(
       "Evolução dos DOCs da Itália do supermercado Zona Sul",
