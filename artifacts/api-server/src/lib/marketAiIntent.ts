@@ -4864,6 +4864,26 @@ export function normalizeStructuredPeriodFilters(raw: RawMarketQueryIntent): Raw
 }
 
 /**
+ * The interpreter can copy an arbitrary historical year into a new Brasil
+ * Importação turn. Only an explicit calendar/relative year request may supply
+ * a new year here; a validated previous period is inherited by the merge.
+ * Normalize structured filters first so a model-generated {dim:"ano"} cannot
+ * reintroduce the year after this check.
+ */
+export function discardUnrequestedModelYear(
+  raw: RawMarketQueryIntent,
+  question: string,
+): RawMarketQueryIntent {
+  const normalized = question.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const requestsYear = /\b20\d{2}\b/.test(normalized)
+    || /\b(?:ultim[oa]s?|proxim[oa]s?)\s+(?:(?:\d+|um|dois|tres|quatro|cinco|seis|sete|oito|nove|dez)\s+)?anos?\b/.test(normalized)
+    || /\b(?:\d+\s+anos?\s+atras|ano passado|ano atual|ano corrente|este ano|ano anterior|ano seguinte)\b/.test(normalized);
+  if (requestsYear) return raw;
+  const { ano: _ano, ano_inicio: _start, ano_fim: _end, comparison_years: _years, ...withoutYear } = raw;
+  return withoutYear;
+}
+
+/**
  * Preserves every independently requested Brasil Importação ranking under one
  * shared product scope. It covers deterministic wording that otherwise makes a
  * single-dimension parser choose NCM and silently lose brands/distributors.

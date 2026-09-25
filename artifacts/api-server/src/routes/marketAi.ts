@@ -113,6 +113,7 @@ import {
   requireProgressiveMarketIntentClarification,
   normalizeIntentDimensionForRpc,
   normalizeStructuredPeriodFilters,
+  discardUnrequestedModelYear,
   normalizeBrasilImportsFilter,
   normalizeMarketFilterForTable,
   normalizeMarketProductSelection,
@@ -10685,6 +10686,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           question,
         );
         let rawIntent: RawMarketQueryIntent;
+        let modelInterpretedIntent = false;
         // Keep a server-owned geography result available even when the
         // database-derived catalog has not been installed or is refreshing.
         // Known places such as Provence have an unambiguous physical column,
@@ -10799,6 +10801,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
                     : "",
                 ].filter(Boolean).join("\n\n"),
               );
+              modelInterpretedIntent = true;
             } catch (err) {
               logger.warn({ err, tableName }, "market-ai intent interpretation failed");
               rawIntent = looksLikeRankingQuestion(question)
@@ -10823,6 +10826,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           }
         }
         rawIntent = normalizeStructuredPeriodFilters(rawIntent);
+        if (tableName === "market_brasil_imports" && modelInterpretedIntent) {
+          rawIntent = discardUnrequestedModelYear(rawIntent, question);
+        }
         rawIntent = removeImplicitDedicatedImportMarketOrigin(rawIntent, question, tableName);
         if (tableName === "EXP_ARGENTINA") {
           rawIntent = enforceExportArgentinaTypeQuestionFilter(rawIntent, question);

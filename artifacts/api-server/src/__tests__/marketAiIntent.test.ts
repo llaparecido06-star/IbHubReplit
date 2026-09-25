@@ -50,6 +50,7 @@ import {
   inferBrasilImportsCountryOfOriginRankingIntent,
   inferBrasilImportsImporterRankingIntent,
   buildValidatedToolArgs,
+  discardUnrequestedModelYear,
   extractBrasilImportsDistributorNames,
   extractRequestedUsdPriceRange,
   formatIntentConfirmation,
@@ -77,10 +78,93 @@ import {
 } from "../lib/marketAiIntent.js";
 import {
   applyBrasilImportsDefaultEvolutionPeriod,
+  formatMarketIntentConfirmation,
   isGlobalEvolutionQuestion,
   materializeBrasilImportsTemporalExecutionIntent,
   preserveBrasilImportsFollowUpRankingMetrics,
 } from "../routes/marketAi.js";
+
+describe("Brasil Importação model-invented years", () => {
+  const ranking: RawMarketQueryIntent = {
+    action: "ranking",
+    dimension: "pais_origem",
+    filters: [{ dim: "descricao_ncm", val: "VINHOS" }],
+    rank_by: "value",
+    ano: 2022,
+    ano_inicio: 2022,
+    ano_fim: 2023,
+    comparison_years: [2022, 2023],
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+  };
+
+  it("does not put an unrequested 2022 in a new confirmation or query", () => {
+    const normalized = normalizeStructuredPeriodFilters({
+      ...ranking,
+      filters: [{ dim: "ano", val: "2022" }, ...ranking.filters!],
+    });
+    const guarded = discardUnrequestedModelYear(normalized, "Ranking dos países de origem de VINHOS por valor FOB");
+    const merged = mergeMarketQueryIntentWithPrevious(
+      guarded, null, "Ranking dos países de origem de VINHOS por valor FOB", "market_brasil_imports",
+    );
+    const validated = validateMarketQueryIntent(merged, "market_brasil_imports");
+    expect(validated.status).toBe("ready");
+    if (validated.status !== "ready") return;
+    expect(validated.intent.ano).toBeUndefined();
+    expect(validated.intent.ano_inicio).toBeUndefined();
+    expect(validated.intent.ano_fim).toBeUndefined();
+    expect(validated.intent.comparison_years).toBeUndefined();
+    expect(formatMarketIntentConfirmation(validated.intent, "pt-BR").answer).not.toContain("2022");
+    expect(buildValidatedToolArgs(validated.intent, "market_brasil_imports")).not.toMatchObject({ ano: 2022 });
+  });
+
+  it("inherits a previously validated year instead of a new model guess", () => {
+    const previous: ValidatedRankingIntent = {
+      action: "ranking", dimension: "pais_origem", filters: ranking.filters!,
+      rank_by: "value", ano: 2025, top_n: 15,
+    };
+    const question = "E por volume no mesmo recorte?";
+    const guarded = discardUnrequestedModelYear({ ...ranking, rank_by: "volume" }, question);
+    const merged = mergeMarketQueryIntentWithPrevious(guarded, previous, question, "market_brasil_imports");
+    expect(merged.ano).toBe(2025);
+    expect(merged.ano_inicio).toBeNull();
+    expect(merged.comparison_years).toBeUndefined();
+  });
+
+  it("keeps an earlier user-supplied year during progressive clarification", () => {
+    const guarded = discardUnrequestedModelYear(ranking, "Países de origem por FOB");
+    const merged = mergeProgressiveMarketIntent(
+      { action: "clarify", ano: 2025, filters: [], missing_fields: ["dimension"] },
+      guarded,
+    );
+    expect(merged.ano).toBe(2025);
+  });
+
+  it("preserves an explicit calendar year and an explicit period reset", () => {
+    const explicit = discardUnrequestedModelYear(ranking, "Ranking dos países em 2025");
+    expect(explicit.ano).toBe(2022);
+    const constraints = captureBrasilImportsExplicitIntentConstraints("Ranking dos países em 2025", explicit);
+    const corrected = enforceBrasilImportsExplicitIntentConstraints(explicit, constraints);
+    expect(corrected.intent.ano).toBe(2025);
+    const previous: ValidatedRankingIntent = {
+      action: "ranking", dimension: "pais_origem", filters: [], rank_by: "value", ano: 2025, top_n: 15,
+    };
+    const reset = mergeMarketQueryIntentWithPrevious(
+      discardUnrequestedModelYear({ ...ranking, clear_period: true }, "Sem restringir o período"),
+      previous, "Sem restringir o período", "market_brasil_imports",
+    );
+    expect(reset.ano).toBeNull();
+  });
+
+  it("leaves relative requests to their existing period policy", () => {
+    expect(discardUnrequestedModelYear(ranking, "Últimos 3 anos").ano_inicio).toBe(2022);
+    const question = "Evolução dos países de origem";
+    const guarded = discardUnrequestedModelYear(ranking, question);
+    const defaulted = applyBrasilImportsDefaultEvolutionPeriod(guarded, question);
+    expect(defaulted).toMatchObject({ ano: null, ano_inicio: 2024, ano_fim: 2026 });
+  });
+});
 
 describe("progressive market intent collection", () => {
   it("preserves collected scope while the next answer supplies one missing slot", () => {
