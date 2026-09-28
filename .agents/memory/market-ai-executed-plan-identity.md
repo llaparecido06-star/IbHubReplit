@@ -25,7 +25,7 @@ Edições de campo em um plano pendente devem ser mescladas ao plano completo an
 
 **Why:** Interpretar uma edição isolada primeiro fazia o sistema iniciar uma coleta progressiva vazia ou tratar filtros herdados válidos como invenções do modelo.
 
-**How to apply:** Ao receber uma correção depois de “Alterar pesquisa”, use o plano pendente como base, aplique somente adições/remoções explícitas, recalcule as restrições sobre o resultado e só então valide, confirme ou consulte.
+**How to apply:** Ao receber uma correção depois de “Alterar pesquisa”, use o plano pendente como base, aplique somente adições/remoções explícitas, recalcule as restrições sobre o resultado e só então valide, confirme ou consulte. Uma troca de país não é um novo recorte independente quando ainda há confirmação pendente: o mecanismo geral de detecção de novo assunto pode limpar ano, dimensão e filtros não mencionados. Separe a semântica de edição pendente da de nova consulta; diante de dois países contraditórios, esclareça gratuitamente em vez de escolher um.
 
 Categoria e geografia com o mesmo nome continuam sendo dimensões distintas. “Categoria Champagne” significa apenas NCM CHAMPANHA; região CHAMPAGNE só entra por menção geográfica explícita ou herança válida.
 

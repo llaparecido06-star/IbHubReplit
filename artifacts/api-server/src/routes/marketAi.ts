@@ -115,6 +115,8 @@ import {
   getMarketQueryFilterLimit,
   getSupportedIntentDimensions,
   mergeMarketQueryIntentWithPrevious,
+  revisePendingMarketIntent,
+  sameMarketIntentScope,
   mergeProgressiveMarketIntent,
   requireProgressiveMarketIntentClarification,
   normalizeIntentDimensionForRpc,
@@ -8332,6 +8334,25 @@ export function validateExecutedMarketBlocks(
     && allRequiredMarketBlocksHaveData(results);
 }
 
+/** A paid turn must execute the manifest committed by the validated plan. */
+export function matchesPlannedMarketExecution(
+  plannedExecution: unknown,
+  actualExecution: unknown,
+  executedBlocks: string[],
+  results: string[],
+): boolean {
+  const canonical = (execution: unknown) => createMarketAiExecutionPlan({
+    tableName: "scope-check",
+    mode: "standard",
+    question: "scope-check",
+    execution,
+  }).execution;
+  const actual = actualExecution as { required_blocks?: string[] } | null;
+  return Boolean(actual && Array.isArray(actual.required_blocks))
+    && JSON.stringify(canonical(plannedExecution)) === JSON.stringify(canonical(actualExecution))
+    && validateExecutedMarketBlocks(actual!.required_blocks!, executedBlocks, results);
+}
+
 export type MarketAnalysisType = "total" | "ranking" | "share" | "average_price" | "evolution";
 
 export function classifyMarketAnalysisType(
@@ -8645,8 +8666,8 @@ async function clearPendingProgressiveMarketIntent(
 export function getMarketIntentConfirmationAction(question: string): "confirm" | "revise" | "cancel" | null {
   const normalized = toSlug(question).replace(/[^a-z0-9]+/g, " ").replace(/\s+/g, " ").trim();
   if (/^(?:confirmar e consultar(?: 1 credito)?|confirmar y consultar(?: 1 credito)?|confirmar|sim consultar dados|si consultar datos|sim|si)$/.test(normalized)) return "confirm";
-  if (/^(?:alterar pesquisa|modificar investigacion|quero corrigir|corrigir|editar pesquisa)$/.test(normalized)) return "revise";
-  if (/^(?:cancelar|cancelar pesquisa|nao|no)$/.test(normalized)) return "cancel";
+  if (/^(?:alterar pesquisa|modificar investigacion|quero corrigir|corrigir|editar pesquisa|nao|no)$/.test(normalized)) return "revise";
+  if (/^(?:cancelar|cancelar pesquisa)$/.test(normalized)) return "cancel";
   return null;
 }
 
@@ -8796,14 +8817,26 @@ export function formatMarketIntentConfirmation(
   const confidentialRanking = dimensions.some(dimension =>
     ["produtor", "marca", "rotulo", "distribuidor", "importador"].includes(dimension)
   );
-  const filterLines = intent.filters.map(filter => `- ${filter.dim}: ${filter.val}`);
-  const period = intent.rolling_months
+  const filterLines = [
+    ...intent.filters.map(filter => `- ${filter.dim}: ${filter.val}`),
+    ...(intent.or_filters?.length
+      ? [`- ${intent.or_filters[0].dim} (alternativas): ${intent.or_filters.map(filter => filter.val).join(" ou ")}`]
+      : []),
+    ...(intent.country_scope_label ? [`- Região: ${intent.country_scope_label}`] : []),
+    ...(intent.preco_min_usd != null || intent.preco_max_usd != null
+      ? [`- Preço US$/C9L: ${intent.preco_min_usd ?? "sem mínimo"}–${intent.preco_max_usd ?? "sem máximo"}`]
+      : []),
+  ];
+  const basePeriod = intent.rolling_months
     ? `${intent.rolling_months} meses mais recentes e fechados`
     : intent.ano_inicio || intent.ano_fim
       ? `${intent.ano_inicio ?? intent.ano_fim}–${intent.ano_fim ?? intent.ano_inicio}`
       : intent.ano
         ? String(intent.ano)
         : "período selecionado";
+  const period = intent.mes != null && !intent.rolling_months
+    ? `${basePeriod}, mês ${intent.mes}${intent.mes_fim != null && intent.mes_fim !== intent.mes ? `–${intent.mes_fim}` : ""}`
+    : basePeriod;
   const metricLabels = metrics.map(metric =>
     metric === "volume"
       ? confidentialRanking ? "participação no volume C9L (%)" : "volume C9L"
@@ -11229,7 +11262,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           // A field-only edit belongs to the already complete pending plan.
           // Merge it before progressive clarification so "Continente: América
           // do Sul" updates the filter instead of starting an empty form.
-          rawIntent = mergeMarketQueryIntentWithPrevious(
+          rawIntent = revisePendingMarketIntent(
             rawIntent,
             pendingIntentForRevision,
             question,
@@ -11266,7 +11299,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         }
         rawMarketIntent = rawIntent;
 
-      const mergedIntent = mergeMarketQueryIntentWithPrevious(
+      const mergedIntent = pendingIntentForRevision
+        ? rawIntent
+        : mergeMarketQueryIntentWithPrevious(
         tableName === "market_brasil_imports"
           ? enforceBrasilImportsBottleSizeIntent(
             enforceBrasilImportsWineCategoryAndColorIntent(
@@ -11398,10 +11433,12 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         // request one. The product default is always Top 15; explicit limits
         // such as "Top 20 produtores" remain authoritative.
         if (mergedIntent.action === "ranking") {
-          mergedIntent.top_n = requestedRankingLimit(
-            question,
-            completeCountryAnalysisIntent ? completeCountryAnalysisIntent.top_n : 15,
-          );
+          mergedIntent.top_n = pendingIntentForRevision
+            ? requestedRankingLimit(question, mergedIntent.top_n)
+            : requestedRankingLimit(
+              question,
+              completeCountryAnalysisIntent ? completeCountryAnalysisIntent.top_n : 15,
+            );
         }
       }
       const validation = validateMarketQueryIntent(mergedIntent, tableName, userLang);
@@ -11486,6 +11523,11 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
               metricMode: inferPublicAggregateEvolutionMetric(question),
             })
             : null;
+          // Show the exact scope that will be stored, not a pre-materialization
+          // version that can differ in period or metric.
+          const displayedConfirmation = pendingTemporalPlan
+            ? formatMarketIntentConfirmation(pendingTemporalPlan.effectiveIntent, userLang)
+            : confirmation;
           const pendingPlan = createMarketAiExecutionPlan({
             tableName,
             mode: "standard",
@@ -11507,10 +11549,10 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             created_at: new Date().toISOString(),
             ...(pendingTemporalPlan ? { execution: pendingTemporalPlan.manifest } : {}),
           });
-          await saveMessages(finalSessionId, persistedQuestion, confirmation.answer);
+          await saveMessages(finalSessionId, persistedQuestion, displayedConfirmation.answer);
           res.json({
-            answer: confirmation.answer,
-            suggestions: confirmation.suggestions,
+            answer: displayedConfirmation.answer,
+            suggestions: displayedConfirmation.suggestions,
             session_id: finalSessionId,
             credits_remaining: credits.credits_remaining,
             credits_total: credits.credits_total,
@@ -12453,6 +12495,18 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
 
     aiAnswer = sanitizeMarketAiUserAnswer(aiAnswer);
     const executedScopeIntent = executedPaidTurnIntent ?? exactIntent ?? temporalExecutionIntent;
+    if (
+      validatedRankingIntent
+      && !sameMarketIntentScope(validatedRankingIntent, executedScopeIntent)
+    ) {
+      const message = "O recorte executado não corresponde ao recorte confirmado. Nenhum crédito foi descontado; confira o recorte e confirme novamente.";
+      await saveMessages(finalSessionId, persistedQuestion, message);
+      res.json({
+        answer: message, suggestions: [], session_id: finalSessionId,
+        credits_remaining: credits.credits_remaining, credits_total: credits.credits_total,
+      });
+      return;
+    }
     const preparedResponse = prepareMarketAnswerSuggestions(aiAnswer, tableName, executedScopeIntent);
     aiAnswer = preparedResponse.answer;
     const isFreeContextCorrection =
@@ -12465,6 +12519,22 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         ? buildValidatedIntentExecutionManifest(paidTurnIntent, tableName, paidTurnQuestion)
         : { analysis_type: "ranking" as const, required_blocks: [], tool_args: [] });
     const standardExecutedBlocks = executedMarketBlocks;
+    const executionMatchesPlan = matchesPlannedMarketExecution(
+      standardPreDispatchPlan.execution,
+      standardExecutionManifest,
+      standardExecutedBlocks,
+      groundedToolResults,
+    );
+    if (validatedRankingIntent && usedTools && toolReturnedData && !executionMatchesPlan
+      && !positionLookupHandled && !isFreeContextCorrection) {
+      const message = "A execução não corresponde ao recorte validado. Nenhum crédito foi descontado; revise a pesquisa antes de tentar novamente.";
+      await saveMessages(finalSessionId, paidTurnQuestion, message);
+      res.json({
+        answer: message, suggestions: [], session_id: finalSessionId,
+        credits_remaining: credits.credits_remaining, credits_total: credits.credits_total,
+      });
+      return;
+    }
     const standardTurn = createMarketAiPaidTurnArtifacts({
       tableName,
       mode: "standard",
@@ -12481,17 +12551,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       postQueryOk: tableName === "market_brasil_imports"
         ? Boolean(
           finalPostQueryReceipt?.ok
-          && validateExecutedMarketBlocks(
-            standardExecutionManifest.required_blocks,
-            standardExecutedBlocks,
-            groundedToolResults,
-          )
+          && executionMatchesPlan
         )
-        : validateExecutedMarketBlocks(
-          standardExecutionManifest.required_blocks,
-          standardExecutedBlocks,
-          groundedToolResults,
-        ),
+        : executionMatchesPlan,
       extraReasons: [
         ...(preQueryReceipt?.reasons ?? []),
         ...(finalPostQueryReceipt?.reasons ?? []),

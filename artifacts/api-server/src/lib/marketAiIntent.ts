@@ -3153,6 +3153,7 @@ export function mergeMarketQueryIntentWithPrevious(
   previous: ValidatedRankingIntent | null,
   question: string,
   tableName: string,
+  pendingRevision = false,
 ): RawMarketQueryIntent {
   if (!previous) {
     return raw;
@@ -3213,11 +3214,12 @@ export function mergeMarketQueryIntentWithPrevious(
     ?? sameScopeProducerFollowUp
     ?? repairedCircularFollowUp
     ?? raw;
-  if (effectiveRaw.action !== "ranking" || inferredExplicitNewScope(question)) return effectiveRaw;
+  if (effectiveRaw.action !== "ranking" || (!pendingRevision && inferredExplicitNewScope(question))) return effectiveRaw;
   if (
     !producerLabelsFollowUp
     && !sparklingCategoryFollowUp
     && !effectiveRaw.single_value
+    && !pendingRevision
     && inferredNewRankingScope(effectiveRaw, previous, question)
   ) {
     return { ...effectiveRaw, clear_filters: true };
@@ -3283,6 +3285,8 @@ export function mergeMarketQueryIntentWithPrevious(
     && /\b(?:em|no|na)?\s*20\d{2}\b/i.test(question)
     && effectiveRaw.mes == null
     && effectiveRaw.mes_fim == null;
+  const explicitSingleYear = explicitYearReplacesMonthlyScope
+    && [...question.matchAll(/\b20\d{2}\b/g)].length === 1;
   return {
     ...effectiveRaw,
     dimension: nextDimensions[0] ?? previous.dimension,
@@ -3293,10 +3297,10 @@ export function mergeMarketQueryIntentWithPrevious(
     ano: effectiveRaw.clear_period
       ? (effectiveRaw.ano ?? null)
       : (effectiveRaw.ano ?? previous.ano ?? null),
-    ano_inicio: effectiveRaw.clear_period
+    ano_inicio: explicitSingleYear || effectiveRaw.clear_period
       ? (effectiveRaw.ano_inicio ?? null)
       : (effectiveRaw.ano_inicio ?? previous.ano_inicio ?? null),
-    ano_fim: effectiveRaw.clear_period
+    ano_fim: explicitSingleYear || effectiveRaw.clear_period
       ? (effectiveRaw.ano_fim ?? null)
       : (effectiveRaw.ano_fim ?? previous.ano_fim ?? null),
     mes: effectiveRaw.clear_period
@@ -3320,6 +3324,110 @@ export function mergeMarketQueryIntentWithPrevious(
       : effectiveRaw.country_scope_label ?? previous.country_scope_label,
     comparison_years: effectiveRaw.comparison_years,
   };
+}
+
+/**
+ * A reply to a pending confirmation is an edit, not a fresh interpretation.
+ * Only fields actually stated in the reply may replace the frozen scope.
+ * The model's JSON is deliberately not used as evidence for a changed slot.
+ */
+export function revisePendingMarketIntent(
+  raw: RawMarketQueryIntent,
+  pending: ValidatedRankingIntent,
+  question: string,
+  tableName: string,
+): RawMarketQueryIntent {
+  const explicit = tableName === "market_brasil_imports"
+    ? captureBrasilImportsExplicitIntentConstraints(question, raw, pending)
+    : null;
+  const mentionedCountries = tableName === "market_brasil_imports"
+    ? [...new Set(Object.entries(BRASIL_IMPORTS_COUNTRY_ALIASES)
+      .filter(([alias]) => alias.length > 2 && !["brasil", "brazil"].includes(alias))
+      .filter(([alias]) => {
+        const escaped = alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        return new RegExp(`(?:^|[^\\p{L}])${escaped}(?=$|[^\\p{L}])`, "iu").test(normalizedIntentToken(question));
+      })
+      .map(([, country]) => country))]
+    : [];
+  const years = [...new Set([...question.matchAll(/\b20\d{2}\b/g)].map(match => Number(match[0])))].sort();
+  const normalized = question.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const asksVolume = /\b(?:volume|c9l|cx9l)\b/.test(normalized);
+  const asksValue = /\b(?:valor|fob|faturamento)\b/.test(normalized);
+  const periodChanged = years.length > 0;
+  const monthChanged = explicit?.mes != null;
+  const requestedMetric = explicit?.rank_by ?? (asksVolume !== asksValue ? asksVolume ? "volume" : "value" : undefined);
+  const patch: RawMarketQueryIntent = {
+    action: "ranking",
+    filters: explicit?.filters ?? (raw.filters ?? []).filter(filter =>
+      normalized.includes(filter.val.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase())
+    ),
+    ...(explicit?.or_filters ? { or_filters: explicit.or_filters } : {}),
+    dimension: explicit?.dimension ?? pending.dimension,
+    dimensions: explicit?.dimensions ?? previousDimensions(pending),
+    rank_by: requestedMetric ?? pending.rank_by,
+    rank_metrics: explicit?.rank_metrics ?? (requestedMetric ? [requestedMetric] : pending.rank_metrics),
+    metric: requestedMetric ? (asksValue && asksVolume ? "both" : requestedMetric) : pending.metric,
+    top_n: explicit?.top_n ?? pending.top_n,
+    confidence: 1,
+    ambiguities: mentionedCountries.length > 1
+      ? ["Confirme qual é o único país de origem desejado antes de consultar."]
+      : raw.ambiguities,
+    unsupported_filters: raw.unsupported_filters,
+    follow_up: true,
+    clear_filters: false,
+    clear_period: periodChanged,
+    remove_filter_dimensions: raw.remove_filter_dimensions,
+    ...(periodChanged ? {
+      ano: years.length === 1 ? years[0] : null,
+      ano_inicio: years.length > 1 ? years[0] : null,
+      ano_fim: years.length > 1 ? years[years.length - 1] : null,
+      comparison_years: years.length > 1 ? years : undefined,
+    } : {}),
+  };
+  const merged = mergeMarketQueryIntentWithPrevious(patch, pending, question, tableName, true);
+  return {
+    ...merged,
+    action: "ranking",
+    rank_metrics: patch.rank_metrics,
+    metric: patch.metric,
+    comparison_years: periodChanged ? patch.comparison_years : pending.comparison_years,
+    rolling_months: periodChanged ? undefined : pending.rolling_months,
+    // A single new year replaces an old range, rather than combining both.
+    ...(periodChanged ? { ano_inicio: patch.ano_inicio, ano_fim: patch.ano_fim } : {}),
+    mes: monthChanged ? explicit.mes : periodChanged ? null : pending.mes,
+    mes_fim: monthChanged ? explicit.mes_fim ?? explicit.mes : periodChanged ? null : pending.mes_fim,
+  };
+}
+
+/** Material scope used to authorize a paid execution; excludes presentation hints. */
+export function sameMarketIntentScope(
+  expected: ValidatedRankingIntent,
+  actual: ValidatedRankingIntent | null,
+): boolean {
+  if (!actual) return false;
+  const snapshot = (intent: ValidatedRankingIntent) => JSON.stringify({
+    dimensions: intent.dimensions?.length ? intent.dimensions : [intent.dimension],
+    filters: [...intent.filters].map(f => [f.dim, f.val, f.op ?? null]).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))),
+    or_filters: [...(intent.or_filters ?? [])].map(f => [f.dim, f.val, f.op ?? null]).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))),
+    rank_by: intent.rank_by,
+    rank_metrics: intent.rank_metrics ?? [],
+    metric: intent.metric ?? null,
+    ano: intent.ano ?? null,
+    ano_inicio: intent.ano_inicio ?? null,
+    ano_fim: intent.ano_fim ?? null,
+    mes: intent.mes ?? null,
+    mes_fim: intent.mes_fim ?? null,
+    rolling_months: intent.rolling_months ?? null,
+    comparison_years: intent.comparison_years ?? [],
+    top_n: intent.top_n,
+    country_scope: intent.country_scope ?? [],
+    preco_min_usd: intent.preco_min_usd ?? null,
+    preco_max_usd: intent.preco_max_usd ?? null,
+    single_value: Boolean(intent.single_value),
+    direct_answer: intent.direct_answer ?? null,
+    ytd: Boolean(intent.ytd),
+  });
+  return snapshot(expected) === snapshot(actual);
 }
 
 /**

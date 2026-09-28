@@ -208,6 +208,61 @@ beforeEach(() => {
 });
 
 describe("Stage 4 HTTP Market AI contract", () => {
+  it.each([
+    ["Em março de 2025", { ano: 2025, mes: 3, mes_fim: 3, top_n: 15 }],
+    ["Em março", { ano: 2024, mes: 3, mes_fim: 3, top_n: 15 }],
+    ["Top 20", { ano: 2024, top_n: 20 }],
+  ])("previews %s as an edit without charging", async (correction, expected) => {
+    const first = await request.post("/market-ai/chat").send({
+      session_id: state.sessionId, question: "Quais são os principais distribuidores?",
+      lang: "pt", filtros: state.filtros,
+    });
+    expect(first.body.pending_confirmation).toBe(true);
+    const revised = await request.post("/market-ai/chat").send({
+      session_id: state.sessionId, question: correction, lang: "pt", filtros: state.filtros,
+    });
+    expect(revised.status).toBe(200);
+    expect(revised.body.pending_confirmation).toBe(true);
+    expect((state.filtros._pendingMarketIntentConfirmation as any).intent).toMatchObject(expected);
+    expect(revised.body.answer).toContain(String(expected.ano));
+    if ("mes" in expected) expect(revised.body.answer).toContain("mês 3");
+    if (correction === "Top 20") expect(revised.body.answer).toContain("Top 20");
+    expect(dataExecutionCalls()).toHaveLength(0);
+    expect(state.credits).toBe(3);
+  });
+
+  it("keeps a rejected pending scope unpaid and previews the corrected period before execution", async () => {
+    const initial = await request.post("/market-ai/chat").send({
+      session_id: state.sessionId,
+      question: "Quais são os principais distribuidores?",
+      lang: "pt",
+      filtros: state.filtros,
+    });
+    expect(initial.body.pending_confirmation).toBe(true);
+    const oldHash = (state.filtros._pendingMarketIntentConfirmation as any).plan_hash;
+    const rejected = await request.post("/market-ai/chat").send({
+      session_id: state.sessionId, question: "Não", lang: "pt", filtros: state.filtros,
+    });
+    expect(rejected.status).toBe(200);
+    expect(rejected.body.answer).toMatch(/corrigir/);
+    expect((state.filtros._pendingMarketIntentConfirmation as any).plan_hash).toBe(oldHash);
+    expect(dataExecutionCalls()).toHaveLength(0);
+    expect(state.credits).toBe(3);
+
+    const corrected = await request.post("/market-ai/chat").send({
+      session_id: state.sessionId, question: "Em 2025", lang: "pt", filtros: state.filtros,
+    });
+    expect(corrected.status).toBe(200);
+    expect(corrected.body.pending_confirmation).toBe(true);
+    expect(corrected.body.answer).toContain("2025");
+    expect((state.filtros._pendingMarketIntentConfirmation as any).intent).toMatchObject({
+      ano: 2025, dimension: "distribuidor", rank_by: "value",
+    });
+    expect((state.filtros._pendingMarketIntentConfirmation as any).plan_hash).not.toBe(oldHash);
+    expect(dataExecutionCalls()).toHaveLength(0);
+    expect(state.credits).toBe(3);
+  });
+
   it("asks, alters, reconfirms, executes and charges exactly once", async () => {
     const initial = await request.post("/market-ai/chat").send({
       session_id: state.sessionId,
