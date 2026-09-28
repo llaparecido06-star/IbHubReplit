@@ -55,6 +55,7 @@ import {
   normalizeDimForTable,
 } from "../lib/marketAiRouter.js";
 import { getBaseCoverage, buildBaseIntro, buildCoverageNote, translateIntro, detectLangFromText, BASE_PROFILE } from "../lib/marketAiBaseInfo.js";
+import { formatRecentLabelResult, parseRecentLabelQuestion } from "../lib/marketAiRecentLabel.js";
 import { getMarketAiAccessStatus } from "../lib/marketAiAccess.js";
 import { CompanyWalletUnavailableError, resolveCompanyWalletOwner } from "./companyWallets.js";
 import {
@@ -152,6 +153,7 @@ import {
   applyConfirmedBrasilImportsQuestionMatches,
   applyBrasilImportsEntityCatalog,
   getBrasilImportsEntityCatalog,
+  normalizeBrasilImportsEntityTerm,
   resolveBrasilImportsQuestionAgainstCatalog,
   type BrasilImportsQuestionCatalogResolution,
 } from "../lib/marketAiEntityCatalog.js";
@@ -10739,6 +10741,121 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       finalSessionId = await upsertSession(finalSessionId, userId, filtros);
       await saveMessages(finalSessionId, question, msg);
       res.json({ answer: msg, suggestions: [], session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
+      return;
+    }
+    // A single label's latest price or months of activity is not a ranking.
+    // The source contains ANO/MÊS, not individual shipment dates. Until this
+    // query has its own paid-turn execution manifest, answer it without debit.
+    const recentLabelRequest = tableName === "market_brasil_imports"
+      ? parseRecentLabelQuestion(question, new Date().getUTCFullYear())
+      : null;
+    if (recentLabelRequest) {
+      try {
+        const name = normalizeBrasilImportsEntityTerm(recentLabelRequest.label);
+        const { data: directTerms, error: catalogError } = await supabaseAdmin
+          .from("market_ai_brasil_imports_entity_catalog" as any)
+          .select("display_value")
+          .eq("dimension", "rotulo").eq("normalized_value", name).limit(5);
+        if (catalogError) throw catalogError;
+        let labels = [...new Set(((directTerms as any[]) ?? []).map(term => String(term.display_value)))];
+        if (!labels.length) {
+          const { data: aliases, error: aliasError } = await supabaseAdmin
+            .from("market_ai_brasil_imports_entity_aliases" as any)
+            .select("canonical_normalized_value")
+            .eq("dimension", "rotulo").eq("normalized_alias", name).eq("confirmed", true).limit(5);
+          if (aliasError) throw aliasError;
+          const canonicalNames = [...new Set(((aliases as any[]) ?? [])
+            .map(alias => String(alias.canonical_normalized_value)))];
+          if (canonicalNames.length) {
+            const { data: aliasedTerms, error: termError } = await supabaseAdmin
+              .from("market_ai_brasil_imports_entity_catalog" as any)
+              .select("display_value")
+              .eq("dimension", "rotulo").in("normalized_value", canonicalNames).limit(5);
+            if (termError) throw termError;
+            labels = [...new Set(((aliasedTerms as any[]) ?? []).map(term => String(term.display_value)))];
+          }
+        }
+        let answer: string;
+        if (labels.length !== 1) {
+          answer = labels.length
+            ? `Encontrei mais de um rótulo compatível com ${recentLabelRequest.label}. Informe o nome completo para consultar o período correto.`
+            : `Não encontrei o rótulo ${recentLabelRequest.label} no catálogo da base. Confirme o nome completo; não consultei outro rótulo.`;
+        } else {
+          const label = labels[0];
+          let latestYear: number | undefined;
+          let latestMonth: number | undefined;
+          let latestMonthCode: string | undefined;
+          if (recentLabelRequest.kind === "latest_price") {
+            let latest: any = supabaseAdmin.from("market_brasil_imports" as any)
+              .select('"ANO","MÊS"').eq("MARCA COMPLETA", label)
+              .order("ANO", { ascending: false }).order("MÊS", { ascending: false }).limit(1);
+            if (filtros.produtos?.length) latest = latest.in("DESCRICAO_NCM", filtros.produtos);
+            const { data, error } = await latest;
+            if (error) throw error;
+            latestYear = Number((data as any[])?.[0]?.ANO);
+            latestMonthCode = String((data as any[])?.[0]?.["MÊS"] ?? "").trim();
+            latestMonth = "ABCDEFGHIJKL".indexOf(latestMonthCode.charAt(0).toUpperCase()) + 1;
+          } else {
+            latestYear = recentLabelRequest.year;
+          }
+          if (!latestYear || !latestMonth && recentLabelRequest.kind === "latest_price") {
+            answer = formatRecentLabelResult(recentLabelRequest, label, []);
+          } else {
+            const PAGE = 1000;
+            const MAX_ROWS = 20_000;
+            const months = new Set<number>();
+            let totalFob = 0;
+            let totalC9l = 0;
+            let invalidPriceRows = false;
+            let offset = 0;
+            while (offset < MAX_ROWS) {
+              let query: any = supabaseAdmin.from("market_brasil_imports" as any)
+                .select(recentLabelRequest.kind === "latest_price" ? '"MÊS","FOB US$","C9L"' : '"MÊS"')
+                .eq("MARCA COMPLETA", label).eq("ANO", latestYear)
+                .order("ID", { ascending: true }).range(offset, offset + PAGE - 1);
+              if (latestMonthCode) query = query.eq("MÊS", latestMonthCode);
+              if (filtros.produtos?.length) query = query.in("DESCRICAO_NCM", filtros.produtos);
+              const { data, error } = await query;
+              if (error) throw error;
+              const rows = (data as any[]) ?? [];
+              for (const row of rows) {
+                const month = "ABCDEFGHIJKL".indexOf(String(row["MÊS"] ?? "").trim().charAt(0).toUpperCase()) + 1;
+                if (month) months.add(month);
+                if (recentLabelRequest.kind === "latest_price") {
+                  const fob = retailNum(row["FOB US$"]);
+                  const c9l = retailNum(row.C9L);
+                  if (!Number.isFinite(fob) || !Number.isFinite(c9l) || c9l <= 0) {
+                    invalidPriceRows = true;
+                  } else {
+                    totalFob += fob;
+                    totalC9l += c9l;
+                  }
+                }
+              }
+              if (rows.length < PAGE) break;
+              offset += PAGE;
+            }
+            if (offset >= MAX_ROWS) throw new Error("Limite seguro de linhas excedido na consulta mensal");
+            answer = formatRecentLabelResult(
+              recentLabelRequest, label, [...months],
+              !invalidPriceRows && totalC9l > 0 ? totalFob / totalC9l : null, latestYear,
+            );
+          }
+        }
+        finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+        // A new question supersedes a previously offered paid confirmation.
+        // Do not let a later "Confirmar" execute that stale plan.
+        await clearPendingMarketIntentConfirmation(finalSessionId, userId);
+        await clearPendingProgressiveMarketIntent(finalSessionId, userId);
+        await saveMessages(finalSessionId, persistedQuestion, answer);
+        res.json({
+          answer, suggestions: [], session_id: finalSessionId,
+          credits_remaining: credits.credits_remaining, credits_total: credits.credits_total,
+        });
+      } catch (err) {
+        logger.warn({ err }, "market-ai recent-label monthly lookup failed");
+        res.status(503).json({ error: "Não foi possível consultar os registros mensais agora. Nenhum crédito foi descontado." });
+      }
       return;
     }
     if (tableName === "EXP_ARGENTINA") {

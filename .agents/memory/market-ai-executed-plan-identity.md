@@ -50,3 +50,9 @@ Chamadas dinâmicas e modos especializados também precisam finalizar toda norma
 **Why:** Normalizar geografia, faixa de preço ou ordenação depois do hash cria um plano válido na aparência, mas diferente da consulta realmente executada.
 
 **How to apply:** Use uma função pura de materialização para confirmação, plano e despacho. Execute clones imutáveis dos argumentos armazenados; qualquer transformação posterior torna o turno não cobrável.
+
+Perguntas pontuais sobre a “última importação” de um rótulo só podem responder pelo último **mês/ano registrado** na fonte Brasil Importação; nunca atribuir data de uma operação individual. O preço médio desse mês precisa ser ponderado por soma(FOB)/soma(C9L), não reutilizado de ranking de todo o período. Sem manifesto de execução paga próprio para essa consulta, responda gratuitamente, com a granularidade declarada.
+
+**Why:** Um pedido de preço da última importação recebeu um Top 15 geral e outro pedido de “quando foram as importações ... nesse ano” tornou “nesse ano” parte do nome do produtor. A fonte só disponibiliza mês/ano, e cobrar a consulta especializada fora do plano auditável violaria a identidade entre intenção e execução.
+
+**How to apply:** Resolva a entidade rótulo contra valores canônicos, encontre o mês mais recente da própria entidade e consulte apenas esse mês; para “nesse ano”, liste os meses com registros no ano civil indicado. Mantenha confirmação/cobrança desligadas até materializar esse modo no mesmo contrato de plano e recibo.
