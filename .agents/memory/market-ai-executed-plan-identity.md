@@ -56,3 +56,9 @@ Perguntas pontuais sobre a “última importação” de um rótulo só podem re
 **Why:** Um pedido de preço da última importação recebeu um Top 15 geral e outro pedido de “quando foram as importações ... nesse ano” tornou “nesse ano” parte do nome do produtor. A fonte só disponibiliza mês/ano, e cobrar a consulta especializada fora do plano auditável violaria a identidade entre intenção e execução.
 
 **How to apply:** Resolva a entidade rótulo contra valores canônicos, encontre o mês mais recente da própria entidade e consulte apenas esse mês; para “nesse ano”, liste os meses com registros no ano civil indicado. Mantenha confirmação/cobrança desligadas até materializar esse modo no mesmo contrato de plano e recibo.
+
+Interprete perguntas temporais que trazem um rótulo pelo texto original da pessoa, antes do corretor genérico de vocabulário analítico. O ano explícito pertence ao período, não ao nome; filtros de produto e período selecionados na interface também limitam a consulta e devem aparecer na resposta.
+
+**Why:** O corretor de vocabulário preserva a maioria dos nomes, mas pode alterar tokens de um rótulo desconhecido e fazer uma pergunta mensal cair no interpretador de rankings. Testar só rótulos existentes não revela esse erro; a negativa para rótulos ausentes também precisa seguir o caminho seguro.
+
+**How to apply:** Em caminhos determinísticos de entidade nomeada, extraia intenção e nome a partir da pergunta submetida sem correção automática; use catálogo de rótulos com correspondência exata ou alias confirmado e teste tanto nomes conhecidos quanto desconhecidos pela rota HTTP.

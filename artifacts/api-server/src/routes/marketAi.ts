@@ -10747,10 +10747,21 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     // The source contains ANO/MÊS, not individual shipment dates. Until this
     // query has its own paid-turn execution manifest, answer it without debit.
     const recentLabelRequest = tableName === "market_brasil_imports"
-      ? parseRecentLabelQuestion(question, new Date().getUTCFullYear())
+      ? parseRecentLabelQuestion(
+        persistedQuestion,
+        Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", year: "numeric" }).format(new Date())),
+      )
       : null;
     if (recentLabelRequest) {
       try {
+        const selectedPeriod = buildPeriodFilter(filtros);
+        const applySelectedPeriod = (query: any): any => {
+          if (selectedPeriod.anoMin != null) query = query.gte("ANO", selectedPeriod.anoMin);
+          if (selectedPeriod.anoMax != null) query = query.lte("ANO", selectedPeriod.anoMax);
+          if (selectedPeriod.mesMin != null) query = query.gte("MÊS", "ABCDEFGHIJKL"[selectedPeriod.mesMin - 1]);
+          if (selectedPeriod.mesMax != null) query = query.lte("MÊS", `${"ABCDEFGHIJKL"[selectedPeriod.mesMax - 1]}-\uffff`);
+          return query;
+        };
         const name = normalizeBrasilImportsEntityTerm(recentLabelRequest.label);
         const { data: directTerms, error: catalogError } = await supabaseAdmin
           .from("market_ai_brasil_imports_entity_catalog" as any)
@@ -10787,8 +10798,10 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           let latestMonthCode: string | undefined;
           if (recentLabelRequest.kind === "latest_price") {
             let latest: any = supabaseAdmin.from("market_brasil_imports" as any)
-              .select('"ANO","MÊS"').eq("MARCA COMPLETA", label)
-              .order("ANO", { ascending: false }).order("MÊS", { ascending: false }).limit(1);
+              .select('"ANO","MÊS"').eq("MARCA COMPLETA", label);
+            if (recentLabelRequest.year) latest = latest.eq("ANO", recentLabelRequest.year);
+            latest = applySelectedPeriod(latest).order("ANO", { ascending: false })
+              .order("MÊS", { ascending: false }).limit(1);
             if (filtros.produtos?.length) latest = latest.in("DESCRICAO_NCM", filtros.produtos);
             const { data, error } = await latest;
             if (error) throw error;
@@ -10815,7 +10828,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
                 .order("ID", { ascending: true }).range(offset, offset + PAGE - 1);
               if (latestMonthCode) query = query.eq("MÊS", latestMonthCode);
               if (filtros.produtos?.length) query = query.in("DESCRICAO_NCM", filtros.produtos);
-              const { data, error } = await query;
+              const { data, error } = await applySelectedPeriod(query);
               if (error) throw error;
               const rows = (data as any[]) ?? [];
               for (const row of rows) {
@@ -10841,6 +10854,14 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
               !invalidPriceRows && totalC9l > 0 ? totalFob / totalC9l : null, latestYear,
             );
           }
+        }
+        if (filtros.produtos?.length) {
+          answer += ` Produtos selecionados: ${filtros.produtos.join(", ")}.`;
+        }
+        if (filtros.periodoConfig?.label) {
+          answer += ` Período selecionado: ${filtros.periodoConfig.label}.`;
+        } else if (filtros.periodo && /^\d+$/.test(filtros.periodo)) {
+          answer += ` Período selecionado: últimos ${filtros.periodo} ano(s).`;
         }
         finalSessionId = await upsertSession(finalSessionId, userId, filtros);
         // A new question supersedes a previously offered paid confirmation.

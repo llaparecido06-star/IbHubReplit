@@ -1,0 +1,247 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import express from "express";
+import supertest from "supertest";
+
+type ImportRow = {
+  ID: number;
+  ANO: number;
+  "MÊS": string;
+  "MARCA COMPLETA": string;
+  DESCRICAO_NCM: string;
+  "FOB US$": number;
+  C9L: number;
+};
+
+const state = vi.hoisted(() => ({
+  sessionId: "label-session",
+  userId: "label-user",
+  filtros: {} as Record<string, unknown>,
+  credits: 3,
+  rows: [] as ImportRow[],
+  catalog: [] as Array<{ dimension: string; normalized_value: string; display_value: string }>,
+  aliases: [] as Array<{ dimension: string; normalized_alias: string; canonical_normalized_value: string; confirmed: boolean }>,
+  queries: [] as Array<{ table: string; eq: Record<string, unknown>; in: Record<string, unknown[]>; gte: Record<string, unknown>; lte: Record<string, unknown> }>,
+  messages: [] as Array<{ role: string; content: string }>,
+  rpcs: [] as string[],
+  completions: 0,
+}));
+
+vi.mock("../lib/planCheck.js", () => ({
+  resolveUserIdOptional: vi.fn(async () => state.userId),
+  requireAdminPermission: vi.fn(async () => true),
+}));
+vi.mock("../lib/marketAiAccess.js", () => ({
+  getMarketAiAccessStatus: vi.fn(async () => ({ has_access: true })),
+}));
+vi.mock("../lib/supabase.js", () => ({
+  createSupabaseClient: () => ({
+    from: (table: string) => {
+      const query = {
+        table, eq: {} as Record<string, unknown>, in: {} as Record<string, unknown[]>,
+        gte: {} as Record<string, unknown>, lte: {} as Record<string, unknown>,
+      };
+      let limit: number | undefined;
+      let range: [number, number] | undefined;
+      const orders: Array<{ column: string; ascending: boolean }> = [];
+      let operation = "select";
+      const chain: any = {
+        select: () => chain,
+        eq: (column: string, value: unknown) => { query.eq[column] = value; return chain; },
+        in: (column: string, values: unknown[]) => { query.in[column] = values; return chain; },
+        gte: (column: string, value: unknown) => { query.gte[column] = value; return chain; },
+        lte: (column: string, value: unknown) => { query.lte[column] = value; return chain; },
+        order: (column: string, options: { ascending?: boolean } = {}) => {
+          orders.push({ column, ascending: options.ascending !== false });
+          return chain;
+        },
+        limit: (count: number) => { limit = count; return chain; },
+        range: (start: number, end: number) => { range = [start, end]; return chain; },
+        insert: (values: any) => {
+          operation = "insert";
+          if (table === "market_ai_messages") state.messages.push(...values);
+          return chain;
+        },
+        update: (values: any) => {
+          operation = "update";
+          if (table === "market_ai_sessions" && values.filtros) state.filtros = values.filtros;
+          return chain;
+        },
+        maybeSingle: async () => ({
+          data: table === "market_ai_sessions"
+            ? { id: state.sessionId, user_id: state.userId, filtros: state.filtros }
+            : null,
+          error: null,
+        }),
+        single: async () => ({ data: { id: state.sessionId }, error: null }),
+        then: (resolve: (result: unknown) => unknown) => {
+          state.queries.push(query);
+          let data: any[] = [];
+          if (operation === "select" && table === "market_ai_brasil_imports_entity_catalog") {
+            data = state.catalog;
+          } else if (operation === "select" && table === "market_ai_brasil_imports_entity_aliases") {
+            data = state.aliases;
+          } else if (operation === "select" && table === "market_brasil_imports") {
+            data = state.rows;
+          }
+          data = data.filter(row =>
+            Object.entries(query.eq).every(([key, value]) => row[key] === value)
+            && Object.entries(query.in).every(([key, values]) => values.includes(row[key]))
+            && Object.entries(query.gte).every(([key, value]) => row[key] >= (value as string | number))
+            && Object.entries(query.lte).every(([key, value]) => row[key] <= (value as string | number)),
+          );
+          for (const { column, ascending } of orders.reverse()) {
+            data = [...data].sort((a, b) => {
+              const comparison = a[column] < b[column] ? -1 : a[column] > b[column] ? 1 : 0;
+              return ascending ? comparison : -comparison;
+            });
+          }
+          if (range) data = data.slice(range[0], range[1] + 1);
+          if (limit != null) data = data.slice(0, limit);
+          return Promise.resolve({ data, error: null, count: table === "market_ai_messages" ? 0 : data.length }).then(resolve);
+        },
+      };
+      return chain;
+    },
+    rpc: async (name: string) => {
+      state.rpcs.push(name);
+      if (name === "sync_paid_plan_ai_credits") {
+        return {
+          data: {
+            ia_remaining: state.credits, ia_total: 3, ia_one_time_credits: 0,
+            search_remaining: 3, search_total: 3, search_period_start: "2026-09-01",
+          },
+          error: null,
+        };
+      }
+      return { data: [], error: null };
+    },
+  }),
+}));
+vi.mock("openai", () => ({
+  default: class MockOpenAI {
+    chat = { completions: { create: async () => {
+      state.completions++;
+      throw new Error("Monthly label questions must not be turned into model rankings");
+    } } };
+  },
+}));
+
+import marketAiRouter from "../routes/marketAi.js";
+
+const app = express();
+app.use(express.json());
+app.use(marketAiRouter);
+const request = supertest(app);
+
+const ask = (question: string, produtos = ["VINHOS"], period?: Record<string, unknown>) => request.post("/market-ai/chat").send({
+  session_id: state.sessionId, question, lang: "pt",
+  filtros: { pais: "Brasil", direcao: "importacao", produtos, ...(period ? { periodoConfig: period } : {}) },
+});
+const imported = () => state.queries.filter(query => query.table === "market_brasil_imports");
+const noDebit = () => {
+  expect(state.credits).toBe(3);
+  expect(state.rpcs.some(name => /commit_market_ai_paid_turn|consume_ia_credit/.test(name))).toBe(false);
+  expect(state.completions).toBe(0);
+};
+
+beforeEach(() => {
+  state.filtros = { pais: "Brasil", direcao: "importacao", produtos: ["VINHOS"] };
+  state.credits = 3;
+  state.queries = [];
+  state.messages = [];
+  state.rpcs = [];
+  state.completions = 0;
+  state.catalog = [
+    { dimension: "rotulo", normalized_value: "don melchor", display_value: "DON MELCHOR" },
+    { dimension: "rotulo", normalized_value: "chateau belle", display_value: "CHÂTEAU BELLE" },
+  ];
+  state.aliases = [];
+  state.rows = [
+    { ID: 1, ANO: 2025, "MÊS": "A-JAN", "MARCA COMPLETA": "DON MELCHOR", DESCRICAO_NCM: "VINHOS", "FOB US$": 90, C9L: 10 },
+    { ID: 2, ANO: 2025, "MÊS": "C-MAR", "MARCA COMPLETA": "DON MELCHOR", DESCRICAO_NCM: "VINHOS", "FOB US$": 60, C9L: 5 },
+    { ID: 3, ANO: 2026, "MÊS": "F-JUN", "MARCA COMPLETA": "DON MELCHOR", DESCRICAO_NCM: "VINHOS", "FOB US$": 100, C9L: 5 },
+    { ID: 4, ANO: 2026, "MÊS": "F-JUN", "MARCA COMPLETA": "DON MELCHOR", DESCRICAO_NCM: "VINHOS", "FOB US$": 300, C9L: 15 },
+    { ID: 5, ANO: 2026, "MÊS": "L-DEZ", "MARCA COMPLETA": "DON MELCHOR", DESCRICAO_NCM: "CHAMPANHA", "FOB US$": 900, C9L: 1 },
+  ];
+});
+
+describe("monthly label questions over HTTP", () => {
+  it("interprets an explicit year, retains the label and selected product, and lists only matching months", async () => {
+    const response = await ask("Em quais meses o rótulo Don Melchor entrou em 2025?");
+    expect(response.status).toBe(200);
+    expect(response.body.answer).toContain("Em 2025");
+    expect(response.body.answer).toContain("janeiro, março");
+    expect(response.body.answer).toContain("A base informa mês e ano");
+    expect(response.body.answer).toContain("Produtos selecionados: VINHOS");
+    expect(response.body.answer).not.toMatch(/ranking|distribuidor|FOB total/i);
+    expect(imported()).toHaveLength(1);
+    expect(imported()[0]).toMatchObject({ eq: { "MARCA COMPLETA": "DON MELCHOR", ANO: 2025 }, in: { DESCRICAO_NCM: ["VINHOS"] } });
+    expect(state.messages.map(message => message.role)).toEqual(["user", "assistant"]);
+    expect(response.body.credits_remaining).toBe(3);
+    noDebit();
+  });
+
+  it("calculates FOB/C9L in the most recent month within the selected product, never the global ranking", async () => {
+    const response = await ask("preco no mes mais recente de Don Melchor");
+    expect(response.status).toBe(200);
+    expect(response.body.answer).toContain("junho de 2026");
+    expect(response.body.answer).toContain("US$ 20.00/C9L");
+    expect(response.body.answer).toContain("data de uma operação individual");
+    expect(imported()).toHaveLength(2);
+    expect(imported()[1]).toMatchObject({ eq: { "MARCA COMPLETA": "DON MELCHOR", ANO: 2026, "MÊS": "F-JUN" }, in: { DESCRICAO_NCM: ["VINHOS"] } });
+    noDebit();
+  });
+
+  it("does not substitute another entity for an unknown label", async () => {
+    const response = await ask("Quando foram as importacoes de Outro Rotulo em 2025?");
+    expect(response.status).toBe(200);
+    expect(response.body.answer).toContain("Não encontrei o rótulo Outro Rotulo no catálogo");
+    expect(imported()).toHaveLength(0);
+    noDebit();
+  });
+
+  it("reports no records for an existing label in the requested year", async () => {
+    const response = await ask("Quais meses Don Melchor foi importado em 2024?");
+    expect(response.status).toBe(200);
+    expect(response.body.answer).toContain("Não encontrei registros de importação do rótulo DON MELCHOR em 2024");
+    expect(imported()[0].eq.ANO).toBe(2024);
+    noDebit();
+  });
+
+  it("restricts the last month to the selected product and an explicit year", async () => {
+    const response = await ask("Qual foi o preço médio da importação mais recente do rótulo Don Melchor em 2025?");
+    expect(response.status).toBe(200);
+    expect(response.body.answer).toContain("março de 2025");
+    expect(response.body.answer).toContain("US$ 12.00/C9L");
+    expect(imported()[0].eq.ANO).toBe(2025);
+    noDebit();
+  });
+
+  it("keeps the selected year and month bounds on both the latest-month lookup and weighted-price rows", async () => {
+    const selectedPeriod = {
+      label: "2025 até março", anoInicio: 2025, anoFim: 2025,
+      mesMin: 1, mesMax: 3, comparar: false,
+    };
+    const response = await ask("preço no mês mais recente de Don Melchor", ["VINHOS"], selectedPeriod);
+    expect(response.status).toBe(200);
+    expect(response.body.answer).toContain("março de 2025");
+    expect(response.body.answer).toContain("US$ 12.00/C9L");
+    expect(response.body.answer).toContain("Período selecionado: 2025 até março");
+    expect(imported()).toHaveLength(2);
+    for (const query of imported()) {
+      expect(query.gte).toMatchObject({ ANO: 2025, "MÊS": "A" });
+      expect(query.lte).toMatchObject({ ANO: 2025, "MÊS": "C-\uffff" });
+      expect(query.in).toMatchObject({ DESCRICAO_NCM: ["VINHOS"] });
+    }
+    noDebit();
+  });
+
+  it("keeps accents in an existing label's identity", async () => {
+    state.rows.push({ ID: 6, ANO: 2025, "MÊS": "B-FEV", "MARCA COMPLETA": "CHÂTEAU BELLE", DESCRICAO_NCM: "VINHOS", "FOB US$": 20, C9L: 1 });
+    const response = await ask("Em quais meses o rótulo Château Belle entrou em 2025?");
+    expect(response.status).toBe(200);
+    expect(response.body.answer).toContain("CHÂTEAU BELLE em fevereiro");
+    expect(imported()[0].eq["MARCA COMPLETA"]).toBe("CHÂTEAU BELLE");
+    noDebit();
+  });
+});

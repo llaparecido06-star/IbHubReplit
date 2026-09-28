@@ -14,6 +14,23 @@ describe("named-label monthly questions", () => {
       .toEqual({ kind: "year_months", label: "Don Melchor", year: 2026 });
     expect(parseRecentLabelQuestion("Quando foram as importações do rótulo Almaviva neste ano?", 2026))
       .toEqual({ kind: "year_months", label: "Almaviva", year: 2026 });
+    expect(parseRecentLabelQuestion("Em quais meses o rótulo Don Melchor entrou em 2025?", 2026))
+      .toEqual({ kind: "year_months", label: "Don Melchor", year: 2025 });
+    expect(parseRecentLabelQuestion("Quando foram as importacoes de Château Belle em 2025?", 2026))
+      .toEqual({ kind: "year_months", label: "Château Belle", year: 2025 });
+    expect(parseRecentLabelQuestion("quais meses Don Melchor foi importado em 2024?", 2026))
+      .toEqual({ kind: "year_months", label: "Don Melchor", year: 2024 });
+    expect(parseRecentLabelQuestion("Quando foram as importações de Don Melchor no ano de 2025?", 2026))
+      .toEqual({ kind: "year_months", label: "Don Melchor", year: 2025 });
+  });
+
+  it("recognizes price variants, including accent-free spelling and a bounded year", () => {
+    expect(parseRecentLabelQuestion("preco no mes mais recente de Don Melchor", 2026))
+      .toEqual({ kind: "latest_price", label: "Don Melchor" });
+    expect(parseRecentLabelQuestion("Qual foi o preço médio da importação mais recente do rótulo Don Melchor em 2025?", 2026))
+      .toEqual({ kind: "latest_price", label: "Don Melchor", year: 2025 });
+    expect(parseRecentLabelQuestion("preco medio da ultima importacao do rotulo Château Belle", 2026))
+      .toEqual({ kind: "latest_price", label: "Château Belle" });
   });
 
   it("does not intercept rankings or unrelated price questions", () => {

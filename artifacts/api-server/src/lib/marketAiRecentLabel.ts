@@ -1,6 +1,6 @@
 /** Direct monthly questions about one named Brasil-imports label. */
 export type RecentLabelQuestion =
-  | { kind: "latest_price"; label: string }
+  | { kind: "latest_price"; label: string; year?: number }
   | { kind: "year_months"; label: string; year: number };
 
 export const BRASIL_IMPORTS_MONTHS = [
@@ -9,18 +9,33 @@ export const BRASIL_IMPORTS_MONTHS = [
 ];
 
 export function parseRecentLabelQuestion(question: string, currentYear: number): RecentLabelQuestion | null {
-  const text = question.trim().replace(/[?.!]+\s*$/, "").trim();
-  const price = text.match(
-    /^(?:qual\s+(?:(?:é|e|foi)\s+)?o\s+)?preço\s+médio\s+da\s+última\s+importação\s+do\s+rótulo\s+(.+)$/iu,
-  );
-  const months = text.match(
-    /^quando\s+foram\s+as\s+importações\s+(?:do\s+rótulo\s+|de\s+)(.+?)\s+(?:nesse|neste|no\s+corrente)\s+ano$/iu,
-  );
-  const label = (price?.[1] ?? months?.[1])?.trim();
-  if (!label || label.length > 120 || /[?,;:]/.test(label)) return null;
+  const text = question.trim().replace(/[?.!]+\s*$/, "").trim().normalize("NFC");
+  // Portuguese accents fold to one character each, preserving the captured
+  // label's offsets in the original question (and thus its original spelling).
+  const folded = text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  const period = folded.match(/\s+(?:(?:em|no ano de)\s+((?:19|20)\d{2})|(?:nesse|neste|este|no corrente|no atual)\s+ano)$/u);
+  const stem = period ? folded.slice(0, -period[0].length) : folded;
+  const pricePatterns = [
+    /^(?:qual\s+(?:(?:e|foi)\s+)?o\s+)?preco medio da ultima importacao (?:do rotulo |de )(.+)$/u,
+    /^(?:qual\s+(?:(?:e|foi)\s+)?o\s+)?preco(?: medio)? (?:no|do) mes mais recente (?:do rotulo |de )(.+)$/u,
+    /^(?:qual\s+(?:(?:e|foi)\s+)?o\s+)?preco medio da importacao mais recente (?:do rotulo |de )(.+)$/u,
+  ];
+  const monthPatterns = [
+    /^quando (?:foram|ocorreram) as importacoes (?:do rotulo |de )(.+)$/u,
+    /^(?:em )?quais meses (?:o rotulo )?(.+?) (?:entrou|foi importado|teve importacoes)$/u,
+    /^(?:em )?quais meses (?:houve )?importacoes (?:do rotulo |de )(.+)$/u,
+  ];
+  const price = pricePatterns.map(pattern => stem.match(pattern)).find(Boolean);
+  const months = !price && period ? monthPatterns.map(pattern => stem.match(pattern)).find(Boolean) : null;
+  const matched = price || months;
+  if (!matched) return null;
+  const start = matched.index! + matched[0].lastIndexOf(matched[1]);
+  const label = text.slice(start, start + matched[1].length).trim();
+  if (!label || label.length > 120 || /[?,;:]|\b(?:ranking|top\s+\d+)\b/i.test(label)) return null;
+  const year = period?.[1] ? Number(period[1]) : currentYear;
   return price
-    ? { kind: "latest_price", label }
-    : months ? { kind: "year_months", label, year: currentYear } : null;
+    ? { kind: "latest_price", label, ...(period ? { year } : {}) }
+    : { kind: "year_months", label, year };
 }
 
 export function formatRecentLabelResult(
@@ -38,7 +53,9 @@ export function formatRecentLabelResult(
       : `Não encontrei registros de importação do rótulo ${label} em ${request.year}. A base informa mês e ano, não a data de cada operação.`;
   }
   const last = ordered.at(-1);
-  if (!last) return `Não encontrei importações do rótulo ${label} na base.`;
+  if (!last) return request.year
+    ? `Não encontrei importações do rótulo ${label} em ${request.year}. A base informa mês e ano, não a data de cada operação.`
+    : `Não encontrei importações do rótulo ${label} na base. A base informa mês e ano, não a data de cada operação.`;
   const period = `${BRASIL_IMPORTS_MONTHS[last - 1]} de ${periodYear}`;
   if (price == null || !Number.isFinite(price) || price <= 0) {
     return `O último mês com registros do rótulo ${label} é ${period}; não foi possível calcular o preço médio de forma confiável nesse mês. A base não informa a data de uma operação individual.`;
