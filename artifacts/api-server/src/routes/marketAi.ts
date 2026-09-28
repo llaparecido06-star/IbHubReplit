@@ -10743,7 +10743,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       res.json({ answer: msg, suggestions: [], session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
       return;
     }
-    // A single label's latest price or months of activity is not a ranking.
+    // A single label's latest month/price or months of activity is not a ranking.
     // The source contains ANO/MÊS, not individual shipment dates. Until this
     // query has its own paid-turn execution manifest, answer it without debit.
     const recentLabelRequest = tableName === "market_brasil_imports"
@@ -10811,16 +10811,12 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           } else {
             latestYear = recentLabelRequest.year;
           }
-          if (recentLabelRequest.kind === "latest_month") {
-            answer = latestYear && latestMonth
-              ? `O último mês com registros de importação do rótulo ${label} é ${BRASIL_IMPORTS_MONTHS[latestMonth - 1]} de ${latestYear}. A base informa mês e ano, não a data de uma operação individual.`
-              : `Não encontrei registros de importação do rótulo ${label} no período consultado. A base informa mês e ano, não a data de uma operação individual.`;
-          } else if (recentLabelRequest.kind === "latest_value") {
+          if (recentLabelRequest.kind === "latest_value") {
             const timing = latestYear && latestMonth
               ? `O último mês com registros do rótulo ${label} é ${BRASIL_IMPORTS_MONTHS[latestMonth - 1]} de ${latestYear}.`
               : `Não encontrei registros do rótulo ${label} no período consultado.`;
             answer = `${timing} Não posso informar o valor da última importação de ${label}: a base informa mês e ano, não a data nem o valor de uma operação individual, e totais absolutos por rótulo são confidenciais. Posso informar o preço médio US$/C9L do último mês com registros.`;
-          } else if (!latestYear || !latestMonth && recentLabelRequest.kind === "latest_price") {
+          } else if (recentLabelRequest.kind !== "year_months" && (!latestYear || !latestMonth)) {
             answer = formatRecentLabelResult(recentLabelRequest, label, []);
           } else {
             const PAGE = 1000;
@@ -10832,7 +10828,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             let offset = 0;
             while (offset < MAX_ROWS) {
               let query: any = supabaseAdmin.from("market_brasil_imports" as any)
-                .select(recentLabelRequest.kind === "latest_price" ? '"MÊS","FOB US$","C9L"' : '"MÊS"')
+                .select(recentLabelRequest.kind === "year_months" ? '"MÊS"' : '"MÊS","FOB US$","C9L"')
                 .eq("MARCA COMPLETA", label).eq("ANO", latestYear)
                 .order("ID", { ascending: true }).range(offset, offset + PAGE - 1);
               if (latestMonthCode) query = query.eq("MÊS", latestMonthCode);
@@ -10843,7 +10839,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
               for (const row of rows) {
                 const month = "ABCDEFGHIJKL".indexOf(String(row["MÊS"] ?? "").trim().charAt(0).toUpperCase()) + 1;
                 if (month) months.add(month);
-                if (recentLabelRequest.kind === "latest_price") {
+                if (recentLabelRequest.kind === "latest_price" || recentLabelRequest.kind === "latest_month") {
                   const fob = retailNum(row["FOB US$"]);
                   const c9l = retailNum(row.C9L);
                   if (!Number.isFinite(fob) || !Number.isFinite(c9l) || c9l <= 0) {

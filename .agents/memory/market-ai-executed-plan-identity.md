@@ -81,8 +81,8 @@ A mesma abertura composta (“quando e qual foi...”) também ocorre com **pre�
 
 **How to apply:** ao ampliar frases temporais de uma métrica, teste também as métricas alternativas oferecidas na resposta. Para preço médio, agregue FOB/C9L somente no último ANO/MÊS da entidade e dos produtos selecionados, sem expor os totais absolutos.
 
-Uma pergunta só de data, como “quando foi a última importação de [rótulo]?”, também precisa de um caminho temporal próprio: consulte apenas o último mês/ano da entidade. Um ranking de um único rótulo com 100% de share não responde à data e seu preço do período inteiro é irrelevante.
+Uma pergunta como “quando foi a última importação de/do rótulo [nome]?” deve informar o último mês/ano da entidade **e o preço médio ponderado daquele mês**, sem interpretar “última” como uma operação individual. Um ranking de um ou de todos os rótulos não responde à pergunta; seu preço do período inteiro é irrelevante.
 
-**Why:** o interpretador genérico aplicou o rótulo como filtro, mas perdeu “última”; a resposta pareceu específica por listar só o nome solicitado, embora não trouxesse o mês. O share de 100% era artefato do filtro circular.
+**Why:** o interpretador genérico perdeu “última”, ora aplicando o rótulo como filtro circular de 100% de share, ora exibindo um ranking amplo. O usuário esclareceu que espera mês e preço médio do registro mais recente de Chilano; a fonte tem múltiplas linhas no último mês, então escolher uma linha isolada ou o preço do ranking distorceria o resultado.
 
-**How to apply:** distinga perguntas somente temporais de pedidos de preço e valor; retorne a competência mais recente sem calcular FOB, C9L, share ou preço. Teste grafias com e sem acento.
+**How to apply:** distinga essa intenção da solicitação de valor absoluto/confidencial. Retorne a competência mais recente, agregue FOB/C9L apenas nas linhas do rótulo naquele mês para obter o preço ponderado e não exponha totais ou share. Teste grafias com e sem acento, inclusive “do rótulo”.
