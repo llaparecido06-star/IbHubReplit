@@ -23,6 +23,7 @@ const state = vi.hoisted(() => ({
   queries: [] as Array<{ table: string; eq: Record<string, unknown>; in: Record<string, unknown[]>; gte: Record<string, unknown>; lte: Record<string, unknown> }>,
   messages: [] as Array<{ role: string; content: string }>,
   rpcs: [] as string[],
+  paidCommits: [] as Array<Record<string, any>>,
   completions: 0,
 }));
 
@@ -102,8 +103,25 @@ vi.mock("../lib/supabase.js", () => ({
       };
       return chain;
     },
-    rpc: async (name: string) => {
+    rpc: async (name: string, args?: Record<string, any>) => {
       state.rpcs.push(name);
+      if (name === "commit_market_ai_paid_turn_v6") {
+        state.paidCommits.push(args ?? {});
+        if (state.credits <= 0) return { data: { charged: false, credits_remaining: 0, credits_total: 3 }, error: null };
+        state.credits--;
+        state.messages.push(
+          { role: "user", content: args!.p_user_content },
+          { role: "assistant", content: args!.p_assistant_content },
+        );
+        return {
+          data: {
+            charged: true, credits_remaining: state.credits, credits_total: 3,
+            turn_id: args!.p_receipt.turn_id, assistant_message_id: "assistant-paid",
+            usage_log_id: "usage-paid",
+          },
+          error: null,
+        };
+      }
       if (name === "sync_paid_plan_ai_credits") {
         return {
           data: {
@@ -143,6 +161,24 @@ const noDebit = () => {
   expect(state.rpcs.some(name => /commit_market_ai_paid_turn|consume_ia_credit/.test(name))).toBe(false);
   expect(state.completions).toBe(0);
 };
+const paidOnce = (response: { body: Record<string, any> }) => {
+  expect(state.credits).toBe(2);
+  expect(response.body.credits_remaining).toBe(2);
+  expect(response.body.turn_id).toBeTruthy();
+  expect(response.body.plan_hash).toBeTruthy();
+  expect(state.paidCommits).toHaveLength(1);
+  const commit = state.paidCommits[0];
+  expect(commit.p_receipt).toMatchObject({
+    charged: true, pre_ok: true, post_ok: true,
+    plan_hash: response.body.plan_hash,
+  });
+  expect(commit.p_receipt.evidence.executed_blocks).toEqual(
+    commit.p_execution_plan.execution.required_blocks,
+  );
+  expect(commit.p_execution_plan.execution.tool_args[0].label).toBeTruthy();
+  expect(state.messages.map(message => message.role)).toEqual(["user", "assistant"]);
+  expect(state.completions).toBe(0);
+};
 
 beforeEach(() => {
   state.filtros = { pais: "Brasil", direcao: "importacao", produtos: ["VINHOS"] };
@@ -150,6 +186,7 @@ beforeEach(() => {
   state.queries = [];
   state.messages = [];
   state.rpcs = [];
+  state.paidCommits = [];
   state.completions = 0;
   state.catalog = [
     { dimension: "rotulo", normalized_value: "don melchor", display_value: "DON MELCHOR" },
@@ -182,7 +219,7 @@ describe("monthly label questions over HTTP", () => {
     expect(imported()).toHaveLength(2);
     expect(imported()[0]).toMatchObject({ eq: { "MARCA COMPLETA": "CHILANO" }, in: { DESCRICAO_NCM: ["VINHOS"] } });
     expect(imported()[1]).toMatchObject({ eq: { "MARCA COMPLETA": "CHILANO", ANO: 2026, "MÊS": "F-JUN" }, in: { DESCRICAO_NCM: ["VINHOS"] } });
-    noDebit();
+    paidOnce(response);
   });
 
   it("handles the exact attached question with no product filter, without turning it into a label ranking", async () => {
@@ -200,6 +237,54 @@ describe("monthly label questions over HTTP", () => {
     expect(imported()).toHaveLength(2);
     expect(imported()[1]).toMatchObject({ eq: { "MARCA COMPLETA": "CHILANO", ANO: 2026, "MÊS": "F-JUN" } });
     expect(imported()[1].in).toEqual({});
+    paidOnce(response);
+  });
+
+  it("finds Toro Centenario when the question says 'do rotulo de Toro Centenario' and charges once", async () => {
+    state.catalog.push({ dimension: "rotulo", normalized_value: "toro centenario", display_value: "TORO CENTENARIO" });
+    state.rows.push(
+      { ID: 6, ANO: 2025, "MÊS": "L-DEZ", "MARCA COMPLETA": "TORO CENTENARIO", DESCRICAO_NCM: "VINHOS", "FOB US$": 500, C9L: 10 },
+      { ID: 7, ANO: 2026, "MÊS": "F-JUN", "MARCA COMPLETA": "TORO CENTENARIO", DESCRICAO_NCM: "VINHOS", "FOB US$": 144, C9L: 10 },
+    );
+    const response = await ask("Quando foi a última importação do rotulo de Toro Centenario?", []);
+    expect(response.status).toBe(200);
+    expect(response.body.answer).toContain("TORO CENTENARIO, junho de 2026");
+    expect(response.body.answer).toContain("US$ 14.40/C9L");
+    expect(imported()[1]).toMatchObject({ eq: { "MARCA COMPLETA": "TORO CENTENARIO", ANO: 2026, "MÊS": "F-JUN" } });
+    paidOnce(response);
+  });
+
+  it("charges separately for each answered question, even when the question is repeated", async () => {
+    state.catalog.push({ dimension: "rotulo", normalized_value: "chilano", display_value: "CHILANO" });
+    state.rows.push({ ID: 6, ANO: 2026, "MÊS": "F-JUN", "MARCA COMPLETA": "CHILANO", DESCRICAO_NCM: "VINHOS", "FOB US$": 180, C9L: 10 });
+    const first = await ask("Quando foi a última importação de Chilano?");
+    const second = await ask("Quando foi a última importação de Chilano?");
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    expect(first.body.credits_remaining).toBe(2);
+    expect(second.body.credits_remaining).toBe(1);
+    expect(first.body.turn_id).not.toBe(second.body.turn_id);
+    expect(state.paidCommits).toHaveLength(2);
+    expect(state.messages).toHaveLength(4);
+  });
+
+  it("does not deliver or persist a paid answer if the wallet is empty", async () => {
+    state.catalog.push({ dimension: "rotulo", normalized_value: "chilano", display_value: "CHILANO" });
+    state.rows.push({ ID: 6, ANO: 2026, "MÊS": "F-JUN", "MARCA COMPLETA": "CHILANO", DESCRICAO_NCM: "VINHOS", "FOB US$": 180, C9L: 10 });
+    state.credits = 0;
+    const response = await ask("Quando foi a última importação de Chilano?");
+    expect(response.status).toBe(402);
+    expect(state.paidCommits).toHaveLength(1);
+    expect(state.messages).toHaveLength(0);
+  });
+
+  it("does not charge when the latest month's weighted price is invalid", async () => {
+    state.catalog.push({ dimension: "rotulo", normalized_value: "chilano", display_value: "CHILANO" });
+    state.rows.push({ ID: 6, ANO: 2026, "MÊS": "F-JUN", "MARCA COMPLETA": "CHILANO", DESCRICAO_NCM: "VINHOS", "FOB US$": 180, C9L: 0 });
+    const response = await ask("Quando foi a última importação de Chilano?");
+    expect(response.status).toBe(200);
+    expect(response.body.answer).toContain("não foi possível calcular o preço médio");
+    expect(state.messages).toHaveLength(2);
     noDebit();
   });
 
@@ -215,10 +300,10 @@ describe("monthly label questions over HTTP", () => {
     expect(response.body.answer).toContain("CHILANO, junho de 2026");
     expect(response.body.answer).toContain("US$ 20.00/C9L");
     expect(response.body.answer).not.toMatch(/participação do faturamento|CYT RESERVADO|US\$ 900/i);
-    expect(response.body.credits_remaining).toBe(3);
+    expect(response.body.credits_remaining).toBe(2);
     expect(imported()).toHaveLength(2);
     expect(imported()[1]).toMatchObject({ eq: { "MARCA COMPLETA": "CHILANO", ANO: 2026, "MÊS": "F-JUN" }, in: { DESCRICAO_NCM: ["VINHOS"] } });
-    noDebit();
+    paidOnce(response);
   });
 
   it("does not turn the exact 'when and value of the latest Chilano import' request into a paid all-market total", async () => {
@@ -261,8 +346,8 @@ describe("monthly label questions over HTTP", () => {
     expect(imported()).toHaveLength(1);
     expect(imported()[0]).toMatchObject({ eq: { "MARCA COMPLETA": "DON MELCHOR", ANO: 2025 }, in: { DESCRICAO_NCM: ["VINHOS"] } });
     expect(state.messages.map(message => message.role)).toEqual(["user", "assistant"]);
-    expect(response.body.credits_remaining).toBe(3);
-    noDebit();
+    expect(response.body.credits_remaining).toBe(2);
+    paidOnce(response);
   });
 
   it("calculates FOB/C9L in the most recent month within the selected product, never the global ranking", async () => {
@@ -273,7 +358,7 @@ describe("monthly label questions over HTTP", () => {
     expect(response.body.answer).toContain("data de uma operação individual");
     expect(imported()).toHaveLength(2);
     expect(imported()[1]).toMatchObject({ eq: { "MARCA COMPLETA": "DON MELCHOR", ANO: 2026, "MÊS": "F-JUN" }, in: { DESCRICAO_NCM: ["VINHOS"] } });
-    noDebit();
+    paidOnce(response);
   });
 
   it("does not substitute another entity for an unknown label", async () => {
@@ -298,7 +383,7 @@ describe("monthly label questions over HTTP", () => {
     expect(response.body.answer).toContain("março de 2025");
     expect(response.body.answer).toContain("US$ 12.00/C9L");
     expect(imported()[0].eq.ANO).toBe(2025);
-    noDebit();
+    paidOnce(response);
   });
 
   it("keeps the selected year and month bounds on both the latest-month lookup and weighted-price rows", async () => {
@@ -317,7 +402,7 @@ describe("monthly label questions over HTTP", () => {
       expect(query.lte).toMatchObject({ ANO: 2025, "MÊS": "C-\uffff" });
       expect(query.in).toMatchObject({ DESCRICAO_NCM: ["VINHOS"] });
     }
-    noDebit();
+    paidOnce(response);
   });
 
   it("keeps accents in an existing label's identity", async () => {
@@ -326,6 +411,6 @@ describe("monthly label questions over HTTP", () => {
     expect(response.status).toBe(200);
     expect(response.body.answer).toContain("CHÂTEAU BELLE em fevereiro");
     expect(imported()[0].eq["MARCA COMPLETA"]).toBe("CHÂTEAU BELLE");
-    noDebit();
+    paidOnce(response);
   });
 });

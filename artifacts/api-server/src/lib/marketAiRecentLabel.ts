@@ -18,21 +18,21 @@ export function parseRecentLabelQuestion(question: string, currentYear: number):
   const period = folded.match(/\s+(?:(?:em|no ano de)\s+((?:19|20)\d{2})|(?:nesse|neste|este|no corrente|no atual)\s+ano)$/u);
   const stem = period ? folded.slice(0, -period[0].length) : folded;
   const pricePatterns = [
-    /^(?:(?:quando\s+e\s+)?qual\s+(?:(?:e|foi)\s+)?o\s+)?preco medio da ultima importacao (?:do rotulo |de )(.+)$/u,
-    /^(?:(?:quando\s+e\s+)?qual\s+(?:(?:e|foi)\s+)?o\s+)?preco(?: medio)? (?:no|do) mes mais recente (?:do rotulo |de )(.+)$/u,
-    /^(?:(?:quando\s+e\s+)?qual\s+(?:(?:e|foi)\s+)?o\s+)?preco medio da importacao mais recente (?:do rotulo |de )(.+)$/u,
+    /^(?:(?:quando\s+e\s+)?qual\s+(?:(?:e|foi)\s+)?o\s+)?preco medio da ultima importacao (?:do rotulo (?:de |do |da )?|de )(.+)$/u,
+    /^(?:(?:quando\s+e\s+)?qual\s+(?:(?:e|foi)\s+)?o\s+)?preco(?: medio)? (?:no|do) mes mais recente (?:do rotulo (?:de |do |da )?|de )(.+)$/u,
+    /^(?:(?:quando\s+e\s+)?qual\s+(?:(?:e|foi)\s+)?o\s+)?preco medio da importacao mais recente (?:do rotulo (?:de |do |da )?|de )(.+)$/u,
   ];
   const valuePatterns = [
-    /^(?:(?:quando\s+e\s+)?qual\s+(?:(?:e|foi)\s+)?o\s+)?valor(?: fob)? da (?:ultima importacao|importacao mais recente) (?:do rotulo |de |do |da )(.+)$/u,
+    /^(?:(?:quando\s+e\s+)?qual\s+(?:(?:e|foi)\s+)?o\s+)?valor(?: fob)? da (?:ultima importacao|importacao mais recente) (?:do rotulo (?:de |do |da )?|de |do |da )(.+)$/u,
   ];
   const latestMonthPatterns = [
-    /^quando (?:foi|ocorreu) a (?:ultima importacao|importacao mais recente) (?:do rotulo |de |do |da )(.+)$/u,
-    /^qual (?:foi )?o (?:ultimo mes|mes mais recente) com importacoes (?:do rotulo |de |do |da )(.+)$/u,
+    /^quando (?:foi|ocorreu) a (?:ultima importacao|importacao mais recente) (?:do rotulo (?:de |do |da )?|de |do |da )(.+)$/u,
+    /^qual (?:foi )?o (?:ultimo mes|mes mais recente) com importacoes (?:do rotulo (?:de |do |da )?|de |do |da )(.+)$/u,
   ];
   const monthPatterns = [
-    /^quando (?:foram|ocorreram) as importacoes (?:do rotulo |de )(.+)$/u,
+    /^quando (?:foram|ocorreram) as importacoes (?:do rotulo (?:de |do |da )?|de )(.+)$/u,
     /^(?:em )?quais meses (?:o rotulo )?(.+?) (?:entrou|foi importado|teve importacoes)$/u,
-    /^(?:em )?quais meses (?:houve )?importacoes (?:do rotulo |de )(.+)$/u,
+    /^(?:em )?quais meses (?:houve )?importacoes (?:do rotulo (?:de |do |da )?|de )(.+)$/u,
   ];
   const price = pricePatterns.map(pattern => stem.match(pattern)).find(Boolean);
   const value = !price && valuePatterns.map(pattern => stem.match(pattern)).find(Boolean);

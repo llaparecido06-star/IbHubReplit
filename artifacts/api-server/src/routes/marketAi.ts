@@ -55,7 +55,7 @@ import {
   normalizeDimForTable,
 } from "../lib/marketAiRouter.js";
 import { getBaseCoverage, buildBaseIntro, buildCoverageNote, translateIntro, detectLangFromText, BASE_PROFILE } from "../lib/marketAiBaseInfo.js";
-import { BRASIL_IMPORTS_MONTHS, formatRecentLabelResult, parseRecentLabelQuestion } from "../lib/marketAiRecentLabel.js";
+import { BRASIL_IMPORTS_MONTHS, formatRecentLabelResult, parseRecentLabelQuestion, type RecentLabelQuestion } from "../lib/marketAiRecentLabel.js";
 import { getMarketAiAccessStatus } from "../lib/marketAiAccess.js";
 import { CompanyWalletUnavailableError, resolveCompanyWalletOwner } from "./companyWallets.js";
 import {
@@ -10744,8 +10744,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       return;
     }
     // A single label's latest month/price or months of activity is not a ranking.
-    // The source contains ANO/MÊS, not individual shipment dates. Until this
-    // query has its own paid-turn execution manifest, answer it without debit.
+    // The source contains ANO/MÊS, not individual shipment dates.
     const recentLabelRequest = tableName === "market_brasil_imports"
       ? parseRecentLabelQuestion(
         persistedQuestion,
@@ -10754,6 +10753,8 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       : null;
     if (recentLabelRequest) {
       try {
+        let paidMonthlyExecution: Record<string, unknown> | undefined;
+        let paidMonthlyBlocks: string[] = [];
         const selectedPeriod = buildPeriodFilter(filtros);
         const applySelectedPeriod = (query: any): any => {
           if (selectedPeriod.anoMin != null) query = query.gte("ANO", selectedPeriod.anoMin);
@@ -10796,6 +10797,14 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           let latestYear: number | undefined;
           let latestMonth: number | undefined;
           let latestMonthCode: string | undefined;
+          const executedBlocks: string[] = [];
+          let monthlyExecution: {
+            analysis_type: string;
+            request: RecentLabelQuestion;
+            required_blocks: string[];
+            tool_args: Array<Record<string, unknown>>;
+          } | undefined;
+          let hasChargeableData = false;
           if (recentLabelRequest.kind !== "year_months") {
             let latest: any = supabaseAdmin.from("market_brasil_imports" as any)
               .select('"ANO","MÊS"').eq("MARCA COMPLETA", label);
@@ -10808,6 +10817,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             latestYear = Number((data as any[])?.[0]?.ANO);
             latestMonthCode = String((data as any[])?.[0]?.["MÊS"] ?? "").trim();
             latestMonth = "ABCDEFGHIJKL".indexOf(latestMonthCode.charAt(0).toUpperCase()) + 1;
+            if (Number.isFinite(latestYear) && (latestMonth ?? 0) > 0) executedBlocks.push("latest_month");
           } else {
             latestYear = recentLabelRequest.year;
           }
@@ -10819,6 +10829,28 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           } else if (recentLabelRequest.kind !== "year_months" && (!latestYear || !latestMonth)) {
             answer = formatRecentLabelResult(recentLabelRequest, label, []);
           } else {
+            const scope = {
+              table: "market_brasil_imports", label,
+              selected_period: selectedPeriod,
+              products: filtros.produtos ?? [],
+            };
+            monthlyExecution = {
+              analysis_type: "recent_label",
+              request: recentLabelRequest,
+              required_blocks: recentLabelRequest.kind === "year_months"
+                ? ["monthly_rows"] : ["latest_month", "monthly_rows"],
+              tool_args: [
+                ...(recentLabelRequest.kind === "year_months" ? [] : [{
+                  block: "latest_month", ...scope, year: recentLabelRequest.year ?? null,
+                  order: ["ANO desc", "MÊS desc"], limit: 1,
+                }]),
+                {
+                  block: "monthly_rows", ...scope, year: latestYear,
+                  month_code: latestMonthCode ?? null,
+                  columns: recentLabelRequest.kind === "year_months" ? ["MÊS"] : ["MÊS", "FOB US$", "C9L"],
+                },
+              ],
+            };
             const PAGE = 1000;
             const MAX_ROWS = 20_000;
             const months = new Set<number>();
@@ -10854,10 +10886,22 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
               offset += PAGE;
             }
             if (offset >= MAX_ROWS) throw new Error("Limite seguro de linhas excedido na consulta mensal");
+            executedBlocks.push("monthly_rows");
+            const weightedPrice = !invalidPriceRows && totalC9l > 0 ? totalFob / totalC9l : null;
             answer = formatRecentLabelResult(
               recentLabelRequest, label, [...months],
-              !invalidPriceRows && totalC9l > 0 ? totalFob / totalC9l : null, latestYear,
+              weightedPrice, latestYear,
             );
+            hasChargeableData = months.size > 0
+              && (recentLabelRequest.kind === "year_months"
+                || (weightedPrice != null && Number.isFinite(weightedPrice) && weightedPrice > 0))
+              && monthlyExecution.required_blocks.every((block, index) => executedBlocks[index] === block);
+          }
+          if (hasChargeableData && monthlyExecution) {
+            // Materialize the exact month and row-query scope in the paid plan.
+            // The transaction commits the credit, messages and receipt together.
+            paidMonthlyExecution = monthlyExecution;
+            paidMonthlyBlocks = executedBlocks;
           }
         }
         if (filtros.produtos?.length) {
@@ -10874,6 +10918,30 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         // Do not let a later "Confirmar" execute that stale plan.
         await clearPendingMarketIntentConfirmation(finalSessionId, userId);
         await clearPendingProgressiveMarketIntent(finalSessionId, userId);
+        if (paidMonthlyExecution) {
+          const paidTurn = createMarketAiPaidTurnArtifacts({
+            tableName, mode: "recent_label", question: persistedQuestion, filtros,
+            execution: paidMonthlyExecution, answer,
+            usedTools: true, toolReturnedData: true,
+            preQueryOk: true, postQueryOk: true,
+            executedBlocks: paidMonthlyBlocks,
+          });
+          if (!paidTurn.receipt.charged) throw new Error("Monthly label result was not approved for billing");
+          const { ok, credits_remaining, credits_total, replayed_answer } = await consumeIaCredit(
+            userId, finalSessionId, persistedQuestion, answer, paidTurn.plan, paidTurn.receipt,
+            req.header("X-Company-Wallet-Id") ?? undefined,
+          );
+          if (!ok) {
+            res.status(402).json({ error: "Sem créditos IA", credits_remaining: 0 });
+            return;
+          }
+          res.json({
+            answer: replayed_answer ?? answer, suggestions: [], session_id: finalSessionId,
+            credits_remaining, credits_total, turn_id: paidTurn.receipt.turn_id,
+            plan_hash: paidTurn.plan.plan_hash, replayed: replayed_answer != null,
+          });
+          return;
+        }
         await saveMessages(finalSessionId, persistedQuestion, answer);
         res.json({
           answer, suggestions: [], session_id: finalSessionId,

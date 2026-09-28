@@ -51,11 +51,11 @@ Chamadas dinâmicas e modos especializados também precisam finalizar toda norma
 
 **How to apply:** Use uma função pura de materialização para confirmação, plano e despacho. Execute clones imutáveis dos argumentos armazenados; qualquer transformação posterior torna o turno não cobrável.
 
-Perguntas pontuais sobre a “última importação” de um rótulo só podem responder pelo último **mês/ano registrado** na fonte Brasil Importação; nunca atribuir data de uma operação individual. O preço médio desse mês precisa ser ponderado por soma(FOB)/soma(C9L), não reutilizado de ranking de todo o período. Sem manifesto de execução paga próprio para essa consulta, responda gratuitamente, com a granularidade declarada.
+Perguntas pontuais sobre a “última importação” de um rótulo só podem responder pelo último **mês/ano registrado** na fonte Brasil Importação; nunca atribuir data de uma operação individual. O preço médio desse mês precisa ser ponderado por soma(FOB)/soma(C9L), não reutilizado de ranking de todo o período. Uma resposta com dados válidos deve cobrar um crédito com plano e recibo da própria consulta mensal; ausência, ambiguidade, falha e recusa continuam gratuitas.
 
-**Why:** Um pedido de preço da última importação recebeu um Top 15 geral e outro pedido de “quando foram as importações ... nesse ano” tornou “nesse ano” parte do nome do produtor. A fonte só disponibiliza mês/ano, e cobrar a consulta especializada fora do plano auditável violaria a identidade entre intenção e execução.
+**Why:** Um pedido de preço da última importação recebeu um Top 15 geral e outro pedido de “quando foram as importações ... nesse ano” tornou “nesse ano” parte do nome do produtor. A fonte só disponibiliza mês/ano. O bypass gratuito evitava cobranças sem plano auditável, mas também deixou sem débito pesquisas mensais respondidas; o usuário confirmou que cada pergunta atendida deve gastar um crédito.
 
-**How to apply:** Resolva a entidade rótulo contra valores canônicos, encontre o mês mais recente da própria entidade e consulte apenas esse mês; para “nesse ano”, liste os meses com registros no ano civil indicado. Mantenha confirmação/cobrança desligadas até materializar esse modo no mesmo contrato de plano e recibo.
+**How to apply:** Resolva a entidade rótulo contra valores canônicos, encontre o mês mais recente da própria entidade e consulte apenas esse mês; para “nesse ano”, liste os meses com registros no ano civil indicado. Vincule a consulta bem-sucedida ao plano/recibo e ao commit atômico de crédito e mensagens; não cobre uma negativa ou falha.
 
 Interprete perguntas temporais que trazem um rótulo pelo texto original da pessoa, antes do corretor genérico de vocabulário analítico. O ano explícito pertence ao período, não ao nome; filtros de produto e período selecionados na interface também limitam a consulta e devem aparecer na resposta.
 
@@ -73,7 +73,7 @@ Perguntas compostas como “quando e qual foi o valor da última importação de
 
 **Why:** Uma formulação composta sobre um rótulo conhecido foi validada como total de mercado por país de origem com filtros vazios, produziu um FOB amplo e debitou crédito sem responder quando o rótulo entrou. Verificar apenas que a resposta tem uma métrica autorizada não comprova que o recorte da pergunta sobreviveu.
 
-**How to apply:** Capture intenções temporais explícitas antes do planejamento genérico; resolva o nome no catálogo, consulte somente ANO/MÊS dentro dos filtros selecionados e responda gratuitamente sem buscar FOB. Em regressões HTTP, confira que não há RPC paga, que o rótulo está no filtro da consulta e que o mês vem da própria entidade.
+**How to apply:** Capture intenções temporais explícitas antes do planejamento genérico; resolva o nome no catálogo e consulte somente o último ANO/MÊS dentro dos filtros selecionados, agregando preço apenas quando a resposta exige. Em regressões HTTP, confira que não há ranking ou soma absoluta divulgada, que o rótulo está no filtro e que só a resposta válida é cobrada.
 
 A mesma abertura composta (“quando e qual foi...”) também ocorre com **preço médio**. Ela deve percorrer a consulta mensal do rótulo, não cair no ranking genérico de share de todos os rótulos; o preço de ranking no período inteiro não responde ao preço ponderado do último mês.
 
@@ -85,4 +85,4 @@ Uma pergunta como “quando foi a última importação de/do rótulo [nome]?” 
 
 **Why:** o interpretador genérico perdeu “última”, ora aplicando o rótulo como filtro circular de 100% de share, ora exibindo um ranking amplo. O usuário esclareceu que espera mês e preço médio do registro mais recente de Chilano; a fonte tem múltiplas linhas no último mês, então escolher uma linha isolada ou o preço do ranking distorceria o resultado.
 
-**How to apply:** distinga essa intenção da solicitação de valor absoluto/confidencial. Retorne a competência mais recente, agregue FOB/C9L apenas nas linhas do rótulo naquele mês para obter o preço ponderado e não exponha totais ou share. Teste grafias com e sem acento, inclusive “do rótulo”.
+**How to apply:** distinga essa intenção da solicitação de valor absoluto/confidencial. Retorne a competência mais recente, agregue FOB/C9L apenas nas linhas do rótulo naquele mês para obter o preço ponderado e não exponha totais ou share. Teste grafias com e sem acento, inclusive “do rótulo de” antes do nome canônico.
