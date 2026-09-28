@@ -388,6 +388,7 @@ interface AdminRecentSession extends Session {
   user_email?: string | null;
   active_plan?: string | null;
   credits_spent?: number | null;
+  credits_spent_source?: "session_usage_log" | "legacy_receipts_only" | "untracked";
   credits_remaining?: number | null;
   credits_total?: number | null;
   pais: string;
@@ -400,6 +401,16 @@ interface AdminAuditMessage {
   content: string;
   created_at: string;
   suggestions?: string[];
+  paid_turn_id?: string | null;
+}
+
+interface PaidTurnVerification {
+  status: "verified" | "integrity_error" | "legacy_missing_evidence" | "legacy_incomplete"
+    | "legacy_ambiguous_answer" | "legacy_text_match_only";
+  assistant_message_id: string | null;
+  usage_log_id: string | null;
+  linked_debits: number;
+  exact_answer_matches: number;
 }
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
@@ -902,6 +913,8 @@ function MercadoIAPageInner() {
   const [adminAudience, setAdminAudience] = useState<AdminAudience>("all");
   const [auditSession, setAuditSession] = useState<AdminRecentSession | null>(null);
   const [auditMessages, setAuditMessages] = useState<AdminAuditMessage[]>([]);
+  const [auditPaidTurns, setAuditPaidTurns] = useState<Array<{ turn_id: string; verification: PaidTurnVerification }>>([]);
+  const [auditLegacyUsageCount, setAuditLegacyUsageCount] = useState(0);
   const [auditLoading, setAuditLoading] = useState(false);
   const [auditError, setAuditError] = useState<string | null>(null);
 
@@ -1018,8 +1031,11 @@ function MercadoIAPageInner() {
         role: message.role,
         content: message.content,
         created_at: message.created_at,
+        paid_turn_id: message.paid_turn_id,
         suggestions: message.suggestions ?? parseSuggestions(message.content),
       })));
+      setAuditPaidTurns(data.paid_turns ?? []);
+      setAuditLegacyUsageCount(data.credit_usage?.session_only_legacy_count ?? 0);
     } catch (err) {
       setAuditError(err instanceof Error ? err.message : "Erro ao carregar histórico");
     } finally {
@@ -1030,6 +1046,8 @@ function MercadoIAPageInner() {
   const closeAuditSession = useCallback(() => {
     setAuditSession(null);
     setAuditMessages([]);
+    setAuditPaidTurns([]);
+    setAuditLegacyUsageCount(0);
     setAuditError(null);
     setAuditLoading(false);
   }, []);
@@ -1394,7 +1412,11 @@ function MercadoIAPageInner() {
             { label: "Usuário", value: auditSession.user_name },
             { label: "E-mail", value: auditSession.user_email || "Não informado" },
             { label: "Plano ativo", value: formatPlanLabel(auditSession.active_plan) },
-            { label: "Créditos gastos", value: auditSession.credits_spent == null ? "Não rastreado" : String(auditSession.credits_spent) },
+            { label: "Créditos gastos", value: auditSession.credits_spent == null
+              ? "Não rastreado"
+              : auditSession.credits_spent_source === "legacy_receipts_only"
+                ? `${auditSession.credits_spent} (recibos antigos; sem log vinculado)`
+                : String(auditSession.credits_spent) },
             {
               label: "Créditos restantes",
               value: auditSession.credits_remaining == null
@@ -1415,6 +1437,29 @@ function MercadoIAPageInner() {
         </div>
 
         <div style={{ flex: 1, minHeight: 180, overflowY: "auto", padding: isMobile ? "16px" : "20px 24px" }}>
+          {!auditLoading && !auditError && (auditPaidTurns.length > 0 || auditLegacyUsageCount > 0) && (
+            <div style={{ padding: 12, marginBottom: 18, border: `1px solid ${BORDER}`, borderRadius: 10, fontSize: 12, color: NAVY }}>
+              <strong>Verificação de respostas pagas</strong>
+              {auditPaidTurns.map(turn => {
+                const labels: Record<PaidTurnVerification["status"], string> = {
+                  verified: "Vínculo verificado: mensagem, débito e recibo",
+                  integrity_error: "Inconsistência nos IDs — revisão necessária",
+                  legacy_missing_evidence: "Legado: sem débito vinculado nem resposta correspondente — revisão separada, sem ajuste automático",
+                  legacy_incomplete: "Legado: evidência incompleta — não atribuir cobrança à mensagem",
+                  legacy_ambiguous_answer: "Legado: texto repetido — não é possível identificar qual mensagem foi paga",
+                  legacy_text_match_only: "Legado: texto coincide, mas falta ID da mensagem",
+                };
+                return <div key={turn.turn_id} style={{ marginTop: 8 }}>
+                  {labels[turn.verification.status]} · turno {turn.turn_id}
+                  {turn.verification.assistant_message_id && ` · mensagem ${turn.verification.assistant_message_id}`}
+                  {turn.verification.usage_log_id && ` · débito ${turn.verification.usage_log_id}`}
+                </div>;
+              })}
+              {auditLegacyUsageCount > 0 && <div style={{ marginTop: 8 }}>
+                {auditLegacyUsageCount} débito(s) antigo(s) vinculado(s) somente à sessão; não atribuídos a mensagens.
+              </div>}
+            </div>
+          )}
           {auditLoading && (
             <div style={{ minHeight: 160, display: "flex", alignItems: "center", justifyContent: "center", gap: 10, color: MUTED, fontSize: 14 }}>
               <div style={{ width: 18, height: 18, border: `2px solid ${GOLD}35`, borderTopColor: GOLD, borderRadius: "50%", animation: "spin 0.8s linear infinite" }} />
@@ -1437,6 +1482,9 @@ function MercadoIAPageInner() {
             <div key={message.id} style={{ display: "flex", flexDirection: "column", alignItems: message.role === "user" ? "flex-end" : "flex-start", marginBottom: 18 }}>
               <div style={{ marginBottom: 4, fontSize: 11, color: MUTED }}>
                 {message.role === "user" ? auditSession.user_name : "IA de Mercado"} · {formatAuditDate(message.created_at)}
+                {message.paid_turn_id && auditPaidTurns.some(turn =>
+                  turn.turn_id === message.paid_turn_id && turn.verification.status === "verified"
+                ) && " · Resposta paga verificada"}
               </div>
               {message.role === "user"
                 ? <div style={{ maxWidth: "86%", backgroundColor: NAVY, color: WHITE, padding: "10px 14px", borderRadius: "14px 14px 4px 14px", fontSize: 14, lineHeight: 1.55, whiteSpace: "pre-wrap" }}>{message.content}</div>

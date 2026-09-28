@@ -645,10 +645,9 @@ export async function consumeIaCredit(
       p_execution_plan: executionPlan,
       p_receipt: receipt,
   };
-  let { data: atomicRemaining, error: atomicError } = await supabaseAdmin
-    .rpc("commit_market_ai_paid_turn_v5" as any, rpcArgs);
-  // v5 is required for both personal and company turns. Falling back to v4/v3
-  // would either lose actor attribution or debit the wrong wallet.
+  const { data: atomicRemaining, error: atomicError } = await supabaseAdmin
+    .rpc("commit_market_ai_paid_turn_v6" as any, rpcArgs);
+  // Never fall back to v5: it can debit without identifying the paid message.
 
   if (!atomicError && (typeof atomicRemaining === "number" || (atomicRemaining && typeof atomicRemaining === "object"))) {
     const atomic = atomicRemaining as number | Record<string, unknown>;
@@ -665,6 +664,14 @@ export async function consumeIaCredit(
     if (remaining < 0) {
       return { ok: false, credits_remaining: 0, credits_total: current.credits_total };
     }
+    if (typeof atomic === "number"
+      || (atomic.replayed !== true && (
+        atomic.turn_id !== receipt.turn_id
+        || typeof atomic.assistant_message_id !== "string"
+        || typeof atomic.usage_log_id !== "string"
+      ))) {
+      throw new Error("Market AI paid commit did not return a linked message and debit");
+    }
     return {
       ok: true,
       credits_remaining: remaining,
@@ -678,7 +685,7 @@ export async function consumeIaCredit(
         : {}),
     };
   }
-  throw atomicError ?? new Error("commit_market_ai_paid_turn_v3 returned an invalid result");
+  throw atomicError ?? new Error("commit_market_ai_paid_turn_v6 returned an invalid result");
 }
 
 /**

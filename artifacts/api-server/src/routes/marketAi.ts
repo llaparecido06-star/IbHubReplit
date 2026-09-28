@@ -33,6 +33,7 @@ import {
   type MarketAiExecutionPlan,
   type MarketAiPaidTurnReceipt,
 } from "../lib/marketAiPaidTurn.js";
+import { auditMarketAiPaidTurn } from "../lib/marketAiPaidTurnAudit.js";
 import { getMarketAiAuditSnapshot, marketAiConversationAuditJob } from "../jobs/marketAiConversationAudit.js";
 import {
   TABLE_MAP,
@@ -13011,7 +13012,7 @@ router.get("/market-ai/admin/sessions/:id", async (req: Request, res: Response):
       supabaseAdmin.auth.admin.getUserById((session as any).user_id),
       supabaseAdmin
         .from("market_ai_messages")
-        .select("id, role, content, created_at")
+        .select("id, role, content, created_at, paid_turn_id")
         .eq("session_id", req.params.id)
         .order("created_at", { ascending: true }),
       supabaseAdmin
@@ -13021,14 +13022,15 @@ router.get("/market-ai/admin/sessions/:id", async (req: Request, res: Response):
         .maybeSingle(),
       supabaseAdmin
         .from("ai_credit_usage_log")
-        .select("credits_used, paid_turn_id")
+        .select("id, session_id, credits_used, paid_turn_id")
         .eq("session_id", req.params.id)
         .eq("credit_type", "market_ia"),
     ]);
     if (messagesResult.error) throw messagesResult.error;
+    if (usageResult.error) throw usageResult.error;
     const paidTurnsResult = await supabaseAdmin
       .from("market_ai_paid_turns")
-      .select("turn_id, user_id, session_id, plan_hash, execution_plan, receipt, answer_content, created_at")
+      .select("turn_id, user_id, session_id, plan_hash, execution_plan, receipt, answer_content, created_at, user_message_id, assistant_message_id, usage_log_id")
       .eq("session_id", req.params.id)
       .order("created_at", { ascending: true });
     if (paidTurnsResult.error) throw paidTurnsResult.error;
@@ -13042,9 +13044,7 @@ router.get("/market-ai/admin/sessions/:id", async (req: Request, res: Response):
     const receiptCredits = validationReceipts.filter(receipt => receipt.charged === true).length;
     const creditsSpent = usageRows?.length
       ? usageRows.reduce((sum, row) => sum + Math.max(0, Number(row.credits_used) || 0), 0)
-      : receiptCredits > 0
-        ? receiptCredits
-        : null;
+      : receiptCredits > 0 ? receiptCredits : null;
     const processedMessages = (messagesResult.data ?? []).map((m: any) => ({
       ...m,
       suggestions: m.role === "assistant" ? extractSuggestions(m.content) : [],
@@ -13063,9 +13063,13 @@ router.get("/market-ai/admin/sessions/:id", async (req: Request, res: Response):
         : [],
     }));
     const paidTurns = ((paidTurnsResult.data ?? []) as any[]).map(turn => ({
-        ...turn,
-        usage_linked: usageRows?.some(row => row.paid_turn_id === turn.turn_id) === true,
-      }));
+      ...turn,
+      verification: auditMarketAiPaidTurn(
+        turn,
+        (messagesResult.data ?? []) as any[],
+        usageRows ?? [],
+      ),
+    }));
     const unlinkedUsage = (usageRows ?? []).filter(row => !row.paid_turn_id);
 
     res.json({
@@ -13076,6 +13080,8 @@ router.get("/market-ai/admin/sessions/:id", async (req: Request, res: Response):
         user_email: ownerAuthResult.data?.user?.email ?? null,
         active_plan: resolveAdminEffectivePlan(ownerProfile),
         credits_spent: creditsSpent,
+        credits_spent_source: usageRows?.length ? "session_usage_log"
+          : receiptCredits > 0 ? "legacy_receipts_only" : "untracked",
         credits_remaining: currentCredits?.credits_remaining ?? null,
         credits_total: currentCredits?.credits_total ?? null,
       },
@@ -13084,6 +13090,7 @@ router.get("/market-ai/admin/sessions/:id", async (req: Request, res: Response):
       credit_usage: {
         linked: (usageRows ?? []).filter(row => Boolean(row.paid_turn_id)),
         unlinked_legacy: unlinkedUsage,
+        session_only_legacy_count: unlinkedUsage.length,
       },
       pending_geography_clarification: (() => {
         const pending = parsePendingBrasilImportsGeographyClarification((session as any).filtros);

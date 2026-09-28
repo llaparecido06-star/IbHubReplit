@@ -64,6 +64,10 @@ export function createMarketAiExecutionPlan(input: {
 
 export interface MarketAiPaidTurnReceipt {
   turn_id: string;
+  /** Filled by the transactional v6 commit, not supplied by the model. */
+  user_message_id?: string;
+  assistant_message_id?: string;
+  usage_log_id?: string;
   created_at: string;
   question: string;
   table_name: string;

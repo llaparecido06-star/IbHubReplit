@@ -61,7 +61,7 @@ vi.mock("../lib/supabase.js", () => ({
     },
     rpc: async (name: string, args: unknown) => {
       state.calls.push({ kind: "rpc", name, args });
-      if (name === "commit_market_ai_paid_turn_v5") {
+      if (name === "commit_market_ai_paid_turn_v6") {
         const payload = args as any;
         const receipt = payload?.p_receipt ?? {};
         if (state.committed && receipt.turn_id === state.committed.turn_id) {
@@ -76,6 +76,8 @@ vi.mock("../lib/supabase.js", () => ({
               credits_total: 3,
               turn_id: state.committed.turn_id,
               plan_hash: state.committed.plan_hash,
+              assistant_message_id: "test-message-id",
+              usage_log_id: "test-usage-id",
             },
             error: null,
           };
@@ -95,6 +97,8 @@ vi.mock("../lib/supabase.js", () => ({
             credits_total: 3,
             turn_id: receipt.turn_id,
             plan_hash: receipt.plan_hash,
+            assistant_message_id: "test-message-id",
+            usage_log_id: "test-usage-id",
           },
           error: null,
         };
@@ -178,10 +182,10 @@ const surfaceSnapshot = () => ({
   ).length,
   dataRpcs: state.calls.filter(call =>
     call.kind === "rpc"
-       && !/^(?:sync_paid_plan_ai_credits|commit_market_ai_paid_turn_v5|find_market_ai_paid_turn_v1|market_ai_.*catalog)/.test(call.name),
+       && !/^(?:sync_paid_plan_ai_credits|commit_market_ai_paid_turn_v6|find_market_ai_paid_turn_v1|market_ai_.*catalog)/.test(call.name),
   ).length,
   commits: state.calls.filter(call =>
-     call.kind === "rpc" && call.name === "commit_market_ai_paid_turn_v5",
+     call.kind === "rpc" && call.name === "commit_market_ai_paid_turn_v6",
   ).length,
   credits: state.credits,
 });
@@ -329,7 +333,7 @@ describe("Stage 4 HTTP Market AI contract", () => {
     ).length).toBeGreaterThan(0);
     expect(state.credits).toBe(2);
     const commits = state.calls.filter(call =>
-       call.kind === "rpc" && call.name === "commit_market_ai_paid_turn_v5",
+       call.kind === "rpc" && call.name === "commit_market_ai_paid_turn_v6",
     );
     expect(commits).toHaveLength(1);
     expect((commits[0].args as any).p_actor_id).toBe(state.userId);
@@ -359,7 +363,7 @@ describe("Stage 4 HTTP Market AI contract", () => {
     expect(replay.body.answer).toBe(executed.body.answer);
     expect(state.credits).toBe(2);
     expect(state.calls.filter(call =>
-       call.kind === "rpc" && call.name === "commit_market_ai_paid_turn_v5",
+       call.kind === "rpc" && call.name === "commit_market_ai_paid_turn_v6",
     )).toHaveLength(1);
     expect(state.calls.filter(call =>
       call.kind === "rpc" && call.name === "market_brasil_imports_filtered",

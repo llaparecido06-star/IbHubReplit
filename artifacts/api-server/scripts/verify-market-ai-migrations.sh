@@ -45,7 +45,7 @@ CREATE TABLE market_ai_sessions (
   title text, updated_at timestamptz DEFAULT now()
 );
 CREATE TABLE market_ai_messages (
-  id bigserial PRIMARY KEY, session_id uuid NOT NULL, role text NOT NULL, content text NOT NULL,
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), session_id uuid NOT NULL, role text NOT NULL, content text NOT NULL,
   created_at timestamptz DEFAULT now()
 );
 CREATE TABLE ai_search_credits (
@@ -59,7 +59,7 @@ CREATE TABLE ai_ia_credits (
   updated_at timestamptz DEFAULT now()
 );
 CREATE TABLE ai_credit_usage_log (
-  id bigserial PRIMARY KEY, user_id uuid NOT NULL, credit_type text NOT NULL,
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL, credit_type text NOT NULL,
   credits_used int NOT NULL, session_id uuid, created_at timestamptz DEFAULT now()
 );
 CREATE OR REPLACE FUNCTION sync_paid_plan_ai_credits(p_user_id uuid)
@@ -81,6 +81,10 @@ CREATE TABLE company_ai_wallet_shares (
 CREATE OR REPLACE FUNCTION auth.uid()
 RETURNS uuid LANGUAGE sql STABLE AS $$
   SELECT NULLIF(current_setting('request.jwt.claim.sub', true), '')::uuid
+$$;
+CREATE OR REPLACE FUNCTION auth.role()
+RETURNS text LANGUAGE sql STABLE AS $$
+  SELECT COALESCE(NULLIF(current_setting('request.jwt.claim.role', true), ''), 'service_role')
 $$;
 CREATE OR REPLACE FUNCTION public.commit_market_ai_paid_turn(
   uuid, uuid, text, text
@@ -105,7 +109,8 @@ for migration in \
   v184_market_ai_paid_turn_replay_audit.sql \
   v185_market_ai_paid_turn_v4.sql \
   v187_company_ai_wallet.sql \
-  v188_company_ai_wallet_transactional_authorization.sql; do
+  v188_company_ai_wallet_transactional_authorization.sql \
+  v189_market_ai_paid_message_identity.sql; do
   "${PSQL[@]}" -f "$ROOT_DIR/supabase/migrations/$migration" >/dev/null
 done
 
@@ -703,4 +708,54 @@ brasil_price_range="$("${PSQL[@]}" -Atc "SELECT entity || '|' || avg_price_c9l |
   exit 1
 }
 
-echo "Market AI migrations compile and exact-trade/Global ranking RPCs passed."
+# v6 uses v5's locked wallet path while identifying the exact message even
+# when another bubble in the same session has identical content.
+"${PSQL[@]}" <<'SQL' >/dev/null
+INSERT INTO auth.users VALUES ('10000000-0000-0000-0000-000000000010');
+INSERT INTO ai_search_credits(user_id,credits_remaining,credits_total)
+  VALUES ('10000000-0000-0000-0000-000000000010',2,2);
+INSERT INTO ai_ia_credits(user_id,credits_remaining,credits_total)
+  VALUES ('10000000-0000-0000-0000-000000000010',2,2);
+INSERT INTO market_ai_sessions(id,user_id) VALUES
+  ('30000000-0000-0000-0000-000000000010','10000000-0000-0000-0000-000000000010');
+INSERT INTO market_ai_messages(session_id,role,content) VALUES
+  ('30000000-0000-0000-0000-000000000010','assistant','same answer');
+DO $$
+DECLARE
+  plan jsonb; payload jsonb; receipt jsonb; result jsonb;
+  v_turn_id uuid := '40000000-0000-4000-8000-000000000010';
+  v_user_id uuid := '10000000-0000-0000-0000-000000000010';
+  v_session_id uuid := '30000000-0000-0000-0000-000000000010';
+BEGIN
+  payload := jsonb_build_object('execution',jsonb_build_object('required_blocks',jsonb_build_array('totals')),
+    'question','which total','table_name','market_global','version',1);
+  plan := payload || jsonb_build_object('canonical_payload',payload::text,
+    'plan_hash',encode(extensions.digest(convert_to(payload::text,'UTF8'),'sha256'),'hex'));
+  receipt := jsonb_build_object('turn_id',v_turn_id,'pre_ok',true,'post_ok',true,
+    'charged',true,'plan_version',1,'plan_hash',plan->>'plan_hash','table_name','market_global',
+    'question','which total','answer_hash',
+    encode(extensions.digest(convert_to('same answer','UTF8'),'sha256'),'hex'),
+    'evidence',jsonb_build_object('used_tools',true,'tool_returned_data',true,
+      'executed_blocks',jsonb_build_array('totals')));
+  result := commit_market_ai_paid_turn_v6(
+    v_user_id,NULL,v_session_id,'which total','same answer',plan,receipt);
+  IF result->>'replayed' <> 'false'
+    OR result->>'assistant_message_id' IS NULL OR result->>'usage_log_id' IS NULL
+    OR (SELECT count(*) FROM market_ai_messages
+        WHERE session_id=v_session_id
+          AND content='same answer' AND paid_turn_id=v_turn_id) <> 1
+    OR (SELECT count(*) FROM ai_credit_usage_log WHERE paid_turn_id=v_turn_id) <> 1
+    OR (SELECT t.receipt->>'assistant_message_id' FROM market_ai_paid_turns t
+        WHERE t.turn_id=v_turn_id)
+      IS DISTINCT FROM result->>'assistant_message_id'
+  THEN RAISE EXCEPTION 'v6 did not persist exact debit and message identity'; END IF;
+  result := commit_market_ai_paid_turn_v6(
+    v_user_id,NULL,v_session_id,'which total','same answer',plan,receipt);
+  IF result->>'replayed' <> 'true'
+    OR (SELECT credits_remaining FROM ai_search_credits WHERE ai_search_credits.user_id=v_user_id) <> 1
+    OR (SELECT count(*) FROM ai_credit_usage_log WHERE paid_turn_id=v_turn_id) <> 1
+  THEN RAISE EXCEPTION 'v6 retry duplicated a charge'; END IF;
+END $$;
+SQL
+
+echo "Market AI migrations compile, exact-trade/Global rankings and paid-message linkage passed."
