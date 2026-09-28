@@ -119,3 +119,17 @@ mtime_ms = 1789736883324
 storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:d8bcdebb-60bd-4856-affe-92aeed4161f0/7dea78ab-00be-4e06-a37f-df07c9e2583c/083d8686-ab36-4182-88ab-79c161fab0c6"
 storage_version_token = "1789736905333035"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "cjkeOHfY4qNwNKvWZ0UFl"
+uri = "file://reports/market-ai-diagnosis-2026-09-28.md"
+type = "text"
+title = "Diagnóstico agregado da IA de Mercado"
+description = "Relatório privado com corte em 28/09/2026, revisão contextual, conciliação de cobranças e recomendação."
+logical_id = "6ba2254c-4826-4b79-b165-8af4bc98778e"
+content_hash = "sha256:558bbe3a9cb21e48a5487b50e22b21ddc9f858c00a3b6541e3e06c1859d9557e"
+size = 15681
+mtime_ms = 1790602318463
+storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:d8bcdebb-60bd-4856-affe-92aeed4161f0/6ba2254c-4826-4b79-b165-8af4bc98778e/42f0ba87-0368-42f7-a6e1-1108a9d6cfd5"
+storage_version_token = "1790602407831391"
+content_type = "text/markdown"

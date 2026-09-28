@@ -61,7 +61,7 @@ vi.mock("../lib/supabase.js", () => ({
     },
     rpc: async (name: string, args: unknown) => {
       state.calls.push({ kind: "rpc", name, args });
-      if (name === "commit_market_ai_paid_turn_v4") {
+      if (name === "commit_market_ai_paid_turn_v5") {
         const payload = args as any;
         const receipt = payload?.p_receipt ?? {};
         if (state.committed && receipt.turn_id === state.committed.turn_id) {
@@ -178,10 +178,10 @@ const surfaceSnapshot = () => ({
   ).length,
   dataRpcs: state.calls.filter(call =>
     call.kind === "rpc"
-       && !/^(?:sync_paid_plan_ai_credits|commit_market_ai_paid_turn_v3|find_market_ai_paid_turn_v1|market_ai_.*catalog)/.test(call.name),
+       && !/^(?:sync_paid_plan_ai_credits|commit_market_ai_paid_turn_v5|find_market_ai_paid_turn_v1|market_ai_.*catalog)/.test(call.name),
   ).length,
   commits: state.calls.filter(call =>
-    call.kind === "rpc" && /^commit_market_ai_paid_turn_v[34]$/.test(call.name),
+     call.kind === "rpc" && call.name === "commit_market_ai_paid_turn_v5",
   ).length,
   credits: state.credits,
 });
@@ -274,9 +274,11 @@ describe("Stage 4 HTTP Market AI contract", () => {
     ).length).toBeGreaterThan(0);
     expect(state.credits).toBe(2);
     const commits = state.calls.filter(call =>
-      call.kind === "rpc" && /^commit_market_ai_paid_turn_v[34]$/.test(call.name),
+       call.kind === "rpc" && call.name === "commit_market_ai_paid_turn_v5",
     );
     expect(commits).toHaveLength(1);
+    expect((commits[0].args as any).p_actor_id).toBe(state.userId);
+    expect((commits[0].args as any).p_company_id).toBeNull();
     expect((commits[0].args as any).p_receipt.confirmation_plan_hash).toBe(
       (commits[0].args as any).p_execution_plan.plan_hash,
     );
@@ -302,7 +304,7 @@ describe("Stage 4 HTTP Market AI contract", () => {
     expect(replay.body.answer).toBe(executed.body.answer);
     expect(state.credits).toBe(2);
     expect(state.calls.filter(call =>
-      call.kind === "rpc" && /^commit_market_ai_paid_turn_v[34]$/.test(call.name),
+       call.kind === "rpc" && call.name === "commit_market_ai_paid_turn_v5",
     )).toHaveLength(1);
     expect(state.calls.filter(call =>
       call.kind === "rpc" && call.name === "market_brasil_imports_filtered",

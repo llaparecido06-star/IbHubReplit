@@ -91,6 +91,8 @@
 - [Analytics próprio com privacidade](first-party-page-analytics.md) — agregue rotas no servidor, gire IDs anônimos mensalmente, use fuso BRT e retenha eventos por no máximo 13 meses.
 - [Confirmação adaptativa da IA de Mercado](market-ai-adaptive-confirmation.md) — consultas complexas congelam intenção validada e pedem confirmação gratuita antes de consultar ou cobrar.
 - [Análises compostas da IA de Mercado](market-ai-composite-analysis.md) — cada bloco usa escopo próprio; cobrança exige completude estrutural de período, métrica e entidade.
+- [Pareamento de históricos da IA de Mercado](market-ai-historical-pairing.md) — UUID não ordena turnos empatados no tempo; valide pares por sessão e horário antes de contar.
+- [Corpus histórico assinado e replay](market-ai-signed-replay-drift.md) — divergência com adaptador puro atual não prova erro em produção; preserve expectativas assinadas.
 - [Commit atômico de pesquisa paga](market-ai-atomic-paid-turn.md) — débito, log de uso e mensagens da IA de Mercado devem confirmar ou falhar juntos.
 - [Cobrança de resposta documental sem dados](market-ai-document-no-data-billing.md) — recuperação de trechos relacionados não prova que o dado pedido existe; resposta só de ausência é gratuita.
 - [Identidade do plano executado](market-ai-executed-plan-identity.md) — restrições explícitas, execução, recibos, sugestões e persistência devem compartilhar um único plano materializado.
