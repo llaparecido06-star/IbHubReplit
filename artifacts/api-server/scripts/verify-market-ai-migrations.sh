@@ -110,7 +110,8 @@ for migration in \
   v185_market_ai_paid_turn_v4.sql \
   v187_company_ai_wallet.sql \
   v188_company_ai_wallet_transactional_authorization.sql \
-  v189_market_ai_paid_message_identity.sql; do
+  v189_market_ai_paid_message_identity.sql \
+  v190_market_ai_focused_pilot.sql; do
   "${PSQL[@]}" -f "$ROOT_DIR/supabase/migrations/$migration" >/dev/null
 done
 

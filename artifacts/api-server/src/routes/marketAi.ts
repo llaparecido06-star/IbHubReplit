@@ -34,6 +34,7 @@ import {
   type MarketAiPaidTurnReceipt,
 } from "../lib/marketAiPaidTurn.js";
 import { auditMarketAiPaidTurn } from "../lib/marketAiPaidTurnAudit.js";
+import { focusedPilotQuestion, pilotArm, pilotComplexity, pilotIntent, PILOT_VERSION } from "../lib/marketAiPilot.js";
 import { getMarketAiAuditSnapshot, marketAiConversationAuditJob } from "../jobs/marketAiConversationAudit.js";
 import {
   TABLE_MAP,
@@ -8577,6 +8578,7 @@ interface PendingProgressiveMarketIntent {
   partial_intent: RawMarketQueryIntent;
   missing_fields: string[];
   created_at: string;
+  pilot_focused?: boolean;
 }
 
 function parsePendingProgressiveMarketIntent(
@@ -8602,6 +8604,7 @@ function parsePendingProgressiveMarketIntent(
       ? raw.missing_fields.filter((field): field is string => typeof field === "string")
       : [],
     created_at: typeof raw.created_at === "string" ? raw.created_at : new Date(0).toISOString(),
+    pilot_focused: raw.pilot_focused === true,
   };
 }
 
@@ -9568,13 +9571,29 @@ router.post("/market-ai/feedback", async (req: Request, res: Response): Promise<
     session_id?: string; question?: string; ai_response?: string; type?: string;
   };
   try {
-    await supabaseAdmin.from("market_ai_feedback" as any).insert({
+    const { error: feedbackError } = await supabaseAdmin.from("market_ai_feedback" as any).insert({
       user_id:     userId,
       session_id:  session_id ?? null,
       question:    (question ?? "").slice(0, 2000),
       ai_response: (ai_response ?? "").slice(0, 10000),
       type:        type === "positive" ? "positive" : "negative",
     });
+    if (feedbackError) throw feedbackError;
+    if (session_id && typeof ai_response === "string" && process.env.MARKET_AI_PILOT_SEED) {
+      const digest = createHash("sha256").update(process.env.MARKET_AI_PILOT_SEED)
+        .update("\0").update(ai_response).digest("hex");
+      const { data: matches, error: matchError } = await supabaseAdmin
+        .from("market_ai_pilot_events" as any).select("id")
+        .eq("user_id", userId).eq("session_id", session_id)
+        .eq("answer_digest", digest).limit(2);
+      // Repeated identical answers cannot be attributed safely to one turn.
+      if (!matchError && matches?.length === 1) {
+        const { error: updateError } = await supabaseAdmin.from("market_ai_pilot_events" as any)
+          .update({ feedback: type === "positive" ? "positive" : "negative" })
+          .eq("id", (matches[0] as any).id);
+        if (updateError) logger.warn({ updateError }, "market-ai pilot feedback not linked");
+      }
+    }
     res.json({ ok: true });
   } catch {
     // Table might not exist yet — still return ok so UI doesn't break
@@ -9629,6 +9648,7 @@ router.get("/market-ai/anos", async (req: Request, res: Response): Promise<void>
 
 // ── POST /market-ai/chat ──────────────────────────────────────────────────────
 
+let pilotRecordingHealthy = true;
 router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void> => {
   try {
     const userId = await resolveUserId(req);
@@ -9643,6 +9663,80 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       plan_hash?: string;
     };
     let question = String(submittedQuestion ?? "").trim();
+    const startedAt = Date.now();
+    const configuredArm = pilotArm(
+      userId, process.env.MARKET_AI_PILOT_SEED ?? "",
+      Number(process.env.MARKET_AI_PILOT_PERCENT ?? 0),
+    );
+    let activeArm: "control" | "focused" | null = null;
+    if (configuredArm && pilotRecordingHealthy && process.env.MARKET_AI_PILOT_STOP !== "1") {
+      // Fail closed if the migration is absent or any recorded paid turn lacks
+      // valid evidence. The manual kill switch works without redeploying code.
+      const [health, identity, invalid] = await Promise.all([
+        supabaseAdmin.from("market_ai_pilot_events" as any).select("id").limit(1),
+        supabaseAdmin.from("market_ai_paid_turns")
+          .select("user_message_id, assistant_message_id, usage_log_id").limit(1),
+        supabaseAdmin.from("market_ai_pilot_events" as any).select("id")
+          .eq("debit_valid", false).limit(1),
+      ]);
+      if (!health.error && !identity.error && !invalid.error && !invalid.data?.length) {
+        activeArm = configuredArm;
+      } else {
+        logger.warn({ healthError: health.error, identityError: identity.error, invalidDebit: Boolean(invalid.data?.length), invalidError: invalid.error }, "market-ai pilot disabled");
+      }
+    }
+    if (activeArm) {
+      const arm = activeArm;
+      const requestId = randomUUID();
+      const initialQuestion = question;
+      const base = [req.body?.filtros?.source, req.body?.filtros?.pais, req.body?.filtros?.direcao]
+        .filter((v): v is string => typeof v === "string").join(":").slice(0, 120);
+      const originalJson = res.json.bind(res);
+      res.json = ((body: any) => {
+        const elapsed = Math.max(0, Date.now() - startedAt);
+        const paidTurnId = typeof body?.turn_id === "string" && !body?.replayed && !body?.pending_confirmation
+          ? body.turn_id : null;
+        const answerDigest = typeof body?.answer === "string"
+          ? createHash("sha256").update(process.env.MARKET_AI_PILOT_SEED ?? "")
+            .update("\0").update(body.answer).digest("hex")
+          : null;
+        // An event contains no prompt/response, only pre-registered strata and
+        // verified receipt identity. Recording failures cannot change billing.
+        void (async () => {
+          let debitValid: boolean | null = null;
+          if (paidTurnId) {
+            const { data: turn, error } = await supabaseAdmin.from("market_ai_paid_turns")
+              .select("turn_id, receipt, user_message_id, assistant_message_id, usage_log_id")
+              .eq("turn_id", paidTurnId).eq("user_id", userId).maybeSingle();
+            debitValid = !error && Boolean(turn && (turn as any).receipt?.charged
+              && (turn as any).receipt?.post_ok
+              && (turn as any).user_message_id
+              && (turn as any).assistant_message_id
+              && (turn as any).usage_log_id);
+          }
+          const { error } = await supabaseAdmin.from("market_ai_pilot_events" as any).insert({
+            request_id: requestId, user_id: userId,
+            session_id: typeof body?.session_id === "string" ? body.session_id : null,
+            version: PILOT_VERSION, arm, base, intent: pilotIntent(initialQuestion),
+            complexity: pilotComplexity(initialQuestion),
+            response_kind: res.statusCode >= 400 ? "error"
+              : res.locals.pilotClarification || body?.pending_confirmation ? "clarification"
+                : body?.answer ? "answer" : "limit",
+            status_code: res.statusCode, elapsed_ms: elapsed,
+            paid_turn_id: paidTurnId, debit_valid: debitValid,
+            answer_digest: answerDigest,
+          });
+          if (error) {
+            pilotRecordingHealthy = false;
+            logger.error({ error, requestId }, "market-ai pilot event not saved; pilot disabled on this instance");
+          }
+        })().catch(error => {
+          pilotRecordingHealthy = false;
+          logger.error({ error, requestId }, "market-ai pilot event failed; pilot disabled on this instance");
+        });
+        return originalJson(body);
+      }) as typeof res.json;
+    }
     // The actor owns the session; a selected company only changes the
     // canonical wallet used for quota checks and the atomic debit.
     const walletOwnerId = await resolveCompanyWalletOwner(req, userId);
@@ -9711,6 +9805,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     if (retailRegionClarification) {
       finalSessionId = await upsertSession(finalSessionId, userId, filtros);
       await saveMessages(finalSessionId, persistedQuestion, retailRegionClarification);
+      res.locals.pilotClarification = true;
       res.json({
         answer: retailRegionClarification,
         suggestions: [],
@@ -9993,7 +10088,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           res.status(402).json({ error: "Sem créditos IA", credits_remaining: 0 });
           return;
         }
-        res.json({ answer: aiAnswer, suggestions: extractSuggestions(aiAnswer), session_id: finalSessionId, credits_remaining, credits_total });
+        res.json({ answer: aiAnswer, suggestions: extractSuggestions(aiAnswer), session_id: finalSessionId, credits_remaining, credits_total, turn_id: idealTurn.receipt.turn_id });
       } else {
         await saveMessages(finalSessionId, question, aiAnswer);
         await appendSessionValidationReceipt(finalSessionId, userId, idealTurn.receipt);
@@ -10254,7 +10349,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         res.status(402).json({ error: "Sem créditos IA", credits_remaining: 0 });
         return;
       }
-        res.json({ answer: aiAnswer, suggestions: extractSuggestions(aiAnswer), session_id: finalSessionId, credits_remaining, credits_total });
+        res.json({ answer: aiAnswer, suggestions: extractSuggestions(aiAnswer), session_id: finalSessionId, credits_remaining, credits_total, turn_id: retailTurn.receipt.turn_id });
       } else {
         await saveMessages(finalSessionId, question, aiAnswer);
         await appendSessionValidationReceipt(finalSessionId, userId, retailTurn.receipt);
@@ -10620,7 +10715,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         res.status(402).json({ error: "Sem créditos IA", credits_remaining: 0 });
         return;
       }
-        res.json({ answer: aiAnswer, suggestions: extractSuggestions(aiAnswer), session_id: finalSessionId, credits_remaining, credits_total });
+        res.json({ answer: aiAnswer, suggestions: extractSuggestions(aiAnswer), session_id: finalSessionId, credits_remaining, credits_total, turn_id: globalTurn.receipt.turn_id });
       } else {
         await saveMessages(finalSessionId, question, aiAnswer);
         await appendSessionValidationReceipt(finalSessionId, userId, globalTurn.receipt);
@@ -10903,6 +10998,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           const msg = "Para calcular a evolução, preciso saber qual mercado, dimensão ou recorte você quer analisar. Por exemplo: país de origem, distribuidor, produtor, rótulo, uva, Região ou DOC. Este esclarecimento não consome crédito.";
           finalSessionId = await upsertSession(finalSessionId, userId, filtros);
           await saveMessages(finalSessionId, persistedQuestion, msg);
+          res.locals.pilotClarification = true;
           res.json({
             answer: msg,
             suggestions: [],
@@ -11171,6 +11267,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             options,
           });
           await saveMessages(finalSessionId, persistedQuestion, answer);
+          res.locals.pilotClarification = true;
           res.json({
             answer,
             suggestions: [],
@@ -11214,6 +11311,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
               } else {
                 finalSessionId = await upsertSession(finalSessionId, userId, filtros);
                 await saveMessages(finalSessionId, persistedQuestion, clarification);
+                res.locals.pilotClarification = true;
                 res.json({
                   answer: clarification,
                   suggestions: [],
@@ -11276,7 +11374,33 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           );
         }
         rawIntent = requireProgressiveMarketIntentClarification(rawIntent, question, userLang);
+        // Replace an *existing* structured clarification when its essential
+        // missing slot is explicit. Do not manufacture a question for a ready
+        // ranking or interfere with an already pending baseline clarification.
+        const focus = activeArm === "focused" && !pendingProgressiveIntent
+          ? focusedPilotQuestion(rawIntent, userLang) : null;
+        if (focus) rawIntent = { ...rawIntent, clarification: focus.text, missing_fields: [focus.field] };
         if (rawIntent.action === "clarify") {
+          if (activeArm === "focused" && pendingProgressiveIntent?.pilot_focused) {
+            const limit = rawIntent.unsupported_filters?.length
+              ? `${rawIntent.clarification?.trim() || "O recorte solicitado não está disponível nesta base."} ${
+                userLang === "en" ? "Please rephrase the full question. No credit was used."
+                  : userLang === "es" ? "Reformula la pregunta completa. No se descontaron créditos."
+                    : "Reformule a pergunta completa. Nenhum crédito foi descontado."
+              }`
+              : userLang === "es"
+                ? "Aún falta un dato esencial. Reformula la pregunta completa o inicia una nueva consulta. No se descontaron créditos."
+                : userLang === "en"
+                  ? "An essential detail is still missing. Please rephrase the full question or start a new query. No credit was used."
+                  : "Ainda falta um dado essencial. Reformule a pergunta completa ou inicie uma nova pesquisa. Nenhum crédito foi descontado.";
+            finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+            await clearPendingProgressiveMarketIntent(finalSessionId, userId);
+            await saveMessages(finalSessionId, persistedQuestion, limit);
+            res.locals.pilotClarification = true;
+            res.json({ answer: limit, suggestions: [], session_id: finalSessionId,
+              credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
+            return;
+          }
           const clarification = rawIntent.clarification?.trim()
             || "Preciso confirmar um detalhe antes de consultar os dados.";
           finalSessionId = await upsertSession(finalSessionId, userId, filtros);
@@ -11287,8 +11411,10 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             partial_intent: rawIntent,
             missing_fields: rawIntent.missing_fields ?? [],
             created_at: pendingProgressiveIntent?.created_at ?? new Date().toISOString(),
+            pilot_focused: Boolean(focus),
           });
           await saveMessages(finalSessionId, persistedQuestion, clarification);
+          res.locals.pilotClarification = true;
           res.json({
             answer: clarification,
             suggestions: [],
@@ -11369,6 +11495,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             } else {
               finalSessionId = await upsertSession(finalSessionId, userId, filtros);
               await saveMessages(finalSessionId, persistedQuestion, clarification);
+              res.locals.pilotClarification = true;
               res.json({
                 answer: clarification,
                 suggestions: [],
@@ -11444,6 +11571,20 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       }
       const validation = validateMarketQueryIntent(mergedIntent, tableName, userLang);
       if (validation.status === "clarify") {
+        if (activeArm === "focused" && pendingProgressiveIntent?.pilot_focused) {
+          finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+          await clearPendingProgressiveMarketIntent(finalSessionId, userId);
+          const limit = `${validation.message} ${
+            userLang === "en" ? "Please rephrase the full question. No credit was used."
+              : userLang === "es" ? "Reformula la pregunta completa. No se descontaron créditos."
+                : "Reformule a pergunta completa. Nenhum crédito foi descontado."
+          }`;
+          await saveMessages(finalSessionId, persistedQuestion, limit);
+          res.locals.pilotClarification = true;
+          res.json({ answer: limit, suggestions: [], session_id: finalSessionId,
+            credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
+          return;
+        }
         finalSessionId = await upsertSession(finalSessionId, userId, filtros);
         await savePendingProgressiveMarketIntent(finalSessionId, userId, {
           kind: "progressive_market_intent",
@@ -11459,6 +11600,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           created_at: pendingProgressiveIntent?.created_at ?? new Date().toISOString(),
         });
         await saveMessages(finalSessionId, persistedQuestion, validation.message);
+        res.locals.pilotClarification = true;
         res.json({
           answer: validation.message,
           suggestions: [],

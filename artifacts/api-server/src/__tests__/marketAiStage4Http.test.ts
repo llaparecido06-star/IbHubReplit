@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   credits: 3,
   calls: [] as Array<{ kind: string; name: string; args?: unknown }>,
   completions: 0,
+  pilotIntentMode: false,
   committed: null as { turn_id: string; plan_hash: string; answer_content: string } | null,
 }));
 
@@ -139,8 +140,17 @@ vi.mock("../lib/supabase.js", () => ({
 }));
 vi.mock("openai", () => ({
   default: class MockOpenAI {
-    chat = { completions: { create: async () => {
+    chat = { completions: { create: async (request: any) => {
       state.completions += 1;
+      if (state.pilotIntentMode && request.tools?.[0]?.function?.name === "validate_market_query_intent") {
+        const initial = String(request.messages?.at(-1)?.content).includes("PERGUNTA ATUAL:\nPode analisar este mercado?");
+        return { choices: [{ message: { tool_calls: [{ function: {
+          name: "validate_market_query_intent",
+          arguments: JSON.stringify(initial
+            ? { action: "clarify", missing_fields: ["dimension"], filters: [], clarification: "Explique toda a análise desejada." }
+            : { action: "ranking", dimension: "distribuidor", dimensions: ["distribuidor"], filters: [], rank_by: "value", ano: 2024, top_n: 15, confidence: 1, ambiguities: [], unsupported_filters: [], missing_fields: [] }),
+        } }] } }] };
+      }
       return {
         choices: [{
           message: {
@@ -208,10 +218,73 @@ beforeEach(() => {
   state.credits = 3;
   state.calls.length = 0;
   state.completions = 0;
+  state.pilotIntentMode = false;
   state.committed = null;
+  delete process.env.MARKET_AI_PILOT_SEED;
+  delete process.env.MARKET_AI_PILOT_PERCENT;
 });
 
 describe("Stage 4 HTTP Market AI contract", () => {
+  it("asks the existing ambiguity focally only in the variant, then lets both arms continue for free", async () => {
+    const { pilotArm } = await import("../lib/marketAiPilot.js");
+    process.env.MARKET_AI_PILOT_SEED = "test-pilot-seed";
+    process.env.MARKET_AI_PILOT_PERCENT = "10";
+    state.pilotIntentMode = true;
+    for (const arm of ["control", "focused"] as const) {
+      const id = Array.from({ length: 500 }, (_, i) => `pilot-user-${i}`)
+        .find(candidate => pilotArm(candidate, "test-pilot-seed", 10) === arm);
+      expect(id).toBeDefined();
+      state.userId = id!;
+      state.filtros = { pais: "Brasil", direcao: "importacao", produtos: ["VINHOS"] };
+      state.calls.length = 0;
+      state.credits = 3;
+      const initial = await request.post("/market-ai/chat").send({
+        session_id: state.sessionId, question: "Pode analisar este mercado?",
+        lang: "pt", filtros: state.filtros,
+      });
+      expect(initial.status).toBe(200);
+      expect(initial.body.answer).toContain(arm === "focused" ? "Qual dimensão" : "Explique toda");
+      expect((state.filtros._pendingProgressiveMarketIntent as any)?.pilot_focused).toBe(arm === "focused");
+      expect(state.credits).toBe(3);
+      expect(dataExecutionCalls()).toHaveLength(0);
+
+      const continuation = await request.post("/market-ai/chat").send({
+        session_id: state.sessionId, question: "Top distribuidores em 2024 por valor",
+        lang: "pt", filtros: state.filtros,
+      });
+      expect(continuation.status).toBe(200);
+      expect(continuation.body.answer).not.toMatch(/Ainda falta um dado essencial|Reformule a pergunta completa/);
+      expect(Boolean(continuation.body.pending_confirmation || dataExecutionCalls().length)).toBe(true);
+      expect((state.filtros._pendingProgressiveMarketIntent as any)?.pilot_focused).not.toBe(true);
+    }
+  });
+
+  it("does not end a clarification that existed before the focused variant", async () => {
+    const { pilotArm } = await import("../lib/marketAiPilot.js");
+    process.env.MARKET_AI_PILOT_SEED = "test-pilot-seed";
+    process.env.MARKET_AI_PILOT_PERCENT = "10";
+    state.userId = Array.from({ length: 500 }, (_, i) => `pilot-user-${i}`)
+      .find(candidate => pilotArm(candidate, "test-pilot-seed", 10) === "focused")!;
+    state.pilotIntentMode = true;
+    state.filtros = {
+      pais: "Brasil", direcao: "importacao", produtos: ["VINHOS"],
+      _pendingProgressiveMarketIntent: {
+        kind: "progressive_market_intent", table_name: "market_brasil_imports",
+        original_question: "Pode analisar este mercado?",
+        partial_intent: { action: "clarify", missing_fields: ["dimension"], filters: [] },
+        missing_fields: ["dimension"], created_at: new Date().toISOString(),
+      },
+    };
+    const response = await request.post("/market-ai/chat").send({
+      session_id: state.sessionId, question: "Pode analisar este mercado?",
+      lang: "pt", filtros: state.filtros,
+    });
+    expect(response.status).toBe(200);
+    expect(response.body.answer).toContain("Explique toda");
+    expect((state.filtros._pendingProgressiveMarketIntent as any).pilot_focused).toBe(false);
+    expect(dataExecutionCalls()).toHaveLength(0);
+    expect(state.credits).toBe(3);
+  });
   it.each([
     ["Em março de 2025", { ano: 2025, mes: 3, mes_fim: 3, top_n: 15 }],
     ["Em março", { ano: 2024, mes: 3, mes_fim: 3, top_n: 15 }],
