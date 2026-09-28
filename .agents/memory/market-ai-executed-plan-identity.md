@@ -62,3 +62,9 @@ Interprete perguntas temporais que trazem um rótulo pelo texto original da pess
 **Why:** O corretor de vocabulário preserva a maioria dos nomes, mas pode alterar tokens de um rótulo desconhecido e fazer uma pergunta mensal cair no interpretador de rankings. Testar só rótulos existentes não revela esse erro; a negativa para rótulos ausentes também precisa seguir o caminho seguro.
 
 **How to apply:** Em caminhos determinísticos de entidade nomeada, extraia intenção e nome a partir da pergunta submetida sem correção automática; use catálogo de rótulos com correspondência exata ou alias confirmado e teste tanto nomes conhecidos quanto desconhecidos pela rota HTTP.
+
+“Valor da última importação” de um rótulo não é sinônimo de “preço médio da última importação”. O primeiro pede um valor absoluto ou individual confidencial e não pode ser convertido em FOB/C9L; informe a restrição gratuitamente, sem iniciar o fluxo pago.
+
+**Why:** Uma pergunta de valor para um rótulo escapou da interpretação mensal e tentou uma transação paga cujo RPC não estava instalado. Além do erro técnico, responder com soma FOB do último mês violaria a política de confidencialidade dos totais por rótulo.
+
+**How to apply:** Separe intenções de valor e preço antes do interpretador genérico. Para valor por rótulo, explique que a fonte só tem mês/ano e que totais absolutos por rótulo não podem ser divulgados; ofereça preço médio do último mês como alternativa, sem calcular ou cobrar pelo valor.

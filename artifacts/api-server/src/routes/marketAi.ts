@@ -10754,6 +10754,20 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       : null;
     if (recentLabelRequest) {
       try {
+        if (recentLabelRequest.kind === "latest_value") {
+          // A label's absolute FOB is confidential; this source has no
+          // transaction dates or individual shipment values to report.
+          const answer = `Não posso informar o valor da última importação de ${recentLabelRequest.label}. A base registra mês e ano, não a data nem o valor de uma operação individual, e totais absolutos por rótulo são confidenciais. Posso consultar o preço médio US$/C9L do último mês com registros desse rótulo. Nenhum crédito foi descontado.`;
+          finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+          await clearPendingMarketIntentConfirmation(finalSessionId, userId);
+          await clearPendingProgressiveMarketIntent(finalSessionId, userId);
+          await saveMessages(finalSessionId, persistedQuestion, answer);
+          res.json({
+            answer, suggestions: [], session_id: finalSessionId,
+            credits_remaining: credits.credits_remaining, credits_total: credits.credits_total,
+          });
+          return;
+        }
         const selectedPeriod = buildPeriodFilter(filtros);
         const applySelectedPeriod = (query: any): any => {
           if (selectedPeriod.anoMin != null) query = query.gte("ANO", selectedPeriod.anoMin);

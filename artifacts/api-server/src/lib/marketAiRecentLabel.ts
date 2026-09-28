@@ -1,6 +1,7 @@
 /** Direct monthly questions about one named Brasil-imports label. */
 export type RecentLabelQuestion =
   | { kind: "latest_price"; label: string; year?: number }
+  | { kind: "latest_value"; label: string; year?: number }
   | { kind: "year_months"; label: string; year: number };
 
 export const BRASIL_IMPORTS_MONTHS = [
@@ -20,22 +21,26 @@ export function parseRecentLabelQuestion(question: string, currentYear: number):
     /^(?:qual\s+(?:(?:e|foi)\s+)?o\s+)?preco(?: medio)? (?:no|do) mes mais recente (?:do rotulo |de )(.+)$/u,
     /^(?:qual\s+(?:(?:e|foi)\s+)?o\s+)?preco medio da importacao mais recente (?:do rotulo |de )(.+)$/u,
   ];
+  const valuePatterns = [
+    /^(?:qual\s+(?:(?:e|foi)\s+)?o\s+)?valor(?: fob)? da (?:ultima importacao|importacao mais recente) (?:do rotulo |de |do |da )(.+)$/u,
+  ];
   const monthPatterns = [
     /^quando (?:foram|ocorreram) as importacoes (?:do rotulo |de )(.+)$/u,
     /^(?:em )?quais meses (?:o rotulo )?(.+?) (?:entrou|foi importado|teve importacoes)$/u,
     /^(?:em )?quais meses (?:houve )?importacoes (?:do rotulo |de )(.+)$/u,
   ];
   const price = pricePatterns.map(pattern => stem.match(pattern)).find(Boolean);
-  const months = !price && period ? monthPatterns.map(pattern => stem.match(pattern)).find(Boolean) : null;
-  const matched = price || months;
+  const value = !price && valuePatterns.map(pattern => stem.match(pattern)).find(Boolean);
+  const months = !price && !value && period ? monthPatterns.map(pattern => stem.match(pattern)).find(Boolean) : null;
+  const matched = price || value || months;
   if (!matched) return null;
   const start = matched.index! + matched[0].lastIndexOf(matched[1]);
   const label = text.slice(start, start + matched[1].length).trim();
   if (!label || label.length > 120 || /[?,;:]|\b(?:ranking|top\s+\d+)\b/i.test(label)) return null;
   const year = period?.[1] ? Number(period[1]) : currentYear;
-  return price
-    ? { kind: "latest_price", label, ...(period ? { year } : {}) }
-    : { kind: "year_months", label, year };
+  if (price) return { kind: "latest_price", label, ...(period ? { year } : {}) };
+  if (value) return { kind: "latest_value", label, ...(period ? { year } : {}) };
+  return { kind: "year_months", label, year };
 }
 
 export function formatRecentLabelResult(

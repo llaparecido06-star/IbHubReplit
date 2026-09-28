@@ -166,6 +166,19 @@ beforeEach(() => {
 });
 
 describe("monthly label questions over HTTP", () => {
+  it("explains why the last import's absolute value cannot be reported without charging or invoking the paid RPC", async () => {
+    const response = await ask("Qual foi o valor da última importação de CYT Sweet?");
+    expect(response.status).toBe(200);
+    expect(response.body.answer).toContain("valor da última importação de CYT Sweet");
+    expect(response.body.answer).toContain("totais absolutos por rótulo são confidenciais");
+    expect(response.body.answer).toContain("mês e ano");
+    expect(response.body.answer).toContain("Nenhum crédito foi descontado");
+    expect(response.body.credits_remaining).toBe(3);
+    expect(imported()).toHaveLength(0);
+    expect(state.messages.map(message => message.role)).toEqual(["user", "assistant"]);
+    noDebit();
+  });
+
   it("interprets an explicit year, retains the label and selected product, and lists only matching months", async () => {
     const response = await ask("Em quais meses o rótulo Don Melchor entrou em 2025?");
     expect(response.status).toBe(200);
