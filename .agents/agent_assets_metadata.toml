@@ -133,3 +133,17 @@ mtime_ms = 1790602318463
 storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:d8bcdebb-60bd-4856-affe-92aeed4161f0/6ba2254c-4826-4b79-b165-8af4bc98778e/42f0ba87-0368-42f7-a6e1-1108a9d6cfd5"
 storage_version_token = "1790602407831391"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "Xfz_Jlw2Dqd3yoEXwP-L6"
+uri = "file://.local/exports/historico-ia-de-mercado.xlsx"
+type = "table"
+title = "Histórico completo da IA de Mercado"
+description = "Planilha privada com 3.704 pares, 14 bases, 1.127 sessões, usuários codificados e guia para análise por outra IA."
+logical_id = "0dc40fd8-0831-4f8f-91dd-de648d0e6521"
+content_hash = "sha256:558ab2b4298486a4501e473e1eba4441033ac110d606ea45d8ddedd77073da97"
+size = 2147090
+mtime_ms = 1790608694359
+storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:d8bcdebb-60bd-4856-affe-92aeed4161f0/0dc40fd8-0831-4f8f-91dd-de648d0e6521/50996871-ccf2-4372-90f5-79958c5c0681"
+storage_version_token = "1790608744095350"
+content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"

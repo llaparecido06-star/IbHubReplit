@@ -71,6 +71,7 @@
 - [Padrão de análise temporal](market-ai-grounded-responses.md) — evoluções filtradas mantêm períodos, share, preço médio, ganhos/perdas e detalhamento, sem absolutos em dimensões confidenciais.
 - [Expo web preview 404](expo-web-preview-404.md) — o preview web do ibhub pode ficar em branco por 404 do bundle Metro; isso bloqueia testes de interface web/mobile-web.
 - [Publish image-layer failures](publish-image-layer-failures.md) — erro explícito de 8 GiB pede remover ferramentas Nix duplicadas; falha sem causa acionável pode ser do serviço.
+- [Instalação Python para arquivos avulsos](python-package-install-scaffold.md) — instalador pode falhar no Nix somente leitura e deixar arquivos/configuração novos; prefira stdlib para exportações únicas.
 - [Supabase CSV numeric locale](supabase-csv-locale-numbers.md) — importações numéricas exigem ponto decimal (`1194.42`), não o formato brasileiro (`1.194,42`).
 - [Retail CSV replacement loads](retail-csv-replacement-loads.md) — `market_brasil_retail.id` não é autogerado; insira com IDs explícitos antes de remover o recorte antigo.
 - [IA de Mercado — períodos móveis](market-ai-rolling-periods.md) — qualquer quantidade explícita de meses deve ancorar no último mês disponível e ser preservada nos follow-ups.
