@@ -7,6 +7,8 @@ describe("named-label monthly questions", () => {
       .toEqual({ kind: "latest_price", label: "Don Melchor" });
     expect(parseRecentLabelQuestion("Preço médio da última importação do rótulo Almaviva.", 2026))
       .toEqual({ kind: "latest_price", label: "Almaviva" });
+    expect(parseRecentLabelQuestion("Quando e Qual foi o PREÇO MÉDIO da última importação de Chilano?", 2026))
+      .toEqual({ kind: "latest_price", label: "Chilano" });
   });
 
   it("does not include 'nesse ano' in the label", () => {

@@ -74,3 +74,9 @@ Perguntas compostas como “quando e qual foi o valor da última importação de
 **Why:** Uma formulação composta sobre um rótulo conhecido foi validada como total de mercado por país de origem com filtros vazios, produziu um FOB amplo e debitou crédito sem responder quando o rótulo entrou. Verificar apenas que a resposta tem uma métrica autorizada não comprova que o recorte da pergunta sobreviveu.
 
 **How to apply:** Capture intenções temporais explícitas antes do planejamento genérico; resolva o nome no catálogo, consulte somente ANO/MÊS dentro dos filtros selecionados e responda gratuitamente sem buscar FOB. Em regressões HTTP, confira que não há RPC paga, que o rótulo está no filtro da consulta e que o mês vem da própria entidade.
+
+A mesma abertura composta (“quando e qual foi...”) também ocorre com **preço médio**. Ela deve percorrer a consulta mensal do rótulo, não cair no ranking genérico de share de todos os rótulos; o preço de ranking no período inteiro não responde ao preço ponderado do último mês.
+
+**Why:** a recusa gratuita de valor sugeriu perguntar pelo preço médio, mas essa pergunta com “quando e qual” não era reconhecida e recebeu um top 15 em vez de mês e preço do rótulo. Compartilhar cobertura de linguagem entre as intenções de valor e preço evita que a própria sugestão de seguimento falhe.
+
+**How to apply:** ao ampliar frases temporais de uma métrica, teste também as métricas alternativas oferecidas na resposta. Para preço médio, agregue FOB/C9L somente no último ANO/MÊS da entidade e dos produtos selecionados, sem expor os totais absolutos.

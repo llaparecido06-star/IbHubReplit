@@ -17,9 +17,9 @@ export function parseRecentLabelQuestion(question: string, currentYear: number):
   const period = folded.match(/\s+(?:(?:em|no ano de)\s+((?:19|20)\d{2})|(?:nesse|neste|este|no corrente|no atual)\s+ano)$/u);
   const stem = period ? folded.slice(0, -period[0].length) : folded;
   const pricePatterns = [
-    /^(?:qual\s+(?:(?:e|foi)\s+)?o\s+)?preco medio da ultima importacao (?:do rotulo |de )(.+)$/u,
-    /^(?:qual\s+(?:(?:e|foi)\s+)?o\s+)?preco(?: medio)? (?:no|do) mes mais recente (?:do rotulo |de )(.+)$/u,
-    /^(?:qual\s+(?:(?:e|foi)\s+)?o\s+)?preco medio da importacao mais recente (?:do rotulo |de )(.+)$/u,
+    /^(?:(?:quando\s+e\s+)?qual\s+(?:(?:e|foi)\s+)?o\s+)?preco medio da ultima importacao (?:do rotulo |de )(.+)$/u,
+    /^(?:(?:quando\s+e\s+)?qual\s+(?:(?:e|foi)\s+)?o\s+)?preco(?: medio)? (?:no|do) mes mais recente (?:do rotulo |de )(.+)$/u,
+    /^(?:(?:quando\s+e\s+)?qual\s+(?:(?:e|foi)\s+)?o\s+)?preco medio da importacao mais recente (?:do rotulo |de )(.+)$/u,
   ];
   const valuePatterns = [
     /^(?:(?:quando\s+e\s+)?qual\s+(?:(?:e|foi)\s+)?o\s+)?valor(?: fob)? da (?:ultima importacao|importacao mais recente) (?:do rotulo |de |do |da )(.+)$/u,

@@ -166,6 +166,24 @@ beforeEach(() => {
 });
 
 describe("monthly label questions over HTTP", () => {
+  it("answers the exact Chilano follow-up with the latest month's weighted price, not a label ranking", async () => {
+    state.catalog.push({ dimension: "rotulo", normalized_value: "chilano", display_value: "CHILANO" });
+    state.rows.push(
+      { ID: 6, ANO: 2025, "MÊS": "L-DEZ", "MARCA COMPLETA": "CHILANO", DESCRICAO_NCM: "VINHOS", "FOB US$": 900, C9L: 1 },
+      { ID: 7, ANO: 2026, "MÊS": "F-JUN", "MARCA COMPLETA": "CHILANO", DESCRICAO_NCM: "VINHOS", "FOB US$": 100, C9L: 5 },
+      { ID: 8, ANO: 2026, "MÊS": "F-JUN", "MARCA COMPLETA": "CHILANO", DESCRICAO_NCM: "VINHOS", "FOB US$": 300, C9L: 15 },
+    );
+    const response = await ask("Quando e Qual foi o PREÇO MÉDIO da última importação de Chilano?");
+    expect(response.status).toBe(200);
+    expect(response.body.answer).toContain("CHILANO, junho de 2026");
+    expect(response.body.answer).toContain("US$ 20.00/C9L");
+    expect(response.body.answer).not.toMatch(/participação do faturamento|CYT RESERVADO|US\$ 900/i);
+    expect(response.body.credits_remaining).toBe(3);
+    expect(imported()).toHaveLength(2);
+    expect(imported()[1]).toMatchObject({ eq: { "MARCA COMPLETA": "CHILANO", ANO: 2026, "MÊS": "F-JUN" }, in: { DESCRICAO_NCM: ["VINHOS"] } });
+    noDebit();
+  });
+
   it("does not turn the exact 'when and value of the latest Chilano import' request into a paid all-market total", async () => {
     state.catalog.push({ dimension: "rotulo", normalized_value: "chilano", display_value: "CHILANO" });
     state.rows.push({ ID: 6, ANO: 2026, "MÊS": "E-MAI", "MARCA COMPLETA": "CHILANO", DESCRICAO_NCM: "VINHOS", "FOB US$": 150, C9L: 10 });
