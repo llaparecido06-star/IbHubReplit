@@ -2,6 +2,7 @@
 export type RecentLabelQuestion =
   | { kind: "latest_price"; label: string; year?: number }
   | { kind: "latest_value"; label: string; year?: number }
+  | { kind: "latest_month"; label: string; year?: number }
   | { kind: "year_months"; label: string; year: number };
 
 export const BRASIL_IMPORTS_MONTHS = [
@@ -24,6 +25,10 @@ export function parseRecentLabelQuestion(question: string, currentYear: number):
   const valuePatterns = [
     /^(?:(?:quando\s+e\s+)?qual\s+(?:(?:e|foi)\s+)?o\s+)?valor(?: fob)? da (?:ultima importacao|importacao mais recente) (?:do rotulo |de |do |da )(.+)$/u,
   ];
+  const latestMonthPatterns = [
+    /^quando (?:foi|ocorreu) a (?:ultima importacao|importacao mais recente) (?:do rotulo |de |do |da )(.+)$/u,
+    /^qual (?:foi )?o (?:ultimo mes|mes mais recente) com importacoes (?:do rotulo |de |do |da )(.+)$/u,
+  ];
   const monthPatterns = [
     /^quando (?:foram|ocorreram) as importacoes (?:do rotulo |de )(.+)$/u,
     /^(?:em )?quais meses (?:o rotulo )?(.+?) (?:entrou|foi importado|teve importacoes)$/u,
@@ -31,8 +36,9 @@ export function parseRecentLabelQuestion(question: string, currentYear: number):
   ];
   const price = pricePatterns.map(pattern => stem.match(pattern)).find(Boolean);
   const value = !price && valuePatterns.map(pattern => stem.match(pattern)).find(Boolean);
-  const months = !price && !value && period ? monthPatterns.map(pattern => stem.match(pattern)).find(Boolean) : null;
-  const matched = price || value || months;
+  const latestMonth = !price && !value && latestMonthPatterns.map(pattern => stem.match(pattern)).find(Boolean);
+  const months = !price && !value && !latestMonth && period ? monthPatterns.map(pattern => stem.match(pattern)).find(Boolean) : null;
+  const matched = price || value || latestMonth || months;
   if (!matched) return null;
   const start = matched.index! + matched[0].lastIndexOf(matched[1]);
   const label = text.slice(start, start + matched[1].length).trim();
@@ -40,6 +46,7 @@ export function parseRecentLabelQuestion(question: string, currentYear: number):
   const year = period?.[1] ? Number(period[1]) : currentYear;
   if (price) return { kind: "latest_price", label, ...(period ? { year } : {}) };
   if (value) return { kind: "latest_value", label, ...(period ? { year } : {}) };
+  if (latestMonth) return { kind: "latest_month", label, ...(period ? { year } : {}) };
   return { kind: "year_months", label, year };
 }
 

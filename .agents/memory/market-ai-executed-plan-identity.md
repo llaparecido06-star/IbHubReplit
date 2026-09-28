@@ -80,3 +80,9 @@ A mesma abertura composta (“quando e qual foi...”) também ocorre com **pre�
 **Why:** a recusa gratuita de valor sugeriu perguntar pelo preço médio, mas essa pergunta com “quando e qual” não era reconhecida e recebeu um top 15 em vez de mês e preço do rótulo. Compartilhar cobertura de linguagem entre as intenções de valor e preço evita que a própria sugestão de seguimento falhe.
 
 **How to apply:** ao ampliar frases temporais de uma métrica, teste também as métricas alternativas oferecidas na resposta. Para preço médio, agregue FOB/C9L somente no último ANO/MÊS da entidade e dos produtos selecionados, sem expor os totais absolutos.
+
+Uma pergunta só de data, como “quando foi a última importação de [rótulo]?”, também precisa de um caminho temporal próprio: consulte apenas o último mês/ano da entidade. Um ranking de um único rótulo com 100% de share não responde à data e seu preço do período inteiro é irrelevante.
+
+**Why:** o interpretador genérico aplicou o rótulo como filtro, mas perdeu “última”; a resposta pareceu específica por listar só o nome solicitado, embora não trouxesse o mês. O share de 100% era artefato do filtro circular.
+
+**How to apply:** distinga perguntas somente temporais de pedidos de preço e valor; retorne a competência mais recente sem calcular FOB, C9L, share ou preço. Teste grafias com e sem acento.

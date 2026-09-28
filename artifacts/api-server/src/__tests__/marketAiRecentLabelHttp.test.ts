@@ -166,6 +166,22 @@ beforeEach(() => {
 });
 
 describe("monthly label questions over HTTP", () => {
+  it("answers when Chilano was last imported with its own month, not a 100% one-label ranking", async () => {
+    state.catalog.push({ dimension: "rotulo", normalized_value: "chilano", display_value: "CHILANO" });
+    state.rows.push(
+      { ID: 6, ANO: 2025, "MÊS": "L-DEZ", "MARCA COMPLETA": "CHILANO", DESCRICAO_NCM: "VINHOS", "FOB US$": 300, C9L: 10 },
+      { ID: 7, ANO: 2026, "MÊS": "F-JUN", "MARCA COMPLETA": "CHILANO", DESCRICAO_NCM: "VINHOS", "FOB US$": 100, C9L: 5 },
+    );
+    const response = await ask("Quando foi a ultima importação de Chilano?");
+    expect(response.status).toBe(200);
+    expect(response.body.answer).toContain("O último mês com registros de importação do rótulo CHILANO é junho de 2026");
+    expect(response.body.answer).toContain("não a data de uma operação individual");
+    expect(response.body.answer).not.toMatch(/100.0%|participação do faturamento|US\$|ranking/i);
+    expect(imported()).toHaveLength(1);
+    expect(imported()[0]).toMatchObject({ eq: { "MARCA COMPLETA": "CHILANO" }, in: { DESCRICAO_NCM: ["VINHOS"] } });
+    noDebit();
+  });
+
   it("answers the exact Chilano follow-up with the latest month's weighted price, not a label ranking", async () => {
     state.catalog.push({ dimension: "rotulo", normalized_value: "chilano", display_value: "CHILANO" });
     state.rows.push(

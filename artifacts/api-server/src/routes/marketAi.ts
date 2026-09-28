@@ -10796,7 +10796,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           let latestYear: number | undefined;
           let latestMonth: number | undefined;
           let latestMonthCode: string | undefined;
-          if (recentLabelRequest.kind === "latest_price" || recentLabelRequest.kind === "latest_value") {
+          if (recentLabelRequest.kind !== "year_months") {
             let latest: any = supabaseAdmin.from("market_brasil_imports" as any)
               .select('"ANO","MÊS"').eq("MARCA COMPLETA", label);
             if (recentLabelRequest.year) latest = latest.eq("ANO", recentLabelRequest.year);
@@ -10811,7 +10811,11 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           } else {
             latestYear = recentLabelRequest.year;
           }
-          if (recentLabelRequest.kind === "latest_value") {
+          if (recentLabelRequest.kind === "latest_month") {
+            answer = latestYear && latestMonth
+              ? `O último mês com registros de importação do rótulo ${label} é ${BRASIL_IMPORTS_MONTHS[latestMonth - 1]} de ${latestYear}. A base informa mês e ano, não a data de uma operação individual.`
+              : `Não encontrei registros de importação do rótulo ${label} no período consultado. A base informa mês e ano, não a data de uma operação individual.`;
+          } else if (recentLabelRequest.kind === "latest_value") {
             const timing = latestYear && latestMonth
               ? `O último mês com registros do rótulo ${label} é ${BRASIL_IMPORTS_MONTHS[latestMonth - 1]} de ${latestYear}.`
               : `Não encontrei registros do rótulo ${label} no período consultado.`;

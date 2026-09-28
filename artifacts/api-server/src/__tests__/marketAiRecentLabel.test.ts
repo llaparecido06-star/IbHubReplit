@@ -11,6 +11,13 @@ describe("named-label monthly questions", () => {
       .toEqual({ kind: "latest_price", label: "Chilano" });
   });
 
+  it("recognizes a request for the latest import's month without assuming value or price", () => {
+    expect(parseRecentLabelQuestion("Quando foi a última importação de Chilano?", 2026))
+      .toEqual({ kind: "latest_month", label: "Chilano" });
+    expect(parseRecentLabelQuestion("Quando ocorreu a importacao mais recente do rotulo Don Melchor em 2025?", 2026))
+      .toEqual({ kind: "latest_month", label: "Don Melchor", year: 2025 });
+  });
+
   it("does not include 'nesse ano' in the label", () => {
     expect(parseRecentLabelQuestion("Quando foram as importações de Don Melchor nesse ano?", 2026))
       .toEqual({ kind: "year_months", label: "Don Melchor", year: 2026 });
