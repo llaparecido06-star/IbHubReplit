@@ -8817,6 +8817,7 @@ export function buildBrasilImportsCompositePlan(
 export function formatMarketIntentConfirmation(
   intent: ValidatedRankingIntent,
   lang: string,
+  scope?: { base: string; products: string[] },
 ): { answer: string; suggestions: string[] } {
   const dimensions = intent.dimensions ?? [intent.dimension];
   const metrics = intent.rank_metrics ?? [intent.rank_by];
@@ -8824,6 +8825,8 @@ export function formatMarketIntentConfirmation(
     ["produtor", "marca", "rotulo", "distribuidor", "importador"].includes(dimension)
   );
   const filterLines = [
+    ...(scope ? [`- ${lang === "es" ? "Base" : "Base"}: ${scope.base}`] : []),
+    ...(scope?.products.length ? [`- ${lang === "es" ? "Productos" : "Produtos"}: ${scope.products.join(", ")}`] : []),
     ...intent.filters.map(filter => `- ${filter.dim}: ${filter.val}`),
     ...(intent.or_filters?.length
       ? [`- ${intent.or_filters[0].dim} (alternativas): ${intent.or_filters.map(filter => filter.val).join(" ou ")}`]
@@ -9548,6 +9551,10 @@ router.get("/market-ai/sessions/:id", async (req: Request, res: Response): Promi
         filtros: publicSessionFiltros((session as any).filtros),
       },
       messages: processedMessages,
+      pending_confirmation: Boolean(
+        (session as any).filtros?._pendingMarketIntentConfirmation
+        || (session as any).filtros?._pendingRecentLabelConfirmation,
+      ),
       pending_geography_clarification: (() => {
         const pending = parsePendingBrasilImportsGeographyClarification((session as any).filtros);
         return pending
@@ -10751,11 +10758,149 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", year: "numeric" }).format(new Date())),
       )
       : null;
-    if (recentLabelRequest) {
+    const recentLabelAction = getMarketIntentConfirmationAction(persistedQuestion);
+    const recentSessionResult = session_id
+      ? await supabaseAdmin.from("market_ai_sessions").select("filtros")
+        .eq("id", session_id).eq("user_id", userId).maybeSingle()
+      : { data: null };
+    const recentPendingRaw = (recentSessionResult.data as any)?.filtros?._pendingRecentLabelConfirmation as Record<string, any> | undefined;
+    if (recentPendingRaw && session_id
+      && (tableName !== "market_brasil_imports" || (!recentLabelRequest && !recentLabelAction))) {
+      // A new question or a different base supersedes an unconfirmed receipt.
+      const { _pendingRecentLabelConfirmation: _pending, ...remaining } =
+        (recentSessionResult.data as any).filtros;
+      await supabaseAdmin.from("market_ai_sessions").update({ filtros: remaining })
+        .eq("id", session_id).eq("user_id", userId);
+    }
+    if (tableName === "market_brasil_imports"
+      && (recentLabelRequest || (recentPendingRaw && recentLabelAction))) {
       try {
+        const clearRecentPending = async (targetSessionId: string) => {
+          const { data } = await supabaseAdmin.from("market_ai_sessions").select("filtros")
+            .eq("id", targetSessionId).eq("user_id", userId).maybeSingle();
+          if (!data) return;
+          const { _pendingRecentLabelConfirmation: _pending, ...remaining } = (data as any).filtros ?? {};
+          await supabaseAdmin.from("market_ai_sessions").update({ filtros: remaining })
+            .eq("id", targetSessionId).eq("user_id", userId);
+        };
+        const saveRecentPending = async (targetSessionId: string, pending: Record<string, unknown>) => {
+          const { data } = await supabaseAdmin.from("market_ai_sessions").select("filtros")
+            .eq("id", targetSessionId).eq("user_id", userId).maybeSingle();
+          if (!data) throw new Error("Recent-label confirmation session is unavailable");
+          await supabaseAdmin.from("market_ai_sessions").update({
+            filtros: { ...((data as any).filtros ?? {}), _pendingRecentLabelConfirmation: pending },
+          }).eq("id", targetSessionId).eq("user_id", userId);
+        };
+        const pendingRecent = recentPendingRaw
+          && recentPendingRaw.kind === "brasil_recent_label_confirmation"
+          && typeof recentPendingRaw.question === "string"
+          && typeof recentPendingRaw.label === "string"
+          && typeof recentPendingRaw.plan_hash === "string"
+          && /^[a-f0-9]{64}$/.test(recentPendingRaw.plan_hash)
+          && typeof recentPendingRaw.turn_id === "string"
+          && /^[0-9a-f-]{36}$/i.test(recentPendingRaw.turn_id)
+          && recentPendingRaw.request
+          && typeof recentPendingRaw.request === "object"
+          && recentPendingRaw.filters
+          && typeof recentPendingRaw.filters === "object"
+          && recentPendingRaw.execution
+          && typeof recentPendingRaw.execution === "object"
+          ? recentPendingRaw
+          : null;
+        if (recentLabelAction === "confirm" && !pendingRecent && session_id) {
+          const replayTurnId = typeof turn_id === "string" ? turn_id : req.header("x-market-ai-turn-id");
+          const replayPlanHash = typeof plan_hash === "string" ? plan_hash : req.header("x-market-ai-plan-hash");
+          if (replayTurnId && replayPlanHash && /^[0-9a-f-]{36}$/i.test(replayTurnId) && /^[a-f0-9]{64}$/.test(replayPlanHash)) {
+            const committed = await findCommittedMarketAiTurn({
+              userId, sessionId: session_id, turnId: replayTurnId, planHash: replayPlanHash,
+            });
+            if (committed) {
+              res.json({
+                answer: committed.answer, suggestions: [], session_id,
+                credits_remaining: committed.credits_remaining, credits_total: committed.credits_total,
+                replayed: true, turn_id: committed.turn_id, plan_hash: committed.plan_hash,
+              });
+              return;
+            }
+          }
+        }
+        if (recentLabelAction === "confirm" && !pendingRecent) {
+          res.status(409).json({ error: "Essa confirmação expirou. Refaça a pesquisa para conferir o recorte." });
+          return;
+        }
+        if (pendingRecent && (recentLabelAction === "cancel" || recentLabelAction === "revise")) {
+          const answer = recentLabelAction === "cancel"
+            ? "Pesquisa cancelada. Nenhum dado foi consultado e nenhum crédito foi descontado."
+            : "Claro. Envie a pergunta completa revisada; nenhuma consulta ou cobrança foi feita.";
+          await clearRecentPending(session_id!);
+          await saveMessages(session_id!, persistedQuestion, answer);
+          res.json({ answer, suggestions: [], session_id, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
+          return;
+        }
+        const isRecentConfirmation = recentLabelAction === "confirm" && Boolean(pendingRecent);
+        if (pendingRecent && !isRecentConfirmation && !recentLabelRequest) {
+          const answer = "A pesquisa mensal está aguardando confirmação. Escolha Confirmar, Alterar pesquisa ou Cancelar.";
+          res.json({
+            answer, suggestions: ["Confirmar e consultar", "Alterar pesquisa", "Cancelar"],
+            session_id: session_id ?? undefined,
+            credits_remaining: credits.credits_remaining, credits_total: credits.credits_total,
+            pending_confirmation: true, turn_id: pendingRecent.turn_id, plan_hash: pendingRecent.plan_hash,
+          });
+          return;
+        }
+        let activeRecentRequest: RecentLabelQuestion | null = isRecentConfirmation
+          ? pendingRecent!.request as RecentLabelQuestion
+          : recentLabelRequest;
+        const activeQuestion = isRecentConfirmation ? pendingRecent!.question : persistedQuestion;
+        const activeFilters = (isRecentConfirmation ? pendingRecent!.filters : filtros) as SessionFiltros;
+        let confirmedLabel: string | null = isRecentConfirmation ? String(pendingRecent!.label) : null;
+        let confirmedExecution = isRecentConfirmation ? pendingRecent!.execution as Record<string, unknown> : null;
+        let confirmationPlanHash = isRecentConfirmation ? String(pendingRecent!.plan_hash) : null;
+        let confirmationTurnId = isRecentConfirmation ? String(pendingRecent!.turn_id) : undefined;
+        if (!activeRecentRequest) {
+          const answer = "Não consegui identificar uma pergunta mensal de rótulo. Informe o nome do rótulo e o período desejado.";
+          finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+          await saveMessages(finalSessionId, persistedQuestion, answer);
+          res.json({ answer, suggestions: [], session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
+          return;
+        }
+        if (isRecentConfirmation) {
+          const expectedPlan = createMarketAiExecutionPlan({
+            tableName, mode: "recent_label", question: activeQuestion,
+            filtros: activeFilters, execution: confirmedExecution,
+          });
+          const suppliedHash = typeof plan_hash === "string" ? plan_hash : req.header("x-market-ai-plan-hash");
+          const suppliedTurnId = typeof turn_id === "string" ? turn_id : req.header("x-market-ai-turn-id");
+          if (
+            expectedPlan.plan_hash !== confirmationPlanHash
+            || (suppliedHash && suppliedHash !== confirmationPlanHash)
+            || (suppliedTurnId && suppliedTurnId !== confirmationTurnId)
+          ) {
+            res.status(409).json({ error: "A confirmação não corresponde ao plano imutável desta pesquisa. Refaça a pergunta." });
+            return;
+          }
+          const retryTurnId = suppliedTurnId && suppliedHash
+            ? await findCommittedMarketAiTurn({
+              userId, sessionId: session_id!, turnId: confirmationTurnId!,
+              planHash: confirmationPlanHash!,
+            })
+            : null;
+          if (retryTurnId) {
+            res.json({
+              answer: retryTurnId.answer, suggestions: [],
+              session_id: session_id, credits_remaining: retryTurnId.credits_remaining,
+              credits_total: retryTurnId.credits_total, replayed: true,
+              turn_id: retryTurnId.turn_id, plan_hash: retryTurnId.plan_hash,
+            });
+            return;
+          }
+        } else if (pendingRecent) {
+          // A new complete question replaces the old pending plan without charge.
+          await clearRecentPending(session_id!);
+        }
         let paidMonthlyExecution: Record<string, unknown> | undefined;
         let paidMonthlyBlocks: string[] = [];
-        const selectedPeriod = buildPeriodFilter(filtros);
+        const selectedPeriod = buildPeriodFilter(activeFilters);
         const applySelectedPeriod = (query: any): any => {
           if (selectedPeriod.anoMin != null) query = query.gte("ANO", selectedPeriod.anoMin);
           if (selectedPeriod.anoMax != null) query = query.lte("ANO", selectedPeriod.anoMax);
@@ -10763,37 +10908,104 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           if (selectedPeriod.mesMax != null) query = query.lte("MÊS", `${"ABCDEFGHIJKL"[selectedPeriod.mesMax - 1]}-\uffff`);
           return query;
         };
-        const name = normalizeBrasilImportsEntityTerm(recentLabelRequest.label);
-        const { data: directTerms, error: catalogError } = await supabaseAdmin
-          .from("market_ai_brasil_imports_entity_catalog" as any)
-          .select("display_value")
-          .eq("dimension", "rotulo").eq("normalized_value", name).limit(5);
-        if (catalogError) throw catalogError;
-        let labels = [...new Set(((directTerms as any[]) ?? []).map(term => String(term.display_value)))];
-        if (!labels.length) {
-          const { data: aliases, error: aliasError } = await supabaseAdmin
-            .from("market_ai_brasil_imports_entity_aliases" as any)
-            .select("canonical_normalized_value")
-            .eq("dimension", "rotulo").eq("normalized_alias", name).eq("confirmed", true).limit(5);
-          if (aliasError) throw aliasError;
-          const canonicalNames = [...new Set(((aliases as any[]) ?? [])
-            .map(alias => String(alias.canonical_normalized_value)))];
-          if (canonicalNames.length) {
-            const { data: aliasedTerms, error: termError } = await supabaseAdmin
-              .from("market_ai_brasil_imports_entity_catalog" as any)
-              .select("display_value")
-              .eq("dimension", "rotulo").in("normalized_value", canonicalNames).limit(5);
-            if (termError) throw termError;
-            labels = [...new Set(((aliasedTerms as any[]) ?? []).map(term => String(term.display_value)))];
+        let labels: string[];
+        if (confirmedLabel) {
+          labels = [confirmedLabel];
+        } else {
+          const name = normalizeBrasilImportsEntityTerm(activeRecentRequest.label);
+          const { data: directTerms, error: catalogError } = await supabaseAdmin
+            .from("market_ai_brasil_imports_entity_catalog" as any)
+            .select("display_value")
+            .eq("dimension", "rotulo").eq("normalized_value", name).limit(5);
+          if (catalogError) throw catalogError;
+          labels = [...new Set(((directTerms as any[]) ?? []).map(term => String(term.display_value)))];
+          if (!labels.length) {
+            const { data: aliases, error: aliasError } = await supabaseAdmin
+              .from("market_ai_brasil_imports_entity_aliases" as any)
+              .select("canonical_normalized_value")
+              .eq("dimension", "rotulo").eq("normalized_alias", name).eq("confirmed", true).limit(5);
+            if (aliasError) throw aliasError;
+            const canonicalNames = [...new Set(((aliases as any[]) ?? [])
+              .map(alias => String(alias.canonical_normalized_value)))];
+            if (canonicalNames.length) {
+              const { data: aliasedTerms, error: termError } = await supabaseAdmin
+                .from("market_ai_brasil_imports_entity_catalog" as any)
+                .select("display_value")
+                .eq("dimension", "rotulo").in("normalized_value", canonicalNames).limit(5);
+              if (termError) throw termError;
+              labels = [...new Set(((aliasedTerms as any[]) ?? []).map(term => String(term.display_value)))];
+            }
           }
         }
-        let answer: string;
         if (labels.length !== 1) {
-          answer = labels.length
-            ? `Encontrei mais de um rótulo compatível com ${recentLabelRequest.label}. Informe o nome completo para consultar o período correto.`
-            : `Não encontrei o rótulo ${recentLabelRequest.label} no catálogo da base. Confirme o nome completo; não consultei outro rótulo.`;
-        } else {
-          const label = labels[0];
+          const answer = labels.length
+            ? `Encontrei mais de um rótulo compatível com ${activeRecentRequest.label}. Informe o nome completo para consultar o período correto.`
+            : `Não encontrei o rótulo ${activeRecentRequest.label} no catálogo da base. Confirme o nome completo; não consultei outro rótulo.`;
+          finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+          if (pendingRecent) await clearRecentPending(finalSessionId);
+          await saveMessages(finalSessionId, activeQuestion, answer);
+          res.json({ answer, suggestions: [], session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
+          return;
+        }
+        const canonicalLabel = labels[0];
+        const planScope = {
+          table: "market_brasil_imports", label: canonicalLabel,
+          selected_period: selectedPeriod,
+          products: activeFilters.produtos ?? [],
+        };
+        const fixedMonthlyExecution = {
+          analysis_type: "recent_label",
+          request: activeRecentRequest,
+          required_blocks: activeRecentRequest.kind === "year_months"
+            ? ["monthly_rows"] : ["latest_month", "monthly_rows"],
+          tool_args: [
+            ...(activeRecentRequest.kind === "year_months" ? [] : [{
+              block: "latest_month", ...planScope, year: activeRecentRequest.year ?? null,
+              order: ["ANO desc", "MÊS desc"], limit: 1,
+            }]),
+            {
+              block: "monthly_rows", ...planScope,
+              year: activeRecentRequest.kind === "year_months" ? activeRecentRequest.year : null,
+              month_code: activeRecentRequest.kind === "year_months" ? null : "latest_month_result",
+              columns: activeRecentRequest.kind === "year_months" ? ["MÊS"] : ["MÊS", "FOB US$", "C9L"],
+            },
+          ],
+        };
+        if (!isRecentConfirmation) {
+          finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+          const previewPlan = createMarketAiExecutionPlan({
+            tableName, mode: "recent_label", question: activeQuestion,
+            filtros: activeFilters, execution: fixedMonthlyExecution,
+          });
+          const turnId = randomUUID();
+          const preview = `Vou consultar ${canonicalLabel} na base Brasil Importação${activeRecentRequest.year ? `, em ${activeRecentRequest.year}` : ""}${activeFilters.produtos?.length ? `, para ${activeFilters.produtos.join(", ")}` : ""}${activeFilters.periodoConfig?.label ? ` (${activeFilters.periodoConfig.label})` : ""}. A resposta será sobre ${activeRecentRequest.kind === "year_months" ? "os meses com registros" : "o mês mais recente e, quando aplicável, o preço médio ponderado US$/C9L"}. Confirmar para consultar; respostas válidas podem usar 1 crédito, enquanto respostas confidenciais ou sem dados não são cobradas. Alterar pesquisa para revisar ou Cancelar sem custo?`;
+          await saveRecentPending(finalSessionId, {
+            kind: "brasil_recent_label_confirmation",
+            question: activeQuestion,
+            request: activeRecentRequest,
+            label: canonicalLabel,
+            filters: activeFilters,
+            execution: fixedMonthlyExecution,
+            plan_hash: previewPlan.plan_hash,
+            turn_id: turnId,
+            created_at: new Date().toISOString(),
+          });
+          await saveMessages(finalSessionId, activeQuestion, preview);
+          res.json({
+            answer: preview,
+            suggestions: ["Confirmar e consultar", "Alterar pesquisa", "Cancelar"],
+            session_id: finalSessionId,
+            credits_remaining: credits.credits_remaining,
+            credits_total: credits.credits_total,
+            pending_confirmation: true,
+            turn_id: turnId,
+            plan_hash: previewPlan.plan_hash,
+          });
+          return;
+        }
+        let answer: string;
+        {
+          const label = canonicalLabel;
           let latestYear: number | undefined;
           let latestMonth: number | undefined;
           let latestMonthCode: string | undefined;
@@ -10805,13 +11017,13 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             tool_args: Array<Record<string, unknown>>;
           } | undefined;
           let hasChargeableData = false;
-          if (recentLabelRequest.kind !== "year_months") {
+          if (activeRecentRequest.kind !== "year_months") {
             let latest: any = supabaseAdmin.from("market_brasil_imports" as any)
               .select('"ANO","MÊS"').eq("MARCA COMPLETA", label);
-            if (recentLabelRequest.year) latest = latest.eq("ANO", recentLabelRequest.year);
+            if (activeRecentRequest.year) latest = latest.eq("ANO", activeRecentRequest.year);
             latest = applySelectedPeriod(latest).order("ANO", { ascending: false })
               .order("MÊS", { ascending: false }).limit(1);
-            if (filtros.produtos?.length) latest = latest.in("DESCRICAO_NCM", filtros.produtos);
+            if (activeFilters.produtos?.length) latest = latest.in("DESCRICAO_NCM", activeFilters.produtos);
             const { data, error } = await latest;
             if (error) throw error;
             latestYear = Number((data as any[])?.[0]?.ANO);
@@ -10819,38 +11031,17 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             latestMonth = "ABCDEFGHIJKL".indexOf(latestMonthCode.charAt(0).toUpperCase()) + 1;
             if (Number.isFinite(latestYear) && (latestMonth ?? 0) > 0) executedBlocks.push("latest_month");
           } else {
-            latestYear = recentLabelRequest.year;
+            latestYear = activeRecentRequest.year;
           }
-          if (recentLabelRequest.kind === "latest_value") {
+          if (activeRecentRequest.kind === "latest_value") {
             const timing = latestYear && latestMonth
               ? `O último mês com registros do rótulo ${label} é ${BRASIL_IMPORTS_MONTHS[latestMonth - 1]} de ${latestYear}.`
               : `Não encontrei registros do rótulo ${label} no período consultado.`;
             answer = `${timing} Não posso informar o valor da última importação de ${label}: a base informa mês e ano, não a data nem o valor de uma operação individual, e totais absolutos por rótulo são confidenciais. Posso informar o preço médio US$/C9L do último mês com registros.`;
-          } else if (recentLabelRequest.kind !== "year_months" && (!latestYear || !latestMonth)) {
-            answer = formatRecentLabelResult(recentLabelRequest, label, []);
+          } else if (activeRecentRequest.kind !== "year_months" && (!latestYear || !latestMonth)) {
+            answer = formatRecentLabelResult(activeRecentRequest, label, []);
           } else {
-            const scope = {
-              table: "market_brasil_imports", label,
-              selected_period: selectedPeriod,
-              products: filtros.produtos ?? [],
-            };
-            monthlyExecution = {
-              analysis_type: "recent_label",
-              request: recentLabelRequest,
-              required_blocks: recentLabelRequest.kind === "year_months"
-                ? ["monthly_rows"] : ["latest_month", "monthly_rows"],
-              tool_args: [
-                ...(recentLabelRequest.kind === "year_months" ? [] : [{
-                  block: "latest_month", ...scope, year: recentLabelRequest.year ?? null,
-                  order: ["ANO desc", "MÊS desc"], limit: 1,
-                }]),
-                {
-                  block: "monthly_rows", ...scope, year: latestYear,
-                  month_code: latestMonthCode ?? null,
-                  columns: recentLabelRequest.kind === "year_months" ? ["MÊS"] : ["MÊS", "FOB US$", "C9L"],
-                },
-              ],
-            };
+            monthlyExecution = fixedMonthlyExecution;
             const PAGE = 1000;
             const MAX_ROWS = 20_000;
             const months = new Set<number>();
@@ -10860,18 +11051,18 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             let offset = 0;
             while (offset < MAX_ROWS) {
               let query: any = supabaseAdmin.from("market_brasil_imports" as any)
-                .select(recentLabelRequest.kind === "year_months" ? '"MÊS"' : '"MÊS","FOB US$","C9L"')
+                .select(activeRecentRequest.kind === "year_months" ? '"MÊS"' : '"MÊS","FOB US$","C9L"')
                 .eq("MARCA COMPLETA", label).eq("ANO", latestYear)
                 .order("ID", { ascending: true }).range(offset, offset + PAGE - 1);
               if (latestMonthCode) query = query.eq("MÊS", latestMonthCode);
-              if (filtros.produtos?.length) query = query.in("DESCRICAO_NCM", filtros.produtos);
+              if (activeFilters.produtos?.length) query = query.in("DESCRICAO_NCM", activeFilters.produtos);
               const { data, error } = await applySelectedPeriod(query);
               if (error) throw error;
               const rows = (data as any[]) ?? [];
               for (const row of rows) {
                 const month = "ABCDEFGHIJKL".indexOf(String(row["MÊS"] ?? "").trim().charAt(0).toUpperCase()) + 1;
                 if (month) months.add(month);
-                if (recentLabelRequest.kind === "latest_price" || recentLabelRequest.kind === "latest_month") {
+                if (activeRecentRequest.kind === "latest_price" || activeRecentRequest.kind === "latest_month") {
                   const fob = retailNum(row["FOB US$"]);
                   const c9l = retailNum(row.C9L);
                   if (!Number.isFinite(fob) || !Number.isFinite(c9l) || c9l <= 0) {
@@ -10889,11 +11080,11 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             executedBlocks.push("monthly_rows");
             const weightedPrice = !invalidPriceRows && totalC9l > 0 ? totalFob / totalC9l : null;
             answer = formatRecentLabelResult(
-              recentLabelRequest, label, [...months],
+              activeRecentRequest, label, [...months],
               weightedPrice, latestYear,
             );
             hasChargeableData = months.size > 0
-              && (recentLabelRequest.kind === "year_months"
+              && (activeRecentRequest.kind === "year_months"
                 || (weightedPrice != null && Number.isFinite(weightedPrice) && weightedPrice > 0))
               && monthlyExecution.required_blocks.every((block, index) => executedBlocks[index] === block);
           }
@@ -10904,45 +11095,47 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             paidMonthlyBlocks = executedBlocks;
           }
         }
-        if (filtros.produtos?.length) {
-          answer += ` Produtos selecionados: ${filtros.produtos.join(", ")}.`;
+        if (activeFilters.produtos?.length) {
+          answer += ` Produtos selecionados: ${activeFilters.produtos.join(", ")}.`;
         }
-        if (filtros.periodoConfig?.label) {
-          answer += ` Período selecionado: ${filtros.periodoConfig.label}.`;
-        } else if (filtros.periodo && /^\d+$/.test(filtros.periodo)) {
-          answer += ` Período selecionado: últimos ${filtros.periodo} ano(s).`;
+        if (activeFilters.periodoConfig?.label) {
+          answer += ` Período selecionado: ${activeFilters.periodoConfig.label}.`;
+        } else if (activeFilters.periodo && /^\d+$/.test(activeFilters.periodo)) {
+          answer += ` Período selecionado: últimos ${activeFilters.periodo} ano(s).`;
         }
-        if (recentLabelRequest.kind === "latest_value") answer += " Nenhum crédito foi descontado.";
+        if (activeRecentRequest.kind === "latest_value") answer += " Nenhum crédito foi descontado.";
         finalSessionId = await upsertSession(finalSessionId, userId, filtros);
-        // A new question supersedes a previously offered paid confirmation.
-        // Do not let a later "Confirmar" execute that stale plan.
-        await clearPendingMarketIntentConfirmation(finalSessionId, userId);
-        await clearPendingProgressiveMarketIntent(finalSessionId, userId);
         if (paidMonthlyExecution) {
           const paidTurn = createMarketAiPaidTurnArtifacts({
-            tableName, mode: "recent_label", question: persistedQuestion, filtros,
+            tableName, mode: "recent_label", question: activeQuestion, filtros: activeFilters,
             execution: paidMonthlyExecution, answer,
             usedTools: true, toolReturnedData: true,
             preQueryOk: true, postQueryOk: true,
             executedBlocks: paidMonthlyBlocks,
+            turnId: confirmationTurnId,
+            confirmationPlanHash,
+            confirmationRequired: true,
           });
           if (!paidTurn.receipt.charged) throw new Error("Monthly label result was not approved for billing");
           const { ok, credits_remaining, credits_total, replayed_answer } = await consumeIaCredit(
-            userId, finalSessionId, persistedQuestion, answer, paidTurn.plan, paidTurn.receipt,
+            userId, finalSessionId, activeQuestion, answer, paidTurn.plan, paidTurn.receipt,
             req.header("X-Company-Wallet-Id") ?? undefined,
           );
           if (!ok) {
             res.status(402).json({ error: "Sem créditos IA", credits_remaining: 0 });
             return;
           }
+          await clearRecentPending(finalSessionId);
           res.json({
             answer: replayed_answer ?? answer, suggestions: [], session_id: finalSessionId,
             credits_remaining, credits_total, turn_id: paidTurn.receipt.turn_id,
             plan_hash: paidTurn.plan.plan_hash, replayed: replayed_answer != null,
+            confirmation_plan_hash: paidTurn.receipt.confirmation_plan_hash,
           });
           return;
         }
-        await saveMessages(finalSessionId, persistedQuestion, answer);
+        if (pendingRecent) await clearRecentPending(finalSessionId);
+        await saveMessages(finalSessionId, activeQuestion, answer);
         res.json({
           answer, suggestions: [], session_id: finalSessionId,
           credits_remaining: credits.credits_remaining, credits_total: credits.credits_total,
@@ -11070,6 +11263,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       && (
         followsFormalIntentConfirmation
         || isExplicitMarketIntentConfirmationSubmission(persistedQuestion)
+        || (tableName === "market_brasil_imports" && confirmationAction === "confirm")
       )
     ) {
       res.status(409).json({
@@ -11859,9 +12053,13 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             // authorization to execute the previous paid plan.
             || requiresRevisedMarketIntentConfirmation(pendingIntentForRevision)
             || explicitIntentConstraintConflicts.length > 0
+            || tableName === "market_brasil_imports"
           )
         ) {
-          const confirmation = formatMarketIntentConfirmation(validatedRankingIntent, userLang);
+          const receiptScope = tableName === "market_brasil_imports"
+            ? { base: "Brasil • Importação", products: filtros.produtos ?? [] }
+            : undefined;
+          const confirmation = formatMarketIntentConfirmation(validatedRankingIntent, userLang, receiptScope);
           finalSessionId = await upsertSession(finalSessionId, userId, filtros);
           const pendingTemporalYears = isGlobalEvolutionQuestion(question)
             ? resolveBrasilImportsEvolutionYearArgs(question, validatedRankingIntent)
@@ -11881,7 +12079,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           // Show the exact scope that will be stored, not a pre-materialization
           // version that can differ in period or metric.
           const displayedConfirmation = pendingTemporalPlan
-            ? formatMarketIntentConfirmation(pendingTemporalPlan.effectiveIntent, userLang)
+            ? formatMarketIntentConfirmation(pendingTemporalPlan.effectiveIntent, userLang, receiptScope)
             : confirmation;
           const pendingPlan = createMarketAiExecutionPlan({
             tableName,

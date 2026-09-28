@@ -225,6 +225,32 @@ beforeEach(() => {
 });
 
 describe("Stage 4 HTTP Market AI contract", () => {
+  it("shows a receipt even for a simple Brasil Importação search before any data query", async () => {
+    const preview = await request.post("/market-ai/chat").send({
+      session_id: state.sessionId,
+      question: "Quais são os principais distribuidores?",
+      lang: "pt",
+      filtros: state.filtros,
+    });
+    expect(preview.status).toBe(200);
+    expect(preview.body.pending_confirmation).toBe(true);
+    expect(preview.body.answer).toContain("Brasil • Importação");
+    expect(preview.body.answer).toContain("VINHOS");
+    expect(preview.body.suggestions).toContain("Alterar pesquisa");
+    expect(surfaceSnapshot()).toEqual({ model: 0, sourceReads: 0, dataRpcs: 0, commits: 0, credits: 3 });
+    const confirmed = await request.post("/market-ai/chat").send({
+      session_id: state.sessionId,
+      question: "Confirmar e consultar",
+      lang: "pt",
+      filtros: state.filtros,
+      turn_id: preview.body.turn_id,
+      plan_hash: preview.body.plan_hash,
+    });
+    expect(confirmed.status).toBe(200);
+    expect(state.credits).toBe(2);
+    expect(state.calls.filter(call => call.kind === "rpc" && call.name === "commit_market_ai_paid_turn_v6")).toHaveLength(1);
+  });
+
   it("asks the existing ambiguity focally only in the variant, then lets both arms continue for free", async () => {
     const { pilotArm } = await import("../lib/marketAiPilot.js");
     process.env.MARKET_AI_PILOT_SEED = "test-pilot-seed";

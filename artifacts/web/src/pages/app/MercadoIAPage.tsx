@@ -380,6 +380,7 @@ interface ChatMessage {
   content: string;
   suggestions: string[];
   clarification?: GeographyClarification;
+  pendingConfirmation?: boolean;
 }
 interface Session { id: string; title: string; updated_at: string; }
 interface AdminRecentSession extends Session {
@@ -482,6 +483,43 @@ function stripSuggestionBlock(text: string): string {
     out.push(line);
   }
   return out.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd();
+}
+
+function hasBrazilImportScopeSummary(text: string): boolean {
+  return /entendimento validado|validated understanding|comprensi[oó]n validada|vou consultar .+ na base brasil importa[cç][aã]o|consulta(?:\s+a\s+realizar)?\s*\*\*?\s*[-—:]|query to run|search scope|per[ií]odo\s*=|period\s*=|dimens[oõ]es?\s*:|dimensions?\s*:/i.test(text);
+}
+
+function isBrazilImportConfirmation(
+  pending: boolean,
+  answer: string,
+  filtros: Filtros | null,
+): boolean {
+  return pending
+    && filtros?.pais === "Brasil"
+    && filtros.direcao === "importacao"
+    && hasBrazilImportScopeSummary(answer);
+}
+
+function confirmationCommand(suggestions: string[], action: "confirm" | "change" | "cancel", _language = "pt"): string {
+  const matches = action === "confirm"
+    ? suggestions.find(s => /confirm/i.test(s) && /1\s*(?:cr[eé]dito|credit)/i.test(s))
+    : action === "change"
+      ? suggestions.find(s => /alterar|mudar|change|cambiar|modificar/i.test(s) && /pesquisa|consulta|search|query|b[uú]squeda/i.test(s))
+      : suggestions.find(s => /cancelar|cancel|annul/i.test(s));
+  if (matches) return matches;
+  // The displayed buttons are translated; the server command must remain stable
+  // when suggestions are unavailable after restoring a pending receipt.
+  return action === "confirm" ? "Confirmar e consultar" : action === "change" ? "Alterar pesquisa" : "Cancelar";
+}
+
+function confirmationLabels(language: string) {
+  if (language.toLowerCase().startsWith("es")) {
+    return { receipt: "Resumen de la consulta", note: "No se descontaron créditos.", confirm: "Confirmar y consultar (1 crédito)", change: "Cambiar búsqueda", cancel: "Cancelar" };
+  }
+  if (language.toLowerCase().startsWith("en")) {
+    return { receipt: "Search receipt", note: "No credits have been deducted.", confirm: "Confirm and consult (1 credit)", change: "Change search", cancel: "Cancel" };
+  }
+  return { receipt: "Recibo da pesquisa", note: "Nenhum crédito descontado até a confirmação.", confirm: "Confirmar e consultar (1 crédito)", change: "Alterar pesquisa", cancel: "Cancelar" };
 }
 
 function renderMarkdown(text: string): React.ReactNode {
@@ -877,6 +915,7 @@ function MercadoIAPageInner() {
   const api = apiBase();
   const windowWidth = useWindowWidth();
   const isMobile = windowWidth < 768;
+  const receiptLabels = confirmationLabels(localStorage.getItem("ibhub_lang") ?? "pt");
   const { profile } = useAuth();
   const isAdmin = !!(profile as any)?.is_admin;
 
@@ -892,6 +931,7 @@ function MercadoIAPageInner() {
   const introSeqRef = useRef(0);
   const [question, setQuestion]   = useState("");
   const [sending, setSending]     = useState(false);
+  const confirmationActionRef = useRef(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [sessions, setSessions]   = useState<Session[]>([]);
   const [credits, setCredits]     = useState<{ remaining: number; total: number } | null>(null);
@@ -1135,12 +1175,22 @@ function MercadoIAPageInner() {
         content: data.answer,
         suggestions: data.suggestions?.length ? data.suggestions : parseSuggestions(data.answer),
         clarification: data.clarification?.kind === "geography_dimension" ? data.clarification : undefined,
+        pendingConfirmation: isBrazilImportConfirmation(data.pending_confirmation === true, data.answer, filtros),
       }]);
       loadSessions();
     } catch {
       setMessages(p => [...p, { id: Date.now().toString(), role: "assistant", content: "⚠️ Erro de conexão. Tente novamente.", suggestions: [] }]);
-    } finally { setSending(false); }
+    } finally {
+      setSending(false);
+      confirmationActionRef.current = false;
+    }
   }, [sending, filtros, sessionId, api, loadSessions, refreshWallets, selectedWalletId, isBlocked, t]);
+
+  const sendConfirmationAction = (command: string) => {
+    if (sending || confirmationActionRef.current) return;
+    confirmationActionRef.current = true;
+    void sendMessage(command);
+  };
 
   const loadSession = useCallback(async (s: Session) => {
     try {
@@ -1154,6 +1204,13 @@ function MercadoIAPageInner() {
         content: m.content,
         suggestions: m.role === "assistant" ? parseSuggestions(m.content) : [],
       }));
+      const pendingConfirmation = data.pending_confirmation === true || data.session?.pending_confirmation === true;
+      if (pendingConfirmation) {
+        const lastAssistant = [...loadedMessages].reverse().find(message => message.role === "assistant");
+        if (lastAssistant && isBrazilImportConfirmation(true, lastAssistant.content, data.session?.filtros ?? data.filtros)) {
+          lastAssistant.pendingConfirmation = true;
+        }
+      }
       if (data.pending_geography_clarification?.kind === "geography_dimension") {
         const lastAssistant = [...loadedMessages].reverse().find(message => message.role === "assistant");
         if (lastAssistant) lastAssistant.clarification = data.pending_geography_clarification;
@@ -1864,7 +1921,23 @@ function MercadoIAPageInner() {
                 : <div>
                     <div style={{ backgroundColor: BG, border: isMobile ? "none" : `1px solid ${BORDER}`, padding: isMobile ? "13px 14px" : "14px 18px", borderRadius: "4px 16px 16px 16px" }}>
                       {renderMarkdown(msg.suggestions.length > 0 ? stripSuggestionBlock(msg.content) : msg.content)}
-                      {msg.suggestions.length > 0 && (
+                      {msg.pendingConfirmation && messages[messages.length - 1]?.id === msg.id ? (
+                        <div style={{ marginTop: 12, padding: 12, border: `1px solid ${GOLD}55`, borderRadius: 10, backgroundColor: `${GOLD}0a` }}>
+                          <div style={{ fontSize: 12, fontWeight: 800, color: NAVY, marginBottom: 3 }}>{receiptLabels.receipt}</div>
+                          <div style={{ fontSize: 11, color: MUTED, marginBottom: 9 }}>{receiptLabels.note}</div>
+                          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                            <button type="button" onClick={() => sendConfirmationAction(confirmationCommand(msg.suggestions, "confirm", localStorage.getItem("ibhub_lang") ?? "pt"))} disabled={sending} style={{ padding: "9px 12px", backgroundColor: GOLD, border: "none", borderRadius: 9, fontSize: 12, color: NAVY, fontWeight: 800, cursor: sending ? "default" : "pointer", opacity: sending ? 0.6 : 1 }}>
+                              {receiptLabels.confirm}
+                            </button>
+                            <button type="button" onClick={() => sendConfirmationAction(confirmationCommand(msg.suggestions, "change", localStorage.getItem("ibhub_lang") ?? "pt"))} disabled={sending} style={{ padding: "8px 11px", backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 9, fontSize: 12, color: NAVY, fontWeight: 700, cursor: sending ? "default" : "pointer", opacity: sending ? 0.6 : 1 }}>
+                              {receiptLabels.change}
+                            </button>
+                            <button type="button" onClick={() => sendConfirmationAction(confirmationCommand(msg.suggestions, "cancel", localStorage.getItem("ibhub_lang") ?? "pt"))} disabled={sending} style={{ padding: "8px 11px", backgroundColor: WHITE, border: `1px solid ${BORDER}`, borderRadius: 9, fontSize: 12, color: MUTED, fontWeight: 700, cursor: sending ? "default" : "pointer", opacity: sending ? 0.6 : 1 }}>
+                              {receiptLabels.cancel}
+                            </button>
+                          </div>
+                        </div>
+                      ) : msg.suggestions.length > 0 && (
                         <div style={{ marginTop: 10, display: "flex", flexWrap: "wrap", gap: 6 }}>
                           {msg.suggestions.map((s, i) => (
                             <button key={i} onClick={() => sendMessage(s)} style={{ padding: "5px 10px", backgroundColor: `${GOLD}10`, border: `1px solid ${GOLD}28`, borderRadius: 16, fontSize: 12, color: GOLD, fontWeight: 600, cursor: "pointer" }}>{s}</button>

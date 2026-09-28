@@ -46,6 +46,7 @@ interface ChatMessage {
   role:        "user" | "assistant";
   content:     string;
   suggestions: string[];
+  pendingConfirmation?: boolean;
 }
 
 type IntroStatus = "idle" | "loading" | "loaded" | "error";
@@ -174,6 +175,39 @@ function parseSuggestions(text: string): string[] {
     }
   }
   return suggestions.slice(0, 4);
+}
+
+function hasBrazilImportScopeSummary(text: string): boolean {
+  return /entendimento validado|validated understanding|comprensi[oó]n validada|vou consultar .+ na base brasil importa[cç][aã]o|consulta(?:\s+a\s+realizar)?\s*\*\*?\s*[-—:]|query to run|search scope|per[ií]odo\s*=|period\s*=|dimens[oõ]es?\s*:|dimensions?\s*:/i.test(text);
+}
+
+function isBrazilImportConfirmation(pending: boolean, answer: string, filtros: Filtros): boolean {
+  return pending
+    && filtros.pais === "Brasil"
+    && filtros.direcao === "importacao"
+    && hasBrazilImportScopeSummary(answer);
+}
+
+function confirmationLabels(language: string) {
+  if (language.toLowerCase().startsWith("es")) {
+    return { receipt: "Resumen de la consulta", note: "No se descontaron créditos.", confirm: "Confirmar y consultar (1 crédito)", change: "Cambiar búsqueda", cancel: "Cancelar" };
+  }
+  if (language.toLowerCase().startsWith("en")) {
+    return { receipt: "Search receipt", note: "No credits have been deducted.", confirm: "Confirm and consult (1 credit)", change: "Change search", cancel: "Cancel" };
+  }
+  return { receipt: "Recibo da pesquisa", note: "Nenhum crédito descontado até a confirmação.", confirm: "Confirmar e consultar (1 crédito)", change: "Alterar pesquisa", cancel: "Cancelar" };
+}
+
+function confirmationCommand(suggestions: string[], action: "confirm" | "change" | "cancel", _language = "pt"): string {
+  const matches = action === "confirm"
+    ? suggestions.find(s => /confirm/i.test(s) && /1\s*(?:cr[eé]dito|credit)/i.test(s))
+    : action === "change"
+      ? suggestions.find(s => /alterar|mudar|change|cambiar|modificar/i.test(s) && /pesquisa|consulta|search|query|b[uú]squeda/i.test(s))
+      : suggestions.find(s => /cancelar|cancel|anular/i.test(s));
+  if (matches) return matches;
+  // The displayed buttons are translated; the server command must remain stable
+  // when suggestions are unavailable after restoring a pending receipt.
+  return action === "confirm" ? "Confirmar e consultar" : action === "change" ? "Alterar pesquisa" : "Cancelar";
 }
 
 // ── Main Screen ───────────────────────────────────────────────────────────────
@@ -484,6 +518,7 @@ export default function MarketAIScreen() {
 
 function MarketAIScreenInner() {
   const { t }   = useTranslation();
+  const receiptLabels = confirmationLabels(i18n.language);
   const colors  = useColors();
   const insets  = useSafeAreaInsets();
   const router  = useRouter();
@@ -540,6 +575,7 @@ function MarketAIScreenInner() {
   const [messages, setMessages]     = useState<ChatMessage[]>([]);
   const [question, setQuestion]     = useState("");
   const [sending, setSending]       = useState(false);
+  const confirmationActionRef = useRef(false);
   const [sessionId, setSessionId]   = useState<string | null>(params.session_id ?? null);
   const { options, selectedWalletId, selectWallet, creditsRemaining, creditsTotal, creditsKnown, refresh: refreshWallet, retrySelection, selectionPendingRef, error, isBlocked, loading: walletLoading } = useCompanyWallet();
   const retryWallet = useCallback(async () => {
@@ -613,7 +649,9 @@ function MarketAIScreenInner() {
           },
         });
         const data = await res.json() as {
-          session?:  { filtros: Filtros };
+          session?:  { filtros: Filtros; pending_confirmation?: boolean };
+          filtros?: Filtros;
+          pending_confirmation?: boolean;
           messages?: Array<{ id: string; role: string; content: string }>;
           error?: string;
         };
@@ -621,12 +659,19 @@ function MarketAIScreenInner() {
           throw new Error(data.error ?? "Sessão não encontrada");
         }
         setFiltros(data.session.filtros);
-        setMessages(data.messages.map((m: any) => ({
+        const loadedMessages: ChatMessage[] = data.messages.map((m: any) => ({
           id:          m.id,
           role:        m.role,
           content:     m.content,
           suggestions: m.role === "assistant" ? parseSuggestions(m.content) : [],
-        })));
+        }));
+        if (data.pending_confirmation === true || data.session.pending_confirmation === true) {
+          const lastAssistant = [...loadedMessages].reverse().find(message => message.role === "assistant");
+          if (lastAssistant && isBrazilImportConfirmation(true, lastAssistant.content, data.session.filtros ?? data.filtros ?? { pais: "", direcao: "", periodo: "", produtos: [] })) {
+            lastAssistant.pendingConfirmation = true;
+          }
+        }
+        setMessages(loadedMessages);
         setStep(-1);
       } catch { setStep(0); }
     })();
@@ -669,6 +714,7 @@ function MarketAIScreenInner() {
         session_id:        string;
         credits_remaining: number;
         credits_total:     number;
+        pending_confirmation?: boolean;
         code?:             string;
         error?:            string;
       };
@@ -711,15 +757,23 @@ function MarketAIScreenInner() {
         role:        "assistant",
         content:     data.answer,
         suggestions: data.suggestions ?? parseSuggestions(data.answer),
+        pendingConfirmation: isBrazilImportConfirmation(data.pending_confirmation === true, data.answer, filtros),
       };
       setMessages(prev => [...prev, aiMsg]);
     } catch {
       if (generation !== chatGenerationRef.current) return;
       setMessages(prev => [...prev, { id: Date.now().toString(), role: "assistant", content: `⚠️ ${i18n.t("market_ai.connection_error")}`, suggestions: [] }]);
     } finally {
+      confirmationActionRef.current = false;
       if (generation === chatGenerationRef.current) setSending(false);
     }
   }, [sending, session, sessionId, filtros, isBlocked, selectionPendingRef, walletLoading, noCredits, selectedWalletId, refreshWallet]);
+
+  const sendConfirmationAction = (command: string) => {
+    if (sending || confirmationActionRef.current) return;
+    confirmationActionRef.current = true;
+    void sendMessage(command);
+  };
 
   // ── Wizard helpers ───────────────────────────────────────────────────────────
   const selectedPais = paises.find(p => p.label === filtros.pais);
@@ -1260,7 +1314,38 @@ function MarketAIScreenInner() {
                             { intro: msg.id === "intro" },
                           )}
                         </View>
-                        {msg.suggestions.length > 0 && (
+                        {msg.pendingConfirmation && messages[messages.length - 1]?.id === msg.id ? (
+                          <View style={styles.confirmationReceipt}>
+                            <Text style={styles.confirmationReceiptTitle}>{receiptLabels.receipt}</Text>
+                            <Text style={styles.confirmationReceiptNote}>{receiptLabels.note}</Text>
+                            <View style={styles.confirmationActions}>
+                              <TouchableOpacity
+                                accessibilityRole="button"
+                                style={[styles.confirmationPrimary, sending && styles.confirmationDisabled]}
+                                disabled={sending}
+                                onPress={() => sendConfirmationAction(confirmationCommand(msg.suggestions, "confirm", i18n.language))}
+                              >
+                                <Text style={styles.confirmationPrimaryText}>{receiptLabels.confirm}</Text>
+                              </TouchableOpacity>
+                              <TouchableOpacity
+                                accessibilityRole="button"
+                                style={[styles.confirmationSecondary, sending && styles.confirmationDisabled]}
+                                disabled={sending}
+                                onPress={() => sendConfirmationAction(confirmationCommand(msg.suggestions, "change", i18n.language))}
+                              >
+                                <Text style={styles.confirmationSecondaryText}>{receiptLabels.change}</Text>
+                              </TouchableOpacity>
+                              <TouchableOpacity
+                                accessibilityRole="button"
+                                style={[styles.confirmationCancel, sending && styles.confirmationDisabled]}
+                                disabled={sending}
+                                onPress={() => sendConfirmationAction(confirmationCommand(msg.suggestions, "cancel", i18n.language))}
+                              >
+                                <Text style={styles.confirmationCancelText}>{receiptLabels.cancel}</Text>
+                              </TouchableOpacity>
+                            </View>
+                          </View>
+                        ) : msg.suggestions.length > 0 && (
                           <View style={{ marginTop: 12, gap: 6 }}>
                             {buildMarketAiIntroSuggestionItems(msg.suggestions).map((suggestion, i) => (
                               <TouchableOpacity
@@ -1446,6 +1531,17 @@ const styles = StyleSheet.create({
   thinkingBubble:   { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: WHITE, borderWidth: 1, borderColor: `${GOLD}55`, borderRadius: 14, paddingHorizontal: 13, paddingVertical: 10 },
   thinkingText:     { color: NAVY, fontSize: 13, fontWeight: "700" },
   assistantBubble:  { flexShrink: 1, maxWidth: "92%", backgroundColor: WHITE, borderWidth: 1, borderColor: BORDER, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12 },
+  confirmationReceipt: { marginTop: 12, padding: 11, borderRadius: 10, backgroundColor: SOFT_GOLD, borderWidth: 1, borderColor: `${GOLD}55`, gap: 7 },
+  confirmationReceiptTitle: { color: NAVY, fontSize: 13, fontWeight: "800" },
+  confirmationReceiptNote: { color: MUTED, fontSize: 11, lineHeight: 16 },
+  confirmationActions: { gap: 7, marginTop: 3 },
+  confirmationPrimary: { minHeight: 42, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10, backgroundColor: GOLD, alignItems: "center", justifyContent: "center" },
+  confirmationPrimaryText: { color: NAVY, fontSize: 13, fontWeight: "800", textAlign: "center" },
+  confirmationSecondary: { minHeight: 38, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: WHITE, borderWidth: 1, borderColor: BORDER, alignItems: "center", justifyContent: "center" },
+  confirmationSecondaryText: { color: NAVY, fontSize: 12, fontWeight: "700", textAlign: "center" },
+  confirmationCancel: { minHeight: 36, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10, backgroundColor: "transparent", alignItems: "center", justifyContent: "center" },
+  confirmationCancelText: { color: MUTED, fontSize: 12, fontWeight: "700", textAlign: "center" },
+  confirmationDisabled: { opacity: 0.55 },
   messageBody:      { color: TEXT, fontSize: 14, lineHeight: 21 },
   introMessage:     { borderColor: `${GOLD}73` },
   introTitle:       { color: NAVY, fontSize: 21, lineHeight: 28, fontWeight: "900", borderBottomWidth: 1, borderBottomColor: `${NAVY}8C`, paddingBottom: 5, marginBottom: 4 },
