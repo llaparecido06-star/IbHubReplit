@@ -22,7 +22,7 @@ export function parseRecentLabelQuestion(question: string, currentYear: number):
     /^(?:qual\s+(?:(?:e|foi)\s+)?o\s+)?preco medio da importacao mais recente (?:do rotulo |de )(.+)$/u,
   ];
   const valuePatterns = [
-    /^(?:qual\s+(?:(?:e|foi)\s+)?o\s+)?valor(?: fob)? da (?:ultima importacao|importacao mais recente) (?:do rotulo |de |do |da )(.+)$/u,
+    /^(?:(?:quando\s+e\s+)?qual\s+(?:(?:e|foi)\s+)?o\s+)?valor(?: fob)? da (?:ultima importacao|importacao mais recente) (?:do rotulo |de |do |da )(.+)$/u,
   ];
   const monthPatterns = [
     /^quando (?:foram|ocorreram) as importacoes (?:do rotulo |de )(.+)$/u,

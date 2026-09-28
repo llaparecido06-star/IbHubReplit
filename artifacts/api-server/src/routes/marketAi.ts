@@ -55,7 +55,7 @@ import {
   normalizeDimForTable,
 } from "../lib/marketAiRouter.js";
 import { getBaseCoverage, buildBaseIntro, buildCoverageNote, translateIntro, detectLangFromText, BASE_PROFILE } from "../lib/marketAiBaseInfo.js";
-import { formatRecentLabelResult, parseRecentLabelQuestion } from "../lib/marketAiRecentLabel.js";
+import { BRASIL_IMPORTS_MONTHS, formatRecentLabelResult, parseRecentLabelQuestion } from "../lib/marketAiRecentLabel.js";
 import { getMarketAiAccessStatus } from "../lib/marketAiAccess.js";
 import { CompanyWalletUnavailableError, resolveCompanyWalletOwner } from "./companyWallets.js";
 import {
@@ -10754,20 +10754,6 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       : null;
     if (recentLabelRequest) {
       try {
-        if (recentLabelRequest.kind === "latest_value") {
-          // A label's absolute FOB is confidential; this source has no
-          // transaction dates or individual shipment values to report.
-          const answer = `Não posso informar o valor da última importação de ${recentLabelRequest.label}. A base registra mês e ano, não a data nem o valor de uma operação individual, e totais absolutos por rótulo são confidenciais. Posso consultar o preço médio US$/C9L do último mês com registros desse rótulo. Nenhum crédito foi descontado.`;
-          finalSessionId = await upsertSession(finalSessionId, userId, filtros);
-          await clearPendingMarketIntentConfirmation(finalSessionId, userId);
-          await clearPendingProgressiveMarketIntent(finalSessionId, userId);
-          await saveMessages(finalSessionId, persistedQuestion, answer);
-          res.json({
-            answer, suggestions: [], session_id: finalSessionId,
-            credits_remaining: credits.credits_remaining, credits_total: credits.credits_total,
-          });
-          return;
-        }
         const selectedPeriod = buildPeriodFilter(filtros);
         const applySelectedPeriod = (query: any): any => {
           if (selectedPeriod.anoMin != null) query = query.gte("ANO", selectedPeriod.anoMin);
@@ -10810,7 +10796,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           let latestYear: number | undefined;
           let latestMonth: number | undefined;
           let latestMonthCode: string | undefined;
-          if (recentLabelRequest.kind === "latest_price") {
+          if (recentLabelRequest.kind === "latest_price" || recentLabelRequest.kind === "latest_value") {
             let latest: any = supabaseAdmin.from("market_brasil_imports" as any)
               .select('"ANO","MÊS"').eq("MARCA COMPLETA", label);
             if (recentLabelRequest.year) latest = latest.eq("ANO", recentLabelRequest.year);
@@ -10825,7 +10811,12 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           } else {
             latestYear = recentLabelRequest.year;
           }
-          if (!latestYear || !latestMonth && recentLabelRequest.kind === "latest_price") {
+          if (recentLabelRequest.kind === "latest_value") {
+            const timing = latestYear && latestMonth
+              ? `O último mês com registros do rótulo ${label} é ${BRASIL_IMPORTS_MONTHS[latestMonth - 1]} de ${latestYear}.`
+              : `Não encontrei registros do rótulo ${label} no período consultado.`;
+            answer = `${timing} Não posso informar o valor da última importação de ${label}: a base informa mês e ano, não a data nem o valor de uma operação individual, e totais absolutos por rótulo são confidenciais. Posso informar o preço médio US$/C9L do último mês com registros.`;
+          } else if (!latestYear || !latestMonth && recentLabelRequest.kind === "latest_price") {
             answer = formatRecentLabelResult(recentLabelRequest, label, []);
           } else {
             const PAGE = 1000;
@@ -10877,6 +10868,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         } else if (filtros.periodo && /^\d+$/.test(filtros.periodo)) {
           answer += ` Período selecionado: últimos ${filtros.periodo} ano(s).`;
         }
+        if (recentLabelRequest.kind === "latest_value") answer += " Nenhum crédito foi descontado.";
         finalSessionId = await upsertSession(finalSessionId, userId, filtros);
         // A new question supersedes a previously offered paid confirmation.
         // Do not let a later "Confirmar" execute that stale plan.

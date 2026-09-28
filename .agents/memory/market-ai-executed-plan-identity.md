@@ -68,3 +68,9 @@ Interprete perguntas temporais que trazem um rótulo pelo texto original da pess
 **Why:** Uma pergunta de valor para um rótulo escapou da interpretação mensal e tentou uma transação paga cujo RPC não estava instalado. Além do erro técnico, responder com soma FOB do último mês violaria a política de confidencialidade dos totais por rótulo.
 
 **How to apply:** Separe intenções de valor e preço antes do interpretador genérico. Para valor por rótulo, explique que a fonte só tem mês/ano e que totais absolutos por rótulo não podem ser divulgados; ofereça preço médio do último mês como alternativa, sem calcular ou cobrar pelo valor.
+
+Perguntas compostas como “quando e qual foi o valor da última importação de [rótulo]?” devem preservar a parte temporal permitida (último mês/ano do rótulo) e recusar apenas o valor individual/FOB confidencial. Não deixe o interpretador converter essa intenção em agregado amplo sem filtro e cobrar por ele.
+
+**Why:** Uma formulação composta sobre um rótulo conhecido foi validada como total de mercado por país de origem com filtros vazios, produziu um FOB amplo e debitou crédito sem responder quando o rótulo entrou. Verificar apenas que a resposta tem uma métrica autorizada não comprova que o recorte da pergunta sobreviveu.
+
+**How to apply:** Capture intenções temporais explícitas antes do planejamento genérico; resolva o nome no catálogo, consulte somente ANO/MÊS dentro dos filtros selecionados e responda gratuitamente sem buscar FOB. Em regressões HTTP, confira que não há RPC paga, que o rótulo está no filtro da consulta e que o mês vem da própria entidade.

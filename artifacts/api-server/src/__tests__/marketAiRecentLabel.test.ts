@@ -36,6 +36,8 @@ describe("named-label monthly questions", () => {
   it("separates the absolute value of a latest import from the permitted average price", () => {
     expect(parseRecentLabelQuestion("Qual foi o valor da última importação de CYT Sweet?", 2026))
       .toEqual({ kind: "latest_value", label: "CYT Sweet" });
+    expect(parseRecentLabelQuestion("Quando e Qual foi o valor da última importação de Chilano?", 2026))
+      .toEqual({ kind: "latest_value", label: "Chilano" });
     expect(parseRecentLabelQuestion("valor fob da importacao mais recente do rotulo Château Belle em 2025", 2026))
       .toEqual({ kind: "latest_value", label: "Château Belle", year: 2025 });
   });

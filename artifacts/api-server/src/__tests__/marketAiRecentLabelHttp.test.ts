@@ -166,15 +166,31 @@ beforeEach(() => {
 });
 
 describe("monthly label questions over HTTP", () => {
+  it("does not turn the exact 'when and value of the latest Chilano import' request into a paid all-market total", async () => {
+    state.catalog.push({ dimension: "rotulo", normalized_value: "chilano", display_value: "CHILANO" });
+    state.rows.push({ ID: 6, ANO: 2026, "MÊS": "E-MAI", "MARCA COMPLETA": "CHILANO", DESCRICAO_NCM: "VINHOS", "FOB US$": 150, C9L: 10 });
+    const response = await ask("Quando e Qual foi o valor da última importação de Chilano?", []);
+    expect(response.status).toBe(200);
+    expect(response.body.answer).toContain("O último mês com registros do rótulo CHILANO é maio de 2026");
+    expect(response.body.answer).toContain("Não posso informar o valor da última importação de CHILANO");
+    expect(response.body.answer).toContain("totais absolutos por rótulo são confidenciais");
+    expect(response.body.answer).not.toMatch(/Valor FOB importado|US\\$ 1\\.3B|ranking|país de origem/i);
+    expect(response.body.credits_remaining).toBe(3);
+    expect(imported()).toHaveLength(1);
+    expect(imported()[0].eq["MARCA COMPLETA"]).toBe("CHILANO");
+    noDebit();
+  });
+
   it("explains why the last import's absolute value cannot be reported without charging or invoking the paid RPC", async () => {
+    state.catalog.push({ dimension: "rotulo", normalized_value: "cyt sweet", display_value: "CYT SWEET" });
     const response = await ask("Qual foi o valor da última importação de CYT Sweet?");
     expect(response.status).toBe(200);
-    expect(response.body.answer).toContain("valor da última importação de CYT Sweet");
+    expect(response.body.answer).toContain("valor da última importação de CYT SWEET");
     expect(response.body.answer).toContain("totais absolutos por rótulo são confidenciais");
     expect(response.body.answer).toContain("mês e ano");
     expect(response.body.answer).toContain("Nenhum crédito foi descontado");
     expect(response.body.credits_remaining).toBe(3);
-    expect(imported()).toHaveLength(0);
+    expect(imported()).toHaveLength(1);
     expect(state.messages.map(message => message.role)).toEqual(["user", "assistant"]);
     noDebit();
   });
