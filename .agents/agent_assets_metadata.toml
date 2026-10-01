@@ -147,3 +147,17 @@ mtime_ms = 1790608694359
 storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:d8bcdebb-60bd-4856-affe-92aeed4161f0/0dc40fd8-0831-4f8f-91dd-de648d0e6521/50996871-ccf2-4372-90f5-79958c5c0681"
 storage_version_token = "1790608744095350"
 content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+[[outputs]]
+id = "lq8S5mPdp-gjNxhEYtVu6"
+uri = "file://data-updates/brasil-importacao-julho-2026/brasil-importacao-julho-2026.csv"
+type = "table"
+title = "Brasil Importação — julho de 2026"
+description = "Cópia dos 7.309 registros já carregados, com cabeçalhos e números normalizados e IDs do banco. Arquivo para conferência; não é necessário importar novamente."
+logical_id = "cc9b9ba5-e635-41de-9d74-0e5294ecf250"
+content_hash = "sha256:17f7f613bd789e7d03b018475f370e212b8331029761ba448b24919b31f4e6f1"
+size = 3637881
+mtime_ms = 1790876374398
+storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:d8bcdebb-60bd-4856-affe-92aeed4161f0/cc9b9ba5-e635-41de-9d74-0e5294ecf250/020934cf-6289-4fd3-a6fb-a5c5b6c0d441"
+storage_version_token = "1790876461902310"
+content_type = "text/csv"

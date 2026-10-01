@@ -1,0 +1,23 @@
+{
+  "status": "committed",
+  "source_sha256": "34b70c6c609633840f308fd11129c1ec9876710be4856416574a361db838820f",
+  "csv_sha256": "17f7f613bd789e7d03b018475f370e212b8331029761ba448b24919b31f4e6f1",
+  "period": 202607,
+  "replaced_rows": 0,
+  "inserted_rows": 7309,
+  "source_totals_match": true,
+  "history_unchanged": true,
+  "ranking_rpc_ok": true,
+  "ranking_rows": 5,
+  "corrected_c9l": 6747,
+  "repeated_rows_preserved": 166,
+  "id_min": "191142",
+  "id_max": "198450",
+  "totals": {
+    "rows": "7309",
+    "fob": "53932643.90",
+    "c9l": "1859398.38",
+    "bottles": "22330515.01",
+    "liters": "16734583.50"
+  }
+}
