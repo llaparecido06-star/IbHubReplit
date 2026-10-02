@@ -1,0 +1,117 @@
+Argentina · Exportação
+⚡
+132
+Nova consulta
+🧠
+> 🔎 Você está consultando o mercado de exportação de Argentina. Fonte: Ideal.BI.
+
+Filtros e Dimensões de Pesquisa:
+
+• Período (Ano/Mês)
+
+• Geografia: país de destino
+
+• Produto e empresas: exportador, tipo
+
+• Inteligência Comercial: segmentação de preço
+
+• Métricas: FOB US$, caixas equivalentes de 9 litros (C9L/CX9L), preço médio US$/C9L
+
+📅 Atualizada até: junho de 2026 (histórico desde 2024).
+
+Modelo de Pergunta objetiva:
+
+• Quais os principais exportadores argentinos por market share?
+
+• Quais os tipos de vinho mais exportados pela Argentina?
+
+• Quais os principais destinos do vinho argentino?
+
+A IA está configurada para aprofundar suas análises em até 3 perguntas de acompanhamento dentro do mesmo tema. Para pesquisar um novo assunto, inicie uma nova consulta.
+
+Quais os principais exportadores argentinos por market share?
+Quais os tipos de vinho mais exportados pela Argentina?
+Quais os principais destinos do vinho argentino?
+👍
+👎
+Quais os principais exportadores argentinos por market share?
+🧠
+🔎 Entendimento validado: ranking de exportadores.
+
+## 1. exportador
+
+exportador — participação do faturamento (valor FOB):
+
+Denominador: total do faturamento (valor FOB) no recorte consultado.
+
+1. GRUPO PENAFLOR — 16.7% do faturamento (valor FOB) | US$ 31.20/C9L
+
+2. BODEGAS ESMERALDA SOCIEDAD ANONIMA — 11.2% do faturamento (valor FOB) | US$ 55.50/C9L
+
+3. TRIVENTO BODEGAS Y VINEDOS — 6.6% do faturamento (valor FOB) | US$ 23.70/C9L
+
+4. LA AGRICOLA — 5.1% do faturamento (valor FOB) | US$ 48.00/C9L
+
+5. PUERTO ANCONA — 2.7% do faturamento (valor FOB) | US$ 93.80/C9L
+
+6. BODEGAS CHANDON — 2.6% do faturamento (valor FOB) | US$ 56.20/C9L
+
+7. BODEGA NORTON — 2.5% do faturamento (valor FOB) | US$ 34.10/C9L
+
+8. BODEGAS SALENTEIN — 2.1% do faturamento (valor FOB) | US$ 36.40/C9L
+
+9. LEONCIO ARIZU — 2.0% do faturamento (valor FOB) | US$ 62.70/C9L
+
+10. RUTINI WINES — 2.0% do faturamento (valor FOB) | US$ 60.30/C9L
+
+11. FECOVITA — 1.9% do faturamento (valor FOB) | US$ 13.00/C9L
+
+12. DOMAINE BOUSQUET — 1.5% do faturamento (valor FOB) | US$ 36.60/C9L
+
+13. VINA DONA PAULA — 1.5% do faturamento (valor FOB) | US$ 45.60/C9L
+
+14. DOMINIO DEL PLATA — 1.3% do faturamento (valor FOB) | US$ 80.20/C9L
+
+15. BELHARA ESTATE SOCIEDAD ANONIMA — 1.1% do faturamento (valor FOB) | US$ 5.80/C9L
+
+👍
+👎
+E de distribuidores?
+🧠
+🔎 Entendimento validado: ranking de exportadores.
+
+## 1. exportador
+
+exportador — participação do faturamento (valor FOB):
+
+Denominador: total do faturamento (valor FOB) no recorte consultado.
+
+1. GRUPO PENAFLOR — 16.7% do faturamento (valor FOB) | US$ 31.20/C9L
+
+2. BODEGAS ESMERALDA SOCIEDAD ANONIMA — 11.2% do faturamento (valor FOB) | US$ 55.50/C9L
+
+3. TRIVENTO BODEGAS Y VINEDOS — 6.6% do faturamento (valor FOB) | US$ 23.70/C9L
+
+4. LA AGRICOLA — 5.1% do faturamento (valor FOB) | US$ 48.00/C9L
+
+5. PUERTO ANCONA — 2.7% do faturamento (valor FOB) | US$ 93.80/C9L
+
+6. BODEGAS CHANDON — 2.6% do faturamento (valor FOB) | US$ 56.20/C9L
+
+7. BODEGA NORTON — 2.5% do faturamento (valor FOB) | US$ 34.10/C9L
+
+8. BODEGAS SALENTEIN — 2.1% do faturamento (valor FOB) | US$ 36.40/C9L
+
+9. LEONCIO ARIZU — 2.0% do faturamento (valor FOB) | US$ 62.70/C9L
+
+10. RUTINI WINES — 2.0% do faturamento (valor FOB) | US$ 60.30/C9L
+
+11. FECOVITA — 1.9% do faturamento (valor FOB) | US$ 13.00/C9L
+
+12. DOMAINE BOUSQUET — 1.5% do faturamento (valor FOB) | US$ 36.60/C9L
+
+13. VINA DONA PAULA — 1.5% do faturamento (valor FOB) | US$ 45.60/C9L
+
+14. DOMINIO DEL PLATA — 1.3% do faturamento (valor FOB) | US$ 80.20/C9L
+
+15. BELHARA ESTATE SOCIEDAD ANONIMA — 1.1% do faturamento (valor FOB) | US$ 5.80/C9L

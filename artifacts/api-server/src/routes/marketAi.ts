@@ -55,6 +55,7 @@ import {
   normalizeDimForTable,
 } from "../lib/marketAiRouter.js";
 import { getBaseCoverage, buildBaseIntro, buildCoverageNote, translateIntro, detectLangFromText, BASE_PROFILE } from "../lib/marketAiBaseInfo.js";
+import { isMarketBaseCapabilitiesQuestion, buildArgentinaExportCapabilitiesReply } from "../lib/marketAiCapabilities.js";
 import { BRASIL_IMPORTS_MONTHS, formatRecentLabelResult, parseRecentLabelQuestion, type RecentLabelQuestion } from "../lib/marketAiRecentLabel.js";
 import { getMarketAiAccessStatus } from "../lib/marketAiAccess.js";
 import { CompanyWalletUnavailableError, resolveCompanyWalletOwner } from "./companyWallets.js";
@@ -83,9 +84,10 @@ import {
   inferBrasilImportsEntityRelationshipIntent,
   inferBrasilImportsEmptyResultRetryIntent,
   inferDedicatedExportDestinationIntent,
-  inferArgentinaExportPublicRankingIntent,
+  inferArgentinaExportRankingIntent,
   inferBrasilExportPublicRankingIntent,
   inferDedicatedTradeActorRankingIntent,
+  inferDimensionOnlyRankingFollowUp,
   inferDedicatedImportActorRankingIntent,
   inferBrasilImportsImporterRankingIntent,
   inferBrasilImportsKnownLabelDistributorIntent,
@@ -10751,6 +10753,16 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       res.json({ answer: msg, suggestions: [], session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
       return;
     }
+    if (tableName === "EXP_ARGENTINA" && isMarketBaseCapabilitiesQuestion(persistedQuestion)) {
+      const answer = buildArgentinaExportCapabilitiesReply(userLang);
+      finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+      await saveMessages(finalSessionId, persistedQuestion, answer);
+      res.json({
+        answer, suggestions: [], session_id: finalSessionId,
+        credits_remaining: credits.credits_remaining, credits_total: credits.credits_total,
+      });
+      return;
+    }
     // A single label's latest month/price or months of activity is not a ranking.
     // The source contains ANO/MÊS, not individual shipment dates.
     const recentLabelRequest = tableName === "market_brasil_imports"
@@ -11514,7 +11526,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           ? inferBrasilImportsWineRegionRankingIntent(question)
           : null;
         const argentinaExportRankingIntent = tableName === "EXP_ARGENTINA"
-          ? inferArgentinaExportPublicRankingIntent(question, previousIntent)
+          ? inferArgentinaExportRankingIntent(question, previousIntent)
           : null;
         if (argentinaExportRankingIntent) {
           // A complete supported ranking is a new executable request, not an
@@ -11571,6 +11583,14 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
                 ?? inferDedicatedExportDestinationIntent(question, previousIntent)
               : tableName.startsWith("IMP_")
                 ? inferDedicatedImportActorRankingIntent(question, tableName, previousIntent)
+              : tableName === "EXP_ARGENTINA"
+                ? inferDimensionOnlyRankingFollowUp({
+                  action: "ranking",
+                  filters: [],
+                  rank_by: previousIntent?.rank_by ?? "value",
+                  top_n: previousIntent?.top_n ?? 15,
+                  confidence: 1,
+                }, question, tableName)
               : null);
           const lastAssistantMessage = [...history].reverse().find(message => message.role === "assistant");
           const previousAssistantContent = typeof lastAssistantMessage?.content === "string"
@@ -12013,7 +12033,15 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           return;
         }
         finalSessionId = await upsertSession(finalSessionId, userId, filtros);
-        await savePendingProgressiveMarketIntent(finalSessionId, userId, {
+        const unavailableArgentinaTradeRole = tableName === "EXP_ARGENTINA"
+          && ["distribuidor", "importador"].includes(mergedIntent.dimension ?? "");
+        if (unavailableArgentinaTradeRole) {
+          // Missing source data cannot be supplied by another clarification.
+          // Keep the last successful scope instead of poisoning the next turn.
+          if (pendingProgressiveIntent) {
+            await clearPendingProgressiveMarketIntent(finalSessionId, userId);
+          }
+        } else await savePendingProgressiveMarketIntent(finalSessionId, userId, {
           kind: "progressive_market_intent",
           table_name: tableName,
           original_question: pendingProgressiveIntent?.original_question ?? question,

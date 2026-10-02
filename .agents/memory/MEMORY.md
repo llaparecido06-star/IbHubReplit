@@ -104,3 +104,4 @@
 - [Transições da landing de vinho](landing-vinho-section-transitions.md) — não use blur/faixa global entre fundos; panoramas separados exigem transições compostas por encontro.
 - [Demo offline guiada](offline-guided-demo.md) — 150 perguntas em quatro bases, escolhas em etapas; totem independente, feed/artigos livres e lead libera só a IA.
 - [E-mails manuais do CRM](crm-manual-email-policy.md) — individual ou grupo filtrado completo, revisão explícita, descadastro próprio e recuperação da mesma solicitação após falha.
+- [Argentina: empresa e produto](argentina-company-product-scope.md) — nomes comerciais não definem tipo; perguntas completas de produto e acompanhamentos têm escopos distintos.

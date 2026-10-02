@@ -3,6 +3,12 @@ name: Identidade do plano executado
 description: Regra para manter intenção explícita, execução e continuidade da IA de Mercado semanticamente idênticas.
 ---
 
+Uma dimensão inexistente na base deve produzir um aviso gratuito de indisponibilidade, nunca uma repetição do ranking anterior nem uma pesquisa parcial aguardando esclarecimento.
+
+**Why:** Um acompanhamento sobre distribuidores na exportação argentina repetiu exportadores. A falta de uma coluna na fonte não pode ser resolvida com mais informações do usuário; tratá-la como pesquisa incompleta também contamina os próximos turnos.
+
+**How to apply:** Reconheça a mudança explícita de ator mesmo em perguntas curtas e multilíngues. Valide contra as capacidades da base antes de consultar, mantenha o último recorte executável e não persista uma dimensão impossível como pendência progressiva.
+
 Toda restrição explícita da mensagem atual deve substituir a restrição anterior da mesma dimensão. Dimensões, filtros alternativos, período, métrica e Top N precisam ser materializados em um único plano antes da consulta; execução, recibos, sugestões e persistência usam esse mesmo plano.
 
 **Why:** Mesclar intenção de modelo com histórico em etapas diferentes permitiu respostas corretas na aparência, mas com filtros herdados, dimensões descartadas ou período persistido diferente do executado. Nomes comerciais também podem conter palavras que parecem filtros; listas de entidades precisam manter semântica OR.

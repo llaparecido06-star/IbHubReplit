@@ -1624,8 +1624,18 @@ export function normalizeExportArgentinaTypeFilterValue(value: string): string {
  * The aliases intentionally span supported languages because a user's app
  * locale and the language of an individual market question can differ.
  */
-export function inferExportArgentinaTypeQuestionFilter(question: string): MarketIntentFilter | null {
-  const normalized = question
+export function inferExportArgentinaTypeQuestionFilter(
+  question: string,
+  exporters: string[] = [],
+): MarketIntentFilter | null {
+  // Product words inside a commercial name are not product constraints.
+  const withoutEntities = exporters.reduce(
+    (text, exporter) => text.replace(
+      new RegExp(exporter.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "giu"), " ",
+    ),
+    question,
+  );
+  const normalized = withoutEntities
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
@@ -1660,21 +1670,34 @@ export function enforceExportArgentinaTypeQuestionFilter(
   question: string,
 ): RawMarketQueryIntent {
   if (raw.action !== "ranking") return raw;
-  const typeFilter = inferExportArgentinaTypeQuestionFilter(question);
-  if (!typeFilter) return raw;
+  const exporters = (raw.filters ?? [])
+    .filter(filter => normalizeDim(filter?.dim, "EXP_ARGENTINA", "filter") === "exportador")
+    .map(filter => filter.val);
+  const typeFilter = inferExportArgentinaTypeQuestionFilter(question, exporters);
   const dimensions = requestedDimensions(raw)
     .map(dimension => normalizeDim(dimension, "EXP_ARGENTINA", "ranking"));
   // A ranking of the tipo dimension itself must compare all types. Applying
   // tipo as a filter there would be circular and report a meaningless 100%.
   if (dimensions.includes("tipo")) return raw;
-  if ((raw.filters ?? []).some(filter =>
-    normalizeDim(filter?.dim, "EXP_ARGENTINA", "filter") === "tipo",
-  )) return raw;
+  const filters = raw.filters ?? [];
+  if (!typeFilter) {
+    // Repair the model's WINE inference only when the named entity explains it.
+    if (!exporters.length || !inferExportArgentinaTypeQuestionFilter(question)) return raw;
+    return {
+      ...raw,
+      filters: filters.filter(filter => !(
+        normalizeDim(filter?.dim, "EXP_ARGENTINA", "filter") === "tipo"
+        && normalizeExportArgentinaTypeFilterValue(filter.val) === "WINE"
+      )),
+    };
+  }
 
   return {
     ...raw,
-    filters: [...(raw.filters ?? []), typeFilter],
-    clear_filters: false,
+    filters: [
+      ...filters.filter(filter => normalizeDim(filter?.dim, "EXP_ARGENTINA", "filter") !== "tipo"),
+      typeFilter,
+    ],
   };
 }
 
@@ -2312,7 +2335,7 @@ function inferredNewRankingScope(
   return changedExistingFilter || hasNewSubjectCue;
 }
 
-function inferDimensionOnlyRankingFollowUp(
+export function inferDimensionOnlyRankingFollowUp(
   raw: RawMarketQueryIntent,
   question: string,
   tableName: string,
@@ -2329,7 +2352,10 @@ function inferDimensionOnlyRankingFollowUp(
   const dimensionOnlyMatch = normalized.match(
     /^(?:e\s+)?(?:(?:qual|quais)\s+(?:(?:e|sao)\s+)?(?:o|a|os|as)?\s*)?(?:por\s+)?(tipos?|cores?|rotulos?|produtores?|marcas?|distribuidores?|importadores?|paises?|origens?|segmentos?|regioes?|subregioes?|docs?)$/,
   );
-  const token = typeExamplesMatch?.[1] ?? dimensionOnlyMatch?.[1];
+  const tradeRoleOnlyMatch = tableName === "EXP_ARGENTINA" ? normalized.match(
+    /^(?:(?:e|and|y|et)\s+)?(?:(?:de|por|do|da|dos|das|of|by|des|du|di|dei)\s+)?(?:(?:o|a|os|as|the|los|las|el|la|les|le|i|gli)\s+)?(distribuidor(?:a|as|es)?|distributor(?:s)?|distributeur(?:s)?|distributori|distributore|importador(?:a|as|es)?|importer(?:s)?|importateur(?:s)?|importatori|importatore)$/,
+  ) : null;
+  const token = typeExamplesMatch?.[1] ?? dimensionOnlyMatch?.[1] ?? tradeRoleOnlyMatch?.[1];
   if (!token) return null;
   const dimension = /^tip|^cor/.test(token)
     ? "tipo"
@@ -2337,7 +2363,7 @@ function inferDimensionOnlyRankingFollowUp(
       ? "rotulo"
       : /^produtor|^marca/.test(token)
         ? "produtor"
-        : /^distribuidor|^importador/.test(token)
+        : /^distrib|^import/.test(token)
           ? "distribuidor"
           : /^pais|^origen/.test(token)
             ? "pais_origem"
@@ -4619,6 +4645,12 @@ export function inferDedicatedExportDestinationIntent(
     .trim();
   if (!subject || subject.length < 2) return null;
   const normalizedSubject = subject.replace(/^BODEGAS\b/i, "BODEGA");
+  // Generic products and country adjectives are not named exporters.
+  const foldedSubject = normalizedSubject.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  if (/^(?:vinhos?|vinos?|wines?|vins?)(?:\s+(?:argentinos?|argentines?|argentinian|argentin[os]?|argentini))?$/i.test(foldedSubject)
+    || /^(?:espumantes?|espumosos?|sparkling(?:\s+wines?)?|vins?\s+(?:mousseux|effervescents?)|spumanti?|bulk(?:\s+wines?)?|(?:(?:vinhos?|vinos?)\s+)?(?:a\s+)?granel|(?:en\s+)?vrac|(?:vino\s+)?sfuso)$/i.test(foldedSubject)) {
+    return null;
+  }
 
   const explicitYear = question.match(/\b(?:em|no|na|in|en|nel)\s+(20\d{2})\b/i)?.[1];
   return {
@@ -4707,9 +4739,9 @@ export function inferArgentinaExportPublicRankingIntent(
   const tokens = normalized.split(/\s+/).filter(Boolean);
   const allowed = new Set([
     "a", "as", "o", "os", "um", "uma", "the", "of", "de", "da", "do", "das", "dos", "del", "la", "las", "los", "les",
-    "por", "by", "in", "en", "em", "para", "from", "and", "e", "y", "et", "di", "du", "des", "nel", "nella",
+    "por", "by", "in", "en", "em", "para", "from", "and", "e", "y", "et", "di", "du", "des", "nel", "nella", "degli",
     "quais", "qual", "quien", "quienes", "cuales", "what", "which", "who", "mostre", "mostrar", "liste", "listar",
-    "son", "are", "is", "sao", "qui", "quels", "quelles", "sont", "i", "quale", "quali", "sono",
+    "son", "are", "is", "sao", "qui", "quels", "quelles", "sont", "i", "le", "quale", "quali", "sono",
     "show", "list", "dime", "diga", "principais", "principal", "maiores", "mayores", "principales", "principale",
     "principali", "principaux", "main", "top", "ranking", "rankings",
     "exportador", "exportadores", "exportadora", "exportadoras", "exporter", "exporters", "exportateur",
@@ -4719,6 +4751,8 @@ export function inferArgentinaExportPublicRankingIntent(
     "paises", "countries", "pays", "paesi", "argentino", "argentinos", "argentina", "argentine", "argentines",
     "argentinian", "argentin", "argentins", "argentini",
     "vinho", "vinhos", "vino", "vinos", "wine", "wines", "vin", "vins",
+    "espumante", "espumantes", "espumoso", "espumosos", "sparkling", "mousseux", "effervescent", "effervescents",
+    "spumante", "spumanti", "bulk", "granel", "vrac", "sfuso", "for",
     "market", "share", "participacao", "participacion", "cuota", "mercado", "marketplace",
     "valor", "value", "valeur", "valore", "volume", "fob", "c9l", "cx9l",
   ]);
@@ -4726,7 +4760,7 @@ export function inferArgentinaExportPublicRankingIntent(
     return null;
   }
 
-  const destinationTerms = /\b(?:destinos?|destination(?:s)?|destinazioni?)\b/.test(normalized);
+  const destinationTerms = /\b(?:destinos?|destination(?:s)?|destinazioni?|pays\s+de\s+destination)\b/.test(normalized);
   const exporterTerms = /\b(?:exportador(?:es)?|exportadora(?:s)?|exporter(?:s)?|exportateur(?:s)?|esportator[ei]|produtor(?:es)?|produtora(?:s)?|productor(?:es)?|productora(?:s)?|producer(?:s)?|produttor[ei]|vinicola(?:s)?|bodega(?:s)?)\b/.test(normalized);
   if (destinationTerms === exporterTerms) return null;
 
@@ -4770,10 +4804,33 @@ export function inferArgentinaExportPublicRankingIntent(
     unsupported_filters: [],
     clarification: null,
     follow_up: Boolean(previous),
-    clear_filters: false,
+    clear_filters: !inferredContinuationQuestion(question)
+      && Boolean(inferExportArgentinaTypeQuestionFilter(question)),
     clear_period: false,
     remove_filter_dimensions: ["pais_destino"],
   };
+}
+
+/** Server-owned Argentina destination and product follow-ups. */
+export function inferArgentinaExportRankingIntent(
+  question: string,
+  previous: ValidatedRankingIntent | null = null,
+): RawMarketQueryIntent | null {
+  const publicRanking = inferArgentinaExportPublicRankingIntent(question, previous);
+  if (publicRanking) return enforceExportArgentinaTypeQuestionFilter(publicRanking, question);
+  const destination = inferDedicatedExportDestinationIntent(question, previous);
+  if (destination) return enforceExportArgentinaTypeQuestionFilter(destination, question);
+  const type = inferExportArgentinaTypeQuestionFilter(question);
+  const normalized = question.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (previous && type && inferredContinuationQuestion(question)
+    && /^(?:e|y|and|et)\s+(?:(?:de|os|as|los|las|les|the|i|gli|le)\s+)?(?:espumantes?|espumosos?|sparkling(?:\s+wines?)?|vins?\s+mousseux|spumanti?|vinhos?|vinos?|wines?|vins?|bulk(?:\s+wines?)?|(?:a\s+)?granel|(?:en\s+)?vrac|sfuso)\s*[?.!]*$/i.test(normalized.trim())) {
+    return {
+      action: "ranking", dimension: previous.dimension, dimensions: previous.dimensions,
+      filters: [type], rank_by: previous.rank_by, top_n: previous.top_n,
+      confidence: 1, follow_up: true, clear_filters: false, clear_period: false,
+    };
+  }
+  return null;
 }
 
 /**
@@ -5438,9 +5495,20 @@ export function validateMarketQueryIntent(
   // because the interpreter returned both. Example: a brand request in a base
   // without brands must not silently become an exporter ranking.
   if (!primaryDimension || !supported.has(primaryDimension)) {
+    const argentinaTradeRoleUnavailable = tableName === "EXP_ARGENTINA"
+      && ["distribuidor", "importador"].includes(primaryDimension);
+    const argentinaTradeRoleCopy: Record<string, string> = {
+      pt: "A base de exportação da Argentina não possui dados de distribuidores ou importadores. Posso analisar exportadores, países de destino ou tipos de vinho. Este esclarecimento não consome crédito.",
+      en: "Argentina's export database does not contain distributor or importer data. I can analyze exporters, destination countries or wine types. This clarification does not use a credit.",
+      es: "La base de exportación de Argentina no contiene datos de distribuidores o importadores. Puedo analizar exportadores, países de destino o tipos de vino. Esta aclaración no consume crédito.",
+      fr: "La base d’exportation de l’Argentine ne contient pas de données sur les distributeurs ou les importateurs. Je peux analyser les exportateurs, les pays de destination ou les types de vin. Cette clarification ne consomme pas de crédit.",
+      it: "La banca dati delle esportazioni dell’Argentina non contiene dati su distributori o importatori. Posso analizzare esportatori, paesi di destinazione o tipi di vino. Questo chiarimento non consuma credito.",
+    };
     return {
       status: "clarify",
-      message: unsupportedMessage(lang, [primaryDimension || String(raw.dimension ?? "dimensão")]),
+      message: argentinaTradeRoleUnavailable
+        ? argentinaTradeRoleCopy[langKey(lang)]
+        : unsupportedMessage(lang, [primaryDimension || String(raw.dimension ?? "dimensão")]),
     };
   }
   const dimensions: string[] = [];

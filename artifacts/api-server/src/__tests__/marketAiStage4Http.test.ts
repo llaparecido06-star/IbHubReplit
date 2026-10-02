@@ -646,6 +646,59 @@ describe("Stage 4 HTTP Market AI contract", () => {
   });
 
   it.each([
+    ["E de distribuidores?", "pt"],
+    ["E os distribuidores?", "pt"],
+    ["E de importadores?", "pt"],
+    ["And distributors?", "en"],
+    ["Y los distribuidores?", "es"],
+    ["Et les distributeurs ?", "fr"],
+    ["E i distributori?", "it"],
+  ])("explains missing Argentina actor data without querying or charging: %s", async (question, lang) => {
+    state.filtros = {
+      pais: "Argentina", source: "brasil", direcao: "exportacao",
+      periodo: "3", produtos: [],
+      _validatedRankingIntent: {
+        action: "ranking", dimension: "exportador", dimensions: ["exportador"],
+        filters: [{ dim: "pais_destino", val: "BRASIL" }],
+        rank_by: "value", ano: 2025, top_n: 15,
+      },
+    };
+    const previous = structuredClone(state.filtros._validatedRankingIntent);
+    const response = await request.post("/market-ai/chat").send({
+      session_id: state.sessionId, question, lang, filtros: state.filtros,
+    });
+    expect(response.status).toBe(200);
+    expect(response.body.answer).toMatch(/distrib/i);
+    expect(response.body.answer).not.toContain("BODEGA NORTON");
+    expect(state.credits).toBe(3);
+    expect(state.completions).toBe(0);
+    expect(state.calls.some(call => call.kind === "rpc"
+      && /market_ai_filtered_exp_argentina|commit_market_ai_paid_turn|deduct/.test(call.name))).toBe(false);
+    expect(state.filtros._validatedRankingIntent).toEqual(previous);
+    expect(state.filtros._pendingProgressiveMarketIntent).toBeUndefined();
+
+    if (lang === "pt") {
+      const followUp = await request.post("/market-ai/chat").send({
+        session_id: state.sessionId, question: "E por tipos?", lang, filtros: state.filtros,
+      });
+      expect(followUp.status).toBe(200);
+      expect(followUp.body.pending_confirmation).toBe(true);
+      expect((state.filtros._pendingMarketIntentConfirmation as any)?.intent).toMatchObject({
+        dimension: "tipo", filters: [{ dim: "pais_destino", val: "BRASIL" }], ano: 2025,
+      });
+      expect(state.credits).toBe(3);
+      const confirmed = await request.post("/market-ai/chat").send({
+        session_id: state.sessionId, question: "Confirmar e consultar", lang, filtros: state.filtros,
+      });
+      expect(confirmed.status).toBe(200);
+      expect(state.calls.some(call => call.kind === "rpc"
+        && call.name === "market_ai_filtered_exp_argentina"
+        && (call.args as any)?.p_dimension === "tipo")).toBe(true);
+      expect(state.credits).toBe(2);
+    }
+  });
+
+  it.each([
     "Quais os principais exportadores argentinos por market share?",
     "Quais os principais exportadores?",
   ])("recognizes a fresh exporter question without unsupported trade roles: %s", async question => {
@@ -661,5 +714,75 @@ describe("Stage 4 HTTP Market AI contract", () => {
     expect(response.body.answer).not.toMatch(/filtro que não existe|importadores|distribuidores/i);
     expect(state.completions).toBe(0);
     expect(state.credits).toBe(2);
+  });
+
+  it.each([
+    ["Quais são os principais destinos de RUTINI WINES?", [{ dim: "exportador", val: "RUTINI WINES" }]],
+    ["Quais são os principais destinos de espumantes?", [{ dim: "tipo", val: "SPARKLING" }]],
+    ["E espumantes?", [{ dim: "exportador", val: "RUTINI WINES" }, { dim: "tipo", val: "SPARKLING" }]],
+  ])("uses the exact Argentina scope in confirmation and execution: %s", async (question, filters) => {
+    state.filtros = {
+      pais: "Argentina", source: "brasil", direcao: "exportacao", periodo: "3", produtos: [],
+      _validatedRankingIntent: {
+        action: "ranking", dimension: "pais_destino", dimensions: ["pais_destino"],
+        filters: [{ dim: "exportador", val: "RUTINI WINES" }, { dim: "tipo", val: "WINE" }],
+        rank_by: "value", ano: 2025, top_n: 15,
+      },
+    };
+    const response = await request.post("/market-ai/chat").send({
+      session_id: state.sessionId, question, lang: "pt", filtros: state.filtros,
+    });
+    expect(response.status).toBe(200);
+    expect(response.body.pending_confirmation).toBe(true);
+    expect((state.filtros._pendingMarketIntentConfirmation as any)?.intent).toMatchObject({
+      dimension: "pais_destino", filters, ano: 2025,
+    });
+    expect(state.credits).toBe(3);
+    const confirmed = await request.post("/market-ai/chat").send({
+      session_id: state.sessionId, question: "Confirmar e consultar", lang: "pt", filtros: state.filtros,
+    });
+    expect(confirmed.status).toBe(200);
+    const calls = state.calls.filter(call => call.kind === "rpc" && call.name === "market_ai_filtered_exp_argentina");
+    expect(calls.length).toBeGreaterThan(0);
+    for (const call of calls) {
+      const args = call.args as Record<string, unknown>;
+      expect(args.p_dimension).toBe("pais_destino");
+      const executedFilters = [1, 2, 3, 4, 5, 6]
+        .filter(index => args[`p_filter_dim_${index}`])
+        .map(index => ({ dim: args[`p_filter_dim_${index}`], val: args[`p_filter_val_${index}`] }));
+      expect(executedFilters).toEqual(filters);
+    }
+    expect(state.completions).toBe(0);
+    expect(state.credits).toBe(2);
+  });
+
+  it.each([
+    ["Quais dimensões e filtros estão disponíveis nesta base?", "pt", "país de destino"],
+    ["Which dimensions and filters are available in this dataset?", "en", "destination country"],
+    ["Qué dimensiones y filtros están disponibles en esta base?", "es", "país de destino"],
+    ["Quelles dimensions et filtres sont disponibles dans cette base ?", "fr", "pays de destination"],
+    ["Quali dimensioni e filtri sono disponibili in questa base?", "it", "paese di destinazione"],
+  ])("answers Argentina capabilities for free even without credits: %s", async (question, lang, destinationLabel) => {
+    state.credits = 0;
+    state.filtros = {
+      pais: "Argentina", source: "brasil", direcao: "exportacao", periodo: "3", produtos: [],
+      _validatedRankingIntent: {
+        action: "ranking", dimension: "pais_destino", filters: [{ dim: "exportador", val: "RUTINI WINES" }],
+        rank_by: "value", ano: 2025, top_n: 15,
+      },
+    };
+    const previous = structuredClone(state.filtros._validatedRankingIntent);
+    const response = await request.post("/market-ai/chat").send({
+      session_id: state.sessionId, question, lang, filtros: state.filtros,
+    });
+    expect(response.status).toBe(200);
+    expect(response.body.answer).toContain(destinationLabel);
+    expect(response.body.answer).toContain("SPARKLING");
+    expect(response.body.answer).not.toMatch(/Período não disponível|garrafa/i);
+    expect(state.completions).toBe(0);
+    expect(state.credits).toBe(0);
+    expect(state.filtros._validatedRankingIntent).toEqual(previous);
+    expect(state.calls.some(call => call.kind === "rpc"
+      && /market_ai_filtered|commit_market_ai_paid_turn|deduct/.test(call.name))).toBe(false);
   });
 });

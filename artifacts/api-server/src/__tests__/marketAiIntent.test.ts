@@ -12,6 +12,7 @@ import {
   enforceBrasilImportsWineCategoryAndColorIntent,
   enforceExportArgentinaTypeQuestionFilter,
   inferArgentinaExportPublicRankingIntent,
+  inferArgentinaExportRankingIntent,
   inferBrasilImportsChampagneRankingIntent,
   inferBrasilImportsCompositeBrandAnalysisIntent,
   inferBrasilImportsCompleteCountryAnalysisIntent,
@@ -22,6 +23,7 @@ import {
   inferBrasilExportPublicRankingIntent,
   inferDedicatedImportActorRankingIntent,
   inferDedicatedTradeActorRankingIntent,
+  inferDimensionOnlyRankingFollowUp,
   inferBrasilImportsPortfolioIntent,
   inferBrasilImportsZonaSulDistributorIntent,
   repairBrasilImportsRegionAndDocEvolutionIntent,
@@ -1047,6 +1049,34 @@ describe("Brasil Importação current-turn scope invariants", () => {
       clear_filters: true,
       clear_period: true,
     });
+  });
+
+  it.each([
+    ["E de distribuidores?", "pt"],
+    ["E dos importadores?", "pt"],
+    ["And distributors?", "en"],
+    ["Y los distribuidores?", "es"],
+    ["Et les distributeurs ?", "fr"],
+    ["E i distributori?", "it"],
+  ])("does not inherit an exporter ranking for an unavailable Argentina trade role: %s", (question, lang) => {
+    const previous: ValidatedRankingIntent = {
+      action: "ranking", dimension: "exportador", dimensions: ["exportador"],
+      filters: [{ dim: "pais_destino", val: "BRASIL" }],
+      rank_by: "value", ano: 2025, top_n: 15,
+    };
+    const raw: RawMarketQueryIntent = {
+      action: "ranking", dimension: "exportador", dimensions: ["exportador"],
+      filters: [], rank_by: "value", confidence: 1, follow_up: true,
+    };
+    const inferred = inferDimensionOnlyRankingFollowUp(raw, question, "EXP_ARGENTINA");
+    expect(inferred?.dimension).toBe("distribuidor");
+    const merged = mergeMarketQueryIntentWithPrevious(raw, previous, question, "EXP_ARGENTINA");
+    expect(merged.dimension).toBe("distribuidor");
+    expect(merged.filters).toContainEqual({ dim: "pais_destino", val: "BRASIL" });
+    expect(merged.ano).toBe(2025);
+    const result = validateMarketQueryIntent(merged, "EXP_ARGENTINA", lang);
+    expect(result.status).toBe("clarify");
+    if (result.status === "clarify") expect(result.message).toMatch(/distrib/i);
   });
 
   it.each([
@@ -3281,6 +3311,51 @@ describe("validateMarketQueryIntent", () => {
       "Quais são os tipos exportados pela Argentina?",
     );
     expect(typeRanking.filters).toEqual([]);
+  });
+
+  it("does not interpret WINES inside an exporter as a WINE product filter", () => {
+    const raw = ranking({
+      dimension: "pais_destino",
+      filters: [{ dim: "exportador", val: "RUTINI WINES" }, { dim: "tipo", val: "WINE" }],
+    });
+    expect(enforceExportArgentinaTypeQuestionFilter(
+      raw, "Quais são os principais destinos de RUTINI WINES?",
+    ).filters).toEqual([{ dim: "exportador", val: "RUTINI WINES" }]);
+    expect(enforceExportArgentinaTypeQuestionFilter(
+      raw, "Quais são os destinos de vinho de RUTINI WINES?",
+    ).filters).toEqual([{ dim: "exportador", val: "RUTINI WINES" }, { dim: "tipo", val: "WINE" }]);
+    expect(enforceExportArgentinaTypeQuestionFilter(
+      raw, "Quais são os destinos de espumantes de RUTINI WINES?",
+    ).filters).toEqual([{ dim: "exportador", val: "RUTINI WINES" }, { dim: "tipo", val: "SPARKLING" }]);
+    expect(enforceExportArgentinaTypeQuestionFilter(
+      raw, 'Quais são os destinos de "SPARKLING" de "RUTINI WINES"?',
+    ).filters).toEqual([{ dim: "exportador", val: "RUTINI WINES" }, { dim: "tipo", val: "SPARKLING" }]);
+  });
+
+  it.each([
+    ["Quais são os principais destinos de espumantes?", "E espumantes?"],
+    ["What are the main destinations for sparkling wine?", "And sparkling wine?"],
+    ["Cuáles son los principales destinos de espumosos?", "Y espumosos?"],
+    ["Quels sont les principaux pays de destination des vins mousseux ?", "Et les vins mousseux ?"],
+    ["Quali sono le principali destinazioni degli spumanti?", "E gli spumanti?"],
+  ])("resets the exporter for a complete product question but preserves it for a follow-up: %s", (complete, followUp) => {
+    const previous: ValidatedRankingIntent = {
+      action: "ranking", dimension: "pais_destino", dimensions: ["pais_destino"],
+      filters: [{ dim: "exportador", val: "RUTINI WINES" }, { dim: "tipo", val: "WINE" }],
+      rank_by: "value", ano: 2025, top_n: 15,
+    };
+    for (const [question, expected] of [
+      [complete, [{ dim: "tipo", val: "SPARKLING" }]],
+      [followUp, [{ dim: "exportador", val: "RUTINI WINES" }, { dim: "tipo", val: "SPARKLING" }]],
+    ] as const) {
+      const raw = inferArgentinaExportRankingIntent(question, previous);
+      expect(raw).not.toBeNull();
+      const merged = mergeMarketQueryIntentWithPrevious(raw!, previous, question, "EXP_ARGENTINA");
+      expect(merged.filters).toEqual(expected);
+      expect(validateMarketQueryIntent(merged, "EXP_ARGENTINA")).toMatchObject({
+        status: "ready", intent: { dimension: "pais_destino", ano: 2025, filters: expected },
+      });
+    }
   });
 
   it("ranks commercial brands as labels and removes a generic wine descriptor from entity filters", () => {
