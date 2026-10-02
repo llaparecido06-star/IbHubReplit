@@ -14,3 +14,9 @@ O estado apresentado ao usuário precisa refletir falhas definitivas também na 
 **Why:** uma falha na consulta de preferências ou bloqueios pode esgotar as tentativas antes de chegar ao envio. Se apenas o envio atualiza o estado, a fila encerra o job, mas a interface continua mostrando “pendente”.
 
 **How to apply:** inclua validação, consultas preparatórias e envio no tratamento de falhas; ao esgotar tentativas, atualize o estado de domínio sem rebaixar registros já aceitos ou ignorados.
+
+O ambiente de trabalho e o servidor publicado podem consumir a mesma fila do Supabase externo. Novos tipos de job exigem proteção contra consumidores antigos antes de serem enfileirados.
+
+**Why:** um consumidor publicado sem o novo handler reivindicou tarefas de e-mail criadas pelo ambiente de trabalho e as encerrou como desconhecidas, sem chamar o provedor; o estado dos destinatários permaneceu pendente.
+
+**How to apply:** faça o claim respeitar os tipos suportados pelo consumidor, incluindo compatibilidade com versões antigas. Não recoloque tarefas desconhecidas na fila enquanto houver um consumidor incompatível. A recuperação deve selecionar apenas tarefas comprovadamente interrompidas antes do efeito externo, preservando aceitações já registradas.
