@@ -7,6 +7,7 @@ import {
   MarketIaUserCredits,
   UserCredits,
   fetchAdminUsers,
+  exportAdminContacts,
   fetchAdminUsersSummary,
   banUser,
   shadowbanUser,
@@ -77,6 +78,33 @@ export default function AdminCRM() {
   const [revealCreditsToAdd, setRevealCreditsToAdd] = useState("");
   const [marketAiSavingUserId, setMarketAiSavingUserId] = useState<string | null>(null);
   const usersRequestRef = useRef(0);
+  const [exporting, setExporting] = useState(false);
+  const [exportMessage, setExportMessage] = useState<{ error: boolean; text: string } | null>(null);
+
+  const handleExport = async () => {
+    if (exporting) return;
+    setExporting(true);
+    setExportMessage(null);
+    try {
+      const { blob, count } = await exportAdminContacts({
+        search: search.trim(), plan: planFilter, account: accountFilter,
+        status: statusFilter, period: periodFilter,
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `contatos-crm-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setExportMessage({ error: false, text: `${count} contato(s) exportado(s) com os filtros atuais.` });
+    } catch (err) {
+      setExportMessage({ error: true, text: err instanceof Error ? err.message : "Erro ao exportar contatos." });
+    } finally {
+      setExporting(false);
+    }
+  };
 
   useEffect(() => {
     supabase.from("plans").select("id, name").eq("is_active", true).order("sort_order", { ascending: true })
@@ -332,16 +360,32 @@ export default function AdminCRM() {
   return (
     <AdminShell>
       <div style={{ maxWidth: 1120, margin: "0 auto", padding: "24px 16px 48px" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 24 }}>
+        <div className="flex flex-wrap items-start justify-between gap-3 mb-6">
           <div>
             <h1 style={{ fontSize: 24, fontWeight: 900, color: NAVY, margin: "0 0 4px" }}>{t("adm_crm_title")}</h1>
             <p style={{ fontSize: 14, color: "#8a93a2", margin: 0 }}>{t("adm_crm_desc")}</p>
           </div>
+          <div className="flex flex-wrap gap-2">
+          <button
+            onClick={() => void handleExport()}
+            disabled={exporting}
+            data-testid="export-crm-contacts"
+            title="Exportar todos os contatos que correspondem à busca e aos filtros atuais"
+            className="rounded-lg px-4 py-2 text-[13px] font-semibold disabled:opacity-60 disabled:cursor-wait"
+            style={{ backgroundColor: GOLD, color: NAVY }}
+          >{exporting ? "Exportando…" : "Exportar CSV"}</button>
           <button
             onClick={() => { void fetchUsers(search.trim()); void fetchSummary(); }}
             style={{ padding: "8px 16px", backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 8, cursor: "pointer", fontSize: 13, fontWeight: 600, color: NAVY }}
           >↻ {t("adm_refresh")}</button>
+          </div>
         </div>
+        {exportMessage && (
+          <p role={exportMessage.error ? "alert" : "status"} className="mb-4 rounded-lg border px-4 py-3 text-sm"
+            style={{ color: exportMessage.error ? "#b91c1c" : "#047857", borderColor: exportMessage.error ? "#fecaca" : "#a7f3d0" }}>
+            {exportMessage.text}
+          </p>
+        )}
 
         <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-6">
           {[

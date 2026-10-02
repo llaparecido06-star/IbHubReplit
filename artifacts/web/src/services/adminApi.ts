@@ -317,13 +317,31 @@ export async function fetchPostsByType(): Promise<PostsByTypePoint[]> {
 
 // ─── Users ────────────────────────────────────────────────────────────────────
 
-export async function fetchAdminUsers(filters: {
+export interface AdminUserFilters {
   search?: string;
   plan?: string;
   account?: string;
   status?: string;
   period?: string;
-} = {}): Promise<AdminUser[]> {
+}
+
+export async function exportAdminContacts(filters: AdminUserFilters): Promise<{ blob: Blob; count: number }> {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) {
+    if (value && value !== "all") params.set(key, value.trim());
+  }
+  const res = await adminFetch(`/admin/users/export?${params.toString()}`);
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({})) as { error?: string };
+    throw new Error(body.error ?? `Erro ${res.status} ao exportar os contatos.`);
+  }
+  if (!res.headers.get("content-type")?.includes("text/csv")) {
+    throw new Error("O servidor não retornou um arquivo CSV válido.");
+  }
+  return { blob: await res.blob(), count: Number(res.headers.get("X-Export-Count") ?? 0) };
+}
+
+export async function fetchAdminUsers(filters: AdminUserFilters = {}): Promise<AdminUser[]> {
   const params = new URLSearchParams({ limit: "200" });
   if (filters.search) params.set("search", filters.search);
   if (filters.plan && filters.plan !== "all") params.set("plan", filters.plan);

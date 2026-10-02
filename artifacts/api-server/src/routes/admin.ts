@@ -11,6 +11,7 @@ import { requireAdminPermission } from "../lib/planCheck.js";
 import { getOrCreateIaCredits } from "../lib/creditUtils.js";
 import { providerTimeoutSignal } from "../lib/providerTimeouts.js";
 import { logger } from "../lib/logger.js";
+import { contactsCsv, crmExportFiltersSchema, loadCrmExportContacts } from "../lib/adminCrmExport.js";
 
 // ─── Zod schemas ─────────────────────────────────────────────────────────────
 
@@ -246,6 +247,31 @@ router.get("/admin/users/summary", async (req: Request, res: Response) => {
     plans: Array.from(byPlan, ([plan, count]) => ({ plan, count }))
       .sort((a, b) => b.count - a.count),
   });
+});
+
+router.get("/admin/users/export", async (req: Request, res: Response) => {
+  const adminId = await requireAdmin(req, res);
+  if (!adminId) return;
+  res.setHeader("Cache-Control", "private, no-store");
+  const parsed = crmExportFiltersSchema.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Filtros de exportação inválidos." });
+    return;
+  }
+  try {
+    const contacts = await loadCrmExportContacts(async args => {
+      const { data, error } = await supabaseAdmin.rpc("admin_crm_export_contacts", args);
+      return { data, error };
+    }, parsed.data);
+    const csv = contactsCsv(contacts);
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="contatos-crm-${new Date().toISOString().slice(0, 10)}.csv"`);
+    res.setHeader("X-Export-Count", String(contacts.length));
+    res.send(csv);
+  } catch (err) {
+    logger.error({ err }, "CRM contact export failed");
+    res.status(500).json({ error: "Não foi possível exportar os contatos. Nenhum arquivo parcial foi gerado." });
+  }
 });
 
 router.get("/admin/users", async (req: Request, res: Response) => {
