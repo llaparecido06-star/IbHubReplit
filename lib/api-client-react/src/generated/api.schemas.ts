@@ -5,6 +5,15 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface CompanyPageDeletionConfirmation {
+  /**
+   * Exact current page name, explicitly typed by the caller to confirm deletion
+   * @minLength 1
+   * @maxLength 500
+   */
+  confirmation_name: string;
+}
+
 export interface PostImageUploadRequest {
   fileBase64: string;
   fileName?: string;
@@ -62,3 +71,8 @@ export interface ValidationErrorResponse {
   error: string;
   issues: ValidationErrorResponseIssuesItem[];
 }
+
+/**
+ * Deletion rejected or failed; no successful deletion was acknowledged
+ */
+export type CompanyPageDeletionFailureResponse = ErrorResponse;

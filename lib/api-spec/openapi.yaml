@@ -13,6 +13,74 @@ tags:
   - name: stripe
     description: Stripe payment operations
 paths:
+  /company-pages/{companyId}:
+    delete:
+      operationId: deleteOwnedCompanyPage
+      summary: Permanently delete a company page owned by the authenticated user
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: companyId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompanyPageDeletionConfirmation"
+      responses:
+        "204":
+          description: Page deleted; personal account and subscription are unchanged
+        "400":
+          $ref: "#/components/responses/CompanyPageDeletionFailure"
+        "401":
+          $ref: "#/components/responses/CompanyPageDeletionFailure"
+        "403":
+          $ref: "#/components/responses/CompanyPageDeletionFailure"
+        "404":
+          $ref: "#/components/responses/CompanyPageDeletionFailure"
+        "409":
+          $ref: "#/components/responses/CompanyPageDeletionFailure"
+        "500":
+          $ref: "#/components/responses/CompanyPageDeletionFailure"
+  /admin/crm/companies/{companyId}:
+    delete:
+      operationId: deleteAdminCompanyPage
+      summary: Permanently delete a company page (super-admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: companyId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompanyPageDeletionConfirmation"
+      responses:
+        "204":
+          description: Page deleted; owner account and subscription are unchanged
+        "400":
+          $ref: "#/components/responses/CompanyPageDeletionFailure"
+        "401":
+          $ref: "#/components/responses/CompanyPageDeletionFailure"
+        "403":
+          $ref: "#/components/responses/CompanyPageDeletionFailure"
+        "404":
+          $ref: "#/components/responses/CompanyPageDeletionFailure"
+        "409":
+          $ref: "#/components/responses/CompanyPageDeletionFailure"
+        "500":
+          $ref: "#/components/responses/CompanyPageDeletionFailure"
   /uploads/post-image:
     post:
       operationId: uploadPostImageFile
@@ -131,12 +199,30 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 components:
+  responses:
+    CompanyPageDeletionFailure:
+      description: Deletion rejected or failed; no successful deletion was acknowledged
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    CompanyPageDeletionConfirmation:
+      type: object
+      additionalProperties: false
+      required:
+        - confirmation_name
+      properties:
+        confirmation_name:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: Exact current page name, explicitly typed by the caller to confirm deletion
     PostImageUploadRequest:
       type: object
       required:

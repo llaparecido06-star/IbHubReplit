@@ -7,6 +7,8 @@
  */
 
 export * from "./checkoutSessionResponse";
+export * from "./companyPageDeletionConfirmation";
+export * from "./companyPageDeletionFailureResponse";
 export * from "./createCreditCheckoutRequest";
 export * from "./creditPackage";
 export * from "./errorResponse";

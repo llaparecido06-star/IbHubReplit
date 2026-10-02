@@ -1,9 +1,11 @@
 import { useTranslation } from "react-i18next";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useRoute, useLocation } from "wouter";
+import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/context/AuthContext";
 import { usePermissions } from "@/context/PermissionsContext";
 import { PaywallPage } from "@/components/PaywallPage";
+import { DeleteCompanyPageAction } from "@/components/DeleteCompanyPageAction";
 import { AppShell } from "@/components/layout/AppShell";
 import { CompanyWalletTab } from "@/components/CompanyWalletTab";
 import {
@@ -460,7 +462,8 @@ export default function GerenciarEmpresaPage() {
   const { t } = useTranslation();
   const [, params] = useRoute("/app/empresa/:id/editar");
   const [, setLocation] = useLocation();
-  const { profile, user } = useAuth();
+  const { profile, user, activeCompany, setActiveCompany } = useAuth();
+  const queryClient = useQueryClient();
   const companyId = params?.id;
 
   const [company, setCompany]   = useState<CompanyPageFull | null>(null);
@@ -498,8 +501,11 @@ export default function GerenciarEmpresaPage() {
       checkUserCompanyRole(companyId, profile.id),
     ]);
     setCompany(c);
-    setIsOwner(roleInfo.isOwner);
-    setUserRole(roleInfo.isOwner ? "owner" : roleInfo.role);
+    // The page owner is an Auth ID, while team lookups may use a profile ID.
+    // Use the same authenticated identity as the server's deletion gate.
+    const ownsPage = Boolean(user?.id && c?.owner_id === user.id);
+    setIsOwner(ownsPage);
+    setUserRole(ownsPage ? "owner" : roleInfo.role);
     if (c) {
       setForm({
         name:     c.name ?? "",
@@ -513,11 +519,19 @@ export default function GerenciarEmpresaPage() {
       setCoverPreview(c.cover_url ?? null);
     }
     setLoading(false);
-  }, [companyId, profile?.id]);
+  }, [companyId, profile?.id, user?.id]);
 
   useEffect(() => { load(); }, [load]);
 
   const { hasFeature, isLoading: permLoading } = usePermissions();
+
+  const handleCompanyDeleted = () => {
+    if (activeCompany?.id === companyId) setActiveCompany(null);
+    void queryClient.invalidateQueries({
+      predicate: query => JSON.stringify(query.queryKey).toLowerCase().includes("compan"),
+    });
+    setLocation("/app/minhas-empresas");
+  };
 
   if (permLoading) {
     return (
@@ -537,6 +551,17 @@ export default function GerenciarEmpresaPage() {
           description="Publique uma página profissional para sua empresa no ibhub e gerencie sua equipe."
           requiredPlan="Empresarial"
         />
+        {isOwner && company && companyId && (
+          <div style={{ maxWidth: 720, margin: "0 auto", padding: "0 16px 24px" }}>
+            <DeleteCompanyPageAction
+              companyId={companyId}
+              companyName={company.name}
+              access="owner"
+              onDeleted={handleCompanyDeleted}
+              triggerClassName="inline-flex items-center gap-2 rounded-md border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50"
+            />
+          </div>
+        )}
       </AppShell>
     );
   }
@@ -900,6 +925,22 @@ export default function GerenciarEmpresaPage() {
               </div>
             </div>
           </div>
+        )}
+        {company && isOwner && companyId && (
+          <section
+            aria-label="Zona de exclusão da página da empresa"
+            style={{ marginTop: 24, padding: 20, backgroundColor: "#fffafa", borderRadius: 14, border: "1px solid #f2caca" }}
+          >
+            <h2 style={{ fontSize: 15, fontWeight: 800, color: RED, margin: "0 0 6px" }}>Excluir página da empresa</h2>
+            <p style={{ fontSize: 13, color: MUTED, margin: "0 0 14px" }}>Esta ação é permanente. A exclusão da página não cancela sua assinatura pessoal.</p>
+            <DeleteCompanyPageAction
+              companyId={companyId}
+              companyName={company.name}
+              access="owner"
+              onDeleted={handleCompanyDeleted}
+              triggerClassName="inline-flex items-center gap-2 rounded-md border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50"
+            />
+          </section>
         )}
       </div>
 

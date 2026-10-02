@@ -5,6 +5,9 @@ import { AdminShell } from "@/components/layout/AdminShell";
 import { supabase } from "@/lib/supabase";
 import i18n from "@/i18n";
 import { fmtDate } from "@/lib/formatLocale";
+import { useAuth } from "@/context/AuthContext";
+import { useAdminAccess } from "@/context/AdminAccessContext";
+import { DeleteCompanyPageAction } from "@/components/DeleteCompanyPageAction";
 
 const lang = i18n.language;
 
@@ -109,7 +112,7 @@ async function loadMembers(companyId: string, ownerId: string): Promise<CompanyM
 
 // ─── Company Row ──────────────────────────────────────────────────────────────
 
-function CompanyRow({ company }: { company: AdminCompany }) {
+function CompanyRow({ company, canDelete, onDeleted }: { company: AdminCompany; canDelete: boolean; onDeleted: (id: string) => void }) {
   const [, setLocation] = useLocation();
   const [expanded, setExpanded] = useState(false);
   const [members, setMembers] = useState<CompanyMember[] | null>(null);
@@ -179,7 +182,18 @@ function CompanyRow({ company }: { company: AdminCompany }) {
           >
             ✏️
           </button>
+          {canDelete && (
+            <DeleteCompanyPageAction
+              companyId={company.id}
+              companyName={company.name}
+              access="admin"
+              onDeleted={() => onDeleted(company.id)}
+              stopPropagation
+              triggerClassName="inline-flex items-center gap-1 rounded-md border border-red-300 px-2 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
+            />
+          )}
           <button
+            onClick={e => { e.stopPropagation(); void handleExpand(); }}
             style={{ padding: "5px 10px", borderRadius: 7, border: `1px solid ${BORDER}`, backgroundColor: expanded ? GOLD + "18" : WHITE, color: expanded ? GOLD : MUTED, fontSize: 12, cursor: "pointer", fontWeight: 700 }}
           >
             {expanded ? "▲" : "▼"}
@@ -259,19 +273,22 @@ function CompanyRow({ company }: { company: AdminCompany }) {
 
 export default function AdminEmpresasCRM() {
   const { t } = useTranslation();
+  const { is_super_admin } = useAdminAccess();
+  const { activeCompany, setActiveCompany } = useAuth();
   const [companies, setCompanies] = useState<AdminCompany[]>([]);
   const [loading, setLoading]     = useState(true);
   const [error, setError]         = useState<string | null>(null);
   const [search, setSearch]       = useState("");
   const [filterPlan, setFilterPlan] = useState<string>("");
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const deletedCompanyIds = useRef(new Set<string>());
 
   const load = useCallback(async (q: string) => {
     setLoading(true);
     setError(null);
     try {
       const data = await loadCompanies(q);
-      setCompanies(data);
+      setCompanies(data.filter(company => !deletedCompanyIds.current.has(company.id)));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -285,6 +302,12 @@ export default function AdminEmpresasCRM() {
     setSearch(q);
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => void load(q), 350);
+  };
+
+  const handleCompanyDeleted = (companyId: string) => {
+    deletedCompanyIds.current.add(companyId);
+    setCompanies(current => current.filter(company => company.id !== companyId));
+    if (activeCompany?.id === companyId) setActiveCompany(null);
   };
 
   const filtered = filterPlan
@@ -373,7 +396,14 @@ export default function AdminEmpresasCRM() {
             <div style={{ fontSize: 12, color: MUTED, marginBottom: 10 }}>
               {filtered.length} empresa{filtered.length !== 1 ? "s" : ""}{filterPlan ? ` — plano ${filterPlan}` : ""}
             </div>
-            {filtered.map(c => <CompanyRow key={c.id} company={c} />)}
+            {filtered.map(c => (
+              <CompanyRow
+                key={c.id}
+                company={c}
+                canDelete={is_super_admin}
+                onDeleted={handleCompanyDeleted}
+              />
+            ))}
           </div>
         )}
       </div>

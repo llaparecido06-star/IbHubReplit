@@ -18,6 +18,8 @@ import type {
 
 import type {
   CheckoutSessionResponse,
+  CompanyPageDeletionConfirmation,
+  CompanyPageDeletionFailureResponse,
   CreateCreditCheckoutRequest,
   CreditPackage,
   ErrorResponse,
@@ -35,6 +37,184 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+/**
+ * @summary Permanently delete a company page owned by the authenticated user
+ */
+export const getDeleteOwnedCompanyPageUrl = (companyId: string) => {
+  return `/api/company-pages/${companyId}`;
+};
+
+export const deleteOwnedCompanyPage = async (
+  companyId: string,
+  companyPageDeletionConfirmation: CompanyPageDeletionConfirmation,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteOwnedCompanyPageUrl(companyId), {
+    ...options,
+    method: "DELETE",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(companyPageDeletionConfirmation),
+  });
+};
+
+export const getDeleteOwnedCompanyPageMutationOptions = <
+  TError = ErrorType<CompanyPageDeletionFailureResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteOwnedCompanyPage>>,
+    TError,
+    { companyId: string; data: BodyType<CompanyPageDeletionConfirmation> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteOwnedCompanyPage>>,
+  TError,
+  { companyId: string; data: BodyType<CompanyPageDeletionConfirmation> },
+  TContext
+> => {
+  const mutationKey = ["deleteOwnedCompanyPage"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteOwnedCompanyPage>>,
+    { companyId: string; data: BodyType<CompanyPageDeletionConfirmation> }
+  > = (props) => {
+    const { companyId, data } = props ?? {};
+
+    return deleteOwnedCompanyPage(companyId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteOwnedCompanyPageMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteOwnedCompanyPage>>
+>;
+export type DeleteOwnedCompanyPageMutationBody =
+  BodyType<CompanyPageDeletionConfirmation>;
+export type DeleteOwnedCompanyPageMutationError =
+  ErrorType<CompanyPageDeletionFailureResponse>;
+
+/**
+ * @summary Permanently delete a company page owned by the authenticated user
+ */
+export const useDeleteOwnedCompanyPage = <
+  TError = ErrorType<CompanyPageDeletionFailureResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteOwnedCompanyPage>>,
+    TError,
+    { companyId: string; data: BodyType<CompanyPageDeletionConfirmation> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteOwnedCompanyPage>>,
+  TError,
+  { companyId: string; data: BodyType<CompanyPageDeletionConfirmation> },
+  TContext
+> => {
+  return useMutation(getDeleteOwnedCompanyPageMutationOptions(options));
+};
+
+/**
+ * @summary Permanently delete a company page (super-admin only)
+ */
+export const getDeleteAdminCompanyPageUrl = (companyId: string) => {
+  return `/api/admin/crm/companies/${companyId}`;
+};
+
+export const deleteAdminCompanyPage = async (
+  companyId: string,
+  companyPageDeletionConfirmation: CompanyPageDeletionConfirmation,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteAdminCompanyPageUrl(companyId), {
+    ...options,
+    method: "DELETE",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(companyPageDeletionConfirmation),
+  });
+};
+
+export const getDeleteAdminCompanyPageMutationOptions = <
+  TError = ErrorType<CompanyPageDeletionFailureResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteAdminCompanyPage>>,
+    TError,
+    { companyId: string; data: BodyType<CompanyPageDeletionConfirmation> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteAdminCompanyPage>>,
+  TError,
+  { companyId: string; data: BodyType<CompanyPageDeletionConfirmation> },
+  TContext
+> => {
+  const mutationKey = ["deleteAdminCompanyPage"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteAdminCompanyPage>>,
+    { companyId: string; data: BodyType<CompanyPageDeletionConfirmation> }
+  > = (props) => {
+    const { companyId, data } = props ?? {};
+
+    return deleteAdminCompanyPage(companyId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteAdminCompanyPageMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteAdminCompanyPage>>
+>;
+export type DeleteAdminCompanyPageMutationBody =
+  BodyType<CompanyPageDeletionConfirmation>;
+export type DeleteAdminCompanyPageMutationError =
+  ErrorType<CompanyPageDeletionFailureResponse>;
+
+/**
+ * @summary Permanently delete a company page (super-admin only)
+ */
+export const useDeleteAdminCompanyPage = <
+  TError = ErrorType<CompanyPageDeletionFailureResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteAdminCompanyPage>>,
+    TError,
+    { companyId: string; data: BodyType<CompanyPageDeletionConfirmation> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteAdminCompanyPage>>,
+  TError,
+  { companyId: string; data: BodyType<CompanyPageDeletionConfirmation> },
+  TContext
+> => {
+  return useMutation(getDeleteAdminCompanyPageMutationOptions(options));
+};
 
 /**
  * @summary Upload a post image

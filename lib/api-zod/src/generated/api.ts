@@ -8,6 +8,44 @@
 import * as zod from "zod";
 
 /**
+ * @summary Permanently delete a company page owned by the authenticated user
+ */
+export const DeleteOwnedCompanyPageParams = zod.object({
+  companyId: zod.coerce.string().uuid(),
+});
+
+export const deleteOwnedCompanyPageBodyConfirmationNameMax = 500;
+
+export const DeleteOwnedCompanyPageBody = zod.object({
+  confirmation_name: zod
+    .string()
+    .min(1)
+    .max(deleteOwnedCompanyPageBodyConfirmationNameMax)
+    .describe(
+      "Exact current page name, explicitly typed by the caller to confirm deletion",
+    ),
+});
+
+/**
+ * @summary Permanently delete a company page (super-admin only)
+ */
+export const DeleteAdminCompanyPageParams = zod.object({
+  companyId: zod.coerce.string().uuid(),
+});
+
+export const deleteAdminCompanyPageBodyConfirmationNameMax = 500;
+
+export const DeleteAdminCompanyPageBody = zod.object({
+  confirmation_name: zod
+    .string()
+    .min(1)
+    .max(deleteAdminCompanyPageBodyConfirmationNameMax)
+    .describe(
+      "Exact current page name, explicitly typed by the caller to confirm deletion",
+    ),
+});
+
+/**
  * @summary Upload a post image
  */
 export const UploadPostImageFileBody = zod.object({
