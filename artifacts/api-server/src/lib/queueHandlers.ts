@@ -11,6 +11,7 @@ import { cleanupDistributedRateLimits } from "./distributedRateLimit.js";
 import { pageViewRetentionJob } from "../jobs/pageViewRetention.js";
 import { logger } from "./logger.js";
 import { presentationStorageCleanupJob } from "../jobs/presentationStorageCleanup.js";
+import { handleAdminCrmEmail, CRM_EMAIL_JOB_TYPE } from "./adminCrmEmail.js";
 
 export const ARTIFACT_JOB_TYPES = {
   dailyUnlock: "dailyUnlockJob",
@@ -23,6 +24,7 @@ export const ARTIFACT_JOB_TYPES = {
   expoReceiptCheck: "expoReceiptCheck",
   webPushUser: "webPushUser",
   transactionalEmail: EMAIL_JOB_TYPES.transactional,
+  adminCrmEmail: CRM_EMAIL_JOB_TYPE,
   rateLimitCleanup: "rateLimitCleanupJob",
   pageViewRetention: "pageViewRetentionJob",
   presentationStorageCleanup: "presentationStorageCleanupJob",
@@ -49,6 +51,7 @@ export const artifactHandlers: Record<string, ArtifactHandler> = {
   [ARTIFACT_JOB_TYPES.expoReceiptCheck]: handleExpoReceiptCheck,
   [ARTIFACT_JOB_TYPES.webPushUser]: handleWebPushUser,
   [ARTIFACT_JOB_TYPES.transactionalEmail]: handleTransactionalEmail,
+  [ARTIFACT_JOB_TYPES.adminCrmEmail]: handleAdminCrmEmail,
   [ARTIFACT_JOB_TYPES.rateLimitCleanup]: async () => {
     let total = 0;
     let hasMore = false;

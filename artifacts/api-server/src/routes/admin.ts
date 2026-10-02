@@ -12,6 +12,13 @@ import { getOrCreateIaCredits } from "../lib/creditUtils.js";
 import { providerTimeoutSignal } from "../lib/providerTimeouts.js";
 import { logger } from "../lib/logger.js";
 import { contactsCsv, crmExportFiltersSchema, loadCrmExportContacts } from "../lib/adminCrmExport.js";
+import {
+  crmEmailInputSchema, crmEmailSendSchema, crmEmailAdmin, isSendableCrmEmail,
+  newCrmUnsubscribeToken, normalizeEmail, isBrevoSuppressed, listBrevoSuppressedEmails,
+  CrmSuppressionLookupError, crmCampaignStatusFromCounts,
+} from "../lib/adminCrmEmail.js";
+import { BREVO_SENDER } from "../lib/brevo.js";
+import { config } from "../lib/config.js";
 
 // ─── Zod schemas ─────────────────────────────────────────────────────────────
 
@@ -271,6 +278,248 @@ router.get("/admin/users/export", async (req: Request, res: Response) => {
   } catch (err) {
     logger.error({ err }, "CRM contact export failed");
     res.status(500).json({ error: "Não foi possível exportar os contatos. Nenhum arquivo parcial foi gerado." });
+  }
+});
+
+router.post("/admin/users/email/preview", async (req: Request, res: Response): Promise<void> => {
+  const adminId = await requireAdmin(req, res);
+  if (!adminId) return;
+  const parsed = crmEmailInputSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid CRM email preview request" });
+    return;
+  }
+
+  try {
+    const db = crmEmailAdmin();
+    let contacts: Array<{ id: string; full_name: string | null; email: string | null }> = [];
+    if (parsed.data.scope === "filtered") {
+      const exported = await loadCrmExportContacts(async (args) => {
+        const { data, error } = await supabaseAdmin.rpc("admin_crm_export_contacts", args);
+        return { data, error };
+      }, crmExportFiltersSchema.parse(parsed.data.filters ?? {}));
+      contacts = exported.map((contact) => ({
+        id: contact.id,
+        full_name: contact.full_name,
+        email: contact.email,
+      }));
+    } else {
+      const chosenId = parsed.data.userId!;
+      const { data: directProfile, error: directError } = await supabaseAdmin.from("profiles")
+        .select("id,user_id,full_name")
+        .eq("id", chosenId)
+        .maybeSingle();
+      if (directError) throw directError;
+      const { data: profile, error } = directProfile
+        ? { data: directProfile, error: null }
+        : await supabaseAdmin.from("profiles")
+          .select("id,user_id,full_name")
+          .eq("user_id", chosenId)
+          .order("created_at", { ascending: true })
+          .limit(1)
+          .maybeSingle();
+      if (error) throw error;
+      if (profile) {
+        const authUserId = profile.user_id ?? profile.id;
+        const { data: authData, error: authError } = await supabaseAdmin.auth.admin.getUserById(authUserId);
+        if (authError) throw authError;
+        contacts = [{
+          id: profile.id,
+          full_name: profile.full_name,
+          email: authData.user?.email ?? null,
+        }];
+      }
+    }
+
+    let excludedCount = 0;
+    const deduped = new Map<string, typeof contacts[number]>();
+    for (const contact of contacts) {
+      if (!isSendableCrmEmail(contact.email)) {
+        excludedCount += 1;
+        continue;
+      }
+      const normalized = normalizeEmail(contact.email);
+      if (deduped.has(normalized)) {
+        excludedCount += 1;
+        continue;
+      }
+      deduped.set(normalized, contact);
+    }
+    const localEmails = [...deduped.keys()];
+    const optedOutEmails = new Set<string>();
+    for (let offset = 0; offset < localEmails.length; offset += 500) {
+      const { data, error } = await db.from("admin_crm_email_optouts")
+        .select("email_normalized")
+        .in("email_normalized", localEmails.slice(offset, offset + 500));
+      if (error) throw error;
+      for (const row of data ?? []) optedOutEmails.add(row.email_normalized);
+    }
+
+    const candidates = [...deduped.values()].filter((contact) => {
+      const optedOut = optedOutEmails.has(normalizeEmail(contact.email!));
+      if (optedOut) excludedCount += 1;
+      return !optedOut;
+    });
+    const brevoSuppressedEmails = parsed.data.scope === "filtered"
+      ? await listBrevoSuppressedEmails(candidates.map((contact) => normalizeEmail(contact.email!)))
+      : new Set<string>();
+    const recipients: Array<Record<string, unknown>> = [];
+    for (const contact of candidates) {
+      const email = normalizeEmail(contact.email!);
+      const isSuppressed = parsed.data.scope === "individual"
+        ? await isBrevoSuppressed(email)
+        : brevoSuppressedEmails.has(email);
+      if (isSuppressed) {
+        excludedCount += 1;
+        continue;
+      }
+      const token = newCrmUnsubscribeToken();
+      recipients.push({
+        userId: contact.id,
+        email,
+        name: contact.full_name,
+        unsubscribeToken: token.token,
+        tokenHash: token.hash,
+      });
+    }
+
+    const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+    const { data: preview, error } = await db.from("admin_crm_email_previews").insert({
+      actor_id: adminId,
+      scope: parsed.data.scope,
+      subject: parsed.data.subject,
+      message: parsed.data.message,
+      recipients,
+      recipient_count: recipients.length,
+      excluded_count: excludedCount,
+      expires_at: expiresAt,
+    }).select("id").single();
+    if (error) throw error;
+    res.setHeader("Cache-Control", "private, no-store");
+    res.json({
+      previewId: preview.id,
+      recipientCount: recipients.length,
+      excludedCount,
+      sample: recipients.slice(0, 5).map((recipient) => ({
+        name: (recipient.name as string | null) ?? null,
+        email: recipient.email as string,
+      })),
+      expiresAt,
+      sender: BREVO_SENDER,
+    });
+  } catch (error) {
+    req.log.error({ err: error }, "CRM email preview failed");
+    if (error instanceof CrmSuppressionLookupError) {
+      res.status(503).json({ error: error.message });
+      return;
+    }
+    res.status(500).json({ error: "Não foi possível gerar a prévia de e-mail do CRM." });
+  }
+});
+
+router.post("/admin/users/email/send", async (req: Request, res: Response): Promise<void> => {
+  const adminId = await requireAdmin(req, res);
+  if (!adminId) return;
+  const parsed = crmEmailSendSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid CRM email send request" });
+    return;
+  }
+  try {
+    // The RPC replays an existing campaign before consulting this flag, so
+    // retries remain recoverable even if the current Brevo key is unavailable.
+    const providerAvailable = !!config.BREVO_API_KEY;
+    const { data, error } = await crmEmailAdmin().rpc("admin_crm_enqueue_email_campaign", {
+      p_preview_id: parsed.data.previewId,
+      p_actor_id: adminId,
+      p_confirmation_count: parsed.data.confirmationCount,
+      p_provider_available: providerAvailable,
+    });
+    if (error) {
+      const message = String((error as { message?: unknown }).message ?? "");
+      const expired = message.includes("preview_expired");
+      const mismatch = message.includes("confirmation_count_mismatch");
+      const missing = message.includes("preview_not_found");
+      const forbidden = message.includes("preview_forbidden");
+      const brevoUnavailable = message.includes("brevo_unavailable");
+      res.status(expired || mismatch || missing || forbidden ? 409 : brevoUnavailable ? 503 : 500).json({
+        error: expired ? "A prévia expirou; gere uma nova prévia."
+          : mismatch ? "A confirmação deve corresponder exatamente ao número revisado."
+            : missing ? "Prévia não encontrada para este administrador."
+              : forbidden ? "Prévia não encontrada para este administrador."
+                : brevoUnavailable ? "Brevo indisponível; nenhum e-mail foi enfileirado."
+              : "Não foi possível enfileirar os e-mails.",
+        ...(expired || missing ? { safeToRestart: true } : {}),
+      });
+      return;
+    }
+    const result = data as { campaignId: string; queuedCount: number; status: string };
+    res.json({ campaignId: result.campaignId, queuedCount: result.queuedCount, status: "queued" });
+  } catch (error) {
+    req.log.error({ err: error }, "CRM email enqueue failed");
+    res.status(500).json({ error: "Não foi possível enfileirar os e-mails." });
+  }
+});
+
+router.get("/admin/users/email/campaigns/:id", async (req: Request, res: Response): Promise<void> => {
+  const adminId = await requireAdmin(req, res);
+  if (!adminId) return;
+  const campaignId = UuidParam.safeParse(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id);
+  if (!campaignId.success) {
+    res.status(400).json({ error: "ID inválido" });
+    return;
+  }
+  try {
+    const db = crmEmailAdmin();
+    const { data: campaign, error } = await db.from("admin_crm_email_campaigns")
+      .select("id,actor_id,recipient_count")
+      .eq("id", campaignId.data)
+      .maybeSingle();
+    if (error) throw error;
+    if (!campaign) {
+      res.status(404).json({ error: "Campanha não encontrada" });
+      return;
+    }
+    if (campaign.actor_id !== adminId) {
+      const { data: profile, error: profileError } = await db.from("profiles").select("is_admin").eq("id", adminId).maybeSingle();
+      if (profileError) throw profileError;
+      if (!profile?.is_admin) {
+        res.status(403).json({ error: "Acesso negado" });
+        return;
+      }
+    }
+    const { data: countData, error: countError } = await db.rpc("admin_crm_email_campaign_counts", {
+      p_campaign_id: campaignId.data,
+    });
+    if (countError) throw countError;
+    const counts = countData as {
+      recipientCount: number;
+      sentCount: number;
+      failedCount: number;
+      pendingCount: number;
+      processingCount: number;
+      skippedCount: number;
+    } | null;
+    if (!counts || counts.recipientCount !== campaign.recipient_count) {
+      throw new Error("CRM campaign aggregate is missing or inconsistent");
+    }
+    const { sentCount, failedCount, pendingCount, skippedCount } = counts;
+    const status = crmCampaignStatusFromCounts(counts);
+    const genericError = failedCount > 0 ? "Um ou mais e-mails não foram aceitos pelo provedor." : undefined;
+    res.setHeader("Cache-Control", "private, no-store");
+    res.json({
+      campaignId: campaign.id,
+      status,
+      recipientCount: campaign.recipient_count,
+      sentCount,
+      failedCount,
+      pendingCount,
+      skippedCount,
+      ...(genericError ? { error: genericError } : {}),
+    });
+  } catch (error) {
+    req.log.error({ err: error }, "CRM campaign status lookup failed");
+    res.status(500).json({ error: "Não foi possível consultar a campanha." });
   }
 });
 

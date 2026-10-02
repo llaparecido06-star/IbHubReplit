@@ -3,6 +3,7 @@ import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import { config } from "../lib/config.js";
 import { logger } from "../lib/logger.js";
 import { verifyUnsubscribeToken } from "../lib/emailUnsubscribe.js";
+import { hashCrmUnsubscribeToken, verifyCrmUnsubscribeToken } from "../lib/adminCrmEmail.js";
 
 const router: IRouter = Router();
 
@@ -50,6 +51,42 @@ router.get("/email/unsubscribe", async (req: Request, res: Response) => {
   res.status(200).send(
     htmlPage("Você foi descadastrado", "Você não receberá mais o resumo semanal por e-mail. Você pode reativar a qualquer momento em Minha Conta."),
   );
+});
+
+// CRM marketing opt-out is deliberately separate from weekly-digest consent.
+// The opaque, one-time-issued token is looked up server-side and the response
+// never reveals whether an address or account exists.
+router.get("/email/crm-unsubscribe", async (req: Request, res: Response): Promise<void> => {
+  const token = typeof req.query.token === "string" ? req.query.token : "";
+  if (!/^[A-Za-z0-9_-]{43}\.[A-Za-z0-9_-]{43}$/.test(token) || !verifyCrmUnsubscribeToken(token)) {
+    res.status(400).send(htmlPage("Link inválido", "Este link de descadastro é inválido."));
+    return;
+  }
+  const db = getSupabaseAdmin();
+  const { data: tokenRow, error: lookupError } = await db.from("admin_crm_email_unsubscribe_tokens")
+    .select("email_normalized,user_id")
+    .eq("token_hash", hashCrmUnsubscribeToken(token))
+    .maybeSingle();
+  if (lookupError) {
+    logger.error({ err: lookupError }, "CRM email opt-out token lookup failed");
+    res.status(503).send(htmlPage("Indisponível", "Não foi possível processar seu pedido agora."));
+    return;
+  }
+  if (tokenRow) {
+    const { error } = await db.from("admin_crm_email_optouts").upsert({
+      email_normalized: tokenRow.email_normalized,
+      user_id: tokenRow.user_id,
+      source: "crm",
+      opted_out_at: new Date().toISOString(),
+    }, { onConflict: "email_normalized" });
+    if (error) {
+      logger.error({ err: error }, "CRM email opt-out write failed");
+      res.status(503).send(htmlPage("Indisponível", "Não foi possível processar seu pedido agora."));
+      return;
+    }
+  }
+  res.setHeader("Cache-Control", "no-store");
+  res.status(200).send(htmlPage("Preferência atualizada", "Seu pedido foi processado. Você não receberá novos e-mails manuais do CRM."));
 });
 
 export default router;

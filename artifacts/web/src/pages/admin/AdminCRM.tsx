@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AdminShell } from "@/components/layout/AdminShell";
+import { CrmEmailComposer } from "@/components/admin/CrmEmailComposer";
 import {
   AdminUser,
+  AdminUserFilters,
   AdminUsersSummary,
   MarketIaUserCredits,
   UserCredits,
@@ -80,6 +82,10 @@ export default function AdminCRM() {
   const usersRequestRef = useRef(0);
   const [exporting, setExporting] = useState(false);
   const [exportMessage, setExportMessage] = useState<{ error: boolean; text: string } | null>(null);
+  const [emailOpen, setEmailOpen] = useState(false);
+  const [emailContext, setEmailContext] = useState<{
+    recipient: AdminUser | null; filters: AdminUserFilters; filterLabels: string[];
+  }>({ recipient: null, filters: {}, filterLabels: [] });
 
   const handleExport = async () => {
     if (exporting) return;
@@ -189,6 +195,23 @@ export default function AdminCRM() {
     const found = planOptions.find((p) => p.id === planId);
     if (found) return found.name;
     return PLAN_FALLBACK[planId] ?? planId;
+  };
+
+  const openEmailComposer = (recipient: AdminUser | null = null) => {
+    const filterLabels: string[] = [];
+    if (search.trim()) filterLabels.push(`Busca: ${search.trim()}`);
+    if (planFilter !== "all") filterLabels.push(`Plano: ${planDisplayName(planFilter)}`);
+    if (accountFilter !== "all") filterLabels.push(accountFilter === "admin" ? "Administradores" : "Usuários comuns");
+    if (statusFilter !== "all") filterLabels.push(
+      statusFilter === "active" ? "Ativos" : statusFilter === "banned" ? "Banidos" : "Shadowban",
+    );
+    if (periodFilter !== "all") filterLabels.push(`Cadastro nos últimos ${periodFilter} dias`);
+    setEmailContext({
+      recipient,
+      filters: { search: search.trim(), plan: planFilter, account: accountFilter, status: statusFilter, period: periodFilter },
+      filterLabels,
+    });
+    setEmailOpen(true);
   };
 
   const selectUser = (user: AdminUser, isSel: boolean) => {
@@ -367,6 +390,13 @@ export default function AdminCRM() {
           </div>
           <div className="flex flex-wrap gap-2">
           <button
+            type="button"
+            onClick={() => openEmailComposer()}
+            data-testid="crm-email-filtered"
+            title="Preparar e-mail para todos os contatos que correspondem à busca e aos filtros atuais"
+            className="rounded-lg border border-[#dfe3e8] bg-white px-4 py-2 text-[13px] font-semibold text-[#0d1b2a] hover:bg-[#f8f9fa]"
+          >Enviar e-mail aos filtrados</button>
+          <button
             onClick={() => void handleExport()}
             disabled={exporting}
             data-testid="export-crm-contacts"
@@ -509,7 +539,7 @@ export default function AdminCRM() {
 
                     {isSel && (
                       <div style={{ backgroundColor: "#fafbfc", borderBottom: idx < filtered.length - 1 ? "1px solid #e8eaed" : "none", padding: "20px 18px", display: "flex", flexDirection: "column", gap: 18 }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+                        <div className="flex flex-wrap items-center gap-3.5">
                           <div style={{ width: 52, height: 52, borderRadius: "50%", backgroundColor: AVATAR_COLORS[idx % AVATAR_COLORS.length], display: "flex", alignItems: "center", justifyContent: "center", color: GOLD, fontSize: 20, fontWeight: 800, flexShrink: 0 }}>
                             {initial}
                           </div>
@@ -518,6 +548,12 @@ export default function AdminCRM() {
                             <div style={{ fontSize: 13, color: "#8a93a2" }}>{user.email ?? `@${user.username}`}</div>
                             <div style={{ fontSize: 12, color: "#aaa", marginTop: 2 }}>{t("adm_registered_on")} {formatDate(user.created_at)}</div>
                           </div>
+                          <button
+                            type="button"
+                            onClick={() => openEmailComposer(user)}
+                            data-testid={`crm-email-individual-${user.id}`}
+                            className="rounded-lg border border-[#dfe3e8] bg-white px-4 py-2 text-[13px] font-semibold text-[#0d1b2a] hover:bg-[#f8f9fa] sm:ml-auto"
+                          >Enviar e-mail</button>
                         </div>
 
                         <div style={{ backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 12, padding: 16 }}>
@@ -739,6 +775,13 @@ export default function AdminCRM() {
           </div>
         )}
       </div>
+      <CrmEmailComposer
+        open={emailOpen}
+        onOpenChange={setEmailOpen}
+        recipient={emailContext.recipient}
+        filters={emailContext.filters}
+        filterLabels={emailContext.filterLabels}
+      />
     </AdminShell>
   );
 }

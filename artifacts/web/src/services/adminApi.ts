@@ -325,6 +325,81 @@ export interface AdminUserFilters {
   period?: string;
 }
 
+export interface CrmEmailDraft {
+  scope: "individual" | "filtered";
+  userId?: string;
+  filters?: AdminUserFilters;
+  subject: string;
+  message: string;
+}
+
+export interface CrmEmailPreview {
+  previewId: string;
+  recipientCount: number;
+  excludedCount: number;
+  sample: Array<{ name: string | null; email: string }>;
+  expiresAt: string;
+  sender: { name: string; email: string };
+}
+
+export interface CrmEmailCampaign {
+  campaignId: string;
+  status: "queued" | "processing" | "completed" | "completed_with_errors" | "failed";
+  recipientCount: number;
+  sentCount: number;
+  failedCount: number;
+  pendingCount: number;
+  skippedCount: number;
+  error?: string;
+}
+
+export class CrmEmailRequestError extends Error {
+  constructor(message: string, public readonly safeToRestart: boolean) {
+    super(message);
+    this.name = "CrmEmailRequestError";
+  }
+}
+
+async function crmEmailRequest<T>(path: string, options?: RequestInit): Promise<T> {
+  const response = await adminFetch(path, options);
+  const body = await response.json().catch(() => null) as (T & { error?: string; safeToRestart?: boolean }) | null;
+  if (!response.ok || !body) {
+    throw new CrmEmailRequestError(
+      body?.error ?? `Não foi possível concluir a solicitação (${response.status}).`,
+      body?.safeToRestart === true,
+    );
+  }
+  return body;
+}
+
+function normalizeCrmEmailFilters(filters: AdminUserFilters): AdminUserFilters {
+  return Object.fromEntries(Object.entries(filters)
+    .filter(([, value]) => value && value !== "all")
+    .map(([key, value]) => [key, value!.trim()]));
+}
+
+export async function previewCrmEmail(draft: CrmEmailDraft): Promise<CrmEmailPreview> {
+  return crmEmailRequest("/admin/users/email/preview", {
+    method: "POST",
+    body: JSON.stringify({
+      ...draft,
+      ...(draft.filters ? { filters: normalizeCrmEmailFilters(draft.filters) } : {}),
+    }),
+  });
+}
+
+export async function sendCrmEmail(previewId: string, confirmationCount: number): Promise<{
+  campaignId: string; queuedCount: number; status: "queued";
+}> {
+  return crmEmailRequest("/admin/users/email/send", {
+    method: "POST", body: JSON.stringify({ previewId, confirmationCount }),
+  });
+}
+
+export async function fetchCrmEmailCampaign(campaignId: string): Promise<CrmEmailCampaign> {
+  return crmEmailRequest(`/admin/users/email/campaigns/${encodeURIComponent(campaignId)}`);
+}
+
 export async function exportAdminContacts(filters: AdminUserFilters): Promise<{ blob: Blob; count: number }> {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(filters)) {
