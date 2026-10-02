@@ -565,6 +565,7 @@ describe("Stage 4 HTTP Market AI contract", () => {
   });
 
   it.each([
+    "Quais os principais destinos do vinho argentino?",
     "Quais os principais destinos?",
     "Quais os principais destinos de vinho?",
   ])("answers the general Argentina destination ranking without requiring a wine clarification: %s", async question => {
@@ -582,7 +583,10 @@ describe("Stage 4 HTTP Market AI contract", () => {
           action: "clarify",
           dimension: "pais_destino",
           dimensions: ["pais_destino"],
-          filters: [],
+          filters: [
+            { dim: "exportador", val: "VINHO ARGENTINO" },
+            { dim: "tipo", val: "WINE" },
+          ],
           confidence: 0.5,
           missing_fields: ["dimension"],
         },
@@ -606,5 +610,56 @@ describe("Stage 4 HTTP Market AI contract", () => {
       call.kind === "rpc" && call.name === "market_ai_filtered_exp_argentina",
     );
     expect(filteredCall?.args).toMatchObject({ p_dimension: "pais_destino" });
+    expect(state.calls.filter(call =>
+      call.kind === "rpc" && call.name === "market_ai_filtered_exp_argentina",
+    ).some(call => Object.values(call.args as object).includes("VINHO ARGENTINO"))).toBe(false);
+  });
+
+  it("answers the complete reported destination sequence without inventing an exporter", async () => {
+    state.filtros = {
+      pais: "Argentina", source: "brasil", direcao: "exportacao",
+      periodo: "3", produtos: [],
+    };
+    for (const question of [
+      "Quais os principais destinos do vinho argentino?",
+      "Quais os principais destinos?",
+      "Quais os principais destinos de vinho?",
+    ]) {
+      const start = state.calls.length;
+      const response = await request.post("/market-ai/chat").send({
+        session_id: state.sessionId, question, lang: "pt", filtros: state.filtros,
+      });
+      expect(response.status).toBe(200);
+      expect(response.body.answer).toContain("BRASIL");
+      expect(response.body.answer).not.toMatch(/NÃO ENCONTRADO|especificar|exportadores = VINHO ARGENTINO/i);
+      const rankings = state.calls.slice(start).filter(call =>
+        call.kind === "rpc" && call.name === "market_ai_filtered_exp_argentina",
+      );
+      expect(rankings.length).toBeGreaterThan(0);
+      for (const call of rankings) {
+        expect(call.args).toMatchObject({ p_dimension: "pais_destino" });
+        expect(Object.values(call.args as object)).not.toContain("VINHO ARGENTINO");
+      }
+    }
+    expect(state.completions).toBe(0);
+    expect(state.credits).toBe(0);
+  });
+
+  it.each([
+    "Quais os principais exportadores argentinos por market share?",
+    "Quais os principais exportadores?",
+  ])("recognizes a fresh exporter question without unsupported trade roles: %s", async question => {
+    state.filtros = {
+      pais: "Argentina", source: "brasil", direcao: "exportacao",
+      periodo: "3", produtos: [],
+    };
+    const response = await request.post("/market-ai/chat").send({
+      session_id: state.sessionId, question, lang: "pt", filtros: state.filtros,
+    });
+    expect(response.status).toBe(200);
+    expect(response.body.answer).toContain("BODEGA NORTON");
+    expect(response.body.answer).not.toMatch(/filtro que não existe|importadores|distribuidores/i);
+    expect(state.completions).toBe(0);
+    expect(state.credits).toBe(2);
   });
 });
