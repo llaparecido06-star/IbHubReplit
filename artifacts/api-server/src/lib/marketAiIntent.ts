@@ -210,10 +210,16 @@ export interface MarketIntentValidationReceipt {
 }
 
 const MARKET_INTENT_VOCABULARY = [
-  "principais", "principal", "maiores", "ranking", "paises", "pais", "origem",
+  "principais", "principal", "principales", "principaux", "principali", "principale",
+  "maiores", "mayores", "ranking", "paises", "pais", "origem",
   "destino", "market", "share", "participacao", "evoluiu", "evolucao", "crescimento",
   "preco", "medio", "media", "faturamento", "valor", "volume", "ultimos", "anos",
-  "ano", "meses", "mes", "importador", "importadora", "importadores", "distribuidor",
+  "ano", "meses", "mes", "importador", "importadora", "importadores",
+  "exportador", "exportadora", "exportadores", "exportadoras", "exporter", "exporters",
+  "exportateur", "exportateurs", "esportatore", "esportatori",
+  "destinos", "destination", "destinations", "destinazione", "destinazioni",
+  "countries", "pays", "paesi",
+  "distribuidor",
   "distribuidora", "distribuidores", "produtor", "produtores", "rotulo", "rotulos",
   "portfolio", "carteira", "regiao", "regioes", "vinho", "vinhos", "apenas", "somente",
 ] as const;
@@ -4653,7 +4659,7 @@ export function inferDedicatedTradeActorRankingIntent(
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
-  const explicitlyAsksExporters = /\b(?:exportadores?|exportadoras?|produtores?|produtoras?|vinicolas?|bodegas?|exporters?|producers?|wineries|exportadores?|productores?|bodegas?|exportateurs?|producteurs?|domaines?|esportatori|produttori|cantine)\b/
+  const explicitlyAsksExporters = /\b(?:exportador(?:es)?|exportadora(?:s)?|produtor(?:es)?|produtora(?:s)?|vinicola(?:s)?|bodega(?:s)?|exporter(?:s)?|producer(?:s)?|wineries|productor(?:es)?|productora(?:s)?|exportateur(?:s)?|producteur(?:s)?|domaines?|esportator[ei]|produttor[ei]|cantin[ae])\b/
     .test(normalized);
   if (!explicitlyAsksExporters) return null;
 
@@ -4678,6 +4684,95 @@ export function inferDedicatedTradeActorRankingIntent(
     clear_filters: false,
     clear_period: false,
     remove_filter_dimensions: ["exportador", "importador", "distribuidor"],
+  };
+}
+
+/**
+ * Argentina export has two short, unambiguous public rankings that the intent
+ * model has occasionally confused with unsupported importer/distributor
+ * dimensions. Recognize only bare rankings (plus common metric, wine and year
+ * qualifiers); any additional criterion is left to normal validation rather
+ * than silently discarded.
+ */
+export function inferArgentinaExportPublicRankingIntent(
+  question: string,
+  previous: ValidatedRankingIntent | null = null,
+): RawMarketQueryIntent | null {
+  const normalized = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+  const tokens = normalized.split(/\s+/).filter(Boolean);
+  const allowed = new Set([
+    "a", "as", "o", "os", "um", "uma", "the", "of", "de", "da", "do", "das", "dos", "del", "la", "las", "los", "les",
+    "por", "by", "in", "en", "em", "para", "from", "and", "e", "y", "et", "di", "du", "des", "nel", "nella",
+    "quais", "qual", "quien", "quienes", "cuales", "what", "which", "who", "mostre", "mostrar", "liste", "listar",
+    "son", "are", "is", "sao", "qui", "quels", "quelles", "sont", "i", "quale", "quali", "sono",
+    "show", "list", "dime", "diga", "principais", "principal", "maiores", "mayores", "principales", "principale",
+    "principali", "principaux", "main", "top", "ranking", "rankings",
+    "exportador", "exportadores", "exportadora", "exportadoras", "exporter", "exporters", "exportateur",
+    "exportateurs", "esportatore", "esportatori", "produtor", "produtores", "productor", "productores",
+    "producer", "producers", "produttore", "produttori", "vinicola", "vinicolas", "bodega", "bodegas",
+    "destino", "destinos", "destination", "destinations", "destinazione", "destinazioni", "destinazione",
+    "paises", "countries", "pays", "paesi", "argentino", "argentinos", "argentina", "argentine", "argentines",
+    "argentinian", "argentin", "argentins", "argentini",
+    "vinho", "vinhos", "vino", "vinos", "wine", "wines", "vin", "vins",
+    "market", "share", "participacao", "participacion", "cuota", "mercado", "marketplace",
+    "valor", "value", "valeur", "valore", "volume", "fob", "c9l", "cx9l",
+  ]);
+  if (tokens.some(token => !allowed.has(token) && !/^20\d{2}$/.test(token) && !/^\d{1,2}$/.test(token))) {
+    return null;
+  }
+
+  const destinationTerms = /\b(?:destinos?|destination(?:s)?|destinazioni?)\b/.test(normalized);
+  const exporterTerms = /\b(?:exportador(?:es)?|exportadora(?:s)?|exporter(?:s)?|exportateur(?:s)?|esportator[ei]|produtor(?:es)?|produtora(?:s)?|productor(?:es)?|productora(?:s)?|producer(?:s)?|produttor[ei]|vinicola(?:s)?|bodega(?:s)?)\b/.test(normalized);
+  if (destinationTerms === exporterTerms) return null;
+
+  const explicitYears = [...new Set([...normalized.matchAll(/\b(20\d{2})\b/g)].map(match => Number(match[1])))];
+  // Multiple-year comparisons have their own validation/execution contract.
+  if (explicitYears.length > 1) return null;
+  const explicitYear = explicitYears[0];
+  const explicitVolume = /\b(?:volume|c9l|cx9l)\b/.test(normalized);
+  const explicitValue = /\b(?:valor|value|valeur|valore|fob|market\s+share|share|participacao|participacion|cuota)\b/.test(normalized);
+  const topN = Number(normalized.match(/\btop\s*(\d{1,2})\b/)?.[1]);
+  const rankBy = explicitVolume ? "volume" : explicitValue ? "value" : previous?.rank_by ?? "value";
+
+  if (!destinationTerms) {
+    const intent = inferDedicatedTradeActorRankingIntent(
+      question,
+      "EXP_ARGENTINA",
+      previous,
+    );
+    if (!intent) return null;
+    return {
+      ...intent,
+      rank_by: rankBy,
+      ano: explicitYear ?? (explicitYears.length ? null : previous?.ano ?? null),
+      ...(explicitYear != null ? { mes: null, mes_fim: null } : {}),
+      top_n: Number.isInteger(topN) && topN > 0 ? Math.min(topN, 50) : previous?.top_n ?? 15,
+    };
+  }
+
+  return {
+    action: "ranking",
+    dimension: "pais_destino",
+    dimensions: ["pais_destino"],
+    filters: [],
+    rank_by: rankBy,
+    ano: explicitYear ?? previous?.ano ?? null,
+    mes: explicitYear != null ? null : previous?.mes ?? null,
+    mes_fim: explicitYear != null ? null : previous?.mes_fim ?? null,
+    top_n: Number.isInteger(topN) && topN > 0 ? Math.min(topN, 50) : previous?.top_n ?? 15,
+    confidence: 1,
+    ambiguities: [],
+    unsupported_filters: [],
+    clarification: null,
+    follow_up: Boolean(previous),
+    clear_filters: false,
+    clear_period: false,
+    remove_filter_dimensions: ["pais_destino"],
   };
 }
 

@@ -83,6 +83,7 @@ import {
   inferBrasilImportsEntityRelationshipIntent,
   inferBrasilImportsEmptyResultRetryIntent,
   inferDedicatedExportDestinationIntent,
+  inferArgentinaExportPublicRankingIntent,
   inferBrasilExportPublicRankingIntent,
   inferDedicatedTradeActorRankingIntent,
   inferDedicatedImportActorRankingIntent,
@@ -11512,6 +11513,24 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         const knownWineGeographyIntent = tableName === "market_brasil_imports"
           ? inferBrasilImportsWineRegionRankingIntent(question)
           : null;
+        const argentinaExportRankingIntent = tableName === "EXP_ARGENTINA"
+          ? inferArgentinaExportPublicRankingIntent(question, previousIntent)
+          : null;
+        if (argentinaExportRankingIntent) {
+          // A complete supported ranking is a new executable request, not an
+          // answer to a poisoned progressive draft (for example, an old
+          // unsupported "importador" dimension). Likewise, it supersedes an
+          // unexecuted proposal rather than merging its filters into this
+          // explicit question.
+          if (pendingProgressiveIntent && session_id) {
+            await clearPendingProgressiveMarketIntent(session_id, userId);
+            pendingProgressiveIntent = null;
+          }
+          if (pendingIntentForRevision && session_id) {
+            await clearPendingMarketIntentConfirmation(session_id, userId);
+            pendingIntentForRevision = null;
+          }
+        }
         if (labelShareAfterRefusal) {
           rawIntent = labelShareAfterRefusal;
         } else if (aggregateMetricIntent) {
@@ -11539,18 +11558,20 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         } else {
           const relationshipIntent = pendingProgressiveIntent
             ? null
-            : tableName === "market_brasil_imports"
+            : argentinaExportRankingIntent
+              ?? (tableName === "market_brasil_imports"
             ? inferBrasilImportsEntityRelationshipIntent(question, previousIntent)
             : tableName === "EXP_BRASIL"
               ? inferBrasilExportPublicRankingIntent(question, previousIntent)
             : tableName.startsWith("EXP_")
+              && tableName !== "EXP_ARGENTINA"
               && getSupportedIntentDimensions(tableName).includes("exportador")
               && getSupportedIntentDimensions(tableName).includes("pais_destino")
               ? inferDedicatedTradeActorRankingIntent(question, tableName, previousIntent)
                 ?? inferDedicatedExportDestinationIntent(question, previousIntent)
               : tableName.startsWith("IMP_")
                 ? inferDedicatedImportActorRankingIntent(question, tableName, previousIntent)
-              : null;
+              : null);
           const lastAssistantMessage = [...history].reverse().find(message => message.role === "assistant");
           const previousAssistantContent = typeof lastAssistantMessage?.content === "string"
             ? lastAssistantMessage.content

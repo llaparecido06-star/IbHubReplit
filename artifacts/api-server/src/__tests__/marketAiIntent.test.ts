@@ -11,6 +11,7 @@ import {
   enforceBrasilImportsExactPriceRangeIntent,
   enforceBrasilImportsWineCategoryAndColorIntent,
   enforceExportArgentinaTypeQuestionFilter,
+  inferArgentinaExportPublicRankingIntent,
   inferBrasilImportsChampagneRankingIntent,
   inferBrasilImportsCompositeBrandAnalysisIntent,
   inferBrasilImportsCompleteCountryAnalysisIntent,
@@ -305,6 +306,96 @@ describe("progressive market intent collection", () => {
     });
     expect(merged.rank_by).toBeUndefined();
     expect(merged.rank_metrics).toBeUndefined();
+  });
+});
+
+describe("Argentina export public ranking intent", () => {
+  it.each([
+    ["Quais os principais exportadores argentinos por market share?", "exportador"],
+    ["¿Cuáles son los principales exportadores argentinos?", "exportador"],
+    ["Who are the main Argentine exporters by market share?", "exportador"],
+    ["Quels sont les principaux exportateurs argentins ?", "exportador"],
+    ["Quali sono i principali esportatori argentini?", "exportador"],
+    ["Quais os principais destinos?", "pais_destino"],
+    ["Quais os principais destinos de vinho?", "pais_destino"],
+    ["¿Cuáles son los principales destinos del vino argentino?", "pais_destino"],
+    ["Quels sont les principaux pays de destination ?", "pais_destino"],
+  ])("recognizes the supported ranking %s", (question, dimension) => {
+    const intent = inferArgentinaExportPublicRankingIntent(question);
+    expect(intent).toMatchObject({
+      action: "ranking",
+      dimension,
+      dimensions: [dimension],
+      filters: [],
+      rank_by: "value",
+      confidence: 1,
+    });
+    expect(inferArgentinaExportPublicRankingIntent(normalizeMarketQuestionTypos(question))).toMatchObject({
+      dimension,
+    });
+  });
+
+  it("does not typo-correct exporters into importers", () => {
+    const question = "Quais os principais exportadores argentinos por market share?";
+    expect(normalizeMarketQuestionTypos(question)).toBe(question);
+    expect(inferArgentinaExportPublicRankingIntent(normalizeMarketQuestionTypos(question))).toMatchObject({
+      dimension: "exportador",
+    });
+  });
+
+  it("preserves validated filters and periods while replacing a poisoned old dimension", () => {
+    const previous: ValidatedRankingIntent = {
+      action: "ranking",
+      dimension: "pais_destino",
+      filters: [{ dim: "tipo", val: "WINE" }],
+      rank_by: "volume",
+      ano: 2025,
+      top_n: 10,
+    };
+    const inferred = inferArgentinaExportPublicRankingIntent(
+      "Quais os principais exportadores argentinos por market share?",
+      previous,
+    );
+    expect(inferred).toMatchObject({
+      dimension: "exportador",
+      rank_by: "value",
+      ano: 2025,
+    });
+    const merged = mergeMarketQueryIntentWithPrevious(
+      inferred!,
+      previous,
+      "Quais os principais exportadores argentinos por market share?",
+      "EXP_ARGENTINA",
+    );
+    expect(merged).toMatchObject({
+      dimension: "exportador",
+      filters: [{ dim: "tipo", val: "WINE" }],
+      ano: 2025,
+    });
+    expect(validateMarketQueryIntent(merged, "EXP_ARGENTINA").status).toBe("ready");
+  });
+
+  it("leaves unsupported criteria and unsupported month requests for normal refusal", () => {
+    expect(inferArgentinaExportPublicRankingIntent(
+      "Quais os principais exportadores com distribuidores?",
+    )).toBeNull();
+    expect(inferArgentinaExportPublicRankingIntent(
+      "Quais os principais destinos em março de 2026?",
+    )).toBeNull();
+    expect(validateMarketQueryIntent({
+      action: "ranking",
+      dimension: "exportador",
+      filters: [{ dim: "distribuidor", val: "IMPORTADOR" }],
+      rank_by: "value",
+    }, "EXP_ARGENTINA").status).toBe("clarify");
+    expect(validateMarketQueryIntent({
+      action: "ranking",
+      dimension: "pais_destino",
+      filters: [],
+      rank_by: "value",
+      mes: 3,
+      mes_fim: 3,
+    }, "EXP_ARGENTINA").status).toBe("clarify");
   });
 });
 

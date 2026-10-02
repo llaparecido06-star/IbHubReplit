@@ -56,6 +56,9 @@ vi.mock("../lib/supabase.js", () => ({
             count: 1,
           }).then(resolve);
         }
+        if (table === "EXP_ARGENTINA") {
+          return Promise.resolve({ data: [], error: null, count: 200535 }).then(resolve);
+        }
         return Promise.resolve({ data: [], error: null, count: 0 }).then(resolve);
       };
       return chain;
@@ -130,6 +133,18 @@ vi.mock("../lib/supabase.js", () => ({
       }
       if (name === "sync_paid_plan_ai_credits") {
         return { data: { credits_remaining: state.credits, credits_total: 3 }, error: null };
+      }
+      if (name === "market_ai_filtered_exp_argentina") {
+        const dimension = (args as any)?.p_dimension;
+        return {
+          data: [{
+            entity: dimension === "pais_destino" ? "BRASIL" : "BODEGA NORTON",
+            share_pct: 42.5,
+            fob_usd: 100000,
+            volume_cx9l: 25,
+          }],
+          error: null,
+        };
       }
       return {
         data: [{ entity: "Cantu Importadora", share_pct: 42.5, avg_price_c9l: 18.4 }],
@@ -496,5 +511,100 @@ describe("Stage 4 HTTP Market AI contract", () => {
         "market_ai_aggregates_exp_argentina",
       ].includes(call.name),
     )).toHaveLength(0);
+  });
+
+  it("recovers an explicit Argentina exporter ranking from a poisoned pending importer draft", async () => {
+    state.filtros = {
+      pais: "Argentina",
+      source: "brasil",
+      direcao: "exportacao",
+      periodo: "3",
+      produtos: [],
+      _pendingProgressiveMarketIntent: {
+        kind: "progressive_market_intent",
+        table_name: "EXP_ARGENTINA",
+        original_question: "Quais os principais importadores argentinos por market share?",
+        partial_intent: {
+          action: "clarify",
+          dimension: "importador",
+          dimensions: ["importador"],
+          filters: [],
+          confidence: 1,
+          clarification: "Este recorte usa um filtro que não existe nesta base: importadores.",
+          missing_fields: [],
+          unsupported_filters: [],
+        },
+        missing_fields: [],
+      },
+    };
+
+    const response = await request.post("/market-ai/chat").send({
+      session_id: state.sessionId,
+      question: "Quais os principais exportadores argentinos por market share?",
+      lang: "pt",
+      filtros: state.filtros,
+    });
+
+    expect(response.status).toBe(200);
+    expect(state.completions).toBe(0);
+    const filteredCalls = state.calls.filter(call =>
+      call.kind === "rpc" && call.name === "market_ai_filtered_exp_argentina",
+    );
+    expect(filteredCalls.length).toBeGreaterThan(0);
+    expect(filteredCalls.some(call => (call.args as any)?.p_dimension === "exportador")).toBe(true);
+    const confirmedRankingCall = filteredCalls.at(-1)!;
+    expect(confirmedRankingCall.args).toMatchObject({ p_dimension: "exportador" });
+    expect((confirmedRankingCall.args as any).p_mes).toBeNull();
+    expect(Object.entries(confirmedRankingCall.args as object).some(([key, value]) =>
+      key.startsWith("p_filter") && value != null,
+    )).toBe(false);
+    expect(response.body.answer).toContain("BODEGA NORTON");
+    expect(response.body.answer).not.toMatch(/filtro que não existe|importadores/i);
+    expect(state.filtros._pendingProgressiveMarketIntent).toBeUndefined();
+    expect(state.credits).toBe(2);
+  });
+
+  it.each([
+    "Quais os principais destinos?",
+    "Quais os principais destinos de vinho?",
+  ])("answers the general Argentina destination ranking without requiring a wine clarification: %s", async question => {
+    state.filtros = {
+      pais: "Argentina",
+      source: "brasil",
+      direcao: "exportacao",
+      periodo: "3",
+      produtos: [],
+      _pendingProgressiveMarketIntent: {
+        kind: "progressive_market_intent",
+        table_name: "EXP_ARGENTINA",
+        original_question: "Quais os principais destinos do vinho argentino?",
+        partial_intent: {
+          action: "clarify",
+          dimension: "pais_destino",
+          dimensions: ["pais_destino"],
+          filters: [],
+          confidence: 0.5,
+          missing_fields: ["dimension"],
+        },
+        missing_fields: ["dimension"],
+      },
+    };
+
+    const response = await request.post("/market-ai/chat").send({
+      session_id: state.sessionId,
+      question,
+      lang: "pt",
+      filtros: state.filtros,
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body.answer).toContain("BRASIL");
+    expect(response.body.answer).not.toMatch(/especifique|vinho argentino/i);
+    expect(state.filtros._pendingProgressiveMarketIntent).toBeUndefined();
+    expect(state.credits).toBe(2);
+    const filteredCall = state.calls.find(call =>
+      call.kind === "rpc" && call.name === "market_ai_filtered_exp_argentina",
+    );
+    expect(filteredCall?.args).toMatchObject({ p_dimension: "pais_destino" });
   });
 });

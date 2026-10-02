@@ -88,8 +88,6 @@ sub-região `BRUNELLO`; para “vinhos franceses de Chablis”, use `FRANCA` +
 `_series`, `_trending`, `_opportunities`, `_cross`, `_entity_rank`, `_seasonality`, `_avg_price`, `market_brasil_imports_filtered`
 
 ## EXP_ARGENTINA — atenções
-- `"U$S FOB"` é TEXT com vírgula decimal → `REPLACE(col,',','.')::numeric`
-- `"ANO"` é TEXT podendo conter `"L - DEC"` → `NULLIF(TRIM())::int`
 - `"País de Destino"` (com acento e maiúscula)
 - `"SEG PREÇO"` (com acento)
 

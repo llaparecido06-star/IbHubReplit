@@ -15,6 +15,12 @@ Na Brasil Importação, “filtrar apenas vinho” aplica somente `descricao_ncm
 
 Pedidos como “abrir mais”, “aumentar a lista” e “lista das 15 maiores” alteram somente `top_n`; dimensão, país, demais filtros, período e métrica permanecem no recorte validado.
 
+Um rascunho recusado ou uma proposta ainda não executada não têm a mesma autoridade que o último recorte validado. Uma nova pergunta completa e suportada deve poder substituí-los sem herdar a dimensão inválida. Correção aproximada de texto também deve preservar palavras comerciais válidas: exportador e importador nunca são intercambiáveis.
+
+**Why:** perguntas legítimas de exportadores foram corrigidas para importadores, e o pedido recusado continuou contaminando a conversa mesmo depois de o usuário explicitar exportadores.
+
+**How to apply:** reconheça papéis válidos antes de aplicar correção aproximada; ao reconhecer uma nova consulta completa, descarte apenas o estado pendente superado e mantenha a herança do recorte realmente validado. Critérios adicionais não reconhecidos continuam passando pela validação normal, sem serem apagados para obter uma resposta.
+
 Expressões como “principais rótulos neste mesmo recorte” são transições de
 dimensão: alteram somente a dimensão de saída e preservam categoria, métrica e
 período, descartando qualquer período ou filtro conflitante inventado pelo
