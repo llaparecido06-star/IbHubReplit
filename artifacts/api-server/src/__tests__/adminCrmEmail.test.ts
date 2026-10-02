@@ -156,6 +156,46 @@ describe("CRM manual-email contract helpers", () => {
     expect(service.verifyCrmUnsubscribeToken(`${nonce}.${changedSignature}`)).toBe(false);
   });
 
+  it("makes the invitation form URL clickable without changing its destination", () => {
+    const url = "https://form.jotform.com/262513879069671";
+    const html = service.crmMessageHtml(`As vagas são limitadas:\n${url}\n\nAbraços`, "https://example.test/unsub");
+    expect(html).toContain(`<a href="${url}"`);
+    expect(html).toContain(`>${url}</a></p>`);
+    expect(html).toContain("Cancelar recebimento de e-mails do CRM");
+    expect(html).toContain("<p");
+  });
+
+  it("links multiple HTTP(S) URLs with safely escaped query strings", () => {
+    const html = service.crmMessageHtml("https://example.test/r?a=1&b=2\nhttp://example.test/help", "https://example.test/unsub");
+    expect(html).toContain('href="https://example.test/r?a=1&amp;b=2"');
+    expect(html).toContain('>https://example.test/r?a=1&amp;b=2</a>');
+    expect(html).toContain('href="http://example.test/help"');
+  });
+
+  it("leaves prose punctuation outside links but preserves balanced brackets in URLs", () => {
+    const html = service.crmMessageHtml(
+      "Veja (https://example.test/form). E https://example.test/wiki/Wine_(drink), obrigado.",
+      "https://example.test/unsub",
+    );
+    expect(html).toContain('href="https://example.test/form"');
+    expect(html).toContain(">https://example.test/form</a>).");
+    expect(html).toContain('href="https://example.test/wiki/Wine_(drink)"');
+    expect(html).toContain(">https://example.test/wiki/Wine_(drink)</a>, obrigado.");
+  });
+
+  it("does not activate unsafe schemes, invalid addresses or injected HTML attributes", () => {
+    const html = service.crmMessageHtml(
+      'javascript:alert(1) data:text/html,<script>bad</script> https:// https://example.test/?q="><img src=x onerror=alert(1)>',
+      "https://example.test/unsub",
+    );
+    expect(html).not.toContain('href="javascript:');
+    expect(html).not.toContain('href="data:');
+    expect(html).not.toContain('href="https://"');
+    expect(html).not.toContain("<script>");
+    expect(html).not.toContain("<img");
+    expect(html).toContain("&lt;img");
+  });
+
   it("computes whole-campaign state from aggregate counts beyond PostgREST row limits", () => {
     const counts = {
       recipientCount: 1505,

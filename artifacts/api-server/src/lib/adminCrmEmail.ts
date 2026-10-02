@@ -62,9 +62,43 @@ export function htmlEscape(value: string): string {
   })[char]!);
 }
 
+/** Linkify plain text before escaping; generated hrefs only accept HTTP(S). */
+function crmMessageInlineHtml(text: string): string {
+  const fragments: string[] = [];
+  let offset = 0;
+  for (const match of text.matchAll(/\bhttps?:\/\/[^\s<>"]+/giu)) {
+    fragments.push(htmlEscape(text.slice(offset, match.index)));
+    let url = match[0];
+    const balance: Record<string, number> = {};
+    for (const [open, close] of [["(", ")"], ["[", "]"], ["{", "}"]]) {
+      balance[close] = url.split(close).length - url.split(open).length;
+    }
+    // Prose punctuation is not part of the destination; balanced URL brackets are.
+    while (url.length) {
+      const end = url.at(-1)!;
+      if (/[.,;:!?]/u.test(end)) url = url.slice(0, -1);
+      else if ((balance[end] ?? 0) > 0) { balance[end]--; url = url.slice(0, -1); }
+      else break;
+    }
+    let valid = false;
+    try {
+      const parsed = new URL(url);
+      valid = ["http:", "https:"].includes(parsed.protocol) && !parsed.username && !parsed.password;
+    } catch { /* Invalid addresses remain escaped plain text. */ }
+    const escaped = htmlEscape(url);
+    fragments.push(valid
+      ? `<a href="${escaped}" target="_blank" rel="noopener noreferrer" style="color:#1765a3;text-decoration:underline;word-break:break-word">${escaped}</a>`
+      : escaped);
+    fragments.push(htmlEscape(match[0].slice(url.length)));
+    offset = match.index + match[0].length;
+  }
+  fragments.push(htmlEscape(text.slice(offset)));
+  return fragments.join("").replace(/\n/g, "<br>");
+}
+
 export function crmMessageHtml(message: string, unsubscribeUrl: string): string {
   const paragraphs = message.split(/\n{2,}/).map((part) =>
-    `<p style="margin:0 0 16px;line-height:1.6">${htmlEscape(part).replace(/\n/g, "<br>")}</p>`,
+    `<p style="margin:0 0 16px;line-height:1.6">${crmMessageInlineHtml(part)}</p>`,
   ).join("");
   return `<!doctype html><html><body style="font-family:Arial,sans-serif;color:#222">${paragraphs}<hr><p style="font-size:12px;color:#666">Você recebeu esta mensagem da ibhub. <a href="${htmlEscape(unsubscribeUrl)}">Cancelar recebimento de e-mails do CRM</a>.</p></body></html>`;
 }

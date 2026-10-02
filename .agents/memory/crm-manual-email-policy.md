@@ -20,3 +20,9 @@ Uma falha de comunicação após a confirmação não prova que o disparo falhou
 **Why:** repetir um disparo novo após um timeout pode duplicar mensagens para todo o grupo. O efeito externo do provedor e o ACK local não compartilham uma transação.
 
 **How to apply:** faça o enqueue persistente e idempotente; só permita recomeçar após prova do servidor de que nenhuma campanha foi criada. Preserve a distinção entre fila, aceitação pelo provedor, falha e destinatário ignorado.
+
+A composição continua em texto simples, mas URLs HTTP(S) coladas na mensagem devem ser links clicáveis no e-mail recebido.
+
+**Why:** o usuário confirmou que convites enviados pelo CRM precisam permitir abrir o formulário pelo link, sem depender da conversão automática feita pelo aplicativo de e-mail.
+
+**How to apply:** preserve o destino e seus parâmetros ao gerar o e-mail, mantenha o conteúdo escapado e não aceite HTML fornecido pelo autor como marcação executável.
