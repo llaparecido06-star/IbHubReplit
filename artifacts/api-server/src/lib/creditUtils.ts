@@ -619,8 +619,9 @@ export async function consumeIaCredit(
 }> {
   const usageRow = buildMarketAiUsageLogRow(userId, sessionId);
   if (
-    !receipt.pre_ok
-    || !receipt.post_ok
+    (receipt.billing_policy === "data_returned"
+      ? receipt.billing_validated !== true
+      : !receipt.pre_ok || !receipt.post_ok)
     || !receipt.charged
     || receipt.plan_hash !== executionPlan.plan_hash
     || (receipt.confirmation_plan_hash != null
@@ -646,7 +647,7 @@ export async function consumeIaCredit(
       p_receipt: receipt,
   };
   const { data: atomicRemaining, error: atomicError } = await supabaseAdmin
-    .rpc("commit_market_ai_paid_turn_v6" as any, rpcArgs);
+    .rpc((receipt.billing_policy === "data_returned" ? "commit_market_ai_paid_turn_v7" : "commit_market_ai_paid_turn_v6") as any, rpcArgs);
   // Never fall back to v5: it can debit without identifying the paid message.
 
   if (!atomicError && (typeof atomicRemaining === "number" || (atomicRemaining && typeof atomicRemaining === "object"))) {

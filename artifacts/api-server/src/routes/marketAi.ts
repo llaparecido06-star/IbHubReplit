@@ -8207,16 +8207,11 @@ export function shouldChargeMarketAiResponse(input: {
   preQueryOk?: boolean;
   postQueryOk?: boolean;
 }): boolean {
-  if (!input.usedTools || !input.toolReturnedData || input.isFreeContextCorrection) return false;
+  if (!input.usedTools || !input.toolReturnedData) return false;
   if (isMarketEmptyResult(input.answer)) return false;
   if (input.answer.includes("CONSULTA NÃO DISPONÍVEL") || input.answer.includes("FALHA NA CONSULTA")) return false;
-  // Validation receipts remain diagnostic and never block the answer. They do,
-  // however, prevent charging when the server cannot prove that the executed
-  // country/entity/period matches the user's explicit request.
-  if (
-    input.tableName === "market_brasil_imports"
-    && (input.preQueryOk !== true || input.postQueryOk !== true)
-  ) return false;
+  // Semantic validation is audited separately. Returned data is billable even
+  // when the understanding is wrong; absence and technical failures stay free.
   return true;
 }
 
@@ -9090,7 +9085,7 @@ function createMarketAiPaidTurnArtifacts(input: {
   executedBlocks?: string[];
   plan?: MarketAiExecutionPlan;
 }): { plan: MarketAiExecutionPlan; receipt: MarketAiPaidTurnReceipt } {
-  const plan = input.plan ?? createMarketAiExecutionPlan({
+  let plan = input.plan ?? createMarketAiExecutionPlan({
     tableName: input.tableName,
     mode: input.mode,
     question: input.question,
@@ -9098,6 +9093,24 @@ function createMarketAiPaidTurnArtifacts(input: {
     intent: input.intent,
     execution: input.execution,
   });
+  let executedBlocks = input.executedBlocks ?? [];
+  const sourceExecution = plan.execution as { required_blocks?: unknown } | null;
+  if (input.usedTools && input.toolReturnedData && !input.confirmationRequired
+    && !input.confirmationPlanHash
+    && (!Array.isArray(sourceExecution?.required_blocks) || sourceExecution.required_blocks.length === 0
+      || executedBlocks.length === 0)) {
+    // Legacy/dynamic paths may return real data without a validated ranking.
+    // Record delivery honestly, keeping the original source execution for
+    // review, instead of pretending its semantic intent passed validation.
+    executedBlocks = ["1:source_data_delivery"];
+    plan = createMarketAiExecutionPlan({
+      tableName: input.tableName, mode: input.mode, question: input.question,
+      filtros: input.filtros, intent: input.intent,
+      execution: { analysis_type: "data_delivery", required_blocks: executedBlocks,
+        tool_args: [{ operation: "source_data_delivery", source: input.tableName }],
+        source_execution: plan.execution },
+    });
+  }
   return {
     plan,
     receipt: buildMarketAiPaidTurnReceipt({
@@ -9111,7 +9124,8 @@ function createMarketAiPaidTurnArtifacts(input: {
       turnId: input.turnId,
       confirmationPlanHash: input.confirmationPlanHash,
       confirmationRequired: input.confirmationRequired,
-      executedBlocks: input.executedBlocks ?? [],
+      executedBlocks,
+      billingPolicy: "data_returned",
     }),
   };
 }
@@ -13206,7 +13220,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
        execution: standardPreDispatchPlan.execution,
       answer: aiAnswer,
       usedTools,
-      toolReturnedData,
+      toolReturnedData: toolReturnedData || (usedTools && groundedToolResults.some(isToolDataResult)),
       preQueryOk: tableName === "market_brasil_imports"
         ? Boolean(paidTurnIntent && preQueryReceipt?.ok)
         : Boolean(paidTurnIntent && standardExecutionManifest.required_blocks.length > 0),
@@ -13228,7 +13242,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       executedBlocks: standardExecutedBlocks,
        plan: standardPreDispatchPlan,
     });
-    if (positionLookupHandled || isFreeContextCorrection) {
+    if (isFreeContextCorrection && !standardTurn.receipt.evidence.tool_returned_data) {
       standardTurn.receipt.charged = false;
       standardTurn.receipt.post_ok = false;
     }

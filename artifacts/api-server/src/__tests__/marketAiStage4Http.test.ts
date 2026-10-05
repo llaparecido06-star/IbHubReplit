@@ -68,7 +68,7 @@ vi.mock("../lib/supabase.js", () => ({
     },
     rpc: async (name: string, args: unknown) => {
       state.calls.push({ kind: "rpc", name, args });
-      if (name === "commit_market_ai_paid_turn_v6") {
+      if (name === "commit_market_ai_paid_turn_v7") {
         const payload = args as any;
         const receipt = payload?.p_receipt ?? {};
         if (state.committed && receipt.turn_id === state.committed.turn_id) {
@@ -210,10 +210,10 @@ const surfaceSnapshot = () => ({
   ).length,
   dataRpcs: state.calls.filter(call =>
     call.kind === "rpc"
-       && !/^(?:sync_paid_plan_ai_credits|commit_market_ai_paid_turn_v6|find_market_ai_paid_turn_v1|market_ai_.*catalog)/.test(call.name),
+       && !/^(?:sync_paid_plan_ai_credits|commit_market_ai_paid_turn_v7|find_market_ai_paid_turn_v1|market_ai_.*catalog)/.test(call.name),
   ).length,
   commits: state.calls.filter(call =>
-     call.kind === "rpc" && call.name === "commit_market_ai_paid_turn_v6",
+     call.kind === "rpc" && call.name === "commit_market_ai_paid_turn_v7",
   ).length,
   credits: state.credits,
 });
@@ -271,10 +271,10 @@ describe("Stage 4 HTTP Market AI contract", () => {
     expect(confirmed.body.answer).toContain("ADEGA 25");
     expect(confirmed.body.answer).toContain("2025");
     expect(state.credits).toBe(2);
-    const commit = state.calls.find(call => call.kind === "rpc" && call.name === "commit_market_ai_paid_turn_v6")?.args as any;
+    const commit = state.calls.find(call => call.kind === "rpc" && call.name === "commit_market_ai_paid_turn_v7")?.args as any;
     expect(commit.p_receipt).toMatchObject({ pre_ok: true, post_ok: true, charged: true });
     expect(commit.p_receipt.evidence.executed_blocks).toHaveLength(2);
-    expect(state.calls.filter(call => call.kind === "rpc" && call.name === "commit_market_ai_paid_turn_v6")).toHaveLength(1);
+    expect(state.calls.filter(call => call.kind === "rpc" && call.name === "commit_market_ai_paid_turn_v7")).toHaveLength(1);
     const ranking = state.calls.find(call => call.kind === "rpc" && call.name === "market_brasil_imports_filtered"
       && (call.args as any)?.p_dimension === "distribuidor")?.args as any;
     expect(ranking).toMatchObject({ p_dimension: "distribuidor", p_top_n: 15, p_ano_corte: 2025, p_ano_fim: 2025 });
@@ -342,7 +342,7 @@ describe("Stage 4 HTTP Market AI contract", () => {
     expect(confirmed.status).toBeGreaterThanOrEqual(500);
     expect(state.credits).toBe(3);
     expect(state.filtros._pendingMarketIntentConfirmation).toBeTruthy();
-    expect(state.calls.filter(call => call.kind === "rpc" && call.name === "commit_market_ai_paid_turn_v6")).toHaveLength(0);
+    expect(state.calls.filter(call => call.kind === "rpc" && call.name === "commit_market_ai_paid_turn_v7")).toHaveLength(0);
   });
 
   it("does not send a contextless similar-options request to a free-ranking fallback", async () => {
@@ -381,7 +381,7 @@ describe("Stage 4 HTTP Market AI contract", () => {
     });
     expect(confirmed.status).toBe(200);
     expect(state.credits).toBe(2);
-    expect(state.calls.filter(call => call.kind === "rpc" && call.name === "commit_market_ai_paid_turn_v6")).toHaveLength(1);
+    expect(state.calls.filter(call => call.kind === "rpc" && call.name === "commit_market_ai_paid_turn_v7")).toHaveLength(1);
   });
 
   it("asks the existing ambiguity focally only in the variant, then lets both arms continue for free", async () => {
@@ -565,7 +565,7 @@ describe("Stage 4 HTTP Market AI contract", () => {
     ).length).toBeGreaterThan(0);
     expect(state.credits).toBe(2);
     const commits = state.calls.filter(call =>
-       call.kind === "rpc" && call.name === "commit_market_ai_paid_turn_v6",
+       call.kind === "rpc" && call.name === "commit_market_ai_paid_turn_v7",
     );
     expect(commits).toHaveLength(1);
     expect((commits[0].args as any).p_actor_id).toBe(state.userId);
@@ -595,7 +595,7 @@ describe("Stage 4 HTTP Market AI contract", () => {
     expect(replay.body.answer).toBe(executed.body.answer);
     expect(state.credits).toBe(2);
     expect(state.calls.filter(call =>
-       call.kind === "rpc" && call.name === "commit_market_ai_paid_turn_v6",
+       call.kind === "rpc" && call.name === "commit_market_ai_paid_turn_v7",
     )).toHaveLength(1);
     expect(state.calls.filter(call =>
       call.kind === "rpc" && call.name === "market_brasil_imports_filtered",

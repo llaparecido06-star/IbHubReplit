@@ -77,6 +77,9 @@ export interface MarketAiPaidTurnReceipt {
   pre_ok: boolean;
   post_ok: boolean;
   charged: boolean;
+  /** Billing eligibility is independent of semantic correctness. */
+  billing_policy?: "data_returned";
+  billing_validated?: boolean;
   reasons: string[];
   evidence: {
     used_tools: boolean;
@@ -136,10 +139,15 @@ export function buildMarketAiPaidTurnReceipt(input: {
   confirmationPlanHash?: string | null;
   confirmationRequired?: boolean;
   executedBlocks: string[];
+  billingPolicy?: "data_returned";
 }): MarketAiPaidTurnReceipt {
   const reasons = new Set(input.extraReasons ?? []);
   const preOk = input.preQueryOk;
   const usableAnswer = !isNonChargeableMarketAiAnswer(input.answer)
+    && !(input.plan.mode === "ideal360" && isIdeal360AbsenceOnlyAnswer(input.answer));
+  const partialDataAnswer = input.billingPolicy === "data_returned" && input.toolReturnedData
+    && /(?:\d+(?:[.,]\d+)?\s*%|US\$\s*\d|\*\*\d+(?:[.,]\d+)?\*\*)/.test(input.answer)
+    && !/CONSULTA NÃO DISPONÍVEL|FALHA NA CONSULTA|INCONSISTÊNCIA TÉCNICA|Não consegui gerar uma resposta|Não consigo divulgar volumes ou valores absolutos/i.test(input.answer)
     && !(input.plan.mode === "ideal360" && isIdeal360AbsenceOnlyAnswer(input.answer));
   const postOk = input.postQueryOk
     && input.usedTools
@@ -150,8 +158,17 @@ export function buildMarketAiPaidTurnReceipt(input: {
   if (!input.usedTools) reasons.add("no_tool_execution");
   if (!input.toolReturnedData) reasons.add("no_verified_data");
   if (!input.answer.trim()) reasons.add("empty_answer");
-  else if (!usableAnswer) reasons.add("non_chargeable_answer");
+  else if (!usableAnswer && !partialDataAnswer) reasons.add("non_chargeable_answer");
+  if (!usableAnswer && partialDataAnswer) reasons.add("data_delivered_with_missing_findings");
   if (!input.postQueryOk) reasons.add("post_query_validation_failed");
+  const requiredBlocks = (input.plan.execution as { required_blocks?: unknown } | null)?.required_blocks;
+  const executionRecorded = Array.isArray(requiredBlocks) && requiredBlocks.length > 0
+    && new Set(requiredBlocks).size === requiredBlocks.length
+    && JSON.stringify(requiredBlocks) === JSON.stringify(input.executedBlocks);
+  const confirmationMatches = (!input.confirmationRequired || input.confirmationPlanHash === input.plan.plan_hash)
+    && (!input.confirmationPlanHash || input.confirmationPlanHash === input.plan.plan_hash);
+  const billingValidated = input.usedTools && input.toolReturnedData && (usableAnswer || partialDataAnswer)
+    && executionRecorded && confirmationMatches;
 
   return {
     turn_id: input.turnId ?? randomUUID(),
@@ -163,7 +180,9 @@ export function buildMarketAiPaidTurnReceipt(input: {
     answer_hash: createHash("sha256").update(input.answer).digest("hex"),
     pre_ok: preOk,
     post_ok: postOk,
-    charged: preOk && postOk,
+    charged: input.billingPolicy === "data_returned" ? billingValidated : preOk && postOk,
+    ...(input.billingPolicy === "data_returned"
+      ? { billing_policy: "data_returned" as const, billing_validated: billingValidated } : {}),
     reasons: [...reasons],
     evidence: {
       used_tools: input.usedTools,

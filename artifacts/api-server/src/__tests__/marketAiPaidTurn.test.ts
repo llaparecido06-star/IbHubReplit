@@ -27,6 +27,45 @@ describe("Market AI validated paid turns", () => {
       tool_args: [{ dimension: "pais_origem", ano: 2025 }],
     },
   });
+  it.each([[false, false], [false, true], [true, false], [true, true]])(
+    "bills delivered data with semantic pre=%s post=%s and preserves both checks",
+    (preQueryOk, postQueryOk) => {
+      const receipt = buildMarketAiPaidTurnReceipt({
+        plan: makePlan(), answer: "FRANÇA — 25% de participação",
+        usedTools: true, toolReturnedData: true, preQueryOk, postQueryOk,
+        executedBlocks: ["1:pais_origem"], billingPolicy: "data_returned",
+      });
+      expect(receipt).toMatchObject({ charged: true, billing_validated: true,
+        billing_policy: "data_returned", pre_ok: preQueryOk, post_ok: postQueryOk });
+    },
+  );
+  it.each([
+    { answer: "NÃO ENCONTRADO NA BASE", toolReturnedData: false },
+    { answer: "FALHA NA CONSULTA", toolReturnedData: false },
+    { answer: "", toolReturnedData: true },
+  ])("keeps missing data and technical errors free under the delivery policy", input => {
+    expect(buildMarketAiPaidTurnReceipt({
+      plan: makePlan(), ...input, usedTools: true, preQueryOk: false, postQueryOk: false,
+      executedBlocks: ["1:pais_origem"], billingPolicy: "data_returned",
+    }).charged).toBe(false);
+  });
+  it("never bills unrecorded delivery or a mismatching confirmation", () => {
+    const input = { plan: makePlan(), answer: "FRANÇA — 25%", usedTools: true,
+      toolReturnedData: true, preQueryOk: true, postQueryOk: true,
+      executedBlocks: ["wrong:block"], billingPolicy: "data_returned" as const };
+    expect(buildMarketAiPaidTurnReceipt(input).charged).toBe(false);
+    expect(buildMarketAiPaidTurnReceipt({ ...input, executedBlocks: ["1:pais_origem"],
+      confirmationRequired: true, confirmationPlanHash: "not-approved" }).charged).toBe(false);
+  });
+  it("bills findings when another block has no data, but not a technical failure", () => {
+    const input = { plan: makePlan(), usedTools: true, toolReturnedData: true,
+      preQueryOk: true, postQueryOk: false, executedBlocks: ["1:pais_origem"],
+      billingPolicy: "data_returned" as const };
+    expect(buildMarketAiPaidTurnReceipt({ ...input,
+      answer: "FRANÇA — 25%. Outro recorte: NÃO ENCONTRADO NA BASE." }).charged).toBe(true);
+    expect(buildMarketAiPaidTurnReceipt({ ...input,
+      answer: "FALHA NA CONSULTA. Resultado incompleto: FRANÇA — 25%." }).charged).toBe(false);
+  });
 
   it("creates the same immutable hash regardless of internal session metadata", () => {
     const first = makePlan();

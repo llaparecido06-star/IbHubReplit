@@ -107,3 +107,4 @@
 - [E-mails manuais do CRM](crm-manual-email-policy.md) — individual ou grupo filtrado completo, revisão explícita, descadastro próprio e recuperação da mesma solicitação após falha.
 - [Argentina: empresa e produto](argentina-company-product-scope.md) — nomes comerciais não definem tipo; perguntas completas de produto e acompanhamentos têm escopos distintos.
 - [TLS direto no Supabase](supabase-verified-tls.md) — a conexão PostgreSQL exige a CA oficial; não desative a verificação nem confie em um PEM apenas por existir.
+- [Cobrança por dados na IA](market-ai-data-delivery-billing.md) — dados entregues cobram mesmo se incorretos; ausência e falhas técnicas não; duplo check separado.

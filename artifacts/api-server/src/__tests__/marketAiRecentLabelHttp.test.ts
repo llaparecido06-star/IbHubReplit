@@ -109,7 +109,7 @@ vi.mock("../lib/supabase.js", () => ({
     },
     rpc: async (name: string, args?: Record<string, any>) => {
       state.rpcs.push(name);
-      if (name === "commit_market_ai_paid_turn_v6") {
+      if (name === "commit_market_ai_paid_turn_v7") {
         state.paidCommits.push(args ?? {});
         if (state.credits <= 0) return { data: { charged: false, credits_remaining: 0, credits_total: 3 }, error: null };
         state.credits--;

@@ -562,7 +562,7 @@ describe("Brasil Importação empty-result diagnosis", () => {
     expect(message).not.toContain("NÃO ENCONTRADO NA BASE");
   });
 
-  it("does not charge empty or unvalidated Brasil Importação answers", () => {
+  it("charges data regardless of semantic validation, but keeps absence and failures free", () => {
     const base = {
       tableName: "market_brasil_imports",
       usedTools: true,
@@ -580,19 +580,19 @@ describe("Brasil Importação empty-result diagnosis", () => {
       answer: "1. WINE.COM.BR — 8,6%",
       preQueryOk: false,
       postQueryOk: true,
-    })).toBe(false);
+    })).toBe(true);
     expect(shouldChargeMarketAiResponse({
       ...base,
       answer: "1. WINE.COM.BR — 8,6%",
       preQueryOk: undefined,
       postQueryOk: true,
-    })).toBe(false);
+    })).toBe(true);
     expect(shouldChargeMarketAiResponse({
       ...base,
       answer: "1. WINE.COM.BR — 8,6%",
       preQueryOk: true,
       postQueryOk: undefined,
-    })).toBe(false);
+    })).toBe(true);
     expect(shouldChargeMarketAiResponse({
       ...base,
       answer: "1. WINE.COM.BR — 8,6%",
