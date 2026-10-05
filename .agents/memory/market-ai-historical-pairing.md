@@ -8,3 +8,9 @@ Em auditorias do histórico, não ordene mensagens empatadas no tempo por UUID p
 **Why:** Uma ordenação por horário e UUID em um recorte histórico gerou órfãos falsos de ambos os papéis e perdeu pares existentes; o identificador não é uma chave de ordenação cronológica.
 
 **How to apply:** Ao reauditar períodos diferentes, valide se a invariante de um usuário e um assistente por horário ainda vale. Não a pressuponha para mensagens futuras sem essa checagem; use um identificador explícito de turno quando estiver disponível.
+
+Compare horários de pareamento dentro do PostgreSQL, sem convertê-los para `Date` em JavaScript e reenviá-los como filtro de igualdade.
+
+**Why:** `TIMESTAMPTZ` preserva microssegundos, enquanto o parser padrão do `pg` converte para `Date`, com precisão de milissegundos. Uma pergunta e uma resposta com horário idêntico no banco podem parecer não pareadas após essa conversão.
+
+**How to apply:** Use um JOIN ou subconsulta que compare os timestamps originais no banco. Se precisar transportar o horário, preserve-o como texto sem perda de precisão; para cobrar um histórico, valide também os IDs, a sessão e o conteúdo esperado.
