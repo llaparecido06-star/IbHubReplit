@@ -34,6 +34,10 @@ import {
   type MarketAiPaidTurnReceipt,
 } from "../lib/marketAiPaidTurn.js";
 import { auditMarketAiPaidTurn } from "../lib/marketAiPaidTurnAudit.js";
+import {
+  inferImporterPortuguesePortfolio, isSimilarOptionsRequest, recoverImporterPortfolioQuestion,
+  portfolioConfirmation, queryImporterPortfolio,
+} from "../lib/marketAiImporterPortfolio.js";
 import { focusedPilotQuestion, pilotArm, pilotComplexity, pilotIntent, PILOT_VERSION } from "../lib/marketAiPilot.js";
 import { getMarketAiAuditSnapshot, marketAiConversationAuditJob } from "../jobs/marketAiConversationAudit.js";
 import {
@@ -8831,6 +8835,7 @@ export function formatMarketIntentConfirmation(
     ...(scope ? [`- ${lang === "es" ? "Base" : "Base"}: ${scope.base}`] : []),
     ...(scope?.products.length ? [`- ${lang === "es" ? "Productos" : "Produtos"}: ${scope.products.join(", ")}`] : []),
     ...intent.filters.map(filter => `- ${filter.dim}: ${filter.val}`),
+    ...(intent.producer_portfolio_country ? [portfolioConfirmation(intent.producer_portfolio_country, lang)] : []),
     ...(intent.or_filters?.length
       ? [`- ${intent.or_filters[0].dim} (alternativas): ${intent.or_filters.map(filter => filter.val).join(" ou ")}`]
       : []),
@@ -9122,6 +9127,22 @@ function buildValidatedIntentExecutionManifest(
 } {
   const baseToolArgs = buildValidatedToolArgsForEachDimension(intent, tableName)
     .map(args => ({ ...args }));
+  if (intent.producer_portfolio_country) {
+    return {
+      analysis_type: "ranking",
+      required_blocks: [
+        `1:distribuidor:${intent.rank_by}:${intent.ano ?? "all"}`,
+        `portfolio:${intent.producer_portfolio_country}:complete`,
+      ],
+      tool_args: [
+        { ...baseToolArgs[0], operation: "importer_ranking" },
+        { ...baseToolArgs[0], operation: "complete_distinct_producers_by_importer",
+          dimension: "produtor", top_n: null,
+          filters: [...intent.filters, { dim: "pais_origem", val: intent.producer_portfolio_country }],
+          distinct_by: ["distribuidor", "produtor"], complete: true },
+      ],
+    };
+  }
   const toolArgs: Array<Record<string, unknown>> = intent.comparison_years?.length
     ? intent.comparison_years.flatMap(year =>
       baseToolArgs.map(args => ({
@@ -11409,6 +11430,21 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       const previousIntent = pendingIntentForRevision
         ?? await loadSessionValidatedIntent(session_id, userId, tableName);
       previousValidatedIntent = previousIntent;
+      if (tableName === "market_brasil_imports" && isSimilarOptionsRequest(question)) {
+        const recovered = recoverImporterPortfolioQuestion(question, history);
+        if (recovered && !previousIntent?.producer_portfolio_country) {
+          // Reconstruct from the user request, not the erroneous assistant
+          // receipt. Confirm this corrected plan before any query or charge.
+          question = recovered;
+        } else if (!previousIntent) {
+          const answer = "Para procurar alternativas sem mudar sua pesquisa, preciso que você reformule o pedido com o período e o recorte desejados. Nenhum dado foi consultado e nenhum crédito foi descontado.";
+          finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+          await saveMessages(finalSessionId, persistedQuestion, answer);
+          res.json({ answer, suggestions: [], session_id: finalSessionId,
+            credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
+          return;
+        }
+      }
         if (
           tableName === "market_brasil_imports"
           && !previousIntent
@@ -11598,7 +11634,8 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             : null;
           const deterministicBrasilImportsIntent = tableName === "market_brasil_imports"
             && !pendingProgressiveIntent
-            ? completeCountryAnalysisIntent
+            ? inferImporterPortuguesePortfolio(question)
+              ?? completeCountryAnalysisIntent
               ?? inferBrasilImportsFrenchWineLabelsByVolumeIntent(question)
               ?? inferBrasilImportsProducerAlternativesIntent(question, previousIntent)
               ?? inferBrasilImportsFourNamedBordeauxIntent(question)
@@ -11647,6 +11684,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             : null;
           if (deterministicBrasilImportsIntent) {
             rawIntent = relationshipIntent === deterministicBrasilImportsIntent
+              || Boolean(deterministicBrasilImportsIntent.producer_portfolio_country)
               ? deterministicBrasilImportsIntent
               : attachExplicitBrasilImportsCountryFilter(deterministicBrasilImportsIntent, question);
           } else if (relationshipIntent) {
@@ -12773,6 +12811,28 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         formatTemporalDimensionResults(dimensionResults),
         `🔎 **Entendimento validado:** evolução anual de ${metricLabel}, com ${scope}.`,
       );
+    } else if (tableName === "market_brasil_imports" && exactIntent?.producer_portfolio_country) {
+      const period = buildPeriodFilter(filtros);
+      const params = buildBrasilImportsFilteredRpcParams({
+        p_dimension: "distribuidor", p_rank_by: exactIntent.rank_by,
+        p_top_n: exactIntent.top_n,
+        p_ano_corte: exactIntent.ano ?? exactIntent.ano_inicio ?? period.anoMin ?? null,
+        p_ano_fim: exactIntent.ano ?? exactIntent.ano_fim ?? period.anoMax ?? null,
+      });
+      exactIntent.filters.forEach((filter, index) => {
+        params[`p_filter${index + 1}_dim`] = filter.dim;
+        params[`p_filter${index + 1}_val`] = filter.val;
+      });
+      if (filtros.produtos?.length) params.p_produtos = filtros.produtos;
+      const result = await queryImporterPortfolio({
+        db: supabaseAdmin, intent: exactIntent, rankingParams: params,
+        columnFor: dimension => mapDimToColumn(dimension, tableName), lang: userLang,
+      });
+      usedTools = true;
+      toolReturnedData = result.complete;
+      groundedToolResults.push(...result.blocks);
+      executedMarketBlocks.push(...buildValidatedIntentExecutionManifest(exactIntent, tableName, question).required_blocks);
+      aiAnswer = result.answer;
     } else if (exactIntent) {
       const exactDimensions = exactIntent.dimensions?.length ? exactIntent.dimensions : [exactIntent.dimension];
       const exactToolArgs = buildValidatedToolArgsForEachDimension(exactIntent, tableName);

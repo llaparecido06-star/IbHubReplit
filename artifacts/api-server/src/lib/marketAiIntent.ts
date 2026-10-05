@@ -1,5 +1,6 @@
 import { BASE_PROFILE } from "./marketAiBaseInfo.js";
 import { FILTERED_RPC_DIMENSIONS, FILTERED_RPC_MONTH_TABLES, getTradePriceInfo } from "./marketAiRouter.js";
+import { inferImporterPortuguesePortfolio, isSimilarOptionsRequest } from "./marketAiImporterPortfolio.js";
 
 export interface MarketIntentFilter {
   dim: string;
@@ -9,6 +10,8 @@ export interface MarketIntentFilter {
 }
 
 export interface RawMarketQueryIntent {
+  /** Server-owned secondary scope; never a filter on the importer ranking. */
+  producer_portfolio_country?: "PORTUGAL";
   action?: "ranking" | "other" | "clarify";
   dimension?: string | null;
   /** Ordered ranking dimensions requested in one shared scope. */
@@ -167,6 +170,7 @@ export function requireProgressiveMarketIntentClarification(
 }
 
 export interface ValidatedRankingIntent {
+  producer_portfolio_country?: "PORTUGAL";
   action: "ranking";
   /** Ordered, executable ranking dimensions. `dimension` remains the legacy first item. */
   dimensions?: string[];
@@ -609,6 +613,16 @@ export function captureBrasilImportsExplicitIntentConstraints(
   currentTurnIntent: RawMarketQueryIntent,
   previous: ValidatedRankingIntent | null = null,
 ): BrasilImportsExplicitIntentConstraints {
+  const portfolio = inferImporterPortuguesePortfolio(question);
+  if (portfolio) {
+    return {
+      dimension: "distribuidor", dimensions: ["distribuidor"],
+      filters: portfolio.filters ?? [],
+      protected_filter_dimensions: ["pais_origem", "rotulo", "produtor", "distribuidor", "descricao_ncm"],
+      ano: portfolio.ano, top_n: portfolio.top_n ?? 15,
+      rank_by: portfolio.rank_by,
+    };
+  }
   const normalized = question.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const explicitlyAsksRelationship = /\b(?:qual|quais|quem|listar|liste|mostrar|mostre|importador(?:a|es|as)?|distribuidor(?:a|es|as)?|exportador(?:a|es|as)?|produtor(?:a|es|as)?)\b/
     .test(normalized);
@@ -1151,8 +1165,14 @@ export function validateBrasilImportsPreQueryReceipt(
   const explicitYears = [...new Set(
     [...question.matchAll(/\b(20\d{2})\b/g)].map(match => Number(match[1])),
   )].sort();
-  const explicitEntities = extractExplicitReceiptEntities(question);
+  const portfolio = inferImporterPortuguesePortfolio(question);
+  const explicitEntities = portfolio ? [] : extractExplicitReceiptEntities(question);
   const reasons: string[] = [];
+  if (portfolio && (intent.producer_portfolio_country !== "PORTUGAL"
+    || intent.dimension !== "distribuidor"
+    || intent.filters.some(filter => filter.dim === "pais_origem" || filter.dim === "rotulo"))) {
+    reasons.push("importer_portfolio_scope_missing");
+  }
   const intentYears = new Set<number>([
     ...(intent.comparison_years ?? []),
     ...(intent.ano != null ? [intent.ano] : []),
@@ -2815,6 +2835,10 @@ export function inferBrasilImportsEmptyResultRetryIntent(
   previous: ValidatedRankingIntent | null,
   previousAssistantContent: string | null,
 ): RawMarketQueryIntent | null {
+  if (previous?.producer_portfolio_country && isSimilarOptionsRequest(question)) {
+    return { ...previous, confidence: 1, ambiguities: [], unsupported_filters: [],
+      follow_up: true, clear_filters: false, clear_period: false };
+  }
   if (!previous || !previousAssistantContent) return null;
   const normalizedQuestion = question
     .normalize("NFD")
@@ -3190,6 +3214,10 @@ export function mergeMarketQueryIntentWithPrevious(
   if (!previous) {
     return raw;
   }
+  // A complete compound request owns both scopes. Its explicit year must not
+  // turn it into a period-only continuation of an older, simpler ranking.
+  if (raw.producer_portfolio_country && inferImporterPortuguesePortfolio(question)
+    && raw.follow_up !== true) return raw;
 
   const explicitProducerRoleCorrection = tableName === "market_brasil_imports"
     ? inferBrasilImportsExplicitProducerRoleCorrection(previous, question)
@@ -3442,6 +3470,7 @@ export function sameMarketIntentScope(
     filters: [...intent.filters].map(f => [f.dim, f.val, f.op ?? null]).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))),
     or_filters: [...(intent.or_filters ?? [])].map(f => [f.dim, f.val, f.op ?? null]).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))),
     rank_by: intent.rank_by,
+    producer_portfolio_country: intent.producer_portfolio_country ?? null,
     rank_metrics: intent.rank_metrics ?? [],
     metric: intent.metric ?? null,
     ano: intent.ano ?? null,
@@ -5684,6 +5713,10 @@ export function validateMarketQueryIntent(
       filters,
       or_filters: orFilters.length ? orFilters : undefined,
       rank_by: rankBy,
+      producer_portfolio_country: raw.producer_portfolio_country === "PORTUGAL"
+        && tableName === "market_brasil_imports" && dimensions.length === 1 && dimensions[0] === "distribuidor"
+        && !filters.some(filter => filter.dim === "pais_origem")
+        ? "PORTUGAL" : undefined,
       rank_metrics: Array.isArray(raw.rank_metrics)
         ? [...new Set(raw.rank_metrics.filter(metric => metric === "value" || metric === "volume"))]
         : undefined,

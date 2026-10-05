@@ -9,6 +9,9 @@ const state = vi.hoisted(() => ({
   credits: 3,
   calls: [] as Array<{ kind: string; name: string; args?: unknown }>,
   completions: 0,
+  portfolioRows: null as any[] | null,
+  portfolioError: null as unknown,
+  history: [] as any[],
   pilotIntentMode: false,
   committed: null as { turn_id: string; plan_hash: string; answer_content: string } | null,
 }));
@@ -26,7 +29,7 @@ vi.mock("../lib/supabase.js", () => ({
       state.calls.push({ kind: "from", name: table });
       let operation = "select";
       const chain: any = {};
-      for (const method of ["select", "eq", "order", "limit", "range", "or", "gte", "lte", "in"]) {
+      for (const method of ["select", "eq", "order", "limit", "range", "or", "gte", "lte", "in", "ilike"]) {
         chain[method] = (...args: unknown[]) => {
           operation = method;
           return chain;
@@ -48,12 +51,12 @@ vi.mock("../lib/supabase.js", () => ({
       };
       chain.single = async () => ({ data: { id: state.sessionId }, error: null });
       chain.then = (resolve: (value: unknown) => unknown) => {
-        if (table === "market_ai_messages") return Promise.resolve({ data: [], error: null, count: 0 }).then(resolve);
+        if (table === "market_ai_messages") return Promise.resolve({ data: state.history, error: null, count: 0 }).then(resolve);
         if (table === "market_brasil_imports") {
           return Promise.resolve({
-            data: [{ entity: "Cantu Importadora", share_pct: 42.5, avg_price_c9l: 18.4 }],
-            error: null,
-            count: 1,
+            data: state.portfolioRows ?? [{ entity: "Cantu Importadora", share_pct: 42.5, avg_price_c9l: 18.4 }],
+            error: state.portfolioError,
+            count: state.portfolioRows?.length ?? 1,
           }).then(resolve);
         }
         if (table === "EXP_ARGENTINA") {
@@ -233,6 +236,9 @@ beforeEach(() => {
   state.credits = 3;
   state.calls.length = 0;
   state.completions = 0;
+  state.portfolioRows = null;
+  state.portfolioError = null;
+  state.history = [];
   state.pilotIntentMode = false;
   state.committed = null;
   delete process.env.MARKET_AI_PILOT_SEED;
@@ -240,6 +246,118 @@ beforeEach(() => {
 });
 
 describe("Stage 4 HTTP Market AI contract", () => {
+  const portfolioQuestion = "Apresenta uma lista das 15 maiores importadores de vinho do brasil no ano de 2025, da maior para a menor, dizendo quantas vinicolas portuguesas têm cada uma e quais as vinicolas/empresas que importam";
+  it("confirms and executes both the overall importer ranking and the complete Portuguese portfolios, charging once", async () => {
+    state.portfolioRows = Array.from({ length: 27 }, (_, i) => ({
+      "PROVÁVEL DISTRIBUIDOR": "Cantu Importadora", "MARCA RELATORIO": `ADEGA ${i % 26}`, "PAIS ORIGEM": "PORTUGAL",
+    }));
+    const preview = await request.post("/market-ai/chat").send({
+      session_id: state.sessionId, question: portfolioQuestion, lang: "pt", filtros: state.filtros,
+    });
+    expect(preview.status).toBe(200);
+    expect(preview.body.pending_confirmation).toBe(true);
+    expect(preview.body.answer).toContain("PORTUGAL");
+    expect(preview.body.answer).toContain("apenas o detalhamento");
+    expect(preview.body.answer).toContain("2025");
+    expect(preview.body.answer).not.toContain("pais_origem: BRASIL");
+    expect(dataExecutionCalls()).toHaveLength(0);
+    expect(state.credits).toBe(3);
+    const confirmed = await request.post("/market-ai/chat").send({
+      session_id: state.sessionId, question: "Confirmar e consultar", lang: "pt", filtros: state.filtros,
+      turn_id: preview.body.turn_id, plan_hash: preview.body.plan_hash,
+    });
+    expect(confirmed.status).toBe(200);
+    expect(confirmed.body.answer).toContain("**26**");
+    expect(confirmed.body.answer).toContain("ADEGA 25");
+    expect(confirmed.body.answer).toContain("2025");
+    expect(state.credits).toBe(2);
+    const commit = state.calls.find(call => call.kind === "rpc" && call.name === "commit_market_ai_paid_turn_v6")?.args as any;
+    expect(commit.p_receipt).toMatchObject({ pre_ok: true, post_ok: true, charged: true });
+    expect(commit.p_receipt.evidence.executed_blocks).toHaveLength(2);
+    expect(state.calls.filter(call => call.kind === "rpc" && call.name === "commit_market_ai_paid_turn_v6")).toHaveLength(1);
+    const ranking = state.calls.find(call => call.kind === "rpc" && call.name === "market_brasil_imports_filtered"
+      && (call.args as any)?.p_dimension === "distribuidor")?.args as any;
+    expect(ranking).toMatchObject({ p_dimension: "distribuidor", p_top_n: 15, p_ano_corte: 2025, p_ano_fim: 2025 });
+    expect(Object.values(ranking)).not.toContain("PORTUGAL");
+    expect(Object.values(ranking)).not.toContain("BRASIL");
+  });
+
+  it("recovers a legacy empty-result request for similar options and confirms it for free without dropping its requirements", async () => {
+    delete state.filtros._validatedRankingIntent;
+    state.history = [
+      { role: "assistant", content: "NÃO ENCONTRADO NA BASE. Rótulo BRASIL NO ANO DE 2025, país de origem BRASIL." },
+      { role: "user", content: portfolioQuestion },
+    ];
+    const reply = await request.post("/market-ai/chat").send({
+      session_id: state.sessionId, question: "Procure opções semelhantes que realmente existam nesta base.",
+      lang: "pt", filtros: state.filtros,
+    });
+    expect(reply.status).toBe(200);
+    expect(reply.body.pending_confirmation).toBe(true);
+    expect(reply.body.answer).toContain("2025");
+    expect(reply.body.answer).toContain("Top 15");
+    expect(reply.body.answer).toContain("PORTUGAL");
+    expect(reply.body.answer).toContain("nomes e quantidade");
+    expect(reply.body.answer).not.toContain("pais_origem: BRASIL");
+    expect(dataExecutionCalls()).toHaveLength(0);
+    expect(state.credits).toBe(3);
+    state.portfolioRows = [{ "PROVÁVEL DISTRIBUIDOR": "Cantu Importadora", "MARCA RELATORIO": "ADEGA RECUPERADA", "PAIS ORIGEM": "PORTUGAL" }];
+    const confirmed = await request.post("/market-ai/chat").send({
+      session_id: state.sessionId, question: "Confirmar e consultar", lang: "pt", filtros: state.filtros,
+      turn_id: reply.body.turn_id, plan_hash: reply.body.plan_hash,
+    });
+    expect(confirmed.status).toBe(200);
+    expect(confirmed.body.answer).toContain("ADEGA RECUPERADA");
+    expect(confirmed.body.answer).toContain("2025");
+    expect(state.credits).toBe(2);
+  });
+
+  it("keeps the latest validated period when retrying a corrected portfolio, not the earlier original year", async () => {
+    state.filtros._validatedRankingIntent = {
+      action: "ranking", dimension: "distribuidor", dimensions: ["distribuidor"],
+      filters: [{ dim: "descricao_ncm", val: "VINHOS" }],
+      rank_by: "value", ano: 2024, top_n: 15, producer_portfolio_country: "PORTUGAL",
+    };
+    state.history = [{ role: "user", content: portfolioQuestion }];
+    const reply = await request.post("/market-ai/chat").send({
+      session_id: state.sessionId, question: "Procure opções semelhantes que realmente existam nesta base.",
+      lang: "pt", filtros: state.filtros,
+    });
+    expect(reply.body.pending_confirmation).toBe(true);
+    expect(reply.body.answer).toContain("2024");
+    expect(reply.body.answer).not.toContain("2025");
+    expect(reply.body.answer).toContain("PORTUGAL");
+    expect(dataExecutionCalls()).toHaveLength(0);
+  });
+
+  it("keeps credits and the confirmed plan intact if the producer details fail", async () => {
+    const preview = await request.post("/market-ai/chat").send({
+      session_id: state.sessionId, question: portfolioQuestion, lang: "pt", filtros: state.filtros,
+    });
+    state.portfolioError = { message: "producer source unavailable" };
+    const confirmed = await request.post("/market-ai/chat").send({
+      session_id: state.sessionId, question: "Confirmar e consultar", lang: "pt", filtros: state.filtros,
+      turn_id: preview.body.turn_id, plan_hash: preview.body.plan_hash,
+    });
+    expect(confirmed.status).toBeGreaterThanOrEqual(500);
+    expect(state.credits).toBe(3);
+    expect(state.filtros._pendingMarketIntentConfirmation).toBeTruthy();
+    expect(state.calls.filter(call => call.kind === "rpc" && call.name === "commit_market_ai_paid_turn_v6")).toHaveLength(0);
+  });
+
+  it("does not send a contextless similar-options request to a free-ranking fallback", async () => {
+    delete state.filtros._validatedRankingIntent;
+    const reply = await request.post("/market-ai/chat").send({
+      session_id: state.sessionId, question: "Procure opções semelhantes que realmente existam nesta base.",
+      lang: "pt", filtros: state.filtros,
+    });
+    expect(reply.status).toBe(200);
+    expect(reply.body.answer).toContain("reformule");
+    expect(dataExecutionCalls()).toHaveLength(0);
+    expect(state.completions).toBe(0);
+    expect(state.credits).toBe(3);
+  });
+
   it("shows a receipt even for a simple Brasil Importação search before any data query", async () => {
     const preview = await request.post("/market-ai/chat").send({
       session_id: state.sessionId,
