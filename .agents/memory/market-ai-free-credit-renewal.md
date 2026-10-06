@@ -1,9 +1,15 @@
 ---
-name: Renovação mensal de créditos IA
-description: Regra de concorrência para a renovação mensal gratuita da IA de Mercado.
+name: Política de créditos gratuitos e renovação
+description: Gratuitos sem cota recorrente, preservação de extras e regras de concorrência.
 ---
 
-O rollover da cota gratuita deve ocorrer por atualização condicional atômica no banco, verificando se o período armazenado é anterior ao mês de São Paulo, e o servidor deve reler o saldo persistido antes de consumir um crédito.
+Contas gratuitas não recebem cota mensal de nenhuma carteira: IA de Mercado/buscas compartilhadas nem revelação de dados. Preserve os extras válidos existentes, incluindo sua validade; não apague esses saldos nem faça estornos como parte dessa mudança. A antiga cota gratuita de cinco créditos não é mais autorizada.
+
+**Why:** o responsável pediu créditos recorrentes apenas para planos pagos e confirmou explicitamente todas as carteiras, com a exceção dos extras existentes.
+
+**How to apply:** novos cadastros, renovações, configurações administrativas e downgrades não podem restaurar cotas gratuitas. Não altere os saldos pagos nem transforme os extras preservados em uma nova cota mensal.
+
+Qualquer rollover de cota deve ocorrer por atualização condicional atômica no banco, verificando se o período armazenado é anterior ao mês de São Paulo, e o servidor deve reler o saldo persistido antes de consumir um crédito.
 
 **Why:** duas requisições que leem o período anterior e depois escrevem uma renovação podem intercalar consumo e sobrescrever o saldo mais novo, fazendo um crédito gasto reaparecer.
 

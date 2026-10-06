@@ -8,7 +8,8 @@ import { getIaCreditsForPlan } from "../lib/creditUtils.js";
 
 describe("IA de Mercado plan quotas", () => {
   it.each([
-    ["gratuito", 5],
+    ["gratuito", 0],
+    ["free", 0],
     ["premium", 10],
     ["profissional", 10],
     ["professional", 10],
@@ -23,4 +24,10 @@ describe("IA de Mercado plan quotas", () => {
   it("uses an explicitly configured plan quota", () => {
     expect(getIaCreditsForPlan("premium", 42)).toBe(42);
   });
+  it.each(["gratuito", "free", " GRATUITO ", ""])(
+    "never grants a monthly quota to free plan %s, even with stale configuration",
+    (plan) => {
+      expect(getIaCreditsForPlan(plan, 5)).toBe(0);
+    },
+  );
 });

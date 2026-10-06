@@ -729,8 +729,9 @@ async function getRevealPlanCredits(userId: string): Promise<number> {
     .eq("id", userId)
     .single();
   const overrideVal = (profile as { reveal_credits_override?: number | null } | null)?.reveal_credits_override;
-  if (overrideVal != null) return overrideVal;
   const planId = ((profile as { plan?: string | null } | null)?.plan ?? "free").toLowerCase();
+  if (!planId.trim() || ["free", "gratuito"].includes(planId.trim())) return 0;
+  if (overrideVal != null) return overrideVal;
   const { data: planRow } = await supabaseAdmin
     .from("plans")
     .select("reveal_credits")

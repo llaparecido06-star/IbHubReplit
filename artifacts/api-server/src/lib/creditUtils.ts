@@ -57,8 +57,9 @@ async function getRevealPlanCreditCount(userId: string): Promise<number> {
     .eq("id", userId)
     .maybeSingle() as { data: { plan?: string | null; reveal_credits_override?: number | null } | null };
   const override = profile?.reveal_credits_override;
-  if (override != null) return override;
   const planId = (profile?.plan ?? "free").toLowerCase();
+  if (isFreeIaPlan(planId)) return 0;
+  if (override != null) return override;
   const { data: planRow } = await supabaseAdmin
     .from("plans")
     .select("reveal_credits")
@@ -77,6 +78,7 @@ export async function getPlanCreditsForUser(userId: string): Promise<number> {
     .single();
 
   const planId = (profile?.plan as string | null)?.toLowerCase() ?? "free";
+  if (isFreeIaPlan(planId)) return 0;
 
   const { data: planRows } = await supabaseAdmin
     .from("plans")
@@ -277,8 +279,8 @@ async function getBillingDayForUser(userId: string): Promise<number | null> {
 
 // Cotas mensais por plano (fallback quando plans.ia_credits não está configurado)
 const IA_CREDITS_PER_PLAN: Record<string, number> = {
-  gratuito:     5,
-  free:         5,
+  gratuito:     0,
+  free:         0,
   basico:       10,
   profissional: 10,
   professional:  10,
@@ -292,10 +294,10 @@ const IA_CREDITS_PER_PLAN: Record<string, number> = {
 };
 
 const FREE_IA_PLANS = new Set(["free", "gratuito"]);
-export const FREE_IA_MONTHLY_CREDITS = 5;
+export const FREE_IA_MONTHLY_CREDITS = 0;
 
 export function isFreeIaPlan(planId: string | null | undefined): boolean {
-  return FREE_IA_PLANS.has((planId ?? "free").toLowerCase());
+  return FREE_IA_PLANS.has((planId?.trim() || "free").toLowerCase());
 }
 
 /**
