@@ -161,3 +161,17 @@ mtime_ms = 1790876374398
 storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:d8bcdebb-60bd-4856-affe-92aeed4161f0/cc9b9ba5-e635-41de-9d74-0e5294ecf250/020934cf-6289-4fd3-a6fb-a5c5b6c0d441"
 storage_version_token = "1790876461902310"
 content_type = "text/csv"
+
+[[outputs]]
+id = "9lLazc-zncbHJj5XIQQT2"
+uri = "file://artifacts/landing-vinho/public/opengraph-ibhub-lancamento-20261028-v2.jpg"
+type = "image"
+title = "Imagem de compartilhamento — lançamento IBHub"
+description = "1200 × 630 px. Lançamento oficial do IBHub em 28/10/2026, às 15h (horário de Brasília), online e gratuito."
+logical_id = "6b6ce8c3-5137-42d0-a904-61f99e0f4922"
+content_hash = "sha256:8a5f3aff2c613f7c426d25affcb0f51b45b9cb7edeef99542ba7cb38c9c903a1"
+size = 95141
+mtime_ms = 1791917185365
+storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:d8bcdebb-60bd-4856-affe-92aeed4161f0/6b6ce8c3-5137-42d0-a904-61f99e0f4922/b044ad32-cb8d-4917-9d43-89a660c60e45"
+storage_version_token = "1791917273713747"
+content_type = "image/jpeg"
