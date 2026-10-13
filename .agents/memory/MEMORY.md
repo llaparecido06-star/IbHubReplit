@@ -74,6 +74,7 @@
 - [Instalação Python para arquivos avulsos](python-package-install-scaffold.md) — instalador pode falhar no Nix somente leitura e deixar arquivos/configuração novos; prefira stdlib para exportações únicas.
 - [Supabase CSV numeric locale](supabase-csv-locale-numbers.md) — importações numéricas exigem ponto decimal (`1194.42`), não o formato brasileiro (`1.194,42`).
 - [Retail CSV replacement loads](retail-csv-replacement-loads.md) — `market_brasil_retail.id` não é autogerado; insira com IDs explícitos antes de remover o recorte antigo.
+- [Periodicidade Retail](retail-update-cadence.md) — base mãe cobre 24 meses; atualizações mensais de preço começam em setembro; confirme o detalhamento antes de combinar períodos.
 - [IA de Mercado — períodos móveis](market-ai-rolling-periods.md) — qualquer quantidade explícita de meses deve ancorar no último mês disponível e ser preservada nos follow-ups.
 - [Auditoria de créditos por sessão](market-ai-session-credit-audit.md) — consumo por pesquisa exige vínculo explícito no log; históricos antigos sem vínculo nunca devem ser estimados.
 - [Catálogo semântico Brasil Importação](market-ai-entity-catalog.md) — valores reais e aliases canonicalizam filtros; correção aproximada só ocorre com alta confiança e distância clara.
