@@ -123,7 +123,7 @@ export function buildConfirmationEmail(rawName: string): string {
   // aggressively and may continue serving an older asset at the same URL.
   const heroUrl = `${eventUrl}/confirmation-email-hero-v2.png`;
   const ibhubLogoUrl = `${eventUrl}/ibhub-logo-white-transparent.png`;
-  const calendarUrl = "https://calendar.google.com/calendar/render?action=TEMPLATE&text=Lan%C3%A7amento%20oficial%20do%20IBHub&dates=20261016%2F20261017&details=O%20futuro%20do%20mercado%20de%20vinhos.%20Evento%20online%20e%20gratuito.&location=Online";
+  const calendarUrl = "https://calendar.google.com/calendar/render?action=TEMPLATE&text=Lan%C3%A7amento%20oficial%20do%20IBHub&dates=20261028%2F20261029&details=O%20futuro%20do%20mercado%20de%20vinhos.%20Evento%20online%20e%20gratuito.&location=Online";
   return `
 <!DOCTYPE html>
 <html lang="pt-BR">
@@ -160,14 +160,14 @@ export function buildConfirmationEmail(rawName: string): string {
                 Sua inscrição para o lançamento oficial do <strong>IBHub</strong> foi confirmada com sucesso!
               </p>
               <p style="margin:0 0 22px;color:#d5d5d5;font-size:16px;line-height:24px;">
-                No dia <strong style="color:#ffffff;">16 de outubro</strong>, você vai conhecer um novo ecossistema criado para conectar pessoas, empresas, dados, inteligência e oportunidades do mercado de vinhos.
+                No dia <strong style="color:#ffffff;">28 de outubro</strong>, você vai conhecer um novo ecossistema criado para conectar pessoas, empresas, dados, inteligência e oportunidades do mercado de vinhos.
               </p>
 
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;border:1px solid #55472d;border-radius:10px;background:#101113;">
                 <tr>
                   <td width="33.33%" align="center" style="padding:22px 8px;border-right:1px solid #40392b;">
                     <div style="color:#D1A859;font-size:25px;line-height:28px;">▣</div>
-                    <div style="margin-top:9px;color:#ffffff;font-size:12px;font-weight:700;line-height:17px;">16 DE OUTUBRO<br>DE 2026</div>
+                    <div style="margin-top:9px;color:#ffffff;font-size:12px;font-weight:700;line-height:17px;">28 DE OUTUBRO<br>DE 2026</div>
                   </td>
                   <td width="33.33%" align="center" style="padding:22px 8px;border-right:1px solid #40392b;">
                     <div style="color:#D1A859;font-size:28px;line-height:28px;">▭</div>

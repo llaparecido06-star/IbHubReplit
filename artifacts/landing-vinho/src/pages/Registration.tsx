@@ -158,7 +158,7 @@ export default function Registration() {
           <div className="flex flex-col items-center text-center md:items-start md:text-left gap-6 animate-in slide-in-from-bottom-8 duration-700 fade-in">
             <div className="self-center md:hidden"><LanguageSelector /></div>
             <div className="inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-full border border-[#F1D574]/60 bg-[#D1A859]/20 px-3 py-1.5 text-[9px] font-bold uppercase tracking-[0.16em] text-[#F1D574] shadow-[0_0_22px_rgba(209,168,89,0.2)] backdrop-blur-sm min-[380px]:text-[10px] md:flex-nowrap md:gap-4 md:px-5 md:py-2 md:text-base md:tracking-[0.2em]">
-               <span>{t("16 DE OUTUBRO DE 2026")} {t("ÀS")} <span className="normal-case">{t("15h")}</span></span>
+               <span>{t("28 DE OUTUBRO DE 2026")} {t("ÀS")} <span className="normal-case">{t("15h")}</span></span>
               <span className="w-1.5 h-1.5 rounded-full bg-[#F1D574] shadow-[0_0_8px_rgba(241,213,116,0.75)]"></span>
                <span>{t("EVENTO ONLINE")}</span>
               <span className="w-1.5 h-1.5 rounded-full bg-[#F1D574] shadow-[0_0_8px_rgba(241,213,116,0.75)]"></span>
@@ -277,7 +277,7 @@ export default function Registration() {
                 {t("Mudanças no consumo, pressão sobre margens, custo de estoque, maior competição e novas formas de fazer negócios estão transformando o mercado de vinhos.")}
               </p>
               <p className="mt-2 text-base leading-[1.8] md:text-lg md:leading-relaxed text-zinc-300">
-                <strong className="font-bold text-white">{t("No dia 16 de outubro")}</strong>, {t("vamos discutir os movimentos que podem definir o próximo ciclo do setor e apresentar uma nova ferramenta criada para ajudar profissionais e empresas a transformar")} <strong className="text-[#F1D574]">{t("inteligência, conexões e oportunidades em melhores decisões.")}</strong>
+                <strong className="font-bold text-white">{t("No dia 28 de outubro")}</strong>, {t("vamos discutir os movimentos que podem definir o próximo ciclo do setor e apresentar uma nova ferramenta criada para ajudar profissionais e empresas a transformar")} <strong className="text-[#F1D574]">{t("inteligência, conexões e oportunidades em melhores decisões.")}</strong>
               </p>
             </div>
           </div>
@@ -799,7 +799,7 @@ export default function Registration() {
                   <Calendar className="h-8 w-8 shrink-0 text-[#D1A859]" />
                   <div>
                     <p className="text-[0.65rem] font-bold uppercase tracking-[.2em] text-[#D1A859]">{t("O grande dia está chegando")}</p>
-                     <p className="text-xl font-black uppercase text-white">{t("16 de outubro de 2026")}</p>
+                     <p className="text-xl font-black uppercase text-white">{t("28 de outubro de 2026")}</p>
                      <p className="text-sm font-bold text-[#D1A859]">{t("15h (horário de Brasília)")}</p>
                     <p className="text-xs text-zinc-300">{t("Online e gratuito · acesso enviado por e-mail")}</p>
                   </div>

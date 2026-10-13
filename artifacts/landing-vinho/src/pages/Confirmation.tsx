@@ -86,7 +86,7 @@ export default function Confirmation() {
         <div className="flex w-full max-w-4xl flex-col items-center justify-center gap-5 border-b border-white/10 pb-9 md:flex-row md:gap-16 md:pb-10">
           <div className="flex items-center gap-3">
             <CalendarDays className="w-5 h-5 text-[#D1A859]" strokeWidth={1.5} />
-             <span className="text-sm font-semibold uppercase tracking-[0.08em] md:tracking-[0.1em]">{t("16 de Outubro de 2026")}</span>
+             <span className="text-sm font-semibold uppercase tracking-[0.08em] md:tracking-[0.1em]">{t("28 de Outubro de 2026")}</span>
           </div>
           <div className="hidden md:block w-px h-6 bg-white/10"></div>
           <div className="flex items-center gap-3">
@@ -134,7 +134,7 @@ export default function Confirmation() {
             </div>
              <h4 className="mb-3 text-base font-bold uppercase tracking-wide text-white md:text-sm md:tracking-wider">{t("Reserve a Data")}</h4>
             <p className="text-base leading-relaxed text-zinc-300 md:text-sm md:text-zinc-400">
-               {t("Marque o dia 16 de outubro de 2026 na sua agenda para não perder este momento.")}
+               {t("Marque o dia 28 de outubro de 2026 na sua agenda para não perder este momento.")}
             </p>
           </div>
 
