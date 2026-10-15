@@ -1,0 +1,366 @@
+# IA de Mercado — revisão dos últimos 15 dias
+
+**Relatório de qualidade e prioridades de melhoria · 15 de outubro de 2026**
+
+Janela consultada: **30/09/2026, 15h40min32s, a 15/10/2026, 15h40min32s**, no fuso de Brasília (America/Sao_Paulo). O limite final é exclusivo. Os primeiros registros encontrados são de 01/10 e os últimos de 15/10.
+
+## Resumo executivo
+
+**O principal risco identificado é entregar uma resposta com dados reais, mas de um recorte diferente do que o usuário pediu.** O formato estruturado e um recibo aprovado não garantem que empresa, categoria, preço, período e dimensão tenham sido interpretados corretamente.
+
+A revisão encontrou problemas além do cruzamento de produtor com distribuidor:
+
+- Filtros comerciais e geográficos desaparecem ou incorporam partes da frase como se fossem nomes.
+- Algumas perguntas por empresas recebem rankings de países; pedidos de última importação recebem participação de mercado sem a data solicitada.
+- No Retail, existem respostas incompatíveis com limites de preço explícitos e correções de categoria que não se refletem no resultado.
+- Pesquisas compostas podem ser reduzidas a uma única região; acompanhamentos alteram dimensão e período além da métrica solicitada.
+- Há atrito em confirmações e correções. Parte dos bloqueios protege contra execução incorreta, mas não oferece uma recuperação efetiva.
+- A conciliação dos turnos pagos é consistente. Os pontos financeiros a revisar são a rastreabilidade de ajustes e a classificação dos alertas, não uma conclusão geral de cobrança indevida.
+
+**Prioridade recomendada:** ampliar as regressões com os exemplos reais deste relatório e verificar a execução dos filtros no Retail, junto com a fidelidade do plano à pergunta. Não concentrar a melhoria apenas no texto final da resposta.
+
+## Escopo, cobertura e limites
+
+| Indicador | Resultado |
+|---|---:|
+| Perguntas registradas | 284 |
+| Respostas registradas | 284 |
+| Sessões | 63 |
+| Usuários distintos | 9 |
+| Pares pergunta–resposta com mesmo horário original no banco | 284 |
+| Grupos com pareamento ambíguo ou incompleto | 0 |
+| Turnos pagos persistidos na janela | 141 |
+| Eventos de consumo de créditos da IA de Mercado | 143 |
+| Créditos registrados nesses eventos | 143 |
+| Alertas automáticos pendentes associados ao recorte | 123, em 28 sessões |
+
+Foi feita uma extração somente de leitura do Supabase utilizado pelo aplicativo, com a identidade do projeto e o certificado TLS verificados. A conexão foi configurada como somente leitura. Foram examinados mensagens, planos, recibos, consumos e alertas existentes. Não houve nova consulta à IA de Mercado, reprodução de pesquisas, alteração de carteira ou reembolso.
+
+O pareamento foi conferido no PostgreSQL, preservando a precisão dos horários, sem ordenar perguntas e respostas empatadas por UUID. A janela ficou fixa durante a extração.
+
+**Cobertura da análise:** todos os 284 pares entraram na varredura estrutural e na triagem do conteúdo. Os exemplos e as conclusões apresentados abaixo foram conferidos em seu contexto, com os planos e recibos disponíveis. A revisão semântica foi assistida por modelo, mas suas classificações não foram usadas como um placar automático de acerto: houve saídas parciais e indicações que não se sustentavam ao conferir o original.
+
+**Limites importantes:**
+
+- Não foi recalculado cada número contra uma fotografia histórica das tabelas-fonte. Este relatório não certifica a exatidão de todos os valores, volumes, preços e percentuais.
+- Não se calculou uma taxa geral de acerto. Confirmações, comandos de interface, respostas com dados e recusas não são tentativas equivalentes.
+- O histórico é concentrado em nove usuários. Ele identifica falhas concretas, mas não representa toda a diversidade de uso.
+- A análise é do comportamento registrado, não uma reprodução da versão atualmente publicada. As correções recentes no código podem já endereçar parte dos problemas, mas isso não foi certificado em produção por esta revisão.
+- Os exemplos são pseudonimizados. Q001–Q284 identificam interações apenas dentro deste relatório; não são identificadores de contas ou mensagens do banco.
+
+### Distribuição por base
+
+| Base | Perguntas e respostas pareadas | Sessões | Turnos pagos vinculados |
+|---|---:|---:|---:|
+| Brasil — Importação | 170 | 32 | 44 |
+| Brasil — Retail | 83 | 19 | 81 |
+| Argentina — Exportação | 16 | 4 | 6 |
+| Brasil — Exportação | 11 | 4 | 6 |
+| Brasil — Ideal 360 | 3 | 3 | 3 |
+| Equador — Importação | 1 | 1 | 1 |
+| **Total** | **284** | **63** | **141** |
+
+Brasil Importação e Retail somam **253 das 284 interações, ou 89,1%**. São os primeiros candidatos para investimento em regressões. As três interações do Ideal 360 e a única do Equador não sustentam conclusões amplas sobre a qualidade dessas bases.
+
+A proporção entre turnos pagos e mensagens não é taxa de sucesso: Brasil Importação inclui a etapa gratuita de confirmação e várias mensagens de edição.
+
+## 1. Preservar filtros e reconhecer corretamente os papéis comerciais
+
+**Prioridade: P0 — risco de resposta de outro recorte.**
+
+### Evidências verificadas
+
+**Interfood + Espanha — Q163, Q165 e Q166, em 06/10**
+
+O usuário perguntou “Qual o portfólio da interfood de Espanha?” e reforçou “Distribuidor: interfood”. A confirmação continuou sem o distribuidor. A resposta paga Q166 exibiu um ranking de rótulos com apenas país de origem = ESPANHA. O plano salvo confirma a ausência de Interfood.
+
+Isso demonstra que um filtro explicitamente reforçado pode continuar ausente após a correção, e não apenas que o nome deixou de aparecer na apresentação.
+
+**Undurraga + Wine — Q253, Q255, Q257, Q259 e Q277, em 15/10**
+
+Na confirmação, o produtor apareceu como “UNDURRAGA PELO DISTRIBUIDOR WINE”. Pedir a correção do produtor manteve esse texto. Em outras tentativas, o sistema salvou nomes como “= UNDURRAGA” ou “= WINE” e deixou de apresentar o outro papel que já fazia parte da pesquisa.
+
+**Santa Carolina + Casa Flora — Q279 e Q281, em 15/10**
+
+O produtor foi apresentado como “SANTA CAROLINA IMPORTADOR PELO DISTRIBUIDOR CASA FLORA”. Na reformulação em linhas separadas, esse conteúdo contaminado persistiu e o distribuidor deixou de aparecer como filtro independente.
+
+**Destino tratado como empresa — Q085, Q116 e Q180**
+
+Surgiram filtros como distribuidor = “NO BRASIL”, “PELO BRASIL” e “PARA O BRASIL”. Essas expressões descreviam o mercado de destino, não uma empresa.
+
+### O que melhorar
+
+- Manter produtor, distribuidor, origem, destino e rótulo como campos distintos, vinculados a nomes canônicos do catálogo.
+- Aplicar a correção como alteração de um campo, preservando os demais, o período e a métrica.
+- Não promover fragmentos de frase, operadores de edição ou objetivos comerciais a nomes de empresas.
+- Mostrar a diferença entre o plano anterior e o revisado: “produtor alterado; distribuidor e período mantidos”.
+- Ampliar os testes recentes para Interfood + Espanha, nomes em linhas separadas, “Produtor = …”, “acrescentar”, “excluir” e expressões de destino.
+
+**Situação em relação ao trabalho recente:** o cruzamento AND e as correções de papéis já receberam implementação e regressões na intervenção anterior, inclusive em quatro idiomas adicionais. Os casos acima ampliam o conjunto histórico que precisa ser protegido; não provam, isoladamente, que a nova versão continua falhando.
+
+## 2. Verificar a execução dos filtros no Retail, não apenas o plano
+
+**Prioridade: P0 — dados exibidos incompatíveis com o preço solicitado.**
+
+### Evidências verificadas
+
+**Preço mínimo acima de R$ 300 — Q148, Q149 e Q150, em 05/10 no horário de Brasília**
+
+Foram pedidos rankings a partir de R$ 300, R$ 301 e R$ 305, com garrafas de 750 ml. As três respostas apresentaram o mesmo ranking geral, começando por:
+
+> RESERVADO CYT — preço médio R$ 29,39.
+
+O plano registrava segmento J, vinho fino e tamanho 750 ml, mas não o limite numérico mínimo pedido. O resultado ficou incompatível tanto com o preço explícito quanto com o segmento pretendido. Os três recibos tinham pré e pós-validação aprovadas.
+
+Esse caso exige verificar a passagem do plano para a ferramenta, a aplicação efetiva dos filtros e os resultados retornados. Somente melhorar o reconhecimento da pergunta não basta.
+
+**Correção de categoria ignorada — Q138 e Q139**
+
+O ranking de vinhos finos incluía JURUPINGA DINALLE. O usuário pediu “apenas vinho tranquilo fino, jurupinga não é vinho”. A resposta seguinte repetiu o ranking, incluindo o mesmo item. O plano de execução também não refletiu uma exclusão ou um refinamento suficiente da categoria.
+
+**Acompanhamento perde o recorte — Q151 e Q152**
+
+Depois de um ranking de vinhos finos tranquilos nacionais entre R$ 75 e R$ 99,99, a pergunta “quais os itens?” recebeu um ranking geral de marcas com preços fora da faixa. O plano não manteve a nacionalidade nem os limites numéricos anteriores.
+
+### O que melhorar
+
+- Preservar limites numéricos exatos; não substituir R$ 301 ou R$ 305 pelo mesmo segmento amplo.
+- Conferir se cada filtro registrado chega ao executor e à consulta efetiva, incluindo tamanho, categoria e origem.
+- Verificar as chaves de cache por recorte, sem concluir antecipadamente que o cache foi a causa.
+- Validar, quando a métrica apresentada permitir, a compatibilidade do resultado com os limites pedidos.
+- Separar claramente vinho tranquilo, espumante, vinho fino, vinho de mesa e outras bebidas.
+- Usar os casos de preço e categoria como regressões de ponta a ponta do Retail.
+
+**Cuidado com falsos positivos:** em Q140–Q143, o usuário citava “segmento C” junto com faixas numéricas pertencentes a outros segmentos. Priorizar a faixa numérica explícita, como ocorreu nas respostas, não foi classificado aqui como falha. O ideal é explicar a divergência entre a letra e a faixa, sem ignorar o intervalo.
+
+## 3. Não substituir a dimensão ou a base pedida por outra disponível
+
+**Prioridade: P0 — resposta estruturada, mas para outra pergunta.**
+
+| Caso | Pedido | Resposta registrada |
+|---|---|---|
+| Q007 — Brasil Exportação | Distribuidores do Paraguai | Ranking geral de países de destino, sem filtro de Paraguai |
+| Q041 — Argentina Exportação | “E de distribuidores?” | Repetição do ranking de exportadores |
+| Q127 — Brasil Importação | Principais exportadores | Ranking de países de origem |
+| Q192 — Brasil Importação | Maiores importadoras de vinho português nos últimos 18 meses | Ranking de rótulos |
+| Q200 — Brasil Importação | Quotas de sell-out de vinho português por segmento | Ranking de países por participação no valor FOB |
+| Q214 — Brasil Importação | Última importação de Bico Amarelo em 2026 | Participação do rótulo de 100%, sem informar a data da última importação |
+
+Todos os exemplos dessa tabela têm turno pago vinculado. Isso não torna a cobrança contrária à regra atual: houve entrega de dados. O problema demonstrado é de aderência ao pedido.
+
+### O que melhorar
+
+- Tratar “quem”, “onde”, “quando” e “quanto” como ações distintas antes de consultar.
+- Validar que a dimensão executada corresponde à dimensão pedida, e não apenas à última dimensão usada na sessão.
+- Se a base não possui distribuidores, sell-out ou determinado detalhamento, explicar a limitação antes da consulta e oferecer uma alternativa identificada como alternativa.
+- Não apresentar importação FOB como se respondesse a sell-out no varejo.
+- Para “última importação”, responder mês/ano disponível e explicar o nível de detalhe da fonte; um ranking de share não responde à pergunta temporal.
+
+## 4. Preservar perguntas compostas, períodos e alterações de métrica
+
+**Prioridade: P1 — análises incompletas ou continuidade incorreta.**
+
+**Cinco regiões viraram uma — Q094 e Q095**
+
+O pedido listava Rueda, Rioja, Ribera del Duero, Navarra e Toro. Tanto a confirmação quanto a execução paga ficaram limitadas a RIBERA DEL DUERO. Não houve uma explicação de que as outras quatro regiões haviam sido excluídas.
+
+A confirmação de um plano reduzido não elimina a necessidade de evidenciar o que ficou de fora do pedido original.
+
+**Categoria e período ausentes do plano — Q037**
+
+O pedido de destinos das exportações brasileiras especificava espumantes e últimos 12 meses. O plano executado manteve apenas a dimensão país de destino, sem filtro de espumantes ou uma janela de 12 meses materializada.
+
+**Troca de métrica alterou a pesquisa inteira — Q192 e Q193**
+
+Depois da pesquisa de últimos 18 meses, “agora o mesmo, mas por quantidade e não por valor” gerou uma confirmação por descricao_ncm, com valor e volume e “período selecionado”, em vez de preservar o recorte de 18 meses e alterar apenas a métrica. A tentativa seguinte foi bloqueada sem cobrança.
+
+**Limite instável — Q244 e Q245**
+
+Um pedido de Top 50 foi inicialmente apresentado como Top 15; a repetição seguinte passou a Top 50.
+
+### O que melhorar
+
+- Decompor a pergunta em blocos verificáveis, mantendo a lista completa de regiões, métricas e comparações.
+- Para listas de regiões, distinguir comparação por região de união das regiões; não escolher apenas a primeira região reconhecida.
+- Aplicar acompanhamentos como uma alteração mínima: trocar valor por volume não deve trocar a dimensão ou a janela temporal.
+- Mostrar datas inicial e final efetivas, meses incluídos e indicação de ano parcial.
+- Em análises anuais derivadas de períodos móveis, explicitar os meses de cada ano. Três anos civis citados podem compor uma janela de 24 meses; isso, por si só, não é erro.
+- No Retail, respeitar a limitação da base-mãe consolidada de 24 meses: não aparentar atendimento de “últimos 12 meses” se não existe detalhe mensal suficiente para esse recorte.
+
+## 5. Normalizar nomes, domínios e formas de escrita sem mudar a entidade
+
+**Prioridade: P1 — pesquisas equivalentes produzem resultados diferentes.**
+
+**Domínio virou geografia — Q263 e Q265**
+
+A pergunta por WINE.COM.BR produziu distribuidor = “Wine.com” e país de origem = BRASIL. O sufixo do nome comercial passou a interferir no recorte geográfico.
+
+**Nome entre aspas e sem aspas — Q267–Q270**
+
+O produtor “Undurraga”, com aspas, resultou em ausência de registros. Na mesma sessão, a pergunta sem aspas retornou rótulos do produtor pouco depois. Isso é forte evidência de sensibilidade indevida à forma de escrita; a causa técnica exata não foi reproduzida nesta auditoria.
+
+**País duplicado no mesmo ranking — Q046**
+
+A resposta mostrou PARAGUAY e Paraguay como destinos separados. É um problema observável de normalização/apresentação da entidade, além do filtro de tipo incorreto desse caso.
+
+### O que melhorar
+
+- Tratar aspas de delimitação e operadores “=” como sintaxe de entrada, não como parte do nome.
+- Preservar domínios comerciais inteiros antes de procurar países ou separar frases por pontuação.
+- Canonicalizar caixa, acentuação e aliases de países antes de agrupar.
+- Reagregar os dados sobre a chave canônica; não somar ou tirar média simples de preços médios de grupos duplicados.
+- Pedir confirmação apenas quando houver mais de um candidato real plausível, não por variações triviais de escrita.
+
+## 6. Reduzir bloqueios e oferecer correções úteis
+
+**Prioridade: P1 — atrito sem recuperação clara.**
+
+A contagem por marcadores literais das respostas encontrou:
+
+| Comportamento | Ocorrências | Turnos pagos vinculados a essas respostas |
+|---|---:|---:|
+| Confirmações e convites para confirmar | 86 | 0 |
+| Respostas de controle: alterar ou cancelar | 14 | 0 |
+| Bloqueio “A execução não corresponde ao recorte validado” | 9 | 0 |
+| Aviso explícito de inconsistência técnica | 2 | 0 |
+| Mensagem “Essa busca mistura o nome procurado…” | 8 | 0 |
+
+Essas contagens não são categorias exaustivas de toda a conversa nem prova de erro em todas as ocorrências. Confirmação e bloqueio podem ser necessários. O problema é não conseguir completar a pesquisa após a correção.
+
+**Exemplos:**
+
+- Q178 e Q219 registram inconsistência técnica após acrescentar “apenas vinhos” a pesquisas de França e Espanha.
+- Q096, Q104 e Q115 exibem o código interno country_region_conflict em vez de uma pergunta de esclarecimento compreensível.
+- Na sessão do cruzamento Undurraga + Wine, houve várias edições e cancelamentos sem resolver o pedido.
+- Q184 pede que o usuário reformule com período e recorte, embora exista contexto anterior na mesma sessão.
+
+### O que melhorar
+
+- Explicar qual campo está em conflito e propor a correção concreta, preservando o restante.
+- Diferenciar falha técnica, ausência real de registros, dimensão indisponível e intenção ambígua.
+- Não expor códigos internos como mensagem final.
+- Diante de correções repetidas, mostrar o plano em campos editáveis ou fazer uma pergunta única e específica.
+- Preservar as proteções que já impediram cobrança nos bloqueios observados.
+
+## 7. Separar qualidade, cobrança e rastreabilidade financeira
+
+**Prioridade: P1 — auditoria precisa, sem alterar a regra de cobrança.**
+
+### O que foi conciliado
+
+Os **141 turnos pagos** têm:
+
+- exatamente um evento de consumo vinculado por turn_id, de um crédito;
+- perguntas e respostas apontadas pelos identificadores persistidos;
+- mensagens vinculadas ao respectivo turno;
+- conteúdo da resposta igual ao salvo no turno pago;
+- hash da resposta compatível com seu conteúdo;
+- hash do plano consistente entre turno e recibo;
+- vínculo correto com o identificador do registro de consumo.
+
+**Não foi encontrado débito duplicado para o mesmo turn_id nesse conjunto.** Isso não certifica, por si só, que duas pesquisas com identificadores diferentes não representaram uma repetição indesejada pelo usuário.
+
+### O que precisa de esclarecimento
+
+**Dois consumos sem turn_id, mas com sessão**
+
+Há dois eventos de um crédito em 05/10, associados às sessões pseudônimas S027 e S028. Eles podem representar ajustes retroativos autorizados ou uma lacuna de rastreabilidade. Os campos consultados não registram o motivo nem permitem vinculá-los com segurança a uma resposta específica.
+
+**Três respostas com dados sem turno pago vinculado**
+
+Q009, Q097 e Q105 exibem dados, mas não têm turno pago associado à mensagem. Duas dessas sessões são justamente as que receberam os consumos sem turn_id. Por isso, não se concluiu que as três respostas ficaram sem cobrança e não se estimou débito por proximidade de horário.
+
+**Três recibos pagos com validação negativa**
+
+Q200 e Q214 têm pré e pós-validação negativas; Q221 tem pós-validação negativa. Todos registram a política data_returned e entrega de dados.
+
+Isso **não prova cobrança indevida**. Em Q221, a resposta contém dados e também um bloco sem registros: a presença da expressão “NÃO ENCONTRADO” dentro de uma resposta mista não a transforma em resposta integralmente sem dados.
+
+**Política não registrada em parte do histórico**
+
+72 turnos pagos registram explicitamente data_returned; 69 não têm esse campo. A ausência histórica do campo não prova uma política diferente nem um erro de cobrança.
+
+### O que melhorar
+
+- Nos ajustes retroativos, registrar resposta ou turno de referência, motivo e origem administrativa do ajuste.
+- Separar o estado “dados entregues e cobrados” do estado “resposta semanticamente aprovada”.
+- Não usar pre_ok/post_ok como substituto automático da regra financeira atual.
+- Fortalecer a verificação da pergunta e do plano antes da consulta, para evitar entregar dados de outro recorte. Se os dados já foram entregues, manter a regra definida e encaminhar a qualidade ao duplo check.
+- Continuar tratando respostas integralmente sem dados, confirmações e falhas técnicas como gratuitas.
+
+**Nenhum saldo foi alterado nesta revisão. Não há recomendação de estorno ou débito automático com base apenas nesses sinais.**
+
+## 8. Transformar alertas em uma fila de revisão confiável
+
+**Prioridade: P1 — distinguir alerta, erro confirmado e cobrança irregular.**
+
+Foram encontrados **123 alertas automáticos pendentes**, em 28 das 63 sessões:
+
+| Código registrado | Alertas |
+|---|---:|
+| explicit_entity_absent | 61 |
+| specific_query_became_general | 25 |
+| explicit_year_ignored | 15 |
+| incomplete_years_or_dimensions | 8 |
+| geographic_mismatch | 6 |
+| charge_without_approved_receipt | 5 |
+| missing_required_blocks | 2 |
+| duplicate_blocks | 1 |
+| **Total** | **123** |
+
+**São alertas, não 123 erros confirmados.** Uma interação pode receber mais de um alerta, e alguns códigos dependem de contexto, plano e política de cobrança.
+
+### O que melhorar
+
+- Usar estados separados: suspeita, confirmado, falso positivo, corrigido no código e verificado após implantação.
+- Revisar primeiro respostas pagas com divergência explícita de entidade, dimensão, preço ou período.
+- Ajustar a interpretação de charge_without_approved_receipt: na política atual, recibo com validação negativa não é prova suficiente de irregularidade financeira.
+- Avaliar ausência de entidade e ano também no plano, não apenas pela repetição literal na resposta.
+- Exigir um exemplo verificável para confirmar uma falha.
+- Ao usar análise assistida por modelo, conferir cobertura por identificador e rejeitar contagens derivadas de uma saída parcial.
+
+## O que já funciona e deve ser preservado
+
+- Os 284 pares históricos foram reconstruídos sem lacunas de pareamento no recorte.
+- A cadeia de persistência e débito dos 141 turnos pagos conciliou nos testes de integridade realizados.
+- As confirmações, os comandos de cancelar/alterar e os bloqueios identificados acima não têm turno pago vinculado.
+- Há exemplos de continuidade correta: Portugal → Alentejo → rótulos em Q088–Q091 e produtor Undurraga → distribuidores em Q269–Q272.
+- Os rankings já explicitam se a participação é de faturamento FOB ou volume C9L e identificam o denominador.
+
+Esses pontos positivos não justificam ignorar falhas semânticas. O caso Interfood demonstra que um plano pode ser executado e persistido corretamente, mas já ter perdido um filtro da pergunta.
+
+## Ordem recomendada para as melhorias
+
+| Ordem | Frente | Evidências principais | Critério de conclusão |
+|---|---|---|---|
+| 1 — P0 | Filtros Retail na execução | Q139, Q148–Q152 | Limites e categorias permanecem no plano, chegam à consulta e são compatíveis com os resultados; correções refinam o recorte |
+| 2 — P0 | Fidelidade de papéis, empresas e destino | Q163–Q166, Q253–Q281 | Nenhum papel desaparece ao corrigir outro; domínios e frases de destino não viram filtros indevidos |
+| 3 — P0 | Dimensão e capacidade da base | Q007, Q041, Q127, Q192, Q200, Q214 | A resposta atende quem/onde/quando/quanto; limitações são explicadas antes de uma consulta substituta |
+| 4 — P1 | Perguntas compostas e continuidade | Q094–Q095, Q037, Q193, Q244 | Todas as regiões e blocos são preservados; trocar métrica não troca período ou dimensão |
+| 5 — P1 | Recuperação de erros e nomes canônicos | Q178, Q219, Q263–Q270 | Mensagem específica e recuperável; nomes equivalentes e aspas não alteram indevidamente a pesquisa |
+| 6 — P1 | Auditoria e ajustes rastreáveis | Q009, Q097, Q105, Q200, Q214, Q221 | Ajuste tem referência e motivo; aprovação semântica e cobrança são avaliadas separadamente |
+| 7 — P2 | Padronização de entidades e linguagem | Q046 e Q001 | Países equivalentes não ficam em grupos separados; textos explicativos não misturam idiomas na mesma resposta |
+
+### Indicadores para acompanhar após as correções
+
+- Taxa de preservação dos filtros explícitos entre pergunta, confirmação e execução.
+- Taxa de correções que alteram apenas o campo solicitado.
+- Respostas pagas com divergência de preço, categoria, dimensão ou período confirmada na revisão.
+- Bloqueios técnicos por pesquisa confirmada, com motivo de falha discriminado.
+- Pesquisas abandonadas após sucessivas correções, sem presumir abandono apenas pela falta de uma mensagem seguinte.
+- Cobertura de turnos e ajustes com vínculo exato ao consumo.
+- Proporção de alertas automáticos confirmados e falsos positivos após revisão.
+
+Os denominadores devem ser definidos por tipo de interação e base. Não comparar o número bruto de confirmações de Brasil Importação com a quantidade de respostas diretas do Retail como se fossem a mesma jornada.
+
+## Conclusão
+
+**A primeira melhoria deve ser garantir que o dado entregue pertença à pesquisa solicitada.** Há evidências concretas de respostas bem formatadas e recibos aprovados sobre dimensões ou faixas de preço diferentes das pedidas.
+
+A rastreabilidade dos turnos pagos é um ponto positivo. O próximo avanço é ligar essa integridade financeira à fidelidade semântica do plano e à aplicação efetiva dos filtros, sem modificar a política de cobrar pelos dados entregues.
+
+### Fontes e proteção dos dados
+
+Fontes: registros existentes de market_ai_messages, market_ai_sessions, market_ai_paid_turns, ai_credit_usage_log e market_ai_audit_findings do Supabase do aplicativo, limitados à janela informada. Os planos e recibos pertencem ao histórico registrado; não foram gerados novamente.
+
+O relatório não contém nomes de usuários, e-mails, telefones, credenciais, endereços privados ou identificadores originais de contas e sessões. Nomes comerciais citados fazem parte dos exemplos necessários para entender os problemas. A extração privada não foi incorporada ao documento.
