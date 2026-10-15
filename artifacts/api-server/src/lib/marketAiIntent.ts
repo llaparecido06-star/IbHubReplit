@@ -1,6 +1,7 @@
 import { BASE_PROFILE } from "./marketAiBaseInfo.js";
 import { FILTERED_RPC_DIMENSIONS, FILTERED_RPC_MONTH_TABLES, getTradePriceInfo } from "./marketAiRouter.js";
 import { inferImporterPortuguesePortfolio, isSimilarOptionsRequest } from "./marketAiImporterPortfolio.js";
+import { extractBrasilImportsCommercialActors, isBrasilImportsCommercialActorCorrection } from "./marketAiCommercialActors.js";
 
 export interface MarketIntentFilter {
   dim: string;
@@ -553,6 +554,14 @@ function extractExplicitReceiptEntities(
       }
     }
   }
+  // Replace greedy role captures with bounded commercial clauses. This also
+  // keeps interior periods in company names such as wine.com.br.
+  for (const actor of extractBrasilImportsCommercialActors(question)) {
+    for (let index = entities.length - 1; index >= 0; index--) {
+      if (entities[index].dim === actor.dim) entities.splice(index, 1);
+    }
+    entities.push({ dim: actor.dim, val: normalizeReceiptEntity(actor.val) });
+  }
   const normalizedQuestion = normalizeReceiptEntity(question);
   const brasilIsExplicitOrigin = /\b(?:origem|procedencia)\s+(?:do|de\s+)?brasil\b|\b(?:vinhos?|produtos?)\s+(?:do|de)\s+brasil\b|\bproduzid[oa]s?\s+(?:no|em)\s+brasil\b|\b(?:vinhos?|produtos?|rotulos?|marcas?|produtores?)\s+brasileir[oa]s?\b/i
     .test(normalizedQuestion);
@@ -802,6 +811,28 @@ export function captureBrasilImportsExplicitIntentConstraints(
     }
   }
   const protectedFilterDimensions = new Set(protectedFilters.keys());
+  // Editing one commercial role must not silently clear the other one.
+  // A role being ranked is intentionally not retained as a circular filter.
+  if (
+    previous
+    && extractBrasilImportsCommercialActors(question).length
+    && !inferredExplicitNewScope(question)
+    && !inferredClearFilters(question)
+  ) {
+    const rankedDimension = relationship?.dimension
+      ?? (isBrasilImportsCommercialActorCorrection(question) ? previous.dimension : currentTurnIntent.dimension);
+    for (const filter of previous.filters) {
+      if (
+        ["produtor", "distribuidor"].includes(filter.dim)
+        && filter.dim !== rankedDimension
+        && !protectedFilters.has(filter.dim)
+        && !explicitOrFilters.some(entity => entity.dim === filter.dim)
+      ) {
+        protectedFilters.set(filter.dim, filter);
+        protectedFilterDimensions.add(filter.dim);
+      }
+    }
+  }
   if (
     explicitlyAsksChampagneCategory
     && !explicitlyAsksChampagneRegion
@@ -3222,6 +3253,52 @@ export function mergeMarketQueryIntentWithPrevious(
   const explicitProducerRoleCorrection = tableName === "market_brasil_imports"
     ? inferBrasilImportsExplicitProducerRoleCorrection(previous, question)
     : null;
+  const commercialActors = tableName === "market_brasil_imports"
+    ? extractBrasilImportsCommercialActors(question)
+    : [];
+  const commercialCorrection = isBrasilImportsCommercialActorCorrection(question);
+  const commercialConstraints = commercialActors.length
+    ? captureBrasilImportsExplicitIntentConstraints(question, raw, previous)
+    : null;
+  const commercialActorFollowUp: RawMarketQueryIntent | null = commercialActors.length > 0
+    && previous.filters.some(filter => ["produtor", "distribuidor"].includes(filter.dim))
+    && !inferredClearFilters(question)
+    && !inferredExplicitNewScope(question)
+    && (
+      /\b(?:r[oó]tulos?|vinhos?|portf[oó]lio)\b/i.test(question)
+      || commercialCorrection
+    )
+    ? {
+      ...raw,
+      action: "ranking" as const,
+      dimension: /\br[oó]tulos?\b/i.test(question) ? "rotulo" : previous.dimension,
+      dimensions: /\br[oó]tulos?\b/i.test(question) ? ["rotulo"] : previousDimensions(previous),
+      filters: [
+        ...(raw.filters ?? []).filter(filter =>
+          !["produtor", "distribuidor", "importador"].includes(filter.dim)
+          && (!commercialCorrection || commercialConstraints?.filters.some(explicit => explicit.dim === filter.dim))
+        ),
+        ...commercialActors,
+      ],
+      rank_by: commercialConstraints?.rank_by ?? previous.rank_by,
+      rank_metrics: commercialConstraints?.rank_metrics ?? previous.rank_metrics,
+      metric: commercialConstraints?.metric ?? previous.metric,
+      ano: commercialConstraints?.ano ?? previous.ano,
+      ano_inicio: commercialConstraints?.ano_inicio ?? previous.ano_inicio,
+      ano_fim: commercialConstraints?.ano_fim ?? previous.ano_fim,
+      mes: commercialConstraints?.mes
+        ?? (commercialConstraints?.ano !== undefined || commercialConstraints?.ano_inicio !== undefined ? null : previous.mes),
+      mes_fim: commercialConstraints?.mes_fim
+        ?? (commercialConstraints?.ano !== undefined || commercialConstraints?.ano_inicio !== undefined ? null : previous.mes_fim),
+      rolling_months: commercialConstraints?.rolling_months ?? previous.rolling_months,
+      top_n: commercialConstraints?.top_n ?? previous.top_n,
+      follow_up: true,
+      clear_filters: false,
+      clear_period: commercialConstraints?.ano !== undefined || commercialConstraints?.ano_inicio !== undefined,
+      remove_filter_dimensions: (raw.remove_filter_dimensions ?? [])
+        .filter(dim => !["produtor", "distribuidor", "importador"].includes(dim)),
+    }
+    : null;
   const explicitFilterRemoval = inferExplicitFilterRemovalFollowUp(previous, question, tableName);
   const filterOnlyFollowUp = inferFilterOnlyRankingFollowUp(raw, previous, question, tableName);
   const sparklingCategoryFollowUp = inferBrasilImportsSparklingCategoryFollowUp(
@@ -3263,6 +3340,7 @@ export function mergeMarketQueryIntentWithPrevious(
     : null;
   const effectiveRaw = explicitProducerRoleCorrection
     ?? explicitFilterRemoval
+    ?? commercialActorFollowUp
     ?? sameScopeDimensionFollowUp
     ?? dimensionOnlyFollowUp
     ?? listExpansionFollowUp
@@ -3277,6 +3355,7 @@ export function mergeMarketQueryIntentWithPrevious(
   if (effectiveRaw.action !== "ranking" || (!pendingRevision && inferredExplicitNewScope(question))) return effectiveRaw;
   if (
     !producerLabelsFollowUp
+    && !commercialActorFollowUp
     && !sparklingCategoryFollowUp
     && !effectiveRaw.single_value
     && !pendingRevision
@@ -4330,6 +4409,12 @@ function extractBrasilImportsRelationshipSubject(
   question: string,
   target: BrasilImportsRelationshipDimension,
 ): { dim: "produtor" | "rotulo" | "distribuidor"; val: string } | null {
+  const actors = extractBrasilImportsCommercialActors(question);
+  const actor = actors.find(candidate =>
+    candidate.dim !== target && (target !== "distribuidor" || candidate.dim === "produtor")
+  );
+  // "marca" still means a consumer label when asking who distributes it.
+  if (actor && target !== "distribuidor") return { ...actor, val: actor.val.toLocaleUpperCase("pt-BR") };
   type RelationshipSubject = { dim: "produtor" | "rotulo" | "distribuidor"; pattern: RegExp };
   const producerPatterns: RelationshipSubject[] = [
     {
@@ -4400,6 +4485,25 @@ export function inferBrasilImportsEntityRelationshipIntent(
   question: string,
   previous: ValidatedRankingIntent | null = null,
 ): RawMarketQueryIntent | null {
+  const commercialActors = extractBrasilImportsCommercialActors(question);
+  if (commercialActors.length === 2 && /\b(?:r[oó]tulos?|vinhos?|portf[oó]lio)\b/i.test(question)) {
+    const year = question.match(/\b(?:em|no|na)\s+(20\d{2})\b/i)?.[1];
+    return {
+      action: "ranking",
+      dimension: "rotulo",
+      dimensions: ["rotulo"],
+      filters: commercialActors,
+      rank_by: /\b(?:volume|c9l|cx9l)\b/i.test(question) ? "volume" : previous?.rank_by ?? "value",
+      ano: year ? Number(year) : previous?.ano ?? null,
+      top_n: 15,
+      confidence: 1,
+      ambiguities: [],
+      unsupported_filters: [],
+      follow_up: Boolean(previous),
+      clear_filters: false,
+      clear_period: false,
+    };
+  }
   const normalized = question.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const importerCountryMatch = normalized.match(
     /\b(?:importadores?|distribuidores?)\s+(?:de|do|da|dos|das)\s+([a-z][a-z.\s-]*?)(?=\s+(?:em|entre|nos?)\s+(?:os\s+)?(?:anos?\s+)?20\d{2}\b|[?.!,;:]|$)/,

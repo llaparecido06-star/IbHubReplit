@@ -60,3 +60,9 @@ pedem `VCT Brasil`; preservar o texto literal produz recorte vazio.
 **How to apply:** retire o sufixo de país apenas quando o restante corresponder
 exatamente a uma única entidade da mesma dimensão; o recibo deve reconhecer essa
 canonicalização sem aceitar trocas aproximadas de empresa.
+
+Nomes comerciais escritos como domínio devem ser tratados como uma identidade inteira; pontos internos não são fim de frase. Um domínio pode resolver para uma marca curta apenas quando houver uma correspondência exata e única no catálogo do mesmo papel comercial, priorizando o domínio completo quando ele existir.
+
+**Why:** O usuário relatou que `wine.com.br` não era reconhecido como distribuidor ao cruzá-lo com um produtor. Cortar no primeiro ponto ou restaurar o texto bruto depois da canonicalização quebra o recorte.
+
+**How to apply:** Preservar a identidade entre pergunta, filtros canônicos e recibos. Não criar exceções hardcoded por empresa, não promover prefixos ambíguos e não escolher uma empresa parecida por aproximação de domínio.

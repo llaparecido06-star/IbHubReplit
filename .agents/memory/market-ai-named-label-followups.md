@@ -16,3 +16,9 @@ Quando a pergunta lista quatro rótulos e pede um ranking **deles**, compare som
 **Why:** Uma conversa com quatro nomes retornou rótulos inteiramente diferentes, tratou o destino Brasil como origem incompatível com Bordeaux e perdeu uma seleção explícita de três anos. A transparência sobre cobertura e limites evita respostas erradas cobradas como pesquisas válidas.
 
 **How to apply:** Antes de executar comparações nomeadas, prove que os filtros contêm cada nome e que as porcentagens compartilham o mesmo recorte. Trate país de destino separadamente do de origem, preserve todos os anos pedidos e esclareça gratuitamente limites que impedem entregar a quantidade solicitada.
+
+Distribuidor e produtor são papéis distintos e devem formar uma interseção ao listar rótulos. Corrigir uma das empresas não autoriza remover a outra nem alterar período, categoria ou métrica. Só uma remoção ou reinício explícito elimina o recorte anterior.
+
+**Why:** O usuário relatou que perguntas com duas empresas não eram entendidas e que tentativas de corrigir a pesquisa alternavam qual filtro era descartado.
+
+**How to apply:** Validar separadamente os dois papéis desde a interpretação até a confirmação e execução. Nas correções, usar o recorte validado, não dimensões ou períodos novos sugeridos pelo modelo. Ausência de resultados na interseção não autoriza ampliar silenciosamente a pesquisa para o portfólio de apenas uma empresa.

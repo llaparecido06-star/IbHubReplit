@@ -1,0 +1,186 @@
+import { describe, expect, it } from "vitest";
+import { extractBrasilImportsCommercialActors } from "../lib/marketAiCommercialActors.js";
+import {
+  buildValidatedToolArgs,
+  captureBrasilImportsExplicitIntentConstraints,
+  enforceBrasilImportsExplicitIntentConstraints,
+  inferBrasilImportsEntityRelationshipIntent,
+  mergeMarketQueryIntentWithPrevious,
+  revisePendingMarketIntent,
+  validateMarketQueryIntent,
+  type RawMarketQueryIntent,
+  type ValidatedRankingIntent,
+} from "../lib/marketAiIntent.js";
+import {
+  applyBrasilImportsEntityCatalog,
+  applyConfirmedBrasilImportsQuestionMatches,
+  resolveBrasilImportsQuestionAgainstCatalog,
+  resolveBrasilImportsEntityFilter,
+  type BrasilImportsEntityCatalogTerm,
+} from "../lib/marketAiEntityCatalog.js";
+
+const TABLE = "market_brasil_imports";
+const terms: BrasilImportsEntityCatalogTerm[] = [
+  { dimension: "distribuidor", display_value: "CASA FLORA", normalized_value: "casa flora" },
+  { dimension: "distribuidor", display_value: "WINE", normalized_value: "wine" },
+  { dimension: "produtor", display_value: "SANTA CAROLINA", normalized_value: "santa carolina" },
+  { dimension: "produtor", display_value: "UNDURRAGA", normalized_value: "undurraga" },
+];
+
+function ready(raw: RawMarketQueryIntent): ValidatedRankingIntent {
+  const result = validateMarketQueryIntent(raw, TABLE);
+  if (result.status !== "ready") throw new Error(JSON.stringify(result));
+  return result.intent;
+}
+
+function prior(): ValidatedRankingIntent {
+  return ready({
+    action: "ranking", dimension: "rotulo", confidence: 1,
+    filters: [
+      { dim: "distribuidor", val: "CASA FLORA" },
+      { dim: "produtor", val: "SANTA CAROLINA" },
+      { dim: "pais_origem", val: "CHILE" },
+      { dim: "descricao_ncm", val: "VINHOS" },
+    ],
+    ano: 2025, mes: 9, mes_fim: 12, rank_by: "volume", top_n: 15,
+  });
+}
+
+/** Mirrors interpretation, merge, canonicalization and constraint enforcement. */
+function plan(question: string, previous: ValidatedRankingIntent | null = null, raw?: RawMarketQueryIntent) {
+  const interpreted = raw ?? inferBrasilImportsEntityRelationshipIntent(question, previous);
+  if (!interpreted) throw new Error("Relationship not recognized");
+  const constraints = captureBrasilImportsExplicitIntentConstraints(question, interpreted, previous);
+  const matched = applyConfirmedBrasilImportsQuestionMatches(
+    interpreted, resolveBrasilImportsQuestionAgainstCatalog(question, terms),
+  );
+  const merged = applyBrasilImportsEntityCatalog(
+    mergeMarketQueryIntentWithPrevious(matched, previous, question, TABLE), terms,
+  );
+  return ready(enforceBrasilImportsExplicitIntentConstraints(merged, {
+    ...constraints,
+    filters: applyBrasilImportsEntityCatalog({ filters: constraints.filters }, terms).filters ?? [],
+  }).intent);
+}
+
+describe("Brasil Importação: producer AND distributor", () => {
+  it.each([
+    "Quais rótulos que a Casa Flora importa de Santa Carolina?",
+    "Quais são os rótulos da Santa Carolina que a Casa Flora importa?",
+    "Quais rótulos do produtor Santa Carolina são importados pelo distribuidor Casa Flora?",
+    "Quais os rótulos de Santa Carolina importados pela Casa Flora?",
+    "Quais rótulos? Produtor: Santa Carolina; distribuidor: Casa Flora",
+  ])("preserves both actors in %s", question => {
+    const intent = plan(question);
+    expect(intent.dimension).toBe("rotulo");
+    expect(intent.filters).toEqual(expect.arrayContaining([
+      { dim: "distribuidor", val: "CASA FLORA" },
+      { dim: "produtor", val: "SANTA CAROLINA" },
+    ]));
+    expect(intent.filters).toHaveLength(2);
+    const args = buildValidatedToolArgs(intent, TABLE);
+    expect(JSON.stringify(args)).toContain("CASA FLORA");
+    expect(JSON.stringify(args)).toContain("SANTA CAROLINA");
+  });
+
+  it.each([
+    "Quais os rótulos da Undurraga que a wine.com.br importa?",
+    "Quais rótulos que a wine.com.br importa da Undurraga?",
+    "Quais rótulos do produtor Undurraga são importados pelo distribuidor wine.com.br?",
+    "Quais rótulos da Undurraga importados pela WINE.COM.BR?",
+    "Quais rótulos da Undurraga a wine.com.br importa?",
+  ])("keeps domain punctuation and resolves the catalog entity: %s", question => {
+    expect(extractBrasilImportsCommercialActors(question)).toContainEqual({
+      dim: "distribuidor", val: expect.stringMatching(/^wine\.com\.br$/i),
+    });
+    expect(plan(question).filters).toEqual(expect.arrayContaining([
+      { dim: "produtor", val: "UNDURRAGA" },
+      { dim: "distribuidor", val: "WINE" },
+    ]));
+  });
+
+  it.each([
+    ["Corrija o distribuidor para wine.com.br", "distribuidor", "WINE", "produtor", "SANTA CAROLINA"],
+    ["O distribuidor é wine.com.br", "distribuidor", "WINE", "produtor", "SANTA CAROLINA"],
+    ["Não, o produtor é Undurraga", "produtor", "UNDURRAGA", "distribuidor", "CASA FLORA"],
+  ])("changes only the named role: %s", (question, changed, value, kept, oldValue) => {
+    const previous = prior();
+    // Deliberately broken interpreter fragment: drops the opposite role,
+    // changes the year/metric and tries to remove all existing filters.
+    const fragment: RawMarketQueryIntent = {
+      action: "ranking", dimension: "distribuidor", confidence: 1,
+      filters: [{ dim: changed, val: value }], clear_filters: true,
+      remove_filter_dimensions: ["produtor", "distribuidor"], ano: 2024, rank_by: "value",
+    };
+    const revised = revisePendingMarketIntent(fragment, previous, question, TABLE);
+    const final = plan(question, previous, revised);
+    for (const intent of [final, plan(question, previous, fragment)]) {
+      expect(intent.filters).toEqual(expect.arrayContaining([
+        { dim: changed, val: value }, { dim: kept, val: oldValue },
+        { dim: "pais_origem", val: "CHILE" }, { dim: "descricao_ncm", val: "VINHOS" },
+      ]));
+      expect(intent).toMatchObject({
+        dimension: "rotulo", ano: 2025, mes: 9, mes_fim: 12, rank_by: "volume",
+      });
+    }
+  });
+
+  it("keeps the crossing on subsequent metric and period follow-ups", () => {
+    const first = plan("Quais rótulos da Undurraga que a wine.com.br importa?", prior());
+    const second = ready(mergeMarketQueryIntentWithPrevious({
+      action: "ranking", dimension: "rotulo", confidence: 1,
+      filters: [], clear_filters: true, rank_by: "value",
+    }, first, "E por valor?", TABLE));
+    const third = ready(mergeMarketQueryIntentWithPrevious({
+      action: "ranking", dimension: "rotulo", confidence: 1, filters: [], ano: 2026,
+    }, second, "E em 2026?", TABLE));
+    for (const intent of [first, second, third]) {
+      expect(intent.filters).toEqual(expect.arrayContaining([
+        { dim: "produtor", val: "UNDURRAGA" }, { dim: "distribuidor", val: "WINE" },
+      ]));
+    }
+    expect(third.ano).toBe(2026);
+  });
+
+  it("replaces the year without carrying old months into the new period", () => {
+    const intent = plan(
+      "Quais rótulos do produtor Undurraga são importados pelo distribuidor wine.com.br em 2026?",
+      prior(),
+    );
+    expect(intent.ano).toBe(2026);
+    expect(intent.mes ?? null).toBeNull();
+    expect(intent.mes_fim ?? null).toBeNull();
+    expect(intent.filters).toEqual(expect.arrayContaining([
+      { dim: "produtor", val: "UNDURRAGA" }, { dim: "distribuidor", val: "WINE" },
+    ]));
+  });
+
+  it("does not resurrect the opposite role after explicit removal/reset", () => {
+    const previous = prior();
+    const removed = mergeMarketQueryIntentWithPrevious({
+      action: "ranking", dimension: "rotulo", confidence: 1,
+    }, previous, "Remova o filtro de distribuidor", TABLE);
+    expect(removed.filters?.some(filter => filter.dim === "distribuidor")).toBe(false);
+    const reset = plan("Nova consulta: quais rótulos do produtor Undurraga?", previous);
+    expect(reset.filters).not.toEqual(expect.arrayContaining([
+      { dim: "distribuidor", val: "CASA FLORA" },
+    ]));
+  });
+
+  it("preserves OR requests instead of inventing one concatenated producer", () => {
+    const actors = extractBrasilImportsCommercialActors(
+      "Quais rótulos do produtor Santa Carolina ou Undurraga?",
+    );
+    expect(actors).toEqual([]);
+  });
+
+  it("prefers an exact domain catalog entry and rejects ambiguous/unknown brands", () => {
+    const filter = { dim: "distribuidor", val: "wine.com.br" };
+    const exact = { dimension: "distribuidor" as const, display_value: "WINE.COM.BR", normalized_value: "wine com br" };
+    expect(resolveBrasilImportsEntityFilter(filter, [...terms, exact]).val).toBe("WINE.COM.BR");
+    expect(resolveBrasilImportsEntityFilter(filter, [
+      ...terms, { dimension: "distribuidor", display_value: "OUTRA", normalized_value: "outra", match_values: ["wine"] },
+    ]).val).toBe("wine.com.br");
+    expect(resolveBrasilImportsEntityFilter({ ...filter, val: "unknown.com.br" }, terms).val).toBe("unknown.com.br");
+  });
+});

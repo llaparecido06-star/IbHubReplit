@@ -12013,12 +12013,14 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         }
       }
       if (tableName === "market_brasil_imports") {
+        let entityTerms: Awaited<ReturnType<typeof getBrasilImportsEntityCatalog>> = [];
         try {
+          entityTerms = await getBrasilImportsEntityCatalog();
           Object.assign(
             mergedIntent,
             applyBrasilImportsEntityCatalog(
               mergedIntent,
-              await getBrasilImportsEntityCatalog(),
+              entityTerms,
             ),
           );
         } catch (err) {
@@ -12043,6 +12045,21 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           );
         }
         if (explicitIntentConstraints) {
+          // Constraints and executable filters must use the same canonical
+          // names, including domain aliases such as wine.com.br.
+          explicitIntentConstraints = {
+            ...explicitIntentConstraints,
+            filters: applyBrasilImportsEntityCatalog(
+              { filters: explicitIntentConstraints.filters },
+              entityTerms,
+            ).filters ?? [],
+            ...(explicitIntentConstraints.or_filters ? {
+              or_filters: applyBrasilImportsEntityCatalog(
+                { or_filters: explicitIntentConstraints.or_filters },
+                entityTerms,
+              ).or_filters,
+            } : {}),
+          };
           const enforced = enforceBrasilImportsExplicitIntentConstraints(
             mergedIntent,
             explicitIntentConstraints,
