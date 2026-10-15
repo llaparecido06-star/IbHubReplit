@@ -1,0 +1,404 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import express from "express";
+import supertest from "supertest";
+
+const state = vi.hoisted(() => ({
+  sessionId: "commercial-http-session", userId: "commercial-http-user",
+  filtros: {} as Record<string, any>,
+  credits: 5,
+  calls: [] as Array<{ kind: string; name: string; args?: any }>,
+  messages: [] as Array<{ role: string; content: string }>,
+  commits: [] as any[],
+  committed: new Map<string, any>(),
+  completions: 0, empty: false, wrongData: false, failCommit: false,
+}));
+
+vi.mock("../lib/planCheck.js", () => ({
+  resolveUserIdOptional: vi.fn(async () => state.userId),
+  requireAdminPermission: vi.fn(async () => true),
+}));
+vi.mock("../lib/marketAiAccess.js", () => ({
+  getMarketAiAccessStatus: vi.fn(async () => ({ has_access: true })),
+}));
+vi.mock("../lib/supabase.js", () => ({
+  createSupabaseClient: () => ({
+    from: (table: string) => {
+      state.calls.push({ kind: "from", name: table });
+      const chain: any = {};
+      let selected = "";
+      let head = false;
+      let actorScoped = false;
+      for (const method of ["select", "eq", "order", "limit", "range", "or", "gte", "lte", "in", "ilike", "neq", "not"]) {
+        chain[method] = () => chain;
+      }
+      for (const method of ["eq", "ilike"]) {
+        chain[method] = (column: string) => {
+          if (["MARCA RELATORIO", "PROVÁVEL DISTRIBUIDOR"].includes(column)) actorScoped = true;
+          return chain;
+        };
+      }
+      chain.select = (columns: string, options?: { head?: boolean }) => {
+        selected = columns;
+        head = options?.head === true;
+        return chain;
+      };
+      chain.insert = (value: any) => {
+        if (table === "market_ai_messages") state.messages.push(...(Array.isArray(value) ? value : [value]));
+        return chain;
+      };
+      chain.update = (value: any) => {
+        if (table === "market_ai_sessions" && value.filtros) state.filtros = structuredClone(value.filtros);
+        return chain;
+      };
+      chain.maybeSingle = async () => ({
+        data: table === "market_ai_sessions"
+          ? { id: state.sessionId, user_id: state.userId, filtros: structuredClone(state.filtros) }
+          : null,
+        error: null,
+      });
+      chain.single = chain.maybeSingle;
+      chain.then = (resolve: (value: unknown) => unknown) => {
+        if (table === "market_brasil_imports") {
+          if (head) return Promise.resolve({ data: null, error: null, count: state.empty && actorScoped ? 0 : 6 }).then(resolve);
+          if (selected === "ANO" || selected === "ANO,MÊS") {
+            return Promise.resolve({ data: [{ ANO: 2025, "MÊS": "L-DEZ" }], error: null }).then(resolve);
+          }
+          throw new Error(`Commercial ranking must use the filtered aggregate, not raw-table fallback (${selected})`);
+        }
+        const data = table === "market_ai_messages" ? [...state.messages].reverse()
+          : table === "market_ai_brasil_imports_entity_catalog" ? [
+            { dimension: "produtor", normalized_value: "santa carolina", display_value: "SANTA CAROLINA" },
+            { dimension: "produtor", normalized_value: "undurraga", display_value: "UNDURRAGA" },
+            { dimension: "distribuidor", normalized_value: "casa flora", display_value: "CASA FLORA" },
+            { dimension: "distribuidor", normalized_value: "wine", display_value: "WINE" },
+          ] : [];
+        return Promise.resolve({ data, error: null, count: data.length }).then(resolve);
+      };
+      return chain;
+    },
+    rpc: async (name: string, args: any) => {
+      state.calls.push({ kind: "rpc", name, args: structuredClone(args) });
+      if (name === "sync_paid_plan_ai_credits") {
+        return { data: {
+          ia_remaining: state.credits, ia_total: 5, ia_one_time_credits: 0,
+          search_remaining: 5, search_total: 5, search_period_start: "2026-10-01",
+        }, error: null };
+      }
+      if (name === "append_market_ai_validation_receipt") {
+        state.filtros._marketAiValidationReceipts ??= [];
+        state.filtros._marketAiValidationReceipts.push(structuredClone(args.p_receipt));
+        return { data: true, error: null };
+      }
+      if (name === "find_market_ai_paid_turn_v1") {
+        const committed = state.committed.get(args.p_turn_id);
+        if (committed && committed.plan_hash !== args.p_plan_hash) {
+          return { data: null, error: { message: "turn_id was already used for another paid turn" } };
+        }
+        return { data: committed ?? null, error: null };
+      }
+      if (name === "commit_market_ai_paid_turn_v7") {
+        const receipt = args.p_receipt;
+        const committed = state.committed.get(receipt.turn_id);
+        if (committed) return { data: { ...committed, replayed: true }, error: null };
+        if (state.failCommit) return { data: null, error: { message: "fixture atomic commit failed" } };
+        // Model the DB boundary, not the policy: the real route decides whether
+        // to call this RPC. No real database or wallet is ever accessed.
+        if (state.credits < 1 || state.filtros._pendingMarketIntentConfirmation?.plan_hash !== receipt.plan_hash) {
+          return { data: null, error: { message: "confirmation or credits invalid" } };
+        }
+        state.credits -= 1;
+        const result = {
+          turn_id: receipt.turn_id, plan_hash: receipt.plan_hash,
+          answer_content: args.p_assistant_content,
+          credits_remaining: state.credits, credits_total: 5,
+          user_id: state.userId, session_id: state.sessionId,
+          assistant_message_id: "fixture-message", usage_log_id: "fixture-usage",
+        };
+        state.committed.set(receipt.turn_id, result);
+        state.commits.push(structuredClone(args));
+        state.filtros._validatedRankingIntent = structuredClone(args.p_execution_plan.intent);
+        state.filtros._lastMarketAiExecutionPlan = structuredClone(args.p_execution_plan);
+        state.messages.push(
+          { role: "user", content: args.p_user_content },
+          { role: "assistant", content: args.p_assistant_content },
+        );
+        delete state.filtros._pendingMarketIntentConfirmation;
+        return { data: { ...result, replayed: false }, error: null };
+      }
+      if (name === "market_brasil_imports_filtered") {
+        // Decoys share only one actor. Dropping either filter would leak them.
+        const rows = [
+          { producer: "SANTA CAROLINA", distributor: "CASA FLORA", entity: "CAROLINA RESERVA" },
+          { producer: "UNDURRAGA", distributor: "WINE", entity: "UNDURRAGA RESERVA" },
+          { producer: "SANTA CAROLINA", distributor: "WINE", entity: "CAROLINA WINE" },
+          { producer: "UNDURRAGA", distributor: "CASA FLORA", entity: "UNDURRAGA FLORA" },
+          { producer: "SANTA CAROLINA", distributor: "OUTRO", entity: "DECOY IMPORTER" },
+          { producer: "OUTRO", distributor: "CASA FLORA", entity: "DECOY PRODUCER" },
+        ];
+        const filters = Array.from({ length: 10 }, (_, index) => ({
+          dim: args[`p_filter${index + 1}_dim`], val: args[`p_filter${index + 1}_val`],
+        })).filter(filter => filter.dim && filter.val);
+        const data = state.empty ? [] : (state.wrongData
+          ? [{ producer: "OUTRO", distributor: "OUTRO", entity: "RÓTULO FORA DO RECORTE" }]
+          : rows.filter(row => filters.every(filter => {
+          const values: Record<string, string> = {
+            produtor: row.producer, marca: row.producer,
+            distribuidor: row.distributor, importador: row.distributor,
+            descricao_ncm: "VINHOS", pais_origem: "CHILE", rotulo: row.entity,
+          };
+          if (!(filter.dim in values)) throw new Error(`Unexpected fixture dimension ${filter.dim}`);
+          return values[filter.dim].includes(String(filter.val).toUpperCase());
+        }))).map(row => ({
+          entity: row.entity, share_pct: 100, avg_price_c9l: 120,
+          fob_usd: 1200, volume_cx9l: 10, total_value: 1200, total_volume: 10,
+        }));
+        return { data, error: null };
+      }
+      throw new Error(`Unexpected RPC in isolated commercial HTTP fixture: ${name}`);
+    },
+  }),
+}));
+vi.mock("openai", () => ({
+  default: class MockOpenAI {
+    chat = { completions: { create: async (request: any) => {
+      state.completions += 1;
+      if (request.tools?.[0]?.function?.name !== "validate_market_query_intent") {
+        throw new Error("Structured commercial queries must not use free-form model synthesis");
+      }
+      // Deliberately bad field-only interpretation: server-side constraints
+      // must repair it using the persisted pending plan, in every language.
+      return { choices: [{ message: { tool_calls: [{ function: {
+        name: "validate_market_query_intent",
+        arguments: JSON.stringify({
+          action: "ranking", dimension: "distribuidor", dimensions: ["distribuidor"],
+          filters: [], clear_filters: true, remove_filter_dimensions: ["produtor", "distribuidor"],
+          ano: 2024, rank_by: "value", confidence: 1, ambiguities: [], unsupported_filters: [],
+        }),
+      } }] } }] };
+    } } };
+  },
+}));
+
+import marketAiRouter from "../routes/marketAi.js";
+
+const app = express();
+app.use(express.json());
+app.use(marketAiRouter);
+const request = supertest(app);
+const ask = (question: string, lang = "pt", extra: Record<string, unknown> = {}) =>
+  request.post("/market-ai/chat").send({
+    session_id: state.sessionId, question, lang, filtros: state.filtros, ...extra,
+  });
+const sources = () => state.calls.filter(call => call.kind === "rpc" && call.name === "market_brasil_imports_filtered");
+const pending = () => structuredClone(state.filtros._pendingMarketIntentConfirmation);
+const filtersOfRpc = (args: any) => Array.from({ length: 10 }, (_, index) => ({
+  dim: args[`p_filter${index + 1}_dim`], val: args[`p_filter${index + 1}_val`],
+})).filter(filter => filter.dim && filter.val);
+const expectedFilters = (producer: string, distributor: string) => [
+  // Logical "produtor" is deliberately translated to the physical RPC "marca".
+  { dim: "marca", val: producer }, { dim: "distribuidor", val: distributor },
+];
+const assertPlan = (value: any, producer: string, distributor: string) => {
+  expect(JSON.stringify(value)).toContain(producer);
+  expect(JSON.stringify(value)).toContain(distributor);
+  if (value.intent?.filters) {
+    expect(value.intent.filters).toEqual(expect.arrayContaining([
+      { dim: "produtor", val: producer }, { dim: "distribuidor", val: distributor },
+    ]));
+  }
+};
+const confirm = (preview: any, lang = "pt") => ask(preview.body.suggestions?.[0] ?? "Confirmar e consultar", lang, {
+  turn_id: preview.body.turn_id, plan_hash: preview.body.plan_hash,
+});
+
+beforeEach(() => {
+  // Supertest uses in-process HTTP, not fetch. Any accidental external access
+  // fails the test rather than touching a real provider, database or account.
+  vi.stubGlobal("fetch", vi.fn(() => { throw new Error("External network forbidden in fixture"); }));
+  state.filtros = { pais: "Brasil", direcao: "importacao", produtos: ["VINHOS"] };
+  state.credits = 5;
+  state.calls = []; state.messages = []; state.commits = []; state.committed.clear();
+  state.completions = 0; state.empty = false; state.wrongData = false; state.failCommit = false;
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe("real Market AI HTTP endpoint: commercial intersections", () => {
+  it.each([
+    ["Quais rótulos que a Casa Flora importa de Santa Carolina em 2025 por volume?", "SANTA CAROLINA", "CASA FLORA", "CAROLINA RESERVA"],
+    ["Quais rótulos da Undurraga que a wine.com.br importa em 2025 por volume?", "UNDURRAGA", "WINE", "UNDURRAGA RESERVA"],
+  ])("persists, confirms and bills the exact crossing: %s", async (question, producer, distributor, label) => {
+    const preview = await ask(question);
+    expect(preview.status).toBe(200);
+    expect(preview.body.pending_confirmation).toBe(true);
+    const saved = pending();
+    expect(saved.plan_hash).toBe(preview.body.plan_hash);
+    expect(saved.turn_id).toBe(preview.body.turn_id);
+    assertPlan(saved, producer, distributor);
+    expect(preview.body.answer).toContain(producer);
+    expect(preview.body.answer).toContain(distributor);
+    expect(sources()).toHaveLength(0);
+    expect(state.credits).toBe(5);
+    expect(state.completions).toBe(0);
+    const result = await confirm(preview);
+    expect(result.status).toBe(200);
+    expect(result.body.credits_remaining).toBe(4);
+    expect(result.body.answer).toContain(label);
+    expect(result.body.answer).not.toContain("DECOY");
+    expect(sources().length).toBeGreaterThan(0);
+    for (const call of sources()) {
+      expect(filtersOfRpc(call.args), JSON.stringify(call.args)).toEqual(expect.arrayContaining(expectedFilters(producer, distributor)));
+    }
+    expect(state.commits).toHaveLength(1);
+    const commit = state.commits[0];
+    assertPlan(commit.p_execution_plan, producer, distributor);
+    expect(commit.p_receipt).toMatchObject({
+      charged: true, pre_ok: true, post_ok: true, billing_policy: "data_returned",
+      plan_hash: preview.body.plan_hash, confirmation_plan_hash: preview.body.plan_hash,
+    });
+    expect(commit.p_execution_plan.plan_hash).toBe(preview.body.plan_hash);
+    expect(commit.p_receipt.evidence.executed_blocks).toEqual(commit.p_execution_plan.execution.required_blocks);
+    expect(state.credits).toBe(4);
+    expect(state.filtros._pendingMarketIntentConfirmation).toBeUndefined();
+    assertPlan(state.filtros._validatedRankingIntent, producer, distributor);
+  });
+
+  it("keeps both roles through successive corrections and rejects a superseded hash without charging", async () => {
+    const first = await ask("Quais rótulos que a Casa Flora importa de Santa Carolina em 2025 por volume?");
+    const alter = await ask("Alterar pesquisa");
+    expect(alter.status).toBe(200);
+    expect(pending().plan_hash).toBe(first.body.plan_hash);
+    const second = await ask("O distribuidor é wine.com.br");
+    expect(second.body.pending_confirmation).toBe(true);
+    expect(second.body.plan_hash).not.toBe(first.body.plan_hash);
+    assertPlan(pending(), "SANTA CAROLINA", "WINE");
+    const third = await ask("O produtor é Undurraga");
+    expect(third.body.pending_confirmation).toBe(true);
+    expect(third.body.plan_hash).not.toBe(second.body.plan_hash);
+    assertPlan(pending(), "UNDURRAGA", "WINE");
+    expect(third.body.answer).toContain("2025");
+    expect(third.body.answer).toMatch(/volume|C9L/i);
+    expect(sources()).toHaveLength(0);
+    expect(state.credits).toBe(5);
+    const stale = await confirm(first);
+    expect(stale.status).toBe(409);
+    expect(state.credits).toBe(5);
+    expect(state.commits).toHaveLength(0);
+    const result = await confirm(third);
+    expect(result.status).toBe(200);
+    expect(result.body.answer).toContain("UNDURRAGA RESERVA");
+    expect(sources()[0].args).toMatchObject({ p_ano_corte: 2025, p_rank_by: "volume" });
+    expect(filtersOfRpc(sources()[0].args)).toEqual(expect.arrayContaining(expectedFilters("UNDURRAGA", "WINE")));
+    expect(state.credits).toBe(4);
+  });
+
+  it("replays a delivered turn without a second source query or debit, but bills a new identical research turn", async () => {
+    const question = "Quais rótulos da Undurraga que a wine.com.br importa em 2025?";
+    const preview = await ask(question);
+    const delivered = await confirm(preview);
+    expect(delivered.status).toBe(200);
+    const replay = await confirm(preview);
+    expect(replay.status).toBe(200);
+    expect(replay.body.replayed).toBe(true);
+    expect(replay.body.answer).toBe(delivered.body.answer);
+    expect(sources()).toHaveLength(1);
+    expect(state.commits).toHaveLength(1);
+    expect(state.credits).toBe(4);
+    const fresh = await ask(question);
+    expect(fresh.body.pending_confirmation).toBe(true);
+    expect(fresh.body.turn_id).not.toBe(preview.body.turn_id);
+    const next = await confirm(fresh);
+    expect(next.status).toBe(200);
+    expect(state.commits).toHaveLength(2);
+    expect(state.credits).toBe(3);
+  });
+
+  it("does not debit or broaden a confirmed crossing with no records", async () => {
+    state.empty = true;
+    const preview = await ask("Quais rótulos da Undurraga que a wine.com.br importa em 2025?");
+    const result = await confirm(preview);
+    expect(result.status).toBe(200);
+    expect(result.body).toMatchObject({ credits_remaining: 5 });
+    expect(result.body.answer).toMatch(/não encontrado|sem (?:dados|registros)|nenhum/i);
+    expect(state.credits).toBe(5);
+    expect(state.commits).toHaveLength(0);
+    expect(sources().length).toBeGreaterThan(0);
+    expect(state.filtros._marketAiValidationReceipts.at(-1)).toMatchObject({
+      charged: false, billing_policy: "data_returned",
+    });
+    for (const call of sources()) {
+      expect(filtersOfRpc(call.args)).toEqual(expect.arrayContaining(expectedFilters("UNDURRAGA", "WINE")));
+    }
+  });
+
+  it("does not deliver a paid answer if the atomic commit fails", async () => {
+    const preview = await ask("Quais rótulos que a Casa Flora importa de Santa Carolina em 2025?");
+    state.failCommit = true;
+    const result = await confirm(preview);
+    expect(result.status).toBeGreaterThanOrEqual(500);
+    expect(result.body.answer ?? "").not.toContain("CAROLINA RESERVA");
+    expect(state.credits).toBe(5);
+    expect(state.commits).toHaveLength(0);
+    expect(pending().plan_hash).toBe(preview.body.plan_hash);
+  });
+
+  it("preserves billing for data actually delivered even if the fixture returns an incompatible label", async () => {
+    state.wrongData = true;
+    const preview = await ask("Quais rótulos da Undurraga que a wine.com.br importa em 2025?");
+    const delivered = await confirm(preview);
+    expect(delivered.status).toBe(200);
+    expect(delivered.body.answer).toContain("RÓTULO FORA DO RECORTE");
+    expect(state.credits).toBe(4);
+    expect(state.commits).toHaveLength(1);
+    expect(state.commits[0].p_receipt).toMatchObject({
+      charged: true, billing_policy: "data_returned",
+    });
+  });
+
+  it.each([
+    {
+      lang: "en",
+      question: "Which labels from producer Santa Carolina are imported by distributor Casa Flora in 2025 by volume?",
+      distributor: "The distributor is wine.com.br", producer: "Change the producer to Undurraga",
+    },
+    {
+      lang: "es",
+      question: "Qué etiquetas del productor Santa Carolina son importadas por el distribuidor Casa Flora en 2025 por volumen?",
+      distributor: "El distribuidor es wine.com.br", producer: "Corrige el productor a Undurraga",
+    },
+    {
+      lang: "fr",
+      question: "Quelles étiquettes du producteur Santa Carolina sont importées par le distributeur Casa Flora en 2025 par volume ?",
+      distributor: "Le distributeur est wine.com.br", producer: "Corrigez le producteur par Undurraga",
+    },
+    {
+      lang: "it",
+      question: "Quali etichette del produttore Santa Carolina sono importate dal distributore Casa Flora nel 2025 per volume?",
+      distributor: "Il distributore è wine.com.br", producer: "Correggi il produttore con Undurraga",
+    },
+  ])("preserves the HTTP confirmation and corrections in $lang", async ({ lang, question, distributor, producer }) => {
+    const initial = await ask(question, lang);
+    expect(initial.status).toBe(200);
+    expect(initial.body.pending_confirmation).toBe(true);
+    assertPlan(pending(), "SANTA CAROLINA", "CASA FLORA");
+    const changedDistributor = await ask(distributor, lang);
+    expect(changedDistributor.body.pending_confirmation).toBe(true);
+    assertPlan(pending(), "SANTA CAROLINA", "WINE");
+    const changedProducer = await ask(producer, lang);
+    expect(changedProducer.body.pending_confirmation).toBe(true);
+    assertPlan(pending(), "UNDURRAGA", "WINE");
+    expect(sources()).toHaveLength(0);
+    expect(state.credits).toBe(5);
+    const result = await confirm(changedProducer, lang);
+    expect(result.status).toBe(200);
+    expect(result.body.answer).toContain("UNDURRAGA RESERVA");
+    expect(state.credits).toBe(4);
+    expect(sources()).toHaveLength(1);
+    expect(filtersOfRpc(sources()[0].args)).toEqual(expect.arrayContaining(expectedFilters("UNDURRAGA", "WINE")));
+    expect(sources()[0].args).toMatchObject({ p_ano_corte: 2025, p_rank_by: "volume" });
+    expect(state.commits[0].p_receipt).toMatchObject({
+      charged: true, pre_ok: true, post_ok: true,
+      plan_hash: changedProducer.body.plan_hash, confirmation_plan_hash: changedProducer.body.plan_hash,
+    });
+    expect(state.commits[0].p_execution_plan.plan_hash).toBe(changedProducer.body.plan_hash);
+  });
+});

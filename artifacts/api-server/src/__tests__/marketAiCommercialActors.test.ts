@@ -184,3 +184,102 @@ describe("Brasil Importação: producer AND distributor", () => {
     expect(resolveBrasilImportsEntityFilter({ ...filter, val: "unknown.com.br" }, terms).val).toBe("unknown.com.br");
   });
 });
+
+const languages = [
+  {
+    lang: "en",
+    questions: [
+      "Which labels from producer Santa Carolina are imported by distributor Casa Flora?",
+      "Which labels does distributor Casa Flora import from producer Santa Carolina?",
+      "Which labels from Undurraga does wine.com.br import?",
+      "Which labels from Undurraga that wine.com.br imports?",
+      "Which labels does wine.com.br import from Undurraga?",
+      "Which labels from Undurraga are imported by wine.com.br?",
+    ],
+    distributor: "Change the distributor to wine.com.br",
+    producer: "The producer is Undurraga",
+    scoped: "Which labels from producer Undurraga are imported by distributor wine.com.br in 2026 by value?",
+  },
+  {
+    lang: "es",
+    questions: [
+      "Qué etiquetas del productor Santa Carolina son importadas por el distribuidor Casa Flora?",
+      "Qué etiquetas el distribuidor Casa Flora importa del productor Santa Carolina?",
+      "Qué etiquetas de Undurraga que wine.com.br importa?",
+      "Qué etiquetas que wine.com.br importa de Undurraga?",
+      "Qué etiquetas de Undurraga importadas por wine.com.br?",
+    ],
+    distributor: "El distribuidor es wine.com.br",
+    producer: "Corrige el productor a Undurraga",
+    scoped: "Qué etiquetas del productor Undurraga son importadas por el distribuidor wine.com.br en 2026 por valor?",
+  },
+  {
+    lang: "fr",
+    questions: [
+      "Quelles étiquettes du producteur Santa Carolina sont importées par le distributeur Casa Flora ?",
+      "Quelles étiquettes le distributeur Casa Flora importe du producteur Santa Carolina ?",
+      "Quelles étiquettes de Undurraga que wine.com.br importe ?",
+      "Quelles étiquettes que wine.com.br importe de Undurraga ?",
+      "Quelles étiquettes de Undurraga importées par wine.com.br ?",
+    ],
+    distributor: "Le distributeur est wine.com.br",
+    producer: "Corrigez le producteur par Undurraga",
+    scoped: "Quelles étiquettes du producteur Undurraga sont importées par le distributeur wine.com.br en 2026 par valeur ?",
+  },
+  {
+    lang: "it",
+    questions: [
+      "Quali etichette del produttore Santa Carolina sono importate dal distributore Casa Flora?",
+      "Quali etichette il distributore Casa Flora importa dal produttore Santa Carolina?",
+      "Quali etichette di Undurraga che wine.com.br importa?",
+      "Quali etichette che wine.com.br importa da Undurraga?",
+      "Quali etichette di Undurraga importate da wine.com.br?",
+    ],
+    distributor: "Il distributore è wine.com.br",
+    producer: "Correggi il produttore con Undurraga",
+    scoped: "Quali etichette del produttore Undurraga sono importate dal distributore wine.com.br nel 2026 per valore?",
+  },
+];
+
+describe.each(languages)("commercial role parity ($lang)", language => {
+  it.each(language.questions)("recognizes both roles: %s", question => {
+    const wine = question.toLowerCase().includes("wine.com.br");
+    const intent = plan(question);
+    expect(intent.dimension).toBe("rotulo");
+    expect(intent.filters).toHaveLength(2);
+    expect(intent.filters).toEqual(expect.arrayContaining([
+      { dim: "produtor", val: wine ? "UNDURRAGA" : "SANTA CAROLINA" },
+      { dim: "distribuidor", val: wine ? "WINE" : "CASA FLORA" },
+    ]));
+  });
+
+  it.each(["distributor", "producer"] as const)("preserves the counterpart and scope on %s corrections", role => {
+    const question = language[role];
+    const fragment: RawMarketQueryIntent = {
+      action: "ranking", dimension: "distribuidor", filters: [], clear_filters: true,
+      remove_filter_dimensions: ["produtor", "distribuidor"], ano: 2024, rank_by: "value", confidence: 1,
+    };
+    for (const raw of [fragment, revisePendingMarketIntent(fragment, prior(), question, TABLE)]) {
+      const intent = plan(question, prior(), raw);
+      expect(intent.filters).toEqual(expect.arrayContaining([
+        { dim: "produtor", val: role === "producer" ? "UNDURRAGA" : "SANTA CAROLINA" },
+        { dim: "distribuidor", val: role === "distributor" ? "WINE" : "CASA FLORA" },
+        { dim: "pais_origem", val: "CHILE" },
+      ]));
+      expect(intent).toMatchObject({ dimension: "rotulo", ano: 2025, mes: 9, mes_fim: 12, rank_by: "volume" });
+    }
+  });
+
+  it("honors an explicitly changed period and metric", () => {
+    const intent = plan(language.scoped, prior());
+    expect(intent).toMatchObject({ ano: 2026, rank_by: "value" });
+    expect(intent.mes ?? null).toBeNull();
+  });
+
+  it("does not activate commercial merging in other databases", () => {
+    const raw: RawMarketQueryIntent = { action: "other" };
+    for (const table of ["market_brasil_retail", "market_global", "EXP_ARGENTINA"]) {
+      expect(mergeMarketQueryIntentWithPrevious(raw, null, language.questions[0], table)).toEqual(raw);
+    }
+  });
+});

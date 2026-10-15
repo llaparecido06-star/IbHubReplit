@@ -21,6 +21,7 @@ import { PROVIDER_TIMEOUTS_MS } from "../lib/providerTimeouts.js";
 import { createMarketAiEmbeddings } from "../lib/marketAiEmbeddings.js";
 import { parseMarketAiChunkMetadata } from "../lib/marketAiVisualExtraction.js";
 import { requireAdminPermission, resolveUserIdOptional as resolveUserId } from "../lib/planCheck.js";
+import { extractForeignCommercialActors } from "../lib/marketAiCommercialActorLanguages.js";
 import {
   applyPlanChangeToAllCredits,
   getOrCreateIaCredits,
@@ -9820,7 +9821,13 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         selectedOption,
       );
     }
-    question = normalizeMarketQuestionTypos(question);
+    // The PT typo vocabulary also contains translations of analytical words.
+    // Applying it to a recognized foreign commercial clause mixes grammars
+    // (e.g. "distributor is" -> "distribuidor is") and corrupts proper names.
+    const preserveForeignCommercialSyntax = filtros.pais === "Brasil"
+      && filtros.direcao === "importacao"
+      && extractForeignCommercialActors(question).length > 0;
+    if (!preserveForeignCommercialSyntax) question = normalizeMarketQuestionTypos(question);
 
     // Saldo, histórico e idioma são independentes. Executá-los em paralelo
     // evita somar três latências de banco antes mesmo de interpretar a pergunta.
@@ -11320,6 +11327,15 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       return;
     }
     if (pendingConfirmation && confirmationAction === "confirm") {
+      // An old receipt must never authorize the latest edited Brasil plan.
+      // Keep confirmations without IDs compatible with existing clients.
+      if (tableName === "market_brasil_imports" && (
+        (requestedTurnId && requestedTurnId !== pendingConfirmation.turn_id)
+        || (requestedPlanHash && requestedPlanHash !== pendingConfirmation.plan_hash)
+      )) {
+        res.status(409).json({ error: "Essa confirmação pertence a outra versão da pesquisa. Confirme o entendimento mais recente." });
+        return;
+      }
       question = pendingConfirmation.question;
       // The pending plan has already passed server-side validation and is the
       // exact plan the user approved. Do not feed it through interpretation,
@@ -12295,7 +12311,13 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     }
 
     // Guarda 3: Pareto context (soft — se falhar a IA ainda responde via ferramentas)
-    const paretoCtx = await buildParetoContext(tableName, filtros);
+    const confirmedCommercialCrossing = tableName === "market_brasil_imports"
+      && confirmedMarketIntent
+      && validatedRankingIntent?.filters.some(filter => filter.dim === "produtor")
+      && validatedRankingIntent.filters.some(filter => filter.dim === "distribuidor");
+    // The confirmed crossing executes its immutable aggregate directly.
+    // An unfiltered whole-market Pareto is neither used nor part of that plan.
+    const paretoCtx = confirmedCommercialCrossing ? "" : await buildParetoContext(tableName, filtros);
 
     // Determine mode
     const isDedicatedTable = tableName.startsWith("IMP_") || tableName.startsWith("EXP_");
@@ -12396,8 +12418,20 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       exactIntent,
       temporalExecutionIntent,
     );
+    let canonicalizeReceiptEntity: Parameters<typeof validateBrasilImportsPreQueryReceipt>[2];
+    if (receiptIntent && tableName === "market_brasil_imports") {
+      try {
+        const receiptTerms = await getBrasilImportsEntityCatalog();
+        // Resolve only the requested names for the audit. Never mutate the
+        // already confirmed executable plan or its hash.
+        canonicalizeReceiptEntity = entity =>
+          applyBrasilImportsEntityCatalog({ filters: [entity] }, receiptTerms).filters?.[0] ?? entity;
+      } catch (err) {
+        logger.warn({ err }, "market-ai receipt entity catalog unavailable");
+      }
+    }
     const basePreQueryReceipt = receiptIntent
-      ? validateBrasilImportsPreQueryReceipt(question, receiptIntent)
+      ? validateBrasilImportsPreQueryReceipt(question, receiptIntent, canonicalizeReceiptEntity)
       : null;
     const preQueryReceipt = basePreQueryReceipt && explicitIntentConstraintConflicts.length
       ? {
@@ -12979,6 +13013,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         exactResultBlocks = await Promise.all(exactToolArgs.map(async (exactArgs, index) => {
           const dimension = String(exactArgs.dimension);
           const result = await dispatchTool("get_filtered_data", exactArgs, tableName, filtros, question);
+          // Do not prefix an empty/failure result with a commercial-scope
+          // heading: that masks its existing no-data marker as apparent data.
+          if (tableName === "market_brasil_imports" && !isToolDataResult(result)) return result;
           const scopeLabel = tableName === "market_brasil_imports"
             ? formatBrasilImportsDistributorScope(exactArgs)
             : "";

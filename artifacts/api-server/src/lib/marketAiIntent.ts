@@ -1,7 +1,7 @@
 import { BASE_PROFILE } from "./marketAiBaseInfo.js";
 import { FILTERED_RPC_DIMENSIONS, FILTERED_RPC_MONTH_TABLES, getTradePriceInfo } from "./marketAiRouter.js";
 import { inferImporterPortuguesePortfolio, isSimilarOptionsRequest } from "./marketAiImporterPortfolio.js";
-import { extractBrasilImportsCommercialActors, isBrasilImportsCommercialActorCorrection } from "./marketAiCommercialActors.js";
+import { extractBrasilImportsCommercialActors, hasBrasilImportsCommercialLabels, isBrasilImportsCommercialActorCorrection } from "./marketAiCommercialActors.js";
 
 export interface MarketIntentFilter {
   dim: string;
@@ -636,6 +636,7 @@ export function captureBrasilImportsExplicitIntentConstraints(
   const explicitlyAsksRelationship = /\b(?:qual|quais|quem|listar|liste|mostrar|mostre|importador(?:a|es|as)?|distribuidor(?:a|es|as)?|exportador(?:a|es|as)?|produtor(?:a|es|as)?)\b/
     .test(normalized);
   const relationship = explicitlyAsksRelationship
+    || (hasBrasilImportsCommercialLabels(question) && extractBrasilImportsCommercialActors(question).length === 2)
     ? inferBrasilImportsEntityRelationshipIntent(question, previous)
     : null;
   const receiptEntities = extractExplicitReceiptEntities(question);
@@ -890,9 +891,9 @@ export function captureBrasilImportsExplicitIntentConstraints(
   const years = [...new Set(
     [...question.matchAll(/\b(20\d{2})\b/g)].map(match => Number(match[1])),
   )].sort((left, right) => left - right);
-  const asksValue = /\b(?:valor(?:es)?|fob|faturamento)\b/.test(normalized);
+  const asksValue = /\b(?:valor(?:es)?|value|valeur|valore|revenue|fatturato|fob|faturamento)\b/.test(normalized);
   const withoutPriceUnit = normalized.replace(/\b(?:us\$|usd)\s*\/\s*c9l\b/g, " ");
-  const asksVolume = /\b(?:volume(?:s)?|c9l|cx9l|caixas?|mais\s+importad[oa]s?)\b/.test(withoutPriceUnit);
+  const asksVolume = /\b(?:volume(?:s)?|volumen|c9l|cx9l|caixas?|mais\s+importad[oa]s?)\b/.test(withoutPriceUnit);
   const asksAveragePrice = /\b(?:preco\s+medio|media\s+de\s+preco|usd\s*\/?\s*c9l|us\$\s*\/?\s*c9l)\b/.test(normalized);
   const monthTokens = [...normalized.matchAll(
     /\b(jan(?:eiro)?|fev(?:ereiro)?|mar(?:co)?|abr(?:il)?|mai(?:o)?|jun(?:ho)?|jul(?:ho)?|ago(?:sto)?|set(?:embro)?|out(?:ubro)?|nov(?:embro)?|dez(?:embro)?)\b/g,
@@ -1192,6 +1193,7 @@ function receiptEntityMatches(explicitValue: string, filterValue: string): boole
 export function validateBrasilImportsPreQueryReceipt(
   question: string,
   intent: ValidatedRankingIntent,
+  canonicalizeEntity: (entity: MarketIntentFilter) => MarketIntentFilter = entity => entity,
 ): MarketIntentValidationReceipt {
   const explicitYears = [...new Set(
     [...question.matchAll(/\b(20\d{2})\b/g)].map(match => Number(match[1])),
@@ -1223,9 +1225,10 @@ export function validateBrasilImportsPreQueryReceipt(
     reasons.push("separate_years_not_preserved");
   }
   for (const entity of explicitEntities) {
+    const canonicalEntity = canonicalizeEntity(entity);
     const matchingFilter = intent.filters.find(filter =>
-      filter.dim === entity.dim
-      && receiptEntityMatches(entity.val, filter.val)
+      filter.dim === canonicalEntity.dim
+      && receiptEntityMatches(canonicalEntity.val, filter.val)
     );
     if (!matchingFilter) reasons.push(`explicit_entity_missing:${entity.dim}:${entity.val}`);
   }
@@ -3265,14 +3268,14 @@ export function mergeMarketQueryIntentWithPrevious(
     && !inferredClearFilters(question)
     && !inferredExplicitNewScope(question)
     && (
-      /\b(?:r[oó]tulos?|vinhos?|portf[oó]lio)\b/i.test(question)
+      hasBrasilImportsCommercialLabels(question)
       || commercialCorrection
     )
     ? {
       ...raw,
       action: "ranking" as const,
-      dimension: /\br[oó]tulos?\b/i.test(question) ? "rotulo" : previous.dimension,
-      dimensions: /\br[oó]tulos?\b/i.test(question) ? ["rotulo"] : previousDimensions(previous),
+      dimension: hasBrasilImportsCommercialLabels(question) ? "rotulo" : previous.dimension,
+      dimensions: hasBrasilImportsCommercialLabels(question) ? ["rotulo"] : previousDimensions(previous),
       filters: [
         ...(raw.filters ?? []).filter(filter =>
           !["produtor", "distribuidor", "importador"].includes(filter.dim)
@@ -4486,14 +4489,16 @@ export function inferBrasilImportsEntityRelationshipIntent(
   previous: ValidatedRankingIntent | null = null,
 ): RawMarketQueryIntent | null {
   const commercialActors = extractBrasilImportsCommercialActors(question);
-  if (commercialActors.length === 2 && /\b(?:r[oó]tulos?|vinhos?|portf[oó]lio)\b/i.test(question)) {
-    const year = question.match(/\b(?:em|no|na)\s+(20\d{2})\b/i)?.[1];
+  if (commercialActors.length === 2 && hasBrasilImportsCommercialLabels(question)) {
+    const year = question.match(/\b(?:em|no|na|in|en|nel)\s+(20\d{2})\b/i)?.[1];
     return {
       action: "ranking",
       dimension: "rotulo",
       dimensions: ["rotulo"],
       filters: commercialActors,
-      rank_by: /\b(?:volume|c9l|cx9l)\b/i.test(question) ? "volume" : previous?.rank_by ?? "value",
+      rank_by: /\b(?:volume|volumen|c9l|cx9l)\b/i.test(question) ? "volume"
+        : /\b(?:value|valeur|valore|valor|revenue|fatturato|fob)\b/i.test(question) ? "value"
+        : previous?.rank_by ?? "value",
       ano: year ? Number(year) : previous?.ano ?? null,
       top_n: 15,
       confidence: 1,

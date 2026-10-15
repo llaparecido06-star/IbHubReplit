@@ -66,3 +66,9 @@ Nomes comerciais escritos como domínio devem ser tratados como uma identidade i
 **Why:** O usuário relatou que `wine.com.br` não era reconhecido como distribuidor ao cruzá-lo com um produtor. Cortar no primeiro ponto ou restaurar o texto bruto depois da canonicalização quebra o recorte.
 
 **How to apply:** Preservar a identidade entre pergunta, filtros canônicos e recibos. Não criar exceções hardcoded por empresa, não promover prefixos ambíguos e não escolher uma empresa parecida por aproximação de domínio.
+
+A gramática de relações comerciais precisa permanecer no idioma da pergunta até resolver os papéis e nomes. Correção de vocabulário português não pode traduzir palavras isoladas de uma cláusula estrangeira, misturando gramáticas.
+
+**Why:** Perguntas estrangeiras corretas nos testes de interpretação se tornavam inválidas ao passar pelo endpoint completo, porque a normalização anterior alterava palavras como “producer”, “distributor” e “importadas”. O teste isolado não enxergava essa etapa.
+
+**How to apply:** Verificar a mesma pergunta pelo contrato HTTP, incluindo normalização, catálogo, confirmação e consulta. Reconhecer a sintaxe estrangeira sem reescrever nomes comerciais nem reaplicar interpretação ao plano confirmado; a auditoria pode canonicalizar nomes com o catálogo sem modificar o plano ou seu hash.

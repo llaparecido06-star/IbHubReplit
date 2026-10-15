@@ -1,3 +1,5 @@
+import { extractForeignCommercialActors, hasForeignCommercialLabels, isForeignCommercialActorCorrection } from "./marketAiCommercialActorLanguages.js";
+
 /** Commercial roles are syntactic facts; names still resolve against the catalog. */
 export interface BrasilImportsCommercialActor {
   dim: "produtor" | "distribuidor";
@@ -5,7 +7,12 @@ export interface BrasilImportsCommercialActor {
 }
 
 export function isBrasilImportsCommercialActorCorrection(question: string): boolean {
-  return /^(?:n[aã]o\b|corrij[ao]\b|corrigir\b|altere\b|troque\b|mude\b|(?:o\s+|a\s+)?(?:distribuidor|importador|produtor)\b)/i.test(question.trim());
+  return /^(?:n[aã]o\b|corrij[ao]\b|corrigir\b|altere\b|troque\b|mude\b|(?:o\s+|a\s+)?(?:distribuidor|importador|produtor)\b)/i.test(question.trim())
+    || isForeignCommercialActorCorrection(question);
+}
+
+export function hasBrasilImportsCommercialLabels(question: string): boolean {
+  return /\b(?:r[oó]tulos?|vinhos?|portf[oó]lio)\b/i.test(question) || hasForeignCommercialLabels(question);
 }
 
 const PRODUCER = String.raw`(?:produtor(?:a)?|marca|exportador(?:a)?|vin[ií]cola|bodega|fabricante)`;
@@ -89,6 +96,7 @@ export function extractBrasilImportsCommercialActors(
     add(first === "produtor" ? "distribuidor" : "produtor", removeRole(match[2]));
     break;
   }
+  for (const actor of extractForeignCommercialActors(question)) actors.set(actor.dim, actor.val);
   return [...actors].map(([dim, val]) => ({ dim, val }));
 }
 
