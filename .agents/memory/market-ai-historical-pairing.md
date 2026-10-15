@@ -14,3 +14,9 @@ Compare horários de pareamento dentro do PostgreSQL, sem convertê-los para `Da
 **Why:** `TIMESTAMPTZ` preserva microssegundos, enquanto o parser padrão do `pg` converte para `Date`, com precisão de milissegundos. Uma pergunta e uma resposta com horário idêntico no banco podem parecer não pareadas após essa conversão.
 
 **How to apply:** Use um JOIN ou subconsulta que compare os timestamps originais no banco. Se precisar transportar o horário, preserve-o como texto sem perda de precisão; para cobrar um histórico, valide também os IDs, a sessão e o conteúdo esperado.
+
+Na triagem assistida por modelo, conferir o conjunto de identificadores devolvidos antes de declarar cobertura completa ou calcular uma taxa de qualidade.
+
+**Why:** Um lote integral, enviado sem truncamento, pode retornar classificações para apenas parte das interações sem indicar erro. Além disso, uma classificação pode confundir falha de validação com cobrança indevida ou ignorar a prioridade de uma faixa numérica explícita sobre a letra de segmento.
+
+**How to apply:** Separar cobertura estrutural de revisão semântica, conferir exemplos no histórico e no plano, e não calcular taxa geral de acerto com saídas parciais ou alertas ainda não adjudicados.

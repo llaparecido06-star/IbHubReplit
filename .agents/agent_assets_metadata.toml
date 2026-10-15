@@ -175,3 +175,17 @@ mtime_ms = 1791917185365
 storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:d8bcdebb-60bd-4856-affe-92aeed4161f0/6b6ce8c3-5137-42d0-a904-61f99e0f4922/b044ad32-cb8d-4917-9d43-89a660c60e45"
 storage_version_token = "1791917273713747"
 content_type = "image/jpeg"
+
+[[outputs]]
+id = "AXlnG0pN0nMamh6GkFhEB"
+uri = "file://.local/outputs/relatorio-ia-mercado-15-dias-2026-10-15.html"
+type = "html"
+title = "Relatório — IA de Mercado | Últimos 15 dias"
+description = "Revisão de 284 perguntas e respostas, com exemplos anonimizados, conciliação de créditos e prioridades de melhoria. Documento independente, com opção de imprimir ou salvar em PDF."
+logical_id = "89cee1b3-2b41-4ab4-8303-736450def65e"
+content_hash = "sha256:7c9887833ae410f32c63dd2a15d2b852288c0082c5131877c6bd869dc58bb1c2"
+size = 32913
+mtime_ms = 1792090454347
+storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:d8bcdebb-60bd-4856-affe-92aeed4161f0/89cee1b3-2b41-4ab4-8303-736450def65e/a46da5f6-af2a-4c7b-9da7-b4025a97977b"
+storage_version_token = "1792090491830518"
+content_type = "text/html"
