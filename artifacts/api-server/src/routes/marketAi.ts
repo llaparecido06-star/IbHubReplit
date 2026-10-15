@@ -22,6 +22,7 @@ import { createMarketAiEmbeddings } from "../lib/marketAiEmbeddings.js";
 import { parseMarketAiChunkMetadata } from "../lib/marketAiVisualExtraction.js";
 import { requireAdminPermission, resolveUserIdOptional as resolveUserId } from "../lib/planCheck.js";
 import { extractForeignCommercialActors } from "../lib/marketAiCommercialActorLanguages.js";
+import { applyRetailScopeConstraints, inheritRetailScope, matchesRetailScope, formatRetailScopeDetails, retailHasExplicitVolume, previousRetailScopePlan, RETAIL_SCOPE_COLUMNS } from "../lib/marketAiRetailScope.js";
 import {
   applyPlanChangeToAllCredits,
   getOrCreateIaCredits,
@@ -3133,6 +3134,7 @@ export function applyRetailQuestionConstraints(
       delete toolArgs.marca;
     }
   }
+  applyRetailScopeConstraints(toolArgs, question);
 }
 
 /** Match a product query as complete normalized words, not arbitrary substrings. */
@@ -3395,7 +3397,7 @@ export function enforceRetailSkuVolumeOrder(
     || /\b(?:sku|ean|r[oó]tulos?|produtos?|vinhos?|c[oó]digo\s+de\s+barras|detalh(?:ar|e|amento))\b/i.test(question ?? "");
   const wantsMostExpensive = /\b(?:mais\s+caros?|ordene?\s+(?:por\s+)?pre[cç]o\s+(?:decrescente|maior))\b/i.test(question ?? "");
   const wantsCheapest = /\b(?:mais\s+baratos?|ordene?\s+(?:por\s+)?pre[cç]o\s+(?:crescente|menor))\b/i.test(question ?? "");
-  const wantsVolume = /\b(?:volume|garrafas?|unidades?|quantidade)\b/i.test(question ?? "");
+  const wantsVolume = retailHasExplicitVolume(question ?? "");
   if (hasProductLookup && wantsMostExpensive) {
     toolArgs.order_by = "preco_desc";
   } else if (hasProductLookup && wantsCheapest) {
@@ -3623,13 +3625,17 @@ export function finalizeRetailToolCall(
   toolName: string,
   toolArgs: Record<string, unknown>,
   sourceQuestion?: string,
+  previousPlan?: unknown,
 ): { name: string; args: Record<string, unknown> } {
-  const args = structuredClone(toolArgs);
+  const inherited = inheritRetailScope(toolName, toolArgs, sourceQuestion ?? "", previousPlan);
+  toolName = inherited.name;
+  const args = inherited.args;
   applyRetailQuestionConstraints(args, sourceQuestion);
-  if (toolName === "search_retail_products") {
+  if (toolName === "search_retail_products" && !inherited.preserveOrder) {
     enforceRetailSkuVolumeOrder(args, sourceQuestion);
   }
   applyTradePriceRangeConstraints(args, "market_brasil_retail", sourceQuestion);
+  if (sourceQuestion) applyRetailScopeConstraints(args, sourceQuestion);
   if (typeof args.pais_origem === "string") {
     args.pais_origem = normalizeGeoValue(args.pais_origem, "market_brasil_retail");
   }
@@ -6771,7 +6777,7 @@ async function queryRetailProducts(args: any): Promise<string> {
   };
 
   let rows: any[] = [];
-  if (shouldScanRetailProductRows({ ...args, order_by: orderBy })) {
+  if (args.categoria || args.vinho_tranquilo || args.tam_garrafa || args.segmento || shouldScanRetailProductRows({ ...args, order_by: orderBy })) {
     // PRECO RETAIL is text in the source table. A partial first page can miss a
     // valid exact range, so scan stable pages before filtering in JavaScript.
     const PAGE = 1_000;
@@ -6803,7 +6809,7 @@ async function queryRetailProducts(args: any): Promise<string> {
     if (rows.length === 0) return emptyResultMsg();
   }
 
-  rows = rows.filter((row: any) => isRetailUsablePriceRecord(row));
+  rows = rows.filter((row: any) => isRetailUsablePriceRecord(row) && matchesRetailScope(row, args));
   if (rows.length === 0) return emptyResultMsg();
 
   if (args.codigo_barra) {
@@ -6857,7 +6863,7 @@ async function queryRetailProducts(args: any): Promise<string> {
     : orderBy === "volume_desc" ? " (maior volume primeiro)"
     : orderBy === "preco_asc" ? " (mais baratos primeiro)"
       : orderBy === "preco_desc" ? " (mais caros primeiro)" : "";
-  return `${buildRetailResultTitle(args, "products")} (${rows.length})${orderNote}:\n${lines.join("\n")}`;
+  return `${buildRetailResultTitle(args, "products")} (${rows.length})${orderNote}:\n${formatRetailScopeDetails(args)}${lines.join("\n")}`;
 }
 
 async function queryRetailBrandPriceStats(args: any): Promise<string> {
@@ -6866,7 +6872,7 @@ async function queryRetailBrandPriceStats(args: any): Promise<string> {
   let offset = 0;
   while (true) {
     let q = supabaseAdmin.from("market_brasil_retail" as any)
-      .select('"MARCA","PRECO RETAIL","GARRAFAS","FINO / MESA","NAC / IMP"')
+      .select(RETAIL_SCOPE_COLUMNS)
       .ilike('"MARCA"', `%${String(args.marca).trim()}%`)
       .order("id", { ascending: true })
       .range(offset, offset + PAGE - 1);
@@ -6892,7 +6898,7 @@ async function queryRetailBrandPriceStats(args: any): Promise<string> {
     offset = 0;
     while (offset < 100_000) {
       let q = supabaseAdmin.from("market_brasil_retail" as any)
-        .select('"MARCA","PRECO RETAIL","GARRAFAS","FINO / MESA","NAC / IMP"')
+        .select(RETAIL_SCOPE_COLUMNS)
         .order("id", { ascending: true })
         .range(offset, offset + PAGE - 1);
       if (args.categoria)   q = (q as any).ilike('"CATEGORIA"', args.categoria);
@@ -6914,7 +6920,7 @@ async function queryRetailBrandPriceStats(args: any): Promise<string> {
     }
   }
 
-  const exactBrandRows = allRows.filter(row => matchesRetailBrandName(row["MARCA"], args.marca));
+  const exactBrandRows = allRows.filter(row => matchesRetailBrandName(row["MARCA"], args.marca) && matchesRetailScope(row, args));
   const averages = calculateRetailBrandAverages(
     exactBrandRows,
     args.preco_min != null ? Number(args.preco_min) : undefined,
@@ -6934,7 +6940,7 @@ async function queryRetailProductPriceStats(args: any): Promise<string> {
   let offset = 0;
   while (true) {
     let q = supabaseAdmin.from("market_brasil_retail" as any)
-      .select('"DESCRICAO COMPLETA","MARCA","FABRICANTE","CODIGO BARRA","TIPO","TAM. EMBALAGEM","PRECO RETAIL","GARRAFAS","FINO / MESA","NAC / IMP"')
+      .select(`${RETAIL_SCOPE_COLUMNS},"CODIGO BARRA"`)
       .ilike('"DESCRICAO COMPLETA"', `%${String(args.descricao).trim()}%`)
       .order("id", { ascending: true })
       .range(offset, offset + PAGE - 1);
@@ -6968,7 +6974,7 @@ async function queryRetailProductPriceStats(args: any): Promise<string> {
   if (matchedEans.length > 0) {
     const { data: eanRows, error: eanError } = await supabaseAdmin
       .from("market_brasil_retail" as any)
-      .select('"DESCRICAO COMPLETA","MARCA","FABRICANTE","CODIGO BARRA","TIPO","TAM. EMBALAGEM","PRECO RETAIL","GARRAFAS","FINO / MESA","NAC / IMP"')
+      .select(`${RETAIL_SCOPE_COLUMNS},"CODIGO BARRA"`)
       .in('"CODIGO BARRA"', matchedEans.map(Number));
     if (eanError) return toolFailureMsg(eanError.message);
     const matchedEanSet = new Set(matchedEans);
@@ -6977,7 +6983,7 @@ async function queryRetailProductPriceStats(args: any): Promise<string> {
   }
 
   const averages = calculateRetailProductAverages(
-    matchedRows,
+    matchedRows.filter(row => matchesRetailScope(row, args)),
     args.preco_min != null ? Number(args.preco_min) : undefined,
     args.preco_max != null ? Number(args.preco_max) : undefined,
   );
@@ -7028,7 +7034,7 @@ async function queryRetailStats(args: any): Promise<string> {
   let offset = 0;
   while (true) {
     let q = supabaseAdmin.from("market_brasil_retail" as any)
-      .select(`${col},"DESCRICAO COMPLETA","TIPO","PAIS DE ORIGEM","PRECO RETAIL","GARRAFAS","FINO / MESA","NAC / IMP"`)
+      .select(RETAIL_SCOPE_COLUMNS)
       .order("id", { ascending: true })
       .range(offset, offset + PAGE - 1);
     if (args.categoria)   q = (q as any).ilike('"CATEGORIA"',      args.categoria);
@@ -7053,7 +7059,7 @@ async function queryRetailStats(args: any): Promise<string> {
     const key = String(row[col.replace(/"/g, "")] ?? "");
     const p = retailNum(row["PRECO RETAIL"]);
     const v = retailNum(row["GARRAFAS"]);
-    if (!isRetailUsablePriceRecord(row) || !isRetailRankableEntity(key) || isNaN(p) || p <= 0 || isNaN(v) || v <= 0) continue;
+    if (!matchesRetailScope(row, args) || !isRetailUsablePriceRecord(row) || !isRetailRankableEntity(key) || isNaN(p) || p <= 0 || isNaN(v) || v <= 0) continue;
     if (args.tipo && !matchesRetailWineType(row["TIPO"], args.tipo)) continue;
     if (args.descricao && !matchesRetailProductDescription(row["DESCRICAO COMPLETA"], args.descricao)) continue;
     if (args.preco_min != null && p < Number(args.preco_min)) continue;
@@ -7092,6 +7098,7 @@ async function queryRetailStats(args: any): Promise<string> {
     `${i + 1}. ${formatEntity(r.name)} — preço médio R$ ${r.precoMedio.toFixed(2)} | ${r.shareReceita.toFixed(1)}% valor | ${r.shareVolume.toFixed(1)}% vol`
   );
   return `${buildRetailResultTitle({ ...args, group_by: groupBy, rank_by: args.rank_by }, "ranking")}:\n` +
+    formatRetailScopeDetails(args) +
     `**Denominadores: faturamento dos registros elegíveis do recorte para % valor; garrafas dos registros elegíveis do recorte para % vol. Registros sem preço/volume válido e entidades genéricas não entram na base.**\n` +
     rows2.join("\n");
 }
@@ -10155,6 +10162,16 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     // MODO RETAIL
     // ════════════════════════════════════════════════════════════════════════
     if (filtros.direcao === "retail") {
+      // Internal execution metadata is loaded from the owned session, never
+      // accepted from client filters. A failed read must not broaden a follow-up.
+      let previousRetailPlan: unknown;
+      if (session_id) {
+        const { data: retailSession, error: retailSessionError } = await supabaseAdmin
+          .from("market_ai_sessions").select("filtros")
+          .eq("id", session_id).eq("user_id", userId).maybeSingle();
+        if (retailSessionError) throw retailSessionError;
+        previousRetailPlan = previousRetailScopePlan((retailSession as any)?.filtros);
+      }
       const segmentExplanation = explainRetailPriceSegment(question, userLang);
       if (segmentExplanation) {
         finalSessionId = await upsertSession(finalSessionId, userId, filtros);
@@ -10189,12 +10206,12 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         aiAnswer = retailMarginUnavailableMsg();
       } else if (structuredFollowUp) {
         retailRequiredBlocks = ["retail_dispatch"];
-        retailToolArgs = [{ tool: "query_retail_stats", ...structuredFollowUp }];
+        retailToolArgs = [{ tool: "query_retail_stats", ...finalizeRetailToolCall("get_retail_stats", { ...structuredFollowUp }, question, previousRetailPlan).args }];
         retailPlan = createMarketAiExecutionPlan({
           tableName: "market_brasil_retail", mode: "retail", question, filtros,
           execution: { analysis_type: "ranking", required_blocks: ["1:query_retail_stats"], tool_args: retailToolArgs },
         });
-        const directResult = await queryRetailStats(structuredFollowUp);
+        const directResult = await queryRetailStats(retailToolArgs[0]);
         usedTools = true;
         toolReturnedData = isToolDataResult(directResult);
         groundedToolResults.push(directResult);
@@ -10242,19 +10259,13 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         retailRequiredBlocks = ["retail_dispatch"];
         retailToolArgs = [{
           tool: "query_retail_brand_price_stats",
-          group_by: "marca",
-          marca: namedBrandQuery,
-          top_n: 15,
+          ...finalizeRetailToolCall("get_retail_stats", { group_by: "marca", marca: namedBrandQuery, top_n: 15 }, question, previousRetailPlan).args,
         }];
         retailPlan = createMarketAiExecutionPlan({
           tableName: "market_brasil_retail", mode: "retail", question, filtros,
           execution: { analysis_type: "ranking", required_blocks: ["1:query_retail_brand_price_stats"], tool_args: retailToolArgs },
         });
-        const directResult = await queryRetailBrandPriceStats({
-          group_by: "marca",
-          marca: namedBrandQuery,
-          top_n: 15,
-        });
+        const directResult = await queryRetailBrandPriceStats(retailToolArgs[0]);
         usedTools = true;
         toolReturnedData = isToolDataResult(directResult);
         groundedToolResults.push(directResult);
@@ -10284,6 +10295,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
              String(fn.name),
              JSON.parse(fn.arguments || "{}") as Record<string, unknown>,
              question,
+              previousRetailPlan,
            );
            return {
              id: String(tc.id),
@@ -10406,7 +10418,12 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         res.json({ answer: aiAnswer, suggestions: extractSuggestions(aiAnswer), session_id: finalSessionId, credits_remaining, credits_total, turn_id: retailTurn.receipt.turn_id });
       } else {
         await saveMessages(finalSessionId, question, aiAnswer);
-        await appendSessionValidationReceipt(finalSessionId, userId, retailTurn.receipt);
+        const emptyScope = retailPlan && !retailDynamicPlanInvalid && groundedToolResults.length > 0
+          && groundedToolResults.every(result => result === emptyResultMsg() || result.endsWith(`\n${emptyResultMsg()}`));
+        // Reuse the existing atomic receipt append for valid empty scopes.
+        // This does not create a paid turn, alter a balance, or overwrite a paid plan.
+        const receipt = { ...retailTurn.receipt, ...(emptyScope ? { retail_scope_plan: retailPlan } : {}) };
+        await appendSessionValidationReceipt(finalSessionId, userId, receipt);
         res.json({ answer: aiAnswer, suggestions: extractSuggestions(aiAnswer), session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
       }
       return;

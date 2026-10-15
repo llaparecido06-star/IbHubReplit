@@ -1,0 +1,183 @@
+type Args = Record<string, any>;
+const norm = (value: unknown) => String(value ?? "").normalize("NFD")
+  .replace(/[\u0300-\u036f]/g, "").toUpperCase().trim();
+export const RETAIL_SCOPE_COLUMNS = '"CATEGORIA","DESCRICAO COMPLETA","MARCA","FABRICANTE","TIPO","PAIS DE ORIGEM","SEG PRECO RETAIL","TAM. EMBALAGEM","PRECO RETAIL","GARRAFAS","FINO / MESA","NAC / IMP"';
+
+/** Empty searches can refine scope without becoming paid turns. */
+export function previousRetailScopePlan(filters: Args | null | undefined): unknown {
+  const paidPlan = filters?._lastMarketAiExecutionPlan;
+  const receipts = Array.isArray(filters?._marketAiValidationReceipts) ? filters._marketAiValidationReceipts : [];
+  for (let index = receipts.length - 1; index >= 0; index--) {
+    const receipt = receipts[index];
+    if (receipt?.charged === true) return paidPlan;
+    const plan = receipt?.retail_scope_plan;
+    if (plan?.mode === "retail" && plan.table_name === "market_brasil_retail" && plan.plan_hash === receipt.plan_hash) return plan;
+  }
+  return paidPlan;
+}
+
+export function retailScopeNumber(value: unknown): number {
+  let text = String(value ?? "").trim().replace(/\s*(?:ML|REAIS)\s*$/i, "").replace(/[.,]+$/, "");
+  if (!text) return NaN;
+  if (text.includes(",")) text = text.replace(/\./g, "").replace(",", ".");
+  else if (/^\d{1,3}(?:\.\d{3})+$/.test(text)) text = text.replace(/\./g, "");
+  return Number(text);
+}
+
+/** Explicit bounds replace an inherited/model interval, never an approximation by letter. */
+export function applyRetailScopeConstraints(args: Args, question: string): void {
+  const q = norm(question);
+  const range = q.match(/\b(?:ENTRE|DE)\s*(?:R\$\s*)?([\d.,]+)\s*(?:REAIS?\s*)?(?:E|A|ATE|[-–—])\s*(?:R\$\s*)?([\d.,]+)/);
+  const lower = q.match(/\b(A PARTIR DE|ACIMA DE|MAIS DE|MINIMO DE|DESDE)\s*(?:R\$\s*)?([\d.,]+)(?![\d.,])/);
+  const upper = q.match(/\b(ATE|NO MAXIMO|ABAIXO DE|MENOS DE)\s*(?:R\$\s*)?([\d.,]+)(?![\d.,])/);
+  const unitAfter = (match: RegExpMatchArray) => !match[0].includes("R$") && !/[.,]$/.test(match[2])
+    && /^\s*(?:ML|LITROS?|MESES|ANOS|GARRAFAS|MARCAS|PRODUTOS|ROTULOS|SKUS)\b/.test(q.slice((match.index ?? 0) + match[0].length));
+  const lo = range ? retailScopeNumber(range[1]) : lower && !unitAfter(lower) ? retailScopeNumber(lower[2]) : undefined;
+  const hi = range ? retailScopeNumber(range[2]) : upper && !unitAfter(upper) ? retailScopeNumber(upper[2]) : undefined;
+  if ((lo != null || hi != null) && (lo == null || Number.isFinite(lo)) && (hi == null || Number.isFinite(hi))
+    && (lo == null || lo >= 0) && (hi == null || hi >= 0) && (lo == null || hi == null || lo <= hi)) {
+    delete args.preco_min; delete args.preco_max; delete args.segmento;
+    delete args.preco_min_exclusivo; delete args.preco_max_exclusivo;
+    if (lo != null) args.preco_min = lo;
+    if (hi != null) args.preco_max = hi;
+    if (!range && lower && /ACIMA|MAIS/.test(lower[1])) args.preco_min_exclusivo = true;
+    if (!range && upper && /ABAIXO|MENOS/.test(upper[1])) args.preco_max_exclusivo = true;
+  } else {
+    const segment = q.match(/\bSEG(?:MENTO)?\.?\s+([A-J])\b/);
+    if (segment) {
+      args.segmento = segment[1];
+      delete args.preco_min; delete args.preco_max;
+      delete args.preco_min_exclusivo; delete args.preco_max_exclusivo;
+    }
+  }
+  const size = q.match(/\b(\d{2,4})\s*ML\b/);
+  if (size) args.tam_garrafa = Number(size[1]);
+  const fine = /\bVINHOS?\s+(?:TRANQUILOS?\s+)?FINOS?\b/.test(q);
+  const still = /\b(?:VINHOS?\s+(?:FINOS?\s+)?TRANQUILOS?|TRANQUILOS?\s+FINOS?)\b/.test(q);
+  if (/\bESPUMANTES?\b/.test(q)) {
+    args.categoria = "ESPUMANTE";
+    delete args.vinho_tranquilo;
+    if (!fine) delete args.fino_mesa;
+  } else if (fine || still || /\bAPENAS\s+VINHOS?\b/.test(q)) {
+    args.categoria = "VINHO";
+    if (still) args.vinho_tranquilo = true;
+  }
+  if (fine) args.fino_mesa = "Vinho Fino";
+  const excluded = q.match(/(?:^|[,;])\s*(?:O\s+|A\s+)?([^,;!?]+?)\s+NAO\s+(?:E|SAO)\s+(?:UM[A]?\s+)?VINHOS?\b/);
+  if (excluded) {
+    args.exclude_entities = [...new Set([...(Array.isArray(args.exclude_entities) ? args.exclude_entities : []), excluded[1].trim()])];
+  }
+  const national = /\bNACIONA(?:L|IS)\b/.test(q);
+  const imported = /\bIMPORTADOS?\b/.test(q);
+  if (national && !imported) args.nac_imp = "Nacional";
+  if (imported && !national) args.nac_imp = "Importado";
+  if (/\bSEM\s+(?:O\s+)?FILTRO\s+DE\s+PRECO\b/.test(q)) {
+    delete args.preco_min; delete args.preco_max; delete args.segmento;
+    delete args.preco_min_exclusivo; delete args.preco_max_exclusivo;
+  }
+  if (args.preco_min != null || args.preco_max != null) delete args.segmento;
+}
+
+const scopeKeys = ["preco_min", "preco_max", "preco_min_exclusivo", "preco_max_exclusivo", "segmento",
+  "categoria", "tipo", "vinho_tranquilo", "fino_mesa", "tam_garrafa", "pais_origem", "nac_imp", "marca", "fabricante", "descricao", "exclude_entities"];
+
+/** Reuse only a prior Retail plan, only for an explicit continuation, and only its common scope. */
+export function inheritRetailScope(name: string, proposed: Args, question: string, previous?: unknown): { name: string; args: Args; preserveOrder?: boolean } {
+  const plan = previous as { mode?: string; table_name?: string; question?: string; execution?: { tool_args?: Args[] } } | undefined;
+  const q = norm(question);
+  const continuation = /^(?:APENAS|SOMENTE|CONSIDER(?:AR|E)|EXCLU(?:IR|A)|REMOV(?:ER|A)|ACRESCENT(?:AR|E)|E\b|AGORA\b)/.test(q)
+    || /\b(?:MESMO|NESSE|NESTE)\s+RECORTE\b/.test(q)
+    || /\bNAO\s+(?:E|SAO)\s+(?:UM[A]?\s+)?VINHOS?\b/.test(q)
+    || /^QUAIS (?:OS )?(?:ITENS|SKUS|PRODUTOS|ROTULOS)\??$/.test(q);
+  const reset = /\b(?:NOVA (?:PESQUISA|CONSULTA)|DO ZERO|SEM FILTROS)\b/.test(q);
+  const calls = plan?.mode === "retail" && plan.table_name === "market_brasil_retail"
+    ? (plan.execution?.tool_args ?? []).map(call => {
+      const scope = structuredClone(call);
+      // Old executions could omit explicit numeric/category constraints.
+      // Recover them for this NEW turn, never rewrite the historical plan/hash.
+      if (typeof plan.question === "string") applyRetailScopeConstraints(scope, plan.question);
+      return scope;
+    }) : [];
+  const args = structuredClone(proposed);
+  if (reset) {
+    for (const key of scopeKeys) delete args[key];
+  }
+  if (!continuation || reset || !calls.length) {
+    if (/^QUAIS (?:OS )?(?:ITENS|SKUS|PRODUTOS|ROTULOS)\??$/.test(q)) {
+      name = "search_retail_products";
+      delete args.group_by;
+      args.order_by = "value_desc";
+    }
+    return { name, args };
+  }
+  for (const key of scopeKeys) {
+    if (calls[0][key] !== undefined && calls.every(call => JSON.stringify(call[key]) === JSON.stringify(calls[0][key]))) {
+      args[key] = structuredClone(calls[0][key]);
+    }
+  }
+  const keepMetric = !retailHasExplicitVolume(question) && !/\b(?:FATURAMENTO|VALOR|MAIS CAROS?|MAIS BARATOS?)\b/.test(q);
+  if (keepMetric && calls.length === 1) {
+    for (const key of ["rank_by", "order_by", "top_n", "limit"]) {
+      if (calls[0][key] !== undefined) args[key] = calls[0][key];
+    }
+  }
+  if (/^QUAIS (?:OS )?(?:ITENS|SKUS|PRODUTOS|ROTULOS)\??$/.test(q)) {
+    name = "search_retail_products";
+    delete args.group_by;
+    args.order_by = keepMetric && calls[0].rank_by === "volume" ? "volume_desc" : args.order_by ?? "value_desc";
+  } else if (calls.length === 1 && /^(?:APENAS|SOMENTE|CONSIDER(?:AR|E))\b/.test(q)
+    && ["get_retail_stats", "search_retail_products"].includes(String(calls[0].tool))) {
+    name = String(calls[0].tool);
+    if (calls[0].group_by) args.group_by = calls[0].group_by;
+    if (calls[0].order_by) args.order_by = calls[0].order_by;
+  }
+  return { name, args, preserveOrder: keepMetric && Boolean(args.order_by) };
+}
+
+export function retailHasExplicitVolume(question: string): boolean {
+  const text = norm(question).replace(/\bGARRAFAS?\s+(?:DE\s+)?\d+\s*ML\b/g, "");
+  return /\b(?:VOLUME|GARRAFAS?|UNIDADES?|QUANTIDADE)\b/.test(text);
+}
+
+/** Apply the same row-level scope before aggregation, denominator calculation or SKU ranking. */
+export function matchesRetailScope(row: Args, args: Args): boolean {
+  // Source numbers follow the existing Retail SQL/parser semantics: a dot
+  // alone is a decimal separator; only comma-bearing values remove thousands.
+  const sourceNumber = (value: unknown) => {
+    const text = String(value ?? "").trim().replace(/\s*ML$/i, "");
+    return text ? Number(text.includes(",") ? text.replace(/\./g, "").replace(",", ".") : text) : NaN;
+  };
+  const price = sourceNumber(row["PRECO RETAIL"]);
+  if (args.preco_min != null && (!Number.isFinite(price) || (args.preco_min_exclusivo ? price <= Number(args.preco_min) : price < Number(args.preco_min)))) return false;
+  if (args.preco_max != null && (!Number.isFinite(price) || (args.preco_max_exclusivo ? price >= Number(args.preco_max) : price > Number(args.preco_max)))) return false;
+  if (args.tam_garrafa != null && sourceNumber(row["TAM. EMBALAGEM"]) !== Number(args.tam_garrafa)) return false;
+  if (args.segmento && norm(row["SEG PRECO RETAIL"]).match(/^[A-J]\b/)?.[0] !== norm(args.segmento).match(/^[A-J]\b/)?.[0]) return false;
+  const type = norm(row.TIPO);
+  const description = norm(row["DESCRICAO COMPLETA"]);
+  const words = (value: unknown) => norm(value).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const entityText = ` ${words(`${row.MARCA ?? ""} ${row["DESCRICAO COMPLETA"] ?? ""}`)} `;
+  if (Array.isArray(args.exclude_entities) && args.exclude_entities.some((name: unknown) => words(name) && entityText.includes(` ${words(name)} `))) return false;
+  const sparkling = /ESPUMANTE|FRISANTE/.test(`${norm(row.CATEGORIA)} ${type} ${description}`);
+  if (args.vinho_tranquilo && sparkling) return false;
+  if (norm(args.categoria) === "VINHO") {
+    const wine = /^(?:VINHO )?(?:TINTO|BRANCO|ROSE)$/.test(type) || /^VINHO\b/.test(description);
+    if (!wine || sparkling || /^(?:COQUETEL|LICOR|BEBIDA MISTA)\b/.test(description)) return false;
+  } else if (norm(args.categoria) === "ESPUMANTE" && !sparkling) return false;
+  for (const [arg, column] of [["fino_mesa", "FINO / MESA"], ["nac_imp", "NAC / IMP"],
+    ["pais_origem", "PAIS DE ORIGEM"], ["fabricante", "FABRICANTE"], ["marca", "MARCA"]] as const) {
+    if (args[arg] && !norm(row[column]).includes(norm(args[arg]))) return false;
+  }
+  return true;
+}
+
+export function formatRetailScopeDetails(args: Args): string {
+  const parts = [
+    args.pais_origem ? `origem: ${args.pais_origem}` : "",
+    args.fino_mesa ? String(args.fino_mesa) : "",
+    args.vinho_tranquilo ? "vinho tranquilo" : "",
+    args.tam_garrafa ? `${args.tam_garrafa} ml` : "",
+    args.segmento ? `segmento ${args.segmento}` : "",
+    Array.isArray(args.exclude_entities) && args.exclude_entities.length ? `excluídos: ${args.exclude_entities.join(", ")}` : "",
+  ].filter(Boolean);
+  return parts.length ? `**Filtros aplicados: ${parts.join("; ")}.**\n` : "";
+}

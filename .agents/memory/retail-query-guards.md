@@ -50,3 +50,15 @@ Perguntas sobre **o significado** de uma faixa ou letra de segmentação Retail 
 **Why:** Uma pergunta “o que é Seg. C?” disparou outro ranking, com percentuais diferentes do recorte anterior. Reconsultar dados não define o termo e induz o usuário a crer que a letra representa outra métrica ou qualidade.
 
 **How to apply:** Separe perguntas conceituais de pedidos de novos preços ou participações antes de escolher ferramentas e cobrar. Responda no idioma do usuário, sem inventar valores para o recorte anterior.
+
+Não trate a classificação Fino/Mesa como prova suficiente de que um registro é vinho tranquilo. Exclusões declaradas pelo usuário devem ser interpretadas genericamente, sem exceções fixas por marca ou empresa.
+
+**Why:** A auditoria de 2026-10-15 encontrou bebidas não vínicas em respostas pedidas como vinho fino; repetir apenas Fino/Mesa não resolveu a correção solicitada.
+
+**How to apply:** Combine categoria, tipo e descrição disponíveis; respeite exclusões explícitas no mesmo recorte. Uma classificação contraditória da fonte continua sendo um problema de qualidade de dados, não uma justificativa para cadastrar regras por empresa.
+
+No Retail, uma consulta válida sem registros também define o contexto dos acompanhamentos, mas não deve substituir a identidade de um turno pago nem gerar débito.
+
+**Why:** Usar apenas o último plano pago faz “quais os itens?” voltar a um recorte anterior quando a pesquisa mais recente não encontrou dados. A identidade paga precisa permanecer intacta para auditoria e idempotência.
+
+**How to apply:** Preserve o contexto vazio de forma separada da identidade paga e use persistência atômica. Para sessões antigas, recupere restrições explícitas da pergunta anterior somente ao materializar um novo plano; nunca reescreva hashes ou recibos históricos.
