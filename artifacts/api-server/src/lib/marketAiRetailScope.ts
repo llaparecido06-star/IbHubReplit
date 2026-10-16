@@ -27,6 +27,23 @@ export function retailScopeNumber(value: unknown): number {
 /** Explicit bounds replace an inherited/model interval, never an approximation by letter. */
 export function applyRetailScopeConstraints(args: Args, question: string): void {
   const q = norm(question);
+  // A commercial designation is a description cut, never a price-band letter.
+  const designation = /\bGRAN RESERVA\b/.test(q) || norm(args.segmento) === "GRAN RESERVA";
+  if (designation) {
+    if (!args.descricao || !norm(args.descricao).includes("GRAN RESERVA")) args.descricao = "Gran Reserva";
+    if (norm(args.segmento) === "GRAN RESERVA") delete args.segmento;
+  }
+  const grouping = [
+    ["MARCAS", "marca"], ["FABRICANTES", "fabricante"], ["CATEGORIAS", "categoria"],
+    ["TIPOS", "tipo"], ["PAISES", "pais_origem"], ["SEGMENTOS", "segmento"],
+  ].filter(([word]) => new RegExp(`\\b${word}\\b`).test(q));
+  const products = /\b(?:SKUS|ROTULOS|PRODUTOS|ITENS)\b/.test(q);
+  if (grouping.length === 1 && !products) {
+    args.group_by = grouping[0][1];
+    args.result_kind = "ranking";
+  } else if (/\bPRECO\s+MEDIO\b/.test(q) && !/\b(?:RANKING|PRINCIPAIS|MAIORES)\b/.test(q)) {
+    args.result_kind = "price";
+  }
   const range = q.match(/\b(?:ENTRE|DE)\s*(?:R\$\s*)?([\d.,]+)\s*(?:REAIS?\s*)?(?:E|A|ATE|[-–—])\s*(?:R\$\s*)?([\d.,]+)/);
   const lower = q.match(/\b(A PARTIR DE|ACIMA DE|MAIS DE|MINIMO DE|DESDE)\s*(?:R\$\s*)?([\d.,]+)(?![\d.,])/);
   const upper = q.match(/\b(ATE|NO MAXIMO|ABAIXO DE|MENOS DE)\s*(?:R\$\s*)?([\d.,]+)(?![\d.,])/);
@@ -117,7 +134,7 @@ export function inheritRetailScope(name: string, proposed: Args, question: strin
   }
   const keepMetric = !retailHasExplicitVolume(question) && !/\b(?:FATURAMENTO|VALOR|MAIS CAROS?|MAIS BARATOS?)\b/.test(q);
   if (keepMetric && calls.length === 1) {
-    for (const key of ["rank_by", "order_by", "top_n", "limit"]) {
+    for (const key of ["rank_by", "order_by", "top_n", "limit", "result_kind"]) {
       if (calls[0][key] !== undefined) args[key] = calls[0][key];
     }
   }
@@ -126,8 +143,8 @@ export function inheritRetailScope(name: string, proposed: Args, question: strin
     delete args.group_by;
     args.order_by = keepMetric && calls[0].rank_by === "volume" ? "volume_desc" : args.order_by ?? "value_desc";
   } else if (calls.length === 1 && /^(?:APENAS|SOMENTE|CONSIDER(?:AR|E))\b/.test(q)
-    && ["get_retail_stats", "search_retail_products"].includes(String(calls[0].tool))) {
-    name = String(calls[0].tool);
+    && ["get_retail_stats", "query_retail_stats", "search_retail_products"].includes(String(calls[0].tool))) {
+    name = calls[0].tool === "query_retail_stats" ? "get_retail_stats" : String(calls[0].tool);
     if (calls[0].group_by) args.group_by = calls[0].group_by;
     if (calls[0].order_by) args.order_by = calls[0].order_by;
   }
@@ -151,10 +168,14 @@ export function matchesRetailScope(row: Args, args: Args): boolean {
   if (args.preco_min != null && (!Number.isFinite(price) || (args.preco_min_exclusivo ? price <= Number(args.preco_min) : price < Number(args.preco_min)))) return false;
   if (args.preco_max != null && (!Number.isFinite(price) || (args.preco_max_exclusivo ? price >= Number(args.preco_max) : price > Number(args.preco_max)))) return false;
   if (args.tam_garrafa != null && sourceNumber(row["TAM. EMBALAGEM"]) !== Number(args.tam_garrafa)) return false;
-  if (args.segmento && norm(row["SEG PRECO RETAIL"]).match(/^[A-J]\b/)?.[0] !== norm(args.segmento).match(/^[A-J]\b/)?.[0]) return false;
+  if (args.segmento) {
+    const segment = norm(args.segmento).match(/^[A-J]\b/)?.[0];
+    if (!segment || norm(row["SEG PRECO RETAIL"]).match(/^[A-J]\b/)?.[0] !== segment) return false;
+  }
   const type = norm(row.TIPO);
   const description = norm(row["DESCRICAO COMPLETA"]);
   const words = (value: unknown) => norm(value).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  if (args.descricao && !` ${words(description)} `.includes(` ${words(args.descricao)} `)) return false;
   const entityText = ` ${words(`${row.MARCA ?? ""} ${row["DESCRICAO COMPLETA"] ?? ""}`)} `;
   if (Array.isArray(args.exclude_entities) && args.exclude_entities.some((name: unknown) => words(name) && entityText.includes(` ${words(name)} `))) return false;
   const sparkling = /ESPUMANTE|FRISANTE/.test(`${norm(row.CATEGORIA)} ${type} ${description}`);
@@ -177,6 +198,7 @@ export function formatRetailScopeDetails(args: Args): string {
     args.vinho_tranquilo ? "vinho tranquilo" : "",
     args.tam_garrafa ? `${args.tam_garrafa} ml` : "",
     args.segmento ? `segmento ${args.segmento}` : "",
+    args.descricao ? `descrição contém: ${args.descricao}` : "",
     Array.isArray(args.exclude_entities) && args.exclude_entities.length ? `excluídos: ${args.exclude_entities.join(", ")}` : "",
   ].filter(Boolean);
   return parts.length ? `**Filtros aplicados: ${parts.join("; ")}.**\n` : "";

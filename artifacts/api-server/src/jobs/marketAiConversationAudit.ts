@@ -8,6 +8,7 @@ import {
   type MarketConversationAuditCase,
   type StoredMarketValidationReceipt,
 } from "../lib/marketAiIntent.js";
+import type { MarketAuditMessage, MarketAuditPlan } from "../lib/marketAiAuditEvidence.js";
 
 const supabaseAdmin = createClient(config.EXPO_PUBLIC_SUPABASE_URL, config.SUPABASE_SERVICE_ROLE_KEY, {
   auth: { autoRefreshToken: false, persistSession: false },
@@ -82,12 +83,25 @@ export async function marketAiConversationAuditJob(hours = 12): Promise<MarketAi
     snapshot = { ...snapshot, generated_at: new Date().toISOString(), since, sessions_scanned: 0, sessions_flagged: 0, critical_cases: 0, warning_cases: 0, by_code: {}, review_counts: { pending: 0, confirmed: 0, false_positive: 0, corrected: 0 }, sessions: [] };
     return snapshot;
   }
-  const [messagesResult, usageResult] = await Promise.all([
-    supabaseAdmin.from("market_ai_messages").select("session_id, role, content, created_at").in("session_id", ids).gte("created_at", since).order("created_at", { ascending: true }),
-    supabaseAdmin.from("ai_credit_usage_log").select("session_id, credits_used, created_at").in("session_id", ids).eq("credit_type", "market_ia").gte("created_at", since),
+  // Stable pagination is for transport only; pairing below uses identities,
+  // never the relative UUID ordering of messages with equal timestamps.
+  async function loadWindow(table: string, columns: string, key = "id"): Promise<any[]> {
+    const rows: any[] = [];
+    for (let offset = 0; ; offset += 500) {
+      let query = supabaseAdmin.from(table as any).select(columns).in("session_id", ids)
+        .gte("created_at", since).order("created_at", { ascending: true }).order(key, { ascending: true });
+      if (table === "ai_credit_usage_log") query = query.eq("credit_type", "market_ia");
+      const { data, error } = await query.range(offset, offset + 499);
+      if (error) throw error;
+      rows.push(...(data ?? []));
+      if ((data ?? []).length < 500) return rows;
+    }
+  }
+  const [messages, usageRows, paidTurns] = await Promise.all([
+    loadWindow("market_ai_messages", "id, session_id, role, content, created_at, paid_turn_id"),
+    loadWindow("ai_credit_usage_log", "id, session_id, credits_used, created_at, paid_turn_id"),
+    loadWindow("market_ai_paid_turns", "turn_id, session_id, plan_hash, execution_plan, receipt, user_message_id, assistant_message_id", "turn_id"),
   ]);
-  if (messagesResult.error) throw messagesResult.error;
-  if (usageResult.error) throw usageResult.error;
   const userIds = [...new Set(sessions.map((session: any) => String(session.user_id)).filter(Boolean))];
   const [profilesByIdResult, profilesByUserIdResult] = await Promise.all([
     supabaseAdmin.from("profiles").select("id, user_id, full_name, username").in("id", userIds),
@@ -102,14 +116,17 @@ export async function marketAiConversationAuditJob(hours = 12): Promise<MarketAi
     if (profile.id) userNames.set(String(profile.id), name);
     if (profile.user_id) userNames.set(String(profile.user_id), name);
   }
-  const messagesBySession = new Map<string, Array<{ role: string; content: string }>>();
-  for (const message of messagesResult.data ?? []) {
+  const messagesBySession = new Map<string, MarketAuditMessage[]>();
+  for (const message of messages) {
     const list = messagesBySession.get((message as any).session_id) ?? [];
-    list.push({ role: String((message as any).role), content: String((message as any).content ?? "") });
+    list.push({
+      id: message.id, role: String(message.role), content: String(message.content ?? ""),
+      created_at: message.created_at, paid_turn_id: message.paid_turn_id,
+    });
     messagesBySession.set((message as any).session_id, list);
   }
   const usageBySession = new Map<string, number>();
-  for (const usage of usageResult.data ?? []) {
+  for (const usage of usageRows) {
     const id = String((usage as any).session_id);
     const amount = Number((usage as any).credits_used);
     if (Number.isFinite(amount) && amount > 0) {
@@ -125,13 +142,28 @@ export async function marketAiConversationAuditJob(hours = 12): Promise<MarketAi
   let warning = 0;
   for (const session of sessions) {
     const raw = session as any;
+    const turns = paidTurns.filter(turn => turn.session_id === raw.id);
+    const receipts = new Map<string, StoredMarketValidationReceipt>();
+    for (const receipt of (Array.isArray(raw.filtros?._marketAiValidationReceipts)
+      ? raw.filtros._marketAiValidationReceipts : []) as StoredMarketValidationReceipt[]) {
+      if (receipt.created_at >= since) receipts.set(receipt.turn_id ?? receipt.created_at, receipt);
+    }
+    for (const turn of turns) {
+      if (!turn.receipt) continue;
+      receipts.set(turn.turn_id, {
+        ...turn.receipt, turn_id: turn.turn_id, plan_hash: turn.plan_hash,
+        user_message_id: turn.user_message_id ?? turn.receipt.user_message_id,
+        assistant_message_id: turn.assistant_message_id ?? turn.receipt.assistant_message_id,
+      });
+    }
     const cases = auditMarketAiConversation({
       messages: messagesBySession.get(raw.id) ?? [],
       intent: parseStoredValidatedRankingIntent(raw.filtros?._validatedRankingIntent, "market_brasil_imports"),
-      receipts: Array.isArray(raw.filtros?._marketAiValidationReceipts)
-        ? (raw.filtros._marketAiValidationReceipts as StoredMarketValidationReceipt[])
-          .filter(receipt => receipt.created_at >= since)
-        : [],
+      receipts: [...receipts.values()],
+      executionPlans: [
+        ...turns.map(turn => turn.execution_plan),
+        ...(Array.isArray(raw.filtros?._marketAiExecutionPlans) ? raw.filtros._marketAiExecutionPlans : []),
+      ].filter((plan): plan is MarketAuditPlan => Boolean(plan?.plan_hash)),
       usageCount: usageBySession.get(raw.id) ?? 0,
     });
     if (!cases.length) continue;

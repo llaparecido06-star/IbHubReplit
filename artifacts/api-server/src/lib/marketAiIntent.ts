@@ -3,6 +3,8 @@ import { FILTERED_RPC_DIMENSIONS, FILTERED_RPC_MONTH_TABLES, getTradePriceInfo }
 import { inferImporterPortuguesePortfolio, isSimilarOptionsRequest } from "./marketAiImporterPortfolio.js";
 import { extractBrasilImportsCommercialActors, hasBrasilImportsCommercialLabels, isBrasilImportsCommercialActorCorrection } from "./marketAiCommercialActors.js";
 import { requestedCommercialDimension } from "./marketAiRequestedAnswer.js";
+import { pairMarketAuditExchanges, isMarketAuditControlAnswer, marketAuditPlanHasFilter, type MarketAuditMessage, type MarketAuditPlan } from "./marketAiAuditEvidence.js";
+import { applyRetailScopeConstraints, inheritRetailScope } from "./marketAiRetailScope.js";
 
 export interface MarketIntentFilter {
   dim: string;
@@ -308,6 +310,12 @@ export interface StoredMarketValidationReceipt {
   post_ok: boolean;
   charged: boolean;
   reasons: string[];
+  turn_id?: string;
+  plan_hash?: string;
+  user_message_id?: string;
+  assistant_message_id?: string;
+  billing_policy?: string;
+  billing_validated?: boolean;
 }
 
 export type MarketConversationAuditCode =
@@ -332,22 +340,49 @@ export interface MarketConversationAuditCase {
 }
 
 export function auditMarketAiConversation(input: {
-  messages: Array<{ role: string; content: string }>;
+  messages: MarketAuditMessage[];
   intent?: ValidatedRankingIntent | null;
   receipts?: StoredMarketValidationReceipt[];
+  executionPlans?: MarketAuditPlan[];
   usageCount?: number | null;
 }): MarketConversationAuditCase[] {
   const cases: MarketConversationAuditCase[] = [];
-  const exchanges: Array<{ question: string; answer: string; messageIndex: number }> = [];
-  for (let index = 0; index < input.messages.length; index += 1) {
-    const message = input.messages[index];
-    if (message.role !== "user") continue;
-    const answer = input.messages[index + 1]?.role === "assistant"
-      ? input.messages[index + 1]
-      : null;
-    if (answer) exchanges.push({ question: message.content, answer: answer.content, messageIndex: index });
-  }
+  const exchanges = pairMarketAuditExchanges(input.messages, input.receipts);
+  let previousRetailPlan: MarketAuditPlan | undefined;
   for (const exchange of exchanges) {
+    if (isMarketAuditControlAnswer(exchange.answer)) continue;
+    const plan = exchange.receipt?.plan_hash
+      ? input.executionPlans?.find(item => item.plan_hash === exchange.receipt!.plan_hash)
+      : undefined;
+    // Legacy single-exchange callers remain supported. A final session intent
+    // cannot describe earlier turns, even when no paid identity is available.
+    const intent = plan
+      ? parseStoredValidatedRankingIntent(plan.intent, plan.table_name ?? "market_brasil_imports")
+      : exchanges.length === 1 && !input.executionPlans?.length ? input.intent : null;
+    if (plan?.table_name === "market_brasil_retail") {
+      const expected = inheritRetailScope("get_retail_stats", {}, exchange.question, previousRetailPlan).args;
+      applyRetailScopeConstraints(expected, exchange.question);
+      const calls = plan.execution?.tool_args ?? [];
+      if (expected.descricao && calls.length
+        && !calls.every(call => normalizeReceiptEntity(String(call.descricao ?? ""))
+          .includes(normalizeReceiptEntity(String(expected.descricao))))) {
+        cases.push({
+          code: "explicit_entity_absent", severity: "critical", message_index: exchange.messageIndex,
+          detail: `Restrição de descrição ${expected.descricao} ausente nos argumentos executados do Retail.`,
+        });
+      }
+      if (expected.result_kind === "ranking" && expected.group_by
+        && (calls.some(call => call.group_by !== expected.group_by)
+          || /Preço médio retail do vinho\/produto|Produtos\/rótulos de vinhos/i.test(exchange.answer))) {
+        cases.push({
+          code: "incomplete_years_or_dimensions", severity: "critical", message_index: exchange.messageIndex,
+          detail: `Retail pediu agrupamento por ${expected.group_by}, mas o plano ou a resposta entregou outra dimensão.`,
+        });
+      }
+      previousRetailPlan = { ...plan, mode: "retail", question: exchange.question };
+    } else if (plan) {
+      previousRetailPlan = undefined;
+    }
     const years = [...new Set([...exchange.question.matchAll(/\b(20\d{2})\b/g)].map(match => match[1]))];
     for (const year of years) {
       if (!new RegExp(`\\b${year}\\b`).test(exchange.answer)) {
@@ -356,7 +391,8 @@ export function auditMarketAiConversation(input: {
     }
     const entities = extractExplicitReceiptEntities(exchange.question);
     for (const entity of entities) {
-      if (!normalizeReceiptEntity(exchange.answer).includes(entity.val)) {
+      const preserved = plan && marketAuditPlanHasFilter(plan, entity.dim, entity.val);
+      if (!preserved && !normalizeReceiptEntity(exchange.answer).includes(normalizeReceiptEntity(entity.val))) {
         cases.push({ code: "explicit_entity_absent", severity: "critical", message_index: exchange.messageIndex, detail: `${entity.dim} ${entity.val} não aparece na resposta.` });
         if (/^\s*(?:##|\d+\.)/m.test(exchange.answer)) {
           cases.push({ code: "specific_query_became_general", severity: "critical", message_index: exchange.messageIndex, detail: "A resposta contém ranking, mas omite a entidade explicitamente pedida." });
@@ -377,12 +413,14 @@ export function auditMarketAiConversation(input: {
 
     // These checks intentionally use only explicit wording.  A country in a
     // company name (for example, "Wines of Argentina") is not geography.
-    if (input.intent) {
+    if (intent || plan) {
       const mentionedCountries = extractExplicitGeographicCountries(exchange.question);
-      const scopedCountries = input.intent.filters
+      const scopedCountries = (intent?.filters ?? [])
         .filter(filter => filter.dim === "pais_origem" || filter.dim === "continente")
         .map(filter => normalizeReceiptEntity(filter.val));
-      const missingCountries = mentionedCountries.filter(country => !scopedCountries.includes(country));
+      const missingCountries = mentionedCountries.filter(country => plan
+        ? !marketAuditPlanHasFilter(plan, "pais_origem", country)
+        : !scopedCountries.includes(country));
       if (missingCountries.length > 0) {
         cases.push({
           code: "geographic_mismatch",
@@ -391,12 +429,12 @@ export function auditMarketAiConversation(input: {
           detail: `Geografia explícita (${missingCountries.join(", ")}) não está no escopo validado.`,
         });
       }
-      if (input.intent.unsupported_dimensions?.length) {
+      if (intent?.unsupported_dimensions?.length) {
         cases.push({
           code: "unsupported_dimension",
           severity: "critical",
           message_index: exchange.messageIndex,
-          detail: `Dimensão não suportada: ${input.intent.unsupported_dimensions.join(", ")}.`,
+          detail: `Dimensão não suportada: ${intent.unsupported_dimensions.join(", ")}.`,
         });
       }
 
@@ -412,16 +450,16 @@ export function auditMarketAiConversation(input: {
         });
       }
 
-      const expectedDimensions = [...new Set(input.intent.dimensions?.filter(Boolean) ?? [input.intent.dimension])];
-      const expectedMetrics = input.intent.rank_metrics?.length
-        ? [...new Set(input.intent.rank_metrics)]
-        : [input.intent.rank_by];
-      const expectedYears = input.intent.comparison_years?.length
-        ? input.intent.comparison_years
-        : input.intent.ano_inicio != null && input.intent.ano_fim != null
+      const expectedDimensions = [...new Set(intent?.dimensions?.filter(Boolean) ?? (intent ? [intent.dimension] : []))];
+      const expectedMetrics = intent?.rank_metrics?.length
+        ? [...new Set(intent.rank_metrics)]
+        : intent ? [intent.rank_by] : [];
+      const expectedYears = intent?.comparison_years?.length
+        ? intent.comparison_years
+        : intent?.ano_inicio != null && intent.ano_fim != null
           ? (() => {
-            const startYear = input.intent!.ano_inicio!;
-            const endYear = input.intent!.ano_fim!;
+            const startYear = intent.ano_inicio!;
+            const endYear = intent.ano_fim!;
             return Array.from({ length: Math.min(6, endYear - startYear + 1) }, (_, index) => startYear + index);
           })()
           : [];
@@ -458,7 +496,8 @@ export function auditMarketAiConversation(input: {
     cases.push({ code: "repeated_corrections", severity: "warning", detail: `${correctionCount} correções explícitas na mesma sessão.` });
   }
   const approvedChargedReceipts = (input.receipts ?? []).filter(receipt =>
-    receipt.pre_ok && receipt.post_ok && receipt.charged
+    receipt.charged && (receipt.billing_policy === "data_returned"
+      ? receipt.billing_validated === true : receipt.pre_ok && receipt.post_ok)
   ).length;
   if (
     input.usageCount != null

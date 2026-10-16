@@ -128,4 +128,32 @@ describe("Retail authoritative price and category scope", () => {
     expect(retailHasExplicitVolume("apenas garrafas de 750ml")).toBe(false);
     expect(retailHasExplicitVolume("por quantidade de garrafas de 750ml")).toBe(true);
   });
+  it("uses Gran Reserva as a description filter and keeps the requested grouping", () => {
+    const args: Record<string, any> = { segmento: "Gran Reserva", group_by: "fabricante" };
+    applyRetailScopeConstraints(args, "quais as marcas Gran Reserva?");
+    expect(args).toMatchObject({ descricao: "Gran Reserva", group_by: "marca", result_kind: "ranking" });
+    expect(args).not.toHaveProperty("segmento");
+    expect(matchesRetailScope(row({ "DESCRICAO COMPLETA": "VINHO EXEMPLO GRAN RESERVA 750ML" }), args)).toBe(true);
+    expect(matchesRetailScope(row(), args)).toBe(false);
+    expect(matchesRetailScope(row(), { segmento: "Gran Reserva" })).toBe(false);
+  });
+  it("recovers a legacy designation for a new follow-up without mutating its historical hash", () => {
+    const previous = {
+      mode: "retail", table_name: "market_brasil_retail", plan_hash: "historical",
+      question: "quais as marcas Gran Reserva?",
+      execution: { tool_args: [{ tool: "query_retail_stats", group_by: "marca", segmento: "Gran Reserva", rank_by: "volume" }] },
+    };
+    const before = JSON.stringify(previous);
+    const next = inheritRetailScope("get_retail_stats", {}, "apenas Chile", previous);
+    expect(next).toMatchObject({ name: "get_retail_stats", args: {
+      descricao: "Gran Reserva", group_by: "marca", result_kind: "ranking", rank_by: "volume",
+    } });
+    expect(next.args).not.toHaveProperty("segmento");
+    expect(JSON.stringify(previous)).toBe(before);
+  });
+  it("keeps explicit mean-price questions distinct from brand-ranking requests", () => {
+    const args = {};
+    applyRetailScopeConstraints(args, "Qual o preço médio do vinho Gran Reserva?");
+    expect(args).toMatchObject({ descricao: "Gran Reserva", result_kind: "price" });
+  });
 });

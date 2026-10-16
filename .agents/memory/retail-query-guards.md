@@ -62,3 +62,15 @@ No Retail, uma consulta válida sem registros também define o contexto dos acom
 **Why:** Usar apenas o último plano pago faz “quais os itens?” voltar a um recorte anterior quando a pesquisa mais recente não encontrou dados. A identidade paga precisa permanecer intacta para auditoria e idempotência.
 
 **How to apply:** Preserve o contexto vazio de forma separada da identidade paga e use persistência atômica. Para sessões antigas, recupere restrições explícitas da pergunta anterior somente ao materializar um novo plano; nunca reescreva hashes ou recibos históricos.
+
+Designações como “Gran Reserva” restringem a descrição do produto; não representam
+uma faixa de preço Retail. Pedir marcas nesse recorte continua sendo um ranking
+de marcas, não uma consulta de preço médio de cada produto.
+
+**Why:** O histórico revelou dois desvios distintos: a presença de uma descrição
+mudava a dimensão da resposta e “apenas Chile” removia a designação anterior.
+Um país correto não prova que todo o recorte foi preservado.
+
+**How to apply:** Mantenha separadas dimensão, descrição e faixa de preço nos
+novos pedidos e acompanhamentos. Na auditoria, não elimine um alerta real de
+descrição ou dimensão ao corrigir um falso alerta de país.

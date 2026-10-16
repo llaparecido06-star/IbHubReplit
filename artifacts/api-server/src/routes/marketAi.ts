@@ -3637,6 +3637,7 @@ export function finalizeRetailToolCall(
   }
   applyTradePriceRangeConstraints(args, "market_brasil_retail", sourceQuestion);
   if (sourceQuestion) applyRetailScopeConstraints(args, sourceQuestion);
+  if (args.result_kind === "ranking" && args.group_by) toolName = "get_retail_stats";
   if (typeof args.pais_origem === "string") {
     args.pais_origem = normalizeGeoValue(args.pais_origem, "market_brasil_retail");
   }
@@ -6722,7 +6723,11 @@ export function buildRetailResultTitle(args: any, kind: "products" | "ranking" =
   const metric = args.order_by === "volume_desc" || args.rank_by === "volume" ? "volume"
     : args.order_by === "preco_asc" ? "preço crescente"
       : args.order_by === "preco_desc" ? "preço decrescente" : "valor";
-  return `**${subject}${range}${origin}${category} — ordenados por ${metric}**`;
+  const scope = [
+    args.pais_origem ? ` · origem: ${args.pais_origem}` : "",
+    args.descricao ? ` · descrição: ${args.descricao}` : "",
+  ].join("");
+  return `**${subject}${range}${origin}${category}${scope} — ordenados por ${metric}**`;
 }
 
 async function queryRetailProducts(args: any): Promise<string> {
@@ -7019,10 +7024,10 @@ async function queryRetailStats(args: any): Promise<string> {
   // The aggregate RPC ranks only the top entities and has no brand parameter.
   // A direct brand request must query its matching products, otherwise a real
   // brand outside the generic top-N can be incorrectly reported as unavailable.
-  if (typeof args.descricao === "string" && args.descricao.trim()) {
+  if (args.result_kind !== "ranking" && typeof args.descricao === "string" && args.descricao.trim()) {
     return await queryRetailProductPriceStats(args);
   }
-  if (typeof args.marca === "string" && args.marca.trim()) {
+  if (args.result_kind !== "ranking" && typeof args.marca === "string" && args.marca.trim()) {
     return await queryRetailBrandPriceStats(args);
   }
 
@@ -7045,6 +7050,7 @@ async function queryRetailStats(args: any): Promise<string> {
       q = (q as any).ilike('"TIPO"', args.tipo);
     }
     if (args.fabricante)  q = (q as any).ilike('"FABRICANTE"',      `%${args.fabricante}%`);
+    if (args.descricao)   q = (q as any).ilike('"DESCRICAO COMPLETA"', `%${args.descricao}%`);
     if (args.fino_mesa)   q = (q as any).ilike('"FINO / MESA"',     `%${args.fino_mesa}%`);
     const { data: page, error } = await q;
     if (error) return toolFailureMsg(error.message);

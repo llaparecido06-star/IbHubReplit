@@ -145,6 +145,68 @@ beforeEach(() => {
 });
 
 describe("Retail real HTTP route with isolated database/provider fixtures", () => {
+  const granReservaRows = () => [
+    row(1, "ALFA", 100, { GARRAFAS: "200", "PAIS DE ORIGEM": "CHILE", "DESCRICAO COMPLETA": "VINHO ALFA GRAN RESERVA CABERNET 750ML" }),
+    row(2, "ALFA", 200, { "PAIS DE ORIGEM": "CHILE", "DESCRICAO COMPLETA": "VINHO ALFA GRAN RESERVA MERLOT 750ML" }),
+    row(3, "BETA", 150, { "PAIS DE ORIGEM": "CHILE", "DESCRICAO COMPLETA": "VINHO BETA GRAN RESERVA 750ML" }),
+    row(4, "ESPANHOLA", 400, { "PAIS DE ORIGEM": "ESPANHA", "DESCRICAO COMPLETA": "VINHO ESPANHOLA GRAN RESERVA 750ML" }),
+    row(5, "SEM DESIGNACAO", 5000, { "PAIS DE ORIGEM": "CHILE" }),
+  ];
+  it("returns brands, not product prices, for Gran Reserva and keeps country-only follow-ups scoped", async () => {
+    state.rows = granReservaRows();
+    state.proposed = { group_by: "fabricante", descricao: "Gran Reserva", segmento: "Gran Reserva" };
+    const first = await ask("quais as marcas Gran Reserva?");
+    expect(first.status).toBe(200);
+    expect(first.body.answer).toContain("Ranking retail por marcas");
+    expect(first.body.answer).not.toContain("Preço médio retail do vinho/produto");
+    expect(first.body.answer).not.toContain("SEM DESIGNACAO");
+    const oldPlan = JSON.stringify(state.commits[0].p_execution_plan);
+    expect(lastArgs()).toMatchObject({ group_by: "marca", descricao: "Gran Reserva", result_kind: "ranking" });
+    expect(lastArgs()).not.toHaveProperty("segmento");
+
+    state.proposed = { group_by: "fabricante", segmento: "Gran Reserva" };
+    const next = await ask("apenas Chile");
+    expect(next.status).toBe(200);
+    expect(next.body.answer).toContain("Ranking retail por marcas");
+    expect(next.body.answer).toContain("origem: CHILE");
+    expect(next.body.answer).toContain("descrição: Gran Reserva");
+    expect(next.body.answer).toContain("ALFA — preço médio R$ 133.33 | 72.7% valor");
+    expect(next.body.answer).toContain("BETA — preço médio R$ 150.00 | 27.3% valor");
+    expect(next.body.answer).not.toMatch(/ESPANHOLA|SEM DESIGNACAO/);
+    expect(lastArgs()).toMatchObject({ group_by: "marca", descricao: "Gran Reserva", pais_origem: "CHILE", result_kind: "ranking" });
+    expect(state.commits).toHaveLength(2);
+    expect(state.credits).toBe(18);
+    expect(JSON.stringify(state.commits[0].p_execution_plan)).toBe(oldPlan);
+    expect(state.commits[1].p_receipt.plan_hash).toBe(state.commits[1].p_execution_plan.plan_hash);
+    expect(state.commits[1].p_execution_plan.plan_hash).not.toBe(state.commits[0].p_execution_plan.plan_hash);
+    expect(state.commits[1].p_receipt.billing_policy).toBe("data_returned");
+  });
+  it("honors an explicit Chile Gran Reserva brand request even if the provider proposes another grouping", async () => {
+    state.rows = granReservaRows();
+    state.proposed = { group_by: "fabricante", descricao: "Gran Reserva" };
+    const response = await ask("as principais marcas de vinho do Chile Gran Reserva");
+    expect(response.body.answer).toContain("Ranking retail por marcas");
+    expect(response.body.answer).not.toMatch(/ESPANHOLA|SEM DESIGNACAO|Preço médio retail do vinho\/produto/);
+    expect(lastArgs()).toMatchObject({ group_by: "marca", pais_origem: "CHILE", descricao: "Gran Reserva" });
+    expect(state.credits).toBe(19);
+  });
+  it("keeps the designation when switching from brands to SKUs", async () => {
+    state.rows = granReservaRows();
+    state.proposed = { group_by: "marca", descricao: "Gran Reserva" };
+    await ask("as principais marcas de vinho do Chile Gran Reserva");
+    state.proposed = { group_by: "marca" };
+    const response = await ask("quais os itens?");
+    expect(lastArgs()).toMatchObject({ tool: "search_retail_products", pais_origem: "CHILE", descricao: "Gran Reserva" });
+    expect(response.body.answer).toContain("VINHO ALFA GRAN RESERVA");
+    expect(response.body.answer).not.toMatch(/ESPANHOLA|SEM DESIGNACAO/);
+    expect(state.credits).toBe(18);
+  });
+  it("does not substitute an unfiltered ranking or debit when no designation matches", async () => {
+    state.proposed = { group_by: "marca", segmento: "Gran Reserva" };
+    await ask("quais as marcas Gran Reserva?");
+    expect(state.commits).toHaveLength(0);
+    expect(state.credits).toBe(20);
+  });
   it.each([300, 301, 305])("dispatches exact R$%s, bottle and category filters and commits the same immutable scope", async min => {
     const response = await ask(`Qual o ranking de marcas de vinhos finos tranquilos no segmento a partir de R$${min}, apenas garrafas 750ml?`);
     expect(response.status).toBe(200);
