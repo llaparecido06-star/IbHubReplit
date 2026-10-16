@@ -4,6 +4,7 @@ import { fetchRevenueCatSubscriber } from "./revenuecatClient.js";
 import { runWithDistributedLease } from "./distributedLease.js";
 import { enqueueSubscriptionActivatedEmail, enqueueSubscriptionCancelledEmail } from "./subscriptionEmail.js";
 import { logger } from "./logger.js";
+import { revenueCatBillingDay } from "./revenuecatBillingCycle.js";
 
 const db = createSupabaseClient(process.env.EXPO_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { autoRefreshToken: false, persistSession: false },
@@ -21,6 +22,7 @@ export type SubscriberSnapshot = {
     subscriptions?: Record<string, {
       is_sandbox: boolean; store: string; refunded_at?: string | null;
       grace_period_expires_date?: string | null;
+      purchase_date?: string; original_purchase_date?: string; expires_date?: string | null;
     }>;
   };
 };
@@ -36,7 +38,7 @@ export interface SubscriptionSyncResult {
 
 /** Invalid or incomplete provider replies are availability failures, not expiration. */
 export function verifyRevenueCatSnapshot(value: unknown): {
-  plan: string; observedAt: number; accessUntil: string | null; snapshot: SubscriberSnapshot;
+  plan: string; observedAt: number; accessUntil: string | null; billingDay: number | null; snapshot: SubscriberSnapshot;
 } {
   const data = value as SubscriberSnapshot;
   if (!data || !Number.isSafeInteger(data.request_date_ms) || data.request_date_ms <= 0
@@ -72,9 +74,10 @@ export function verifyRevenueCatSnapshot(value: unknown): {
       continue;
     }
     if (endsAt <= Date.now()) continue;
-    return { plan: REVENUECAT_PLAN_IDS[id], observedAt: data.request_date_ms, accessUntil: expiry, snapshot: data };
+    return { plan: REVENUECAT_PLAN_IDS[id], observedAt: data.request_date_ms, accessUntil: expiry,
+      billingDay: revenueCatBillingDay(subscription), snapshot: data };
   }
-  return { plan: "gratuito", observedAt: data.request_date_ms, accessUntil: null, snapshot: data };
+  return { plan: "gratuito", observedAt: data.request_date_ms, accessUntil: null, billingDay: null, snapshot: data };
 }
 
 /**
@@ -90,13 +93,14 @@ export async function synchronizeRevenueCatSubscription(
     const response = await fetchRevenueCatSubscriber(userId);
     if (!response.ok) throw new Error(`RevenueCat verification unavailable (${response.status})`);
     const verified = verifyRevenueCatSnapshot(await response.json());
-    const { data, error } = await db.rpc("apply_revenuecat_subscription_snapshot", {
+    const { data, error } = await db.rpc("apply_revenuecat_subscription_snapshot_v2", {
       p_user_id: userId,
       p_event_id: eventId ?? `client:${randomUUID()}`,
       p_plan: verified.plan,
       p_observed_at_ms: verified.observedAt,
       p_access_until: verified.accessUntil,
       p_lease_owner: owner,
+      p_billing_day: verified.billingDay,
     });
     if (error) throw new Error(`RevenueCat subscription commit failed: ${error.message}`);
     if (!data || typeof data.plan !== "string") throw new Error("Invalid RevenueCat commit result");

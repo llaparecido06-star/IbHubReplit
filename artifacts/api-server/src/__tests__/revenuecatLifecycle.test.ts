@@ -61,7 +61,7 @@ beforeEach(() => {
   // separate rollback-only integration checks; these tests exercise real HTTP,
   // dispatch, provider verification, serialization arguments and retry behavior.
   mockRpc.mockImplementation(async (name, args) => {
-    expect(name).toBe("apply_revenuecat_subscription_snapshot");
+    expect(name).toBe("apply_revenuecat_subscription_snapshot_v2");
     const key = `${args.p_user_id}:${args.p_event_id}`;
     if (receipts.has(key)) return { data: { ...receipts.get(key), replayed: true, changed: false }, error: null };
     const previous = plan;
@@ -114,6 +114,7 @@ describe("RevenueCat real HTTP lifecycle contract with provider/database fixture
       expect(plan).toBe(expectedPlan);
       expect(mockRpc.mock.calls[0][1]).toMatchObject({
         p_user_id: USER, p_plan: expectedPlan, p_event_id: "first", p_observed_at_ms: 1000,
+        p_billing_day: 1,
       });
       expect(mockRpc.mock.calls[0][1].p_lease_owner).toMatch(/^[0-9a-f-]{36}$/);
       expect(remaining).toBe(quota[expectedPlan] + 7);
@@ -235,6 +236,29 @@ describe("RevenueCat real HTTP lifecycle contract with provider/database fixture
 
   it("does not turn a sandbox subscription into production access", () => {
     expect(() => verifyRevenueCatSnapshot(storeSnapshot(1000, "exclusivo", { sandbox: true }))).toThrow(/Production/);
+  });
+  it("passes only the verified nominal Apple anniversary to the atomic commit", async () => {
+    const data = storeSnapshot(1000);
+    Object.assign(Object.values(data.subscriber.subscriptions)[0], {
+      purchase_date: "2026-09-16T13:00:00Z", expires_date: "2026-10-16T13:00:00Z",
+      original_purchase_date: "2026-09-16T13:00:00Z",
+      grace_period_expires_date: "2999-01-23T00:00:00Z",
+    });
+    mockFetch.mockResolvedValueOnce({ ok: true, json: async () => data });
+    const response = await request.post("/api/revenuecat/sync")
+      .set("Authorization", "Bearer fixture-user").send({ billing_day: 1 });
+    expect(response.status).toBe(200);
+    expect(mockRpc.mock.calls[0][1]).toMatchObject({
+      p_billing_day: 16, p_access_until: "2999-01-23T00:00:00Z",
+    });
+  });
+  it("keeps access unchanged and permits retry when store cycle dates are missing", async () => {
+    const data = storeSnapshot(1000);
+    Object.assign(Object.values(data.subscriber.subscriptions)[0], { purchase_date: undefined });
+    mockFetch.mockResolvedValueOnce({ ok: true, json: async () => data });
+    const response = await request.post("/api/revenuecat/sync").set("Authorization", "Bearer fixture-user");
+    expect(response.status).toBe(503);
+    expect(mockRpc).not.toHaveBeenCalled();
   });
   it("removes access when the verified subscription was refunded despite a future nominal expiry", () => {
     const data = storeSnapshot(1000);

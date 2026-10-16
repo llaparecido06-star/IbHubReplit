@@ -26,3 +26,9 @@ Never assume the RevenueCat entitlement lookup key is a valid database plan ID.
 
 **Why:** Product branding has been renamed independently of historical database IDs. Persisting the store's label can grant a nominal paid plan while leaving its catalog-based features and monthly credits at zero.
 **How to apply:** Verify the live catalog and the store product's actual commercial tier before mapping entitlements. Keep the mapping explicit; synchronize credits using the existing central RPC rather than assigning guessed quotas.
+
+## Apple credits follow the subscription anniversary
+The user explicitly chose to renew Apple credits with the subscription, not on the first day of the calendar month. Moving that anniversary must preserve remaining balances, spent usage and valid extras.
+
+**Why:** A calendar-default credit cycle can replenish credits before the corresponding Apple renewal. Simply changing the anchor can also look like a new credit period and wrongly restore already spent credits.
+**How to apply:** Verify the nominal store dates, preserve end-of-month anniversaries, and never derive the anchor from a grace-period extension. Rebase wallet period markers atomically when moving the anchor, then let subsequent cycles renew normally. Preserve Stripe accounts and idempotent event handling.

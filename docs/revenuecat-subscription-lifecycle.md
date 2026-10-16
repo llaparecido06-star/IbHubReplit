@@ -22,6 +22,29 @@ Endpoint: `https://www.ibhub.com.br/api/revenuecat/webhook`. O projeto e app App
 - Cancelar a renovação não remove o período já pago; a retirada depende da ausência de entitlement ativo no provedor.
 - O fluxo de créditos avulsos não foi substituído pelo ciclo de assinatura.
 
+## Ciclo mensal de créditos Apple
+
+- Os créditos acompanham o aniversário da assinatura Apple, não o dia 1.
+- O servidor verifica `purchase_date`, `expires_date` e, quando disponível,
+  `original_purchase_date` da assinatura de produção. O prazo estendido de
+  carência concede acesso, mas não muda o aniversário dos créditos.
+- A RPC `apply_revenuecat_subscription_snapshot_v2` faz o alinhamento sob a
+  mesma lease e transação do commit original. Ao trocar o dia, ajusta apenas
+  os marcadores de período das três carteiras antes da sincronização central,
+  sem repor o consumo nem remover extras válidos. Depois, os ciclos seguintes
+  renovam normalmente; replays e snapshots antigos não mudam a âncora.
+- Publicar primeiro `v198_revenuecat_credit_billing_cycle.sql` no Supabase
+  externo; depois publicar o servidor. A RPC original permanece disponível
+  para workers antigos. O servidor novo não faz fallback que ignore o ciclo.
+- A manutenção explícita, com autorização para contas reais, pode ser feita por
+  `pnpm --filter @workspace/scripts exec tsx src/alignRevenueCatCreditCycles.mjs`.
+  Sem `--apply`, apenas verifica. Com `--apply`, instala a função, testa
+  fixtures revertidas por savepoint e alinha apenas assinaturas Apple ativas
+  verificadas, abortando se os saldos/extras ou qualquer conta Stripe mudar.
+  Não colocar esse comando em startup, cron ou build.
+- Regressões: `revenuecatBillingCycle.test.ts`, `revenuecatLifecycle.test.ts`
+  e `supabase/tests/revenuecat_credit_billing_cycle.sql` (somente rollback).
+
 ## Verificação sem compras reais
 
 - `pnpm --filter @workspace/ibhub run test:subscriptions`

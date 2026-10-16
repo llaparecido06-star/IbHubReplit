@@ -9,7 +9,12 @@ export function storeSnapshot(observedAt: number, entitlement: string | null = "
       entitlements: entitlement ? {
         [entitlement]: { product_identifier: product, expires_date: options.expired ? "2000-01-01T00:00:00Z" : "2999-01-01T00:00:00Z" },
       } : {},
-      subscriptions: entitlement ? { [product]: { store: "app_store", is_sandbox: !!options.sandbox } } : {},
+      subscriptions: entitlement ? { [product]: {
+        store: "app_store", is_sandbox: !!options.sandbox,
+        purchase_date: options.expired ? "1999-12-01T00:00:00Z" : "2026-01-01T00:00:00Z",
+        original_purchase_date: "1999-12-01T00:00:00Z",
+        expires_date: options.expired ? "2000-01-01T00:00:00Z" : "2999-01-01T00:00:00Z",
+      } } : {},
     },
   };
 }
