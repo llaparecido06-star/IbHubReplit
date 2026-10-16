@@ -15,5 +15,8 @@ export * from "./errorResponse";
 export * from "./healthStatus";
 export * from "./postImageUploadRequest";
 export * from "./postImageUploadResponse";
+export * from "./revenueCatEventEnvelope";
+export * from "./revenueCatLifecycleEvent";
+export * from "./revenueCatPlanState";
 export * from "./validationErrorResponse";
 export * from "./validationErrorResponseIssuesItem";

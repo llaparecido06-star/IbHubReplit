@@ -6,10 +6,14 @@
   "scripts": {
     "hello": "tsx ./src/hello.ts",
     "seed:revenuecat": "tsx ./src/seedRevenueCat.ts",
+    "revenuecat:webhook": "tsx ./src/configureRevenueCatWebhook.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
     "@types/node": "^25.3.3",
     "tsx": "^4.21.0"
+  },
+  "dependencies": {
+    "@replit/connectors-sdk": "^0.4.3"
   }
 }

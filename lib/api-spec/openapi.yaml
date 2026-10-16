@@ -13,6 +13,46 @@ tags:
   - name: stripe
     description: Stripe payment operations
 paths:
+  /revenuecat/sync:
+    post:
+      operationId: syncRevenueCatSubscription
+      summary: Verify the authenticated customer's current App Store access without initiating payment
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Verified catalog plan, committed together with its credit wallet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RevenueCatPlanState"
+        "401":
+          description: Missing or invalid user session
+        "503":
+          description: Retry synchronization only; do not start another purchase
+  /revenuecat/webhook:
+    post:
+      operationId: receiveRevenueCatEvent
+      summary: Receive authenticated production App Store lifecycle events
+      security:
+        - revenueCatWebhookAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RevenueCatEventEnvelope"
+      responses:
+        "200":
+          description: Test or non-production event intentionally ignored
+        "202":
+          description: Authenticated event stored in the durable queue; access is verified by the worker
+        "400":
+          description: Invalid event
+        "401":
+          description: Invalid provider authorization
+        "503":
+          description: Not committed; RevenueCat must retry delivery
   /company-pages/{companyId}:
     delete:
       operationId: deleteOwnedCompanyPage
@@ -207,11 +247,57 @@ components:
           schema:
             $ref: "#/components/schemas/ErrorResponse"
   securitySchemes:
+    revenueCatWebhookAuth:
+      type: apiKey
+      in: header
+      name: Authorization
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    RevenueCatPlanState:
+      type: object
+      required: [plan]
+      properties:
+        plan:
+          type: string
+    RevenueCatEventEnvelope:
+      type: object
+      required: [event]
+      properties:
+        event:
+          $ref: "#/components/schemas/RevenueCatLifecycleEvent"
+    RevenueCatLifecycleEvent:
+      type: object
+      required: [id, type]
+      properties:
+        id:
+          type: string
+          maxLength: 200
+        type:
+          type: string
+        environment:
+          type: string
+        store:
+          type: string
+        app_user_id:
+          type: string
+        original_app_user_id:
+          type: string
+        aliases:
+          type: array
+          maxItems: 100
+          items:
+            type: string
+        transferred_from:
+          type: array
+          items:
+            type: string
+        transferred_to:
+          type: array
+          items:
+            type: string
     CompanyPageDeletionConfirmation:
       type: object
       additionalProperties: false

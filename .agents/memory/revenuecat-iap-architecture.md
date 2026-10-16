@@ -15,6 +15,12 @@ Verify the store transaction and entitlement before suggesting that the customer
 **Why:** A production store purchase can succeed before the separate backend synchronization fails. Treating the resulting app error as a payment failure risks charging the customer twice.
 **How to apply:** Check production versus sandbox, account linkage, pending payment and active access. Distinguish the transaction record from Apple financial settlement and delayed reporting.
 
+## Store lifecycle delivery needs durable acceptance
+Persist authenticated lifecycle events before acknowledging them; current provider state, not the event's alleged plan, controls access.
+
+**Why:** RevenueCat stops webhook delivery after five retries, while a purchase or renewal may occur with the app closed. An in-memory callback or client-only recovery cannot guarantee eventual reconciliation after an outage.
+**How to apply:** Reuse the durable queue, user leases and atomic plan/credit commit. Publish database claim compatibility before introducing new job types, because old published workers share the external Supabase queue.
+
 ## Store entitlement names and catalog IDs are separate namespaces
 Never assume the RevenueCat entitlement lookup key is a valid database plan ID.
 

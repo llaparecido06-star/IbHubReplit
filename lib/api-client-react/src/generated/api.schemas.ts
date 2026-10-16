@@ -5,6 +5,28 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface RevenueCatPlanState {
+  plan: string;
+}
+
+export interface RevenueCatLifecycleEvent {
+  /** @maxLength 200 */
+  id: string;
+  type: string;
+  environment?: string;
+  store?: string;
+  app_user_id?: string;
+  original_app_user_id?: string;
+  /** @maxItems 100 */
+  aliases?: string[];
+  transferred_from?: string[];
+  transferred_to?: string[];
+}
+
+export interface RevenueCatEventEnvelope {
+  event: RevenueCatLifecycleEvent;
+}
+
 export interface CompanyPageDeletionConfirmation {
   /**
    * Exact current page name, explicitly typed by the caller to confirm deletion

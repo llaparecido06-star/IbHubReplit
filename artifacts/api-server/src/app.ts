@@ -6,6 +6,7 @@ import router from "./routes";
 import postShareRouter from "./routes/postShare";
 import articleShareRouter from "./routes/articleShare";
 import revenuecatRouter from "./routes/revenuecat.js";
+import { revenuecatWebhookRouter } from "./routes/revenuecatWebhook.js";
 import { logger } from "./lib/logger";
 import { config, buildAllowedOrigins } from "./lib/config";
 import { apiLimiter, sensitiveLimiter, uploadLimiter } from "./middlewares/rateLimit";
@@ -113,6 +114,7 @@ app.use("/api/readyz", (_req, _res, next) => next());
 app.use((req, _res, next) => {
   if (
     req.path === "/api/stripe/webhook"
+    || req.path === "/api/revenuecat/webhook"
     || req.path === "/api/healthz"
     || req.path === "/api/readyz"
   ) return next();
@@ -124,6 +126,9 @@ app.use("/api/stripe", sensitiveLimiter);
 app.use("/api/messages", sensitiveLimiter);
 app.use("/api/push", sensitiveLimiter);
 
+// Provider authentication is performed by this exact server-to-server route,
+// before the app-user JWT gate. No other RevenueCat route bypasses that gate.
+app.use("/api/revenuecat", revenuecatWebhookRouter);
 app.use("/api/revenuecat", requireBearerToken);
 app.use("/api/revenuecat", sensitiveLimiter);
 app.use("/api/revenuecat", revenuecatRouter);

@@ -39,7 +39,7 @@ describe("artifact queue", () => {
   it("bounds concurrent handlers", async () => {
     let active = 0; let maximum = 0;
     const jobs = [job(1), job(2), job(3)];
-    const rpc = vi.fn().mockImplementation(async (name: string) => name === "claim_artifacts"
+    const rpc = vi.fn().mockImplementation(async (name: string) => name === "claim_supported_artifacts"
       ? { data: jobs.splice(0, 2), error: null } : { data: true, error: null });
     await runArtifactWorker({ owner: "owner", concurrency: 2, handlers: { email: async () => {
       active++; maximum = Math.max(maximum, active); await new Promise(r => setTimeout(r, 1)); active--;
@@ -47,7 +47,7 @@ describe("artifact queue", () => {
     expect(maximum).toBeLessThanOrEqual(2);
   });
   it("renews leases and dead-letters unknown handlers immediately", async () => {
-    const rpc = vi.fn().mockImplementation(async (name: string) => name === "claim_artifacts"
+    const rpc = vi.fn().mockImplementation(async (name: string) => name === "claim_supported_artifacts"
       ? { data: [job(1, "missing")], error: null } : { data: true, error: null });
     await runArtifactWorker({ owner: "owner", handlers: {}, client: { rpc }, signal: AbortSignal.timeout(10), pollMs: 1, leaseSeconds: 1 });
     expect(rpc).toHaveBeenCalledWith("fail_artifact", expect.objectContaining({ p_dead: true }));
@@ -58,12 +58,19 @@ describe("artifact queue", () => {
   it("continues after one handler fails", async () => {
     const jobs = [job(1), job(2)]; let claimed = false;
     const rpc = vi.fn().mockImplementation(async (name: string) => {
-      if (name === "claim_artifacts") { if (claimed) return { data: [], error: null }; claimed = true; return { data: jobs, error: null }; }
+      if (name === "claim_supported_artifacts") { if (claimed) return { data: [], error: null }; claimed = true; return { data: jobs, error: null }; }
       return { data: true, error: null };
     });
     let handled = 0;
     await runArtifactWorker({ owner: "owner", concurrency: 2, handlers: { email: async j => { handled++; if (j.id.endsWith("1")) throw new Error("temporary"); } }, client: { rpc }, signal: AbortSignal.timeout(15), pollMs: 1 });
     expect(handled).toBe(2);
     expect(rpc).toHaveBeenCalledWith("fail_artifact", expect.objectContaining({ p_error: "temporary", p_dead: false }));
+  });
+  it("claims only handler types supported by the current worker", async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: [], error: null });
+    await runArtifactWorker({ owner: "owner", handlers: { email: async () => {} },
+      client: { rpc }, signal: AbortSignal.timeout(10), pollMs: 1 });
+    expect(rpc).toHaveBeenCalledWith("claim_supported_artifacts",
+      expect.objectContaining({ p_supported_types: ["email"] }));
   });
 });

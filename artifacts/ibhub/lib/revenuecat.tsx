@@ -1,11 +1,13 @@
-import React, { createContext, useCallback, useContext } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Platform } from "react-native";
 import Purchases, { type CustomerInfo, type PurchasesPackage } from "react-native-purchases";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Constants from "expo-constants";
-import { supabase } from "@/context/AuthContext";
+import { useAuth } from "@/context/AuthContext";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { API_URL } from "@/constants/backendConfig";
 import { getSessionSafe, guardedFetch } from "@/services/api/_shared";
+import { createSubscriptionPurchaseFlow, withSubscriptionDeadline } from "./subscriptionPurchaseFlow";
 
 // ── Public API keys (inlined at build time by Expo) ──────────────────────────
 const TEST_KEY    = process.env.EXPO_PUBLIC_REVENUECAT_TEST_API_KEY;
@@ -69,23 +71,25 @@ export async function logoutRevenueCat() {
  * Calls POST /api/revenuecat/sync with the Supabase bearer token.
  * The API server independently verifies with RevenueCat and updates profiles.plan.
  */
-export async function syncRevenueCatPlan(): Promise<string> {
-  const { data: sessionData } = await supabase.auth.getSession();
+export async function syncRevenueCatPlan(expectedUserId?: string): Promise<string> {
+  const { data: sessionData } = await withSubscriptionDeadline(getSessionSafe(), 12_000);
   const token = sessionData?.session?.access_token;
   if (!token) throw new Error("Not authenticated");
+  if (expectedUserId && sessionData.session?.user.id !== expectedUserId) throw new Error("Account changed");
 
-  const res = await fetch(`${API_URL}/revenuecat/sync`, {
+  const res = await guardedFetch(`${API_URL}/revenuecat/sync`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
     },
-  });
+  }, 20_000);
   if (!res.ok) {
-    const body = await res.text();
+    const body = await withSubscriptionDeadline(res.text(), 5_000);
     throw new Error(`Sync failed: ${body}`);
   }
-  const json = await res.json() as { plan: string };
+  const json = await withSubscriptionDeadline(res.json(), 5_000) as { plan: string };
+  if (typeof json.plan !== "string") throw new Error("Invalid subscription response");
   return json.plan;
 }
 
@@ -167,11 +171,67 @@ export async function purchaseCreditPack(credits: number): Promise<number> {
 // ── Context / Provider ────────────────────────────────────────────────────────
 function useSubscriptionContext() {
   const qc = useQueryClient();
+  const { session, refreshProfile } = useAuth();
+  const userId = session?.user?.id ?? null;
+  const identity = useRef(userId);
+  identity.current = userId;
+  const refresh = useRef(refreshProfile);
+  refresh.current = refreshProfile;
+  const [hasPendingSync, setHasPendingSync] = useState(false);
+  const [isPreparing, setIsPreparing] = useState(true);
+  const coordinator = useMemo(() => createSubscriptionPurchaseFlow<CustomerInfo, PurchasesPackage>({
+    purchase: async (pkg) => (await Purchases.purchasePackage(pkg)).customerInfo,
+    restore: () => Purchases.restorePurchases(),
+    customerInfo: () => Purchases.getCustomerInfo(),
+    authorizeStore: async () => {
+      const { data } = await withSubscriptionDeadline(getSessionSafe(), 12_000);
+      if (!userId || data.session?.user.id !== userId || identity.current !== userId) {
+        throw new Error("Not authenticated");
+      }
+      // Unlike the background login helper, checkout cannot proceed anonymously.
+      await Purchases.logIn(userId);
+      if (identity.current !== userId) throw new Error("Account changed");
+    },
+    sync: async () => {
+      if (identity.current !== userId) throw new Error("Account changed");
+      return syncRevenueCatPlan(userId ?? undefined);
+    },
+    refresh: async () => {
+      if (identity.current !== userId) throw new Error("Account changed");
+      await refresh.current();
+      // Credits, feature gates and profile-driven lists must see fulfillment.
+      await qc.invalidateQueries({ predicate: q => q.queryKey[0] !== "revenuecat" });
+    },
+    hasAccess: (info) => getActivePlanFromRC(info) !== "gratuito",
+    loadPending: async () => !!userId && await AsyncStorage.getItem(`rc-pending-sync:${userId}`) === "1",
+    savePending: async (pending) => {
+      if (!userId) throw new Error("Not authenticated");
+      if (pending) await AsyncStorage.setItem(`rc-pending-sync:${userId}`, "1");
+      else await AsyncStorage.removeItem(`rc-pending-sync:${userId}`);
+    },
+    onCustomerInfo: (info) => {
+      if (identity.current === userId) qc.setQueryData(["revenuecat", "customer-info", userId], info);
+    },
+    onPending: (pending) => { if (identity.current === userId) setHasPendingSync(pending); },
+  }), [qc, userId]);
+
+  useEffect(() => {
+    let active = true;
+    setHasPendingSync(false);
+    setIsPreparing(true);
+    if (!userId) { setIsPreparing(false); return; }
+    void coordinator.loadPending().catch(() => {
+      // Storage unavailable: fail closed rather than allowing another checkout.
+      if (active) setHasPendingSync(true);
+    }).finally(() => { if (active) setIsPreparing(false); });
+    return () => { active = false; };
+  }, [coordinator, userId]);
 
   const customerInfoQuery = useQuery({
-    queryKey: ["revenuecat", "customer-info"],
+    queryKey: ["revenuecat", "customer-info", userId],
     queryFn: () => Purchases.getCustomerInfo(),
     staleTime: 60_000,
+    enabled: !!userId,
   });
 
   const offeringsQuery = useQuery({
@@ -181,27 +241,13 @@ function useSubscriptionContext() {
   });
 
   const purchaseMutation = useMutation({
-    mutationFn: async (pkg: PurchasesPackage) => {
-      const { customerInfo } = await Purchases.purchasePackage(pkg);
-      // Sync new plan to Supabase backend
-      await syncRevenueCatPlan();
-      return customerInfo;
-    },
-    onSuccess: (info) => {
-      qc.setQueryData(["revenuecat", "customer-info"], info);
-    },
+    mutationFn: coordinator.purchase,
   });
 
   const restoreMutation = useMutation({
-    mutationFn: async () => {
-      const info = await Purchases.restorePurchases();
-      await syncRevenueCatPlan();
-      return info;
-    },
-    onSuccess: (info) => {
-      qc.setQueryData(["revenuecat", "customer-info"], info);
-    },
+    mutationFn: coordinator.restore,
   });
+  const syncMutation = useMutation({ mutationFn: coordinator.retrySync });
 
   const currentIosPlan = getActivePlanFromRC(customerInfoQuery.data);
 
@@ -225,6 +271,10 @@ function useSubscriptionContext() {
     isLoading:          customerInfoQuery.isLoading || offeringsQuery.isLoading,
     purchase:           purchaseMutation.mutateAsync,
     restore:            restoreMutation.mutateAsync,
+    retrySync:          syncMutation.mutateAsync,
+    hasPendingSync,
+    isPreparing,
+    isSyncing:          syncMutation.isPending,
     isPurchasing:       purchaseMutation.isPending,
     isRestoring:        restoreMutation.isPending,
     purchaseError:      purchaseMutation.error,

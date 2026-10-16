@@ -26,6 +26,8 @@ import { guardedFetch } from "@/services/api/_shared";
 import { API_URL } from "@/constants/backendConfig";
 import type { PurchasesPackage } from "react-native-purchases";
 import { useSubscription, PACKAGE_TO_PLAN } from "@/lib/revenuecat";
+import type { SubscriptionActionResult } from "@/lib/subscriptionPurchaseFlow";
+import type { CustomerInfo } from "react-native-purchases";
 
 function getWebBaseUrl(): string {
   return getCanonicalWebBaseUrl();
@@ -68,13 +70,28 @@ export default function SubscriptionScreen() {
     restore,
     isPurchasing,
     isRestoring,
+    retrySync,
+    hasPendingSync,
+    isPreparing,
+    isSyncing,
   } = useSubscription();
 
+  const showPurchaseOutcome = (result: SubscriptionActionResult<CustomerInfo>) => {
+    if (result.status === "pending") {
+      Alert.alert(t(result.hasAccess ? "subscription.ios_pending_title" : "subscription.ios_verification_title"),
+        t(result.hasAccess ? "subscription.ios_pending_body" : "subscription.ios_verification_body"));
+    } else {
+      Alert.alert(t("common.success"), t(result.hasAccess
+        ? "subscription.ios_purchase_success" : "subscription.ios_no_purchases"));
+    }
+  };
+  const handleRetrySync = async () => {
+    try { showPurchaseOutcome(await retrySync()); }
+    catch { Alert.alert(t("subscription.ios_verification_title"), t("subscription.ios_verification_body")); }
+  };
   const handleIosPurchase = async (pkg: PurchasesPackage) => {
     try {
-      await purchase(pkg);
-      await refreshProfile();
-      Alert.alert(t("common.success"), t("subscription.ios_purchase_success"));
+      showPurchaseOutcome(await purchase(pkg));
     } catch (err: unknown) {
       if (err && typeof err === "object" && "userCancelled" in err && err.userCancelled) return;
       Alert.alert(t("common.error"), t("subscription.ios_purchase_error"));
@@ -83,11 +100,9 @@ export default function SubscriptionScreen() {
 
   const handleIosRestore = async () => {
     try {
-      await restore();
-      await refreshProfile();
-      Alert.alert(t("common.success"), t("subscription.ios_purchase_success"));
+      showPurchaseOutcome(await restore());
     } catch {
-      Alert.alert(t("common.error"), t("subscription.ios_purchase_error"));
+      Alert.alert(t("common.error"), t("subscription.ios_restore_error"));
     }
   };
 
@@ -378,6 +393,17 @@ export default function SubscriptionScreen() {
 
         {isIOS ? (
           <View style={{ gap: 12 }}>
+            {hasPendingSync && (
+              <View accessibilityRole="alert" style={[styles.infoBox, { flexDirection: "column", alignItems: "stretch", backgroundColor: colors.background, borderColor: colors.gold }]}>
+                <Text style={{ color: colors.foreground, fontWeight: "700" }}>{t(currentIosPlan !== "gratuito" ? "subscription.ios_pending_title" : "subscription.ios_verification_title")}</Text>
+                <Text style={{ color: colors.mutedForeground, marginTop: 6 }}>{t(currentIosPlan !== "gratuito" ? "subscription.ios_pending_body" : "subscription.ios_verification_body")}</Text>
+                <TouchableOpacity accessibilityRole="button" onPress={handleRetrySync}
+                  disabled={isSyncing || isPurchasing || isRestoring || isPreparing}
+                  style={[styles.selectBtn, { backgroundColor: colors.gold, marginTop: 12 }]}>
+                  <Text style={styles.selectBtnText}>{t(isSyncing ? "subscription.ios_syncing" : "subscription.ios_retry_sync")}</Text>
+                </TouchableOpacity>
+              </View>
+            )}
             {rcIsLoading ? (
               <View style={styles.loadingBox}>
                 <ActivityIndicator color={colors.gold} />
@@ -433,7 +459,7 @@ export default function SubscriptionScreen() {
                       <TouchableOpacity
                         style={[styles.selectBtn, { backgroundColor: isPopular ? colors.gold : colors.navy }]}
                         onPress={() => handleIosPurchase(pkg)}
-                        disabled={isPurchasing}
+                        disabled={isPurchasing || isRestoring || isSyncing || isPreparing || hasPendingSync}
                         activeOpacity={0.82}
                       >
                         {isPurchasing ? (
@@ -451,7 +477,7 @@ export default function SubscriptionScreen() {
             )}
             <TouchableOpacity
               onPress={handleIosRestore}
-              disabled={isRestoring}
+              disabled={isRestoring || isPurchasing || isSyncing || isPreparing}
               style={{ alignItems: "center", paddingVertical: 8 }}
             >
               <Text style={{ fontSize: 13, color: colors.mutedForeground, textDecorationLine: "underline" }}>

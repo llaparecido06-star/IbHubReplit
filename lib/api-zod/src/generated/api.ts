@@ -8,6 +8,37 @@
 import * as zod from "zod";
 
 /**
+ * @summary Verify the authenticated customer's current App Store access without initiating payment
+ */
+export const SyncRevenueCatSubscriptionResponse = zod.object({
+  plan: zod.string(),
+});
+
+/**
+ * @summary Receive authenticated production App Store lifecycle events
+ */
+export const receiveRevenueCatEventBodyEventIdMax = 200;
+
+export const receiveRevenueCatEventBodyEventAliasesMax = 100;
+
+export const ReceiveRevenueCatEventBody = zod.object({
+  event: zod.object({
+    id: zod.string().max(receiveRevenueCatEventBodyEventIdMax),
+    type: zod.string(),
+    environment: zod.string().optional(),
+    store: zod.string().optional(),
+    app_user_id: zod.string().optional(),
+    original_app_user_id: zod.string().optional(),
+    aliases: zod
+      .array(zod.string())
+      .max(receiveRevenueCatEventBodyEventAliasesMax)
+      .optional(),
+    transferred_from: zod.array(zod.string()).optional(),
+    transferred_to: zod.array(zod.string()).optional(),
+  }),
+});
+
+/**
  * @summary Permanently delete a company page owned by the authenticated user
  */
 export const DeleteOwnedCompanyPageParams = zod.object({

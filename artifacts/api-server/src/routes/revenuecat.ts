@@ -1,12 +1,9 @@
 import { Router } from "express";
 import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import { getCreditPurchaseEligibility, resolveUserId } from "../lib/planCheck";
-import { addOneTimeIaCredits, applyPlanChangeToAllCredits } from "../lib/creditUtils.js";
+import { addOneTimeIaCredits } from "../lib/creditUtils.js";
 import { fetchRevenueCatSubscriber } from "../lib/revenuecatClient.js";
-import {
-  enqueueSubscriptionActivatedEmail,
-  enqueueSubscriptionCancelledEmail,
-} from "../lib/subscriptionEmail.js";
+import { REVENUECAT_PLAN_IDS as ENTITLEMENT_TO_PROFILE_PLAN, synchronizeRevenueCatSubscription } from "../lib/revenuecatSubscription.js";
 
 const router = Router();
 
@@ -26,11 +23,6 @@ const PLAN_PRIORITY: Record<string, number> = {
 
 // RevenueCat's store identifiers are not the IDs of the live plans catalog.
 // Persist catalog IDs so features, credit quotas and emails resolve correctly.
-const ENTITLEMENT_TO_PROFILE_PLAN: Record<string, string> = {
-  premium: "professional",
-  exclusivo: "empresa",
-  business: "executivo",
-};
 
 function isRevenueCatSubscriptionMarker(subscriptionId: string | null | undefined): boolean {
   return !!subscriptionId?.startsWith("revenuecat:");
@@ -72,126 +64,11 @@ router.post("/sync", async (req, res) => {
   if (!userId) return;
 
   try {
-    // Fetch subscriber info from RevenueCat using the user's Supabase ID
-    const rcRes = await fetchRevenueCatSubscriber(userId);
-
-    if (!rcRes.ok) {
-      const body = await rcRes.text();
-      req.log?.warn({ status: rcRes.status, body }, "RevenueCat subscriber fetch failed");
-      res.status(502).json({ error: "Failed to verify subscription with RevenueCat" });
-      return;
-    }
-
-    const data = await rcRes.json() as {
-      subscriber: {
-        entitlements: Record<string, RevenueCatEntitlement>;
-      };
-    };
-
-    const bestPlan = getActiveRevenueCatPlan(data.subscriber.entitlements);
-    const { data: currentProfile, error: profileLookupError } = await supabaseAdmin
-      .from("profiles")
-      .select("plan, stripe_subscription_id, stripe_subscription_status")
-      .eq("id", userId)
-      .maybeSingle();
-    if (profileLookupError) {
-      req.log?.error({ error: profileLookupError }, "Failed to load profile before RevenueCat sync");
-      res.status(500).json({ error: "Failed to load subscription state" });
-      return;
-    }
-
-    const profile = currentProfile as {
-      plan?: string | null;
-      stripe_subscription_id?: string | null;
-      stripe_subscription_status?: string | null;
-    } | null;
-     const previousPlan = ENTITLEMENT_TO_PROFILE_PLAN[profile?.plan ?? ""]
-       ?? profile?.plan ?? "gratuito";
-    const hadActiveRevenueCatPlan = isRevenueCatSubscriptionMarker(profile?.stripe_subscription_id)
-      && (profile?.stripe_subscription_status === "active" || profile?.stripe_subscription_status === "trialing");
-    const hasStripeSubscription = !isRevenueCatSubscriptionMarker(profile?.stripe_subscription_id)
-      && (profile?.stripe_subscription_status === "active" || profile?.stripe_subscription_status === "trialing");
-
-    if (bestPlan !== "gratuito" && !hasStripeSubscription) {
-      // Store a provider marker so an empty RevenueCat response can only
-      // revoke native state, never a valid Stripe subscription.
-      const { error: updateError } = await supabaseAdmin
-        .from("profiles")
-        .update({
-          plan: bestPlan,
-          stripe_subscription_id: `revenuecat:${bestPlan}`,
-          stripe_subscription_status: "active",
-        })
-        .eq("id", userId);
-      if (updateError) {
-        req.log?.error({ error: updateError }, "Failed to update profile plan");
-        res.status(500).json({ error: "Failed to update subscription plan" });
-        return;
-      }
-    } else if (bestPlan === "gratuito" && isRevenueCatSubscriptionMarker(profile?.stripe_subscription_id)) {
-      const { error: updateError } = await supabaseAdmin
-        .from("profiles")
-        .update({ plan: "gratuito", stripe_subscription_id: null, stripe_subscription_status: "canceled" })
-        .eq("id", userId);
-      if (updateError) {
-        req.log?.error({ error: updateError }, "Failed to update expired RevenueCat plan");
-        res.status(500).json({ error: "Failed to update subscription plan" });
-        return;
-      }
-    }
-
-     if (!hasStripeSubscription) {
-       // Keep both monthly AI pools synchronized with the verified Apple plan.
-       await applyPlanChangeToAllCredits(userId);
-       req.log?.info({ userId, plan: bestPlan }, "all credit pools synchronized after RevenueCat sync");
-     }
-
-     if (
-       bestPlan !== "gratuito"
-       && !hasStripeSubscription
-       && (!hadActiveRevenueCatPlan || previousPlan !== bestPlan)
-     ) {
-       try {
-         await enqueueSubscriptionActivatedEmail({
-           userId,
-           planId: bestPlan,
-           billingCycle: "mensal",
-           provider: "apple",
-           activationKey: `revenuecat:${userId}:${bestPlan}`,
-         });
-       } catch (emailError) {
-         req.log?.error({ err: emailError, userId, plan: bestPlan }, "Failed to enqueue RevenueCat activation email");
-       }
-     }
-
-     if (
-       bestPlan === "gratuito"
-       && hadActiveRevenueCatPlan
-       && previousPlan !== "gratuito"
-     ) {
-        const previousEntitlementId = Object.entries(ENTITLEMENT_TO_PROFILE_PLAN)
-          .find(([, planId]) => planId === previousPlan)?.[0] ?? previousPlan;
-        const expiredEntitlement = data.subscriber.entitlements[previousEntitlementId];
-       const accessUntil = expiredEntitlement?.expires_date ?? null;
-       try {
-         await enqueueSubscriptionCancelledEmail({
-           userId,
-           planId: previousPlan,
-           accessUntil,
-           provider: "apple",
-           cancellationKey: `revenuecat:${userId}:${previousPlan}:${accessUntil ?? "ended"}`,
-         });
-       } catch (emailError) {
-         req.log?.error({ err: emailError, userId, plan: previousPlan }, "Failed to enqueue RevenueCat cancellation email");
-       }
-     }
-
-     const effectivePlan = hasStripeSubscription ? profile?.plan ?? "gratuito" : bestPlan;
-    req.log?.info({ userId, plan: effectivePlan }, "RevenueCat plan synced");
-    res.json({ plan: effectivePlan });
+    const result = await synchronizeRevenueCatSubscription(userId);
+    res.json({ plan: result.plan });
   } catch (err) {
     req.log?.error({ err }, "RevenueCat sync error");
-    res.status(500).json({ error: "Internal error during plan sync" });
+    res.status(503).json({ error: "Subscription synchronization unavailable; retry without purchasing again" });
   }
 });
 

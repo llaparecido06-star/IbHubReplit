@@ -24,8 +24,19 @@ const check = <T>(result: { data: T; error: unknown }): T => {
 export async function enqueueArtifact(input: { type: string; payload: unknown; idempotencyKey: string; priority?: number; maxAttempts?: number; availableAt?: string }, db: QueueClient = client()): Promise<ArtifactJob> {
   return check(await db.rpc("enqueue_artifact", { p_type: input.type, p_payload: input.payload, p_idempotency_key: input.idempotencyKey, p_priority: input.priority ?? 0, p_max_attempts: input.maxAttempts ?? 5, p_available_at: input.availableAt }));
 }
-export async function claimArtifacts(owner: string, limit = 1, leaseSeconds = 300, db: QueueClient = client()): Promise<ArtifactJob[]> {
-  return check(await db.rpc("claim_artifacts", { p_owner: owner, p_limit: limit, p_lease_seconds: leaseSeconds })) ?? [];
+let reportedLegacyClaim = false;
+export async function claimArtifacts(owner: string, limit = 1, leaseSeconds = 300, db: QueueClient = client(), supportedTypes?: string[]): Promise<ArtifactJob[]> {
+  const args = { p_owner: owner, p_limit: limit, p_lease_seconds: leaseSeconds };
+  if (supportedTypes) {
+    const result = await db.rpc("claim_supported_artifacts", { ...args, p_supported_types: supportedTypes });
+    if (!result.error) return result.data ?? [];
+    if (!["PGRST202", "42883"].includes(result.error.code)) throw result.error;
+    if (!reportedLegacyClaim) {
+      logger.warn("Typed queue claim is not installed; using legacy claims until migration v197 is applied");
+      reportedLegacyClaim = true;
+    }
+  }
+  return check(await db.rpc("claim_artifacts", args)) ?? [];
 }
 export async function completeArtifact(id: string, owner: string, db: QueueClient = client()): Promise<boolean> {
   return Boolean(check(await db.rpc("complete_artifact", { p_id: id, p_owner: owner })));
@@ -50,7 +61,7 @@ export function retryDelay(attempt: number, baseMs = 1_000, capMs = 60_000, rand
 }
 
 export type ArtifactHandler = (job: ArtifactJob) => Promise<void>;
-export interface WorkerOptions { owner?: string; concurrency?: number; pollMs?: number; leaseSeconds?: number; handlers: Record<string, ArtifactHandler>; client?: QueueClient; signal?: AbortSignal; }
+export interface WorkerOptions { owner?: string; concurrency?: number; pollMs?: number; leaseSeconds?: number; handlers: Record<string, ArtifactHandler>; client?: QueueClient; signal?: AbortSignal; retryDelayMs?: (job: ArtifactJob) => number; }
 function waitForPoll(ms: number, signal?: AbortSignal): Promise<void> {
   if (signal?.aborted) return Promise.resolve();
   return new Promise(resolve => {
@@ -66,7 +77,7 @@ export async function runArtifactWorker(options: WorkerOptions): Promise<void> {
   options.signal?.addEventListener("abort", stop, { once: true });
   try {
     while (!stopping) {
-      const jobs = await claimArtifacts(owner, concurrency, options.leaseSeconds ?? 300, db);
+      const jobs = await claimArtifacts(owner, concurrency, options.leaseSeconds ?? 300, db, Object.keys(options.handlers));
       if (!jobs.length) { await waitForPoll(options.pollMs ?? 1_000, options.signal); continue; }
       await Promise.all(jobs.map(async job => {
         let leaseLost = false;
@@ -87,7 +98,7 @@ export async function runArtifactWorker(options: WorkerOptions): Promise<void> {
           const message = err instanceof Error ? err.message : String(err);
           const dead = err instanceof PermanentJobError || job.attempts >= job.max_attempts;
           try {
-            await failArtifact(job.id, owner, message, dead, dead ? undefined : new Date(Date.now() + retryDelay(job.attempts)).toISOString(), db);
+            await failArtifact(job.id, owner, message, dead, dead ? undefined : new Date(Date.now() + (options.retryDelayMs?.(job) ?? retryDelay(job.attempts))).toISOString(), db);
           } catch (failErr) {
             // A transient database failure must not terminate the worker or
             // prevent other claimed jobs from being processed.

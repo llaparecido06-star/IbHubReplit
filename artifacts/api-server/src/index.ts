@@ -3,7 +3,8 @@ import type { Server } from "node:http";
 import type { ScheduledTask } from "node-cron";
 import { logger } from "./lib/logger";
 import cron from "node-cron";
-import { enqueueArtifact, runArtifactWorker } from "./lib/artifactQueue.js";
+import { enqueueArtifact, runArtifactWorker, retryDelay } from "./lib/artifactQueue.js";
+import { REVENUECAT_SYNC_JOB } from "./lib/revenuecatDelivery.js";
 import { artifactHandlers, ARTIFACT_JOB_TYPES, getScheduleIdempotencyKey } from "./lib/queueHandlers.js";
 
 const rawPort = process.env["PORT"];
@@ -33,6 +34,9 @@ const server: Server = app.listen(port, () => {
     pollMs: 10_000,
     leaseSeconds: 15 * 60,
     handlers: artifactHandlers,
+    retryDelayMs: job => job.type === REVENUECAT_SYNC_JOB
+      ? retryDelay(job.attempts, 30_000, 3_600_000)
+      : retryDelay(job.attempts),
     signal: workerAbort.signal,
   }).catch((err) => {
     if (!workerAbort.signal.aborted) logger.error({ err }, "artifact queue worker stopped unexpectedly");

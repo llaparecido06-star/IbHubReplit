@@ -12,6 +12,7 @@ import { pageViewRetentionJob } from "../jobs/pageViewRetention.js";
 import { logger } from "./logger.js";
 import { presentationStorageCleanupJob } from "../jobs/presentationStorageCleanup.js";
 import { handleAdminCrmEmail, CRM_EMAIL_JOB_TYPE } from "./adminCrmEmail.js";
+import { handleRevenueCatDelivery, REVENUECAT_SYNC_JOB } from "./revenuecatDelivery.js";
 
 export const ARTIFACT_JOB_TYPES = {
   dailyUnlock: "dailyUnlockJob",
@@ -32,6 +33,7 @@ export const ARTIFACT_JOB_TYPES = {
 
 /** The queue payload is deliberately small; the jobs remain the source of truth. */
 export const artifactHandlers: Record<string, ArtifactHandler> = {
+  [REVENUECAT_SYNC_JOB]: handleRevenueCatDelivery,
   [ARTIFACT_JOB_TYPES.dailyUnlock]: async () => { await dailyUnlockJob(); },
   [ARTIFACT_JOB_TYPES.welcomeEmailSweep]: async () => { await welcomeEmailSweepJob(); },
   [ARTIFACT_JOB_TYPES.weeklyDigest]: async (job: ArtifactJob) => {

@@ -26,6 +26,8 @@ import type {
   HealthStatus,
   PostImageUploadRequest,
   PostImageUploadResponse,
+  RevenueCatEventEnvelope,
+  RevenueCatPlanState,
   ValidationErrorResponse,
 } from "./api.schemas";
 
@@ -37,6 +39,174 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+/**
+ * @summary Verify the authenticated customer's current App Store access without initiating payment
+ */
+export const getSyncRevenueCatSubscriptionUrl = () => {
+  return `/api/revenuecat/sync`;
+};
+
+export const syncRevenueCatSubscription = async (
+  options?: RequestInit,
+): Promise<RevenueCatPlanState> => {
+  return customFetch<RevenueCatPlanState>(getSyncRevenueCatSubscriptionUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getSyncRevenueCatSubscriptionMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof syncRevenueCatSubscription>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof syncRevenueCatSubscription>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["syncRevenueCatSubscription"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof syncRevenueCatSubscription>>,
+    void
+  > = () => {
+    return syncRevenueCatSubscription(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SyncRevenueCatSubscriptionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof syncRevenueCatSubscription>>
+>;
+
+export type SyncRevenueCatSubscriptionMutationError = ErrorType<void>;
+
+/**
+ * @summary Verify the authenticated customer's current App Store access without initiating payment
+ */
+export const useSyncRevenueCatSubscription = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof syncRevenueCatSubscription>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof syncRevenueCatSubscription>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getSyncRevenueCatSubscriptionMutationOptions(options));
+};
+
+/**
+ * @summary Receive authenticated production App Store lifecycle events
+ */
+export const getReceiveRevenueCatEventUrl = () => {
+  return `/api/revenuecat/webhook`;
+};
+
+export const receiveRevenueCatEvent = async (
+  revenueCatEventEnvelope: RevenueCatEventEnvelope,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getReceiveRevenueCatEventUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(revenueCatEventEnvelope),
+  });
+};
+
+export const getReceiveRevenueCatEventMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof receiveRevenueCatEvent>>,
+    TError,
+    { data: BodyType<RevenueCatEventEnvelope> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof receiveRevenueCatEvent>>,
+  TError,
+  { data: BodyType<RevenueCatEventEnvelope> },
+  TContext
+> => {
+  const mutationKey = ["receiveRevenueCatEvent"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof receiveRevenueCatEvent>>,
+    { data: BodyType<RevenueCatEventEnvelope> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return receiveRevenueCatEvent(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ReceiveRevenueCatEventMutationResult = NonNullable<
+  Awaited<ReturnType<typeof receiveRevenueCatEvent>>
+>;
+export type ReceiveRevenueCatEventMutationBody =
+  BodyType<RevenueCatEventEnvelope>;
+export type ReceiveRevenueCatEventMutationError = ErrorType<void>;
+
+/**
+ * @summary Receive authenticated production App Store lifecycle events
+ */
+export const useReceiveRevenueCatEvent = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof receiveRevenueCatEvent>>,
+    TError,
+    { data: BodyType<RevenueCatEventEnvelope> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof receiveRevenueCatEvent>>,
+  TError,
+  { data: BodyType<RevenueCatEventEnvelope> },
+  TContext
+> => {
+  return useMutation(getReceiveRevenueCatEventMutationOptions(options));
+};
 
 /**
  * @summary Permanently delete a company page owned by the authenticated user
