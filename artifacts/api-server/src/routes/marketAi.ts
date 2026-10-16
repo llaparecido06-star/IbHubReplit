@@ -23,6 +23,7 @@ import { parseMarketAiChunkMetadata } from "../lib/marketAiVisualExtraction.js";
 import { requireAdminPermission, resolveUserIdOptional as resolveUserId } from "../lib/planCheck.js";
 import { extractForeignCommercialActors } from "../lib/marketAiCommercialActorLanguages.js";
 import { applyRetailScopeConstraints, inheritRetailScope, matchesRetailScope, formatRetailScopeDetails, retailHasExplicitVolume, previousRetailScopePlan, RETAIL_SCOPE_COLUMNS } from "../lib/marketAiRetailScope.js";
+import { assertRetailEanQuality, inspectRetailEanQuality, retailEanKey, retailQualityFailure } from "../lib/marketAiRetailQuality.js";
 import {
   applyPlanChangeToAllCredits,
   getOrCreateIaCredits,
@@ -6639,6 +6640,7 @@ export function sortRetailProductRows(
 export function aggregateRetailRowsByEan(
   rows: Array<Record<string, unknown>>,
 ): Array<Record<string, unknown>> {
+  rows = assertRetailEanQuality(rows);
   const groups = new Map<string, {
     row: Record<string, unknown>;
     bottles: number;
@@ -6734,6 +6736,52 @@ export function buildRetailResultTitle(args: any, kind: "products" | "ranking" =
   return `**${subject}${range}${origin}${category}${scope} — ordenados por ${metric}**`;
 }
 
+/**
+ * Retrieve complete EAN evidence BEFORE identity validation. A brand, country,
+ * description or price filter must not hide a conflicting sibling observation.
+ * This is read-only, paginated and bounded; truncation is never treated as proof.
+ */
+async function retailProductEvidence(selected: Array<Record<string, unknown>>): Promise<{
+  rows: Array<Record<string, unknown>>; error?: string;
+}> {
+  const keys = [...new Set(selected.map(row => retailEanKey(row["CODIGO BARRA"])))];
+  if (keys.some(key => !/^\d{8,13}$/.test(key))) {
+    return { rows: [], error: retailQualityFailure([{
+      code: "invalid_ean", ean: null, fields: ["CODIGO BARRA"], rowCount: 1,
+    }]) };
+  }
+  const evidence: Array<Record<string, unknown>> = [];
+  const PAGE = 1000;
+  const MAX_ROWS = 50_000;
+  for (let start = 0; start < keys.length; start += 200) {
+    const batch = keys.slice(start, start + 200);
+    let offset = 0;
+    while (true) {
+      const { data, error } = await supabaseAdmin.from("market_brasil_retail" as any)
+        .select("*").in('"CODIGO BARRA"', batch.map(Number))
+        .order("id", { ascending: true }).range(offset, offset + PAGE - 1);
+      if (error) return { rows: [], error: toolFailureMsg("Falha ao validar identidade dos EANs Retail.") };
+      const page = (data ?? []) as Array<Record<string, unknown>>;
+      evidence.push(...page);
+      if (evidence.length >= MAX_ROWS) {
+        return { rows: [], error: toolFailureMsg("Validação de EANs excedeu o limite seguro.") };
+      }
+      if (page.length < PAGE) break;
+      offset += PAGE;
+    }
+  }
+  const found = new Set(evidence.map(row => retailEanKey(row["CODIGO BARRA"])));
+  if (keys.some(key => !found.has(key))) return {
+    rows: [], error: toolFailureMsg("Evidência completa dos EANs Retail indisponível."),
+  };
+  const quality = inspectRetailEanQuality(evidence);
+  if (quality.issues.length) {
+    logger.warn({ summary: quality.summary }, "Retail product identity validation refused consolidation");
+    return { rows: [], error: retailQualityFailure(quality.issues) };
+  }
+  return { rows: quality.rows };
+}
+
 async function queryRetailProducts(args: any): Promise<string> {
   const limit = Math.min(args.limit ?? 20, 50);
   // An EAN is an identifier, not free text. Never turn a malformed or
@@ -6812,6 +6860,16 @@ async function queryRetailProducts(args: any): Promise<string> {
   }
   if (rows.length === 0) return emptyResultMsg();
 
+  // Preserve exact row-level price and other scope constraints when selecting
+  // candidates, but allow an incomplete description to be checked against its
+  // own EAN before deciding whether that identity is displayable.
+  rows = rows.filter(row => isRetailUsablePriceRecord(row)
+    && matchesRetailScope(row, { ...args, descricao: undefined }));
+  if (!rows.length) return emptyResultMsg();
+  const evidence = await retailProductEvidence(rows);
+  if (evidence.error) return evidence.error;
+  rows = evidence.rows.filter(row => (!args.tipo || matchesRetailWineType(row.TIPO, args.tipo)));
+
   if (args.descricao) {
     rows = rows.filter((row: any) =>
       matchesRetailProductDescription(row["DESCRICAO COMPLETA"], args.descricao)
@@ -6848,10 +6906,8 @@ async function queryRetailProducts(args: any): Promise<string> {
 
   // Product/SKU lookups are EAN-level results. Consolidate duplicate EAN rows
   // before sorting so one SKU is not repeated and its average is accurate.
-  if (args.descricao || args.codigo_barra || args.marca || orderBy === "value_desc" || orderBy === "volume_desc") {
-    rows = aggregateRetailRowsByEan(rows) as any[];
-    if (rows.length === 0) return emptyResultMsg();
-  }
+  rows = aggregateRetailRowsByEan(rows) as any[];
+  if (rows.length === 0) return emptyResultMsg();
 
   // ── Ordenação por preço ou relevância de vendas (JS-side) ─────────────────
   rows = sortRetailProductRows(rows, orderBy) as any[];
@@ -6867,7 +6923,8 @@ async function queryRetailProducts(args: any): Promise<string> {
       r["PAIS DE ORIGEM"],
       r["CODIGO BARRA"] ? `EAN ${r["CODIGO BARRA"]}` : null,
     ].filter(Boolean);
-    return `**${index + 1}. ${r["MARCA"] ?? "?"} — ${r["DESCRICAO COMPLETA"] ?? ""}**\n${details.join(" · ")}`;
+    const brand = isRetailRankableEntity(r["MARCA"]) ? `${String(r["MARCA"]).trim()} — ` : "";
+    return `**${index + 1}. ${brand}${String(r["DESCRICAO COMPLETA"]).trim()}**\n${details.join(" · ")}`;
   });
   const orderNote = orderBy === "value_desc" ? " (maior faturamento primeiro)"
     : orderBy === "volume_desc" ? " (maior volume primeiro)"
@@ -6976,20 +7033,15 @@ async function queryRetailProductPriceStats(args: any): Promise<string> {
 
   // One EAN can span several snapshot rows, while only one row carries the
   // complete description. Expand exact EAN matches before averaging.
-  const matchedEans = [...new Set(
-    matchedRows
-      .map(row => String(row["CODIGO BARRA"] ?? "").replace(/\D/g, ""))
-      .filter(Boolean)
-  )];
-  if (matchedEans.length > 0) {
-    const { data: eanRows, error: eanError } = await supabaseAdmin
-      .from("market_brasil_retail" as any)
-      .select(`${RETAIL_SCOPE_COLUMNS},"CODIGO BARRA"`)
-      .in('"CODIGO BARRA"', matchedEans.map(Number));
-    if (eanError) return toolFailureMsg(eanError.message);
-    const matchedEanSet = new Set(matchedEans);
-    matchedRows = aggregateRetailRowsByEan((eanRows ?? []) as any[])
-      .filter(row => matchedEanSet.has(String(row["CODIGO BARRA"] ?? "").replace(/\D/g, ""))) as any[];
+  if (matchedRows.length > 0) {
+    const evidence = await retailProductEvidence(matchedRows);
+    if (evidence.error) return evidence.error;
+    // Apply price/scope constraints to source observations before averaging,
+    // exactly as the product-ranking path does.
+    matchedRows = aggregateRetailRowsByEan(evidence.rows.filter(row =>
+      isRetailUsablePriceRecord(row) && matchesRetailScope(row, args)
+      && (!args.tipo || matchesRetailWineType(row.TIPO, args.tipo))
+    ));
   }
 
   const averages = calculateRetailProductAverages(

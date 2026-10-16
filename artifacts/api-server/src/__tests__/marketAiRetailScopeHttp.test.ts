@@ -6,6 +6,8 @@ const state = vi.hoisted(() => ({
   userId: "retail-fixture-user", sessionId: "retail-fixture-session",
   filtros: {} as Record<string, any>, credits: 20, phase: 0,
   proposed: {} as Record<string, any>, sourceFail: false,
+  proposedTool: "get_retail_stats", evidenceFail: false,
+  evidenceMissing: false, repeatEvidencePage: false,
   rows: [] as Array<Record<string, any>>,
   messages: [] as Array<Record<string, any>>,
   commits: [] as Array<Record<string, any>>,
@@ -28,6 +30,7 @@ vi.mock("../lib/supabase.js", () => ({
       const chain: any = {
         select: (columns: string) => { query.columns = columns; return chain; },
         eq: (key: string, value: unknown) => { query.eq[key.replaceAll('"', "")] = value; return chain; },
+        in: (key: string, values: unknown[]) => { query.eq[key.replaceAll('"', "")] = values; return chain; },
         ilike: (key: string, value: string) => { likes.push([key.replaceAll('"', ""), value]); return chain; },
         order: () => chain,
         range: (a: number, b: number) => { slice = [a, b + 1]; return chain; },
@@ -55,16 +58,23 @@ vi.mock("../lib/supabase.js", () => ({
           let rows = operation === "select" && table === "market_brasil_retail" ? state.rows
             : operation === "select" && table === "market_ai_messages" ? state.messages : [];
           if (table === "market_brasil_retail") {
-            rows = rows.filter(row => Object.entries(query.eq).every(([key, value]) => String(row[key]) === String(value))
+            rows = rows.filter(row => Object.entries(query.eq).every(([key, value]) => Array.isArray(value)
+              ? value.some(item => String(item) === String(row[key])) : String(row[key]) === String(value))
               && likes.every(([key, value]) => {
                 const escaped = value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replaceAll("%", ".*");
                 return new RegExp(`^${escaped}$`, "i").test(String(row[key] ?? ""));
               }));
           }
           if (slice) rows = rows.slice(...slice);
+          if (table === "market_brasil_retail" && Array.isArray(query.eq["CODIGO BARRA"])) {
+            if (state.evidenceMissing) rows = [];
+            if (state.repeatEvidencePage) rows = Array.from({ length: 1000 }, (_, id) => ({ ...state.rows[0], id }));
+          }
           return Promise.resolve({
             data: rows, count: rows.length,
-            error: table === "market_brasil_retail" && state.sourceFail ? { message: "fixture source unavailable" } : null,
+            error: table === "market_brasil_retail" && (state.sourceFail
+              || (state.evidenceFail && Array.isArray(query.eq["CODIGO BARRA"])))
+              ? { message: "fixture source unavailable" } : null,
           }).then(resolve);
         },
       };
@@ -101,7 +111,7 @@ vi.mock("openai", () => ({
       choices: [{ message: ++state.phase % 2 ? {
         role: "assistant", content: null, tool_calls: [{
           id: "retail-fixture-call", type: "function",
-          function: { name: "get_retail_stats", arguments: JSON.stringify(state.proposed) },
+          function: { name: state.proposedTool, arguments: JSON.stringify(state.proposed) },
         }],
       } : { role: "assistant", content: "Model text is not the source of the delivered data." } }],
     }) } };
@@ -132,6 +142,8 @@ const lastArgs = () => state.commits.at(-1)!.p_execution_plan.execution.tool_arg
 beforeEach(() => {
   state.filtros = {};
   state.credits = 20; state.phase = 0; state.sourceFail = false;
+  state.proposedTool = "get_retail_stats"; state.evidenceFail = false;
+  state.evidenceMissing = false; state.repeatEvidencePage = false;
   state.proposed = { group_by: "marca", segmento: "J", fino_mesa: "Vinho Fino", top_n: 15 };
   state.messages = []; state.commits = []; state.queries = [];
   state.rows = [
@@ -145,6 +157,88 @@ beforeEach(() => {
 });
 
 describe("Retail real HTTP route with isolated database/provider fixtures", () => {
+  const productQuestion = "Quais os rótulos de vinhos nacionais mais vendidos?";
+  it.each([null, "", "   ", "-"])("refuses a nameless product (%s) without a partial result, charge or historical rewrite", async description => {
+    state.proposedTool = "search_retail_products";
+    state.proposed = { order_by: "value_desc" };
+    state.rows = [row(1, "ALFA", 100, { "DESCRICAO COMPLETA": description }), row(2, "BETA", 200)];
+    const history = { mode: "retail", plan_hash: "historical-fixture", execution: { tool_args: [] } };
+    state.filtros._lastMarketAiExecutionPlan = structuredClone(history);
+    const response = await ask(productQuestion);
+    expect(response.status).toBe(200);
+    expect(response.body.answer).toContain("QUALIDADE DA FONTE RETAIL");
+    expect(response.body.answer).toContain("sem descrição válida");
+    expect(response.body.answer).not.toContain("VINHO TINTO BETA");
+    expect(state.commits).toHaveLength(0);
+    expect(state.credits).toBe(20);
+    expect(state.filtros._lastMarketAiExecutionPlan).toEqual(history);
+  });
+  it.each(["value_desc", "preco_asc", "preco_desc"])("consolidates compatible observations for %s and reuses only a description actually present in that EAN", async order => {
+    state.proposedTool = "search_retail_products";
+    state.proposed = { order_by: order };
+    state.rows = [
+      row(1, "ALFA", 100, { GARRAFAS: "10", "DESCRICAO COMPLETA": " " }),
+      row(2, "ALFA", 200, { GARRAFAS: "30", "CODIGO BARRA": 7890000000001 }),
+    ];
+    const original = structuredClone(state.rows);
+    const response = await ask(order === "value_desc" ? productQuestion
+      : `Quais os rótulos de vinhos nacionais mais ${order === "preco_asc" ? "baratos" : "caros"}?`);
+    expect(response.body.answer).toContain("VINHO TINTO ALFA 750ML");
+    expect(response.body.answer).toContain("175,00");
+    expect(response.body.answer.match(/EAN 7890000000001/g)).toHaveLength(1);
+    expect(state.commits).toHaveLength(1);
+    expect(state.credits).toBe(19);
+    expect(state.rows).toEqual(original);
+  });
+  it.each(["brand", "price", "description", "package"])("detects conflicts even when the initial %s cut hides a sibling", async cut => {
+    state.proposedTool = "search_retail_products";
+    state.proposed = { order_by: "value_desc",
+      ...(cut === "brand" ? { marca: "ALFA" } : {}),
+      ...(cut === "description" ? { descricao: "ALFA" } : {}),
+      ...(cut === "package" ? { tam_garrafa: 750 } : {}),
+      ...(cut === "price" ? { preco_max: 150 } : {}),
+    };
+    state.rows = [
+      row(1, "ALFA", 100),
+      row(2, "BETA", 200, { "CODIGO BARRA": 7890000000001, "TAM. EMBALAGEM": "1500" }),
+    ];
+    const response = await ask(productQuestion);
+    expect(response.body.answer).toContain("QUALIDADE DA FONTE RETAIL");
+    expect(response.body.answer).toContain("identidades incompatíveis");
+    expect(response.body.answer).not.toMatch(/R\$|preço médio/);
+    expect(state.queries.some(query => Array.isArray(query.eq["CODIGO BARRA"]))).toBe(true);
+    expect(state.commits).toHaveLength(0);
+    expect(state.credits).toBe(20);
+  });
+  it("blocks a description-specific average when the EAN points to another brand", async () => {
+    state.proposed = { group_by: "marca", descricao: "VINHO TINTO ALFA 750ML", result_kind: "price" };
+    state.rows = [row(1, "ALFA", 100), row(2, "BETA", 200, { "CODIGO BARRA": 7890000000001 })];
+    const response = await ask("Qual o preço médio do produto VINHO TINTO ALFA 750ML?");
+    expect(response.body.answer).toContain("QUALIDADE DA FONTE RETAIL");
+    expect(state.commits).toHaveLength(0);
+    expect(state.credits).toBe(20);
+  });
+  it("does not treat missing complete-EAN evidence as proof of compatibility", async () => {
+    state.proposedTool = "search_retail_products";
+    state.proposed = { order_by: "value_desc" };
+    state.evidenceFail = true;
+    const response = await ask(productQuestion);
+    expect(response.body.answer).toContain("FALHA NA CONSULTA");
+    expect(response.body.answer).not.toContain("VINHO TINTO");
+    expect(state.commits).toHaveLength(0);
+    expect(state.credits).toBe(20);
+  });
+  it.each(["missing", "truncated"])("refuses %s evidence rather than validating a partial source group", async mode => {
+    state.proposedTool = "search_retail_products";
+    state.proposed = { order_by: "value_desc" };
+    state.evidenceMissing = mode === "missing";
+    state.repeatEvidencePage = mode === "truncated";
+    const response = await ask(productQuestion);
+    expect(response.body.answer).toContain("FALHA NA CONSULTA");
+    expect(state.commits).toHaveLength(0);
+    expect(state.credits).toBe(20);
+    expect(state.queries.length).toBeLessThan(60);
+  });
   const granReservaRows = () => [
     row(1, "ALFA", 100, { GARRAFAS: "200", "PAIS DE ORIGEM": "CHILE", "DESCRICAO COMPLETA": "VINHO ALFA GRAN RESERVA CABERNET 750ML" }),
     row(2, "ALFA", 200, { "PAIS DE ORIGEM": "CHILE", "DESCRICAO COMPLETA": "VINHO ALFA GRAN RESERVA MERLOT 750ML" }),

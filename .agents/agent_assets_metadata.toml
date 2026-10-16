@@ -189,3 +189,17 @@ mtime_ms = 1792090454347
 storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:d8bcdebb-60bd-4856-affe-92aeed4161f0/89cee1b3-2b41-4ab4-8303-736450def65e/a46da5f6-af2a-4c7b-9da7-b4025a97977b"
 storage_version_token = "1792090491830518"
 content_type = "text/html"
+
+[[outputs]]
+id = "i7HSJ0PoFa65l2YwPZGlC"
+uri = "file://docs/retail-source-quality-diagnosis.md"
+type = "text"
+title = "Retail — diagnóstico de qualidade dos produtos"
+description = "Causas reproduzidas com fixtures, regras para descrições ausentes e conflitos de EAN, limites da análise e próximos passos. Sem dados pessoais."
+logical_id = "e182f1b9-65e4-46a9-a952-3f5b28cdf91a"
+content_hash = "sha256:45b70a12232fcb3fff635b85f377439f28dee5d70656f073e60dc18294330ec6"
+size = 5376
+mtime_ms = 1792177254194
+storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:d8bcdebb-60bd-4856-affe-92aeed4161f0/e182f1b9-65e4-46a9-a952-3f5b28cdf91a/e9d9a523-68c6-466e-8a96-ef005a8e7196"
+storage_version_token = "1792177455722076"
+content_type = "text/markdown"

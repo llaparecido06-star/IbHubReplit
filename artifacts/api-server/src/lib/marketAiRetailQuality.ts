@@ -1,0 +1,117 @@
+type RetailRow = Record<string, unknown>;
+
+const fold = (value: unknown) => String(value ?? "").normalize("NFD")
+  .replace(/[\u0300-\u036f]/g, "").toUpperCase().trim();
+const missing = (value: unknown) => /^(?:|[-?]+|N\/?A|N\/D|NULL|NAO INFORMAD[OA]|SEM (?:INFORMACAO|DESCRICAO|ESPECIFICACAO))$/.test(fold(value));
+const fields = ["MARCA", "FABRICANTE", "PAIS DE ORIGEM", "TAM. EMBALAGEM",
+  "CATEGORIA", "TIPO", "FINO / MESA", "NAC / IMP", "DESCRICAO COMPLETA"] as const;
+
+export function retailEanKey(value: unknown): string {
+  return String(value ?? "").trim().replace(/\.0+$/, "");
+}
+
+function identityValue(field: string, value: unknown): string {
+  if (missing(value)) return "";
+  if (field === "TAM. EMBALAGEM") {
+    const number = Number(fold(value).replace(/\s*ML$/, "").replace(",", "."));
+    if (Number.isFinite(number) && number > 0) return String(number);
+  }
+  return fold(value).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
+
+export interface RetailQualityIssue {
+  code: "invalid_ean" | "identity_conflict" | "description_ambiguity" | "missing_description";
+  ean: string | null;
+  fields: string[];
+  rowCount: number;
+}
+
+/**
+ * Same EAN is necessary, not sufficient, to consolidate product observations.
+ * Price, quantity and price-band changes alone do not change product identity.
+ * Compatible identity does NOT establish that observation periods are disjoint.
+ */
+export function inspectRetailEanQuality(rows: RetailRow[]) {
+  const groups = new Map<string, RetailRow[]>();
+  const issues: RetailQualityIssue[] = [];
+  for (const row of rows) {
+    const ean = retailEanKey(row["CODIGO BARRA"]);
+    if (!/^\d{8,13}$/.test(ean)) {
+      issues.push({ code: "invalid_ean", ean: null, fields: ["CODIGO BARRA"], rowCount: 1 });
+      continue;
+    }
+    const group = groups.get(ean) ?? [];
+    group.push(row);
+    groups.set(ean, group);
+  }
+  const checkedRows: RetailRow[] = [];
+  let compatibleRepeatedGroups = 0;
+  for (const [ean, group] of groups) {
+    const metadata: RetailRow = {};
+    const conflicts: string[] = [];
+    const before = issues.length;
+    for (const field of fields) {
+      const values = new Map<string, unknown>();
+      for (const row of group) {
+        const key = identityValue(field, row[field]);
+        if (key) values.set(key, row[field]);
+      }
+      if (values.size > 1) conflicts.push(field);
+      if (values.size === 1) metadata[field] = values.values().next().value;
+    }
+    const identityConflicts = conflicts.filter(field => field !== "DESCRICAO COMPLETA");
+    if (identityConflicts.length) issues.push({
+      code: "identity_conflict", ean, fields: identityConflicts, rowCount: group.length,
+    });
+    if (conflicts.includes("DESCRICAO COMPLETA")) issues.push({
+      code: "description_ambiguity", ean, fields: ["DESCRICAO COMPLETA"], rowCount: group.length,
+    });
+    if (!metadata["DESCRICAO COMPLETA"] && !conflicts.includes("DESCRICAO COMPLETA")) issues.push({
+      code: "missing_description", ean, fields: ["DESCRICAO COMPLETA"], rowCount: group.length,
+    });
+    if (issues.length !== before) continue;
+    if (group.length > 1) compatibleRepeatedGroups++;
+    for (const row of group) {
+      const hydrated: RetailRow = { ...row, "CODIGO BARRA": ean };
+      // Only reuse an existing, unambiguous source value within the checked EAN.
+      // Never infer a product name, brand, or other identity from another EAN.
+      for (const field of fields) {
+        if (!identityValue(field, row[field]) && metadata[field] != null) hydrated[field] = metadata[field];
+      }
+      checkedRows.push(hydrated);
+    }
+  }
+  return {
+    // A diagnostic may describe several issues, but must never accidentally
+    // provide a publishable partial ranking to a caller that misses the flag.
+    rows: issues.length ? [] : checkedRows,
+    issues,
+    summary: {
+      sourceRows: rows.length, eanGroups: groups.size, compatibleRepeatedGroups,
+      conflictingGroups: new Set(issues.filter(issue => issue.code === "identity_conflict"
+        || issue.code === "description_ambiguity").map(issue => issue.ean)).size,
+      unnamedGroups: issues.filter(issue => issue.code === "missing_description").length,
+      invalidEanRows: issues.filter(issue => issue.code === "invalid_ean").length,
+    },
+  };
+}
+
+/** A source-quality refusal, not a partial ranking or an invented product. */
+export function retailQualityFailure(issues: RetailQualityIssue[]): string {
+  const reasons = new Set(issues.map(issue => issue.code === "identity_conflict"
+    ? "o mesmo EAN está associado a identidades incompatíveis (como marca, fabricante ou embalagem)"
+    : issue.code === "description_ambiguity"
+      ? "o mesmo EAN possui descrições divergentes que precisam de validação"
+      : issue.code === "missing_description"
+        ? "há produto sem descrição válida na fonte"
+        : "há registro sem EAN válido"));
+  return "⚠️ FALHA NA CONSULTA. QUALIDADE DA FONTE RETAIL: " + [...reasons].join("; ")
+    + ". Não consolidei esses registros nem apresentei um ranking parcial. "
+    + "É necessário validar a identificação dos produtos na fonte. Nenhum crédito será descontado por esta tentativa.";
+}
+
+export function assertRetailEanQuality(rows: RetailRow[]): RetailRow[] {
+  const result = inspectRetailEanQuality(rows);
+  if (result.issues.length) throw new Error(retailQualityFailure(result.issues));
+  return result.rows;
+}

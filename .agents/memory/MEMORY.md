@@ -46,6 +46,7 @@
 - [API server artifact paths routing](api-server-artifact-paths.md) — `paths` in artifact.toml controls what reaches Express in prod; anything missing is caught by the SPA static handler; diagnose via response headers.
 - [PDF parsing runtime dependency](pdf-parse-dommatrix-runtime.md) — pdf-parse 2.x needs direct @napi-rs/canvas in the bundled API or DOMMatrix crashes at boot.
 - [Retail query guards](retail-query-guards.md) — exact price ranges use numeric bounds, not segments; generic placeholder brands never enter rankings.
+- [Identidade Retail por EAN](retail-ean-identity.md) — EAN não basta para consolidar produtos; conflitos e ausência de descrição exigem tratamento explícito, sem corrigir a fonte.
 - [Brasil Importação exact FOB ranges](brasil-imports-exact-fob-ranges.md) — USD ranges must filter row-level FOB/C9L, never be approximated by an A–I segment.
 - [DOCX file-type detection](docx-filetype-mime.md) — valid DOCX uses the Office MIME from file-type, not application/zip; generic ZIPs remain rejected.
 - [Market AI knowledge schema](market-ai-knowledge-schema.md) — existing knowledge_docs uses name/content_text, not generic title/content; check the live Supabase schema first.
