@@ -1,36 +1,22 @@
 ---
-name: RevenueCat IAP architecture
-description: How RevenueCat IAP is wired into ibhub (mobile + API server) — entitlements, sync flow, keys.
+name: RevenueCat purchase verification
+description: Provider authentication pitfalls and the separation between store entitlements, catalog plans and purchase settlement.
 ---
 
-## RC Project
-- Project: "IbHub - A Rede do Vinho" (proj68916daa) — name must match exactly in seed script.
-- 3 entitlements / packages: `premium` / `exclusivo` / `business` — lookup_keys match Supabase `profiles.plan` values.
-- Package identifiers: `ibhub_premium`, `ibhub_exclusivo`, `ibhub_business`.
+## Server verification must not identify itself as an iOS SDK
+Do not combine a RevenueCat server secret with the `X-Platform: ios` header.
 
-## Env vars (set)
-- `EXPO_PUBLIC_REVENUECAT_TEST_API_KEY` — for Expo Go / storeClient
-- `EXPO_PUBLIC_REVENUECAT_IOS_API_KEY` — for production iOS builds
-- `EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY` — for production Android builds
-- `REVENUECAT_SECRET_KEY` — v2 secret key, used server-side for GET /v1/subscribers
+**Why:** The provider rejects this combination with error 7243 ("Secret API keys should not be used in your app"), even though the request originates on our server. OAuth/v2 credentials also do not necessarily work with the v1 subscriber endpoint.
+**How to apply:** Use authentication supported by the specific endpoint. The read-only v1 subscriber endpoint accepts the existing app public SDK key; never log authorization headers.
 
-## Client-side flow (`lib/revenuecat.tsx`)
-1. `initializeRevenueCat()` called at module level in `_layout.tsx` (Platform.OS !== "web" guard).
-2. `SubscriptionProvider` wraps app inside `QueryClientProvider + AuthProvider + PermissionsProvider`.
-3. `RevenueCatUserSyncer` calls `Purchases.logIn(userId)` when Supabase user changes, then invalidates RC queries.
-4. `useSubscription()` hook exposes: `packages`, `currentIosPlan`, `purchase(pkg)`, `restore()`, `isPurchasing`, `isRestoring`.
-5. After purchase/restore: client calls `syncRevenueCatPlan()` → `POST /api/revenuecat/sync`.
+## A failed app synchronization does not undo a store purchase
+Verify the store transaction and entitlement before suggesting that the customer pays again.
 
-## Server-side sync (`/api/revenuecat/sync`)
-- Auth: `requireBearerToken` + `sensitiveLimiter`.
-- Calls `GET https://api.revenuecat.com/v1/subscribers/:userId` with `Authorization: Bearer REVENUECAT_SECRET_KEY`.
-- Maps active entitlements → highest plan (business > exclusivo > premium > gratuito).
-- Updates `profiles.plan` via supabaseAdmin.
+**Why:** A production store purchase can succeed before the separate backend synchronization fails. Treating the resulting app error as a payment failure risks charging the customer twice.
+**How to apply:** Check production versus sandbox, account linkage, pending payment and active access. Distinguish the transaction record from Apple financial settlement and delayed reporting.
 
-## Plan mapping priority
-```
-business: 3, exclusivo: 2, premium: 1, (none) → gratuito
-```
+## Store entitlement names and catalog IDs are separate namespaces
+Never assume the RevenueCat entitlement lookup key is a valid database plan ID.
 
-**Why:** Server must independently verify entitlements — cannot trust client-supplied plan ID.
-**How to apply:** Any new plan tier must be added to both `PLAN_PRIORITY` in the route AND `PACKAGE_TO_PLAN` in the lib, and a new RC package+entitlement must be created via the seed script.
+**Why:** Product branding has been renamed independently of historical database IDs. Persisting the store's label can grant a nominal paid plan while leaving its catalog-based features and monthly credits at zero.
+**How to apply:** Verify the live catalog and the store product's actual commercial tier before mapping entitlements. Keep the mapping explicit; synchronize credits using the existing central RPC rather than assigning guessed quotas.

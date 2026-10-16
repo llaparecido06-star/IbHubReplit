@@ -40,6 +40,7 @@ vi.mock("@supabase/supabase-js", () => {
 });
 
 process.env.REVENUECAT_SECRET_KEY = "rc_test_secret";
+process.env.EXPO_PUBLIC_REVENUECAT_IOS_API_KEY = "appl_fixture";
 vi.stubGlobal("fetch", mockFetch);
 
 import revenuecatRouter from "../routes/revenuecat.js";
@@ -85,13 +86,111 @@ describe("RevenueCat credit purchase gate", () => {
     const response = await request.post("/sync").set(authHeader);
 
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({ plan: "premium" });
+    expect(response.body).toEqual({ plan: "professional" });
     expect(mockUpdate).toHaveBeenCalledWith({
-      plan: "premium",
-      stripe_subscription_id: "revenuecat:premium",
+      plan: "professional",
+      stripe_subscription_id: "revenuecat:professional",
       stripe_subscription_status: "active",
     });
     expect(mockApplyPlanChange).toHaveBeenCalledWith("ios-user");
+    expect(mockFetch).toHaveBeenCalledWith(
+      "https://api.revenuecat.com/v1/subscribers/ios-user",
+      expect.objectContaining({
+        headers: {
+          Authorization: "Bearer appl_fixture",
+          "Content-Type": "application/json",
+        },
+      }),
+    );
+  });
+
+  it("does not change plans or credits when RevenueCat rejects verification", async () => {
+    authenticate();
+    mockFetch.mockResolvedValueOnce({
+      ok: false,
+      status: 403,
+      text: async () => '{"code":7243}',
+    });
+
+    const response = await request.post("/sync").set(authHeader);
+
+    expect(response.status).toBe(502);
+    expect(mockUpdate).not.toHaveBeenCalled();
+    expect(mockApplyPlanChange).not.toHaveBeenCalled();
+  });
+
+  it("returns the verified Exclusive plan for repeated syncs without buying again", async () => {
+    for (let i = 0; i < 2; i++) {
+      authenticate();
+      dbQueue.push({
+        data: {
+          plan: "empresa",
+          stripe_subscription_id: "revenuecat:empresa",
+          stripe_subscription_status: "active",
+        },
+        error: null,
+      });
+      dbQueue.push({ data: null, error: null });
+      revenueCatResponse({
+        exclusivo: {
+          expires_date: "2999-01-01T00:00:00.000Z",
+          product_identifier: "ibhub_exclusivo_monthly",
+        },
+      });
+
+      const response = await request.post("/sync").set(authHeader);
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ plan: "empresa" });
+    }
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(mockFetch.mock.calls.every(([url, options]) =>
+      url.includes("/v1/subscribers/") && !options.method
+    )).toBe(true);
+  });
+
+  it.each([
+    ["premium", "professional"],
+    ["exclusivo", "empresa"],
+    ["business", "executivo"],
+  ])("maps the %s entitlement to the live catalog plan %s", async (entitlementId, planId) => {
+    authenticate();
+    dbQueue.push({
+      data: { plan: "gratuito", stripe_subscription_id: null, stripe_subscription_status: null },
+      error: null,
+    });
+    dbQueue.push({ data: null, error: null });
+    revenueCatResponse({
+      [entitlementId]: { expires_date: "2999-01-01T00:00:00.000Z", product_identifier: `ibhub_${entitlementId}_monthly` },
+    });
+
+    const response = await request.post("/sync").set(authHeader);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ plan: planId });
+    expect(mockUpdate).toHaveBeenCalledWith({
+      plan: planId,
+      stripe_subscription_id: `revenuecat:${planId}`,
+      stripe_subscription_status: "active",
+    });
+    expect(mockApplyPlanChange).toHaveBeenCalledWith("ios-user");
+  });
+
+  it("keeps Enterprise above Exclusive when both store entitlements are active", async () => {
+    authenticate();
+    dbQueue.push({
+      data: { plan: "gratuito", stripe_subscription_id: null, stripe_subscription_status: null },
+      error: null,
+    });
+    dbQueue.push({ data: null, error: null });
+    revenueCatResponse({
+      exclusivo: { expires_date: "2999-01-01T00:00:00.000Z", product_identifier: "ibhub_exclusivo_monthly" },
+      business: { expires_date: "2999-01-01T00:00:00.000Z", product_identifier: "ibhub_business_monthly" },
+    });
+
+    const response = await request.post("/sync").set(authHeader);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ plan: "executivo" });
   });
 
   it("does not cancel a valid Stripe subscription when RevenueCat has no entitlement", async () => {
@@ -107,6 +206,7 @@ describe("RevenueCat credit purchase gate", () => {
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ plan: "profissional" });
     expect(mockUpdate).not.toHaveBeenCalled();
+    expect(mockFetch.mock.calls[0][1].headers).not.toHaveProperty("X-Platform");
   });
 
   it("rejects a valid consumable receipt when there is no active native subscription", async () => {

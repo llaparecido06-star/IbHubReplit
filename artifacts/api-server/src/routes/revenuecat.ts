@@ -2,7 +2,7 @@ import { Router } from "express";
 import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import { getCreditPurchaseEligibility, resolveUserId } from "../lib/planCheck";
 import { addOneTimeIaCredits, applyPlanChangeToAllCredits } from "../lib/creditUtils.js";
-import { providerTimeoutSignal } from "../lib/providerTimeouts.js";
+import { fetchRevenueCatSubscriber } from "../lib/revenuecatClient.js";
 import {
   enqueueSubscriptionActivatedEmail,
   enqueueSubscriptionCancelledEmail,
@@ -12,7 +12,6 @@ const router = Router();
 
 const supabaseUrl            = process.env.EXPO_PUBLIC_SUPABASE_URL!;
 const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
-const revenuecatSecretKey    = process.env.REVENUECAT_SECRET_KEY!;
 
 const supabaseAdmin = createClient(supabaseUrl, supabaseServiceRoleKey, {
   auth: { autoRefreshToken: false, persistSession: false },
@@ -20,9 +19,17 @@ const supabaseAdmin = createClient(supabaseUrl, supabaseServiceRoleKey, {
 
 // Priority order: highest plan wins when multiple entitlements are active
 const PLAN_PRIORITY: Record<string, number> = {
-  exclusivo: 3,
-  business:  2,
+  business:  3,
+  exclusivo: 2,
   premium:   1,
+};
+
+// RevenueCat's store identifiers are not the IDs of the live plans catalog.
+// Persist catalog IDs so features, credit quotas and emails resolve correctly.
+const ENTITLEMENT_TO_PROFILE_PLAN: Record<string, string> = {
+  premium: "professional",
+  exclusivo: "empresa",
+  business: "executivo",
 };
 
 function isRevenueCatSubscriptionMarker(subscriptionId: string | null | undefined): boolean {
@@ -46,7 +53,7 @@ function getActiveRevenueCatPlan(entitlements: Record<string, RevenueCatEntitlem
     const priority = PLAN_PRIORITY[entId] ?? 0;
     if (priority > bestPriority) {
       bestPriority = priority;
-      bestPlan = entId;
+      bestPlan = ENTITLEMENT_TO_PROFILE_PLAN[entId];
     }
   }
 
@@ -66,15 +73,7 @@ router.post("/sync", async (req, res) => {
 
   try {
     // Fetch subscriber info from RevenueCat using the user's Supabase ID
-    const rcUrl = `https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(userId)}`;
-    const rcRes = await fetch(rcUrl, {
-      headers: {
-        Authorization: `Bearer ${revenuecatSecretKey}`,
-        "Content-Type": "application/json",
-        "X-Platform": "ios",
-      },
-      signal: providerTimeoutSignal("revenueCat"),
-    });
+    const rcRes = await fetchRevenueCatSubscriber(userId);
 
     if (!rcRes.ok) {
       const body = await rcRes.text();
@@ -106,7 +105,8 @@ router.post("/sync", async (req, res) => {
       stripe_subscription_id?: string | null;
       stripe_subscription_status?: string | null;
     } | null;
-    const previousPlan = profile?.plan ?? "gratuito";
+     const previousPlan = ENTITLEMENT_TO_PROFILE_PLAN[profile?.plan ?? ""]
+       ?? profile?.plan ?? "gratuito";
     const hadActiveRevenueCatPlan = isRevenueCatSubscriptionMarker(profile?.stripe_subscription_id)
       && (profile?.stripe_subscription_status === "active" || profile?.stripe_subscription_status === "trialing");
     const hasStripeSubscription = !isRevenueCatSubscriptionMarker(profile?.stripe_subscription_id)
@@ -169,7 +169,9 @@ router.post("/sync", async (req, res) => {
        && hadActiveRevenueCatPlan
        && previousPlan !== "gratuito"
      ) {
-       const expiredEntitlement = data.subscriber.entitlements[previousPlan];
+        const previousEntitlementId = Object.entries(ENTITLEMENT_TO_PROFILE_PLAN)
+          .find(([, planId]) => planId === previousPlan)?.[0] ?? previousPlan;
+        const expiredEntitlement = data.subscriber.entitlements[previousEntitlementId];
        const accessUntil = expiredEntitlement?.expires_date ?? null;
        try {
          await enqueueSubscriptionCancelledEmail({
@@ -232,15 +234,7 @@ router.post("/grant-credits", async (req, res) => {
 
   try {
     // Verifica a compra server-side na RevenueCat v1 API
-    const rcUrl = `https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(userId)}`;
-    const rcRes = await fetch(rcUrl, {
-      headers: {
-        Authorization: `Bearer ${revenuecatSecretKey}`,
-        "Content-Type": "application/json",
-        "X-Platform": "ios",
-      },
-      signal: providerTimeoutSignal("revenueCat"),
-    });
+    const rcRes = await fetchRevenueCatSubscriber(userId);
 
     if (!rcRes.ok) {
       const body = await rcRes.text();

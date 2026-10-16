@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import { createSupabaseClient as createClient } from "./supabase.js";
-import { providerTimeoutSignal } from "./providerTimeouts.js";
+import { fetchRevenueCatSubscriber } from "./revenuecatClient.js";
 
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL!;
 const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
@@ -398,14 +398,8 @@ export async function requireAnyPlanFeature(
 }
 
 async function hasActiveRevenueCatEntitlement(userId: string): Promise<boolean> {
-  const secret = process.env.REVENUECAT_SECRET_KEY;
-  if (!secret) return false;
-
   try {
-    const response = await fetch(`https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(userId)}`, {
-      headers: { Authorization: `Bearer ${secret}`, "X-Platform": "ios" },
-      signal: providerTimeoutSignal("revenueCat"),
-    });
+    const response = await fetchRevenueCatSubscriber(userId);
     if (!response.ok) return false;
     const body = await response.json() as {
       subscriber?: { entitlements?: Record<string, { expires_date?: string | null }> };

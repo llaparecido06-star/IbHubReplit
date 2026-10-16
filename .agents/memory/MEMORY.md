@@ -34,7 +34,7 @@
 - [AI endpoint routing](sandbox-hides-secret-values.md) — code_execution hides secret values; chat uses the Replit proxy, while Market AI embeddings require direct OpenAI.
 - [ibhub i18n translation](ibhub-i18n-translation.md) — pt-BR is the fallback; clients must send their active locale explicitly to Market AI intros instead of inferring from chat history.
 - [iOS 3.1.1 — now resolved via RevenueCat IAP](ios-3-1-1-no-steering.md) — superseded: IAP fully implemented; all 3.1.1 guards reverted except credit-shop (no RC products yet).
-- [RevenueCat IAP architecture](revenuecat-iap-architecture.md) — RC IAP fully wired: init at module load, logIn on auth, purchasePackage → POST /api/revenuecat/sync (server verifies via RC v1 API); credit-shop still iOS-guarded (no RC products for credits yet).
+- [Verificação de compras RevenueCat](revenuecat-iap-architecture.md) — compra pode concluir antes da sincronização falhar; autenticação v1 e IDs do catálogo exigem cuidado.
 - [scrollToIndex fatal crash in post detail](scrolltoindex-fatal-post-detail.md) — idx+1 off-by-one in post/[id].tsx caused nightly fatal crash; fix: use idx (ListHeaderComponent = not counted in data indices).
 - [Foreground refresh race — overnight empty feed](foreground-refresh-race.md) — background→foreground with expired JWT: AuthContext refresh holds auth lock, screen getSessionSafe() times out → empty tabs; fix: setForegroundRefreshPromise coordination in _session.ts.
 - [CREATE OR REPLACE resets fn permissions](pg-create-replace-resets-grants.md) — every CREATE OR REPLACE FUNCTION resets EXECUTE to PUBLIC; always add REVOKE FROM PUBLIC (+ GRANT TO authenticated if needed) right after each new SECURITY DEFINER fn in migrations.
