@@ -2,6 +2,7 @@ import { BASE_PROFILE } from "./marketAiBaseInfo.js";
 import { FILTERED_RPC_DIMENSIONS, FILTERED_RPC_MONTH_TABLES, getTradePriceInfo } from "./marketAiRouter.js";
 import { inferImporterPortuguesePortfolio, isSimilarOptionsRequest } from "./marketAiImporterPortfolio.js";
 import { extractBrasilImportsCommercialActors, hasBrasilImportsCommercialLabels, isBrasilImportsCommercialActorCorrection } from "./marketAiCommercialActors.js";
+import { requestedCommercialDimension } from "./marketAiRequestedAnswer.js";
 
 export interface MarketIntentFilter {
   dim: string;
@@ -516,7 +517,7 @@ const BRASIL_IMPORTS_COUNTRY_ALIASES: Record<string, string> = {
   france: "FRANÇA", francia: "FRANÇA", franca: "FRANÇA", frances: "FRANÇA", franceses: "FRANÇA", francesa: "FRANÇA", francesas: "FRANÇA",
   italy: "ITÁLIA", italia: "ITÁLIA", italiano: "ITÁLIA", italianos: "ITÁLIA", italiana: "ITÁLIA", italianas: "ITÁLIA",
   spain: "ESPANHA", espana: "ESPANHA", espanha: "ESPANHA", espanhol: "ESPANHA", espanhois: "ESPANHA", espanhola: "ESPANHA", espanholas: "ESPANHA",
-  portugal: "PORTUGAL", chile: "CHILE",
+  portugal: "PORTUGAL", portugues: "PORTUGAL", portugueses: "PORTUGAL", portuguesa: "PORTUGAL", portuguesas: "PORTUGAL", chile: "CHILE",
   argentino: "ARGENTINA", argentinos: "ARGENTINA", argentina: "ARGENTINA", argentinas: "ARGENTINA",
   chileno: "CHILE", chilenos: "CHILE", chilena: "CHILE", chilenas: "CHILE",
   uruguay: "URUGUAI", uruguai: "URUGUAI", paraguay: "PARAGUAI", paraguai: "PARAGUAI",
@@ -4534,16 +4535,15 @@ export function inferBrasilImportsEntityRelationshipIntent(
     };
   }
   const roleCountryMatch = normalized.match(
-    /\b(?:com\s+origem|origem|vinhos?|produtos?\s+originarios?\s+(?:de|do|da)?|exportadores?|produtores?)\s+(?:de|do|da)?\s*(argentinos?|argentinas?|chilenos?|chilenas?|franceses?|francesas?|italianos?|italianas?|espanhois|espanholas?|portugueses?|portuguesas?|uruguaios?|uruguaias?)\b/,
+    /\b(?:com\s+origem|origem|vinhos?|produtos?\s+originarios?\s+(?:de|do|da)?|exportadores?|produtores?)\s+(?:de|do|da)?\s*(argentinos?|argentinas?|chilenos?|chilenas?|frances(?:es)?|francesas?|italianos?|italianas?|espanhol|espanhois|espanholas?|portugues(?:es)?|portuguesas?|uruguaios?|uruguaias?)\b/,
   );
   const roleCountry = roleCountryMatch?.[1] ? BRASIL_IMPORTS_COUNTRY_ALIASES[roleCountryMatch[1]] : undefined;
+  const requestedRoleDimension = requestedCommercialDimension(question);
   if (
     roleCountry
-    && /\b(?:importadores?|importadoras?|distribuidores?|distribuidoras?|exportadores?|produtores?)\b/.test(normalized)
+    && requestedRoleDimension
   ) {
-    const targetDimension = /\b(?:exportadores?|produtores?)\b/.test(normalized)
-      ? "produtor"
-      : "distribuidor";
+    const targetDimension = requestedRoleDimension;
     return {
       action: "ranking",
       dimension: targetDimension,

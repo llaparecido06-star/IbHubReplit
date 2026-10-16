@@ -26,6 +26,7 @@ export function parseRecentLabelQuestion(question: string, currentYear: number):
     /^(?:(?:quando\s+e\s+)?qual\s+(?:(?:e|foi)\s+)?o\s+)?valor(?: fob)? da (?:ultima importacao|importacao mais recente) (?:do rotulo (?:de |do |da )?|de |do |da )(.+)$/u,
   ];
   const latestMonthPatterns = [
+    /^(?:(?:qual\s+(?:foi\s+)?a|a)\s+)?(?:ultima importacao|importacao mais recente) (?:do rotulo (?:de |do |da )?|de |do |da )(.+)$/u,
     /^quando (?:foi|ocorreu) a (?:ultima importacao|importacao mais recente) (?:do rotulo (?:de |do |da )?|de |do |da )(.+)$/u,
     /^qual (?:foi )?o (?:ultimo mes|mes mais recente) com importacoes (?:do rotulo (?:de |do |da )?|de |do |da )(.+)$/u,
   ];

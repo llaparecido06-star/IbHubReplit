@@ -5,9 +5,9 @@ description: Regra para manter intenção explícita, execução e continuidade 
 
 Uma dimensão inexistente na base deve produzir um aviso gratuito de indisponibilidade, nunca uma repetição do ranking anterior nem uma pesquisa parcial aguardando esclarecimento.
 
-**Why:** Um acompanhamento sobre distribuidores na exportação argentina repetiu exportadores. A falta de uma coluna na fonte não pode ser resolvida com mais informações do usuário; tratá-la como pesquisa incompleta também contamina os próximos turnos.
+**Why:** Um acompanhamento sobre distribuidores na exportação argentina repetiu exportadores. A falta de uma coluna na fonte não pode ser resolvida com mais informações do usuário; tratá-la como pesquisa incompleta também contamina os próximos turnos. Uma recusa nova com confirmação antiga ainda ativa permite executar outra pergunta no turno seguinte.
 
-**How to apply:** Reconheça a mudança explícita de ator mesmo em perguntas curtas e multilíngues. Valide contra as capacidades da base antes de consultar, mantenha o último recorte executável e não persista uma dimensão impossível como pendência progressiva.
+**How to apply:** Reconheça a mudança explícita de ator mesmo em perguntas curtas e multilíngues. Valide contra as capacidades da base antes de consultar, mantenha o último recorte executável e não persista uma dimensão impossível como pendência progressiva. Uma nova solicitação indisponível invalida a confirmação pendente anterior, sem apagar o contexto executável. Dados de importação não sustentam sell-out; uma alternativa exige nova solicitação, nunca substituição silenciosa.
 
 Toda restrição explícita da mensagem atual deve substituir a restrição anterior da mesma dimensão. Dimensões, filtros alternativos, período, métrica e Top N precisam ser materializados em um único plano antes da consulta; execução, recibos, sugestões e persistência usam esse mesmo plano.
 

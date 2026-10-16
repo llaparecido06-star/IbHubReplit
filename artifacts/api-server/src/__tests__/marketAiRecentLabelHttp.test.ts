@@ -244,6 +244,25 @@ beforeEach(() => {
 });
 
 describe("monthly label questions over HTTP", () => {
+  it.each([
+    "Última importação de Bico Amarelo em 2026",
+    "Qual foi a última importação do rótulo Bico Amarelo em 2026?",
+  ])("answers the latest recorded month instead of a circular label ranking: %s", async question => {
+    state.catalog.push({ dimension: "rotulo", normalized_value: "bico amarelo", display_value: "BICO AMARELO" });
+    state.rows = [
+      { ID: 1, ANO: 2026, "MÊS": "A-JAN", "MARCA COMPLETA": "BICO AMARELO", DESCRICAO_NCM: "VINHOS", "FOB US$": 999, C9L: 1 },
+      { ID: 2, ANO: 2026, "MÊS": "I-SET", "MARCA COMPLETA": "BICO AMARELO", DESCRICAO_NCM: "VINHOS", "FOB US$": 100, C9L: 5 },
+      { ID: 3, ANO: 2026, "MÊS": "I-SET", "MARCA COMPLETA": "BICO AMARELO", DESCRICAO_NCM: "VINHOS", "FOB US$": 300, C9L: 15 },
+    ];
+    const response = await askConfirmed(question);
+    expect(response.status).toBe(200);
+    expect(response.body.answer).toContain("setembro de 2026");
+    expect(response.body.answer).toContain("20.00");
+    expect(response.body.answer).not.toMatch(/100%|Top 15|ranking/i);
+    expect(imported().every(query => query.eq["MARCA COMPLETA"] === "BICO AMARELO")).toBe(true);
+    paidOnce(response);
+  });
+
   it("shows a persisted confirmation receipt before any source query or debit", async () => {
     const preview = await ask("preço no mês mais recente de Don Melchor");
     expect(preview.status).toBe(200);

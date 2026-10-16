@@ -63,6 +63,7 @@ import {
 import { getBaseCoverage, buildBaseIntro, buildCoverageNote, translateIntro, detectLangFromText, BASE_PROFILE } from "../lib/marketAiBaseInfo.js";
 import { isMarketBaseCapabilitiesQuestion, buildArgentinaExportCapabilitiesReply } from "../lib/marketAiCapabilities.js";
 import { BRASIL_IMPORTS_MONTHS, formatRecentLabelResult, parseRecentLabelQuestion, type RecentLabelQuestion } from "../lib/marketAiRecentLabel.js";
+import { enforceRequestedCommercialDimension, requestedAnswerLimitation } from "../lib/marketAiRequestedAnswer.js";
 import { getMarketAiAccessStatus } from "../lib/marketAiAccess.js";
 import { CompanyWalletUnavailableError, resolveCompanyWalletOwner } from "./companyWallets.js";
 import {
@@ -10812,6 +10813,19 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       res.json({ answer: msg, suggestions: [], session_id: finalSessionId, credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
       return;
     }
+    const answerLimitation = requestedAnswerLimitation(persistedQuestion, tableName, userLang);
+    if (answerLimitation) {
+      finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+      // A new unavailable request must not leave an unrelated old ranking
+      // confirmable under the user's next "Confirmar e consultar".
+      await clearPendingMarketIntentConfirmation(finalSessionId, userId);
+      await saveMessages(finalSessionId, persistedQuestion, answerLimitation);
+      res.json({
+        answer: answerLimitation, suggestions: [], session_id: finalSessionId,
+        credits_remaining: credits.credits_remaining, credits_total: credits.credits_total,
+      });
+      return;
+    }
     if (tableName === "EXP_ARGENTINA" && isMarketBaseCapabilitiesQuestion(persistedQuestion)) {
       const answer = buildArgentinaExportCapabilitiesReply(userLang);
       finalSessionId = await upsertSession(finalSessionId, userId, filtros);
@@ -11763,6 +11777,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             }
           }
           if (tableName === "market_brasil_imports") {
+            rawIntent = enforceRequestedCommercialDimension(rawIntent, question, tableName);
             rawIntent = attachExplicitBrasilImportsCountryFilter(rawIntent, question);
             rawIntent = attachExplicitBrasilImportsContinentFilter(rawIntent, question);
             rawIntent = repairBrasilImportsRegionAndDocEvolutionIntent(rawIntent, question);

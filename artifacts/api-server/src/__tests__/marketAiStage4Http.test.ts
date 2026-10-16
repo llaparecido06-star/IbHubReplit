@@ -13,6 +13,8 @@ const state = vi.hoisted(() => ({
   portfolioError: null as unknown,
   history: [] as any[],
   pilotIntentMode: false,
+  interpretedIntent: null as Record<string, unknown> | null,
+  rollingFixture: false,
   committed: null as { turn_id: string; plan_hash: string; answer_content: string } | null,
 }));
 
@@ -23,6 +25,15 @@ vi.mock("../lib/planCheck.js", () => ({
 vi.mock("../lib/marketAiAccess.js", () => ({
   getMarketAiAccessStatus: vi.fn(async () => ({ has_access: true })),
 }));
+vi.mock("../lib/marketAiBaseInfo.js", async importOriginal => {
+  const actual = await importOriginal<typeof import("../lib/marketAiBaseInfo.js")>();
+  return {
+    ...actual,
+    getBaseCoverage: async (table: string) => state.rollingFixture
+      ? { anoMin: 2024, anoMax: 2026, ultimoMes: 9, ultimoMesNome: "setembro" }
+      : actual.getBaseCoverage(table),
+  };
+});
 vi.mock("../lib/supabase.js", () => ({
   createSupabaseClient: () => ({
     from: (table: string) => {
@@ -32,6 +43,9 @@ vi.mock("../lib/supabase.js", () => ({
       for (const method of ["select", "eq", "order", "limit", "range", "or", "gte", "lte", "in", "ilike"]) {
         chain[method] = (...args: unknown[]) => {
           operation = method;
+          if (state.rollingFixture && table === "market_brasil_imports") {
+            state.calls.push({ kind: method, name: table, args });
+          }
           return chain;
         };
       }
@@ -160,6 +174,11 @@ vi.mock("openai", () => ({
   default: class MockOpenAI {
     chat = { completions: { create: async (request: any) => {
       state.completions += 1;
+      if (state.interpretedIntent && request.tools?.[0]?.function?.name === "validate_market_query_intent") {
+        return { choices: [{ message: { tool_calls: [{ function: {
+          name: "validate_market_query_intent", arguments: JSON.stringify(state.interpretedIntent),
+        } }] } }] };
+      }
       if (state.pilotIntentMode && request.tools?.[0]?.function?.name === "validate_market_query_intent") {
         const initial = String(request.messages?.at(-1)?.content).includes("PERGUNTA ATUAL:\nPode analisar este mercado?");
         return { choices: [{ message: { tool_calls: [{ function: {
@@ -240,12 +259,105 @@ beforeEach(() => {
   state.portfolioError = null;
   state.history = [];
   state.pilotIntentMode = false;
+  state.interpretedIntent = null;
+  state.rollingFixture = false;
   state.committed = null;
   delete process.env.MARKET_AI_PILOT_SEED;
   delete process.env.MARKET_AI_PILOT_PERCENT;
 });
 
 describe("Stage 4 HTTP Market AI contract", () => {
+  it("does not execute an old pending ranking after refusing an unavailable sell-out question", async () => {
+    const preview = await request.post("/market-ai/chat").send({
+      session_id: state.sessionId, question: "Quais são os principais distribuidores?",
+      lang: "pt", filtros: state.filtros,
+    });
+    expect(preview.body.pending_confirmation).toBe(true);
+    const unavailable = await request.post("/market-ai/chat").send({
+      session_id: state.sessionId, question: "Quais as quotas de sell-out por segmento?",
+      lang: "pt", filtros: state.filtros,
+    });
+    expect(unavailable.body.answer).toContain("não vendas ao consumidor");
+    expect(state.filtros._pendingMarketIntentConfirmation).toBeUndefined();
+    const stale = await request.post("/market-ai/chat").send({
+      session_id: state.sessionId, question: "Confirmar e consultar",
+      turn_id: preview.body.turn_id, plan_hash: preview.body.plan_hash,
+      lang: "pt", filtros: state.filtros,
+    });
+    expect(stale.status).toBe(409);
+    expect(dataExecutionCalls()).toHaveLength(0);
+    expect(state.credits).toBe(3);
+  });
+
+  it.each([
+    ["Brasil", "exportacao", "Quais os distribuidores do Paraguai?", /distribuidores/i],
+    ["Argentina", "exportacao", "E de distribuidores?", /distribuidores/i],
+    ["Brasil", "importacao", "Quais as quotas de sell-out de vinho português por segmento?", /sell-out/i],
+  ])("rejects an unavailable answer before model, data dispatch or debit: %s %s", async (pais, direcao, question, expected) => {
+    state.filtros = { pais, direcao, produtos: ["VINHOS"] };
+    const response = await request.post("/market-ai/chat").send({
+      session_id: state.sessionId, question, lang: "pt", filtros: state.filtros,
+    });
+    expect(response.status).toBe(200);
+    expect(response.body.answer).toMatch(expected);
+    expect(response.body.answer).toContain("não consome crédito");
+    expect(response.body.pending_confirmation).not.toBe(true);
+    expect(state.completions).toBe(0);
+    expect(state.calls.filter(call => call.kind === "rpc" && call.name !== "sync_paid_plan_ai_credits")).toEqual([]);
+    expect(state.calls.filter(call => call.kind === "from" && ["EXP_BRASIL", "EXP_ARGENTINA", "market_brasil_imports"].includes(call.name))).toEqual([]);
+    expect(state.credits).toBe(3);
+  });
+
+  it.each([
+    ["Quais os principais exportadores?", "pais_origem", "produtor", "marca"],
+    ["Quais as maiores importadoras de vinho português nos últimos 18 meses?", "rotulo", "distribuidor", "distribuidor"],
+  ])("does not allow a model to replace the requested company dimension: %s", async (question, wrongDimension, dimension, rpcDimension) => {
+    delete state.filtros._validatedRankingIntent;
+    state.rollingFixture = question.includes("18");
+    if (state.rollingFixture) state.portfolioRows = [{
+      ID: 1, ANO: 2026, "MÊS": "F-JUN", "PROVÁVEL DISTRIBUIDOR": "CANTU",
+      "PAIS ORIGEM": "PORTUGAL", DESCRICAO_NCM: "VINHOS", "FOB US$": 100, C9L: 5,
+    }];
+    state.interpretedIntent = {
+      action: "ranking", dimension: wrongDimension, dimensions: [wrongDimension],
+      filters: question.includes("português") ? [{ dim: "pais_origem", val: "PORTUGAL" }] : [],
+      rolling_months: question.includes("18") ? 18 : undefined,
+      rank_by: "value", top_n: 15, confidence: 1, ambiguities: [], unsupported_filters: [],
+    };
+    const preview = await request.post("/market-ai/chat").send({
+      session_id: state.sessionId, question, lang: "pt", filtros: state.filtros,
+    });
+    expect(preview.status).toBe(200);
+    expect(preview.body.pending_confirmation).toBe(true);
+    const pending = state.filtros._pendingMarketIntentConfirmation as any;
+    expect(pending.intent.dimension).toBe(dimension);
+    expect(pending.intent.dimensions).toEqual([dimension]);
+    if (question.includes("português")) expect(pending.intent.filters).toContainEqual({ dim: "pais_origem", val: "PORTUGAL" });
+    if (question.includes("18")) expect(pending.intent.rolling_months).toBe(18);
+    expect(dataExecutionCalls()).toHaveLength(0);
+    const confirmed = await request.post("/market-ai/chat").send({
+      session_id: state.sessionId, question: "Confirmar e consultar", lang: "pt", filtros: state.filtros,
+      turn_id: preview.body.turn_id, plan_hash: preview.body.plan_hash,
+    });
+    expect(confirmed.status).toBe(200);
+    const calls = state.calls.filter(call => call.kind === "rpc" && call.name === "market_brasil_imports_filtered");
+    if (state.rollingFixture) {
+      expect(calls).toHaveLength(0);
+      expect(state.calls).toContainEqual({ kind: "gte", name: "market_brasil_imports", args: ["ANO", 2025] });
+      expect(state.calls).toContainEqual({ kind: "lte", name: "market_brasil_imports", args: ["ANO", 2026] });
+      expect(state.calls.some(call => call.kind === "select"
+        && String(call.args).includes("PROVÁVEL DISTRIBUIDOR"))).toBe(true);
+      expect(confirmed.body.answer).toContain("CANTU");
+    } else {
+      expect(calls.map(call => (call.args as any).p_dimension)).toContain(rpcDimension);
+    }
+    expect(state.credits).toBe(2);
+    const commit = state.calls.find(call => call.kind === "rpc" && call.name === "commit_market_ai_paid_turn_v7")?.args as any;
+    expect(commit.p_execution_plan.intent.dimension).toBe(dimension);
+    expect(commit.p_receipt.plan_hash).toBe(preview.body.plan_hash);
+    expect(commit.p_receipt.evidence.executed_blocks).toEqual(commit.p_execution_plan.execution.required_blocks);
+  });
+
   const portfolioQuestion = "Apresenta uma lista das 15 maiores importadores de vinho do brasil no ano de 2025, da maior para a menor, dizendo quantas vinicolas portuguesas têm cada uma e quais as vinicolas/empresas que importam";
   it("confirms and executes both the overall importer ranking and the complete Portuguese portfolios, charging once", async () => {
     state.portfolioRows = Array.from({ length: 27 }, (_, i) => ({
