@@ -20,3 +20,19 @@ Na triagem assistida por modelo, conferir o conjunto de identificadores devolvid
 **Why:** Um lote integral, enviado sem truncamento, pode retornar classificações para apenas parte das interações sem indicar erro. Além disso, uma classificação pode confundir falha de validação com cobrança indevida ou ignorar a prioridade de uma faixa numérica explícita sobre a letra de segmento.
 
 **How to apply:** Separar cobertura estrutural de revisão semântica, conferir exemplos no histórico e no plano, e não calcular taxa geral de acerto com saídas parciais ou alertas ainda não adjudicados.
+
+Separe o motivo de um alerta automático da falha real encontrada ao revisar a
+conversa. Ausência literal de país na resposta não prova perda do filtro; por
+outro lado, preservar o país não comprova que a dimensão ou o contexto estejam
+corretos.
+
+**Why:** A revisão encontrou rankings com país preservado no plano mas omitido
+no título, enquanto um acompanhamento mantinha o país e perdia o recorte do
+produto. Classificar ambos apenas pela presença da palavra do país confundiria
+falsos alertas com erros reais.
+
+**How to apply:** Vincule pergunta, resposta, plano e débito pelos identificadores
+do turno, quando disponíveis. Avalie separadamente escopo executado,
+apresentação, continuidade e cobrança; compare cada turno ao seu próprio plano,
+nunca todos os turnos à última intenção da sessão. Confirmações e cancelamentos
+não são respostas de pesquisa incompletas.
