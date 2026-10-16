@@ -63,7 +63,7 @@ import {
 import { getBaseCoverage, buildBaseIntro, buildCoverageNote, translateIntro, detectLangFromText, BASE_PROFILE } from "../lib/marketAiBaseInfo.js";
 import { isMarketBaseCapabilitiesQuestion, buildArgentinaExportCapabilitiesReply } from "../lib/marketAiCapabilities.js";
 import { BRASIL_IMPORTS_MONTHS, formatRecentLabelResult, parseRecentLabelQuestion, type RecentLabelQuestion } from "../lib/marketAiRecentLabel.js";
-import { enforceRequestedCommercialDimension, requestedAnswerLimitation } from "../lib/marketAiRequestedAnswer.js";
+import { enforceRequestedCommercialDimension, requestedAnswerLimitation, requestedCommercialDimension } from "../lib/marketAiRequestedAnswer.js";
 import { getMarketAiAccessStatus } from "../lib/marketAiAccess.js";
 import { CompanyWalletUnavailableError, resolveCompanyWalletOwner } from "./companyWallets.js";
 import {
@@ -1483,6 +1483,10 @@ export function preservePendingCountryRegionConflict(
 
 /** True when a named European denomination requires annual value/growth data. */
 export function isBrasilImportsDenominationYearSeriesQuestion(question: string): boolean {
+  // A named geography is the scope of a commercial ranking, not its output
+  // dimension. "Distribuidores de Bordeaux por volume" must not become an
+  // absolute annual-volume request after the user confirms that ranking.
+  if (requestedCommercialDimension(question)) return false;
   return Boolean(inferBrasilImportsWineRegionRankingIntent(question))
     && /\b(?:valor(?:\s+importado)?|volume|c9l|caixas?|por\s+ano|ano\s+a\s+ano|crescimento|cresceu|evolu[cç][aã]o|varia[cç][aã]o)\b/i.test(question);
 }
@@ -11277,6 +11281,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     let previousValidatedIntent: ValidatedRankingIntent | null = null;
     let rawMarketIntent: RawMarketQueryIntent | null = null;
     let explicitIntentConstraints: BrasilImportsExplicitIntentConstraints | null = null;
+    let confirmedGeographyTerms: Awaited<ReturnType<typeof getBrasilImportsGeographyCatalog>> | null = null;
     let explicitIntentConstraintConflicts: string[] = [];
     let forceValidatedTemporalContinuation = false;
     let confirmedMarketIntent = false;
@@ -11840,11 +11845,14 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           && !forceValidatedTemporalContinuation
         ) {
           try {
+            confirmedGeographyTerms = await getBrasilImportsGeographyCatalog();
             const catalogResolution = applyBrasilImportsGeographyCatalog(
               rawIntent,
               question,
-              await getBrasilImportsGeographyCatalog(),
+              confirmedGeographyTerms,
+              await getBrasilImportsEntityCatalog(),
             );
+            rawIntent = catalogResolution.intent;
             if (catalogResolution.status === "ambiguous") {
               const duplicateNames = [...new Set(catalogResolution.terms
                 .filter(term => catalogResolution.terms.some(other =>
@@ -12024,11 +12032,14 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           replaceStaleBrasilImportsGeographyOnFollowUp(mergedIntent, rawIntent, question),
         );
         try {
+          confirmedGeographyTerms = await getBrasilImportsGeographyCatalog();
           const catalogResolution = applyBrasilImportsGeographyCatalog(
             mergedIntent,
             question,
-            await getBrasilImportsGeographyCatalog(),
+            confirmedGeographyTerms,
+            await getBrasilImportsEntityCatalog(),
           );
+          Object.assign(mergedIntent, catalogResolution.intent);
           if (catalogResolution.status === "ambiguous") {
             const duplicateNames = [...new Set(catalogResolution.terms
               .filter(term => catalogResolution.terms.some(other =>
@@ -12114,6 +12125,19 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
               ).or_filters,
             } : {}),
           };
+          if (confirmedGeographyTerms) {
+            // Constraints must undergo the same classification as the plan;
+            // otherwise enforcement resurrects a geography-shaped producer.
+            explicitIntentConstraints = {
+              ...explicitIntentConstraints,
+              filters: applyBrasilImportsGeographyCatalog(
+                { action: "ranking", filters: explicitIntentConstraints.filters },
+                question,
+                confirmedGeographyTerms,
+                entityTerms,
+              ).intent.filters ?? [],
+            };
+          }
           const enforced = enforceBrasilImportsExplicitIntentConstraints(
             mergedIntent,
             explicitIntentConstraints,

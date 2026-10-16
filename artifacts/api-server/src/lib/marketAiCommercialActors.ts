@@ -21,11 +21,15 @@ const ROLE = `(?:${PRODUCER}|${DISTRIBUTOR})`;
 const IMPORTS = String.raw`(?:importa(?:m|va|vam)?|importou|importaram|distribui|distribuem|comercializa(?:m)?)`;
 const PASSIVE = String.raw`(?:importad[oa]s?|distribu[ií]d[oa]s?|comercializad[oa]s?)`;
 // A period inside wine.com.br is part of the name, not sentence punctuation.
-const END = String.raw`(?=\s+(?:(?:em|entre|durante|nos?|nas?)\s+(?:(?:os\s+)?anos?\s+)?20\d{2}|(?:(?:nos?|nas?)\s+)?(?:[uú]ltimos?|recentes?)\s+(?:\d+\s+)?(?:anos?|meses)|por\s+(?:volume|valor|faturamento|pre[cç]o)|(?:com\s+)?(?:origem|proced[eê]ncia)\b)|[?!;,\n]|\.(?=\s|$)|$)`;
+const END = String.raw`(?=\s+(?:(?:em|entre|durante|nos?|nas?)\s+(?:(?:os\s+)?anos?\s+)?20\d{2}|(?:(?:nos?|nas?)\s+)?(?:[uú]ltimos?|recentes?)\s+(?:\d+\s+)?(?:anos?|meses)|por\s+(?:volume|valor|faturamento|pre[cç]o)|(?:com\s+)?(?:origem|proced[eê]ncia)\b|(?:da|do|de|na|no)\s+(?:regi[aã]o|DOC|denomina[cç][aã]o)\b)|[?!;,\n]|\.(?=\s|$)|$)`;
 const ACTOR_END = String.raw`(?=\s+(?:(?:(?:e|com|pelo|pela|do|da|de)\s+)?${ROLE}\b|que\s+(?:a|o|${IMPORTS})\b|(?:(?:s[aã]o|foi|foram|[eé])\s+)?${PASSIVE}\b)|${END})`;
 
+export function stripBrasilImportsCommercialGeographySuffix(value: string): string {
+  return value.replace(/\s+(?:da|do|de|na|no)\s+(?:regi[aã]o|DOC|denomina[cç][aã]o)\b[\s\S]*$/i, "");
+}
+
 function cleanActor(value: string): string | null {
-  const name = value
+  const name = stripBrasilImportsCommercialGeographySuffix(value)
     .trim()
     .replace(/^["“']|["”']$/g, "")
     .replace(/[?.!,;:]+$/g, "")
@@ -96,7 +100,12 @@ export function extractBrasilImportsCommercialActors(
     add(first === "produtor" ? "distribuidor" : "produtor", removeRole(match[2]));
     break;
   }
-  for (const actor of extractForeignCommercialActors(question)) actors.set(actor.dim, actor.val);
+  for (const actor of extractForeignCommercialActors(question)) {
+    // An explicit Portuguese role owns its name. A French role word inside
+    // that proper name must not overwrite the already bounded producer.
+    if (actor.dim === "produtor" && actors.has("produtor") && /\bprodutor(?:a)?\b/i.test(question)) continue;
+    actors.set(actor.dim, actor.val);
+  }
   return [...actors].map(([dim, val]) => ({ dim, val }));
 }
 
@@ -104,4 +113,11 @@ export function extractBrasilImportsCommercialActors(
 export function brasilImportsDomainBrand(value: string): string | null {
   const match = value.trim().match(/^(?:https?:\/\/)?(?:www\.)?([\p{L}\p{N}-]{4,})\.(?:com(?:\.br)?|net(?:\.br)?|com\.ar|pt|br)\/?$/iu);
   return match?.[1] ?? null;
+}
+
+/** This is a syntactic cue, not proof that the named place exists in the source. */
+export function brasilImportsGeographicActorPhrase(value: string): string | null {
+  return value.trim().match(
+    /^(?:(?:vinhos?|produtos?)\s+(?:[\p{L}]+\s+){0,2}(?:da|do|de)\s+)?(?:regi[aã]o|DOC|denomina[cç][aã]o)(?:\s+(?:de|do|da))?\s+(.+)$/iu,
+  )?.[1]?.trim() ?? null;
 }

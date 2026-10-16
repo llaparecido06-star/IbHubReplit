@@ -512,6 +512,9 @@ describe("Brasil Importação — listagem de regiões", () => {
       "Quero um ranking de vinhos franceses de Chablis",
     )).toBe(false);
     expect(isBrasilImportsDenominationVolumeQuestion("E o volume?")).toBe(true);
+    expect(isBrasilImportsDenominationYearSeriesQuestion(
+      "Quais distribuidores de vinhos franceses da Região de Bordeaux em 2025 por volume?",
+    )).toBe(false);
   });
 
   it("does not turn a different analytical region question into a static list", () => {

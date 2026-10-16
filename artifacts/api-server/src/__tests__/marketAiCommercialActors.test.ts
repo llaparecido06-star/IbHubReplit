@@ -64,6 +64,23 @@ function plan(question: string, previous: ValidatedRankingIntent | null = null, 
 }
 
 describe("Brasil Importação: producer AND distributor", () => {
+  it("does not infer a producer from the region after a distributor ranking", () => {
+    const result = inferBrasilImportsEntityRelationshipIntent("Quais os distribuidores da Região de Bordeaux?");
+    expect(result?.filters?.some(filter => filter.dim === "produtor")).not.toBe(true);
+  });
+  it("separates an explicit geographical suffix from both legitimate commercial actors", () => {
+    const result = extractBrasilImportsCommercialActors(
+      "Quais rótulos do produtor Bordeaux Trading importados pelo distribuidor Casa Flora da região de Bordeaux?",
+    );
+    expect(result).toEqual(expect.arrayContaining([
+      { dim: "produtor", val: "Bordeaux Trading" }, { dim: "distribuidor", val: "Casa Flora" },
+    ]));
+  });
+  it("does not reinterpret a French role word inside a producer explicitly named in Portuguese", () => {
+    expect(extractBrasilImportsCommercialActors(
+      "Quais distribuidores do produtor Domaine Exemple da região de Bordeaux em 2025 por volume?",
+    )).toContainEqual({ dim: "produtor", val: "Domaine Exemple" });
+  });
   it.each([
     "Quais rótulos que a Casa Flora importa de Santa Carolina?",
     "Quais são os rótulos da Santa Carolina que a Casa Flora importa?",

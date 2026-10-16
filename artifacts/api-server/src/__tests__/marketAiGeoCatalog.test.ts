@@ -32,6 +32,90 @@ const ranking = (filters: Array<{ dim: string; val: string }> = []): RawMarketQu
 });
 
 describe("Brasil Importação geography catalog", () => {
+  it.each([
+    ["Bordeaux", "regiao"], ["Bourgogne", "regiao"], ["Toscana", "regiao"], ["Chablis", "doc"],
+  ] as const)("repairs a geography-shaped producer using the physical %s catalog entry", (place, dimension) => {
+    const input = ranking([
+      { dim: "produtor", val: `REGIÃO DE ${place}` },
+      { dim: "distribuidor", val: "CASA FLORA" }, { dim: "pais_origem", val: "FRANÇA" },
+    ]);
+    const original = JSON.stringify(input);
+    const resolved = applyBrasilImportsGeographyCatalog(input,
+      `Quais os distribuidores da região de ${place}?`, terms, []);
+    expect(resolved.status).toBe("ready");
+    expect(resolved.intent.dimension).toBe("distribuidor");
+    expect(resolved.intent.filters).toEqual(expect.arrayContaining([
+      { dim: dimension, val: place }, { dim: "distribuidor", val: "CASA FLORA" },
+      { dim: "pais_origem", val: "FRANÇA" },
+    ]));
+    expect(resolved.intent.filters?.some(filter => filter.dim === "produtor")).toBe(false);
+    expect(JSON.stringify(input)).toBe(original);
+  });
+  it("corrects a bare producer hallucination in an explicitly geographical question", () => {
+    const result = applyBrasilImportsGeographyCatalog(ranking([{ dim: "produtor", val: "BORDEAUX" }]),
+      "Quais distribuidores da região de Bordeaux?", terms, []);
+    expect(result.intent.filters).toEqual([{ dim: "regiao", val: "Bordeaux" }]);
+  });
+  it("uses commercial catalog evidence for a bare ambiguous company name", () => {
+    const input = ranking([{ dim: "produtor", val: "BORDEAUX" }]);
+    const question = "Quais distribuidores de Bordeaux?";
+    expect(applyBrasilImportsGeographyCatalog(input, question, terms, [{
+      dimension: "produtor", display_value: "BORDEAUX", normalized_value: "bordeaux",
+    }]).intent.filters).toEqual(input.filters);
+    expect(applyBrasilImportsGeographyCatalog(input, question, terms, []).intent.filters)
+      .toEqual([{ dim: "regiao", val: "Bordeaux" }]);
+  });
+  it("keeps a legitimate producer containing a place, while also applying an explicit region", () => {
+    const result = applyBrasilImportsGeographyCatalog(
+      ranking([{ dim: "produtor", val: "BORDEAUX TRADING" }, { dim: "distribuidor", val: "CASA FLORA" }]),
+      "Quais rótulos do produtor Bordeaux Trading importados pelo distribuidor Casa Flora da região de Bordeaux?",
+      terms, [],
+    );
+    expect(result.intent.filters).toEqual([
+      { dim: "produtor", val: "BORDEAUX TRADING" }, { dim: "distribuidor", val: "CASA FLORA" },
+      { dim: "regiao", val: "Bordeaux" },
+    ]);
+  });
+  it("uses the requested output role instead of a different commercial role mentioned as a filter", () => {
+    const result = applyBrasilImportsGeographyCatalog(
+      ranking([{ dim: "distribuidor", val: "CASA FLORA" }]),
+      "Quais os produtores do distribuidor Casa Flora da região de Bordeaux?", terms, [],
+    );
+    expect(result.intent.dimension).toBe("produtor");
+    expect(result.intent.filters).toEqual([
+      { dim: "distribuidor", val: "CASA FLORA" }, { dim: "regiao", val: "Bordeaux" },
+    ]);
+  });
+  it("preserves an explicitly named producer even when its full name is a geographic phrase", () => {
+    const result = applyBrasilImportsGeographyCatalog(
+      ranking([{ dim: "produtor", val: "REGIÃO DE BORDEAUX" }]),
+      "Quais rótulos do produtor Região de Bordeaux?", terms, [],
+    );
+    expect(result.intent.filters).toContainEqual({ dim: "produtor", val: "REGIÃO DE BORDEAUX" });
+  });
+  it("replaces a revised region while preserving actors, period, metric and the original object", () => {
+    const input = { ...ranking([
+      { dim: "produtor", val: "DOMAINE EXEMPLO" }, { dim: "distribuidor", val: "CASA FLORA" },
+      { dim: "regiao", val: "Bordeaux" },
+    ]), ano: 2025, rank_by: "volume" as const };
+    const original = JSON.stringify(input);
+    const result = applyBrasilImportsGeographyCatalog(input, "Troque a região para Bourgogne", terms, []);
+    expect(result.intent).toMatchObject({ ano: 2025, rank_by: "volume" });
+    expect(result.intent.filters).toEqual([
+      { dim: "produtor", val: "DOMAINE EXEMPLO" }, { dim: "distribuidor", val: "CASA FLORA" },
+      { dim: "regiao", val: "Bourgogne" },
+    ]);
+    expect(JSON.stringify(input)).toBe(original);
+  });
+  it("honors an explicit physical axis for names present as both region and DOC", () => {
+    for (const [cue, dimension] of [["região", "regiao"], ["DOC", "doc"]] as const) {
+      const result = applyBrasilImportsGeographyCatalog(
+        ranking([{ dim: "produtor", val: "VALPOLICELLA" }]), `Rótulos da ${cue} Valpolicella`, terms, [],
+      );
+      expect(result.status).toBe("ready");
+      expect(result.intent.filters).toEqual([{ dim: dimension, val: "Valpolicella" }]);
+    }
+  });
   it("normalizes accents and punctuation identically to catalog lookup", () => {
     expect(normalizeBrasilImportsGeographyTerm("  Château—Chablis! ")).toBe("chateau chablis");
   });

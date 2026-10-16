@@ -11,6 +11,7 @@ const state = vi.hoisted(() => ({
   commits: [] as any[],
   committed: new Map<string, any>(),
   completions: 0, empty: false, wrongData: false, failCommit: false,
+  geography: false, geographyRaw: null as any,
 }));
 
 vi.mock("../lib/planCheck.js", () => ({
@@ -28,15 +29,22 @@ vi.mock("../lib/supabase.js", () => ({
       let selected = "";
       let head = false;
       let actorScoped = false;
+      const physicalFilters: Array<{ column: string; value: unknown }> = [];
       for (const method of ["select", "eq", "order", "limit", "range", "or", "gte", "lte", "in", "ilike", "neq", "not"]) {
         chain[method] = () => chain;
       }
       for (const method of ["eq", "ilike"]) {
-        chain[method] = (column: string) => {
+        chain[method] = (column: string, value: unknown) => {
+          state.calls.push({ kind: "filter", name: table, args: { column, value } });
+          physicalFilters.push({ column, value });
           if (["MARCA RELATORIO", "PROVÁVEL DISTRIBUIDOR"].includes(column)) actorScoped = true;
           return chain;
         };
       }
+      chain.or = (expression: string) => {
+        state.calls.push({ kind: "filter", name: table, args: { column: expression } });
+        return chain;
+      };
       chain.select = (columns: string, options?: { head?: boolean }) => {
         selected = columns;
         head = options?.head === true;
@@ -63,6 +71,15 @@ vi.mock("../lib/supabase.js", () => ({
           if (selected === "ANO" || selected === "ANO,MÊS") {
             return Promise.resolve({ data: [{ ANO: 2025, "MÊS": "L-DEZ" }], error: null }).then(resolve);
           }
+          // Chablis has an intentional physical-row path to distinguish Petit
+          // Chablis. Permit only that explicitly scoped path, not raw fallback.
+          if (state.geography && selected.includes('"PROVÁVEL DISTRIBUIDOR"')
+            && selected.includes('"FOB US$"') && physicalFilters.some(filter =>
+              filter.column.replaceAll('"', "") === "DOC" && String(filter.value).includes("CHABLIS"))) {
+            return Promise.resolve({ data: state.empty ? [] : [{
+              "PROVÁVEL DISTRIBUIDOR": "WINE", "FOB US$": 1200, C9L: 10,
+            }], error: null }).then(resolve);
+          }
           throw new Error(`Commercial ranking must use the filtered aggregate, not raw-table fallback (${selected})`);
         }
         const data = table === "market_ai_messages" ? [...state.messages].reverse()
@@ -71,6 +88,14 @@ vi.mock("../lib/supabase.js", () => ({
             { dimension: "produtor", normalized_value: "undurraga", display_value: "UNDURRAGA" },
             { dimension: "distribuidor", normalized_value: "casa flora", display_value: "CASA FLORA" },
             { dimension: "distribuidor", normalized_value: "wine", display_value: "WINE" },
+            { dimension: "produtor", normalized_value: "domaine exemple", display_value: "DOMAINE EXEMPLE" },
+          ] : table === "market_ai_brasil_imports_geography_catalog" ? [
+            { dimension: "regiao", normalized_value: "bordeaux", display_value: "BORDEAUX" },
+            { dimension: "regiao", normalized_value: "bourgogne", display_value: "BOURGOGNE" },
+            { dimension: "regiao", normalized_value: "toscana", display_value: "TOSCANA" },
+            { dimension: "doc", normalized_value: "chablis", display_value: "CHABLIS" },
+            { dimension: "regiao", normalized_value: "valpolicella", display_value: "VALPOLICELLA" },
+            { dimension: "doc", normalized_value: "valpolicella", display_value: "VALPOLICELLA" },
           ] : [];
         return Promise.resolve({ data, error: null, count: data.length }).then(resolve);
       };
@@ -127,7 +152,12 @@ vi.mock("../lib/supabase.js", () => ({
       }
       if (name === "market_brasil_imports_filtered") {
         // Decoys share only one actor. Dropping either filter would leak them.
-        const rows = [
+        const rows = state.geography ? [
+          { producer: "DOMAINE EXEMPLE", distributor: "CASA FLORA", entity: "BORDEAUX LABEL", country: "FRANÇA", region: "BORDEAUX", doc: "BORDEAUX SUPERIEUR" },
+          { producer: "DOMAINE EXEMPLE", distributor: "WINE", entity: "BOURGOGNE LABEL", country: "FRANÇA", region: "BOURGOGNE", doc: "CHABLIS" },
+          { producer: "OUTRO", distributor: "CASA FLORA", entity: "TOSCANA LABEL", country: "ITÁLIA", region: "TOSCANA", doc: "BRUNELLO" },
+          { producer: "DOMAINE EXEMPLE", distributor: "OUTRO", entity: "DECOY ORIGIN", country: "CHILE", region: "BORDEAUX", doc: "" },
+        ] : [
           { producer: "SANTA CAROLINA", distributor: "CASA FLORA", entity: "CAROLINA RESERVA" },
           { producer: "UNDURRAGA", distributor: "WINE", entity: "UNDURRAGA RESERVA" },
           { producer: "SANTA CAROLINA", distributor: "WINE", entity: "CAROLINA WINE" },
@@ -144,12 +174,15 @@ vi.mock("../lib/supabase.js", () => ({
           const values: Record<string, string> = {
             produtor: row.producer, marca: row.producer,
             distribuidor: row.distributor, importador: row.distributor,
-            descricao_ncm: "VINHOS", pais_origem: "CHILE", rotulo: row.entity,
+            descricao_ncm: "VINHOS", pais_origem: "country" in row ? String(row.country) : "CHILE", rotulo: row.entity,
+            regiao: "region" in row ? String(row.region) : "", doc: "doc" in row ? String(row.doc) : "",
           };
           if (!(filter.dim in values)) throw new Error(`Unexpected fixture dimension ${filter.dim}`);
-          return values[filter.dim].includes(String(filter.val).toUpperCase());
+          const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
+          return normalize(values[filter.dim]).includes(normalize(String(filter.val)));
         }))).map(row => ({
-          entity: row.entity, share_pct: 100, avg_price_c9l: 120,
+          entity: state.geography && args.p_dimension === "distribuidor" ? row.distributor : row.entity,
+          share_pct: 100, avg_price_c9l: 120,
           fob_usd: 1200, volume_cx9l: 10, total_value: 1200, total_volume: 10,
         }));
         return { data, error: null };
@@ -169,7 +202,7 @@ vi.mock("openai", () => ({
       // must repair it using the persisted pending plan, in every language.
       return { choices: [{ message: { tool_calls: [{ function: {
         name: "validate_market_query_intent",
-        arguments: JSON.stringify({
+        arguments: JSON.stringify(state.geographyRaw ?? {
           action: "ranking", dimension: "distribuidor", dimensions: ["distribuidor"],
           filters: [], clear_filters: true, remove_filter_dimensions: ["produtor", "distribuidor"],
           ano: 2024, rank_by: "value", confidence: 1, ambiguities: [], unsupported_filters: [],
@@ -219,10 +252,84 @@ beforeEach(() => {
   state.credits = 5;
   state.calls = []; state.messages = []; state.commits = []; state.committed.clear();
   state.completions = 0; state.empty = false; state.wrongData = false; state.failCommit = false;
+  state.geography = false; state.geographyRaw = null;
 });
 afterEach(() => vi.unstubAllGlobals());
 
 describe("real Market AI HTTP endpoint: commercial intersections", () => {
+  it.each([
+    ["Quais distribuidores de vinhos franceses da Região de Bordeaux em 2025 por volume?", "regiao", "BORDEAUX", "REGIAO"],
+    ["Quais distribuidores de vinhos franceses da Região de Bourgogne em 2025 por volume?", "regiao", "BOURGOGNE", "REGIAO"],
+    ["Quais distribuidores de vinhos italianos da Região de Toscana em 2025 por volume?", "regiao", "TOSCANA", "REGIAO"],
+    ["Quais distribuidores de vinhos franceses do DOC Chablis em 2025 por volume?", "doc", "CHABLIS", "DOC"],
+  ])("confirms and dispatches the physical geography without a fake producer: %s", async (question, dimension, place, column) => {
+    state.geography = true;
+    const preview = await ask(question);
+    expect(preview.status).toBe(200);
+    expect(preview.body.pending_confirmation, JSON.stringify(preview.body)).toBe(true);
+    const saved = pending();
+    expect(saved.intent.dimension).toBe("distribuidor");
+    expect(saved.intent.filters).toContainEqual({ dim: dimension, val: place });
+    expect(saved.intent.filters.some((f: any) => f.dim === "produtor")).toBe(false);
+    expect(preview.body.answer).toContain(place);
+    expect(preview.body.answer).not.toMatch(/produtor:\s*(?:REGIÃO|REGIAO|BORDEAUX|BOURGOGNE|TOSCANA|CHABLIS)/i);
+    expect(sources()).toHaveLength(0);
+    expect(state.credits).toBe(5);
+    const result = await confirm(preview);
+    expect(result.status).toBe(200);
+    expect(state.commits, JSON.stringify({ body: result.body, sources: sources() })).toHaveLength(1);
+    const dispatched = sources().filter(call => call.args.p_dimension === "distribuidor");
+    for (const call of dispatched) {
+      expect(filtersOfRpc(call.args)).toContainEqual({ dim: dimension, val: place });
+      expect(filtersOfRpc(call.args).some(f => f.dim === "marca")).toBe(false);
+    }
+    if (dimension === "regiao") expect(dispatched.length).toBeGreaterThan(0);
+    else expect(state.calls.some(call => call.kind === "filter" && call.args.column.replaceAll('"', "") === column)).toBe(true);
+    expect(state.commits[0].p_execution_plan.plan_hash).toBe(preview.body.plan_hash);
+    expect(state.commits[0].p_receipt).toMatchObject({ billing_policy: "data_returned", charged: true, plan_hash: preview.body.plan_hash });
+  });
+  it("revises geography successively without losing a legitimate producer, period or metric", async () => {
+    state.geography = true;
+    const first = await ask("Quais os distribuidores do produtor Domaine Exemple da região de Bordeaux em 2025 por volume?");
+    expect(first.body.pending_confirmation, JSON.stringify(first.body)).toBe(true);
+    const original = pending();
+    expect(original.intent.filters).toContainEqual({ dim: "produtor", val: "DOMAINE EXEMPLE" });
+    expect(original.intent.filters).toContainEqual({ dim: "regiao", val: "BORDEAUX" });
+    state.geographyRaw = {
+      action: "ranking", dimension: "distribuidor", filters: [{ dim: "regiao", val: "BOURGOGNE" }],
+      follow_up: true, confidence: 1, ambiguities: [], unsupported_filters: [],
+    };
+    const revised = await ask("Troque a região para Bourgogne");
+    expect(revised.body.pending_confirmation, JSON.stringify(revised.body)).toBe(true);
+    const next = pending();
+    expect(next.intent).toMatchObject({ ano: 2025, rank_by: "volume" });
+    expect(next.intent.filters).toContainEqual({ dim: "produtor", val: "DOMAINE EXEMPLE" });
+    expect(next.intent.filters).toContainEqual({ dim: "regiao", val: "BOURGOGNE" });
+    expect(next.intent.filters).not.toContainEqual({ dim: "regiao", val: "BORDEAUX" });
+    expect(next.plan_hash).not.toBe(original.plan_hash);
+    expect(sources()).toHaveLength(0);
+    expect(state.credits).toBe(5);
+    state.geographyRaw.filters = [{ dim: "regiao", val: "BORDEAUX" }];
+    const back = await ask("Troque a região para Bordeaux");
+    expect(back.body.pending_confirmation, JSON.stringify(back.body)).toBe(true);
+    expect(pending().intent.filters).toEqual(expect.arrayContaining([
+      { dim: "produtor", val: "DOMAINE EXEMPLE" }, { dim: "regiao", val: "BORDEAUX" },
+    ]));
+    await confirm(back);
+    expect(state.commits).toHaveLength(1);
+    expect(state.credits).toBe(4);
+    expect(original.intent.filters).toContainEqual({ dim: "regiao", val: "BORDEAUX" });
+    expect(state.commits[0].p_execution_plan.intent).toMatchObject({ ano: 2025, rank_by: "volume" });
+  });
+  it("keeps a geographically filtered no-records result free", async () => {
+    state.geography = true;
+    const preview = await ask("Quais distribuidores de vinhos franceses da região de Bordeaux em 2025?");
+    expect(preview.body.pending_confirmation).toBe(true);
+    state.empty = true;
+    await confirm(preview);
+    expect(state.commits).toHaveLength(0);
+    expect(state.credits).toBe(5);
+  });
   it.each([
     ["Quais rótulos que a Casa Flora importa de Santa Carolina em 2025 por volume?", "SANTA CAROLINA", "CASA FLORA", "CAROLINA RESERVA"],
     ["Quais rótulos da Undurraga que a wine.com.br importa em 2025 por volume?", "UNDURRAGA", "WINE", "UNDURRAGA RESERVA"],

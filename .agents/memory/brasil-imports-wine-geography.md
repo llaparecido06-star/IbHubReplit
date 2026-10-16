@@ -20,3 +20,17 @@ For rankings filtered by DOC and for temporal series grouped by DOC, enforce the
 **Why:** a stale RPC can silently ignore `doc` while returning a valid-looking country-wide ranking, even though the validated scope claims the DOC was applied.
 
 **How to apply:** keep DOC-filtered rankings and DOC-grouped yearly/YTD series on a source-row path (including all companion filters such as country and distributor), then calculate shares and weighted FOB/C9L prices only from those matching rows.
+
+Uma expressão como “REGIÃO DE BORDEAUX” não é um produtor inferido. Diferencie
+essa expressão de empresas que realmente contêm um nome geográfico; use o
+catálogo e o papel explicitamente pedido, sem exceções por empresa.
+
+**Why:** A confirmação histórica apresentou a região como produtor. Corrigir
+apenas o plano não bastava: as restrições protegidas podiam recolocar o mesmo
+filtro errado. Além disso, um ranking comercial por volume dentro de uma região
+podia ser desviado para totais anuais confidenciais depois da confirmação.
+
+**How to apply:** Classifique também as restrições antes de protegê-las e
+verifique confirmação, revisões e despacho juntos. Um lugar no nome de uma
+empresa não prova um filtro geográfico; uma região no recorte não muda a
+dimensão solicitada nem transforma participação em volume absoluto.

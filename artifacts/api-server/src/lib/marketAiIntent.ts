@@ -1,7 +1,7 @@
 import { BASE_PROFILE } from "./marketAiBaseInfo.js";
 import { FILTERED_RPC_DIMENSIONS, FILTERED_RPC_MONTH_TABLES, getTradePriceInfo } from "./marketAiRouter.js";
 import { inferImporterPortuguesePortfolio, isSimilarOptionsRequest } from "./marketAiImporterPortfolio.js";
-import { extractBrasilImportsCommercialActors, hasBrasilImportsCommercialLabels, isBrasilImportsCommercialActorCorrection } from "./marketAiCommercialActors.js";
+import { extractBrasilImportsCommercialActors, hasBrasilImportsCommercialLabels, isBrasilImportsCommercialActorCorrection, brasilImportsGeographicActorPhrase, stripBrasilImportsCommercialGeographySuffix } from "./marketAiCommercialActors.js";
 import { requestedCommercialDimension } from "./marketAiRequestedAnswer.js";
 import { pairMarketAuditExchanges, isMarketAuditControlAnswer, marketAuditPlanHasFilter, type MarketAuditMessage, type MarketAuditPlan } from "./marketAiAuditEvidence.js";
 import { applyRetailScopeConstraints, inheritRetailScope } from "./marketAiRetailScope.js";
@@ -4508,12 +4508,15 @@ function extractBrasilImportsRelationshipSubject(
   for (const { dim, pattern } of sourcePatterns) {
     const match = question.match(pattern);
     if (!match?.[1]) continue;
-    const val = match[1]
+    const val = stripBrasilImportsCommercialGeographySuffix(match[1])
       .replace(/^["“]|["”]$/g, "")
       .replace(/\s+(?:representa|distribui|importa|comercializa)$/i, "")
       .replace(/\s+(?:em|no|na)\s+20\d{2}$/i, "")
       .trim()
       .toLocaleUpperCase("pt-BR");
+    // A preposition after "distribuidores" may introduce a place, not a
+    // producer. Leave physical-axis resolution to the geography catalog.
+    if (brasilImportsGeographicActorPhrase(val)) continue;
     if (val.length >= 2) return { dim, val };
   }
   return null;

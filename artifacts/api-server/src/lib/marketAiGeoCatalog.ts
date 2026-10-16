@@ -1,5 +1,8 @@
 import { createSupabaseClient as createClient } from "./supabase.js";
 import type { RawMarketQueryIntent } from "./marketAiIntent.js";
+import type { BrasilImportsEntityCatalogTerm } from "./marketAiEntityCatalog.js";
+import { brasilImportsGeographicActorPhrase } from "./marketAiCommercialActors.js";
+import { requestedCommercialDimension } from "./marketAiRequestedAnswer.js";
 
 export type BrasilImportsGeographyDimension = "regiao" | "doc";
 
@@ -62,6 +65,8 @@ function isStandaloneTermInQuestion(question: string, normalizedTerm: string): b
  * the real geography catalog recognizes the place.
  */
 function requestedBrasilImportsEntityDimension(question: string): string | null {
+  const requestedRole = requestedCommercialDimension(question);
+  if (requestedRole) return requestedRole;
   const normalized = normalizeBrasilImportsGeographyTerm(question);
   if (/\b(?:rotulo|rotulos|label|labels)\b/.test(normalized)) return "rotulo";
   if (/\b(?:distribuidor|distribuidores|importador|importadores)\b/.test(normalized)) return "distribuidor";
@@ -119,6 +124,7 @@ export function applyBrasilImportsGeographyChoice(
   question: string,
   choice: BrasilImportsGeographyChoice,
 ): RawMarketQueryIntent {
+  intent = applyBrasilImportsGeographyCatalog(intent, question, [choice]).intent;
   const filters = (intent.filters ?? []).filter(filter =>
     !GEOGRAPHY_DIMENSIONS.has(String(filter.dim ?? "")),
   );
@@ -182,24 +188,55 @@ export function applyBrasilImportsGeographyCatalog(
   intent: RawMarketQueryIntent,
   question: string,
   terms: BrasilImportsGeographyCatalogTerm[],
+  commercialTerms?: BrasilImportsEntityCatalogTerm[],
 ): BrasilImportsGeographyCatalogResolution {
   const entityDimension = requestedBrasilImportsEntityDimension(question);
   if (intent.action !== "ranking" && !entityDimension) return { status: "none", terms: [], intent };
-  const entityFilterValues = (intent.filters ?? [])
+  const entityFilters = (intent.filters ?? [])
     .filter(filter => ["rotulo", "marca", "produtor", "distribuidor", "importador"]
-      .includes(String(filter.dim ?? "")))
-    .map(filter => normalizeBrasilImportsGeographyTerm(filter.val))
-    .filter(Boolean);
-  const matches = resolveBrasilImportsGeographyTerms(question, terms).filter(term =>
+      .includes(String(filter.dim ?? "")));
+  const normalizedQuestion = normalizeBrasilImportsGeographyTerm(question);
+  const explicitAxis = (term: BrasilImportsGeographyCatalogTerm) =>
+    new RegExp(`\\b${term.dimension === "regiao" ? "(?:regiao|regioes)" : "(?:doc|denominacao|denominacoes)"} (?:de |do |da )?${term.normalized_value}(?: |$)`)
+      .test(normalizedQuestion);
+  const explicitScope = (term: BrasilImportsGeographyCatalogTerm) =>
+    new RegExp(`\\b(?:regiao|regioes|doc|denominacao|denominacoes) (?:de |do |da )?${term.normalized_value}(?: |$)`)
+      .test(normalizedQuestion);
+  const geographicActor = (filter: NonNullable<RawMarketQueryIntent["filters"]>[number], term: BrasilImportsGeographyCatalogTerm) => {
+    const value = normalizeBrasilImportsGeographyTerm(filter.val);
+    const phrase = brasilImportsGeographicActorPhrase(filter.val);
+    if (value !== term.normalized_value
+      && normalizeBrasilImportsGeographyTerm(phrase) !== term.normalized_value) return false;
+    const role = ["produtor", "marca"].includes(filter.dim)
+      ? "(?:produtor|produtora|marca|exportador|vinicola|bodega|fabricante)"
+      : ["distribuidor", "importador"].includes(filter.dim)
+        ? "(?:distribuidor|distribuidora|importador|importadora)" : "(?:rotulo|label|vinho)";
+    // Explicitly named companies/labels remain commercial even when their
+    // entire name happens to equal a place or a geography-shaped phrase.
+    if (new RegExp(`\\b${role} (?:e |de |do |da )?${value}(?: |$)`).test(normalizedQuestion)) return false;
+    const dimension = filter.dim === "marca" ? "produtor" : filter.dim === "importador" ? "distribuidor" : filter.dim;
+    const knownCompany = commercialTerms?.some(candidate => candidate.dimension === dimension
+      && [candidate.normalized_value, ...(candidate.match_values ?? [])].includes(value));
+    return Boolean(phrase || explicitScope(term) || (commercialTerms && !knownCompany));
+  };
+  let matches = resolveBrasilImportsGeographyTerms(question, terms).filter(term =>
     // A catalog term can also be part of a commercial entity name. For
     // example, TORO is a real region but "Concha y Toro" is a producer. Once
     // the validated intent has captured that full entity, its words must not
     // be added again as geography filters.
-    !entityFilterValues.some(value =>
-      ` ${value} `.includes(` ${term.normalized_value} `)
-    )
+    explicitScope(term) || !entityFilters.some(filter =>
+      ` ${normalizeBrasilImportsGeographyTerm(filter.val)} `.includes(` ${term.normalized_value} `)
+      && !geographicActor(filter, term))
   );
   if (!matches.length) return { status: "none", terms: [], intent };
+  // An explicit Região/DOC cue resolves a name present on both physical axes.
+  matches = matches.filter(term => explicitAxis(term) || !matches.some(other =>
+    other.normalized_value === term.normalized_value && other.dimension !== term.dimension
+    && explicitAxis(other)));
+  const cleanedIntent = {
+    ...intent,
+    filters: (intent.filters ?? []).filter(filter => !matches.some(term => geographicActor(filter, term))),
+  };
 
   const dimensionsByName = new Map<string, Set<BrasilImportsGeographyDimension>>();
   for (const term of matches) {
@@ -207,8 +244,9 @@ export function applyBrasilImportsGeographyCatalog(
     dimensions.add(term.dimension);
     dimensionsByName.set(term.normalized_value, dimensions);
   }
-  if ([...dimensionsByName.values()].some(dimensions => dimensions.size > 1)) {
-    return { status: "ambiguous", terms: matches, intent };
+  if ([...dimensionsByName].some(([name, dimensions]) => dimensions.size > 1
+    && !matches.filter(term => term.normalized_value === name).every(explicitAxis))) {
+    return { status: "ambiguous", terms: matches, intent: cleanedIntent };
   }
 
   const uniqueDimensions = new Set(matches.map(term => term.dimension));
@@ -223,17 +261,17 @@ export function applyBrasilImportsGeographyCatalog(
       byDimension.set(term.dimension, values);
     }
     if ([...byDimension.values()].some(values => values.size > 1)) {
-      return { status: "ambiguous", terms: matches, intent };
+      return { status: "ambiguous", terms: matches, intent: cleanedIntent };
     }
   }
 
-  let filters = [...(intent.filters ?? [])];
-  const normalizedQuestion = normalizeBrasilImportsGeographyTerm(question);
-  const isGeographyFollowUp = /^(?:e|tambem|agora|entao|então)\b/.test(normalizedQuestion);
-  const hasExplicitGeographyDimension = explicitlyNamesGeographyDimension(question);
+  let filters = [...cleanedIntent.filters];
+  const isGeographyFollowUp = /^(?:e|tambem|agora|entao|apenas|somente|nao|corrij[ao]|corrigir|altere|troque|mude)\b/.test(normalizedQuestion);
+  const namesBothAxes = /\b(?:regiao|regioes)\b/.test(normalizedQuestion)
+    && /\b(?:doc|denominacao|denominacoes)\b/.test(normalizedQuestion);
   // "E do Alentejo?" changes the geographic scope. Do not retain a DOC from
   // the preceding question unless the follow-up explicitly names both axes.
-  if (isGeographyFollowUp && matches.length === 1 && !hasExplicitGeographyDimension) {
+  if (isGeographyFollowUp && matches.length === 1 && !namesBothAxes) {
     filters = filters.filter(filter => !["regiao", "doc", "subregiao"].includes(String(filter.dim ?? "")));
   }
   for (const term of matches) {
@@ -245,10 +283,9 @@ export function applyBrasilImportsGeographyCatalog(
       !(String(filter.dim ?? "") === "tipo"
         && normalizeBrasilImportsGeographyTerm(filter.val) === term.normalized_value)
     );
-    const existingIndex = filters.findIndex(filter =>
-      GEOGRAPHY_DIMENSIONS.has(String(filter.dim ?? ""))
-      && normalizeBrasilImportsGeographyTerm(filter.val) === term.normalized_value,
-    );
+    const existingIndex = filters.findIndex(filter => filter.dim === term.dimension
+      || (GEOGRAPHY_DIMENSIONS.has(filter.dim)
+        && normalizeBrasilImportsGeographyTerm(filter.val) === term.normalized_value));
     if (existingIndex >= 0) {
       filters[existingIndex] = { dim: term.dimension, val: term.display_value };
       continue;
