@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { AppState, AppStateStatus } from "react-native";
 import { useAuth, supabase } from "@/context/AuthContext";
-import { fetchPlanFeatures } from "@/services/api";
+import { fetchPlanFeatures, fetchModuleGrantFeatures } from "@/services/api";
 import { getEntitlementStatus } from "@/utils/entitlement";
 
 interface PermissionsContextValue {
@@ -22,6 +22,28 @@ export function PermissionsProvider({ children }: { children: React.ReactNode })
   const { profile, refreshProfile } = useAuth();
   const [features, setFeatures] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [manual, setManual] = useState<{ userId: string; features: string[] } | null>(null);
+  useEffect(() => {
+    let active = true;
+    let sequence = 0;
+    const id = profile?.id;
+    setManual(null);
+    if (!id) return;
+    const refresh = async () => {
+      const current = ++sequence;
+      try {
+        const granted = await fetchModuleGrantFeatures(id);
+        if (active && current === sequence) setManual({ userId: id, features: granted });
+      } catch {
+        if (active && current === sequence) setManual(null);
+      }
+    };
+    void refresh();
+    const timer = setInterval(refresh, 30_000);
+    const listener = AppState.addEventListener("change", state => { if (state === "active") void refresh(); });
+    return () => { active = false; clearInterval(timer); listener.remove(); };
+  }, [profile?.id]);
+  const manualFeatures = manual?.userId === profile?.id ? manual?.features ?? [] : [];
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
 
   const loadFeatures = useCallback(async (prof: typeof profile) => {
@@ -128,15 +150,16 @@ export function PermissionsProvider({ children }: { children: React.ReactNode })
     (key: string): boolean => {
       if (isLoading) return false;
       if (features.includes("__all__")) return true;
+      if (manualFeatures.includes(key)) return true;
       return features.includes(key);
     },
-    [features, isLoading],
+    [features, isLoading, manualFeatures],
   );
 
   const planTier = profile?.plan ?? "gratuito";
 
   return (
-    <PermissionsContext.Provider value={{ features, hasFeature, planTier, isLoading }}>
+    <PermissionsContext.Provider value={{ features: [...new Set([...features, ...manualFeatures])], hasFeature, planTier, isLoading }}>
       {children}
     </PermissionsContext.Provider>
   );

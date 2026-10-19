@@ -16,6 +16,19 @@ async function adminFetch(path: string, options: RequestInit = {}): Promise<Resp
   });
 }
 
+async function timedAdminFetch(path: string, options: RequestInit = {}): Promise<Response> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      adminFetch(path, { ...options, signal: controller.signal }),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => { controller.abort(); reject(new Error("Request outcome could not be confirmed")); }, 15_000);
+      }),
+    ]);
+  } finally { clearTimeout(timer); }
+}
+
 export interface LegacyAdminStory {
   id: string; user_id: string; image_url: string | null; expires_at: string | null;
   created_at: string; profile?: { full_name: string | null; username: string | null }[] | { full_name: string | null; username: string | null } | null;
@@ -260,7 +273,7 @@ export async function fetchIaCreditOverview(): Promise<IaCreditOverview | null> 
 }
 
 export async function adjustIaCredits(userId: string, amount: number): Promise<{ ok: boolean; credits_remaining?: number }> {
-  const res = await adminFetch(`/admin/users/${userId}/ia-credits`, {
+  const res = await timedAdminFetch(`/admin/users/${userId}/ia-credits`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ amount }),
@@ -511,7 +524,7 @@ export async function setMarketAiUserAccess(
   userId: string,
   enabled: boolean,
 ): Promise<{ granted: boolean; effective_access: boolean }> {
-  const res = await adminFetch(`/admin/users/${userId}/market-ai-access`, {
+  const res = await timedAdminFetch(`/admin/users/${userId}/market-ai-access`, {
     method: "PUT",
     body: JSON.stringify({ enabled }),
   });
@@ -626,6 +639,24 @@ export async function shadowbanUser(userId: string, shadowban: boolean): Promise
   } catch {
     return false;
   }
+}
+
+export type MarketModule = "market" | "presentations";
+export async function getUserModuleAccess(userId: string): Promise<MarketModule[]> {
+  const response = await timedAdminFetch(`/admin/users/${encodeURIComponent(userId)}/module-access`);
+  if (!response.ok) throw new Error("Module access unavailable");
+  const data = await response.json();
+  if (!Array.isArray(data.grants)) throw new Error("Invalid module access");
+  return data.grants.filter((value: unknown) => value === "market" || value === "presentations");
+}
+export async function setUserModuleAccess(userId: string, module: MarketModule, enabled: boolean): Promise<boolean> {
+  const response = await timedAdminFetch(`/admin/users/${encodeURIComponent(userId)}/module-access/${module}`, {
+    method: "POST", body: JSON.stringify({ enabled }),
+  });
+  if (!response.ok) throw new Error("Module access update unavailable");
+  const data = await response.json();
+  if (data.granted !== enabled) throw new Error("Invalid module access update");
+  return data.granted;
 }
 
 export async function getUserRegistrationEmail(userId: string, signal: AbortSignal): Promise<string | null> {
@@ -1030,7 +1061,7 @@ export interface MarketIaUserCredits extends UserCredits {
 }
 
 export async function getUserIaCredits(userId: string): Promise<MarketIaUserCredits> {
-  const res = await adminFetch(`/admin/users/${userId}/ia-credits`);
+  const res = await timedAdminFetch(`/admin/users/${userId}/ia-credits`);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json() as Promise<MarketIaUserCredits>;
 }

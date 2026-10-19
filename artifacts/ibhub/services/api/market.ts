@@ -357,6 +357,18 @@ export async function deleteMarketPermission(id: string): Promise<boolean> {
   }
 }
 
+export async function fetchModuleGrantFeatures(userId: string): Promise<string[]> {
+  const { data: { session } } = await getSessionSafe();
+  if (!session?.access_token) return [];
+  const response = await guardedFetch(`${API_URL}/market/module-access`, {
+    headers: { Authorization: `Bearer ${session.access_token}` },
+  });
+  if (!response.ok) throw new Error("Module access unavailable");
+  const data = await response.json();
+  if (data.user_id !== userId || !Array.isArray(data.features)) throw new Error("Invalid module access");
+  return data.features.filter((key: unknown) => typeof key === "string");
+}
+
 export async function fetchPlanFeatures(planId: string): Promise<string[]> {
   try {
     const { data, error } = await supabase

@@ -19,6 +19,7 @@ import {
 } from "../lib/adminCrmEmail.js";
 import { BREVO_SENDER } from "../lib/brevo.js";
 import { config } from "../lib/config.js";
+import { getMarketModuleGrants } from "../lib/marketModuleAccess.js";
 
 // ─── Zod schemas ─────────────────────────────────────────────────────────────
 
@@ -691,6 +692,39 @@ router.get("/admin/users", async (req: Request, res: Response) => {
     });
 
   res.json({ users: result });
+});
+
+router.get("/admin/users/:id/module-access", async (req: Request, res: Response): Promise<void> => {
+  if (!await requireAdmin(req, res)) return;
+  const parsed = UuidParam.safeParse(req.params.id);
+  if (!parsed.success) { res.status(400).json({ error: "Invalid user ID" }); return; }
+  res.setHeader("Cache-Control", "private, no-store");
+  try {
+    res.json({ grants: await getMarketModuleGrants(parsed.data) });
+  } catch {
+    res.status(503).json({ error: "Module access unavailable" });
+  }
+});
+
+router.post("/admin/users/:id/module-access/:module", async (req: Request, res: Response): Promise<void> => {
+  const adminId = await requireAdmin(req, res);
+  if (!adminId) return;
+  const parsed = z.object({
+    id: UuidParam, module: z.enum(["market", "presentations"]),
+    enabled: z.boolean(),
+  }).safeParse({ ...req.params, enabled: req.body?.enabled });
+  if (!parsed.success) { res.status(400).json({ error: "Invalid module access request" }); return; }
+  const { id, module, enabled } = parsed.data;
+  const permission = module === "market" ? "admin.market" : "admin.presentation_slides";
+  if (!await requireAdminPermission(req, res, adminId, permission)) return;
+  const table = supabaseAdmin.from("market_module_access_grants");
+  const { error } = enabled
+    ? await table.upsert({ user_id: id, module, granted_by: adminId, updated_at: new Date().toISOString() },
+      { onConflict: "user_id,module" })
+    : await table.delete().eq("user_id", id).eq("module", module);
+  if (error) { res.status(503).json({ error: "Could not update module access" }); return; }
+  res.setHeader("Cache-Control", "private, no-store");
+  res.json({ granted: enabled });
 });
 
 router.get("/admin/users/:id/registration-email", async (req: Request, res: Response): Promise<void> => {

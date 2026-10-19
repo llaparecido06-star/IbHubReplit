@@ -3,8 +3,20 @@ import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import { resolveUserId, requirePlanFeature, requireAnyPlanFeature, requireAdmin } from "../lib/planCheck.js";
 import { broadcastPushToAllUsers } from "../lib/pushUtils.js";
 import { logger } from "../lib/logger.js";
+import { getMarketModuleGrants, moduleFeatures } from "../lib/marketModuleAccess.js";
 
 const router: IRouter = Router();
+
+router.get("/market/module-access", async (req: Request, res: Response): Promise<void> => {
+  const userId = await resolveUserId(req, res);
+  if (!userId) return;
+  res.setHeader("Cache-Control", "private, no-store");
+  try {
+    res.json({ user_id: userId, features: moduleFeatures(await getMarketModuleGrants(userId)) });
+  } catch {
+    res.status(503).json({ error: "Module access unavailable" });
+  }
+});
 
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL!;
 const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;

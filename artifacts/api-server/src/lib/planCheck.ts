@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import { createSupabaseClient as createClient } from "./supabase.js";
 import { fetchRevenueCatSubscriber } from "./revenuecatClient.js";
+import { hasMarketModuleFeatureGrant } from "./marketModuleAccess.js";
 
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL!;
 const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
@@ -198,6 +199,7 @@ export async function checkPlanFeature(
   const prof = await loadCallerProfile(userId);
   if (!prof) return false;
   if (prof.is_admin) return true;
+  if (await hasMarketModuleFeatureGrant(userId, [featureKey])) return true;
   if (isCourtesyActive(prof)) return true;
   if (isAnnualPlanActive(prof)) {
     // Annual plan is active — skip stripe_subscription_status check, use annual plan's features
@@ -311,6 +313,7 @@ export async function requirePlanFeature(
   }
 
   if (prof.is_admin) return true;
+  if (await hasMarketModuleFeatureGrant(userId, [featureKey])) return true;
   if (isCourtesyActive(prof)) return true;
 
   if (!isAnnualPlanActive(prof) && prof.stripe_subscription_status === "past_due") {
@@ -345,6 +348,7 @@ export async function checkAnyPlanFeature(
   const prof = await loadCallerProfile(userId);
   if (!prof) return false;
   if (prof.is_admin) return true;
+  if (await hasMarketModuleFeatureGrant(userId, featureKeys)) return true;
   if (isCourtesyActive(prof)) return true;
   if (!isAnnualPlanActive(prof) && prof.stripe_subscription_status === "past_due") return false;
 
@@ -377,6 +381,7 @@ export async function requireAnyPlanFeature(
   }
 
   if (prof.is_admin) return true;
+  if (await hasMarketModuleFeatureGrant(userId, featureKeys)) return true;
   if (isCourtesyActive(prof)) return true;
 
   if (!isAnnualPlanActive(prof) && prof.stripe_subscription_status === "past_due") {

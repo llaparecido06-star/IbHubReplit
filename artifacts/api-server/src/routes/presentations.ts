@@ -1,6 +1,7 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import { requireAdminPermission } from "../lib/planCheck.js";
+import { hasMarketModuleFeatureGrant } from "../lib/marketModuleAccess.js";
 import { logger } from "../lib/logger.js";
 import { enqueueArtifact } from "../lib/artifactQueue.js";
 import { ARTIFACT_JOB_TYPES } from "../lib/queueHandlers.js";
@@ -163,9 +164,10 @@ router.get("/presentations/:id/slides", async (req: Request, res: Response) => {
   const caller = profile as { plan?: string; is_admin?: boolean; courtesy_until?: string | null; stripe_subscription_status?: string | null } | null;
   const isAdmin = !!caller?.is_admin;
   const isCourtesy = !!caller?.courtesy_until && new Date(caller.courtesy_until) > new Date();
+  const manualAccess = await hasMarketModuleFeatureGrant(userId, ["mercado:apresentacoes"]);
 
   // Server-side entitlement + feature gate for non-admin, non-courtesy users
-  if (!isAdmin && !isCourtesy) {
+  if (!isAdmin && !isCourtesy && !manualAccess) {
     // Deny past_due subscriptions — they lost access even if plan row still references paid tier
     const subStatus = caller?.stripe_subscription_status ?? null;
     if (subStatus === "past_due") {
@@ -219,7 +221,7 @@ router.get("/presentations/:id/slides", async (req: Request, res: Response) => {
 
   let unlockedSlideIds: Set<string>;
 
-  if (isAdmin || isCourtesy) {
+  if (isAdmin || isCourtesy || manualAccess) {
     unlockedSlideIds = new Set(slides.map((s) => s.id));
   } else {
     const planId = caller?.plan ?? "gratuito";
@@ -291,7 +293,7 @@ router.post("/presentations/:id/access", async (req: Request, res: Response) => 
 
   const accessorProfile = profile as { id: string; plan?: string; is_admin?: boolean; stripe_subscription_status?: string | null; courtesy_until?: string | null; created_at: string };
 
-  if (accessorProfile.is_admin) {
+  if (accessorProfile.is_admin || await hasMarketModuleFeatureGrant(userId, ["mercado:apresentacoes"])) {
     res.json({ ok: true, applied: false, reason: "admin" });
     return;
   }
@@ -581,7 +583,8 @@ router.get("/presentations", async (req, res): Promise<void> => {
   const { data: profile } = await supabaseAdmin.from("profiles").select("plan,is_admin,courtesy_until,stripe_subscription_status").eq("id", userId).maybeSingle();
   const caller = profile as { plan?: string; is_admin?: boolean; courtesy_until?: string | null; stripe_subscription_status?: string | null } | null;
   const courtesy = !!caller?.courtesy_until && new Date(caller.courtesy_until) > new Date();
-  if (!caller?.is_admin && !courtesy) {
+  const manualAccess = await hasMarketModuleFeatureGrant(userId, ["mercado:apresentacoes"]);
+  if (!caller?.is_admin && !courtesy && !manualAccess) {
     if (caller?.stripe_subscription_status === "past_due") { res.status(403).json({ error: "Assinatura com pagamento pendente. Regularize para acessar." }); return; }
     const { data: plan } = await supabaseAdmin.from("plans").select("features").eq("id", caller?.plan ?? "gratuito").maybeSingle();
     if (!((plan as { features?: string[] } | null)?.features ?? []).includes("mercado:apresentacoes")) {
@@ -594,7 +597,8 @@ router.get("/presentations", async (req, res): Promise<void> => {
     const coverRef = projectCover(p.cover_url);
     const cover = coverRef.path ? await supabaseAdmin.storage.from("presentation-covers").createSignedUrl(coverRef.path, 300) : null;
     const { count } = await supabaseAdmin.from("user_unlocked_slides").select("slide_id", { count: "exact", head: true }).eq("user_id", userId).in("slide_id", (await supabaseAdmin.from("slides").select("id").eq("presentation_id", p.id)).data?.map((s) => s.id) ?? [""]);
-    return { ...p, cover_url: cover?.data?.signedUrl ?? coverRef.url, cover_path: coverRef.path, unlocked_slide_count: count ?? 0, unlocked_count: count ?? 0 };
+    const unlocked = manualAccess ? p.slide_count ?? 0 : count ?? 0;
+    return { ...p, cover_url: cover?.data?.signedUrl ?? coverRef.url, cover_path: coverRef.path, unlocked_slide_count: unlocked, unlocked_count: unlocked };
   }));
   res.json({ presentations });
 });

@@ -3759,6 +3759,21 @@ export async function uploadMarketPostVideo(file: File, userId: string): Promise
   }
 }
 
+export async function fetchModuleGrantFeatures(userId: string): Promise<string[]> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const session = await Promise.race([getCachedSession(), new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("Session unavailable")), 8_000);
+  })]).finally(() => clearTimeout(timer));
+  if (!session?.access_token) return [];
+  const response = await fetch("/api/market/module-access", {
+    headers: { Authorization: `Bearer ${session.access_token}` }, signal: AbortSignal.timeout(15_000),
+  });
+  if (!response.ok) throw new Error("Module access unavailable");
+  const data = await response.json();
+  if (data.user_id !== userId || !Array.isArray(data.features)) throw new Error("Invalid module access");
+  return data.features.filter((key: unknown) => typeof key === "string");
+}
+
 export async function fetchPlanFeatures(planId: string): Promise<string[]> {
   try {
     const { data, error } = await supabase

@@ -4,24 +4,20 @@ import { AdminShell } from "@/components/layout/AdminShell";
 import { CrmEmailComposer } from "@/components/admin/CrmEmailComposer";
 import { TemporaryPasswordDialog } from "@/components/admin/TemporaryPasswordDialog";
 import { RegistrationEmail } from "@/components/admin/RegistrationEmail";
+import { CrmModuleAccess } from "@/components/admin/CrmModuleAccess";
 import { useAuth } from "@/context/AuthContext";
+import { useAdminAccess } from "@/context/AdminAccessContext";
 import {
   AdminUser,
   AdminUserFilters,
   AdminUsersSummary,
   MarketIaUserCredits,
-  UserCredits,
   fetchAdminUsers,
   exportAdminContacts,
   fetchAdminUsersSummary,
   banUser,
   shadowbanUser,
-  changeUserPlan,
   resetUserPassword,
-  getUserCredits,
-  addUserCredits,
-  getUserRevealCredits,
-  addUserRevealCredits,
   getUserIaCredits,
   adjustIaCredits,
   deleteUser,
@@ -60,6 +56,7 @@ const PLAN_FALLBACK: Record<string, string> = {
 export default function AdminCRM() {
   const { t } = useTranslation();
   const { profile } = useAuth();
+  const { hasPermission } = useAdminAccess();
   const [passwordUser, setPasswordUser] = useState<AdminUser | null>(null);
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [loading, setLoading] = useState(true);
@@ -71,19 +68,16 @@ export default function AdminCRM() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [periodFilter, setPeriodFilter] = useState("all");
   const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null);
-  const [planEdit, setPlanEdit] = useState("");
-  const [isCourtesy, setIsCourtesy] = useState(false);
-  const [savingPlan, setSavingPlan] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
   const [resetLinkMsg, setResetLinkMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [planOptions, setPlanOptions] = useState<PlanOption[]>([]);
-  const [userCredits, setUserCredits] = useState<UserCredits | null>(null);
-  const [creditsToAdd, setCreditsToAdd] = useState("");
   const [marketIaCredits, setMarketIaCredits] = useState<MarketIaUserCredits | null>(null);
   const [marketIaCreditsToAdd, setMarketIaCreditsToAdd] = useState("");
-  const [userRevealCredits, setUserRevealCredits] = useState<UserCredits | null>(null);
-  const [revealCreditsToAdd, setRevealCreditsToAdd] = useState("");
+  const [iaCreditsSaving, setIaCreditsSaving] = useState(false);
+  const iaCreditsLock = useRef(false);
+  const selectedIdRef = useRef<string | null>(null);
   const [marketAiSavingUserId, setMarketAiSavingUserId] = useState<string | null>(null);
+  const marketAiLock = useRef(false);
   const usersRequestRef = useRef(0);
   const [exporting, setExporting] = useState(false);
   const [exportMessage, setExportMessage] = useState<{ error: boolean; text: string } | null>(null);
@@ -220,29 +214,22 @@ export default function AdminCRM() {
   };
 
   const selectUser = (user: AdminUser, isSel: boolean) => {
+    selectedIdRef.current = isSel ? null : user.id;
     if (isSel) {
       setSelectedUser(null);
       setResetLinkMsg(null);
-      setUserCredits(null);
-      setCreditsToAdd("");
       setMarketIaCredits(null);
       setMarketIaCreditsToAdd("");
-      setUserRevealCredits(null);
-      setRevealCreditsToAdd("");
     } else {
       setSelectedUser(user);
-      setPlanEdit(user.plan ?? planOptions[0]?.id ?? "");
-      setIsCourtesy(!!user.courtesy_until && new Date(user.courtesy_until) > new Date());
       setResetLinkMsg(null);
-      setUserCredits(null);
-      setCreditsToAdd("");
       setMarketIaCredits(null);
       setMarketIaCreditsToAdd("");
-      setUserRevealCredits(null);
-      setRevealCreditsToAdd("");
-      getUserCredits(user.id).then(setUserCredits).catch(() => {});
-      getUserRevealCredits(user.id).then(setUserRevealCredits).catch(() => {});
-      getUserIaCredits(user.id).then(setMarketIaCredits).catch(() => {});
+      getUserIaCredits(user.id).then(value => {
+        if (selectedIdRef.current === user.id) setMarketIaCredits(value);
+      }).catch(() => {
+        if (selectedIdRef.current === user.id) setResetLinkMsg({ type: "error", text: t("crm_credits_load_error") });
+      });
     }
   };
 
@@ -287,66 +274,22 @@ export default function AdminCRM() {
     }
   };
 
-  const handleSavePlan = async (user: AdminUser) => {
-    setSavingPlan(true);
-    const ok = await changeUserPlan(user.id, planEdit, isCourtesy);
-    setSavingPlan(false);
-    if (ok) {
-      setUsers((prev) => prev.map((u) => u.id === user.id ? { ...u, plan: planEdit } : u));
-      setSelectedUser((prev) => prev ? { ...prev, plan: planEdit } : prev);
-      // Refresh credits as plan change may have adjusted them
-      getUserCredits(user.id).then(setUserCredits).catch(() => {});
-      getUserIaCredits(user.id).then(setMarketIaCredits).catch(() => {});
-      alert(`Plano atualizado para "${planEdit}"${isCourtesy ? " (Cortesia)" : ""}.`);
-    } else {
-      alert("Erro ao atualizar plano.");
-    }
-  };
-
-  const handleAddCredits = async (user: AdminUser) => {
-    const amount = parseInt(creditsToAdd, 10);
-    if (isNaN(amount) || amount === 0) {
-      alert("Insira uma quantidade válida (diferente de zero).");
-      return;
-    }
-    try {
-      const updated = await addUserCredits(user.id, amount);
-      setUserCredits(updated);
-      setCreditsToAdd("");
-      alert(`${amount > 0 ? `+${amount}` : amount} crédito${Math.abs(amount) === 1 ? "" : "s"} aplicado${Math.abs(amount) === 1 ? "" : "s"}. Agora: ${updated.credits_remaining}/${updated.credits_total}`);
-    } catch (e) {
-      alert(e instanceof Error ? e.message : "Erro ao ajustar créditos.");
-    }
-  };
-
   const handleAddMarketIaCredits = async (user: AdminUser) => {
-    const amount = parseInt(marketIaCreditsToAdd, 10);
-    if (isNaN(amount) || amount === 0) {
-      alert("Insira uma quantidade válida (diferente de zero).");
-      return;
-    }
-    const result = await adjustIaCredits(user.id, amount);
-    if (!result.ok) {
-      alert("Erro ao ajustar créditos da IA de Mercado.");
-      return;
-    }
-    setMarketIaCreditsToAdd("");
-    getUserIaCredits(user.id).then(setMarketIaCredits).catch(() => {});
-  };
-
-  const handleAddRevealCredits = async (user: AdminUser) => {
-    const amount = parseInt(revealCreditsToAdd, 10);
-    if (isNaN(amount) || amount === 0) {
-      alert("Insira uma quantidade válida (diferente de zero).");
-      return;
-    }
+    const amount = Number(marketIaCreditsToAdd);
+    if (!Number.isSafeInteger(amount) || amount === 0 || iaCreditsLock.current) return;
+    iaCreditsLock.current = true;
+    setIaCreditsSaving(true);
     try {
-      const updated = await addUserRevealCredits(user.id, amount);
-      setUserRevealCredits(updated);
-      setRevealCreditsToAdd("");
-      alert(`${amount > 0 ? `+${amount}` : amount} consulta${Math.abs(amount) === 1 ? "" : "s"} especial${Math.abs(amount) === 1 ? "" : "is"} aplicada${Math.abs(amount) === 1 ? "" : "s"}. Agora: ${updated.credits_remaining}/${updated.credits_total}`);
-    } catch (e) {
-      alert(e instanceof Error ? e.message : "Erro ao ajustar créditos.");
+      const result = await adjustIaCredits(user.id, amount);
+      if (!result.ok) throw new Error();
+      if (selectedIdRef.current === user.id) setMarketIaCreditsToAdd("");
+      const updated = await getUserIaCredits(user.id);
+      if (selectedIdRef.current === user.id) setMarketIaCredits(updated);
+    } catch {
+      alert(t("crm_credits_update_error"));
+    } finally {
+      iaCreditsLock.current = false;
+      setIaCreditsSaving(false);
     }
   };
 
@@ -367,7 +310,8 @@ export default function AdminCRM() {
   };
 
   const handleMarketAiAccess = async (user: AdminUser) => {
-    if (user.is_admin) return;
+    if (user.is_admin || marketAiLock.current) return;
+    marketAiLock.current = true;
     const nextValue = !user.market_ai_access_granted;
     setMarketAiSavingUserId(user.id);
     try {
@@ -381,6 +325,7 @@ export default function AdminCRM() {
     } catch (err) {
       alert(err instanceof Error ? err.message : "Erro ao alterar o acesso à IA de Mercado.");
     } finally {
+      marketAiLock.current = false;
       setMarketAiSavingUserId(null);
     }
   };
@@ -562,79 +507,15 @@ export default function AdminCRM() {
                           >Enviar e-mail</button>
                         </div>
 
-                        <div style={{ backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 12, padding: 16 }}>
-                          <div style={{ fontSize: 13, fontWeight: 700, color: NAVY, marginBottom: 12 }}>{t("adm_plan_access")}</div>
-                          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
-                            <select
-                              value={planEdit}
-                              onChange={(e) => setPlanEdit(e.target.value)}
-                              style={{ flex: 1, padding: "9px 12px", border: "1px solid #e8eaed", borderRadius: 8, fontSize: 14, outline: "none", cursor: "pointer" }}
-                            >
-                                {planOptions.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                            </select>
-                            <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontSize: 13, color: "#555", flexShrink: 0 }}>
-                              <input
-                                type="checkbox"
-                                checked={isCourtesy}
-                                onChange={(e) => setIsCourtesy(e.target.checked)}
-                                style={{ width: 16, height: 16, cursor: "pointer" }}
-                              />
-                              {t("adm_courtesy_label")}
-                            </label>
-                          </div>
-                          <button
-                            onClick={() => handleSavePlan(user)}
-                            disabled={savingPlan}
-                            style={{ padding: "8px 20px", backgroundColor: GOLD, color: "#fff", border: "none", borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: "pointer", opacity: savingPlan ? 0.6 : 1 }}
-                          >{savingPlan ? t("adm_saving") : t("adm_save_plan")}</button>
-                        </div>
-
-                        <div style={{ backgroundColor: "#fff", border: `1px solid ${user.market_ai_access || user.is_admin ? "#86efac" : "#e8eaed"}`, borderRadius: 12, padding: 16 }}>
-                          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 14 }}>
-                            <div>
-                              <div style={{ fontSize: 13, fontWeight: 700, color: NAVY, marginBottom: 4 }}>🧠 Acesso à IA de Mercado</div>
-                              <div style={{ fontSize: 11, color: "#8a93a2", lineHeight: 1.5 }}>
-                                {user.is_admin
-                                  ? "Administradores têm acesso permanente."
-                                  : user.market_ai_access_granted
-                                    ? "Acesso individual ativo, mesmo com o lançamento global desligado."
-                                    : "Sem acesso individual durante o pré-lançamento."}
-                              </div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => handleMarketAiAccess(user)}
-                              disabled={user.is_admin || marketAiSavingUserId === user.id}
-                              style={{
-                                padding: "8px 14px",
-                                backgroundColor: user.market_ai_access_granted ? "#fef2f2" : "#ecfdf5",
-                                color: user.market_ai_access_granted ? "#dc2626" : "#047857",
-                                border: `1px solid ${user.market_ai_access_granted ? "#fca5a5" : "#86efac"}`,
-                                borderRadius: 8,
-                                fontSize: 12,
-                                fontWeight: 700,
-                                cursor: user.is_admin ? "not-allowed" : "pointer",
-                                opacity: user.is_admin || marketAiSavingUserId === user.id ? 0.55 : 1,
-                                flexShrink: 0,
-                              }}
-                            >
-                              {marketAiSavingUserId === user.id
-                                ? "Salvando..."
-                                : user.is_admin
-                                  ? "Acesso permanente"
-                                  : user.market_ai_access_granted
-                                    ? "Revogar acesso"
-                                    : "Liberar acesso"}
-                            </button>
-                          </div>
-                        </div>
+                        <CrmModuleAccess key={user.id} user={user}
+                          onMarketAiChange={() => handleMarketAiAccess(user)}
+                          iaSaving={marketAiSavingUserId === user.id} />
 
                         {/* ── Créditos IA de Mercado ── */}
                         <div style={{ backgroundColor: "#fff", border: "1px solid #bfdbfe", borderRadius: 12, padding: 16 }}>
-                          <div style={{ fontSize: 11, fontWeight: 700, color: "#2563eb", textTransform: "uppercase" as const, letterSpacing: 0.8, marginBottom: 10 }}>IA de Mercado — Créditos mensais</div>
+                          <div style={{ fontSize: 13, fontWeight: 700, color: NAVY, marginBottom: 10 }}>{t("crm_ai_credits_title")}</div>
                           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
                             <div>
-                              <div style={{ fontSize: 13, fontWeight: 700, color: NAVY }}>🧠 Pesquisas na IA de Mercado</div>
                               <div style={{ fontSize: 12, color: "#64748b", marginTop: 3 }}>
                                 {marketIaCredits
                                   ? `Disponível: ${marketIaCredits.credits_remaining} / ${marketIaCredits.credits_total} neste mês`
@@ -649,84 +530,21 @@ export default function AdminCRM() {
                             <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
                               <input
                                 type="number"
+                                step="1"
+                                aria-label={t("crm_ai_credits_adjust")}
                                 value={marketIaCreditsToAdd}
                                 onChange={(e) => setMarketIaCreditsToAdd(e.target.value)}
-                                placeholder="Ex: 5 ou -2"
+                                placeholder="+5 / -2"
                                 style={{ width: 110, padding: "8px 10px", border: "1px solid #bfdbfe", borderRadius: 8, fontSize: 14, outline: "none" }}
                               />
                               <button
                                 onClick={() => handleAddMarketIaCredits(user)}
-                                disabled={!marketIaCreditsToAdd || marketIaCreditsToAdd === "0"}
+                                disabled={!hasPermission("admin.market_ai_credits") || !marketIaCredits || iaCreditsSaving || !Number.isSafeInteger(Number(marketIaCreditsToAdd)) || Number(marketIaCreditsToAdd) === 0}
                                 style={{ padding: "8px 16px", backgroundColor: "#2563eb", color: "#fff", border: "none", borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: "pointer", opacity: !marketIaCreditsToAdd || marketIaCreditsToAdd === "0" ? 0.5 : 1 }}
-                              >{t("adm_apply")}</button>
+                              >{iaCreditsSaving ? t("adm_saving") : t("adm_apply")}</button>
                             </div>
                           </div>
-                        </div>
-
-                        {/* ── Créditos Ideal.BI ── */}
-                        <div style={{ backgroundColor: "#fff", border: "1px solid #e8eaed", borderRadius: 12, padding: 16 }}>
-                          <div style={{ fontSize: 11, fontWeight: 700, color: GOLD, textTransform: "uppercase" as const, letterSpacing: 0.8, marginBottom: 10 }}>Ideal.BI — {t("adm_credits_label")}</div>
-
-                          {/* Consultas de IA */}
-                          <div style={{ marginBottom: 14 }}>
-                            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
-                              <div>
-                                <div style={{ fontSize: 13, fontWeight: 700, color: NAVY }}>⚡ Buscas na base Ideal.BI</div>
-                                <div style={{ fontSize: 11, color: "#8a93a2" }}>
-                                  {userCredits
-                                    ? `Disponível: ${userCredits.credits_remaining} / ${userCredits.credits_total} este mês`
-                                    : "Carregando..."}
-                                </div>
-                              </div>
-                            </div>
-                            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                              <input
-                                type="number"
-                                value={creditsToAdd}
-                                onChange={(e) => setCreditsToAdd(e.target.value)}
-                                placeholder="Ex: 5 ou -2"
-                                style={{ width: 110, padding: "8px 10px", border: "1px solid #e8eaed", borderRadius: 8, fontSize: 14, outline: "none" }}
-                              />
-                              <button
-                                onClick={() => handleAddCredits(user)}
-                                disabled={!creditsToAdd || creditsToAdd === "0"}
-                                style={{ padding: "8px 16px", backgroundColor: GOLD, color: "#fff", border: "none", borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: "pointer", opacity: !creditsToAdd || creditsToAdd === "0" ? 0.5 : 1 }}
-                              >{t("adm_apply")}</button>
-                            </div>
-                          </div>
-
-                          {/* Divider */}
-                          <div style={{ borderTop: "1px solid #f0f0ee", marginBottom: 14 }} />
-
-                          {/* Consultas Especiais (Revelar Dados) */}
-                          <div>
-                            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
-                              <div>
-                                <div style={{ fontSize: 13, fontWeight: 700, color: NAVY }}>🔓 {t("adm_special_queries")}</div>
-                                <div style={{ fontSize: 11, color: "#8a93a2" }}>
-                                  {userRevealCredits
-                                    ? `Disponível: ${userRevealCredits.credits_remaining} / ${userRevealCredits.credits_total} este mês`
-                                    : "Carregando..."}
-                                </div>
-                              </div>
-                            </div>
-                            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                              <input
-                                type="number"
-                                value={revealCreditsToAdd}
-                                onChange={(e) => setRevealCreditsToAdd(e.target.value)}
-                                placeholder="Ex: 3 ou -1"
-                                style={{ width: 110, padding: "8px 10px", border: "1px solid #e8eaed", borderRadius: 8, fontSize: 14, outline: "none" }}
-                              />
-                              <button
-                                onClick={() => handleAddRevealCredits(user)}
-                                disabled={!revealCreditsToAdd || revealCreditsToAdd === "0"}
-                                style={{ padding: "8px 16px", backgroundColor: NAVY, color: "#fff", border: "none", borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: "pointer", opacity: !revealCreditsToAdd || revealCreditsToAdd === "0" ? 0.5 : 1 }}
-                              >{t("adm_apply")}</button>
-                            </div>
-                          </div>
-
-                          <div style={{ fontSize: 11, color: "#aaa", marginTop: 10 }}>{t("adm_credits_hint")}</div>
+                          <div style={{ fontSize: 11, color: "#64748b", marginTop: 8 }}>{t("adm_credits_hint")}</div>
                         </div>
 
                         <div style={{ backgroundColor: "#fff", border: "1px solid #fca5a5", borderRadius: 12, padding: 16 }}>

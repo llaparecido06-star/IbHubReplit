@@ -666,7 +666,7 @@ function ApresentacoesView({ colors, bottomPad, session, isAdmin }: { colors: an
   const { t } = useTranslation();
   const router = useRouter();
   const { hasFeature, isLoading: permLoading } = usePermissions();
-  const hasAccess = hasFeature("mercado:apresentacoes") || hasFeature("mercado:idealbi") || !!isAdmin;
+  const hasAccess = hasFeature("mercado:apresentacoes") || !!isAdmin;
 
   const [items, setItems]                   = useState<API.MarketPresentation[]>([]);
   const [loading, setLoading]               = useState(true);
