@@ -1,4 +1,8 @@
 export const itAdmin: Record<string, string> = {
+  crm_plan_title: "Piano e accesso omaggio",
+  crm_plan_hint: "Seleziona Omaggio per concedere accesso gratuito; deselezionalo per rimuoverlo al salvataggio. Questa azione non crea né annulla addebiti o abbonamenti.",
+  crm_plan_saved: "Piano e accesso omaggio aggiornati.",
+  crm_plan_error: "Impossibile confermare la modifica. Controlla i dati aggiornati prima di riprovare.",
   crm_access_title: "Accessi",
   crm_access_ai: "IA di Mercato",
   crm_access_market: "Mercato / Ideal.BI",

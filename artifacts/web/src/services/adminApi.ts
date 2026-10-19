@@ -615,7 +615,7 @@ export async function banUser(userId: string, ban: boolean): Promise<boolean> {
 
 export async function changeUserPlan(userId: string, plan: string, isCourtesy?: boolean): Promise<boolean> {
   try {
-    const res = await adminFetch("/admin/change-plan", {
+    const res = await timedAdminFetch("/admin/change-plan", {
       method: "POST",
       body: JSON.stringify({ userId, plan, isCourtesy }),
     });

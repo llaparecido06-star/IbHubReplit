@@ -1,4 +1,8 @@
 export const esAdmin: Record<string, string> = {
+  crm_plan_title: "Plan y cortesía",
+  crm_plan_hint: "Marque Cortesía para conceder acceso de cortesía; desmárquela para retirarlo al guardar. Esta acción no crea ni cancela cobros o suscripciones.",
+  crm_plan_saved: "Plan y cortesía actualizados.",
+  crm_plan_error: "No se pudo confirmar el cambio. Compruebe los datos actualizados antes de reintentar.",
   crm_access_title: "Accesos",
   crm_access_ai: "IA de Mercado",
   crm_access_market: "Mercado / Ideal.BI",

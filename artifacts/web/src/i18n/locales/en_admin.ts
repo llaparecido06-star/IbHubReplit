@@ -1,4 +1,8 @@
 export const enAdmin: Record<string, string> = {
+  crm_plan_title: "Plan and complimentary access",
+  crm_plan_hint: "Check Complimentary to grant complimentary access; uncheck to remove it when saving. This action does not create or cancel charges or subscriptions.",
+  crm_plan_saved: "Plan and complimentary access updated.",
+  crm_plan_error: "The change could not be confirmed. Check the updated details before retrying.",
   crm_access_title: "Access",
   crm_access_ai: "Market AI",
   crm_access_market: "Market / Ideal.BI",

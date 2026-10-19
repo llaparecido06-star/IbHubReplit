@@ -1,4 +1,8 @@
 export const ptAdmin: Record<string, string> = {
+  crm_plan_title: "Plano e cortesia",
+  crm_plan_hint: "Marque Cortesia para conceder acesso por cortesia; desmarque para removê-la ao salvar. Esta ação não cria nem cancela cobranças ou assinaturas.",
+  crm_plan_saved: "Plano e cortesia atualizados.",
+  crm_plan_error: "Não foi possível confirmar a alteração. Confira os dados atualizados antes de tentar novamente.",
   crm_access_title: "Acessos",
   crm_access_ai: "IA de Mercado",
   crm_access_market: "Mercado / Ideal.BI",

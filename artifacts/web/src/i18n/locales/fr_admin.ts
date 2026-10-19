@@ -1,4 +1,8 @@
 export const frAdmin: Record<string, string> = {
+  crm_plan_title: "Forfait et accès offert",
+  crm_plan_hint: "Cochez Accès offert pour l’accorder ; décochez pour le retirer à l’enregistrement. Cette action ne crée ni n’annule de paiements ou d’abonnements.",
+  crm_plan_saved: "Forfait et accès offert mis à jour.",
+  crm_plan_error: "Impossible de confirmer la modification. Vérifiez les données actualisées avant de réessayer.",
   crm_access_title: "Accès",
   crm_access_ai: "IA de Marché",
   crm_access_market: "Marché / Ideal.BI",

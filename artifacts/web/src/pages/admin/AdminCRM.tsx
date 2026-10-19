@@ -22,6 +22,7 @@ import {
   adjustIaCredits,
   deleteUser,
   setMarketAiUserAccess,
+  changeUserPlan,
 } from "@/services/adminApi";
 import { supabase } from "@/lib/supabase";
 import i18n from "@/i18n";
@@ -68,6 +69,11 @@ export default function AdminCRM() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [periodFilter, setPeriodFilter] = useState("all");
   const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null);
+  const [planEdit, setPlanEdit] = useState("");
+  const [isCourtesy, setIsCourtesy] = useState(false);
+  const [savingPlan, setSavingPlan] = useState(false);
+  const planSaveLock = useRef(false);
+  const [planMessage, setPlanMessage] = useState<{ userId: string; error: boolean } | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
   const [resetLinkMsg, setResetLinkMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [planOptions, setPlanOptions] = useState<PlanOption[]>([]);
@@ -215,6 +221,9 @@ export default function AdminCRM() {
 
   const selectUser = (user: AdminUser, isSel: boolean) => {
     selectedIdRef.current = isSel ? null : user.id;
+    setPlanMessage(null);
+    setPlanEdit(user.plan ?? "");
+    setIsCourtesy(!!user.courtesy_until && new Date(user.courtesy_until) > new Date());
     if (isSel) {
       setSelectedUser(null);
       setResetLinkMsg(null);
@@ -271,6 +280,27 @@ export default function AdminCRM() {
       setResetLinkMsg({ type: "success", text: result.resetLink });
     } else {
       setResetLinkMsg({ type: "error", text: result.error ?? "Erro ao gerar link." });
+    }
+  };
+
+  const handleSavePlan = async (user: AdminUser) => {
+    if (!hasPermission("admin.plan_builder") || !planEdit || planSaveLock.current) return;
+    planSaveLock.current = true;
+    setSavingPlan(true);
+    setPlanMessage(null);
+    try {
+      const ok = await changeUserPlan(user.id, planEdit, isCourtesy);
+      if (!ok) throw new Error("Plan update could not be confirmed");
+      // Read the persisted plan/courtesy instead of inventing an expiry locally.
+      await fetchUsers(search);
+      setPlanMessage({ userId: user.id, error: false });
+      const credits = await getUserIaCredits(user.id).catch(() => null);
+      if (selectedIdRef.current === user.id) setMarketIaCredits(credits);
+    } catch {
+      setPlanMessage({ userId: user.id, error: true });
+    } finally {
+      planSaveLock.current = false;
+      setSavingPlan(false);
     }
   };
 
@@ -506,6 +536,37 @@ export default function AdminCRM() {
                             className="rounded-lg border border-[#dfe3e8] bg-white px-4 py-2 text-[13px] font-semibold text-[#0d1b2a] hover:bg-[#f8f9fa] sm:ml-auto"
                           >Enviar e-mail</button>
                         </div>
+
+                        <section className="rounded-xl border border-slate-200 bg-white p-4">
+                          <h3 className="mb-3 text-sm font-bold text-[#0d1b2a]">{t("crm_plan_title")}</h3>
+                          <div className="flex flex-wrap items-center gap-3">
+                            <label className="min-w-[160px] flex-1 text-xs font-semibold text-slate-600">
+                              {t("adm_plan")}
+                              <select value={planEdit} onChange={e => { setPlanEdit(e.target.value); setPlanMessage(null); }}
+                                disabled={savingPlan || !hasPermission("admin.plan_builder")}
+                                className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-[#0d1b2a] disabled:opacity-50">
+                                {!planOptions.some(plan => plan.id === user.plan) && <option value={user.plan}>{PLAN_FALLBACK[user.plan] ?? user.plan}</option>}
+                                {planOptions.map(plan => <option key={plan.id} value={plan.id}>{plan.name}</option>)}
+                              </select>
+                            </label>
+                            <label className="flex items-center gap-2 text-sm text-slate-600">
+                              <input type="checkbox" checked={isCourtesy}
+                                onChange={e => { setIsCourtesy(e.target.checked); setPlanMessage(null); }}
+                                disabled={savingPlan || !hasPermission("admin.plan_builder")} />
+                              {t("adm_courtesy_label")}
+                            </label>
+                            <button type="button" onClick={() => handleSavePlan(user)}
+                              disabled={savingPlan || !planEdit || !hasPermission("admin.plan_builder")}
+                              className="rounded-lg bg-[#c9a84c] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+                              {savingPlan ? t("adm_saving") : t("adm_save_plan")}
+                            </button>
+                          </div>
+                          <p className="mt-3 text-xs leading-relaxed text-slate-500">{t("crm_plan_hint")}</p>
+                          {planMessage?.userId === user.id && <p role={planMessage.error ? "alert" : "status"}
+                            className={`mt-2 text-xs ${planMessage.error ? "text-red-700" : "text-emerald-700"}`}>
+                            {t(planMessage.error ? "crm_plan_error" : "crm_plan_saved")}
+                          </p>}
+                        </section>
 
                         <CrmModuleAccess key={user.id} user={user}
                           onMarketAiChange={() => handleMarketAiAccess(user)}
