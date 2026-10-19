@@ -21,3 +21,21 @@ falta de identificação, prefira recusa explícita a um ranking parcial silenci
 Diferenças de preço não são, sozinhas, conflito de identidade. Compatibilidade
 comercial não prova que períodos sejam disjuntos: validar snapshots temporais é
 uma questão separada, especialmente com a base mãe consolidada de 24 meses.
+
+## Semântica das fontes e unidade comercial
+
+A leitura direta da fonte em 2026-10-19 confirmou diferenças de semântica entre
+SCANTECH e VAREJO: `NAC / IMP` mistura nacional/importado e continente; `TIPO`
+mistura cor/estilo e unidade/pack; `FABRICANTE` pode representar papéis comerciais
+diferentes. Uma divergência literal nesses campos não prova produtos diferentes.
+Há também códigos de 14 dígitos com dígito verificador consistente: são candidatos
+a GTIN-14 de embalagem, não códigos automaticamente inválidos.
+
+**Why:** O controle conservador evita mistura indevida, mas sem contrato por fonte
+pode bloquear muitos produtos compatíveis. Caixa versus garrafa altera a unidade
+de preço e volume; cortar dígitos ou equiparar nomes silenciosamente é inseguro.
+
+**How to apply:** Distinguir conflito confirmado no cadastro de identidade real
+ainda não resolvida. Validar normalização por fonte e unidade comercial antes de
+afrouxar recusas; não promover GTIN-14 a EAN de garrafa nem tratar dígito verificador
+como certificação GS1. A compatibilidade atual não substitui proveniência temporal.

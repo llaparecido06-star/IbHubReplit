@@ -203,3 +203,31 @@ mtime_ms = 1792177254194
 storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:d8bcdebb-60bd-4856-affe-92aeed4161f0/e182f1b9-65e4-46a9-a952-3f5b28cdf91a/e9d9a523-68c6-466e-8a96-ef005a8e7196"
 storage_version_token = "1792177455722076"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "4PPJgdFf7XOly-uEof12S"
+uri = "file://docs/retail-quality-inventory-2026-10-19.md"
+type = "text"
+title = "Retail — relatório do inventário real"
+description = "Leitura completa do Supabase externo: contagens, causas, diferenças entre fontes e prioridades propostas. Sem alterações na base ou dados pessoais."
+logical_id = "34b78042-782d-4f15-86dc-7baaf9e49400"
+content_hash = "sha256:01557af7d595f89e36fc3514e7e062886989903778ded2c273c77c8b077aed9d"
+size = 7519
+mtime_ms = 1792437061735
+storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:d8bcdebb-60bd-4856-affe-92aeed4161f0/34b78042-782d-4f15-86dc-7baaf9e49400/63ece06d-9e9c-4c5b-841d-40f5086a8db2"
+storage_version_token = "1792437112437338"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "xFDh35CWdk2O_7G84DXaq"
+uri = "file://generated-artifacts/retail-quality/inventario-retail-2026-10-19.csv"
+type = "table"
+title = "Retail — EANs e GTINs para revisão"
+description = "Inventário técnico com códigos, IDs de linhas Retail, valores divergentes e fontes. Inclui identidades repetidas compatíveis com período ainda não comprovado."
+logical_id = "29161fb8-fe42-4aab-aed5-1442b763bb09"
+content_hash = "sha256:77c8ba2288958b0abb16cb7e51be25f219f4d3d173c3fa3a1bc9a106408f699a"
+size = 3227777
+mtime_ms = 1792437067723
+storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:d8bcdebb-60bd-4856-affe-92aeed4161f0/29161fb8-fe42-4aab-aed5-1442b763bb09/ece97574-bbdf-4ba8-95ed-6d8b9f089700"
+storage_version_token = "1792437113398133"
+content_type = "text/csv"
