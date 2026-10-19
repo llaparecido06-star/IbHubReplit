@@ -1,4 +1,18 @@
 export const frAdmin: Record<string, string> = {
+  adm_registration_email: "E-mail d’inscription",
+  adm_registration_email_error: "Impossible de récupérer l’e-mail.",
+  adm_registration_email_retry: "Réessayer",
+  adm_registration_email_absent: "Aucun e-mail d’inscription disponible.",
+  adm_temp_title: "Définir un mot de passe temporaire",
+  adm_temp_description: "Remplace le mot de passe actuel. L’utilisateur devra en choisir un autre à sa prochaine connexion. Aucun e-mail n’est envoyé automatiquement.",
+  adm_temp_password: "Mot de passe temporaire",
+  adm_temp_repeat: "Confirmer le mot de passe temporaire",
+  adm_temp_hint: "De 6 à 128 caractères. Privilégiez un mot de passe fort d’au moins 12 caractères. Transmettez-le par un canal sécurisé.",
+  adm_temp_mismatch: "Les mots de passe ne correspondent pas.",
+  adm_temp_confirm: "J’ai vérifié l’utilisateur et j’autorise le remplacement de son mot de passe actuel.",
+  adm_temp_success: "Mot de passe temporaire défini. L’utilisateur devra le changer à sa prochaine connexion. Il ne sera plus affiché.",
+  adm_temp_error: "La modification n’a pas pu être confirmée. Le mot de passe a peut-être changé si la connexion a été perdue. En cas de doute, utilisez la récupération par lien.",
+  adm_temp_close: "Terminer",
   // ── General ──────────────────────────────────────────────────
   adm_loading: "Chargement...",
   adm_loading_data: "Chargement des données...",

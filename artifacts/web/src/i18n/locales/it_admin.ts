@@ -1,4 +1,18 @@
 export const itAdmin: Record<string, string> = {
+  adm_registration_email: "E-mail di registrazione",
+  adm_registration_email_error: "Impossibile recuperare l’e-mail.",
+  adm_registration_email_retry: "Riprova",
+  adm_registration_email_absent: "Nessuna e-mail di registrazione disponibile.",
+  adm_temp_title: "Imposta password temporanea",
+  adm_temp_description: "Sostituisce la password attuale. L’utente dovrà sceglierne un’altra al prossimo accesso. Nessuna e-mail viene inviata automaticamente.",
+  adm_temp_password: "Password temporanea",
+  adm_temp_repeat: "Conferma password temporanea",
+  adm_temp_hint: "Da 6 a 128 caratteri. Preferisci una password sicura di almeno 12 caratteri. Condividila tramite un canale sicuro.",
+  adm_temp_mismatch: "Le password non coincidono.",
+  adm_temp_confirm: "Ho verificato l’utente e autorizzo la sostituzione della password attuale.",
+  adm_temp_success: "Password temporanea impostata. L’utente dovrà cambiarla al prossimo accesso. Non verrà mostrata nuovamente.",
+  adm_temp_error: "Non è stato possibile confermare la modifica. La password potrebbe essere cambiata se la connessione è stata interrotta. In caso di dubbi, usa il recupero tramite link.",
+  adm_temp_close: "Concludi",
   // ── General ──────────────────────────────────────────────────
   adm_loading: "Caricamento...",
   adm_loading_data: "Caricamento dati...",

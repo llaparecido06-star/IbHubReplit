@@ -628,10 +628,31 @@ export async function shadowbanUser(userId: string, shadowban: boolean): Promise
   }
 }
 
+export async function getUserRegistrationEmail(userId: string, signal: AbortSignal): Promise<string | null> {
+  const response = await adminFetch(`/admin/users/${encodeURIComponent(userId)}/registration-email`, { signal });
+  if (!response.ok) throw new Error("Registration email unavailable");
+  const result: unknown = await response.json();
+  if (!result || typeof result !== "object" || !("email" in result)
+    || (result.email !== null && typeof result.email !== "string")) {
+    throw new Error("Invalid registration email response");
+  }
+  return result.email as string | null;
+}
+
 export async function setUserPassword(userId: string, newPassword: string): Promise<{ success: boolean; error?: string }> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const res = await adminFetch("/admin/set-password", {
-      method: "POST",
+    // Bound session lookup too, and do not let a late session resolution send
+    // a password change after the UI has already reported a timeout.
+    const session = await Promise.race([
+      getCachedSession(),
+      new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("Session timeout")), 8000); }),
+    ]);
+    clearTimeout(timer);
+    if (!session?.access_token) return { success: false, error: "Sessão expirada" };
+    const res = await fetch(`${API_BASE}/admin/set-password`, {
+      method: "POST", signal: AbortSignal.timeout(20_000),
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
       body: JSON.stringify({ userId, newPassword }),
     });
     const json = await res.json() as { success?: boolean; error?: string };
@@ -639,6 +660,8 @@ export async function setUserPassword(userId: string, newPassword: string): Prom
     return { success: true };
   } catch {
     return { success: false, error: "Erro de rede" };
+  } finally {
+    clearTimeout(timer);
   }
 }
 

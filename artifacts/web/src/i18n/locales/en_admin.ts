@@ -1,4 +1,18 @@
 export const enAdmin: Record<string, string> = {
+  adm_registration_email: "Registration email",
+  adm_registration_email_error: "The email could not be retrieved.",
+  adm_registration_email_retry: "Try again",
+  adm_registration_email_absent: "No registration email available.",
+  adm_temp_title: "Set temporary password",
+  adm_temp_description: "Replaces the current password. The user must choose another password at their next sign-in. No email is sent automatically.",
+  adm_temp_password: "Temporary password",
+  adm_temp_repeat: "Confirm temporary password",
+  adm_temp_hint: "6–128 characters. Prefer a strong password with at least 12 characters. Share it through a secure channel.",
+  adm_temp_mismatch: "The passwords do not match.",
+  adm_temp_confirm: "I checked the user and authorize replacing their current password.",
+  adm_temp_success: "Temporary password set. The user must change it at their next sign-in. The password will not be shown again.",
+  adm_temp_error: "The change could not be confirmed. The password may have changed if the connection was lost. Use recovery by link if unsure.",
+  adm_temp_close: "Done",
   // ── General ──────────────────────────────────────────────────
   adm_loading: "Loading...",
   adm_loading_data: "Loading data...",

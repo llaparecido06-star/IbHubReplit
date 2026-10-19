@@ -1,4 +1,18 @@
 export const ptAdmin: Record<string, string> = {
+  adm_registration_email: "E-mail de cadastro",
+  adm_registration_email_error: "Não foi possível consultar o e-mail.",
+  adm_registration_email_retry: "Tentar novamente",
+  adm_registration_email_absent: "Nenhum e-mail de cadastro disponível.",
+  adm_temp_title: "Definir senha temporária",
+  adm_temp_description: "Substitui a senha atual. O usuário deverá escolher outra senha no próximo acesso. Nenhum e-mail é enviado automaticamente.",
+  adm_temp_password: "Senha temporária",
+  adm_temp_repeat: "Confirmar senha temporária",
+  adm_temp_hint: "De 6 a 128 caracteres. Prefira uma senha forte com pelo menos 12 caracteres. Compartilhe-a por um canal seguro.",
+  adm_temp_mismatch: "As senhas não coincidem.",
+  adm_temp_confirm: "Conferi o usuário e autorizo substituir a senha atual.",
+  adm_temp_success: "Senha temporária definida. O usuário deverá trocar a senha no próximo acesso. A senha não será exibida novamente.",
+  adm_temp_error: "Não foi possível confirmar a alteração. A senha pode ter sido alterada se houve perda de conexão. Use a recuperação por link em caso de dúvida.",
+  adm_temp_close: "Concluir",
   // ── General ──────────────────────────────────────────────────
   adm_loading: "Carregando...",
   adm_loading_data: "Carregando dados...",

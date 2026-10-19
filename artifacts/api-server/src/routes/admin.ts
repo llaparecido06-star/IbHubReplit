@@ -27,7 +27,7 @@ const BoolBody   = (field: string) => z.object({ [field]: z.boolean({ required_e
 const AmountBody = z.object({ amount: z.number({ required_error: "amount é obrigatório", invalid_type_error: "amount deve ser numérico" }).int("amount deve ser inteiro").refine((v) => v !== 0, "amount não pode ser zero") });
 
 const ResetPasswordBody    = z.object({ userId: UuidParam });
-const SetPasswordBody      = z.object({ userId: UuidParam, newPassword: z.string().min(6, "Senha deve ter pelo menos 6 caracteres") });
+const SetPasswordBody      = z.object({ userId: UuidParam, newPassword: z.string().min(6, "Senha deve ter pelo menos 6 caracteres").max(128) });
 const CreateAdminBody      = z.object({ fullName: z.string().min(1).max(200), email: z.string().email("E-mail inválido"), password: z.string().min(6, "Senha deve ter pelo menos 6 caracteres") });
 const UserIdBody           = z.object({ userId: UuidParam });
 const BanUserBody          = z.object({ userId: UuidParam, ban: z.boolean() });
@@ -693,6 +693,30 @@ router.get("/admin/users", async (req: Request, res: Response) => {
   res.json({ users: result });
 });
 
+router.get("/admin/users/:id/registration-email", async (req: Request, res: Response): Promise<void> => {
+  if (!await requireAdmin(req, res)) return;
+  res.setHeader("Cache-Control", "private, no-store");
+  const parsed = UuidParam.safeParse(req.params.id);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid user ID" });
+    return;
+  }
+  // Fetch the selected Auth record directly: a bounded list of 200 Auth users
+  // cannot establish that an older profile has no registration email.
+  try {
+    const { data, error } = await supabaseAdmin.auth.admin.getUserById(parsed.data);
+    if (error || !data?.user) {
+      res.status(error?.status === 404 || !error ? 404 : 502)
+        .json({ error: "Registration email unavailable" });
+      return;
+    }
+    const email = data.user.email?.trim() || null;
+    res.json({ email: email?.toLowerCase().endsWith("@ibhub.internal") ? null : email });
+  } catch {
+    res.status(502).json({ error: "Registration email unavailable" });
+  }
+});
+
 router.get("/admin/event-registrations", async (req: Request, res: Response) => {
   const adminId = await requireAdmin(req, res);
   if (!adminId) return;
@@ -1077,24 +1101,17 @@ router.post("/admin/set-password", async (req: Request, res: Response) => {
   if (!body) return;
   const { userId, newPassword } = body;
 
-  // 1. Update password
+  // Set both in one provider update: never report success for a password whose
+  // mandatory-change flag failed in a separate, later request.
   const { error: passErr } = await supabaseAdmin.auth.admin.updateUserById(userId, {
     password: newPassword,
-  });
-  if (passErr) {
-    res.status(500).json({ error: passErr.message });
-    return;
-  }
-
-  // 2. Set must_change_password flag in user_metadata so the app forces a change on next login
-  const { error: metaErr } = await supabaseAdmin.auth.admin.updateUserById(userId, {
     user_metadata: { must_change_password: true },
   });
-  if (metaErr) {
-    // Non-fatal: password is set, but flag failed — log and continue
-    req.log.error({ supabaseError: metaErr.message }, "[set-password] Failed to set must_change_password metadata");
+  if (passErr) {
+    res.status(502).json({ error: "Não foi possível confirmar a alteração da senha." });
+    return;
   }
-
+  res.setHeader("Cache-Control", "private, no-store");
   res.json({ success: true });
 });
 

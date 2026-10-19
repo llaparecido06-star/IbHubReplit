@@ -2,6 +2,9 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AdminShell } from "@/components/layout/AdminShell";
 import { CrmEmailComposer } from "@/components/admin/CrmEmailComposer";
+import { TemporaryPasswordDialog } from "@/components/admin/TemporaryPasswordDialog";
+import { RegistrationEmail } from "@/components/admin/RegistrationEmail";
+import { useAuth } from "@/context/AuthContext";
 import {
   AdminUser,
   AdminUserFilters,
@@ -56,6 +59,8 @@ const PLAN_FALLBACK: Record<string, string> = {
 
 export default function AdminCRM() {
   const { t } = useTranslation();
+  const { profile } = useAuth();
+  const [passwordUser, setPasswordUser] = useState<AdminUser | null>(null);
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -545,7 +550,8 @@ export default function AdminCRM() {
                           </div>
                           <div>
                             <div style={{ fontSize: 16, fontWeight: 800, color: NAVY }}>{user.full_name ?? "—"}</div>
-                            <div style={{ fontSize: 13, color: "#8a93a2" }}>{user.email ?? `@${user.username}`}</div>
+                            <div style={{ fontSize: 13, color: "#8a93a2" }}>{user.username ? `@${user.username}` : "—"}</div>
+                            <RegistrationEmail key={user.id} userId={user.id} />
                             <div style={{ fontSize: 12, color: "#aaa", marginTop: 2 }}>{t("adm_registered_on")} {formatDate(user.created_at)}</div>
                           </div>
                           <button
@@ -726,6 +732,13 @@ export default function AdminCRM() {
                         <div style={{ backgroundColor: "#fff", border: "1px solid #fca5a5", borderRadius: 12, padding: 16 }}>
                           <div style={{ fontSize: 13, fontWeight: 700, color: "#dc2626", marginBottom: 12 }}>⚠ {t("adm_danger_zone")}</div>
                           <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                            {profile?.is_admin && (
+                              <button type="button" onClick={() => setPasswordUser(user)}
+                                disabled={actionLoading}
+                                style={{ padding: "8px 16px", backgroundColor: "#f1f5f9", color: NAVY, border: "1px solid #cbd5e1", borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
+                                {t("adm_temp_title")}
+                              </button>
+                            )}
                             <button
                               onClick={() => handleBan(user)}
                               disabled={actionLoading}
@@ -775,6 +788,7 @@ export default function AdminCRM() {
           </div>
         )}
       </div>
+      {passwordUser && <TemporaryPasswordDialog key={passwordUser.id} user={passwordUser} onClose={() => setPasswordUser(null)} />}
       <CrmEmailComposer
         open={emailOpen}
         onOpenChange={setEmailOpen}

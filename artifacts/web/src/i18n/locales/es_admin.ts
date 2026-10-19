@@ -1,4 +1,18 @@
 export const esAdmin: Record<string, string> = {
+  adm_registration_email: "Correo de registro",
+  adm_registration_email_error: "No se pudo consultar el correo.",
+  adm_registration_email_retry: "Intentar de nuevo",
+  adm_registration_email_absent: "No hay correo de registro disponible.",
+  adm_temp_title: "Definir contraseña temporal",
+  adm_temp_description: "Sustituye la contraseña actual. El usuario deberá elegir otra en su próximo acceso. No se envía ningún correo automáticamente.",
+  adm_temp_password: "Contraseña temporal",
+  adm_temp_repeat: "Confirmar contraseña temporal",
+  adm_temp_hint: "De 6 a 128 caracteres. Se recomienda una contraseña segura de al menos 12 caracteres. Compártala por un canal seguro.",
+  adm_temp_mismatch: "Las contraseñas no coinciden.",
+  adm_temp_confirm: "He comprobado el usuario y autorizo sustituir su contraseña actual.",
+  adm_temp_success: "Contraseña temporal definida. El usuario deberá cambiarla en su próximo acceso. No se volverá a mostrar.",
+  adm_temp_error: "No se pudo confirmar el cambio. La contraseña podría haber cambiado si se perdió la conexión. Si tiene dudas, utilice la recuperación por enlace.",
+  adm_temp_close: "Finalizar",
   // ── General ──────────────────────────────────────────────────
   adm_loading: "Cargando...",
   adm_loading_data: "Cargando datos...",
