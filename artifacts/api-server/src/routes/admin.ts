@@ -8,6 +8,7 @@ import { ARTIFACT_JOB_TYPES } from "../lib/queueHandlers.js";
 import { MARKET_AI_GLOBAL_FLAG } from "../lib/marketAiAccess.js";
 import { upsertEventRegistrationContact } from "../lib/brevo.js";
 import { requireAdminPermission } from "../lib/planCheck.js";
+import { AccessModule, ACCESS_MODULE_PERMISSIONS, getModuleAccessHistory, setAuditedModuleAccess } from "../lib/adminModuleAccessAudit.js";
 import { getOrCreateIaCredits } from "../lib/creditUtils.js";
 import { providerTimeoutSignal } from "../lib/providerTimeouts.js";
 import { logger } from "../lib/logger.js";
@@ -717,14 +718,28 @@ router.post("/admin/users/:id/module-access/:module", async (req: Request, res: 
   const { id, module, enabled } = parsed.data;
   const permission = module === "market" ? "admin.market" : "admin.presentation_slides";
   if (!await requireAdminPermission(req, res, adminId, permission)) return;
-  const table = supabaseAdmin.from("market_module_access_grants");
-  const { error } = enabled
-    ? await table.upsert({ user_id: id, module, granted_by: adminId, updated_at: new Date().toISOString() },
-      { onConflict: "user_id,module" })
-    : await table.delete().eq("user_id", id).eq("module", module);
-  if (error) { res.status(503).json({ error: "Could not update module access" }); return; }
   res.setHeader("Cache-Control", "private, no-store");
-  res.json({ granted: enabled });
+  try {
+    const result = await setAuditedModuleAccess(adminId, id, module, enabled);
+    res.json({ granted: result.granted });
+  } catch {
+    res.status(503).json({ error: "Could not update module access" });
+  }
+});
+
+router.get("/admin/users/:id/access-history", async (req: Request, res: Response): Promise<void> => {
+  const adminId = await requireAdmin(req, res);
+  if (!adminId) return;
+  res.setHeader("Cache-Control", "private, no-store");
+  const parsed = z.object({
+    id: UuidParam, module: AccessModule,
+    before: z.coerce.number().int().positive().safe().optional(),
+  }).safeParse({ id: req.params.id, module: req.query.module, before: req.query.before });
+  if (!parsed.success) { res.status(400).json({ error: "Invalid history request" }); return; }
+  const { id, module, before } = parsed.data;
+  if (!await requireAdminPermission(req, res, adminId, ACCESS_MODULE_PERMISSIONS[module])) return;
+  try { res.json(await getModuleAccessHistory(id, module, before)); }
+  catch { res.status(503).json({ error: "Access history unavailable" }); }
 });
 
 router.get("/admin/users/:id/registration-email", async (req: Request, res: Response): Promise<void> => {
@@ -1073,29 +1088,9 @@ router.put("/admin/users/:userId/market-ai-access", async (req: Request, res: Re
     return;
   }
 
-  if (body.enabled) {
-    const { error } = await supabaseAdmin
-      .from("market_ai_access_grants" as any)
-      .upsert({
-        user_id: userId,
-        granted_by: adminId,
-        updated_at: new Date().toISOString(),
-      }, { onConflict: "user_id" });
-    if (error) {
-      res.status(500).json({ error: error.message });
-      return;
-    }
-  } else {
-    const { error } = await supabaseAdmin
-      .from("market_ai_access_grants" as any)
-      .delete()
-      .eq("user_id", userId);
-    if (error) {
-      res.status(500).json({ error: error.message });
-      return;
-    }
-  }
-
+  res.setHeader("Cache-Control", "private, no-store");
+  try { await setAuditedModuleAccess(adminId, userId, "market_ai", body.enabled); }
+  catch { res.status(503).json({ error: "Could not update module access" }); return; }
   res.json({
     success: true,
     granted: body.enabled,

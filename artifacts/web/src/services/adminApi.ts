@@ -642,6 +642,30 @@ export async function shadowbanUser(userId: string, shadowban: boolean): Promise
 }
 
 export type MarketModule = "market" | "presentations";
+export type AccessAuditModule = MarketModule | "market_ai";
+export interface AccessAuditEvent {
+  id: number;
+  actor_id: string;
+  target_user_id: string;
+  module: AccessAuditModule;
+  action: "grant" | "revoke";
+  changed: boolean;
+  occurred_at: string;
+}
+export async function getUserAccessHistory(userId: string, module: AccessAuditModule, before?: number):
+  Promise<{ events: AccessAuditEvent[]; next_cursor: number | null }> {
+  const query = new URLSearchParams({ module });
+  if (before !== undefined) query.set("before", String(before));
+  const response = await timedAdminFetch(`/admin/users/${encodeURIComponent(userId)}/access-history?${query}`);
+  if (!response.ok) throw new Error("Access history unavailable");
+  const data = await response.json();
+  if (!Array.isArray(data.events) || !(data.next_cursor === null || Number.isSafeInteger(data.next_cursor))
+    || data.events.some((event: AccessAuditEvent) => event.target_user_id !== userId || event.module !== module
+      || !Number.isSafeInteger(event.id) || typeof event.actor_id !== "string"
+      || !["grant", "revoke"].includes(event.action) || typeof event.changed !== "boolean"
+      || !Number.isFinite(Date.parse(event.occurred_at)))) throw new Error("Invalid access history");
+  return data;
+}
 export async function getUserModuleAccess(userId: string): Promise<MarketModule[]> {
   const response = await timedAdminFetch(`/admin/users/${encodeURIComponent(userId)}/module-access`);
   if (!response.ok) throw new Error("Module access unavailable");
@@ -1486,6 +1510,7 @@ export interface EventReferral {
   owner: { id: string; full_name: string | null; username: string | null } | null;
   visits: number;
   registrations: number;
+  /** Percentage points, e.g. 14.7 means 14.7%, not a 0–1 ratio. */
   conversionRate: number;
   url: string;
 }

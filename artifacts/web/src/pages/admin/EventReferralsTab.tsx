@@ -21,6 +21,7 @@ import { Switch } from "@/components/ui/switch";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { useToast } from "@/hooks/use-toast";
+import { formatReferralConversionRate } from "@/lib/referralConversion";
 
 function StatCard({ title, value, icon, color = 'navy' }: { title: string, value: number | string, icon: React.ReactNode, color?: 'navy'|'wine'|'gold'|'gray' }) {
   const isDark = color === 'navy' || color === 'wine';
@@ -263,7 +264,6 @@ export function EventReferralsTab({ eventSlug }: { eventSlug: string }) {
     toast({ title: "Link copiado para a área de transferência!" });
   };
 
-  const formatRate = (rate: number) => `${(rate * 100).toFixed(1)}%`;
 
   return (
     <div className="space-y-6">
@@ -376,11 +376,11 @@ export function EventReferralsTab({ eventSlug }: { eventSlug: string }) {
                       </td>
                       <td className="px-6 py-4 text-center">
                         <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-bold ${
-                          ref.conversionRate > 0.1 ? 'bg-green-50 text-green-700 border border-green-200' :
+                          ref.conversionRate > 10 ? 'bg-green-50 text-green-700 border border-green-200' :
                           ref.conversionRate > 0 ? 'bg-blue-50 text-blue-700 border border-blue-200' :
                           'bg-gray-100 text-gray-500 border border-gray-200'
                         }`}>
-                          {formatRate(ref.conversionRate)}
+                          {formatReferralConversionRate(ref.conversionRate)}
                         </span>
                       </td>
                       <td className="px-6 py-4 text-center">

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAdminAccess } from "@/context/AdminAccessContext";
 import { getUserModuleAccess, setUserModuleAccess, type MarketModule, type AdminUser } from "@/services/adminApi";
+import { CrmAccessHistory } from "./CrmAccessHistory";
 
 export function CrmModuleAccess({ user, onMarketAiChange, iaSaving }: {
   user: AdminUser; onMarketAiChange: () => void; iaSaving: boolean;
@@ -12,6 +13,7 @@ export function CrmModuleAccess({ user, onMarketAiChange, iaSaving }: {
   const [error, setError] = useState(false);
   const [saving, setSaving] = useState<MarketModule | null>(null);
   const lock = useRef(false);
+  const [historyRevision, setHistoryRevision] = useState(0);
   const load = async () => {
     setError(false);
     try { setGrants(await getUserModuleAccess(user.id)); }
@@ -34,7 +36,7 @@ export function CrmModuleAccess({ user, onMarketAiChange, iaSaving }: {
       // Reload authoritative state after the mutation, including repeat/retry.
       setGrants(await getUserModuleAccess(user.id));
     } catch { setGrants(null); setError(true); }
-    finally { lock.current = false; setSaving(null); }
+    finally { lock.current = false; setSaving(null); setHistoryRevision(value => value + 1); }
   };
   const rows = [
     { key: "ia", label: t("crm_access_ai"), granted: user.market_ai_access_granted, permission: "admin.market_ai" },
@@ -67,6 +69,8 @@ export function CrmModuleAccess({ user, onMarketAiChange, iaSaving }: {
           );
         })}
       </div>
+      <CrmAccessHistory userId={user.id}
+        revision={`${historyRevision}:${user.market_ai_access_granted}:${iaSaving}`} />
     </section>
   );
 }
