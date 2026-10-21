@@ -24,6 +24,20 @@ uma questão separada, especialmente com a base mãe consolidada de 24 meses.
 
 ## Semântica das fontes e unidade comercial
 
+Em 21/10/2026, o usuário confirmou: “Ranking único por faturamento ou volume,
+mantendo registros separados”. Fonte é somente proveniência para validação
+interna, nunca o critério de classificação ou motivo para apresentar dois
+rankings.
+
+**Why:** A proposta de dois conjuntos com rankings e Top N separados não
+correspondia ao resultado desejado pelo usuário. Separar a validação é
+necessário para evitar conflitos cruzados, mas não exige separar a ordenação.
+
+**How to apply:** Ordene os registros válidos em uma única lista por faturamento
+ou volume solicitado, com um único Top N final. Mantenha cada cadastro separado;
+nunca some, deduplique ou faça média entre fontes pelo mesmo EAN. Não exponha
+fornecedores; avisos de cobertura podem usar rótulos neutros estáveis.
+
 A leitura direta da fonte em 2026-10-19 confirmou diferenças de semântica entre
 SCANTECH e VAREJO: `NAC / IMP` mistura nacional/importado e continente; `TIPO`
 mistura cor/estilo e unidade/pack; `FABRICANTE` pode representar papéis comerciais

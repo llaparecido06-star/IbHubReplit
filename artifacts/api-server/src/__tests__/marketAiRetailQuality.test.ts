@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aggregateRetailRowsByEan } from "../routes/marketAi.js";
+import { aggregateRetailRowsByEan, calculateRetailProductAverages } from "../routes/marketAi.js";
 import { inspectRetailEanQuality } from "../lib/marketAiRetailQuality.js";
 
 const row = (extra: Record<string, unknown> = {}) => ({
@@ -10,6 +10,33 @@ const row = (extra: Record<string, unknown> = {}) => ({
 });
 
 describe("Retail source quality: identity, not EAN alone", () => {
+  it("keeps conflicting cross-source metadata and metrics independent in shared utilities", () => {
+    const rows = [row({ FONTE: "SCANTECH" }), row({ FONTE: "VAREJO", MARCA: "BETA",
+      "DESCRICAO COMPLETA": "PACK BETA 6X750ML", "TAM. EMBALAGEM": 4500, TIPO: "PACK 06 UNIDADES",
+      FABRICANTE: "DISTRIBUIDOR", "PRECO RETAIL": 600 })];
+    expect(inspectRetailEanQuality(rows).issues).toEqual([]);
+    expect(aggregateRetailRowsByEan(rows)).toMatchObject([
+      { FONTE: "SCANTECH", "PRECO RETAIL": "100,00", "TAM. EMBALAGEM": "750" },
+      { FONTE: "VAREJO", "PRECO RETAIL": "600,00", "TAM. EMBALAGEM": 4500 },
+    ]);
+    expect(calculateRetailProductAverages([rows[0], { ...rows[0], FONTE: "VAREJO", "PRECO RETAIL": 600 }]))
+      .toEqual([{ produto: "VINHO ALFA TINTO 750ML", precoMedio: 600 },
+        { produto: "VINHO ALFA TINTO 750ML", precoMedio: 100 }]);
+  });
+  it("never borrows a description from another source, missing provenance or an unknown source", () => {
+    for (const source of ["VAREJO", undefined, "UNKNOWN"]) {
+      const rows = [row({ FONTE: "SCANTECH", "DESCRICAO COMPLETA": null }), row({ FONTE: source })];
+      expect(inspectRetailEanQuality(rows).issues).toContainEqual({
+        code: "missing_description", ean: "7890000000001", fields: ["DESCRICAO COMPLETA"], rowCount: 1,
+      });
+      expect(inspectRetailEanQuality(rows).rows).toEqual([]);
+    }
+  });
+  it("does not extend barcode support or trim a GTIN-14", () => {
+    const result = inspectRetailEanQuality([row({ FONTE: "VAREJO", "CODIGO BARRA": "17890000000001" })]);
+    expect(result.summary.invalidEanRows).toBe(1);
+    expect(result.rows).toEqual([]);
+  });
   it("accepts compatible snapshots with different metrics, segment and formatting", () => {
     const rows = [row(), row({
       MARCA: "Álfa", "CODIGO BARRA": "7890000000001.0", "TAM. EMBALAGEM": "750ML",

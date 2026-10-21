@@ -1,3 +1,4 @@
+import { retailIdentityKey } from "./marketAiRetailSources.js";
 type RetailRow = Record<string, unknown>;
 
 const fold = (value: unknown) => String(value ?? "").normalize("NFD")
@@ -40,13 +41,15 @@ export function inspectRetailEanQuality(rows: RetailRow[]) {
       issues.push({ code: "invalid_ean", ean: null, fields: ["CODIGO BARRA"], rowCount: 1 });
       continue;
     }
-    const group = groups.get(ean) ?? [];
+    const key = retailIdentityKey(row, ean);
+    const group = groups.get(key) ?? [];
     group.push(row);
-    groups.set(ean, group);
+    groups.set(key, group);
   }
   const checkedRows: RetailRow[] = [];
   let compatibleRepeatedGroups = 0;
-  for (const [ean, group] of groups) {
+  for (const group of groups.values()) {
+    const ean = retailEanKey(group[0]["CODIGO BARRA"]);
     const metadata: RetailRow = {};
     const conflicts: string[] = [];
     const before = issues.length;

@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   proposed: {} as Record<string, any>, sourceFail: false,
   proposedTool: "get_retail_stats", evidenceFail: false,
   evidenceMissing: false, repeatEvidencePage: false,
+  failedSources: [] as string[], missingEvidenceSources: [] as string[], truncatedSources: [] as string[],
   rows: [] as Array<Record<string, any>>,
   messages: [] as Array<Record<string, any>>,
   commits: [] as Array<Record<string, any>>,
@@ -33,6 +34,7 @@ vi.mock("../lib/supabase.js", () => ({
         in: (key: string, values: unknown[]) => { query.eq[key.replaceAll('"', "")] = values; return chain; },
         ilike: (key: string, value: string) => { likes.push([key.replaceAll('"', ""), value]); return chain; },
         order: () => chain,
+        abortSignal: () => chain,
         range: (a: number, b: number) => { slice = [a, b + 1]; return chain; },
         limit: (n: number) => { slice = [0, n]; return chain; },
         insert: (values: any) => {
@@ -67,12 +69,14 @@ vi.mock("../lib/supabase.js", () => ({
           }
           if (slice) rows = rows.slice(...slice);
           if (table === "market_brasil_retail" && Array.isArray(query.eq["CODIGO BARRA"])) {
-            if (state.evidenceMissing) rows = [];
-            if (state.repeatEvidencePage) rows = Array.from({ length: 1000 }, (_, id) => ({ ...state.rows[0], id }));
+            if (state.evidenceMissing || state.missingEvidenceSources.includes(String(query.eq.FONTE))) rows = [];
+            if (state.repeatEvidencePage || state.truncatedSources.includes(String(query.eq.FONTE))) {
+              rows = Array.from({ length: 1000 }, (_, id) => ({ ...state.rows.find(row => row.FONTE === query.eq.FONTE), id }));
+            }
           }
           return Promise.resolve({
             data: rows, count: rows.length,
-            error: table === "market_brasil_retail" && (state.sourceFail
+            error: table === "market_brasil_retail" && (state.sourceFail || state.failedSources.includes(String(query.eq.FONTE))
               || (state.evidenceFail && Array.isArray(query.eq["CODIGO BARRA"])))
               ? { message: "fixture source unavailable" } : null,
           }).then(resolve);
@@ -100,7 +104,15 @@ vi.mock("../lib/supabase.js", () => ({
         state.filtros._marketAiValidationReceipts = [...(state.filtros._marketAiValidationReceipts ?? []), args.p_receipt];
         return { data: true, error: null };
       }
-      if (name === "find_market_ai_paid_turn_v1") return { data: null, error: null };
+      if (name === "find_market_ai_paid_turn_v1") {
+        const commit = state.commits.find(commit => commit.p_receipt.turn_id === args.p_turn_id
+          && commit.p_execution_plan.plan_hash === args.p_plan_hash);
+        return { data: commit ? {
+          turn_id: args.p_turn_id, plan_hash: args.p_plan_hash, answer_content: commit.p_assistant_content,
+          credits_remaining: state.credits, credits_total: 20,
+          execution_plan: commit.p_execution_plan, receipt: commit.p_receipt,
+        } : null, error: null };
+      }
       throw new Error(`Unexpected RPC in isolated Retail fixture: ${name}`);
     },
   }),
@@ -131,7 +143,7 @@ const ask = (question: string, extraFilters = {}) => {
   });
 };
 const row = (id: number, marca: string, price: number, extra: Record<string, any> = {}) => ({
-  id, MARCA: marca, FABRICANTE: "PRODUTOR FIXTURE",
+  id, FONTE: "SCANTECH", MARCA: marca, FABRICANTE: "PRODUTOR FIXTURE",
   "CODIGO BARRA": 7890000000000 + id, "DESCRICAO COMPLETA": `VINHO TINTO ${marca} 750ML`,
   CATEGORIA: "VINHO", TIPO: "VINHO TINTO", "PRECO RETAIL": String(price),
   GARRAFAS: "100", "TAM. EMBALAGEM": "750", "FINO / MESA": "Vinho Fino",
@@ -144,6 +156,7 @@ beforeEach(() => {
   state.credits = 20; state.phase = 0; state.sourceFail = false;
   state.proposedTool = "get_retail_stats"; state.evidenceFail = false;
   state.evidenceMissing = false; state.repeatEvidencePage = false;
+  state.failedSources = []; state.missingEvidenceSources = []; state.truncatedSources = [];
   state.proposed = { group_by: "marca", segmento: "J", fino_mesa: "Vinho Fino", top_n: 15 };
   state.messages = []; state.commits = []; state.queries = [];
   state.rows = [
@@ -237,7 +250,8 @@ describe("Retail real HTTP route with isolated database/provider fixtures", () =
     expect(response.body.answer).toContain("FALHA NA CONSULTA");
     expect(state.commits).toHaveLength(0);
     expect(state.credits).toBe(20);
-    expect(state.queries.length).toBeLessThan(60);
+    expect(state.queries.filter(query => query.table === "market_brasil_retail"
+      && Array.isArray(query.eq["CODIGO BARRA"])).length).toBeLessThanOrEqual(50);
   });
   const granReservaRows = () => [
     row(1, "ALFA", 100, { GARRAFAS: "200", "PAIS DE ORIGEM": "CHILE", "DESCRICAO COMPLETA": "VINHO ALFA GRAN RESERVA CABERNET 750ML" }),
@@ -394,5 +408,221 @@ describe("Retail real HTTP route with isolated database/provider fixtures", () =
     const call = finalizeRetailToolCall("get_retail_stats", { group_by: "marca" }, "apenas a partir de R$305", previous);
     expect(call.args).toMatchObject({ preco_min: 305, categoria: "VINHO", tam_garrafa: 750 });
     expect(JSON.stringify(previous)).toBe(snapshot);
+  });
+
+  const bothSources = () => [
+    row(1, "ALFA", 100, { GARRAFAS: "10", "FATURAMENTO TOTAL": "1000" }),
+    row(2, "BETA", 600, { FONTE: "VAREJO", "CODIGO BARRA": 7890000000001,
+      "DESCRICAO COMPLETA": "PACK BETA 6X750ML", TIPO: "PACK 06 UNIDADES",
+      "TAM. EMBALAGEM": "4500", FABRICANTE: "DISTRIBUIDOR", "PAIS DE ORIGEM": "CHILE",
+      GARRAFAS: "5", "FATURAMENTO TOTAL": "3000" }),
+  ];
+  const useProducts = (args: Record<string, any> = {}) => {
+    state.proposedTool = "search_retail_products";
+    state.proposed = { order_by: "value_desc", ...args };
+  };
+  const sourceEvidence = () => state.commits.at(-1)!.p_receipt.evidence.retail_source_attempts;
+
+  it.each(["value", "volume"])("sorts both sources in one %s ranking, never merges same-EAN products or leaks suppliers", async metric => {
+    useProducts();
+    state.rows = bothSources();
+    const original = structuredClone(state.rows);
+    const response = await ask(`Quais os produtos por ${metric === "value" ? "faturamento" : "volume vendido"}?`);
+    expect(response.status).toBe(200);
+    expect(response.body.answer).toContain("VINHO TINTO ALFA 750ML");
+    expect(response.body.answer).toContain("PACK BETA 6X750ML");
+    expect(response.body.answer.match(/EAN 7890000000001/g)).toHaveLength(2);
+    expect(response.body.answer).toMatch(/100,00[\s\S]*750 ml|750 ml[\s\S]*100,00/);
+    expect(response.body.answer).toContain("600,00 · embalagem: 4500 ml");
+    expect(response.body.answer).not.toMatch(/SCANTECH|VAREJO|FONTE|3000|1000|C9L|Nenhum crédito/);
+    const first = metric === "value" ? "PACK BETA" : "VINHO TINTO ALFA";
+    const second = metric === "value" ? "VINHO TINTO ALFA" : "PACK BETA";
+    expect(response.body.answer.indexOf(first)).toBeLessThan(response.body.answer.indexOf(second));
+    expect(response.body.answer.match(/\*\*1\. /g)).toHaveLength(1);
+    expect(state.commits).toHaveLength(1);
+    expect(state.credits).toBe(19);
+    expect(sourceEvidence()).toMatchObject([{ source: "SCANTECH", status: "data", result_count: 1 },
+      { source: "VAREJO", status: "data", result_count: 1 }]);
+    expect(state.commits[0].p_execution_plan.execution.product_source_policy)
+      .toMatchObject({ presentation: "single_ranking_separate_records", limit: "global", merge_sources: false });
+    expect(state.rows).toEqual(original);
+  });
+  it("applies Top N once after cross-source sorting, not one limit per source", async () => {
+    useProducts({ limit: 50 });
+    state.rows = bothSources();
+    const response = await ask("Top 1 produtos por faturamento");
+    expect(response.body.answer).toContain("PACK BETA");
+    expect(response.body.answer).not.toContain("VINHO TINTO ALFA");
+    expect(response.body.answer.match(/\*\*\d+\. /g)).toHaveLength(1);
+    expect(lastArgs().limit).toBe(1);
+    expect(state.commits).toHaveLength(1);
+  });
+  it("finds the exact EAN in both sources without comparing their identity or price", async () => {
+    useProducts({ codigo_barra: "7890000000001" });
+    state.rows = bothSources();
+    state.rows.push(row(3, "OUTRO", 9000));
+    const response = await ask("Detalhe o EAN 7890000000001");
+    expect(response.body.answer).toContain("PACK BETA");
+    expect(response.body.answer).toContain("VINHO TINTO ALFA");
+    expect(response.body.answer).not.toContain("OUTRO");
+    expect(state.queries.filter(query => query.table === "market_brasil_retail")
+      .every(query => ["SCANTECH", "VAREJO"].includes(String(query.eq.FONTE)))).toBe(true);
+    expect(state.commits).toHaveLength(1);
+  });
+  it.each(["SCANTECH", "VAREJO"])("uses the other source when %s fails and bills only once", async unavailable => {
+    useProducts();
+    state.rows = bothSources();
+    state.failedSources = [unavailable];
+    const response = await ask("Quais os produtos por faturamento?");
+    const available = unavailable === "SCANTECH" ? "PACK BETA" : "VINHO TINTO ALFA";
+    const hidden = unavailable === "SCANTECH" ? "VINHO TINTO ALFA" : "PACK BETA";
+    expect(response.body.answer).toContain(available);
+    expect(response.body.answer).not.toContain(hidden);
+    expect(response.body.answer).toContain("Cobertura limitada");
+    expect(response.body.answer).toContain("indisponível por falha técnica");
+    expect(response.body.answer).not.toMatch(/FALHA NA CONSULTA|Nenhum crédito|SCANTECH|VAREJO/);
+    expect(sourceEvidence().find((item: any) => item.source === unavailable).status).toBe("technical_failure");
+    expect(state.credits).toBe(19);
+    expect(state.commits).toHaveLength(1);
+  });
+  it.each(["SCANTECH", "VAREJO"])("rejects all of %s on an internal conflict, without dropping only the bad SKU", async source => {
+    useProducts();
+    state.rows = bothSources();
+    const bad = state.rows.find(row => row.FONTE === source)!;
+    state.rows.push({ ...bad, id: 40, MARCA: "CONFLITO" }, row(4, "VALIDO MAS OCULTO", 1000, { FONTE: source }));
+    const response = await ask("Quais os produtos por faturamento?");
+    expect(response.body.answer).toContain(source === "SCANTECH" ? "PACK BETA" : "VINHO TINTO ALFA");
+    expect(response.body.answer).not.toMatch(/VALIDO MAS OCULTO|CONFLITO|QUALIDADE DA FONTE|Nenhum crédito/);
+    expect(response.body.answer).toContain("identificação inconclusiva");
+    expect(sourceEvidence().find((item: any) => item.source === source).status).toBe("quality_refusal");
+    expect(state.credits).toBe(19);
+  });
+  it.each(["missing", "truncated"])("retains the valid set when the other has %s complete-EAN evidence", async mode => {
+    useProducts();
+    state.rows = bothSources();
+    if (mode === "missing") state.missingEvidenceSources = ["VAREJO"];
+    else state.truncatedSources = ["VAREJO"];
+    const response = await ask("Quais os produtos?");
+    expect(response.body.answer).toContain("VINHO TINTO ALFA");
+    expect(response.body.answer).not.toMatch(/PACK BETA|FALHA NA CONSULTA|Nenhum crédito/);
+    expect(response.body.answer).toContain("identificação inconclusiva");
+    expect(sourceEvidence().map((item: any) => item.status)).toEqual(["data", "quality_refusal"]);
+    expect(state.commits).toHaveLength(1);
+  });
+  it("distinguishes empty and failed coverage, and does not borrow another source's description", async () => {
+    useProducts();
+    state.rows = bothSources();
+    state.rows[0]["DESCRICAO COMPLETA"] = null;
+    let response = await ask("Quais os produtos?");
+    expect(response.body.answer).toContain("PACK BETA");
+    expect(response.body.answer).toContain("Conjunto A: identificação inconclusiva");
+    expect(sourceEvidence()[0].status).toBe("quality_refusal");
+    state.rows = bothSources();
+    state.rows = state.rows.filter(row => row.FONTE === "VAREJO");
+    response = await ask("Quais os produtos?");
+    expect(response.body.answer).toContain("Conjunto A: sem registros correspondentes");
+    expect(sourceEvidence()[0].status).toBe("empty");
+    expect(response.body.answer).not.toContain("falha técnica");
+  });
+  it("never treats unknown or absent provenance as a known source", async () => {
+    useProducts({ _retailSource: "UNKNOWN" });
+    state.rows = [row(1, "DESCONHECIDO", 100, { FONTE: "UNKNOWN" }), row(2, "SEM ORIGEM", 200, { FONTE: null })];
+    const response = await ask("Quais os produtos?");
+    expect(response.body.answer).toContain("NÃO ENCONTRADO");
+    expect(response.body.answer).not.toMatch(/DESCONHECIDO|SEM ORIGEM/);
+    expect(state.commits).toHaveLength(0);
+    expect(state.credits).toBe(20);
+  });
+  it("keeps both unavailable sources free and records their real statuses", async () => {
+    useProducts();
+    state.rows = bothSources();
+    state.failedSources = ["SCANTECH", "VAREJO"];
+    const response = await ask("Quais os produtos?");
+    expect(response.body.answer).toContain("FALHA NA CONSULTA");
+    expect(state.commits).toHaveLength(0);
+    expect(state.credits).toBe(20);
+    expect(state.filtros._marketAiValidationReceipts.at(-1).evidence.retail_source_attempts)
+      .toMatchObject([{ status: "technical_failure" }, { status: "technical_failure" }]);
+  });
+  it("applies description, numeric bounds, size and exclusions independently after complete evidence", async () => {
+    useProducts({ descricao: "ALFA", marca: "ALFA", preco_min: 75, preco_max: 150, tam_garrafa: 750 });
+    state.rows = [
+      row(1, "ALFA", 100),
+      row(2, "ALFA", 140, { FONTE: "VAREJO", "CODIGO BARRA": 7890000000001 }),
+      row(3, "ALFA", 160, { FONTE: "VAREJO" }),
+      row(4, "ALFA", 100, { FONTE: "VAREJO", "TAM. EMBALAGEM": "1500" }),
+      row(5, "ALFA", 100, { "DESCRICAO COMPLETA": "VINHO ALFA EXCLUIDO 750ML" }),
+    ];
+    state.proposed.exclude_entities = ["EXCLUIDO"];
+    const response = await ask("Quais os produtos ALFA entre R$75 e R$150, apenas 750ml?");
+    expect(response.body.answer.match(/EAN 7890000000001/g)).toHaveLength(2);
+    expect(response.body.answer).not.toMatch(/EAN 789000000000[345]|VINHO ALFA EXCLUIDO/);
+    expect(response.body.answer).toContain("140,00");
+    expect(state.commits).toHaveLength(1);
+  });
+  it("averages a named product within each source, never across sources", async () => {
+    state.proposed = { group_by: "marca", descricao: "ALFA", result_kind: "price" };
+    state.rows = [
+      row(1, "ALFA", 100, { GARRAFAS: "10" }),
+      row(2, "ALFA", 200, { GARRAFAS: "30", "CODIGO BARRA": 7890000000001 }),
+      row(3, "OUTRA MARCA", 600, { FONTE: "VAREJO", "CODIGO BARRA": 7890000000001,
+        "DESCRICAO COMPLETA": "PACK ALFA 6X750ML", "TAM. EMBALAGEM": "4500", TIPO: "PACK" }),
+    ];
+    const response = await ask("Qual o preço médio do produto ALFA?");
+    expect(response.body.answer).toContain("175.00");
+    expect(response.body.answer).toContain("600.00");
+    expect(response.body.answer).toContain("4500 ml");
+    expect(response.body.answer.match(/EAN 7890000000001/g)).toHaveLength(2);
+    expect(sourceEvidence().map((item: any) => item.status)).toEqual(["data", "data"]);
+    expect(state.commits).toHaveLength(1);
+  });
+  it("retains source policy, EAN and scope on a metric-only follow-up after reloading the owned session", async () => {
+    useProducts({ codigo_barra: "7890000000001", limit: 5 });
+    state.rows = bothSources();
+    const first = await ask("Detalhe o EAN 7890000000001 por faturamento");
+    const oldPlan = JSON.stringify(state.commits[0].p_execution_plan);
+    state.filtros = JSON.parse(JSON.stringify(state.filtros));
+    state.proposedTool = "get_retail_stats";
+    state.proposed = { group_by: "marca" };
+    const next = await ask("E em volume?");
+    expect(first.body.answer.indexOf("PACK BETA")).toBeLessThan(first.body.answer.indexOf("VINHO TINTO ALFA"));
+    expect(next.body.answer.indexOf("VINHO TINTO ALFA")).toBeLessThan(next.body.answer.indexOf("PACK BETA"));
+    expect(lastArgs()).toMatchObject({ tool: "search_retail_products", codigo_barra: "7890000000001", order_by: "volume_desc", limit: 5 });
+    expect(JSON.stringify(state.commits[0].p_execution_plan)).toBe(oldPlan);
+    expect(state.commits).toHaveLength(2);
+    expect(state.credits).toBe(18);
+  });
+  it("runs deterministic multi-product prices through both sources and charges one logical research", async () => {
+    state.rows = [row(1, "ALFA", 100), row(2, "BETA", 200),
+      row(3, "ALFA", 300, { FONTE: "VAREJO", "CODIGO BARRA": 7890000000001 }),
+      row(4, "BETA", 400, { FONTE: "VAREJO", "CODIGO BARRA": 7890000000002 })];
+    const response = await ask("Qual o preço médio do vinho ALFA e do vinho BETA?");
+    expect(response.body.answer).toContain("100.00");
+    expect(response.body.answer).toContain("200.00");
+    expect(response.body.answer).toContain("300.00");
+    expect(response.body.answer).toContain("400.00");
+    expect(state.phase).toBe(0);
+    expect(sourceEvidence()).toHaveLength(4);
+    expect(state.commits).toHaveLength(1);
+    expect(state.credits).toBe(19);
+  });
+  it("replays a committed result without new source calls or a second debit, even at zero credits", async () => {
+    useProducts();
+    state.rows = bothSources();
+    const first = await ask("Quais os produtos?");
+    expect(first.body.plan_hash).toMatch(/^[a-f0-9]{64}$/);
+    const sourceQueryCount = state.queries.filter(query => query.table === "market_brasil_retail").length;
+    state.credits = 0;
+    state.sourceFail = true;
+    const replay = await request.post("/market-ai/chat").send({
+      session_id: state.sessionId, question: "Quais os produtos?", lang: "pt",
+      filtros: { pais: "Brasil", direcao: "retail", produtos: ["VINHOS"] },
+      turn_id: first.body.turn_id, plan_hash: first.body.plan_hash,
+    });
+    expect(replay.status).toBe(200);
+    expect(replay.body).toMatchObject({ answer: first.body.answer, replayed: true, turn_id: first.body.turn_id });
+    expect(state.commits).toHaveLength(1);
+    expect(state.queries.filter(query => query.table === "market_brasil_retail")).toHaveLength(sourceQueryCount);
+    expect(state.credits).toBe(0);
   });
 });

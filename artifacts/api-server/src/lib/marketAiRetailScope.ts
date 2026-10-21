@@ -96,16 +96,17 @@ export function applyRetailScopeConstraints(args: Args, question: string): void 
 }
 
 const scopeKeys = ["preco_min", "preco_max", "preco_min_exclusivo", "preco_max_exclusivo", "segmento",
-  "categoria", "tipo", "vinho_tranquilo", "fino_mesa", "tam_garrafa", "pais_origem", "nac_imp", "marca", "fabricante", "descricao", "exclude_entities"];
+  "categoria", "tipo", "vinho_tranquilo", "fino_mesa", "tam_garrafa", "pais_origem", "nac_imp", "marca", "fabricante", "descricao", "codigo_barra", "exclude_entities"];
 
 /** Reuse only a prior Retail plan, only for an explicit continuation, and only its common scope. */
 export function inheritRetailScope(name: string, proposed: Args, question: string, previous?: unknown): { name: string; args: Args; preserveOrder?: boolean } {
   const plan = previous as { mode?: string; table_name?: string; question?: string; execution?: { tool_args?: Args[] } } | undefined;
   const q = norm(question);
+  const metricOnly = /^(?:E\s+)?(?:(?:AGORA|ORDENE?)\s+)?(?:EM|POR)\s+(?:VOLUME(?:\s+VENDIDO)?|FATURAMENTO|VALOR|QUANTIDADE|PRECO(?:\s+(?:CRESCENTE|DECRESCENTE))?)\s*[?.!]*$/.test(q);
   const continuation = /^(?:APENAS|SOMENTE|CONSIDER(?:AR|E)|EXCLU(?:IR|A)|REMOV(?:ER|A)|ACRESCENT(?:AR|E)|E\b|AGORA\b)/.test(q)
     || /\b(?:MESMO|NESSE|NESTE)\s+RECORTE\b/.test(q)
     || /\bNAO\s+(?:E|SAO)\s+(?:UM[A]?\s+)?VINHOS?\b/.test(q)
-    || /^QUAIS (?:OS )?(?:ITENS|SKUS|PRODUTOS|ROTULOS)\??$/.test(q);
+     || /^QUAIS (?:OS )?(?:ITENS|SKUS|PRODUTOS|ROTULOS)\??$/.test(q) || metricOnly;
   const reset = /\b(?:NOVA (?:PESQUISA|CONSULTA)|DO ZERO|SEM FILTROS)\b/.test(q);
   const calls = plan?.mode === "retail" && plan.table_name === "market_brasil_retail"
     ? (plan.execution?.tool_args ?? []).map(call => {
@@ -131,6 +132,12 @@ export function inheritRetailScope(name: string, proposed: Args, question: strin
     if (calls[0][key] !== undefined && calls.every(call => JSON.stringify(call[key]) === JSON.stringify(calls[0][key]))) {
       args[key] = structuredClone(calls[0][key]);
     }
+  }
+  if (metricOnly && calls.length === 1 && calls[0].tool === "search_retail_products") {
+    name = "search_retail_products";
+    delete args.group_by;
+    if (calls[0].limit != null) args.limit = calls[0].limit;
+    args.order_by = retailHasExplicitVolume(question) ? "volume_desc" : "value_desc";
   }
   const keepMetric = !retailHasExplicitVolume(question) && !/\b(?:FATURAMENTO|VALOR|MAIS CAROS?|MAIS BARATOS?)\b/.test(q);
   if (keepMetric && calls.length === 1) {

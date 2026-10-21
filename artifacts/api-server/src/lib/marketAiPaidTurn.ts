@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { RETAIL_PRODUCT_SOURCE_POLICY, retailExecutionUsesProductSources, type RetailSourceAttempt } from "./marketAiRetailSources.js";
 
 export const MARKET_AI_EXECUTION_PLAN_VERSION = 1 as const;
 
@@ -52,7 +53,9 @@ export function createMarketAiExecutionPlan(input: {
     question: input.question.trim(),
     filters: normalizeJson(input.filtros ?? {}),
     intent: normalizeJson(input.intent ?? null),
-    execution: normalizeJson(input.execution ?? null),
+    execution: normalizeJson(input.mode === "retail" && retailExecutionUsesProductSources(input.execution)
+      ? { ...input.execution as object, product_source_policy: RETAIL_PRODUCT_SOURCE_POLICY }
+      : input.execution ?? null),
   };
   const canonicalPayload = stableJson(payload);
   return {
@@ -85,6 +88,7 @@ export interface MarketAiPaidTurnReceipt {
     used_tools: boolean;
     tool_returned_data: boolean;
     executed_blocks: string[];
+    retail_source_attempts?: RetailSourceAttempt[];
   };
   confirmation_plan_hash?: string;
   confirmation_required?: boolean;

@@ -24,6 +24,7 @@ import { requireAdminPermission, resolveUserIdOptional as resolveUserId } from "
 import { extractForeignCommercialActors } from "../lib/marketAiCommercialActorLanguages.js";
 import { applyRetailScopeConstraints, inheritRetailScope, matchesRetailScope, formatRetailScopeDetails, retailHasExplicitVolume, previousRetailScopePlan, RETAIL_SCOPE_COLUMNS } from "../lib/marketAiRetailScope.js";
 import { assertRetailEanQuality, inspectRetailEanQuality, retailEanKey, retailQualityFailure } from "../lib/marketAiRetailQuality.js";
+import { queryIndependentRetailSources, retailIdentityKey, type RetailSourceAttempt, type RetailSourceResult } from "../lib/marketAiRetailSources.js";
 import {
   applyPlanChangeToAllCredits,
   getOrCreateIaCredits,
@@ -2261,6 +2262,8 @@ UNIDADE DE VOLUME NO RETAIL: esta base mede volume em **garrafas**. C9L/CX9L (ca
 
 QUALIDADE DOS DADOS: registros de vinho fino importado com preço retail de até R$14,99 são considerados inconsistentes e ficam fora de produtos, preços médios e rankings.
 
+PRODUTOS: apresente um ranking único por faturamento ou volume solicitado. Registros de conjuntos diferentes permanecem separados, mesmo com o mesmo EAN; nunca unifique suas descrições, embalagens, preços ou métricas. A seleção e a validação por conjunto são feitas pelo servidor, não exigem chamadas separadas propostas pelo modelo.
+
 RESTRIÇÕES ABSOLUTAS:
 • NUNCA revele números absolutos: faturamento total, volume total em garrafas/litros — nem por marca, SKU, segmento ou qualquer outra dimensão.
 • NUNCA mencione nomes de colunas internas: "IMP 24 MESES", "GARRAFAS", "PRECO RETAIL", "FONTE".
@@ -3636,6 +3639,7 @@ export function finalizeRetailToolCall(
   const inherited = inheritRetailScope(toolName, toolArgs, sourceQuestion ?? "", previousPlan);
   toolName = inherited.name;
   const args = inherited.args;
+  for (const key of Object.keys(args)) if (key.startsWith("_")) delete args[key];
   applyRetailQuestionConstraints(args, sourceQuestion);
   if (toolName === "search_retail_products" && !inherited.preserveOrder) {
     enforceRetailSkuVolumeOrder(args, sourceQuestion);
@@ -3643,6 +3647,12 @@ export function finalizeRetailToolCall(
   applyTradePriceRangeConstraints(args, "market_brasil_retail", sourceQuestion);
   if (sourceQuestion) applyRetailScopeConstraints(args, sourceQuestion);
   if (args.result_kind === "ranking" && args.group_by) toolName = "get_retail_stats";
+  const requestedLimit = sourceQuestion?.match(/\bTOP\s*(\d{1,2})\b|\b(\d{1,2})\s+(?:SKUS|PRODUTOS|ITENS|ROTULOS|RÓTULOS|VINHOS)\b/i);
+  if (requestedLimit) {
+    const limit = Math.min(Math.max(Number(requestedLimit[1] ?? requestedLimit[2]), 1), 50);
+    if (toolName === "search_retail_products") args.limit = limit;
+    else args.top_n = limit;
+  }
   if (typeof args.pais_origem === "string") {
     args.pais_origem = normalizeGeoValue(args.pais_origem, "market_brasil_retail");
   }
@@ -6523,7 +6533,7 @@ export function calculateRetailProductAverages(
   precoMin?: number,
   precoMax?: number,
 ): Array<{ produto: string; precoMedio: number }> {
-  const groups = new Map<string, { receita: number; garrafas: number }>();
+  const groups = new Map<string, { receita: number; garrafas: number; produto: string }>();
   for (const row of rows) {
     const produto = String(row["DESCRICAO COMPLETA"] ?? "").trim();
     const preco = retailNum(row["PRECO RETAIL"]);
@@ -6531,13 +6541,14 @@ export function calculateRetailProductAverages(
     if (!isRetailUsablePriceRecord(row) || !isRetailRankableEntity(produto) || !Number.isFinite(preco) || preco <= 0 || !Number.isFinite(garrafas) || garrafas <= 0) continue;
     if (precoMin != null && preco < precoMin) continue;
     if (precoMax != null && preco > precoMax) continue;
-    const group = groups.get(produto) ?? { receita: 0, garrafas: 0 };
+    const key = retailIdentityKey(row, JSON.stringify([row["CODIGO BARRA"] ?? "", produto]));
+    const group = groups.get(key) ?? { receita: 0, garrafas: 0, produto };
     group.receita += preco * garrafas;
     group.garrafas += garrafas;
-    groups.set(produto, group);
+    groups.set(key, group);
   }
   return [...groups.entries()]
-    .map(([produto, group]) => ({ produto, precoMedio: group.receita / group.garrafas }))
+    .map(([, group]) => ({ produto: group.produto, precoMedio: group.receita / group.garrafas }))
     .sort((a, b) => b.precoMedio - a.precoMedio);
 }
 
@@ -6660,7 +6671,8 @@ export function aggregateRetailRowsByEan(
     const bottles = retailNum(row["GARRAFAS"]);
     const price = retailNum(row["PRECO RETAIL"]);
     const revenue = retailNum(row["FATURAMENTO TOTAL"]);
-    const group = groups.get(ean) ?? {
+    const key = retailIdentityKey(row, ean);
+    const group = groups.get(key) ?? {
       row: { ...row, "CODIGO BARRA": ean },
       bottles: 0,
       revenue: 0,
@@ -6688,7 +6700,7 @@ export function aggregateRetailRowsByEan(
     if (!group.row["DESCRICAO COMPLETA"] && row["DESCRICAO COMPLETA"]) {
       group.row = { ...row, "CODIGO BARRA": ean };
     }
-    groups.set(ean, group);
+    groups.set(key, group);
   }
 
   return [...groups.values()].map(group => {
@@ -6741,12 +6753,12 @@ export function buildRetailResultTitle(args: any, kind: "products" | "ranking" =
  * description or price filter must not hide a conflicting sibling observation.
  * This is read-only, paginated and bounded; truncation is never treated as proof.
  */
-async function retailProductEvidence(selected: Array<Record<string, unknown>>): Promise<{
-  rows: Array<Record<string, unknown>>; error?: string;
+async function retailProductEvidence(selected: Array<Record<string, unknown>>, args: any): Promise<{
+  rows: Array<Record<string, unknown>>; error?: string; status?: "technical_failure" | "quality_refusal";
 }> {
   const keys = [...new Set(selected.map(row => retailEanKey(row["CODIGO BARRA"])))];
   if (keys.some(key => !/^\d{8,13}$/.test(key))) {
-    return { rows: [], error: retailQualityFailure([{
+    return { rows: [], status: "quality_refusal", error: retailQualityFailure([{
       code: "invalid_ean", ean: null, fields: ["CODIGO BARRA"], rowCount: 1,
     }]) };
   }
@@ -6757,14 +6769,19 @@ async function retailProductEvidence(selected: Array<Record<string, unknown>>): 
     const batch = keys.slice(start, start + 200);
     let offset = 0;
     while (true) {
+      args._retailSignal.throwIfAborted();
       const { data, error } = await supabaseAdmin.from("market_brasil_retail" as any)
         .select("*").in('"CODIGO BARRA"', batch.map(Number))
+        .eq('"FONTE"', args._retailSource).abortSignal(args._retailSignal)
         .order("id", { ascending: true }).range(offset, offset + PAGE - 1);
-      if (error) return { rows: [], error: toolFailureMsg("Falha ao validar identidade dos EANs Retail.") };
+      if (error) return { rows: [], status: "technical_failure", error: toolFailureMsg("Falha ao validar identidade dos EANs Retail.") };
       const page = (data ?? []) as Array<Record<string, unknown>>;
+      if (page.some(row => row.FONTE !== args._retailSource || !batch.includes(retailEanKey(row["CODIGO BARRA"])))) {
+        return { rows: [], status: "quality_refusal", error: toolFailureMsg("Proveniência da evidência não confirmada.") };
+      }
       evidence.push(...page);
       if (evidence.length >= MAX_ROWS) {
-        return { rows: [], error: toolFailureMsg("Validação de EANs excedeu o limite seguro.") };
+        return { rows: [], status: "quality_refusal", error: toolFailureMsg("Validação de EANs excedeu o limite seguro.") };
       }
       if (page.length < PAGE) break;
       offset += PAGE;
@@ -6772,39 +6789,40 @@ async function retailProductEvidence(selected: Array<Record<string, unknown>>): 
   }
   const found = new Set(evidence.map(row => retailEanKey(row["CODIGO BARRA"])));
   if (keys.some(key => !found.has(key))) return {
-    rows: [], error: toolFailureMsg("Evidência completa dos EANs Retail indisponível."),
+    rows: [], status: "quality_refusal", error: toolFailureMsg("Evidência completa dos EANs Retail indisponível."),
   };
   const quality = inspectRetailEanQuality(evidence);
   if (quality.issues.length) {
     logger.warn({ summary: quality.summary }, "Retail product identity validation refused consolidation");
-    return { rows: [], error: retailQualityFailure(quality.issues) };
+    return { rows: [], status: "quality_refusal", error: retailQualityFailure(quality.issues) };
   }
   return { rows: quality.rows };
 }
 
 async function queryRetailProducts(args: any): Promise<string> {
-  const limit = Math.min(args.limit ?? 20, 50);
+  return queryIndependentRetailSources(args, queryRetailProductSource, emptyResultMsg(),
+    rows => formatRetailProducts(rows, args));
+}
+
+async function queryRetailProductSource(args: any): Promise<RetailSourceResult> {
   // An EAN is an identifier, not free text. Never turn a malformed or
   // truncated code into a substring search: that can silently return a
   // different SKU and make the evidence look exact when it is not.
   if (args.codigo_barra != null) {
     const ean = String(args.codigo_barra).replace(/\D/g, "");
     if (!/^\d{8,13}$/.test(ean)) {
-      return toolFailureMsg("EAN/código de barras inválido ou truncado; informe de 8 a 13 dígitos.");
+      return { status: "quality_refusal", reason: toolFailureMsg("EAN/código de barras inválido ou truncado; informe de 8 a 13 dígitos.") };
     }
     args.codigo_barra = ean;
   }
   // A product/SKU detail can match several EANs. Faturamento is the default
   // ranking signal; volume is used only when the user explicitly requests it.
   // Absolute revenue and bottle counts remain internal.
-  const orderBy = args.order_by === "preco_asc" || args.order_by === "preco_desc"
-    || args.order_by === "value_desc" || args.order_by === "volume_desc"
-    ? args.order_by
-    : (args.descricao || args.codigo_barra ? "value_desc" : undefined);
   const buildQuery = () => {
     let q = supabaseAdmin
       .from("market_brasil_retail" as any)
       .select("*")
+      .eq('"FONTE"', args._retailSource).abortSignal(args._retailSignal)
       .order("id", { ascending: true });
 
     // ── Filtros de texto ───────────────────────────────────────────────────
@@ -6835,15 +6853,16 @@ async function queryRetailProducts(args: any): Promise<string> {
   };
 
   let rows: any[] = [];
-  if (args.categoria || args.vinho_tranquilo || args.tam_garrafa || args.segmento || shouldScanRetailProductRows({ ...args, order_by: orderBy })) {
+  {
     // PRECO RETAIL is text in the source table. A partial first page can miss a
     // valid exact range, so scan stable pages before filtering in JavaScript.
     const PAGE = 1_000;
     const MAX_ROWS = 50_000;
     let offset = 0;
     while (offset < MAX_ROWS) {
+      args._retailSignal.throwIfAborted();
       const { data, error } = await (buildQuery() as any).range(offset, offset + PAGE - 1);
-      if (error) return toolFailureMsg(error.message);
+      if (error) return { status: "technical_failure" };
       const page = (data ?? []) as any[];
       if (page.length === 0) break;
       rows.push(...page);
@@ -6851,43 +6870,39 @@ async function queryRetailProducts(args: any): Promise<string> {
       if (page.length < PAGE) break;
     }
     if (offset >= MAX_ROWS) {
-      return toolFailureMsg("A busca de produtos por preço excedeu o limite seguro de registros.");
+      return { status: "quality_refusal", reason: toolFailureMsg("A busca de produtos excedeu o limite seguro de registros.") };
     }
-  } else {
-    const { data, error } = await (buildQuery() as any).limit(limit);
-    if (error) return toolFailureMsg(error.message);
-    rows = (data ?? []) as any[];
   }
-  if (rows.length === 0) return emptyResultMsg();
+  if (rows.length === 0) return { status: "empty" };
 
   // Preserve exact row-level price and other scope constraints when selecting
   // candidates, but allow an incomplete description to be checked against its
   // own EAN before deciding whether that identity is displayable.
   rows = rows.filter(row => isRetailUsablePriceRecord(row)
     && matchesRetailScope(row, { ...args, descricao: undefined }));
-  if (!rows.length) return emptyResultMsg();
-  const evidence = await retailProductEvidence(rows);
-  if (evidence.error) return evidence.error;
+  if (!rows.length) return { status: "empty" };
+  const evidence = await retailProductEvidence(rows, args);
+  if (evidence.error) return { status: evidence.status!, reason: evidence.error };
   rows = evidence.rows.filter(row => (!args.tipo || matchesRetailWineType(row.TIPO, args.tipo)));
 
   if (args.descricao) {
     rows = rows.filter((row: any) =>
       matchesRetailProductDescription(row["DESCRICAO COMPLETA"], args.descricao)
     );
-    if (rows.length === 0) return emptyResultMsg();
+    if (rows.length === 0) return { status: "empty" };
   }
 
   rows = rows.filter((row: any) => isRetailUsablePriceRecord(row) && matchesRetailScope(row, args));
-  if (rows.length === 0) return emptyResultMsg();
+  if (rows.length === 0) return { status: "empty" };
 
   if (args.codigo_barra) {
     const requestedEan = String(args.codigo_barra);
     const matchingEans = new Set(rows.map(row => String(row["CODIGO BARRA"] ?? "").replace(/\D/g, "")));
     if (!matchingEans.has(requestedEan)) {
-      return toolFailureMsg("O EAN informado não foi encontrado exatamente na base.");
+      return { status: "quality_refusal", reason: toolFailureMsg("O EAN informado não foi encontrado exatamente na base.") };
     }
     if (matchingEans.size > 1) {
-      return toolFailureMsg("O EAN informado corresponde a mais de um SKU; a evidência é ambígua.");
+      return { status: "quality_refusal", reason: toolFailureMsg("O EAN informado corresponde a mais de um SKU; a evidência é ambígua.") };
     }
     rows = rows.filter(row => String(row["CODIGO BARRA"] ?? "").replace(/\D/g, "") === requestedEan);
   }
@@ -6901,13 +6916,19 @@ async function queryRetailProducts(args: any): Promise<string> {
       if (args.preco_max != null && p > Number(args.preco_max)) return false;
       return true;
     });
-    if (rows.length === 0) return emptyResultMsg();
+    if (rows.length === 0) return { status: "empty" };
   }
 
   // Product/SKU lookups are EAN-level results. Consolidate duplicate EAN rows
   // before sorting so one SKU is not repeated and its average is accurate.
   rows = aggregateRetailRowsByEan(rows) as any[];
-  if (rows.length === 0) return emptyResultMsg();
+  if (rows.length === 0) return { status: "empty" };
+  return { status: "data", rows };
+}
+
+function formatRetailProducts(rows: Array<Record<string, unknown>>, args: any): string {
+  const orderBy = args.order_by ?? "value_desc";
+  const limit = Math.min(Math.max(Number(args.limit ?? args.top_n) || 20, 1), 50);
 
   // ── Ordenação por preço ou relevância de vendas (JS-side) ─────────────────
   rows = sortRetailProductRows(rows, orderBy) as any[];
@@ -6918,6 +6939,8 @@ async function queryRetailProducts(args: any): Promise<string> {
     const priceTxt = Number.isFinite(price) ? price.toFixed(2).replace(".", ",") : "N/A";
     const details = [
       `R$ ${priceTxt}`,
+      r["TAM. EMBALAGEM"] ? `embalagem: ${r["TAM. EMBALAGEM"]} ml` : null,
+      r.TIPO,
       r["FINO / MESA"],
       r["SEG PRECO RETAIL"] ? prettifySegmento(r["SEG PRECO RETAIL"]) : null,
       r["PAIS DE ORIGEM"],
@@ -7002,12 +7025,19 @@ async function queryRetailBrandPriceStats(args: any): Promise<string> {
 }
 
 async function queryRetailProductPriceStats(args: any): Promise<string> {
+  return queryIndependentRetailSources(args, queryRetailProductPriceSource, emptyResultMsg(),
+    rows => formatRetailProductPrices(rows, args));
+}
+
+async function queryRetailProductPriceSource(args: any): Promise<RetailSourceResult> {
   const PAGE = 1000;
   const allRows: any[] = [];
   let offset = 0;
-  while (true) {
+  while (offset < 50_000) {
+    args._retailSignal.throwIfAborted();
     let q = supabaseAdmin.from("market_brasil_retail" as any)
-      .select(`${RETAIL_SCOPE_COLUMNS},"CODIGO BARRA"`)
+      .select(`${RETAIL_SCOPE_COLUMNS},"CODIGO BARRA","FONTE","FATURAMENTO TOTAL"`)
+      .eq('"FONTE"', args._retailSource).abortSignal(args._retailSignal)
       .ilike('"DESCRICAO COMPLETA"', `%${String(args.descricao).trim()}%`)
       .order("id", { ascending: true })
       .range(offset, offset + PAGE - 1);
@@ -7019,12 +7049,13 @@ async function queryRetailProductPriceStats(args: any): Promise<string> {
     if (args.fino_mesa)    q = (q as any).ilike('"FINO / MESA"', `%${args.fino_mesa}%`);
     if (args.tam_garrafa)  q = (q as any).eq('"TAM. EMBALAGEM"', String(args.tam_garrafa));
     const { data: page, error } = await q;
-    if (error) return toolFailureMsg(error.message);
+    if (error) return { status: "technical_failure" };
     if (!page || (page as any[]).length === 0) break;
     allRows.push(...(page as any[]));
     if ((page as any[]).length < PAGE) break;
     offset += PAGE;
   }
+  if (offset >= 50_000) return { status: "quality_refusal", reason: toolFailureMsg("A seleção de produtos excedeu o limite seguro.") };
 
   let matchedRows = allRows.filter(row =>
     matchesRetailProductDescription(row["DESCRICAO COMPLETA"], args.descricao)
@@ -7034,8 +7065,8 @@ async function queryRetailProductPriceStats(args: any): Promise<string> {
   // One EAN can span several snapshot rows, while only one row carries the
   // complete description. Expand exact EAN matches before averaging.
   if (matchedRows.length > 0) {
-    const evidence = await retailProductEvidence(matchedRows);
-    if (evidence.error) return evidence.error;
+    const evidence = await retailProductEvidence(matchedRows, args);
+    if (evidence.error) return { status: evidence.status!, reason: evidence.error };
     // Apply price/scope constraints to source observations before averaging,
     // exactly as the product-ranking path does.
     matchedRows = aggregateRetailRowsByEan(evidence.rows.filter(row =>
@@ -7044,15 +7075,15 @@ async function queryRetailProductPriceStats(args: any): Promise<string> {
     ));
   }
 
-  const averages = calculateRetailProductAverages(
-    matchedRows.filter(row => matchesRetailScope(row, args)),
-    args.preco_min != null ? Number(args.preco_min) : undefined,
-    args.preco_max != null ? Number(args.preco_max) : undefined,
-  );
-  if (averages.length === 0) return emptyResultMsg();
+  if (matchedRows.length === 0) return { status: "empty" };
+  return { status: "data", rows: matchedRows };
+}
+
+function formatRetailProductPrices(rows: Array<Record<string, unknown>>, args: any): string {
   const topN = Math.min(Math.max(Number(args.top_n) || 15, 1), 50);
-  const lines = averages.slice(0, topN).map((row, index) =>
-    `${index + 1}. ${row.produto} — preço médio R$ ${row.precoMedio.toFixed(2)}`
+  const order = args.order_by ?? (args.rank_by === "volume" ? "volume_desc" : "value_desc");
+  const lines = sortRetailProductRows(rows, order).slice(0, topN).map((row, index) =>
+    `${index + 1}. ${row["DESCRICAO COMPLETA"]} — preço médio R$ ${retailNum(row["PRECO RETAIL"]).toFixed(2)} · EAN ${row["CODIGO BARRA"]} · embalagem: ${row["TAM. EMBALAGEM"] ?? "não informada"} ml · ${row.TIPO ?? ""}`
   );
   return `**Preço médio retail do vinho/produto:**\n${lines.join("\n")}`;
 }
@@ -9959,6 +9990,25 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       return;
     }
 
+    // Replays must be served before the credit gate, including a last-credit turn.
+    const retailTurnId = filtros.direcao === "retail"
+      ? typeof turn_id === "string" && /^[0-9a-f-]{36}$/i.test(turn_id)
+        ? turn_id : req.header("x-market-ai-turn-id")
+      : undefined;
+    const retailPlanHash = typeof plan_hash === "string" ? plan_hash : req.header("x-market-ai-plan-hash");
+    if (filtros.direcao === "retail" && session_id && retailTurnId && /^[0-9a-f-]{36}$/i.test(retailTurnId)
+      && retailPlanHash && /^[a-f0-9]{64}$/i.test(retailPlanHash)) {
+      const committed = await findCommittedMarketAiTurn({
+        userId, sessionId: session_id, turnId: retailTurnId, planHash: retailPlanHash,
+      });
+      if (committed) {
+        res.json({ answer: committed.answer, suggestions: extractSuggestions(committed.answer),
+          session_id, credits_remaining: committed.credits_remaining, credits_total: committed.credits_total,
+          turn_id: committed.turn_id, plan_hash: committed.plan_hash, replayed: true });
+        return;
+      }
+    }
+
     // Modos sem a etapa estruturada de intenção continuam exigindo saldo antes
     // de qualquer geração/resposta paga.
     if (
@@ -10264,6 +10314,14 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       let retailToolArgs: Array<Record<string, unknown>> = [];
       let retailPlan: MarketAiExecutionPlan | null = null;
       let retailDynamicPlanInvalid = false;
+      const retailSourceAttempts: Array<RetailSourceAttempt & { block: number }> = [];
+      const withRetailSources = async (args: Record<string, any>, block: number,
+        execute: (args: any) => Promise<string>) => {
+        const attempts: RetailSourceAttempt[] = [];
+        const result = await execute({ ...args, _retailSourceAttempts: attempts });
+        retailSourceAttempts.push(...attempts.map(attempt => ({ ...attempt, block })));
+        return result;
+      };
 
       if (marginQuestion) {
         aiAnswer = retailMarginUnavailableMsg();
@@ -10274,7 +10332,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           tableName: "market_brasil_retail", mode: "retail", question, filtros,
           execution: { analysis_type: "ranking", required_blocks: ["1:query_retail_stats"], tool_args: retailToolArgs },
         });
-        const directResult = await queryRetailStats(retailToolArgs[0]);
+        const directResult = await withRetailSources(retailToolArgs[0], 1, queryRetailStats);
         usedTools = true;
         toolReturnedData = isToolDataResult(directResult);
         groundedToolResults.push(directResult);
@@ -10295,6 +10353,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             descricao: product.descricao,
             tipo: product.tipo,
             tam_garrafa: product.tam_garrafa,
+          }).map(call => {
+            const finalized = finalizeRetailToolCall("get_retail_stats", call, question, previousRetailPlan);
+            return { ...finalized.args, tool: call.tool };
           });
         retailPlan = createMarketAiExecutionPlan({
           tableName: "market_brasil_retail", mode: "retail", question, filtros,
@@ -10308,9 +10369,8 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           const immutableArgs = { ...call };
           const tool = String(immutableArgs.tool);
           delete immutableArgs.tool;
-          const result = tool === "query_retail_brand_price_stats"
-            ? await queryRetailBrandPriceStats(immutableArgs)
-            : await queryRetailProductPriceStats(immutableArgs);
+          const result = await withRetailSources(immutableArgs, index + 1,
+            tool === "query_retail_brand_price_stats" ? queryRetailBrandPriceStats : queryRetailProductPriceStats);
           const product = namedProductQueries[index];
           return `## ${product.label}\n${result}`;
         }));
@@ -10388,14 +10448,15 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         usedTools = true;
         const toolResults = await Promise.all(
            proposedCalls.map(async call => {
-             const result = await dispatchTool(
+             const result = await withRetailSources(structuredClone(call.args),
+               proposedCalls.indexOf(call) + 1, args => dispatchTool(
                call.name,
-               structuredClone(call.args),
+               args,
                "market_brasil_retail",
                filtros,
                question,
                true,
-             );
+             ));
             if (isToolDataResult(result)) toolReturnedData = true;
              return { role: "tool" as const, tool_call_id: call.id, content: result };
           })
@@ -10439,6 +10500,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       mode: "retail",
       question,
       filtros,
+      turnId: retailTurnId && /^[0-9a-f-]{36}$/i.test(retailTurnId) ? retailTurnId : undefined,
       answer: aiAnswer,
       usedTools,
       toolReturnedData,
@@ -10464,8 +10526,12 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
          execution: { required_blocks: [], tool_args: [] },
        }),
     });
+    if (retailSourceAttempts.length) {
+      retailTurn.receipt.evidence.retail_source_attempts = retailSourceAttempts.sort((a, b) =>
+        a.block - b.block || a.label.localeCompare(b.label));
+    }
     if (retailTurn.receipt.charged) {
-      const { ok: creditConsumed, credits_remaining, credits_total } = await consumeIaCredit(
+      const { ok: creditConsumed, credits_remaining, credits_total, replayed_answer } = await consumeIaCredit(
         userId,
         finalSessionId,
         question,
@@ -10478,7 +10544,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         res.status(402).json({ error: "Sem créditos IA", credits_remaining: 0 });
         return;
       }
-        res.json({ answer: aiAnswer, suggestions: extractSuggestions(aiAnswer), session_id: finalSessionId, credits_remaining, credits_total, turn_id: retailTurn.receipt.turn_id });
+        const deliveredAnswer = replayed_answer ?? aiAnswer;
+        res.json({ answer: deliveredAnswer, suggestions: extractSuggestions(deliveredAnswer), session_id: finalSessionId,
+          credits_remaining, credits_total, turn_id: retailTurn.receipt.turn_id, plan_hash: retailTurn.plan.plan_hash });
       } else {
         await saveMessages(finalSessionId, question, aiAnswer);
         const emptyScope = retailPlan && !retailDynamicPlanInvalid && groundedToolResults.length > 0

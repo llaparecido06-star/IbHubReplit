@@ -1,5 +1,11 @@
 # Retail — diagnóstico de identidade dos produtos
 
+> Atualização de 21/10/2026: este diagnóstico descreve a recusa original. O
+> [contrato atual de consultas de produtos](retail-product-query-contract.md)
+> isola a validação por fonte e preserva os conjuntos disponíveis. Por decisão
+> explícita do responsável, a apresentação usa ranking único por faturamento ou
+> volume, mantendo registros separados e sem somar métricas entre fontes.
+
 ## Escopo e evidências
 
 Diagnóstico do código de consulta/consolidação e reprodução com fixtures
