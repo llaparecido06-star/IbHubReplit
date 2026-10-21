@@ -15,5 +15,7 @@ export interface CorporateBeneficiarySeat {
   seat_number: number;
   /** @nullable */
   assigned_user_id: string | null;
+  /** @nullable */
+  assigned_email?: string | null;
   invitation: CorporateSeatInvitation | null;
 }

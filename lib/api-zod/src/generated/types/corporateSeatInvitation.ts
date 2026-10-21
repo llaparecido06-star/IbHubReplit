@@ -14,4 +14,6 @@ export interface CorporateSeatInvitation {
   /** @minimum 1 */
   version: number;
   expires_at: Date;
+  /** @nullable */
+  replaces_user_id?: string | null;
 }

@@ -2,7 +2,7 @@ import { getCachedSession } from "@/lib/supabase";
 import { uuidv4 } from "@/services/individualGuestTypes";
 import type {
   CorporateBeneficiaryRoster, CorporateCatalogPlan, CorporateContractSummary, CorporateContractSummaryPage,
-  CorporateInvitationCommand, CorporateInvitationMutation, CorporateReceivedInvitation,
+  CorporateInvitationCommand, CorporateInvitationMutation, CorporateCreditMovementList, CorporateBeneficiaryRemoval, CorporateReceivedInvitation,
 } from "@workspace/api-client-react";
 
 export { uuidv4 as corporateRequestId };
@@ -93,7 +93,7 @@ export type ReceivedInvitation = CorporateReceivedInvitation;
 export const fetchCorporateBeneficiaries = (id: string, signal?: AbortSignal) =>
   corporateCall<BeneficiaryRoster>(`/contracts/${encodeURIComponent(id)}/beneficiaries`, { signal });
 export const manageCorporateInvitationCall = (
-  id: string, action: "invite" | "resend" | "cancel", body: CorporateInvitationCommand, key: string,
+  id: string, action: "invite" | "resend" | "cancel" | "replace", body: CorporateInvitationCommand, key: string,
 ) => corporateCall<InvitationResult>(`/contracts/${encodeURIComponent(id)}/invitations/${action}`, { body, key });
 export const fetchMyCorporateInvitations = (signal?: AbortSignal) =>
   corporateCall<ReceivedInvitation[]>("/corporate-invitations", { signal, base: API_ROOT });
@@ -107,3 +107,10 @@ export const activateCorporateContract = (id: string, expectedVersion: number, k
 export type { CorporateMembership as CorporateAccessMembership } from "@/services/corporateAccessStore";
 export const fetchMyCorporateAccess = (signal?: AbortSignal) =>
   corporateCall<{ membership: import("@/services/corporateAccessStore").CorporateMembership | null }>("/corporate-access", { signal, base: API_ROOT });
+
+export type CreditMovementList = CorporateCreditMovementList;
+export type BeneficiaryRemoval = CorporateBeneficiaryRemoval;
+export const removeCorporateBeneficiaryCall = (id: string, seat: number, expectedVersion: number, key: string) =>
+  corporateCall<BeneficiaryRemoval>(`/contracts/${encodeURIComponent(id)}/beneficiaries/${seat}/remove`, { body: { expected_version: expectedVersion }, key });
+export const fetchCorporateCreditMovements = (id: string, signal?: AbortSignal) =>
+  corporateCall<CreditMovementList>(`/contracts/${encodeURIComponent(id)}/credit-movements`, { signal });

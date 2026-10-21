@@ -73,7 +73,7 @@ paths:
       security: [{ bearerAuth: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
-        - { name: action, in: path, required: true, schema: { type: string, enum: [invite, resend, cancel] } }
+        - { name: action, in: path, required: true, schema: { type: string, enum: [invite, replace, resend, cancel] } }
         - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
       requestBody:
         required: true
@@ -90,6 +90,44 @@ paths:
         "403": { description: Requires admin.crm_companies and finance.manage }
         "409": { description: "Seat, membership, version or idempotency conflict" }
         "503": { description: Uncertain result; retry identical key and payload }
+  /admin/corporate-foundation/contracts/{id}/beneficiaries/{seat}/remove:
+    post:
+      operationId: removeCorporateBeneficiary
+      summary: Remove active beneficiary and conserve corporate balances
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: seat, in: path, required: true, schema: { type: integer, minimum: 1, maximum: 1000 } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CorporateActivationCommand" }
+      responses:
+        "200":
+          description: Removed; last beneficiary balance reserved in the license
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CorporateBeneficiaryRemoval" }
+        "403": { description: Requires admin.crm_companies and finance.manage }
+        "409": { description: "Contract, seat, version or idempotency conflict" }
+        "503": { description: Uncertain result; retry identical request }
+  /admin/corporate-foundation/contracts/{id}/credit-movements:
+    get:
+      operationId: getCorporateCreditMovements
+      summary: Authorized latest 200 corporate balance movements
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Private administrative balance history, no-store
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CorporateCreditMovementList" }
+        "403": { description: Requires admin.crm_companies and finance.read }
+        "503": { description: "Unavailable, never substitute empty history" }
   /corporate-invitations:
     get:
       operationId: listMyCorporateInvitations
@@ -458,6 +496,37 @@ components:
           oneOf:
             - { $ref: "#/components/schemas/CorporateMembership" }
             - { type: "null" }
+    CorporateBeneficiaryRemoval:
+      type: object
+      required: [id, version, state, replayed, seat_number]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer, minimum: 1 }
+        state: { type: string, enum: [active] }
+        replayed: { type: boolean }
+        seat_number: { type: integer, minimum: 1, maximum: 1000 }
+    CorporateCreditMovement:
+      type: object
+      required: [id, request_id, actor_id, seat_number, credit_kind, delta, balance_before, balance_after, reason, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        request_id: { type: string, format: uuid }
+        actor_id: { type: string, format: uuid }
+        seat_number: { type: integer }
+        credit_kind: { type: string, enum: [ai, reveal] }
+        delta: { type: integer }
+        balance_before: { type: integer, minimum: 0 }
+        balance_after: { type: integer, minimum: 0 }
+        reason: { type: string, enum: [removal, redistribution, replacement] }
+        created_at: { type: string, format: date-time }
+    CorporateCreditMovementList:
+      type: object
+      required: [movements, has_more]
+      properties:
+        movements:
+          type: array
+          items: { $ref: "#/components/schemas/CorporateCreditMovement" }
+        has_more: { type: boolean }
     CorporateInvitationAcceptance:
       type: object
       additionalProperties: false
@@ -491,12 +560,14 @@ components:
         state: { type: string, enum: [pending, accepted] }
         version: { type: integer, minimum: 1 }
         expires_at: { type: string, format: date-time }
+        replaces_user_id: { type: [string, "null"], format: uuid }
     CorporateBeneficiarySeat:
       type: object
       required: [seat_number, assigned_user_id, invitation]
       properties:
         seat_number: { type: integer, minimum: 1, maximum: 1000 }
         assigned_user_id: { type: [string, "null"], format: uuid }
+        assigned_email: { type: [string, "null"], format: email }
         invitation:
           oneOf:
             - { $ref: "#/components/schemas/CorporateSeatInvitation" }

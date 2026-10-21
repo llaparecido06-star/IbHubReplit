@@ -67,6 +67,63 @@ export interface CorporateAccessState {
   membership: CorporateMembership | null;
 }
 
+export type CorporateBeneficiaryRemovalState =
+  (typeof CorporateBeneficiaryRemovalState)[keyof typeof CorporateBeneficiaryRemovalState];
+
+export const CorporateBeneficiaryRemovalState = {
+  active: "active",
+} as const;
+
+export interface CorporateBeneficiaryRemoval {
+  id: string;
+  /** @minimum 1 */
+  version: number;
+  state: CorporateBeneficiaryRemovalState;
+  replayed: boolean;
+  /**
+   * @minimum 1
+   * @maximum 1000
+   */
+  seat_number: number;
+}
+
+export type CorporateCreditMovementCreditKind =
+  (typeof CorporateCreditMovementCreditKind)[keyof typeof CorporateCreditMovementCreditKind];
+
+export const CorporateCreditMovementCreditKind = {
+  ai: "ai",
+  reveal: "reveal",
+} as const;
+
+export type CorporateCreditMovementReason =
+  (typeof CorporateCreditMovementReason)[keyof typeof CorporateCreditMovementReason];
+
+export const CorporateCreditMovementReason = {
+  removal: "removal",
+  redistribution: "redistribution",
+  replacement: "replacement",
+} as const;
+
+export interface CorporateCreditMovement {
+  id: string;
+  request_id: string;
+  actor_id: string;
+  seat_number: number;
+  credit_kind: CorporateCreditMovementCreditKind;
+  delta: number;
+  /** @minimum 0 */
+  balance_before: number;
+  /** @minimum 0 */
+  balance_after: number;
+  reason: CorporateCreditMovementReason;
+  created_at: string;
+}
+
+export interface CorporateCreditMovementList {
+  movements: CorporateCreditMovement[];
+  has_more: boolean;
+}
+
 export interface CorporateInvitationAcceptance {
   /**
    * @minimum 1
@@ -123,6 +180,8 @@ export interface CorporateSeatInvitation {
   /** @minimum 1 */
   version: number;
   expires_at: string;
+  /** @nullable */
+  replaces_user_id?: string | null;
 }
 
 export interface CorporateBeneficiarySeat {
@@ -133,6 +192,8 @@ export interface CorporateBeneficiarySeat {
   seat_number: number;
   /** @nullable */
   assigned_user_id: string | null;
+  /** @nullable */
+  assigned_email?: string | null;
   invitation: CorporateSeatInvitation | null;
 }
 

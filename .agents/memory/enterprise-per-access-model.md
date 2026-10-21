@@ -9,7 +9,7 @@ O usuário definiu três modalidades para a proposta:
 - A nova modalidade pode ser chamada Corporativo para não confundir com nomes de planos. Será personalizada em CRM específico: um dos quatro planos pagos, quantidade de usuários, desconto percentual sobre o total, responsável financeiro e condições por empresa. Não restringir mais a oferta apenas a Basic/Exclusive.
 - Cada contrato Corporativo terá um único tipo de plano ativo, preservando cotas por licença e acessos de Mercado/Apresentações daquele plano. Preço, mínimo, desconto, vigência e aumentos/reduções durante o ciclo são negociados e registrados internamente, sem pró-rata automático presumido.
 - Créditos Corporativos são individuais por beneficiário. Na substituição, o novo recebe o saldo corporativo disponível do anterior; sem substituto cadastrado, o saldo é dividido entre os usuários ativos. Não incluir extras pessoais nessa transferência nem criar créditos.
-- Na renovação, a cota de licença ainda vaga fica reservada na licença para o próximo beneficiário, não dividida entre os ativos. Se alguém entrar depois de o saldo da vaga já ter sido redistribuído, redividir os saldos corporativos ainda disponíveis entre os ativos, incluindo o novo, sem recuperar consumo ou criar créditos. Destino sem ativos e sobras inteiras ainda precisam de regra.
+- Na renovação, a cota de licença ainda vaga fica reservada na licença para o próximo beneficiário, não dividida entre os ativos. Se alguém entrar depois de o saldo da vaga já ter sido redistribuído, redividir os saldos corporativos ainda disponíveis entre os ativos, incluindo o novo, sem recuperar consumo ou criar créditos.
 - Não haverá planos mistos ou múltiplos vínculos Corporativos por usuário. Assinatura individual pode coexistir: carteira da empresa e carteira individual são separadas, não uma soma indistinta.
 - Os convites do benefício individual devem incluir avisos por e-mail e push, além de aparecerem na conta.
 
@@ -48,3 +48,17 @@ fim do contrato e nunca acumule cotas de meses em que a carteira não foi consul
 sendo a cota mensal; consultas tardias e novos beneficiários não podem gerar extras.
 **How to apply:** Sincronizar ciclos sob o mesmo lock de autorização/débito,
 incluindo licenças vagas, sem alterar carteiras ou extras pessoais.
+
+**Troca e retirada de beneficiários:** o usuário confirmou que o anterior só
+perde acesso quando o novo aceita o convite. Retirada do último beneficiário
+reserva o saldo na licença. Retirada com outros ativos divide somente o saldo
+retirado, adicionando-o aos demais; entrada posterior no mesmo ciclo redivide
+o pool atual, sem incluir cotas de outras licenças vagas. Sobras inteiras seguem
+ordem crescente do número da licença, sem aumentar o total.
+**Why:** A confirmação explícita preserva a continuidade até o aceite e impede
+perder saldo quando não há ninguém para recebê-lo. Ordem estável evita créditos
+fracionados ou diferenças entre tentativas.
+**How to apply:** Tratar cancelamento/expiração do convite como preservação do
+beneficiário atual. Validar a mesma licença e seu ciclo sob o lock de consumo.
+Saldo transferido não implica herdar revelações pagas por outra pessoa: preserve
+o histórico, mas mantenha a autorização de revelação vinculada ao beneficiário.

@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { getCachedSession } from "@/lib/supabase";
+import { getCorporateSnapshot, subscribeCorporate } from "@/services/corporateAccessStore";
 
 export type WalletKind = "company" | "individual_guest" | "corporate";
 
@@ -121,6 +122,14 @@ export function useCompanyWallets(userId: string | undefined | null) {
       setLoading(false);
     }
   }, [userId]);
+
+  // Corporate store changes (accept/removal) refresh wallets; only when the stable snapshot actually changes.
+  useEffect(() => {
+    if (!userId) return;
+    const sig = () => { const c = getCorporateSnapshot(); const m = c.membership; return `${c.userId}|${c.unavailable}|${m ? `${m.contract_id}:${m.seat_number}:${m.ai.id}:${m.ai.credits_remaining}:${m.reveal.id}:${m.reveal.credits_remaining}:${m.expires_at}` : "none"}`; };
+    let last = sig();
+    return subscribeCorporate(() => { const n = sig(); if (n !== last) { last = n; void fetchOptions(); } });
+  }, [userId, fetchOptions]);
 
   useEffect(() => {
     fetchOptions();

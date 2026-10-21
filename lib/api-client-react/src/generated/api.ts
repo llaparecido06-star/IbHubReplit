@@ -23,9 +23,11 @@ import type {
   CorporateAccessState,
   CorporateActivationCommand,
   CorporateActivationResult,
+  CorporateBeneficiaryRemoval,
   CorporateBeneficiaryRoster,
   CorporateCatalogPlan,
   CorporateContractSummaryPage,
+  CorporateCreditMovementList,
   CorporateInvitationAcceptance,
   CorporateInvitationCommand,
   CorporateInvitationMutation,
@@ -316,14 +318,14 @@ export function useGetCorporateBeneficiaries<
  */
 export const getManageCorporateInvitationUrl = (
   id: string,
-  action: "invite" | "resend" | "cancel",
+  action: "invite" | "replace" | "resend" | "cancel",
 ) => {
   return `/api/admin/corporate-foundation/contracts/${id}/invitations/${action}`;
 };
 
 export const manageCorporateInvitation = async (
   id: string,
-  action: "invite" | "resend" | "cancel",
+  action: "invite" | "replace" | "resend" | "cancel",
   corporateInvitationCommand: CorporateInvitationCommand,
   options?: RequestInit,
 ): Promise<CorporateInvitationMutation> => {
@@ -347,7 +349,7 @@ export const getManageCorporateInvitationMutationOptions = <
     TError,
     {
       id: string;
-      action: "invite" | "resend" | "cancel";
+      action: "invite" | "replace" | "resend" | "cancel";
       data: BodyType<CorporateInvitationCommand>;
     },
     TContext
@@ -358,7 +360,7 @@ export const getManageCorporateInvitationMutationOptions = <
   TError,
   {
     id: string;
-    action: "invite" | "resend" | "cancel";
+    action: "invite" | "replace" | "resend" | "cancel";
     data: BodyType<CorporateInvitationCommand>;
   },
   TContext
@@ -376,7 +378,7 @@ export const getManageCorporateInvitationMutationOptions = <
     Awaited<ReturnType<typeof manageCorporateInvitation>>,
     {
       id: string;
-      action: "invite" | "resend" | "cancel";
+      action: "invite" | "replace" | "resend" | "cancel";
       data: BodyType<CorporateInvitationCommand>;
     }
   > = (props) => {
@@ -407,7 +409,7 @@ export const useManageCorporateInvitation = <
     TError,
     {
       id: string;
-      action: "invite" | "resend" | "cancel";
+      action: "invite" | "replace" | "resend" | "cancel";
       data: BodyType<CorporateInvitationCommand>;
     },
     TContext
@@ -418,13 +420,199 @@ export const useManageCorporateInvitation = <
   TError,
   {
     id: string;
-    action: "invite" | "resend" | "cancel";
+    action: "invite" | "replace" | "resend" | "cancel";
     data: BodyType<CorporateInvitationCommand>;
   },
   TContext
 > => {
   return useMutation(getManageCorporateInvitationMutationOptions(options));
 };
+
+/**
+ * @summary Remove active beneficiary and conserve corporate balances
+ */
+export const getRemoveCorporateBeneficiaryUrl = (id: string, seat: number) => {
+  return `/api/admin/corporate-foundation/contracts/${id}/beneficiaries/${seat}/remove`;
+};
+
+export const removeCorporateBeneficiary = async (
+  id: string,
+  seat: number,
+  corporateActivationCommand: CorporateActivationCommand,
+  options?: RequestInit,
+): Promise<CorporateBeneficiaryRemoval> => {
+  return customFetch<CorporateBeneficiaryRemoval>(
+    getRemoveCorporateBeneficiaryUrl(id, seat),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(corporateActivationCommand),
+    },
+  );
+};
+
+export const getRemoveCorporateBeneficiaryMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof removeCorporateBeneficiary>>,
+    TError,
+    { id: string; seat: number; data: BodyType<CorporateActivationCommand> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof removeCorporateBeneficiary>>,
+  TError,
+  { id: string; seat: number; data: BodyType<CorporateActivationCommand> },
+  TContext
+> => {
+  const mutationKey = ["removeCorporateBeneficiary"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof removeCorporateBeneficiary>>,
+    { id: string; seat: number; data: BodyType<CorporateActivationCommand> }
+  > = (props) => {
+    const { id, seat, data } = props ?? {};
+
+    return removeCorporateBeneficiary(id, seat, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RemoveCorporateBeneficiaryMutationResult = NonNullable<
+  Awaited<ReturnType<typeof removeCorporateBeneficiary>>
+>;
+export type RemoveCorporateBeneficiaryMutationBody =
+  BodyType<CorporateActivationCommand>;
+export type RemoveCorporateBeneficiaryMutationError = ErrorType<void>;
+
+/**
+ * @summary Remove active beneficiary and conserve corporate balances
+ */
+export const useRemoveCorporateBeneficiary = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof removeCorporateBeneficiary>>,
+    TError,
+    { id: string; seat: number; data: BodyType<CorporateActivationCommand> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof removeCorporateBeneficiary>>,
+  TError,
+  { id: string; seat: number; data: BodyType<CorporateActivationCommand> },
+  TContext
+> => {
+  return useMutation(getRemoveCorporateBeneficiaryMutationOptions(options));
+};
+
+/**
+ * @summary Authorized latest 200 corporate balance movements
+ */
+export const getGetCorporateCreditMovementsUrl = (id: string) => {
+  return `/api/admin/corporate-foundation/contracts/${id}/credit-movements`;
+};
+
+export const getCorporateCreditMovements = async (
+  id: string,
+  options?: RequestInit,
+): Promise<CorporateCreditMovementList> => {
+  return customFetch<CorporateCreditMovementList>(
+    getGetCorporateCreditMovementsUrl(id),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetCorporateCreditMovementsQueryKey = (id: string) => {
+  return [
+    `/api/admin/corporate-foundation/contracts/${id}/credit-movements`,
+  ] as const;
+};
+
+export const getGetCorporateCreditMovementsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getCorporateCreditMovements>>,
+  TError = ErrorType<void>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getCorporateCreditMovements>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetCorporateCreditMovementsQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getCorporateCreditMovements>>
+  > = ({ signal }) =>
+    getCorporateCreditMovements(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getCorporateCreditMovements>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetCorporateCreditMovementsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getCorporateCreditMovements>>
+>;
+export type GetCorporateCreditMovementsQueryError = ErrorType<void>;
+
+/**
+ * @summary Authorized latest 200 corporate balance movements
+ */
+
+export function useGetCorporateCreditMovements<
+  TData = Awaited<ReturnType<typeof getCorporateCreditMovements>>,
+  TError = ErrorType<void>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getCorporateCreditMovements>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetCorporateCreditMovementsQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * @summary Invitations matching the authenticated user's verified current email

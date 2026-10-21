@@ -107,6 +107,7 @@ export const GetCorporateBeneficiariesResponse = zod.object({
           .min(1)
           .max(getCorporateBeneficiariesResponseSeatsItemSeatNumberMax),
         assigned_user_id: zod.string().uuid().nullable(),
+        assigned_email: zod.string().email().nullish(),
         invitation: zod.union([
           zod.object({
             id: zod.string().uuid(),
@@ -114,6 +115,7 @@ export const GetCorporateBeneficiariesResponse = zod.object({
             state: zod.enum(["pending", "accepted"]),
             version: zod.number().min(1),
             expires_at: zod.coerce.date(),
+            replaces_user_id: zod.string().uuid().nullish(),
           }),
           zod.null(),
         ]),
@@ -127,7 +129,7 @@ export const GetCorporateBeneficiariesResponse = zod.object({
  */
 export const ManageCorporateInvitationParams = zod.object({
   id: zod.coerce.string().uuid(),
-  action: zod.enum(["invite", "resend", "cancel"]),
+  action: zod.enum(["invite", "replace", "resend", "cancel"]),
 });
 
 export const ManageCorporateInvitationHeader = zod.object({
@@ -164,6 +166,75 @@ export const ManageCorporateInvitationResponse = zod.object({
   state: zod.enum(["draft", "active"]),
   replayed: zod.boolean(),
   invitation_id: zod.string().uuid(),
+});
+
+/**
+ * @summary Remove active beneficiary and conserve corporate balances
+ */
+export const removeCorporateBeneficiaryPathSeatMax = 1000;
+
+export const RemoveCorporateBeneficiaryParams = zod.object({
+  id: zod.coerce.string().uuid(),
+  seat: zod.coerce.number().min(1).max(removeCorporateBeneficiaryPathSeatMax),
+});
+
+export const RemoveCorporateBeneficiaryHeader = zod.object({
+  "Idempotency-Key": zod.string().uuid(),
+});
+
+export const removeCorporateBeneficiaryBodyExpectedVersionMax = 1999999999;
+
+export const RemoveCorporateBeneficiaryBody = zod.object({
+  expected_version: zod
+    .number()
+    .min(1)
+    .max(removeCorporateBeneficiaryBodyExpectedVersionMax),
+});
+
+export const removeCorporateBeneficiaryResponseSeatNumberMax = 1000;
+
+export const RemoveCorporateBeneficiaryResponse = zod.object({
+  id: zod.string().uuid(),
+  version: zod.number().min(1),
+  state: zod.enum(["active"]),
+  replayed: zod.boolean(),
+  seat_number: zod
+    .number()
+    .min(1)
+    .max(removeCorporateBeneficiaryResponseSeatNumberMax),
+});
+
+/**
+ * @summary Authorized latest 200 corporate balance movements
+ */
+export const GetCorporateCreditMovementsParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const getCorporateCreditMovementsResponseMovementsItemBalanceBeforeMin = 0;
+
+export const getCorporateCreditMovementsResponseMovementsItemBalanceAfterMin = 0;
+
+export const GetCorporateCreditMovementsResponse = zod.object({
+  movements: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      request_id: zod.string().uuid(),
+      actor_id: zod.string().uuid(),
+      seat_number: zod.number(),
+      credit_kind: zod.enum(["ai", "reveal"]),
+      delta: zod.number(),
+      balance_before: zod
+        .number()
+        .min(getCorporateCreditMovementsResponseMovementsItemBalanceBeforeMin),
+      balance_after: zod
+        .number()
+        .min(getCorporateCreditMovementsResponseMovementsItemBalanceAfterMin),
+      reason: zod.enum(["removal", "redistribution", "replacement"]),
+      created_at: zod.coerce.date(),
+    }),
+  ),
+  has_more: zod.boolean(),
 });
 
 /**

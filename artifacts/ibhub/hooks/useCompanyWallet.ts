@@ -6,6 +6,7 @@ import { useAuth } from '@/context/AuthContext';
 import { API_URL, guardedFetch } from '@/services/api/_shared';
 import { setRevealWallet, type RevealWalletMode } from '@/services/individualGuestTypes';
 import { DeviceEventEmitter } from 'react-native';
+import { getCorporateSnapshot, subscribeCorporate } from '@/services/corporateAccessStore';
 
 export type WalletKind = 'company' | 'individual_guest' | 'corporate';
 
@@ -257,6 +258,9 @@ export function useCompanyWallet() {
   }, [getStorageKey, user?.id, persistChoice, loadOptions, finishPendingSelection]);
 
   useEffect(() => {
+    const sig = () => { const c = getCorporateSnapshot(); const m = c.membership; return `${c.userId}|${c.unavailable}|${m ? `${m.contract_id}:${m.seat_number}:${m.ai.id}:${m.ai.credits_remaining}:${m.reveal.id}:${m.reveal.credits_remaining}:${m.expires_at}` : 'none'}`; };
+    let lastSig = sig();
+    const unsubCorp = subscribeCorporate(() => { const n = sig(); if (n !== lastSig) { lastSig = n; void loadOptionsRef.current(); } });
     const sub = DeviceEventEmitter.addListener('ibhub:guest-changed', () => { void loadOptionsRef.current(); });
     // Other instances (tabs shell, market) share the persisted choice; re-read it.
     const sel = DeviceEventEmitter.addListener('ibhub:wallet-selection-changed', async () => {
@@ -267,7 +271,7 @@ export function useCompanyWallet() {
       setHasExplicitChoice(saved !== null);
       void loadOptionsRef.current();
     });
-    return () => { sub.remove(); sel.remove(); };
+    return () => { sub.remove(); sel.remove(); unsubCorp(); };
   }, [getStorageKey]);
 
   const activeWallet = selectedWalletId && options ? options.wallets.find(w => w.company_id === selectedWalletId) : null;

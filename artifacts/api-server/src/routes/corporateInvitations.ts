@@ -42,13 +42,13 @@ router.post(`${prefix}/:id/invitations/:action`, async (req, res) => {
     if (!await requireAdminPermission(req, res, actor, "admin.crm_companies")
       || !await requireAdminPermission(req, res, actor, "finance.manage")) return;
     const contract = id.safeParse(req.params.id), key = id.safeParse(req.header("Idempotency-Key"));
-    const action = z.enum(["invite", "resend", "cancel"]).safeParse(req.params.action);
+    const action = z.enum(["invite", "replace", "resend", "cancel"]).safeParse(req.params.action);
     const body = ManageCorporateInvitationBody.strict().safeParse(req.body);
     if (!contract.success || !key.success || !action.success || !body.success) {
       res.status(400).json({ error: "Solicitação inválida." }); return;
     }
     const { expected_version, email, seat_number, invitation_id } = body.data;
-    if (action.data === "invite"
+    if (["invite", "replace"].includes(action.data)
       ? email === undefined || seat_number === undefined || invitation_id !== undefined
       : !invitation_id || email !== undefined || seat_number !== undefined) {
       res.status(400).json({ error: "Campos incompatíveis com a ação do convite." }); return;
@@ -56,7 +56,7 @@ router.post(`${prefix}/:id/invitations/:action`, async (req, res) => {
     res.json(await mutateCorporateInvitation({
       actorId: actor, requestId: key.data, action: action.data, contractId: contract.data,
       invitationId: invitation_id ?? null, expectedVersion: expected_version,
-      payload: action.data === "invite" ? { email: email!.trim().toLowerCase(), seat_number } : {},
+      payload: ["invite", "replace"].includes(action.data) ? { email: email!.trim().toLowerCase(), seat_number } : {},
     }));
   } catch (error) { failed(res, error); }
 });

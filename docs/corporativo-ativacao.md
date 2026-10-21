@@ -40,9 +40,10 @@ sua cota para o futuro beneficiário. Créditos pessoais/extras não são tocado
 Não há renovação de contrato nem cobrança automática. Ao vencer, seus benefícios
 deixam de valer, sem cancelar ou prejudicar uma assinatura individual.
 
-Revisão de condições de contratos ativos, trocas de beneficiários, redistribuição,
-suspensão e prorrogação comercial continuam fora desta etapa. Não usar o comando
-de edição de rascunho para contornar essas restrições.
+Trocas de beneficiários e redistribuição são descritas na etapa de
+[gestão de beneficiários](corporativo-beneficiarios.md). Revisão de condições
+comerciais, suspensão e prorrogação continuam para uma etapa própria. Não usar
+o comando de edição de rascunho para contornar essas restrições.
 
 ## Segurança financeira
 

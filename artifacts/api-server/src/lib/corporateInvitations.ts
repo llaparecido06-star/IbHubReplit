@@ -20,11 +20,12 @@ const liveInvitation = z.object({
   id: z.string().uuid(), contract_id: z.string().uuid(), seat_number: z.number().int().min(1).max(1000),
   email: z.string().email(), state: z.enum(["pending", "accepted"]), version: z.number().int().positive(),
   expires_at: z.string().datetime({ offset: true }),
+  replaces_user_id: z.string().uuid().nullable().optional(),
 });
 export async function readCorporateBeneficiaries(id: string) {
   const detail = await readCorporateDraft(id);
   const { data, error } = await db.from("corporate_invitations")
-    .select("id,contract_id,seat_number,email,state,version,expires_at").eq("contract_id", id)
+    .select("id,contract_id,seat_number,email,state,version,expires_at,replaces_user_id").eq("contract_id", id)
     .in("state", ["pending", "accepted"]).limit(1000);
   check(error);
   const parsed = z.array(liveInvitation).safeParse(data);
@@ -32,8 +33,17 @@ export async function readCorporateBeneficiaries(id: string) {
   const invitations = new Map(parsed.data.map(i => [i.seat_number, i]));
   if (invitations.size !== parsed.data.length || parsed.data.some(i => i.contract_id !== id
     || !detail.seats.some(s => s.seat_number === i.seat_number)
-    || i.state === "pending" && detail.seats.some(s => s.seat_number === i.seat_number && s.assigned_user_id))) {
+    || i.state === "pending" && detail.seats.some(s => s.seat_number === i.seat_number
+      && s.assigned_user_id && s.assigned_user_id !== i.replaces_user_id))) {
     throw new FoundationError(503);
+  }
+  let labels: Record<string, string | null> = {};
+  if (detail.seats.some(s => s.assigned_user_id)) {
+    const result = await db.rpc("read_corporate_seat_labels", { p_contract_id: id });
+    check(result.error);
+    const parsedLabels = z.record(z.string(), z.string().email().nullable()).safeParse(result.data);
+    if (!parsedLabels.success) throw new FoundationError(503);
+    labels = parsedLabels.data;
   }
   // An accept/revision between the reads must not make an occupied seat look vacant.
   const latest = await db.from("corporate_contracts").select("current_version").eq("id", id).maybeSingle();
@@ -44,12 +54,14 @@ export async function readCorporateBeneficiaries(id: string) {
     seats: detail.seats.map(s => {
       const i = invitations.get(s.seat_number);
       return { seat_number: s.seat_number, assigned_user_id: s.assigned_user_id,
-        invitation: i ? { id: i.id, email: i.email, state: i.state, version: i.version, expires_at: i.expires_at } : null };
+        assigned_email: labels[String(s.seat_number)] ?? null,
+        invitation: i ? { id: i.id, email: i.email, state: i.state, version: i.version,
+          expires_at: i.expires_at, replaces_user_id: i.replaces_user_id ?? null } : null };
     }),
   });
 }
 export async function mutateCorporateInvitation(input: {
-  actorId: string; requestId: string; action: "invite" | "resend" | "cancel" | "accept";
+  actorId: string; requestId: string; action: "invite" | "replace" | "resend" | "cancel" | "accept";
   contractId: string | null; invitationId: string | null; expectedVersion: number; payload: unknown;
 }) {
   const { data, error } = await db.rpc("manage_corporate_invitation", {

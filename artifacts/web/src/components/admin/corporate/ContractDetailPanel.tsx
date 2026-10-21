@@ -9,7 +9,7 @@ const KIND: Record<string, string> = { ai: "Busca IA", reveal: "Revelações" };
 const ACTION: Record<string, string> = {
   create: "Rascunho criado", revise: "Condições revisadas", activate: "Contrato ativado", assign: "Licença reservada", release: "Reserva liberada",
   corporate_invite: "Convite solicitado", corporate_resend: "Reenvio solicitado",
-  corporate_cancel: "Convite cancelado", corporate_accept: "Beneficiário confirmou a reserva",
+  corporate_cancel: "Convite cancelado", corporate_replace: "Substituição de beneficiário solicitada", corporate_remove_beneficiary: "Beneficiário removido do contrato", corporate_accept: "Beneficiário confirmou a reserva",
 };
 const h3 = { fontSize: 12, fontWeight: 800, letterSpacing: 0.6, textTransform: "uppercase" as const, color: MUTED, margin: "0 0 8px" };
 
