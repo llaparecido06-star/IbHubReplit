@@ -34,6 +34,8 @@ Company sharing is permission to spend the contracting owner's remaining canonic
 
 The requested company-sharing flow is for IA de Mercado credits. Importer lists remain free, and reveal actions retain their existing personal-credit rules; do not change BI/reveal billing as a side effect of improving company sharing.
 
+This constraint applies to the existing company-sharing flow and legacy contracts. For the separately authorized new individual top-tier guest offer, the owner explicitly approved sharing both AI and reveal wallets; see [the new access model](enterprise-per-access-model.md). Do not extend that new offer to legacy companies or existing individual subscribers automatically.
+
 **Why:** The owner clarified this distinction after a review mistakenly treated free BI lists and reveal billing as part of the company-wallet charging issue.
 
 **How to apply:** Scope changes to company-wallet selection and debits in IA de Mercado; confirm any proposed extension to other search surfaces before changing their billing or wallet routing.
