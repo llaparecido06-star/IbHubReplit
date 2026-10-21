@@ -5,7 +5,9 @@ const { Client } = createRequire(new URL("../../artifacts/api-server/package.jso
 let client;
 let stage="arguments";
 try {
-  if (process.argv.length!==3 || process.argv[2]!=="--apply") throw new Error("Explicit apply required");
+  if (process.argv[2]!=="--apply" || ![3,4].includes(process.argv.length)
+    || process.argv.length===4 && process.argv[3]!=="--notifications") throw new Error("Explicit apply required");
+  const notifications=process.argv[3]==="--notifications";
   stage="target";
   const url = new URL(process.env.SUPABASE_DB_URL);
   const ref = new URL(process.env.EXPO_PUBLIC_SUPABASE_URL).hostname.split(".")[0];
@@ -52,10 +54,31 @@ try {
   const helper=(await client.query(`SELECT has_function_privilege('service_role','public.assert_individual_guest_proof(uuid,text,jsonb)','EXECUTE')
     OR has_function_privilege('service_role','public.resolve_company_ai_wallet_legacy_before_individual(uuid,uuid)','EXECUTE') allowed`)).rows[0];
   if(helper.allowed) throw new Error("Private helper exposed");
+  if(notifications) {
+    stage="notification_prerequisites";
+    const prereq=(await client.query(`SELECT
+      EXISTS(SELECT 1 FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname='claim_supported_artifacts'
+        AND proargnames @> ARRAY['p_supported_types']) typed_claim,
+      EXISTS(SELECT 1 FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname='enqueue_artifact'
+        AND proargnames @> ARRAY['p_type','p_payload','p_idempotency_key','p_priority','p_max_attempts','p_available_at']) enqueue`)).rows[0];
+    if(!prereq.typed_claim || !prereq.enqueue) throw new Error("Durable typed queue required");
+    const exists=(await client.query("SELECT EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='public.access_foundation_events'::regclass AND tgname='individual_guest_invitation_outbox') installed")).rows[0].installed;
+    if(!exists) {
+      stage="notification_migration";
+      const sql=(await readFile(new URL("../../supabase/migrations/v203_individual_guest_notifications.sql",import.meta.url),"utf8"))
+        .replace(/^BEGIN;$/m,"").replace(/^COMMIT;$/m,"");
+      await client.query(sql);
+    }
+    const exposed=(await client.query(`SELECT
+      has_function_privilege('anon','public.enqueue_individual_guest_invitation()','EXECUTE')
+      OR has_function_privilege('authenticated','public.enqueue_individual_guest_invitation()','EXECUTE')
+      OR has_function_privilege('service_role','public.enqueue_individual_guest_invitation()','EXECUTE') exposed`)).rows[0].exposed;
+    if(exposed) throw new Error("Notification trigger exposed");
+  }
   await client.query("NOTIFY pgrst,'reload schema'");
   await client.query("COMMIT");
   console.log(JSON.stringify({installed:true,alreadyInstalled:installed,schemaOnly:true,
-    usersActivated:0,invitationsSent:0,creditsChanged:0,legacyPolicyVerified:!installed}));
+    usersActivated:0,invitationsSent:0,creditsChanged:0,legacyPolicyVerified:!installed,notificationOutboxInstalled:notifications}));
 } catch(error) {
   if(client) await client.query("ROLLBACK").catch(()=>{});
   console.error(JSON.stringify({installed:false,rolledBack:true,stage,code:/^[A-Z0-9]{5}$/.test(error?.code??"")?error.code:"PRECONDITION_OR_CONNECTION_FAILED"}));

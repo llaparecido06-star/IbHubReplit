@@ -27,7 +27,10 @@
 
 O titular informa o **nome de usuário existente**, não senha ou credencial.
 O convite fica na área da conta/assinatura do destinatário por sete dias.
-**Esta entrega não envia e-mail nem push de convite.**
+Novos convites geram e-mail para o endereço verificado do destinatário no Auth,
+push no aplicativo e web push nos dispositivos/navegadores habilitados.
+Os avisos abrem a própria conta para consultar o convite, sem aceite automático,
+senha no link, acesso público ou nova compra. Não há reenvio retroativo.
 O destinatário aceita ou recusa autenticado na própria conta. O titular pode
 cancelar o convite ou retirar o convidado; o convidado pode sair. A vaga retorna
 ao titular sem conceder novos créditos nem apagar saldos ou históricos.
@@ -104,6 +107,36 @@ autorização por usuário e referência interna, nunca credenciais.
 Desativar o programa suspende o acesso compartilhado, não cancela assinaturas
 nem remove dinheiro/créditos. Nova versão/atualização do app é necessária para
 os controles nativos aparecerem.
+
+### E-mail e push
+
+A extensão `v203_individual_guest_notifications.sql` enfileira os três canais
+na mesma transação do evento de convite, com chave por vínculo, versão e canal.
+Aceites, recusas, remoções e replays não criam avisos. Erro ao enfileirar desfaz
+o convite, em vez de deixá-lo sem aviso. Nenhuma carga histórica é notificada.
+
+Instalar explicitamente com:
+
+```sh
+node scripts/src/installIndividualGuest.mjs --apply --notifications
+```
+
+O instalador exige a fila com claim filtrado por tipos, para que um servidor
+antigo não capture trabalhos que não sabe processar. Publicar a API com os novos
+handlers para processar os canais. Essa instalação não abre o programa.
+
+Cada entrega confere estado pendente, destinatário, versão, prazo e programa
+aberto; revalida antes do envio. Convites respondidos, removidos, vencidos ou
+substituídos são ignorados. Os idiomas pt/en/es/fr/it usam o idioma persistido do
+destinatário. O endereço vem apenas do Auth verificado. Sem endereço verificado
+ou push habilitado, o convite permanece disponível na conta.
+
+Os canais são independentes: falha de e-mail não repete push já concluído.
+Falhas transitórias usam lease/retry/dead-letter existentes. A chave estável
+impede duplicar jobs por replay; como nos outros envios da plataforma, uma queda
+após aceitação externa e antes do ACK local ainda pode causar entrega repetida.
+Remoção durante uma chamada já aceita pelo provedor não recolhe um aviso enviado;
+o link sempre revalida o estado atual e nunca concede acesso por si só.
 
 ## Verificação isolada
 

@@ -80,7 +80,9 @@ export async function directDeliverPushToUser(userId: string, title: string, bod
   const localized = await localizePushForUser(userId, { title, body, data });
   const { data: rows, error } = await supabaseAdmin.from("push_tokens").select("token").eq("user_id", userId);
   if (error) throw error;
-  const messages = ((rows ?? []) as { token: string }[]).map(r => r.token).filter(t => t.startsWith("ExponentPushToken[")).map(to => ({ to, title: localized.title, body: localized.body, data: data ?? {}, sound: "default" as const }));
+  const messages = [...new Set(((rows ?? []) as { token: string }[]).map(r => r.token))]
+    .filter(t => /^(?:ExponentPushToken|ExpoPushToken)\[/.test(t))
+    .map(to => ({ to, title: localized.title, body: localized.body, data: data ?? {}, sound: "default" as const }));
   if (!messages.length) return;
   const result = await directDeliverExpoMessages(messages);
   await purgeDeadTokens(result.dead);

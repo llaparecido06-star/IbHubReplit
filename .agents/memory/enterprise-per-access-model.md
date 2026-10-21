@@ -11,6 +11,9 @@ O usuário definiu três modalidades para a proposta:
 - Créditos Corporativos são individuais por beneficiário. Na substituição, o novo recebe o saldo corporativo disponível do anterior; sem substituto cadastrado, o saldo é dividido entre os usuários ativos. Não incluir extras pessoais nessa transferência nem criar créditos.
 - Na renovação, a cota de licença ainda vaga fica reservada na licença para o próximo beneficiário, não dividida entre os ativos. Se alguém entrar depois de o saldo da vaga já ter sido redistribuído, redividir os saldos corporativos ainda disponíveis entre os ativos, incluindo o novo, sem recuperar consumo ou criar créditos. Destino sem ativos e sobras inteiras ainda precisam de regra.
 - Não haverá planos mistos ou múltiplos vínculos Corporativos por usuário. Assinatura individual pode coexistir: carteira da empresa e carteira individual são separadas, não uma soma indistinta.
+- Os convites do benefício individual devem incluir avisos por e-mail e push, além de aparecerem na conta.
+
+**Why dos avisos:** O usuário pediu explicitamente os dois canais como próximo passo; apenas disponibilizar o convite na conta não atende ao fluxo desejado.
 
 **Why:** O objetivo declarado é vender mais acessos no mesmo cliente com contratação personalizada, preservando expressamente as condições das empresas existentes e distinguindo o benefício adicional do plano individual mais caro.
 

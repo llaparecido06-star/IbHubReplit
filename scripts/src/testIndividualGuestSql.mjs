@@ -44,6 +44,15 @@ try {
   await c.query(oldSource.match(/CREATE OR REPLACE FUNCTION public\.resolve_company_ai_wallet[\s\S]*?\$\$;/)[0]);
   const oldPolicy=(await c.query("SELECT prosrc FROM pg_proc WHERE oid='resolve_company_ai_wallet(uuid,uuid)'::regprocedure")).rows[0].prosrc;
   await c.query(await readFile("supabase/migrations/v202_individual_guest_lifecycle.sql","utf8"));
+  await c.query(`CREATE TABLE fixture_jobs(type text,payload jsonb,idempotency_key text UNIQUE);
+    CREATE FUNCTION public.enqueue_artifact(p_type text,p_payload jsonb,p_idempotency_key text,
+      p_priority integer DEFAULT 0,p_max_attempts integer DEFAULT 5,p_available_at timestamptz DEFAULT now())
+      RETURNS jsonb LANGUAGE plpgsql AS $$
+      BEGIN
+        INSERT INTO fixture_jobs VALUES(p_type,p_payload,p_idempotency_key) ON CONFLICT DO NOTHING;
+        RETURN '{}'::jsonb;
+      END $$;`);
+  await c.query(await readFile("supabase/migrations/v203_individual_guest_notifications.sql","utf8"));
   check((await c.query("SELECT prosrc FROM pg_proc WHERE oid='resolve_company_ai_wallet_legacy_before_individual(uuid,uuid)'::regprocedure")).rows[0].prosrc===oldPolicy,"Published legacy policy copied byte-for-byte");
   const owner=randomUUID(), guest=randomUUID(), replacement=randomUUID(), stranger=randomUUID(), admin=randomUUID();
   for (const [user,name,plan,isAdmin] of [[owner,"owner","executivo",false],[guest,"guest_one","gratuito",false],
@@ -76,7 +85,11 @@ try {
   check(replay.replayed && replay.version===a.version,"Authorization replay does not duplicate anything");
   await rejects(()=>call(owner,"self_authorize",null,{...terms,source_reference:"other"},p,key),"23505");
   await rejects(()=>call(stranger,"invite",a.id,{expected_version:a.version,guest_username:"guest_one"},p),"42501");
-  a=await call(owner,"invite",a.id,{expected_version:a.version,guest_username:"guest_one"},p);
+  const inviteKey=randomUUID(),inviteVersion=a.version;
+  a=await call(owner,"invite",a.id,{expected_version:inviteVersion,guest_username:"guest_one"},p,inviteKey);
+  check((await c.query("SELECT count(*)::int n FROM fixture_jobs")).rows[0].n===3,"Invite atomically enqueues email, app and web push");
+  await call(owner,"invite",a.id,{expected_version:inviteVersion,guest_username:"guest_one"},p,inviteKey);
+  check((await c.query("SELECT count(*)::int n FROM fixture_jobs")).rows[0].n===3,"Invitation replay never duplicates notification jobs");
   await rejects(()=>call(owner,"accept",a.id,{expected_version:a.version},p),"40001");
   const acceptKey=randomUUID(), acceptVersion=a.version;
   a=await call(guest,"accept",a.id,{expected_version:acceptVersion},p,acceptKey);
@@ -112,6 +125,10 @@ try {
   check(Number(one.ok)+Number(two.ok)===1,"Concurrent owner/guest cannot overspend or lose debit");
   a=await call(replacement,"leave",a.id,{expected_version:a.version});
   check(a.state==="ready","Leaving releases the slot, not the money");
+  await c.query("ALTER TABLE fixture_jobs ADD CONSTRAINT simulate_queue_failure CHECK(false) NOT VALID");
+  await rejects(()=>call(owner,"invite",a.id,{expected_version:a.version,guest_username:"guest_one"},proof()),"23514");
+  check((await c.query("SELECT state,version FROM individual_guest_agreements WHERE id=$1",[a.id])).rows[0].state==="ready","Queue failure rolls back invitation and audit event");
+  await c.query("ALTER TABLE fixture_jobs DROP CONSTRAINT simulate_queue_failure");
   a=await call(owner,"invite",a.id,{expected_version:a.version,guest_username:"guest_one"},proof());
   await c.query("UPDATE individual_guest_agreements SET invitation_expires_at=now()-interval '1 second' WHERE id=$1",[a.id]);
   await rejects(()=>call(guest,"accept",a.id,{expected_version:a.version},proof()),"40001");

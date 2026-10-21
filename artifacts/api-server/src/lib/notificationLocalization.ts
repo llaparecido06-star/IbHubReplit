@@ -1,5 +1,6 @@
 import { createSupabaseClient as createClient } from "./supabase.js";
 import { logger } from "./logger.js";
+import { guestInvitationCopy } from "./guestInvitationCopy.js";
 
 type SupportedLang = "pt" | "en" | "es" | "fr" | "it";
 type PushContent = {
@@ -170,6 +171,10 @@ function inferType(title: string, data?: Record<string, unknown>): string | null
 
 export function localizePushContent(content: PushContent, langValue: unknown): PushContent {
   const lang = normalizeLang(langValue);
+  if (content.data?.type === "individual_guest_invitation") {
+    const copy=guestInvitationCopy(lang);
+    return {...content,title:copy.title,body:copy.body};
+  }
   if (lang === "pt") return content;
   const type = inferType(content.title, content.data);
   if (type === "direct_message" || type === "group_message") {
