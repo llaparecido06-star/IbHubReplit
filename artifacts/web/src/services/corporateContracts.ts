@@ -23,7 +23,7 @@ export interface CorporateTerms {
 export type CorporateSummary = CorporateContractSummary;
 export type CorporateCatalog = CorporateCatalogPlan[];
 export interface CorporateDetail {
-  contract: { id: string; state: "draft" | "active"; current_version: number; created_by: string; created_at: string; updated_at: string };
+  contract: { id: string; state: "draft" | "active" | "suspended" | "ended"; current_version: number; created_by: string; created_at: string; updated_at: string };
   revision: {
     contract_id: string; version: number; terms: CorporateTerms;
     plan_snapshot: {
@@ -37,7 +37,7 @@ export interface CorporateDetail {
   history: { id: string; entity_id: string; actor_id: string; action: string; occurred_at: string; version: number }[];
   history_limit: number;
 }
-export interface CorporateMutation { id: string; version: number; state: "draft" | "active"; replayed: boolean }
+export interface CorporateMutation { id: string; version: number; state: "draft" | "active" | "suspended" | "ended"; replayed: boolean }
 export class CorporateApiError extends Error {
   constructor(public readonly status: number) { super(`Corporate request failed (${status})`); }
 }
@@ -128,3 +128,14 @@ export const confirmCorporateCommercial = (id: string, body: unknown, key: strin
   corporateCall<CommercialResult>(`/contracts/${encodeURIComponent(id)}/commercial/confirm`, { body, key });
 export const cancelCorporateCommercial = (id: string, body: unknown, key: string) =>
   corporateCall<CommercialResult>(`/contracts/${encodeURIComponent(id)}/commercial/cancel`, { body, key });
+
+import type { CorporateLifecycleInput, CorporateLifecyclePreview, CorporateLifecycleResult, CorporateLifecycleState } from "@workspace/api-client-react";
+export type LifecycleInput = CorporateLifecycleInput;
+export type LifecyclePreview = CorporateLifecyclePreview;
+export type LifecycleResult = CorporateLifecycleResult;
+export type LifecycleState = CorporateLifecycleState;
+const lc = (id: string) => `/contracts/${encodeURIComponent(id)}/lifecycle`;
+export const fetchCorporateLifecycle = (id: string, signal?: AbortSignal) => corporateCall<LifecycleState>(lc(id), { signal });
+export const previewCorporateLifecycle = (id: string, body: LifecycleInput, signal?: AbortSignal) => corporateCall<LifecyclePreview>(`${lc(id)}/preview`, { body, signal });
+export const confirmCorporateLifecycle = (id: string, body: unknown, key: string) => corporateCall<LifecycleResult>(`${lc(id)}/confirm`, { body, key });
+export const cancelCorporateLifecycle = (id: string, body: unknown, key: string) => corporateCall<LifecycleResult>(`${lc(id)}/cancel`, { body, key });

@@ -69,4 +69,4 @@ Não ativa contratos, não modifica saldos e não envia avisos existentes.
 
 Publicar web/API para disponibilizar o CRM e o novo handler da fila. O aplicativo
 já consulta os direitos corporativos no servidor; não há compra real nestes testes.
-Suspensão/retomada/encerramento contratual continuam sendo outra entrega.
+Suspensão/retomada/encerramento estão em [ciclo de vida](corporativo-ciclo-de-vida.md).

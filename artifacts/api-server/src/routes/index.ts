@@ -37,6 +37,7 @@ import corporateInvitationsRouter from "./corporateInvitations";
 import corporateActivationRouter from "./corporateActivation";
 import corporateBeneficiaryChangesRouter from "./corporateBeneficiaryChanges";
 import corporateCommercialRouter from "./corporateCommercial";
+import corporateLifecycleRouter from "./corporateLifecycle";
 import individualGuestRouter from "./individualGuest";
 
 const router: IRouter = Router();
@@ -79,6 +80,7 @@ router.use(corporateInvitationsRouter);
 router.use(corporateActivationRouter);
 router.use(corporateBeneficiaryChangesRouter);
 router.use(corporateCommercialRouter);
+router.use(corporateLifecycleRouter);
 router.use(individualGuestRouter);
 
 export default router;

@@ -48,8 +48,8 @@ const KL_ACTIVE = "Confirmado, benefícios disponíveis";
 const KL: Record<Kind, string> = { vacant: "Vaga", pending: "Convite pendente", expired: "Pendente expirado (reserva mantida)", confirmed: "Reserva confirmada, aguardando ativação" };
 const KC: Record<Kind, string> = { vacant: MUTED, pending: GOLD, expired: "#a82a2a", confirmed: "#1f7a4d" };
 
-export function BeneficiaryPanel({ contractState = "draft", contractId, contractVersion, canWrite, blocked, onChanged, onBusy }: {
-  contractState?: "draft" | "active"; contractId: string; contractVersion: number; canWrite: boolean; blocked: boolean;
+export function BeneficiaryPanel({ contractState = "draft", contractId, contractVersion, canWrite: canWriteProp, blocked, onChanged, onBusy }: {
+  contractState?: "draft" | "active" | "suspended" | "ended"; contractId: string; contractVersion: number; canWrite: boolean; blocked: boolean;
   onChanged: () => Promise<boolean | void> | boolean | void; onBusy: (busy: boolean) => void;
 }) {
   const { user } = useAuth();
@@ -91,6 +91,7 @@ export function BeneficiaryPanel({ contractState = "draft", contractId, contract
 
   const lastLoad = useRef(Date.now());
   const attemptRef = useRef(attempt); attemptRef.current = attempt;
+  const canWrite = canWriteProp && (contractState === "draft" || contractState === "active");
   const activeRef = useRef(contractState === "active"); activeRef.current = contractState === "active";
   const softRefresh = useCallback(() => {
     // Read-only refresh: never touches the open draft or the frozen attempt.
@@ -298,13 +299,14 @@ export function BeneficiaryPanel({ contractState = "draft", contractId, contract
           </div>
         </>
       )}
-      {!canWrite && <p style={{ fontSize: 12, color: MUTED, margin: "10px 0 0" }}>Somente leitura: sem controles de convite.</p>}
+      {!canWrite && <p style={{ fontSize: 12, color: MUTED, margin: "10px 0 0" }}>{contractState === "suspended" || contractState === "ended" ? "Contrato suspenso ou encerrado: roster somente leitura, sem convites, cancelamentos ou remoções. Nenhuma cota está ativa." : "Somente leitura: sem controles de convite."}</p>}
       <MovementHistory contractId={contractId} refreshKey={movRefresh + contractVersion} />
     </section>
   );
 }
 
-const MR = { removal: "Remoção do beneficiário", redistribution: "Redistribuição entre beneficiários", replacement: "Substituição de beneficiário", license_added: "Licença adicionada (cota integral)", license_removed: "Licença retirada (saldo zerado)", plan_cycle: "Ciclo de plano" } as const;
+const MR = { removal: "Remoção do beneficiário", redistribution: "Redistribuição entre beneficiários", replacement: "Substituição de beneficiário", license_added: "Licença adicionada (cota integral)", license_removed: "Licença retirada (saldo zerado)", resume_cycle: "Novo ciclo na retomada", contract_ended: "Saldos zerados no encerramento",
+ plan_cycle: "Ciclo de plano" } as const;
 const MK = { ai: "Busca IA", reveal: "Revelações" } as const;
 
 function MovementHistory({ contractId, refreshKey }: { contractId: string; refreshKey: number }) {

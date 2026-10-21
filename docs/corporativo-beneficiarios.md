@@ -87,4 +87,4 @@ de atualização das carteiras no aplicativo.
 
 Alterações comerciais de contratos ativos (plano, quantidade, preço, desconto,
 fim de vigência) estão em [alterações comerciais](corporativo-alteracoes-comerciais.md).
-Suspensão/retomada/encerramento continuam para outra etapa. Não há cobrança automática.
+Suspensão/retomada/encerramento estão em [ciclo de vida](corporativo-ciclo-de-vida.md). Não há cobrança automática.

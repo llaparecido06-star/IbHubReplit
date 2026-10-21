@@ -5,6 +5,133 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type CorporateLifecycleInputAction =
+  (typeof CorporateLifecycleInputAction)[keyof typeof CorporateLifecycleInputAction];
+
+export const CorporateLifecycleInputAction = {
+  suspend: "suspend",
+  resume: "resume",
+  end: "end",
+} as const;
+
+export interface CorporateLifecycleInput {
+  /**
+   * @minimum 1
+   * @maximum 1999999997
+   */
+  expected_version: number;
+  action: CorporateLifecycleInputAction;
+  /** @nullable */
+  effective_at: string | null;
+}
+
+export type CorporateLifecyclePreviewFromState =
+  (typeof CorporateLifecyclePreviewFromState)[keyof typeof CorporateLifecyclePreviewFromState];
+
+export const CorporateLifecyclePreviewFromState = {
+  active: "active",
+  suspended: "suspended",
+} as const;
+
+export type CorporateLifecyclePreviewToState =
+  (typeof CorporateLifecyclePreviewToState)[keyof typeof CorporateLifecyclePreviewToState];
+
+export const CorporateLifecyclePreviewToState = {
+  active: "active",
+  suspended: "suspended",
+  ended: "ended",
+} as const;
+
+export type CorporateLifecyclePreviewCreditEffect =
+  (typeof CorporateLifecyclePreviewCreditEffect)[keyof typeof CorporateLifecyclePreviewCreditEffect];
+
+export const CorporateLifecyclePreviewCreditEffect = {
+  preserve: "preserve",
+  current_cycle: "current_cycle",
+  zero: "zero",
+} as const;
+
+export interface CorporateLifecyclePreview {
+  input: CorporateLifecycleInput;
+  /** @pattern ^[a-f0-9]{64}$ */
+  preview_hash: string;
+  from_state: CorporateLifecyclePreviewFromState;
+  to_state: CorporateLifecyclePreviewToState;
+  effective_at: string;
+  credit_effect: CorporateLifecyclePreviewCreditEffect;
+  /** @nullable */
+  cycle_start: string | null;
+  /** @minimum 0 */
+  commercial_cancellations: number;
+  /** @minimum 0 */
+  pending_invitations: number;
+  /** @minimum 0 */
+  beneficiaries: number;
+  /** @minimum 0 */
+  estimated_ai: number;
+  /** @minimum 0 */
+  estimated_reveal: number;
+}
+
+export interface CorporateLifecycleConfirmation {
+  input: CorporateLifecycleInput;
+  /** @pattern ^[a-f0-9]{64}$ */
+  preview_hash: string;
+}
+
+export type CorporateLifecycleResultState =
+  (typeof CorporateLifecycleResultState)[keyof typeof CorporateLifecycleResultState];
+
+export const CorporateLifecycleResultState = {
+  active: "active",
+  suspended: "suspended",
+  ended: "ended",
+} as const;
+
+export type CorporateLifecycleResultStatus =
+  (typeof CorporateLifecycleResultStatus)[keyof typeof CorporateLifecycleResultStatus];
+
+export const CorporateLifecycleResultStatus = {
+  pending: "pending",
+  applied: "applied",
+  cancelled: "cancelled",
+} as const;
+
+export interface CorporateLifecycleResult {
+  id: string;
+  /** @minimum 1 */
+  version: number;
+  state: CorporateLifecycleResultState;
+  change_id: string;
+  status: CorporateLifecycleResultStatus;
+  replayed: boolean;
+}
+
+export interface CorporateTermination {
+  id: string;
+  effective_at: string;
+  requested_by: string;
+}
+
+export type CorporateLifecycleStateState =
+  (typeof CorporateLifecycleStateState)[keyof typeof CorporateLifecycleStateState];
+
+export const CorporateLifecycleStateState = {
+  draft: "draft",
+  active: "active",
+  suspended: "suspended",
+  ended: "ended",
+} as const;
+
+export interface CorporateLifecycleState {
+  state: CorporateLifecycleStateState;
+  /** @minimum 1 */
+  current_version: number;
+  /** @nullable */
+  suspended_at: string | null;
+  pending: CorporateTermination | null;
+}
+
 export type CorporateCommercialTermsPlanId =
   (typeof CorporateCommercialTermsPlanId)[keyof typeof CorporateCommercialTermsPlanId];
 
@@ -278,6 +405,8 @@ export const CorporateCreditMovementReason = {
   license_added: "license_added",
   license_removed: "license_removed",
   plan_cycle: "plan_cycle",
+  resume_cycle: "resume_cycle",
+  contract_ended: "contract_ended",
 } as const;
 
 export interface CorporateCreditMovement {
@@ -409,6 +538,8 @@ export type CorporateContractSummaryState =
 export const CorporateContractSummaryState = {
   draft: "draft",
   active: "active",
+  suspended: "suspended",
+  ended: "ended",
 } as const;
 
 export type CorporateContractSummaryPlanId =

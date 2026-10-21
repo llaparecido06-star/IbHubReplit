@@ -90,5 +90,6 @@ avisos por e-mail e push aos envolvidos.
 Corporativo; suspensão temporária não pode se tornar exclusão de saldo nem
 produzir acúmulo retroativo.
 **How to apply:** Aplicar somente ao novo modelo Corporativo, preservando empresas
-legadas. Não presumir ainda a cota de retomada em outro ciclo nem as opções de
-data do encerramento: essas decisões não foram confirmadas.
+legadas. O usuário confirmou cota integral somente do ciclo atual ao retomar
+em outro ciclo, sem acumulados. Encerramento pode ser imediato ou agendado
+pelo CRM, com os mesmos controles e preservação das carteiras pessoais.

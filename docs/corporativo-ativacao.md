@@ -44,7 +44,7 @@ Trocas de beneficiários e redistribuição são descritas na etapa de
 [gestão de beneficiários](corporativo-beneficiarios.md). Revisão comercial e
 alteração do fim de vigência estão em
 [alterações comerciais](corporativo-alteracoes-comerciais.md).
-Suspensão e encerramento continuam para outra etapa. Não usar o comando de
+Suspensão, retomada e encerramento estão em [ciclo de vida](corporativo-ciclo-de-vida.md). Não usar o comando de
 edição de rascunho para alterar contratos ativos.
 
 ## Segurança financeira

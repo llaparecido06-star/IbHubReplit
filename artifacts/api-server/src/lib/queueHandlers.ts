@@ -17,6 +17,7 @@ import { GUEST_INVITATION_JOBS, guestInvitationHandler } from "./guestInvitation
 import { CORPORATE_INVITATION_JOBS, corporateInvitationHandler } from "./corporateInvitationDelivery.js";
 import { CORPORATE_BENEFIT_JOBS, corporateBenefitHandler } from "./corporateBenefitDelivery.js";
 import { applyCorporateCommercialJob } from "./corporateCommercialDelivery.js";
+import { applyCorporateLifecycleJob } from "./corporateLifecycleDelivery.js";
 
 export const ARTIFACT_JOB_TYPES = {
   dailyUnlock: "dailyUnlockJob",
@@ -42,6 +43,7 @@ export const artifactHandlers: Record<string, ArtifactHandler> = {
   [CORPORATE_BENEFIT_JOBS.expo]: corporateBenefitHandler("expo"),
   [CORPORATE_BENEFIT_JOBS.web]: corporateBenefitHandler("web"),
   corporateCommercialApply: applyCorporateCommercialJob,
+  corporateLifecycleApply: applyCorporateLifecycleJob,
   [CORPORATE_INVITATION_JOBS.expo]: corporateInvitationHandler("expo"),
   [CORPORATE_INVITATION_JOBS.web]: corporateInvitationHandler("web"),
   [GUEST_INVITATION_JOBS.email]:guestInvitationHandler("email"),

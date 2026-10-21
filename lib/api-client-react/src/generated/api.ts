@@ -37,6 +37,11 @@ import type {
   CorporateInvitationAcceptance,
   CorporateInvitationCommand,
   CorporateInvitationMutation,
+  CorporateLifecycleConfirmation,
+  CorporateLifecycleInput,
+  CorporateLifecyclePreview,
+  CorporateLifecycleResult,
+  CorporateLifecycleState,
   CorporateReceivedInvitation,
   CreateCreditCheckoutRequest,
   CreditPackage,
@@ -959,6 +964,342 @@ export const useCancelCorporateCommercial = <
   TContext
 > => {
   return useMutation(getCancelCorporateCommercialMutationOptions(options));
+};
+
+export const getGetCorporateLifecycleUrl = (id: string) => {
+  return `/api/admin/corporate-foundation/contracts/${id}/lifecycle`;
+};
+
+export const getCorporateLifecycle = async (
+  id: string,
+  options?: RequestInit,
+): Promise<CorporateLifecycleState> => {
+  return customFetch<CorporateLifecycleState>(getGetCorporateLifecycleUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetCorporateLifecycleQueryKey = (id: string) => {
+  return [`/api/admin/corporate-foundation/contracts/${id}/lifecycle`] as const;
+};
+
+export const getGetCorporateLifecycleQueryOptions = <
+  TData = Awaited<ReturnType<typeof getCorporateLifecycle>>,
+  TError = ErrorType<void>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getCorporateLifecycle>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetCorporateLifecycleQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getCorporateLifecycle>>
+  > = ({ signal }) => getCorporateLifecycle(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getCorporateLifecycle>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetCorporateLifecycleQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getCorporateLifecycle>>
+>;
+export type GetCorporateLifecycleQueryError = ErrorType<void>;
+
+export function useGetCorporateLifecycle<
+  TData = Awaited<ReturnType<typeof getCorporateLifecycle>>,
+  TError = ErrorType<void>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getCorporateLifecycle>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetCorporateLifecycleQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getPreviewCorporateLifecycleUrl = (id: string) => {
+  return `/api/admin/corporate-foundation/contracts/${id}/lifecycle/preview`;
+};
+
+export const previewCorporateLifecycle = async (
+  id: string,
+  corporateLifecycleInput: CorporateLifecycleInput,
+  options?: RequestInit,
+): Promise<CorporateLifecyclePreview> => {
+  return customFetch<CorporateLifecyclePreview>(
+    getPreviewCorporateLifecycleUrl(id),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(corporateLifecycleInput),
+    },
+  );
+};
+
+export const getPreviewCorporateLifecycleMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof previewCorporateLifecycle>>,
+    TError,
+    { id: string; data: BodyType<CorporateLifecycleInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof previewCorporateLifecycle>>,
+  TError,
+  { id: string; data: BodyType<CorporateLifecycleInput> },
+  TContext
+> => {
+  const mutationKey = ["previewCorporateLifecycle"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof previewCorporateLifecycle>>,
+    { id: string; data: BodyType<CorporateLifecycleInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return previewCorporateLifecycle(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PreviewCorporateLifecycleMutationResult = NonNullable<
+  Awaited<ReturnType<typeof previewCorporateLifecycle>>
+>;
+export type PreviewCorporateLifecycleMutationBody =
+  BodyType<CorporateLifecycleInput>;
+export type PreviewCorporateLifecycleMutationError = ErrorType<void>;
+
+export const usePreviewCorporateLifecycle = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof previewCorporateLifecycle>>,
+    TError,
+    { id: string; data: BodyType<CorporateLifecycleInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof previewCorporateLifecycle>>,
+  TError,
+  { id: string; data: BodyType<CorporateLifecycleInput> },
+  TContext
+> => {
+  return useMutation(getPreviewCorporateLifecycleMutationOptions(options));
+};
+
+export const getConfirmCorporateLifecycleUrl = (id: string) => {
+  return `/api/admin/corporate-foundation/contracts/${id}/lifecycle/confirm`;
+};
+
+export const confirmCorporateLifecycle = async (
+  id: string,
+  corporateLifecycleConfirmation: CorporateLifecycleConfirmation,
+  options?: RequestInit,
+): Promise<CorporateLifecycleResult> => {
+  return customFetch<CorporateLifecycleResult>(
+    getConfirmCorporateLifecycleUrl(id),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(corporateLifecycleConfirmation),
+    },
+  );
+};
+
+export const getConfirmCorporateLifecycleMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof confirmCorporateLifecycle>>,
+    TError,
+    { id: string; data: BodyType<CorporateLifecycleConfirmation> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof confirmCorporateLifecycle>>,
+  TError,
+  { id: string; data: BodyType<CorporateLifecycleConfirmation> },
+  TContext
+> => {
+  const mutationKey = ["confirmCorporateLifecycle"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof confirmCorporateLifecycle>>,
+    { id: string; data: BodyType<CorporateLifecycleConfirmation> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return confirmCorporateLifecycle(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ConfirmCorporateLifecycleMutationResult = NonNullable<
+  Awaited<ReturnType<typeof confirmCorporateLifecycle>>
+>;
+export type ConfirmCorporateLifecycleMutationBody =
+  BodyType<CorporateLifecycleConfirmation>;
+export type ConfirmCorporateLifecycleMutationError = ErrorType<void>;
+
+export const useConfirmCorporateLifecycle = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof confirmCorporateLifecycle>>,
+    TError,
+    { id: string; data: BodyType<CorporateLifecycleConfirmation> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof confirmCorporateLifecycle>>,
+  TError,
+  { id: string; data: BodyType<CorporateLifecycleConfirmation> },
+  TContext
+> => {
+  return useMutation(getConfirmCorporateLifecycleMutationOptions(options));
+};
+
+export const getCancelCorporateLifecycleUrl = (id: string) => {
+  return `/api/admin/corporate-foundation/contracts/${id}/lifecycle/cancel`;
+};
+
+export const cancelCorporateLifecycle = async (
+  id: string,
+  corporateCommercialCancellation: CorporateCommercialCancellation,
+  options?: RequestInit,
+): Promise<CorporateLifecycleResult> => {
+  return customFetch<CorporateLifecycleResult>(
+    getCancelCorporateLifecycleUrl(id),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(corporateCommercialCancellation),
+    },
+  );
+};
+
+export const getCancelCorporateLifecycleMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof cancelCorporateLifecycle>>,
+    TError,
+    { id: string; data: BodyType<CorporateCommercialCancellation> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof cancelCorporateLifecycle>>,
+  TError,
+  { id: string; data: BodyType<CorporateCommercialCancellation> },
+  TContext
+> => {
+  const mutationKey = ["cancelCorporateLifecycle"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof cancelCorporateLifecycle>>,
+    { id: string; data: BodyType<CorporateCommercialCancellation> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return cancelCorporateLifecycle(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CancelCorporateLifecycleMutationResult = NonNullable<
+  Awaited<ReturnType<typeof cancelCorporateLifecycle>>
+>;
+export type CancelCorporateLifecycleMutationBody =
+  BodyType<CorporateCommercialCancellation>;
+export type CancelCorporateLifecycleMutationError = ErrorType<void>;
+
+export const useCancelCorporateLifecycle = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof cancelCorporateLifecycle>>,
+    TError,
+    { id: string; data: BodyType<CorporateCommercialCancellation> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof cancelCorporateLifecycle>>,
+  TError,
+  { id: string; data: BodyType<CorporateCommercialCancellation> },
+  TContext
+> => {
+  return useMutation(getCancelCorporateLifecycleMutationOptions(options));
 };
 
 /**

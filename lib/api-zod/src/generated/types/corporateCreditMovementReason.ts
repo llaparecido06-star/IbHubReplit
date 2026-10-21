@@ -16,4 +16,6 @@ export const CorporateCreditMovementReason = {
   license_added: "license_added",
   license_removed: "license_removed",
   plan_cycle: "plan_cycle",
+  resume_cycle: "resume_cycle",
+  contract_ended: "contract_ended",
 } as const;

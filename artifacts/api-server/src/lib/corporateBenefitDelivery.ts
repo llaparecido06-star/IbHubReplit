@@ -11,7 +11,7 @@ export const CORPORATE_BENEFIT_JOBS = {
   email:"corporateBenefitEmail",expo:"corporateBenefitExpo",web:"corporateBenefitWeb",
 } as const;
 const payload = z.object({
-  request_id:z.string().uuid(),user_id:z.string().uuid(),event:z.enum(["removed","assigned","balance_changed","commercial_updated"]),
+  request_id:z.string().uuid(),user_id:z.string().uuid(),event:z.enum(["removed","assigned","balance_changed","commercial_updated","suspended","resumed","ended"]),
 }).strict();
 const db = createSupabaseClient(config.EXPO_PUBLIC_SUPABASE_URL,config.SUPABASE_SERVICE_ROLE_KEY,
   {auth:{persistSession:false,autoRefreshToken:false}},"background");

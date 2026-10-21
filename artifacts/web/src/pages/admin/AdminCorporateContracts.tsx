@@ -170,7 +170,7 @@ function Inner({ uid, canWrite }: { uid: string; canWrite: boolean }) {
       setMode("view"); setDirty(false);
       setSelectedId(res.id); selRef.current = res.id;
       setDetail(d => (d && d.contract.id === res.id ? d : null)); setDetailError(null);
-      setNotice(res.state === "active" ? `Contrato ativado (versão ${res.version})${res.replayed ? ", resultado recuperado" : ""}.` : `Rascunho salvo (versão ${res.version})${res.replayed ? ", resultado da solicitação anterior recuperado" : ""}. Sem cobrança e sem liberação.`);
+      setNotice(res.state !== "draft" ? `Contrato ativado (versão ${res.version})${res.replayed ? ", resultado recuperado" : ""}.` : `Rascunho salvo (versão ${res.version})${res.replayed ? ", resultado da solicitação anterior recuperado" : ""}. Sem cobrança e sem liberação.`);
       const [a, b] = await Promise.all([loadList(), loadDetail(res.id)]);
       if (!b) setDetail(null);
       if (!a || !b) setRefreshError("A alteração foi salva, mas a atualização da tela falhou. Use Atualizar ou Tentar novamente para recarregar.");
@@ -231,7 +231,7 @@ function Inner({ uid, canWrite }: { uid: string; canWrite: boolean }) {
       <header style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginBottom: 16 }}>
         <div>
           <h1 style={{ fontSize: 22, fontWeight: 900, color: NAVY, margin: "0 0 4px" }}>Contratos Corporativos</h1>
-          <p style={{ fontSize: 13, color: MUTED, margin: 0, maxWidth: 640 }}>Contratos corporativos em rascunho ou ativos. Rascunhos não liberam benefícios nem créditos. Empresas legadas não são alteradas.</p>
+          <p style={{ fontSize: 13, color: MUTED, margin: 0, maxWidth: 640 }}>Contratos corporativos em rascunho, ativos, suspensos ou encerrados. Rascunhos não liberam benefícios nem créditos. Empresas legadas não são alteradas.</p>
         </div>
         {canWrite
           ? <button type="button" className="cc-btn" style={btn("primary")} onClick={startCreate} disabled={locked}>Novo rascunho</button>
@@ -279,7 +279,7 @@ function Inner({ uid, canWrite }: { uid: string; canWrite: boolean }) {
                     }}>
                       <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
                         <span style={{ fontWeight: 800, fontSize: 14, color: NAVY, overflowWrap: "anywhere" }}>{c.company_name}</span>
-                        <span style={{ display: "flex", gap: 4 }}><Chip>{c.state === "active" ? "Ativo" : "Rascunho"}</Chip><Chip color={GOLD}>v{c.current_version}</Chip></span>
+                        <span style={{ display: "flex", gap: 4 }}><Chip>{c.state === "active" ? "Ativo" : c.state === "suspended" ? "Suspenso" : c.state === "ended" ? "Encerrado" : "Rascunho"}</Chip><Chip color={GOLD}>v{c.current_version}</Chip></span>
                       </div>
                       <div style={{ fontSize: 12, color: MUTED, marginTop: 3 }}>{c.plan_name || planLabel(c.plan_id)} · {c.seat_count} licenças</div>
                       <div style={{ fontSize: 12, marginTop: 2, color: NAVY }}>{fmtCents(c.total_cents)} / {intervalLabel(c.billing_interval)}</div>

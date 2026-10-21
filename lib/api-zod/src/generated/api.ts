@@ -237,6 +237,8 @@ export const GetCorporateCreditMovementsResponse = zod.object({
         "license_added",
         "license_removed",
         "plan_cycle",
+        "resume_cycle",
+        "contract_ended",
       ]),
       created_at: zod.coerce.date(),
     }),
@@ -695,6 +697,152 @@ export const CancelCorporateCommercialResponse = zod.object({
   status: zod.enum(["pending", "applied", "cancelled"]),
 });
 
+export const GetCorporateLifecycleParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const GetCorporateLifecycleResponse = zod.object({
+  state: zod.enum(["draft", "active", "suspended", "ended"]),
+  current_version: zod.number().min(1),
+  suspended_at: zod.coerce.date().nullable(),
+  pending: zod.union([
+    zod.object({
+      id: zod.string().uuid(),
+      effective_at: zod.coerce.date(),
+      requested_by: zod.string().uuid(),
+    }),
+    zod.null(),
+  ]),
+});
+
+export const PreviewCorporateLifecycleParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const previewCorporateLifecycleBodyExpectedVersionMax = 1999999997;
+
+export const PreviewCorporateLifecycleBody = zod.object({
+  expected_version: zod
+    .number()
+    .min(1)
+    .max(previewCorporateLifecycleBodyExpectedVersionMax),
+  action: zod.enum(["suspend", "resume", "end"]),
+  effective_at: zod.coerce.date().nullable(),
+});
+
+export const previewCorporateLifecycleResponseInputExpectedVersionMax = 1999999997;
+
+export const previewCorporateLifecycleResponsePreviewHashRegExp = new RegExp(
+  "^[a-f0-9]{64}$",
+);
+export const previewCorporateLifecycleResponseCommercialCancellationsMin = 0;
+
+export const previewCorporateLifecycleResponsePendingInvitationsMin = 0;
+
+export const previewCorporateLifecycleResponseBeneficiariesMin = 0;
+
+export const previewCorporateLifecycleResponseEstimatedAiMin = 0;
+
+export const previewCorporateLifecycleResponseEstimatedRevealMin = 0;
+
+export const PreviewCorporateLifecycleResponse = zod.object({
+  input: zod.object({
+    expected_version: zod
+      .number()
+      .min(1)
+      .max(previewCorporateLifecycleResponseInputExpectedVersionMax),
+    action: zod.enum(["suspend", "resume", "end"]),
+    effective_at: zod.coerce.date().nullable(),
+  }),
+  preview_hash: zod
+    .string()
+    .regex(previewCorporateLifecycleResponsePreviewHashRegExp),
+  from_state: zod.enum(["active", "suspended"]),
+  to_state: zod.enum(["active", "suspended", "ended"]),
+  effective_at: zod.coerce.date(),
+  credit_effect: zod.enum(["preserve", "current_cycle", "zero"]),
+  cycle_start: zod.coerce.date().nullable(),
+  commercial_cancellations: zod
+    .number()
+    .min(previewCorporateLifecycleResponseCommercialCancellationsMin),
+  pending_invitations: zod
+    .number()
+    .min(previewCorporateLifecycleResponsePendingInvitationsMin),
+  beneficiaries: zod
+    .number()
+    .min(previewCorporateLifecycleResponseBeneficiariesMin),
+  estimated_ai: zod
+    .number()
+    .min(previewCorporateLifecycleResponseEstimatedAiMin),
+  estimated_reveal: zod
+    .number()
+    .min(previewCorporateLifecycleResponseEstimatedRevealMin),
+});
+
+export const ConfirmCorporateLifecycleParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const ConfirmCorporateLifecycleHeader = zod.object({
+  "Idempotency-Key": zod.string().uuid(),
+});
+
+export const confirmCorporateLifecycleBodyInputExpectedVersionMax = 1999999997;
+
+export const confirmCorporateLifecycleBodyPreviewHashRegExp = new RegExp(
+  "^[a-f0-9]{64}$",
+);
+
+export const ConfirmCorporateLifecycleBody = zod.object({
+  input: zod.object({
+    expected_version: zod
+      .number()
+      .min(1)
+      .max(confirmCorporateLifecycleBodyInputExpectedVersionMax),
+    action: zod.enum(["suspend", "resume", "end"]),
+    effective_at: zod.coerce.date().nullable(),
+  }),
+  preview_hash: zod
+    .string()
+    .regex(confirmCorporateLifecycleBodyPreviewHashRegExp),
+});
+
+export const ConfirmCorporateLifecycleResponse = zod.object({
+  id: zod.string().uuid(),
+  version: zod.number().min(1),
+  state: zod.enum(["active", "suspended", "ended"]),
+  change_id: zod.string().uuid(),
+  status: zod.enum(["pending", "applied", "cancelled"]),
+  replayed: zod.boolean(),
+});
+
+export const CancelCorporateLifecycleParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const CancelCorporateLifecycleHeader = zod.object({
+  "Idempotency-Key": zod.string().uuid(),
+});
+
+export const cancelCorporateLifecycleBodyExpectedVersionMax = 1999999999;
+
+export const CancelCorporateLifecycleBody = zod.object({
+  expected_version: zod
+    .number()
+    .min(1)
+    .max(cancelCorporateLifecycleBodyExpectedVersionMax),
+  change_id: zod.string().uuid(),
+});
+
+export const CancelCorporateLifecycleResponse = zod.object({
+  id: zod.string().uuid(),
+  version: zod.number().min(1),
+  state: zod.enum(["active", "suspended", "ended"]),
+  change_id: zod.string().uuid(),
+  status: zod.enum(["pending", "applied", "cancelled"]),
+  replayed: zod.boolean(),
+});
+
 /**
  * @summary Invitations matching the authenticated user's verified current email
  */
@@ -763,7 +911,7 @@ export const ListCorporateContractSummariesResponse = zod.object({
     zod.object({
       id: zod.string().uuid(),
       current_version: zod.number().min(1),
-      state: zod.enum(["draft", "active"]),
+      state: zod.enum(["draft", "active", "suspended", "ended"]),
       updated_at: zod.string(),
       company_name: zod.string(),
       plan_id: zod.enum(["basico", "professional", "empresa", "executivo"]),

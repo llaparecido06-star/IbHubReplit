@@ -51,7 +51,7 @@ export async function createGuestDraft(actorId: string, requestId: string, paylo
 export async function listCorporateDrafts(before?: string) {
   let query = db.from("corporate_contracts")
     .select("id,state,current_version,created_by,created_at,updated_at")
-    .in("state", ["draft", "active"]).order("id", { ascending: false }).limit(26);
+    .in("state", ["draft", "active", "suspended", "ended"]).order("id", { ascending: false }).limit(26);
   if (before) query = query.lt("id", before);
   const { data, error } = await query;
   checkError(error);

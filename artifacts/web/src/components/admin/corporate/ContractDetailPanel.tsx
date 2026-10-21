@@ -5,6 +5,7 @@ import { Chip, GOLD, MUTED, NAVY, BORDER, btn, card } from "./ui";
 import { TermsSummary } from "./CorporateContractForm";
 import { BeneficiaryPanel } from "./BeneficiaryPanel";
 import { CommercialPanel } from "./CommercialPanel";
+import { LifecyclePanel } from "./LifecyclePanel";
 import type { CorporateCatalog } from "@/services/corporateContracts";
 
 const KIND: Record<string, string> = { ai: "Busca IA", reveal: "Revelações" };
@@ -13,6 +14,8 @@ const ACTION: Record<string, string> = {
   corporate_invite: "Convite solicitado", corporate_resend: "Reenvio solicitado",
   corporate_cancel: "Convite cancelado", corporate_replace: "Substituição de beneficiário solicitada", corporate_remove_beneficiary: "Beneficiário removido do contrato", corporate_accept: "Beneficiário confirmou a reserva",
   corporate_commercial_schedule: "Alteração comercial agendada", corporate_commercial_apply: "Alteração comercial aplicada", corporate_plan_apply: "Troca de plano aplicada", corporate_commercial_cancel: "Alteração comercial cancelada",
+  corporate_suspended: "Contrato suspenso", corporate_resumed: "Contrato retomado", corporate_end_scheduled: "Encerramento agendado", corporate_ended: "Contrato encerrado", corporate_end_cancelled: "Encerramento cancelado",
+  resume_cycle: "Novo ciclo na retomada", contract_ended: "Saldos zerados no encerramento",
 };
 const h3 = { fontSize: 12, fontWeight: 800, letterSpacing: 0.6, textTransform: "uppercase" as const, color: MUTED, margin: "0 0 8px" };
 
@@ -25,10 +28,13 @@ export function ContractDetailPanel({ detail, canWrite, locked, onRevise, onRefr
   const [review, setReview] = useState(false);
   const [benBusy, setBenBusy] = useState(false);
   const [comBusy, setComBusy] = useState(false);
+  const [lcBusy, setLcBusy] = useState(false);
   const busyCb = useRef(onInviteBusy); busyCb.current = onInviteBusy;
-  useEffect(() => { busyCb.current(benBusy || comBusy); }, [benBusy, comBusy]);
+  useEffect(() => { busyCb.current(benBusy || comBusy || lcBusy); }, [benBusy, comBusy, lcBusy]);
   const { contract, revision: rev, wallets, history } = detail;
-  const active = contract.state === "active";
+  const active = contract.state !== "draft";
+  const live = contract.state === "active";
+  const stLabel = contract.state === "suspended" ? "Suspenso" : contract.state === "ended" ? "Encerrado" : "Ativo";
   const t = rev.terms, snap = rev.plan_snapshot;
   const calc = calcTotals(t.seat_count, t.unit_price_cents, t.discount_bps);
   const kinds = (["ai", "reveal"] as const).map(k => {
@@ -42,7 +48,7 @@ export function ContractDetailPanel({ detail, canWrite, locked, onRevise, onRefr
           <div style={{ minWidth: 0 }}>
             <h2 style={{ fontSize: 18, margin: 0, color: NAVY, overflowWrap: "anywhere" }}>{t.company_name}</h2>
             <div style={{ display: "flex", gap: 6, marginTop: 6, flexWrap: "wrap" }}>
-              {active ? <Chip color={GOLD}>Ativo</Chip> : <><Chip color={GOLD}>Rascunho</Chip><Chip>Sem cobrança</Chip><Chip>Sem liberação</Chip></>}<Chip color={NAVY}>v{contract.current_version}</Chip>
+              {active ? <Chip color={GOLD}>{stLabel}</Chip> : <><Chip color={GOLD}>Rascunho</Chip><Chip>Sem cobrança</Chip><Chip>Sem liberação</Chip></>}<Chip color={NAVY}>v{contract.current_version}</Chip>
             </div>
           </div>
           <div style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
@@ -88,8 +94,9 @@ export function ContractDetailPanel({ detail, canWrite, locked, onRevise, onRefr
       </section>
 
       <BeneficiaryPanel key={contract.id} contractState={contract.state} contractId={contract.id} contractVersion={contract.current_version} canWrite={canWrite}
-        blocked={saveBlocked || comBusy} onChanged={onBeneficiariesChanged} onBusy={setBenBusy} />
-      {active && <CommercialPanel key={contract.id} detail={detail} canWrite={canWrite} locked={saveBlocked || benBusy} catalog={catalog} onChanged={onBeneficiariesChanged} onBusy={setComBusy} />}
+        blocked={saveBlocked || comBusy || lcBusy} onChanged={onBeneficiariesChanged} onBusy={setBenBusy} />
+      {active && <LifecyclePanel key={`lc-${contract.id}`} detail={detail} canWrite={canWrite} locked={saveBlocked || benBusy || comBusy} onChanged={onBeneficiariesChanged} onBusy={setLcBusy} />}
+      {live && <CommercialPanel key={contract.id} detail={detail} canWrite={canWrite} locked={saveBlocked || benBusy || lcBusy} catalog={catalog} onChanged={onBeneficiariesChanged} onBusy={setComBusy} />}
 
       <section style={card} aria-label="Histórico">
         <h3 style={h3}>Auditoria (últimos {detail.history_limit})</h3>
