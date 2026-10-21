@@ -227,7 +227,7 @@ describe("Retail SKU inventory contract", () => {
     expect(response.body.answer).toContain("ordenados por volume");
     expect(JSON.stringify(state.commits[0].p_execution_plan)).toBe(previous);
   });
-  it("puts the coverage warning before data when three nameless EANs block the other source", async () => {
+  it("lists validated products from both sources when three other EANs lack descriptions", async () => {
     state.proposedTool = "search_retail_products";
     state.proposed = { marca: "GARZON" };
     state.rows = inventory();
@@ -236,14 +236,53 @@ describe("Retail SKU inventory contract", () => {
     const before = structuredClone(state.rows);
     const response = await ask("Quais todos os SKUs da GARZON?");
     expect(response.body.answer).toMatch(/^\*\*Resultado parcial/);
-    expect(response.body.answer).toContain("Conjunto A: identificação inconclusiva");
+    expect(response.body.answer).toContain("Conjunto A: 3 SKUs sem descrição completa não foram incluídos");
     expect(response.body.answer).toContain(state.rows[2]["DESCRICAO COMPLETA"]);
     expect(response.body.answer).toContain(`EAN ${state.rows[2]["CODIGO BARRA"]}`);
-    expect(response.body.answer).not.toContain(state.rows[0]["DESCRICAO COMPLETA"]);
-    expect(response.body.answer).not.toContain(state.rows[1]["DESCRICAO COMPLETA"]);
+    expect(response.body.answer).toContain(state.rows[0]["DESCRICAO COMPLETA"]);
+    expect(response.body.answer).toContain(state.rows[1]["DESCRICAO COMPLETA"]);
+    expect(response.body.answer).not.toContain("identificação inconclusiva");
+    expect(state.commits[0].p_receipt.evidence.retail_source_attempts[0]).toMatchObject({
+      status: "data", result_count: 2,
+      excluded_description_eans: ["7890000000010", "7890000000011", "7890000000012"],
+    });
     expect(state.rows).toEqual(before);
     // Data delivered still follows the existing billing policy; these are fixture credits only.
     expect(state.commits).toHaveLength(1); expect(state.credits).toBe(19);
+  });
+  it("reproduces 23 source-A records with 3 nameless identities and one separately preserved source-B record", async () => {
+    state.proposedTool = "search_retail_products"; state.proposed = { marca: "GARZON" };
+    state.rows = Array.from({ length: 23 }, (_, index) => row(index + 1, "GARZON", 100, {
+      GARRAFAS: String(index + 10), "DESCRICAO COMPLETA": index < 3 ? null : `GARZON ROTULO COMPLETO ${index + 1} 750ML`,
+    }));
+    state.rows.push(row(24, "GARZON", 120, { FONTE: "VAREJO", "CODIGO BARRA": 7890000000023,
+      GARRAFAS: "999", "DESCRICAO COMPLETA": "GARZON ESTATE TANNAT B 750ML" }));
+    const before = structuredClone(state.rows);
+    const response = await ask("Principais skus de garzon?");
+    // Generic 'principais' retains the normal display cap; 'todos' raises it to 50.
+    expect(response.body.answer).toContain("Exibindo 20 de 21 registros validados");
+    const all = await ask("Quais todos os SKUs da GARZON?");
+    expect(all.body.answer.match(/\*\*\d+\. /g)).toHaveLength(21);
+    expect(all.body.answer).toContain("1. GARZON — GARZON ESTATE TANNAT B 750ML");
+    expect(all.body.answer.match(/EAN 7890000000023/g)).toHaveLength(2);
+    expect(all.body.answer).toContain("3 SKUs sem descrição completa");
+    for (const record of state.rows.slice(0, 3)) expect(all.body.answer).not.toContain(`EAN ${record["CODIGO BARRA"]}`);
+    expect(state.commits.at(-1)!.p_receipt.evidence.retail_source_attempts).toMatchObject([
+      { status: "data", result_count: 20, excluded_description_eans: [
+        "7890000000001", "7890000000002", "7890000000003",
+      ] },
+      { status: "data", result_count: 1 },
+    ]);
+    expect(state.rows).toEqual(before); expect(state.commits).toHaveLength(2);
+  });
+  it("still returns validated source-A products when source B has no matches", async () => {
+    state.proposedTool = "search_retail_products"; state.proposed = { marca: "GARZON" };
+    state.rows = [row(1, "GARZON", 100), row(2, "GARZON", 100, { "DESCRICAO COMPLETA": null })];
+    const response = await ask("Quais todos os SKUs da GARZON?");
+    expect(response.body.answer).toContain("VINHO TINTO GARZON 750ML");
+    expect(response.body.answer).toContain("1 SKU sem descrição completa não foi incluído");
+    expect(response.body.answer).not.toContain("Nenhum crédito");
+    expect(state.commits).toHaveLength(1);
   });
   it("makes the display cap explicit instead of calling 50 results a complete inventory", async () => {
     state.rows = Array.from({ length: 51 }, (_, index) => row(index + 1, "GARZON", 100,
@@ -260,10 +299,10 @@ describe("Retail SKU inventory contract", () => {
 
 describe("Retail real HTTP route with isolated database/provider fixtures", () => {
   const productQuestion = "Quais os rótulos de vinhos nacionais mais vendidos?";
-  it.each([null, "", "   ", "-"])("refuses a nameless product (%s) without a partial result, charge or historical rewrite", async description => {
+  it.each([null, "", "   ", "-"])("refuses a wholly nameless result (%s) without data, charge or historical rewrite", async description => {
     state.proposedTool = "search_retail_products";
     state.proposed = { order_by: "value_desc" };
-    state.rows = [row(1, "ALFA", 100, { "DESCRICAO COMPLETA": description }), row(2, "BETA", 200)];
+    state.rows = [row(1, "ALFA", 100, { "DESCRICAO COMPLETA": description })];
     const history = { mode: "retail", plan_hash: "historical-fixture", execution: { tool_args: [] } };
     state.filtros._lastMarketAiExecutionPlan = structuredClone(history);
     const response = await ask(productQuestion);

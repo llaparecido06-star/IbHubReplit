@@ -2,7 +2,7 @@
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { writeFile } from "node:fs/promises";
-import { inspectRetailEanQuality } from "../../artifacts/api-server/src/lib/marketAiRetailQuality.ts";
+import { inspectRetailEanQuality, selectRetailRowsForProductList } from "../../artifacts/api-server/src/lib/marketAiRetailQuality.ts";
 const { Client } = createRequire(resolve(process.cwd(), "artifacts/api-server/package.json"))("pg");
 let client;
 try {
@@ -33,8 +33,10 @@ try {
   const bySource = ["SCANTECH", "VAREJO"].map((source, index) => {
     const group = rows.filter(row => row.FONTE === source);
     const quality = inspectRetailEanQuality(group);
+    const available = selectRetailRowsForProductList(group);
     return { label: `Conjunto ${index === 0 ? "A" : "B"}`, rows: group.length,
       summary: quality.summary, issues: quality.issues,
+      availableForListing: available.rows.length, excludedDescriptionEans: available.excludedDescriptionEans,
       records: group.map(row => ({ id: row.id, ean: String(row["CODIGO BARRA"]), brand: row.MARCA,
         description: row["DESCRICAO COMPLETA"], size: row["TAM. EMBALAGEM"],
         type: row.TIPO, category: row.CATEGORIA, origin: row["PAIS DE ORIGEM"] })),

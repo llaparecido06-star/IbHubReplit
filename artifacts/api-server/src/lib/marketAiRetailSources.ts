@@ -8,6 +8,7 @@ export const RETAIL_PRODUCT_SOURCE_POLICY = {
   presentation: "single_ranking_separate_records",
   limit: "global",
   merge_sources: false,
+  missing_description_policy: "product_lists_omit_nameless_eans_with_warning",
 } as const;
 
 /** Brand/category aggregates are deliberately outside the product-source policy. */
@@ -27,10 +28,11 @@ export type RetailSourceAttempt = {
   status: "data" | "empty" | "technical_failure" | "quality_refusal";
   result_count: number;
   result_eans: string[];
+  excluded_description_eans?: string[];
 };
 
 export type RetailSourceResult =
-  | { status: "data"; rows: Array<Record<string, unknown>> }
+  | { status: "data"; rows: Array<Record<string, unknown>>; excluded_description_eans?: string[] }
   | { status: "empty" | "technical_failure" | "quality_refusal"; reason?: string };
 
 export function retailIdentityKey(row: Record<string, unknown>, identity: string): string {
@@ -67,6 +69,8 @@ export async function queryIndependentRetailSources(
     const attempt: RetailSourceAttempt = { source, label, status: result.status,
       result_count: result.status === "data" ? result.rows.length : 0,
       result_eans: result.status === "data" ? result.rows.map(row => String(row["CODIGO BARRA"])) : [],
+      ...(result.status === "data" && result.excluded_description_eans?.length
+        ? { excluded_description_eans: result.excluded_description_eans } : {}),
     };
     return { ...attempt, result };
   }));
@@ -75,7 +79,11 @@ export async function queryIndependentRetailSources(
   );
   const hasData = results.some(result => result.status === "data");
   if (!hasData && results.every(result => result.status === "empty")) return emptyMessage;
-  const limitedCoverage = results.filter(result => result.status !== "data").map(result => {
+  const limitedCoverage = results.filter(result => result.status !== "data" || result.excluded_description_eans?.length).map(result => {
+    if (result.status === "data") {
+      const count = result.excluded_description_eans!.length;
+      return `${result.label}: ${count} ${count === 1 ? "SKU sem descrição completa não foi incluído" : "SKUs sem descrição completa não foram incluídos"}; os demais registros foram validados.`;
+    }
     const note = result.status === "empty" ? "sem registros correspondentes"
       : result.status === "technical_failure" ? "indisponível por falha técnica"
         : "identificação inconclusiva; nenhum registro desse conjunto foi incluído";
@@ -88,7 +96,8 @@ export async function queryIndependentRetailSources(
     return `${reason ?? "⚠️ FALHA NA CONSULTA. Nenhum conjunto pôde responder. Nenhum crédito será descontado."}\n${limitedCoverage}`;
   }
   const rows = results.flatMap(item => item.result.status === "data" ? item.result.rows : []);
-  const incomplete = results.some(item => item.status === "technical_failure" || item.status === "quality_refusal");
+  const incomplete = results.some(item => item.status === "technical_failure" || item.status === "quality_refusal"
+    || Boolean(item.excluded_description_eans?.length));
   const warning = incomplete
     ? `**Resultado parcial. Cobertura limitada: não foi possível listar todos os SKUs/produtos deste recorte.** ${limitedCoverage}\n\n` : "";
   return `${warning}${render(rows)}\n\nRanking único dos registros disponíveis, sem somar ou unificar registros de conjuntos diferentes.${

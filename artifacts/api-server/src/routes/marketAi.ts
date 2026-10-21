@@ -23,7 +23,7 @@ import { parseMarketAiChunkMetadata } from "../lib/marketAiVisualExtraction.js";
 import { requireAdminPermission, resolveUserIdOptional as resolveUserId } from "../lib/planCheck.js";
 import { extractForeignCommercialActors } from "../lib/marketAiCommercialActorLanguages.js";
 import { applyRetailScopeConstraints, inheritRetailScope, matchesRetailScope, formatRetailScopeDetails, retailHasExplicitVolume, retailHasSkuIntent, previousRetailScopePlan, RETAIL_SCOPE_COLUMNS } from "../lib/marketAiRetailScope.js";
-import { assertRetailEanQuality, inspectRetailEanQuality, retailEanKey, retailQualityFailure } from "../lib/marketAiRetailQuality.js";
+import { assertRetailEanQuality, inspectRetailEanQuality, selectRetailRowsForProductList, retailEanKey, retailQualityFailure } from "../lib/marketAiRetailQuality.js";
 import { queryIndependentRetailSources, retailIdentityKey, type RetailSourceAttempt, type RetailSourceResult } from "../lib/marketAiRetailSources.js";
 import {
   applyPlanChangeToAllCredits,
@@ -6769,8 +6769,9 @@ export function buildRetailResultTitle(args: any, kind: "products" | "ranking" =
  * description or price filter must not hide a conflicting sibling observation.
  * This is read-only, paginated and bounded; truncation is never treated as proof.
  */
-async function retailProductEvidence(selected: Array<Record<string, unknown>>, args: any): Promise<{
+async function retailProductEvidence(selected: Array<Record<string, unknown>>, args: any, allowMissingDescriptions = false): Promise<{
   rows: Array<Record<string, unknown>>; error?: string; status?: "technical_failure" | "quality_refusal";
+  excludedDescriptionEans?: string[];
 }> {
   const keys = [...new Set(selected.map(row => retailEanKey(row["CODIGO BARRA"])))];
   if (keys.some(key => !/^\d{8,13}$/.test(key))) {
@@ -6808,6 +6809,15 @@ async function retailProductEvidence(selected: Array<Record<string, unknown>>, a
     rows: [], status: "quality_refusal", error: toolFailureMsg("Evidência completa dos EANs Retail indisponível."),
   };
   const quality = inspectRetailEanQuality(evidence);
+  if (allowMissingDescriptions && quality.issues.length
+    && quality.issues.every(issue => issue.code === "missing_description")) {
+    const available = selectRetailRowsForProductList(evidence);
+    if (available.rows.length && !available.issues.length) {
+      logger.warn({ summary: quality.summary, excludedCount: available.excludedDescriptionEans.length },
+        "Retail product list omitted nameless identities with explicit coverage warning");
+      return { rows: available.rows, excludedDescriptionEans: available.excludedDescriptionEans };
+    }
+  }
   if (quality.issues.length) {
     logger.warn({ summary: quality.summary }, "Retail product identity validation refused consolidation");
     return { rows: [], status: "quality_refusal", error: retailQualityFailure(quality.issues) };
@@ -6897,19 +6907,22 @@ async function queryRetailProductSource(args: any): Promise<RetailSourceResult> 
   rows = rows.filter(row => isRetailUsablePriceRecord(row)
     && matchesRetailScope(row, { ...args, descricao: undefined }));
   if (!rows.length) return { status: "empty" };
-  const evidence = await retailProductEvidence(rows, args);
+  const evidence = await retailProductEvidence(rows, args, true);
   if (evidence.error) return { status: evidence.status!, reason: evidence.error };
+  const emptyAfterEvidence = (): RetailSourceResult => evidence.excludedDescriptionEans?.length
+    ? { status: "quality_refusal", reason: toolFailureMsg("Há SKUs sem descrição completa; não foi possível confirmar registros identificados para este recorte.") }
+    : { status: "empty" };
   rows = evidence.rows.filter(row => (!args.tipo || matchesRetailWineType(row.TIPO, args.tipo)));
 
   if (args.descricao) {
     rows = rows.filter((row: any) =>
       matchesRetailProductDescription(row["DESCRICAO COMPLETA"], args.descricao)
     );
-    if (rows.length === 0) return { status: "empty" };
+    if (rows.length === 0) return emptyAfterEvidence();
   }
 
   rows = rows.filter((row: any) => isRetailUsablePriceRecord(row) && matchesRetailScope(row, args));
-  if (rows.length === 0) return { status: "empty" };
+  if (rows.length === 0) return emptyAfterEvidence();
 
   if (args.codigo_barra) {
     const requestedEan = String(args.codigo_barra);
@@ -6932,14 +6945,15 @@ async function queryRetailProductSource(args: any): Promise<RetailSourceResult> 
       if (args.preco_max != null && p > Number(args.preco_max)) return false;
       return true;
     });
-    if (rows.length === 0) return { status: "empty" };
+    if (rows.length === 0) return emptyAfterEvidence();
   }
 
   // Product/SKU lookups are EAN-level results. Consolidate duplicate EAN rows
   // before sorting so one SKU is not repeated and its average is accurate.
   rows = aggregateRetailRowsByEan(rows) as any[];
   if (rows.length === 0) return { status: "empty" };
-  return { status: "data", rows };
+  return { status: "data", rows, ...(evidence.excludedDescriptionEans?.length
+    ? { excluded_description_eans: evidence.excludedDescriptionEans } : {}) };
 }
 
 function formatRetailProducts(rows: Array<Record<string, unknown>>, args: any): string {

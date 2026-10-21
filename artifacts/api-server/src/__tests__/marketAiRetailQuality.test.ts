@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { aggregateRetailRowsByEan, calculateRetailProductAverages } from "../routes/marketAi.js";
-import { inspectRetailEanQuality } from "../lib/marketAiRetailQuality.js";
+import { inspectRetailEanQuality, selectRetailRowsForProductList } from "../lib/marketAiRetailQuality.js";
 
 const row = (extra: Record<string, unknown> = {}) => ({
   "CODIGO BARRA": "7890000000001", MARCA: "ALFA", FABRICANTE: "FABRICANTE FIXTURE",
@@ -10,6 +10,31 @@ const row = (extra: Record<string, unknown> = {}) => ({
 });
 
 describe("Retail source quality: identity, not EAN alone", () => {
+  it("allows an explicitly partial product list, not a strict aggregate, when only some EANs have no description", () => {
+    const rows = [
+      row({ FONTE: "SCANTECH" }),
+      row({ FONTE: "SCANTECH", "CODIGO BARRA": "7890000000002", "DESCRICAO COMPLETA": null }),
+    ];
+    const original = structuredClone(rows);
+    expect(inspectRetailEanQuality(rows).rows).toEqual([]);
+    expect(() => aggregateRetailRowsByEan(rows)).toThrow("sem descrição");
+    expect(selectRetailRowsForProductList(rows)).toMatchObject({
+      rows: [rows[0]], issues: [], excludedDescriptionEans: ["7890000000002"],
+    });
+    expect(rows).toEqual(original);
+  });
+  it("never permits a partial list to bypass conflicting identities or cross-source evidence", () => {
+    const rows = [
+      row({ FONTE: "SCANTECH" }),
+      row({ FONTE: "SCANTECH", MARCA: "INCOMPATIVEL" }),
+      row({ FONTE: "SCANTECH", "CODIGO BARRA": "7890000000002", "DESCRICAO COMPLETA": null }),
+    ];
+    expect(selectRetailRowsForProductList(rows).rows).toEqual([]);
+    expect(selectRetailRowsForProductList(rows).issues.some(issue => issue.code === "identity_conflict")).toBe(true);
+    const mixed = [row({ FONTE: "SCANTECH", "DESCRICAO COMPLETA": null }), row({ FONTE: "VAREJO" })];
+    expect(selectRetailRowsForProductList(mixed).rows).toEqual([]);
+    expect(selectRetailRowsForProductList(mixed).issues[0].code).toBe("missing_description");
+  });
   it("keeps conflicting cross-source metadata and metrics independent in shared utilities", () => {
     const rows = [row({ FONTE: "SCANTECH" }), row({ FONTE: "VAREJO", MARCA: "BETA",
       "DESCRICAO COMPLETA": "PACK BETA 6X750ML", "TAM. EMBALAGEM": 4500, TIPO: "PACK 06 UNIDADES",

@@ -69,3 +69,19 @@ A ordenação Retail existente usa vendas em garrafas, sem exibir absolutos.
 Antecipar o aviso se uma fonte não puder contribuir; nunca chamar uma lista
 parcial ou truncada de “todos os SKUs”. Não relaxar qualidade ou corrigir nomes
 para aumentar artificialmente a cobertura.
+
+## Ausência isolada de descrição não bloqueia toda a lista
+
+Listagens de produtos/SKUs devem aproveitar identidades já validadas da mesma
+fonte quando o único problema dos demais EANs é ausência total de descrição.
+Os EANs sem nome ficam fora da lista, com aviso antecipado de cobertura e contagem.
+
+**Why:** O usuário apontou que a recusa de toda a fonte por poucos cadastros sem
+nome continuava retornando um único produto. O aviso sozinho não resolveu a
+necessidade de listar os produtos identificados.
+
+**How to apply:** Buscar evidência completa antes de separar os EANs. Nunca
+emprestar nomes entre fontes nem escolher uma versão em conflito. Qualquer
+conflito, descrição ambígua, EAN inválido ou falha de evidência ainda recusa
+a fonte; médias e agregações mantêm validação estrita. Não alterar a fonte
+ou a cobrança como efeito dessa seleção explícita para a apresentação.

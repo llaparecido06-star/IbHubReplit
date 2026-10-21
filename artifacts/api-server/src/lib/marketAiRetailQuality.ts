@@ -118,3 +118,25 @@ export function assertRetailEanQuality(rows: RetailRow[]): RetailRow[] {
   if (result.issues.length) throw new Error(retailQualityFailure(result.issues));
   return result.rows;
 }
+
+/**
+ * Product lists may omit wholly nameless identities, but only with explicit
+ * coverage evidence. Conflicts, ambiguous descriptions and invalid EANs remain
+ * fatal to that source. Strict aggregation/price callers keep the default guard.
+ */
+export function selectRetailRowsForProductList(rows: RetailRow[]): {
+  rows: RetailRow[]; issues: RetailQualityIssue[]; excludedDescriptionEans: string[];
+} {
+  const quality = inspectRetailEanQuality(rows);
+  if (!quality.issues.length) return { rows: quality.rows, issues: [], excludedDescriptionEans: [] };
+  if (quality.issues.some(issue => issue.code !== "missing_description")
+    || new Set(rows.map(row => row.FONTE)).size !== 1) {
+    return { rows: [], issues: quality.issues, excludedDescriptionEans: [] };
+  }
+  const excluded = new Set(quality.issues.map(issue => issue.ean!));
+  // Each call is scoped to one physical source, verified by the evidence reader.
+  // A same-EAN observation with a valid description was already hydrated by
+  // inspectRetailEanQuality; only identities with no description at all get here.
+  const accepted = inspectRetailEanQuality(rows.filter(row => !excluded.has(retailEanKey(row["CODIGO BARRA"]))));
+  return { rows: accepted.rows, issues: accepted.issues, excludedDescriptionEans: [...excluded] };
+}
