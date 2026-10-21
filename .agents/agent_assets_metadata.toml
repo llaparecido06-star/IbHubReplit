@@ -231,3 +231,17 @@ mtime_ms = 1792437067723
 storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:d8bcdebb-60bd-4856-affe-92aeed4161f0/29161fb8-fe42-4aab-aed5-1442b763bb09/ece97574-bbdf-4ba8-95ed-6d8b9f089700"
 storage_version_token = "1792437113398133"
 content_type = "text/csv"
+
+[[outputs]]
+id = "FUtfzjE4M-7ALUfoq3I3B"
+uri = "file://docs/empresarial-fase-1.html"
+type = "html"
+title = "ibhub — Fase 1: regras e matriz de benefícios"
+description = "Catálogo verificado, modalidades propostas, proteção dos contratos existentes e decisões pendentes. Documento sem dados pessoais; nenhuma mudança em planos, acessos ou créditos."
+logical_id = "4f549f57-dc27-4316-9e1f-dde1f39f2897"
+content_hash = "sha256:8f4e3dfe59998aca8115983384da70dbbbbca004a7a3c4b7add010f2934622b6"
+size = 14213
+mtime_ms = 1792592192597
+storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:d8bcdebb-60bd-4856-affe-92aeed4161f0/4f549f57-dc27-4316-9e1f-dde1f39f2897/39a8a2c0-c1be-4e31-9fae-0d408d44a1be"
+storage_version_token = "1792592216729903"
+content_type = "text/html"

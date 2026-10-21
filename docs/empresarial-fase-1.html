@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ibhub — Fase 1: regras de acessos e contratação empresarial</title>
+<style>
+:root{font-family:Arial,Helvetica,sans-serif;color:#172535;background:#edf1f5;line-height:1.6}
+body{margin:0}main{max-width:1000px;margin:32px auto;background:white;padding:44px;border-radius:12px}
+h1,h2,h3{line-height:1.25;color:#0d1b2a}h1{font-size:30px;margin:8px 0 18px}h2{margin-top:36px;font-size:23px}h3{font-size:18px}
+.label{color:#795d20;font-size:12px;font-weight:bold;letter-spacing:1.2px;text-transform:uppercase}
+.meta,small{color:#596777}.box{background:#f5f7fa;border-left:4px solid #d1a859;padding:16px 20px;margin:22px 0}
+.pending{border-color:#ad6933;background:#fff7ed}.table{overflow:auto}table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;vertical-align:top;padding:11px 12px;border:1px solid #dbe1e7}th{background:#0d1b2a;color:white}
+li{margin:6px 0}code{background:#edf1f5;padding:2px 4px;border-radius:3px}
+.tag{font-size:12px;font-weight:bold;color:#4d6429}footer{border-top:1px solid #ddd;margin-top:36px;padding-top:16px;font-size:13px;color:#596777}
+@media(max-width:700px){main{margin:0;padding:24px;border-radius:0}h1{font-size:25px}}
+@media print{body{background:white}main{margin:0;padding:0;max-width:none}h2,h3{break-after:avoid}tr,.box{break-inside:avoid}th{background:#eee;color:black}}
+</style>
+</head>
+<body><main>
+<div class="label">ibhub · Especificação de negócio · Fase 1</div>
+<h1>Acessos individuais, convidado e contratação empresarial</h1>
+<p class="meta">Levantamento em 21/10/2026 · Proposta para validação · Sem implementação ou alteração de contratos.</p>
+<div class="box"><strong>Objetivo:</strong> permitir contratação empresarial por quantidade de acessos Basic ou Exclusive, com cotas individuais, e um convidado no plano individual mais caro, com benefícios equivalentes e carteira de IA compartilhada. Preservar integralmente as condições das empresas já contratadas.</div>
+
+<h2>1. Decisões já definidas pelo responsável do produto</h2>
+<ul>
+<li>Empresas já contratadas permanecem no formato atual. Não haverá migração automática.</li>
+<li>O plano individual mais caro terá um acesso adicional para uma pessoa escolhida pelo titular, com os mesmos acessos do plano e carteira compartilhada, sem multiplicar créditos.</li>
+<li>Os demais planos individuais continuam com apenas um acesso.</li>
+<li>Novos contratos empresariais serão organizados internamente e personalizados por quantidade de acessos Basic ou Exclusive.</li>
+<li>Cada acesso empresarial terá créditos individuais pagos pela empresa, sem carteira compartilhada como padrão.</li>
+</ul>
+
+<h2>2. Catálogo atual verificado</h2>
+<p>Consulta somente leitura ao catálogo do Supabase externo utilizado pela aplicação. Valores são referências atuais do catálogo, não nova tabela comercial, orçamento negociado ou validação de preços nas lojas. Cotas são direitos por ciclo, não saldos disponíveis de usuários.</p>
+<div class="table"><table>
+<thead><tr><th>Plano</th><th>ID interno</th><th>Preço-base cadastrado</th><th>IA por ciclo mensal</th><th>Revelações por ciclo mensal</th><th>Apresentações</th></tr></thead>
+<tbody>
+<tr><td>Basic</td><td><code>basico</code></td><td>R$ 149,99</td><td>10</td><td>2</td><td>Sem chave específica de acesso no plano</td></tr>
+<tr><td>Professional</td><td><code>professional</code></td><td>R$ 249,99</td><td>40</td><td>10</td><td>Sem chave específica de acesso no plano</td></tr>
+<tr><td>Exclusive</td><td><code>empresa</code></td><td>R$ 374,99</td><td>75</td><td>20</td><td>Sem chave específica de acesso no plano</td></tr>
+<tr><td>Enterprise</td><td><code>executivo</code></td><td>R$ 749,99</td><td>150</td><td>30</td><td>Acesso específico incluído; entrega FULL_ACCESS</td></tr>
+</tbody></table></div>
+<p><strong>Conclusão:</strong> Enterprise é o plano individual mais caro entre os planos ativos verificados. Não confundir Enterprise com a modalidade Empresarial personalizada. O ID <code>empresa</code> representa Exclusive, não comprova contrato empresarial.</p>
+
+<h3>Recortes e recursos relevantes do catálogo</h3>
+<ul>
+<li><strong>Basic:</strong> recortes anuais de Mercado e chaves anuais de KPIs, gráficos, tendências, regiões e variedades; feed, busca e feed exclusivo. Não contém a chave Criar Página Empresa.</li>
+<li><strong>Professional:</strong> recortes anual e trimestral, feed e busca; inclui Criar Página Empresa. Não presumir que seu nome ou preço implica herança de todas as chaves do Basic.</li>
+<li><strong>Exclusive:</strong> recortes anual e trimestral, respectivas chaves de análise, feed, busca e feed exclusivo; inclui Criar Página Empresa.</li>
+<li><strong>Enterprise:</strong> recortes mensal, trimestral e anual, chaves amplas de análise, Ideal.BI, Apresentações e criação de página empresarial.</li>
+</ul>
+<p>O catálogo define os benefícios-base. Liberações administrativas, cortesias, regras gerais, estado de pagamento e permissões da operação também podem afetar o acesso efetivo. Não transferir liberações particulares do titular ao convidado.</p>
+
+<h2>3. Matriz do novo modelo</h2>
+<div class="table"><table>
+<thead><tr><th>Modalidade</th><th>Pessoas</th><th>Benefícios</th><th>Créditos de IA</th></tr></thead>
+<tbody>
+<tr><td>Individual Basic, Professional ou Exclusive</td><td>1 titular</td><td>Plano contratado</td><td>Cota individual</td></tr>
+<tr><td>Individual Enterprise elegível</td><td>1 titular + 1 convidado</td><td>Mesmos benefícios-base do plano, sem poderes pessoais ou administrativos do titular</td><td>Uma carteira de 150 por ciclo entre ambos, sem duplicação, se mantido o catálogo atual</td></tr>
+<tr><td>Empresarial novo — Basic</td><td>X licenças nominais</td><td>Basic por licença, conforme oferta aceita</td><td>10 por licença por ciclo, se mantido o catálogo atual</td></tr>
+<tr><td>Empresarial novo — Exclusive</td><td>X licenças nominais</td><td>Exclusive por licença, conforme oferta aceita</td><td>75 por licença por ciclo, se mantido o catálogo atual</td></tr>
+<tr><td>Empresarial legado</td><td>Como contratado</td><td>Condições existentes</td><td>Sem recálculo ou alteração</td></tr>
+</tbody></table></div>
+<p><strong>Exemplo:</strong> seis licenças Exclusive representam seis cotas individuais de 75 créditos de IA e, conforme os benefícios do catálogo adotados no contrato, seis cotas individuais de 20 revelações. Os 450 créditos de IA são a soma das cotas, não uma carteira única nem um saldo a ser criado agora.</p>
+<p>Revelações permanecem em sua modalidade própria. Não criar compartilhamento de revelações nem uma nova cota gratuita para o convidado nesta mudança. O tratamento detalhado da revelação pelo convidado deve ser fechado antes de implementar esse fluxo, preservando direitos pessoais existentes.</p>
+
+<h2>4. Regras operacionais propostas para aprovação</h2>
+<ul>
+<li><strong>Identidade:</strong> cada pessoa utiliza cadastro, senha e histórico próprios. A licença não é um login compartilhado nem uma sessão simultânea.</li>
+<li><strong>Convidado:</strong> no máximo um ativo por titular elegível; sem cadeia de novos convites; vínculo aceito pelo próprio convidado e revogável pelo titular.</li>
+<li><strong>Privacidade:</strong> carteira compartilhada não dá acesso a perguntas, conversas ou arquivos privados da outra pessoa.</li>
+<li><strong>Poderes:</strong> benefícios do plano não transferem propriedade de páginas, gestão financeira, papéis administrativos ou liberações particulares do CRM.</li>
+<li><strong>Vigência:</strong> o benefício derivado acompanha o período autorizado da assinatura ou contrato que o sustenta. Regras de tolerância por inadimplência ainda dependem da oferta e do provedor.</li>
+<li><strong>Sobreposição:</strong> não sobrescrever assinatura pessoal. Não somar cotas recorrentes de múltiplas origens sem regra aprovada; manter fontes identificadas e seleção explícita da carteira quando necessário.</li>
+<li><strong>Substituição:</strong> trocar um beneficiário não repõe os créditos já gastos naquele ciclo. Não transferir histórico privado nem extras pessoais entre usuários.</li>
+<li><strong>Expansão empresarial:</strong> aumento de quantidade exige autorização comercial registrada; inclusão de usuário não é, por si só, autorização para cobrar.</li>
+<li><strong>Sem propagação:</strong> licenças empresariais Basic ou Exclusive não geram convidados adicionais.</li>
+<li><strong>Contrato:</strong> registrar versão da oferta, módulos, cotas, quantidade, ciclo e condições aceitas. Mudanças futuras do catálogo não podem reescrever silenciosamente o contrato.</li>
+</ul>
+
+<h2>5. Proteção dos contratos empresariais existentes</h2>
+<p><span class="tag">REGRA DEFINIDA</span> · Nenhuma empresa existente será migrada automaticamente.</p>
+<ol>
+<li>Antes de qualquer escrita nas fases seguintes, levantar os contratos e suas evidências em ambiente restrito, com acesso administrativo autorizado.</li>
+<li>Não classificar como empresa contratada apenas por possuir página, pelo plano <code>empresa</code>, por compartilhar carteira ou pelo nome do provedor.</li>
+<li>Reconciliar contrato/proposta e cobrança com responsáveis e beneficiários; casos sem evidência suficiente ficam como “pendente de classificação”.</li>
+<li>Propor identificação explícita da modalidade legada, com fotografia restrita das condições aplicáveis. Só registrar após revisão e autorização; não salvar dados pessoais neste documento.</li>
+<li>Enquanto houver classificação pendente, não aplicar automaticamente o novo fluxo ao vínculo potencialmente legado.</li>
+<li>Testar que convites, renovações, novas permissões e sincronizações não mudam benefícios, carteiras ou cobrança dos contratos legados.</li>
+</ol>
+<p><strong>Limite deste levantamento:</strong> foi verificado o catálogo e a estrutura de código, não realizado um censo financeiro dos contratos. Nenhum contrato foi marcado como legado e nenhuma fotografia de contas ou saldos foi criada.</p>
+
+<h2>6. Decisões ainda necessárias</h2>
+<div class="box pending"><strong>A fase 1 ainda depende de validação.</strong> As regras expressas pelo responsável estão registradas; recomendações e pontos abaixo não são autorizações para implementar ou conceder benefícios.</div>
+<div class="table"><table>
+<thead><tr><th>Decisão</th><th>Recomendação / situação</th><th>Bloqueia</th></tr></thead>
+<tbody>
+<tr><td>Enterprise individual já contratado receberá convidado?</td><td>Recomenda-se incluir assinantes individuais pagos atuais e futuros; excluir contratos empresariais legados. Requer aprovação.</td><td>Elegibilidade</td></tr>
+<tr><td>Cortesias Enterprise recebem convidado?</td><td>Recomenda-se apenas por autorização explícita no CRM, não automaticamente.</td><td>Elegibilidade</td></tr>
+<tr><td>Revelação de dados do convidado</td><td>Preservar regras pessoais atuais; não compartilhar a carteira de revelação ou conceder outra cota sem decisão específica.</td><td>Detalhamento do convidado</td></tr>
+<tr><td>Troca de beneficiário</td><td>Sem reposição da cota do ciclo; frequência e eventuais restrições comerciais a definir.</td><td>Política de substituição</td></tr>
+<tr><td>Preço, mínimo, desconto e vigência empresarial</td><td>Condições personalizadas registradas na proposta; nenhum novo valor definido.</td><td>Venda e cobrança</td></tr>
+<tr><td>Aumento/redução no meio do ciclo</td><td>Pró-rata e data de vigência a definir; não criar cobranças ou estornos automaticamente.</td><td>Automação financeira</td></tr>
+<tr><td>Planos mistos ou múltiplos vínculos</td><td>Recomenda-se um plano por contrato na primeira versão; sem combinação automática de cotas.</td><td>Escopo inicial</td></tr>
+<tr><td>Início de vigência do novo modelo</td><td>Data a aprovar após validação e publicação, sem retroatividade presumida.</td><td>Liberação</td></tr>
+</tbody></table></div>
+
+<h2>7. Próxima execução e critérios de aceite</h2>
+<p>Após as decisões: estruturar vínculos/contratos e suas versões; implementar regras no servidor; integrar CRM, web e aplicativo; conectar renovação; validar por fixtures e piloto autorizado.</p>
+<ul>
+<li>Planos e IDs canônicos não são confundidos com modalidade de contrato.</li>
+<li>Empresas antigas não sofrem alteração automática e casos não classificados não são migrados por aproximação.</li>
+<li>Um titular Enterprise elegível tem no máximo um convidado e uma única cota compartilhada de IA.</li>
+<li>Seis licenças Exclusive ativas geram seis benefícios individuais, não convidados extras nem uma carteira agregada.</li>
+<li>Remoção e substituição preservam consumo, direitos pessoais e extras, sem copiar histórico privado.</li>
+<li>Pagamento e eventos repetidos não multiplicam acesso ou créditos; verificação ocorre no servidor.</li>
+<li>Web e aplicativo reconhecem a mesma origem, vigência e escopo do benefício.</li>
+</ul>
+
+<h2>8. Referências técnicas para a fase seguinte</h2>
+<p>Catálogo <code>plans</code> do Supabase externo; <code>lib/planCheck.ts</code>; <code>lib/creditUtils.ts</code>; <code>lib/revenuecatSubscription.ts</code>; <code>routes/stripe.ts</code>; <code>routes/companyWallets.ts</code>; migrações de carteira empresarial e autorização transacional.</p>
+<p>O checkout examinado vincula assinatura a um usuário e utiliza quantidade 1. A carteira empresarial atual utiliza o saldo canônico do proprietário, vinculada à página e aos membros administrativos. Ambas as estruturas precisam ser adaptadas nas fases seguintes; não constituem o novo modelo pronto.</p>
+<footer>Documento sem dados pessoais ou credenciais. Nesta fase foram produzidos apenas documentos e consultas de leitura: sem migração, mudança de configuração, concessão de acesso, cobrança ou movimentação de créditos.</footer>
+</main></body>
+</html>
