@@ -2,8 +2,11 @@
 name: Modelo empresarial por acesso
 description: Direção comercial definida pelo usuário para contratos empresariais com múltiplos acessos de um plano.
 ---
-O usuário quer vender o plano empresarial por acesso, usando como exemplo seis acessos ao Exclusive para uma empresa. A proposta deve permitir ampliar a quantidade contratada no mesmo cliente, em vez de tratar Empresarial apenas como um plano individual superior.
+O usuário definiu três modalidades para a proposta:
+- Empresas já contratadas devem permanecer como estão, sem migração para o novo modelo.
+- Nos planos individuais, somente o plano mais caro incluirá um acesso adicional para outra pessoa escolhida pelo titular. Os demais continuam individuais. Os benefícios e créditos desse acesso adicional ainda não foram definidos.
+- Novas contratações empresariais serão personalizadas e organizadas internamente: a empresa contrata uma quantidade X de acessos ibhub Exclusive ou Basic, pagando créditos individuais para os beneficiários, sem carteira compartilhada como padrão.
 
-**Why:** O objetivo declarado é formalizar uma mudança comercial e sua execução para vender mais acessos dentro de cada empresa cliente.
+**Why:** O objetivo declarado é vender mais acessos no mesmo cliente com contratação personalizada, preservando expressamente as condições das empresas existentes e distinguindo o benefício adicional do plano individual mais caro.
 
-**How to apply:** Diferenciar empresa contratante, quantidade contratada e usuários beneficiários. Não presumir aprovação de preços, descontos, cotas compartilhadas, regras de substituição ou cobrança proporcional: essas regras ainda precisam de definição. O exemplo de seis acessos não comprova a existência de um contrato específico.
+**How to apply:** Diferenciar empresa contratante, quantidade contratada e usuários beneficiários. Não migrar contratos empresariais existentes, nem presumir preços, descontos, planos mistos no mesmo contrato, créditos do convidado, regras de substituição ou cobrança proporcional. Não identificar o plano mais caro por nome sem conferir o catálogo. O exemplo de seis acessos não comprova a existência de um contrato específico.
