@@ -62,3 +62,19 @@ fracionados ou diferenças entre tentativas.
 beneficiário atual. Validar a mesma licença e seu ciclo sob o lock de consumo.
 Saldo transferido não implica herdar revelações pagas por outra pessoa: preserve
 o histórico, mas mantenha a autorização de revelação vinculada ao beneficiário.
+
+**Edição comercial de contratos ativos:** o usuário autorizou aumentar/reduzir
+licenças, mudar o plano único do contrato, preço, desconto, responsável financeiro
+e vigência, com data de execução, prévia e histórico. Licenças adicionadas no meio
+do ciclo recebem cota **integral**. Mudança de plano vale **no próximo ciclo
+mensal**, não na renovação da cobrança anual. Saldos de licenças retiradas devem
+ser **zerados**, tanto IA quanto revelação, sem redistribuição.
+**Why:** Estas três regras foram escolhidas expressamente pelo usuário. Reduzir
+a quantidade contratada não é o mesmo que remover um beneficiário mantendo a
+licença; somente o segundo caso segue a regra anterior de reserva/redistribuição.
+**How to apply:** Exigir escolha explícita das licenças retiradas e confirmação
+dos efeitos, inclusive sobre quem estiver vinculado na execução. Preço/contato
+não renovam saldos existentes. Separar a data comercial da troca de plano e
+preservar o início original como âncora dos ciclos. Cancelar programação não
+desfaz etapas já aplicadas. Condições são registradas internamente, sem presumir
+cobrança automática ou alterar assinaturas pessoais/provedores.

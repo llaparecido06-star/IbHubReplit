@@ -5,6 +5,179 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type CorporateCommercialTermsPlanId =
+  (typeof CorporateCommercialTermsPlanId)[keyof typeof CorporateCommercialTermsPlanId];
+
+export const CorporateCommercialTermsPlanId = {
+  basico: "basico",
+  professional: "professional",
+  empresa: "empresa",
+  executivo: "executivo",
+} as const;
+
+export type CorporateCommercialTermsBillingInterval =
+  (typeof CorporateCommercialTermsBillingInterval)[keyof typeof CorporateCommercialTermsBillingInterval];
+
+export const CorporateCommercialTermsBillingInterval = {
+  month: "month",
+  year: "year",
+} as const;
+
+export interface CorporateCommercialTerms {
+  /**
+   * @minLength 2
+   * @maxLength 200
+   */
+  company_name: string;
+  /**
+   * @minLength 2
+   * @maxLength 200
+   */
+  financial_contact_name: string;
+  /** @maxLength 320 */
+  financial_contact_email: string;
+  plan_id: CorporateCommercialTermsPlanId;
+  /**
+   * @minimum 1
+   * @maximum 1000
+   */
+  seat_count: number;
+  /**
+   * @minimum 0
+   * @maximum 100000000
+   */
+  unit_price_cents: number;
+  /**
+   * @minimum 0
+   * @maximum 10000
+   */
+  discount_bps: number;
+  billing_interval: CorporateCommercialTermsBillingInterval;
+  starts_at: string;
+  ends_at: string;
+  /** @maxLength 2000 */
+  commercial_terms: string;
+}
+
+export interface CorporateCommercialInput {
+  /**
+   * @minimum 1
+   * @maximum 1999999999
+   */
+  expected_version: number;
+  terms: CorporateCommercialTerms;
+  /** @nullable */
+  effective_at: string | null;
+  /** @maxItems 1000 */
+  remove_seats: number[];
+}
+
+export interface CorporateCommercialRemoval {
+  seat_number: number;
+  /** @nullable */
+  assigned_user_id: string | null;
+  /** @minimum 0 */
+  ai_remaining: number;
+  /** @minimum 0 */
+  reveal_remaining: number;
+}
+
+export type CorporateCatalogPlanId =
+  (typeof CorporateCatalogPlanId)[keyof typeof CorporateCatalogPlanId];
+
+export const CorporateCatalogPlanId = {
+  basico: "basico",
+  professional: "professional",
+  empresa: "empresa",
+  executivo: "executivo",
+} as const;
+
+export interface CorporateCatalogPlan {
+  id: CorporateCatalogPlanId;
+  name: string;
+  features: string[];
+  /** @minimum 0 */
+  ai_search_credits: number;
+  /** @minimum 0 */
+  reveal_credits: number;
+  delivery_strategy: string;
+}
+
+export interface CorporateCommercialPreview {
+  input: CorporateCommercialInput;
+  /** @pattern ^[a-f0-9]{64}$ */
+  preview_hash: string;
+  /** @nullable */
+  plan_effective_at: string | null;
+  /** @minimum 0 */
+  added_seats: number;
+  removed_seats: CorporateCommercialRemoval[];
+  /** @minimum 0 */
+  current_total_cents: number;
+  /** @minimum 0 */
+  new_total_cents: number;
+  new_plan_snapshot: CorporateCatalogPlan;
+}
+
+export interface CorporateCommercialConfirmation {
+  input: CorporateCommercialInput;
+  /** @pattern ^[a-f0-9]{64}$ */
+  preview_hash: string;
+}
+
+export interface CorporateCommercialCancellation {
+  /**
+   * @minimum 1
+   * @maximum 1999999999
+   */
+  expected_version: number;
+  change_id: string;
+}
+
+export type CorporateCommercialResultStatus =
+  (typeof CorporateCommercialResultStatus)[keyof typeof CorporateCommercialResultStatus];
+
+export const CorporateCommercialResultStatus = {
+  pending: "pending",
+  applied: "applied",
+  cancelled: "cancelled",
+} as const;
+
+export interface CorporateCommercialResult {
+  id: string;
+  /** @minimum 1 */
+  version: number;
+  change_id: string;
+  replayed: boolean;
+  status: CorporateCommercialResultStatus;
+}
+
+export type CorporateCommercialChangeStatus =
+  (typeof CorporateCommercialChangeStatus)[keyof typeof CorporateCommercialChangeStatus];
+
+export const CorporateCommercialChangeStatus = {
+  pending: "pending",
+  applied: "applied",
+  cancelled: "cancelled",
+} as const;
+
+export interface CorporateCommercialChange {
+  id: string;
+  input: CorporateCommercialInput;
+  effective_at: string;
+  /** @nullable */
+  plan_effective_at: string | null;
+  commercial_done: boolean;
+  plan_done: boolean;
+  status: CorporateCommercialChangeStatus;
+  created_at: string;
+}
+
+export interface CorporateCommercialState {
+  pending: CorporateCommercialChange | null;
+  next_cycle_at: string;
+}
+
 export interface CorporateActivationCommand {
   /**
    * @minimum 1
@@ -102,6 +275,9 @@ export const CorporateCreditMovementReason = {
   removal: "removal",
   redistribution: "redistribution",
   replacement: "replacement",
+  license_added: "license_added",
+  license_removed: "license_removed",
+  plan_cycle: "plan_cycle",
 } as const;
 
 export interface CorporateCreditMovement {
@@ -225,27 +401,6 @@ export interface CorporateReceivedInvitation {
    */
   seat_number: number;
   expires_at: string;
-}
-
-export type CorporateCatalogPlanId =
-  (typeof CorporateCatalogPlanId)[keyof typeof CorporateCatalogPlanId];
-
-export const CorporateCatalogPlanId = {
-  basico: "basico",
-  professional: "professional",
-  empresa: "empresa",
-  executivo: "executivo",
-} as const;
-
-export interface CorporateCatalogPlan {
-  id: CorporateCatalogPlanId;
-  name: string;
-  features: string[];
-  /** @minimum 0 */
-  ai_search_credits: number;
-  /** @minimum 0 */
-  reveal_credits: number;
-  delivery_strategy: string;
 }
 
 export type CorporateContractSummaryState =

@@ -230,11 +230,469 @@ export const GetCorporateCreditMovementsResponse = zod.object({
       balance_after: zod
         .number()
         .min(getCorporateCreditMovementsResponseMovementsItemBalanceAfterMin),
-      reason: zod.enum(["removal", "redistribution", "replacement"]),
+      reason: zod.enum([
+        "removal",
+        "redistribution",
+        "replacement",
+        "license_added",
+        "license_removed",
+        "plan_cycle",
+      ]),
       created_at: zod.coerce.date(),
     }),
   ),
   has_more: zod.boolean(),
+});
+
+export const GetCorporateCommercialParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const getCorporateCommercialResponsePendingOneInputExpectedVersionMax = 1999999999;
+
+export const getCorporateCommercialResponsePendingOneInputTermsCompanyNameMin = 2;
+export const getCorporateCommercialResponsePendingOneInputTermsCompanyNameMax = 200;
+
+export const getCorporateCommercialResponsePendingOneInputTermsFinancialContactNameMin = 2;
+export const getCorporateCommercialResponsePendingOneInputTermsFinancialContactNameMax = 200;
+
+export const getCorporateCommercialResponsePendingOneInputTermsFinancialContactEmailMax = 320;
+
+export const getCorporateCommercialResponsePendingOneInputTermsSeatCountMax = 1000;
+
+export const getCorporateCommercialResponsePendingOneInputTermsUnitPriceCentsMin = 0;
+export const getCorporateCommercialResponsePendingOneInputTermsUnitPriceCentsMax = 100000000;
+
+export const getCorporateCommercialResponsePendingOneInputTermsDiscountBpsMin = 0;
+export const getCorporateCommercialResponsePendingOneInputTermsDiscountBpsMax = 10000;
+
+export const getCorporateCommercialResponsePendingOneInputTermsCommercialTermsMax = 2000;
+
+export const getCorporateCommercialResponsePendingOneInputRemoveSeatsItemMax = 1000;
+
+export const getCorporateCommercialResponsePendingOneInputRemoveSeatsMax = 1000;
+
+export const GetCorporateCommercialResponse = zod.object({
+  pending: zod.union([
+    zod.object({
+      id: zod.string().uuid(),
+      input: zod.object({
+        expected_version: zod
+          .number()
+          .min(1)
+          .max(getCorporateCommercialResponsePendingOneInputExpectedVersionMax),
+        terms: zod.object({
+          company_name: zod
+            .string()
+            .min(
+              getCorporateCommercialResponsePendingOneInputTermsCompanyNameMin,
+            )
+            .max(
+              getCorporateCommercialResponsePendingOneInputTermsCompanyNameMax,
+            ),
+          financial_contact_name: zod
+            .string()
+            .min(
+              getCorporateCommercialResponsePendingOneInputTermsFinancialContactNameMin,
+            )
+            .max(
+              getCorporateCommercialResponsePendingOneInputTermsFinancialContactNameMax,
+            ),
+          financial_contact_email: zod
+            .string()
+            .email()
+            .max(
+              getCorporateCommercialResponsePendingOneInputTermsFinancialContactEmailMax,
+            ),
+          plan_id: zod.enum(["basico", "professional", "empresa", "executivo"]),
+          seat_count: zod
+            .number()
+            .min(1)
+            .max(
+              getCorporateCommercialResponsePendingOneInputTermsSeatCountMax,
+            ),
+          unit_price_cents: zod
+            .number()
+            .min(
+              getCorporateCommercialResponsePendingOneInputTermsUnitPriceCentsMin,
+            )
+            .max(
+              getCorporateCommercialResponsePendingOneInputTermsUnitPriceCentsMax,
+            ),
+          discount_bps: zod
+            .number()
+            .min(
+              getCorporateCommercialResponsePendingOneInputTermsDiscountBpsMin,
+            )
+            .max(
+              getCorporateCommercialResponsePendingOneInputTermsDiscountBpsMax,
+            ),
+          billing_interval: zod.enum(["month", "year"]),
+          starts_at: zod.coerce.date(),
+          ends_at: zod.coerce.date(),
+          commercial_terms: zod
+            .string()
+            .max(
+              getCorporateCommercialResponsePendingOneInputTermsCommercialTermsMax,
+            ),
+        }),
+        effective_at: zod.coerce.date().nullable(),
+        remove_seats: zod
+          .array(
+            zod
+              .number()
+              .min(1)
+              .max(
+                getCorporateCommercialResponsePendingOneInputRemoveSeatsItemMax,
+              ),
+          )
+          .max(getCorporateCommercialResponsePendingOneInputRemoveSeatsMax),
+      }),
+      effective_at: zod.coerce.date(),
+      plan_effective_at: zod.coerce.date().nullable(),
+      commercial_done: zod.boolean(),
+      plan_done: zod.boolean(),
+      status: zod.enum(["pending", "applied", "cancelled"]),
+      created_at: zod.coerce.date(),
+    }),
+    zod.null(),
+  ]),
+  next_cycle_at: zod.coerce.date(),
+});
+
+export const PreviewCorporateCommercialParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const previewCorporateCommercialBodyExpectedVersionMax = 1999999999;
+
+export const previewCorporateCommercialBodyTermsCompanyNameMin = 2;
+export const previewCorporateCommercialBodyTermsCompanyNameMax = 200;
+
+export const previewCorporateCommercialBodyTermsFinancialContactNameMin = 2;
+export const previewCorporateCommercialBodyTermsFinancialContactNameMax = 200;
+
+export const previewCorporateCommercialBodyTermsFinancialContactEmailMax = 320;
+
+export const previewCorporateCommercialBodyTermsSeatCountMax = 1000;
+
+export const previewCorporateCommercialBodyTermsUnitPriceCentsMin = 0;
+export const previewCorporateCommercialBodyTermsUnitPriceCentsMax = 100000000;
+
+export const previewCorporateCommercialBodyTermsDiscountBpsMin = 0;
+export const previewCorporateCommercialBodyTermsDiscountBpsMax = 10000;
+
+export const previewCorporateCommercialBodyTermsCommercialTermsMax = 2000;
+
+export const previewCorporateCommercialBodyRemoveSeatsItemMax = 1000;
+
+export const previewCorporateCommercialBodyRemoveSeatsMax = 1000;
+
+export const PreviewCorporateCommercialBody = zod.object({
+  expected_version: zod
+    .number()
+    .min(1)
+    .max(previewCorporateCommercialBodyExpectedVersionMax),
+  terms: zod.object({
+    company_name: zod
+      .string()
+      .min(previewCorporateCommercialBodyTermsCompanyNameMin)
+      .max(previewCorporateCommercialBodyTermsCompanyNameMax),
+    financial_contact_name: zod
+      .string()
+      .min(previewCorporateCommercialBodyTermsFinancialContactNameMin)
+      .max(previewCorporateCommercialBodyTermsFinancialContactNameMax),
+    financial_contact_email: zod
+      .string()
+      .email()
+      .max(previewCorporateCommercialBodyTermsFinancialContactEmailMax),
+    plan_id: zod.enum(["basico", "professional", "empresa", "executivo"]),
+    seat_count: zod
+      .number()
+      .min(1)
+      .max(previewCorporateCommercialBodyTermsSeatCountMax),
+    unit_price_cents: zod
+      .number()
+      .min(previewCorporateCommercialBodyTermsUnitPriceCentsMin)
+      .max(previewCorporateCommercialBodyTermsUnitPriceCentsMax),
+    discount_bps: zod
+      .number()
+      .min(previewCorporateCommercialBodyTermsDiscountBpsMin)
+      .max(previewCorporateCommercialBodyTermsDiscountBpsMax),
+    billing_interval: zod.enum(["month", "year"]),
+    starts_at: zod.coerce.date(),
+    ends_at: zod.coerce.date(),
+    commercial_terms: zod
+      .string()
+      .max(previewCorporateCommercialBodyTermsCommercialTermsMax),
+  }),
+  effective_at: zod.coerce.date().nullable(),
+  remove_seats: zod
+    .array(
+      zod.number().min(1).max(previewCorporateCommercialBodyRemoveSeatsItemMax),
+    )
+    .max(previewCorporateCommercialBodyRemoveSeatsMax),
+});
+
+export const previewCorporateCommercialResponseInputExpectedVersionMax = 1999999999;
+
+export const previewCorporateCommercialResponseInputTermsCompanyNameMin = 2;
+export const previewCorporateCommercialResponseInputTermsCompanyNameMax = 200;
+
+export const previewCorporateCommercialResponseInputTermsFinancialContactNameMin = 2;
+export const previewCorporateCommercialResponseInputTermsFinancialContactNameMax = 200;
+
+export const previewCorporateCommercialResponseInputTermsFinancialContactEmailMax = 320;
+
+export const previewCorporateCommercialResponseInputTermsSeatCountMax = 1000;
+
+export const previewCorporateCommercialResponseInputTermsUnitPriceCentsMin = 0;
+export const previewCorporateCommercialResponseInputTermsUnitPriceCentsMax = 100000000;
+
+export const previewCorporateCommercialResponseInputTermsDiscountBpsMin = 0;
+export const previewCorporateCommercialResponseInputTermsDiscountBpsMax = 10000;
+
+export const previewCorporateCommercialResponseInputTermsCommercialTermsMax = 2000;
+
+export const previewCorporateCommercialResponseInputRemoveSeatsItemMax = 1000;
+
+export const previewCorporateCommercialResponseInputRemoveSeatsMax = 1000;
+
+export const previewCorporateCommercialResponsePreviewHashRegExp = new RegExp(
+  "^[a-f0-9]{64}$",
+);
+export const previewCorporateCommercialResponseAddedSeatsMin = 0;
+
+export const previewCorporateCommercialResponseRemovedSeatsItemAiRemainingMin = 0;
+
+export const previewCorporateCommercialResponseRemovedSeatsItemRevealRemainingMin = 0;
+
+export const previewCorporateCommercialResponseCurrentTotalCentsMin = 0;
+
+export const previewCorporateCommercialResponseNewTotalCentsMin = 0;
+
+export const previewCorporateCommercialResponseNewPlanSnapshotAiSearchCreditsMin = 0;
+
+export const previewCorporateCommercialResponseNewPlanSnapshotRevealCreditsMin = 0;
+
+export const PreviewCorporateCommercialResponse = zod.object({
+  input: zod.object({
+    expected_version: zod
+      .number()
+      .min(1)
+      .max(previewCorporateCommercialResponseInputExpectedVersionMax),
+    terms: zod.object({
+      company_name: zod
+        .string()
+        .min(previewCorporateCommercialResponseInputTermsCompanyNameMin)
+        .max(previewCorporateCommercialResponseInputTermsCompanyNameMax),
+      financial_contact_name: zod
+        .string()
+        .min(
+          previewCorporateCommercialResponseInputTermsFinancialContactNameMin,
+        )
+        .max(
+          previewCorporateCommercialResponseInputTermsFinancialContactNameMax,
+        ),
+      financial_contact_email: zod
+        .string()
+        .email()
+        .max(
+          previewCorporateCommercialResponseInputTermsFinancialContactEmailMax,
+        ),
+      plan_id: zod.enum(["basico", "professional", "empresa", "executivo"]),
+      seat_count: zod
+        .number()
+        .min(1)
+        .max(previewCorporateCommercialResponseInputTermsSeatCountMax),
+      unit_price_cents: zod
+        .number()
+        .min(previewCorporateCommercialResponseInputTermsUnitPriceCentsMin)
+        .max(previewCorporateCommercialResponseInputTermsUnitPriceCentsMax),
+      discount_bps: zod
+        .number()
+        .min(previewCorporateCommercialResponseInputTermsDiscountBpsMin)
+        .max(previewCorporateCommercialResponseInputTermsDiscountBpsMax),
+      billing_interval: zod.enum(["month", "year"]),
+      starts_at: zod.coerce.date(),
+      ends_at: zod.coerce.date(),
+      commercial_terms: zod
+        .string()
+        .max(previewCorporateCommercialResponseInputTermsCommercialTermsMax),
+    }),
+    effective_at: zod.coerce.date().nullable(),
+    remove_seats: zod
+      .array(
+        zod
+          .number()
+          .min(1)
+          .max(previewCorporateCommercialResponseInputRemoveSeatsItemMax),
+      )
+      .max(previewCorporateCommercialResponseInputRemoveSeatsMax),
+  }),
+  preview_hash: zod
+    .string()
+    .regex(previewCorporateCommercialResponsePreviewHashRegExp),
+  plan_effective_at: zod.coerce.date().nullable(),
+  added_seats: zod
+    .number()
+    .min(previewCorporateCommercialResponseAddedSeatsMin),
+  removed_seats: zod.array(
+    zod.object({
+      seat_number: zod.number(),
+      assigned_user_id: zod.string().uuid().nullable(),
+      ai_remaining: zod
+        .number()
+        .min(previewCorporateCommercialResponseRemovedSeatsItemAiRemainingMin),
+      reveal_remaining: zod
+        .number()
+        .min(
+          previewCorporateCommercialResponseRemovedSeatsItemRevealRemainingMin,
+        ),
+    }),
+  ),
+  current_total_cents: zod
+    .number()
+    .min(previewCorporateCommercialResponseCurrentTotalCentsMin),
+  new_total_cents: zod
+    .number()
+    .min(previewCorporateCommercialResponseNewTotalCentsMin),
+  new_plan_snapshot: zod.object({
+    id: zod.enum(["basico", "professional", "empresa", "executivo"]),
+    name: zod.string(),
+    features: zod.array(zod.string()),
+    ai_search_credits: zod
+      .number()
+      .min(previewCorporateCommercialResponseNewPlanSnapshotAiSearchCreditsMin),
+    reveal_credits: zod
+      .number()
+      .min(previewCorporateCommercialResponseNewPlanSnapshotRevealCreditsMin),
+    delivery_strategy: zod.string(),
+  }),
+});
+
+export const ConfirmCorporateCommercialParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const ConfirmCorporateCommercialHeader = zod.object({
+  "Idempotency-Key": zod.string().uuid(),
+});
+
+export const confirmCorporateCommercialBodyInputExpectedVersionMax = 1999999999;
+
+export const confirmCorporateCommercialBodyInputTermsCompanyNameMin = 2;
+export const confirmCorporateCommercialBodyInputTermsCompanyNameMax = 200;
+
+export const confirmCorporateCommercialBodyInputTermsFinancialContactNameMin = 2;
+export const confirmCorporateCommercialBodyInputTermsFinancialContactNameMax = 200;
+
+export const confirmCorporateCommercialBodyInputTermsFinancialContactEmailMax = 320;
+
+export const confirmCorporateCommercialBodyInputTermsSeatCountMax = 1000;
+
+export const confirmCorporateCommercialBodyInputTermsUnitPriceCentsMin = 0;
+export const confirmCorporateCommercialBodyInputTermsUnitPriceCentsMax = 100000000;
+
+export const confirmCorporateCommercialBodyInputTermsDiscountBpsMin = 0;
+export const confirmCorporateCommercialBodyInputTermsDiscountBpsMax = 10000;
+
+export const confirmCorporateCommercialBodyInputTermsCommercialTermsMax = 2000;
+
+export const confirmCorporateCommercialBodyInputRemoveSeatsItemMax = 1000;
+
+export const confirmCorporateCommercialBodyInputRemoveSeatsMax = 1000;
+
+export const confirmCorporateCommercialBodyPreviewHashRegExp = new RegExp(
+  "^[a-f0-9]{64}$",
+);
+
+export const ConfirmCorporateCommercialBody = zod.object({
+  input: zod.object({
+    expected_version: zod
+      .number()
+      .min(1)
+      .max(confirmCorporateCommercialBodyInputExpectedVersionMax),
+    terms: zod.object({
+      company_name: zod
+        .string()
+        .min(confirmCorporateCommercialBodyInputTermsCompanyNameMin)
+        .max(confirmCorporateCommercialBodyInputTermsCompanyNameMax),
+      financial_contact_name: zod
+        .string()
+        .min(confirmCorporateCommercialBodyInputTermsFinancialContactNameMin)
+        .max(confirmCorporateCommercialBodyInputTermsFinancialContactNameMax),
+      financial_contact_email: zod
+        .string()
+        .email()
+        .max(confirmCorporateCommercialBodyInputTermsFinancialContactEmailMax),
+      plan_id: zod.enum(["basico", "professional", "empresa", "executivo"]),
+      seat_count: zod
+        .number()
+        .min(1)
+        .max(confirmCorporateCommercialBodyInputTermsSeatCountMax),
+      unit_price_cents: zod
+        .number()
+        .min(confirmCorporateCommercialBodyInputTermsUnitPriceCentsMin)
+        .max(confirmCorporateCommercialBodyInputTermsUnitPriceCentsMax),
+      discount_bps: zod
+        .number()
+        .min(confirmCorporateCommercialBodyInputTermsDiscountBpsMin)
+        .max(confirmCorporateCommercialBodyInputTermsDiscountBpsMax),
+      billing_interval: zod.enum(["month", "year"]),
+      starts_at: zod.coerce.date(),
+      ends_at: zod.coerce.date(),
+      commercial_terms: zod
+        .string()
+        .max(confirmCorporateCommercialBodyInputTermsCommercialTermsMax),
+    }),
+    effective_at: zod.coerce.date().nullable(),
+    remove_seats: zod
+      .array(
+        zod
+          .number()
+          .min(1)
+          .max(confirmCorporateCommercialBodyInputRemoveSeatsItemMax),
+      )
+      .max(confirmCorporateCommercialBodyInputRemoveSeatsMax),
+  }),
+  preview_hash: zod
+    .string()
+    .regex(confirmCorporateCommercialBodyPreviewHashRegExp),
+});
+
+export const ConfirmCorporateCommercialResponse = zod.object({
+  id: zod.string().uuid(),
+  version: zod.number().min(1),
+  change_id: zod.string().uuid(),
+  replayed: zod.boolean(),
+  status: zod.enum(["pending", "applied", "cancelled"]),
+});
+
+export const CancelCorporateCommercialParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const CancelCorporateCommercialHeader = zod.object({
+  "Idempotency-Key": zod.string().uuid(),
+});
+
+export const cancelCorporateCommercialBodyExpectedVersionMax = 1999999999;
+
+export const CancelCorporateCommercialBody = zod.object({
+  expected_version: zod
+    .number()
+    .min(1)
+    .max(cancelCorporateCommercialBodyExpectedVersionMax),
+  change_id: zod.string().uuid(),
+});
+
+export const CancelCorporateCommercialResponse = zod.object({
+  id: zod.string().uuid(),
+  version: zod.number().min(1),
+  change_id: zod.string().uuid(),
+  replayed: zod.boolean(),
+  status: zod.enum(["pending", "applied", "cancelled"]),
 });
 
 /**

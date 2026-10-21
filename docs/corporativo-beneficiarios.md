@@ -86,5 +86,5 @@ Publicar API/web e distribuir a atualização nativa para receber as melhorias
 de atualização das carteiras no aplicativo.
 
 Alterações comerciais de contratos ativos (plano, quantidade, preço, desconto,
-vigência) e suspensão/prorrogação/encerramento por iniciativa administrativa
-continuam para uma etapa própria. Não há cobrança automática.
+fim de vigência) estão em [alterações comerciais](corporativo-alteracoes-comerciais.md).
+Suspensão/retomada/encerramento continuam para outra etapa. Não há cobrança automática.

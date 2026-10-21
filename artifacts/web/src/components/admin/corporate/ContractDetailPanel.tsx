@@ -1,24 +1,32 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { CorporateDetail } from "@/services/corporateContracts";
 import { calcTotals, fmtBps, fmtCents, fmtDateTime, intervalLabel, planLabel } from "./helpers";
 import { Chip, GOLD, MUTED, NAVY, BORDER, btn, card } from "./ui";
 import { TermsSummary } from "./CorporateContractForm";
 import { BeneficiaryPanel } from "./BeneficiaryPanel";
+import { CommercialPanel } from "./CommercialPanel";
+import type { CorporateCatalog } from "@/services/corporateContracts";
 
 const KIND: Record<string, string> = { ai: "Busca IA", reveal: "Revelações" };
 const ACTION: Record<string, string> = {
   create: "Rascunho criado", revise: "Condições revisadas", activate: "Contrato ativado", assign: "Licença reservada", release: "Reserva liberada",
   corporate_invite: "Convite solicitado", corporate_resend: "Reenvio solicitado",
   corporate_cancel: "Convite cancelado", corporate_replace: "Substituição de beneficiário solicitada", corporate_remove_beneficiary: "Beneficiário removido do contrato", corporate_accept: "Beneficiário confirmou a reserva",
+  corporate_commercial_schedule: "Alteração comercial agendada", corporate_commercial_apply: "Alteração comercial aplicada", corporate_plan_apply: "Troca de plano aplicada", corporate_commercial_cancel: "Alteração comercial cancelada",
 };
 const h3 = { fontSize: 12, fontWeight: 800, letterSpacing: 0.6, textTransform: "uppercase" as const, color: MUTED, margin: "0 0 8px" };
 
-export function ContractDetailPanel({ detail, canWrite, locked, onRevise, onRefresh, refreshing, saveBlocked, onBeneficiariesChanged, onInviteBusy, onActivate, canActivate }: {
+export function ContractDetailPanel({ detail, canWrite, locked, onRevise, onRefresh, refreshing, saveBlocked, onBeneficiariesChanged, onInviteBusy, onActivate, canActivate, catalog = null }: {
+  catalog?: CorporateCatalog | null;
   onActivate: () => void; canActivate: boolean;
   detail: CorporateDetail; canWrite: boolean; locked: boolean; saveBlocked: boolean;
   onBeneficiariesChanged: () => Promise<boolean | void> | boolean | void; onInviteBusy: (b: boolean) => void; onRevise: () => void; onRefresh: () => void; refreshing: boolean;
 }) {
   const [review, setReview] = useState(false);
+  const [benBusy, setBenBusy] = useState(false);
+  const [comBusy, setComBusy] = useState(false);
+  const busyCb = useRef(onInviteBusy); busyCb.current = onInviteBusy;
+  useEffect(() => { busyCb.current(benBusy || comBusy); }, [benBusy, comBusy]);
   const { contract, revision: rev, wallets, history } = detail;
   const active = contract.state === "active";
   const t = rev.terms, snap = rev.plan_snapshot;
@@ -80,7 +88,8 @@ export function ContractDetailPanel({ detail, canWrite, locked, onRevise, onRefr
       </section>
 
       <BeneficiaryPanel key={contract.id} contractState={contract.state} contractId={contract.id} contractVersion={contract.current_version} canWrite={canWrite}
-        blocked={saveBlocked} onChanged={onBeneficiariesChanged} onBusy={onInviteBusy} />
+        blocked={saveBlocked || comBusy} onChanged={onBeneficiariesChanged} onBusy={setBenBusy} />
+      {active && <CommercialPanel key={contract.id} detail={detail} canWrite={canWrite} locked={saveBlocked || benBusy} catalog={catalog} onChanged={onBeneficiariesChanged} onBusy={setComBusy} />}
 
       <section style={card} aria-label="Histórico">
         <h3 style={h3}>Auditoria (últimos {detail.history_limit})</h3>

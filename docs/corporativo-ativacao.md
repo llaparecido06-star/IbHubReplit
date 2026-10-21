@@ -41,9 +41,11 @@ Não há renovação de contrato nem cobrança automática. Ao vencer, seus bene
 deixam de valer, sem cancelar ou prejudicar uma assinatura individual.
 
 Trocas de beneficiários e redistribuição são descritas na etapa de
-[gestão de beneficiários](corporativo-beneficiarios.md). Revisão de condições
-comerciais, suspensão e prorrogação continuam para uma etapa própria. Não usar
-o comando de edição de rascunho para contornar essas restrições.
+[gestão de beneficiários](corporativo-beneficiarios.md). Revisão comercial e
+alteração do fim de vigência estão em
+[alterações comerciais](corporativo-alteracoes-comerciais.md).
+Suspensão e encerramento continuam para outra etapa. Não usar o comando de
+edição de rascunho para alterar contratos ativos.
 
 ## Segurança financeira
 

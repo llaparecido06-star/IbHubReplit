@@ -304,7 +304,7 @@ export function BeneficiaryPanel({ contractState = "draft", contractId, contract
   );
 }
 
-const MR = { removal: "Remoção do beneficiário", redistribution: "Redistribuição entre beneficiários", replacement: "Substituição de beneficiário" } as const;
+const MR = { removal: "Remoção do beneficiário", redistribution: "Redistribuição entre beneficiários", replacement: "Substituição de beneficiário", license_added: "Licença adicionada (cota integral)", license_removed: "Licença retirada (saldo zerado)", plan_cycle: "Ciclo de plano" } as const;
 const MK = { ai: "Busca IA", reveal: "Revelações" } as const;
 
 function MovementHistory({ contractId, refreshKey }: { contractId: string; refreshKey: number }) {

@@ -107,13 +107,13 @@ export async function readCorporateDraft(id: string) {
     db.from("corporate_contract_revisions")
       .select("contract_id,version,terms,plan_snapshot,gross_cents,total_cents,created_by,created_at")
       .eq("contract_id", id).eq("version", contract.current_version).maybeSingle(),
-    db.from("corporate_seats").select("contract_id,seat_number,assigned_user_id,updated_at")
+    db.from("corporate_seats").select("contract_id,seat_number,assigned_user_id,updated_at").is("retired_at",null)
       .eq("contract_id", id).order("seat_number").limit(1000),
     db.from("corporate_wallets")
-      .select("id,contract_id,seat_number,credit_kind,quota,remaining,cycle_start,expires_at")
+      .select("id,contract_id,seat_number,credit_kind,quota,remaining,cycle_start,expires_at").is("retired_at",null)
       .eq("contract_id", id).eq("credit_kind", "ai").order("seat_number").limit(1000),
     db.from("corporate_wallets")
-      .select("id,contract_id,seat_number,credit_kind,quota,remaining,cycle_start,expires_at")
+      .select("id,contract_id,seat_number,credit_kind,quota,remaining,cycle_start,expires_at").is("retired_at",null)
       .eq("contract_id", id).eq("credit_kind", "reveal").order("seat_number").limit(1000),
     db.from("access_foundation_events").select("id,entity_id,actor_id,action,occurred_at,version")
       .eq("entity_kind", "corporate").eq("entity_id", id)

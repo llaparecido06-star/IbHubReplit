@@ -128,6 +128,82 @@ paths:
               schema: { $ref: "#/components/schemas/CorporateCreditMovementList" }
         "403": { description: Requires admin.crm_companies and finance.read }
         "503": { description: "Unavailable, never substitute empty history" }
+  /admin/corporate-foundation/contracts/{id}/commercial:
+    get:
+      operationId: getCorporateCommercial
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Authorized scheduled commercial change
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CorporateCommercialState" }
+        "403": { description: Requires CRM and finance.read }
+        "503": { description: Unavailable }
+  /admin/corporate-foundation/contracts/{id}/commercial/preview:
+    post:
+      operationId: previewCorporateCommercial
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CorporateCommercialInput" }
+      responses:
+        "200":
+          description: Server-calculated effects; no mutation
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CorporateCommercialPreview" }
+        "403": { description: Requires CRM and finance.manage }
+        "409": { description: Stale contract or pending change }
+        "503": { description: Unavailable }
+  /admin/corporate-foundation/contracts/{id}/commercial/confirm:
+    post:
+      operationId: confirmCorporateCommercial
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CorporateCommercialConfirmation" }
+      responses:
+        "200":
+          description: Approved change; dates determine application
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CorporateCommercialResult" }
+        "403": { description: Requires CRM and finance.manage }
+        "409": { description: Quote or version changed; review again }
+        "503": { description: Uncertain result; retry identical request }
+  /admin/corporate-foundation/contracts/{id}/commercial/cancel:
+    post:
+      operationId: cancelCorporateCommercial
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CorporateCommercialCancellation" }
+      responses:
+        "200":
+          description: Pending effects cancelled; applied changes are not reversed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CorporateCommercialResult" }
+        "403": { description: Requires CRM and finance.manage }
+        "409": { description: Stale version }
+        "503": { description: Uncertain result }
   /corporate-invitations:
     get:
       operationId: listMyCorporateInvitations
@@ -449,6 +525,101 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    CorporateCommercialTerms:
+      type: object
+      additionalProperties: false
+      required: [company_name, financial_contact_name, financial_contact_email, plan_id, seat_count, unit_price_cents, discount_bps, billing_interval, starts_at, ends_at, commercial_terms]
+      properties:
+        company_name: { type: string, minLength: 2, maxLength: 200 }
+        financial_contact_name: { type: string, minLength: 2, maxLength: 200 }
+        financial_contact_email: { type: string, format: email, maxLength: 320 }
+        plan_id: { type: string, enum: [basico, professional, empresa, executivo] }
+        seat_count: { type: integer, minimum: 1, maximum: 1000 }
+        unit_price_cents: { type: integer, minimum: 0, maximum: 100000000 }
+        discount_bps: { type: integer, minimum: 0, maximum: 10000 }
+        billing_interval: { type: string, enum: [month, year] }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        commercial_terms: { type: string, maxLength: 2000 }
+    CorporateCommercialInput:
+      type: object
+      additionalProperties: false
+      required: [expected_version, terms, effective_at, remove_seats]
+      properties:
+        expected_version: { type: integer, minimum: 1, maximum: 1999999999 }
+        terms: { $ref: "#/components/schemas/CorporateCommercialTerms" }
+        effective_at: { type: [string, "null"], format: date-time }
+        remove_seats:
+          type: array
+          uniqueItems: true
+          maxItems: 1000
+          items: { type: integer, minimum: 1, maximum: 1000 }
+    CorporateCommercialRemoval:
+      type: object
+      required: [seat_number, assigned_user_id, ai_remaining, reveal_remaining]
+      properties:
+        seat_number: { type: integer }
+        assigned_user_id: { type: [string, "null"], format: uuid }
+        ai_remaining: { type: integer, minimum: 0 }
+        reveal_remaining: { type: integer, minimum: 0 }
+    CorporateCommercialPreview:
+      type: object
+      required: [input, preview_hash, plan_effective_at, added_seats, removed_seats, current_total_cents, new_total_cents, new_plan_snapshot]
+      properties:
+        input: { $ref: "#/components/schemas/CorporateCommercialInput" }
+        preview_hash: { type: string, pattern: "^[a-f0-9]{64}$" }
+        plan_effective_at: { type: [string, "null"], format: date-time }
+        added_seats: { type: integer, minimum: 0 }
+        removed_seats:
+          type: array
+          items: { $ref: "#/components/schemas/CorporateCommercialRemoval" }
+        current_total_cents: { type: integer, minimum: 0 }
+        new_total_cents: { type: integer, minimum: 0 }
+        new_plan_snapshot: { $ref: "#/components/schemas/CorporateCatalogPlan" }
+    CorporateCommercialConfirmation:
+      type: object
+      additionalProperties: false
+      required: [input, preview_hash]
+      properties:
+        input: { $ref: "#/components/schemas/CorporateCommercialInput" }
+        preview_hash: { type: string, pattern: "^[a-f0-9]{64}$" }
+    CorporateCommercialCancellation:
+      type: object
+      additionalProperties: false
+      required: [expected_version, change_id]
+      properties:
+        expected_version: { type: integer, minimum: 1, maximum: 1999999999 }
+        change_id: { type: string, format: uuid }
+    CorporateCommercialResult:
+      type: object
+      required: [id, version, change_id, replayed, status]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer, minimum: 1 }
+        change_id: { type: string, format: uuid }
+        replayed: { type: boolean }
+        status: { type: string, enum: [pending, applied, cancelled] }
+    CorporateCommercialChange:
+      type: object
+      required: [id, input, effective_at, plan_effective_at, commercial_done, plan_done, status, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        input: { $ref: "#/components/schemas/CorporateCommercialInput" }
+        effective_at: { type: string, format: date-time }
+        plan_effective_at: { type: [string, "null"], format: date-time }
+        commercial_done: { type: boolean }
+        plan_done: { type: boolean }
+        status: { type: string, enum: [pending, applied, cancelled] }
+        created_at: { type: string, format: date-time }
+    CorporateCommercialState:
+      type: object
+      required: [pending, next_cycle_at]
+      properties:
+        pending:
+          anyOf:
+            - { $ref: "#/components/schemas/CorporateCommercialChange" }
+            - { type: "null" }
+        next_cycle_at: { type: string, format: date-time }
     CorporateActivationCommand:
       type: object
       additionalProperties: false
@@ -517,7 +688,7 @@ components:
         delta: { type: integer }
         balance_before: { type: integer, minimum: 0 }
         balance_after: { type: integer, minimum: 0 }
-        reason: { type: string, enum: [removal, redistribution, replacement] }
+        reason: { type: string, enum: [removal, redistribution, replacement, license_added, license_removed, plan_cycle] }
         created_at: { type: string, format: date-time }
     CorporateCreditMovementList:
       type: object

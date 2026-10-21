@@ -55,6 +55,7 @@ vi.mock("../lib/supabase.js", () => ({
       const query: any = {
         select: (columns: string) => { f.reads(table, columns); fields = columns.split(","); return query; },
         eq: (key: string, value: unknown) => { filters[key] = value; return query; },
+        is: (key: string, value: unknown) => { predicates.push(row => (row[key] ?? null) === value); return query; },
         in: (key: string, values: unknown[]) => { predicates.push(row => values.includes(row[key])); return query; },
         gt: (key: string, value: number) => { predicates.push(row => row[key] > value); return query; },
         or: (conditions: string) => {

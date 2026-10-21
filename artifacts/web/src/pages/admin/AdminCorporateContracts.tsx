@@ -311,7 +311,7 @@ function Inner({ uid, canWrite }: { uid: string; canWrite: boolean }) {
           ) : detailError ? (
             <Banner tone="error">{detailError} {selectedId && <button type="button" className="cc-btn" style={{ ...btn(), padding: "4px 10px", marginLeft: 6 }} onClick={() => void loadDetail(selectedId)}>Tentar novamente</button>}</Banner>
           ) : detail ? (
-            <ContractDetailPanel detail={detail} canWrite={canWrite} locked={locked} saveBlocked={saveBlocked} refreshing={detailLoading}
+            <ContractDetailPanel catalog={catalog} detail={detail} canWrite={canWrite} locked={locked} saveBlocked={saveBlocked} refreshing={detailLoading}
               onInviteBusy={setInvBusy}
               onBeneficiariesChanged={async () => { const r = await Promise.all([loadDetail(detail.contract.id), loadList()]); return r.every(Boolean); }}
               onRevise={startEdit} onActivate={activate} canActivate={canWrite} onRefresh={() => { void loadDetail(detail.contract.id); void loadList(); }} />

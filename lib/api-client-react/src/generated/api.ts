@@ -26,6 +26,12 @@ import type {
   CorporateBeneficiaryRemoval,
   CorporateBeneficiaryRoster,
   CorporateCatalogPlan,
+  CorporateCommercialCancellation,
+  CorporateCommercialConfirmation,
+  CorporateCommercialInput,
+  CorporateCommercialPreview,
+  CorporateCommercialResult,
+  CorporateCommercialState,
   CorporateContractSummaryPage,
   CorporateCreditMovementList,
   CorporateInvitationAcceptance,
@@ -613,6 +619,347 @@ export function useGetCorporateCreditMovements<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+export const getGetCorporateCommercialUrl = (id: string) => {
+  return `/api/admin/corporate-foundation/contracts/${id}/commercial`;
+};
+
+export const getCorporateCommercial = async (
+  id: string,
+  options?: RequestInit,
+): Promise<CorporateCommercialState> => {
+  return customFetch<CorporateCommercialState>(
+    getGetCorporateCommercialUrl(id),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetCorporateCommercialQueryKey = (id: string) => {
+  return [
+    `/api/admin/corporate-foundation/contracts/${id}/commercial`,
+  ] as const;
+};
+
+export const getGetCorporateCommercialQueryOptions = <
+  TData = Awaited<ReturnType<typeof getCorporateCommercial>>,
+  TError = ErrorType<void>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getCorporateCommercial>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetCorporateCommercialQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getCorporateCommercial>>
+  > = ({ signal }) => getCorporateCommercial(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getCorporateCommercial>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetCorporateCommercialQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getCorporateCommercial>>
+>;
+export type GetCorporateCommercialQueryError = ErrorType<void>;
+
+export function useGetCorporateCommercial<
+  TData = Awaited<ReturnType<typeof getCorporateCommercial>>,
+  TError = ErrorType<void>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getCorporateCommercial>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetCorporateCommercialQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getPreviewCorporateCommercialUrl = (id: string) => {
+  return `/api/admin/corporate-foundation/contracts/${id}/commercial/preview`;
+};
+
+export const previewCorporateCommercial = async (
+  id: string,
+  corporateCommercialInput: CorporateCommercialInput,
+  options?: RequestInit,
+): Promise<CorporateCommercialPreview> => {
+  return customFetch<CorporateCommercialPreview>(
+    getPreviewCorporateCommercialUrl(id),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(corporateCommercialInput),
+    },
+  );
+};
+
+export const getPreviewCorporateCommercialMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof previewCorporateCommercial>>,
+    TError,
+    { id: string; data: BodyType<CorporateCommercialInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof previewCorporateCommercial>>,
+  TError,
+  { id: string; data: BodyType<CorporateCommercialInput> },
+  TContext
+> => {
+  const mutationKey = ["previewCorporateCommercial"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof previewCorporateCommercial>>,
+    { id: string; data: BodyType<CorporateCommercialInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return previewCorporateCommercial(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PreviewCorporateCommercialMutationResult = NonNullable<
+  Awaited<ReturnType<typeof previewCorporateCommercial>>
+>;
+export type PreviewCorporateCommercialMutationBody =
+  BodyType<CorporateCommercialInput>;
+export type PreviewCorporateCommercialMutationError = ErrorType<void>;
+
+export const usePreviewCorporateCommercial = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof previewCorporateCommercial>>,
+    TError,
+    { id: string; data: BodyType<CorporateCommercialInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof previewCorporateCommercial>>,
+  TError,
+  { id: string; data: BodyType<CorporateCommercialInput> },
+  TContext
+> => {
+  return useMutation(getPreviewCorporateCommercialMutationOptions(options));
+};
+
+export const getConfirmCorporateCommercialUrl = (id: string) => {
+  return `/api/admin/corporate-foundation/contracts/${id}/commercial/confirm`;
+};
+
+export const confirmCorporateCommercial = async (
+  id: string,
+  corporateCommercialConfirmation: CorporateCommercialConfirmation,
+  options?: RequestInit,
+): Promise<CorporateCommercialResult> => {
+  return customFetch<CorporateCommercialResult>(
+    getConfirmCorporateCommercialUrl(id),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(corporateCommercialConfirmation),
+    },
+  );
+};
+
+export const getConfirmCorporateCommercialMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof confirmCorporateCommercial>>,
+    TError,
+    { id: string; data: BodyType<CorporateCommercialConfirmation> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof confirmCorporateCommercial>>,
+  TError,
+  { id: string; data: BodyType<CorporateCommercialConfirmation> },
+  TContext
+> => {
+  const mutationKey = ["confirmCorporateCommercial"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof confirmCorporateCommercial>>,
+    { id: string; data: BodyType<CorporateCommercialConfirmation> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return confirmCorporateCommercial(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ConfirmCorporateCommercialMutationResult = NonNullable<
+  Awaited<ReturnType<typeof confirmCorporateCommercial>>
+>;
+export type ConfirmCorporateCommercialMutationBody =
+  BodyType<CorporateCommercialConfirmation>;
+export type ConfirmCorporateCommercialMutationError = ErrorType<void>;
+
+export const useConfirmCorporateCommercial = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof confirmCorporateCommercial>>,
+    TError,
+    { id: string; data: BodyType<CorporateCommercialConfirmation> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof confirmCorporateCommercial>>,
+  TError,
+  { id: string; data: BodyType<CorporateCommercialConfirmation> },
+  TContext
+> => {
+  return useMutation(getConfirmCorporateCommercialMutationOptions(options));
+};
+
+export const getCancelCorporateCommercialUrl = (id: string) => {
+  return `/api/admin/corporate-foundation/contracts/${id}/commercial/cancel`;
+};
+
+export const cancelCorporateCommercial = async (
+  id: string,
+  corporateCommercialCancellation: CorporateCommercialCancellation,
+  options?: RequestInit,
+): Promise<CorporateCommercialResult> => {
+  return customFetch<CorporateCommercialResult>(
+    getCancelCorporateCommercialUrl(id),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(corporateCommercialCancellation),
+    },
+  );
+};
+
+export const getCancelCorporateCommercialMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof cancelCorporateCommercial>>,
+    TError,
+    { id: string; data: BodyType<CorporateCommercialCancellation> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof cancelCorporateCommercial>>,
+  TError,
+  { id: string; data: BodyType<CorporateCommercialCancellation> },
+  TContext
+> => {
+  const mutationKey = ["cancelCorporateCommercial"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof cancelCorporateCommercial>>,
+    { id: string; data: BodyType<CorporateCommercialCancellation> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return cancelCorporateCommercial(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CancelCorporateCommercialMutationResult = NonNullable<
+  Awaited<ReturnType<typeof cancelCorporateCommercial>>
+>;
+export type CancelCorporateCommercialMutationBody =
+  BodyType<CorporateCommercialCancellation>;
+export type CancelCorporateCommercialMutationError = ErrorType<void>;
+
+export const useCancelCorporateCommercial = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof cancelCorporateCommercial>>,
+    TError,
+    { id: string; data: BodyType<CorporateCommercialCancellation> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof cancelCorporateCommercial>>,
+  TError,
+  { id: string; data: BodyType<CorporateCommercialCancellation> },
+  TContext
+> => {
+  return useMutation(getCancelCorporateCommercialMutationOptions(options));
+};
 
 /**
  * @summary Invitations matching the authenticated user's verified current email

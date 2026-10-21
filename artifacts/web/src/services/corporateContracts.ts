@@ -114,3 +114,17 @@ export const removeCorporateBeneficiaryCall = (id: string, seat: number, expecte
   corporateCall<BeneficiaryRemoval>(`/contracts/${encodeURIComponent(id)}/beneficiaries/${seat}/remove`, { body: { expected_version: expectedVersion }, key });
 export const fetchCorporateCreditMovements = (id: string, signal?: AbortSignal) =>
   corporateCall<CreditMovementList>(`/contracts/${encodeURIComponent(id)}/credit-movements`, { signal });
+
+import type { CorporateCommercialState, CorporateCommercialInput, CorporateCommercialPreview, CorporateCommercialResult } from "@workspace/api-client-react";
+export type CommercialState = CorporateCommercialState;
+export type CommercialInput = CorporateCommercialInput;
+export type CommercialPreview = CorporateCommercialPreview;
+export type CommercialResult = CorporateCommercialResult;
+export const fetchCorporateCommercial = (id: string, signal?: AbortSignal) =>
+  corporateCall<CommercialState>(`/contracts/${encodeURIComponent(id)}/commercial`, { signal });
+export const previewCorporateCommercial = (id: string, body: CommercialInput, signal?: AbortSignal) =>
+  corporateCall<CommercialPreview>(`/contracts/${encodeURIComponent(id)}/commercial/preview`, { body, signal });
+export const confirmCorporateCommercial = (id: string, body: unknown, key: string) =>
+  corporateCall<CommercialResult>(`/contracts/${encodeURIComponent(id)}/commercial/confirm`, { body, key });
+export const cancelCorporateCommercial = (id: string, body: unknown, key: string) =>
+  corporateCall<CommercialResult>(`/contracts/${encodeURIComponent(id)}/commercial/cancel`, { body, key });
