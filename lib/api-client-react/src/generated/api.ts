@@ -20,8 +20,13 @@ import type {
   CheckoutSessionResponse,
   CompanyPageDeletionConfirmation,
   CompanyPageDeletionFailureResponse,
+  CorporateBeneficiaryRoster,
   CorporateCatalogPlan,
   CorporateContractSummaryPage,
+  CorporateInvitationAcceptance,
+  CorporateInvitationCommand,
+  CorporateInvitationMutation,
+  CorporateReceivedInvitation,
   CreateCreditCheckoutRequest,
   CreditPackage,
   ErrorResponse,
@@ -42,6 +47,385 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+/**
+ * @summary Read reserved seats and live invitations, without activating benefits
+ */
+export const getGetCorporateBeneficiariesUrl = (id: string) => {
+  return `/api/admin/corporate-foundation/contracts/${id}/beneficiaries`;
+};
+
+export const getCorporateBeneficiaries = async (
+  id: string,
+  options?: RequestInit,
+): Promise<CorporateBeneficiaryRoster> => {
+  return customFetch<CorporateBeneficiaryRoster>(
+    getGetCorporateBeneficiariesUrl(id),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetCorporateBeneficiariesQueryKey = (id: string) => {
+  return [
+    `/api/admin/corporate-foundation/contracts/${id}/beneficiaries`,
+  ] as const;
+};
+
+export const getGetCorporateBeneficiariesQueryOptions = <
+  TData = Awaited<ReturnType<typeof getCorporateBeneficiaries>>,
+  TError = ErrorType<void>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getCorporateBeneficiaries>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetCorporateBeneficiariesQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getCorporateBeneficiaries>>
+  > = ({ signal }) =>
+    getCorporateBeneficiaries(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getCorporateBeneficiaries>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetCorporateBeneficiariesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getCorporateBeneficiaries>>
+>;
+export type GetCorporateBeneficiariesQueryError = ErrorType<void>;
+
+/**
+ * @summary Read reserved seats and live invitations, without activating benefits
+ */
+
+export function useGetCorporateBeneficiaries<
+  TData = Awaited<ReturnType<typeof getCorporateBeneficiaries>>,
+  TError = ErrorType<void>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getCorporateBeneficiaries>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetCorporateBeneficiariesQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Invite, resend or cancel atomically with audit and notification outbox
+ */
+export const getManageCorporateInvitationUrl = (
+  id: string,
+  action: "invite" | "resend" | "cancel",
+) => {
+  return `/api/admin/corporate-foundation/contracts/${id}/invitations/${action}`;
+};
+
+export const manageCorporateInvitation = async (
+  id: string,
+  action: "invite" | "resend" | "cancel",
+  corporateInvitationCommand: CorporateInvitationCommand,
+  options?: RequestInit,
+): Promise<CorporateInvitationMutation> => {
+  return customFetch<CorporateInvitationMutation>(
+    getManageCorporateInvitationUrl(id, action),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(corporateInvitationCommand),
+    },
+  );
+};
+
+export const getManageCorporateInvitationMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof manageCorporateInvitation>>,
+    TError,
+    {
+      id: string;
+      action: "invite" | "resend" | "cancel";
+      data: BodyType<CorporateInvitationCommand>;
+    },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof manageCorporateInvitation>>,
+  TError,
+  {
+    id: string;
+    action: "invite" | "resend" | "cancel";
+    data: BodyType<CorporateInvitationCommand>;
+  },
+  TContext
+> => {
+  const mutationKey = ["manageCorporateInvitation"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof manageCorporateInvitation>>,
+    {
+      id: string;
+      action: "invite" | "resend" | "cancel";
+      data: BodyType<CorporateInvitationCommand>;
+    }
+  > = (props) => {
+    const { id, action, data } = props ?? {};
+
+    return manageCorporateInvitation(id, action, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ManageCorporateInvitationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof manageCorporateInvitation>>
+>;
+export type ManageCorporateInvitationMutationBody =
+  BodyType<CorporateInvitationCommand>;
+export type ManageCorporateInvitationMutationError = ErrorType<void>;
+
+/**
+ * @summary Invite, resend or cancel atomically with audit and notification outbox
+ */
+export const useManageCorporateInvitation = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof manageCorporateInvitation>>,
+    TError,
+    {
+      id: string;
+      action: "invite" | "resend" | "cancel";
+      data: BodyType<CorporateInvitationCommand>;
+    },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof manageCorporateInvitation>>,
+  TError,
+  {
+    id: string;
+    action: "invite" | "resend" | "cancel";
+    data: BodyType<CorporateInvitationCommand>;
+  },
+  TContext
+> => {
+  return useMutation(getManageCorporateInvitationMutationOptions(options));
+};
+
+/**
+ * @summary Invitations matching the authenticated user's verified current email
+ */
+export const getListMyCorporateInvitationsUrl = () => {
+  return `/api/corporate-invitations`;
+};
+
+export const listMyCorporateInvitations = async (
+  options?: RequestInit,
+): Promise<CorporateReceivedInvitation[]> => {
+  return customFetch<CorporateReceivedInvitation[]>(
+    getListMyCorporateInvitationsUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getListMyCorporateInvitationsQueryKey = () => {
+  return [`/api/corporate-invitations`] as const;
+};
+
+export const getListMyCorporateInvitationsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listMyCorporateInvitations>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listMyCorporateInvitations>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListMyCorporateInvitationsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listMyCorporateInvitations>>
+  > = ({ signal }) => listMyCorporateInvitations({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listMyCorporateInvitations>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListMyCorporateInvitationsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listMyCorporateInvitations>>
+>;
+export type ListMyCorporateInvitationsQueryError = ErrorType<void>;
+
+/**
+ * @summary Invitations matching the authenticated user's verified current email
+ */
+
+export function useListMyCorporateInvitations<
+  TData = Awaited<ReturnType<typeof listMyCorporateInvitations>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listMyCorporateInvitations>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListMyCorporateInvitationsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Confirm reservation only; credits and access remain disabled
+ */
+export const getAcceptCorporateInvitationUrl = (id: string) => {
+  return `/api/corporate-invitations/${id}/accept`;
+};
+
+export const acceptCorporateInvitation = async (
+  id: string,
+  corporateInvitationAcceptance: CorporateInvitationAcceptance,
+  options?: RequestInit,
+): Promise<CorporateInvitationMutation> => {
+  return customFetch<CorporateInvitationMutation>(
+    getAcceptCorporateInvitationUrl(id),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(corporateInvitationAcceptance),
+    },
+  );
+};
+
+export const getAcceptCorporateInvitationMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof acceptCorporateInvitation>>,
+    TError,
+    { id: string; data: BodyType<CorporateInvitationAcceptance> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof acceptCorporateInvitation>>,
+  TError,
+  { id: string; data: BodyType<CorporateInvitationAcceptance> },
+  TContext
+> => {
+  const mutationKey = ["acceptCorporateInvitation"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof acceptCorporateInvitation>>,
+    { id: string; data: BodyType<CorporateInvitationAcceptance> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return acceptCorporateInvitation(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AcceptCorporateInvitationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof acceptCorporateInvitation>>
+>;
+export type AcceptCorporateInvitationMutationBody =
+  BodyType<CorporateInvitationAcceptance>;
+export type AcceptCorporateInvitationMutationError = ErrorType<void>;
+
+/**
+ * @summary Confirm reservation only; credits and access remain disabled
+ */
+export const useAcceptCorporateInvitation = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof acceptCorporateInvitation>>,
+    TError,
+    { id: string; data: BodyType<CorporateInvitationAcceptance> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof acceptCorporateInvitation>>,
+  TError,
+  { id: string; data: BodyType<CorporateInvitationAcceptance> },
+  TContext
+> => {
+  return useMutation(getAcceptCorporateInvitationMutationOptions(options));
+};
 
 /**
  * Requires admin.crm_companies and finance.read. No legacy contracts or financial contacts are exposed here.

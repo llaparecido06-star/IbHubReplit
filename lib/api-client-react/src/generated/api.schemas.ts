@@ -5,6 +5,95 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface CorporateInvitationAcceptance {
+  /**
+   * @minimum 1
+   * @maximum 1999999999
+   */
+  expected_version: number;
+}
+
+export interface CorporateInvitationCommand {
+  /**
+   * @minimum 1
+   * @maximum 1999999999
+   */
+  expected_version: number;
+  /**
+   * @minimum 1
+   * @maximum 1000
+   */
+  seat_number?: number;
+  /** @maxLength 320 */
+  email?: string;
+  invitation_id?: string;
+}
+
+export type CorporateInvitationMutationState =
+  (typeof CorporateInvitationMutationState)[keyof typeof CorporateInvitationMutationState];
+
+export const CorporateInvitationMutationState = {
+  draft: "draft",
+} as const;
+
+export interface CorporateInvitationMutation {
+  id: string;
+  /** @minimum 1 */
+  version: number;
+  state: CorporateInvitationMutationState;
+  replayed: boolean;
+  invitation_id: string;
+}
+
+export type CorporateSeatInvitationState =
+  (typeof CorporateSeatInvitationState)[keyof typeof CorporateSeatInvitationState];
+
+export const CorporateSeatInvitationState = {
+  pending: "pending",
+  accepted: "accepted",
+} as const;
+
+export interface CorporateSeatInvitation {
+  id: string;
+  email: string;
+  state: CorporateSeatInvitationState;
+  /** @minimum 1 */
+  version: number;
+  expires_at: string;
+}
+
+export interface CorporateBeneficiarySeat {
+  /**
+   * @minimum 1
+   * @maximum 1000
+   */
+  seat_number: number;
+  /** @nullable */
+  assigned_user_id: string | null;
+  invitation: CorporateSeatInvitation | null;
+}
+
+export interface CorporateBeneficiaryRoster {
+  /** @minimum 1 */
+  contract_version: number;
+  /** @maxItems 1000 */
+  seats: CorporateBeneficiarySeat[];
+}
+
+export interface CorporateReceivedInvitation {
+  id: string;
+  /** @minimum 1 */
+  version: number;
+  company_name: string;
+  plan_name: string;
+  /**
+   * @minimum 1
+   * @maximum 1000
+   */
+  seat_number: number;
+  expires_at: string;
+}
+
 export type CorporateCatalogPlanId =
   (typeof CorporateCatalogPlanId)[keyof typeof CorporateCatalogPlanId];
 

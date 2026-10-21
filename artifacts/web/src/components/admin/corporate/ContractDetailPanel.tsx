@@ -2,19 +2,22 @@ import type { CorporateDetail } from "@/services/corporateContracts";
 import { calcTotals, fmtBps, fmtCents, fmtDateTime, intervalLabel, planLabel } from "./helpers";
 import { Chip, GOLD, MUTED, NAVY, BORDER, btn, card } from "./ui";
 import { TermsSummary } from "./CorporateContractForm";
+import { BeneficiaryPanel } from "./BeneficiaryPanel";
 
 const KIND: Record<string, string> = { ai: "Busca IA", reveal: "Revelações" };
 const ACTION: Record<string, string> = {
   create: "Rascunho criado", revise: "Condições revisadas", assign: "Licença reservada", release: "Reserva liberada",
+  corporate_invite: "Convite solicitado", corporate_resend: "Reenvio solicitado",
+  corporate_cancel: "Convite cancelado", corporate_accept: "Beneficiário confirmou a reserva",
 };
 const h3 = { fontSize: 12, fontWeight: 800, letterSpacing: 0.6, textTransform: "uppercase" as const, color: MUTED, margin: "0 0 8px" };
 
-export function ContractDetailPanel({ detail, canWrite, locked, onRevise, onRefresh, refreshing }: {
-  detail: CorporateDetail; canWrite: boolean; locked: boolean; onRevise: () => void; onRefresh: () => void; refreshing: boolean;
+export function ContractDetailPanel({ detail, canWrite, locked, onRevise, onRefresh, refreshing, saveBlocked, onBeneficiariesChanged, onInviteBusy }: {
+  detail: CorporateDetail; canWrite: boolean; locked: boolean; saveBlocked: boolean;
+  onBeneficiariesChanged: () => Promise<boolean | void> | boolean | void; onInviteBusy: (b: boolean) => void; onRevise: () => void; onRefresh: () => void; refreshing: boolean;
 }) {
-  const { contract, revision: rev, seats, wallets, history } = detail;
+  const { contract, revision: rev, wallets, history } = detail;
   const t = rev.terms, snap = rev.plan_snapshot;
-  const reserved = seats.filter(s => s.assigned_user_id).length;
   const calc = calcTotals(t.seat_count, t.unit_price_cents, t.discount_bps);
   const kinds = (["ai", "reveal"] as const).map(k => {
     const ws = wallets.filter(w => w.credit_kind === k);
@@ -64,11 +67,8 @@ export function ContractDetailPanel({ detail, canWrite, locked, onRevise, onRefr
         <p style={{ fontSize: 12, color: MUTED, margin: "10px 0 0" }}>Cota não é saldo. Carteiras de rascunho têm saldo zero e não foram ativadas. O snapshot salvo é a referência oficial.</p>
       </section>
 
-      <section style={card} aria-label="Licenças">
-        <h3 style={h3}>Licenças reservadas</h3>
-        <div style={{ fontSize: 14 }}><strong>{reserved}</strong> de {seats.length || t.seat_count} reservadas (somente leitura)</div>
-        <p style={{ fontSize: 12, color: MUTED, margin: "6px 0 0" }}>A reserva não concede acesso nem notifica o usuário.</p>
-      </section>
+      <BeneficiaryPanel key={contract.id} contractId={contract.id} contractVersion={contract.current_version} canWrite={canWrite}
+        blocked={saveBlocked} onChanged={onBeneficiariesChanged} onBusy={onInviteBusy} />
 
       <section style={card} aria-label="Histórico">
         <h3 style={h3}>Auditoria (últimos {detail.history_limit})</h3>

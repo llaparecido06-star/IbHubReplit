@@ -8,6 +8,135 @@
 import * as zod from "zod";
 
 /**
+ * @summary Read reserved seats and live invitations, without activating benefits
+ */
+export const GetCorporateBeneficiariesParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const getCorporateBeneficiariesResponseSeatsItemSeatNumberMax = 1000;
+
+export const getCorporateBeneficiariesResponseSeatsMax = 1000;
+
+export const GetCorporateBeneficiariesResponse = zod.object({
+  contract_version: zod.number().min(1),
+  seats: zod
+    .array(
+      zod.object({
+        seat_number: zod
+          .number()
+          .min(1)
+          .max(getCorporateBeneficiariesResponseSeatsItemSeatNumberMax),
+        assigned_user_id: zod.string().uuid().nullable(),
+        invitation: zod.union([
+          zod.object({
+            id: zod.string().uuid(),
+            email: zod.string().email(),
+            state: zod.enum(["pending", "accepted"]),
+            version: zod.number().min(1),
+            expires_at: zod.coerce.date(),
+          }),
+          zod.null(),
+        ]),
+      }),
+    )
+    .max(getCorporateBeneficiariesResponseSeatsMax),
+});
+
+/**
+ * @summary Invite, resend or cancel atomically with audit and notification outbox
+ */
+export const ManageCorporateInvitationParams = zod.object({
+  id: zod.coerce.string().uuid(),
+  action: zod.enum(["invite", "resend", "cancel"]),
+});
+
+export const ManageCorporateInvitationHeader = zod.object({
+  "Idempotency-Key": zod.string().uuid(),
+});
+
+export const manageCorporateInvitationBodyExpectedVersionMax = 1999999999;
+
+export const manageCorporateInvitationBodySeatNumberMax = 1000;
+
+export const manageCorporateInvitationBodyEmailMax = 320;
+
+export const ManageCorporateInvitationBody = zod.object({
+  expected_version: zod
+    .number()
+    .min(1)
+    .max(manageCorporateInvitationBodyExpectedVersionMax),
+  seat_number: zod
+    .number()
+    .min(1)
+    .max(manageCorporateInvitationBodySeatNumberMax)
+    .optional(),
+  email: zod
+    .string()
+    .email()
+    .max(manageCorporateInvitationBodyEmailMax)
+    .optional(),
+  invitation_id: zod.string().uuid().optional(),
+});
+
+export const ManageCorporateInvitationResponse = zod.object({
+  id: zod.string().uuid(),
+  version: zod.number().min(1),
+  state: zod.enum(["draft"]),
+  replayed: zod.boolean(),
+  invitation_id: zod.string().uuid(),
+});
+
+/**
+ * @summary Invitations matching the authenticated user's verified current email
+ */
+
+export const listMyCorporateInvitationsResponseSeatNumberMax = 1000;
+
+export const ListMyCorporateInvitationsResponseItem = zod.object({
+  id: zod.string().uuid(),
+  version: zod.number().min(1),
+  company_name: zod.string(),
+  plan_name: zod.string(),
+  seat_number: zod
+    .number()
+    .min(1)
+    .max(listMyCorporateInvitationsResponseSeatNumberMax),
+  expires_at: zod.coerce.date(),
+});
+export const ListMyCorporateInvitationsResponse = zod.array(
+  ListMyCorporateInvitationsResponseItem,
+);
+
+/**
+ * @summary Confirm reservation only; credits and access remain disabled
+ */
+export const AcceptCorporateInvitationParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const AcceptCorporateInvitationHeader = zod.object({
+  "Idempotency-Key": zod.string().uuid(),
+});
+
+export const acceptCorporateInvitationBodyExpectedVersionMax = 1999999999;
+
+export const AcceptCorporateInvitationBody = zod.object({
+  expected_version: zod
+    .number()
+    .min(1)
+    .max(acceptCorporateInvitationBodyExpectedVersionMax),
+});
+
+export const AcceptCorporateInvitationResponse = zod.object({
+  id: zod.string().uuid(),
+  version: zod.number().min(1),
+  state: zod.enum(["draft"]),
+  replayed: zod.boolean(),
+  invitation_id: zod.string().uuid(),
+});
+
+/**
  * Requires admin.crm_companies and finance.read. No legacy contracts or financial contacts are exposed here.
  * @summary List new-model corporate drafts with their exact current revision
  */

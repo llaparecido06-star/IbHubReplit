@@ -137,7 +137,8 @@ function PushNotificationHandler() {
         ]);
         if (response) {
           const data = response.notification.request.content.data ?? {};
-          const deepLink = (data as { deepLink?: string }).deepLink;
+          const deepLink = data.type === "corporate_invitation"
+            ? "/corporate-invitations" : (data as { deepLink?: string }).deepLink;
           if (deepLink && typeof deepLink === "string") doNavigate(deepLink);
         }
       } catch {
@@ -151,7 +152,8 @@ function PushNotificationHandler() {
     const sub = SafeNotifications.addNotificationResponseReceivedListener((response) => {
       try {
         const data = response.notification.request.content.data ?? {};
-        const deepLink = (data as { deepLink?: string }).deepLink;
+        const deepLink = data.type === "corporate_invitation"
+          ? "/corporate-invitations" : (data as { deepLink?: string }).deepLink;
         if (deepLink && typeof deepLink === "string") doNavigate(deepLink);
       } catch {
         // Safety net — never let a notification handler crash the app
@@ -254,6 +256,7 @@ function AppStack() {
       <Stack.Screen name="certifications" options={{ animation: "slide_from_right" }} />
       <Stack.Screen name="settings" options={{ animation: "slide_from_right" }} />
       <Stack.Screen name="subscription" options={{ animation: "slide_from_right" }} />
+      <Stack.Screen name="corporate-invitations" options={{ headerShown: false, animation: "slide_from_right" }} />
       <Stack.Screen name="edit-profile" options={{ presentation: "modal" }} />
       <Stack.Screen name="events" options={{ animation: "slide_from_right" }} />
       <Stack.Screen name="opportunities" options={{ animation: "slide_from_right" }} />

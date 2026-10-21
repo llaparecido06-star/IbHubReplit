@@ -13,6 +13,82 @@ tags:
   - name: stripe
     description: Stripe payment operations
 paths:
+  /admin/corporate-foundation/contracts/{id}/beneficiaries:
+    get:
+      operationId: getCorporateBeneficiaries
+      summary: Read reserved seats and live invitations, without activating benefits
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Authorized draft roster, no-store
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CorporateBeneficiaryRoster" }
+        "403": { description: Requires admin.crm_companies and finance.read }
+        "503": { description: Unavailable; never substitute an empty roster }
+  /admin/corporate-foundation/contracts/{id}/invitations/{action}:
+    post:
+      operationId: manageCorporateInvitation
+      summary: Invite, resend or cancel atomically with audit and notification outbox
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: action, in: path, required: true, schema: { type: string, enum: [invite, resend, cancel] } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CorporateInvitationCommand" }
+      responses:
+        "200":
+          description: Persisted reservation, never access activation or delivery confirmation
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CorporateInvitationMutation" }
+        "400": { description: Invalid action payload }
+        "403": { description: Requires admin.crm_companies and finance.manage }
+        "409": { description: "Seat, membership, version or idempotency conflict" }
+        "503": { description: Uncertain result; retry identical key and payload }
+  /corporate-invitations:
+    get:
+      operationId: listMyCorporateInvitations
+      summary: Invitations matching the authenticated user's verified current email
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Pending invitations only, no financial terms
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/CorporateReceivedInvitation" }
+        "401": { description: Authentication required }
+        "503": { description: Unavailable }
+  /corporate-invitations/{id}/accept:
+    post:
+      operationId: acceptCorporateInvitation
+      summary: Confirm reservation only; credits and access remain disabled
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CorporateInvitationAcceptance" }
+      responses:
+        "200":
+          description: Reservation confirmed but not activated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CorporateInvitationMutation" }
+        "403": { description: Wrong or unverified recipient }
+        "409": { description: "Expired, cancelled, occupied or stale invitation" }
+        "503": { description: Uncertain result; retry identical request }
   /admin/corporate-foundation/contract-summaries:
     get:
       operationId: listCorporateContractSummaries
@@ -297,6 +373,68 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    CorporateInvitationAcceptance:
+      type: object
+      additionalProperties: false
+      required: [expected_version]
+      properties:
+        expected_version: { type: integer, minimum: 1, maximum: 1999999999 }
+    CorporateInvitationCommand:
+      type: object
+      additionalProperties: false
+      required: [expected_version]
+      properties:
+        expected_version: { type: integer, minimum: 1, maximum: 1999999999 }
+        seat_number: { type: integer, minimum: 1, maximum: 1000 }
+        email: { type: string, format: email, maxLength: 320 }
+        invitation_id: { type: string, format: uuid }
+    CorporateInvitationMutation:
+      type: object
+      required: [id, version, state, replayed, invitation_id]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer, minimum: 1 }
+        state: { type: string, enum: [draft] }
+        replayed: { type: boolean }
+        invitation_id: { type: string, format: uuid }
+    CorporateSeatInvitation:
+      type: object
+      required: [id, email, state, version, expires_at]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        state: { type: string, enum: [pending, accepted] }
+        version: { type: integer, minimum: 1 }
+        expires_at: { type: string, format: date-time }
+    CorporateBeneficiarySeat:
+      type: object
+      required: [seat_number, assigned_user_id, invitation]
+      properties:
+        seat_number: { type: integer, minimum: 1, maximum: 1000 }
+        assigned_user_id: { type: [string, "null"], format: uuid }
+        invitation:
+          oneOf:
+            - { $ref: "#/components/schemas/CorporateSeatInvitation" }
+            - { type: "null" }
+    CorporateBeneficiaryRoster:
+      type: object
+      required: [contract_version, seats]
+      properties:
+        contract_version: { type: integer, minimum: 1 }
+        seats:
+          type: array
+          maxItems: 1000
+          items: { $ref: "#/components/schemas/CorporateBeneficiarySeat" }
+    CorporateReceivedInvitation:
+      type: object
+      required: [id, version, company_name, plan_name, seat_number, expires_at]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer, minimum: 1 }
+        company_name: { type: string }
+        plan_name: { type: string }
+        seat_number: { type: integer, minimum: 1, maximum: 1000 }
+        expires_at: { type: string, format: date-time }
     CorporateCatalogPlan:
       type: object
       additionalProperties: false

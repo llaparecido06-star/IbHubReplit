@@ -14,6 +14,7 @@ import { presentationStorageCleanupJob } from "../jobs/presentationStorageCleanu
 import { handleAdminCrmEmail, CRM_EMAIL_JOB_TYPE } from "./adminCrmEmail.js";
 import { handleRevenueCatDelivery, REVENUECAT_SYNC_JOB } from "./revenuecatDelivery.js";
 import { GUEST_INVITATION_JOBS, guestInvitationHandler } from "./guestInvitationDelivery.js";
+import { CORPORATE_INVITATION_JOBS, corporateInvitationHandler } from "./corporateInvitationDelivery.js";
 
 export const ARTIFACT_JOB_TYPES = {
   dailyUnlock: "dailyUnlockJob",
@@ -34,6 +35,9 @@ export const ARTIFACT_JOB_TYPES = {
 
 /** The queue payload is deliberately small; the jobs remain the source of truth. */
 export const artifactHandlers: Record<string, ArtifactHandler> = {
+  [CORPORATE_INVITATION_JOBS.email]: corporateInvitationHandler("email"),
+  [CORPORATE_INVITATION_JOBS.expo]: corporateInvitationHandler("expo"),
+  [CORPORATE_INVITATION_JOBS.web]: corporateInvitationHandler("web"),
   [GUEST_INVITATION_JOBS.email]:guestInvitationHandler("email"),
   [GUEST_INVITATION_JOBS.expo]:guestInvitationHandler("expo"),
   [GUEST_INVITATION_JOBS.web]:guestInvitationHandler("web"),

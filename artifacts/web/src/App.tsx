@@ -73,6 +73,7 @@ import AdminArticlesAccessPage from "@/pages/admin/AdminArticlesAccessPage";
 import AdminArticlesPage from "@/pages/admin/AdminArticlesPage";
 import AdminBadges from "@/pages/admin/AdminBadges";
 import AdminEmpresasCRM from "@/pages/admin/AdminEmpresasCRM";
+import CorporateInvitationsPage from "@/pages/CorporateInvitationsPage";
 import AdminCorporateContracts from "@/pages/admin/AdminCorporateContracts";
 import { canReadCorporateContracts } from "@/services/corporateAccess";
 import AdminEventRegistrations from "@/pages/admin/AdminEventRegistrations";
@@ -524,6 +525,9 @@ function Router() {
       </Route>
       <Route path="/comunidade-exclusiva">
         <PrivateRoute component={AssinarComunidadePage} />
+      </Route>
+      <Route path="/convites-corporativos">
+        <PrivateRoute component={CorporateInvitationsPage} />
       </Route>
       <Route path="/minha-conta">
         <PrivateRoute component={MinhaContaPage} />

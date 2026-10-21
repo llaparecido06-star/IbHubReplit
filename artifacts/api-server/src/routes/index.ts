@@ -33,6 +33,7 @@ import planBuilderRouter from "./planBuilder";
 import companyWalletsRouter from "./companyWallets";
 import companyPagesRouter from "./companyPages";
 import corporateFoundationRouter from "./corporateFoundation";
+import corporateInvitationsRouter from "./corporateInvitations";
 import individualGuestRouter from "./individualGuest";
 
 const router: IRouter = Router();
@@ -71,6 +72,7 @@ router.use(planBuilderRouter);
 router.use(companyWalletsRouter);
 router.use(companyPagesRouter);
 router.use(corporateFoundationRouter);
+router.use(corporateInvitationsRouter);
 router.use(individualGuestRouter);
 
 export default router;

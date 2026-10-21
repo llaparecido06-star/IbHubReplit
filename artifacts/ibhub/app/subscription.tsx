@@ -241,6 +241,19 @@ export default function SubscriptionScreen() {
           </Text>
         </View>
 
+        <TouchableOpacity
+          style={[styles.statusCard, { backgroundColor: "#fff", borderColor: colors.gold, borderWidth: 1, flexDirection: "row", alignItems: "center", columnGap: 12 }]}
+          onPress={() => router.push("/corporate-invitations" as any)}
+          testID="link-corporate-invitations"
+        >
+          <Feather name="briefcase" size={20} color={colors.navy} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 14, fontWeight: "700", color: colors.navy }}>{t("corporate_invites.entry")}</Text>
+            <Text style={{ fontSize: 12, color: colors.mutedForeground }}>{t("corporate_invites.entry_sub")}</Text>
+          </View>
+          <Feather name="chevron-right" size={18} color={colors.mutedForeground} />
+        </TouchableOpacity>
+
         {/* Current plan status */}
         <View style={[styles.statusCard, { backgroundColor: "#fff", borderColor: isFree ? colors.border : colors.gold, borderWidth: isFree ? 1 : 2 }]}>
           <View style={styles.statusRow}>

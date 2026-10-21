@@ -23,6 +23,7 @@ import { createPortalSession } from "@/services/stripe";
 import { AppShell } from "@/components/layout/AppShell";
 import { getEntitlementStatus } from "@/utils/entitlement";
 import { supabase } from "@/lib/supabase";
+import { ci } from "@/lib/corporateInvitationsText";
 import { GuestBenefitPanel } from "@/components/GuestBenefitPanel";
 import { usePlans, formatPlanPrice } from "@/hooks/usePlans";
 
@@ -369,6 +370,9 @@ export default function MinhaContaPage() {
                 )}
               </div>
             )}
+            <button onClick={() => setLocation("/convites-corporativos")} data-testid="link-corporate-invitations" style={{ width: "100%", marginTop: 10, backgroundColor: "transparent", color: NAVY, border: `1px dashed ${GOLD}`, borderRadius: 10, padding: "12px 0", fontSize: 14, fontWeight: 700, cursor: "pointer" }}>
+              {ci("entry")}
+            </button>
 
             {portalError && (
               <p style={{ fontSize: 13, color: "#dc2626", marginTop: 12, textAlign: "center", backgroundColor: "#fef2f2", padding: "10px", borderRadius: 8 }}>
@@ -629,6 +633,7 @@ export default function MinhaContaPage() {
         title: t("account_mobile_group_subscription"),
         rows: [
           { kind: "route", icon: Star, label: t("account_mobile_subscription"), sub: t("account_mobile_subscription_sub"), href: "/assinar" },
+          { kind: "route", icon: Mail, label: ci("entry"), sub: ci("entrySub"), href: "/convites-corporativos" },
         ],
       },
       {

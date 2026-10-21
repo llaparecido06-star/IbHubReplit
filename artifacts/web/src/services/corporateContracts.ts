@@ -1,6 +1,9 @@
 import { getCachedSession } from "@/lib/supabase";
 import { uuidv4 } from "@/services/individualGuestTypes";
-import type { CorporateCatalogPlan, CorporateContractSummary, CorporateContractSummaryPage } from "@workspace/api-client-react";
+import type {
+  CorporateBeneficiaryRoster, CorporateCatalogPlan, CorporateContractSummary, CorporateContractSummaryPage,
+  CorporateInvitationCommand, CorporateInvitationMutation, CorporateReceivedInvitation,
+} from "@workspace/api-client-react";
 
 export { uuidv4 as corporateRequestId };
 export type CorporatePlanId = "basico" | "professional" | "empresa" | "executivo";
@@ -38,9 +41,10 @@ export interface CorporateMutation { id: string; version: number; state: "draft"
 export class CorporateApiError extends Error {
   constructor(public readonly status: number) { super(`Corporate request failed (${status})`); }
 }
-const BASE = `${(import.meta.env.VITE_API_URL as string | undefined) ?? `${window.location.origin}/api`}/admin/corporate-foundation`;
+export const API_ROOT = (import.meta.env.VITE_API_URL as string | undefined) ?? `${window.location.origin}/api`;
+const BASE = `${API_ROOT}/admin/corporate-foundation`;
 
-async function call<T>(path: string, init: { body?: unknown; key?: string; signal?: AbortSignal } = {}): Promise<T> {
+export async function corporateCall<T>(path: string, init: { body?: unknown; key?: string; signal?: AbortSignal; base?: string } = {}): Promise<T> {
   let sessionTimer: ReturnType<typeof setTimeout> | undefined;
   const session = await Promise.race([
     getCachedSession(),
@@ -53,7 +57,7 @@ async function call<T>(path: string, init: { body?: unknown; key?: string; signa
   init.signal?.addEventListener("abort", abort, { once: true });
   const timer = setTimeout(abort, 15_000);
   try {
-    const response = await fetch(`${BASE}${path}`, {
+    const response = await fetch(`${init.base ?? BASE}${path}`, {
       method: init.body === undefined ? "GET" : "POST", cache: "no-store",
       headers: {
         Authorization: `Bearer ${session.access_token}`,
@@ -71,14 +75,29 @@ async function call<T>(path: string, init: { body?: unknown; key?: string; signa
 }
 
 export const fetchCorporateContracts = (before?: string, signal?: AbortSignal) =>
-  call<CorporateContractSummaryPage>(
+  corporateCall<CorporateContractSummaryPage>(
     `/contract-summaries${before ? `?before=${encodeURIComponent(before)}` : ""}`, { signal });
-export const fetchCorporateCatalog = (signal?: AbortSignal) => call<CorporateCatalog>("/catalog", { signal });
+export const fetchCorporateCatalog = (signal?: AbortSignal) => corporateCall<CorporateCatalog>("/catalog", { signal });
 export const fetchCorporateContract = (id: string, signal?: AbortSignal) =>
-  call<CorporateDetail>(`/contracts/${encodeURIComponent(id)}`, { signal });
+  corporateCall<CorporateDetail>(`/contracts/${encodeURIComponent(id)}`, { signal });
 export const createCorporateContract = (terms: CorporateTerms, key: string) =>
-  call<CorporateMutation>("/contracts", { body: terms, key });
+  corporateCall<CorporateMutation>("/contracts", { body: terms, key });
 export const reviseCorporateContract = (id: string, expectedVersion: number, terms: CorporateTerms, key: string) =>
-  call<CorporateMutation>(`/contracts/${encodeURIComponent(id)}/revise`, {
+  corporateCall<CorporateMutation>(`/contracts/${encodeURIComponent(id)}/revise`, {
     body: { expected_version: expectedVersion, terms }, key,
+  });
+
+export type BeneficiaryRoster = CorporateBeneficiaryRoster;
+export type InvitationResult = CorporateInvitationMutation;
+export type ReceivedInvitation = CorporateReceivedInvitation;
+export const fetchCorporateBeneficiaries = (id: string, signal?: AbortSignal) =>
+  corporateCall<BeneficiaryRoster>(`/contracts/${encodeURIComponent(id)}/beneficiaries`, { signal });
+export const manageCorporateInvitationCall = (
+  id: string, action: "invite" | "resend" | "cancel", body: CorporateInvitationCommand, key: string,
+) => corporateCall<InvitationResult>(`/contracts/${encodeURIComponent(id)}/invitations/${action}`, { body, key });
+export const fetchMyCorporateInvitations = (signal?: AbortSignal) =>
+  corporateCall<ReceivedInvitation[]>("/corporate-invitations", { signal, base: API_ROOT });
+export const acceptMyCorporateInvitation = (id: string, expectedVersion: number, key: string) =>
+  corporateCall<InvitationResult>(`/corporate-invitations/${encodeURIComponent(id)}/accept`, {
+    body: { expected_version: expectedVersion }, key, base: API_ROOT,
   });

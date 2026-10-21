@@ -304,3 +304,19 @@ describe("corporate foundation HTTP — synthetic provider-free fixtures", () =>
     expect(f.rpc).not.toHaveBeenCalled();
   });
 });
+
+it.each(["corporate_invite", "corporate_resend", "corporate_cancel", "corporate_accept"])(
+  "returns the current revision and %s audit event together through the real detail route", async action => {
+    f.tables.corporate_contracts[0].current_version = 2;
+    f.tables.corporate_contract_revisions[0].version = 2;
+    f.tables.access_foundation_events.push({
+      id: "00000000-0000-4000-8000-000000000299", entity_kind: "corporate", entity_id: f.id,
+      actor_id: f.actor, action, version: 2, occurred_at: "2026-10-21T13:00:00Z",
+    });
+    const response = await get(`/contracts/${f.id}`);
+    expect(response.status).toBe(200);
+    expect(response.body.contract.current_version).toBe(2);
+    expect(response.body.history).toEqual(expect.arrayContaining([expect.objectContaining({ action, version: 2 })]));
+    expect(f.rpc).not.toHaveBeenCalled();
+  },
+);

@@ -30,3 +30,11 @@ conteúdo e chave de idempotência até recuperar a mesma solicitação. Dados f
 de recuperação no navegador ficam limitados à sessão, não em armazenamento permanente.
 **Why:** Timeout não comprova rollback; trocar a chave pode duplicar um contrato.
 Contatos e condições comerciais também não devem ficar indefinidamente no dispositivo.
+
+**Convites Corporativos:** pendência já reserva capacidade, mesmo se o prazo do
+convite vencer; o CRM deve cancelar ou reenviar explicitamente antes de reutilizar
+a vaga. O aceite confirma a reserva, não ativa direitos, contrato nem créditos.
+**Why:** Evita prometer a mesma licença a duas pessoas e mantém a ativação sob
+controle interno, conforme a liberação manual definida pelo usuário.
+**How to apply:** Não rotular convite pendente como usuário ativo; separar esses
+estados no CRM, nos avisos e na futura implementação de ativação.

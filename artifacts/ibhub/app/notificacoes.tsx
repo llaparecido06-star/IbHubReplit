@@ -302,6 +302,11 @@ export default function NotificationsScreen() {
       await API.markNotificationRead(notif.id);
     }
 
+    if ((notif.type as string) === "corporate_invitation") {
+      router.push("/corporate-invitations" as any);
+      return;
+    }
+
     if (notif.type === "group_request") {
       // Navigate to the specific group settings if we have the group ID,
       // otherwise fall back to the groups list where the owner can manage pending requests.

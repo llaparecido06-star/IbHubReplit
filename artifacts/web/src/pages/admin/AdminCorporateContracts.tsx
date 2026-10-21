@@ -63,6 +63,7 @@ function Inner({ uid, canWrite }: { uid: string; canWrite: boolean }) {
   const pendingRef = useRef<PendingAttempt | null>(pending);
   pendingRef.current = pending;
   const [refused, setRefused] = useState(false);
+  const [invBusy, setInvBusy] = useState(false);
   const live = useRef({ dirty, mode, sending });
   live.current = { dirty, mode, sending };
 
@@ -212,7 +213,8 @@ function Inner({ uid, canWrite }: { uid: string; canWrite: boolean }) {
     clearPending(uid); pendingRef.current = null; setPending(null); setRefused(false); setSendError(null);
   };
 
-  const locked = !!pending || sending;
+  const saveBlocked = !!pending || sending;
+  const locked = saveBlocked || invBusy;
   const showForm = mode !== "view" && canWrite;
 
   return (
@@ -301,7 +303,9 @@ function Inner({ uid, canWrite }: { uid: string; canWrite: boolean }) {
           ) : detailError ? (
             <Banner tone="error">{detailError} {selectedId && <button type="button" className="cc-btn" style={{ ...btn(), padding: "4px 10px", marginLeft: 6 }} onClick={() => void loadDetail(selectedId)}>Tentar novamente</button>}</Banner>
           ) : detail ? (
-            <ContractDetailPanel detail={detail} canWrite={canWrite} locked={locked} refreshing={detailLoading}
+            <ContractDetailPanel detail={detail} canWrite={canWrite} locked={locked} saveBlocked={saveBlocked} refreshing={detailLoading}
+              onInviteBusy={setInvBusy}
+              onBeneficiariesChanged={async () => { const r = await Promise.all([loadDetail(detail.contract.id), loadList()]); return r.every(Boolean); }}
               onRevise={startEdit} onRefresh={() => { void loadDetail(detail.contract.id); void loadList(); }} />
           ) : (
             <div style={{ ...card, textAlign: "center", color: MUTED, padding: 40, fontSize: 13 }}>
