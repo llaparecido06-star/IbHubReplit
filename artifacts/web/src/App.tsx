@@ -73,6 +73,8 @@ import AdminArticlesAccessPage from "@/pages/admin/AdminArticlesAccessPage";
 import AdminArticlesPage from "@/pages/admin/AdminArticlesPage";
 import AdminBadges from "@/pages/admin/AdminBadges";
 import AdminEmpresasCRM from "@/pages/admin/AdminEmpresasCRM";
+import AdminCorporateContracts from "@/pages/admin/AdminCorporateContracts";
+import { canReadCorporateContracts } from "@/services/corporateAccess";
 import AdminEventRegistrations from "@/pages/admin/AdminEventRegistrations";
 import AdminCreditsMercado from "@/pages/admin/AdminCreditsMercado";
 import WineImportPage from "@/pages/admin/WineImportPage";
@@ -147,8 +149,9 @@ function PrivateRoute({ component: Component }: { component: React.ComponentType
 
 function AdminRoute({ component: Component }: { component: React.ComponentType }) {
   const { session, profile, loading } = useAuth();
-  const { isLoading: accessLoading, is_super_admin, hasPermission } = useAdminAccess();
+  const { isLoading: accessLoading, is_super_admin, hasPermission, permissions } = useAdminAccess();
   const [location, setLocation] = useLocation();
+  const corporateAllowed = canReadCorporateContracts({ is_super_admin, permissions });
 
   useEffect(() => {
     if (loading || accessLoading) return;
@@ -157,12 +160,14 @@ function AdminRoute({ component: Component }: { component: React.ComponentType }
     } else if (profile) {
       const isGlobalAdmin = profile.is_admin || is_super_admin;
       const requiredPermission = ADMIN_ROUTE_PERMISSIONS[location.split("?")[0]];
-      if (!isGlobalAdmin && (!requiredPermission || !hasPermission(requiredPermission))) {
-        const firstAllowed = ADMIN_NAV_ROUTES.find(route => hasPermission(route.permission))?.path ?? "/app";
+      if (!isGlobalAdmin && (!requiredPermission || !hasPermission(requiredPermission)
+        || location.split("?")[0] === "/admin/contratos-corporativos" && !corporateAllowed)) {
+        const firstAllowed = ADMIN_NAV_ROUTES.find(route => hasPermission(route.permission)
+          && (route.path !== "/admin/contratos-corporativos" || corporateAllowed))?.path ?? "/app";
         setLocation(firstAllowed, { replace: true });
       }
     }
-  }, [loading, accessLoading, session, profile, is_super_admin, hasPermission, location, setLocation]);
+  }, [loading, accessLoading, session, profile, is_super_admin, hasPermission, location, setLocation, corporateAllowed]);
 
   if (loading || accessLoading) return <LoadingScreen />;
   if (!session) return null;
@@ -170,7 +175,8 @@ function AdminRoute({ component: Component }: { component: React.ComponentType }
 
   const isGlobalAdmin = profile.is_admin || is_super_admin;
   const requiredPermission = ADMIN_ROUTE_PERMISSIONS[location.split("?")[0]];
-  if (!isGlobalAdmin && (!requiredPermission || !hasPermission(requiredPermission))) return null;
+  if (!isGlobalAdmin && (!requiredPermission || !hasPermission(requiredPermission)
+    || location.split("?")[0] === "/admin/contratos-corporativos" && !corporateAllowed)) return null;
 
   return <Component />;
 }
@@ -228,6 +234,7 @@ const ADMIN_SUB_ROUTES: Record<string, React.ComponentType> = {
   "/admin/artigos":               AdminArticlesPage,
   "/admin/badges":                AdminBadges,
   "/admin/empresas-crm":          AdminEmpresasCRM,
+  "/admin/contratos-corporativos": AdminCorporateContracts,
   "/admin/inscricoes-evento":     AdminEventRegistrations,
   "/admin/creditos-mercado":      AdminCreditsMercado,
   "/admin/wine-import":           WineImportPage,
@@ -260,6 +267,7 @@ const ADMIN_NAV_ROUTES = [
   { path: "/admin/crm", permission: "admin.crm_users" },
   { path: "/admin/inscricoes-evento", permission: "admin.event_registrations" },
   { path: "/admin/empresas-crm", permission: "admin.crm_companies" },
+  { path: "/admin/contratos-corporativos", permission: "admin.crm_companies" },
   { path: "/admin/badges", permission: "admin.badges" },
   { path: "/admin/indicacoes", permission: "admin.referrals" },
   { path: "/admin/financeiro", permission: "finance.read" },

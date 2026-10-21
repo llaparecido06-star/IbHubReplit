@@ -5,6 +5,82 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type CorporateCatalogPlanId =
+  (typeof CorporateCatalogPlanId)[keyof typeof CorporateCatalogPlanId];
+
+export const CorporateCatalogPlanId = {
+  basico: "basico",
+  professional: "professional",
+  empresa: "empresa",
+  executivo: "executivo",
+} as const;
+
+export interface CorporateCatalogPlan {
+  id: CorporateCatalogPlanId;
+  name: string;
+  features: string[];
+  /** @minimum 0 */
+  ai_search_credits: number;
+  /** @minimum 0 */
+  reveal_credits: number;
+  delivery_strategy: string;
+}
+
+export type CorporateContractSummaryState =
+  (typeof CorporateContractSummaryState)[keyof typeof CorporateContractSummaryState];
+
+export const CorporateContractSummaryState = {
+  draft: "draft",
+} as const;
+
+export type CorporateContractSummaryPlanId =
+  (typeof CorporateContractSummaryPlanId)[keyof typeof CorporateContractSummaryPlanId];
+
+export const CorporateContractSummaryPlanId = {
+  basico: "basico",
+  professional: "professional",
+  empresa: "empresa",
+  executivo: "executivo",
+} as const;
+
+export type CorporateContractSummaryBillingInterval =
+  (typeof CorporateContractSummaryBillingInterval)[keyof typeof CorporateContractSummaryBillingInterval];
+
+export const CorporateContractSummaryBillingInterval = {
+  month: "month",
+  year: "year",
+} as const;
+
+export interface CorporateContractSummary {
+  id: string;
+  /** @minimum 1 */
+  current_version: number;
+  state: CorporateContractSummaryState;
+  updated_at: string;
+  company_name: string;
+  plan_id: CorporateContractSummaryPlanId;
+  plan_name: string;
+  /**
+   * @minimum 1
+   * @maximum 1000
+   */
+  seat_count: number;
+  /**
+   * @minimum 0
+   * @maximum 100000000000
+   */
+  total_cents: number;
+  billing_interval: CorporateContractSummaryBillingInterval;
+  starts_at: string;
+  ends_at: string;
+}
+
+export interface CorporateContractSummaryPage {
+  contracts: CorporateContractSummary[];
+  /** @nullable */
+  next_cursor: string | null;
+}
+
 export interface RevenueCatPlanState {
   plan: string;
 }
@@ -98,3 +174,7 @@ export interface ValidationErrorResponse {
  * Deletion rejected or failed; no successful deletion was acknowledged
  */
 export type CompanyPageDeletionFailureResponse = ErrorResponse;
+
+export type ListCorporateContractSummariesParams = {
+  before?: string;
+};

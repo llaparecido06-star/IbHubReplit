@@ -43,9 +43,10 @@ vi.mock("../lib/supabase.js", () => ({
       if (!Object.hasOwn(f.tables, table)) throw new Error("Unexpected table: no legacy financial writes allowed");
       const filters: Record<string, unknown> = {};
       let limit = Infinity, before: string | undefined;
+      const predicates: ((row: any) => boolean)[] = [];
       const results = () => f.tables[table].filter(row =>
         Object.entries(filters).every(([key, value]) => row[key] === value)
-        && (!before || row.id < before)).slice(0, limit);
+        && predicates.every(p => p(row)) && (!before || row.id < before)).slice(0, limit);
       let fields: string[] = [];
       const project = (row: any) => Object.fromEntries(fields.map(key => [key, row[key]]));
       const value = () => f.readError
@@ -54,6 +55,13 @@ vi.mock("../lib/supabase.js", () => ({
       const query: any = {
         select: (columns: string) => { f.reads(table, columns); fields = columns.split(","); return query; },
         eq: (key: string, value: unknown) => { filters[key] = value; return query; },
+        in: (key: string, values: unknown[]) => { predicates.push(row => values.includes(row[key])); return query; },
+        gt: (key: string, value: number) => { predicates.push(row => row[key] > value); return query; },
+        or: (conditions: string) => {
+          const pairs = [...conditions.matchAll(/and\(contract_id\.eq\.([^,]+),version\.eq\.(\d+)\)/g)];
+          predicates.push(row => pairs.some(p => row.contract_id === p[1] && row.version === Number(p[2])));
+          return query;
+        },
         lt: (_key: string, value: string) => { before = value; return query; },
         order: () => query,
         limit: (count: number) => { limit = count; return query; },
@@ -211,6 +219,71 @@ describe("corporate foundation HTTP — synthetic provider-free fixtures", () =>
   it("refuses a draft view with funded wallets", async () => {
     f.tables.corporate_wallets[0].remaining = 1;
     expect((await get(`/contracts/${f.id}`)).status).toBe(503);
+  });
+  it("lists exact revision summaries without contacts, wallet data or legacy rows", async () => {
+    const old = f.tables.corporate_contract_revisions[0];
+    f.tables.corporate_contract_revisions.push({
+      ...old, version: 9, terms: { ...old.terms, company_name: "Wrong revision" },
+    });
+    const res = await get("/contract-summaries");
+    expect(res.status).toBe(200);
+    expect(res.body.contracts).toEqual([{
+      id: f.id, state: "draft", current_version: 1, updated_at: old.created_at,
+      company_name: terms.company_name, plan_id: "empresa", plan_name: "Exclusive",
+      seat_count: 1, total_cents: 33749, billing_interval: "month",
+      starts_at: terms.starts_at, ends_at: terms.ends_at,
+    }]);
+    expect(JSON.stringify(res.body)).not.toContain(terms.financial_contact_email);
+    expect(f.rpc).not.toHaveBeenCalled();
+    expect(f.reads.mock.calls.map(c => c[0])).toEqual(["corporate_contracts", "corporate_contract_revisions"]);
+    expect(res.headers["cache-control"]).toBe("no-store");
+  });
+  it("fails closed for incomplete summaries and validates cursor and permissions", async () => {
+    f.tables.corporate_contract_revisions = [];
+    expect((await get("/contract-summaries")).status).toBe(503);
+    expect((await get("/contract-summaries?before=bad")).status).toBe(400);
+    expect((await get("/contract-summaries?search=private")).status).toBe(400);
+    f.allowed.delete("finance.read");
+    expect((await get("/contract-summaries")).status).toBe(403);
+  });
+  it("paginates summaries at 25 drafts with a stable UUID cursor", async () => {
+    const original = f.tables.corporate_contracts[0];
+    const revision = f.tables.corporate_contract_revisions[0];
+    f.tables.corporate_contracts = Array.from({ length: 26 }, (_, n) => ({
+      ...original, id: `00000000-0000-4000-8000-${String(999 - n).padStart(12, "0")}`,
+    }));
+    f.tables.corporate_contract_revisions = f.tables.corporate_contracts.map(c => ({
+      ...revision, contract_id: c.id,
+    }));
+    const first = await get("/contract-summaries");
+    expect(first.status).toBe(200); expect(first.body.contracts).toHaveLength(25);
+    expect(first.body.next_cursor).toBe(first.body.contracts[24].id);
+    const next = await get(`/contract-summaries?before=${first.body.next_cursor}`);
+    expect(next.body.contracts).toHaveLength(1); expect(next.body.next_cursor).toBeNull();
+  });
+  it("serves only active paid canonical catalog plans, without provider identifiers", async () => {
+    const snap = f.tables.corporate_contract_revisions[0].plan_snapshot;
+    f.tables.plans = [
+      { ...snap, is_active: true, price_cents: 37499, stripe_price_id: "private" },
+      { ...snap, id: "basico", is_active: false, price_cents: 100 },
+      { ...snap, id: "professional", is_active: true, price_cents: 0 },
+      { ...snap, id: "legacy", is_active: true, price_cents: 100 },
+    ];
+    const res = await get("/catalog");
+    expect(res.status).toBe(200); expect(res.body).toEqual([snap]);
+    expect(res.headers["cache-control"]).toBe("no-store");
+    expect(f.rpc).not.toHaveBeenCalled();
+    f.allowed.delete("admin.crm_companies");
+    expect((await get("/catalog")).status).toBe(403);
+  });
+  it("distinguishes an empty from an unavailable catalog and rejects malformed snapshots", async () => {
+    f.tables.plans = [];
+    expect((await get("/catalog")).body).toEqual([]);
+    f.readError = true;
+    expect((await get("/catalog")).status).toBe(503);
+    f.readError = false;
+    f.tables.plans = [{ id: "empresa", is_active: true, price_cents: 1 }];
+    expect((await get("/catalog")).status).toBe(503);
   });
   it.each(["new_individual", "courtesy_explicit"])("prepares a guest intent, not an entitlement: %s", async eligibility_source => {
     const result = await send("/guest-drafts", {

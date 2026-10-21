@@ -13,6 +13,10 @@ servers:
 security:
   - bearerAuth: []
 paths:
+  /admin/corporate-foundation/contract-summaries:
+    $ref: "../../lib/api-spec/openapi.yaml#/paths/~1admin~1corporate-foundation~1contract-summaries"
+  /admin/corporate-foundation/catalog:
+    $ref: "../../lib/api-spec/openapi.yaml#/paths/~1admin~1corporate-foundation~1catalog"
   /admin/corporate-foundation/contracts:
     get:
       operationId: listCorporateDrafts

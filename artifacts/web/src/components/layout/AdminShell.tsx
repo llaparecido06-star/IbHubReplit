@@ -3,6 +3,7 @@ import { useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
 import { useAdminAccess } from "@/context/AdminAccessContext";
 import { useTranslation } from "react-i18next";
+import { canReadCorporateContracts } from "@/services/corporateAccess";
 
 const GOLD = "#c9a84c";
 const NAVY = "#0d1b2a";
@@ -33,7 +34,7 @@ function HamburgerIcon({ open }: { open: boolean }) {
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const { profile, user, signOut } = useAuth();
-  const { is_super_admin, hasPermission, roles } = useAdminAccess();
+  const { is_super_admin, hasPermission, roles, permissions } = useAdminAccess();
   const [location, setLocation] = useLocation();
   const [isMobile, setIsMobile] = useState(isMobileDevice);
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -78,6 +79,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         { path: "/admin/crm", permission: "admin.crm_users", label: t("adm_nav_crm_users"), icon: "👥" },
         { path: "/admin/inscricoes-evento", permission: "admin.event_registrations", label: t("adm_nav_event_registrations"), icon: "IN" },
         { path: "/admin/empresas-crm", permission: "admin.crm_companies", label: t("adm_nav_crm_companies"), icon: "🏢" },
+        ...(canReadCorporateContracts({ is_super_admin, permissions }) ? [{ path: "/admin/contratos-corporativos", permission: "admin.crm_companies", label: "Contratos Corporativos", icon: "CC" }] : []),
         { path: "/admin/badges", permission: "admin.badges", label: t("adm_nav_badges"), icon: "🏅" },
         { path: "/admin/indicacoes", permission: "admin.referrals", label: t("adm_nav_referrals"), icon: "🔗" },
         { path: "/admin/financeiro", permission: "finance.read", label: t("adm_nav_financial"), icon: "💳" },

@@ -75,8 +75,8 @@ Prefixo completo: `/api/admin/corporate-foundation`.
 Autenticação normal da aplicação. GET exige `admin.crm_companies` **e**
 `finance.read`; POST exige `admin.crm_companies` **e** `finance.manage`.
 Super-admin mantém o acesso irrestrito existente. Nenhum usuário recebe uma
-nova permissão automaticamente. UI futura deverá usar as mesmas verificações
-em menu, rota e controles. Não há nova tela ou item de menu nesta fase.
+nova permissão automaticamente. O CRM descrito abaixo aplica as mesmas verificações
+em menu, rota e controles.
 
 Mutação exige `Idempotency-Key` UUID. Repetir a mesma operação com a mesma chave
 retorna o resultado original; trocar ator, operação ou corpo retorna conflito.
@@ -141,9 +141,45 @@ a checagem de tipos. API reiniciada com build limpo, `/api/healthz` retornou 200
 e as novas rotas recusaram chamadas sem sessão com 401. A captura visual
 confirmou apenas a tela pública de login existente, não um CRM autenticado.
 
+## CRM de contratos Corporativos — cadastro e revisão
+
+Área web: `/admin/contratos-corporativos`, no menu de usuários e receita.
+O menu, a rota e a página exigem as mesmas permissões nominais do servidor:
+`admin.crm_companies` + `finance.read` para consultar; também `finance.manage`
+para cadastrar/revisar pela tela. Nesta área, `finance.manage` isolado não
+substitui `finance.read`. Super-admin mantém seu acesso.
+
+A tela cadastra empresa, contato financeiro, um plano, quantidade de licenças,
+preço negociado por licença/intervalo, desconto, vigência e condições adicionais.
+O total é calculado em centavos com o mesmo arredondamento do banco e revisado
+antes de enviar. Não se presume preço anual multiplicando uma mensalidade.
+
+Os planos disponíveis são lidos do catálogo ativo pago. O detalhe mostra o
+snapshot efetivamente contratado, cotas de referência por licença, carteiras
+zeradas, reservas existentes somente para leitura e últimos 50 eventos.
+Criar ou trocar de plano captura o catálogo vigente; revisar o mesmo plano
+preserva seu snapshot anterior. Referências de cota nunca significam saldo liberado.
+
+Lista e catálogo usam dois novos GETs restritos: `/contract-summaries` e `/catalog`
+sob o mesmo prefixo administrativo. A lista combina apenas as versões exatas de
+até 25 contratos em duas leituras limitadas, sem carregar carteiras/históricos
+de cada item ou retornar contatos financeiros. Cursor por UUID.
+
+A gravação utiliza a versão lida e uma chave UUID estável. A solicitação é
+guardada no armazenamento de sessão do navegador, separado por administrador,
+antes de enviar; sem persistência local não há envio. Timeout/5xx conserva
+conteúdo e chave, inclusive após navegar/recarregar a mesma aba. A recuperação
+repete a mesma operação. Não fechar a aba antes de resolver resultado incerto.
+Confirmação de gravação e falha posterior de atualização visual são distintas.
+Não inclua senhas ou credenciais nas condições comerciais.
+
+Esta etapa não ativa contratos, não atribui beneficiários, não envia convites
+Corporativos, não gera créditos e não chama provedores de pagamento. Nenhuma
+migração adicional é necessária além da fundação já instalada.
+
 ## Continuação
 
-1. Desenhar o CRM e o fluxo operacional de nova contratação e aceite.
+1. Completar o fluxo operacional de beneficiários e aceite no CRM já cadastrado.
 2. Verificar titularidade/legado antes de qualquer ativação ou convite.
 3. Implementar liberação manual, vigência e autorização efetiva dos módulos.
 4. Integrar carteiras por origem aos débitos idempotentes existentes, incluindo

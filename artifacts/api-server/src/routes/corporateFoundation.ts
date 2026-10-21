@@ -1,5 +1,6 @@
 import { Router, type Request, type Response } from "express";
 import { z } from "zod";
+import { ListCorporateContractSummariesQueryParams } from "@workspace/api-zod";
 import { requireAdminPermission, resolveUserId } from "../lib/planCheck.js";
 import {
   AssignCorporateSeat, CreateCorporateDraft, CreateGuestDraft, Id,
@@ -7,7 +8,7 @@ import {
 } from "../lib/corporateFoundationSchemas.js";
 import {
   createGuestDraft, FoundationError, listCorporateDrafts, mutateCorporateDraft,
-  readCorporateDraft, readGuestDraft,
+  readCorporateDraft, readGuestDraft, listCorporateSummaries, readCorporateCatalog,
 } from "../lib/corporateFoundation.js";
 
 const router = Router();
@@ -52,6 +53,18 @@ router.get(`${prefix}/contracts`, async (req, res) => {
   const query = z.object({ before: Id.optional() }).strict().safeParse(req.query);
   if (!query.success) { res.status(400).json({ error: "Filtro inválido." }); return; }
   try { res.json(await listCorporateDrafts(query.data.before)); }
+  catch (error) { failed(res, error); }
+});
+router.get(`${prefix}/contract-summaries`, async (req, res) => {
+  const query = ListCorporateContractSummariesQueryParams.strict().safeParse(req.query);
+  if (!query.success) { res.status(400).json({ error: "Filtro inválido." }); return; }
+  try { res.json(await listCorporateSummaries(query.data.before)); }
+  catch (error) { failed(res, error); }
+});
+router.get(`${prefix}/catalog`, async (req, res) => {
+  const query = z.object({}).strict().safeParse(req.query);
+  if (!query.success) { res.status(400).json({ error: "Filtro inválido." }); return; }
+  try { res.json(await readCorporateCatalog()); }
   catch (error) { failed(res, error); }
 });
 router.get(`${prefix}/contracts/:id`, async (req, res) => {

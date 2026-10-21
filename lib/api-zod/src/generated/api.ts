@@ -8,6 +8,67 @@
 import * as zod from "zod";
 
 /**
+ * Requires admin.crm_companies and finance.read. No legacy contracts or financial contacts are exposed here.
+ * @summary List new-model corporate drafts with their exact current revision
+ */
+export const ListCorporateContractSummariesQueryParams = zod.object({
+  before: zod.coerce.string().uuid().optional(),
+});
+
+export const listCorporateContractSummariesResponseContractsItemSeatCountMax = 1000;
+
+export const listCorporateContractSummariesResponseContractsItemTotalCentsMin = 0;
+export const listCorporateContractSummariesResponseContractsItemTotalCentsMax = 100000000000;
+
+export const ListCorporateContractSummariesResponse = zod.object({
+  contracts: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      current_version: zod.number().min(1),
+      state: zod.enum(["draft"]),
+      updated_at: zod.string(),
+      company_name: zod.string(),
+      plan_id: zod.enum(["basico", "professional", "empresa", "executivo"]),
+      plan_name: zod.string(),
+      seat_count: zod
+        .number()
+        .min(1)
+        .max(listCorporateContractSummariesResponseContractsItemSeatCountMax),
+      total_cents: zod
+        .number()
+        .min(listCorporateContractSummariesResponseContractsItemTotalCentsMin)
+        .max(listCorporateContractSummariesResponseContractsItemTotalCentsMax),
+      billing_interval: zod.enum(["month", "year"]),
+      starts_at: zod.string(),
+      ends_at: zod.string(),
+    }),
+  ),
+  next_cursor: zod.string().uuid().nullable(),
+});
+
+/**
+ * Requires admin.crm_companies and finance.read. Quotas are references, not available balances.
+ * @summary Read active paid plans available for new corporate drafts
+ */
+export const getCorporateCatalogResponseAiSearchCreditsMin = 0;
+
+export const getCorporateCatalogResponseRevealCreditsMin = 0;
+
+export const GetCorporateCatalogResponseItem = zod.object({
+  id: zod.enum(["basico", "professional", "empresa", "executivo"]),
+  name: zod.string(),
+  features: zod.array(zod.string()),
+  ai_search_credits: zod
+    .number()
+    .min(getCorporateCatalogResponseAiSearchCreditsMin),
+  reveal_credits: zod.number().min(getCorporateCatalogResponseRevealCreditsMin),
+  delivery_strategy: zod.string(),
+});
+export const GetCorporateCatalogResponse = zod.array(
+  GetCorporateCatalogResponseItem,
+);
+
+/**
  * @summary Verify the authenticated customer's current App Store access without initiating payment
  */
 export const SyncRevenueCatSubscriptionResponse = zod.object({

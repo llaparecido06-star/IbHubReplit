@@ -20,10 +20,13 @@ import type {
   CheckoutSessionResponse,
   CompanyPageDeletionConfirmation,
   CompanyPageDeletionFailureResponse,
+  CorporateCatalogPlan,
+  CorporateContractSummaryPage,
   CreateCreditCheckoutRequest,
   CreditPackage,
   ErrorResponse,
   HealthStatus,
+  ListCorporateContractSummariesParams,
   PostImageUploadRequest,
   PostImageUploadResponse,
   RevenueCatEventEnvelope,
@@ -39,6 +42,192 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+/**
+ * Requires admin.crm_companies and finance.read. No legacy contracts or financial contacts are exposed here.
+ * @summary List new-model corporate drafts with their exact current revision
+ */
+export const getListCorporateContractSummariesUrl = (
+  params?: ListCorporateContractSummariesParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/admin/corporate-foundation/contract-summaries?${stringifiedParams}`
+    : `/api/admin/corporate-foundation/contract-summaries`;
+};
+
+export const listCorporateContractSummaries = async (
+  params?: ListCorporateContractSummariesParams,
+  options?: RequestInit,
+): Promise<CorporateContractSummaryPage> => {
+  return customFetch<CorporateContractSummaryPage>(
+    getListCorporateContractSummariesUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getListCorporateContractSummariesQueryKey = (
+  params?: ListCorporateContractSummariesParams,
+) => {
+  return [
+    `/api/admin/corporate-foundation/contract-summaries`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getListCorporateContractSummariesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listCorporateContractSummaries>>,
+  TError = ErrorType<void>,
+>(
+  params?: ListCorporateContractSummariesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listCorporateContractSummaries>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListCorporateContractSummariesQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listCorporateContractSummaries>>
+  > = ({ signal }) =>
+    listCorporateContractSummaries(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listCorporateContractSummaries>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListCorporateContractSummariesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listCorporateContractSummaries>>
+>;
+export type ListCorporateContractSummariesQueryError = ErrorType<void>;
+
+/**
+ * @summary List new-model corporate drafts with their exact current revision
+ */
+
+export function useListCorporateContractSummaries<
+  TData = Awaited<ReturnType<typeof listCorporateContractSummaries>>,
+  TError = ErrorType<void>,
+>(
+  params?: ListCorporateContractSummariesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listCorporateContractSummaries>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListCorporateContractSummariesQueryOptions(
+    params,
+    options,
+  );
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Requires admin.crm_companies and finance.read. Quotas are references, not available balances.
+ * @summary Read active paid plans available for new corporate drafts
+ */
+export const getGetCorporateCatalogUrl = () => {
+  return `/api/admin/corporate-foundation/catalog`;
+};
+
+export const getCorporateCatalog = async (
+  options?: RequestInit,
+): Promise<CorporateCatalogPlan[]> => {
+  return customFetch<CorporateCatalogPlan[]>(getGetCorporateCatalogUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetCorporateCatalogQueryKey = () => {
+  return [`/api/admin/corporate-foundation/catalog`] as const;
+};
+
+export const getGetCorporateCatalogQueryOptions = <
+  TData = Awaited<ReturnType<typeof getCorporateCatalog>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getCorporateCatalog>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetCorporateCatalogQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getCorporateCatalog>>
+  > = ({ signal }) => getCorporateCatalog({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getCorporateCatalog>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetCorporateCatalogQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getCorporateCatalog>>
+>;
+export type GetCorporateCatalogQueryError = ErrorType<void>;
+
+/**
+ * @summary Read active paid plans available for new corporate drafts
+ */
+
+export function useGetCorporateCatalog<
+  TData = Awaited<ReturnType<typeof getCorporateCatalog>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getCorporateCatalog>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetCorporateCatalogQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * @summary Verify the authenticated customer's current App Store access without initiating payment

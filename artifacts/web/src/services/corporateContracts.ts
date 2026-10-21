@@ -1,0 +1,84 @@
+import { getCachedSession } from "@/lib/supabase";
+import { uuidv4 } from "@/services/individualGuestTypes";
+import type { CorporateCatalogPlan, CorporateContractSummary, CorporateContractSummaryPage } from "@workspace/api-client-react";
+
+export { uuidv4 as corporateRequestId };
+export type CorporatePlanId = "basico" | "professional" | "empresa" | "executivo";
+export interface CorporateTerms {
+  company_name: string;
+  financial_contact_name: string;
+  financial_contact_email: string;
+  plan_id: CorporatePlanId;
+  seat_count: number;
+  unit_price_cents: number;
+  discount_bps: number;
+  billing_interval: "month" | "year";
+  starts_at: string;
+  ends_at: string;
+  commercial_terms: string;
+}
+export type CorporateSummary = CorporateContractSummary;
+export type CorporateCatalog = CorporateCatalogPlan[];
+export interface CorporateDetail {
+  contract: { id: string; state: "draft"; current_version: number; created_by: string; created_at: string; updated_at: string };
+  revision: {
+    contract_id: string; version: number; terms: CorporateTerms;
+    plan_snapshot: {
+      id: CorporatePlanId; name: string; features: string[];
+      ai_search_credits: number; reveal_credits: number; delivery_strategy: string;
+    };
+    gross_cents: number; total_cents: number; created_by: string; created_at: string;
+  };
+  seats: { contract_id: string; seat_number: number; assigned_user_id: string | null; updated_at: string }[];
+  wallets: { id: string; contract_id: string; seat_number: number; credit_kind: "ai" | "reveal"; quota: number; remaining: number; cycle_start: string | null; expires_at: string | null }[];
+  history: { id: string; entity_id: string; actor_id: string; action: string; occurred_at: string; version: number }[];
+  history_limit: number;
+}
+export interface CorporateMutation { id: string; version: number; state: "draft"; replayed: boolean }
+export class CorporateApiError extends Error {
+  constructor(public readonly status: number) { super(`Corporate request failed (${status})`); }
+}
+const BASE = `${(import.meta.env.VITE_API_URL as string | undefined) ?? `${window.location.origin}/api`}/admin/corporate-foundation`;
+
+async function call<T>(path: string, init: { body?: unknown; key?: string; signal?: AbortSignal } = {}): Promise<T> {
+  let sessionTimer: ReturnType<typeof setTimeout> | undefined;
+  const session = await Promise.race([
+    getCachedSession(),
+    new Promise<null>(resolve => { sessionTimer = setTimeout(() => resolve(null), 8_000); }),
+  ]).finally(() => clearTimeout(sessionTimer));
+  if (!session?.access_token) throw new CorporateApiError(401);
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  if (init.signal?.aborted) controller.abort();
+  init.signal?.addEventListener("abort", abort, { once: true });
+  const timer = setTimeout(abort, 15_000);
+  try {
+    const response = await fetch(`${BASE}${path}`, {
+      method: init.body === undefined ? "GET" : "POST", cache: "no-store",
+      headers: {
+        Authorization: `Bearer ${session.access_token}`,
+        ...(init.body !== undefined ? { "Content-Type": "application/json" } : {}),
+        ...(init.key ? { "Idempotency-Key": init.key } : {}),
+      },
+      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new CorporateApiError(response.status);
+    return await response.json() as T;
+  } finally {
+    clearTimeout(timer); init.signal?.removeEventListener("abort", abort);
+  }
+}
+
+export const fetchCorporateContracts = (before?: string, signal?: AbortSignal) =>
+  call<CorporateContractSummaryPage>(
+    `/contract-summaries${before ? `?before=${encodeURIComponent(before)}` : ""}`, { signal });
+export const fetchCorporateCatalog = (signal?: AbortSignal) => call<CorporateCatalog>("/catalog", { signal });
+export const fetchCorporateContract = (id: string, signal?: AbortSignal) =>
+  call<CorporateDetail>(`/contracts/${encodeURIComponent(id)}`, { signal });
+export const createCorporateContract = (terms: CorporateTerms, key: string) =>
+  call<CorporateMutation>("/contracts", { body: terms, key });
+export const reviseCorporateContract = (id: string, expectedVersion: number, terms: CorporateTerms, key: string) =>
+  call<CorporateMutation>(`/contracts/${encodeURIComponent(id)}/revise`, {
+    body: { expected_version: expectedVersion, terms }, key,
+  });

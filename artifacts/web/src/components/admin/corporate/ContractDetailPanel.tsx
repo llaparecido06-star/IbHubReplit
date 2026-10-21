@@ -1,0 +1,90 @@
+import type { CorporateDetail } from "@/services/corporateContracts";
+import { calcTotals, fmtBps, fmtCents, fmtDateTime, intervalLabel, planLabel } from "./helpers";
+import { Chip, GOLD, MUTED, NAVY, BORDER, btn, card } from "./ui";
+import { TermsSummary } from "./CorporateContractForm";
+
+const KIND: Record<string, string> = { ai: "Busca IA", reveal: "Revelações" };
+const ACTION: Record<string, string> = {
+  create: "Rascunho criado", revise: "Condições revisadas", assign: "Licença reservada", release: "Reserva liberada",
+};
+const h3 = { fontSize: 12, fontWeight: 800, letterSpacing: 0.6, textTransform: "uppercase" as const, color: MUTED, margin: "0 0 8px" };
+
+export function ContractDetailPanel({ detail, canWrite, locked, onRevise, onRefresh, refreshing }: {
+  detail: CorporateDetail; canWrite: boolean; locked: boolean; onRevise: () => void; onRefresh: () => void; refreshing: boolean;
+}) {
+  const { contract, revision: rev, seats, wallets, history } = detail;
+  const t = rev.terms, snap = rev.plan_snapshot;
+  const reserved = seats.filter(s => s.assigned_user_id).length;
+  const calc = calcTotals(t.seat_count, t.unit_price_cents, t.discount_bps);
+  const kinds = (["ai", "reveal"] as const).map(k => {
+    const ws = wallets.filter(w => w.credit_kind === k);
+    return { k, n: ws.length, quota: ws[0]?.quota ?? 0, remaining: ws.reduce((a, w) => a + w.remaining, 0), cycles: ws.filter(w => w.cycle_start).length };
+  });
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <section style={card} aria-label="Resumo do contrato">
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+          <div style={{ minWidth: 0 }}>
+            <h2 style={{ fontSize: 18, margin: 0, color: NAVY, overflowWrap: "anywhere" }}>{t.company_name}</h2>
+            <div style={{ display: "flex", gap: 6, marginTop: 6, flexWrap: "wrap" }}>
+              <Chip color={GOLD}>Rascunho</Chip><Chip>Sem cobrança</Chip><Chip>Sem liberação</Chip><Chip color={NAVY}>v{contract.current_version}</Chip>
+            </div>
+          </div>
+          <div style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
+            <button type="button" className="cc-btn" style={btn()} onClick={onRefresh} disabled={refreshing}>{refreshing ? "Atualizando..." : "Atualizar"}</button>
+            {canWrite && <button type="button" className="cc-btn" style={btn("primary")} onClick={onRevise} disabled={locked} title={locked ? "Há uma solicitação pendente" : undefined}>Revisar condições</button>}
+          </div>
+        </div>
+        <div style={{ margin: "14px 0", fontSize: 12, color: MUTED }}>
+          ID {contract.id} · criado {fmtDateTime(contract.created_at)} por {contract.created_by} · atualizado {fmtDateTime(contract.updated_at)}
+        </div>
+        <TermsSummary terms={t} />
+        <div style={{ marginTop: 10, fontSize: 12, color: MUTED }}>
+          Servidor: bruto {fmtCents(rev.gross_cents)} · total {fmtCents(rev.total_cents)} por {intervalLabel(t.billing_interval)}
+          {BigInt(rev.total_cents) !== calc.total && <strong style={{ color: "#a82a2a" }}> (divergente do cálculo local {fmtCents(calc.total)})</strong>}
+          {" "}· desconto {fmtBps(t.discount_bps)}
+        </div>
+      </section>
+
+      <section style={card} aria-label="Catálogo e carteiras">
+        <h3 style={h3}>Plano do catálogo (snapshot da revisão v{rev.version})</h3>
+        <div style={{ fontSize: 14, fontWeight: 700, color: NAVY }}>{snap.name} <span style={{ color: MUTED, fontWeight: 400 }}>({planLabel(snap.id)})</span></div>
+        <div style={{ fontSize: 13, margin: "6px 0" }}>Cota de referência por licença: {snap.ai_search_credits} buscas IA · {snap.reveal_credits} revelações · entrega {snap.delivery_strategy}</div>
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12 }}>
+          {snap.features.length ? snap.features.map(f => <Chip key={f}>{f}</Chip>) : <span style={{ fontSize: 12, color: MUTED }}>Nenhum recurso listado.</span>}
+        </div>
+        <div style={{ overflowX: "auto" }}>
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+            <thead><tr style={{ textAlign: "left", color: MUTED, fontSize: 11 }}><th style={{ padding: 6 }}>Carteira</th><th>Carteiras</th><th>Cota ref.</th><th>Saldo total</th><th>Ciclos ativos</th></tr></thead>
+            <tbody>{kinds.map(x => (
+              <tr key={x.k} style={{ borderTop: `1px solid ${BORDER}` }}><td style={{ padding: 6, fontWeight: 700 }}>{KIND[x.k]}</td><td>{x.n}</td><td>{x.quota}</td><td>{x.remaining}</td><td>{x.cycles}</td></tr>
+            ))}</tbody>
+          </table>
+        </div>
+        <p style={{ fontSize: 12, color: MUTED, margin: "10px 0 0" }}>Cota não é saldo. Carteiras de rascunho têm saldo zero e não foram ativadas. O snapshot salvo é a referência oficial.</p>
+      </section>
+
+      <section style={card} aria-label="Licenças">
+        <h3 style={h3}>Licenças reservadas</h3>
+        <div style={{ fontSize: 14 }}><strong>{reserved}</strong> de {seats.length || t.seat_count} reservadas (somente leitura)</div>
+        <p style={{ fontSize: 12, color: MUTED, margin: "6px 0 0" }}>A reserva não concede acesso nem notifica o usuário.</p>
+      </section>
+
+      <section style={card} aria-label="Histórico">
+        <h3 style={h3}>Auditoria (últimos {detail.history_limit})</h3>
+        {history.length === 0 ? <div style={{ fontSize: 13, color: MUTED }}>Nenhum evento registrado.</div> : (
+          <ol style={{ listStyle: "none", margin: 0, padding: 0 }}>
+            {history.map(h => (
+              <li key={h.id} style={{ display: "flex", gap: 10, padding: "8px 0", borderTop: `1px solid ${BORDER}`, fontSize: 13, flexWrap: "wrap" }}>
+                <Chip color={NAVY}>v{h.version}</Chip>
+                <span style={{ fontWeight: 700 }}>{ACTION[h.action] ?? h.action}</span>
+                <span style={{ color: MUTED }}>{fmtDateTime(h.occurred_at)}</span>
+                <span style={{ color: MUTED, overflowWrap: "anywhere" }}>autor {h.actor_id}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+    </div>
+  );
+}

@@ -1,7 +1,8 @@
 import { z } from "zod";
+import { GetCorporateCatalogResponse, ListCorporateContractSummariesResponse } from "@workspace/api-zod";
 import { createSupabaseClient } from "./supabase.js";
 import {
-  AuditRow, ContractRow, FoundationMutationResult, GuestRow, RevisionRow, SeatRow, WalletRow,
+  AuditRow, ContractRow, CorporatePlanId, FoundationMutationResult, GuestRow, PlanSnapshot, RevisionRow, SeatRow, WalletRow,
 } from "./corporateFoundationSchemas.js";
 
 const db = createSupabaseClient(process.env.EXPO_PUBLIC_SUPABASE_URL!,
@@ -58,6 +59,42 @@ export async function listCorporateDrafts(before?: string) {
   if (!parsed.success) throw new FoundationError(503);
   const contracts = parsed.data.slice(0, 25);
   return { contracts, next_cursor: parsed.data.length > 25 ? contracts.at(-1)!.id : null };
+}
+
+/** Two bounded reads rather than fetching all seats/wallets/history for every list row. */
+export async function listCorporateSummaries(before?: string) {
+  const page = await listCorporateDrafts(before);
+  if (!page.contracts.length) return { contracts: [], next_cursor: page.next_cursor };
+  const conditions = page.contracts.map(c =>
+    `and(contract_id.eq.${c.id},version.eq.${c.current_version})`).join(",");
+  const { data, error } = await db.from("corporate_contract_revisions")
+    .select("contract_id,version,terms,plan_snapshot,gross_cents,total_cents,created_by,created_at")
+    .or(conditions).limit(25);
+  checkError(error);
+  const revisions = z.array(RevisionRow).safeParse(data);
+  if (!revisions.success || revisions.data.length !== page.contracts.length) throw new FoundationError(503);
+  const byVersion = new Map(revisions.data.map(r => [`${r.contract_id}:${r.version}`, r]));
+  const contracts = page.contracts.map(c => {
+    const r = byVersion.get(`${c.id}:${c.current_version}`);
+    if (!r || r.plan_snapshot.id !== r.terms.plan_id) throw new FoundationError(503);
+    return {
+      id: c.id, state: c.state, current_version: c.current_version, updated_at: c.updated_at,
+      company_name: r.terms.company_name, plan_id: r.terms.plan_id, plan_name: r.plan_snapshot.name,
+      seat_count: r.terms.seat_count, total_cents: r.total_cents,
+      billing_interval: r.terms.billing_interval, starts_at: r.terms.starts_at, ends_at: r.terms.ends_at,
+    };
+  });
+  return ListCorporateContractSummariesResponse.parse({ contracts, next_cursor: page.next_cursor });
+}
+
+export async function readCorporateCatalog() {
+  const { data, error } = await db.from("plans")
+    .select("id,name,features,ai_search_credits,reveal_credits,delivery_strategy")
+    .in("id", CorporatePlanId.options).eq("is_active", true).gt("price_cents", 0).limit(4);
+  checkError(error);
+  const plans = z.array(PlanSnapshot).safeParse(data);
+  if (!plans.success) throw new FoundationError(503);
+  return GetCorporateCatalogResponse.parse(plans.data);
 }
 
 export async function readCorporateDraft(id: string) {

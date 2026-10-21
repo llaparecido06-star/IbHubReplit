@@ -24,3 +24,9 @@ até escolha explícita, nunca consumir automaticamente a carteira pessoal.
 pagador silenciosamente por falha de rede, expiração ou retirada do vínculo.
 
 **How to apply:** Diferenciar empresa contratante, quantidade contratada e beneficiários. Não migrar empresas existentes nem inferir elegibilidade pelo nome do plano. Manter rastreabilidade e conservação de saldos em transferência/redistribuição, sem renovar cota por troca. No convidado, compartilhar IA/revelações e benefícios-base, nunca senha, poderes do titular, liberações administrativas particulares ou conteúdo privado. Não fundir carteiras Corporativa e individual nem presumir preços/descontos/pró-rata. Convidados são benefício individual; não multiplicar licenças Corporativas. O exemplo de seis acessos não comprova contrato específico.
+
+**Recuperação administrativa:** Uma gravação com resultado incerto deve conservar
+conteúdo e chave de idempotência até recuperar a mesma solicitação. Dados financeiros
+de recuperação no navegador ficam limitados à sessão, não em armazenamento permanente.
+**Why:** Timeout não comprova rollback; trocar a chave pode duplicar um contrato.
+Contatos e condições comerciais também não devem ficar indefinidamente no dispositivo.
