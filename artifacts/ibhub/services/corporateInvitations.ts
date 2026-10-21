@@ -3,9 +3,9 @@ import { guardedFetch, getSessionSafe } from "@/services/api/_shared";
 import { uuidv4 } from "@/services/individualGuestTypes";
 
 export interface ReceivedInvitation {
-  id: string; version: number; company_name: string; plan_name: string; seat_number: number; expires_at: string;
+  id: string; version: number; company_name: string; plan_name: string; seat_number: number; expires_at: string; contract_state?: "draft" | "active";
 }
-export interface InvitationMutation { id: string; version: number; state: "draft"; replayed: boolean; invitation_id: string }
+export interface InvitationMutation { id: string; version: number; state: "draft" | "active"; replayed: boolean; invitation_id: string }
 export class InviteApiError extends Error {
   constructor(public readonly status: number) { super(`Corporate invitation request failed (${status})`); }
 }

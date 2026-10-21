@@ -20,6 +20,9 @@ import type {
   CheckoutSessionResponse,
   CompanyPageDeletionConfirmation,
   CompanyPageDeletionFailureResponse,
+  CorporateAccessState,
+  CorporateActivationCommand,
+  CorporateActivationResult,
   CorporateBeneficiaryRoster,
   CorporateCatalogPlan,
   CorporateContractSummaryPage,
@@ -47,6 +50,172 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+/**
+ * @summary Manually activate a new corporate contract without charging a provider
+ */
+export const getActivateCorporateContractUrl = (id: string) => {
+  return `/api/admin/corporate-foundation/contracts/${id}/activate`;
+};
+
+export const activateCorporateContract = async (
+  id: string,
+  corporateActivationCommand: CorporateActivationCommand,
+  options?: RequestInit,
+): Promise<CorporateActivationResult> => {
+  return customFetch<CorporateActivationResult>(
+    getActivateCorporateContractUrl(id),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(corporateActivationCommand),
+    },
+  );
+};
+
+export const getActivateCorporateContractMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof activateCorporateContract>>,
+    TError,
+    { id: string; data: BodyType<CorporateActivationCommand> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof activateCorporateContract>>,
+  TError,
+  { id: string; data: BodyType<CorporateActivationCommand> },
+  TContext
+> => {
+  const mutationKey = ["activateCorporateContract"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof activateCorporateContract>>,
+    { id: string; data: BodyType<CorporateActivationCommand> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return activateCorporateContract(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ActivateCorporateContractMutationResult = NonNullable<
+  Awaited<ReturnType<typeof activateCorporateContract>>
+>;
+export type ActivateCorporateContractMutationBody =
+  BodyType<CorporateActivationCommand>;
+export type ActivateCorporateContractMutationError = ErrorType<void>;
+
+/**
+ * @summary Manually activate a new corporate contract without charging a provider
+ */
+export const useActivateCorporateContract = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof activateCorporateContract>>,
+    TError,
+    { id: string; data: BodyType<CorporateActivationCommand> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof activateCorporateContract>>,
+  TError,
+  { id: string; data: BodyType<CorporateActivationCommand> },
+  TContext
+> => {
+  return useMutation(getActivateCorporateContractMutationOptions(options));
+};
+
+/**
+ * @summary Own effective corporate membership and separate monthly balances
+ */
+export const getGetMyCorporateAccessUrl = () => {
+  return `/api/corporate-access`;
+};
+
+export const getMyCorporateAccess = async (
+  options?: RequestInit,
+): Promise<CorporateAccessState> => {
+  return customFetch<CorporateAccessState>(getGetMyCorporateAccessUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetMyCorporateAccessQueryKey = () => {
+  return [`/api/corporate-access`] as const;
+};
+
+export const getGetMyCorporateAccessQueryOptions = <
+  TData = Awaited<ReturnType<typeof getMyCorporateAccess>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getMyCorporateAccess>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetMyCorporateAccessQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getMyCorporateAccess>>
+  > = ({ signal }) => getMyCorporateAccess({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getMyCorporateAccess>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetMyCorporateAccessQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getMyCorporateAccess>>
+>;
+export type GetMyCorporateAccessQueryError = ErrorType<void>;
+
+/**
+ * @summary Own effective corporate membership and separate monthly balances
+ */
+
+export function useGetMyCorporateAccess<
+  TData = Awaited<ReturnType<typeof getMyCorporateAccess>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getMyCorporateAccess>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetMyCorporateAccessQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * @summary Read reserved seats and live invitations, without activating benefits

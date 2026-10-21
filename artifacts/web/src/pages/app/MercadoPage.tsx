@@ -16,6 +16,7 @@ import { guestText } from "@/i18n/guestText";
 function guestRevealHeader(userId: string | undefined, enforce = true): Record<string, string> {
   const mode = userId ? localStorage.getItem(`ibhub_reveal_wallet_${userId}`) : null;
   if (mode?.startsWith("guest:")) return { "X-Company-Wallet-Id": mode.slice(6) };
+  if (mode?.startsWith("corporate:")) return { "X-Company-Wallet-Id": mode.slice(10) };
   if (mode === "blocked" && enforce && userId) {
     const lang = i18nSingleton.language;
     if (window.confirm(`${guestText(lang, "reveal_blocked")}\n\n${guestText(lang, "reveal_use_personal")}\n${guestText(lang, "reveal_confirm")}`)) {

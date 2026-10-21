@@ -115,7 +115,7 @@ export function validateForm(f: FormState): { errors: FormErrors; terms?: Corpor
 
 // ---- pending (possibly ambiguous) mutation persistence ----
 export interface PendingAttempt {
-  kind: "create" | "revise"; contractId?: string; expectedVersion?: number;
+  kind: "create" | "revise" | "activate"; contractId?: string; expectedVersion?: number;
   terms: CorporateTerms; key: string; at: string; ambiguous?: boolean;
 }
 const skey = (uid: string) => `ibhub.corporate.pending.${uid}`;

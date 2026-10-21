@@ -8,6 +8,85 @@
 import * as zod from "zod";
 
 /**
+ * @summary Manually activate a new corporate contract without charging a provider
+ */
+export const ActivateCorporateContractParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const ActivateCorporateContractHeader = zod.object({
+  "Idempotency-Key": zod.string().uuid(),
+});
+
+export const activateCorporateContractBodyExpectedVersionMax = 1999999999;
+
+export const ActivateCorporateContractBody = zod.object({
+  expected_version: zod
+    .number()
+    .min(1)
+    .max(activateCorporateContractBodyExpectedVersionMax),
+});
+
+export const ActivateCorporateContractResponse = zod.object({
+  id: zod.string().uuid(),
+  version: zod.number().min(1),
+  state: zod.enum(["active"]),
+  replayed: zod.boolean(),
+});
+
+/**
+ * @summary Own effective corporate membership and separate monthly balances
+ */
+export const getMyCorporateAccessResponseMembershipOneSeatNumberMax = 1000;
+
+export const getMyCorporateAccessResponseMembershipOneAiCreditsRemainingMin = 0;
+
+export const getMyCorporateAccessResponseMembershipOneAiCreditsTotalMin = 0;
+
+export const getMyCorporateAccessResponseMembershipOneRevealCreditsRemainingMin = 0;
+
+export const getMyCorporateAccessResponseMembershipOneRevealCreditsTotalMin = 0;
+
+export const GetMyCorporateAccessResponse = zod.object({
+  membership: zod.union([
+    zod.object({
+      contract_id: zod.string().uuid(),
+      company_name: zod.string(),
+      plan_id: zod.enum(["basico", "professional", "empresa", "executivo"]),
+      plan_name: zod.string(),
+      features: zod.array(zod.string()),
+      seat_number: zod
+        .number()
+        .min(1)
+        .max(getMyCorporateAccessResponseMembershipOneSeatNumberMax),
+      cycle_start: zod.string(),
+      expires_at: zod.string(),
+      ai: zod.object({
+        id: zod.string().uuid(),
+        credits_remaining: zod
+          .number()
+          .min(getMyCorporateAccessResponseMembershipOneAiCreditsRemainingMin),
+        credits_total: zod
+          .number()
+          .min(getMyCorporateAccessResponseMembershipOneAiCreditsTotalMin),
+      }),
+      reveal: zod.object({
+        id: zod.string().uuid(),
+        credits_remaining: zod
+          .number()
+          .min(
+            getMyCorporateAccessResponseMembershipOneRevealCreditsRemainingMin,
+          ),
+        credits_total: zod
+          .number()
+          .min(getMyCorporateAccessResponseMembershipOneRevealCreditsTotalMin),
+      }),
+    }),
+    zod.null(),
+  ]),
+});
+
+/**
  * @summary Read reserved seats and live invitations, without activating benefits
  */
 export const GetCorporateBeneficiariesParams = zod.object({
@@ -82,7 +161,7 @@ export const ManageCorporateInvitationBody = zod.object({
 export const ManageCorporateInvitationResponse = zod.object({
   id: zod.string().uuid(),
   version: zod.number().min(1),
-  state: zod.enum(["draft"]),
+  state: zod.enum(["draft", "active"]),
   replayed: zod.boolean(),
   invitation_id: zod.string().uuid(),
 });
@@ -94,6 +173,7 @@ export const ManageCorporateInvitationResponse = zod.object({
 export const listMyCorporateInvitationsResponseSeatNumberMax = 1000;
 
 export const ListMyCorporateInvitationsResponseItem = zod.object({
+  contract_state: zod.enum(["draft", "active"]).optional(),
   id: zod.string().uuid(),
   version: zod.number().min(1),
   company_name: zod.string(),
@@ -131,7 +211,7 @@ export const AcceptCorporateInvitationBody = zod.object({
 export const AcceptCorporateInvitationResponse = zod.object({
   id: zod.string().uuid(),
   version: zod.number().min(1),
-  state: zod.enum(["draft"]),
+  state: zod.enum(["draft", "active"]),
   replayed: zod.boolean(),
   invitation_id: zod.string().uuid(),
 });
@@ -154,7 +234,7 @@ export const ListCorporateContractSummariesResponse = zod.object({
     zod.object({
       id: zod.string().uuid(),
       current_version: zod.number().min(1),
-      state: zod.enum(["draft"]),
+      state: zod.enum(["draft", "active"]),
       updated_at: zod.string(),
       company_name: zod.string(),
       plan_id: zod.enum(["basico", "professional", "empresa", "executivo"]),

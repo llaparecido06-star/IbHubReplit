@@ -4,6 +4,7 @@ import { createSupabaseClient } from "./supabase.js";
 import { fetchRevenueCatSubscriber } from "./revenuecatClient.js";
 import { verifyRevenueCatSnapshot } from "./revenuecatSubscription.js";
 import { PROVIDER_TIMEOUTS_MS } from "./providerTimeouts.js";
+import { readCorporateAccess } from "./corporateAccess.js";
 
 const db = createSupabaseClient(process.env.EXPO_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -229,11 +230,12 @@ export async function getIndividualGuestStatus(actorId: string) {
 
 /** Only plan features are inherited. No admin flag, private grant, content or history. */
 export async function getIndividualGuestFeatures(actorId: string): Promise<string[]> {
+  const corporateFeatures = (await readCorporateAccess(actorId))?.features ?? [];
   const program = await getGuestProgram();
-  if (!program.enabled) return [];
+  if (!program.enabled) return corporateFeatures;
   const links = await participantAgreements(actorId);
-  if (!links.some(a => a.guest_user_id === actorId && a.state === "active")) return [];
-  return (await getIndividualGuestStatus(actorId)).features;
+  if (!links.some(a => a.guest_user_id === actorId && a.state === "active")) return corporateFeatures;
+  return [...new Set([...corporateFeatures, ...(await getIndividualGuestStatus(actorId)).features])];
 }
 
 export async function manageIndividualGuest(input: {

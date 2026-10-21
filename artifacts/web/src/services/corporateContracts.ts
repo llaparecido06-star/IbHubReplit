@@ -23,7 +23,7 @@ export interface CorporateTerms {
 export type CorporateSummary = CorporateContractSummary;
 export type CorporateCatalog = CorporateCatalogPlan[];
 export interface CorporateDetail {
-  contract: { id: string; state: "draft"; current_version: number; created_by: string; created_at: string; updated_at: string };
+  contract: { id: string; state: "draft" | "active"; current_version: number; created_by: string; created_at: string; updated_at: string };
   revision: {
     contract_id: string; version: number; terms: CorporateTerms;
     plan_snapshot: {
@@ -37,7 +37,7 @@ export interface CorporateDetail {
   history: { id: string; entity_id: string; actor_id: string; action: string; occurred_at: string; version: number }[];
   history_limit: number;
 }
-export interface CorporateMutation { id: string; version: number; state: "draft"; replayed: boolean }
+export interface CorporateMutation { id: string; version: number; state: "draft" | "active"; replayed: boolean }
 export class CorporateApiError extends Error {
   constructor(public readonly status: number) { super(`Corporate request failed (${status})`); }
 }
@@ -101,3 +101,9 @@ export const acceptMyCorporateInvitation = (id: string, expectedVersion: number,
   corporateCall<InvitationResult>(`/corporate-invitations/${encodeURIComponent(id)}/accept`, {
     body: { expected_version: expectedVersion }, key, base: API_ROOT,
   });
+export const activateCorporateContract = (id: string, expectedVersion: number, key: string) =>
+  corporateCall<CorporateMutation>(`/contracts/${encodeURIComponent(id)}/activate`, { body: { expected_version: expectedVersion }, key });
+
+export type { CorporateMembership as CorporateAccessMembership } from "@/services/corporateAccessStore";
+export const fetchMyCorporateAccess = (signal?: AbortSignal) =>
+  corporateCall<{ membership: import("@/services/corporateAccessStore").CorporateMembership | null }>("/corporate-access", { signal, base: API_ROOT });

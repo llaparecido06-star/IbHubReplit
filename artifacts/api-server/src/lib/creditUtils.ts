@@ -13,6 +13,7 @@ import type {
 import { sendPushToUser } from "./pushUtils.js";
 import { logger } from "./logger.js";
 import { refreshGuestWalletIfPresent } from "./individualGuest.js";
+import { selectedCorporateAccess } from "./corporateAccess.js";
 
 const supabaseAdmin = createClient(
   process.env.EXPO_PUBLIC_SUPABASE_URL!,
@@ -636,11 +637,14 @@ export async function consumeIaCredit(
   ) {
     throw new Error("Market AI credit consumption requires an approved matching receipt");
   }
-  const current = await getOrCreateIaCredits(userId);
+  const corporate = companyId ? await selectedCorporateAccess({
+    header: (name: string) => name === "X-Company-Wallet-Id" ? companyId : undefined,
+  } as any, userId) : null;
+  const current = corporate?.ai ?? await getOrCreateIaCredits(userId);
 
   // The validated RPC decrements, records usage/messages, appends the approved
   // receipt and persists the immutable execution plan in one transaction.
-  if (companyId) await refreshGuestWalletIfPresent(userId, companyId);
+  if (companyId && !corporate) await refreshGuestWalletIfPresent(userId, companyId);
   const rpcArgs = {
       p_actor_id: userId,
       p_company_id: companyId ?? null,
@@ -651,7 +655,8 @@ export async function consumeIaCredit(
       p_receipt: receipt,
   };
   const { data: atomicRemaining, error: atomicError } = await supabaseAdmin
-    .rpc((receipt.billing_policy === "data_returned" ? "commit_market_ai_paid_turn_v7" : "commit_market_ai_paid_turn_v6") as any, rpcArgs);
+    .rpc((corporate ? "commit_market_ai_corporate_v1" : receipt.billing_policy === "data_returned"
+      ? "commit_market_ai_paid_turn_v7" : "commit_market_ai_paid_turn_v6") as any, rpcArgs);
   // Never fall back to v5: it can debit without identifying the paid message.
 
   if (!atomicError && (typeof atomicRemaining === "number" || (atomicRemaining && typeof atomicRemaining === "object"))) {

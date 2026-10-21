@@ -88,7 +88,7 @@ export function hasInheritedFeature(feature: string): boolean {
 }
 
 // Reveal wallet gate for code outside the wallet hook.
-export type RevealWalletMode = 'personal' | 'company' | 'guest' | 'blocked';
+export type RevealWalletMode = 'personal' | 'company' | 'guest' | 'corporate' | 'blocked';
 let revealState: { mode: RevealWalletMode; id: string | null } = { mode: 'blocked', id: null };
 let revealActions = { retry: () => {}, usePersonal: () => {} };
 export function setRevealWallet(state: { mode: RevealWalletMode; id: string | null }, actions: typeof revealActions) {
@@ -99,11 +99,11 @@ export function setRevealWallet(state: { mode: RevealWalletMode; id: string | nu
 /** Read-only variant for balance reads: null when blocked (never fall back to personal), no prompt. */
 export function getGuestRevealHeaderQuiet(): Record<string, string> | null {
   if (revealState.mode === 'blocked') return null;
-  return revealState.mode === 'guest' && revealState.id ? { 'X-Company-Wallet-Id': revealState.id } : {};
+  return (revealState.mode === 'guest' || revealState.mode === 'corporate') && revealState.id ? { 'X-Company-Wallet-Id': revealState.id } : {};
 }
 /** Headers for a reveal call. Throws (after an explicit choice prompt) when a saved shared wallet is not validated. */
 export function getGuestRevealHeader(): Record<string, string> {
-  if (revealState.mode === 'guest' && revealState.id) return { 'X-Company-Wallet-Id': revealState.id };
+  if ((revealState.mode === 'guest' || revealState.mode === 'corporate') && revealState.id) return { 'X-Company-Wallet-Id': revealState.id };
   if (revealState.mode === 'blocked') {
     const lang = i18n.language;
     Alert.alert(guestText(lang, 'reveal_blocked'), undefined, [

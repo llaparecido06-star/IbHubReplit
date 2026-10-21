@@ -18,6 +18,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@/components/ui/Icon";
 import { useColors } from "@/hooks/useColors";
+import { CorporateAccessPanel } from "@/components/CorporateAccessPanel";
 import { GuestBenefitPanel } from "@/components/GuestBenefitPanel";
 import { useAuth } from "@/context/AuthContext";
 import { getEntitlementStatus } from "@/utils/entitlement";
@@ -340,6 +341,7 @@ export default function SubscriptionScreen() {
           )}
         </View>
 
+        <CorporateAccessPanel />
         <GuestBenefitPanel />
 
         {/* Paid plan cards */}

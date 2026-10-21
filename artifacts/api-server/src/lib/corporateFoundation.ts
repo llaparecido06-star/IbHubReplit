@@ -51,7 +51,7 @@ export async function createGuestDraft(actorId: string, requestId: string, paylo
 export async function listCorporateDrafts(before?: string) {
   let query = db.from("corporate_contracts")
     .select("id,state,current_version,created_by,created_at,updated_at")
-    .eq("state", "draft").order("id", { ascending: false }).limit(26);
+    .in("state", ["draft", "active"]).order("id", { ascending: false }).limit(26);
   if (before) query = query.lt("id", before);
   const { data, error } = await query;
   checkError(error);
@@ -132,7 +132,7 @@ export async function readCorporateDraft(id: string) {
   if (revision.contract_id !== id || revision.version !== contract.current_version
     || seats.length !== revision.terms.seat_count || wallets.length !== seats.length * 2
     || seats.some(seat => seat.contract_id !== id)
-    || wallets.some(wallet => wallet.contract_id !== id || wallet.remaining !== 0)
+    || wallets.some(wallet => wallet.contract_id !== id || contract.state === "draft" && wallet.remaining !== 0)
     || history.some(event => event.entity_id !== id)) throw new FoundationError(503);
   return { contract, revision, seats, wallets, history, history_limit: 50 };
 }

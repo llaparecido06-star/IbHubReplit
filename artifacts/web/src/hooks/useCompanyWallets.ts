@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { getCachedSession } from "@/lib/supabase";
 
-export type WalletKind = "company" | "individual_guest";
+export type WalletKind = "company" | "individual_guest" | "corporate";
 
 export interface CompanyWallet {
   kind?: WalletKind;
@@ -158,6 +158,7 @@ export function useCompanyWallets(userId: string | undefined | null) {
       const w = currentOptions?.wallets.find(x => x.company_id === rawSelectedId);
       if (error !== null || !w) mode = "blocked";
       else if (w.kind === "individual_guest") mode = w.can_spend ? `guest:${w.company_id}` : "blocked";
+      else if (w.kind === "corporate") mode = w.can_spend ? `corporate:${w.company_id}` : "blocked";
       else mode = "company"; // legacy company reveals stay personal
     }
     if (localStorage.getItem(revealKey) !== mode) {

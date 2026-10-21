@@ -1,5 +1,10 @@
 # Corporativo — beneficiários e convites (fase 1)
 
+> Esta descrição de reserva sem benefícios vale para contratos em rascunho.
+> A etapa de [ativação manual](corporativo-ativacao.md) também permite convites
+> em contratos ativos: o aceite libera a licença já provisionada, durante a
+> vigência, sem gerar outra cota ou cobrar o beneficiário.
+
 ## Escopo
 
 Contratos novos continuam como rascunhos. Convidar ocupa uma vaga; aceitar confirma

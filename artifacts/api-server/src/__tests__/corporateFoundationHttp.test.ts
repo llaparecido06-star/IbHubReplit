@@ -305,6 +305,23 @@ describe("corporate foundation HTTP — synthetic provider-free fixtures", () =>
   });
 });
 
+it("returns nonzero active wallets and cycle dates instead of enforcing draft-zero balances", async () => {
+  f.tables.corporate_contracts[0].state = "active";
+  for (const wallet of f.tables.corporate_wallets) {
+    wallet.remaining = wallet.credit_kind === "ai" ? 61 : 17;
+    wallet.cycle_start = "2026-10-21T12:00:00Z";
+    wallet.expires_at = "2026-11-21T12:00:00Z";
+  }
+  const response = await get(`/contracts/${f.id}`);
+  expect(response.status).toBe(200);
+  expect(response.body.contract.state).toBe("active");
+  expect(response.body.wallets).toEqual(expect.arrayContaining([
+    expect.objectContaining({ credit_kind: "ai", remaining: 61, quota: 75, expires_at: "2026-11-21T12:00:00Z" }),
+    expect.objectContaining({ credit_kind: "reveal", remaining: 17, quota: 20 }),
+  ]));
+  expect(f.rpc).not.toHaveBeenCalled();
+});
+
 it.each(["corporate_invite", "corporate_resend", "corporate_cancel", "corporate_accept"])(
   "returns the current revision and %s audit event together through the real detail route", async action => {
     f.tables.corporate_contracts[0].current_version = 2;

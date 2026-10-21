@@ -7,7 +7,7 @@ import { API_URL, guardedFetch } from '@/services/api/_shared';
 import { setRevealWallet, type RevealWalletMode } from '@/services/individualGuestTypes';
 import { DeviceEventEmitter } from 'react-native';
 
-export type WalletKind = 'company' | 'individual_guest';
+export type WalletKind = 'company' | 'individual_guest' | 'corporate';
 
 export interface WalletOption {
   kind?: WalletKind;
@@ -288,9 +288,10 @@ export function useCompanyWallet() {
   else if (selectedWalletId) {
     if (!optionsAreCurrent || !!error || !activeWallet) revealMode = 'blocked';
     else if (activeWallet.kind === 'individual_guest') revealMode = activeWallet.can_spend ? 'guest' : 'blocked';
+    else if (activeWallet.kind === 'corporate') revealMode = activeWallet.can_spend ? 'corporate' : 'blocked';
     else revealMode = 'company'; // legacy company reveals stay personal
   }
-  const revealId = revealMode === 'guest' ? selectedWalletId : null;
+  const revealId = (revealMode === 'guest' || revealMode === 'corporate') ? selectedWalletId : null;
   const revealActionsRef = useRef({ retry: () => {}, usePersonal: () => {} });
   revealActionsRef.current = { retry: () => { void loadOptions(); }, usePersonal: () => { void selectWallet(null); } };
   useEffect(() => {

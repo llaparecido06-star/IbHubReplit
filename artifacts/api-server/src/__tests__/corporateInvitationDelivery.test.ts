@@ -47,12 +47,17 @@ describe("Corporate invitation outbox delivery without providers", () => {
   it.each(["accepted","cancelled"])("suppresses %s invitation", async state => {
     f.state = state; await corporateInvitationHandler("email")(job()); expect(f.mail).not.toHaveBeenCalled();
   });
-  it("suppresses stale, expired, ended or no-longer-draft invitations", async () => {
+  it("suppresses stale, expired, ended or suspended invitations", async () => {
     f.version = 2; await corporateInvitationHandler("email")(job());
     f.version = 1; f.expires = new Date(Date.now()-1000).toISOString(); await corporateInvitationHandler("email")(job());
-    f.expires = f.ends; f.contractState = "active"; await corporateInvitationHandler("email")(job());
+    f.expires = f.ends; f.contractState = "suspended"; await corporateInvitationHandler("email")(job());
     f.contractState = "draft"; f.ends = new Date(Date.now()-1000).toISOString(); await corporateInvitationHandler("email")(job());
     expect(f.mail).not.toHaveBeenCalled();
+  });
+  it("delivers a current invitation for an active valid contract", async () => {
+    f.contractState = "active";
+    await corporateInvitationHandler("email")(job());
+    expect(f.mail).toHaveBeenCalledTimes(1);
   });
   it("rechecks cancellation before external delivery", async () => {
     f.cancelledOnSecond = true; await corporateInvitationHandler("email")(job()); expect(f.mail).not.toHaveBeenCalled();

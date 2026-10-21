@@ -1,5 +1,6 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
+import { corporateText } from "@/i18n/corporateText";
 import { guestText } from "@/i18n/guestText";
 import type { CompanyWalletsOptions } from "@/hooks/useCompanyWallets";
 
@@ -20,7 +21,8 @@ export interface WalletSelectorProps {
 export function WalletSelector({ options, selectedWalletId, onSelect, loading, disabled }: WalletSelectorProps) {
   const { i18n } = useTranslation();
   const label = (w: { kind?: string; company_name: string }) =>
-    w.kind === "individual_guest" ? guestText(i18n.language, "wallet_shared") : w.company_name;
+    w.kind === "individual_guest" ? guestText(i18n.language, "wallet_shared")
+      : w.kind === "corporate" ? `${corporateText(i18n.language, "wallet")}: ${w.company_name}` : w.company_name;
   if (loading) {
     return <div style={{ fontSize: 13, color: MUTED }}>Carregando carteiras...</div>;
   }

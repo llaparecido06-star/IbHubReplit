@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Feather } from "@/components/ui/Icon";
 import { useColors } from "@/hooks/useColors";
+import { useCorporateAccess } from "@/hooks/useCorporateAccess";
 import { useAuth } from "@/context/AuthContext";
 import {
   InviteApiError, acceptInvitation, listMyInvitations, newInviteKey, type ReceivedInvitation,
@@ -30,6 +31,9 @@ export default function CorporateInvitationsScreen() {
   const { t, i18n } = useTranslation();
   const insets = useSafeAreaInsets();
   const { session } = useAuth();
+  const corp = useCorporateAccess();
+  const corpRefreshRef = useRef(corp.refresh);
+  corpRefreshRef.current = corp.refresh;
   const uid = session?.user?.id ?? "anon";
   const storeKey = `ibhub.corporate.accept.${uid}`;
   const [items, setItems] = useState<ReceivedInvitation[] | null>(null);
@@ -91,7 +95,8 @@ export default function CorporateInvitationsScreen() {
       await AsyncStorage.removeItem(storeKey).catch(() => {});
       if (uidRef.current !== att.uid) return;
       setAttempt(null); setConfirmId(null);
-      setMsg({ tone: "ok", text: t("corporate_invites.ok", { v: res.version }) + (res.replayed ? ` ${t("corporate_invites.replayed")}` : "") });
+      if (res.state === "active") void corpRefreshRef.current();
+      setMsg({ tone: "ok", text: t(res.state === "active" ? "corporate_invites.okActive" : "corporate_invites.ok", { v: res.version }) + (res.replayed ? ` ${t("corporate_invites.replayed")}` : "") });
       await refresh();
     } catch (e) {
       const status = e instanceof InviteApiError ? e.status : 0;
@@ -189,7 +194,7 @@ export default function CorporateInvitationsScreen() {
                 {open ? (
                   <View>
                     <Text style={[s.h, { color: colors.navy }]}>{t("corporate_invites.confirmTitle")}</Text>
-                    <Text style={[s.body, { color: colors.navy, marginVertical: 6 }]}>{t("corporate_invites.confirmBody", { seat: inv.seat_number, company: inv.company_name })}</Text>
+                    <Text style={[s.body, { color: colors.navy, marginVertical: 6 }]}>{t(inv.contract_state === "active" ? "corporate_invites.confirmBodyActive" : "corporate_invites.confirmBody", { seat: inv.seat_number, company: inv.company_name })}</Text>
                     <View style={{ flexDirection: "row", columnGap: 8 }}>
                       <TouchableOpacity style={[s.btn, { backgroundColor: colors.gold, opacity: sending ? 0.6 : 1 }]} disabled={sending || !!attempt} onPress={() => void confirm(inv)} testID={`button-confirm-${inv.id}`}>
                         <Text style={[s.btnText, { color: colors.navy }]}>{sending ? t("corporate_invites.accepting") : t("corporate_invites.confirm")}</Text>

@@ -7,6 +7,7 @@
  *   - A one-time annual purchase is within its 12-month access window.
  */
 
+import { corporatePlanId } from "@/services/corporateAccessStore";
 import { getInheritedGuest } from "@/services/individualGuestTypes";
 
 export type EntitlementStatus =
@@ -64,6 +65,8 @@ const TIER_ORDER: Record<string, number> = {
 };
 
 export function hasMinimumPlan(profile: ProfileLike | null, requiredPlan: string): boolean {
+  const corp = corporatePlanId();
+  if (corp && ((TIER_ORDER[corp] ?? (corp === "professional" ? 1 : 0)) >= (TIER_ORDER[requiredPlan] ?? 99))) return true;
   // An active individual guest inherits the owner's Enterprise tier without
   // replacing the personal plan; the personal plan is still honored first.
   if (getInheritedGuest() && (TIER_ORDER[getInheritedGuest()!.plan_id] ?? 0) >= (TIER_ORDER[requiredPlan] ?? 0)) return true;

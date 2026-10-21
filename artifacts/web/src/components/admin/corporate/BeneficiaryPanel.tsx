@@ -43,11 +43,12 @@ function seatKind(s: BeneficiaryRoster["seats"][number], now: number): Kind {
   if (s.invitation) return new Date(s.invitation.expires_at).getTime() <= now ? "expired" : "pending";
   return "vacant";
 }
+const KL_ACTIVE = "Confirmado, benefícios disponíveis";
 const KL: Record<Kind, string> = { vacant: "Vaga", pending: "Convite pendente", expired: "Pendente expirado (reserva mantida)", confirmed: "Reserva confirmada, aguardando ativação" };
 const KC: Record<Kind, string> = { vacant: MUTED, pending: GOLD, expired: "#a82a2a", confirmed: "#1f7a4d" };
 
-export function BeneficiaryPanel({ contractId, contractVersion, canWrite, blocked, onChanged, onBusy }: {
-  contractId: string; contractVersion: number; canWrite: boolean; blocked: boolean;
+export function BeneficiaryPanel({ contractState = "draft", contractId, contractVersion, canWrite, blocked, onChanged, onBusy }: {
+  contractState?: "draft" | "active"; contractId: string; contractVersion: number; canWrite: boolean; blocked: boolean;
   onChanged: () => Promise<boolean | void> | boolean | void; onBusy: (busy: boolean) => void;
 }) {
   const { user } = useAuth();
@@ -130,7 +131,7 @@ export function BeneficiaryPanel({ contractId, contractVersion, canWrite, blocke
     dropAttempt(uid, att.contractId); setAttempt(null); setDraft(null);
     const note = att.action === "cancel"
       ? "Cancelamento registrado; a licença foi liberada. Nenhum e-mail ou notificação é enviado no cancelamento."
-      : "E-mail e notificação (para usuários cadastrados) ficam na fila de envio; a entrega não é garantida. Nenhum plano, crédito ou benefício foi ativado.";
+      : `E-mail e notificação (para usuários cadastrados) ficam na fila de envio; a entrega não é garantida. ${contractState === "active" ? "Os benefícios ficam disponíveis após o aceite, enquanto o contrato estiver ativo e válido." : "Nenhum plano, crédito ou benefício foi ativado."}`;
     let refreshed = false;
     try {
       const [a, b] = await Promise.all([load(), Promise.resolve(onChangedRef.current())]);
@@ -166,7 +167,7 @@ export function BeneficiaryPanel({ contractId, contractVersion, canWrite, blocke
         <button type="button" className="cc-btn" style={{ ...btn(), padding: "4px 10px" }} disabled={loading || sending} onClick={() => void load()}>{loading ? "Atualizando..." : "Atualizar"}</button>
       </div>
       <p style={{ fontSize: 12, color: MUTED, margin: "0 0 10px" }}>
-        Um convite pendente já reserva a licença, inclusive quando expirado, até ser cancelado ou reenviado. E-mail e push (para usuários cadastrados) ficam na fila; a entrega não é garantida. Aceite confirma a reserva, sem ativar plano, crédito ou benefício.
+        Um convite pendente já reserva a licença, inclusive quando expirado, até ser cancelado ou reenviado. E-mail e push (para usuários cadastrados) ficam na fila; a entrega não é garantida. {contractState === "active" ? "Aceite confirma a licença e libera os benefícios enquanto o contrato estiver ativo e válido." : "Aceite confirma a reserva, sem ativar plano, crédito ou benefício."}
       </p>
       {msg && <div style={{ marginBottom: 10 }}><Banner tone={msg.tone}>{msg.text}</Banner></div>}
       {error && <Banner tone="error">{error} <button type="button" className="cc-btn" style={{ ...btn(), padding: "4px 10px", marginLeft: 6 }} onClick={() => void load()}>Tentar novamente</button></Banner>}
@@ -194,7 +195,7 @@ export function BeneficiaryPanel({ contractId, contractVersion, canWrite, blocke
               <button key={k} type="button" className="cc-row" onClick={() => setFilter(f => f === k ? "all" : k)} aria-pressed={filter === k}
                 style={{ textAlign: "left", cursor: "pointer", fontFamily: "inherit", background: filter === k ? "#faf6e8" : "#fff", border: `1px solid ${filter === k ? GOLD : BORDER}`, borderRadius: 10, padding: "8px 10px" }}>
                 <div style={{ fontSize: 22, fontWeight: 900, color: KC[k] }}>{counts[k]}</div>
-                <div style={{ fontSize: 11, color: MUTED }}>{KL[k]}</div>
+                <div style={{ fontSize: 11, color: MUTED }}>{(k === "confirmed" && contractState === "active" ? KL_ACTIVE : KL[k])}</div>
               </button>
             ))}
           </div>
@@ -236,7 +237,7 @@ export function BeneficiaryPanel({ contractId, contractVersion, canWrite, blocke
                   return (
                     <tr key={s.seat_number} style={{ borderTop: `1px solid ${BORDER}` }}>
                       <td style={{ padding: 6, fontWeight: 700 }}>#{s.seat_number}</td>
-                      <td><Chip color={KC[k]}>{KL[k]}</Chip></td>
+                      <td><Chip color={KC[k]}>{(k === "confirmed" && contractState === "active" ? KL_ACTIVE : KL[k])}</Chip></td>
                       <td style={{ minWidth: 190, whiteSpace: "nowrap", padding: "6px 10px" }}>{inv?.email ?? (s.assigned_user_id ? "Usuário vinculado" : "—")}</td>
                       <td>{inv && k !== "confirmed" ? fmtDateTime(inv.expires_at) : "—"}</td>
                       {canWrite && <td style={{ whiteSpace: "nowrap", padding: "4px 0" }}>

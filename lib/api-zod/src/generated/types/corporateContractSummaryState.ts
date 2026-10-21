@@ -11,4 +11,5 @@ export type CorporateContractSummaryState =
 
 export const CorporateContractSummaryState = {
   draft: "draft",
+  active: "active",
 } as const;

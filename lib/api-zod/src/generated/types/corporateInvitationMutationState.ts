@@ -11,4 +11,5 @@ export type CorporateInvitationMutationState =
 
 export const CorporateInvitationMutationState = {
   draft: "draft",
+  active: "active",
 } as const;

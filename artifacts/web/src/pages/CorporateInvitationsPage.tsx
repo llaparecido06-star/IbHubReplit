@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { AppShell } from "@/components/layout/AppShell";
+import { useCorporateAccess } from "@/hooks/useCorporateAccess";
 import { useAuth } from "@/context/AuthContext";
 import { ci } from "@/lib/corporateInvitationsText";
 import {
   CorporateApiError, acceptMyCorporateInvitation, corporateRequestId, fetchMyCorporateInvitations,
-  type ReceivedInvitation,
+  type ReceivedInvitation as BaseInvitation,
 } from "@/services/corporateContracts";
 import { Banner, Chip, GOLD, MUTED, NAVY, BORDER, btn, card } from "@/components/admin/corporate/ui";
 
+type ReceivedInvitation = BaseInvitation & { contract_state?: "draft" | "active" };
 interface Attempt { id: string; version: number; key: string; uid: string }
 const skey = (uid: string) => `ibhub.corporate.accept.${uid}`;
 const load = (uid: string): Attempt | null => {
@@ -34,6 +36,9 @@ export default function CorporateInvitationsPage() {
 
 function InvitationsInner({ uid }: { uid: string }) {
   const [, setLocation] = useLocation();
+  const corp = useCorporateAccess();
+  const corpRefreshRef = useRef(corp.refresh);
+  corpRefreshRef.current = corp.refresh;
   const [items, setItems] = useState<ReceivedInvitation[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -71,7 +76,8 @@ function InvitationsInner({ uid }: { uid: string }) {
       drop(uid);
       if (!mounted.current) return;
       setAttempt(null); setConfirmId(null);
-      setMsg({ tone: "ok", text: ci("ok", { v: res.version }) + (res.replayed ? ` ${ci("replayed")}` : "") });
+      if (res.state === "active") void corpRefreshRef.current();
+      setMsg({ tone: "ok", text: ci(res.state === "active" ? "okActive" : "ok", { v: res.version }) + (res.replayed ? ` ${ci("replayed")}` : "") });
       await refresh();
     } catch (e) {
       const status = e instanceof CorporateApiError ? e.status : 0;
@@ -144,7 +150,7 @@ function InvitationsInner({ uid }: { uid: string }) {
                   {open ? (
                     <div style={{ borderTop: `1px solid ${BORDER}`, paddingTop: 10 }}>
                       <div style={{ fontWeight: 800, fontSize: 14, color: NAVY }}>{ci("confirmTitle")}</div>
-                      <p style={{ fontSize: 13, margin: "4px 0 10px" }}>{ci("confirmBody", { seat: inv.seat_number, company: inv.company_name })}</p>
+                      <p style={{ fontSize: 13, margin: "4px 0 10px" }}>{ci(inv.contract_state === "active" ? "confirmBodyActive" : "confirmBody", { seat: inv.seat_number, company: inv.company_name })}</p>
                       <div style={{ display: "flex", gap: 8 }}>
                         <button type="button" style={{ ...btn("primary"), opacity: sending ? 0.6 : 1 }} disabled={sending || !!attempt} onClick={() => confirm(inv)} data-testid={`button-confirm-${inv.id}`}>{sending ? ci("accepting") : ci("confirm")}</button>
                         <button type="button" style={btn()} disabled={sending} onClick={() => setConfirmId(null)}>{ci("cancel")}</button>

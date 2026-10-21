@@ -48,7 +48,7 @@ export const PlanSnapshot = z.object({
   delivery_strategy: z.string(),
 }).strict();
 export const ContractRow = z.object({
-  id: Id, state: z.literal("draft"), current_version: Version,
+  id: Id, state: z.enum(["draft", "active"]), current_version: Version,
   created_by: Id, created_at: z.string(), updated_at: z.string(),
 }).strict();
 export const RevisionRow = z.object({

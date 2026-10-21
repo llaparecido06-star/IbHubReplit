@@ -27,7 +27,7 @@ async function current(p: z.infer<typeof payload>) {
   if (i.data.state !== "pending" || i.data.version !== p.version || Date.parse(i.data.expires_at) <= Date.now()) return null;
   const contract = await db.from("corporate_contracts").select("state,current_version").eq("id", i.data.contract_id).maybeSingle();
   if (contract.error) throw new Error("Corporate contract state unavailable");
-  if (!contract.data || contract.data.state !== "draft") return null;
+  if (!contract.data || !["draft", "active"].includes(contract.data.state)) return null;
   const revision = await db.from("corporate_contract_revisions").select("terms")
     .eq("contract_id", i.data.contract_id).eq("version", contract.data.current_version).maybeSingle();
   if (revision.error || !revision.data || !Number.isFinite(Date.parse(revision.data.terms?.ends_at))) {

@@ -13,6 +13,44 @@ tags:
   - name: stripe
     description: Stripe payment operations
 paths:
+  /admin/corporate-foundation/contracts/{id}/activate:
+    post:
+      operationId: activateCorporateContract
+      summary: Manually activate a new corporate contract without charging a provider
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CorporateActivationCommand" }
+      responses:
+        "200":
+          description: Active contract or exact request replay
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CorporateActivationResult" }
+        "400": { description: Invalid input }
+        "401": { description: Authentication required }
+        "403": { description: Nominal finance management permission required }
+        "404": { description: Contract not found }
+        "409": { description: Version or state conflict }
+        "503": { description: Unavailable or uncertain result }
+  /corporate-access:
+    get:
+      operationId: getMyCorporateAccess
+      summary: Own effective corporate membership and separate monthly balances
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Current membership without financial terms
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CorporateAccessState" }
+        "401": { description: Authentication required }
+        "503": { description: Unavailable }
   /admin/corporate-foundation/contracts/{id}/beneficiaries:
     get:
       operationId: getCorporateBeneficiaries
@@ -373,6 +411,53 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    CorporateActivationCommand:
+      type: object
+      additionalProperties: false
+      required: [expected_version]
+      properties:
+        expected_version: { type: integer, minimum: 1, maximum: 1999999999 }
+    CorporateActivationResult:
+      type: object
+      additionalProperties: false
+      required: [id, version, state, replayed]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer, minimum: 1 }
+        state: { type: string, enum: [active] }
+        replayed: { type: boolean }
+    CorporateCreditBalance:
+      type: object
+      additionalProperties: false
+      required: [id, credits_remaining, credits_total]
+      properties:
+        id: { type: string, format: uuid }
+        credits_remaining: { type: integer, minimum: 0 }
+        credits_total: { type: integer, minimum: 0 }
+    CorporateMembership:
+      type: object
+      additionalProperties: false
+      required: [contract_id, company_name, plan_id, plan_name, features, seat_number, cycle_start, expires_at, ai, reveal]
+      properties:
+        contract_id: { type: string, format: uuid }
+        company_name: { type: string }
+        plan_id: { type: string, enum: [basico, professional, empresa, executivo] }
+        plan_name: { type: string }
+        features: { type: array, items: { type: string } }
+        seat_number: { type: integer, minimum: 1, maximum: 1000 }
+        cycle_start: { type: string }
+        expires_at: { type: string }
+        ai: { $ref: "#/components/schemas/CorporateCreditBalance" }
+        reveal: { $ref: "#/components/schemas/CorporateCreditBalance" }
+    CorporateAccessState:
+      type: object
+      additionalProperties: false
+      required: [membership]
+      properties:
+        membership:
+          oneOf:
+            - { $ref: "#/components/schemas/CorporateMembership" }
+            - { type: "null" }
     CorporateInvitationAcceptance:
       type: object
       additionalProperties: false
@@ -394,7 +479,7 @@ components:
       properties:
         id: { type: string, format: uuid }
         version: { type: integer, minimum: 1 }
-        state: { type: string, enum: [draft] }
+        state: { type: string, enum: [draft, active] }
         replayed: { type: boolean }
         invitation_id: { type: string, format: uuid }
     CorporateSeatInvitation:
@@ -429,6 +514,7 @@ components:
       type: object
       required: [id, version, company_name, plan_name, seat_number, expires_at]
       properties:
+        contract_state: { type: string, enum: [draft, active] }
         id: { type: string, format: uuid }
         version: { type: integer, minimum: 1 }
         company_name: { type: string }
@@ -455,7 +541,7 @@ components:
       properties:
         id: { type: string, format: uuid }
         current_version: { type: integer, minimum: 1 }
-        state: { type: string, enum: [draft] }
+        state: { type: string, enum: [draft, active] }
         updated_at: { type: string }
         company_name: { type: string }
         plan_id: { type: string, enum: [basico, professional, empresa, executivo] }

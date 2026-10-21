@@ -5,6 +5,68 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface CorporateActivationCommand {
+  /**
+   * @minimum 1
+   * @maximum 1999999999
+   */
+  expected_version: number;
+}
+
+export type CorporateActivationResultState =
+  (typeof CorporateActivationResultState)[keyof typeof CorporateActivationResultState];
+
+export const CorporateActivationResultState = {
+  active: "active",
+} as const;
+
+export interface CorporateActivationResult {
+  id: string;
+  /** @minimum 1 */
+  version: number;
+  state: CorporateActivationResultState;
+  replayed: boolean;
+}
+
+export interface CorporateCreditBalance {
+  id: string;
+  /** @minimum 0 */
+  credits_remaining: number;
+  /** @minimum 0 */
+  credits_total: number;
+}
+
+export type CorporateMembershipPlanId =
+  (typeof CorporateMembershipPlanId)[keyof typeof CorporateMembershipPlanId];
+
+export const CorporateMembershipPlanId = {
+  basico: "basico",
+  professional: "professional",
+  empresa: "empresa",
+  executivo: "executivo",
+} as const;
+
+export interface CorporateMembership {
+  contract_id: string;
+  company_name: string;
+  plan_id: CorporateMembershipPlanId;
+  plan_name: string;
+  features: string[];
+  /**
+   * @minimum 1
+   * @maximum 1000
+   */
+  seat_number: number;
+  cycle_start: string;
+  expires_at: string;
+  ai: CorporateCreditBalance;
+  reveal: CorporateCreditBalance;
+}
+
+export interface CorporateAccessState {
+  membership: CorporateMembership | null;
+}
+
 export interface CorporateInvitationAcceptance {
   /**
    * @minimum 1
@@ -34,6 +96,7 @@ export type CorporateInvitationMutationState =
 
 export const CorporateInvitationMutationState = {
   draft: "draft",
+  active: "active",
 } as const;
 
 export interface CorporateInvitationMutation {
@@ -80,7 +143,16 @@ export interface CorporateBeneficiaryRoster {
   seats: CorporateBeneficiarySeat[];
 }
 
+export type CorporateReceivedInvitationContractState =
+  (typeof CorporateReceivedInvitationContractState)[keyof typeof CorporateReceivedInvitationContractState];
+
+export const CorporateReceivedInvitationContractState = {
+  draft: "draft",
+  active: "active",
+} as const;
+
 export interface CorporateReceivedInvitation {
+  contract_state?: CorporateReceivedInvitationContractState;
   id: string;
   /** @minimum 1 */
   version: number;
@@ -120,6 +192,7 @@ export type CorporateContractSummaryState =
 
 export const CorporateContractSummaryState = {
   draft: "draft",
+  active: "active",
 } as const;
 
 export type CorporateContractSummaryPlanId =

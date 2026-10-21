@@ -34,6 +34,7 @@ import companyWalletsRouter from "./companyWallets";
 import companyPagesRouter from "./companyPages";
 import corporateFoundationRouter from "./corporateFoundation";
 import corporateInvitationsRouter from "./corporateInvitations";
+import corporateActivationRouter from "./corporateActivation";
 import individualGuestRouter from "./individualGuest";
 
 const router: IRouter = Router();
@@ -73,6 +74,7 @@ router.use(companyWalletsRouter);
 router.use(companyPagesRouter);
 router.use(corporateFoundationRouter);
 router.use(corporateInvitationsRouter);
+router.use(corporateActivationRouter);
 router.use(individualGuestRouter);
 
 export default router;

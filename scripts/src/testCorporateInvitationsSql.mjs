@@ -6,6 +6,7 @@ import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
+import { corporateActivationSqlFixtures } from "./corporateActivationSqlFixtures.mjs";
 const { Client } = createRequire(resolve("artifacts/api-server/package.json"))("pg");
 const dir = await mkdtemp(join(tmpdir(), "ibhub-corporate-sql-"));
 const opts = { host: dir, port: 55441, user: "fixture", database: "postgres" };
@@ -148,6 +149,7 @@ try {
   }
   check((await sql("SELECT count(*) n FROM corporate_contracts WHERE state<>'draft'"))[0].n==="0","No contract activated");
   console.log(JSON.stringify({ passed:true,assertions,isolatedPostgres:true,realAccounts:false,messagesSent:0 }));
+  if (process.argv.includes("--activation")) await corporateActivationSqlFixtures(db, Client, opts);
 } finally {
   await db.end().catch(()=>{});
   if(started) execFileSync("pg_ctl",["-D",join(dir,"data"),"-m","immediate","stop"],{stdio:"ignore"});

@@ -1,5 +1,6 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { getGuestProgram, refreshGuestWalletIfPresent, IndividualGuestError } from "../lib/individualGuest.js";
+import { consumeCorporateCredit, selectedCorporateAccess } from "../lib/corporateAccess.js";
 import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import { resolveUserId } from "../lib/planCheck.js";
 import { sendPushToUser } from "../lib/pushUtils.js";
@@ -214,6 +215,11 @@ async function logCreditUsage(userId: string, creditType: "ai_search" | "bi_reve
 }
 
 async function consumeCredit(userId: string, req?: Request): Promise<{ credits_remaining: number; credits_total: number } | null> {
+  const corporate = req ? await selectedCorporateAccess(req, userId) : null;
+  if (corporate) {
+    const result = await consumeCorporateCredit(userId, corporate.contract_id, "ai");
+    return result.ok ? result : null;
+  }
   const shared = req ? await guestMainCreditOwner(req, userId) : null;
   if (shared) {
     const { data, error } = await supabaseAdmin.rpc("consume_company_ai_search_credit" as any, {
@@ -231,6 +237,8 @@ async function consumeCredit(userId: string, req?: Request): Promise<{ credits_r
 }
 
 async function getSelectedWalletCredits(userId: string, req?: Request) {
+  const corporate = req ? await selectedCorporateAccess(req, userId) : null;
+  if (corporate) return corporate.ai;
   const shared = req ? await guestMainCreditOwner(req, userId) : null;
   return getOrCreateCredits(shared?.ownerId ?? userId);
 }
@@ -243,7 +251,7 @@ router.get("/wine-imports/bi-search/importadores", async (req: Request, res: Res
   const limit = Math.min(parseInt(req.query.limit as string) || 20, 100);
   const offset = Math.max(parseInt(req.query.offset as string) || 0, 0);
 
-  const credits = await getOrCreateCredits(userId);
+  const credits = await getSelectedWalletCredits(userId, req);
 
   type RawRow = { id: string; name: string; pais: string; segmentos: string; exportador: string | null };
   type GroupedItem = { id: string; name: string; segmentos: string; exportadores: { exportador: string; pais: string }[] };
@@ -503,7 +511,7 @@ router.get("/wine-imports/exportador-importadores", async (req: Request, res: Re
     return res.json({ importadores: [], credits_remaining: null, credits_total: null });
   }
 
-    const deducted = await consumeCredit(userId);
+    const deducted = await consumeCredit(userId, req);
   if (!deducted) {
     const current = await getSelectedWalletCredits(userId, req);
     return res.status(402).json({ error: "Sem créditos", credits_remaining: 0, credits_total: current.credits_total });
@@ -562,7 +570,7 @@ router.get("/wine-imports/credits", async (req: Request, res: Response) => {
   const userId = await resolveUserId(req, res);
   if (!userId) return;
 
-  const credits = await getOrCreateCredits(userId);
+  const credits = await getSelectedWalletCredits(userId, req);
   return res.json(credits);
 });
 
@@ -570,7 +578,7 @@ router.get("/wine-imports/search", async (req: Request, res: Response) => {
   const userId = await resolveUserId(req, res);
   if (!userId) return;
 
-  const credits = await getOrCreateCredits(userId);
+  const credits = await getSelectedWalletCredits(userId, req);
   if (credits.credits_remaining <= 0) {
     return res.status(402).json({
       error: "Sem créditos",
@@ -701,7 +709,7 @@ router.get("/wine-imports/search", async (req: Request, res: Response) => {
   }
 
   if (rows.length > 0) {
-    const consumed = await consumeCredit(userId);
+    const consumed = await consumeCredit(userId, req);
     if (!consumed) {
       return res.status(402).json({ error: "Sem créditos de IA disponíveis", credits_remaining: 0 });
     }
@@ -757,6 +765,13 @@ async function atomicRevealReply(
   req: Request, res: Response, actorId: string, type: string, key: string, responseData: object,
 ): Promise<boolean> {
   try {
+    const corporate = await selectedCorporateAccess(req, actorId);
+    if (corporate) {
+      const result = await consumeCorporateCredit(actorId, corporate.contract_id, "reveal", type, key);
+      if (!result.ok) res.status(402).json({ error: "Sem créditos de revelação", ...result });
+      else res.json({ ...responseData, ...result });
+      return true;
+    }
     const context = await individualRevealWallet(req, actorId);
     if (!context) return false;
     const { data, error } = await supabaseAdmin.rpc("consume_bi_reveal_credit_v2" as any, {
@@ -837,6 +852,8 @@ router.get("/wine-imports/bi/reveal-credits", async (req: Request, res: Response
   const userId = await resolveUserId(req, res);
   if (!userId) return;
   try {
+    const corporate = await selectedCorporateAccess(req, userId);
+    if (corporate) return res.json({ ...corporate.reveal, period_start: corporate.cycle_start, wallet_kind: "corporate" });
     const context = await individualRevealWallet(req, userId);
     if (context) {
       const { data, error } = await supabaseAdmin.rpc("consume_bi_reveal_credit_v2" as any, {

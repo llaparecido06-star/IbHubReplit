@@ -4,6 +4,7 @@ import { Feather } from '@/components/ui/Icon';
 import { useColors } from '@/hooks/useColors';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { corporateText } from '@/i18n/corporateText';
 import { guestText } from '@/i18n/guestText';
 import type { WalletOptionsResponse, WalletOption } from '@/hooks/useCompanyWallet';
 
@@ -20,7 +21,7 @@ interface Props {
 export function CompanyWalletSelector({ options, selectedWalletId, onSelect, disabled, error, isBlocked, onRetry }: Props) {
   const colors = useColors();
   const { t, i18n } = useTranslation();
-  const walletLabel = (w: WalletOption) => w.kind === 'individual_guest' ? guestText(i18n.language, 'wallet_shared') : w.company_name;
+  const walletLabel = (w: WalletOption) => w.kind === 'individual_guest' ? guestText(i18n.language, 'wallet_shared') : w.kind === 'corporate' ? `${corporateText(i18n.language, 'wallet')}: ${w.company_name}` : w.company_name;
   const [modalVisible, setModalVisible] = useState(false);
   const insets = useSafeAreaInsets();
 
@@ -119,7 +120,7 @@ export function CompanyWalletSelector({ options, selectedWalletId, onSelect, dis
                   onPress={() => { void onSelect(wallet.company_id); setModalVisible(false); }}
                 >
                   <View style={[styles.iconBox, { backgroundColor: colors.secondary }]}>
-                    <Feather name={wallet.kind === 'individual_guest' ? 'users' : 'briefcase'} size={18} color={colors.foreground} />
+                    <Feather name={wallet.kind === 'individual_guest' || wallet.kind === 'corporate' ? 'users' : 'briefcase'} size={18} color={colors.foreground} />
                   </View>
                   <View style={styles.optionContent}>
                     <Text style={[styles.optionTitle, { color: colors.foreground }]} numberOfLines={1}>{walletLabel(wallet)}</Text>

@@ -33,8 +33,18 @@ Contatos e condições comerciais também não devem ficar indefinidamente no di
 
 **Convites Corporativos:** pendência já reserva capacidade, mesmo se o prazo do
 convite vencer; o CRM deve cancelar ou reenviar explicitamente antes de reutilizar
-a vaga. O aceite confirma a reserva, não ativa direitos, contrato nem créditos.
+a vaga. Em rascunho, o aceite confirma a reserva, sem ativar direitos ou contrato.
+Depois da ativação manual, o aceite dá acesso à própria licença e à cota já
+reservada; não gera um novo ciclo nem duplica créditos.
 **Why:** Evita prometer a mesma licença a duas pessoas e mantém a ativação sob
 controle interno, conforme a liberação manual definida pelo usuário.
 **How to apply:** Não rotular convite pendente como usuário ativo; separar esses
-estados no CRM, nos avisos e na futura implementação de ativação.
+estados no CRM, nos avisos e em todo o ciclo de liberação.
+
+**Ciclo Corporativo:** cotas mensais seguem o início da vigência, independentemente
+do faturamento anual. Preserve o dia original após meses curtos, limite o ciclo ao
+fim do contrato e nunca acumule cotas de meses em que a carteira não foi consultada.
+**Why:** O preço é personalizado, mas a quantidade de créditos por plano continua
+sendo a cota mensal; consultas tardias e novos beneficiários não podem gerar extras.
+**How to apply:** Sincronizar ciclos sob o mesmo lock de autorização/débito,
+incluindo licenças vagas, sem alterar carteiras ou extras pessoais.

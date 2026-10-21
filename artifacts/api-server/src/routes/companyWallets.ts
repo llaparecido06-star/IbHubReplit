@@ -2,6 +2,7 @@ import { Router, type Request, type Response } from "express";
 import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import { resolveUserIdOptional } from "../lib/planCheck.js";
 import { getIndividualGuestStatus, refreshGuestWalletIfPresent } from "../lib/individualGuest.js";
+import { readCorporateAccess, selectedCorporateAccess } from "../lib/corporateAccess.js";
 
 const router = Router();
 const db = createClient(process.env.EXPO_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
@@ -19,6 +20,7 @@ export class CompanyWalletUnavailableError extends Error {
 export async function resolveCompanyWalletOwner(req: Request, actorId: string): Promise<string> {
   const companyId = req.header("X-Company-Wallet-Id")?.trim();
   if (!companyId) return actorId;
+  if (await selectedCorporateAccess(req, actorId)) return actorId;
   await refreshGuestWalletIfPresent(actorId, companyId);
   const { data, error } = await db.rpc("resolve_company_ai_wallet" as any, {
     p_actor_id: actorId,
@@ -37,6 +39,12 @@ router.get("/company-wallets/options", async (req: Request, res: Response) => {
   const { data: wallets, error } = await db.rpc("list_company_ai_wallets" as any, { p_actor_id: userId });
   if (error) { res.status(500).json({ error: `Unable to load company wallets: ${error.message}` }); return; }
   const guestStatus = await getIndividualGuestStatus(userId);
+  const corporate = await readCorporateAccess(userId);
+  const corporateWallets = corporate ? [{
+    company_id: corporate.contract_id, company_name: corporate.company_name, owner_id: userId,
+    credits_remaining: corporate.ai.credits_remaining, credits_total: corporate.ai.credits_total,
+    enabled: true, is_owner: false, can_spend: true, kind: "corporate",
+  }] : [];
   let guestWallets: unknown[] = [];
   if (guestStatus.shared) {
     const { data: owner, error: ownerError } = await db.rpc("resolve_individual_guest_wallet" as any, {
@@ -54,7 +62,7 @@ router.get("/company-wallets/options", async (req: Request, res: Response) => {
       company_id: w.company_id, company_name: w.company_name, owner_id: w.owner_id,
       credits_remaining: Number(w.credits_remaining ?? 0), credits_total: Number(w.credits_total ?? 0),
       enabled: Boolean(w.enabled), is_owner: Boolean(w.is_owner), can_spend: Boolean(w.can_spend),
-    })), ...guestWallets],
+    })), ...guestWallets, ...corporateWallets],
     personal: { credits_remaining: Number(personal?.credits_remaining ?? 0), credits_total: Number(personal?.credits_total ?? 0) },
   });
 });

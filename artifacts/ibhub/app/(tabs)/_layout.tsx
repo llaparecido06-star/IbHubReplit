@@ -11,12 +11,14 @@ import { useUnread } from "@/context/UnreadContext";
 import { useMarketFeedBadge } from "@/context/MarketFeedBadgeContext";
 import { useTranslation } from "react-i18next";
 import LoginScreen from "../(auth)/login";
+import { useCorporateAccessSync } from "@/hooks/useCorporateAccess";
 import { useGuestStatusSync } from "@/hooks/useIndividualGuest";
 import { useCompanyWallet } from "@/hooks/useCompanyWallet";
 
 // Null-rendering shell sync: guest status + saved wallet selection, scoped to the session user.
 function GuestShellSync() {
   useGuestStatusSync();
+  useCorporateAccessSync();
   useCompanyWallet();
   return null;
 }

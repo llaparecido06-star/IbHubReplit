@@ -5,7 +5,7 @@ import { canManageCorporateContracts, canReadCorporateContracts } from "@/servic
 import { useAdminAccess } from "@/context/AdminAccessContext";
 import {
   CorporateApiError, corporateRequestId, createCorporateContract, fetchCorporateContract,
-  fetchCorporateContracts, fetchCorporateCatalog, reviseCorporateContract, type CorporateCatalog,
+  fetchCorporateContracts, fetchCorporateCatalog, activateCorporateContract, reviseCorporateContract, type CorporateCatalog,
   type CorporateDetail, type CorporateSummary, type CorporateTerms,
 } from "@/services/corporateContracts";
 import { CorporateContractForm } from "@/components/admin/corporate/CorporateContractForm";
@@ -79,7 +79,7 @@ function Inner({ uid, canWrite }: { uid: string; canWrite: boolean }) {
       return true;
     } catch (e) {
       if (seq !== listSeq.current || isAbort(e) && ctl.signal.aborted) return false;
-      setListError(e instanceof CorporateApiError && e.status === 403 ? "Sem permissão para listar contratos." : "Não foi possível carregar a lista de rascunhos.");
+      setListError(e instanceof CorporateApiError && e.status === 403 ? "Sem permissão para listar contratos." : "Não foi possível carregar a lista de contratos.");
       return false;
     } finally { if (seq === listSeq.current) setListLoading(false); }
   }, []);
@@ -161,14 +161,16 @@ function Inner({ uid, canWrite }: { uid: string; canWrite: boolean }) {
     sendingRef.current = true;
     setSending(true); setSendError(null); setConflict(false); setRefreshError(null); setRefused(false);
     try {
-      const res = att.kind === "create"
+      const res = att.kind === "activate"
+        ? await activateCorporateContract(att.contractId as string, att.expectedVersion as number, att.key)
+        : att.kind === "create"
         ? await createCorporateContract(att.terms, att.key)
         : await reviseCorporateContract(att.contractId as string, att.expectedVersion as number, att.terms, att.key);
       clearPending(uid); pendingRef.current = null; setPending(null);
       setMode("view"); setDirty(false);
       setSelectedId(res.id); selRef.current = res.id;
       setDetail(d => (d && d.contract.id === res.id ? d : null)); setDetailError(null);
-      setNotice(`Rascunho salvo (versão ${res.version})${res.replayed ? ", resultado da solicitação anterior recuperado" : ""}. Sem cobrança e sem liberação.`);
+      setNotice(res.state === "active" ? `Contrato ativado (versão ${res.version})${res.replayed ? ", resultado recuperado" : ""}.` : `Rascunho salvo (versão ${res.version})${res.replayed ? ", resultado da solicitação anterior recuperado" : ""}. Sem cobrança e sem liberação.`);
       const [a, b] = await Promise.all([loadList(), loadDetail(res.id)]);
       if (!b) setDetail(null);
       if (!a || !b) setRefreshError("A alteração foi salva, mas a atualização da tela falhou. Use Atualizar ou Tentar novamente para recarregar.");
@@ -208,6 +210,12 @@ function Inner({ uid, canWrite }: { uid: string; canWrite: boolean }) {
     void run(att, false);
   };
 
+  const activate = () => {
+    if (!detail || pendingRef.current || sendingRef.current) return;
+    const att: PendingAttempt = { kind: "activate", contractId: detail.contract.id, expectedVersion: detail.contract.current_version, terms: detail.revision.terms, key: corporateRequestId(), at: new Date().toISOString() };
+    if (!savePending(uid, att)) { setSendError("Armazenamento da sessão indisponível. Nada foi enviado."); return; }
+    void run(att, false);
+  };
   const discardPending = () => {
     if (!window.confirm("Descartar a solicitação congelada? Faça isso somente após verificar que ela não foi gravada.")) return;
     clearPending(uid); pendingRef.current = null; setPending(null); setRefused(false); setSendError(null);
@@ -223,7 +231,7 @@ function Inner({ uid, canWrite }: { uid: string; canWrite: boolean }) {
       <header style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginBottom: 16 }}>
         <div>
           <h1 style={{ fontSize: 22, fontWeight: 900, color: NAVY, margin: "0 0 4px" }}>Contratos Corporativos</h1>
-          <p style={{ fontSize: 13, color: MUTED, margin: 0, maxWidth: 640 }}>Rascunhos de contrato: sem cobrança, sem liberação de benefícios e sem créditos gerados. Empresas legadas não são alteradas.</p>
+          <p style={{ fontSize: 13, color: MUTED, margin: 0, maxWidth: 640 }}>Contratos corporativos em rascunho ou ativos. Rascunhos não liberam benefícios nem créditos. Empresas legadas não são alteradas.</p>
         </div>
         {canWrite
           ? <button type="button" className="cc-btn" style={btn("primary")} onClick={startCreate} disabled={locked}>Novo rascunho</button>
@@ -235,7 +243,7 @@ function Inner({ uid, canWrite }: { uid: string; canWrite: boolean }) {
           <section style={{ ...card, borderColor: "#e8d08a", background: "#fffdf5" }} aria-label="Solicitação pendente">
             <h2 style={{ fontSize: 15, margin: "0 0 4px", color: "#7a5b0b" }}>Solicitação com resultado incerto</h2>
             <p style={{ fontSize: 13, margin: "0 0 10px" }}>
-              {pending.kind === "create" ? "Criação de rascunho" : `Revisão do contrato ${pending.contractId} (base v${pending.expectedVersion})`} enviada em {fmtDateTime(pending.at)}.
+              {pending.kind === "create" ? "Criação de rascunho" : pending.kind === "activate" ? `Ativação do contrato ${pending.contractId} (base v${pending.expectedVersion})` : `Revisão do contrato ${pending.contractId} (base v${pending.expectedVersion})`} enviada em {fmtDateTime(pending.at)}.
               Conteúdo e chave de idempotência estão congelados; novas edições ficam bloqueadas até concluir.
             </p>
             <TermsSummary terms={pending.terms} />
@@ -271,7 +279,7 @@ function Inner({ uid, canWrite }: { uid: string; canWrite: boolean }) {
                     }}>
                       <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
                         <span style={{ fontWeight: 800, fontSize: 14, color: NAVY, overflowWrap: "anywhere" }}>{c.company_name}</span>
-                        <Chip color={GOLD}>v{c.current_version}</Chip>
+                        <span style={{ display: "flex", gap: 4 }}><Chip>{c.state === "active" ? "Ativo" : "Rascunho"}</Chip><Chip color={GOLD}>v{c.current_version}</Chip></span>
                       </div>
                       <div style={{ fontSize: 12, color: MUTED, marginTop: 3 }}>{c.plan_name || planLabel(c.plan_id)} · {c.seat_count} licenças</div>
                       <div style={{ fontSize: 12, marginTop: 2, color: NAVY }}>{fmtCents(c.total_cents)} / {intervalLabel(c.billing_interval)}</div>
@@ -306,7 +314,7 @@ function Inner({ uid, canWrite }: { uid: string; canWrite: boolean }) {
             <ContractDetailPanel detail={detail} canWrite={canWrite} locked={locked} saveBlocked={saveBlocked} refreshing={detailLoading}
               onInviteBusy={setInvBusy}
               onBeneficiariesChanged={async () => { const r = await Promise.all([loadDetail(detail.contract.id), loadList()]); return r.every(Boolean); }}
-              onRevise={startEdit} onRefresh={() => { void loadDetail(detail.contract.id); void loadList(); }} />
+              onRevise={startEdit} onActivate={activate} canActivate={canWrite} onRefresh={() => { void loadDetail(detail.contract.id); void loadList(); }} />
           ) : (
             <div style={{ ...card, textAlign: "center", color: MUTED, padding: 40, fontSize: 13 }}>
               <div style={{ fontWeight: 800, color: NAVY, marginBottom: 4 }}>Selecione um rascunho</div>

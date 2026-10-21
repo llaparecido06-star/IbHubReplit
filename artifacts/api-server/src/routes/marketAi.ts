@@ -68,6 +68,7 @@ import { BRASIL_IMPORTS_MONTHS, formatRecentLabelResult, parseRecentLabelQuestio
 import { enforceRequestedCommercialDimension, requestedAnswerLimitation, requestedCommercialDimension } from "../lib/marketAiRequestedAnswer.js";
 import { getMarketAiAccessStatus } from "../lib/marketAiAccess.js";
 import { CompanyWalletUnavailableError, resolveCompanyWalletOwner } from "./companyWallets.js";
+import { selectedCorporateAccess } from "../lib/corporateAccess.js";
 import {
   applyGlobalRegionalCountryScope,
   attachExplicitBrasilImportsContinentFilter,
@@ -9645,6 +9646,10 @@ router.get("/market-ai/credits", async (req: Request, res: Response): Promise<vo
     // Idempotent self-heal: if a subscription webhook previously updated the
     // plan but one credit pool failed, opening the IA restores the plan quota.
     const walletOwner = await resolveCompanyWalletOwner(req, userId);
+    const corporate = await selectedCorporateAccess(req, userId);
+    if (corporate) {
+      res.json({ ...corporate.ai, one_time_credits: 0, has_one_time_cols: true, wallet_kind: "corporate" }); return;
+    }
     const credits = await applyPlanChangeToAllCredits(walletOwner);
     res.json({
       credits_remaining: credits.ia_remaining,
@@ -9968,7 +9973,9 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     // O bloqueio de consultas pagas continua acontecendo somente abaixo, para
     // que esclarecimentos gratuitos mantenham o comportamento atual.
     const [credits, history, userLang] = await Promise.all([
-      getOrCreateIaCredits(walletOwnerId),
+      selectedCorporateAccess(req, userId).then(async c => c ? {
+        ...c.ai, one_time_credits: 0, has_one_time_cols: true,
+      } : getOrCreateIaCredits(walletOwnerId)),
       session_id ? loadHistory(session_id, userId) : Promise.resolve([]),
       // Priority: 1) explicit lang from client  2) profile lang from DB.
       resolveUserLang(

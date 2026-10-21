@@ -24,6 +24,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { getEntitlementStatus } from "@/utils/entitlement";
 import { supabase } from "@/lib/supabase";
 import { ci } from "@/lib/corporateInvitationsText";
+import { CorporateAccessPanel } from "@/components/CorporateAccessPanel";
 import { GuestBenefitPanel } from "@/components/GuestBenefitPanel";
 import { usePlans, formatPlanPrice } from "@/hooks/usePlans";
 
@@ -710,6 +711,7 @@ export default function MinhaContaPage() {
             </div>
 
             {/* Account-level slot (mobile); self-hides without a guest benefit. */}
+            <CorporateAccessPanel />
             <GuestBenefitPanel />
 
             {/* Sections */}
@@ -827,7 +829,8 @@ export default function MinhaContaPage() {
         <h1 style={{ fontSize: 22, fontWeight: 900, color: NAVY, marginBottom: 20 }}>{t("account_settings_title")}</h1>
 
         {/* Always reachable account-level slot (desktop); self-hides without a guest benefit. */}
-        <GuestBenefitPanel />
+        <CorporateAccessPanel />
+            <GuestBenefitPanel />
 
         {/* Section tabs */}
         <div style={{ display: "flex", gap: 4, marginBottom: 20, overflowX: "auto", paddingBottom: 2 }}>

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { CorporateDetail } from "@/services/corporateContracts";
 import { calcTotals, fmtBps, fmtCents, fmtDateTime, intervalLabel, planLabel } from "./helpers";
 import { Chip, GOLD, MUTED, NAVY, BORDER, btn, card } from "./ui";
@@ -6,17 +7,20 @@ import { BeneficiaryPanel } from "./BeneficiaryPanel";
 
 const KIND: Record<string, string> = { ai: "Busca IA", reveal: "Revelações" };
 const ACTION: Record<string, string> = {
-  create: "Rascunho criado", revise: "Condições revisadas", assign: "Licença reservada", release: "Reserva liberada",
+  create: "Rascunho criado", revise: "Condições revisadas", activate: "Contrato ativado", assign: "Licença reservada", release: "Reserva liberada",
   corporate_invite: "Convite solicitado", corporate_resend: "Reenvio solicitado",
   corporate_cancel: "Convite cancelado", corporate_accept: "Beneficiário confirmou a reserva",
 };
 const h3 = { fontSize: 12, fontWeight: 800, letterSpacing: 0.6, textTransform: "uppercase" as const, color: MUTED, margin: "0 0 8px" };
 
-export function ContractDetailPanel({ detail, canWrite, locked, onRevise, onRefresh, refreshing, saveBlocked, onBeneficiariesChanged, onInviteBusy }: {
+export function ContractDetailPanel({ detail, canWrite, locked, onRevise, onRefresh, refreshing, saveBlocked, onBeneficiariesChanged, onInviteBusy, onActivate, canActivate }: {
+  onActivate: () => void; canActivate: boolean;
   detail: CorporateDetail; canWrite: boolean; locked: boolean; saveBlocked: boolean;
   onBeneficiariesChanged: () => Promise<boolean | void> | boolean | void; onInviteBusy: (b: boolean) => void; onRevise: () => void; onRefresh: () => void; refreshing: boolean;
 }) {
+  const [review, setReview] = useState(false);
   const { contract, revision: rev, wallets, history } = detail;
+  const active = contract.state === "active";
   const t = rev.terms, snap = rev.plan_snapshot;
   const calc = calcTotals(t.seat_count, t.unit_price_cents, t.discount_bps);
   const kinds = (["ai", "reveal"] as const).map(k => {
@@ -30,14 +34,22 @@ export function ContractDetailPanel({ detail, canWrite, locked, onRevise, onRefr
           <div style={{ minWidth: 0 }}>
             <h2 style={{ fontSize: 18, margin: 0, color: NAVY, overflowWrap: "anywhere" }}>{t.company_name}</h2>
             <div style={{ display: "flex", gap: 6, marginTop: 6, flexWrap: "wrap" }}>
-              <Chip color={GOLD}>Rascunho</Chip><Chip>Sem cobrança</Chip><Chip>Sem liberação</Chip><Chip color={NAVY}>v{contract.current_version}</Chip>
+              {active ? <Chip color={GOLD}>Ativo</Chip> : <><Chip color={GOLD}>Rascunho</Chip><Chip>Sem cobrança</Chip><Chip>Sem liberação</Chip></>}<Chip color={NAVY}>v{contract.current_version}</Chip>
             </div>
           </div>
           <div style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
             <button type="button" className="cc-btn" style={btn()} onClick={onRefresh} disabled={refreshing}>{refreshing ? "Atualizando..." : "Atualizar"}</button>
-            {canWrite && <button type="button" className="cc-btn" style={btn("primary")} onClick={onRevise} disabled={locked} title={locked ? "Há uma solicitação pendente" : undefined}>Revisar condições</button>}
+            {canWrite && !active && <button type="button" className="cc-btn" style={btn("primary")} onClick={onRevise} disabled={locked} title={locked ? "Há uma solicitação pendente" : undefined}>Revisar condições</button>}
           </div>
         </div>
+        {canActivate && !active && (review ? (
+          <div role="alertdialog" style={{ margin: "12px 0", padding: 12, border: `1px solid ${GOLD}`, borderRadius: 10 }}>
+            <strong>Revisar e confirmar ativação</strong>
+            <p style={{ fontSize: 13, margin: "6px 0" }}>{t.company_name} · {planLabel(t.plan_id)} · {t.seat_count} licenças · versão {contract.current_version} · vigência {fmtDateTime(t.starts_at)} a {fmtDateTime(t.ends_at)}. A ativação libera benefícios e carteiras de crédito por licença e não pode ser desfeita aqui.</p>
+            <button type="button" className="cc-btn" style={btn("primary")} disabled={locked} onClick={() => { setReview(false); onActivate(); }}>Confirmar ativação</button>
+            <button type="button" className="cc-btn" style={{ ...btn(), marginLeft: 8 }} onClick={() => setReview(false)}>Cancelar</button>
+          </div>
+        ) : <button type="button" className="cc-btn" style={{ ...btn("primary"), margin: "10px 0" }} disabled={locked} onClick={() => setReview(true)}>Ativar contrato</button>)}
         <div style={{ margin: "14px 0", fontSize: 12, color: MUTED }}>
           ID {contract.id} · criado {fmtDateTime(contract.created_at)} por {contract.created_by} · atualizado {fmtDateTime(contract.updated_at)}
         </div>
@@ -58,16 +70,16 @@ export function ContractDetailPanel({ detail, canWrite, locked, onRevise, onRefr
         </div>
         <div style={{ overflowX: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-            <thead><tr style={{ textAlign: "left", color: MUTED, fontSize: 11 }}><th style={{ padding: 6 }}>Carteira</th><th>Carteiras</th><th>Cota ref.</th><th>Saldo total</th><th>Ciclos ativos</th></tr></thead>
+            <thead><tr style={{ textAlign: "left", color: MUTED, fontSize: 11 }}><th style={{ padding: 6 }}>Carteira</th><th>Carteiras</th><th>Cota ref.</th><th>Saldo total</th><th>Ciclos ativos</th><th>Ciclo até</th></tr></thead>
             <tbody>{kinds.map(x => (
-              <tr key={x.k} style={{ borderTop: `1px solid ${BORDER}` }}><td style={{ padding: 6, fontWeight: 700 }}>{KIND[x.k]}</td><td>{x.n}</td><td>{x.quota}</td><td>{x.remaining}</td><td>{x.cycles}</td></tr>
+              <tr key={x.k} style={{ borderTop: `1px solid ${BORDER}` }}><td style={{ padding: 6, fontWeight: 700 }}>{KIND[x.k]}</td><td>{x.n}</td><td>{x.quota}</td><td>{x.remaining}</td><td>{x.cycles}</td><td>{fmtDateTime(wallets.filter(w => w.credit_kind === x.k).map(w => w.expires_at).filter(Boolean).sort()[0] ?? null)}</td></tr>
             ))}</tbody>
           </table>
         </div>
-        <p style={{ fontSize: 12, color: MUTED, margin: "10px 0 0" }}>Cota não é saldo. Carteiras de rascunho têm saldo zero e não foram ativadas. O snapshot salvo é a referência oficial.</p>
+        <p style={{ fontSize: 12, color: MUTED, margin: "10px 0 0" }}>{active ? "Saldos reais restantes por licença; ciclo mensal conforme datas das carteiras." : "Cota não é saldo. Carteiras de rascunho têm saldo zero e não foram ativadas."} O snapshot salvo é a referência oficial.</p>
       </section>
 
-      <BeneficiaryPanel key={contract.id} contractId={contract.id} contractVersion={contract.current_version} canWrite={canWrite}
+      <BeneficiaryPanel key={contract.id} contractState={contract.state} contractId={contract.id} contractVersion={contract.current_version} canWrite={canWrite}
         blocked={saveBlocked} onChanged={onBeneficiariesChanged} onBusy={onInviteBusy} />
 
       <section style={card} aria-label="Histórico">

@@ -5,8 +5,10 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CorporateReceivedInvitationContractState } from "./corporateReceivedInvitationContractState";
 
 export interface CorporateReceivedInvitation {
+  contract_state?: CorporateReceivedInvitationContractState;
   id: string;
   /** @minimum 1 */
   version: number;
