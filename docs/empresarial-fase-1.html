@@ -28,6 +28,8 @@ li{margin:6px 0}code{background:#edf1f5;padding:2px 4px;border-radius:3px}
 <ul>
 <li>Empresas já contratadas permanecem no formato atual. Não haverá migração automática.</li>
 <li>O plano individual mais caro terá um acesso adicional para uma pessoa escolhida pelo titular, com os mesmos acessos do plano e carteira compartilhada, sem multiplicar créditos.</li>
+<li>O benefício de convidado será exclusivo de novas contratações individuais Enterprise na nova modalidade. Assinantes individuais atuais não recebem o benefício automaticamente, nem por simples renovação.</li>
+<li>Cortesias Enterprise só incluem convidado mediante autorização explícita no CRM; conceder a cortesia do plano não autoriza esse benefício por si só.</li>
 <li>Os demais planos individuais continuam com apenas um acesso.</li>
 <li>Novos contratos empresariais serão organizados internamente e personalizados por quantidade de acessos Basic ou Exclusive.</li>
 <li>Cada acesso empresarial terá créditos individuais pagos pela empresa, sem carteira compartilhada como padrão.</li>
@@ -59,7 +61,8 @@ li{margin:6px 0}code{background:#edf1f5;padding:2px 4px;border-radius:3px}
 <thead><tr><th>Modalidade</th><th>Pessoas</th><th>Benefícios</th><th>Créditos de IA</th></tr></thead>
 <tbody>
 <tr><td>Individual Basic, Professional ou Exclusive</td><td>1 titular</td><td>Plano contratado</td><td>Cota individual</td></tr>
-<tr><td>Individual Enterprise elegível</td><td>1 titular + 1 convidado</td><td>Mesmos benefícios-base do plano, sem poderes pessoais ou administrativos do titular</td><td>Uma carteira de 150 por ciclo entre ambos, sem duplicação, se mantido o catálogo atual</td></tr>
+<tr><td>Nova contratação individual Enterprise elegível, ou cortesia com autorização explícita de convidado</td><td>1 titular + 1 convidado</td><td>Mesmos benefícios-base do plano, sem poderes pessoais ou administrativos do titular</td><td>Uma carteira de 150 por ciclo entre ambos, sem duplicação, se mantido o catálogo atual</td></tr>
+<tr><td>Enterprise individual já contratado</td><td>Condições existentes</td><td>Sem inclusão automática do novo benefício de convidado</td><td>Sem recálculo ou alteração</td></tr>
 <tr><td>Empresarial novo — Basic</td><td>X licenças nominais</td><td>Basic por licença, conforme oferta aceita</td><td>10 por licença por ciclo, se mantido o catálogo atual</td></tr>
 <tr><td>Empresarial novo — Exclusive</td><td>X licenças nominais</td><td>Exclusive por licença, conforme oferta aceita</td><td>75 por licença por ciclo, se mantido o catálogo atual</td></tr>
 <tr><td>Empresarial legado</td><td>Como contratado</td><td>Condições existentes</td><td>Sem recálculo ou alteração</td></tr>
@@ -71,6 +74,7 @@ li{margin:6px 0}code{background:#edf1f5;padding:2px 4px;border-radius:3px}
 <ul>
 <li><strong>Identidade:</strong> cada pessoa utiliza cadastro, senha e histórico próprios. A licença não é um login compartilhado nem uma sessão simultânea.</li>
 <li><strong>Convidado:</strong> no máximo um ativo por titular elegível; sem cadeia de novos convites; vínculo aceito pelo próprio convidado e revogável pelo titular.</li>
+<li><strong>Elegibilidade definida:</strong> registrar explicitamente a nova modalidade no vínculo de contratação. Não inferir o benefício somente pelo plano Enterprise, atualização do perfil, renovação, restauração ou recebimento de webhook. Uma autorização de convidado para cortesia deve ter origem administrativa explícita.</li>
 <li><strong>Privacidade:</strong> carteira compartilhada não dá acesso a perguntas, conversas ou arquivos privados da outra pessoa.</li>
 <li><strong>Poderes:</strong> benefícios do plano não transferem propriedade de páginas, gestão financeira, papéis administrativos ou liberações particulares do CRM.</li>
 <li><strong>Vigência:</strong> o benefício derivado acompanha o período autorizado da assinatura ou contrato que o sustenta. Regras de tolerância por inadimplência ainda dependem da oferta e do provedor.</li>
@@ -98,8 +102,8 @@ li{margin:6px 0}code{background:#edf1f5;padding:2px 4px;border-radius:3px}
 <div class="table"><table>
 <thead><tr><th>Decisão</th><th>Recomendação / situação</th><th>Bloqueia</th></tr></thead>
 <tbody>
-<tr><td>Enterprise individual já contratado receberá convidado?</td><td>Recomenda-se incluir assinantes individuais pagos atuais e futuros; excluir contratos empresariais legados. Requer aprovação.</td><td>Elegibilidade</td></tr>
-<tr><td>Cortesias Enterprise recebem convidado?</td><td>Recomenda-se apenas por autorização explícita no CRM, não automaticamente.</td><td>Elegibilidade</td></tr>
+<tr><td>Enterprise individual já contratado receberá convidado?</td><td>DECIDIDO: não automaticamente. Benefício reservado a novas contratações individuais na nova modalidade.</td><td>Resolvido</td></tr>
+<tr><td>Cortesias Enterprise recebem convidado?</td><td>DECIDIDO: somente por autorização explícita no CRM, não automaticamente.</td><td>Resolvido</td></tr>
 <tr><td>Revelação de dados do convidado</td><td>Preservar regras pessoais atuais; não compartilhar a carteira de revelação ou conceder outra cota sem decisão específica.</td><td>Detalhamento do convidado</td></tr>
 <tr><td>Troca de beneficiário</td><td>Sem reposição da cota do ciclo; frequência e eventuais restrições comerciais a definir.</td><td>Política de substituição</td></tr>
 <tr><td>Preço, mínimo, desconto e vigência empresarial</td><td>Condições personalizadas registradas na proposta; nenhum novo valor definido.</td><td>Venda e cobrança</td></tr>
@@ -114,6 +118,7 @@ li{margin:6px 0}code{background:#edf1f5;padding:2px 4px;border-radius:3px}
 <li>Planos e IDs canônicos não são confundidos com modalidade de contrato.</li>
 <li>Empresas antigas não sofrem alteração automática e casos não classificados não são migrados por aproximação.</li>
 <li>Um titular Enterprise elegível tem no máximo um convidado e uma única cota compartilhada de IA.</li>
+<li>Assinantes individuais anteriores não recebem o benefício por renovação, restauração ou sincronização. Cortesia sem autorização explícita de convidado não habilita convites.</li>
 <li>Seis licenças Exclusive ativas geram seis benefícios individuais, não convidados extras nem uma carteira agregada.</li>
 <li>Remoção e substituição preservam consumo, direitos pessoais e extras, sem copiar histórico privado.</li>
 <li>Pagamento e eventos repetidos não multiplicam acesso ou créditos; verificação ocorre no servidor.</li>
