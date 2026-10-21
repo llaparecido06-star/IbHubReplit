@@ -78,3 +78,17 @@ não renovam saldos existentes. Separar a data comercial da troca de plano e
 preservar o início original como âncora dos ciclos. Cancelar programação não
 desfaz etapas já aplicadas. Condições são registradas internamente, sem presumir
 cobrança automática ou alterar assinaturas pessoais/provedores.
+
+**Suspensão, retomada e encerramento Corporativo:** suspensão bloqueia os
+benefícios corporativos sem apagar os saldos nem acumular cotas de ciclos
+suspensos. Retomada dentro do mesmo ciclo libera somente o saldo restante, sem
+recarga duplicada. Encerramento finaliza os benefícios, cancela convites pendentes
+e impede novas cotas. Planos, saldos e extras individuais permanecem separados
+e intocados. As operações exigem prévia, confirmação explícita, histórico e
+avisos por e-mail e push aos envolvidos.
+**Why:** O usuário confirmou estas regras para a fase de ciclo de vida do
+Corporativo; suspensão temporária não pode se tornar exclusão de saldo nem
+produzir acúmulo retroativo.
+**How to apply:** Aplicar somente ao novo modelo Corporativo, preservando empresas
+legadas. Não presumir ainda a cota de retomada em outro ciclo nem as opções de
+data do encerramento: essas decisões não foram confirmadas.
