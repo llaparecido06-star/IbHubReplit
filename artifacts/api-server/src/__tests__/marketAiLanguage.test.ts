@@ -1366,10 +1366,10 @@ describe("Mode 2 — buildSystemPromptRetail (Brasil Retail)", () => {
     expect(shouldScanRetailProductRows({})).toBe(false);
   });
 
-  it("defaults product rankings to value and uses volume only when explicitly requested", () => {
+  it("defaults SKU detail to volume, other products to value, and honors explicit metrics", () => {
     const detailArgs: Record<string, unknown> = { descricao: "Vinho Exemplo", order_by: "preco_desc" };
     enforceRetailSkuVolumeOrder(detailArgs, "Detalhe este SKU: Vinho Exemplo");
-    expect(detailArgs.order_by).toBe("value_desc");
+    expect(detailArgs.order_by).toBe("volume_desc");
 
     const expensiveFirstArgs: Record<string, unknown> = { descricao: "Vinho Exemplo" };
     enforceRetailSkuVolumeOrder(expensiveFirstArgs, "Mostre os mais caros do Vinho Exemplo");

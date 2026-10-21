@@ -53,3 +53,19 @@ de preço e volume; cortar dígitos ou equiparar nomes silenciosamente é insegu
 ainda não resolvida. Validar normalização por fonte e unidade comercial antes de
 afrouxar recusas; não promover GTIN-14 a EAN de garrafa nem tratar dígito verificador
 como certificação GS1. A compatibilidade atual não substitui proveniência temporal.
+
+## Apresentação e padrão de pedidos de SKU
+
+Pedidos de SKU/SKUs devem trazer a descrição completa cadastrada e o EAN,
+ordenados do maior para o menor volume vendido.
+
+**Why:** Em 21/10/2026 o usuário pediu explicitamente esse padrão; ordenar por
+faturamento não atende à apresentação de inventário que ele espera.
+
+**How to apply:** Tornar o padrão determinístico também em revisões de contexto,
+preservando filtros. Métrica de preço ou faturamento pedida explicitamente
+continua prevalecendo; produtos/rótulos genéricos mantêm seu padrão anterior.
+A ordenação Retail existente usa vendas em garrafas, sem exibir absolutos.
+Antecipar o aviso se uma fonte não puder contribuir; nunca chamar uma lista
+parcial ou truncada de “todos os SKUs”. Não relaxar qualidade ou corrigir nomes
+para aumentar artificialmente a cobertura.

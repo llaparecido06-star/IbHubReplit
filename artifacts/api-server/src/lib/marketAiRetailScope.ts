@@ -1,6 +1,10 @@
 type Args = Record<string, any>;
 const norm = (value: unknown) => String(value ?? "").normalize("NFD")
   .replace(/[\u0300-\u036f]/g, "").toUpperCase().trim();
+/** SKU inventory requests use volume unless the user explicitly chooses another metric. */
+export function retailHasSkuIntent(question: string): boolean {
+  return /\bSKUS?\b/.test(norm(question));
+}
 export const RETAIL_SCOPE_COLUMNS = '"CATEGORIA","DESCRICAO COMPLETA","MARCA","FABRICANTE","TIPO","PAIS DE ORIGEM","SEG PRECO RETAIL","TAM. EMBALAGEM","PRECO RETAIL","GARRAFAS","FINO / MESA","NAC / IMP"';
 
 /** Empty searches can refine scope without becoming paid turns. */

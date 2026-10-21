@@ -169,6 +169,95 @@ beforeEach(() => {
   ];
 });
 
+describe("Retail SKU inventory contract", () => {
+  const inventory = () => [
+    row(1, "GARZON", 500, { GARRAFAS: "2", "FATURAMENTO TOTAL": "9000",
+      "DESCRICAO COMPLETA": "VINHO GARZON SINGLE VINEYARD TANNAT DESCRICAO COMPLETA 750ML" }),
+    row(2, "GARZON", 70, { GARRAFAS: "300", "FATURAMENTO TOTAL": "1000",
+      "DESCRICAO COMPLETA": "VINHO GARZON ESTATE TANNAT DE CORTE DESCRICAO COMPLETA 750ML" }),
+    row(3, "GARZON", 200, { FONTE: "VAREJO", GARRAFAS: "30", "FATURAMENTO TOTAL": "4000",
+      "DESCRICAO COMPLETA": "VINHO GARZON RESERVA MERLOT DESCRICAO COMPLETA 750ML" }),
+  ];
+  it.each(["Quais todos os skus de GARZON?", "Qual SKU da GARZON?", "Quais os SKUs da GARZON?"])(
+    "overrides an inferred brand aggregate and revenue sorting for %s", async question => {
+      state.rows = inventory();
+      const before = structuredClone(state.rows);
+      state.proposedTool = "get_retail_stats";
+      state.proposed = { group_by: "marca", marca: "GARZON", order_by: "value_desc" };
+      const response = await ask(question);
+      expect(response.status).toBe(200);
+      const answer = response.body.answer;
+      const expectedOrder = [state.rows[1], state.rows[2], state.rows[0]];
+      for (const record of expectedOrder) {
+        expect(answer).toContain(record["DESCRICAO COMPLETA"]);
+        expect(answer).toContain(`EAN ${record["CODIGO BARRA"]}`);
+      }
+      expect(answer.indexOf(expectedOrder[0]["DESCRICAO COMPLETA"])).toBeLessThan(answer.indexOf(expectedOrder[1]["DESCRICAO COMPLETA"]));
+      expect(answer.indexOf(expectedOrder[1]["DESCRICAO COMPLETA"])).toBeLessThan(answer.indexOf(expectedOrder[2]["DESCRICAO COMPLETA"]));
+      expect(answer).toContain("ordenados por volume");
+      expect(answer).not.toContain("maior faturamento");
+      expect(lastArgs()).toMatchObject({ tool: "search_retail_products", marca: "GARZON", order_by: "volume_desc" });
+      expect(lastArgs()).not.toHaveProperty("group_by");
+      expect(state.commits).toHaveLength(1);
+      expect(state.rows).toEqual(before);
+    });
+  it.each([
+    ["Quais os SKUs da GARZON por faturamento?", "value_desc", 0],
+    ["Quais os SKUs mais caros da GARZON?", "preco_desc", 0],
+    ["Quais os SKUs mais baratos da GARZON?", "preco_asc", 1],
+  ])("honors an explicit metric instead of the SKU default: %s", async (question, order, first) => {
+    state.rows = inventory(); state.proposedTool = "search_retail_products";
+    state.proposed = { marca: "GARZON", order_by: "volume_desc" };
+    const response = await ask(question);
+    expect(lastArgs().order_by).toBe(order);
+    expect(response.body.answer).toContain(`1. GARZON — ${state.rows[first]["DESCRICAO COMPLETA"]}`);
+  });
+  it("switches a prior revenue context to SKU volume without losing filters or rewriting the prior plan", async () => {
+    state.rows = inventory();
+    state.proposedTool = "search_retail_products";
+    state.proposed = { marca: "GARZON", preco_min: 50, preco_max: 600, categoria: "VINHO", tam_garrafa: 750 };
+    await ask("Quais produtos da GARZON?");
+    const previous = JSON.stringify(state.commits[0].p_execution_plan);
+    expect(lastArgs().order_by).toBe("value_desc");
+    state.proposedTool = "get_retail_stats";
+    state.proposed = { group_by: "marca", order_by: "value_desc" };
+    const response = await ask("E os SKUs?");
+    expect(lastArgs()).toMatchObject({ tool: "search_retail_products", order_by: "volume_desc",
+      marca: "GARZON", preco_min: 50, preco_max: 600, categoria: "VINHO", tam_garrafa: 750 });
+    expect(response.body.answer).toContain("ordenados por volume");
+    expect(JSON.stringify(state.commits[0].p_execution_plan)).toBe(previous);
+  });
+  it("puts the coverage warning before data when three nameless EANs block the other source", async () => {
+    state.proposedTool = "search_retail_products";
+    state.proposed = { marca: "GARZON" };
+    state.rows = inventory();
+    for (let index = 0; index < 3; index++) state.rows.push(row(10 + index, "GARZON", 100,
+      { "DESCRICAO COMPLETA": null }));
+    const before = structuredClone(state.rows);
+    const response = await ask("Quais todos os SKUs da GARZON?");
+    expect(response.body.answer).toMatch(/^\*\*Resultado parcial/);
+    expect(response.body.answer).toContain("Conjunto A: identificação inconclusiva");
+    expect(response.body.answer).toContain(state.rows[2]["DESCRICAO COMPLETA"]);
+    expect(response.body.answer).toContain(`EAN ${state.rows[2]["CODIGO BARRA"]}`);
+    expect(response.body.answer).not.toContain(state.rows[0]["DESCRICAO COMPLETA"]);
+    expect(response.body.answer).not.toContain(state.rows[1]["DESCRICAO COMPLETA"]);
+    expect(state.rows).toEqual(before);
+    // Data delivered still follows the existing billing policy; these are fixture credits only.
+    expect(state.commits).toHaveLength(1); expect(state.credits).toBe(19);
+  });
+  it("makes the display cap explicit instead of calling 50 results a complete inventory", async () => {
+    state.rows = Array.from({ length: 51 }, (_, index) => row(index + 1, "GARZON", 100,
+      { GARRAFAS: String(index + 1), "DESCRICAO COMPLETA": `GARZON SKU COMPLETO ${index + 1} 750ML` }));
+    state.proposedTool = "search_retail_products";
+    state.proposed = { marca: "GARZON", order_by: "value_desc", limit: 20 };
+    const response = await ask("Quais todos os SKUs da GARZON?");
+    expect(lastArgs()).toMatchObject({ order_by: "volume_desc", limit: 50 });
+    expect(response.body.answer).toContain("Exibindo 50 de 51 registros validados; a lista não é completa.");
+    expect(response.body.answer).toContain("1. GARZON — GARZON SKU COMPLETO 51 750ML");
+    expect(response.body.answer).not.toContain("GARZON SKU COMPLETO 1 750ML");
+  });
+});
+
 describe("Retail real HTTP route with isolated database/provider fixtures", () => {
   const productQuestion = "Quais os rótulos de vinhos nacionais mais vendidos?";
   it.each([null, "", "   ", "-"])("refuses a nameless product (%s) without a partial result, charge or historical rewrite", async description => {

@@ -31,6 +31,7 @@ describe("Retail independent source execution, single ranked presentation", () =
     expect(stalledSignal?.aborted).toBe(true);
     expect(result).toContain("R$ 100");
     expect(result).toContain("Conjunto A: indisponível por falha técnica");
+    expect(result.indexOf("Resultado parcial")).toBeLessThan(result.indexOf("Preço R$ 100"));
     expect(result).not.toMatch(/FALHA NA CONSULTA|Nenhum crédito|SCANTECH|VAREJO/);
     expect(attempts.map(attempt => attempt.status)).toEqual(["technical_failure", "data"]);
   });

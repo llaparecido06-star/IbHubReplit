@@ -22,7 +22,7 @@ import { createMarketAiEmbeddings } from "../lib/marketAiEmbeddings.js";
 import { parseMarketAiChunkMetadata } from "../lib/marketAiVisualExtraction.js";
 import { requireAdminPermission, resolveUserIdOptional as resolveUserId } from "../lib/planCheck.js";
 import { extractForeignCommercialActors } from "../lib/marketAiCommercialActorLanguages.js";
-import { applyRetailScopeConstraints, inheritRetailScope, matchesRetailScope, formatRetailScopeDetails, retailHasExplicitVolume, previousRetailScopePlan, RETAIL_SCOPE_COLUMNS } from "../lib/marketAiRetailScope.js";
+import { applyRetailScopeConstraints, inheritRetailScope, matchesRetailScope, formatRetailScopeDetails, retailHasExplicitVolume, retailHasSkuIntent, previousRetailScopePlan, RETAIL_SCOPE_COLUMNS } from "../lib/marketAiRetailScope.js";
 import { assertRetailEanQuality, inspectRetailEanQuality, retailEanKey, retailQualityFailure } from "../lib/marketAiRetailQuality.js";
 import { queryIndependentRetailSources, retailIdentityKey, type RetailSourceAttempt, type RetailSourceResult } from "../lib/marketAiRetailSources.js";
 import {
@@ -2291,7 +2291,7 @@ FILTROS E VALORES EXATOS:
 • tam_garrafa (ml): 355 | 375 | 500 | 720 | 750 | 1000 | 1500 | 3000 | 4500 | 5000 | 9000
   Espumantes: 187 | 269 | 750 | 807 | 9000
 • segmento (letra do segmento, ex: "C"): A(≤R$18,99) | B(R$19–24,99) | C(R$25–34,99) | D(R$35–49,99) | E(R$50–64,99) | F(R$65–74,99) | G(R$75–99,99) | H(R$100–149,99) | I(R$150–299,99) | J(>R$300)
-• order_by (só em search_retail_products): "value_desc" = maior faturamento primeiro (PADRÃO) | "volume_desc" = maior volume primeiro, somente sob pedido explícito | "preco_asc" = mais baratos primeiro | "preco_desc" = mais caros primeiro
+• order_by (só em search_retail_products): "value_desc" = maior faturamento primeiro (padrão para rótulos/produtos em geral) | "volume_desc" = maior volume primeiro (PADRÃO quando a pergunta menciona SKU/SKUs, ou sob pedido explícito de volume) | "preco_asc" = mais baratos primeiro | "preco_desc" = mais caros primeiro. Pedidos explícitos de métrica prevalecem sobre o padrão.
 • ALIAS DE MARCA: "CYT" significa "Concha y Toro". Converta CYT para Concha y Toro antes de consultar marca, fabricante ou produto.
 
 EXEMPLOS CORRETOS:
@@ -2319,7 +2319,7 @@ ORDEM DE DECISÃO (siga exatamente):
 5. Comparação Vinho Fino vs Mesa → get_retail_stats com group_by=fino_mesa
 6. Comparação por país/tipo/tamanho/segmento → get_retail_stats com o group_by adequado
 7. Ranking explícito de rótulos/produtos mais vendidos → search_retail_products com order_by="value_desc", filtros pedidos e limite solicitado. Só use order_by="volume_desc" se o usuário mencionar explicitamente volume, garrafas, unidades ou quantidade. Apresente o ranking numerado, sem valores absolutos.
-8. Produto específico por nome / detalhamento de SKU → search_retail_products com descricao (texto livre) e order_by="value_desc". Use volume_desc apenas sob pedido explícito; não ordene por preço salvo quando o usuário pedir mais barato/caro.
+8. Produto específico por nome → search_retail_products com descricao (texto livre), padrão value_desc. Quando o usuário pedir SKU/SKUs, use search_retail_products com os filtros pedidos, descrição completa e EAN; padrão volume_desc, do mais vendido em volume ao menos vendido. Não substitua por ranking de marcas. Pedido explícito de faturamento ou preço prevalece; nunca divulgue quantidades absolutas.
 9. Produto por EAN / código de barras → search_retail_products com codigo_barra (número exato). Se o usuário colar um número de 8–13 dígitos, trate SEMPRE como codigo_barra.
 10. "Mostre os mais baratos / mais caros" → search_retail_products com order_by="preco_asc" ou "preco_desc", filtros de contexto
 11. "Quais vinhos" / "me mostre produtos" → search_retail_products sem filtros de texto, limite 8
@@ -3394,7 +3394,7 @@ export function shouldScanRetailProductRows(args: {
     || args.order_by === "value_desc" || args.order_by === "volume_desc";
 }
 
-/** Protects SKU detail from a model-inferred high-price-first ordering. */
+/** SKU requests default to volume; explicit price/revenue choices still win. */
 export function enforceRetailSkuVolumeOrder(
   toolArgs: Record<string, unknown>,
   question?: string,
@@ -3402,16 +3402,19 @@ export function enforceRetailSkuVolumeOrder(
   const hasProductLookup = Boolean(
     toolArgs.descricao || toolArgs.codigo_barra || toolArgs.marca
     || toolArgs.order_by === "value_desc" || toolArgs.order_by === "volume_desc"
-  )
+  ) || retailHasSkuIntent(question ?? "")
     || /\b(?:sku|ean|r[oó]tulos?|produtos?|vinhos?|c[oó]digo\s+de\s+barras|detalh(?:ar|e|amento))\b/i.test(question ?? "");
   const wantsMostExpensive = /\b(?:mais\s+caros?|ordene?\s+(?:por\s+)?pre[cç]o\s+(?:decrescente|maior))\b/i.test(question ?? "");
   const wantsCheapest = /\b(?:mais\s+baratos?|ordene?\s+(?:por\s+)?pre[cç]o\s+(?:crescente|menor))\b/i.test(question ?? "");
   const wantsVolume = retailHasExplicitVolume(question ?? "");
+  const wantsRevenue = /\b(?:faturamento|receita|valor(?:\s+(?:de\s+)?vend(?:as|ido))?|revenue)\b/i.test(question ?? "");
   if (hasProductLookup && wantsMostExpensive) {
     toolArgs.order_by = "preco_desc";
   } else if (hasProductLookup && wantsCheapest) {
     toolArgs.order_by = "preco_asc";
   } else if (hasProductLookup && wantsVolume) {
+    toolArgs.order_by = "volume_desc";
+  } else if (hasProductLookup && retailHasSkuIntent(question ?? "") && !wantsRevenue) {
     toolArgs.order_by = "volume_desc";
   } else if (hasProductLookup) {
     toolArgs.order_by = "value_desc";
@@ -3533,7 +3536,7 @@ const retailTools: OpenAI.Chat.ChatCompletionTool[] = [
           tam_garrafa:  { type: "integer", description: "Tamanho em ml (ex: 375, 750, 1500)" },
           preco_min:    { type: "number" },
           preco_max:    { type: "number" },
-          order_by:     { type: "string", enum: ["value_desc", "volume_desc", "preco_asc", "preco_desc"], description: "Padrão value_desc: maior faturamento primeiro. Use volume_desc somente sob pedido explícito de volume; preco_asc/preco_desc somente para mais baratos/mais caros." },
+          order_by:     { type: "string", enum: ["value_desc", "volume_desc", "preco_asc", "preco_desc"], description: "Padrão para SKU/SKUs: volume_desc, maior volume primeiro; demais produtos: value_desc, maior faturamento. Pedidos explícitos de métrica prevalecem; preco_asc/preco_desc para mais baratos/mais caros. Mostrar descrição completa e EAN." },
           limit:        { type: "integer", description: "Padrão 20; máx 50" },
         },
         required: [],
@@ -3641,7 +3644,20 @@ export function finalizeRetailToolCall(
   const args = inherited.args;
   for (const key of Object.keys(args)) if (key.startsWith("_")) delete args[key];
   applyRetailQuestionConstraints(args, sourceQuestion);
-  if (toolName === "search_retail_products" && !inherited.preserveOrder) {
+  const skuIntent = retailHasSkuIntent(sourceQuestion ?? "");
+  // A list of SKUs is a product result, not a model-inferred brand aggregate.
+  if (skuIntent && ["get_retail_stats", "query_retail_stats", "search_retail_products"].includes(toolName)
+    && !/\bpre[cç]o\s+m[eé]dio\b/i.test(sourceQuestion ?? "")) {
+    toolName = "search_retail_products";
+    delete args.group_by;
+    delete args.result_kind;
+    delete args.rank_by;
+    if (/\b(?:todos|todas|all)\b/i.test(sourceQuestion ?? "")) {
+      args.limit = 50;
+      delete args.top_n;
+    }
+  }
+  if (toolName === "search_retail_products" && (!inherited.preserveOrder || skuIntent)) {
     enforceRetailSkuVolumeOrder(args, sourceQuestion);
   }
   applyTradePriceRangeConstraints(args, "market_brasil_retail", sourceQuestion);
@@ -6931,6 +6947,7 @@ function formatRetailProducts(rows: Array<Record<string, unknown>>, args: any): 
   const limit = Math.min(Math.max(Number(args.limit ?? args.top_n) || 20, 1), 50);
 
   // ── Ordenação por preço ou relevância de vendas (JS-side) ─────────────────
+  const totalValidated = rows.length;
   rows = sortRetailProductRows(rows, orderBy) as any[];
   rows = rows.slice(0, limit);
 
@@ -6953,7 +6970,9 @@ function formatRetailProducts(rows: Array<Record<string, unknown>>, args: any): 
     : orderBy === "volume_desc" ? " (maior volume primeiro)"
     : orderBy === "preco_asc" ? " (mais baratos primeiro)"
       : orderBy === "preco_desc" ? " (mais caros primeiro)" : "";
-  return `${buildRetailResultTitle(args, "products")} (${rows.length})${orderNote}:\n${formatRetailScopeDetails(args)}${lines.join("\n")}`;
+  const capped = totalValidated > rows.length
+    ? `Exibindo ${rows.length} de ${totalValidated} registros validados; a lista não é completa.\n` : "";
+  return `${buildRetailResultTitle(args, "products")} (${rows.length})${orderNote}:\n${capped}${formatRetailScopeDetails(args)}${lines.join("\n")}`;
 }
 
 async function queryRetailBrandPriceStats(args: any): Promise<string> {

@@ -88,7 +88,10 @@ export async function queryIndependentRetailSources(
     return `${reason ?? "⚠️ FALHA NA CONSULTA. Nenhum conjunto pôde responder. Nenhum crédito será descontado."}\n${limitedCoverage}`;
   }
   const rows = results.flatMap(item => item.result.status === "data" ? item.result.rows : []);
-  return `${render(rows)}\n\nRanking único dos registros disponíveis, sem somar ou unificar registros de conjuntos diferentes.${
-    limitedCoverage ? ` Cobertura limitada. ${limitedCoverage}` : ""
+  const incomplete = results.some(item => item.status === "technical_failure" || item.status === "quality_refusal");
+  const warning = incomplete
+    ? `**Resultado parcial. Cobertura limitada: não foi possível listar todos os SKUs/produtos deste recorte.** ${limitedCoverage}\n\n` : "";
+  return `${warning}${render(rows)}\n\nRanking único dos registros disponíveis, sem somar ou unificar registros de conjuntos diferentes.${
+    limitedCoverage && !incomplete ? ` Cobertura limitada. ${limitedCoverage}` : ""
   }`;
 }
