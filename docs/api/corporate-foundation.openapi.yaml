@@ -1,0 +1,222 @@
+openapi: 3.1.0
+info:
+  title: ibhub Corporate Foundation
+  version: 1.0.0
+  description: |
+    Phase 2 administrative draft preparation only. No access activation, payment,
+    personal plan update, credit allocation, renewal or redistribution is exposed.
+    Requires admin.crm_companies and finance.read for GET; finance.manage for POST.
+    The API uses the application's existing authenticated session and checks both
+    named permissions. All responses are Cache-Control no-store.
+servers:
+  - url: /api
+security:
+  - bearerAuth: []
+paths:
+  /admin/corporate-foundation/contracts:
+    get:
+      operationId: listCorporateDrafts
+      parameters:
+        - name: before
+          in: query
+          schema: {type: string, format: uuid}
+      responses:
+        "200":
+          description: At most 25 draft identifiers, next_cursor UUID or null; UUID order, not chronological.
+        default: {$ref: "#/components/responses/Failure"}
+    post:
+      operationId: createCorporateDraft
+      parameters:
+        - $ref: "#/components/parameters/RequestKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/CorporateTerms"}
+      responses:
+        "201": {$ref: "#/components/responses/Mutation"}
+        "200": {$ref: "#/components/responses/Mutation"}
+        default: {$ref: "#/components/responses/Failure"}
+  /admin/corporate-foundation/contracts/{id}:
+    parameters:
+      - $ref: "#/components/parameters/EntityId"
+    get:
+      operationId: readCorporateDraft
+      responses:
+        "200":
+          description: |
+            Current contract and immutable revision, seats, two zero-balance wallets
+            per seat and at most 50 audit events with actor UUIDs. Does not expose
+            raw idempotency request bodies. Concurrent version changes return 409.
+        default: {$ref: "#/components/responses/Failure"}
+  /admin/corporate-foundation/contracts/{id}/revise:
+    parameters:
+      - $ref: "#/components/parameters/EntityId"
+    post:
+      operationId: reviseCorporateDraft
+      parameters:
+        - $ref: "#/components/parameters/RequestKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [expected_version, terms]
+              properties:
+                expected_version: {$ref: "#/components/schemas/Version"}
+                terms: {$ref: "#/components/schemas/CorporateTerms"}
+      responses:
+        "200": {$ref: "#/components/responses/Mutation"}
+        default: {$ref: "#/components/responses/Failure"}
+  /admin/corporate-foundation/contracts/{id}/assign:
+    parameters:
+      - $ref: "#/components/parameters/EntityId"
+    post:
+      operationId: assignCorporateDraftSeat
+      parameters:
+        - $ref: "#/components/parameters/RequestKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [expected_version, seat_number, user_id]
+              properties:
+                expected_version: {$ref: "#/components/schemas/Version"}
+                seat_number: {type: integer, minimum: 1, maximum: 1000}
+                user_id: {type: string, format: uuid}
+      responses:
+        "200": {$ref: "#/components/responses/Mutation"}
+        default: {$ref: "#/components/responses/Failure"}
+  /admin/corporate-foundation/contracts/{id}/release:
+    parameters:
+      - $ref: "#/components/parameters/EntityId"
+    post:
+      operationId: releaseCorporateDraftSeat
+      parameters:
+        - $ref: "#/components/parameters/RequestKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [expected_version, seat_number]
+              properties:
+                expected_version: {$ref: "#/components/schemas/Version"}
+                seat_number: {type: integer, minimum: 1, maximum: 1000}
+      responses:
+        "200": {$ref: "#/components/responses/Mutation"}
+        default: {$ref: "#/components/responses/Failure"}
+  /admin/corporate-foundation/guest-drafts:
+    post:
+      operationId: prepareIndividualGuestDraft
+      parameters:
+        - $ref: "#/components/parameters/RequestKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [owner_user_id, eligibility_source, source_reference]
+              properties:
+                owner_user_id: {type: string, format: uuid}
+                guest_user_id: {type: string, format: uuid}
+                eligibility_source: {type: string, enum: [new_individual, courtesy_explicit]}
+                source_reference:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                  description: Internal offer/courtesy reference; never credentials.
+      responses:
+        "201": {$ref: "#/components/responses/Mutation"}
+        "200": {$ref: "#/components/responses/Mutation"}
+        default: {$ref: "#/components/responses/Failure"}
+  /admin/corporate-foundation/guest-drafts/{id}:
+    parameters:
+      - $ref: "#/components/parameters/EntityId"
+    get:
+      operationId: readIndividualGuestDraft
+      responses:
+        "200":
+          description: Unverified guest draft, not an active or provider-verified entitlement.
+        default: {$ref: "#/components/responses/Failure"}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer}
+  parameters:
+    EntityId:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    RequestKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: {type: string, format: uuid}
+      description: Reuse the same key and exact request after a timeout; changed payload/actor returns 409.
+  schemas:
+    Version: {type: integer, minimum: 1, maximum: 2000000000}
+    CorporateTerms:
+      type: object
+      additionalProperties: false
+      required:
+        - company_name
+        - financial_contact_name
+        - financial_contact_email
+        - plan_id
+        - seat_count
+        - unit_price_cents
+        - discount_bps
+        - billing_interval
+        - starts_at
+        - ends_at
+        - commercial_terms
+      properties:
+        company_name: {type: string, minLength: 2, maxLength: 200}
+        financial_contact_name: {type: string, minLength: 2, maxLength: 200}
+        financial_contact_email: {type: string, format: email, maxLength: 320}
+        plan_id: {type: string, enum: [basico, professional, empresa, executivo]}
+        seat_count: {type: integer, minimum: 1, maximum: 1000}
+        unit_price_cents:
+          type: integer
+          minimum: 0
+          maximum: 100000000
+          description: Negotiated BRL unit price for the specified month/year interval, in cents.
+        discount_bps:
+          type: integer
+          minimum: 0
+          maximum: 10000
+          description: Basis points; 1000 means 10 percent. Applies only to the monetary total.
+        billing_interval: {type: string, enum: [month, year]}
+        starts_at: {type: string, format: date-time}
+        ends_at: {type: string, format: date-time, description: Must be later than starts_at.}
+        commercial_terms: {type: string, maxLength: 2000}
+    MutationResult:
+      type: object
+      additionalProperties: false
+      required: [id, version, state, replayed]
+      properties:
+        id: {type: string, format: uuid}
+        version: {$ref: "#/components/schemas/Version"}
+        state: {type: string, const: draft}
+        replayed: {type: boolean}
+  responses:
+    Mutation:
+      description: Draft-only result; true replay returns the original version, not necessarily the latest version.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/MutationResult"}
+    Failure:
+      description: |
+        400 invalid request; 401 invalid session; 403 missing permission; 404 missing
+        draft/seat/user; 409 version/idempotency/assignment conflict; 503 unavailable
+        database/migration or malformed result. No raw provider or personal details.

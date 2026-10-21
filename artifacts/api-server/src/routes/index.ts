@@ -32,6 +32,7 @@ import adminLegacyPagesRouter from "./adminLegacyPages";
 import planBuilderRouter from "./planBuilder";
 import companyWalletsRouter from "./companyWallets";
 import companyPagesRouter from "./companyPages";
+import corporateFoundationRouter from "./corporateFoundation";
 
 const router: IRouter = Router();
 
@@ -68,5 +69,6 @@ router.use(adminLegacyPagesRouter);
 router.use(planBuilderRouter);
 router.use(companyWalletsRouter);
 router.use(companyPagesRouter);
+router.use(corporateFoundationRouter);
 
 export default router;
