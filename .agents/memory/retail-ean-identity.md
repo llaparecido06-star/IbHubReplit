@@ -79,6 +79,9 @@ Os EANs sem nome ficam fora da lista, com aviso antecipado de cobertura e contag
 **Why:** O usuário apontou que a recusa de toda a fonte por poucos cadastros sem
 nome continuava retornando um único produto. O aviso sozinho não resolveu a
 necessidade de listar os produtos identificados.
+Em 21/10/2026 confirmou “Agora sim, perfeito!” após esse tratamento: manter
+os produtos identificados, isolar os sem descrição com aviso e apresentar
+descrição completa + EAN em ordem decrescente de volume vendido.
 
 **How to apply:** Buscar evidência completa antes de separar os EANs. Nunca
 emprestar nomes entre fontes nem escolher uma versão em conflito. Qualquer
