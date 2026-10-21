@@ -12,6 +12,7 @@ import type {
 } from "./marketAiPaidTurn.js";
 import { sendPushToUser } from "./pushUtils.js";
 import { logger } from "./logger.js";
+import { refreshGuestWalletIfPresent } from "./individualGuest.js";
 
 const supabaseAdmin = createClient(
   process.env.EXPO_PUBLIC_SUPABASE_URL!,
@@ -639,6 +640,7 @@ export async function consumeIaCredit(
 
   // The validated RPC decrements, records usage/messages, appends the approved
   // receipt and persists the immutable execution plan in one transaction.
+  if (companyId) await refreshGuestWalletIfPresent(userId, companyId);
   const rpcArgs = {
       p_actor_id: userId,
       p_company_id: companyId ?? null,

@@ -9,6 +9,25 @@ import { useAuth } from "@/context/AuthContext";
 import { usePermissions } from "@/context/PermissionsContext";
 import { useMarketFeedBadge } from "@/context/MarketFeedBadgeContext";
 import { supabase, getCachedSession } from "@/lib/supabase";
+import { guestText } from "@/i18n/guestText";
+
+// Reveal wallet gate: only an individual shared plan is forwarded; legacy company reveals stay
+// personal; an unvalidated saved shared selection blocks (never silently personal).
+function guestRevealHeader(userId: string | undefined, enforce = true): Record<string, string> {
+  const mode = userId ? localStorage.getItem(`ibhub_reveal_wallet_${userId}`) : null;
+  if (mode?.startsWith("guest:")) return { "X-Company-Wallet-Id": mode.slice(6) };
+  if (mode === "blocked" && enforce && userId) {
+    const lang = i18nSingleton.language;
+    if (window.confirm(`${guestText(lang, "reveal_blocked")}\n\n${guestText(lang, "reveal_use_personal")}\n${guestText(lang, "reveal_confirm")}`)) {
+      localStorage.removeItem(`ibhub_selected_wallet_id_${userId}`);
+      window.dispatchEvent(new Event("ibhub:wallet-selection-changed"));
+    } else {
+      window.dispatchEvent(new Event("focus"));
+    }
+    throw new Error("wallet-blocked");
+  }
+  return {};
+}
 import {
   MARKET_FALLBACK, MarketOverview, Period, fetchMarketOverview,
   fetchMarketPresentations, fetchAllMarketPresentations,
@@ -159,7 +178,7 @@ const BLANK_PRES = { title: "", description: "", cover_url: "", content_url: "",
 
 function ApresentacoesPanel({ isAdmin }: { isAdmin: boolean }) {
   const { t, i18n } = useTranslation();
-  const lang = i18n.language;
+  const lang = i18nSingleton.language;
   const [presentations, setPresentations] = useState<MarketPresentation[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -784,7 +803,9 @@ function useRevealCredits(userId: string) {
   const refresh = async () => {
     try {
       const session = await getCachedSession();
-      const headers: HeadersInit = session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {};
+      // Blocked saved shared wallet: never read (or show) personal credits as a fallback.
+      if (session?.user?.id && localStorage.getItem(`ibhub_reveal_wallet_${session.user.id}`) === "blocked") return;
+      const headers: HeadersInit = session?.access_token ? { Authorization: `Bearer ${session.access_token}`, ...guestRevealHeader(session.user?.id, false) } : {};
       const res = await fetch(`${apiBase}/wine-imports/bi/reveal-credits`, { headers });
       if (!res.ok) return;
       const json = await res.json() as { credits_remaining: number; credits_total: number };
@@ -793,7 +814,16 @@ function useRevealCredits(userId: string) {
     } catch {} finally { setRevealCreditsLoading(false); }
   };
 
-  useEffect(() => { void refresh(); }, [userId]);
+  useEffect(() => {
+    void refresh();
+    const again = () => void refresh();
+    window.addEventListener("ibhub:reveal-wallet-changed", again);
+    window.addEventListener("ibhub:guest-changed", again);
+    return () => {
+      window.removeEventListener("ibhub:reveal-wallet-changed", again);
+      window.removeEventListener("ibhub:guest-changed", again);
+    };
+  }, [userId]);
   return { revealCredits, revealCreditsTotal, revealCreditsLoading, setRevealCredits, setRevealCreditsTotal };
 }
 
@@ -923,6 +953,7 @@ function ImportadoresSearch({ userId, credits, creditsTotal, creditsLoading, set
       const headers: HeadersInit = {
         "Content-Type": "application/json",
         ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+        ...guestRevealHeader(session?.user?.id),
       };
       const res = await fetch(`${apiBase}/wine-imports/bi/importadores/reveal`, {
         method: "POST", headers, body: JSON.stringify({ importador_name: importadorName }),
@@ -1252,6 +1283,7 @@ function ExportadorList({ userId, hasAccess, credits, creditsTotal, setCredits, 
       const headers: HeadersInit = {
         "Content-Type": "application/json",
         ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+        ...guestRevealHeader(session?.user?.id),
       };
       const res = await fetch(`${apiBase}/wine-imports/bi/exportadores/reveal`, {
         method: "POST", headers, body: JSON.stringify({ name }),
@@ -2051,6 +2083,7 @@ function PrecosRotuloSearch({
       const headers: HeadersInit = {
         "Content-Type": "application/json",
         ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+        ...guestRevealHeader(session?.user?.id),
       };
       const res = await fetch(`${apiBase}/wine-imports/bi/retail-prices/reveal`, {
         method: "POST", headers, body: JSON.stringify({ id }),
@@ -3627,7 +3660,7 @@ function useWindowWidth() {
 
 export default function MercadoPage() {
   const { t, i18n } = useTranslation();
-  const lang = i18n.language;
+  const lang = i18nSingleton.language;
   const { profile, user } = useAuth();
   const { hasFeature, isLoading: permLoading } = usePermissions();
   const { hasNewPost: hasNewMarketPost } = useMarketFeedBadge();

@@ -1,4 +1,5 @@
 import { Router, type IRouter, type Request, type Response } from "express";
+import { getGuestProgram, refreshGuestWalletIfPresent, IndividualGuestError } from "../lib/individualGuest.js";
 import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import { resolveUserId } from "../lib/planCheck.js";
 import { sendPushToUser } from "../lib/pushUtils.js";
@@ -212,7 +213,15 @@ async function logCreditUsage(userId: string, creditType: "ai_search" | "bi_reve
   }
 }
 
-async function consumeCredit(userId: string): Promise<{ credits_remaining: number; credits_total: number } | null> {
+async function consumeCredit(userId: string, req?: Request): Promise<{ credits_remaining: number; credits_total: number } | null> {
+  const shared = req ? await guestMainCreditOwner(req, userId) : null;
+  if (shared) {
+    const { data, error } = await supabaseAdmin.rpc("consume_company_ai_search_credit" as any, {
+      p_actor_id: userId, p_company_id: shared.walletId,
+    });
+    if (error) throw new IndividualGuestError();
+    return data as { credits_remaining: number; credits_total: number } | null;
+  }
   const { data, error } = await supabaseAdmin.rpc("consume_ai_search_credit" as any, { p_user_id: userId });
   if (error) throw new Error(`Failed to consume search credit: ${error.message}`);
   if (!data) return null;
@@ -221,8 +230,9 @@ async function consumeCredit(userId: string): Promise<{ credits_remaining: numbe
   return result;
 }
 
-async function getSelectedWalletCredits(userId: string) {
-  return getOrCreateCredits(userId);
+async function getSelectedWalletCredits(userId: string, req?: Request) {
+  const shared = req ? await guestMainCreditOwner(req, userId) : null;
+  return getOrCreateCredits(shared?.ownerId ?? userId);
 }
 
 router.get("/wine-imports/bi-search/importadores", async (req: Request, res: Response) => {
@@ -278,7 +288,7 @@ router.get("/wine-imports/bi-search/exportadores", async (req: Request, res: Res
   const limit = Math.min(parseInt(req.query.limit as string) || 20, 100);
   const offset = Math.max(parseInt(req.query.offset as string) || 0, 0);
 
-  const credits = await getSelectedWalletCredits(userId);
+  const credits = await getSelectedWalletCredits(userId, req);
 
   // Fetch all matching rows (financial data NOT sent — requires reveal credit)
   // One exportador may have many rows (one per distribuidor), so we dedup by name
@@ -319,7 +329,7 @@ router.post("/wine-imports/bi/importadores/reveal", async (req: Request, res: Re
   const { importador_name } = req.body as { importador_name?: string };
   if (!importador_name?.trim()) return res.status(400).json({ error: "importador_name is required" });
 
-  const credits = await getSelectedWalletCredits(userId);
+  const credits = await getSelectedWalletCredits(userId, req);
   if (credits.credits_remaining <= 0) {
     return res.status(402).json({ error: "Sem créditos", credits_remaining: 0, credits_total: credits.credits_total });
   }
@@ -337,7 +347,7 @@ router.post("/wine-imports/bi/importadores/reveal", async (req: Request, res: Re
     .filter(r => r.exportador)
     .map(r => ({ exportador: r.exportador!, pais: r.pais ?? "" }));
 
-  const consumed = await consumeCredit(userId);
+  const consumed = await consumeCredit(userId, req);
   if (!consumed) {
     return res.status(402).json({ error: "Sem créditos", credits_remaining: 0, credits_total: credits.credits_total });
   }
@@ -357,13 +367,13 @@ router.get("/wine-imports/bi-search/produtores", async (req: Request, res: Respo
   const limit = Math.min(parseInt(req.query.limit as string) || 20, 100);
   const offset = Math.max(parseInt(req.query.offset as string) || 0, 0);
 
-  let credits = await getSelectedWalletCredits(userId);
+  let credits = await getSelectedWalletCredits(userId, req);
 
   if (offset === 0) {
     if (credits.credits_remaining <= 0) {
       return res.status(402).json({ error: "Sem créditos", credits_remaining: 0, credits_total: credits.credits_total });
     }
-    const consumed = await consumeCredit(userId);
+    const consumed = await consumeCredit(userId, req);
     if (!consumed) {
       return res.status(402).json({ error: "Sem créditos", credits_remaining: 0, credits_total: credits.credits_total });
     }
@@ -495,7 +505,7 @@ router.get("/wine-imports/exportador-importadores", async (req: Request, res: Re
 
     const deducted = await consumeCredit(userId);
   if (!deducted) {
-    const current = await getSelectedWalletCredits(userId);
+    const current = await getSelectedWalletCredits(userId, req);
     return res.status(402).json({ error: "Sem créditos", credits_remaining: 0, credits_total: current.credits_total });
   }
 
@@ -716,6 +726,54 @@ router.get("/wine-imports/search", async (req: Request, res: Response) => {
 
 /* ─── Reveal Credit System ───────────────────────────────────────────────── */
 
+async function individualRevealWallet(req: Request, actorId: string): Promise<{ walletId: string | null } | null> {
+  const selected = req.header("X-Company-Wallet-Id")?.trim();
+  if (selected) {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(selected)) {
+      throw new IndividualGuestError("Carteira inválida.", 400);
+    }
+    if (await refreshGuestWalletIfPresent(actorId, selected)) return { walletId: selected };
+    const legacy = await supabaseAdmin.rpc("resolve_company_ai_wallet" as any, {
+      p_actor_id: actorId, p_company_id: selected,
+    });
+    if (legacy.error || typeof legacy.data !== "string") throw new IndividualGuestError();
+  }
+  // Legacy companies keep personal reveals. Once the new program is opened,
+  // personal + guest concurrent consumption uses the same row-level debit lock.
+  return (await getGuestProgram()).enabled ? { walletId: null } : null;
+}
+
+async function guestMainCreditOwner(req: Request, actorId: string): Promise<{ walletId: string; ownerId: string } | null> {
+  const context = await individualRevealWallet(req, actorId);
+  if (!context?.walletId) return null;
+  const { data, error } = await supabaseAdmin.rpc("resolve_individual_guest_wallet" as any, {
+    p_actor_id: actorId, p_agreement_id: context.walletId,
+  });
+  if (error || typeof data !== "string") throw new IndividualGuestError();
+  return { walletId: context.walletId, ownerId: data };
+}
+
+async function atomicRevealReply(
+  req: Request, res: Response, actorId: string, type: string, key: string, responseData: object,
+): Promise<boolean> {
+  try {
+    const context = await individualRevealWallet(req, actorId);
+    if (!context) return false;
+    const { data, error } = await supabaseAdmin.rpc("consume_bi_reveal_credit_v2" as any, {
+      p_actor_id: actorId, p_wallet_id: context.walletId, p_record_type: type, p_record_key: key,
+    });
+    if (error || !data || typeof data !== "object") throw new IndividualGuestError();
+    const result = data as { ok: boolean; already_revealed?: boolean; credits_remaining: number; credits_total: number };
+    if (!result.ok) res.status(402).json({ error: "Sem créditos de revelação", credits_remaining: 0, credits_total: result.credits_total });
+    else res.json({ ...responseData, already_revealed: !!result.already_revealed,
+      credits_remaining: result.credits_remaining, credits_total: result.credits_total });
+  } catch (err) {
+    res.status(err instanceof IndividualGuestError ? err.status : 503)
+      .json({ code: "GUEST_UNAVAILABLE", error: "Não foi possível validar a carteira. Nenhum débito alternativo foi feito." });
+  }
+  return true;
+}
+
 const REVEAL_CREDITS_FALLBACK: Record<string, number> = {
   gratuito: 0, free: 0, basico: 0, profissional: 0,
   premium: 3, empresa: 5, empresas: 5, business: 5,
@@ -778,8 +836,19 @@ async function getOrCreateRevealCredits(userId: string): Promise<{ credits_remai
 router.get("/wine-imports/bi/reveal-credits", async (req: Request, res: Response) => {
   const userId = await resolveUserId(req, res);
   if (!userId) return;
-  const credits = await getOrCreateRevealCredits(userId);
-  return res.json(credits);
+  try {
+    const context = await individualRevealWallet(req, userId);
+    if (context) {
+      const { data, error } = await supabaseAdmin.rpc("consume_bi_reveal_credit_v2" as any, {
+        p_actor_id: userId, p_wallet_id: context.walletId, p_record_type: null, p_record_key: null,
+      });
+      if (error || !data) throw new IndividualGuestError();
+      return res.json(data);
+    }
+    return res.json(await getOrCreateRevealCredits(userId));
+  } catch {
+    return res.status(503).json({ code: "GUEST_UNAVAILABLE", error: "Não foi possível validar a carteira." });
+  }
 });
 
 /**
@@ -827,6 +896,8 @@ router.post("/wine-imports/bi/exportadores/reveal", async (req: Request, res: Re
   if (isAdmin) {
     return res.json({ kpis, already_revealed: true, credits_remaining: null, credits_total: 0 });
   }
+
+  if (await atomicRevealReply(req, res, userId, "exportador", exportadorName, { kpis })) return;
 
   // Check if already revealed this month (keyed by exportador name) — free repeat
   const { data: logEntry } = await supabaseAdmin
@@ -926,6 +997,8 @@ router.post("/wine-imports/bi/retail-prices/reveal", async (req: Request, res: R
       req.log.error({ err: logCheckErr }, "[retail-prices/reveal] bi_reveal_log check failed");
       return res.status(500).json({ error: logCheckErr.message });
     }
+
+    if (await atomicRevealReply(req, res, userId, "retail_price", recordId, { data: priceData })) return;
 
     if (logEntry) {
       const rc = await getOrCreateRevealCredits(userId);

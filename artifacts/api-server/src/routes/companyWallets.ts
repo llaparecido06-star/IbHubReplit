@@ -1,6 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import { resolveUserIdOptional } from "../lib/planCheck.js";
+import { getIndividualGuestStatus, refreshGuestWalletIfPresent } from "../lib/individualGuest.js";
 
 const router = Router();
 const db = createClient(process.env.EXPO_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
@@ -18,6 +19,7 @@ export class CompanyWalletUnavailableError extends Error {
 export async function resolveCompanyWalletOwner(req: Request, actorId: string): Promise<string> {
   const companyId = req.header("X-Company-Wallet-Id")?.trim();
   if (!companyId) return actorId;
+  await refreshGuestWalletIfPresent(actorId, companyId);
   const { data, error } = await db.rpc("resolve_company_ai_wallet" as any, {
     p_actor_id: actorId,
     p_company_id: companyId,
@@ -34,12 +36,25 @@ router.get("/company-wallets/options", async (req: Request, res: Response) => {
   if (personalError) { res.status(500).json({ error: `Unable to load wallet: ${personalError.message}` }); return; }
   const { data: wallets, error } = await db.rpc("list_company_ai_wallets" as any, { p_actor_id: userId });
   if (error) { res.status(500).json({ error: `Unable to load company wallets: ${error.message}` }); return; }
+  const guestStatus = await getIndividualGuestStatus(userId);
+  let guestWallets: unknown[] = [];
+  if (guestStatus.shared) {
+    const { data: owner, error: ownerError } = await db.rpc("resolve_individual_guest_wallet" as any, {
+      p_actor_id: userId, p_agreement_id: guestStatus.shared.id,
+    });
+    if (ownerError || typeof owner !== "string") { res.status(503).json({ code: "GUEST_UNAVAILABLE" }); return; }
+    const balance = await db.from("ai_ia_credits").select("credits_remaining,credits_total").eq("user_id", owner).maybeSingle();
+    if (balance.error) { res.status(503).json({ code: "GUEST_UNAVAILABLE" }); return; }
+    guestWallets = [{ company_id: guestStatus.shared.id, company_name: "Plano compartilhado", owner_id: owner,
+      credits_remaining: Number(balance.data?.credits_remaining ?? 0), credits_total: Number(balance.data?.credits_total ?? 0),
+      enabled: true, is_owner: false, can_spend: true, kind: "individual_guest" }];
+  }
   res.json({
-    wallets: (wallets ?? []).map((w: any) => ({
+    wallets: [...(wallets ?? []).map((w: any) => ({
       company_id: w.company_id, company_name: w.company_name, owner_id: w.owner_id,
       credits_remaining: Number(w.credits_remaining ?? 0), credits_total: Number(w.credits_total ?? 0),
       enabled: Boolean(w.enabled), is_owner: Boolean(w.is_owner), can_spend: Boolean(w.can_spend),
-    })),
+    })), ...guestWallets],
     personal: { credits_remaining: Number(personal?.credits_remaining ?? 0), credits_total: Number(personal?.credits_total ?? 0) },
   });
 });

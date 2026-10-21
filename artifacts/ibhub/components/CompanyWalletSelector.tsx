@@ -4,7 +4,8 @@ import { Feather } from '@/components/ui/Icon';
 import { useColors } from '@/hooks/useColors';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { WalletOptionsResponse } from '@/hooks/useCompanyWallet';
+import { guestText } from '@/i18n/guestText';
+import type { WalletOptionsResponse, WalletOption } from '@/hooks/useCompanyWallet';
 
 interface Props {
   options: WalletOptionsResponse | null;
@@ -18,7 +19,8 @@ interface Props {
 
 export function CompanyWalletSelector({ options, selectedWalletId, onSelect, disabled, error, isBlocked, onRetry }: Props) {
   const colors = useColors();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const walletLabel = (w: WalletOption) => w.kind === 'individual_guest' ? guestText(i18n.language, 'wallet_shared') : w.company_name;
   const [modalVisible, setModalVisible] = useState(false);
   const insets = useSafeAreaInsets();
 
@@ -29,8 +31,9 @@ export function CompanyWalletSelector({ options, selectedWalletId, onSelect, dis
   const hasSpendableWallets = options?.wallets.some(w => w.can_spend) ?? false;
   if (!error && !selectedWalletId && !hasSpendableWallets) return null;
 
+  const selectedWallet = selectedWalletId ? options?.wallets.find(w => w.company_id === selectedWalletId) : null;
   const activeName = selectedWalletId
-    ? options?.wallets.find(w => w.company_id === selectedWalletId)?.company_name ?? t('wallet.unavailable', { defaultValue: 'Empresa indisponível' })
+    ? (selectedWallet ? walletLabel(selectedWallet) : guestText(i18n.language, 'wallet_unavailable'))
     : t('wallet.personal', { defaultValue: 'Conta Pessoal' });
   const showWalletWarning = !!error || !!isBlocked;
 
@@ -116,10 +119,10 @@ export function CompanyWalletSelector({ options, selectedWalletId, onSelect, dis
                   onPress={() => { void onSelect(wallet.company_id); setModalVisible(false); }}
                 >
                   <View style={[styles.iconBox, { backgroundColor: colors.secondary }]}>
-                    <Feather name="briefcase" size={18} color={colors.foreground} />
+                    <Feather name={wallet.kind === 'individual_guest' ? 'users' : 'briefcase'} size={18} color={colors.foreground} />
                   </View>
                   <View style={styles.optionContent}>
-                    <Text style={[styles.optionTitle, { color: colors.foreground }]} numberOfLines={1}>{wallet.company_name}</Text>
+                    <Text style={[styles.optionTitle, { color: colors.foreground }]} numberOfLines={1}>{walletLabel(wallet)}</Text>
                     <Text style={[styles.optionSub, { color: colors.mutedForeground }]}>
                       {wallet.credits_remaining} {t('wallet.credits_available', { defaultValue: 'créditos disponíveis' })}
                     </Text>

@@ -121,6 +121,7 @@ app.use((req, _res, next) => {
   return apiLimiter(req as Request, _res, next);
 });
 app.use("/api/admin", sensitiveLimiter);
+app.use("/api/individual-guest", sensitiveLimiter);
 app.use("/api/email/crm-unsubscribe", sensitiveLimiter);
 app.use("/api/stripe", sensitiveLimiter);
 app.use("/api/messages", sensitiveLimiter);

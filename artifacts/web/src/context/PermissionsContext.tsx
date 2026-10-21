@@ -1,4 +1,5 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { getGuestSnapshot, getInheritedGuest, hasInheritedFeature, subscribeInheritedGuest } from "@/services/individualGuestTypes";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase";
 import { fetchPlanFeatures, fetchModuleGrantFeatures } from "@/services/api";
@@ -135,20 +136,26 @@ export function PermissionsProvider({ children }: { children: React.ReactNode })
     };
   }, [profile?.id, profile?.plan]);
 
+  // Re-render when the shared guest status changes (accept, revoke, expiry).
+  const guestSnap = useSyncExternalStore(subscribeInheritedGuest, getGuestSnapshot, getGuestSnapshot);
+
   const hasFeature = useCallback(
     (key: string): boolean => {
-      if (isLoading) return false;
+      // Own plan, courtesy and manual grants keep precedence; an active guest only adds
+      // the real plan features reported by the server, never admin or manual abilities.
+      if (isLoading) return hasInheritedFeature(key);
       if (features.includes("__all__")) return true;
       if (manualFeatures.includes(key)) return true;
-      return features.includes(key);
+      return features.includes(key) || hasInheritedFeature(key);
     },
-    [features, isLoading, manualFeatures],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [features, isLoading, manualFeatures, guestSnap],
   );
 
   const planTier = profile?.plan ?? "gratuito";
 
   return (
-    <PermissionsContext.Provider value={{ features: [...new Set([...features, ...manualFeatures])], hasFeature, planTier, isLoading }}>
+    <PermissionsContext.Provider value={{ features: [...new Set([...features, ...manualFeatures, ...(getInheritedGuest()?.features.filter(f => f !== "__all__" && !f.startsWith("admin.")) ?? [])])], hasFeature, planTier, isLoading }}>
       {children}
     </PermissionsContext.Provider>
   );

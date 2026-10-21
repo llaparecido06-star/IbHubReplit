@@ -1,3 +1,4 @@
+import { getInheritedGuest } from "@/services/individualGuestTypes";
 /**
  * Centralized entitlement logic for plan access gating.
  *
@@ -99,6 +100,9 @@ const TIER_ORDER: Record<string, number> = {
 };
 
 export function hasMinimumPlan(profile: EntitlementProfile | null, requiredPlan: string): boolean {
+  // Active individual guest inherits the owner's Enterprise tier; personal plan is untouched.
+  const guest = getInheritedGuest();
+  if (guest && (TIER_ORDER[guest.plan_id] ?? 0) >= (TIER_ORDER[requiredPlan] ?? 0)) return true;
   if (!hasPlanAccess(profile)) return false;
   const effectivePlan = getEffectivePlan(profile);
   const userTier     = TIER_ORDER[effectivePlan] ?? 0;

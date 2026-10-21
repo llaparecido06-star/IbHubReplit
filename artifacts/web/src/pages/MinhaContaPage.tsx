@@ -23,6 +23,7 @@ import { createPortalSession } from "@/services/stripe";
 import { AppShell } from "@/components/layout/AppShell";
 import { getEntitlementStatus } from "@/utils/entitlement";
 import { supabase } from "@/lib/supabase";
+import { GuestBenefitPanel } from "@/components/GuestBenefitPanel";
 import { usePlans, formatPlanPrice } from "@/hooks/usePlans";
 
 const NAVY  = "#0d1b2a";
@@ -703,6 +704,9 @@ export default function MinhaContaPage() {
               </div>
             </div>
 
+            {/* Account-level slot (mobile); self-hides without a guest benefit. */}
+            <GuestBenefitPanel />
+
             {/* Sections */}
             {mobileSections.map(group => (
               <div key={group.title}>
@@ -816,6 +820,9 @@ export default function MinhaContaPage() {
     <AppShell>
       <div style={{ maxWidth: 680, margin: "0 auto", padding: "8px 0" }}>
         <h1 style={{ fontSize: 22, fontWeight: 900, color: NAVY, marginBottom: 20 }}>{t("account_settings_title")}</h1>
+
+        {/* Always reachable account-level slot (desktop); self-hides without a guest benefit. */}
+        <GuestBenefitPanel />
 
         {/* Section tabs */}
         <div style={{ display: "flex", gap: 4, marginBottom: 20, overflowX: "auto", paddingBottom: 2 }}>

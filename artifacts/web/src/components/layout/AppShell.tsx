@@ -8,6 +8,8 @@ import {
   AtSign, UserCheck, BarChart2, Bell as BellIcon,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { useGuestStatusSync } from "@/hooks/useIndividualGuest";
+import { useCompanyWallets } from "@/hooks/useCompanyWallets";
 import { usePermissions } from "@/context/PermissionsContext";
 import { useMarketFeedBadge } from "@/context/MarketFeedBadgeContext";
 import {
@@ -756,6 +758,8 @@ function CreatePostModal({ profile, userId, companyPageId, companyName, companyA
 export function AppShell({ children, onPostCreated }: { children: React.ReactNode; onPostCreated?: () => void }) {
   const { t, i18n: i18nHook } = useTranslation();
   const { profile, user, signOut, activeCompany, setActiveCompany } = useAuth();
+  useGuestStatusSync();
+  useCompanyWallets(user?.id); // initializes the saved wallet selection for reveals on any market entry
   const { hasFeature } = usePermissions();
   const { hasNewPost: hasNewMarketPost } = useMarketFeedBadge();
 

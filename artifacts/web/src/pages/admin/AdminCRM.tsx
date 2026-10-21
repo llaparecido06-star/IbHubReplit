@@ -4,6 +4,7 @@ import { AdminShell } from "@/components/layout/AdminShell";
 import { CrmEmailComposer } from "@/components/admin/CrmEmailComposer";
 import { TemporaryPasswordDialog } from "@/components/admin/TemporaryPasswordDialog";
 import { RegistrationEmail } from "@/components/admin/RegistrationEmail";
+import { CrmGuestAuthorization } from "@/components/admin/CrmGuestAuthorization";
 import { CrmModuleAccess } from "@/components/admin/CrmModuleAccess";
 import { useAuth } from "@/context/AuthContext";
 import { useAdminAccess } from "@/context/AdminAccessContext";
@@ -567,6 +568,8 @@ export default function AdminCRM() {
                             {t(planMessage.error ? "crm_plan_error" : "crm_plan_saved")}
                           </p>}
                         </section>
+
+                        <CrmGuestAuthorization key={`guest-${user.id}`} userId={user.id} />
 
                         <CrmModuleAccess key={user.id} user={user}
                           onMarketAiChange={() => handleMarketAiAccess(user)}

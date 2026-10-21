@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { getGuestRevealHeader, getGuestRevealHeaderQuiet } from "@/services/individualGuestTypes";
 import { useTranslation } from "react-i18next";
 import i18n from "@/i18n";
 import {
@@ -972,7 +973,7 @@ function BiMobileExportadorSearch({ colors, onCreditsUpdate, onSpecialCreditsUpd
     try {
       const res = await guardedFetch(`${API_URL}/wine-imports/bi/exportadores/reveal`, {
         method: "POST",
-        headers: { ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}), "Content-Type": "application/json" },
+        headers: { ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}), "Content-Type": "application/json", ...getGuestRevealHeader() },
         body: JSON.stringify({ name }),
       });
       if (res.status === 402) { onSpecialCreditsUpdate?.(0); }
@@ -1238,7 +1239,7 @@ function BiMobileImportadoresSearch({ colors, onCreditsUpdate, isBlocked }: { co
     try {
       const res = await guardedFetch(`${API_URL}/wine-imports/bi/importadores/reveal`, {
         method: "POST",
-        headers: { ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}), "Content-Type": "application/json" },
+        headers: { ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}), "Content-Type": "application/json", ...getGuestRevealHeader() },
         body: JSON.stringify({ importador_name: importadorName }),
       });
       if (res.status === 402) { setCredits(0); }
@@ -2095,7 +2096,7 @@ function BiMobilePrecosRotuloSearch({ colors, onSpecialCreditsUpdate, specialCre
     try {
       const res = await guardedFetch(`${API_URL}/wine-imports/bi/retail-prices/reveal`, {
         method: "POST",
-        headers: { ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}), "Content-Type": "application/json" },
+        headers: { ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}), "Content-Type": "application/json", ...getGuestRevealHeader() },
         body: JSON.stringify({ id }),
       });
       if (res.status === 402) {
@@ -3485,12 +3486,15 @@ function InteligenciaView({ colors, bottomPad, session, isAdmin }: {
       return;
     }
     const headers = { Authorization: `Bearer ${session.access_token}` };
+    const walletHeader = getGuestRevealHeaderQuiet(); // null = blocked saved shared wallet, no personal fallback
     setCreditsLoading(true);
     setCreditsError(null);
     try {
       const [commonRes, specialRes] = await Promise.all([
         guardedFetch(`${API_URL}/wine-imports/credits`, { headers }),
-        guardedFetch(`${API_URL}/wine-imports/bi/reveal-credits`, { headers }),
+        walletHeader
+          ? guardedFetch(`${API_URL}/wine-imports/bi/reveal-credits`, { headers: { ...headers, ...walletHeader } })
+          : Promise.resolve(null),
       ]);
       const errors: string[] = [];
       if (commonRes.ok) {
@@ -3500,7 +3504,9 @@ function InteligenciaView({ colors, bottomPad, session, isAdmin }: {
       } else {
         errors.push("Não foi possível carregar seus créditos de busca.");
       }
-      if (specialRes.ok) {
+      if (!specialRes) {
+        setSpecialCredits(null);
+      } else if (specialRes.ok) {
         const special = await specialRes.json() as { credits_remaining: number; credits_total: number };
         setSpecialCredits(special.credits_remaining);
         setSpecialCreditsTotal(special.credits_total);
@@ -3516,6 +3522,11 @@ function InteligenciaView({ colors, bottomPad, session, isAdmin }: {
   }, [session?.access_token]);
 
   useEffect(() => { void fetchBiCredits(); }, [fetchBiCredits]);
+  useEffect(() => {
+    const a = DeviceEventEmitter.addListener('ibhub:reveal-wallet-changed', () => { void fetchBiCredits(); });
+    const b = DeviceEventEmitter.addListener('ibhub:guest-changed', () => { void fetchBiCredits(); });
+    return () => { a.remove(); b.remove(); };
+  }, [fetchBiCredits]);
 
   const hasPersonalAccess = permHasFeature("mercado:busca") || permHasFeature("mercado:idealbi") || isAdmin;
   const hasSearchAccess = hasPersonalAccess;

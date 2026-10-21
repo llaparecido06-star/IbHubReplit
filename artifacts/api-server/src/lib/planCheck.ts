@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import { createSupabaseClient as createClient } from "./supabase.js";
 import { fetchRevenueCatSubscriber } from "./revenuecatClient.js";
 import { hasMarketModuleFeatureGrant } from "./marketModuleAccess.js";
+import { getIndividualGuestFeatures } from "./individualGuest.js";
 
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL!;
 const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
@@ -204,7 +205,7 @@ export async function checkPlanFeature(
   if (isAnnualPlanActive(prof)) {
     // Annual plan is active — skip stripe_subscription_status check, use annual plan's features
   } else if (prof.stripe_subscription_status === "past_due") {
-    return false;
+    return (await getIndividualGuestFeatures(userId)).includes(featureKey);
   }
 
   const { data: planRow } = await supabaseAdmin
@@ -213,7 +214,7 @@ export async function checkPlanFeature(
     .eq("id", effectivePlan(prof))
     .maybeSingle();
   const planFeatures: string[] = (planRow as { features?: string[] } | null)?.features ?? [];
-  return planFeatures.includes(featureKey);
+  return planFeatures.includes(featureKey) || (await getIndividualGuestFeatures(userId)).includes(featureKey);
 }
 
 /**
@@ -317,6 +318,7 @@ export async function requirePlanFeature(
   if (isCourtesyActive(prof)) return true;
 
   if (!isAnnualPlanActive(prof) && prof.stripe_subscription_status === "past_due") {
+    if ((await getIndividualGuestFeatures(userId)).includes(featureKey)) return true;
     res.status(403).json({ error: "Assinatura com pagamento pendente. Regularize para acessar." });
     return false;
   }
@@ -328,7 +330,7 @@ export async function requirePlanFeature(
     .maybeSingle();
   const planFeatures: string[] = (planRow as { features?: string[] } | null)?.features ?? [];
 
-  if (!planFeatures.includes(featureKey)) {
+  if (!planFeatures.includes(featureKey) && !(await getIndividualGuestFeatures(userId)).includes(featureKey)) {
     res.status(403).json({ error: `Plano atual não inclui acesso à funcionalidade: ${featureKey}.` });
     return false;
   }
@@ -350,7 +352,10 @@ export async function checkAnyPlanFeature(
   if (prof.is_admin) return true;
   if (await hasMarketModuleFeatureGrant(userId, featureKeys)) return true;
   if (isCourtesyActive(prof)) return true;
-  if (!isAnnualPlanActive(prof) && prof.stripe_subscription_status === "past_due") return false;
+  if (!isAnnualPlanActive(prof) && prof.stripe_subscription_status === "past_due") {
+    const guestFeatures = await getIndividualGuestFeatures(userId);
+    return featureKeys.some(key => guestFeatures.includes(key));
+  }
 
   const { data: planRow } = await supabaseAdmin
     .from("plans")
@@ -358,7 +363,9 @@ export async function checkAnyPlanFeature(
     .eq("id", effectivePlan(prof))
     .maybeSingle();
   const planFeatures: string[] = (planRow as { features?: string[] } | null)?.features ?? [];
-  return featureKeys.some(key => planFeatures.includes(key));
+  if (featureKeys.some(key => planFeatures.includes(key))) return true;
+  const guestFeatures = await getIndividualGuestFeatures(userId);
+  return featureKeys.some(key => guestFeatures.includes(key));
 }
 
 /**
@@ -385,6 +392,8 @@ export async function requireAnyPlanFeature(
   if (isCourtesyActive(prof)) return true;
 
   if (!isAnnualPlanActive(prof) && prof.stripe_subscription_status === "past_due") {
+    const guestFeatures = await getIndividualGuestFeatures(userId);
+    if (featureKeys.some(key => guestFeatures.includes(key))) return true;
     res.status(403).json({ error: "Assinatura com pagamento pendente. Regularize para acessar." });
     return false;
   }
@@ -397,6 +406,8 @@ export async function requireAnyPlanFeature(
   const planFeatures: string[] = (planRow as { features?: string[] } | null)?.features ?? [];
 
   if (featureKeys.some(key => planFeatures.includes(key))) return true;
+  const guestFeatures = await getIndividualGuestFeatures(userId);
+  if (featureKeys.some(key => guestFeatures.includes(key))) return true;
 
   res.status(403).json({ error: "Plano atual não inclui acesso a esta funcionalidade." });
   return false;

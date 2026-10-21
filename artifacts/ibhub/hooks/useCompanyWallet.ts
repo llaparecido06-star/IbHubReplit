@@ -4,8 +4,13 @@ import { useFocusEffect } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '@/context/AuthContext';
 import { API_URL, guardedFetch } from '@/services/api/_shared';
+import { setRevealWallet, type RevealWalletMode } from '@/services/individualGuestTypes';
+import { DeviceEventEmitter } from 'react-native';
+
+export type WalletKind = 'company' | 'individual_guest';
 
 export interface WalletOption {
+  kind?: WalletKind;
   company_id: string;
   company_name: string;
   owner_id: string;
@@ -206,6 +211,7 @@ export function useCompanyWallet() {
       selectionLoadedForUserRef.current = user.id;
       setSelectionLoadedForUser(user.id);
     }
+    DeviceEventEmitter.emit('ibhub:wallet-selection-changed');
     if (walletId === null) {
       finishPendingSelection();
       return;
@@ -250,6 +256,20 @@ export function useCompanyWallet() {
     await loadOptions();
   }, [getStorageKey, user?.id, persistChoice, loadOptions, finishPendingSelection]);
 
+  useEffect(() => {
+    const sub = DeviceEventEmitter.addListener('ibhub:guest-changed', () => { void loadOptionsRef.current(); });
+    // Other instances (tabs shell, market) share the persisted choice; re-read it.
+    const sel = DeviceEventEmitter.addListener('ibhub:wallet-selection-changed', async () => {
+      const key = getStorageKey();
+      if (!key || selectionPendingRef.current) return;
+      const saved = await AsyncStorage.getItem(key);
+      setSelectedWalletId(saved && saved !== 'personal' ? saved : null);
+      setHasExplicitChoice(saved !== null);
+      void loadOptionsRef.current();
+    });
+    return () => { sub.remove(); sel.remove(); };
+  }, [getStorageKey]);
+
   const activeWallet = selectedWalletId && options ? options.wallets.find(w => w.company_id === selectedWalletId) : null;
   const selectionBelongsToCurrentUser = !!user?.id && selectionLoadedForUser === user.id;
   const optionsAreCurrent = !!user?.id && optionsLoadedForUser === user.id;
@@ -260,6 +280,26 @@ export function useCompanyWallet() {
     (!selectedWalletId && !!error && !hasExplicitChoice) ||
     (!!selectedWalletId && (!optionsAreCurrent || !!error || !activeWallet || !activeWallet.can_spend));
   
+  // Reveal wallet mode for code outside this hook. A saved shared selection that is not
+  // validated is "blocked" and can never fall back to the personal wallet.
+  let revealMode: RevealWalletMode = 'personal';
+  if (!user?.id) revealMode = 'personal';
+  else if (!selectionReady || !selectionBelongsToCurrentUser) revealMode = 'blocked';
+  else if (selectedWalletId) {
+    if (!optionsAreCurrent || !!error || !activeWallet) revealMode = 'blocked';
+    else if (activeWallet.kind === 'individual_guest') revealMode = activeWallet.can_spend ? 'guest' : 'blocked';
+    else revealMode = 'company'; // legacy company reveals stay personal
+  }
+  const revealId = revealMode === 'guest' ? selectedWalletId : null;
+  const revealActionsRef = useRef({ retry: () => {}, usePersonal: () => {} });
+  revealActionsRef.current = { retry: () => { void loadOptions(); }, usePersonal: () => { void selectWallet(null); } };
+  useEffect(() => {
+    setRevealWallet({ mode: revealMode, id: revealId }, {
+      retry: () => revealActionsRef.current.retry(),
+      usePersonal: () => revealActionsRef.current.usePersonal(),
+    });
+  }, [revealMode, revealId]);
+
   const creditsRemaining = isCompanyBlocked ? 0 : (activeWallet ? activeWallet.credits_remaining : (optionsAreCurrent ? options?.personal.credits_remaining ?? 0 : 0));
   const creditsTotal = isCompanyBlocked ? 0 : (activeWallet ? activeWallet.credits_total : (optionsAreCurrent ? options?.personal.credits_total ?? 0 : 0));
   const creditsKnown = optionsAreCurrent && !error && !isCompanyBlocked;

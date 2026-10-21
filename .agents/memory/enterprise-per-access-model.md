@@ -14,4 +14,10 @@ O usuário definiu três modalidades para a proposta:
 
 **Why:** O objetivo declarado é vender mais acessos no mesmo cliente com contratação personalizada, preservando expressamente as condições das empresas existentes e distinguindo o benefício adicional do plano individual mais caro.
 
+**Decisão de segurança do compartilhamento:** carteiras pessoais e compartilhadas
+não são somadas; uma carteira selecionada indisponível deve bloquear a operação
+até escolha explícita, nunca consumir automaticamente a carteira pessoal.
+**Why:** O convidado pode ter plano próprio e o mesmo pedido não pode mudar de
+pagador silenciosamente por falha de rede, expiração ou retirada do vínculo.
+
 **How to apply:** Diferenciar empresa contratante, quantidade contratada e beneficiários. Não migrar empresas existentes nem inferir elegibilidade pelo nome do plano. Manter rastreabilidade e conservação de saldos em transferência/redistribuição, sem renovar cota por troca. No convidado, compartilhar IA/revelações e benefícios-base, nunca senha, poderes do titular, liberações administrativas particulares ou conteúdo privado. Não fundir carteiras Corporativa e individual nem presumir preços/descontos/pró-rata. Convidados são benefício individual; não multiplicar licenças Corporativas. O exemplo de seis acessos não comprova contrato específico.

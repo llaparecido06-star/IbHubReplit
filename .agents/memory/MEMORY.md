@@ -113,3 +113,4 @@
 - [TLS direto no Supabase](supabase-verified-tls.md) — a conexão PostgreSQL exige a CA oficial; não desative a verificação nem confie em um PEM apenas por existir.
 - [Cobrança por dados na IA](market-ai-data-delivery-billing.md) — dados entregues cobram mesmo se incorretos; ausência e falhas técnicas não; duplo check separado.
 - [Empresarial por acesso](enterprise-per-access-model.md) — contratação de múltiplos acessos por empresa, com expansão no mesmo cliente; condições comerciais ainda em definição.
+- [Autorização financeira publicada](live-wallet-authorization.md) — preserve o SQL legado real e seu proprietário; migração local pode divergir do banco publicado.

@@ -1,7 +1,10 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { getCachedSession } from "@/lib/supabase";
 
+export type WalletKind = "company" | "individual_guest";
+
 export interface CompanyWallet {
+  kind?: WalletKind;
   company_id: string;
   company_name: string;
   owner_id: string;
@@ -57,7 +60,20 @@ export function useCompanyWallets(userId: string | undefined | null) {
       } else {
         localStorage.removeItem(storageKey);
       }
+      window.dispatchEvent(new Event("ibhub:wallet-selection-changed"));
     }
+  }, [storageKey]);
+
+  // Other hook instances (shell, reveals) must see the same saved choice.
+  useEffect(() => {
+    if (!storageKey) return;
+    const reread = () => setRawSelectedId(localStorage.getItem(storageKey) || null);
+    window.addEventListener("ibhub:wallet-selection-changed", reread);
+    window.addEventListener("storage", reread);
+    return () => {
+      window.removeEventListener("ibhub:wallet-selection-changed", reread);
+      window.removeEventListener("storage", reread);
+    };
   }, [storageKey]);
 
   const fetchOptions = useCallback(async () => {
@@ -113,8 +129,13 @@ export function useCompanyWallets(userId: string | undefined | null) {
       fetchOptions();
     };
 
+    const onGuestChanged = () => { fetchOptions(); };
     window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
+    window.addEventListener("ibhub:guest-changed", onGuestChanged);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("ibhub:guest-changed", onGuestChanged);
+    };
   }, [fetchOptions]);
 
   const currentOptions = optionsUserId === userId ? options : null;
@@ -122,6 +143,28 @@ export function useCompanyWallets(userId: string | undefined | null) {
     if (!currentOptions || !rawSelectedId) return null;
     return currentOptions.wallets.find(w => w.company_id === rawSelectedId && w.can_spend) || null;
   }, [currentOptions, rawSelectedId]);
+
+  // Reveal requests read this marker: personal | company | guest:<id> | blocked.
+  // A saved shared selection that is not validated can never fall back to personal.
+  const revealKey = userId ? `ibhub_reveal_wallet_${userId}` : null;
+  useEffect(() => {
+    if (!revealKey) return;
+    localStorage.setItem(revealKey, rawSelectedId ? "blocked" : "personal");
+  }, [revealKey, rawSelectedId]);
+  useEffect(() => {
+    if (!revealKey || loading) return;
+    let mode = "personal";
+    if (rawSelectedId) {
+      const w = currentOptions?.wallets.find(x => x.company_id === rawSelectedId);
+      if (error !== null || !w) mode = "blocked";
+      else if (w.kind === "individual_guest") mode = w.can_spend ? `guest:${w.company_id}` : "blocked";
+      else mode = "company"; // legacy company reveals stay personal
+    }
+    if (localStorage.getItem(revealKey) !== mode) {
+      localStorage.setItem(revealKey, mode);
+      window.dispatchEvent(new Event("ibhub:reveal-wallet-changed"));
+    }
+  }, [revealKey, loading, error, currentOptions, rawSelectedId]);
 
   // A persisted company selection remains selected (and therefore blocks debit)
   // until it is revalidated or the user explicitly switches to personal.

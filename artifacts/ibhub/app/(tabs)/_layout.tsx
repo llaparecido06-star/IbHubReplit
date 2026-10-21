@@ -11,6 +11,15 @@ import { useUnread } from "@/context/UnreadContext";
 import { useMarketFeedBadge } from "@/context/MarketFeedBadgeContext";
 import { useTranslation } from "react-i18next";
 import LoginScreen from "../(auth)/login";
+import { useGuestStatusSync } from "@/hooks/useIndividualGuest";
+import { useCompanyWallet } from "@/hooks/useCompanyWallet";
+
+// Null-rendering shell sync: guest status + saved wallet selection, scoped to the session user.
+function GuestShellSync() {
+  useGuestStatusSync();
+  useCompanyWallet();
+  return null;
+}
 
 export default function TabLayout() {
   const colors    = useColors();
@@ -79,6 +88,8 @@ export default function TabLayout() {
   });
 
   return (
+    <>
+    <GuestShellSync />
     <Tabs
       screenOptions={{
         tabBarActiveTintColor: colors.gold,
@@ -185,5 +196,6 @@ export default function TabLayout() {
         }}
       />
     </Tabs>
+    </>
   );
 }

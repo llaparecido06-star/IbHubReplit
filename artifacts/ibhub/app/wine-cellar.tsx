@@ -1,4 +1,6 @@
 import { useRouter } from "expo-router";
+import { DeviceEventEmitter } from "react-native";
+import { getGuestRevealHeaderQuiet } from "@/services/individualGuestTypes";
 import React, { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import i18n from "@/i18n";
@@ -194,6 +196,12 @@ export default function WineCellarScreen() {
 
   const [aiCredits, setAiCredits]         = useState<number | null>(null);
   const [revealCredits, setRevealCredits] = useState<number | null>(null);
+  const [walletTick, setWalletTick] = useState(0);
+  useEffect(() => {
+    const a = DeviceEventEmitter.addListener('ibhub:reveal-wallet-changed', () => setWalletTick(n => n + 1));
+    const b = DeviceEventEmitter.addListener('ibhub:guest-changed', () => setWalletTick(n => n + 1));
+    return () => { a.remove(); b.remove(); };
+  }, []);
 
   useEffect(() => {
     if (!session?.access_token) return;
@@ -206,15 +214,17 @@ export default function WineCellarScreen() {
         if (d?.credits_remaining !== undefined) setAiCredits(d.credits_remaining);
       })
       .catch(() => {});
+    const walletHeader = getGuestRevealHeaderQuiet();
+    if (!walletHeader) { setRevealCredits(null); return; } // blocked shared wallet: no personal fallback
     void guardedFetch(`${apiUrl}/wine-imports/bi/reveal-credits`, {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { Authorization: `Bearer ${token}`, ...walletHeader },
     })
       .then(r => r.ok ? r.json() : null)
       .then((d: { credits_remaining?: number } | null) => {
         if (d?.credits_remaining !== undefined) setRevealCredits(d.credits_remaining);
       })
       .catch(() => {});
-  }, [session?.access_token, apiUrl]);
+  }, [session?.access_token, apiUrl, walletTick]);
 
   const FILTER_OPTIONS: { key: FilterKey; label: string }[] = [
     { key: "todos",       label: t("wine_cellar_screen.filter_all") },

@@ -1,4 +1,6 @@
 import React from "react";
+import { useTranslation } from "react-i18next";
+import { guestText } from "@/i18n/guestText";
 import type { CompanyWalletsOptions } from "@/hooks/useCompanyWallets";
 
 const GOLD   = "#c9a84c";
@@ -16,6 +18,9 @@ export interface WalletSelectorProps {
 }
 
 export function WalletSelector({ options, selectedWalletId, onSelect, loading, disabled }: WalletSelectorProps) {
+  const { i18n } = useTranslation();
+  const label = (w: { kind?: string; company_name: string }) =>
+    w.kind === "individual_guest" ? guestText(i18n.language, "wallet_shared") : w.company_name;
   if (loading) {
     return <div style={{ fontSize: 13, color: MUTED }}>Carregando carteiras...</div>;
   }
@@ -57,12 +62,12 @@ export function WalletSelector({ options, selectedWalletId, onSelect, loading, d
         </option>
         {selectedWalletId && !selectedWalletIsAvailable && (
           <option value={selectedWalletId} disabled>
-            Carteira empresarial selecionada — acesso não validado
+            {guestText(i18n.language, "wallet_unavailable")}
           </option>
         )}
         {spendableWallets.map(w => (
           <option key={w.company_id} value={w.company_id}>
-            {w.company_name} ({w.credits_remaining} créditos)
+            {label(w)} ({w.credits_remaining} créditos)
           </option>
         ))}
       </select>
