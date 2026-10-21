@@ -112,3 +112,4 @@
 - [Argentina: empresa e produto](argentina-company-product-scope.md) — nomes comerciais não definem tipo; perguntas completas de produto e acompanhamentos têm escopos distintos.
 - [TLS direto no Supabase](supabase-verified-tls.md) — a conexão PostgreSQL exige a CA oficial; não desative a verificação nem confie em um PEM apenas por existir.
 - [Cobrança por dados na IA](market-ai-data-delivery-billing.md) — dados entregues cobram mesmo se incorretos; ausência e falhas técnicas não; duplo check separado.
+- [Empresarial por acesso](enterprise-per-access-model.md) — contratação de múltiplos acessos por empresa, com expansão no mesmo cliente; condições comerciais ainda em definição.
