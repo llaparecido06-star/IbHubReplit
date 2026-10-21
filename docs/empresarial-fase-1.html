@@ -36,6 +36,8 @@ li{margin:6px 0}code{background:#edf1f5;padding:2px 4px;border-radius:3px}
 <li>Cada acesso Corporativo terá créditos individuais e acessos de Mercado e Apresentações correspondentes ao plano contratado, sem carteira compartilhada como padrão. Desconto financeiro não reduz nem aumenta cotas ou permissões.</li>
 <li>O beneficiário pode manter sua assinatura individual: carteira da empresa e carteira individual coexistem separadas. Não criar múltiplos vínculos Corporativos para o mesmo usuário.</li>
 <li>Na troca de beneficiário, o substituto recebe somente os créditos corporativos ainda disponíveis do antecessor. Sem substituto cadastrado, o saldo é dividido entre os usuários ativos da empresa, sem criação de créditos.</li>
+<li>Na renovação, a cota de uma licença ainda vaga fica reservada nessa licença para o próximo beneficiário, com a validade aplicável ao ciclo. Não é redistribuída automaticamente aos usuários ativos.</li>
+<li>Se um novo beneficiário entrar depois de o saldo da vaga já ter sido dividido, redistribuir os saldos corporativos ainda disponíveis entre os usuários ativos, incluindo o novo usuário. Não recuperar créditos consumidos, conceder cota integral extra ou utilizar carteiras individuais.</li>
 <li>Preço, mínimo, desconto, vigência e alterações de quantidade durante o ciclo serão personalizados via CRM. Liberação da nova modalidade será manual.</li>
 </ul>
 
@@ -90,6 +92,8 @@ li{margin:6px 0}code{background:#edf1f5;padding:2px 4px;border-radius:3px}
 <li><strong>Sobreposição definida:</strong> assinatura individual e um vínculo Corporativo podem coexistir, mantendo carteiras separadas. Mostrar origem, saldo e vigência e exigir escolha explícita para consumir; nunca debitar a outra origem como fallback silencioso. Módulos devem ser autorizados por uma origem válida, e selecionar carteira não cria permissões ausentes.</li>
 <li><strong>Substituição definida:</strong> transferir ao novo beneficiário apenas o saldo corporativo remanescente, com origem e validade preservadas. Não transferir histórico privado nem extras pessoais. A operação deve ser atômica com remoção do acesso anterior.</li>
 <li><strong>Vaga sem substituto:</strong> redistribuir o saldo corporativo remanescente entre beneficiários ativos, separadamente por tipo de crédito. Registrar origem, destinatários e quantidade; não redistribuir novamente o mesmo saldo. O total conservado não pode aumentar e redistribuição não muda o plano ou os módulos dos destinatários.</li>
+<li><strong>Renovação com vaga:</strong> a nova cota de uma licença desocupada fica reservada na própria licença para o próximo beneficiário. A reserva não altera a validade, não implica acumulação entre ciclos nem autoriza consumo por outra licença.</li>
+<li><strong>Entrada após redistribuição:</strong> refazer a divisão dos saldos corporativos disponíveis entre os beneficiários ativos, incluindo o novo. Redistribuir apenas saldo elegível e não consumido, mantendo tipo, origem e validade, sem atingir carteiras pessoais nem reservas de outras licenças vagas. A operação deve ser atômica e idempotente; registrar saldos antes e depois e bloquear débitos concorrentes durante a movimentação.</li>
 <li><strong>Expansão empresarial:</strong> aumento de quantidade exige autorização comercial registrada; inclusão de usuário não é, por si só, autorização para cobrar.</li>
 <li><strong>Sem propagação:</strong> convidados são benefício da nova oferta individual Enterprise; as licenças Corporativas não geram acessos além da quantidade contratada.</li>
 <li><strong>Contrato:</strong> registrar versão da oferta, módulos, cotas, quantidade, ciclo e condições aceitas. Mudanças futuras do catálogo não podem reescrever silenciosamente o contrato.</li>
@@ -118,13 +122,16 @@ li{margin:6px 0}code{background:#edf1f5;padding:2px 4px;border-radius:3px}
 <tr><td>Cortesias Enterprise recebem convidado?</td><td>DECIDIDO: somente por autorização explícita no CRM, não automaticamente.</td><td>Resolvido</td></tr>
 <tr><td>Revelação de dados do convidado</td><td>Carteira também compartilhada com o titular, sem duplicar cota.</td><td>Resolvido</td></tr>
 <tr><td>Troca de beneficiário</td><td>Novo beneficiário recebe saldo remanescente; sem substituto, distribuir aos usuários ativos.</td><td>Diretriz resolvida; detalhes de redistribuição abaixo</td></tr>
+<tr><td>Renovação de licença ainda vaga</td><td>Reservar a cota na licença para o próximo beneficiário; não distribuir aos ativos na renovação.</td><td>Resolvido</td></tr>
+<tr><td>Ingresso depois de redistribuição anterior</td><td>Redistribuir os saldos corporativos ainda disponíveis entre os ativos, incluindo o novo usuário; sem recuperar consumo anterior ou criar créditos.</td><td>Resolvido</td></tr>
 <tr><td>Preço, mínimo, desconto e vigência Corporativa</td><td>Personalizados por empresa e registrados no CRM; desconto sobre o total financeiro, não sobre créditos.</td><td>Resolvido</td></tr>
 <tr><td>Aumento/redução no meio do ciclo</td><td>Personalizados via CRM, com efeitos expressamente registrados.</td><td>Resolvido</td></tr>
 <tr><td>Planos mistos ou múltiplos vínculos</td><td>Somente um tipo de plano ativo no contrato e um vínculo Corporativo por beneficiário; assinatura individual pode coexistir com carteira independente.</td><td>Resolvido</td></tr>
 <tr><td>Início de vigência do novo modelo</td><td>Liberação manual autorizada, não automática por publicação.</td><td>Resolvido</td></tr>
 </tbody></table></div>
 <h3>Casos de redistribuição a fechar antes da implementação financeira</h3>
-<p>As diretrizes não definem ainda: destino de saldo quando não restar usuário ativo; tratamento das sobras na divisão de créditos inteiros; tratamento de uma vaga ocupada depois de seu saldo ter sido redistribuído; e renovação de cotas de vagas que continuarem desocupadas. Não retirar créditos já consumidos nem conceder novamente o mesmo saldo. Essas situações precisam de regra explícita na fase de desenho transacional, sem alterar a diretriz aprovada.</p>
+<p>Renovação de vaga e ingresso após redistribuição estão decididos acima. Ainda precisam de regra explícita no desenho transacional: destino do saldo quando não restar usuário ativo e tratamento das sobras na divisão de créditos inteiros. Nenhuma dessas situações autoriza descarte silencioso, alteração de validade, recuperação de créditos consumidos ou concessão duplicada. Não confundir redistribuição do saldo na saída com reserva da nova cota de uma vaga na renovação.</p>
+<p><strong>Exemplo de ingresso após redistribuição:</strong> três usuários ativos possuem 30, 20 e 10 créditos corporativos de IA disponíveis. Ao entrar um quarto beneficiário em vaga cujo saldo já foi dividido, os 60 créditos disponíveis podem ser redivididos em 15 para cada um. O total continua 60; créditos pessoais, consumo anterior e reservas de outras vagas não entram nessa conta. Revelações seguem a mesma regra, em operação separada e sem conversão entre tipos.</p>
 
 <h2>7. Próxima execução e critérios de aceite</h2>
 <p>Próxima fase: desenhar contratos, licenças, carteiras por origem e CRM específico; detalhar os casos de redistribuição; implementar regras no servidor; integrar web e aplicativo; conectar renovação; validar por fixtures e piloto autorizado. Manter as condições dos contratos legados.</p>
@@ -136,6 +143,8 @@ li{margin:6px 0}code{background:#edf1f5;padding:2px 4px;border-radius:3px}
 <li>Seis licenças Exclusive ativas geram seis benefícios individuais, não convidados extras nem uma carteira agregada.</li>
 <li>Remoção e substituição preservam consumo, direitos pessoais e extras, sem copiar histórico privado.</li>
 <li>Redistribuições conservam saldo por tipo de crédito, não duplicam em repetições ou concorrência e não ampliam permissões de módulos.</li>
+<li>Na renovação, uma vaga permanece com sua cota reservada e não beneficia automaticamente os ativos.</li>
+<li>Um ingresso após redistribuição redivide apenas os saldos corporativos disponíveis entre os ativos e o novo beneficiário, sem gerar cota adicional nem retirar reservas de outras vagas.</li>
 <li>Os quatro planos podem ser contratados no Corporativo, um tipo por contrato; quantidade e desconto não modificam benefícios unitários.</li>
 <li>Carteira Corporativa e individual coexistem sem fusão, cancelamento ou consumo silencioso da outra origem.</li>
 <li>Liberação manual é requisito; publicação ou sincronização de pagamento não habilita a modalidade por conta própria.</li>
