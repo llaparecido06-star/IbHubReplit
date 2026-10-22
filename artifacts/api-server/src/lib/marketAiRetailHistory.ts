@@ -23,12 +23,43 @@ const locales: Record<string, HistoryLocale> = {
 };
 const norm = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
   .toUpperCase().trim().replace(/\s+/g, " ");
+const latestLocales: Record<string, HistoryLocale> = {
+  pt: {
+    question: "Consultar este mesmo recorte na última base mensal de preços disponível.",
+    note: "Também podemos consultar este mesmo recorte na última base mensal de preços disponível. Essa é uma nova pesquisa: se houver entrega de dados, será consumido outro crédito.",
+  },
+  en: {
+    question: "Query this same scope in the latest monthly price dataset.",
+    note: "You can also query this same scope in the latest monthly price dataset. This is a new search: another credit is used only if data is delivered.",
+  },
+  es: {
+    question: "Consultar este mismo recorte en la última base mensual de precios disponible.",
+    note: "También podemos consultar este mismo recorte en la última base mensual de precios disponible. Es una nueva consulta: se consume otro crédito solo si se entregan datos.",
+  },
+  fr: {
+    question: "Consulter ce même périmètre dans la dernière base mensuelle de prix disponible.",
+    note: "Vous pouvez aussi consulter ce même périmètre dans la dernière base mensuelle de prix disponible. Il s’agit d’une nouvelle recherche : un autre crédit est utilisé uniquement si des données sont fournies.",
+  },
+  it: {
+    question: "Consultare questo stesso perimetro nella base mensile dei prezzi più recente disponibile.",
+    note: "È possibile consultare lo stesso perimetro nella base mensile dei prezzi più recente disponibile. È una nuova ricerca: viene utilizzato un altro credito solo se vengono forniti dati.",
+  },
+};
+export function isRetailLatestQuestion(question: string): boolean {
+  return Object.values(latestLocales).some(value => norm(value.question) === norm(question));
+}
+export function appendRetailLatestOffer(answer: string, language: string): string {
+  return appendOffer(answer, language, latestLocales);
+}
 export function isRetailHistoryQuestion(question: string): boolean {
   return Object.values(locales).some(value => norm(value.question) === norm(question));
 }
 export function appendRetailHistoryOffer(answer: string, language: string): string {
+  return appendOffer(answer, language, locales);
+}
+function appendOffer(answer: string, language: string, choices: Record<string, HistoryLocale>): string {
   const key = language.toLowerCase().split(/[-_]/)[0];
-  const locale = locales[key] ?? locales.pt;
+  const locale = choices[key] ?? choices.pt;
   const label = ({pt:"também",en:"also",es:"también",fr:"aussi",it:"anche"} as Record<string,string>)[key] ?? "também";
   // Existing web/mobile clients parse this block when reopening a saved chat,
   // hide it from the message body and render its questions as clickable chips.
@@ -36,6 +67,9 @@ export function appendRetailHistoryOffer(answer: string, language: string): stri
 }
 /** Reconstruct the same chip from persisted answers without another provider call. */
 export function retailHistorySuggestions(answer: string): string[] {
+  if (answer.includes("Fonte: consolidado de 24 meses")) {
+    return Object.values(latestLocales).filter(locale => answer.includes(locale.note)).map(locale => locale.question);
+  }
   if (!answer.includes("Fonte: Retail mensal")) return [];
   return Object.values(locales).filter(locale => answer.includes(locale.note)).map(locale => locale.question);
 }

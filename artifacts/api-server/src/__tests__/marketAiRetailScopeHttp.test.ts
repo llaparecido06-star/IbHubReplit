@@ -143,7 +143,7 @@ vi.mock("openai", () => ({
 }));
 
 import marketAiRouter, { extractSuggestions, finalizeRetailToolCall } from "../routes/marketAi.js";
-import { isRetailHistoryQuestion } from "../lib/marketAiRetailHistory.js";
+import { isRetailLatestQuestion } from "../lib/marketAiRetailHistory.js";
 const app = express();
 app.use(express.json());
 app.use(marketAiRouter);
@@ -191,23 +191,25 @@ const monthlyRow = (id: number, marca: string, price: number, extra: Record<stri
   GARRAFAS: "10", LITROS: "7,5", CX9L: "0,83", "PREÇO": String(price).replace(".", ","),
   FATURAMENTO: String(price*10), "SEG PRECO RETAIL": "J", ...extra,
 });
-describe("Retail monthly default and separately identified consolidated fallback", () => {
-  it("offers a persisted clickable historical question without querying or charging for it automatically",async()=>{
+const askMonthly = (question: string) => ask(`${question} Na fonte mensal.`);
+describe("Retail consolidated default and optional latest monthly prices", () => {
+  it("offers a persisted latest-price chip without querying or charging for it automatically",async()=>{
     state.proposedTool="search_retail_products";state.proposed={marca:"ALFA"};
     state.monthlyRows=[monthlyRow(1,"ALFA",80)];state.rows=[row(1,"ALFA",120)];
     const response=await ask("Quais os SKUs da ALFA?");
-    expect(response.body.answer).toContain("Última atualização disponível");
-    expect(response.body.answer).toContain("09/2026");
+    expect(response.body.answer).toContain("Fonte: consolidado de 24 meses");
+    expect(response.body.answer).toContain("R$ 120,00");
+    expect(response.body.answer).not.toContain("R$ 80,00");
     expect(response.body.answer).toContain("será consumido outro crédito");
     expect(response.body.suggestions).toHaveLength(1);
-    expect(isRetailHistoryQuestion(response.body.suggestions[0])).toBe(true);
+    expect(isRetailLatestQuestion(response.body.suggestions[0])).toBe(true);
     expect(extractSuggestions(state.commits[0].p_assistant_content)).toEqual(response.body.suggestions);
-    expect(state.queries.filter(q=>q.table==="market_brasil_retail")).toHaveLength(0);
+    expect(state.queries.filter(q=>q.table==="market_ai_brasil_retail_mensal")).toHaveLength(0);
     expect(state.commits).toHaveLength(1);expect(state.credits).toBe(19);
   });
   it("clicking the suggestion replays the owned scope and SKU ordering, with just one new debit",async()=>{
     state.proposedTool="search_retail_products";state.proposed={marca:"ALFA"};
-    state.monthlyRows=[monthlyRow(1,"ALFA",80)];
+    state.monthlyRows=[monthlyRow(1,"ALFA",80),monthlyRow(2,"ALFA",90,{GARRAFAS:"200"})];
     state.rows=[row(1,"ALFA",120),row(2,"ALFA",140,{GARRAFAS:"200"}),row(3,"BETA",999)];
     const first=await ask("Quais os SKUs da ALFA a partir de R$50, apenas 750ml?");
     const originalCall=structuredClone(state.commits[0].p_execution_plan.execution.tool_args[0]);
@@ -216,18 +218,19 @@ describe("Retail monthly default and separately identified consolidated fallback
     state.proposedTool="get_retail_stats";state.proposed={group_by:"categoria",marca:"BETA"};
     const second=await ask(first.body.suggestions[0]);
     expect(second.status).toBe(200);
-    expect(second.body.answer).toContain("referência histórica");
-    expect(second.body.answer).toContain("R$ 120,00");
-    expect(second.body.answer).toContain("R$ 140,00");
-    expect(second.body.answer).not.toMatch(/R\$ (?:80|999),00/);
-    expect(second.body.answer.indexOf("R$ 140,00")).toBeLessThan(second.body.answer.indexOf("R$ 120,00"));
+    expect(second.body.answer).toContain("Retail mensal · 09/2026");
+    expect(second.body.answer).toContain("Última atualização disponível");
+    expect(second.body.answer).toContain("R$ 80,00");
+    expect(second.body.answer).toContain("R$ 90,00");
+    expect(second.body.answer).not.toMatch(/R\$ (?:120|140|999),00/);
+    expect(second.body.answer.indexOf("R$ 90,00")).toBeLessThan(second.body.answer.indexOf("R$ 80,00"));
     expect(second.body.suggestions).toEqual([]);
     expect(state.phase).toBe(0);
     expect(state.commits).toHaveLength(2);expect(state.credits).toBe(18);
     expect(state.commits[1].p_execution_plan.execution.tool_args[0]).toEqual(originalCall);
-    expect(state.commits[1].p_execution_plan.execution.retail_data_policy.preferred).toBe("consolidated");
+    expect(state.commits[1].p_execution_plan.execution.retail_data_policy.preferred).toBe("monthly");
     expect(state.commits[1].p_execution_plan.plan_hash).not.toBe(state.commits[0].p_execution_plan.plan_hash);
-    expect(state.queries.filter(q=>q.table==="market_ai_brasil_retail_mensal")).toHaveLength(monthlyQueries);
+    expect(state.queries.filter(q=>q.table==="market_ai_brasil_retail_mensal").length).toBeGreaterThan(monthlyQueries);
     const replay=await request.post("/market-ai/chat").send({
       session_id:state.sessionId,question:first.body.suggestions[0],lang:"pt",
       turn_id:second.body.turn_id,plan_hash:second.body.plan_hash,
@@ -237,15 +240,16 @@ describe("Retail monthly default and separately identified consolidated fallback
     expect(replay.body.answer).toBe(second.body.answer);
     expect(state.commits).toHaveLength(2);expect(state.credits).toBe(18);
   });
-  it.each(["empty","failure"])("does not charge the historical click when the consolidated source is %s",async outcome=>{
+  it.each(["empty","failure"])("does not charge the latest-price click when the monthly source is %s or repeat historical data",async outcome=>{
     state.proposedTool="search_retail_products";state.proposed={marca:"ALFA"};
     state.monthlyRows=[monthlyRow(1,"ALFA",80)];state.rows=[row(1,"ALFA",120)];
     const first=await ask("Quais os SKUs da ALFA?");
-    if(outcome==="empty")state.rows=[];else state.sourceFail=true;
+    if(outcome==="empty")state.monthlyRows=[];else state.monthlyFail=true;
     const second=await ask(first.body.suggestions[0]);
     expect(second.status).toBe(200);
     expect(state.commits).toHaveLength(1);expect(state.credits).toBe(19);
-    expect(second.body.suggestions.some((s:string)=>isRetailHistoryQuestion(s))).toBe(false);
+    expect(second.body.suggestions.some((s:string)=>isRetailLatestQuestion(s))).toBe(false);
+    expect(second.body.answer).not.toContain("R$ 120,00");
   });
   it("does not guess a historical scope from a chip without an owned previous Retail plan",async()=>{
     const response=await ask("Consultar este mesmo recorte no consolidado dos últimos 24 meses.");
@@ -262,7 +266,7 @@ describe("Retail monthly default and separately identified consolidated fallback
       monthlyRow(1,"ALFA",70,{ANO:2025,"MÊS":"DEZEMBRO"}),
     ];
     const original = structuredClone(state.monthlyRows);
-    const response = await ask("Quais os SKUs da ALFA?");
+    const response = await askMonthly("Quais os SKUs da ALFA?");
     expect(response.body.answer).toContain("R$ 90,00");
     expect(response.body.answer).toContain("Retail mensal · 10/2026");
     expect(response.body.answer).not.toMatch(/R\$ (?:999|80|70),00/);
@@ -280,7 +284,7 @@ describe("Retail monthly default and separately identified consolidated fallback
     state.proposedTool = "search_retail_products"; state.proposed = { marca:"ALFA" };
     state.monthlyRows = [monthlyRow(2,"BETA",55)];
     state.rows = [row(1,"ALFA",120)];
-    const response=await ask("Quais os SKUs da ALFA?");
+    const response=await askMonthly("Quais os SKUs da ALFA?");
     expect(response.body.answer).toContain("R$ 120,00");
     expect(response.body.answer).toContain("Fonte alternativa: consolidado de 24 meses");
     expect(response.body.answer).toContain("não preços atuais");
@@ -292,7 +296,7 @@ describe("Retail monthly default and separately identified consolidated fallback
   });
   it("does not substitute a failed monthly source with historical data or charge", async () => {
     state.monthlyFail=true; state.rows=[row(1,"ALFA",120)];
-    const response=await ask("Quais os SKUs da ALFA?");
+    const response=await askMonthly("Quais os SKUs da ALFA?");
     expect(response.body.answer).toContain("indisponível");
     expect(response.body.answer).not.toContain("R$ 120");
     expect(state.commits).toHaveLength(0);expect(state.credits).toBe(20);
@@ -302,7 +306,7 @@ describe("Retail monthly default and separately identified consolidated fallback
     state.proposedTool="search_retail_products";state.proposed={marca:"ALFA"};
     state.monthlyRows=[monthlyRow(1,"ALFA",80),monthlyRow(1,"OUTRA MARCA",90)];
     state.rows=[row(1,"ALFA",120)];
-    const response=await ask("Quais os SKUs da ALFA?");
+    const response=await askMonthly("Quais os SKUs da ALFA?");
     expect(response.body.answer).toContain("Não foi possível validar");
     expect(response.body.answer).not.toContain("R$ 120");
     expect(state.commits).toHaveLength(0);
@@ -320,7 +324,7 @@ describe("Retail monthly default and separately identified consolidated fallback
     state.proposedTool="search_retail_products";state.proposed={};
     state.monthlyRows=[monthlyRow(1,"ALFA",80,{"Marca SKU":"OUTROS"})];
     state.rows=[row(1,"ALFA",120,{GARRAFAS:"99999"})];
-    const response=await ask("Quais os SKUs disponíveis?");
+    const response=await askMonthly("Quais os SKUs disponíveis?");
     expect(response.body.answer).toContain("ALFA — VINHO TINTO ALFA");
     expect(response.body.answer).toContain("R$ 80,00");
     expect(response.body.answer).not.toContain("R$ 120,00");
@@ -333,7 +337,7 @@ describe("Retail monthly default and separately identified consolidated fallback
     state.proposedTool="search_retail_products";state.proposed={};
     state.monthlyRows=[monthlyRow(1,"ALFA",80,{"Marca SKU":"OUTROS"})];
     state.rows=[row(1,"ALFA",120),row(2,"BETA",140,{"CODIGO BARRA":7890000000001})];
-    const response=await ask("Quais os SKUs disponíveis?");
+    const response=await askMonthly("Quais os SKUs disponíveis?");
     expect(response.body.answer).toContain("R$ 80,00");
     expect(response.body.answer).not.toContain("Dados cadastrais complementados");
     expect(response.body.answer).not.toMatch(/R\$ (?:120|140),00/);
@@ -342,7 +346,7 @@ describe("Retail monthly default and separately identified consolidated fallback
     state.proposedTool="get_retail_stats";state.proposed={group_by:"marca",result_kind:"ranking",rank_by:"volume"};
     state.monthlyRows=[monthlyRow(1,"ALFA",80),monthlyRow(2,"BETA",80)];
     state.rows=[row(3,"ANTIGA",999,{GARRAFAS:"99999999"})];
-    const response=await ask("Principais marcas por volume");
+    const response=await askMonthly("Principais marcas por volume");
     expect(response.body.answer).toContain("50.0% vol");
     expect(response.body.answer).not.toContain("ANTIGA");
     expect(response.body.answer).toContain("09/2026");
@@ -351,7 +355,7 @@ describe("Retail monthly default and separately identified consolidated fallback
     state.proposedTool="search_retail_products";state.proposed={marca:"ALFA",tipo:"VINHO TINTO"};
     state.monthlyRows=[monthlyRow(1,"ALFA",80),monthlyRow(2,"ALFA",90,{TIPO:"BRANCO"}),
       monthlyRow(3,"ALFA",100,{"NACIONAL / IMPORTADO":"IMPORTADO",ORIGEM:"CHILE"})];
-    const response=await ask("Quais os SKUs de vinhos tintos nacionais da ALFA?");
+    const response=await askMonthly("Quais os SKUs de vinhos tintos nacionais da ALFA?");
     expect(response.body.answer).toContain("R$ 80,00");
     expect(response.body.answer).not.toMatch(/R\$ (?:90|100),00/);
     expect(response.body.answer).toContain("09/2026");
@@ -377,7 +381,7 @@ describe("Retail monthly default and separately identified consolidated fallback
   it.each(["12345678901231","12345678901"])("preserves source code %s without truncating or padding it",async code=>{
     state.proposedTool="search_retail_products";state.proposed={marca:"ALFA",codigo_barra:code};
     state.monthlyRows=[monthlyRow(1,"ALFA",80,{"Código Barras SKU":code})];
-    const response=await ask("Quais os SKUs da ALFA?");
+    const response=await askMonthly("Quais os SKUs da ALFA?");
     expect(response.body.answer).toContain(code);
     expect(state.commits).toHaveLength(1);
     if(code.length===11)expect(response.body.answer).toContain("Código da fonte");

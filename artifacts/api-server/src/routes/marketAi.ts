@@ -26,7 +26,7 @@ import { applyRetailScopeConstraints, inheritRetailScope, matchesRetailScope, fo
 import { assertRetailEanQuality, inspectRetailEanQuality, selectRetailRowsForProductList, retailEanKey, retailQualityFailure } from "../lib/marketAiRetailQuality.js";
 import { queryIndependentRetailSources, retailIdentityKey, type RetailSourceAttempt, type RetailSourceResult } from "../lib/marketAiRetailSources.js";
 import { createRetailMonthlyContext, retailReadQuery } from "../lib/marketAiRetailMonthly.js";
-import { appendRetailHistoryOffer, isRetailHistoryQuestion, retailHistoryCalls,
+import { appendRetailLatestOffer, isRetailLatestQuestion, isRetailHistoryQuestion, retailHistoryCalls,
   retailHistorySuggestions } from "../lib/marketAiRetailHistory.js";
 import {
   applyPlanChangeToAllCredits,
@@ -9970,7 +9970,11 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     const preserveForeignCommercialSyntax = filtros.pais === "Brasil"
       && filtros.direcao === "importacao"
       && extractForeignCommercialActors(question).length > 0;
-    if (!preserveForeignCommercialSyntax) question = normalizeMarketQuestionTypos(question);
+    // Canonical server-owned source chips are executable commands. Fuzzy typo
+    // correction can change their wording and lose the exact replay contract.
+    const preserveRetailSourceSuggestion = filtros.direcao === "retail"
+      && (isRetailLatestQuestion(question) || isRetailHistoryQuestion(question));
+    if (!preserveForeignCommercialSyntax && !preserveRetailSourceSuggestion) question = normalizeMarketQuestionTypos(question);
 
     // Saldo, histórico e idioma são independentes. Executá-los em paralelo
     // evita somar três latências de banco antes mesmo de interpretar a pergunta.
@@ -10346,10 +10350,11 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       const namedBrandQuery = inferRetailNamedBrandPriceQuery(question);
       const structuredFollowUp = inferRetailStructuredFollowUp(question, history);
       const marginQuestion = isRetailMarginQuestion(question);
-      const historyFollowUp = isRetailHistoryQuestion(question);
+      const latestFollowUp = isRetailLatestQuestion(question);
+      const historyFollowUp = isRetailHistoryQuestion(question) || latestFollowUp;
       const historyCalls = historyFollowUp ? retailHistoryCalls(previousRetailPlan) : [];
       if (historyFollowUp && !historyCalls.length) {
-        const missingScope = "Não foi possível recuperar o recorte da pesquisa anterior. Informe novamente a marca, os SKUs ou os filtros que deseja consultar no consolidado de 24 meses. Nenhum crédito foi descontado.";
+        const missingScope = "Não foi possível recuperar o recorte da pesquisa anterior. Informe novamente a marca, os SKUs ou os filtros que deseja consultar. Nenhum crédito foi descontado.";
         finalSessionId = await upsertSession(finalSessionId, userId, filtros);
         await saveMessages(finalSessionId, question, missingScope);
         res.json({ answer: missingScope, suggestions: [], session_id: finalSessionId,
@@ -10402,7 +10407,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         retailRequiredBlocks = historyCalls.map((call, index) => `${index + 1}:${call.tool}`);
         retailPlan = createRetailPlan({
           tableName: "market_brasil_retail", mode: "retail", question, filtros,
-          execution: { analysis_type: "historical_follow_up", required_blocks: retailRequiredBlocks, tool_args: retailToolArgs },
+          execution: { analysis_type: latestFollowUp ? "latest_monthly_follow_up" : "historical_follow_up", required_blocks: retailRequiredBlocks, tool_args: retailToolArgs },
         });
         for (const [index, call] of historyCalls.entries()) {
           const result = await withRetailSources(call, index + 1, args => {
@@ -10581,8 +10586,8 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     if (retailPlan && !retailDynamicPlanInvalid && toolReturnedData && isToolDataResult(aiAnswer)
       && retailMonthlyContext.attempts.length > 0
       && retailMonthlyContext.attempts.every(attempt =>
-        attempt.source === "market_ai_brasil_retail_mensal" && attempt.status === "completed")) {
-      aiAnswer = appendRetailHistoryOffer(aiAnswer, userLang);
+        attempt.source === "market_brasil_retail" && attempt.status === "completed")) {
+      aiAnswer = appendRetailLatestOffer(aiAnswer, userLang);
     }
     if (retailPlan) {
       retailRequiredBlocks = Array.isArray((retailPlan.execution as any).required_blocks)

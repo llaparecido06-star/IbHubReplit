@@ -37,26 +37,27 @@ uma série temporal mensal nem autoriza misturar seus volumes com os do mês.
 de uma mesma análise no mesmo recorte temporal e não fabricar comparações
 quando ainda não houver meses suficientes.
 
-O responsável escolheu o último mês disponível como padrão para preços e
-SKUs; o consolidado continua disponível por pedido explícito e como alternativa
-quando o recorte não tem correspondência mensal.
+Em 2026-10-22, o responsável inverteu a escolha anterior: o consolidado dos
+últimos 24 meses é o padrão para preços, SKUs e demais consultas Retail.
+A última base mensal de preços fica disponível por pedido explícito.
 
-**Why:** é preciso aproveitar o levantamento recente sem perder a consulta
-histórica, mas um preço antigo não pode ser apresentado como atualização do mês.
+**Why:** a análise principal deve cobrir os 24 meses; consultar preços recentes
+é uma escolha separada, sem apresentar preço histórico como atualização mensal.
 
 **How to apply:** identificar a fonte e o período; não misturar métricas entre
 eles. Complementar apenas dados cadastrais com identidade de produto comprovada,
 nunca pelo EAN isolado. Indisponibilidade técnica ou conflito de identidade
 não equivalem a ausência de registros e não autorizam fallback silencioso.
 
-Quando há resultados no mês, o responsável pediu para não abrir um segundo
-bloco histórico automaticamente. A resposta deve identificar a última
-atualização em mês/ano e oferecer uma pergunta clicável para o mesmo recorte
-no consolidado de 24 meses.
+Quando há resultados no consolidado, oferecer uma pergunta clicável para o
+mesmo recorte na última base mensal de preços disponível, sem abrir um segundo
+bloco de dados automaticamente. Identificar mês/ano na resposta mensal.
 
 **Why:** o usuário escolhe se quer outra pesquisa e outro consumo de crédito,
 sem misturar períodos nem cobrar antecipadamente por uma sugestão.
 
-**How to apply:** a sugestão apenas aparece na resposta mensal; o clique é
+**How to apply:** a sugestão aparece na resposta consolidada; o clique é
 uma nova consulta que preserva filtros, dimensão e ordenação. A cobrança
 continua condicionada a dados entregues; ausência e falha técnica não cobram.
+No clique de atualização mensal, não retornar novamente o consolidado como
+substituto se não houver dados mensais.

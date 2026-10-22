@@ -2,10 +2,21 @@ import { describe, expect, it } from "vitest";
 import { complementMonthlyMetadata, createRetailMonthlyContext, monthlyNumber, normalizeMonthlyRetailRows,
   retailMonth, selectRetailTemporalSource } from "../lib/marketAiRetailMonthly.js";
 import { RetailRowQuery } from "../lib/retailRowQuery.js";
-import { appendRetailHistoryOffer, isRetailHistoryQuestion, retailHistoryCalls,
+import { appendRetailHistoryOffer, isRetailHistoryQuestion, appendRetailLatestOffer, isRetailLatestQuestion, retailHistoryCalls,
   retailHistorySuggestions } from "../lib/marketAiRetailHistory.js";
 
 describe("Monthly Retail read model",()=>{
+  it.each(["pt","en","es","fr","it"])("offers the latest month from consolidated results in %s, resetting any old period",lang=>{
+    const answer=appendRetailLatestOffer("**Fonte: consolidado de 24 meses — referência histórica.**\nR$ 120,00",lang);
+    const suggestions=retailHistorySuggestions(answer);
+    expect(suggestions).toHaveLength(1);
+    expect(isRetailLatestQuestion(suggestions[0])).toBe(true);
+    expect(selectRetailTemporalSource(suggestions[0],{execution:{retail_data_policy:{
+      preferred:"monthly",period:{year:2025,month:1}}}})).toMatchObject({
+        source:"monthly",year:undefined,month:undefined,comparison:false,
+      });
+    expect(answer).toContain(`\n- ${suggestions[0]}`);
+  });
   it.each(["pt","en","es","fr","it"])("keeps the historical offer executable and source-specific in %s",lang=>{
     const answer=appendRetailHistoryOffer("**Fonte: Retail mensal · 09/2026.**\nR$ 80,00",lang);
     const suggestions=retailHistorySuggestions(answer);
@@ -30,8 +41,10 @@ describe("Monthly Retail read model",()=>{
   it.each([["SETEMBRO",9],["março",3],["09",9],["DEZEMBRO",12],["13",0]])("parses %s", (s,n)=>{
     expect(retailMonth(s)).toBe(n);
   });
-  it("defaults to monthly and distinguishes consolidated and explicit periods",()=>{
-    expect(selectRetailTemporalSource("Preço dos SKUs")).toMatchObject({source:"monthly"});
+  it("defaults to consolidated and distinguishes monthly requests and explicit periods",()=>{
+    expect(selectRetailTemporalSource("Preço dos SKUs")).toMatchObject({source:"consolidated"});
+    expect(selectRetailTemporalSource("Quais SKUs da Garzon?")).toMatchObject({source:"consolidated"});
+    expect(selectRetailTemporalSource("preços atuais")).toMatchObject({source:"monthly"});
     expect(selectRetailTemporalSource("consolidado de 24 meses")).toMatchObject({source:"consolidated",comparison:false});
     expect(selectRetailTemporalSource("principais marcas nos últimos 24 meses")).toMatchObject({source:"consolidated",comparison:false});
     expect(selectRetailTemporalSource("últimos 3 meses").comparison).toBe(true);
@@ -40,7 +53,7 @@ describe("Monthly Retail read model",()=>{
     expect(selectRetailTemporalSource("preços 2026-10")).toMatchObject({year:2026,month:10});
     expect(selectRetailTemporalSource("Compare setembro e outubro")).toMatchObject({comparison:true});
     expect(selectRetailTemporalSource("SKUs de Julio Bouchon safra 2023")).toMatchObject({
-      source:"monthly",month:undefined,year:undefined,comparison:false,
+      source:"consolidated",month:undefined,year:undefined,comparison:false,
     });
     expect(selectRetailTemporalSource("SKUs da marca Marco 2023")).toMatchObject({month:undefined,year:undefined});
   });
@@ -88,7 +101,7 @@ describe("Monthly Retail read model",()=>{
     expect(rows[0].id).toBe(2);
   });
   it("does not mark delivered fallback data as empty because another historical set was omitted",async()=>{
-    const ctx=await createRetailMonthlyContext({from:()=>new RetailRowQuery([])},"Quais SKUs?");
+    const ctx=await createRetailMonthlyContext({from:()=>new RetailRowQuery([])},"Quais SKUs na fonte mensal?");
     try {
       const answer=await ctx.execute({},1,async()=>"**Resultado parcial.** Conjunto A: nenhum registro desse conjunto foi incluído.\n\n**1. ALFA — VINHO ALFA**\nR$ 80,00");
       expect(answer).toContain("R$ 80,00");

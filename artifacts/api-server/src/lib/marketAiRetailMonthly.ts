@@ -22,6 +22,8 @@ export function monthlyNumber(value: unknown): number {
   return Number(text.replace(",", "."));
 }
 export type RetailPeriod = { year: number; month: number; labels: string[] };
+import { isRetailLatestQuestion } from "./marketAiRetailHistory.js";
+
 export type RetailTemporalSelection = { source: "monthly" | "consolidated"; year?: number; month?: number; comparison: boolean };
 export function selectRetailTemporalSource(question: string, previous?: unknown): RetailTemporalSelection {
   const q = normalize(question);
@@ -45,10 +47,13 @@ export function selectRetailTemporalSource(question: string, previous?: unknown)
   const previousPolicy = (previous as any)?.execution?.retail_data_policy;
   const explicitMonthly = /\b(?:MENSAL|MONTHLY|MENSUAL|MENSUEL|MENSILE)\b/.test(q);
   const inherit = /^(?:E\b|AND\b|Y\b|ET\b|AGORA\b|APENAS\b|SOMENTE\b|POR\b)|\bMESM[OA] (?:RECORTE|BASE|PERIODO)\b/.test(q);
-  const explicitLatest = /\b(?:ATUAL|ATUAIS|ULTIMO MES|MAIS RECENTE|PRECOS NOVOS|LATEST|CURRENT|ACTUALES|ACTUEL|RECENT|ULTIMO MESE)\b/.test(q);
+  const explicitLatest = isRetailLatestQuestion(question)
+    || /\b(?:ATUAL|ATUAIS|ULTIMO MES|ULTIMA BASE|ULTIMOS PRECOS|MAIS RECENTE|PRECOS NOVOS|LATEST|CURRENT|ACTUALES|ACTUEL|RECENT|ULTIMO MESE)\b/.test(q);
   const inherited = !consolidated && inherit && !explicitLatest && !month && !numeric && !iso && !years.length ? previousPolicy : null;
   return {
-    source: consolidated ? "consolidated" : inherited?.preferred === "consolidated" && !explicitMonthly ? "consolidated" : "monthly",
+    source: consolidated ? "consolidated"
+      : explicitLatest || explicitMonthly || month || numeric || iso || years.length ? "monthly"
+      : inherited?.preferred === "monthly" ? "monthly" : "consolidated",
     year: numeric ? Number(numeric[2]) : iso ? Number(iso[1]) : years[0] ?? inherited?.period?.year,
     month: numeric ? Number(numeric[1]) : iso ? Number(iso[2]) : month || inherited?.period?.month || undefined,
     comparison: /\b(?:MES A MES|ANO A ANO|EVOLUCAO|VARIACAO MENSAL|COMPAR\w*.*(?:MESES|ANOS)|MONTH OVER MONTH|YEAR OVER YEAR|EVOLUTION|MONTHLY CHANGE|MESE SU MESE|ANNO SU ANNO)\b/.test(q)
@@ -181,7 +186,8 @@ export async function createRetailMonthlyContext(db: any, question: string, prev
     preferred: selection.source, period: period ? { year: period.year, month: period.month } : null,
     requested_period: { year: selection.year ?? null, month: selection.month ?? null },
     primary_table: selection.source === "monthly" ? RETAIL_MONTHLY_TABLE : "market_brasil_retail",
-    fallback: "consolidated_on_empty_only", complement: "metadata_only_exact_identity",
+    fallback: selection.source === "consolidated" || isRetailLatestQuestion(question) ? "none" : "consolidated_on_empty_only",
+    complement: "metadata_only_exact_identity",
     merge_periods: false, historical_period: "24_months_consolidated_no_monthly_detail",
   };
   const load = async () => {
@@ -238,6 +244,9 @@ export async function createRetailMonthlyContext(db: any, question: string, prev
       if (!empty) return withProvenance(result, `**Fonte: Retail mensal · ${monthLabel}.${latest} Preços e métricas pertencem somente a este mês.**${
         data.complement ? " Dados cadastrais complementados pelo consolidado apenas com identidade compatível; preços e quantidades não foram copiados." : ""
       }${data.metadataUnavailable ? " Complementação cadastral indisponível; dados mensais preservados." : ""}`);
+      if (isRetailLatestQuestion(question)) {
+        return withProvenance(result, `**Fonte: Retail mensal · ${monthLabel}. Sem registros neste recorte; o consolidado de 24 meses não foi usado como substituto.**`);
+      }
       const fallback = await run(args);
       attempts.push({ block, source: "market_brasil_retail", status: attemptStatus(fallback) });
       return withProvenance(fallback, `**Sem correspondência na fonte mensal (${monthLabel}). Fonte alternativa: consolidado de 24 meses — os preços abaixo são históricos, não preços atuais.**`);
