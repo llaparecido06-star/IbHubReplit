@@ -56,9 +56,17 @@ bloco de dados automaticamente. Identificar mês/ano na resposta mensal.
 **Why:** o usuário escolhe se quer outra pesquisa e outro consumo de crédito,
 sem misturar períodos nem cobrar antecipadamente por uma sugestão.
 O usuário confirmou como adequado esse formato em um ranking de espumantes
-nacionais: fonte histórica explícita, denominadores descritos e oferta mensal
+nacionais: fonte histórica explícita e oferta mensal
 separada com aviso de cobrança condicionada à entrega de dados. Essa aprovação
 é do formato e do recorte, não uma validação independente dos números da fonte.
+
+O usuário pediu retirar o parágrafo técnico “Denominadores: ...” das respostas
+Retail, preservando cálculos, filtros e rótulos de participação em valor e volume.
+
+**Why:** simplificar a leitura sem alterar a metodologia da análise.
+
+**How to apply:** não reintroduzir automaticamente essa explicação nos rankings;
+manter as informações de fonte, período e avisos de cobertura relevantes.
 
 **How to apply:** a sugestão aparece na resposta consolidada; o clique é
 uma nova consulta que preserva filtros, dimensão e ordenação. A cobrança

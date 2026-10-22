@@ -701,6 +701,7 @@ describe("Retail real HTTP route with isolated database/provider fixtures", () =
     expect(next.body.answer).toContain("descrição: Gran Reserva");
     expect(next.body.answer).toContain("ALFA — preço médio R$ 133.33 | 72.7% valor");
     expect(next.body.answer).toContain("BETA — preço médio R$ 150.00 | 27.3% valor");
+    expect(next.body.answer).not.toMatch(/Denominadores:|Registros sem preço\/volume válido|entidades genéricas não entram na base/);
     expect(next.body.answer).not.toMatch(/ESPANHOLA|SEM DESIGNACAO/);
     expect(lastArgs()).toMatchObject({ group_by: "marca", descricao: "Gran Reserva", pais_origem: "CHILE", result_kind: "ranking" });
     expect(state.commits).toHaveLength(2);

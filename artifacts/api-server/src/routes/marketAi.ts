@@ -7249,7 +7249,6 @@ async function queryRetailStats(args: any): Promise<string> {
   );
   return `${buildRetailResultTitle({ ...args, group_by: groupBy, rank_by: args.rank_by }, "ranking")}:\n` +
     formatRetailScopeDetails(args) +
-    `**Denominadores: faturamento dos registros elegíveis do recorte para % valor; garrafas dos registros elegíveis do recorte para % vol. Registros sem preço/volume válido e entidades genéricas não entram na base.**\n` +
     rows2.join("\n");
 }
 
