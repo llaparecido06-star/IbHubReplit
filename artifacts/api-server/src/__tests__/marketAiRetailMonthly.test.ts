@@ -2,8 +2,31 @@ import { describe, expect, it } from "vitest";
 import { complementMonthlyMetadata, createRetailMonthlyContext, monthlyNumber, normalizeMonthlyRetailRows,
   retailMonth, selectRetailTemporalSource } from "../lib/marketAiRetailMonthly.js";
 import { RetailRowQuery } from "../lib/retailRowQuery.js";
+import { appendRetailHistoryOffer, isRetailHistoryQuestion, retailHistoryCalls,
+  retailHistorySuggestions } from "../lib/marketAiRetailHistory.js";
 
 describe("Monthly Retail read model",()=>{
+  it.each(["pt","en","es","fr","it"])("keeps the historical offer executable and source-specific in %s",lang=>{
+    const answer=appendRetailHistoryOffer("**Fonte: Retail mensal · 09/2026.**\nR$ 80,00",lang);
+    const suggestions=retailHistorySuggestions(answer);
+    expect(suggestions).toHaveLength(1);
+    expect(isRetailHistoryQuestion(suggestions[0])).toBe(true);
+    expect(selectRetailTemporalSource(suggestions[0])).toMatchObject({source:"consolidated",comparison:false});
+    expect(selectRetailTemporalSource(suggestions[0],{execution:{retail_data_policy:{
+      preferred:"monthly",period:{year:2026,month:9}}}})).toMatchObject({
+        source:"consolidated",year:undefined,month:undefined,
+      });
+    expect(answer).toContain(`\n- ${suggestions[0]}`);
+    expect(retailHistorySuggestions("**Fonte: consolidado de 24 meses.**")).toEqual([]);
+  });
+  it("copies only supported calls from the owned Retail plan without runtime source overrides",()=>{
+    const original={mode:"retail",table_name:"market_brasil_retail",execution:{
+      tool_args:[{tool:"search_retail_products",marca:"ALFA",order_by:"volume_desc",_retailMonthlyRows:["not replayable"]}]}};
+    expect(retailHistoryCalls(original)).toEqual([{tool:"search_retail_products",marca:"ALFA",order_by:"volume_desc"}]);
+    expect(retailHistoryCalls({...original,mode:"global"})).toEqual([]);
+    expect(retailHistoryCalls({...original,execution:{tool_args:[{tool:"get_global_rankings"}]}})).toEqual([]);
+    expect(original.execution.tool_args[0]._retailMonthlyRows).toHaveLength(1);
+  });
   it.each([["SETEMBRO",9],["março",3],["09",9],["DEZEMBRO",12],["13",0]])("parses %s", (s,n)=>{
     expect(retailMonth(s)).toBe(n);
   });

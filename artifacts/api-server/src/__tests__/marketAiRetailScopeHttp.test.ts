@@ -142,7 +142,8 @@ vi.mock("openai", () => ({
   },
 }));
 
-import marketAiRouter, { finalizeRetailToolCall } from "../routes/marketAi.js";
+import marketAiRouter, { extractSuggestions, finalizeRetailToolCall } from "../routes/marketAi.js";
+import { isRetailHistoryQuestion } from "../lib/marketAiRetailHistory.js";
 const app = express();
 app.use(express.json());
 app.use(marketAiRouter);
@@ -191,6 +192,68 @@ const monthlyRow = (id: number, marca: string, price: number, extra: Record<stri
   FATURAMENTO: String(price*10), "SEG PRECO RETAIL": "J", ...extra,
 });
 describe("Retail monthly default and separately identified consolidated fallback", () => {
+  it("offers a persisted clickable historical question without querying or charging for it automatically",async()=>{
+    state.proposedTool="search_retail_products";state.proposed={marca:"ALFA"};
+    state.monthlyRows=[monthlyRow(1,"ALFA",80)];state.rows=[row(1,"ALFA",120)];
+    const response=await ask("Quais os SKUs da ALFA?");
+    expect(response.body.answer).toContain("Última atualização disponível");
+    expect(response.body.answer).toContain("09/2026");
+    expect(response.body.answer).toContain("será consumido outro crédito");
+    expect(response.body.suggestions).toHaveLength(1);
+    expect(isRetailHistoryQuestion(response.body.suggestions[0])).toBe(true);
+    expect(extractSuggestions(state.commits[0].p_assistant_content)).toEqual(response.body.suggestions);
+    expect(state.queries.filter(q=>q.table==="market_brasil_retail")).toHaveLength(0);
+    expect(state.commits).toHaveLength(1);expect(state.credits).toBe(19);
+  });
+  it("clicking the suggestion replays the owned scope and SKU ordering, with just one new debit",async()=>{
+    state.proposedTool="search_retail_products";state.proposed={marca:"ALFA"};
+    state.monthlyRows=[monthlyRow(1,"ALFA",80)];
+    state.rows=[row(1,"ALFA",120),row(2,"ALFA",140,{GARRAFAS:"200"}),row(3,"BETA",999)];
+    const first=await ask("Quais os SKUs da ALFA a partir de R$50, apenas 750ml?");
+    const originalCall=structuredClone(state.commits[0].p_execution_plan.execution.tool_args[0]);
+    const monthlyQueries=state.queries.filter(q=>q.table==="market_ai_brasil_retail_mensal").length;
+    // A model proposal must not change the scope or turn this SKU list into a brand ranking.
+    state.proposedTool="get_retail_stats";state.proposed={group_by:"categoria",marca:"BETA"};
+    const second=await ask(first.body.suggestions[0]);
+    expect(second.status).toBe(200);
+    expect(second.body.answer).toContain("referência histórica");
+    expect(second.body.answer).toContain("R$ 120,00");
+    expect(second.body.answer).toContain("R$ 140,00");
+    expect(second.body.answer).not.toMatch(/R\$ (?:80|999),00/);
+    expect(second.body.answer.indexOf("R$ 140,00")).toBeLessThan(second.body.answer.indexOf("R$ 120,00"));
+    expect(second.body.suggestions).toEqual([]);
+    expect(state.phase).toBe(0);
+    expect(state.commits).toHaveLength(2);expect(state.credits).toBe(18);
+    expect(state.commits[1].p_execution_plan.execution.tool_args[0]).toEqual(originalCall);
+    expect(state.commits[1].p_execution_plan.execution.retail_data_policy.preferred).toBe("consolidated");
+    expect(state.commits[1].p_execution_plan.plan_hash).not.toBe(state.commits[0].p_execution_plan.plan_hash);
+    expect(state.queries.filter(q=>q.table==="market_ai_brasil_retail_mensal")).toHaveLength(monthlyQueries);
+    const replay=await request.post("/market-ai/chat").send({
+      session_id:state.sessionId,question:first.body.suggestions[0],lang:"pt",
+      turn_id:second.body.turn_id,plan_hash:second.body.plan_hash,
+      filtros:{pais:"Brasil",direcao:"retail",produtos:["VINHOS"]},
+    });
+    expect(replay.status).toBe(200);expect(replay.body.replayed).toBe(true);
+    expect(replay.body.answer).toBe(second.body.answer);
+    expect(state.commits).toHaveLength(2);expect(state.credits).toBe(18);
+  });
+  it.each(["empty","failure"])("does not charge the historical click when the consolidated source is %s",async outcome=>{
+    state.proposedTool="search_retail_products";state.proposed={marca:"ALFA"};
+    state.monthlyRows=[monthlyRow(1,"ALFA",80)];state.rows=[row(1,"ALFA",120)];
+    const first=await ask("Quais os SKUs da ALFA?");
+    if(outcome==="empty")state.rows=[];else state.sourceFail=true;
+    const second=await ask(first.body.suggestions[0]);
+    expect(second.status).toBe(200);
+    expect(state.commits).toHaveLength(1);expect(state.credits).toBe(19);
+    expect(second.body.suggestions.some((s:string)=>isRetailHistoryQuestion(s))).toBe(false);
+  });
+  it("does not guess a historical scope from a chip without an owned previous Retail plan",async()=>{
+    const response=await ask("Consultar este mesmo recorte no consolidado dos últimos 24 meses.");
+    expect(response.status).toBe(200);
+    expect(response.body.answer).toContain("Informe novamente");
+    expect(response.body.suggestions).toEqual([]);
+    expect(state.commits).toHaveLength(0);expect(state.phase).toBe(0);
+  });
   it("selects the latest chronological month and binds it to the paid plan/receipt", async () => {
     state.proposedTool = "search_retail_products"; state.proposed = { marca: "ALFA" };
     state.rows = [row(1,"ALFA",999)];

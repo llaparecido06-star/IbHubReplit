@@ -26,6 +26,8 @@ import { applyRetailScopeConstraints, inheritRetailScope, matchesRetailScope, fo
 import { assertRetailEanQuality, inspectRetailEanQuality, selectRetailRowsForProductList, retailEanKey, retailQualityFailure } from "../lib/marketAiRetailQuality.js";
 import { queryIndependentRetailSources, retailIdentityKey, type RetailSourceAttempt, type RetailSourceResult } from "../lib/marketAiRetailSources.js";
 import { createRetailMonthlyContext, retailReadQuery } from "../lib/marketAiRetailMonthly.js";
+import { appendRetailHistoryOffer, isRetailHistoryQuestion, retailHistoryCalls,
+  retailHistorySuggestions } from "../lib/marketAiRetailHistory.js";
 import {
   applyPlanChangeToAllCredits,
   getOrCreateIaCredits,
@@ -640,6 +642,8 @@ export function extractSuggestions(
       "Quais dimensões e filtros estão disponíveis nesta base?",
     ];
   }
+  const retailSuggestions = retailHistorySuggestions(text);
+  if (retailSuggestions.length) return retailSuggestions;
   const lines = text.split("\n");
   const suggestions: string[] = [];
   let inSuggestBlock = false;
@@ -10342,6 +10346,16 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       const namedBrandQuery = inferRetailNamedBrandPriceQuery(question);
       const structuredFollowUp = inferRetailStructuredFollowUp(question, history);
       const marginQuestion = isRetailMarginQuestion(question);
+      const historyFollowUp = isRetailHistoryQuestion(question);
+      const historyCalls = historyFollowUp ? retailHistoryCalls(previousRetailPlan) : [];
+      if (historyFollowUp && !historyCalls.length) {
+        const missingScope = "Não foi possível recuperar o recorte da pesquisa anterior. Informe novamente a marca, os SKUs ou os filtros que deseja consultar no consolidado de 24 meses. Nenhum crédito foi descontado.";
+        finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+        await saveMessages(finalSessionId, question, missingScope);
+        res.json({ answer: missingScope, suggestions: [], session_id: finalSessionId,
+          credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
+        return;
+      }
       let retailMonthlyContext: Awaited<ReturnType<typeof createRetailMonthlyContext>>;
       try {
         retailMonthlyContext = await createRetailMonthlyContext(supabaseAdmin, question, previousRetailPlan);
@@ -10383,6 +10397,25 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         aiAnswer = await retailMonthlyContext.execute({}, 1, async () => emptyResultMsg());
       } else if (marginQuestion) {
         aiAnswer = retailMarginUnavailableMsg();
+      } else if (historyFollowUp) {
+        retailToolArgs = historyCalls;
+        retailRequiredBlocks = historyCalls.map((call, index) => `${index + 1}:${call.tool}`);
+        retailPlan = createRetailPlan({
+          tableName: "market_brasil_retail", mode: "retail", question, filtros,
+          execution: { analysis_type: "historical_follow_up", required_blocks: retailRequiredBlocks, tool_args: retailToolArgs },
+        });
+        for (const [index, call] of historyCalls.entries()) {
+          const result = await withRetailSources(call, index + 1, args => {
+            if (call.tool === "search_retail_products") return queryRetailProducts(args);
+            if (call.tool === "query_retail_brand_price_stats") return queryRetailBrandPriceStats(args);
+            if (call.tool === "query_retail_product_price_stats") return queryRetailProductPriceStats(args);
+            return queryRetailStats(args);
+          });
+          usedTools = true;
+          if (isToolDataResult(result)) toolReturnedData = true;
+          groundedToolResults.push(result);
+        }
+        aiAnswer = selectGroundedMarketAnswer("", groundedToolResults);
       } else if (structuredFollowUp) {
         retailRequiredBlocks = ["retail_dispatch"];
         retailToolArgs = [{ tool: "query_retail_stats", ...finalizeRetailToolCall("get_retail_stats", { ...structuredFollowUp }, question, previousRetailPlan).args }];
@@ -10545,6 +10578,12 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       aiAnswer = "Não consegui gerar uma resposta para essa pergunta. Tente reformulá-la.";
     }
     aiAnswer = sanitizeMarketAiUserAnswer(aiAnswer);
+    if (retailPlan && !retailDynamicPlanInvalid && toolReturnedData && isToolDataResult(aiAnswer)
+      && retailMonthlyContext.attempts.length > 0
+      && retailMonthlyContext.attempts.every(attempt =>
+        attempt.source === "market_ai_brasil_retail_mensal" && attempt.status === "completed")) {
+      aiAnswer = appendRetailHistoryOffer(aiAnswer, userLang);
+    }
     if (retailPlan) {
       retailRequiredBlocks = Array.isArray((retailPlan.execution as any).required_blocks)
         ? [...(retailPlan.execution as any).required_blocks]

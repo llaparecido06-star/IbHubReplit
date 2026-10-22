@@ -1,0 +1,53 @@
+type HistoryLocale = { question: string; note: string };
+const locales: Record<string, HistoryLocale> = {
+  pt: {
+    question: "Consultar este mesmo recorte no consolidado dos últimos 24 meses.",
+    note: "Também podemos consultar este mesmo recorte no consolidado dos últimos 24 meses. Essa é uma nova pesquisa: se houver entrega de dados, será consumido outro crédito.",
+  },
+  en: {
+    question: "Query this same scope in the consolidated last 24 months.",
+    note: "You can also query this same scope in the consolidated last 24 months. This is a new search: another credit is used only if data is delivered.",
+  },
+  es: {
+    question: "Consultar este mismo recorte en el consolidado de los últimos 24 meses.",
+    note: "También podemos consultar este mismo recorte en el consolidado de los últimos 24 meses. Es una nueva consulta: se consume otro crédito solo si se entregan datos.",
+  },
+  fr: {
+    question: "Consulter ce même périmètre dans le consolidé des 24 mois.",
+    note: "Vous pouvez aussi consulter ce même périmètre dans le consolidé des 24 mois. Il s’agit d’une nouvelle recherche : un autre crédit est utilisé uniquement si des données sont fournies.",
+  },
+  it: {
+    question: "Consultare questo stesso perimetro nel consolidato degli ultimi 24 mesi.",
+    note: "È possibile consultare lo stesso perimetro nel consolidato degli ultimi 24 mesi. È una nuova ricerca: viene utilizzato un altro credito solo se vengono forniti dati.",
+  },
+};
+const norm = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+  .toUpperCase().trim().replace(/\s+/g, " ");
+export function isRetailHistoryQuestion(question: string): boolean {
+  return Object.values(locales).some(value => norm(value.question) === norm(question));
+}
+export function appendRetailHistoryOffer(answer: string, language: string): string {
+  const key = language.toLowerCase().split(/[-_]/)[0];
+  const locale = locales[key] ?? locales.pt;
+  const label = ({pt:"também",en:"also",es:"también",fr:"aussi",it:"anche"} as Record<string,string>)[key] ?? "também";
+  // Existing web/mobile clients parse this block when reopening a saved chat,
+  // hide it from the message body and render its questions as clickable chips.
+  return `${answer}\n\n${locale.note}\n\n💡 Explore ${label}:\n- ${locale.question}`;
+}
+/** Reconstruct the same chip from persisted answers without another provider call. */
+export function retailHistorySuggestions(answer: string): string[] {
+  if (!answer.includes("Fonte: Retail mensal")) return [];
+  return Object.values(locales).filter(locale => answer.includes(locale.note)).map(locale => locale.question);
+}
+/** Only replay server-owned Retail calls, never a tool/plan supplied by the client. */
+export function retailHistoryCalls(previous: unknown): Array<Record<string, any>> {
+  const plan = previous as { mode?: string; table_name?: string; execution?: { tool_args?: unknown } } | undefined;
+  if (plan?.mode !== "retail" || plan.table_name !== "market_brasil_retail") return [];
+  const calls = plan.execution?.tool_args;
+  const allowed = new Set(["search_retail_products", "get_retail_stats", "query_retail_stats",
+    "query_retail_brand_price_stats", "query_retail_product_price_stats"]);
+  if (!Array.isArray(calls) || !calls.length || calls.length > 20
+    || calls.some(call => !call || !allowed.has(call.tool))) return [];
+  return structuredClone(calls).map(call => Object.fromEntries(
+    Object.entries(call).filter(([key]) => !key.startsWith("_"))));
+}

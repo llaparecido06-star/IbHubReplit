@@ -46,7 +46,7 @@ export function selectRetailTemporalSource(question: string, previous?: unknown)
   const explicitMonthly = /\b(?:MENSAL|MONTHLY|MENSUAL|MENSUEL|MENSILE)\b/.test(q);
   const inherit = /^(?:E\b|AND\b|Y\b|ET\b|AGORA\b|APENAS\b|SOMENTE\b|POR\b)|\bMESM[OA] (?:RECORTE|BASE|PERIODO)\b/.test(q);
   const explicitLatest = /\b(?:ATUAL|ATUAIS|ULTIMO MES|MAIS RECENTE|PRECOS NOVOS|LATEST|CURRENT|ACTUALES|ACTUEL|RECENT|ULTIMO MESE)\b/.test(q);
-  const inherited = inherit && !explicitLatest && !month && !numeric && !iso && !years.length ? previousPolicy : null;
+  const inherited = !consolidated && inherit && !explicitLatest && !month && !numeric && !iso && !years.length ? previousPolicy : null;
   return {
     source: consolidated ? "consolidated" : inherited?.preferred === "consolidated" && !explicitMonthly ? "consolidated" : "monthly",
     year: numeric ? Number(numeric[2]) : iso ? Number(iso[1]) : years[0] ?? inherited?.period?.year,
@@ -234,7 +234,8 @@ export async function createRetailMonthlyContext(db: any, question: string, prev
       attempts.push({ block, source: RETAIL_MONTHLY_TABLE, year: period?.year, month: period?.month, status: attemptStatus(result) });
       const requested = selection.month && selection.year ? `${String(selection.month).padStart(2, "0")}/${selection.year}` : null;
       const monthLabel = period ? `${String(period.month).padStart(2, "0")}/${period.year}` : requested ?? "período solicitado";
-      if (!empty) return withProvenance(result, `**Fonte: Retail mensal · ${monthLabel}. Preços e métricas pertencem somente a este mês.**${
+      const latest = !selection.year && !selection.month ? " Última atualização disponível." : "";
+      if (!empty) return withProvenance(result, `**Fonte: Retail mensal · ${monthLabel}.${latest} Preços e métricas pertencem somente a este mês.**${
         data.complement ? " Dados cadastrais complementados pelo consolidado apenas com identidade compatível; preços e quantidades não foram copiados." : ""
       }${data.metadataUnavailable ? " Complementação cadastral indisponível; dados mensais preservados." : ""}`);
       const fallback = await run(args);

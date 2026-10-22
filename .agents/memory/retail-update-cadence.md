@@ -48,3 +48,15 @@ histórica, mas um preço antigo não pode ser apresentado como atualização do
 eles. Complementar apenas dados cadastrais com identidade de produto comprovada,
 nunca pelo EAN isolado. Indisponibilidade técnica ou conflito de identidade
 não equivalem a ausência de registros e não autorizam fallback silencioso.
+
+Quando há resultados no mês, o responsável pediu para não abrir um segundo
+bloco histórico automaticamente. A resposta deve identificar a última
+atualização em mês/ano e oferecer uma pergunta clicável para o mesmo recorte
+no consolidado de 24 meses.
+
+**Why:** o usuário escolhe se quer outra pesquisa e outro consumo de crédito,
+sem misturar períodos nem cobrar antecipadamente por uma sugestão.
+
+**How to apply:** a sugestão apenas aparece na resposta mensal; o clique é
+uma nova consulta que preserva filtros, dimensão e ordenação. A cobrança
+continua condicionada a dados entregues; ausência e falha técnica não cobram.
