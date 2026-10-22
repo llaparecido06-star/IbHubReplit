@@ -14,3 +14,14 @@ O responsável confirmou que o levantamento mensal analisado fornece tamanho de 
 **Why:** interpretar os litros calculados como dado original pode levar à alteração incorreta da quantidade de garrafas fornecida pela fonte. O levantamento não deve ser tratado como contendo somente preços.
 
 **How to apply:** preserve a quantidade original de garrafas. Com tamanho por garrafa em litros, volume é quantidade × tamanho e C9L é volume ÷ 9; confirme a unidade da embalagem antes de converter. Quantidade × preço por garrafa é um valor calculado, não faturamento informado diretamente pela fonte.
+
+O responsável informou em 2026-10-22 que os próximos levantamentos mensais
+serão enviados no mesmo modelo da nova lista de varejo, e pediu verificação
+antes de qualquer alteração na integração.
+
+**Why:** a recorrência mensal é um compromisso de fornecimento, não autorização
+para substituir o consolidado histórico ou conectar automaticamente uma tabela nova.
+
+**How to apply:** validar período, identidade dos produtos, unidades e cálculos
+a cada carga; apresentar as divergências antes de propor alterações na fonte
+ou na leitura da IA.
