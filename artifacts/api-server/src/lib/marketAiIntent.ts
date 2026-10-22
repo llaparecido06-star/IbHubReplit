@@ -749,7 +749,7 @@ export function captureBrasilImportsExplicitIntentConstraints(
             ? "distribuidor"
             : /^pais/.test(token)
               ? "pais_origem"
-              : /^regiao/.test(token)
+              : /^(?:regiao|regioes)$/.test(token)
                 ? "regiao"
                 : /^doc/.test(token)
                   ? "doc"
@@ -2446,12 +2446,17 @@ export function inferDimensionOnlyRankingFollowUp(
   const dimensionOnlyMatch = normalized.match(
     /^(?:e\s+)?(?:(?:qual|quais)\s+(?:(?:e|sao)\s+)?(?:o|a|os|as)?\s*)?(?:por\s+)?(tipos?|cores?|rotulos?|produtores?|marcas?|distribuidores?|importadores?|paises?|origens?|segmentos?|regioes?|subregioes?|docs?)$/,
   );
+  // Portuguese região → regiões is not a suffix-only plural. Keep this repair
+  // scoped to Brasil Importação, including revisions of a price ranking.
+  const brasilRegionOnlyMatch = tableName === "market_brasil_imports"
+    ? normalized.match(/^(?:e\s+)?(?:(?:qual|quais)\s+(?:(?:e|sao)\s+)?(?:o|a|os|as)?\s*)?(?:por\s+)?(regiao|regioes)$/)
+    : null;
   const tradeRoleOnlyMatch = tableName === "EXP_ARGENTINA" ? normalized.match(
     /^(?:(?:e|and|y|et)\s+)?(?:(?:de|por|do|da|dos|das|of|by|des|du|di|dei)\s+)?(?:(?:o|a|os|as|the|los|las|el|la|les|le|i|gli)\s+)?(distribuidor(?:a|as|es)?|distributor(?:s)?|distributeur(?:s)?|distributori|distributore|importador(?:a|as|es)?|importer(?:s)?|importateur(?:s)?|importatori|importatore)$/,
   ) : null;
-  const token = typeExamplesMatch?.[1] ?? dimensionOnlyMatch?.[1] ?? tradeRoleOnlyMatch?.[1];
+  const token = typeExamplesMatch?.[1] ?? brasilRegionOnlyMatch?.[1] ?? dimensionOnlyMatch?.[1] ?? tradeRoleOnlyMatch?.[1];
   if (!token) return null;
-  const dimension = /^tip|^cor/.test(token)
+  const dimension = brasilRegionOnlyMatch ? "regiao" : /^tip|^cor/.test(token)
     ? "tipo"
     : /^rotulo/.test(token)
       ? "rotulo"

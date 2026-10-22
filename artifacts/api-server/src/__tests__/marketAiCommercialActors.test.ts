@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { extractBrasilImportsCommercialActors } from "../lib/marketAiCommercialActors.js";
 import {
+  inferDimensionOnlyRankingFollowUp,
   buildValidatedToolArgs,
   captureBrasilImportsExplicitIntentConstraints,
   enforceBrasilImportsExplicitIntentConstraints,
@@ -20,6 +21,47 @@ import {
 } from "../lib/marketAiEntityCatalog.js";
 
 const TABLE = "market_brasil_imports";
+
+describe("Brasil Importação: regiões não são segmentos de preço", () => {
+  it.each([
+    "Quais as principais regiões da França?",
+    "Quais são as principais regiões da Franca em 2025 por volume?",
+    "Top 10 regiões de vinhos franceses",
+    "Ranking de regiões da França",
+    "Quais as principais regiões da Itália?",
+    "Quais as principais regiões da Espanha?",
+  ])("protects geographic ranking despite a wrong model dimension: %s", question => {
+    const wrong: RawMarketQueryIntent = {
+      action: "ranking", dimension: "segmento", dimensions: ["segmento"],
+      filters: [], rank_by: "volume", ano: 2025,
+    };
+    const constraints = captureBrasilImportsExplicitIntentConstraints(question, wrong);
+    const { intent } = enforceBrasilImportsExplicitIntentConstraints(wrong, constraints);
+    expect(intent.dimension).toBe("regiao");
+    expect(intent.dimensions).toEqual(["regiao"]);
+    expect(intent.ano).toBe(2025);
+    expect(intent.rank_by).toBe("volume");
+  });
+  it.each(["E por regiões?", "Por região", "Quais as regiões?", "Regiões"])(
+    "corrects a dimension-only follow-up without dropping the country: %s", question => {
+      const result = inferDimensionOnlyRankingFollowUp({
+        action: "ranking", dimension: "segmento", ano: 2025, rank_by: "volume",
+        filters: [{ dim: "pais_origem", val: "FRANCA" }],
+      }, question, TABLE);
+      expect(result).toMatchObject({
+        dimension: "regiao", dimensions: ["regiao"], ano: 2025, rank_by: "volume",
+        filters: [{ dim: "pais_origem", val: "FRANCA" }], follow_up: true,
+      });
+    },
+  );
+  it("keeps explicitly requested price segmentation", () => {
+    const constraints = captureBrasilImportsExplicitIntentConstraints(
+      "Quais os principais segmentos de preço dos vinhos franceses?",
+      { action: "ranking", dimension: "regiao", filters: [] },
+    );
+    expect(constraints.dimension).toBe("segmento");
+  });
+});
 const terms: BrasilImportsEntityCatalogTerm[] = [
   { dimension: "distribuidor", display_value: "CASA FLORA", normalized_value: "casa flora" },
   { dimension: "distribuidor", display_value: "WINE", normalized_value: "wine" },

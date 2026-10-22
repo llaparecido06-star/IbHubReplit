@@ -181,7 +181,8 @@ vi.mock("../lib/supabase.js", () => ({
           const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
           return normalize(values[filter.dim]).includes(normalize(String(filter.val)));
         }))).map(row => ({
-          entity: state.geography && args.p_dimension === "distribuidor" ? row.distributor : row.entity,
+          entity: state.geography && args.p_dimension === "distribuidor" ? row.distributor
+            : state.geography && args.p_dimension === "regiao" && "region" in row ? row.region : row.entity,
           share_pct: 100, avg_price_c9l: 120,
           fob_usd: 1200, volume_cx9l: 10, total_value: 1200, total_volume: 10,
         }));
@@ -257,6 +258,44 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("real Market AI HTTP endpoint: commercial intersections", () => {
+  it.each([false, true, "short"] as const)("ranks French regions through confirmation and dispatch, price correction=%s", async correctPrice => {
+    state.geography = true;
+    state.geographyRaw = {
+      action: "ranking", dimension: "segmento", dimensions: ["segmento"],
+      filters: [{ dim: "pais_origem", val: "FRANCA" }],
+      ano: 2025, rank_by: "volume", confidence: 1, ambiguities: [], unsupported_filters: [],
+    };
+    let oldHash: string | undefined;
+    if (correctPrice) {
+      const price = await ask("Quais os principais segmentos de preço dos vinhos franceses em 2025 por volume?");
+      expect(price.body.pending_confirmation, JSON.stringify(price.body)).toBe(true);
+      expect(pending().intent.dimension).toBe("segmento");
+      oldHash = price.body.plan_hash;
+    }
+    const preview = await ask(correctPrice === "short"
+      ? "E por regiões?"
+      : "Quais as principais regiões da França em 2025 por volume?");
+    expect(preview.status).toBe(200);
+    expect(preview.body.pending_confirmation, JSON.stringify(preview.body)).toBe(true);
+    expect(pending().intent).toMatchObject({
+      dimension: "regiao", dimensions: ["regiao"], ano: 2025, rank_by: "volume",
+      filters: expect.arrayContaining([{ dim: "pais_origem", val: "FRANÇA" }]),
+    });
+    if (oldHash) expect(preview.body.plan_hash).not.toBe(oldHash);
+    expect(sources()).toHaveLength(0);
+    expect(state.credits).toBe(5);
+    const response = await confirm(preview);
+    expect(response.status).toBe(200);
+    expect(sources().some(call => call.args.p_dimension === "regiao")).toBe(true);
+    expect(sources().some(call => call.args.p_dimension === "segmento")).toBe(false);
+    expect(response.body.answer).toContain("BORDEAUX");
+    expect(response.body.answer).toContain("BOURGOGNE");
+    expect(state.commits).toHaveLength(1);
+    expect(state.commits[0].p_execution_plan.plan_hash).toBe(preview.body.plan_hash);
+    expect(state.commits[0].p_receipt).toMatchObject({
+      billing_policy: "data_returned", plan_hash: preview.body.plan_hash,
+    });
+  });
   it.each([
     ["Quais distribuidores de vinhos franceses da Região de Bordeaux em 2025 por volume?", "regiao", "BORDEAUX", "REGIAO"],
     ["Quais distribuidores de vinhos franceses da Região de Bourgogne em 2025 por volume?", "regiao", "BOURGOGNE", "REGIAO"],
