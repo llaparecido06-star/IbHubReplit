@@ -13,6 +13,25 @@ tags:
   - name: stripe
     description: Stripe payment operations
 paths:
+  /market-ai/admin/retail-coverage:
+    get:
+      operationId: getRetailCoverage
+      summary: Read-only Retail source coverage and packaging investigation
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: dataset, in: query, schema: { type: string, enum: [all, consolidated, monthly], default: all } }
+        - { name: period, in: query, schema: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$' } }
+        - { name: baseline, in: query, schema: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$' } }
+      responses:
+        "200":
+          description: Private diagnostic; incomplete sources cannot be used for comparison
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RetailCoverageReport" }
+        "400": { description: Invalid selection }
+        "401": { description: Authentication required }
+        "403": { description: admin.market_ai_audit permission required }
+        "503": { description: Diagnostic unavailable }
   /admin/corporate-foundation/contracts/{id}/activate:
     post:
       operationId: activateCorporateContract
@@ -598,6 +617,80 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    RetailCoverageReport:
+      type: object
+      required: [generatedAt, readOnly, availablePeriods, snapshots, comparisons, contracts, notices]
+      properties:
+        generatedAt: { type: string, format: date-time }
+        readOnly: { type: boolean }
+        availablePeriods: { type: array, items: { type: string } }
+        snapshots: { type: array, items: { $ref: "#/components/schemas/RetailCoverageSnapshot" } }
+        comparisons: { type: array, items: { $ref: "#/components/schemas/RetailCoverageComparison" } }
+        contracts: { type: array, items: { $ref: "#/components/schemas/RetailUnitContract" } }
+        notices: { type: array, items: { type: string } }
+    RetailCoverageSnapshot:
+      type: object
+      required: [id, dataset, source, period, contractVersion, complete, fingerprint, counts, reasons, packaging, notices]
+      properties:
+        id: { type: string }
+        dataset: { type: string, enum: [consolidated, monthly] }
+        source: { type: string }
+        period: { type: ["string", "null"] }
+        contractVersion: { type: string }
+        complete: { type: boolean }
+        fingerprint: { type: ["string", "null"] }
+        counts: { type: object, additionalProperties: { type: number } }
+        reasons: { type: array, items: { $ref: "#/components/schemas/RetailCoverageReason" } }
+        packaging: { type: array, items: { $ref: "#/components/schemas/RetailPackagingAssessment" } }
+        notices: { type: array, items: { type: string } }
+    RetailCoverageReason:
+      type: object
+      required: [code, label, rows, groups]
+      properties:
+        code: { type: string }
+        label: { type: string }
+        rows: { type: integer }
+        groups: { type: integer }
+    RetailPackagingAssessment:
+      type: object
+      required: [code, description, classification, declaredMl, packUnits, unitMl, checksumValid, identityConfirmed, unitConfirmed, proposedForInclusion, blockers]
+      properties:
+        code: { type: string }
+        description: { type: string }
+        classification: { type: string, enum: [case, bottle, ambiguous] }
+        declaredMl: { type: ["number", "null"] }
+        packUnits: { type: ["integer", "null"] }
+        unitMl: { type: ["number", "null"] }
+        checksumValid: { type: boolean }
+        identityConfirmed: { type: boolean }
+        unitConfirmed: { type: boolean }
+        proposedForInclusion: { type: boolean }
+        blockers: { type: array, items: { type: string } }
+    RetailUnitContract:
+      type: object
+      required: [source, version, status, requirements]
+      properties:
+        source: { type: string }
+        version: { type: string }
+        status: { type: string }
+        requirements: { type: array, items: { type: string } }
+    RetailCoverageComparison:
+      type: object
+      required: [snapshotId, baselineId, status, reason, changes]
+      properties:
+        snapshotId: { type: string }
+        baselineId: { type: ["string", "null"] }
+        status: { type: string, enum: [comparable, no_baseline, incompatible] }
+        reason: { type: string }
+        changes: { type: array, items: { $ref: "#/components/schemas/RetailCoverageChange" } }
+    RetailCoverageChange:
+      type: object
+      required: [metric, current, baseline, delta]
+      properties:
+        metric: { type: string }
+        current: { type: number }
+        baseline: { type: number }
+        delta: { type: number }
     CorporateLifecycleInput:
       type: object
       additionalProperties: false

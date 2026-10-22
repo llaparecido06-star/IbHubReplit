@@ -63,6 +63,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         { path: "/admin/creditos-mercado", permission: "admin.market_ai_credits", label: t("adm_nav_ai_credits"), icon: "🧠" },
         { path: "/admin/ia-mercado", permission: "admin.market_ai", label: "IA de Mercado", icon: "IA" },
         { path: "/admin/ia-auditoria", permission: "admin.market_ai_audit", label: "Auditoria da IA", icon: "AU" },
+        { path: "/admin/retail-cobertura", permission: "admin.market_ai_audit", label: "Cobertura Retail", icon: "CR" },
         { path: "/admin/ia-feedback", permission: "admin.market_ai_feedback", label: t("adm_nav_ia_feedback"), icon: "💬" },
         { path: "/admin/empresas-feed", permission: "admin.companies_feed", label: t("adm_nav_companies_feed"), icon: "📡" },
         { path: "/admin/artigos", permission: "admin.articles", label: t("adm_nav_articles"), icon: "📰" },

@@ -46,10 +46,12 @@ import type {
   CreateCreditCheckoutRequest,
   CreditPackage,
   ErrorResponse,
+  GetRetailCoverageParams,
   HealthStatus,
   ListCorporateContractSummariesParams,
   PostImageUploadRequest,
   PostImageUploadResponse,
+  RetailCoverageReport,
   RevenueCatEventEnvelope,
   RevenueCatPlanState,
   ValidationErrorResponse,
@@ -63,6 +65,106 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+/**
+ * @summary Read-only Retail source coverage and packaging investigation
+ */
+export const getGetRetailCoverageUrl = (params?: GetRetailCoverageParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/market-ai/admin/retail-coverage?${stringifiedParams}`
+    : `/api/market-ai/admin/retail-coverage`;
+};
+
+export const getRetailCoverage = async (
+  params?: GetRetailCoverageParams,
+  options?: RequestInit,
+): Promise<RetailCoverageReport> => {
+  return customFetch<RetailCoverageReport>(getGetRetailCoverageUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetRetailCoverageQueryKey = (
+  params?: GetRetailCoverageParams,
+) => {
+  return [
+    `/api/market-ai/admin/retail-coverage`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getGetRetailCoverageQueryOptions = <
+  TData = Awaited<ReturnType<typeof getRetailCoverage>>,
+  TError = ErrorType<void>,
+>(
+  params?: GetRetailCoverageParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getRetailCoverage>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetRetailCoverageQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getRetailCoverage>>
+  > = ({ signal }) => getRetailCoverage(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getRetailCoverage>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetRetailCoverageQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getRetailCoverage>>
+>;
+export type GetRetailCoverageQueryError = ErrorType<void>;
+
+/**
+ * @summary Read-only Retail source coverage and packaging investigation
+ */
+
+export function useGetRetailCoverage<
+  TData = Awaited<ReturnType<typeof getRetailCoverage>>,
+  TError = ErrorType<void>,
+>(
+  params?: GetRetailCoverageParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getRetailCoverage>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetRetailCoverageQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * @summary Manually activate a new corporate contract without charging a provider

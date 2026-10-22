@@ -10,6 +10,7 @@ const fields = ["MARCA", "FABRICANTE", "PAIS DE ORIGEM", "TAM. EMBALAGEM",
 export function retailEanKey(value: unknown): string {
   return String(value ?? "").trim().replace(/\.0+$/, "");
 }
+export const retailDescriptionIsMissing = (value: unknown) => missing(value);
 
 function identityValue(field: string, value: unknown): string {
   if (missing(value)) return "";
@@ -25,6 +26,22 @@ export interface RetailQualityIssue {
   ean: string | null;
   fields: string[];
   rowCount: number;
+}
+
+/** Commercial identity evidence only; this never validates or admits a barcode. */
+export function inspectRetailCommercialIdentity(group: RetailRow[]) {
+  const metadata: RetailRow = {};
+  const conflicts: string[] = [];
+  for (const field of fields) {
+    const values = new Map<string, unknown>();
+    for (const row of group) {
+      const key = identityValue(field, row[field]);
+      if (key) values.set(key, row[field]);
+    }
+    if (values.size > 1) conflicts.push(field);
+    if (values.size === 1) metadata[field] = values.values().next().value;
+  }
+  return { metadata, conflicts };
 }
 
 /**
@@ -50,18 +67,8 @@ export function inspectRetailEanQuality(rows: RetailRow[]) {
   let compatibleRepeatedGroups = 0;
   for (const group of groups.values()) {
     const ean = retailEanKey(group[0]["CODIGO BARRA"]);
-    const metadata: RetailRow = {};
-    const conflicts: string[] = [];
+    const { metadata, conflicts } = inspectRetailCommercialIdentity(group);
     const before = issues.length;
-    for (const field of fields) {
-      const values = new Map<string, unknown>();
-      for (const row of group) {
-        const key = identityValue(field, row[field]);
-        if (key) values.set(key, row[field]);
-      }
-      if (values.size > 1) conflicts.push(field);
-      if (values.size === 1) metadata[field] = values.values().next().value;
-    }
     const identityConflicts = conflicts.filter(field => field !== "DESCRICAO COMPLETA");
     if (identityConflicts.length) issues.push({
       code: "identity_conflict", ean, fields: identityConflicts, rowCount: group.length,

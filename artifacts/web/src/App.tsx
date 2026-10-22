@@ -104,6 +104,7 @@ import AdminCampanhas from "@/pages/admin/AdminCampanhas";
 import AdminIAFeedback from "@/pages/admin/AdminIAFeedback";
 import AdminEnterpriseLeads from "@/pages/admin/AdminEnterpriseLeads";
 import AdminMarketAiAudit from "@/pages/admin/AdminMarketAiAudit";
+import AdminRetailCoverage from "@/pages/admin/AdminRetailCoverage";
 import AdminPageViews from "@/pages/admin/AdminPageViews";
 import { trackPageView } from "@/lib/analytics";
 
@@ -230,6 +231,7 @@ const ADMIN_SUB_ROUTES: Record<string, React.ComponentType> = {
   "/admin/configuracoes":         AdminConfiguracoes,
   "/admin/ia-mercado":            AdminMarketAi,
   "/admin/ia-auditoria":          AdminMarketAiAudit,
+  "/admin/retail-cobertura":      AdminRetailCoverage,
   "/admin/empresas-feed":         AdminEmpresasFeed,
   "/admin/artigos-acesso":        AdminArticlesAccessPage,
   "/admin/artigos":               AdminArticlesPage,
@@ -256,6 +258,7 @@ const ADMIN_NAV_ROUTES = [
   { path: "/admin/creditos-mercado", permission: "admin.market_ai_credits" },
   { path: "/admin/ia-mercado", permission: "admin.market_ai" },
   { path: "/admin/ia-auditoria", permission: "admin.market_ai_audit" },
+  { path: "/admin/retail-cobertura", permission: "admin.market_ai_audit" },
   { path: "/admin/ia-feedback", permission: "admin.market_ai_feedback" },
   { path: "/admin/empresas-feed", permission: "admin.companies_feed" },
   { path: "/admin/artigos", permission: "admin.articles" },

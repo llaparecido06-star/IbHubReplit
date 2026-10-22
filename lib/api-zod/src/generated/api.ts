@@ -8,6 +8,98 @@
 import * as zod from "zod";
 
 /**
+ * @summary Read-only Retail source coverage and packaging investigation
+ */
+export const getRetailCoverageQueryDatasetDefault = `all`;
+export const getRetailCoverageQueryPeriodRegExp = new RegExp(
+  "^[0-9]{4}-(0[1-9]|1[0-2])$",
+);
+export const getRetailCoverageQueryBaselineRegExp = new RegExp(
+  "^[0-9]{4}-(0[1-9]|1[0-2])$",
+);
+
+export const GetRetailCoverageQueryParams = zod.object({
+  dataset: zod
+    .enum(["all", "consolidated", "monthly"])
+    .default(getRetailCoverageQueryDatasetDefault),
+  period: zod.coerce
+    .string()
+    .regex(getRetailCoverageQueryPeriodRegExp)
+    .optional(),
+  baseline: zod.coerce
+    .string()
+    .regex(getRetailCoverageQueryBaselineRegExp)
+    .optional(),
+});
+
+export const GetRetailCoverageResponse = zod.object({
+  generatedAt: zod.coerce.date(),
+  readOnly: zod.boolean(),
+  availablePeriods: zod.array(zod.string()),
+  snapshots: zod.array(
+    zod.object({
+      id: zod.string(),
+      dataset: zod.enum(["consolidated", "monthly"]),
+      source: zod.string(),
+      period: zod.string().nullable(),
+      contractVersion: zod.string(),
+      complete: zod.boolean(),
+      fingerprint: zod.string().nullable(),
+      counts: zod.record(zod.string(), zod.number()),
+      reasons: zod.array(
+        zod.object({
+          code: zod.string(),
+          label: zod.string(),
+          rows: zod.number(),
+          groups: zod.number(),
+        }),
+      ),
+      packaging: zod.array(
+        zod.object({
+          code: zod.string(),
+          description: zod.string(),
+          classification: zod.enum(["case", "bottle", "ambiguous"]),
+          declaredMl: zod.number().nullable(),
+          packUnits: zod.number().nullable(),
+          unitMl: zod.number().nullable(),
+          checksumValid: zod.boolean(),
+          identityConfirmed: zod.boolean(),
+          unitConfirmed: zod.boolean(),
+          proposedForInclusion: zod.boolean(),
+          blockers: zod.array(zod.string()),
+        }),
+      ),
+      notices: zod.array(zod.string()),
+    }),
+  ),
+  comparisons: zod.array(
+    zod.object({
+      snapshotId: zod.string(),
+      baselineId: zod.string().nullable(),
+      status: zod.enum(["comparable", "no_baseline", "incompatible"]),
+      reason: zod.string(),
+      changes: zod.array(
+        zod.object({
+          metric: zod.string(),
+          current: zod.number(),
+          baseline: zod.number(),
+          delta: zod.number(),
+        }),
+      ),
+    }),
+  ),
+  contracts: zod.array(
+    zod.object({
+      source: zod.string(),
+      version: zod.string(),
+      status: zod.string(),
+      requirements: zod.array(zod.string()),
+    }),
+  ),
+  notices: zod.array(zod.string()),
+});
+
+/**
  * @summary Manually activate a new corporate contract without charging a provider
  */
 export const ActivateCorporateContractParams = zod.object({

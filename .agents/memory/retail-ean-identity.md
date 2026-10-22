@@ -3,6 +3,18 @@ name: Identidade Retail e conflitos de EAN
 description: Tratamento conservador de descrições ausentes e identidade comercial conflitante, sem saneamento automático da fonte.
 ---
 
+# Evidência de unidade comercial
+
+Não trate o nome da coluna `GARRAFAS`, um GTIN-14 com dígito correto ou a igualdade
+quantidade × tamanho = litros como prova de unidade individual ou unidade do preço.
+
+**Why:** a investigação da fonte encontrou essa coerência também em embalagens
+multipack; a aritmética não resolve o significado comercial das métricas.
+
+**How to apply:** exigir evidência verificável por fonte, código e carga para
+quantidade e preço antes de propor inclusão; preservar código integral e
+proveniência, mantendo separados o diagnóstico e a habilitação em rankings.
+
 EAN sozinho não prova que observações Retail pertencem ao mesmo produto.
 O responsável informou que a revisão da fonte encontrou descrições vazias e EAN
 reutilizado com marcas diferentes.

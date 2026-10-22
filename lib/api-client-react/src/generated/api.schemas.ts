@@ -5,6 +5,107 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type RetailCoverageSnapshotDataset =
+  (typeof RetailCoverageSnapshotDataset)[keyof typeof RetailCoverageSnapshotDataset];
+
+export const RetailCoverageSnapshotDataset = {
+  consolidated: "consolidated",
+  monthly: "monthly",
+} as const;
+
+export interface RetailCoverageReason {
+  code: string;
+  label: string;
+  rows: number;
+  groups: number;
+}
+
+export type RetailPackagingAssessmentClassification =
+  (typeof RetailPackagingAssessmentClassification)[keyof typeof RetailPackagingAssessmentClassification];
+
+export const RetailPackagingAssessmentClassification = {
+  case: "case",
+  bottle: "bottle",
+  ambiguous: "ambiguous",
+} as const;
+
+export interface RetailPackagingAssessment {
+  code: string;
+  description: string;
+  classification: RetailPackagingAssessmentClassification;
+  /** @nullable */
+  declaredMl: number | null;
+  /** @nullable */
+  packUnits: number | null;
+  /** @nullable */
+  unitMl: number | null;
+  checksumValid: boolean;
+  identityConfirmed: boolean;
+  unitConfirmed: boolean;
+  proposedForInclusion: boolean;
+  blockers: string[];
+}
+
+export type RetailCoverageSnapshotCounts = { [key: string]: number };
+
+export interface RetailCoverageSnapshot {
+  id: string;
+  dataset: RetailCoverageSnapshotDataset;
+  source: string;
+  /** @nullable */
+  period: string | null;
+  contractVersion: string;
+  complete: boolean;
+  /** @nullable */
+  fingerprint: string | null;
+  counts: RetailCoverageSnapshotCounts;
+  reasons: RetailCoverageReason[];
+  packaging: RetailPackagingAssessment[];
+  notices: string[];
+}
+
+export type RetailCoverageComparisonStatus =
+  (typeof RetailCoverageComparisonStatus)[keyof typeof RetailCoverageComparisonStatus];
+
+export const RetailCoverageComparisonStatus = {
+  comparable: "comparable",
+  no_baseline: "no_baseline",
+  incompatible: "incompatible",
+} as const;
+
+export interface RetailCoverageChange {
+  metric: string;
+  current: number;
+  baseline: number;
+  delta: number;
+}
+
+export interface RetailCoverageComparison {
+  snapshotId: string;
+  /** @nullable */
+  baselineId: string | null;
+  status: RetailCoverageComparisonStatus;
+  reason: string;
+  changes: RetailCoverageChange[];
+}
+
+export interface RetailUnitContract {
+  source: string;
+  version: string;
+  status: string;
+  requirements: string[];
+}
+
+export interface RetailCoverageReport {
+  generatedAt: string;
+  readOnly: boolean;
+  availablePeriods: string[];
+  snapshots: RetailCoverageSnapshot[];
+  comparisons: RetailCoverageComparison[];
+  contracts: RetailUnitContract[];
+  notices: string[];
+}
+
 export type CorporateLifecycleInputAction =
   (typeof CorporateLifecycleInputAction)[keyof typeof CorporateLifecycleInputAction];
 
@@ -683,6 +784,27 @@ export interface ValidationErrorResponse {
  * Deletion rejected or failed; no successful deletion was acknowledged
  */
 export type CompanyPageDeletionFailureResponse = ErrorResponse;
+
+export type GetRetailCoverageParams = {
+  dataset?: GetRetailCoverageDataset;
+  /**
+   * @pattern ^[0-9]{4}-(0[1-9]|1[0-2])$
+   */
+  period?: string;
+  /**
+   * @pattern ^[0-9]{4}-(0[1-9]|1[0-2])$
+   */
+  baseline?: string;
+};
+
+export type GetRetailCoverageDataset =
+  (typeof GetRetailCoverageDataset)[keyof typeof GetRetailCoverageDataset];
+
+export const GetRetailCoverageDataset = {
+  all: "all",
+  consolidated: "consolidated",
+  monthly: "monthly",
+} as const;
 
 export type ListCorporateContractSummariesParams = {
   before?: string;
