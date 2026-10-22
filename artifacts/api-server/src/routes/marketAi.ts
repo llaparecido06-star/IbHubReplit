@@ -25,6 +25,7 @@ import { extractForeignCommercialActors } from "../lib/marketAiCommercialActorLa
 import { applyRetailScopeConstraints, inheritRetailScope, matchesRetailScope, formatRetailScopeDetails, retailHasExplicitVolume, retailHasSkuIntent, previousRetailScopePlan, RETAIL_SCOPE_COLUMNS } from "../lib/marketAiRetailScope.js";
 import { assertRetailEanQuality, inspectRetailEanQuality, selectRetailRowsForProductList, retailEanKey, retailQualityFailure } from "../lib/marketAiRetailQuality.js";
 import { queryIndependentRetailSources, retailIdentityKey, type RetailSourceAttempt, type RetailSourceResult } from "../lib/marketAiRetailSources.js";
+import { createRetailMonthlyContext, retailReadQuery } from "../lib/marketAiRetailMonthly.js";
 import {
   applyPlanChangeToAllCredits,
   getOrCreateIaCredits,
@@ -2253,11 +2254,11 @@ export function buildSystemPromptRetail(lang = "pt"): string {
 
 IDIOMA: ${getLangInstruction(lang)}
 
-DADOS: Espumantes cobrem os ÚLTIMOS 12 MESES; as demais categorias cobrem os ÚLTIMOS 24 MESES de varejo brasileiro. Sem histórico anterior nem projeção futura. Sempre informe a janela correspondente à categoria consultada; em comparações que misturem espumantes e outras categorias, avise que as janelas são diferentes.
+DADOS: A fonte padrão é o último mês disponível do levantamento mensal Retail; a seleção de fonte e período é feita pelo servidor, não pelos argumentos do modelo. Use preços, SKUs, volumes e participações somente desse período. O consolidado histórico de 24 meses permanece separado e pode responder quando explicitamente solicitado ou quando não houver correspondência mensal; nesse caso, o servidor identifica que os preços são históricos, nunca atuais. Nunca some o consolidado aos meses nem invente comparações mensais/anuais. Preserve sempre a identificação de fonte e período devolvida pela ferramenta.
 
 ORIGEM DOS DADOS: Se perguntado, dizer apenas "são os dados disponíveis com a Ideal.BI". NUNCA mencionar fornecedor, sistema de coleta, scanner, rede varejista ou qualquer nome de fonte (ex.: SCANTECH, Nielsen, IRI, etc.).
 
-METODOLOGIA DE PREÇO: preço = valor total pago pelo varejista ÷ número de garrafas (custo real de aquisição, mais preciso que preço de tabela). Se perguntado como é calculado, explicar em linguagem natural — NUNCA mencionar nomes de colunas internas.
+METODOLOGIA DE PREÇO: no levantamento mensal, o preço é o valor informado pela fonte; o faturamento calculado é quantidade de garrafas × preço, não uma medição independente. Médias agrupadas são ponderadas pelas garrafas do mesmo período. Não atribua ao preço mensal uma metodologia de custo de aquisição que a fonte não confirmou. NUNCA mencionar nomes de colunas internas.
 
 UNIDADE DE VOLUME NO RETAIL: esta base mede volume em **garrafas**. C9L/CX9L (caixas equivalentes de 9 litros) NÃO se aplica ao Retail e não deve ser usado como filtro, métrica ou sinônimo de volume.
 
@@ -6775,7 +6776,7 @@ async function retailProductEvidence(selected: Array<Record<string, unknown>>, a
   excludedDescriptionEans?: string[];
 }> {
   const keys = [...new Set(selected.map(row => retailEanKey(row["CODIGO BARRA"])))];
-  if (keys.some(key => !/^\d{8,13}$/.test(key))) {
+  if (keys.some(key => !(args._retailMonthlyRows ? /^\d{8,14}$/ : /^\d{8,13}$/).test(key))) {
     return { rows: [], status: "quality_refusal", error: retailQualityFailure([{
       code: "invalid_ean", ean: null, fields: ["CODIGO BARRA"], rowCount: 1,
     }]) };
@@ -6788,7 +6789,7 @@ async function retailProductEvidence(selected: Array<Record<string, unknown>>, a
     let offset = 0;
     while (true) {
       args._retailSignal.throwIfAborted();
-      const { data, error } = await supabaseAdmin.from("market_brasil_retail" as any)
+      const { data, error } = await retailReadQuery(supabaseAdmin, args)
         .select("*").in('"CODIGO BARRA"', batch.map(Number))
         .eq('"FONTE"', args._retailSource).abortSignal(args._retailSignal)
         .order("id", { ascending: true }).range(offset, offset + PAGE - 1);
@@ -6837,8 +6838,8 @@ async function queryRetailProductSource(args: any): Promise<RetailSourceResult> 
   // different SKU and make the evidence look exact when it is not.
   if (args.codigo_barra != null) {
     const ean = String(args.codigo_barra).replace(/\D/g, "");
-    if (!/^\d{8,13}$/.test(ean)) {
-      return { status: "quality_refusal", reason: toolFailureMsg("EAN/código de barras inválido ou truncado; informe de 8 a 13 dígitos.") };
+    if (!(args._retailMonthlyRows ? /^\d{8,14}$/ : /^\d{8,13}$/).test(ean)) {
+      return { status: "quality_refusal", reason: toolFailureMsg("EAN/código de barras inválido ou truncado para a fonte selecionada.") };
     }
     args.codigo_barra = ean;
   }
@@ -6846,8 +6847,7 @@ async function queryRetailProductSource(args: any): Promise<RetailSourceResult> 
   // ranking signal; volume is used only when the user explicitly requests it.
   // Absolute revenue and bottle counts remain internal.
   const buildQuery = () => {
-    let q = supabaseAdmin
-      .from("market_brasil_retail" as any)
+    let q = retailReadQuery(supabaseAdmin, args)
       .select("*")
       .eq('"FONTE"', args._retailSource).abortSignal(args._retailSignal)
       .order("id", { ascending: true });
@@ -6976,7 +6976,7 @@ function formatRetailProducts(rows: Array<Record<string, unknown>>, args: any): 
       r["FINO / MESA"],
       r["SEG PRECO RETAIL"] ? prettifySegmento(r["SEG PRECO RETAIL"]) : null,
       r["PAIS DE ORIGEM"],
-      r["CODIGO BARRA"] ? `EAN ${r["CODIGO BARRA"]}` : null,
+      r["CODIGO BARRA"] ? `${r.FONTE === "MENSAL" && ![8, 12, 13, 14].includes(String(r["CODIGO BARRA"]).length) ? "Código da fonte (comprimento não padrão)" : "EAN"} ${r["CODIGO BARRA"]}` : null,
     ].filter(Boolean);
     const brand = isRetailRankableEntity(r["MARCA"]) ? `${String(r["MARCA"]).trim()} — ` : "";
     return `**${index + 1}. ${brand}${String(r["DESCRICAO COMPLETA"]).trim()}**\n${details.join(" · ")}`;
@@ -6995,7 +6995,7 @@ async function queryRetailBrandPriceStats(args: any): Promise<string> {
   const allRows: any[] = [];
   let offset = 0;
   while (true) {
-    let q = supabaseAdmin.from("market_brasil_retail" as any)
+    let q = retailReadQuery(supabaseAdmin, args)
       .select(RETAIL_SCOPE_COLUMNS)
       .ilike('"MARCA"', `%${String(args.marca).trim()}%`)
       .order("id", { ascending: true })
@@ -7021,7 +7021,7 @@ async function queryRetailBrandPriceStats(args: any): Promise<string> {
   if (allRows.length === 0) {
     offset = 0;
     while (offset < 100_000) {
-      let q = supabaseAdmin.from("market_brasil_retail" as any)
+      let q = retailReadQuery(supabaseAdmin, args)
         .select(RETAIL_SCOPE_COLUMNS)
         .order("id", { ascending: true })
         .range(offset, offset + PAGE - 1);
@@ -7069,7 +7069,7 @@ async function queryRetailProductPriceSource(args: any): Promise<RetailSourceRes
   let offset = 0;
   while (offset < 50_000) {
     args._retailSignal.throwIfAborted();
-    let q = supabaseAdmin.from("market_brasil_retail" as any)
+    let q = retailReadQuery(supabaseAdmin, args)
       .select(`${RETAIL_SCOPE_COLUMNS},"CODIGO BARRA","FONTE","FATURAMENTO TOTAL"`)
       .eq('"FONTE"', args._retailSource).abortSignal(args._retailSignal)
       .ilike('"DESCRICAO COMPLETA"', `%${String(args.descricao).trim()}%`)
@@ -7160,7 +7160,7 @@ async function queryRetailStats(args: any): Promise<string> {
   const allRows: any[] = [];
   let offset = 0;
   while (true) {
-    let q = supabaseAdmin.from("market_brasil_retail" as any)
+    let q = retailReadQuery(supabaseAdmin, args)
       .select(RETAIL_SCOPE_COLUMNS)
       .order("id", { ascending: true })
       .range(offset, offset + PAGE - 1);
@@ -10342,6 +10342,21 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       const namedBrandQuery = inferRetailNamedBrandPriceQuery(question);
       const structuredFollowUp = inferRetailStructuredFollowUp(question, history);
       const marginQuestion = isRetailMarginQuestion(question);
+      let retailMonthlyContext: Awaited<ReturnType<typeof createRetailMonthlyContext>>;
+      try {
+        retailMonthlyContext = await createRetailMonthlyContext(supabaseAdmin, question, previousRetailPlan);
+      } catch {
+        const unavailable = "⚠️ FALHA NA CONSULTA. A fonte mensal está indisponível ou seu período não pôde ser validado. Não substituí os dados atuais por preços históricos e nenhum crédito foi descontado.";
+        finalSessionId = await upsertSession(finalSessionId, userId, filtros);
+        await saveMessages(finalSessionId, question, unavailable);
+        res.json({ answer: unavailable, suggestions: [], session_id: finalSessionId,
+          credits_remaining: credits.credits_remaining, credits_total: credits.credits_total });
+        return;
+      }
+      const createRetailPlan = (input: Parameters<typeof createMarketAiExecutionPlan>[0]) =>
+        createMarketAiExecutionPlan({ ...input, execution: {
+          ...(input.execution as object), retail_data_policy: retailMonthlyContext.policy,
+        } });
       const msgs: OpenAI.Chat.ChatCompletionMessageParam[] = [
         { role: "system", content: buildSystemPromptRetail(userLang) },
         ...history,
@@ -10358,17 +10373,20 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       const withRetailSources = async (args: Record<string, any>, block: number,
         execute: (args: any) => Promise<string>) => {
         const attempts: RetailSourceAttempt[] = [];
-        const result = await execute({ ...args, _retailSourceAttempts: attempts });
+        const result = await retailMonthlyContext.execute(
+          { ...args, _retailSourceAttempts: attempts }, block, execute);
         retailSourceAttempts.push(...attempts.map(attempt => ({ ...attempt, block })));
         return result;
       };
 
-      if (marginQuestion) {
+      if (retailMonthlyContext.selection.comparison) {
+        aiAnswer = await retailMonthlyContext.execute({}, 1, async () => emptyResultMsg());
+      } else if (marginQuestion) {
         aiAnswer = retailMarginUnavailableMsg();
       } else if (structuredFollowUp) {
         retailRequiredBlocks = ["retail_dispatch"];
         retailToolArgs = [{ tool: "query_retail_stats", ...finalizeRetailToolCall("get_retail_stats", { ...structuredFollowUp }, question, previousRetailPlan).args }];
-        retailPlan = createMarketAiExecutionPlan({
+        retailPlan = createRetailPlan({
           tableName: "market_brasil_retail", mode: "retail", question, filtros,
           execution: { analysis_type: "ranking", required_blocks: ["1:query_retail_stats"], tool_args: retailToolArgs },
         });
@@ -10397,7 +10415,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
             const finalized = finalizeRetailToolCall("get_retail_stats", call, question, previousRetailPlan);
             return { ...finalized.args, tool: call.tool };
           });
-        retailPlan = createMarketAiExecutionPlan({
+        retailPlan = createRetailPlan({
           tableName: "market_brasil_retail", mode: "retail", question, filtros,
           execution: {
             analysis_type: "ranking",
@@ -10424,11 +10442,11 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
           tool: "query_retail_brand_price_stats",
           ...finalizeRetailToolCall("get_retail_stats", { group_by: "marca", marca: namedBrandQuery, top_n: 15 }, question, previousRetailPlan).args,
         }];
-        retailPlan = createMarketAiExecutionPlan({
+        retailPlan = createRetailPlan({
           tableName: "market_brasil_retail", mode: "retail", question, filtros,
           execution: { analysis_type: "ranking", required_blocks: ["1:query_retail_brand_price_stats"], tool_args: retailToolArgs },
         });
-        const directResult = await queryRetailBrandPriceStats(retailToolArgs[0]);
+        const directResult = await withRetailSources(retailToolArgs[0], 1, queryRetailBrandPriceStats);
         usedTools = true;
         toolReturnedData = isToolDataResult(directResult);
         groundedToolResults.push(directResult);
@@ -10468,7 +10486,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
            };
          });
          if (!retailPlan) {
-           retailPlan = createMarketAiExecutionPlan({
+           retailPlan = createRetailPlan({
              tableName: "market_brasil_retail",
              mode: "retail",
              question,
@@ -10506,6 +10524,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         round++;
       }
 
+    retailMonthlyContext.close();
     aiAnswer = selectGroundedMarketAnswer(
       aiAnswer,
       usedTools ? groundedToolResults : null,
@@ -10561,7 +10580,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
        executedBlocks: retailPlan && !retailDynamicPlanInvalid
          ? (retailPlan.execution as any).required_blocks
          : [],
-       plan: retailPlan ?? createMarketAiExecutionPlan({
+       plan: retailPlan ?? createRetailPlan({
          tableName: "market_brasil_retail", mode: "retail", question, filtros,
          execution: { required_blocks: [], tool_args: [] },
        }),
@@ -10570,6 +10589,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       retailTurn.receipt.evidence.retail_source_attempts = retailSourceAttempts.sort((a, b) =>
         a.block - b.block || a.label.localeCompare(b.label));
     }
+    retailTurn.receipt.evidence.retail_temporal_attempts = retailMonthlyContext.attempts;
     if (retailTurn.receipt.charged) {
       const { ok: creditConsumed, credits_remaining, credits_total, replayed_answer } = await consumeIaCredit(
         userId,

@@ -54,7 +54,10 @@ export function createMarketAiExecutionPlan(input: {
     filters: normalizeJson(input.filtros ?? {}),
     intent: normalizeJson(input.intent ?? null),
     execution: normalizeJson(input.mode === "retail" && retailExecutionUsesProductSources(input.execution)
-      ? { ...input.execution as object, product_source_policy: RETAIL_PRODUCT_SOURCE_POLICY }
+      ? { ...input.execution as object, product_source_policy: (input.execution as any)?.retail_data_policy
+        ? { ...RETAIL_PRODUCT_SOURCE_POLICY, sources: ["MENSAL", ...RETAIL_PRODUCT_SOURCE_POLICY.sources],
+          availability: "monthly_then_consolidated_on_empty", merge_periods: false }
+        : RETAIL_PRODUCT_SOURCE_POLICY }
       : input.execution ?? null),
   };
   const canonicalPayload = stableJson(payload);
@@ -89,6 +92,7 @@ export interface MarketAiPaidTurnReceipt {
     tool_returned_data: boolean;
     executed_blocks: string[];
     retail_source_attempts?: RetailSourceAttempt[];
+    retail_temporal_attempts?: Array<{ block: number; source: string; year?: number; month?: number; status: string }>;
   };
   confirmation_plan_hash?: string;
   confirmation_required?: boolean;

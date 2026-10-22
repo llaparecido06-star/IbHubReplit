@@ -21,7 +21,7 @@ export function retailExecutionUsesProductSources(execution: unknown): boolean {
   );
 }
 
-export type RetailSource = typeof RETAIL_PRODUCT_SOURCE_POLICY.sources[number];
+export type RetailSource = typeof RETAIL_PRODUCT_SOURCE_POLICY.sources[number] | "MENSAL";
 export type RetailSourceAttempt = {
   source: RetailSource;
   label: string;
@@ -47,8 +47,10 @@ export async function queryIndependentRetailSources(
   render: (rows: Array<Record<string, unknown>>) => string,
   timeoutMs = 30_000,
 ): Promise<string> {
-  const results = await Promise.all(RETAIL_PRODUCT_SOURCE_POLICY.sources.map(async (source, index) => {
-    const label = `Conjunto ${index === 0 ? "A" : "B"}`;
+  const monthly = Array.isArray(args._retailMonthlyRows);
+  const sources: readonly RetailSource[] = monthly ? ["MENSAL"] : RETAIL_PRODUCT_SOURCE_POLICY.sources;
+  const results = await Promise.all(sources.map(async (source, index) => {
+    const label = monthly ? "Mensal" : `Conjunto ${index === 0 ? "A" : "B"}`;
     // One deadline for the complete candidate + evidence scan of this source.
     const controller = new AbortController();
     const signal = controller.signal;
@@ -100,7 +102,7 @@ export async function queryIndependentRetailSources(
     || Boolean(item.excluded_description_eans?.length));
   const warning = incomplete
     ? `**Resultado parcial. Cobertura limitada: não foi possível listar todos os SKUs/produtos deste recorte.** ${limitedCoverage}\n\n` : "";
-  return `${warning}${render(rows)}\n\nRanking único dos registros disponíveis, sem somar ou unificar registros de conjuntos diferentes.${
+  return `${warning}${render(rows)}\n\n${monthly ? "Ranking exclusivo do mês selecionado, sem somar o consolidado histórico." : "Ranking único dos registros disponíveis, sem somar ou unificar registros de conjuntos diferentes."}${
     limitedCoverage && !incomplete ? ` Cobertura limitada. ${limitedCoverage}` : ""
   }`;
 }

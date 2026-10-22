@@ -10,6 +10,7 @@ const state = vi.hoisted(() => ({
   evidenceMissing: false, repeatEvidencePage: false,
   failedSources: [] as string[], missingEvidenceSources: [] as string[], truncatedSources: [] as string[],
   rows: [] as Array<Record<string, any>>,
+  monthlyRows: [] as Array<Record<string, any>>, monthlyFail: false,
   messages: [] as Array<Record<string, any>>,
   commits: [] as Array<Record<string, any>>,
   queries: [] as Array<{ table: string; columns: string; eq: Record<string, unknown> }>,
@@ -28,12 +29,15 @@ vi.mock("../lib/supabase.js", () => ({
       const likes: Array<[string, string]> = [];
       let operation = "select";
       let slice: [number, number] | undefined;
+      const orders: Array<[string, boolean]> = [];
       const chain: any = {
         select: (columns: string) => { query.columns = columns; return chain; },
         eq: (key: string, value: unknown) => { query.eq[key.replaceAll('"', "")] = value; return chain; },
         in: (key: string, values: unknown[]) => { query.eq[key.replaceAll('"', "")] = values; return chain; },
         ilike: (key: string, value: string) => { likes.push([key.replaceAll('"', ""), value]); return chain; },
-        order: () => chain,
+        order: (key: string, options?: { ascending?: boolean }) => {
+          orders.push([key.replaceAll('"', ""), options?.ascending !== false]); return chain;
+        },
         abortSignal: () => chain,
         range: (a: number, b: number) => { slice = [a, b + 1]; return chain; },
         limit: (n: number) => { slice = [0, n]; return chain; },
@@ -57,9 +61,10 @@ vi.mock("../lib/supabase.js", () => ({
         },
         then: (resolve: (result: unknown) => unknown) => {
           state.queries.push(query);
-          let rows = operation === "select" && table === "market_brasil_retail" ? state.rows
+          let rows = operation === "select" && table === "market_ai_brasil_retail_mensal" ? state.monthlyRows
+            : operation === "select" && table === "market_brasil_retail" ? state.rows
             : operation === "select" && table === "market_ai_messages" ? state.messages : [];
-          if (table === "market_brasil_retail") {
+          if (table === "market_brasil_retail" || table === "market_ai_brasil_retail_mensal") {
             rows = rows.filter(row => Object.entries(query.eq).every(([key, value]) => Array.isArray(value)
               ? value.some(item => String(item) === String(row[key])) : String(row[key]) === String(value))
               && likes.every(([key, value]) => {
@@ -67,6 +72,12 @@ vi.mock("../lib/supabase.js", () => ({
                 return new RegExp(`^${escaped}$`, "i").test(String(row[key] ?? ""));
               }));
           }
+          if (table === "market_ai_brasil_retail_mensal") rows = [...rows].sort((a,b) => {
+            for (const [key,asc] of orders) {
+              const cmp=String(a[key]).localeCompare(String(b[key]),"en",{numeric:true});
+              if(cmp)return asc?cmp:-cmp;
+            } return 0;
+          });
           if (slice) rows = rows.slice(...slice);
           if (table === "market_brasil_retail" && Array.isArray(query.eq["CODIGO BARRA"])) {
             if (state.evidenceMissing || state.missingEvidenceSources.includes(String(query.eq.FONTE))) rows = [];
@@ -76,7 +87,8 @@ vi.mock("../lib/supabase.js", () => ({
           }
           return Promise.resolve({
             data: rows, count: rows.length,
-            error: table === "market_brasil_retail" && (state.sourceFail || state.failedSources.includes(String(query.eq.FONTE))
+            error: (table === "market_ai_brasil_retail_mensal" && state.monthlyFail)
+              || table === "market_brasil_retail" && (state.sourceFail || state.failedSources.includes(String(query.eq.FONTE))
               || (state.evidenceFail && Array.isArray(query.eq["CODIGO BARRA"])))
               ? { message: "fixture source unavailable" } : null,
           }).then(resolve);
@@ -152,6 +164,7 @@ const row = (id: number, marca: string, price: number, extra: Record<string, any
 const lastArgs = () => state.commits.at(-1)!.p_execution_plan.execution.tool_args[0];
 
 beforeEach(() => {
+  state.monthlyRows = []; state.monthlyFail = false;
   state.filtros = {};
   state.credits = 20; state.phase = 0; state.sourceFail = false;
   state.proposedTool = "get_retail_stats"; state.evidenceFail = false;
@@ -167,6 +180,145 @@ beforeEach(() => {
     row(7, "BOLHAS", 310, { CATEGORIA: "ESPUMANTE", TIPO: "ESPUMANTE" }),
     row(8, "MESA", 310, { "FINO / MESA": "Mesa" }),
   ];
+});
+
+const monthlyRow = (id: number, marca: string, price: number, extra: Record<string, any> = {}) => ({
+  ANO: 2026, "MÊS": "SETEMBRO", "Código Barras SKU": String(7890000000000 + id),
+  "Nome SKU": `VINHO TINTO ${marca} 750ML`, "Marca SKU": marca, EMPRESA: "PRODUTOR FIXTURE",
+  ORIGEM: "BRASIL", "NACIONAL / IMPORTADO": "NACIONAL", CATEGORIA: "VINHO", TIPO: "TINTO",
+  "FINO / MESA / SIDRA": "Vinho Fino", "TAM. EMBALAGEM (ML)": "750", "TAM. GARRAFA (L)": "0,75",
+  GARRAFAS: "10", LITROS: "7,5", CX9L: "0,83", "PREÇO": String(price).replace(".", ","),
+  FATURAMENTO: String(price*10), "SEG PRECO RETAIL": "J", ...extra,
+});
+describe("Retail monthly default and separately identified consolidated fallback", () => {
+  it("selects the latest chronological month and binds it to the paid plan/receipt", async () => {
+    state.proposedTool = "search_retail_products"; state.proposed = { marca: "ALFA" };
+    state.rows = [row(1,"ALFA",999)];
+    state.monthlyRows = [
+      monthlyRow(1,"ALFA",80), monthlyRow(1,"ALFA",90,{"MÊS":"OUTUBRO"}),
+      monthlyRow(1,"ALFA",70,{ANO:2025,"MÊS":"DEZEMBRO"}),
+    ];
+    const original = structuredClone(state.monthlyRows);
+    const response = await ask("Quais os SKUs da ALFA?");
+    expect(response.body.answer).toContain("R$ 90,00");
+    expect(response.body.answer).toContain("Retail mensal · 10/2026");
+    expect(response.body.answer).not.toMatch(/R\$ (?:999|80|70),00/);
+    expect(state.commits).toHaveLength(1);
+    expect(state.commits[0].p_execution_plan.execution.retail_data_policy).toMatchObject({
+      preferred:"monthly",period:{year:2026,month:10},merge_periods:false,
+    });
+    expect(state.commits[0].p_receipt.evidence.retail_temporal_attempts).toMatchObject([
+      {source:"market_ai_brasil_retail_mensal",year:2026,month:10,status:"completed"},
+    ]);
+    expect(state.monthlyRows).toEqual(original);
+    expect(state.queries.filter(q=>q.table==="market_brasil_retail")).toHaveLength(0);
+  });
+  it("falls back only for a missing monthly product and labels historical prices", async () => {
+    state.proposedTool = "search_retail_products"; state.proposed = { marca:"ALFA" };
+    state.monthlyRows = [monthlyRow(2,"BETA",55)];
+    state.rows = [row(1,"ALFA",120)];
+    const response=await ask("Quais os SKUs da ALFA?");
+    expect(response.body.answer).toContain("R$ 120,00");
+    expect(response.body.answer).toContain("Fonte alternativa: consolidado de 24 meses");
+    expect(response.body.answer).toContain("não preços atuais");
+    expect(state.commits).toHaveLength(1);
+    expect(state.commits[0].p_receipt.evidence.retail_temporal_attempts).toMatchObject([
+      {source:"market_ai_brasil_retail_mensal",status:"empty"},
+      {source:"market_brasil_retail",status:"completed"},
+    ]);
+  });
+  it("does not substitute a failed monthly source with historical data or charge", async () => {
+    state.monthlyFail=true; state.rows=[row(1,"ALFA",120)];
+    const response=await ask("Quais os SKUs da ALFA?");
+    expect(response.body.answer).toContain("indisponível");
+    expect(response.body.answer).not.toContain("R$ 120");
+    expect(state.commits).toHaveLength(0);expect(state.credits).toBe(20);
+    expect(state.queries.filter(q=>q.table==="market_brasil_retail")).toHaveLength(0);
+  });
+  it("does not hide duplicated monthly identities with a consolidated fallback", async () => {
+    state.proposedTool="search_retail_products";state.proposed={marca:"ALFA"};
+    state.monthlyRows=[monthlyRow(1,"ALFA",80),monthlyRow(1,"OUTRA MARCA",90)];
+    state.rows=[row(1,"ALFA",120)];
+    const response=await ask("Quais os SKUs da ALFA?");
+    expect(response.body.answer).toContain("Não foi possível validar");
+    expect(response.body.answer).not.toContain("R$ 120");
+    expect(state.commits).toHaveLength(0);
+  });
+  it("uses only the consolidated source when explicitly requested", async () => {
+    state.proposedTool="search_retail_products";state.proposed={marca:"ALFA"};
+    state.monthlyRows=[monthlyRow(1,"ALFA",80)];state.rows=[row(1,"ALFA",120)];
+    const response=await ask("Quais os SKUs da ALFA na base consolidada de 24 meses?");
+    expect(response.body.answer).toContain("R$ 120,00");
+    expect(response.body.answer).not.toContain("R$ 80,00");
+    expect(response.body.answer).toContain("referência histórica");
+    expect(state.queries.filter(q=>q.table==="market_ai_brasil_retail_mensal")).toHaveLength(0);
+  });
+  it("complements only missing compatible metadata, never the historical price or quantity", async () => {
+    state.proposedTool="search_retail_products";state.proposed={};
+    state.monthlyRows=[monthlyRow(1,"ALFA",80,{"Marca SKU":"OUTROS"})];
+    state.rows=[row(1,"ALFA",120,{GARRAFAS:"99999"})];
+    const response=await ask("Quais os SKUs disponíveis?");
+    expect(response.body.answer).toContain("ALFA — VINHO TINTO ALFA");
+    expect(response.body.answer).toContain("R$ 80,00");
+    expect(response.body.answer).not.toContain("R$ 120,00");
+    expect(response.body.answer).toContain("Dados cadastrais complementados");
+    expect(state.commits[0].p_receipt.evidence.retail_source_attempts).toMatchObject([
+      {source:"MENSAL",status:"data",result_count:1},
+    ]);
+  });
+  it("keeps current-month data without enrichment when historical identity conflicts", async () => {
+    state.proposedTool="search_retail_products";state.proposed={};
+    state.monthlyRows=[monthlyRow(1,"ALFA",80,{"Marca SKU":"OUTROS"})];
+    state.rows=[row(1,"ALFA",120),row(2,"BETA",140,{"CODIGO BARRA":7890000000001})];
+    const response=await ask("Quais os SKUs disponíveis?");
+    expect(response.body.answer).toContain("R$ 80,00");
+    expect(response.body.answer).not.toContain("Dados cadastrais complementados");
+    expect(response.body.answer).not.toMatch(/R\$ (?:120|140),00/);
+  });
+  it("keeps monthly aggregate denominators separate from consolidated volumes", async () => {
+    state.proposedTool="get_retail_stats";state.proposed={group_by:"marca",result_kind:"ranking",rank_by:"volume"};
+    state.monthlyRows=[monthlyRow(1,"ALFA",80),monthlyRow(2,"BETA",80)];
+    state.rows=[row(3,"ANTIGA",999,{GARRAFAS:"99999999"})];
+    const response=await ask("Principais marcas por volume");
+    expect(response.body.answer).toContain("50.0% vol");
+    expect(response.body.answer).not.toContain("ANTIGA");
+    expect(response.body.answer).toContain("09/2026");
+  });
+  it("maps source casing and wine colours to existing deterministic scope filters", async()=>{
+    state.proposedTool="search_retail_products";state.proposed={marca:"ALFA",tipo:"VINHO TINTO"};
+    state.monthlyRows=[monthlyRow(1,"ALFA",80),monthlyRow(2,"ALFA",90,{TIPO:"BRANCO"}),
+      monthlyRow(3,"ALFA",100,{"NACIONAL / IMPORTADO":"IMPORTADO",ORIGEM:"CHILE"})];
+    const response=await ask("Quais os SKUs de vinhos tintos nacionais da ALFA?");
+    expect(response.body.answer).toContain("R$ 80,00");
+    expect(response.body.answer).not.toMatch(/R\$ (?:90|100),00/);
+    expect(response.body.answer).toContain("09/2026");
+    expect(state.commits).toHaveLength(1);
+  });
+  it("keeps an explicit monthly period through follow-ups when a new month arrives", async () => {
+    state.proposedTool="search_retail_products";state.proposed={marca:"ALFA"};
+    state.monthlyRows=[monthlyRow(1,"ALFA",80)];
+    await ask("Quais os SKUs da ALFA em setembro de 2026?");
+    state.monthlyRows.push(monthlyRow(1,"ALFA",90,{"MÊS":"OUTUBRO"}));
+    const response=await ask("E por volume?");
+    expect(response.body.answer).toContain("09/2026");
+    expect(response.body.answer).toContain("R$ 80,00");
+    expect(response.body.answer).not.toContain("R$ 90,00");
+    expect(state.commits.at(-1)!.p_execution_plan.execution.retail_data_policy.period).toEqual({year:2026,month:9});
+  });
+  it("does not fabricate temporal comparisons using the 24-month consolidated base", async () => {
+    state.monthlyRows=[monthlyRow(1,"ALFA",80)];state.rows=[row(1,"ALFA",120)];
+    const response=await ask("Compare setembro e outubro de 2026, mês a mês");
+    expect(response.body.answer).toContain("séries mensais próprias");
+    expect(state.commits).toHaveLength(0);expect(state.credits).toBe(20);
+  });
+  it.each(["12345678901231","12345678901"])("preserves source code %s without truncating or padding it",async code=>{
+    state.proposedTool="search_retail_products";state.proposed={marca:"ALFA",codigo_barra:code};
+    state.monthlyRows=[monthlyRow(1,"ALFA",80,{"Código Barras SKU":code})];
+    const response=await ask("Quais os SKUs da ALFA?");
+    expect(response.body.answer).toContain(code);
+    expect(state.commits).toHaveLength(1);
+    if(code.length===11)expect(response.body.answer).toContain("Código da fonte");
+  });
 });
 
 describe("Retail SKU inventory contract", () => {

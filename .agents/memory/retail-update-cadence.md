@@ -36,3 +36,15 @@ uma série temporal mensal nem autoriza misturar seus volumes com os do mês.
 **How to apply:** explicitar fonte e período das respostas; manter métricas
 de uma mesma análise no mesmo recorte temporal e não fabricar comparações
 quando ainda não houver meses suficientes.
+
+O responsável escolheu o último mês disponível como padrão para preços e
+SKUs; o consolidado continua disponível por pedido explícito e como alternativa
+quando o recorte não tem correspondência mensal.
+
+**Why:** é preciso aproveitar o levantamento recente sem perder a consulta
+histórica, mas um preço antigo não pode ser apresentado como atualização do mês.
+
+**How to apply:** identificar a fonte e o período; não misturar métricas entre
+eles. Complementar apenas dados cadastrais com identidade de produto comprovada,
+nunca pelo EAN isolado. Indisponibilidade técnica ou conflito de identidade
+não equivalem a ausência de registros e não autorizam fallback silencioso.

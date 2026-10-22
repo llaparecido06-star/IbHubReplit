@@ -1,0 +1,250 @@
+import { RetailRowQuery, type RetailRow } from "./retailRowQuery.js";
+
+export const RETAIL_MONTHLY_TABLE = "market_ai_brasil_retail_mensal";
+const MONTH_ALIASES = [
+  ["JANEIRO","JANUARY","ENERO","JANVIER","GENNAIO"], ["FEVEREIRO","FEBRUARY","FEBRERO","FEVRIER","FEBBRAIO"],
+  ["MARCO","MARCH","MARZO","MARS"], ["ABRIL","APRIL","AVRIL","APRILE"], ["MAIO","MAY","MAYO","MAI","MAGGIO"],
+  ["JUNHO","JUNE","JUNIO","JUIN","GIUGNO"], ["JULHO","JULY","JULIO","JUILLET","LUGLIO"],
+  ["AGOSTO","AUGUST","AOUT"], ["SETEMBRO","SEPTEMBER","SEPTIEMBRE","SEPTEMBRE","SETTEMBRE"],
+  ["OUTUBRO","OCTOBER","OCTUBRE","OCTOBRE","OTTOBRE"], ["NOVEMBRO","NOVEMBER","NOVIEMBRE","NOVEMBRE"],
+  ["DEZEMBRO","DECEMBER","DICIEMBRE","DECEMBRE","DICEMBRE"],
+];
+const normalize = (v: unknown) => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+  .toUpperCase().trim().replace(/\s+/g, " ");
+export function retailMonth(value: unknown): number {
+  const text = normalize(value);
+  return MONTH_ALIASES.findIndex(names => names.includes(text)) + 1
+    || (/^(?:0?[1-9]|1[0-2])$/.test(text) ? Number(text) : 0);
+}
+export function monthlyNumber(value: unknown): number {
+  const text = String(value ?? "").trim();
+  if (!/^[+-]?\d+(?:[.,]\d+)?$/.test(text)) return NaN;
+  return Number(text.replace(",", "."));
+}
+export type RetailPeriod = { year: number; month: number; labels: string[] };
+export type RetailTemporalSelection = { source: "monthly" | "consolidated"; year?: number; month?: number; comparison: boolean };
+export function selectRetailTemporalSource(question: string, previous?: unknown): RetailTemporalSelection {
+  const q = normalize(question);
+  const consolidated = /\b(?:CONSOLIDAD[OA]|CONSOLIDATED|CONSOLIDE|CONSOLIDAT[OA]|BASE MAE|BASE MADRE|MOTHER BASE|24 (?:MESES|MONTHS|MOIS|MESI))\b/.test(q);
+  const monthCandidates = MONTH_ALIASES.flatMap((names,index) =>
+    names.some(name => [...q.matchAll(new RegExp(`\\b${name}\\b`,"g"))].some(match =>
+      !/\b(?:MARCA|BRAND|PRODUTOR|FABRICANTE|BODEGA|VINICOLA|SKU)\s*[:=]?\s*$/.test(q.slice(0,match.index))))
+      ? [{month:index+1,names}] : []);
+  const temporalComparison = /\b(?:MES A MES|ANO A ANO|COMPAR\w*|MONTH OVER MONTH|YEAR OVER YEAR|MESE SU MESE|ANNO SU ANNO)\b/.test(q);
+  const namedMonths = monthCandidates.filter(({names}) => monthCandidates.length>1 && temporalComparison
+    || names.some(name => new RegExp(`\\b${name}\\s+(?:DE\\s+)?20\\d{2}\\b`).test(q)
+      || new RegExp(`\\b(?:EM|IN|EN|DURING|MES DE|MESE DI|MOIS DE|MONTH OF)\\s+${name}\\b`).test(q)
+      || new RegExp(`^(?:(?:E|AND|Y|ET)\\s+)?${name}\\s*[?.!]*$`).test(q)));
+  const month = namedMonths[0]?.month ?? 0;
+  const numeric = q.match(/\b(0?[1-9]|1[0-2])[/-](20\d{2})\b/);
+  const iso = q.match(/\b(20\d{2})-(0?[1-9]|1[0-2])\b/);
+  // A bare year inside a product name/safra is not a monthly observation date.
+  const monthYears = namedMonths.flatMap(({names}) => names.flatMap(name =>
+    [...q.matchAll(new RegExp(`\\b${name}\\s+(?:DE\\s+)?(20\\d{2})\\b`,"g"))].map(m=>Number(m[1]))));
+  const years = [...monthYears, ...[...q.matchAll(/\b(?:ANO(?: DE)?|YEAR|ANNEE|ANNO|EM|IN|EN|NEL)\s+(20\d{2})\b/g)].map(m=>Number(m[1]))];
+  const previousPolicy = (previous as any)?.execution?.retail_data_policy;
+  const explicitMonthly = /\b(?:MENSAL|MONTHLY|MENSUAL|MENSUEL|MENSILE)\b/.test(q);
+  const inherit = /^(?:E\b|AND\b|Y\b|ET\b|AGORA\b|APENAS\b|SOMENTE\b|POR\b)|\bMESM[OA] (?:RECORTE|BASE|PERIODO)\b/.test(q);
+  const explicitLatest = /\b(?:ATUAL|ATUAIS|ULTIMO MES|MAIS RECENTE|PRECOS NOVOS|LATEST|CURRENT|ACTUALES|ACTUEL|RECENT|ULTIMO MESE)\b/.test(q);
+  const inherited = inherit && !explicitLatest && !month && !numeric && !iso && !years.length ? previousPolicy : null;
+  return {
+    source: consolidated ? "consolidated" : inherited?.preferred === "consolidated" && !explicitMonthly ? "consolidated" : "monthly",
+    year: numeric ? Number(numeric[2]) : iso ? Number(iso[1]) : years[0] ?? inherited?.period?.year,
+    month: numeric ? Number(numeric[1]) : iso ? Number(iso[2]) : month || inherited?.period?.month || undefined,
+    comparison: /\b(?:MES A MES|ANO A ANO|EVOLUCAO|VARIACAO MENSAL|COMPAR\w*.*(?:MESES|ANOS)|MONTH OVER MONTH|YEAR OVER YEAR|EVOLUTION|MONTHLY CHANGE|MESE SU MESE|ANNO SU ANNO)\b/.test(q)
+      || !consolidated && /\b(?:ULTIMOS?|LAST|DERNIERS?|ULTIMI) \d+ (?:MESES|MONTHS|MOIS|MESI)\b/.test(q)
+      || new Set(years).size > 1 || namedMonths.length > 1
+      || /^(?:COMPARE|COMPARAR|COMPARATIVO)\s+20\d{2}\s+(?:E|VS|VERSUS|A)\s+20\d{2}\b/.test(q),
+  };
+}
+
+/** Normalize only the read model. Raw observations are never rewritten.
+ * Millilitres are authoritative for unit conversion (375ml must not become .38L).
+ */
+export function normalizeMonthlyRetailRows(raw: RetailRow[], period: RetailPeriod): RetailRow[] {
+  const seen = new Set<string>();
+  return raw.map((row, index) => {
+    if (Number(row.ANO) !== period.year || retailMonth(row["MÊS"]) !== period.month) throw new Error("period_mismatch");
+    const ean = String(row["Código Barras SKU"] ?? "").trim();
+    if (!/^\d{8,14}$/.test(ean) || seen.has(ean)) throw new Error("monthly_identity");
+    seen.add(ean);
+    const ml = monthlyNumber(row["TAM. EMBALAGEM (ML)"]), price = monthlyNumber(row["PREÇO"]);
+    const bottles = monthlyNumber(row.GARRAFAS), litres = monthlyNumber(row.LITROS),
+      c9l = monthlyNumber(row.CX9L), value = monthlyNumber(row.FATURAMENTO);
+    if (![ml, price, bottles, litres, c9l, value].every(Number.isFinite) || ml <= 0 || price <= 0
+      || Math.min(bottles, litres, c9l, value) < 0) throw new Error("monthly_numeric");
+    const origin = normalize(row["NACIONAL / IMPORTADO"]);
+    const color = normalize(row.TIPO);
+    return {
+      id: index + 1, FONTE: "MENSAL", "CODIGO BARRA": ean,
+      "DESCRICAO COMPLETA": row["Nome SKU"], MARCA: row["Marca SKU"], FABRICANTE: row.EMPRESA,
+      CATEGORIA: row.CATEGORIA,
+      TIPO: normalize(row.CATEGORIA) === "VINHO" && /^(?:BRANCO|TINTO|ROSE|OUTROS)$/.test(color)
+        ? `VINHO ${color}` : row.TIPO,
+      UVA: row.UVA, "TIPO ESPUMANTE": row["TIPO ESPUMANTE"],
+      "NAC / IMP": origin === "NACIONAL" ? "Nacional" : origin === "IMPORTADO" ? "Importado" : row["NACIONAL / IMPORTADO"],
+      "PAIS DE ORIGEM": row.ORIGEM,
+      "FINO / MESA": row["FINO / MESA / SIDRA"], "SEG PRECO RETAIL": row["SEG PRECO RETAIL"],
+      "TAM. EMBALAGEM": ml, "TAM. GARRAFA": ml / 1000,
+      "PRECO RETAIL": price, "PRECO POR LITRO": price / (ml / 1000),
+      GARRAFAS: bottles, "LITROS TOTAIS": litres, CX9L: c9l, "FATURAMENTO TOTAL": value,
+    };
+  });
+}
+const missing = (v: unknown) => ["", "-", "0", "OUTROS", "NAO INFORMADO", "NAO APLICADO"].includes(normalize(v));
+
+/** Conservative metadata-only hydration. Any contradictory sibling, even from
+ * another historical supplier, prevents enrichment. Never copy a numeric metric.
+ */
+export function complementMonthlyMetadata(monthly: RetailRow[], historical: RetailRow[]): number {
+  let filled = 0;
+  for (const row of monthly) {
+    if (!["MARCA", "FABRICANTE", "DESCRICAO COMPLETA"].some(k => missing(row[k]))) continue;
+    const siblings = historical.filter(old => String(old["CODIGO BARRA"]) === String(row["CODIGO BARRA"]));
+    if (!siblings.length) continue;
+    const fields = ["MARCA", "FABRICANTE", "DESCRICAO COMPLETA", "PAIS DE ORIGEM", "TAM. EMBALAGEM"];
+    if (["MARCA", "FABRICANTE", "DESCRICAO COMPLETA"].every(k => missing(row[k]))) continue;
+    const values = Object.fromEntries(fields.map(k => [k, [...new Set(siblings.map(r =>
+      k === "TAM. EMBALAGEM" ? String(monthlyNumber(r[k])) : normalize(r[k])).filter(v => !missing(v)))]]));
+    if (fields.some(k => values[k].length !== 1)) continue;
+    if (!Number.isFinite(monthlyNumber(row["TAM. EMBALAGEM"]))) continue;
+    if (fields.some(k => !missing(row[k]) && (k === "TAM. EMBALAGEM"
+      ? String(monthlyNumber(row[k])) : normalize(row[k])) !== values[k][0])) continue;
+    let changed = false;
+    for (const k of ["MARCA", "FABRICANTE", "DESCRICAO COMPLETA"]) if (missing(row[k])) {
+      row[k] = siblings.find(r => !missing(r[k]))![k]; changed = true;
+    }
+    if (changed) filled++;
+  }
+  return filled;
+}
+
+function withProvenance(result: string, note: string): string {
+  // Preserve the existing exact empty-result suffix used to retain free scopes.
+  if (noData(result)) return `${note}\n${result}`;
+  const split = result.indexOf("\n");
+  return split < 0 ? `${result}\n\n${note}` : `${result.slice(0, split)}\n${note}\n${result.slice(split + 1)}`;
+}
+function noData(result: string) {
+  return /N[ÃA]O ENCONTRADO NA BASE|N[ÃA]O H[ÁA] DADOS|Nenhum registro/i.test(result)
+    && !/(?:^\s*(?:\*\*)?\d+\.\s|R\$\s*\d)/m.test(result);
+}
+const attemptStatus = (result: string) => noData(result) ? "empty"
+  : /FALHA NA CONSULTA/i.test(result) ? "unavailable" : "completed";
+export type RetailTemporalAttempt = { block: number; source: string; year?: number; month?: number; status: string };
+
+/** One request-owned selection and snapshot shared by all blocks. No hidden
+ * provider calls, source writes, monetary changes or mutable global cache.
+ */
+export async function createRetailMonthlyContext(db: any, question: string, previous?: unknown) {
+  const selection = selectRetailTemporalSource(question, previous);
+  const controller = new AbortController(), signal = controller.signal;
+  const timer = setTimeout(() => controller.abort(), 90_000); timer.unref();
+  let period: RetailPeriod | null = null;
+  let snapshot: Promise<{ rows: RetailRow[]; complement: number; metadataUnavailable: boolean }> | undefined;
+  const read = async (q: any) => {
+    signal.throwIfAborted();
+    const result = await q.abortSignal(signal);
+    if (result.error) throw new Error("monthly_unavailable");
+    return (result.data ?? []) as RetailRow[];
+  };
+  try {
+    if (selection.source === "monthly" && !selection.comparison) {
+      let year = selection.year;
+      if (!year) {
+        const years = await read(db.from(RETAIL_MONTHLY_TABLE).select("ANO").order("ANO", { ascending: false }).limit(1));
+        if (years.length) {
+          year = Number(years[0].ANO);
+          if (!Number.isInteger(year) || year < 2000 || year > 2100) throw new Error("monthly_period");
+        }
+      }
+      if (year) {
+        if (!Number.isInteger(year) || year < 2000 || year > 2100) throw new Error("monthly_period");
+        const labels = new Set<string>();
+        for (let offset = 0; ; offset += 1000) {
+          if (offset >= 100_000) throw new Error("monthly_period_limit");
+          const page = await read(db.from(RETAIL_MONTHLY_TABLE).select('"MÊS"').eq("ANO", year)
+            .order("MÊS", { ascending: true }).range(offset, offset + 999));
+          for (const row of page) {
+            if (!retailMonth(row["MÊS"])) throw new Error("monthly_period");
+            labels.add(String(row["MÊS"]));
+          }
+          if (page.length < 1000) break;
+        }
+        const month = selection.month ?? Math.max(0, ...[...labels].map(retailMonth));
+        const actual = [...labels].filter(label => retailMonth(label) === month).sort();
+        if (actual.length) period = { year, month, labels: actual };
+      }
+    }
+  } catch (error) { clearTimeout(timer); throw error; }
+  const policy = {
+    preferred: selection.source, period: period ? { year: period.year, month: period.month } : null,
+    requested_period: { year: selection.year ?? null, month: selection.month ?? null },
+    primary_table: selection.source === "monthly" ? RETAIL_MONTHLY_TABLE : "market_brasil_retail",
+    fallback: "consolidated_on_empty_only", complement: "metadata_only_exact_identity",
+    merge_periods: false, historical_period: "24_months_consolidated_no_monthly_detail",
+  };
+  const load = async () => {
+    const raw: RetailRow[] = [];
+    if (period) for (let offset = 0; ; offset += 1000) {
+      if (offset >= 50_000) throw new Error("monthly_snapshot_limit");
+      const page = await read(db.from(RETAIL_MONTHLY_TABLE).select("*").eq("ANO", period.year)
+        .in("MÊS", period.labels).order("Código Barras SKU", { ascending: true }).range(offset, offset + 999));
+      raw.push(...page); if (page.length < 1000) break;
+    }
+    const rows = period ? normalizeMonthlyRetailRows(raw, period) : [];
+    const missingRows = rows.filter(row => ["MARCA", "FABRICANTE", "DESCRICAO COMPLETA"].some(k => missing(row[k])));
+    const historical: RetailRow[] = [];
+    let metadataUnavailable = false;
+    try {
+      for (let start = 0; start < missingRows.length; start += 100) {
+        for (let offset = 0; ; offset += 1000) {
+          if (offset >= 50_000) throw new Error("metadata_limit");
+          const page = await read(db.from("market_brasil_retail").select("*")
+            .in('"CODIGO BARRA"', missingRows.slice(start, start + 100).map(r => r["CODIGO BARRA"]))
+            .order("id", { ascending: true }).range(offset, offset + 999));
+          historical.push(...page); if (page.length < 1000) break;
+        }
+      }
+    } catch { metadataUnavailable = true; }
+    // Partial historical evidence must never be used to hydrate identity.
+    const complement = metadataUnavailable ? 0 : complementMonthlyMetadata(rows, historical);
+    return { rows, complement, metadataUnavailable };
+  };
+  const attempts: RetailTemporalAttempt[] = [];
+  return {
+    policy, selection, attempts,
+    close() { clearTimeout(timer); },
+    async execute(args: Record<string, any>, block: number, run: (args: any) => Promise<string>) {
+      if (selection.comparison) return "ℹ️ NÃO ENCONTRADO NA BASE. Comparações mensais/anuais exigem séries mensais próprias; o consolidado de 24 meses não substitui esses períodos. Esta etapa ainda não executa comparações temporais e não consome crédito.";
+      if (selection.source === "consolidated") {
+        const result = await run(args);
+        attempts.push({ block, source: "market_brasil_retail", status: attemptStatus(result) });
+        return withProvenance(result, "**Fonte: consolidado de 24 meses — referência histórica, não preço do mês atual.**");
+      }
+      let data: Awaited<ReturnType<typeof load>>;
+      try { data = await (snapshot ??= load()); }
+      catch (error) {
+        const quality = error instanceof Error && /^(?:monthly_identity|period_mismatch|monthly_numeric)$/.test(error.message);
+        attempts.push({ block, source: RETAIL_MONTHLY_TABLE, status: quality ? "quality_refusal" : "unavailable" });
+        return "⚠️ FALHA NA CONSULTA. Não foi possível validar a fonte mensal; o consolidado não foi usado para ocultar a falha. Nenhum crédito será descontado.";
+      }
+      const result = data.rows.length ? await run({ ...args, _retailMonthlyRows: data.rows }) : "ℹ️ NÃO ENCONTRADO NA BASE.";
+      const empty = noData(result);
+      attempts.push({ block, source: RETAIL_MONTHLY_TABLE, year: period?.year, month: period?.month, status: attemptStatus(result) });
+      const requested = selection.month && selection.year ? `${String(selection.month).padStart(2, "0")}/${selection.year}` : null;
+      const monthLabel = period ? `${String(period.month).padStart(2, "0")}/${period.year}` : requested ?? "período solicitado";
+      if (!empty) return withProvenance(result, `**Fonte: Retail mensal · ${monthLabel}. Preços e métricas pertencem somente a este mês.**${
+        data.complement ? " Dados cadastrais complementados pelo consolidado apenas com identidade compatível; preços e quantidades não foram copiados." : ""
+      }${data.metadataUnavailable ? " Complementação cadastral indisponível; dados mensais preservados." : ""}`);
+      const fallback = await run(args);
+      attempts.push({ block, source: "market_brasil_retail", status: attemptStatus(fallback) });
+      return withProvenance(fallback, `**Sem correspondência na fonte mensal (${monthLabel}). Fonte alternativa: consolidado de 24 meses — os preços abaixo são históricos, não preços atuais.**`);
+    },
+  };
+}
+
+export function retailReadQuery(db: any, args: Record<string, any>): any {
+  return Array.isArray(args._retailMonthlyRows)
+    ? new RetailRowQuery(args._retailMonthlyRows) : db.from("market_brasil_retail");
+}
