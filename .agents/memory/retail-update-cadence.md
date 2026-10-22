@@ -7,7 +7,7 @@ O responsável informou que a base mãe de Retail cobre os últimos 24 meses e q
 
 **Why:** são períodos de cobertura diferentes; combinar um consolidado de 24 meses com um levantamento mensal pode duplicar observações e distorcer comparações.
 
-**How to apply:** não inferir 24 séries mensais a partir do consolidado nem recalcular uma janela móvel exata apenas adicionando novos meses. Uma janela móvel exige os dados mensais históricos ou um novo consolidado da fonte. A periodicidade informada não autoriza substituir a base mãe; a organização em referência histórica e levantamentos mensais foi recomendada, mas ainda não aprovada para implementação.
+**How to apply:** não inferir 24 séries mensais a partir do consolidado nem recalcular uma janela móvel exata apenas adicionando novos meses. Uma janela móvel exige os dados mensais históricos ou um novo consolidado da fonte. O responsável aprovou manter o consolidado e os levantamentos mensais separados, sem substituir a base mãe.
 
 O responsável confirmou que o levantamento mensal analisado fornece tamanho de embalagem, quantidade de garrafas e preço. O volume em litros foi calculado durante a montagem da planilha; não é um volume original independente da fonte.
 
@@ -25,3 +25,14 @@ para substituir o consolidado histórico ou conectar automaticamente uma tabela 
 **How to apply:** validar período, identidade dos produtos, unidades e cálculos
 a cada carga; apresentar as divergências antes de propor alterações na fonte
 ou na leitura da IA.
+
+O responsável aprovou incorporar os últimos preços mensais às análises e
+consultas de SKUs, preservando as duas fontes separadas para futuras análises
+mês a mês e ano a ano.
+
+**Why:** a atualização de preços não transforma o consolidado de 24 meses em
+uma série temporal mensal nem autoriza misturar seus volumes com os do mês.
+
+**How to apply:** explicitar fonte e período das respostas; manter métricas
+de uma mesma análise no mesmo recorte temporal e não fabricar comparações
+quando ainda não houver meses suficientes.
