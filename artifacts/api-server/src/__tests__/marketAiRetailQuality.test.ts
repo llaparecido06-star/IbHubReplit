@@ -10,6 +10,29 @@ const row = (extra: Record<string, unknown> = {}) => ({
 });
 
 describe("Retail source quality: identity, not EAN alone", () => {
+  it("opts into omitting whole conflicting identities only for consolidated product lists", () => {
+    const rows=[
+      row({FONTE:"SCANTECH","CODIGO BARRA":"7890000000002"}),
+      row({FONTE:"SCANTECH"}),
+      row({FONTE:"SCANTECH",MARCA:"OUTRA","DESCRICAO COMPLETA":"OUTRO PRODUTO"}),
+    ];
+    const original=structuredClone(rows);
+    const partial=selectRetailRowsForProductList(rows,{allowIdentityExclusions:true});
+    expect(partial.rows).toEqual([rows[0]]);
+    expect(partial.excludedIdentityEans).toEqual(["7890000000001"]);
+    expect(partial.issues).toEqual([]);
+    expect(inspectRetailEanQuality(rows).rows).toEqual([]);
+    expect(selectRetailRowsForProductList(rows).rows).toEqual([]);
+    expect(rows).toEqual(original);
+  });
+  it("never lets the consolidated partial-list opt-in weaken monthly or malformed-code validation",()=>{
+    for(const source of ["MENSAL","UNKNOWN"]){
+      const rows=[row({FONTE:source}),row({FONTE:source,MARCA:"OUTRA"})];
+      expect(selectRetailRowsForProductList(rows,{allowIdentityExclusions:true}).rows).toEqual([]);
+    }
+    expect(selectRetailRowsForProductList([row({FONTE:"SCANTECH","CODIGO BARRA":"INVALID"})],
+      {allowIdentityExclusions:true}).issues[0].code).toBe("invalid_ean");
+  });
   it("allows an explicitly partial product list, not a strict aggregate, when only some EANs have no description", () => {
     const rows = [
       row({ FONTE: "SCANTECH" }),

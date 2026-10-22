@@ -56,6 +56,19 @@ como certificação GS1. A compatibilidade atual não substitui proveniência te
 
 ## Apresentação e padrão de pedidos de SKU
 
+Em 2026-10-22, o responsável autorizou rankings parciais de produtos com
+exclusões e cobertura informadas, após o bloqueio dos espumantes por GTIN-14.
+No consolidado, omitir códigos de 14 dígitos cuja embalagem ainda não foi
+validada e grupos de identidade inconclusiva inteiros, sem escolher um vencedor.
+
+**Why:** um cadastro inconclusivo não deve impedir a consulta dos produtos
+confirmados; a autorização exige transparência, não correção da fonte.
+
+**How to apply:** manter descrição completa/EAN e ranking único dos produtos
+confirmados, informando candidatos avaliados, exclusões e SKUs aptos por conjunto.
+Não cortar GTIN-14, não copiar métricas para um EAN de garrafa e não afrouxar
+agregados de marcas, participações ou médias sem autorização separada.
+
 Pedidos de SKU/SKUs devem trazer a descrição completa cadastrada e o EAN,
 ordenados do maior para o menor volume vendido.
 

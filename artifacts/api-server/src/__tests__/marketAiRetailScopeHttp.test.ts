@@ -191,6 +191,80 @@ const monthlyRow = (id: number, marca: string, price: number, extra: Record<stri
   GARRAFAS: "10", LITROS: "7,5", CX9L: "0,83", "PREÇO": String(price).replace(".", ","),
   FATURAMENTO: String(price*10), "SEG PRECO RETAIL": "J", ...extra,
 });
+describe("Explicit partial consolidated product coverage",()=>{
+  const sparkling=(id:number,brand:string,extra:Record<string,any>={})=>row(id,brand,80,{
+    CATEGORIA:"ESPUMANTE",TIPO:"ESPUMANTE",
+    "DESCRICAO COMPLETA":`ESPUMANTE ${brand} BRUT 750ML`,...extra,
+  });
+  it("ranks validated sparkling products once, excludes GTIN-14 and whole conflicting identities, and records coverage",async()=>{
+    state.proposedTool="search_retail_products";state.proposed={order_by:"volume_desc",limit:20};
+    state.rows=[
+      sparkling(1,"ALFA",{GARRAFAS:"100"}),
+      sparkling(2,"CAIXA",{GARRAFAS:"99999","CODIGO BARRA":"17890000000001","PRECO RETAIL":"900"}),
+      sparkling(3,"BETA",{FONTE:"VAREJO",GARRAFAS:"200"}),
+      sparkling(4,"PACK",{FONTE:"VAREJO","CODIGO BARRA":"17890000000002","TAM. EMBALAGEM":"4500"}),
+      sparkling(5,"CONFLITO"),
+      sparkling(6,"OUTRO",{ "CODIGO BARRA":7890000000005 }),
+    ];
+    const original=structuredClone(state.rows);
+    const response=await ask("Quais são os espumantes mais vendidos por volume?");
+    expect(response.status).toBe(200);
+    expect(response.body.answer).toContain("Resultado parcial");
+    expect(response.body.answer).toContain("código de 14 dígitos excluído");
+    expect(response.body.answer).toContain("identidade com cadastro ou descrição conflitante");
+    expect(response.body.answer).toContain("4 registros candidatos avaliados");
+    expect(response.body.answer).toContain("2 registros candidatos avaliados");
+    expect(response.body.answer).toContain("SKU confirmado apto ao ranking");
+    expect(response.body.answer).toContain("ESPUMANTE ALFA");
+    expect(response.body.answer).toContain("ESPUMANTE BETA");
+    expect(response.body.answer).not.toMatch(/ESPUMANTE (?:CAIXA|PACK|CONFLITO|OUTRO)|1789000000000[12]|Nenhum crédito|SCANTECH|VAREJO/);
+    expect(response.body.answer.indexOf("ESPUMANTE BETA")).toBeLessThan(response.body.answer.indexOf("ESPUMANTE ALFA"));
+    expect(state.commits).toHaveLength(1);expect(state.credits).toBe(19);
+    expect(state.commits[0].p_receipt.evidence.retail_source_attempts).toMatchObject([
+      {status:"data",result_count:1,excluded_identity_eans:["7890000000005"],
+        barcode_coverage:{candidate_rows:4,excluded_gtin14_rows:1}},
+      {status:"data",result_count:1,barcode_coverage:{candidate_rows:2,excluded_gtin14_rows:1}},
+    ]);
+    const replay=await request.post("/market-ai/chat").send({
+      session_id:state.sessionId,question:"Quais são os espumantes mais vendidos por volume?",lang:"pt",
+      turn_id:response.body.turn_id,plan_hash:response.body.plan_hash,
+      filtros:{pais:"Brasil",direcao:"retail",produtos:["VINHOS"]},
+    });
+    expect(replay.status).toBe(200);expect(replay.body.replayed).toBe(true);
+    expect(replay.body.answer).toBe(response.body.answer);
+    expect(state.commits).toHaveLength(1);expect(state.credits).toBe(19);
+    expect(state.rows).toEqual(original);
+  });
+  it("does not promote or truncate a GTIN-14 into the valid same-tail bottle EAN",async()=>{
+    state.proposedTool="search_retail_products";state.proposed={order_by:"volume_desc"};
+    state.rows=[sparkling(1,"GARRAFA",{"CODIGO BARRA":"7890000000001"}),
+      sparkling(2,"CAIXA",{"CODIGO BARRA":"17890000000001",GARRAFAS:"99999","PRECO RETAIL":"900"})];
+    const response=await ask("Quais são os espumantes mais vendidos?");
+    expect(response.body.answer).toContain("EAN 7890000000001");
+    expect(response.body.answer).toContain("R$ 80,00");
+    expect(response.body.answer).not.toMatch(/EAN 17890000000001|R\$ 900,00|ESPUMANTE CAIXA/);
+    expect(state.commits).toHaveLength(1);
+  });
+  it("remains free if all candidates are excluded and explains the missing coverage",async()=>{
+    state.proposedTool="search_retail_products";state.proposed={order_by:"volume_desc"};
+    state.rows=[sparkling(1,"CAIXA",{"CODIGO BARRA":"17890000000001"})];
+    const response=await ask("Quais são os espumantes mais vendidos?");
+    expect(response.body.answer).toContain("código de 14 dígitos excluído");
+    expect(response.body.answer).not.toContain("R$ 80,00");
+    expect(state.commits).toHaveLength(0);expect(state.credits).toBe(20);
+  });
+  it("keeps a source scan failure distinct from authorised quality exclusions",async()=>{
+    state.proposedTool="search_retail_products";state.proposed={order_by:"volume_desc"};
+    state.rows=[sparkling(1,"ALFA"),sparkling(2,"BETA",{FONTE:"VAREJO"})];
+    state.failedSources=["VAREJO"];
+    const response=await ask("Quais são os espumantes mais vendidos?");
+    expect(response.body.answer).toContain("falha técnica");
+    expect(response.body.answer).toContain("ESPUMANTE ALFA");
+    expect(response.body.answer).not.toContain("ESPUMANTE BETA");
+    expect(state.commits).toHaveLength(1);
+  });
+});
+
 const askMonthly = (question: string) => ask(`${question} Na fonte mensal.`);
 describe("Retail consolidated default and optional latest monthly prices", () => {
   it("offers a persisted latest-price chip without querying or charging for it automatically",async()=>{
@@ -832,16 +906,21 @@ describe("Retail real HTTP route with isolated database/provider fixtures", () =
     expect(state.credits).toBe(19);
     expect(state.commits).toHaveLength(1);
   });
-  it.each(["SCANTECH", "VAREJO"])("rejects all of %s on an internal conflict, without dropping only the bad SKU", async source => {
+  it.each(["SCANTECH", "VAREJO"])("omits the whole conflicting identity in %s while retaining its independently valid products", async source => {
     useProducts();
     state.rows = bothSources();
     const bad = state.rows.find(row => row.FONTE === source)!;
     state.rows.push({ ...bad, id: 40, MARCA: "CONFLITO" }, row(4, "VALIDO MAS OCULTO", 1000, { FONTE: source }));
     const response = await ask("Quais os produtos por faturamento?");
     expect(response.body.answer).toContain(source === "SCANTECH" ? "PACK BETA" : "VINHO TINTO ALFA");
-    expect(response.body.answer).not.toMatch(/VALIDO MAS OCULTO|CONFLITO|QUALIDADE DA FONTE|Nenhum crédito/);
-    expect(response.body.answer).toContain("identificação inconclusiva");
-    expect(sourceEvidence().find((item: any) => item.source === source).status).toBe("quality_refusal");
+    expect(response.body.answer).toContain("VALIDO MAS OCULTO");
+    expect(response.body.answer).not.toMatch(/CONFLITO|QUALIDADE DA FONTE|Nenhum crédito/);
+    expect(response.body.answer).not.toContain(source === "SCANTECH" ? "VINHO TINTO ALFA" : "PACK BETA");
+    expect(response.body.answer).toContain("Resultado parcial");
+    expect(response.body.answer).toContain("identidade com cadastro ou descrição conflitante");
+    expect(sourceEvidence().find((item: any) => item.source === source)).toMatchObject({
+      status:"data",excluded_identity_eans:["7890000000001"],
+    });
     expect(state.credits).toBe(19);
   });
   it.each(["missing", "truncated"])("retains the valid set when the other has %s complete-EAN evidence", async mode => {

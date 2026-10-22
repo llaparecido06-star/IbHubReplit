@@ -120,23 +120,31 @@ export function assertRetailEanQuality(rows: RetailRow[]): RetailRow[] {
 }
 
 /**
- * Product lists may omit wholly nameless identities, but only with explicit
- * coverage evidence. Conflicts, ambiguous descriptions and invalid EANs remain
- * fatal to that source. Strict aggregation/price callers keep the default guard.
+ * Product lists may omit unconfirmed identities with explicit coverage.
+ * Identity-conflict exclusions require the separate, consolidated-source opt-in.
+ * Every row of a conflicting identity is omitted, never an arbitrary winner.
+ * Strict aggregation/price callers keep the default guard.
  */
-export function selectRetailRowsForProductList(rows: RetailRow[]): {
-  rows: RetailRow[]; issues: RetailQualityIssue[]; excludedDescriptionEans: string[];
+export function selectRetailRowsForProductList(rows: RetailRow[], options: { allowIdentityExclusions?: boolean } = {}): {
+  rows: RetailRow[]; issues: RetailQualityIssue[]; excludedDescriptionEans: string[]; excludedIdentityEans?: string[];
 } {
   const quality = inspectRetailEanQuality(rows);
   if (!quality.issues.length) return { rows: quality.rows, issues: [], excludedDescriptionEans: [] };
-  if (quality.issues.some(issue => issue.code !== "missing_description")
+  const allowIdentity = options.allowIdentityExclusions
+    && rows.every(row => row.FONTE === "SCANTECH" || row.FONTE === "VAREJO");
+  if (quality.issues.some(issue => issue.code !== "missing_description"
+      && !(allowIdentity && ["identity_conflict", "description_ambiguity"].includes(issue.code)))
     || new Set(rows.map(row => row.FONTE)).size !== 1) {
     return { rows: [], issues: quality.issues, excludedDescriptionEans: [] };
   }
   const excluded = new Set(quality.issues.map(issue => issue.ean!));
   // Each call is scoped to one physical source, verified by the evidence reader.
   // A same-EAN observation with a valid description was already hydrated by
-  // inspectRetailEanQuality; only identities with no description at all get here.
+  // inspectRetailEanQuality. Unconfirmed identities are omitted in full.
   const accepted = inspectRetailEanQuality(rows.filter(row => !excluded.has(retailEanKey(row["CODIGO BARRA"]))));
-  return { rows: accepted.rows, issues: accepted.issues, excludedDescriptionEans: [...excluded] };
+  return { rows: accepted.rows, issues: accepted.issues,
+    excludedDescriptionEans: [...new Set(quality.issues.filter(issue => issue.code === "missing_description").map(issue => issue.ean!))],
+    ...(allowIdentity ? { excludedIdentityEans: [...new Set(quality.issues.filter(issue =>
+      issue.code === "identity_conflict" || issue.code === "description_ambiguity").map(issue => issue.ean!))] } : {}),
+  };
 }

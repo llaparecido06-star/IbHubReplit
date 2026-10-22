@@ -6778,12 +6778,22 @@ export function buildRetailResultTitle(args: any, kind: "products" | "ranking" =
 async function retailProductEvidence(selected: Array<Record<string, unknown>>, args: any, allowMissingDescriptions = false): Promise<{
   rows: Array<Record<string, unknown>>; error?: string; status?: "technical_failure" | "quality_refusal";
   excludedDescriptionEans?: string[];
+  excludedIdentityEans?: string[];
+  excludedQualityReason?: string;
+  barcodeCoverage?: { candidate_rows: number; excluded_gtin14_rows: number };
 }> {
-  const keys = [...new Set(selected.map(row => retailEanKey(row["CODIGO BARRA"])))];
+  // A GTIN-14 may identify a case, not a bottle. Product-list coverage may
+  // exclude it, but never truncate it or admit its metrics under a 13-digit EAN.
+  const excludedGtin14 = allowMissingDescriptions && !args._retailMonthlyRows
+    ? selected.filter(row => /^\d{14}$/.test(retailEanKey(row["CODIGO BARRA"]))) : [];
+  const excludedRows = new Set(excludedGtin14);
+  const barcodeCoverage = { candidate_rows: selected.length, excluded_gtin14_rows: excludedGtin14.length };
+  const candidates = selected.filter(row => !excludedRows.has(row));
+  const keys = [...new Set(candidates.map(row => retailEanKey(row["CODIGO BARRA"])))];
   if (keys.some(key => !(args._retailMonthlyRows ? /^\d{8,14}$/ : /^\d{8,13}$/).test(key))) {
     return { rows: [], status: "quality_refusal", error: retailQualityFailure([{
       code: "invalid_ean", ean: null, fields: ["CODIGO BARRA"], rowCount: 1,
-    }]) };
+    }]), barcodeCoverage };
   }
   const evidence: Array<Record<string, unknown>> = [];
   const PAGE = 1000;
@@ -6797,14 +6807,14 @@ async function retailProductEvidence(selected: Array<Record<string, unknown>>, a
         .select("*").in('"CODIGO BARRA"', batch.map(Number))
         .eq('"FONTE"', args._retailSource).abortSignal(args._retailSignal)
         .order("id", { ascending: true }).range(offset, offset + PAGE - 1);
-      if (error) return { rows: [], status: "technical_failure", error: toolFailureMsg("Falha ao validar identidade dos EANs Retail.") };
+      if (error) return { rows: [], status: "technical_failure", error: toolFailureMsg("Falha ao validar identidade dos EANs Retail."), barcodeCoverage };
       const page = (data ?? []) as Array<Record<string, unknown>>;
       if (page.some(row => row.FONTE !== args._retailSource || !batch.includes(retailEanKey(row["CODIGO BARRA"])))) {
-        return { rows: [], status: "quality_refusal", error: toolFailureMsg("Proveniência da evidência não confirmada.") };
+        return { rows: [], status: "quality_refusal", error: toolFailureMsg("Proveniência da evidência não confirmada."), barcodeCoverage };
       }
       evidence.push(...page);
       if (evidence.length >= MAX_ROWS) {
-        return { rows: [], status: "quality_refusal", error: toolFailureMsg("Validação de EANs excedeu o limite seguro.") };
+        return { rows: [], status: "quality_refusal", error: toolFailureMsg("Validação de EANs excedeu o limite seguro."), barcodeCoverage };
       }
       if (page.length < PAGE) break;
       offset += PAGE;
@@ -6812,23 +6822,24 @@ async function retailProductEvidence(selected: Array<Record<string, unknown>>, a
   }
   const found = new Set(evidence.map(row => retailEanKey(row["CODIGO BARRA"])));
   if (keys.some(key => !found.has(key))) return {
-    rows: [], status: "quality_refusal", error: toolFailureMsg("Evidência completa dos EANs Retail indisponível."),
+    rows: [], status: "quality_refusal", error: toolFailureMsg("Evidência completa dos EANs Retail indisponível."), barcodeCoverage,
   };
   const quality = inspectRetailEanQuality(evidence);
-  if (allowMissingDescriptions && quality.issues.length
-    && quality.issues.every(issue => issue.code === "missing_description")) {
-    const available = selectRetailRowsForProductList(evidence);
-    if (available.rows.length && !available.issues.length) {
+  if (allowMissingDescriptions && quality.issues.length) {
+    const available = selectRetailRowsForProductList(evidence, { allowIdentityExclusions: !args._retailMonthlyRows });
+    if (!available.issues.length) {
       logger.warn({ summary: quality.summary, excludedCount: available.excludedDescriptionEans.length },
-        "Retail product list omitted nameless identities with explicit coverage warning");
-      return { rows: available.rows, excludedDescriptionEans: available.excludedDescriptionEans };
+        "Retail product list omitted unconfirmed identities with explicit coverage warning");
+      return { rows: available.rows, excludedDescriptionEans: available.excludedDescriptionEans,
+        excludedIdentityEans: available.excludedIdentityEans, barcodeCoverage,
+        excludedQualityReason: retailQualityFailure(quality.issues) };
     }
   }
   if (quality.issues.length) {
     logger.warn({ summary: quality.summary }, "Retail product identity validation refused consolidation");
-    return { rows: [], status: "quality_refusal", error: retailQualityFailure(quality.issues) };
+    return { rows: [], status: "quality_refusal", error: retailQualityFailure(quality.issues), barcodeCoverage };
   }
-  return { rows: quality.rows };
+  return { rows: quality.rows, barcodeCoverage };
 }
 
 async function queryRetailProducts(args: any): Promise<string> {
@@ -6913,9 +6924,17 @@ async function queryRetailProductSource(args: any): Promise<RetailSourceResult> 
     && matchesRetailScope(row, { ...args, descricao: undefined }));
   if (!rows.length) return { status: "empty" };
   const evidence = await retailProductEvidence(rows, args, true);
-  if (evidence.error) return { status: evidence.status!, reason: evidence.error };
+  const exclusionEvidence = {
+    ...(evidence.excludedDescriptionEans?.length ? { excluded_description_eans: evidence.excludedDescriptionEans } : {}),
+    ...(evidence.excludedIdentityEans?.length ? { excluded_identity_eans: evidence.excludedIdentityEans } : {}),
+    ...(evidence.barcodeCoverage ? { barcode_coverage: evidence.barcodeCoverage } : {}),
+  };
+  if (evidence.error) return { status: evidence.status!, reason: evidence.error, ...exclusionEvidence };
   const emptyAfterEvidence = (): RetailSourceResult => evidence.excludedDescriptionEans?.length
-    ? { status: "quality_refusal", reason: toolFailureMsg("Há SKUs sem descrição completa; não foi possível confirmar registros identificados para este recorte.") }
+      || evidence.excludedIdentityEans?.length || evidence.barcodeCoverage?.excluded_gtin14_rows
+    ? { status: "quality_refusal", reason: evidence.excludedQualityReason
+      ?? "⚠️ FALHA NA CONSULTA. QUALIDADE DA FONTE RETAIL: só foram encontrados códigos de 14 dígitos sem validação da embalagem neste recorte. Nenhum produto foi confirmado e nenhum crédito será descontado.",
+      ...exclusionEvidence }
     : { status: "empty" };
   rows = evidence.rows.filter(row => (!args.tipo || matchesRetailWineType(row.TIPO, args.tipo)));
 
@@ -6957,8 +6976,7 @@ async function queryRetailProductSource(args: any): Promise<RetailSourceResult> 
   // before sorting so one SKU is not repeated and its average is accurate.
   rows = aggregateRetailRowsByEan(rows) as any[];
   if (rows.length === 0) return { status: "empty" };
-  return { status: "data", rows, ...(evidence.excludedDescriptionEans?.length
-    ? { excluded_description_eans: evidence.excludedDescriptionEans } : {}) };
+  return { status: "data", rows, ...exclusionEvidence };
 }
 
 function formatRetailProducts(rows: Array<Record<string, unknown>>, args: any): string {
