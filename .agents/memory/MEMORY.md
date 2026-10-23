@@ -117,3 +117,4 @@
 - [Gravações órfãs de testes](orphan-browser-recordings.md) — após cancelar testes, ffmpeg órfão pode continuar consumindo GB e interromper typechecks.
 - [Público do convite de lançamento](event-invitation-audience.md) — convite de 28/10/2026 é para todos, inclusive visitantes e administradores, sem depender do feed.
 - [Continuação de SKUs Retail](retail-sku-continuation.md) — iniciar com 15 e sugerir os demais do mesmo recorte, não uma comparação com a base histórica.
+- [Compatibilidade do codegen](codegen-runtime-compatibility.md) — atualizações do Orval devem preservar explicitamente os runtimes; inferência no monorepo pode gerar versões incompatíveis.
