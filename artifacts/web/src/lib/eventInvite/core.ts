@@ -38,7 +38,8 @@ export function msUntilNextBoundary(ms: number): number {
 }
 
 export function storageKey(userId: string): string {
-  return `ibhub:event-invite:${CAMPAIGN_ID}:${userId}`;
+  // Legacy markers could be written before the dialog actually became visible.
+  return `ibhub:event-invite:${CAMPAIGN_ID}:visible-v2:${userId}`;
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -72,4 +73,18 @@ export function markShown(
   } catch {
     return Promise.resolve();
   }
+}
+
+/** Only acknowledge a presentation that survives a full second in the foreground. */
+export function acknowledgeVisible(
+  store: KeyValueStore | null,
+  memory: Map<string, string>,
+  userId: string,
+  now: () => number = Date.now,
+): () => void {
+  const timer = setTimeout(() => {
+    const ms = now();
+    if (isCampaignActive(ms)) void markShown(store, memory, userId, brtDateKey(ms));
+  }, 1000);
+  return () => clearTimeout(timer);
 }

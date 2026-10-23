@@ -1,8 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import {
   brtDateKey, isCampaignActive, isEligible, markShown, readLastShown,
-  msUntilNextBrtMidnight, msUntilNextBoundary, KeyValueStore,
+  msUntilNextBrtMidnight, msUntilNextBoundary, KeyValueStore, acknowledgeVisible, storageKey,
 } from "../lib/eventInvite/core";
 import { getInviteCopy, INVITE_COPY } from "../lib/eventInvite/copy";
 
@@ -15,6 +15,46 @@ const broken: KeyValueStore = {
   getItem: async () => { throw new Error("x"); },
   setItem: async () => { throw new Error("x"); },
 };
+
+describe("acknowledging actual presentation", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("does not consume the daily display if focus/loading interrupts presentation", async () => {
+    vi.useFakeTimers();
+    const store = memStore();
+    const memory = new Map<string, string>();
+    const now = () => t("2026-10-23T12:00:00-03:00");
+    const cancel = acknowledgeVisible(store, memory, "user-a", now);
+    await vi.advanceTimersByTimeAsync(500);
+    cancel();
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(await readLastShown(store, memory, "user-a")).toBeNull();
+    expect(isEligible(now(), null)).toBe(true);
+  });
+
+  it("records sustained visibility and blocks a repeat on the same day", async () => {
+    vi.useFakeTimers();
+    const store = memStore();
+    const memory = new Map<string, string>();
+    const now = () => t("2026-10-23T12:00:00-03:00");
+    acknowledgeVisible(store, memory, "user-a", now);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(isEligible(now(), await readLastShown(store, memory, "user-a"))).toBe(false);
+    expect(isEligible(now(), await readLastShown(store, memory, "user-b"))).toBe(true);
+  });
+
+  it("ignores the legacy premature marker and does not acknowledge after expiry", async () => {
+    vi.useFakeTimers();
+    const store = memStore();
+    const memory = new Map<string, string>();
+    store.data.set("ibhub:event-invite:ofuturodomercado-2026-10-28:user-a", "2026-10-23");
+    expect(await readLastShown(store, memory, "user-a")).toBeNull();
+    expect(storageKey("user-a")).toContain("visible-v2");
+    acknowledgeVisible(store, memory, "user-a", () => t("2026-10-28T15:00:00-03:00"));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await readLastShown(store, memory, "user-a")).toBeNull();
+  });
+});
 
 describe("campaign window", () => {
   it("before / start / end", () => {

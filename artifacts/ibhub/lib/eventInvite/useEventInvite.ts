@@ -4,7 +4,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect } from "expo-router";
 import {
   KeyValueStore, isCampaignActive, isEligible, brtDateKey, markShown,
-  msUntilNextBoundary, readLastShown,
+  msUntilNextBoundary, readLastShown, acknowledgeVisible,
 } from "./core";
 
 const memoryGuard = new Map<string, string>();
@@ -58,12 +58,22 @@ export function useEventInvite({ userId, ready }: { userId: string; ready: boole
       if (cancelled) return;
       const now = Date.now();
       if (!isEligible(now, last)) return;
-      void markShown(store, memoryGuard, userId, brtDateKey(now));
       setVisible(true);
     });
     return () => { cancelled = true; };
   }, [userId, ready, active, tick]);
 
-  const dismiss = useCallback(() => setVisible(false), []);
+  useEffect(() => {
+    if (!visible || !ready || !active || ownerRef.current !== userId) return;
+    return acknowledgeVisible(store, memoryGuard, userId);
+  }, [visible, ready, active, userId]);
+
+  const dismiss = useCallback(() => {
+    // A deliberate close/CTA is also proof of actual presentation, even before 1s.
+    if (visible && isCampaignActive(Date.now())) {
+      void markShown(store, memoryGuard, userId, brtDateKey(Date.now()));
+    }
+    setVisible(false);
+  }, [visible, userId]);
   return { visible, dismiss };
 }
