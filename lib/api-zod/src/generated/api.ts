@@ -50,8 +50,8 @@ export const GetRetailCoverageResponse = zod.object({
         zod.object({
           code: zod.string(),
           label: zod.string(),
-          rows: zod.number().int(),
-          groups: zod.number().int(),
+          rows: zod.int(),
+          groups: zod.int(),
         }),
       ),
       packaging: zod.array(
@@ -60,7 +60,7 @@ export const GetRetailCoverageResponse = zod.object({
           description: zod.string(),
           classification: zod.enum(["case", "bottle", "ambiguous"]),
           declaredMl: zod.number().nullable(),
-          packUnits: zod.number().int().nullable(),
+          packUnits: zod.int().nullable(),
           unitMl: zod.number().nullable(),
           checksumValid: zod.boolean(),
           identityConfirmed: zod.boolean(),
@@ -103,26 +103,25 @@ export const GetRetailCoverageResponse = zod.object({
  * @summary Manually activate a new corporate contract without charging a provider
  */
 export const ActivateCorporateContractParams = zod.object({
-  id: zod.coerce.string().uuid(),
+  id: zod.uuid(),
 });
 
 export const ActivateCorporateContractHeader = zod.object({
-  "Idempotency-Key": zod.string().uuid(),
+  "Idempotency-Key": zod.uuid(),
 });
 
 export const activateCorporateContractBodyExpectedVersionMax = 1999999999;
 
 export const ActivateCorporateContractBody = zod.object({
   expected_version: zod
-    .number()
     .int()
     .min(1)
     .max(activateCorporateContractBodyExpectedVersionMax),
 });
 
 export const ActivateCorporateContractResponse = zod.object({
-  id: zod.string().uuid(),
-  version: zod.number().int().min(1),
+  id: zod.uuid(),
+  version: zod.int().min(1),
   state: zod.enum(["active"]),
   replayed: zod.boolean(),
 });
@@ -143,39 +142,34 @@ export const getMyCorporateAccessResponseMembershipOneRevealCreditsTotalMin = 0;
 export const GetMyCorporateAccessResponse = zod.object({
   membership: zod.union([
     zod.object({
-      contract_id: zod.string().uuid(),
+      contract_id: zod.uuid(),
       company_name: zod.string(),
       plan_id: zod.enum(["basico", "professional", "empresa", "executivo"]),
       plan_name: zod.string(),
       features: zod.array(zod.string()),
       seat_number: zod
-        .number()
         .int()
         .min(1)
         .max(getMyCorporateAccessResponseMembershipOneSeatNumberMax),
       cycle_start: zod.string(),
       expires_at: zod.string(),
       ai: zod.object({
-        id: zod.string().uuid(),
+        id: zod.uuid(),
         credits_remaining: zod
-          .number()
           .int()
           .min(getMyCorporateAccessResponseMembershipOneAiCreditsRemainingMin),
         credits_total: zod
-          .number()
           .int()
           .min(getMyCorporateAccessResponseMembershipOneAiCreditsTotalMin),
       }),
       reveal: zod.object({
-        id: zod.string().uuid(),
+        id: zod.uuid(),
         credits_remaining: zod
-          .number()
           .int()
           .min(
             getMyCorporateAccessResponseMembershipOneRevealCreditsRemainingMin,
           ),
         credits_total: zod
-          .number()
           .int()
           .min(getMyCorporateAccessResponseMembershipOneRevealCreditsTotalMin),
       }),
@@ -188,7 +182,7 @@ export const GetMyCorporateAccessResponse = zod.object({
  * @summary Read reserved seats and live invitations, without activating benefits
  */
 export const GetCorporateBeneficiariesParams = zod.object({
-  id: zod.coerce.string().uuid(),
+  id: zod.uuid(),
 });
 
 export const getCorporateBeneficiariesResponseSeatsItemSeatNumberMax = 1000;
@@ -196,25 +190,24 @@ export const getCorporateBeneficiariesResponseSeatsItemSeatNumberMax = 1000;
 export const getCorporateBeneficiariesResponseSeatsMax = 1000;
 
 export const GetCorporateBeneficiariesResponse = zod.object({
-  contract_version: zod.number().int().min(1),
+  contract_version: zod.int().min(1),
   seats: zod
     .array(
       zod.object({
         seat_number: zod
-          .number()
           .int()
           .min(1)
           .max(getCorporateBeneficiariesResponseSeatsItemSeatNumberMax),
-        assigned_user_id: zod.string().uuid().nullable(),
-        assigned_email: zod.string().email().nullish(),
+        assigned_user_id: zod.uuid().nullable(),
+        assigned_email: zod.email().nullish(),
         invitation: zod.union([
           zod.object({
-            id: zod.string().uuid(),
-            email: zod.string().email(),
+            id: zod.uuid(),
+            email: zod.email(),
             state: zod.enum(["pending", "accepted"]),
-            version: zod.number().int().min(1),
+            version: zod.int().min(1),
             expires_at: zod.coerce.date(),
-            replaces_user_id: zod.string().uuid().nullish(),
+            replaces_user_id: zod.uuid().nullish(),
           }),
           zod.null(),
         ]),
@@ -227,12 +220,12 @@ export const GetCorporateBeneficiariesResponse = zod.object({
  * @summary Invite, resend or cancel atomically with audit and notification outbox
  */
 export const ManageCorporateInvitationParams = zod.object({
-  id: zod.coerce.string().uuid(),
+  id: zod.uuid(),
   action: zod.enum(["invite", "replace", "resend", "cancel"]),
 });
 
 export const ManageCorporateInvitationHeader = zod.object({
-  "Idempotency-Key": zod.string().uuid(),
+  "Idempotency-Key": zod.uuid(),
 });
 
 export const manageCorporateInvitationBodyExpectedVersionMax = 1999999999;
@@ -243,30 +236,24 @@ export const manageCorporateInvitationBodyEmailMax = 320;
 
 export const ManageCorporateInvitationBody = zod.object({
   expected_version: zod
-    .number()
     .int()
     .min(1)
     .max(manageCorporateInvitationBodyExpectedVersionMax),
   seat_number: zod
-    .number()
     .int()
     .min(1)
     .max(manageCorporateInvitationBodySeatNumberMax)
     .optional(),
-  email: zod
-    .string()
-    .email()
-    .max(manageCorporateInvitationBodyEmailMax)
-    .optional(),
-  invitation_id: zod.string().uuid().optional(),
+  email: zod.email().max(manageCorporateInvitationBodyEmailMax).optional(),
+  invitation_id: zod.uuid().optional(),
 });
 
 export const ManageCorporateInvitationResponse = zod.object({
-  id: zod.string().uuid(),
-  version: zod.number().int().min(1),
+  id: zod.uuid(),
+  version: zod.int().min(1),
   state: zod.enum(["draft", "active"]),
   replayed: zod.boolean(),
-  invitation_id: zod.string().uuid(),
+  invitation_id: zod.uuid(),
 });
 
 /**
@@ -275,7 +262,7 @@ export const ManageCorporateInvitationResponse = zod.object({
 export const removeCorporateBeneficiaryPathSeatMax = 1000;
 
 export const RemoveCorporateBeneficiaryParams = zod.object({
-  id: zod.coerce.string().uuid(),
+  id: zod.uuid(),
   seat: zod.coerce
     .number()
     .int()
@@ -284,14 +271,13 @@ export const RemoveCorporateBeneficiaryParams = zod.object({
 });
 
 export const RemoveCorporateBeneficiaryHeader = zod.object({
-  "Idempotency-Key": zod.string().uuid(),
+  "Idempotency-Key": zod.uuid(),
 });
 
 export const removeCorporateBeneficiaryBodyExpectedVersionMax = 1999999999;
 
 export const RemoveCorporateBeneficiaryBody = zod.object({
   expected_version: zod
-    .number()
     .int()
     .min(1)
     .max(removeCorporateBeneficiaryBodyExpectedVersionMax),
@@ -300,12 +286,11 @@ export const RemoveCorporateBeneficiaryBody = zod.object({
 export const removeCorporateBeneficiaryResponseSeatNumberMax = 1000;
 
 export const RemoveCorporateBeneficiaryResponse = zod.object({
-  id: zod.string().uuid(),
-  version: zod.number().int().min(1),
+  id: zod.uuid(),
+  version: zod.int().min(1),
   state: zod.enum(["active"]),
   replayed: zod.boolean(),
   seat_number: zod
-    .number()
     .int()
     .min(1)
     .max(removeCorporateBeneficiaryResponseSeatNumberMax),
@@ -315,7 +300,7 @@ export const RemoveCorporateBeneficiaryResponse = zod.object({
  * @summary Authorized latest 200 corporate balance movements
  */
 export const GetCorporateCreditMovementsParams = zod.object({
-  id: zod.coerce.string().uuid(),
+  id: zod.uuid(),
 });
 
 export const getCorporateCreditMovementsResponseMovementsItemBalanceBeforeMin = 0;
@@ -325,18 +310,16 @@ export const getCorporateCreditMovementsResponseMovementsItemBalanceAfterMin = 0
 export const GetCorporateCreditMovementsResponse = zod.object({
   movements: zod.array(
     zod.object({
-      id: zod.string().uuid(),
-      request_id: zod.string().uuid(),
-      actor_id: zod.string().uuid(),
-      seat_number: zod.number().int(),
+      id: zod.uuid(),
+      request_id: zod.uuid(),
+      actor_id: zod.uuid(),
+      seat_number: zod.int(),
       credit_kind: zod.enum(["ai", "reveal"]),
-      delta: zod.number().int(),
+      delta: zod.int(),
       balance_before: zod
-        .number()
         .int()
         .min(getCorporateCreditMovementsResponseMovementsItemBalanceBeforeMin),
       balance_after: zod
-        .number()
         .int()
         .min(getCorporateCreditMovementsResponseMovementsItemBalanceAfterMin),
       reason: zod.enum([
@@ -356,7 +339,7 @@ export const GetCorporateCreditMovementsResponse = zod.object({
 });
 
 export const GetCorporateCommercialParams = zod.object({
-  id: zod.coerce.string().uuid(),
+  id: zod.uuid(),
 });
 
 export const getCorporateCommercialResponsePendingOneInputExpectedVersionMax = 1999999999;
@@ -386,10 +369,9 @@ export const getCorporateCommercialResponsePendingOneInputRemoveSeatsMax = 1000;
 export const GetCorporateCommercialResponse = zod.object({
   pending: zod.union([
     zod.object({
-      id: zod.string().uuid(),
+      id: zod.uuid(),
       input: zod.object({
         expected_version: zod
-          .number()
           .int()
           .min(1)
           .max(getCorporateCommercialResponsePendingOneInputExpectedVersionMax),
@@ -411,21 +393,18 @@ export const GetCorporateCommercialResponse = zod.object({
               getCorporateCommercialResponsePendingOneInputTermsFinancialContactNameMax,
             ),
           financial_contact_email: zod
-            .string()
             .email()
             .max(
               getCorporateCommercialResponsePendingOneInputTermsFinancialContactEmailMax,
             ),
           plan_id: zod.enum(["basico", "professional", "empresa", "executivo"]),
           seat_count: zod
-            .number()
             .int()
             .min(1)
             .max(
               getCorporateCommercialResponsePendingOneInputTermsSeatCountMax,
             ),
           unit_price_cents: zod
-            .number()
             .int()
             .min(
               getCorporateCommercialResponsePendingOneInputTermsUnitPriceCentsMin,
@@ -434,7 +413,6 @@ export const GetCorporateCommercialResponse = zod.object({
               getCorporateCommercialResponsePendingOneInputTermsUnitPriceCentsMax,
             ),
           discount_bps: zod
-            .number()
             .int()
             .min(
               getCorporateCommercialResponsePendingOneInputTermsDiscountBpsMin,
@@ -455,7 +433,6 @@ export const GetCorporateCommercialResponse = zod.object({
         remove_seats: zod
           .array(
             zod
-              .number()
               .int()
               .min(1)
               .max(
@@ -477,7 +454,7 @@ export const GetCorporateCommercialResponse = zod.object({
 });
 
 export const PreviewCorporateCommercialParams = zod.object({
-  id: zod.coerce.string().uuid(),
+  id: zod.uuid(),
 });
 
 export const previewCorporateCommercialBodyExpectedVersionMax = 1999999999;
@@ -506,7 +483,6 @@ export const previewCorporateCommercialBodyRemoveSeatsMax = 1000;
 
 export const PreviewCorporateCommercialBody = zod.object({
   expected_version: zod
-    .number()
     .int()
     .min(1)
     .max(previewCorporateCommercialBodyExpectedVersionMax),
@@ -520,22 +496,18 @@ export const PreviewCorporateCommercialBody = zod.object({
       .min(previewCorporateCommercialBodyTermsFinancialContactNameMin)
       .max(previewCorporateCommercialBodyTermsFinancialContactNameMax),
     financial_contact_email: zod
-      .string()
       .email()
       .max(previewCorporateCommercialBodyTermsFinancialContactEmailMax),
     plan_id: zod.enum(["basico", "professional", "empresa", "executivo"]),
     seat_count: zod
-      .number()
       .int()
       .min(1)
       .max(previewCorporateCommercialBodyTermsSeatCountMax),
     unit_price_cents: zod
-      .number()
       .int()
       .min(previewCorporateCommercialBodyTermsUnitPriceCentsMin)
       .max(previewCorporateCommercialBodyTermsUnitPriceCentsMax),
     discount_bps: zod
-      .number()
       .int()
       .min(previewCorporateCommercialBodyTermsDiscountBpsMin)
       .max(previewCorporateCommercialBodyTermsDiscountBpsMax),
@@ -549,11 +521,7 @@ export const PreviewCorporateCommercialBody = zod.object({
   effective_at: zod.coerce.date().nullable(),
   remove_seats: zod
     .array(
-      zod
-        .number()
-        .int()
-        .min(1)
-        .max(previewCorporateCommercialBodyRemoveSeatsItemMax),
+      zod.int().min(1).max(previewCorporateCommercialBodyRemoveSeatsItemMax),
     )
     .max(previewCorporateCommercialBodyRemoveSeatsMax),
 });
@@ -602,7 +570,6 @@ export const previewCorporateCommercialResponseNewPlanSnapshotRevealCreditsMin =
 export const PreviewCorporateCommercialResponse = zod.object({
   input: zod.object({
     expected_version: zod
-      .number()
       .int()
       .min(1)
       .max(previewCorporateCommercialResponseInputExpectedVersionMax),
@@ -620,24 +587,20 @@ export const PreviewCorporateCommercialResponse = zod.object({
           previewCorporateCommercialResponseInputTermsFinancialContactNameMax,
         ),
       financial_contact_email: zod
-        .string()
         .email()
         .max(
           previewCorporateCommercialResponseInputTermsFinancialContactEmailMax,
         ),
       plan_id: zod.enum(["basico", "professional", "empresa", "executivo"]),
       seat_count: zod
-        .number()
         .int()
         .min(1)
         .max(previewCorporateCommercialResponseInputTermsSeatCountMax),
       unit_price_cents: zod
-        .number()
         .int()
         .min(previewCorporateCommercialResponseInputTermsUnitPriceCentsMin)
         .max(previewCorporateCommercialResponseInputTermsUnitPriceCentsMax),
       discount_bps: zod
-        .number()
         .int()
         .min(previewCorporateCommercialResponseInputTermsDiscountBpsMin)
         .max(previewCorporateCommercialResponseInputTermsDiscountBpsMax),
@@ -652,7 +615,6 @@ export const PreviewCorporateCommercialResponse = zod.object({
     remove_seats: zod
       .array(
         zod
-          .number()
           .int()
           .min(1)
           .max(previewCorporateCommercialResponseInputRemoveSeatsItemMax),
@@ -663,20 +625,15 @@ export const PreviewCorporateCommercialResponse = zod.object({
     .string()
     .regex(previewCorporateCommercialResponsePreviewHashRegExp),
   plan_effective_at: zod.coerce.date().nullable(),
-  added_seats: zod
-    .number()
-    .int()
-    .min(previewCorporateCommercialResponseAddedSeatsMin),
+  added_seats: zod.int().min(previewCorporateCommercialResponseAddedSeatsMin),
   removed_seats: zod.array(
     zod.object({
-      seat_number: zod.number().int(),
-      assigned_user_id: zod.string().uuid().nullable(),
+      seat_number: zod.int(),
+      assigned_user_id: zod.uuid().nullable(),
       ai_remaining: zod
-        .number()
         .int()
         .min(previewCorporateCommercialResponseRemovedSeatsItemAiRemainingMin),
       reveal_remaining: zod
-        .number()
         .int()
         .min(
           previewCorporateCommercialResponseRemovedSeatsItemRevealRemainingMin,
@@ -684,11 +641,9 @@ export const PreviewCorporateCommercialResponse = zod.object({
     }),
   ),
   current_total_cents: zod
-    .number()
     .int()
     .min(previewCorporateCommercialResponseCurrentTotalCentsMin),
   new_total_cents: zod
-    .number()
     .int()
     .min(previewCorporateCommercialResponseNewTotalCentsMin),
   new_plan_snapshot: zod.object({
@@ -696,11 +651,9 @@ export const PreviewCorporateCommercialResponse = zod.object({
     name: zod.string(),
     features: zod.array(zod.string()),
     ai_search_credits: zod
-      .number()
       .int()
       .min(previewCorporateCommercialResponseNewPlanSnapshotAiSearchCreditsMin),
     reveal_credits: zod
-      .number()
       .int()
       .min(previewCorporateCommercialResponseNewPlanSnapshotRevealCreditsMin),
     delivery_strategy: zod.string(),
@@ -708,11 +661,11 @@ export const PreviewCorporateCommercialResponse = zod.object({
 });
 
 export const ConfirmCorporateCommercialParams = zod.object({
-  id: zod.coerce.string().uuid(),
+  id: zod.uuid(),
 });
 
 export const ConfirmCorporateCommercialHeader = zod.object({
-  "Idempotency-Key": zod.string().uuid(),
+  "Idempotency-Key": zod.uuid(),
 });
 
 export const confirmCorporateCommercialBodyInputExpectedVersionMax = 1999999999;
@@ -746,7 +699,6 @@ export const confirmCorporateCommercialBodyPreviewHashRegExp = new RegExp(
 export const ConfirmCorporateCommercialBody = zod.object({
   input: zod.object({
     expected_version: zod
-      .number()
       .int()
       .min(1)
       .max(confirmCorporateCommercialBodyInputExpectedVersionMax),
@@ -760,22 +712,18 @@ export const ConfirmCorporateCommercialBody = zod.object({
         .min(confirmCorporateCommercialBodyInputTermsFinancialContactNameMin)
         .max(confirmCorporateCommercialBodyInputTermsFinancialContactNameMax),
       financial_contact_email: zod
-        .string()
         .email()
         .max(confirmCorporateCommercialBodyInputTermsFinancialContactEmailMax),
       plan_id: zod.enum(["basico", "professional", "empresa", "executivo"]),
       seat_count: zod
-        .number()
         .int()
         .min(1)
         .max(confirmCorporateCommercialBodyInputTermsSeatCountMax),
       unit_price_cents: zod
-        .number()
         .int()
         .min(confirmCorporateCommercialBodyInputTermsUnitPriceCentsMin)
         .max(confirmCorporateCommercialBodyInputTermsUnitPriceCentsMax),
       discount_bps: zod
-        .number()
         .int()
         .min(confirmCorporateCommercialBodyInputTermsDiscountBpsMin)
         .max(confirmCorporateCommercialBodyInputTermsDiscountBpsMax),
@@ -790,7 +738,6 @@ export const ConfirmCorporateCommercialBody = zod.object({
     remove_seats: zod
       .array(
         zod
-          .number()
           .int()
           .min(1)
           .max(confirmCorporateCommercialBodyInputRemoveSeatsItemMax),
@@ -803,67 +750,65 @@ export const ConfirmCorporateCommercialBody = zod.object({
 });
 
 export const ConfirmCorporateCommercialResponse = zod.object({
-  id: zod.string().uuid(),
-  version: zod.number().int().min(1),
-  change_id: zod.string().uuid(),
+  id: zod.uuid(),
+  version: zod.int().min(1),
+  change_id: zod.uuid(),
   replayed: zod.boolean(),
   status: zod.enum(["pending", "applied", "cancelled"]),
 });
 
 export const CancelCorporateCommercialParams = zod.object({
-  id: zod.coerce.string().uuid(),
+  id: zod.uuid(),
 });
 
 export const CancelCorporateCommercialHeader = zod.object({
-  "Idempotency-Key": zod.string().uuid(),
+  "Idempotency-Key": zod.uuid(),
 });
 
 export const cancelCorporateCommercialBodyExpectedVersionMax = 1999999999;
 
 export const CancelCorporateCommercialBody = zod.object({
   expected_version: zod
-    .number()
     .int()
     .min(1)
     .max(cancelCorporateCommercialBodyExpectedVersionMax),
-  change_id: zod.string().uuid(),
+  change_id: zod.uuid(),
 });
 
 export const CancelCorporateCommercialResponse = zod.object({
-  id: zod.string().uuid(),
-  version: zod.number().int().min(1),
-  change_id: zod.string().uuid(),
+  id: zod.uuid(),
+  version: zod.int().min(1),
+  change_id: zod.uuid(),
   replayed: zod.boolean(),
   status: zod.enum(["pending", "applied", "cancelled"]),
 });
 
 export const GetCorporateLifecycleParams = zod.object({
-  id: zod.coerce.string().uuid(),
+  id: zod.uuid(),
 });
 
 export const GetCorporateLifecycleResponse = zod.object({
   state: zod.enum(["draft", "active", "suspended", "ended"]),
-  current_version: zod.number().int().min(1),
+  current_version: zod.int().min(1),
   suspended_at: zod.coerce.date().nullable(),
   pending: zod.union([
     zod.object({
-      id: zod.string().uuid(),
+      id: zod.uuid(),
       effective_at: zod.coerce.date(),
-      requested_by: zod.string().uuid(),
+      requested_by: zod.uuid(),
     }),
     zod.null(),
   ]),
 });
 
 export const PreviewCorporateLifecycleParams = zod.object({
-  id: zod.coerce.string().uuid(),
+  id: zod.uuid(),
 });
 
 export const previewCorporateLifecycleBodyExpectedVersionMax = 1999999997;
 
 export const PreviewCorporateLifecycleBody = zod.object({
   expected_version: zod
-    .number()
     .int()
     .min(1)
     .max(previewCorporateLifecycleBodyExpectedVersionMax),
@@ -889,7 +834,6 @@ export const previewCorporateLifecycleResponseEstimatedRevealMin = 0;
 export const PreviewCorporateLifecycleResponse = zod.object({
   input: zod.object({
     expected_version: zod
-      .number()
       .int()
       .min(1)
       .max(previewCorporateLifecycleResponseInputExpectedVersionMax),
@@ -905,33 +849,26 @@ export const PreviewCorporateLifecycleResponse = zod.object({
   credit_effect: zod.enum(["preserve", "current_cycle", "zero"]),
   cycle_start: zod.coerce.date().nullable(),
   commercial_cancellations: zod
-    .number()
     .int()
     .min(previewCorporateLifecycleResponseCommercialCancellationsMin),
   pending_invitations: zod
-    .number()
     .int()
     .min(previewCorporateLifecycleResponsePendingInvitationsMin),
   beneficiaries: zod
-    .number()
     .int()
     .min(previewCorporateLifecycleResponseBeneficiariesMin),
-  estimated_ai: zod
-    .number()
-    .int()
-    .min(previewCorporateLifecycleResponseEstimatedAiMin),
+  estimated_ai: zod.int().min(previewCorporateLifecycleResponseEstimatedAiMin),
   estimated_reveal: zod
-    .number()
     .int()
     .min(previewCorporateLifecycleResponseEstimatedRevealMin),
 });
 
 export const ConfirmCorporateLifecycleParams = zod.object({
-  id: zod.coerce.string().uuid(),
+  id: zod.uuid(),
 });
 
 export const ConfirmCorporateLifecycleHeader = zod.object({
-  "Idempotency-Key": zod.string().uuid(),
+  "Idempotency-Key": zod.uuid(),
 });
 
 export const confirmCorporateLifecycleBodyInputExpectedVersionMax = 1999999997;
@@ -943,7 +880,6 @@ export const confirmCorporateLifecycleBodyPreviewHashRegExp = new RegExp(
 export const ConfirmCorporateLifecycleBody = zod.object({
   input: zod.object({
     expected_version: zod
-      .number()
       .int()
       .min(1)
       .max(confirmCorporateLifecycleBodyInputExpectedVersionMax),
@@ -956,38 +892,37 @@ export const ConfirmCorporateLifecycleBody = zod.object({
 });
 
 export const ConfirmCorporateLifecycleResponse = zod.object({
-  id: zod.string().uuid(),
-  version: zod.number().int().min(1),
+  id: zod.uuid(),
+  version: zod.int().min(1),
   state: zod.enum(["active", "suspended", "ended"]),
-  change_id: zod.string().uuid(),
+  change_id: zod.uuid(),
   status: zod.enum(["pending", "applied", "cancelled"]),
   replayed: zod.boolean(),
 });
 
 export const CancelCorporateLifecycleParams = zod.object({
-  id: zod.coerce.string().uuid(),
+  id: zod.uuid(),
 });
 
 export const CancelCorporateLifecycleHeader = zod.object({
-  "Idempotency-Key": zod.string().uuid(),
+  "Idempotency-Key": zod.uuid(),
 });
 
 export const cancelCorporateLifecycleBodyExpectedVersionMax = 1999999999;
 
 export const CancelCorporateLifecycleBody = zod.object({
   expected_version: zod
-    .number()
     .int()
     .min(1)
     .max(cancelCorporateLifecycleBodyExpectedVersionMax),
-  change_id: zod.string().uuid(),
+  change_id: zod.uuid(),
 });
 
 export const CancelCorporateLifecycleResponse = zod.object({
-  id: zod.string().uuid(),
-  version: zod.number().int().min(1),
+  id: zod.uuid(),
+  version: zod.int().min(1),
   state: zod.enum(["active", "suspended", "ended"]),
-  change_id: zod.string().uuid(),
+  change_id: zod.uuid(),
   status: zod.enum(["pending", "applied", "cancelled"]),
   replayed: zod.boolean(),
 });
@@ -1000,12 +935,11 @@ export const listMyCorporateInvitationsResponseSeatNumberMax = 1000;
 
 export const ListMyCorporateInvitationsResponseItem = zod.object({
   contract_state: zod.enum(["draft", "active"]).optional(),
-  id: zod.string().uuid(),
-  version: zod.number().int().min(1),
+  id: zod.uuid(),
+  version: zod.int().min(1),
   company_name: zod.string(),
   plan_name: zod.string(),
   seat_number: zod
-    .number()
     .int()
     .min(1)
     .max(listMyCorporateInvitationsResponseSeatNumberMax),
@@ -1019,29 +953,28 @@ export const ListMyCorporateInvitationsResponse = zod.array(
  * @summary Confirm reservation only; credits and access remain disabled
  */
 export const AcceptCorporateInvitationParams = zod.object({
-  id: zod.coerce.string().uuid(),
+  id: zod.uuid(),
 });
 
 export const AcceptCorporateInvitationHeader = zod.object({
-  "Idempotency-Key": zod.string().uuid(),
+  "Idempotency-Key": zod.uuid(),
 });
 
 export const acceptCorporateInvitationBodyExpectedVersionMax = 1999999999;
 
 export const AcceptCorporateInvitationBody = zod.object({
   expected_version: zod
-    .number()
     .int()
     .min(1)
     .max(acceptCorporateInvitationBodyExpectedVersionMax),
 });
 
 export const AcceptCorporateInvitationResponse = zod.object({
-  id: zod.string().uuid(),
-  version: zod.number().int().min(1),
+  id: zod.uuid(),
+  version: zod.int().min(1),
   state: zod.enum(["draft", "active"]),
   replayed: zod.boolean(),
-  invitation_id: zod.string().uuid(),
+  invitation_id: zod.uuid(),
 });
 
 /**
@@ -1049,7 +982,7 @@ export const AcceptCorporateInvitationResponse = zod.object({
  * @summary List new-model corporate drafts with their exact current revision
  */
 export const ListCorporateContractSummariesQueryParams = zod.object({
-  before: zod.coerce.string().uuid().optional(),
+  before: zod.uuid().optional(),
 });
 
 export const listCorporateContractSummariesResponseContractsItemSeatCountMax = 1000;
@@ -1060,20 +993,18 @@ export const listCorporateContractSummariesResponseContractsItemTotalCentsMax = 
 export const ListCorporateContractSummariesResponse = zod.object({
   contracts: zod.array(
     zod.object({
-      id: zod.string().uuid(),
-      current_version: zod.number().int().min(1),
+      id: zod.uuid(),
+      current_version: zod.int().min(1),
       state: zod.enum(["draft", "active", "suspended", "ended"]),
       updated_at: zod.string(),
       company_name: zod.string(),
       plan_id: zod.enum(["basico", "professional", "empresa", "executivo"]),
       plan_name: zod.string(),
       seat_count: zod
-        .number()
         .int()
         .min(1)
         .max(listCorporateContractSummariesResponseContractsItemSeatCountMax),
       total_cents: zod
-        .number()
         .int()
         .min(listCorporateContractSummariesResponseContractsItemTotalCentsMin)
         .max(listCorporateContractSummariesResponseContractsItemTotalCentsMax),
@@ -1082,7 +1013,7 @@ export const ListCorporateContractSummariesResponse = zod.object({
       ends_at: zod.string(),
     }),
   ),
-  next_cursor: zod.string().uuid().nullable(),
+  next_cursor: zod.uuid().nullable(),
 });
 
 /**
@@ -1098,13 +1029,9 @@ export const GetCorporateCatalogResponseItem = zod.object({
   name: zod.string(),
   features: zod.array(zod.string()),
   ai_search_credits: zod
-    .number()
     .int()
     .min(getCorporateCatalogResponseAiSearchCreditsMin),
-  reveal_credits: zod
-    .number()
-    .int()
-    .min(getCorporateCatalogResponseRevealCreditsMin),
+  reveal_credits: zod.int().min(getCorporateCatalogResponseRevealCreditsMin),
   delivery_strategy: zod.string(),
 });
 export const GetCorporateCatalogResponse = zod.array(
@@ -1148,7 +1075,7 @@ export const ReceiveRevenueCatEventResponse = zod.unknown();
  * @summary Permanently delete a company page owned by the authenticated user
  */
 export const DeleteOwnedCompanyPageParams = zod.object({
-  companyId: zod.coerce.string().uuid(),
+  companyId: zod.uuid(),
 });
 
 export const deleteOwnedCompanyPageBodyConfirmationNameMax = 500;
@@ -1169,7 +1096,7 @@ export const DeleteOwnedCompanyPageResponse = zod.void();
  * @summary Permanently delete a company page (super-admin only)
  */
 export const DeleteAdminCompanyPageParams = zod.object({
-  companyId: zod.coerce.string().uuid(),
+  companyId: zod.uuid(),
 });
 
 export const deleteAdminCompanyPageBodyConfirmationNameMax = 500;
@@ -1196,7 +1123,7 @@ export const UploadPostImageFileBody = zod.object({
 });
 
 export const UploadPostImageFileResponse = zod.object({
-  url: zod.string().url(),
+  url: zod.url(),
 });
 
 /**
@@ -1229,16 +1156,12 @@ export const GetCreditPackagesResponseItem = zod.object({
     .string()
     .describe('Unique identifier (text key, e.g. "iniciante", "basico")'),
   label: zod.string(),
-  ai_credits: zod.number().int().min(getCreditPackagesResponseAiCreditsMin),
+  ai_credits: zod.int().min(getCreditPackagesResponseAiCreditsMin),
   revelation_credits: zod
-    .number()
     .int()
     .min(getCreditPackagesResponseRevelationCreditsMin),
-  price_brl: zod
-    .number()
-    .int()
-    .describe("Price in BRL centavos (e.g. 2990 = R$29,90)"),
-  sort_order: zod.number().int(),
+  price_brl: zod.int().describe("Price in BRL centavos (e.g. 2990 = R$29,90)"),
+  sort_order: zod.int(),
 });
 export const GetCreditPackagesResponse = zod.array(
   GetCreditPackagesResponseItem,
@@ -1255,14 +1178,12 @@ export const CreateCreditCheckoutSessionBody = zod.object({
     .min(1)
     .describe("UUID of the credit package to purchase"),
   successUrl: zod
-    .string()
     .url()
     .optional()
     .describe(
       "URL to redirect to after successful payment (must be an allowed domain)",
     ),
   cancelUrl: zod
-    .string()
     .url()
     .optional()
     .describe(
@@ -1272,7 +1193,6 @@ export const CreateCreditCheckoutSessionBody = zod.object({
 
 export const CreateCreditCheckoutSessionResponse = zod.object({
   url: zod
-    .string()
     .url()
     .describe("Stripe Checkout session URL to redirect the user to"),
 });

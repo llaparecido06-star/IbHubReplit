@@ -58,7 +58,7 @@ export default defineConfig({
       formatter: "prettier",
       override: {
         zod: {
-          version: 3,
+          version: 4,
           coerce: {
             query: ['boolean', 'number', 'string'],
             param: ['boolean', 'number', 'string'],

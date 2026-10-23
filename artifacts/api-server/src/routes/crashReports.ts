@@ -16,7 +16,7 @@ const CrashReportSchema = z.object({
   message: z.string().max(2000).optional(),
   stack: z.string().max(10000).optional(),
   component_stack: z.string().max(10000).optional(),
-  device_info: z.record(z.unknown()).optional(),
+  device_info: z.record(z.string(), z.unknown()).optional(),
   app_version: z.string().max(50).optional(),
   build_version: z.string().max(50).optional(),
 });

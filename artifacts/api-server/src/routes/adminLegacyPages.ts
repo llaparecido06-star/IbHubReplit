@@ -24,10 +24,10 @@ const presentationFields = {
 const presentationCreate = z.object(presentationFields).strict();
 const presentationPatch = z.object(presentationFields).partial().strict().refine(v => Object.keys(v).length > 0, "Patch cannot be empty");
 const publishedBody = z.object({ published: z.boolean() }).strict();
-const itemArray = z.array(z.record(z.unknown())).max(500);
+const itemArray = z.array(z.record(z.string(), z.unknown())).max(500);
 const overviewBody = z.object({
   period: z.enum(["mes", "trimestre", "ano"]).optional(),
-  kpis: itemArray, chart_area: z.record(z.unknown()), chart_bar: z.record(z.unknown()),
+  kpis: itemArray, chart_area: z.record(z.string(), z.unknown()), chart_bar: z.record(z.string(), z.unknown()),
   tendencias: itemArray, regioes: itemArray, variedades: itemArray, updated_at: z.string().optional(),
 }).catchall(z.unknown()).superRefine((value, ctx) => {
   const known = new Set(["period", "kpis", "chart_area", "chart_bar", "tendencias", "regioes", "variedades", "updated_at"]);

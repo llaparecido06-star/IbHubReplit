@@ -52,7 +52,14 @@ export function validateQuery<S extends ZodTypeAny>(schema: S): RequestHandler {
   return (req: Request, res: Response, next: NextFunction) => {
     const result = schema.safeParse(req.query);
     if (!result.success) return fail(res, "query", result.error);
-    (req as unknown as { query: ZodInfer<S> }).query = result.data;
+    // Express 5 exposes query as a getter. Install the validated value on this
+    // request instead of assigning to the read-only prototype accessor.
+    Object.defineProperty(req, "query", {
+      value: result.data,
+      writable: true,
+      configurable: true,
+      enumerable: true,
+    });
     next();
   };
 }

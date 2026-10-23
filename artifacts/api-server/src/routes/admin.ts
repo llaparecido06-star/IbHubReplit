@@ -25,8 +25,8 @@ import { getMarketModuleGrants } from "../lib/marketModuleAccess.js";
 // ─── Zod schemas ─────────────────────────────────────────────────────────────
 
 const UuidParam  = z.string().uuid("ID inválido");
-const BoolBody   = (field: string) => z.object({ [field]: z.boolean({ required_error: `${field} é obrigatório`, invalid_type_error: `${field} deve ser boolean` }) });
-const AmountBody = z.object({ amount: z.number({ required_error: "amount é obrigatório", invalid_type_error: "amount deve ser numérico" }).int("amount deve ser inteiro").refine((v) => v !== 0, "amount não pode ser zero") });
+const BoolBody   = (field: string) => z.object({ [field]: z.boolean({ error: issue => issue.input === undefined ? `${field} é obrigatório` : `${field} deve ser boolean` }) });
+const AmountBody = z.object({ amount: z.number({ error: issue => issue.input === undefined ? "amount é obrigatório" : "amount deve ser numérico" }).int("amount deve ser inteiro").refine((v) => v !== 0, "amount não pode ser zero") });
 
 const ResetPasswordBody    = z.object({ userId: UuidParam });
 const SetPasswordBody      = z.object({ userId: UuidParam, newPassword: z.string().min(6, "Senha deve ter pelo menos 6 caracteres").max(128) });

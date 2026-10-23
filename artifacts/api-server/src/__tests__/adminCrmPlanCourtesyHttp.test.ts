@@ -41,6 +41,19 @@ beforeEach(() => {
   fixture.update.mockClear(); fixture.permission.mockClear();
 });
 describe("restored CRM plan and courtesy contract — mocked accounts only", () => {
+  it.each([
+    [{}, "amount é obrigatório"],
+    [{ amount: "1" }, "amount deve ser numérico"],
+    [{ amount: 0 }, "amount não pode ser zero"],
+    [{ amount: 1.5 }, "amount deve ser inteiro"],
+  ])("preserves administrative credit validation errors after the Zod migration (%j)", async (body, message) => {
+    const response = await request(app).post(`/admin/users/${userId}/credits`)
+      .set("Authorization", "Bearer fixture").send(body);
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe("Invalid request body");
+    expect(response.body.issues.map((issue: { message: string }) => issue.message)).toContain(message);
+    expect(fixture.update).not.toHaveBeenCalled();
+  });
   it("requires authentication and the existing plan-builder permission", async () => {
     expect((await request(app).post("/admin/change-plan").send({ userId, plan: "premium" })).status).toBe(401);
     fixture.allowed = false;
