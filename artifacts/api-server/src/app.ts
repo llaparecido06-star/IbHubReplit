@@ -1,6 +1,7 @@
 import express, { type Express, type Request, type Response, type NextFunction } from "express";
 import cors from "cors";
 import helmet from "helmet";
+import { multipartErrorHandler } from "./lib/multipartSecurity.js";
 import pinoHttp from "pino-http";
 import router from "./routes";
 import postShareRouter from "./routes/postShare";
@@ -214,6 +215,7 @@ app.use("/", articleShareRouter);
 // Convert CORS rejections (and other Error()s from middlewares) into clean
 // JSON responses instead of letting Express render its default HTML error
 // page (which can leak stack traces in development).
+app.use(multipartErrorHandler);
 app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
   if (res.headersSent) return next(err);
   const message = err instanceof Error ? err.message : String(err);

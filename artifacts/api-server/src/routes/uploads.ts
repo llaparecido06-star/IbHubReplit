@@ -2,6 +2,7 @@ import { Router, type IRouter, type Request, type Response, type NextFunction } 
 import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import { resolveUserId, requirePlanFeature } from "../lib/planCheck.js";
 import multer from "multer";
+import { multipartLimits } from "../lib/multipartSecurity.js";
 import { logger } from "../lib/logger.js";
 import { fileTypeFromBuffer } from "file-type";
 import {
@@ -327,7 +328,7 @@ function streamingStorage(kind: "chat" | "post-video" | "story-video"): multer.S
 
 const chatUpload = multer({
   storage: streamingStorage("chat"),
-  limits: { fileSize: 75 * 1024 * 1024 },
+  limits: multipartLimits(75 * 1024 * 1024),
 });
 
 router.post(
@@ -504,7 +505,7 @@ router.post("/uploads/story-image", async (req: Request, res: Response): Promise
  */
 const postVideoUpload = multer({
   storage: streamingStorage("post-video"),
-  limits: { fileSize: 2 * 1024 * 1024 * 1024 }, // 2 GB (suporta vídeos de até 1h)
+  limits: multipartLimits(2 * 1024 * 1024 * 1024), // 2 GB (suporta vídeos de até 1h)
 });
 
 router.post(

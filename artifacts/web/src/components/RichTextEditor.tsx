@@ -1,44 +1,13 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useEditor, EditorContent, type Editor, Extension } from "@tiptap/react";
-import StarterKit from "@tiptap/starter-kit";
-import Link from "@tiptap/extension-link";
-import Underline from "@tiptap/extension-underline";
-import { TextStyle } from "@tiptap/extension-text-style";
-import FontFamily from "@tiptap/extension-font-family";
+import { useEditor, EditorContent, type Editor } from "@tiptap/react";
+import { articleEditorExtensions } from "@/lib/articleEditorExtensions";
 
 const GOLD = "#c9a84c";
 const NAVY = "#0d1b2a";
 const BORDER = "#e5e7eb";
 const MUTED = "#8a93a2";
 const WHITE = "#ffffff";
-
-/* ─── Custom FontSize extension (built on top of TextStyle) ─────────────── */
-const FontSize = Extension.create({
-  name: "fontSize",
-  addOptions() { return { types: ["textStyle"] }; },
-  addGlobalAttributes() {
-    return [{
-      types: this.options.types,
-      attributes: {
-        fontSize: {
-          default: null,
-          parseHTML: (el: HTMLElement) => el.style.fontSize || null,
-          renderHTML: (attrs: Record<string, string | null>) =>
-            attrs.fontSize ? { style: `font-size:${attrs.fontSize}` } : {},
-        },
-      },
-    }];
-  },
-  addCommands() {
-    return {
-      setFontSize: (size: string) => ({ chain }: any) =>
-        chain().setMark("textStyle", { fontSize: size }).run(),
-      unsetFontSize: () => ({ chain }: any) =>
-        chain().setMark("textStyle", { fontSize: null }).removeEmptyTextStyle().run(),
-    } as any;
-  },
-});
 
 /* ─── Font options (value only — labels resolved via t() inside Toolbar) ─── */
 const FONT_SIZE_VALUES = [
@@ -264,20 +233,7 @@ function Toolbar({ editor }: { editor: Editor }) {
 /* ─── Main component ────────────────────────────────────────────────────── */
 export default function RichTextEditor({ value, onChange, placeholder }: RichTextEditorProps) {
   const editor = useEditor({
-    extensions: [
-      // StarterKit v3 already bundles link + underline — disable them here to avoid
-      // "Duplicate extension names" warnings, then re-add with our custom config below.
-      StarterKit.configure({
-        heading: { levels: [2, 3, 4] },
-        link: false,
-        underline: false,
-      }),
-      Link.configure({ openOnClick: false, autolink: false }),
-      Underline,
-      TextStyle,
-      FontFamily,
-      FontSize,
-    ],
+    extensions: articleEditorExtensions(),
     content: value || "",
     onUpdate: ({ editor: ed }) => onChange(ed.getHTML()),
     editorProps: {

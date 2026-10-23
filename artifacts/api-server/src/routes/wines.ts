@@ -14,6 +14,7 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import multer from "multer";
+import { authorizedMultipart, multipartLimits } from "../lib/multipartSecurity.js";
 import { logger } from "../lib/logger.js";
 
 const router: IRouter = Router();
@@ -80,7 +81,7 @@ const VALID_TIPOS = new Set(["Vinho","Espumante","Champagne"]);
 const VALID_CORS  = new Set(["Tinto","Branco","Rosé"]);
 
 // ── Multer (memory, 10 MB) ────────────────────────────────────────────────────
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
+const upload = multer({ storage: multer.memoryStorage(), limits: multipartLimits(10 * 1024 * 1024) });
 
 // ── GET /wines/import/history — Admin: list official import sources with counts ──
 router.get(
@@ -178,10 +179,9 @@ router.delete(
 // ── POST /wines/import ────────────────────────────────────────────────────────
 router.post(
   "/wines/import",
-  upload.single("file"),
+  authorizedMultipart(requireAdmin, upload.single("file")),
   async (req: Request, res: Response): Promise<void> => {
-    const adminId = await requireAdmin(req, res);
-    if (!adminId) return;
+    const adminId = res.locals.multipartActorId as string;
 
     if (!req.file) {
       res.status(400).json({ error: "Arquivo TSV/CSV não enviado (campo: file)." });

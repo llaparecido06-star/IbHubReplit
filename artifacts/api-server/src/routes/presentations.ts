@@ -7,6 +7,7 @@ import { enqueueArtifact } from "../lib/artifactQueue.js";
 import { ARTIFACT_JOB_TYPES } from "../lib/queueHandlers.js";
 import { createHash } from "node:crypto";
 import multer from "multer";
+import { authorizedMultipart, multipartLimits } from "../lib/multipartSecurity.js";
 import { promises as fs } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,7 +16,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
 const router: IRouter = Router();
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50 * 1024 * 1024 } });
+const upload = multer({ storage: multer.memoryStorage(), limits: multipartLimits(50 * 1024 * 1024) });
 const execFileAsync = promisify(execFile);
 function isCover(buffer: Buffer, mime: string): boolean {
   return ["image/jpeg", "image/png", "image/webp"].includes(mime) &&
@@ -414,9 +415,8 @@ router.post("/admin/update-plan-strategy", async (req: Request, res: Response) =
 });
 
 // POST /admin/presentations/:id/slides — Upload slide metadata (storage upload happens on client)
-router.post("/admin/presentations/:id/slides", upload.single("file"), async (req: Request, res: Response) => {
-  const adminId = await requirePresentationsAdmin(req, res);
-  if (!adminId) return;
+router.post("/admin/presentations/:id/slides", authorizedMultipart(requirePresentationsAdmin, upload.single("file")), async (req: Request, res: Response) => {
+  const adminId = res.locals.multipartActorId as string;
 
   const presentationId = req.params.id;
   if (req.file) {
@@ -603,8 +603,7 @@ router.get("/presentations", async (req, res): Promise<void> => {
   res.json({ presentations });
 });
 
-router.post("/admin/presentations/:id/cover", upload.single("cover"), async (req, res): Promise<void> => {
-  if (!(await requirePresentationsAdmin(req, res))) return;
+router.post("/admin/presentations/:id/cover", authorizedMultipart(requirePresentationsAdmin, upload.single("cover")), async (req, res): Promise<void> => {
   if (!req.file) { res.status(400).json({ error: "cover file is required" }); return; }
   if (!isCover(req.file.buffer, req.file.mimetype)) { res.status(415).json({ error: "Capa inválida: envie JPG, PNG ou WebP." }); return; }
   const path = `${req.params.id}/cover-${randomUUID()}.${(req.file.originalname.split(".").pop() || "jpg").toLowerCase()}`;
@@ -633,8 +632,7 @@ router.delete("/admin/presentations/:id/cover", async (req, res): Promise<void> 
   res.json({ success: true });
 });
 
-router.post("/admin/presentations/:id/document", upload.single("document"), async (req, res): Promise<void> => {
-  if (!(await requirePresentationsAdmin(req, res))) return;
+router.post("/admin/presentations/:id/document", authorizedMultipart(requirePresentationsAdmin, upload.single("document")), async (req, res): Promise<void> => {
   if (!req.file) { res.status(400).json({ error: "document file is required" }); return; }
   const id = req.params.id;
   const name = req.file.originalname.toLowerCase();
