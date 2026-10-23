@@ -273,3 +273,17 @@ mtime_ms = 1792764428976
 storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:d8bcdebb-60bd-4856-affe-92aeed4161f0/b0eba315-9871-4ac8-9e90-bd60724c2a34/fe315ac2-947b-432c-9c62-aedd5dd9bf0e"
 storage_version_token = "1792764446165399"
 content_type = "text/html"
+
+[[outputs]]
+id = "ESYjsfWj1e8Zyq0sbd-vj"
+uri = "file://generated-artifacts/event-invite/global-popup-preview.jpg"
+type = "image"
+title = "Pop-up confirmado na prévia"
+description = "Captura real do site de teste: convite aberto antes do login, com data, horário e botão de inscrição."
+logical_id = "d95466be-152f-4a7a-8595-3e6cbdc628ad"
+content_hash = "sha256:aec27197eb4cb0d93dd301434976328e2d5036e1f45d1f2b2c9de3ec42deb5aa"
+size = 37292
+mtime_ms = 1792769109532
+storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:d8bcdebb-60bd-4856-affe-92aeed4161f0/d95466be-152f-4a7a-8595-3e6cbdc628ad/9665b62f-98ba-4edf-9286-8b2472712339"
+storage_version_token = "1792769167377603"
+content_type = "image/jpeg"

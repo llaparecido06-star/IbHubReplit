@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import {
   brtDateKey, isCampaignActive, isEligible, markShown, readLastShown,
   msUntilNextBrtMidnight, msUntilNextBoundary, KeyValueStore, acknowledgeVisible, storageKey,
+  CAMPAIGN_AUDIENCE_ID, canPresentEventInvite,
 } from "../lib/eventInvite/core";
 import { getInviteCopy, INVITE_COPY } from "../lib/eventInvite/copy";
 
@@ -53,6 +54,30 @@ describe("acknowledging actual presentation", () => {
     acknowledgeVisible(store, memory, "user-a", () => t("2026-10-28T15:00:00-03:00"));
     await vi.advanceTimersByTimeAsync(1000);
     expect(await readLastShown(store, memory, "user-a")).toBeNull();
+  });
+});
+
+describe("global campaign reach", () => {
+  it("includes visitors, login, CRM and any app tab, not only the feed", () => {
+    for (const path of ["/", "/login", "/app", "/app/mercado-ia", "/app/perfil", "/admin", "/admin/crm", "/notifications"]) {
+      expect(canPresentEventInvite(path), path).toBe(true);
+    }
+  });
+
+  it("defers on sensitive flows without excluding the person from the campaign", () => {
+    for (const path of ["/auth/callback", "/assinar", "/assinar/sucesso", "/subscription", "/redefinir-senha", "/completar-perfil", "/checkout"]) {
+      expect(canPresentEventInvite(path), path).toBe(false);
+    }
+    expect(canPresentEventInvite("/app")).toBe(true);
+  });
+
+  it("uses the same daily marker across anonymous access, login and navigation", async () => {
+    const store = memStore();
+    const memory = new Map<string, string>();
+    const now = t("2026-10-23T12:00:00-03:00");
+    await markShown(store, memory, CAMPAIGN_AUDIENCE_ID, brtDateKey(now));
+    expect(isEligible(now, await readLastShown(store, memory, CAMPAIGN_AUDIENCE_ID))).toBe(false);
+    expect(isEligible(now + 86400000, await readLastShown(store, memory, CAMPAIGN_AUDIENCE_ID))).toBe(true);
   });
 });
 

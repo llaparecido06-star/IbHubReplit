@@ -115,3 +115,4 @@
 - [Empresarial por acesso](enterprise-per-access-model.md) — contratação de múltiplos acessos por empresa, com expansão no mesmo cliente; condições comerciais ainda em definição.
 - [Autorização financeira publicada](live-wallet-authorization.md) — preserve o SQL legado real e seu proprietário; migração local pode divergir do banco publicado.
 - [Gravações órfãs de testes](orphan-browser-recordings.md) — após cancelar testes, ffmpeg órfão pode continuar consumindo GB e interromper typechecks.
+- [Público do convite de lançamento](event-invitation-audience.md) — convite de 28/10/2026 é para todos, inclusive visitantes e administradores, sem depender do feed.

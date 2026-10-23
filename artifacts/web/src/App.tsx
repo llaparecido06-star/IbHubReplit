@@ -11,6 +11,7 @@ import RecuperarSenhaPage from "@/pages/RecuperarSenhaPage";
 import RedefinirSenhaPage from "@/pages/RedefinirSenhaPage";
 import AuthCallbackPage from "@/pages/AuthCallbackPage";
 import AppFeedPage from "@/pages/AppFeedPage";
+import { EventInviteCampaign } from "@/components/events/EventInviteCampaign";
 import OportunidadesPage from "@/pages/app/OportunidadesPage";
 import OportunidadeDetalhe from "@/pages/app/OportunidadeDetalhe";
 import AdegaPage from "@/pages/app/AdegaPage";
@@ -560,6 +561,7 @@ function App() {
               <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
                 <AdminAccessProvider>
                   <Router />
+                  <EventInviteCampaign />
                 </AdminAccessProvider>
               </WouterRouter>
             </MarketFeedBadgeProvider>

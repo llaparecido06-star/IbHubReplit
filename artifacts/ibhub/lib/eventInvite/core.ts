@@ -1,5 +1,8 @@
 // Pure, deterministic campaign eligibility. Keep byte-identical with ibhub/lib/eventInvite/core.ts (parity test).
 export const CAMPAIGN_ID = "ofuturodomercado-2026-10-28";
+// Campaign reaches visitors and signed-in people, independently of profile/feed loading.
+// Keep one daily record on this browser/device across login and route changes.
+export const CAMPAIGN_AUDIENCE_ID = "all-visitors";
 export const CAMPAIGN_URL = "https://www.ibhub.com.br/ofuturodomercado/";
 export const CAMPAIGN_START_MS = Date.parse("2026-10-23T00:00:00-03:00");
 export const CAMPAIGN_END_MS = Date.parse("2026-10-28T15:00:00-03:00");
@@ -19,6 +22,11 @@ export function brtDateKey(ms: number): string {
 
 export function isCampaignActive(ms: number): boolean {
   return ms >= CAMPAIGN_START_MS && ms < CAMPAIGN_END_MS;
+}
+
+export function canPresentEventInvite(pathname: string): boolean {
+  // Delay rather than interrupt authentication hand-offs, payments or password recovery.
+  return !/(?:^|\/)(?:auth|checkout|assinar|subscription|comunidade-exclusiva|redefinir-senha|recuperar-senha|reset-password|forgot-password|change-password|completar-perfil|complete-profile)(?:\/|$)/i.test(pathname.split(/[?#]/)[0]);
 }
 
 export function isEligible(ms: number, lastShownKey: string | null): boolean {

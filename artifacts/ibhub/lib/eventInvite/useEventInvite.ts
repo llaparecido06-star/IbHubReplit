@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useFocusEffect } from "expo-router";
 import {
   KeyValueStore, isCampaignActive, isEligible, brtDateKey, markShown,
   msUntilNextBoundary, readLastShown, acknowledgeVisible,
@@ -13,18 +12,14 @@ const store: KeyValueStore = AsyncStorage;
 export function useEventInvite({ userId, ready }: { userId: string; ready: boolean }) {
   const [visible, setVisible] = useState(false);
   const [tick, setTick] = useState(0);
-  const [focused, setFocused] = useState(false);
-  const [foreground, setForeground] = useState(AppState.currentState === "active");
+  const [foreground, setForeground] = useState(
+    AppState.currentState !== "background" && AppState.currentState !== "inactive",
+  );
   const visibleRef = useRef(false);
   visibleRef.current = visible;
   const ownerRef = useRef(userId);
-  const active = focused && foreground;
-
-  useFocusEffect(useCallback(() => {
-    setFocused(true);
-    setTick(t => t + 1);
-    return () => setFocused(false);
-  }, []));
+  // This hook lives above the navigator, not inside an individually focused tab.
+  const active = foreground;
 
   useEffect(() => {
     const sub = AppState.addEventListener("change", s => {

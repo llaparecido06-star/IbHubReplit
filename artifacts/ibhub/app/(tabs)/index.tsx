@@ -47,8 +47,6 @@ import { friendlyErrorMessage } from "@/hooks/useAsyncAction";
 import * as API from "@/services/api";
 import type { SuggestedProfile } from "@/services/api";
 import { supabase } from "@/context/AuthContext";
-import { EventInviteModal } from "@/components/events/EventInviteModal";
-import { useEventInvite } from "@/lib/eventInvite/useEventInvite";
 import { MentionInput } from "@/components/ui/MentionInput";
 
 const STORAGE_KEY = "ibhub_feed_posts_v3";
@@ -182,11 +180,6 @@ export default function FeedScreen() {
   const [wineHarmonizacao, setWineHarmonizacao]     = useState("");
   const [wineObs, setWineObs]                       = useState("");
   const [wineImageUri, setWineImageUri]             = useState<string | null>(null);
-
-  const eventInvite = useEventInvite({
-    userId: user?.id ?? "",
-    ready: !!user?.id && !!profile && !loading && !showCreateMenu && !showCreatePost && !showWineReview && !showHamburger && !likesModalPost,
-  });
 
   const { width: screenW } = useWindowDimensions();
   const isTablet = screenW >= 768;
@@ -1428,7 +1421,6 @@ export default function FeedScreen() {
       )}
 
       {/* ── Create Menu ── */}
-      <EventInviteModal visible={eventInvite.visible} onDismiss={eventInvite.dismiss} />
       <Modal visible={showCreateMenu} transparent animationType="fade" onRequestClose={() => setShowCreateMenu(false)}>
         <Pressable style={styles.menuOverlay} onPress={() => setShowCreateMenu(false)}>
           <View style={[styles.createMenu, { backgroundColor: "#fff" }]}>

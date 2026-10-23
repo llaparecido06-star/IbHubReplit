@@ -35,8 +35,6 @@ import { LikesModal } from "@/components/feed/LikesModal";
 import VideoPlayer from "@/components/feed/VideoPlayer";
 import { PostActionsBar, reactionEmoji } from "@/components/feed/PostActionsBar";
 import ImageLightbox from "@/components/ImageLightbox";
-import { EventInviteDialog } from "@/components/events/EventInviteDialog";
-import { useEventInvite } from "@/lib/eventInvite/useEventInvite";
 import { CorporateInvitationBanner } from "@/components/corporate/CorporateInvitationBanner";
 
 const GOLD   = "#c9a84c";
@@ -1171,11 +1169,6 @@ export default function AppFeedPage() {
   const firstName = profile?.full_name?.split(" ")[0] ?? "Usuário";
   const companyId = activeCompany?.id ?? null;
 
-  const eventInvite = useEventInvite({
-    userId,
-    ready: !authLoading && !!profile && !loading && !likesModalPost && !blockConfirm && !lightbox,
-  });
-
   // Stable string keys so array identity changes don't trigger spurious reloads
   const areasKey   = JSON.stringify(Array.isArray(profile?.areas_of_expertise) ? profile.areas_of_expertise : []);
   const companyKey = profile?.company ?? null;
@@ -1485,8 +1478,6 @@ export default function AppFeedPage() {
           .feed-right-panel { display: block !important; }
         }
       `}</style>
-
-      <EventInviteDialog open={eventInvite.visible} onDismiss={eventInvite.dismiss} />
 
       {/* Likes modal (quem curtiu) */}
       <LikesModal

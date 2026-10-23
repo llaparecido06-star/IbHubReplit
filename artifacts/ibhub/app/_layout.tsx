@@ -27,6 +27,9 @@ import * as SafeNotifications from "@/utils/safeNotifications";
 import { installGlobalErrorHandler, reportCrash } from "@/lib/crashReporter";
 import { initializeRevenueCat, SubscriptionProvider, loginRevenueCat } from "@/lib/revenuecat";
 import { trackPageView } from "@/services/analytics/pageViewTracking";
+import { EventInviteModal } from "@/components/events/EventInviteModal";
+import { useEventInvite } from "@/lib/eventInvite/useEventInvite";
+import { CAMPAIGN_AUDIENCE_ID, canPresentEventInvite } from "@/lib/eventInvite/core";
 
 // Install global JS error handler as early as possible — before any provider
 // or component renders. This catches fatal and non-fatal JS exceptions and
@@ -407,6 +410,11 @@ function RootLayoutNav() {
   // imperceptible in practice, and far better than an infinite blue screen.
   const showOverlay = !authReady;
   const showSidebar = isDesktop && !!session && !isRecovering && !mustChangePassword;
+  const eventInvite = useEventInvite({
+    userId: CAMPAIGN_AUDIENCE_ID,
+    ready: authReady && !isRecovering && !mustChangePassword && !needsProfileCompletion &&
+      !manutencao && canPresentEventInvite(pathname),
+  });
 
   return (
     <>
@@ -426,6 +434,7 @@ function RootLayoutNav() {
       </View>
 
       {showOverlay && <LoadingOverlay />}
+      <EventInviteModal visible={eventInvite.visible} onDismiss={eventInvite.dismiss} />
     </>
   );
 }
