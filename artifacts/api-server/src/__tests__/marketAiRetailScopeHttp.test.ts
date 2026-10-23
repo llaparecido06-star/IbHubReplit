@@ -144,6 +144,8 @@ vi.mock("openai", () => ({
 
 import marketAiRouter, { extractSuggestions, finalizeRetailToolCall } from "../routes/marketAi.js";
 import { isRetailLatestQuestion } from "../lib/marketAiRetailHistory.js";
+import { appendRetailRemainingOffer, isRetailRemainingQuestion, retailRemainingSuggestions } from "../lib/marketAiRetailPagination.js";
+import { selectRetailTemporalSource } from "../lib/marketAiRetailMonthly.js";
 const app = express();
 app.use(express.json());
 app.use(marketAiRouter);
@@ -164,6 +166,8 @@ const row = (id: number, marca: string, price: number, extra: Record<string, any
 });
 const lastArgs = () => state.commits.at(-1)!.p_execution_plan.execution.tool_args[0];
 
+const remainingQuestion = "Mostrar os demais SKUs deste mesmo recorte.";
+
 beforeEach(() => {
   state.monthlyRows = []; state.monthlyFail = false;
   state.filtros = {};
@@ -181,6 +185,85 @@ beforeEach(() => {
     row(7, "BOLHAS", 310, { CATEGORIA: "ESPUMANTE", TIPO: "ESPUMANTE" }),
     row(8, "MESA", 310, { "FINO / MESA": "Mesa" }),
   ];
+});
+
+describe("Retail SKU continuation", () => {
+  it("shows 15 monthly SKUs then the other 41 with the same source, period and filters", async () => {
+    state.proposedTool = "search_retail_products";
+    state.proposed = { marca: "AURORA", limit: 50, pais_origem: "BRASIL" };
+    state.monthlyRows = Array.from({ length: 56 }, (_, i) => monthlyRow(i + 1, "AURORA", 80, {
+      GARRAFAS: String(1000 - i), "Nome SKU": `SKU AURORA ${i + 1} 750ML`,
+    }));
+    state.rows = [row(90, "AURORA", 999)];
+    const first = await ask("Quais são os SKUs de Aurora da última base disponível?");
+    expect(first.body.answer.match(/\*\*\d+\. /g)).toHaveLength(15);
+    expect(first.body.answer).toContain("Exibindo 15 de 56 registros validados");
+    expect(first.body.suggestions).toContain(remainingQuestion);
+    expect(extractSuggestions(first.body.answer)).toContain(remainingQuestion);
+    const original = structuredClone(lastArgs());
+    state.proposed = { marca: "OUTRA", order_by: "preco_desc" };
+    const second = await ask(remainingQuestion);
+    expect(second.status).toBe(200);
+    expect(second.body.answer).toContain("Retail mensal · 09/2026");
+    expect(second.body.answer.match(/\*\*\d+\. /g)).toHaveLength(41);
+    expect(second.body.answer).toContain("16. AURORA — SKU AURORA 16 750ML");
+    expect(second.body.answer).toContain("56. AURORA — SKU AURORA 56 750ML");
+    expect(second.body.answer).not.toContain("**1. AURORA —");
+    expect(second.body.answer).not.toContain("R$ 999");
+    expect(second.body.suggestions).not.toContain(remainingQuestion);
+    expect(state.phase).toBe(0);
+    expect(lastArgs()).toMatchObject({ ...original, product_offset: 15, limit: 50 });
+    expect(state.commits).toHaveLength(2);
+    expect(state.credits).toBe(18);
+  });
+  it("continues large consolidated lists without repeating pages and stops at the end", async () => {
+    state.proposedTool = "search_retail_products"; state.proposed = { marca: "ALFA" };
+    state.rows = Array.from({ length: 70 }, (_, i) => row(i + 1, "ALFA", 80, {
+      GARRAFAS: String(1000 - i), "DESCRICAO COMPLETA": `SKU ALFA ${i + 1} 750ML`,
+    }));
+    const first = await ask("Quais os SKUs da ALFA?");
+    expect(first.body.suggestions).toContain(remainingQuestion);
+    const second = await ask(remainingQuestion);
+    expect(second.body.answer).toContain("Exibindo 16 a 65 de 70 registros validados");
+    expect(second.body.suggestions).toContain(remainingQuestion);
+    const third = await ask(remainingQuestion);
+    expect(third.body.answer).toContain("66. ALFA — SKU ALFA 66 750ML");
+    expect(third.body.answer.match(/\*\*\d+\. /g)).toHaveLength(5);
+    expect(third.body.suggestions).not.toContain(remainingQuestion);
+    expect(lastArgs()).toMatchObject({ product_offset: 65, order_by: "volume_desc", marca: "ALFA" });
+  });
+  it("does not invent a missing prior scope or debit for a failed continuation", async () => {
+    const response = await ask(remainingQuestion);
+    expect(response.body.answer).toContain("Não foi possível recuperar o recorte");
+    expect(state.commits).toHaveLength(0);
+    expect(state.credits).toBe(20);
+  });
+  it("keeps explicit limits and does not offer continuation for a short list", async () => {
+    state.proposedTool = "search_retail_products"; state.proposed = { marca: "ALFA" };
+    state.rows = [row(1, "ALFA", 80), row(2, "ALFA", 90)];
+    const response = await ask("Quais os top 10 SKUs da ALFA?");
+    expect(lastArgs().limit).toBe(10);
+    expect(response.body.suggestions).not.toContain(remainingQuestion);
+  });
+  it("does not debit when the monthly continuation source fails", async () => {
+    state.proposedTool = "search_retail_products"; state.proposed = { marca: "ALFA" };
+    state.monthlyRows = Array.from({ length: 18 }, (_, i) => monthlyRow(i + 1, "ALFA", 80));
+    await ask("Quais os SKUs da ALFA na última base disponível?");
+    state.monthlyFail = true;
+    const response = await ask(remainingQuestion);
+    expect(response.body.suggestions).not.toContain(remainingQuestion);
+    expect(state.commits).toHaveLength(1);
+    expect(state.credits).toBe(19);
+  });
+  it.each(["pt", "en", "es", "fr", "it"])("replays localized continuation and preserves the monthly period (%s)", language => {
+    const answer = appendRetailRemainingOffer("Exibindo 15 de 56 registros validados; a lista não é completa.", language);
+    const [question] = retailRemainingSuggestions(answer);
+    expect(isRetailRemainingQuestion(question)).toBe(true);
+    expect(extractSuggestions(answer)).toContain(question);
+    expect(selectRetailTemporalSource(question, {
+      execution: { retail_data_policy: { preferred: "monthly", period: { year: 2026, month: 9 } } },
+    })).toMatchObject({ source: "monthly", year: 2026, month: 9 });
+  });
 });
 
 const monthlyRow = (id: number, marca: string, price: number, extra: Record<string, any> = {}) => ({
@@ -555,10 +638,10 @@ describe("Retail SKU inventory contract", () => {
       GARRAFAS: "999", "DESCRICAO COMPLETA": "GARZON ESTATE TANNAT B 750ML" }));
     const before = structuredClone(state.rows);
     const response = await ask("Principais skus de garzon?");
-    // Generic 'principais' retains the normal display cap; 'todos' raises it to 50.
-    expect(response.body.answer).toContain("Exibindo 20 de 21 registros validados");
+    // SKU lists start with the top 15; the remaining records are a separate follow-up.
+    expect(response.body.answer).toContain("Exibindo 15 de 21 registros validados");
     const all = await ask("Quais todos os SKUs da GARZON?");
-    expect(all.body.answer.match(/\*\*\d+\. /g)).toHaveLength(21);
+    expect(all.body.answer.match(/\*\*\d+\. /g)).toHaveLength(15);
     expect(all.body.answer).toContain("1. GARZON — GARZON ESTATE TANNAT B 750ML");
     expect(all.body.answer.match(/EAN 7890000000023/g)).toHaveLength(2);
     expect(all.body.answer).toContain("3 SKUs sem descrição completa");
@@ -580,14 +663,14 @@ describe("Retail SKU inventory contract", () => {
     expect(response.body.answer).not.toContain("Nenhum crédito");
     expect(state.commits).toHaveLength(1);
   });
-  it("makes the display cap explicit instead of calling 50 results a complete inventory", async () => {
+  it("makes the initial 15-result cap explicit instead of calling it a complete inventory", async () => {
     state.rows = Array.from({ length: 51 }, (_, index) => row(index + 1, "GARZON", 100,
       { GARRAFAS: String(index + 1), "DESCRICAO COMPLETA": `GARZON SKU COMPLETO ${index + 1} 750ML` }));
     state.proposedTool = "search_retail_products";
     state.proposed = { marca: "GARZON", order_by: "value_desc", limit: 20 };
     const response = await ask("Quais todos os SKUs da GARZON?");
-    expect(lastArgs()).toMatchObject({ order_by: "volume_desc", limit: 50 });
-    expect(response.body.answer).toContain("Exibindo 50 de 51 registros validados; a lista não é completa.");
+    expect(lastArgs()).toMatchObject({ order_by: "volume_desc", limit: 15 });
+    expect(response.body.answer).toContain("Exibindo 15 de 51 registros validados; a lista não é completa.");
     expect(response.body.answer).toContain("1. GARZON — GARZON SKU COMPLETO 51 750ML");
     expect(response.body.answer).not.toContain("GARZON SKU COMPLETO 1 750ML");
   });

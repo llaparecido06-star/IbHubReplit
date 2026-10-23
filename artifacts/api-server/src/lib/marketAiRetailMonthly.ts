@@ -23,6 +23,7 @@ export function monthlyNumber(value: unknown): number {
 }
 export type RetailPeriod = { year: number; month: number; labels: string[] };
 import { isRetailLatestQuestion } from "./marketAiRetailHistory.js";
+import { isRetailRemainingQuestion } from "./marketAiRetailPagination.js";
 
 export type RetailTemporalSelection = { source: "monthly" | "consolidated"; year?: number; month?: number; comparison: boolean };
 export function selectRetailTemporalSource(question: string, previous?: unknown): RetailTemporalSelection {
@@ -46,7 +47,7 @@ export function selectRetailTemporalSource(question: string, previous?: unknown)
   const years = [...monthYears, ...[...q.matchAll(/\b(?:ANO(?: DE)?|YEAR|ANNEE|ANNO|EM|IN|EN|NEL)\s+(20\d{2})\b/g)].map(m=>Number(m[1]))];
   const previousPolicy = (previous as any)?.execution?.retail_data_policy;
   const explicitMonthly = /\b(?:MENSAL|MONTHLY|MENSUAL|MENSUEL|MENSILE)\b/.test(q);
-  const inherit = /^(?:E\b|AND\b|Y\b|ET\b|AGORA\b|APENAS\b|SOMENTE\b|POR\b)|\bMESM[OA] (?:RECORTE|BASE|PERIODO)\b/.test(q);
+  const inherit = isRetailRemainingQuestion(question) || /^(?:E\b|AND\b|Y\b|ET\b|AGORA\b|APENAS\b|SOMENTE\b|POR\b)|\bMESM[OA] (?:RECORTE|BASE|PERIODO)\b/.test(q);
   const explicitLatest = isRetailLatestQuestion(question)
     || /\b(?:ATUAL|ATUAIS|ULTIMO MES|ULTIMA BASE|ULTIMOS PRECOS|MAIS RECENTE|PRECOS NOVOS|LATEST|CURRENT|ACTUALES|ACTUEL|RECENT|ULTIMO MESE)\b/.test(q);
   const inherited = !consolidated && inherit && !explicitLatest && !month && !numeric && !iso && !years.length ? previousPolicy : null;

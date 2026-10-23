@@ -28,6 +28,7 @@ import { queryIndependentRetailSources, retailIdentityKey, type RetailSourceAtte
 import { createRetailMonthlyContext, retailReadQuery } from "../lib/marketAiRetailMonthly.js";
 import { appendRetailLatestOffer, isRetailLatestQuestion, isRetailHistoryQuestion, retailHistoryCalls,
   retailHistorySuggestions } from "../lib/marketAiRetailHistory.js";
+import { isRetailRemainingQuestion, retailRemainingCalls, appendRetailRemainingOffer, retailRemainingSuggestions } from "../lib/marketAiRetailPagination.js";
 import {
   applyPlanChangeToAllCredits,
   getOrCreateIaCredits,
@@ -643,6 +644,8 @@ export function extractSuggestions(
     ];
   }
   const retailSuggestions = retailHistorySuggestions(text);
+  const remainingSuggestions = retailRemainingSuggestions(text);
+  if (remainingSuggestions.length) return [...remainingSuggestions, ...retailSuggestions];
   if (retailSuggestions.length) return retailSuggestions;
   const lines = text.split("\n");
   const suggestions: string[] = [];
@@ -3649,6 +3652,7 @@ export function finalizeRetailToolCall(
   toolName = inherited.name;
   const args = inherited.args;
   for (const key of Object.keys(args)) if (key.startsWith("_")) delete args[key];
+  delete args.product_offset; // Pagination is derived only from the saved server plan.
   applyRetailQuestionConstraints(args, sourceQuestion);
   const skuIntent = retailHasSkuIntent(sourceQuestion ?? "");
   // A list of SKUs is a product result, not a model-inferred brand aggregate.
@@ -3659,7 +3663,7 @@ export function finalizeRetailToolCall(
     delete args.result_kind;
     delete args.rank_by;
     if (/\b(?:todos|todas|all)\b/i.test(sourceQuestion ?? "")) {
-      args.limit = 50;
+      args.limit = 15;
       delete args.top_n;
     }
   }
@@ -3674,6 +3678,10 @@ export function finalizeRetailToolCall(
     const limit = Math.min(Math.max(Number(requestedLimit[1] ?? requestedLimit[2]), 1), 50);
     if (toolName === "search_retail_products") args.limit = limit;
     else args.top_n = limit;
+  }
+  if (toolName === "search_retail_products" && skuIntent && !requestedLimit) {
+    args.limit = 15;
+    delete args.top_n;
   }
   if (typeof args.pais_origem === "string") {
     args.pais_origem = normalizeGeoValue(args.pais_origem, "market_brasil_retail");
@@ -6982,11 +6990,13 @@ async function queryRetailProductSource(args: any): Promise<RetailSourceResult> 
 function formatRetailProducts(rows: Array<Record<string, unknown>>, args: any): string {
   const orderBy = args.order_by ?? "value_desc";
   const limit = Math.min(Math.max(Number(args.limit ?? args.top_n) || 20, 1), 50);
+  const offset = Math.max(0, Math.trunc(Number(args.product_offset) || 0));
 
   // ── Ordenação por preço ou relevância de vendas (JS-side) ─────────────────
   const totalValidated = rows.length;
   rows = sortRetailProductRows(rows, orderBy) as any[];
-  rows = rows.slice(0, limit);
+  rows = rows.slice(offset, offset + limit);
+  if (!rows.length) return emptyResultMsg();
 
   const lines = rows.map((r: any, index: number) => {
     const price    = retailNum(r["PRECO RETAIL"]);
@@ -7001,14 +7011,15 @@ function formatRetailProducts(rows: Array<Record<string, unknown>>, args: any): 
       r["CODIGO BARRA"] ? `${r.FONTE === "MENSAL" && ![8, 12, 13, 14].includes(String(r["CODIGO BARRA"]).length) ? "Código da fonte (comprimento não padrão)" : "EAN"} ${r["CODIGO BARRA"]}` : null,
     ].filter(Boolean);
     const brand = isRetailRankableEntity(r["MARCA"]) ? `${String(r["MARCA"]).trim()} — ` : "";
-    return `**${index + 1}. ${brand}${String(r["DESCRICAO COMPLETA"]).trim()}**\n${details.join(" · ")}`;
+    return `**${offset + index + 1}. ${brand}${String(r["DESCRICAO COMPLETA"]).trim()}**\n${details.join(" · ")}`;
   });
   const orderNote = orderBy === "value_desc" ? " (maior faturamento primeiro)"
     : orderBy === "volume_desc" ? " (maior volume primeiro)"
     : orderBy === "preco_asc" ? " (mais baratos primeiro)"
       : orderBy === "preco_desc" ? " (mais caros primeiro)" : "";
-  const capped = totalValidated > rows.length
-    ? `Exibindo ${rows.length} de ${totalValidated} registros validados; a lista não é completa.\n` : "";
+  const capped = totalValidated > offset + rows.length
+    ? `Exibindo ${offset ? `${offset + 1} a ` : ""}${offset + rows.length} de ${totalValidated} registros validados; a lista não é completa.\n`
+    : offset ? `Exibindo ${offset + 1} a ${offset + rows.length} de ${totalValidated} registros validados; fim da lista.\n` : "";
   return `${buildRetailResultTitle(args, "products")} (${rows.length})${orderNote}:\n${capped}${formatRetailScopeDetails(args)}${lines.join("\n")}`;
 }
 
@@ -9990,7 +10001,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
     // Canonical server-owned source chips are executable commands. Fuzzy typo
     // correction can change their wording and lose the exact replay contract.
     const preserveRetailSourceSuggestion = filtros.direcao === "retail"
-      && (isRetailLatestQuestion(question) || isRetailHistoryQuestion(question));
+      && (isRetailLatestQuestion(question) || isRetailHistoryQuestion(question) || isRetailRemainingQuestion(question));
     if (!preserveForeignCommercialSyntax && !preserveRetailSourceSuggestion) question = normalizeMarketQuestionTypos(question);
 
     // Saldo, histórico e idioma são independentes. Executá-los em paralelo
@@ -10368,8 +10379,14 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       const structuredFollowUp = inferRetailStructuredFollowUp(question, history);
       const marginQuestion = isRetailMarginQuestion(question);
       const latestFollowUp = isRetailLatestQuestion(question);
-      const historyFollowUp = isRetailHistoryQuestion(question) || latestFollowUp;
-      const historyCalls = historyFollowUp ? retailHistoryCalls(previousRetailPlan) : [];
+      const remainingFollowUp = isRetailRemainingQuestion(question);
+      const historyFollowUp = isRetailHistoryQuestion(question) || latestFollowUp || remainingFollowUp;
+      const historyCalls = remainingFollowUp ? retailRemainingCalls(previousRetailPlan)
+        : historyFollowUp ? retailHistoryCalls(previousRetailPlan).map(call => {
+          if (call.product_offset != null) call.limit = 15;
+          delete call.product_offset;
+          return call;
+        }) : [];
       if (historyFollowUp && !historyCalls.length) {
         const missingScope = "Não foi possível recuperar o recorte da pesquisa anterior. Informe novamente a marca, os SKUs ou os filtros que deseja consultar. Nenhum crédito foi descontado.";
         finalSessionId = await upsertSession(finalSessionId, userId, filtros);
@@ -10424,7 +10441,7 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
         retailRequiredBlocks = historyCalls.map((call, index) => `${index + 1}:${call.tool}`);
         retailPlan = createRetailPlan({
           tableName: "market_brasil_retail", mode: "retail", question, filtros,
-          execution: { analysis_type: latestFollowUp ? "latest_monthly_follow_up" : "historical_follow_up", required_blocks: retailRequiredBlocks, tool_args: retailToolArgs },
+          execution: { analysis_type: remainingFollowUp ? "remaining_skus_follow_up" : latestFollowUp ? "latest_monthly_follow_up" : "historical_follow_up", required_blocks: retailRequiredBlocks, tool_args: retailToolArgs },
         });
         for (const [index, call] of historyCalls.entries()) {
           const result = await withRetailSources(call, index + 1, args => {
@@ -10613,6 +10630,10 @@ router.post("/market-ai/chat", async (req: Request, res: Response): Promise<void
       retailToolArgs = Array.isArray((retailPlan.execution as any).tool_args)
         ? [...(retailPlan.execution as any).tool_args]
         : retailToolArgs;
+    }
+    if (retailPlan && !retailDynamicPlanInvalid && toolReturnedData && isToolDataResult(aiAnswer)
+      && retailToolArgs.length === 1 && retailToolArgs[0].tool === "search_retail_products") {
+      aiAnswer = appendRetailRemainingOffer(aiAnswer, userLang);
     }
 
     const retailTurn = createMarketAiPaidTurnArtifacts({
