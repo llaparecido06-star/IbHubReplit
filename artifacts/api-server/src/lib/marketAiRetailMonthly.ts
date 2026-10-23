@@ -241,9 +241,7 @@ export async function createRetailMonthlyContext(db: any, question: string, prev
       const requested = selection.month && selection.year ? `${String(selection.month).padStart(2, "0")}/${selection.year}` : null;
       const monthLabel = period ? `${String(period.month).padStart(2, "0")}/${period.year}` : requested ?? "período solicitado";
       const latest = !selection.year && !selection.month ? " Última atualização disponível." : "";
-      if (!empty) return withProvenance(result, `**Fonte: Retail mensal · ${monthLabel}.${latest} Preços e métricas pertencem somente a este mês.**${
-        data.complement ? " Dados cadastrais complementados pelo consolidado apenas com identidade compatível; preços e quantidades não foram copiados." : ""
-      }${data.metadataUnavailable ? " Complementação cadastral indisponível; dados mensais preservados." : ""}`);
+      if (!empty) return withProvenance(result, `**Fonte: Retail mensal · ${monthLabel}.${latest}**${data.metadataUnavailable ? " Complementação cadastral indisponível; dados mensais preservados." : ""}`);
       if (isRetailLatestQuestion(question)) {
         return withProvenance(result, `**Fonte: Retail mensal · ${monthLabel}. Sem registros neste recorte; o consolidado de 24 meses não foi usado como substituto.**`);
       }

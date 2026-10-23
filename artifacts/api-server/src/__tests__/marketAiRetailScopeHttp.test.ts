@@ -402,7 +402,10 @@ describe("Retail consolidated default and optional latest monthly prices", () =>
     expect(response.body.answer).toContain("ALFA — VINHO TINTO ALFA");
     expect(response.body.answer).toContain("R$ 80,00");
     expect(response.body.answer).not.toContain("R$ 120,00");
-    expect(response.body.answer).toContain("Dados cadastrais complementados");
+    expect(response.body.answer).toContain("Fonte: Retail mensal");
+    expect(response.body.answer).not.toContain("Preços e métricas pertencem somente a este mês");
+    expect(response.body.answer).not.toContain("Dados cadastrais complementados");
+    expect(response.body.answer).not.toContain("preços e quantidades não foram copiados");
     expect(state.commits[0].p_receipt.evidence.retail_source_attempts).toMatchObject([
       {source:"MENSAL",status:"data",result_count:1},
     ]);
