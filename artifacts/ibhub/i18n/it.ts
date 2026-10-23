@@ -2172,6 +2172,7 @@ const it = {
     type_mention: "ti ha menzionato",
     type_group_request: "ha richiesto di entrare nel tuo gruppo",
     type_poll_vote: "ha votato nel tuo sondaggio",
+    type_corporate_invitation: "invito aziendale in sospeso",
     type_story_tag: "ti ha taggato in un Momento",
     type_default: "nuova notifica",
     wine_like: "ha messo mi piace alla tua valutazione del {{wine}}",

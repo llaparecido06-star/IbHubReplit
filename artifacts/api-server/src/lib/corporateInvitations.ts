@@ -6,6 +6,8 @@ import {
 import { createSupabaseClient } from "./supabase.js";
 import { config } from "./config.js";
 import { FoundationError, readCorporateDraft } from "./corporateFoundation.js";
+import { persistCorporateInvitationNotifications } from "./corporateInvitationNotifications.js";
+import { logger } from "./logger.js";
 
 const db = createSupabaseClient(config.EXPO_PUBLIC_SUPABASE_URL, config.SUPABASE_SERVICE_ROLE_KEY,
   { auth: { persistSession: false, autoRefreshToken: false } }, "write");
@@ -79,5 +81,13 @@ export async function readMyCorporateInvitations(actorId: string) {
   check(error);
   const parsed = ListMyCorporateInvitationsResponse.safeParse(data);
   if (!parsed.success) throw new FoundationError(503);
+  try {
+    // RPC already verifies pending/current state and ownership of the confirmed Auth email.
+    // Reconcile old invitations without resending emails/pushes or changing business state.
+    await persistCorporateInvitationNotifications(actorId, parsed.data.map(invitation => invitation.id));
+  } catch {
+    // Keep acceptance available during an inbox outage; a later read retries idempotently.
+    logger.warn("Corporate invitation inbox reconciliation unavailable");
+  }
   return parsed.data;
 }

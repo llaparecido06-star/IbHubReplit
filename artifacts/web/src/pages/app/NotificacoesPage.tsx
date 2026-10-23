@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import {
   Heart, MessageCircle, CornerDownRight, UserPlus, Users,
-  AtSign, UserCheck, BarChart2, Bell as BellIcon,
+  AtSign, UserCheck, BarChart2, Building2, Bell as BellIcon,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { AppShell } from "@/components/layout/AppShell";
@@ -15,6 +15,7 @@ import {
   rejectWebConnectionRequest,
   WebNotification,
 } from "@/services/api";
+import { fetchMyCorporateInvitations } from "@/services/corporateContracts";
 
 const GOLD   = "#c9a84c";
 const NAVY   = "#0d1b2a";
@@ -45,6 +46,7 @@ const TYPE_META_ICONS: Record<string, { Icon: React.ElementType; color: string }
   group_request:  { Icon: UserCheck,       color: "#7c3aed" },
   group_approved: { Icon: UserCheck,       color: "#16a34a" },
   poll_vote:      { Icon: BarChart2,       color: "#0ea5e9" },
+  corporate_invitation: { Icon: Building2, color: GOLD },
 };
 
 function Avatar({ src, name, size = 46 }: { src?: string | null; name: string; size?: number }) {
@@ -78,6 +80,7 @@ function NotifRow({ notif, onRead, onAccept, onReject }: {
     group_request:  t("notifs_type_group_request",  { defaultValue: "solicitou entrar no seu grupo" }),
     group_approved: t("notifs_type_group_approved", { defaultValue: "aprovou sua entrada no grupo" }),
     poll_vote:      t("notifs_type_poll_vote",      { defaultValue: "votou na sua enquete" }),
+    corporate_invitation: t("notifs_type_corporate_invitation"),
   };
 
   const iconMeta = TYPE_META_ICONS[notif.type] ?? { Icon: BellIcon, color: GOLD };
@@ -87,6 +90,7 @@ function NotifRow({ notif, onRead, onAccept, onReject }: {
   const isPending  = notif.type === "connection" && notif.connection_status === "pending"  && notif.connection_id;
   const isAccepted = notif.type === "connection" && notif.connection_status === "accepted";
   const isRejected = notif.type === "connection" && notif.connection_status === "rejected";
+  const isCorp = notif.type === "corporate_invitation";
   const actorName  = notif.actor?.full_name ?? t("notifs_someone");
 
   function buildMessage(): string {
@@ -111,6 +115,7 @@ function NotifRow({ notif, onRead, onAccept, onReject }: {
 
   const handleClick = () => {
     if (!notif.read) onRead(notif.id);
+    if (notif.type === "corporate_invitation") { setLocation("/convites-corporativos"); return; }
     if (notif.post_id) {
       const commentParam = notif.comment_id ? `?commentId=${notif.comment_id}` : "";
       setLocation(`/app/posts/${notif.post_id}${commentParam}`);
@@ -132,7 +137,9 @@ function NotifRow({ notif, onRead, onAccept, onReject }: {
     >
       {/* Avatar + icon badge */}
       <div style={{ position: "relative", flexShrink: 0 }}>
-        <Avatar src={notif.actor?.avatar_url} name={actorName} size={46} />
+        {isCorp
+          ? <div style={{ width: 46, height: 46, borderRadius: "50%", background: NAVY, display: "flex", alignItems: "center", justifyContent: "center" }}><Building2 size={22} color={WHITE} /></div>
+          : <Avatar src={notif.actor?.avatar_url} name={actorName} size={46} />}
         <span style={{
           position: "absolute", bottom: -2, right: -2,
           background: iconColor, borderRadius: "50%",
@@ -146,7 +153,7 @@ function NotifRow({ notif, onRead, onAccept, onReject }: {
       {/* Content */}
       <div style={{ flex: 1 }}>
         <p style={{ margin: 0, fontSize: 15, color: NAVY, lineHeight: 1.5 }}>
-          <strong>{actorName}</strong>{" "}
+          {!isCorp && <><strong>{actorName}</strong>{" "}</>}
           {buildMessage()}
         </p>
         <p style={{ margin: "5px 0 0", fontSize: 12, color: MUTED }}>{timeAgo(notif.created_at, t)}</p>
@@ -192,6 +199,8 @@ export default function NotificacoesPage() {
 
   const load = useCallback(async () => {
     if (!user?.id) { setLoading(false); return; }
+    // Materialize new invitations server-side first; failure must not hide notifications.
+    if (!activeCompany?.id) { try { await fetchMyCorporateInvitations(); } catch { /* ignore */ } }
     const data = await fetchWebNotifications(user.id, activeCompany?.id ?? null);
     setNotifs(data);
     setLoading(false);

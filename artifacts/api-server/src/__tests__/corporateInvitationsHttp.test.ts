@@ -1,13 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import express from "express";
 import request from "supertest";
+vi.mock("../lib/corporateInvitationNotifications.js", () => ({
+  persistCorporateInvitationNotifications: (...args: unknown[]) => f.notice(...args),
+}));
 const f = vi.hoisted(() => ({
   actor: "00000000-0000-4000-8000-000000000001",
   contract: "00000000-0000-4000-8000-000000000002",
   invitation: "00000000-0000-4000-8000-000000000003",
   key: "00000000-0000-4000-8000-000000000004",
   permissions: new Set(["admin.crm_companies", "finance.read", "finance.manage"]),
-  rpc: vi.fn(), query: vi.fn(), error: null as { code: string } | null,
+  rpc: vi.fn(), query: vi.fn(), notice: vi.fn(), received: [] as any[], error: null as { code: string } | null,
   invalid: false, currentVersion: 2,
   invitations: [] as any[], replays: new Map<string, { args: string; data: any }>(),
 }));
@@ -34,7 +37,7 @@ vi.mock("../lib/supabase.js", () => ({ createSupabaseClient: () => ({
   rpc: async (name: string, args: any) => {
     f.rpc(name, args);
     if (f.error) return { data: null, error: f.error };
-    if (name === "read_my_corporate_invitations") return { data: f.invalid ? null : [], error: null };
+    if (name === "read_my_corporate_invitations") return { data: f.invalid ? null : f.received, error: null };
     if (f.invalid) return { data: { state: "active" }, error: null };
     const old = f.replays.get(args.p_request_id);
     if (old) return old.args !== JSON.stringify(args)
@@ -59,6 +62,7 @@ const post = (path: string, body: object, key = f.key) =>
   request(app).post(path).set("Authorization", "Bearer fixture").set("Idempotency-Key", key).send(body);
 beforeEach(() => {
   vi.clearAllMocks(); f.error = null; f.invalid = false; f.currentVersion = 2; f.invitations = [];
+  f.received = []; f.notice.mockReset();
   f.replays.clear(); f.permissions = new Set(["admin.crm_companies", "finance.read", "finance.manage"]);
 });
 describe("Corporate invitations real HTTP router with isolated database fixture", () => {
@@ -121,6 +125,30 @@ describe("Corporate invitations real HTTP router with isolated database fixture"
     expect(response.status).toBe(200); expect(response.body).toEqual([]);
     expect(f.rpc).toHaveBeenCalledWith("read_my_corporate_invitations", { p_user_id: f.actor });
     expect((await request(app).get("/api/corporate-invitations?user_id=forged").set("Authorization", "Bearer fixture")).status).toBe(400);
+  });
+  it("reconciles existing inbox notices only for the session owner's verified RPC results", async () => {
+    f.permissions.clear();
+    f.received = [{
+      id: f.invitation, version: 1, company_name: "Fixture company", plan_name: "Exclusive",
+      seat_number: 1, expires_at: new Date(Date.now() + 86400000).toISOString(), contract_state: "active",
+    }];
+    const response = await request(app).get("/api/corporate-invitations").set("Authorization", "Bearer fixture");
+    expect(response.status).toBe(200);
+    expect(f.notice).toHaveBeenCalledWith(f.actor, [f.invitation]);
+    expect(f.rpc.mock.calls.every(([name]) => name === "read_my_corporate_invitations")).toBe(true);
+    expect(response.body[0].id).toBe(f.invitation);
+  });
+  it("does not reconcile forged or unauthenticated recipient queries", async () => {
+    expect((await request(app).get("/api/corporate-invitations")).status).toBe(401);
+    expect((await request(app).get("/api/corporate-invitations?user_id=forged")
+      .set("Authorization", "Bearer fixture")).status).toBe(400);
+    expect(f.notice).not.toHaveBeenCalled(); expect(f.rpc).not.toHaveBeenCalled();
+  });
+  it("keeps invitations available if notification persistence fails and retries on the next read", async () => {
+    f.notice.mockRejectedValueOnce(new Error("Unavailable fixture inbox"));
+    expect((await request(app).get("/api/corporate-invitations").set("Authorization", "Bearer fixture")).status).toBe(200);
+    expect((await request(app).get("/api/corporate-invitations").set("Authorization", "Bearer fixture")).status).toBe(200);
+    expect(f.notice).toHaveBeenCalledTimes(2);
   });
   it("accepts only session actor, invite version and empty server-owned payload", async () => {
     f.permissions.clear();

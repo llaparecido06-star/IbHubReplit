@@ -2172,6 +2172,7 @@ const fr = {
     type_mention: "vous a mentionné",
     type_group_request: "a demandé à rejoindre votre groupe",
     type_poll_vote: "a voté dans votre sondage",
+    type_corporate_invitation: "invitation d'entreprise en attente",
     type_story_tag: "vous a tagué dans un Moment",
     type_default: "nouvelle notification",
     wine_like: "a aimé votre évaluation du {{wine}}",

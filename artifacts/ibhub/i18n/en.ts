@@ -2172,6 +2172,7 @@ const en = {
     type_mention: "mentioned you",
     type_group_request: "requested to join your group",
     type_poll_vote: "voted in your poll",
+    type_corporate_invitation: "pending corporate invitation",
     type_story_tag: "tagged you in a Moment",
     type_default: "new notification",
     wine_like: "liked your review of {{wine}}",

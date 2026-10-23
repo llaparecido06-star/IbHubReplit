@@ -6,6 +6,7 @@ import { getBrevoClient, BREVO_SENDER } from "./brevo.js";
 import { directDeliverPushToUser } from "./pushUtils.js";
 import { directDeliverWebPushToUser } from "./webPushUtils.js";
 import { corporateInvitationCopy, corporateInvitationHtml } from "./corporateInvitationCopy.js";
+import { persistCorporateInvitationNotifications } from "./corporateInvitationNotifications.js";
 
 export const CORPORATE_INVITATION_JOBS = {
   email: "corporateInvitationEmail", expo: "corporateInvitationExpo", web: "corporateInvitationWeb",
@@ -56,6 +57,12 @@ export function corporateInvitationHandler(channel: keyof typeof CORPORATE_INVIT
     }
     const copy = corporateInvitationCopy(language);
     try {
+      if (pushRecipient) {
+        const latest = await current(p);
+        if (!latest || latest.recipient_user_id !== pushRecipient) return;
+        // Independent of device/browser permissions. All three workers may attempt this safely.
+        await persistCorporateInvitationNotifications(pushRecipient, [i.id], language);
+      }
       if (channel === "email") {
         const brevo = getBrevoClient();
         if (!brevo) throw new Error("Email provider unavailable");

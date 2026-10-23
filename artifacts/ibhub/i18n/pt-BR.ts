@@ -2229,6 +2229,7 @@ const ptBR = {
     type_mention: "mencionou você",
     type_group_request: "solicitou entrar no seu grupo",
     type_poll_vote: "votou na sua enquete",
+    type_corporate_invitation: "convite corporativo pendente",
     type_story_tag: "marcou você em um Momento",
     type_default: "nova notificação",
     wine_like: "curtiu sua avaliação do {{wine}}",

@@ -93,3 +93,14 @@ produzir acúmulo retroativo.
 legadas. O usuário confirmou cota integral somente do ciclo atual ao retomar
 em outro ciclo, sem acumulados. Encerramento pode ser imediato ou agendado
 pelo CRM, com os mesmos controles e preservação das carteiras pessoais.
+
+**Descoberta dos convites corporativos:** o usuário aprovou avisos persistentes
+na central de notificações do app e do site e um banner na web, abaixo das
+sugestões de amizade, para convites pendentes válidos da conta conectada.
+
+**Why:** a comunicação com o beneficiário não deve depender de e-mail recebido
+ou de autorização para push, especialmente na entrada em operação com clientes.
+
+**How to apply:** o clique abre a tela de revisão e aceite, nunca aceita sozinho.
+Preserve o aviso histórico sem duplicá-lo em reenvios; o banner representa apenas
+pendências atuais e não aparece na identidade empresarial.

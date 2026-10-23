@@ -35,6 +35,7 @@ import { LikesModal } from "@/components/feed/LikesModal";
 import VideoPlayer from "@/components/feed/VideoPlayer";
 import { PostActionsBar, reactionEmoji } from "@/components/feed/PostActionsBar";
 import ImageLightbox from "@/components/ImageLightbox";
+import { CorporateInvitationBanner } from "@/components/corporate/CorporateInvitationBanner";
 
 const GOLD   = "#c9a84c";
 const NAVY   = "#0d1b2a";
@@ -1467,6 +1468,7 @@ export default function AppFeedPage() {
         {!activeCompany && (
           <div style={{ width: 300, flexShrink: 0, display: "none" }} className="feed-right-panel">
             {suggestions.length > 0 && <SuggestionsPanel suggestions={suggestions.slice(0, 4)} onConnect={handleConnect} onFollow={handleFollowSuggestion} viewingAsCompany={!!activeCompany} />}
+            <CorporateInvitationBanner userId={user?.id} />
           </div>
         )}
       </div>

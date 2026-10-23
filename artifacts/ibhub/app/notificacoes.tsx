@@ -20,6 +20,7 @@ import { useAuth, supabase } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
 import * as API from "@/services/api";
 import type { AppNotification } from "@/services/api";
+import { listMyInvitations } from "@/services/corporateInvitations";
 import { formatRelativeDate } from "@/utils/dateUtils";
 
 type UserCompany = { id: string; name: string; avatar_url: string | null };
@@ -70,10 +71,12 @@ function NotifRow({
     mention:        { icon: "at-sign",          color: "#9b59b6", label: t("notifications_screen.type_mention") },
     group_request:  { icon: "user-check",       color: "#7c3aed", label: t("notifications_screen.type_group_request") },
     poll_vote:      { icon: "bar-chart-2",      color: "#0ea5e9", label: t("notifications_screen.type_poll_vote") },
+    corporate_invitation: { icon: "briefcase", color: "#c9a84c", label: t("notifications_screen.type_corporate_invitation") },
     story_tag:      { icon: "film",             color: "#c9a84c", label: t("notifications_screen.type_story_tag") },
   };
 
   const meta = TYPE_META[notif.type] ?? { icon: "bell", color: colors.gold, label: t("notifications_screen.type_default") };
+  const isCorp = (notif.type as string) === "corporate_invitation";
   const isConnectionPending  = notif.type === "connection" && notif.connection_status === "pending"  && notif.connection_id;
   const isConnectionAccepted = notif.type === "connection" && notif.connection_status === "accepted";
   const isConnectionRejected = notif.type === "connection" && notif.connection_status === "rejected";
@@ -88,11 +91,17 @@ function NotifRow({
       onPress={onPress}
     >
       <View style={styles.avatarWrap}>
-        <Avatar
-          uri={notif.actor_company?.avatar_url ?? notif.actor?.avatar_url}
-          name={notif.actor_company?.name ?? notif.actor?.full_name ?? t("notifications_screen.user_label")}
-          size={46}
-        />
+        {isCorp ? (
+          <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: colors.navy, alignItems: "center", justifyContent: "center" }}>
+            <Feather name="briefcase" size={20} color="#fff" />
+          </View>
+        ) : (
+          <Avatar
+            uri={notif.actor_company?.avatar_url ?? notif.actor?.avatar_url}
+            name={notif.actor_company?.name ?? notif.actor?.full_name ?? t("notifications_screen.user_label")}
+            size={46}
+          />
+        )}
         <View style={[styles.typeIcon, { backgroundColor: meta.color }]}>
           <Feather name={meta.icon} size={10} color="#fff" />
         </View>
@@ -100,9 +109,11 @@ function NotifRow({
 
       <View style={styles.rowBody}>
         <Text style={[styles.rowText, { color: colors.foreground }]} numberOfLines={2}>
-          <Text style={{ fontWeight: "700" }}>
-            {notif.actor_company?.name ?? notif.actor?.full_name ?? t("notifications_screen.someone")}
-          </Text>{" "}
+          {!isCorp && (
+            <Text style={{ fontWeight: "700" }}>
+              {notif.actor_company?.name ?? notif.actor?.full_name ?? t("notifications_screen.someone")}{" "}
+            </Text>
+          )}
           {buildNotifMessage(notif, meta.label, t)}
         </Text>
         <Text style={[styles.rowTime, { color: colors.mutedForeground }]}>
@@ -202,6 +213,8 @@ export default function NotificationsScreen() {
   const load = useCallback(async () => {
     if (!user?.id) { setLoading(false); return; }
 
+    // Lets the backend materialize first-time invitation notifications; never blocks the list.
+    try { await listMyInvitations(); } catch { /* keep existing notifications */ }
     const [personal, companies] = await Promise.all([
       API.fetchNotifications(user.id),
       supabase
@@ -254,6 +267,7 @@ export default function NotificationsScreen() {
         event: "INSERT", schema: "public", table: "notifications",
         filter: `user_id=eq.${user.id}`,
       }, async () => {
+        try { await listMyInvitations(); } catch { /* ignore */ }
         const fresh = await API.fetchNotifications(user.id);
         setPersonalNotifs(fresh);
         if (userCompanies.length > 0) {
