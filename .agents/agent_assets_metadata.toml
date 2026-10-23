@@ -245,3 +245,31 @@ mtime_ms = 1792593371577
 storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:d8bcdebb-60bd-4856-affe-92aeed4161f0/4f549f57-dc27-4316-9e1f-dde1f39f2897/54eeedfc-45f3-4161-809f-72980bb70456"
 storage_version_token = "1792593389906672"
 content_type = "text/html"
+
+[[outputs]]
+id = "pmkV93MjC8wx5m1iq8kvJ"
+uri = "file://generated-artifacts/corporate-invite-demo/convite-no-feed.jpg"
+type = "image"
+title = "Exemplo: convite corporativo no feed"
+description = "Imagem ilustrativa do banner logo abaixo das sugestões de amizade. Nenhuma alteração na conta real."
+logical_id = "268da1bb-fbfe-4eda-8c34-894641bae2a0"
+content_hash = "sha256:8cf3110ab74a2ff962a2dc6a9105ba565547d77183f66d4012daf44551e31094"
+size = 73419
+mtime_ms = 1792764431256
+storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:d8bcdebb-60bd-4856-affe-92aeed4161f0/268da1bb-fbfe-4eda-8c34-894641bae2a0/1168d23e-b02e-4487-8c56-efe86803e59e"
+storage_version_token = "1792764445077672"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "TniVKdPVC2azkWxbkmt5w"
+uri = "file://generated-artifacts/corporate-invite-demo/demonstracao-convite-corporativo.html"
+type = "html"
+title = "Abrir demonstração interativa do convite"
+description = "Arquivo HTML independente. Baixe e abra no navegador para simular Ver convite → Aceitar reserva → Confirmar. Sem login, internet ou alterações reais."
+logical_id = "b0eba315-9871-4ac8-9e90-bd60724c2a34"
+content_hash = "sha256:48fa9dc9b55e6716abbead57f65955fe3604832e7d00cc518e048ae8f4cfb1e7"
+size = 232965
+mtime_ms = 1792764428976
+storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:d8bcdebb-60bd-4856-affe-92aeed4161f0/b0eba315-9871-4ac8-9e90-bd60724c2a34/fe315ac2-947b-432c-9c62-aedd5dd9bf0e"
+storage_version_token = "1792764446165399"
+content_type = "text/html"
