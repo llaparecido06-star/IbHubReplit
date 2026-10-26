@@ -63,3 +63,17 @@ prove receipt on an installed physical device.
 **How to apply:** Preserve the native guard until a dedicated native-build validation
 establishes that emitter registration is safe. Verify external delivery separately
 on a physical device; never claim end-to-end push delivery from unit tests alone.
+
+## Separate APNs configuration from foreground crash protection
+
+Validate APNs credentials in the Expo project associated with the affected push
+token, not merely the current workspace's configured project. Keep this check
+separate from the iOS void-emitter guard and from Apple subscription verification.
+
+**Why:** An Expo `InvalidCredentials` rejection can explicitly name missing APNs
+credentials for the token's originating project. A functioning Apple purchase
+integration or a valid JavaScript bundle does not establish push-delivery readiness.
+
+**How to apply:** Follow the managed iOS publishing/credential flow for the relevant
+project; do not substitute a subscription-signing key for APNs credentials. Verify
+a controlled physical-device delivery before declaring push fixed.
