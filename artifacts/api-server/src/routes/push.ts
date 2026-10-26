@@ -8,6 +8,7 @@ import { sendWebPushToUser } from "../lib/webPushUtils.js";
 import { providerTimeoutSignal } from "../lib/providerTimeouts.js";
 import { SupabaseRateLimitStore } from "../lib/distributedRateLimit.js";
 import { localizeExpoMessagesByToken } from "../lib/notificationLocalization.js";
+import { isExpoPushToken, withExpoDisplayDefaults } from "../lib/expoPushTransport.js";
 
 const router = Router();
 
@@ -42,7 +43,7 @@ async function sendExpoPushNotifications(messages: ExpoPushMessage[]): Promise<v
   messages = await localizeExpoMessagesByToken(messages);
   const chunks: ExpoPushMessage[][] = [];
   for (let i = 0; i < messages.length; i += 100) {
-    chunks.push(messages.slice(i, i + 100));
+    chunks.push(messages.slice(i, i + 100).map(withExpoDisplayDefaults));
   }
   const deadTokens: string[] = [];
   let offset = 0;
@@ -177,7 +178,7 @@ router.post("/push/send", async (req: Request, res: Response): Promise<void> => 
 
   const validTokens = (tokenRows ?? [])
     .map((r: { token: string }) => r.token)
-    .filter((t: string) => typeof t === "string" && t.startsWith("ExponentPushToken["));
+    .filter(isExpoPushToken);
 
   if (validTokens.length === 0) {
     res.status(200).json({ sent: 0, skipped: "no valid expo push tokens" });
@@ -338,7 +339,7 @@ router.post("/push/social", async (req: Request, res: Response): Promise<void> =
 
     const validTokens = (tokenRows ?? [])
       .map((r: { token: string }) => r.token)
-      .filter((t: string) => typeof t === "string" && t.startsWith("ExponentPushToken["));
+      .filter(isExpoPushToken);
 
     if (validTokens.length === 0) {
       res.json({ sent: 0, skipped: "no valid tokens for company owner" });
@@ -397,7 +398,7 @@ router.post("/push/social", async (req: Request, res: Response): Promise<void> =
 
   const validTokens = (tokenRows ?? [])
     .map((r: { token: string }) => r.token)
-    .filter((t: string) => typeof t === "string" && t.startsWith("ExponentPushToken["));
+    .filter(isExpoPushToken);
 
   if (validTokens.length === 0) {
     res.json({ sent: 0, skipped: "no valid tokens for author" });
@@ -564,7 +565,7 @@ router.post("/push/mention", async (req: Request, res: Response): Promise<void> 
 
   const validTokens = (tokenRows ?? [])
     .map((r: { token: string }) => r.token)
-    .filter((t: string) => typeof t === "string" && t.startsWith("ExponentPushToken["));
+    .filter(isExpoPushToken);
 
   if (validTokens.length === 0) {
     res.json({ sent: 0, skipped: "no valid tokens for mentioned users" });
@@ -1090,7 +1091,7 @@ router.post("/push/story-tag", async (req: Request, res: Response): Promise<void
 
   const validTokens = (tokenRows ?? [])
     .map((r: { token: string }) => r.token)
-    .filter((t: string) => typeof t === "string" && t.startsWith("ExponentPushToken["));
+    .filter(isExpoPushToken);
 
   if (validTokens.length === 0) {
     res.json({ sent: 0, skipped: "no valid tokens for tagged users" });

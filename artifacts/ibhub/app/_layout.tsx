@@ -10,7 +10,7 @@ import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/reac
 import { Stack, useLocalSearchParams, useRouter, usePathname, useSegments, type Href } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Platform, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, AppState, Platform, StyleSheet, Text, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -19,7 +19,7 @@ import { AuthProvider, useAuth, supabase } from "@/context/AuthContext";
 import { AdminAccessProvider } from "@/context/AdminAccessContext";
 import { PermissionsProvider } from "@/context/PermissionsContext";
 import { FeatureFlagsProvider, useFeatureFlags } from "@/context/FeatureFlagsContext";
-import { UnreadProvider, useUnread } from "@/context/UnreadContext";
+import { UnreadProvider } from "@/context/UnreadContext";
 import { MarketFeedBadgeProvider } from "@/context/MarketFeedBadgeContext";
 import { SidebarNav, useIsDesktop } from "@/components/ui/SidebarNav";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -28,6 +28,8 @@ import { installGlobalErrorHandler, reportCrash } from "@/lib/crashReporter";
 import { initializeRevenueCat, SubscriptionProvider, loginRevenueCat } from "@/lib/revenuecat";
 import { trackPageView } from "@/services/analytics/pageViewTracking";
 import { EventInviteModal } from "@/components/events/EventInviteModal";
+import { PushRegistration } from "@/components/PushRegistration";
+import { nativeNotificationDestination } from "@/lib/notificationNavigation";
 import { useEventInvite } from "@/lib/eventInvite/useEventInvite";
 import { CAMPAIGN_AUDIENCE_ID, canPresentEventInvite } from "@/lib/eventInvite/core";
 
@@ -53,45 +55,6 @@ if (Platform.OS !== "web") {
 // user is available. RootLayoutNav no longer consumes the cold-start link, so
 // there is a single owner and no risk of double-navigation.
 
-// ── Background unread badge syncer ──────────────────────────────────────────
-function UnreadSyncer() {
-  const { user } = useAuth();
-  const { refreshUnread } = useUnread();
-  const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
-  const timerRef   = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  useEffect(() => {
-    if (!user?.id) return;
-
-    refreshUnread(user.id);
-    timerRef.current = setInterval(() => refreshUnread(user.id), 60_000);
-
-    if (!channelRef.current) {
-      channelRef.current = supabase
-        .channel(`unread-syncer:${user.id}`)
-        .on("postgres_changes",
-          { event: "INSERT", schema: "public", table: "messages" },
-          () => { refreshUnread(user.id); },
-        )
-        .on("postgres_changes",
-          { event: "UPDATE", schema: "public", table: "conversation_participants", filter: `user_id=eq.${user.id}` },
-          () => { refreshUnread(user.id); },
-        )
-        .subscribe();
-    }
-
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-      if (channelRef.current) {
-        supabase.removeChannel(channelRef.current);
-        channelRef.current = null;
-      }
-    };
-  }, [user?.id, refreshUnread]);
-
-  return null;
-}
-
 // ── Push notification deep-link handler ──────────────────────────────────────
 function PushNotificationHandler() {
   const router = useRouter();
@@ -107,6 +70,7 @@ function PushNotificationHandler() {
   // caller wins; the second is a no-op.  A setTimeout(0) defers each push
   // past any in-flight navigation transition so the native stack is settled.
   const lastNavRef = useRef<{ deepLink: string; at: number } | null>(null);
+  const lastResponseRef = useRef<string | null>(null);
 
   const doNavigate = useCallback((deepLink: string) => {
     if (!deepLink.startsWith("/")) return;
@@ -122,13 +86,13 @@ function PushNotificationHandler() {
 
   useEffect(() => {
     if (!user?.id) return;
+    let disposed = false;
     // Reset dedup on new login so fresh sessions re-act on pending notifications
     lastNavRef.current = null;
+    lastResponseRef.current = null;
 
     // Cold-start path: app was launched by tapping a notification.
-    // Token registration (requestPermissionsAsync) is intentionally NOT done
-    // here — it is done in the feed screen after navigation has settled, so
-    // the OS permission dialog never appears mid-onboarding.
+    // Registration is handled independently by PushRegistration after auth.
     const handleLastResponse = async () => {
       try {
         // Race against a 1.5 s timeout — getLastNotificationResponseAsync() can
@@ -138,10 +102,12 @@ function PushNotificationHandler() {
           SafeNotifications.getLastNotificationResponseAsync(),
           new Promise<null>((resolve) => setTimeout(() => resolve(null), 1_500)),
         ]);
-        if (response) {
+        if (response && !disposed) {
+          const id = response.notification.request.identifier;
+          if (lastResponseRef.current === id) return;
+          lastResponseRef.current = id;
           const data = response.notification.request.content.data ?? {};
-          const deepLink = data.type === "corporate_invitation"
-            ? "/corporate-invitations" : (data as { deepLink?: string }).deepLink;
+          const deepLink = nativeNotificationDestination(data);
           if (deepLink && typeof deepLink === "string") doNavigate(deepLink);
         }
       } catch {
@@ -150,20 +116,36 @@ function PushNotificationHandler() {
     };
 
     handleLastResponse();
+    // iOS live emitters remain disabled for native crash safety. The async
+    // response API is safe and lets a background notification tap navigate.
+    let resumeTimer: ReturnType<typeof setTimeout> | undefined;
+    const resumeSub = AppState.addEventListener("change", state => {
+      if (state === "active") {
+        if (resumeTimer) clearTimeout(resumeTimer);
+        resumeTimer = setTimeout(() => void handleLastResponse(), 300);
+      }
+    });
 
     // Live path: notification tap while app is foregrounded/backgrounded
     const sub = SafeNotifications.addNotificationResponseReceivedListener((response) => {
       try {
+        const id = response.notification.request.identifier;
+        if (lastResponseRef.current === id) return;
+        lastResponseRef.current = id;
         const data = response.notification.request.content.data ?? {};
-        const deepLink = data.type === "corporate_invitation"
-          ? "/corporate-invitations" : (data as { deepLink?: string }).deepLink;
+        const deepLink = nativeNotificationDestination(data);
         if (deepLink && typeof deepLink === "string") doNavigate(deepLink);
       } catch {
         // Safety net — never let a notification handler crash the app
       }
     });
 
-    return () => sub.remove();
+    return () => {
+      disposed = true;
+      sub.remove();
+      resumeSub.remove();
+      if (resumeTimer) clearTimeout(resumeTimer);
+    };
   }, [user?.id, doNavigate]);
 
   return null;
@@ -420,7 +402,7 @@ function RootLayoutNav() {
     <>
       {!!session && !isRecovering && !mustChangePassword && (
         <>
-          <UnreadSyncer />
+          <PushRegistration />
           <PushNotificationHandler />
           <MaintenanceGuard />
         </>
@@ -469,11 +451,18 @@ function RootLayout() {
     // triggers crashes the app at startup under the New Architecture
     // (see utils/safeNotifications.ts).
     SafeNotifications.setNotificationHandler({
-      handleNotification: async () => ({
-        shouldShowAlert: true,
-        shouldPlaySound: true,
-        shouldSetBadge: false, // badge managed manually via UnreadContext
-      }),
+      handleNotification: async (notification: { request: { content: { data?: { type?: string } } } }) => {
+        // Message banners are rendered by UnreadProvider (including on iOS).
+        // Do not show a second Android banner/sound for the same message.
+        const message = ["direct_message", "group_message"].includes(notification.request.content.data?.type ?? "");
+        return {
+          shouldShowAlert: !message,
+          shouldShowBanner: !message,
+          shouldShowList: true,
+          shouldPlaySound: !message,
+          shouldSetBadge: false,
+        };
+      },
     });
   }, []);
 

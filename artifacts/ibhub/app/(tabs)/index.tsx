@@ -1,13 +1,11 @@
 import { useTranslation } from "react-i18next";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import Constants from "expo-constants";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import * as DocumentPicker from "expo-document-picker";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useRouter, useFocusEffect } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import * as SafeNotifications from "@/utils/safeNotifications";
 import {
   ActivityIndicator,
   Alert,
@@ -212,86 +210,6 @@ export default function FeedScreen() {
 
   const profileCompanyRef = useRef<string | null>(profile?.company ?? null);
   profileCompanyRef.current = profile?.company ?? null;
-
-  // ── Push-token registration ────────────────────────────────────────────────
-  // Deliberately done here (feed screen) instead of _layout.tsx so that the
-  // OS permission dialog only appears after the main feed is fully visible.
-  // A 2-second delay lets the navigation transition settle first, preventing
-  // the dialog from flashing over the onboarding stack.
-  const pushRegistered = useRef(false);
-  useEffect(() => {
-    if (!user?.id || pushRegistered.current) return;
-    pushRegistered.current = true;
-
-    // Resolve EAS projectId from two possible locations in the SDK.
-    // expo-constants exposes it differently depending on the build type
-    // (development client vs EAS production build).
-    const easExtra = (Constants.expoConfig?.extra as Record<string, unknown> | undefined)?.eas;
-    const PUSH_PROJECT_ID =
-      (easExtra as Record<string, unknown> | undefined)?.projectId as string | undefined
-      ?? (Constants as any).easConfig?.projectId as string | undefined
-      ?? undefined;
-
-    /** Single attempt: request permission, fetch token, upsert + prune stale. */
-    async function doRegister(userId: string): Promise<void> {
-      const { status } = await SafeNotifications.requestPermissionsAsync();
-      if (status !== "granted") return; // user denied — no retry needed
-
-      const tokenResult = await SafeNotifications.getExpoPushTokenAsync(
-        PUSH_PROJECT_ID ? { projectId: PUSH_PROJECT_ID } : undefined,
-      );
-      const token = tokenResult.data;
-      if (!token) {
-        console.warn("[Push] getExpoPushTokenAsync returned null — projectId:", PUSH_PROJECT_ID ?? "none (builds may fail)");
-        throw new Error("empty token");
-      }
-
-      // Upsert new token (create or refresh updated_at for existing pair)
-      const { error: upsertErr } = await supabase
-        .from("push_tokens")
-        .upsert(
-          { user_id: userId, token, updated_at: new Date().toISOString() },
-          { onConflict: "user_id,token" },
-        );
-      if (upsertErr) {
-        console.warn("[Push] upsert failed:", upsertErr.message);
-        throw upsertErr; // surface to retry loop
-      }
-
-      // Remove stale tokens for this user (different token value = old device
-      // or app reinstall). This prevents dead-token accumulation and ensures
-      // the first notification after reinstall is delivered without requiring
-      // a DeviceNotRegistered round-trip first.
-      await supabase
-        .from("push_tokens")
-        .delete()
-        .eq("user_id", userId)
-        .neq("token", token);
-    }
-
-    /** Retry with backoff: immediately → 30 s → 2 min. */
-    async function registerWithRetry(userId: string): Promise<void> {
-      const delays = [0, 30_000, 120_000];
-      for (let attempt = 0; attempt < delays.length; attempt++) {
-        if (delays[attempt] > 0) {
-          await new Promise<void>(resolve => setTimeout(resolve, delays[attempt]));
-        }
-        try {
-          await doRegister(userId);
-          return; // success — stop retrying
-        } catch (err: any) {
-          if (attempt < delays.length - 1) {
-            console.warn(`[Push] registration attempt ${attempt + 1} failed, will retry:`, err?.message ?? err);
-          } else {
-            console.error("[Push] all registration attempts exhausted:", err?.message ?? err);
-          }
-        }
-      }
-    }
-
-    const timer = setTimeout(() => void registerWithRetry(user.id), 2_000);
-    return () => clearTimeout(timer);
-  }, [user?.id]);
 
   const loadPosts = useCallback(async () => {
     feedOffsetRef.current = 0;

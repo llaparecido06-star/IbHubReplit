@@ -5,6 +5,7 @@ import { logger } from "./logger.js";
 import { providerTimeoutSignal } from "./providerTimeouts.js";
 import { enqueueArtifact, PermanentJobError, type ArtifactJob } from "./artifactQueue.js";
 import { localizePushForUser } from "./notificationLocalization.js";
+import { isExpoPushToken, withExpoDisplayDefaults } from "./expoPushTransport.js";
 
 const supabaseAdmin = createClient(process.env.EXPO_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { autoRefreshToken: false, persistSession: false } });
 export interface ExpoPushMessage { to: string; title?: string; body?: string; data?: Record<string, unknown>; sound?: "default" | null; badge?: number; }
@@ -30,7 +31,7 @@ export async function directDeliverExpoMessages(messages: ExpoPushMessage[]): Pr
   const dead = new Set<string>(), receiptIds: string[] = [];
   let errorCount = 0;
   for (let offset = 0; offset < messages.length; offset += 100) {
-    const chunk = messages.slice(offset, offset + 100);
+    const chunk = messages.slice(offset, offset + 100).map(withExpoDisplayDefaults);
     try {
       const res = await fetch("https://exp.host/--/api/v2/push/send", { method: "POST", headers: { Accept: "application/json", "Accept-encoding": "gzip, deflate", "Content-Type": "application/json" }, body: JSON.stringify(chunk), signal: providerTimeoutSignal("expoPush") });
       if (!res.ok) throw new Error(`Expo push returned HTTP ${res.status}`);
@@ -81,7 +82,7 @@ export async function directDeliverPushToUser(userId: string, title: string, bod
   const { data: rows, error } = await supabaseAdmin.from("push_tokens").select("token").eq("user_id", userId);
   if (error) throw error;
   const messages = [...new Set(((rows ?? []) as { token: string }[]).map(r => r.token))]
-    .filter(t => /^(?:ExponentPushToken|ExpoPushToken)\[/.test(t))
+    .filter(isExpoPushToken)
     .map(to => ({ to, title: localized.title, body: localized.body, data: data ?? {}, sound: "default" as const }));
   if (!messages.length) return;
   const result = await directDeliverExpoMessages(messages);
@@ -94,7 +95,7 @@ export async function directBroadcastPushToAllUsers(title: string, body: string,
   if (excludeUserId) query = query.neq("user_id", excludeUserId);
   const { data: rows, error } = await query;
   if (error) throw error;
-  const messages = ((rows ?? []) as { token: string }[]).map(r => r.token).filter(t => t.startsWith("ExponentPushToken[")).map(to => ({ to, title, body, data: data ?? {}, sound: "default" as const }));
+  const messages = ((rows ?? []) as { token: string }[]).map(r => r.token).filter(isExpoPushToken).map(to => ({ to, title, body, data: data ?? {}, sound: "default" as const }));
   for (let i = 0; i < messages.length; i += 100) {
     const result = await directDeliverExpoMessages(messages.slice(i, i + 100));
     await purgeDeadTokens(result.dead);

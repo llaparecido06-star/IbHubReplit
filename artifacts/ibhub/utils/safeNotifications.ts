@@ -91,6 +91,18 @@ export const getExpoPushTokenAsync = async (
   }
 };
 
+/** Promise-only native path; does not re-enable the unsafe iOS emitters. */
+export const ensureDefaultChannelAsync = async (): Promise<void> => {
+  if (Platform.OS !== "android") return;
+  const n = getN();
+  if (!n) throw new Error("Notifications unavailable");
+  await n.setNotificationChannelAsync("default", {
+    name: "ibhub",
+    importance: n.AndroidImportance.HIGH,
+    sound: "default",
+  });
+};
+
 export const getLastNotificationResponseAsync = async (): Promise<NotificationResponse | null> => {
   try {
     const n = getN();

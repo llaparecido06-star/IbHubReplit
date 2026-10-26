@@ -307,25 +307,6 @@ export default function ChatScreen() {
     }
   };
 
-  // ── Push token ───────────────────────────────────────────────────────────────
-
-  useEffect(() => {
-    if (!user?.id || Platform.OS === "web") return;
-    (async () => {
-      try {
-        const { status: existing } = await Notifications.getPermissionsAsync();
-        let finalStatus = existing;
-        if (existing !== "granted") {
-          const { status } = await Notifications.requestPermissionsAsync();
-          finalStatus = status;
-        }
-        if (finalStatus !== "granted") return;
-        const tokenData = await Notifications.getExpoPushTokenAsync();
-        if (tokenData.data) await API.savePushToken(user.id, tokenData.data);
-      } catch {}
-    })();
-  }, [user?.id]);
-
   // ── Send text ────────────────────────────────────────────────────────────────
 
   const sendMessage = async (

@@ -20,4 +20,5 @@ it("sends both Expo token formats once, localizing the guest invitation without 
   const messages=JSON.parse(f.fetch.mock.calls[0][1].body);
   expect(messages.map((m:any)=>m.to)).toEqual(["ExponentPushToken[old_fixture]","ExpoPushToken[new_fixture]"]);
   expect(messages.every((m:any)=>m.title==="Invitation to share an ibhub plan"&&m.data.deepLink==="/subscription")).toBe(true);
+  expect(messages.every((m:any)=>m.channelId==="default"&&m.priority==="high")).toBe(true);
 });

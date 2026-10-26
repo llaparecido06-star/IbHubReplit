@@ -48,3 +48,18 @@ EAS/TestFlight build the USER must trigger (agent cannot build). Typecheck + cle
 Metro bundle is the most that can be verified locally.
 
 Related: `ios-new-arch-conflict.md` (other iOS New-Arch native crash history).
+
+## Foreground messages without the unsafe emitter
+
+Keep in-app message alerts independent of iOS notification event emitters: use
+authenticated conversation reads, realtime plus a foreground-only polling fallback,
+and a React Native banner. Use the async last-response API on resume for push taps.
+
+**Why:** Re-enabling the disabled emitter merely to restore banners can reintroduce
+the native boot crash. Server delivery, OS permission/credentials, and foreground
+presentation are different failure domains; a passing mocked push test does not
+prove receipt on an installed physical device.
+
+**How to apply:** Preserve the native guard until a dedicated native-build validation
+establishes that emitter registration is safe. Verify external delivery separately
+on a physical device; never claim end-to-end push delivery from unit tests alone.

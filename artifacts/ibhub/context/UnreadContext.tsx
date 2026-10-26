@@ -1,135 +1,160 @@
-import React, {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useState,
-} from "react";
-import { useAuth } from "@/context/AuthContext";
-import { supabase } from "@/context/AuthContext";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { AppState, Pressable, StyleSheet, Text, View } from "react-native";
+import { usePathname, useRouter } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useTranslation } from "react-i18next";
+import { useAuth, supabase } from "@/context/AuthContext";
+import { useColors } from "@/hooks/useColors";
+import { incomingMessage, incomingNoticeText, type NoticeMessage } from "@/lib/incomingMessageNotice";
+import { loadPrefs } from "@/utils/notificationPrefs";
 
 interface UnreadContextType {
   unreadCount: number;
   setUnreadCount: (n: number) => void;
   refreshUnread: (userId: string) => Promise<void>;
 }
-
 const UnreadContext = createContext<UnreadContextType>({
-  unreadCount: 0,
-  setUnreadCount: () => {},
-  refreshUnread: async () => {},
+  unreadCount: 0, setUnreadCount: () => {}, refreshUnread: async () => {},
 });
 
 export function UnreadProvider({ children }: { children: React.ReactNode }) {
   const [unreadCount, setUnreadCount] = useState(0);
-  const { user } = useAuth();
+  const [notice, setNotice] = useState<{ conversation: string; userId: string; group: boolean } | null>(null);
+  const { user, profile } = useAuth();
+  const pathname = usePathname();
+  const router = useRouter();
+  const colors = useColors();
+  const insets = useSafeAreaInsets();
+  const { t, i18n } = useTranslation();
+  const pathRef = useRef(pathname);
+  pathRef.current = pathname;
+  const sessionRef = useRef<{
+    id: string; ownIds: string[]; since: string; seen: Set<string>;
+    busy: boolean; enabled: boolean | null; controller?: AbortController;
+  } | null>(null);
 
-  /**
-   * Badge count = number of CONVERSATIONS with at least one truly unread message.
-   *
-   * Uses the same two-condition filter as fetchConversations to avoid false
-   * positives from old messages where read_at was never set:
-   *   1. read_at IS NULL  — message hasn't been individually marked as read
-   *   2. created_at > last_read_at — message arrived after the last time the
-   *      user opened this conversation (client-side filter using last_read_at
-   *      from conversation_participants)
-   *
-   * Without condition 2, historical messages that pre-date the read_at column
-   * (or whose read_at update failed silently) would produce a permanent false
-   * positive badge that never clears.
-   */
   const refreshUnread = useCallback(async (userId: string) => {
+    const state = sessionRef.current;
+    if (!state || state.id !== userId || state.busy || AppState.currentState !== "active") return;
+    state.busy = true;
+    const controller = new AbortController();
+    state.controller = controller;
+    const timer = setTimeout(() => controller.abort(), 10_000);
     try {
-      // Fetch conversation membership + last_read_at in one query.
-      const { data: participations } = await supabase
-        .from("conversation_participants")
-        .select("conversation_id, last_read_at")
-        .eq("user_id", userId);
-
-      const convIds = (participations ?? []).map((p: any) => p.conversation_id as string);
-      if (convIds.length === 0) {
-        setUnreadCount(0);
-        return;
+      const { data: participations, error: membershipError } = await supabase
+        .from("conversation_participants").select("conversation_id, last_read_at")
+        .in("user_id", state.ownIds).abortSignal(controller.signal);
+      if (membershipError) throw membershipError;
+      const membership = new Map<string, string | null>();
+      for (const p of participations ?? []) {
+        // Legacy auth/profile aliases can have two rows. Use the latest read.
+        const previous = membership.get(p.conversation_id);
+        if (!membership.has(p.conversation_id) || (p.last_read_at && (!previous || p.last_read_at > previous))) {
+          membership.set(p.conversation_id, p.last_read_at);
+        }
       }
-
-      // Build a map: conversation_id → last_read_at (may be null for never-opened convos)
-      const lastReadMap = new Map<string, string | null>(
-        (participations ?? []).map((p: any) => [
-          p.conversation_id as string,
-          (p.last_read_at as string | null) ?? null,
-        ]),
-      );
-
-      // Fetch candidate unread messages (read_at IS NULL, not from self).
-      // We also select created_at so we can apply the last_read_at filter client-side.
-      const { data: candidateMsgs } = await supabase
-        .from("messages")
-        .select("conversation_id, created_at")
-        .in("conversation_id", convIds)
-        .neq("sender_id", userId)
-        .is("read_at", null);
-
-      // Apply the last_read_at guard client-side (mirrors fetchConversations logic).
-      // A message is truly unread only if it arrived AFTER the last time the
-      // user opened that conversation.
-      const unreadConvCount = new Set(
-        (candidateMsgs ?? [])
-          .filter((m: any) => {
-            const lastRead = lastReadMap.get(m.conversation_id as string);
-            // No last_read_at → conversation was never opened → all messages are unread
-            if (!lastRead) return true;
-            return new Date(m.created_at as string) > new Date(lastRead);
-          })
-          .map((m: any) => m.conversation_id as string),
-      ).size;
-
-      setUnreadCount(unreadConvCount);
+      if (sessionRef.current !== state) return;
+      if (!membership.size) { setUnreadCount(0); return; }
+      const { data: messages, error: messageError } = await supabase.from("messages")
+        .select("id, conversation_id, sender_id, created_at, conversations(is_group)")
+        .in("conversation_id", [...membership.keys()])
+        .is("read_at", null)
+        .is("deleted_at", null)
+        .order("created_at", { ascending: false })
+        .abortSignal(controller.signal);
+      if (messageError) throw messageError;
+      if (sessionRef.current !== state) return;
+      const unread = (messages ?? []).filter(m => !state.ownIds.includes(m.sender_id) &&
+        (!membership.get(m.conversation_id) || m.created_at > membership.get(m.conversation_id)!));
+      setUnreadCount(new Set(unread.map(m => m.conversation_id)).size);
+      const openConversation = pathRef.current.match(/\/(?:chat|group-chat|mensagens)\/([^/]+)/)?.[1];
+      const message = state.enabled === null ? undefined :
+        incomingMessage(unread as NoticeMessage[], state.ownIds, state.since, state.seen, openConversation);
+      if (message && state.enabled) {
+        const row = unread.find(m => m.id === message.id);
+        const conversation = row?.conversations as unknown as { is_group?: boolean } | null;
+        setNotice({ conversation: message.conversation_id, userId, group: !!conversation?.is_group });
+      }
     } catch {
-      // silently ignore — badge simply won't update on network error
+      // Keep the last known count on network/RLS errors; don't fake an empty inbox.
+      console.warn("[Messages] Unread refresh unavailable; will retry while active");
+    } finally {
+      clearTimeout(timer);
+      state.busy = false;
     }
   }, []);
 
-  /**
-   * Global realtime subscription — active for the entire authenticated session,
-   * regardless of which tab/screen the user is on.
-   */
   useEffect(() => {
-    if (!user?.id) return;
-
-    // Initial badge load when the user logs in / app starts.
-    refreshUnread(user.id);
-
-    const uid = Math.random().toString(36).slice(2, 8);
-    const channel = supabase
-      .channel(`global-unread-${user.id}_${uid}`)
-      .on(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "messages" },
-        (payload) => {
-          const msg = payload.new as any;
-          if (!msg?.conversation_id) return;
-          // Ignore own messages
-          if (msg.sender_id === user.id) return;
-
-          // Refresh from DB — no optimistic +1 because the badge counts
-          // unique conversations with unread messages, not total messages.
-          refreshUnread(user.id);
-        },
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
+    setUnreadCount(0);
+    setNotice(null);
+    if (!user?.id) { sessionRef.current = null; return; }
+    const state = {
+      id: user.id, ownIds: [...new Set([user.id, profile?.id].filter((id): id is string => !!id))],
+      since: new Date().toISOString(), seen: new Set<string>(), busy: false, enabled: null as boolean | null,
+      controller: undefined as AbortController | undefined,
     };
-  }, [user?.id, refreshUnread]);
+    sessionRef.current = state;
+    const refreshPrefs = () => void loadPrefs().then(prefs => {
+      if (sessionRef.current === state) {
+        state.enabled = prefs.messages;
+        void refreshUnread(state.id);
+      }
+    });
+    refreshPrefs();
+    void refreshUnread(user.id);
+    // Realtime is an accelerator, not the only delivery path. Publication/RLS or
+    // a disconnected socket must not force the user to open the messages tab.
+    const channel = supabase.channel(`global-unread:${user.id}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "messages" }, () => void refreshUnread(state.id))
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "conversation_participants" }, () => void refreshUnread(state.id))
+      .subscribe(status => {
+        if (status === "SUBSCRIBED") void refreshUnread(state.id);
+      });
+    const poll = setInterval(() => void refreshUnread(state.id), 12_000);
+    const listener = AppState.addEventListener("change", next => {
+      if (next === "active") { refreshPrefs(); void refreshUnread(state.id); }
+      else setNotice(null);
+    });
+    return () => {
+      sessionRef.current = null;
+      state.controller?.abort();
+      clearInterval(poll);
+      listener.remove();
+      void supabase.removeChannel(channel);
+    };
+  }, [user?.id, profile?.id, refreshUnread]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 7_000);
+    return () => clearTimeout(timer);
+  }, [notice]);
 
   return (
     <UnreadContext.Provider value={{ unreadCount, setUnreadCount, refreshUnread }}>
       {children}
+      {notice && notice.userId === user?.id &&
+        pathname.match(/\/(?:chat|group-chat|mensagens)\/([^/]+)/)?.[1] !== notice.conversation && (
+        <View style={[styles.banner, { top: insets.top + 8, backgroundColor: colors.card, borderColor: colors.primary }]}>
+          <Pressable accessibilityRole="button" style={styles.open} onPress={() => {
+            const { conversation: id, group } = notice;
+            setNotice(null);
+            router.push(group ? `/group-chat/${id}` : `/chat/${id}`);
+          }}>
+            <Text style={{ color: colors.text, fontWeight: "700" }}>{t("nav.chat")}</Text>
+            <Text style={{ color: colors.text }}>{incomingNoticeText[i18n.language] ?? incomingNoticeText["pt-BR"]}</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={t("common.close")} hitSlop={12} onPress={() => setNotice(null)}>
+            <Text style={{ color: colors.text, fontSize: 24 }}>×</Text>
+          </Pressable>
+        </View>
+      )}
     </UnreadContext.Provider>
   );
 }
-
-export function useUnread() {
-  return useContext(UnreadContext);
-}
+export function useUnread() { return useContext(UnreadContext); }
+const styles = StyleSheet.create({
+  banner: { position: "absolute", left: 12, right: 12, zIndex: 10000, elevation: 10,
+    borderWidth: 1, borderRadius: 12, padding: 14, flexDirection: "row", alignItems: "center" },
+  open: { flex: 1, gap: 4, paddingRight: 12 },
+});
