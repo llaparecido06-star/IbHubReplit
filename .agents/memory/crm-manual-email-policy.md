@@ -26,3 +26,18 @@ A composição continua em texto simples, mas URLs HTTP(S) coladas na mensagem d
 **Why:** o usuário confirmou que convites enviados pelo CRM precisam permitir abrir o formulário pelo link, sem depender da conversão automática feita pelo aplicativo de e-mail.
 
 **How to apply:** preserve o destino e seus parâmetros ao gerar o e-mail, mantenha o conteúdo escapado e não aceite HTML fornecido pelo autor como marcação executável.
+
+## Campanhas agendadas diretamente no Brevo
+
+A conta aceita campanhas agendadas pela API, mas não permite a opção
+adicional `tag` na criação da campanha.
+
+**Why:** essa opção provocou HTTP 405 com `method_not_allowed` e a mensagem
+“You are not allowed to avail tag option for your campaign”. Remover somente
+esse campo permitiu criar a campanha e confirmar seu estado agendado.
+
+**How to apply:** não interprete esse 405 como bloqueio geral das campanhas.
+Leia o motivo sanitizado, omita a opção não permitida e procure uma campanha
+existente com o mesmo nome e horário antes de repetir qualquer criação.
+Confirme horário, público e conteúdo persistidos no provedor, sem confundir
+agendamento com envio ou entrega.
