@@ -33,7 +33,16 @@ export function PushRegistration() {
             const deadline = setTimeout(() => controller.abort(), 10_000);
             try {
               const { error } = await supabase.from("push_tokens").upsert(
-                { user_id: userId, token, updated_at: new Date().toISOString() },
+                {
+                  user_id: userId, token, updated_at: new Date().toISOString(),
+                  expo_project_id: projectId ?? null,
+                  platform: Platform.OS,
+                  app_version: Constants.expoConfig?.version ?? null,
+                  // These values come from the binary, not an OTA manifest.
+                  native_build_version: Platform.OS === "ios"
+                    ? Constants.platform?.ios?.buildNumber ?? null
+                    : Constants.platform?.android?.versionCode?.toString() ?? null,
+                },
                 { onConflict: "user_id,token" },
               ).abortSignal(controller.signal);
               if (error) throw error;

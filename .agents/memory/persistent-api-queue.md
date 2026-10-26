@@ -20,3 +20,15 @@ O ambiente de trabalho e o servidor publicado podem consumir a mesma fila do Sup
 **Why:** um consumidor publicado sem o novo handler reivindicou tarefas de e-mail criadas pelo ambiente de trabalho e as encerrou como desconhecidas, sem chamar o provedor; o estado dos destinatários permaneceu pendente.
 
 **How to apply:** faça o claim respeitar os tipos suportados pelo consumidor, incluindo compatibilidade com versões antigas. Não recoloque tarefas desconhecidas na fila enquanto houver um consumidor incompatível. A recuperação deve selecionar apenas tarefas comprovadamente interrompidas antes do efeito externo, preservando aceitações já registradas.
+
+Envios de push com resultados parciais precisam preservar checkpoints dos tickets
+já aceitos antes de repetir os destinos rejeitados. Falha ao agendar a consulta do
+comprovante não autoriza repetir o envio aceito.
+
+**Why:** um erro de credenciais em um aparelho, ou uma falha posterior na fila,
+pode fazer o retry do job reenviar também os alertas que a Expo já aceitou.
+
+**How to apply:** use uma identidade estável por evento e destino, não registre
+tokens nem respostas livres do provedor em logs, e consulte comprovantes
+separadamente. Preserve a ressalva at-least-once: a Expo não oferece envio
+idempotente para eliminar a janela entre aceitação externa e checkpoint local.

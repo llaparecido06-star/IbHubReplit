@@ -5,6 +5,63 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type ChatMessageInputMetadata = { [key: string]: unknown };
+
+export interface ChatMessageInput {
+  /** Stable identifier for an exact request retry */
+  message_id?: string;
+  conversation_id: string;
+  sender_id: string;
+  /** @maxLength 10000 */
+  content: string;
+  /** @maxLength 40 */
+  message_type?: string;
+  /** @maxLength 2048 */
+  media_url?: string;
+  reply_to_id?: string;
+  from_company_page_id?: string;
+  metadata?: ChatMessageInputMetadata;
+}
+
+export interface ChatStoredMessage {
+  id: string;
+  conversation_id: string;
+  sender_id: string;
+  content: string;
+  message_type: string;
+  [key: string]: unknown;
+}
+
+export interface ChatMessageResult {
+  data: ChatStoredMessage;
+  replayed: boolean;
+}
+
+export interface LegacyMessagePushInput {
+  conversationId: string;
+  [key: string]: unknown;
+}
+
+export type LegacyMessagePushResultSent =
+  (typeof LegacyMessagePushResultSent)[keyof typeof LegacyMessagePushResultSent];
+
+export const LegacyMessagePushResultSent = {
+  NUMBER_0: 0,
+} as const;
+
+export type LegacyMessagePushResultSkipped =
+  (typeof LegacyMessagePushResultSkipped)[keyof typeof LegacyMessagePushResultSkipped];
+
+export const LegacyMessagePushResultSkipped = {
+  handled_by_message_persistence: "handled_by_message_persistence",
+} as const;
+
+export interface LegacyMessagePushResult {
+  sent: LegacyMessagePushResultSent;
+  delegated: true;
+  skipped: LegacyMessagePushResultSkipped;
+}
+
 export type RetailCoverageSnapshotDataset =
   (typeof RetailCoverageSnapshotDataset)[keyof typeof RetailCoverageSnapshotDataset];
 

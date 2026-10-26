@@ -6,6 +6,8 @@ import { providerTimeoutSignal } from "./providerTimeouts.js";
 import { enqueueArtifact, PermanentJobError, type ArtifactJob } from "./artifactQueue.js";
 import { localizePushForUser } from "./notificationLocalization.js";
 import { isExpoPushToken, withExpoDisplayDefaults } from "./expoPushTransport.js";
+import { pushContext, pushFailure } from "./pushDiagnostics.js";
+import { readPushCheckpoints, recordPushReceipt, savePushCheckpoints, tokenFingerprint, type PushCheckpoint } from "./pushCheckpoints.js";
 
 const supabaseAdmin = createClient(process.env.EXPO_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { autoRefreshToken: false, persistSession: false } });
 export interface ExpoPushMessage { to: string; title?: string; body?: string; data?: Record<string, unknown>; sound?: "default" | null; badge?: number; }
@@ -15,79 +17,131 @@ const pushPayload = z.object({ userId: z.string().min(1), title: z.string(), bod
 const broadcastPayload = z.object({ title: z.string(), body: z.string(), data: z.record(z.string(), z.unknown()).optional(), excludeUserId: z.string().optional() });
 const receiptPayload = z.object({ receiptIds: z.array(z.string().min(1)).min(1), context: z.string() });
 
-function describeExpoError(code: string | undefined): string {
-  switch (code) {
-    case "DeviceNotRegistered": return "Token no longer valid — device uninstalled or token rotated";
-    case "InvalidCredentials": return "APNs credentials invalid or missing";
-    case "MessageRateExceeded": return "Too many messages sent to this device";
-    case "MessageTooBig": return "Payload too large";
-    case "MismatchSenderId": return "FCM sender ID mismatch";
-    default: return code ?? "unknown error";
-  }
-}
-
-/** Provider-only delivery. Queue handlers are the only callers of this function. */
-export async function directDeliverExpoMessages(messages: ExpoPushMessage[]): Promise<{ dead: Set<string>; receiptIds: string[]; errorCount: number }> {
+/** A known accepted ticket is never resent for this delivery key. Expo has no
+ * idempotent-send API: an unknown result after a network/process failure still
+ * has at-least-once semantics, not a promise of exactly-once device delivery. */
+export async function directDeliverExpoMessages(messages: ExpoPushMessage[], deliveryKey: string = randomUUID()): Promise<{
+  dead: Set<string>; receiptIds: string[]; errorCount: number; retryableCount: number;
+}> {
   const dead = new Set<string>(), receiptIds: string[] = [];
-  let errorCount = 0;
-  for (let offset = 0; offset < messages.length; offset += 100) {
-    const chunk = messages.slice(offset, offset + 100).map(withExpoDisplayDefaults);
+  let errorCount = 0, retryableCount = 0;
+  const previous = await readPushCheckpoints(deliveryKey);
+  const saved = new Map(previous.map(row => [row.token_fingerprint, row]));
+  for (const row of previous) {
+    if (row.state === "accepted" && row.ticket_id) receiptIds.push(row.ticket_id);
+    if (row.state === "terminal" && row.error_code === "DeviceNotRegistered") {
+      for (const message of messages) if (tokenFingerprint(message.to) === row.token_fingerprint) dead.add(message.to);
+    }
+  }
+  const pending = [...new Map(messages.map(message => [message.to, message])).values()]
+    .filter(message => !saved.has(tokenFingerprint(message.to)));
+  logger.info({ stage: "expo_submission", attempted: pending.length, alreadyRecorded: saved.size }, "push: submission started");
+  for (let offset = 0; offset < pending.length; offset += 100) {
+    const chunk = pending.slice(offset, offset + 100).map(withExpoDisplayDefaults);
     try {
       const res = await fetch("https://exp.host/--/api/v2/push/send", { method: "POST", headers: { Accept: "application/json", "Accept-encoding": "gzip, deflate", "Content-Type": "application/json" }, body: JSON.stringify(chunk), signal: providerTimeoutSignal("expoPush") });
       if (!res.ok) throw new Error(`Expo push returned HTTP ${res.status}`);
       const tickets = ((await res.json()) as { data?: ExpoTicket[] }).data ?? [];
+      if (!Array.isArray(tickets) || tickets.length !== chunk.length) throw new Error("Expo ticket response incomplete");
+      const checkpoint: PushCheckpoint[] = [];
+      let accepted = 0, rejected = 0;
       tickets.forEach((ticket, idx) => {
-        const token = chunk[idx]?.to ?? "unknown", code = ticket.details?.error;
-        if (ticket.status === "ok") { if (ticket.id) receiptIds.push(ticket.id); return; }
+        const token = chunk[idx].to;
+        if (ticket.status === "ok" && ticket.id) {
+          accepted++;
+          receiptIds.push(ticket.id);
+          checkpoint.push({ token_fingerprint: tokenFingerprint(token), state: "accepted", ticket_id: ticket.id, error_code: null });
+          return;
+        }
+        rejected++;
         errorCount++;
-        if (code === "DeviceNotRegistered") dead.add(token);
-        else logger.warn({ token: token.slice(-12), errorCode: code, reason: describeExpoError(code), expoMessage: ticket.message }, "push: ticket error");
+        const failure = pushFailure(ticket.details?.error, ticket.message);
+        if (failure.errorCode === "DeviceNotRegistered" || failure.errorCode === "MessageTooBig") {
+          if (failure.errorCode === "DeviceNotRegistered") dead.add(token);
+          checkpoint.push({ token_fingerprint: tokenFingerprint(token), state: "terminal", ticket_id: null, error_code: failure.errorCode });
+        } else retryableCount++;
+        logger.warn({ stage: "expo_ticket", outcome: "rejected", count: 1, ...failure }, "push: ticket rejected");
       });
-    } catch (err) {
-      logger.error({ err }, "push: failed to send chunk to Expo API");
-      throw err;
+      await savePushCheckpoints(deliveryKey, checkpoint);
+      logger.info({ stage: "expo_ticket", accepted, rejected }, "push: ticket results (not device delivery)");
+    } catch {
+      logger.warn({ stage: "expo_submission", outcome: "unconfirmed", count: chunk.length }, "push: submission or checkpoint unavailable");
+      throw new Error("Expo submission or checkpoint unavailable");
     }
   }
-  if (errorCount > dead.size) {
-    throw new Error(`Expo rejected ${errorCount - dead.size} push notification(s) with retryable errors`);
-  }
-  return { dead, receiptIds, errorCount };
+  return { dead, receiptIds: [...new Set(receiptIds)], errorCount, retryableCount };
 }
 
 async function purgeDeadTokens(tokens: Set<string>): Promise<void> {
   if (!tokens.size) return;
   const { error } = await supabaseAdmin.from("push_tokens").delete().in("token", [...tokens]);
-  if (error) logger.warn({ err: error, count: tokens.size }, "push: failed to purge dead tokens");
+  if (error) throw new Error("Push invalid-token cleanup unavailable");
   else logger.info({ count: tokens.size }, "push: purged dead tokens");
 }
 
 /** Provider-only receipt polling, scheduled as a durable queue job. */
 export async function directPollExpoReceipts(receiptIds: string[], context: string): Promise<void> {
+  const category = pushContext(context);
   try {
     const res = await fetch("https://exp.host/--/api/v2/push/getReceipts", { method: "POST", headers: { Accept: "application/json", "Content-Type": "application/json" }, body: JSON.stringify({ ids: receiptIds }), signal: providerTimeoutSignal("expoPush") });
     if (!res.ok) throw new Error(`Expo receipts returned ${res.status}`);
     const receipts = ((await res.json()) as { data?: Record<string, ExpoReceipt> }).data ?? {};
-    let ok = 0, errors = 0; const errorsByCode: Record<string, number> = {};
-    for (const [id, receipt] of Object.entries(receipts)) {
-      if (receipt.status === "ok") { ok++; continue; }
-      errors++; const code = receipt.details?.error ?? "unknown"; errorsByCode[code] = (errorsByCode[code] ?? 0) + 1;
-      logger.warn({ receiptId: id, errorCode: code, reason: describeExpoError(code), context }, "push receipt: delivery error");
+    let ok = 0, errors = 0, pending = 0; const errorsByCode: Record<string, number> = {};
+    for (const id of new Set(receiptIds)) {
+      const receipt = receipts[id];
+      if (!receipt || !["ok", "error"].includes(receipt.status)) { pending++; continue; }
+      if (receipt.status === "ok") {
+        await recordPushReceipt(id, "ok", null);
+        ok++; continue;
+      }
+      errors++;
+      const failure = pushFailure(receipt.details?.error, receipt.message);
+      errorsByCode[failure.errorCode] = (errorsByCode[failure.errorCode] ?? 0) + 1;
+      await recordPushReceipt(id, "error", failure.errorCode);
+      logger.warn({ stage: "expo_receipt", category, count: 1, outcome: "rejected", ...failure }, "push: receipt rejected");
     }
-    logger.info({ context, checked: receiptIds.length, ok, errors, errorsByCode }, "push receipts: check complete");
-  } catch (err) { logger.error({ err, context }, "push receipts: unexpected error"); throw err; }
+    logger.info({ stage: "expo_receipt", category, checked: receiptIds.length, providerAccepted: ok, errors, pending, errorsByCode }, "push: receipt check (not display confirmation)");
+    if (pending) throw new Error("Expo receipts not ready");
+  } catch {
+    logger.warn({ stage: "expo_receipt", category, outcome: "retry_required" }, "push: receipt check incomplete");
+    throw new Error("Expo receipt check unavailable or pending");
+  }
 }
 
-export async function directDeliverPushToUser(userId: string, title: string, body: string, data?: Record<string, unknown>): Promise<void> {
+export async function directDeliverPushToUser(userId: string, title: string, body: string, data?: Record<string, unknown>, deliveryKey: string = randomUUID()): Promise<void> {
   const localized = await localizePushForUser(userId, { title, body, data });
   const { data: rows, error } = await supabaseAdmin.from("push_tokens").select("token").eq("user_id", userId);
-  if (error) throw error;
+  if (error) throw new Error("Push token lookup unavailable");
   const messages = [...new Set(((rows ?? []) as { token: string }[]).map(r => r.token))]
     .filter(isExpoPushToken)
     .map(to => ({ to, title: localized.title, body: localized.body, data: data ?? {}, sound: "default" as const }));
-  if (!messages.length) return;
-  const result = await directDeliverExpoMessages(messages);
+  if (!messages.length) {
+    logger.info({ stage: "token_lookup", outcome: "no_valid_token", count: 1 }, "push: no registered device");
+    return;
+  }
+  let result;
+  try {
+    result = await directDeliverExpoMessages(messages, deliveryKey);
+  } catch {
+    // A later chunk can fail after earlier tickets were durably accepted.
+    // Still arrange their receipt checks, without submitting them again.
+    const accepted = (await readPushCheckpoints(deliveryKey))
+      .flatMap(row => row.state === "accepted" && row.ticket_id ? [row.ticket_id] : []);
+    await enqueueUserReceipts(accepted);
+    throw new Error("Expo submission incomplete; retry required");
+  }
   await purgeDeadTokens(result.dead);
-  if (result.receiptIds.length) await enqueueArtifact({ type: "expoReceiptCheck", payload: { receiptIds: result.receiptIds, context: `sendPushToUser:${userId}` }, idempotencyKey: `expo-receipts:${result.receiptIds.join(",")}`, availableAt: new Date(Date.now() + 30_000).toISOString() });
+  await enqueueUserReceipts(result.receiptIds);
+  if (result.retryableCount) throw new Error("Expo rejected retryable push tickets");
+}
+
+async function enqueueUserReceipts(receiptIds: string[]): Promise<void> {
+  if (!receiptIds.length) return;
+  await enqueueArtifact({
+    type: "expoReceiptCheck", payload: { receiptIds, context: "user" },
+    idempotencyKey: `expo-receipts:${receiptIds.join(",")}`,
+    availableAt: new Date(Date.now() + 30_000).toISOString(), maxAttempts: 20,
+  });
 }
 
 export async function directBroadcastPushToAllUsers(title: string, body: string, data?: Record<string, unknown>, excludeUserId?: string): Promise<void> {
@@ -99,7 +153,8 @@ export async function directBroadcastPushToAllUsers(title: string, body: string,
   for (let i = 0; i < messages.length; i += 100) {
     const result = await directDeliverExpoMessages(messages.slice(i, i + 100));
     await purgeDeadTokens(result.dead);
-    if (result.receiptIds.length) await enqueueArtifact({ type: "expoReceiptCheck", payload: { receiptIds: result.receiptIds, context: "broadcastPushToAllUsers" }, idempotencyKey: `expo-receipts:broadcast:${result.receiptIds.join(",")}`, availableAt: new Date(Date.now() + 30_000).toISOString() });
+    if (result.receiptIds.length) await enqueueArtifact({ type: "expoReceiptCheck", payload: { receiptIds: result.receiptIds, context: "broadcast" }, idempotencyKey: `expo-receipts:broadcast:${result.receiptIds.join(",")}`, availableAt: new Date(Date.now() + 30_000).toISOString() });
+    if (result.retryableCount) throw new Error("Expo rejected retryable broadcast tickets");
   }
 }
 
@@ -111,11 +166,15 @@ export async function broadcastPushToAllUsers(opts: { title: string; body: strin
 }
 
 export async function handleExpoPushUser(job: ArtifactJob): Promise<void> {
-  const p = pushPayload.safeParse(job.payload); if (!p.success) throw new PermanentJobError(`Malformed expoPushUser payload: ${p.error.message}`);
-  await directDeliverPushToUser(p.data.userId, p.data.title, p.data.body, p.data.data);
+  const p = pushPayload.safeParse(job.payload); if (!p.success) throw new PermanentJobError("Malformed expoPushUser payload");
+  try {
+    await directDeliverPushToUser(p.data.userId, p.data.title, p.data.body, p.data.data, job.id);
+  } catch {
+    throw new Error("Push delivery unavailable; retry required");
+  }
 }
 export async function handleExpoPushBroadcast(job: ArtifactJob): Promise<void> {
-  const p = broadcastPayload.safeParse(job.payload); if (!p.success) throw new PermanentJobError(`Malformed expoPushBroadcast payload: ${p.error.message}`);
+  const p = broadcastPayload.safeParse(job.payload); if (!p.success) throw new PermanentJobError("Malformed expoPushBroadcast payload");
 
   // Fan out from the durable parent into deterministic per-user jobs. Pages are
   // deliberately bounded: a broadcast must never materialize all token rows or
@@ -150,6 +209,6 @@ export async function handleExpoPushBroadcast(job: ArtifactJob): Promise<void> {
   }
 }
 export async function handleExpoReceiptCheck(job: ArtifactJob): Promise<void> {
-  const p = receiptPayload.safeParse(job.payload); if (!p.success) throw new PermanentJobError(`Malformed expoReceiptCheck payload: ${p.error.message}`);
+  const p = receiptPayload.safeParse(job.payload); if (!p.success) throw new PermanentJobError("Malformed expoReceiptCheck payload");
   await directPollExpoReceipts(p.data.receiptIds, p.data.context);
 }

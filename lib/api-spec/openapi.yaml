@@ -13,6 +13,48 @@ tags:
   - name: stripe
     description: Stripe payment operations
 paths:
+  /messages/send:
+    post:
+      operationId: persistChatMessage
+      summary: Persist an authenticated message and its notification outbox atomically
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChatMessageInput" }
+      responses:
+        "200":
+          description: Message and outbox committed, or exact replay; not push delivery confirmation
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChatMessageResult" }
+        "400": { description: Invalid message }
+        "401": { description: Authentication required }
+        "403": { description: Sender or membership forbidden }
+        "409": { description: Message identifier reused with different content }
+        "503": { description: Persistence and outbox not committed or not confirmed }
+  /push/send:
+    post:
+      operationId: acknowledgeLegacyMessagePush
+      summary: Authenticated compatibility no-op; never sends a message push
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LegacyMessagePushInput" }
+      responses:
+        "200":
+          description: Delegated to message persistence, not sent
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LegacyMessagePushResult" }
+        "400": { description: Invalid input }
+        "401": { description: Authentication required }
+        "403": { description: Not a participant }
+        "429": { description: Rate limited }
+        "500": { description: Membership verification unavailable }
   /market-ai/admin/retail-coverage:
     get:
       operationId: getRetailCoverage
@@ -617,6 +659,48 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    ChatMessageInput:
+      type: object
+      required: [conversation_id, sender_id, content]
+      properties:
+        message_id: { type: string, format: uuid, description: Stable identifier for an exact request retry }
+        conversation_id: { type: string, format: uuid }
+        sender_id: { type: string, format: uuid }
+        content: { type: string, maxLength: 10000 }
+        message_type: { type: string, maxLength: 40, default: text }
+        media_url: { type: string, format: uri, maxLength: 2048 }
+        reply_to_id: { type: string, format: uuid }
+        from_company_page_id: { type: string, format: uuid }
+        metadata: { type: object, additionalProperties: true }
+    ChatMessageResult:
+      type: object
+      required: [data, replayed]
+      properties:
+        data: { $ref: "#/components/schemas/ChatStoredMessage" }
+        replayed: { type: boolean }
+    ChatStoredMessage:
+      type: object
+      required: [id, conversation_id, sender_id, content, message_type]
+      additionalProperties: true
+      properties:
+        id: { type: string, format: uuid }
+        conversation_id: { type: string, format: uuid }
+        sender_id: { type: string, format: uuid }
+        content: { type: string }
+        message_type: { type: string }
+    LegacyMessagePushInput:
+      type: object
+      required: [conversationId]
+      additionalProperties: true
+      properties:
+        conversationId: { type: string }
+    LegacyMessagePushResult:
+      type: object
+      required: [sent, delegated, skipped]
+      properties:
+        sent: { type: integer, enum: [0] }
+        delegated: { type: boolean, enum: [true] }
+        skipped: { type: string, enum: [handled_by_message_persistence] }
     RetailCoverageReport:
       type: object
       required: [generatedAt, readOnly, availablePeriods, snapshots, comparisons, contracts, notices]

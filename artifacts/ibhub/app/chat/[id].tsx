@@ -370,11 +370,8 @@ export default function ChatScreen() {
 
     setSending(false);
 
-    const senderName = activeCompany?.name ?? (user as any)?.full_name ?? t("chat_screen.someone_fallback");
-    const pushBody =
-      opts?.message_type === "post_share" ? t("chat_screen.push_post_share") :
-      opts?.message_type === "wine_card"  ? t("chat_screen.push_wine_card") : text;
-    API.dispatchPushToConversation(id, user.id, senderName, pushBody).catch(() => {});
+    // The authenticated persistence endpoint owns the transactional push outbox.
+    // Never dispatch from the client, including when persistence failed.
   };
 
   // ── Reactions ────────────────────────────────────────────────────────────────

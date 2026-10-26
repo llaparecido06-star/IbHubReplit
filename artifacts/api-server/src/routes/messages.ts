@@ -3,8 +3,6 @@ import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import { z } from "zod";
 import { resolveUserId } from "../lib/planCheck.js";
 import { validateBody } from "../middlewares/validate.js";
-import { sendPushToUser } from "../lib/pushUtils.js";
-import { sendWebPushToUser } from "../lib/webPushUtils.js";
 import { logger } from "../lib/logger.js";
 
 const router = Router();
@@ -18,6 +16,7 @@ const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 // stuff multi-MB strings into the DB through this endpoint. UUIDs are
 // validated structurally so malformed ids fail fast at the edge.
 const SendMessageSchema = z.object({
+  message_id: z.string().uuid().optional(),
   conversation_id: z.string().uuid(),
   sender_id: z.string().uuid(),
   content: z.string().max(10_000),
@@ -62,6 +61,7 @@ router.post("/messages/send", validateBody(SendMessageSchema), async (req: Reque
   if (!callerId) return;
 
   const {
+    message_id,
     conversation_id,
     sender_id,
     content,
@@ -139,6 +139,7 @@ router.post("/messages/send", validateBody(SendMessageSchema), async (req: Reque
     content,
     message_type,
   };
+  if (message_id) payload.id = message_id;
   if (media_url)   payload.media_url   = media_url;
   if (reply_to_id) payload.reply_to_id = reply_to_id;
   if (metadata)    payload.metadata    = metadata;
@@ -176,197 +177,26 @@ router.post("/messages/send", validateBody(SendMessageSchema), async (req: Reque
     payload.from_company_page_id = from_company_page_id;
   }
 
-  const { data, error } = await supabaseAdmin
-    .from("messages")
-    .insert(payload)
-    .select()
-    .single();
+  // DB-first rollout: no legacy insert fallback. Persistence and the existing
+  // expoPushUser/webPushUser outbox jobs must commit or roll back together.
+  const { data: result, error } = await supabaseAdmin.rpc("persist_chat_message_with_outbox", {
+    p_message: payload, p_actor_id: callerId,
+  });
 
   if (error) {
-    req.log.error({ supabaseError: error.message }, "[messages/send] insert error");
-    res.status(500).json({ error: error.message });
+    logger.warn({ stage: "message_persistence", outcome: "not_committed" }, "message push: transaction failed");
+    const status = error.code === "23505" ? 409 : error.code === "42501" ? 403 : 503;
+    res.status(status).json({ error: status === 409 ? "message_idempotency_conflict" : "message_not_committed" });
     return;
   }
 
-  res.json({ data });
-
-  // ── DM push fan-out (fire-and-forget) ───────────────────────────────────────
-  // Sends mobile (Expo) + web push to the other participant(s) in a DM.
-  if (!conversation.is_group) {
-    void (async () => {
-      try {
-        const [participantsRes, senderRes] = await Promise.all([
-          supabaseAdmin
-            .from("conversation_participants")
-            .select("user_id")
-            .eq("conversation_id", conversation_id)
-            .neq("user_id", sender_id),
-          supabaseAdmin
-            .from("profiles")
-            .select("full_name, username")
-            .eq("id", sender_id)
-            .maybeSingle(),
-        ]);
-
-        const recipientIds = ((participantsRes.data ?? []) as { user_id: string }[])
-          .map((p) => p.user_id)
-          .filter((uid) => uid !== callerId);
-
-        if (recipientIds.length === 0) return;
-
-        const senderName =
-          (senderRes.data as { full_name?: string; username?: string } | null)?.full_name
-          ?? (senderRes.data as { full_name?: string; username?: string } | null)?.username
-          ?? "Alguém";
-
-        const preview =
-          message_type === "text" && content ? content.slice(0, 80)
-          : message_type === "image"         ? "📷 Foto"
-          : message_type === "video"         ? "🎥 Vídeo"
-          : message_type === "audio"         ? "🎤 Áudio"
-          :                                    "Nova mensagem";
-
-        await Promise.all(
-          recipientIds.flatMap((userId) => [
-            sendPushToUser({
-              userId,
-              title: senderName,
-              body: preview,
-              data: {
-                type: "direct_message",
-                attachmentKind: message_type,
-                preserveBody: message_type === "text",
-                senderName,
-                conversationId: conversation_id,
-                deepLink: `/mensagens/${conversation_id}`,
-              },
-              idempotencyKey: `message:${conversation_id}:${data.id}:expo:${userId}`,
-            }),
-            sendWebPushToUser(userId, {
-              title: senderName,
-              body: preview,
-              url: `/app/mensagens/${conversation_id}`,
-              tag: `dm-${conversation_id}`,
-              notificationType: "direct_message",
-              localizationData: {
-                attachmentKind: message_type,
-                preserveBody: message_type === "text",
-                senderName,
-              },
-            }, `message:${conversation_id}:${data.id}:web:${userId}`),
-          ]),
-        );
-
-        logger.info(
-          { conversationId: conversation_id, recipients: recipientIds.length },
-          "dm push: fan-out complete",
-        );
-      } catch (err) {
-        logger.error({ err, conversationId: conversation_id }, "dm push: fan-out error");
-      }
-    })();
+  if (!result?.data?.id) {
+    logger.warn({ stage: "message_persistence", outcome: "invalid_result" }, "message push: invalid transaction result");
+    res.status(503).json({ error: "message_persistence_unconfirmed" });
+    return;
   }
-
-  // ── Group push fan-out (fire-and-forget, does not block the response) ──────
-  if (conversation.is_group) {
-    void (async () => {
-      try {
-        // 1. Fetch group name + all participants in parallel
-        const [groupRes, participantsRes] = await Promise.all([
-          supabaseAdmin
-            .from("conversations")
-            .select("name")
-            .eq("id", conversation_id)
-            .maybeSingle(),
-          supabaseAdmin
-            .from("conversation_participants")
-            .select("user_id")
-            .eq("conversation_id", conversation_id),
-        ]);
-
-        const groupName = (groupRes.data as { name?: string } | null)?.name ?? "Grupo";
-
-        // Exclude the sender from the recipient list
-        const allParticipantIds = ((participantsRes.data ?? []) as { user_id: string }[])
-          .map((p) => p.user_id)
-          .filter((uid) => uid !== callerId && uid !== sender_id);
-
-        if (allParticipantIds.length === 0) return;
-
-        // 2. Filter out users who have muted this group
-        const { data: mutedRows } = await supabaseAdmin
-          .from("group_mutes")
-          .select("user_id")
-          .eq("group_id", conversation_id)
-          .in("user_id", allParticipantIds);
-
-        const mutedIds = new Set(((mutedRows ?? []) as { user_id: string }[]).map((r) => r.user_id));
-        const targetIds = allParticipantIds.filter((uid) => !mutedIds.has(uid));
-
-        if (targetIds.length === 0) return;
-
-        // 3. Fetch sender display name
-        const { data: senderProfile } = await supabaseAdmin
-          .from("profiles")
-          .select("full_name, username")
-          .eq("id", sender_id)
-          .maybeSingle();
-
-        const senderName = (senderProfile as { full_name?: string; username?: string } | null)?.full_name
-          ?? (senderProfile as { full_name?: string; username?: string } | null)?.username
-          ?? "Alguém";
-
-        // 4. Build notification body with a content preview
-        const preview =
-          message_type === "text" && content ? content.slice(0, 80)
-          : message_type === "image"         ? "📷 Foto"
-          : message_type === "video"         ? "🎥 Vídeo"
-          : message_type === "audio"         ? "🎤 Áudio"
-          :                                    "Nova mensagem";
-
-        // 5. Fan out — mobile (Expo) + web push per recipient
-        await Promise.all(
-          targetIds.flatMap((userId) => [
-            sendPushToUser({
-              userId,
-              title: `${senderName} em ${groupName}`,
-              body: preview,
-              data: {
-                type: "group_message",
-                attachmentKind: message_type,
-                preserveBody: message_type === "text",
-                senderName,
-                groupName,
-                conversationId: conversation_id,
-                deepLink: `/group-chat/${conversation_id}`,
-              },
-              idempotencyKey: `message:${conversation_id}:${data.id}:expo:${userId}`,
-            }),
-            sendWebPushToUser(userId, {
-              title: `${senderName} em ${groupName}`,
-              body: preview,
-              url: `/app/grupo-chat/${conversation_id}`,
-              tag: `group-${conversation_id}`,
-              notificationType: "group_message",
-              localizationData: {
-                attachmentKind: message_type,
-                preserveBody: message_type === "text",
-                senderName,
-                groupName,
-              },
-            }, `message:${conversation_id}:${data.id}:web:${userId}`),
-          ]),
-        );
-
-        logger.info(
-          { conversationId: conversation_id, recipients: targetIds.length, muted: mutedIds.size },
-          "group push: fan-out complete",
-        );
-      } catch (err) {
-        logger.error({ err, conversationId: conversation_id }, "group push: fan-out error");
-      }
-    })();
-  }
+  logger.info({ stage: "message_persistence", outcome: "committed", replayed: result.replayed === true }, "message push: transaction complete");
+  res.json({ data: result.data, replayed: result.replayed === true });
 });
 
 /**

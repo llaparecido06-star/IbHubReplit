@@ -210,7 +210,7 @@ export async function localizePushForUser(userId: string, content: PushContent):
     .eq("id", userId)
     .maybeSingle();
   if (error) {
-    logger.warn({ err: error, userId }, "push: failed to resolve recipient language");
+    logger.warn({ stage: "recipient_language", outcome: "unavailable", count: 1 }, "push: failed to resolve recipient language");
     return content;
   }
   return localizePushContent(content, data?.lang);
@@ -226,7 +226,7 @@ export async function localizeExpoMessagesByToken<T extends { to: string; title?
     .select("token,user_id")
     .in("token", tokens);
   if (tokenError) {
-    logger.warn({ err: tokenError }, "push: failed to resolve token owners for localization");
+    logger.warn({ stage: "token_localization", outcome: "unavailable" }, "push: failed to resolve token owners for localization");
     return messages;
   }
   const userIds = [...new Set((tokenRows ?? []).map((row) => row.user_id).filter(Boolean))] as string[];
@@ -234,7 +234,7 @@ export async function localizeExpoMessagesByToken<T extends { to: string; title?
     ? await supabaseAdmin.from("profiles").select("id,lang").in("id", userIds)
     : { data: [], error: null };
   if (profilesError) {
-    logger.warn({ err: profilesError }, "push: failed to resolve recipient languages");
+    logger.warn({ stage: "recipient_language", outcome: "unavailable" }, "push: failed to resolve recipient languages");
     return messages;
   }
   const userByToken = new Map((tokenRows ?? []).map((row) => [row.token, row.user_id]));

@@ -1,4 +1,5 @@
 import { supabase } from "@/context/AuthContext";
+import { randomUUID } from "expo-crypto";
 import * as FileSystem from "expo-file-system";
 import { Platform } from "react-native";
 import { getSessionSafe, API_URL, fetchCommentProfilesForIds, fetchProfilesForIds, guardedFetch, VIDEO_UPLOAD_FETCH_TIMEOUT_MS } from "./_shared";
@@ -391,6 +392,7 @@ export async function sendMediaMessage(
     const token = sessionData?.session?.access_token ?? accessToken;
 
     const body: Record<string, any> = {
+      message_id: randomUUID(),
       conversation_id: conversationId,
       sender_id: senderId,
       content: caption,

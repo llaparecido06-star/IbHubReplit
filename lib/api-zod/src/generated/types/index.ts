@@ -6,6 +6,10 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./chatMessageInput";
+export * from "./chatMessageInputMetadata";
+export * from "./chatMessageResult";
+export * from "./chatStoredMessage";
 export * from "./checkoutSessionResponse";
 export * from "./companyPageDeletionConfirmation";
 export * from "./companyPageDeletionFailureResponse";
@@ -71,6 +75,10 @@ export * from "./errorResponse";
 export * from "./getRetailCoverageDataset";
 export * from "./getRetailCoverageParams";
 export * from "./healthStatus";
+export * from "./legacyMessagePushInput";
+export * from "./legacyMessagePushResult";
+export * from "./legacyMessagePushResultSent";
+export * from "./legacyMessagePushResultSkipped";
 export * from "./listCorporateContractSummariesParams";
 export * from "./postImageUploadRequest";
 export * from "./postImageUploadResponse";

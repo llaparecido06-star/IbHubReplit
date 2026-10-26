@@ -8,6 +8,58 @@
 import * as zod from "zod";
 
 /**
+ * @summary Persist an authenticated message and its notification outbox atomically
+ */
+export const persistChatMessageBodyContentMax = 10000;
+
+export const persistChatMessageBodyMessageTypeDefault = `text`;
+export const persistChatMessageBodyMessageTypeMax = 40;
+
+export const persistChatMessageBodyMediaUrlMax = 2048;
+
+export const PersistChatMessageBody = zod.object({
+  message_id: zod
+    .uuid()
+    .optional()
+    .describe("Stable identifier for an exact request retry"),
+  conversation_id: zod.uuid(),
+  sender_id: zod.uuid(),
+  content: zod.string().max(persistChatMessageBodyContentMax),
+  message_type: zod
+    .string()
+    .max(persistChatMessageBodyMessageTypeMax)
+    .default(persistChatMessageBodyMessageTypeDefault),
+  media_url: zod.url().max(persistChatMessageBodyMediaUrlMax).optional(),
+  reply_to_id: zod.uuid().optional(),
+  from_company_page_id: zod.uuid().optional(),
+  metadata: zod.record(zod.string(), zod.unknown()).optional(),
+});
+
+export const PersistChatMessageResponse = zod.object({
+  data: zod.looseObject({
+    id: zod.uuid(),
+    conversation_id: zod.uuid(),
+    sender_id: zod.uuid(),
+    content: zod.string(),
+    message_type: zod.string(),
+  }),
+  replayed: zod.boolean(),
+});
+
+/**
+ * @summary Authenticated compatibility no-op; never sends a message push
+ */
+export const AcknowledgeLegacyMessagePushBody = zod.looseObject({
+  conversationId: zod.string(),
+});
+
+export const AcknowledgeLegacyMessagePushResponse = zod.object({
+  sent: zod.literal(0),
+  delegated: zod.literal(true),
+  skipped: zod.enum(["handled_by_message_persistence"]),
+});
+
+/**
  * @summary Read-only Retail source coverage and packaging investigation
  */
 export const getRetailCoverageQueryDatasetDefault = `all`;

@@ -1,5 +1,10 @@
 import {afterEach,expect,it,vi} from "vitest";
 const f=vi.hoisted(()=>({fetch:vi.fn()}));
+vi.mock("../lib/artifactQueue.js",()=>({enqueueArtifact:vi.fn(async()=>({id:"fixture"})),PermanentJobError:class extends Error{}}));
+vi.mock("../lib/pushCheckpoints.js",()=>({
+  readPushCheckpoints:async()=>[],savePushCheckpoints:async()=>{},recordPushReceipt:async()=>{},
+  tokenFingerprint:(value:string)=>`fixture-hash-${value.length}-${value.includes("old")}`,
+}));
 vi.mock("../lib/config.js",()=>({config:{EXPO_PUBLIC_SUPABASE_URL:"https://fixture.supabase.co",SUPABASE_SERVICE_ROLE_KEY:"fixture"}}));
 vi.mock("../lib/supabase.js",()=>({createSupabaseClient:()=>({from:(table:string)=>{
   const q:any={select:()=>q,eq:()=>q,
@@ -14,7 +19,7 @@ import {directDeliverPushToUser} from "../lib/pushUtils.js";
 afterEach(()=>vi.unstubAllGlobals());
 it("sends both Expo token formats once, localizing the guest invitation without real push",async()=>{
   vi.stubGlobal("fetch",f.fetch);
-  f.fetch.mockResolvedValue({ok:true,json:async()=>({data:[{status:"ok"},{status:"ok"}]})});
+  f.fetch.mockResolvedValue({ok:true,json:async()=>({data:[{status:"ok",id:"fixture-receipt-1"},{status:"ok",id:"fixture-receipt-2"}]})});
   await directDeliverPushToUser("fixture_user","old","old",{type:"individual_guest_invitation",deepLink:"/subscription"});
   expect(f.fetch).toHaveBeenCalledTimes(1);
   const messages=JSON.parse(f.fetch.mock.calls[0][1].body);

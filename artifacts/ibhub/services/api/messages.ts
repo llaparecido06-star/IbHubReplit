@@ -1,4 +1,5 @@
 import { supabase } from "@/context/AuthContext";
+import { randomUUID } from "expo-crypto";
 import { getSessionSafe, API_URL, fetchCommentProfilesForIds, guardedFetch } from "./_shared";
 import type { AppConversation, AppMessage, AppMessageReaction } from "./types";
 import type { Group } from "./groups";
@@ -127,7 +128,7 @@ export async function sendMessage(
   conversationId: string,
   senderId: string,
   content: string,
-  opts?: { reply_to_id?: string; message_type?: string; metadata?: Record<string, any>; companyPageId?: string | null; accessToken?: string },
+  opts?: { message_id?: string; reply_to_id?: string; message_type?: string; metadata?: Record<string, any>; companyPageId?: string | null; accessToken?: string },
 ): Promise<AppMessage | null> {
   try {
     // Prefer the coordinated fresh session over the caller-supplied token —
@@ -136,6 +137,7 @@ export async function sendMessage(
     const token = (await getSessionSafe()).data?.session?.access_token ?? opts?.accessToken;
 
     const body: Record<string, any> = {
+      message_id: opts?.message_id ?? randomUUID(),
       conversation_id: conversationId,
       sender_id: senderId,
       content,

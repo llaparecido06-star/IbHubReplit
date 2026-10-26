@@ -22,6 +22,8 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  ChatMessageInput,
+  ChatMessageResult,
   CheckoutSessionResponse,
   CompanyPageDeletionConfirmation,
   CompanyPageDeletionFailureResponse,
@@ -53,6 +55,8 @@ import type {
   ErrorResponse,
   GetRetailCoverageParams,
   HealthStatus,
+  LegacyMessagePushInput,
+  LegacyMessagePushResult,
   ListCorporateContractSummariesParams,
   PostImageUploadRequest,
   PostImageUploadResponse,
@@ -87,6 +91,254 @@ const withQueryKey = <T extends object, K>(
     });
   }
   return result;
+};
+
+export const getPersistChatMessageUrl = () => {
+  return `/api/messages/send`;
+};
+
+/**
+ * @summary Persist an authenticated message and its notification outbox atomically
+ */
+export const persistChatMessage = async (
+  chatMessageInput: ChatMessageInput,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<ChatMessageResult> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit["headers"]>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<
+      string | readonly string[] | undefined
+    >(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<ChatMessageResult>(getPersistChatMessageUrl(), {
+    ...options,
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(chatMessageInput),
+  });
+};
+
+export const getPersistChatMessageMutationKey = () =>
+  ["persistChatMessage"] as const;
+
+export const getPersistChatMessageMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof persistChatMessage>>,
+    TError,
+    PersistChatMessageMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof persistChatMessage>>,
+  TError,
+  PersistChatMessageMutationVariables,
+  TContext
+> => {
+  const mutationKey = getPersistChatMessageMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof persistChatMessage>>,
+    PersistChatMessageMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return persistChatMessage(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PersistChatMessageMutationResult = NonNullable<
+  Awaited<ReturnType<typeof persistChatMessage>>
+>;
+export type PersistChatMessageMutationBody = BodyType<ChatMessageInput>;
+export type PersistChatMessageMutationError = ErrorType<void>;
+export type PersistChatMessageMutationVariables = {
+  data: BodyType<ChatMessageInput>;
+};
+
+/**
+ * @summary Persist an authenticated message and its notification outbox atomically
+ */
+export const usePersistChatMessage = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof persistChatMessage>>,
+      TError,
+      PersistChatMessageMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof persistChatMessage>>,
+  TError,
+  PersistChatMessageMutationVariables,
+  TContext
+> => {
+  return useMutation(
+    getPersistChatMessageMutationOptions(options),
+    queryClient,
+  );
+};
+
+export const getAcknowledgeLegacyMessagePushUrl = () => {
+  return `/api/push/send`;
+};
+
+/**
+ * @summary Authenticated compatibility no-op; never sends a message push
+ */
+export const acknowledgeLegacyMessagePush = async (
+  legacyMessagePushInput: LegacyMessagePushInput,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<LegacyMessagePushResult> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit["headers"]>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<
+      string | readonly string[] | undefined
+    >(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<LegacyMessagePushResult>(
+    getAcknowledgeLegacyMessagePushUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(legacyMessagePushInput),
+    },
+  );
+};
+
+export const getAcknowledgeLegacyMessagePushMutationKey = () =>
+  ["acknowledgeLegacyMessagePush"] as const;
+
+export const getAcknowledgeLegacyMessagePushMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof acknowledgeLegacyMessagePush>>,
+    TError,
+    AcknowledgeLegacyMessagePushMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof acknowledgeLegacyMessagePush>>,
+  TError,
+  AcknowledgeLegacyMessagePushMutationVariables,
+  TContext
+> => {
+  const mutationKey = getAcknowledgeLegacyMessagePushMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof acknowledgeLegacyMessagePush>>,
+    AcknowledgeLegacyMessagePushMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return acknowledgeLegacyMessagePush(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AcknowledgeLegacyMessagePushMutationResult = NonNullable<
+  Awaited<ReturnType<typeof acknowledgeLegacyMessagePush>>
+>;
+export type AcknowledgeLegacyMessagePushMutationBody =
+  BodyType<LegacyMessagePushInput>;
+export type AcknowledgeLegacyMessagePushMutationError = ErrorType<void>;
+export type AcknowledgeLegacyMessagePushMutationVariables = {
+  data: BodyType<LegacyMessagePushInput>;
+};
+
+/**
+ * @summary Authenticated compatibility no-op; never sends a message push
+ */
+export const useAcknowledgeLegacyMessagePush = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof acknowledgeLegacyMessagePush>>,
+      TError,
+      AcknowledgeLegacyMessagePushMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof acknowledgeLegacyMessagePush>>,
+  TError,
+  AcknowledgeLegacyMessagePushMutationVariables,
+  TContext
+> => {
+  return useMutation(
+    getAcknowledgeLegacyMessagePushMutationOptions(options),
+    queryClient,
+  );
 };
 
 export const getGetRetailCoverageUrl = (params?: GetRetailCoverageParams) => {

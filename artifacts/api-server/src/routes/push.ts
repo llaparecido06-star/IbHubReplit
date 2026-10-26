@@ -94,15 +94,8 @@ async function checkRateLimit(userId: string): Promise<boolean> {
 
 // ─── POST /push/send ─────────────────────────────────────────────────────────
 /**
- * Dispatches Expo push notifications to conversation participants.
- * Requires authentication. The caller MUST be a participant in the conversation.
- *
- * Body: { conversationId: string, title: string, body: string, data?: object }
- *
- * The server resolves recipient user IDs from `conversation_participants`
- * and looks up their push tokens via service role. Clients never directly
- * supply token lists or recipient IDs — authorization is derived from
- * the conversation relationship.
+ * Compatibility endpoint for distributed clients. Persistence owns the outbox:
+ * this endpoint must not send a second push or trust client-provided content.
  */
 router.post("/push/send", async (req: Request, res: Response): Promise<void> => {
   const callerId = await resolveUserId(req, res);
@@ -114,7 +107,7 @@ router.post("/push/send", async (req: Request, res: Response): Promise<void> => 
     return;
   }
 
-  const { conversationId, title, body, data } = req.body as {
+  const { conversationId } = req.body as {
     conversationId?: string;
     title?: string;
     body?: string;
@@ -135,7 +128,7 @@ router.post("/push/send", async (req: Request, res: Response): Promise<void> => 
     .maybeSingle();
 
   if (participantErr) {
-    logger.error({ err: participantErr, conversationId, callerId }, "DB error verifying participant");
+    logger.warn({ stage: "legacy_message_dispatch", outcome: "authorization_unavailable" }, "message push: authorization unavailable");
     res.status(500).json({ error: "Erro ao verificar participação na conversa." });
     return;
   }
@@ -144,58 +137,8 @@ router.post("/push/send", async (req: Request, res: Response): Promise<void> => 
     return;
   }
 
-  // Resolve all other participants server-side (service role — no RLS bypass risk)
-  const { data: participants, error: participantsErr } = await supabaseAdmin
-    .from("conversation_participants")
-    .select("user_id")
-    .eq("conversation_id", conversationId)
-    .neq("user_id", callerId);
-
-  if (participantsErr) {
-    logger.error({ err: participantsErr, conversationId }, "DB error fetching participants");
-    res.status(500).json({ error: "Erro ao buscar participantes da conversa." });
-    return;
-  }
-
-  if (!participants || participants.length === 0) {
-    res.status(200).json({ sent: 0, skipped: "no other participants" });
-    return;
-  }
-
-  const recipientIds = participants.map((p: { user_id: string }) => p.user_id);
-
-  // Look up push tokens for recipients
-  const { data: tokenRows, error: tokensErr } = await supabaseAdmin
-    .from("push_tokens")
-    .select("token")
-    .in("user_id", recipientIds);
-
-  if (tokensErr) {
-    logger.error({ err: tokensErr, conversationId }, "DB error fetching push tokens");
-    res.status(500).json({ error: "Erro ao buscar tokens de notificação." });
-    return;
-  }
-
-  const validTokens = (tokenRows ?? [])
-    .map((r: { token: string }) => r.token)
-    .filter(isExpoPushToken);
-
-  if (validTokens.length === 0) {
-    res.status(200).json({ sent: 0, skipped: "no valid expo push tokens" });
-    return;
-  }
-
-  const messages: ExpoPushMessage[] = validTokens.map((token) => ({
-    to: token,
-    title: title ?? "Nova mensagem",
-    body: body ?? "Você tem uma nova mensagem",
-    data: { ...data, conversationId },
-    sound: "default",
-  }));
-
-  await sendExpoPushNotifications(messages);
-  logger.info({ count: messages.length, conversationId, caller: callerId }, "Push notifications dispatched");
-  res.json({ sent: messages.length });
+  logger.info({ stage: "legacy_message_dispatch", outcome: "delegated" }, "message push: legacy request suppressed");
+  res.json({ sent: 0, delegated: true, skipped: "handled_by_message_persistence" });
 });
 
 // ─── POST /push/social ────────────────────────────────────────────────────────
