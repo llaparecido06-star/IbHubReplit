@@ -4,8 +4,10 @@
 
 Os logs consultados rejeitaram tickets com `InvalidCredentials` e ausência de
 APNs no projeto associado ao token. O projeto configurado no código não basta
-para identificar o projeto de tokens antigos. Não houve sessão Expo Launch
-disponível neste workspace para vincular aquela instalação a um build.
+para identificar o projeto de tokens antigos. O usuário confirmou que a versão
+iOS foi publicada pelo botão Publicar do Replit. Não houve sessão Expo Launch
+disponível nesta consulta para vincular aquela instalação a um build; essa ausência
+de metadados não invalida a publicação confirmada pelo usuário.
 
 Não inferir plataforma/projeto/versão pelo prefixo do token. A nova inscrição
 registra explicitamente `expo_project_id`, `platform`, `app_version` (manifesto)

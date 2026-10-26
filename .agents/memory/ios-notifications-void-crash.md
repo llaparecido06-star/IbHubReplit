@@ -77,3 +77,14 @@ integration or a valid JavaScript bundle does not establish push-delivery readin
 **How to apply:** Follow the managed iOS publishing/credential flow for the relevant
 project; do not substitute a subscription-signing key for APNs credentials. Verify
 a controlled physical-device delivery before declaring push fixed.
+
+## Confirmed iOS release workflow
+
+The distributed iOS app is published using Replit's Publish button.
+
+**Why:** The user explicitly confirmed this workflow. Missing Expo Launch session
+metadata in the current workspace is not evidence that the app was never published.
+
+**How to apply:** Use the managed publication's project/build information when
+correlating installed binaries and push credentials. Do not redirect the user to
+manual EAS publication or infer the origin from a different configured slug alone.
