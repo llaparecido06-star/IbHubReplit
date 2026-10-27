@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { createHash } from "node:crypto";
 import { enqueueArtifact, PermanentJobError, type ArtifactHandler, type ArtifactJob } from "./artifactQueue.js";
 import { getBrevoClient, BREVO_SENDER, upsertBrevoContact, upsertEventRegistrationContact } from "./brevo.js";
 import { createSupabaseClient } from "./supabase.js";
@@ -66,16 +67,43 @@ export const handleTransactionalEmail: ArtifactHandler = async (job: ArtifactJob
   const brevo = getBrevoClient();
   if (!brevo) throw new Error("Brevo client unavailable");
 
-  // Contact synchronization is intentionally inside the durable job. A provider
-  // failure is retryable, while malformed data above is permanently invalid.
+  // Event confirmation and contact synchronization have separate checkpoints.
+  // Retrying a failed list synchronization must never resend an accepted email.
   if (payload.kind === "eventRegistration") {
+    const db = admin();
+    const { data: registration, error: readError } = await db.from("event_registrations")
+      .select("confirmation_email_sent_at,brevo_synced_at")
+      .eq("id", payload.registrationId).single();
+    if (readError) throw readError;
+    if (!registration) throw new PermanentJobError("Event registration not found");
+
+    if (!registration.confirmation_email_sent_at) {
+      const result = await brevo.transactionalEmails.sendTransacEmail({
+        sender: BREVO_SENDER,
+        to: [{ email: payload.email, name: payload.name }],
+        subject: payload.subject,
+        htmlContent: payload.html,
+        // Provider deduplication also protects short retries after an uncertain
+        // response or a failed DB checkpoint; it is not an unlimited guarantee.
+        headers: { "Idempotency-Key": createHash("sha256")
+          .update(`event-confirmation:${payload.registrationId}`).digest("hex") },
+      }, { maxRetries: 0, timeoutInSeconds: 20 });
+      if (!result.messageId) throw new Error("Brevo did not acknowledge event confirmation");
+      const { error } = await db.from("event_registrations")
+        .update({ confirmation_email_sent_at: new Date().toISOString() })
+        .eq("id", payload.registrationId).is("confirmation_email_sent_at", null);
+      if (error) throw error;
+    }
+
+    if (registration.brevo_synced_at) return;
     if (!(await upsertEventRegistrationContact(payload.contact))) {
       throw new Error("Brevo event contact sync failed");
     }
-    const { error } = await admin().from("event_registrations")
+    const { error } = await db.from("event_registrations")
       .update({ brevo_synced_at: new Date().toISOString() })
       .eq("id", payload.registrationId);
     if (error) throw error;
+    return;
   } else if (payload.contact) {
     if (!(await upsertBrevoContact(payload.contact))) {
       throw new Error("Brevo contact sync failed");
@@ -95,13 +123,6 @@ export const handleTransactionalEmail: ArtifactHandler = async (job: ArtifactJob
     htmlContent: payload.html,
   });
 
-  if (payload.kind === "eventRegistration") {
-    const { error } = await admin()
-      .from("event_registrations")
-      .update({ confirmation_email_sent_at: new Date().toISOString() })
-      .eq("id", payload.registrationId);
-    if (error) throw error;
-  }
 };
 
 // Explicit alias for queue integrations that refer to handlers by operation.

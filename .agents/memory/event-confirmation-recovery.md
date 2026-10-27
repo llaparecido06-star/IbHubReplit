@@ -18,3 +18,15 @@ aceito repetiria a mensagem quando a sincronização voltar a funcionar.
 estado atual da inscrição, do job e dos eventos do provedor antes de cada
 ação. Diferencie aceitação transacional de entrega comprovada e mantenha
 o registro original da falha para auditoria.
+
+Confirmação transacional não deve depender da associação à lista de marketing.
+Registre a aceitação da confirmação antes de tentar a sincronização do contato;
+uma repetição de sincronização deve consultar esse registro e pular o envio.
+
+**Why:** falhas recorrentes de criação de contatos no Brevo bloquearam novas
+confirmações mesmo com o serviço transacional aceitando os e-mails.
+
+**How to apply:** mantenha os dois estados separados. Durante a transição, não
+reative jobs recuperados manualmente enquanto o servidor publicado ainda usar
+o fluxo antigo. Chaves de idempotência do provedor não substituem o checkpoint
+persistente e não garantem deduplicação ilimitada.
