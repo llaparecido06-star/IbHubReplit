@@ -41,3 +41,16 @@ Leia o motivo sanitizado, omita a opção não permitida e procure uma campanha
 existente com o mesmo nome e horário antes de repetir qualquer criação.
 Confirme horário, público e conteúdo persistidos no provedor, sem confundir
 agendamento com envio ou entrega.
+
+## Leitura das estatísticas de campanhas
+
+Não interprete `globalStats` zerado como ausência de envio quando
+`campaignStats` já apresenta resultados por lista.
+
+**Why:** o Brevo retornou campanhas enviadas com métricas globais zeradas,
+mas envios, entregas, aberturas e cliques preenchidos no detalhamento por lista.
+
+**How to apply:** confira status, horário efetivo e estatísticas por lista.
+Informe a origem e o horário do retrato; não some destinatários únicos entre
+listas sobrepostas e não trate contagens de falhas temporárias como pessoas
+definitivamente não entregues.
