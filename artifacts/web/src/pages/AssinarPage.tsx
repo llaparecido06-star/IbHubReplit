@@ -25,6 +25,14 @@ interface PlanCopy {
 }
 
 const PLAN_COPY: Record<string, PlanCopy> = {
+  starter: {
+    tag: "Para acompanhar o mercado",
+    tagline: "Acesso ao Mercado, sem créditos de IA de Mercado.",
+    features: [
+      { label: "Acesso ao Mercado", desc: "Consulte os conteúdos disponíveis no plano Starter", included: true },
+      { label: "Créditos de IA de Mercado", desc: "Este plano não inclui créditos para pesquisas com IA", included: false },
+    ],
+  },
   basico: {
     tag: "Para começar no setor",
     tagline: "O essencial para se conectar e acompanhar o mercado.",

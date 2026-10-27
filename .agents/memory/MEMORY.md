@@ -1,3 +1,4 @@
+- [Escopo do Starter](starter-plan-scope.md) — acesso ao Mercado, sem créditos de IA de Mercado; preservar essa distinção na comunicação comercial.
 - [Android post-login freeze](android-nav-double-replace.md) — never swap the root navigator by auth state; keep ONE permanent Stack with all routes mounted + a single redirect effect.
 - [Titularidade dos pagamentos](payment-provider-ownership.md) — revisão dos provedores também deve resolver a empresa recebedora; separar públicos não corrige a titularidade do Stripe.
 - [Group members role constraint](group-members-role-constraint.md) — production trigger uses legacy 'admin' role; constraint must include it; onConflict must use 3-column key.
