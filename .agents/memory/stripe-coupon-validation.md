@@ -1,0 +1,16 @@
+---
+name: Validação de restrições de cupons Stripe
+description: Campos expansíveis e limites de edição ao conferir ofertas no Stripe.
+---
+
+Ao verificar a elegibilidade de produtos de um cupom Stripe, solicite explicitamente a expansão de `applies_to`. A ausência desse campo numa resposta não comprova que o cupom seja irrestrito.
+
+**Why:** Uma consulta sem expansão omitiu a restrição existente aos cinco produtos mensais e levou a um diagnóstico incorreto de oferta irrestrita. A consulta expandida confirmou a configuração.
+
+**How to apply:** Valide a lista expandida contra os produtos dos preços elegíveis antes de informar divergências ou decidir aplicar um desconto. Não interprete campo omitido como permissão ampla.
+
+Prazo de resgate e produtos elegíveis não são editáveis pela atualização de cupons. Quando precisar substituí-los, preserve as condições comerciais autorizadas e mantenha somente um código promocional ativo com o nome anunciado.
+
+**Why:** A substituição exige desativar o código anterior antes de reutilizar o mesmo nome; uma falha intermediária pode deixar a oferta indisponível.
+
+**How to apply:** Prepare e valide o novo cupom antes da troca, use idempotência, tenha recuperação do código anterior e confira o estado final no provedor. Ao reutilizar restrições da resposta, envie apenas campos de criação válidos e valores não nulos.
