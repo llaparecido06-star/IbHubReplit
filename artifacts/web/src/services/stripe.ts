@@ -19,11 +19,13 @@ async function authHeaders(token: string): Promise<Record<string, string>> {
 export async function createCheckoutSession(
   token: string,
   plan: string,
+  options?: { launchOffer?: boolean },
 ): Promise<{ url: string }> {
   const res = await fetch(`${API_BASE}/stripe/create-checkout-session`, {
     method: "POST",
     headers: await authHeaders(token),
-    body: JSON.stringify({ plan }),
+    body: JSON.stringify({ plan, ...(options?.launchOffer ? { launchOffer: true } : {}) }),
+    signal: AbortSignal.timeout(45000),
   });
   const data: unknown = await res.json();
   if (!res.ok) {

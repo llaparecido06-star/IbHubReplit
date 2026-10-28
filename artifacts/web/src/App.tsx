@@ -81,6 +81,7 @@ import AdminEventRegistrations from "@/pages/admin/AdminEventRegistrations";
 import AdminCreditsMercado from "@/pages/admin/AdminCreditsMercado";
 import WineImportPage from "@/pages/admin/WineImportPage";
 import AssinarPage from "@/pages/AssinarPage";
+import LancamentoPage from "@/pages/LancamentoPage";
 import AssinarComunidadePage from "@/pages/AssinarComunidadePage";
 import AssinarSucessoPage from "@/pages/AssinarSucessoPage";
 import AssinarCanceladoPage from "@/pages/AssinarCanceladoPage";
@@ -524,6 +525,7 @@ function Router() {
       {/* Subscription & account */}
       <Route path="/assinar/sucesso" component={AssinarSucessoPage} />
       <Route path="/assinar/cancelado" component={AssinarCanceladoPage} />
+      <Route path="/lancamento" component={LancamentoPage} />
       <Route path="/assinar">
         <AssinarPage />
       </Route>

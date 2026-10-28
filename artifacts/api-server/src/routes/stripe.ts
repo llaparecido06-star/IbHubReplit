@@ -1,11 +1,13 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import Stripe from "stripe";
+import { createHash } from "node:crypto";
 import { PROVIDER_TIMEOUTS_MS } from "../lib/providerTimeouts.js";
 import { z } from "zod";
 import { applyPlanChangeToAllCredits } from "../lib/creditUtils.js";
 import { getCreditPurchaseEligibility } from "../lib/planCheck.js";
 import { getStripeCheckoutMode } from "../lib/stripeCheckoutMode.js";
+import { LaunchOfferError, prepareLaunchOffer } from "../lib/launchOffer.js";
 import { validateBody } from "../middlewares/validate.js";
 import {
   enqueueSubscriptionActivatedEmail,
@@ -437,12 +439,17 @@ router.post("/stripe/create-checkout-session", async (req: Request, res: Respons
   const userId = await getUserId(req, res);
   if (!userId) return;
 
-  const { plan, successUrl, cancelUrl } = req.body as {
+  const { plan, successUrl, cancelUrl, launchOffer } = req.body as {
     plan?: string;
     successUrl?: string;
     cancelUrl?: string;
+    launchOffer?: boolean;
   };
 
+  if (launchOffer !== undefined && typeof launchOffer !== "boolean") {
+    res.status(400).json({ error: "Oferta inválida." });
+    return;
+  }
   if (!plan) {
     res.status(400).json({ error: "Plano não informado." });
     return;
@@ -496,17 +503,30 @@ router.post("/stripe/create-checkout-session", async (req: Request, res: Respons
 
     const customerId = await getOrCreateCustomer(stripe, userId, email);
 
+    let offer: Awaited<ReturnType<typeof prepareLaunchOffer>> | undefined;
+    if (launchOffer) {
+      const { data: catalog, error: catalogError } = await supabaseAdmin.from("plans")
+        .select("price_cents, is_active, stripe_price_id").eq("id", plan).single();
+      if (catalogError || !catalog || catalog.stripe_price_id !== priceId) {
+        throw new LaunchOfferError("Não foi possível confirmar o plano da oferta.", 503);
+      }
+      offer = await prepareLaunchOffer({
+        stripe, plan, customerId, catalog,
+        subscription: await getProfileSubscriptionState(userId),
+      });
+    }
+
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
       mode: "subscription",
       line_items: [{ price: priceId, quantity: 1 }],
       success_url: resolvedSuccess,
       cancel_url:  resolvedCancel,
-      metadata: { supabase_user_id: userId, plan },
+      metadata: { supabase_user_id: userId, plan, ...offer?.metadata },
       subscription_data: {
-        metadata: { supabase_user_id: userId, plan },
+        metadata: { supabase_user_id: userId, plan, ...offer?.metadata },
       },
-      allow_promotion_codes: true,
+      ...(offer ? { discounts: offer.discounts } : { allow_promotion_codes: true }),
       locale: "pt-BR",
       billing_address_collection: "required",
       tax_id_collection: { enabled: true },
@@ -514,10 +534,18 @@ router.post("/stripe/create-checkout-session", async (req: Request, res: Respons
       customer_update: { address: "auto", name: "auto" },
       // Omit payment_method_types to let Stripe show all enabled methods
       // including card, Pix, and boleto (configured per-product in Stripe Dashboard)
-    });
+    }, offer ? {
+      idempotencyKey: createHash("sha256")
+        .update(`launch_2026:${userId}:${plan}:${priceId}:${Math.floor(Date.now() / 1_800_000)}`)
+        .digest("hex"),
+    } : undefined);
 
     res.json({ url: session.url });
   } catch (err: unknown) {
+    if (err instanceof LaunchOfferError) {
+      res.status(err.status).json({ error: err.message });
+      return;
+    }
     const message = err instanceof Error ? err.message : "Erro ao criar sessão de checkout";
     res.status(500).json({ error: message });
   }
