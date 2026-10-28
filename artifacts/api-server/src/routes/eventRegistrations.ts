@@ -12,6 +12,7 @@ const supabase = createClient(config.EXPO_PUBLIC_SUPABASE_URL, config.SUPABASE_S
 });
 
 const EVENT_SLUG = "ibhub-lancamento-outubro-2026";
+const WEBINAR_URL = "https://us06web.zoom.us/j/86123624156";
 
 const registrationSchema = z.object({
   name: z.string().min(2).max(200).transform((s) => s.trim()),
@@ -86,7 +87,7 @@ router.post("/event-registrations", async (req, res) => {
         registrationId: "",
         email,
         name,
-        subject: "Inscrição confirmada — Lançamento oficial do IBHub",
+        subject: "Inscrição confirmada, seu link de acesso ao webinar do IBHub",
         html: buildConfirmationEmail(name),
         contact: { email, fullName: name },
       },
@@ -123,7 +124,7 @@ export function buildConfirmationEmail(rawName: string): string {
   // aggressively and may continue serving an older asset at the same URL.
   const heroUrl = `${eventUrl}/confirmation-email-hero-v2.png`;
   const ibhubLogoUrl = `${eventUrl}/ibhub-logo-white-transparent.png`;
-  const calendarUrl = "https://calendar.google.com/calendar/render?action=TEMPLATE&text=Lan%C3%A7amento%20oficial%20do%20IBHub&dates=20261028%2F20261029&details=O%20futuro%20do%20mercado%20de%20vinhos.%20Evento%20online%20e%20gratuito.&location=Online";
+  const calendarUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=Lan%C3%A7amento%20oficial%20do%20IBHub&dates=20261028%2F20261029&details=O%20futuro%20do%20mercado%20de%20vinhos.%20Evento%20online%20e%20gratuito.%20Acesse%3A%20${encodeURIComponent(WEBINAR_URL)}&location=${encodeURIComponent(WEBINAR_URL)}`;
   return `
 <!DOCTYPE html>
 <html lang="pt-BR">
@@ -133,7 +134,7 @@ export function buildConfirmationEmail(rawName: string): string {
   <title>Inscrição confirmada — IBHub</title>
 </head>
 <body style="margin:0;padding:0;background:#080a0b;font-family:Arial,'Helvetica Neue',sans-serif;color:#ffffff;">
-  <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">Sua inscrição para o lançamento oficial do IBHub foi confirmada.</div>
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">Inscrição confirmada! Seu link do Zoom para participar do webinar está neste e-mail.</div>
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;background:#080a0b;">
     <tr>
       <td align="center" style="padding:14px 12px 36px;">
@@ -183,6 +184,13 @@ export function buildConfirmationEmail(rawName: string): string {
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin:16px 0 18px;">
                 <tr>
                   <td align="center">
+                    <a href="${WEBINAR_URL}" target="_blank" rel="noopener noreferrer" style="display:block;border-radius:9px;background:#D1A859;color:#111111;font-size:16px;font-weight:800;line-height:20px;padding:17px 18px;text-align:center;text-decoration:none;">
+                      ACESSAR O WEBINAR NO ZOOM
+                    </a>
+                  </td>
+                </tr>
+                <tr>
+                  <td align="center" style="padding-top:12px;">
                     <a href="${calendarUrl}" target="_blank" style="display:block;border-radius:9px;background:#D1A859;color:#111111;font-size:16px;font-weight:800;line-height:20px;padding:17px 18px;text-align:center;text-decoration:none;">
                       ＋&nbsp;&nbsp; ADICIONAR À MINHA AGENDA &nbsp;›
                     </a>
@@ -191,8 +199,9 @@ export function buildConfirmationEmail(rawName: string): string {
               </table>
 
               <p style="margin:0;color:#b8b8b8;font-size:13px;line-height:20px;">
-                Os detalhes de acesso ao evento serão enviados para este e-mail.<br>
-                Fique atento à sua caixa de entrada e, se necessário, verifique também a pasta de spam.
+                Seu acesso ao webinar já está disponível no botão acima.<br>
+                Se preferir, copie e cole este link no navegador:<br>
+                <a href="${WEBINAR_URL}" style="color:#D1A859;text-decoration:underline;word-break:break-all;">${WEBINAR_URL}</a>
               </p>
 
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin:24px 0 0;border-top:1px solid #2c2d2f;">
