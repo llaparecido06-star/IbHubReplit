@@ -3,6 +3,17 @@ name: Validação de restrições de cupons Stripe
 description: Campos expansíveis e limites de edição ao conferir ofertas no Stripe.
 ---
 
+Não copie cegamente `first_time_transaction` ao criar códigos derivados da oferta.
+A condição comercial é nova assinatura, não cliente que nunca comprou.
+
+**Why:** a promoção geral tinha essa restrição, mas a aplicação usa o cupom
+diretamente após validar assinaturas. Copiar a flag para códigos efetivamente
+aplicados como promotion code restringiria o público sem autorização.
+
+**How to apply:** valide o cupom e os produtos, preserve a promoção geral e
+confirme que os novos códigos respeitam as regras comerciais em vez de
+herdarem limitações acidentais do código de referência.
+
 Ao verificar a elegibilidade de produtos de um cupom Stripe, solicite explicitamente a expansão de `applies_to`. A ausência desse campo numa resposta não comprova que o cupom seja irrestrito.
 
 **Why:** Uma consulta sem expansão omitiu a restrição existente aos cinco produtos mensais e levou a um diagnóstico incorreto de oferta irrestrita. A consulta expandida confirmou a configuração.

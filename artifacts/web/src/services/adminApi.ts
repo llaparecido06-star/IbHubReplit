@@ -1513,6 +1513,11 @@ export interface EventReferral {
   /** Percentage points, e.g. 14.7 means 14.7%, not a 0–1 ratio. */
   conversionRate: number;
   url: string;
+  salesUrl?: string;
+  sales?: {
+    closings: number; monthly: number; annual: number; renewals: number;
+    initialPaidCents: number; renewalPaidCents: number; refundedCents: number; netCents: number;
+  };
 }
 
 export interface EventReferralsResponse {

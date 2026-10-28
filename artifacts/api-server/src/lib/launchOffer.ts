@@ -21,8 +21,9 @@ export async function prepareLaunchOffer(input: {
   customerId: string;
   subscription: { subscriptionId: string | null; status: string | null };
   now?: number;
+  promotionCode?: string;
 }): Promise<{
-  discounts: { coupon: string }[];
+  discounts: ({ coupon: string } | { promotion_code: string })[];
   metadata: Record<string, string>;
 }> {
   const { stripe, plan, catalog, customerId, subscription, now = Date.now() } = input;
@@ -42,10 +43,11 @@ export async function prepareLaunchOffer(input: {
     || price.recurring?.interval !== "month" || price.recurring.interval_count !== 1) {
     throw new LaunchOfferError("Não foi possível confirmar o preço mensal deste plano. Nenhum pagamento foi iniciado.", 503);
   }
+  const code = input.promotionCode ?? LAUNCH_OFFER_CODE;
   const promotions = await stripe.promotionCodes.list({
-    code: LAUNCH_OFFER_CODE, active: true, limit: 10, expand: ["data.promotion.coupon"],
+    code, active: true, limit: 10, expand: ["data.promotion.coupon"],
   });
-  const promotion = promotions.data.find(p => p.code.toUpperCase() === LAUNCH_OFFER_CODE
+  const promotion = promotions.data.find(p => p.code.toUpperCase() === code
     && p.active && (!p.expires_at || p.expires_at * 1000 > now));
   const expanded = promotion?.promotion?.coupon;
   // Expanding promotion.coupon does not expand the coupon's applies_to field.
@@ -62,7 +64,7 @@ export async function prepareLaunchOffer(input: {
     throw new LaunchOfferError("O desconto de lançamento está indisponível. Nenhum pagamento foi iniciado.", 503);
   }
   return {
-    discounts: [{ coupon: coupon.id }],
-    metadata: { campaign: "launch_2026", launch_offer: LAUNCH_OFFER_CODE },
+    discounts: input.promotionCode ? [{ promotion_code: promotion.id }] : [{ coupon: coupon.id }],
+    metadata: { campaign: "launch_2026", launch_offer: code },
   };
 }

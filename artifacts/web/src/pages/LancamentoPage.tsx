@@ -101,6 +101,9 @@ export default function LancamentoPage() {
   const [now, setNow] = useState(() => Date.now());
   const [pending, setPending] = useState<string | null>(null);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [referralCoupon, setReferralCoupon] = useState(() => {
+    try { return sessionStorage.getItem("ibhub_launch_rep_coupon") ?? ""; } catch { return ""; }
+  });
   const [selected, setSelected] = useState<string | null>(() => new URLSearchParams(window.location.search).get("plano"));
   const [role, setRole] = useState(ROLES[0].id);
   const [showSticky, setShowSticky] = useState(false);
@@ -139,8 +142,17 @@ export default function LancamentoPage() {
     if (busy.current || expired) return;
     setCheckoutError(null);
     if (!session) {
+      try {
+        // Keep source through sign-in without letting a plan URL trigger a charge.
+        const ref = new URLSearchParams(window.location.search).get("ref");
+        if (ref && /^[a-z0-9][a-z0-9-]{2,63}$/i.test(ref)) {
+          localStorage.setItem("ibhub_launch_referral", JSON.stringify({ code: ref.toLowerCase(), at: Date.now() }));
+        }
+        sessionStorage.setItem("ibhub_launch_rep_coupon", referralCoupon.trim().toUpperCase());
+      } catch { /* The current URL is also retained below. */ }
       saveLaunchCheckoutIntent(sessionStorage, plan.id);
-      sessionStorage.setItem("redirect_after_login", `/lancamento?plano=${encodeURIComponent(plan.id)}`);
+      const referral = new URLSearchParams(window.location.search).get("ref");
+      sessionStorage.setItem("redirect_after_login", `/lancamento?plano=${encodeURIComponent(plan.id)}${referral ? `&ref=${encodeURIComponent(referral)}` : ""}`);
       setLocation("/login");
       return;
     }
@@ -152,14 +164,16 @@ export default function LancamentoPage() {
     setPending(plan.id);
     setSelected(plan.id);
     try {
-      const { url } = await createCheckoutSession(session.access_token, plan.id, { launchOffer: true });
+      const { url } = await createCheckoutSession(session.access_token, plan.id, {
+        launchOffer: true, referralCoupon: referralCoupon.trim().toUpperCase() || undefined,
+      });
       window.location.href = url;
     } catch (e) {
       setCheckoutError(e instanceof Error ? e.message : "Não foi possível iniciar o checkout promocional. Nenhuma cobrança foi feita.");
       busy.current = false;
       setPending(null);
     }
-  }, [expired, session, subscribed, setLocation]);
+  }, [expired, session, subscribed, setLocation, referralCoupon]);
 
   useEffect(() => {
     if (!session || authLoading || !profileChecked || loading || error || busy.current
@@ -348,6 +362,20 @@ export default function LancamentoPage() {
           {expired && <div className="lc-notice" role="status" data-testid="status-offer-expired">A oferta de lançamento foi encerrada. Os planos continuam disponíveis com preço normal em <button className="lc-inline" onClick={() => setLocation("/assinar")}>Assinar</button>.</div>}
           {subscribed && !expired && <div className="lc-notice" role="status" data-testid="status-subscriber">Você já tem uma assinatura ativa. A oferta é para novas assinaturas; para mudar de plano, use a página <button className="lc-inline" onClick={() => setLocation("/assinar")}>Assinar</button>.</div>}
           {selected && !session && <div className="lc-notice" role="status">Entre na sua conta para continuar com o plano selecionado.</div>}
+          {!expired && <div className="lc-notice">
+            <label htmlFor="launch-representative-code">Código do representante (opcional)</label>
+            <input id="launch-representative-code" data-testid="input-representative-code"
+              placeholder="Ex.: JEAN50" value={referralCoupon} maxLength={64}
+              disabled={!!pending} autoComplete="off"
+              onChange={event => {
+                const value = event.target.value.toUpperCase();
+                setReferralCoupon(value);
+                try { sessionStorage.setItem("ibhub_launch_rep_coupon", value); } catch { /* Optional storage. */ }
+              }}
+              style={{ display: "block", marginTop: 8, padding: "12px 14px", borderRadius: 8, border: "1px solid #D1A859", background: "#0d1b2a", color: "white", width: "100%", maxWidth: 320 }}
+            />
+            <small>Se você entrou pelo link do representante, a identificação é automática. O código não acumula descontos.</small>
+          </div>}
           {checkoutError && <div className="lc-err" role="alert" style={{ marginTop: 20 }} data-testid="text-checkout-error">{checkoutError}</div>}
 
           {loading ? (

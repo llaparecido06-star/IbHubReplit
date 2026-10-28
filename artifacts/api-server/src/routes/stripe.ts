@@ -14,7 +14,8 @@ import {
   verifyNewStripeIdentity,
 } from "../lib/stripeAccounts.js";
 import { claimStripeEvent, createReservedStripeCheckout, finishStripeEvent } from "../lib/stripeCheckoutReservation.js";
-import { LaunchOfferError, prepareLaunchOffer } from "../lib/launchOffer.js";
+import { LaunchOfferError, prepareLaunchOffer, LAUNCH_OFFER_END } from "../lib/launchOffer.js";
+import { parseLaunchReferral, resolveLaunchAttribution, recordLaunchInvoice, recordLaunchRefund } from "../lib/launchAttribution.js";
 import { validateBody } from "../middlewares/validate.js";
 import {
   enqueueSubscriptionActivatedEmail,
@@ -524,11 +525,13 @@ router.post("/stripe/create-checkout-session", async (req: Request, res: Respons
   const userId = await getUserId(req, res);
   if (!userId) return;
 
-  const { plan, successUrl, cancelUrl, launchOffer } = req.body as {
+  const { plan, successUrl, cancelUrl, launchOffer, referralCode, referralCoupon } = req.body as {
     plan?: string;
     successUrl?: string;
     cancelUrl?: string;
     launchOffer?: boolean;
+    referralCode?: unknown;
+    referralCoupon?: unknown;
   };
 
   if (launchOffer !== undefined && typeof launchOffer !== "boolean") {
@@ -587,6 +590,8 @@ router.post("/stripe/create-checkout-session", async (req: Request, res: Respons
   const resolvedCancel  = (cancelUrl  && isAllowedReturnUrl(cancelUrl))  ? cancelUrl  : defaultCancel;
 
   try {
+    parseLaunchReferral(referralCode);
+    parseLaunchReferral(referralCoupon, true);
     const stripe = stripeClient(account);
     if (account === "new") {
       await verifyNewStripeIdentity(stripe);
@@ -602,10 +607,13 @@ router.post("/stripe/create-checkout-session", async (req: Request, res: Respons
     const { data: authData } = await supabaseAdmin.auth.admin.getUserById(userId);
     const email = authData?.user?.email ?? null;
 
+    const attribution = account === "new"
+      ? await resolveLaunchAttribution(supabaseAdmin, { email, referralCode, referralCoupon })
+      : { metadata: {}, promotionCode: undefined };
     const customerId = await getOrCreateCustomer(stripe, userId, email, account);
 
     let offer: Awaited<ReturnType<typeof prepareLaunchOffer>> | undefined;
-    if (launchOffer) {
+    if (launchOffer || referralCoupon || (attribution.promotionCode && Date.now() < LAUNCH_OFFER_END)) {
       const { data: catalog, error: catalogError } = await supabaseAdmin.from("plans")
         .select("price_cents, is_active, stripe_price_id").eq("id", plan).single();
       if (catalogError || !catalog || (account === "legacy" && catalog.stripe_price_id !== priceId)) {
@@ -614,6 +622,7 @@ router.post("/stripe/create-checkout-session", async (req: Request, res: Respons
       offer = await prepareLaunchOffer({
         stripe, plan, customerId, catalog: { ...catalog, stripe_price_id: priceId },
         subscription: await getProfileSubscriptionState(userId),
+        promotionCode: attribution.promotionCode,
       });
     }
 
@@ -623,9 +632,9 @@ router.post("/stripe/create-checkout-session", async (req: Request, res: Respons
       line_items: [{ price: priceId, quantity: 1 }],
       success_url: resolvedSuccess,
       cancel_url:  resolvedCancel,
-      metadata: { supabase_user_id: userId, plan, ...offer?.metadata },
+      metadata: { supabase_user_id: userId, plan, ...offer?.metadata, ...attribution.metadata },
       subscription_data: {
-        metadata: { supabase_user_id: userId, plan, ...offer?.metadata },
+        metadata: { supabase_user_id: userId, plan, ...offer?.metadata, ...attribution.metadata },
       },
       ...(offer ? { discounts: offer.discounts } : { allow_promotion_codes: true }),
       locale: "pt-BR",
@@ -650,7 +659,7 @@ router.post("/stripe/create-checkout-session", async (req: Request, res: Respons
     };
     const session = account === "new"
       ? await createReservedStripeCheckout(supabaseAdmin, stripe, account, userId,
-          `monthly:${plan}:${launchOffer ? "launch" : "regular"}`, sessionParams)
+          `monthly:${plan}:${offer ? "launch" : "regular"}:${createHash("sha256").update(JSON.stringify(attribution)).digest("hex").slice(0, 12)}`, sessionParams)
       : await stripe.checkout.sessions.create(sessionParams, offer ? {
       idempotencyKey: createHash("sha256")
         .update(`launch_2026:${userId}:${plan}:${priceId}:${Math.floor(Date.now() / 1_800_000)}`)
@@ -673,11 +682,12 @@ router.post("/stripe/create-annual-checkout-session", async (req: Request, res: 
   const userId = await getUserId(req, res);
   if (!userId) return;
 
-  const { planId, mode, successUrl, cancelUrl } = req.body as {
+  const { planId, mode, successUrl, cancelUrl, referralCode } = req.body as {
     planId?: string;
     mode?: "onetime" | "recurring";
     successUrl?: string;
     cancelUrl?: string;
+    referralCode?: unknown;
   };
 
   if (!planId) {
@@ -755,6 +765,9 @@ router.post("/stripe/create-annual-checkout-session", async (req: Request, res: 
 
     const { data: authData } = await supabaseAdmin.auth.admin.getUserById(userId);
     const email = authData?.user?.email ?? null;
+    const attribution = account === "new"
+      ? await resolveLaunchAttribution(supabaseAdmin, { email, referralCode })
+      : { metadata: {} };
     const customerId = await getOrCreateCustomer(stripe, userId, email, account);
 
     let session: Stripe.Checkout.Session;
@@ -792,8 +805,8 @@ router.post("/stripe/create-annual-checkout-session", async (req: Request, res: 
         line_items: [{ price: priceId, quantity: 1 }],
         success_url: resolvedSuccess,
         cancel_url:  resolvedCancel,
-        metadata: { supabase_user_id: userId, plan: planId, annual_mode: "recurring" },
-        subscription_data: { metadata: { supabase_user_id: userId, plan: planId, annual_mode: "recurring" } },
+        metadata: { supabase_user_id: userId, plan: planId, annual_mode: "recurring", ...attribution.metadata },
+        subscription_data: { metadata: { supabase_user_id: userId, plan: planId, annual_mode: "recurring", ...attribution.metadata } },
         allow_promotion_codes: true,
         locale: "pt-BR",
         ui_mode: "hosted_page",
@@ -1066,6 +1079,18 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
       }
     }
     switch (event.type) {
+      case "invoice.paid": {
+        await recordLaunchInvoice({
+          stripe, db: supabaseAdmin, account, invoiceId: (event.data.object as Stripe.Invoice).id,
+          resolveOwner: (userId, customerId) => resolveUserId(userId, customerId, account),
+          resolvePlan: sub => resolvePlanFromSubscription(sub, newPricePlanMap(), account),
+        });
+        break;
+      }
+      case "charge.refunded": {
+        await recordLaunchRefund(stripe, supabaseAdmin, account, (event.data.object as Stripe.Charge).id);
+        break;
+      }
       // Non-financial provider events allow a delivery probe without customers,
       // payments, subscription changes or credit writes.
       case "billing_portal.configuration.created":

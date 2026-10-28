@@ -6,6 +6,18 @@
  *   2. Fallback: current origin with port stripped + "/api"
  *      e.g. https://myapp.replit.app → https://myapp.replit.app/api
  */
+import { readLaunchReferral } from "../lib/launchReferral";
+
+function checkoutReferral() {
+  try { return readLaunchReferral(window.localStorage, window.location.search); }
+  catch {
+    const code = new URLSearchParams(window.location.search).get("ref")?.toLowerCase();
+    return code && /^[a-z0-9][a-z0-9-]{2,63}$/.test(code) ? code : undefined;
+  }
+}
+// Capture on page entry, before login can remove the original query string.
+checkoutReferral();
+
 const API_BASE: string = (import.meta.env.VITE_API_URL as string | undefined)
   ?? `${window.location.origin.replace(/:\d+$/, "")}/api`;
 
@@ -19,12 +31,16 @@ async function authHeaders(token: string): Promise<Record<string, string>> {
 export async function createCheckoutSession(
   token: string,
   plan: string,
-  options?: { launchOffer?: boolean },
+  options?: { launchOffer?: boolean; referralCoupon?: string },
 ): Promise<{ url: string }> {
   const res = await fetch(`${API_BASE}/stripe/create-checkout-session`, {
     method: "POST",
     headers: await authHeaders(token),
-    body: JSON.stringify({ plan, ...(options?.launchOffer ? { launchOffer: true } : {}) }),
+    body: JSON.stringify({
+      plan, ...(options?.launchOffer ? { launchOffer: true } : {}),
+      referralCode: checkoutReferral(),
+      ...(options?.referralCoupon ? { referralCoupon: options.referralCoupon } : {}),
+    }),
     signal: AbortSignal.timeout(45000),
   });
   const data: unknown = await res.json();
@@ -43,7 +59,8 @@ export async function createAnnualCheckoutSession(
   const res = await fetch(`${API_BASE}/stripe/create-annual-checkout-session`, {
     method: "POST",
     headers: await authHeaders(token),
-    body: JSON.stringify({ planId, mode }),
+    body: JSON.stringify({ planId, mode, referralCode: checkoutReferral() }),
+    signal: AbortSignal.timeout(45000),
   });
   const data: unknown = await res.json();
   if (!res.ok) {

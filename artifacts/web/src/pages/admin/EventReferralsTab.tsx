@@ -279,7 +279,9 @@ export function EventReferralsTab({ eventSlug }: { eventSlug: string }) {
       <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-col md:flex-row gap-4 items-center justify-between">
         <div>
           <h2 className="text-lg font-black text-[#0d1b2a]">Gerenciamento de Links</h2>
-          <p className="text-sm text-gray-500">Crie e gerencie links para representantes e embaixadores.</p>
+          <p className="text-sm text-gray-500">Fechamentos são novas assinaturas com primeiro pagamento confirmado. Renovações e estornos são separados; valores após desconto e antes de taxas Stripe.</p>
+          <p className="mt-1 text-xs text-gray-500">Rastreamento a partir desta implantação, sem estimar vendas anteriores. Estornos não apagam o fechamento histórico. Cancelamento sem reembolso não apaga valores já pagos.</p>
+          <p className="mt-1 text-xs text-gray-500">Visitas e conversão de inscrição continuam referentes aos links da landing de cadastro. O link de vendas identifica o fechamento, inclusive sem inscrição no evento.</p>
         </div>
         <div className="flex items-center gap-3 w-full md:w-auto">
           <Button variant="outline" onClick={loadData} disabled={loading} className="w-full md:w-auto">
@@ -358,6 +360,11 @@ export function EventReferralsTab({ eventSlug }: { eventSlug: string }) {
                             <Copy className="w-4 h-4" />
                           </button>
                         </div>
+                        {ref.salesUrl && <button onClick={() => copyToClipboard(ref.salesUrl!)}
+                          className="mt-2 text-xs font-semibold text-blue-700 underline">Copiar link de vendas</button>}
+                        {({ jeanstelmach: "JEAN50", bruno: "BRUNO50", prowine: "PROWINE50", karinekds: "KARINE50", absrs: "ABSRS50" } as Record<string, string>)[ref.code] && <div className="mt-1 text-xs text-gray-500">
+                          Cupom: {({ jeanstelmach: "JEAN50", bruno: "BRUNO50", prowine: "PROWINE50", karinekds: "KARINE50", absrs: "ABSRS50" } as Record<string, string>)[ref.code]}
+                        </div>}
                       </td>
                       <td className="px-6 py-4">
                         {ref.owner ? (
@@ -373,6 +380,14 @@ export function EventReferralsTab({ eventSlug }: { eventSlug: string }) {
                       </td>
                       <td className="px-6 py-4 text-center font-medium text-[#0d1b2a]">
                         {ref.registrations}
+                        {ref.sales && <div className="mt-2 min-w-44 text-left text-xs font-normal text-gray-600">
+                          <strong className="text-[#0d1b2a]">{ref.sales.closings} fechamento(s)</strong>
+                          <div>{ref.sales.monthly} mensal · {ref.sales.annual} anual</div>
+                          <div>Primeiros pagamentos: {(ref.sales.initialPaidCents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</div>
+                          <div>{ref.sales.renewals} renovação(ões): {(ref.sales.renewalPaidCents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</div>
+                          <div>Estornos: {(ref.sales.refundedCents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</div>
+                          <div>Líquido de estornos: {(ref.sales.netCents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</div>
+                        </div>}
                       </td>
                       <td className="px-6 py-4 text-center">
                         <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-bold ${

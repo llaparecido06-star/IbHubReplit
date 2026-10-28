@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import express from "express";
 import request from "supertest";
+import * as launchAttribution from "../lib/launchAttribution.js";
 
 const m = vi.hoisted(() => ({
   profile: {
@@ -307,6 +308,28 @@ describe("two merchant accounts, HTTP fixtures only", () => {
     } } };
     expect((await webhook("new")).status).toBe(500);
     expect(m.grant).not.toHaveBeenCalled();
+  });
+  it("routes authenticated paid-invoice events to read-only provider verification without credit grants", async () => {
+    const handler = vi.spyOn(launchAttribution, "recordLaunchInvoice").mockResolvedValue(undefined);
+    try {
+      m.event = { id: "evt_invoice_fixture", type: "invoice.paid", data: { object: { id: "in_fixture" } } };
+      expect((await webhook("new")).status).toBe(200);
+      expect(handler).toHaveBeenCalledWith(expect.objectContaining({ account: "new", invoiceId: "in_fixture" }));
+      expect(m.grant).not.toHaveBeenCalled();
+      handler.mockRejectedValueOnce(new Error("provider timeout"));
+      expect((await webhook("new")).status).toBe(500);
+      expect(m.grant).not.toHaveBeenCalled();
+    } finally { handler.mockRestore(); }
+  });
+  it("routes authenticated refund events without changing plans or credits", async () => {
+    const handler = vi.spyOn(launchAttribution, "recordLaunchRefund").mockResolvedValue(undefined);
+    try {
+      m.event = { id: "evt_refund_fixture", type: "charge.refunded", data: { object: { id: "ch_fixture" } } };
+      expect((await webhook("new")).status).toBe(200);
+      expect(handler).toHaveBeenCalledWith(expect.anything(), expect.anything(), "new", "ch_fixture");
+      expect(m.grant).not.toHaveBeenCalled();
+      expect(m.records).toHaveLength(0);
+    } finally { handler.mockRestore(); }
   });
   it("rejects a signature from an untrusted account", async () => {
     m.event = { id: "evt_invalid", type: "customer.subscription.deleted", data: { object: {

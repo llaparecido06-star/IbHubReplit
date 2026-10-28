@@ -873,6 +873,16 @@ router.get("/admin/event-referrals", async (req: Request, res: Response) => {
   for (const row of visits ?? []) visitCounts.set(row.referral_link_id, (visitCounts.get(row.referral_link_id) ?? 0) + 1);
   for (const row of registrations ?? []) registrationCounts.set(row.referral_link_id, (registrationCounts.get(row.referral_link_id) ?? 0) + 1);
   const ownerMap = new Map((owners ?? []).map((owner) => [owner.id, owner]));
+  const { data: salesRows, error: salesError } = await supabaseAdmin.rpc("launch_sales_summary");
+  if (salesError) {
+    res.status(503).json({ error: "Não foi possível confirmar os fechamentos. Tente novamente." }); return;
+  }
+  const salesMap = new Map((salesRows ?? []).map((row: any) => [row.referral_link_id, {
+    closings: Number(row.closings), monthly: Number(row.monthly), annual: Number(row.annual),
+    renewals: Number(row.renewals), initialPaidCents: Number(row.initial_paid_cents),
+    renewalPaidCents: Number(row.renewal_paid_cents), refundedCents: Number(row.refunded_cents),
+    netCents: Number(row.net_cents),
+  }]));
 
   const referrals = (links ?? []).map((link) => {
     const visitCount = visitCounts.get(link.id) ?? 0;
@@ -884,6 +894,8 @@ router.get("/admin/event-referrals", async (req: Request, res: Response) => {
       registrations: registrationCount,
       conversionRate: visitCount > 0 ? Math.round((registrationCount / visitCount) * 1000) / 10 : 0,
       url: `https://www.ibhub.com.br/ofuturodomercado/?ref=${encodeURIComponent(link.code)}`,
+      salesUrl: `https://www.ibhub.com.br/lancamento?ref=${encodeURIComponent(link.code)}`,
+      sales: salesMap.get(link.id) ?? { closings: 0, monthly: 0, annual: 0, renewals: 0, initialPaidCents: 0, renewalPaidCents: 0, refundedCents: 0, netCents: 0 },
     };
   });
   res.json({
