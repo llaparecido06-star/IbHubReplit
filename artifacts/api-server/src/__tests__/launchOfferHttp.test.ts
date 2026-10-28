@@ -4,9 +4,12 @@ import request from "supertest";
 
 const mock = vi.hoisted(() => ({
   create: vi.fn(), prepare: vi.fn(), status: null as string | null,
-  profileError: false,
+  profileError: false, priceType: "recurring" as "recurring" | "one_time",
 }));
 vi.mock("../lib/creditUtils.js", () => ({ applyPlanChangeToAllCredits: vi.fn() }));
+vi.mock("../lib/planCheck.js", () => ({
+  getCreditPurchaseEligibility: vi.fn().mockResolvedValue({ eligible: true }),
+}));
 vi.mock("../lib/subscriptionEmail.js", () => ({
   enqueueSubscriptionActivatedEmail: vi.fn(), enqueueSubscriptionCancelledEmail: vi.fn(),
   enqueueSubscriptionPaymentFailedEmail: vi.fn(),
@@ -18,6 +21,9 @@ vi.mock("../lib/launchOffer.js", async importOriginal => {
 vi.mock("stripe", () => ({
   default: class {
     customers = { retrieve: vi.fn().mockResolvedValue({ id: "cus_fixture" }) };
+    prices = { retrieve: vi.fn(async () => ({
+      type: mock.priceType, recurring: mock.priceType === "recurring" ? { interval: "year" } : null,
+    })) };
     checkout = { sessions: { create: mock.create } };
   },
 }));
@@ -34,9 +40,19 @@ vi.mock("../lib/supabase.js", () => ({
       chain.eq = () => chain;
       chain.not = async () => ({ data: [{ id: "basico", stripe_price_id: "price_fixture" }], error: null });
       chain.single = async () => ({
-        data: { price_cents: 14999, is_active: true, stripe_price_id: "price_fixture" }, error: null,
+        data: {
+          id: "basico", price_cents: 14999, is_active: true, stripe_price_id: "price_fixture",
+          stripe_price_id_annual_onetime: "price_fixture_onetime",
+          stripe_price_id_annual_recurring: "price_fixture_annual",
+        }, error: null,
       });
-      chain.maybeSingle = async () => columns.includes("full_name")
+      chain.maybeSingle = async () => table === "credit_packages"
+        ? { data: { id: "pack_fixture", label: "Fixture", price_brl: 9900,
+          ai_credits: 5, ia_credits: 10, revelation_credits: 2 }, error: null }
+        : table === "plans"
+        ? { data: { id: "basico", stripe_price_id_annual_onetime: "price_fixture_onetime",
+          stripe_price_id_annual_recurring: "price_fixture_annual" }, error: null }
+        : columns.includes("full_name")
         ? { data: { stripe_customer_id: "cus_fixture", full_name: "Fixture" }, error: null }
         : { data: { stripe_subscription_id: null, stripe_subscription_status: mock.status, plan: "gratuito" },
           error: table === "profiles" && mock.profileError ? { message: "fixture failure" } : null };
@@ -50,12 +66,98 @@ const app = express().use(express.json()).use("/api", router);
 const endpoint = "/api/stripe/create-checkout-session";
 beforeEach(() => {
   vi.clearAllMocks();
+  mock.create.mockReset();
   vi.stubEnv("STRIPE_SECRET_KEY", "sk_live_fixture_not_real");
+  vi.stubEnv("WEB_BASE_URL", "https://www.ibhub.com.br");
+  vi.stubEnv("STRIPE_CHECKOUT_TERMS_READY", "");
+  mock.priceType = "recurring";
   mock.profileError = false; mock.status = null;
   mock.prepare.mockResolvedValue({
     discounts: [{ coupon: "coupon_fixture" }], metadata: { campaign: "launch_2026" },
   });
   mock.create.mockResolvedValue({ url: "https://checkout.stripe.com/fixture" });
+});
+
+const checkoutCases = [
+  { label: "monthly", path: endpoint, body: { plan: "basico" }, mode: "subscription" },
+  { label: "annual recurring", path: "/api/stripe/create-annual-checkout-session",
+    body: { planId: "basico", mode: "recurring" }, mode: "subscription" },
+  { label: "annual one-time", path: "/api/stripe/create-annual-checkout-session",
+    body: { planId: "basico", mode: "onetime" }, mode: "payment" },
+  { label: "credit pack", path: "/api/stripe/create-credit-checkout-session",
+    body: { packageId: "pack_fixture" }, mode: "payment" },
+] as const;
+
+describe.each(checkoutCases)("Checkout Studio adaptation: $label", scenario => {
+  beforeEach(() => {
+    mock.priceType = scenario.mode === "payment" ? "one_time" : "recurring";
+  });
+
+  it("preserves fulfillment identity and real URLs with supported hosted options", async () => {
+    const response = await request(app).post(scenario.path).auth("fixture", { type: "bearer" })
+      .send(scenario.body);
+    expect(response.status).toBe(200);
+    expect(mock.create).toHaveBeenCalledTimes(1);
+    const params = mock.create.mock.calls[0][0];
+    expect(params).toMatchObject({
+      customer: "cus_fixture",
+      mode: scenario.mode,
+      ui_mode: "hosted_page",
+      billing_address_collection: "auto",
+      automatic_tax: { enabled: false },
+      allow_promotion_codes: true,
+      submit_type: "auto",
+      tax_id_collection: { enabled: true, required: "if_supported" },
+      phone_number_collection: { enabled: true },
+      name_collection: { individual: { enabled: true }, business: { enabled: true } },
+      saved_payment_method_options: { payment_method_save: "enabled" },
+      integration_identifier: "hosted_web_0001",
+      origin_context: "web",
+      customer_update: { address: "auto", name: "auto" },
+      metadata: { supabase_user_id: "user_fixture" },
+    });
+    expect(params.success_url).toMatch(/^https:\/\/www\.ibhub\.com\.br\//);
+    expect(params.cancel_url).toMatch(/^https:\/\/www\.ibhub\.com\.br\//);
+    expect(params.line_items).toHaveLength(1);
+    expect(params).not.toHaveProperty("consent_collection");
+    expect(params).not.toHaveProperty("discounts");
+    if (scenario.mode === "subscription") {
+      expect(params.payment_method_collection).toBe("always");
+      expect(params.subscription_data.metadata).toMatchObject({ supabase_user_id: "user_fixture", plan: "basico" });
+    } else {
+      expect(params).not.toHaveProperty("payment_method_collection");
+      expect(params).not.toHaveProperty("subscription_data");
+    }
+    if (scenario.label === "annual one-time") {
+      expect(params.metadata).toMatchObject({ plan: "basico", annual_mode: "onetime" });
+      expect(params.line_items[0].price).toBe("price_fixture_onetime");
+    } else if (scenario.label === "annual recurring") {
+      expect(params.metadata).toMatchObject({ plan: "basico", annual_mode: "recurring" });
+      expect(params.line_items[0].price).toBe("price_fixture_annual");
+    } else if (scenario.label === "credit pack") {
+      expect(params.metadata).toMatchObject({
+        credit_package_id: "pack_fixture", ia_credits: "10", ai_credits: "5", revelation_credits: "2",
+      });
+      expect(params.line_items[0].price_data.unit_amount).toBe(9900);
+    }
+  });
+
+  it("requires terms acceptance only after explicit account configuration confirmation", async () => {
+    vi.stubEnv("STRIPE_CHECKOUT_TERMS_READY", "true");
+    const response = await request(app).post(scenario.path).auth("fixture", { type: "bearer" })
+      .send(scenario.body);
+    expect(response.status).toBe(200);
+    expect(mock.create.mock.calls[0][0].consent_collection).toEqual({ terms_of_service: "required" });
+  });
+
+  it("returns provider failure without retrying or creating another checkout", async () => {
+    mock.create.mockRejectedValueOnce(new Error("Fixture provider unavailable"));
+    const response = await request(app).post(scenario.path).auth("fixture", { type: "bearer" })
+      .send(scenario.body);
+    expect(response.status).toBe(500);
+    expect(mock.create).toHaveBeenCalledTimes(1);
+    expect(response.body).not.toHaveProperty("url");
+  });
 });
 describe("launch checkout HTTP contract, no real accounts or payments", () => {
   it("requires authentication", async () => {

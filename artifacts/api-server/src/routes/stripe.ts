@@ -528,9 +528,21 @@ router.post("/stripe/create-checkout-session", async (req: Request, res: Respons
       },
       ...(offer ? { discounts: offer.discounts } : { allow_promotion_codes: true }),
       locale: "pt-BR",
-      billing_address_collection: "required",
-      tax_id_collection: { enabled: true },
+      ui_mode: "hosted_page",
+      billing_address_collection: "auto",
+      automatic_tax: { enabled: false },
+      payment_method_collection: "always",
+      submit_type: "auto",
+      tax_id_collection: { enabled: true, required: "if_supported" },
       phone_number_collection: { enabled: true },
+      name_collection: { individual: { enabled: true }, business: { enabled: true } },
+      saved_payment_method_options: { payment_method_save: "enabled" },
+      integration_identifier: "hosted_web_0001",
+      origin_context: "web",
+      // Stripe rejects required consent unless this account has a terms URL.
+      ...(process.env.STRIPE_CHECKOUT_TERMS_READY === "true"
+        ? { consent_collection: { terms_of_service: "required" as const } }
+        : {}),
       customer_update: { address: "auto", name: "auto" },
       // Omit payment_method_types to let Stripe show all enabled methods
       // including card, Pix, and boleto (configured per-product in Stripe Dashboard)
@@ -636,9 +648,19 @@ router.post("/stripe/create-annual-checkout-session", async (req: Request, res: 
         metadata: { supabase_user_id: userId, plan: planId, annual_mode: "onetime" },
         allow_promotion_codes: true,
         locale: "pt-BR",
-        billing_address_collection: "required",
-        tax_id_collection: { enabled: true },
+        ui_mode: "hosted_page",
+        billing_address_collection: "auto",
+        automatic_tax: { enabled: false },
+        submit_type: "auto",
+        tax_id_collection: { enabled: true, required: "if_supported" },
         phone_number_collection: { enabled: true },
+        name_collection: { individual: { enabled: true }, business: { enabled: true } },
+        saved_payment_method_options: { payment_method_save: "enabled" },
+        integration_identifier: "hosted_web_0001",
+        origin_context: "web",
+        ...(process.env.STRIPE_CHECKOUT_TERMS_READY === "true"
+          ? { consent_collection: { terms_of_service: "required" as const } }
+          : {}),
         customer_update: { address: "auto", name: "auto" },
       });
     } else {
@@ -652,9 +674,20 @@ router.post("/stripe/create-annual-checkout-session", async (req: Request, res: 
         subscription_data: { metadata: { supabase_user_id: userId, plan: planId, annual_mode: "recurring" } },
         allow_promotion_codes: true,
         locale: "pt-BR",
-        billing_address_collection: "required",
-        tax_id_collection: { enabled: true },
+        ui_mode: "hosted_page",
+        billing_address_collection: "auto",
+        automatic_tax: { enabled: false },
+        payment_method_collection: "always",
+        submit_type: "auto",
+        tax_id_collection: { enabled: true, required: "if_supported" },
         phone_number_collection: { enabled: true },
+        name_collection: { individual: { enabled: true }, business: { enabled: true } },
+        saved_payment_method_options: { payment_method_save: "enabled" },
+        integration_identifier: "hosted_web_0001",
+        origin_context: "web",
+        ...(process.env.STRIPE_CHECKOUT_TERMS_READY === "true"
+          ? { consent_collection: { terms_of_service: "required" as const } }
+          : {}),
         customer_update: { address: "auto", name: "auto" },
       });
     }
@@ -839,9 +872,20 @@ router.post(
         revelation_credits:  String(pkg.revelation_credits),
       },
       locale: "pt-BR",
-      billing_address_collection: "required",
-      tax_id_collection: { enabled: true },
+      ui_mode: "hosted_page",
+      billing_address_collection: "auto",
+      automatic_tax: { enabled: false },
+      allow_promotion_codes: true,
+      submit_type: "auto",
+      tax_id_collection: { enabled: true, required: "if_supported" },
       phone_number_collection: { enabled: true },
+      name_collection: { individual: { enabled: true }, business: { enabled: true } },
+      saved_payment_method_options: { payment_method_save: "enabled" },
+      integration_identifier: "hosted_web_0001",
+      origin_context: "web",
+      ...(process.env.STRIPE_CHECKOUT_TERMS_READY === "true"
+        ? { consent_collection: { terms_of_service: "required" as const } }
+        : {}),
       customer_update: { address: "auto", name: "auto" },
     });
 

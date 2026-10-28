@@ -14,3 +14,9 @@ Prazo de resgate e produtos elegíveis não são editáveis pela atualização d
 **Why:** A substituição exige desativar o código anterior antes de reutilizar o mesmo nome; uma falha intermediária pode deixar a oferta indisponível.
 
 **How to apply:** Prepare e valide o novo cupom antes da troca, use idempotência, tenha recuperação do código anterior e confira o estado final no provedor. Ao reutilizar restrições da resposta, envie apenas campos de criação válidos e valores não nulos.
+
+Ao importar configurações do Checkout Studio, preserve as regras comerciais e os vínculos necessários à liberação automática, mesmo quando o arquivo genérico ordenar a remoção de parâmetros não listados.
+
+**Why:** O usuário autorizou adaptar o arquivo preservando as regras atuais, em vez de aplicá-lo literalmente. Remover a identificação e o desconto validado quebraria a contratação existente.
+
+**How to apply:** Não remover metadata de usuário/plano/pacote, identificação do cliente ou proteções existentes. Desconto automático e entrada de código promocional são alternativas incompatíveis na mesma sessão. Ativar aceite obrigatório dos termos somente após confirmar a URL legal na conta Stripe que efetivamente cria o checkout.
