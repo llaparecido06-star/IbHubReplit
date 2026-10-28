@@ -36,6 +36,20 @@ administrative restriction before removing it; never clear all paid-user
 overrides indiscriminately. Authorized repairs must preserve consumed credits,
 valid extras and unrelated wallets, and be idempotent.
 
+Paid activation must synchronize reveal benefits in the same database
+transaction as the profile transition and canonical AI synchronization.
+
+**Why:** A separate post-update AI call can succeed while the paid reveal
+entitlement remains unavailable. Enforcing activation centrally covers Stripe,
+RevenueCat and authorized CRM changes without depending on opening a wallet
+screen. A wallet failure must roll the activation back so provider delivery can
+retry; acknowledging a partially activated purchase is not success.
+
+**How to apply:** Preserve the published AI authorization function and its
+ownership. Release mandatory free-policy zeros only on a qualifying transition,
+preserve explicit administrative zeros, and never use a new rollout to
+reinterpret or refill existing paid wallets in bulk.
+
 **Why:** Delayed `incomplete_expired`, deletion, and failed-invoice events from an abandoned checkout can arrive after a different subscription is already active and paid.
 
 **How to apply:** Compare the event's subscription ID with the profile's current subscription ID. Ignore inactive/deletion/payment-failure events for non-current subscriptions; write the configured Plan Builder ID to the profile. In this project, `professional` is real and must not be rewritten to nonexistent `profissional`.
