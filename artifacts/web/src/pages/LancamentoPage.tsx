@@ -1,14 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import { useAuth } from "@/context/AuthContext";
 import { createCheckoutSession } from "@/services/stripe";
 import { hasExistingLaunchSubscription } from "@/lib/launchSubscriptionGuard";
 import { usePlans, formatCents, type DbPlan } from "@/hooks/usePlans";
 import { LAUNCH_SOCIAL } from "@/lib/launchSocialMetadata";
 import { consumeLaunchCheckoutIntent, readLaunchCheckoutIntent, saveLaunchCheckoutIntent } from "@/lib/launchCheckoutIntent";
+import { readLaunchReferral, readLaunchCoupon, saveLaunchCoupon, launchCouponForReferral } from "@/lib/launchReferral";
 import "./lancamento.css";
 
 const BASE = import.meta.env.BASE_URL;
+function pageReferral() {
+  try { return readLaunchReferral(localStorage, window.location.search); }
+  catch { return new URLSearchParams(window.location.search).get("ref")?.toLowerCase() ?? undefined; }
+}
 const DEADLINE = Date.parse("2026-11-07T02:59:00.000Z");
 const ORDER = ["starter", "basico", "professional", "empresa", "executivo"];
 const DISPLAY: Record<string, string> = { starter: "Starter", basico: "Basic", professional: "Professional", empresa: "Exclusive", executivo: "Enterprise" };
@@ -97,13 +102,19 @@ export default function LancamentoPage() {
   useMeta();
   const { session, profile, loading: authLoading, profileChecked, mustChangePassword, needsProfileCompletion } = useAuth();
   const [, setLocation] = useLocation();
+  const search = useSearch();
   const { paidPlans, loading, error, refetch } = usePlans();
   const [now, setNow] = useState(() => Date.now());
   const [pending, setPending] = useState<string | null>(null);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [referralCoupon, setReferralCoupon] = useState(() => {
-    try { return sessionStorage.getItem("ibhub_launch_rep_coupon") ?? ""; } catch { return ""; }
+    try { return readLaunchCoupon(sessionStorage, pageReferral()); }
+    catch { return launchCouponForReferral(pageReferral()); }
   });
+  useEffect(() => {
+    try { setReferralCoupon(readLaunchCoupon(sessionStorage, pageReferral())); }
+    catch { setReferralCoupon(launchCouponForReferral(pageReferral())); }
+  }, [search]);
   const [selected, setSelected] = useState<string | null>(() => new URLSearchParams(window.location.search).get("plano"));
   const [role, setRole] = useState(ROLES[0].id);
   const [showSticky, setShowSticky] = useState(false);
@@ -148,7 +159,7 @@ export default function LancamentoPage() {
         if (ref && /^[a-z0-9][a-z0-9-]{2,63}$/i.test(ref)) {
           localStorage.setItem("ibhub_launch_referral", JSON.stringify({ code: ref.toLowerCase(), at: Date.now() }));
         }
-        sessionStorage.setItem("ibhub_launch_rep_coupon", referralCoupon.trim().toUpperCase());
+        saveLaunchCoupon(sessionStorage, pageReferral(), referralCoupon.trim().toUpperCase());
       } catch { /* The current URL is also retained below. */ }
       saveLaunchCheckoutIntent(sessionStorage, plan.id);
       const referral = new URLSearchParams(window.location.search).get("ref");
@@ -370,7 +381,7 @@ export default function LancamentoPage() {
               onChange={event => {
                 const value = event.target.value.toUpperCase();
                 setReferralCoupon(value);
-                try { sessionStorage.setItem("ibhub_launch_rep_coupon", value); } catch { /* Optional storage. */ }
+                try { saveLaunchCoupon(sessionStorage, pageReferral(), value); } catch { /* Optional storage. */ }
               }}
               style={{ display: "block", marginTop: 8, padding: "12px 14px", borderRadius: 8, border: "1px solid #D1A859", background: "#0d1b2a", color: "white", width: "100%", maxWidth: 320 }}
             />

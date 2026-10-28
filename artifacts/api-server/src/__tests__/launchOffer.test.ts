@@ -17,7 +17,7 @@ function fixture() {
     subscriptions: { list: vi.fn().mockResolvedValue({ data: [], has_more: false }) },
     prices: { retrieve: vi.fn().mockResolvedValue(price) },
     promotionCodes: { list: vi.fn().mockResolvedValue({ data: [{
-      code: "OFERTA50OFF", active: true, expires_at: LAUNCH_OFFER_END / 1000,
+      id: "promo_fixture", code: "OFERTA50OFF", active: true, expires_at: LAUNCH_OFFER_END / 1000,
       promotion: { coupon }, restrictions: { first_time_transaction: true },
     }] }) },
     coupons: { retrieve: vi.fn().mockResolvedValue(coupon) },
@@ -31,6 +31,19 @@ function fixture() {
 let f: ReturnType<typeof fixture>;
 beforeEach(() => { f = fixture(); });
 describe("launch first-month offer, provider fixtures only", () => {
+  it.each(["JEAN50", "BRUNO50", "PROWINE50", "KARINE50", "ABSRS50"])(
+    "applies %s by promotion ID so Stripe displays the representative code, not the generic coupon",
+    async code => {
+      f.stripe.promotionCodes.list.mockResolvedValue({ data: [{
+        id: "promo_" + code, code, active: true, expires_at: LAUNCH_OFFER_END / 1000,
+        promotion: { coupon: f.coupon }, restrictions: { first_time_transaction: false },
+      }] });
+      const result = await prepareLaunchOffer({ ...f.input, promotionCode: code });
+      expect(result.discounts).toEqual([{ promotion_code: "promo_" + code }]);
+      expect(result.metadata.launch_offer).toBe(code);
+      expect(f.stripe.promotionCodes.list).toHaveBeenCalledWith(expect.objectContaining({ code }));
+    },
+  );
   it("uses the existing one-month coupon without changing it or imposing first-ever purchase", async () => {
     expect(await prepareLaunchOffer(f.input)).toEqual({
       discounts: [{ coupon: "coupon_fixture" }],

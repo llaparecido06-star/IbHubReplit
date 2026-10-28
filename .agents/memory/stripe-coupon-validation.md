@@ -6,6 +6,17 @@ description: Campos expansíveis e limites de edição ao conferir ofertas no St
 Não copie cegamente `first_time_transaction` ao criar códigos derivados da oferta.
 A condição comercial é nova assinatura, não cliente que nunca comprou.
 
+Links de representantes devem preencher visivelmente o código correspondente
+e enviá-lo automaticamente ao checkout, não só guardar atribuição invisível.
+Ao trocar de representante, um código salvo para outro link não deve prevalecer.
+
+**Why:** o usuário pediu que o cliente veja o código próprio do representante,
+sem digitação, em vez da oferta geral.
+
+**How to apply:** preserve o código na passagem pelo login e aplique o
+`promotion_code` validado no servidor. Teste também a troca de links no mesmo
+navegador, mantendo a prioridade de uma edição manual explícita no mesmo link.
+
 **Why:** a promoção geral tinha essa restrição, mas a aplicação usa o cupom
 diretamente após validar assinaturas. Copiar a flag para códigos efetivamente
 aplicados como promotion code restringiria o público sem autorização.

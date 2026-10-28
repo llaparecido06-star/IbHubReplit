@@ -24,7 +24,10 @@ assinaturas e saldos existentes não foram modificados.
   permanece separado do responsável pelo fechamento.
 - Sem indicação na URL, a inscrição com o e-mail autenticado pode recuperar a
   origem. Cookies são auxiliares, não prova de identidade.
-- A escolha sobrevive ao login. A indicação em armazenamento local expira em
+- A escolha sobrevive ao login. O campo de cupom é preenchido automaticamente
+  pelo link; uma edição
+  manual só é reutilizada para o mesmo representante, nunca para outro link.
+- A indicação em armazenamento local expira em
   30 dias e pode ser substituída por outro link explícito. A atribuição já gravada
   no pagamento é imutável e as renovações preservam o fechamento inicial.
 - Somente `invoice.paid` assinado, confirmado por leitura no provedor e vinculado
@@ -64,7 +67,7 @@ conversão de vendas; exigem métricas e regras próprias.
 
 ## Verificação
 
-42 testes API passaram (oferta, duas contas e atribuição), além de cinco testes
+47 testes API passaram (oferta, duas contas e atribuição), além de sete testes
 puros de intenção/indicação. Typechecks e compilações API/web passaram.
 O teste do navegador confirmou, anonimamente, código e link preservados até o
 login e legibilidade desktop/mobile, bloqueando todas as operações financeiras.

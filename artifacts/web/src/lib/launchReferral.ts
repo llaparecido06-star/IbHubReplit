@@ -1,5 +1,29 @@
 const KEY = "ibhub_launch_referral";
 const TTL = 30 * 24 * 60 * 60 * 1000;
+const COUPONS: Record<string, string> = {
+  jeanstelmach: "JEAN50", bruno: "BRUNO50", prowine: "PROWINE50",
+  karinekds: "KARINE50", absrs: "ABSRS50",
+};
+export function launchCouponForReferral(referral?: string): string {
+  return referral ? COUPONS[referral.toLowerCase()] ?? "" : "";
+}
+/** Associate an explicit override with its link; another representative must
+ * never inherit a code left in this browser by a previous visit. */
+export function readLaunchCoupon(storage: Storage, referral?: string): string {
+  try {
+    if (storage.getItem("ibhub_launch_rep_coupon_ref") === (referral ?? "")) {
+      const saved = storage.getItem("ibhub_launch_rep_coupon");
+      if (saved) return saved;
+    }
+  } catch { /* The link works without browser storage. */ }
+  return launchCouponForReferral(referral);
+}
+export function saveLaunchCoupon(storage: Storage, referral: string | undefined, coupon: string): void {
+  try {
+    storage.setItem("ibhub_launch_rep_coupon_ref", referral ?? "");
+    storage.setItem("ibhub_launch_rep_coupon", coupon);
+  } catch { /* Optional browser storage. */ }
+}
 /** Explicit links replace the previous link, but never erase registration origin.
  * This is marketing attribution, not identity or authorization.
  */
