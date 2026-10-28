@@ -63,6 +63,7 @@ import type {
   RetailCoverageReport,
   RevenueCatEventEnvelope,
   RevenueCatPlanState,
+  StripeSalesCatalog,
   ValidationErrorResponse,
 } from "./api.schemas";
 
@@ -92,6 +93,161 @@ const withQueryKey = <T extends object, K>(
   }
   return result;
 };
+
+export const getGetStripeSalesCatalogUrl = () => {
+  return `/api/stripe/sales-catalog`;
+};
+
+/**
+ * @summary Public checkout prices for new sales, without changing legacy contracts
+ */
+export const getStripeSalesCatalog = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<StripeSalesCatalog> => {
+  return customFetch<StripeSalesCatalog>(getGetStripeSalesCatalogUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetStripeSalesCatalogQueryKey = () => {
+  return [`/api/stripe/sales-catalog`] as const;
+};
+
+export const getGetStripeSalesCatalogQueryOptions = <
+  TData = Awaited<ReturnType<typeof getStripeSalesCatalog>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: Partial<
+    UseQueryOptions<
+      Awaited<ReturnType<typeof getStripeSalesCatalog>>,
+      TError,
+      TData
+    >
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetStripeSalesCatalogQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getStripeSalesCatalog>>
+  > = ({ signal }) => getStripeSalesCatalog({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getStripeSalesCatalog>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetStripeSalesCatalogQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getStripeSalesCatalog>>
+>;
+export type GetStripeSalesCatalogQueryError = ErrorType<void>;
+
+export function useGetStripeSalesCatalog<
+  TData = Awaited<ReturnType<typeof getStripeSalesCatalog>>,
+  TError = ErrorType<void>,
+>(
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getStripeSalesCatalog>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getStripeSalesCatalog>>,
+          TError,
+          Awaited<ReturnType<typeof getStripeSalesCatalog>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetStripeSalesCatalog<
+  TData = Awaited<ReturnType<typeof getStripeSalesCatalog>>,
+  TError = ErrorType<void>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getStripeSalesCatalog>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getStripeSalesCatalog>>,
+          TError,
+          Awaited<ReturnType<typeof getStripeSalesCatalog>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetStripeSalesCatalog<
+  TData = Awaited<ReturnType<typeof getStripeSalesCatalog>>,
+  TError = ErrorType<void>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getStripeSalesCatalog>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Public checkout prices for new sales, without changing legacy contracts
+ */
+
+export function useGetStripeSalesCatalog<
+  TData = Awaited<ReturnType<typeof getStripeSalesCatalog>>,
+  TError = ErrorType<void>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getStripeSalesCatalog>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getGetStripeSalesCatalogQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
 
 export const getPersistChatMessageUrl = () => {
   return `/api/messages/send`;

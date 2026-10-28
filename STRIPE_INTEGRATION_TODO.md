@@ -8,6 +8,33 @@ Código: [artifacts/api-server/src/routes/stripe.ts](artifacts/api-server/src/ro
 Testes HTTP com banco e Stripe simulados:
 [artifacts/api-server/src/__tests__/launchOfferHttp.test.ts](artifacts/api-server/src/__tests__/launchOfferHttp.test.ts).
 
+## Alinhamento do anual integral com renovação automática
+
+O usuário confirmou pagamento integral do ano, 12 meses de acesso e renovação
+automática anual. A implementação nova de `/assinar` precisa ser republicada:
+
+- `GET /api/stripe/sales-catalog` fornece somente os preços públicos efetivos da
+  conta selecionada para novas vendas. Não expõe clientes, segredos ou assinaturas.
+- Na conta nova, a página usa os cinco preços anuais de intervalo `year`,
+  cobra/exibe o valor integral com `/ano` e não oferece o anual único indisponível.
+  O total anual não é multiplicado por 12. A modalidade anual sobrevive ao login.
+- A projeção não sobrescreve a tabela `plans`, preços legados ou contratos
+  existentes. A conta antiga conserva seu catálogo e sua gestão.
+- Uma falha ao carregar o catálogo não libera compra com preços antigos em cache.
+- Valores Stripe foram preservados: os totais anuais cadastrados estão R$ 0,09
+  acima de dez mensalidades; por isso a página diz “cerca de 2 meses de economia”,
+  sem prometer uma redução exata que difere do valor cobrado.
+- Nenhuma compra, cliente, assinatura, saldo ou preço foi criado/alterado no
+  provedor para este alinhamento. Webhooks e descontos mensais foram preservados.
+- Verificação: testes HTTP e testes puros de projeção/retorno do login,
+  typechecks e builds passaram. O navegador validou os cinco totais anuais,
+  retorno do login, tela móvel e erro 503 usando uma fixture do catálogo novo,
+  com chamadas de pagamento bloqueadas. Não houve transação real ponta a ponta.
+- O ambiente de desenvolvimento foi alinhado aos mesmos quatro parâmetros
+  não secretos de seleção/liberação da conta nova de produção. Após reiniciar,
+  a API de desenvolvimento retornou `account=new` e os cinco valores anuais.
+  Essa configuração não mudou assinaturas antigas nem a seleção de produção.
+
 ## Valores a substituir
 
 Não foram introduzidos preços, URLs ou modos fictícios. Os preços continuam vindo do catálogo vigente e os destinos reais continuam usando `WEB_BASE_URL` e a validação existente de URLs.

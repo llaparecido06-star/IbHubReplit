@@ -6,6 +6,7 @@ import { createCheckoutSession, createAnnualCheckoutSession } from "@/services/s
 import { submitEnterpriseInterest, type PreferredEnterpriseContact } from "@/services/enterpriseLeads";
 import { hasPlanAccess } from "@/utils/entitlement";
 import { usePlans, formatPlanPrice, formatOriginalPrice, calcDiscount, formatCents, getAnnualPlanOptions } from "@/hooks/usePlans";
+import { subscriptionReturnPath, checkoutModeFromSearch, annualTotalCents } from "@/lib/planBilling";
 
 const NAVY  = "#0d1b2a";
 const DEEP  = "#0d1f35";
@@ -358,7 +359,7 @@ export default function AssinarPage() {
   const [enterpriseModalOpen, setEnterpriseModalOpen] = useState(false);
   const autoTriggered                     = useRef(false);
 
-  const { paidPlans, freePlan, getPlanLabel, loading: plansLoading } = usePlans();
+  const { paidPlans, freePlan, getPlanLabel, loading: plansLoading, error: plansError } = usePlans();
 
   const currentPlan  = profile?.plan ?? "gratuito";
   const hasActiveSub = hasPlanAccess(profile);
@@ -387,7 +388,7 @@ export default function AssinarPage() {
 
   async function handleAssinar(planId: string, mode: "monthly" | "onetime" | "recurring" = "monthly") {
     if (!session) {
-      sessionStorage.setItem("redirect_after_login", `/assinar?plano=${planId}`);
+      sessionStorage.setItem("redirect_after_login", subscriptionReturnPath(planId, mode));
       setLocation("/login");
       return;
     }
@@ -428,8 +429,18 @@ export default function AssinarPage() {
     const plan = paidPlans.find(p => p.id === planoParam);
     if (!plan) return;
     autoTriggered.current = true;
+    let mode: "monthly" | "onetime" | "recurring";
+    try {
+      mode = checkoutModeFromSearch(params);
+      if (mode !== "monthly" && !getAnnualPlanOptions(plan).some(o => o.mode === mode && o.checkoutAvailable)) {
+        throw new Error("Esta modalidade anual não está disponível. Escolha uma opção abaixo.");
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Modalidade de pagamento indisponível.");
+      return;
+    }
     window.history.replaceState({}, "", window.location.pathname);
-    handleAssinar(planoParam);
+    handleAssinar(planoParam, mode);
   }, [session, plansLoading, paidPlans]);
 
   return (
@@ -827,23 +838,23 @@ export default function AssinarPage() {
                    A melhor escolha para economizar
                  </div>
                  <div style={{ color: "#fff", fontSize: 18, fontWeight: 900, marginBottom: 3 }}>
-                   Ganhe 2 meses grátis no plano anual
+                   Cerca de 2 meses de economia no plano anual
                  </div>
                  <div style={{ color: "rgba(255,255,255,0.58)", fontSize: 13, lineHeight: 1.45 }}>
-                   Pague por 10 meses e aproveite 12 meses de acesso completo. Mais tempo para crescer, com uma única decisão.
+                   Pague o valor anual de uma vez e aproveite 12 meses de acesso. Renovação automática anual, cancelável para o próximo período.
                  </div>
                </div>
                <div style={{ color: GOLD, fontSize: 12, fontWeight: 800, whiteSpace: "nowrap" }}>12 pelo preço de 10</div>
              </div>
            )}
 
-          {error && (
+          {(error || plansError) && (
             <div style={{
               background: "rgba(220,38,38,0.12)", border: "1px solid rgba(220,38,38,0.3)",
               borderRadius: 12, padding: "14px 20px", marginBottom: 40,
               color: "#f87171", fontSize: 14, textAlign: "center", maxWidth: 720, margin: "0 auto 40px",
             }}>
-              ⚠ {error}
+              ⚠ {error || plansError}
             </div>
           )}
 
@@ -890,7 +901,7 @@ export default function AssinarPage() {
                    const displayOrigPrice = isAnnual ? null : origPrice;
                    const displayDiscount = isAnnual ? null : discount;
                    const annualTotalStr = primaryAnnual
-                     ? formatCents(primaryAnnual.mode === "onetime" ? primaryAnnual.priceCents : primaryAnnual.priceCents * 12)
+                     ? formatCents(annualTotalCents(primaryAnnual))
                      : "";
 
                   if (isPopular) {
@@ -1033,7 +1044,9 @@ export default function AssinarPage() {
                                 </button>
                               ))}
                               <p style={{ textAlign: "center", fontSize: 11.5, color: "rgba(255,255,255,0.25)", marginTop: 4, letterSpacing: 0.2 }}>
-                                Condições anuais configuradas para este plano
+                                {primaryAnnual?.period === "/ano" && primaryAnnual.mode === "recurring"
+                                  ? "Uma cobrança integral por ano · 12 meses de acesso · renovação automática anual"
+                                  : "Condições anuais configuradas para este plano"}
                               </p>
                             </div>
                           ) : (
@@ -1175,7 +1188,9 @@ export default function AssinarPage() {
                             </button>
                           ))}
                           <p style={{ textAlign: "center", fontSize: 11, color: "rgba(255,255,255,0.2)", marginTop: 4 }}>
-                            Condições anuais configuradas para este plano
+                            {primaryAnnual?.period === "/ano" && primaryAnnual.mode === "recurring"
+                              ? "Uma cobrança integral por ano · 12 meses de acesso · renovação automática anual"
+                              : "Condições anuais configuradas para este plano"}
                           </p>
                         </div>
                       ) : (

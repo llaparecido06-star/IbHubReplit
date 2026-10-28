@@ -5,6 +5,29 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface StripeSalesPlan {
+  id: string;
+  monthlyPriceId: string;
+  /** @minimum 1 */
+  monthlyCents: number;
+  annualPriceId: string;
+  /** @minimum 1 */
+  annualCents: number;
+}
+
+export type StripeSalesCatalogAccount =
+  (typeof StripeSalesCatalogAccount)[keyof typeof StripeSalesCatalogAccount];
+
+export const StripeSalesCatalogAccount = {
+  legacy: "legacy",
+  new: "new",
+} as const;
+
+export interface StripeSalesCatalog {
+  account: StripeSalesCatalogAccount;
+  plans: StripeSalesPlan[];
+}
+
 export type ChatMessageInputMetadata = { [key: string]: unknown };
 
 export interface ChatMessageInput {

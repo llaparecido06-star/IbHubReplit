@@ -8,6 +8,23 @@
 import * as zod from "zod";
 
 /**
+ * @summary Public checkout prices for new sales, without changing legacy contracts
+ */
+
+export const GetStripeSalesCatalogResponse = zod.object({
+  account: zod.enum(["legacy", "new"]),
+  plans: zod.array(
+    zod.object({
+      id: zod.string(),
+      monthlyPriceId: zod.string(),
+      monthlyCents: zod.int().min(1),
+      annualPriceId: zod.string(),
+      annualCents: zod.int().min(1),
+    }),
+  ),
+});
+
+/**
  * @summary Persist an authenticated message and its notification outbox atomically
  */
 export const persistChatMessageBodyContentMax = 10000;

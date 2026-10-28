@@ -96,5 +96,8 @@ export * from "./retailUnitContract";
 export * from "./revenueCatEventEnvelope";
 export * from "./revenueCatLifecycleEvent";
 export * from "./revenueCatPlanState";
+export * from "./stripeSalesCatalog";
+export * from "./stripeSalesCatalogAccount";
+export * from "./stripeSalesPlan";
 export * from "./validationErrorResponse";
 export * from "./validationErrorResponseIssuesItem";

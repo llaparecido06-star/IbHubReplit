@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { applySalesCatalog } from "@/lib/planBilling";
+import { getStripeSalesCatalog } from "@workspace/api-client-react";
 
 export interface DbPlan {
   id: string;
@@ -16,6 +18,7 @@ export interface DbPlan {
   stripe_price_id_annual_recurring?: string | null;
   price_cents_annual_onetime?: number | null;
   price_cents_annual_recurring?: number | null;
+  annual_recurring_interval?: "month" | "year";
   delivery_strategy?: string | null;
   ai_search_credits?: number | null;
   reveal_credits?: number | null;
@@ -38,40 +41,7 @@ export function calcDiscount(plan: DbPlan): number | null {
   return Math.round(((plan.original_price_cents - plan.price_cents) / plan.original_price_cents) * 100);
 }
 
-export type AnnualPlanOption = {
-  mode: "onetime" | "recurring";
-  priceCents: number;
-  label: string;
-  period: "/ano" | "/mês";
-  checkoutAvailable: boolean;
-};
-
-/**
- * Annual options only exist when both their Stripe price and display price were
- * explicitly configured by an admin. The UI must never invent a discount.
- */
-export function getAnnualPlanOptions(plan: DbPlan): AnnualPlanOption[] {
-  const options: AnnualPlanOption[] = [];
-  if ((plan.price_cents_annual_onetime ?? 0) > 0) {
-    options.push({
-      mode: "onetime",
-      priceCents: plan.price_cents_annual_onetime!,
-      label: "Pagamento anual",
-      period: "/ano",
-      checkoutAvailable: Boolean(plan.stripe_price_id_annual_onetime),
-    });
-  }
-  if ((plan.price_cents_annual_recurring ?? 0) > 0) {
-    options.push({
-      mode: "recurring",
-      priceCents: plan.price_cents_annual_recurring!,
-      label: "Compromisso anual",
-      period: "/mês",
-      checkoutAvailable: Boolean(plan.stripe_price_id_annual_recurring),
-    });
-  }
-  return options;
-}
+export { getAnnualPlanOptions, type AnnualPlanOption } from "@/lib/planBilling";
 
 export function formatCents(cents: number): string {
   return `R$ ${(cents / 100).toFixed(2).replace(".", ",")}`;
@@ -86,14 +56,17 @@ export function usePlans() {
     setLoading(true);
     setError(null);
     try {
-      const { data, error: err } = await supabase
+      const [{ data, error: err }, catalog] = await Promise.all([supabase
         .from("plans")
         .select("*")
         .eq("is_active", true)
-        .order("sort_order", { ascending: true });
+        .order("sort_order", { ascending: true }),
+        getStripeSalesCatalog({ signal: AbortSignal.timeout(15000), cache: "no-store" }),
+      ]);
       if (err) throw err;
-      setPlans((data ?? []) as DbPlan[]);
+      setPlans(applySalesCatalog((data ?? []) as DbPlan[], catalog));
     } catch (e) {
+      setPlans([]);
       setError(e instanceof Error ? e.message : "Erro ao carregar planos");
     } finally {
       setLoading(false);

@@ -15,8 +15,11 @@ const m = vi.hoisted(() => ({
   event: null as null | { id: string; type: string; data: { object: Record<string, unknown> } },
 }));
 const price = (id: string, amount = 14999) => ({
-  id, active: true, livemode: true, currency: "brl", unit_amount: amount,
-  product: "prod_new_basic", recurring: { interval: "month", interval_count: 1 },
+  id, active: true, livemode: true, currency: "brl",
+  unit_amount: id === "price_1UVXupQm4E2r8AupjsNQJQDg" ? 149999 : amount,
+  product: "prod_new_basic", recurring: {
+    interval: id === "price_1UVXupQm4E2r8AupjsNQJQDg" ? "year" : "month", interval_count: 1,
+  },
 });
 const subscription = (status = "active", id = "sub_new") => ({
   id, status, customer: "cus_new", metadata: { supabase_user_id: m.profile.id, plan: "basico" },
@@ -100,7 +103,7 @@ vi.mock("stripe", () => ({
       id: this.account === "new" ? "acct_1UQTTwQm4E2r8Aup" : "acct_legacy", charges_enabled: true,
     })) }; }
     get customers() { return { retrieve: vi.fn(async () => ({ id: "cus_" + (this.account === "new" ? "new" : "old") })) }; }
-    get prices() { return { retrieve: vi.fn(async () => price("price_1UVXroQm4E2r8Aup3Ndets5L")) }; }
+    get prices() { return { retrieve: vi.fn(async (id: string) => price(id)) }; }
     get subscriptions() { return {
       retrieve: vi.fn(async () => {
         if (m.providerFailure) throw new Error("provider offline");
@@ -147,6 +150,50 @@ beforeEach(() => {
   m.grant.mockReset();
 });
 describe("two merchant accounts, HTTP fixtures only", () => {
+  it("publishes only non-personal effective prices for new sales without touching contracts", async () => {
+    const result = await request(app).get("/api/stripe/sales-catalog");
+    expect(result.status).toBe(200);
+    expect(result.headers["cache-control"]).toBe("no-store");
+    expect(result.body.account).toBe("new");
+    expect(result.body.plans).toHaveLength(5);
+    expect(result.body.plans.find((p: any) => p.id === "basico")).toMatchObject({
+      annualPriceId: "price_1UVXupQm4E2r8AupjsNQJQDg", annualCents: 149999,
+    });
+    expect(JSON.stringify(result.body)).not.toMatch(/secret|customer|subscription|sk_live|whsec/);
+    expect(m.records).toHaveLength(0);
+    expect(m.created).not.toHaveBeenCalled();
+  });
+  it("preserves the legacy catalogue and fails closed if the new account is not released", async () => {
+    vi.stubEnv("STRIPE_CHECKOUT_ACCOUNT", "legacy");
+    expect((await request(app).get("/api/stripe/sales-catalog")).body).toEqual({ account: "legacy", plans: [] });
+    vi.stubEnv("STRIPE_CHECKOUT_ACCOUNT", "new");
+    vi.stubEnv("STRIPE_DUAL_ACCOUNT_READY", "false");
+    expect((await request(app).get("/api/stripe/sales-catalog")).status).toBe(503);
+    expect(m.created).not.toHaveBeenCalled();
+  });
+  it("charges the full year once per annual subscription period on the new account, without a monthly launch discount", async () => {
+    const result = await request(app).post("/api/stripe/create-annual-checkout-session")
+      .set("Authorization", "Bearer fixture").send({ planId: "basico", mode: "recurring" });
+    expect(result.status).toBe(200);
+    expect(m.created).toHaveBeenCalledTimes(1);
+    const [account, params] = m.created.mock.calls[0];
+    expect(account).toBe("new");
+    expect(params.mode).toBe("subscription");
+    expect(params.line_items).toEqual([{ price: "price_1UVXupQm4E2r8AupjsNQJQDg", quantity: 1 }]);
+    expect(params.subscription_data.metadata.annual_mode).toBe("recurring");
+    expect(params.discounts).toBeUndefined();
+    expect(params.payment_intent_data).toBeUndefined();
+    expect(m.records).toHaveLength(0);
+    expect(m.grant).not.toHaveBeenCalled();
+  });
+  it("cannot start a second annual purchase when a legacy subscription is still active", async () => {
+    m.legacyOpen = true;
+    const result = await request(app).post("/api/stripe/create-annual-checkout-session")
+      .set("Authorization", "Bearer fixture").send({ planId: "basico", mode: "recurring" });
+    expect(result.status).toBe(409);
+    expect(m.created).not.toHaveBeenCalled();
+    expect(m.grant).not.toHaveBeenCalled();
+  });
   it("accepts a nonfinancial portal snapshot without touching profiles, credits or event leases", async () => {
     m.event = { id: "evt_probe_fixture", type: "billing_portal.configuration.updated",
       data: { object: { id: "bpc_fixture", object: "billing_portal.configuration", active: true } } };
@@ -186,7 +233,7 @@ describe("two merchant accounts, HTTP fixtures only", () => {
   });
   it("checks the old merchant for paid subscriptions even if the profile has no current marker", async () => {
     m.legacyOpen = true;
-    expect((await checkout()).status).toBe(500);
+    expect((await checkout()).status).toBe(409);
     expect(m.created).not.toHaveBeenCalled();
   });
   it("sells a new credit pack on the new merchant without moving an existing legacy subscription", async () => {

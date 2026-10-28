@@ -159,6 +159,7 @@ const UNAUTHED_EXACT_PATHS = new Set([
   "/healthz",
   "/readyz",
   "/stripe/webhook",
+  "/stripe/sales-catalog",
   "/email/unsubscribe",
   "/email/crm-unsubscribe",
   "/crash",

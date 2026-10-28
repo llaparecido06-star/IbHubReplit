@@ -13,6 +13,18 @@ tags:
   - name: stripe
     description: Stripe payment operations
 paths:
+  /stripe/sales-catalog:
+    get:
+      operationId: getStripeSalesCatalog
+      summary: Public checkout prices for new sales, without changing legacy contracts
+      security: []
+      responses:
+        "200":
+          description: Effective sales-account price overrides; legacy uses the existing catalogue
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StripeSalesCatalog" }
+        "503": { description: Sales configuration unavailable; do not start checkout }
   /messages/send:
     post:
       operationId: persistChatMessage
@@ -659,6 +671,23 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    StripeSalesPlan:
+      type: object
+      required: [id, monthlyPriceId, monthlyCents, annualPriceId, annualCents]
+      properties:
+        id: { type: string }
+        monthlyPriceId: { type: string }
+        monthlyCents: { type: integer, minimum: 1 }
+        annualPriceId: { type: string }
+        annualCents: { type: integer, minimum: 1 }
+    StripeSalesCatalog:
+      type: object
+      required: [account, plans]
+      properties:
+        account: { type: string, enum: [legacy, new] }
+        plans:
+          type: array
+          items: { $ref: "#/components/schemas/StripeSalesPlan" }
     ChatMessageInput:
       type: object
       required: [conversation_id, sender_id, content]

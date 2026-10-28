@@ -3,6 +3,7 @@ import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import Stripe from "stripe";
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { GetStripeSalesCatalogResponse } from "@workspace/api-zod";
 import { applyPlanChangeToAllCredits } from "../lib/creditUtils.js";
 import { getCreditPurchaseEligibility } from "../lib/planCheck.js";
 import { getStripeCheckoutMode } from "../lib/stripeCheckoutMode.js";
@@ -22,6 +23,24 @@ import {
 } from "../lib/subscriptionEmail.js";
 
 const router: IRouter = Router();
+
+// Public, non-personal price metadata only. Checkout still authenticates and
+// verifies the actual price/account at the provider before creating a session.
+router.get("/stripe/sales-catalog", (_req: Request, res: Response) => {
+  res.set("Cache-Control", "no-store");
+  try {
+    const account = salesStripeAccount();
+    res.json(GetStripeSalesCatalogResponse.parse({
+      account,
+      plans: account === "new" ? Object.entries(NEW_STRIPE_PRICES).map(([id, p]) => ({
+        id, monthlyPriceId: p.monthly, monthlyCents: p.cents,
+        annualPriceId: p.annual, annualCents: p.annualCents,
+      })) : [],
+    }));
+  } catch {
+    res.status(503).json({ error: "Não foi possível confirmar as condições de pagamento. Tente novamente." });
+  }
+});
 
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL!;
 const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
@@ -94,7 +113,7 @@ async function assertNoExistingStripePurchase(userId: string): Promise<void> {
     .eq("id", userId).maybeSingle();
   if (error || !data) throw new Error("Não foi possível verificar assinaturas anteriores.");
   if (data.annual_plan_expires_at && Date.parse(data.annual_plan_expires_at) > Date.now()) {
-    throw new Error("Já existe uma contratação anual vigente.");
+    throw new LaunchOfferError("Já existe uma contratação anual vigente.", 409);
   }
   for (const [account, customerId] of [
     ["legacy", data.stripe_customer_id],
@@ -106,7 +125,7 @@ async function assertNoExistingStripePurchase(userId: string): Promise<void> {
     });
     if (subscriptions.has_more || subscriptions.data.some(s =>
       ["active","trialing","past_due","unpaid","paused","incomplete"].includes(s.status))) {
-      throw new Error("Já existe uma assinatura ou contratação em andamento. Gerencie-a antes de contratar outra.");
+      throw new LaunchOfferError("Já existe uma assinatura ou contratação em andamento. Gerencie-a antes de contratar outra.", 409);
     }
   }
 }
@@ -800,6 +819,10 @@ router.post("/stripe/create-annual-checkout-session", async (req: Request, res: 
 
     res.json({ url: session.url });
   } catch (err: unknown) {
+    if (err instanceof LaunchOfferError) {
+      res.status(err.status).json({ error: err.message });
+      return;
+    }
     const message = err instanceof Error ? err.message : "Erro ao criar sessão de checkout anual";
     res.status(500).json({ error: message });
   }
