@@ -2,7 +2,7 @@
 
 ## Estado desta entrega
 
-Adaptação do Checkout Studio aos quatro fluxos já existentes. **Não é a migração para a nova conta Stripe.**
+Adaptação do Checkout Studio aos quatro fluxos já existentes e preparação da operação com duas contas. **A nova conta NÃO está ativada para vendas e nenhuma assinatura foi migrada.**
 
 Código: [artifacts/api-server/src/routes/stripe.ts](artifacts/api-server/src/routes/stripe.ts).
 Testes HTTP com banco e Stripe simulados:
@@ -43,18 +43,29 @@ Preservados: autenticação, cliente associado à conta, preços/quantidades rea
 4. Ao trocar a conta de cobrança, confirmar a URL dos termos na conta nova antes de manter a opção ativa. O flag não configura nem verifica essa URL automaticamente.
 5. A exigência de nome empresarial foi mantida como no arquivo; ela pode tornar a contratação individual mais longa e alterar a disponibilidade de botões rápidos. Uma alteração dessa exigência deve ser decidida separadamente.
 
-## Troca de conta — ainda pendente
+## Troca controlada de conta — preparada, ainda NÃO ativada
 
-- A chave nova está separada em `STRIPE_NEW_SECRET_KEY`; não a copiar para arquivos, chat ou variáveis de frontend.
-- Os dez preços enviados pelo usuário foram conferidos na nova conta. Ainda não foram aplicados ao catálogo da aplicação.
-- A oferta da conta nova está preparada para os cinco produtos mensais, com 50% na primeira mensalidade e término em 06/11/2026 às 23h59 de Brasília.
-- Preparar identificação da conta por cliente/assinatura, tratamento independente dos webhooks e gestão dos assinantes antigos antes de direcionar novas vendas para a conta nova.
-- Conferir também pacotes de créditos, preços anuais sem recorrência eventualmente existentes e portal de assinaturas. Os cinco preços anuais enviados são recorrentes, não preços de pagamento único.
-- Publicar somente após essas validações e confirmação da configuração do ambiente publicado. Esta entrega não publica o projeto.
+- A chave nova continua separada em `STRIPE_NEW_SECRET_KEY`. **Não substituir `STRIPE_SECRET_KEY` nem o segredo do webhook antigo.** Clientes antigos seguem associados à conta antiga, clientes novos recebem um identificador separado. O plano da assinatura guarda a conta responsável. Portal, gestão financeira, alterações de plano e o benefício de convidado usam a conta da assinatura. **Novos pacotes de créditos seguem a conta de novas vendas**, mesmo quando a assinatura que autoriza a compra continua na conta antiga; eventos de pacotes antigos continuam aceitos pela conta original. Nenhuma assinatura/cartão foi migrado.
+- Os cinco preços mensais e cinco anuais recorrentes da nova conta ficam no servidor, separados do catálogo de preços antigos, com conferência do preço real na Stripe antes de abrir cada checkout. Anual único **não tem preço na conta nova** e devolve indisponível; não converter preço anual recorrente em pagamento único. Pacotes permanecem com preço dinâmico do catálogo.
+- Eventos de webhook são autenticados com o segredo **da própria conta**, sem confiar em conta, plano ou titular enviados pelo cliente. Com o esquema novo habilitado, uma reserva única protege o checkout e um registro persistente por conta/evento, com lease por usuário, permite repetição após falha sem processar duas vezes. Dados financeiros continuam no Supabase externo da aplicação.
+- Na conferência somente leitura de 28/10/2026, a nova conta tinha **10/10 preços válidos**, um código OFERTA50OFF ativo com 50% por um mês e restrição aos cinco produtos mensais. **Foram encontrados 0 endpoints de webhook na conta nova.** Isto impede a virada; uma venda sem webhook pode não liberar benefícios.
+
+### Sequência obrigatória antes da virada
+
+1. Aplicar `supabase/migrations/v210_stripe_account_transition.sql` **somente ao Supabase externo correto**, conferindo ACLs e a implantação das funções e colunas. A migração é aditiva e não muda planos/saldos. Não configurar `STRIPE_DUAL_ACCOUNT_READY=true` antes de aplicá-la.
+2. Confirmar no painel/publicação o endereço real de produção da API, o roteamento de `/api/stripe/webhook` e os eventos `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.payment_failed`. Cadastrar na **nova conta** um webhook para essa URL, guardar o respectivo signing secret **pelo fluxo seguro** como `STRIPE_NEW_WEBHOOK_SECRET` e testar entrega/autenticação de evento de teste da Stripe, sem compra real. Manter o webhook e segredo antigos.
+3. Criar/conferir a configuração do portal da nova conta e salvar seu ID não secreto como `STRIPE_NEW_PORTAL_CONFIGURATION_ID`. Validar URL de termos nessa conta antes de habilitar o aceite obrigatório.
+4. Conferir a chave nova por leitura da identidade da conta e os dez preços + oferta de novo; definir `STRIPE_NEW_ACCOUNT_VERIFIED=acct_1UQTTwQm4E2r8Aup` **somente depois da conferência**. Testar assinatura inválida, falha/retry e acesso/portal com fixtures antes de ativar o tráfego.
+5. Quando todas as dependências estiverem implantadas e autorizadas: `STRIPE_DUAL_ACCOUNT_READY=true` (mantendo vendas antigas) e, **separadamente**, `STRIPE_CHECKOUT_ACCOUNT=new` para novas vendas. Sem a migração, os segredos novos, a configuração do portal e a confirmação da conta, a troca falha sem iniciar pagamento.
+6. Acompanhar eventos, liberações, portal e painel financeiro das duas contas antes de tratar eventual migração de assinaturas existentes. Qualquer migração entre empresas requer consulta à Stripe e autorização específica; não assumir portabilidade de cartões.
+
+O código **não criou webhook, não aplicou a migração e não mudou variáveis de ambiente**. Esta entrega não publica nem faz compras reais.
 
 ## Verificação segura
 
-Os testes HTTP usam fixtures e mocks, sem banco ou contas reais e sem criar sessões Stripe reais. Cobrem os quatro fluxos, separação de desconto/código promocional, metadata, aceite condicionado e falhas do provedor.
+Os testes HTTP usam fixtures e mocks, sem contas reais e sem criar sessões Stripe reais. Cobrem os quatro fluxos, separação de desconto/código promocional, metadata, aceite condicionado, falhas do provedor e a transição de conta. A migração SQL foi exercitada em PGlite local isolado (reservas, repetição/falha, leases e permissões de colunas), sem aplicação no Supabase real.
+
+Na conferência somente leitura do Supabase externo e da Stripe antiga, as seis assinaturas Stripe registradas tinham clientes correspondentes no provedor e status coincidente. Não foi alterado nenhum cadastro, assinatura ou saldo.
 
 Uma validação futura com o provedor deve ocorrer em ambiente de teste isolado, com chaves, preços e clientes do mesmo ambiente. Cartões de teste não devem ser usados no checkout de produção. Não realizar compras reais como parte dos testes.
 

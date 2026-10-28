@@ -2,11 +2,17 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import Stripe from "stripe";
 import { createHash } from "node:crypto";
-import { PROVIDER_TIMEOUTS_MS } from "../lib/providerTimeouts.js";
 import { z } from "zod";
 import { applyPlanChangeToAllCredits } from "../lib/creditUtils.js";
 import { getCreditPurchaseEligibility } from "../lib/planCheck.js";
 import { getStripeCheckoutMode } from "../lib/stripeCheckoutMode.js";
+import {
+  customerColumn, dualStripeReady, newPricePlanMap, NEW_STRIPE_PRICES,
+  portalConfiguration, salesStripeAccount, stripeClient, subscriptionAccount,
+  validateNewPrice, verifyStripeWebhook, type StripeAccount,
+  verifyNewStripeIdentity,
+} from "../lib/stripeAccounts.js";
+import { claimStripeEvent, createReservedStripeCheckout, finishStripeEvent } from "../lib/stripeCheckoutReservation.js";
 import { LaunchOfferError, prepareLaunchOffer } from "../lib/launchOffer.js";
 import { validateBody } from "../middlewares/validate.js";
 import {
@@ -43,9 +49,6 @@ const PLAN_ID_ALIASES: Record<string, string> = {
   executive: "executivo",
 };
 
-const STRIPE_PORTAL_CONFIGURATION_ID =
-  process.env.STRIPE_PORTAL_CONFIGURATION_ID ?? "bpc_1U98rSHyY0Uat4N41SLL8r82";
-
 function normalizePlanId(planId: string | null | undefined): string | null {
   if (!planId) return null;
   const normalized = planId.trim().toLowerCase();
@@ -60,10 +63,12 @@ async function getProfileSubscriptionState(userId: string): Promise<{
   subscriptionId: string | null;
   status: string | null;
   plan: string | null;
+  account: StripeAccount;
+  annualUntil: string | null;
 }> {
   const { data, error } = await supabaseAdmin
     .from("profiles")
-    .select("stripe_subscription_id, stripe_subscription_status, plan")
+    .select(`stripe_subscription_id, stripe_subscription_status, plan, annual_plan_expires_at${dualStripeReady() ? ", stripe_subscription_account" : ""}`)
     .eq("id", userId)
     .maybeSingle();
   if (error) throw new Error(`Failed to load current subscription state: ${error.message}`);
@@ -71,12 +76,39 @@ async function getProfileSubscriptionState(userId: string): Promise<{
     stripe_subscription_id?: string | null;
     stripe_subscription_status?: string | null;
     plan?: string | null;
+    stripe_subscription_account?: string | null;
+    annual_plan_expires_at?: string | null;
   } | null;
   return {
     subscriptionId: row?.stripe_subscription_id ?? null,
     status: row?.stripe_subscription_status ?? null,
     plan: row?.plan ?? null,
+    account: subscriptionAccount(row ?? {}),
+    annualUntil: row?.annual_plan_expires_at ?? null,
   };
+}
+
+async function assertNoExistingStripePurchase(userId: string): Promise<void> {
+  const { data, error } = await supabaseAdmin.from("profiles")
+    .select("stripe_customer_id,stripe_new_customer_id,annual_plan_expires_at")
+    .eq("id", userId).maybeSingle();
+  if (error || !data) throw new Error("Não foi possível verificar assinaturas anteriores.");
+  if (data.annual_plan_expires_at && Date.parse(data.annual_plan_expires_at) > Date.now()) {
+    throw new Error("Já existe uma contratação anual vigente.");
+  }
+  for (const [account, customerId] of [
+    ["legacy", data.stripe_customer_id],
+    ["new", data.stripe_new_customer_id],
+  ] as const) {
+    if (!customerId) continue;
+    const subscriptions = await stripeClient(account).subscriptions.list({
+      customer: customerId, status: "all", limit: 100,
+    });
+    if (subscriptions.has_more || subscriptions.data.some(s =>
+      ["active","trialing","past_due","unpaid","paused","incomplete"].includes(s.status))) {
+      throw new Error("Já existe uma assinatura ou contratação em andamento. Gerencie-a antes de contratar outra.");
+    }
+  }
 }
 
 function getLegacyStripePlanOptions() {
@@ -149,11 +181,21 @@ async function fetchPlanPriceIds(): Promise<Map<string, string>> {
  * Reverse map from Stripe price ID → internal plan name.
  * Used by webhooks to identify which plan a payment was for.
  */
-async function buildPriceToplanMap(): Promise<Map<string, string>> {
+async function buildPriceToplanMap(account: StripeAccount = "legacy"): Promise<Map<string, string>> {
+  if (account === "new") return newPricePlanMap();
   const planPrices = await fetchPlanPriceIds();
   const m = new Map<string, string>();
   for (const [planId, priceId] of planPrices) {
     m.set(priceId, normalizePlanId(planId) ?? planId);
+  }
+  // Historical annual recurring and one-time purchases stay in the old account.
+  const { data, error } = await supabaseAdmin.from("plans")
+    .select("id,stripe_price_id_annual_recurring,stripe_price_id_annual_onetime");
+  if (error) throw new Error("Could not resolve historical Stripe prices.");
+  for (const row of data ?? []) {
+    for (const price of [row.stripe_price_id_annual_recurring, row.stripe_price_id_annual_onetime]) {
+      if (price) m.set(price, normalizePlanId(row.id) ?? row.id);
+    }
   }
   return m;
 }
@@ -209,6 +251,7 @@ function getInvoiceSubscriptionId(invoice: Stripe.Invoice): string | null {
 function resolvePlanFromSubscription(
   sub: Stripe.Subscription,
   priceToplan: Map<string, string>,
+  account: StripeAccount = "legacy",
 ): string | null {
   // Primary: inspect subscription items — always reflects latest plan after portal changes
   for (const item of sub.items.data) {
@@ -216,7 +259,7 @@ function resolvePlanFromSubscription(
     if (plan) return plan;
   }
   // Fallback: metadata (set at checkout; may be stale after portal plan change)
-  return normalizePlanId(sub.metadata?.plan);
+  return account === "legacy" ? normalizePlanId(sub.metadata?.plan) : null;
 }
 
 // ─── Allowed return URL hosts (security: prevent open-redirect) ───────────────
@@ -240,9 +283,7 @@ function isAllowedReturnUrl(url: string | undefined): boolean {
 }
 
 function getStripe(): Stripe {
-  const key = process.env.STRIPE_SECRET_KEY;
-  if (!key) throw new Error("STRIPE_SECRET_KEY not configured");
-  return new Stripe(key, { apiVersion: "2026-03-25.dahlia", timeout: PROVIDER_TIMEOUTS_MS.stripe });
+  return stripeClient("legacy");
 }
 
 /** Resolve authenticated user ID from Bearer token */
@@ -263,6 +304,7 @@ async function getUserId(req: Request, res: Response): Promise<string | null> {
 /** Profile row shape returned from Supabase select */
 interface ProfileRow {
   stripe_customer_id: string | null;
+  stripe_new_customer_id?: string | null;
   full_name: string | null;
 }
 
@@ -273,62 +315,66 @@ interface ProfileRow {
 async function resolveUserId(
   userIdFromMeta: string | undefined,
   customerId: string | undefined,
+  account: StripeAccount = "legacy",
 ): Promise<string | null> {
-  if (userIdFromMeta) return userIdFromMeta;
   if (!customerId) return null;
 
   const { data, error } = await supabaseAdmin
     .from("profiles")
     .select("id")
-    .eq("stripe_customer_id", customerId)
+    .eq(customerColumn(account), customerId)
     .maybeSingle();
   if (error) throw new Error(`Failed to resolve Stripe customer: ${error.message}`);
-
-  return (data as { id: string } | null)?.id ?? null;
+  const matched = (data as { id: string } | null)?.id ?? null;
+  // Metadata cannot take ownership of another customer's purchased event.
+  if (matched && userIdFromMeta && matched !== userIdFromMeta) throw new Error("Stripe customer ownership mismatch.");
+  return matched;
 }
 
 /** Get or create a Stripe customer for a user */
-async function getOrCreateCustomer(stripe: Stripe, userId: string, email: string | null): Promise<string> {
+async function getOrCreateCustomer(stripe: Stripe, userId: string, email: string | null, account: StripeAccount = "legacy"): Promise<string> {
+  const column = customerColumn(account);
   const { data } = await supabaseAdmin
     .from("profiles")
-    .select("stripe_customer_id, full_name")
+    .select(`${column}, full_name`)
     .eq("id", userId)
     .maybeSingle();
 
   const profile = data as ProfileRow | null;
 
-  if (profile?.stripe_customer_id) {
+  const existingId = profile?.[column as keyof ProfileRow] as string | null | undefined;
+  if (existingId) {
     // Verify the customer exists in the current Stripe mode (test vs live).
     // A customer created in test mode will fail with "No such customer" when
     // the live-mode key is used (and vice-versa). In that case, clear the
     // stale ID and fall through to create a fresh one in the correct mode.
     try {
-      const existing = await stripe.customers.retrieve(profile.stripe_customer_id);
+      const existing = await stripe.customers.retrieve(existingId);
       if (!(existing as Stripe.DeletedCustomer).deleted) {
-        return profile.stripe_customer_id;
+        return existingId;
       }
       // Customer was deleted in Stripe — clear it and create a new one
     } catch (err: unknown) {
       if (!(err instanceof Stripe.errors.StripeError) || err.code !== "resource_missing") throw err;
-      // resource_missing = customer belongs to the other mode — fall through
+      // Never delete the reference: it may belong to the other merchant.
     }
-    // Clear the stale or deleted customer ID before creating a new one
-    await supabaseAdmin
-      .from("profiles")
-      .update({ stripe_customer_id: null })
-      .eq("id", userId);
+    throw new Error("Cliente da conta Stripe não encontrado; requer conciliação antes de comprar.");
   }
 
   const customer = await stripe.customers.create({
     email: email ?? undefined,
     name: profile?.full_name ?? undefined,
     metadata: { supabase_user_id: userId },
-  });
+  }, { idempotencyKey: `ibhub-customer:${account}:${userId}` });
 
-  await supabaseAdmin
-    .from("profiles")
-    .update({ stripe_customer_id: customer.id })
-    .eq("id", userId);
+  const { data: updated, error: updateError } = await supabaseAdmin
+    .from("profiles").update({ [column]: customer.id }).eq("id", userId)
+    .is(column, null).select("id").maybeSingle();
+  if (updateError) throw updateError;
+  if (!updated) {
+    const { data: current, error } = await supabaseAdmin.from("profiles").select(column).eq("id", userId).single();
+    if (error || (current as Record<string, string | null> | null)?.[column] !== customer.id) throw new Error("Conflito de cliente Stripe; requer conciliação.");
+  }
 
   return customer.id;
 }
@@ -383,7 +429,8 @@ router.post("/stripe/upgrade-subscription", async (req: Request, res: Response) 
     return;
   }
 
-  const priceId = planPrices.get(plan);
+  const accountForUpgrade = dualStripeReady() ? (await getProfileSubscriptionState(userId)).account : "legacy";
+  const priceId = accountForUpgrade === "new" ? NEW_STRIPE_PRICES[normalizePlanId(plan) ?? ""]?.monthly : planPrices.get(plan);
   if (!priceId || !priceId.startsWith("price_")) {
     res.status(503).json({
       error: `Price ID não configurado para o plano "${plan}". Configure no Plan Builder.`,
@@ -392,10 +439,24 @@ router.post("/stripe/upgrade-subscription", async (req: Request, res: Response) 
   }
 
   try {
-    const stripe = getStripe();
+    const current = await getProfileSubscriptionState(userId);
+    const account = current.account;
+    const stripe = stripeClient(account);
+    if (account === "new") {
+      await verifyNewStripeIdentity(stripe);
+      const expected = NEW_STRIPE_PRICES[normalizePlanId(plan) ?? ""];
+      if (!expected) throw new Error("Plano não configurado na nova conta.");
+      await validateNewPrice(stripe, normalizePlanId(plan)!, "monthly");
+    }
 
     // Retrieve current subscription to find the item ID to replace
     const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+    const { data: identity } = await supabaseAdmin.from("profiles")
+      .select(customerColumn(account)).eq("id", userId).single();
+    const subscriptionCustomer = typeof subscription.customer === "string" ? subscription.customer : subscription.customer.id;
+    if (!identity || (identity as Record<string, string | null>)[customerColumn(account)] !== subscriptionCustomer) {
+      res.status(409).json({ error: "Assinatura não pertence a este cliente Stripe." }); return;
+    }
 
     if (subscription.status === "canceled") {
       res.status(400).json({
@@ -409,15 +470,20 @@ router.post("/stripe/upgrade-subscription", async (req: Request, res: Response) 
       res.status(400).json({ error: "Não foi possível identificar o item da assinatura." });
       return;
     }
+    if (subscription.items.data[0].price.id === priceId) {
+      res.json({ ok: true, plan, subscription_id: subscription.id, status: subscription.status,
+        current_period_end: getPeriodEnd(subscription) });
+      return;
+    }
 
     // Update subscription with proration:
     // - 'create_prorations' charges/credits the difference for the current period
     // - The billing_cycle_anchor is preserved (renewal stays on the original day)
     const updated = await stripe.subscriptions.update(subscriptionId, {
-      items: [{ id: itemId, price: priceId }],
+      items: [{ id: itemId, price: account === "new" ? NEW_STRIPE_PRICES[normalizePlanId(plan)!].monthly : priceId }],
       proration_behavior: "create_prorations",
       metadata: { supabase_user_id: userId, plan },
-    });
+    }, { idempotencyKey: `ibhub-upgrade:${account}:${userId}:${subscriptionId}:${plan}:${Math.floor(Date.now()/1_800_000)}` });
 
     req.log.info({ userId, plan, subscriptionId, status: updated.status }, "Subscription upgraded with proration");
 
@@ -460,7 +526,13 @@ router.post("/stripe/create-checkout-session", async (req: Request, res: Respons
     return;
   }
 
-  const planPrices = await fetchPlanPriceIds();
+  let account: StripeAccount;
+  try { account = salesStripeAccount(); } catch {
+    res.status(503).json({ error: "Nova conta de pagamentos ainda não liberada." }); return;
+  }
+  const planPrices = account === "new"
+    ? new Map(Object.entries(NEW_STRIPE_PRICES).map(([id, p]) => [id, p.monthly]))
+    : await fetchPlanPriceIds();
   const priceId = planPrices.get(plan);
   if (!priceId || !priceId.startsWith("price_")) {
     res.status(503).json({
@@ -471,7 +543,7 @@ router.post("/stripe/create-checkout-session", async (req: Request, res: Respons
   }
 
   // Detect test/live mode mismatch
-  const secretKey = process.env.STRIPE_SECRET_KEY;
+  const secretKey = process.env[account === "new" ? "STRIPE_NEW_SECRET_KEY" : "STRIPE_SECRET_KEY"]!;
   const isTestKey = secretKey.startsWith("sk_test_");
   const isTestPrice = priceId.includes("_test_");
   if (isTestKey && !isTestPrice) {
@@ -496,27 +568,37 @@ router.post("/stripe/create-checkout-session", async (req: Request, res: Respons
   const resolvedCancel  = (cancelUrl  && isAllowedReturnUrl(cancelUrl))  ? cancelUrl  : defaultCancel;
 
   try {
-    const stripe = getStripe();
+    const stripe = stripeClient(account);
+    if (account === "new") {
+      await verifyNewStripeIdentity(stripe);
+      const current = await getProfileSubscriptionState(userId);
+      if ((current.subscriptionId && (!current.status || ["active","trialing","past_due","unpaid","paused","incomplete"].includes(current.status)))
+        || (current.annualUntil && Date.parse(current.annualUntil) > Date.now())) {
+        res.status(409).json({ error: "Você já possui uma assinatura. Gerencie-a antes de contratar outra." }); return;
+      }
+      await assertNoExistingStripePurchase(userId);
+      await validateNewPrice(stripe, plan, "monthly");
+    }
 
     const { data: authData } = await supabaseAdmin.auth.admin.getUserById(userId);
     const email = authData?.user?.email ?? null;
 
-    const customerId = await getOrCreateCustomer(stripe, userId, email);
+    const customerId = await getOrCreateCustomer(stripe, userId, email, account);
 
     let offer: Awaited<ReturnType<typeof prepareLaunchOffer>> | undefined;
     if (launchOffer) {
       const { data: catalog, error: catalogError } = await supabaseAdmin.from("plans")
         .select("price_cents, is_active, stripe_price_id").eq("id", plan).single();
-      if (catalogError || !catalog || catalog.stripe_price_id !== priceId) {
+      if (catalogError || !catalog || (account === "legacy" && catalog.stripe_price_id !== priceId)) {
         throw new LaunchOfferError("Não foi possível confirmar o plano da oferta.", 503);
       }
       offer = await prepareLaunchOffer({
-        stripe, plan, customerId, catalog,
+        stripe, plan, customerId, catalog: { ...catalog, stripe_price_id: priceId },
         subscription: await getProfileSubscriptionState(userId),
       });
     }
 
-    const session = await stripe.checkout.sessions.create({
+    const sessionParams: Stripe.Checkout.SessionCreateParams = {
       customer: customerId,
       mode: "subscription",
       line_items: [{ price: priceId, quantity: 1 }],
@@ -546,7 +628,11 @@ router.post("/stripe/create-checkout-session", async (req: Request, res: Respons
       customer_update: { address: "auto", name: "auto" },
       // Omit payment_method_types to let Stripe show all enabled methods
       // including card, Pix, and boleto (configured per-product in Stripe Dashboard)
-    }, offer ? {
+    };
+    const session = account === "new"
+      ? await createReservedStripeCheckout(supabaseAdmin, stripe, account, userId,
+          `monthly:${plan}:${launchOffer ? "launch" : "regular"}`, sessionParams)
+      : await stripe.checkout.sessions.create(sessionParams, offer ? {
       idempotencyKey: createHash("sha256")
         .update(`launch_2026:${userId}:${plan}:${priceId}:${Math.floor(Date.now() / 1_800_000)}`)
         .digest("hex"),
@@ -601,7 +687,14 @@ router.post("/stripe/create-annual-checkout-session", async (req: Request, res: 
     stripe_price_id_annual_recurring: string | null;
   } | null;
 
-  const priceId = mode === "onetime"
+  let account: StripeAccount;
+  try { account = salesStripeAccount(); } catch {
+    res.status(503).json({ error: "Nova conta de pagamentos ainda não liberada." }); return;
+  }
+  if (account === "new" && mode === "onetime") {
+    res.status(503).json({ error: "Pagamento único anual não configurado na nova conta. Nenhum pagamento foi iniciado." }); return;
+  }
+  const priceId = account === "new" ? NEW_STRIPE_PRICES[planId]?.annual : mode === "onetime"
     ? planData?.stripe_price_id_annual_onetime
     : planData?.stripe_price_id_annual_recurring;
 
@@ -620,8 +713,17 @@ router.post("/stripe/create-annual-checkout-session", async (req: Request, res: 
   const resolvedCancel  = (cancelUrl  && isAllowedReturnUrl(cancelUrl))  ? cancelUrl  : defaultCancel;
 
   try {
-    const stripe = getStripe();
-    const stripePrice = await stripe.prices.retrieve(priceId);
+    const stripe = stripeClient(account);
+    if (account === "new") {
+      await verifyNewStripeIdentity(stripe);
+      const current = await getProfileSubscriptionState(userId);
+      if ((current.subscriptionId && (!current.status || ["active","trialing","past_due","unpaid","paused","incomplete"].includes(current.status)))
+        || (current.annualUntil && Date.parse(current.annualUntil) > Date.now())) {
+        res.status(409).json({ error: "Você já possui uma assinatura." }); return;
+      }
+      await assertNoExistingStripePurchase(userId);
+    }
+    const stripePrice = account === "new" ? await validateNewPrice(stripe, planId, "annual") : await stripe.prices.retrieve(priceId);
     const checkoutMode = getStripeCheckoutMode(stripePrice);
     const configuredCheckoutMode = mode === "recurring" ? "subscription" : "payment";
 
@@ -634,12 +736,12 @@ router.post("/stripe/create-annual-checkout-session", async (req: Request, res: 
 
     const { data: authData } = await supabaseAdmin.auth.admin.getUserById(userId);
     const email = authData?.user?.email ?? null;
-    const customerId = await getOrCreateCustomer(stripe, userId, email);
+    const customerId = await getOrCreateCustomer(stripe, userId, email, account);
 
     let session: Stripe.Checkout.Session;
 
     if (checkoutMode === "payment") {
-      session = await stripe.checkout.sessions.create({
+      const params: Stripe.Checkout.SessionCreateParams = {
         customer: customerId,
         mode: "payment",
         line_items: [{ price: priceId, quantity: 1 }],
@@ -662,9 +764,10 @@ router.post("/stripe/create-annual-checkout-session", async (req: Request, res: 
           ? { consent_collection: { terms_of_service: "required" as const } }
           : {}),
         customer_update: { address: "auto", name: "auto" },
-      });
+      };
+      session = await stripe.checkout.sessions.create(params);
     } else {
-      session = await stripe.checkout.sessions.create({
+      const params: Stripe.Checkout.SessionCreateParams = {
         customer: customerId,
         mode: "subscription",
         line_items: [{ price: priceId, quantity: 1 }],
@@ -689,7 +792,10 @@ router.post("/stripe/create-annual-checkout-session", async (req: Request, res: 
           ? { consent_collection: { terms_of_service: "required" as const } }
           : {}),
         customer_update: { address: "auto", name: "auto" },
-      });
+      };
+      session = account === "new"
+        ? await createReservedStripeCheckout(supabaseAdmin, stripe, account, userId, `annual:${planId}`, params)
+        : await stripe.checkout.sessions.create(params);
     }
 
     res.json({ url: session.url });
@@ -712,23 +818,25 @@ router.post("/stripe/create-portal-session", async (req: Request, res: Response)
   const webBase = process.env.WEB_BASE_URL ?? "";
 
   try {
-    const stripe = getStripe();
-
     const { data } = await supabaseAdmin
       .from("profiles")
-      .select("stripe_customer_id")
+      .select(dualStripeReady() ? "stripe_customer_id,stripe_new_customer_id,stripe_subscription_account" : "stripe_customer_id")
       .eq("id", userId)
       .maybeSingle();
 
-    const customerId = (data as { stripe_customer_id: string | null } | null)?.stripe_customer_id;
+    const row = data as Record<string, string | null> | null;
+    const account = row?.stripe_subscription_account === "new"
+      || (!row?.stripe_subscription_account && row?.stripe_new_customer_id && !row?.stripe_customer_id)
+      ? "new" : subscriptionAccount((row ?? {}) as { stripe_subscription_account?: string | null });
+    const customerId = row?.[customerColumn(account)];
     if (!customerId) {
       res.status(400).json({ error: "Nenhuma assinatura encontrada para este usuário." });
       return;
     }
 
-    const session = await stripe.billingPortal.sessions.create({
+    const session = await stripeClient(account).billingPortal.sessions.create({
       customer: customerId,
-      configuration: STRIPE_PORTAL_CONFIGURATION_ID,
+      configuration: portalConfiguration(account),
       return_url: `${webBase}/minha-conta`,
     });
 
@@ -837,12 +945,15 @@ router.post(
     : `${webBase}/mercado`;
 
   try {
-    const stripe = getStripe();
+    // A new pack is a new sale, not a change to the old recurring subscription.
+    const account = salesStripeAccount();
+    const stripe = stripeClient(account);
+    if (account === "new") await verifyNewStripeIdentity(stripe);
     const { data: authData } = await supabaseAdmin.auth.admin.getUserById(userId);
     const email = authData?.user?.email ?? null;
-    const customerId = await getOrCreateCustomer(stripe, userId, email);
+    const customerId = await getOrCreateCustomer(stripe, userId, email, account);
 
-    const session = await stripe.checkout.sessions.create({
+    const params: Stripe.Checkout.SessionCreateParams = {
       customer: customerId,
       mode: "payment",
       line_items: [
@@ -887,7 +998,10 @@ router.post(
         ? { consent_collection: { terms_of_service: "required" as const } }
         : {}),
       customer_update: { address: "auto", name: "auto" },
-    });
+    };
+    const session = account === "new"
+      ? await createReservedStripeCheckout(supabaseAdmin, stripe, account, userId, `credits:${pkg.id}`, params)
+      : await stripe.checkout.sessions.create(params);
 
     res.json({ url: session.url });
   } catch (err: unknown) {
@@ -898,38 +1012,41 @@ router.post(
 
 // ─── POST /stripe/webhook ─────────────────────────────────────────────────────
 router.post("/stripe/webhook", async (req: Request, res: Response) => {
-  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
-  if (!webhookSecret) {
-    res.status(500).json({ error: "Webhook secret not configured" });
-    return;
-  }
-  if (!process.env.STRIPE_SECRET_KEY) {
-    res.status(500).json({ error: "Stripe not configured" });
-    return;
-  }
-
   const sig = req.headers["stripe-signature"];
   if (!sig || typeof sig !== "string") {
     res.status(400).json({ error: "Missing stripe-signature header" });
     return;
   }
 
-  let event: Stripe.Event;
+  let verified: ReturnType<typeof verifyStripeWebhook>;
   try {
-    const stripe = getStripe();
-    event = stripe.webhooks.constructEvent(req.body as Buffer, sig, webhookSecret);
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Signature verification failed";
-    res.status(400).json({ error: `Webhook signature verification failed: ${message}` });
+    verified = verifyStripeWebhook(req.body as Buffer, sig);
+  } catch {
+    res.status(400).json({ error: "Webhook signature verification failed" });
     return;
   }
+  const { account, stripe, event } = verified;
+  let lease: { token: string; duplicate: boolean } | null = null;
 
   try {
+    if (dualStripeReady()) {
+      const object = event.data.object as unknown as { customer?: string | { id: string } | null; metadata?: { supabase_user_id?: string } };
+      const customerId = typeof object.customer === "string" ? object.customer : object.customer?.id;
+      // Provider-authenticated customer is authoritative; metadata cannot substitute it.
+      const targetUser = await resolveUserId(object.metadata?.supabase_user_id, customerId, account);
+      if (targetUser) {
+        lease = await claimStripeEvent(supabaseAdmin, account, event.id, targetUser);
+        if (lease.duplicate) { res.json({ received: true }); return; }
+      } else if (["checkout.session.completed", "checkout.session.async_payment_succeeded",
+        "customer.subscription.updated", "customer.subscription.deleted", "invoice.payment_failed"].includes(event.type)) {
+        throw new Error("Stripe customer not linked; retry after reconciliation.");
+      }
+    }
     switch (event.type) {
       case "checkout.session.completed": {
         const sess   = event.data.object as Stripe.Checkout.Session;
         const custId = typeof sess.customer === "string" ? sess.customer : undefined;
-        const userId = await resolveUserId(sess.metadata?.supabase_user_id, custId);
+        const userId = await resolveUserId(sess.metadata?.supabase_user_id, custId, account);
         if (!userId) break;
 
         // ── One-time credit purchase ──────────────────────────────────────────
@@ -957,13 +1074,17 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
 
         // ── One-time annual payment ───────────────────────────────────────────
         if (sess.metadata?.annual_mode === "onetime") {
+          if (sess.payment_status !== "paid") break;
           const plan = normalizePlanId(sess.metadata?.plan);
           if (plan) {
-            const expiresAt = new Date();
+            const current = await getProfileSubscriptionState(userId);
+            if (current.subscriptionId && ["active","trialing","past_due"].includes(current.status ?? "")) break;
+            const expiresAt = new Date(sess.created * 1000);
             expiresAt.setFullYear(expiresAt.getFullYear() + 1);
             await updateProfileOrThrow(userId, {
               annual_plan:            plan,
               annual_plan_expires_at: expiresAt.toISOString(),
+              ...(dualStripeReady() ? { stripe_annual_account: account } : {}),
               plan,
             });
             await applyPlanChangeToAllCredits(userId);
@@ -981,8 +1102,7 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
 
         // ── Subscription checkout ─────────────────────────────────────────────
         if (sess.subscription) {
-          const stripe      = getStripe();
-          const priceToplan = await buildPriceToplanMap();
+          const priceToplan = await buildPriceToplanMap(account);
           // Expand items so we can resolve plan from price IDs (portal upgrades have no metadata)
           const sub  = await stripe.subscriptions.retrieve(sess.subscription as string, {
             expand: ["items.data.price"],
@@ -994,12 +1114,22 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
             );
             break;
           }
-          const plan      = resolvePlanFromSubscription(sub, priceToplan);
+          const current = await getProfileSubscriptionState(userId);
+          if (current.subscriptionId && current.subscriptionId !== sub.id
+            && ["active","trialing","past_due"].includes(current.status ?? "")) {
+            req.log.warn({ account, status: sub.status }, "different active subscription owns this profile");
+            break;
+          }
+          const plan      = resolvePlanFromSubscription(sub, priceToplan, account);
+          if (!plan) {
+            throw new Error("Unknown subscription price; no benefit granted");
+          }
           const periodEnd = getPeriodEnd(sub);
           const billingDay = getBillingDay(sub);
           const update: Record<string, unknown> = {
             stripe_subscription_id:     sub.id,
             stripe_subscription_status: sub.status,
+            ...(dualStripeReady() ? { stripe_subscription_account: account } : {}),
             ...(periodEnd   ? { stripe_current_period_end: periodEnd } : {}),
             ...(billingDay  ? { billing_day: billingDay }               : {}),
           };
@@ -1025,7 +1155,7 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
       case "checkout.session.async_payment_succeeded": {
         const sess   = event.data.object as Stripe.Checkout.Session;
         const custId = typeof sess.customer === "string" ? sess.customer : undefined;
-        const userId = await resolveUserId(sess.metadata?.supabase_user_id, custId);
+        const userId = await resolveUserId(sess.metadata?.supabase_user_id, custId, account);
         if (!userId) break;
 
         if (sess.metadata?.credit_package_id) {
@@ -1040,6 +1170,22 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
             break;
           }
           req.log.info({ sessionId: sess.id, userId, iaCredits, aiCredits, revelationCredits }, "async one-time credits granted");
+        } else if (sess.metadata?.annual_mode === "onetime" && sess.payment_status === "paid") {
+          const plan = normalizePlanId(sess.metadata?.plan);
+          if (!plan) break;
+          const current = await getProfileSubscriptionState(userId);
+          if (current.subscriptionId && ["active","trialing","past_due"].includes(current.status ?? "")) break;
+          const expiresAt = new Date(sess.created * 1000);
+          expiresAt.setFullYear(expiresAt.getFullYear() + 1);
+          await updateProfileOrThrow(userId, {
+            annual_plan: plan, annual_plan_expires_at: expiresAt.toISOString(), plan,
+            ...(dualStripeReady() ? { stripe_annual_account: account } : {}),
+          });
+          await applyPlanChangeToAllCredits(userId);
+          await enqueueSubscriptionActivatedEmail({
+            userId, planId: plan, billingCycle: "anual", provider: "stripe",
+            activationKey: `stripe-annual:${sess.id}:${plan}`,
+          });
         }
         break;
       }
@@ -1047,11 +1193,18 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
       case "customer.subscription.updated": {
         const sub         = event.data.object as Stripe.Subscription;
         const custId      = typeof sub.customer === "string" ? sub.customer : undefined;
-        const userId      = await resolveUserId(sub.metadata?.supabase_user_id, custId);
-        const priceToplan = await buildPriceToplanMap();
-        const plan        = resolvePlanFromSubscription(sub, priceToplan);
+        const userId      = await resolveUserId(sub.metadata?.supabase_user_id, custId, account);
+        const priceToplan = await buildPriceToplanMap(account);
+        const plan        = resolvePlanFromSubscription(sub, priceToplan, account);
         if (userId) {
           const current = await getProfileSubscriptionState(userId);
+          if (current.subscriptionId && (current.subscriptionId !== sub.id || current.account !== account)) {
+            // Do not let another account's old event supersede the active owner.
+            break;
+          }
+          // Out-of-order webhooks must not roll an entitlement back.
+          const live = await stripe.subscriptions.retrieve(sub.id, { expand: ["items.data.price"] });
+          if (live.status !== sub.status || live.items.data[0]?.price.id !== sub.items.data[0]?.price.id) break;
           const incomingEntitled = hasSubscriptionEntitlement(sub.status);
           const currentEntitled = current.status === "active"
             || current.status === "trialing"
@@ -1073,11 +1226,13 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
             );
             break;
           }
-          const periodEnd  = getPeriodEnd(sub);
-          const billingDay = getBillingDay(sub);
+          const periodEnd  = getPeriodEnd(live);
+          const billingDay = getBillingDay(live);
+          if (incomingEntitled && !plan) throw new Error("Unknown subscription price; no benefit changed");
           const update: Record<string, unknown> = {
             stripe_subscription_id:     sub.id,
             stripe_subscription_status: sub.status,
+            ...(dualStripeReady() ? { stripe_subscription_account: account } : {}),
             ...(periodEnd  ? { stripe_current_period_end: periodEnd } : {}),
             ...(billingDay ? { billing_day: billingDay }               : {}),
           };
@@ -1114,10 +1269,10 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
       case "customer.subscription.deleted": {
         const sub    = event.data.object as Stripe.Subscription;
         const custId = typeof sub.customer === "string" ? sub.customer : undefined;
-        const userId = await resolveUserId(sub.metadata?.supabase_user_id, custId);
+        const userId = await resolveUserId(sub.metadata?.supabase_user_id, custId, account);
         if (userId) {
           const current = await getProfileSubscriptionState(userId);
-          if (current.subscriptionId && current.subscriptionId !== sub.id) {
+          if (current.subscriptionId !== sub.id || current.account !== account) {
             req.log.warn(
               {
                 userId,
@@ -1128,9 +1283,11 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
             );
             break;
           }
-          const periodEnd = getPeriodEnd(sub);
+          const live = await stripe.subscriptions.retrieve(sub.id);
+          if (hasSubscriptionEntitlement(live.status)) break;
+          const periodEnd = getPeriodEnd(live);
           await updateProfileOrThrow(userId, {
-            plan:                       "gratuito",
+            plan: current.annualUntil && Date.parse(current.annualUntil) > Date.now() ? current.plan : "gratuito",
             stripe_subscription_status: "canceled",
             ...(periodEnd ? { stripe_current_period_end: periodEnd } : {}),
           });
@@ -1154,15 +1311,11 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
       case "invoice.payment_failed": {
         const inv      = event.data.object as Stripe.Invoice;
         const custId   = typeof inv.customer === "string" ? inv.customer : undefined;
-        const userId   = await resolveUserId(undefined, custId);
+        const userId   = await resolveUserId(undefined, custId, account);
         if (userId) {
           const current = await getProfileSubscriptionState(userId);
           const failedSubscriptionId = getInvoiceSubscriptionId(inv);
-          if (
-            failedSubscriptionId
-            && current.subscriptionId
-            && failedSubscriptionId !== current.subscriptionId
-          ) {
+          if (!failedSubscriptionId || failedSubscriptionId !== current.subscriptionId || current.account !== account) {
             req.log.warn(
               {
                 userId,
@@ -1173,6 +1326,8 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
             );
             break;
           }
+          const live = await stripe.subscriptions.retrieve(failedSubscriptionId);
+          if (live.status !== "past_due") break;
           await updateProfileOrThrow(userId, { stripe_subscription_status: "past_due" });
           if (current.plan && current.plan !== "gratuito") {
             const paymentUrl = typeof (inv as any).hosted_invoice_url === "string"
@@ -1191,8 +1346,15 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
         break;
       }
     }
+    if (lease && !lease.duplicate) await finishStripeEvent(supabaseAdmin, account, event.id, lease.token, true);
   } catch (err: unknown) {
-    console.error("Stripe webhook handler error:", err);
+    if (lease && !lease.duplicate) {
+      try { await finishStripeEvent(supabaseAdmin, account, event.id, lease.token, false); } catch { /* lease times out and can retry */ }
+    }
+    req.log.error({
+      account, eventType: event.type,
+      errorType: err instanceof Error ? err.name : "unknown",
+    }, "Stripe webhook processing failed; provider will retry");
     res.status(500).json({ error: "Webhook handler error" });
     return;
   }

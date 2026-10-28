@@ -1,10 +1,10 @@
 import { Router, type Request, type Response } from "express";
 import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import Stripe from "stripe";
-import { PROVIDER_TIMEOUTS_MS } from "../lib/providerTimeouts.js";
 import { z } from "zod";
 import { applyPlanChangeToAllCredits } from "../lib/creditUtils.js";
 import { requireAdminPermission, resolveUserId } from "../lib/planCheck.js";
+import { customerColumn, dualStripeReady, stripeClient, subscriptionAccount } from "../lib/stripeAccounts.js";
 
 const router = Router();
 const supabaseAdmin = createClient(
@@ -30,15 +30,13 @@ type Profile = {
   plan: string | null;
   courtesy_until: string | null;
   stripe_customer_id: string | null;
+  stripe_new_customer_id?: string | null;
+  stripe_subscription_account?: string | null;
   stripe_subscription_id: string | null;
   stripe_subscription_status: string | null;
 };
 
-function getStripe(): Stripe {
-  const key = process.env.STRIPE_SECRET_KEY;
-  if (!key) throw new Error("Stripe is not configured");
-  return new Stripe(key, { apiVersion: "2026-03-25.dahlia", timeout: PROVIDER_TIMEOUTS_MS.stripe });
-}
+const getStripe = () => stripeClient("legacy");
 
 async function requireFinanceAdmin(req: Request, res: Response, permission: "finance.read" | "finance.manage"): Promise<string | null> {
   const adminId = await resolveUserId(req, res);
@@ -116,17 +114,20 @@ async function listAll<T>(
 async function loadProfiles(): Promise<Profile[]> {
   const { data, error } = await supabaseAdmin
     .from("profiles")
-    .select("id,full_name,username,plan,courtesy_until,stripe_customer_id,stripe_subscription_id,stripe_subscription_status")
-    .or("stripe_customer_id.not.is.null,stripe_subscription_id.not.is.null,courtesy_until.not.is.null");
+    .select("id,full_name,username,plan,courtesy_until,stripe_customer_id,stripe_subscription_id,stripe_subscription_status"
+      + (dualStripeReady() ? ",stripe_new_customer_id,stripe_subscription_account" : ""))
+    .or("stripe_customer_id.not.is.null,stripe_subscription_id.not.is.null,courtesy_until.not.is.null"
+      + (dualStripeReady() ? ",stripe_new_customer_id.not.is.null" : ""));
   if (error) throw new Error(`Failed to load finance profiles: ${error.message}`);
-  return (data ?? []) as Profile[];
+  return (data ?? []) as unknown as Profile[];
 }
 
 async function resolveCurrentSubscription(stripe: Stripe, profile: Profile): Promise<Stripe.Subscription | null> {
-  if (!profile.stripe_customer_id && !profile.stripe_subscription_id) return null;
-  const subscriptions = profile.stripe_customer_id
+  const customerId = profile[customerColumn(subscriptionAccount(profile))];
+  if (!customerId && !profile.stripe_subscription_id) return null;
+  const subscriptions = customerId
     ? (await stripe.subscriptions.list({
-        customer: profile.stripe_customer_id,
+        customer: customerId,
         status: "all",
         limit: 100,
         expand: ["data.items.data.price", "data.latest_invoice"],
@@ -157,6 +158,8 @@ async function loadEmailMap(): Promise<Map<string, string | null>> {
 
 async function buildFinanceData() {
   const stripe = getStripe();
+  // Fail closed if the dual-account dashboard is enabled but the new merchant is unavailable.
+  const newStripe = dualStripeReady() ? stripeClient("new") : null;
   const [profiles, emails, subscriptions, charges, openInvoices] = await Promise.all([
     loadProfiles(),
     loadEmailMap(),
@@ -186,13 +189,33 @@ async function buildFinanceData() {
       (item) => item.id,
     ),
   ]);
+  const [newCharges, newOpenInvoices] = newStripe ? await Promise.all([
+    listAll((starting_after) => newStripe.charges.list({
+      created: { gte: Math.floor(new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime() / 1000) },
+      limit: 100, ...(starting_after ? { starting_after } : {}),
+    }), item => item.id),
+    listAll((starting_after) => newStripe.invoices.list({
+      status: "open", limit: 100, ...(starting_after ? { starting_after } : {}),
+    }), item => item.id),
+  ]) : [[], []];
 
-  const profileByCustomer = new Map(profiles.filter((p) => p.stripe_customer_id).map((p) => [p.stripe_customer_id!, p]));
+  const newSubscriptions = newStripe ? await listAll(
+    (starting_after) => newStripe.subscriptions.list({ status: "all", limit: 100,
+      ...(starting_after ? { starting_after } : {}), expand: ["data.items.data.price", "data.latest_invoice"] }),
+    item => item.id) : [];
+  const profileByCustomer = new Map<string, Profile>();
+  for (const p of profiles) {
+    if (p.stripe_customer_id) profileByCustomer.set(`legacy:${p.stripe_customer_id}`,p);
+    if (p.stripe_new_customer_id) profileByCustomer.set(`new:${p.stripe_new_customer_id}`,p);
+  }
   const currentByProfile = new Map<string, Stripe.Subscription>();
-  for (const subscription of subscriptions) {
+  for (const [account, subscription] of [
+    ...subscriptions.map(s => ["legacy",s] as const), ...newSubscriptions.map(s => ["new",s] as const),
+  ]) {
     const customerId = typeof subscription.customer === "string" ? subscription.customer : subscription.customer.id;
-    const profile = profileByCustomer.get(customerId);
+    const profile = profileByCustomer.get(`${account}:${customerId}`);
     if (!profile) continue;
+    if (profile.stripe_subscription_id && subscription.id !== profile.stripe_subscription_id) continue;
     const current = currentByProfile.get(profile.id);
     if (
       !current
@@ -246,14 +269,14 @@ async function buildFinanceData() {
     rows,
     overview: {
       mrr_cents: rows.reduce((sum, row) => sum + row.mrr_cents, 0),
-      received_month_cents: charges
+      received_month_cents: [...charges, ...newCharges]
         .filter((charge) => charge.paid && charge.status === "succeeded" && !charge.refunded)
         .reduce((sum, charge) => sum + Math.max(0, charge.amount - charge.amount_refunded), 0),
-      pending_cents: openInvoices.reduce((sum, invoice) => sum + (invoice.amount_remaining ?? 0), 0),
+      pending_cents: [...openInvoices, ...newOpenInvoices].reduce((sum, invoice) => sum + (invoice.amount_remaining ?? 0), 0),
       active_subscribers: rows.filter((row) => row.source === "stripe" && ["active", "trialing", "past_due"].includes(row.subscription_status ?? "")).length,
       active_courtesies: profiles.filter((profile) => !!profile.courtesy_until && new Date(profile.courtesy_until).getTime() > now).length,
       canceling_subscribers: rows.filter((row) => row.cancel_at_period_end).length,
-      failed_payments_month: charges.filter((charge) => charge.status === "failed").length,
+      failed_payments_month: [...charges, ...newCharges].filter((charge) => charge.status === "failed").length,
       currency: "brl",
     },
   };
@@ -276,7 +299,8 @@ router.get("/admin/finance/subscribers/:userId", async (req: Request, res: Respo
     const userId = String(req.params.userId);
     const [{ data: profile, error: profileError }, emailData, balances] = await Promise.all([
       supabaseAdmin.from("profiles")
-        .select("id,full_name,username,plan,courtesy_until,stripe_customer_id,stripe_subscription_id,stripe_subscription_status")
+        .select("id,full_name,username,plan,courtesy_until,stripe_customer_id,stripe_subscription_id,stripe_subscription_status"
+          + (dualStripeReady() ? ",stripe_new_customer_id,stripe_subscription_account" : ""))
         .eq("id", userId).maybeSingle(),
       supabaseAdmin.auth.admin.getUserById(userId),
       Promise.all([
@@ -286,20 +310,21 @@ router.get("/admin/finance/subscribers/:userId", async (req: Request, res: Respo
     ]);
     if (profileError) throw new Error(profileError.message);
     if (!profile) { res.status(404).json({ error: "Subscriber not found" }); return; }
-    const row = profile as Profile;
+    const row = profile as unknown as Profile;
     let subscription: Stripe.Subscription | null = null;
     let invoices: Stripe.Invoice[] = [];
     let stripeCustomer: Stripe.Customer | null = null;
     let taxIds: Stripe.TaxId[] = [];
     if (
-      (row.stripe_customer_id || row.stripe_subscription_id)
+      (row.stripe_customer_id || row.stripe_new_customer_id || row.stripe_subscription_id)
       && !row.stripe_subscription_id?.startsWith("revenuecat:")
     ) {
-      const stripe = getStripe();
+      const account = subscriptionAccount(row);
+      const stripe = stripeClient(account);
       subscription = await resolveCurrentSubscription(stripe, row);
       const customerId = subscription
         ? (typeof subscription.customer === "string" ? subscription.customer : subscription.customer.id)
-        : row.stripe_customer_id;
+        : row[customerColumn(account)];
       if (customerId) {
         const [customer, invoiceList, taxIdList] = await Promise.all([
           stripe.customers.retrieve(customerId),
@@ -386,15 +411,17 @@ router.post("/admin/finance/subscribers/:userId/action", async (req: Request, re
     if (!parsed.success) { res.status(400).json({ error: "Invalid finance action" }); return; }
     const userId = String(req.params.userId);
     const { data: profile, error } = await supabaseAdmin.from("profiles")
-      .select("id,full_name,username,plan,courtesy_until,stripe_customer_id,stripe_subscription_id,stripe_subscription_status")
+      .select("id,full_name,username,plan,courtesy_until,stripe_customer_id,stripe_subscription_id,stripe_subscription_status"
+        + (dualStripeReady() ? ",stripe_new_customer_id,stripe_subscription_account" : ""))
       .eq("id", userId).maybeSingle();
     if (error) throw new Error(error.message);
-    const row = profile as Profile | null;
+    const row = profile as unknown as Profile | null;
     if (!row?.stripe_subscription_id || row.stripe_subscription_id.startsWith("revenuecat:")) {
       res.status(400).json({ error: "This user does not have a manageable Stripe subscription" });
       return;
     }
-    const stripe = getStripe();
+    const account = subscriptionAccount(row);
+    const stripe = stripeClient(account);
     let subscription = await stripe.subscriptions.retrieve(row.stripe_subscription_id, {
       expand: ["items.data.price"],
     });
@@ -402,7 +429,7 @@ router.post("/admin/finance/subscribers/:userId/action", async (req: Request, re
       ? subscription.customer
       : subscription.customer.id;
     const metadataUserId = subscription.metadata?.supabase_user_id;
-    const customerMatches = !!row.stripe_customer_id && subscriptionCustomerId === row.stripe_customer_id;
+    const customerMatches = !!row[customerColumn(account)] && subscriptionCustomerId === row[customerColumn(account)];
     const metadataMatches = metadataUserId === userId;
     if (!customerMatches && !metadataMatches) {
       res.status(409).json({ error: "The recorded Stripe subscription does not belong to this user" });

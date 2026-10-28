@@ -4,6 +4,7 @@ import { createSupabaseClient } from "./supabase.js";
 import { fetchRevenueCatSubscriber } from "./revenuecatClient.js";
 import { verifyRevenueCatSnapshot } from "./revenuecatSubscription.js";
 import { PROVIDER_TIMEOUTS_MS } from "./providerTimeouts.js";
+import { customerColumn, dualStripeReady, NEW_STRIPE_PRICES, stripeClient, subscriptionAccount } from "./stripeAccounts.js";
 import { readCorporateAccess } from "./corporateAccess.js";
 
 const db = createSupabaseClient(process.env.EXPO_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
@@ -37,22 +38,30 @@ export async function verifyGuestOwner(ownerId: string, source: string): Promise
   const program = await getGuestProgram();
   if (!program.enabled || !program.opened_at) throw denied();
   const { data: p, error } = await db.from("profiles")
-    .select("plan,courtesy_until,stripe_subscription_id,stripe_subscription_status,stripe_customer_id,annual_plan,annual_plan_expires_at")
+    .select("plan,courtesy_until,stripe_subscription_id,stripe_subscription_status,stripe_customer_id,annual_plan,annual_plan_expires_at"
+      + (dualStripeReady() ? ",stripe_new_customer_id,stripe_subscription_account,stripe_annual_account" : ""))
     .eq("id", ownerId).maybeSingle();
   if (error) throw new IndividualGuestError();
-  if (!p || p.plan !== "executivo") throw denied();
+  const profile = p as unknown as {
+    plan: string; courtesy_until: string | null; stripe_subscription_id: string | null;
+    stripe_subscription_status: string | null; stripe_customer_id: string | null;
+    stripe_new_customer_id?: string | null; stripe_subscription_account?: string | null;
+    annual_plan: string | null; annual_plan_expires_at: string | null;
+  } | null;
+  if (!profile || profile.plan !== "executivo") throw denied();
+  const row = profile;
   if (source === "courtesy_explicit") {
-    if (!p.courtesy_until || Date.parse(p.courtesy_until) <= Date.now()) throw denied();
-    return { provider: "courtesy", plan_id: "executivo", access_until: p.courtesy_until };
+    if (!row.courtesy_until || Date.parse(row.courtesy_until) <= Date.now()) throw denied();
+    return { provider: "courtesy", plan_id: "executivo", access_until: row.courtesy_until };
   }
-  const annual = p.annual_plan === "executivo" && p.annual_plan_expires_at
-    && Date.parse(p.annual_plan_expires_at) > Date.now();
-  if (source !== "new_individual" || !annual && (p.stripe_subscription_status !== "active" || !p.stripe_subscription_id)) throw denied();
-  const subscriptionId = p.stripe_subscription_id ?? "";
+  const annual = row.annual_plan === "executivo" && row.annual_plan_expires_at
+    && Date.parse(row.annual_plan_expires_at) > Date.now();
+  if (source !== "new_individual" || !annual && (row.stripe_subscription_status !== "active" || !row.stripe_subscription_id)) throw denied();
+  const subscriptionId = row.stripe_subscription_id ?? "";
   let proof: GuestProof;
   try {
     if (annual) {
-      proof = await verifyAnnualGuestPurchase(ownerId, p.stripe_customer_id, p.annual_plan_expires_at!, program.opened_at);
+      proof = await verifyAnnualGuestPurchase(ownerId, row.stripe_customer_id, row.annual_plan_expires_at!, program.opened_at);
     } else if (subscriptionId.startsWith("rc:") || subscriptionId.startsWith("revenuecat:")) {
       const response = await fetchRevenueCatSubscriber(ownerId);
       if (!response.ok) throw new IndividualGuestError();
@@ -64,20 +73,20 @@ export async function verifyGuestOwner(ownerId: string, source: string): Promise
       proof = { provider: "revenuecat", plan_id: "executivo", profile_subscription_id: subscriptionId,
         started_at: subscription.original_purchase_date, access_until: snapshot.accessUntil };
     } else {
-      if (!subscriptionId.startsWith("sub_") || !process.env.STRIPE_SECRET_KEY) throw new IndividualGuestError();
-      const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
-        apiVersion: "2026-03-25.dahlia", timeout: PROVIDER_TIMEOUTS_MS.stripe, maxNetworkRetries: 0,
-      });
+      if (!subscriptionId.startsWith("sub_")) throw new IndividualGuestError();
+      const account = subscriptionAccount(row);
+      const stripe = stripeClient(account);
       const subscription = await stripe.subscriptions.retrieve(subscriptionId);
       const { data: plan, error: planError } = await db.from("plans")
         .select("stripe_price_id,stripe_price_id_annual_recurring").eq("id", "executivo").single();
       if (planError || !plan) throw new IndividualGuestError();
       const customer = typeof subscription.customer === "string" ? subscription.customer : subscription.customer.id;
-      const prices = [plan.stripe_price_id, plan.stripe_price_id_annual_recurring].filter(Boolean);
+      const prices = account === "new" ? [NEW_STRIPE_PRICES.executivo.monthly, NEW_STRIPE_PRICES.executivo.annual]
+        : [plan.stripe_price_id, plan.stripe_price_id_annual_recurring].filter(Boolean);
       const item = subscription.items.data[0];
       if (subscription.status !== "active" || !subscription.livemode || subscription.items.data.length !== 1
         || !item || (item.quantity ?? 1) !== 1 || !prices.includes(item.price.id)
-        || !p.stripe_customer_id || customer !== p.stripe_customer_id) throw denied();
+        || !row[customerColumn(account)] || customer !== row[customerColumn(account)]) throw denied();
       proof = { provider: "stripe", plan_id: "executivo", profile_subscription_id: subscriptionId,
         started_at: new Date(subscription.created * 1000).toISOString(),
         access_until: new Date(item.current_period_end * 1000).toISOString() };
