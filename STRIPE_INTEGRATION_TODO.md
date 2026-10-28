@@ -2,7 +2,7 @@
 
 ## Estado desta entrega
 
-Adaptação do Checkout Studio aos quatro fluxos já existentes e preparação da operação com duas contas. **O checkout continua na conta antiga; nenhuma assinatura foi migrada.**
+Adaptação do Checkout Studio aos quatro fluxos já existentes e preparação da operação com duas contas. **O webhook real da conta nova foi validado; a configuração de novas vendas está em `new`, aguardando republicação para efetivar. Nenhuma assinatura foi migrada.**
 
 Código: [artifacts/api-server/src/routes/stripe.ts](artifacts/api-server/src/routes/stripe.ts).
 Testes HTTP com banco e Stripe simulados:
@@ -63,11 +63,19 @@ Preservados: autenticação, cliente associado à conta, preços/quantidades rea
 5. **Somente após comprovar um webhook assinado vindo da Stripe em produção e a implantação do código**, alterar separadamente `STRIPE_CHECKOUT_ACCOUNT=new` para novas vendas, conforme autorizado pelo usuário se tudo estiver correto. Se a entrega ou benefício falhar, manter `legacy` e investigar; não criar pagamentos de teste reais.
 6. Acompanhar eventos, liberações, portal e painel financeiro das duas contas antes de tratar eventual migração de assinaturas existentes. Qualquer migração entre empresas requer consulta à Stripe e autorização específica; não assumir portabilidade de cartões.
 
-O webhook, o portal e a migração de esquema estão configurados. **A virada de checkout não foi ativada e o código novo não foi publicado nesta etapa.** Nenhuma compra real foi realizada.
+O webhook, o portal e a migração de esquema estão configurados; o código de reconhecimento das duas contas foi publicado e validado com evento real não financeiro. **A configuração de novas vendas foi alterada para `new` após a validação e aguarda republicação para efetivar.** Nenhuma compra real foi realizada.
 
 ## Verificação segura
 
-Os testes HTTP usam fixtures e mocks, sem contas reais e sem criar sessões Stripe reais. Cobrem os quatro fluxos, separação de desconto/código promocional, metadata, aceite condicionado, falhas do provedor e a transição de conta. A migração SQL foi exercitada em PGlite local isolado (reservas, repetição/falha, leases e permissões de colunas), sem aplicação no Supabase real.
+### Entrega real verificada em 28/10/2026
+
+- A versão nova passou a atender os dois domínios. A investigação de implantação confirmou que os HTTP 400 anteriores ocorreram antes da conclusão da publicação, não depois dela.
+- Às 16:37:39 UTC (13:37:39 BRT), um evento **gerado pela Stripe** de `billing_portal.configuration.updated`, snapshot `2026-09-30.endive`, chegou à API publicada: assinatura reconhecida como conta nova, payload identificado como configuração de portal e HTTP 200 correlacionado pelo mesmo ID de requisição. O provedor confirmou zero entregas pendentes.
+- O teste alterou apenas metadados internos do portal. A assinatura temporária desse tipo de evento foi retirada, preservando os 22 eventos originais, e o metadado foi restaurado. Nenhum cliente, compra, assinatura ou saldo foi criado ou alterado.
+- Dez preços recorrentes, identidade da conta, portal e cupom restrito aos cinco produtos mensais foram reconfirmados no provedor.
+- O usuário autorizou a virada condicional. `STRIPE_CHECKOUT_ACCOUNT=new` foi aplicado na configuração de produção após esta verificação; **a efetivação depende de republicação**. Após publicar, um diagnóstico não financeiro assinado registra `checkoutAccount` para confirmar a seleção no processo efetivamente publicado, sem abrir checkout nem cobrar.
+
+Os testes HTTP usam fixtures e mocks, sem contas reais e sem criar sessões Stripe reais. Cobrem os quatro fluxos, separação de desconto/código promocional, metadata, aceite condicionado, falhas do provedor e a transição de conta. Antes da instalação autorizada no Supabase externo, a migração SQL foi exercitada em PGlite local isolado (reservas, repetição/falha, leases e permissões de colunas).
 
 Na conferência somente leitura do Supabase externo e da Stripe antiga, as seis assinaturas Stripe registradas tinham clientes correspondentes no provedor e status coincidente. Não foi alterado nenhum cadastro, assinatura ou saldo.
 

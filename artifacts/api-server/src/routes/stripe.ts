@@ -1053,6 +1053,7 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
         }
         req.log.info({
           account, eventType: event.type, diagnosticEventId: event.id,
+          checkoutAccount: salesStripeAccount(),
           apiVersion: event.api_version, liveMode: event.livemode,
           objectType: object.object, signatureVerified: true,
         }, "Stripe nonfinancial webhook delivery verified");
