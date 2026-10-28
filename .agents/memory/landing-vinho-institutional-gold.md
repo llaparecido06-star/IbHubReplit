@@ -8,3 +8,7 @@ Todos os destaques dourados da landing devem usar o tom institucional suave `#D1
 **Why:** o usuário corrigiu explicitamente o amarelo saturado e pediu consistência do mesmo dourado entre todas as seções.
 
 **How to apply:** preserve `#D1A859` em títulos destacados, números, linhas, bordas e ícones dourados ao criar ou revisar qualquer seção.
+
+O usuário também confirmou `#D1A859` para a identidade da imagem social da oferta de lançamento do ibhub. Preservar esse tom nas revisões dessa campanha.
+
+**Why:** a prévia social deve manter a identidade aprovada, não adotar um dourado ou amarelo diferente a cada versão.

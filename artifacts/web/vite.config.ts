@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import path from "path";
 import runtimeErrorOverlay from "@replit/vite-plugin-runtime-error-modal";
+import { launchSocialPlugin } from "./scripts/launchSocialPlugin";
 
 const port = Number(process.env.PORT ?? 5173);
 const basePath = process.env.BASE_PATH ?? "/";
@@ -19,6 +20,7 @@ export default defineConfig({
     // in deployed REPLIT_DOMAINS).
   },
   plugins: [
+    launchSocialPlugin(),
     react(),
     tailwindcss(),
     runtimeErrorOverlay(),

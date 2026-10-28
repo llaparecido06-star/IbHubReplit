@@ -4,6 +4,7 @@ import { useAuth } from "@/context/AuthContext";
 import { createCheckoutSession } from "@/services/stripe";
 import { hasPlanAccess } from "@/utils/entitlement";
 import { usePlans, formatCents, type DbPlan } from "@/hooks/usePlans";
+import { LAUNCH_SOCIAL } from "@/lib/launchSocialMetadata";
 import "./lancamento.css";
 
 const BASE = import.meta.env.BASE_URL;
@@ -49,8 +50,8 @@ const FAQ: [string, string][] = [
 function useMeta() {
   useEffect(() => {
     const prevTitle = document.title;
-    document.title = "Lançamento IBHub | 50% no primeiro mês dos planos mensais";
-    const desc = "IBHub: onde o profissional do vinho transforma evidência de mercado em decisão comercial e se conecta ao setor. 50% no primeiro mês até 06/11/2026.";
+    document.title = LAUNCH_SOCIAL.title;
+    const desc = LAUNCH_SOCIAL.description;
     const set = (attr: string, key: string, val: string) => {
       let el = document.head.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`);
       const created = !el;
@@ -59,15 +60,34 @@ function useMeta() {
       el.setAttribute("content", val);
       return () => { if (created) el!.remove(); else if (prev !== null) el!.setAttribute("content", prev); };
     };
-    const img = new URL(`${BASE}opengraph.jpg`, window.location.origin).toString();
     const undo = [
       set("name", "description", desc),
+      set("property", "og:type", "website"),
+      set("property", "og:url", LAUNCH_SOCIAL.url),
       set("property", "og:title", document.title),
       set("property", "og:description", desc),
-      set("property", "og:image", img),
+      set("property", "og:image", LAUNCH_SOCIAL.image),
+      set("property", "og:image:secure_url", LAUNCH_SOCIAL.image),
+      set("property", "og:image:type", "image/jpeg"),
+      set("property", "og:image:width", String(LAUNCH_SOCIAL.width)),
+      set("property", "og:image:height", String(LAUNCH_SOCIAL.height)),
+      set("property", "og:image:alt", LAUNCH_SOCIAL.imageAlt),
       set("name", "twitter:card", "summary_large_image"),
-      set("name", "twitter:image", img),
+      set("name", "twitter:title", LAUNCH_SOCIAL.title),
+      set("name", "twitter:description", desc),
+      set("name", "twitter:image", LAUNCH_SOCIAL.image),
+      set("name", "twitter:image:alt", LAUNCH_SOCIAL.imageAlt),
     ];
+    let canonical = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    const hadCanonical = !!canonical;
+    const previousCanonical = canonical?.getAttribute("href") ?? null;
+    if (!canonical) { canonical = document.createElement("link"); canonical.rel = "canonical"; document.head.appendChild(canonical); }
+    canonical.href = LAUNCH_SOCIAL.url;
+    undo.push(() => {
+      if (!hadCanonical) canonical!.remove();
+      else if (previousCanonical !== null) canonical!.setAttribute("href", previousCanonical);
+      else canonical!.removeAttribute("href");
+    });
     return () => { document.title = prevTitle; undo.forEach((u) => u()); };
   }, []);
 }

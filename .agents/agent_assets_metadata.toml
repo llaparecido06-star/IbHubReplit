@@ -287,3 +287,17 @@ mtime_ms = 1792769109532
 storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:d8bcdebb-60bd-4856-affe-92aeed4161f0/d95466be-152f-4a7a-8595-3e6cbdc628ad/9665b62f-98ba-4edf-9286-8b2472712339"
 storage_version_token = "1792769167377603"
 content_type = "image/jpeg"
+
+[[outputs]]
+id = "eDFii1p4BzgIX0dR9AWPm"
+uri = "file://artifacts/web/public/opengraph-lancamento-2026-10-28-v1.jpg"
+type = "image"
+title = "Imagem social — Lançamento IBHub"
+description = "1200 × 630, identidade IBHub com #D1A859. Desconto somente no primeiro mês, renovações pelo preço normal e prazo até 06/11/2026."
+logical_id = "ce2544b7-370b-410e-84bb-02e085172d99"
+content_hash = "sha256:34d02f4866ca33df541fd19c6918454795f4ada05e784f8176d68f9a1efcffe6"
+size = 110418
+mtime_ms = 1793186057089
+storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:d8bcdebb-60bd-4856-affe-92aeed4161f0/ce2544b7-370b-410e-84bb-02e085172d99/bf3840f2-4260-42d9-a5ff-db7050845e73"
+storage_version_token = "1793186280984630"
+content_type = "image/jpeg"

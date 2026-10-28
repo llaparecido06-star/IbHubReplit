@@ -23,6 +23,14 @@ publicDir = "artifacts/web/dist/public"
 serve = "static"
 
 [[services.production.rewrites]]
+from = "/lancamento"
+to = "/lancamento/index.html"
+
+[[services.production.rewrites]]
+from = "/lancamento/"
+to = "/lancamento/index.html"
+
+[[services.production.rewrites]]
 from = "/*"
 to = "/index.html"
 
