@@ -22,6 +22,20 @@ concurrent exhaustion, and mirror only for legacy readers.
 
 Stripe customers may have multiple subscriptions after a failed checkout followed by a successful retry. Events from an older inactive subscription or invoice must never overwrite the current active subscription recorded on the profile.
 
+A successful payment and synchronized AI wallet do not prove that reveal
+benefits are available. A persisted zero reveal override takes precedence over
+the paid catalogue; the AI synchronization does not remove it.
+
+**Why:** A real first purchase on the new merchant correctly activated Basic
+and its ten shared AI credits, but a zero override still blocked the two
+catalogue revelations. The missing reveal-wallet row alone was not the cause.
+
+**How to apply:** Verify both wallet families and effective overrides after
+paid activation. Distinguish a free-plan legacy restriction from an intentional
+administrative restriction before removing it; never clear all paid-user
+overrides indiscriminately. Authorized repairs must preserve consumed credits,
+valid extras and unrelated wallets, and be idempotent.
+
 **Why:** Delayed `incomplete_expired`, deletion, and failed-invoice events from an abandoned checkout can arrive after a different subscription is already active and paid.
 
 **How to apply:** Compare the event's subscription ID with the profile's current subscription ID. Ignore inactive/deletion/payment-failure events for non-current subscriptions; write the configured Plan Builder ID to the profile. In this project, `professional` is real and must not be rewritten to nonexistent `profissional`.
