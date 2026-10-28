@@ -31,6 +31,12 @@
 .lc-h1{font-size:clamp(34px,5vw,62px);line-height:1.04;margin:16px 0 18px}
 .lc-h1 em{color:var(--gold);font-style:italic;display:block}
 .lc-lead{font-size:18px;line-height:1.6;color:rgba(246,242,234,.75);max-width:540px;margin:0}
+.lc-pillars{list-style:none;padding:0;margin:20px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:560px}
+.lc-pillars li{border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:10px;padding:14px 16px;background:rgba(209,168,89,.06)}
+.lc-pillars b{display:block;font-family:'Fraunces',serif;font-weight:500;font-size:20px;color:var(--gold);margin-bottom:4px}
+.lc-pillars span{font-size:13px;line-height:1.5;color:rgba(246,242,234,.75)}
+.lc-layer-main h3{font-size:30px}
+.lc-layer:not(.lc-layer-main){opacity:.85}
 .lc-cta-row{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-top:28px}
 .lc-offer-strip{display:flex;gap:0;margin:28px 0 0;border-top:1px solid var(--line);padding-top:18px}
 .lc-offer-strip>div{flex:1;padding-right:16px}
@@ -161,6 +167,7 @@
   .lc-offer-strip>div+div{padding-left:0;border-left:0}
   .lc-hero-media{display:none}
   .lc-guide{grid-template-columns:1fr}
+  .lc-pillars{grid-template-columns:1fr}
   .lc-price{font-size:38px}
 }
 @media (prefers-reduced-motion:reduce){.lc-fade,.lc-skel,.lc-scene{animation:none}.lc-btn,.lc-sticky{transition:none}html{scroll-behavior:auto}}

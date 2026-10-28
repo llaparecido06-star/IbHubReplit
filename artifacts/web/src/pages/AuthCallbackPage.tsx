@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { supabase } from "@/lib/supabase";
+import { launchCheckoutReturnPath } from "@/lib/launchCheckoutIntent";
 
 export default function AuthCallbackPage() {
   const { t } = useTranslation();
@@ -11,6 +12,11 @@ export default function AuthCallbackPage() {
   useEffect(() => {
     let cancelled = false;
     let unsubscribe: (() => void) | null = null;
+    const afterSignIn = () => {
+      const launchPath = launchCheckoutReturnPath(sessionStorage);
+      if (launchPath) sessionStorage.removeItem("redirect_after_login");
+      setLocation(launchPath ?? "/app");
+    };
 
     const timeout = setTimeout(() => {
       if (!cancelled) setError(t("auth_cb_timeout"));
@@ -39,14 +45,16 @@ export default function AuthCallbackPage() {
         if (event === "SIGNED_IN" && s) {
           subscription.unsubscribe();
           clearTimeout(timeout);
-          setLocation(flowType === "recovery" ? "/redefinir-senha" : "/app");
+          if (flowType === "recovery") setLocation("/redefinir-senha");
+          else afterSignIn();
         }
 
         // Edge case: INITIAL_SESSION already has a session (e.g. concurrent tab completed the flow)
         if (event === "INITIAL_SESSION" && s) {
           subscription.unsubscribe();
           clearTimeout(timeout);
-          setLocation(flowType === "recovery" ? "/redefinir-senha" : "/app");
+          if (flowType === "recovery") setLocation("/redefinir-senha");
+          else afterSignIn();
         }
       });
       unsubscribe = () => subscription.unsubscribe();
@@ -73,14 +81,14 @@ export default function AuthCallbackPage() {
         // Fragment tokens or session already established (implicit OAuth)
         const { data: { session } } = await supabase.auth.getSession();
         if (!cancelled) {
-          if (session) { clearTimeout(timeout); setLocation("/app"); return; }
+          if (session) { clearTimeout(timeout); afterSignIn(); return; }
 
           const { data: { subscription } } = supabase.auth.onAuthStateChange((event, s) => {
             if (cancelled) { subscription.unsubscribe(); return; }
             if (event === "SIGNED_IN" && s) {
               subscription.unsubscribe();
               clearTimeout(timeout);
-              setLocation("/app");
+              afterSignIn();
             }
           });
           unsubscribe = () => subscription.unsubscribe();

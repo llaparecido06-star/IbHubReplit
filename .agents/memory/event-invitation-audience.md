@@ -3,8 +3,8 @@ name: Público do convite de lançamento
 description: Escopo confirmado do pop-up do evento de 28 de outubro de 2026.
 ---
 
-O convite do lançamento de 28/10/2026 deve alcançar todos no site e aplicativo, incluindo visitantes e administradores, não apenas pessoas que entram no feed.
+O pop-up do lançamento de 28/10/2026 foi retirado do site e aplicativo por solicitação do usuário em 28/10/2026. Não reativar essa campanha.
 
-**Why:** O usuário reiterou “precisa mostrar para todos” após não receber o convite nas tentativas anteriores; limitar a campanha ao feed não atende ao público solicitado.
+**Why:** O usuário encerrou a exibição do convite, substituindo a orientação anterior de mostrá-lo para todos.
 
-**How to apply:** Não condicionar o convite a plano, carregamento de publicações ou perfil cadastrado. Preservar a frequência diária por navegador/aparelho e adiar somente nas etapas sensíveis de autenticação, recuperação e pagamento. Não presumir que testes de datas comprovem a apresentação na interface; verificar a abertura real.
+**How to apply:** Preservar a landing de inscrições e as demais notificações. Novos eventos precisam de campanha própria e autorização; não reutilizar automaticamente o convite encerrado.

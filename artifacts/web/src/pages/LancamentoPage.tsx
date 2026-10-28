@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
 import { createCheckoutSession } from "@/services/stripe";
-import { hasPlanAccess } from "@/utils/entitlement";
+import { hasExistingLaunchSubscription } from "@/lib/launchSubscriptionGuard";
 import { usePlans, formatCents, type DbPlan } from "@/hooks/usePlans";
 import { LAUNCH_SOCIAL } from "@/lib/launchSocialMetadata";
+import { consumeLaunchCheckoutIntent, readLaunchCheckoutIntent, saveLaunchCheckoutIntent } from "@/lib/launchCheckoutIntent";
 import "./lancamento.css";
 
 const BASE = import.meta.env.BASE_URL;
@@ -94,7 +95,7 @@ function useMeta() {
 
 export default function LancamentoPage() {
   useMeta();
-  const { session, profile } = useAuth();
+  const { session, profile, loading: authLoading, profileChecked, mustChangePassword, needsProfileCompletion } = useAuth();
   const [, setLocation] = useLocation();
   const { paidPlans, loading, error, refetch } = usePlans();
   const [now, setNow] = useState(() => Date.now());
@@ -109,7 +110,7 @@ export default function LancamentoPage() {
 
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t); }, []);
   const expired = now > DEADLINE;
-  const subscribed = !!session && hasPlanAccess(profile);
+  const subscribed = !!session && hasExistingLaunchSubscription(profile, now);
 
   const plans = useMemo(
     () => ORDER.map((id) => paidPlans.find((p) => p.id === id)).filter((p): p is DbPlan => !!p),
@@ -134,15 +135,19 @@ export default function LancamentoPage() {
     return () => obs.disconnect();
   }, []);
 
-  async function choose(plan: DbPlan) {
+  const choose = useCallback(async (plan: DbPlan) => {
     if (busy.current || expired) return;
     setCheckoutError(null);
     if (!session) {
+      saveLaunchCheckoutIntent(sessionStorage, plan.id);
       sessionStorage.setItem("redirect_after_login", `/lancamento?plano=${encodeURIComponent(plan.id)}`);
       setLocation("/login");
       return;
     }
-    if (subscribed) { setLocation("/assinar"); return; }
+    if (subscribed) {
+      setCheckoutError("Sua conta já possui uma assinatura em andamento ou acesso anual vigente. Para evitar uma segunda contratação, gerencie seu plano pelo link Assinar no aviso abaixo.");
+      return;
+    }
     busy.current = true;
     setPending(plan.id);
     setSelected(plan.id);
@@ -154,7 +159,29 @@ export default function LancamentoPage() {
       busy.current = false;
       setPending(null);
     }
-  }
+  }, [expired, session, subscribed, setLocation]);
+
+  useEffect(() => {
+    if (!session || authLoading || !profileChecked || loading || error || busy.current
+      || mustChangePassword || needsProfileCompletion) return;
+    const intendedPlan = readLaunchCheckoutIntent(sessionStorage);
+    if (!intendedPlan || intendedPlan !== selected) return;
+    // Consume before any async work: rerenders, refreshes and failed requests
+    // must not start a second automatic attempt.
+    consumeLaunchCheckoutIntent(sessionStorage);
+    if (expired || subscribed) return;
+    if (!profile || (profile.id !== session.user.id && profile.user_id !== session.user.id)) {
+      setCheckoutError("Não foi possível confirmar sua conta. Atualize a página antes de tentar novamente.");
+      return;
+    }
+    const plan = plans.find((item) => item.id === intendedPlan);
+    if (!plan) {
+      setCheckoutError("O plano selecionado não está disponível. Escolha outro plano abaixo.");
+      return;
+    }
+    void choose(plan);
+  }, [session, authLoading, profileChecked, loading, error, mustChangePassword,
+    needsProfileCompletion, selected, expired, subscribed, profile, plans, choose]);
 
   const scrollPlans = () => document.getElementById("planos")?.scrollIntoView({ behavior: "smooth" });
   const activeRole = ROLES.find((r) => r.id === role)!;
@@ -176,9 +203,13 @@ export default function LancamentoPage() {
       <header className="lc-hero" ref={heroRef}>
         <div className="lc-wrap lc-hero-grid">
           <div className="lc-fade">
-            <span className="lc-eyebrow">Depois do lançamento, a rotina</span>
-            <h1 className="lc-h1 lc-serif">Você viu as tendências. <em>Agora encontre suas oportunidades.</em></h1>
-            <p className="lc-lead">O IBHub é onde o profissional do vinho transforma evidência de mercado em decisão comercial, e encontra as pessoas certas do setor para executá-la.</p>
+            <span className="lc-eyebrow">IA de Mercado + Mercado</span>
+            <h1 className="lc-h1 lc-serif">Pergunte ao mercado. Leia o mercado. <em>Decida com evidência.</em></h1>
+            <p className="lc-lead">O IBHub é a plataforma de inteligência para profissionais do vinho. Duas razões para assinar:</p>
+            <ul className="lc-pillars" aria-label="Funções principais">
+              <li><b>IA de Mercado</b><span>Pesquisa de dados a partir das suas perguntas comerciais. Usa créditos, a partir do Basic.</span></li>
+              <li><b>Mercado</b><span>Análises prontas para leitura: rankings, indicadores e leituras do setor. Desde o Starter.</span></li>
+            </ul>
             <div className="lc-cta-row">
               <button className="lc-btn lc-gold lc-btn-lg" onClick={scrollPlans} disabled={expired} data-testid="button-hero-cta">
                 {expired ? "Oferta encerrada" : "Escolher meu plano com 50%"}
@@ -212,16 +243,16 @@ export default function LancamentoPage() {
       <section className="lc-sec" aria-labelledby="ponte">
         <div className="lc-wrap lc-split">
           <div>
-            <span className="lc-eyebrow">Do evento para a segunda-feira</span>
-            <h2 id="ponte" className="lc-h2 lc-serif">O diagnóstico já foi feito. O que falta é um método para agir sobre ele.</h2>
-            <p className="lc-body">As importações brasileiras de vinho cresceram 104% entre 2015 e 2025, segundo os dados da apresentação de lançamento. Em um mercado em transformação, vale entender quem ganha espaço, como os preços se posicionam e quais parceiros fazem sentido para o seu negócio. No IBHub, você leva essas perguntas para a sua rotina.</p>
+            <span className="lc-eyebrow">Do evento para a pesquisa</span>
+            <h2 id="ponte" className="lc-h2 lc-serif">O diagnóstico já foi feito. Agora as perguntas são suas.</h2>
+            <p className="lc-body">As importações brasileiras de vinho cresceram 104% entre 2015 e 2025, segundo os dados da apresentação de lançamento. Em um mercado em transformação, vale entender quem ganha espaço, como os preços se posicionam e quais parceiros fazem sentido para o seu negócio. No IBHub, a IA de Mercado pesquisa essas perguntas nas bases disponíveis, e o Mercado entrega análises prontas para acompanhar o contexto.</p>
           </div>
           <ol className="lc-list">
             {[
               ["Pressão de margem", "Investigue onde preço e posicionamento ainda deixam espaço."],
               ["Mix de portfólio", "Veja concentração por origem, estilo e faixa de preço."],
               ["Preços e concorrentes", "Compare rótulos e players que disputam o mesmo cliente."],
-              ["Escolha de parceiros", "Encontre importadores, distribuidores e produtores na rede."],
+              ["Escolha de parceiros", "Pesquise importadores e rótulos com a IA; depois, converse com eles na rede."],
             ].map(([t, d], i) => (
               <li key={t}><span className="lc-num">0{i + 1}</span><div><h3>{t}</h3><p>{d}</p></div></li>
             ))}
@@ -265,23 +296,23 @@ export default function LancamentoPage() {
 
       <section className="lc-sec" aria-labelledby="camadas">
         <div className="lc-wrap">
-          <span className="lc-eyebrow">Três camadas, papéis diferentes</span>
-          <h2 id="camadas" className="lc-h2 lc-serif" style={{ maxWidth: 720 }}>Ler o mercado, perguntar ao mercado, falar com o mercado.</h2>
+          <span className="lc-eyebrow">Duas funções principais, e a rede como apoio</span>
+          <h2 id="camadas" className="lc-h2 lc-serif" style={{ maxWidth: 720 }}>Perguntar ao mercado e ler o mercado. Depois, falar com ele.</h2>
           <div className="lc-layers">
-            <article className="lc-layer">
-              <span className="lc-num">01</span>
-              <h3>Mercado</h3>
-              <p>Conteúdo analítico pronto: leituras, rankings e indicadores do setor para acompanhar o movimento sem precisar formular perguntas. Disponível desde o Starter.</p>
-            </article>
-            <article className="lc-layer">
-              <span className="lc-num">02</span>
+            <article className="lc-layer lc-layer-main">
+              <span className="lc-num">01 · Principal</span>
               <h3>IA de Mercado</h3>
-              <p>Pesquisa sob demanda: você formula uma pergunta sobre o mercado. Pesquisas que entregam dados usam créditos do plano, a partir do Basic.</p>
+              <p>Pesquisa orientada por perguntas: você pergunta, a IA busca os dados nas bases disponíveis. Pesquisas que entregam dados usam créditos do plano, a partir do Basic. O Starter não inclui créditos.</p>
+            </article>
+            <article className="lc-layer lc-layer-main">
+              <span className="lc-num">02 · Principal</span>
+              <h3>Mercado</h3>
+              <p>Conteúdo analítico pronto: leituras, rankings e indicadores do setor para acompanhar o movimento sem formular perguntas. Disponível desde o Starter; a profundidade varia por plano.</p>
             </article>
             <article className="lc-layer">
-              <span className="lc-num">03</span>
+              <span className="lc-num">03 · Apoio</span>
               <h3>Rede e presença</h3>
-              <p>Feed e conexões B2B só com profissionais do vinho. Conforme o plano, sua empresa ganha página própria, vagas e reveals para identificar oportunidades.</p>
+              <p>Para agir sobre o que você descobriu: feed e conexões B2B só com profissionais do vinho. Conforme o plano, sua empresa ganha página própria, vagas e reveals para identificar oportunidades.</p>
             </article>
           </div>
           <div className="lc-feature">
@@ -306,12 +337,12 @@ export default function LancamentoPage() {
       <section id="planos" ref={plansRef} className="lc-sec lc-plans" aria-labelledby="planos-titulo">
         <div className="lc-wrap">
           <span className="lc-eyebrow">Oferta de lançamento</span>
-          <h2 id="planos-titulo" className="lc-h2 lc-serif">Comece pelo plano da sua decisão, com 50% no primeiro mês.</h2>
+          <h2 id="planos-titulo" className="lc-h2 lc-serif">IA de Mercado e Mercado, com 50% na primeira mensalidade.</h2>
           <div className="lc-guide" aria-label="Como escolher">
-            <p><b>Só quer acompanhar o setor?</b> Starter.</p>
-            <p><b>Quer perguntar à IA e entrar na rede?</b> Basic ou Professional.</p>
+            <p><b>Só quer ler as análises do Mercado?</b> Starter, sem IA.</p>
+            <p><b>Quer pesquisar com a IA de Mercado?</b> Basic ou Professional.</p>
             <p><b>Empresa buscando parceiros?</b> Exclusive.</p>
-            <p><b>Quer o Mercado ampliado?</b> Enterprise.</p>
+            <p><b>Maiores cotas de IA e Mercado ampliado?</b> Enterprise.</p>
           </div>
 
           {expired && <div className="lc-notice" role="status" data-testid="status-offer-expired">A oferta de lançamento foi encerrada. Os planos continuam disponíveis com preço normal em <button className="lc-inline" onClick={() => setLocation("/assinar")}>Assinar</button>.</div>}
@@ -363,7 +394,7 @@ export default function LancamentoPage() {
                       onClick={() => void choose(plan)}
                       data-testid={`button-checkout-${plan.id}`}
                     >
-                      {expired ? "Oferta encerrada" : pending === plan.id ? "Abrindo checkout..." : subscribed ? "Gerenciar em Assinar" : !session ? "Entrar e assinar" : "Assinar com 50%"}
+                      {expired ? "Oferta encerrada" : pending === plan.id ? "Abrindo checkout..." : subscribed ? "Verificar assinatura existente" : !session ? "Entrar e assinar" : "Assinar com 50%"}
                     </button>
                   </article>
                 );
@@ -395,7 +426,7 @@ export default function LancamentoPage() {
 
       <section className="lc-final" aria-labelledby="final-titulo">
         <div className="lc-wrap">
-          <h2 id="final-titulo" className="lc-h2 lc-serif">A próxima década começa na próxima decisão.</h2>
+          <h2 id="final-titulo" className="lc-h2 lc-serif">Sua próxima pergunta de mercado começa aqui.</h2>
           <p>50% na primeira mensalidade, para novas assinaturas mensais, até 06/11/2026 às 23h59.</p>
           <button className="lc-btn lc-gold lc-btn-lg" onClick={scrollPlans} disabled={expired} data-testid="button-final-cta">{expired ? "Oferta encerrada" : "Escolher meu plano"}</button>
         </div>

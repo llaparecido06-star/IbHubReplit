@@ -118,7 +118,7 @@
 - [Empresarial por acesso](enterprise-per-access-model.md) — contratação de múltiplos acessos por empresa, com expansão no mesmo cliente; condições comerciais ainda em definição.
 - [Autorização financeira publicada](live-wallet-authorization.md) — preserve o SQL legado real e seu proprietário; migração local pode divergir do banco publicado.
 - [Gravações órfãs de testes](orphan-browser-recordings.md) — após cancelar testes, ffmpeg órfão pode continuar consumindo GB e interromper typechecks.
-- [Público do convite de lançamento](event-invitation-audience.md) — convite de 28/10/2026 é para todos, inclusive visitantes e administradores, sem depender do feed.
+- [Convite de lançamento encerrado](event-invitation-audience.md) — pop-up do evento retirado do site e app a pedido do usuário; não reativar a campanha.
 - [Continuação de SKUs Retail](retail-sku-continuation.md) — iniciar com 15 e sugerir os demais do mesmo recorte, não uma comparação com a base histórica.
 - [Compatibilidade do codegen](codegen-runtime-compatibility.md) — atualizações do Orval devem preservar explicitamente os runtimes; inferência no monorepo pode gerar versões incompatíveis.
 - [Segurança XML e SDK móvel](xml-security-sdk-compatibility.md) — corrigir parsers compartilhados sem migrar o Expo; validar também consumidores legados de plist.

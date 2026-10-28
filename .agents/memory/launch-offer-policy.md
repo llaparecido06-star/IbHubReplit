@@ -14,3 +14,15 @@ Na comunicação comercial, não presumir que cada plano herda todos os recursos
 **Why:** A apresentação de lançamento e a configuração vigente não tinham equivalência completa de benefícios por plano.
 
 **How to apply:** Conferir os benefícios antes de escrever comparações; manter os créditos de IA e de revelação separados e atribuir a experiência da Ideal Consulting à consultoria, não à base de clientes do ibhub.
+
+Na página de lançamento, priorizar IA de Mercado e Mercado como os dois principais motivos para contratar; a rede profissional é um benefício complementar.
+
+**Why:** Em 28/10/2026, o usuário pediu mais ênfase comercial nessas duas funções pagas.
+
+**How to apply:** Distinguir pesquisa orientada por perguntas de conteúdo analítico pronto, preservando as diferenças de acesso e créditos de cada plano, especialmente o Starter sem IA.
+
+O usuário autorizou login seguido de abertura automática da Stripe para o plano escolhido no lançamento, não checkout anônimo.
+
+**Why:** Reduzir o segundo clique sem perder a associação segura do pagamento à conta.
+
+**How to apply:** Só continuar automaticamente após intenção explícita, temporária e de uso único; uma URL com plano selecionado não basta. Falhas exigem nova tentativa manual, nunca repetição automática.
