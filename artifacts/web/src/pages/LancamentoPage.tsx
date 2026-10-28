@@ -10,28 +10,47 @@ const BASE = import.meta.env.BASE_URL;
 const DEADLINE = Date.parse("2026-11-07T02:59:00.000Z");
 const ORDER = ["starter", "basico", "professional", "empresa", "executivo"];
 const DISPLAY: Record<string, string> = { starter: "Starter", basico: "Basic", professional: "Professional", empresa: "Exclusive", executivo: "Enterprise" };
-const PITCH: Record<string, string> = {
-  starter: "Acesso ao Mercado para acompanhar o setor. Não inclui créditos de IA.",
-  basico: "Rede profissional e feed do setor para começar a se conectar.",
-  professional: "Inteligência de mercado para decisões individuais mais bem informadas.",
-  empresa: "Presença corporativa e ferramentas de negócio para sua empresa.",
-  executivo: "A experiência mais completa para líderes e equipes.",
+const FOR: Record<string, string> = {
+  starter: "Para acompanhar o Mercado sem pesquisas com IA.",
+  basico: "Para entrar na rede e começar a pesquisar com IA.",
+  professional: "Para quem decide com frequência e quer mais profundidade.",
+  empresa: "Para empresas que buscam parceiros com Smart Match B2B.",
+  executivo: "Para líderes que querem o Mercado ampliado e cotas maiores.",
 };
+const PERKS: Record<string, string[]> = {
+  starter: ["Acesso ao conteúdo analítico do Mercado", "Sem créditos de IA de Mercado"],
+  basico: ["Rede profissional B2B do vinho", "Pesquisas com IA de Mercado", "Reveals mensais"],
+  professional: ["Rede profissional B2B do vinho", "Cota maior de IA para análises recorrentes", "Página da empresa e publicação de vagas"],
+  empresa: ["Página da empresa e publicação de vagas", "Smart Match B2B", "Leituras e pesquisas trimestrais e anuais do Mercado"],
+  executivo: ["Maiores cotas de IA e reveals", "Mercado ampliado: apresentações, Ideal.BI, KPIs e gráficos", "Tendências por região, variedade e período"],
+};
+
+const ROLES: { id: string; label: string; scene: string; asks: string[] }[] = [
+  { id: "importador", label: "Importador", scene: "Você precisa decidir qual origem ou faixa de preço merece o próximo contêiner, antes de comprometer capital.",
+    asks: ["Como evoluiu a participação dos vinhos chilenos nas importações brasileiras?", "Como se distribuem as faixas de preço FOB/C9L dos vinhos portugueses?"] },
+  { id: "distribuidor", label: "Distribuidor", scene: "Sua margem está pressionada e você precisa revisar o mix sem perder relevância com o varejo e o on-trade.",
+    asks: ["Quais são os principais espumantes nacionais por participação em valor no Retail?", "Quais são os SKUs de Garzon no Retail, ordenados por volume?"] },
+  { id: "produtor", label: "Produtor", scene: "Você quer entrar ou crescer no Brasil e precisa escolher com quem conversar, e com qual argumento de preço.",
+    asks: ["Quais são os principais importadores de vinhos argentinos no Brasil?", "Quais rótulos da Santa Carolina são importados pela Casa Flora?"] },
+  { id: "profissional", label: "Profissional", scene: "Você assessora, compra ou vende e precisa chegar à reunião com contexto de mercado, não só opinião.",
+    asks: ["Quais são as principais regiões da França nas importações brasileiras?", "Quais são os principais espumantes nacionais por participação em volume no Retail?"] },
+];
 
 const FAQ: [string, string][] = [
   ["O que acontece depois do primeiro mês?", "A assinatura renova automaticamente todo mês pelo preço normal do plano, exibido em cada card, até que você cancele."],
   ["O plano Starter inclui créditos de IA?", "Não. O Starter dá acesso ao Mercado e inclui zero créditos de IA de Mercado."],
-  ["Como funcionam os créditos de IA?", "Cada plano tem uma quantidade mensal de créditos de IA de Mercado, mostrada no card do plano. Os recursos disponíveis variam por plano; nem todos os módulos fazem parte de todos os planos."],
+  ["Qual a diferença entre Mercado, IA e rede?", "O Mercado reúne conteúdo analítico pronto para leitura. A IA de Mercado pesquisa as bases disponíveis a partir das suas perguntas, usando créditos quando entrega dados. Respostas sem dados e falhas técnicas não consomem crédito. A rede conecta você e sua empresa a profissionais do setor; os recursos corporativos variam por plano."],
+  ["A IBHub garante aumento de vendas ou margem?", "Não. A plataforma ajuda a investigar margem, mix, preços, concorrentes e parceiros com mais evidência. As decisões e seus resultados continuam sendo do seu negócio."],
   ["Quem pode usar a oferta?", "A oferta vale para novas assinaturas dos cinco planos mensais, sujeita à validação do cupom no checkout. Quem já tem assinatura ativa não é elegível e pode gerenciar o plano em Assinar."],
   ["Como o desconto é aplicado?", "O servidor aplica o cupom automaticamente ao abrir o checkout da Stripe. Se o desconto não puder ser aplicado, o checkout promocional não é aberto e nada é cobrado; não há troca automática para o preço cheio."],
-  ["Minha empresa precisa de um contrato corporativo?", "Contratos corporativos são personalizados e diferentes dos planos individuais desta página, com condições definidas com o time comercial."],
+  ["Minha empresa precisa de um contrato corporativo?", "Contratos corporativos para equipes são personalizados e diferentes dos planos individuais desta página, com condições definidas com o time comercial."],
 ];
 
 function useMeta() {
   useEffect(() => {
     const prevTitle = document.title;
     document.title = "Lançamento IBHub | 50% no primeiro mês dos planos mensais";
-    const desc = "IBHub: rede profissional B2B do vinho com inteligência de mercado para produtores, importadores e profissionais. 50% no primeiro mês até 06/11/2026.";
+    const desc = "IBHub: onde o profissional do vinho transforma evidência de mercado em decisão comercial e se conecta ao setor. 50% no primeiro mês até 06/11/2026.";
     const set = (attr: string, key: string, val: string) => {
       let el = document.head.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`);
       const created = !el;
@@ -62,7 +81,11 @@ export default function LancamentoPage() {
   const [pending, setPending] = useState<string | null>(null);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(() => new URLSearchParams(window.location.search).get("plano"));
+  const [role, setRole] = useState(ROLES[0].id);
+  const [showSticky, setShowSticky] = useState(false);
   const busy = useRef(false);
+  const heroRef = useRef<HTMLElement>(null);
+  const plansRef = useRef<HTMLElement>(null);
 
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t); }, []);
   const expired = now > DEADLINE;
@@ -72,11 +95,24 @@ export default function LancamentoPage() {
     () => ORDER.map((id) => paidPlans.find((p) => p.id === id)).filter((p): p is DbPlan => !!p),
     [paidPlans],
   );
+  const lowest = useMemo(() => plans.length ? Math.min(...plans.map((p) => Math.floor(p.price_cents / 2))) : null, [plans]);
 
   useEffect(() => {
     if (!selected || loading) return;
     document.getElementById(`plano-${selected}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [selected, loading]);
+
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return;
+    const vis = { hero: true, plans: false };
+    const obs = new IntersectionObserver((entries) => {
+      entries.forEach((e) => { if (e.target === heroRef.current) vis.hero = e.isIntersecting; else vis.plans = e.isIntersecting; });
+      setShowSticky(!vis.hero && !vis.plans);
+    });
+    if (heroRef.current) obs.observe(heroRef.current);
+    if (plansRef.current) obs.observe(plansRef.current);
+    return () => obs.disconnect();
+  }, []);
 
   async function choose(plan: DbPlan) {
     if (busy.current || expired) return;
@@ -101,98 +137,172 @@ export default function LancamentoPage() {
   }
 
   const scrollPlans = () => document.getElementById("planos")?.scrollIntoView({ behavior: "smooth" });
+  const activeRole = ROLES.find((r) => r.id === role)!;
 
   return (
     <div className="lc">
       <nav className="lc-nav" aria-label="Navegação principal">
         <div className="lc-wrap">
-          <button onClick={() => setLocation("/")} style={{ background: "none", border: 0, cursor: "pointer", padding: 0 }} aria-label="Ir para a página inicial" data-testid="link-home">
+          <button className="lc-plain" onClick={() => setLocation("/")} aria-label="Ir para a página inicial" data-testid="link-home">
             <img src={`${BASE}logo-ibhub-branco.png`} alt="IBHub" style={{ height: 28 }} />
           </button>
-          <button className="lc-btn lc-gold" style={{ padding: "10px 18px" }} onClick={scrollPlans} data-testid="button-nav-plans">Ver planos</button>
+          <div className="lc-nav-r">
+            <span className="lc-nav-deadline">{expired ? "Oferta encerrada" : "50% no 1º mês até 06/11"}</span>
+            <button className="lc-btn lc-gold lc-btn-sm" onClick={scrollPlans} data-testid="button-nav-plans">Ver planos</button>
+          </div>
         </div>
       </nav>
 
-      <header className="lc-hero">
+      <header className="lc-hero" ref={heroRef}>
         <div className="lc-wrap lc-hero-grid">
-          <div className="lc-fade" style={{ paddingBottom: 8 }}>
-            <span className="lc-eyebrow">Lançamento IBHub</span>
-            <h1 className="lc-h1 lc-serif">O mercado de vinho mudou. <em>Decida com dados.</em></h1>
-            <p className="lc-lead">A rede profissional B2B do vinho, com inteligência de mercado real para produtores, importadores e profissionais do setor.</p>
-            <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 32 }}>
-              <button className="lc-btn lc-gold" onClick={scrollPlans} disabled={expired} data-testid="button-hero-cta">
-                {expired ? "Oferta encerrada" : "Garantir 50% no primeiro mês"}
+          <div className="lc-fade">
+            <span className="lc-eyebrow">Depois do lançamento, a rotina</span>
+            <h1 className="lc-h1 lc-serif">Você viu as tendências. <em>Agora encontre suas oportunidades.</em></h1>
+            <p className="lc-lead">O IBHub é onde o profissional do vinho transforma evidência de mercado em decisão comercial, e encontra as pessoas certas do setor para executá-la.</p>
+            <div className="lc-cta-row">
+              <button className="lc-btn lc-gold lc-btn-lg" onClick={scrollPlans} disabled={expired} data-testid="button-hero-cta">
+                {expired ? "Oferta encerrada" : "Escolher meu plano com 50%"}
               </button>
-              <button className="lc-btn lc-ghost" onClick={() => setLocation("/assinar")} data-testid="button-hero-assinar">Todos os planos</button>
+              <button className="lc-textlink" onClick={() => setLocation("/assinar")} data-testid="button-hero-assinar">Comparar planos regulares</button>
             </div>
-            <div className="lc-offer-strip">
-              <div><b>50% no 1º mês</b>planos mensais selecionados</div>
-              <div><b>Até 06/11/2026</b>23h59 (horário de Brasília)</div>
-              <div><b>Cupom automático</b>aplicado no checkout</div>
-            </div>
+            <dl className="lc-offer-strip">
+              <div><dt>Primeiro mês</dt><dd>50% off{lowest != null && !expired ? <span>, a partir de {formatCents(lowest)}</span> : null}</dd></div>
+              <div><dt>Prazo</dt><dd>06/11/2026, 23h59 BRT</dd></div>
+              <div><dt>Cupom</dt><dd>Aplicado no checkout</dd></div>
+            </dl>
           </div>
-          <div className="lc-fade" style={{ animationDelay: ".15s" }}>
-            <img className="lc-shot" src={`${BASE}screenshot-mercado.jpg`} alt="Tela de inteligência de mercado do IBHub" />
+          <div className="lc-fade lc-hero-media" style={{ animationDelay: ".15s" }}>
+            <div className="lc-frame">
+              <div className="lc-frame-bar" aria-hidden="true"><i /><i /><i /><span>Mercado</span></div>
+              <img src={`${BASE}screenshot-mercado.jpg`} alt="Tela do Mercado no IBHub com análises do setor de vinho" />
+            </div>
           </div>
         </div>
       </header>
 
-      <section className="lc-sec" aria-labelledby="contexto">
+      <section className="lc-proof" aria-label="Quem está por trás do IBHub">
+        <div className="lc-wrap lc-proof-grid">
+          <div><b className="lc-serif">+10 anos</b><span>de experiência da Ideal Consulting / Ideal.BI em inteligência de mercado</span></div>
+          <div><b className="lc-serif">+100</b><span>clientes globais e locais atendidos pela Ideal Consulting</span></div>
+          <div><b className="lc-serif">1999</b><span>ano em que Felipe Galtaroça, fundador, começou no setor de vinho</span></div>
+          <div><b className="lc-serif">+500</b><span>inscritos no evento de lançamento</span></div>
+        </div>
+      </section>
+
+      <section className="lc-sec" aria-labelledby="ponte">
         <div className="lc-wrap lc-split">
           <div>
-            <span className="lc-eyebrow">A última década</span>
-            <h2 id="contexto" className="lc-h2 lc-serif">Quem decidia por instinto agora disputa com quem decide por informação.</h2>
-            <p style={{ color: "#4a5566", lineHeight: 1.65, fontSize: 16 }}>O setor ficou mais competitivo, mais conectado e mais pressionado em margem. A próxima década favorece quem enxerga o mercado antes e encontra os parceiros certos mais rápido.</p>
+            <span className="lc-eyebrow">Do evento para a segunda-feira</span>
+            <h2 id="ponte" className="lc-h2 lc-serif">O diagnóstico já foi feito. O que falta é um método para agir sobre ele.</h2>
+            <p className="lc-body">As importações brasileiras de vinho cresceram 104% entre 2015 e 2025, segundo os dados da apresentação de lançamento. Em um mercado em transformação, vale entender quem ganha espaço, como os preços se posicionam e quais parceiros fazem sentido para o seu negócio. No IBHub, você leva essas perguntas para a sua rotina.</p>
           </div>
           <ol className="lc-list">
             {[
-              ["Defender margens", "Entenda preços e posicionamento antes de negociar."],
-              ["Encontrar parceiros", "Conecte-se com produtores, importadores e distribuidores."],
-              ["Pesquisar o mercado", "Consulte participação de mercado, preços e rankings."],
-              ["Fazer networking", "Construa relacionamento com profissionais do setor."],
+              ["Pressão de margem", "Investigue onde preço e posicionamento ainda deixam espaço."],
+              ["Mix de portfólio", "Veja concentração por origem, estilo e faixa de preço."],
+              ["Preços e concorrentes", "Compare rótulos e players que disputam o mesmo cliente."],
+              ["Escolha de parceiros", "Encontre importadores, distribuidores e produtores na rede."],
             ].map(([t, d], i) => (
               <li key={t}><span className="lc-num">0{i + 1}</span><div><h3>{t}</h3><p>{d}</p></div></li>
             ))}
           </ol>
         </div>
+      </section>
 
+      <section className="lc-sec lc-roles" aria-labelledby="cenarios">
         <div className="lc-wrap">
+          <span className="lc-eyebrow">Cenários de decisão</span>
+          <h2 id="cenarios" className="lc-h2 lc-serif">Qual decisão está na sua mesa?</h2>
+          <div className="lc-tabs" role="tablist" aria-label="Escolha seu perfil">
+            {ROLES.map((r) => (
+              <button key={r.id} role="tab" id={`tab-${r.id}`} aria-selected={role === r.id} aria-controls="painel-cenario" className="lc-tab" tabIndex={role === r.id ? 0 : -1} onClick={() => setRole(r.id)} onKeyDown={(event) => {
+                const index = ROLES.findIndex(item => item.id === r.id);
+                const next = event.key === "ArrowRight" ? (index + 1) % ROLES.length
+                  : event.key === "ArrowLeft" ? (index + ROLES.length - 1) % ROLES.length
+                  : event.key === "Home" ? 0 : event.key === "End" ? ROLES.length - 1 : null;
+                if (next === null) return;
+                event.preventDefault();
+                setRole(ROLES[next].id);
+                document.getElementById(`tab-${ROLES[next].id}`)?.focus();
+              }} data-testid={`tab-role-${r.id}`}>{r.label}</button>
+            ))}
+          </div>
+          <div id="painel-cenario" role="tabpanel" aria-labelledby={`tab-${role}`} className="lc-scene" key={role}>
+            <div>
+              <span className="lc-tag">Situação</span>
+              <p className="lc-scene-text lc-serif">{activeRole.scene}</p>
+            </div>
+            <div>
+              <span className="lc-tag">Perguntas que você poderia levar à IA de Mercado</span>
+              <ul className="lc-asks">
+                {activeRole.asks.map((q) => <li key={q}><span aria-hidden="true">?</span>{q}</li>)}
+              </ul>
+              <p className="lc-note">Exemplos ilustrativos de perguntas. As respostas dependem dos dados disponíveis; pesquisas que entregam dados consomem créditos do plano.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="lc-sec" aria-labelledby="camadas">
+        <div className="lc-wrap">
+          <span className="lc-eyebrow">Três camadas, papéis diferentes</span>
+          <h2 id="camadas" className="lc-h2 lc-serif" style={{ maxWidth: 720 }}>Ler o mercado, perguntar ao mercado, falar com o mercado.</h2>
+          <div className="lc-layers">
+            <article className="lc-layer">
+              <span className="lc-num">01</span>
+              <h3>Mercado</h3>
+              <p>Conteúdo analítico pronto: leituras, rankings e indicadores do setor para acompanhar o movimento sem precisar formular perguntas. Disponível desde o Starter.</p>
+            </article>
+            <article className="lc-layer">
+              <span className="lc-num">02</span>
+              <h3>IA de Mercado</h3>
+              <p>Pesquisa sob demanda: você formula uma pergunta sobre o mercado. Pesquisas que entregam dados usam créditos do plano, a partir do Basic.</p>
+            </article>
+            <article className="lc-layer">
+              <span className="lc-num">03</span>
+              <h3>Rede e presença</h3>
+              <p>Feed e conexões B2B só com profissionais do vinho. Conforme o plano, sua empresa ganha página própria, vagas e reveals para identificar oportunidades.</p>
+            </article>
+          </div>
           <div className="lc-feature">
             <div className="lc-fimg"><img src={`${BASE}screenshot-feed.jpg`} alt="Feed profissional do IBHub" loading="lazy" /></div>
             <div>
               <span className="lc-eyebrow">Rede</span>
-              <h2 className="lc-h2 lc-serif">Uma rede feita só de quem move o vinho.</h2>
-              <p style={{ color: "#4a5566", lineHeight: 1.65 }}>Feed, conexões e oportunidades do setor em um ambiente profissional, não em uma loja para consumidor final.</p>
+              <h3 className="lc-h3 lc-serif">Não é rede social genérica nem loja de vinho.</h3>
+              <p className="lc-body">É um ambiente de trabalho: quem aparece no seu feed compra, vende, importa, distribui ou produz vinho.</p>
             </div>
           </div>
           <div className="lc-feature rev">
             <div className="lc-fimg"><img src={`${BASE}screenshot-empresa.jpg`} alt="Página corporativa no IBHub" loading="lazy" /></div>
             <div>
               <span className="lc-eyebrow">Presença corporativa</span>
-              <h2 className="lc-h2 lc-serif">Sua empresa visível para quem compra e distribui.</h2>
-              <p style={{ color: "#4a5566", lineHeight: 1.65 }}>No plano Exclusive, sua marca ganha página corporativa e ferramentas de negócio dentro da rede.</p>
+              <h3 className="lc-h3 lc-serif">Sua empresa encontrável por quem procura parceiros.</h3>
+              <p className="lc-body">Nos planos que incluem presença corporativa, sua marca tem página própria e publica vagas. O Exclusive soma Smart Match B2B para aproximar parceiros.</p>
             </div>
           </div>
         </div>
       </section>
 
-      <section id="planos" className="lc-sec lc-plans" aria-labelledby="planos-titulo">
+      <section id="planos" ref={plansRef} className="lc-sec lc-plans" aria-labelledby="planos-titulo">
         <div className="lc-wrap">
           <span className="lc-eyebrow">Oferta de lançamento</span>
-          <h2 id="planos-titulo" className="lc-h2 lc-serif">50% no primeiro mês. Escolha seu plano.</h2>
-          <p style={{ color: "rgba(246,242,234,.65)", maxWidth: 640, lineHeight: 1.6 }}>
-            Válido para os planos mensais abaixo até 06/11/2026, 23h59 (Brasília). O desconto vale apenas para a primeira mensalidade; a partir do segundo mês, cobra-se o preço normal do plano.
-          </p>
+          <h2 id="planos-titulo" className="lc-h2 lc-serif">Comece pelo plano da sua decisão, com 50% no primeiro mês.</h2>
+          <div className="lc-guide" aria-label="Como escolher">
+            <p><b>Só quer acompanhar o setor?</b> Starter.</p>
+            <p><b>Quer perguntar à IA e entrar na rede?</b> Basic ou Professional.</p>
+            <p><b>Empresa buscando parceiros?</b> Exclusive.</p>
+            <p><b>Quer o Mercado ampliado?</b> Enterprise.</p>
+          </div>
 
-          {expired && <div className="lc-notice" role="status" data-testid="status-offer-expired">A oferta de lançamento foi encerrada. Os planos continuam disponíveis com preço normal em <button onClick={() => setLocation("/assinar")} style={{ background: "none", border: 0, color: "var(--gold)", fontWeight: 800, cursor: "pointer", padding: 0 }}>Assinar</button>.</div>}
-          {subscribed && !expired && <div className="lc-notice" role="status" data-testid="status-subscriber">Você já tem uma assinatura ativa. A oferta é para novas assinaturas; para mudar de plano, use a página <button onClick={() => setLocation("/assinar")} style={{ background: "none", border: 0, color: "var(--gold)", fontWeight: 800, cursor: "pointer", padding: 0 }}>Assinar</button>.</div>}
+          {expired && <div className="lc-notice" role="status" data-testid="status-offer-expired">A oferta de lançamento foi encerrada. Os planos continuam disponíveis com preço normal em <button className="lc-inline" onClick={() => setLocation("/assinar")}>Assinar</button>.</div>}
+          {subscribed && !expired && <div className="lc-notice" role="status" data-testid="status-subscriber">Você já tem uma assinatura ativa. A oferta é para novas assinaturas; para mudar de plano, use a página <button className="lc-inline" onClick={() => setLocation("/assinar")}>Assinar</button>.</div>}
           {selected && !session && <div className="lc-notice" role="status">Entre na sua conta para continuar com o plano selecionado.</div>}
           {checkoutError && <div className="lc-err" role="alert" style={{ marginTop: 20 }} data-testid="text-checkout-error">{checkoutError}</div>}
 
           {loading ? (
             <div className="lc-grid" aria-busy="true" aria-label="Carregando planos">{ORDER.map((id) => <div key={id} className="lc-skel" />)}</div>
           ) : error ? (
-            <div className="lc-err" role="alert" style={{ marginTop: 36, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
+            <div className="lc-err lc-err-row" role="alert">
               <span>Não foi possível carregar os planos. {error}</span>
               <button className="lc-btn lc-gold" onClick={() => void refetch()} data-testid="button-retry-plans">Tentar novamente</button>
             </div>
@@ -206,19 +316,24 @@ export default function LancamentoPage() {
                 const isSel = selected === plan.id;
                 const credits = plan.id === "starter" ? 0 : plan.ai_search_credits;
                 return (
-                  <article key={plan.id} id={`plano-${plan.id}`} className={`lc-card${hl ? " hl" : ""}${isSel ? " sel" : ""}`} data-testid={`card-plan-${plan.id}`} aria-label={`Plano ${DISPLAY[plan.id]}`}>
+                  <article key={plan.id} id={`plano-${plan.id}`} className={`lc-card${hl ? " hl" : ""}${isSel ? " sel" : ""}`} data-testid={`card-plan-${plan.id}`} aria-label={`Plano ${DISPLAY[plan.id] ?? plan.name}`}>
                     {hl && <span className="lc-badge">Para empresas</span>}
                     {isSel && !hl && <span className="lc-badge">Selecionado</span>}
-                    <h3 className="lc-serif" style={{ fontSize: 24, margin: 0 }}>{DISPLAY[plan.id] ?? plan.name}</h3>
-                    <p style={{ fontSize: 13, color: "rgba(246,242,234,.6)", lineHeight: 1.5, minHeight: 58, margin: "8px 0 0" }}>{PITCH[plan.id]}</p>
+                    <h3 className="lc-serif lc-card-t">{DISPLAY[plan.id] ?? plan.name}</h3>
+                    <p className="lc-card-for">{FOR[plan.id]}</p>
                     <div className="lc-price" data-testid={`text-price-${plan.id}`}>{formatCents(expired ? plan.price_cents : half)}</div>
-                    {!expired && <div><span className="lc-strike">{formatCents(plan.price_cents)}</span> <span style={{ fontSize: 12, color: "rgba(246,242,234,.7)" }}>no 1º mês</span></div>}
-                    {credits != null && <p style={{ fontSize: 12, margin: "10px 0 0", color: "rgba(246,242,234,.75)" }}>{credits} créditos de IA de Mercado</p>}
-                    {plan.id === "starter" && <p style={{ fontSize: 12, margin: "4px 0 0", color: "rgba(246,242,234,.75)" }}>Inclui acesso ao Mercado</p>}
+                    <div className="lc-price-sub">{expired ? "por mês" : <>no 1º mês, depois <span className="lc-strike-n">{formatCents(plan.price_cents)}</span>/mês</>}</div>
+                    <div className="lc-credits">
+                      <b>{credits ?? "-"}</b> créditos de IA de Mercado/mês
+                      {plan.reveal_credits != null && plan.reveal_credits > 0 && <><br /><b>{plan.reveal_credits}</b> reveals/mês (separados da IA)</>}
+                    </div>
+                    <ul className="lc-perks">
+                      {(PERKS[plan.id] ?? []).map((f) => <li key={f}>{f}</li>)}
+                    </ul>
                     <p className="lc-disc" data-testid={`text-disclosure-${plan.id}`}>
                       {expired
                         ? <>Cobrança mensal de {formatCents(plan.price_cents)}.</>
-                        : <>Hoje: {formatCents(half)} pela primeira mensalidade. Depois: {formatCents(plan.price_cents)}/mês, renovação automática até o cancelamento. Desconto para novas assinaturas, sujeito à validação do cupom.</>}
+                        : <>Hoje {formatCents(half)}. Depois {formatCents(plan.price_cents)}/mês com renovação automática até cancelar.</>}
                     </p>
                     <button
                       className={`lc-btn ${hl ? "lc-gold" : "lc-ghost"}`}
@@ -235,8 +350,8 @@ export default function LancamentoPage() {
               })}
             </div>
           )}
-          <p style={{ fontSize: 12, color: "rgba(246,242,234,.5)", marginTop: 24, lineHeight: 1.6 }}>
-            Pagamento processado pela Stripe. Oferta válida para novas assinaturas, sujeita à validação do cupom no checkout (aplicado automaticamente pelo servidor); assinaturas ativas não são elegíveis. Se o desconto não puder ser aplicado, o checkout promocional não é aberto e nada é cobrado; nenhuma cobrança é feita antes de você confirmar o pagamento. Preços conforme cadastro atual dos planos.
+          <p className="lc-legal">
+            Pagamento processado pela Stripe. Válido até 06/11/2026, 23h59 (Brasília), para novas assinaturas mensais; assinaturas ativas e contratos anuais não são elegíveis. Cupom aplicado automaticamente pelo servidor e sujeito a validação: se não puder ser aplicado, o checkout promocional não abre e nada é cobrado. Nenhuma cobrança antes da sua confirmação. Contratos corporativos para equipes são tratados à parte. Preços conforme cadastro atual dos planos.
           </p>
         </div>
       </section>
@@ -245,7 +360,7 @@ export default function LancamentoPage() {
         <div className="lc-wrap lc-split">
           <div>
             <span className="lc-eyebrow">Antes de assinar</span>
-            <h2 id="faq-titulo" className="lc-h2 lc-serif">Perguntas frequentes</h2>
+            <h2 id="faq-titulo" className="lc-h2 lc-serif">Perguntas diretas, respostas diretas.</h2>
           </div>
           <div className="lc-faq">
             {FAQ.map(([q, a], i) => (
@@ -258,15 +373,30 @@ export default function LancamentoPage() {
         </div>
       </section>
 
-      <footer style={{ padding: "40px 0", background: "var(--paper)" }}>
-        <div className="lc-wrap" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, flexWrap: "wrap", fontSize: 13, color: "#4a5566" }}>
+      <section className="lc-final" aria-labelledby="final-titulo">
+        <div className="lc-wrap">
+          <h2 id="final-titulo" className="lc-h2 lc-serif">A próxima década começa na próxima decisão.</h2>
+          <p>50% na primeira mensalidade, para novas assinaturas mensais, até 06/11/2026 às 23h59.</p>
+          <button className="lc-btn lc-gold lc-btn-lg" onClick={scrollPlans} disabled={expired} data-testid="button-final-cta">{expired ? "Oferta encerrada" : "Escolher meu plano"}</button>
+        </div>
+      </section>
+
+      <footer className="lc-foot">
+        <div className="lc-wrap">
           <img src={`${BASE}logo-ibhub.png`} alt="IBHub" style={{ height: 26 }} />
           <div style={{ display: "flex", gap: 18 }}>
-            <button onClick={() => setLocation("/termos-de-uso")} style={{ background: "none", border: 0, color: "inherit", cursor: "pointer" }} data-testid="link-terms">Termos de uso</button>
-            <button onClick={() => setLocation("/politica-de-privacidade")} style={{ background: "none", border: 0, color: "inherit", cursor: "pointer" }} data-testid="link-privacy">Privacidade</button>
+            <button className="lc-plain" onClick={() => setLocation("/termos-de-uso")} data-testid="link-terms">Termos de uso</button>
+            <button className="lc-plain" onClick={() => setLocation("/politica-de-privacidade")} data-testid="link-privacy">Privacidade</button>
           </div>
         </div>
       </footer>
+
+      {!expired && (
+        <div className={`lc-sticky${showSticky ? " on" : ""}`} aria-hidden={!showSticky}>
+          <span><b>50% no 1º mês</b> até 06/11</span>
+          <button className="lc-btn lc-gold lc-btn-sm" onClick={scrollPlans} tabIndex={showSticky ? 0 : -1} data-testid="button-sticky-cta">Ver planos</button>
+        </div>
+      )}
     </div>
   );
 }
