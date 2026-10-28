@@ -108,8 +108,26 @@ export default function Confirmation() {
           <div className="text-center md:text-left flex-1">
              <h3 className="text-[#4ade80] text-lg font-bold mb-2">{t("Inscrição confirmada!")}</h3>
             <p className="text-base leading-relaxed text-green-100/80">
-               {t("Sua confirmação foi enviada ao seu e-mail. Os dados de acesso serão enviados por lá.")}
+               {t("Sua inscrição foi confirmada. Acesse o webinar pelo botão abaixo.")}
             </p>
+            <a
+              href="https://us06web.zoom.us/j/86123624156"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-3 rounded-lg bg-[#D1A859] px-6 py-4 text-base font-bold text-black transition-colors hover:bg-[#e0ba73] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D1A859]"
+            >
+              <Monitor className="h-5 w-5 shrink-0" aria-hidden="true" />
+              {t("Entrar no webinar")}
+              <ArrowRight className="h-5 w-5 shrink-0" aria-hidden="true" />
+            </a>
+            <a
+              href="https://us06web.zoom.us/j/86123624156"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-3 block break-all text-sm text-[#D1A859] underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D1A859]"
+            >
+              https://us06web.zoom.us/j/86123624156
+            </a>
           </div>
         </div>
 
@@ -147,7 +165,7 @@ export default function Confirmation() {
             </div>
              <h4 className="mb-3 text-base font-bold uppercase tracking-wide text-white md:text-sm md:tracking-wider">{t("Fique de olho no seu e-mail")}</h4>
             <p className="text-base leading-relaxed text-zinc-300 md:text-sm md:text-zinc-400">
-               {t("Enviaremos o link de acesso ao evento e todas as informações importantes por lá.")}
+               {t("O link de acesso também será enviado ao seu e-mail junto com a confirmação.")}
             </p>
           </div>
 
