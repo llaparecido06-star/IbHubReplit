@@ -7,6 +7,7 @@ function fixture() {
   const coupon = {
     id: "coupon_fixture", valid: true, percent_off: 50, amount_off: null,
     duration: "repeating", duration_in_months: 1, redeem_by: LAUNCH_OFFER_END / 1000,
+    applies_to: { products: ["prod_fixture"] },
   };
   const price = {
     active: true, currency: "brl", unit_amount: 14999, product: "prod_fixture",
@@ -35,6 +36,17 @@ describe("launch first-month offer, provider fixtures only", () => {
       discounts: [{ coupon: "coupon_fixture" }],
       metadata: { campaign: "launch_2026", launch_offer: "OFERTA50OFF" },
     });
+    expect(f.stripe.coupons.retrieve).toHaveBeenCalledWith("coupon_fixture", { expand: ["applies_to"] });
+  });
+  it("checks expanded product eligibility even when the promotion snapshot omits applies_to", async () => {
+    f.stripe.coupons.retrieve.mockResolvedValue(Object.assign({}, f.coupon, {
+      applies_to: { products: ["prod_not_eligible"] },
+    }));
+    await expect(prepareLaunchOffer(f.input)).rejects.toMatchObject({ status: 503 });
+  });
+  it("refuses an unrestricted coupon rather than discounting credit packs", async () => {
+    f.stripe.coupons.retrieve.mockResolvedValue(Object.assign({}, f.coupon, { applies_to: null }));
+    await expect(prepareLaunchOffer(f.input)).rejects.toMatchObject({ status: 503 });
   });
   it("accepts a cancelled previous subscription", async () => {
     f.input.subscription = { subscriptionId: "sub_old", status: "canceled" };

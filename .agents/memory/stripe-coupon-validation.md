@@ -9,6 +9,10 @@ Ao verificar a elegibilidade de produtos de um cupom Stripe, solicite explicitam
 
 **How to apply:** Valide a lista expandida contra os produtos dos preços elegíveis antes de informar divergências ou decidir aplicar um desconto. Não interprete campo omitido como permissão ampla.
 
+Expandir `promotion.coupon` não expande automaticamente `coupon.applies_to`. Mesmo quando o cupom já veio como objeto, consulte-o com a expansão de `applies_to` antes de validar ou anunciar ausência de restrições.
+
+**Why:** A expansão do objeto relacionado ainda pode omitir o campo de elegibilidade, produzindo o mesmo falso alerta de cupom irrestrito.
+
 Prazo de resgate e produtos elegíveis não são editáveis pela atualização de cupons. Quando precisar substituí-los, preserve as condições comerciais autorizadas e mantenha somente um código promocional ativo com o nome anunciado.
 
 **Why:** A substituição exige desativar o código anterior antes de reutilizar o mesmo nome; uma falha intermediária pode deixar a oferta indisponível.

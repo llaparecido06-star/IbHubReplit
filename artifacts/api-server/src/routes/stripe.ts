@@ -1043,6 +1043,21 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
       }
     }
     switch (event.type) {
+      // Non-financial provider events allow a delivery probe without customers,
+      // payments, subscription changes or credit writes.
+      case "billing_portal.configuration.created":
+      case "billing_portal.configuration.updated": {
+        const object = event.data.object as unknown as { object?: string };
+        if (object.object !== "billing_portal.configuration") {
+          throw new Error("Invalid Stripe portal configuration snapshot.");
+        }
+        req.log.info({
+          account, eventType: event.type, diagnosticEventId: event.id,
+          apiVersion: event.api_version, liveMode: event.livemode,
+          objectType: object.object, signatureVerified: true,
+        }, "Stripe nonfinancial webhook delivery verified");
+        break;
+      }
       case "checkout.session.completed": {
         const sess   = event.data.object as Stripe.Checkout.Session;
         const custId = typeof sess.customer === "string" ? sess.customer : undefined;

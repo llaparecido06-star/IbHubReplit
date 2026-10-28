@@ -48,12 +48,17 @@ export async function prepareLaunchOffer(input: {
   const promotion = promotions.data.find(p => p.code.toUpperCase() === LAUNCH_OFFER_CODE
     && p.active && (!p.expires_at || p.expires_at * 1000 > now));
   const expanded = promotion?.promotion?.coupon;
-  const coupon = typeof expanded === "string" ? await stripe.coupons.retrieve(expanded) : expanded;
+  // Expanding promotion.coupon does not expand the coupon's applies_to field.
+  // Never interpret an omitted field on that snapshot as an unrestricted coupon.
+  const couponId = typeof expanded === "string" ? expanded : expanded?.id;
+  const coupon = couponId
+    ? await stripe.coupons.retrieve(couponId, { expand: ["applies_to"] })
+    : undefined;
   if (!promotion || !coupon || !coupon.valid || coupon.percent_off !== 50 || coupon.amount_off !== null
     || !(coupon.duration === "once" || (coupon.duration === "repeating" && coupon.duration_in_months === 1))
     || (coupon.redeem_by && coupon.redeem_by * 1000 <= now)
-    || (coupon.applies_to?.products?.length && !coupon.applies_to.products.includes(
-      typeof price.product === "string" ? price.product : price.product.id))) {
+    || !coupon.applies_to?.products?.includes(
+      typeof price.product === "string" ? price.product : price.product.id)) {
     throw new LaunchOfferError("O desconto de lançamento está indisponível. Nenhum pagamento foi iniciado.", 503);
   }
   return {

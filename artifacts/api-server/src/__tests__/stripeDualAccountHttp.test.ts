@@ -147,6 +147,14 @@ beforeEach(() => {
   m.grant.mockReset();
 });
 describe("two merchant accounts, HTTP fixtures only", () => {
+  it("accepts a nonfinancial portal snapshot without touching profiles, credits or event leases", async () => {
+    m.event = { id: "evt_probe_fixture", type: "billing_portal.configuration.updated",
+      data: { object: { id: "bpc_fixture", object: "billing_portal.configuration", active: true } } };
+    expect((await webhook("new")).status).toBe(200);
+    expect(m.records).toHaveLength(0);
+    expect(m.events.size).toBe(0);
+    expect(m.grant).not.toHaveBeenCalled();
+  });
   it("never opens new checkout without a verified webhook and migration gate", async () => {
     vi.stubEnv("STRIPE_NEW_WEBHOOK_SECRET", "");
     expect((await checkout()).status).toBe(503);
