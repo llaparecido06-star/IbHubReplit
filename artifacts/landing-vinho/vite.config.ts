@@ -5,6 +5,7 @@ import path from "path";
 import runtimeErrorOverlay from "@replit/vite-plugin-runtime-error-modal";
 import fs from "fs";
 import { SEO, SEO_BASE, SEO_LOCALES, SEO_OG_LOCALES, seoUrl } from "./src/seo";
+import { landingRedirectMiddleware, launchRedirectHtml } from "./launchRedirect";
 
 const rawPort = process.env.PORT;
 
@@ -34,6 +35,12 @@ function localizedSeoPlugin() {
 
   return {
     name: "localized-seo",
+    configureServer(server: import("vite").ViteDevServer) {
+      server.middlewares.use(landingRedirectMiddleware(basePath!));
+    },
+    configurePreviewServer(server: import("vite").PreviewServer) {
+      server.middlewares.use(landingRedirectMiddleware(basePath!));
+    },
     closeBundle() {
       const out = path.resolve(import.meta.dirname, "dist/public");
       const shell = fs.readFileSync(path.join(out, "index.html"), "utf8");
@@ -65,10 +72,13 @@ function localizedSeoPlugin() {
       for (const locale of SEO_LOCALES) {
         const dir = path.join(out, locale === "pt-BR" ? "pt" : locale);
         fs.mkdirSync(path.join(dir, "confirmacao"), { recursive: true });
-        fs.writeFileSync(path.join(dir, "index.html"), render(locale));
+        fs.writeFileSync(path.join(dir, "index.html"), launchRedirectHtml(SEO[locale].lang));
         fs.writeFileSync(path.join(dir, "confirmacao", "index.html"), render(locale, true));
       }
-      fs.writeFileSync(path.join(out, "index.html"), shell.replace("</head>", `${alternates}${xDefault}</head>`));
+      // Keep the old language-detecting confirmation alias functional.
+      fs.mkdirSync(path.join(out, "confirmacao"), { recursive: true });
+      fs.writeFileSync(path.join(out, "confirmacao", "index.html"), shell);
+      fs.writeFileSync(path.join(out, "index.html"), launchRedirectHtml());
       const urls = SEO_LOCALES.map((l) => `<url><loc>${seoUrl(l)}</loc>${SEO_LOCALES.map((a) => `<xhtml:link rel="alternate" hreflang="${a}" href="${seoUrl(a)}" />`).join("")}<xhtml:link rel="alternate" hreflang="x-default" href="${SEO_BASE}" /></url>`).join("");
       fs.writeFileSync(path.join(out, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${urls}</urlset>`);
       fs.writeFileSync(path.join(out, "robots.txt"), `User-agent: *\nAllow: /\nSitemap: ${SEO_BASE.replace(/\/$/, "")}/sitemap.xml\n`);
