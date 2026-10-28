@@ -30,3 +30,14 @@ confirmações mesmo com o serviço transacional aceitando os e-mails.
 reative jobs recuperados manualmente enquanto o servidor publicado ainda usar
 o fluxo antigo. Chaves de idempotência do provedor não substituem o checkpoint
 persistente e não garantem deduplicação ilimitada.
+
+A associação de contatos a uma lista Brevo pode demorar a aparecer na leitura
+imediatamente posterior. Confirme a associação antes de gravar o checkpoint;
+uma leitura inicial negativa não autoriza repetir o e-mail.
+
+**Why:** associações aceitas pelo provedor não apareceram no primeiro GET,
+mas já estavam visíveis na conferência seguinte, sem outro pedido de inclusão.
+
+**How to apply:** mantenha o envio de confirmação separado da associação à
+lista. Faça uma nova leitura limitada antes de repetir uma mutação, preserve
+os bloqueios do contato e nunca reabra o job de envio só por atraso de leitura.
