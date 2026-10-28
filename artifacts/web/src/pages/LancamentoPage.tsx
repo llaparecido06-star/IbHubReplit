@@ -21,14 +21,14 @@ const FOR: Record<string, string> = {
   starter: "Para acompanhar o Mercado sem pesquisas com IA.",
   basico: "Para entrar na rede e começar a pesquisar com IA.",
   professional: "Para quem decide com frequência e quer mais profundidade.",
-  empresa: "Para empresas que buscam parceiros com Smart Match B2B.",
+  empresa: "Para empresas que querem presença profissional e inteligência de mercado.",
   executivo: "Para líderes que querem o Mercado ampliado e cotas maiores.",
 };
 const PERKS: Record<string, string[]> = {
   starter: ["Acesso ao conteúdo analítico do Mercado", "Sem créditos de IA de Mercado"],
   basico: ["Rede profissional B2B do vinho", "Pesquisas com IA de Mercado", "Reveals mensais"],
   professional: ["Rede profissional B2B do vinho", "Cota maior de IA para análises recorrentes", "Página da empresa e publicação de vagas"],
-  empresa: ["Página da empresa e publicação de vagas", "Smart Match B2B", "Leituras e pesquisas trimestrais e anuais do Mercado"],
+  empresa: ["Página da empresa e publicação de vagas", "Pesquisas com IA para decisões comerciais", "Leituras e pesquisas trimestrais e anuais do Mercado"],
   executivo: ["Maiores cotas de IA e reveals", "Mercado ampliado: apresentações, Ideal.BI, KPIs e gráficos", "Tendências por região, variedade e período"],
 };
 
@@ -353,7 +353,7 @@ export default function LancamentoPage() {
             <div>
               <span className="lc-eyebrow">Presença corporativa</span>
               <h3 className="lc-h3 lc-serif">Sua empresa encontrável por quem procura parceiros.</h3>
-              <p className="lc-body">Nos planos que incluem presença corporativa, sua marca tem página própria e publica vagas. O Exclusive soma Smart Match B2B para aproximar parceiros.</p>
+              <p className="lc-body">Nos planos que incluem presença corporativa, sua marca tem página própria e publica vagas. Combine essa presença com as pesquisas da IA de Mercado e as análises disponíveis no seu plano.</p>
             </div>
           </div>
         </div>
@@ -366,7 +366,7 @@ export default function LancamentoPage() {
           <div className="lc-guide" aria-label="Como escolher">
             <p><b>Só quer ler as análises do Mercado?</b> Starter, sem IA.</p>
             <p><b>Quer pesquisar com a IA de Mercado?</b> Basic ou Professional.</p>
-            <p><b>Empresa buscando parceiros?</b> Exclusive.</p>
+            <p><b>Presença da empresa e inteligência de mercado?</b> Exclusive.</p>
             <p><b>Maiores cotas de IA e Mercado ampliado?</b> Enterprise.</p>
           </div>
 

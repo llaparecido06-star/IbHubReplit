@@ -26,3 +26,13 @@ O usuário autorizou login seguido de abertura automática da Stripe para o plan
 **Why:** Reduzir o segundo clique sem perder a associação segura do pagamento à conta.
 
 **How to apply:** Só continuar automaticamente após intenção explícita, temporária e de uso único; uma URL com plano selecionado não basta. Falhas exigem nova tentativa manual, nunca repetição automática.
+
+Não usar nomes de recursos de catálogos históricos como prova de funcionalidade
+implementada ou de exclusividade de um plano.
+
+**Why:** Recomendações básicas de conexões não comprovam um módulo de prospecção
+automática entre empresas; o usuário autorizou retirar essa promessa da oferta.
+
+**How to apply:** Confirmar a implementação e o controle de acesso antes de
+anunciar um recurso. Destacar benefícios verificáveis, sem renomear sugestões
+genéricas como uma ferramenta comercial exclusiva.
