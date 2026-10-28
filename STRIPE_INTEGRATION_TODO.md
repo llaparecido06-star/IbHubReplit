@@ -2,7 +2,7 @@
 
 ## Estado desta entrega
 
-Adaptação do Checkout Studio aos quatro fluxos já existentes e preparação da operação com duas contas. **O webhook real da conta nova foi validado; a configuração de novas vendas está em `new`, aguardando republicação para efetivar. Nenhuma assinatura foi migrada.**
+Adaptação do Checkout Studio aos quatro fluxos já existentes e operação com duas contas. **A seleção `checkoutAccount=new` foi confirmada no processo de produção publicado, por evento real não financeiro gerado pela Stripe. Nenhuma assinatura foi migrada e nenhuma compra real foi realizada nos testes.**
 
 Código: [artifacts/api-server/src/routes/stripe.ts](artifacts/api-server/src/routes/stripe.ts).
 Testes HTTP com banco e Stripe simulados:
@@ -63,7 +63,7 @@ Preservados: autenticação, cliente associado à conta, preços/quantidades rea
 5. **Somente após comprovar um webhook assinado vindo da Stripe em produção e a implantação do código**, alterar separadamente `STRIPE_CHECKOUT_ACCOUNT=new` para novas vendas, conforme autorizado pelo usuário se tudo estiver correto. Se a entrega ou benefício falhar, manter `legacy` e investigar; não criar pagamentos de teste reais.
 6. Acompanhar eventos, liberações, portal e painel financeiro das duas contas antes de tratar eventual migração de assinaturas existentes. Qualquer migração entre empresas requer consulta à Stripe e autorização específica; não assumir portabilidade de cartões.
 
-O webhook, o portal e a migração de esquema estão configurados; o código de reconhecimento das duas contas foi publicado e validado com evento real não financeiro. **A configuração de novas vendas foi alterada para `new` após a validação e aguarda republicação para efetivar.** Nenhuma compra real foi realizada.
+O webhook, o portal e a migração de esquema estão configurados; o código de reconhecimento das duas contas foi publicado e validado com evento real não financeiro. **A configuração de novas vendas está em `new` e foi confirmada no processo efetivamente publicado às 17:06:38 UTC de 28/10/2026.** Nenhuma compra real foi realizada.
 
 ## Verificação segura
 
@@ -73,7 +73,9 @@ O webhook, o portal e a migração de esquema estão configurados; o código de 
 - Às 16:37:39 UTC (13:37:39 BRT), um evento **gerado pela Stripe** de `billing_portal.configuration.updated`, snapshot `2026-09-30.endive`, chegou à API publicada: assinatura reconhecida como conta nova, payload identificado como configuração de portal e HTTP 200 correlacionado pelo mesmo ID de requisição. O provedor confirmou zero entregas pendentes.
 - O teste alterou apenas metadados internos do portal. A assinatura temporária desse tipo de evento foi retirada, preservando os 22 eventos originais, e o metadado foi restaurado. Nenhum cliente, compra, assinatura ou saldo foi criado ou alterado.
 - Dez preços recorrentes, identidade da conta, portal e cupom restrito aos cinco produtos mensais foram reconfirmados no provedor.
-- O usuário autorizou a virada condicional. `STRIPE_CHECKOUT_ACCOUNT=new` foi aplicado na configuração de produção após esta verificação; **a efetivação depende de republicação**. Após publicar, um diagnóstico não financeiro assinado registra `checkoutAccount` para confirmar a seleção no processo efetivamente publicado, sem abrir checkout nem cobrar.
+- Após a republicação, às 17:06:38 UTC (14:06:38 BRT), um novo evento de configuração de portal **gerado pela Stripe** foi recebido em produção com `signatureVerified=true`, `account=new` e `checkoutAccount=new`. A resposta HTTP 200 foi correlacionada à mesma requisição; o provedor confirmou zero entregas pendentes. Assinaturas sintéticas nova e antiga receberam HTTP 200; assinatura inválida recebeu HTTP 400. A configuração temporária de diagnóstico foi retirada e o metadado restaurado.
+- Os 70 testes de contratos, assinaturas, oferta, falhas, repetição/idempotência e créditos passaram novamente. As duas configurações de portal estão ativas; os dez preços recorrentes e a oferta restrita aos cinco produtos mensais foram reconfirmados. Os cinco pacotes de créditos ativos no Supabase externo possuem preços positivos inteiros e cotas válidas; sua criação de checkout e concessão continuam verificadas apenas por fixtures, não por compra real.
+- **Limites desta validação:** não houve pagamento real nem concessão de benefícios a um usuário real. Pagamento anual único continua indisponível na conta nova e é recusado sem criar checkout; os preços anuais novos são recorrentes. O Plan Builder ainda contém os preços antigos para preservação da operação legada; não interpretar isso como seleção da conta antiga para novas vendas.
 
 Os testes HTTP usam fixtures e mocks, sem contas reais e sem criar sessões Stripe reais. Cobrem os quatro fluxos, separação de desconto/código promocional, metadata, aceite condicionado, falhas do provedor e a transição de conta. Antes da instalação autorizada no Supabase externo, a migração SQL foi exercitada em PGlite local isolado (reservas, repetição/falha, leases e permissões de colunas).
 
