@@ -6,6 +6,7 @@ import { resolveUserId } from "../lib/planCheck.js";
 import { sendPushToUser } from "../lib/pushUtils.js";
 import { logger } from "../lib/logger.js";
 import { applyPlanChangeToAllCredits } from "../lib/creditUtils.js";
+import { readBuscadorCatalog } from "../lib/buscadorCatalogPages.js";
 import OpenAI from "openai";
 import { PROVIDER_TIMEOUTS_MS } from "../lib/providerTimeouts.js";
 
@@ -256,14 +257,13 @@ router.get("/wine-imports/bi-search/importadores", async (req: Request, res: Res
   type RawRow = { id: string; name: string; pais: string; segmentos: string; exportador: string | null };
   type GroupedItem = { id: string; name: string; segmentos: string; exportadores: { exportador: string; pais: string }[] };
 
-  let query = supabaseAdmin
-    .from("bi_importadores")
-    .select("id, name, pais, segmentos, exportador")
-    .order("name", { ascending: true });
-
-  if (q) query = query.or(`name.ilike.%${q}%,pais.ilike.%${q}%,segmentos.ilike.%${q}%`);
-
-  const { data, error } = await query;
+  const { data, error } = await readBuscadorCatalog<RawRow>((from, to) => {
+    let query = supabaseAdmin.from("bi_importadores")
+      .select("id, name, pais, segmentos, exportador", { count: "exact" })
+      .order("name", { ascending: true }).order("id", { ascending: true });
+    if (q) query = query.or(`name.ilike.%${q}%,pais.ilike.%${q}%,segmentos.ilike.%${q}%`);
+    return query.range(from, to);
+  });
   if (error) return res.status(500).json({ error: error.message });
 
   // Group rows by distribuidor name — one importador may import from many exportadores
@@ -300,14 +300,13 @@ router.get("/wine-imports/bi-search/exportadores", async (req: Request, res: Res
 
   // Fetch all matching rows (financial data NOT sent — requires reveal credit)
   // One exportador may have many rows (one per distribuidor), so we dedup by name
-  let query = supabaseAdmin
-    .from("bi_exportadores")
-    .select("id, name, origem_exportador")
-    .order("name", { ascending: true });
-
-  if (q) query = query.or(`name.ilike.%${q}%,origem_exportador.ilike.%${q}%`);
-
-  const { data, error } = await query;
+  const { data, error } = await readBuscadorCatalog<{ id: string; name: string; origem_exportador: string | null }>((from, to) => {
+    let query = supabaseAdmin.from("bi_exportadores")
+      .select("id, name, origem_exportador", { count: "exact" })
+      .order("name", { ascending: true }).order("id", { ascending: true });
+    if (q) query = query.or(`name.ilike.%${q}%,origem_exportador.ilike.%${q}%`);
+    return query.range(from, to);
+  });
   if (error) return res.status(500).json({ error: error.message });
 
   // Dedup by exportador name — keep first occurrence of each name
