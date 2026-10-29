@@ -19,6 +19,7 @@ try{
   await db.query("set local lock_timeout='5s'");
   phase="published-contract";
   const sql=await readFile(new URL("../../supabase/migrations/v212_paid_reveal_activation.sql",import.meta.url),"utf8");
+  const compatibleSql=await readFile(new URL("../../supabase/migrations/v213_reveal_activation_published_schema.sql",import.meta.url),"utf8");
   const legacy=await readFile(new URL("../../supabase/migrations/v196_zero_free_credit_quotas.sql",import.meta.url),"utf8");
   const body=s=>s.match(/CREATE OR REPLACE FUNCTION public\.enforce_free_reveal_override\(\)[\s\S]*?AS \$\$([\s\S]*?)\$\$;/i)[1].replace(/\s+/g," ").trim();
   const live=(await db.query(`select prosrc,proowner,
@@ -38,10 +39,13 @@ try{
   const aiDefinition=(await db.query("select pg_get_functiondef('public.sync_paid_plan_ai_credits(uuid)'::regprocedure) def")).rows[0].def;
   const before=await protectedDigest();
   if(process.argv[2]==="--check"){
-    await db.query("rollback");console.log(JSON.stringify({preflightPassed:true,externalTargetMatched:true,verifiedTLS:true,publishedPolicyRecognized:true,alreadyInstalled:current===body(sql),dataMutations:0}));
+    const activation=(await db.query("select prosrc from pg_proc where oid='public.sync_paid_reveal_activation()'::regprocedure")).rows[0]?.prosrc;
+    const expected=compatibleSql.match(/AS \$\$([\s\S]*?)\$\$;/)[1];
+    await db.query("rollback");console.log(JSON.stringify({preflightPassed:true,externalTargetMatched:true,verifiedTLS:true,publishedPolicyRecognized:true,alreadyInstalled:current===body(sql),activationCompatible:activation?.replace(/\s+/g," ").trim()===expected.replace(/\s+/g," ").trim(),dataMutations:0}));
   }else{
     phase="install";
     if(current!==body(sql))await db.query(sql.replace(/^BEGIN;\s*$/m,"").replace(/^COMMIT;\s*$/m,""));
+    await db.query(compatibleSql.replace(/^BEGIN;\s*$/m,"").replace(/^COMMIT;\s*$/m,""));
     phase="invariants";
     if(before!==await protectedDigest())throw Error("Existing profile or wallet data changed");
     if(aiDefinition!==(await db.query("select pg_get_functiondef('public.sync_paid_plan_ai_credits(uuid)'::regprocedure) def")).rows[0].def)throw Error("Published AI authorization changed");

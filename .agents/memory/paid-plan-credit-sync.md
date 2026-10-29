@@ -62,6 +62,29 @@ installation preserving all existing rows did not prove the trigger could run.
 triggers, test the actual legacy baseline as well as the newer schema, and
 validate the executed activation path in an isolated clone. Do not repair this
 by inventing extra balances or silently changing the wallet representation.
+Include the legacy SQL contract in the default automated validation, not only
+an optional manual check.
+
+A successful database request is not sufficient proof of a profile update;
+require the affected profile identity before acknowledging a paid activation.
+
+**Why:** A filtered update can affect no rows without returning a database error.
+Treating that as activation would conceal a missing profile or a concurrent change.
+
+**How to apply:** Missing affected-row evidence must leave the provider event
+retryable, without reporting success or proceeding to activation notifications.
+
+Manual access recovery is not evidence that the provider's webhook succeeded.
+Never mark a failed payment event complete merely because its profile was repaired.
+
+**Why:** Stripe accepts a redelivery request before asynchronous processing
+finishes. Treating that acceptance as delivery can conceal another activation
+failure or skip the existing idempotent post-activation work.
+
+**How to apply:** Prefer provider-originated redelivery of the original event,
+not synthetic signatures. Verify server completion, provider delivery state and
+unchanged consumption/extras afterward. A financial schema fix applied directly
+to the external database does not require publishing unchanged application code.
 
 **Why:** Delayed `incomplete_expired`, deletion, and failed-invoice events from an abandoned checkout can arrive after a different subscription is already active and paid.
 

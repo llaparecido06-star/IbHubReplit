@@ -10,6 +10,7 @@ const { Client } = createRequire(resolve("artifacts/api-server/package.json"))("
 const dir=await mkdtemp(join(tmpdir(),"ibhub-reveal-activation-"));
 const db=new Client({host:dir,port:55442,user:"fixture",database:"postgres"});
 let started=false,checks=0;
+const legacySchema=process.argv.includes("--legacy");
 const check=(v,label)=>{assert.ok(v,label);checks++;};
 const fixture=async(plan="gratuito",override=null)=>{
   const id=randomUUID();
@@ -18,7 +19,8 @@ const fixture=async(plan="gratuito",override=null)=>{
 };
 const state=async id=>(await db.query(`select p.plan,p.reveal_credits_override override,
   p.reveal_credits_override_source source,c.credits_total total,c.credits_remaining remaining,
-  c.one_time_credits extras from profiles p left join bi_reveal_credits c on c.user_id=p.id where p.id=$1`,[id])).rows[0];
+  coalesce((to_jsonb(c)->>'one_time_credits')::int,greatest(0,c.credits_remaining-c.credits_total)) extras
+  from profiles p left join bi_reveal_credits c on c.user_id=p.id where p.id=$1`,[id])).rows[0];
 const activate=async(id,plan="basico")=>db.query("update profiles set plan=$2 where id=$1",[id,plan]);
 try{
   execFileSync("initdb",["-D",join(dir,"data"),"-U","fixture","-A","trust","--no-locale","-E","UTF8"],{stdio:"ignore"});
@@ -34,6 +36,8 @@ try{
     create table ai_ia_credits(like bi_reveal_credits including all);
     insert into plans values('gratuito',0,0),('basico',10,2),('professional',40,10),('starter',0,0);
   `);
+  if(legacySchema)await db.query(`alter table bi_reveal_credits drop column one_time_credits,
+    drop column one_time_credits_expires_at;alter table bi_reveal_credits add column id uuid default gen_random_uuid()`);
   const old=await readFile("supabase/migrations/v196_zero_free_credit_quotas.sql","utf8");
   const fn=old.match(/CREATE OR REPLACE FUNCTION public\.enforce_free_reveal_override\(\)[\s\S]*?\$\$;/)[0];
   await db.query(fn);
@@ -43,6 +47,12 @@ try{
   await db.query(ai.match(/CREATE OR REPLACE FUNCTION public\.sync_paid_plan_ai_credits\([\s\S]*?\$\$;/)[0]);
   const legacyFree=await fixture(),legacyPaid=await fixture("basico",0);
   await db.query(await readFile("supabase/migrations/v212_paid_reveal_activation.sql","utf8"));
+  if(legacySchema){
+    const probe=await fixture();
+    await assert.rejects(activate(probe),/has no field "one_time_credits"/);checks++;
+    check((await state(probe)).plan==="gratuito","original published-schema failure rolls activation back");
+  }
+  await db.query(await readFile("supabase/migrations/v213_reveal_activation_published_schema.sql","utf8"));
   check((await state(legacyPaid)).override===0,"installation does not modify existing paid restrictions");
   check((await state(legacyFree)).total===null,"installation does not backfill wallets");
   await activate(legacyFree);
@@ -73,10 +83,12 @@ try{
   await activate(extras);s=await state(extras);
   check(s.total===2&&s.remaining===7&&s.extras===5,"legacy purchased balance survives with exactly one paid monthly grant");
   await activate(extras);check((await state(extras)).remaining===7,"extra balance not duplicated on replay");
+  if(!legacySchema){
   await db.query("update bi_reveal_credits set credits_remaining=3,one_time_credits=5 where user_id=$1",[extras]);
   await activate(extras);check((await state(extras)).remaining===3,"stale extra metadata cannot recreate already consumed extras");
   await db.query("update bi_reveal_credits set credits_remaining=4,one_time_credits=3,one_time_credits_expires_at=now()-interval '1 day' where user_id=$1",[extras]);
   await activate(extras);check((await state(extras)).remaining===1&&(await state(extras)).extras===0,"expired extras are not renewed");
+  }
   await db.query("update bi_reveal_credits set period_start=period_start-interval '1 month',credits_remaining=0 where user_id=$1",[extras]);
   await activate(extras);check((await state(extras)).remaining===2,"new billing cycle gets the current quota once");
   await activate(extras);check((await state(extras)).remaining===2,"new-cycle retry does not add a second quota");
@@ -117,7 +129,7 @@ try{
     not has_function_privilege('authenticated','sync_paid_reveal_activation()','EXECUTE') private_activation,
     not has_function_privilege('anon','mark_explicit_reveal_override()','EXECUTE') private_marker`)).rows[0];
   check(Object.values(acl).every(Boolean),"new provenance and helper functions are protected");
-  console.log(JSON.stringify({passed:true,assertions:checks,isolatedDatabase:true,realAccountsOrPurchases:0}));
+  console.log(JSON.stringify({passed:true,assertions:checks,schema:legacySchema?"published-legacy":"explicit-extra-metadata",isolatedDatabase:true,realAccountsOrPurchases:0}));
 }finally{
   await db.end().catch(()=>{});
   if(started)execFileSync("pg_ctl",["-D",join(dir,"data"),"-m","immediate","stop"],{stdio:"ignore"});

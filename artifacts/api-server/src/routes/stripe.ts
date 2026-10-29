@@ -53,8 +53,10 @@ const supabaseAdmin = createClient(supabaseUrl, supabaseServiceRoleKey, {
 const supabaseAnon = createClient(supabaseUrl, supabaseAnonKey);
 
 async function updateProfileOrThrow(userId: string, values: Record<string, unknown>): Promise<void> {
-  const { error } = await supabaseAdmin.from("profiles").update(values).eq("id", userId);
+  const { data, error } = await supabaseAdmin.from("profiles").update(values).eq("id", userId)
+    .select("id").maybeSingle();
   if (error) throw new Error(`Failed to update subscription profile: ${error.message}`);
+  if (!data || data.id !== userId) throw new Error("Subscription profile update was not confirmed.");
 }
 
 const LEGACY_STRIPE_PLAN_OPTIONS = [

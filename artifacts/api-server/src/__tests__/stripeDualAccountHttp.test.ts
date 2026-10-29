@@ -11,7 +11,8 @@ const m = vi.hoisted(() => ({
     stripe_subscription_account: null as string | null, annual_plan_expires_at: null as string | null,
   },
   events: new Map<string, string>(), reservation: "22222222-2222-4222-8222-222222222222",
-  rpcFailure: false, providerFailure: false, legacyOpen: false, created: vi.fn(), portal: vi.fn(), grant: vi.fn(),
+  rpcFailure: false, providerFailure: false, profileWriteFailure: false, profileWriteMissing: false,
+  legacyOpen: false, created: vi.fn(), portal: vi.fn(), grant: vi.fn(),
   records: [] as Array<Record<string, unknown>>,
   event: null as null | { id: string; type: string; data: { object: Record<string, unknown> } },
 }));
@@ -45,7 +46,11 @@ const db = {
           id: "pack_fixture", label: "Fixture", price_brl: 9900, ai_credits: 5, ia_credits: 5, revelation_credits: 1,
         }, error: null };
         if (table === "profiles") {
-          if (values) { Object.assign(m.profile, values); m.records.push(values); return { data: { id: m.profile.id }, error: null }; }
+          if (values) {
+            if (m.profileWriteFailure) return { data: null, error: { code: "42703", message: 'record "c" has no field "one_time_credits"' } };
+            if (m.profileWriteMissing) return { data: null, error: null };
+            Object.assign(m.profile, values); m.records.push(values); return { data: { id: m.profile.id }, error: null };
+          }
           if (match === "stripe_new_customer_id" && target !== m.profile.stripe_new_customer_id
             || match === "stripe_customer_id" && target !== m.profile.stripe_customer_id) return { data: null, error: null };
           return { data: column === "id" ? { id: m.profile.id } : { ...m.profile }, error: null };
@@ -146,6 +151,7 @@ beforeEach(() => {
   m.profile.stripe_subscription_status = null; m.profile.stripe_subscription_account = null;
   m.profile.annual_plan_expires_at = null;
   m.events.clear(); m.records.length = 0; m.rpcFailure = false; m.providerFailure = false; m.legacyOpen = false;
+  m.profileWriteFailure = false; m.profileWriteMissing = false;
   m.event = null; m.created.mockReset().mockResolvedValue({ url: "https://checkout.stripe.test/fixture" });
   m.portal.mockReset().mockResolvedValue({ url: "https://billing.stripe.test/fixture" });
   m.grant.mockReset();
@@ -290,6 +296,39 @@ describe("two merchant accounts, HTTP fixtures only", () => {
     expect(m.grant).not.toHaveBeenCalled();
     m.providerFailure = false;
     expect((await webhook("new")).status).toBe(200);
+    expect(m.grant).toHaveBeenCalledTimes(1);
+  });
+  it("keeps a failed database activation retryable and activates once after recovery", async () => {
+    m.event = { id: "evt_schema_failure", type: "checkout.session.completed", data: { object: {
+      id: "cs_schema_fixture", customer: "cus_new", subscription: "sub_new", payment_status: "paid",
+      metadata: { supabase_user_id: m.profile.id },
+    } } };
+    m.profileWriteFailure = true;
+    expect((await webhook("new")).status).toBe(500);
+    expect(m.events.get("new:evt_schema_failure")).toBe("retry");
+    expect(m.profile.plan).toBe("gratuito");
+    expect(m.profile.stripe_subscription_id).toBeNull();
+    expect(m.grant).not.toHaveBeenCalled();
+    m.profileWriteFailure = false;
+    expect((await webhook("new")).status).toBe(200);
+    expect(m.profile.plan).toBe("basico");
+    expect(m.events.get("new:evt_schema_failure")).toBe("done");
+    expect((await webhook("new")).status).toBe(200);
+    expect(m.grant).toHaveBeenCalledTimes(1);
+  });
+  it("does not acknowledge an activation when no profile row was updated", async () => {
+    m.event = { id: "evt_missing_update", type: "checkout.session.completed", data: { object: {
+      id: "cs_missing_fixture", customer: "cus_new", subscription: "sub_new", payment_status: "paid",
+      metadata: { supabase_user_id: m.profile.id },
+    } } };
+    m.profileWriteMissing = true;
+    expect((await webhook("new")).status).toBe(500);
+    expect(m.events.get("new:evt_missing_update")).toBe("retry");
+    expect(m.profile.plan).toBe("gratuito");
+    expect(m.grant).not.toHaveBeenCalled();
+    m.profileWriteMissing = false;
+    expect((await webhook("new")).status).toBe(200);
+    expect(m.profile.plan).toBe("basico");
     expect(m.grant).toHaveBeenCalledTimes(1);
   });
   it("ignores an out-of-order expired notification while provider still reports active", async () => {
