@@ -1,5 +1,19 @@
 # Liberação de revelações na ativação paga
 
+## Alerta de compatibilidade do esquema publicado
+
+A auditoria somente leitura de 29/10/2026 encontrou falhas reais de ativação:
+o trigger instalado acessa `one_time_credits` na linha de revelações, mas essa
+coluna não existe no contrato publicado dessa carteira. Os logs de produção
+confirmam o erro de campo inexistente e os checkouts afetados permanecem em retry.
+
+Os testes abaixo passaram em um esquema de fixture que continha esses campos;
+isso não comprovou compatibilidade com o esquema real. A verificação de hashes
+da instalação comprovou apenas ausência de mudanças nos dados existentes.
+Não considerar esta implementação operacionalmente validada nem reaplicá-la
+como solução até corrigir e testar o contrato legado. Recuperação de ativações
+pagas e mudanças de saldos exigem autorização, sem nova cobrança.
+
 ## Causa e regra
 
 A política gratuita gravava zero no override de revelações. Na contratação paga,

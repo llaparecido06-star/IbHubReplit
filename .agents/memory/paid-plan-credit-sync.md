@@ -50,6 +50,19 @@ ownership. Release mandatory free-policy zeros only on a qualifying transition,
 preserve explicit administrative zeros, and never use a new rollout to
 reinterpret or refill existing paid wallets in bulk.
 
+The published reveal wallet can lack the explicit one-time-credit columns
+present in the AI wallet. Do not infer the reveal schema from the AI schema or
+from a newer migration file.
+
+**Why:** A trigger tested against a fixture with extra reveal columns failed
+against production's actual row type and rolled back paid activations. An
+installation preserving all existing rows did not prove the trigger could run.
+
+**How to apply:** Read the live column contract before changing financial
+triggers, test the actual legacy baseline as well as the newer schema, and
+validate the executed activation path in an isolated clone. Do not repair this
+by inventing extra balances or silently changing the wallet representation.
+
 **Why:** Delayed `incomplete_expired`, deletion, and failed-invoice events from an abandoned checkout can arrive after a different subscription is already active and paid.
 
 **How to apply:** Compare the event's subscription ID with the profile's current subscription ID. Ignore inactive/deletion/payment-failure events for non-current subscriptions; write the configured Plan Builder ID to the profile. In this project, `professional` is real and must not be rewritten to nonexistent `profissional`.
