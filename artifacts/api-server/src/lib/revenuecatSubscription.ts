@@ -109,12 +109,12 @@ export async function synchronizeRevenueCatSubscription(
     // Subscription access and credits never depend on email provider availability.
     if (result.changed && !result.protected && !result.replayed) {
       try {
-        if (result.plan !== "gratuito") {
+        if (result.plan !== "gratuito" && result.plan !== result.previous_plan) {
           await enqueueSubscriptionActivatedEmail({
             userId, planId: result.plan, billingCycle: "mensal", provider: "apple",
             activationKey: `revenuecat:${userId}:${result.plan}:${verified.accessUntil ?? "lifetime"}`,
           });
-        } else if (result.previous_plan !== "gratuito") {
+        } else if (result.plan === "gratuito" && result.previous_plan !== "gratuito") {
           await enqueueSubscriptionCancelledEmail({
             userId, planId: result.previous_plan, provider: "apple",
             accessUntil: result.access_until ?? null,

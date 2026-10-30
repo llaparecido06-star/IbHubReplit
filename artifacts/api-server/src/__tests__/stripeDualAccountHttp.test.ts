@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import express from "express";
 import request from "supertest";
 import * as launchAttribution from "../lib/launchAttribution.js";
+import { enqueueSubscriptionActivatedEmail } from "../lib/subscriptionEmail.js";
 
 const m = vi.hoisted(() => ({
   profile: {
@@ -155,6 +156,7 @@ beforeEach(() => {
   m.event = null; m.created.mockReset().mockResolvedValue({ url: "https://checkout.stripe.test/fixture" });
   m.portal.mockReset().mockResolvedValue({ url: "https://billing.stripe.test/fixture" });
   m.grant.mockReset();
+  vi.mocked(enqueueSubscriptionActivatedEmail).mockReset();
 });
 describe("two merchant accounts, HTTP fixtures only", () => {
   it("publishes only non-personal effective prices for new sales without touching contracts", async () => {
@@ -359,6 +361,75 @@ describe("two merchant accounts, HTTP fixtures only", () => {
       expect((await webhook("new")).status).toBe(500);
       expect(m.grant).not.toHaveBeenCalled();
     } finally { handler.mockRestore(); }
+  });
+  it("uses the same onboarding key for the checkout and paid first invoice, without new credits", async () => {
+    const handler = vi.spyOn(launchAttribution, "recordLaunchInvoice").mockResolvedValue(undefined);
+    try {
+      m.event = { id: "evt_welcome_checkout", type: "checkout.session.completed", data: { object: {
+        id: "cs_welcome", customer: "cus_new", subscription: "sub_new", payment_status: "paid",
+        metadata: { supabase_user_id: m.profile.id },
+      } } };
+      expect((await webhook("new")).status).toBe(200);
+      const firstCall = vi.mocked(enqueueSubscriptionActivatedEmail).mock.calls[0][0];
+      m.grant.mockClear();
+      m.event = { id: "evt_welcome_invoice", type: "invoice.paid", data: { object: {
+        id: "in_welcome", status: "paid", amount_paid: 14999, billing_reason: "subscription_create",
+        parent: { subscription_details: { subscription: "sub_new" } },
+      } } };
+      expect((await webhook("new")).status).toBe(200);
+      expect(enqueueSubscriptionActivatedEmail).toHaveBeenLastCalledWith(expect.objectContaining({
+        activationKey: firstCall.activationKey, paymentConfirmed: true, billingCycle: "mensal",
+      }));
+      expect(m.grant).not.toHaveBeenCalled();
+    } finally { handler.mockRestore(); }
+  });
+  it.each(["subscription_cycle", "subscription_update"])("does not send onboarding for %s invoices", async billingReason => {
+    const handler = vi.spyOn(launchAttribution, "recordLaunchInvoice").mockResolvedValue(undefined);
+    try {
+      m.event = { id: `evt_${billingReason}`, type: "invoice.paid", data: { object: {
+        id: "in_fixture", status: "paid", amount_paid: 14999, billing_reason: billingReason,
+        parent: { subscription_details: { subscription: "sub_new" } },
+      } } };
+      expect((await webhook("new")).status).toBe(200);
+      expect(enqueueSubscriptionActivatedEmail).not.toHaveBeenCalled();
+      expect(m.grant).not.toHaveBeenCalled();
+    } finally { handler.mockRestore(); }
+  });
+  it("waits for benefits before onboarding a paid invoice and permits a retry", async () => {
+    const handler = vi.spyOn(launchAttribution, "recordLaunchInvoice").mockResolvedValue(undefined);
+    try {
+      m.event = { id: "evt_waiting_benefits", type: "invoice.paid", data: { object: {
+        id: "in_waiting", status: "paid", amount_paid: 14999, billing_reason: "subscription_create",
+        parent: { subscription_details: { subscription: "sub_new" } },
+      } } };
+      expect((await webhook("new")).status).toBe(500);
+      expect(enqueueSubscriptionActivatedEmail).not.toHaveBeenCalled();
+      expect(m.grant).not.toHaveBeenCalled();
+      m.profile.plan = "basico"; m.profile.stripe_subscription_id = "sub_new";
+      m.profile.stripe_subscription_status = "active"; m.profile.stripe_subscription_account = "new";
+      expect((await webhook("new")).status).toBe(200);
+      expect(enqueueSubscriptionActivatedEmail).toHaveBeenCalledOnce();
+    } finally { handler.mockRestore(); }
+  });
+  it("does not prevent activated benefits if the email queue is temporarily unavailable", async () => {
+    vi.mocked(enqueueSubscriptionActivatedEmail).mockRejectedValueOnce(new Error("queue unavailable"));
+    m.event = { id: "evt_email_failure", type: "checkout.session.completed", data: { object: {
+      id: "cs_email_failure", customer: "cus_new", subscription: "sub_new", payment_status: "paid",
+      metadata: { supabase_user_id: m.profile.id },
+    } } };
+    expect((await webhook("new")).status).toBe(500);
+    expect(m.profile.plan).toBe("basico");
+    expect(m.profile.stripe_subscription_status).toBe("active");
+    expect((await webhook("new")).status).toBe(200);
+    expect(m.profile.plan).toBe("basico");
+  });
+  it("does not send a payment confirmation for an unpaid checkout", async () => {
+    m.event = { id: "evt_unpaid_onboarding", type: "checkout.session.completed", data: { object: {
+      id: "cs_unpaid_onboarding", customer: "cus_new", subscription: "sub_new", payment_status: "unpaid",
+      metadata: { supabase_user_id: m.profile.id },
+    } } };
+    expect((await webhook("new")).status).toBe(200);
+    expect(enqueueSubscriptionActivatedEmail).not.toHaveBeenCalled();
   });
   it("routes authenticated refund events without changing plans or credits", async () => {
     const handler = vi.spyOn(launchAttribution, "recordLaunchRefund").mockResolvedValue(undefined);

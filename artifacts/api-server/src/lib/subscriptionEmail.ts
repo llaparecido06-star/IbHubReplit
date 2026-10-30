@@ -7,6 +7,7 @@ import {
 } from "./emailTemplates.js";
 import { enqueueTransactionalEmail } from "./emailQueue.js";
 import { localizeEmailSubject } from "./emailLocalization.js";
+import { SUBSCRIPTION_ONBOARDING_CC } from "./subscriptionOnboarding.js";
 
 type BillingCycle = "mensal" | "anual";
 
@@ -40,6 +41,7 @@ export async function enqueueSubscriptionActivatedEmail(opts: {
   billingCycle: BillingCycle;
   provider: "stripe" | "apple";
   activationKey: string;
+  paymentConfirmed?: boolean;
 }): Promise<void> {
   const supabase = admin();
   const [{ data: profile, error: profileError }, { data: plan, error: planError }, authResult] = await Promise.all([
@@ -63,6 +65,7 @@ export async function enqueueSubscriptionActivatedEmail(opts: {
 
   const profileRow = profile as ProfileEmailRow | null;
   const planRow = plan as PlanEmailRow | null;
+  if (!planRow) throw new Error("Subscribed plan not found; onboarding benefits cannot be inferred");
   const recipientName = profileRow?.full_name?.trim()
     || profileRow?.username?.trim()
     || email.split("@")[0]
@@ -71,6 +74,7 @@ export async function enqueueSubscriptionActivatedEmail(opts: {
 
   await enqueueTransactionalEmail({
     kind: "subscriptionActivated",
+    cc: [SUBSCRIPTION_ONBOARDING_CC],
     email,
     name: recipientName,
      subject: localizeEmailSubject("activated", profileRow?.lang, planName),
@@ -84,6 +88,7 @@ export async function enqueueSubscriptionActivatedEmail(opts: {
       revealCredits: planRow?.reveal_credits ?? null,
       billingCycle: opts.billingCycle,
       provider: opts.provider,
+      paymentConfirmed: opts.paymentConfirmed === true,
        lang: profileRow?.lang,
     }),
     contact: {

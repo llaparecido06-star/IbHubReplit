@@ -22,6 +22,7 @@ import {
   enqueueSubscriptionCancelledEmail,
   enqueueSubscriptionPaymentFailedEmail,
 } from "../lib/subscriptionEmail.js";
+import { isPaidOnboardingCheckout } from "../lib/subscriptionOnboarding.js";
 
 const router: IRouter = Router();
 
@@ -1087,6 +1088,34 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
           resolveOwner: (userId, customerId) => resolveUserId(userId, customerId, account),
           resolvePlan: sub => resolvePlanFromSubscription(sub, newPricePlanMap(), account),
         });
+        const invoice = event.data.object as Stripe.Invoice;
+        // A paid first invoice also covers delayed subscription payments.
+        // Renewals, prorations, zero-value invoices and credit packs do not
+        // trigger onboarding. No benefit or balance is changed in this branch.
+        if (invoice.status === "paid" && invoice.amount_paid > 0
+          && invoice.billing_reason === "subscription_create") {
+          const subId = getInvoiceSubscriptionId(invoice);
+          if (!subId) break;
+          const sub = await stripe.subscriptions.retrieve(subId, { expand: ["items.data.price"] });
+          if (sub.status !== "active") break;
+          const customerId = typeof sub.customer === "string" ? sub.customer : sub.customer.id;
+          const userId = await resolveUserId(sub.metadata?.supabase_user_id, customerId, account);
+          if (!userId) break;
+          const current = await getProfileSubscriptionState(userId);
+          if (current.subscriptionId && (current.subscriptionId !== sub.id || current.account !== account)) break;
+          const plan = resolvePlanFromSubscription(sub, await buildPriceToplanMap(account), account);
+          if (!plan) throw new Error("Paid invoice onboarding requires a known plan");
+          if (current.subscriptionId !== sub.id || current.status !== "active" || current.plan !== plan) {
+            // Retry this authenticated event after the activation event lands;
+            // never tell a customer their benefits are ready before they are.
+            throw new Error("Paid invoice onboarding is awaiting benefit activation");
+          }
+          await enqueueSubscriptionActivatedEmail({
+            userId, planId: plan,
+            billingCycle: sub.items.data[0]?.price.recurring?.interval === "year" ? "anual" : "mensal",
+            provider: "stripe", activationKey: `stripe:${sub.id}:${plan}`, paymentConfirmed: true,
+          });
+        }
         break;
       }
       case "charge.refunded": {
@@ -1160,6 +1189,7 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
               billingCycle: "anual",
               provider: "stripe",
               activationKey: `stripe-annual:${sess.id}:${plan}`,
+              paymentConfirmed: true,
             });
             req.log.info({ userId, plan }, "all credit pools synchronized after annual payment");
           }
@@ -1204,12 +1234,13 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
           // Adjust AI credits immediately so the user doesn't wait for next month's reset
             if (plan) {
               await applyPlanChangeToAllCredits(userId);
-              await enqueueSubscriptionActivatedEmail({
+              if (isPaidOnboardingCheckout(sess, sub)) await enqueueSubscriptionActivatedEmail({
                 userId,
                 planId: plan,
                 billingCycle: sess.metadata?.annual_mode === "recurring" ? "anual" : "mensal",
                 provider: "stripe",
                 activationKey: `stripe:${sub.id}:${plan}`,
+                paymentConfirmed: true,
               });
               req.log.info({ userId, plan }, "all credit pools synchronized after subscription checkout");
             }
@@ -1251,6 +1282,7 @@ router.post("/stripe/webhook", async (req: Request, res: Response) => {
           await enqueueSubscriptionActivatedEmail({
             userId, planId: plan, billingCycle: "anual", provider: "stripe",
             activationKey: `stripe-annual:${sess.id}:${plan}`,
+            paymentConfirmed: true,
           });
         }
         break;

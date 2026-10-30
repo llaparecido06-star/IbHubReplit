@@ -159,6 +159,15 @@ describe("RevenueCat real HTTP lifecycle contract with provider/database fixture
     expect(plan).toBe("empresa");
   });
 
+  it("does not resend onboarding or cancellation on a same-plan status refresh", async () => {
+    mockRpc.mockResolvedValueOnce({
+      data: { plan: "professional", previous_plan: "professional", changed: true, protected: false },
+      error: null,
+    });
+    expect((await webhook(storeEvent("same-plan-refresh", "RENEWAL"))).status).toBe(202);
+    expect(activateEmail).not.toHaveBeenCalled();
+    expect(cancelEmail).not.toHaveBeenCalled();
+  });
   it("updates changed products using the catalog mapping", async () => {
     await webhook(storeEvent("first"));
     mockFetch.mockResolvedValueOnce({ ok: true, json: async () => storeSnapshot(2000, "business") });

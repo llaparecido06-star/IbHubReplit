@@ -1,4 +1,5 @@
 import { formatEmailDate, localizeEmailHtml, normalizeEmailLocale } from "./emailLocalization.js";
+import { onboardingCopy, SUBSCRIPTION_TRAINING_URL } from "./subscriptionOnboarding.js";
 
 export function escapeHtml(str: string): string {
   return str
@@ -132,6 +133,7 @@ export function buildSubscriptionActivatedHtml(opts: {
   revealCredits: number | null;
   billingCycle: "mensal" | "anual";
   provider: "stripe" | "apple";
+  paymentConfirmed?: boolean;
   lang?: unknown;
 }): string {
   const name = escapeHtml(opts.name);
@@ -142,6 +144,7 @@ export function buildSubscriptionActivatedHtml(opts: {
   const accountUrl = "https://www.ibhub.com.br/minha-conta";
   const appUrl = "https://www.ibhub.com.br/app";
   const locale = normalizeEmailLocale(opts.lang);
+  const onboarding = onboardingCopy[locale];
   const providerLabel = opts.provider === "apple" ? "Apple App Store" : "Stripe";
   const fallbackBenefit = locale === "en" ? "Access to the features and content included in your plan"
     : locale === "es" ? "Acceso a los recursos y contenidos incluidos en tu plan"
@@ -179,7 +182,7 @@ export function buildSubscriptionActivatedHtml(opts: {
               <div style="color:#D1A859;font-size:12px;font-weight:700;letter-spacing:3px;line-height:18px;text-transform:uppercase;">IBHub · Rede do Vinho</div>
               <div style="margin:22px auto 18px;width:62px;height:62px;border:1px solid #D1A859;border-radius:50%;color:#D1A859;font-size:31px;line-height:62px;">✓</div>
               <h1 style="margin:0;color:#ffffff;font-size:29px;line-height:36px;text-transform:uppercase;">Assinatura confirmada</h1>
-              <p style="margin:9px 0 0;color:#b8b8b8;font-size:14px;line-height:21px;">Seu acesso já está ativo.</p>
+              <p style="margin:9px 0 0;color:#b8b8b8;font-size:14px;line-height:21px;">${opts.paymentConfirmed ? onboarding.paid : onboarding.active}</p>
             </td>
           </tr>
           <tr>
@@ -196,7 +199,7 @@ export function buildSubscriptionActivatedHtml(opts: {
                     <div style="margin-top:7px;color:#ffffff;font-size:23px;font-weight:800;line-height:28px;">${planName}</div>
                     ${subtitle ? `<div style="margin-top:6px;color:#c5c5c5;font-size:13px;line-height:19px;">${subtitle}</div>` : ""}
                     ${description ? `<div style="margin-top:8px;color:#9f9f9f;font-size:13px;line-height:20px;">${description}</div>` : ""}
-                    <div style="margin-top:14px;color:#8f8f8f;font-size:11px;line-height:17px;">Ciclo ${opts.billingCycle} · Pagamento processado por ${providerLabel}</div>
+                    <div style="margin-top:14px;color:#8f8f8f;font-size:11px;line-height:17px;">Ciclo ${opts.billingCycle} · ${onboarding.managedBy} ${providerLabel}</div>
                   </td>
                 </tr>
               </table>
@@ -212,15 +215,16 @@ export function buildSubscriptionActivatedHtml(opts: {
                   ${opts.aiSearchCredits !== null ? `
                   <td width="50%" align="center" style="padding:18px 10px;border-right:1px solid #303235;">
                     <div style="color:#D1A859;font-size:23px;font-weight:800;line-height:28px;">${opts.aiSearchCredits}</div>
-                    <div style="margin-top:4px;color:#a8a8a8;font-size:11px;line-height:16px;text-transform:uppercase;">Créditos de busca e IA</div>
+                    <div style="margin-top:4px;color:#a8a8a8;font-size:11px;line-height:16px;text-transform:uppercase;">${onboarding.ai}</div>
                   </td>` : ""}
                   ${opts.revealCredits !== null ? `
                   <td width="50%" align="center" style="padding:18px 10px;">
                     <div style="color:#D1A859;font-size:23px;font-weight:800;line-height:28px;">${opts.revealCredits}</div>
-                    <div style="margin-top:4px;color:#a8a8a8;font-size:11px;line-height:16px;text-transform:uppercase;">Créditos de acesso especial</div>
+                    <div style="margin-top:4px;color:#a8a8a8;font-size:11px;line-height:16px;text-transform:uppercase;">${onboarding.reveal}</div>
                   </td>` : ""}
                 </tr>
               </table>` : ""}
+              ${opts.aiSearchCredits === 0 ? `<p style="margin:0 0 20px;color:#b8b8b8;font-size:13px;line-height:20px;">${onboarding.noAi}</p>` : ""}
 
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin:4px 0 22px;">
                 <tr>
@@ -228,6 +232,15 @@ export function buildSubscriptionActivatedHtml(opts: {
                     <a href="${appUrl}" style="display:block;border-radius:8px;background:#D1A859;color:#101112;font-size:15px;font-weight:800;line-height:20px;padding:16px;text-align:center;text-decoration:none;">ACESSAR MEUS BENEFÍCIOS</a>
                   </td>
                 </tr>
+              </table>
+
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin:0 0 24px;background:#17191b;border:1px solid #55472d;border-radius:9px;">
+                <tr><td style="padding:22px;">
+                  <h2 style="margin:0 0 12px;color:#D1A859;font-size:19px;line-height:25px;">${onboarding.training}</h2>
+                  <p style="margin:0 0 18px;color:#d2d2d2;font-size:14px;line-height:22px;">${onboarding.invitation}</p>
+                  <a href="${SUBSCRIPTION_TRAINING_URL}" style="display:block;padding:15px;border-radius:8px;background:#D1A859;color:#101112;font-size:14px;font-weight:800;line-height:20px;text-align:center;text-decoration:none;">${onboarding.button}</a>
+                  <p style="margin:16px 0 0;color:#b8b8b8;font-size:13px;line-height:20px;">${onboarding.signature}</p>
+                </td></tr>
               </table>
 
               <p style="margin:0 0 8px;color:#b8b8b8;font-size:13px;line-height:20px;">

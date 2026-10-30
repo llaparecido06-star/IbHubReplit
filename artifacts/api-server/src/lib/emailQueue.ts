@@ -26,6 +26,13 @@ const baseSchema = z.object({
 });
 export const transactionalEmailPayloadSchema = z.union([
   baseSchema.extend({
+    kind: z.literal("subscriptionActivated"),
+    cc: z.array(z.object({
+      email: z.string().email().max(320),
+      name: z.string().max(200),
+    })).max(1).optional(),
+  }),
+  baseSchema.extend({
     kind: z.literal("eventRegistration"),
     registrationId: z.string().min(1).max(200),
     contact: z.object({ email: z.string().email().max(320), fullName: z.string().max(200) }),
@@ -34,7 +41,6 @@ export const transactionalEmailPayloadSchema = z.union([
     kind: z.enum([
       "welcome",
       "weeklyDigest",
-      "subscriptionActivated",
       "subscriptionPaymentFailed",
       "subscriptionCancelled",
     ]),
@@ -116,12 +122,17 @@ export const handleTransactionalEmail: ArtifactHandler = async (job: ArtifactJob
     }
   }
 
+  const cc = payload.kind === "subscriptionActivated"
+    ? payload.cc?.filter(recipient => recipient.email.toLowerCase() !== payload.email.toLowerCase())
+    : undefined;
   await brevo.transactionalEmails.sendTransacEmail({
     sender: BREVO_SENDER,
     to: [{ email: payload.email, name: payload.name }],
     subject: payload.subject,
     htmlContent: payload.html,
-  });
+    ...(cc?.length ? { cc } : {}),
+    headers: { "Idempotency-Key": createHash("sha256").update(`transactional-email:${job.id}`).digest("hex") },
+  }, { maxRetries: 0, timeoutInSeconds: 15 });
 
 };
 

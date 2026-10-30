@@ -301,3 +301,17 @@ mtime_ms = 1793186057089
 storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:d8bcdebb-60bd-4856-affe-92aeed4161f0/ce2544b7-370b-410e-84bb-02e085172d99/bf3840f2-4260-42d9-a5ff-db7050845e73"
 storage_version_token = "1793186280984630"
 content_type = "image/jpeg"
+
+[[outputs]]
+id = "2O7cIbHX6bKRC_khsI983"
+uri = "file://generated-artifacts/onboarding/boas-vindas-exemplo.html"
+type = "html"
+title = "Prévia das boas-vindas após a contratação"
+description = "Exemplo com dados fictícios, benefícios do plano e botão de agendamento. Nenhum e-mail foi enviado."
+logical_id = "2f9f1db1-77ec-452c-8af0-7b20938e3c54"
+content_hash = "sha256:d8fe7d5b3023e7c84f41502adafd6cf9784e1a8fcbc277a7cf9efe289d79dfc9"
+size = 7837
+mtime_ms = 1793368616927
+storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:d8bcdebb-60bd-4856-affe-92aeed4161f0/2f9f1db1-77ec-452c-8af0-7b20938e3c54/3f9307df-7389-4fae-87c7-b8df3eff65b4"
+storage_version_token = "1793368791622481"
+content_type = "text/html"
