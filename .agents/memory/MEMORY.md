@@ -114,6 +114,7 @@
 - [Demo offline guiada](offline-guided-demo.md) — 150 perguntas em quatro bases, escolhas em etapas; totem independente, feed/artigos livres e lead libera só a IA.
 - [E-mails manuais do CRM](crm-manual-email-policy.md) — individual ou grupo filtrado completo, revisão explícita, descadastro próprio e recuperação da mesma solicitação após falha.
 - [Boas-vindas pós-contratação](paid-subscription-onboarding-policy.md) — benefícios do plano, convite para treinamento e cópia visível comercial; não repetir em renovações.
+- [Comunicações de clientes](customer-communications-policy.md) — uso em dias úteis, novidades revisadas no CRM, cópia em cada e-mail e elegibilidade sem manutenção de carteiras.
 - [Recuperação de confirmações de evento](event-confirmation-recovery.md) — após envio manual aceito pelo provedor, não reexecute o job original; sincronização do contato é uma etapa separada.
 - [Argentina: empresa e produto](argentina-company-product-scope.md) — nomes comerciais não definem tipo; perguntas completas de produto e acompanhamentos têm escopos distintos.
 - [TLS direto no Supabase](supabase-verified-tls.md) — a conexão PostgreSQL exige a CA oficial; não desative a verificação nem confie em um PEM apenas por existir.

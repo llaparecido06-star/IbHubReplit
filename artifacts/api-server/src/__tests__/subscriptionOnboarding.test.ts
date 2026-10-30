@@ -1,3 +1,4 @@
+vi.mock("../lib/customerComms.js", () => ({ enrollCustomerEngagement: vi.fn().mockResolvedValue(undefined) }));
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ArtifactJob } from "../lib/artifactQueue.js";
 

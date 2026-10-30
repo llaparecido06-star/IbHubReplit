@@ -40,8 +40,12 @@ import corporateBeneficiaryChangesRouter from "./corporateBeneficiaryChanges";
 import corporateCommercialRouter from "./corporateCommercial";
 import corporateLifecycleRouter from "./corporateLifecycle";
 import individualGuestRouter from "./individualGuest";
+import customerCommsRouter from "./customerComms";
+import { customerCommsActivity } from "../lib/customerCommsActivity";
 
 const router: IRouter = Router();
+router.use(customerCommsActivity);
+router.use(customerCommsRouter);
 
 router.use(healthRouter);
 router.use(usersRouter);

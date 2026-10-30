@@ -3793,6 +3793,7 @@ export async function fetchPlanFeatures(planId: string): Promise<string[]> {
 // ═══════════════════════════════════════════════════════════════════════════
 
 export interface WebNotification {
+  metadata?: Record<string, unknown> | null;
   id: string;
   user_id: string;
   actor_id?: string | null;

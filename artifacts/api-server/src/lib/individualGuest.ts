@@ -247,6 +247,24 @@ export async function getIndividualGuestFeatures(actorId: string): Promise<strin
   return [...new Set([...corporateFeatures, ...(await getIndividualGuestStatus(actorId)).features])];
 }
 
+/** Communications must not refresh wallets or self-authorize a guest benefit. */
+export async function readGuestCommunicationAccess(actorId: string): Promise<{ features: string[]; ai: boolean }> {
+  const empty = { features: [] as string[], ai: false };
+  if (!(await getGuestProgram()).enabled) return empty;
+  const link = (await participantAgreements(actorId)).find(a => a.guest_user_id === actorId && a.state === "active");
+  if (!link) return empty;
+  try {
+    const proof = await verifyGuestOwner(link.owner_user_id, link.eligibility_source);
+    if (Date.parse(proof.access_until) <= Date.now()) return empty;
+    const result = await db.from("plans").select("features,ai_search_credits").eq("id", "executivo").single();
+    if (result.error || !result.data) throw new IndividualGuestError();
+    return { features: result.data.features ?? [], ai: Number(result.data.ai_search_credits) > 0 };
+  } catch (error) {
+    if (error instanceof IndividualGuestError && error.status === 403) return empty;
+    throw error;
+  }
+}
+
 export async function manageIndividualGuest(input: {
   actorId: string; requestId: string; action: string; agreementId?: string; payload: Record<string, unknown>;
 }) {

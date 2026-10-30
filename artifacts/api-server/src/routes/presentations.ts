@@ -1,6 +1,7 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import { requireAdminPermission } from "../lib/planCheck.js";
+import { capturePublishedUpdate } from "../lib/customerComms.js";
 import { hasMarketModuleFeatureGrant } from "../lib/marketModuleAccess.js";
 import { logger } from "../lib/logger.js";
 import { enqueueArtifact } from "../lib/artifactQueue.js";
@@ -695,6 +696,11 @@ async function publishPresentation(req: Request, res: Response): Promise<void> {
   const validLegacy = p.source_type === "legacy" && !!p.content_url && p.processing_status === "ready";
   if (published && (["processing", "error"].includes(p.processing_status) || (!validLegacy && (p.processing_status !== "ready" || (count ?? 0) < 1)))) { res.status(409).json({ error: "A apresentação precisa concluir o processamento e possuir slides antes de ser publicada." }); return; }
   const { data, error } = await supabaseAdmin.from("market_presentations").update({ published, updated_at: new Date().toISOString() }).eq("id", req.params.id).select().maybeSingle();
+  if (!error && data && published) await capturePublishedUpdate({
+    module: "presentations", source_key: `presentation:${data.id}`, version: String(data.slides_version ?? "1"),
+    title: data.title, body: data.description || "Uma apresentação foi publicada e está disponível para consulta.",
+    path: "/app/mercado",
+  });
   if (error) { jsonError(res, 500, error); return; }
   res.json({ presentation: data });
 }

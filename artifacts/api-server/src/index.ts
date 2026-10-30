@@ -6,6 +6,8 @@ import cron from "node-cron";
 import { enqueueArtifact, runArtifactWorker, retryDelay } from "./lib/artifactQueue.js";
 import { REVENUECAT_SYNC_JOB } from "./lib/revenuecatDelivery.js";
 import { PAID_JOURNEY_JOB, paidJourneyRetryDelay } from "./lib/paidSubscriberJourney.js";
+import { CUSTOMER_COMMS_SCAN, CUSTOMER_COMMS_SEND } from "./lib/customerComms.js";
+import { afterBrazilBusinessDays } from "./lib/brazilBusinessDays.js";
 import { artifactHandlers, ARTIFACT_JOB_TYPES, getScheduleIdempotencyKey } from "./lib/queueHandlers.js";
 
 const rawPort = process.env["PORT"];
@@ -37,7 +39,9 @@ const server: Server = app.listen(port, () => {
     handlers: artifactHandlers,
     retryDelayMs: job => job.type === REVENUECAT_SYNC_JOB
       ? retryDelay(job.attempts, 30_000, 3_600_000)
-      : job.type === PAID_JOURNEY_JOB ? paidJourneyRetryDelay(job) : retryDelay(job.attempts),
+      : job.type === PAID_JOURNEY_JOB ? paidJourneyRetryDelay(job)
+      : job.type === CUSTOMER_COMMS_SEND ? Math.max(60_000, Date.parse(afterBrazilBusinessDays(new Date(), 1)) - Date.now())
+      : retryDelay(job.attempts),
     signal: workerAbort.signal,
   }).catch((err) => {
     if (!workerAbort.signal.aborted) logger.error({ err }, "artifact queue worker stopped unexpectedly");
@@ -94,6 +98,7 @@ const server: Server = app.listen(port, () => {
   scheduledTasks.push(cron.schedule("0 12 * * 1", () => schedule(ARTIFACT_JOB_TYPES.weeklyDigest), { timezone: "UTC" }));
 
   logger.info("Weekly digest cron scheduled for Mondays at 09:00 BRT (12:00 UTC)");
+  scheduledTasks.push(cron.schedule("10 12 * * 1-5", () => schedule(CUSTOMER_COMMS_SCAN), { timezone: "UTC" }));
 
   // Brevo contact sync: daily at 03:00 BRT (UTC-3 = 06:00 UTC)
   scheduledTasks.push(cron.schedule("0 6 * * *", () => schedule(ARTIFACT_JOB_TYPES.brevoSync), { timezone: "UTC" }));

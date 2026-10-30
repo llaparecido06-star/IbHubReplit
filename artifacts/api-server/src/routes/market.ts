@@ -1,7 +1,7 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { createSupabaseClient as createClient } from "../lib/supabase.js";
 import { resolveUserId, requirePlanFeature, requireAnyPlanFeature, requireAdmin } from "../lib/planCheck.js";
-import { broadcastPushToAllUsers } from "../lib/pushUtils.js";
+import { capturePublishedUpdate } from "../lib/customerComms.js";
 import { logger } from "../lib/logger.js";
 import { getMarketModuleGrants, moduleFeatures } from "../lib/marketModuleAccess.js";
 
@@ -224,18 +224,12 @@ router.post("/market/posts", async (req: Request, res: Response): Promise<void> 
     return;
   }
 
-  // Fire-and-forget: notify all users about the new market post
-  const previewBody = (data as any).content?.slice(0, 100) ?? "Novo conteúdo disponível";
-  void broadcastPushToAllUsers({
-    title: "📡 Novo post Ideal.BI",
-    body: previewBody,
-    data: {
-      type: "market_post",
-      postId: (data as any).id,
-      deepLink: "/(tabs)/mercado",
-    },
-    excludeUserId: userId,
-  }).catch((err) => logger.error({ err, userId }, "market: failed to enqueue broadcast push"));
+  // Publication creates a reviewable draft, never an all-user broadcast.
+  await capturePublishedUpdate({
+    module: "market", source_key: `market-post:${(data as any).id}`, version: "1",
+    title: "Novo conteúdo no Mercado", body: (data as any).content?.slice(0, 1000) || "Novo conteúdo disponível.",
+    path: "/app/mercado", created_by: userId,
+  });
 
   res.status(201).json({ post: data });
 });

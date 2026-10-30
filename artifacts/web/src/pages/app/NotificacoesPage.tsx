@@ -115,6 +115,9 @@ function NotifRow({ notif, onRead, onAccept, onReject }: {
 
   const handleClick = () => {
     if (!notif.read) onRead(notif.id);
+    if (notif.metadata?.customer_comms === true && typeof notif.metadata.web_path === "string"
+      && /^\/(?![\\/])/.test(notif.metadata.web_path)
+      && !/%(?:2f|5c|0[ad])/i.test(notif.metadata.web_path)) { setLocation(notif.metadata.web_path); return; }
     if (notif.type === "corporate_invitation") { setLocation("/convites-corporativos"); return; }
     if (notif.post_id) {
       const commentParam = notif.comment_id ? `?commentId=${notif.comment_id}` : "";

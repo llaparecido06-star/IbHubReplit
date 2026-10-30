@@ -6,6 +6,7 @@ import { fileTypeFromBuffer } from "file-type";
 import { z } from "zod";
 import { requireAdminPermission, resolveUserId } from "../lib/planCheck.js";
 import { logger } from "../lib/logger.js";
+import { capturePublishedUpdate } from "../lib/customerComms.js";
 import {
   createMarketAiDocumentUpload,
   deleteMarketAiDocumentObject,
@@ -387,6 +388,11 @@ router.post("/admin/market-ai/documents/:id/process", async (req: Request, res: 
       chunk_count: chunkCount,
       processed_at: new Date().toISOString(),
       error_message: null,
+    });
+    await capturePublishedUpdate({
+      module: "ai", source_key: `ai-document:${document.id}`, version: "1",
+      title: "Nova atualização na IA de Mercado", body: "Um novo documento está disponível na base de conhecimento da IA de Mercado.",
+      path: "/app/mercado-ia",
     });
     res.json({ ok: true, chunk_count: chunkCount });
   } catch (error) {

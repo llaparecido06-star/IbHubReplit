@@ -2,6 +2,7 @@ import { createSupabaseClient as createClient } from "./supabase.js";
 import { logger } from "./logger.js";
 import { guestInvitationCopy } from "./guestInvitationCopy.js";
 import { corporateInvitationCopy } from "./corporateInvitationCopy.js";
+import { customerCommsCopy } from "./customerCommsPolicy.js";
 
 type SupportedLang = "pt" | "en" | "es" | "fr" | "it";
 type PushContent = {
@@ -171,6 +172,11 @@ function inferType(title: string, data?: Record<string, unknown>): string | null
 }
 
 export function localizePushContent(content: PushContent, langValue: unknown): PushContent {
+  if (content.data?.type === "customer_comms") {
+    const kind = content.data.comms_kind;
+    const copy = customerCommsCopy(langValue, kind === "inactive" || kind === "no_first_use" ? kind : "release");
+    return { ...content, title: copy.title, body: copy.body };
+  }
   if (content.data?.type === "corporate_invitation") {
     const copy = corporateInvitationCopy(langValue);
     return { ...content, title: copy.title, body: copy.body };

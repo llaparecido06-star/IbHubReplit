@@ -6,6 +6,7 @@ import { TemporaryPasswordDialog } from "@/components/admin/TemporaryPasswordDia
 import { RegistrationEmail } from "@/components/admin/RegistrationEmail";
 import { CrmGuestAuthorization } from "@/components/admin/CrmGuestAuthorization";
 import { CrmModuleAccess } from "@/components/admin/CrmModuleAccess";
+import { CrmCustomerComms } from "@/components/admin/CrmCustomerComms";
 import { useAuth } from "@/context/AuthContext";
 import { useAdminAccess } from "@/context/AdminAccessContext";
 import {
@@ -391,6 +392,8 @@ export default function AdminCRM() {
           >↻ {t("adm_refresh")}</button>
           </div>
         </div>
+        {hasPermission("admin.crm") && <CrmCustomerComms />}
+
         {exportMessage && (
           <p role={exportMessage.error ? "alert" : "status"} className="mb-4 rounded-lg border px-4 py-3 text-sm"
             style={{ color: exportMessage.error ? "#b91c1c" : "#047857", borderColor: exportMessage.error ? "#fecaca" : "#a7f3d0" }}>

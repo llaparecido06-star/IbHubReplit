@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ArtifactJob } from "../lib/artifactQueue.js";
+vi.mock("../lib/customerComms.js", () => ({ enrollCustomerEngagement: vi.fn().mockResolvedValue(undefined) }));
 const m = vi.hoisted(() => ({
   profile: {} as Record<string, any>, plan: null as Record<string, any> | null,
   send: vi.fn(), suppression: vi.fn(), provider: vi.fn(), enqueue: vi.fn(),

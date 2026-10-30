@@ -330,6 +330,9 @@ export default function NotificationsScreen() {
         router.push("/groups" as any);
       }
       return;
+    } else if (notif.metadata?.customer_comms === true) {
+      router.push((notif.metadata.comms_kind === "release" && notif.metadata.deepLink === "/(tabs)/market-ai"
+        ? "/(tabs)/market-ai" : "/(tabs)") as any);
     } else if (notif.type === "story_tag" && notif.metadata?.story_id) {
       router.push(`/story/${notif.metadata.story_id}` as any);
     } else if (notif.type === "company_follow" && (notif as any).target_company_id) {

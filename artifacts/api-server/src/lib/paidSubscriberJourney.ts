@@ -12,6 +12,7 @@ import { SUBSCRIPTION_ONBOARDING_CC } from "./subscriptionOnboarding.js";
 import { afterBrazilBusinessDays } from "./brazilBusinessDays.js";
 import { isBrazilBusinessDay } from "./brazilBusinessDays.js";
 import { stripeClient, subscriptionAccount, newPricePlanMap } from "./stripeAccounts.js";
+import { enrollCustomerEngagement } from "./customerComms.js";
 
 export const PAID_JOURNEY_JOB = "paidSubscriberJourneyV1";
 // No implicit enrollment of old successful welcome jobs on webhook retries.
@@ -24,7 +25,7 @@ const payloadSchema = z.object({
   provider: z.enum(["stripe", "apple"]), billingCycle: z.enum(["mensal", "anual"]),
   activationKey: z.string().min(1).max(250), startedAt: z.string().datetime(),
   stage: stageSchema, paymentConfirmed: z.boolean().default(false),
-  outcome: z.enum(["accepted", "suppressed", "inactive", "already_welcomed"]).optional(),
+  outcome: z.enum(["accepted", "suppressed", "inactive", "already_welcomed", "usage_managed"]).optional(),
   messageId: z.string().optional(),
 });
 export type JourneyEnrollment = Omit<z.infer<typeof payloadSchema>, "stage" | "outcome" | "messageId">;
@@ -49,6 +50,7 @@ export async function enrollPaidSubscriberJourney(input: JourneyEnrollment, incl
       maxAttempts: 8,
     }));
   }
+  await enrollCustomerEngagement(input.userId, input.activationKey, input.startedAt);
   return jobs;
 }
 
@@ -107,6 +109,12 @@ export const handlePaidSubscriberJourney: ArtifactHandler = async job => {
     }).eq("id", job.id).eq("status", "running").eq("lease_owner", job.lease_owner).select("id").maybeSingle();
     if (error || !data) throw new Error("Onboarding delivery checkpoint unavailable");
   };
+  if (payload.stage === 2 || payload.stage === 7) {
+    const { data: engagement, error: enrollmentError } = await db.from("customer_engagement").select("activation_key")
+      .eq("user_id", payload.userId).maybeSingle();
+    if (enrollmentError && !["42P01","PGRST205"].includes(enrollmentError.code)) throw new Error("Usage journey lookup unavailable");
+    if (engagement?.activation_key === payload.activationKey) { await checkpoint("usage_managed"); return; }
+  }
   const [{ data: profile, error }, auth] = await Promise.all([
     db.from("profiles").select("plan,full_name,username,lang,notif_email,stripe_subscription_id,stripe_subscription_status,stripe_subscription_account,stripe_current_period_end,annual_plan_expires_at")
       .eq("id", payload.userId).maybeSingle(),
