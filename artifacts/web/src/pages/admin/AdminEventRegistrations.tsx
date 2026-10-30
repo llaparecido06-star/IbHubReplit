@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { AdminShell } from "@/components/layout/AdminShell";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EventReferralsTab } from "./EventReferralsTab";
+import { eventRegistrationOrigin } from "@/lib/eventRegistrationOrigin";
 import {
   Users, CheckCircle2, Clock, Mail, Search, RefreshCw, 
   Download, CloudCog, AlertCircle, Building2, User, FileText, Smartphone
@@ -23,6 +24,20 @@ function formatDateTime(isoStr: string | null) {
     day: "2-digit", month: "2-digit", year: "numeric",
     hour: "2-digit", minute: "2-digit"
   });
+}
+
+function RegistrationOrigin({ registration }: { registration: EventRegistration }) {
+  const origin = eventRegistrationOrigin(registration);
+  return (
+    <div className="text-sm" title={origin.detail}>
+      <div className={origin.status === "recorded" ? "font-medium text-[#0d1b2a]" : "text-gray-500"}>
+        {origin.label}
+      </div>
+      {origin.code
+        ? <div className="text-xs font-mono text-gray-500 mt-1">Link: {origin.code}</div>
+        : <div className="text-xs text-gray-500 mt-1 max-w-[240px]">{origin.detail}</div>}
+    </div>
+  );
 }
 
 function StatCard({ title, value, icon, color = 'navy' }: { title: string, value: number | string, icon: React.ReactNode, color?: 'navy'|'wine'|'gold'|'gray' }) {
@@ -119,7 +134,7 @@ export default function AdminEventRegistrations() {
       return;
     }
 
-    const headers = ["ID", "Nome", "Email", "WhatsApp", "Empresa", "Data de Inscrição", "Sincronizado Brevo", "Email Confirmação"];
+    const headers = ["ID", "Nome", "Email", "WhatsApp", "Empresa", "Data de Inscrição", "Sincronizado Brevo", "Email Confirmação", "Origem / Representante", "Código do link", "Informação da origem"];
     const rows = registrations.map(r => [
       r.id,
       r.name,
@@ -128,10 +143,17 @@ export default function AdminEventRegistrations() {
       r.company || "",
       r.created_at,
       r.brevo_synced_at || "",
-      r.confirmation_email_sent_at || ""
+      r.confirmation_email_sent_at || "",
+      eventRegistrationOrigin(r).label,
+      eventRegistrationOrigin(r).code || "",
+      eventRegistrationOrigin(r).detail
     ]);
 
-    const escapeCSV = (str: string) => `"${String(str).replace(/"/g, '""')}"`;
+    const escapeCSV = (str: string) => {
+      const value = String(str);
+      const safe = /^[\s]*[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
     const csvContent = [
       headers.join(","),
       ...rows.map(row => row.map(escapeCSV).join(","))
@@ -292,6 +314,7 @@ export default function AdminEventRegistrations() {
                       <th className="px-6 py-4">Lead</th>
                       <th className="px-6 py-4">Contato</th>
                       <th className="px-6 py-4">Empresa</th>
+                      <th className="px-6 py-4">Origem / Representante</th>
                       <th className="px-6 py-4">Inscrição</th>
                       <th className="px-6 py-4 text-center">Confirmação</th>
                       <th className="px-6 py-4 text-center">Brevo</th>
@@ -300,7 +323,7 @@ export default function AdminEventRegistrations() {
                   <tbody className="divide-y divide-gray-100">
                     {registrations.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="px-6 py-12 text-center text-gray-400 font-medium">
+                        <td colSpan={7} className="px-6 py-12 text-center text-gray-400 font-medium">
                           Nenhuma inscrição encontrada com estes filtros.
                         </td>
                       </tr>
@@ -326,6 +349,9 @@ export default function AdminEventRegistrations() {
                                 {reg.company}
                               </div>
                             ) : <span className="text-xs text-gray-400">-</span>}
+                          </td>
+                          <td className="px-6 py-4">
+                            <RegistrationOrigin registration={reg} />
                           </td>
                           <td className="px-6 py-4">
                             <div className="text-sm text-gray-700">{formatDateTime(reg.created_at)}</div>
@@ -395,6 +421,10 @@ export default function AdminEventRegistrations() {
                         </div>
                       </div>
                       
+                      <div className="pt-2 border-t border-gray-100">
+                        <div className="text-xs text-gray-400 font-bold uppercase tracking-wider mb-1">Origem / Representante</div>
+                        <RegistrationOrigin registration={reg} />
+                      </div>
                       <div className="pt-2 flex justify-between items-center text-xs border-t border-gray-100 mt-2">
                         <span className="text-gray-400">Inscrito:</span>
                         <span className="text-gray-600 font-medium">{formatDateTime(reg.created_at)}</span>

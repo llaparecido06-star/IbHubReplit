@@ -1456,6 +1456,12 @@ export interface EventRegistration {
   brevo_synced_at: string | null;
   confirmation_email_sent_at: string | null;
   referral_link_id: string | null;
+  referral_origin?: {
+    status: "recorded" | "unrecorded" | "unavailable";
+    label: string;
+    code: string | null;
+    detail: string;
+  };
 }
 
 export interface EventRegistrationsSummary {

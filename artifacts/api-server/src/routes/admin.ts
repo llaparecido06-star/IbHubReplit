@@ -21,6 +21,7 @@ import {
 import { BREVO_SENDER } from "../lib/brevo.js";
 import { config } from "../lib/config.js";
 import { getMarketModuleGrants } from "../lib/marketModuleAccess.js";
+import { registrationOrigin } from "../lib/eventRegistrationOrigin.js";
 
 // ─── Zod schemas ─────────────────────────────────────────────────────────────
 
@@ -820,8 +821,24 @@ router.get("/admin/event-registrations", async (req: Request, res: Response) => 
   }
 
   const rows = data ?? [];
+  const linkIds = [...new Set(rows.map(row => row.referral_link_id).filter(Boolean))] as string[];
+  const links = new Map<string, { id: string; event_slug: string; code: string; display_name: string }>();
+  // Include inactive links: deactivation must not erase the recorded origin.
+  // Bound IN filters so large registration lists do not exceed URL limits.
+  for (let offset = 0; offset < linkIds.length; offset += 100) {
+    const { data: referralLinks, error: referralError } = await supabaseAdmin
+      .from("event_referral_links")
+      .select("id,event_slug,code,display_name")
+      .eq("event_slug", eventSlug)
+      .in("id", linkIds.slice(offset, offset + 100));
+    if (referralError) {
+      res.status(503).json({ error: "Não foi possível consultar a origem das inscrições. Tente novamente." });
+      return;
+    }
+    for (const link of referralLinks ?? []) links.set(link.id, link);
+  }
   res.json({
-    registrations: rows,
+    registrations: rows.map(row => ({ ...row, referral_origin: registrationOrigin(row, links) })),
     summary: {
       total: totalCount ?? 0,
       brevoSynced: syncedCount ?? 0,
