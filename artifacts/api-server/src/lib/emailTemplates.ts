@@ -134,6 +134,7 @@ export function buildSubscriptionActivatedHtml(opts: {
   billingCycle: "mensal" | "anual";
   provider: "stripe" | "apple";
   paymentConfirmed?: boolean;
+  journey?: { title: string; intro: string; body: string };
   lang?: unknown;
 }): string {
   const name = escapeHtml(opts.name);
@@ -181,15 +182,15 @@ export function buildSubscriptionActivatedHtml(opts: {
             <td align="center" style="padding:36px 30px 28px;background:#0a0c0d;border-bottom:1px solid #292a2c;">
               <div style="color:#D1A859;font-size:12px;font-weight:700;letter-spacing:3px;line-height:18px;text-transform:uppercase;">IBHub · Rede do Vinho</div>
               <div style="margin:22px auto 18px;width:62px;height:62px;border:1px solid #D1A859;border-radius:50%;color:#D1A859;font-size:31px;line-height:62px;">✓</div>
-              <h1 style="margin:0;color:#ffffff;font-size:29px;line-height:36px;text-transform:uppercase;">Assinatura confirmada</h1>
-              <p style="margin:9px 0 0;color:#b8b8b8;font-size:14px;line-height:21px;">${opts.paymentConfirmed ? onboarding.paid : onboarding.active}</p>
+              <h1 style="margin:0;color:#ffffff;font-size:29px;line-height:36px;text-transform:uppercase;">${opts.journey ? escapeHtml(opts.journey.title) : "Assinatura confirmada"}</h1>
+              <p style="margin:9px 0 0;color:#b8b8b8;font-size:14px;line-height:21px;">${opts.journey ? escapeHtml(opts.journey.intro) : opts.paymentConfirmed ? onboarding.paid : onboarding.active}</p>
             </td>
           </tr>
           <tr>
             <td style="padding:30px 38px 36px;">
               <p style="margin:0 0 16px;color:#ffffff;font-size:17px;line-height:25px;">Olá, <strong>${name}</strong>,</p>
               <p style="margin:0 0 22px;color:#d2d2d2;font-size:15px;line-height:24px;">
-                Bem-vindo ao <strong style="color:#ffffff;">Plano ${planName}</strong>. Sua assinatura foi processada e os recursos do plano já estão disponíveis na sua conta.
+                ${opts.journey ? escapeHtml(opts.journey.body) : `Bem-vindo ao <strong style="color:#ffffff;">Plano ${planName}</strong>. Sua assinatura foi processada e os recursos do plano já estão disponíveis na sua conta.`}
               </p>
 
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin:0 0 24px;background:#17191b;border:1px solid #55472d;border-radius:9px;">

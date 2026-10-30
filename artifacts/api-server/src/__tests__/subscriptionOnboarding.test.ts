@@ -81,13 +81,18 @@ describe("paid onboarding", () => {
   it("shares the stable key across duplicated activation events", async () => {
     await enqueueSubscriptionActivatedEmail(opts);
     await enqueueSubscriptionActivatedEmail(opts);
-    expect(m.jobs.size).toBe(1);
-    expect(m.enqueue.mock.calls[0][0].idempotencyKey).toBe(m.enqueue.mock.calls[1][0].idempotencyKey);
+    expect(m.jobs.size).toBe(4);
+    expect(m.enqueue.mock.calls[0][0].idempotencyKey).toBe(m.enqueue.mock.calls[4][0].idempotencyKey);
   });
   it("does not invent benefits when the plan is absent", async () => {
     m.plan = null;
     await expect(enqueueSubscriptionActivatedEmail(opts)).rejects.toThrow("plan not found");
     expect(m.enqueue).not.toHaveBeenCalled();
+  });
+  it("does not retroactively enroll an old welcome when a payment event is retried", async () => {
+    m.enqueue.mockResolvedValueOnce({ created_at: "2026-10-01T12:00:00.000Z" });
+    await enqueueSubscriptionActivatedEmail(opts);
+    expect(m.enqueue).toHaveBeenCalledTimes(1);
   });
   it("keeps a queue failure observable for the authenticated webhook retry", async () => {
     m.enqueue.mockRejectedValueOnce(new Error("queue unavailable"));
@@ -134,12 +139,12 @@ describe("transactional delivery with visible CC", () => {
     expect(m.send.mock.calls[0][0].headers).toEqual(m.send.mock.calls[1][0].headers);
     expect(m.send.mock.calls[0][1]).toMatchObject({ maxRetries: 0, timeoutInSeconds: 15 });
   });
-  it("supports already-queued messages without CC and does not copy unrelated emails", async () => {
+  it("supports already-queued messages without CC and keeps the authorized CC on billing notices", async () => {
     const { cc: _cc, ...oldPayload } = payload();
     await handleTransactionalEmail(job(oldPayload));
     await handleTransactionalEmail(job({ ...payload(), kind: "subscriptionPaymentFailed" }));
     expect(m.send.mock.calls[0][0].cc).toBeUndefined();
-    expect(m.send.mock.calls[1][0].cc).toBeUndefined();
+    expect(m.send.mock.calls[1][0].cc).toEqual([SUBSCRIPTION_ONBOARDING_CC]);
     expect(transactionalEmailPayloadSchema.safeParse({ ...payload(), cc: [{ email: "not-email", name: "Invalid" }] }).success).toBe(false);
   });
 });

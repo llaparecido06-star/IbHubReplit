@@ -8,6 +8,7 @@ import {
 import { enqueueTransactionalEmail } from "./emailQueue.js";
 import { localizeEmailSubject } from "./emailLocalization.js";
 import { SUBSCRIPTION_ONBOARDING_CC } from "./subscriptionOnboarding.js";
+import { enrollPaidSubscriberJourney, PAID_JOURNEY_AUTOMATION_START } from "./paidSubscriberJourney.js";
 
 type BillingCycle = "mensal" | "anual";
 
@@ -72,7 +73,7 @@ export async function enqueueSubscriptionActivatedEmail(opts: {
     || "membro da IBHub";
   const planName = planRow?.name?.trim() || opts.planId;
 
-  await enqueueTransactionalEmail({
+  const welcome = await enqueueTransactionalEmail({
     kind: "subscriptionActivated",
     cc: [SUBSCRIPTION_ONBOARDING_CC],
     email,
@@ -100,6 +101,11 @@ export async function enqueueSubscriptionActivatedEmail(opts: {
     },
     contactProfileId: opts.userId,
   }, `subscriptionActivated:${opts.activationKey}`);
+  if (welcome?.created_at && Date.parse(welcome.created_at) < PAID_JOURNEY_AUTOMATION_START) return;
+  await enrollPaidSubscriberJourney({
+    ...opts, paymentConfirmed: opts.paymentConfirmed === true,
+    startedAt: welcome?.created_at ?? new Date().toISOString(),
+  });
 }
 
 async function loadBillingEmailRecipient(userId: string, planId: string) {
@@ -134,6 +140,7 @@ export async function enqueueSubscriptionPaymentFailedEmail(opts: {
   const recipient = await loadBillingEmailRecipient(opts.userId, opts.planId);
   await enqueueTransactionalEmail({
     kind: "subscriptionPaymentFailed",
+    cc: [SUBSCRIPTION_ONBOARDING_CC],
     email: recipient.email,
     name: recipient.name,
      subject: localizeEmailSubject("paymentFailed", recipient.profile?.lang, recipient.planName),
@@ -156,6 +163,7 @@ export async function enqueueSubscriptionCancelledEmail(opts: {
   const recipient = await loadBillingEmailRecipient(opts.userId, opts.planId);
   await enqueueTransactionalEmail({
     kind: "subscriptionCancelled",
+    cc: [SUBSCRIPTION_ONBOARDING_CC],
     email: recipient.email,
     name: recipient.name,
      subject: localizeEmailSubject("cancelled", recipient.profile?.lang, recipient.planName),

@@ -18,6 +18,7 @@ import { CORPORATE_INVITATION_JOBS, corporateInvitationHandler } from "./corpora
 import { CORPORATE_BENEFIT_JOBS, corporateBenefitHandler } from "./corporateBenefitDelivery.js";
 import { applyCorporateCommercialJob } from "./corporateCommercialDelivery.js";
 import { applyCorporateLifecycleJob } from "./corporateLifecycleDelivery.js";
+import { PAID_JOURNEY_JOB, handlePaidSubscriberJourney } from "./paidSubscriberJourney.js";
 
 export const ARTIFACT_JOB_TYPES = {
   dailyUnlock: "dailyUnlockJob",
@@ -38,6 +39,7 @@ export const ARTIFACT_JOB_TYPES = {
 
 /** The queue payload is deliberately small; the jobs remain the source of truth. */
 export const artifactHandlers: Record<string, ArtifactHandler> = {
+  [PAID_JOURNEY_JOB]: handlePaidSubscriberJourney,
   [CORPORATE_INVITATION_JOBS.email]: corporateInvitationHandler("email"),
   [CORPORATE_BENEFIT_JOBS.email]: corporateBenefitHandler("email"),
   [CORPORATE_BENEFIT_JOBS.expo]: corporateBenefitHandler("expo"),

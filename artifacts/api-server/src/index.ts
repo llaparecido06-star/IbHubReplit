@@ -5,6 +5,7 @@ import { logger } from "./lib/logger";
 import cron from "node-cron";
 import { enqueueArtifact, runArtifactWorker, retryDelay } from "./lib/artifactQueue.js";
 import { REVENUECAT_SYNC_JOB } from "./lib/revenuecatDelivery.js";
+import { PAID_JOURNEY_JOB, paidJourneyRetryDelay } from "./lib/paidSubscriberJourney.js";
 import { artifactHandlers, ARTIFACT_JOB_TYPES, getScheduleIdempotencyKey } from "./lib/queueHandlers.js";
 
 const rawPort = process.env["PORT"];
@@ -36,7 +37,7 @@ const server: Server = app.listen(port, () => {
     handlers: artifactHandlers,
     retryDelayMs: job => job.type === REVENUECAT_SYNC_JOB
       ? retryDelay(job.attempts, 30_000, 3_600_000)
-      : retryDelay(job.attempts),
+      : job.type === PAID_JOURNEY_JOB ? paidJourneyRetryDelay(job) : retryDelay(job.attempts),
     signal: workerAbort.signal,
   }).catch((err) => {
     if (!workerAbort.signal.aborted) logger.error({ err }, "artifact queue worker stopped unexpectedly");

@@ -23,6 +23,7 @@ const baseSchema = z.object({
   html: z.string().min(1).max(1_000_000),
   contact: contactSchema.optional(),
   contactProfileId: z.string().uuid().optional(),
+  cc: z.array(z.object({ email: z.string().email().max(320), name: z.string().max(200) })).max(1).optional(),
 });
 export const transactionalEmailPayloadSchema = z.union([
   baseSchema.extend({
@@ -122,9 +123,7 @@ export const handleTransactionalEmail: ArtifactHandler = async (job: ArtifactJob
     }
   }
 
-  const cc = payload.kind === "subscriptionActivated"
-    ? payload.cc?.filter(recipient => recipient.email.toLowerCase() !== payload.email.toLowerCase())
-    : undefined;
+  const cc = payload.cc?.filter(recipient => recipient.email.toLowerCase() !== payload.email.toLowerCase());
   await brevo.transactionalEmails.sendTransacEmail({
     sender: BREVO_SENDER,
     to: [{ email: payload.email, name: payload.name }],
