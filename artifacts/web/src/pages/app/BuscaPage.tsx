@@ -6,6 +6,22 @@ import { AppShell } from "@/components/layout/AppShell";
 import { supabase, getCachedSession } from "@/lib/supabase";
 import { sendWebConnectionRequest, toggleCompanyFollow } from "@/services/api";
 import { fmtDate } from "@/lib/formatLocale";
+import { usePeopleDirectory, peopleDirectoryText, directoryPage, directoryLike, directoryNameFilter,
+  PEOPLE_PAGE_SIZE, type DirectoryRequest } from "@workspace/api-client-react";
+
+async function loadDirectoryPage({ userId, term, company, offset, signal }: DirectoryRequest) {
+  let request = supabase.from("profiles")
+    .select("id, full_name, username, avatar_url, headline, plan, company", { count: "exact" })
+    .eq("profile_type", "pessoa").neq("id", userId)
+    .not("full_name", "like", "[Campanha]%")
+    .not("is_banned", "is", true).not("is_shadowbanned", "is", true);
+  if (term) request = request.or(directoryNameFilter(term));
+  if (company) request = request.ilike("company", directoryLike(company));
+  const { data, error, count } = await request.order("full_name", { ascending: true })
+    .order("id", { ascending: true }).range(offset, offset + PEOPLE_PAGE_SIZE - 1).abortSignal(signal);
+  if (error) throw new Error("people_directory_unavailable");
+  return directoryPage(data, count, offset);
+}
 
 const GOLD   = "#c9a84c";
 const NAVY   = "#0d1b2a";
@@ -23,7 +39,7 @@ const PLAN_LABELS: Record<string, { label: string; color: string }> = {
 
 type Filter = "todos" | "pessoas" | "publicacoes" | "empresas" | "vagas" | "eventos" | "grupos" | "vinhos" | "artigos";
 
-interface PersonResult   { id: string; full_name: string | null; username: string | null; avatar_url: string | null; headline: string | null; plan: string | null; }
+interface PersonResult   { id: string; full_name: string | null; username: string | null; avatar_url: string | null; headline: string | null; plan: string | null; company?: string | null; }
 interface CompanyResult  { id: string; name: string; avatar_url: string | null; industry: string | null; isCompanyPage?: boolean; }
 interface PostResult     { id: string; content: string; created_at: string; likes_count: number; comments_count: number; user_id?: string | null; company_page_id?: string | null; author?: { id: string; full_name: string | null; avatar_url: string | null; isCompany?: boolean } | null; }
 interface VagaResult     { id: string; title: string; description: string | null; company: string | null; location: string | null; contract_type: string | null; created_at: string; }
@@ -117,6 +133,7 @@ function PersonCard({
           {plan && <span style={{ fontSize: 11, fontWeight: 700, color: plan.color, background: plan.color + "18", borderRadius: 5, padding: "1px 6px", flexShrink: 0 }}>{plan.label}</span>}
         </div>
         {p.headline && <div style={{ fontSize: 13, color: MUTED, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.headline}</div>}
+        {p.company && <div style={{ fontSize: 13, color: MUTED }}>{p.company}</div>}
         {p.username && <div style={{ fontSize: 12, color: MUTED }}>@{p.username}</div>}
       </div>
       {!isEmpresa && !isSelf && (
@@ -317,6 +334,12 @@ export default function BuscaPage() {
   const initialQuery = new URLSearchParams(searchString).get("q") ?? "";
   const [query,   setQuery]   = useState(initialQuery);
   const [filter,  setFilter]  = useState<Filter>("todos");
+  const [companyFilter, setCompanyFilter] = useState("");
+  const directoryCopy = peopleDirectoryText(i18n.language);
+  const directory = usePeopleDirectory({
+    userId: myId, term: query, company: companyFilter,
+    enabled: filter === "pessoas", loadPage: loadDirectoryPage,
+  });
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
   const [results, setResults] = useState<SearchResults>(EMPTY_RESULTS);
@@ -348,6 +371,7 @@ export default function BuscaPage() {
   ];
 
   const runSearch = useCallback(async (q: string, f: Filter) => {
+    if (f === "pessoas") { setLoading(false); return; }
     const trimmed = q.trim();
     if (!trimmed) { setResults(EMPTY_RESULTS); setSearched(false); return; }
     if (!myId) return;
@@ -446,7 +470,7 @@ export default function BuscaPage() {
 
     try {
       const [resP, resPub, resE, resV, resEv, resG, resW, resA] = await Promise.all([
-        (isAll || f === "pessoas")
+        isAll
           ? supabase.from("profiles").select("id, full_name, username, avatar_url, headline, plan").or(`full_name.ilike.%${trimmed}%,username.ilike.%${trimmed}%,headline.ilike.%${trimmed}%`).eq("profile_type", "pessoa").neq("id", myId).not("full_name", "like", "[Campanha]%").limit(lim(30))
           : Promise.resolve({ data: [] }),
         (isAll || f === "publicacoes") ? searchPostsViaApi() : Promise.resolve({ data: [] }),
@@ -691,13 +715,36 @@ export default function BuscaPage() {
 
         {/* Results / Suggestions */}
         <div style={{ background: WHITE }}>
-          {loading ? (
+          {filter === "pessoas" ? (
+            <section aria-label={t("search_pg_filter_people")}>
+              <div style={{ padding: 20, borderBottom: `1px solid ${BORDER}` }}>
+                <label htmlFor="people-company" style={{ display: "block", fontWeight: 700, fontSize: 14 }}>{directoryCopy.company}</label>
+                <input id="people-company" type="search" value={companyFilter}
+                  onChange={e => setCompanyFilter(e.target.value)} placeholder={directoryCopy.placeholder}
+                  style={{ width: "100%", boxSizing: "border-box", marginTop: 8, padding: 12, borderRadius: 8, border: `1px solid ${BORDER}`, fontFamily: "inherit" }} />
+                <div style={{ fontSize: 12, color: MUTED, marginTop: 6 }}>{directoryCopy.hint}</div>
+              </div>
+              {directory.loading ? <div role="status" style={{ padding: 30 }}>{directoryCopy.loading}</div> : <>
+                <div aria-live="polite" style={{ padding: "12px 20px", color: MUTED, fontSize: 13 }}>{directory.people.length} / {directory.total} {directoryCopy.people}</div>
+                {directory.people.map(p => <PersonCard key={p.id} p={p} currentUserId={myId}
+                  isSent={sentConnectionIds.has(p.id)} onSent={() => markSent(p.id)} />)}
+                {!directory.error && !directory.people.length && <div style={{ padding: 24 }}>{directoryCopy.empty}</div>}
+                {directory.error && <div role="alert" style={{ padding: 20 }}>{directoryCopy.error} <button onClick={directory.retry}>{directoryCopy.retry}</button></div>}
+                {directory.hasMore && !directory.error && <div style={{ padding: 20, textAlign: "center" }}>
+                  <button onClick={directory.more} disabled={directory.loadingMore}
+                    style={{ padding: "10px 20px", background: NAVY, color: WHITE, border: 0, borderRadius: 8, cursor: "pointer", fontFamily: "inherit" }}>
+                    {directory.loadingMore ? directoryCopy.loading : directoryCopy.more}
+                  </button>
+                </div>}
+              </>}
+            </section>
+          ) : loading ? (
             <div style={{ textAlign: "center", padding: 80, color: MUTED }}>⏳ {t("search_pg_searching")}</div>
           ) : !searched ? (
             /* ── Suggestions view (no active search query) ── */
             <div>
               {/* Pessoas para conectar */}
-              {(showAll || filter === "pessoas") && suggestions.pessoas.length > 0 && (
+              {showAll && suggestions.pessoas.length > 0 && (
                 <>
                   <SuggestionHeader
                     icon="👤"
@@ -789,9 +836,10 @@ export default function BuscaPage() {
           ) : (
             /* ── Search results ── */
             <>
-              {results.pessoas.length > 0 && (filter === "todos" || filter === "pessoas") && (
+              {results.pessoas.length > 0 && filter === "todos" && (
                 <>
-                  <SectionHeader label={t("search_pg_section_people")} count={results.pessoas.length} />
+                  <SuggestionHeader icon="👤" label={`${t("search_pg_section_people")} · ${results.pessoas.length}`}
+                    onVerMais={() => handleFilter("pessoas")} />
                   {results.pessoas.map(p => (
                     <PersonCard
                       key={p.id} p={p} currentUserId={myId}

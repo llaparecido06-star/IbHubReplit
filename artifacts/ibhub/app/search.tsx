@@ -2,6 +2,7 @@ import { useRouter, useLocalSearchParams } from "expo-router";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  FlatList,
   Platform,
   ScrollView,
   StyleSheet,
@@ -23,6 +24,21 @@ import { LowCreditsCard } from "@/components/ui/LowCreditsCard";
 import { guardedFetch, getSessionSafe } from "@/services/api/_shared";
 import { API_URL } from "@/constants/backendConfig";
 import { searchArticles } from "@/services/api/articles";
+import { usePeopleDirectory, peopleDirectoryText, directoryPage, directoryLike, directoryNameFilter,
+  PEOPLE_PAGE_SIZE, type DirectoryRequest } from "@workspace/api-client-react";
+
+async function loadDirectoryPage({ userId, term, company, offset, signal }: DirectoryRequest) {
+  let request = supabase.from("profiles")
+    .select("id, full_name, username, avatar_url, headline, plan, company", { count: "exact" })
+    .eq("profile_type", "pessoa").neq("id", userId).not("full_name", "like", "[Campanha]%")
+    .not("is_banned", "is", true).not("is_shadowbanned", "is", true);
+  if (term) request = request.or(directoryNameFilter(term));
+  if (company) request = request.ilike("company", directoryLike(company));
+  const { data, error, count } = await request.order("full_name", { ascending: true })
+    .order("id", { ascending: true }).range(offset, offset + PEOPLE_PAGE_SIZE - 1).abortSignal(signal);
+  if (error) throw new Error("people_directory_unavailable");
+  return directoryPage(data, count, offset);
+}
 
 const RECENT_SEARCHES_KEY = "@ibhub_recent_searches";
 const MAX_RECENT = 6;
@@ -39,7 +55,7 @@ type Filter =
 
 interface PersonResult {
   id: string; full_name: string | null; username: string | null;
-  avatar_url: string | null; headline: string | null; plan: string;
+  avatar_url: string | null; headline: string | null; plan: string | null; company?: string | null;
   kind?: "profile" | "company_page";
 }
 interface PostResult {
@@ -108,11 +124,17 @@ export default function SearchScreen() {
   const { user, session } = useAuth();
   const insets   = useSafeAreaInsets();
   const inputRef = useRef<TextInput>(null);
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { q: initialQ } = useLocalSearchParams<{ q?: string }>();
 
   const [query,          setQuery]          = useState(initialQ ?? "");
   const [filter,         setFilter]         = useState<Filter>("todos");
+  const [companyFilter, setCompanyFilter] = useState("");
+  const directoryCopy = peopleDirectoryText(i18n.language);
+  const directory = usePeopleDirectory({
+    userId: user?.id ?? "", term: query, company: companyFilter,
+    enabled: filter === "pessoas", loadPage: loadDirectoryPage,
+  });
   const [loading,        setLoading]        = useState(false);
   const [results,        setResults]        = useState<SearchResults>(EMPTY);
   const [aiCredits,      setAiCredits]      = useState<number | null>(null);
@@ -176,6 +198,7 @@ export default function SearchScreen() {
   ];
 
   const runSearch = useCallback(async (q: string, f: Filter) => {
+    if (f === "pessoas") { setLoading(false); return; }
     const trimmed = q.trim();
     if (!trimmed) { setResults(EMPTY); return; }
     saveRecentSearch(trimmed);
@@ -234,7 +257,7 @@ export default function SearchScreen() {
       };
 
       const [resP, resPub, resE, resCP, resV, resEv, resG, resW, resA] = await Promise.all([
-        (isAll || f === "pessoas")
+        isAll
           ? supabase.from("profiles")
               .select("id, full_name, username, avatar_url, headline, plan")
               .or(`full_name.ilike.%${trimmed}%,username.ilike.%${trimmed}%,headline.ilike.%${trimmed}%`)
@@ -360,13 +383,14 @@ export default function SearchScreen() {
           <Text style={[styles.rowName, { color: colors.foreground }]} numberOfLines={1}>
             {item.full_name ?? item.username ?? t("common.user_fallback")}
           </Text>
-          {PLAN_LABELS[item.plan] ? (
+          {PLAN_LABELS[item.plan ?? ""] ? (
             <View style={[styles.planBadge, { backgroundColor: colors.gold + "18", borderColor: colors.gold + "60" }]}>
-              <Text style={[styles.planBadgeText, { color: colors.gold }]}>{PLAN_LABELS[item.plan]}</Text>
+              <Text style={[styles.planBadgeText, { color: colors.gold }]}>{PLAN_LABELS[item.plan ?? ""]}</Text>
             </View>
           ) : null}
         </View>
         {item.headline ? <Text style={[styles.rowSub, { color: colors.mutedForeground }]} numberOfLines={1}>{item.headline}</Text> : null}
+        {item.company ? <Text style={[styles.rowSub, { color: colors.mutedForeground }]} numberOfLines={1}>{item.company}</Text> : null}
         {item.username ? <Text style={[styles.rowUser, { color: colors.mutedForeground }]}>@{item.username}</Text> : null}
       </View>
       <Feather name="chevron-right" size={18} color={colors.mutedForeground} />
@@ -667,10 +691,45 @@ export default function SearchScreen() {
   };
 
   const renderFiltered = () => {
+    if (filter === "pessoas") return (
+      <FlatList
+        data={directory.loading ? [] : directory.people}
+        keyExtractor={p => p.id}
+        renderItem={({ item }) => <PersonRow item={item} />}
+        removeClippedSubviews={Platform.OS === "android"}
+        initialNumToRender={15}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+        contentContainerStyle={{ paddingBottom: bottomPad }}
+        ListHeaderComponent={<View>
+          <View style={{ padding: 16, borderBottomWidth: 1, borderColor: colors.border }}>
+          <Text style={{ color: colors.foreground, fontWeight: "600", marginBottom: 8 }}>{directoryCopy.company}</Text>
+          <TextInput value={companyFilter} onChangeText={setCompanyFilter}
+            accessibilityLabel={directoryCopy.company} placeholder={directoryCopy.placeholder}
+            placeholderTextColor={colors.mutedForeground} autoCorrect={false}
+            style={{ color: colors.foreground, backgroundColor: colors.secondary, padding: 12, borderRadius: 10, borderWidth: 1, borderColor: colors.border }} />
+          <Text style={{ color: colors.mutedForeground, fontSize: 12, marginTop: 6 }}>{directoryCopy.hint}</Text>
+          </View>
+          {!directory.loading && <Text accessibilityLiveRegion="polite" style={{ padding: 16, color: colors.mutedForeground }}>{directory.people.length} / {directory.total} {directoryCopy.people}</Text>}
+        </View>}
+        ListEmptyComponent={directory.loading ? <ActivityIndicator color={colors.gold} style={{ margin: 24 }} />
+          : !directory.error ? <Text style={{ padding: 20, color: colors.mutedForeground }}>{directoryCopy.empty}</Text> : null}
+        ListFooterComponent={<View>
+          {directory.error && <View style={{ padding: 20 }}>
+            <Text accessibilityRole="alert" style={{ color: colors.foreground }}>{directoryCopy.error}</Text>
+            <TouchableOpacity accessibilityRole="button" onPress={directory.retry}><Text style={{ color: colors.gold, paddingVertical: 12 }}>{directoryCopy.retry}</Text></TouchableOpacity>
+          </View>}
+          {directory.hasMore && !directory.error && <TouchableOpacity accessibilityRole="button"
+            disabled={directory.loadingMore} onPress={directory.more}
+            style={{ padding: 16, margin: 16, borderRadius: 10, backgroundColor: colors.navy, alignItems: "center" }}>
+            <Text style={{ color: colors.primaryForeground }}>{directory.loadingMore ? directoryCopy.loading : directoryCopy.more}</Text>
+          </TouchableOpacity>}
+        </View>}
+      />
+    );
     if (!query.trim()) return renderSuggestions();
     if (loading) return <ActivityIndicator color={colors.gold} style={{ marginTop: 40 }} />;
 
-    if (filter === "pessoas")     return results.pessoas.length    ? <>{results.pessoas.map(p    => <PersonRow  key={p.id} item={p} />)}</> : renderNoResults();
     if (filter === "empresas")    return results.empresas.length   ? <>{results.empresas.map(p   => <PersonRow  key={p.id} item={p} />)}</> : renderNoResults();
     if (filter === "publicacoes") return results.publicacoes.length? <>{results.publicacoes.map(p => <PostRow   key={p.id} item={p} />)}</> : renderNoResults();
     if (filter === "vagas")       return results.vagas.length      ? <>{results.vagas.map(v      => <VagaRow   key={v.id} item={v} />)}</> : renderNoResults();
@@ -744,7 +803,7 @@ export default function SearchScreen() {
       )}
 
       {/* Results */}
-      <ScrollView
+      {filter === "pessoas" ? renderFiltered() : <ScrollView
         style={{ flex: 1 }}
         keyboardDismissMode="interactive"
         keyboardShouldPersistTaps="handled"
@@ -752,7 +811,7 @@ export default function SearchScreen() {
         contentContainerStyle={{ paddingBottom: bottomPad, flexGrow: 1 }}
       >
         {filter === "todos" ? renderGlobal() : renderFiltered()}
-      </ScrollView>
+      </ScrollView>}
     </View>
   );
 }
