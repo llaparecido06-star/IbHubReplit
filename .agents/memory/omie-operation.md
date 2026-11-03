@@ -94,3 +94,15 @@ bloqueio. A regra foi confirmada na documentação oficial de limites.
 no retrato local; respeite o intervalo antes da conferência global final. Examine
 o tipo de falha antes de repetir um HTTP 500, não trate todo 500 como indisponibilidade
 temporária. Nunca repita gravação de resposta incerta sem reconciliar a referência.
+
+País estrangeiro confirmado não é o mesmo que país ausente ou conflitante.
+O documento fiscal estrangeiro não deve passar pela normalização de CPF/CNPJ.
+
+**Why:** Uma etapa de inclusão limitada ao Brasil classificava também países
+estrangeiros consistentes como pendência genérica. O Omie distingue cadastro
+exterior, país e NIF; retirar letras de um VAT pode perder parte da identidade.
+
+**How to apply:** Na revisão, diferencie esses motivos. Ao preparar inclusão
+estrangeira, consulte o catálogo de países e o contrato do Omie, preserve o
+documento original no campo apropriado e mantenha a revisão de duplicidades.
+Não force país brasileiro nem reutilize correspondência fiscal brasileira.
