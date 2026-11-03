@@ -13,3 +13,16 @@ utilizada para essa finalidade e pediu a integração de toda a operação.
 vinculada antes de sincronizar. Não interprete a conexão da API como autorização
 para duplicar cobranças dos provedores, emitir documentos fiscais, importar toda
 a base histórica ou alterar registros financeiros sem definir essas regras.
+
+As consultas da API Omie também usam POST. A proteção de uma fase somente
+leitura deve permitir métodos de consulta/listagem explicitamente aprovados,
+não confiar apenas no verbo HTTP ou aceitar um método arbitrário do cliente.
+
+**Why:** Consultas e gravações usam o mesmo formato de chamada. Credenciais
+ficam no corpo da requisição, e respostas cadastrais podem incluir campos
+sensíveis desnecessários para a integração.
+
+**How to apply:** Faça chamadas apenas no servidor, não registre corpos brutos,
+retorne somente campos necessários e preserve a empresa recebedora de cada
+pagamento. Não lance automaticamente receitas da conta Stripe antiga no
+Omie de outra pessoa jurídica.
