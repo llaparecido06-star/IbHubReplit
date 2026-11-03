@@ -41,11 +41,13 @@ import corporateCommercialRouter from "./corporateCommercial";
 import corporateLifecycleRouter from "./corporateLifecycle";
 import individualGuestRouter from "./individualGuest";
 import customerCommsRouter from "./customerComms";
+import omieFinanceRouter from "./omieFinance";
 import { customerCommsActivity } from "../lib/customerCommsActivity";
 
 const router: IRouter = Router();
 router.use(customerCommsActivity);
 router.use(customerCommsRouter);
+router.use(omieFinanceRouter);
 
 router.use(healthRouter);
 router.use(usersRouter);

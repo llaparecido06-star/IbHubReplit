@@ -7,6 +7,7 @@ import { enqueueArtifact, runArtifactWorker, retryDelay } from "./lib/artifactQu
 import { REVENUECAT_SYNC_JOB } from "./lib/revenuecatDelivery.js";
 import { PAID_JOURNEY_JOB, paidJourneyRetryDelay } from "./lib/paidSubscriberJourney.js";
 import { CUSTOMER_COMMS_SCAN, CUSTOMER_COMMS_SEND } from "./lib/customerComms.js";
+import { OMIE_PREVIEW_RETENTION_JOB } from "./lib/omiePreviewJobs.js";
 import { afterBrazilBusinessDays } from "./lib/brazilBusinessDays.js";
 import { artifactHandlers, ARTIFACT_JOB_TYPES, getScheduleIdempotencyKey } from "./lib/queueHandlers.js";
 
@@ -109,6 +110,8 @@ const server: Server = app.listen(port, () => {
   logger.info("Rate-limit cleanup scheduled daily at 05:30 UTC");
 
   scheduledTasks.push(cron.schedule("45 5 * * *", () => schedule(ARTIFACT_JOB_TYPES.pageViewRetention), { timezone: "UTC" }));
+  scheduledTasks.push(cron.schedule("40 5 * * *", () => schedule(OMIE_PREVIEW_RETENTION_JOB), { timezone: "UTC" }));
+  schedule(OMIE_PREVIEW_RETENTION_JOB);
   logger.info("Page-view retention cleanup scheduled daily at 05:45 UTC");
 
   scheduledTasks.push(cron.schedule("17 * * * *", () => schedule(ARTIFACT_JOB_TYPES.marketAiAudit, { hours: 12 }), { timezone: "UTC" }));

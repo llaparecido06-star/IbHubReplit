@@ -38,3 +38,20 @@ E-mail ou nome isolado não provam identidade fiscal nem duplicidade de venda.
 Nas análises históricas, prefira o retrato fiscal do pagamento ao cadastro atual
 mutável do cliente. Saldo líquido registrado no Stripe não comprova depósito
 na conta bancária.
+
+As regras iniciais escolhidas são: conta intermediária própria do Stripe,
+receitas em Serviços Prestados e cadastros sem CPF/CNPJ com pendência fiscal,
+sem emissão de nota.
+
+**Why:** O usuário confirmou essas três escolhas para separar o saldo do
+provedor do caixa e permitir organizar cadastros incompletos sem presumir
+autorização fiscal.
+
+**How to apply:** Não use a Caixinha como substituto silencioso da conta Stripe.
+Falta de documento não autoriza inventá-lo nem emitir nota; a importação de
+valores e a sincronização automática continuam dependendo da revisão final.
+Casos de país estrangeiro ou ausente exigem revisão, não um país brasileiro
+presumido. A identidade da conta deve ser verificada pelo endpoint da própria
+chave: consulta por um ID constante não substitui essa prova. Quando a API
+Stripe não fornecer CNPJ, coincidência de razão social não comprova vínculo
+fiscal.

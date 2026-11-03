@@ -20,6 +20,7 @@ import { applyCorporateCommercialJob } from "./corporateCommercialDelivery.js";
 import { applyCorporateLifecycleJob } from "./corporateLifecycleDelivery.js";
 import { PAID_JOURNEY_JOB, handlePaidSubscriberJourney } from "./paidSubscriberJourney.js";
 import { CUSTOMER_COMMS_SCAN, CUSTOMER_COMMS_SEND, scanCustomerEngagement, sendCustomerCommunication } from "./customerComms.js";
+import { OMIE_PREVIEW_JOB, OMIE_PREVIEW_RETENTION_JOB, handleOmiePreview, cleanupOmiePreviews } from "./omiePreviewJobs.js";
 
 export const ARTIFACT_JOB_TYPES = {
   dailyUnlock: "dailyUnlockJob",
@@ -40,6 +41,8 @@ export const ARTIFACT_JOB_TYPES = {
 
 /** The queue payload is deliberately small; the jobs remain the source of truth. */
 export const artifactHandlers: Record<string, ArtifactHandler> = {
+  [OMIE_PREVIEW_JOB]: handleOmiePreview,
+  [OMIE_PREVIEW_RETENTION_JOB]: async () => { await cleanupOmiePreviews(); },
   [PAID_JOURNEY_JOB]: handlePaidSubscriberJourney,
   [CUSTOMER_COMMS_SCAN]: scanCustomerEngagement,
   [CUSTOMER_COMMS_SEND]: sendCustomerCommunication,

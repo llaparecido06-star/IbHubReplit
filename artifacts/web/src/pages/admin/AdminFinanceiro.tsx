@@ -12,6 +12,7 @@ import {
   FinanceSubscriber,
   FinanceDetail
 } from "@/services/adminApi";
+import { OmieFinancePreview } from "@/components/admin/OmieFinancePreview";
 import { useAdminAccess } from "@/context/AdminAccessContext";
 import {
   Sheet,
@@ -238,6 +239,11 @@ export default function AdminFinanceiro() {
                 {t("adm_grant_courtesy")}
               </button>
             )}
+            {hasPermission("finance.read") && (
+              <button onClick={() => document.getElementById("omie-preview")?.scrollIntoView({ behavior: "smooth" })} className="flex items-center justify-center gap-2 bg-[#0d1b2a] text-white px-4 py-2 rounded-lg font-bold text-sm hover:bg-[#1b2d42] transition-colors" data-testid="button-goto-omie">
+                <Landmark className="w-4 h-4" /> Prévia Omie
+              </button>
+            )}
             <button onClick={loadData} disabled={loading} className="flex items-center justify-center bg-white border border-slate-200 text-slate-700 px-4 py-2 rounded-lg font-semibold text-sm hover:bg-slate-50 transition-colors" data-testid="button-refresh-finance">
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             </button>
@@ -340,6 +346,8 @@ export default function AdminFinanceiro() {
             )}
           </div>
         )}
+
+        {hasPermission("finance.read") && <OmieFinancePreview />}
       </div>
 
       {showModal && is_super_admin && (
